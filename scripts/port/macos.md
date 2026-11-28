@@ -2,17 +2,24 @@
 
 Iron Sights builds as a native 64-bit program on Apple Silicon macOS with
 Apple clang. The work and its decisions are in the
-[macOS plan](macos_plan.md), [MAC-001's plan](macos_mac_001.md) and the
-inventory's FORK-093. This guide is for developers: how the macOS game is
-built and checked today, and what it does not have yet. It is finished in
-MAC-006.
+[macOS plan](macos_plan.md), [MAC-001's plan](macos_mac_001.md),
+[MAC-002's plan](macos_mac_002.md) and the inventory's FORK-093. This
+guide is for developers: how the macOS game is built and checked today,
+and what it does not have yet. It is finished in MAC-006.
 
-**What exists (MAC-001): the headless game.** It has no window, no sound
-and no input: it loads the ROM, runs the simulation and logs. That is
-enough to boot, to run the 20 missions and the play sets, to run under the
-sanitizers, and to compare its simulation with the Linux builds'. The
-window, picture, sound and input are MAC-002; packaging, crash reporting
-and signing are MAC-004 to MAC-006. Nothing on macOS is shipped.
+**What exists on `main` (MAC-001): the headless game.** It has no window,
+no sound and no input: it loads the ROM, runs the simulation and logs.
+That is enough to boot, to run the 20 missions and the play sets, to run
+under the sanitizers, and to compare its simulation with the Linux
+builds'.
+
+**What exists on the branch `macos/strict` (MAC-002): the game in a
+window,** with picture, sound, keyboard, mouse and gamepad through SDL2
+and Apple's OpenGL 4.1. Its files under `port/fast3d/` reach `main` only
+through the owner's Windows laptop, which regenerates the hand gallery;
+["The game in a window"](#the-game-in-a-window) below is how it is built
+and checked until then. Packaging, crash reporting and signing are
+MAC-004 to MAC-006. Nothing on macOS is shipped.
 
 ## Where it has run
 
@@ -351,9 +358,15 @@ build/mac/late-loads` audits the stages (under two minutes).
 
 ## What it lacks so far
 
-- A window, picture, sound and input (MAC-002), and everything under
-  `port/fast3d/`: a headless build compiles none of it.
-- The platform features of the Linux packages (the player's folder,
-  downloads, the weapon icon worker, file pickers): MAC-003.
+- On `main`: a window, picture, sound and input, until the laptop lands
+  `macos/strict` (MAC-002). A headless build compiles nothing under
+  `port/fast3d/`.
+- The platform features of the Linux packages: MAC-003. The game's root
+  is the executable's folder (no player's folder yet, and no message
+  that names one when the ROM is missing); the Enhanced font and HD
+  texture downloads have no transport; the weapon icon worker is off;
+  Export and Import of saves fail with a message (no file picker). A
+  `midas.ini` bind that names Alt or GUI the way another platform spells
+  it is not read (SDL calls those keys Option and Command on a Mac).
 - A package, crash reporting, a signature: MAC-004 to MAC-006.
 - Suspend points, as every 64-bit build.

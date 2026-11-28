@@ -2516,6 +2516,29 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   *A pad:* none was connected (the log said `ge: input: player 1 =
   keyboard and mouse`); the owner's gamepad is on Task 13's list.
 
+- **Task 12, CI, the harness list and the guide.** *On `main`:*
+  [the macOS guide](scripts/port/macos.md) says what exists on `main` (the
+  headless game) and on `macos/strict` (the game in a window), and its
+  closing list names what MAC-003 still lacks as the code has it today;
+  its section "The game in a window" (added with Task 9) has the video
+  tree, `SDL2_MACOS_ROOT`, the working tree and what is committed where,
+  hidden and visible runs, the play sets and the comparison with
+  `--video`, Retina and `GE_WINDOW`, fullscreen, the render thread and
+  its check, and cost. `AGENTS.md` ("Repo-Local Guidance") gained the
+  macOS window's paragraph: the video tree's lines of the check,
+  `GE_WINDOW_HIDDEN`, the rule that an automated run on a Mac is hidden
+  and a shown one is announced, `GE_WINDOW` and Retina, and where
+  strict-tier macOS work is committed. `scripts/port/macos_harnesses.sh`'s
+  list is unchanged: Task 1's case 0b skips nothing, and `test_hidpi`
+  (Task 6) runs whole on a Mac.
+  *On `macos/strict`:* the workflow's `macos-arm64-tests` job
+  (`.github/workflows/windows-release.yml`) also configures and builds
+  `build/mac/video` with `-DSDL2_MACOS_ROOT="$(brew --prefix)"` and runs
+  the gate and the narrowing check over both trees. It runs nothing: the
+  runner has no ROM and no display. The workflow file is not strict tier;
+  the change is on the branch because on `main` alone that build fails in
+  one file (Task 1), and it lands with the branch.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

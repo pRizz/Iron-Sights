@@ -959,7 +959,7 @@ and what waits for the owner.
 - Main: `scripts/port/macos.md`, `AGENTS.md` (the macOS paragraph),
   `FORK_CHANGES.md`
 
-- [ ] **Step 1: The job builds the video tree too**
+- [x] **Step 1: The job builds the video tree too**
 
 After its headless steps: configure and build `build/mac/video` with
 `-DSDL2_MACOS_ROOT="$(brew --prefix)"` (the job already installs `sdl2`),
@@ -967,7 +967,7 @@ then the gate and the narrowing check over both trees. It runs nothing:
 the runner has no ROM and no display. On the branch, because on `main`
 alone that build fails in one file.
 
-- [ ] **Step 2: The guide and the rules**
+- [x] **Step 2: The guide and the rules**
 
 `macos.md` gains "The game in a window": the video tree, `SDL2_MACOS_ROOT`,
 hidden and visible runs, the play sets and the comparison with `--video`,
@@ -976,7 +976,7 @@ what MAC-003 still lacks. `AGENTS.md`'s macOS paragraph gains the video
 tree's line of the task check, `GE_WINDOW_HIDDEN`, and the rule that an
 automated run on a Mac is hidden.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 Branch: "Build the macOS video tree in CI". `main`: "Guide: the macOS
 game in a window".
