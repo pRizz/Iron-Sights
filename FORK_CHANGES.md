@@ -84,7 +84,14 @@ and `publish` was skipped. The fix restores both, and a comparison of every
 command line of the `tests` job's run steps (parsed with PyYAML) with the
 workflow at d70dcc6 finds the same 124 lines, none added or lost. On that
 first run the harnesses leg took 3.4 minutes (140 s step, about 60 s
-setup). Timings after the fix: pending its run.
+setup). After the fix (67337f8, run 46195778788, every job passed and the
+release was published) the run took **4.5 minutes from push to release**,
+against 6.5 to 9.8 minutes for the unqueued runs before: `tests
+(harnesses)` 3.6 minutes (175 s step, 36 s setup), `tests (gate)` 2.4
+(109 s), `tests (link)` 2.4 (110 s), and `publish` started at 3.7 minutes.
+The harnesses leg is now the critical path; the Windows and Sentry chain
+ends at 2.4 minutes. One run, so the runner's speed (about 1.5 times
+between runners) is not averaged out.
 
 ### FORK-095 — In-game updater
 
