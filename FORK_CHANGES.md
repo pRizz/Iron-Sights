@@ -2489,6 +2489,33 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   shown window with the window exercise and Xcode's Main Thread Checker,
   also with no report.
 
+- **Task 11, sound and input, as far as a session can check.** *No
+  source changed.* *The real sound device (audible, 30 s, hidden):* Dam
+  with `SDL_AUDIODRIVER` unset and `GE_AUDIO_CAPTURE` set logged `ge:
+  audio: opened the default device on driver 'coreaudio': 22050 Hz, 2 ch,
+  format 0x8010, 256-sample buffer` and `output device 1 of 1: 'MacBook
+  Pro Speakers'`, no `audio frame skipped` line, and its recording is
+  30.02 s at 22,050 Hz stereo, peaking at 15,200 with 92.6% of samples
+  non-zero: `lp64_play.py sound`'s limits (10 s, peak 1,000) with room.
+  *What the game calls the Mac's controls.* The bind screen takes a key's
+  name from `SDL_GetScancodeName` (`port/src/video.c`); a probe on this
+  Mac printed `Left Option`, `Right Option`, `Left Command` and `Right
+  Command` for the keys other hosts call Alt and GUI, and `Left Ctrl`,
+  `Left Shift`, `Return`, `Backspace` and `Delete` as elsewhere. The
+  default binds name only keys spelled the same on a Mac (`Left Shift`,
+  `Left Ctrl`). The aim action's default, `Mouse Right`, is the right
+  button; a trackpad's two-finger click sends it. No prompt or help line
+  names Alt or the Windows key (Task 7). `tools/gamecontrollerdb.txt` has
+  317 `platform:Mac OS X` lines against 866 for Windows and 734 for
+  Linux; a pad without one falls to SDL's own mappings.
+  **A finding for MAC-003, not changed here:** on macOS
+  `SDL_GetScancodeFromName("Left Alt")` is 0, so a bind spelled `Left Alt`
+  or `Left GUI` in a `midas.ini` written on Windows or Linux is not read
+  on a Mac, and one written there as `Left Option` is not read elsewhere.
+  MAC-003 owns a `midas.ini` copied between platforms.
+  *A pad:* none was connected (the log said `ge: input: player 1 =
+  keyboard and mouse`); the owner's gamepad is on Task 13's list.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

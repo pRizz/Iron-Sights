@@ -922,7 +922,7 @@ beside `GE_SANITIZE` with its site; any other kind goes to the owner.
 **Files:**
 - Main: `FORK_CHANGES.md`, and whatever a finding's fix needs
 
-- [ ] **Step 1: The real sound device (audible, 30 s; tell the owner)**
+- [x] **Step 1: The real sound device (audible, 30 s; tell the owner)**
 
 Dam for 30 s hidden with `SDL_AUDIODRIVER` unset and `GE_AUDIO_CAPTURE`
 set. Expected: `ge: audio: opened the default device on driver
@@ -930,7 +930,7 @@ set. Expected: `ge: audio: opened the default device on driver
 recording that passes `lp64_play.py sound`'s checks (22,050 Hz stereo, 10
 s or more, peak 1,000 or more).
 
-- [ ] **Step 2: What the game calls the Mac's controls**
+- [x] **Step 2: What the game calls the Mac's controls**
 
 Read every prompt and help line that names a key or a mouse button
 (`port/src/port_option_help.c`, the control pages, the bind screen) in
@@ -940,12 +940,12 @@ Option", "Left Command") or is fixed for macOS. The aim prompt says
 `platform:Mac OS X` lines of `tools/gamecontrollerdb.txt`: a pad without
 one falls to SDL's own mappings.
 
-- [ ] **Step 3: A pad, if one is connected**
+- [x] **Step 3: A pad, if one is connected**
 
 With the owner's gamepad plugged in: the log's `ge: input:` lines name it
 and its mapping. Without one, this step is Task 13's.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 `main`: "Check sound and control names on macOS", with what was found
 and what waits for the owner.
