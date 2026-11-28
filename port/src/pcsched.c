@@ -1177,6 +1177,13 @@ pace_done:
         extern void gfx_poll_events(void);
         gfx_poll_events();
     }
+#if defined(__APPLE__)
+    { /* MAC-002 Task 8: a test run's window changes (GE_WINDOW_EXERCISE, video.c),
+       * made here because this is the thread that owns the window */
+        extern void portMacWindowExercise(void);
+        portMacWindowExercise();
+    }
+#endif
 #endif
 
     /* Stand-in for the N64 retrace handler's joyPoll, without which no input

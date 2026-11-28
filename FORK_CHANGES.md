@@ -2209,6 +2209,66 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   window code, against the branch as Task 6 left it): `identical in
   loaded code and data`, both.
 
+- **Task 8, the render thread.** It stays on at the shipped 120 Hz tick;
+  whether it stays for good is the owner's question after the session of
+  Task 13. *Step 1, as it was (visible, 60 s each: Dam, a 640x480 window,
+  Retina, `GE_FRAMES=7200`, Xcode's `libMainThreadChecker.dylib`
+  inserted):* 118 to 120 pictures a second once the stage had loaded,
+  7,062 pictures, seven `ge: hitch:` lines (six frames of 25 to 28 ms at
+  the title screen and the stage's first frame, 123.7 ms), and **two
+  reports**: `Main Thread Checker: UI API called on a background thread:
+  -[NSView bounds]` and `-[NSView convertRectToBacking:]`, both from
+  `gfx_sdl_get_dimensions` in `gfx_start_frame`, the render thread's
+  per-frame read of the drawable's size. The plan's measurement had none
+  because Retina was off then: with HiDPI allowed SDL asks the view for
+  its backing size. The sanitizer build (`build/mac/san-video`): the same
+  two reports, no sanitizer report, 118 to 120 a second.
+  *Step 2, on `macos/strict`, inside `#ifdef __APPLE__`
+  (`port/fast3d/gfx_sdl2.cpp`):* the drawable's size and the window's
+  position are read on the main thread (`mac_read_window_metrics`: at
+  start-up, on every window event, and after each change the main thread
+  makes itself: fullscreen, maximize, size, resolution) and kept in four
+  atomics, which `gfx_sdl_get_dimensions` and the screenshot read on the
+  render thread; and the display-change probe asks GL for its renderer
+  only when this thread has a context current (with the render thread on
+  it has none, and a GL call without one is an error on macOS). The same
+  run again: **no report**, 118 to 120 a second, 7,066 pictures, seven
+  hitch lines (the first frame 101.1 ms).
+  *A test hook, on `main` (not in the plan):* `GE_WINDOW_EXERCISE=N`
+  (`portMacWindowExercise`, `port/src/video.c`, called from the pump in
+  `port/src/pcsched.c`, both inside `#if defined(__APPLE__)`): every N
+  pumps the main thread changes the window as a player would, a larger
+  size, the first size again, fullscreen, windowed again, while the
+  render thread draws. It exists because the plan left resizing and
+  fullscreen changes with the thread on to the owner's session, and a
+  hang between the two threads is the failure this milestone's review
+  names; unset it costs one `getenv`. *Ran (visible, 45 s, with the
+  checker):* 14 changes, among them three trips into the system's
+  fullscreen and back, exit 0, no report, no hang, 5,249 pictures; the
+  rate returns to 118 to 120 after each change, and each fullscreen
+  switch holds one picture for 574 to 598 ms, the system's own
+  animation. Hidden, its screenshots follow the size (1,280x960, then
+  1,600x1,200, then 1,280x960), so the atomics are refreshed. The
+  sanitizer build, 60 s with the exercise and the checker: 14 changes, no
+  report of either kind.
+  *Step 3, the cost of going without (`GE_RENDERTHREAD=0`, the same 60
+  s):* 120 pictures a second, 7,066 pictures, three hitch lines (the
+  first frame 85.5 ms), `gl` 2.3 to 2.9 ms and `swap` 4.4 to 5.5 ms a
+  frame against 2.7 to 3.2 and 5.1 to 5.6 with the thread, and the main
+  thread idle 3 to 7% of the time against 96 to 98%. On this Mac at Dam
+  both hold the display's 120 Hz; without the thread the main thread
+  spends the frame waiting in the swap and has nothing in hand.
+  A display change and the owner's hands are Task 13's.
+  *The task check, at the branch's tip:* video tree `OK: 702 weak
+  references, 0 strong`, gate 394 files, 0 failed, `OK: 33 narrowings in
+  19 files, all allowed`; mission smoke 20 of 20; the comparison build 38
+  of 38 and `sim` 38, `gfx` 38, `snd` 24 identical to the aarch64 runs;
+  headless `OK: ran 600 frames`, `macos_harnesses: 48 passed, 2 skipped
+  by name, 0 failed`; the x86_64 gate 0 failed, both static checks `OK`;
+  aarch64 `OK: ran 600 frames`; `compare_win32.py`, `commits HEAD
+  WORKTREE` in the checkout and `commits macos/strict WORKTREE` in the
+  branch's tree: `identical in loaded code and data`, both.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

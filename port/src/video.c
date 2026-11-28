@@ -5620,6 +5620,56 @@ static void portRenderThreadStop(void)
     s_RtActive = 0;
 }
 
+#if defined(__APPLE__)
+/**
+ * MAC-002 Task 8, a test run's hook. With GE_WINDOW_EXERCISE=N set, every N
+ * pumps the window changes the way a player changes it, on the main thread
+ * while the render thread goes on drawing: a larger size, the first size
+ * again, fullscreen, windowed again. A hang between the two threads, or a
+ * report from Xcode's Main Thread Checker, then shows in a run with no one at
+ * the keyboard. Unset, it costs one getenv at the first pump.
+ */
+void portMacWindowExercise(void)
+{
+    static int period = -1;
+    static unsigned int pumps, step;
+
+    if (period < 0)
+    {
+        const char *e = getenv("GE_WINDOW_EXERCISE");
+
+        period = (e != NULL) ? atoi(e) : 0;
+        if (period > 0)
+        {
+            portConLogf("ge: window exercise: a change every %d pumps\n", period);
+        }
+    }
+    if (period <= 0 || !s_VideoInitDone || (++pumps % (unsigned int) period) != 0)
+    {
+        return;
+    }
+    switch (step++ % 4)
+    {
+        case 0:
+            portConLogf("ge: window exercise: %u size 800x600\n", step);
+            gfx_sdl.set_dimensions(800, 600, 120, 120);
+            break;
+        case 1:
+            portConLogf("ge: window exercise: %u size 640x480\n", step);
+            gfx_sdl.set_dimensions(640, 480, 100, 100);
+            break;
+        case 2:
+            portConLogf("ge: window exercise: %u fullscreen\n", step);
+            gfx_sdl.set_fullscreen(true);
+            break;
+        default:
+            portConLogf("ge: window exercise: %u windowed\n", step);
+            gfx_sdl.set_fullscreen(false);
+            break;
+    }
+}
+#endif
+
 /* the [display] render_thread rule, one copy: -1 auto = ON when tickhz != 60 */
 static s32 portRenderThreadWanted(void)
 {
