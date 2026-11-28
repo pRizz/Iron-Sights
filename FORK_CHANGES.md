@@ -2520,6 +2520,15 @@ touched on the Mac.
   commits macos/strict WORKTREE` before the commit said `identical in
   loaded code and data`.
 
+- *Task 9, "Warm the first texture upload at start-up on macOS".*
+  `port/fast3d/gfx_opengl.cpp`: `gl_mac_warm_first_upload`, defined and
+  called (at the end of `gfx_opengl_init`) inside `#ifdef __APPLE__`:
+  a 32x32 scratch texture is uploaded, given a mipmap chain, finished and
+  deleted, so Apple's driver pays its first-upload cost (about 4 ms)
+  while the game starts and not in the title screen's first frame.
+  Compiled only on macOS; `compare_win32.py commits macos/strict
+  WORKTREE` before the commit said `identical in loaded code and data`.
+
 ### FORK-092 — Linux weapon icons, icon cache and save transfer dialogs
 
 **Status:** Implemented on 2026-11-25 at the owner's request, during LP64-007

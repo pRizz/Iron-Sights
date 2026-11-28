@@ -1754,6 +1754,26 @@ static void gfx_opengl_init_extensions(void) {
 
 #include "gfx_gl_shadow.inl" /* FORK-088: GL state queries answered from memory */
 
+#ifdef __APPLE__
+/* MAC-002 Task 9 (load before play): Apple's driver spends about 4 ms on the
+ * first texture upload of a run that makes a mipmap chain, and that was the
+ * title screen's first frame: every macOS boot logged it as a late load. The
+ * same calls on a scratch texture here, while the game starts, pay it before
+ * a frame is shown. glFinish so the driver does the work now and not at the
+ * first draw. */
+static void gl_mac_warm_first_upload(void) {
+    static const uint8_t pixels[32 * 32 * 4] = { 0 };
+    GLuint scratch = 0;
+    glGenTextures(1, &scratch);
+    glBindTexture(GL_TEXTURE_2D, scratch);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 32, 32, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    glGenerateMipmap(GL_TEXTURE_2D);
+    glFinish();
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glDeleteTextures(1, &scratch);
+}
+#endif
+
 static void gfx_opengl_init(void) {
 #ifdef __EMSCRIPTEN__
     const bool loaded = gladLoadGLES2Loader(gl_load_proc);
@@ -1852,6 +1872,9 @@ static void gfx_opengl_init(void) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     framebuffers.resize(1); // for the default screen buffer
+#ifdef __APPLE__
+    gl_mac_warm_first_upload();
+#endif
 }
 
 static void gfx_opengl_on_resize(void) {
