@@ -68,8 +68,14 @@ costs about what pulling does).
 install overlap moved about 23 s out of the assemble step (3 s instead of
 26), but the build step took 183 s: the image pull 31 s instead of 16 to 19
 (sharing the network with the download) and the compile 100 s instead of
-75 to 79, on a runner about 1.3 times slow. Timings on a second run:
-pending.
+75 to 79, on a runner about 1.3 times slow. On the second run (f9ba4da,
+run 46200631588, the audits in order again) the build step took 140 s
+against its 142 s median before (the pull 32 s, slower again beside the
+download; the compile 73 s, as before) and the assemble step 2 s instead of
+26, so the overlap saves about 24 s a run. That job took 5.6 minutes and
+the push to deployed site 6.0 minutes, with the browser tests at 176 s, near
+their fastest before (172 s); one fast run, so most of the gap to the 6.8
+minute median is the runner, not this change.
 
 ### FORK-096 — CI tests in three parallel legs
 
