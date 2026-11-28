@@ -152,6 +152,30 @@ static int borderless_extra_height(void) {
 #endif
 }
 
+#ifdef __APPLE__
+/* MAC-002 Task 8: window queries stay on the main thread. AppKit expects
+ * them there (Xcode's Main Thread Checker names -[NSView bounds] and
+ * -[NSView convertRectToBacking:]), and the render thread's frame start
+ * asked for the drawable's size and the window's position every frame
+ * (gfx_sdl_get_dimensions). The main thread reads them when a window event
+ * says they may have changed, and after each change it makes itself, and
+ * keeps them here for the render thread to read. */
+static SDL_atomic_t mac_drawable_w, mac_drawable_h, mac_window_x, mac_window_y;
+
+static void mac_read_window_metrics(void) {
+    int w = 0, h = 0, x = 0, y = 0;
+    if (!wnd) {
+        return;
+    }
+    SDL_GL_GetDrawableSize(wnd, &w, &h);
+    SDL_GetWindowPosition(wnd, &x, &y);
+    SDL_AtomicSet(&mac_drawable_w, w);
+    SDL_AtomicSet(&mac_drawable_h, h);
+    SDL_AtomicSet(&mac_window_x, x);
+    SDL_AtomicSet(&mac_window_y, y);
+}
+#endif
+
 /* A window must fit the display it is on. A size remembered from a bigger
  * monitor (window_width=3840 brought to a 1440p one) is cut to the largest
  * mode of this display that fits the work area with its frame, and the title
@@ -299,6 +323,9 @@ static void set_fullscreen(bool on, bool call_callback) {
 #endif
         set_borderless_fullscreen(on);
     }
+#ifdef __APPLE__
+    mac_read_window_metrics();
+#endif
     if (call_callback && on_fullscreen_changed_callback) {
         on_fullscreen_changed_callback(on);
     }
@@ -311,6 +338,9 @@ static void set_maximize_window(bool on) {
 	} else {
 		SDL_RestoreWindow (wnd);
 	}
+#ifdef __APPLE__
+	mac_read_window_metrics();
+#endif
 }
 
 static void gfx_sdl_get_active_window_refresh_rate(uint32_t* refresh_rate) {
@@ -589,6 +619,7 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
                      borderless_state ? "system fullscreen" : "windowed", fw, fh, dw, dh,
                      SDL_GetWindowDisplayIndex(wnd));
     }
+    mac_read_window_metrics();
 #else
     if (!SDL_getenv("GE_WEAPON_ICON_EXPORT")) SDL_ShowWindow(wnd);
 #endif
@@ -684,17 +715,32 @@ static void gfx_sdl_set_closest_resolution(int32_t width, int32_t height, bool s
             SDL_SetWindowPosition(wnd, posX, posY);
         }
     }
+#ifdef __APPLE__
+    mac_read_window_metrics();
+#endif
 }
 
 static void gfx_sdl_set_dimensions(uint32_t width, uint32_t height, int32_t posX, int32_t posY) {
     SDL_SetWindowSize(wnd, width, height);
     SDL_SetWindowPosition(wnd, posX, posY);
     fit_window_to_display();
+#ifdef __APPLE__
+    mac_read_window_metrics();
+#endif
 }
 
 static void gfx_sdl_get_dimensions(uint32_t* width, uint32_t* height, int32_t* posX, int32_t* posY) {
+#ifdef __APPLE__
+    /* what the main thread last read (mac_read_window_metrics): this runs on
+     * the render thread every frame */
+    *width = (uint32_t)SDL_AtomicGet(&mac_drawable_w);
+    *height = (uint32_t)SDL_AtomicGet(&mac_drawable_h);
+    *posX = SDL_AtomicGet(&mac_window_x);
+    *posY = SDL_AtomicGet(&mac_window_y);
+#else
     SDL_GL_GetDrawableSize(wnd, static_cast<int*>((void*)width), static_cast<int*>((void*)height));
     SDL_GetWindowPosition(wnd, static_cast<int*>(posX), static_cast<int*>(posY));
+#endif
 }
 
 /* the frontend's on-screen keyboard, when a real keyboard is typing into it
@@ -770,6 +816,9 @@ static void gfx_sdl_handle_events(void) {
                 }
                 break;
             case SDL_WINDOWEVENT:
+#ifdef __APPLE__
+                mac_read_window_metrics(); /* the size, the place or the display's scale may have changed */
+#endif
                 /* Multi-GPU probe: dragging the window onto a display driven by
                  * another adapter can migrate or invalidate the GL context,
                  * silently corrupting textures. The renderer string is
@@ -785,9 +834,19 @@ static void gfx_sdl_handle_events(void) {
                     int disp = SDL_GetWindowDisplayIndex(wnd);
 
                     if (disp != last_display) {
+#ifdef __APPLE__
+                        /* MAC-002 Task 8: with the render thread on, this thread has no
+                         * context current, and a GL call without one is an error on
+                         * macOS (elsewhere it reads "?"). Ask only where one is. */
+                        const bool has_context = SDL_GL_GetCurrentContext() != nullptr;
+                        const char *r = has_context ? (const char *) glGetString(GL_RENDERER) : nullptr;
+                        const char *v = has_context ? (const char *) glGetString(GL_VENDOR) : nullptr;
+                        GLenum err = has_context ? glGetError() : 0;
+#else
                         const char *r = (const char *) glGetString(GL_RENDERER);
                         const char *v = (const char *) glGetString(GL_VENDOR);
                         GLenum err = glGetError();
+#endif
 
                         if (first_renderer[0] == ' ' && r) {
                             SDL_strlcpy(first_renderer, r, sizeof(first_renderer));
@@ -891,7 +950,13 @@ static void gfx_sdl_maybe_screenshot(void) {
         return;
     }
     int w = 0, h = 0;
+#ifdef __APPLE__
+    /* the size the main thread last read: this runs where the frame is drawn */
+    w = SDL_AtomicGet(&mac_drawable_w);
+    h = SDL_AtomicGet(&mac_drawable_h);
+#else
     SDL_GL_GetDrawableSize(wnd, &w, &h);
+#endif
     if (w <= 0 || h <= 0) {
         return;
     }

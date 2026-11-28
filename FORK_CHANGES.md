@@ -2348,6 +2348,18 @@ touched on the Mac.
   `compare_win32.py commits macos/strict WORKTREE` before the commit said
   `identical in loaded code and data`.
 
+- *Task 8, "Read the macOS window's size on the main thread".*
+  `port/fast3d/gfx_sdl2.cpp`, each edit inside `#ifdef __APPLE__` with the
+  other builds' code in the `#else` where a line was replaced:
+  `mac_read_window_metrics` reads the drawable's size and the window's
+  position into four atomics on the main thread (at start-up, on every
+  window event, and after the fullscreen, maximize, size and resolution
+  calls); `gfx_sdl_get_dimensions` and the screenshot read the atomics;
+  the display-change probe calls `glGetString` only with a context
+  current on its thread. Compiled only on macOS; `compare_win32.py
+  commits macos/strict WORKTREE` before the commit said `identical in
+  loaded code and data`.
+
 ### FORK-092 — Linux weapon icons, icon cache and save transfer dialogs
 
 **Status:** Implemented on 2026-11-25 at the owner's request, during LP64-007
