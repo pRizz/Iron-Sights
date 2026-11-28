@@ -840,7 +840,7 @@ the macOS window's size on the main thread".
 - Main: `scripts/port/macos.md`, `FORK_CHANGES.md`, and whatever a
   finding's fix needs (each fix is its own failing check first)
 
-- [ ] **Step 1: Pacing in a shown window (visible, 60 s each)**
+- [x] **Step 1: Pacing in a shown window (visible, 60 s each)**
 
 Dam for 60 s at 120 Hz and at `GE_TICKHZ=60`, windowed, vsync on, with
 and without Retina. Record frame rate and the count and size of `ge:
@@ -851,7 +851,7 @@ against a swap that waits for the panel's 120 Hz is the first thing to
 read). Fix it if the fix is macOS-only; otherwise record it with the
 setting that avoids it.
 
-- [ ] **Step 2: The smoke benchmark as a baseline**
+- [x] **Step 2: The smoke benchmark as a baseline**
 
 `python3 scripts/port/bench/bench.py run --smoke --build
 mac=build/mac/video/IronSights --out build/mac/bench/smoke.json` with the
@@ -866,7 +866,7 @@ slower and noisier, and whether that holds here is part of the baseline.
 Measured hidden with one repeat: `dam-walk` 1,066 pictures a second,
 `cradle-fight` 705, `temple-4p` 705.
 
-- [ ] **Step 3: The late-load audit, all 20 stages**
+- [x] **Step 3: The late-load audit, all 20 stages**
 
 `python3 scripts/port/late_load_audit.py --exe
 build/mac/video/IronSights --no-pack --env GE_WINDOW_HIDDEN=1 --keep
@@ -880,14 +880,14 @@ finding. One is known outside the tours: the first mipmap generation of a
 run, about 10 ms at the title screen, which every macOS log shows as a
 `ge: late load:` line. It is warmed up at boot, or recorded.
 
-- [ ] **Step 4: One visible pass of the missions**
+- [x] **Step 4: One visible pass of the missions**
 
 The task check's step 2 once without `GE_WINDOW_HIDDEN` (`--jobs 1`,
 visible, about 12 minutes of 640x480 windows; tell the owner before
 starting). Expected: 20 `PASS` with picture counts within a tenth of the
 hidden run's.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 `main`: "Measure the macOS window's pace and cost", with the figures in
 FORK-093 and the commands in the guide.

@@ -24,8 +24,16 @@ env:
   SDL2_SHA256: 0590db0a47b564aab92499ed03eaa75db9aee17c371080caa3b05df9d49d9ff9
 
 jobs:
+  # Three legs on their own runners (FORK-096): the harnesses, the 64-bit
+  # compile gate with its static checks, and the link-time checks. Each runs
+  # the same setup and only its own commands; publish needs every leg.
   tests:
+    name: tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [harnesses, gate, link]
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -67,6 +75,7 @@ jobs:
           echo "$SDL2_SHA256  third_party/sdl2.tar.gz" | sha256sum -c -
           tar -xzf third_party/sdl2.tar.gz -C third_party
       - name: Test gameplay, cache and release tooling without a ROM
+        if: matrix.part == 'harnesses'
         run: |
           bash scripts/port/test_ads.sh
           MIDAS_BUFFER_SANITIZE=1 bash scripts/port/test_buffers.sh
@@ -165,8 +174,10 @@ jobs:
           python3 scripts/port/test_compare_win32.py
           bash scripts/port/test_pointer_bits.sh
           bash scripts/port/test_headless_configure.sh
-          cmake -S . -B build/lp64/diag -DCMAKE_BUILD_TYPE=Debug -DGE_HEADLESS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-          cmake --build build/lp64/diag -j"$(nproc)"
+          python3 scripts/port/hand_gallery.py verify --allow-pending
+      - name: Run the 64-bit compile gate, narrowing, unprototyped and pointer-type checks
+        if: matrix.part == 'gate'
+        run: |
           cmake -S . -B build/lp64/gate -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/lp64/gate --target ge_buildinfo
           cmake -S . -B build/lp64/gate-video -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
@@ -177,12 +188,16 @@ jobs:
           python3 scripts/port/lp64_diagnostics.py narrowing --check build/lp64/gate build/lp64/gate-video build/lp64/gate-mingw
           python3 scripts/port/lp64_diagnostics.py unprototyped --check build/lp64/gate build/lp64/gate-video build/lp64/gate-mingw
           python3 scripts/port/lp64_pointer_types.py check build/lp64/gate build/lp64/gate-video
+      - name: Link the 32-bit headless game and run the link-time type check
+        if: matrix.part == 'link'
+        run: |
+          cmake -S . -B build/lp64/diag -DCMAKE_BUILD_TYPE=Debug -DGE_HEADLESS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake --build build/lp64/diag -j"$(nproc)"
           cmake -S . -B build/lp64/lto -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON "-DCMAKE_C_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_CXX_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_EXE_LINKER_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_C_LINKER_LAUNCHER=env;-u;MAKEFLAGS" "-DCMAKE_CXX_LINKER_LAUNCHER=env;-u;MAKEFLAGS"
           LC_ALL=C cmake --build build/lp64/lto --target ge -j"$(nproc)" > build/lp64/lto/lto-build.log 2>&1 || { tail -n 60 build/lp64/lto/lto-build.log; exit 1; }
           cmake -S . -B build/lp64/lto-video -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON "-DCMAKE_C_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_CXX_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_EXE_LINKER_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_C_LINKER_LAUNCHER=env;-u;MAKEFLAGS" "-DCMAKE_CXX_LINKER_LAUNCHER=env;-u;MAKEFLAGS"
           LC_ALL=C cmake --build build/lp64/lto-video --target ge -j"$(nproc)" > build/lp64/lto-video/lto-build.log 2>&1 || { tail -n 60 build/lp64/lto-video/lto-build.log; exit 1; }
           python3 scripts/port/lp64_lto.py check build/lp64/lto/lto-build.log build/lp64/lto-video/lto-build.log
-          python3 scripts/port/hand_gallery.py verify --allow-pending
 
   # The builds start alongside the tests instead of after them; publish waits
   # for the tests, so a failing test still stops a release.

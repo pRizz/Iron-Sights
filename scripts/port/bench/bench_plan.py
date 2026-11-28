@@ -72,6 +72,16 @@ def common_env(scenario, rom, resolution):
     return env
 
 
+def hidden_env(platform):
+    """What a hidden run adds to the game's environment on a host whose sys.platform is PLATFORM.
+
+    On macOS the game creates its window and never shows it (GE_WINDOW_HIDDEN, MAC-002) and SDL
+    leaves the process a background app, with no Dock icon. Windows hides the window through the
+    process's start-up information (bench.py's launch), and the other hosts have no hidden mode.
+    """
+    return {'GE_WINDOW_HIDDEN': '1', 'SDL_MAC_BACKGROUND_APP': '1'} if platform == 'darwin' else {}
+
+
 def run_env(scenario, rom, resolution, log_path, route):
     """Environment of a measured run: fixed tick, unpaced, replaying the route.
 

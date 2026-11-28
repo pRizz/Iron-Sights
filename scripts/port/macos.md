@@ -146,6 +146,160 @@ and differs from them, and from its own i686 build, by one unit in the
 last place on a handful of inputs (FORK-093 has the counts). A comparison
 build never fuses, so every host now agrees on all of them.
 
+## The game in a window
+
+MAC-002 adds the window, picture, sound and input: SDL2 and Apple's OpenGL
+4.1 core profile, the renderer the other builds use. **Its strict-tier
+half is on the branch `macos/strict` until the owner's Windows laptop
+regenerates the hand gallery and lands it.** On `main` alone the macOS
+video tree does not build (one file under `port/fast3d/` fails), so build
+and check the window in the branch's working tree:
+
+```bash
+git worktree add ../Iron-Sights-macos-strict macos/strict   # once
+cd ../Iron-Sights-macos-strict
+ROM="/path/to/the/US/rom.z64"
+
+cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+    -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build/mac/video
+python3 scripts/port/lp64_diagnostics.py gate build/mac/video
+python3 scripts/port/lp64_diagnostics.py narrowing --check build/mac/video
+```
+
+Expected: `OK: N weak references, 0 strong` (702 when this was written),
+no compiler warning, `N files compiled, 0 failed` and `OK: 33 narrowings
+in 19 files, all allowed`. SDL2 comes from `SDL2_MACOS_ROOT`, a prefix
+holding `include/SDL2` and `lib/libSDL2.dylib`: Homebrew's `/opt/homebrew`
+by default (`brew install sdl2`), or `-DSDL2_MACOS_ROOT=<prefix>`. The
+link names that one library; macOS has no `libGL`.
+
+**What goes where.** Everything under `port/fast3d/` and the files of
+`STRICT_FILES` (`scripts/port/hand_gallery.py`) is committed only on
+`macos/strict`, which is pushed, kept current by merging `main` into it,
+and never rebased or merged into `main` from a Mac. Everything else is
+committed on `main`. The Mac's clone needs `midas.galleryDefer` set
+(`python3 scripts/port/hand_gallery.py install-hook --defer`) for its hook
+to pass a strict commit on the branch. An edit under `port/fast3d/` is
+inside `#ifdef __APPLE__` unless the inventory says why not (one is not:
+the screenshot's rows, FORK-093).
+
+### Hidden runs and visible ones
+
+An automated run on a Mac is hidden. SDL's offscreen driver makes no GL
+window on macOS, so the tools give a video case `SDL_VIDEODRIVER=cocoa`,
+`GE_WINDOW_HIDDEN=1` (the game creates its window and never shows it; the
+GPU still draws it) and `SDL_MAC_BACKGROUND_APP=1` (no Dock icon).
+`lp64_play.py`, `lp64_equiv.py`, `audit_buffers.py` and
+`lp64_equiv_pictures.py gallery` take the set from
+`lp64_play_run.host_video_variables` and refuse `--env GE_WINDOW_HIDDEN`;
+`bench.py run --hidden` and `late_load_audit.py --env GE_WINDOW_HIDDEN=1
+--env SDL_MAC_BACKGROUND_APP=1` hide theirs.
+
+```bash
+# The 20 missions, each in a hidden window (about 2 min 30 s).
+python3 scripts/port/audit_buffers.py --mission-smoke build/mac/video/IronSights --rom "$ROM" \
+    --video --frames 1800 --jobs 4 --output build/mac/smoke-video/missions.json
+
+# The play sets with pictures and sound (about 16 min, on a quiet machine).
+python3 scripts/port/lp64_play.py run --video --rom "$ROM" \
+    --set demos,stages,stops,menus,tours,attract,sound \
+    --output build/mac/play/video build/mac/video/IronSights
+python3 scripts/port/lp64_play.py peaks --budget scripts/port/lp64_budgets.txt build/mac/play/video
+python3 scripts/port/lp64_play.py sound build/mac/play/video
+```
+
+Expected: 20 `PASS`; `OK: 119 of 119 cases`, `OK: N pool and stage pairs
+within budget` and two recordings of about 27.8 s. A video case fails on a
+shader that did not compile or link and on a GL function the renderer
+could not find, on every host.
+
+One pass a person can watch: add `--visible --jobs 1` to the mission smoke
+(about 12 minutes of 640x480 windows). To see the game yourself, run
+`build/mac/video/IronSights` with `GE_ROM` set; a new `midas.ini` starts
+in the system's fullscreen, and `fullscreen=windowed` under `[display]`
+starts in a window.
+
+### Pictures, simulation and sound against Linux
+
+```bash
+cmake -S . -B build/mac/cmp-video -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+    -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_COMPARE=ON
+cmake --build build/mac/cmp-video
+python3 scripts/port/lp64_equiv.py run --video --rom "$ROM" --set demos,solo,mp,menus,reload \
+    --repeat 2 --output build/mac/equiv/RUN/mac build/mac/cmp-video/IronSights
+```
+
+Make the same run of `build/lp64/cmp-a64-video` in the aarch64 container,
+from a checkout of `main` at the commit the branch last merged, into
+`build/lp64/equiv/RUN/a64` (each takes about 7 min 30 s), then compare
+`--streams sim`, `gfx` and `snd` as above. All must be identical: 38, 38
+and 24 streams (a demo's sound is never judged). Run both again with
+`--profile all` for the fork's options. `a64:mac` has no line in
+`lp64_equiv_expected.txt`. The drawn pixels are not compared by number:
+the two rasterizers differ in every case (`lp64_equiv_pictures.py
+shots`), and `--draw --shots 600` screenshots are read by eye. In the
+container the two heaviest stages pass the time limit when drawn in
+software; give that run `--timeout-scale 4`.
+
+### What is different in the window
+
+- **Retina.** The window allows HiDPI, so the drawable has more than one
+  pixel a point and the game draws at the display's own resolution; there
+  is no setting. A run with `GE_WINDOW` set (every tool's) keeps one pixel
+  a point, so pictures and digests do not depend on the Mac's display.
+  `GE_HIDPI=1` or `0` overrides either way, for measuring. Sizes saved to
+  `midas.ini` and positions given to SDL are points; sizes given to the
+  renderer are pixels; `port/src/port_hidpi.c` converts, and
+  `input_pc.c` converts the pointer where it meets the menus.
+- **Fullscreen.** Borderless, the default, is the system's fullscreen
+  (SDL's desktop fullscreen): the menu bar and Dock are hidden and the
+  picture sits below the camera housing (1,728x1,084 points on the
+  built-in display of the Mac this was measured on). Exclusive is SDL's
+  and takes the whole panel. Option-Return toggles; the window's green
+  button and Control-Command-F go through the system, which the game does
+  not see (the Display Mode row may go on saying Windowed).
+- **The render thread** is on at the shipped 120 Hz tick, as elsewhere.
+  Window queries stay on the main thread: it reads the drawable's size
+  when a window event says it changed and the render thread reads the
+  copy. Check a change there with Xcode's checker and the exercise hook
+  (visible, a minute):
+
+  ```bash
+  DYLD_INSERT_LIBRARIES=/Applications/Xcode.app/Contents/Developer/usr/lib/libMainThreadChecker.dylib \
+    GE_ROM="$ROM" GE_STAGE=33 GE_FRAMES=7200 GE_WINDOW_EXERCISE=480 GE_NOINPUT=1 \
+    SDL_AUDIODRIVER=dummy GE_NOINISAVE=1 ./IronSights
+  ```
+
+  `GE_WINDOW_EXERCISE=N` (macOS only) resizes the window and switches the
+  system's fullscreen on and off every N pumps from the main thread. The
+  log must hold no `Main Thread Checker:` line and end at its frame limit.
+- **The GL context** is 4.1 core, asked for first. The log's `GL: 30
+  functions not exported by this context` counts entry points glad's
+  loader asks for and Apple's core profile lacks; the renderer calls none.
+- **Baked Lighting** sorts its triangles with a stable sort on macOS
+  (`port/src/port_baked_sort.h`), because macOS's `qsort` orders equal
+  keys otherwise than glibc's and the bake then differed from Linux's.
+- **Pace.** At the default `tickhz=120` on a 120 Hz display the game
+  holds the display's rate. At `tickhz=60` on such a display frames are
+  uneven with vsync on (the pump's 60 Hz timer against the display's
+  retraces, in the shared pacing code); `vsync=0` or the default tick
+  avoids it.
+
+### Cost
+
+`bench.py run --smoke --build mac=build/mac/video/IronSights --out
+build/mac/bench/smoke.json` (set `GE_ROM`; add `--hidden` to work beside
+it) is the smoke benchmark; `--build retina=...@GE_HIDPI=1` and
+`--build nothread=...@GE_RENDERTHREAD=0` measure Retina and the render
+thread against it in one session. A hidden window on a Mac is faster than
+a shown one and noisier, so compare like with like. `stock.py` builds only
+Windows executables and `GE_PROFILE` is Windows code: macOS has no
+"before" build, and FORK-093 holds its first baseline.
+`late_load_audit.py --exe build/mac/video/IronSights --no-pack --env
+GE_WINDOW_HIDDEN=1 --env SDL_MAC_BACKGROUND_APP=1 --keep --out
+build/mac/late-loads` audits the stages (under two minutes).
+
 ## What is different on macOS
 
 - **macOS code is in one file.** `port/src/port_macos.c`

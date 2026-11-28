@@ -311,6 +311,13 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(plan.linux_other_games(entries, 100), ['IronSights'])
         self.assertEqual(plan.linux_other_games(entries, None), ['IronSights', 'IronSights'])
 
+    def test_a_hidden_run_on_a_mac_keeps_its_window_hidden(self):
+        # Act and assert: only a macOS build reads these; Windows hides through its start-up
+        # information and Linux has no hidden mode
+        self.assertEqual(plan.hidden_env('darwin'), {'GE_WINDOW_HIDDEN': '1', 'SDL_MAC_BACKGROUND_APP': '1'})
+        self.assertEqual(plan.hidden_env('win32'), {})
+        self.assertEqual(plan.hidden_env('linux'), {})
+
     def test_a_run_off_windows_without_out_is_refused(self):
         # Act, Assert: the default would put results and run folders under build_win
         with self.assertRaisesRegex(SystemExit, '--out'):

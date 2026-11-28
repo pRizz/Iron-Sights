@@ -1,6 +1,6 @@
 """Check inventory classification and isolated mission audit verdicts."""
 import json
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 import os
 from pathlib import Path
@@ -125,9 +125,10 @@ class VideoSmokeTests(unittest.TestCase):
     """`--mission-smoke ... --video` runs the missions on a GE_VIDEO executable offscreen, as
     lp64_play.py run --video runs its cases (LP64-006 Task 10)."""
 
-    def video_smoke(self, pictures):
-        """Runs the one-mission smoke through main() with --video on a child that draws PICTURES;
-        returns the status, the mission's record and the child's environment, folder and timeout."""
+    def video_smoke(self, pictures, extra=()):
+        """Runs the one-mission smoke through main() with --video (and EXTRA arguments) on a child
+        that draws PICTURES; returns the status, the mission's record and the child's environment,
+        folder and timeout."""
         seen = {}
 
         def run(args, cwd, env, stdout, timeout, **kwargs):
@@ -140,12 +141,40 @@ class VideoSmokeTests(unittest.TestCase):
             (folder/'video').write_bytes(b'test')
             (folder/'rom').write_bytes(b'test')
             argv = ['audit_buffers.py', '--mission-smoke', str(folder/'video'), '--rom', str(folder/'rom'),
-                    '--video', '--frames', '1800', '--jobs', '1', '--output', str(folder/'results.json')]
+                    '--video', '--frames', '1800', '--jobs', '1', '--output', str(folder/'results.json'), *extra]
             with patch.object(audit, 'MISSIONS', ('dam',)), patch.object(audit.subprocess, 'run', side_effect=run), \
                     patch('sys.argv', argv), redirect_stdout(StringIO()):
                 status = audit.main()
             record = json.loads((folder/'results.json').read_text())[0]
         return status, record, seen
+
+    def test_a_visible_smoke_on_a_mac_shows_its_window(self):
+        # Arrange: a macOS host's variables, whatever host the test runs on
+        mac = lp64_play_run.host_video_variables('darwin')
+
+        # Act
+        with patch.object(lp64_play_run, 'VIDEO_VARIABLES', mac):
+            _, _, hidden = self.video_smoke(pictures=1800)
+            _, _, shown = self.video_smoke(pictures=1800, extra=('--visible',))
+
+        # Assert: the two variables that hide the window are gone, and nothing else changed
+        self.assertEqual((hidden['env']['GE_WINDOW_HIDDEN'], hidden['env']['SDL_MAC_BACKGROUND_APP']), ('1', '1'))
+        self.assertNotIn('GE_WINDOW_HIDDEN', shown['env'])
+        self.assertNotIn('SDL_MAC_BACKGROUND_APP', shown['env'])
+        self.assertEqual((shown['env']['SDL_VIDEODRIVER'], shown['env']['GE_WINDOW']), ('cocoa', '640x480'))
+
+    def test_visible_without_video_is_refused(self):
+        # Arrange
+        argv = ['audit_buffers.py', '--mission-smoke', 'exe', '--rom', 'rom', '--visible', '--output', 'out.json']
+
+        # Act
+        with patch('sys.argv', argv), redirect_stdout(StringIO()), redirect_stderr(StringIO()) as err:
+            with self.assertRaises(SystemExit) as stop:
+                audit.main()
+
+        # Assert
+        self.assertEqual(stop.exception.code, 2)
+        self.assertIn('--visible needs --video', err.getvalue())
 
     def test_video_smoke_sets_the_hosts_video_variables(self):
         # Arrange

@@ -94,6 +94,10 @@ def host_video_variables(platform: str = sys.platform) -> dict[str, str]:
     return variables
 
 
+# The two of them that keep a macOS case's window off the screen. A tool's visible pass
+# (audit_buffers.py --mission-smoke --video --visible) leaves them out of a case's environment.
+HIDDEN_VARIABLES = ('GE_WINDOW_HIDDEN', 'SDL_MAC_BACKGROUND_APP')
+
 # The host's own set (host_video_variables has the reasons).
 VIDEO_DRIVER = host_video_driver()
 VIDEO_VARIABLES = host_video_variables()

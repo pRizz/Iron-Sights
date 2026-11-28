@@ -118,7 +118,8 @@ def video_problem(text):
     return None
 
 
-def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick=False, video=False):
+def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick=False, video=False,
+                  visible=False):
     """Every child owns its executable/runtime directory. FIXED_TICK runs one game field a frame
     with the 64-bit census lines, for lp64_census.py. VIDEO runs a GE_VIDEO executable offscreen with
     lp64_play_run's variables, HOME, icon cache and windowed midas.ini in the child's folder, limited
@@ -144,6 +145,10 @@ def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick
             timeout = 300 if leaks else 120
             if video:
                 env.update(lp64_play_run.VIDEO_VARIABLES)
+                if visible:
+                    # One pass a person can watch (MAC-002 Task 9): on macOS the window is shown.
+                    for name in lp64_play_run.HIDDEN_VARIABLES:
+                        env.pop(name, None)
                 env = lp64_play_run.folder_environment(env, folder, VIDEO_DISPLAY)
                 timeout = lp64_play_run.timeout_seconds(frames)
             log_path = output.parent / (stage + '.log')
@@ -195,12 +200,18 @@ def main():
     parser.add_argument('--video', action='store_true',
                         help='Mission smoke on a GE_VIDEO executable, offscreen (on macOS in a hidden window) as '
                              'lp64_play.py run --video')
+    parser.add_argument('--visible', action='store_true',
+                        help='With --video on macOS: show each mission\'s window instead of keeping it hidden '
+                             '(use --jobs 1; elsewhere it changes nothing)')
     options = parser.parse_args()
+    if options.visible and not options.video:
+        parser.error('--visible needs --video: a headless build has no window')
     if options.mission_smoke:
         if not options.rom or not 600 <= options.frames <= 36000:
             parser.error('--mission-smoke needs --rom and 600..36000 frames')
         return mission_smoke(options.mission_smoke, options.rom, options.output,
-                             options.frames, options.jobs, options.leaks, options.fixed_tick, options.video)
+                             options.frames, options.jobs, options.leaks, options.fixed_tick, options.video,
+                             options.visible)
     names = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z']).decode().split('\0')
     sources = [source_record(name, (ROOT/name).read_bytes()) for name in names
                if Path(name).suffix.lower() in EXTENSIONS and (ROOT/name).is_file()]
