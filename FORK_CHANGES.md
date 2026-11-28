@@ -42,12 +42,12 @@ passed on 8441b97, and release `build-463.1-8441b979f9fa` is the first with
 it): the Updates page in both
 menus, the legal screen's indicator, the file-select notice, and Automatic
 as the default. The page's What's New button was removed after UPD-003
-(owner decision, 2026-11-28). UPD-004 (the real release cycle) is in
-progress: `update_cycle.py` ran every flavor from build-463.1 to build-467.1
-(14 of 16 cases passed) and found a 32-bit Linux large-inode bug, fixed in
-11cc113 (every CI job passed; release `build-469.1-11cc113e0332` is the
-first with the fix) and waiting for a cycle from that release to a later
-one. The plan
+(owner decision, 2026-11-28). UPD-004 (the real release cycle and
+hand-over) is done (2026-11-28): `update_cycle.py` ran every flavor from
+build-463.1 to build-467.1 (14 of 16 cases passed), found a 32-bit Linux
+large-inode bug, fixed in 11cc113 (every CI job passed; release
+`build-469.1-11cc113e0332` is the first with the fix), and then passed all
+16 cases from build-469.1 to build-471.1. The plan
 was drafted on 2026-11-27 and the owner accepted it
 the same day with five decisions. Every CI release counts as an update, with
 checks at most twice a day. Automatic mode holds the launch with an indicator
@@ -364,6 +364,23 @@ the flags and present with them; `test_update.sh` passes at 32 and 64
 bits. The fix acts in the installed build, so it is shown by a cycle from
 the first release that carries it to a later one. The i686 AppImage
 passed, since its swap replaces one file and needs no `stat`.
+
+The second full run (2026-11-28, from `build-469.1-11cc113e0332`, build
+714, the first release with the fix, to `build-471.1-46159797d7e3`, build
+716, published by another change pushed meanwhile) passed all 16 cases,
+132 checks: every Automatic case installed build 716, restarted, confirmed
+and kept the edited file as `NAME.edited`, the i686 tarball and Steam Deck
+ZIP included (Windows 8 to 9 s from launch, AppImages 10 s, the other Linux
+packages 33 to 39 s), and every Notify case found build 716 and installed
+nothing. The commit that recorded 11cc113's CI result (0cb97d1) published
+no release: every build and test job passed, but its `publish` job's `gh
+release create` was refused with HTTP 403 ("Resource not accessible by
+integration"), and again on a rerun of that job, while the runs for the
+commits before and after it published normally; the cause was not found,
+and its packages were not needed, since the cycle ran to build 716. CI's
+release notes (`windows-release.yml`) now say that desktop builds from
+build-463.1 update themselves and where to turn it off, instead of only
+"Preserve Data and midas.ini when updating".
 
 Player documents: the Windows `START-HERE.txt` has a new UPDATING section
 (the twice-a-day check and self-update, the skip, Off and Notify in
