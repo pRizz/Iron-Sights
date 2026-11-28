@@ -2639,6 +2639,13 @@ touched on the Mac.
   Compiled only on macOS; `compare_win32.py commits macos/strict
   WORKTREE` before the commit said `identical in loaded code and data`.
 
+- *Task 12, "Build the macOS video tree in CI".* Not a strict-tier
+  file: `.github/workflows/windows-release.yml`, job `macos-arm64-tests`,
+  gains a step that configures and builds `build/mac/video` with SDL2 from
+  Homebrew's prefix, and its gate and narrowing steps take both trees. It
+  is on the branch because the video tree builds only with the branch's
+  `port/fast3d/` edits, and lands with them.
+
 ### FORK-092 — Linux weapon icons, icon cache and save transfer dialogs
 
 **Status:** Implemented on 2026-11-25 at the owner's request, during LP64-007
