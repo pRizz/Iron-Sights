@@ -30,6 +30,55 @@ new areas. Status describes implementation state, not Git publication state.
 
 ## Inventory
 
+### FORK-096 — CI tests in three parallel legs
+
+**Status:** on `main` (2026-11-28; owner decision the same day). The
+`tests` job of `.github/workflows/windows-release.yml` is a matrix of three
+legs, each on its own `ubuntu-24.04` runner with the same setup steps
+(checkout, `ci_dependencies.py` prepare and install, the SDL MinGW archive),
+`fail-fast: false`, and only its own step:
+
+- `tests (harnesses)`: every `test_*.sh` / `test_*.py` line, the settings
+  placement, casts and overlays checks, and `hand_gallery.py verify
+  --allow-pending`, in the order they ran before.
+- `tests (gate)`: the `gate`, `gate-video` and `gate-mingw` trees, then
+  `lp64_diagnostics.py gate`, `narrowing --check`, `unprototyped --check`
+  and `lp64_pointer_types.py check`.
+- `tests (link)`: the 32-bit headless link check (`build/lp64/diag`), both
+  LTO trees and `lp64_lto.py check`.
+
+No command was dropped, changed or reworded; each still sits on its own
+line of the workflow, so `test_harness_widths.sh` and
+`test_lp64_overlays_check.py` find them. `publish` still `needs: tests`,
+which waits for all three legs, so a failure in any leg still stops a
+release. The inherited upstream baseline has no CI of this kind; this entry
+changes only fork tooling.
+
+**Why:** measured over ten successful `main` runs (46174065875 to
+46191667144), a push took 6.5 to 13.5 minutes to a release (median 9.2;
+two runs queued 3.4 and 7.0 minutes behind the previous push), and the one
+`tests` job, 5.8 to 8.9 minutes, was the whole critical path: every other
+job `publish` needs ended by about 2.4 minutes. Its single step took 330 s
+on a fast runner (run 46191667144) and 499 s on a slow one (46188701592):
+the harnesses 137 / 190 s, the diag build 18 / 32 s, the gate trees and
+`gate` 53 / 89 s, `narrowing` 16 / 27 s, `unprototyped` 45 / 72 s, the two
+LTO trees 56 / 84 s, after about 35 to 55 s of setup. The static passes
+already use every core (`ThreadPoolExecutor` at `cpu_count`), so only more
+runners shorten them; the repository is public, so the two extra runners
+cost nothing.
+
+**Considered and not done:** splitting the harnesses further (about half a
+minute more, since the gate leg then sets the pace), ccache for the diag and
+LTO trees and Docker layer caching for the Linux images (off the critical
+path), merging the narrowing and unprototyped passes (changes how two
+exact-match allowlist checks compile), and `cancel-in-progress` (could cancel
+a publish). `web-pages.yml` (6 to 9 minutes a push) is untouched.
+
+**Validation:** the workflow parses with the three legs and their `if:`
+conditions; `test_harness_widths.sh`, `test_lp64_overlays_check.py`,
+`test_hand_gallery.py` and the publish tests of `test_distribution.py`
+pass locally. Timings after the change: pending the first run.
+
 ### FORK-095 — In-game updater
 
 **Status:** UPD-001 (package identity) is done on `main` (0f82e0d, every CI
