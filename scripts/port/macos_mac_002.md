@@ -754,7 +754,7 @@ from the drawable".
   `FORK_CHANGES.md`
 - Branch: `port/fast3d/gfx_sdl2.cpp` (`:219-261`, `:351-387`, `:670-679`)
 
-- [ ] **Step 1: Borderless is SDL's desktop fullscreen on macOS**
+- [x] **Step 1: Borderless is SDL's desktop fullscreen on macOS**
 
 Under `__APPLE__`, `fullscreen=borderless` (the default) and
 `fullscreen=fullscreen` enter and leave through
@@ -763,14 +763,14 @@ the menu bar and the Dock; the windowed size and position are restored on
 leaving. Expected (visible, 5 s, started with each ini value): the log
 names the mode, and the drawable is the display's pixel size.
 
-- [ ] **Step 2: Exclusive mode**
+- [x] **Step 2: Exclusive mode**
 
 Start with `fullscreen=exclusive` (visible, 5 s). If it enters, draws
 and leaves with the desktop as it was, it stays SDL's. If it faults or
 leaves the display in another mode, exclusive means desktop fullscreen on
 macOS and the help line says so. Record which.
 
-- [ ] **Step 3: The keys**
+- [x] **Step 3: The keys**
 
 Command-Q reaches the game as `SDL_QUIT` and takes the saving quit path
 (`video.c:2717-2738`): check that `midas.ini` is written. The fullscreen
@@ -782,7 +782,7 @@ another app. Prompts and help text name keys as SDL names them on macOS
 player is corrected in the macOS build. A convention left unsupported is
 recorded in FORK-093 with its reason.
 
-- [ ] **Step 4: Check and commit**
+- [x] **Step 4: Check and commit**
 
 The task check. The keys and the mode changes at run time are on Task
 13's list for the owner; this task leaves each one written there with
