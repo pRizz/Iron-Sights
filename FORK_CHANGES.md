@@ -30,6 +30,49 @@ new areas. Status describes implementation state, not Git publication state.
 
 ## Inventory
 
+### FORK-097 — Browser CI: overlapped Playwright install and room audit
+
+**Status:** on `main` (2026-11-28; owner decision the same day). Two changes
+to the `build` job of `.github/workflows/web-pages.yml`, which remain fork
+tooling with no upstream counterpart:
+
+- `bunx playwright install --with-deps chromium` runs in the background
+  during "Build pinned SDK game and filesystem fixture without a ROM",
+  logging to `$RUNNER_TEMP/playwright-install.log`; the step waits for it,
+  prints its log and fails if it failed. It used to run at the end of
+  "Assemble and verify the public artifact".
+- In "Test production project paths and browser storage", `bun run
+  test:room` runs in the background against the same `vite preview` server
+  while the other six audits run in order, chained with `&&` (errexit does
+  not apply inside a group tested by `||`). Its output is printed after
+  them from `build/web/room-audit.log`, and the step fails if either group
+  failed. Each audit has its own browser, contexts and output folder
+  (`build/web-room/audit`, `build/web-startup/ui`, `build/web-touch/ui`),
+  and the touch, storage, filesystem and sampler audits serve their own
+  fixtures on ports the system picks.
+
+No audit or command was removed or changed.
+
+**Why:** over ten successful runs the job took 5.8 to 8.6 minutes (median
+6.8). The SDK build step took 142 s (122 to 181): on run 46196247839 the
+image pull 19 s, the compile 75 s and the callback-types audit 28 s. The
+assemble step took 26 s (19 to 41), mostly the Playwright install. The
+browser tests took 224 s (172 to 290), one after another on SwiftShader:
+`room-audit` 127 s, `startup-ui` 44 s, `touch` 20 s, `launcher-ui` 5.5 s
+and the last three about 2 s. Overlapping the room audit with the other 73 s
+could save up to about 70 s, less whatever the two groups lose sharing the
+runner's four cores, since SwiftShader renders on the CPU; the install
+overlap about 25 s.
+
+**Considered and not done:** ccache inside the pinned emsdk container (a
+toolchain change), separate browser-test jobs (each pays about a minute of
+setup and an artifact download) and caching the emsdk image (restoring it
+costs about what pulling does).
+
+**Validation:** both run blocks pass `bash -n`, and a `set -e` script showed
+that the `&&` group stops at a failing command and reports its status.
+Timings after the change: pending the first run.
+
 ### FORK-096 — CI tests in three parallel legs
 
 **Status:** on `main` (2026-11-28; owner decision the same day). The
