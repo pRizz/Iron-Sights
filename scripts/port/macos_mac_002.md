@@ -796,7 +796,7 @@ what should happen. Branch: "Use the system's fullscreen on macOS".
   off on macOS), `FORK_CHANGES.md`
 - Branch: `port/fast3d/gfx_sdl2.cpp` (`:615-616`, `:702-709`, `:732`)
 
-- [ ] **Step 1: Measure it as it is (visible, 60 s)**
+- [x] **Step 1: Measure it as it is (visible, 60 s)**
 
 Dam at the shipped 120 Hz tick in a 640x480 window, from a folder made
 as in Task 2's Step 4, with Xcode's checker loaded:
@@ -810,7 +810,7 @@ Record every `Main Thread Checker:` report with its call, the `ge:
 stats:` lines' frame rate, and the count of `ge: hitch:` lines. The same
 run on the sanitizer build.
 
-- [ ] **Step 2: Keep window queries on the main thread**
+- [x] **Step 2: Keep window queries on the main thread**
 
 Under `__APPLE__`: the drawable's size and the window's position are
 read on the main thread when the size or position changes and kept in
@@ -819,12 +819,12 @@ two atomics that the render thread reads (`gfx_sdl2.cpp:615-616`); the
 render thread holds the context. Expected: Step 1's run again with no
 report.
 
-- [ ] **Step 3: The cost of going without**
+- [x] **Step 3: The cost of going without**
 
 The same run with `GE_RENDERTHREAD=0`. Record frame rate, hitches and the
 `gl`, `swap` and `idle` figures of the stats lines beside Step 2's.
 
-- [ ] **Step 4: Check and commit; the decision waits for the owner**
+- [x] **Step 4: Check and commit; the decision waits for the owner**
 
 The task check. The macOS plan keeps the thread if a 120 Hz run with
 resizing, fullscreen changes and a display change shows no fault: those
