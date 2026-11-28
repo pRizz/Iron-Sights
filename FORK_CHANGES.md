@@ -77,7 +77,14 @@ a publish). `web-pages.yml` (6 to 9 minutes a push) is untouched.
 **Validation:** the workflow parses with the three legs and their `if:`
 conditions; `test_harness_widths.sh`, `test_lp64_overlays_check.py`,
 `test_hand_gallery.py` and the publish tests of `test_distribution.py`
-pass locally. Timings after the change: pending the first run.
+pass locally. The first split (922fb45) ran the two legs into a missing
+space: `-B build/lp64/gate` and `-B build/lp64/lto` had lost the space
+before `-DCMAKE_BUILD_TYPE`, so run 46194487929's gate and link legs failed
+and `publish` was skipped. The fix restores both, and a comparison of every
+command line of the `tests` job's run steps (parsed with PyYAML) with the
+workflow at d70dcc6 finds the same 124 lines, none added or lost. On that
+first run the harnesses leg took 3.4 minutes (140 s step, about 60 s
+setup). Timings after the fix: pending its run.
 
 ### FORK-095 — In-game updater
 
