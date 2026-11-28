@@ -12,6 +12,7 @@ extern int strcmp(const char *, const char *);
 #pragma GCC diagnostic pop
 #include "../../port/src/port_mission_times.c"
 #include "test_headshots_records.c"   /* FORK-083 */
+#include "test_mission_stats.c"       /* FORK-098 */
 
 s32 portUnlockAll(void) { return 1; }
 void osSyncPrintf(const char *fmt, ...)
@@ -48,10 +49,12 @@ static void testUnavailableTimes(void)
     char text[8];
     s32 mission, difficulty;
     fileSetDifficultyStageTime(&saves[0], SP_LEVEL_DAM, DIFFICULTY_SECRET, 1500);
-    /* Act / Assert: a capped completion reads 17:03+ (the page has no row
-     * checkmarks to show it); Unlock All and 007 never manufacture a time. */
-    assert(portMissionBestTimeText(SP_LEVEL_DAM, FOLDER1, DIFFICULTY_SECRET, text, sizeof(text)));
-    assert(strcmp(text, "17:03+") == 0);
+    /* Act / Assert: the cap with no recorded completion is what a harder
+     * completion leaves on an easier difficulty, so it reads unplayed
+     * (FORK-098; test_mission_stats.c shows a recorded one reading 17:03+);
+     * Unlock All and 007 never manufacture a time. */
+    assert(!portMissionBestTimeText(SP_LEVEL_DAM, FOLDER1, DIFFICULTY_SECRET, text, sizeof(text)));
+    assert(strcmp(text, "--:--") == 0);
     for (mission = SP_LEVEL_DAM; mission < SP_LEVEL_MAX; mission++)
         for (difficulty = DIFFICULTY_AGENT; difficulty <= DIFFICULTY_007; difficulty++) {
             assert(!portMissionBestTimeText(mission, FOLDER3, difficulty, text, sizeof(text)));
@@ -91,6 +94,7 @@ int main(void)
     testUnavailableTimes();
     testBoundedOutput();
     testHeadshotsRecords();
-    puts("Mission best-time checks passed: packed records, folders, sentinel, 007, Unlock All, bounded output and Headshots Only records.");
+    testMissionStats();
+    puts("Mission best-time checks passed: packed records, folders, sentinel, 007, Unlock All, bounded output, Headshots Only records and mission records.");
     return 0;
 }

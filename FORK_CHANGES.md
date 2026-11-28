@@ -30,6 +30,198 @@ new areas. Status describes implementation state, not Git publication state.
 
 ## Inventory
 
+### FORK-098 — Mission records: record cards, debrief note and implied-completion times
+
+**Status:** on `main` (2026-11-28; owner approval the same day after a
+play-test of the Windows build in the main `build_win/IronSights.exe`). The
+play-test found the row highlight cutting through the CHEAT UNLOCKED badge,
+fixed below. Numbered FORK-098 when rebased: `main` had meanwhile given
+FORK-097 to the browser CI change. Linux, Steam Deck, macOS and browser
+builds were not run locally.
+
+**Inherited behaviour:** the N64 save keeps one best time per mission and
+difficulty (Agent to 00 Agent), whole seconds capped at 1023, for runs without
+cheats. When a harder difficulty is completed,
+`fileUnlockStageInFolderAtDifficulty` (`file2.c`) writes `99999999` to every
+easier difficulty, which the codec clamps to 1023. That keeps the stock unlock
+and completion rules (`fileGetSaveStageCompletedForDifficulty` reads any
+non-zero time), but an implied completion and a real one slower than 17:03 read
+alike. FORK-083 showed that cap as `17:03+`, so completing only 00 Agent showed
+`17:03+` on Agent and Secret Agent. Whichever difficulty row the cursor's height
+fell in was selected across the page's whole width.
+
+**What it does:**
+- **Saved records.** `Data/Saves/missionstats.ini` (`[mission_stats]`,
+  `version=1`) keeps, per folder, mission and difficulty:
+  - counts per mode (`_count0` normal runs, `_count1` Headshots Only runs):
+    attempts, completions, deaths and kills over every run;
+  - two records, each the run behind its column's time: `_best`, any run, as
+    the stock save keeps it, and `_hs`, the Headshots Only column.
+
+  A record holds frames (hundredths), kills, shots, head/body/limb/other hits,
+  the Accuracy hits, the weapon of choice (both hands, as item IDs), the
+  Reinforcements level, Headshots Only, and the local date (YYYYMMDD). Fields
+  are comma lists that only ever grow at the end: a missing field reads 0 and
+  an extra one is ignored. Unknown or out-of-range keys are ignored.
+  Erase and copy follow the folder (`file2.c`, beside FORK-083's hooks).
+  Harness runs (`GE_NOINISAVE`, `GE_WINDOW`) read the file but never write it.
+  The store creates `Data/Saves` if missing, since a run's counts are written
+  before the save is. The file is read when the first stage finishes loading
+  (`boss.c`, beside `portLateLoadStageReady`) or on first use in the front
+  end, never during play.
+- **Recording rule.** The stock rule (not 007, no cheats), in solo play outside
+  demo playback, for a stage whose briefing page matches (not Cuba). Every stage
+  exit counts an attempt: completions and scripted ends through
+  `bossReturnTitleStage` (`portMissionEndLog`), and deaths and watch aborts,
+  which skip it, through a hook at the start of `bossRunTitleStage` that runs
+  once per exit. A completion is recorded after the stock and Headshots Only
+  writes in `end_of_mission_briefing`. A record is only ever the run behind its
+  column's shown time. It replaces a kept record that is not that run, or a
+  slower run of the same second (the save keeps whole seconds, the record
+  hundredths). A run slower than a best set before the records never becomes
+  its record. 007 is not recorded, as in the stock save.
+- **Implied completions.** The difficulty page's stock column, the Mission
+  Timer's BEST (FORK-015) and the record card show the 1023 cap as `17:03+`
+  only where a completion of that difficulty was recorded. Otherwise it reads
+  `--:--`, as unplayed (`portMissionStatsShownSeconds`). Unlock and completion
+  logic are untouched. Old saves: an implied cap now reads `--:--`; a real
+  17:03+ completion made before this build also reads `--:--` until that
+  difficulty is completed again (the owner accepted no back-fix).
+- **Difficulty page targets.** Only the difficulty names start a mission: the
+  band from the paper's left margin (x 40; the page's entry snap puts the cursor
+  at x 106) up to the stock time cell's hit area (x 269), over the unlocked
+  rows. The row highlight box ends there too (`PORT_MISSION_TIMES_ROW_RIGHT`
+  269, from FORK-083's 386; a compile-time check holds it to the cell's edge);
+  the cheat badge's extra height stays. The first build used the stock box's
+  0xF0, which cut through the **CHEAT UNLOCKED** badge under the owner's
+  cursor; the owner asked for the band to reach the time cell instead. Each
+  shown time, stock or Headshots Only, is its own
+  target with its own highlight box (54 units wide, the rows' height). An empty
+  `--:--` cell and 007's row do nothing. Pointing anywhere else highlights nothing.
+- **Record card.** Confirming a time cell (A, Start or Z on a pad, Enter, a
+  click, a browser tap) opens its record card in the difficulty list's place,
+  using the debrief's labels and positions: `<DIFFICULTY> RECORD:` (the
+  Headshots Only card adds the column's mark and **HEADSHOTS ONLY** in red), time
+  as `MM:SS:hh` with the date, a Modifiers row when the run used Headshots Only
+  (on the stock card) or More/Relentless reinforcements, Accuracy, Weapon of
+  choice (`x 2` for a matched pair), Shot total, Kill total, and Head/Body/Limb/
+  Other hits with shares. A footer at 0.8 scale gives Runs, Completed, Died and
+  Kills over all runs (both modes on the stock card, Headshots Only runs on its
+  card). A time with no record behind it shows the time and says it was set
+  before this build kept mission records, with the counts if any. Any confirm
+  off the previous tab, or B, closes the card with the page-turn sound. The
+  previous tab still goes back. Opening the page closes any card.
+- **Debrief note.** After a recorded run, the STATISTICS line shows, right-
+  aligned to the paper: **NEW RECORD** in the emphasis red, with the time gained
+  when a best stood before (`-0:12:41`, or `-0:12` against a best set before
+  the records), or the time off the best in black (`+0:05 OFF BEST`). A
+  Headshots Only run compares with its own column. The note takes the largest
+  of 0.8, 0.7 or 0.6 scale that clears the heading and the Headshots Only badge,
+  then drops the time. A run that was not recorded shows nothing.
+- **Inputs.** Every input reaches every target with the menu cursor it already
+  moves (stick and keyboard steer it, the mouse places it, a browser tap is
+  cursor motion plus A), so no native touch context was added. Touch closes a
+  card with a tap, which is A. No prompt names a control.
+
+**Deliberately not done (core version):** no 007 records, no per-objective
+splits, damage, alarms or kill kinds, no saved hit map, and no back-fill of old
+saves' real 17:03+ completions. The debrief keeps its own stock drawing code.
+The card copies its layout instead of sharing a renderer with it, because
+FORK-048's hit-map layout rearranges the debrief's counts.
+
+**Shared hooks in upstream files** (all `#ifndef TARGET_N64`):
+- `boss.c`: `bossRunTitleStage` (the exit count) and the stage-ready preload.
+- `file.c`: `portMissionEndLog` (the stage end) and `end_of_mission_briefing`
+  (the record, after the Headshots Only write).
+- `file2.c`: folder erase and copy.
+- `front.c`: the difficulty page's init (closes the card) and hit test (card
+  modal, time cells, name band before the stock height bands); its confirm and
+  B (open, close); its draw (the card's early return, the highlighted cell); and
+  the debrief note after the Headshots Only badge.
+
+**Sources:**
+- [port_mission_stats.h](port/include/port_mission_stats.h): the rules and
+  pure helpers.
+- [port_mission_stats.c](port/src/port_mission_stats.c): the store and file.
+- [port_mission_stats_game.c](port/src/port_mission_stats_game.c): run
+  gathering, stage end and exit, the debrief note.
+- [port_mission_record_card.c](port/src/port_mission_record_card.c) and
+  [its header](port/include/port_mission_record_card.h): the card and the note.
+- [port_mission_times.c](port/src/port_mission_times.c): shown seconds, cell
+  and name hit tests, the cell highlight.
+- `portReinforcementsStageLevelNow` in
+  [port_reinforcements_game.c](port/src/port_reinforcements_game.c).
+- The HUD BEST in [port_mission_clock.c](port/src/port_mission_clock.c).
+- Browser persistence and backups in [backup.ts](web/src/backup.ts) and
+  [persistent-files.ts](web/src/persistent-files.ts).
+- [README](README.md) "Mission records".
+
+`ge: mission stats:` lines on stderr log each counted run and each record.
+
+**Checks:**
+- [test_mission_stats.c](scripts/port/test_mission_stats.c), run by
+  [test_mission_times.sh](scripts/port/test_mission_times.sh) with the real save
+  codec in both Unlock All variants at 32 and 64 bits:
+  - a 00 Agent completion's fill reads `--:--` on Agent and Secret Agent while
+    the stock completion status still reports them complete;
+  - a recorded 1100-second run reads `17:03+`;
+  - kept runs: the first, a faster run of the same second, a slower run;
+  - whole-second comparison against a best set before the records;
+  - a Headshots Only run backing both columns;
+  - counts, including a death;
+  - the file round trip with unknown, malformed, short and long lines;
+  - folder copy and erase;
+  - the time cells and the names band, which meet at x 269 with no gap or
+    overlap.
+
+  `test_mission_times.c` now expects an uncompleted cap to read `--:--`.
+  [test_hud.c](scripts/port/test_hud.c) checks the HUD BEST hides an implied
+  cap and keeps a recorded one. `test_hud.sh` and `test_mission_cheats.sh`
+  pass at both widths.
+- `web/src/backup.test.ts` allows `Data/Saves/missionstats.ini`: 38 pass.
+- CI's gate leg on the rebased tree, in the x86_64 container: `lp64_diagnostics.py
+  gate` compiled the headless, video and MinGW x64 trees (365, 407 and 405
+  files, 0 failed; the MinGW tree configured with the image's
+  `SDL2_MINGW_ROOT`, which CI unpacks to the default path), `narrowing
+  --check` (0), `unprototyped --check` (3 calls, all allowed) and
+  `lp64_pointer_types.py check` (121 types) pass. The first run flagged the
+  probe's `strncmp`, which the game's `string.h` does not declare; the probe
+  now tests the first letter. The link leg, before the rebase: the 32-bit
+  headless build links and `lp64_lto.py check` finds its 15 allowed mismatches.
+- The hand gallery regenerated from the final build with 0 of 108 image
+  cells changed (its source fingerprint only); `verify` passes.
+- Bright Builds checks: 0 findings. Settings placement passes (no setting
+  added). `lp64_casts.py check`: 24 casts, all allowed. `lp64_overlays.py
+  check --no-defects`: 1634 sites, 0 defects. The Windows build links with no
+  errors or warnings in the grep of its log.
+- In game, at 1280x960, from isolated fixtures:
+  - [audit_mission_cheats.ps1](scripts/port/audit_mission_cheats.ps1) gained
+    `-RecordLines` (records fixture lines), `-Confirm` (one A press through
+    `GE_INPUTPLAY` with the cursor parked) and `-Measured` (the fixture's capped
+    cells count as recorded completions). Its captures showed: the stock cell
+    highlight; the implied 00 Agent cap as `--:--`; a measured `17:03+` beside
+    an unplayed one; the name band's highlight from x 106; a CHEAT UNLOCKED
+    row's highlight covering the whole badge and ending short of the time cell;
+    the stock and Headshots Only cards; the card with no record.
+  - [audit_hitmap.ps1](scripts/port/audit_hitmap.ps1) `-Record` (the probe's
+    new `record=new|<+-frames>[s]` fixture in
+    [port_hitmap_probe.c](port/src/port_hitmap_probe.c)) showed NEW RECORD with
+    a delta, `+0:05 OFF BEST` beside the New Cheat notice, NEW RECORD beside
+    the Headshots Only badge, and the delta form shrunk to fit beside the badge.
+  - An uncheated Dam run aborted by the probe in an isolated folder (no
+    `GE_WINDOW`) twice wrote `f1_m00_d0_count0=1,0,0,2` and created
+    `Data/Saves`.
+- **Not verified:**
+  - a real completed mission's record and debrief note in play by an automated
+    run (the store's path is covered by the ROM-free test; the owner approved
+    the play-tested build without reporting whether a mission was completed);
+  - Bond's death path in game (it shares the abort's hook);
+  - a late-load audit (the file is read at the stage-ready point, outside
+    play; `late_load_audit.py` times only instrumented loads).
+
+  No render pass or per-frame work beyond the page's own text was added; the
+  HUD BEST's lookup reads memory after the preload.
+
 ### FORK-097 — Browser CI: Playwright install during the SDK build
 
 **Status:** on `main` (2026-11-28; owner decision the same day). In the
@@ -7595,7 +7787,10 @@ write it. In the browser the file is in the persisted set and save backups
 - The port no longer draws the stock checkmark on each completed difficulty
   row (`front.c` keeps it for N64): the times say the same. To keep that true,
   a time at the save's 1023-second cap, which FORK-032 showed as `--:--`, now
-  reads `17:03+` in either column, as the Mission Timer's BEST does.
+  reads `17:03+` in either column, as the Mission Timer's BEST does. Since
+  FORK-098 the stock column does so only where a completion of that
+  difficulty was recorded: the cap a harder completion leaves on an easier
+  difficulty reads `--:--`.
 - Owner review history: the first draft put a crosshair mark beside each
   completed row's checkmark and swapped the one Best Time column to the
   Headshots Only records while the mode was on. The first review asked for
@@ -7612,13 +7807,15 @@ write it. In the browser the file is in the persisted set and save backups
   highlight over the cheat badge and lowered the figure one more screen pixel
   (0.05 of the radius at 1280x960) to centre the head exactly; the sixth
   turned both bottom rows' values red when not the default.
-- A highlighted difficulty row's box runs past both time columns to x 386
+- A highlighted difficulty row's box ran past both time columns to x 386
   (`PORT_MISSION_TIMES_ROW_RIGHT`; the stock box ended at x 240, after the
-  difficulty name), and on the cheat's row it runs 8 units lower (to row y +
-  203, from + 195) to take in the **CHEAT TARGET** / **CHEAT UNLOCKED** badge
-  drawn under the name, at the owner's request after the fourth review. The
-  rows were already selected across the page's whole width (the stock hit
-  test reads only the cursor's height), so only the box changed.
+  difficulty name) until FORK-098 ended it at the stock time cell (x 269),
+  when each time became its own target. On the cheat's row it still runs 8 units lower
+  (to row y + 203, from + 195) to take in the **CHEAT TARGET** / **CHEAT
+  UNLOCKED** badge drawn under the name, at the owner's request after the
+  fourth review. The rows were then selected across the page's whole width
+  (the stock hit test reads only the cursor's height); since FORK-098 only the
+  difficulty names select them.
 - The FORK-016 cheat footer (`CHEAT TO UNLOCK` and the required difficulty and
   time) shows on the difficulty page only when the cheat's difficulty is still
   locked, so its row and the row's **CHEAT TARGET** badge are hidden; otherwise
@@ -13673,7 +13870,10 @@ time after choosing a difficulty, but the difficulty list had no record column.
 
 Measured records use `MM:SS` from the selected campaign and mission. Unplayed
 records and absent saves show `--:--`; the inherited 1023-second cap shows
-`17:03+` (until FORK-083 it showed `--:--` too, beside the row's checkmark). Custom 007 also shows `--:--` because the inherited save
+`17:03+` (until FORK-083 it showed `--:--` too, beside the row's checkmark; since
+FORK-098 only where a completion of that difficulty was recorded, so an
+easier difficulty filled by a harder completion reads `--:--`, and each time
+opens its record card). Custom 007 also shows `--:--` because the inherited save
 does not store a measured 007 time. Unlock All never supplies a synthetic record.
 The column needs no setting and does not write saves or change selection areas.
 The shared native/browser port uses one focused drawing hook in `front.c`;
@@ -16154,7 +16354,9 @@ adding a second timer. The inherited solo elapsed clock and fixed digit cells
 remain; a saved best time for the live mission/difficulty appears beneath it
 as `BEST 02:03`. No record and 007 mode omit that row (007's saved flag is not
 a time). Campaign times have whole-second precision and a 1023-second ceiling,
-shown as `BEST 17:03+` when capped. Records come from the selected campaign
+shown as `BEST 17:03+` when capped (since FORK-098 only for a recorded
+completion; the cap a harder completion leaves on an easier difficulty shows
+no BEST). Records come from the selected campaign
 folder, not a menu hover or a suspend point's older campaign contents. The
 clock now occupies a dedicated top-left area at 4:3 and wide aspect ratios.
 This replaces the inherited bottom-left placement, where elapsed/best rows

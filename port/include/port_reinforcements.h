@@ -172,6 +172,7 @@ s32 portReinforcementsSetting(void);
 struct ChrRecord;
 s32 portReinforcementsBeginStage(s32 placedGuards);   /* returns the slots to add */
 s32 portReinforcementsStageExtraChrs(void);
+s32 portReinforcementsStageLevelNow(void);   /* the level the stage latched */
 void portReinforcementsMarkPlaced(struct ChrRecord *chr);
 void portReinforcementsChrFreed(struct ChrRecord *chr);
 s32 portReinforcementsCloneCheck(struct ChrRecord *self, void *ailist, s32 *slotOpen);

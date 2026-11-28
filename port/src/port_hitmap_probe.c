@@ -1,4 +1,5 @@
-/* GE_HITMAP_PROBE=<hits>[,zoom][,parts][,live][,best=<s>][,cheat][,cap=<n>][,guns][,gun=<n>][,list] (test harness,
+/* GE_HITMAP_PROBE=<hits>[,zoom][,parts][,live][,best=<s>][,cheat][,cap=<n>][,guns][,gun=<n>][,list]
+ * [,record=new|<+-frames>[s]] (test harness,
  * FORK-048): in a solo stage,
  * fire <hits> player bullets through the game's own hit test (chrTestHit and
  * chrHandleBulletHit) at random points on on-screen characters' hit boxes,
@@ -14,7 +15,11 @@
  * `cap` records at most n hits, so the rest exercise the closer look's Not
  * recorded line without 1024 targets. `guns` fires with several guns, each
  * missing some shots, so the closer look's gun filter has a list to show;
- * `gun=<n>` picks its nth entry (0 is All guns) and `list` opens it. */
+ * `gun=<n>` picks its nth entry (0 is All guns) and `list` opens it.
+ * `record` gives the debrief the mission records' note (FORK-098) the
+ * aborted run cannot earn: `new` a first completion, a negative frame count
+ * a new best by that much, a positive one a run that far off; a trailing
+ * `s` compares in whole seconds, as against a best set before the records. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -35,6 +40,8 @@
 #include "game/mp_music.h"
 #include "port_hitmap.h"
 #include "port_hitmap_draw.h"
+#include "port_headshots_only.h"
+#include "port_mission_stats.h"
 
 #define PROBE_SPACING 4   /* ticks between shots */
 #define PROBE_SETTLE  240 /* ticks after the stage starts */
@@ -54,6 +61,7 @@ static s32 probeCheat;
 static s32 probeGuns;
 static s32 probeGunPick;
 static s32 probeList;
+static const char *probeRecord;   /* the debrief note's fixture, or NULL */
 static s32 probeFired;
 static s32 probeTick;
 static s32 probeMenuTicks;
@@ -73,6 +81,7 @@ static void probeRead(void)
     probeGuns = e != NULL && strstr(e, "guns") != NULL;
     probeGunPick = (e != NULL && strstr(e, "gun=") != NULL) ? atoi(strstr(e, "gun=") + 4) : 0;
     probeList = e != NULL && strstr(e, "list") != NULL;
+    probeRecord = e != NULL && strstr(e, "record=") != NULL ? strstr(e, "record=") + 7 : NULL;
     probeTick = -PROBE_SETTLE;
 }
 
@@ -202,6 +211,22 @@ void portHitMapProbeMenu(s32 menu)
                                        mission_folder_setup_entries[briefingpage].mission_num, selected_difficulty, probeBest);
         }
         if (probeCheat) g_NewCheatUnlocked = TRUE;
+        if (probeRecord != NULL) {
+            PortMissionDebriefNote note;
+            memset(&note, 0, sizeof(note));
+            note.valid = TRUE;
+            note.record = portHeadshotsOnlyStageOn() ? PORT_MISSION_RECORD_HEADSHOTS : PORT_MISSION_RECORD_BEST;
+            if (probeRecord[0] == 'n') {   /* new (the game's string.h has no strncmp) */
+                note.newBest = TRUE;
+            } else {
+                char *end;
+                note.hadPrevious = TRUE;
+                note.deltaFrames = (s32)strtol(probeRecord, &end, 10);
+                note.deltaWhole = *end == 's';
+                note.newBest = note.deltaFrames < 0;
+            }
+            portMissionStatsDebriefNoteSet(&note);
+        }
         frontChangeMenu(MENU_MISSION_COMPLETE, FALSE);
         return;
     }

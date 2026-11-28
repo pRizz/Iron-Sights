@@ -307,6 +307,33 @@ records under a red crosshair-and-head mark. A time slower than the save's
 `Data/Saves/headshots.ini` (in the browser, with the other saves and in save
 backups); erasing or copying a folder erases or copies them too.
 
+### Mission records
+
+Each best time on a mission's difficulty page opens its **record card**: point
+at the time and confirm (A, Start or Z on a pad, Enter, a click or a tap). The
+card shows the run behind that time in the debrief's layout: the time to the
+hundredth and the date it was set, any modifiers it ran with (Headshots Only,
+More or Relentless reinforcements), accuracy, weapon of choice, shots, kills and
+head, body, limb and other hits. Below them are that difficulty's counts over
+every run: runs started, completed, deaths and kills. Any confirm or B closes
+the card. Only the difficulty names start a mission now; the times no longer do.
+
+After a recorded run, the debrief shows **NEW RECORD** and the time gained in
+red on the **STATISTICS** line, or how far the run was off the best.
+
+Records follow the normal rule (Agent to 00 Agent, no cheats) and are kept per
+campaign folder in `Data/Saves/missionstats.ini` (in the browser, with the
+other saves and in save backups); erasing or copying a folder erases or copies
+them too. A best time set before this build has no run to show; its card says
+so and still gives the counts from then on.
+
+Completing a harder difficulty marks the easier ones complete, which unlocks
+them as before, but the save gives them its 17:03 cap as their time. The page,
+the Mission Timer's BEST and the debrief now show `--:--` for such a cap unless
+a completion of that difficulty was recorded. A real completion slower than the
+cap still reads `17:03+`. An old save's own 17:03+ completion reads `--:--`
+until the difficulty is completed again.
+
 ### Mission cheat hints
 
 The mission grid shows the highlighted mission's cheat status, required difficulty,

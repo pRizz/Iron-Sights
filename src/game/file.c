@@ -5,6 +5,7 @@
 #ifndef TARGET_N64
 #include <stdio.h> /* stderr - mission-end diagnostics */
 #include "port_headshots_only.h" /* FORK-083: headshot records */
+#include "port_mission_stats.h" /* FORK-098: mission records */
 #endif
 
 f32 get_007_reaction_speed(void)
@@ -55,6 +56,7 @@ f32 get_007_accuracy_mod(void)
 void portMissionEndLog(s32 stage, s32 allcomplete)
 {
     fprintf(stderr, "ge: mission end: levelid=%d all_objectives_complete=%d\n", stage, allcomplete);
+    portMissionStatsStageEnd(stage, allcomplete); /* FORK-098: counts the run, any exit */
     { extern void portLoadTourMissionEnded(void); portLoadTourMissionEnded(); } /* GE_LOADTOUR: the run ends */
 }
 #endif
@@ -76,6 +78,7 @@ void end_of_mission_briefing(void)
 #ifndef TARGET_N64
         /* Headshots Only (FORK-083): its own record, under the same rule */
         portHeadshotsMissionComplete(selected_folder_num, mission_folder_setup_entries[briefingpage].mission_num, selected_difficulty, getMissiontimer() / 0x3c);
+        portMissionStatsMissionRecorded(); /* FORK-098: after both writes, the run's record */
         fprintf(stderr, "ge: debrief: stage %d @ difficulty %d status=%d; aztec agent=%d secret=%d 00=%d (0 locked 1 unlocked 3 completed)\n",
                 mission_folder_setup_entries[briefingpage].mission_num, selected_difficulty,
                 fileIsStageUnlockedAtDifficulty(selected_folder_num, mission_folder_setup_entries[briefingpage].mission_num, selected_difficulty),

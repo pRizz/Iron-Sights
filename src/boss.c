@@ -607,6 +607,10 @@ void bossMainloop(void)
             extern void portLateLoadStageReady(void);
             portLateLoadStageReady();
         }
+        {   /* FORK-098: the mission records, read in the load, not in play */
+            extern void portMissionStatsPreload(void);
+            portMissionStatsPreload();
+        }
 #endif
         while (g_MainStageNum < 0 || pendingGfx != 0)
         {
@@ -968,6 +972,15 @@ void bossMainloop(void)
  *     redirect to 70006950: A0=0x5A
  */
 void bossRunTitleStage(void) {
+#ifndef TARGET_N64
+    if (g_MainStageNum != LEVELID_TITLE)
+    {   /* FORK-098: once per stage exit (the death camera calls this every
+         * frame): a death or a watch abort, which skip bossReturnTitleStage,
+         * still count as a run */
+        extern void portMissionStatsStageExit(s32 stage);
+        portMissionStatsStageExit(bossGetStageNum());
+    }
+#endif
     bossSetLoadedStage(LEVELID_TITLE);
 }
 

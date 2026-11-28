@@ -17,6 +17,7 @@
 #endif
 #include "port_reinforcements_menu.h"   /* FORK-081 */
 #include "port_headshots_menu.h"        /* FORK-083 */
+#include "port_mission_record_card.h"   /* FORK-098 */
 #include "port_options.h"
 #include "port_playlog.h"               /* LP64-005 Task 8 */
 #include "port_briefing_span.h"         /* LP64-005 Task 8 */
@@ -9865,6 +9866,9 @@ void init_menu08_difficultyselect(void)
     selected_difficulty = DIFFICULTY_MULTI;
     tab_next_selected = FALSE;
     tab_prev_selected = FALSE;
+#ifndef TARGET_N64
+    portMissionRecordCardClose();   /* FORK-098 */
+#endif
     load_walletbond();
 }
 
@@ -9878,6 +9882,9 @@ void update_menu08_difficulty(void) {
 static s32 port_reinforcements_highlight = FALSE;
 /* Headshots Only (FORK-083): likewise, on its row */
 static s32 port_headshots_highlight = FALSE;
+/* Mission records (FORK-098): the best-time cell under the cursor, or -1 */
+static s32 port_record_cell_difficulty = -1;
+static s32 port_record_cell_record = -1;
 #endif
 
 void interface_menu08_difficulty(void)
@@ -9899,6 +9906,8 @@ void interface_menu08_difficulty(void)
 #ifndef TARGET_N64
     port_reinforcements_highlight = FALSE;
     port_headshots_highlight = FALSE;
+    port_record_cell_difficulty = -1;
+    port_record_cell_record = -1;
 #endif
 
     if (frontCheckCursorOnPreviousTab())
@@ -9906,6 +9915,10 @@ void interface_menu08_difficulty(void)
         tab_prev_highlight = TRUE;
     }
 #ifndef TARGET_N64
+    else if (portMissionRecordCardIsOpen())
+    {
+        /* the record card (FORK-098) takes the list's place: nothing under it */
+    }
     else if (portReinforcementsMenuHit(cursor_h_pos, cursor_v_pos))
     {
         port_reinforcements_highlight = TRUE;   /* Reinforcements (FORK-081) */
@@ -9913,6 +9926,15 @@ void interface_menu08_difficulty(void)
     else if (portHeadshotsMenuHit(cursor_h_pos, cursor_v_pos))
     {
         port_headshots_highlight = TRUE;   /* Headshots Only (FORK-083) */
+    }
+    else if (portMissionTimesCellHit(cursor_h_pos, cursor_v_pos, mission_folder_setup_entries[briefingpage].mission_num,
+                 selected_folder_num, unlockedDifficulty, &port_record_cell_difficulty, &port_record_cell_record))
+    {
+        /* a best time opens its record card (FORK-098) */
+    }
+    else if (!portMissionDifficultyNameHit(cursor_h_pos, cursor_v_pos, unlockedDifficulty))
+    {
+        /* only the difficulty names start a mission (FORK-098) */
     }
 #endif
     else if ((unlockedDifficulty >= DIFFICULTY_007) && (cursor_v_pos >= 275.0f))
@@ -9951,6 +9973,17 @@ void interface_menu08_difficulty(void)
             portHeadshotsMenuStep();
             sndPlaySfx(g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
         }
+        else if (portMissionRecordCardIsOpen())
+        {   /* any confirm off the tab closes the record card (FORK-098) */
+            portMissionRecordCardClose();
+            sndPlaySfx(g_musicSfxBufferPtr, PAPER_TURN_SFX, NULL);
+        }
+        else if (port_record_cell_difficulty >= DIFFICULTY_AGENT)
+        {   /* a best time opens its record card (FORK-098) */
+            portMissionRecordCardOpen(selected_folder_num, mission_folder_setup_entries[briefingpage].mission_num,
+                port_record_cell_difficulty, port_record_cell_record);
+            sndPlaySfx(g_musicSfxBufferPtr, PAPER_TURN_SFX, NULL);
+        }
 #endif
         else
         {
@@ -9963,6 +9996,13 @@ void interface_menu08_difficulty(void)
             }
         }
     }
+#ifndef TARGET_N64
+    else if (portMissionRecordCardIsOpen() && joyGetButtonsPressedThisFrame(PLAYER_1, B_BUTTON))
+    {   /* B closes the record card (FORK-098) before it leaves the page */
+        portMissionRecordCardClose();
+        sndPlaySfx(g_musicSfxBufferPtr, PAPER_TURN_SFX, NULL);
+    }
+#endif
     else if (joyGetButtonsPressedThisFrame(PLAYER_1, B_BUTTON))
     {
         tab_prev_selected = TRUE;
@@ -10114,6 +10154,14 @@ Gfx *constructor_menu08_difficulty(Gfx *DL)
 
     DL = microcode_constructor(DL);
     DL = print_current_solo_briefing_stage_name(DL, &stagename_struct);
+#ifndef TARGET_N64
+    if (portMissionRecordCardIsOpen())
+    {   /* a best time's record card takes the list's place (FORK-098) */
+        DL = portMissionRecordCardDraw(DL);
+        DL = frontAddPreviousTabText(DL);
+        return frontDrawCursor(DL);
+    }
+#endif
 
     //  "DIFFICULTY:\n"
     text_sp3180 = langGet(getStringID(LTITLE, TITLE_STR_35_DIFFICULTY));
@@ -10241,7 +10289,8 @@ Gfx *constructor_menu08_difficulty(Gfx *DL)
 #endif
 
 #ifndef TARGET_N64
-    DL = portMissionBestTimesDraw(DL, mission_folder_setup_entries[briefingpage].mission_num, selected_folder_num, unlockedDifficulty);
+    DL = portMissionBestTimesDraw(DL, mission_folder_setup_entries[briefingpage].mission_num, selected_folder_num, unlockedDifficulty,
+        port_record_cell_difficulty, port_record_cell_record);   /* FORK-098: the cell under the cursor */
     /* The cheat footer only when its target row is locked: otherwise that
      * row's own badge says the same (FORK-083). */
     if (hasCheatInfo && cheatInfo.difficulty > DIFFICULTY_AGENT && unlockedDifficulty < cheatInfo.difficulty)
@@ -18108,6 +18157,7 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
     textMeasure(&y2, &x2, text, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
 #ifndef TARGET_N64
     DL = portHeadshotsDebriefDraw(DL, 0x37 + x2, 0x8F);   /* Headshots Only (FORK-083) */
+    DL = portMissionRecordDebriefDraw(DL, 0x37 + x2, 0x8F);   /* NEW RECORD, or the time off the best (FORK-098) */
 #endif
 
     text = langGet(getStringID(LTITLE, TITLE_STR_105_TIME)); //Time:*

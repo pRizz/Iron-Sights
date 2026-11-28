@@ -13,6 +13,7 @@
 #include <stdio.h> /* stderr - save-write diagnostics (see file.c portMissionEndLog) */
 #include <string.h> /* memset, memcmp */
 #include "port_headshots_only.h" /* FORK-083: records follow folder erase/copy */
+#include "port_mission_stats.h" /* FORK-098: so do the mission records */
 #endif
 
 
@@ -1183,6 +1184,7 @@ void fileDeleteSaveForFolder(s32 foldernum)
     {
 #ifndef TARGET_N64
         portHeadshotsFolderErased(foldernum); /* Headshots Only (FORK-083) records */
+        portMissionStatsFolderErased(foldernum); /* mission records (FORK-098) */
 #endif
         save = fileGetSaveForFoldernum(foldernum);
         if (save)
@@ -1268,6 +1270,7 @@ void fileCopyFolderToFirstFree(s32 foldernum)
                         fileOverwriteSaveSlotWithNewSave(temp_s2, &new_save);
 #ifndef TARGET_N64
                         portHeadshotsFolderCopied(foldernum, other); /* Headshots Only (FORK-083) */
+                        portMissionStatsFolderCopied(foldernum, other); /* mission records (FORK-098) */
 #endif
                     }
                 }
