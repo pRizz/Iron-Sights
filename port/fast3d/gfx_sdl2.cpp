@@ -217,6 +217,35 @@ static void fit_window_to_display(void) {
     }
 }
 
+#ifdef __APPLE__
+/* MAC-002: on macOS "borderless" is the system's own fullscreen, SDL's
+ * desktop fullscreen: the menu bar and the Dock are hidden, which a
+ * display-sized window (below) does not do there, and on a display with a
+ * camera housing the picture sits below it. borderless_state keeps its
+ * meaning for the rest of this file: fullscreen without a mode change, with
+ * the windowed geometry kept for the way back. */
+static void set_borderless_fullscreen(bool on) {
+    if (on && !borderless_state) {
+        SDL_GetWindowPosition(wnd, &windowed_x, &windowed_y);
+        SDL_GetWindowSize(wnd, &windowed_w, &windowed_h);
+        if (SDL_SetWindowFullscreen(wnd, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
+            sysLogPrintf(LOG_WARNING, "SDL: could not enter the system's fullscreen: %s", SDL_GetError());
+            return;
+        }
+        borderless_state = true;
+    } else if (!on && borderless_state) {
+        borderless_state = false;
+        SDL_SetWindowFullscreen(wnd, 0);
+        /* SDL puts back the frame the window had; a window that started
+         * fullscreen never had one, so the windowed geometry is set too. */
+        if (windowed_w > 0 && windowed_h > 0) {
+            SDL_SetWindowSize(wnd, windowed_w, windowed_h);
+            SDL_SetWindowPosition(wnd, windowed_x, windowed_y);
+        }
+        fit_window_to_display();
+    }
+}
+#else
 static void set_borderless_fullscreen(bool on) {
     if (on && !borderless_state) {
         SDL_Rect r;
@@ -242,6 +271,7 @@ static void set_borderless_fullscreen(bool on) {
         fit_window_to_display();
     }
 }
+#endif
 
 static void set_fullscreen(bool on, bool call_callback) {
     fullscreen_state = on;
@@ -258,7 +288,15 @@ static void set_fullscreen(bool on, bool call_callback) {
         }
         SDL_SetWindowFullscreen(wnd, on ? fullscreen_flag : 0);
     } else {
+#ifdef __APPLE__
+        /* Only out of exclusive: on macOS borderless is itself SDL's
+         * fullscreen, and this call would leave it. */
+        if (!borderless_state && (SDL_GetWindowFlags(wnd) & SDL_WINDOW_FULLSCREEN)) {
+            SDL_SetWindowFullscreen(wnd, 0);
+        }
+#else
         SDL_SetWindowFullscreen(wnd, 0);
+#endif
         set_borderless_fullscreen(on);
     }
     if (call_callback && on_fullscreen_changed_callback) {
@@ -364,6 +402,16 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
                 window_height = got.h;
             }
         } else {
+#ifdef __APPLE__
+            /* MAC-002: the window is made at its windowed size and place and
+             * enters the system's fullscreen once it is shown (below), so
+             * leaving fullscreen has a window to go back to. */
+            windowed_x = posX;
+            windowed_y = posY;
+            windowed_w = window_width;
+            windowed_h = window_height;
+            borderless_state = true;
+#else
             // borderless window over the display (see set_borderless_fullscreen);
             // the remembered monitor first, display 0 as the fallback
             SDL_Rect r;
@@ -386,6 +434,7 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
                 flags = (flags & ~SDL_WINDOW_RESIZABLE) | SDL_WINDOW_BORDERLESS;
                 borderless_state = true;
             }
+#endif
         }
     }
 
@@ -526,6 +575,20 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
      * shown. The tools' runs set it (lp64_play_run.py): a hidden Cocoa window
      * is still drawn by the GPU, and nothing takes the screen or the focus. */
     if (!SDL_getenv("GE_WEAPON_ICON_EXPORT") && !SDL_getenv("GE_WINDOW_HIDDEN")) SDL_ShowWindow(wnd);
+    if (borderless_state) {
+        /* a start in fullscreen (gfx_sdl_init above): now that the window is shown */
+        int fw = 0, fh = 0, dw = 0, dh = 0;
+        if (SDL_SetWindowFullscreen(wnd, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0) {
+            sysLogPrintf(LOG_WARNING, "SDL: could not enter the system's fullscreen: %s", SDL_GetError());
+            borderless_state = false;
+            fullscreen_state = false;
+        }
+        SDL_GetWindowSize(wnd, &fw, &fh);
+        SDL_GL_GetDrawableSize(wnd, &dw, &dh);
+        sysLogPrintf(LOG_NOTE, "SDL: %s, window %dx%d, drawable %dx%d on display %d",
+                     borderless_state ? "system fullscreen" : "windowed", fw, fh, dw, dh,
+                     SDL_GetWindowDisplayIndex(wnd));
+    }
 #else
     if (!SDL_getenv("GE_WEAPON_ICON_EXPORT")) SDL_ShowWindow(wnd);
 #endif

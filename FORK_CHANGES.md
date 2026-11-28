@@ -2277,6 +2277,17 @@ touched on the Mac.
   now inline. The landing rule asks the laptop session for a
   before-and-after smoke benchmark of this one change.
 
+- *Task 7, "Use the system's fullscreen on macOS".*
+  `port/fast3d/gfx_sdl2.cpp`, each edit inside `#ifdef __APPLE__` with the
+  other builds' code in the `#else`: `set_borderless_fullscreen` has a
+  macOS twin that enters and leaves SDL's desktop fullscreen and restores
+  the windowed geometry; `set_fullscreen` leaves SDL fullscreen only out
+  of exclusive there; `gfx_sdl_init` makes a window that starts
+  fullscreen at its windowed size and enters fullscreen after it is
+  shown, logging the mode, window and drawable. Compiled only on macOS;
+  `compare_win32.py commits macos/strict WORKTREE` before the commit said
+  `identical in loaded code and data`.
+
 ### FORK-092 — Linux weapon icons, icon cache and save transfer dialogs
 
 **Status:** Implemented on 2026-11-25 at the owner's request, during LP64-007
