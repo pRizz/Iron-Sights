@@ -63,8 +63,6 @@ jobs:
         run: |
           bun run build
           bun run verify:site
-      # The room audit, the longest, runs beside the others (FORK-097); each
-      # has its own browser, output folder and server, and both groups must pass.
       - name: Test production project paths and browser storage
         working-directory: web
         run: |
@@ -72,23 +70,13 @@ jobs:
           preview_pid=$!
           trap 'kill "$preview_pid"' EXIT
           bun tools/wait-for-site.ts http://127.0.0.1:4177/Iron-Sights/
-          bun run test:room http://127.0.0.1:4177/Iron-Sights/ > ../build/web/room-audit.log 2>&1 &
-          room_pid=$!
-          others_status=0
-          # Chained with &&: errexit does not apply inside a group tested by ||.
-          {
-          bun run test:launcher http://127.0.0.1:4177/Iron-Sights/ &&
-          bun run test:startup http://127.0.0.1:4177/Iron-Sights/ &&
-          bun run test:touch &&
-          bun run test:storage &&
-          bun run test:filesystem &&
+          bun run test:launcher http://127.0.0.1:4177/Iron-Sights/
+          bun run test:room http://127.0.0.1:4177/Iron-Sights/
+          bun run test:startup http://127.0.0.1:4177/Iron-Sights/
+          bun run test:touch
+          bun run test:storage
+          bun run test:filesystem
           bun run test:sampler
-          } || others_status=$?
-          room_status=0
-          wait "$room_pid" || room_status=$?
-          echo "--- test:room"
-          cat ../build/web/room-audit.log
-          if [ "$room_status" -ne 0 ] || [ "$others_status" -ne 0 ]; then echo "browser tests failed: room $room_status, others $others_status"; exit 1; fi
       - name: Upload verified Pages artifact
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
