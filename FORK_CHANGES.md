@@ -2476,6 +2476,19 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   aarch64 container. The guide ([macos.md](scripts/port/macos.md), "The
   game in a window") has the commands.
 
+- **Task 10, the sanitizers, with a window.** *No source changed.*
+  `build/mac/san-video` (`-DGE_SANITIZE=ON -DGE_VIDEO=ON`, at the branch's
+  tip) ran, every window hidden: `audit_buffers.py --mission-smoke --video
+  --frames 1800 --jobs 4`, 20 of 20 `PASS` in 2 min 32 s; and `lp64_play.py
+  run --video --frames-scale 3 --set
+  demos,stages,stops,menus,tours,attract`, `OK: 117 of 117 cases` in 44
+  min 3 s. No log of either holds an AddressSanitizer or
+  undefined-behaviour report, under the checks MAC-001's decision 2
+  names, so no site was added to the comment beside `GE_SANITIZE` and
+  `CMakeLists.txt` is unchanged. Task 8 ran the same build for 60 s in a
+  shown window with the window exercise and Xcode's Main Thread Checker,
+  also with no report.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

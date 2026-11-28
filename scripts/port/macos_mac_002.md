@@ -898,7 +898,7 @@ FORK-093 and the commands in the guide.
 - Main: `FORK_CHANGES.md`; `CMakeLists.txt` only if a new site needs
   naming under MAC-001's decision 2
 
-- [ ] **Step 1: Build and play**
+- [x] **Step 1: Build and play**
 
 `-DGE_SANITIZE=ON -DGE_VIDEO=ON` into `build/mac/san-video`; the task
 check's step 2 on it; then `lp64_play.py run --video --frames-scale 3
@@ -906,14 +906,14 @@ check's step 2 on it; then `lp64_play.py run --video --frames-scale 3
 117 of 117 cases`, and no sanitizer report. Measured for the plan: Dam,
 1,500 frames, no report.
 
-- [ ] **Step 2: A report is fixed or stops the task**
+- [x] **Step 2: A report is fixed or stops the task**
 
 A memory error is fixed where it is, test first, on the side of the
 strict line its file is on. An undefined-behaviour report of the three
 kinds decision 2 names, on a decompiled line, is added to the comment
 beside `GE_SANITIZE` with its site; any other kind goes to the owner.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 `main`: "Run the macOS video build under the sanitizers".
 
