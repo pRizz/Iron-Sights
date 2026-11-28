@@ -7841,6 +7841,12 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
   - **Fallback:** with Windows HDR off, or if the presenter fails, GL keeps
     presenting and a console message says why. `GE_HDR_FORCE=1` runs the
     presenter on an SDR monitor for audits.
+  - **No message at launch (2026-11-28, owner's request):** with HDR Output
+    saved on, `portGraphicsTick` keeps the renderer's first verdict off the
+    screen (the log's `HDR Output: monitor HDR ...` note still records it),
+    so a launch on an SDR display no longer shows "turn on HDR in Windows
+    display settings". Turning HDR Output on in the menu or with F2, and the
+    monitor leaving HDR mode during play, still show the message.
 - **Baked Lighting** (`baked_lighting`, default 1 on Windows, Linux and desktop browsers; **Lighting Strength**
   `baked_lighting_strength`, 25-200%, default 100):
   - **Capture:** `load_bg_file` already loads every room once at stage start
