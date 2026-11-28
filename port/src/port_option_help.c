@@ -162,7 +162,12 @@ static const struct PortOptHelp sHelp[] = {
     { "background_input",   "Pads keep working in the background." },
 
     /* VIDEO: every row waits for Apply Changes */
+#if defined(__APPLE__)
+    /* MAC-002: on macOS Borderless is the system's fullscreen (gfx_sdl2.cpp) */
+    { "fullscreen",         "Windowed, Borderless (the Mac's own fullscreen), or exclusive Fullscreen." },
+#else
     { "fullscreen",         "Windowed, Borderless, or exclusive Fullscreen." },
+#endif
     { "@resolution",        "Window or Fullscreen size." },
     { "vsync",              "Waits for the screen's refresh." },
     { "widescreen",         "Wide widens the view; Stretch stretches; 4:3 adds side bars." },

@@ -42,12 +42,12 @@ passed on 8441b97, and release `build-463.1-8441b979f9fa` is the first with
 it): the Updates page in both
 menus, the legal screen's indicator, the file-select notice, and Automatic
 as the default. The page's What's New button was removed after UPD-003
-(owner decision, 2026-11-28). UPD-004 (the real release cycle) is in
-progress: `update_cycle.py` ran every flavor from build-463.1 to build-467.1
-(14 of 16 cases passed) and found a 32-bit Linux large-inode bug, fixed in
-11cc113 (every CI job passed; release `build-469.1-11cc113e0332` is the
-first with the fix) and waiting for a cycle from that release to a later
-one. The plan
+(owner decision, 2026-11-28). UPD-004 (the real release cycle and
+hand-over) is done (2026-11-28): `update_cycle.py` ran every flavor from
+build-463.1 to build-467.1 (14 of 16 cases passed), found a 32-bit Linux
+large-inode bug, fixed in 11cc113 (every CI job passed; release
+`build-469.1-11cc113e0332` is the first with the fix), and then passed all
+16 cases from build-469.1 to build-471.1. The plan
 was drafted on 2026-11-27 and the owner accepted it
 the same day with five decisions. Every CI release counts as an update, with
 checks at most twice a day. Automatic mode holds the launch with an indicator
@@ -364,6 +364,23 @@ the flags and present with them; `test_update.sh` passes at 32 and 64
 bits. The fix acts in the installed build, so it is shown by a cycle from
 the first release that carries it to a later one. The i686 AppImage
 passed, since its swap replaces one file and needs no `stat`.
+
+The second full run (2026-11-28, from `build-469.1-11cc113e0332`, build
+714, the first release with the fix, to `build-471.1-46159797d7e3`, build
+716, published by another change pushed meanwhile) passed all 16 cases,
+132 checks: every Automatic case installed build 716, restarted, confirmed
+and kept the edited file as `NAME.edited`, the i686 tarball and Steam Deck
+ZIP included (Windows 8 to 9 s from launch, AppImages 10 s, the other Linux
+packages 33 to 39 s), and every Notify case found build 716 and installed
+nothing. The commit that recorded 11cc113's CI result (0cb97d1) published
+no release: every build and test job passed, but its `publish` job's `gh
+release create` was refused with HTTP 403 ("Resource not accessible by
+integration"), and again on a rerun of that job, while the runs for the
+commits before and after it published normally; the cause was not found,
+and its packages were not needed, since the cycle ran to build 716. CI's
+release notes (`windows-release.yml`) now say that desktop builds from
+build-463.1 update themselves and where to turn it off, instead of only
+"Preserve Data and midas.ini when updating".
 
 Player documents: the Windows `START-HERE.txt` has a new UPDATING section
 (the twice-a-day check and self-update, the skip, Off and Notify in
@@ -2124,6 +2141,73 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   longer exists as its own function and `gfx_sdl_swap_buffers_begin`, its
   one caller, is 5,344 bytes where it was 4,112 (without the 12 KB row
   array the compiler inlines it); no other function's size changed.
+
+- **Task 7, fullscreen, and what a Mac user expects of a window.** *On
+  `main`:* the in-game help line of the Display Mode row
+  (`port/src/port_option_help.c`) reads "Windowed, Borderless (the Mac's
+  own fullscreen), or exclusive Fullscreen." in the macOS build only,
+  inside `#if defined(__APPLE__)`. `tools/midas_ini_help.txt` is left as
+  it is: one data file is copied beside every build, so it cannot carry
+  wording for one of them.
+  *On `macos/strict`, all inside `#ifdef __APPLE__`
+  (`port/fast3d/gfx_sdl2.cpp`):* Borderless, the default, is the system's
+  own fullscreen there, SDL's desktop fullscreen
+  (`SDL_SetWindowFullscreen(wnd, SDL_WINDOW_FULLSCREEN_DESKTOP)`), in
+  place of the display-sized borderless window the other builds make,
+  which leaves the macOS menu bar and Dock in place. The windowed size and
+  position are kept and put back on leaving. A game that starts
+  fullscreen makes its window at the windowed size and enters fullscreen
+  once the window is shown, so there is a window to go back to, and logs
+  `SDL: system fullscreen, window WxH, drawable WxH on display N`.
+  `set_fullscreen` no longer calls `SDL_SetWindowFullscreen(wnd, 0)` on
+  its way into borderless on macOS (there it would have left the
+  fullscreen it was entering); it does so only out of exclusive.
+  *Measured (visible, about 6 s each, Dam, `GE_NOINPUT=1`, silent):*
+  started with `fullscreen=borderless` and with `fullscreen=fullscreen`
+  (one mode, two spellings): `SDL: system fullscreen, window 1728x1084,
+  drawable 3456x2168 on display 0`, exit 0, 442 and 451 pictures in 600
+  retraces. That is the area below the camera housing, not the panel's
+  3,456x2,234 the plan expected: the system keeps a fullscreen picture
+  out from under the housing. A screenshot of it is 3,456x2,168 and shows
+  the whole picture (read by eye). *Exclusive (Step 2):* started with
+  `fullscreen=exclusive` at the desktop's own mode (`exclusive_width=1728`,
+  `exclusive_height=1117`): `SDL: exclusive mode 1728x1117 @ 120Hz on
+  display 0`, drawable 3,456x2,234 (the whole panel, the strip beside the
+  housing included), exit 0, and `system_profiler` showed the display at
+  3456 x 2234 afterwards. It entered, drew and left with the desktop as it
+  was, so exclusive stays SDL's on macOS. An exclusive mode of another
+  size, which changes the display's mode and may move the owner's other
+  windows, was not run here; it is on Task 13's list.
+  *The keys (Step 3).* A quit request reaches the game as `SDL_QUIT`,
+  the event Command-Q sends: a hidden run sent `SIGTERM`, which SDL turns
+  into that event, exited 0, logged `ge: video: render thread stop:
+  joined` and `ge: midas.ini: saved window 640x480 at (100,100) display
+  0`, and its `midas.ini` grew from 4 lines to 8. Option-Return is the
+  game's own toggle (Alt+Enter on a Mac keyboard). Control-Command-F and
+  the window's green button are answered by the system through the Window
+  menu SDL makes ("Toggle Full Screen"); **a convention left half
+  supported:** that route does not pass through the game, and SDL 2 does
+  not mark the window fullscreen for it, so the picture follows but the
+  Display Mode row may go on saying Windowed and the size saved at exit
+  may be the fullscreen's. Telling would need an AppKit query, and the
+  macOS plan keeps Objective-C out of the tree. No prompt or help line of
+  the files read (`port_option_help.c`, `port_watchpages.c`,
+  `port_input_prompt.c`, `front.c`, `video.c`, `input_pc.c`,
+  `midas_ini_help.txt`) names Alt or the Windows key to the player.
+  Changing mode during play, Option-Return, Command-Q by hand, Command-Tab,
+  Mission Control and Command-H are on Task 13's list with what should
+  happen.
+  *The task check, at the branch's tip:* video tree `OK: 702 weak
+  references, 0 strong`, gate 394 files, 0 failed, `OK: 33 narrowings in
+  19 files, all allowed`; mission smoke 20 of 20; the comparison build 38
+  of 38, agreeing with itself, and `sim` 38, `gfx` 38, `snd` 24 identical
+  to the aarch64 runs; headless `OK: ran 600 frames`, `macos_harnesses: 48
+  passed, 2 skipped by name, 0 failed`; the x86_64 gate 361 and 403 files,
+  0 failed, both static checks `OK`; aarch64 `OK: ran 600 frames`.
+  `compare_win32.py commits HEAD WORKTREE` in the checkout (the help
+  line) and `commits macos/strict WORKTREE` in the branch's tree (the
+  window code, against the branch as Task 6 left it): `identical in
+  loaded code and data`, both.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

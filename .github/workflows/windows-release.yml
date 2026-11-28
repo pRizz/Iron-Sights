@@ -782,7 +782,7 @@ jobs:
 
           Verify with `gh attestation verify Iron-Sights-windows-x86.zip -R {m['repository']}`. Build metadata, input fingerprints, checksums and the provenance bundle are preserved below. The ROM is not included.
 
-          Preserve Data and midas.ini when updating. Suspend points require their original executable; campaign saves are separate.
+          Desktop builds from build-463.1 on check GitHub at most twice a day and update themselves at launch, keeping Data and midas.ini; turn this off, or down to Notify, in Gameplay > Iron Sights > System > Updates. To update by hand, preserve Data and midas.ini. Suspend points require their original executable; campaign saves are separate.
 
           Fonts: Gameplay > Iron Sights > System > Fonts chooses Original (the default) or Enhanced; our own Iron Sights font is hidden for now while its deficiencies are fixed. Enhanced is Carnivorous's CC0 redraw from GitHub (Graslu/GEPDTexturePacks), which these downloads do not include: the game fetches its 186 files (250 KB) only when you choose Download on the Enhanced Fonts page or Get Enhanced Fonts in Options, and Remove there deletes them.
 
