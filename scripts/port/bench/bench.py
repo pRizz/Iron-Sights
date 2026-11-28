@@ -156,6 +156,8 @@ def launch(executable, folder, env, ini, visible):
     folder.mkdir(parents=True, exist_ok=True)
     copy, full_env = prepare_run(executable, folder, env, os.environ)
     (folder/'midas.ini').write_text(ini, encoding='utf-8')
+    if not visible:
+        full_env.update(bench_plan.hidden_env(sys.platform))
     startup = None
     if os.name == 'nt' and not visible:
         startup = subprocess.STARTUPINFO()

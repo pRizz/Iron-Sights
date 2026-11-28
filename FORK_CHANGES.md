@@ -2332,6 +2332,103 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   WORKTREE` in the checkout and `commits macos/strict WORKTREE` in the
   branch's tree: `identical in loaded code and data`, both.
 
+- **Task 9, pacing and cost** (the owner's decision 5: macOS has no
+  earlier build, so these figures are its first baseline). *On `main`,
+  tools only; no strict-tier file.* `bench.py run --hidden` hides the
+  window on a Mac too (`bench_plan.hidden_env`: `GE_WINDOW_HIDDEN=1` and
+  `SDL_MAC_BACKGROUND_APP=1` for `darwin`, nothing elsewhere; it did
+  nothing off Windows before), and `audit_buffers.py --mission-smoke
+  --video --visible` leaves those two variables
+  (`lp64_play_run.HIDDEN_VARIABLES`) out of a mission's environment, for
+  the one pass a person can watch; `--visible` without `--video` is
+  refused. `test_bench.py` and `test_audit_buffers.py` have the cases,
+  each failing first.
+  *Pacing in a shown window* (640x480, Dam, 60 s each, vsync on). At the
+  shipped 120 Hz tick (render thread on, vsync lock on): 117 to 121
+  pictures a second with Retina and 120 without, and ten `ge: hitch:`
+  lines either way: eight or nine in the first seconds at the title
+  screen (frames of 25 to 38 ms, and one load frame of 108 ms) and the
+  stage's first frame (207 ms with Retina, 150 without); none after it.
+  At `GE_TICKHZ=60` on the 120 Hz panel (render thread off, vsync lock
+  off, as the code has it at a 60 Hz tick): 60 pictures a second, but 86
+  hitch lines in 60 s without Retina, 58 of them Dam frames of 25 or 26
+  ms, three retraces where two were due; 16 with Retina, whose longer
+  frames happened to sit elsewhere in the beat; and **2 with `vsync=0`**
+  (the first frame and one of 31 ms). *The cause* is in the shared pacing
+  code, not in anything macOS's: at a 60 Hz tick the pump sleeps on its
+  own 60 Hz grid (`port/src/pcsched.c`) while the swap waits for the next
+  retrace of a 120 Hz display, the two clocks run free, and whenever a
+  frame's swap lands just past a retrace it waits a whole one more. The
+  vsync lock that ties them together is off at a 60 Hz tick and whenever
+  the display is more than 1.35 times the tick, by design
+  (`portVsyncLock`). So it is recorded, not fixed here: any 120 Hz
+  display at `tickhz=60` should show it on any build. A player does not
+  have it by default; `tickhz=120`, the default, or `vsync=0` avoids it.
+  The tools' runs set 60 and are hidden, where it does not matter.
+  *The smoke benchmark* (`bench.py run --smoke --resolution 1280x720`,
+  three repeats, one session each; `base` is the build as it runs,
+  `retina` the same with `GE_HIDPI=1` (2,560x1,440), `nothread` with
+  `GE_RENDERTHREAD=0`; the game's logs confirm each). **Shown**, default
+  preset, pictures a second (1% low; render ms a frame): `cradle-fight`
+  379 (107; 1.88), `dam-walk` 583 (138; 1.09), `temple-4p` 394 (129;
+  1.78). Retina: 329, 494, 298 (-13%, -15%, -24%; render 2.19, 1.32,
+  2.36). Without the render thread: 411, 646, 413 (+8%, +11%, +5%), 1%
+  lows 109, 188, 141. Matched preset: 754, 1,129, 853; Retina 716, 1,109,
+  761; without the thread 794, 1,206, 901 with 1% lows 38 to 81% higher.
+  Run-to-run range 1 to 3% (one cell 13%). So in an unpaced run the
+  render thread costs 5 to 11% of the average and more of the lows on
+  this Mac, the hand-off between two threads with nothing to wait for;
+  paced at 120 Hz both hold the display's rate (Task 8). **Hidden**,
+  default preset: `base` 453, 667, 434, Retina 387, 593, 355, without the
+  thread 347, 447, 298; range 1 to 11% (one cell 19%). A hidden window on
+  a Mac is 10 to 20% faster than a shown one with the render thread on,
+  the reverse of Windows, and noisier; without the thread it is 23 to 33%
+  slower than hidden `base`, so the thread's cost is read from the shown
+  runs only. No figure needed `sample` to explain.
+  *The late-load audit* (`late_load_audit.py --exe
+  build/mac/video/IronSights --no-pack --env GE_WINDOW_HIDDEN=1 --env
+  SDL_MAC_BACKGROUND_APP=1 --keep`, hidden, the 20 missions and 6 arenas
+  in 1 min 37 s): no shader compiled during play in any stage; 24 stages
+  with no frame over the 4 ms budget, and one frame each in Dam (51
+  texture uploads in the frame the tour enters a room, 4.0 ms of an 8.8 ms
+  frame) and Jungle (64 uploads, 4.9 ms of 8.3). An upload costs about 94
+  microseconds on this Mac. Those are the game's own first-sight uploads
+  of original textures, which no build prefetches, and the tour puts Bond
+  in each room at once, harsher than play; they are recorded as the
+  feature's cost on macOS, not changed. Compared with the same audit of
+  the aarch64 Linux build at the same commit (in its container with
+  `--video-driver offscreen`; about 75 minutes under software GL):
+  `--compare` reports every stage, because the two tours, which are not
+  paced, reload rooms a different number of times; by stage, kind and
+  name, macOS logged one event Linux did not (a texture in Bunker 2) and
+  Linux ten that macOS did not, out of 18,049 on macOS (10,124 rooms,
+  6,791 uploads, 1,008 textures, 126 models). No kind of late load is
+  macOS's own.
+  **A late load that was macOS's own, fixed:** every macOS boot logged
+  `ge: late load: uploads 4.3 ms during play (stage 90, tick 5): fmt 0 siz
+  2 32x32` (10 of 10 hidden boots, 3.8 to 17.2 ms): Apple's driver spends
+  that on the first texture upload of a run that makes a mipmap chain, and
+  it was the title screen's first frame. *On `macos/strict`:*
+  `port/fast3d/gfx_opengl.cpp` does the same calls on a scratch texture at
+  the end of `gfx_opengl_init`, inside `#ifdef __APPLE__`, with a
+  `glFinish`, so the cost is paid while the game starts: 0 of 10 boots
+  log it afterwards.
+  *One visible pass of the missions* (`audit_buffers.py --mission-smoke
+  --video --visible --jobs 1`, 640x480 windows): 20 of 20 `PASS` in 10
+  min 6 s, 1,789 to 1,792 pictures a mission against the hidden pass's
+  1,787 to 1,792 (the furthest apart, Runway, 1,791 against 1,787).
+  *The task check, at the branch's tip:* video tree `OK: 702 weak
+  references, 0 strong`, gate 394 files, 0 failed, `OK: 33 narrowings in
+  19 files, all allowed`; mission smoke 20 of 20; the comparison build 38
+  of 38 and `sim` 38, `gfx` 38, `snd` 24 identical to the aarch64 runs;
+  headless `OK: ran 600 frames`, `macos_harnesses: 48 passed, 2 skipped
+  by name, 0 failed`; the x86_64 gate 0 failed, both static checks `OK`;
+  aarch64 `OK: ran 600 frames`; `compare_win32.py commits macos/strict
+  WORKTREE` in the branch's tree: `identical in loaded code and data`.
+  The five changed or dependent Python tests pass on macOS and in the
+  aarch64 container. The guide ([macos.md](scripts/port/macos.md), "The
+  game in a window") has the commands.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
