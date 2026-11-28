@@ -277,9 +277,9 @@ void portBakeTick(void) {
         s_dirty = 1;
 #ifdef GE_COMPARE
         portConPrintf(1, "Baked Lighting: ready (%u vertices)\n", s_lvl.nverts); /* LP64-006: no host time on screen */
-#else
-        portConPrintf(1, "Baked Lighting: ready (%u vertices, %u ms)\n", s_lvl.nverts, portBakeTraceMillis());
 #endif
+        /* other builds say nothing on screen at mission start (2026-11-28,
+         * owner's request): log_bake's line below records the bake */
         log_bake();
     }
     if (s_dirty) {

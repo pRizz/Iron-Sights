@@ -7868,7 +7868,12 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
     (21,722 and 25,493 vertices). Until it finishes the level keeps its own
     colours; then loaded rooms are rewritten, and rooms streaming in take the
     result in `bgLoadRoomModelData` (before the shot-light redarken, so a
-    shot-out light still darkens on top).
+    shot-out light still darkens on top). Finishing shows nothing on screen
+    (2026-11-28, owner's request: the green `Baked Lighting: ready (N
+    vertices, M ms)` notice at every mission start is gone); the log's
+    `bake: ...` line records it. A comparison build (`GE_COMPARE`) still
+    shows `Baked Lighting: ready (N vertices)`, so the pinned picture streams
+    of LP64-006 are unchanged. The Baked Lighting hotkey still reports.
   - **Strength and off:** strength blends file colour to bake in linear
     light, so changing it needs no new bake. Off writes the file colours back.
     Each rewrite reapplies the room's shot-out lights and drops the room
@@ -16137,7 +16142,7 @@ draws over another:
   and the NOCLIP label (`portHudDebugRowsTop`), where they used to start at a
   fixed `top + 0x11` and could cross the BEST row and the label.
 - **Console notices:** messages shown while the console is closed (hotkey
-  toggles, `Baked Lighting: ready`) start below the lowest of these edges for the
+  toggles, and `Baked Lighting: ready` in a comparison build) start below the lowest of these edges for the
   frame and inside the safe area (`conNoticeOrigin`, `port_console.c`); they
   used to draw on the counter and the clock. `port_hud.c` records the objective
   card's bottom (`portHudObjectiveCardBottom`) for this.
