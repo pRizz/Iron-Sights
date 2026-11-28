@@ -252,7 +252,19 @@ void portGraphicsHotkey(s32 which)
 void portGraphicsTick(void)
 {
     static s32 reported = PORT_HDR_OFF;
+    /* HDR Output saved on: the renderer's first verdict at launch goes only to
+     * the log (gfx_hdr.inl), not on screen. Turning it on later, F2, or the
+     * monitor leaving HDR mode in play still show the note. */
+    static s32 launchQuiet = -1;
     const s32 state = g_PortGraphicsRender.hdr_output ? g_PortGraphicsRender.hdr_state : PORT_HDR_OFF;
+    if (launchQuiet < 0) {
+        launchQuiet = g_PortGraphicsRender.hdr_output != 0;
+    }
+    if (launchQuiet && (state != PORT_HDR_OFF || !g_PortGraphicsRender.hdr_output)) {
+        launchQuiet = 0;
+        reported = state;
+        return;
+    }
     if (state != reported && (state == PORT_HDR_UNSUPPORTED || state == PORT_HDR_SDR_DISPLAY)) {
         portConPrintf(1, "HDR Output%s\n", hdrNote());
     }

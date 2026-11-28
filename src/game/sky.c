@@ -7,6 +7,7 @@
 #include <stdlib.h> /* GE_SKY_DOME knob */
 #include "matrixmath.h"
 #include "options.h" /* PORT_HUD_ANCHOR: the backdrop fills' SPAN marker */
+#include "port_sky_ground.h" /* FORK-086: portSkyGroundFill */
 extern f32 tanf(f32); /* include/math.h declares none of libm */
 #endif
 #include "player.h"
@@ -1103,6 +1104,7 @@ Gfx *skyRender(Gfx *gdl)
             gDPSetRenderMode(gdl++, G_RM_NOOP, G_RM_NOOP2);
             gDPSetTexturePersp(gdl++, G_TP_NONE);
 #ifndef TARGET_N64
+            gdl = portSkyGroundFill(gdl, g_SkyStageNum); /* FORK-086: Dam's ground is dark */
             {   /* Keep this FILL band inside the view rect: a FILL rect's
                  * lower-right edge is inclusive, so the exclusive view edge
                  * would paint one pixel past it. That pixel shows as a sky-blue

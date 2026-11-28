@@ -898,7 +898,7 @@ FORK-093 and the commands in the guide.
 - Main: `FORK_CHANGES.md`; `CMakeLists.txt` only if a new site needs
   naming under MAC-001's decision 2
 
-- [ ] **Step 1: Build and play**
+- [x] **Step 1: Build and play**
 
 `-DGE_SANITIZE=ON -DGE_VIDEO=ON` into `build/mac/san-video`; the task
 check's step 2 on it; then `lp64_play.py run --video --frames-scale 3
@@ -906,14 +906,14 @@ check's step 2 on it; then `lp64_play.py run --video --frames-scale 3
 117 of 117 cases`, and no sanitizer report. Measured for the plan: Dam,
 1,500 frames, no report.
 
-- [ ] **Step 2: A report is fixed or stops the task**
+- [x] **Step 2: A report is fixed or stops the task**
 
 A memory error is fixed where it is, test first, on the side of the
 strict line its file is on. An undefined-behaviour report of the three
 kinds decision 2 names, on a decompiled line, is added to the comment
 beside `GE_SANITIZE` with its site; any other kind goes to the owner.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 `main`: "Run the macOS video build under the sanitizers".
 
@@ -922,7 +922,7 @@ beside `GE_SANITIZE` with its site; any other kind goes to the owner.
 **Files:**
 - Main: `FORK_CHANGES.md`, and whatever a finding's fix needs
 
-- [ ] **Step 1: The real sound device (audible, 30 s; tell the owner)**
+- [x] **Step 1: The real sound device (audible, 30 s; tell the owner)**
 
 Dam for 30 s hidden with `SDL_AUDIODRIVER` unset and `GE_AUDIO_CAPTURE`
 set. Expected: `ge: audio: opened the default device on driver
@@ -930,7 +930,7 @@ set. Expected: `ge: audio: opened the default device on driver
 recording that passes `lp64_play.py sound`'s checks (22,050 Hz stereo, 10
 s or more, peak 1,000 or more).
 
-- [ ] **Step 2: What the game calls the Mac's controls**
+- [x] **Step 2: What the game calls the Mac's controls**
 
 Read every prompt and help line that names a key or a mouse button
 (`port/src/port_option_help.c`, the control pages, the bind screen) in
@@ -940,12 +940,12 @@ Option", "Left Command") or is fixed for macOS. The aim prompt says
 `platform:Mac OS X` lines of `tools/gamecontrollerdb.txt`: a pad without
 one falls to SDL's own mappings.
 
-- [ ] **Step 3: A pad, if one is connected**
+- [x] **Step 3: A pad, if one is connected**
 
 With the owner's gamepad plugged in: the log's `ge: input:` lines name it
 and its mapping. Without one, this step is Task 13's.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 `main`: "Check sound and control names on macOS", with what was found
 and what waits for the owner.
@@ -959,7 +959,7 @@ and what waits for the owner.
 - Main: `scripts/port/macos.md`, `AGENTS.md` (the macOS paragraph),
   `FORK_CHANGES.md`
 
-- [ ] **Step 1: The job builds the video tree too**
+- [x] **Step 1: The job builds the video tree too**
 
 After its headless steps: configure and build `build/mac/video` with
 `-DSDL2_MACOS_ROOT="$(brew --prefix)"` (the job already installs `sdl2`),
@@ -967,7 +967,7 @@ then the gate and the narrowing check over both trees. It runs nothing:
 the runner has no ROM and no display. On the branch, because on `main`
 alone that build fails in one file.
 
-- [ ] **Step 2: The guide and the rules**
+- [x] **Step 2: The guide and the rules**
 
 `macos.md` gains "The game in a window": the video tree, `SDL2_MACOS_ROOT`,
 hidden and visible runs, the play sets and the comparison with `--video`,
@@ -976,7 +976,7 @@ what MAC-003 still lacks. `AGENTS.md`'s macOS paragraph gains the video
 tree's line of the task check, `GE_WINDOW_HIDDEN`, and the rule that an
 automated run on a Mac is hidden.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 Branch: "Build the macOS video tree in CI". `main`: "Guide: the macOS
 game in a window".

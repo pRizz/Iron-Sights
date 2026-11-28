@@ -279,6 +279,33 @@ pass its isolated executable rather than rebuilding an active player binary.
   or CMake's `APPLE` and still owes the Linux gate and `compare_win32.py`.
   A harness takes compiler- and linker-specific flags from the helpers in
   `scripts/port/harness_widths.sh`, never a GNU flag by name.
+- The macOS window (MAC-002, [the macOS guide](scripts/port/macos.md#the-game-in-a-window)):
+  its strict-tier half is on the branch `macos/strict` until the owner's
+  laptop lands it, so until then the video tree builds only in that
+  branch's working tree (`git worktree add ../Iron-Sights-macos-strict
+  macos/strict`). The check there adds, to the headless lines above, `cmake
+  -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug
+  -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON &&
+  cmake --build build/mac/video`, the gate and `narrowing --check` over
+  `build/mac/video`, and `python3 scripts/port/audit_buffers.py
+  --mission-smoke build/mac/video/IronSights --rom ROM --video --frames
+  1800 --jobs 4 --output build/mac/smoke-video/missions.json` (20 `PASS`).
+  SDL2 comes from `SDL2_MACOS_ROOT` (Homebrew's prefix by default); the
+  link names that one library. An automated run on a Mac is hidden: the
+  tools give a video case `SDL_VIDEODRIVER=cocoa`, `GE_WINDOW_HIDDEN=1` (a
+  real Cocoa window that is created and never shown) and
+  `SDL_MAC_BACKGROUND_APP=1`, and refuse them from `--env`;
+  `audit_buffers.py --visible` and a hand-started game are the shown ones,
+  and a run that shows a window on the owner's screen is announced first.
+  A run with `GE_WINDOW` set keeps one pixel a point (no Retina), so its
+  pictures and digests compare with Linux's; `GE_HIDPI=1` or `0`
+  overrides for a measuring run. Strict-tier macOS work is committed on
+  `macos/strict` only, which is merged with `main`, never rebased and
+  never merged into `main` from a Mac; every edit under `port/fast3d/` is
+  inside `#ifdef __APPLE__`, or FORK-093 says why not. A change to the
+  window's code runs once under Xcode's Main Thread Checker with
+  `GE_WINDOW_EXERCISE` (the guide has the line): window queries stay on
+  the main thread.
 - The native Windows x64 build (WIN64-001 to WIN64-004) follows the accepted
   [Windows x64 plan](scripts/port/windows_x64_plan.md). Read it before
   resuming, do not reopen its recorded decisions or the 64-bit plan's, keep

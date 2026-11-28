@@ -38,10 +38,18 @@ jobs:
           bun tools/native-backup-audit.ts ../build/save-transfer-tests/driver
           bun run typecheck
           bun run test
+      # Playwright's Chromium installs beside the SDK build (FORK-097): its
+      # download and packages wait on the network while the compile uses the CPU.
       - name: Build pinned SDK game and filesystem fixture without a ROM
         run: |
+          (cd web && bunx playwright install --with-deps chromium) > "$RUNNER_TEMP/playwright-install.log" 2>&1 &
+          playwright_pid=$!
           python3 scripts/port/web_build.py video --jobs 4 --callback-types
           python3 scripts/port/web_build.py files --jobs 4
+          playwright_status=0
+          wait "$playwright_pid" || playwright_status=$?
+          cat "$RUNNER_TEMP/playwright-install.log"
+          if [ "$playwright_status" -ne 0 ]; then echo "playwright install failed with status $playwright_status"; exit 1; fi
       - name: Check Wasm logo conversion
         run: |
           sdk_image=$(python3 -c 'import json; print(json.load(open("scripts/port/web_toolchain.json"))["image"])')
@@ -55,7 +63,6 @@ jobs:
         run: |
           bun run build
           bun run verify:site
-          bunx playwright install --with-deps chromium
       - name: Test production project paths and browser storage
         working-directory: web
         run: |

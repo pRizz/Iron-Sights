@@ -30,6 +30,53 @@ new areas. Status describes implementation state, not Git publication state.
 
 ## Inventory
 
+### FORK-097 — Browser CI: Playwright install during the SDK build
+
+**Status:** on `main` (2026-11-28; owner decision the same day). In the
+`build` job of `.github/workflows/web-pages.yml`, `bunx playwright install
+--with-deps chromium` runs in the background during "Build pinned SDK game
+and filesystem fixture without a ROM", logging to
+`$RUNNER_TEMP/playwright-install.log`; the step waits for it, prints its log
+and fails if it failed. It used to run at the end of "Assemble and verify
+the public artifact". No audit or command was removed or changed. This is
+fork tooling with no upstream counterpart.
+
+**Why:** over ten successful runs the job took 5.8 to 8.6 minutes (median
+6.8). The SDK build step took 142 s (122 to 181): on run 46196247839 the
+image pull 19 s, the compile 75 s and the callback-types audit 28 s. The
+assemble step took 26 s (19 to 41), mostly the Playwright install. The
+browser tests took 224 s (172 to 290), one after another on SwiftShader:
+`room-audit` 127 s, `startup-ui` 44 s, `touch` 20 s, `launcher-ui` 5.5 s
+and the last three about 2 s.
+
+**Tried and reverted:** 163414d also ran `test:room` in the background
+beside the other six audits. On its run (46199723326) the six took 185 s
+instead of about 73 s (`startup-ui` 145 s instead of 44, near its 60 s
+waits), the step 279 s against the 224 s median, and the job 8.2 minutes:
+SwiftShader renders on the CPU, and two browsers on the runner's four cores
+slow each other by more than the overlap saves. Even allowing for that
+runner being about 1.3 times slow (its ROM-free tests took 9.7 s against
+7.5 s), there was no saving and a timeout risk, so the step runs the seven
+audits in order again, as before.
+
+**Considered and not done:** ccache inside the pinned emsdk container (a
+toolchain change), separate browser-test jobs (each pays about a minute of
+setup and an artifact download) and caching the emsdk image (restoring it
+costs about what pulling does).
+
+**Validation:** the run block passes `bash -n`. On run 46199723326 the
+install overlap moved about 23 s out of the assemble step (3 s instead of
+26), but the build step took 183 s: the image pull 31 s instead of 16 to 19
+(sharing the network with the download) and the compile 100 s instead of
+75 to 79, on a runner about 1.3 times slow. On the second run (f9ba4da,
+run 46200631588, the audits in order again) the build step took 140 s
+against its 142 s median before (the pull 32 s, slower again beside the
+download; the compile 73 s, as before) and the assemble step 2 s instead of
+26, so the overlap saves about 24 s a run. That job took 5.6 minutes and
+the push to deployed site 6.0 minutes, with the browser tests at 176 s, near
+their fastest before (172 s); one fast run, so most of the gap to the 6.8
+minute median is the runner, not this change.
+
 ### FORK-096 — CI tests in three parallel legs
 
 **Status:** on `main` (2026-11-28; owner decision the same day). The
@@ -2428,6 +2475,69 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   The five changed or dependent Python tests pass on macOS and in the
   aarch64 container. The guide ([macos.md](scripts/port/macos.md), "The
   game in a window") has the commands.
+
+- **Task 10, the sanitizers, with a window.** *No source changed.*
+  `build/mac/san-video` (`-DGE_SANITIZE=ON -DGE_VIDEO=ON`, at the branch's
+  tip) ran, every window hidden: `audit_buffers.py --mission-smoke --video
+  --frames 1800 --jobs 4`, 20 of 20 `PASS` in 2 min 32 s; and `lp64_play.py
+  run --video --frames-scale 3 --set
+  demos,stages,stops,menus,tours,attract`, `OK: 117 of 117 cases` in 44
+  min 3 s. No log of either holds an AddressSanitizer or
+  undefined-behaviour report, under the checks MAC-001's decision 2
+  names, so no site was added to the comment beside `GE_SANITIZE` and
+  `CMakeLists.txt` is unchanged. Task 8 ran the same build for 60 s in a
+  shown window with the window exercise and Xcode's Main Thread Checker,
+  also with no report.
+
+- **Task 11, sound and input, as far as a session can check.** *No
+  source changed.* *The real sound device (audible, 30 s, hidden):* Dam
+  with `SDL_AUDIODRIVER` unset and `GE_AUDIO_CAPTURE` set logged `ge:
+  audio: opened the default device on driver 'coreaudio': 22050 Hz, 2 ch,
+  format 0x8010, 256-sample buffer` and `output device 1 of 1: 'MacBook
+  Pro Speakers'`, no `audio frame skipped` line, and its recording is
+  30.02 s at 22,050 Hz stereo, peaking at 15,200 with 92.6% of samples
+  non-zero: `lp64_play.py sound`'s limits (10 s, peak 1,000) with room.
+  *What the game calls the Mac's controls.* The bind screen takes a key's
+  name from `SDL_GetScancodeName` (`port/src/video.c`); a probe on this
+  Mac printed `Left Option`, `Right Option`, `Left Command` and `Right
+  Command` for the keys other hosts call Alt and GUI, and `Left Ctrl`,
+  `Left Shift`, `Return`, `Backspace` and `Delete` as elsewhere. The
+  default binds name only keys spelled the same on a Mac (`Left Shift`,
+  `Left Ctrl`). The aim action's default, `Mouse Right`, is the right
+  button; a trackpad's two-finger click sends it. No prompt or help line
+  names Alt or the Windows key (Task 7). `tools/gamecontrollerdb.txt` has
+  317 `platform:Mac OS X` lines against 866 for Windows and 734 for
+  Linux; a pad without one falls to SDL's own mappings.
+  **A finding for MAC-003, not changed here:** on macOS
+  `SDL_GetScancodeFromName("Left Alt")` is 0, so a bind spelled `Left Alt`
+  or `Left GUI` in a `midas.ini` written on Windows or Linux is not read
+  on a Mac, and one written there as `Left Option` is not read elsewhere.
+  MAC-003 owns a `midas.ini` copied between platforms.
+  *A pad:* none was connected (the log said `ge: input: player 1 =
+  keyboard and mouse`); the owner's gamepad is on Task 13's list.
+
+- **Task 12, CI, the harness list and the guide.** *On `main`:*
+  [the macOS guide](scripts/port/macos.md) says what exists on `main` (the
+  headless game) and on `macos/strict` (the game in a window), and its
+  closing list names what MAC-003 still lacks as the code has it today;
+  its section "The game in a window" (added with Task 9) has the video
+  tree, `SDL2_MACOS_ROOT`, the working tree and what is committed where,
+  hidden and visible runs, the play sets and the comparison with
+  `--video`, Retina and `GE_WINDOW`, fullscreen, the render thread and
+  its check, and cost. `AGENTS.md` ("Repo-Local Guidance") gained the
+  macOS window's paragraph: the video tree's lines of the check,
+  `GE_WINDOW_HIDDEN`, the rule that an automated run on a Mac is hidden
+  and a shown one is announced, `GE_WINDOW` and Retina, and where
+  strict-tier macOS work is committed. `scripts/port/macos_harnesses.sh`'s
+  list is unchanged: Task 1's case 0b skips nothing, and `test_hidpi`
+  (Task 6) runs whole on a Mac.
+  *On `macos/strict`:* the workflow's `macos-arm64-tests` job
+  (`.github/workflows/windows-release.yml`) also configures and builds
+  `build/mac/video` with `-DSDL2_MACOS_ROOT="$(brew --prefix)"` and runs
+  the gate and the narrowing check over both trees. It runs nothing: the
+  runner has no ROM and no display. The workflow file is not strict tier;
+  the change is on the branch because on `main` alone that build fails in
+  one file (Task 1), and it lands with the branch.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
@@ -6981,15 +7091,52 @@ image. Linux and Steam Deck builds were not built or run for this change.
 
 **Input idioms:** no menu, prompt or setting was added.
 
-### FORK-086 — Room Seams: level seams no longer show the sky
+### FORK-086 — Room Seams: Dam's level seams show dark ground, not sky
 
 **Status:** Implemented on 2026-11-15 after the owner reported thin blue
 lines along floor edges, wall feet and the road's centre line in Dam. The
 owner play-tested the first version (below) as
-`build_win/IronSights-Seams.exe` and still saw the lines; this version
+`build_win/IronSights-Seams.exe` and still saw the lines; the backing copy
 replaced it the same day, and the owner play-tested it the same way and
 approved it. Built for Windows and the browser (`web_build.py video`).
-Linux and Steam Deck builds were not run locally.
+Linux and Steam Deck builds were not run locally. **Changed on 2026-11-28:**
+the backing copy is off by default and Dam's ground is dark instead (Dark
+Ground, below).
+
+**Dark Ground (current, 2026-11-28):** on Dam, `sky.c`'s fill rectangle for
+the view below the horizon (the `!IsWater` branch of `skyRender`) is
+near-black (8, 8, 8) instead of the sky colour (navy `0x10, 0x30, 0x60`).
+That fill is what the cracks show: Dam's environment has no water plane
+(`IsWater` 0 in `bgfog.c`), its reservoir and valley floor are room geometry,
+and nothing else on the stage is meant to show below the horizon. The cracks
+are still there but read as shadow, and Tone Mapping no longer lifts them to
+cyan. The clouds are drawn after the fill and still cover its part above the
+horizon. Other stages keep the sky colour. It is a documented workaround, not
+a repair of the meshes: a crack seen against the sky above the horizon still
+shows the sky.
+- **Hook:** `skyRender` calls `portSkyGroundFill(gdl, g_SkyStageNum)` just
+  before that fill (inside `#ifndef TARGET_N64`); on `LEVELID_DAM` it emits
+  `viSetFillColor` with the dark grey, elsewhere nothing
+  (`port/src/port_sky_ground.c`, `port/include/port_sky_ground.h`). It covers
+  the mission and its intro cameras (the cinema environment has no water
+  either).
+- **Off switch:** `GE_DARK_GROUND=0`, for comparison captures. No menu row:
+  it hides a defect.
+- **Why the backing copy went:** it stuck out wherever the background was
+  more than 16 units behind an unshared edge, which the entry below accepted
+  as a rare rim. The owner found it on walls by doors (the copy overhung the
+  jamb into the doorway) and in a Dam cutscene shot from under the truck,
+  where parts of the truck's underside clipped strangely; captures of the
+  intro also showed the cliff tops and the inspection pit's ramps fattened
+  against the sky. With `GE_SEAM_GROW=0` the owner saw both artifacts gone
+  (2026-11-28).
+- **Backing copy now:** `port_room_seams.c` emits the bracket tag only when
+  `GE_SEAM_GROW` is set above 0, so without it the renderer never enters the
+  span and the copy, the edge learning and the per-vertex seam positions
+  cost nothing. The renderer code in `gfx_pc.cpp` and `gfx_seam_grow.h` is
+  unchanged and kept for diagnosis.
+- **Performance:** not benchmarked. Dark Ground adds one fill-colour command
+  to a fill that was already drawn; disabling the copy removes work.
 
 **Cause (inherited, made visible by FORK-082):** Rare's room meshes have
 T-junctions whose middle vertex sits off the long edge it should lie on. At
@@ -7007,8 +7154,9 @@ brightness of about 22, the crack went from 53 with Tone Mapping off to about
 95 with it on (Clarity, Sharpen and Brightness each add a little, the tone
 curve the rest). That is why it looked like a regression.
 
-**What it does:** each opaque triangle of a room's display list also draws a
-backing copy. The copy is the triangle grown, in its own plane, by 2 world
+**Backing copy (2026-11-15; off by default since 2026-11-28, on with
+`GE_SEAM_GROW` above 0):** each opaque triangle of a room's display list also
+draws a backing copy. The copy is the triangle grown, in its own plane, by 2 world
 units along each edge that no other opaque triangle of the room has, and it is
 drawn 16 units (eight times the grow) further back in depth. Every real
 surface wins the depth test against it, so it only shows where nothing was
@@ -7042,9 +7190,11 @@ drawn: the seams. The real triangles are untouched.
   take no copy, so the first-person arm contracts are untouched.
 - **What it costs in looks:** at an unshared edge whose background is more
   than 16 units behind it (a mesh border against the sky), the copy shows as
-  a rim of up to 2 units. None was visible in the captures below.
-- **Tuning:** `GE_SEAM_GROW=<world units>` (0 to 16, default 2) for
-  diagnosis; 0 turns it off. No menu setting: it fixes a defect.
+  a rim of up to 2 units (6 at a capped corner). None was visible in the
+  captures below; the owner later found it by doors and under Dam's intro
+  truck, which is why it is now off.
+- **Tuning:** `GE_SEAM_GROW=<world units>` (above 0, up to 16) turns the copy
+  on for diagnosis; unset or 0 leaves it off. No menu setting.
 - **Not covered:** the room cache's replay paths (`room_cache = 1` or `2`,
   default 0 on PC, 2 on the Xbox) draw rooms without the interpreter's
   triangle path, so they keep the seams.
@@ -7077,7 +7227,10 @@ those.
 
 **Input:** none; it is a rendering fix with no row or binding.
 
-**Sources:** [tag](port/src/port_room_seams.c) and its
+**Sources:** Dark Ground's [fill](port/src/port_sky_ground.c) and its
+[header](port/include/port_sky_ground.h) with the hook in `src/game/sky.c`
+and `GE_DARK_GROUND` in `port/src/port_console_env.h`; the backing copy's
+[tag](port/src/port_room_seams.c) and its
 [header](port/include/port_room_seams.h), the
 [helpers](port/fast3d/gfx_seam_grow.h), the hooks in `src/game/bg.c` and
 `port/fast3d/gfx_pc.cpp`, `GE_SEAM_GROW` in `port/src/port_console_env.h`,
@@ -7844,6 +7997,12 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
   - **Fallback:** with Windows HDR off, or if the presenter fails, GL keeps
     presenting and a console message says why. `GE_HDR_FORCE=1` runs the
     presenter on an SDR monitor for audits.
+  - **No message at launch (2026-11-28, owner's request):** with HDR Output
+    saved on, `portGraphicsTick` keeps the renderer's first verdict off the
+    screen (the log's `HDR Output: monitor HDR ...` note still records it),
+    so a launch on an SDR display no longer shows "turn on HDR in Windows
+    display settings". Turning HDR Output on in the menu or with F2, and the
+    monitor leaving HDR mode during play, still show the message.
 - **Baked Lighting** (`baked_lighting`, default 1 on Windows, Linux and desktop browsers; **Lighting Strength**
   `baked_lighting_strength`, 25-200%, default 100):
   - **Capture:** `load_bg_file` already loads every room once at stage start
@@ -7865,7 +8024,12 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
     (21,722 and 25,493 vertices). Until it finishes the level keeps its own
     colours; then loaded rooms are rewritten, and rooms streaming in take the
     result in `bgLoadRoomModelData` (before the shot-light redarken, so a
-    shot-out light still darkens on top).
+    shot-out light still darkens on top). Finishing shows nothing on screen
+    (2026-11-28, owner's request: the green `Baked Lighting: ready (N
+    vertices, M ms)` notice at every mission start is gone); the log's
+    `bake: ...` line records it. A comparison build (`GE_COMPARE`) still
+    shows `Baked Lighting: ready (N vertices)`, so the pinned picture streams
+    of LP64-006 are unchanged. The Baked Lighting hotkey still reports.
   - **Strength and off:** strength blends file colour to bake in linear
     light, so changing it needs no new bake. Off writes the file colours back.
     Each rewrite reapplies the room's shot-out lights and drops the room
@@ -7948,8 +8112,9 @@ baked rooms black). The bake's float maths therefore lives in the SDL-only
 
 **Seams (2026-11-15):** the grade turned the level's inherited seams
 (T-junction gaps that show the sky behind a room) from dark navy into bright
-cyan lines that the owner took for a regression. FORK-086 closes the seams
-themselves; the grade is unchanged.
+cyan lines that the owner took for a regression. FORK-086 now hides them on
+Dam by drawing the ground below the horizon dark (its first fix, a grown
+backing copy, is off by default since 2026-11-28); the grade is unchanged.
 
 **Input:** the eight rows are ordinary option rows, so every supported input
 (keyboard, mouse, gamepad, browser touch) changes them. The hotkeys are
@@ -16133,7 +16298,7 @@ draws over another:
   and the NOCLIP label (`portHudDebugRowsTop`), where they used to start at a
   fixed `top + 0x11` and could cross the BEST row and the label.
 - **Console notices:** messages shown while the console is closed (hotkey
-  toggles, `Baked Lighting: ready`) start below the lowest of these edges for the
+  toggles, and `Baked Lighting: ready` in a comparison build) start below the lowest of these edges for the
   frame and inside the safe area (`conNoticeOrigin`, `port_console.c`); they
   used to draw on the counter and the clock. `port_hud.c` records the objective
   card's bottom (`portHudObjectiveCardBottom`) for this.
