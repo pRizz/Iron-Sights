@@ -59,6 +59,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_CREDITSHZ",
     "GE_CURSOR",
     "GE_CUTDBG",
+    "GE_DARK_GROUND",
     "GE_DEBUGPOS",
     "GE_DEC_PULL",
     "GE_DEC_TRACE",

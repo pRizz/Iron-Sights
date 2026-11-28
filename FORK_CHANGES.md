@@ -6929,15 +6929,52 @@ image. Linux and Steam Deck builds were not built or run for this change.
 
 **Input idioms:** no menu, prompt or setting was added.
 
-### FORK-086 — Room Seams: level seams no longer show the sky
+### FORK-086 — Room Seams: Dam's level seams show dark ground, not sky
 
 **Status:** Implemented on 2026-11-15 after the owner reported thin blue
 lines along floor edges, wall feet and the road's centre line in Dam. The
 owner play-tested the first version (below) as
-`build_win/IronSights-Seams.exe` and still saw the lines; this version
+`build_win/IronSights-Seams.exe` and still saw the lines; the backing copy
 replaced it the same day, and the owner play-tested it the same way and
 approved it. Built for Windows and the browser (`web_build.py video`).
-Linux and Steam Deck builds were not run locally.
+Linux and Steam Deck builds were not run locally. **Changed on 2026-11-28:**
+the backing copy is off by default and Dam's ground is dark instead (Dark
+Ground, below).
+
+**Dark Ground (current, 2026-11-28):** on Dam, `sky.c`'s fill rectangle for
+the view below the horizon (the `!IsWater` branch of `skyRender`) is
+near-black (8, 8, 8) instead of the sky colour (navy `0x10, 0x30, 0x60`).
+That fill is what the cracks show: Dam's environment has no water plane
+(`IsWater` 0 in `bgfog.c`), its reservoir and valley floor are room geometry,
+and nothing else on the stage is meant to show below the horizon. The cracks
+are still there but read as shadow, and Tone Mapping no longer lifts them to
+cyan. The clouds are drawn after the fill and still cover its part above the
+horizon. Other stages keep the sky colour. It is a documented workaround, not
+a repair of the meshes: a crack seen against the sky above the horizon still
+shows the sky.
+- **Hook:** `skyRender` calls `portSkyGroundFill(gdl, g_SkyStageNum)` just
+  before that fill (inside `#ifndef TARGET_N64`); on `LEVELID_DAM` it emits
+  `viSetFillColor` with the dark grey, elsewhere nothing
+  (`port/src/port_sky_ground.c`, `port/include/port_sky_ground.h`). It covers
+  the mission and its intro cameras (the cinema environment has no water
+  either).
+- **Off switch:** `GE_DARK_GROUND=0`, for comparison captures. No menu row:
+  it hides a defect.
+- **Why the backing copy went:** it stuck out wherever the background was
+  more than 16 units behind an unshared edge, which the entry below accepted
+  as a rare rim. The owner found it on walls by doors (the copy overhung the
+  jamb into the doorway) and in a Dam cutscene shot from under the truck,
+  where parts of the truck's underside clipped strangely; captures of the
+  intro also showed the cliff tops and the inspection pit's ramps fattened
+  against the sky. With `GE_SEAM_GROW=0` the owner saw both artifacts gone
+  (2026-11-28).
+- **Backing copy now:** `port_room_seams.c` emits the bracket tag only when
+  `GE_SEAM_GROW` is set above 0, so without it the renderer never enters the
+  span and the copy, the edge learning and the per-vertex seam positions
+  cost nothing. The renderer code in `gfx_pc.cpp` and `gfx_seam_grow.h` is
+  unchanged and kept for diagnosis.
+- **Performance:** not benchmarked. Dark Ground adds one fill-colour command
+  to a fill that was already drawn; disabling the copy removes work.
 
 **Cause (inherited, made visible by FORK-082):** Rare's room meshes have
 T-junctions whose middle vertex sits off the long edge it should lie on. At
@@ -6955,8 +6992,9 @@ brightness of about 22, the crack went from 53 with Tone Mapping off to about
 95 with it on (Clarity, Sharpen and Brightness each add a little, the tone
 curve the rest). That is why it looked like a regression.
 
-**What it does:** each opaque triangle of a room's display list also draws a
-backing copy. The copy is the triangle grown, in its own plane, by 2 world
+**Backing copy (2026-11-15; off by default since 2026-11-28, on with
+`GE_SEAM_GROW` above 0):** each opaque triangle of a room's display list also
+draws a backing copy. The copy is the triangle grown, in its own plane, by 2 world
 units along each edge that no other opaque triangle of the room has, and it is
 drawn 16 units (eight times the grow) further back in depth. Every real
 surface wins the depth test against it, so it only shows where nothing was
@@ -6990,9 +7028,11 @@ drawn: the seams. The real triangles are untouched.
   take no copy, so the first-person arm contracts are untouched.
 - **What it costs in looks:** at an unshared edge whose background is more
   than 16 units behind it (a mesh border against the sky), the copy shows as
-  a rim of up to 2 units. None was visible in the captures below.
-- **Tuning:** `GE_SEAM_GROW=<world units>` (0 to 16, default 2) for
-  diagnosis; 0 turns it off. No menu setting: it fixes a defect.
+  a rim of up to 2 units (6 at a capped corner). None was visible in the
+  captures below; the owner later found it by doors and under Dam's intro
+  truck, which is why it is now off.
+- **Tuning:** `GE_SEAM_GROW=<world units>` (above 0, up to 16) turns the copy
+  on for diagnosis; unset or 0 leaves it off. No menu setting.
 - **Not covered:** the room cache's replay paths (`room_cache = 1` or `2`,
   default 0 on PC, 2 on the Xbox) draw rooms without the interpreter's
   triangle path, so they keep the seams.
@@ -7025,7 +7065,10 @@ those.
 
 **Input:** none; it is a rendering fix with no row or binding.
 
-**Sources:** [tag](port/src/port_room_seams.c) and its
+**Sources:** Dark Ground's [fill](port/src/port_sky_ground.c) and its
+[header](port/include/port_sky_ground.h) with the hook in `src/game/sky.c`
+and `GE_DARK_GROUND` in `port/src/port_console_env.h`; the backing copy's
+[tag](port/src/port_room_seams.c) and its
 [header](port/include/port_room_seams.h), the
 [helpers](port/fast3d/gfx_seam_grow.h), the hooks in `src/game/bg.c` and
 `port/fast3d/gfx_pc.cpp`, `GE_SEAM_GROW` in `port/src/port_console_env.h`,
@@ -7896,8 +7939,9 @@ baked rooms black). The bake's float maths therefore lives in the SDL-only
 
 **Seams (2026-11-15):** the grade turned the level's inherited seams
 (T-junction gaps that show the sky behind a room) from dark navy into bright
-cyan lines that the owner took for a regression. FORK-086 closes the seams
-themselves; the grade is unchanged.
+cyan lines that the owner took for a regression. FORK-086 now hides them on
+Dam by drawing the ground below the horizon dark (its first fix, a grown
+backing copy, is off by default since 2026-11-28); the grade is unchanged.
 
 **Input:** the eight rows are ordinary option rows, so every supported input
 (keyboard, mouse, gamepad, browser touch) changes them. The hotkeys are
