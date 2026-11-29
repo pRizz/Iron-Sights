@@ -5627,18 +5627,27 @@ static void portRenderThreadStop(void)
  * while the render thread goes on drawing: a larger size, the first size
  * again, fullscreen, windowed again. A hang between the two threads, or a
  * report from Xcode's Main Thread Checker, then shows in a run with no one at
- * the keyboard. Unset, it costs one getenv at the first pump.
+ * the keyboard. GE_WINDOW_EXERCISE_QUIT=K also quits right after the Kth
+ * change, the case where the exit's join of the render thread meets a change
+ * that thread has not taken yet. Unset, it costs one getenv at the first pump.
  */
 void portMacWindowExercise(void)
 {
     static int period = -1;
+    static int quitAfter;
     static unsigned int pumps, step;
 
     if (period < 0)
     {
         const char *e = getenv("GE_WINDOW_EXERCISE");
+        const char *q = getenv("GE_WINDOW_EXERCISE_QUIT");
 
         period = (e != NULL) ? atoi(e) : 0;
+        if (period < 0)
+        {
+            period = 0;
+        }
+        quitAfter = (q != NULL) ? atoi(q) : 0;
         if (period > 0)
         {
             portConLogf("ge: window exercise: a change every %d pumps\n", period);
@@ -5666,6 +5675,14 @@ void portMacWindowExercise(void)
             portConLogf("ge: window exercise: %u windowed\n", step);
             gfx_sdl.set_fullscreen(false);
             break;
+    }
+    if (quitAfter > 0 && step == (unsigned int) quitAfter)
+    {
+        /* GE_WINDOW_EXERCISE_QUIT=K: quit as soon as the Kth change is asked
+         * for, before the window's events are pumped again, so the exit joins
+         * the render thread while the change is still on its way to it. */
+        portConLogf("ge: window exercise: quitting after change %u\n", step);
+        exit(0);
     }
 }
 #endif

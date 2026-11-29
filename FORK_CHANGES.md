@@ -2128,7 +2128,8 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   *On `macos/strict`:* one line, `port/fast3d/hd_textures.cpp:252`, where
   `std::to_string` of a file time's count is ambiguous on libc++ (its file
   clock counts in `__int128`) and now takes a `static_cast<long long>`,
-  the value's own type on Windows and Linux. **On `main` alone the macOS
+  the value's own type on 32-bit Windows and Linux and a `long` of the
+  same width on 64-bit Linux, where the text it makes is the same. **On `main` alone the macOS
   video tree fails in exactly that one file** (`cmake --build ... -- -k 0`
   in the checkout: one `FAILED`, `call to 'to_string' is ambiguous`) until
   the branch lands.
@@ -2730,6 +2731,61 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   runner has no ROM and no display. The workflow file is not strict tier;
   the change is on the branch because on `main` alone that build fails in
   one file (Task 1), and it lands with the branch.
+
+- **The whole-branch review, and its one fix** (2026-11-28; a fresh
+  reviewer read the milestone's 21 commits and ran nothing). It found no
+  leak into another build: with the Apple branches stripped, every shared
+  C and C++ file differs from before only in the two changes the plan
+  names (the `hd_textures.cpp` cast and the screenshot's rows) and their
+  include. **A deadlock, found by reading and then reproduced:** after a
+  window moves or changes size, SDL's Cocoa swap hands the GL context's
+  update to the main thread's queue and waits for it; the swap is on the
+  render thread, and the main thread sometimes waits for that thread
+  without servicing its queue (the join at exit and on a live tick
+  change). `GE_WINDOW_EXERCISE_QUIT=K` (on `main`, `port/src/video.c`,
+  inside `#if defined(__APPLE__)`; it also stops a negative
+  `GE_WINDOW_EXERCISE` from reading the environment every pump) quits as
+  soon as the Kth change is asked for: 60 hidden runs of a resize and a
+  quit **hung 10 times** (`ge: video: render thread stop: waiting (state
+  pending=0 executing=1 completed=0)`, killed at 12 s). *On
+  `macos/strict`:* `port/fast3d/gfx_sdl2.cpp` sets
+  `SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH` to 1 before `SDL_Init`, inside
+  `#if defined(__APPLE__)`, so the swap does not wait and the update
+  still runs on the main thread a moment later: the same 60 runs, **0
+  hung**. The visible exercise run under Xcode's checker again: exit 0,
+  no report, 14 changes, and a screenshot between each pair of changes
+  fills its buffer at the new size (1,600x1,200, 1,280x960, 3,456x2,168),
+  but for one taken in the frame a resize landed.
+  *Recorded, not changed:* the window's green button and
+  Control-Command-F (Task 7): besides the Display Mode row, an
+  Option-Return pressed while in that system-made fullscreen takes the
+  fullscreen's size for the windowed one, so leaving gives a
+  display-sized window; it is on the owner's list. On macOS the GL
+  loader only counts the functions the context lacks, so one the
+  renderer did call would not be named; the mission smoke does not apply
+  the play judge's render-fault rule; no test ties the tracer's tree
+  build to the stable sort (the `--profile all` comparison would catch a
+  revert); `input_pc.c` asks SDL for the drawable's size each poll where
+  the window code keeps a copy; a failed `SDL_SetWindowFullscreen` leaves
+  the game believing it is fullscreen. On a Windows host
+  `lp64_equiv_pictures.py`'s gallery mode now takes the `windows` driver
+  from the play runs' set, a shown window, where it named `offscreen`,
+  which has no GL there (Task 3 said only that the sets are unchanged).
+  The guide's "macOS code is in one file" now names the two files
+  MAC-002 added.
+  **CI when this was written:** `main` has been red since another
+  session's commit b9137b0 ("Keep HDR Output's launch verdict off the
+  screen", `port/src/port_graphics.c`), whose change
+  `scripts/port/test_graphics.c:126-130` still contradicts (`ASSERTION
+  FAULT - noclipPopups == 1`, run by `test_ads.sh`): the `tests
+  (harnesses)` leg and `macos_harnesses.sh` in `macos-arm64-tests` fail
+  on it, on `main` and on the branch alike. It is not this milestone's
+  and was left to its owner. The workflow was run once on the branch
+  (`workflow_dispatch`, run 46203224208, at bfca8b3): on GitHub's
+  `macos-26` runner the job's new steps passed (the video tree built,
+  `OK: 702 weak references, 0 strong`; gate 363 and 395 files, 0 failed;
+  `OK: 33 narrowings in 19 files, all allowed`) and the job then failed
+  only on that harness.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

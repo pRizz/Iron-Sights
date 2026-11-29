@@ -281,6 +281,13 @@ software; give that run `--timeout-scale 4`.
   `GE_WINDOW_EXERCISE=N` (macOS only) resizes the window and switches the
   system's fullscreen on and off every N pumps from the main thread. The
   log must hold no `Main Thread Checker:` line and end at its frame limit.
+  With `GE_WINDOW_EXERCISE_QUIT=K` as well the game quits as soon as the
+  Kth change is asked for; run that a few dozen times, hidden, each under
+  `timeout -k 1 12`: every run must exit 0 (`ge: video: render thread
+  stop: joined`). SDL's swap hands the context's update to the main
+  thread after a window change, and it must never wait for it: the game
+  sets `SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH` (without it a quit right
+  after a resize hung 10 times in 60).
 - **The GL context** is 4.1 core, asked for first. The log's `GL: 30
   functions not exported by this context` counts entry points glad's
   loader asks for and Apple's core profile lacks; the renderer calls none.
@@ -309,12 +316,15 @@ build/mac/late-loads` audits the stages (under two minutes).
 
 ## What is different on macOS
 
-- **macOS code is in one file.** `port/src/port_macos.c`
+- **macOS code is in a few files of its own.** `port/src/port_macos.c`
   (`port/include/port_macos.h`) is compiled only on macOS, under `-Wall
   -Wextra -Werror`: the executable's loaded range, from dyld, for the
-  64-bit address check, and a sleep to an absolute time, for the frame
-  pacing (macOS has no `clock_nanosleep`). `scripts/port/test_macos_host.sh`
-  tests both. Every edit to the game's and the port's shared sources is
+  64-bit address check, a sleep to an absolute time, for the frame
+  pacing (macOS has no `clock_nanosleep`), and the executable's real
+  path. `scripts/port/test_macos_host.sh` tests them. MAC-002 added two
+  more that only macOS compiles: `port/src/port_hidpi.c` (points to
+  pixels, `test_hidpi.sh`) and `port/src/port_baked_sort.h` (Baked
+  Lighting's stable sort, `test_baked_trace.sh`). Every edit to the game's and the port's shared sources is
   behind `__APPLE__`, or CMake's `APPLE` or a test of the compiler being
   clang, so the other builds compile what they compiled before; a change
   to a shared file still owes the Linux gate and `compare_win32.py`. (The
