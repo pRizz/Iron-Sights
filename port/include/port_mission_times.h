@@ -13,12 +13,14 @@ Gfx *portMissionBestTimesDraw(Gfx *dl, s32 mission, s32 folder, s32 highestDiffi
  * of an unlocked difficulty; names it. */
 s32 portMissionTimesCellHit(f32 cursorX, f32 cursorY, s32 mission, s32 folder, s32 highestDifficulty,
     s32 *difficulty, s32 *record);
-/* FORK-098: the cursor is in the difficulty names' band, from the paper's
- * left margin (the page's entry snap puts the cursor at x 106) to the row
- * highlight's right edge, over the unlocked rows. Only there do the stock
- * height bands pick a difficulty. */
-s32 portMissionDifficultyNameHit(f32 cursorX, f32 cursorY, s32 highestDifficulty);
-/* The right edge of a highlighted difficulty row and of the names' band:
+/* FORK-098: the cursor is over the two time columns (x 269 to 393) on the
+ * unlocked rows that can hold a time (Agent's cell top to the last unlocked
+ * row's cell bottom; 007 has none). Off a shown time that picks nothing, so
+ * an empty cell never starts a mission; everywhere else the stock height
+ * bands pick a difficulty across the page, Agent above the list and the
+ * last unlocked row below it. */
+s32 portMissionTimesColumnsHit(f32 cursorX, f32 cursorY, s32 highestDifficulty);
+/* The right edge of a highlighted difficulty row:
  * the stock time cell's hit area begins there (port_mission_times.c checks
  * it), past the widest cheat badge, CHEAT UNLOCKED, which the stock box's
  * 0xF0 cut through. The time cells have their own boxes (FORK-098). */

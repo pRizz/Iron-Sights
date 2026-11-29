@@ -58,18 +58,17 @@ s32 portMissionBestTimeText(s32 mission, s32 folder, s32 difficulty, char *text,
  * each row's top) and its hit area, which meets the next column's. */
 #define CELL_BOX_HALF 27
 #define CELL_HIT_HALF 31
-/* the names' band and row highlight end where the stock cell's hit area begins */
+/* the row highlight ends where the stock cell's hit area begins */
 _Static_assert(PORT_MISSION_TIMES_ROW_RIGHT == TIMES_X - CELL_HIT_HALF, "row edge meets the time cell");
 #define CELL_BOX_TOP 178
 #define CELL_BOX_BOTTOM 195
 #define CELL_HIT_TOP 174
 #define CELL_HIT_BOTTOM 202
-/* The names' band: the paper's left margin, then the rows from just above
- * Agent's box to just below the last unlocked row's (a cheat badge reaches
- * 8 below it). */
-#define NAMES_LEFT 40
-#define NAMES_TOP 172
-#define NAMES_LAST_BOTTOM 205
+/* The time columns: the two cells' hit areas side by side, from the stock
+ * column's left edge to the Headshots Only column's right edge. */
+#define COLUMNS_LEFT (TIMES_X - CELL_HIT_HALF)
+#define COLUMNS_RIGHT (HEADSHOT_TIMES_X + CELL_HIT_HALF)
+_Static_assert(TIMES_X + CELL_HIT_HALF == HEADSHOT_TIMES_X - CELL_HIT_HALF, "the time cells meet");
 
 static Gfx *portMissionTimeLabel(Gfx *dl, char *text, s32 columnCenterX, s32 y)
 {
@@ -129,13 +128,15 @@ s32 portMissionTimesCellHit(f32 cursorX, f32 cursorY, s32 mission, s32 folder, s
     return FALSE;
 }
 
-s32 portMissionDifficultyNameHit(f32 cursorX, f32 cursorY, s32 highestDifficulty)
+s32 portMissionTimesColumnsHit(f32 cursorX, f32 cursorY, s32 highestDifficulty)
 {
-    if (highestDifficulty < DIFFICULTY_AGENT) highestDifficulty = DIFFICULTY_AGENT;
-    if (highestDifficulty > DIFFICULTY_007) highestDifficulty = DIFFICULTY_007;
-    return cursorX >= (f32)NAMES_LEFT && cursorX < (f32)PORT_MISSION_TIMES_ROW_RIGHT
-        && cursorY >= (f32)NAMES_TOP
-        && cursorY < (f32)(NAMES_LAST_BOTTOM + highestDifficulty * ROWS_PITCH);
+    /* 007 is never recorded: its row keeps its stock band across the page */
+    s32 lastTimed = highestDifficulty;
+    if (lastTimed < DIFFICULTY_AGENT) lastTimed = DIFFICULTY_AGENT;
+    if (lastTimed > DIFFICULTY_00) lastTimed = DIFFICULTY_00;
+    return cursorX >= (f32)COLUMNS_LEFT && cursorX < (f32)COLUMNS_RIGHT
+        && cursorY >= (f32)CELL_HIT_TOP
+        && cursorY < (f32)(CELL_HIT_BOTTOM + lastTimed * ROWS_PITCH);
 }
 
 Gfx *portMissionBestTimesDraw(Gfx *dl, s32 mission, s32 folder, s32 highestDifficulty,

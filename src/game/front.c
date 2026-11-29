@@ -10054,9 +10054,9 @@ void interface_menu08_difficulty(void)
     {
         /* a best time opens its record card (FORK-098) */
     }
-    else if (!portMissionDifficultyNameHit(cursor_h_pos, cursor_v_pos, unlockedDifficulty))
+    else if (portMissionTimesColumnsHit(cursor_h_pos, cursor_v_pos, unlockedDifficulty))
     {
-        /* only the difficulty names start a mission (FORK-098) */
+        /* over the time columns but off a shown time: nothing (FORK-098) */
     }
 #endif
     else if ((unlockedDifficulty >= DIFFICULTY_007) && (cursor_v_pos >= 275.0f))

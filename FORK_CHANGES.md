@@ -645,17 +645,30 @@ fell in was selected across the page's whole width.
   logic are untouched. Old saves: an implied cap now reads `--:--`; a real
   17:03+ completion made before this build also reads `--:--` until that
   difficulty is completed again (the owner accepted no back-fix).
-- **Difficulty page targets.** Only the difficulty names start a mission: the
-  band from the paper's left margin (x 40; the page's entry snap puts the cursor
-  at x 106) up to the stock time cell's hit area (x 269), over the unlocked
-  rows. The row highlight box ends there too (`PORT_MISSION_TIMES_ROW_RIGHT`
-  269, from FORK-083's 386; a compile-time check holds it to the cell's edge);
+- **Difficulty page targets.** Each shown time, stock or Headshots Only, is its
+  own target with its own highlight box (54 units wide, the rows' height); its
+  hit area is 62 wide (stock x 269 to 331, Headshots Only 331 to 393) and from
+  4 above to 7 below the box. Over the two time columns on the rows that can
+  hold a time (x 269 to 393, from Agent's cell top at y 174 to the last
+  unlocked row's cell bottom, 00 Agent's at most, since 007 is never
+  recorded), anything but a shown time picks nothing, so an empty `--:--`
+  cell never starts a mission (`portMissionTimesColumnsHit`). Everywhere else
+  the stock height bands pick a difficulty across the page, as before
+  FORK-098: Agent catches everything above the list, the last unlocked row
+  everything below it (007's band from y 275 when unlocked, which includes
+  the space under 00 Agent and right of the time columns), and the margins
+  pick by height. The row highlight box ends at the stock cell's hit area
+  (`PORT_MISSION_TIMES_ROW_RIGHT` 269, from FORK-083's 386; a compile-time
+  check holds it to the cell's edge) wherever the cursor picks the row from;
   the cheat badge's extra height stays. The first build used the stock box's
   0xF0, which cut through the **CHEAT UNLOCKED** badge under the owner's
-  cursor; the owner asked for the band to reach the time cell instead. Each
-  shown time, stock or Headshots Only, is its own
-  target with its own highlight box (54 units wide, the rows' height). An empty
-  `--:--` cell and 007's row do nothing. Pointing anywhere else highlights nothing.
+  cursor; the owner asked for the box to reach the time cell instead.
+  - History: until 2026-11-29 only a names band (x 40 to 269, from y 172 to
+    33 below the last unlocked row) started a mission and pointing anywhere
+    else highlighted nothing. That removed the stock page's catch-all edges:
+    Agent above the list and the last row below it. At the owner's request
+    the stock bands came back everywhere but over the time columns; the
+    owner approved them after a play-test of the Windows build the same day.
 - **Record card.** Confirming a time cell (A, Start or Z on a pad, Enter, a
   click, a browser tap) opens its record card in the difficulty list's place,
   using the debrief's labels and positions: `<DIFFICULTY> RECORD:` (the
@@ -693,7 +706,7 @@ FORK-048's hit-map layout rearranges the debrief's counts.
   (the record, after the Headshots Only write).
 - `file2.c`: folder erase and copy.
 - `front.c`: the difficulty page's init (closes the card) and hit test (card
-  modal, time cells, name band before the stock height bands); its confirm and
+  modal, time cells and the time columns before the stock height bands); its confirm and
   B (open, close); its draw (the card's early return, the highlighted cell); and
   the debrief note after the Headshots Only badge.
 
@@ -705,8 +718,8 @@ FORK-048's hit-map layout rearranges the debrief's counts.
   gathering, stage end and exit, the debrief note.
 - [port_mission_record_card.c](port/src/port_mission_record_card.c) and
   [its header](port/include/port_mission_record_card.h): the card and the note.
-- [port_mission_times.c](port/src/port_mission_times.c): shown seconds, cell
-  and name hit tests, the cell highlight.
+- [port_mission_times.c](port/src/port_mission_times.c): shown seconds, the
+  cell and time-column hit tests, the cell highlight.
 - `portReinforcementsStageLevelNow` in
   [port_reinforcements_game.c](port/src/port_reinforcements_game.c).
 - The HUD BEST in [port_mission_clock.c](port/src/port_mission_clock.c).
@@ -729,8 +742,9 @@ FORK-048's hit-map layout rearranges the debrief's counts.
   - counts, including a death;
   - the file round trip with unknown, malformed, short and long lines;
   - folder copy and erase;
-  - the time cells and the names band, which meet at x 269 with no gap or
-    overlap.
+  - the time cells, and the time columns' edges (x 269 and 393, y 174 to the
+    last timed row's cell bottom, 007's row outside them, an empty cell
+    inside).
 
   `test_mission_times.c` now expects an uncompleted cap to read `--:--`.
   [test_hud.c](scripts/port/test_hud.c) checks the HUD BEST hides an implied
@@ -8504,8 +8518,9 @@ write it. In the browser the file is in the persisted set and save backups
   (to row y + 203, from + 195) to take in the **CHEAT TARGET** / **CHEAT
   UNLOCKED** badge drawn under the name, at the owner's request after the
   fourth review. The rows were then selected across the page's whole width
-  (the stock hit test reads only the cursor's height); since FORK-098 only the
-  difficulty names select them.
+  (the stock hit test reads only the cursor's height); since FORK-098 they
+  still are, except over the time columns, where only a shown time is a
+  target.
 - The FORK-016 cheat footer (`CHEAT TO UNLOCK` and the required difficulty and
   time) shows on the difficulty page only when the cheat's difficulty is still
   locked, so its row and the row's **CHEAT TARGET** badge are hidden; otherwise

@@ -332,7 +332,9 @@ hundredth and the date it was set, any modifiers it ran with (Headshots Only,
 More or Relentless reinforcements), accuracy, weapon of choice, shots, kills and
 head, body, limb and other hits. Below them are that difficulty's counts over
 every run: runs started, completed, deaths and kills. Any confirm or B closes
-the card. Only the difficulty names start a mission now; the times no longer do.
+the card. The times no longer start a mission, and neither does an empty time;
+anywhere else picks a difficulty by height, as before: above the list is Agent
+and below it is the last unlocked difficulty.
 
 After a recorded run, the debrief shows **NEW RECORD** and the time gained in
 red on the **STATISTICS** line, or how far the run was off the best.

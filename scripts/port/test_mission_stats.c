@@ -202,18 +202,31 @@ static void testPageTargets(void)
     assert(portMissionTimesCellHit(300.0f, 216.0f, SP_LEVEL_DAM, FOLDER2, DIFFICULTY_SECRET, &difficulty, &record));
     assert(difficulty == DIFFICULTY_SECRET);
 
-    /* The names: from the entry snap's x 106 up to the stock time cell's hit
-     * area (x 269, past the CHEAT UNLOCKED badge), over the unlocked rows
-     * only; the two never overlap and never leave a gap. */
-    assert(portMissionDifficultyNameHit(106.0f, 186.0f, DIFFICULTY_AGENT));
-    assert(portMissionDifficultyNameHit(200.0f, 276.0f, DIFFICULTY_007));
-    assert(!portMissionDifficultyNameHit(200.0f, 276.0f, DIFFICULTY_SECRET));
-    assert(portMissionDifficultyNameHit(250.0f, 186.0f, DIFFICULTY_00));
-    assert(portMissionDifficultyNameHit(268.5f, 186.0f, DIFFICULTY_00));
-    assert(!portMissionDifficultyNameHit(269.0f, 186.0f, DIFFICULTY_00));
+    /* The time columns (x 269 to 393) over the rows that can hold a time pick
+     * nothing off a shown time; everything else keeps the stock height bands
+     * across the page (Agent above the list, the last unlocked row below). */
+    assert(!portMissionTimesColumnsHit(268.5f, 186.0f, DIFFICULTY_00));
+    assert(portMissionTimesColumnsHit(269.0f, 186.0f, DIFFICULTY_00));
     assert(portMissionTimesCellHit(269.0f, 186.0f, SP_LEVEL_DAM, FOLDER2, DIFFICULTY_00, &difficulty, &record));
-    assert(!portMissionDifficultyNameHit(300.0f, 186.0f, DIFFICULTY_00));
-    assert(!portMissionDifficultyNameHit(106.0f, 160.0f, DIFFICULTY_00));
+    assert(portMissionTimesColumnsHit(392.5f, 186.0f, DIFFICULTY_00));
+    assert(!portMissionTimesColumnsHit(393.0f, 186.0f, DIFFICULTY_00));
+    /* the cell tops and bottoms: Agent's from y 174, the last timed row's to
+     * its cell's bottom (Secret's 232, 00's 262) */
+    assert(!portMissionTimesColumnsHit(300.0f, 173.5f, DIFFICULTY_00));
+    assert(portMissionTimesColumnsHit(300.0f, 174.0f, DIFFICULTY_00));
+    assert(portMissionTimesColumnsHit(300.0f, 216.0f, DIFFICULTY_00));   /* an empty --:-- */
+    assert(portMissionTimesColumnsHit(362.0f, 231.5f, DIFFICULTY_SECRET));
+    assert(!portMissionTimesColumnsHit(362.0f, 232.0f, DIFFICULTY_SECRET));
+    assert(portMissionTimesColumnsHit(300.0f, 261.5f, DIFFICULTY_00));
+    assert(!portMissionTimesColumnsHit(300.0f, 262.0f, DIFFICULTY_00));
+    /* 007 has no times: its row and below stay its band */
+    assert(!portMissionTimesColumnsHit(300.0f, 276.0f, DIFFICULTY_007));
+    assert(!portMissionTimesColumnsHit(300.0f, 262.0f, DIFFICULTY_007));
+    /* Agent alone: only its own cells */
+    assert(!portMissionTimesColumnsHit(300.0f, 202.0f, DIFFICULTY_AGENT));
+    /* the names and margins never */
+    assert(!portMissionTimesColumnsHit(106.0f, 186.0f, DIFFICULTY_00));
+    assert(!portMissionTimesColumnsHit(30.0f, 216.0f, DIFFICULTY_00));
     headshotsClearSave(&saves[1]);
 }
 
