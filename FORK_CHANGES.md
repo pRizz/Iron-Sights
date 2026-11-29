@@ -83,8 +83,7 @@ Control Options and System. On each, every label is clear of its value, the
 values are in one column and the counter is clear of the title; the longest
 bind value ends well short of the tabs. Not captured: an open drop-down list
 at a moved column. The hand gallery was regenerated with that executable and
-changed 0 image cells. The main executable was not rebuilt because the owner's
-game was running from it. Linux and browser builds were not run.
+changed 0 image cells. Linux and browser builds were not run.
 
 ### FORK-104 — A mission's ending song is heard to its end (Runway)
 
