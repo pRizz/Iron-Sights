@@ -1,0 +1,296 @@
+/* Mission records (FORK-098) on the dossier.
+ *
+ * The record card: pointing at a best time on a mission's difficulty page
+ * and confirming opens the run behind it in the debrief's own layout and
+ * labels (time to the hundredth and the date it was set, the modifiers it
+ * ran with, accuracy, weapon of choice, shots, kills and hits), then the
+ * difficulty's counts over every run. A time set before the records existed
+ * has no run to show; the card says so and still gives the counts.
+ *
+ * The debrief note: after a recorded run, NEW RECORD and the time gained,
+ * or how far the run was from the best, right-aligned on the STATISTICS
+ * heading's line. */
+#include <stdio.h>
+#include <string.h>
+#include <ultra64.h>
+#include <bondconstants.h>
+#include <fr.h>
+#include "game/front.h"
+#include "game/gun.h"
+#include "game/language.h"
+#include "game/textrelated.h"
+#include "assets/obseg/text/LtitleE.h"
+#include "port_headshots_menu.h"
+#include "port_headshots_only.h"
+#include "port_mission_record_card.h"
+#include "port_mission_stats.h"
+#include "port_reinforcements.h"
+
+extern char *get_ptr_difficulty_name(s32 difficulty);   /* front.c */
+
+#define PAPER_INK 0x000000FFu
+#define EMPHASIS_RED 0xA00000FFu   /* the dossier's emphasis red, as the cheat badges */
+#define MARK_RED 0xB40000FFu       /* the checkmark's red */
+#define MARK_RADIUS 4.4f           /* the debrief badge's mark */
+#define PAPER_RIGHT 386            /* the dossier paper ends at x 388 */
+#define LEFT_X 0x37
+#define VALUE_X 0x82
+#define WEAPON_X 0xBE
+#define HITS_LABEL_X 0xB4
+#define HITS_VALUE_X 0x12C
+#define NOTE_SCALE 0.8f
+
+static s32 cardOpen;
+static s32 cardFolder, cardMission, cardDifficulty, cardRecord;
+
+void portMissionRecordCardOpen(s32 folder, s32 mission, s32 difficulty, s32 record)
+{
+    cardOpen = TRUE;
+    cardFolder = folder;
+    cardMission = mission;
+    cardDifficulty = difficulty;
+    cardRecord = record;
+}
+
+void portMissionRecordCardClose(void)
+{
+    cardOpen = FALSE;
+}
+
+s32 portMissionRecordCardIsOpen(void)
+{
+    return cardOpen;
+}
+
+static const char *titleText(s32 slot)
+{
+    return (const char *)langGet(getStringID(LTITLE, slot));
+}
+
+/* Copies text without its trailing newline (the game's strings end in one). */
+static void copyLine(char *out, s32 size, const char *text)
+{
+    s32 n;
+    snprintf(out, size, "%s", text != NULL ? text : "");
+    n = (s32)strlen(out);
+    while (n > 0 && (out[n - 1] == '\n' || out[n - 1] == '\r')) out[--n] = '\0';
+}
+
+static s32 inkWidth(const char *text, f32 scale)
+{
+    s32 height = 0, width = 0;
+    portTextScale(scale);
+    textMeasure(&height, &width, (char *)text, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+    portTextScale(1.0f);
+    return width;
+}
+
+static Gfx *ink(Gfx *dl, const char *text, s32 x, s32 y, f32 scale, u32 color)
+{
+    char line[160];
+    snprintf(line, sizeof(line), "%s\n", text);
+    portTextScale(scale);
+    dl = microcode_constructor(dl);
+    dl = frontPrintText(dl, &x, &y, (s8 *)line, ptrFontZurichBoldChars, ptrFontZurichBold, color,
+        viGetX(), viGetY(), 0, 0);
+    portTextScale(1.0f);
+    return dl;
+}
+
+/* As the debrief's Mission Timer form: MM:SS:hh. */
+static void formatFrames(char *out, s32 size, s32 frames)
+{
+    const s32 seconds = frames / 60;
+    snprintf(out, size, "%02d:%02d:%02d", seconds / 60, seconds % 60, ((frames % 60) * 100) / 60);
+}
+
+static s32 percentOf(s32 part, s32 whole)
+{
+    if (whole <= 0) whole = 1;
+    return (s32)(((part * 100.0f) / whole) + 0.5f);
+}
+
+static void modifiersText(const PortMissionRun *run, s32 record, char *out, s32 size)
+{
+    out[0] = '\0';
+    /* the Headshots Only card's mark already says so */
+    if (run->headshotsOnly && record != PORT_MISSION_RECORD_HEADSHOTS) snprintf(out, size, "Headshots Only");
+    if (run->reinforcements == PORT_REINFORCEMENTS_MORE || run->reinforcements == PORT_REINFORCEMENTS_RELENTLESS) {
+        const s32 n = (s32)strlen(out);
+        snprintf(out + n, size - n, "%s%s reinforcements", n ? ", " : "",
+            run->reinforcements == PORT_REINFORCEMENTS_MORE ? "More" : "Relentless");
+    }
+}
+
+static Gfx *cardHeading(Gfx *dl, s32 lineHeight)
+{
+    char name[48], heading[80];
+    s32 i, width;
+    copyLine(name, sizeof(name), get_ptr_difficulty_name(cardDifficulty));
+    for (i = 0; name[i]; i++) if (name[i] >= 'a' && name[i] <= 'z') name[i] -= 'a' - 'A';
+    snprintf(heading, sizeof(heading), "%s RECORD:", name);
+    dl = ink(dl, heading, LEFT_X, 0x8F, 1.0f, PAPER_INK);
+    if (cardRecord != PORT_MISSION_RECORD_HEADSHOTS) return dl;
+    /* the Headshots Only column's mark and name, as the debrief's badge */
+    width = inkWidth(heading, 1.0f);
+    dl = portHeadshotsMarkDraw(dl, (f32)(LEFT_X + width + 13), (f32)(0x8F + 6), MARK_RADIUS, MARK_RED);
+    (void)lineHeight;
+    return ink(dl, "HEADSHOTS ONLY", LEFT_X + width + 24, 0x8F, 1.0f, EMPHASIS_RED);
+}
+
+static Gfx *labelled(Gfx *dl, s32 slot, s32 x, s32 y)
+{
+    char label[48];
+    copyLine(label, sizeof(label), titleText(slot));
+    return ink(dl, label, x, y, 1.0f, PAPER_INK);
+}
+
+static Gfx *hitsRow(Gfx *dl, s32 slot, s32 y, s32 count, s32 allHits)
+{
+    char value[32];
+    dl = labelled(dl, slot, HITS_LABEL_X, y);
+    snprintf(value, sizeof(value), "%d (%d%%)", count, percentOf(count, allHits));
+    return ink(dl, value, HITS_VALUE_X, y, 1.0f, PAPER_INK);
+}
+
+static Gfx *cardRun(Gfx *dl, const PortMissionRun *run, s32 y2)
+{
+    char text[96], weapon[64];
+    const s32 allHits = run->head + run->body + run->limb + run->other;
+    s32 width;
+
+    dl = labelled(dl, TITLE_STR_105_TIME, LEFT_X, 0xA7);
+    formatFrames(text, sizeof(text), run->frames);
+    dl = ink(dl, text, VALUE_X, 0xA7, 1.0f, PAPER_INK);
+    if (run->date > 0) {
+        width = inkWidth(text, 1.0f);
+        snprintf(text, sizeof(text), "(%04d-%02d-%02d)", run->date / 10000, (run->date / 100) % 100, run->date % 100);
+        dl = ink(dl, text, VALUE_X + width + 20, 0xA7, 1.0f, PAPER_INK);
+    }
+
+    modifiersText(run, cardRecord, text, sizeof(text));
+    if (text[0]) {
+        const f32 scale = VALUE_X + inkWidth(text, 1.0f) > PAPER_RIGHT ? NOTE_SCALE : 1.0f;
+        dl = ink(dl, "Modifiers:", LEFT_X, y2 + 0xA9, 1.0f, PAPER_INK);
+        dl = ink(dl, text, VALUE_X, y2 + 0xA9 + (scale < 1.0f ? 2 : 0), scale, PAPER_INK);
+    }
+
+    dl = labelled(dl, TITLE_STR_106_ACCURACY, LEFT_X, 0xCC);
+    snprintf(text, sizeof(text), "%.1f%%", run->shots > 0 ? (run->hits * 100.0f) / run->shots : 0.0f);
+    dl = ink(dl, text, VALUE_X, 0xCC, 1.0f, PAPER_INK);
+
+    dl = labelled(dl, TITLE_STR_107_WEAPONOFCHOICE, LEFT_X, 0xDC);
+    copyLine(weapon, sizeof(weapon), (const char *)get_ptr_long_watch_text_for_item(run->weaponRight));
+    if (run->weaponRight > 0 && run->weaponLeft == run->weaponRight) {
+        const s32 n = (s32)strlen(weapon);
+        snprintf(weapon + n, sizeof(weapon) - n, " x 2");
+    }
+    dl = ink(dl, weapon, WEAPON_X, 0xDC, 1.0f, PAPER_INK);
+
+    dl = labelled(dl, TITLE_STR_108_SHOTTOTAL, LEFT_X, 0xF4);
+    snprintf(text, sizeof(text), "%d", run->shots);
+    dl = ink(dl, text, VALUE_X, 0xF4, 1.0f, PAPER_INK);
+    dl = labelled(dl, TITLE_STR_113_KILLTOTAL, LEFT_X, y2 + 0xF4);
+    snprintf(text, sizeof(text), "%d", run->kills);
+    dl = ink(dl, text, VALUE_X, y2 + 0xF4, 1.0f, PAPER_INK);
+
+    dl = hitsRow(dl, TITLE_STR_109_HEADHITS, 0xF4, run->head, allHits);
+    dl = hitsRow(dl, TITLE_STR_110_BODYHITS, y2 + 0xF4, run->body, allHits);
+    dl = hitsRow(dl, TITLE_STR_111_LIMBHITS, y2 * 2 + 0xF4, run->limb, allHits);
+    return hitsRow(dl, TITLE_STR_112_OTHER, y2 * 3 + 0xF4, run->other, allHits);
+}
+
+/* A best time with no run behind it: set before the records were kept. */
+static Gfx *cardTimeOnly(Gfx *dl, s32 seconds)
+{
+    char text[32];
+    dl = labelled(dl, TITLE_STR_105_TIME, LEFT_X, 0xA7);
+    snprintf(text, sizeof(text), "%02d:%02d%s", seconds / 60, seconds % 60,
+        seconds >= PORT_MISSION_STATS_UNTIMED ? "+" : "");
+    dl = ink(dl, text, VALUE_X, 0xA7, 1.0f, PAPER_INK);
+    dl = ink(dl, "No run details: this best time was set", LEFT_X, 0xCC, NOTE_SCALE, PAPER_INK);
+    return ink(dl, "before this build kept mission records.", LEFT_X, 0xCC + 12, NOTE_SCALE, PAPER_INK);
+}
+
+static Gfx *cardCounts(Gfx *dl, s32 y)
+{
+    PortMissionCounts sum;
+    const PortMissionCounts *hs = portMissionStatsCounts(cardFolder, cardMission, cardDifficulty, PORT_MISSION_MODE_HEADSHOTS);
+    char text[128];
+    sum = *hs;
+    if (cardRecord != PORT_MISSION_RECORD_HEADSHOTS) {
+        /* the stock best counts every run */
+        const PortMissionCounts *normal = portMissionStatsCounts(cardFolder, cardMission, cardDifficulty, PORT_MISSION_MODE_NORMAL);
+        sum.attempts += normal->attempts;
+        sum.completions += normal->completions;
+        sum.deaths += normal->deaths;
+        sum.kills += normal->kills;
+    }
+    if (sum.attempts <= 0) return dl;
+    snprintf(text, sizeof(text), "Runs: %d    Completed: %d    Died: %d    Kills over all runs: %d",
+        sum.attempts, sum.completions, sum.deaths, sum.kills);
+    return ink(dl, text, LEFT_X, y, NOTE_SCALE, PAPER_INK);
+}
+
+Gfx *portMissionRecordCardDraw(Gfx *dl)
+{
+    s32 y2 = 0, x2 = 0;
+    if (!cardOpen || !ptrFontZurichBoldChars || !ptrFontZurichBold) return dl;
+    /* the debrief's line pitch: its STATISTICS heading's height */
+    textMeasure(&y2, &x2, (char *)titleText(TITLE_STR_104_STATS), ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+    dl = cardHeading(dl, y2);
+    if (portMissionStatsRecordBacksShown(cardFolder, cardMission, cardDifficulty, cardRecord)) {
+        dl = cardRun(dl, portMissionStatsRecord(cardFolder, cardMission, cardDifficulty, cardRecord), y2);
+    } else {
+        const s32 seconds = cardRecord == PORT_MISSION_RECORD_HEADSHOTS
+            ? portHeadshotsRecordGet(cardFolder, cardMission, cardDifficulty)
+            : portMissionStatsShownSeconds(cardFolder, cardMission, cardDifficulty);
+        dl = cardTimeOnly(dl, seconds);
+    }
+    return cardCounts(dl, y2 * 4 + 0xF4 + 4);
+}
+
+/* +M:SS:hh, or +M:SS when the best was whole seconds. */
+static void formatDelta(char *out, s32 size, s32 frames, s32 whole)
+{
+    const char sign = frames < 0 ? '-' : '+';
+    const s32 magnitude = frames < 0 ? -frames : frames;
+    const s32 seconds = magnitude / 60;
+    if (whole) snprintf(out, size, "%c%d:%02d", sign, seconds / 60, seconds % 60);
+    else snprintf(out, size, "%c%d:%02d:%02d", sign, seconds / 60, seconds % 60, ((magnitude % 60) * 100) / 60);
+}
+
+/* The note's text: with the time when wide is set. */
+static void noteText(const PortMissionDebriefNote *note, s32 wide, char *out, s32 size)
+{
+    char delta[24];
+    delta[0] = ' ';
+    if (note->hadPrevious) formatDelta(delta, sizeof(delta), note->deltaFrames, note->deltaWhole);
+    if (note->newBest) snprintf(out, size, note->hadPrevious && wide ? "NEW RECORD %s" : "NEW RECORD", delta);
+    else snprintf(out, size, wide ? "%s OFF BEST" : "%s", delta);
+}
+
+Gfx *portMissionRecordDebriefDraw(Gfx *dl, s32 headingRightX, s32 y)
+{
+    static const f32 scales[] = { NOTE_SCALE, 0.7f, 0.6f };
+    const PortMissionDebriefNote *note = portMissionStatsDebriefNote();
+    char text[64];
+    s32 left = headingRightX, wide, i;
+    if (!note->valid || !ptrFontZurichBoldChars || !ptrFontZurichBold) return dl;
+    /* clear of the Headshots Only badge (port_headshots_menu.c: its text
+     * starts 24 past the heading) */
+    if (portHeadshotsOnlyStageOn()) left += 24 + inkWidth("HEADSHOTS ONLY", 1.0f);
+    left += 8;
+    /* the whole note at the largest size that fits, then the short one */
+    for (wide = 1; wide >= 0; wide--) {
+        noteText(note, wide, text, sizeof(text));
+        for (i = 0; i < (s32)(sizeof(scales) / sizeof(scales[0])); i++) {
+            const s32 width = inkWidth(text, scales[i]);
+            if (PAPER_RIGHT - width >= left || (!wide && i == 2)) {
+                return ink(dl, text, PAPER_RIGHT - width, y + (s32)((1.0f - scales[i]) * 10.0f), scales[i],
+                    note->newBest ? EMPHASIS_RED : PAPER_INK);
+            }
+        }
+    }
+    return dl;
+}

@@ -18,6 +18,7 @@
 #include "gbi_extension.h"
 #include "port_hud.h"
 #include "port_mission_clock.h"
+#include "port_mission_stats.h"
 #include "port_noclip.h"
 
 s32 portHudMissionBestSeconds(s32 stage, s32 difficulty)
@@ -31,7 +32,9 @@ s32 portHudMissionBestSeconds(s32 stage, s32 difficulty)
     for (i = 0; mission_folder_setup_entries[i].folder_text_preset; i++) {
         const struct mission_folder_setup *entry = &mission_folder_setup_entries[i];
         if (entry->stage_id == stage && entry->mission_num >= 0 && entry->mission_num < 20)
-            return fileGetSaveStageDifficultyTime(save, entry->mission_num, difficulty);
+            /* an easier difficulty's cap left by a harder completion is no
+             * best (FORK-098) */
+            return portMissionStatsShownSeconds(selected_folder_num, entry->mission_num, difficulty);
     }
     return 0;
 }

@@ -144,6 +144,12 @@ s32 portReinforcementsStageExtraChrs(void)
     return stageRules.extraChrs;
 }
 
+/* Mission records (FORK-098) note the level a run was played at. */
+s32 portReinforcementsStageLevelNow(void)
+{
+    return stageLevel;
+}
+
 void portReinforcementsMarkPlaced(ChrRecord *chr)
 {
     const s32 slot = slotOf(chr);

@@ -30,6 +30,198 @@ new areas. Status describes implementation state, not Git publication state.
 
 ## Inventory
 
+### FORK-098 — Mission records: record cards, debrief note and implied-completion times
+
+**Status:** on `main` (2026-11-28; owner approval the same day after a
+play-test of the Windows build in the main `build_win/IronSights.exe`). The
+play-test found the row highlight cutting through the CHEAT UNLOCKED badge,
+fixed below. Numbered FORK-098 when rebased: `main` had meanwhile given
+FORK-097 to the browser CI change. Linux, Steam Deck, macOS and browser
+builds were not run locally.
+
+**Inherited behaviour:** the N64 save keeps one best time per mission and
+difficulty (Agent to 00 Agent), whole seconds capped at 1023, for runs without
+cheats. When a harder difficulty is completed,
+`fileUnlockStageInFolderAtDifficulty` (`file2.c`) writes `99999999` to every
+easier difficulty, which the codec clamps to 1023. That keeps the stock unlock
+and completion rules (`fileGetSaveStageCompletedForDifficulty` reads any
+non-zero time), but an implied completion and a real one slower than 17:03 read
+alike. FORK-083 showed that cap as `17:03+`, so completing only 00 Agent showed
+`17:03+` on Agent and Secret Agent. Whichever difficulty row the cursor's height
+fell in was selected across the page's whole width.
+
+**What it does:**
+- **Saved records.** `Data/Saves/missionstats.ini` (`[mission_stats]`,
+  `version=1`) keeps, per folder, mission and difficulty:
+  - counts per mode (`_count0` normal runs, `_count1` Headshots Only runs):
+    attempts, completions, deaths and kills over every run;
+  - two records, each the run behind its column's time: `_best`, any run, as
+    the stock save keeps it, and `_hs`, the Headshots Only column.
+
+  A record holds frames (hundredths), kills, shots, head/body/limb/other hits,
+  the Accuracy hits, the weapon of choice (both hands, as item IDs), the
+  Reinforcements level, Headshots Only, and the local date (YYYYMMDD). Fields
+  are comma lists that only ever grow at the end: a missing field reads 0 and
+  an extra one is ignored. Unknown or out-of-range keys are ignored.
+  Erase and copy follow the folder (`file2.c`, beside FORK-083's hooks).
+  Harness runs (`GE_NOINISAVE`, `GE_WINDOW`) read the file but never write it.
+  The store creates `Data/Saves` if missing, since a run's counts are written
+  before the save is. The file is read when the first stage finishes loading
+  (`boss.c`, beside `portLateLoadStageReady`) or on first use in the front
+  end, never during play.
+- **Recording rule.** The stock rule (not 007, no cheats), in solo play outside
+  demo playback, for a stage whose briefing page matches (not Cuba). Every stage
+  exit counts an attempt: completions and scripted ends through
+  `bossReturnTitleStage` (`portMissionEndLog`), and deaths and watch aborts,
+  which skip it, through a hook at the start of `bossRunTitleStage` that runs
+  once per exit. A completion is recorded after the stock and Headshots Only
+  writes in `end_of_mission_briefing`. A record is only ever the run behind its
+  column's shown time. It replaces a kept record that is not that run, or a
+  slower run of the same second (the save keeps whole seconds, the record
+  hundredths). A run slower than a best set before the records never becomes
+  its record. 007 is not recorded, as in the stock save.
+- **Implied completions.** The difficulty page's stock column, the Mission
+  Timer's BEST (FORK-015) and the record card show the 1023 cap as `17:03+`
+  only where a completion of that difficulty was recorded. Otherwise it reads
+  `--:--`, as unplayed (`portMissionStatsShownSeconds`). Unlock and completion
+  logic are untouched. Old saves: an implied cap now reads `--:--`; a real
+  17:03+ completion made before this build also reads `--:--` until that
+  difficulty is completed again (the owner accepted no back-fix).
+- **Difficulty page targets.** Only the difficulty names start a mission: the
+  band from the paper's left margin (x 40; the page's entry snap puts the cursor
+  at x 106) up to the stock time cell's hit area (x 269), over the unlocked
+  rows. The row highlight box ends there too (`PORT_MISSION_TIMES_ROW_RIGHT`
+  269, from FORK-083's 386; a compile-time check holds it to the cell's edge);
+  the cheat badge's extra height stays. The first build used the stock box's
+  0xF0, which cut through the **CHEAT UNLOCKED** badge under the owner's
+  cursor; the owner asked for the band to reach the time cell instead. Each
+  shown time, stock or Headshots Only, is its own
+  target with its own highlight box (54 units wide, the rows' height). An empty
+  `--:--` cell and 007's row do nothing. Pointing anywhere else highlights nothing.
+- **Record card.** Confirming a time cell (A, Start or Z on a pad, Enter, a
+  click, a browser tap) opens its record card in the difficulty list's place,
+  using the debrief's labels and positions: `<DIFFICULTY> RECORD:` (the
+  Headshots Only card adds the column's mark and **HEADSHOTS ONLY** in red), time
+  as `MM:SS:hh` with the date, a Modifiers row when the run used Headshots Only
+  (on the stock card) or More/Relentless reinforcements, Accuracy, Weapon of
+  choice (`x 2` for a matched pair), Shot total, Kill total, and Head/Body/Limb/
+  Other hits with shares. A footer at 0.8 scale gives Runs, Completed, Died and
+  Kills over all runs (both modes on the stock card, Headshots Only runs on its
+  card). A time with no record behind it shows the time and says it was set
+  before this build kept mission records, with the counts if any. Any confirm
+  off the previous tab, or B, closes the card with the page-turn sound. The
+  previous tab still goes back. Opening the page closes any card.
+- **Debrief note.** After a recorded run, the STATISTICS line shows, right-
+  aligned to the paper: **NEW RECORD** in the emphasis red, with the time gained
+  when a best stood before (`-0:12:41`, or `-0:12` against a best set before
+  the records), or the time off the best in black (`+0:05 OFF BEST`). A
+  Headshots Only run compares with its own column. The note takes the largest
+  of 0.8, 0.7 or 0.6 scale that clears the heading and the Headshots Only badge,
+  then drops the time. A run that was not recorded shows nothing.
+- **Inputs.** Every input reaches every target with the menu cursor it already
+  moves (stick and keyboard steer it, the mouse places it, a browser tap is
+  cursor motion plus A), so no native touch context was added. Touch closes a
+  card with a tap, which is A. No prompt names a control.
+
+**Deliberately not done (core version):** no 007 records, no per-objective
+splits, damage, alarms or kill kinds, no saved hit map, and no back-fill of old
+saves' real 17:03+ completions. The debrief keeps its own stock drawing code.
+The card copies its layout instead of sharing a renderer with it, because
+FORK-048's hit-map layout rearranges the debrief's counts.
+
+**Shared hooks in upstream files** (all `#ifndef TARGET_N64`):
+- `boss.c`: `bossRunTitleStage` (the exit count) and the stage-ready preload.
+- `file.c`: `portMissionEndLog` (the stage end) and `end_of_mission_briefing`
+  (the record, after the Headshots Only write).
+- `file2.c`: folder erase and copy.
+- `front.c`: the difficulty page's init (closes the card) and hit test (card
+  modal, time cells, name band before the stock height bands); its confirm and
+  B (open, close); its draw (the card's early return, the highlighted cell); and
+  the debrief note after the Headshots Only badge.
+
+**Sources:**
+- [port_mission_stats.h](port/include/port_mission_stats.h): the rules and
+  pure helpers.
+- [port_mission_stats.c](port/src/port_mission_stats.c): the store and file.
+- [port_mission_stats_game.c](port/src/port_mission_stats_game.c): run
+  gathering, stage end and exit, the debrief note.
+- [port_mission_record_card.c](port/src/port_mission_record_card.c) and
+  [its header](port/include/port_mission_record_card.h): the card and the note.
+- [port_mission_times.c](port/src/port_mission_times.c): shown seconds, cell
+  and name hit tests, the cell highlight.
+- `portReinforcementsStageLevelNow` in
+  [port_reinforcements_game.c](port/src/port_reinforcements_game.c).
+- The HUD BEST in [port_mission_clock.c](port/src/port_mission_clock.c).
+- Browser persistence and backups in [backup.ts](web/src/backup.ts) and
+  [persistent-files.ts](web/src/persistent-files.ts).
+- [README](README.md) "Mission records".
+
+`ge: mission stats:` lines on stderr log each counted run and each record.
+
+**Checks:**
+- [test_mission_stats.c](scripts/port/test_mission_stats.c), run by
+  [test_mission_times.sh](scripts/port/test_mission_times.sh) with the real save
+  codec in both Unlock All variants at 32 and 64 bits:
+  - a 00 Agent completion's fill reads `--:--` on Agent and Secret Agent while
+    the stock completion status still reports them complete;
+  - a recorded 1100-second run reads `17:03+`;
+  - kept runs: the first, a faster run of the same second, a slower run;
+  - whole-second comparison against a best set before the records;
+  - a Headshots Only run backing both columns;
+  - counts, including a death;
+  - the file round trip with unknown, malformed, short and long lines;
+  - folder copy and erase;
+  - the time cells and the names band, which meet at x 269 with no gap or
+    overlap.
+
+  `test_mission_times.c` now expects an uncompleted cap to read `--:--`.
+  [test_hud.c](scripts/port/test_hud.c) checks the HUD BEST hides an implied
+  cap and keeps a recorded one. `test_hud.sh` and `test_mission_cheats.sh`
+  pass at both widths.
+- `web/src/backup.test.ts` allows `Data/Saves/missionstats.ini`: 38 pass.
+- CI's gate leg on the rebased tree, in the x86_64 container: `lp64_diagnostics.py
+  gate` compiled the headless, video and MinGW x64 trees (365, 407 and 405
+  files, 0 failed; the MinGW tree configured with the image's
+  `SDL2_MINGW_ROOT`, which CI unpacks to the default path), `narrowing
+  --check` (0), `unprototyped --check` (3 calls, all allowed) and
+  `lp64_pointer_types.py check` (121 types) pass. The first run flagged the
+  probe's `strncmp`, which the game's `string.h` does not declare; the probe
+  now tests the first letter. The link leg, before the rebase: the 32-bit
+  headless build links and `lp64_lto.py check` finds its 15 allowed mismatches.
+- The hand gallery regenerated from the final build with 0 of 108 image
+  cells changed (its source fingerprint only); `verify` passes.
+- Bright Builds checks: 0 findings. Settings placement passes (no setting
+  added). `lp64_casts.py check`: 24 casts, all allowed. `lp64_overlays.py
+  check --no-defects`: 1634 sites, 0 defects. The Windows build links with no
+  errors or warnings in the grep of its log.
+- In game, at 1280x960, from isolated fixtures:
+  - [audit_mission_cheats.ps1](scripts/port/audit_mission_cheats.ps1) gained
+    `-RecordLines` (records fixture lines), `-Confirm` (one A press through
+    `GE_INPUTPLAY` with the cursor parked) and `-Measured` (the fixture's capped
+    cells count as recorded completions). Its captures showed: the stock cell
+    highlight; the implied 00 Agent cap as `--:--`; a measured `17:03+` beside
+    an unplayed one; the name band's highlight from x 106; a CHEAT UNLOCKED
+    row's highlight covering the whole badge and ending short of the time cell;
+    the stock and Headshots Only cards; the card with no record.
+  - [audit_hitmap.ps1](scripts/port/audit_hitmap.ps1) `-Record` (the probe's
+    new `record=new|<+-frames>[s]` fixture in
+    [port_hitmap_probe.c](port/src/port_hitmap_probe.c)) showed NEW RECORD with
+    a delta, `+0:05 OFF BEST` beside the New Cheat notice, NEW RECORD beside
+    the Headshots Only badge, and the delta form shrunk to fit beside the badge.
+  - An uncheated Dam run aborted by the probe in an isolated folder (no
+    `GE_WINDOW`) twice wrote `f1_m00_d0_count0=1,0,0,2` and created
+    `Data/Saves`.
+- **Not verified:**
+  - a real completed mission's record and debrief note in play by an automated
+    run (the store's path is covered by the ROM-free test; the owner approved
+    the play-tested build without reporting whether a mission was completed);
+  - Bond's death path in game (it shares the abort's hook);
+  - a late-load audit (the file is read at the stage-ready point, outside
+    play; `late_load_audit.py` times only instrumented loads).
+
+  No render pass or per-frame work beyond the page's own text was added; the
+  HUD BEST's lookup reads memory after the preload.
+
 ### FORK-097 — Browser CI: Playwright install during the SDK build
 
 **Status:** on `main` (2026-11-28; owner decision the same day). In the
@@ -1936,7 +2128,8 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   *On `macos/strict`:* one line, `port/fast3d/hd_textures.cpp:252`, where
   `std::to_string` of a file time's count is ambiguous on libc++ (its file
   clock counts in `__int128`) and now takes a `static_cast<long long>`,
-  the value's own type on Windows and Linux. **On `main` alone the macOS
+  the value's own type on 32-bit Windows and Linux and a `long` of the
+  same width on 64-bit Linux, where the text it makes is the same. **On `main` alone the macOS
   video tree fails in exactly that one file** (`cmake --build ... -- -k 0`
   in the checkout: one `FAILED`, `call to 'to_string' is ambiguous`) until
   the branch lands.
@@ -2538,6 +2731,61 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   runner has no ROM and no display. The workflow file is not strict tier;
   the change is on the branch because on `main` alone that build fails in
   one file (Task 1), and it lands with the branch.
+
+- **The whole-branch review, and its one fix** (2026-11-28; a fresh
+  reviewer read the milestone's 21 commits and ran nothing). It found no
+  leak into another build: with the Apple branches stripped, every shared
+  C and C++ file differs from before only in the two changes the plan
+  names (the `hd_textures.cpp` cast and the screenshot's rows) and their
+  include. **A deadlock, found by reading and then reproduced:** after a
+  window moves or changes size, SDL's Cocoa swap hands the GL context's
+  update to the main thread's queue and waits for it; the swap is on the
+  render thread, and the main thread sometimes waits for that thread
+  without servicing its queue (the join at exit and on a live tick
+  change). `GE_WINDOW_EXERCISE_QUIT=K` (on `main`, `port/src/video.c`,
+  inside `#if defined(__APPLE__)`; it also stops a negative
+  `GE_WINDOW_EXERCISE` from reading the environment every pump) quits as
+  soon as the Kth change is asked for: 60 hidden runs of a resize and a
+  quit **hung 10 times** (`ge: video: render thread stop: waiting (state
+  pending=0 executing=1 completed=0)`, killed at 12 s). *On
+  `macos/strict`:* `port/fast3d/gfx_sdl2.cpp` sets
+  `SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH` to 1 before `SDL_Init`, inside
+  `#if defined(__APPLE__)`, so the swap does not wait and the update
+  still runs on the main thread a moment later: the same 60 runs, **0
+  hung**. The visible exercise run under Xcode's checker again: exit 0,
+  no report, 14 changes, and a screenshot between each pair of changes
+  fills its buffer at the new size (1,600x1,200, 1,280x960, 3,456x2,168),
+  but for one taken in the frame a resize landed.
+  *Recorded, not changed:* the window's green button and
+  Control-Command-F (Task 7): besides the Display Mode row, an
+  Option-Return pressed while in that system-made fullscreen takes the
+  fullscreen's size for the windowed one, so leaving gives a
+  display-sized window; it is on the owner's list. On macOS the GL
+  loader only counts the functions the context lacks, so one the
+  renderer did call would not be named; the mission smoke does not apply
+  the play judge's render-fault rule; no test ties the tracer's tree
+  build to the stable sort (the `--profile all` comparison would catch a
+  revert); `input_pc.c` asks SDL for the drawable's size each poll where
+  the window code keeps a copy; a failed `SDL_SetWindowFullscreen` leaves
+  the game believing it is fullscreen. On a Windows host
+  `lp64_equiv_pictures.py`'s gallery mode now takes the `windows` driver
+  from the play runs' set, a shown window, where it named `offscreen`,
+  which has no GL there (Task 3 said only that the sets are unchanged).
+  The guide's "macOS code is in one file" now names the two files
+  MAC-002 added.
+  **CI when this was written:** `main` has been red since another
+  session's commit b9137b0 ("Keep HDR Output's launch verdict off the
+  screen", `port/src/port_graphics.c`), whose change
+  `scripts/port/test_graphics.c:126-130` still contradicts (`ASSERTION
+  FAULT - noclipPopups == 1`, run by `test_ads.sh`): the `tests
+  (harnesses)` leg and `macos_harnesses.sh` in `macos-arm64-tests` fail
+  on it, on `main` and on the branch alike. It is not this milestone's
+  and was left to its owner. The workflow was run once on the branch
+  (`workflow_dispatch`, run 46203224208, at bfca8b3): on GitHub's
+  `macos-26` runner the job's new steps passed (the video tree built,
+  `OK: 702 weak references, 0 strong`; gate 363 and 395 files, 0 failed;
+  `OK: 33 narrowings in 19 files, all allowed`) and the job then failed
+  only on that harness.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
@@ -6529,6 +6777,7 @@ Cause C, found and not fixed here: under `--profile all` the aarch64 build's sim
 - *Tool refusals (groups 4, 5, 6; M9).* Commit "Refuse an LTO log with unread mismatches and a commented-out workflow line". `lp64_lto.py` refuses a log whose `[-Wlto-type-mismatch]` lines outnumber the warnings it reads (another compiler's wording), and `list` names the return-value note's place when the "previously declared" note is shared (it printed `| :0` for four symbols); both failing tests came first (`test_lp64_lto.py`, 11). `test_harness_widths.sh` no longer counts a commented-out workflow line as a run (fixture `commented`, failing first). The ten narrow-return reasons of `lp64_lto_allowed.txt` say "as GCC 13.3 compiles it the callee zero-extends" and the header says to re-measure under another compiler. `test_pointer_bits.sh` prints the log its helper writes; `test_save_widths.sh` drops a `-Werror=implicit-function-declaration` that `-w` silenced (with it on, the game's own `string.h`, found first, declares no `strcmp`).
 - *The game and its records.* Commit "Settle the final review's findings for LP64-006". **I1, the synthesizer pool:** `MUSIC_SYN_CONFIG_MAX_UPDATES` is 0x80 again at 64 bits (`music.c:94`, its comment naming the withheld patch); a comparison build counts each parameter record `__allocParam` cannot give (`portCompareSynthTaken` on `synthesizer.c`'s existing return line, so no assert's `__LINE__` moves, defined in `port_lp64.h` and empty outside `GE_COMPARE`) and logs `ge: compare: synthesizer updates dropped N` at exit (`port_compare_math.c`, through `atexit`). The bunker2 demo, run once on each tree rebuilt from this change, in each of the two rounds below: `cmp-i686` and `cmp-a64` 0 (a headless build mixes no sound: `audio_pc.c` is left out, so the ruling's headless trees cannot show it and the video twins were run too), `cmp-i686-video` and `cmp-a64-video` 24 each in the first round and 34 each in the second; the count follows the host's pace, is the same at both widths in each round, and is 34 in all 16 bunker2 runs of the comparison passes; no other case drops any. The budget file's synthesizer lines are at 10,240 bytes, the bunker2 line `withheld:` with the reason (only level 9 passes half, so only that line is marked), and the header and Task 11's note above are corrected. **M6 in practice:** the first run of the play sets after the change (`fw-video`) found room memory in Cradle at 268,768 bytes in `respawn-cradle`, past half of Task 11's 530,912 (its peak had been 265,456), with nothing wrong: room memory follows the pace. By decision 8 it is raised at 64 bits to 537,536 (`port_lp64_budget.c`), and every run below is from trees rebuilt after that raise; the first round's folders (`fw-*`) are kept and superseded. **M7:** `port_gdl_store.h` says the frame rule counts frames handed to the renderer and that a list the frame being built uses is safe because model loads happen between frame builds, as the original game's lists did. **M8:** a comparison build's bake wait ends after 120 s with `ge: FATAL: Baked Lighting's trace did not finish within 120 s of the stage load (comparison build)` (`port_baked_light.c`, under `GE_COMPARE`; not measured under emulation with every option, where a bake is slowest). **M10:** `lp64_libm_sweep.c` names `tanf`, `atanf` and `cosf`; `port_lp64_budget.c`'s header names Task 11's later sets. **Task 15:** the `&` is dropped at `language.c:379` and `port_state_effects_audit.c:29` (the 64-bit objects are identical in text and data on aarch64 and x86_64, headless and video), and `CMakeLists.txt`'s counts are recounted (incompatible-pointer-types 1,820 headless / 1,828 video, implicit-function-declaration 226 / 226, each C file compiled with `-fsyntax-only` and the class on). **Task 16:** `ob.c`'s index-0 guard is on ordinary lines with its four blank lines back (638 lines, an exact-file exception in `.bright-builds-rules-checks.tsv`, `standards-overrides.md` and `bright_builds_rules.md` updated: 97 exact files and seven folders), `t16-index0-32bit.patch` regenerated for it, and the two typed-read tests say their 32-bit halves expect SIGSEGV on Linux (macOS raises SIGBUS). **Records (group 8, M5):** Jungle has 59 portals in all, `tanf` is the callee whose result differs, the Task 16 note's reach sentence cites the `fileGetIndex MISS` lines, Task 16's amendment 5 is marked superseded by item 8, and the plan's status sentence and "It does not change the 32-bit game" are corrected; Task 11b's note above did not inherit the review's gun.c:989 and gun.c:1000 gap (it gives no load table). The plan's Task 1 to 16 boxes are ticked, its row reads "Tasks 1 to 16 and the final review's fixes are done; Task 17 remains", and "Amendments after the final review" records rulings A and B, the pins stop, the Task 17 Step 3 wording and the `ob.c` exception. The owner's acceptance of the demo-sound gap (2026-11-23) is in the plan's Task 9 amendment 1 and the hand-over below; no earlier record said the owner would be told of it at the close. M3 was done by group 7; M4 (13 commits' trailer) stands by ruling. **The reruns** (aarch64 native in its container; x86_64 under Rosetta 2; the 32-bit build under emulation; video offscreen on Mesa's llvmpipe), after the last source edit, one paced run at a time, on `boot`, `boot-san`, `video`, `cmp-a64`, `cmp-a64-video`, `cmp-x64-video`, `cmp-i686` and `cmp-i686-video` rebuilt from it (`build/lp64/play/fw-final.summary` lists each with its exit status and end time): the play sets `demos,stages,stops,menus,tours,attract,input` `OK: 146 of 146 cases` plain (`fw2-plain`, 944 s) and with the sanitizers (`fw2-san`, 1,201 s); with video and `sound` `OK: 148 of 148 cases` (`fw2-video`, 3,648 s); the 38 comparison cases on `cmp-a64-video` and `cmp-x64-video` under each profile `OK: 38 of 38 cases ran` and `agree with themselves` (`build/lp64/equiv/fw2-{default,all}/{a64,x64}`, about 460 s each); against the kept 32-bit references `snd-default/i686` `OK: 38 cases, 200 streams, 192 identical, 8 as recorded` and `snd-all/i686` `190 identical, 10 as recorded`, and the same with the pins in force (a pinned copy of the file from `pins`, whose hashes equal `fw-pins-t16-default.txt`'s and `fw-pins-t14-all.txt`'s); the lines neither pass exercised are the 29 libm lines, not rerun by ruling; x86_64 against aarch64 `100 identical` under each profile; each against `t16-default` or `t14-all` `100 streams, 100 identical`. The `i686` side of the comparison and the x86_64 play sets were not rerun, by ruling. `peaks --budget` over the play and comparison folders: `OK: 323 pool and stage pairs within budget; 1 withheld`. Static checks in the aarch64 container: casts `OK: 24 truncating casts in 11 files`, overlays `1620 sites, all reviewed` (`--no-defects`), the gate 360 and 391 files compiled with 0 failed, `0 narrowings`, `4 unprototyped calls ... all allowed`, `121 pointer-only types`; every line of CI's tests step in the x86_64 container under `timeout 1200` (`build/lp64/equiv/fw2-ci/`), `DONE 101 lines, 0 failed`, with the combined sanitized `test_buffers.sh` line run as its 64-bit sanitized and 32-bit halves (the combined line was not run locally) and fresh LTO logs (`OK: 15 mismatches, all allowed`). `compare_win32.py commits bf53ca1 WORKTREE` before the commits: `identical in loaded code and data`; `commits bf53ca1 HEAD` runs after the last commit and is reported with the hand-off, since no commit can record its own check.
 - *Pins committed (the owner, 2026-11-23).* Commit "Pin the 18 explained differences against the 32-bit build". The fix wave stopped short of committing a pin, a stream's hash being derived from ROM data; asked, the owner allowed them ("Yes, commit pins"). `scripts/port/lp64_equiv_expected.txt`: each `explained:` line of `i686:x64` and `i686:a64` under both profiles (8 for `default`, 10 for `all`) carries the `sha256=` that `lp64_equiv.py pins` printed for the fix wave's head runs; the 29 libm lines carry none, not having been run since Tasks 6 and 8. No stream and no other hash list is committed; `AGENTS.md` and the file's header say so and say a pin changes only after the stream's change is traced. *Verification (the Mac, no new game run):* against the pinned file, the fix wave's kept runs and the kept 32-bit references print `OK: 38 cases, 200 streams, 192 identical, 8 as recorded` (`default`) and `190 identical, 10 as recorded` (`all`); a scratch copy with one pin altered exits 1 with `FAIL: 2 of 200 streams are not as recorded` (that line's two pairs); `test_lp64_equiv_expect` and `test_lp64_equiv_compare` pass (22 tests). The pins are of runs under Rosetta 2 (x86_64) and natively (aarch64) against the emulated i686 reference; a real-x86 run that hashes otherwise fails them, which Task 17 Step 2 is to find out.
+- *Jungle's two picture pins measured again (2026-11-28, the owner: "we are ok with regenerating screenshots and hashes").* Three rendering changes of that day moved `stage-jungle`'s `gfx` stream in comparison builds, identically at both widths: Room Seams' backing copy going off by default (FORK-086, commit "Hide Dam's seams with a dark ground and turn Room Seams off by default"), HDR Output's launch notice leaving the screen (FORK-082, "Keep HDR Output's launch verdict off the screen": under `--profile all` a Linux comparison build, which has no HDR presenter, used to show `HDR Output (unavailable here)` at launch) and the Baked Lighting ready line going from every build, the comparison build's included (FORK-082, the same change as this pin update). So `lp64_equiv_expected.txt`'s `stage-jungle default gfx` pins went from `b3f14396…` to `4b47c895…` and its `stage-jungle all gfx` pins from `7489a2ac…` to `bd6bc628…`, on both the `i686:x64` and the `i686:a64` line; the `sim` and `snd` pins and every first index are unchanged. *Traced (x86_64 Linux in the `goldeneye` image, the 32-bit reference in `midas-lp64-i686-video`, on the owner's Windows machine; `run --set solo --only stage-jungle --video --repeat 2`, each run agreeing with itself):* at HEAD `default` hashed `4b47c895…` and `all` `bd6bc628…`; with `--env GE_SEAM_GROW=2` (Room Seams on again) `default` hashed exactly the old `b3f14396…`; a scratch worktree's x64 comparison build hashed `all` as the old `7489a2ac…` at `4d877cd8~1`, `4d877cd8`, `f4578aab`, `46a83436` and `5d5367c9` (the last with `GE_SEAM_GROW=2`), and `fdd77b5c…` at `b9137b01` with `GE_SEAM_GROW=2`, the HDR notice's change; that build with the ready line restored hashed `fdd77b5c…` too, and HEAD with `GE_SEAM_GROW=2` `74a8c379…`. `pins` printed the new lines from the HEAD runs, and `compare --streams sim,gfx,snd --expect` then printed `OK: 1 cases, 3 streams, 0 identical, 3 as recorded` for each profile; `test_lp64_equiv_expect`, `test_lp64_equiv_compare` and `test_lp64_equiv` pass in the container. *Not measured:* the `i686:a64` lines carry the x86_64 hashes, on the strength of the two 64-bit builds' identity in every judged stream (Task 14, MAC-002); no aarch64 run was made, and the other 37 cases were not run (none of the 38 has another pin).
 
 *LP64-006 task 17 step 2, real x86 hardware (2026-11-24), on the owner's Windows laptop.* Commits "Compare two late-load audits by kind and name" (33c2023: the reader, `late_load_report.compare_names` and `late_load_audit.py --compare`, FORK-090's paragraph) and "Confirm the libm lines on real x86 and record Task 17 Step 2" (`scripts/port/lp64_equiv_expected.txt`, this note, the plan's Step 2 box). The gallery regenerated once on `main` first (ba32c65, no image cell changed; CI passed). **Host:** an Intel Core i7-10870H under Windows 11, Docker Desktop 29.9.3 on WSL 2.1.5. Its containers run i686 and x86_64 natively: no qemu-i386, no Rosetta 2. Two laptop-only image changes, neither committed. The `goldeneye` image gained a layer with the 64-bit `libsdl2-dev` that `cmp-x64-video` needs; the old image is kept as `goldeneye:pre-sdl64`. `midas-lp64-i686-video` was built with its `docker build` line from `scripts/port/lp64-i686-video.Dockerfile` and an empty context, because `lp64_env.py build-images` calls `os.getuid`, which Windows lacks. So the i686 side ran video too. **Trees** (all Debug and `-DGE_COMPARE=ON`, built from `main` at ba32c65; the code is 6c7cadd's, since nothing compiled has changed since): `cmp-i686`, `cmp-x64`, `cmp-x64-video` and `cmp-i686-video`, plus their `-DGE_COMPARE_LIBM=ON` twins (`cmp-i686-libm`, `cmp-x64-libm`, `cmp-i686-video-libm`, `cmp-x64-video-libm`). Each built in 33 to 74 s. The runs' `equiv.json` records no commit: the containers have no usable Git. **Step 9**, sets `demos,solo,mp,menus,reload`, `--repeat 2`; every run printed `OK: 38 of 38 cases ran` and `OK: 38 of 38 cases agree with themselves`:
 - headless `sim`: i686 in 217 s, x86_64 in 214 s;
@@ -7141,7 +7390,9 @@ shows the sky.
   `GE_SEAM_GROW` is set above 0, so without it the renderer never enters the
   span and the copy, the edge learning and the per-vertex seam positions
   cost nothing. The renderer code in `gfx_pc.cpp` and `gfx_seam_grow.h` is
-  unchanged and kept for diagnosis.
+  unchanged and kept for diagnosis. Going off changed the comparison
+  build's picture digest under both LP64-006 profiles; Jungle's two picture
+  pins were measured again (FORK-089, 2026-11-28).
 - **Performance:** not benchmarked. Dark Ground adds one fill-colour command
   to a fill that was already drawn; disabling the copy removes work.
 
@@ -7695,7 +7946,10 @@ write it. In the browser the file is in the persisted set and save backups
 - The port no longer draws the stock checkmark on each completed difficulty
   row (`front.c` keeps it for N64): the times say the same. To keep that true,
   a time at the save's 1023-second cap, which FORK-032 showed as `--:--`, now
-  reads `17:03+` in either column, as the Mission Timer's BEST does.
+  reads `17:03+` in either column, as the Mission Timer's BEST does. Since
+  FORK-098 the stock column does so only where a completion of that
+  difficulty was recorded: the cap a harder completion leaves on an easier
+  difficulty reads `--:--`.
 - Owner review history: the first draft put a crosshair mark beside each
   completed row's checkmark and swapped the one Best Time column to the
   Headshots Only records while the mode was on. The first review asked for
@@ -7712,13 +7966,15 @@ write it. In the browser the file is in the persisted set and save backups
   highlight over the cheat badge and lowered the figure one more screen pixel
   (0.05 of the radius at 1280x960) to centre the head exactly; the sixth
   turned both bottom rows' values red when not the default.
-- A highlighted difficulty row's box runs past both time columns to x 386
+- A highlighted difficulty row's box ran past both time columns to x 386
   (`PORT_MISSION_TIMES_ROW_RIGHT`; the stock box ended at x 240, after the
-  difficulty name), and on the cheat's row it runs 8 units lower (to row y +
-  203, from + 195) to take in the **CHEAT TARGET** / **CHEAT UNLOCKED** badge
-  drawn under the name, at the owner's request after the fourth review. The
-  rows were already selected across the page's whole width (the stock hit
-  test reads only the cursor's height), so only the box changed.
+  difficulty name) until FORK-098 ended it at the stock time cell (x 269),
+  when each time became its own target. On the cheat's row it still runs 8 units lower
+  (to row y + 203, from + 195) to take in the **CHEAT TARGET** / **CHEAT
+  UNLOCKED** badge drawn under the name, at the owner's request after the
+  fourth review. The rows were then selected across the page's whole width
+  (the stock hit test reads only the cursor's height); since FORK-098 only the
+  difficulty names select them.
 - The FORK-016 cheat footer (`CHEAT TO UNLOCK` and the required difficulty and
   time) shows on the difficulty page only when the cheat's difficulty is still
   locked, so its row and the row's **CHEAT TARGET** badge are hidden; otherwise
@@ -8009,7 +8265,10 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
     screen (the log's `HDR Output: monitor HDR ...` note still records it),
     so a launch on an SDR display no longer shows "turn on HDR in Windows
     display settings". Turning HDR Output on in the menu or with F2, and the
-    monitor leaving HDR mode during play, still show the message.
+    monitor leaving HDR mode during play, still show the message. Under
+    LP64-006's `--profile all` this also took `HDR Output (unavailable
+    here)` off a Linux comparison build's first pictures, so Jungle's `all`
+    picture pins were measured again (FORK-089, 2026-11-28).
 - **Baked Lighting** (`baked_lighting`, default 1 on Windows, Linux and desktop browsers; **Lighting Strength**
   `baked_lighting_strength`, 25-200%, default 100):
   - **Capture:** `load_bg_file` already loads every room once at stage start
@@ -8034,9 +8293,12 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
     shot-out light still darkens on top). Finishing shows nothing on screen
     (2026-11-28, owner's request: the green `Baked Lighting: ready (N
     vertices, M ms)` notice at every mission start is gone); the log's
-    `bake: ...` line records it. A comparison build (`GE_COMPARE`) still
-    shows `Baked Lighting: ready (N vertices)`, so the pinned picture streams
-    of LP64-006 are unchanged. The Baked Lighting hotkey still reports.
+    `bake: ...` line records it. That holds in every build, the comparison
+    build (`GE_COMPARE`) included, whose `Baked Lighting: ready (N
+    vertices)` line went the same day at the owner's request; its `all`
+    profile's picture pins were measured again (LP64-006's
+    `lp64_equiv_expected.txt`, see FORK-089). The Baked Lighting hotkey
+    still reports.
   - **Strength and off:** strength blends file colour to bake in linear
     light, so changing it needs no new bake. Off writes the file colours back.
     Each rewrite reapplies the room's shot-out lights and drops the room
@@ -13773,7 +14035,10 @@ time after choosing a difficulty, but the difficulty list had no record column.
 
 Measured records use `MM:SS` from the selected campaign and mission. Unplayed
 records and absent saves show `--:--`; the inherited 1023-second cap shows
-`17:03+` (until FORK-083 it showed `--:--` too, beside the row's checkmark). Custom 007 also shows `--:--` because the inherited save
+`17:03+` (until FORK-083 it showed `--:--` too, beside the row's checkmark; since
+FORK-098 only where a completion of that difficulty was recorded, so an
+easier difficulty filled by a harder completion reads `--:--`, and each time
+opens its record card). Custom 007 also shows `--:--` because the inherited save
 does not store a measured 007 time. Unlock All never supplies a synthetic record.
 The column needs no setting and does not write saves or change selection areas.
 The shared native/browser port uses one focused drawing hook in `front.c`;
@@ -16254,7 +16519,9 @@ adding a second timer. The inherited solo elapsed clock and fixed digit cells
 remain; a saved best time for the live mission/difficulty appears beneath it
 as `BEST 02:03`. No record and 007 mode omit that row (007's saved flag is not
 a time). Campaign times have whole-second precision and a 1023-second ceiling,
-shown as `BEST 17:03+` when capped. Records come from the selected campaign
+shown as `BEST 17:03+` when capped (since FORK-098 only for a recorded
+completion; the cap a harder completion leaves on an easier difficulty shows
+no BEST). Records come from the selected campaign
 folder, not a menu hover or a suspend point's older campaign contents. The
 clock now occupies a dedicated top-left area at 4:3 and wide aspect ratios.
 This replaces the inherited bottom-left placement, where elapsed/best rows
@@ -16305,7 +16572,7 @@ draws over another:
   and the NOCLIP label (`portHudDebugRowsTop`), where they used to start at a
   fixed `top + 0x11` and could cross the BEST row and the label.
 - **Console notices:** messages shown while the console is closed (hotkey
-  toggles, and `Baked Lighting: ready` in a comparison build) start below the lowest of these edges for the
+  toggles) start below the lowest of these edges for the
   frame and inside the safe area (`conNoticeOrigin`, `port_console.c`); they
   used to draw on the counter and the clock. `port_hud.c` records the objective
   card's bottom (`portHudObjectiveCardBottom`) for this.

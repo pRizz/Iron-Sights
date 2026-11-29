@@ -1,6 +1,9 @@
 /* Campaign records beside the inherited difficulty list and completion marks:
  * the stock best times under a red checkmark heading, then (FORK-083) the
- * Headshots Only records (port_headshots_records.c) under the crosshair mark. */
+ * Headshots Only records (port_headshots_records.c) under the crosshair mark.
+ * Each shown time is its own target (FORK-098): it opens that time's record
+ * card (port_mission_record_card.c), while only the difficulty names start
+ * the mission. */
 #include <stdio.h>
 #include <ultra64.h>
 #include <bondconstants.h>
@@ -13,27 +16,25 @@
 #include "game/bondwalk2.h"
 #include "assets/image_externs.h"
 #include "port_mission_times.h"
+#include "port_mission_stats.h"    /* FORK-098: implied completions */
 #include "port_headshots_only.h"   /* FORK-083: the headshot records column */
 #include "port_headshots_menu.h"
 
-extern save_data *fileGetSaveForFoldernum(u32 folder);
-
 s32 portMissionBestTimeText(s32 mission, s32 folder, s32 difficulty, char *text, s32 size)
 {
-    save_data *maybeSave;
     s32 seconds;
     if (size <= 0) return 0;
     snprintf(text, size, "--:--");
     if (mission < SP_LEVEL_DAM || mission >= SP_LEVEL_MAX
         || folder < FOLDER1 || folder >= MAX_FOLDER_COUNT
         || difficulty < DIFFICULTY_AGENT || difficulty > DIFFICULTY_00) return 0;
-    maybeSave = fileGetSaveForFoldernum(folder);
-    if (!maybeSave) return 0;
-    seconds = fileGetSaveStageDifficultyTime(maybeSave, mission, difficulty);
     /* Zero is unplayed. The save caps times at 1023 s, so 1023 is a
-     * completion of 17:03 or slower: "17:03+", as the Mission Timer's BEST. */
+     * completion of 17:03 or slower: "17:03+", as the Mission Timer's BEST.
+     * A harder completion leaves the same cap on each easier difficulty
+     * without a time; that reads unplayed unless the mission records saw a
+     * completion here (FORK-098). */
+    seconds = portMissionStatsShownSeconds(folder, mission, difficulty);
     if (seconds <= 0) return 0;
-    if (seconds > 0x3ff) seconds = 0x3ff;
     snprintf(text, size, "%02d:%02d%s", seconds / 60, seconds % 60, seconds == 0x3ff ? "+" : "");
     return 1;
 }
@@ -53,6 +54,22 @@ s32 portMissionBestTimeText(s32 mission, s32 folder, s32 difficulty, char *text,
 #define ROWS_Y 180
 #define ROWS_PITCH 30
 #define MARK_RED 0xB40000FFu   /* the checkmark's red (front.c draws it 0xB4,0,0) */
+/* A time cell: its highlight box (the rows' box height, 0xB2 to 0xC3 from
+ * each row's top) and its hit area, which meets the next column's. */
+#define CELL_BOX_HALF 27
+#define CELL_HIT_HALF 31
+/* the names' band and row highlight end where the stock cell's hit area begins */
+_Static_assert(PORT_MISSION_TIMES_ROW_RIGHT == TIMES_X - CELL_HIT_HALF, "row edge meets the time cell");
+#define CELL_BOX_TOP 178
+#define CELL_BOX_BOTTOM 195
+#define CELL_HIT_TOP 174
+#define CELL_HIT_BOTTOM 202
+/* The names' band: the paper's left margin, then the rows from just above
+ * Agent's box to just below the last unlocked row's (a cheat badge reaches
+ * 8 below it). */
+#define NAMES_LEFT 40
+#define NAMES_TOP 172
+#define NAMES_LAST_BOTTOM 205
 
 static Gfx *portMissionTimeLabel(Gfx *dl, char *text, s32 columnCenterX, s32 y)
 {
@@ -81,12 +98,60 @@ static Gfx *portMissionCheckHeading(Gfx *dl, f32 x, f32 y)
     return dl;
 }
 
-Gfx *portMissionBestTimesDraw(Gfx *dl, s32 mission, s32 folder, s32 highestDifficulty)
+static s32 cellShown(s32 mission, s32 folder, s32 difficulty, s32 record)
+{
+    char text[8];
+    if (record == PORT_MISSION_RECORD_HEADSHOTS)
+        return portHeadshotsBestTimeText(folder, mission, difficulty, text, sizeof(text));
+    return portMissionBestTimeText(mission, folder, difficulty, text, sizeof(text));
+}
+
+s32 portMissionTimesCellHit(f32 cursorX, f32 cursorY, s32 mission, s32 folder, s32 highestDifficulty,
+    s32 *difficulty, s32 *record)
+{
+    static const s32 centres[PORT_MISSION_RECORDS] = { TIMES_X, HEADSHOT_TIMES_X };
+    s32 row, column;
+    *difficulty = -1;
+    *record = -1;
+    /* 007 is never recorded */
+    for (row = DIFFICULTY_AGENT; row <= highestDifficulty && row <= DIFFICULTY_00; row++) {
+        const f32 top = (f32)(CELL_HIT_TOP + row * ROWS_PITCH);
+        if (cursorY < top || cursorY >= top + (CELL_HIT_BOTTOM - CELL_HIT_TOP)) continue;
+        for (column = 0; column < PORT_MISSION_RECORDS; column++) {
+            if (cursorX < (f32)(centres[column] - CELL_HIT_HALF) || cursorX >= (f32)(centres[column] + CELL_HIT_HALF))
+                continue;
+            if (!cellShown(mission, folder, row, column)) return FALSE;
+            *difficulty = row;
+            *record = column;
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+s32 portMissionDifficultyNameHit(f32 cursorX, f32 cursorY, s32 highestDifficulty)
+{
+    if (highestDifficulty < DIFFICULTY_AGENT) highestDifficulty = DIFFICULTY_AGENT;
+    if (highestDifficulty > DIFFICULTY_007) highestDifficulty = DIFFICULTY_007;
+    return cursorX >= (f32)NAMES_LEFT && cursorX < (f32)PORT_MISSION_TIMES_ROW_RIGHT
+        && cursorY >= (f32)NAMES_TOP
+        && cursorY < (f32)(NAMES_LAST_BOTTOM + highestDifficulty * ROWS_PITCH);
+}
+
+Gfx *portMissionBestTimesDraw(Gfx *dl, s32 mission, s32 folder, s32 highestDifficulty,
+    s32 cellDifficulty, s32 cellRecord)
 {
     s32 difficulty, rows = highestDifficulty + 1;
     if (!ptrFontZurichBoldChars || !ptrFontZurichBold) return dl;
     if (rows < 1) rows = 1;
     if (rows > DIFFICULTY_MAX) rows = DIFFICULTY_MAX;
+    if (cellDifficulty >= DIFFICULTY_AGENT && cellDifficulty < rows && cellRecord >= 0) {
+        /* the box the difficulty rows get, under the time */
+        const s32 centre = cellRecord == PORT_MISSION_RECORD_HEADSHOTS ? HEADSHOT_TIMES_X : TIMES_X;
+        dl = microcode_constructor_related_to_menus(dl, centre - CELL_BOX_HALF,
+            CELL_BOX_TOP + cellDifficulty * ROWS_PITCH, centre + CELL_BOX_HALF,
+            CELL_BOX_BOTTOM + cellDifficulty * ROWS_PITCH, 0x32);
+    }
     /* the icon headings first: each text label below resets the combiner */
     dl = portMissionCheckHeading(dl, (f32)TIMES_X + CHECK_TIP_OFFSET_X, HEADING_ICON_Y);
     dl = portHeadshotsMarkDraw(dl, (f32)HEADSHOT_TIMES_X, HEADING_ICON_Y, HEADSHOT_HEADING_RING, MARK_RED);

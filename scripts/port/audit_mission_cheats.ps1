@@ -17,7 +17,15 @@ param(
     # example build_win/hd-prototype/IronSights.exe while a game is running).
     [string]$Executable = '',
     # Reinforcements (FORK-081): 0 Original, 1 More, 2 Relentless.
-    [ValidateRange(0,2)][int]$Reinforcements = 0
+    [ValidateRange(0,2)][int]$Reinforcements = 0,
+    # Mission records (FORK-098): lines for Data/Saves/missionstats.ini after
+    # its header (for example 'f1_m00_d0_best=5730,34,120,...'), and a confirm
+    # press with the cursor parked, which opens the record card of a time cell.
+    [string[]]$RecordLines = @(),
+    [switch]$Confirm,
+    # The fixture's 1023 marks every difficulty complete (an implied fill);
+    # with -Measured those cells read as recorded completions instead.
+    [switch]$Measured
 )
 $ErrorActionPreference='Stop'
 if ($BestTimes.Count -ne 3) { throw 'BestTimes needs Agent, Secret Agent and 00 Agent seconds; 1023 means no measured record.' }
@@ -36,6 +44,9 @@ $headshotLines=@('[headshots_only]','version=1')
 for ($d=0; $d -lt 3; $d++) { if ($HeadshotTimes[$d] -gt 0) { $headshotLines+=('f1_m{0:D2}_d{1}={2}' -f $Mission,$d,$HeadshotTimes[$d]) } }
 New-Item -ItemType Directory -Path (Join-Path $dir 'Data/Saves') -Force | Out-Null
 Set-Content -LiteralPath (Join-Path $dir 'Data/Saves/headshots.ini') -Value $headshotLines
+$recordLines=@('[mission_stats]','version=1') + $RecordLines
+if ($Measured) { for ($d=0; $d -lt 3; $d++) { if ($BestTimes[$d] -eq 1023) { $recordLines+=('f1_m{0:D2}_d{1}_count0=1,1,0,0' -f $Mission,$d) } } }
+Set-Content -LiteralPath (Join-Path $dir 'Data/Saves/missionstats.ini') -Value $recordLines
 $xs=@(73,142,212,282,352)
 $ys=@(62,131,201,270)
 $cursor=if ($Cursor) { $Cursor } elseif ($Menu -eq 'Missions') { "$($xs[$Mission%5]),$($ys[[int][Math]::Floor($Mission/5)])" } else { "200,$(186+30*$HoverDifficulty)" }
@@ -44,6 +55,11 @@ $auditEnv=@{ SDL_AUDIODRIVER='dummy';
     GE_MENU=$(if ($Menu -eq 'Missions') {'imissions'} else {'jdifficulty'}); GE_CURSOR=$cursor;
     GE_MISSION_CHEAT_AUDIT="$Mission,$([int][bool]$Earned),$([int](!$LockedDifficulty)),$($BestTimes -join ',')";
     GE_SHOT='500'; GE_FRAMES='650'
+}
+if ($Confirm) {
+    # one A press once the page is up (the harness reaches it after 120 ticks)
+    Set-Content -LiteralPath (Join-Path $dir 'input.txt') -Value @('P 0 0 0 0', 'P 300 8000 0 0', 'P 304 0 0 0', 'P 700 0 0 0')
+    $auditEnv.GE_INPUTPLAY=(Join-Path $dir 'input.txt')
 }
 $saved=@{}
 try {

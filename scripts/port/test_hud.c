@@ -30,6 +30,15 @@ s32 fileGetBondForCurrentFolder(void) { return BOND_CONNERY; }
 save_data *fileGetSaveForFoldernum(u32 folder) { return folder == 0 ? &bestSave : NULL; }
 s32 fileGetSaveStageDifficultyTime(save_data *save, LEVEL_SOLO_SEQUENCE level, DIFFICULTY difficulty)
 { assert(save == &bestSave); return bestTimes[level][difficulty]; }
+/* FORK-098: port_mission_stats.c's rule over the stubbed save; its store is
+ * covered by test_mission_times. A capped time counts only where a
+ * completion was recorded, not where a harder one filled it. */
+static s32 completedTimes[3][3];
+s32 portMissionStatsShownSeconds(s32 folder, s32 mission, s32 difficulty)
+{
+    const s32 seconds = fileGetSaveStageDifficultyTime(fileGetSaveForFoldernum(folder), mission, difficulty);
+    return seconds >= 1023 && !completedTimes[mission][difficulty] ? 0 : seconds;
+}
 /* Deliberately shuffled IDs and header rows catch stage/index confusion. */
 struct mission_folder_setup mission_folder_setup_entries[] = {
     {.folder_text_preset=1, .stage_id=LEVELID_NONE, .mission_num=-1},
@@ -307,6 +316,8 @@ int main(void)
         bestTimes[0][DIFFICULTY_SECRET] = 123;
         bestTimes[1][DIFFICULTY_AGENT] = 1023;
         assert(portHudMissionBestSeconds(LEVELID_DAM, DIFFICULTY_SECRET) == 123);
+        assert(portHudMissionBestSeconds(LEVELID_FACILITY, DIFFICULTY_AGENT) == 0);   /* implied */
+        completedTimes[1][DIFFICULTY_AGENT] = 1;
         assert(portHudMissionBestSeconds(LEVELID_FACILITY, DIFFICULTY_AGENT) == 1023);
         assert(portHudMissionBestSeconds(LEVELID_DAM, DIFFICULTY_AGENT) == 0);
         assert(portHudMissionBestSeconds(LEVELID_DAM, DIFFICULTY_007) == 0);
