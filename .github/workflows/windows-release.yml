@@ -94,6 +94,8 @@ jobs:
           python3 scripts/port/test_hit_sound_capture.py
           python3 scripts/port/test_settings_placement.py
           python3 scripts/port/settings_placement.py
+          python3 scripts/port/test_settings_reset.py
+          python3 scripts/port/settings_reset.py
           bash scripts/port/test_mission_hints.sh
           bash scripts/port/test_wardrobe.sh
           bash scripts/port/test_mission_cheats.sh

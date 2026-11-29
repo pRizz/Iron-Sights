@@ -246,6 +246,29 @@ static const struct PortOptHelp sHelp[] = {
     { "@page_video",        "Display mode, resolution and picture quality." },
     { "@page_audio",        "Volume and sound options." },
     { "@page_classic",      "Choose which settings Classic Mode overrides." },
+
+    /* RESET SETTINGS (FORK-103). Binds, the window, crash reports, updates and
+     * Controllers are never reset (port_settings_reset.c sResetNever). */
+    { "@page_is_reset",     "Put every setting, or one page's, back to its default. Binds are kept." },
+    { "@reset_page",        "Puts every setting on this page back to its default. Asks first." },
+    { "@reset_all",         "Every setting on every page back to its default. Keeps binds, window, crash reports, updates." },
+    { "@reset_general",     "General Settings back to their defaults, Rare's look and aim options too." },
+    { "@reset_hud",         "The HUD page back to its defaults, Crosshair Colour too." },
+    { "@reset_portopts",    "The Port Options page back to its defaults, Unlock All too." },
+    { "@reset_mpopts",      "Multiplayer Options and its cheats back to their defaults." },
+    { "@reset_ironsights",  "All six Iron Sights pages back to their defaults." },
+    { "@reset_is_aim",      "Aiming and Movement back to its defaults." },
+    { "@reset_is_feedback", "Combat Feedback back to its defaults." },
+    { "@reset_is_enemies",  "Enemies back to its defaults." },
+    { "@reset_is_hud",      "HUD Additions back to its defaults." },
+    { "@reset_is_system",   "System back to its defaults: fonts, reflections, fog, texture pack. Crash reports stay." },
+    { "@reset_is_graphics", "Graphics back to its defaults: the Vibrant Look and Tone Mapping." },
+    { "@reset_video",       "Video back to its defaults, Classic Mode off. The window size stays." },
+    { "@reset_classic",     "Which parts Classic Mode applies, back to all of them." },
+    { "@reset_audio",       "Volumes and sound options back to their defaults." },
+    { "@reset_mousekb",     "Mouse look, sensitivity and P1 Hybrid Input back to their defaults." },
+    { "@reset_pad",         "Deadzones, trigger, stick speed and rumble, and every pad's own rows. Binds stay." },
+    { "@reset_ctlgeneral",  "General Control Options back to their defaults." },
 };
 
 /** The help line for a row's key, or NULL (no box). padN_ keys read as pad1_. */

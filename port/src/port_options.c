@@ -30,6 +30,7 @@
 #include "port_crosshair.h"
 #include "port_enhanced_fonts.h"
 #include "port_options.h"
+#include "port_settings_reset.h" /* FORK-103: Reset All */
 #if defined(_WIN32) || defined(MIDAS_LINUX_CRASH)
 #include "port_crash.h"
 #endif
@@ -1546,26 +1547,24 @@ void portOptCaptureDefaults(void)
     }
 }
 
-/** Puts every row back to its default, live, in one ini write. */
+/** Row i's captured default into *out; 0 when the owning side had none. */
+s32 portOptDefault(s32 i, s32 *out)
+{
+    if (i < 0 || i >= PORTOPT_COUNT || !sOptDefaultHave[i])
+    {
+        return 0;
+    }
+    *out = sOptDefault[i];
+    return 1;
+}
+
+/** Puts every row back to its default, live, in one ini write. FORK-103:
+ * through Reset Settings (port_settings_reset.c), which keeps consent and
+ * hardware rows (crash_reporting, [updates] mode, pads) and also resets the
+ * crosshair colour; Classic Mode still goes first. */
 void portOptResetDefaults(void)
 {
-    const s32 classic = portOptFind("n64_aa");
-    s32 i;
-
-    /* Classic Mode first and raw (not portClassicSetLive), so its remembered
-     * values can't come back over the defaults set below. */
-    if (classic >= 0 && sOptDefaultHave[classic])
-    {
-        optSet(sOpts[classic].key, sOptDefault[classic]);
-    }
-    for (i = 0; i < PORTOPT_COUNT; i++)
-    {
-        if (i != classic && sOptDefaultHave[i])
-        {
-            optSet(sOpts[i].key, sOptDefault[i]);
-        }
-    }
-    portOptSave();
+    portSettingsReset(PORT_RESET_ALL, PORT_RESET_EVERY_PAD);
 }
 
 /** Set without saving - for a preset that writes many rows in one go. */

@@ -161,6 +161,14 @@ Suspend Points) belong there too.
   `FORK_CHANGES.md` deliberately advances the baseline.
 - Update help lines (`port/src/port_option_help.c`), `tools/midas_ini_help.txt`
   and any docs or audits that name the setting's menu path.
+- Reset Settings (FORK-103) is the one fork row on upstream's pages (owner
+  decision, 2026-11-29): every settings page in both menus ends with Reset
+  This Page, and System > Reset Settings resets everything or one page. A
+  setting added to a page goes in that page's list in
+  `port/src/port_settings_reset.c`, and a new settings page gets a section
+  there; `python scripts/port/settings_reset.py` (run by the pre-commit
+  hook) fails until it does. A key that must never be reset (consent,
+  hardware setup) goes in its `sResetNever` with the reason.
 
 ## Input idioms
 

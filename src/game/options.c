@@ -7605,6 +7605,16 @@ void portWatchHarnessTick(void)
         }
     }
 
+    if (step == 0 && accept > 0 && !sPortWatchHarnessDraw
+        && portWatchRowKind(g_portWatchPage, (s32) game_options_index - PORTWATCH_ROW_BASE) == PWROW_ACTION)
+    {   /* FORK-103: on a button row, `accept` is how many presses it gets, once
+         * (a reset row arms on the first and acts on the last) */
+        while (accept-- > 0)
+        {
+            portWatchRowAction(g_portWatchPage, (s32) game_options_index - PORTWATCH_ROW_BASE);
+        }
+        accept = 0;
+    }
     if (step != 0 && !stepped)
     {
         const s32 dir = (step > 0) ? 1 : -1;

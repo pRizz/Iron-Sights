@@ -12,6 +12,7 @@
 #include "port_enhanced_fonts.h"
 #include "port_hd_download.h"      /* FORK-053 */
 #include "port_download_page.h"    /* FORK-052, FORK-053 */
+#include "port_settings_reset.h"   /* FORK-103 */
 #ifdef GE_UPDATER
 #include "port_update_ui.h"         /* FORK-095 */
 #endif
@@ -4118,7 +4119,9 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
        /* GRAPHICS (FORK-082): Tone Mapping, HDR Output, Baked Lighting */
        PORT_SHEET_IS_GRAPHICS,
        /* UPDATES (FORK-095): the updater's mode, status and buttons, under System */
-       PORT_SHEET_IS_UPDATES, PORT_SHEET_COUNT };
+       PORT_SHEET_IS_UPDATES,
+       /* RESET SETTINGS (FORK-103): every setting, or one page's, back to its default */
+       PORT_SHEET_IS_RESET, PORT_SHEET_COUNT };
 /* The Options folder's rows, top to bottom, at the Files menu's own row
  * coordinates (y 0xDC, pitch 0x20). Each is a submenu:
  *
@@ -4150,7 +4153,8 @@ static const char *const port_sheet_title[PORT_SHEET_COUNT] = { "GAMEPLAY\n", "C
         "IRON SIGHTS\n", "AIMING AND MOVEMENT\n", "COMBAT FEEDBACK\n", "HUD ADDITIONS\n", "SYSTEM\n",
         "ENEMIES\n",   /* FORK-081 */
         "ENHANCED FONTS\n", "HD TEXTURES\n", "CUSTOM TEXTURE PACKS\n", "GRAPHICS\n",
-        "UPDATES\n" };   /* FORK-095 */
+        "UPDATES\n",   /* FORK-095 */
+        "RESET SETTINGS\n" };   /* FORK-103 */
 static s32 port_options_row_highlighted = -1; /* row under the cursor, -1 = on a tab */
 /* The folder's hubs: GAMEPLAY and AUDIO VISUAL reuse this folder screen to list
  * their pages, numbered; -1 means the folder's own three rows. A page's
@@ -4195,6 +4199,7 @@ s32 portMenuHarnessSheet(char first, char second)
 #ifdef GE_UPDATER
                         : (second == 'u') ? PORT_SHEET_IS_UPDATES     /* GE_MENU=zupdates (FORK-095) */
 #endif
+                        : (second == 'r') ? PORT_SHEET_IS_RESET       /* GE_MENU=zreset (FORK-103) */
                         : PORT_SHEET_IRONSIGHTS;
     }
     else if (first == 'd') port_sheet_kind = PORT_SHEET_DISPLAY;
@@ -4574,6 +4579,7 @@ enum { SHROW_OPT, SHROW_RES, SHROW_XHAIR, SHROW_LAYOUT, SHROW_SAVELAYOUT, SHROW_
        SHROW_RESETBINDS, /* the rebind page's Reset to Default */
        SHROW_INFO,     /* FORK-052: a line of a download page's description - text, takes no input */
        SHROW_DLACT,    /* FORK-052: a download page's action; bind 0 = download / cancel / use, 1 = remove */
+       SHROW_RESETPAGE, /* FORK-103: Reset This Page, or a Reset Settings row; bind = PORT_RESET_* */
        SHROW_COLBREAK /* two-column sheets: the rows after it start the right column (no row of its own) */ };
 
 /* Rebinding from the Options menu, so a player can fix their bindings before
@@ -4903,6 +4909,7 @@ static const struct PortSheetRow port_sheet_rows_is_hud[] = {
 };
 static const struct PortSheetRow port_sheet_rows_is_system[] = {
     { SHROW_ABOUT, NULL, "About / Build Info\n" },
+    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_RESET },   /* FORK-103 */
 #ifdef GE_UPDATER
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_UPDATES },   /* FORK-095 */
 #endif
@@ -5036,6 +5043,7 @@ static const char *portSheetPageLabel(s32 kind)
         case PORT_SHEET_IS_CUSTOMTEX: return "Custom Texture Packs\n";
         case PORT_SHEET_IS_GRAPHICS: return "Graphics\n";   /* FORK-082 */
         case PORT_SHEET_IS_UPDATES:  return "Updates\n";    /* FORK-095 */
+        case PORT_SHEET_IS_RESET:    return "Reset Settings\n";   /* FORK-103 */
         case PORT_SHEET_GRAPHICS: return "Graphics\n";
         case PORT_SHEET_MOUSEKB:    return "Mouse and Keyboard\n";
         case PORT_SHEET_PAD:        return "Controller\n";
@@ -5423,6 +5431,66 @@ static s32 portSheetUp(void)
     return 1;
 }
 
+/* FORK-103: the Reset Settings section a page's Reset This Page row resets,
+ * -1 for a page with none (a picker, a download page, Updates, whose one row
+ * is never reset). */
+static s32 portSheetResetSection(s32 kind)
+{
+    switch (kind)
+    {
+        case PORT_SHEET_GENERAL:     return PORT_RESET_GENERAL;
+        case PORT_SHEET_HUD:         return PORT_RESET_HUD;
+        case PORT_SHEET_PORTOPTS:    return PORT_RESET_PORTOPTS;
+        case PORT_SHEET_MPOPTS:      return PORT_RESET_MPOPTS;
+        case PORT_SHEET_IRONSIGHTS:  return PORT_RESET_IRONSIGHTS;
+        case PORT_SHEET_IS_AIM:      return PORT_RESET_IS_AIM;
+        case PORT_SHEET_IS_FEEDBACK: return PORT_RESET_IS_FEEDBACK;
+        case PORT_SHEET_IS_ENEMIES:  return PORT_RESET_IS_ENEMIES;
+        case PORT_SHEET_IS_HUD:      return PORT_RESET_IS_HUD;
+        case PORT_SHEET_IS_SYSTEM:   return PORT_RESET_IS_SYSTEM;
+        case PORT_SHEET_IS_GRAPHICS: return PORT_RESET_IS_GRAPHICS;
+        case PORT_SHEET_VIDEO:       return PORT_RESET_VIDEO;
+        case PORT_SHEET_CLASSIC:     return PORT_RESET_CLASSIC;
+        case PORT_SHEET_AUDIO:       return PORT_RESET_AUDIO;
+        case PORT_SHEET_MOUSEKB:     return PORT_RESET_MOUSEKB;
+        case PORT_SHEET_PAD:         return PORT_RESET_PAD;
+        case PORT_SHEET_CTLGENERAL:  return PORT_RESET_CTLGENERAL;
+    }
+    return -1;
+}
+
+static void portSheetPushReset(s32 section)
+{
+    if (port_sheet_rows < PORT_SHEET_ROWS_MAX)
+    {
+        port_sheet_row_kind[port_sheet_rows] = SHROW_RESETPAGE;
+        port_sheet_row_opt[port_sheet_rows] = -1;
+        port_sheet_row_label[port_sheet_rows] = NULL;
+        port_sheet_row_bind[port_sheet_rows] = section;
+        port_sheet_rows++;
+    }
+}
+
+/* Reset Settings lists every section, All first; a settings page ends with
+ * its own Reset This Page. */
+static void portSheetAddResetRows(s32 kind)
+{
+    s32 k;
+
+    if (kind == PORT_SHEET_IS_RESET)
+    {
+        for (k = 0; k < PORT_RESET_COUNT; k++)
+        {
+            portSheetPushReset(k);
+        }
+        return;
+    }
+    if (portSheetResetSection(kind) >= 0)
+    {
+        portSheetPushReset(portSheetResetSection(kind));
+    }
+}
+
 static void portSheetBuild(s32 kind)
 {
     const struct PortSheetRow *src = NULL;
@@ -5546,6 +5614,7 @@ static void portSheetBuild(s32 kind)
             }
         }
     }
+    portSheetAddResetRows(kind);   /* FORK-103 */
     if (portSheetDownloadPage(kind) != NULL)
     {   /* FORK-052, FORK-053: the description and status lines, then Download / Cancel / Use and Remove */
         const struct PortDownloadPage *dl = portSheetDownloadPage(kind);
@@ -5716,8 +5785,49 @@ static s32 port_sheet_del_idx = -1;
 static s32 port_sheet_reset_open;   /* the dialog up is Reset to Default's */
 static s32 port_sheet_dl_remove_open;   /* FORK-052: the dialog up is a download page's Remove */
 /* Reset All on the Port Options page: 1 = the first question is up, 2 = the
- * second ("Are you sure?"); only a second Yes resets. */
+ * second ("Are you sure?"); only a second Yes resets. FORK-103: the same for
+ * every reset row; port_sheet_reset_section says which, and a page asks once
+ * (portSettingsResetConfirmations). */
 static s32 port_sheet_resetall_step;
+static s32 port_sheet_reset_section = PORT_RESET_ALL;
+
+/* FORK-103: ask before a reset; the question starts on No. */
+static void portSheetResetAsk(s32 section)
+{
+    static char title[48];
+    const char *name = portSettingsResetName(section);
+    s32 n = (s32) strlen(name);
+
+    if (n > 0 && name[n - 1] == '\n')
+    {
+        n--;
+    }
+    port_sheet_reset_section = section;
+    port_sheet_resetall_step = 1;
+    if (section == PORT_RESET_ALL)
+    {
+        portDlgOpen("Reset All Settings?\n", "Yes\n", "No\n", 0);
+        return;
+    }
+    snprintf(title, sizeof(title), "Reset %.*s?\n", (int) n, name);
+    portDlgOpen(title, "Yes\n", "No\n", 0);
+}
+
+static void portSheetBuild(s32 kind);
+static void portSheetPendingClear(void);
+
+/* FORK-103: the answered reset, live; the rows then read the defaults on the
+ * same page of the sheet. A controller page resets its own pad's keys. */
+static void portSheetResetApply(void)
+{
+    const s32 page = port_sheet_page;
+
+    portSettingsReset(port_sheet_reset_section,
+                      (port_sheet_kind == PORT_SHEET_PAD) ? port_sheet_bind_dev : PORT_RESET_EVERY_PAD);
+    portSheetPendingClear();   /* Video's picks were for the old values */
+    portSheetBuild(port_sheet_kind);
+    port_sheet_page = (page < port_sheet_pages) ? page : port_sheet_pages - 1;
+}
 /* the open dialog is the "manage config" popup (save / delete / cancel),
  * not a plain yes/no; its answer is read by index */
 static s32 port_sheet_manage_open = FALSE;
@@ -5751,7 +5861,7 @@ static s32 portSheetListCount(s32 row)
         || port_sheet_row_kind[row] == SHROW_ABOUT
         || port_sheet_row_kind[row] == SHROW_GOSHEET
         || port_sheet_row_kind[row] == SHROW_DEVNAME
-        || port_sheet_row_kind[row] == SHROW_RESETBINDS
+        || port_sheet_row_kind[row] == SHROW_RESETBINDS || port_sheet_row_kind[row] == SHROW_RESETPAGE
         || port_sheet_row_kind[row] == SHROW_INFO || port_sheet_row_kind[row] == SHROW_DLACT)
     {
         return 0;   /* A arms a capture / steps the device / opens a page */
@@ -6157,7 +6267,7 @@ static void portSheetStep(s32 row, s32 dir)
         || port_sheet_row_kind[row] == SHROW_PLAYERPICK || port_sheet_row_kind[row] == SHROW_GOBINDS
         || port_sheet_row_kind[row] == SHROW_ABOUT
         || port_sheet_row_kind[row] == SHROW_GOSHEET || port_sheet_row_kind[row] == SHROW_DEVNAME
-        || port_sheet_row_kind[row] == SHROW_RESETBINDS
+        || port_sheet_row_kind[row] == SHROW_RESETBINDS || port_sheet_row_kind[row] == SHROW_RESETPAGE
         || port_sheet_row_kind[row] == SHROW_INFO || port_sheet_row_kind[row] == SHROW_DLACT)
     {
         return;   /* a layout is picked from the list, not stepped past */
@@ -6657,6 +6767,7 @@ static const char *portSheetValueText(s32 row, s32 *colour)
     if (port_sheet_row_kind[row] == SHROW_GOBINDS || port_sheet_row_kind[row] == SHROW_GOSHEET
         || port_sheet_row_kind[row] == SHROW_ABOUT
         || port_sheet_row_kind[row] == SHROW_DEVNAME || port_sheet_row_kind[row] == SHROW_RESETBINDS
+        || port_sheet_row_kind[row] == SHROW_RESETPAGE
         || port_sheet_row_kind[row] == SHROW_INFO || port_sheet_row_kind[row] == SHROW_DLACT)
     {
         return "\n";   /* a page, not a value, so no "press A" text */
@@ -6758,6 +6869,11 @@ static const char *portSheetLabel(s32 row)
     if (port_sheet_row_kind[row] == SHROW_GOSHEET) return portSheetPageLabel(port_sheet_row_bind[row]);
     if (port_sheet_row_kind[row] == SHROW_BINDDEV) return "Input Device\n";
     if (port_sheet_row_kind[row] == SHROW_RESETBINDS) return "Reset to Default\n";
+    if (port_sheet_row_kind[row] == SHROW_RESETPAGE)
+    {   /* FORK-103: Reset Settings names its sections; a page's own row says what it resets */
+        return (port_sheet_kind == PORT_SHEET_IS_RESET) ? portSettingsResetName(port_sheet_row_bind[row])
+             : (port_sheet_kind == PORT_SHEET_IRONSIGHTS) ? "Reset All Iron Sights\n" : "Reset This Page\n";
+    }
     if (port_sheet_row_kind[row] == SHROW_INFO)
     {   /* FORK-052: a download page's description and status */
         const struct PortDownloadPage *dl = portSheetDownloadPage(port_sheet_kind);
@@ -7931,6 +8047,9 @@ static const char *portSheetHelpKey(s32 row)
         case SHROW_LAYOUT:       return "@bind_config";
         case SHROW_MANAGELAYOUT: return "@manage_config";
         case SHROW_RESETBINDS:   return "@reset_binds";
+        case SHROW_RESETPAGE:    /* FORK-103 */
+            return (port_sheet_kind == PORT_SHEET_IS_RESET || port_sheet_kind == PORT_SHEET_IRONSIGHTS)
+                 ? portSettingsResetHelpKey(port_sheet_row_bind[row]) : "@reset_page";
         case SHROW_DLACT:
             if (portSheetDownloadPage(port_sheet_kind) != NULL)
             {
@@ -7963,6 +8082,7 @@ static const char *portSheetHelpKey(s32 row)
                 case PORT_SHEET_IS_CUSTOMTEX: return "@page_is_customtex";
                 case PORT_SHEET_IS_GRAPHICS: return "@page_is_graphics";
                 case PORT_SHEET_IS_UPDATES:  return "@page_is_updates";   /* FORK-095 */
+                case PORT_SHEET_IS_RESET:    return "@page_is_reset";     /* FORK-103 */
             }
             break;
     }
@@ -8395,22 +8515,19 @@ void interface_menu1C_portsheet(void)
             }
             else if (port_sheet_resetall_step != 0)
             {
-                extern void portOptResetDefaults(void);   /* port_options.c */
-
                 if (!portDlgSaidYes())
                 {
                     port_sheet_resetall_step = 0;
                 }
-                else if (port_sheet_resetall_step == 1)
+                else if (port_sheet_resetall_step < portSettingsResetConfirmations(port_sheet_reset_section))
                 {   /* asked twice: it puts back every setting on every page */
-                    port_sheet_resetall_step = 2;
+                    port_sheet_resetall_step++;
                     portDlgOpen("Are you sure?\n", "Yes\n", "No\n", 0);
                 }
                 else
                 {
                     port_sheet_resetall_step = 0;
-                    portOptResetDefaults();
-                    portSheetBuild(port_sheet_kind);   /* the rows read the defaults */
+                    portSheetResetApply();   /* FORK-103 */
                 }
             }
             else if (port_sheet_dl_remove_open)
@@ -8729,8 +8846,7 @@ void interface_menu1C_portsheet(void)
         tab_start_highlight = TRUE;
         if (press)
         {
-            port_sheet_resetall_step = 1;
-            portDlgOpen("Reset All Settings?\n", "Yes\n", "No\n", 0);
+            portSheetResetAsk(PORT_RESET_ALL);   /* FORK-103: the same reset as Reset Settings' */
         }
     }
     else if (!port_sheet_twocol && port_sheet_kind != PORT_SHEET_CREDITS && frontCheckCursorOnStartTab())
@@ -8899,6 +9015,10 @@ void interface_menu1C_portsheet(void)
             else if (port_sheet_row_kind[row] == SHROW_GOBINDS)
             {
                 portSheetOpen(PORT_SHEET_BINDS);
+            }
+            else if (port_sheet_row_kind[row] == SHROW_RESETPAGE)
+            {   /* FORK-103: Reset This Page or a Reset Settings row; asks first */
+                portSheetResetAsk(port_sheet_row_bind[row]);
             }
             else if (port_sheet_row_kind[row] == SHROW_RESETBINDS)
             {   /* the Exit prompt's window; starts on No - it throws away every bind */

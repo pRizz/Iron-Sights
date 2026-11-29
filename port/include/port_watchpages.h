@@ -56,7 +56,9 @@ enum PortWatchPage {
     PORTWATCH_IS_GRAPHICS,      /* FORK-082: Graphics; the numbers before it (capture
                                  * recipes) stay put */
     PORTWATCH_IS_UPDATES,       /* FORK-095: Updates, under System; empty where the updater
-                                 * is not built. Last of the Iron Sights pages */
+                                 * is not built */
+    PORTWATCH_IS_RESET,         /* FORK-103: Reset Settings, under System. Last of the Iron
+                                 * Sights pages: the Control tab's numbers moved up one */
     PORTWATCH_CONTROLLER,       /* the Control Options tab */
     PORTWATCH_CONTROLLER_MORE,  /* the device's own page: mouse and keyboard, or controller */
     PORTWATCH_CTLGENERAL,       /* general control options */
