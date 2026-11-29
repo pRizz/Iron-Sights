@@ -2,7 +2,8 @@
 #define PORT_ADS_ACCURACY_H
 #include <ultra64.h>
 
-/* ADS Spread and ADS Recoil (FORK-045): while aiming down sights, a weapon's
+/* ADS Bullet Spread and Visual ADS Kick (FORK-045; ini keys ads_spread and
+ * ads_recoil, the rows' first names ADS Spread and ADS Recoil): while aiming down sights, a weapon's
  * native bullet spread and visual recoil kick shrink to a percentage of their
  * hip values, eased in with the ADS blend. Shotguns keep their pellet spread
  * and kick, and demo playback keeps the native values. */

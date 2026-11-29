@@ -58,7 +58,7 @@ static const char *const sResetMpOpts[] = {
     "mp_dk_mode", "mp_tiny_players", "mp_paintball", "mp_no_radar", "mp_turbo_mode", "mp_unlimited_ammo",
 };
 static const char *const sResetIsAim[] = {
-    "aim_mode", "knife_ads", "hip_arms", "ads_spread", "ads_recoil", "weapon_kick", "reload_speed",
+    "aim_mode", "knife_ads", "hip_arms", "ads_spread", "weapon_kick", "ads_recoil", "reload_speed",
     "ammo_capacity", "leaning", "lean_tilt", "allow_noclip", "noclip_view", "sprint", "ludicrous_sprint",
     "sprint_fov", "touch_double_tap_fire",
 };

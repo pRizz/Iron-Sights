@@ -19,6 +19,31 @@ static void testAdsAccuracy(void)
     assert(portJoyPortOptionSet("ads_recoil", PORT_ADS_ACCURACY_DEFAULT));
     assert(!portAdsAccuracyOptionGet("aim_mode", &value));
 
+    /* The rows name what they change and both ends of the scale; an ini value
+     * off the list still shows as a percent and steps to its neighbours. */
+    {
+        const s32 kick = portOptFind("ads_recoil");
+
+        assert(strcmp(portOptLabel(opt), "ADS Bullet Spread\n") == 0);
+        assert(strcmp(portOptLabel(kick), "Visual ADS Kick\n") == 0);
+        assert(strcmp(portOptLabel(portOptFind("weapon_kick")), "Visual Weapon Kick\n") == 0);
+        assert(portOptValueCount(kick) == 11 && !portOptIsRanged(kick));
+        assert(strcmp(portOptValueText(kick), "50%\n") == 0);
+        assert(strcmp(portOptValueTextAt(kick, 0), "None\n") == 0);
+        assert(strcmp(portOptValueTextAt(kick, 10), "Original\n") == 0);
+        portOptSetValue(kick, 100);
+        assert(strcmp(portOptValueText(kick), "Original\n") == 0);
+        portOptStep(kick, 1); /* wraps, as the percent row did */
+        assert(portOptGet(kick) == 0 && strcmp(portOptValueText(kick), "None\n") == 0);
+        assert(portJoyPortSetOption("ads_recoil", "35") && strcmp(portOptValueText(kick), "35%\n") == 0);
+        portOptStep(kick, 1);
+        assert(portOptGet(kick) == 40);
+        assert(portJoyPortSetOption("ads_recoil", "35"));
+        portOptStep(kick, -1);
+        assert(portOptGet(kick) == 30);
+        assert(portJoyPortOptionSet("ads_recoil", PORT_ADS_ACCURACY_DEFAULT));
+    }
+
     /* The multiplier eases from native at the hip to the setting once settled. */
     assert(nearlyEqual(portAdsAccuracyScale(50, ITEM_AK47, 0.0f), 1.0f));
     assert(nearlyEqual(portAdsAccuracyScale(50, ITEM_AK47, 0.5f), 0.75f));

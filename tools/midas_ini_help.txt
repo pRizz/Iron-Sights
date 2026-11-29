@@ -559,12 +559,17 @@ padN_stickmode.
                       |            | launchers' generated ADS hands and arms
                       |            | also show at the hip, held as in ADS;
                       |            | 0 = only while aiming. Not dual wielding
-  ads_spread          | 50         | Percent of a weapon's bullet spread kept
-                      |            | in ADS; 100 = original. Shotguns keep theirs
-  ads_recoil          | 50         | Percent of a weapon's visual kick kept in
-                      |            | ADS; 100 = original. Shotguns keep theirs.
-                      |            | Also scales weapon_kick in ADS
-  weapon_kick         | 1          | 1 = every round kicks the gun back and up,
+  ads_spread          | 50         | ADS Bullet Spread: percent of a weapon's
+                      |            | bullet spread kept in ADS; 100 = original,
+                      |            | 0 = none (the menu shows Original and
+                      |            | None). Shotguns keep theirs
+  ads_recoil          | 50         | Visual ADS Kick: percent of the drawn gun
+                      |            | kick kept in ADS; 100 = original, 0 = none.
+                      |            | Shotguns keep theirs. Also scales
+                      |            | weapon_kick in ADS. Visual only; aim is
+                      |            | unchanged
+  weapon_kick         | 1          | Visual Weapon Kick:
+                      |            | 1 = every round kicks the gun back and up,
                       |            | with a capped climb in automatic fire;
                       |            | 2 = ludicrous: the same, with three times
                       |            | the muzzle flip and climb and half again

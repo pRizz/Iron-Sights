@@ -156,6 +156,13 @@ static const s32 sKnifeAdsVals[] = { 0, 1 };
 static const char *const sKnifeAdsText[] = { "Butt Centered\n", "Tip Centered\n" };
 static const s32 sWeaponKickVals[] = { 0, 1, 2, 3 };
 static const char *const sWeaponKickText[] = { "Original\n", "Enhanced\n", "Ludicrous\n", "Cartoon\n" };
+/* ADS Bullet Spread and Visual ADS Kick (FORK-045): the percent kept in ADS.
+ * The ends are named, so nobody reads 0% as "off" or the percent as the amount
+ * removed. The rows are ENUMP with base 0: the value is already a percent, so
+ * an off-list ini value (35) still reads "35%". */
+static const s32 sAdsKeptVals[] = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
+static const char *const sAdsKeptText[] = { "None\n", "10%\n", "20%\n", "30%\n", "40%\n", "50%\n",
+                                            "60%\n", "70%\n", "80%\n", "90%\n", "Original\n" };
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
 /* Touch Controls Opacity (FORK-080): port/web/touch.c keeps the same steps */
 static const s32 sTouchOpacityVals[] = { 25, 35, 50, 75, 100 };
@@ -429,9 +436,11 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("aim_mode",           "[display]", "Aim Mode\n",           PORTOPT_CAT_GAMEPLAY, sAimModeVals, sAimModeText, NULL),
     ENUMR ("knife_ads",          "[display]", "Knife ADS\n",          PORTOPT_CAT_GAMEPLAY, sKnifeAdsVals, sKnifeAdsText, NULL),
     TOGGLE("hip_arms",           "[display]", "Hip-Fire Arms\n",      PORTOPT_CAT_GAMEPLAY), /* FORK-075 */
-    INTR  ("ads_spread",         "[display]", "ADS Spread\n",         PORTOPT_CAT_GAMEPLAY, 0, 100, 10, "%"),
-    INTR  ("ads_recoil",         "[display]", "ADS Recoil\n",         PORTOPT_CAT_GAMEPLAY, 0, 100, 10, "%"),
-    ENUMR ("weapon_kick",        "[display]", "Weapon Kick\n",        PORTOPT_CAT_GAMEPLAY, sWeaponKickVals, sWeaponKickText, NULL), /* FORK-061 */
+    /* FORK-045 and FORK-061. The two kick rows only move the drawn gun, so their
+     * labels say Visual; the ini keys keep their first names. */
+    ENUMP ("ads_spread",         "[display]", "ADS Bullet Spread\n",  PORTOPT_CAT_GAMEPLAY, sAdsKeptVals, sAdsKeptText, 0),
+    ENUMR ("weapon_kick",        "[display]", "Visual Weapon Kick\n", PORTOPT_CAT_GAMEPLAY, sWeaponKickVals, sWeaponKickText, NULL), /* FORK-061 */
+    ENUMP ("ads_recoil",         "[display]", "Visual ADS Kick\n",    PORTOPT_CAT_GAMEPLAY, sAdsKeptVals, sAdsKeptText, 0),
     ENUMR ("reload_speed",       "[display]", "Reload Speed\n",       PORTOPT_CAT_GAMEPLAY, sReloadSpeedVals, sReloadSpeedText, NULL), /* FORK-071 */
     ENUMR ("ammo_capacity",      "[display]", "Ammo Capacity\n",      PORTOPT_CAT_GAMEPLAY, sAmmoCapacityVals, sAmmoCapacityText, NULL), /* FORK-099 */
     ENUMR ("number_format",      "[display]", "Number Format\n",      PORTOPT_CAT_GAMEPLAY, sNumberFormatVals, sNumberFormatText, NULL), /* FORK-100 */

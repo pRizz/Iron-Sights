@@ -181,14 +181,16 @@ While you sprint, the view widens slightly
 by default). **HUD Additions > Sprint Indicator**, off by default, also fades in
 small chevrons at the bottom of the screen.
 
-ADS steadies your aim. **Gameplay > Iron Sights > Aiming and Movement > ADS Spread**
+ADS steadies your aim. **Gameplay > Iron Sights > Aiming and Movement > ADS Bullet Spread**
 sets how much of a weapon's bullet spread remains while aiming down sights, and
-**ADS Recoil** sets how much of its visual kick remains. Both default to 50%;
-100% restores the original. Shotguns keep their full pellet spread and kick.
+**Visual ADS Kick** sets how much of the gun's drawn kick remains. Both run from
+**None** through 10% to 90% up to **Original** and default to 50%. Shotguns keep
+their full pellet spread and kick.
 
-**Weapon Kick**, on the same page, makes every round kick the gun back and up,
+**Visual Weapon Kick**, on the same page, makes every round kick the gun back and up,
 including each shot of held automatic fire, which also climbs a little until
-you let go. ADS Recoil scales it while aiming down sights. It is visual only:
+you let go. Visual ADS Kick scales it while aiming down sights. Settings named
+Visual change only what is drawn:
 where your shots go does not change. **Ludicrous** triples the muzzle flip,
 sideways kick and climb, and **Cartoon** multiplies them by 5.5, both for fun
 rather than realism. **Original** restores the native kick, which plays once

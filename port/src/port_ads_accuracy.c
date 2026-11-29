@@ -1,4 +1,5 @@
-/* ADS Spread and ADS Recoil (FORK-045). gunfire.c keeps the native spread and
+/* ADS Bullet Spread and Visual ADS Kick (FORK-045; first named ADS Spread and
+ * ADS Recoil, which comments elsewhere still use). gunfire.c keeps the native spread and
  * recoil math; these only scale the weapon stats it reads while in ADS. */
 #include <string.h>
 #include <str.h>

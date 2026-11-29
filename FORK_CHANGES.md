@@ -10420,14 +10420,14 @@ RELOAD_RAISE, and the LOWER and RAISE pose angles read the timer through
 which adds the slow fraction; on N64 the inherited expressions). At every
 speed but the slow ones the pose value is the same float as the inherited
 `(f32)` timer. The option registers through `joy_port.c`'s option dispatch,
-`port_options.c` (ENUM after Weapon Kick), the folder's Aiming and Movement
+`port_options.c` (ENUM after Visual ADS Kick), the folder's Aiming and Movement
 rows (`front.c`) and the watch's (`port_watchpages.c`), with help in
 `port_option_help.c` (which also names reloads in the page description),
 `tools/midas_ini_help.txt`, the default midas.ini writer (`video.c`) and
 README.md.
 
 **Input:** an ordinary option row, so every supported input already
-adjusts it the way it adjusts Weapon Kick; with ten choices it wraps from
+adjusts it the way it adjusts Visual Weapon Kick; with ten choices it wraps from
 Instant to 1/8x.
 
 **Sources:** [header with the pure rules](port/include/port_reload_speed.h),
@@ -11368,7 +11368,7 @@ set to ADS. Upstream draws both at the hip with a fixed rotation in
 `D_80035C7C`, which turns the taser about 52 degrees so its face shows).
 
 Both now use the normal ADS controls, the 150 ms raise and lower, half-speed
-movement, ADS zoom (75% FOV), ADS Spread/Recoil and the existing single-item,
+movement, ADS zoom (75% FOV), ADS Bullet Spread, Visual ADS Kick and the existing single-item,
 tank, switch and reload gates. Neither has sights, so each pose is a sight
 picture of its own, calibrated with ADS Crosshair's aim point:
 
@@ -11387,7 +11387,7 @@ leaves hip-fire angles untouched. The taser model has no muzzle node
 origin; every earlier supported weapon has that node and is unchanged. Both get
 pose-table entries but no generated grips: their native hands and the watch
 laser's native arm move rigidly, without changing vertices, UVs, materials or
-render setup, and the detonator keeps its pose. Weapon Kick and tracers already
+render setup, and the detonator keeps its pose. Visual Weapon Kick and tracers already
 leave both native.
 
 **Shared hooks:** two `portAdsBlendRotation` calls in `gunUpdateAndFire`'s
@@ -11471,7 +11471,7 @@ row; the help line names enemies instead.
   (`portChrShotgunTracersAdvance`) and the character branch of the beam draw
   draws it (`portChrShotgunTracersDraw`).
 - **Muzzle.** Pellet beams start at `field_B58`, the muzzle of the pose drawn
-  on the firing frame. With Weapon Kick on, that pose no longer includes the
+  on the firing frame. With Visual Weapon Kick on, that pose no longer includes the
   firing round's kick (FORK-061, 2026-11-14), so the pellets leave the barrel
   before it rises.
 - **Same look, own timing.** Pellet beams are drawn by the native tracer
@@ -11606,7 +11606,7 @@ times at 400% in the tracer region (which also holds part of the muzzle
 flash), with a visibly wider streak and glow. The capture frames were deleted
 afterwards; the logs remain.
 
-### FORK-061 — Weapon Kick: a per-shot recoil spring
+### FORK-061 — Visual Weapon Kick: a per-shot recoil spring
 
 **Status:** Implemented on 2026-11-08 and built for Windows. The owner
 play-tested Enhanced and asked for heavier shotguns and launchers, a rocket
@@ -11621,12 +11621,13 @@ weapons stay in that state while the trigger is held, so a held burst showed
 only the native ±0.3-unit jitter (`WEAPONSTATBITFLAG_00000020`/`40` in
 `gunUpdateAndFire`), and one kick played after the trigger was let go. Pistols
 and shotguns entered `RECOIL1` after each shot, but as a soft sine-eased rise.
-ADS used the same animation, scaled by FORK-045's ADS Recoil.
+ADS used the same animation, scaled by FORK-045's Visual ADS Kick.
 
-**Gameplay > Iron Sights > Aiming and Movement > Weapon Kick**
+**Gameplay > Iron Sights > Aiming and Movement > Visual Weapon Kick**
 (`[display] weapon_kick`: 0 Original, 1 Enhanced, 2 Ludicrous, 3 Cartoon;
-default 1), after ADS Recoil
-in the Options folder and on the watch. Enhanced gives every round fired a kick
+default 1), between ADS Bullet Spread and Visual ADS Kick
+in the Options folder and on the watch (the row was labelled Weapon Kick and
+sat after ADS Recoil until 2026-11-29; FORK-045 records the renaming). Enhanced gives every round fired a kick
 on a per-player, per-hand spring: back towards the camera, a little up, muzzle
 pitch, and a small random sideways and roll movement. A stiff, slightly bouncy
 spring returns the gun in roughly 60 to 150 ms, so held automatic fire shows a
@@ -11654,7 +11655,7 @@ keeps the inherited animation exactly.
   keep the native behaviour.
 - **Native kick.** While any mode but Original is on, `portGunKickNativeScale` zeroes the
   native recoil amplitudes for weapons in the table, multiplied into FORK-045's
-  existing ADS Recoil hook. The `RECOIL1`/`RECOIL2` timing, and with it the fire
+  existing Visual ADS Kick hook. The `RECOIL1`/`RECOIL2` timing, and with it the fire
   rate, is unchanged. The native per-shot jitter still plays and still draws
   `randomGetNext`, and pistol slide movement (`BoltRecoilBack`) is untouched.
 - **Shot and pose hooks.** `gunTickHandState` calls `portGunKickFire` where a
@@ -11679,7 +11680,7 @@ keeps the inherited animation exactly.
   already rising; the owner reported it as tracers leaving late, most visibly
   on shotguns. The owner approved the fix on 2026-11-14 after a play-test
   build.
-- **ADS.** The drawn kick is scaled by `portAdsRecoilScale`, so ADS Recoil (50%
+- **ADS.** The drawn kick is scaled by `portAdsRecoilScale`, so Visual ADS Kick (50%
   by default) halves it once the sights settle. Both shotguns keep their full
   kick in ADS, as FORK-045 already does for them.
 - **Visual only.** The shot ray, spread, fire rate, ammo and game RNG are
@@ -11701,7 +11702,7 @@ option bridge in [joy_port.c](port/src/joy_port.c), rows in
 which weapons have a profile, the heavy weapons out-kicking pistols, the
 single-shot peak, matching motion at 60 and 240 Hz, the return to rest, the
 climb ceiling and settling, the Ludicrous and Cartoon scaling and Ludicrous's larger drawn shot,
-the native-kick ownership, ADS Recoil scaling, resetting on weapon change and
+the native-kick ownership, Visual ADS Kick scaling, resetting on weapon change and
 Original, and (`testGunKickFiringFrame`) a firing frame that draws no kick from
 that round at 1, 0.5 and 0.25 fields per tick, later frames that match the
 spring started at the shot, and two rounds queued before one frame. They
@@ -13768,7 +13769,7 @@ documentation, not a Valve specification. Behaviour in a real Steam client,
 including whether its menu-entry import keeps `run.sh` as the executable,
 remains unverified.
 
-### FORK-045 — ADS Spread and ADS Recoil
+### FORK-045 — ADS Bullet Spread and Visual ADS Kick
 
 **Status:** Implemented; the user's Windows play-test confirmed the 50% defaults.
 
@@ -13781,19 +13782,46 @@ zoom: ADS zoom made it look larger on screen without changing it. Upstream's
 shot ray never uses them, so in ADS the sights jumped off a target the shots
 still hit.
 
-**Gameplay > Iron Sights > Aiming and Movement** now has **ADS Spread** and
-**ADS Recoil**, each the percentage of the native value kept while aiming down
+**Gameplay > Iron Sights > Aiming and Movement** now has **ADS Bullet Spread** and
+**Visual ADS Kick**, each the percentage of the native value kept while aiming down
 sights, 0 to 100 in steps of 10, both defaulting to 50 (`[display] ads_spread`
-and `ads_recoil`; 100 is the original). The multiplier eases with the ADS blend,
+and `ads_recoil`; 100 is the original).
+
+**Names and value labels (2026-11-29, owner's request).** The rows were first
+labelled ADS Spread and ADS Recoil and showed `0%` to `100%`. The owner asked
+for names that cannot be read two ways: a percentage could mean the share kept
+or the share removed, `0%` looked like "off" when it is the strongest setting,
+and "recoil" suggested that aim moves when only the drawn gun does. The rows
+are now **ADS Bullet Spread** and **Visual ADS Kick**, and FORK-061's row is
+**Visual Weapon Kick**; the owner asked that a setting which only changes what
+is drawn say Visual in its name. That prefix is applied to these two kick rows,
+whose names otherwise suggest a change to aim; other fork rows that are only
+drawn (the Graphics page, tracers, Lean Tilt, Sprint FOV) keep their names.
+Both percentage rows show **None** at 0 and **Original** at 100, with `10%` to
+`90%` between. In the folder and on the watch the order is ADS Bullet Spread,
+Visual Weapon Kick, Visual ADS Kick, so the ADS row sits under the kick it
+scales. The ini keys, their values and the defaults are unchanged, so an
+existing `midas.ini` reads as before.
+
+The two rows are now value lists (`ENUMP` with base 0 in `port_options.c`:
+the value is already a percent, so an off-list ini value such as 35 reads
+`35%` and steps to 30 or 40)
+where they were ranged rows. They still wrap at the ends and open the same
+drop-down of eleven values, the console also accepts `None` and `Original`,
+and every input adjusts them as it adjusts any list row. One difference: an
+analog stick held sideways no longer ramps through the values, as it does
+for ranged rows; it steps like other lists.
+
+The multiplier eases with the ADS blend,
 so it reaches the setting as the sights settle and returns to native at the
-hip. ADS Spread multiplies after the first-shot bonus, so a first AK47 shot in
+hip. ADS Bullet Spread multiplies after the first-shot bonus, so a first AK47 shot in
 ADS keeps 12.5% of its normal spread at the default. Both shotguns keep their
 full pellet spread and kick, and demo playback keeps the native values so
 recorded shots replay as recorded. The settings apply to every player in
 multiplayer alike, through each player's own ADS state. The scoped sniper's
-spread is already 0. Since FORK-061, ADS Recoil also scales Weapon Kick's
-per-shot spring, and while Weapon Kick is Enhanced the native kick it scales is
-zeroed for every weapon Weapon Kick covers.
+spread is already 0. Since FORK-061, Visual ADS Kick also scales Visual Weapon Kick's
+per-shot spring, and while Visual Weapon Kick is Enhanced the native kick it scales is
+zeroed for every weapon Visual Weapon Kick covers.
 
 **Sources:** [policy](port/src/port_ads_accuracy.c) and
 [header](port/include/port_ads_accuracy.h); spread hooks in both
@@ -13806,7 +13834,14 @@ and [port_watchpages.c](port/src/port_watchpages.c),
 **Checks:** [ADS accuracy tests](scripts/port/test_ads_accuracy.c), run by
 [test_ads.sh](scripts/port/test_ads.sh), cover the defaults, option clamping
 and menu bridge, the blend easing, the shotgun exemption, per-player state and
-the demo gate. The Windows build compiles and the settings placement check
+the demo gate, and since 2026-11-29 the three rows' labels, the None and
+Original ends, the wrap and an off-list value's text and steps. For the
+renaming they pass at 32 and 64 bits (Docker `midas-linux-release`), as do
+`settings_placement.py`, `settings_reset.py` and `bright-builds-check.ts
+all`; the Windows build compiles, and 1280x720 captures of the watch page and
+the folder sheet show the three labels clear of their values and each row's
+help in two lines of the sheet's own font. Linux and browser builds were not
+run for it. The Windows build compiles and the settings placement check
 passes. No in-game capture measures the spread; the user's play-test judges
 the feel.
 
@@ -13821,7 +13856,7 @@ folder and the watch:
 
 | Subsection | Settings |
 | --- | --- |
-| Aiming and Movement | Aim Mode, Knife ADS, Hip-Fire Arms (FORK-075), ADS Spread, ADS Recoil (FORK-045), Weapon Kick (FORK-061), Reload Speed (FORK-071), Leaning and Lean Tilt (FORK-073), Allow Noclip and Noclip View Distance (FORK-072), Sprint, Ludicrous Sprint, Sprint FOV (FORK-006) |
+| Aiming and Movement | Aim Mode, Knife ADS, Hip-Fire Arms (FORK-075), ADS Bullet Spread (FORK-045), Visual Weapon Kick (FORK-061), Visual ADS Kick (FORK-045), Reload Speed (FORK-071), Leaning and Lean Tilt (FORK-073), Allow Noclip and Noclip View Distance (FORK-072), Sprint, Ludicrous Sprint, Sprint FOV (FORK-006) |
 | Combat Feedback | Hit Markers, Hit Sounds, Damage Direction, Tracer Strength (FORK-062), Shotgun Tracers and Decorative Pellets (FORK-063) |
 | Enemies | Reinforcements (FORK-081), also on each mission's difficulty page |
 | HUD Additions | Always Crosshair Size, Projectile Arc and Arc Impact Crosshair (FORK-069), Sprint Indicator (FORK-006), Weapon Strip, Weapon Strip Style, Health Display, Objective Alerts, Mission Start Hints (desktop) |
