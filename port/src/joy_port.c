@@ -86,6 +86,8 @@
 #include "port_gun_kick.h"
 #include "port_tracers.h"
 #include "port_reload_speed.h"
+#include "port_ammo_capacity.h"
+#include "port_number_format.h"
 #include "port_noclip.h"
 #include "port_lean.h"
 #include "port_fog.h"
@@ -395,6 +397,8 @@ s32 portJoyPortSetOption(const char *key, const char *value)
     if (portGunKickOptionSet(key, atoi(value))) return 1;
     if (portTracerOptionSet(key, atoi(value))) return 1;
     if (portReloadSpeedOptionSet(key, atoi(value))) return 1;
+    if (portAmmoCapacityOptionSet(key, atoi(value))) return 1; /* FORK-099 */
+    if (portNumberFormatOptionSet(key, atoi(value))) return 1; /* FORK-100 */
     if (portNoclipOptionSet(key, atoi(value))) return 1;
     if (portLeanOptionSet(key, atoi(value))) return 1;
     if (portFogOptionSet(key, atoi(value))) return 1;
@@ -564,6 +568,8 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
     if (portGunKickOptionGet(key, out)) return 1;
     if (portTracerOptionGet(key, out)) return 1;
     if (portReloadSpeedOptionGet(key, out)) return 1;
+    if (portAmmoCapacityOptionGet(key, out)) return 1; /* FORK-099 */
+    if (portNumberFormatOptionGet(key, out)) return 1; /* FORK-100 */
     if (portNoclipOptionGet(key, out)) return 1;
     if (portLeanOptionGet(key, out)) return 1;
     if (portFogOptionGet(key, out)) return 1;
@@ -619,6 +625,8 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
     if (portGunKickOptionSet(key, v)) return 1;
     if (portTracerOptionSet(key, v)) return 1;
     if (portReloadSpeedOptionSet(key, v)) return 1;
+    if (portAmmoCapacityOptionSet(key, v)) return 1; /* FORK-099 */
+    if (portNumberFormatOptionSet(key, v)) return 1; /* FORK-100 */
     if (portNoclipOptionSet(key, v)) return 1;
     if (portLeanOptionSet(key, v)) return 1;
     if (portFogOptionSet(key, v)) return 1;

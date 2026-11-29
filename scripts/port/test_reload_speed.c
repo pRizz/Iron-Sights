@@ -60,3 +60,5 @@ static void testReloadSpeed(void)
     assert(portJoyPortOptionGet("reload_speed", &setting) && setting == PORT_RELOAD_SPEED_DEFAULT);
     ramromFlag = savedRamrom;
 }
+#include "test_ammo_capacity.c" /* FORK-099 */
+#include "test_number_format.c" /* FORK-100 */

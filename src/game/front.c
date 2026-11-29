@@ -4859,6 +4859,7 @@ static const struct PortSheetRow port_sheet_rows_is_aim[] = {
     { SHROW_OPT, "hip_arms" },                /* FORK-075: long-gun arms at the hip */
     { SHROW_OPT, "ads_spread" }, { SHROW_OPT, "ads_recoil" }, { SHROW_OPT, "weapon_kick" },
     { SHROW_OPT, "reload_speed" },            /* FORK-071 */
+    { SHROW_OPT, "ammo_capacity" },           /* FORK-099: how much ammo you carry */
     { SHROW_OPT, "leaning" },                 /* FORK-073: Lean Left / Right controls */
     { SHROW_OPT, "lean_tilt" },               /* FORK-073: camera roll with the lean */
     { SHROW_OPT, "allow_noclip" },            /* FORK-072: the Noclip bind flies */
@@ -4891,6 +4892,7 @@ static const struct PortSheetRow port_sheet_rows_is_hud[] = {
     { SHROW_OPT, "sprint_indicator" },        /* FORK-006: chevrons while sprinting */
     { SHROW_OPT, "weapon_hud" }, { SHROW_OPT, "weapon_hud_icons" },
     { SHROW_OPT, "always_health" },
+    { SHROW_OPT, "number_format" },           /* FORK-100: the ammo counters' digit groups */
     { SHROW_OPT, "objective_notifications" },
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     { SHROW_OPT, "mission_hints" },

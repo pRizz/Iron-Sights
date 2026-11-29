@@ -36,6 +36,7 @@
 #include "gfx_pc.h"
 #include "open_fonts.h" /* FORK-050: open-font MSDF glyphs */
 #include "enhanced_fonts.h" /* FORK-052: player-installed Enhanced font masks */
+#include "hd_glyphs.h"      /* FORK-100: fork-drawn HD glyph masks */
 #include "gfx_shiny.h" /* FORK-058: Richer Reflections, Gun Glint */
 #include "gfx_cc.h"
 #include "gfx_window_manager_api.h"
@@ -629,6 +630,24 @@ bool gfx_ge_dec_window = false;
 #include "gfx_seam_grow.h"
 #include <unordered_map>
 static bool s_GeRoomSeams = false;
+/* FORK-101: Near Depth. While tag 0x69 is on (port_near_depth.c: Dam's
+ * under-the-truck intro shot), each emitted vertex's clip z becomes
+ * s z + (1 - s) w. That is affine in clip space, so it interpolates as
+ * before; it keeps z > w exactly where it was (the far clip and its discard
+ * hold), maps the near plane to depth 1 - 2s instead of -1, and so leaves
+ * room in front of the near plane: surfaces closer than it keep their order
+ * instead of all clamping to depth 0 under GL_DEPTH_CLAMP. Per-pixel fog,
+ * which reads z / w, has its multiplier and offset adjusted to match. */
+static float s_GeNearDepth = 1.0f;
+static float gfx_near_depth_scale(void) {
+    static float scale = -1.0f; /* GE_NEAR_DEPTH, 0.05 to 1; 1 = off */
+    if (scale < 0.0f) {
+        const char* e = getenv("GE_NEAR_DEPTH");
+        scale = e != NULL ? (float) atof(e) : 0.2f;
+        if (!(scale >= 0.05f) || scale > 1.0f) scale = 0.2f;
+    }
+    return scale;
+}
 /* Each room's edges, learned on its first draw: how many of its opaque
  * triangles have each edge (gfx_seam_edge_key). Only an edge one triangle has
  * grows, so the copy never overhangs a box's shared corner edges. Rooms are
@@ -2676,6 +2695,14 @@ static void import_texture_i4(int tile, const LoadedTexture& loaded_texture, boo
     // DumpTexture(loaded_texture.otr_path, rgba32_buf, width, height);
 }
 
+/* The 8x mask an I8 glyph draws as: an installed Enhanced mask when Fonts is
+ * Enhanced (FORK-052), or a fork-drawn HD glyph when Fonts is Enhanced or Iron
+ * Sights (FORK-100, hd_glyphs.h). */
+static bool ge_glyph_mask(const uint8_t *addr, enhanced_fonts::Drawn &glyph) {
+    if (gfx_enhanced_fonts && enhanced_fonts::find(addr, glyph)) return true;
+    return (gfx_enhanced_fonts || gfx_sharp_fonts) && hd_glyphs::find(addr, glyph);
+}
+
 static void import_texture_i8(int tile, const LoadedTexture& loaded_texture, bool importReplacement) {
     const RawTexMetadata* metadata = &loaded_texture.raw_tex_metadata;
     const uint8_t* addr = loaded_texture.addr;
@@ -2695,10 +2722,10 @@ static void import_texture_i8(int tile, const LoadedTexture& loaded_texture, boo
         }
     }
 
-    if (s_GeTextGlyphs && gfx_enhanced_fonts) { /* FORK-052: an Enhanced font's 8x mask */
+    if (s_GeTextGlyphs && (gfx_enhanced_fonts || gfx_sharp_fonts)) { /* FORK-052, FORK-100: an 8x glyph mask */
         enhanced_fonts::Drawn glyph{};
         static std::vector<uint8_t> mask;
-        if (enhanced_fonts::find(addr, glyph) && rdp.texture_tile[tile].line_size_bytes == uint32_t(glyph.stride)
+        if (ge_glyph_mask(addr, glyph) && rdp.texture_tile[tile].line_size_bytes == uint32_t(glyph.stride)
             && size_bytes == uint32_t(glyph.stride * glyph.height)) {
             enhanced_fonts::rgba(*glyph.mask, mask);
             gfx_rapi->upload_texture(mask.data(), glyph.mask->width, glyph.mask->height);
@@ -3405,10 +3432,10 @@ static void import_texture(int i, int tile, bool importReplacement) {
                                              ? open_fonts::find(orig_addr) : nullptr;
         key.msdf_glyph = glyph != nullptr && open_fonts::usable(*glyph);
     }
-    { /* FORK-052: an Enhanced font mask is a different image from its ROM bitmap */
+    { /* FORK-052, FORK-100: an 8x glyph mask is a different image from its ROM bitmap */
         enhanced_fonts::Drawn glyph{};
-        key.enhanced_glyph = s_GeTextGlyphs && gfx_enhanced_fonts && fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b
-                             && enhanced_fonts::find(orig_addr, glyph);
+        key.enhanced_glyph = s_GeTextGlyphs && fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b
+                             && ge_glyph_mask(orig_addr, glyph);
     }
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     /* FORK-053: the HD pack's art for a tagged HUD ammo icon is a different image */
@@ -5232,8 +5259,12 @@ ndcprobe_done:;
         fog_rgb[1] = ge_b2f[rdp.fog_color.g];
         fog_rgb[2] = ge_b2f[rdp.fog_color.b];
     }
-    const float pixfog_mul = (float)rsp.fog_mul;
-    const float pixfog_ofs = (float)rsp.fog_offset;
+    /* FORK-101: under Near Depth the shader sees z' / w = s (z / w) + (1 - s);
+     * the fog it computes from that stays the same with these */
+    const float near_s = s_GeNearDepth;
+    const float pixfog_mul = near_s < 1.0f ? (float)rsp.fog_mul / near_s : (float)rsp.fog_mul;
+    const float pixfog_ofs = near_s < 1.0f ? (float)rsp.fog_offset - (float)rsp.fog_mul * (1.0f - near_s) / near_s
+                                           : (float)rsp.fog_offset;
     float gray[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (use_grayscale) {
         gray[0] = ge_b2f[rdp.grayscale_color.r];
@@ -5453,6 +5484,9 @@ ndcprobe_done:;
         float z = v_arr[i]->z, w = v_arr[i]->w;
         if (dec_pull && w > 4.0f * ge_dec_pull) {
             z += dec_pull_b * ge_dec_pull / (w - ge_dec_pull);
+        }
+        if (near_s < 1.0f) { /* FORK-101: Near Depth */
+            z = near_s * z + (1.0f - near_s) * w;
         }
         if (clip_parameters.z_is_from_0_to_1) {
             z = (z + w) / 2.0f;
@@ -5781,6 +5815,9 @@ ndcprobe_done:;
         for (int i = 0; i < seam_n; i++) {
             float* v = seam_poly + i * seam_stride;
             v[2] = gfx_seam_push_depth(v[2], v[3], seam_alpha, seam_back_w);
+            if (near_s < 1.0f) { /* FORK-101: as the triangle's own corners */
+                v[2] = near_s * v[2] + (1.0f - near_s) * v[3];
+            }
             if (clip_parameters.z_is_from_0_to_1) {
                 v[2] = (v[2] + v[3]) / 2.0f;
             }
@@ -7120,10 +7157,10 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
      * Grow only the quad and its UV span; the game's pen positions and
      * measurements stay the ROM's. */
     bool enhanced_rect = false;
-    if (s_GeTextGlyphs && gfx_enhanced_fonts && !s_RectMsdf && rdp.texture_tile[tile].fmt == G_IM_FMT_I
+    if (s_GeTextGlyphs && (gfx_enhanced_fonts || gfx_sharp_fonts) && !s_RectMsdf && rdp.texture_tile[tile].fmt == G_IM_FMT_I
         && rdp.texture_tile[tile].siz == G_IM_SIZ_8b) {
         enhanced_fonts::Drawn glyph{};
-        if (enhanced_fonts::find(rdp.loaded_texture[rdp.texture_tile[tile].tmem].addr, glyph)) {
+        if (ge_glyph_mask(rdp.loaded_texture[rdp.texture_tile[tile].tmem].addr, glyph)) {
             enhanced_rect = true;
             int32_t &edge = flip ? lry : lrx;
             const int32_t start = flip ? uly : ulx;
@@ -8475,6 +8512,10 @@ static void gfx_run_dl(Gfx* cmd) {
                     } else if (!s_GeRoomSeams && room.state == 1) {
                         room.state = 2;
                     }
+                } else if ((cmd->words.w1 >> 24) == 0x69u) {
+                    /* FORK-101: Near Depth on / off for this world view (port_near_depth.c);
+                     * it only changes the floats later triangles emit, so nothing to flush */
+                    s_GeNearDepth = (cmd->words.w1 & 1u) != 0 ? gfx_near_depth_scale() : 1.0f;
                 } else if ((cmd->words.w1 >> 24) == 0x63u) {
                     /* FORK-066: glass span, kind or 0 (port_glass.c) */
                     gfx_flush(); /* draws before the tag belong outside the span */
@@ -8598,8 +8639,12 @@ static void gfx_run_dl(Gfx* cmd) {
                         roc_next_kind = 0;
                     }
                     if (subGFX != nullptr) {
-                        RocRoom* rr = (gfx_room_cache != 0 && roc_capturing == nullptr && roc_walk == nullptr) ? roc_find(subGFX) : nullptr;
-                        if (rr == nullptr && gfx_room_cache == 2 && roc_capturing == nullptr && roc_walk == nullptr) {
+                        /* FORK-101: under Near Depth every list runs on the interpreter: a
+                         * retained draw computes its own depth and would not be compressed,
+                         * and a capture must not record compressed corners */
+                        const bool roc_ok = s_GeNearDepth >= 1.0f;
+                        RocRoom* rr = (gfx_room_cache != 0 && roc_ok && roc_capturing == nullptr && roc_walk == nullptr) ? roc_find(subGFX) : nullptr;
+                        if (rr == nullptr && gfx_room_cache == 2 && roc_ok && roc_capturing == nullptr && roc_walk == nullptr) {
                             rr = roc_part_find(subGFX, (const void*)segmentPointers[4]); /* SPSEGMENT_MODEL_VTX */
                             if (rr == nullptr) {
                                 rr = roc_part_find(subGFX, (const void*)segmentPointers[5]); /* SPSEGMENT_MODEL_COL1: gun-DL nodes (model.c modelRenderNodeGundl) */
@@ -8939,6 +8984,7 @@ static void gfx_run_dl(Gfx* cmd) {
                  * and paint over the weapon. */
                 gfx_dxlu_draw();
                 dxlu_closed = true;
+                s_GeNearDepth = 1.0f; /* FORK-101: the gun, hands and HUD keep their depth */
                 break;
             case G_RDPPIPESYNC:
             case G_RDPFULLSYNC:
@@ -9052,6 +9098,7 @@ extern "C" void gfx_start_frame(void) {
     ge_stat_free_ids = (uint32_t) gfx_texture_cache.free_texture_ids.q.size();
     s_GeViewmodel = false;
     s_GeRoomSeams = false; /* FORK-086 */
+    s_GeNearDepth = 1.0f; /* FORK-101 */
     s_GeViewmodelLight[0] = s_GeViewmodelLight[1] = s_GeViewmodelLight[2] = 1.0f; /* FORK-082 */
     s_GeShinyItem = 0;
     s_GeGlint = s_GeGlintBlock = false;

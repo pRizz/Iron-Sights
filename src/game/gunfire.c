@@ -52,6 +52,8 @@
 #include "port_tracers.h"
 #include "port_hitmap.h"
 #include "port_reload_speed.h"
+#include "port_ammo_capacity.h"
+#include "port_number_format.h"
 #include "port_mission_clock.h"
 #include "boss.h"
 #include "port_weapon_export.h"
@@ -6524,6 +6526,12 @@ extern u32 g_DefaultCasingModelRenderData[];
 #define AMMO_RELATED_MAX 30
 extern AmmoStats ammo_related[AMMO_RELATED_MAX];
 extern const char g_GunHudIntegerFormat[];
+#ifndef TARGET_N64
+/* An ammo counter's reserve: the infinity sign under Infinite Ammo (FORK-100). */
+#define PORT_HUD_RESERVE(reserve) portHudReserveCount(reserve)
+#else
+#define PORT_HUD_RESERVE(reserve) (reserve)
+#endif
 extern const char aSD[];
 extern const char g_GunDeathCountFormat[];
 extern const char aSD_0[];
@@ -7103,7 +7111,11 @@ void give_cur_player_ammo(s32 ammo_type, s32 ammo_amount) {
         return;
     }
 
+#ifndef TARGET_N64
+    max_ammo = portAmmoCapacityMax(ammo_type, ammo_related[ammo_type].MaxAmmo); /* Ammo Capacity (FORK-099) */
+#else
     max_ammo = ammo_related[ammo_type].MaxAmmo;
+#endif
     if (max_ammo < ammo_amount)
     {
         g_CurrentPlayer->ammoheldarr[ammo_type] = max_ammo;
@@ -7139,7 +7151,11 @@ s32 currentPlayerGetAmmoCount(AMMOTYPE ammotype) {
 
 s32 get_max_ammo_for_type(s32 arg0)
 {
+#ifndef TARGET_N64
+    return portAmmoCapacityMax(arg0, ammo_related[arg0].MaxAmmo); /* Ammo Capacity (FORK-099) */
+#else
     return ammo_related[arg0].MaxAmmo;
+#endif
 }
 
 
@@ -7151,7 +7167,11 @@ void set_max_ammo_for_cur_player(void)
 
     for (ammo_type = 0; ammo_type < AMMO_RELATED_MAX; ammo_type++)
     {
+#ifndef TARGET_N64
+        give_cur_player_ammo(ammo_type, get_max_ammo_for_type(ammo_type)); /* the same cap (FORK-099) */
+#else
         give_cur_player_ammo(ammo_type, ammo_related[ammo_type].MaxAmmo);
+#endif
     }
 }
 
@@ -7205,7 +7225,11 @@ void add_ammo_to_weapon(ITEM_IDS weapon, s32 ammo) {
 
 s32 get_max_ammo_for_weapon(enum ITEM_IDS weapon)
 {
+#ifndef TARGET_N64
+    return get_max_ammo_for_type(get_ptr_item_statistics(weapon)->AmmoType); /* the same cap (FORK-099) */
+#else
     return ammo_related[get_ptr_item_statistics(weapon)->AmmoType].MaxAmmo;
+#endif
 }
 
 
@@ -7347,8 +7371,19 @@ Gfx *gunDrawHudString(Gfx *gdl, s8 *text, s32 x, s32 halign, s32 y, s32 valign, 
  */
 Gfx *gunDrawHudInteger(Gfx *gdl, s32 value, s32 x, s32 halign, s32 y, s32 valign, bool outline)
 {
+#ifndef TARGET_N64
+    /* Number Format (FORK-100): grouped in the player's style, "7k+" above
+     * 7,000 and the infinity sign for an Infinite Ammo reserve
+     * (portHudReserveCount); the trailing newline is upstream's format's. */
+    char buffer[PORT_HUD_COUNT_TEXT_MAX + 1];
+    const size_t len = portHudCountText(buffer, sizeof(buffer) - 1, value);
+
+    buffer[len] = '\n';
+    buffer[len + 1] = '\0';
+#else
     char buffer[12];
     sprintf(buffer, g_GunHudIntegerFormat, value);
+#endif
     return gunDrawHudString(gdl, buffer, x, halign, y, valign, outline);
 }
 
@@ -7594,7 +7629,7 @@ Gfx *generate_ammo_total_microcode(Gfx *gdl)
 
                     if (reserveammo > 0 || bondwalkItemCheckBitflags(weapon_right, WEAPONSTATBITFLAG_NO_CLIP_RELOADS))
                     {
-                        gdl = gunDrawHudInteger(gdl, reserveammo, (((viGetViewLeft() + viGetViewWidth()) - rightx) + ((textwidth_r + 1) / 2)) + 3, 1,
+                        gdl = gunDrawHudInteger(gdl, PORT_HUD_RESERVE(reserveammo), (((viGetViewLeft() + viGetViewWidth()) - rightx) + ((textwidth_r + 1) / 2)) + 3, 1,
 #if defined(VERSION_EU)
                             (viGetViewTop() + viGetViewHeight()) - 28, 2, 1);
 #else
@@ -7684,7 +7719,7 @@ Gfx *generate_ammo_total_microcode(Gfx *gdl)
 
                     if (reserveammo > 0 || bondwalkItemCheckBitflags(weapon_left, WEAPONSTATBITFLAG_NO_CLIP_RELOADS))
                     {
-                        gdl = gunDrawHudInteger(gdl, reserveammo, ((viGetViewLeft() + leftx) - ((textwidth_l + 1) / 2)) - 4, 0,
+                        gdl = gunDrawHudInteger(gdl, PORT_HUD_RESERVE(reserveammo), ((viGetViewLeft() + leftx) - ((textwidth_l + 1) / 2)) - 4, 0,
 #if defined(VERSION_EU)
                             (viGetViewTop() + viGetViewHeight()) - 28, 2, 1);
 #else
@@ -7856,9 +7891,9 @@ Gfx *gunDrawWatchAmmoDisplay(Gfx *gdl)
             {
                 // Draw the reserve ammo count.
 #if defined(VERSION_EU)
-                gdl = gunDrawHudInteger(gdl, reserveammo, 203 + ((textwidth + 1) / 2), 1, 205, 2, 0);
+                gdl = gunDrawHudInteger(gdl, PORT_HUD_RESERVE(reserveammo), 203 + ((textwidth + 1) / 2), 1, 205, 2, 0);
 #else
-                gdl = gunDrawHudInteger(gdl, reserveammo, 203 + ((textwidth + 1) / 2), 1, 177, 2, 0);
+                gdl = gunDrawHudInteger(gdl, PORT_HUD_RESERVE(reserveammo), 203 + ((textwidth + 1) / 2), 1, 177, 2, 0);
 #endif
             }
 

@@ -127,6 +127,12 @@ __attribute__((weak)) void portEnhancedFontsGlyph(int font, int ch, const unsign
     (void) font; (void) ch; (void) pixels; (void) width; (void) height; (void) baseline; (void) kerningindex; (void) kerning;
 }
 
+/* hd_glyphs.cpp (renderer builds only): a fork-drawn glyph's HD mask (FORK-100) */
+__attribute__((weak)) void portHdGlyphRegister(const unsigned char *pixels, int width, int height, const unsigned char *hd)
+{
+    (void) pixels; (void) width; (void) height; (void) hd;
+}
+
 /* enhanced_fonts_download.cpp (renderer builds only): the Enhanced fonts' download (FORK-052) */
 __attribute__((weak)) int portEnhancedFontsState(void) { return 5; /* PORT_EFONTS_UNSUPPORTED */ }
 __attribute__((weak)) void portEnhancedFontsProgress(int *done, int *total) { if (done) *done = 0; if (total) *total = 0; }

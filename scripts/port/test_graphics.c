@@ -121,9 +121,19 @@ static void testGraphicsHotkeys(void)
     portGraphicsHotkey(PORT_GFX_KEY_COMPARE);
     assert(g_PortGraphicsRender.compare == 0 && noclipPopups == 8);
 
-    /* HDR Output's state from the renderer: reported once when it cannot run */
+    /* HDR Output's state from the renderer. These are the harness's first
+     * ticks, so they stand for a launch with HDR Output saved on: that first
+     * verdict goes only to the log, never on screen. */
     portGraphicsHotkey(PORT_GFX_KEY_HDR_OUTPUT);
     g_PortGraphicsRender.hdr_state = PORT_HDR_SDR_DISPLAY;
+    noclipPopups = 0;
+    portGraphicsTick();
+    portGraphicsTick();
+    assert(noclipPopups == 0);
+    /* Turned on later (the menu or F2), it is reported once when it cannot run. */
+    portGraphicsHotkey(PORT_GFX_KEY_HDR_OUTPUT);
+    portGraphicsTick();
+    portGraphicsHotkey(PORT_GFX_KEY_HDR_OUTPUT);
     noclipPopups = 0;
     portGraphicsTick();
     portGraphicsTick();

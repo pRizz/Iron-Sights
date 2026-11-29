@@ -166,6 +166,12 @@ static const char *const sSprintFovText[] = { "Off\n", "Normal\n", "Wider\n", "C
 /* Reload Speed (FORK-071): a multiplier, 0 = Instant (port_reload_speed.h) */
 static const s32 sReloadSpeedVals[] = { 1, 2, 3, 5, 10, 0 };
 static const char *const sReloadSpeedText[] = { "Original\n", "2x\n", "3x\n", "5x\n", "10x\n", "Instant\n" };
+/* Ammo Capacity (FORK-099): a multiplier of every weapon ammo cap, 0 = Unlimited (port_ammo_capacity.h) */
+static const s32 sAmmoCapacityVals[] = { 1, 2, 5, 0 };
+static const char *const sAmmoCapacityText[] = { "Original\n", "2x\n", "5x\n", "Unlimited\n" };
+/* Number Format (FORK-100): the ammo counters' digit groups (port_number_format.h) */
+static const s32 sNumberFormatVals[] = { 0, 1, 2, 3, 4, 5 };
+static const char *const sNumberFormatText[] = { "System\n", "1,000\n", "1.000\n", "1 000\n", "1'000\n", "1000\n" };
 /* Noclip View Distance (FORK-072): the far multiplier while flying (port_noclip.h) */
 static const s32 sNoclipViewVals[] = { 1, 4, 10 };
 static const char *const sNoclipViewText[] = { "Normal\n", "Far\n", "Maximum\n" };
@@ -425,6 +431,8 @@ static const struct PortOpt sOpts[] = {
     INTR  ("ads_recoil",         "[display]", "ADS Recoil\n",         PORTOPT_CAT_GAMEPLAY, 0, 100, 10, "%"),
     ENUMR ("weapon_kick",        "[display]", "Weapon Kick\n",        PORTOPT_CAT_GAMEPLAY, sWeaponKickVals, sWeaponKickText, NULL), /* FORK-061 */
     ENUMR ("reload_speed",       "[display]", "Reload Speed\n",       PORTOPT_CAT_GAMEPLAY, sReloadSpeedVals, sReloadSpeedText, NULL), /* FORK-071 */
+    ENUMR ("ammo_capacity",      "[display]", "Ammo Capacity\n",      PORTOPT_CAT_GAMEPLAY, sAmmoCapacityVals, sAmmoCapacityText, NULL), /* FORK-099 */
+    ENUMR ("number_format",      "[display]", "Number Format\n",      PORTOPT_CAT_GAMEPLAY, sNumberFormatVals, sNumberFormatText, NULL), /* FORK-100 */
     TOGGLE("leaning",            "[display]", "Leaning\n",            PORTOPT_CAT_GAMEPLAY), /* FORK-073 */
     ENUMR ("lean_tilt",          "[display]", "Lean Tilt\n",          PORTOPT_CAT_GAMEPLAY, sLeanTiltVals, sLeanTiltText, NULL), /* FORK-073 */
     TOGGLE("allow_noclip",       "[display]", "Allow Noclip\n",       PORTOPT_CAT_GAMEPLAY), /* FORK-072 */

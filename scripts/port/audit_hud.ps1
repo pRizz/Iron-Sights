@@ -27,6 +27,12 @@ param(
     [string]$TexturePack = '',
     [switch]$Chop,
     [ValidateRange(0,1023)][int]$BestSeconds = 0,
+    # FORK-100: this many rounds in the audited gun's reserve, without the guns cheat's Infinite
+    # Ammo (so the counter shows the number, not the infinity sign); 0 keeps the guns cheat.
+    [ValidateRange(0,10000000)][int]$Ammo = 0,
+    # FORK-099 / FORK-100: midas.ini ammo_capacity and number_format (-1 leaves them at their defaults).
+    [ValidateRange(-1,10)][int]$AmmoCapacity = -1,
+    [ValidateRange(-1,5)][int]$NumberFormat = -1,
     [string]$Stage = 'dam',
     [ValidateRange(0,3)][int]$Difficulty = 0,
     [ValidateSet(1,2,4)][int]$Players = 1
@@ -52,6 +58,8 @@ if ($SharpFonts) { $ini = @('[display]', 'font_style=2') + $ini }
 if ($FontStyle -eq 'LegacySharpFonts') { $ini = @('[display]', 'sharp_fonts=1') + $ini }
 elseif ($FontStyle) { $ini = @('[display]', "font_style=$(@{Original=0; Enhanced=1; IronSights=2}[$FontStyle])") + $ini }
 $ini = @('[display]', "texture_pack=$(if ($TexturePack) { 1 } else { 0 })") + $ini
+if ($AmmoCapacity -ge 0) { $ini = @('[display]', "ammo_capacity=$AmmoCapacity") + $ini }
+if ($NumberFormat -ge 0) { $ini = @('[display]', "number_format=$NumberFormat") + $ini }
 if ($Disabled) { $ini = @('[display]', 'hit_markers=0', 'damage_indicators=0', 'objective_notifications=0', 'weapon_hud=0', 'always_health=0') + $ini }
 Set-Content -LiteralPath (Join-Path $dir 'midas.ini') -Value $ini
 if ($FontPack) {
@@ -85,6 +93,7 @@ if ($Chop) {
     $auditEnv.GE_FRAMES = '700'
 }
 if ($BestSeconds) { $auditEnv.GE_HUD_AUDIT_BEST = [string]$BestSeconds }
+if ($Ammo) { $auditEnv.GE_HUD_AUDIT_AMMO = [string]$Ammo; $auditEnv.GE_CHEATS = 'invuln,invis' }
 # Fresh intro-skip taps stop before live play, so they cannot cycle weapons.
 if (!$Menu -and $Players -eq 1) {
     Set-Content -LiteralPath (Join-Path $dir 'input.txt') -Value @('P 0 0 0 0',

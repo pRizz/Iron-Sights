@@ -30,6 +30,353 @@ new areas. Status describes implementation state, not Git publication state.
 
 ## Inventory
 
+### FORK-101 — Near Depth: Dam's under-the-truck intro keeps the truck whole
+
+**Status:** implemented on 2026-11-28 at the owner's request, after the owner
+reviewed before and after videos of the shot and approved the after. Windows
+only was run; the change is in the shared renderer, so the other builds
+compile it, but none was run locally.
+
+**Inherited behaviour:** one of Dam's six intro cameras (the first in
+`assets/obseg/setup/UsetupdamZ.c`'s `intro` list; `GE_SEED=3` picks it) sits
+on the ground under the truck, pitched about 26 degrees up, as the truck
+drives over. The world's projection has its near plane at 10 units, and the
+renderer draws with `GL_DEPTH_CLAMP` (`gfx_opengl.cpp`), so nothing is
+clipped at the near plane: every fragment closer than it clamps to depth 0
+and they all tie. Whatever draws later wins, so the rear wheel at the
+screen's left edge and the front wheel as it passes over the camera vanish
+behind the chassis and the rock, along a line that sweeps across the truck.
+Stock 1.0.2b shows the same. The cut along the chassis's lower edge at the
+end of the shot is the rock outcrop in front of the truck, which is real
+level geometry: a scratch build that moved the near plane changed it at no
+setting.
+
+**Now:** for that one shot the renderer compresses depth so surfaces closer
+than the near plane keep their order:
+
+- `port/src/port_near_depth.c` (`port/include/port_near_depth.h`) emits
+  G_NOOP tag `0x69` at the start of each world view, from one line in
+  `bgLevelRender` (`src/game/bg.c`) after its `0x46` marker. Bit 0 is set
+  only while the camera is in intro mode on Dam and the chosen intro camera
+  (`ptr_random06cam_entry`, its setup index counted through `prev`) is index
+  0. It also logs `ge: intro camera N of M (stage S)` once per chosen camera.
+- `port/fast3d/gfx_pc.cpp`: while the tag is on, each emitted vertex's clip z
+  becomes `s z + (1 - s) w` before the 0..1 remap, in `gfx_sp_tri1` and on
+  Room Seams' backing copy (FORK-086, off by default). That is affine in clip
+  space, so it interpolates exactly. It leaves `z > w` where it was, so the
+  far clip and its discard hold, and maps the near plane to depth `1 - 2s`
+  instead of -1, which leaves room in front of it. Per-pixel fog reads
+  `z / w`, so its multiplier and offset become `mul / s` and
+  `ofs - mul (1 - s) / s`, which gives the same fog. The tag is cleared at
+  each frame start and after the world's deferred translucent draw
+  (`G_DXLU_WORLDEND_EXT`), so the gun, hands and HUD keep their depth.
+- While it is on, the room cache (`room_cache` 1 or 2) neither replays nor
+  captures a list: its retained draws compute their own depth, which would
+  not be compressed, and a capture must not record compressed corners. Every
+  list of that shot runs on the interpreter.
+- `GE_NEAR_DEPTH=<s>` sets the compression, from 0.05 to 1 (default 0.2); 1
+  turns it off. It is listed in `port_console_env.h`; there is no menu
+  setting, since it changes one cutscene.
+
+Every other intro camera, cutscene, stage and frame draws as before. Any
+other shot from inside the near plane keeps the inherited ties; widening the
+gate is a one-line change in `port_near_depth.c`, once a shot is found that
+needs it.
+
+**Validation:** captures of the intro with `GE_SEED=3`, `GE_FIXEDTICK=1` and
+`GE_SHOT=1` at 1280x720 with the owner's `midas.ini`, before
+(`GE_NEAR_DEPTH=1`) and after (default), from one executable. Frames 11 to
+263, before the truck arrives, are identical pixel for pixel, so the fog
+adjustment changes nothing. From 264 to about 550 the wheels draw whole
+(frames 310 and 440 to 464 show it best). After 560 the two differ only by
+noise, a mean difference of 0.077 at most. The same shot with `room_cache=2`
+against `room_cache=0` (both after) differs by a mean of 0.098 at most, with
+0.1 percent of pixels off by more than 24. The videos and frames are
+ROM-derived and stayed local.
+
+**Render performance:** the change adds a tag to every world view, one
+untaken branch per emitted vertex and a flag on the room cache's lookup.
+`bench.py run --smoke` on 2026-11-28 (the same laptop as FORK-100, visible
+window, no game running) compared `stock.py` builds of `c2070ac7` (before)
+and of this change (after). Default preset: Cradle 567 → 549 fps (render
+1.22 → 1.29 ms), Dam 904 → 894 fps (0.63 → 0.66 ms), four-player Temple
+654 → 641 fps (1.18 → 1.21 ms). Matched preset: Cradle 803 → 797 fps
+(1.09 → 1.11 ms), Dam 1281 → 1274 fps (0.59 → 0.60 ms), Temple 871 → 862
+fps (1.11 → 1.12 ms). Run-to-run ranges were 1 to 8%. The after build ran
+second in every pair, so default Cradle, the largest gap, was run again with
+the order swapped: after 565 fps, before 555 fps (render 1.25 against 1.22
+ms, range 4% each). The gap follows the order, not the build. One profiled
+run of each (matched Cradle, `GE_PROFILE`, `bench_profile.py`): every
+inclusive difference is within ±0.04 ms, mostly lower in the after run;
+`gfx_sp_tri1` went from 0.752 to 0.737 ms a frame, and `portNearDepthTag`
+does not appear. The browser runner was not run (no local browser build).
+
+`gfx_pc.cpp` is a strict hand-gallery input: the gallery was regenerated
+with this build, with no changed image cells (the tag is never on in the
+gallery's scenes). The LP64 comparison runs were not repeated. The digest
+hashes renderer calls, not the G_NOOP tag, and the tag is on only in a Dam
+intro on camera 0, which both widths change alike. No Dam line in
+`lp64_equiv_expected.txt` carries a hash pin.
+
+`late_load_audit.py` was not run: the change loads nothing and adds no
+texture, shader, pass, file read or GL object.
+
+### FORK-100 — Number Format: grouped ammo counters, 7k+ and the Infinite Ammo sign
+
+**Status:** implemented on 2026-11-28 at the owner's request, together with
+Ammo Capacity (FORK-099), and built for Windows into the main
+`build_win/IronSights.exe`. The owner's first play-test found the infinity
+sign fine with the Original fonts but pixelated under Enhanced, which the HD
+sign below fixes; the owner approved the HD build after a second play-test
+the same day. Linux, Steam Deck, macOS and browser builds not run locally.
+
+Inherited behaviour: the HUD and watch ammo counters print the magazine and
+reserve with `"%d\n"` (`gunDrawHudInteger`, `gunfire.c`), so 4000 reads
+`4000`; the original caps never pass 800, so no counter was longer than three
+digits. The Infinite Ammo cheat refills the reserve to its cap every frame
+(`lv.c`) and the counter shows that number.
+
+**Gameplay > Iron Sights > HUD Additions > Number Format**
+(`[display] number_format`, default 0 = System) offers System, 1,000, 1.000,
+1 000, 1'000 and 1000:
+
+- **System** reads the operating system's region once, while the fonts load
+  (`load_font_tables`, so never during play), through
+  `port/src/port_number_locale.c`: Windows' user locale
+  (`GetLocaleInfoEx`, `LOCALE_STHOUSAND` and `LOCALE_SGROUPING`), the browser's
+  `Intl.NumberFormat` (`formatToParts`), and on Linux, Steam Deck and macOS the
+  POSIX locale named by `LC_ALL`, `LC_NUMERIC` or `LANG` through a private
+  `newlocale` (`nl_langinfo_l` on glibc, `localeconv_l` on macOS). The
+  process's global locale is never changed, since `setlocale` would change how
+  `midas.ini` and the game read decimal points. An unset or C/POSIX locale, or
+  a failed call, gives 1,000. Grouping follows the region, so India reads
+  12,34,56,789. A macOS app opened from the Finder usually has no `LANG` and so
+  gets 1,000; reading `CFLocale` instead is not done (it would need
+  CoreFoundation linked into the macOS build).
+- The ROM fonts have only ASCII (0x21 to 0x7E), so a region's separator is
+  drawn with the nearest glyph: comma, period, apostrophe (also for the Swiss
+  ’), the comma for one the fonts cannot draw (the Arabic ٬ included), and for
+  a space of any width (U+0020, U+00A0, U+202F, U+2009; French, Nordic, Czech)
+  the new thin group space below, since the game's 5-texel space splits the
+  number in two. Regions whose digits are not Latin (Arabic-Indic, Devanagari)
+  keep Latin digits with their separator: the fonts have no others.
+- A counter above 7,000 reads **7k+** (`PORT_HUD_COUNT_LIMIT`), so the
+  longest counter is five characters ("7,000"). "7k+" is the same in every
+  region: the game has English text only, so there is no translation to take
+  a regional abbreviation from.
+- With the Infinite Ammo cheat on (solo, or Unlimited Ammo in multiplayer),
+  the **reserve** shows an infinity sign; the magazine keeps its number,
+  since reloads still happen.
+
+**Extra glyphs** (`port/include/port_text_extra.h`,
+`port/src/port_text_extra.c`): the text renderer draws two bytes the ROM
+fonts have no glyph for, which it drew as a space before (FORK-049's guard
+for unknown bytes):
+
+- 0x7F is an infinity sign in the HUD font (Bank Gothic), a 13 by 5 I8
+  bitmap drawn from scratch by `scripts/port/make_infinity_glyph.py` (a
+  stroked lemniscate of Gerono, supersampled; standard library only; `--check`
+  fails when `port/src/port_text_infinity.inc` is stale). It sits at the
+  font's small-capital height on the digits' baseline and kerns in the digits'
+  class (0). No ROM pixel is in it, as the open assets plan requires. The
+  body font (Zurich Bold) still draws 0x7F as a space.
+- 0x1F is a 2-texel gap in any font: the thin group space.
+- **HD sign (2026-11-28, after the owner's play-test):** the 13 by 5 bitmap
+  looked pixelated beside the Enhanced pack's smooth digits. The open (Iron
+  Sights) and Enhanced registries take only 0x21..0x7E (`open_fonts.cpp`,
+  `enhanced_fonts.cpp`), and the Enhanced pack cannot gain a glyph (the fork
+  never hosts or changes its files), so the generator also draws the sign as
+  an 8x mask over the padded bitmap (128 by 40, at the Enhanced digits'
+  stroke of about 1.375 texels and their peak of 210), and the renderer draws
+  that mask in place of the bitmap whenever Fonts is Enhanced or Iron Sights.
+  `port/fast3d/hd_glyphs.{h,cpp}` holds fork-drawn masks keyed by their
+  ROM-sized pixels (`portHdGlyphRegister`, called by `portTextExtraLoad` from
+  `load_font_tables`; a weak no-op in `libultra_shim.c` for headless builds),
+  and `gfx_pc.cpp`'s `ge_glyph_mask` asks it after the Enhanced registry at
+  the three places that already drew Enhanced masks: the I8 upload, the
+  texture cache key and the quad growth with its half-texel border, so the
+  sign takes exactly the Enhanced masks' path. The Original fonts keep the
+  bitmap. Under Iron Sights the mask stands beside MSDF digits: smooth, but
+  drawn in the ROM glyph's cell rather than placed by the open font's
+  metrics. A true Iron Sights glyph would need the external
+  `iron-sights-assets` title font and a new vendored release
+  (`port/fast3d/open_assets/manifest.json`).
+- **Hooks** (`src/game/textrelated.c`, all inside `#ifndef TARGET_N64`):
+  `textRender`, `textRenderOutlined` and `textMeasure` ask
+  `portTextExtraGlyph` before their space test and draw or measure the sign
+  through the unchanged `textRenderGlyph` / `textRenderGlyphOutlined`, then
+  kern the next glyph as a digit; the thin space moves the pen as the space
+  does, by its own width. `load_font_tables` calls `portNumberFormatInit`.
+  `gunfire.c`'s `gunDrawHudInteger` formats through `portHudCountText`, and
+  the four reserve calls (HUD right and left, watch NTSC and PAL) pass
+  `PORT_HUD_RESERVE(reserveammo)`, which is `portHudReserveCount` (the
+  `PORT_HUD_COUNT_INFINITE` value while `CHEAT_INFINITE_AMMO` is on) and the
+  plain value on N64. The mission timer's single digits, the only other
+  `gunDrawHudInteger` callers, are unchanged.
+
+**Settings plumbing:** `port_options.c` (ENUM after Ammo Capacity),
+`joy_port.c`'s option dispatch, the folder's HUD Additions rows (`front.c`)
+and the watch's (`port_watchpages.c`), help in `port_option_help.c`,
+`tools/midas_ini_help.txt`, the default `midas.ini` writer (`video.c`) and
+README.md. `lp64_equiv_profile.py`'s `all` profile sets `number_format=2`.
+
+**Input:** an ordinary option row, so keyboard, mouse, gamepad and browser
+touch adjust it as they adjust the other HUD Additions rows.
+
+**Load before play:** the region is read while the fonts load. The sign's
+16 by 5 texture uploads on its first draw, like each ROM glyph's: a cheat is
+set before a mission, so that is normally a stage's warm-up frames.
+`late_load_audit.py --stage dam --no-pack --env GE_CHEATS=invuln,invis,guns`
+logged no 16x5 upload during play; the same audit shows the cheat message's
+ROM glyphs uploading during play (8x7, 1 to 9 µs each), inherited behaviour
+that this change does not alter. The HD mask is copied into the renderer's
+registry while the fonts load and uploads (128 by 40, no decoding) on its
+first draw like an Enhanced mask; that audit ran before the HD sign existed.
+
+**Sources:** [formatting rules and setting](port/src/port_number_format.c)
+([header](port/include/port_number_format.h)),
+[region probe](port/src/port_number_locale.c)
+([header](port/include/port_number_locale.h)),
+[extra glyphs](port/src/port_text_extra.c)
+([header](port/include/port_text_extra.h)),
+[HD glyph registry](port/fast3d/hd_glyphs.cpp)
+([header](port/fast3d/hd_glyphs.h)),
+[glyph generator](scripts/port/make_infinity_glyph.py); tests
+[test_hd_glyphs.cpp](scripts/port/test_hd_glyphs.cpp) (built by
+`test_enhanced_fonts.sh`),
+[test_number_format.c](scripts/port/test_number_format.c) (included through
+`test_reload_speed.c` by `test_ads.c`) and
+[test_text_extra.c](scripts/port/test_text_extra.c) with
+[its harness](scripts/port/test_text_extra.sh) (run by `test_ads.sh`).
+`audit_hud.ps1` gained `-Ammo N` (the `GE_HUD_AUDIT_AMMO` fixture in
+`port_hud_audit.inl`: N rounds in the audited gun's reserve, without the
+guns cheat), `-AmmoCapacity` and `-NumberFormat`.
+
+**Checks:** in the `goldeneye` image, `test_text_extra.sh` passes at 32 and
+64 bits (the sign's and thin space's measured widths, the plain and outlined
+pens moving exactly as measured, the HUD font loading the sign's bitmap and
+the body font not, and `portTextExtraLoad` handing the renderer the HD mask
+keyed by those pixels). `test_enhanced_fonts.sh` passes with
+`test_hd_glyphs.cpp` (registration by address, the 128 by 40 mask and its
+ink width, the Enhanced quad growth leaving the sign's extent, refused empty
+input). `test_number_format.c` passes at both widths inside the
+`test_ads.c` binary: separators, every choice, India's grouping, negatives,
+truncation, 7,000 against 7,001, the infinity value, System from a fixture
+region and the C-locale fallback, and the menu choices. `test_ads.sh` passes
+end to end at both widths (with `test_dyn.sh` and `test_text_extra.sh`), after
+the same change fixed `test_graphics.c`'s stale HDR launch expectation
+(FORK-082), which had stopped it at line 130 since `b9137b01`.
+`test_harness_widths.sh`, `test_settings_placement.py`,
+`settings_placement.py` and `bright-builds-check.ts all` pass; the
+`test_lp64_equiv*.py` cases that ran on Windows pass (the others need a POSIX
+shell). The Windows build has no warnings. `audit_hud.ps1` captures at
+960x540 (reviewed, then deleted): Infinite Ammo shows `30 ∞`; 4000 reads
+`4,000`, `4.000` and `4 000` with the thin gap; 7000 reads `7.000`; 9000 reads
+`7k+`; in four-player Temple `7,000` fits player 1's quadrant clear of its
+name label. After the HD sign: Original still draws the bitmap, and
+Enhanced (with the owner's installed pack copied into the audit folder) and
+Iron Sights draw the smooth mask, at 960x540 and, for Enhanced, at 1920x1080,
+where it is as crisp as the pack's digits; `4 000` under Enhanced keeps its
+thin gap. `gfx_pc.cpp` and `hd_glyphs.cpp` are strict hand-gallery inputs:
+the gallery was regenerated with the HD build with no changed image cells,
+and `hand_gallery.py verify` passes.
+
+**Render performance** (the text loops, the counter formatting and
+`gfx_pc.cpp`'s glyph lookups run every frame): `bench.py run --smoke` on
+2026-11-28 (i7-10870H, RTX 3070 Laptop, 1920x1080 visible, quiet machine)
+compared `stock.py` builds of `4716366d` (before) and of this change's own
+commit before it was rebased onto `c3c39fb2`, a macOS-only `video.c` change
+(after), so both carry the same harness hooks. Every change is within the runs' own
+range or in the after build's favour: default preset Cradle 559 → 566 fps
+(render 1.26 → 1.22 ms), Dam 897 → 891 fps (0.65 → 0.64 ms), four-player
+Temple 656 → 667 fps (1.23 → 1.19 ms); matched preset Cradle 799 → 796 fps
+(1.11 → 1.11 ms), Dam 1269 → 1279 fps (0.60 → 0.59 ms), Temple 855 → 860
+fps (1.13 → 1.12 ms); run-to-run ranges 1 to 9%. One profiled run of each
+(matched Cradle, `GE_PROFILE`, `bench_profile.py`): no text, HUD or glyph
+function appears in either profile, and the largest inclusive differences
+are within ±0.13 ms in system DLLs and the renderer, mostly lower in the
+after run. The smoke scenarios do not turn on Infinite Ammo, Enhanced or
+Iron Sights, so the HD mask's draw is not in them; it is one 128 by 40
+texture and one hash lookup per glyph that is not an MSDF glyph. A first
+smoke attempt was discarded: another session rebuilt the shared
+`build_win/IronSights.exe` from its own checkout while the benchmark ran,
+so the after builds were then made with `stock.py` in their own folders.
+
+Not run: the region probe on Linux, macOS and the browser (only the Windows
+probe ran, with this machine's region), the comparison runs of the `all`
+profile, and the browser runner's Render ms (no local browser build).
+
+### FORK-099 — Ammo Capacity: carry more of every weapon's ammo
+
+**Status:** implemented on 2026-11-28 at the owner's request, built for
+Windows into the main `build_win/IronSights.exe` and approved by the owner
+after play-testing it. Linux, Steam Deck, macOS and browser builds not run
+locally.
+
+Inherited behaviour: each ammo type has a cap in `ammo_related[].MaxAmmo`
+(`src/game/gun.c`): 800 9 mm, 400 rifle, 200 magnum, 100 shotgun shells and
+Golden Gun bullets, 12 grenades and grenade rounds, 10 of each mine kind and
+of throwing knives, 3 rockets; gadgets and mission items have their own.
+`give_cur_player_ammo` cuts added ammo to the cap, and a player at the cap
+leaves a gun of that ammo or an ammo box on the floor (`propobj.c`). The Max
+Ammo and Infinite Ammo cheats fill to the cap.
+
+**Gameplay > Iron Sights > Aiming and Movement > Ammo Capacity**
+(`[display] ammo_capacity`, default 1 = Original), right after Reload Speed,
+offers 2x, 5x and Unlimited:
+
+- A multiplier scales every weapon ammo type alike, `AMMO_9MM` through
+  `AMMO_GGUN`, explosives included (at 5x: 4,000 9 mm, 15 rockets, 60
+  grenades, 50 of each mine). Unlimited (midas.ini `ammo_capacity=0`) sets
+  each to 1,000,000 (`PORT_AMMO_CAPACITY_UNLIMITED_MAX`), so pickups are never
+  refused; the HUD shows such counts as 7k+ (FORK-100). midas.ini accepts any
+  whole number from 0 to 10 (the menu snaps an unlisted one to the nearest
+  choice); larger values read as 10 and negative ones as 1.
+- Gadgets and mission items (darts and the later types, the watch laser, the
+  tank's shells) keep their caps, so no objective sees a new count.
+- Demo playback (`get_is_ramrom_flag`) keeps the original caps, since its
+  recorded input expects the pickups the recording made. Multiplayer players
+  share the global setting.
+- Lowering the setting mid-mission keeps ammo already above the new cap
+  until it is used; only pickups are refused.
+- The pickup messages still name the amount picked up, which the setting
+  does not change.
+
+**Hooks** (`gunfire.c`, inside `#ifndef TARGET_N64`, with the N64 build
+keeping the inherited code): `give_cur_player_ammo` and
+`get_max_ammo_for_type` ask `portAmmoCapacityMax(type, MaxAmmo)`;
+`set_max_ammo_for_cur_player` and `get_max_ammo_for_weapon` take
+`get_max_ammo_for_type`, so the pickup checks in `propobj.c` and every cheat
+use the same cap. The option registers through `joy_port.c`'s option
+dispatch, `port_options.c` (ENUM after Reload Speed), the folder's Aiming and
+Movement rows (`front.c`) and the watch's (`port_watchpages.c`), with help in
+`port_option_help.c`, `tools/midas_ini_help.txt`, the default `midas.ini`
+writer (`video.c`) and README.md. `lp64_equiv_profile.py`'s `all` profile
+sets `ammo_capacity=0` (Unlimited, the strongest choice).
+
+**Placement:** the first proposal was a new Iron Sights subsection, Weapons
+and Ammo; Aiming and Movement already holds Reload Speed, the other setting
+about the player's guns, so Ammo Capacity sits beside it in both menus.
+
+**Input:** an ordinary option row, adjusted as Reload Speed is.
+
+**Sources:** [header with the pure rules](port/include/port_ammo_capacity.h),
+[setting and hook](port/src/port_ammo_capacity.c) and the
+[ROM-free test](scripts/port/test_ammo_capacity.c) (included through
+`test_reload_speed.c` by `test_ads.c`).
+
+**Checks:** `test_ammo_capacity.c` passes at 32 and 64 bits inside the
+`test_ads.c` binary: the default and menu entry, midas.ini clamping, each
+multiplier on guns, rockets, grenades, every mine and knives, Unlimited,
+gadgets and the tank unchanged, demos unchanged, and each menu choice;
+`test_ads.sh` passes end to end (FORK-100's checks). The `gunfire.c` change is a strict hand-gallery input: the
+gallery was regenerated with this build with no changed image cells (only its
+input hashes moved), and `hand_gallery.py verify` passes. A gameplay-only
+change needs no benchmark; it shipped with FORK-100's, which covers the
+same builds. Not checked in this work: picking up
+past the original caps, carrying dozens of mines (the level's limit on placed
+objects), the Max Ammo cheat at each setting, and multiplayer.
+
 ### FORK-098 — Mission records: record cards, debrief note and implied-completion times
 
 **Status:** on `main` (2026-11-28; owner approval the same day after a
@@ -7393,7 +7740,9 @@ shows the sky.
   where parts of the truck's underside clipped strangely; captures of the
   intro also showed the cliff tops and the inspection pit's ramps fattened
   against the sky. With `GE_SEAM_GROW=0` the owner saw both artifacts gone
-  (2026-11-28).
+  (2026-11-28). A smaller, separate artifact in that shot, the truck's rear
+  wheel vanishing at the left edge, is inherited (stock 1.0.2b has it) and
+  is fixed by Near Depth (FORK-101).
 - **Backing copy now:** `port_room_seams.c` emits the bracket tag only when
   `GE_SEAM_GROW` is set above 0, so without it the renderer never enters the
   span and the copy, the edge learning and the per-vertex seam positions
@@ -8276,7 +8625,14 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
     monitor leaving HDR mode during play, still show the message. Under
     LP64-006's `--profile all` this also took `HDR Output (unavailable
     here)` off a Linux comparison build's first pictures, so Jungle's `all`
-    picture pins were measured again (FORK-089, 2026-11-28).
+    picture pins were measured again (FORK-089, 2026-11-28). That change left
+    `test_graphics.c` expecting the old behaviour: its first
+    `portGraphicsTick` calls, which run after the HDR hotkey has turned HDR
+    Output on, now count as the launch verdict and stay quiet, so
+    `test_ads.sh` stopped at `noclipPopups == 1` (line 130) at both widths
+    from `b9137b01` on. The test now checks both halves: those first ticks show
+    nothing, and HDR Output turned off and on again on an SDR display shows
+    the note once. `test_ads.sh` passes again at 32 and 64 bits (2026-11-28).
 - **Baked Lighting** (`baked_lighting`, default 1 on Windows, Linux and desktop browsers; **Lighting Strength**
   `baked_lighting_strength`, 25-200%, default 100):
   - **Capture:** `load_bg_file` already loads every room once at stage start

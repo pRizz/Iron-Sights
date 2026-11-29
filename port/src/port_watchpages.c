@@ -165,6 +165,7 @@ static const struct PortWatchRowDef sIsAim[] = {
     { PWROW_OPT,       "ads_recoil",       NULL, 0, 0 },
     { PWROW_OPT,       "weapon_kick",      NULL, 0, 0 },
     { PWROW_OPT,       "reload_speed",     NULL, 0, 0 },
+    { PWROW_OPT,       "ammo_capacity",    NULL, 0, 0 },   /* FORK-099 */
     { PWROW_OPT,       "leaning",          NULL, 0, 0 },
     { PWROW_OPT,       "lean_tilt",        NULL, 0, 0 },
     { PWROW_OPT,       "allow_noclip",     NULL, 0, 0 },
@@ -206,6 +207,7 @@ static const struct PortWatchRowDef sIsHud[] = {
     { PWROW_OPT,       "weapon_hud",       NULL, 0, 0 },
     { PWROW_OPT,       "weapon_hud_icons", NULL, 0, 0 },
     { PWROW_OPT,       "always_health",    NULL, 0, 0 },
+    { PWROW_OPT,       "number_format",    NULL, 0, 0 },   /* FORK-100 */
     { PWROW_OPT,       "objective_notifications", NULL, 0, 0 },
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     { PWROW_OPT,       "mission_hints", NULL, 0, 0 },

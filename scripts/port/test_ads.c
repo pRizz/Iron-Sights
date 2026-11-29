@@ -148,7 +148,7 @@ int main(void)
     testAdsAccuracy();
     testGunKick();
     testTracers();
-    testReloadSpeed(); testNoclip(); testLean(); testFog(); testGraphics(); testDebugPos(); /* FORK-071 to FORK-074, FORK-082, FORK-084 */
+    testReloadSpeed(); testAmmoCapacity(); testNumberFormat(); testNoclip(); testLean(); testFog(); testGraphics(); testDebugPos(); /* FORK-071 to FORK-074, FORK-082, FORK-084, FORK-099, FORK-100 */
     testProjectileArc();
     testProjectileArcThrown();
     testSettleTicks();

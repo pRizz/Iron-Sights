@@ -573,6 +573,21 @@ padN_stickmode.
                       |            | 0 = instant, the magazine refills with
                       |            | no reload. Guards, weapon switches and
                       |            | demo playback keep the original speed
+  ammo_capacity       | 1          | How much of each weapon ammo type you
+                      |            | carry: 1 = original caps (800 9 mm, 400
+                      |            | rifle, 3 rockets...), 2 or 5 = that many
+                      |            | times each (any whole number up to 10
+                      |            | works), 0 = unlimited. Explosives scale
+                      |            | too; gadgets and demo playback keep the
+                      |            | original caps. Iron Sights > Aiming and
+                      |            | Movement
+  number_format       | 0          | How the ammo counters group digits:
+                      |            | 0 = the system's region, 1 = 1,000,
+                      |            | 2 = 1.000, 3 = 1 000 (a thin gap),
+                      |            | 4 = 1'000, 5 = 1000. Counters above
+                      |            | 7,000 read 7k+, and Infinite Ammo shows
+                      |            | its reserve as an infinity sign.
+                      |            | Iron Sights > HUD Additions
   leaning             | 1          | 1 = the lean_left / lean_right controls
                       |            | (Z / C) lean as the stock aim-mode
                       |            | strafe does, in any stance; 0 = only

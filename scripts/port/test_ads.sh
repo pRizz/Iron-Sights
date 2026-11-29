@@ -20,3 +20,4 @@ for width in $widths; do
     echo "test_ads: PASS (${width}-bit)"
 done
 bash scripts/port/test_dyn.sh
+bash scripts/port/test_text_extra.sh   # FORK-100
