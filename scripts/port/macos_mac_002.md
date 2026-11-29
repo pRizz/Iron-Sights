@@ -5,8 +5,11 @@
 **Status:** Planned on 2026-11-27 from measurements on `main` at 567251f
 and accepted by the owner on 2026-11-28 with all five recommendations
 ("Accept all five"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Nothing below is built yet: every
-measurement was taken on a scratch copy outside the repository.
+the tasks are written for them. **Carried out on 2026-11-28:** Tasks 1 to
+12 and Task 13's Step 1 are done, FORK-093 ("MAC-002 as built") has what
+ran for each, and the branch is ready for the laptop. Task 13's Steps 2
+and 3, the owner's session and the render thread's question, wait for the
+owner; the session's list and the hand-over are under Task 13.
 
 **Goal:** The 64-bit game runs in a window on Apple Silicon macOS, drawn by
 the Mac's GPU through Apple's OpenGL 4.1, with sound, keyboard, mouse and
@@ -988,7 +991,7 @@ game in a window".
   decisions of this plan), `scripts/port/macos_mac_002.md`,
   `FORK_CHANGES.md`
 
-- [ ] **Step 1: The whole check at the tip**
+- [x] **Step 1: The whole check at the tip**
 
 The task check, Task 3's play sets, Task 5's three comparisons, Task
 10's sanitizer runs, and verification 9: in the containers, the x86_64
@@ -1022,7 +1025,7 @@ or recorded with its log.
 Put Task 8's figures and the session's result to the owner: does the
 thread stay on macOS? Record the answer in the macOS plan's decisions.
 
-- [ ] **Step 4: Hand over**
+- [x] **Step 4: Hand over**
 
 The MAC-002 row says "Ready for the laptop", with what ran and its
 figures, and the laptop session's list: fetch `macos/strict`; regenerate
@@ -1037,6 +1040,140 @@ Done. Delete `W/build/mac/` and the checkout's `build/mac/`.
 ```bash
 git commit -m "MAC-002: ready for the laptop"
 ```
+
+*As carried out:* Step 1 ran at the branch's tip on 2026-11-28
+(FORK-093, Task 13). Steps 2 and 3 are the owner's and stay open: the list
+below is the session's, and the question follows it. Step 4's hand-over
+is written below and in the macOS plan's status row; the branch's build
+trees (`build/mac/video` and its siblings in the branch's working tree)
+are kept for the owner's session, and the run output was deleted.
+
+#### The session's list (written 2026-11-28 from Tasks 6, 7, 8 and 11)
+
+About an hour, with a gamepad and an external display. Everything before
+it passes; this is what only a person at the Mac can do. Each line says
+what should happen; anything else is worth a note. Start the game from
+the branch's working tree, with its log kept:
+
+```bash
+cd /Users/peterryszkiewicz/Repos/Iron-Sights-macos-strict
+cmake --build build/mac/video
+mkdir -p build/mac/session
+GE_ROM="/Users/peterryszkiewicz/Repos/Iron-Sights/GoldenEye 007 (U) [!].z64" \
+    build/mac/video/IronSights 2>&1 | tee build/mac/session/session.log
+```
+
+The game's files (`midas.ini`, saves) are beside the executable in
+`build/mac/video/` (MAC-003 gives it a player's folder). A new
+`midas.ini` starts in the system's fullscreen with sound on and the
+render thread on.
+
+1. **It starts.** The system's fullscreen: no menu bar, no Dock, the
+   picture sharp (Retina) and below the camera housing; the title music
+   through the speakers.
+2. **A mission with the gamepad,** to its end. The log names the pad and
+   its mapping in `ge: input:` lines; sticks, triggers and buttons do
+   what the control page says; the mission ends in its debriefing.
+3. **A mission with mouse-look,** to its end. The pointer is captured
+   during play and aiming is smooth; in a menu (and on the watch) the
+   row under the pointer is the one highlighted, at each corner of the
+   menu, in a window and in fullscreen (Retina's points and pixels); the
+   aim prompt's right button is the trackpad's two-finger click.
+4. **Window and fullscreen, during play.** In the Options folder's
+   Display Mode row choose Windowed, Borderless and Fullscreen in turn,
+   and Apply; press Option-Return several times; drag the window's corner
+   to resize it. Each change takes effect (a switch into or out of the
+   system's fullscreen holds the picture about 0.6 s), the window comes
+   back at its size and place, and the game never hangs. In Fullscreen
+   (exclusive) pick another resolution: the display switches, and
+   switches back on leaving. The window's green button and
+   Control-Command-F also go fullscreen, through the system: the picture
+   follows; the Display Mode row may go on saying Windowed (recorded,
+   FORK-093).
+5. **Two displays.** Drag the window to the external display and back;
+   go fullscreen on each. The picture is sharp on both (the drawable
+   follows the display's scale), the pointer still maps, and the log's
+   `ge: gfx: window moved to display` lines show no `RENDERER CHANGED`.
+6. **Other apps.** Command-Tab away and back, Mission Control, and
+   Command-H: the mouse is released, the game does not draw over the
+   other app, and a click in the game takes the mouse again.
+7. **Headphones.** Connect them during play, then take them away: sound
+   moves, or comes back within a moment; the log has no run of `audio
+   frame skipped` lines.
+8. **Sleep.** Sleep the Mac during play (the Apple menu, or the lid) and
+   wake it: the game is there, drawing and sounding; the log has no GL
+   error.
+9. **Unplug the external display** while the game is on it: the window
+   comes to the built-in display and the game carries on.
+10. **Command-Q** quits; starting again finds the window's mode, size and
+    place and any setting changed.
+11. **Say whether sound, pace and pointer feel right,** and then answer
+    the render thread's question below.
+
+What does not work yet and is not a finding (MAC-003): Export and Import
+of saves say they cannot (no file picker); the Enhanced font and HD
+texture downloads cannot fetch; the weapon icon worker is off; there is
+no player's folder and no message naming one when the ROM is missing.
+
+Afterwards the session's log goes through `python3
+scripts/port/lp64_play.py peaks --budget scripts/port/lp64_budgets.txt
+build/mac/session`; a pool past half its size is a finding for the owner.
+A fault in 4 to 9 is a defect: fixed test-first if MAC-002 owns it, or
+recorded with its log.
+
+**The render thread's question (Task 13, Step 3).** Does the thread stay
+on macOS? What was measured (FORK-093, Tasks 8 and 9): with it on, Dam at
+the shipped 120 Hz tick holds 118 to 120 pictures a second with the main
+thread idle 96 to 98% of the time; with it off (`GE_RENDERTHREAD=0`) 120
+a second with the main thread idle 3 to 7%, so nothing in hand on a
+heavier scene or a slower Mac. In the unpaced benchmark, shown, the build
+without the thread is 5 to 11% faster on average with 1% lows up to 81%
+higher (the hand-off between two threads with nothing to wait for).
+Xcode's Main Thread Checker reports nothing with the thread on once
+window queries stay on the main thread, and 14 resizes and fullscreen
+switches from the main thread while it drew made no hang, also under the
+sanitizers. A display change and real input are what this session adds.
+The recommendation is to keep it, as every other build has it at this
+tick; say otherwise and macOS runs without it
+(`portRenderThreadWanted` returns 0 under `__APPLE__`).
+
+#### Hand-over to the laptop session (written 2026-11-28)
+
+MAC-002's strict-tier half is the branch `macos/strict` on `origin`,
+current with `main` by merges and never rebased. Nothing on it was
+compared against the hand gallery: this Mac cannot render it, its hook
+passed each strict commit with `midas.galleryDefer`, and
+`review/hand-gallery` was not touched here.
+
+**What the laptop does:**
+
+1. `git fetch origin && git switch macos/strict` (or a worktree), and
+   merge `origin/main` into it if `main` has moved.
+2. `python scripts/port/hand_gallery.py generate`, review the changed
+   images, and commit the gallery **on the branch**. This session also
+   inherits the gallery review the 64-bit plan left pending (item 4 of its
+   hand-over's laptop list).
+3. The smoke benchmark the landing rule asks for one change (below):
+   `stock.py --ref origin/main --name before`, then `bench.py run --smoke`
+   with both builds, and its figures into FORK-093.
+4. `git switch main && git merge --ff-only macos/strict && git push`.
+5. Afterwards a session on the Mac rebuilds `main`'s video tree, reruns
+   the task check there, and marks the MAC-002 row Done.
+
+**Every strict-tier file the branch changes, and who compiles the change:**
+
+| File | Change | Compiled by |
+|---|---|---|
+| `port/fast3d/hd_textures.cpp` | one `static_cast<long long>` on a file time's count (Task 1) | every build; the value's own type on 32-bit Windows and Linux, the same text on 64-bit Linux; the Windows program is identical with it |
+| `port/fast3d/save_transfer.cpp` | the restart path from `portMacExecutablePath` (Task 2) | macOS only |
+| `port/fast3d/gfx_sdl2.cpp` | hidden window (Task 3); core profile first (4); the HiDPI flag's guard (6); the system's fullscreen (7); window metrics read on the main thread (8); SDL's asynchronous GL dispatch hint (the review) | macOS only |
+| `port/fast3d/gfx_sdl2.cpp` | **the screenshot's rows** are repacked by `portBmpPackRows` in place of a loop through a 4,096-pixel stack row (Task 6) | **every build: the owner's decision 4.** By symbol the Windows program differs only here: `gfx_sdl_maybe_screenshot` is inlined into `gfx_sdl_swap_buffers_begin`, its one caller (4,112 to 5,344 bytes); no other function's size changes. This is the change that owes the laptop's before-and-after benchmark; it runs only when a screenshot is taken, apart from the same early return each frame |
+| `port/fast3d/gfx_opengl.cpp` | the loader's count; no retained twin for sky programs (4); the first-upload warm-up (9) | macOS only |
+| `port/fast3d/gfx_pc.cpp` | the first framebuffer sized from the drawable (6) | macOS only |
+
+Also on the branch and not strict tier: `.github/workflows/windows-release.yml`
+(the macOS job builds and gates the video tree, Task 12), there because
+that build needs the files above.
 
 ---
 
