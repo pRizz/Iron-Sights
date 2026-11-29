@@ -6931,6 +6931,48 @@ static const char *portSheetLabel(s32 row)
     return portOptLabel(port_sheet_row_opt[row]);
 }
 
+/* The least space between a label and its value, and the furthest right a
+ * page's value column moves to keep it (228 is where Always Crosshair Size
+ * already puts its value). */
+#define PORT_SHEET_VALUE_GAP   12
+#define PORT_SHEET_VALUE_X_MAX 228
+
+/** The sheet's value column: PORT_SHEET_VALUE_X, or further right when a label
+ * on any of its pages would come within the gap of it (Noclip View Distance).
+ * The whole column moves, on every page alike, so the values still line up and
+ * do not jump when the page turns. */
+static s32 portSheetValueX(void)
+{
+    s32 x = PORT_SHEET_VALUE_X;
+    s32 row;
+
+    if (port_sheet_twocol)
+    {
+        return x;   /* its values are right-aligned to each column's edge */
+    }
+    for (row = 0; row < port_sheet_rows; row++)
+    {
+        const char *value;
+        s32 colour = 0, th = 0, tw = 0;
+
+        if (port_sheet_row_kind[row] == SHROW_OPT && portCrosshairSizeOption(port_sheet_row_opt[row]))
+        {
+            continue;   /* the crosshair size row keeps its own column */
+        }
+        value = portSheetValueText(row, &colour);
+        if (value[0] == '\0' || value[0] == '\n')
+        {
+            continue;   /* a page or an action: no value to keep clear of */
+        }
+        textMeasure(&th, &tw, (char *) portSheetLabel(row), ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+        if (PORT_SHEET_LABEL_X + tw + PORT_SHEET_VALUE_GAP > x)
+        {
+            x = PORT_SHEET_LABEL_X + tw + PORT_SHEET_VALUE_GAP;
+        }
+    }
+    return (x > PORT_SHEET_VALUE_X_MAX) ? PORT_SHEET_VALUE_X_MAX : x;
+}
+
 /* ---- THE ON-SCREEN KEYBOARD ----------------------------------------------
  *
  * Adapted from Perfect Dark (menuitemKeyboardRender / menuitemKeyboardTick,
@@ -7811,7 +7853,7 @@ static void portSheetListBox(s32 *x0, s32 *y0, s32 *w, s32 *vis)
     {
         wid += 8; /* a gutter for the more-above / more-below marks */
     }
-    *x0 = PORT_SHEET_VALUE_X - PORT_SHEET_LIST_PAD;
+    *x0 = portSheetValueX() - PORT_SHEET_LIST_PAD;
     *y0 = port_sheet_list_top;
     *w = wid;
     *vis = port_sheet_list_vis;
@@ -8822,7 +8864,7 @@ void interface_menu1C_portsheet(void)
             cursor_v_pos = (f32) (portSheetSlotY(best) - 1 + portSheetPitch() / 2);
             if (cursor_h_pos > TABS_LEFT_EDGE)
             {   /* the tabs are the whole right-hand column: off them, onto the value */
-                cursor_h_pos = (f32) PORT_SHEET_VALUE_X;
+                cursor_h_pos = (f32) portSheetValueX();
             }
             sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
         }
@@ -9327,6 +9369,7 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
     s32 y;
     s32 th;
     s32 tw;
+    const s32 valuex = portSheetValueX();
 
     DL = viSetFillColor(DL,0,0,0);
     DL = viFillScreen(DL);
@@ -9344,7 +9387,17 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
     {
         char pagetext[12];
         sprintf(pagetext, "%d/%d\n", (int) port_sheet_page + 1, (int) port_sheet_pages);
-        x = PORT_SHEET_VALUE_X;
+        x = valuex;
+        if (!port_sheet_twocol)
+        {   /* past a title that reaches the value column (AIMING AND MOVEMENT) */
+            th = 0;
+            tw = 0;
+            textMeasure(&th, &tw, (char *) portSheetTitle(), ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+            if (PORT_SHEET_LABEL_X + tw + PORT_SHEET_VALUE_GAP > x)
+            {
+                x = PORT_SHEET_LABEL_X + tw + PORT_SHEET_VALUE_GAP;
+            }
+        }
         y = PORT_SHEET_TITLE_Y;
         DL = frontPrintText(DL, &x, &y, pagetext, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
     }
@@ -9467,7 +9520,7 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
         if (value[0] != '\0')
         {
             x = (row >= 0 && port_sheet_row_kind[row] == SHROW_OPT
-                && portCrosshairSizeOption(port_sheet_row_opt[row])) ? 228 : PORT_SHEET_VALUE_X;
+                && portCrosshairSizeOption(port_sheet_row_opt[row])) ? PORT_SHEET_VALUE_X_MAX : valuex;
             if (port_sheet_twocol)
             {   /* right-aligned to the column's edge (see port_sheet_twocol) */
                 s32 vh = 0, vw = 0;
