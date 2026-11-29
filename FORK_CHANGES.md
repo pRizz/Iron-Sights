@@ -2894,6 +2894,14 @@ touched on the Mac.
   is on the branch because the video tree builds only with the branch's
   `port/fast3d/` edits, and lands with them.
 
+- *After the review, "Do not wait for the main thread in the macOS
+  swap".* `port/fast3d/gfx_sdl2.cpp`, `gfx_sdl_init`: inside `#if
+  defined(__APPLE__) && defined(SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH)`,
+  `SDL_SetHint(SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH, "1")` before
+  `SDL_Init`. Compiled only on macOS. The workflow's comment on the video
+  build step no longer says a compiler warning fails it (only the link
+  check's strong symbol does).
+
 ### FORK-092 — Linux weapon icons, icon cache and save transfer dialogs
 
 **Status:** Implemented on 2026-11-25 at the owner's request, during LP64-007

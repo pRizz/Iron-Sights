@@ -368,6 +368,17 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
     }
 #endif
 
+#if defined(__APPLE__) && defined(SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH)
+    /* MAC-002: after the window moves or changes size, SDL's swap hands the
+     * GL context's update to the main thread and, by default, waits for it.
+     * The swap is on the render thread, and the main thread sometimes waits
+     * for that thread without servicing its queue (the join at exit or on a
+     * tick change, a full frame slot): then both wait for ever. A quit right
+     * after a resize hung 10 times in 60. With the hint the swap does not
+     * wait; the update still runs on the main thread, a moment later. */
+    SDL_SetHint(SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH, "1");
+#endif
+
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         sysFatalError("Could not init SDL:\n%s", SDL_GetError());
     }

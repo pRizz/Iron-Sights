@@ -707,7 +707,7 @@ jobs:
           cmake --build build/mac/headless
       - name: Build the video game and check its link
         # SDL2 from Homebrew's prefix (SDL2_MACOS_ROOT); the link names that
-        # one library. A compiler warning or a strong undefined symbol fails it.
+        # one library, and the link check fails on a strong undefined symbol.
         timeout-minutes: 20
         run: |
           cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DSDL2_MACOS_ROOT="$(brew --prefix)" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
