@@ -28,7 +28,6 @@
 #include <bondtypes.h>
 #include <gbi_extension.h>
 #include "game/bg.h"
-#include "port_console.h"
 #include "port_gfxwords.h"
 #include "port_baked_light.h"
 #include "port_graphics.h"
@@ -275,10 +274,7 @@ void portBakeTick(void) {
     if (s_started && !s_ready && portBakeTraceStep(4000)) {
         s_ready = 1;
         s_dirty = 1;
-#ifdef GE_COMPARE
-        portConPrintf(1, "Baked Lighting: ready (%u vertices)\n", s_lvl.nverts); /* LP64-006: no host time on screen */
-#endif
-        /* other builds say nothing on screen at mission start (2026-11-28,
+        /* nothing on screen at mission start, in every build (2026-11-28,
          * owner's request): log_bake's line below records the bake */
         log_bake();
     }
