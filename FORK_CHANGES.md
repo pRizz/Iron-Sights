@@ -1548,9 +1548,13 @@ and its play sets, runs them under the sanitizers, and its simulation is
 identical to the aarch64 Linux build's in all 38 comparison cases. It has
 no window, picture, sound or input, and nothing on macOS is shipped.
 MAC-002 ([its plan](scripts/port/macos_mac_002.md), planned 2026-11-27, its
-five recommendations accepted by the owner on 2026-11-28) is being built
-(started 2026-11-28; "MAC-002 as built" below has each finished task). Its
-strict-tier half is on the branch `macos/strict`, not on `main`. MAC-003 to
+five recommendations accepted by the owner on 2026-11-28) is ready for the
+laptop (2026-11-28; "MAC-002 as built" below has each task): the game
+runs in a window on macOS with picture, sound and input, and its pictures,
+simulation and sound match the aarch64 Linux build's. Its strict-tier half
+is on the branch `macos/strict`, not on `main`, which alone neither builds
+nor starts a macOS video game; the owner's play session, the render
+thread's answer and the laptop's landing are still to come. MAC-003 to
 MAC-006 are not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
@@ -3134,10 +3138,77 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   `OK: 33 narrowings in 19 files, all allowed`) and the job then failed
   only on that harness.
 
+- **Task 13, the whole check at the tip, and the hand-over.** *Step 1,
+  at the branch's tip aa572a5, which held `main` at c3c39fb* (2 h 51 min,
+  every macOS window hidden). The task check: the video tree `OK: 702
+  weak references, 0 strong`, gate 398 files, 0 failed, `OK: 33 narrowings
+  in 19 files, all allowed`; the mission smoke 20 of 20; the headless
+  tree, `OK: ran 600 frames`; `macos_harnesses: 47 passed, 2 skipped by
+  name, 1 failed`, the one being `test_ads` on another session's commit
+  (the review's paragraph above; its owner fixed it on `main` later that
+  day). The comparison, against aarch64 runs made at c3c39fb in a
+  detached working tree of `main`: both builds `38 of 38` and agreeing
+  with themselves under both profiles; `sim` 38, `gfx` 38 and `snd` 24
+  streams identical under the default profile and under `--profile all`;
+  `OK: sim, gfx and snd differ between seeds`. Task 3's play sets: `OK:
+  119 of 119 cases`, `OK: 318 pool and stage pairs within budget`, the
+  recordings 27.82 s peaking 16,103 and 27.77 s peaking 22,400. Task 10's
+  sanitizer runs: 20 of 20 and `OK: 117 of 117 cases` at three times the
+  frames (44 min 3 s), no report in any log. The quit-after-resize check:
+  0 hung of 40, and 0 of 20 on the sanitizer build. *Verification 9, in
+  the containers, at c3c39fb:* the x86_64 gate 365 and 407 files, 0
+  failed, `OK: 0 narrowings`, `OK: 3 unprototyped calls in 3 files, all
+  allowed`; aarch64 `OK: ran 600 frames`; the aarch64 video play sets
+  (`--video --jobs 4 --timeout-scale 4`) `OK: 117 of 117 cases` in 43 min
+  19 s; the x86_64 headless play sets (`--jobs 6 --timeout-scale 2`)
+  `OK: 117 of 117 cases` in 16 min 59 s; the headless comparison builds
+  `38 of 38` each and `compare --streams sim` for `x64:a64`: `38 streams,
+  38 identical`. The Linux video play sets were run on aarch64 only and
+  the x86_64 ones headless, as FORK-089's checkpoints ran them: an x86_64
+  video run is translated and drawn in software at once.
+  `compare_win32.py commits c3c39fb macos/strict` differs, as decision 4
+  expects, and by symbol in one place: `gfx_sdl_maybe_screenshot` is
+  inlined into `gfx_sdl_swap_buffers_begin` (4,112 to 5,344 bytes); no
+  other function's size changes.
+  *Then `main` moved,* and the branch was merged with it once more
+  (cd389c5, holding 89249d8). A shorter check there: the video tree
+  builds, `OK: 702 weak references, 0 strong`, gate 404 files, 0 failed;
+  20 of 20 missions; the comparison against a fresh aarch64 run at
+  89249d8, default profile, `sim` 38, `gfx` 38, `snd` 24 identical;
+  `OK: ran 600 frames`; `macos_harnesses: 48 passed, 2 skipped by name, 1
+  failed`, the one now `test_lp64_typed_reads`, which does not link since
+  another session's c42f024 (`portHudReserveCount` undefined) and fails on
+  `main` the same way.
+  *CI on `main`:* green for each of this milestone's commits from
+  ca3151b to 59489da (Tasks 1 to 9: every one that changed code or tools
+  but the last). Red from a4cba3e (another session's) on: this
+  milestone's later commits (the records of Tasks 10 to 12, and c3c39fb,
+  the exercise hook's quit option) failed only in `tests (harnesses)` and
+  `macos-arm64-tests`, on `test_ads`; `main`'s newest commits fail on
+  other sessions' later work as well (an LTO mismatch in
+  `port_number_locale.c`, a stale gallery for strict inputs,
+  `test_lp64_typed_reads`). No failing step is in a file this milestone
+  changed. `main` is not green, and that is left to those changes'
+  owners.
+  *Steps 2 and 3, the owner's:* the session's list (a mission with the
+  gamepad and one with mouse-look, window and fullscreen changes with the
+  render thread on, two displays, other apps, headphones, sleep, an
+  unplugged display, Command-Q) and the render thread's question, with
+  its figures and the recommendation to keep it, are in
+  [the plan](scripts/port/macos_mac_002.md), Task 13. Neither has
+  happened yet, so verification 13 is waiting.
+  *Step 4:* the plan's Task 13 has the laptop's list and the table of
+  every strict-tier file the branch changes with who compiles each
+  change; [the macOS plan](scripts/port/macos_plan.md)'s MAC-002 row says
+  "Ready for the laptop". The run output under `build/mac/` and the
+  scratch working trees were deleted; the branch's build trees are kept
+  for the owner's session.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
-MAC-001 Task 1 each task's paragraph above names what ran for it. The
+MAC-001 Task 1 each task's paragraph above names what ran for it, and
+MAC-002's paragraphs do the same, each at the tip of `macos/strict`. The
 pre-commit hook's standards and settings placement checks ran on each
 commit.
 
