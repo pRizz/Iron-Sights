@@ -194,10 +194,11 @@ sideways kick and climb, and **Cartoon** multiplies them by 5.5, both for fun
 rather than realism. **Original** restores the native kick, which plays once
 after the trigger is released.
 
-**Reload Speed**, also on that page, speeds up your reloads: **2x**, **3x**,
-**5x** or **10x** play the same reload that many times faster, and **Instant**
-refills the magazine with no reload at all, so a gun keeps firing until your
-spare ammo runs out. **Original** is the default. Guards, weapon switches and
+**Reload Speed**, also on that page, slows down or speeds up your reloads:
+**1/8x**, **1/4x**, **1/3x** or **1/2x** play the same reload that much
+slower, **2x**, **3x**, **5x** or **10x** play it that many times faster, and
+**Instant** refills the magazine with no reload at all, so a gun keeps firing
+until your spare ammo runs out. **Original** is the default. Guards, weapon switches and
 demo playback keep the original speed.
 
 **Ammo Capacity**, below it, raises how much ammo you can carry. The original

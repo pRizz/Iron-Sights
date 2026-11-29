@@ -163,9 +163,10 @@ static const char *const sTouchOpacityText[] = { "25%\n", "35%\n", "50%\n", "75%
 /* Sprint FOV (FORK-006): how far the view widens while sprinting (port_sprint_feedback.h) */
 static const s32 sSprintFovVals[] = { 0, 1, 2, 3 };
 static const char *const sSprintFovText[] = { "Off\n", "Normal\n", "Wider\n", "Crazy Wide\n" };
-/* Reload Speed (FORK-071): a multiplier, 0 = Instant (port_reload_speed.h) */
-static const s32 sReloadSpeedVals[] = { 1, 2, 3, 5, 10, 0 };
-static const char *const sReloadSpeedText[] = { "Original\n", "2x\n", "3x\n", "5x\n", "10x\n", "Instant\n" };
+/* Reload Speed (FORK-071): a multiplier, a slow divisor as -2 to -8, 0 = Instant (port_reload_speed.h) */
+static const s32 sReloadSpeedVals[] = { -8, -4, -3, -2, 1, 2, 3, 5, 10, 0 };
+static const char *const sReloadSpeedText[] = { "1/8x\n", "1/4x\n", "1/3x\n", "1/2x\n", "Original\n",
+                                                 "2x\n", "3x\n", "5x\n", "10x\n", "Instant\n" };
 /* Ammo Capacity (FORK-099): a multiplier of every weapon ammo cap, 0 = Unlimited (port_ammo_capacity.h) */
 static const s32 sAmmoCapacityVals[] = { 1, 2, 5, 0 };
 static const char *const sAmmoCapacityText[] = { "Original\n", "2x\n", "5x\n", "Unlimited\n" };

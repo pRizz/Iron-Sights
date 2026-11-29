@@ -20,7 +20,7 @@ static const struct PortOptHelp sHelp[] = {
     { "ads_spread",         "Bullet spread kept in ADS. 100% is the original. Not shotguns." },
     { "ads_recoil",         "Gun kick kept in ADS. 100% is the original. Not shotguns." },
     { "weapon_kick",        "Every shot kicks the gun; Ludicrous 3x, Cartoon 5.5x. Original: after firing." },
-    { "reload_speed",       "Your reloads go 2x to 10x faster; Instant refills with no reload at all." },
+    { "reload_speed",       "Reloads from 1/8 speed to 10x faster; Instant refills with no reload at all." },
     { "ammo_capacity",      "Carry 2x or 5x the ammo of every gun and explosive, or no limit. Not in demos." },
     { "number_format",      "How ammo counts group digits. System follows your region; over 7,000 reads 7k+." },
     { "fog",                "The level's distance fog. Off clears the haze; the view distance stays the same." },

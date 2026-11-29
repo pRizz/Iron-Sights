@@ -59,10 +59,15 @@
 #include "port_weapon_export.h"
 #include "port_wardrobe.h"
 #include "port_shiny.h"
-/* Reload Speed (FORK-071): Instant ends each reload state on the tick it starts. */
+/* Reload Speed (FORK-071): Instant ends each reload state on the tick it
+ * starts; a slow speed draws the pose between whole fields. */
 #define RELOAD_INSTANT() portReloadInstant()
+#define RELOAD_POSE_FIELDS(hand, h) portReloadSpeedPoseFields((hand), (h)->weapon_action_state, (h)->field_890)
+#define RELOAD_POSE_FIELDS_LEFT(hand, h, end) ((f32) (end) - RELOAD_POSE_FIELDS(hand, h))
 #else
 #define RELOAD_INSTANT() 0
+#define RELOAD_POSE_FIELDS(hand, h) ((f32) (h)->field_890)
+#define RELOAD_POSE_FIELDS_LEFT(hand, h, end) ((f32) ((end) - (h)->field_890))
 #endif
 
 
@@ -3743,7 +3748,7 @@ void gunTickHandState(enum GUNHAND hand, s32 triggerOn)
     if (g_ClockTimer > 0)
     {
 #ifndef TARGET_N64
-        handptr->field_890 += portReloadSpeedFields(handptr->weapon_action_state, g_ClockTimer); /* Reload Speed (FORK-071) */
+        handptr->field_890 += portReloadSpeedFields(hand, handptr->weapon_action_state, g_ClockTimer); /* Reload Speed (FORK-071) */
 #else
         handptr->field_890 += g_ClockTimer;
 #endif
@@ -4742,7 +4747,7 @@ void gunTickHandState(enum GUNHAND hand, s32 triggerOn)
         }
         else
         {
-            sp128 = ((f32) handptr->field_890 * M_LN2F) / un_f32_div_1;
+            sp128 = (RELOAD_POSE_FIELDS(hand, handptr) * M_LN2F) / un_f32_div_1;
             handptr->field_92C = 1;
 
             if (hand == GUNRIGHT)
@@ -4908,7 +4913,7 @@ void gunTickHandState(enum GUNHAND hand, s32 triggerOn)
         }
         else
         {
-            sp98 = ((f32) (WHEN_C_FLD890 - handptr->field_890) * M_LN2F) / un_f32_div_2;
+            sp98 = (RELOAD_POSE_FIELDS_LEFT(hand, handptr, WHEN_C_FLD890) * M_LN2F) / un_f32_div_2;
             handptr->field_92C = 1;
 
             if (hand == GUNRIGHT)

@@ -570,6 +570,9 @@ padN_stickmode.
   reload_speed        | 1          | Player reload speed: 1 = original,
                       |            | 2, 3, 5 or 10 = that many times faster
                       |            | (any whole number up to 10 works);
+                      |            | -2, -3, -4 or -8 = a half, a third, a
+                      |            | quarter or an eighth of the speed (-5
+                      |            | reads as -4, -6 or lower as -8);
                       |            | 0 = instant, the magazine refills with
                       |            | no reload. Guards, weapon switches and
                       |            | demo playback keep the original speed
