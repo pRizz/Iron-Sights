@@ -492,6 +492,33 @@ thin gap. `gfx_pc.cpp` and `hd_glyphs.cpp` are strict hand-gallery inputs:
 the gallery was regenerated with the HD build with no changed image cells,
 and `hand_gallery.py verify` passes.
 
+**CI fix (2026-11-29):** the first commit (`c42f0246`) broke four CI legs on
+`main`, none of which its local checks ran. The browser build: the
+`EM_ASM_INT` script in `port_number_locale.c` is a macro argument, and its
+`var g1 = ..., g2 = ...` comma split it, so clang read the rest as C; the
+declaration is now two statements, and the script's strings use double
+quotes (`''` is an empty character constant to the preprocessor). The
+64-bit gate and link legs: the POSIX probe's `strncmp` and `strncpy` had no
+prototype (the tree's `include/string.h` declares neither), which
+`unprototyped --check` refused and `lp64_lto.py check` reported as a return
+type mismatch against `src/str.c`; that branch now includes `<str.h>`, as
+`port_options.c` does (the Windows and browser branches call neither). The
+harness legs (Linux and macOS): `test_lp64_typed_ammo.c` includes
+`gunfire.c` whole and had no stub for its new `portHudCountText` and
+`portHudReserveCount` calls, so `test_lp64_typed_reads.sh` failed to link;
+it now stubs both (plain decimal, reserve as given). Checked locally: the
+pinned-SDK `web_build.py video --callback-types` builds and links (366 of
+366 audited), and in the x86_64 container `lp64_diagnostics.py gate`
+(371 and 414 files, 0 failed), `narrowing --check`, `unprototyped --check`
+(3 allowed calls, none here), `lp64_pointer_types.py check` and
+`test_lp64_typed_reads.sh` pass; `lp64_casts.py check` and
+`lp64_overlays.py check --no-defects` pass on Windows. The `lto` and
+`lto-video` trees built as CI builds them, and `lp64_lto.py check` reports
+15 mismatches, all allowed. Not run locally: the MinGW gate tree (no MinGW
+SDL headers in the local image) and the macOS harnesses; CI covers both.
+The review gallery was regenerated with this worktree's build: 0 changed
+image cells.
+
 **Render performance** (the text loops, the counter formatting and
 `gfx_pc.cpp`'s glyph lookups run every frame): `bench.py run --smoke` on
 2026-11-28 (i7-10870H, RTX 3070 Laptop, 1920x1080 visible, quiet machine)

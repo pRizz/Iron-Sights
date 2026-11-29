@@ -81,6 +81,34 @@ Gfx *portHudDrawMissionTimer(Gfx *gdl) { return gdl; }
 f32 getPlayer_c_screenleft(void) { return 0.0f; }
 f32 getPlayer_c_screenwidth(void) { return VIEW_WIDTH; }
 const char g_GunHudIntegerFormat[] = "%d\n";
+/* FORK-100's Number Format: the counters' text in plain decimal, and the
+ * reserve as given (no Infinite Ammo cheat here). */
+size_t portHudCountText(char *out, size_t size, s32 value)
+{
+    char digits[12];
+    size_t count = 0, len = 0;
+    u32 magnitude = value < 0 ? 0u - (u32) value : (u32) value;
+
+    do
+    {
+        digits[count++] = (char) ('0' + magnitude % 10);
+        magnitude /= 10;
+    } while (magnitude != 0);
+    if (value < 0 && len + 1 < size)
+    {
+        out[len++] = '-';
+    }
+    while (count > 0 && len + 1 < size)
+    {
+        out[len++] = digits[--count];
+    }
+    if (size > 0)
+    {
+        out[len] = '\0';
+    }
+    return len;
+}
+s32 portHudReserveCount(s32 reserve) { return reserve; }
 
 void textMeasure(s32 *textheight, s32 *textwidth, char *text, struct fontchar *font1, struct font *font2, s32 lineheight)
 {
