@@ -183,6 +183,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_NOTICKCARRY",
     "GE_NOVISCRIPT",
     "GE_NOXLUSORT",
+    "GE_OBJTEST",
     "GE_OSK",
     "GE_OSKFONT",
     "GE_OSKTEXT",

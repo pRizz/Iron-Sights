@@ -39,6 +39,7 @@ extern s32 objectiveGetStatus_WEAK(s32 objectiveNum, s32);
 
 #ifndef TARGET_N64
 #include "port_reinforcements.h"
+#include "port_ending_song.h"
 
 /* PORT: GE_AIDBG=1 traces every AI list switch and AI PRINT (chrnum, list id,
  * resolved pointer), to find which code parks a chr in m_DeadAI and whether
@@ -4062,6 +4063,16 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     }
                     else
                     {
+#ifndef TARGET_N64
+                        /* FORK-104: the ending song's last phrase sounds first
+                         * (port_ending_song.h); ask again on the next pass */
+                        if (ChrEntityp && portEndingSongHoldsExit())
+                        {
+                            ChrEntityp->ailist   = AiListp;
+                            ChrEntityp->aioffset = Offset;
+                            return;
+                        }
+#endif
                         bossReturnTitleStage();
                     }
                     Offset += sizeof(AiEndLevelRecord);

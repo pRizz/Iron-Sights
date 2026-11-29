@@ -51,6 +51,12 @@ static int musicExportTrack(const char *name)
     if (strcmp(name, "damx") == 0) return M_DAMX;
     if (strcmp(name, "facilityx") == 0) return M_FACILITYX;
     if (strcmp(name, "wind") == 0) return M_WIND;
+    /* Any other track by its number (bondconstants.h's MUSIC_TRACKS). */
+    if (name[0] >= '1' && name[0] <= '9') {
+        int track = atoi(name);
+
+        if (track < NUM_MUSIC_TRACKS) return track;
+    }
     return -1;
 }
 
@@ -73,6 +79,10 @@ static int musicExportRender(const char *path, int track)
     unsigned frames = 0;
     unsigned i;
     int complete = 0;
+    /* GE_MUSIC_EXPORT_SECONDS=<n>: write exactly this much, for a track whose
+     * channels neither end nor repeat together (the Runway plane theme). */
+    const char *secondsText = getenv("GE_MUSIC_EXPORT_SECONDS");
+    unsigned fixedFrames = secondsText != NULL ? (unsigned)(atof(secondsText) * 22050.0) : 0;
     char *partial = malloc(strlen(path) + 6);
     FILE *file;
 
@@ -110,6 +120,10 @@ static int musicExportRender(const char *path, int track)
             goto fail;
         }
         frames += SAMPLES;
+        if (fixedFrames != 0 && frames >= fixedFrames) {
+            complete = 1;
+            break;
+        }
         for (i = 0; i < 16; i++) {
             u32 bit = 1u << i;
             int didWrap;

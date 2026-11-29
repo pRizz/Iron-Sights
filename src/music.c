@@ -15,6 +15,7 @@
 #include "snd.h"
 #include <macro.h>
 #include "port_lp64.h" /* LP64-003: portLp64RequireConverter */
+#include "port_ending_song.h" /* FORK-104 */
 #if IS_64_BIT || defined(GE_LP64_ORACLE)
 #include "port_romconv_audio.h" /* LP64-004: the audio bank and music sequence converters */
 #endif
@@ -1202,6 +1203,9 @@ void musicTrack2Play(s32 track)
     alCSPSetSeq(g_musicXTrack2SeqPlayer, &g_musicXTrack2Seq);
     musicTrack2ApplySeqpVol(musicTrack2GetVolume());
     alCSPPlay(g_musicXTrack2SeqPlayer);
+#ifndef TARGET_N64
+    portEndingSongStarted(g_musicXTrack2CurrentTrackNum); /* FORK-104 (port_ending_song.h) */
+#endif
 }
 
 /**
