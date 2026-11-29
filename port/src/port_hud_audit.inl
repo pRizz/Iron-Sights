@@ -38,6 +38,10 @@ static void phVisualAudit(s32 p)
                 bondinvRemoveItemByID(ITEM_SNIPERRIFLE);
                 g_CurrentPlayer->cur_item_weapon_getname = ITEM_FIST;
             }
+            if (getenv("GE_HUD_AUDIT_AMMO")) {
+                /* FORK-100 captures: own the audited gun without the guns cheat */
+                bondinvAddInvItem(atoi(audit));
+            }
             if (portJoyPortInvScrollItem(atoi(audit))) {
                 /* Match direct watch selection for model-less gadgets. */
                 bondinvAddInvItem(atoi(audit));
@@ -51,6 +55,12 @@ static void phVisualAudit(s32 p)
                 currentPlayerEquipWeaponWrapper(GUNRIGHT, atoi(audit));
             }
             equipped = 1;
+        }
+        if (equipped && getenv("GE_HUD_AUDIT_AMMO")) {
+            /* GE_HUD_AUDIT_AMMO=N (FORK-100): N rounds in the audited gun's
+             * reserve, held there so the ammo counter shows N's text */
+            extern s32 get_ammo_type_for_weapon(ITEM_IDS weapon);
+            g_CurrentPlayer->ammoheldarr[get_ammo_type_for_weapon(atoi(audit))] = atoi(getenv("GE_HUD_AUDIT_AMMO"));
         }
         if (!fired && time >= 100.0f) {
             extern void portConLogf(const char *fmt, ...);

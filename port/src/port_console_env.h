@@ -112,6 +112,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_HIGHSCAN",
     "GE_HUDEDGES",
     "GE_HUD_AUDIT",
+    "GE_HUD_AUDIT_AMMO",
     "GE_HUD_AUDIT_BODY",
     "GE_HUD_AUDIT_BEST",
     "GE_HUD_AUDIT_CHOP",

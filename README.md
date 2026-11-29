@@ -200,6 +200,14 @@ refills the magazine with no reload at all, so a gun keeps firing until your
 spare ammo runs out. **Original** is the default. Guards, weapon switches and
 demo playback keep the original speed.
 
+**Ammo Capacity**, below it, raises how much ammo you can carry. The original
+caps are per ammo type (800 9 mm rounds, 400 rifle rounds, 100 shotgun shells,
+12 grenades, 10 of each mine, 3 rockets and so on), and a full player leaves
+guns and ammo boxes on the floor. **2x** and **5x** multiply every type alike,
+explosives included, and **Unlimited** lifts the caps so you always pick up
+everything. **Original** is the default. Gadgets and mission items keep their
+counts, and demo playback keeps the original caps.
+
 **Leaning**, on by default, lets you lean with **Z** (left) and **C** (right),
 rebindable as **Lean Left** and **Lean Right** in Controls. It is the game's
 own lean, the sidestep you could already do by strafing while aiming with the
@@ -236,6 +244,13 @@ Combat Feedback** and **HUD Additions**. Mission Timer is the original setting o
 - **Objective Alerts:** queued notifications show the objective name and its updated status. Turn this off for the original messages.
 - **Mission Timer:** enable this to show elapsed mission time with hundredths at the top left, clear of gadget names and ammo. The clock stays visible during dialogue, with subtitles below its full timer/BEST block and objective alerts below the subtitles. On a mission/difficulty with a timed cheat unlock, its target appears beside your time (`00:42:50 / CHEAT 02:40`). The target is green while within time, amber with ten seconds remaining, and red once exceeded. Uses the same mission clock and whole-second deadline as the unlock check; pauses and suspend restores follow that clock. A saved best time for this mission and difficulty appears below as `BEST 02:03`; it is omitted if no record exists or in 007 mode. The campaign format stores whole seconds and caps records at 17:03, shown as `17:03+`. Difficulties without a cheat target still show elapsed time and any best record. Defaults to Off (`[display] mission_timer=1` enables it). Objectives and normal cheat-unlock eligibility still apply.
 - **Weapon Strip:** a compact list near the bottom, above the ammo counters, highlights your equipped weapon. Cards, icons and text are scaled down by 30%. Larger inventories scroll with selection; `+N` shows how many weapons are outside the visible strip. After three seconds without switching weapons, the strip smoothly fades to 20% opacity; switching weapons brings it back. Each two-gun pair is its own card, in the order the weapon cycle visits it: doubles show **x2**, and a mismatched pair (such as an AR33 with an RC-P90) shows both guns, left hand first. While you own the sniper rifle, unarmed attacks club with its butt, so that card shows the rifle butt and reads **Buttstroke**.
+
+**Number Format**, on HUD Additions, sets how the ammo counters group digits:
+**System** (the default) follows your operating system's region, or choose
+**1,000**, **1.000**, **1 000**, **1'000** or **1000**. Regions that group with
+a space get a thin gap, and the fonts' ASCII stands in for other separators.
+A counter above 7,000 reads **7k+**, and with the Infinite Ammo cheat on, your
+reserve shows an infinity sign.
 
 **Weapon Strip Style** switches between **Icons** (the default) and **Text**. Icon mode shows full-colour, static renders of the actual weapon models, including silenced guns, rifles, launchers, and explosives; the selected weapon stays highlighted. Its name appears underneath the selected icon, then fades out completely after three seconds without switching weapons (over a one-second transition). Set `[display] weapon_hud_icons=1` in `midas.ini` to select icons directly. Windows and Linux prepare these images from your ROM in the background on first launch, while the game starts; the browser version prepares them during its first start (a **Preparing weapon icons** step on the loading screen). All reuse a per-user cache; no rebuild or external tools are needed. Icons appear from the first mission that starts after they are ready; until then, or if preparation fails, the strip shows weapon names. See [the icon generation guide](scripts/port/weapon_icons.md) for cache details and optional developer exports.
 

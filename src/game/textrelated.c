@@ -4,6 +4,9 @@
 #include <ramrom.h>
 #include "bondtypes.h"
 #include "game/language.h"
+#ifndef TARGET_N64
+#include "port_text_extra.h"
+#endif
 
 #define SPACE_WIDTH 5
 
@@ -185,6 +188,12 @@ void load_font_tables(void)
 #ifndef TARGET_N64
 	portFontClearPadding(ptrFontBankGothicChars, 94);
 	portFontClearPadding(ptrFontZurichBoldChars, 94);
+	{   /* FORK-100: read the region's digit grouping while loading, never in
+	     * play, and hand the infinity sign's HD mask to the renderer */
+		extern void portNumberFormatInit(void);
+		portNumberFormatInit();
+		portTextExtraLoad();
+	}
 	{   /* FORK-050, FORK-052: register the glyphs the open and Enhanced fonts may draw in their place */
 		extern void portOpenFontsGlyph(int font, int ch, const unsigned char *pixels, int width, int height, int baseline);
 		extern void portEnhancedFontsGlyph(int font, int ch, const unsigned char *pixels, int width, int height,
@@ -582,9 +591,27 @@ Gfx *textRender(Gfx *gdl, s32 *x, s32 *y, char *text,
 
     stack = colour; // ????????????
     gDPSetPrimColor(gdl++, 0, 0, M_COLOR_R(colour), M_COLOR_G(colour), M_COLOR_B(colour), M_COLOR_A(colour));
-    
+
     while (*text != '\0')
     {
+#ifndef TARGET_N64
+		{   /* FORK-100: the HUD font's infinity sign and the thin digit-group space */
+			struct fontchar *extra = portTextExtraGlyph(chars, *text);
+
+			if (extra != NULL) {
+				gdl = textRenderGlyph(gdl, x, y, extra, &chars[prevchar - 0x21], font, savedx, savedy, width, height, yOffset);
+				prevchar = PORT_TEXT_INFINITY_KERNS_AS;
+				text++;
+				continue;
+			}
+			if (*text == PORT_TEXT_THIN_SPACE) {
+				*x += portTextStep(&port_text_frac, PORT_TEXT_THIN_SPACE_WIDTH * port_text_scale);
+				prevchar = 'H';
+				text++;
+				continue;
+			}
+		}
+#endif
 		if (*text == ' '
 #ifndef TARGET_N64
 		    || (*text < 0x21 && *text != '\n') || *text == 0x7F /* no glyph for this char (chars[] is
@@ -886,6 +913,24 @@ Gfx *textRenderOutlined(Gfx *gdl, s32 *x, s32 *y,
 #endif
     while (*text != '\0')
     {
+#ifndef TARGET_N64
+		{   /* FORK-100: as textRender */
+			struct fontchar *extra = portTextExtraGlyph(chars, *text);
+
+			if (extra != NULL) {
+				gdl = textRenderGlyphOutlined(gdl, x, y, extra, &chars[prevchar - 0x21], font, savedx, savedy, colour, colour2, width, height, yOffset);
+				prevchar = PORT_TEXT_INFINITY_KERNS_AS;
+				text++;
+				continue;
+			}
+			if (*text == PORT_TEXT_THIN_SPACE) {
+				*x += PORT_TEXT_THIN_SPACE_WIDTH;
+				prevchar = 'H';
+				text++;
+				continue;
+			}
+		}
+#endif
 		if (*text == ' '
 #ifndef TARGET_N64
 		    || (*text < 0x21 && *text != '\n') || *text == 0x7F /* no glyph for this char (chars[] is
@@ -984,6 +1029,26 @@ void textMeasure(s32 *textheight, s32 *textwidth, char *text, struct fontchar *f
 
     while (*text != '\0')
     {
+#ifndef TARGET_N64
+        {   /* FORK-100: the same moves textRender makes for these */
+            struct fontchar *extra = portTextExtraGlyph(font1, *text);
+
+            if (extra != NULL) {
+                tmp = font2->kerning[font1[prevchar - 0x21].kerningindex * 13 + extra->kerningindex] + text_spacing - 1;
+                *textwidth += portTextStep(&frac, (f32) -tmp * port_text_scale);
+                *textwidth += portTextStep(&frac, extra->width * port_text_scale);
+                prevchar = PORT_TEXT_INFINITY_KERNS_AS;
+                text++;
+                continue;
+            }
+            if (*text == PORT_TEXT_THIN_SPACE) {
+                *textwidth += portTextStep(&frac, PORT_TEXT_THIN_SPACE_WIDTH * port_text_scale);
+                prevchar = 'H';
+                text++;
+                continue;
+            }
+        }
+#endif
         if (*text == ' '
 #ifndef TARGET_N64
             || (*text < 0x21 && *text != '\n') || *text == 0x7F /* no glyph for this char (chars[] is

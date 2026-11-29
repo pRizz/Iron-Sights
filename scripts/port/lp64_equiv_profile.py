@@ -25,6 +25,9 @@ EXCLUDED = {
 # aim_mode stays ADS (1), the fork's aiming.
 ALL_ON = {
     'ads_crosshair': 1, 'ads_recoil': 50, 'ads_spread': 50, 'aim_mode': 1, 'allow_noclip': 1,
+    # Unlimited (0) is Ammo Capacity's strongest choice; Number Format's period (2) groups unlike
+    # the C locale's System default, so the counters' text differs from the default profile's.
+    'ammo_capacity': 0, 'number_format': 2,
     'always_crosshair_size': 150, 'always_health': 1, 'arc_crosshair': 1, 'baked_lighting': 1,
     'baked_lighting_strength': 150, 'close_hd_matches': 1, 'damage_indicators': 1, 'debrief_hit_map': 1,
     'decorative_pellets': 1, 'explosive_rounds': 2, 'explosive_rounds_guards': 1, 'fog': 1,

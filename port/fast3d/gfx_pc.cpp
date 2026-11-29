@@ -36,6 +36,7 @@
 #include "gfx_pc.h"
 #include "open_fonts.h" /* FORK-050: open-font MSDF glyphs */
 #include "enhanced_fonts.h" /* FORK-052: player-installed Enhanced font masks */
+#include "hd_glyphs.h"      /* FORK-100: fork-drawn HD glyph masks */
 #include "gfx_shiny.h" /* FORK-058: Richer Reflections, Gun Glint */
 #include "gfx_cc.h"
 #include "gfx_window_manager_api.h"
@@ -2676,6 +2677,14 @@ static void import_texture_i4(int tile, const LoadedTexture& loaded_texture, boo
     // DumpTexture(loaded_texture.otr_path, rgba32_buf, width, height);
 }
 
+/* The 8x mask an I8 glyph draws as: an installed Enhanced mask when Fonts is
+ * Enhanced (FORK-052), or a fork-drawn HD glyph when Fonts is Enhanced or Iron
+ * Sights (FORK-100, hd_glyphs.h). */
+static bool ge_glyph_mask(const uint8_t *addr, enhanced_fonts::Drawn &glyph) {
+    if (gfx_enhanced_fonts && enhanced_fonts::find(addr, glyph)) return true;
+    return (gfx_enhanced_fonts || gfx_sharp_fonts) && hd_glyphs::find(addr, glyph);
+}
+
 static void import_texture_i8(int tile, const LoadedTexture& loaded_texture, bool importReplacement) {
     const RawTexMetadata* metadata = &loaded_texture.raw_tex_metadata;
     const uint8_t* addr = loaded_texture.addr;
@@ -2695,10 +2704,10 @@ static void import_texture_i8(int tile, const LoadedTexture& loaded_texture, boo
         }
     }
 
-    if (s_GeTextGlyphs && gfx_enhanced_fonts) { /* FORK-052: an Enhanced font's 8x mask */
+    if (s_GeTextGlyphs && (gfx_enhanced_fonts || gfx_sharp_fonts)) { /* FORK-052, FORK-100: an 8x glyph mask */
         enhanced_fonts::Drawn glyph{};
         static std::vector<uint8_t> mask;
-        if (enhanced_fonts::find(addr, glyph) && rdp.texture_tile[tile].line_size_bytes == uint32_t(glyph.stride)
+        if (ge_glyph_mask(addr, glyph) && rdp.texture_tile[tile].line_size_bytes == uint32_t(glyph.stride)
             && size_bytes == uint32_t(glyph.stride * glyph.height)) {
             enhanced_fonts::rgba(*glyph.mask, mask);
             gfx_rapi->upload_texture(mask.data(), glyph.mask->width, glyph.mask->height);
@@ -3405,10 +3414,10 @@ static void import_texture(int i, int tile, bool importReplacement) {
                                              ? open_fonts::find(orig_addr) : nullptr;
         key.msdf_glyph = glyph != nullptr && open_fonts::usable(*glyph);
     }
-    { /* FORK-052: an Enhanced font mask is a different image from its ROM bitmap */
+    { /* FORK-052, FORK-100: an 8x glyph mask is a different image from its ROM bitmap */
         enhanced_fonts::Drawn glyph{};
-        key.enhanced_glyph = s_GeTextGlyphs && gfx_enhanced_fonts && fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b
-                             && enhanced_fonts::find(orig_addr, glyph);
+        key.enhanced_glyph = s_GeTextGlyphs && fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b
+                             && ge_glyph_mask(orig_addr, glyph);
     }
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     /* FORK-053: the HD pack's art for a tagged HUD ammo icon is a different image */
@@ -7120,10 +7129,10 @@ static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int3
      * Grow only the quad and its UV span; the game's pen positions and
      * measurements stay the ROM's. */
     bool enhanced_rect = false;
-    if (s_GeTextGlyphs && gfx_enhanced_fonts && !s_RectMsdf && rdp.texture_tile[tile].fmt == G_IM_FMT_I
+    if (s_GeTextGlyphs && (gfx_enhanced_fonts || gfx_sharp_fonts) && !s_RectMsdf && rdp.texture_tile[tile].fmt == G_IM_FMT_I
         && rdp.texture_tile[tile].siz == G_IM_SIZ_8b) {
         enhanced_fonts::Drawn glyph{};
-        if (enhanced_fonts::find(rdp.loaded_texture[rdp.texture_tile[tile].tmem].addr, glyph)) {
+        if (ge_glyph_mask(rdp.loaded_texture[rdp.texture_tile[tile].tmem].addr, glyph)) {
             enhanced_rect = true;
             int32_t &edge = flip ? lry : lrx;
             const int32_t start = flip ? uly : ulx;
