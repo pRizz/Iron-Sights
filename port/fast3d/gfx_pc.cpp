@@ -630,6 +630,24 @@ bool gfx_ge_dec_window = false;
 #include "gfx_seam_grow.h"
 #include <unordered_map>
 static bool s_GeRoomSeams = false;
+/* FORK-101: Near Depth. While tag 0x69 is on (port_near_depth.c: Dam's
+ * under-the-truck intro shot), each emitted vertex's clip z becomes
+ * s z + (1 - s) w. That is affine in clip space, so it interpolates as
+ * before; it keeps z > w exactly where it was (the far clip and its discard
+ * hold), maps the near plane to depth 1 - 2s instead of -1, and so leaves
+ * room in front of the near plane: surfaces closer than it keep their order
+ * instead of all clamping to depth 0 under GL_DEPTH_CLAMP. Per-pixel fog,
+ * which reads z / w, has its multiplier and offset adjusted to match. */
+static float s_GeNearDepth = 1.0f;
+static float gfx_near_depth_scale(void) {
+    static float scale = -1.0f; /* GE_NEAR_DEPTH, 0.05 to 1; 1 = off */
+    if (scale < 0.0f) {
+        const char* e = getenv("GE_NEAR_DEPTH");
+        scale = e != NULL ? (float) atof(e) : 0.2f;
+        if (!(scale >= 0.05f) || scale > 1.0f) scale = 0.2f;
+    }
+    return scale;
+}
 /* Each room's edges, learned on its first draw: how many of its opaque
  * triangles have each edge (gfx_seam_edge_key). Only an edge one triangle has
  * grows, so the copy never overhangs a box's shared corner edges. Rooms are
@@ -5241,8 +5259,12 @@ ndcprobe_done:;
         fog_rgb[1] = ge_b2f[rdp.fog_color.g];
         fog_rgb[2] = ge_b2f[rdp.fog_color.b];
     }
-    const float pixfog_mul = (float)rsp.fog_mul;
-    const float pixfog_ofs = (float)rsp.fog_offset;
+    /* FORK-101: under Near Depth the shader sees z' / w = s (z / w) + (1 - s);
+     * the fog it computes from that stays the same with these */
+    const float near_s = s_GeNearDepth;
+    const float pixfog_mul = near_s < 1.0f ? (float)rsp.fog_mul / near_s : (float)rsp.fog_mul;
+    const float pixfog_ofs = near_s < 1.0f ? (float)rsp.fog_offset - (float)rsp.fog_mul * (1.0f - near_s) / near_s
+                                           : (float)rsp.fog_offset;
     float gray[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (use_grayscale) {
         gray[0] = ge_b2f[rdp.grayscale_color.r];
@@ -5462,6 +5484,9 @@ ndcprobe_done:;
         float z = v_arr[i]->z, w = v_arr[i]->w;
         if (dec_pull && w > 4.0f * ge_dec_pull) {
             z += dec_pull_b * ge_dec_pull / (w - ge_dec_pull);
+        }
+        if (near_s < 1.0f) { /* FORK-101: Near Depth */
+            z = near_s * z + (1.0f - near_s) * w;
         }
         if (clip_parameters.z_is_from_0_to_1) {
             z = (z + w) / 2.0f;
@@ -5790,6 +5815,9 @@ ndcprobe_done:;
         for (int i = 0; i < seam_n; i++) {
             float* v = seam_poly + i * seam_stride;
             v[2] = gfx_seam_push_depth(v[2], v[3], seam_alpha, seam_back_w);
+            if (near_s < 1.0f) { /* FORK-101: as the triangle's own corners */
+                v[2] = near_s * v[2] + (1.0f - near_s) * v[3];
+            }
             if (clip_parameters.z_is_from_0_to_1) {
                 v[2] = (v[2] + v[3]) / 2.0f;
             }
@@ -8484,6 +8512,10 @@ static void gfx_run_dl(Gfx* cmd) {
                     } else if (!s_GeRoomSeams && room.state == 1) {
                         room.state = 2;
                     }
+                } else if ((cmd->words.w1 >> 24) == 0x69u) {
+                    /* FORK-101: Near Depth on / off for this world view (port_near_depth.c);
+                     * it only changes the floats later triangles emit, so nothing to flush */
+                    s_GeNearDepth = (cmd->words.w1 & 1u) != 0 ? gfx_near_depth_scale() : 1.0f;
                 } else if ((cmd->words.w1 >> 24) == 0x63u) {
                     /* FORK-066: glass span, kind or 0 (port_glass.c) */
                     gfx_flush(); /* draws before the tag belong outside the span */
@@ -8607,8 +8639,12 @@ static void gfx_run_dl(Gfx* cmd) {
                         roc_next_kind = 0;
                     }
                     if (subGFX != nullptr) {
-                        RocRoom* rr = (gfx_room_cache != 0 && roc_capturing == nullptr && roc_walk == nullptr) ? roc_find(subGFX) : nullptr;
-                        if (rr == nullptr && gfx_room_cache == 2 && roc_capturing == nullptr && roc_walk == nullptr) {
+                        /* FORK-101: under Near Depth every list runs on the interpreter: a
+                         * retained draw computes its own depth and would not be compressed,
+                         * and a capture must not record compressed corners */
+                        const bool roc_ok = s_GeNearDepth >= 1.0f;
+                        RocRoom* rr = (gfx_room_cache != 0 && roc_ok && roc_capturing == nullptr && roc_walk == nullptr) ? roc_find(subGFX) : nullptr;
+                        if (rr == nullptr && gfx_room_cache == 2 && roc_ok && roc_capturing == nullptr && roc_walk == nullptr) {
                             rr = roc_part_find(subGFX, (const void*)segmentPointers[4]); /* SPSEGMENT_MODEL_VTX */
                             if (rr == nullptr) {
                                 rr = roc_part_find(subGFX, (const void*)segmentPointers[5]); /* SPSEGMENT_MODEL_COL1: gun-DL nodes (model.c modelRenderNodeGundl) */
@@ -8948,6 +8984,7 @@ static void gfx_run_dl(Gfx* cmd) {
                  * and paint over the weapon. */
                 gfx_dxlu_draw();
                 dxlu_closed = true;
+                s_GeNearDepth = 1.0f; /* FORK-101: the gun, hands and HUD keep their depth */
                 break;
             case G_RDPPIPESYNC:
             case G_RDPFULLSYNC:
@@ -9041,6 +9078,7 @@ extern "C" void gfx_start_frame(void) {
     ge_stat_free_ids = (uint32_t) gfx_texture_cache.free_texture_ids.q.size();
     s_GeViewmodel = false;
     s_GeRoomSeams = false; /* FORK-086 */
+    s_GeNearDepth = 1.0f; /* FORK-101 */
     s_GeViewmodelLight[0] = s_GeViewmodelLight[1] = s_GeViewmodelLight[2] = 1.0f; /* FORK-082 */
     s_GeShinyItem = 0;
     s_GeGlint = s_GeGlintBlock = false;

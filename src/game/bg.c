@@ -34,6 +34,7 @@
 extern void sysFatalError(const char *format, ...);
 #include "port_noclip.h" /* FORK-072: portNoclipAllRooms, portNoclipMatrixOffsetFits */
 #include "port_room_seams.h" /* FORK-086: portRoomSeamsTag */
+#include "port_near_depth.h" /* FORK-101: portNearDepthTag */
 #include "port_graphics.h" /* FORK-082: Baked Lighting's capture and apply hooks */
 #include "port_lp64.h" /* LP64-003: portLp64RequireConverter */
 #include "port_hostptr.h" /* LP64-003: PORT_WORD_IS_HOST */
@@ -1890,6 +1891,7 @@ Gfx *bgLevelRender(Gfx *arg0)
     arg0->words.w0 = (u32)0x46 << 24;
     arg0->words.w1 = 0;
     arg0++;
+    arg0 = portNearDepthTag(arg0); /* FORK-101: Dam's under-the-truck intro shot keeps near depth */
 #endif
     gSPSetLights1(arg0++, GlobalLight);
     gSPLookAt(arg0++, sub_GAME_7F078474());

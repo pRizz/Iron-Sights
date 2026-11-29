@@ -158,6 +158,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_NDCPROBE_FROM",
     "GE_NDCPROBE_LOOSE",
     "GE_NDCPROBE_WMAX",
+    "GE_NEAR_DEPTH",
     "GE_NO1964HACK",
     "GE_NOAIGOV",
     "GE_NOBLOODMIRROR",
