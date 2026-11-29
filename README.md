@@ -471,6 +471,8 @@ The commands below are for a Linux shell. On Windows, run them in WSL:
 | Windows x64 | `build_win64/IronSights.exe` | `SDL2.dll`, the controller files, `Data/` |
 | Linux | `build_pc/IronSights` | the controller files, `Data/` |
 
+Working in a Git worktree on Windows? Give each checkout its own `build_win`: `python scripts/port/worktree_build.py` builds the worktree's tree in the container with the main tree's options, and `--install` copies the game into the main checkout's `build_win`. Two checkouts sharing one build tree link each other's objects.
+
 To play, put a copy of `baserom.u.z64` in that build's `Data/` folder. On Windows, copy the whole `build_win` folder somewhere in Windows (from WSL: `explorer.exe build_win`) and run `IronSights.exe` there. The Linux build needs 32-bit SDL2 and OpenGL on the machine that runs it. On Ubuntu or Debian:
 
 ```

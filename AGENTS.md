@@ -217,6 +217,18 @@ build succeed. Audit only task-owned processes and remove only their temporary
 executable copies after they exit. This also applies to gallery regeneration;
 pass its isolated executable rather than rebuilding an active player binary.
 
+Every checkout builds into its own `build_win`. Never build a linked
+worktree's sources in the main checkout's `build_win` (for example by
+mounting the worktree over it in the container): make decides by file times,
+so a shared tree links another session's newer objects, and a stale Reload
+Speed object once removed every weapon delay (FORK-102). From a worktree, run
+`python scripts/port/worktree_build.py`: it builds the worktree's own
+`build_win` with the main tree's CMake options and the real commit stamp, and
+rebuilds from clean when that tree was last built from another checkout.
+`--install` then copies the game and the files the build writes beside it
+into the main `build_win` for the owner to play, refusing while a game runs
+from there. A worktree's gallery run passes its own executable.
+
 ## Repo-Local Guidance
 
 - Minimize changes in upstream-owned files. Put new fork behavior in focused

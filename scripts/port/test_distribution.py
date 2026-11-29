@@ -60,6 +60,7 @@ class Distribution(unittest.TestCase):
             info=build_info.metadata(root,env)
             self.assertTrue(info['ci']);self.assertFalse(info['dirty'])
             self.assertEqual(info['commit'],sha)
+            self.assertEqual(build_info.metadata(root,dict(env,MIDAS_HOST_COMMIT="f"*40))['commit'],sha)  # Git wins
             self.assertTrue(info['workflow_url'].endswith('/actions/runs/123'))
             self.assertEqual(info['built_at'],env['MIDAS_BUILD_TIME_UTC'])
             (root/"source.c").write_text("changed\n")
@@ -81,6 +82,21 @@ class Distribution(unittest.TestCase):
             for arch,output in outputs.items():
                 self.assertEqual(json.loads((output.parent/"build-info.json").read_text())['architecture'],arch)
             self.assertEqual(outputs["i686"].read_text(),outputs["x86_64"].read_text())
+
+    def test_host_identity_stands_in_only_where_git_cannot_read_the_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange: worktree_build.py's variables (FORK-102); no Git in the folder.
+            sha="0123456789abcdef0123456789abcdef01234567"
+            env={"SOURCE_DATE_EPOCH":"0","MIDAS_HOST_COMMIT":sha,"MIDAS_HOST_BRANCH":"claude/x-1",
+                 "MIDAS_HOST_BUILD_NUMBER":"42","MIDAS_HOST_DIRTY":"0","GITHUB_ACTIONS":"true","GITHUB_SHA":sha}
+            # Act
+            info=build_info.metadata(Path(folder),env)
+            # Assert
+            self.assertEqual((info['commit'],info['branch'],info['build_number']),(sha,"claude/x-1",42))
+            self.assertFalse(info['dirty']);self.assertFalse(info['ci']);self.assertEqual(info['builder'],"Local build")
+            self.assertTrue(build_info.metadata(Path(folder),dict(env,MIDAS_HOST_DIRTY=""))['dirty'])
+            self.assertEqual(build_info.metadata(Path(folder),dict(env,MIDAS_HOST_COMMIT="HEAD"))['commit'],"nogit")
+            self.assertEqual(build_info.metadata(Path(folder),dict(env,MIDAS_HOST_BRANCH="a b"))['branch'],"")
 
     def test_metadata_without_git_and_with_fixed_epoch(self):
         with tempfile.TemporaryDirectory() as folder:

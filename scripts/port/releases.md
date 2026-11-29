@@ -188,6 +188,9 @@ that produced the bytes; it is not an Authenticode signature or a security audit
 dirty status and available GitHub run/release URLs into a generated header and
 matching JSON. CI status requires an exact matching commit and a clean tree.
 Local builds say local, and missing Git metadata never invents a commit/run.
+A worktree built by `worktree_build.py` passes the host's commit, branch,
+build count and dirty flag (`MIDAS_HOST_*`), used only when Git in the build
+cannot read the checkout; such a build is never marked CI.
 `MIDAS_BUILD_TIME_UTC` or `SOURCE_DATE_EPOCH` fixes the timestamp for controlled
 builds. These display fields are informational; use the attestation to verify
 downloaded bytes.
