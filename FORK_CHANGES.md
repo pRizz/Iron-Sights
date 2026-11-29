@@ -36,8 +36,8 @@ new areas. Status describes implementation state, not Git publication state.
 Ammo Capacity (FORK-099), and built for Windows into the main
 `build_win/IronSights.exe`. The owner's first play-test found the infinity
 sign fine with the Original fonts but pixelated under Enhanced, which the HD
-sign below fixes; that build is not yet play-tested. Not committed or pushed.
-Linux, Steam Deck, macOS and browser builds not run locally.
+sign below fixes; the owner approved the HD build after a second play-test
+the same day. Linux, Steam Deck, macOS and browser builds not run locally.
 
 Inherited behaviour: the HUD and watch ammo counters print the magazine and
 reserve with `"%d\n"` (`gunDrawHudInteger`, `gunfire.c`), so 4000 reads
@@ -188,17 +188,39 @@ Iron Sights draw the smooth mask, at 960x540 and, for Enhanced, at 1920x1080,
 where it is as crisp as the pack's digits; `4 000` under Enhanced keeps its
 thin gap. `gfx_pc.cpp` and `hd_glyphs.cpp` are strict hand-gallery inputs:
 the gallery was regenerated with the HD build with no changed image cells,
-and `hand_gallery.py verify` passes. Not run: the region probe on Linux, macOS and the browser (only the
-Windows probe ran, with this machine's region), the comparison runs of the
-`all` profile, and the smoke benchmark and profile `AGENTS.md` asks for, which
-wait for a quiet machine before commit.
+and `hand_gallery.py verify` passes.
+
+**Render performance** (the text loops, the counter formatting and
+`gfx_pc.cpp`'s glyph lookups run every frame): `bench.py run --smoke` on
+2026-11-28 (i7-10870H, RTX 3070 Laptop, 1920x1080 visible, quiet machine)
+compared `stock.py` builds of `4716366d` (before) and of this change's own
+commit before it was rebased onto `c3c39fb2`, a macOS-only `video.c` change
+(after), so both carry the same harness hooks. Every change is within the runs' own
+range or in the after build's favour: default preset Cradle 559 → 566 fps
+(render 1.26 → 1.22 ms), Dam 897 → 891 fps (0.65 → 0.64 ms), four-player
+Temple 656 → 667 fps (1.23 → 1.19 ms); matched preset Cradle 799 → 796 fps
+(1.11 → 1.11 ms), Dam 1269 → 1279 fps (0.60 → 0.59 ms), Temple 855 → 860
+fps (1.13 → 1.12 ms); run-to-run ranges 1 to 9%. One profiled run of each
+(matched Cradle, `GE_PROFILE`, `bench_profile.py`): no text, HUD or glyph
+function appears in either profile, and the largest inclusive differences
+are within ±0.13 ms in system DLLs and the renderer, mostly lower in the
+after run. The smoke scenarios do not turn on Infinite Ammo, Enhanced or
+Iron Sights, so the HD mask's draw is not in them; it is one 128 by 40
+texture and one hash lookup per glyph that is not an MSDF glyph. A first
+smoke attempt was discarded: another session rebuilt the shared
+`build_win/IronSights.exe` from its own checkout while the benchmark ran,
+so the after builds were then made with `stock.py` in their own folders.
+
+Not run: the region probe on Linux, macOS and the browser (only the Windows
+probe ran, with this machine's region), the comparison runs of the `all`
+profile, and the browser runner's Render ms (no local browser build).
 
 ### FORK-099 — Ammo Capacity: carry more of every weapon's ammo
 
-**Status:** implemented on 2026-11-28 at the owner's request and built for
-Windows into the main `build_win/IronSights.exe`. Not yet play-tested by the
-owner, committed or pushed. Linux, Steam Deck, macOS and browser builds not
-run locally.
+**Status:** implemented on 2026-11-28 at the owner's request, built for
+Windows into the main `build_win/IronSights.exe` and approved by the owner
+after play-testing it. Linux, Steam Deck, macOS and browser builds not run
+locally.
 
 Inherited behaviour: each ammo type has a cap in `ammo_related[].MaxAmmo`
 (`src/game/gun.c`): 800 9 mm, 400 rifle, 200 magnum, 100 shotgun shells and
@@ -258,8 +280,9 @@ multiplier on guns, rockets, grenades, every mine and knives, Unlimited,
 gadgets and the tank unchanged, demos unchanged, and each menu choice;
 `test_ads.sh` passes end to end (FORK-100's checks). The `gunfire.c` change is a strict hand-gallery input: the
 gallery was regenerated with this build with no changed image cells (only its
-input hashes moved), and `hand_gallery.py verify` passes. Not yet checked in
-game: picking up
+input hashes moved), and `hand_gallery.py verify` passes. A gameplay-only
+change needs no benchmark; it shipped with FORK-100's, which covers the
+same builds. Not checked in this work: picking up
 past the original caps, carrying dozens of mines (the level's limit on placed
 objects), the Max Ammo cheat at each setting, and multiplayer.
 
