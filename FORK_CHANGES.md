@@ -8168,7 +8168,14 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
     monitor leaving HDR mode during play, still show the message. Under
     LP64-006's `--profile all` this also took `HDR Output (unavailable
     here)` off a Linux comparison build's first pictures, so Jungle's `all`
-    picture pins were measured again (FORK-089, 2026-11-28).
+    picture pins were measured again (FORK-089, 2026-11-28). That change left
+    `test_graphics.c` expecting the old behaviour: its first
+    `portGraphicsTick` calls, which run after the HDR hotkey has turned HDR
+    Output on, now count as the launch verdict and stay quiet, so
+    `test_ads.sh` stopped at `noclipPopups == 1` (line 130) at both widths
+    from `b9137b01` on. The test now checks both halves: those first ticks show
+    nothing, and HDR Output turned off and on again on an SDR display shows
+    the note once. `test_ads.sh` passes again at 32 and 64 bits (2026-11-28).
 - **Baked Lighting** (`baked_lighting`, default 1 on Windows, Linux and desktop browsers; **Lighting Strength**
   `baked_lighting_strength`, 25-200%, default 100):
   - **Capture:** `load_bg_file` already loads every room once at stage start
