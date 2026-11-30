@@ -245,8 +245,11 @@ export function TouchControls(props: Props) {
         window.addEventListener('blur', clear);
         window.addEventListener('orientationchange', clear);
         window.addEventListener('pagehide', clear);
-        window.addEventListener('resize', clearance.remeasure);
-        window.visualViewport?.addEventListener('resize', clearance.remeasure);
+        // The overlay moves with the stage, and the canvas once more when the
+        // framebuffer follows it (presentation.ts), after any window event.
+        const boxes = new ResizeObserver(clearance.remeasure);
+        if (maybeRoot) boxes.observe(maybeRoot);
+        boxes.observe(props.canvas());
         const hidden = () => {
             if (document.hidden) clear();
         };
@@ -258,8 +261,7 @@ export function TouchControls(props: Props) {
             window.removeEventListener('blur', clear);
             window.removeEventListener('orientationchange', clear);
             window.removeEventListener('pagehide', clear);
-            window.removeEventListener('resize', clearance.remeasure);
-            window.visualViewport?.removeEventListener('resize', clearance.remeasure);
+            boxes.disconnect();
             document.removeEventListener('visibilitychange', hidden);
             detachFade();
             clear();

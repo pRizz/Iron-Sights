@@ -33,11 +33,14 @@
     border: 0;
     border-radius: 0;
 }
+/* The stage is the browser's own fixed box over the window, with no viewport
+   unit: layout follows a resize and fullscreen by itself and presentation.ts
+   follows the box. Touch play narrows it to what is visible (touch.css). */
 .experience:not(.controls-open) .game-stage {
     position: fixed;
     inset: 0;
-    width: 100%;
-    height: 100dvh;
+    width: auto;
+    height: auto;
     aspect-ratio: auto;
 }
 .controls-open {

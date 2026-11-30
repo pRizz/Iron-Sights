@@ -1161,8 +1161,34 @@ because taller framebuffers stretch the game's screens; every browser window is
 non-resizable for SDL. `touch-game-audit.mjs` checks the framebuffer fills
 the stage at start, in portrait and at tablet size.
 
-**Next action:** Run the touch audit on WebKit and a physical iPhone and Android
-phone, including a Home Screen launch, to confirm rotation there.
+**2026-11-29 rotation on a tablet:** Reported by the owner on mobile web: after
+turning the device the canvas no longer filled the screen and stayed smaller.
+Measured on the owner's iPad (iPadOS 27.2.1, Chrome 158) through a LAN preview
+with a diagnostics script: after a turn to landscape Chrome keeps the page laid
+out at its portrait size, 820x1042 in a window 1180 wide with 682 visible, and
+only `outerWidth` and `visualViewport.height` report the truth. A first fix
+that day (stage as the browser's fixed box) rested on a guess that emulation
+could not test, did not help on the iPad and was not pushed. In touch play the
+stage now takes `visualViewport`'s box, and the page widens itself to
+`outerWidth` when the layout is narrower than the window, keeping only as much
+as becomes visible (FORK-025, FORK-028). With that build the iPad gave a
+1180x682 stage and a 2360x1364 framebuffer in landscape and 820x1042 upright
+again, and the owner confirmed it. The corner clearance now also measures again
+when the overlay or canvas box changes. New ROM-free `bun run test:stage` (in
+the Pages workflow) and the extended real-ROM `touch-game-audit.mjs` cover
+turns both ways, turns without events, a browser-bar height change, fullscreen
+and a model of the iPad's state; they pass in Edge on Windows at phone and
+tablet size with `test:touch`, `test:launcher`, `test:room`, `test:startup`,
+the typecheck and 280 unit tests. Not checked: Safari on an iPad or iPhone,
+Android, a Home Screen launch, a phone. Left as it was: the room, the startup
+screen and overlays outside the stage still take the browser's layout, so on
+that iPad they stay too tall after a turn.
+
+**Next action:** After the Pages publication, turn an iPhone and an Android
+phone both ways in play, in Safari and from a Home Screen launch, and confirm
+the picture fills the screen with the controls in their corners. If the room or
+the startup screen is seen cropped after a turn, give them the stage's visible
+box too.
 
 **2026-11-15 safe-area text inset:** Reported on an iPhone: with show_fps on, the
 counter was cut off in the top-left corner under the notch/rounded corner. The

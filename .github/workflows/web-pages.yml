@@ -73,6 +73,7 @@ jobs:
           bun run test:launcher http://127.0.0.1:4177/Iron-Sights/
           bun run test:room http://127.0.0.1:4177/Iron-Sights/
           bun run test:startup http://127.0.0.1:4177/Iron-Sights/
+          bun run test:stage http://127.0.0.1:4177/Iron-Sights/
           bun run test:touch
           bun run test:storage
           bun run test:filesystem

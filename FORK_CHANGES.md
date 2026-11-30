@@ -15986,8 +15986,13 @@ resolution for the new stage instead of shrinking the starting 16:9 picture
 (portrait stages get 4:3, the narrowest shape the renderer draws unstretched). The startup default above only sizes the first frames. The separate
 introductory room keeps its existing pixel-ratio cap.
 Controls respect safe-area insets and the game's aspect; browser panning is
-disabled on the game surface while touch mode is enabled. Layout follows the
-smaller visible/layout viewport during rotation or browser-chrome changes.
+disabled on the game surface while touch mode is enabled. The stage and the
+controls take the box `visualViewport` shows (`--touch-view-left/top/width/height`,
+`touch-viewport.ts`), and the page widens itself where the browser leaves it
+narrower than the window (see "Stage on what is visible" under FORK-025). Until
+2026-11-29 the size was the smaller of `innerWidth`/`innerHeight` and the
+`visualViewport` size, which Chrome on an iPad left 820 wide in a window 1180
+wide after a turn to landscape.
 Pointer gestures resume the pinned SDK's suspended SDL Web Audio context.
 Canvas-only blur from touching native on-screen buttons no longer pauses touch
 play; window blur and document hiding still pause/reset input. Touch pitch uses
@@ -16178,7 +16183,14 @@ picture to clear its ammo, which looked strange, so in portrait the controls
 stay at rest in their corners and the overlay reports no corner covered (the
 ammo keeps its normal place). Turning back to landscape measures again and
 restores the lift. A context, layout,
-gadget, More, Files or viewport change measures the controls again; for 30
+gadget, More or Files change measures the controls again, and so does any
+change of the overlay's or the canvas's box (a `ResizeObserver` in
+`touch-controls.tsx`, since 2026-11-29). Before that the window's and
+`visualViewport`'s `resize` events did it, which came before the framebuffer
+followed a rotation (150 ms later, FORK-025): the ammo was then placed on the
+old canvas box, and the fixture audit's new step shows the lift staying wrong
+(`touch-clearance-audit.mjs`: a canvas resized without a window event kept the
+old ammo place, 682 against 728). For 30
 frames after it a lift may also fall, and afterwards lifts only grow, so a
 shorter icon, a weapon switch or a hidden counter never drops the buttons.
 Menus, cutscenes and switching touch off uncover the corners: the drop ends, the
@@ -19398,6 +19410,83 @@ contained presentation. `presentation.test.ts` covers the size rule;
 `touch-game-audit.mjs` now requires the framebuffer to fill the stage (4:3 at
 full width in portrait) at start, after rotating to portrait and after a tablet
 resize, replacing its check that rotation kept the starting resolution.
+
+**Stage on what is visible (2026-11-29).** The owner reported that on mobile
+web, after turning the device, the canvas no longer filled the screen and stayed
+smaller. The framebuffer rule above was not at fault: it follows the stage. The
+cause was measured on the owner's iPad (iPadOS 27.2.1, Chrome 158, which is a
+WKWebView) by a diagnostics script on a LAN preview of the site. After a turn to
+landscape that browser keeps the page laid out at its portrait size:
+`documentElement.clientWidth`, `innerWidth`, the fixed box, `100dvw`, `100svw`
+and `visualViewport.width` all stayed 820 in a window 1180 wide, over a layout
+1042 tall of which 682 was visible. Only `outerWidth` (1180) and
+`visualViewport.height` (682) were right; `screen.width` never turns there. The
+page was 820 wide with the browser's own background beside it, the dark bar the
+owner saw, and it could be dragged up and down by the 360 pixels the layout was
+too tall.
+
+Until this change touch play sized the stage from `min(innerWidth,
+visualViewport.width)` by `min(innerHeight, visualViewport.height)`
+(`touch-viewport.ts`), which gave the right height on that iPad and the clamped
+width. A first attempt the same day made the stage the browser's fixed box, on
+the theory that those readings were stale at the `resize` event. Emulation
+showed that fault only when it was fed stale readings; on the iPad the bar
+stayed and the stage became 1042 tall. It was never pushed.
+
+In touch play the stage now takes `visualViewport`'s box, its offset and its
+size (`--touch-view-left/top/width/height`, published by `touch-viewport.ts` and
+applied in `touch.css`), read again on every window, viewport, orientation,
+fullscreen and layout signal. A pinch zoom or a missing `visualViewport` leaves
+the fixed box of `room.css`, which mouse play always uses (`position: fixed;
+inset: 0` with automatic size; `height: 100dvh` is gone). What is visible cannot
+be wider than the page, so the page is widened: when `outerWidth` is wider than
+both what is visible and the layout, on a coarse pointer, a hidden element of
+that width is added to the body (`.view-widener`), and when `visualViewport`
+then reports more width the element is kept at exactly that much. It is dropped
+when the layout is itself wide enough and it never exceeds the visible width,
+so the page does not pan sideways. If nothing more becomes visible within one
+second the element goes back and that ratio of window to visible width is not
+tried again (a zoomed desktop window, a browser that reports `outerWidth` in
+other units). That second is the only timer: it ends a trial and never sets the
+stage's size. `presentation.ts` is unchanged and follows the stage. On the
+iPad, with this build: a turn to landscape gave a 1180x682 stage and a
+2360x1364 framebuffer about 0.3 s after the turn, and a turn upright gave
+820x1042 and 1640x1230 with the element removed, both twice, and the owner
+confirmed that the picture fills the screen.
+
+Not changed: the room, the startup screen and the other overlays outside the
+stage still take the browser's layout, so on that iPad they stay 1042 tall
+after a turn (the room draws from its own canvas box, `room/scene.ts`). Where
+the layout is taller than what is visible the page can still be dragged by a
+touch that starts outside the stage; none does while the stage covers the
+visible box.
+
+`web/tools/stage-rotation-audit.mjs` (`bun run test:stage URL`, run by the
+Pages workflow, ROM-free) requires the stage to cover the visible window, the
+controls' variables to match it and the canvas to sit whole and centred in it:
+at a 390x844 start, after turns both ways, after turns and a browser-bar height
+change for which the page hears no event, after turns in fullscreen, under a
+model of the iPad's state (`tools/stale-viewport.mjs`: the layout stays at the
+emulated size while `outerWidth` and `visualViewport` report another window,
+with the visible width limited to the page's own) in both directions, with a
+window width that shows nothing more, and after a desktop resize.
+`touch-game-audit.mjs` now also requires the stage to cover the window and the
+controls to cover the stage at every step, turns back to the starting shape,
+repeats a bar change and both turns without events, runs the iPad model (a
+1400x600 window over a 1024x768 layout rendered 2800x1200) and requires the
+corner lifts (FORK-028) to be unchanged after each round trip.
+`touch-viewport.test.ts` covers the visible box and the widening steps.
+Validation, in Edge (Chromium) on Windows against a fresh `web_build.py video`
+build and the assembled site: `test:stage` with its fullscreen and iPad-model
+steps, the real-ROM audit at phone size (1688x780, portrait 780x585, lifts 0
+and 3 throughout) and with `MIDAS_TABLET=1` (2048x1536, lifts 0 and 36
+throughout), `test:touch`, `test:launcher`, `test:room`, `test:startup`, the
+typecheck and 280 unit tests pass. On hardware it was seen only on the one
+iPad in Chrome. Not verified: Safari on an iPad or iPhone, any Android
+browser, a Home Screen launch, a phone (a second device loaded the first
+preview and its result was not reported), and Playwright's WebKit, which is
+not installed on this machine. No per-frame work is added, so there is no
+benchmark for this change.
 
 **Safe-area text inset (2026-11-15).** The stage-filling canvas runs under an
 iPhone's notch and rounded corners, which clipped the show_fps counter in the

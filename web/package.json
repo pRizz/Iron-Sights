@@ -24,6 +24,7 @@
     "test:startup": "node tools/startup-ui-audit.mjs",
     "test:launcher": "node tools/launcher-ui-audit.mjs",
     "test:room": "node tools/room-audit.mjs",
+    "test:stage": "node tools/stage-rotation-audit.mjs",
     "test:touch": "bun tools/build-touch-test.ts && node tools/touch-ui-audit.mjs",
     "audit:touch": "node tools/touch-game-audit.mjs",
     "audit:audio": "node tools/audio-quality-audit.mjs",
