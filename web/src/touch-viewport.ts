@@ -89,9 +89,12 @@ export function expireWidener(state: Widener): Widener {
     return { width: back, maybeRejected: hint };
 }
 
-// A browser answers a wider page within a few frames (three on the iPad); past
-// this many it will not. Frames, not time: a game stall must not end a trial.
-const TRIAL_FRAMES = 60;
+// A browser answers a wider page within a few frames (three, 47 ms, on the
+// iPad). A trial is given up after both this long and this many frames: time
+// alone would let a game stall end it, and frames alone last a minute where a
+// frame takes a second.
+const TRIAL_MS = 1000;
+const TRIAL_FRAMES = 12;
 const VIEW_SIDES = ['left', 'top', 'width', 'height'] as const;
 
 export function observeTouchViewport(stage: HTMLElement): () => void {
@@ -107,10 +110,11 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
     let widener = NO_WIDENER;
     let trialFrame = 0;
     let trialFramesLeft = 0;
+    let trialBegan = 0;
     const countTrial = () => {
         trialFrame = 0;
         if (!widener.maybeTrial) return;
-        if (--trialFramesLeft > 0) {
+        if (--trialFramesLeft > 0 || performance.now() - trialBegan < TRIAL_MS) {
             trialFrame = requestAnimationFrame(countTrial);
             return;
         }
@@ -143,6 +147,7 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
         if (!next.maybeTrial || begun) cancelAnimationFrame(trialFrame);
         if (begun) {
             trialFramesLeft = TRIAL_FRAMES;
+            trialBegan = performance.now();
             trialFrame = requestAnimationFrame(countTrial);
         }
     };

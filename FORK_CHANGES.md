@@ -19448,13 +19448,16 @@ layout, on a coarse pointer, a hidden element of that width is added to the
 body (`.view-widener`), and when `visualViewport` then reports more width the
 element is kept at exactly that much. It is dropped when the layout is itself
 wide enough and it never exceeds the visible width, so the page does not pan
-sideways. A trial that shows nothing more within 60 drawn frames is undone (a
-zoomed desktop window, a browser that reports `outerWidth` in other units), as
-is one under which a zoom begins, and that window width is not tried again
-until the window has another width, so the next turn tries once more. The
-count is in frames because a first version counted one second, which a game
-stall could outlast and so leave the bar for the session; it ends a trial and
-never sets the stage's size. `presentation.ts` is unchanged and follows the
+sideways. A trial that shows nothing more after one second and at least 12
+drawn frames is undone (a zoomed desktop window, a browser that reports
+`outerWidth` in other units), as is one under which a zoom begins, and that
+window width is not tried again until the window has another width, so the
+next turn tries once more. Both bounds are needed: one second alone could be
+outlasted by a game stall, which would leave the bar for the session, and a
+count of 60 frames alone never ended within 30 s in CI, whose software-drawn
+room makes fewer than two frames a second (ebaa4f04 failed the Pages build
+there, so the overlays' rules were published from the commit after it). The
+bound ends a trial and never sets the stage's size. `presentation.ts` is unchanged and follows the
 stage. On the iPad: a turn to landscape gave a 1180x682 stage and a 2360x1364
 framebuffer about 0.3 s after the turn, and a turn upright gave 820x1042 and
 1640x1230 with the element removed, and the owner confirmed that the picture

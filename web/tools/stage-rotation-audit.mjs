@@ -240,7 +240,7 @@ try {
         await tablet.page.waitForFunction(
             () => !document.querySelector('.view-widener')?.isConnected,
             undefined,
-            { timeout: 30_000 },
+            { timeout: 60_000 },
         );
         const refused = await expectFilled(tablet.page, upright, 'Unhelpful window width');
         assert.ok(
