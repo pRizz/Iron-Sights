@@ -557,6 +557,12 @@ padN_stickmode.
                       |            | auto_aim or the multiplayer settings say
   aim_control         | 0          | 0 = hold to aim, 1 = toggle
   aim_mode            | 1          | 1 = ADS (default), 0 = original red reticle
+  dual_ads            | 1          | Dual Wield ADS: 1 = with a gun in each
+                      |            | hand, ADS turns the view and holds the red
+                      |            | reticle at the centre, with a slight zoom
+                      |            | and half the ADS spread and kick bonus;
+                      |            | both guns stay at the hip. 0 = two guns
+                      |            | keep the original moving red reticle
   hip_arms            | 0          | 1 = the rifles', SMGs', shotguns' and
                       |            | launchers' generated ADS hands and arms
                       |            | also show at the hip, held as in ADS;

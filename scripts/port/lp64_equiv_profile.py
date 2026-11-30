@@ -30,7 +30,7 @@ ALL_ON = {
     'ammo_capacity': 0, 'number_format': 2,
     'always_crosshair_size': 150, 'always_health': 1, 'arc_crosshair': 1, 'baked_lighting': 1,
     'baked_lighting_strength': 150, 'close_hd_matches': 1, 'damage_indicators': 1, 'debrief_hit_map': 1,
-    'decorative_pellets': 1, 'explosive_rounds': 2, 'explosive_rounds_guards': 1, 'fog': 1,
+    'decorative_pellets': 1, 'dual_ads': 1, 'explosive_rounds': 2, 'explosive_rounds_guards': 1, 'fog': 1,
     # The Iron Sights style (2), not Enhanced (1): the Enhanced pack is downloaded only after the
     # player consents (AGENTS.md, the font styles plan). While the Iron Sights font is hidden,
     # port/src/video.c loads 2 as Original unless GE_IRONSIGHTS_FONTS=1, so the profile sets that

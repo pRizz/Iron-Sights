@@ -8202,7 +8202,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
 #ifndef TARGET_N64
         if (portAdsActive())
         {
-            const f32 adsFov = GE_DEFAULT_FOV * portAdsWeaponFovScale(getCurrentPlayerWeaponId(GUNRIGHT));
+            const f32 adsFov = GE_DEFAULT_FOV * portAdsFovScale(); /* the right gun's, or two guns' (FORK-108) */
             if (ftemp_nostack_spE0 > adsFov)
             {
                 ftemp_nostack_spE0 = adsFov;

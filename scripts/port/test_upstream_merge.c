@@ -10,7 +10,7 @@ static struct player player;
 struct player *g_CurrentPlayer = &player;
 f32 g_bondviewSceneWideFactor = 2.0f;
 static f32 baseFov = 90.0f, adsBlend, scopeBlend, reach = 1.0f;
-static s32 weaponFov = 1, hudScale, calls, ringDrawn, dashedDrawn;
+static s32 weaponFov = 1, hudScale, calls, ringDrawn, dashedDrawn, adsDual;
 static f32 drawnX, drawnY, drawnScaleX, drawnScaleY;
 static u32 drawnColor;
 
@@ -18,7 +18,8 @@ f32 portFovDefault(void) { return baseFov; }
 s32 portWeaponFov(void) { return weaponFov; }
 f32 portAdsBlend(void) { return adsBlend; }
 f32 portAdsScopeBlend(void) { return scopeBlend; }
-s32 portAdsActive(void) { return adsBlend > 0.0f; }
+s32 portAdsActive(void) { return adsBlend > 0.0f || adsDual; }
+s32 portAdsDualActive(void) { return adsDual; }
 s32 get_cur_playernum(void) { return 0; }
 f32 portAimReachX(void) { return reach; }
 f32 bondviewAimUnpinX(f32 x) { return x * 2.0f; }
@@ -96,6 +97,14 @@ static void sightChecks(void)
     assert(drawnScaleX == 0.25f && drawnScaleY == 0.5f);
     adsBlend = 1.0f;
     portHudGunSight(&gdl); assert(calls == 2); /* iron sights hide targets */
+    adsBlend = 0.0f; adsDual = 1; /* Dual Wield ADS (FORK-108): the ring target at the aim point */
+    portHudGunSight(&gdl);
+    assert(calls == 3 && ringDrawn && drawnX == 200.5f && drawnY == 90.5f);
+    player.gunsightmode |= GUNSIGHTREASON_NOCONTROL; /* another reason to hide the sight still hides it */
+    portHudGunSight(&gdl); assert(calls == 3);
+    player.gunsightmode = GUNSIGHTREASON_NOTAIMING;
+    player.bonddead = 1; portHudGunSight(&gdl); assert(calls == 3); player.bonddead = 0;
+    adsDual = 0; adsBlend = 1.0f; calls = 2;
     portCrosshairAdsSet(1); /* ADS Crosshair (FORK-060): the always-on cross at the aim point */
     portHudGunSight(&gdl);
     assert(calls == 3 && !ringDrawn && drawnX == 200.5f && drawnY == 90.5f);

@@ -15,6 +15,7 @@ struct PortOptHelp { const char *key; const char *text; };
 
 static const struct PortOptHelp sHelp[] = {
     /* GENERAL SETTINGS */
+    { "dual_ads",           "Two guns: ADS turns the view, the red reticle stays centred. Off: the reticle moves." },
     { "knife_ads",          "Butt Centered keeps the stock grip. Tip Centered flips to throw." },
     { "hip_arms",           "Rifles, SMGs and launchers keep their ADS hands and arms at the hip too." },
     { "ads_spread",         "How far bullets stray in ADS, as a share of the original. None: dead on. Not shotguns." },

@@ -435,6 +435,7 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("auto_aim",           "[display]", "Auto-Aim\n",           PORTOPT_CAT_GAMEPLAY),
     ENUMR ("aim_control",        "[display]", "Aim Control\n",        PORTOPT_CAT_GAMEPLAY, sAimControlVals, sAimControlText, NULL),
     ENUMR ("aim_mode",           "[display]", "Aim Mode\n",           PORTOPT_CAT_GAMEPLAY, sAimModeVals, sAimModeText, NULL),
+    TOGGLE("dual_ads",           "[display]", "Dual Wield ADS\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-108 */
     ENUMR ("knife_ads",          "[display]", "Knife ADS\n",          PORTOPT_CAT_GAMEPLAY, sKnifeAdsVals, sKnifeAdsText, NULL),
     TOGGLE("hip_arms",           "[display]", "Hip-Fire Arms\n",      PORTOPT_CAT_GAMEPLAY), /* FORK-075 */
     /* FORK-045 and FORK-061. The two kick rows only move the drawn gun, so their

@@ -78,6 +78,14 @@ void portHudGunSight(Gfx **gdl)
         return;
     }
     if (g_CurrentPlayer->mpmenuon || g_CurrentPlayer->bonddead) return;
+    if (portAdsDualActive())
+    {
+        /* Dual Wield ADS (FORK-108): no sights to look down, so the red
+         * reticle shows, held at the aim point in the centre */
+        if ((g_CurrentPlayer->gunsightmode & ~GUNSIGHTREASON_NOTAIMING) == 0)
+            portDrawTarget(gdl, TRUE, 0.0f, NULL);
+        return;
+    }
     if (portAdsActive())
     {
         /* ADS Crosshair (FORK-060, debugging): the always-on cross at the aim

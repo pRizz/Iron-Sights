@@ -127,6 +127,7 @@ static void normalAim(s32 held, s32 pressed, s32 toggle)
 #include "test_settle_ticks.c"
 #include "test_hand_layer.c"
 #include "test_hip_arms.c"
+#include "test_dual_ads.c"
 
 int main(void)
 {
@@ -153,6 +154,7 @@ int main(void)
     testProjectileArcThrown();
     testSettleTicks();
     testSprint(); testLudicrousSprint(); testSprintToggle(); testSprintFeedback();
+    testDualAds(); /* FORK-108 */
     testHandLayerEnd(); testHipArms(); testExplosiveRounds(); testReinforcements(); testHeadshotsOnly(); /* FORK-075, FORK-078, FORK-081, FORK-083 */
     { /* The support palm faces up under the gun. The watch follows that
        * roll rather than being billboarded towards the camera. */
@@ -487,10 +489,7 @@ int main(void)
     assert(portAdsBlend() == 0.0f);
     g_PlayerIsInTank = 1;
     assert(!portAdsActive());
-    g_PlayerIsInTank = 0;
-    g_CurrentPlayer->hand_item[GUNLEFT] = ITEM_WPPKSIL;
-    assert(!portAdsActive());
-    g_CurrentPlayer->hand_item[GUNLEFT] = ITEM_UNARMED;
+    g_PlayerIsInTank = 0; /* a gun in each hand: test_dual_ads.c */
 
     for (i = ITEM_UNARMED; i <= ITEM_CAMERA; i++)
     {

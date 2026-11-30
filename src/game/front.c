@@ -4861,7 +4861,9 @@ static const struct PortSheetRow port_sheet_rows_is_graphics[] = {
     { SHROW_OPT, "graphics_viewmodel" },
 };
 static const struct PortSheetRow port_sheet_rows_is_aim[] = {
-    { SHROW_OPT, "aim_mode" }, { SHROW_OPT, "knife_ads" },
+    { SHROW_OPT, "aim_mode" },
+    { SHROW_OPT, "dual_ads" },                /* FORK-108: ADS with a gun in each hand */
+    { SHROW_OPT, "knife_ads" },
     { SHROW_OPT, "hip_arms" },                /* FORK-075: long-gun arms at the hip */
     { SHROW_OPT, "ads_spread" }, { SHROW_OPT, "weapon_kick" }, { SHROW_OPT, "ads_recoil" },
     { SHROW_OPT, "reload_speed" },            /* FORK-071 */

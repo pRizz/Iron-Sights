@@ -29,6 +29,29 @@ f32 portAdsWeaponRoll(s32 item);
 void portAdsBlendRotation(s32 item, struct coord3d *angles, f32 blend);
 /* Largest ADS field of view, as a fraction of the default (1 = no zoom). */
 f32 portAdsWeaponFovScale(s32 item);
+
+/* Dual Wield ADS (FORK-108, [display] dual_ads, on by default): with a gun in
+ * each hand, ADS turns the view and holds the red reticle at the centre, as it
+ * does for one gun, instead of moving the reticle over a still view. Both guns
+ * keep their hip pose, so no sight pose, hands or scope follow portAdsBlend,
+ * which stays 0; the view narrows a little and the ADS accuracy settings give
+ * half their bonus. Off, two guns keep the original red reticle aim. */
+#define PORT_DUAL_ADS_DEFAULT 1
+#define PORT_DUAL_ADS_FOV_SCALE 0.9f
+#define PORT_DUAL_ADS_ACCURACY_SHARE 0.5f
+/* The current player is in ADS with a gun in each hand. */
+s32 portAdsDualActive(void);
+/* 0 at the hip to 1 settled, while two guns are held; else 0. */
+f32 portAdsDualBlend(void);
+/* The current player's largest ADS field of view: the right gun's, or the
+ * two-gun figure. */
+f32 portAdsFovScale(void);
+/* The blend the ADS accuracy settings follow: one gun's in full, two guns' by
+ * their share. At most one of the two is above 0. */
+static inline f32 portAdsAccuracyBlendFor(f32 blend, f32 dualBlend)
+{
+    return blend + dualBlend * PORT_DUAL_ADS_ACCURACY_SHARE;
+}
 s32 portAdsHandGrips(s32 item, struct coord3d *trigger, struct coord3d *support);
 /* Preserve the selected gun pass's XY projection when reserving near depth. */
 Gfx *portAdsBeginHandLayer(Gfx *gdl, const Mtxf *gunProjection);

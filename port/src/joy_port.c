@@ -283,6 +283,7 @@ static s32 sDetonateUseReload = 1;
  * bondviewProcessInput reports shoot each tick (portJoyPortShootChord). */
 static s32 sShootNextPrev = 1;
 static s32 sAimMode = 1; /* [display] aim_mode: 1 = ADS, 0 = red reticle */
+static s32 sDualAds = PORT_DUAL_ADS_DEFAULT; /* [display] dual_ads (FORK-108): ADS with a gun in each hand */
 static s32 sSprint = 1;  /* [display] sprint: the Walk bind sprints instead */
 static s32 sLudicrousSprint = 0; /* [display] ludicrous_sprint: sprint at 5x, not 1.5x */
 static s32 sShootPrev[4];   /* shoot was down last tick */
@@ -422,6 +423,10 @@ s32 portJoyPortSetOption(const char *key, const char *value)
     }
     if (strcmp(key, "aim_mode") == 0) {
         sAimMode = atoi(value) != 0;
+        return 1;
+    }
+    if (strcmp(key, "dual_ads") == 0) {
+        sDualAds = atoi(value) != 0;
         return 1;
     }
     if (strcmp(key, "always_walk") == 0) {
@@ -595,6 +600,10 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
         *out = sAimMode;
         return 1;
     }
+    if (strcmp(key, "dual_ads") == 0) {
+        *out = sDualAds;
+        return 1;
+    }
     if (strcmp(key, "detonate_use_reload") == 0) {
         *out = sDetonateUseReload;
         return 1;
@@ -650,6 +659,10 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
     }
     if (strcmp(key, "aim_mode") == 0) {
         sAimMode = v != 0;
+        return 1;
+    }
+    if (strcmp(key, "dual_ads") == 0) {
+        sDualAds = v != 0;
         return 1;
     }
     if (strcmp(key, "always_walk") == 0) {
@@ -883,6 +896,7 @@ static s32 joyPortPermitted(void)
 }
 
 static f32 sAdsBlend[PORT_PADS];
+static s32 sAdsBlendDual[PORT_PADS]; /* sAdsBlend is the two-gun blend (FORK-108) */
 static s32 sAdsNormalAim[PORT_PADS];
 static PortSprintToggle sSprintToggle[PORT_PADS]; /* sprint_toggle latch, per pad */
 static u8 sSprintBoost[PORT_PADS]; /* the move scale applied the sprint boost since last taken */
@@ -1261,12 +1275,19 @@ void portAdsConfigureMovement(struct MoveData *move, s32 digitalX, s32 digitalY)
     move->crouchUp = move->crouchDown = 0;
 }
 
+/* A gun in each hand: Dual Wield ADS (FORK-108) keeps both at the hip. */
+static s32 joyPortAdsDual(void)
+{
+    return get_itemtype_in_hand(GUNLEFT) != 0;
+}
+
 static s32 joyPortAdsSupported(void)
 {
     const s32 item = getCurrentPlayerWeaponId(GUNRIGHT);
 
-    /* One sight at a time; other thrown weapons/gadgets and the tank keep their controls. */
-    return g_PlayerIsInTank != 1 && get_itemtype_in_hand(GUNLEFT) == 0
+    /* One sight at a time, or none with two guns; other thrown weapons/gadgets
+     * and the tank keep their controls. */
+    return g_PlayerIsInTank != 1 && (sDualAds || !joyPortAdsDual())
         && get_itemtype_in_hand(GUNRIGHT) != 0
         && ((item >= ITEM_WPPK && item <= ITEM_WATCHLASER) || item == ITEM_GRENADELAUNCH
             || item == ITEM_ROCKETLAUNCH || item == ITEM_THROWKNIFE || item == ITEM_TASER);
@@ -1275,10 +1296,13 @@ static s32 joyPortAdsSupported(void)
 static s32 joyPortAdsWeapon(void)
 {
     const s32 state = g_CurrentPlayer->hands[GUNRIGHT].weapon_action_state;
-    return joyPortAdsSupported()
-        && (state < GUN_ANIM_STATE_SWITCH_LOWER || state == GUN_ANIM_STATE_DRY_FIRE
-            || (getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_THROWKNIFE
-                && state >= GUN_ANIM_STATE_THROWKNIFE_DRAW && state <= GUN_ANIM_STATE_THROWKNIFE_RECOVER));
+    if (!joyPortAdsSupported()) return FALSE;
+    /* Two guns have no sight pose for a reload or switch to drop, so the view
+     * stays aimed through them, as the red reticle does. */
+    if (joyPortAdsDual()) return TRUE;
+    return state < GUN_ANIM_STATE_SWITCH_LOWER || state == GUN_ANIM_STATE_DRY_FIRE
+        || (getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_THROWKNIFE
+            && state >= GUN_ANIM_STATE_THROWKNIFE_DRAW && state <= GUN_ANIM_STATE_THROWKNIFE_RECOVER);
 }
 
 s32 portAdsUpdateAim(s32 held, s32 pressed, s32 toggle)
@@ -1301,10 +1325,35 @@ s32 portAdsActive(void)
         && (sAdsNormalAim[pad] || sHeld[pad][PORTACT_AIM_DOWN_SIGHTS] != 0);
 }
 
-f32 portAdsBlend(void)
+/* The pad's blend when it belongs to the asked kind of ADS (one gun's sight
+ * pose, or two guns at the hip), else 0. */
+static f32 joyPortAdsBlendOf(s32 dual)
 {
     const s32 pad = joyPortPad();
-    f32 blend = (pad >= 0 && joyPortPermitted() && joyPortAdsWeapon()) ? sAdsBlend[pad] : 0.0f;
+    if (pad < 0 || !joyPortPermitted() || !joyPortAdsWeapon()) return 0.0f;
+    if (joyPortAdsDual() != dual || sAdsBlendDual[pad] != dual) return 0.0f;
+    return sAdsBlend[pad];
+}
+
+s32 portAdsDualActive(void)
+{
+    return portAdsActive() && joyPortAdsDual();
+}
+
+f32 portAdsDualBlend(void)
+{
+    return joyPortAdsBlendOf(TRUE);
+}
+
+f32 portAdsFovScale(void)
+{
+    if (joyPortAdsDual()) return PORT_DUAL_ADS_FOV_SCALE;
+    return portAdsWeaponFovScale(getCurrentPlayerWeaponId(GUNRIGHT));
+}
+
+f32 portAdsBlend(void)
+{
+    f32 blend = joyPortAdsBlendOf(FALSE);
     /* The rocket launcher eases out, settling gently onto its stacked pins;
      * the end points (0 and 1) are unchanged. */
     if (getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_ROCKETLAUNCH) {
@@ -1356,8 +1405,9 @@ void portAdsTick(void)
 {
     const s32 pad = joyPortPad();
     f32 step;
+    s32 dual;
 
-    portAdsHandsTick(); /* FORK-075: before the dual-wield return below */
+    portAdsHandsTick(); /* FORK-075: every tick, whatever the returns below */
     if (pad < 0) return;
 #ifdef GE_VIDEO
     if(portHandGalleryActive()) joyPortHandGallery();
@@ -1377,11 +1427,17 @@ void portAdsTick(void)
     }
     /* A 150 ms raise/lower, independent of the simulation rate; the rocket
      * launcher's eased swing onto the shoulder takes 250 ms. */
-    step = g_GlobalTimerDelta / (getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_ROCKETLAUNCH ? 15.0f : 9.0f);
+    dual = joyPortAdsDual();
+    if (sAdsBlendDual[pad] != dual)
+    {   /* a sight pose never starts from the two-gun zoom's blend, nor the zoom from a pose's */
+        sAdsBlend[pad] = 0.0f;
+        sAdsBlendDual[pad] = dual;
+    }
+    step = g_GlobalTimerDelta / (!dual && getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_ROCKETLAUNCH ? 15.0f : 9.0f);
     sAdsBlend[pad] += portAdsActive() ? step : -step;
     if (sAdsBlend[pad] < 0.0f) sAdsBlend[pad] = 0.0f;
     if (sAdsBlend[pad] > 1.0f) sAdsBlend[pad] = 1.0f;
-    portKnifeAdsTick(pad, TRUE, sAdsBlend[pad], g_GlobalTimerDelta);
+    portKnifeAdsTick(pad, !dual, dual ? 0.0f : sAdsBlend[pad], g_GlobalTimerDelta); /* two knives keep the stock grip */
 #ifdef GE_VIDEO
     joyPortAdsAuditTransitionFrame();
 #endif
