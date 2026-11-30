@@ -19465,7 +19465,9 @@ visible box.
 Pages workflow, ROM-free) requires the stage to cover the visible window, the
 controls' variables to match it and the canvas to sit whole and centred in it:
 at a 390x844 start, after turns both ways, after turns and a browser-bar height
-change for which the page hears no event, after turns in fullscreen, under a
+change for which the page hears no event, in fullscreen (with turns where the
+browser lets a fullscreen window be resized: Edge does, the Chromium that CI
+installs does not, and there only the fullscreen fill is checked), under a
 model of the iPad's state (`tools/stale-viewport.mjs`: the layout stays at the
 emulated size while `outerWidth` and `visualViewport` report another window,
 with the visible width limited to the page's own) in both directions, with a
@@ -19486,7 +19488,10 @@ iPad in Chrome. Not verified: Safari on an iPad or iPhone, any Android
 browser, a Home Screen launch, a phone (a second device loaded the first
 preview and its result was not reported), and Playwright's WebKit, which is
 not installed on this machine. No per-frame work is added, so there is no
-benchmark for this change.
+benchmark for this change. The first push (a94e379f) failed the Pages build
+in this audit, at `page.setViewportSize` inside fullscreen (`To resize
+minimized/maximized/fullscreen window, restore it to normal state first`), so
+nothing was published from it; the audit now skips the turn there.
 
 **Safe-area text inset (2026-11-15).** The stage-filling canvas runs under an
 iPhone's notch and rounded corners, which clipped the show_fps counter in the

@@ -143,16 +143,28 @@ try {
             .catch(() => {});
         return !!document.fullscreenElement;
     });
+    let fullscreenTurns = fullscreen;
     if (fullscreen) {
-        for (const size of [landscape, portrait]) {
-            await resizeUnreported(phone.page, size);
-            const shown = await phone.page.evaluate(() => ({
+        const shown = () =>
+            phone.page.evaluate(() => ({
                 width: document.documentElement.clientWidth,
                 height: document.documentElement.clientHeight,
             }));
+        await expectFilled(phone.page, await shown(), 'Fullscreen');
+        for (const size of [landscape, portrait]) {
+            try {
+                await resizeUnreported(phone.page, size);
+            } catch (error) {
+                // Playwright's own Chromium refuses to resize a fullscreen
+                // window, so there the turn itself cannot be emulated.
+                if (!/fullscreen window/.test(String(error))) throw error;
+                fullscreenTurns = false;
+                await reportViewport(phone.page);
+                break;
+            }
             await expectFilled(
                 phone.page,
-                shown,
+                await shown(),
                 `Fullscreen rotation to ${size.width}x${size.height}`,
             );
             await reportViewport(phone.page);
@@ -216,7 +228,7 @@ try {
     await desktop.context.close();
     assert.deepEqual(errors, []);
     console.log(
-        `Stage rotation: reported and unreported rotations, browser bar${fullscreen ? ', fullscreen' : ''}${stuck ? ', a layout left at the old size' : ''} and desktop resize passed`,
+        `Stage rotation: reported and unreported rotations, browser bar${fullscreen ? (fullscreenTurns ? ', fullscreen turns' : ', fullscreen (this browser cannot resize a fullscreen window, so no turn in it)') : ''}${stuck ? ', a layout left at the old size' : ''} and desktop resize passed`,
     );
 } finally {
     await browser.close();
