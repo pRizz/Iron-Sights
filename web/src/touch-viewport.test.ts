@@ -69,13 +69,15 @@ test('a window width that shows nothing more is given up and not tried again', (
     // A desktop window zoomed to 200%, or a browser reporting device pixels.
     const trial = stepWidener(NO_WIDENER, { outer: 1280, layout: 640, maybeVisible: 640 });
     const expired = expireWidener(trial);
-    expect(expired).toEqual({ width: 0, maybeRejected: 2 });
+    expect(expired).toEqual({ width: 0, maybeRejected: 1280 });
     expect(stepWidener(expired, { outer: 1280, layout: 640, maybeVisible: 640 })).toEqual(expired);
-    expect(stepWidener(expired, { outer: 1600, layout: 800, maybeVisible: 800 })).toEqual(expired);
-    // Another ratio is another situation.
+    // Another window width is another try, so one bad trial cannot last past a turn.
     expect(
-        stepWidener(expired, { outer: 1180, layout: 820, maybeVisible: 820 }).maybeTrial,
+        stepWidener(expired, { outer: 1600, layout: 800, maybeVisible: 800 }).maybeTrial,
     ).toBeDefined();
+    expect(stepWidener(expired, { outer: 640, layout: 640, maybeVisible: 640 })).toEqual(
+        NO_WIDENER,
+    );
 });
 
 test('a trial that gained part of the width keeps that part when the rest fails', () => {
@@ -90,7 +92,15 @@ test('a trial that gained part of the width keeps that part when the rest fails'
     expect(partly.width).toBe(1000);
     const again = stepWidener(partly, { outer: 1180, layout: 820, maybeVisible: 1000 });
     expect(again.maybeTrial).toEqual({ hint: 1180, from: 1000, back: 1000 });
-    expect(expireWidener(again)).toEqual({ width: 1000, maybeRejected: 1.18 });
+    expect(expireWidener(again)).toEqual({ width: 1000, maybeRejected: 1180 });
+});
+
+test('a zoom that begins under a trial refuses that width', () => {
+    const trial = stepWidener(NO_WIDENER, { outer: 1180, layout: 820, maybeVisible: 820 });
+    expect(stepWidener(trial, { outer: 1180, layout: 820, maybeVisible: undefined })).toEqual({
+        width: 0,
+        maybeRejected: 1180,
+    });
 });
 
 test('no window width, no visible width or a narrower window widens nothing', () => {

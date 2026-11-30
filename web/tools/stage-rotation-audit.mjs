@@ -30,8 +30,15 @@ const measure = (page) =>
             canvas: box(canvas),
             buffer: [canvas.width, canvas.height],
             view: ['width', 'height'].map((side) =>
-                parseFloat(stage.style.getPropertyValue(`--touch-view-${side}`)),
+                parseFloat(getComputedStyle(stage).getPropertyValue(`--touch-view-${side}`)),
             ),
+            // The screens over the window that are showing: the room, the
+            // startup screen, an open dialog.
+            screens: ['.room-layer', '.startup-screen']
+                .map((selector) => document.querySelector(selector))
+                .filter((element) => element && element.getClientRects().length > 0)
+                .map((element) => [element.className.split(' ')[0], ...box(element)]),
+            dialog: [...document.querySelectorAll('dialog[open]')].map(box)[0],
             touch: stage.classList.contains('touch-mode'),
             pageWidth: document.scrollingElement.scrollWidth,
             widener: document.querySelector('.view-widener')?.getBoundingClientRect().width ?? 0,
@@ -70,6 +77,11 @@ async function expectFilled(page, size, label) {
         assert.ok(
             near(state.view, [size.width, size.height]),
             `${label}: the touch controls are sized for ${state.view}, not the stage`,
+        );
+    for (const [name, ...screen] of state.screens)
+        assert.ok(
+            near(screen, expected),
+            `${label}: .${name} is ${screen}, not the ${size.width}x${size.height} window`,
         );
     const [left, top, width, height] = state.canvas;
     const aspect = state.buffer[0] / state.buffer[1];
@@ -190,6 +202,26 @@ try {
             Math.abs(turned.pageWidth - 1180) <= 1,
             `The page is ${turned.pageWidth} wide, so no more than that can be visible`,
         );
+        // A dialog opened there is whole and centred in what is visible.
+        await expect(tablet.page.locator('.room-canvas')).toHaveAttribute(
+            'data-room-state',
+            'ready',
+            { timeout: 60_000 },
+        );
+        await tablet.page.getByRole('button', { name: 'Insert GoldenEye cartridge' }).focus();
+        await tablet.page.keyboard.press('Enter');
+        await expect(tablet.page.locator('.rom-dialog')).toBeVisible();
+        const [left, top, width, height] = (await measure(tablet.page)).dialog;
+        assert.ok(
+            left >= 0 && top >= 0 && left + width <= 1180 && top + height <= 682,
+            `The dialog at ${left},${top} ${width}x${height} is outside the 1180x682 window`,
+        );
+        assert.ok(
+            Math.abs(left + width / 2 - 590) <= 1 && Math.abs(top + height / 2 - 341) <= 1,
+            `The dialog at ${left},${top} ${width}x${height} is off centre in the window`,
+        );
+        await tablet.page.keyboard.press('Escape');
+        await expect(tablet.page.locator('.rom-dialog')).toBeHidden();
         // Its toolbar collapsing shows more height.
         await stickLayout(tablet.page, { width: 1180, height: 768 });
         await expectFilled(tablet.page, { width: 1180, height: 768 }, 'Toolbar collapsed');
@@ -199,7 +231,17 @@ try {
         assert.ok(back.pageWidth <= 821, `Upright, the page stayed ${back.pageWidth} wide`);
         // A window width that is not the visible width is tried and dropped.
         await stickLayout(tablet.page, { ...upright, outer: 1640 });
-        await tablet.page.waitForTimeout(1600);
+        // Tried for some frames, then dropped: the page is its own width again.
+        await tablet.page.waitForFunction(
+            () => document.querySelector('.view-widener')?.isConnected,
+            undefined,
+            { timeout: 10_000 },
+        );
+        await tablet.page.waitForFunction(
+            () => !document.querySelector('.view-widener')?.isConnected,
+            undefined,
+            { timeout: 30_000 },
+        );
         const refused = await expectFilled(tablet.page, upright, 'Unhelpful window width');
         assert.ok(
             refused.pageWidth <= 821 && refused.widener <= 821,
@@ -228,7 +270,7 @@ try {
     await desktop.context.close();
     assert.deepEqual(errors, []);
     console.log(
-        `Stage rotation: reported and unreported rotations, browser bar${fullscreen ? (fullscreenTurns ? ', fullscreen turns' : ', fullscreen (this browser cannot resize a fullscreen window, so no turn in it)') : ''}${stuck ? ', a layout left at the old size' : ''} and desktop resize passed`,
+        `Stage rotation, with the room over it: reported and unreported rotations, browser bar${fullscreen ? (fullscreenTurns ? ', fullscreen turns' : ', fullscreen (this browser cannot resize a fullscreen window, so no turn in it)') : ''}${stuck ? ', a layout left at the old size' : ''} and desktop resize passed`,
     );
 } finally {
     await browser.close();

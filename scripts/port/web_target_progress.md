@@ -1180,15 +1180,19 @@ turns both ways, turns without events, a browser-bar height change, fullscreen
 and a model of the iPad's state; they pass in Edge on Windows at phone and
 tablet size with `test:touch`, `test:launcher`, `test:room`, `test:startup`,
 the typecheck and 280 unit tests. Not checked: Safari on an iPad or iPhone,
-Android, a Home Screen launch, a phone. Left as it was: the room, the startup
-screen and overlays outside the stage still take the browser's layout, so on
-that iPad they stay too tall after a turn.
+Android, a Home Screen launch, a phone. The stage fix was published from
+c5d4f5d3 (a94e379f failed the Pages build in the new audit's fullscreen step).
+A follow-up the same day gave the room, the startup screen, modal dialogs, the
+hint and the phone-keyboard button the same visible box, counts the widening
+trial in frames so a game stall cannot end it, and fixed a measuring race in
+the real-ROM audit's new steps. On the iPad the room and the startup screen
+then read 1180x682 in landscape and the owner confirmed they fit; a dialog was
+not opened there.
 
 **Next action:** After the Pages publication, turn an iPhone and an Android
-phone both ways in play, in Safari and from a Home Screen launch, and confirm
-the picture fills the screen with the controls in their corners. If the room or
-the startup screen is seen cropped after a turn, give them the stage's visible
-box too.
+phone both ways in play and in the room, in Safari and from a Home Screen
+launch, and confirm the picture and the room fill the screen with the controls
+in their corners.
 
 **2026-11-15 safe-area text inset:** Reported on an iPhone: with show_fps on, the
 counter was cut off in the top-left corner under the notch/rounded corner. The

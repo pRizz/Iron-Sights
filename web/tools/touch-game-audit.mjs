@@ -176,18 +176,28 @@ try {
         });
     // maybeVisible is the visible window when the browser's layout is not it.
     const expectFilledStage = async (label, maybeVisible) => {
+        // Wait for the stage to reach the window and the picture to reach the
+        // stage; a picture that still fits the old stage is not an answer.
         await page
             .waitForFunction(
-                () => {
+                (maybeSize) => {
                     const canvas = document.querySelector('#canvas');
                     const stage = canvas.parentElement;
+                    const root = document.documentElement;
+                    const wanted = maybeSize ?? {
+                        width: root.clientWidth,
+                        height: root.clientHeight,
+                    };
+                    const box = stage.getBoundingClientRect();
                     const height = Math.min(stage.clientHeight, (stage.clientWidth * 3) / 4);
                     return (
+                        Math.abs(box.width - wanted.width) <= 1 &&
+                        Math.abs(box.height - wanted.height) <= 1 &&
                         canvas.width === Math.round(stage.clientWidth * devicePixelRatio) &&
                         canvas.height === Math.round(height * devicePixelRatio)
                     );
                 },
-                undefined,
+                maybeVisible,
                 { timeout: 10000 },
             )
             .catch(() => {});

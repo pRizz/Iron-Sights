@@ -317,8 +317,14 @@
     font-size: 14px;
 }
 .touch-text-launch {
-    right: calc(max(12px, env(safe-area-inset-right)) + 24px);
-    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 20px);
+    right: calc(
+        100% - var(--touch-view-left, 0px) - var(--touch-view-width, 100%) +
+            max(12px, env(safe-area-inset-right)) + 24px
+    );
+    bottom: calc(
+        100% - var(--touch-view-top, 0px) - var(--touch-view-height, 100%) +
+            max(20px, env(safe-area-inset-bottom)) + 20px
+    );
     min-height: 48px;
     padding: 6px 16px;
     background: #141a18e6;

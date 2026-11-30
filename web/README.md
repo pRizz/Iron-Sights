@@ -99,9 +99,9 @@ check: on the assembled site the game stage must cover the visible window after
 a phone or tablet turns either way, the browser's bar hides or the page goes
 fullscreen, including turns for which the page hears no event and the state
 Chrome on an iPad is left in, where the browser keeps the page laid out at the
-old size (`tools/stale-viewport.mjs` models both). In touch play the stage takes
-the visible viewport's box and the page widens itself to the window when the
-layout is narrower. The real-ROM audit above repeats those turns with the game
+old size (`tools/stale-viewport.mjs` models both). In touch play the stage, the
+room, the startup screen and dialogs take the visible viewport's box and the
+page widens itself to the window when the layout is narrower. The real-ROM audit above repeats those turns with the game
 running and requires the framebuffer and the controls to follow.
 `MIDAS_SLIDER_Y=59 node tools/touch-slider-audit.mjs ../baserom.u.z64` opens
 Options > Audio and edits Music Volume with held finger taps, −/+, Done, Cancel

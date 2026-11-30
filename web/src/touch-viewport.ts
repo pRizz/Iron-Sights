@@ -7,7 +7,9 @@
 // box, innerWidth, 100dvw and visualViewport all stay 820 wide in a window 1180
 // wide, over a layout 1042 tall with 682 of it visible. Two readings were right
 // there: visualViewport's height, and outerWidth. So in touch play:
-//  - the stage takes visualViewport's box, which is what is visible;
+//  - the stage takes visualViewport's box, which is what is visible, and so
+//    do the room, the startup screen, dialogs and hints (the box is published
+//    on the page's root for all of them);
 //  - what is visible cannot be wider than the page, so when the window
 //    (outerWidth) is wider the page is widened to it, and visualViewport then
 //    says how much of that width is really on screen.
@@ -38,7 +40,7 @@ export type Widener = {
     width: number;
     /** A window width being tried, the visible width it started from and the width to go back to. */
     maybeTrial?: { hint: number; from: number; back: number };
-    /** A window-to-visible ratio that widening did not help. */
+    /** A window width that widening did not help, until the window is another width. */
     maybeRejected?: number;
 };
 export const NO_WIDENER: Widener = { width: 0 };
@@ -55,8 +57,12 @@ export type WidthReading = {
 // One reading later: keep, trim, try or settle the page's extra width.
 export function stepWidener(state: Widener, reading: WidthReading): Widener {
     const { outer, layout, maybeVisible } = reading;
-    const maybeRejected = state.maybeRejected;
-    if (maybeVisible === undefined) return { width: 0, maybeRejected };
+    // A refusal lasts while the window keeps that width; the next turn tries again.
+    const maybeRejected = state.maybeRejected === outer ? outer : undefined;
+    // No reading (a zoom): hold nothing. A zoom that began under a trial is the
+    // browser shrinking a page it found too wide, so that width is refused.
+    if (maybeVisible === undefined)
+        return { width: 0, maybeRejected: state.maybeTrial?.hint ?? maybeRejected };
     // The trial ends when more became visible; it expires otherwise.
     if (state.maybeTrial && maybeVisible <= state.maybeTrial.from + 1) return state;
     // Never wider than what is visible, or the page would pan sideways, and
@@ -67,9 +73,7 @@ export function stepWidener(state: Widener, reading: WidthReading): Widener {
     // A window wider than both what is visible and the layout: the browser
     // did not lay the page out again for it.
     const wider = Number.isFinite(outer) && outer > maybeVisible + 1 && outer > layout + 1;
-    const ratio = outer / maybeVisible;
-    const refused = maybeRejected !== undefined && Math.abs(ratio - maybeRejected) < 0.02;
-    if (!wider || refused) return { width, maybeRejected };
+    if (!wider || maybeRejected !== undefined) return { width, maybeRejected };
     return {
         width: outer,
         maybeTrial: { hint: outer, from: maybeVisible, back: width },
@@ -81,12 +85,13 @@ export function stepWidener(state: Widener, reading: WidthReading): Widener {
 // (a zoomed desktop window, a browser that reports it in other units).
 export function expireWidener(state: Widener): Widener {
     if (!state.maybeTrial) return state;
-    const { hint, from, back } = state.maybeTrial;
-    return { width: back, maybeRejected: hint / from };
+    const { hint, back } = state.maybeTrial;
+    return { width: back, maybeRejected: hint };
 }
 
-// A browser answers a wider page within a few frames; past this it will not.
-const TRIAL_MS = 1000;
+// A browser answers a wider page within a few frames (three on the iPad); past
+// this many it will not. Frames, not time: a game stall must not end a trial.
+const TRIAL_FRAMES = 60;
 const VIEW_SIDES = ['left', 'top', 'width', 'height'] as const;
 
 export function observeTouchViewport(stage: HTMLElement): () => void {
@@ -100,17 +105,30 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
     spacer.style.cssText =
         'position:absolute;left:0;top:0;height:1px;visibility:hidden;pointer-events:none';
     let widener = NO_WIDENER;
-    let expiry = 0;
+    let trialFrame = 0;
+    let trialFramesLeft = 0;
+    const countTrial = () => {
+        trialFrame = 0;
+        if (!widener.maybeTrial) return;
+        if (--trialFramesLeft > 0) {
+            trialFrame = requestAnimationFrame(countTrial);
+            return;
+        }
+        widen(expireWidener(widener));
+        update();
+    };
     const playing = () =>
         stage.classList.contains('touch-mode') &&
         !maybeExperience?.classList.contains('controls-open');
+    // On the page's root, so every screen over the window inherits the box.
+    const holder = maybeExperience instanceof HTMLElement ? maybeExperience : stage;
     const publish = (maybeBox: ViewBox | undefined) => {
         for (const side of VIEW_SIDES) {
             const name = `--touch-view-${side}`;
             const value = maybeBox ? `${maybeBox[side]}px` : '';
-            if (stage.style.getPropertyValue(name) === value) continue;
-            if (value) stage.style.setProperty(name, value);
-            else stage.style.removeProperty(name);
+            if (holder.style.getPropertyValue(name) === value) continue;
+            if (value) holder.style.setProperty(name, value);
+            else holder.style.removeProperty(name);
         }
     };
     const widen = (next: Widener) => {
@@ -120,15 +138,13 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
                 if (!spacer.isConnected) document.body.append(spacer);
             } else spacer.remove();
         }
-        if (!next.maybeTrial) window.clearTimeout(expiry);
-        else if (next.maybeTrial !== widener.maybeTrial) {
-            window.clearTimeout(expiry);
-            expiry = window.setTimeout(() => {
-                widen(expireWidener(widener));
-                update();
-            }, TRIAL_MS);
-        }
+        const begun = next.maybeTrial && next.maybeTrial !== widener.maybeTrial;
         widener = next;
+        if (!next.maybeTrial || begun) cancelAnimationFrame(trialFrame);
+        if (begun) {
+            trialFramesLeft = TRIAL_FRAMES;
+            trialFrame = requestAnimationFrame(countTrial);
+        }
     };
     const update = () => {
         const maybeBox = playing()
@@ -172,7 +188,7 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
         for (const type of viewportEvents) maybeViewport?.removeEventListener(type, update);
         document.removeEventListener('fullscreenchange', update);
         coarse.removeEventListener('change', update);
-        window.clearTimeout(expiry);
+        cancelAnimationFrame(trialFrame);
         spacer.remove();
         publish(undefined);
     };
