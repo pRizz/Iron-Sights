@@ -236,6 +236,8 @@ padN_stickmode.
                       |            | has a saved record (except 007). 17:03+ = save cap.
   watch_static        | 1          | 0 removes the watch's static and sound
   hit_markers         | 1          | Brief marker on confirmed character damage
+  kill_markers        | 1          | The hit that kills shows a red marker, held
+                      |            | a little longer; needs hit_markers
   hit_sounds          | 1          | Solo: confirmed hits keep their close-range
                       |            | flesh impact sound at any distance
   damage_indicators   | 1          | Red arcs toward the source of damage

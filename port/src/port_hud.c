@@ -46,8 +46,10 @@ extern void *memmove(void *dst, const void *src, size_t size);
 #define HUD_TOAST_LIFETIME 210.0f /* 3.5 s at 60 timer units per second */
 #define HUD_TOAST_FADE 18.0f /* 300 ms */
 #define HUD_PI 3.14159265358979323846f
-static const char *const phKeys[] = { "hit_markers", "damage_indicators", "objective_notifications", "weapon_hud", "weapon_hud_icons", "always_health" };
-static s32 phOptions[] = { 1, 1, 1, 1, 1, 1 };
+#define HUD_HIT_TIME 12.0f  /* 200 ms */
+#define HUD_KILL_TIME 18.0f /* 300 ms: a kill's marker also holds longer, a cue that is not colour */
+static const char *const phKeys[] = { "hit_markers", "damage_indicators", "objective_notifications", "weapon_hud", "weapon_hud_icons", "always_health", "kill_markers" };
+static s32 phOptions[] = { 1, 1, 1, 1, 1, 1, 1 };
 #define HUD_OPTIONS (sizeof(phOptions) / sizeof(phOptions[0]))
 typedef struct { f32 time, bearing; s32 directional; } HudDamage;
 typedef struct { s32 index, letter, status; char text[192]; } HudToast;
@@ -55,7 +57,7 @@ typedef struct {
     f32 hitTime, toastTime;
     f32 weaponIdle, healthIdle, health, armour;
     s32 observed, weapon;
-    s32 headshot, toastCount, mainObjectivesNotified;
+    s32 headshot, kill, toastCount, mainObjectivesNotified;
     HudDamage damage[4];
     HudToast toasts[HUD_TOASTS];
 } HudState;
@@ -83,6 +85,7 @@ s32 portHudOptionSet(const char *key, s32 value)
         }
         if (!value) for (p = 0; p < 4; p++) {
             if (i == 0) phState[p].hitTime = 0;
+            if (i == 6) phState[p].kill = 0;
             if (i == 1) memset(phState[p].damage, 0, sizeof(phState[p].damage));
             if (i == 2) { phState[p].toastCount = 0; phState[p].mainObjectivesNotified = 0; }
         }
@@ -100,12 +103,18 @@ void portHudReset(s32 player)
     portSprintFeedbackReset(player); /* FORK-006: no indicator or widening carried over */
 }
 
-void portHudHit(s32 attacker, s32 headshot)
+void portHudHit(s32 attacker, s32 headshot, s32 kill)
 {
+    HudState *h;
+    s32 sameBlast;
     if (!phOptions[0] || attacker < 0 || attacker >= 4) return;
-    /* A body pellet must not overwrite a headshot from the same blast. */
-    phState[attacker].headshot = headshot || (phState[attacker].hitTime > 10.0f && phState[attacker].headshot);
-    phState[attacker].hitTime = 12.0f;
+    h = &phState[attacker];
+    /* A later pellet must not overwrite a headshot or a kill from the same
+     * blast: hits within two timer units of the last one share its marker. */
+    sameBlast = h->hitTime > (h->kill ? HUD_KILL_TIME : HUD_HIT_TIME) - 2.0f;
+    h->headshot = headshot || (sameBlast && h->headshot);
+    h->kill = (kill && phOptions[6]) || (sameBlast && h->kill); /* Kill Markers (FORK-106) */
+    h->hitTime = h->kill ? HUD_KILL_TIME : HUD_HIT_TIME;
 }
 
 void portHudDamage(s32 victim, f32 incomingX, f32 incomingZ)
@@ -597,7 +606,8 @@ Gfx *portHudDraw(Gfx *g)
     }
     if (phOptions[0] && h->hitTime > 0) {
         f32 x = g_CurrentPlayer->crosshair_angle.x, y = g_CurrentPlayer->crosshair_angle.y;
-        const u32 color = (h->headshot ? 0xf6cf7900 : 0xf1f5f900) | (u32)((h->hitTime < 5 ? h->hitTime/5 : 1) * 255);
+        /* White, gold for a headshot, red for a kill (which wins over gold). */
+        const u32 color = (h->kill ? 0xf5222d00 : h->headshot ? 0xf6cf7900 : 0xf1f5f900) | (u32)((h->hitTime < 5 ? h->hitTime/5 : 1) * 255);
         if (portAdsActive()) { x = cx; y = cy; }
 #if IS_64_BIT
         g = phHitMarker(g, x, y, color);

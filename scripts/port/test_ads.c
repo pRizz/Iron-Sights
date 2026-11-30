@@ -33,7 +33,7 @@ static OSTime testTime = 1;
 static s32 savedSprint = -1, savedLudicrousSprint = -1;
 static s32 savedKnifeStyle = -1;
 static s32 savedCrosshairSize = -1;
-static s32 savedHud[6] = {-1,-1,-1,-1,-1,-1};
+static s32 savedHud[HUD_OPTIONS] = { [0 ... HUD_OPTIONS - 1] = -1 }; /* one a HUD key, however many */
 uintptr_t osVirtualToPhysical(void *address) { return (uintptr_t)address; }
 
 s32 portVideoOptionGet(const char *key, s32 *out) { (void) key; (void) out; return 0; }

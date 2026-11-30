@@ -9,7 +9,8 @@ s32 portHudOptionGet(const char *key, s32 *value);
 s32 portHudOptionSet(const char *key, s32 value);
 void portHudReset(s32 player);
 void portHudTick(void);
-void portHudHit(s32 attacker, s32 headshot);
+/* kill: the hit left its target dead (Kill Markers, FORK-106). */
+void portHudHit(s32 attacker, s32 headshot, s32 kill);
 void portHudDamage(s32 victim, f32 incomingX, f32 incomingZ);
 s32 portHudObjective(s32 index, s32 letter, s32 status, const char *text);
 /* True while an alert for this objective result is shown or waiting. */

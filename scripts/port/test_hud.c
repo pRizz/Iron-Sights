@@ -290,6 +290,7 @@ static void testMainObjectiveCue(void)
 #include "test_hud_objective_messages.inl"
 #include "test_hud_corner.inl"
 #include "test_hud_vector.inl"
+#include "test_hud_kill_markers.inl"
 
 int main(void)
 {
@@ -375,12 +376,13 @@ int main(void)
     assert(portHudOptionSet("weapon_hud_icons", 1));
     assert(!portHudOptionGet("not_a_setting", &value));
     assert(!portHudOptionSet("not_a_setting", 0));
-    portHudHit(-1, 1); portHudDamage(4, 1, 0);
+    portHudHit(-1, 1, 0); portHudDamage(4, 1, 0);
     assert(phState[0].hitTime == 0);
-    portHudHit(1, 1);
+    portHudHit(1, 1, 0);
     assert(phState[1].hitTime > 0 && phState[0].hitTime == 0);
-    portHudHit(1, 0);
+    portHudHit(1, 0, 0);
     assert(phState[1].headshot); /* multiple pellets retain the headshot cue */
+    testKillMarkers(); portHudHit(1, 1, 0);
     portHudDamage(0, 0, 1); /* incoming from behind, facing north */
     assert(cosf(phDamageAngle(&phState[0].damage[0], 0)) < -0.99f);
     assert(sinf(phDamageAngle(&phState[0].damage[0], 90)) > 0.99f);
@@ -419,7 +421,7 @@ int main(void)
 
     for (i = 0; i < 4; i++) {
         portHudReset(0);
-        portHudHit(0, 0); portHudDamage(0, -1, 0);
+        portHudHit(0, 0, 0); portHudDamage(0, -1, 0);
         assert(portHudObjective(0, 0, OBJECTIVESTATUS_COMPLETE, "Neutralise all alarms\n"));
         assert(portHudObjective(0, 0, OBJECTIVESTATUS_COMPLETE, "duplicate"));
         assert(phState[0].toastCount == 1);
@@ -445,7 +447,7 @@ int main(void)
     playerCount = 1;
     portHudOptionSet("objective_notifications", 0);
     assert(!phState[0].toastCount && !portHudObjective(0,0,0,"off"));
-    portHudOptionSet("hit_markers", 0); portHudHit(1, 1);
+    portHudOptionSet("hit_markers", 0); portHudHit(1, 1, 0);
     assert(phState[1].hitTime == 0);
     portHudOptionSet("damage_indicators", 0); portHudDamage(0, 0, 1);
     assert(phState[0].damage[0].time == 0);

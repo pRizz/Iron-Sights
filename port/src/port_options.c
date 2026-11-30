@@ -369,6 +369,7 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("projectile_arc",     "[display]", "Projectile Arc\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-069 */
     TOGGLE("arc_crosshair",      "[display]", "Arc Impact Crosshair\n", PORTOPT_CAT_GAMEPLAY), /* FORK-069 */
     TOGGLE("hit_markers",        "[display]", "Hit Markers\n",        PORTOPT_CAT_GAMEPLAY),
+    TOGGLE("kill_markers",       "[display]", "Kill Markers\n",       PORTOPT_CAT_GAMEPLAY), /* FORK-106 */
     TOGGLE("hit_sounds",         "[display]", "Hit Sounds\n",         PORTOPT_CAT_GAMEPLAY),
     TOGGLE("damage_indicators",  "[display]", "Damage Direction\n",   PORTOPT_CAT_GAMEPLAY),
     TOGGLE("debrief_hit_map",    "[display]", "Debrief Hit Map\n",    PORTOPT_CAT_GAMEPLAY),

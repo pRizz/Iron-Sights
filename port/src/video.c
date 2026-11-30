@@ -2477,6 +2477,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "noclip_view=4\n");  /* PORT_NOCLIP_VIEW_DEFAULT (FORK-072) */
     fprintf(f, "sprint=1\nludicrous_sprint=0\n");
     fprintf(f, "hit_markers=1\n");
+    fprintf(f, "kill_markers=1\n");
     fprintf(f, "hit_sounds=1\n");
     fprintf(f, "damage_indicators=1\n");
     fprintf(f, "debrief_hit_map=1\n");

@@ -4,6 +4,8 @@ param(
     [ValidateSet('Wide','Classic')][string]$Aspect = 'Wide',
     [string]$Resolution,
     [switch]$BodyHit,
+    # FORK-106: the audited hit is a kill, so its marker is the red Kill Marker.
+    [switch]$KillHit,
     [switch]$Icons,
     [switch]$AutomaticHealth,
     [int]$Item = 8,
@@ -80,6 +82,7 @@ $auditEnv = @{ SDL_AUDIODRIVER='dummy';
     GE_HUD_AUDIT=[string]$Item; GE_FRAMES='2100'; GE_SEED='1'
 }
 if ($BodyHit) { $auditEnv.GE_HUD_AUDIT_BODY = '1' }
+if ($KillHit) { $auditEnv.GE_HUD_AUDIT_KILL = '1' }
 if ($LeftItem) { $auditEnv.GE_HUD_AUDIT_LEFT = [string]$LeftItem }
 if ($Dialogue) { $auditEnv.GE_HUD_AUDIT_DIALOGUE = '1' }
 if ($ToastFade) { $auditEnv.GE_HUD_AUDIT_TOAST_FADE = '1' }

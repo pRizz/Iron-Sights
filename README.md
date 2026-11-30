@@ -237,6 +237,7 @@ Combat Feedback** and **HUD Additions**. Mission Timer is the original setting o
 **Gameplay > HUD**, extended by Iron Sights:
 
 - **Hit Markers:** thin, smoothed white lines confirm damage to a character; headshots use gold.
+- **Kill Markers:** the hit that kills shows the marker in red and holds it a little longer.
 - **Hit Sounds:** in solo play, a confirmed hit keeps its close-range flesh impact sound at any distance.
 - **Damage Direction:** short red arcs point toward incoming damage and follow your view as you turn.
 - **Debrief Hit Map:** the solo mission debrief shows front and back body figures, drawn as ink-outlined ovals shaded red by how often each part was hit, with a dot where each of your bullets hit; headshots are gold and kill shots ringed in red. The hit counts stack under the kill total to make room; select them or the figures for a closer look, whose PARTS tab lists hits, kill shots and shares of hits and damage by body part, plus gun and hat hits.

@@ -13544,7 +13544,7 @@ void record_damage_kills(f32 damage_amount, f32 vectorx, f32 vectorz, s32 player
                     || g_CurrentPlayer->bondarmour < g_CurrentPlayer->oldarmour)
                 {
                     portHudDamage(get_cur_playernum(), vectorx, vectorz);
-                    if (playerid != get_cur_playernum()) portHudHit(playerid, 0);
+                    if (playerid != get_cur_playernum()) portHudHit(playerid, 0, g_CurrentPlayer->bondhealth <= 0.0f);
                 }
 #endif
 

@@ -696,8 +696,8 @@ void explosionInflictDamage(PropRecord *arg0, f32 horiz_range, f32 vert_range)
                             if (temp_s0->chr->damage > before
                                 && portExplosionShowsHitMarker(temp_s2->explosion_type)) /* FORK-078 */
                             {
-                                extern void portHudHit(s32 attacker, s32 headshot);
-                                portHudHit((s32)temp_s2->player, 0);
+                                extern void portHudHit(s32 attacker, s32 headshot, s32 kill);
+                                portHudHit((s32)temp_s2->player, 0, temp_s0->chr->damage >= temp_s0->chr->maxdamage);
                             }
 #endif
                         }

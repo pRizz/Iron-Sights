@@ -63,8 +63,8 @@ static const char *const sResetIsAim[] = {
     "sprint_fov", "touch_double_tap_fire",
 };
 static const char *const sResetIsFeedback[] = {
-    "hit_markers", "hit_sounds", "damage_indicators", "debrief_hit_map", "tracer_strength", "shotgun_tracers",
-    "decorative_pellets", "explosive_rounds", "explosive_rounds_guards",
+    "hit_markers", "kill_markers", "hit_sounds", "damage_indicators", "debrief_hit_map", "tracer_strength",
+    "shotgun_tracers", "decorative_pellets", "explosive_rounds", "explosive_rounds_guards",
 };
 static const char *const sResetIsEnemies[] = {
     "reinforcements", "headshots_only", "headshots_only_melee",

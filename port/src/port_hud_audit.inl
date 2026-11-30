@@ -64,7 +64,8 @@ static void phVisualAudit(s32 p)
         }
         if (!fired && time >= 100.0f) {
             extern void portConLogf(const char *fmt, ...);
-            portHudHit(0, getenv("GE_HUD_AUDIT_BODY") == NULL);
+            /* GE_HUD_AUDIT_KILL: the hit is a kill, for its red marker (FORK-106). */
+            portHudHit(0, getenv("GE_HUD_AUDIT_BODY") == NULL, getenv("GE_HUD_AUDIT_KILL") != NULL);
             g_CurrentPlayer->bondhealth = 0.625f;
             g_CurrentPlayer->bondarmour = 0.5f;
             /* Known attacker on Bond's right, using the game's movement

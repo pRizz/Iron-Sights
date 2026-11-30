@@ -2661,7 +2661,7 @@ bool handles_shot_actors(ChrRecord *self, s32 hitpart, coord3d *vector, s32 weap
                 const f32 before = g_CurrentPlayer->bondhealth + g_CurrentPlayer->bondarmour;
                 record_damage_kills(damageToCause * 0.125f, vector->x, vector->z, playerNum, 1);
                 if (isPlayer && before > g_CurrentPlayer->bondhealth + g_CurrentPlayer->bondarmour
-                    && playerNum != get_cur_playernum()) portHudHit(playerNum, hitpart == HIT_HEAD);
+                    && playerNum != get_cur_playernum()) portHudHit(playerNum, hitpart == HIT_HEAD, g_CurrentPlayer->bondhealth <= 0.0f);
             }
 #else
             record_damage_kills(damageToCause * 0.125f, vector->x, vector->z, playerNum, 1);
@@ -2681,7 +2681,7 @@ bool handles_shot_actors(ChrRecord *self, s32 hitpart, coord3d *vector, s32 weap
 
 #ifndef TARGET_N64
             if (isPlayer && self->damage > beforeDamage) {
-                portHudHit(get_cur_playernum(), hitpart == HIT_HEAD);
+                portHudHit(get_cur_playernum(), hitpart == HIT_HEAD, self->damage >= self->maxdamage);
                 portHitSoundConfirmed(myprop);
                 portHitMapDamage(self, beforeDamage);
             }
