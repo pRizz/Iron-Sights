@@ -154,6 +154,9 @@ static const s32 sAimModeVals[] = { 1, 0 };
 static const char *const sAimModeText[] = { "ADS\n", "Red Reticle\n" };
 static const s32 sKnifeAdsVals[] = { 0, 1 };
 static const char *const sKnifeAdsText[] = { "Butt Centered\n", "Tip Centered\n" };
+/* ADS Aim Assist (FORK-109): how hard raising the sights turns the view to an enemy (port_ads_aim_assist.h) */
+static const s32 sAimAssistVals[] = { 0, 1, 2, 3, 4 };
+static const char *const sAimAssistText[] = { "Off\n", "Light\n", "Medium\n", "Heavy\n", "Aimbot\n" };
 static const s32 sWeaponKickVals[] = { 0, 1, 2, 3 };
 static const char *const sWeaponKickText[] = { "Original\n", "Enhanced\n", "Ludicrous\n", "Cartoon\n" };
 /* ADS Bullet Spread and Visual ADS Kick (FORK-045): the percent kept in ADS.
@@ -443,6 +446,8 @@ static const struct PortOpt sOpts[] = {
     ENUMP ("ads_spread",         "[display]", "ADS Bullet Spread\n",  PORTOPT_CAT_GAMEPLAY, sAdsKeptVals, sAdsKeptText, 0),
     ENUMR ("weapon_kick",        "[display]", "Visual Weapon Kick\n", PORTOPT_CAT_GAMEPLAY, sWeaponKickVals, sWeaponKickText, NULL), /* FORK-061 */
     ENUMP ("ads_recoil",         "[display]", "Visual ADS Kick\n",    PORTOPT_CAT_GAMEPLAY, sAdsKeptVals, sAdsKeptText, 0),
+    ENUMR ("ads_aim_assist",     "[display]", "ADS Aim Assist\n",     PORTOPT_CAT_GAMEPLAY, sAimAssistVals, sAimAssistText, NULL), /* FORK-109 */
+    TOGGLE("show_aim_assist_cone", "[display]", "Debug Aim Assist Cone\n", PORTOPT_CAT_GAMEPLAY), /* FORK-109 */
     ENUMR ("reload_speed",       "[display]", "Reload Speed\n",       PORTOPT_CAT_GAMEPLAY, sReloadSpeedVals, sReloadSpeedText, NULL), /* FORK-071 */
     ENUMR ("ammo_capacity",      "[display]", "Ammo Capacity\n",      PORTOPT_CAT_GAMEPLAY, sAmmoCapacityVals, sAmmoCapacityText, NULL), /* FORK-099 */
     ENUMR ("number_format",      "[display]", "Number Format\n",      PORTOPT_CAT_GAMEPLAY, sNumberFormatVals, sNumberFormatText, NULL), /* FORK-100 */

@@ -576,6 +576,32 @@ padN_stickmode.
                       |            | Shotguns keep theirs. Also scales
                       |            | weapon_kick in ADS. Visual only; aim is
                       |            | unchanged
+  ads_aim_assist      | 0          | ADS Aim Assist: raising the sights turns
+                      |            | the view to an armed enemy near the
+                      |            | centre: 0 = off, 1 = light (within 4
+                      |            | degrees, half the way, on the raise only),
+                      |            | 2 = medium (7 degrees, all the way, then a
+                      |            | weak pull while aiming), 3 = heavy (12
+                      |            | degrees, a strong pull), 4 = aimbot (locks
+                      |            | on anyone on screen). Aims at the chest, or
+                      |            | the head with headshots_only; when cover
+                      |            | hides the chest, at the head or the side
+                      |            | that shows. Only weapons
+                      |            | Auto-Aim works with. Not in demos, nor in
+                      |            | multiplayer with mp_no_auto_aim=1
+  show_aim_assist_cone | 0         | Debug Aim Assist Cone: 1 = draws what
+                      |            | ads_aim_assist looks at, at the hip and in
+                      |            | ADS: a labelled ring at its cone, a
+                      |            | fainter one where a kept target is let
+                      |            | go, and on the held target a dot at the
+                      |            | aim point and a box for the zone the pull
+                      |            | leaves alone (green inside it, amber
+                      |            | while pulling). At the hip the cone's
+                      |            | ring and a dot turn green on an enemy
+                      |            | that raising the sights would take; both
+                      |            | rings are green while one is held.
+                      |            | Nothing while ads_aim_assist is 0 or
+                      |            | cannot act; aimbot has no ring
   weapon_kick         | 1          | Visual Weapon Kick:
                       |            | 1 = every round kicks the gun back and up,
                       |            | with a capped climb in automatic fire;

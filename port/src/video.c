@@ -2441,6 +2441,8 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "dual_ads=1\n");     /* PORT_DUAL_ADS_DEFAULT (FORK-108) */
     fprintf(f, "hip_arms=0\n");     /* PORT_HIP_ARMS_DEFAULT (FORK-075) */
     fprintf(f, "ads_spread=%d\nads_recoil=%d\n", PORT_ADS_ACCURACY_DEFAULT, PORT_ADS_ACCURACY_DEFAULT);
+    fprintf(f, "ads_aim_assist=0\n"); /* PORT_AIM_ASSIST_DEFAULT (FORK-109) */
+    fprintf(f, "show_aim_assist_cone=0\n"); /* PORT_AIM_ASSIST_DEBUG_DEFAULT (FORK-109) */
     fprintf(f, "weapon_kick=%d\n", PORT_GUN_KICK_DEFAULT);
     fprintf(f, "reload_speed=1\n"); /* PORT_RELOAD_SPEED_DEFAULT (FORK-071) */
     fprintf(f, "ammo_capacity=1\n"); /* PORT_AMMO_CAPACITY_DEFAULT (FORK-099) */

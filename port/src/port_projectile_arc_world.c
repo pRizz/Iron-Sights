@@ -395,6 +395,19 @@ static s32 arcSightBlocked(const coord3d *eye, const coord3d *p)
     return projectileFindCollidingProp(NULL, &a, &b, CDTYPE_OBJS | CDTYPE_DOORS, &pos, &normal, roomNums);
 }
 
+/* arcSightBlocked for ADS Aim Assist (FORK-109), which asks it of a body's
+ * parts: call it where the arc is predicted, right after propsTick. */
+s32 portProjectileArcSightBlocked(const coord3d *eye, const coord3d *p)
+{
+    ArcScratch scratch;
+    s32 blocked;
+
+    scratchSave(&scratch);
+    blocked = arcSightBlocked(eye, p);
+    scratchRestore(&scratch);
+    return blocked;
+}
+
 /* Predict from the given launch, with the player's own collision off, the
  * rounds in the air ignored, and the collision scratch state kept. */
 s32 portProjectileArcPredict(const PortArcLaunch *launch, PortArcPath *path)

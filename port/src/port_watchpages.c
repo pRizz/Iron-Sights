@@ -176,6 +176,8 @@ static const struct PortWatchRowDef sIsAim[] = {
     { PWROW_OPT,       "ads_spread",       NULL, 0, 0 },
     { PWROW_OPT,       "weapon_kick",      NULL, 0, 0 },
     { PWROW_OPT,       "ads_recoil",       NULL, 0, 0 },
+    { PWROW_OPT,       "ads_aim_assist",   NULL, 0, 0 },   /* FORK-109 */
+    { PWROW_OPT,       "show_aim_assist_cone", NULL, 0, 0 }, /* FORK-109 */
     { PWROW_OPT,       "reload_speed",     NULL, 0, 0 },
     { PWROW_OPT,       "ammo_capacity",    NULL, 0, 0 },   /* FORK-099 */
     { PWROW_OPT,       "leaning",          NULL, 0, 0 },

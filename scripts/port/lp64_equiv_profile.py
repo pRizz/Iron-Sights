@@ -24,6 +24,9 @@ EXCLUDED = {
 # graphics_look stays Custom (0), so the tone sliders below take effect rather than a Look's, and
 # aim_mode stays ADS (1), the fork's aiming.
 ALL_ON = {
+    # Aimbot (4) is ADS Aim Assist's strongest choice; it turns the view only while a route aims
+    # down sights, which none does.
+    'ads_aim_assist': 4,
     'ads_crosshair': 1, 'ads_recoil': 50, 'ads_spread': 50, 'aim_mode': 1, 'allow_noclip': 1,
     # Unlimited (0) is Ammo Capacity's strongest choice; Number Format's period (2) groups unlike
     # the C locale's System default, so the counters' text differs from the default profile's.
@@ -41,7 +44,7 @@ ALL_ON = {
     'headshots_only_melee': 1, 'hip_arms': 1, 'hit_markers': 1, 'hit_sounds': 1, 'kill_markers': 1,
     'knife_ads': 1, 'lean_tilt': 12, 'leaning': 1, 'ludicrous_sprint': 1, 'mission_hints': 1, 'noclip_view': 10,
     'objective_notifications': 1, 'projectile_arc': 1, 'reinforcements': 2, 'reload_speed': 2,
-    'shiny_weapons': 1, 'shotgun_tracers': 1, 'show_debug_pos': 1, 'sprint': 1, 'sprint_fov': 3,
+    'shiny_weapons': 1, 'shotgun_tracers': 1, 'show_aim_assist_cone': 1, 'show_debug_pos': 1, 'sprint': 1, 'sprint_fov': 3,
     'sprint_indicator': 1, 'text_antialiasing': 1, 'tone_adapt_speed': 200, 'tone_auto_exposure': 50,
     'tone_brightness': 120, 'tone_clarity': 50, 'tone_contrast': 150, 'tone_fade': 50, 'tone_glow': 50,
     'tone_grain': 50, 'tone_intensity': 100, 'tone_mapping': 1, 'tone_saturation': 150,

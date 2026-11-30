@@ -175,3 +175,4 @@ static void testReloadSpeed(void)
 }
 #include "test_ammo_capacity.c" /* FORK-099 */
 #include "test_number_format.c" /* FORK-100 */
+#include "test_ads_aim_assist.c" /* FORK-109 */

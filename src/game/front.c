@@ -4866,6 +4866,8 @@ static const struct PortSheetRow port_sheet_rows_is_aim[] = {
     { SHROW_OPT, "knife_ads" },
     { SHROW_OPT, "hip_arms" },                /* FORK-075: long-gun arms at the hip */
     { SHROW_OPT, "ads_spread" }, { SHROW_OPT, "weapon_kick" }, { SHROW_OPT, "ads_recoil" },
+    { SHROW_OPT, "ads_aim_assist" },          /* FORK-109: raising the sights turns to an enemy */
+    { SHROW_OPT, "show_aim_assist_cone" },    /* FORK-109: draws that assist's cone and target */
     { SHROW_OPT, "reload_speed" },            /* FORK-071 */
     { SHROW_OPT, "ammo_capacity" },           /* FORK-099: how much ammo you carry */
     { SHROW_OPT, "leaning" },                 /* FORK-073: Lean Left / Right controls */

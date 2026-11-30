@@ -21,6 +21,8 @@ static const struct PortOptHelp sHelp[] = {
     { "ads_spread",         "How far bullets stray in ADS, as a share of the original. None: dead on. Not shotguns." },
     { "weapon_kick",        "Shots kick the gun, not your aim. Ludicrous 3x, Cartoon 5.5x. Original: after firing." },
     { "ads_recoil",         "How much the gun kicks in ADS, as a share of its hip kick. Looks only. Not shotguns." },
+    { "ads_aim_assist",     "Raising the sights turns to a nearby enemy. Stronger levels keep following." },
+    { "show_aim_assist_cone", "Draws ADS Aim Assist's reach: a ring for its cone, green when it would take someone, a dot on them." },
     { "reload_speed",       "Reloads from 1/8 speed to 10x faster; Instant refills with no reload at all." },
     { "ammo_capacity",      "Carry 2x or 5x the ammo of every gun and explosive, or no limit. Not in demos." },
     { "number_format",      "How ammo counts group digits. System follows your region; over 7,000 reads 7k+." },

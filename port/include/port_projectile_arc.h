@@ -195,6 +195,9 @@ void portArcKnifeAxis(const coord3d *dir, const coord3d *sight, coord3d *out);
 s32 portProjectileArcLaunchNow(s32 slot, PortArcLaunch *launch);
 s32 portProjectileArcPlayerReady(void);
 s32 portProjectileArcPredict(const PortArcLaunch *launch, PortArcPath *path);
+/* Whether the level, an object or a door stands on the line from eye to p,
+ * which stops 8 units short of p. Characters do not count. */
+s32 portProjectileArcSightBlocked(const coord3d *eye, const coord3d *p);
 void portProjectileArcNoteLaunch(void);
 void portProjectileArcTick(void);
 Gfx *portProjectileArcRender(Gfx *gdl);

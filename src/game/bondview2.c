@@ -56,6 +56,7 @@
 #include <stdio.h> /* stderr - port diagnostics */
 #include <stdlib.h> /* getenv - port diagnostics */
 #include "port_ads.h"
+#include "port_ads_aim_assist_debug.h" /* and port_ads_aim_assist.h */
 #include "port_hud.h"
 #include "port_mission_hints.h"
 #include "port_mission_clock.h"
@@ -7436,6 +7437,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
 
 #ifndef TARGET_N64
     portAdsTick();
+    portAimAssistTick(); /* FORK-109: this tick's ADS Aim Assist turn, read below and in MoveBond */
     portHudTick();
     portMissionHintsTick();
     g_CurrentPlayer->sniper_zoom = portAdsWheelZoom(g_CurrentPlayer->sniper_zoom, GE_DEFAULT_FOV * 0.75f);
@@ -8895,6 +8897,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
             {
                 g_CurrentPlayer->vv_verta += g_portPadLookPitchDeg;
             }
+            g_CurrentPlayer->vv_verta += portAimAssistPitchDeg(); /* FORK-109: up is positive; 0 unless ADS Aim Assist turns */
 #endif
 
             if ((g_PlayerIsInTank == 1) && (g_EnterTankAudioState == TANK_RUN_STATE_RUNNING) && (g_CurrentPlayer->vv_verta < -20.0f))
@@ -10137,6 +10140,7 @@ void MoveBond(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
         {
             stack_padding_9 += g_portPadLookYawDeg;
         }
+        stack_padding_9 += portAimAssistYawDeg(); /* FORK-109: right is positive; 0 unless ADS Aim Assist turns */
 
         { /* GE_AIMDBG=1 aim probe: print whether insightaimmode is set and
            * where the crosshair sits, on aim-state change plus a 1s heartbeat
@@ -13178,6 +13182,7 @@ blood_frame_held:;
     gdl = generate_ammo_total_microcode(gdl);
 #ifndef TARGET_N64
     gdl = portHudDraw(gdl);
+    gdl = portAimAssistDebugDraw(gdl); /* FORK-109: Debug Aim Assist Cone; nothing unless that setting is on */
     gdl = portMissionHintsDraw(gdl);
 #endif
     gdl = countdownTimerRender(gdl);

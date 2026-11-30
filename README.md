@@ -187,6 +187,18 @@ sets how much of a weapon's bullet spread remains while aiming down sights, and
 **None** through 10% to 90% up to **Original** and default to 50%. Shotguns keep
 their full pellet spread and kick.
 
+**ADS Aim Assist**, on the same page and off by default, turns your view
+towards a nearby armed enemy as you raise the sights. **Light** covers half the
+distance to an enemy close to the centre. **Medium** and **Heavy** go all the
+way and then keep pulling towards the enemy while you aim, leaving you alone
+once you are on their body. **Aimbot** locks onto anyone on screen. It works
+with the mouse, a controller and touch, and with the weapons the original
+Auto-Aim covers. An enemy partly behind cover is still a target: the view goes
+to the chest, or to the head or the side of them that shows. **Debug Aim Assist Cone**, the row below it, draws the
+assist's reach while you play: a labelled ring that an enemy must be inside to
+be picked, which turns green with a dot on the enemy that raising the sights
+would take, and a dot and a box on the enemy it is holding.
+
 **Visual Weapon Kick**, on the same page, makes every round kick the gun back and up,
 including each shot of held automatic fire, which also climbs a little until
 you let go. Visual ADS Kick scales it while aiming down sights. Settings named
