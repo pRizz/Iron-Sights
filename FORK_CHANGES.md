@@ -15988,8 +15988,9 @@ introductory room keeps its existing pixel-ratio cap.
 Controls respect safe-area insets and the game's aspect; browser panning is
 disabled on the game surface while touch mode is enabled. The stage and the
 controls take the box `visualViewport` shows (`--touch-view-left/top/width/height`,
-`touch-viewport.ts`), and the page widens itself where the browser leaves it
-narrower than the window (see "Stage on what is visible" under FORK-025). Until
+`touch-viewport.ts`) where it differs from the browser's own fixed box, and the
+page widens itself where the browser leaves it laid out for another window,
+narrower than this one (see "Stage on what is visible" under FORK-025). Until
 2026-11-29 the size was the smaller of `innerWidth`/`innerHeight` and the
 `visualViewport` size, which Chrome on an iPad left 820 wide in a window 1180
 wide after a turn to landscape.
@@ -19435,16 +19436,23 @@ stayed and the stage became 1042 tall. It was never pushed.
 
 In touch play the stage now takes `visualViewport`'s box, its offset and its
 size, read again on every window, viewport, orientation, fullscreen and layout
-signal. `touch-viewport.ts` publishes it on the page's root
+signal, wherever that box is not the browser's own fixed box.
+`touch-viewport.ts` publishes it on the page's root
 (`--touch-view-left/top/width/height` on `.experience`) and the stage
 (`touch.css`), the room layer, the startup screen, modal dialogs, the hint and
 the phone-keyboard button (`room.css`, `startup.css`, `style.css`, `touch.css`)
 all place themselves by it. Each rule's fallback is what it was before, the
 browser's own fixed box (`position: fixed; inset: 0`; the stage's `height:
 100dvh` is gone), which is what mouse play, a pinch zoom and a missing
-`visualViewport` get. What is visible cannot be wider than the page, so the
-page is widened: when `outerWidth` is wider than both what is visible and the
-layout, on a coarse pointer, a hidden element of that width is added to the
+`visualViewport` get, and also touch play wherever the two boxes agree within
+half a pixel (`fillsLayout`, against a hidden fixed element the module adds):
+nothing is published there, so layout places every screen in the same frame
+as the window changes. What is visible cannot be wider than the page, so the
+page is widened, but only under a layout made for another window, one taller
+than the whole window (`layoutIsForeign`: `documentElement.clientHeight` above
+`outerHeight`, 1042 against 820 on the iPad). Then, when `outerWidth` is wider
+than both what is visible and the layout, on a coarse pointer, a hidden element
+of that width is added to the
 body (`.view-widener`), and when `visualViewport` then reports more width the
 element is kept at exactly that much. It is dropped when the layout is itself
 wide enough and it never exceeds the visible width, so the page does not pan
@@ -19456,7 +19464,7 @@ next turn tries once more. Both bounds are needed: one second alone could be
 outlasted by a game stall, which would leave the bar for the session, and a
 count of 60 frames alone never ended within 30 s in CI, whose software-drawn
 room makes fewer than two frames a second (ebaa4f04 failed the Pages build
-there, so the overlays' rules were published from the commit after it). The
+there). The
 bound ends a trial and never sets the stage's size. `presentation.ts` is unchanged and follows the
 stage. On the iPad: a turn to landscape gave a 1180x682 stage and a 2360x1364
 framebuffer about 0.3 s after the turn, and a turn upright gave 820x1042 and
@@ -19466,6 +19474,25 @@ and the startup screen read 1180x682 in landscape and 820x1042 upright there,
 the hint sat centred at the top of the visible box, and the owner confirmed the
 room and the loading screen fit. A dialog was not opened on the device.
 
+The two conditions above (publish only a box that differs, widen only under a
+foreign layout) came after those device checks, on 2026-11-30. Until then the
+box was published whenever touch play had a reading, and any wider `outerWidth`
+on a coarse pointer began a trial. The commit with the 12-frame bound
+(308b88bd) failed the Pages build in `test:room`, where the ROM dialog opened
+at a 390x844 touch window was not inside the window. Readings in Edge at that
+size showed two things the page did in a window the browser had laid out
+correctly: the browser's window was 522 wide there (`outerWidth`; a desktop
+window has a minimum width), so a trial widened the page to 522 for its second
+at each change, and the published box is written a frame after the window
+changes, so a screen placed by it trails the window by that frame. With the
+conditions the same readings show no published box and no added width, and
+the dialog inside the window at both sizes. The overlays' rules were therefore
+never published from ebaa4f04 or 308b88bd; they are published with this
+correction. The owner deferred a second iPad check of this build (2026-11-30),
+so on the device the conditions rest on its earlier readings (a 1042-tall
+layout in a window 820 tall, a visible box 682 tall), not on a run of this
+build.
+
 Where the layout is taller than what is visible the page can still be dragged
 by a touch that starts outside those screens; none does while one of them
 covers the visible box.
@@ -19473,8 +19500,10 @@ covers the visible box.
 `web/tools/stage-rotation-audit.mjs` (`bun run test:stage URL`, run by the
 Pages workflow, ROM-free) requires the stage, and the room layer or startup
 screen over it, to cover the visible window, the controls' variables to match
-it and the canvas to sit whole and centred in it: at a 390x844 start, after
-turns both ways, after turns and a browser-bar height change for which the page
+it where they are published and the canvas to sit whole and centred in it: at
+a 390x844 start, after turns both ways (after which it requires no published
+box and no added width, the window being one the browser laid out), after
+turns and a browser-bar height change for which the page
 hears no event, in fullscreen (with turns where the browser lets a fullscreen
 window be resized: Edge does, the Chromium that CI installs does not, and there
 only the fullscreen fill is checked), under a model of the iPad's state
@@ -19482,7 +19511,8 @@ only the fullscreen fill is checked), under a model of the iPad's state
 `outerWidth` and `visualViewport` report another window, with the visible width
 limited to the page's own) in both directions, with the ROM dialog opened in
 that state and required whole and centred, with a window width that shows
-nothing more, and after a desktop resize. `touch-game-audit.mjs` now also
+nothing more (a window 820 by 600 over the 1042-tall layout, reporting 1640
+wide), and after a desktop resize. `touch-game-audit.mjs` now also
 requires the stage to cover the window and the controls to cover the stage at
 every step, turns back to the starting shape, repeats a bar change and both
 turns without events, runs the iPad model (a 1400x600 window over a 1024x768
@@ -19491,12 +19521,13 @@ unchanged after each round trip. Its added steps at first measured as soon as
 the window changed and failed 2 runs in 5; a looped run showed the page right
 each time, about 150 ms later, and each step now waits for the stage to reach
 the window and the picture the stage. `touch-viewport.test.ts` covers the
-visible box and the widening steps. Validation, in Edge (Chromium) on Windows
+visible box, the two conditions and the widening steps. Validation of the
+build with the conditions, in Edge (Chromium) on Windows
 against a fresh `web_build.py video` build and the assembled site: `test:stage`
-5 runs of 5, the real-ROM audit 4 runs of 4 at phone size (1688x780, portrait
-780x585, lifts 0 and 3 throughout) and 2 of 2 with `MIDAS_TABLET=1` (2048x1536,
-lifts 0 and 36 throughout), `test:touch`, `test:launcher`, `test:room`,
-`test:startup`, the typecheck and 281 unit tests pass. No audit covers the hint
+4 runs of 4 (one on the fresh build), the real-ROM audit 3 runs of 3 at phone size and 2 of 2 with
+`MIDAS_TABLET=1` (lifts 0 and 36 throughout, the iPad model rendered
+2800x1200), `test:touch`, `test:launcher`, `test:room`,
+`test:startup`, the typecheck and 284 unit tests pass. No audit covers the hint
 or the phone-keyboard button in the iPad's state. On hardware it was seen only
 on the one iPad in Chrome. Not verified: Safari on an iPad or iPhone, any
 Android browser, a Home Screen launch, a phone (a second device loaded the

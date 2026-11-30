@@ -7,11 +7,13 @@
 // box, innerWidth, 100dvw and visualViewport all stay 820 wide in a window 1180
 // wide, over a layout 1042 tall with 682 of it visible. Two readings were right
 // there: visualViewport's height, and outerWidth. So in touch play:
-//  - the stage takes visualViewport's box, which is what is visible, and so
-//    do the room, the startup screen, dialogs and hints (the box is published
-//    on the page's root for all of them);
-//  - what is visible cannot be wider than the page, so when the window
-//    (outerWidth) is wider the page is widened to it, and visualViewport then
+//  - where visualViewport's box is not the browser's own fixed box, the stage
+//    takes it, and so do the room, the startup screen, dialogs and hints (it
+//    is published on the page's root for all of them). Where the two agree
+//    nothing is published and layout places every screen itself, at once;
+//  - what is visible cannot be wider than the page, so when the layout is one
+//    made for another window (taller than this whole window) and the window
+//    (outerWidth) is wider, the page is widened to it, and visualViewport then
 //    says how much of that width is really on screen.
 
 export type VisualReading = {
@@ -32,6 +34,25 @@ export function visibleBox(maybeVisual: VisualReading | undefined): ViewBox | un
     if (![left, top, width, height, scale].every(Number.isFinite)) return undefined;
     if (Math.abs(scale - 1) > 0.01 || width < 1 || height < 1) return undefined;
     return { left, top, width, height };
+}
+
+// Whether the browser's own fixed box is already the visible one. A published
+// box follows the window a frame late, so it is published only when needed.
+export function fillsLayout(box: ViewBox, layout: { width: number; height: number }): boolean {
+    const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+    return (
+        near(box.left, 0) &&
+        near(box.top, 0) &&
+        near(box.width, layout.width) &&
+        near(box.height, layout.height)
+    );
+}
+
+// A layout taller than the whole window was made for another window: the
+// browser did not lay the page out again after a turn (1042 in a window 820
+// tall on the iPad). Only then is the window's width worth trying.
+export function layoutIsForeign(layoutHeight: number, windowHeight: number): boolean {
+    return Number.isFinite(windowHeight) && windowHeight > 0 && layoutHeight > windowHeight + 1;
 }
 
 // The page's own extra width, and the trial that is finding out whether it helps.
@@ -107,6 +128,11 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
     spacer.setAttribute('aria-hidden', 'true');
     spacer.style.cssText =
         'position:absolute;left:0;top:0;height:1px;visibility:hidden;pointer-events:none';
+    // The browser's own fixed box, which every screen falls back to.
+    const probe = document.createElement('div');
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none';
+    document.body.append(probe);
     let widener = NO_WIDENER;
     let trialFrame = 0;
     let trialFramesLeft = 0;
@@ -163,11 +189,14 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
                   },
               )
             : undefined;
-        publish(maybeBox);
+        const fixed = probe.getBoundingClientRect();
+        publish(maybeBox && !fillsLayout(maybeBox, fixed) ? maybeBox : undefined);
+        const root = document.documentElement;
+        const foreign = layoutIsForeign(root.clientHeight, window.outerHeight);
         widen(
             stepWidener(widener, {
-                outer: coarse.matches ? window.outerWidth : 0,
-                layout: document.documentElement.clientWidth,
+                outer: coarse.matches && foreign ? window.outerWidth : 0,
+                layout: root.clientWidth,
                 maybeVisible: maybeBox?.width,
             }),
         );
@@ -175,6 +204,7 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
     // Every signal re-reads everything; none is trusted to arrive, or to be last.
     const layout = new ResizeObserver(update);
     layout.observe(document.documentElement);
+    layout.observe(probe);
     const modes = new MutationObserver(update);
     modes.observe(stage, { attributes: true, attributeFilter: ['class'] });
     if (maybeExperience)
@@ -195,6 +225,7 @@ export function observeTouchViewport(stage: HTMLElement): () => void {
         coarse.removeEventListener('change', update);
         cancelAnimationFrame(trialFrame);
         spacer.remove();
+        probe.remove();
         publish(undefined);
     };
 }

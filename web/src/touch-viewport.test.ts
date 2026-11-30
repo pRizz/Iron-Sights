@@ -1,5 +1,13 @@
 import { expect, test } from 'bun:test';
-import { expireWidener, NO_WIDENER, stepWidener, visibleBox, type Widener } from './touch-viewport';
+import {
+    expireWidener,
+    fillsLayout,
+    layoutIsForeign,
+    NO_WIDENER,
+    stepWidener,
+    visibleBox,
+    type Widener,
+} from './touch-viewport';
 
 const visual = (width: number, height: number, scale = 1, top = 0) => ({
     left: 0,
@@ -23,6 +31,26 @@ test('a pinch zoom, a missing or a broken reading leaves the stage to the layout
     expect(visibleBox(visual(410, 341, 2))).toBeUndefined();
     expect(visibleBox(visual(0, 682))).toBeUndefined();
     expect(visibleBox(visual(Number.NaN, 682))).toBeUndefined();
+});
+
+test("a box that is the layout's own is not published", () => {
+    const layout = { width: 390, height: 844 };
+    expect(fillsLayout({ left: 0, top: 0, width: 390, height: 844 }, layout)).toBe(true);
+    // The iPad after a turn, a keyboard, a scrolled visual viewport.
+    expect(
+        fillsLayout({ left: 0, top: 0, width: 1180, height: 682 }, { width: 1180, height: 1042 }),
+    ).toBe(false);
+    expect(fillsLayout({ left: 0, top: 0, width: 390, height: 500 }, layout)).toBe(false);
+    expect(fillsLayout({ left: 0, top: 290, width: 390, height: 844 }, layout)).toBe(false);
+});
+
+test("only a layout taller than the whole window is another window's", () => {
+    expect(layoutIsForeign(1042, 820)).toBe(true);
+    // A window with its bars, a window narrower than the browser allows, no reading.
+    expect(layoutIsForeign(1042, 1180)).toBe(false);
+    expect(layoutIsForeign(844, 844)).toBe(false);
+    expect(layoutIsForeign(844, 0)).toBe(false);
+    expect(layoutIsForeign(844, Number.NaN)).toBe(false);
 });
 
 test('a window wider than what is visible is tried, and kept at what became visible', () => {

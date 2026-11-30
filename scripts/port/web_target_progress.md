@@ -1187,9 +1187,22 @@ hint and the phone-keyboard button the same visible box, counts the widening
 trial in frames so a game stall cannot end it, and fixed a measuring race in
 the real-ROM audit's new steps. On the iPad the room and the startup screen
 then read 1180x682 in landscape and the owner confirmed they fit; a dialog was
-not opened there.
+not opened there. That follow-up was never published: ebaa4f04 failed the
+Pages build in `test:stage` (a 60-frame trial where CI draws under two frames
+a second) and 308b88bd in `test:room` (the touch ROM dialog outside a 390x844
+window). On 2026-11-30 the page was made to step in only where the browser's
+layout is wrong: the box is published only when it differs from the browser's
+own fixed box, and the page is widened only under a layout taller than the
+whole window (1042 against 820 on the iPad). `test:stage` now also requires a
+normally laid-out window to get neither. With that build, in Edge on Windows:
+`test:stage`, `test:room`, `test:launcher`, `test:startup`, `test:touch`, the
+real-ROM audit 5 runs of 5 (3 phone, 2 tablet), the typecheck and 284 unit
+tests pass. The owner deferred an iPad check of this build, so on the device
+it rests on the earlier readings.
 
-**Next action:** After the Pages publication, turn an iPhone and an Android
+**Next action:** After the Pages publication, turn the iPad both ways in play
+and in the room in Chrome (the 2026-11-30 conditions have not run on it) and
+open the ROM dialog in landscape; then turn an iPhone and an Android
 phone both ways in play and in the room, in Safari and from a Home Screen
 launch, and confirm the picture and the room fill the screen with the controls
 in their corners.

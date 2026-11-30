@@ -73,7 +73,8 @@ async function expectFilled(page, size, label) {
         near(state.stage, expected),
         `${label}: the game stage is ${state.stage}, not the ${size.width}x${size.height} window`,
     );
-    if (state.touch)
+    // The box is published only where it is not the browser's own.
+    if (state.view.every(Number.isFinite))
         assert.ok(
             near(state.view, [size.width, size.height]),
             `${label}: the touch controls are sized for ${state.view}, not the stage`,
@@ -133,6 +134,14 @@ try {
         await phone.page.setViewportSize(size);
         await expectFilled(phone.page, size, `Rotation to ${size.width}x${size.height}`);
     }
+    // Where the browser lays the page out for its window, the page adds
+    // nothing of its own: no published box, which would trail the window by a
+    // frame, and no extra width.
+    const untouched = await measure(phone.page);
+    assert.ok(
+        !untouched.view.some(Number.isFinite) && untouched.widener === 0,
+        `A window the browser laid out got a box ${untouched.view} or ${untouched.widener} of extra width`,
+    );
     // The same turns when the page hears no event.
     for (const size of [portrait, landscape, portrait]) {
         await resizeUnreported(phone.page, size);
@@ -230,7 +239,8 @@ try {
         const back = await expectFilled(tablet.page, upright, 'Upright again');
         assert.ok(back.pageWidth <= 821, `Upright, the page stayed ${back.pageWidth} wide`);
         // A window width that is not the visible width is tried and dropped.
-        await stickLayout(tablet.page, { ...upright, outer: 1640 });
+        const short = { width: 820, height: 600 };
+        await stickLayout(tablet.page, { ...short, outer: 1640 });
         // Tried for some frames, then dropped: the page is its own width again.
         await tablet.page.waitForFunction(
             () => document.querySelector('.view-widener')?.isConnected,
@@ -242,7 +252,7 @@ try {
             undefined,
             { timeout: 60_000 },
         );
-        const refused = await expectFilled(tablet.page, upright, 'Unhelpful window width');
+        const refused = await expectFilled(tablet.page, short, 'Unhelpful window width');
         assert.ok(
             refused.pageWidth <= 821 && refused.widener <= 821,
             `A window width that showed nothing more left the page ${refused.pageWidth} wide`,
