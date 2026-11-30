@@ -33,8 +33,8 @@ new areas. Status describes implementation state, not Git publication state.
 ### FORK-107 — Watch text keeps the letters that hang below the line (Q, comma)
 
 **Status:** implemented on 2026-11-29 after the owner reported that the
-watch's Quicksave and Quickload rows had lost their Q. Windows build only; not
-yet play-tested by the owner. See Validation.
+watch's Quicksave and Quickload rows had lost their Q. Windows build only; the
+owner play-tested it on 2026-11-29. See Validation.
 
 **Inherited behaviour:** Rare's `draw_options_labels` (`options.c`) draws the
 watch's row labels, buttons, hint lines and drop-down entries, and clips each
