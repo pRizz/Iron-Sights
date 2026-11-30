@@ -4874,6 +4874,16 @@ void set_mTrack2Vol(u16 param_1)
 }
 
 
+#ifndef TARGET_N64
+/* FORK-107: rows the text clip box reaches below the measured lines. Rare's box
+ * is the lines exactly (10 rows each), and Bank Gothic's Q, q, comma, semicolon,
+ * $, _, { | } end one to three rows below a line. textRenderGlyph draws nothing
+ * for a glyph that crosses the box's bottom (its clipped rectangle's lower edge
+ * is not scaled to quarter pixels), so "Quicksave" read "uicksave". The plate
+ * behind a button still ends at the measured line. */
+#define PORT_OPTLABEL_CLIP_BELOW 8
+#endif
+
 /**
  * Address: 7F0A9398
  *
@@ -4887,6 +4897,7 @@ Gfx *draw_options_labels(Gfx *gdl, s32 x, s32 y, char *text, u32 colour, s32 out
     s32 textbottom;
     s32 textwidth;
     s32 textheight;
+    s32 clipheight;
     struct font *font;
     struct fontchar *chars;
 
@@ -4894,6 +4905,10 @@ Gfx *draw_options_labels(Gfx *gdl, s32 x, s32 y, char *text, u32 colour, s32 out
     chars = ptrFontBankGothicChars;
 
     textMeasure(&textheight, &textwidth, text, chars, font, 10);
+    clipheight = textheight;
+#ifndef TARGET_N64
+    clipheight += PORT_OPTLABEL_CLIP_BELOW;
+#endif
 
     if (centre)
     {
@@ -4933,12 +4948,12 @@ Gfx *draw_options_labels(Gfx *gdl, s32 x, s32 y, char *text, u32 colour, s32 out
 
     if (!outlined)
     {
-        gdl = textRender(gdl, &textx, &y, text, chars, font, colour, textwidth, textheight, 0, 10);
+        gdl = textRender(gdl, &textx, &y, text, chars, font, colour, textwidth, clipheight, 0, 10);
     }
 
     if (outlined)
     {
-        gdl = textRenderOutlined(gdl, &textx, &y, text, chars, font, colour, outlinecolour, textwidth + 1, textheight, 0, 10);
+        gdl = textRenderOutlined(gdl, &textx, &y, text, chars, font, colour, outlinecolour, textwidth + 1, clipheight, 0, 10);
     }
 
     return gdl;
@@ -6396,9 +6411,10 @@ static void portWatchRowInput(s32 row)
     portWatchStepRow(row, dir);
 }
 
-/** One value of a row, centred on x (a vanilla column). Not draw_options_labels,
- * whose clip box is too tight and drops descender glyphs like Q entirely, which
- * matters for the bind list's key names. */
+/** One value of a row, centred on x (a vanilla column). Its clip box reaches
+ * below the line as draw_options_labels' does (PORT_OPTLABEL_CLIP_BELOW), so a
+ * glyph that ends below it, like Q, is drawn; that matters for the bind list's
+ * key names. */
 static Gfx *portWatchDrawValueAt(Gfx *gdl, s32 x, s32 y, const char *text, u32 colour)
 {
     s32 h = 0;
@@ -6423,7 +6439,7 @@ static Gfx *portWatchDrawValueAt(Gfx *gdl, s32 x, s32 y, const char *text, u32 c
         gDPSetRenderMode(gdl++, G_RM_AA_XLU_SURF, G_RM_AA_XLU_SURF2);
     }
     return textRender(gdl, &tx, &ty, (char *) text, ptrFontBankGothicChars, ptrFontBankGothic,
-                      colour, w, h + 8, 0, 10);
+                      colour, w, h + PORT_OPTLABEL_CLIP_BELOW, 0, 10);
 }
 
 static s32 portWatchTextWidth(const char *text)
