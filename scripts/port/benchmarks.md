@@ -242,6 +242,13 @@ gives a build its own environment after the `@`. Then profile one scenario of
 each build as below and read the differences table, and record the before and
 after figures in the change's inventory entry.
 
+A change to the triangle path (`gfx_sp_tri1`), or to renderer state set
+between triangles, also gets one kept run with `--env GE_TRIHOIST_CHECK=1`
+(FORK-111): the `ge: trihoist:` lines in its `stdout.log` must report 0
+mismatches. A difference of a few hundredths of a millisecond in one function
+needs more samples than one profiled run has: repeat it, or add `--env
+GE_PROFILE_HZ=4000`.
+
 ## Profiling
 
 The benchmarks say how long a frame takes; the profilers say where the time

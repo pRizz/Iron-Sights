@@ -4231,6 +4231,26 @@ static void gfx_glass_span(uint8_t kind) {
     }
 }
 
+/* GE_TRIHOIST_CHECK=1 (FORK-111): a triangle whose state the hoist would have
+ * reused was derived again. `same` is whether that gave the hoisted state and
+ * set no GL state; `newly` marks one hoisted only since FORK-111. One line
+ * every 2,000,000 such triangles, and the first 20 that differ. */
+static void gfx_tri_hoist_checked(bool same, bool newly, bool is_rect, unsigned applied) {
+    static unsigned long long checked, newly_hoisted, differ;
+    checked++;
+    newly_hoisted += newly ? 1u : 0u;
+    if (!same && ++differ <= 20) {
+        printf("ge: trihoist: MISMATCH on a %s%s: the hoisted state differs from the derived one (%u GL state calls)\n",
+               newly ? "newly hoisted " : "", is_rect ? "rectangle triangle" : "triangle", applied);
+        fflush(stdout);
+    }
+    if ((checked % 2000000ull) == 0) {
+        printf("ge: trihoist: %llu hoisted triangles derived again, %llu of them hoisted since FORK-111, %llu mismatches\n",
+               checked, newly_hoisted, differ);
+        fflush(stdout);
+    }
+}
+
 static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bool is_rect) {
     const unsigned capacity = is_rect ? MAX_VERTICES + 4 : MAX_VERTICES;
     if (vtx1_idx >= capacity || vtx2_idx >= capacity || vtx3_idx >= capacity)
@@ -4523,6 +4543,7 @@ ndcprobe_done:;
         struct GfxClipParameters clip_parameters;
         bool dec_pull;
         float dec_pull_b;
+        bool comb_tex[2];
     } ts;
     const uint32_t ts_fp = (is_rect ? 1u : 0u) | (s_DrawingRect ? 2u : 0u) | (ge_sky_tri_active ? 4u : 0u)
         | (ge_sky_persw_active ? 8u : 0u) | (fbActive ? 16u : 0u) | (ge_sky_pixdiv_active ? 32u : 0u)
@@ -4538,8 +4559,24 @@ ndcprobe_done:;
                ? ((((((uint32_t) s_RectUvS0 * 31u + (uint32_t) s_RectUvS1) * 31u + (uint32_t) s_RectUvT0) * 31u
                     + (uint32_t) s_RectUvT1) << 9) | 512u)
                : 0u);
-    const bool ts_recompute = gfx_tri_hoist == 0 || ts.prg == NULL || ts.serial != ge_state_serial || ts.fp != ts_fp
-        || rdp.textures_changed[0] || rdp.textures_changed[1];
+    /* FORK-111: a pending texture change counts only on a slot the hoisted
+     * combiner samples; the recompute imports no other. A draw clears the
+     * flags of the slots it samples, so an untextured one (a HUD vector, a
+     * fill) cleared none and a one-texture one left slot 1's set, and testing
+     * both flags re-derived the state for every such triangle.
+     * GE_TRIHOIST_CHECK=1 re-derives it for every triangle and reports a
+     * hoisted one whose state differs or that had GL state to apply. */
+    static int ts_check = -1;
+    static decltype(ts) ts_was;
+    if (ts_check < 0) {
+        const char* e = getenv("GE_TRIHOIST_CHECK");
+        ts_check = (e != NULL && e[0] != '\0' && e[0] != '0') ? 1 : 0;
+    }
+    const bool ts_hoisted = gfx_tri_hoist != 0 && ts.prg != NULL && ts.serial == ge_state_serial && ts.fp == ts_fp
+        && !(rdp.textures_changed[0] && ts.comb_tex[0]) && !(rdp.textures_changed[1] && ts.comb_tex[1]);
+    const bool ts_recompute = !ts_hoisted || ts_check != 0;
+    unsigned ts_applied = 0; /* GL state the recompute set: none for a triangle that could be hoisted */
+    if (ts_check) ts_was = ts;
     bool depth_test, depth_update, depth_compare, depth_source_prim;
     uint16_t zmode;
     uint8_t depth_mode;
@@ -4581,6 +4618,7 @@ ndcprobe_done:;
         gfx_flush();
         gfx_rapi->set_depth_mode(depth_test, depth_update, depth_compare, depth_source_prim, zmode);
         rendering_state.depth_mode = depth_mode;
+        ts_applied++;
     }
 
 
@@ -4788,6 +4826,7 @@ ndcprobe_done:;
             if (rdp.textures_changed[i]) {
                 import_texture(i, tile, false); /* flushes itself, only when the binding really changes */
                 rdp.textures_changed[i] = false;
+                ts_applied++;
             }
 
             uint8_t cms = rdp.texture_tile[tile].cms;
@@ -5039,6 +5078,7 @@ ndcprobe_done:;
                     rendering_state.textures[i]->second.mip_filter = mip_filter;
                     rendering_state.textures[i]->second.cms = cms;
                     rendering_state.textures[i]->second.cmt = cmt;
+                    ts_applied++;
                 }
             }
         }
@@ -5054,12 +5094,14 @@ ndcprobe_done:;
         gfx_rapi->unload_shader(rendering_state.shader_program);
         gfx_rapi->load_shader(prg);
         rendering_state.shader_program = prg;
+        ts_applied++;
     }
     if (use_alpha != rendering_state.alpha_blend || use_modulate != rendering_state.modulate) {
         gfx_flush();
         gfx_rapi->set_use_alpha(use_alpha, use_modulate);
         rendering_state.alpha_blend = use_alpha;
         rendering_state.modulate = use_modulate;
+        ts_applied++;
     }
     gfx_rapi->shader_get_info(prg, &num_inputs, used_textures);
 
@@ -5141,6 +5183,22 @@ ndcprobe_done:;
     }
     ts.prg = prg; ts.num_inputs = num_inputs; ts.clip_parameters = clip_parameters;
     ts.dec_pull = dec_pull; ts.dec_pull_b = dec_pull_b;
+    ts.comb_tex[0] = comb->used_textures[0]; ts.comb_tex[1] = comb->used_textures[1];
+    if (ts_check && ts_hoisted) {
+        bool same = ts_applied == 0 && ts.depth_mode == ts_was.depth_mode && ts.zmode == ts_was.zmode
+            && ts.use_alpha == ts_was.use_alpha && ts.use_fog == ts_was.use_fog && ts.use_pixfog == ts_was.use_pixfog
+            && ts.use_grayscale == ts_was.use_grayscale && ts.use_modulate == ts_was.use_modulate
+            && ts.comb == ts_was.comb && ts.tm == ts_was.tm && ts.prg == ts_was.prg && ts.num_inputs == ts_was.num_inputs
+            && ts.clip_parameters.z_is_from_0_to_1 == ts_was.clip_parameters.z_is_from_0_to_1
+            && ts.clip_parameters.invert_y == ts_was.clip_parameters.invert_y
+            && ts.dec_pull == ts_was.dec_pull && ts.dec_pull_b == ts_was.dec_pull_b;
+        for (int i = 0; i < 2; i++) { /* a slot's sizes are derived only when the combiner samples it */
+            same = same && ts.used_textures[i] == ts_was.used_textures[i] && ts.comb_tex[i] == ts_was.comb_tex[i]
+                && (!ts.comb_tex[i] || (ts.tex_width[i] == ts_was.tex_width[i] && ts.tex_height[i] == ts_was.tex_height[i]
+                                        && ts.tex_width2[i] == ts_was.tex_width2[i] && ts.tex_height2[i] == ts_was.tex_height2[i]));
+        }
+        gfx_tri_hoist_checked(same, rdp.textures_changed[0] || rdp.textures_changed[1], is_rect, ts_applied);
+    }
     } /* ts_recompute */
 #ifdef __EMSCRIPTEN__
     /* A cached texture can skip set_sampler_parameters after a caption changed

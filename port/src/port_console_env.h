@@ -297,6 +297,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_TRACE_TEXADDR",
     "GE_TRACE_TEXNUM",
     "GE_TRIHOIST",
+    "GE_TRIHOIST_CHECK",
     "GE_TWINSTICK_AUTO",
     "GE_TWINSTICK_AUTO_PADS",
     "GE_UNLOCKALL",
