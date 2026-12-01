@@ -28,6 +28,7 @@ ALL_ON = {
     # down sights, which none does.
     'ads_aim_assist': 4,
     'ads_crosshair': 1, 'ads_recoil': 50, 'ads_spread': 50, 'aim_mode': 1, 'allow_noclip': 1,
+    'enemy_boxes': 1, 'enemy_xray': 1,
     # Unlimited (0) is Ammo Capacity's strongest choice; Number Format's period (2) groups unlike
     # the C locale's System default, so the counters' text differs from the default profile's.
     'ammo_capacity': 0, 'number_format': 2,

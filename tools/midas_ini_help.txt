@@ -308,6 +308,20 @@ padN_stickmode.
                       |            | knife slashes still hurt guards (melee
                       |            | never reports a head hit); 0 = they do
                       |            | nothing either. Iron Sights > Enemies.
+  enemy_boxes         | 0          | Enemy Boxes: 1 = a box in the HUD around
+                      |            | every armed enemy (in multiplayer, every
+                      |            | other player) in front of you, through
+                      |            | walls too. Green while a straight line
+                      |            | reaches the chest, red while something
+                      |            | is in the way. The bottom edge is as
+                      |            | thick as the health left; the number is
+                      |            | the distance in metres. Drawn only.
+                      |            | Iron Sights > Enemies.
+  enemy_xray          | 0          | Enemy X-Ray: 1 = the same enemies show
+                      |            | as red-tinted ghosts through whatever
+                      |            | covers them. Only those in rooms the
+                      |            | game is drawing; enemy_boxes marks the
+                      |            | rest. Drawn only. Iron Sights > Enemies.
   objective_notifications | 1     | Named objective status alerts; 0 = original
                       |            | Scripted top messages that only repeat
                       |            | an alert's result give way to it.

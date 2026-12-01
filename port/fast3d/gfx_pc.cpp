@@ -623,6 +623,9 @@ float gfx_ge_dec_b = 0.0f, gfx_ge_dec_d = 0.0f;
 /* FORK-077: inside the bullet-hole / scorch span (G_NOOP 0x65, explosion.c):
  * only those decals take the backend's two-sided decal window */
 bool gfx_ge_dec_window = false;
+/* FORK-110: inside Enemy X-Ray's span (G_NOOP 0x6A, port_wallhack_xray.c): 1 = the mark pass,
+ * 2 = the ghost pass, 0 = outside it. The GL backend draws the span's batches (gfx_xray.inl) */
+int gfx_ge_xray = 0;
 /* FORK-086: inside a room's opaque list (G_NOOP 0x68, port_room_seams.c):
  * each opaque triangle also draws a backing copy, grown in its plane by
  * gfx_seam_amount() world units and pushed just behind the real surfaces,
@@ -1671,6 +1674,7 @@ static void gfx_dxlu_draw(void) {
     }
     gfx_flush();
     gfx_ge_dec_window = false; /* FORK-077: the frame's spans are closed */
+    gfx_ge_xray = 0; /* FORK-110 */
 
     /* The replay applied captured viewport/scissor rects directly, and those
      * two are flag-gated in the normal path, so force a re-compare or the next
@@ -5152,7 +5156,8 @@ ndcprobe_done:;
         }
     }
 #endif
-    const bool dxlu_capture = gfx_dxlu_enabled() && !dxlu_closed
+    /* FORK-110: an X-ray pass draws its figures now, never in the sorted translucent replay */
+    const bool dxlu_capture = gfx_dxlu_enabled() && !dxlu_closed && gfx_ge_xray == 0
         && use_alpha && depth_test && depth_compare && !depth_update
         && dxlu_num_tris < DXLU_MAX_TRIS && dxlu_num_states < DXLU_MAX_STATES;
     const uint32_t dxlu_start = buf_vbo_len;
@@ -8493,6 +8498,10 @@ static void gfx_run_dl(Gfx* cmd) {
                     /* FORK-077: bullet-hole / scorch span on / off (port_bullet_rooms.c) */
                     gfx_flush(); /* draws before the tag belong outside the span */
                     gfx_ge_dec_window = (cmd->words.w1 & 1u) != 0;
+                } else if ((cmd->words.w1 >> 24) == 0x6Au) {
+                    /* FORK-110: Enemy X-Ray pass (port_wallhack_xray.c) */
+                    gfx_flush(); /* a batch is drawn in the pass it was built in */
+                    gfx_ge_xray = (int)(cmd->words.w1 & 3u);
                 } else if ((cmd->words.w1 >> 24) == 0x68u) {
                     /* FORK-086: a room's opaque list on / off (port_room_seams.c);
                      * it only adds triangles to the batch, so nothing to flush */

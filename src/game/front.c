@@ -4894,6 +4894,7 @@ static const struct PortSheetRow port_sheet_rows_is_feedback[] = {
 static const struct PortSheetRow port_sheet_rows_is_enemies[] = {
     { SHROW_OPT, "reinforcements" },
     { SHROW_OPT, "headshots_only" }, { SHROW_OPT, "headshots_only_melee" },   /* FORK-083 */
+    { SHROW_OPT, "enemy_boxes" }, { SHROW_OPT, "enemy_xray" },                /* FORK-110: the wallhack */
 };
 static const struct PortSheetRow port_sheet_rows_is_hud[] = {
     { SHROW_OPT, "always_crosshair_size" },   /* sizes HUD's Always Crosshair */

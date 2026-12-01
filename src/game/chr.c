@@ -3154,6 +3154,12 @@ Gfx *chrRenderProp(PropRecord *prop, Gfx *gdl, s32 withalpha)
             }
 
             g_playerPerm->time_other_players_on_screen += 1;
+#ifndef TARGET_N64
+            { /* FORK-110: Enemy X-Ray draws this figure again after the rooms (port_wallhack_xray.c) */
+                extern void portWallhackXrayNote(PropRecord *prop, const ModelRenderData *data, ModelHitEntry *list);
+                portWallhackXrayNote(prop, &mrData, chr->field_20);
+            }
+#endif
             drawjointlist(&mrData, chr->field_20);
 
             gdl = mrData.gdl;

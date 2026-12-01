@@ -1,13 +1,10 @@
 /* Debug Aim Assist Cone (FORK-109): the overlay. What it shows and its
  * layout rules are in port_ads_aim_assist_debug.h; the setting and the view
  * come from port_ads_aim_assist.c. */
-#include <string.h>
-#include <str.h>
 #include <ultra64.h>
 #include <bondconstants.h>
 #include "game/player.h"
 #include "game/bondview.h"
-#include "game/textrelated.h"
 #include "port_hud.h"
 #include "port_ads_aim_assist_debug.h"
 
@@ -26,21 +23,6 @@ extern f32 g_bondviewSceneWideFactor;
 #define DEBUG_LABEL_SCALE 0.45f
 #define DEBUG_LABEL_ALPHA 0x90u /* faint: the label is read once, the ring watched */
 
-/* The label's size at its scale. textMeasure adds a line's height only at a
- * newline. */
-static void aimAssistDebugLabelSize(const char *text, s32 *width, s32 *height)
-{
-    char line[32];
-
-    strncpy(line, text, sizeof(line) - 2);
-    line[sizeof(line) - 2] = '\0';
-    strcat(line, "\n");
-    *width = *height = 0;
-    portTextScale(DEBUG_LABEL_SCALE);
-    textMeasure(height, width, line, ptrFontBankGothicChars, ptrFontBankGothic, 0);
-    portTextScale(1.0f);
-}
-
 /* One ring and its label, in the ring's colour. */
 static Gfx *aimAssistDebugRing(Gfx *gdl, f32 x, f32 y, f32 coneDeg, f32 perTanX, f32 perTanY, u32 color,
                                const char *label)
@@ -51,8 +33,8 @@ static Gfx *aimAssistDebugRing(Gfx *gdl, f32 x, f32 y, f32 coneDeg, f32 perTanX,
     if (coneDeg <= 0.0f) return gdl;
     radiusY = portAimAssistDebugOffset(coneDeg, perTanY);
     gdl = portHudEllipse(gdl, x, y, portAimAssistDebugOffset(coneDeg, perTanX), radiusY, 0.0f, DEBUG_STROKE, color);
-    if (ptrFontBankGothicChars == NULL || ptrFontBankGothic == NULL) return gdl;
-    aimAssistDebugLabelSize(label, &width, &height);
+    portHudLabelSize(label, DEBUG_LABEL_SCALE, &width, &height);
+    if (width <= 0) return gdl;
     portAimAssistDebugLabelAt(x, y - radiusY, width, height, &left, &top);
     return portHudLabel(gdl, label, left, top, DEBUG_LABEL_SCALE, (color & 0xffffff00u) | DEBUG_LABEL_ALPHA, width + 8);
 }

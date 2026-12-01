@@ -1469,7 +1469,10 @@ static void gfx_opengl_set_scissor(int x, int y, int width, int height) {
     glScissor(x, y, width, height);
 }
 
+static bool gl_xray_alpha[2]; /* FORK-110: the blend state an X-ray batch puts back (gfx_xray.inl) */
 static void gfx_opengl_set_use_alpha(bool use_alpha, bool modulate) {
+    gl_xray_alpha[0] = use_alpha;
+    gl_xray_alpha[1] = modulate;
     if (use_alpha) {
         glEnable(GL_BLEND);
     } else {
@@ -1505,6 +1508,7 @@ static void gfx_opengl_set_use_alpha(bool use_alpha, bool modulate) {
  * hole cut them into bands and wedges that changed as the view moved. */
 extern float gfx_ge_dec_b, gfx_ge_dec_d;
 extern bool gfx_ge_dec_window;
+#include "gfx_xray.inl" /* FORK-110: Enemy X-Ray's two passes */
 static void gfx_opengl_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t buf_vbo_num_tris) {
     // printf("flushing %d tris\n", buf_vbo_num_tris);
     static int clip = -1;
@@ -1517,6 +1521,7 @@ static void gfx_opengl_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_
     }
     gl_ret_restore(); /* after a retained draw: the stream VBO + this program's arrays again */
     gfx_opengl_sync_dynamic_uniforms();
+    if (gl_xray_draw(buf_vbo, buf_vbo_len, buf_vbo_num_tris)) return; /* FORK-110 */
     if (!clip || !ge_dec_draw || !gfx_ge_dec_window || gfx_ge_dec_b >= 0.0f || buf_vbo_num_tris == 0) {
         const bool env = gl_env_bind(); /* FORK-058: screen reflections (gfx_screen_env.inl) */
         glBufferData(GL_ARRAY_BUFFER, sizeof(float) * buf_vbo_len, buf_vbo, GL_STREAM_DRAW);

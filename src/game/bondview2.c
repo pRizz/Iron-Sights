@@ -57,6 +57,7 @@
 #include <stdlib.h> /* getenv - port diagnostics */
 #include "port_ads.h"
 #include "port_ads_aim_assist_debug.h" /* and port_ads_aim_assist.h */
+#include "port_wallhack.h"
 #include "port_hud.h"
 #include "port_mission_hints.h"
 #include "port_mission_clock.h"
@@ -13183,6 +13184,7 @@ blood_frame_held:;
 #ifndef TARGET_N64
     gdl = portHudDraw(gdl);
     gdl = portAimAssistDebugDraw(gdl); /* FORK-109: Debug Aim Assist Cone; nothing unless that setting is on */
+    gdl = portWallhackDraw(gdl); /* FORK-110: Enemy Boxes; nothing unless that setting is on */
     gdl = portMissionHintsDraw(gdl);
 #endif
     gdl = countdownTimerRender(gdl);

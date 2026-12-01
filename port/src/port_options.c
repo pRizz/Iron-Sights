@@ -384,6 +384,8 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("reinforcements",     "[display]", "Reinforcements\n",     PORTOPT_CAT_GAMEPLAY, sReinforcementsVals, sReinforcementsText, NULL), /* FORK-081 */
     TOGGLE("headshots_only",     "[display]", "Headshots Only\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-083 */
     TOGGLET("headshots_only_melee", "[display]", "Headshots Melee\n", PORTOPT_CAT_GAMEPLAY, sHeadshotsMeleeText), /* FORK-083 */
+    TOGGLE("enemy_boxes",        "[display]", "Enemy Boxes\n",        PORTOPT_CAT_GAMEPLAY), /* FORK-110 */
+    TOGGLE("enemy_xray",         "[display]", "Enemy X-Ray\n",        PORTOPT_CAT_GAMEPLAY), /* FORK-110 */
     TOGGLE("objective_notifications", "[display]", "Objective Alerts\n", PORTOPT_CAT_GAMEPLAY),
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     TOGGLE("mission_hints", "[display]", "Mission Start Hints\n", PORTOPT_CAT_GAMEPLAY),

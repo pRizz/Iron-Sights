@@ -42,6 +42,8 @@ void portHudGunSight(Gfx **gdl);
 /* Shared port overlay primitives, in native viewport coordinates. */
 Gfx *portHudPanel(Gfx *gdl, f32 x, f32 y, f32 w, f32 h, u32 color);
 Gfx *portHudLabel(Gfx *gdl, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth);
+/* A label's size at a scale, to centre it; zero before the font is loaded (port_hud_label.c). */
+void portHudLabelSize(const char *text, f32 scale, s32 *width, s32 *height);
 /* Ellipse centred at x,y with radii along an axis turned by angle radians;
  * outline is a stroke width, or 0 to fill it. */
 Gfx *portHudEllipse(Gfx *gdl, f32 x, f32 y, f32 radiusX, f32 radiusY, f32 angle, f32 outline, u32 color);

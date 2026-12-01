@@ -338,6 +338,21 @@ records under a red crosshair-and-head mark. A time slower than the save's
 `Data/Saves/headshots.ini` (in the browser, with the other saves and in save
 backups); erasing or copying a folder erases or copies them too.
 
+### Wallhack
+
+Two cheats under **Gameplay > Iron Sights > Enemies** show enemies through
+cover. Both are off by default and only draw: guards behave as they always do.
+They mark armed enemies, and in multiplayer every other player.
+
+- **Enemy Boxes** draws a box around every enemy in front of you, through
+  walls too. It is green while you have a clear line to their chest and red
+  while something is in the way. The bottom edge is their health, thick when
+  unhurt and thinning as they take damage, and the number under it is the
+  distance in metres.
+- **Enemy X-Ray** shows enemies as red ghosts through whatever covers them: a
+  crate, a pillar, a low wall, a door frame. It works for enemies in the rooms
+  the game is drawing; Enemy Boxes marks the ones farther off.
+
 ### Mission records
 
 Each best time on a mission's difficulty page opens its **record card**: point

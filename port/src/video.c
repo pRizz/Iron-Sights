@@ -2492,6 +2492,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "reinforcements=0\n");          /* PORT_REINFORCEMENTS_DEFAULT (FORK-081) */
     fprintf(f, "headshots_only=0\n");          /* PORT_HEADSHOTS_ONLY_DEFAULT (FORK-083) */
     fprintf(f, "headshots_only_melee=1\n");    /* PORT_HEADSHOTS_ONLY_MELEE_DEFAULT (FORK-083) */
+    fprintf(f, "enemy_boxes=0\nenemy_xray=0\n"); /* PORT_WALLHACK_BOXES_DEFAULT, PORT_WALLHACK_XRAY_DEFAULT (FORK-110) */
     fprintf(f, "objective_notifications=1\n");
     fprintf(f, "mission_hints=1\nmission_hints_shown=0\n");
     fprintf(f, "weapon_hud=1\n");

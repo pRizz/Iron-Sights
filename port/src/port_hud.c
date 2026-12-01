@@ -528,7 +528,7 @@ static Gfx *phDrawStrip(Gfx *g)
 
 Gfx *portHudPanel(Gfx *g, f32 x, f32 y, f32 w, f32 h, u32 color)
 {
-    return phRect(g, x, y, w, h, color);
+    return x < 0 ? phVector(g, 5, x, y, w, h, 0, 0, color) : phRect(g, x, y, w, h, color); /* a fill rectangle cannot start left of the 4:3 band */
 }
 
 Gfx *portHudLabel(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth)
