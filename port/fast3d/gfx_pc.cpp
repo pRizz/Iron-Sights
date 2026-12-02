@@ -617,6 +617,17 @@ extern "C" {
 }
 
 static struct PortHwLoad g_PortHwLoad; /* the frame in progress (gfx_api.h) */
+/* FORK-112: whether this frame's record gets the per-triangle fill estimate.
+ * gfx_run asks once, before the frame's first triangle, so a record is whole
+ * or has none; with nobody to read it the triangle path skips the arithmetic. */
+extern "C" int portHwLoadWanted(void); /* frametiming.c */
+static bool s_GeHwLoadFill = false;
+/* The smaller and the larger of two floats by comparison: one instruction,
+ * where fminf and fmaxf are calls into the C library in the 32-bit build.
+ * They differ from those only for a NaN operand, and a NaN coordinate has
+ * already made the triangle's area NaN whatever its bounding box is. */
+static inline float ge_hw_lo(float a, float b) { return a < b ? a : b; }
+static inline float ge_hw_hi(float a, float b) { return a > b ? a : b; }
 /* ZMODE_DEC projection intercept + pull distance of the current decal state,
  * for the GL backend's decal clip (gfx_opengl_draw_triangles) */
 float gfx_ge_dec_b = 0.0f, gfx_ge_dec_d = 0.0f;
@@ -4383,19 +4394,20 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
     }
     ge_tris_drawn++;
 
-    { /* GE HW pacing: this triangle's RDP fill at the console's 320x240 (the
+    if (s_GeHwLoadFill) { /* GE HW pacing: this triangle's RDP fill at the console's 320x240 (the
        * emitted x carries the port's aspect pin: undone; the visible share of
        * the bounding box stands in for clipping). Rects come through here too
-       * (is_rect) and go to their own bucket. */
+       * (is_rect) and go to their own bucket. Only while something reads the
+       * record (FORK-112, s_GeHwLoadFill). */
         const float w1 = v1->w, w2 = v2->w, w3 = v3->w;
         if (w1 > 0.0f && w2 > 0.0f && w3 > 0.0f) {
             const float x1 = v1->x / w1, y1 = v1->y / w1, x2 = v2->x / w2, y2 = v2->y / w2, x3 = v3->x / w3, y3 = v3->y / w3;
             float area = 0.5f * fabsf((x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1));
-            const float bx0 = fminf(fminf(x1, x2), x3), bx1 = fmaxf(fmaxf(x1, x2), x3);
-            const float by0 = fminf(fminf(y1, y2), y3), by1 = fmaxf(fmaxf(y1, y2), y3);
+            const float bx0 = ge_hw_lo(ge_hw_lo(x1, x2), x3), bx1 = ge_hw_hi(ge_hw_hi(x1, x2), x3);
+            const float by0 = ge_hw_lo(ge_hw_lo(y1, y2), y3), by1 = ge_hw_hi(ge_hw_hi(y1, y2), y3);
             const float bb = (bx1 - bx0) * (by1 - by0);
             if (bb > 1e-9f) {
-                const float cx0 = fmaxf(bx0, -1.0f), cx1 = fminf(bx1, 1.0f), cy0 = fmaxf(by0, -1.0f), cy1 = fminf(by1, 1.0f);
+                const float cx0 = ge_hw_hi(bx0, -1.0f), cx1 = ge_hw_lo(bx1, 1.0f), cy0 = ge_hw_hi(by0, -1.0f), cy1 = ge_hw_lo(by1, 1.0f);
                 const float cb = (cx1 > cx0 && cy1 > cy0) ? (cx1 - cx0) * (cy1 - cy0) : 0.0f;
                 area *= cb / bb;
             }
@@ -9323,6 +9335,7 @@ extern "C" void gfx_run(Gfx* commands) {
     } ge_run_timer{ ge_run_t0 };
 
     ++num_dls;
+    s_GeHwLoadFill = portHwLoadWanted() != 0; /* GE HW pacing: one answer for the whole frame (FORK-112) */
     gfx_sp_reset();
     s_GeHudScale = false;   /* a bracket never outlives its frame */
     s_GeRectFracPending = false;

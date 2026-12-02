@@ -518,6 +518,23 @@ s32 portTickHwPace(void)
         && portStageRunning() && !portWatchMenuUp();
 }
 
+/* FORK-112: whether anything will read the next frame's fill estimate. The
+ * renderer asks once a frame (gfx_run) and skips the per-triangle arithmetic
+ * when the answer is no. The setting counts, not portTickHwPace(): a frame
+ * drawn under the watch or in a demo is measured, so the first held frame
+ * after it has a whole record. GE_HWDBG and GE_HWCAL print the record. */
+s32 portHwLoadWanted(void)
+{
+    extern char *getenv(const char *);
+    static s32 printed = -1;
+
+    if (printed < 0)
+    {
+        printed = getenv("GE_HWDBG") != NULL || getenv("GE_HWCAL") != NULL;
+    }
+    return portTickHwPaceFlag || printed;
+}
+
 /* Port-only collision fixes for rates faster than the N64's 20-30 fps (doors,
  * vehicles): on for a tick under two fields, never under Hardware pacing or in a demo. */
 s32 portFastTickFixOn(void)

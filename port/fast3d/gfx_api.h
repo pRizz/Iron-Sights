@@ -61,7 +61,9 @@ void gfx_end_frame(void);
 /* GE HW pacing: an estimate of the work the N64's RDP would have done for the
  * frame just drawn (fill pixels by mode, TMEM loads/bytes, tris, draws, cmds),
  * reconstructed from the same display list at 320x240. g_PortHwLoadLast is the
- * last completed frame. */
+ * last completed frame. The fills and tris are counted only for a frame that
+ * began while portHwLoadWanted() (frametiming.c) said something reads them,
+ * and are 0 otherwise (FORK-112); the other members are always counted. */
 struct PortHwLoad {
     uint32_t fill1, fill2, fillx, fillr;
     uint32_t tris, loads, lbytes, draws, cmds, frame;
