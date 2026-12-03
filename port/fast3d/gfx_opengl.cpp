@@ -3465,7 +3465,8 @@ struct GfxRenderingAPI gfx_opengl_api = {
     gfx_opengl_env_cube_face,
     gfx_opengl_env_cube_end,
     gfx_opengl_glass_draw,
-    gfx_opengl_grade
+    gfx_opengl_grade,
+    gfx_opengl_grade_surround
 };
 
 #ifdef __EMSCRIPTEN__

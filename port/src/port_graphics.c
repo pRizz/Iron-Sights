@@ -297,7 +297,16 @@ static u32 probeByte(f32 v)
 Gfx *portGraphicsViewmodelTag(Gfx *gdl)
 {
     f32 rgb[3];
-    if (!viewmodelOn || !bakedOn || portWeaponExportEnabled()) {
+    if (!viewmodelOn || portWeaponExportEnabled()) {
+        return gdl;
+    }
+    if (g_PortGraphicsRender.tone_mapping && g_PortGraphicsRender.glow > 0) {
+        /* Glow measures its surroundings here too, before the guns: a dark gun
+         * or hand in front of snow lowered them and the snow beside it glowed
+         * (issue 15) */
+        gDPNoOpTag(gdl++, 0x66000001u);
+    }
+    if (!bakedOn) {
         return gdl;
     }
     portBakeViewmodelProbe(rgb);

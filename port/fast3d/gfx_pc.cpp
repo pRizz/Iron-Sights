@@ -8639,6 +8639,15 @@ static void gfx_run_dl(Gfx* cmd) {
                                 rsp.lookat[0].dir[2], rsp.lookat[1].dir[0], rsp.lookat[1].dir[1],
                                 rsp.lookat[1].dir[2]);
                     }
+                } else if ((cmd->words.w1 >> 24) == 0x66u && (cmd->words.w1 & 0x00FFFFFFu) == 1u) {
+                    /* FORK-082: Glow's surroundings, before the first-person guns
+                     * (port_graphics.c). Nothing deferred is drawn here: the
+                     * translucent draws keep their place after the guns. */
+                    gfx_flush();
+                    gfx_sync_viewport_scissor(); /* the reading covers the player's view, as the grade does */
+                    if (gfx_rapi->grade_surround != NULL && g_PortGraphicsRender.tone_mapping) {
+                        gfx_rapi->grade_surround();
+                    }
                 } else if ((cmd->words.w1 >> 24) == 0x66u) {
                     /* FORK-082: Tone Mapping regrades the view drawn so far (port_graphics.c) */
                     gfx_flush();

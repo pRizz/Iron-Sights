@@ -101,6 +101,7 @@ void s_env_cube_face(int) { COUNT(env_cube_face); }
 void s_env_cube_end(const char*) { COUNT(env_cube_end); }
 void s_glass_draw(const float*, size_t, bool, bool) { COUNT(glass_draw); }
 void s_grade(const GfxGradeParams*) { COUNT(grade); }
+void s_grade_surround(void) { COUNT(grade_surround); }
 #undef COUNT
 
 GfxRenderingAPI standIn() {
@@ -115,7 +116,7 @@ GfxRenderingAPI standIn() {
         s_get_texture_filter, s_retained_create, s_retained_destroy, s_retained_build, s_retained_draw,
         s_retained_matrices, s_retained_draw_indexed, s_resolve_n64_aa, s_bloom_begin, s_bloom_mark, s_bloom_end,
         s_env_begin, s_env_end, s_glint_draw, s_env_cube_begin, s_env_cube_face, s_env_cube_end, s_glass_draw,
-        s_grade,
+        s_grade, s_grade_surround,
     };
 }
 
@@ -420,6 +421,32 @@ void retained_draw_hashes_the_built_contents() {
     expect(field(built, "draws") == "1" && field(built, "tris") == "1", "retained_draw: not counted as 1 draw, 1 tri");
 }
 
+/* One frame whose only pass is Glow's reading before the guns, when asked. */
+std::string surroundLine(bool surround, bool nodraw) {
+    GfxRenderingAPI inner = standIn();
+    GfxRenderingAPI* api = wrap(&inner, nodraw);
+    api->start_frame();
+    if (surround) api->grade_surround();
+    api->end_frame();
+    return readDigest();
+}
+
+void grade_surround_is_hashed_as_a_pass_and_skipped_without_drawing() {
+    // Arrange
+    const std::string without = surroundLine(false, false);
+
+    // Act
+    const std::string with = surroundLine(true, false);
+    const int drawn = sCalls[E_grade_surround];
+    const std::string skipped = surroundLine(true, true);
+    const int forwarded = sCalls[E_grade_surround];
+
+    // Assert
+    expect(differsIn(without, with, "post"), "grade_surround: the reading did not change post alone");
+    expect(with == skipped, "grade_surround: drawing or not changed the digest");
+    expect(drawn == 1 && forwarded == 0, "grade_surround: not drawn once, or drawn with GE_GFXDIGEST_NODRAW");
+}
+
 void demo_frames_end_with_the_recording_tick() {
     // Arrange
     sReplayTick = 17;
@@ -487,6 +514,7 @@ int main() {
     null_entries_stay_null();
     every_entry_of_the_table_is_wrapped();
     retained_draw_hashes_the_built_contents();
+    grade_surround_is_hashed_as_a_pass_and_skipped_without_drawing();
     demo_frames_end_with_the_recording_tick();
     detail_writes_a_line_a_call_in_its_frames();
     without_the_variable_the_table_is_the_inner_one();

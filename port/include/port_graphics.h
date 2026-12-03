@@ -101,7 +101,10 @@ void portGraphicsFrame(void);
 void portGraphicsTick(void);
 /* bondview2.c maybe_mp_interface, around the first-person guns: the grade tag
  * (G_NOOP 0x66) goes after them with Gun and Hands on, before them otherwise;
- * the viewmodel tag (G_NOOP 0x67) carries the baked-light probe for them */
+ * the viewmodel tag (G_NOOP 0x67) carries the baked-light probe for them.
+ * With Gun and Hands and Glow on, portGraphicsViewmodelTag first sends G_NOOP
+ * 0x66 with 1 in its low bits: Glow's surroundings without the guns (up to
+ * two commands) */
 s32 portGraphicsGradesViewmodel(void);
 Gfx *portGraphicsGradeTag(Gfx *gdl);
 Gfx *portGraphicsViewmodelTag(Gfx *gdl);

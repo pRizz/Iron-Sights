@@ -34,7 +34,7 @@ int32_t portRamromReplayTick(void); /* src/game/ramromreplay.c: -1 when no recor
     X(get_texture_filter) X(retained_create) X(retained_destroy) X(retained_build) X(retained_draw)           \
     X(retained_matrices) X(retained_draw_indexed) X(resolve_n64_aa) X(bloom_begin) X(bloom_mark) X(bloom_end) \
     X(env_begin) X(env_end) X(glint_draw) X(env_cube_begin) X(env_cube_face) X(env_cube_end) X(glass_draw)    \
-    X(grade)
+    X(grade) X(grade_surround)
 
 #define GFX_DIGEST_ENUM(name) E_##name,
 #define GFX_DIGEST_NAME(name) #name,
@@ -454,6 +454,7 @@ void w_grade(const GfxGradeParams* p) {
     }
     DRAW(grade(p));
 }
+void w_grade_surround(void) { WRAP(grade_surround, POST); DRAW(grade_surround()); }
 
 #undef DRAW
 #undef WRAP

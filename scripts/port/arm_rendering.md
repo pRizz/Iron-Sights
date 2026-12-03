@@ -29,8 +29,13 @@ wrist seam are graded together and keep matching. Baked Lighting multiplies the
 renderer's computed shade (`gfx_sp_vertex`, after lighting) by the probe sent
 in G_NOOP 0x67, for every vertex inside the `portHudViewmodelTag` span, so
 skin, clothing, watch and gun move by the same factor and seams stay matched.
-With Gun and Hands off the grade runs before the guns and no probe is sent: the
-viewmodel draws exactly as before. Captures and the review gallery run with
+With Glow on, a G_NOOP 0x66 with 1 in its low bits goes out before the guns:
+the renderer copies the scene as it is then, and Glow's bright pass holds each
+pixel against the brighter of the surroundings before and after the guns, so
+the dark gun, hand and arm no longer make the scene beside them glow (issue
+15). It draws nothing into the view and changes no hand or arm pixel's data.
+With Gun and Hands off the grade runs before the guns and neither tag is sent:
+the viewmodel draws exactly as before. Captures and the review gallery run with
 Tone Mapping and Baked Lighting off: every run with `GE_WINDOW` set starts with
 both off (`portGraphicsCaptureDefaults`), so their images stay comparable with
 the stock audit reference, unless the run's own midas.ini turns them on.

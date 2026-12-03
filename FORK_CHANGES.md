@@ -10296,7 +10296,9 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
     backing off near clipping, so no halos.
   - **Glow** (`tone_glow`, default 100): a half-size bright pass (linear light
     above 0.4 luminance), mipmapped and sampled at four levels, added before
-    the curve, so lamps, sky and flashes bleed a soft halo.
+    the curve, so lamps, sky and flashes bleed a soft halo. With Gun and
+    Hands on, its bright pass also reads the scene as it was before the guns
+    (see the pale band fix below, 2026-12-03).
 
   The game emits G_NOOP 0x66 (`portGraphicsGradeTag`) in
   `maybe_mp_interface` (`bondview2.c`), after the first-person guns and
@@ -10352,7 +10354,9 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
     bright surfaces keep their texture.
   - **Glow ignores wide bright areas:** the bright pass needs a pixel above
     1.25x its 32x32 mip surroundings as well as above 0.4, so a whole
-    snowfield no longer glows while lamps and sky edges still do.
+    snowfield no longer glows while lamps and sky edges still do. Since
+    2026-12-03 the surroundings are the brighter of two readings, the scene
+    before the first-person guns and after them (issue 15, below).
   - **Measured on isolated captures:** mean frame brightness, stock /
     Vibrant without Auto Exposure / Vibrant with it:
     - Surface: 139.0 / 161.8 / 122.6, the snow's shading and tracks visible
@@ -10468,8 +10472,11 @@ page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by one).
   0x67, `portGraphicsViewmodelTag`). The probe is 64 rays from the eye
   against the bake, giving the surroundings' baked/original ratio, a little
   occlusion and their tint. The renderer multiplies the computed vertex
-  colour of every draw in the `portHudViewmodelTag` span by it. Off: the
-  grade runs before the guns and no probe is sent.
+  colour of every draw in the `portHudViewmodelTag` span by it. With Glow
+  above 0 the same function first sends G_NOOP 0x66 with 1 in its low bits,
+  at which the renderer records Glow's surroundings before the guns (the
+  pale band fix below). Off: the grade runs before the guns and neither is
+  sent.
 
 **Hotkeys:** ten appended bind actions (`PORTACT_TOGGLE_TONE_MAPPING` ..
 `PORTACT_GRAPHICS_LOOK_NEXT`, `PM_PORT_LAST` +43):
@@ -10513,10 +10520,14 @@ depth and the native render setup are unchanged, and with the features off
 - `gfx_pc.cpp`: decodes 0x66 / 0x67 and scales the viewmodel's vertex shade;
   before grading it applies the game's pending viewport and scissor
   (`gfx_sync_viewport_scissor`, extracted from the per-draw state code), so
-  the grade covers the player's view whatever GL was left on.
+  the grade covers the player's view whatever GL was left on. A 0x66 with 1
+  in its low 24 bits is tested first: it flushes, applies the same viewport
+  and scissor and calls `grade_surround` (Glow's reading before the guns).
 - `gfx_opengl.cpp`:
   - the float colour format, `framebuffers[0]` swap and HDR sync;
-  - the grade entry in `gfx_opengl_api` and `gfx_rendering_api.h`;
+  - the `grade` and `grade_surround` entries in `gfx_opengl_api` and
+    `gfx_rendering_api.h` (the second is last in the table; a backend
+    without it leaves NULL);
   - a fix: `resolve_msaa_color_buffer` rebinds the current target's fbo; it
     used to bind its index, which only worked while that was 0.
 - `gfx_sdl2.cpp`: skips `SDL_GL_SwapWindow` while DXGI presents.
@@ -10636,6 +10647,139 @@ owner).**
   With the fix, the same run logged no small viewport.
 - **Fix:** the 0x66 handler applies the game's pending viewport and scissor
   before grading.
+
+**Fix: a pale band on snow beside the gun and hand (2026-12-03,
+[issue 15](https://github.com/pRizz/Iron-Sights/issues/15), reported on
+2026-11-20).** Implemented and measured in a worktree build on Windows and
+in a browser, then installed as the owner's main executable for a play-test.
+The owner approved it for `main` on 2026-12-03.
+- **Symptom:** on Surface, the snow next to the pistol, hand and arm was
+  paler than the snow around it, a band that followed their outline. Project
+  Midas 1.0.2b does not show it.
+- **Reproduction:** `audit_graphics.ps1 -Stage surface -Resolution 1920x1080
+  -Set tone_mapping=1,baked_lighting=1 -Env GE_SPAWNLOOK=180,15`, frame 860
+  of 900 (a capture run starts with both settings off, so the run's own
+  midas.ini turns them on). On row 760, in 6-pixel cells to the right of the
+  barrel, the snow's 8-bit luminance read 233 234 227 224 228 232 236 236;
+  with `tone_glow=0` it read 221 215 205 211 214 214 219 221. The band was
+  also gone with `graphics_viewmodel=0`. Clarity, Sharpen, Auto Exposure and
+  the MSAA level made no difference.
+- **Cause:** Glow's bright pass takes a pixel as a light source when it is
+  above 0.4 luminance and above 1.25x its surroundings, the 32x32 mip average
+  of the scene copy. With Gun and Hands on (the default) that copy is taken
+  after the guns, so the dark gun, hand and arm were part of the average.
+  They pulled it down in the blocks they covered, the lit snow in those
+  blocks passed the 1.25x test, and it glowed.
+- **Fix:** the surroundings are now the brighter of two averages, the scene
+  before the guns and the scene after them.
+  - `portGraphicsViewmodelTag` (`port_graphics.c`), which runs before
+    `gunRenderFirstPersonGunModels`, sends G_NOOP 0x66 with 1 in its low
+    bits when Tone Mapping, Gun and Hands and Glow are on; it is not sent
+    during the weapon icon export. Baked Lighting's probe (0x67) follows as
+    before.
+  - `gfx_pc.cpp` flushes, applies the game's viewport and scissor and calls
+    the backend's new `grade_surround` entry.
+  - `gfx_opengl_grade_surround` (`gfx_grade.inl`) copies the bound target
+    (resolving it when multisampled) into a second scene copy and builds its
+    mips. It copies the player's view and 64 pixels around it, which the
+    averages along the view's edge reach into; in split screen every view
+    takes its own reading.
+  - The bright pass samples level 5 of both copies and takes the larger. In
+    a block no gun reaches the two are the same pixels, so nothing else in
+    the picture moves. A muzzle flash or a pale sleeve still counts in its
+    own surroundings (the later average), so it does not start glowing.
+  - The second copy has the target's size and format with mips (8 to 11 MB
+    at 1920x1080 in RGB8). It is made at the first reading after the grade
+    has compiled its programs, as the grade makes its own copy at its first
+    frame.
+  - Only the state touched is saved and restored (viewport, both framebuffer
+    bindings, the scissor test, one texture binding), read through the state
+    shadow: a run with `GE_GLSHADOW_CHECK=1` answered 23,352 queries from
+    memory with 0 mismatches.
+- **Not changed:** the snow just below Surface's dark tree line still glows
+  a little. There the trees, which are part of the scene, lower the average:
+  that is the test working as designed.
+- **Result** (the reproduction above, same cells): 220 215 205 207 212 216
+  221 218, within 4 levels of Glow off, at MSAA 0, 2 and 4. Fixed-tick
+  captures of Dam and Bunker 1 at frame 1450 are pixel-identical to the
+  build before the change; Facility's differs by at most 1 level (mean
+  -0.01).
+- **Tried and dropped:**
+  - Taking the surroundings as the larger of the 32x32 average and the
+    fourth brightest of eight taps on a ring a quarter of the view's height
+    away. It needed no second reading but only weakened the band (about 250
+    to 242 at its brightest), because the lit snow was a strip narrower than
+    the ring.
+  - Shrinking the scene to 1/32 size in three blits (4, 4 and 2 to 1)
+    instead of building mips. It fixed the band but cost more (below), and
+    its averages sampled a sixteenth of each block, so it needed a 5%
+    margin to keep the rest of the picture still.
+- **Cost** (`bench.py run --smoke`, the build before against this one, three
+  runs each; i7-10870H, RTX 3070 Laptop, 1920x1080 visible window, 2x MSAA,
+  with a temporary preset of `tone_mapping=1` and `baked_lighting=1` that is
+  not committed, since a benchmark run starts with both off):
+
+  | Scenario | Average fps before | after | Median frame ms before | after | Render ms before | after |
+  |---|---:|---:|---:|---:|---:|---:|
+  | cradle-fight | 512 | 498 (-3%) | 1.11 | 1.14 | 1.05 | 1.07 |
+  | dam-walk | 783 | 740 (-5%) | 1.08 | 1.18 | 0.54 | 0.54 |
+  | temple-4p | 450 | 405 (-10%) | 2.17 | 2.41 | 0.94 | 0.96 |
+
+  - The runs' own range was 3 to 5%, so Cradle is within the noise, Dam is
+    at its edge and four-player Temple is beyond it: about 0.06 ms a view of
+    an unpaced frame.
+  - **This is the feature's price.** It is paid only with Tone Mapping, Glow
+    and Gun and Hands all on; `tone_glow=0` or `graphics_viewmodel=0` (the
+    Graphics page's Glow slider and Gun and Hands row) turns it off, and
+    with either off no tag is sent.
+  - **Where it goes:** the time is the GL driver's, per step and not per
+    pixel. One build with a temporary switch, three runs each, four-player
+    Temple / Dam: the tag and flush alone -2% / -1% (noise); with the copy
+    -8% / -2%; with the copy and the mip build -11% / -4% (this fix); the
+    copy and one shrinking blit -11% / -4%; the copy and three blits -18% /
+    -8%. A profiled run of each build on Temple (`bench_profile.py`,
+    inclusive ms a frame over all threads) gave `nvoglv32.dll` +0.505 and
+    `gfx_run` +0.222; no game function moved by more than 0.03.
+  - A multisampled target cannot be read without resolving it, so one copy
+    is the least a reading before the guns can cost; the mip build is the
+    one step added to it.
+- **Browser:** a local `web_build.py video` build with a temporary switch
+  that skipped the reading (not committed), so one build gave both sides.
+  - **Render ms** (`bench-audit.mjs`, headless Chrome, ANGLE on Direct3D 11
+    on the same RTX 3070, 1280x960 canvas, the same preset, three runs
+    each), reading skipped / on: Dam 1.50 / 1.51, four-player Temple 2.80 /
+    2.79; average fps 86 / 86 and 75 / 75. No cost was measurable there.
+  - **The band:** the graphics audit's Surface capture with
+    `GE_SPAWNLOOK=180,15` at 1920x1080. Skipped: the snow beside the gun
+    read 239 to 253 and the glow spilled onto the gun (34 to 66 where it is
+    otherwise 0 to 12). On: 207 to 224, and no WebGL error was logged. At
+    the audit's own 1280x960 the band did not show either way.
+- **Late loads:** `late_load_audit.py --stage surface --stage dam` with both
+  settings on, for both builds, then `--compare`: the same 435 and 1,545
+  late events, no shader compiled during play.
+- **Comparison builds:** the picture digest's wrapper
+  (`port_gfx_digest.cpp`) lists every renderer entry, so it gains
+  `grade_surround`, hashed into its `post` sum like the other passes. A
+  `--profile all` picture digest therefore differs from one made before
+  this change.
+- **Tests:** `test_graphics.c` (in `test_ads.sh`) checks the tags: two
+  (0x66000001, then the probe) with Glow and Baked Lighting on, the first
+  alone with Baked Lighting off, the probe alone with Glow 0, and none with
+  Tone Mapping off, with Gun and Hands off or during the icon export. `test_gfx_digest.cpp`
+  checks that the new entry is wrapped, changes `post` alone and is not
+  drawn under `GE_GFXDIGEST_NODRAW`.
+- **Checks:** `test_ads.sh` and `test_gfx_digest.sh` at 32 and 64 bits in
+  the `goldeneye` image; the 64-bit gate there (380 and 423 files compiled,
+  0 failed; 0 narrowings; the unprototyped and pointer-type lists
+  unchanged) over the headless and video trees, the MinGW tree left to CI;
+  `lp64_casts.py check`, `lp64_overlays.py check --no-defects`,
+  `test_gl_queries.py` and the standards check on the host.
+- **Review gallery:** regenerated with the worktree's executable; 0 of 108
+  image cells changed, and the manifest's source fingerprint and the page
+  were updated.
+- **Not done:** Linux and Steam Deck (CI builds and packages them); HDR
+  Output's float target, which takes the same path with an RGBA16F copy but
+  was not seen on an HDR display.
 
 **Browser (2026-11-15, at the owner's request to bring Graphics to the web
 build).** The first browser build compiled the Graphics code with it off by
