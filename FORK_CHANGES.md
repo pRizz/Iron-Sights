@@ -33,8 +33,9 @@ new areas. Status describes implementation state, not Git publication state.
 ### FORK-112 — The Hardware pacing estimate is worked out only for frames something reads
 
 **Status:** implemented on 2026-12-01, the task FORK-111 left open. Measured
-on the Windows build and in a browser; committed on a branch for the owner
-to approve. Not played by the owner. See Measured and Checks.
+on the Windows build and in a browser. The owner approved it for `main` on
+2026-12-03, and it was pushed there together with FORK-111, which it is
+built on. Not played by the owner. See Measured and Checks.
 
 **Inherited behaviour:** upstream's `gfx_sp_tri1` (`port/fast3d/gfx_pc.cpp`)
 estimates, for every triangle and rectangle it draws, the pixels the N64's
@@ -255,8 +256,9 @@ command counter, `gfx_run`'s publish) are untouched.
 
 **Status:** implemented on 2026-11-30, as the follow-up FORK-109 left open:
 why one call to the shared HUD vector overlay cost about 0.085 ms. Measured
-on the Windows build and in a browser; committed on a branch for the owner
-to approve. Not played by the owner. See Measured and Checks. First written
+on the Windows build and in a browser. The owner approved it for `main` on
+2026-12-03, and it was pushed there together with FORK-112. Not played by
+the owner. See Measured and Checks. First written
 as FORK-110; the wallhack reached `main` with that number first, so on
 2026-12-01 this entry became FORK-111 and its commit was rebased onto the
 wallhack's (`d1d19f71`), then measured and checked again there (the last
