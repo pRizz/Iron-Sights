@@ -8,28 +8,37 @@
  * each one keeps a single clone. Every spawn needs 3 free character slots,
  * and the pool holds the level's placed guards plus 10.
  *
- * Original keeps all of that. More and Relentless:
+ * Original keeps all of that. Relentless and its multiples (2x, 5x, 10x):
  * - let any placed guard with a soldier's body clone too (never named
  *   characters, civilians, scientists, invincible characters or clones);
- * - keep up to 2 (More) or 3 (Relentless) living clones per guard, the next
- *   one at most every 8 or 4 seconds while gunfire is still heard;
- * - add 12 or 24 character slots, with matching model slots, at stage load.
- *   A clone Rare would not have made only spawns while 10 slots stay free,
- *   so level scripts keep the room they always had for their own spawns.
- * Relentless also lets a guard Bond has already seen call one more clone
- * while it is off screen, so the clone never pops into view.
+ * - keep up to 3 living clones per guard, the next one at most every 4
+ *   seconds while gunfire is still heard;
+ * - let a guard Bond has already seen call one more clone while it is off
+ *   screen, so the clone never pops into view;
+ * - add 24 character slots times the multiple, with matching model slots, at
+ *   stage load. A clone Rare would not have made only spawns while 10 slots
+ *   stay free, so level scripts keep the room they always had for their own
+ *   spawns.
  *
  * Clones need a guard that hears Bond before Bond sees it, which open levels
- * such as Dam rarely give. More and Relentless therefore also run a director
+ * such as Dam rarely give. These levels therefore also run a director
  * (port_reinforcements_director.c): once a guard has seen Bond or the alarm is
- * on, it sends a guard every 20 or 10 seconds, up to 4 or 8 of its own alive,
- * from a waypoint pad Bond cannot see that has a route to him.
+ * on, it sends a guard every 10 seconds, up to 8 of its own alive, from a
+ * waypoint pad Bond cannot see that has a route to him. The multiple is the
+ * director's: 2x sends one every 5 seconds up to 16 alive, 5x every 2 seconds
+ * up to 40, 10x every second up to 80. Clones stay at 3 a guard at every
+ * multiple: they spawn beside their guard, where there is no room for more.
  *
  * Every added spawn, clone or director guard, keeps 60 units clear of other
- * characters (living or fallen), which Rare's spawn test alone does not.
+ * characters, which Rare's spawn test alone does not.
  *
  * The level is read when a stage loads, so a change applies from the next
- * mission start. Demo playback and multiplayer keep Original. */
+ * mission start. Demo playback and multiplayer keep Original.
+ *
+ * The setting's stored numbers never change meaning. 1 was "More" (2 clones a
+ * guard every 8 seconds, a director guard every 20 seconds up to 4, 12
+ * slots), removed on 2026-12-03 at the owner's request: a stored 1 reads as
+ * Relentless, and a mission record made at More keeps its name. */
 #ifndef PORT_REINFORCEMENTS_H
 #define PORT_REINFORCEMENTS_H
 
@@ -37,8 +46,12 @@
 #include <bondconstants.h>
 
 #define PORT_REINFORCEMENTS_ORIGINAL 0
-#define PORT_REINFORCEMENTS_MORE 1
+#define PORT_REINFORCEMENTS_RETIRED_MORE 1   /* reads as Relentless; old records only */
 #define PORT_REINFORCEMENTS_RELENTLESS 2
+#define PORT_REINFORCEMENTS_RELENTLESS_2X 3
+#define PORT_REINFORCEMENTS_RELENTLESS_5X 4
+#define PORT_REINFORCEMENTS_RELENTLESS_10X 5
+#define PORT_REINFORCEMENTS_MAX PORT_REINFORCEMENTS_RELENTLESS_10X
 #define PORT_REINFORCEMENTS_DEFAULT PORT_REINFORCEMENTS_ORIGINAL
 
 /* Rare's pool margin and spawn headroom (initguards.c, chrSpawnAtCoord). */
@@ -46,8 +59,13 @@
 #define PORT_REINFORCEMENTS_UPSTREAM_FREE_CHRS 3
 /* g_GlobalTimer ticks per second */
 #define PORT_REINFORCEMENTS_TICKS 60
-/* Side-table size; a slot past it is never a reinforcement source. */
-#define PORT_REINFORCEMENTS_MAX_SLOTS 256
+/* Relentless's own figures; a multiple scales the slots and the director. */
+#define PORT_REINFORCEMENTS_BASE_CHRS 24
+#define PORT_REINFORCEMENTS_BASE_DIRECTOR_CAP 8
+#define PORT_REINFORCEMENTS_BASE_DIRECTOR_TICKS (10 * PORT_REINFORCEMENTS_TICKS)
+/* Side-table size; a slot past it is never a reinforcement source. 10x adds
+ * 240 slots to the level's placed guards and Rare's 10. */
+#define PORT_REINFORCEMENTS_MAX_SLOTS 512
 
 typedef struct PortReinforcementRules
 {
@@ -59,35 +77,53 @@ typedef struct PortReinforcementRules
     s32 directorCap;    /* director: most of its guards alive at once */
 } PortReinforcementRules;
 
+/* A stored value as a level: the retired More reads as Relentless. */
 static inline s32 portReinforcementsClamp(s32 level)
 {
-    if (level < PORT_REINFORCEMENTS_ORIGINAL) return PORT_REINFORCEMENTS_ORIGINAL;
-    return level > PORT_REINFORCEMENTS_RELENTLESS ? PORT_REINFORCEMENTS_RELENTLESS : level;
+    if (level <= PORT_REINFORCEMENTS_ORIGINAL) return PORT_REINFORCEMENTS_ORIGINAL;
+    if (level == PORT_REINFORCEMENTS_RETIRED_MORE) return PORT_REINFORCEMENTS_RELENTLESS;
+    return level > PORT_REINFORCEMENTS_MAX ? PORT_REINFORCEMENTS_MAX : level;
+}
+
+/* How many times Relentless's director a level runs; 0 at Original. */
+static inline s32 portReinforcementsMultiple(s32 level)
+{
+    switch (portReinforcementsClamp(level))
+    {
+        case PORT_REINFORCEMENTS_RELENTLESS: return 1;
+        case PORT_REINFORCEMENTS_RELENTLESS_2X: return 2;
+        case PORT_REINFORCEMENTS_RELENTLESS_5X: return 5;
+        case PORT_REINFORCEMENTS_RELENTLESS_10X: return 10;
+        default: return 0;
+    }
+}
+
+/* The name a level was played under, for a mission record: the retired More
+ * keeps its own. NULL at Original and for a number no build has stored. */
+static inline const char *portReinforcementsRecordName(s32 level)
+{
+    switch (level)
+    {
+        case PORT_REINFORCEMENTS_RETIRED_MORE: return "More";
+        case PORT_REINFORCEMENTS_RELENTLESS: return "Relentless";
+        case PORT_REINFORCEMENTS_RELENTLESS_2X: return "Relentless 2x";
+        case PORT_REINFORCEMENTS_RELENTLESS_5X: return "Relentless 5x";
+        case PORT_REINFORCEMENTS_RELENTLESS_10X: return "Relentless 10x";
+        default: return NULL;
+    }
 }
 
 static inline PortReinforcementRules portReinforcementRulesFor(s32 level)
 {
     PortReinforcementRules rules = { 0, 0, 0, 0, 0, 0 };
-    switch (portReinforcementsClamp(level))
-    {
-        case PORT_REINFORCEMENTS_MORE:
-            rules.extraChrs = 12;
-            rules.clonesPerGuard = 2;
-            rules.cooldownTicks = 8 * PORT_REINFORCEMENTS_TICKS;
-            rules.directorTicks = 20 * PORT_REINFORCEMENTS_TICKS;
-            rules.directorCap = 4;
-            break;
-        case PORT_REINFORCEMENTS_RELENTLESS:
-            rules.extraChrs = 24;
-            rules.clonesPerGuard = 3;
-            rules.cooldownTicks = 4 * PORT_REINFORCEMENTS_TICKS;
-            rules.afterSeen = 1;
-            rules.directorTicks = 10 * PORT_REINFORCEMENTS_TICKS;
-            rules.directorCap = 8;
-            break;
-        default:
-            break;
-    }
+    const s32 multiple = portReinforcementsMultiple(level);
+    if (multiple <= 0) return rules;
+    rules.extraChrs = PORT_REINFORCEMENTS_BASE_CHRS * multiple;
+    rules.clonesPerGuard = 3;
+    rules.cooldownTicks = 4 * PORT_REINFORCEMENTS_TICKS;
+    rules.afterSeen = 1;
+    rules.directorTicks = PORT_REINFORCEMENTS_BASE_DIRECTOR_TICKS / multiple;
+    rules.directorCap = PORT_REINFORCEMENTS_BASE_DIRECTOR_CAP * multiple;
     return rules;
 }
 
@@ -184,6 +220,7 @@ s32 portReinforcementsSpawnBesideSeen(struct ChrRecord *chr);
 s32 portReinforcementsFreeChrsForSpawn(void);
 struct coord3d;
 s32 portReinforcementsSpawnClear(struct coord3d *pos);   /* chrSpawnAtCoord's added test */
+s32 portReinforcementsDirectorSpotClear(struct coord3d *pos);   /* the same test, asked before a director spawn */
 /* For the director (port_reinforcements_director.c). */
 PortReinforcementRules portReinforcementsStageRules(void);
 s32 portReinforcementsSlotIsSource(s32 slot);   /* a placed guard whose outfit it may copy */

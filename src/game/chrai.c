@@ -1874,7 +1874,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                 {
                     AiIFIveNotBeenSeenRecord *ai = AiListp + Offset;
 #ifndef TARGET_N64
-                    /* Reinforcements (FORK-081): Relentless, off screen, in Rare's clone list */
+                    /* Reinforcements (FORK-081): above Original, off screen, in Rare's clone list */
                     if (!(ChrEntityp->chrflags & CHRFLAG_HAS_BEEN_ON_SCREEN)
                         || portReinforcementsTreatAsUnseen(ChrEntityp, AiListp))
 #else
@@ -3693,7 +3693,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     ObjectRecord          *hatobj;
                     // bool tryhat;
 #ifndef TARGET_N64
-                    /* Reinforcements (FORK-081): More and Relentless clone soldiers without the flag */
+                    /* Reinforcements (FORK-081): above Original, soldiers clone without the flag */
                     if (chr && ((chr->chrflags & CHRFLAG_CLONE) || portReinforcementsMayClone(chr)))
 #else
                     if (chr && (chr->chrflags & CHRFLAG_CLONE))

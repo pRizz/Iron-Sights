@@ -2,7 +2,13 @@
 #include "bondtypes.h"
 #include "initunk_005450.h"
 
+#ifdef TARGET_N64
 #define MODELHITENTRIES_LEN 600
+#else
+/* PORT: the pool is larger than Rare's 600 (FORK-081, port_model_hit_pool.h) */
+#include "port_model_hit_pool.h"
+#define MODELHITENTRIES_LEN PORT_MODEL_HIT_ENTRIES
+#endif
 
 extern struct ModelHitEntry *g_ModelHitFreeList; // canonically freedist
 

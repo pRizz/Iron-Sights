@@ -100,7 +100,7 @@ Successful `main` builds deploy automatically to GitHub Pages. See [compatibilit
 - **Debug Position (off by default):** **Gameplay > Iron Sights > System > Debug Position** shows your room, x/y/z position, heading and pitch across the top of the view, and turns on or off while you play. The `GE_DEBUGPOS` environment variable still overrides it (`0` hides it, anything else shows it).
 - **Graphics (on by default on Windows, Linux and desktop browsers, with the Vibrant Look):** **Gameplay > Iron Sights > Graphics** adds **Tone Mapping** (the 3D view regraded for richer colour and contrast without darkening it, with **Brightness**, **Contrast**, **Intensity**, **Vibrance**, **Clarity**, **Sharpen**, **Glow**, **Saturation**, **Temperature**, **Split Tone**, **Fade**, **Vignette**, **Film Grain**, **Auto Exposure** (eye adaptation: bright snow and walls are brought down, dark levels stay dark) and **Adaptation Speed** sliders, and **Looks** that set them all at once: Natural, Vibrant, Cinematic, Noir, Muted, Cold War, Warm Retro and Dark; the HUD keeps its colours), **Baked Lighting** (ray-traced shadowing in corners and under objects, with a touch of colour from nearby surfaces, baked into each level as it loads), **HDR Output** (Windows, while Windows HDR is on: graded highlights brighter than white, with **HDR Peak Brightness** and **HDR Paper White**) and **Gun and Hands** (whether these also reach your gun, hands and arms). Tone Mapping and Baked Lighting start on, HDR Output off; turn Tone Mapping off for the original look. In the browser they start off on phones and tablets, where they have not yet been measured. See [Graphics hotkeys](#graphics-hotkeys).
 - **Suspend points:** four manual slots, quicksave/quickload, and undo-load for solo missions (Windows and the i686 Linux and Steam Deck builds; 64-bit builds have none).
-- **Reinforcements (Original by default):** each mission's difficulty page sets how many extra guards come after you: **Original**, **More** or **Relentless**, through clones of guards who hear you and fresh guards sent from out of sight once you are spotted. See [Reinforcements](#reinforcements).
+- **Reinforcements (Original by default):** each mission's difficulty page sets how many extra guards come after you: **Original**, **Relentless**, or **Relentless 2x**, **5x** or **10x**, through clones of guards who hear you and fresh guards sent from out of sight once you are spotted. See [Reinforcements](#reinforcements).
 - **Headshots Only (off by default):** a second row on each mission's difficulty page makes only your head hits hurt guards. Runs completed this way get their own best-times column. See [Headshots Only](#headshots-only).
 
 See [Playing](#playing) below for controls and settings.
@@ -285,28 +285,44 @@ step to the next level; a level above Original shows in red), and under
 **Gameplay > Iron Sights > Enemies**:
 
 - **Original** (the default): the original game's rule, unchanged.
-- **More:** any placed soldier can call clones, not just those few guards, with
-  up to two of its clones alive at once and a new one at most every eight seconds
-  while it still hears gunfire. Named characters, civilians, scientists,
-  invincible characters and clones never call one. The level gets room for 12
+- **Relentless:** any placed soldier can call clones, not just those few guards,
+  with up to three of its clones alive at once and a new one at most every four
+  seconds while it still hears gunfire. A guard you have already seen can call
+  one more while it is off screen. Named characters, civilians, scientists,
+  invincible characters and clones never call one. The level gets room for 24
   more guards.
-- **Relentless:** up to three clones per guard, one every four seconds, room for
-  24 more guards, and a guard you have already seen can call one more while it is
-  off screen.
+- **Relentless 2x**, **5x** and **10x:** the same clones, with that many times
+  the guards sent after you (below) and that many times the room: 48, 120 and
+  240 more guards.
 
 Clones need a guard to hear you before you see it, which open levels such as
-Dam rarely allow, so More and Relentless also send reinforcements of their own.
-Once a guard has spotted you or the alarm is on, a guard arrives every 20 seconds
-(More, up to 4 of them alive) or every 10 seconds (Relentless, up to 8), for as
-long as you stay noticed and 20 seconds after. Each starts somewhere you cannot
-see, a short walk away along the level's own paths, dressed and armed like the
-nearest soldier the level placed, and comes straight for you.
+Dam rarely allow, so every level above Original also sends reinforcements of
+its own. Once a guard has spotted you or the alarm is on, a guard arrives every
+10 seconds, with up to 8 of them alive at once, for as long as you stay noticed
+and 20 seconds after. Each starts somewhere you cannot see, a short walk away
+along the level's own paths, dressed and armed like the nearest soldier the
+level placed, and comes straight for you. The multiples scale this:
+
+| Level | A guard arrives every | Alive at once, at most |
+|---|---|---|
+| Relentless | 10 seconds | 8 |
+| Relentless 2x | 5 seconds | 16 |
+| Relentless 5x | 2 seconds | 40 |
+| Relentless 10x | 1 second | 80 |
+
+Guards start beside the level's own paths and out of your sight, several to a
+starting point, so how quickly they reach you depends on the level's layout.
+In test runs on Dam, Runway and Surface, Relentless 10x reached its 80.
 
 None of these extra guards appear inside another character: each keeps a small
 gap around it. They only appear while the level still has the original's ten
 spare guard slots free, so the level's own scripted reinforcements always have
 room. A change applies from the next mission start. Demo playback and
 multiplayer keep Original.
+
+There was a gentler level, **More**, until December 2026. A setting saved as
+More now plays as Relentless, and a best time set at More still says so on its
+record card.
 
 ### Headshots Only
 
@@ -359,7 +375,7 @@ Each best time on a mission's difficulty page opens its **record card**: point
 at the time and confirm (A, Start or Z on a pad, Enter, a click or a tap). The
 card shows the run behind that time in the debrief's layout: the time to the
 hundredth and the date it was set, any modifiers it ran with (Headshots Only,
-More or Relentless reinforcements), accuracy, weapon of choice, shots, kills and
+the Reinforcements level), accuracy, weapon of choice, shots, kills and
 head, body, limb and other hits. Below them are that difficulty's counts over
 every run: runs started, completed, deaths and kills. Any confirm or B closes
 the card. The times no longer start a mission, and neither does an empty time;

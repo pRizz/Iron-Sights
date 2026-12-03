@@ -2277,7 +2277,9 @@ fell in was selected across the page's whole width.
   using the debrief's labels and positions: `<DIFFICULTY> RECORD:` (the
   Headshots Only card adds the column's mark and **HEADSHOTS ONLY** in red), time
   as `MM:SS:hh` with the date, a Modifiers row when the run used Headshots Only
-  (on the stock card) or More/Relentless reinforcements, Accuracy, Weapon of
+  (on the stock card) or Reinforcements above Original (the level's name,
+  through Relentless 10x; a record from the removed More level still says
+  More, FORK-081), Accuracy, Weapon of
   choice (`x 2` for a matched pair), Shot total, Kill total, and Head/Body/Limb/
   Other hits with shares. A footer at 0.8 scale gives Runs, Completed, Died and
   Kills over all runs (both modes on the stock card, Headshots Only runs on its
@@ -10067,7 +10069,11 @@ write it. In the browser the file is in the persisted set and save backups
   Reinforcements line, from the page's left margin. The label is black and the
   value is printed after it separately: **ON** in the dossier's emphasis red
   (`0xA00000FF`, as the cheat badges), **OFF** black. The Reinforcements row
-  does the same for a level above Original (FORK-081). Pointing at it
+  does the same for a level above Original (FORK-081). Since 2026-12-03 the
+  two rows share one text size, about 0.9 in the default text style, so that
+  **Reinforcements: Relentless 10x** clears this row (FORK-081 has the rule;
+  [port_mission_options_line.c](port/src/port_mission_options_line.c)).
+  Pointing at it
   highlights it with the difficulty rows' box and the confirm press flips it
   (A, Start or Z on a pad, Enter, a mouse click, a browser tap), with the
   options' click sound; it calls the options table's `portOptStep`, so it saves
@@ -10179,8 +10185,8 @@ difficulty-page row, marks and debrief badge in
   killed 4. The debrief capture showed the badge, with the body hits still on
   the hit map and in the counts.
 - [audit_mission_cheats.ps1](scripts/port/audit_mission_cheats.ps1) (new
-  `-HeadshotTimes`, `-HeadshotsOnly`, `-Cursor`, `-Reinforcements` (0-2, the
-  `reinforcements` key) and `-Executable` (an isolated build, used while the
+  `-HeadshotTimes`, `-HeadshotsOnly`, `-Cursor`, `-Reinforcements` (0-2 then, 0-5
+  since FORK-081's 2026-12-03 levels; the `reinforcements` key) and `-Executable` (an isolated build, used while the
   owner's game held the main executable)) captured the difficulty page
   at 1280x960 and 960x540 with records for Agent and Secret Agent: the row
   plain and highlighted, and both bottom rows clear of the cheat footer. After
@@ -10854,7 +10860,13 @@ the main executable at the time) and copied into the main
 `build_win/IronSights.exe` for the owner's play-test. The owner approved the
 director build on 2026-11-15 and asked for it to be committed and pushed to
 `main`, which was done the same day. Linux, Steam Deck and browser builds not
-run locally.
+run locally. On 2026-12-03, at the owner's request, the **More** level was
+removed and **Relentless 2x**, **5x** and **10x** were added, with the
+director's pad spots, the larger hit entry pool and the shared text size of
+the difficulty page's line described below; built in this worktree's own
+`build_win` and soaked in isolated copies of the 32-bit Windows executable.
+Those levels have not been played by the owner, and no 64-bit, Linux or
+browser build of them has been run.
 
 Inherited behaviour: Rare's only general reinforcement is the clone. A guard
 running the standard guard AI (`chraidata.c` `m_StandardGuard`) that hears Bond
@@ -10875,33 +10887,68 @@ leaves them alone.
 many guards the level sends:
 
 - **Original** (0): Rare's rule, unchanged. Every hook below is a no-op.
-- **More** (1): any placed guard with a soldier's body (Jungle Commando, St
-  Petersburg Guard, Russian Soldier and Infantry, Janus Special Forces and
+- **Relentless** (2): any placed guard with a soldier's body (Jungle Commando,
+  St Petersburg Guard, Russian Soldier and Infantry, Janus Special Forces and
   Marine, Russian Commandant, both Siberian guards and Special Forces, Naval
   Officer, Helicopter Pilot, Arctic Commando, both Moonraker Elite) may clone,
   as may Rare's flagged guards. Named characters, Bond's outfits, civilians,
   scientists, invincible characters, clones and guards spawned by scripts never
-  do. Each keeps up to 2 living clones, the next at most every 8 seconds while
-  it still hears gunfire, and the level gets 12 more character slots, 12 more
-  animated and 24 more plain model slots.
-- **Relentless** (2): up to 3 living clones per guard, one every 4 seconds, 24
-  more slots (24 animated, 48 plain), and a guard Bond has already seen may call
-  one more while it is off screen (`PROPFLAG_ONSCREEN` clear), so the clone never
-  pops into view.
+  do. Each keeps up to 3 living clones, the next at most every 4 seconds while
+  it still hears gunfire, and a guard Bond has already seen may call one more
+  while it is off screen (`PROPFLAG_ONSCREEN` clear), so the clone never pops
+  into view. The level gets 24 more character slots, 24 more animated and 48
+  more plain model slots, and the director below sends one guard every 10
+  seconds while fewer than 8 of its own are alive.
+- **Relentless 2x**, **5x** and **10x** (3, 4, 5): Relentless's clone rules
+  with the director's rate, its cap and the added slots multiplied
+  (`portReinforcementsMultiple`):
 
-**The director (More and Relentless).** Clones need a guard that hears Bond
+  | Level | Stored | Director sends one every | Its guards alive at most | Added character slots |
+  | --- | --- | --- | --- | --- |
+  | Relentless | 2 | 10 s | 8 | 24 |
+  | Relentless 2x | 3 | 5 s | 16 | 48 |
+  | Relentless 5x | 4 | 2 s | 40 | 120 |
+  | Relentless 10x | 5 | 1 s | 80 | 240 |
+
+  Animated model slots grow by the same count and plain ones by twice it. The
+  per-slot side tables hold 512 (`PORT_REINFORCEMENTS_MAX_SLOTS`, 256 before).
+
+**More was removed (2026-12-03).** The first two levels were More (stored 1: 2
+clones a guard 8 seconds apart, 12 slots, a director guard every 20 seconds up
+to 4) and Relentless. The owner asked for the list to read Original,
+Relentless, Relentless 2x, 5x, 10x, with Relentless keeping its behaviour. The
+stored numbers did not move, so a `midas.ini` or a mission record written
+before means what it did: a stored 1 now reads as Relentless
+(`portReinforcementsClamp`; the options list holds the values 0, 2, 3, 4, 5),
+values above 5 read as Relentless 10x, and a mission record made at More still
+names More on its card (`portReinforcementsRecordName`, FORK-098).
+
+**The director (every level above Original).** Clones need a guard that hears Bond
 before Bond sees it, which open levels rarely give, so the director sends guards
 of its own (`port_reinforcements_director.c`, called once a frame from `lv.c`
 after `propsTick`). Bond counts as noticed while any guard saw him within Rare's
 10-second memory (`chrSawTargetRecently`) or the alarm is on; the director keeps
-sending for 20 seconds after. It sends one guard every 20 seconds while fewer
-than 4 of its own are alive (More), or every 10 seconds up to 8 (Relentless),
-searching at most once a second. The guard starts on a waypoint pad (so it is on
-Rare's navigation network) 600 to 6000 units from Bond across the floor and
-within 400 up or down, with a `waypointFindRoute` route of 2 to 14 steps to the
-waypoint nearest Bond, off screen (`chrIsPosOffScreen`: its room not drawn, or
-out of view) and clear of others; of up to ten shuffled candidates the shortest
-route wins. It wears the body, guns (doubles kept) and hat of the nearest placed
+sending for 20 seconds after. It sends one guard at its level's interval while
+fewer than its level's cap of its own are alive (the table above), searching at
+most once a second. The guard starts at a waypoint pad (so it is on Rare's
+navigation network) 600 to 6000 units from Bond across the floor and within 400
+up or down, with a `waypointFindRoute` route of 2 to 14 steps to the waypoint
+nearest Bond; of up to ten shuffled candidates with a free spot the shortest
+route wins.
+
+**Pad spots (2026-12-03).** Until then a guard could start only on the pad
+itself, and one guard standing or lying within 60 units closed the pad. That
+set how many the director could hold however high its cap: a prototype with
+the cap at 80 stalled at 16 alive on Surface (7 pads in range), 24 in Dam's
+tunnel (15 pads), 33 at Dam's start (59 pads) and 66 on Runway (40 pads). A
+pad now offers 21 spots (`portDirectorSpotOffset`): the pad, 8 around it at 70
+units and 12 at 140. A spot is taken only if a guard can walk to it from the
+pad in a straight line (`stanTestLineUnobstructed` against objects, doors and
+path blockers), a 20-unit guard fits there (`stanTestVolume`), it is off
+screen (`chrIsPosOffScreen`: its room not drawn, or out of view), no living
+character is within 60 units and no fallen one within 30
+(`portReinforcementsDirectorSpotClear`; Bond not within 300). The guard walks
+from its spot as it would from the pad. It wears the body, guns (doubles kept) and hat of the nearest placed
 soldier, copied while that soldier is alive and remembered after it falls, gets
 Rare's clone AI (`GAILIST_STANDARD_CLONE`: run to Bond, then act as a standard
 guard), never clones, and drops its gun when killed like any guard. Objectives
@@ -10913,9 +10960,28 @@ can land touching another guard or inside a falling one. Every spawn this entry
 adds, clone or director guard, now also needs no character, living or fallen,
 within 60 units across the floor (and 200 up or down), and a director guard no
 Bond within 300 (`portReinforcementsSpawnClear`, hooked into `chrSpawnAtCoord`).
-Rare's own spawns, and every spawn at Original, skip it.
+Since 2026-12-03 a director guard needs only 30 units from a fallen character
+(`portSpawnClearanceFrom`), so a pad where guards have died is not closed until
+the bodies fade; clones keep 60 from the fallen. Rare's own spawns, and every
+spawn at Original, skip it.
 
-A clone Rare would not have made (any clone under More or Relentless except a
+**Hit entry pool (2026-12-03).** A character on screen takes one
+`ModelHitEntry` for each drawn part of its body, hat and held guns
+(`sub_GAME_7F06B120`); the list is both what `drawjointlist` draws and what a
+shot is tested against. Rare's pool holds 600, and a Dam guard was measured at
+19 entries (623 in use with 33 guards on screen, 693 with 37), so 31 guards on
+screen use it up. The next character drawn gets no list: it is not drawn, and
+`chrTestHit` read through the null list. The first Relentless 10x soak at
+Dam's start stopped there with an access violation in `sub_GAME_7F06C010`,
+115 characters alive and about 43 flagged on screen. The pool is now 600 plus
+24 for each of the 240 characters the heaviest level adds, 6,360 entries
+([port_model_hit_pool.h](port/include/port_model_hit_pool.h); 127 KB of static
+memory in a 32-bit build, up from 12 KB), at every level including Original,
+and `sub_GAME_7F06C010` returns no hit for a character without a list instead
+of reading it. This is a stock limit: the earlier Relentless (up to 70
+characters on Dam) could reach it too, with more than 31 on screen.
+
+A clone Rare would not have made (any clone above Original except a
 flagged, unseen guard's first), and every director guard, only spawns while 10
 character slots stay free, the margin Rare's pool always had, so scripted
 reinforcements keep their room and the pool-exhausted stop cannot be reached by
@@ -10932,8 +10998,18 @@ difficulty pitch below the 007 row; FORK-083 moved it up from 300 and put its
 Headshots Only row at the line's left end). Since FORK-083 the value prints
 after the black label in the dossier's emphasis red (`0xA00000FF`) when it is
 above Original, and black at Original. Pointing at it highlights it with the difficulty rows' box; the
-page's confirm press steps to the next level and wraps (A, Start or Z on a
-pad, Enter, a mouse click, a browser tap), with the options' click sound. It
+page's confirm press steps to the next level and wraps, Original after
+Relentless 10x (A, Start or Z on a
+pad, Enter, a mouse click, a browser tap), with the options' click sound.
+**Reinforcements: Relentless 10x** at full size ran about 20 menu units into
+**Headshots Only: ON**, so since 2026-12-03 the two rows of that line share
+one text size ([port_mission_options_line.h](port/include/port_mission_options_line.h)):
+the largest at which each row's widest text (**Headshots Only: OFF** and
+**Reinforcements: Relentless 10x**), their highlight boxes and an 8-unit gap
+fit between x 55 and 370, and never above full size. It is measured in the
+current text style, about 0.9 in the default one, and does not change as a
+setting is stepped; each row's hit area and box follow its text at that size.
+It
 calls the options table's `portOptStep`, so it saves `midas.ini` like any row.
 Every supported input reaches it: browser touch sends cursor motion and A, which
 is all it needs, so it has no native touch context. It was also the only row of a
@@ -10953,7 +11029,10 @@ frame after `propsTick`;
 `chr.c` clears a slot's record when it is freed; `chrai.c` hooks
 `IFChrDoesNotExist(CHR_CLONE)` and `IFIveNotBeenSeen`, both only inside Rare's
 clone list, and `TRYCloningChr` (eligibility and bookkeeping around the
-spawn); `front.c` adds the Enemies page and the difficulty-page row.
+spawn); `front.c` adds the Enemies page and the difficulty-page row;
+`objecthandler.c` and `initunk_005450.c` take the hit entry pool's size from
+`port_model_hit_pool.h`, and `sub_GAME_7F06C010` in `objecthandler.c` has the
+null-list return.
 
 **Sources:** rules in [port_reinforcements.h](port/include/port_reinforcements.h),
 setting in [port_reinforcements.c](port/src/port_reinforcements.c), game hooks
@@ -10970,14 +11049,27 @@ subsection list in [AGENTS.md](AGENTS.md). `GE_REINFORCEMENTS_LOG=1` prints each
 stage's level, every placed guard (body, position, clone flag, whether it may
 clone), every clone with its game tick, living count, free slots and floor
 distance to the nearest other character, and every director guard with its pad,
-route steps, distance from Bond and the outfit and gun it copied.
+spot, route steps, distance from Bond and the outfit and gun it copied. Since
+2026-12-03 it also prints each search that finds no start (pads in range, on
+screen, without a free spot, with a bad route) and, every 5 seconds, a status
+line: the director's living guards and cap, characters alive and on screen,
+free character slots, free hit entries and the stage bank's free bytes.
+`GE_REINFORCEMENTS_FORCE=1` (audits) lets the director send without Bond being
+noticed, so a soak can start where no guard sees him. The line's shared text
+size is in [port_mission_options_line.c](port/src/port_mission_options_line.c),
+used by the row here and by FORK-083's.
 
 **Checks:** [test_reinforcements.c](scripts/port/test_reinforcements.c), run by
 [test_ads.sh](scripts/port/test_ads.sh), covers the setting, clamping and the
 difficulty page's wrapping step, the pool sizes, the multiplayer and demo
 gates, eligibility and soldier bodies, the per-guard limit and cooldown, the
 free slots an added clone leaves, the director's timing, cap and noticed window,
-its pad distance and route limits, and the spawn clearance. The four new sources
+its pad distance and route limits, and the spawn clearance; since 2026-12-03
+also the five levels and their stored numbers (a stored 1 reading as
+Relentless, the record names), each level's slots, director interval and cap,
+the fallen-character clearance, the pad spots' ring geometry, the hit entry
+pool's size against the heaviest level, and the difficulty line's text size.
+The four new sources
 also compile with implicit declarations as errors: the director first called
 `atan2f` without a prototype (this repository's `include/math.h` keeps its libc
 declarations under `#if 0`), so its guards spawned with garbage headings and the
@@ -11018,6 +11110,77 @@ first recorded here as a follow-up). In the Facility runs each new clone landed
 60 units (the spawn ring's spacing) from the nearest character; the overlapping
 guards were not reproduced, and the spawn clearance above now rules out the
 cases Rare's own test misses.
+
+**Relentless 2x, 5x and 10x: prototype and soak (2026-12-03).** All runs were
+isolated, silent copies of the 32-bit Windows executable in 960x540 windows,
+up to four at once, on Agent with Bond invulnerable and firing
+(`GE_CHEATS=invuln,guns`, `GE_AUTOFIRE`); the run folders were deleted
+afterwards.
+
+- *Prototype.* A temporary multiplier (an environment variable, removed) on
+  the old one-spot rule ran 13 times for 100 to 150 seconds without a stop,
+  with up to 69 characters alive and 26 on screen. The director stalled far
+  below its cap, at the figures under Pad spots above, which is why the spots
+  were added.
+- *The levels* (9,000 frames each, 150 seconds). Dam's tunnel (`GE_SPAWNXYZ`
+  8194,-633,-1282): Relentless held 8 of 8 from tick 5101 after one every 10
+  seconds; 5x held 40 of 40 from tick 5104; 10x held 80 of 80 from tick 5101
+  with 116 characters alive. Runway at 10x held 80 of 80 with 90 alive.
+  Surface at 10x held 80 of 80 from tick 5101 (`GE_REINFORCEMENTS_FORCE=1`,
+  since no guard sees Bond at its start), nearly all from the 21 spots of one
+  pad about 5,700 units away. With enemy friendly fire as well
+  (`GE_CHEATS=...,enemyff`) Surface sent 108 and 115 in two runs and stayed at
+  the cap as guards fell. Dam's start at 10x (forced) first stopped at frame
+  7926 on the hit entry pool; with the pool enlarged it ran all 9,000 frames
+  with 115 characters alive, 43 on screen and 791 hit entries in use, and a
+  further run of the final build with 116 alive, 82 on screen and 1,482
+  entries in use (more than twice Rare's 600). At 10x
+  at least 168 character slots stayed free in every run (26 of 70 at
+  Relentless in the tunnel). In the tunnel the stage bank had 63.07 MB free
+  at Relentless and 62.76 MB at 10x: the 216 more slots took 313 KB, about
+  1.45 KB a slot. No run logged a pool exhaustion.
+- *Frame time.* Game and drawing work a frame (the bench file's `run` less
+  `swap` and `lim`), over the last third of each run, median and 99th
+  percentile: Runway 10x 0.5 and 1.0 ms; tunnel Relentless 1.4 and 2.4; tunnel
+  5x 1.7 and 3.1; tunnel 10x 2.0 and 3.5; Surface 10x 1.5 and 2.8; Dam's start
+  10x, with 43 guards on screen, 4.1 and 6.9, and in the run with 82 on
+  screen 6.9 and 9.6. The frame interval's median was 16.67 ms in each (60 a
+  second) and its 99th percentile at most 17.3. That is the levels' price on
+  this machine; **Original** removes it.
+- *Late loads.* `late_load_audit.py --stage dam --stage runway --stage
+  surface` with the HD pack and `GE_REINFORCEMENTS_FORCE=1`, the same
+  executable at Original, Relentless and Relentless 10x (the build before
+  the change was not audited; Original on this one stands in for it). No
+  shader compiled during play at any level, and the late models are the same
+  at each (the first-person weapon and left hand when the intro's swirl
+  ends, as before). Late work in total at Original, Relentless and 10x: Dam
+  248.6, 255.7 and 246.0 ms; Runway 83.3, 86.0 and 91.9 ms; Surface 101.4,
+  106.6 and 98.4 ms. With the director on, at Relentless as at 10x, one more
+  texture (number 2128, 0.24 ms) loads on Dam and Surface early in the stage
+  (ticks 110 and 158); Relentless did that before this change. On Dam 10x
+  made 334 late texture uploads against 327 at Original and Relentless, the
+  extra ones 16x1 to 32x48; on Runway and Surface it made no more than
+  Original.
+  The soak folders above were bare (no texture pack or shader list), where a
+  run at Original also logs `ge: late load:` shader lines, so the soaks say
+  nothing about late loads. The audit folders were deleted.
+- *Menus.* Captured at 1280x960 with Relentless 10x set: the difficulty page
+  with Headshots Only ON and OFF, each row highlighted in turn, and Original
+  and Relentless for comparison (the rows clear each other with their boxes);
+  the Options folder's Enemies page; the watch's Enemies page. The label fits
+  on each.
+- *Also run:* `test_ads.sh` and `test_mission_times.sh` at 32 and 64 bits, the
+  64-bit gate with `narrowing`, `unprototyped` and the pointer-type list, the
+  cast and overlay checks, settings placement and reset, Bright Builds, and
+  the hand gallery (regenerated, no changed image cell); all of them again
+  after the rebase onto `main`'s Glow fix (5ace449c).
+- *Not checked:* play by the owner (how 40 or 80 arriving guards feel, and
+  whether the 10x rate is fun); the levels in a 64-bit, Linux, macOS or
+  browser build (the 64-bit sources compile; none was run); missions other
+  than Dam, Runway and Surface at the new levels; more than 82 guards on
+  screen; clones at the new levels (their rules are Relentless's); the
+  difficulty line in the Enhanced and Iron Sights text styles (its size is
+  measured, not captured); a soak longer than 150 seconds.
 
 ### FORK-080 — Touch Controls Opacity for browser touch
 

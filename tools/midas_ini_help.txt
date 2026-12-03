@@ -277,17 +277,19 @@ padN_stickmode.
   explosive_rounds_guards | 1      | With explosive_rounds on: 1 = everyone's
                       |            | bullets explode, guards' too; 0 = players'
                       |            | only. Iron Sights > Combat Feedback
-  reinforcements      | 0          | How many clones guards call in when they
-                      |            | hear you: 0 = Original (Rare's clone
-                      |            | guards only, one each), 1 = More (any
-                      |            | placed soldier, 2 living clones each, one
-                      |            | per 8 s, 12 extra guard slots), 2 =
-                      |            | Relentless (3 each, one per 4 s, 24
-                      |            | slots; a seen guard off screen can call
-                      |            | one too). 1 and 2 also send a guard every
-                      |            | 20 s (up to 4 alive) or 10 s (up to 8)
-                      |            | once Bond is spotted or the alarm is on,
-                      |            | from an unseen pad with a route to him.
+  reinforcements      | 0          | How many extra guards a mission sends:
+                      |            | 0 = Original (Rare's clone guards only,
+                      |            | one each). 2 = Relentless: any placed
+                      |            | soldier calls clones, 3 living each, one
+                      |            | per 4 s, a seen guard off screen too; and
+                      |            | once Bond is spotted or the alarm is on a
+                      |            | guard is sent every 10 s (up to 8 alive)
+                      |            | from an unseen pad with a route to him;
+                      |            | 24 extra guard slots. 3, 4, 5 =
+                      |            | Relentless 2x, 5x, 10x: a guard sent
+                      |            | every 5, 2, 1 s, up to 16, 40, 80 alive,
+                      |            | 48, 120, 240 slots; clones as at 2.
+                      |            | 1 was More, removed: it reads as 2.
                       |            | Read at mission start; Original in demo
                       |            | playback and multiplayer.
                       |            | Iron Sights > Enemies, or the row on each

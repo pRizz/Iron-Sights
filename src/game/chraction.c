@@ -11369,7 +11369,7 @@ PropRecord *chrSpawnAtChr(ChrRecord *self, s32 bodynum, s32 headnum, s32 chrnum,
     chr = chrFindById(self, chrnum);
 
 #ifndef TARGET_N64
-    /* Reinforcements (FORK-081): Relentless clones a seen guard while it is off screen */
+    /* Reinforcements (FORK-081): above Original, a seen guard clones while it is off screen */
     if (!(chr->chrflags & CHRFLAG_HAS_BEEN_ON_SCREEN) || portReinforcementsSpawnBesideSeen(chr))
 #else
     if (!(chr->chrflags & CHRFLAG_HAS_BEEN_ON_SCREEN))

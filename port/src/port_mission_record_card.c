@@ -115,10 +115,11 @@ static void modifiersText(const PortMissionRun *run, s32 record, char *out, s32 
     out[0] = '\0';
     /* the Headshots Only card's mark already says so */
     if (run->headshotsOnly && record != PORT_MISSION_RECORD_HEADSHOTS) snprintf(out, size, "Headshots Only");
-    if (run->reinforcements == PORT_REINFORCEMENTS_MORE || run->reinforcements == PORT_REINFORCEMENTS_RELENTLESS) {
+    /* the level's name when the run was made: an old More run still says More */
+    if (portReinforcementsRecordName(run->reinforcements) != NULL) {
         const s32 n = (s32)strlen(out);
         snprintf(out + n, size - n, "%s%s reinforcements", n ? ", " : "",
-            run->reinforcements == PORT_REINFORCEMENTS_MORE ? "More" : "Relentless");
+            portReinforcementsRecordName(run->reinforcements));
     }
 }
 

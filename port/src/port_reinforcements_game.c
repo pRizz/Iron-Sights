@@ -189,7 +189,7 @@ s32 portReinforcementsCloneCheck(ChrRecord *self, void *ailist, s32 *slotOpen)
 }
 
 /* IFIveNotBeenSeen inside Rare's clone list, for a guard Bond has seen:
- * Relentless lets it call a clone while it is off screen. */
+ * above Original it may call a clone while it is off screen. */
 s32 portReinforcementsTreatAsUnseen(ChrRecord *self, void *ailist)
 {
     const s32 slot = slotOf(self);
@@ -246,7 +246,7 @@ void portReinforcementsCloneEnd(ChrRecord *chr, void *cloneprop)
     cloneBesideSeen = FALSE;
 }
 
-/* chrSpawnAtChr: a Relentless clone of a seen, off-screen guard. */
+/* chrSpawnAtChr: a clone of a seen, off-screen guard (any level above Original). */
 s32 portReinforcementsSpawnBesideSeen(ChrRecord *chr)
 {
     return cloneSource != NULL && cloneSource == chr && cloneBesideSeen;
@@ -258,25 +258,38 @@ s32 portReinforcementsFreeChrsForSpawn(void)
     return portReinforcementsFreeChrsNeeded(directorSpawn || (cloneSource != NULL && cloneExtra));
 }
 
-/* chrSpawnAtCoord's added test, for this feature's spawns only: no character,
- * living or fallen, within 60 units, and for the director no Bond within 300.
- * Rare's chrAdjustPosForSpawn checks a 20-unit circle against standing
- * characters, so a clone could land inside a dying guard or brush another. */
-s32 portReinforcementsSpawnClear(struct coord3d *pos)
+/* Is this spot clear for an added spawn? No living character within 60
+ * units; for the director no fallen one within 30 and no Bond within 300,
+ * for a clone no fallen one within 60. Rare's chrAdjustPosForSpawn checks a
+ * 20-unit circle against standing characters only, so a spawn could land
+ * inside a dying guard or brush another. */
+static s32 spotClear(struct coord3d *pos, s32 director)
 {
     PropRecord *bond;
     s32 i;
-    if (!directorSpawn && (cloneSource == NULL || stageLevel == PORT_REINFORCEMENTS_ORIGINAL)) return TRUE;
     for (i = 0; i < g_NumChrSlots; i++)
     {
         ChrRecord *other = &g_ChrSlots[i];
         if (other->model == NULL || other->prop == NULL) continue;
         if (portSpawnTooClose(other->prop->pos.f[0] - pos->f[0], other->prop->pos.f[1] - pos->f[1],
-                other->prop->pos.f[2] - pos->f[2], PORT_SPAWN_CLEARANCE)) return FALSE;
+                other->prop->pos.f[2] - pos->f[2], portSpawnClearanceFrom(director, chrIsDead(other)))) return FALSE;
     }
-    bond = directorSpawn ? getCurrentPlayerProp() : NULL;
+    bond = director ? getCurrentPlayerProp() : NULL;
     return bond == NULL || !portSpawnTooClose(bond->pos.f[0] - pos->f[0], bond->pos.f[1] - pos->f[1],
         bond->pos.f[2] - pos->f[2], PORT_SPAWN_BOND_CLEARANCE);
+}
+
+/* chrSpawnAtCoord's added test, for this feature's spawns only. */
+s32 portReinforcementsSpawnClear(struct coord3d *pos)
+{
+    if (!directorSpawn && (cloneSource == NULL || stageLevel == PORT_REINFORCEMENTS_ORIGINAL)) return TRUE;
+    return spotClear(pos, directorSpawn);
+}
+
+/* The director asks before it spawns, to choose among a pad's spots. */
+s32 portReinforcementsDirectorSpotClear(struct coord3d *pos)
+{
+    return spotClear(pos, TRUE);
 }
 
 PortReinforcementRules portReinforcementsStageRules(void)

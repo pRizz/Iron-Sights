@@ -16,8 +16,8 @@ param(
     # An isolated build to capture instead of build_win/IronSights.exe (for
     # example build_win/hd-prototype/IronSights.exe while a game is running).
     [string]$Executable = '',
-    # Reinforcements (FORK-081): 0 Original, 1 More, 2 Relentless.
-    [ValidateRange(0,2)][int]$Reinforcements = 0,
+    # Reinforcements (FORK-081): 0 Original, 2 Relentless, 3 to 5 its 2x, 5x and 10x.
+    [ValidateRange(0,5)][int]$Reinforcements = 0,
     # Mission records (FORK-098): lines for Data/Saves/missionstats.ini after
     # its header (for example 'f1_m00_d0_best=5730,34,120,...'), and a confirm
     # press with the cursor parked, which opens the record card of a time cell.

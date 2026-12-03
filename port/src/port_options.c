@@ -202,9 +202,11 @@ static const s32 sExplosiveRoundsVals[] = { 0, 1, 2 };
 static const char *const sExplosiveRoundsText[] = { "Off\n", "Visual\n", "Explosive\n" };
 /* Whose Rounds (FORK-078): explosive_rounds_guards 0 or 1 */
 static const char *const sExplosiveRoundsGuardsText[] = { "Players\n", "Everyone\n" };
-/* Reinforcements (FORK-081): 0 Original, 1 More, 2 Relentless (port_reinforcements.h) */
-static const s32 sReinforcementsVals[] = { 0, 1, 2 };
-static const char *const sReinforcementsText[] = { "Original\n", "More\n", "Relentless\n" };
+/* Reinforcements (FORK-081): 0 Original, 2 Relentless, 3 to 5 its 2x, 5x and 10x. 1 was More,
+ * removed on 2026-12-03; a stored 1 reads as 2 (port_reinforcements.h) */
+static const s32 sReinforcementsVals[] = { 0, 2, 3, 4, 5 };
+static const char *const sReinforcementsText[] = { "Original\n", "Relentless\n", "Relentless 2x\n",
+                                                   "Relentless 5x\n", "Relentless 10x\n" };
 /* Headshots Melee (FORK-083): headshots_only_melee 0 or 1 */
 static const char *const sHeadshotsMeleeText[] = { "Blocked\n", "Allowed\n" };
 static const s32 sWeaponStyleVals[] = { 0, 1 };
