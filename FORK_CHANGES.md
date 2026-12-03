@@ -11099,6 +11099,26 @@ differ by build (thousands of shrapnel particles from one blast on i686 and
 x86_64, a few on aarch64). Now each mode uses the row its comment
 describes.
 
+*[Issue 12](https://github.com/pRizz/Iron-Sights/issues/12) was this defect
+(investigated 2026-12-03, no source change).* The report, filed 2026-11-15
+against a build from before the fix, was that with Explosive Rounds for
+Everyone a guard's round that misses leaves a very large dark smoke cloud
+while Bond's leave a small one. In the 32-bit Windows executable the linker
+puts `g_SmokeTypes` straight after `g_ExplosionTypes`, so row 24 was the
+smoke table's first 64 bytes: a blast of size 0.3 lasting 45 ticks with
+20,560 shrapnel bits and smoke type 10, Rare's largest (size 900, dark grey
+64/64/64, 900 ticks), where the rounds' own rows ask for smoke 9 (size 16,
+25 ticks). Read from a local Windows executable built on 2026-11-15 and from
+the current one, whose tables have the same order. Only the Explosive mode
+showed it; Visual used one valid row for both shooters. Reproduced with
+that executable and the current one in the same isolated Dam run
+(Explosive, Everyone, Agent, invulnerable, Bond walking out and standing in
+the open for 2,000 frames, `GE_ROUNDS_LOG=1`, a screenshot every 50
+pictures): the old one logged 62 guard blasts, all type 24, and from about
+tick 1,000 its screenshots are covered by dark smoke; the current one
+logged 78, all type 23, and its screenshots show only the small blasts.
+The first release with the fix is Native build 384.1.
+
 Rounds never start the screen
 shake. A round is skipped unless more than two explosion slots are free
 under the cap, so grenades, mines and props still explode with Unlimited
