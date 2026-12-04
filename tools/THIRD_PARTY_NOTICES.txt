@@ -34,6 +34,9 @@ license, reproduced here as its terms require.
   Arm Optimized Routines             MIT         comparison builds only
     (port/src/                                   (-DGE_COMPARE=ON), never
     port_compare_math_arm*.c)                    shipped
+  Dear ImGui 1.93.1, unmodified      MIT         Pose Lab builds only
+    (tools/pose_lab/third_party/                 (-DGE_POSE_LAB=ON), never
+    imgui)                                       shipped
 
 Iron Sights open assets
 -----------------------

@@ -215,7 +215,8 @@ def refuse_unshippable_build(build, arch):
 
 
 def refuse_comparison_build(build):
-    """Raise when `build` was configured with -DGE_COMPARE=ON: a comparison build is never shipped."""
+    """Raise when `build` was configured with -DGE_COMPARE=ON or -DGE_POSE_LAB=ON: neither a
+    comparison build nor a Pose Lab build is ever shipped."""
     cache = build / "CMakeCache.txt"
     if not cache.is_file():
         return
@@ -223,6 +224,8 @@ def refuse_comparison_build(build):
         name, _, value = line.partition("=")
         if name.split(":")[0] == "GE_COMPARE" and value.strip().upper() in ("ON", "TRUE", "YES", "Y", "1"):
             raise ValueError(f"{build} is a comparison build (GE_COMPARE=ON, LP64-006): it is never shipped")
+        if name.split(":")[0] == "GE_POSE_LAB" and value.strip().upper() in ("ON", "TRUE", "YES", "Y", "1"):
+            raise ValueError(f"{build} is a Pose Lab build (GE_POSE_LAB=ON, FORK-113): it is never shipped")
 
 
 def package(build, output, arch="i686"):

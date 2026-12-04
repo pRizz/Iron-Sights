@@ -78,6 +78,7 @@ jobs:
         if: matrix.part == 'harnesses'
         run: |
           bash scripts/port/test_ads.sh
+          bash scripts/port/test_pose_lab.sh
           MIDAS_BUFFER_SANITIZE=1 bash scripts/port/test_buffers.sh
           bash scripts/port/test_build_time.sh
           bash scripts/port/test_build_arch.sh
@@ -113,6 +114,7 @@ jobs:
           bash scripts/port/test_web_logo.sh
           python3 scripts/port/test_distribution.py
           python3 scripts/port/test_worktree_build.py
+          python3 scripts/port/test_pose_lab.py
           python3 scripts/port/test_update_cycle.py
           python3 scripts/port/test_open_assets.py
           python3 scripts/port/test_linux_launcher.py

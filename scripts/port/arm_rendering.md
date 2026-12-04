@@ -358,6 +358,24 @@ PNGs; other captures, extracted models/textures and caches remain out of Git.
 Optional audit flags treat empty environment values as disabled so consecutive
 stock/wardrobe/dual runs cannot inherit a mode solely from an empty variable.
 
+[Pose Lab](pose_lab.md) (FORK-113) is the place to try a grip, hip fit or ADS
+pose before changing a table: a development build that draws one gun on the
+gallery's still scene and takes the figures a panel is trying, through the
+same lookups and the same renderer as play. It changes no contract here: an
+ordinary build compiles none of it, the native pistol hand has no figure in
+it, and a figure it exports is applied to the tables by hand, with these
+contracts, the tests above and a regenerated gallery. For it, the gallery's
+still pose now follows the ADS blend part way up, as play does (pitch, roll
+and origin by the blend); at 0 and 1, where the gallery captures, it is the
+pose it was. Its orbit camera is a transform put before the projection that
+`portAdsBeginHandLayer` is given, with every gun in the depth-tested hand
+layer and the long gun's painter's-order tag off: it shows the same vertices
+from another side, with a draw order of its own. What the player sees, and
+every contract here, is judged with the orbit off. Its drag handles run
+`adsDrawHands` again as probes that take each generated arm's palm and elbow
+and draw nothing (`PORT_POSE_LAB_PROBE`, after the pose is worked out); they
+exist only for generated arms, so the native pistol hand has none.
+
 If an export's pixels change, bump `PORT_ICON_CACHE_VERSION`, regenerate all 35
 images and review the six wardrobe variants. Do not use a cache version bump to
 hide a regression. When changing an invariant deliberately, document the reason

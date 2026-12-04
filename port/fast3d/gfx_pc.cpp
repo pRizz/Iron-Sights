@@ -6104,6 +6104,36 @@ static void gfx_adjust_viewport_or_scissor(XYWidthHeight* area, bool preserve_as
     }
 }
 
+#ifdef GE_POSE_LAB
+/* FORK-113, Pose Lab builds only: where the first-person gun pass lands in
+ * the window, for the lab's drag handles (G_NOOP 0x6B, emitted once the hand
+ * layer's projection is loaded; port_pose_lab.h). The lab is given the
+ * projection and, for a clip position, the fractions of the window from its
+ * top left: x = ax * clip.x / clip.w + bx and y = ay * clip.y / clip.w + by. */
+#include "port_pose_lab.h"
+extern int g_GfxPresentX, g_GfxPresentW;
+extern "C" uint32_t gfx_real_window_width;
+static void gfx_pose_lab_screen_map(void) {
+    /* the vertex path's aspect map is (ofs * w + x) * k */
+    const float k = gfx_adjust_x_for_aspect_ratio(1.0f, 0.0f), shift = gfx_adjust_x_for_aspect_ratio(0.0f, 1.0f);
+    const float window_w = (float) (gfx_real_window_width > 0 ? gfx_real_window_width : gfx_current_window_dimensions.width);
+    const float window_h = (float) gfx_current_window_dimensions.height;
+    const float x0 = (float) rdp.viewport.x, w = (float) rdp.viewport.width;
+    const float y0 = (float) rdp.viewport.y, h = (float) rdp.viewport.height;
+    /* viewport pixels to window fractions: straight into the window, or into
+     * a framebuffer that is then presented into the window's (pillarboxed) rect */
+    float sx = 1.0f / window_w, ox = 0.0f, sy = 1.0f / window_h;
+    if (game_renders_to_framebuffer) {
+        const float present_w = g_GfxPresentW > 0 ? (float) g_GfxPresentW : window_w;
+        sx = present_w / ((float) gfx_current_dimensions.width * window_w);
+        ox = g_GfxPresentW > 0 ? (float) g_GfxPresentX / window_w : 0.0f;
+        sy = 1.0f / (float) gfx_current_dimensions.height;
+    }
+    portPoseLabScreenMap(&rsp.P_matrix[0][0], sx * w * 0.5f * k, ox + sx * (x0 + (shift * 0.5f + 0.5f) * w),
+                         -sy * h * 0.5f, 1.0f - sy * (y0 + 0.5f * h));
+}
+#endif
+
 static void gfx_calc_and_set_viewport(const Vp_t* viewport) {
     // 2 bits fraction
     float width = 2.0f * viewport->vscale[0] / 4.0f;
@@ -8568,6 +8598,10 @@ static void gfx_run_dl(Gfx* cmd) {
                     /* FORK-077: bullet-hole / scorch span on / off (port_bullet_rooms.c) */
                     gfx_flush(); /* draws before the tag belong outside the span */
                     gfx_ge_dec_window = (cmd->words.w1 & 1u) != 0;
+#ifdef GE_POSE_LAB
+                } else if ((cmd->words.w1 >> 24) == 0x6Bu) {
+                    gfx_pose_lab_screen_map(); /* FORK-113: where the gun pass lands, for the lab's handles */
+#endif
                 } else if ((cmd->words.w1 >> 24) == 0x6Au) {
                     /* FORK-110: Enemy X-Ray pass (port_wallhack_xray.c) */
                     gfx_flush(); /* a batch is drawn in the pass it was built in */
@@ -9244,6 +9278,17 @@ extern "C" void gfx_start_frame(void) {
             g_GfxPresentW = (int) w43;
         }
     }
+#ifdef GE_POSE_LAB
+    /* FORK-113, Pose Lab builds only: the whole picture moves right, at its
+     * full width, so the lab's panel has the left of the window. What passes
+     * the window's right edge is cut off. */
+    if (const int shift = g_GfxPresentW == 0 ? portPoseLabSceneShift((int) gfx_current_window_dimensions.width,
+                                                                      (int) gfx_current_window_dimensions.height) : 0) {
+        gfx_current_game_window_viewport.x = (int16_t) shift;
+        g_GfxPresentX = shift;
+        g_GfxPresentW = (int) gfx_current_window_dimensions.width;
+    }
+#endif
 
     gfx_current_dimensions = gfx_current_window_dimensions;
 

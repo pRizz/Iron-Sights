@@ -20,6 +20,7 @@ extern float cosf(float);
 
 #include "port_wardrobe.h"
 #include "port_arm_mesh.h"
+#include "port_pose_lab.h" /* FORK-113: no effect outside a lab build */
 static coord3d adsHandLerp(coord3d a, coord3d b, f32 t)
 {
     coord3d p = {a.x+(b.x-a.x)*t, a.y+(b.y-a.y)*t, a.z+(b.z-a.z)*t};
@@ -33,7 +34,7 @@ static const struct {
     coord3d support;
 } sAdsGrips[] = {
     /* Set back so the trigger fist sits round the grip instead of through it. */
-    { ITEM_SKORPION,      { -0.6f,-0.5f,-2.5f }, { 1.1f, 1.0f, 12.0f } },
+    { ITEM_SKORPION,      { -0.549f,-0.745f,-1.086f }, { 1.1f, 1.0f, 12.0f } }, /* trigger: the owner's, Pose Lab 2026-12-04 */
     { ITEM_AK47,         { -0.6f,-1.8f,-2.0f }, { 1.1f, 0.5f, 30.0f } },
     { ITEM_UZI,          { -0.6f,-3.5f,-1.0f }, { 1.1f, 0.0f, 12.0f } },
     { ITEM_MP5K,         { -0.6f,-1.5f,-2.0f }, { 1.1f,-1.0f, 23.0f } },
@@ -65,6 +66,8 @@ s32 portAdsHandGrips(s32 item, coord3d *trigger, coord3d *support)
         if (sAdsGrips[i].item == item) {
             *trigger = sAdsGrips[i].trigger;
             *support = sAdsGrips[i].support;
+            PORT_POSE_LAB_V(item, POSE_LAB_GRIP_TRIGGER, trigger);
+            PORT_POSE_LAB_V(item, POSE_LAB_GRIP_SUPPORT, support);
             return TRUE;
         }
     }
@@ -120,10 +123,9 @@ static const struct {
  * bodies, so their whole generated hand/wrist/forearm grows around the grip. */
 static f32 adsArmScale(s32 item)
 {
-    switch (item) {
-    case ITEM_SKORPION: case ITEM_UZI: case ITEM_SHOTGUN: case ITEM_GRENADELAUNCH: return 1.08f;
-    default: return 1.0f;
-    }
+    f32 scale = item == ITEM_SKORPION || item == ITEM_UZI || item == ITEM_SHOTGUN || item == ITEM_GRENADELAUNCH ? 1.08f : 1.0f;
+    PORT_POSE_LAB_F(item, POSE_LAB_ARM_SCALE, &scale);
+    return scale;
 }
 
 /* The canted rocket launcher (portAdsWeaponRoll) keeps its support hand under
@@ -225,8 +227,10 @@ static s32 adsShoulderedGrip(s32 item)
 /* Camera-space elbow targets: they drop 18 units as the ADS arms fade out. */
 static coord3d adsElbow(s32 left, f32 blend, s32 shouldered)
 {
-    if (shouldered && !left) return (coord3d){14.0f, -12.0f-(1-blend)*18.0f, 6.0f};
-    return (coord3d){left ? -20.0f : 17.0f, -28.0f-(1-blend)*18.0f, -12.0f};
+    coord3d elbow = shouldered && !left ? (coord3d){14.0f, -12.0f, 6.0f} : (coord3d){left ? -20.0f : 17.0f, -28.0f, -12.0f};
+    PORT_POSE_LAB_V(portPoseLabContextItem(), left ? POSE_LAB_ELBOW_SUPPORT : POSE_LAB_ELBOW_TRIGGER, &elbow);
+    elbow.y = elbow.y-(1-blend)*18.0f;
+    return elbow;
 }
 
 /* The hand's back before it is squared to the forearm: the support hand palm
@@ -388,6 +392,9 @@ static const AdsHipGrip sAdsHipGrips[] = {
     { ITEM_ROCKETLAUNCH, { 0, 0, 0 }, 0.0f, { -15.0f, -15.0f, -5.0f } },
 };
 
+#ifdef GE_POSE_LAB
+#include "../../tools/pose_lab/ads_hands_lab.h" /* FORK-113: the lab's side of this file */
+#endif
 static AdsHipGrip adsHipGrip(s32 item)
 {
     AdsHipGrip hip = { item };
@@ -395,6 +402,7 @@ static AdsHipGrip adsHipGrip(s32 item)
     for (i = 0; i < sizeof(sAdsHipGrips)/sizeof(sAdsHipGrips[0]); i++) {
         if (sAdsHipGrips[i].item == item) hip = sAdsHipGrips[i];
     }
+    PORT_POSE_LAB_HIP(&hip); /* FORK-113: the figures the lab is trying */
     return hip;
 }
 
@@ -574,6 +582,7 @@ static Gfx *adsDrawHands(Gfx *gdl, s32 item, const Mtxf *gun, s32 beforeGun)
         pose[i] = hip ? adsHipPose(handGun, gun, &settled, grip, i == 0, blend, adsArmScale(item), adsShoulderedGrip(item), &hipGrip)
             : adsNativePose(handGun, grip, i == 0, blend, adsArmScale(item), adsShoulderedGrip(item));
         if (i == 0 && hold < 1.0f) adsSupportLowered(&pose[i], hold);
+        PORT_POSE_LAB_PROBE(i, &pose[i]); /* FORK-113: a lab probe takes the pose and skips to the next hand */
         if (!adsNativeGrip(&native[built++], &pose[i], i == 0, hip ? 1.0f : blend, light)) return gdl;
     }
     hands = built;

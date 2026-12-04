@@ -702,6 +702,32 @@ from there. A worktree's gallery run passes its own executable.
   accepted [open assets plan](scripts/port/open_assets_plan.md). Read it before
   resuming, keep its provenance rules (drawn from scratch, MIT, no ROM-derived
   data in the assets), and update its milestone status table before handing off.
+- Pose Lab (FORK-113, [the guide](scripts/port/pose_lab.md)) is the
+  development build for placing the first-person gun, hands and arms:
+  `python scripts/port/pose_lab.py build` and `run` build and open it from
+  its own tree, `build_win/pose-lab`, with its run folder
+  `build_win/pose-lab-run`; keep both, as the owner's tools. It is never
+  shipped (`-DGE_POSE_LAB=ON`; the packaging tools refuse it), and an
+  ordinary build must draw the same with its hooks in place: the
+  `PORT_POSE_LAB_F` and `PORT_POSE_LAB_V` macros expand to nothing there. A
+  new lookup of a figure that places a hand, arm or ADS pose goes through
+  them, and the figure is added to the lab (`tools/pose_lab/pose_lab.c`), so
+  the lab can still show every figure. Its orbit camera turns what is drawn
+  through the projection given to `portAdsBeginHandLayer`
+  (`PORT_POSE_LAB_ORBIT` in `src/game/gunfire.c`), so anything new drawn
+  with the first-person gun, hands or arms uses that projection, never one
+  of its own. Its drag handles ask `adsDrawHands` for each hand's palm and
+  elbow (`PORT_POSE_LAB_PROBE` in `port/src/ads_hands.c`, run from
+  `PORT_POSE_LAB_HANDLES` in `gunfire.c`), so a change to how a generated
+  arm's pose is worked out keeps that hook after the pose and before the
+  drawing; `G_NOOP` tag `0x6B` in `port/fast3d/gfx_pc.cpp` is the lab's. A
+  hook is added so that the ordinary build's object stays the same:
+  compare its disassembly before and after. Figures from a lab export are applied
+  as the guide says: table rows as they are, and a rule over guns (arm scale,
+  elbow targets, roll) or a wrist scale only after asking the owner. After a
+  change to the lab or its hooks run `bash scripts/port/test_pose_lab.sh`,
+  `python scripts/port/test_pose_lab.py` and, with the ROM,
+  `python scripts/port/pose_lab.py selftest`.
 - Application icons (the Windows executable, window, Linux and Steam Deck menu,
   browser favicon, Home Screen and web app manifest), the link-preview image
   and the Steam library art all come from
