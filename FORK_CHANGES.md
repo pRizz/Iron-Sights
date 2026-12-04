@@ -45,8 +45,13 @@ already has changes nothing. The build with the Klobb's figure was installed
 as the owner's game, and the owner then approved the work for `main`
 (2026-12-04, "LGTM; please commit and push"). The owner has not said
 whether the new layout was opened; this session drew it only in the hidden
-self-test. Handles that turn a hand and any new figure (a free hand
-rotation) are not built; see Not built yet.
+self-test. That work is on `main` (commit 2ff319a6). Afterwards, at the
+owner's request the same day, the lab skips the mission's intro (Start,
+below), and then, when the owner had run that and asked for the remaining
+second to go ("this is a lot better"), the fade to black between the two
+intro cameras. The owner approved both for `main` (2026-12-04, "LGTM:
+please commit and push"); they go in the commit after 2ff319a6. Handles that turn a hand and any new
+figure (a free hand rotation) are not built; see Not built yet.
 
 **Inherited behaviour:** upstream has no such tool and none of the figures:
 the generated arms, grips and ADS poses are fork work (FORK-003, FORK-004,
@@ -71,6 +76,19 @@ manual. In short:
   knife turn native models by their own paths and are left out), the
   wardrobe, Hip-Fire Arms, Original models, and the ADS blend from 0 to 1.
   The default view is the KF7 at the hip with Hip-Fire Arms on.
+- **Start.** The lab launches Runway directly and ends the mission's two
+  intro cameras at once, the overview and Bond's walk-on, as the weapon-icon
+  worker (FORK-019) does: they took about ten seconds of every start (in a
+  logged run 302 fields, 5,037 ms, and then 274 fields) and now take 1 and 3
+  fields. Between them the game fades the overview to black over 60 fields
+  (`CAMERAMODE_FADESWIRL`), which the icon worker sits through unseen; the
+  owner saw it as a second of Runway before the scene, so the lab ends that
+  mode at its first field too. The fixture's `GE_SKIPINTRO=1`, which taps A, never ended them in
+  the lab; its log said the overview ended `by its timer`. With the intro
+  gone, the fade in from black after it and the announcements of the
+  fixture's cheats (`INVISIBILITY ON` and the others, about a second in)
+  would land on the scene, so the lab's fixture ends the fade at its first
+  tick and keeps the player's HUD messages off (`hudmsgsSetOff`).
 - **Orbit camera.** Off, the view is the player's and the game draws in its
   own order. On, the gun, native hand and generated arms are turned about the
   gun's origin and every surface is depth tested, so a finger inside the wood
@@ -168,7 +186,7 @@ figure's units by the arrow's pixels a unit as they were when the drag
 began. A new three-part figure gets a handle by one row in `sHandles`
 (`pose_lab.c`).
 
-**Shared hooks, for later merges.** All five files are strict-tier gallery
+**Shared hooks, for later merges.** All six files are strict-tier gallery
 inputs.
 
 - `port/src/ads_hands.c` (fork file): the macros in `portAdsHandGrips`,
@@ -190,7 +208,18 @@ inputs.
   `portHandGalleryStock` and `portHandGalleryHipArms` answer for the lab;
   `joyPortPoseLab` (lab builds only) equips the panel's gun and wardrobe,
   refills the magazine and sets the ADS blend, ahead of the gallery driver in
-  `portAdsTick`.
+  `portAdsTick`; at its first tick it also ends the screen fade, and every
+  tick it keeps HUD messages off.
+- `src/game/bondview2.c` (upstream file, strict tier): the two places where
+  FORK-019's icon worker ends the intro's overview camera and the Bond swirl
+  now read `portWeaponExportEnabled() || portPoseLabActive()`, and the file
+  includes `port_pose_lab.h`. A third place, new and the lab's alone, is an
+  `else if (portPoseLabActive())` after the test that ends the fade between
+  the two cameras (`CAMERAMODE_FADESWIRL`) when the screen fade is complete:
+  the lab ends that mode without waiting, and the icon worker still waits.
+  In an ordinary build `portPoseLabActive()` is
+  the constant 0. The swirl's own guard, which holds its end until an AI
+  pass has seen it, still applies.
 - `src/game/gunfire.c` (upstream file, in the fork's gallery still-pose
   branch): the still pose follows the blend. Pitch and roll are multiplied by
   it and the gun's offset moves from the hip to the ADS pose by it; at blend 1
@@ -354,6 +383,69 @@ hooks in [ads_hands.c](port/src/ads_hands.c), [joy_port.c](port/src/joy_port.c),
 Repo-Local Guidance line for it, [the arm contracts](scripts/port/arm_rendering.md)
 a paragraph, and the release workflow runs the two ROM-free tests.
 
+**Checks of the skipped intro (2026-12-04, after commit 2ff319a6):**
+
+- `pose_lab.py selftest` on the rebuilt lab: PASS with the same verdict
+  line, in 7.2 s where it took 16.9 s. Its log has `overview camera ended
+  at 1.0 fields` and `Bond swirl ended after 3 fields of AI passes`. Its
+  first picture, 40 frames after the fixture starts, was looked at: full
+  brightness and no message. Before the fade and the messages were turned
+  off, that picture was dim and had `INVISIBILITY ON` on it.
+- The ordinary build's `bondview2.c` and `joy_port.c` objects, disassembled
+  before and after: 0 lines of 25,038 and 0 of 5,502 different, and the
+  same data.
+- `hand_gallery.py generate` from the rebuilt ordinary executable: `Changed
+  image cells: 0`; `verify` passes. `test_pose_lab.sh`, `test_ads.sh`,
+  `test_wardrobe.sh` and `test_harness_widths.sh` pass.
+- Not checked: the start in a window the owner sees, and whether anything
+  else on Runway shows itself in the seconds the intro used to cover (the
+  self-test's first picture shows nothing; its later ones were not looked
+  at this time). The owner then ran it and reported the second of Runway
+  that the next list removes.
+
+**Checks of the skipped fade between the intro cameras (2026-12-04, after
+the list above):**
+
+- The owner's own lab log from before this change had the swirl's end
+  after the `frame 60` line, about 50 pictures after the overview's end;
+  the self-test's log on the rebuilt lab has it before that line, with the
+  same two `intro:` lines. `pose_lab.py selftest`: PASS in 6.4 s where the
+  list above had 7.2 s. Its first picture was looked at: full brightness
+  and no message.
+- The ordinary build's `bondview2.c` object, disassembled before and after
+  the third place was added: 0 lines of 25,037 different, and the same
+  data.
+- `hand_gallery.py generate` from the rebuilt ordinary executable: `Changed
+  image cells: 0`; `verify` passes.
+- The owner ran the rebuilt lab and approved it ("LGTM: please commit and
+  push"). This session has not seen what the few pictures drawn before the
+  scene show (the overview and a black screen each last a field or three).
+- **The overlay line.** CI on commit 2ff319a6 failed in `tests
+  (harnesses)`: `test_lp64_overlays.py` found 1,006 `record` sites where it
+  pins 1,005, the new one being the lab's `PORT_POSE_LAB_ORBIT`, which
+  casts `portPoseLabOrbitProjection`'s 16 floats to a `const Mtxf *`
+  (`port/include/port_pose_lab.h`). That commit's inventory said
+  `lp64_overlays.py check --no-defects` passed; it had not (see the list
+  below). The site now has its line in
+  `scripts/port/lp64_overlays_reviewed.txt`, verdict `same` on the probe's
+  "Mtxf and RenderPosView are 16 floats", and the test pins 1,006. No game
+  file changed for it. `lp64_overlays.py check --no-defects`: `OK: 1635
+  sites, all reviewed`, exit status 0; `test_lp64_overlays.py`: 88 tests
+  pass.
+- The steps of that CI job after the failed one, which it never reached,
+  run here: `test_lp64_overlays_check.py`, `test_lp64_model_scan.py`,
+  `test_lp64_setup_scan.py`, `test_compare_win32.py` and `hand_gallery.py
+  verify --allow-pending` on the host, and `test_lp64_pointer_types.py`,
+  `test_pointer_bits.sh` and `test_headless_configure.sh` in the container:
+  all pass. The steps before it had passed in CI.
+- The 64-bit gate over `build/lp64/gate`, `gate-video` and `gate-mingw`,
+  with both of the day's later changes: 381, 424 and 422 files compiled, 0
+  failed; 0 narrowings; 3 unprototyped calls, all allowed; 121 pointer-only
+  types as pinned. `test_pose_lab.sh` passes at 32 and 64 bits,
+  `test_pose_lab.py` and `lp64_casts.py check` (24 casts) pass, and
+  `bright-builds-check.ts all` has 0 findings. `test_ads.sh` and
+  `test_wardrobe.sh` were not rerun for the fade's one added branch.
+
 **Checks of the 2026-12-04 changes** (the layout, the thousandths, the
 load, and the Klobb's figure; the list after this one is the day before's):
 
@@ -376,9 +468,12 @@ load, and the Klobb's figure; the list after this one is the day before's):
   trigger fist sits lower, and the fingertip that came over the corner of
   the gun's body is gone. The Klobb's hip cells are unchanged; the trigger
   hand is below the frame there.
-- `lp64_casts.py check`, `lp64_overlays.py check --no-defects`, the settings
-  placement and reset checks and `bright-builds-check.ts all` (0 findings)
-  pass. The 64-bit gate over `build/lp64/gate`, `gate-video` and
+- `lp64_casts.py check`, the settings placement and reset checks and
+  `bright-builds-check.ts all` (0 findings) pass. `lp64_overlays.py check
+  --no-defects` was recorded here as passing and did not: the session read
+  its last output line, `106 measured lines`, and not its exit status. It
+  failed on the orbit macro's cast, and so did CI on commit 2ff319a6 (the
+  overlay line, under the skipped fade's checks above). The 64-bit gate over `build/lp64/gate`, `gate-video` and
   `gate-mingw`, rerun before the push: 381, 424 and 422 files compiled, 0
   failed; 0 narrowings; 3 unprototyped calls, all allowed; 121 pointer-only
   types as pinned.

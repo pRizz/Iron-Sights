@@ -1193,7 +1193,12 @@ static s32 joyPortPoseLab(s32 pad)
     PortPoseLabView *view;
     if (!portPoseLabActive()) return FALSE;
     if (get_cur_playernum() != 0 || !joyPortPermitted()) return TRUE;
-    if (!primed) { joyPortPoseLabPrime(); primed = TRUE; }
+    if (!primed) {
+        joyPortPoseLabPrime();
+        currentPlayerSetFadeFrac(0.0f, 0.0f); /* the lab skips the mission's intro (bondview2.c): no fade in after it */
+        primed = TRUE;
+    }
+    hudmsgsSetOff(1); /* the fixture's cheats announce themselves about a second in; the scene shows no message */
     portPoseLabTick();
     view = portPoseLabView();
     if (view->blend < 0.0f) view->blend = 0.0f;

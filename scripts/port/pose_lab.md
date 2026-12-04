@@ -30,6 +30,10 @@ open. A fresh tree takes about a minute and a half; a rebuild, seconds.
 
 `run` opens a 1600x900 window. The game takes no input there: the mouse and
 keyboard belong to the panel. There is no sound. Close the window to leave.
+The scene is up as soon as the stage has loaded: the lab skips the mission's
+overview camera, its fade to black and Bond's walk-on, which took about
+eleven seconds together, and shows no fade in and none of the game's
+messages.
 `--env GE_POSE_LAB_SCALE=1.5` makes the panel larger.
 
 The panel is a sidebar down the left edge, and the scene has the rest. The
@@ -224,7 +228,7 @@ Give an agent the file and ask it to apply it. It should:
 python scripts/port/pose_lab.py selftest
 ```
 
-A hidden run of about 15 seconds in `build_win/pose-lab-selftest`: it changes
+A hidden run of about 6 seconds in `build_win/pose-lab-selftest`: it changes
 the KF7's hip fit, clicks the panel's ADS button with a mouse event sent
 through the game's event loop, takes pictures before and after the change and
 at the settled ADS, drags the scene to turn the orbit camera and takes a
@@ -253,7 +257,11 @@ arrows it gives) at both pointer widths, and
   nothing.
 - The hooks are in `port/src/ads_hands.c` (grips, hip fit, arm scale, elbows,
   and the handles' probe), `port/src/joy_port.c` (the ADS pose row and roll,
-  and the fixture, which rides on the gallery's), `src/game/gunfire.c` (the
+  and the fixture, which rides on the gallery's and turns off the fade in
+  and the game's messages), `src/game/bondview2.c` (the lab ends the
+  mission's two intro cameras at once, where the icon worker already does,
+  and the fade to black between them),
+  `src/game/gunfire.c` (the
   fixture's still pose follows the blend part way up, the orbit camera and
   the handles, below), `port/fast3d/gfx_sdl2.cpp` (the panel's events, its
   draw before the swap, and the picture's name) and `port/fast3d/gfx_pc.cpp`

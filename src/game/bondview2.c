@@ -56,6 +56,7 @@
 #include <stdio.h> /* stderr - port diagnostics */
 #include <stdlib.h> /* getenv - port diagnostics */
 #include "port_ads.h"
+#include "port_pose_lab.h" /* FORK-113: no effect outside a lab build */
 #include "port_ads_aim_assist_debug.h" /* and port_ads_aim_assist.h */
 #include "port_wallhack.h"
 #include "port_hud.h"
@@ -1395,11 +1396,12 @@ void bondviewFrozenCameraTick(u16 buttons, u16 oldbuttons, struct coord3d *pos, 
             camera_transition_timer += g_GlobalTimerDelta;
 
 #ifndef TARGET_N64
-            /* FORK-019: the weapon-icon worker draws no intro; skip it at once. */
+            /* FORK-019: the weapon-icon worker draws no intro; skip it at once.
+             * FORK-113: so does Pose Lab, which shows a still scene. */
             {
                 extern s32 portWeaponExportEnabled(void);
 
-                if (portWeaponExportEnabled())
+                if (portWeaponExportEnabled() || portPoseLabActive())
                 {
                     g_CameraAfterCinema = CAMERAMODE_INTRO;
                 }
@@ -1441,6 +1443,12 @@ void bondviewFrozenCameraTick(u16 buttons, u16 oldbuttons, struct coord3d *pos, 
         {
             g_CameraAfterCinema = CAMERAMODE_INTRO;
         }
+#ifndef TARGET_N64
+        else if (portPoseLabActive())
+        {   /* FORK-113: Pose Lab does not wait a second for the overview to fade out */
+            g_CameraAfterCinema = CAMERAMODE_INTRO;
+        }
+#endif
 
         pos->f[0] = ptr_random06cam_entry->unk04.fval;
         pos->f[1] = ptr_random06cam_entry->unk08.fval;
@@ -1648,10 +1656,10 @@ void bondviewFrozenCameraTick(u16 buttons, u16 oldbuttons, struct coord3d *pos, 
         }
 
 #ifndef TARGET_N64
-        {   /* FORK-019: the weapon-icon worker skips the swirl too */
+        {   /* FORK-019: the weapon-icon worker skips the swirl too; FORK-113: and Pose Lab */
             extern s32 portWeaponExportEnabled(void);
 
-            if (portWeaponExportEnabled())
+            if (portWeaponExportEnabled() || portPoseLabActive())
             {
                 g_CameraAfterCinema = CAMERAMODE_INTRO;
             }
