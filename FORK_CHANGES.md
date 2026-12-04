@@ -50,7 +50,8 @@ owner's request the same day, the lab skips the mission's intro (Start,
 below), and then, when the owner had run that and asked for the remaining
 second to go ("this is a lot better"), the fade to black between the two
 intro cameras. The owner approved both for `main` (2026-12-04, "LGTM:
-please commit and push"); they go in the commit after 2ff319a6. Handles that turn a hand and any new
+please commit and push"); they are on `main` as commit 3ced98f7, whose CI
+run passed in every job. Handles that turn a hand and any new
 figure (a free hand rotation) are not built; see Not built yet.
 
 **Inherited behaviour:** upstream has no such tool and none of the figures:
@@ -67,7 +68,12 @@ as the ordinary game. It is the game itself, not a second renderer, by the
 owner's decision (2026-12-03): the arm mesh builder, the hand layer's depth
 and the draw order are the ones the player sees, so a finger that clips in the
 lab clips in play. [The guide](scripts/port/pose_lab.md) is the owner's
-manual. In short:
+manual. The [README](README.md)'s Contributing section tells a newcomer
+about the lab (owner's request, 2026-12-04): what it is, the two commands,
+and that a suggestion or a fix for a gun, hand or arm position comes as a
+pull request that applies the export's changed rows as the guide says, with
+`pose-lab-export.json` pasted into its description, and without the lab's
+ROM-derived pictures. The paragraph is documentation only. In short:
 
 - **Fixture.** The lab rides on the gallery's still scene
   (`portHandGalleryActive()` is true in it): a cleared background, no sway,

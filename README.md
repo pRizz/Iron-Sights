@@ -543,6 +543,15 @@ Every repository change must update the [fork change inventory](FORK_CHANGES.md)
 
 For hands, arms and weapon rendering, open the [visual review gallery](review/hand-gallery/index.html) locally in a browser. It compares PP7, AK47/KF7 and Klobb in regular, ADS and Hip-Fire Arms poses across six wardrobes, plus all generated weapon icons. See [generation and pre-commit setup](scripts/port/hand_gallery.md).
 
+If a gun, hand or arm sits wrong, or you have a better pose, use [Pose Lab](scripts/port/pose_lab.md). It is a development build of the game that shows one gun on a still scene and lets you move its hands and its aiming pose with the mouse while the game draws them. It runs on Windows with the `goldeneye` Docker image and your own ROM:
+
+```
+python scripts/port/pose_lab.py build
+python scripts/port/pose_lab.py run
+```
+
+When the pose looks right, press Export and open a pull request that applies the export's changed rows, as [the guide describes](scripts/port/pose_lab.md#taking-an-export-into-the-game). Paste the export (`build_win/pose-lab-run/pose-lab-export.json`) into the pull request's description, so the pose can be loaded and reviewed. The lab's pictures are made from the ROM: do not commit them.
+
 For aiming changes and bug reports, use [this fork's issues](https://github.com/pRizz/Iron-Sights/issues) and pull requests. The inherited [CONTRIBUTING.md](CONTRIBUTING.md) describes upstream contribution guidelines, including the rules for AI-assisted changes. General port development is coordinated in [upstream Project Midas](https://github.com/murkantor/Project-Midas).
 
 ## License
