@@ -917,7 +917,13 @@ void portPumpEvents(void)
         double interval = 1000.0 / pacehz;
         if (target == 0 || now > target + 2 * interval) target = now;
         target += interval;
+#ifdef GE_VIDEO
+        /* FORK-120: the timed sleep, then, after a submitted frame, a rendering
+         * update of the page if there was none (port/web/frame_pace.c) */
+        { extern void portWebPaceSleep(u32 ms); portWebPaceSleep((u32)(target > now + 1 ? target - now : 1)); }
+#else
         emscripten_sleep((unsigned int)(target > now + 1 ? target - now : 1));
+#endif
 #elif defined(_WIN32)
         static LARGE_INTEGER s_PaceFreq;
         static LONGLONG s_PaceTarget;

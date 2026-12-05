@@ -7,6 +7,7 @@ import { launchAuditBrowser } from './browser-choice.mjs';
 import { installGameProbe } from './native-game-audit.mjs';
 import { observeAudio, readAudio } from './audio-observer.mjs';
 import { auditTouchWatch } from './touch-watch-audit.mjs';
+import { auditFramePace } from './frame-pace-audit.mjs';
 import {
     reportViewport,
     resizeUnreported,
@@ -53,7 +54,13 @@ if (kind === 'chromium') {
     const focus = await context.newCDPSession(page);
     await focus.send('Emulation.setFocusEmulationEnabled', { enabled: false });
 }
-await installGameProbe(page, { readMemory: !!process.env.MIDAS_TOUCH_WATCH_MAP });
+// MIDAS_FRAME_GATE=0 plays with the frame pacing's wait off (GE_WEB_FRAME_GATE=0),
+// the control for its step below.
+const frameGate = process.env.MIDAS_FRAME_GATE !== '0';
+await installGameProbe(page, {
+    readMemory: !!process.env.MIDAS_TOUCH_WATCH_MAP,
+    env: frameGate ? {} : { GE_WEB_FRAME_GATE: '0' },
+});
 await page.addInitScript(observeAudio);
 const errors = [];
 page.on('pageerror', (error) => errors.push(String(error)));
@@ -311,6 +318,8 @@ try {
     assert.equal(await page.evaluate(() => !!document.pointerLockElement), false);
     await expect(page.locator('.pause-overlay')).toHaveCount(0);
     await expect(page.locator('.mouse-capture-hint')).toHaveCount(0);
+    // FORK-120: the game follows the page's frame rate, and says why it is slow.
+    console.log('Frame pacing', JSON.stringify(await auditFramePace(page, output, frameGate)));
     const before = await sample();
     await tap(action('aim'));
     await expect(action('aim')).toHaveAttribute('aria-pressed', 'true');

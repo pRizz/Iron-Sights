@@ -54,12 +54,19 @@
     background: #000;
     outline: none;
 }
-.hitch-notice {
+.play-notices {
     position: absolute;
     z-index: 5;
     top: 12px;
     right: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
     max-width: min(360px, calc(100% - 24px));
+    pointer-events: none;
+}
+.hitch-notice {
     margin: 0;
     padding: 10px 12px;
     color: #f3e6c3;

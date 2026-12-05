@@ -3,6 +3,8 @@ import type { Engine } from './engine';
 import { installMouseLock } from './mouse-lock';
 import { createMouseDiagnostics } from './mouse-diagnostics';
 import { createHitchNotice } from './hitch-notice';
+import { createSlowPictureNotice, type PaceReading } from './slow-picture-notice';
+import type { GameModule } from './runtime-types';
 
 export type Playback =
     | { kind: 'stopped' | 'starting' | 'menu' | 'playing' | 'capturing' | 'mouse-free' }
@@ -26,6 +28,20 @@ export function createCapture(
         setHitchNotice(true);
         maybeHitchTimer = setTimeout(() => setHitchNotice(false), 12000);
     });
+    const [slowPictureNotice, setSlowPictureNotice] = createSignal(false);
+    let maybeSlowPictureTimer: ReturnType<typeof setTimeout> | undefined;
+    const observeSlowPicture = createSlowPictureNotice(() => {
+        setSlowPictureNotice(true);
+        maybeSlowPictureTimer = setTimeout(() => setSlowPictureNotice(false), 15000);
+    });
+    const paceReading = (game: GameModule): PaceReading | undefined =>
+        game._portWebPaceMetric && game._portWebToneMapping
+            ? {
+                  frames: game._portWebGetGfxTasks(),
+                  waitedMs: game._portWebPaceMetric(3),
+                  toneMapping: game._portWebToneMapping() !== 0,
+              }
+            : undefined;
     let maybeLock: ReturnType<typeof installMouseLock> | undefined;
     let maybeCaptureFailure: ((error: unknown) => void) | undefined;
     let requestResume = () => {
@@ -44,6 +60,8 @@ export function createCapture(
         clearTimeout(maybeHitchTimer);
         setHitchNotice(false);
         observeHitch(performance.now(), false);
+        clearTimeout(maybeSlowPictureTimer);
+        setSlowPictureNotice(false);
         releaseFromGame();
         engine.maybeGame()?._portWebSetPaused(1);
         setState({ kind: 'paused', reason });
@@ -204,13 +222,17 @@ export function createCapture(
                 }
             }
             const playback = state().kind;
-            observeHitch(
-                now,
+            const watching =
                 !pending &&
-                    !document.hidden &&
-                    document.hasFocus() &&
-                    engine.status().kind === 'ready' &&
-                    (playback === 'playing' || playback === 'mouse-free'),
+                !document.hidden &&
+                document.hasFocus() &&
+                engine.status().kind === 'ready' &&
+                (playback === 'playing' || playback === 'mouse-free');
+            observeHitch(now, watching);
+            // Touch only (FORK-120): a phone or tablet is where a setting that
+            // starts off there, turned on, outruns the GPU.
+            observeSlowPicture(now, watching && touch() && game !== undefined, () =>
+                game ? paceReading(game) : undefined,
             );
             frame = requestAnimationFrame(monitor);
         };
@@ -222,6 +244,8 @@ export function createCapture(
             detachDiagnostics();
             clearTimeout(maybeHitchTimer);
             setHitchNotice(false);
+            clearTimeout(maybeSlowPictureTimer);
+            setSlowPictureNotice(false);
             maybeLock = undefined;
         };
     }
@@ -229,6 +253,7 @@ export function createCapture(
         state,
         notice,
         hitchNotice,
+        slowPictureNotice,
         downloadMouseDiagnostics: diagnostics.download,
         attach,
         pause,

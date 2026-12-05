@@ -1948,6 +1948,29 @@ change the accepted feature behavior.
 
 ## WEB-011 | 2026-10-25 | Touch controls
 
+**Frame pacing and slow-picture notice, 2026-12-05:** The owner reported slow
+play in Chrome on an iPad in landscape while the frame counter read about 50.
+Measured on the device: with Tone Mapping and Baked Lighting on, the
+2360x1364 landscape picture is more than its GPU draws, and the timer-paced
+game went on submitting about 50 frames a second while the page showed 11 to
+20. The game now also waits for a rendering update of the page after each
+submitted frame (`port/web/frame_pace.c`, the pump in `port/src/pcsched.c`),
+so it submits no more than is shown, and touch play with Tone Mapping on is
+told once when that is slow (`slow-picture-notice.ts`, `capture.ts`,
+`player.tsx`). A fixed limit on the touch framebuffer was tried and rejected
+by the owner; no setting was added (FORK-120). Verification: 296 unit tests
+and TypeScript pass; the real-ROM `touch-game-audit.mjs` (Edge, tablet and
+phone sizes) passes with a new step that holds the page to 15 updates a
+second: the game follows at 15.0 with the wait on and stays at 59.8 with it
+off (`MIDAS_FRAME_GATE=0`), free play is 60 either way, and the notice
+appears only with Tone Mapping on; `test:stage` passes. The owner then
+played the final build on the iPad from the LAN preview and said it was good:
+in landscape the page showed 36 to 40 frames a second and the game submitted
+the same, where it had shown 11 to 20. Blocker: none. Not recorded on the
+device: whether the notice appeared, and landscape with Tone Mapping off in
+this build. Next action: after Pages publication, try the published site on
+the iPad once, and a phone when one is at hand.
+
 **Touch Controls Opacity, 2026-11-14:** The owner asked for a setting to fade
 the floating controls: Gameplay > Iron Sights > HUD Additions > Touch Controls
 Opacity (`[display] touch_controls_opacity`, 25/35/50/75/100, default 50).

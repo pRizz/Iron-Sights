@@ -174,12 +174,20 @@ export function Player(props: PlayerProps) {
                     tabIndex={started() ? 0 : -1}
                     aria-label="Iron Sights game canvas"
                 />
-                <Show when={capture.hitchNotice()}>
-                    <p class="hitch-notice" role="status">
-                        Performance hitch detected. If this keeps happening, closing extra browser
-                        tabs or apps may help.
-                    </p>
-                </Show>
+                <div class="play-notices">
+                    <Show when={capture.hitchNotice()}>
+                        <p class="hitch-notice" role="status">
+                            Performance hitch detected. If this keeps happening, closing extra
+                            browser tabs or apps may help.
+                        </p>
+                    </Show>
+                    <Show when={capture.slowPictureNotice()}>
+                        <p class="hitch-notice" role="status">
+                            The picture is updating slowly on this device. Turning Tone Mapping off
+                            may help: Gameplay &gt; Iron Sights &gt; Graphics.
+                        </p>
+                    </Show>
+                </div>
                 <Show when={started() && props.touch.enabled()}>
                     <TouchControls
                         engine={engine}

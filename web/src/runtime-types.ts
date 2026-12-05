@@ -48,6 +48,8 @@ export type GameModule = {
     _portWebSetSafeArea?(left: number, top: number, right: number, bottom: number): void;
     _portWebFileMenuMetric(metric: number): number;
     _portWebGetFrames(): number;
+    _portWebPaceMetric?(which: number): number;
+    _portWebToneMapping?(): number;
     _portWebGetPlayerHeading(): number;
     _portWebTouchEnable(enabled: number): void;
     _portWebTouchReset(): void;
