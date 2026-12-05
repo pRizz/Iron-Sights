@@ -59,6 +59,7 @@ void portMissionStatsRunToFields(const PortMissionRun *run, s32 *f)
     f[3] = run->head; f[4] = run->body; f[5] = run->limb; f[6] = run->other; f[7] = run->hits;
     f[8] = run->weaponRight; f[9] = run->weaponLeft;
     f[10] = run->reinforcements; f[11] = run->headshotsOnly; f[12] = run->date;
+    f[13] = run->health; f[14] = run->armor;
 }
 
 void portMissionStatsRunFromFields(PortMissionRun *run, const s32 *f)
@@ -67,6 +68,7 @@ void portMissionStatsRunFromFields(PortMissionRun *run, const s32 *f)
     run->head = f[3]; run->body = f[4]; run->limb = f[5]; run->other = f[6]; run->hits = f[7];
     run->weaponRight = f[8]; run->weaponLeft = f[9];
     run->reinforcements = f[10]; run->headshotsOnly = f[11]; run->date = f[12];
+    run->health = f[13]; run->armor = f[14];
 }
 
 s32 portMissionStatsParseFields(const char *text, s32 *f, s32 max)

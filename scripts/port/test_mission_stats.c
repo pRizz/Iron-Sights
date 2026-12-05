@@ -3,7 +3,7 @@
  * cap a harder difficulty leaves on easier ones) against recorded ones, the
  * run kept behind each best time, the debrief's comparison, the counts, the
  * Data/Saves/missionstats.ini round trip with unknown and short lines,
- * folder erase and copy, and the difficulty page's time cells and names. */
+ * the ending health and armor a run keeps, folder erase and copy, and the difficulty page's time cells and names. */
 #include "../../port/src/port_mission_stats.c"
 
 static PortMissionRun statsRun(s32 frames, s32 kills, s32 headshotsOnly)
@@ -18,6 +18,7 @@ static PortMissionRun statsRun(s32 frames, s32 kills, s32 headshotsOnly)
     run.reinforcements = 1;
     run.headshotsOnly = headshotsOnly;
     run.date = 20261128;
+    run.health = 625; run.armor = 500;
     return run;
 }
 
@@ -88,18 +89,21 @@ static void testKeptRuns(void)
     assert(note.valid && note.newBest && !note.hadPrevious && note.record == PORT_MISSION_RECORD_BEST);
     kept = portMissionStatsRecord(FOLDER1, SP_LEVEL_DAM, DIFFICULTY_AGENT, PORT_MISSION_RECORD_BEST);
     assert(kept->frames == 95 * 60 + 30 && kept->kills == 20 && kept->weaponRight == 6 && kept->date == 20261128);
+    assert(portMissionStatsRunHasVitals(kept) && kept->health == 625 && kept->armor == 500);
 
-    /* The same second, 0.25 s faster: the save keeps 95 s, the record the run. */
+    /* The same second, 0.25 s faster: the save keeps 95 s, the record the
+     * run, with the health and armor it ended with. */
     run = statsRun(95 * 60 + 15, 21, FALSE);
+    run.health = 1000; run.armor = 0;
     note = statsComplete(SP_LEVEL_DAM, DIFFICULTY_AGENT, &run);
     assert(note.newBest && note.hadPrevious && !note.deltaWhole && note.deltaFrames == -15);
-    assert(kept->frames == 95 * 60 + 15 && kept->kills == 21);
+    assert(kept->frames == 95 * 60 + 15 && kept->kills == 21 && kept->health == 1000 && kept->armor == 0);
 
     /* Slower: no record, the debrief says how far off. */
     run = statsRun(99 * 60, 22, FALSE);
     note = statsComplete(SP_LEVEL_DAM, DIFFICULTY_AGENT, &run);
     assert(!note.newBest && note.deltaFrames == 99 * 60 - (95 * 60 + 15));
-    assert(kept->frames == 95 * 60 + 15);
+    assert(kept->frames == 95 * 60 + 15 && kept->health == 1000);
 
     /* A best set before the records: compared in whole seconds, and a
      * slower run never becomes the record behind it. */
@@ -147,26 +151,47 @@ static void testRoundTrip(void)
     const PortMissionRun *kept;
     assert(f != NULL);
     /* unknown folders, difficulties and kinds, a malformed list, a record
-     * with no time, a short record (missing fields read 0) and a long one
-     * (extra fields ignored) */
+     * with no time, a short record (missing fields read 0), a long one
+     * (extra fields ignored) and a whole record of the 13 fields written
+     * before the ending health and armor were kept */
     fputs("f9_m00_d0_count0=1,1,1,1\nf1_m00_d3_count0=1,1,1,1\nf1_m00_d0_extra=5\n"
           "f1_m03_d0_count0=1,x\nf1_m04_d0_best=0,1,2\njunk\n"
-          "f1_m05_d1_best=600,7\nf1_m06_d2_hs=660,1,2,3,4,5,6,7,8,9,10,11,12,13,14\n", f);
+          "f1_m05_d1_best=600,7\nf1_m06_d2_hs=660,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16\n"
+          "f1_m07_d0_best=700,1,2,3,4,5,6,7,8,9,10,0,20261128\n", f);
     fclose(f);
     statsReload();
     kept = portMissionStatsRecord(FOLDER1, SP_LEVEL_DAM, DIFFICULTY_AGENT, PORT_MISSION_RECORD_BEST);
     assert(kept->frames == 95 * 60 + 15 && kept->kills == 21 && kept->shots == 40 && kept->hits == 21
         && kept->reinforcements == 1 && kept->date == 20261128);
+    assert(portMissionStatsRunHasVitals(kept) && kept->health == 1000 && kept->armor == 0);
     assert(portMissionStatsCounts(FOLDER1, SP_LEVEL_DAM, DIFFICULTY_AGENT, 0)->attempts == 4);
     assert(portMissionStatsCounts(FOLDER1, SP_LEVEL_DAM + 3, DIFFICULTY_AGENT, 0)->attempts == 0);
     assert(portMissionStatsRecord(FOLDER1, SP_LEVEL_DAM + 4, DIFFICULTY_AGENT, 0)->frames == 0);
     kept = portMissionStatsRecord(FOLDER1, SP_LEVEL_DAM + 5, DIFFICULTY_SECRET, PORT_MISSION_RECORD_BEST);
     assert(kept->frames == 600 && kept->kills == 7 && kept->shots == 0 && kept->date == 0);
+    assert(!portMissionStatsRunHasVitals(kept));
     kept = portMissionStatsRecord(FOLDER1, SP_LEVEL_DAM + 6, DIFFICULTY_00, PORT_MISSION_RECORD_HEADSHOTS);
-    assert(kept->frames == 660 && kept->date == 12);
+    assert(kept->frames == 660 && kept->date == 12 && kept->health == 13 && kept->armor == 14);
+    kept = portMissionStatsRecord(FOLDER1, SP_LEVEL_DAM + 7, DIFFICULTY_AGENT, PORT_MISSION_RECORD_BEST);
+    assert(kept->frames == 700 && kept->date == 20261128 && !portMissionStatsRunHasVitals(kept) && kept->armor == 0);
     assert(portMissionStatsRecord(FOLDER1, SP_LEVEL_DAM + 6, DIFFICULTY_00, PORT_MISSION_RECORD_BEST)->frames == 0);
     /* the recorded 17:03+ completion survives the reload */
     assert(portMissionStatsShownSeconds(FOLDER1, SP_LEVEL_SILO, DIFFICULTY_AGENT) == 1023);
+}
+
+/* Bond's bars in a run's units and the percent shown for them. */
+static void testVitals(void)
+{
+    assert(portMissionStatsVitalUnits(1.0f) == 1000 && portMissionStatsVitalUnits(2.5f) == 1000);
+    assert(portMissionStatsVitalUnits(0.0f) == 0 && portMissionStatsVitalUnits(-0.25f) == 0);
+    assert(portMissionStatsVitalUnits(0.625f) == 625 && portMissionStatsVitalUnits(0.125f) == 125);
+    /* any health left is kept apart from none, and a hurt Bond from a whole one */
+    assert(portMissionStatsVitalUnits(0.0001f) == 1 && portMissionStatsVitalUnits(0.9999f) == 999);
+    assert(portMissionStatsVitalPercent(1000) == 100 && portMissionStatsVitalPercent(0) == 0);
+    assert(portMissionStatsVitalPercent(625) == 63 && portMissionStatsVitalPercent(124) == 12);
+    assert(portMissionStatsVitalPercent(1) == 1 && portMissionStatsVitalPercent(4) == 1);
+    assert(portMissionStatsVitalPercent(995) == 99 && portMissionStatsVitalPercent(999) == 99);
+    assert(portMissionStatsVitalPercent(-3) == 0 && portMissionStatsVitalPercent(1200) == 100);
 }
 
 static void testFolders(void)
@@ -246,6 +271,7 @@ static void testMissionStats(void)
     testKeptRuns();
     testCounts();
     testRoundTrip();
+    testVitals();
     testFolders();
     testPageTargets();
 

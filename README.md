@@ -425,15 +425,18 @@ Each best time on a mission's difficulty page opens its **record card**: point
 at the time and confirm (A, Start or Z on a pad, Enter, a click or a tap). The
 card shows the run behind that time in the debrief's layout: the time to the
 hundredth and the date it was set, any modifiers it ran with (Headshots Only,
-the Reinforcements level), accuracy, weapon of choice, shots, kills and
-head, body, limb and other hits. Below them are that difficulty's counts over
+the Reinforcements level), accuracy, weapon of choice, shots, kills,
+head, body, limb and other hits, and the health and armor Bond finished with
+(for runs recorded since those were kept). Below them are that difficulty's counts over
 every run: runs started, completed, deaths and kills. Any confirm or B closes
 the card. The times no longer start a mission, and neither does an empty time;
 anywhere else picks a difficulty by height, as before: above the list is Agent
 and below it is the last unlocked difficulty.
 
 After a recorded run, the debrief shows **NEW RECORD** and the time gained in
-red on the **STATISTICS** line, or how far the run was off the best.
+red on the **STATISTICS** line, or how far the run was off the best. The
+debrief of every solo run also shows the **Health** and **Armor** Bond ended
+it with, as percents of a full bar, under the kill total.
 
 Records follow the normal rule (Agent to 00 Agent, no cheats) and are kept per
 campaign folder in `Data/Saves/missionstats.ini` (in the browser, with the

@@ -21,6 +21,7 @@
 #include "port_hitmap.h"
 #include "port_hitmap_draw.h"
 #include "port_hud.h"
+#include "port_mission_record_card.h"
 
 extern s32 viGetX(void);
 extern s32 viGetY(void);
@@ -475,6 +476,14 @@ Gfx *portHitMapDebriefCounts(Gfx *g, s32 shots, s32 kills, s32 head, s32 body, s
         if (i < 2) snprintf(value, sizeof(value), "%d", values[i]);
         else snprintf(value, sizeof(value), "%d (%d%%)", values[i], hitmapPercent(values[i], allHits));
         g = hitmapCount(g, i, rowH, x, labels[i], value);
+    }
+    {   /* the ending health and armor (FORK-098): this column fills the rows
+         * the stock page gives them, so they share the Accuracy line, and
+         * the figures keep clear of them as of the other statistics */
+        s32 right = 0;
+
+        g = portMissionRecordDebriefVitalsLine(g, &right);
+        if (right > hitmapEdges[PORT_HITMAP_ROW_STATS]) hitmapEdges[PORT_HITMAP_ROW_STATS] = right;
     }
     return g;
 }

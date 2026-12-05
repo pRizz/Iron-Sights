@@ -11,7 +11,7 @@
 #include <ultra64.h>
 #include "port_mission_stats.h"
 
-#define PORT_MISSION_RUN_FIELDS 13
+#define PORT_MISSION_RUN_FIELDS 15
 #define PORT_MISSION_COUNT_FIELDS 4
 
 void portMissionStatsRunToFields(const PortMissionRun *run, s32 *f);

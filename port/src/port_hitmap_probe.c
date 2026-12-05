@@ -1,5 +1,5 @@
 /* GE_HITMAP_PROBE=<hits>[,zoom][,parts][,live][,best=<s>][,cheat][,cap=<n>][,guns][,gun=<n>][,list]
- * [,record=new|<+-frames>[s]] (test harness,
+ * [,record=new|<+-frames>[s]][,vitals=<health>/<armor>] (test harness,
  * FORK-048): in a solo stage,
  * fire <hits> player bullets through the game's own hit test (chrTestHit and
  * chrHandleBulletHit) at random points on on-screen characters' hit boxes,
@@ -19,7 +19,9 @@
  * `record` gives the debrief the mission records' note (FORK-098) the
  * aborted run cannot earn: `new` a first completion, a negative frame count
  * a new best by that much, a positive one a run that far off; a trailing
- * `s` compares in whole seconds, as against a best set before the records. */
+ * `s` compares in whole seconds, as against a best set before the records.
+ * `vitals` sets Bond's health and armor, in percent of a full bar, just
+ * before the abort, so the debrief's Health and Armor rows show them. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -38,6 +40,7 @@
 #include "game/matrixmath.h"
 #include "game/model.h"
 #include "game/mp_music.h"
+#include "game/player.h"
 #include "port_hitmap.h"
 #include "port_hitmap_draw.h"
 #include "port_headshots_only.h"
@@ -62,6 +65,7 @@ static s32 probeGuns;
 static s32 probeGunPick;
 static s32 probeList;
 static const char *probeRecord;   /* the debrief note's fixture, or NULL */
+static const char *probeVitals;   /* "<health>/<armor>" in percent, or NULL */
 static s32 probeFired;
 static s32 probeTick;
 static s32 probeMenuTicks;
@@ -82,7 +86,19 @@ static void probeRead(void)
     probeGunPick = (e != NULL && strstr(e, "gun=") != NULL) ? atoi(strstr(e, "gun=") + 4) : 0;
     probeList = e != NULL && strstr(e, "list") != NULL;
     probeRecord = e != NULL && strstr(e, "record=") != NULL ? strstr(e, "record=") + 7 : NULL;
+    probeVitals = e != NULL && strstr(e, "vitals=") != NULL ? strstr(e, "vitals=") + 7 : NULL;
     probeTick = -PROBE_SETTLE;
+}
+
+/* The bars the stage end reads (port_mission_stats_game.c). */
+static void probeSetVitals(void)
+{
+    char *end;
+    const long health = strtol(probeVitals, &end, 10);
+
+    if (g_CurrentPlayer == NULL || end == probeVitals) return;
+    g_CurrentPlayer->bondhealth = (f32)health / 100.0f;
+    if (*end == '/') g_CurrentPlayer->bondarmour = (f32)atoi(end + 1) / 100.0f;
 }
 
 static f32 probeRandom(void)
@@ -194,6 +210,7 @@ void portHitMapProbeTick(void)
     }
     fprintf(stderr, "ge: hitmap probe fired=%d recorded=%d, aborting\n", probeFired, portHitMapCount());
     probeFired = -1;
+    if (probeVitals != NULL) probeSetVitals();
     set_missionstate(MISSION_STATE_0);
     bossRunTitleStage();
     mission_failed_or_aborted = TRUE;

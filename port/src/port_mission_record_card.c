@@ -161,6 +161,62 @@ static Gfx *hitsRow(Gfx *dl, s32 slot, s32 y, s32 count, s32 allHits)
     return ink(dl, value, HITS_VALUE_X, y, 1.0f, PAPER_INK);
 }
 
+/* Health and Armor in the two rows under Kill total, beside Limb hits and
+ * Others. */
+static Gfx *vitalsRows(Gfx *dl, s32 health, s32 armor, s32 y2)
+{
+    char value[16];
+    dl = ink(dl, PORT_MISSION_HEALTH_LABEL, LEFT_X, y2 * 2 + 0xF4, 1.0f, PAPER_INK);
+    snprintf(value, sizeof(value), "%d%%", portMissionStatsVitalPercent(health));
+    dl = ink(dl, value, VALUE_X, y2 * 2 + 0xF4, 1.0f, PAPER_INK);
+    dl = ink(dl, PORT_MISSION_ARMOR_LABEL, LEFT_X, y2 * 3 + 0xF4, 1.0f, PAPER_INK);
+    snprintf(value, sizeof(value), "%d%%", portMissionStatsVitalPercent(armor));
+    return ink(dl, value, VALUE_X, y2 * 3 + 0xF4, 1.0f, PAPER_INK);
+}
+
+Gfx *portMissionRecordDebriefVitalsDraw(Gfx *dl, s32 lineHeight)
+{
+    s32 health = 0, armor = 0;
+    if (!ptrFontZurichBoldChars || !ptrFontZurichBold || !portMissionStatsDebriefVitals(&health, &armor)) return dl;
+    return vitalsRows(dl, health, armor, lineHeight);
+}
+
+#define ACCURACY_Y 0xCC
+#define LINE_AFTER_ACCURACY 16   /* past the widest Accuracy value */
+#define LINE_VALUE_GAP 6
+#define LINE_PAIR_GAP 14
+
+Gfx *portMissionRecordDebriefVitalsLine(Gfx *dl, s32 *rightX)
+{
+    const char *const labels[2] = { PORT_MISSION_HEALTH_LABEL, PORT_MISSION_ARMOR_LABEL };
+    char values[2][16];
+    s32 units[2] = { 0, 0 }, widths[4], i, x, start, total;
+    f32 scale = 1.0f;
+    if (!ptrFontZurichBoldChars || !ptrFontZurichBold || !portMissionStatsDebriefVitals(&units[0], &units[1])) return dl;
+    for (i = 0; i < 2; i++) snprintf(values[i], sizeof(values[i]), "%d%%", portMissionStatsVitalPercent(units[i]));
+    start = VALUE_X + inkWidth("100.0%", 1.0f) + LINE_AFTER_ACCURACY;
+    /* full size when both fit on the paper, else the notes' size */
+    for (;;) {
+        for (i = 0; i < 2; i++) {
+            widths[i * 2] = inkWidth(labels[i], scale);
+            widths[i * 2 + 1] = inkWidth(values[i], scale);
+        }
+        total = widths[0] + widths[1] + widths[2] + widths[3] + LINE_VALUE_GAP * 2 + LINE_PAIR_GAP;
+        if (start + total <= PAPER_RIGHT || scale < 1.0f) break;
+        scale = NOTE_SCALE;
+    }
+    x = start;
+    for (i = 0; i < 2; i++) {
+        const s32 y = ACCURACY_Y + (scale < 1.0f ? 2 : 0);
+        dl = ink(dl, labels[i], x, y, scale, PAPER_INK);
+        x += widths[i * 2] + LINE_VALUE_GAP;
+        dl = ink(dl, values[i], x, y, scale, PAPER_INK);
+        x += widths[i * 2 + 1] + LINE_PAIR_GAP;
+    }
+    *rightX = start + total;
+    return dl;
+}
+
 static Gfx *cardRun(Gfx *dl, const PortMissionRun *run, s32 y2)
 {
     char text[96], weapon[64];
@@ -201,6 +257,8 @@ static Gfx *cardRun(Gfx *dl, const PortMissionRun *run, s32 y2)
     dl = labelled(dl, TITLE_STR_113_KILLTOTAL, LEFT_X, y2 + 0xF4);
     snprintf(text, sizeof(text), "%d", run->kills);
     dl = ink(dl, text, VALUE_X, y2 + 0xF4, 1.0f, PAPER_INK);
+    /* a record from before these were kept has none to show */
+    if (portMissionStatsRunHasVitals(run)) dl = vitalsRows(dl, run->health, run->armor, y2);
 
     dl = hitsRow(dl, TITLE_STR_109_HEADHITS, 0xF4, run->head, allHits);
     dl = hitsRow(dl, TITLE_STR_110_BODYHITS, y2 + 0xF4, run->body, allHits);

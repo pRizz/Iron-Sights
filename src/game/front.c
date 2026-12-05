@@ -18592,6 +18592,9 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
     x = 0x82;
     y = y2 + 0xF4;
     DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
+#ifndef TARGET_N64
+    DL = portMissionRecordDebriefVitalsDraw(DL, y2);   /* ending health and armor (FORK-098) */
+#endif
     }
 
 #ifndef TARGET_N64

@@ -31,6 +31,9 @@ param(
     # Mission records (FORK-098): the debrief note's fixture, 'new' or a signed
     # frame count with an optional trailing s (the probe's record= option).
     [string]$Record = '',
+    # The health and armor Bond ends the run with, in percent, as '62/50'
+    # (the probe's vitals= option): the debrief's Health and Armor rows.
+    [string]$Vitals = '',
     [switch]$BlockMelee
 )
 $ErrorActionPreference = 'Stop'
@@ -51,7 +54,7 @@ $auditEnv = @{ SDL_AUDIODRIVER='dummy';
     GE_IRONSIGHTS_FONTS='1';   # FORK-051: allows the hidden Iron Sights font when asked for
     GE_STAGE=$Stage; GE_STAGE_AFTER='1'; GE_SKIPINTRO='1'; GE_CHEATS='invuln';
     GE_DIFF=[string]$Difficulty;
-    GE_HITMAP_PROBE=(@([string]$Hits) + @(if ($Zoom) { 'zoom' }) + @(if ($Parts) { 'parts' }) + @(if ($Live) { 'live' }) + @(if ($Best) { "best=$Best" }) + @(if ($Cheat) { 'cheat' }) + @(if ($Cap) { "cap=$Cap" }) + @(if ($Guns) { 'guns' }) + @(if ($Gun) { "gun=$Gun" }) + @(if ($List) { 'list' }) + @(if ($Record) { "record=$Record" })) -join ','; GE_HITMAP_LOG='1';
+    GE_HITMAP_PROBE=(@([string]$Hits) + @(if ($Zoom) { 'zoom' }) + @(if ($Parts) { 'parts' }) + @(if ($Live) { 'live' }) + @(if ($Best) { "best=$Best" }) + @(if ($Cheat) { 'cheat' }) + @(if ($Cap) { "cap=$Cap" }) + @(if ($Guns) { 'guns' }) + @(if ($Gun) { "gun=$Gun" }) + @(if ($List) { 'list' }) + @(if ($Record) { "record=$Record" }) + @(if ($Vitals) { "vitals=$Vitals" })) -join ','; GE_HITMAP_LOG='1';
     # The probe exits after its capture; this only bounds a run that never gets there.
     GE_FRAMES='12000'
 }

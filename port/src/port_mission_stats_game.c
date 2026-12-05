@@ -4,7 +4,8 @@
  * which go straight to bossRunTitleStage, from there. When the save records the run
  * (end_of_mission_briefing), the run becomes a completion and, if it is the
  * run behind a best time, that time's record. The debrief reads the note
- * left for the run just played. A run at a Relentless level is also counted
+ * left for the run just played, and the health and armor Bond ended any
+ * solo run with. A run at a Relentless level is also counted
  * and kept under that level (FORK-115, port_reinforcement_records.c), and its
  * note compares it with the level's own best. */
 #include <stdio.h>
@@ -31,6 +32,8 @@ static s32 pendingFolder, pendingMission, pendingDifficulty;
 static s32 pendingPrevious;   /* the compared column's best before the run */
 static PortMissionDebriefNote debriefNote;
 static s32 exitCounted;   /* bossReturnTitleStage counted this stage's exit */
+/* the health and armor the last solo stage ended with, for its debrief */
+static s32 endedValid, endedHealth, endedArmor;
 
 static s32 todayDate(void)
 {
@@ -59,6 +62,19 @@ static void gatherRun(PortMissionRun *run)
     run->reinforcements = portReinforcementsStageLevelNow();
     run->headshotsOnly = portHeadshotsOnlyStageOn();
     run->date = todayDate();
+    run->health = endedHealth;
+    run->armor = endedArmor;
+}
+
+/* Bond's bars as the stage ends: the debrief shows them for any solo run,
+ * one the records do not take included (cheats, 007, an abort, a death). */
+static void gatherVitals(void)
+{
+    endedValid = gamemode == GAMEMODE_SOLO && getPlayerCount() == 1 && !get_is_ramrom_flag()
+        && g_CurrentPlayer != NULL;
+    if (!endedValid) return;
+    endedHealth = g_CurrentPlayer->bonddead ? 0 : portMissionStatsVitalUnits(g_CurrentPlayer->bondhealth);
+    endedArmor = portMissionStatsVitalUnits(g_CurrentPlayer->bondarmour);
 }
 
 void portMissionStatsStageEnd(s32 stage, s32 allComplete)
@@ -67,6 +83,7 @@ void portMissionStatsStageEnd(s32 stage, s32 allComplete)
     pendingValid = FALSE;
     debriefNote.valid = FALSE;
     exitCounted = TRUE;
+    gatherVitals();
     /* the stock save's rule (end_of_mission_briefing), in solo play only */
     if (gamemode != GAMEMODE_SOLO || getPlayerCount() != 1 || get_is_ramrom_flag()
         || briefingpage < 0 || stage == LEVELID_CUBA || g_AppendCheatSinglePlayer
@@ -87,8 +104,9 @@ void portMissionStatsStageEnd(s32 stage, s32 allComplete)
         g_CurrentPlayer != NULL && g_CurrentPlayer->bonddead);
     portReinforcementRecordsRunEnded(pendingFolder, pendingMission, pendingDifficulty, &pendingRun,
         g_CurrentPlayer != NULL && g_CurrentPlayer->bonddead);   /* FORK-115: its level's counts */
-    fprintf(stderr, "ge: mission stats: folder %d stage %d difficulty %d ended in %d frames (complete %d, kills %d)\n",
-        pendingFolder, pendingMission, pendingDifficulty, pendingRun.frames, allComplete != 0, pendingRun.kills);
+    fprintf(stderr, "ge: mission stats: folder %d stage %d difficulty %d ended in %d frames (complete %d, kills %d, health %d, armor %d)\n",
+        pendingFolder, pendingMission, pendingDifficulty, pendingRun.frames, allComplete != 0, pendingRun.kills,
+        pendingRun.health, pendingRun.armor);
 }
 
 void portMissionStatsStageExit(s32 stage)
@@ -122,4 +140,12 @@ const PortMissionDebriefNote *portMissionStatsDebriefNote(void)
 void portMissionStatsDebriefNoteSet(const PortMissionDebriefNote *note)
 {
     debriefNote = *note;
+}
+
+s32 portMissionStatsDebriefVitals(s32 *health, s32 *armor)
+{
+    if (!endedValid) return FALSE;
+    *health = endedHealth;
+    *armor = endedArmor;
+    return TRUE;
 }

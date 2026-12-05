@@ -3921,7 +3921,8 @@ fell in was selected across the page's whole width.
 
   A record holds frames (hundredths), kills, shots, head/body/limb/other hits,
   the Accuracy hits, the weapon of choice (both hands, as item IDs), the
-  Reinforcements level, Headshots Only, and the local date (YYYYMMDD). Fields
+  Reinforcements level, Headshots Only, the local date (YYYYMMDD) and, since
+  2026-12-05, the health and armor the run ended with (below). Fields
   are comma lists that only ever grow at the end: a missing field reads 0 and
   an extra one is ignored. Unknown or out-of-range keys are ignored.
   Erase and copy follow the folder (`file2.c`, beside FORK-083's hooks).
@@ -3994,6 +3995,69 @@ fell in was selected across the page's whole width.
   Headshots Only run compares with its own column. The note takes the largest
   of 0.8, 0.7 or 0.6 scale that clears the heading and the Headshots Only badge,
   then drops the time. A run that was not recorded shows nothing.
+- **Ending health and armor (2026-12-05, owner request).** A run also keeps
+  the health and armor Bond ended it with. The stock game shows neither
+  after a mission.
+  - Recording: at the stage's end (`gatherVitals` in
+    `portMissionStatsStageEnd`, before the recording rule's checks) Bond's
+    `bondhealth` and `bondarmour` are read as thousandths of a full bar
+    (`portMissionStatsVitalUnits`): any amount left is at least 1, a hurt
+    bar at most 999, and a dead Bond's health is 0. Every solo run outside
+    demo playback is read, since the debrief shows them for runs the records
+    do not take (cheats, 007, an abort, a death).
+  - Saved: a record's line gains two fields, health then armor, after the
+    date (`PORT_MISSION_RUN_FIELDS` 13 to 15, `version` still 1). The
+    Relentless levels' file (FORK-115) writes its records through the same
+    codec and gains them too. A completed run's health is never 0, so 0
+    marks a record written before the fields existed
+    (`portMissionStatsRunHasVitals`); its armor is then unknown as well.
+    Older builds ignore the extra fields.
+  - Shown as percents (`portMissionStatsVitalPercent`: rounded, but only a
+    full bar reads 100% and only an empty one 0%), labelled **Health:** and
+    **Armor:**. The stock debrief and the record card print them in the two
+    free rows under Kill total, beside Limb hits and Others
+    (`portMissionRecordDebriefVitalsDraw` from `front.c`'s stock counts
+    block, `vitalsRows`). With the hit map shown (FORK-048) its counts
+    column fills those rows, and two more rows there ran off the page's
+    foot in the first build's capture (the column's rows are 12 units
+    apart from y 244 on a 330-unit page). So in that layout both go on the
+    Accuracy line, right of its value
+    (`portMissionRecordDebriefVitalsLine`, called by
+    `portHitMapDebriefCounts`), at full size when they fit on the paper
+    and at 0.8 otherwise. The line's right edge is reported with the other
+    statistics rows', so the figures keep clear of it. A card whose record
+    has none leaves the rows empty. The cheats that enlarge a bar still
+    read a share of that bar.
+  - No setting: the rows are part of the debrief and the card. No input
+    is added.
+  - Checks (2026-12-05): `test_mission_stats.c` covers the units and
+    percents (full, empty, nearly full, nearly empty, out of range), a kept
+    record taking its own run's values, the file round trip, a 13-field
+    record from before reading as having none, a short one and a longer
+    one. `test_mission_times.sh`, `test_hud.sh` and `test_hitmap.sh` pass at
+    32 and 64 bits in the build container. The probe's new
+    `vitals=<health>/<armor>` (`audit_hitmap.ps1 -Vitals`) sets Bond's bars
+    just before its abort, so the values pass through the stage-end read.
+    Captures at 960x720 from this worktree's Windows build: the hit-map
+    debrief with `100/100` beside the Best Time and New Cheat rows (both at
+    full size, ending inside the paper, the figures unchanged beside the
+    counts), the same in the Iron Sights font with `62/50`, the stock
+    debrief (hit map off) with `62/50` under Kill total, a record card with
+    the fields (Health 62%, Armor 50%) and one without (rows empty). The
+    runs' logs read `health 620, armor 500` and `health 1000, armor 0`.
+    The hand gallery regenerated with 0 of 108 image cells changed and
+    verifies. Standards, settings placement and reset, `whats_new.py`,
+    `lp64_casts.py check` (24, all allowed) and `lp64_overlays.py check
+    --no-defects` (1661 sites) pass. CI's gate leg in the x86_64
+    container: `lp64_diagnostics.py gate` compiled the headless, video and
+    MinGW x64 trees (388, 431 and 429 files, 0 failed), and `narrowing
+    --check`, `unprototyped --check` and `lp64_pointer_types.py check`
+    exit 0.
+  - Not verified: a real completed mission writing the fields to the
+    file in play (the audits abort, and harness runs never write the
+    file), a death's debrief, and the browser, Linux and macOS builds. No
+    benchmark was run: the text is drawn only on the debrief page and the
+    card, never in play, and nothing is loaded.
 - **Relentless levels (FORK-115, 2026-12-05).** While the Reinforcements row
   is at a Relentless level the page's times are that level's own records: a
   cell then opens the level's run and its counts, and a Relentless run's
@@ -4012,7 +4076,8 @@ fell in was selected across the page's whole width.
   card with a tap, which is A. No prompt names a control.
 
 **Deliberately not done (core version):** no 007 records, no per-objective
-splits, damage, alarms or kill kinds, no saved hit map, and no back-fill of old
+splits, damage taken (the ending health and armor above are what was left,
+not what was lost and regained), alarms or kill kinds, no saved hit map, and no back-fill of old
 saves' real 17:03+ completions. The debrief keeps its own stock drawing code.
 The card copies its layout instead of sharing a renderer with it, because
 FORK-048's hit-map layout rearranges the debrief's counts.
@@ -4022,7 +4087,8 @@ FORK-048's hit-map layout rearranges the debrief's counts.
 - `file.c`: `portMissionEndLog` (the stage end) and `end_of_mission_briefing`
   (the record, after the Headshots Only write).
 - `file2.c`: folder erase and copy.
-- `front.c`: the difficulty page's init (closes the card) and hit test (card
+- `front.c`: one call at the end of the debrief's stock counts block (the
+  ending health and armor, 2026-12-05); the difficulty page's init (closes the card) and hit test (card
   modal, time cells and the time columns before the stock height bands); its confirm and
   B (open, close); its draw (the card's early return, the highlighted cell); and
   the debrief note after the Headshots Only badge.
@@ -17074,7 +17140,10 @@ version's solid slate rounded boxes with white dots.
 Body hits, Limb hits and Others stacked under them, at 80% size. The values sit
 just past the widest label, so all six rows fit above the page's foot. Upstream
 prints the last four in a column beside the totals, and still does when the map
-is off. The overview sits in the lower-right corner on the page's foot, with a
+is off. The column has no room for more rows, so the run's ending Health and
+Armor (FORK-098, 2026-12-05), which the stock page prints under Kill total,
+share the Accuracy line in this layout; `portHitMapDebriefCounts` draws them
+and adds their right edge to the statistics rows'. The overview sits in the lower-right corner on the page's foot, with a
 **HIT MAP** caption under the two figures, as close to the text as its shape
 allows. `front.c` reports the right edges of the rows near it: the Time value,
 New Cheat notice, Target and Best Time values, Accuracy value and weapon of
@@ -17230,7 +17299,10 @@ rest show as Not recorded without needing 1024 targets. `-Guns` fires with the
 KF7, silenced PP7, D5K and Cougar Magnum (half, 30%, 15% and 5% of the hits),
 the first three also firing extra shots that miss, so the gun filter lists
 four guns with different accuracies; `-Gun n` picks the list's nth entry (0 is
-All guns) and `-List` opens it for the capture. `GE_HITMAP_LOG=1`
+All guns) and `-List` opens it for the capture. `-Vitals 62/50` (the probe's
+`vitals=<health>/<armor>`, 2026-12-05) sets Bond's health and armor, in
+percent of a full bar, just before the abort, for the debrief's Health and
+Armor (FORK-098). `GE_HITMAP_LOG=1`
 prints the figure boxes,
 each hit, its damage and kill, and the game's own front test (the melee bearing from
 `get_distance_actor_to_position`). Captures stay in the ignored
