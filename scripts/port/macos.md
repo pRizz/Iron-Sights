@@ -346,7 +346,7 @@ build/mac/late-loads` audits the stages (under two minutes).
   see. A new place fails until it is fixed, or read and given its line and
   reason. `unprototyped` needs GCC and exits 2 on a clang tree; run it,
   `lp64_pointer_types.py`, `lp64_lto.py` and the rest of CI's tests step in
-  the x86_64 container (`AGENTS.md`, "Repo-Local Guidance").
+  the x86_64 container ([the 64-bit rules](native_64bit_rules.md#the-64-bit-diagnostics-gate)).
 - **Harnesses.** A Mac has no 32-bit half: `harness_widths` offers 64
   only, and harnesses that read a 32-bit tree say what they skipped.
   Flags that differ by compiler or linker come from helpers in

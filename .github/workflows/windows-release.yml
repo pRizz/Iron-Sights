@@ -99,6 +99,8 @@ jobs:
           python3 scripts/port/settings_reset.py
           python3 scripts/port/test_whats_new.py
           python3 scripts/port/whats_new.py
+          python3 scripts/port/test_fork_inventory.py
+          python3 scripts/port/fork_inventory.py
           bash scripts/port/test_mission_hints.sh
           bash scripts/port/test_ending_song.sh
           bash scripts/port/test_wardrobe.sh
@@ -785,7 +787,7 @@ jobs:
           # The newest published release of another commit; a tag ends with its commit.
           # Without one, or without its commit here, the notes carry the link alone.
           previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -v -- "-${GITHUB_SHA:0:12}\$" | head -n 1 || true)
-          python3 source/scripts/port/whats_new.py since "${previous##*-}" > whats-new.md || printf '%s\n' "## What's new in this build" > whats-new.md
+          python3 source/scripts/port/whats_new.py since "${previous##*-}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA" > whats-new.md || printf '%s\n' "## What's new in this build" > whats-new.md
           python3 - <<'PY'
           import json, os
           from pathlib import Path

@@ -50,7 +50,7 @@ DEV sh -c 'cmake -S . -B build/lp64/x64-video -DCMAKE_BUILD_TYPE=Debug -DGE_POIN
 
 `-DGE_POINTER_BITS=64` is the switch; it needs runtime ROM loading and is
 refused for the web build. Use `-DGE_HEADLESS=ON` instead of `-DGE_VIDEO=ON`
-for a headless tree. `AGENTS.md` ("Repo-Local Guidance") lists the gate,
+for a headless tree. [The 64-bit rules](native_64bit_rules.md) list the gate,
 LTO, sanitizer and comparison trees and the static checks that run on them.
 
 The boot check, then the play sets:
@@ -123,7 +123,7 @@ process. No 32-bit library is needed.
 - **Stops by name.** A host address below 4 GB, an unconverted asset class,
   a file the ROM does not serve, a missing ROM segment, a converter that
   refuses a file or an exhausted fatal pool stops the game with the log's
-  sentence and a nonzero exit status (`AGENTS.md` and FORK-089's Task 6 note
+  sentence and a nonzero exit status ([the 64-bit rules](native_64bit_rules.md#asset-classes-and-named-stops) and FORK-089's Task 6 note
   have the cases). The build also asks SDL for a message box with that
   sentence, unless the run has no one to dismiss it, but nobody has yet seen
   the box on a real display, and under WSLg SDL cannot open a message box at

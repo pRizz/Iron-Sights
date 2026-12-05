@@ -10,8 +10,10 @@ changes game files without one ends its message with `Changelog: none`. See
 
 ## Iron Sights fork: change inventory
 
-For work in this fork, update [FORK_CHANGES.md](FORK_CHANGES.md) in the same change
-whenever you add, modify, remove or replace repository content. This includes
+For work in this fork, update the fork inventory in the same change
+whenever you add, modify, remove or replace repository content:
+[FORK_CHANGES.md](FORK_CHANGES.md) lists the entries, and each entry is its
+own file in [fork_changes](fork_changes/). This includes
 code, settings, fixes, documentation, tooling, tests, build configuration and
 repository rules. Update an existing entry for refinements, or add a stable
 `FORK-NNN` entry for a new area. Describe behavior/defaults, the difference from

@@ -1,0 +1,325 @@
+# FORK-089 — Native 64-bit port: accepted plan; LP64-001 scaffolding, LP64-002 type hygiene, LP64-003 addresses and memory, LP64-004 asset converters, LP64-005 first playable, LP64-006 equivalence and LP64-007 shipping done
+
+**Status:** Plan accepted by the owner on 2026-11-15. Every task of milestone
+LP64-001 is built (Tasks 1 to 7 were each reviewed before reaching `main`):
+the two-tier gallery rule, the container
+runner, the layout probe, the diagnostics ratchet, the unchanged-32-bit
+comparison, the headless repair, `GE_POINTER_BITS`, and the CI wiring (below).
+The milestone is done: the review gallery, pending since Task 5b (be840ef,
+the first commit after the 8d6760d regeneration to edit a gallery input,
+`CMakeLists.txt` and `port/src/headless_stubs.c`), was regenerated on the
+owner's Windows laptop on 2026-11-15 in the commit "Regenerate the review
+gallery and close LP64-001",
+as the two-tier rule requires at the end of each milestone at the latest.
+CI run 43803408580 on f4c2c10 (the last commit before the fix wave) passed
+every job; on the runner the layout probe passed at 64 and 32 bits, the
+headless configure test passed, and the diagnostics check printed `OK: 1432
+diagnostics, baseline 1432`. A whole-milestone review followed the tasks; its
+fixes are the commits "Compare the Windows executable's load header and new
+untracked files", "Build the headless tree before counting 64-bit
+diagnostics", "Assert the light structs in the layout probe and the 32-bit
+link options", "Refuse a GE_ROM that is not an existing file" and "Correct the
+LP64-001 record after the milestone review", recorded in each task's note
+below. CI run
+43807622647 on d2feae1, the record commit after those fixes, passed every job:
+its tests job built and linked the headless tree on the runner, and the
+diagnostics check then printed `OK: 1432 diagnostics, baseline 1432`. No game,
+engine or renderer source has
+changed; the one port source changed is `port/src/headless_stubs.c` (Task 5b),
+which only `GE_HEADLESS` builds compile, so no shipped build's sources changed.
+(That paragraph is LP64-001's close.) Milestone LP64-002 (type hygiene) is
+done: its eleven tasks and the final-review fix wave are on `main` since
+9fdb6ec (2026-11-16). Tasks 1 to 8 went to `main` as they were built. Tasks 9
+and 10 and the fix wave change strict-tier gallery inputs, so they were built
+on the branch `lp64/types-strict`; the owner's Windows laptop then regenerated
+the gallery (no image cell changed), fixed the hook's `main` test (FORK-022)
+and landed the branch by fast-forward in the commit "Fix the gallery hook's
+main test and regenerate for the strict-tier type fixes". CI on that commit
+passed every job
+(the task 11 note below has the runs). A 64-bit build now makes every
+int/pointer conversion a compile error: C with the three `-Werror=` flags, C++
+with `-Werror=int-to-pointer-cast` (it rejects the other two by itself). 64-bit
+builds compile and link in the containers. LP64-003 (addresses and memory) is
+done: the owner accepted its plan on 2026-11-16, and its twelve tasks and the
+final-review fix wave are on `main` since 9abbe58 (2026-11-16). Tasks 1 to 10
+went to `main` as they were built; Task 11 and the fix wave change strict-tier
+gallery inputs, so they were built on the branch `lp64/addr-strict`, and the
+owner's Windows laptop regenerated the gallery (no image cell changed) and
+landed the branch by fast-forward. At LP64-003's close a 64-bit headless
+executable kept all game memory above 4 GB, proved it at startup, and stopped
+with status 5 at a guard naming `animation tables`, the first in-place
+conversion of ROM data the boot reaches (the "LP64-003 task 12" note below has
+the runs, and "LP64-003 hand-over to LP64-004" what LP64-004 inherited).
+LP64-004 (the asset converters) is done: the owner accepted its plan with all
+ten recommendations on 2026-11-16
+([the plan](../scripts/port/native_64bit_lp64_004.md), written that day from
+measurements on `main` at f73382a, which the "Milestone LP64-004" paragraph
+below records); its sixteen Mac-side tasks, the commits outside the tasks and
+the final-review fix wave went to `main` as they were built, no strict-tier
+file was edited, and the owner's Windows laptop regenerated the gallery on
+`main` in bbcac00 (2026-11-17, 0 changed image cells). A 64-bit headless
+executable now converts all ten ROM asset classes where the 32-bit build
+converts them in place, runs the title for 600 frames plain and under the
+sanitizers on aarch64 and x86_64, and runs each of the 20 solo missions'
+starts for 1800 frames at one field a frame, plain on both and under the
+sanitizers on aarch64, loading the same models, setups, collision, background
+and text files as the 32-bit build. A file the ROM does not serve stops it by
+name. A file a converter refuses stops it by name for six classes (animation
+tables, `initanitable.c`; audio banks and music sequences, `audio_stubs.c`;
+fonts, `segments.c`; collision tiles, `romfile_stan.c`; backgrounds,
+`romfile_bg.c`; setup files, `romdata.c`); a refused text bank is zeroed and
+the game carries on (`romdataTextPreprocess`, `port/src/romdata.c`); a refused
+model loads with empty tables (`romfileModelConvertWide`,
+`port/src/romfile_model.c`), or stops the game by name if even those do not
+fit its room; the texture expander has no refusal (its callers in `tex.c` and
+`segments.c` have no refusal path), and a room list that does not fit its
+block takes the existing room memory failure, as at 32 bits. No 64-bit run has
+pressed a button, walked a
+display list or synthesised a sound. The "LP64-004 task 17" note below has the
+closing runs, and "LP64-004 hand-over to LP64-005" what the next milestone
+inherits. LP64-005 (first playable) is planned, accepted and not built:
+[its plan](../scripts/port/native_64bit_lp64_005.md), written on 2026-11-17 from
+measurements on `main` at 98a76dd, has fifteen tasks, and the owner accepted
+all fourteen of its recommendations the same day; the "Milestone LP64-005"
+paragraph below records what was measured and decided. Execution starts at
+its Task 1. LP64-006 and LP64-007 have not been planned, built
+or verified; the plan's milestone status table says so.
+What LP64-002 leaves to later milestones is in one list, "LP64-002 hand-off",
+at the end of the LP64-002 notes below.
+
+Inherited behaviour: upstream builds only as a 32-bit program (`-m32`, and
+32-bit WebAssembly), by design, and this fork inherited that. FORK-031 recorded
+a native x86_64 port as assessed and deferred. Upstream has open, unmerged
+64-bit macOS pull requests (murkantor/Project-Midas 42 and its rebase 95).
+
+**What was decided** ([plan](../scripts/port/native_64bit_plan.md)):
+
+- **Why.** The owner wants the game on their own Apple TV, buildable by other
+  developers for theirs, and native macOS and 64-bit Linux builds. Apple TV and
+  Apple Silicon run only 64-bit ARM code. Three projects follow in order: the
+  64-bit engine port (this plan), a macOS build, an Apple TV build. The last
+  two get their own plans.
+- **Approach.** Widen: 8-byte pointers, 16-byte display-list commands, ROM data
+  converted to the wider layout at load. The fork writes its own
+  implementation, following the Perfect Dark port's mechanisms, and does not
+  adopt upstream's open pull requests. If upstream merges its own 64-bit work,
+  the next upstream merge will conflict widely with this one; the owner
+  accepted that.
+- **Scope.** Linux x86_64 is the first shipped 64-bit build, compared with
+  Linux i686 in one container; a Linux aarch64 build is a development and
+  verification target only. The 32-bit Windows, Linux and web builds keep
+  their current loaders and keep shipping. Windows x64, macOS, Apple TV and
+  64-bit WebAssembly are outside this plan.
+- **Suspend points.** Planned as unavailable on 64-bit builds, because they
+  restore raw memory to fixed addresses. Campaign saves are unaffected.
+- **Where the work runs.** The owner's Apple Silicon Mac, with the US ROM in
+  that checkout's root, ignored by Git.
+- **Review gallery rule, two tiers (built in LP64-001 Task 1).** The owner
+  chose to loosen the gallery requirement to two tiers: a strict list (the
+  fork's hand, arm and wardrobe code, the game files the arm contracts name,
+  the renderer, the weapon icons, the capture path and the tool) keeps today's
+  rule; every other rendering input may leave the gallery pending, opt-in per
+  clone (`midas.galleryDefer`), cleared on the development laptop at each
+  milestone's end at the latest. Commits 2a3101e and 2c4d7f1 built it; the
+  gallery was regenerated on the owner's Windows laptop in 8d6760d on
+  2026-11-15 (only `manifest.json` and `index.html` changed, no image), and
+  again there at LP64-001's end, also on 2026-11-15, in the commit
+  "Regenerate the review gallery and close LP64-001" (no image changed). The
+  rule is in `AGENTS.md` ("Render
+  review gallery") and [the gallery guide](../scripts/port/hand_gallery.md).
+
+**Measured while planning** (2026-11-15, not a check of any build):
+
+- A syntax-only 64-bit compile of the 161 game and engine C files reported
+  about 1,600 distinct places in 70 files that mix pointers with 32-bit
+  integers, and 40 hard errors. The port layer and renderer were not compiled.
+- On macOS 27.2 on Apple Silicon, a 64-bit program could not map memory below
+  4 GB, and one linked with a smaller zero page was killed at launch.
+- A dry-run merge of upstream pull request 95 into this fork conflicted in 24
+  of its 200 files. It was not merged.
+
+**Milestone records.** Each milestone's task notes, as they were written, are on
+their own pages. They were one page in this order, so "above" and "below" in
+them, and in the paragraphs after this list, can mean another page.
+
+- [LP64-001, scaffolding](FORK-089/LP64-001.md)
+- [LP64-002, type hygiene, and its hand-off](FORK-089/LP64-002.md)
+- [LP64-003, addresses and memory, its hand-over to LP64-004 and the laptop's list](FORK-089/LP64-003.md)
+- [LP64-004, asset converters, and its hand-over to LP64-005](FORK-089/LP64-004.md)
+- [LP64-005, first playable: tasks 1 to 4](FORK-089/LP64-005-tasks-1-4.md)
+- [LP64-005, first playable: tasks 5 to 15](FORK-089/LP64-005-tasks-5-15.md)
+- [LP64-006, equivalence](FORK-089/LP64-006.md)
+- [LP64-007, shipping](FORK-089/LP64-007.md)
+- [The hand-overs from LP64-006 to LP64-007 and from LP64-005 to LP64-006, and the owner's list at LP64-005's close](FORK-089/hand-overs.md)
+
+**Sources:** [plan](../scripts/port/native_64bit_plan.md),
+[LP64-001 implementation plan](../scripts/port/native_64bit_lp64_001.md),
+[LP64-002 implementation plan](../scripts/port/native_64bit_lp64_002.md),
+[LP64-003 implementation plan](../scripts/port/native_64bit_lp64_003.md),
+[LP64-004 implementation plan](../scripts/port/native_64bit_lp64_004.md),
+[LP64-005 implementation plan](../scripts/port/native_64bit_lp64_005.md),
+[LP64-006 implementation plan](../scripts/port/native_64bit_lp64_006.md),
+main paths of the gate: `CMakeLists.txt` (`GE_WARNING_OPTIONS`),
+`scripts/port/lp64_diagnostics.py`, `scripts/port/abi_probe/probe.c`,
+`.github/workflows/windows-release.yml`,
+the asset-class guard and boot check: `port/src/port_lp64.c`,
+`scripts/port/lp64_boot.py`,
+the play check (LP64-005): `scripts/port/lp64_play.py` and its
+`lp64_play_cases.py`, `lp64_play_judge.py`,
+`lp64_play_run.py`, `lp64_play_traces.py` and `lp64_play_callers.py`,
+`scripts/port/lp64_demo_traces.txt`,
+`scripts/port/test_lp64_play.py`, `scripts/port/test_lp64_play_options.py`,
+`scripts/port/test_lp64_play_traces.py`,
+the overlay review (LP64-005 Task 3): `scripts/port/lp64_overlays.py` and its
+`lp64_overlays_kinds.py`,
+`lp64_overlays_source.py` and `lp64_overlays_types.py`, `scripts/port/lp64_overlays_reviewed.txt`,
+`scripts/port/abi_probe/probe_overlays.h`, `probe_stored.h` and
+`probe_views.h`, `scripts/port/lp64_model_scan.py`,
+`scripts/port/lp64_setup_scan.py`, `scripts/port/lp64_pointer_types.py` and their tests,
+the converters' shared helpers and file layouts (LP64-004): `port/include/port_romconv.h`,
+`port/src/romconv_common.c`, `port/include/port_romlayout.h`, the audio
+classes' `port/include/port_romconv_audio.h`
+and `port/include/port_romlayout_audio.h`, the stage classes'
+`port/include/port_romconv_stage.h` and
+`port/include/port_romlayout_stage.h`,
+`scripts/port/test_romconv.sh`, `scripts/port/test_romconv_common.c`,
+the converter oracle: `port/include/port_lp64_oracle.h`,
+`port/src/port_lp64_oracle.c`, `scripts/port/lp64_oracle.py`,
+`scripts/port/test_lp64_oracle.py`,
+the audio bank converter (LP64-004): `port/src/romconv_bank.c`, `port/src/romconv_bank_records.c`,
+`port/src/romconv_bank_walk.h`, `port/src/romconv_bank_oracle.c`,
+`scripts/port/test_romconv_bank.c`,
+`scripts/port/test_romconv_bank_checks.c`, `scripts/port/test_romconv_bank_fixture.c`,
+the music sequence converter (LP64-004): `port/src/romconv_seq.c`,
+`scripts/port/test_romconv_seq.c`,
+`src/music.c`, `port/src/audio_stubs.c`,
+the display-list expander and the textures class (LP64-004): `port/src/romconv_gfx.c`,
+`scripts/port/test_romconv_gfx.c`, `src/game/tex.c`, `scripts/port/test_lp64_textures.c`,
+the pool reports (LP64-004): `port/include/port_lp64.h`, `port/src/port_lp64.c`,
+`port/src/port_late_loads.c`, `src/libultra/audio/heapalloc.c`, `src/game/bg.c`,
+`src/game/dyn.c`, `src/game/image.c`, `scripts/port/test_lp64_address.sh`,
+`scripts/port/audit_buffers.py`,
+`scripts/port/test_audit_buffers.py`, `scripts/port/test_lp64_boot.py`,
+`scripts/port/buffer_audit.md`,
+the model converter and its loader (LP64-004): `port/src/romconv_model.c` and its `_walk`, `_refs`
+and `_records` files, `port/src/romconv_model_oracle.c`, `port/src/romfile_model.c`,
+`src/game/objecthandler_2.c`, `src/game/ob.c`, `src/game/gun.c`,
+the 64-bit suspend-point stand-in: `port/src/port_state_unavailable.c`,
+the full-width command-word predicates: `port/include/port_hostptr.h`, with
+`scripts/port/test_lp64_address.c` and `scripts/port/test_lp64_textures.c`,
+`texLoad`'s whole slot: `src/game/image.c`, `src/game/image.h`,
+the display-list word accessors: `port/include/port_gfxwords.h`,
+[repository rule](../AGENTS.md),
+[inherited 32-bit constraints](../docs/port/abi-and-portability.md).
+
+**Validation:** LP64-004's planning paragraph above records its measurement
+runs; the Bright Builds checks, the settings placement check and the ROM-free
+gallery verification ran for that documentation-only commit and for the one
+recording the owner's acceptance; the "LP64-004 task 1" note records what
+that task ran. LP64-003's planning paragraph above records the measurement
+runs, and the Bright Builds checks, the settings placement check and the
+ROM-free gallery verification ran for that documentation-only commit; each
+LP64-003 task note above records what that task ran; its close is the
+"LP64-003 task 12" note (CI runs 44007720420, 44007721496 and 44007720532 on
+9abbe58 passed every job; the 64-bit boot check stopped at `animation tables`,
+plain and sanitizer, in the aarch64 and x86_64 containers; no 64-bit stage
+load has been run). LP64-002's runs are in its task notes above; its close is
+the
+task 11 note (CI runs 43918787641, 43918787608 and 43918787764 on 9fdb6ec
+passed every job, with the gate's `329 files compiled, 0 failed` and `360
+files compiled, 0 failed`; no 64-bit executable had been run when LP64-002
+closed). LP64-001 Tasks 2 to 7 have run (Task 1 is recorded in FORK-022 and in
+the gallery regeneration 8d6760d); LP64-001 is complete: the gallery was
+regenerated on the owner's Windows laptop in the commit "Regenerate the review
+gallery and close LP64-001" (0 changed images; `verify` exited 0, fresh). CI
+run 43803408580 on f4c2c10 passed every job (layout probe at 64 and 32 bits,
+headless configure test, `OK: 1432 diagnostics, baseline 1432`), and CI run
+43807622647 on d2feae1, after the fix wave, passed every job (its tests job
+built and linked the headless tree on the runner;
+`OK: 1432 diagnostics, baseline 1432`). What
+ran: the 11 ROM-free tests in `scripts/port/test_lp64_env.py` (passing); on the
+Mac, `build-images` (3 min 58 s) and three container checks (`gcc -dumpmachine`
+in the aarch64 and x86_64 images, and a `gcc -m32` program in the i686
+container, which printed `i686-runs`); and the i686 headless reference build
+and 20-mission smoke, which needed two workarounds at the time
+(the SDL shim include and a scratch `portRenderAsyncActive` stub); task 5b
+repaired the stock configuration. Task 3, in the containers:
+`python3 scripts/port/lp64_env.py run --arch x86_64 -- bash scripts/port/test_abi_probe.sh`
+exited 0 and printed `ABI probe OK (64-bit)` and `ABI probe OK (32-bit)`; the
+same with `--arch aarch64` exited 0 and printed `ABI probe OK (64-bit)`, then
+`gcc: error: unrecognized command-line option '-m32'` (the availability
+check's own output) and `ABI probe: -m32 unavailable on this host, skipped`.
+Changing `sizeof(Vtx) == 16` to `24` temporarily made the x86_64 run fail with
+`static assertion failed: "Vertex stride"`; the line was restored. Task 4: the
+16 tests in `scripts/port/test_lp64_diagnostics.py` pass with plain `python3`
+on the host. In the x86_64 container,
+`cmake -S . -B build/lp64/diag -DCMAKE_BUILD_TYPE=Debug -DGE_HEADLESS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_C_FLAGS=-I/home/dev/project/scripts/port/sdl_shim`
+configured (the game was not built; the flag was a workaround for the headless
+defect that task 5b repaired, and the stock configure now gives the same
+count), then `lp64_diagnostics.py update` (about 9 s) recorded 1,432
+diagnostics in 93 files with GCC 13: 709 `int-conversion`, 432
+`pointer-to-int-cast`, 229 `int-to-pointer-cast` and 62 `error` in 4 files
+(`src/game/propobj.c` 59, and one each in `port/crash/reporting_linux.c`,
+`port/src/port_startup.c`, `port/src/sysstubs.c`; for example
+`initializer element is not computable at load time` in `src/game/propobj.c`).
+The largest files are `src/game/front.c` 261, `options.c` 158, `propobj.c`
+148, `image_bank.c` 86, `chraction.c` 83. 54 of the 93 files are under
+`src/game` and 14 under `port/src`. This is lower than the planning figure
+(about 1,600 in 70 files, a different compiler, game and engine files only)
+although this run also covers the port C files of the headless configuration
+(not the video, input and audio platform files, the vendored C, C++ or
+`port/web`; see Task 4's coverage note). These figures were measured without
+building; the fix wave re-recorded the baseline from a built tree (Task 4's
+note). A second `update` left the file byte-identical and `check` exited 0
+(`OK: 1432 diagnostics, baseline 1432`). `check` in the aarch64 container,
+reusing the x86_64 `compile_commands.json`, exited 0, and its `count` output
+equals the baseline exactly. After adding `errors_by_file`, `update` was
+re-run in the x86_64 container (totals unchanged), a second `update` was
+byte-identical, `check` exited 0 in the x86_64 and aarch64 containers, and
+`check` on a `compile_commands.json` holding only a C++ entry exited 1 with an
+error naming the file. Task 5, on the Mac in the x86_64 container (translated
+by Rosetta 2): `python3 scripts/port/compare_win32.py commits HEAD HEAD` built
+twice at 54 s and 55 s (110 s in all). Without `SOURCE_DATE_EPOCH` the two
+builds of one commit were not identical: it exited 1, reporting `.buildid`
+(the 16-byte build-id GUID), `.edata` (the export directory's 4-byte
+timestamp) and `.rdata` (12 bytes in four places: `__DATE__`/`__TIME__` in
+`src/game/compiletime.c` and `port/src/sysstubs.c`, and the ISO build time
+shown by the About page, twice). Exporting `SOURCE_DATE_EPOCH` in both builds
+made the same command exit 0, "identical", with no byte normalised by the tool
+(the build-id matched too). `commits 1e3df59 d76b6cf` (before and after
+FORK-088's renderer change) built at 54 s and 55 s and exited 1, reporting
+`.CRT`, `.buildid`, `.data`, `.edata`, `.idata`, `.rdata`, `.reloc`, `.rsrc`
+and `.text` as different (`.text` 3,312,640 vs 3,319,808 bytes). After review,
+the tool also compares section headers, entry point, image base, alignment and
+data directories, rejects a PE with two sections of one name, and excludes
+`.buildid`; the 22 tests in `scripts/port/test_compare_win32.py` pass.
+Debug-only experiment (working tree, not committed, restored with
+`git checkout -- src/game/bg.c`, `git status --short` then clean for it): in
+`src/game/bg.c` line 1504, `addToByteSetMaxSize15`, `s32 i = 0;` became
+`int i = 0;` (`s32` is `typedef int`). `commits HEAD WORKTREE` (54 s and 54 s)
+exited 0 and printed `identical in loaded code and data; .buildid differs`.
+Measured directly on those two executables: the only differences were 16 bytes
+of `.buildid`, 2 bytes in the debug section `/29` (18,481,152 bytes in both),
+and the optional header CheckSum; every compared header field, directory and
+section header was equal, and the sizes of the executables were equal
+(33,288,073 bytes). This edit did not move SizeOfImage or any section offset,
+so that experiment does not show the reason given for excluding them. After
+the changes: `commits HEAD HEAD` exited 0, `identical in loaded code and data`
+(54 s and 54 s); `commits 1e3df59 d76b6cf` exited 1 (55 s and 55 s), listing
+for `.text` different bytes and VirtualSize (0x328bf4 vs 0x32a634), and also
+`.CRT`, `.data`, `.edata`, `.idata`, `.rdata`, `.reloc` and `.rsrc` bytes,
+VirtualAddress differences in every section but `.buildid`, VirtualSize
+differences in `.bss`, `.idata`, `.rdata` and `.reloc`, and the Export,
+Import, Resource, BaseRelocation, TLS and IAT directories. Task 7's eight CI
+lines ran in the x86_64 container, as described above. Nothing else in the
+plan has run. The Bright Builds
+checks, the settings placement check and the ROM-free gallery verification
+were run for the documentation changes.
+
+**Rules for a change (2026-12-05):** the paragraphs of AGENTS.md on the ROM
+converters, the play harness, comparison builds, the equivalence runner,
+storage sizes, the reviewed overlays, the diagnostics gate and the asset
+classes are now sections of
+[the 64-bit rules](../scripts/port/native_64bit_rules.md), word for word;
+AGENTS.md keeps the rules any C, C++ or build change must follow and says
+which section to read before which work (FORK-012).

@@ -5,7 +5,7 @@ A declaration that disagrees with its definition in another file (a function dec
 own; only the link sees both. At 64 bits a disagreement in size makes the caller read or pass the
 wrong bytes. The log comes from one of the scratch trees `build/lp64/lto` (64-bit headless) and
 `build/lp64/lto-video` (64-bit video), configured with `-flto=auto -Wlto-type-mismatch` in the C,
-C++ and linker flags and linked outside make's jobserver (see AGENTS.md for the commands).
+C++ and linker flags and linked outside make's jobserver (see scripts/port/native_64bit_rules.md for the commands).
 
 `list LOG...` prints one line per mismatch:
     SYMBOL: FILE_A:LINE DECLARATION_A | FILE_B:LINE DECLARATION_B -- GCC's detail notes

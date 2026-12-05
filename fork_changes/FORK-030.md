@@ -1,0 +1,100 @@
+# FORK-030 — Native Sentry crash reporting and symbol uploads
+
+**Status:** Implemented.
+
+Adds Windows and Linux reporting, default ON, with a persistent Iron Sights > System toggle
+and early section-aware `[diagnostics] crash_reporting=0` opt-out. OFF stops the
+SDK and clears its dedicated queue; `GE_CRASH_REPORTING=0` suppresses a process.
+Render/audit runs suppress reporting. The inherited Windows crash log remains;
+its stack walker now receives a context copy before forwarding the original
+exception to Sentry. Persistent watchdog stalls produce an explicit error.
+
+The GCC x86 game optionally loads a matching, unmodified MSVC x86 Sentry DLL and
+native crash helper. Missing reporter files leave gameplay available. GNU PE
+build IDs make embedded DWARF matchable. Trusted main CI builds the pinned SDK,
+records runtime hashes/license, uploads exact game/SDK symbols and source context
+with a CI-only secret, and tests the packaged executable with a loopback crash
+receiver before publishing. This is new fork behavior, not inherited upstream
+telemetry. Existing main-build provenance and packaging remain the delivery path.
+
+Linux uses a focused POSIX adapter with executable-relative optional SDK loading,
+early section-aware INI parsing and descriptor-relative no-follow queue cleanup.
+It shares the menu toggle and project, uses `linux-release` for CI builds, and
+restores the prior local signal handlers on shutdown. AppImage queues follow its
+writable root. FORK-031 records the Linux release build and package formats.
+
+Symbol-upload tooling pins both supported Sentry CLI 3.8.2 asset SHA256 values
+in `sentry_config.json` and downloads from the versioned release URLs directly.
+Every cached/downloaded binary is checked before use; a valid cached binary
+needs no network access. This removes the unauthenticated GitHub release-metadata
+API lookup that hit a hosted-runner 403 rate limit and blocked Windows release
+publication. Pins were verified against the upstream release asset digests;
+missing or malformed pins and mismatched downloads fail closed.
+
+Only structured events are enabled; no minidumps, ROMs, saves, screenshots or raw
+logs are attached. Default native events contain module paths, a generated
+installation ID and technical system/CPU state; see the payload disclosure.
+Offline retry uses a dedicated queue with startup pruning of ten events, 5 MiB
+and seven days. Opt-out deletes pending data without traversing reparse points.
+
+LP64-007 Task 4 (2026-11-24, pushed to `main` in 0e47440 and fixed in c4af747
+and b688f64) applies the Linux reporting to
+the native x86_64 packages. The crash test, `test_sentry_linux.py`, now
+requires at both architectures that the `enabled` case's event names the
+`IronSights` image by the debug id of `symbols/IronSights.debug`'s GNU build
+id (read with `readelf -n`; the first 16 bytes as a GUID with little-endian
+first fields, Sentry's ELF rule) and that at least one crash frame's
+instruction address lies inside that image (`image_addr` to `image_addr +
+image_size`), so the uploaded debug file symbolicates the report; the debug
+file is taken from the build folder beside the packages' `dist/`. Before, it
+required only a non-empty debug id. `sentry_tools.py upload` needs no change
+for x86_64: it runs the pinned `sentry-cli-Linux-x86_64` (the host tool at
+both widths) `debug-files check` on the given file, then refuses without
+`SENTRY_AUTH_TOKEN`, then uploads the file and the SDK symbols folder with
+sources; nothing in it names a width. The CI job `linux-x86_64` (FORK-031)
+uploads the x86_64 debug files the same way. Every Linux event carries the tag
+`architecture` (`i686` or `x86_64`, LP64-007 Task 2, FORK-020).
+
+**Sources:** [Windows adapter](../port/crash/reporting_win.c),
+[Linux adapter](../port/crash/reporting_linux.c),
+[public API](../port/include/port_crash.h), [startup/logger](../port/src/main.c),
+[menu table](../port/src/port_options.c), [menu row](../src/game/front.c),
+[help](../port/src/port_option_help.c), [build integration](../scripts/port/sentry.cmake),
+[pins/public DSN](../scripts/port/sentry_config.json),
+[SDK/symbol tooling](../scripts/port/sentry_tools.py),
+[workflow](../.github/workflows/windows-release.yml),
+[packager](../scripts/port/package_windows.py),
+[manual packager](../scripts/port/package_release.ps1),
+[input metadata](../scripts/port/release_inputs.py),
+[reporting guide](../scripts/port/crash_reporting.md).
+
+**Validation:** Tooling/distribution tests, ADS, wardrobe, HUD, Windows compilation
+and all nine packaged Windows reporting scenarios pass locally. These cover
+access violations, early and live opt-out (including a read-only INI), missing-DLL
+fallback, process suppression, healthy shutdown, explicit watchdog error delivery
+and exactly-once retry after a connection failure. Watchdog reporting is bounded
+so an unavailable SDK cannot prevent its existing forced exit. Standards report
+zero findings. Cloud source-line verification uses the exact CI executable and
+its debug ID, following the reporting guide; receipt logs remain local.
+The CLI download refinement passes eight ROM-free tooling tests, including
+offline cache reuse, direct repair of corrupt caches and rejected mismatched
+downloads. Real Linux/Windows downloads match the pins and report version 3.8.2;
+the native release workflow passes actionlint.
+Both independent gallery passes retain all 72 views and 35 icons with zero
+changed image cells after the CI ordering fix; nine gallery workflow tests pass.
+LP64-007 Task 4, on the Mac (x86_64 under Rosetta 2, in
+`midas-linux-release-x86_64`): the tightened test passed at once on fresh P1
+and P2 packages (debug image `0x555555554000`, 4,136,960 bytes, debug id
+`59a83871-ada9-a1cd-f3dc-6a074e1c87d5` from build id `7138a859...b4ef`; four
+of the event's frames inside it), and a scratch copy that expected a build id
+with its first byte changed failed on the debug-id assertion; the frame check
+was seen failing on that event with the image moved to `0x10000`. The
+`appimage` case cannot run on this Mac (Rosetta 2 refuses the AppImage's
+`AI\x02` magic: `Exec format error`); FORK-089 has the run. Not run: the i686
+crash test (no i686 packager here) and `sentry_tools.py upload` (no token on
+the Mac; it has no dry mode, and `--help` only lists `--exe`, `--sdk`,
+`--work`). On GitHub's runner (CI run 45543249690) the i686 `linux` job
+passed the tightened test; the `linux-x86_64` job stopped before packaging
+(FORK-031). In CI run 45550221862 on b688f64 the `linux-x86_64` job ran all ten
+cases on GitHub's x86_64 runner, the real AppImage included, with the tightened
+assertion, and passed; `linux` passed again.

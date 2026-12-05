@@ -1,0 +1,376 @@
+# FORK-095 — In-game updater
+
+**Status:** UPD-001 (package identity) is done on `main` (0f82e0d, every CI
+job passed; release `build-453.1-0f82e0da71ea` is the first with
+`package.txt`). UPD-002 (the updater core) is done on `main` (87c8d4a, fixed
+in a63b6fe and db85471; every CI job passed on db85471, and release
+`build-457.1-db85471e61ea` is the first with it): a
+release package updated itself only when its `midas.ini` set
+`[updates] mode=automatic` or it was launched with `--update-now`. UPD-003
+(the screens) is done on `main` (334e1d1, fixed in 8441b97; every CI job
+passed on 8441b97, and release `build-463.1-8441b979f9fa` is the first with
+it): the Updates page in both
+menus, the legal screen's indicator, the file-select notice, and Automatic
+as the default. The page's What's New button was removed after UPD-003
+(owner decision, 2026-11-28). UPD-004 (the real release cycle and
+hand-over) is done (2026-11-28): `update_cycle.py` ran every flavor from
+build-463.1 to build-467.1 (14 of 16 cases passed), found a 32-bit Linux
+large-inode bug, fixed in 11cc113 (every CI job passed; release
+`build-469.1-11cc113e0332` is the first with the fix), and then passed all
+16 cases from build-469.1 to build-471.1. The plan
+was drafted on 2026-11-27 and the owner accepted it
+the same day with five decisions. Every CI release counts as an update, with
+checks at most twice a day. Automatic mode holds the launch with an indicator
+while it downloads and installs, then restarts into the new build. There is
+no manifest signing yet. Automatic is the default with no consent screen,
+because the player already downloaded the game from GitHub; System > Updates
+turns checks off. The held launch allows 5 s for the check and gives up on a
+download after 15 s without progress. `AGENTS.md`'s Repo-Local Guidance
+points to the plan.
+
+**What it is.** [The in-game update plan](../scripts/port/self_update_plan.md)
+proposes an **Updates: Off / Notify / Automatic** setting under Iron Sights >
+System in both menus. Desktop packages would find newer GitHub releases
+through each flavor's existing `build-info.json` asset and check the package
+against its `SHA256SUMS` file. They would replace only the allowlisted program
+files, with a rename-first swap and a journal, and restart with the same
+arguments through FORK-034's restart helper. `Data/`, `midas.ini` and the ROM
+stay untouched. A new build that fails to reach the legal screen puts the old
+files back by itself. Local, dirty and comparison builds never update. The web
+build and macOS are out of scope. The plan has four milestones (UPD-001 to
+UPD-004) and a status table.
+
+**UPD-001: package identity.** Every player package now has `package.txt`
+beside its executable (`schema=1`, `flavor=`, one of `windows-x86-zip`,
+`windows-x64-zip`, `linux-{i686,x86_64}-tar`, `linux-{i686,x86_64}-appimage`,
+`steamdeck-{i686,x86_64}`). [`package_identity.py`](../scripts/port/package_identity.py)
+writes it, maps each flavor to the release package, checksum file and
+build-info file it updates from (`FLAVORS`), and checks a package
+(`check`): `package.txt` names the expected flavor, and the package's own
+`SHA256SUMS.txt` lists every other file with the right hash and nothing
+else. That file existed before; the updater will use it as its list of
+program files, so the plan's proposed `package-files.txt` was not added.
+[`package_windows.py`](../scripts/port/package_windows.py) adds `package.txt`
+to the zip and builds the sums through the module (same format as before).
+[`package_linux.py`](../scripts/port/package_linux.py) builds the tarball,
+Steam Deck ZIP and AppImage from one AppDir; `write_identity` now rewrites
+its `package.txt` and `SHA256SUMS.txt` before each of the three, and
+`checksums` writes LF line endings on every host.
+[`test_sentry_linux.py`](../scripts/port/test_sentry_linux.py) runs `check` on
+the built tarball, Steam Deck ZIP and extracted AppImage in CI. Player data
+under `Data/` is unchanged; the package's own `Data/README.txt` and
+`Data/shaders_base.txt` count as program files.
+
+**UPD-002: the updater core.** `portUpdateStartup` (`main.c`, before the
+arenas are pinned) first recovers. It undoes a swap that a crash
+interrupted, counts a new build's starts, and after a third start that never
+reached the legal screen it restores the previous files, records the build
+as bad and restarts. Then it checks when `[updates] mode=automatic` (read
+from `midas.ini` directly) or `--update-now` asks, at most every 12 hours
+unless forced. The check fetches the flavor's `build-info.json` from
+`releases/latest/download/`, offers only a clean CI build with a larger
+`build_number` whose `release_url` names this repository and a valid tag,
+then fetches that tag's `SHA256SUMS` file and the package. The package is
+streamed to `Data/Updates/<tag>/` and checked, and a zip or tarball is
+unpacked into `staged/`. Every file must be listed in the package's own
+`SHA256SUMS.txt` with its hash, every listed file must be present,
+`package.txt` must name the installed flavor, and no entry may be unsafe or
+player data (`midas.ini`, or `Data/` beyond its README and shader list). The
+swap renames each current file to `.old` before moving the new one in (a
+running Windows executable can be renamed but not overwritten), moves aside
+files only the old package listed, and journals each step so a failure
+undoes all of it. A file the player edited is kept as `NAME.edited`. An
+AppImage is one file renamed over `$APPIMAGE`. The game then restarts with
+its own command line (`CreateProcessW`, or `execv` on Linux). The legal
+screen's first frame (`portUpdateLegalScreen`, `port_startup.c`) confirms
+the build and deletes the `.old` files. A second copy of the game cannot
+install at the same time (`Data/Updates/lock`). Local, dirty and comparison
+builds never update, and only Windows and Linux desktop builds with video
+compile the updater. The updater's lines also go to `Data/Updates/log.txt`,
+which outlives the restart. Downloads use the Enhanced Fonts and HD textures
+stream transport through `port/src/port_update_http.cpp`, which enforces the
+owner's 5 s check and 15 s stall limits from a worker thread. libcurl
+already followed redirects, so no `port/fast3d/` file changed and the
+gallery is not involved. [`AppRun`](../scripts/port/linux/AppRun) now refreshes
+`midas_ini_help.txt` and `Data/shaders_base.txt` in the AppImage's data
+folder when they differ, so an updated AppImage's own copies reach it; the
+controller files are still seeded only when missing, because players edit
+them. `tools/midas_ini_help.txt` documents `[updates] mode`. The key is read
+by the updater rather than registered as an option, so it is in neither
+menu until UPD-003, which adds the rows and makes Automatic the default.
+Sources: [`port_update.h`](../port/include/port_update.h),
+`port/src/port_update*.c`, `port_update_files.h`, `port_update_http.cpp`,
+the hooks in `main.c` and `port_startup.c`, and `CMakeLists.txt`
+(`GE_UPDATER` only on those two files; `GE_UPDATE_TEST`, never shipped,
+only on `port_update_startup.c`). The game's own `isdigit` (`src/str.c`) and
+`string.h` (no `strncmp`, `strcpy` or `strcat`) shadow the C library's, so
+the updater uses neither.
+
+**UPD-003: settings and screens.** `[updates] mode` is now the option row
+`mode` (`port_options.c`, section `[updates]`, labelled **Updates**: Off /
+Notify / Automatic), bridged to `port/src/port_update_ui.c` like Crash
+Reporting's, and **Automatic is the default** (`PORT_UPDATE_DEFAULT_MODE`).
+`video.c` loads the row section-aware after the options' defaults are
+captured and no longer logs `mode` as an unknown control. The launch's run
+no longer blocks `main`: `portUpdateStartup` recovers and decides what the
+launch runs (Automatic or `--update-now` installs, Notify checks), and
+`portUpdateFrame`, called once a game frame from `boss.c`'s main loop beside
+`portStateFrame`, starts it on the first frame on a worker thread and
+collects it. (`videoStartFrame` was the first choice, but with the render
+thread on, the default at 120 Hz, the sim thread never calls it.) A run
+`GE_FRAMES` limits, or one with `GE_NOUPDATE` set, never runs at launch, so
+the audits and CI's smoke runs of CI-built packages stay offline; a
+`GE_UPDATE_TEST` build pointed at a local fixture still does. The core
+gained `check_only`, progress and cancel callbacks (`PortUpdateEnv`),
+`portUpdateEligible`, two results (`PORT_UPDATE_AVAILABLE`,
+`PORT_UPDATE_CANCELLED`), and `newest_tag` and `outcome` in
+`Data/Updates/state.txt`; a cancel stops the run before anything moves, and
+the swap is never cancelled half way. While the launch's Automatic run
+works, the legal screen holds (`portUpdateLegalHold` in `front.c`'s
+legal-screen tick) and `port_startup.c` draws two lines in the gap above the
+music credits: "Checking for updates...", "Downloading build N - X MB" or
+"Installing build N - restarting", and "Press Esc or click to skip" (or
+"Press any button to skip" when player 1 last used a controller). Esc, a
+click and every pad button reach that screen as player 1's buttons; a skip
+cancels the run, counts as a finished check, and is refused once the swap
+has begun. The total size is not shown because no file the check reads
+gives it. After an install in the front end the game restarts; one that
+finishes in a mission waits for the next start. In Notify (and in Automatic
+when a found build was not installed) the file select's build stamp gains
+"Build N is out - System > Updates". Gameplay > Iron Sights > System >
+**Updates** in the Options folder and on the watch (`PORT_SHEET_IS_UPDATES`,
+`PORTWATCH_IS_UPDATES`, `GE_MENU=zupdates`) shows the mode row, six lines on
+what the modes do, a status line ("Up to date (build N).", "Build N is
+available.", "Last check failed.", "Downloading: X MB" and the like), a
+first button that follows the state (Check for Updates, Cancel, Install
+Build N, or Open Release Page, the newest build's release page, where this
+copy cannot install). Both menus draw it from one `PortDownloadPage`
+(`portUpdatesPage`). UPD-003 also shipped a What's New button that opened
+that page after the folder's Yes/No window (on the watch, after a second
+press); the owner removed it on 2026-11-28, because the releases CI
+publishes on every push do not yet say what changed, so the page has one
+button and no `@updates_news` help line. The releases quote `WHATS_NEW.md`
+since FORK-116, and FORK-117 gives the game its own What's New page and a
+notice after an update; the updater tells it that a build was just
+installed (`portWhatsNewAfterUpdate` in `portUpdateLegalScreen`).
+The watch is open in a mission, so its button checks or cancels and never
+installs. The page's
+files (the state, `package.txt`, a write probe of the program folder) are
+read on the first frame, not when a menu opens. The status line leaves out
+the failure's reason, which is in `Data/Updates/log.txt`: the transport's
+reasons are too long for the watch's 29 characters. Help lines are in
+`port_option_help.c`, and `tools/midas_ini_help.txt` documents the modes,
+the skip, `GE_NOUPDATE` and `GE_FRAMES`. Sources:
+[`port_update_ui.h`](../port/include/port_update_ui.h), `port_update_ui.c`,
+`port_update_app.h` (the glue `port_update_startup.c` now exports), and the
+hooks in `boss.c`, `front.c`, `port_watchpages.c`, `port_watchpages.h`,
+`port_options.c`, `port_startup.c`, `video.c` and `port_download_page.h`;
+`GE_UPDATER` is defined for those files too. Inputs: every row and button is
+an ordinary option or action, which keyboard, mouse and gamepad already
+confirm, adjust and back out of; the legal screen's skip takes each of
+them. The web build has no updater, so browser touch has none of these
+screens.
+
+**Why it differs from upstream.** Upstream has no updater. This fork
+publishes a release on every push to `main`, and updating by hand means
+replacing program files while keeping `Data` and `midas.ini`
+([releases.md](../scripts/port/releases.md)).
+
+**Validation.** The plan commits were documentation only and ran the
+standards checks. For UPD-001, `test_distribution.py`'s new
+`PackageIdentity` tests (each Windows zip's flavor and full sums, the Steam
+Deck ZIP after the tarball's identity, every flavor against the packagers'
+asset names, refused packages, unknown flavors and schemas) pass on Windows
+and in the `midas-linux-release-x86_64` image. The suite's other failures
+are the same before the change: on Windows,
+`test_bundling_copies_strips_and_relinks_every_library`, and in that image the
+two tests that need a 32-bit compiler. The zips packaged from the local
+`build_win` and `build_win64` trees (21 files each) pass
+`package_identity.check`. No game code changed, so no game build, gallery
+or benchmark is needed. In CI on 0f82e0d both Linux jobs' `test_sentry_linux.py`
+ran `check` on the built tarballs, Steam Deck ZIPs and extracted AppImages,
+and `test_distribution.py` ran its 36 tests; every job passed.
+
+UPD-002, locally: [`test_update.sh`](../scripts/port/test_update.sh) passes at
+64 bits (in the `midas-linux-release-x86_64` image) and at 32 bits (in
+`midas-lp64-i686-video`). It covers SHA-256 vectors, settings, tags, paths,
+the flavor table against `package_identity.py`'s, a zip install and its
+confirmation (edited file kept, obsolete file removed, player data
+untouched), the throttle (a failed check counts), a rollback after three
+starts, a failure mid-swap that undoes every earlier step, refused releases
+(tampered file, unsafe path, player-data path, other flavor, not CI,
+missing, corrupt download), an interrupted swap, a tarball install with a
+pax long name, and an AppImage install, all against fake releases from
+[`update_fixture.py`](../scripts/port/update_fixture.py). CI's tests job runs
+it. [`update_e2e.py`](../scripts/port/update_e2e.py) passes all eleven of its
+checks on a 32-bit Windows `GE_UPDATE_TEST` build with the local ROM: the
+installed build found the release on 127.0.0.1, downloaded, unpacked and
+swapped its own files while running, restarted, and the new process counted
+its first start and confirmed at the legal screen, with player data and
+`midas.ini` untouched, about a second after launch. `build_win`,
+`build_win64` and the test tree build and link. `lp64_diagnostics.py gate`
+compiles a 64-bit Linux video tree (402 files, 0 failures); `narrowing
+--check` finds no narrowing, and `unprototyped --check` passes after the
+updater stopped using the C library's string functions that the game's
+`string.h` lacks. A MinGW x64 gate tree in this container lacked SDL headers
+for 11 renderer and input files, none of them the updater's, so CI's tree is
+the check there. `lp64_casts.py check` and `lp64_overlays.py check
+--no-defects` pass, after the updater dropped nine casts the overlay review
+flagged. `test_linux_launcher.py` passes with a new case for the AppImage
+refresh. A 64-bit Linux video link and the Linux packages are first built by
+CI. CI's first run on 87c8d4a failed two jobs. GCC 13 at 64 bits
+flagged a 16-byte buffer for a `long` (`port_update_swap.c`; the local GCC
+11 image had not). And `port_update_swap.c` was missing from CMake's updater
+list, so the macOS headless build, which has no updater, kept it and left 17
+references undefined. Both were fixed in a63b6fe. Its CI run then passed
+every gate tree (gate, gate-video and gate-mingw compiled with 0 failures),
+`test_update.sh` at both widths and the macOS job, but `unprototyped
+--check` found `wcslen` and `wcscpy` undeclared in the MinGW tree's
+`port_update_startup.c` (the game's `string.h` again). The restart now uses
+`lstrlenW` and `lstrcpyW` from `windows.h`; a local MinGW x64 tree lists no
+updater call, and `build_win` and `build_win64` rebuild. No benchmark or
+late-load audit was run: nothing is drawn or computed
+per frame, and the stage loads are unchanged. The work happens at boot
+before the window opens; the legal screen's first frame does one journal
+read, plus about twenty deletes on the start after an install.
+
+UPD-003, locally: `test_update.sh` passes at 32 and 64 bits in
+`midas-lp64-i686-video`, with two new cases: a check-only run reports the
+build and its tag without moving a file and reports only the checking phase,
+a full run reports checking, downloading and installing in order, and a run
+cancelled while checking or while downloading moves nothing, counts as a
+check, and installs on the next try. `update_e2e.py` now runs two cases on a
+32-bit Windows `GE_UPDATE_TEST` build with the local ROM, both passing
+(18 checks): Automatic, with `--slow 6` stretching the package over six
+seconds, held the legal screen with "Downloading build 200 - 7.5 MB" and
+"Press Esc or click to skip" (screenshot reviewed), installed, restarted
+and confirmed about nine seconds after launch; Notify found build 200 at
+launch, recorded it with its tag, installed nothing and did not restart. A
+capture of `GE_MENU=zupdates` from that Notify install showed the Updates
+page with the mode row reading Notify, the six lines, "Build 200 is
+available." and the Install Build 200 and What's New buttons. The watch's
+page was not captured (the `GE_JOYPORT_AUTO` press did not open the watch
+in that run), and the skip, Cancel, Install from the folder and What's New
+were not pressed in a run. The first end-to-end attempt found the per-frame
+hook in `videoStartFrame` never ran with the render thread on, which moved
+it to `boss.c`. `build_win` and the test tree build and link.
+`lp64_diagnostics.py gate` compiles a 64-bit Linux video tree in the
+`goldeneye` image (403 files, 0 failures), `narrowing --check` finds none,
+`unprototyped --check` passes, and `lp64_casts.py check` and
+`lp64_overlays.py check --no-defects` pass. `settings_placement.py` passes.
+`late_load_audit.py --stage dam --keep` with the build of b796f65 (the
+commit before, through `stock.py --ref HEAD --name before`) and with this
+one, then `--compare`: the same 1,545 late events by kind and name. Both
+builds have frames over the audit's 4 ms budget in Dam (5 before, 4 after,
+the HD pack's uploads at tick 544), so those predate UPD-003; the updater
+does not run in a `GE_FRAMES` run or a local build. No benchmark was run:
+the only per-frame work in play is one call that reads a few counters and
+atomics, and the indicator and notice draw only on the legal and
+file-select screens. CI's first run on 334e1d1 passed every job but
+`tests`, where `test_lp64_equiv_cases.py` found the new key `mode` in
+neither the comparison's `all` profile nor its exclusions; it is now in
+`lp64_equiv_profile.EXCLUDED`, since a comparison build has no updater and
+the key would call the network. The lines after it in that step had not
+run, so the Python tests that follow, `lp64_pointer_types.py check` (121
+types, as pinned) and an LTO video tree with `lp64_lto.py check` (15
+mismatches, all allowed, none the updater's) were run in the `goldeneye`
+image before the fix was pushed.
+
+What's New's removal (2026-11-28, after UPD-003): `port_update_ui.c`'s
+page returns no second button (the folder leaves out a page's action 1
+when its label is NULL, as on the Custom Texture Packs page), the watch
+loses its `PWACT_UPDATES_NEWS` row, and the release-page opener is now
+private to the first button's Open Release Page. Validation: `build_win`,
+`build_win64` and a `GE_UPDATE_TEST` tree build and link;
+`update_e2e.py --mode notify` passes its 6 checks; a `GE_MENU=zupdates`
+capture from that install was reviewed and shows the mode row, the six
+lines, "Build 200 is available." and Install Build 200 as the only button.
+`settings_placement.py` and `bright-builds-check.ts all` pass. The watch's
+page was not captured. On `main` as 323fb8b; every CI job passed, and
+release `build-467.1-323fb8bf21ae` is the first without the button.
+
+**UPD-004: the real release cycle and hand-over.**
+`scripts/port/update_cycle.py` (with `update_cycle_checks.py`, the layouts
+and verdicts, and `test_update_cycle.py`, 12 ROM-free tests in CI's tests
+step) runs the cycle on real releases. `prepare --from TAG --rom ROM`
+downloads TAG's eight packages, each checked against the release's
+`SHA256SUMS` file, into `build_win/update-cycle/download/TAG` and installs
+each flavor in Automatic and in Notify in `cases/FLAVOR-MODE`, with a
+player's data: the ROM in `Data`, a save, a texture pack, the Enhanced
+fonts' folder, a `midas.ini` with a changed setting and the mode, and
+(outside an AppImage) a `gamecontrollerdefault.txt` with a line the player
+added. `run` launches each case as a player would, with no test switches:
+the Windows zips natively (a 640x480 window for a few seconds, sound off),
+the Linux tarballs, the AppImages (`APPIMAGE_EXTRACT_AND_RUN=1`, data under
+the case's XDG folder) and the Steam Deck ZIPs (through `run.sh`)
+offscreen in `midas-lp64-i686-video`, whose Mesa has GL and EGL at both
+widths, as root, since files Windows wrote into the mount belong to root
+there. Each updates from the real latest release; the run stops a case
+once `Data/Updates/log.txt` shows its end (or its container ends) and
+checks it: Automatic must install a newer release, restart, confirm at the
+legal screen and leave no `.old` file, journal or staging folder, with the
+program files matching the new package's `SHA256SUMS.txt` (an AppImage:
+the new release's image) and the edited file kept as `NAME.edited`;
+Notify must find the newer build, install nothing and not restart; both
+must leave the ROM, save and packs byte for byte and `midas.ini`'s
+settings. It writes `cycle.json`. The cases hold a ROM copy each, so the
+folder is deleted afterwards (`releases.md` says so).
+
+The first full run (2026-11-28, from `build-463.1-8441b979f9fa`, build
+708, to the latest release, `build-467.1-323fb8bf21ae`, build 712) passed
+14 of the 16 cases: both Windows zips, both AppImages and every x86_64
+package installed and confirmed (Windows 8 to 10 s from launch, Linux 10 to
+35 s, most of it the download), and every Notify case found build 712 and
+installed nothing. The i686 tarball and i686 Steam Deck ZIP installed too,
+but lost the player's edited file. Cause: a 32-bit Linux `stat` fails with
+`EOVERFLOW` on a file whose inode number needs 64 bits (the Docker mount's
+were near 2^52; btrfs, XFS and network mounts have them too), so
+`portUpdateExists` took every installed file for missing. On such a disk an
+i686 install was overwritten without `.old` copies (no rollback of a build
+that does not start), without `NAME.edited`, and with files only the old
+package had left in place. `CMakeLists.txt` now gives
+`port_update_files.c` and `port_update_startup.c` (whose log rotation
+stats too) `_FILE_OFFSET_BITS=64 _TIME_BITS=64` in a 32-bit Linux build,
+as `ge_hd_textures` and `ge_save_transfer` already had, and
+`test_update.sh` compiles with them. A probe of `portUpdateExists` built
+with `gcc -m32` in that image read a file on the mount as missing without
+the flags and present with them; `test_update.sh` passes at 32 and 64
+bits. The fix acts in the installed build, so it is shown by a cycle from
+the first release that carries it to a later one. The i686 AppImage
+passed, since its swap replaces one file and needs no `stat`.
+
+The second full run (2026-11-28, from `build-469.1-11cc113e0332`, build
+714, the first release with the fix, to `build-471.1-46159797d7e3`, build
+716, published by another change pushed meanwhile) passed all 16 cases,
+132 checks: every Automatic case installed build 716, restarted, confirmed
+and kept the edited file as `NAME.edited`, the i686 tarball and Steam Deck
+ZIP included (Windows 8 to 9 s from launch, AppImages 10 s, the other Linux
+packages 33 to 39 s), and every Notify case found build 716 and installed
+nothing. The commit that recorded 11cc113's CI result (0cb97d1) published
+no release: every build and test job passed, but its `publish` job's `gh
+release create` was refused with HTTP 403 ("Resource not accessible by
+integration"), and again on a rerun of that job, while the runs for the
+commits before and after it published normally; the cause was not found,
+and its packages were not needed, since the cycle ran to build 716. CI's
+release notes (`windows-release.yml`) now say that desktop builds from
+build-463.1 update themselves and where to turn it off, instead of only
+"Preserve Data and midas.ini when updating".
+
+Player documents: the Windows `START-HERE.txt` has a new UPDATING section
+(the twice-a-day check and self-update, the skip, Off and Notify in
+Options > Gameplay > Iron Sights > System > Updates or `[updates]
+mode=off`, what an update replaces and keeps, `NAME.edited`, unwritable
+folders, the automatic rollback and renaming `NAME.old` back by hand, and
+updating by hand); both Linux `START-HERE` files gain the same as an
+Updates paragraph, the Steam Deck notes point to it, and `DATA-README.txt`
+names `Data/Updates` and says an update never changes the ROM, saves,
+packs or `midas.ini`. `releases.md` gains In-game updates: which release
+assets and names every installed copy depends on, and when to run
+`update_cycle.py`. The plan's non-goal about What's New now says it was
+removed. `test_distribution.py`, `test_linux_launcher.py` and
+`test_steam_art.py` pass in the `goldeneye` image, except
+`test_every_ci_build_folder_is_ignored_by_git`, which fails there because
+the container's git refuses the mounted checkout's owner (`git
+check-ignore` exits 128 with git's safe-directory message; no
+`.gitignore` changed); on Windows `test_steam_art.py` and one
+`test_distribution.py` test fail on path handling with or without them.
