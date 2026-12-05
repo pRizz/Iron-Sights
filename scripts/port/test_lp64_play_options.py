@@ -203,7 +203,7 @@ class VideoOptions(StandIns):
         # Assert
         log = (self.output/'dam1.log').read_text().splitlines()
         self.assertEqual(status, 0, out)
-        self.assertEqual([line for line in log if line.startswith('INI: ')], ['INI: [display]', 'INI: fullscreen=windowed'])
+        self.assertEqual([line for line in log if line.startswith('INI: ')], ['INI: [display]', 'INI: fullscreen=windowed', 'INI: dead_bodies_kept=0'])
 
     def test_headless_run_gets_no_midas_ini(self):
         # Arrange

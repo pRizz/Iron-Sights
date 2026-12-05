@@ -67,7 +67,8 @@
       "shiny_weapons=0",
       "glass_reflections=0",
       "tone_mapping=0",
-      "baked_lighting=0"
+      "baked_lighting=0",
+      "dead_bodies_kept=0"
     ]
   }
 }

@@ -415,7 +415,10 @@ from there. A worktree's gallery run passes its own executable.
   driver cannot make a GL context), with `SDL_AUDIODRIVER=dummy`,
   `GE_WINDOW=640x480` (windowed through a `midas.ini` holding `[display]
   fullscreen=windowed` that the tool writes in each case's folder, since
-  `GE_WINDOW` sets only the windowed size), `GE_NOINPUT=1`, a `HOME` and
+  `GE_WINDOW` sets only the windowed size; the file also holds
+  `dead_bodies_kept=0`, because the cases and the pool budgets were measured
+  with Rare's pools and a build that draws starts at 100, FORK-114),
+  `GE_NOINPUT=1`, a `HOME` and
   `GE_ICON_CACHE_DIR` in each case's folder, and `GE_TICKHZ=60`: a video
   build's retrace pump runs at its `tickhz`, 120 in the shipped default
   `midas.ini`, and the cases' frames were measured at 60 retraces a second,

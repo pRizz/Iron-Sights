@@ -324,7 +324,7 @@ padN_stickmode.
                       |            | covers them. Only those in rooms the
                       |            | game is drawing; enemy_boxes marks the
                       |            | rest. Drawn only. Iron Sights > Enemies.
-  dead_bodies_kept    | 0          | Visual Dead Bodies Kept: 0 = Original
+  dead_bodies_kept    | 1          | Visual Dead Bodies Kept: 0 = Original
                       |            | (none kept: a dead guard fades after
                       |            | 1.5 s). 1, 2, 3, 4 = 100, 500, 1000, 5000
                       |            | (unstable): that many bodies stay where

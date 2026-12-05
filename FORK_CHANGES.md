@@ -47,7 +47,9 @@ the owner's game; the owner played it the same day, said it looks good and
 approved it for `main`. The owner also accepted, as the price of bodies that
 block nothing, that a swinging door passes through a kept body (a pitfall
 raised in a community discussion of an earlier mod, whose kept bodies
-stopped doors).
+stopped doors). That state is commit e175cb03. Later the same day the owner
+asked for 100 as the default in place of Original; "The default of 100"
+under Validation has what that changed and what was measured for it.
 
 **Inherited behaviour:** when a character's death animation ends, the game
 fades it for 90 ticks (1.5 seconds, `chrlvTickDead`, `chraction.c`) and frees
@@ -61,9 +63,10 @@ all of them are sized when the stage loads.
 and the watch, both in that page's reset list:
 
 - **Visual Dead Bodies Kept** (`[display] dead_bodies_kept`, 0 to 4, default
-  0): **Original**, **100**, **500**, **1000**, **5000 (unstable)**, the
-  owner's names. Original keeps no body: each fades and is freed as
-  inherited. A number is how many bodies a solo mission keeps.
+  1, which is 100, the owner's choice): **Original**, **100**, **500**,
+  **1000**, **5000 (unstable)**, the owner's names. Original keeps no body:
+  each fades and is freed as inherited. A number is how many bodies a solo
+  mission keeps.
 - **Dead Bodies Shootable** (`[display] dead_bodies_shootable`, default on,
   the owner's choice): whether a kept body takes the player's shots. It does
   nothing at Original, where no body is kept.
@@ -122,10 +125,34 @@ input expects Rare's pools) and the title screen keep Original
 (`portDeadBodiesStageBegin`, called from `dynInitMemory`, the first of the
 stage's pools to be sized), so a change applies from the next mission start.
 Mission records are not marked: the setting changes nothing a mission is
-played by. It is not part of the 32-bit and 64-bit comparison's `--profile
-all` (`lp64_equiv_profile.py` excludes `dead_bodies_kept`, since it grows the
-stage's pools; `dead_bodies_shootable` is in it at 1, its default, and does
-nothing at Original).
+played by.
+
+**The default by build.** 100 is the default of a build someone plays: one
+with `GE_VIDEO` that is not a comparison build, so the Windows, Linux, macOS
+and browser games (`PORT_DEAD_BODIES_DEFAULT_FOR`, `port_dead_bodies.h`). Two
+kinds of build start at Original, because their recorded figures were
+measured with Rare's pools and a level above Original grows them:
+
+- a headless build (no `GE_VIDEO`), which draws nothing and reads no
+  `midas.ini`: the 64-bit play sets' frames and pool budgets
+  (`lp64_budgets.txt`), the oracle and the sanitizer runs;
+- the comparison build (`GE_COMPARE`), whose streams and pinned hashes
+  (`lp64_equiv_expected.txt`) are those of the game without kept bodies. Its
+  `--profile all` still leaves the key out (`lp64_equiv_profile.py`'s
+  `EXCLUDED`); `dead_bodies_shootable` is in it at 1, its default, and does
+  nothing at Original.
+
+The 64-bit play harness's video runs use an ordinary video build, so the
+`midas.ini` it writes for each case (`WINDOWED_INI`, `lp64_play_run.py`,
+which `audit_buffers.py --mission-smoke --video` and the comparison's
+`default` profile share) now also holds `dead_bodies_kept=0`, for the same
+reason. No automated 64-bit run therefore plays at the shipped default, and
+`lp64_budgets.txt` has no line for a stage's pools at level 100; the one
+64-bit run made at that level is under Validation. The benchmark's `matched`
+preset (`scripts/port/bench/scenarios.json`) sets `dead_bodies_kept=0` too,
+since it compares the engines with stock, which frees its bodies; `default`
+runs each build as it ships. `GE_DEAD_BODIES_LEVEL=N` sets the level of any
+build for one run.
 
 **The limits raised** (the owner's second question). Each is sized when the
 stage loads, by the stage's count; at Original every figure is Rare's:
@@ -196,7 +223,11 @@ an explosion would; `GE_DEAD_BODIES_KILL_WITHIN=D` only within D units and
 `GE_DEAD_BODIES_KILL_SEEN=1` only one drawn that frame, so the bodies lie in
 view. `GE_DEAD_BODIES_HIDE=1` keeps the bodies and draws none: kept bodies
 change nothing the game plays by, so two runs of one seed, with and without
-it, differ only by the bodies' drawing. `GE_REINFORCEMENTS_EVERY=N`
+it, differ only by the bodies' drawing. `GE_DEAD_BODIES_LEVEL=N` (0 to 4) is
+the level a stage loads at in place of the setting, read at each stage load:
+it is how a headless or comparison build keeps bodies, and how one
+executable is benchmarked at Original against its default.
+`GE_REINFORCEMENTS_EVERY=N`
 (`port_reinforcements_director.c`, FORK-081) makes the director send a guard
 every N ticks at any level that sends at all, so a soak that needs thousands
 of guards gets them in minutes.
@@ -208,7 +239,10 @@ game's headers include), `port_dead_bodies_audit.h`;
 hooks), `port_dead_bodies_audit.c`; the rows in `port_options.c`,
 `port_watchpages.c`, `front.c`, `port_settings_reset.c`,
 `port_option_help.c`, `video.c` (the default `midas.ini`), `joy_port.c` and
-`tools/midas_ini_help.txt`; `README.md`.
+`tools/midas_ini_help.txt`; `README.md`; for the default,
+`scripts/port/lp64_play_run.py`, `lp64_equiv_profile.py`,
+`scripts/port/bench/scenarios.json`, `scripts/port/benchmarks.md` and
+`AGENTS.md`'s line on the play harness's `midas.ini`.
 
 **Validation** (2026-12-04, this machine, the 32-bit Windows build from the
 worktree's own `build_win`, run silently in a 640x480 window; the run folders
@@ -355,15 +389,87 @@ were deleted afterwards, so the figures are here):
   five names, the default `midas.ini` line and help text.
 - *Play.* The owner played the 2026-12-05 build on Windows and approved it;
   which missions and levels that play covered is not recorded.
+- *The default of 100* (2026-12-05, after e175cb03; this machine). The
+  change is the default by build above, `GE_DEAD_BODIES_LEVEL`, the default
+  `midas.ini` line printed from the macros, the harness and preset lines, and
+  text. `test_ads.sh`, `test_states.sh`, `test_lp64_typed_reads.sh`,
+  `test_harness_widths.sh`, `test_lp64_equiv_cases.py`,
+  `test_lp64_play_options.py`, `test_audit_buffers.py` and `test_bench.py`
+  pass in the container. What the default costs was measured with one
+  executable against itself (`GE_DEAD_BODIES_LEVEL=0`, or
+  `GE_DEAD_BODIES_HIDE=1` for the same bodies undrawn), 1920x1080:
+  - *Windows, nobody killed* (`bench.py run --smoke`, Original against the
+    default, three repeats). Average fps, Original and default: default
+    preset Cradle 537 and 526, Dam 829 and 865, Temple four-player 626 and
+    636; matched preset 846 and 838, 1212 and 1149, 969 and 953. Render ms:
+    1.08 and 1.08, 0.56 and 0.55, 0.93 and 0.92; 0.93 and 0.93, 0.52 and
+    0.52, 0.85 and 0.87. Every difference is inside the runs' own range (2 to
+    12%). The benchmark's fight route kills no guard (`GE_DEAD_BODIES_LOG`:
+    0 kept to the end of Cradle), so this shows only that the larger pools
+    cost nothing a frame.
+  - *Windows, a fight* (`GE_DEAD_BODIES_KILL=30`, two repeats, bodies hidden
+    against drawn). Cradle, 24 kept by the end and up to 13 in view: 508 and
+    461 fps, Render 1.05 and 1.31 ms, Game 0.32 and 0.36 ms, draws 231 and
+    342. Dam's walk, 36 kept and few in view: 857 and 805 fps, Render 0.52
+    and 0.57 ms.
+  - *Windows, the count full* (Dam's walk, Relentless 10x forced with
+    `GE_REINFORCEMENTS_EVERY=10`, `GE_DEAD_BODIES_KILL=10` and
+    `_KILL_SEEN=1`, two repeats): 100 kept from tick 2,700, up to 67 in view
+    and up to 9 fading. Hidden and drawn: 247 and 219 fps, Render 1.67 and
+    2.44 ms, Game 3.52 and 3.79 ms, 99th percentile frame 7.34 and 9.84 ms.
+  - *Browser* (Chrome, `bench-audit.mjs`, `MIDAS_ANGLE=d3d11`, default
+    preset, two repeats a session). The sessions drifted more than on
+    2026-12-04: the same Original runs read 1.56, 1.90 and 2.32 ms Render on
+    Dam over three sessions. Original against the default with nobody
+    killed, three sessions each: Cradle 2.84, 2.95, 2.97 against 3.90, 2.78,
+    3.24 ms; Dam 1.56, 1.90, 2.32 against 1.73, 1.60, 1.85 ms; no difference
+    stands out of that spread. The Cradle fight, hidden against drawn, three
+    sessions each: Render 3.20, 3.20, 2.72 against 3.51, 4.18, 5.22 ms, and
+    74, 73, 77 against 72, 68, 63 fps. The count full on Dam, two sessions
+    each: Render 4.59, 4.48 against 8.89, 6.91 ms, Game 3.16, 3.09 against
+    4.77, 3.75 ms, 57, 58 against 42, 49 fps, 99th percentile frame 31 and
+    31.5 against 57 and 50 ms.
+  - *The price.* On Windows the default's bodies cost a quarter of a
+    millisecond in an ordinary fight and under a millisecond with the count
+    full and most of it in view. The browser pays three to six times that:
+    about 0.3 to 2.5 ms in the Cradle fight, and with the count full in a
+    forced firefight this laptop fell from 57 to between 42 and 49 fps. That
+    is the default's price, stated here; Original turns it off, and nothing
+    was measured on a phone or tablet. No new profile was taken: the code
+    that draws a body is that of the 2026-12-04 profile above.
+  - *64 bits, once.* A 64-bit Linux sanitizer video build (`-DGE_VIDEO=ON
+    -DGE_SANITIZE=ON -DGE_POINTER_BITS=64`, the x86_64 container, offscreen
+    with Mesa's software GL) played Dam for 9,000 frames in lockstep at the
+    default level, with `reinforcements=5`, the director forced and
+    `GE_DEAD_BODIES_KILL=15`: 62 kept at tick 1,800, the count full at 100
+    from tick 5,400 with bodies fading after it, up to 20 drawn. It exited 0
+    with no sanitizer report, no failing `ge: lp64:` line and no exhaustion.
+    Its peaks: vertex pool 46,000 of 729,088 bytes, graphics buffer 134,336
+    of 798,720, stage bank 7,498,096 of 66,805,760, room memory 255,184 of
+    616,768, all under half. That is one mission, one seed and at most 20
+    bodies in view, not a budget: `lp64_budgets.txt` is unchanged. A first
+    attempt with `GE_FIXEDTICK` and `GE_NOSLEEP`, as the Windows soaks ran,
+    reached its frame limit on the title screen, as AGENTS.md says of a
+    Linux run; `GE_LOCKSTEP=1` is the unpaced way there.
+  - The gallery was regenerated with the rebuilt exe (0 changed image
+    cells, `verify` passes); `settings_placement.py`, `settings_reset.py`,
+    `lp64_casts.py check`, `lp64_overlays.py check --no-defects` and
+    `bright-builds-check.ts all` pass. The 64-bit gate's three trees were
+    not run again; the 64-bit video tree above compiled the change with the
+    gate's flags.
 - *Not done.* The automated runs count and time more than they judge the
   picture: the session looked only at screenshots of the tunnel and of Dam's
   start, which show the bodies lying where they fell. No run opened a door
   over a kept body or set off an alarm script with bodies kept; that both
   behave as inherited rests on the code (a kept body is in no room's prop
-  list and has no number). The 64-bit game was compiled and not run, and the
-  browser game was played only at Original (the benchmark above); neither
-  was soaked with bodies kept. Every soak was Dam; the other missions were
-  loaded at level 5000 and played 900 ticks without killing anyone.
+  list and has no number). The 64-bit game has run with bodies kept once (the
+  Linux sanitizer run above, level 100); the macOS and Windows x64 games have
+  not, nor any 64-bit game above level 100, and no automated 64-bit run
+  plays at the shipped default. The browser game has played with bodies only
+  in the benchmark runs above, on one laptop. Every soak was Dam; the other
+  missions were loaded at level 5000 and played 900 ticks without killing
+  anyone. The owner has not played the build whose default is 100, only the
+  one before it with the level chosen by hand.
 
 ### FORK-113 — Pose Lab: a development build for placing the gun, hands and arms
 

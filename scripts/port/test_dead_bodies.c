@@ -13,15 +13,26 @@ static void testDeadBodiesSettings(void)
     const s32 shootable = portOptFind("dead_bodies_shootable");
     s32 value = -1;
 
-    /* Original (no body kept) and Shootable on by default, both Gameplay rows. */
+    /* A build someone plays starts at 100. One that draws nothing, and the
+     * comparison build, start at Original. */
+    assert(PORT_DEAD_BODIES_PLAYED_DEFAULT == 1 && portDeadBodiesCount(PORT_DEAD_BODIES_PLAYED_DEFAULT) == 100);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(1, 0) == PORT_DEAD_BODIES_PLAYED_DEFAULT);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(0, 0) == PORT_DEAD_BODIES_ORIGINAL);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(1, 1) == PORT_DEAD_BODIES_ORIGINAL);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(0, 1) == PORT_DEAD_BODIES_ORIGINAL);
+    assert(PORT_DEAD_BODIES_DEFAULT
+        == PORT_DEAD_BODIES_DEFAULT_FOR(PORT_DEAD_BODIES_BUILD_DRAWS, PORT_DEAD_BODIES_BUILD_COMPARES));
+
+    /* This build's default and Shootable on by default, both Gameplay rows. */
     assert(kept >= 0 && portOptCategoryOf(kept) == PORTOPT_CAT_GAMEPLAY);
     assert(shootable >= 0 && portOptCategoryOf(shootable) == PORTOPT_CAT_GAMEPLAY);
-    assert(portJoyPortOptionGet("dead_bodies_kept", &value) && value == PORT_DEAD_BODIES_DEFAULT && value == 0);
+    assert(portJoyPortOptionGet("dead_bodies_kept", &value) && value == PORT_DEAD_BODIES_DEFAULT);
     assert(portJoyPortOptionGet("dead_bodies_shootable", &value) && value == PORT_DEAD_BODIES_SHOOTABLE_DEFAULT && value == 1);
-    assert(strcmp(portOptValueText(kept), "Original\n") == 0);
     assert(strcmp(portOptValueText(shootable), "ON\n") == 0);
 
     /* The row steps through the five levels by name and wraps. */
+    assert(portJoyPortSetOption("dead_bodies_kept", "0") && portDeadBodiesSetting() == PORT_DEAD_BODIES_ORIGINAL);
+    assert(strcmp(portOptValueText(kept), "Original\n") == 0);
     portOptStep(kept, 1);
     assert(portDeadBodiesSetting() == 1 && strcmp(portOptValueText(kept), "100\n") == 0);
     portOptStep(kept, 1);

@@ -20,6 +20,7 @@
 #include "port_ads_accuracy.h"
 #include "port_gun_kick.h"
 #include "port_tracers.h"
+#include "port_dead_bodies.h" /* FORK-114: its defaults in the fresh midas.ini */
 #include "port_lockstep.h"   /* LP64-006: lockstep keeps the render thread off */
 #ifdef GE_COMPARE
 #include "port_gfx_digest.h" /* LP64-006 Task 7: GE_GFXDIGEST, the picture digest */
@@ -2493,7 +2494,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "headshots_only=0\n");          /* PORT_HEADSHOTS_ONLY_DEFAULT (FORK-083) */
     fprintf(f, "headshots_only_melee=1\n");    /* PORT_HEADSHOTS_ONLY_MELEE_DEFAULT (FORK-083) */
     fprintf(f, "enemy_boxes=0\nenemy_xray=0\n"); /* PORT_WALLHACK_BOXES_DEFAULT, PORT_WALLHACK_XRAY_DEFAULT (FORK-110) */
-    fprintf(f, "dead_bodies_kept=0\ndead_bodies_shootable=1\n"); /* PORT_DEAD_BODIES_DEFAULT, PORT_DEAD_BODIES_SHOOTABLE_DEFAULT (FORK-114) */
+    fprintf(f, "dead_bodies_kept=%d\ndead_bodies_shootable=%d\n", PORT_DEAD_BODIES_DEFAULT, PORT_DEAD_BODIES_SHOOTABLE_DEFAULT); /* FORK-114 */
     fprintf(f, "objective_notifications=1\n");
     fprintf(f, "mission_hints=1\nmission_hints_shown=0\n");
     fprintf(f, "weapon_hud=1\n");

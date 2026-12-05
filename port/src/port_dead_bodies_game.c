@@ -75,7 +75,7 @@ static void setKeptBit(s32 slot, s32 on)
 
 void portDeadBodiesStageBegin(void)
 {
-    const s32 level = portDeadBodiesStageLevel(portDeadBodiesSetting(), getPlayerCount(),
+    const s32 level = portDeadBodiesStageLevel(portDeadBodiesAuditLevel(portDeadBodiesSetting()), getPlayerCount(),
         get_is_ramrom_flag() != 0, g_StageNum == LEVELID_TITLE);
     stageCount = portDeadBodiesCount(level);
     memset(slotState, 0, sizeof(slotState));

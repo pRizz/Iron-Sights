@@ -4,8 +4,8 @@
  * (chrlvTickDead) and frees it: its character slot, model slot and prop go
  * back to their pools, and scripts see that it no longer exists.
  *
- * Original keeps that: no body is kept. 100, 500, 1000 and 5000 keep that
- * many bodies in a solo mission. A body is kept at the tick Rare would have freed it, and at
+ * Original keeps that: no body is kept. 100 (the default), 500, 1000 and
+ * 5000 keep that many bodies in a solo mission. A body is kept at the tick Rare would have freed it, and at
  * that tick it becomes, to the game, a character that no longer exists:
  * - its number is cleared and chrFindByLiteralId passes over it, so a script
  *   that waits for it to be gone (Rare's clone rule, a respawn of a fixed
@@ -43,7 +43,27 @@
 
 #define PORT_DEAD_BODIES_ORIGINAL 0
 #define PORT_DEAD_BODIES_MAX 4
-#define PORT_DEAD_BODIES_DEFAULT PORT_DEAD_BODIES_ORIGINAL
+/* 100 by default in a build someone plays (the owner's choice, 2026-12-05).
+ * A build that draws nothing (no GE_VIDEO: the headless builds, which read no
+ * midas.ini) and the comparison build (GE_COMPARE) start at Original: the
+ * setting is drawn only, and their pool budgets, traces and digests were
+ * measured with Rare's pools. GE_DEAD_BODIES_LEVEL sets any build's level for
+ * an audit (port_dead_bodies_audit.h). */
+#define PORT_DEAD_BODIES_PLAYED_DEFAULT 1
+#define PORT_DEAD_BODIES_DEFAULT_FOR(video, compare) \
+    (((video) && !(compare)) ? PORT_DEAD_BODIES_PLAYED_DEFAULT : PORT_DEAD_BODIES_ORIGINAL)
+#ifdef GE_VIDEO
+#define PORT_DEAD_BODIES_BUILD_DRAWS 1
+#else
+#define PORT_DEAD_BODIES_BUILD_DRAWS 0
+#endif
+#ifdef GE_COMPARE
+#define PORT_DEAD_BODIES_BUILD_COMPARES 1
+#else
+#define PORT_DEAD_BODIES_BUILD_COMPARES 0
+#endif
+#define PORT_DEAD_BODIES_DEFAULT \
+    PORT_DEAD_BODIES_DEFAULT_FOR(PORT_DEAD_BODIES_BUILD_DRAWS, PORT_DEAD_BODIES_BUILD_COMPARES)
 #define PORT_DEAD_BODIES_SHOOTABLE_DEFAULT 1
 
 /* Kept bodies one shot marks at most (a shot holds 10 hits in all). */

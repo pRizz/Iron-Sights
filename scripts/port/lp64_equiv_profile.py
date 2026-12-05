@@ -1,7 +1,8 @@
 """The two settings profiles of lp64_equiv.py (LP64-006 Task 5): the midas.ini each case of a run
 with video gets in its folder. Only video builds read it.
 
-`default` is lp64_play_run.WINDOWED_INI, every setting at its code default. `all` also sets every
+`default` is lp64_play_run.WINDOWED_INI, every setting at the comparison build's code default
+(dead_bodies_kept at Original, as that build starts and as the file also says). `all` also sets every
 option key this fork adds (the keys of port/src/port_options.c that settings_upstream_keys.txt,
 the inherited baseline, lacks) to its value in ALL_ON, under the section port_options.c gives it.
 EXCLUDED names each fork key left out, with its reason; test_lp64_equiv.py fails when a fork key
@@ -19,7 +20,8 @@ EXCLUDED = {
     'texture_pack': 'no pack is in the containers, and packs are ROM-derived',
     'mode': 'the updater (FORK-095) is never in a comparison build, and it would call the network',
     'dead_bodies_kept': 'it grows the stage pools and keeps dead characters in them (FORK-114), so '
-                        'the sim streams and the pool budgets would no longer be those of the game',
+                        'the sim streams and the pool budgets would no longer be those of the game; '
+                        'WINDOWED_INI holds it at Original in both profiles',
 }
 
 # Toggles on (1), sliders away from their defaults, enums at their strongest choice, except two:

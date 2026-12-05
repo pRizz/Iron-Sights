@@ -41,6 +41,13 @@ static s32 killTicks(void)
     return cached > 0 ? cached : 0;
 }
 
+/* GE_DEAD_BODIES_LEVEL=N: the level a stage loads at, read at each load. */
+s32 portDeadBodiesAuditLevel(s32 setting)
+{
+    const char *env = getenv("GE_DEAD_BODIES_LEVEL");
+    return env != NULL ? atoi(env) : setting;
+}
+
 void portDeadBodiesAuditStage(s32 stageCount)
 {
     lastStatus = 0;

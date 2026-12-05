@@ -64,6 +64,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_DEAD_BODIES_KILL",
     "GE_DEAD_BODIES_KILL_SEEN",
     "GE_DEAD_BODIES_KILL_WITHIN",
+    "GE_DEAD_BODIES_LEVEL",
     "GE_DEAD_BODIES_LOG",
     "GE_DEAD_BODIES_STATE",
     "GE_DEBUGPOS",

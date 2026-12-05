@@ -2004,7 +2004,7 @@
     }
   ],
   "independent_pass_verified": true,
-  "inputs_sha256": "39994372f645a3d5b45f8082784f93161fe48205f1e4ba7cb046f70b132d9940",
+  "inputs_sha256": "86da524d3c20c348ee0f12458b3ad6ad461f891269004bcf6bb6c7dc5677c41d",
   "recipe": {
     "background": "#30343c",
     "fov": 90,

@@ -21,12 +21,18 @@
  * it, once, at tick L, to check that the kept bodies come back with the
  * world they belong to.
  *
+ * GE_DEAD_BODIES_LEVEL=N (0 to 4) is the level a stage loads at, in place of
+ * the setting: a headless build reads no midas.ini and starts at Original,
+ * as the comparison build does, so this is how a run of either keeps bodies.
+ * Multiplayer, demos and the title screen stay at Original.
+ *
  * Audits only: nothing is on unless its variable is set. */
 #ifndef PORT_DEAD_BODIES_AUDIT_H
 #define PORT_DEAD_BODIES_AUDIT_H
 
 #include <ultra64.h>
 
+s32 portDeadBodiesAuditLevel(s32 setting);
 void portDeadBodiesAuditStage(s32 stageCount);
 void portDeadBodiesAuditFrame(void);
 s32 portDeadBodiesAuditHidden(void);
