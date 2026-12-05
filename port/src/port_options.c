@@ -209,6 +209,10 @@ static const char *const sReinforcementsText[] = { "Original\n", "Relentless\n",
                                                    "Relentless 5x\n", "Relentless 10x\n" };
 /* Headshots Melee (FORK-083): headshots_only_melee 0 or 1 */
 static const char *const sHeadshotsMeleeText[] = { "Blocked\n", "Allowed\n" };
+/* Visual Dead Bodies Kept (FORK-114): dead_bodies_kept 0 to 4, the bodies a mission keeps
+ * (port_dead_bodies.h holds the counts beside these names) */
+static const s32 sDeadBodiesVals[] = { 0, 1, 2, 3, 4 };
+static const char *const sDeadBodiesText[] = { "Original\n", "100\n", "500\n", "1000\n", "5000 (unstable)\n" };
 static const s32 sWeaponStyleVals[] = { 0, 1 };
 static const char *const sWeaponStyleText[] = { "Text\n", "Icons\n" };
 static const s32 sHealthDisplayVals[] = { 0, 1 };
@@ -388,6 +392,8 @@ static const struct PortOpt sOpts[] = {
     TOGGLET("headshots_only_melee", "[display]", "Headshots Melee\n", PORTOPT_CAT_GAMEPLAY, sHeadshotsMeleeText), /* FORK-083 */
     TOGGLE("enemy_boxes",        "[display]", "Enemy Boxes\n",        PORTOPT_CAT_GAMEPLAY), /* FORK-110 */
     TOGGLE("enemy_xray",         "[display]", "Enemy X-Ray\n",        PORTOPT_CAT_GAMEPLAY), /* FORK-110 */
+    ENUMR ("dead_bodies_kept",   "[display]", "Visual Dead Bodies Kept\n", PORTOPT_CAT_GAMEPLAY, sDeadBodiesVals, sDeadBodiesText, NULL), /* FORK-114 */
+    TOGGLE("dead_bodies_shootable", "[display]", "Dead Bodies Shootable\n", PORTOPT_CAT_GAMEPLAY), /* FORK-114 */
     TOGGLE("objective_notifications", "[display]", "Objective Alerts\n", PORTOPT_CAT_GAMEPLAY),
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     TOGGLE("mission_hints", "[display]", "Mission Start Hints\n", PORTOPT_CAT_GAMEPLAY),

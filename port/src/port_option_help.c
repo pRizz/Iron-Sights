@@ -114,6 +114,8 @@ static const struct PortOptHelp sHelp[] = {
     { "headshots_only_melee", "With Headshots Only on: Allowed lets punches and knife slashes still hurt guards." },
     { "enemy_boxes",        "Boxes every enemy, even behind walls: green in sight, red hidden. Bottom edge is health." },
     { "enemy_xray",         "Shows enemies as red ghosts through whatever covers them, in rooms in view." },
+    { "dead_bodies_kept",   "Solo: this many dead guards stay where they fall; the oldest fades. Original keeps none. From the next mission." },
+    { "dead_bodies_shootable", "Kept bodies take your shots: impact sound, puffs and blood, no damage. Off: shots pass through." },
     { "debrief_hit_map",    "Solo debrief maps each bullet hit. Select the hit counts for figures and per-part stats." },
     { "pause_pillars",      "Black side bars ease in while paused." },
     { "hud_wide",           "Wide moves ammo and messages to the screen edges." },

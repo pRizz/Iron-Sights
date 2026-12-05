@@ -19,6 +19,7 @@
 #include "game/chrai.h"
 #include "port_reinforcements.h"
 #include "port_reinforcements_director.h"
+#include "port_dead_bodies.h"
 
 extern s32 get_is_ramrom_flag(void);
 extern PropRecord *getCurrentPlayerProp(void);
@@ -271,6 +272,7 @@ static s32 spotClear(struct coord3d *pos, s32 director)
     {
         ChrRecord *other = &g_ChrSlots[i];
         if (other->model == NULL || other->prop == NULL) continue;
+        if (portDeadBodiesSlotKept(i)) continue; /* FORK-114: a kept body would close its pad for the whole mission */
         if (portSpawnTooClose(other->prop->pos.f[0] - pos->f[0], other->prop->pos.f[1] - pos->f[1],
                 other->prop->pos.f[2] - pos->f[2], portSpawnClearanceFrom(director, chrIsDead(other)))) return FALSE;
     }

@@ -10,9 +10,14 @@
  *
  * The pool grows by room for every guard the heaviest level can add, so all
  * of them can be on screen at once; 24 a guard leaves room for a second gun
- * and for the level's own guards beyond Rare's 31. */
+ * and for the level's own guards beyond Rare's 31.
+ *
+ * Visual Dead Bodies Kept (FORK-114) draws up to 1000 kept bodies in a frame
+ * beside them, each with a list of its own. */
 #ifndef PORT_MODEL_HIT_POOL_H
 #define PORT_MODEL_HIT_POOL_H
+
+#include "port_dead_bodies_pools.h"
 
 #define PORT_MODEL_HIT_ENTRIES_STOCK 600
 #define PORT_MODEL_HIT_ENTRIES_PER_CHR 24
@@ -20,6 +25,7 @@
  * (portReinforcementRulesFor; test_reinforcements.c holds the two together) */
 #define PORT_MODEL_HIT_EXTRA_CHRS 240
 #define PORT_MODEL_HIT_ENTRIES \
-    (PORT_MODEL_HIT_ENTRIES_STOCK + PORT_MODEL_HIT_ENTRIES_PER_CHR * PORT_MODEL_HIT_EXTRA_CHRS)
+    (PORT_MODEL_HIT_ENTRIES_STOCK \
+        + PORT_MODEL_HIT_ENTRIES_PER_CHR * (PORT_MODEL_HIT_EXTRA_CHRS + PORT_DEAD_BODIES_DRAWN_MOST))
 
 #endif

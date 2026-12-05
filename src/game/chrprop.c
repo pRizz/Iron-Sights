@@ -110,7 +110,7 @@ WeaponObjRecord g_WeaponSlots[MAX_WEAPON_SLOTS];
 /**
  * Address 0x80072E70.
 */
-HatRecord g_HatSlots[MAX_HAT_SLOTS];
+HatRecord g_HatSlots[HAT_SLOTS_LEN];
 
 /**
  * Address 0x80073370.

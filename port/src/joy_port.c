@@ -98,6 +98,7 @@
 #include "port_explosive_rounds.h"
 #include "port_reinforcements.h"
 #include "port_headshots_only.h"
+#include "port_dead_bodies.h"
 #include "port_projectile_arc.h"
 #include "port_sprint_toggle.h"
 #include "port_sprint_feedback.h"
@@ -413,6 +414,7 @@ s32 portJoyPortSetOption(const char *key, const char *value)
     if (portExplosiveRoundsOptionSet(key, atoi(value))) return 1;
     if (portReinforcementsOptionSet(key, atoi(value))) return 1;
     if (portHeadshotsOnlyOptionSet(key, atoi(value))) return 1;
+    if (portDeadBodiesOptionSet(key, atoi(value))) return 1;
     if (portProjectileArcOptionSet(key, atoi(value))) return 1;
     if (portSprintFeedbackOptionSet(key, atoi(value))) return 1;
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
@@ -590,6 +592,7 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
     if (portExplosiveRoundsOptionGet(key, out)) return 1;
     if (portReinforcementsOptionGet(key, out)) return 1;
     if (portHeadshotsOnlyOptionGet(key, out)) return 1;
+    if (portDeadBodiesOptionGet(key, out)) return 1;
     if (portProjectileArcOptionGet(key, out)) return 1;
     if (portSprintFeedbackOptionGet(key, out)) return 1;
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
@@ -653,6 +656,7 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
     if (portExplosiveRoundsOptionSet(key, v)) return 1;
     if (portReinforcementsOptionSet(key, v)) return 1;
     if (portHeadshotsOnlyOptionSet(key, v)) return 1;
+    if (portDeadBodiesOptionSet(key, v)) return 1;
     if (portProjectileArcOptionSet(key, v)) return 1;
     if (portSprintFeedbackOptionSet(key, v)) return 1;
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)

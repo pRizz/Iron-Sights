@@ -18,6 +18,8 @@ EXCLUDED = {
     'crash_reporting': 'it would call the network',
     'texture_pack': 'no pack is in the containers, and packs are ROM-derived',
     'mode': 'the updater (FORK-095) is never in a comparison build, and it would call the network',
+    'dead_bodies_kept': 'it grows the stage pools and keeps dead characters in them (FORK-114), so '
+                        'the sim streams and the pool budgets would no longer be those of the game',
 }
 
 # Toggles on (1), sliders away from their defaults, enums at their strongest choice, except two:
@@ -28,6 +30,8 @@ ALL_ON = {
     # down sights, which none does.
     'ads_aim_assist': 4,
     'ads_crosshair': 1, 'ads_recoil': 50, 'ads_spread': 50, 'aim_mode': 1, 'allow_noclip': 1,
+    # does nothing while dead_bodies_kept is left out (EXCLUDED)
+    'dead_bodies_shootable': 1,
     'enemy_boxes': 1, 'enemy_xray': 1,
     # Unlimited (0) is Ammo Capacity's strongest choice; Number Format's period (2) groups unlike
     # the C locale's System default, so the counters' text differs from the default profile's.

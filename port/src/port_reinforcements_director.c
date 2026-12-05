@@ -3,7 +3,9 @@
  * GE_REINFORCEMENTS_LOG=1 logs each guard it sends (pad, spot, route steps,
  * distance from Bond and the outfit it copied), each search that finds no
  * pad with the reasons, and a status line every 5 seconds.
- * GE_REINFORCEMENTS_FORCE=1 sends without Bond being noticed. */
+ * GE_REINFORCEMENTS_FORCE=1 sends without Bond being noticed, and
+ * GE_REINFORCEMENTS_EVERY=N (audits) sends one every N ticks at any level
+ * that sends at all. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -349,11 +351,26 @@ static s32 forced(void)
     return cached;
 }
 
+/* GE_REINFORCEMENTS_EVERY=N (audits): the level's own interval gives way to N
+ * ticks, so a soak that needs thousands of guards (Visual Dead Bodies Kept,
+ * FORK-114) gets them in minutes. */
+static s32 forcedTicks(void)
+{
+    static s32 cached = -1;
+    if (cached < 0)
+    {
+        const char *env = getenv("GE_REINFORCEMENTS_EVERY");
+        cached = env != NULL && atoi(env) > 0 ? atoi(env) : 0;
+    }
+    return cached;
+}
+
 void portReinforcementsDirectorTick(void)
 {
-    const PortReinforcementRules rules = portReinforcementsStageRules();
+    PortReinforcementRules rules = portReinforcementsStageRules();
     PropRecord *bond;
     s32 living;
+    if (rules.directorTicks > 0 && forcedTicks() > 0) rules.directorTicks = forcedTicks();
     if (rules.directorTicks <= 0 || g_ChrSlots == NULL || g_CurrentPlayer == NULL || g_CurrentPlayer->bonddead) return;
     bond = getCurrentPlayerProp();
     if (bond == NULL) return;
@@ -361,7 +378,7 @@ void portReinforcementsDirectorTick(void)
     if (logEnabled()) logStatus(&rules, living);
     if (!portDirectorDue(&rules, portDirectorActive(lastNoticed, g_GlobalTimer), living, lastSpawn,
             g_GlobalTimer, chrGetNumFree())) return;
-    if (lastTry >= 0 && g_GlobalTimer - lastTry < PORT_DIRECTOR_TRY_TICKS) return;
+    if (lastTry >= 0 && g_GlobalTimer - lastTry < (forcedTicks() > 0 ? forcedTicks() : PORT_DIRECTOR_TRY_TICKS)) return;
     lastTry = g_GlobalTimer;
     sendGuard(&bond->pos);
 }

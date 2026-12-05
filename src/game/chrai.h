@@ -167,17 +167,40 @@ Rotate Image:
 #define HUNDRED_PERCENT_CHANCE 0xFFFF
 
 #define SFX_RELATED_LEN 8
+#ifdef TARGET_N64
 #define MAX_PROPS 600
+#else
+/* Visual Dead Bodies Kept (FORK-114): the prop pool, the run-time hat slots
+ * and the on-screen list are sized for its largest level. A stage uses only
+ * its own share: portDeadBodiesStageProps() props are threaded onto the free
+ * list (initobjects.c) and portDeadBodiesHatSlots() hat slots are searched,
+ * which are Rare's 600 and 10 at Original. port_dead_bodies_game.c asserts
+ * these against port_dead_bodies_pools.h. */
+#include "port_dead_bodies_pools.h"
+#define MAX_PROPS (PORT_PROPS_STOCK + PORT_DEAD_BODIES_MOST_PROPS)
+#endif
 #define PTR_LIST_OBJECT_LOOKUP_INDICES_LEN 512
 #define BSS_8007161C_LEN 256
 #define BSS_8007161C_DATA_LEN 16
 #define MAX_WEAPON_SLOTS 30
+#ifdef TARGET_N64
 #define MAX_HAT_SLOTS 10
+#define HAT_SLOTS_LEN MAX_HAT_SLOTS
+#else
+#define MAX_HAT_SLOTS portDeadBodiesHatSlots()   /* FORK-114: this stage's */
+#define HAT_SLOTS_LEN (PORT_HAT_SLOTS_STOCK + PORT_DEAD_BODIES_MOST_SLOTS)
+#endif
 #define MAX_AMMO_CRATES 20
 #define PROJECTILES_ARR_MAX 20
 #define PROXIMITYARRMAX 30 /*canonical name for max mines*/
 #define EMBEDMENT_ARR_MAX 40
+#ifdef TARGET_N64
 #define ONSCREEN_PROP_LIST_LEN 500
+#else
+/* FORK-114: every prop and the list's NULL end. Rare's 500 was already less
+ * than the 600 props that chraiUpdateOnscreenPropCount may write. */
+#define ONSCREEN_PROP_LIST_LEN (MAX_PROPS + 1)
+#endif
 
 
 

@@ -97,6 +97,15 @@ void sub_GAME_7F09B820(void)
     dword_CODE_bss_8007A0D8 *= 2;
     dword_CODE_bss_8007A0DC *= 2;
 
+#ifndef TARGET_N64
+    { /* Visual Dead Bodies Kept (FORK-114): room in the stain store (type 0xCCCC) for kept bodies' blood */
+        extern s32 portDeadBodiesBloodVertices(void);
+        extern s32 portDeadBodiesBloodBatches(void);
+        dword_CODE_bss_8007A0D0 += portDeadBodiesBloodVertices();
+        dword_CODE_bss_8007A0D4 += portDeadBodiesBloodBatches();
+    }
+#endif
+
     tmp = sizeof(struct unk_09B7A0_struct_parent);
     dword_CODE_bss_8007A0E8 = mempAllocBytesInBank(dword_CODE_bss_8007A0D4 * tmp, MEMPOOL_STAGE);
     dword_CODE_bss_8007A0E0 = mempAllocBytesInBank(dword_CODE_bss_8007A0D0 * 0x10, MEMPOOL_STAGE);
@@ -275,6 +284,28 @@ void sub_GAME_7F09BBBC(void)
 }
 
 
+#ifndef TARGET_N64
+/* Visual Dead Bodies Kept (FORK-114): when the stain store (type 0xCCCC) is
+ * full, the oldest kept body's blood makes room and the request is tried
+ * again. Rare's function below is compiled under the other name, unedited. */
+static Vertex *vtxstoreAllocateOnce(s32 arg0, s32 type, void *arg2, s32 arg3);
+
+Vertex *vtxstore_allocate(s32 arg0, s32 type, void *arg2, s32 arg3)
+{
+    extern s32 portDeadBodiesBloodMakeRoom(void);
+    Vertex *vertices = vtxstoreAllocateOnce(arg0, type, arg2, arg3);
+
+    while (vertices == NULL && type == 0xCCCC && portDeadBodiesBloodMakeRoom())
+    {
+        vertices = vtxstoreAllocateOnce(arg0, type, arg2, arg3);
+    }
+
+    return vertices;
+}
+
+#define vtxstore_allocate vtxstoreAllocateOnce
+#endif
+
 /*
 * Address: 7F09BE4C
 * PD name: vtxstore_allocate
@@ -378,6 +409,9 @@ Vertex *vtxstore_allocate(s32 arg0, s32 type, void *arg2, s32 arg3)
     }
     return 0;
 }
+#ifndef TARGET_N64
+#undef vtxstore_allocate
+#endif
 
 
 /*

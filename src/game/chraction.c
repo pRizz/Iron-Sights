@@ -39,6 +39,7 @@
 #include "port_tracers.h"
 #include "port_explosive_rounds.h"
 #include "port_reinforcements.h"
+#include "port_dead_bodies.h"
 #include "port_headshots_only.h"
 #endif
 
@@ -5483,6 +5484,11 @@ void chrlvTickSurrender(ChrRecord *self)
 */
 void chrlvTickDead(ChrRecord *self)
 {
+#ifndef TARGET_N64
+    /* Visual Dead Bodies Kept (FORK-114): the body waits out the fade's time
+     * without fading, then stays */
+    if (portDeadBodiesTickDead(self)) return;
+#endif
     if (self->act_init.padding[0] >= 0)
     {
         self->act_init.padding[0] += g_ClockTimer;
@@ -5541,6 +5547,9 @@ void chrlvIterateGuardSeeShotDie(ChrRecord *self, s32 flag)
     {
         guard = &g_ChrSlots[i];
 
+#ifndef TARGET_N64
+        if (portDeadBodiesSlotKept(i)) continue; /* FORK-114: not one of the four characters told of this */
+#endif
         if (guard->model != NULL)
         {
             guard_prop = guard->prop;
@@ -5642,6 +5651,9 @@ void chrlvTickDie(ChrRecord *self)
             return;
         }
 
+#ifndef TARGET_N64
+        portDeadBodiesDied(self); /* FORK-114: only a body that died may be kept, never a scripted fade */
+#endif
         chrlvActorFadeAway(self);
     }
 

@@ -68,6 +68,7 @@ static const char *const sResetIsFeedback[] = {
 };
 static const char *const sResetIsEnemies[] = {
     "reinforcements", "headshots_only", "headshots_only_melee", "enemy_boxes", "enemy_xray",
+    "dead_bodies_kept", "dead_bodies_shootable",
 };
 static const char *const sResetIsHud[] = {
     "always_crosshair_size", "ads_crosshair", "projectile_arc", "arc_crosshair", "sprint_indicator",

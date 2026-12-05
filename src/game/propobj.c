@@ -68,6 +68,7 @@
 #include "port_projectile_arc.h" /* Projectile Arc (FORK-069) */
 #include "port_hostptr.h"  /* PORT_WORD_IS_HOST (LP64-003) */
 #include "port_gfxwords.h" /* GFX_W1_DATA (LP64-003) */
+#include "port_dead_bodies.h" /* Visual Dead Bodies Kept (FORK-114) */
 extern s32 g_PortFadeDbg;  /* the fade diagnostic (cl_fadedbg), defined beside posIsOnScreen */
 static void portFadeNote(PropRecord *prop, s32 state, s32 alpha, f32 foga);
 #endif
@@ -12597,6 +12598,9 @@ void check_guard_detonate_proxmine(void)
     for (i = 0; i < numslots; i++)
     {
         guard = &g_ChrSlots[i];
+#ifndef TARGET_N64
+        if (portDeadBodiesSlotKept(i)) continue; /* FORK-114: a kept body sets off no mine */
+#endif
         if ((guard->model != NULL) && (guard->hidden & CHRHIDDEN_BACKGROUND_AI))
         {
             coord3d pos;

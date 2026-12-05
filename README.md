@@ -102,6 +102,7 @@ Successful `main` builds deploy automatically to GitHub Pages. See [compatibilit
 - **Suspend points:** four manual slots, quicksave/quickload, and undo-load for solo missions (Windows and the i686 Linux and Steam Deck builds; 64-bit builds have none).
 - **Reinforcements (Original by default):** each mission's difficulty page sets how many extra guards come after you: **Original**, **Relentless**, or **Relentless 2x**, **5x** or **10x**, through clones of guards who hear you and fresh guards sent from out of sight once you are spotted. See [Reinforcements](#reinforcements).
 - **Headshots Only (off by default):** a second row on each mission's difficulty page makes only your head hits hurt guards. Runs completed this way get their own best-times column. See [Headshots Only](#headshots-only).
+- **Visual Dead Bodies Kept (Original by default):** **Gameplay > Iron Sights > Enemies** keeps dead guards where they fall instead of fading them out: **100**, **500**, **1000** or **5000 (unstable)** of them, with **Dead Bodies Shootable** (on by default) for whether they take your shots. See [Dead bodies](#dead-bodies).
 
 See [Playing](#playing) below for controls and settings.
 
@@ -368,6 +369,29 @@ They mark armed enemies, and in multiplayer every other player.
 - **Enemy X-Ray** shows enemies as red ghosts through whatever covers them: a
   crate, a pillar, a low wall, a door frame. It works for enemies in the rooms
   the game is drawing; Enemy Boxes marks the ones farther off.
+
+### Dead bodies
+
+The original game fades a dead guard out a second and a half after they fall.
+**Gameplay > Iron Sights > Enemies > Visual Dead Bodies Kept** leaves them
+where they fell in solo missions:
+
+- **Original**, the default, keeps none: every body fades as before.
+  **100**, **500**, **1000** and **5000 (unstable)** keep that many bodies;
+  when a mission has its count, the oldest body fades to make room for the
+  next.
+- A kept body is only drawn. To the game the guard is gone, as in the
+  original, so missions, scripts and reinforcements run as they always do,
+  and you walk through bodies.
+- Every body in view is drawn in full, so a large pile in view costs frame
+  rate. At most 1,000 are drawn at once, the nearest first.
+- **Dead Bodies Shootable** (on by default) lets kept bodies take your
+  shots: the impact sound, the puffs and a blood stain, with no damage and no
+  hit marker. A bullet goes on through them, so a pile of bodies is never
+  cover for a living guard. Off, shots pass through as if nothing were there.
+
+The setting is read when a mission starts, so a change applies from the next
+mission. Multiplayer and demos keep the original fade.
 
 ### Mission records
 

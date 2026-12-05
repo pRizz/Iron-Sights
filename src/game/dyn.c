@@ -13,6 +13,7 @@
 #include "port_lp64.h" /* LP64-004: portLp64PoolFatal; LP64-005: portLp64PoolUse */
 #include "port_lp64_budget.h" /* LP64-006 Task 11: portLp64StageBudget */
 #include "port_poison.h"
+#include "port_dead_bodies.h"
 #endif
 
 /**
@@ -83,6 +84,15 @@ void dynInitMemory(void) {
             (u32)g_VtxSizesByPlayerCount[getPlayerCount() - 1]);
     }
 #endif
+#endif
+
+#ifndef TARGET_N64
+    /* Visual Dead Bodies Kept (FORK-114): this is the first of the stage's
+     * pools to be sized, so the stage's level is read here. Each buffer gets
+     * room for the kept bodies drawn in one frame; nothing at Original. */
+    portDeadBodiesStageBegin();
+    g_GfxSizesByPlayerCount[getPlayerCount() - 1] += portDeadBodiesGfxBytes() * (s32) (sizeof(Gfx) / 8);
+    g_VtxSizesByPlayerCount[getPlayerCount() - 1] += portDeadBodiesVtxBytes();
 #endif
 
     g_GfxBuffers[0] = mempAllocBytesInBank(g_GfxSizesByPlayerCount[getPlayerCount() - 1] * 2, MEMPOOL_STAGE);

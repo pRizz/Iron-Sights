@@ -1225,6 +1225,7 @@ Gfx* lvlRender(Gfx* DL)
             { extern void portAimAssistScan(void); portAimAssistScan(); } /* FORK-109: this player's ADS Aim Assist target, beside Auto-Aim's */
             { extern void portWallhackScan(void); portWallhackScan(); } /* FORK-110: this player's Enemy Boxes, and a fresh X-ray list */
             { extern void portReinforcementsDirectorTick(void); portReinforcementsDirectorTick(); } /* FORK-081: rooms drawn this frame are fresh here */
+            { extern void portDeadBodiesFrame(void); portDeadBodiesFrame(); } /* FORK-114: the kept bodies the next frame may draw */
 #endif
 
             if (bond_pressed_reload_activate() && bond_interact_object())

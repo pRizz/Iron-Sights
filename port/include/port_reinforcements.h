@@ -44,6 +44,7 @@
 
 #include <ultra64.h>
 #include <bondconstants.h>
+#include "port_dead_bodies_pools.h"
 
 #define PORT_REINFORCEMENTS_ORIGINAL 0
 #define PORT_REINFORCEMENTS_RETIRED_MORE 1   /* reads as Relentless; old records only */
@@ -64,8 +65,12 @@
 #define PORT_REINFORCEMENTS_BASE_DIRECTOR_CAP 8
 #define PORT_REINFORCEMENTS_BASE_DIRECTOR_TICKS (10 * PORT_REINFORCEMENTS_TICKS)
 /* Side-table size; a slot past it is never a reinforcement source. 10x adds
- * 240 slots to the level's placed guards and Rare's 10. */
-#define PORT_REINFORCEMENTS_MAX_SLOTS 512
+ * 240 slots to the level's placed guards and Rare's 10: 512 holds those.
+ * Visual Dead Bodies Kept (FORK-114) adds a slot for each body it keeps, and
+ * a spawn takes the lowest free slot, so with bodies lying in the low ones
+ * the living guards are in the high ones; the tables cover them all. */
+#define PORT_REINFORCEMENTS_OWN_SLOTS 512
+#define PORT_REINFORCEMENTS_MAX_SLOTS (PORT_REINFORCEMENTS_OWN_SLOTS + PORT_DEAD_BODIES_MOST_SLOTS)
 
 typedef struct PortReinforcementRules
 {

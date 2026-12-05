@@ -215,6 +215,8 @@ static const struct PortWatchRowDef sIsEnemies[] = {
     { PWROW_OPT,       "headshots_only_melee", NULL, 0, 0 },
     { PWROW_OPT,       "enemy_boxes",      NULL, 0, 0 },   /* FORK-110 */
     { PWROW_OPT,       "enemy_xray",       NULL, 0, 0 },   /* FORK-110 */
+    { PWROW_OPT,       "dead_bodies_kept", NULL, 0, 0 },   /* FORK-114 */
+    { PWROW_OPT,       "dead_bodies_shootable", NULL, 0, 0 },   /* FORK-114 */
     PWROW_RESET(PORT_RESET_IS_ENEMIES),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };

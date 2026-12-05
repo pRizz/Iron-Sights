@@ -324,6 +324,23 @@ padN_stickmode.
                       |            | covers them. Only those in rooms the
                       |            | game is drawing; enemy_boxes marks the
                       |            | rest. Drawn only. Iron Sights > Enemies.
+  dead_bodies_kept    | 0          | Visual Dead Bodies Kept: 0 = Original
+                      |            | (none kept: a dead guard fades after
+                      |            | 1.5 s). 1, 2, 3, 4 = 100, 500, 1000, 5000
+                      |            | (unstable): that many bodies stay where
+                      |            | they fell, the oldest fading when the
+                      |            | count is full. The game treats a kept
+                      |            | body as gone; it is only drawn, at most
+                      |            | 1000 in a frame (the nearest in view).
+                      |            | The stage's pools grow to hold them.
+                      |            | Solo missions only; read at mission
+                      |            | start. Iron Sights > Enemies.
+  dead_bodies_shootable | 1        | With dead_bodies_kept on: 1 = a kept body
+                      |            | takes your shots as a falling one does
+                      |            | (impact sound, puffs, blood, a hat
+                      |            | knocked off; no damage, no hit marker)
+                      |            | and never stops the bullet; 0 = shots
+                      |            | pass through. Iron Sights > Enemies.
   objective_notifications | 1     | Named objective status alerts; 0 = original
                       |            | Scripted top messages that only repeat
                       |            | an alert's result give way to it.

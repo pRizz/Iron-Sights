@@ -83,7 +83,7 @@ static void testReinforcementsStage(void)
     assert(x10.clonesPerGuard == 3 && x10.cooldownTicks == 4 * 60 && x10.afterSeen);
     assert(portReinforcementsExtraAnimModels(x10.extraChrs) == 240 && portReinforcementsExtraModels(x10.extraChrs) == 480);
     /* The side tables hold 10x's slots beside a level of 250 placed guards. */
-    assert(250 + PORT_REINFORCEMENTS_UPSTREAM_SPARE_CHRS + x10.extraChrs <= PORT_REINFORCEMENTS_MAX_SLOTS);
+    assert(250 + PORT_REINFORCEMENTS_UPSTREAM_SPARE_CHRS + x10.extraChrs <= PORT_REINFORCEMENTS_OWN_SLOTS); /* FORK-114 adds its bodies' slots to these */
 
     /* The retired More plays as Relentless. */
     assert(retired.extraChrs == relentless.extraChrs && retired.directorCap == relentless.directorCap

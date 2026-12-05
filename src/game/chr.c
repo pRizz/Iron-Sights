@@ -33,6 +33,7 @@
 #include <stdio.h> /* GE_INTRODBG diag in chrRenderProp */
 #include "port_hitmap.h"
 #include "port_reinforcements.h"
+#include "port_dead_bodies.h"
 extern void sysFatalError(const char *format, ...);
 #endif
 #include "propobj.h"
@@ -1872,6 +1873,7 @@ void chrpropCleanupForRemoval(PropRecord *prop)
 
 #ifndef TARGET_N64
     portReinforcementsChrFreed(chr); /* Reinforcements (FORK-081) */
+    portDeadBodiesChrFreed(chr);     /* Visual Dead Bodies Kept (FORK-114) */
 #endif
     chr->model = NULL;
     chr->chrnum = -1;
@@ -2436,6 +2438,25 @@ s32 chrTick(PropRecord *prop)
     tickamount = portAnimTicks();
 #else
     tickamount = g_ClockTimer;
+#endif
+
+#ifndef TARGET_N64
+    { /* Visual Dead Bodies Kept (FORK-114): a kept body has no action, AI or
+       * animation left to tick. It is only tested for view and drawn as it
+       * lies; a released one fades here and is freed. */
+        const s32 kept = portDeadBodiesTick(prop, &headSwitchVisible);
+
+        if (kept == 2)
+        {
+            chrpropCleanupForRemoval(prop);
+            return TICKOP_FREE;
+        }
+
+        if (kept == 1)
+        {
+            goto after_position_update;
+        }
+    }
 #endif
 
     if ((!(chr->chrflags & CHRFLAG_HIDDEN)) || (chr->chrflags & CHRFLAG_00040000))
@@ -3539,7 +3560,12 @@ void chrTestHit(PropRecord *prop, ShotData *shotdata)
 
     chr = prop->chr;
 
+#ifndef TARGET_N64
+    /* Dead Bodies Shootable (FORK-114): a kept body takes the shot */
+    if (chr->actiontype == ACT_DEAD && !portDeadBodiesTakesShot(chr, shotdata))
+#else
     if (chr->actiontype == ACT_DEAD)
+#endif
     {
         return;
     }
@@ -3630,7 +3656,12 @@ void chrTestHit(PropRecord *prop, ShotData *shotdata)
 
         if (dist < shotdata->maxdist)
         {
+#ifndef TARGET_N64
+            /* FORK-114: a kept body (the only ACT_DEAD one to get here) is marked but does not stop the bullet */
+            chrpropAddBulletHit(shotdata, prop, dist, hitpart, hitnode, &hitthing, mtxindex, dlnode, hitmodel, portDeadBodiesShotStops(chr), FALSE);
+#else
             chrpropAddBulletHit(shotdata, prop, dist, hitpart, hitnode, &hitthing, mtxindex, dlnode, hitmodel, TRUE, FALSE);
+#endif
         }
     }
 
@@ -3979,6 +4010,13 @@ void chrCheckGuardsHeardSound(f32 noise)
 ChrRecord* chrFindByLiteralId(s32 index)
 {
     s32 i;
+
+#ifndef TARGET_N64
+    if (portDeadBodiesStageCount() > 0)
+    {
+        return portDeadBodiesFindLiteral(index); /* FORK-114: the same search, passing over kept bodies */
+    }
+#endif
 
     for (i=0; i<g_NumChrSlots; i++)
     {
