@@ -26,6 +26,7 @@
 #include "port_download_page.h"   /* FORK-052, FORK-053 */
 #include "port_state.h"           /* FORK-014: PORT_STATE_AVAILABLE */
 #include "port_settings_reset.h"  /* FORK-103 */
+#include "port_whats_new.h"       /* FORK-117 */
 #ifdef GE_UPDATER
 #include "port_update_ui.h"       /* FORK-095 */
 #endif
@@ -295,6 +296,7 @@ static const struct PortWatchRowDef sIsSystem[] = {
     { PWROW_OPT,       "crash_reporting",  NULL, 0, 0 },
 #endif
     { PWROW_OPT,       "show_debug_pos",   NULL, 0, 0 }, /* FORK-084 */
+    { PWROW_SUBSCREEN, NULL, "What's New\n", PORTWATCH_IS_WHATSNEW, 0 },   /* FORK-117 */
     PWROW_RESET(PORT_RESET_IS_SYSTEM),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
@@ -367,6 +369,23 @@ static const struct PortWatchRowDef sIsUpdates[] = {
     { PWROW_BACK,   NULL, "Back\n", 0, 0 },
 };
 #endif
+/* WHAT'S NEW (FORK-117): a screen of port_whats_new.c's lines, and a button
+ * that turns to the next screen */
+#define PWHINT_WHATSNEW 5000
+#define PWACT_WHATSNEW 116
+static const struct PortWatchRowDef sIsWhatsNew[] = {
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 0, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 1, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 2, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 3, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 4, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 5, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 6, 0 },
+    { PWROW_ACTION, NULL, NULL, PWACT_WHATSNEW, 0 },
+    { PWROW_BACK,   NULL, "Back\n", 0, 0 },
+};
+_Static_assert(sizeof(sIsWhatsNew) / sizeof(sIsWhatsNew[0]) == PORT_WHATS_NEW_WATCH_ROWS + 2,
+               "the What's New page has a hint row for each line of a screen");
 /* RESET SETTINGS (FORK-103): the folder's page, section by section */
 static const struct PortWatchRowDef sIsReset[] = {
     PWROW_RESET(PORT_RESET_ALL),
@@ -1033,6 +1052,7 @@ static const struct PortWatchPageDef {
     [PORTWATCH_IS_UPDATES]  = PWPAGE(sIsUpdates),   /* FORK-095 */
 #endif
     [PORTWATCH_IS_RESET]    = PWPAGE(sIsReset),     /* FORK-103 */
+    [PORTWATCH_IS_WHATSNEW] = PWPAGE(sIsWhatsNew),  /* FORK-117 */
     /* PORTWATCH_CONTROLLER, _MORE and _BINDS are dynamic (dynBuild): { NULL, 0 } */
     /* PORTWATCH_CTLGENERAL too (the raphnet's gadget switch) */
 #undef PWPAGE
@@ -1294,6 +1314,14 @@ static const char *rowLabelShared(s32 page, s32 row)
     {
         return d->label;
     }
+    if (d->kind == PWROW_HINT && d->arg >= PWHINT_WHATSNEW)
+    {   /* FORK-117 */
+        return portWhatsNewWatchLine(d->arg - PWHINT_WHATSNEW);
+    }
+    if (d->kind == PWROW_ACTION && d->arg == PWACT_WHATSNEW)
+    {
+        return portWhatsNewWatchActionLabel();
+    }
     if (d->kind == PWROW_HINT && d->arg >= PWHINT_FONTS)
     {
         s32 n;
@@ -1390,6 +1418,17 @@ void portWatchPageEntered(s32 page)
     s32 i;
 
     sDlRemoveArmed = 0;   /* FORK-052: a page change disarms Remove */
+    {   /* FORK-117: What's New starts at its first screen, and showing it is
+         * what makes its lines no longer news */
+        static s32 sLastEntered = -1;
+
+        if (page == PORTWATCH_IS_WHATSNEW && sLastEntered != page)
+        {
+            portWhatsNewWatchRewind();
+            portWhatsNewOpened();
+        }
+        sLastEntered = page;
+    }
     if (page != sSetResetPage)
     {
         sSetResetStep = 0;    /* FORK-103: and a reset armed on another page (the
@@ -1458,6 +1497,12 @@ s32 portWatchRowSubdued(s32 page, s32 row)
     const struct PortWatchRowDef *d = rowDef(page, row);
     s32 n;
 
+    if (d != NULL && d->kind == PWROW_HINT && d->arg >= PWHINT_WHATSNEW)
+    {   /* FORK-117: a change's rows are dimmer than the headings and dates */
+        const char *line = portWhatsNewWatchLine(d->arg - PWHINT_WHATSNEW);
+
+        return line[0] == '-' || line[0] == ' ';
+    }
     return d != NULL && d->kind == PWROW_HINT && d->arg >= PWHINT_FONTS
         && hintPage(d->arg, &n)->info_line(n + 1) != NULL;
 }
@@ -1485,6 +1530,7 @@ s32 portWatchParentPage(s32 page)
         case PORTWATCH_IS_CUSTOMTEX:
         case PORTWATCH_IS_UPDATES:
         case PORTWATCH_IS_RESET:   /* FORK-103 */
+        case PORTWATCH_IS_WHATSNEW:   /* FORK-117 */
             return PORTWATCH_IS_SYSTEM;
         case PORTWATCH_VIDEO:
         case PORTWATCH_AUDIO:
@@ -2199,6 +2245,11 @@ s32 portWatchRowAction(s32 page, s32 row)
     if (d->arg >= PWACT_RESET && d->arg < PWACT_RESET + PORT_RESET_COUNT) {
         sDlRemoveArmed = 0;
         resetRowPress(page, row, d->arg - PWACT_RESET);   /* FORK-103 */
+        return 1;
+    }
+    if (d->arg == PWACT_WHATSNEW) {   /* FORK-117: the next screen of lines */
+        sDlRemoveArmed = 0;
+        portWhatsNewWatchAction();
         return 1;
     }
     if (d->arg == 101) {

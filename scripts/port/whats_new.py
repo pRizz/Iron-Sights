@@ -12,11 +12,15 @@ merge (.gitattributes) can join two branches' additions.
     python scripts/port/whats_new.py tidy             join repeated dates after a merge
     python scripts/port/whats_new.py commit-msg FILE  the commit-msg hook
     python scripts/port/whats_new.py since REF        the bullets added since a commit
+    python scripts/port/whats_new.py embed OUT        the list as C, for the game
 
 The commit-msg hook refuses a commit that stages a change under PLAYER_PATHS
 without a new bullet, unless its message has the line `Changelog: none`.
 `since` prints, as Markdown for CI's release notes, the bullets the file has
 now and did not have at REF; where REF has no file, those dated after REF.
+`embed` writes the list the game compiles in for its What's New page
+(FORK-117, port/src/port_whats_new.c); the build runs it with the build stamp.
+A bullet is plain ASCII, because the game draws it with its own fonts.
 """
 import datetime
 import re
@@ -68,6 +72,8 @@ def bullet_errors(bullet, known_ids):
         unknown = [ref for ref in FORK_ID.findall(refs.group(1)) if ref not in known_ids]
         if unknown:
             errors.append(f'names {", ".join(unknown)}, which {INVENTORY} does not')
+    if not all(' ' <= char <= '~' for char in bullet):
+        errors.append('has a character outside plain ASCII, which the game cannot draw')
     if len(bullet) > MAX_BULLET:
         errors.append(f'is {len(bullet)} characters, above {MAX_BULLET}')
     return errors
@@ -147,6 +153,21 @@ def notes(fresh):
     return '\n'.join(lines).rstrip('\n') + '\n'
 
 
+def c_string(text):
+    """text as a C string literal; ASCII only, with no trigraph left in it."""
+    return '"' + text.replace('\\', '\\\\').replace('"', '\\"').replace('??', '?\\?') + '"'
+
+
+def embed(text):
+    """The game's copy of the list: a macro call a date and a bullet, newest
+    first, each bullet without its bracketed inventory entries."""
+    lines = ['/* Generated from WHATS_NEW.md by scripts/port/whats_new.py embed. Do not edit. */']
+    for date, bullets in parse(text)[1]:
+        lines.append(f'PORT_WHATS_NEW_DATE({c_string(date)})')
+        lines += [f'PORT_WHATS_NEW_LINE({c_string(REFS.sub("", bullet).rstrip())})' for bullet in bullets]
+    return '\n'.join(lines) + '\n'
+
+
 def needs_entry(staged, added_bullets, message):
     """Whether a commit of these staged paths lacks its changelog line."""
     if not any(path.startswith(PLAYER_PATHS) for path in staged):
@@ -205,6 +226,12 @@ def main(argv):
         except subprocess.CalledProcessError:
             print(f'whats_new: {argv[1]} is not a commit this checkout has', file=sys.stderr)
             return 1
+        return 0
+    if command == 'embed' and len(argv) == 2:
+        out, data = Path(argv[1]), embed(read()).encode('utf-8')
+        if not out.is_file() or out.read_bytes() != data:   # an unchanged list rebuilds nothing
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_bytes(data)
         return 0
     if command == 'check' and len(argv) <= 1:
         errors = check(read(), known_ids(), today)

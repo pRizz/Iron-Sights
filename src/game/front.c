@@ -13,6 +13,8 @@
 #include "port_hd_download.h"      /* FORK-053 */
 #include "port_download_page.h"    /* FORK-052, FORK-053 */
 #include "port_settings_reset.h"   /* FORK-103 */
+#include "port_whats_new.h"        /* FORK-117 */
+#include "port_whats_new_ui.h"
 #ifdef GE_UPDATER
 #include "port_update_ui.h"         /* FORK-095 */
 #endif
@@ -543,6 +545,8 @@ static s32 portDlgTick(void);
 static s32 portDlgSaidYes(void);
 static Gfx *portDlgDraw(Gfx *DL);
 static s32 port_filesel_options_selected = FALSE; /* OPTIONS clicked: menu change at the end of the tick */
+static s32 port_filesel_whatsnew_selected = FALSE; /* FORK-117: the What's New notice clicked, likewise */
+static void portFileSelectOpenWhatsNew(void);
 /* The Erase prompt's two answers as last drawn (x0 y0 x1 y1, indexed like
  * folder_selected_for_deletion_choice: 0 confirm, 1 cancel), so a pointer
  * press can pick one; valid only once drawn for the folder being asked about. */
@@ -2633,6 +2637,7 @@ void init_menu05_fileselect(void)
     folder_selected_for_deletion_choice = FOLDER2;
 #ifndef TARGET_N64
     port_filesel_options_selected = FALSE;
+    port_filesel_whatsnew_selected = FALSE;
     portDlgClose(); /* an Exit Game box left up by the idle timeout must not come back armed */
 #endif
     sub_GAME_7F008DE4(&DL, &size);
@@ -2994,6 +2999,12 @@ s32 interface_menu05_fileselect(void)
 #endif
             }
 #endif
+            else if (portWhatsNewNoticeHit(cursor_h_pos, cursor_v_pos))
+            {   /* FORK-117: the notice at the upper right, shown while lines are unread */
+                folder_selection_screen_option_icon = 0;
+                port_filesel_whatsnew_selected = TRUE;
+                sndPlaySfx((struct ALBankAlt_s *)g_musicSfxBufferPtr, DOOR_METAL_CLOSE_SFX, NULL);
+            }
             else if (folder_selection_screen_option_icon != 0)
             {
                 folder_selection_screen_option_icon = 0;
@@ -3044,6 +3055,14 @@ s32 interface_menu05_fileselect(void)
         selected_folder_num = FOLDER1;
         frontChangeMenu(MENU_PORT_OPTIONS, FALSE);
         setCursorPOSforMode(0);
+
+        return 0;
+    }
+    if (port_filesel_whatsnew_selected)
+    {   /* FORK-117: the What's New page, drawn on folder 1's paper as Options is */
+        port_filesel_whatsnew_selected = FALSE;
+        selected_folder_num = FOLDER1;
+        portFileSelectOpenWhatsNew();
 
         return 0;
     }
@@ -3733,6 +3752,7 @@ Gfx *constructor_menu05_fileselect(Gfx *DL)
         display_image_at_position(&DL, &selectpos.f[0], &selecthalfsize.f[0], (mainfolderimages + IMG_SEL)->width, (mainfolderimages + IMG_SEL)->height, 0, 0, 1, 0xFF, 0xFF, 0xFF, 0xFF, (s32) (mainfolderimages + IMG_SEL)->level > 0, 0);
 #ifndef TARGET_N64
         DL = portFileSelectBuildStamp(DL, (s32) (selectpos.f[0] - selecthalfsize.f[0]), (s32) (selectpos.f[1] + selecthalfsize.f[1])); /* FORK-020 */
+        DL = portWhatsNewNoticeDraw(DL);   /* FORK-117 */
 #endif
     }
 
@@ -3762,7 +3782,7 @@ f32 frontWebFileMenuMetric(s32 metric)
 {
     struct rectbbox *bound;
     if (current_menu != MENU_FILE_SELECT || menu_update != MENU_INVALID ||
-        maybe_prev_menu != MENU_INVALID || port_filesel_options_selected ||
+        maybe_prev_menu != MENU_INVALID || port_filesel_options_selected || port_filesel_whatsnew_selected ||
         folder_selected_for_deletion >= 0 || folder_selection_screen_option_icon || portDlgIsOpen()) return 0;
     if (metric == 0) return port_filesel_btn_bound[PORT_FSBTN_IMPORT].right > 0;
     if (metric < 1 || metric > 8) return 0;
@@ -4121,7 +4141,10 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
        /* UPDATES (FORK-095): the updater's mode, status and buttons, under System */
        PORT_SHEET_IS_UPDATES,
        /* RESET SETTINGS (FORK-103): every setting, or one page's, back to its default */
-       PORT_SHEET_IS_RESET, PORT_SHEET_COUNT };
+       PORT_SHEET_IS_RESET,
+       /* WHAT'S NEW (FORK-117): WHATS_NEW.md's lines, the unread ones first; opened
+        * from System, or from the file-select notice, which it goes back to */
+       PORT_SHEET_IS_WHATSNEW, PORT_SHEET_COUNT };
 /* The Options folder's rows, top to bottom, at the Files menu's own row
  * coordinates (y 0xDC, pitch 0x20). Each is a submenu:
  *
@@ -4154,7 +4177,8 @@ static const char *const port_sheet_title[PORT_SHEET_COUNT] = { "GAMEPLAY\n", "C
         "ENEMIES\n",   /* FORK-081 */
         "ENHANCED FONTS\n", "HD TEXTURES\n", "CUSTOM TEXTURE PACKS\n", "GRAPHICS\n",
         "UPDATES\n",   /* FORK-095 */
-        "RESET SETTINGS\n" };   /* FORK-103 */
+        "RESET SETTINGS\n",   /* FORK-103 */
+        "WHAT'S NEW\n" };   /* FORK-117 */
 static s32 port_options_row_highlighted = -1; /* row under the cursor, -1 = on a tab */
 /* The folder's hubs: GAMEPLAY and AUDIO VISUAL reuse this folder screen to list
  * their pages, numbered; -1 means the folder's own three rows. A page's
@@ -4176,6 +4200,17 @@ static s32 port_sheet_depth;
 /* which player the CONTROL branch is editing, 0..3 */
 static s32 port_sheet_player;
 static s32 port_sheet_selected = FALSE;
+/* FORK-117: the What's New page was opened from the file-select notice, so
+ * leaving it returns there instead of to the Options folder. */
+static s32 port_sheet_from_filesel = FALSE;
+static s32 port_sheet_open_from_filesel = FALSE;   /* asked for; init_menu1C_portsheet takes it */
+
+static void portFileSelectOpenWhatsNew(void)
+{
+    port_sheet_kind = PORT_SHEET_IS_WHATSNEW;
+    port_sheet_open_from_filesel = TRUE;
+    frontChangeMenu(MENU_PORT_SHEET, FALSE);
+}
 
 /* GE_MENU harness: pick the sheet from the word's first two letters (gameplay,
  * general, graphics, hud, control, credits, display, video, audio, mouse, pad,
@@ -4200,6 +4235,7 @@ s32 portMenuHarnessSheet(char first, char second)
                         : (second == 'u') ? PORT_SHEET_IS_UPDATES     /* GE_MENU=zupdates (FORK-095) */
 #endif
                         : (second == 'r') ? PORT_SHEET_IS_RESET       /* GE_MENU=zreset (FORK-103) */
+                        : (second == 'w') ? PORT_SHEET_IS_WHATSNEW    /* GE_MENU=zwhatsnew (FORK-117) */
                         : PORT_SHEET_IRONSIGHTS;
     }
     else if (first == 'd') port_sheet_kind = PORT_SHEET_DISPLAY;
@@ -4508,6 +4544,7 @@ Gfx *constructor_menu1B_portoptions(Gfx *DL)
 #define PORT_SHEET_ROW_Y0     0x35
 #define PORT_SHEET_ROW_PITCH  0x14  /* Rare's cheat page */
 #define PORT_SHEET_PAGE_ROWS  13    /* Rare's cheat page shows twelve; VIDEO needs thirteen */
+_Static_assert(PORT_WHATS_NEW_SHEET_ROWS == PORT_SHEET_PAGE_ROWS, "What's New lays its lines out in pages of this many rows (FORK-117)");
 /* Two-column sheets (Gameplay Options) have no APPLY row and no heading,
  * so each column also uses the heading's and APPLY's lines: 14 rows. */
 #define PORT_SHEET_TWOCOL_ROWS 14
@@ -4937,6 +4974,7 @@ static const struct PortSheetRow port_sheet_rows_is_system[] = {
     { SHROW_OPT, "crash_reporting" },
 #endif
     { SHROW_OPT, "show_debug_pos" },     /* FORK-084: room, x/y/z and heading */
+    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_WHATSNEW },   /* FORK-117: last, so no row above moved */
 };
 #ifdef GE_UPDATER
 /* UPDATES (FORK-095): the mode, then portUpdatesPage's text and buttons */
@@ -4979,6 +5017,7 @@ static const struct PortDownloadPage *portSheetDownloadPage(s32 kind)
 {
     return (kind == PORT_SHEET_IS_FONTS) ? &portEnhancedFontsPage
          : (kind == PORT_SHEET_IS_HDTEX) ? &portHdTexturesPage
+         : (kind == PORT_SHEET_IS_WHATSNEW) ? &portWhatsNewPage   /* FORK-117: text only */
 #ifdef GE_UPDATER
          : (kind == PORT_SHEET_IS_UPDATES) ? &portUpdatesPage   /* FORK-095 */
 #endif
@@ -5051,6 +5090,7 @@ static const char *portSheetPageLabel(s32 kind)
         case PORT_SHEET_IS_GRAPHICS: return "Graphics\n";   /* FORK-082 */
         case PORT_SHEET_IS_UPDATES:  return "Updates\n";    /* FORK-095 */
         case PORT_SHEET_IS_RESET:    return "Reset Settings\n";   /* FORK-103 */
+        case PORT_SHEET_IS_WHATSNEW: return "What's New\n";       /* FORK-117 */
         case PORT_SHEET_GRAPHICS: return "Graphics\n";
         case PORT_SHEET_MOUSEKB:    return "Mouse and Keyboard\n";
         case PORT_SHEET_PAD:        return "Controller\n";
@@ -5622,6 +5662,10 @@ static void portSheetBuild(s32 kind)
         }
     }
     portSheetAddResetRows(kind);   /* FORK-103 */
+    if (kind == PORT_SHEET_IS_WHATSNEW)
+    {   /* FORK-117: the page is being shown, so its lines are no longer news */
+        portWhatsNewOpened();
+    }
     if (portSheetDownloadPage(kind) != NULL)
     {   /* FORK-052, FORK-053: the description and status lines, then Download / Cancel / Use and Remove */
         const struct PortDownloadPage *dl = portSheetDownloadPage(kind);
@@ -5634,7 +5678,7 @@ static void portSheetBuild(s32 kind)
             port_sheet_row_bind[port_sheet_rows] = k;
             port_sheet_rows++;
         }
-        if (port_sheet_rows < PORT_SHEET_ROWS_MAX)
+        if (port_sheet_rows < PORT_SHEET_ROWS_MAX && kind != PORT_SHEET_IS_WHATSNEW)   /* FORK-117: no buttons */
         {   /* a blank line, so the buttons stand apart from the text */
             port_sheet_row_kind[port_sheet_rows] = SHROW_INFO;
             port_sheet_row_opt[port_sheet_rows] = -1;
@@ -7899,6 +7943,13 @@ static void portSheetLeave(s32 tohub)
     /* the OPTIONS tab leaves from any depth: the folder row is the chain's
      * ROOT, not this sub-sheet */
     root = (port_sheet_depth > 0) ? port_sheet_parent[0] : port_sheet_kind;
+    if (port_sheet_from_filesel && tohub)
+    {   /* FORK-117: What's New opened from the file-select notice: PREVIOUS / B
+         * goes back there, and the OPTIONS tab still opens the folder */
+        port_sheet_from_filesel = FALSE;
+        frontChangeMenu(MENU_FILE_SELECT, FALSE);
+        return;
+    }
     if (root == PORT_SHEET_MPOPTS)
     {   /* opened from the MP setup screen, not the folder: back there, onto
          * the row that opened it (its band starts at 0x105) */
@@ -7978,6 +8029,8 @@ void init_menu1C_portsheet(void)
      * first tick stepped (and saved) whatever row the cursor sat on */
     (void) portMouseWheelSteps();
     port_sheet_depth = 0;   /* opened from the folder: nothing above this one */
+    port_sheet_from_filesel = port_sheet_open_from_filesel;   /* FORK-117 */
+    port_sheet_open_from_filesel = FALSE;
     portSheetSeedDevices();
     portSheetBuild(port_sheet_kind);
     {   /* GE_OSK=1: open the on-screen keyboard as the CONTROL sheet opens, so a
@@ -8132,6 +8185,7 @@ static const char *portSheetHelpKey(s32 row)
                 case PORT_SHEET_IS_GRAPHICS: return "@page_is_graphics";
                 case PORT_SHEET_IS_UPDATES:  return "@page_is_updates";   /* FORK-095 */
                 case PORT_SHEET_IS_RESET:    return "@page_is_reset";     /* FORK-103 */
+                case PORT_SHEET_IS_WHATSNEW: return "@page_is_whatsnew";  /* FORK-117 */
             }
             break;
     }
@@ -9451,6 +9505,10 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
                 || portSheetRowDisabled(row))
             {
                 lcolour = PORT_SHEET_COL_DIM;
+            }
+            else if (port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_WHATSNEW)
+            {   /* FORK-117: a change's rows in the lighter ink, the headings and dates in full */
+                lcolour = (label[0] == '-' || label[0] == ' ') ? PORT_SHEET_COL_NOTE : lcolour;
             }
             else if (port_sheet_row_kind[row] == SHROW_INFO && portSheetDownloadPage(port_sheet_kind) != NULL
                      && portSheetDownloadPage(port_sheet_kind)->info_line(port_sheet_row_bind[row] + 1) != NULL)

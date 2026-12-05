@@ -16,6 +16,8 @@ export function allowedUserPath(path: string): boolean {
   if (path === 'Data/Saves/missionstats.ini') return true;
   // And each Relentless level's records (FORK-115, port_reinforcement_records.c).
   if (path === 'Data/Saves/reinforcementrecords.ini') return true;
+  // And the What's New lines already shown (FORK-117, port_whats_new.c).
+  if (path === 'Data/Saves/whats_new_seen.txt') return true;
   const maybeProfile = /^Data\/Profiles\/([^/]+)\.geprofile$/.exec(path);
   if (!maybeProfile) return /^Data\/Devices\/[A-Za-z0-9_-]{1,128}\.gedevice$/.test(path);
   // Match port_profiles.c's portable names, including the watch keyboard's !

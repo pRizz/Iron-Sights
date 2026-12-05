@@ -61,6 +61,10 @@ class Check(unittest.TestCase):
         self.assertTrue(errors(GOOD.replace('Kept. (FORK-114)', 'Kept.\n  (FORK-114)')))
         self.assertTrue(errors(GOOD.replace('Kept.', 'Kept' + ' and more' * 40 + '.')))
 
+    def test_bullet_is_plain_ascii(self):
+        self.assertTrue(errors(GOOD.replace('Kept.', 'Kept \u2014 really.')))
+        self.assertTrue(errors(GOOD.replace('Kept.', 'Kept\there.')))
+
     def test_unknown_reference_passes_without_the_inventory(self):
         self.assertEqual(errors(GOOD.replace('(FORK-114)', '(FORK-999)'), ids=None), [])
 
@@ -114,6 +118,25 @@ class Since(unittest.TestCase):
                                '- Added Dead Bodies Kept. (FORK-114)\n')
         self.assertIn('Nothing a player would notice', whats_new.notes([]))
         self.assertEqual(whats_new.notes([]).count('\n'), 3)
+
+
+class Embed(unittest.TestCase):
+    def test_writes_a_date_and_each_bullet_without_its_entries(self):
+        text = whats_new.embed(GOOD)
+        self.assertEqual(text.splitlines()[1:], [
+            'PORT_WHATS_NEW_DATE("2026-12-05")',
+            'PORT_WHATS_NEW_LINE("Added Dead Bodies Kept.")',
+            'PORT_WHATS_NEW_DATE("2026-12-03")',
+            'PORT_WHATS_NEW_LINE("Added Relentless 2x.")',
+            'PORT_WHATS_NEW_LINE("Fixed a pale band.")'])
+
+    def test_escapes_what_a_c_string_cannot_hold(self):
+        self.assertEqual(whats_new.c_string('a "b" \\ c??)'), '"a \\"b\\" \\\\ c?\\?)"')
+
+    def test_real_file_embeds_every_bullet(self):
+        text = whats_new.read()
+        bullets = sum(len(group) for _, group in whats_new.parse(text)[1])
+        self.assertEqual(whats_new.embed(text).count('PORT_WHATS_NEW_LINE('), bullets)
 
 
 class CommitMessage(unittest.TestCase):

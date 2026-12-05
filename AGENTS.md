@@ -64,6 +64,12 @@ this file says what changed and when, a line each.
   kept. If a date then appears twice, `python scripts/port/whats_new.py tidy`
   joins them. `python scripts/port/whats_new.py` checks the file; the
   pre-commit hook and CI run it.
+- The game shows these lines too (FORK-117): each build compiles the list
+  in, the file-select screen shows a What's New notice after an update, and
+  Iron Sights > System > What's New lists them. A line is printable ASCII,
+  since the game's fonts draw it, and reads well wrapped at 29 characters
+  on the watch. Changing a line's wording makes it new again for every
+  player, so reword a past line only to correct an error.
 - CI quotes the lines added since the release before at the top of each
   release's notes (`whats_new.py since COMMIT`), so a line is read by players
   as written: check its wording before pushing.

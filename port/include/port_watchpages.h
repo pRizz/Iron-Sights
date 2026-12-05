@@ -57,7 +57,8 @@ enum PortWatchPage {
                                  * recipes) stay put */
     PORTWATCH_IS_UPDATES,       /* FORK-095: Updates, under System; empty where the updater
                                  * is not built */
-    PORTWATCH_IS_RESET,         /* FORK-103: Reset Settings, under System. Last of the Iron
+    PORTWATCH_IS_RESET,         /* FORK-103: Reset Settings, under System */
+    PORTWATCH_IS_WHATSNEW,      /* FORK-117: What's New, under System. Last of the Iron
                                  * Sights pages: the Control tab's numbers moved up one */
     PORTWATCH_CONTROLLER,       /* the Control Options tab */
     PORTWATCH_CONTROLLER_MORE,  /* the device's own page: mouse and keyboard, or controller */

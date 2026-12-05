@@ -93,9 +93,15 @@ No new release asset is needed to find an update.
 - macOS has no shipped build yet (MAC-004 to MAC-006). Its updater waits for a
   signed, notarized `.app`.
 - No delta or partial updates. The whole package is downloaded.
-- No release notes inside the game. A **What's new** row that opened the
-  release page was built in UPD-003 and removed after it, since the
-  releases do not yet say what changed (see [Screens](#screens)).
+- No release notes fetched by the updater. A **What's new** row that opened
+  the release page was built in UPD-003 and removed after it, since the
+  releases did not yet say what changed (see [Screens](#screens)). The
+  owner reopened "no release notes inside the game" on 2026-12-05, once
+  `WHATS_NEW.md` existed (FORK-116): the game now carries that list and
+  shows the lines a player has not seen (FORK-117). That is not updater
+  work: the list is compiled into each build and nothing is downloaded.
+  The updater's one part in it is `portWhatsNewAfterUpdate`, called where
+  `portUpdateLegalScreen` confirms a newly installed build.
 - No choice of an older build, and no channels.
 
 ## Anti-goals
@@ -267,10 +273,13 @@ As built in UPD-003 (`port/include/port_update_ui.h`, `port/src/port_update_ui.c
     and then restarts.
     Open Release Page opens the newest build's release page (the latest
     release when none is newer) in the browser.
-  - There is no **What's New** button (owner decision, 2026-11-28): the
-    releases are published by CI on every push and do not yet say what
-    changed. It was built in UPD-003 and removed after it; bring it back
-    when the releases carry notes worth reading.
+  - There is no **What's New** button on this page (owner decision,
+    2026-11-28): the releases were published by CI on every push and did
+    not say what changed. It was built in UPD-003 and removed after it.
+    Since 2026-12-05 the releases quote `WHATS_NEW.md` (FORK-116) and the
+    game has its own What's New page under System, with a notice on the
+    file-select screen after an update (FORK-117), so the button is not
+    coming back here.
   - The watch is open in a mission, so its button checks or cancels and
     never installs. A build that finishes installing in a mission waits for
     the next start.
@@ -396,7 +405,11 @@ Options > Gameplay > Iron Sights > System > Updates"), and [releases.md](release
 - A "new version, reload" banner in the web build.
 - macOS, after MAC-006, through Sparkle or a bundle swap.
 - A **Roll back to previous build** row.
-- Release notes in the game.
+
+Release notes in the game were on this list until 2026-12-05. They are now
+FORK-117: a What's New page under System and a notice on the file-select
+screen after an update, both drawn from the `WHATS_NEW.md` lines compiled into
+each build. It is outside UPD-001 to UPD-004, whose status below is unchanged.
 
 ## Milestone status
 

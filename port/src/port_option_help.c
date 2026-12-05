@@ -242,6 +242,7 @@ static const struct PortOptHelp sHelp[] = {
     { "@page_is_enemies",   "Reinforcements and Headshots Only, both also on the mission's difficulty page." },
     { "@page_is_system",    "Build info, updates, fonts, reflections, fog, crash reports and debug position." },
     { "@page_is_updates",   "Whether Iron Sights checks GitHub for new builds, at most twice a day." },
+    { "@page_is_whatsnew",  "What changed in Iron Sights, newest first; changes since your last build lead." },
 #ifdef __EMSCRIPTEN__ /* FORK-082: no HDR Output in the browser, which keeps F11 */
     { "@page_is_graphics",  "Tone mapping and baked lighting. F8 compares; Home/End, PgUp/PgDn tune sliders in play." },
 #else

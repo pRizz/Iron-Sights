@@ -1,0 +1,71 @@
+/* What's New (FORK-117): the notice on the file-select screen. The list, the
+ * record of shown lines and the page's text are port_whats_new.c's; front.c
+ * draws the page as an Options sheet and port_watchpages.c as a watch page. */
+#include <ultra64.h>
+#include <bondconstants.h>
+#include "game/textrelated.h"
+#include "game/front.h"
+#include "port_whats_new.h"
+
+extern s16 viGetX(void);
+extern s16 viGetY(void);
+
+/* front.c's 440 x 330 menu coordinates: the label ends where "Exit Game" does
+ * and sits inside the backdrop (from y 16) and above the folders (their
+ * paperclips reach y 35), so its click box touches neither. */
+#define NOTICE_RIGHT    419
+#define NOTICE_TOP      19
+#define NOTICE_SCALE    0.8f    /* the file-select buttons' text size */
+#define NOTICE_INK      0xFFFFFFFFu
+#define NOTICE_DOT      0x4DA6FFFFu
+#define NOTICE_DOT_SIZE 6
+#define NOTICE_DOT_GAP  4
+#define NOTICE_HIT_PAD  4
+
+static f32 sLeft, sUp, sRight, sDown;   /* the click box; empty while not shown */
+
+/* A filled dot NOTICE_DOT_SIZE across with its top-left corner at (x, y). */
+static Gfx *noticeDot(Gfx *gdl, s32 x, s32 y)
+{
+    static const s32 inset[NOTICE_DOT_SIZE] = { 2, 1, 0, 0, 1, 2 };
+    s32 row;
+
+    for (row = 0; row < NOTICE_DOT_SIZE; row++)
+    {
+        gdl = microcode_constructor_related_to_menus(gdl, x + inset[row], y + row,
+            x + NOTICE_DOT_SIZE - inset[row], y + row + 1, NOTICE_DOT);
+    }
+    return gdl;
+}
+
+Gfx *portWhatsNewNoticeDraw(Gfx *gdl)
+{
+    char label[] = "What's New\n";
+    s32 height = 0, width = 0, x, y = NOTICE_TOP, dotX, dotY;
+
+    sLeft = sUp = sRight = sDown = 0.0f;
+    if (!portWhatsNewUnread())
+    {
+        return gdl;
+    }
+    gdl = microcode_constructor(gdl);   /* text setup, not the art's combiner */
+    portTextScale(NOTICE_SCALE);
+    textMeasure(&height, &width, label, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+    x = NOTICE_RIGHT - width;
+    dotX = x - NOTICE_DOT_GAP - NOTICE_DOT_SIZE;
+    dotY = y + (height - NOTICE_DOT_SIZE) / 2;
+    sLeft = (f32) (dotX - NOTICE_HIT_PAD);
+    sUp = (f32) (y - NOTICE_HIT_PAD);
+    sRight = (f32) (NOTICE_RIGHT + NOTICE_HIT_PAD);
+    sDown = (f32) (y + height + NOTICE_HIT_PAD);
+    gdl = textRender(gdl, &x, &y, label, ptrFontZurichBoldChars, ptrFontZurichBold,
+        NOTICE_INK, viGetX(), viGetY(), 0, 0);
+    portTextScale(1.0f);
+    gdl = noticeDot(gdl, dotX, dotY);
+    return microcode_constructor(gdl);
+}
+
+s32 portWhatsNewNoticeHit(f32 x, f32 y)
+{
+    return sRight > sLeft && sLeft <= x && x <= sRight && sUp <= y && y <= sDown;
+}

@@ -965,6 +965,7 @@ add_custom_target(ge_buildinfo
             -DARCH=${GE_BUILD_ARCHITECTURE}
             -P ${CMAKE_SOURCE_DIR}/scripts/port/buildinfo.cmake
     BYPRODUCTS ${CMAKE_BINARY_DIR}/generated/port_buildinfo.h
+               ${CMAKE_BINARY_DIR}/generated/port_whats_new_data.h
     COMMENT "build stamp"
     VERBATIM)
 add_dependencies(ge ge_buildinfo)

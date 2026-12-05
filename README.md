@@ -22,6 +22,8 @@ Earlier video: [ADS Update — Hands, Better Sights & Sniper Scope Zoom (60 FPS)
 **[See the full list of changes from upstream →](FORK_CHANGES.md)** — the maintained inventory of this fork's additions, modifications, settings, and fixes.
 
 **[What's new, day by day →](WHATS_NEW.md)** — one line for each change you can notice in the game.
+The game has the same list under Iron Sights > System > What's New, and after an update the
+file-select screen shows a What's New notice that opens the changes since your last build.
 
 This fork includes upstream **1.0.2b** at `9062f9f120b7`, including its audio,
 high-tick aiming, collision and controller fixes. See the inherited
