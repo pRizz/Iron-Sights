@@ -125,6 +125,12 @@ Every package carries `package.txt`, naming its flavor for the in-game updater,
 and its own `SHA256SUMS.txt`, listing every other file in it with its hash
 (`package_identity.py`, UPD-001 of the [in-game update plan](self_update_plan.md)).
 
+Each release's notes start with "What's new in this build": the lines
+[WHATS_NEW.md](../../WHATS_NEW.md) gained since the release before (FORK-116),
+from `python scripts/port/whats_new.py since COMMIT`, and a link to the whole
+file. The `publish` job takes the release before from `gh release list`; when
+it finds none, the notes carry the link alone.
+
 ### In-game updates
 
 Each release is an update for the packages before it (FORK-095). The game

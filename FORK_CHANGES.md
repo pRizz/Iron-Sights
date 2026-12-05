@@ -77,8 +77,24 @@ New button was removed (FORK-095).
   at the time. Pose Lab, the benchmarks, the 64-bit and macOS work before a
   shipped package, and other tooling have no line.
 
-**Not done:** CI's release notes do not yet quote the file, and the
-updater's What's New button is not restored.
+- Release notes (owner's request, 2026-12-05): each release CI publishes
+  now starts with "What's new in this build", the bullets `WHATS_NEW.md` has
+  at the released commit and did not have at the release before, under their
+  dates, then a link to the whole file, then the download text as before
+  under "Download and install". A build with no new bullet says that it
+  changes nothing a player would notice. `whats_new.py since REF` prints the
+  section; where REF has no `WHATS_NEW.md` (the first release after this
+  landed) it lists the bullets dated after REF's day. The `publish` job
+  checks the repository out into `source` with its history and takes the
+  release before from `gh release list`: the newest published release whose
+  tag ends with another commit, so a re-run of one commit is still compared
+  with the release before it. If there is none, or the lookup or the tool
+  fails, the notes carry the heading and the link alone and the release is
+  still published.
+
+**Not done:** the updater's What's New button (FORK-095) is not restored; the
+owner has asked for an in-game What's New notice after an update, which is
+not designed yet.
 
 **Sources:** [WHATS_NEW.md](WHATS_NEW.md),
 [the tool](scripts/port/whats_new.py), [its test](scripts/port/test_whats_new.py),
@@ -103,7 +119,18 @@ worktree's own build (0 changed image cells; only `index.html` and
 `manifest.json` changed) and `hand_gallery.py verify` passes. The new hook
 lines did not run from this worktree's own commit, since this clone's
 `core.hooksPath` names the main checkout's `.githooks`, and the CI step has
-not run.
+not run. For the release notes: `test_whats_new.py` passes its 18 tests,
+three of them `since`'s; `whats_new.py since` printed the FORK-114 line
+against the commit of the newest published release
+(`build-521.1-6b9f79333b22`, found with the workflow's own `gh release list`
+line run by hand), printed the nothing-to-notice sentence against `HEAD`, and
+exited 1 on an unknown commit and on an empty one; the workflow file parses
+as YAML and `test_distribution.py`'s two publish-job tests pass (of its 38
+tests one, the Linux library bundling test, fails on this Windows host, in
+code this change does not touch); the gallery was regenerated again
+for the workflow's change, with 0 changed image cells. The `publish` job
+itself has not run with these lines, so the notes of a real release are
+unproven until CI publishes one.
 
 ### FORK-115 — Reinforcement records: each Relentless level keeps its own best times
 

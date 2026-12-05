@@ -11,9 +11,12 @@ merge (.gitattributes) can join two branches' additions.
     python scripts/port/whats_new.py add "Added ..."  add a bullet under today
     python scripts/port/whats_new.py tidy             join repeated dates after a merge
     python scripts/port/whats_new.py commit-msg FILE  the commit-msg hook
+    python scripts/port/whats_new.py since REF        the bullets added since a commit
 
 The commit-msg hook refuses a commit that stages a change under PLAYER_PATHS
 without a new bullet, unless its message has the line `Changelog: none`.
+`since` prints, as Markdown for CI's release notes, the bullets the file has
+now and did not have at REF; where REF has no file, those dated after REF.
 """
 import datetime
 import re
@@ -119,6 +122,31 @@ def add(text, bullet, date):
     return render(preamble, sections + [(date, [bullet])])
 
 
+def new_since(old_text, new_text, old_date):
+    """[(date, [bullets])] of new_text that old_text lacks, newest date first.
+
+    old_text None means the older commit had no file: then the bullets dated
+    after old_date, that commit's day, are the new ones.
+    """
+    _, sections, _ = parse(new_text)
+    if old_text is None:
+        fresh = [(date, bullets) for date, bullets in sections if date > old_date]
+    else:
+        seen = {bullet for _, bullets in parse(old_text)[1] for bullet in bullets}
+        fresh = [(date, [bullet for bullet in bullets if bullet not in seen]) for date, bullets in sections]
+    return sorted(((date, bullets) for date, bullets in fresh if bullets), reverse=True)
+
+
+def notes(fresh):
+    """The release notes' section for new_since's result."""
+    lines = ["## What's new in this build", '']
+    if not fresh:
+        lines.append('Nothing a player would notice: this build changes tests, tooling or documentation only.')
+    for date, bullets in fresh:
+        lines += [f'**{date}**', ''] + [f'- {bullet}' for bullet in bullets] + ['']
+    return '\n'.join(lines).rstrip('\n') + '\n'
+
+
 def needs_entry(staged, added_bullets, message):
     """Whether a commit of these staged paths lacks its changelog line."""
     if not any(path.startswith(PLAYER_PATHS) for path in staged):
@@ -159,9 +187,25 @@ def commit_msg(message_file):
             f'  and stage {FILE}. Otherwise end the commit message with the line: Changelog: none']
 
 
+def since(ref):
+    """The notes section for the bullets added after the commit ref."""
+    commit = git('rev-parse', '--verify', '--quiet', f'{ref}^{{commit}}').strip()
+    old_date = git('show', '-s', '--format=%ad', '--date=short', commit).strip()
+    shown = subprocess.run(['git', '-C', str(ROOT), 'show', f'{commit}:{FILE}'], capture_output=True)
+    old_text = shown.stdout.decode('utf-8') if shown.returncode == 0 else None
+    return notes(new_since(old_text, read(), old_date))
+
+
 def main(argv):
     command = argv[0] if argv else 'check'
     today = datetime.date.today()
+    if command == 'since' and len(argv) == 2:
+        try:
+            sys.stdout.buffer.write(since(argv[1]).encode('utf-8'))
+        except subprocess.CalledProcessError:
+            print(f'whats_new: {argv[1]} is not a commit this checkout has', file=sys.stderr)
+            return 1
+        return 0
     if command == 'check' and len(argv) <= 1:
         errors = check(read(), known_ids(), today)
     elif command == 'tidy' and len(argv) == 1:

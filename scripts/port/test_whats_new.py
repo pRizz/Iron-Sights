@@ -93,6 +93,29 @@ class Edit(unittest.TestCase):
         self.assertEqual(errors(new, today=datetime.date(2026, 12, 6)), [])
 
 
+class Since(unittest.TestCase):
+    OLD = GOOD.replace('## 2026-12-05\n\n- Added Dead Bodies Kept. (FORK-114)\n\n', '')
+
+    def test_lists_only_what_the_old_file_lacked(self):
+        newer = whats_new.add(GOOD, 'Fixed a late line. (FORK-081)', '2026-12-03')
+        self.assertEqual(whats_new.new_since(self.OLD, newer, '2026-12-04'),
+                         [('2026-12-05', ['Added Dead Bodies Kept. (FORK-114)']),
+                          ('2026-12-03', ['Fixed a late line. (FORK-081)'])])
+        self.assertEqual(whats_new.new_since(GOOD, GOOD, '2026-12-05'), [])
+
+    def test_without_an_old_file_goes_by_date(self):
+        self.assertEqual(whats_new.new_since(None, GOOD, '2026-12-03'),
+                         [('2026-12-05', ['Added Dead Bodies Kept. (FORK-114)'])])
+        self.assertEqual(whats_new.new_since(None, GOOD, '2026-12-05'), [])
+
+    def test_notes_group_by_date_or_say_nothing_changed(self):
+        text = whats_new.notes(whats_new.new_since(self.OLD, GOOD, '2026-12-04'))
+        self.assertEqual(text, "## What's new in this build\n\n**2026-12-05**\n\n"
+                               '- Added Dead Bodies Kept. (FORK-114)\n')
+        self.assertIn('Nothing a player would notice', whats_new.notes([]))
+        self.assertEqual(whats_new.notes([]).count('\n'), 3)
+
+
 class CommitMessage(unittest.TestCase):
     def test_only_game_paths_need_a_line(self):
         self.assertFalse(whats_new.needs_entry(['scripts/port/x.py', 'README.md', 'web/tests/a.ts'], [], 'Tidy'))

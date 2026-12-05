@@ -64,6 +64,9 @@ this file says what changed and when, a line each.
   kept. If a date then appears twice, `python scripts/port/whats_new.py tidy`
   joins them. `python scripts/port/whats_new.py` checks the file; the
   pre-commit hook and CI run it.
+- CI quotes the lines added since the release before at the top of each
+  release's notes (`whats_new.py since COMMIT`), so a line is read by players
+  as written: check its wording before pushing.
 
 ## First-person hand and arm invariants
 
