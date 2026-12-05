@@ -15,6 +15,7 @@
 #include "port_settings_reset.h"   /* FORK-103 */
 #include "port_whats_new.h"        /* FORK-117 */
 #include "port_whats_new_ui.h"
+#include "port_skip_intro.h"       /* FORK-121 */
 #ifdef GE_UPDATER
 #include "port_update_ui.h"         /* FORK-095 */
 #endif
@@ -1796,6 +1797,19 @@ void interface_menu00_legalscreen(void)
      * progress (port_startup.c); a press skips it */
     if (portUpdateLegalHold(joyGetButtonsPressedThisFrame(PLAYER_1, ANY_BUTTON) != 0))
     {
+        return;
+    }
+#endif
+#ifndef TARGET_N64
+    /* FORK-121 Skip Intro: the launch's legal screen leaves for the file
+     * select, at its time or at a press (port_skip_intro.h). The
+     * no-controller screen keeps its turn. */
+    if (!((joyGetControllerCount() < 1) && is_first_time_on_legal_screen)
+        && portSkipIntroLeavesLegal(is_first_time_on_main_menu, g_MenuTimer >= MENU_LEGALSCREEN_MENU_TIMER_MAX,
+                                    joyGetButtonsPressedThisFrame(PLAYER_1, ANY_BUTTON) != 0))
+    {
+        is_first_time_on_main_menu = FALSE;   /* as leaving the GoldenEye logo: the idle loop's passes are the later ones */
+        frontChangeMenu(MENU_FILE_SELECT, TRUE);
         return;
     }
 #endif
@@ -4975,7 +4989,8 @@ static const struct PortSheetRow port_sheet_rows_is_system[] = {
     { SHROW_OPT, "crash_reporting" },
 #endif
     { SHROW_OPT, "show_debug_pos" },     /* FORK-084: room, x/y/z and heading */
-    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_WHATSNEW },   /* FORK-117: last, so no row above moved */
+    { SHROW_OPT, "skip_intro" },         /* FORK-121: the launch goes from the legal screen to the file select */
+    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_WHATSNEW },   /* FORK-117: the page's last row */
 };
 #ifdef GE_UPDATER
 /* UPDATES (FORK-095): the mode, then portUpdatesPage's text and buttons */

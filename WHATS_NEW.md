@@ -20,6 +20,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Added tougher bosses to Relentless 2x, 5x and 10x: Jaws, Xenia, Baron Samedi and Trevelyan get that many times their health and armour. (FORK-119)
 - Added Health and Armor to the debrief and to record cards: what Bond finished the mission with, as percents of a full bar. (FORK-098)
 - Fixed the browser game running ahead of a phone or tablet that cannot keep up, which made play stutter while the frame counter read 50; a notice now suggests turning Tone Mapping off. (FORK-120)
+- Added Skip Intro in Iron Sights > System: the game starts at the file select after the legal screen, without the logos and gun barrel, and a press ends the legal screen. (FORK-121)
 
 ## 2026-12-03
 

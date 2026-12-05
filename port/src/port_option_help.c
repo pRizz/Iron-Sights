@@ -90,6 +90,7 @@ static const struct PortOptHelp sHelp[] = {
     { "texture_pack",       "HD: intermissionfb's pack from HD Textures, and any pack put in Data/TexturePacks." },
     { "close_hd_matches",   "Adds HD art for 17 textures whose colours only roughly match the pack." },
     { "show_debug_pos",     "Shows your room, x/y/z position, heading H and pitch P across the top." },
+    { "skip_intro",         "Goes from the legal screen straight to the file select. A press ends the legal screen early." },
     /* FORK-095 */
     { "mode",               "Automatic installs a newer build at launch. Notify only tells you. Off checks only when asked." },
 

@@ -468,6 +468,14 @@ padN_stickmode.
                       |            | in game (Iron Sights > System). The
                       |            | GE_DEBUGPOS env overrides it: 0 hides,
                       |            | anything else shows
+  skip_intro          | 0          | [display] Skip Intro. 1 = the legal
+                      |            | screen shown as the game starts goes
+                      |            | straight to the file select (no logos,
+                      |            | gun barrel or GoldenEye logo), and a
+                      |            | press ends that legal screen early.
+                      |            | The idle loop from the file select
+                      |            | still plays every screen. Read at the
+                      |            | start (Iron Sights > System)
   graphics_look       | 2          | [display] Look (FORK-082): a preset of
                       |            | the grading sliders below. 0 Custom,
                       |            | 1 Natural, 2 Vibrant, 3 Cinematic,

@@ -33,6 +33,7 @@ void textMeasure(s32 *textheight, s32 *textwidth, char *text, struct fontchar *f
 }
 
 void portTextScale(f32 scale) {}
+void portSkipIntroLegalDrawn(void) {} /* FORK-121: port_skip_intro.c is not linked here */
 Gfx *microcode_constructor(Gfx *gdl) { return gdl; }
 s16 viGetX(void) { return 320; }
 s16 viGetY(void) { return 240; }

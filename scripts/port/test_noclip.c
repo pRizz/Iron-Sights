@@ -242,4 +242,5 @@ static void testNoclip(void)
 #include "test_lean.c"
 #include "test_fog.c"
 #include "test_debug_pos.c" /* FORK-084 */
+#include "test_skip_intro.c" /* FORK-121 */
 #include "test_graphics.c" /* FORK-082: uses the popup counter above */

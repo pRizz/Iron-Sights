@@ -9,6 +9,7 @@
 #include "port_buildinfo.h"
 #include "port_build_time.h"
 #include "port_startup.h"
+#include "port_skip_intro.h"
 #include "platform_info.h"
 #ifdef GE_UPDATER
 #include "port_update_ui.h"
@@ -46,6 +47,8 @@ static Gfx *startupLine(Gfx *gdl, s32 y, const char *text)
 Gfx *portStartupAttribution(Gfx *gdl)
 {
     char line[128], builtAt[96];
+
+    portSkipIntroLegalDrawn();   /* FORK-121: from here a press may end the launch's legal screen */
 #ifdef GE_UPDATER
     { /* FORK-095: a freshly installed build has started properly; an
        * Automatic update at launch shows its progress in the gap above the

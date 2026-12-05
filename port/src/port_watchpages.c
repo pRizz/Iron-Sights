@@ -297,6 +297,7 @@ static const struct PortWatchRowDef sIsSystem[] = {
     { PWROW_OPT,       "crash_reporting",  NULL, 0, 0 },
 #endif
     { PWROW_OPT,       "show_debug_pos",   NULL, 0, 0 }, /* FORK-084 */
+    { PWROW_OPT,       "skip_intro",       NULL, 0, 0 }, /* FORK-121 */
     { PWROW_SUBSCREEN, NULL, "What's New\n", PORTWATCH_IS_WHATSNEW, 0 },   /* FORK-117 */
     PWROW_RESET(PORT_RESET_IS_SYSTEM),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },

@@ -22,6 +22,8 @@ EXCLUDED = {
     'dead_bodies_kept': 'it grows the stage pools and keeps dead characters in them (FORK-114), so '
                         'the sim streams and the pool budgets would no longer be those of the game; '
                         'WINDOWED_INI holds it at Original in both profiles',
+    'skip_intro': 'it takes the launch from the legal screen to the file select (FORK-121), and the '
+                  'frames and pinned ticks of the cases were measured through the whole intro',
 }
 
 # Toggles on (1), sliders away from their defaults, enums at their strongest choice, except two:

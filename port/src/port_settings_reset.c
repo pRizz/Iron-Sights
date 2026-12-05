@@ -77,7 +77,7 @@ static const char *const sResetIsHud[] = {
 };
 static const char *const sResetIsSystem[] = {
     "font_style", "text_antialiasing", "shiny_weapons", "gun_glint", "glass_reflections", "fog",
-    "texture_pack", "close_hd_matches", "show_debug_pos",
+    "texture_pack", "close_hd_matches", "show_debug_pos", "skip_intro",
 };
 static const char *const sResetIsGraphics[] = {
     "graphics_look", "tone_mapping", "tone_brightness", "tone_contrast", "tone_intensity", "vibrance",
