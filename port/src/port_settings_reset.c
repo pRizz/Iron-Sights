@@ -49,7 +49,7 @@ static const char *const sResetHud[] = {
 };
 static const char *const sResetPortOpts[] = {
     "unlock_all", "fix_shootthrough", "distance_fading", "true_enemy_rockets", "unlimited_explosions",
-    "watch_static", "fast_pause", "mouse_auto_aim", "high_lod", "setting_help",
+    "watch_static", "fast_pause", "mouse_auto_aim", "high_lod", "random_blood", "setting_help",
 };
 static const char *const sResetMpOpts[] = {
     "mp_sight_on_screen", "mp_no_auto_aim", "mp_aim_lock", "mp_show_names", "mp_always_crosshair",

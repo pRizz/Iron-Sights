@@ -25,7 +25,8 @@ Earlier video: [ADS Update — Hands, Better Sights & Sniper Scope Zoom (60 FPS)
 The game has the same list under Iron Sights > System > What's New, and after an update the
 file-select screen shows a What's New notice that opens the changes since your last build.
 
-This fork includes upstream **1.0.2b** at `9062f9f120b7`, including its audio,
+This fork includes upstream **1.0.2b** and upstream's later Random Blood
+option (upstream `main` at `adfbbf817cda`), including its audio,
 high-tick aiming, collision and controller fixes. See the inherited
 [changelog](CHANGELOG.md). Optional Weapon FOV applies in hip fire and blends
 back to the calibrated scene projection for ADS; HUD Scale also scales our

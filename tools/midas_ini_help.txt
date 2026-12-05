@@ -735,7 +735,11 @@ padN_stickmode.
                       |            | cheat bug (guards keep old weapon)
   unlimited_explosions| 1          | 100 explosions at once instead of 6.
                       |            | Demo playback always uses 6
-  adzy                | 0          | 1 = play missions as the Siberian
+  random_blood        | 0          | 1 = with the Paintball cheat on, each
+                      |            | blood stain on a character takes a
+                      |            | random colour. Does nothing without
+                      |            | the cheat
+  adzy               | 0          | 1 = play missions as the Siberian
                       |            | Special Forces model. Cosmetic
   unlock_all          | 0          | 1 = every mission, difficulty and cheat
                       |            | selectable. Saves still record

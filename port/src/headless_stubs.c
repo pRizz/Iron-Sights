@@ -93,6 +93,11 @@ f32 portInputMouseAimScale(void)
     return 1.0f;
 }
 
+s32 portRandomBlood(void)
+{
+    return 0;
+}
+
 /* Native option/input adapters have no devices or persistent settings here. */
 s32 portPlayerCrosshairOwn(s32 player) { (void)player; return -2; }
 void portPlayerCrosshairSet(s32 player, s32 rgb) { (void)player; (void)rgb; }

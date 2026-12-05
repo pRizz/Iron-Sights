@@ -79,6 +79,7 @@ static const struct PortOptHelp sHelp[] = {
     { "fast_pause",         "Watch opens and closes at full speed." },
     { "mouse_auto_aim",     "Lets Auto-Aim work with the mouse." },
     { "high_lod",           "Always draws the most detailed models." },
+    { "random_blood",       "Randomize the colour of blood splats when the Paintball Cheat is on" },
     { "setting_help",       "Shows this help box." },
     { "crash_reporting",    "Sends technical crash reports to Sentry. OFF stops uploads." },
     { "font_style",         "Original or Enhanced (community redraw). Our own font is hidden while we fix it." },
