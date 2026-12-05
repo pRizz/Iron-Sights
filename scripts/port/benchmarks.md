@@ -100,7 +100,8 @@ full work; it is a comparison tool, not a prediction of the fps counter.
   vsync, no frame cap). `default` adds nothing, so each build runs as it ships.
   `matched` sets the settings both builds share to stock's defaults and turns
   the fork's graphics features off, and Visual Dead Bodies Kept with them
-  (100 by default, FORK-114; a fight then draws bodies stock has freed), to
+  (100 by default on the desktop builds, FORK-114; a fight then draws bodies
+  stock has freed), to
   compare the engines alone.
 
 The game's own scripted drivers (`GE_DRIVE`, `GE_MPDRIVE`) are not used: they

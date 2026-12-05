@@ -13,15 +13,17 @@ static void testDeadBodiesSettings(void)
     const s32 shootable = portOptFind("dead_bodies_shootable");
     s32 value = -1;
 
-    /* A build someone plays starts at 100. One that draws nothing, and the
-     * comparison build, start at Original. */
+    /* A desktop build someone plays starts at 100. One that draws nothing,
+     * the comparison build and the browser build start at Original. */
     assert(PORT_DEAD_BODIES_PLAYED_DEFAULT == 1 && portDeadBodiesCount(PORT_DEAD_BODIES_PLAYED_DEFAULT) == 100);
-    assert(PORT_DEAD_BODIES_DEFAULT_FOR(1, 0) == PORT_DEAD_BODIES_PLAYED_DEFAULT);
-    assert(PORT_DEAD_BODIES_DEFAULT_FOR(0, 0) == PORT_DEAD_BODIES_ORIGINAL);
-    assert(PORT_DEAD_BODIES_DEFAULT_FOR(1, 1) == PORT_DEAD_BODIES_ORIGINAL);
-    assert(PORT_DEAD_BODIES_DEFAULT_FOR(0, 1) == PORT_DEAD_BODIES_ORIGINAL);
-    assert(PORT_DEAD_BODIES_DEFAULT
-        == PORT_DEAD_BODIES_DEFAULT_FOR(PORT_DEAD_BODIES_BUILD_DRAWS, PORT_DEAD_BODIES_BUILD_COMPARES));
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(1, 0, 0) == PORT_DEAD_BODIES_PLAYED_DEFAULT);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(0, 0, 0) == PORT_DEAD_BODIES_ORIGINAL);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(1, 1, 0) == PORT_DEAD_BODIES_ORIGINAL);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(0, 1, 0) == PORT_DEAD_BODIES_ORIGINAL);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(1, 0, 1) == PORT_DEAD_BODIES_ORIGINAL);
+    assert(PORT_DEAD_BODIES_DEFAULT_FOR(1, 1, 1) == PORT_DEAD_BODIES_ORIGINAL);
+    assert(PORT_DEAD_BODIES_DEFAULT == PORT_DEAD_BODIES_DEFAULT_FOR(PORT_DEAD_BODIES_BUILD_DRAWS,
+        PORT_DEAD_BODIES_BUILD_COMPARES, PORT_DEAD_BODIES_BUILD_BROWSER));
 
     /* This build's default and Shootable on by default, both Gameplay rows. */
     assert(kept >= 0 && portOptCategoryOf(kept) == PORTOPT_CAT_GAMEPLAY);

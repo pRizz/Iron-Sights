@@ -226,7 +226,10 @@ block nothing, that a swinging door passes through a kept body (a pitfall
 raised in a community discussion of an earlier mod, whose kept bodies
 stopped doors). That state is commit e175cb03. Later the same day the owner
 asked for 100 as the default in place of Original; "The default of 100"
-under Validation has what that changed and what was measured for it.
+under Validation has what that changed and what was measured for it. That
+state is commit a5a13798. Shown the browser figures there, the owner then
+chose Original as the browser build's default and kept 100 for the desktop
+builds ("Browser: Original", the same day).
 
 **Inherited behaviour:** when a character's death animation ends, the game
 fades it for 90 ticks (1.5 seconds, `chrlvTickDead`, `chraction.c`) and frees
@@ -240,7 +243,8 @@ all of them are sized when the stage loads.
 and the watch, both in that page's reset list:
 
 - **Visual Dead Bodies Kept** (`[display] dead_bodies_kept`, 0 to 4, default
-  1, which is 100, the owner's choice): **Original**, **100**, **500**,
+  1, which is 100, on the desktop builds and 0, Original, in the browser,
+  both the owner's choices): **Original**, **100**, **500**,
   **1000**, **5000 (unstable)**, the owner's names. Original keeps no body:
   each fades and is freed as inherited. A number is how many bodies a solo
   mission keeps.
@@ -304,11 +308,23 @@ stage's pools to be sized), so a change applies from the next mission start.
 Mission records are not marked: the setting changes nothing a mission is
 played by.
 
-**The default by build.** 100 is the default of a build someone plays: one
-with `GE_VIDEO` that is not a comparison build, so the Windows, Linux, macOS
-and browser games (`PORT_DEAD_BODIES_DEFAULT_FOR`, `port_dead_bodies.h`). Two
-kinds of build start at Original, because their recorded figures were
-measured with Rare's pools and a level above Original grows them:
+**The default by build.** 100 is the default of a desktop build someone
+plays: one with `GE_VIDEO` that is neither a comparison build nor the
+browser build, so the Windows, Linux and macOS games
+(`PORT_DEAD_BODIES_DEFAULT_FOR`, `port_dead_bodies.h`). The browser build
+(`__EMSCRIPTEN__`) starts at Original, the owner's choice on the figures
+under "The default of 100": a drawn body cost Chrome on this laptop three
+to six times what it cost the Windows build, a forced firefight with the
+count full fell from 57 to between 42 and 49 fps, and nothing was measured
+on a phone or tablet. The row is the same there, so a browser player can
+choose a count, and Reset This Page returns the row to Original there,
+since a reset uses the build's own default (FORK-103). No harness compiles
+for the browser, so `port_dead_bodies.c` holds that default with a static
+assertion the browser build compiles. A browser `midas.ini` that already
+holds `dead_bodies_kept=1`, written or saved in the hours a5a13798 was the
+deployed page, keeps its 100. Two more kinds of build start at Original,
+because their recorded figures were measured with Rare's pools and a level
+above Original grows them:
 
 - a headless build (no `GE_VIDEO`), which draws nothing and reads no
   `midas.ini`: the 64-bit play sets' frames and pool budgets
@@ -328,8 +344,9 @@ reason. No automated 64-bit run therefore plays at the shipped default, and
 64-bit run made at that level is under Validation. The benchmark's `matched`
 preset (`scripts/port/bench/scenarios.json`) sets `dead_bodies_kept=0` too,
 since it compares the engines with stock, which frees its bodies; `default`
-runs each build as it ships. `GE_DEAD_BODIES_LEVEL=N` sets the level of any
-build for one run.
+runs each build as it ships, so the browser runner's `default` preset plays
+at Original again. `GE_DEAD_BODIES_LEVEL=N` sets the level of any build for
+one run.
 
 **The limits raised** (the owner's second question). Each is sized when the
 stage loads, by the stage's count; at Original every figure is Rare's:
@@ -634,6 +651,21 @@ were deleted afterwards, so the figures are here):
     `bright-builds-check.ts all` pass. The 64-bit gate's three trees were
     not run again; the 64-bit video tree above compiled the change with the
     gate's flags.
+- *The browser's default of Original* (2026-12-05, after a5a13798). The
+  change is a third input to `PORT_DEAD_BODIES_DEFAULT_FOR`
+  (`PORT_DEAD_BODIES_BUILD_BROWSER`, from `__EMSCRIPTEN__`), the static
+  assertion in `port_dead_bodies.c`, and text. `test_ads.sh` (whose
+  `test_dead_bodies.c` checks the rule for each kind of build), `test_hud.sh`
+  and `test_harness_widths.sh` pass in the container at 32 and 64 bits;
+  `settings_placement.py`, `settings_reset.py` and `bright-builds-check.ts
+  all` pass. `web_build.py video` built the browser runtime, compiling
+  `port_dead_bodies.c` with the assertion, so that build's default is
+  Original; the assertion was not seen failing, and the browser build was
+  not played. The Windows build was rebuilt and the gallery regenerated with
+  it (0 changed image cells, `verify` passes). No benchmark was run: nothing
+  drawn or computed in a frame changes, the Windows build's default is as
+  measured above, and the browser's is the Original those runs compared
+  against. The 64-bit gate was not run again.
 - *Not done.* The automated runs count and time more than they judge the
   picture: the session looked only at screenshots of the tunnel and of Dam's
   start, which show the bodies lying where they fell. No run opened a door

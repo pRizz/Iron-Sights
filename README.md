@@ -102,7 +102,7 @@ Successful `main` builds deploy automatically to GitHub Pages. See [compatibilit
 - **Suspend points:** four manual slots, quicksave/quickload, and undo-load for solo missions (Windows and the i686 Linux and Steam Deck builds; 64-bit builds have none).
 - **Reinforcements (Original by default):** each mission's difficulty page sets how many extra guards come after you: **Original**, **Relentless**, or **Relentless 2x**, **5x** or **10x**, through clones of guards who hear you and fresh guards sent from out of sight once you are spotted. See [Reinforcements](#reinforcements).
 - **Headshots Only (off by default):** a second row on each mission's difficulty page makes only your head hits hurt guards. Runs completed this way get their own best-times column. See [Headshots Only](#headshots-only).
-- **Visual Dead Bodies Kept (100 by default):** solo missions keep dead guards where they fall instead of fading them out. **Gameplay > Iron Sights > Enemies** sets how many, **100**, **500**, **1000** or **5000 (unstable)**, or **Original** for none, with **Dead Bodies Shootable** (on by default) for whether they take your shots. See [Dead bodies](#dead-bodies).
+- **Visual Dead Bodies Kept (100 by default, Original in the browser):** solo missions keep dead guards where they fall instead of fading them out. **Gameplay > Iron Sights > Enemies** sets how many, **100**, **500**, **1000** or **5000 (unstable)**, or **Original** for none, with **Dead Bodies Shootable** (on by default) for whether they take your shots. See [Dead bodies](#dead-bodies).
 
 See [Playing](#playing) below for controls and settings.
 
@@ -393,6 +393,8 @@ where they fell in solo missions:
 - **100**, the default, **500**, **1000** and **5000 (unstable)** keep that
   many bodies; when a mission has its count, the oldest body fades to make
   room for the next. **Original** keeps none: every body fades as before.
+  The browser build starts at **Original**, since bodies cost it more;
+  choose a count there to keep them.
 - A kept body is only drawn. To the game the guard is gone, as in the
   original, so missions, scripts and reinforcements run as they always do,
   and you walk through bodies.

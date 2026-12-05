@@ -4,6 +4,11 @@
 #include <str.h>
 #include "port_dead_bodies.h"
 
+/* No harness compiles for the browser, so its default is held here. */
+#ifdef __EMSCRIPTEN__
+_Static_assert(PORT_DEAD_BODIES_DEFAULT == PORT_DEAD_BODIES_ORIGINAL, "the browser build starts at Original");
+#endif
+
 static s32 deadBodiesKept = PORT_DEAD_BODIES_DEFAULT;
 static s32 deadBodiesShootable = PORT_DEAD_BODIES_SHOOTABLE_DEFAULT;
 

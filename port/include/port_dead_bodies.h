@@ -4,8 +4,9 @@
  * (chrlvTickDead) and frees it: its character slot, model slot and prop go
  * back to their pools, and scripts see that it no longer exists.
  *
- * Original keeps that: no body is kept. 100 (the default), 500, 1000 and
- * 5000 keep that many bodies in a solo mission. A body is kept at the tick Rare would have freed it, and at
+ * Original keeps that: no body is kept. 100 (the default of a desktop
+ * build), 500, 1000 and 5000 keep that many bodies in a solo mission. A body
+ * is kept at the tick Rare would have freed it, and at
  * that tick it becomes, to the game, a character that no longer exists:
  * - its number is cleared and chrFindByLiteralId passes over it, so a script
  *   that waits for it to be gone (Rare's clone rule, a respawn of a fixed
@@ -43,15 +44,25 @@
 
 #define PORT_DEAD_BODIES_ORIGINAL 0
 #define PORT_DEAD_BODIES_MAX 4
-/* 100 by default in a build someone plays (the owner's choice, 2026-12-05).
- * A build that draws nothing (no GE_VIDEO: the headless builds, which read no
- * midas.ini) and the comparison build (GE_COMPARE) start at Original: the
- * setting is drawn only, and their pool budgets, traces and digests were
- * measured with Rare's pools. GE_DEAD_BODIES_LEVEL sets any build's level for
- * an audit (port_dead_bodies_audit.h). */
+/* 100 by default in a desktop build someone plays (the owner's choice,
+ * 2026-12-05). Three kinds of build start at Original:
+ * - one that draws nothing (no GE_VIDEO: the headless builds, which read no
+ *   midas.ini) and the comparison build (GE_COMPARE): the setting is drawn
+ *   only, and their pool budgets, traces and digests were measured with
+ *   Rare's pools;
+ * - the browser build (the owner's choice, the same day): a drawn body costs
+ *   it three to six times what it costs the Windows build, and nothing was
+ *   measured on a phone or tablet. A player there can still choose a count.
+ * GE_DEAD_BODIES_LEVEL sets any build's level for an audit
+ * (port_dead_bodies_audit.h). */
 #define PORT_DEAD_BODIES_PLAYED_DEFAULT 1
-#define PORT_DEAD_BODIES_DEFAULT_FOR(video, compare) \
-    (((video) && !(compare)) ? PORT_DEAD_BODIES_PLAYED_DEFAULT : PORT_DEAD_BODIES_ORIGINAL)
+#define PORT_DEAD_BODIES_DEFAULT_FOR(video, compare, browser) \
+    (((video) && !(compare) && !(browser)) ? PORT_DEAD_BODIES_PLAYED_DEFAULT : PORT_DEAD_BODIES_ORIGINAL)
+#ifdef __EMSCRIPTEN__
+#define PORT_DEAD_BODIES_BUILD_BROWSER 1
+#else
+#define PORT_DEAD_BODIES_BUILD_BROWSER 0
+#endif
 #ifdef GE_VIDEO
 #define PORT_DEAD_BODIES_BUILD_DRAWS 1
 #else
@@ -63,7 +74,8 @@
 #define PORT_DEAD_BODIES_BUILD_COMPARES 0
 #endif
 #define PORT_DEAD_BODIES_DEFAULT \
-    PORT_DEAD_BODIES_DEFAULT_FOR(PORT_DEAD_BODIES_BUILD_DRAWS, PORT_DEAD_BODIES_BUILD_COMPARES)
+    PORT_DEAD_BODIES_DEFAULT_FOR(PORT_DEAD_BODIES_BUILD_DRAWS, PORT_DEAD_BODIES_BUILD_COMPARES, \
+                                 PORT_DEAD_BODIES_BUILD_BROWSER)
 #define PORT_DEAD_BODIES_SHOOTABLE_DEFAULT 1
 
 /* Kept bodies one shot marks at most (a shot holds 10 hits in all). */

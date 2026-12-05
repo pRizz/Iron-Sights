@@ -331,12 +331,14 @@ padN_stickmode.
                       |            | rest. Drawn only. Iron Sights > Enemies.
   dead_bodies_kept    | 1          | Visual Dead Bodies Kept: 0 = Original
                       |            | (none kept: a dead guard fades after
-                      |            | 1.5 s). 1, 2, 3, 4 = 100, 500, 1000, 5000
-                      |            | (unstable): that many bodies stay where
-                      |            | they fell, the oldest fading when the
-                      |            | count is full. The game treats a kept
-                      |            | body as gone; it is only drawn, at most
-                      |            | 1000 in a frame (the nearest in view).
+                      |            | 1.5 s; the browser's default, where a
+                      |            | body costs more to draw). 1, 2, 3, 4 =
+                      |            | 100, 500, 1000, 5000 (unstable): that
+                      |            | many bodies stay where they fell, the
+                      |            | oldest fading when the count is full.
+                      |            | The game treats a kept body as gone; it
+                      |            | is only drawn, at most 1000 in a frame
+                      |            | (the nearest in view).
                       |            | The stage's pools grow to hold them.
                       |            | Solo missions only; read at mission
                       |            | start. Iron Sights > Enemies.
