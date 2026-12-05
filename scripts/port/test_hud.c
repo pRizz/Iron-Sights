@@ -22,7 +22,7 @@ static s32 testSeat, live = 1, playerCount = 1;
 static s32 missionClockEnabled = 1;
 s32 g_UpperTextDisplayFlag, display_upper_text_window, upper_text_window_timer = -1;
 s32 portMissionTimer(void) { return missionClockEnabled; }
-static s32 inventory[40], inventoryCount, currentWeapon;
+static s32 inventory[40], inventoryCount, currentWeapon, currentLeft;
 static save_data bestSave;
 static s32 bestTimes[3][3];
 s32 selected_folder_num;
@@ -56,7 +56,7 @@ Gfx *portSprintIndicatorDraw(Gfx *g) { return g; } /* port_sprint_feedback.c (FO
 void portSprintFeedbackReset(s32 player) { (void) player; }
 s32 bondinvCountTotalItemsInInv(void) { return inventoryCount; }
 s32 bondinvGetTextbyInvIndex(s32 i) { return inventory[i]; }
-ITEM_IDS getCurrentPlayerWeaponId(GUNHAND hand) { return hand == GUNRIGHT ? currentWeapon : ITEM_UNARMED; }
+ITEM_IDS getCurrentPlayerWeaponId(GUNHAND hand) { return hand == GUNRIGHT ? currentWeapon : currentLeft; }
 s32 bondinvItemAvailableForHand(ITEM_IDS right, ITEM_IDS left) { (void)right; (void)left; return 0; }
 static s32 sniperOwned;
 s32 bondinvItemAvailable(ITEM_IDS item) { return item == ITEM_SNIPERRIFLE && sniperOwned; }
@@ -292,6 +292,7 @@ static void testMainObjectiveCue(void)
 #include "test_hud_vector.inl"
 #include "test_hud_kill_markers.inl"
 #include "test_hud_best.inl"
+#include "test_hud_strip.inl"
 
 int main(void)
 {
@@ -310,7 +311,7 @@ int main(void)
     testScriptedObjectiveEchoTable();
     testScriptedObjectiveEchoYields();
     testHudVectorWholeWords();
-    testMissionBestCategory();
+    testMissionBestCategory(); testStripLayout();
 #if IS_64_BIT
     testHitMarkerWholeWords();
 #endif

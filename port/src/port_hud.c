@@ -24,6 +24,7 @@
 #include "port_ads.h"
 #include "port_hud.h"
 #include "port_hud_weapons.h"
+#include "port_hud_strip.h"
 #include "port_objective_progress.h"
 #include "port_crosshair.h"
 #include "port_mission_clock.h"
@@ -289,9 +290,7 @@ s32 portHudWeaponStripShown(void)
 
 s32 portHudWeaponStripTopInset(void)
 {
-    /* Reserve a small caption row above the original ammo counters. Keep the
-     * icon row stable when the caption fades or a gadget is equipped. */
-    return PORT_HUD_WEAPON_BOTTOM + (phOptions[4] && portIconCacheReady() ? 7 : 0);
+    return portHudStripTopInset(phOptions[4] && portIconCacheReady());
 }
 
 s32 portHudAlwaysHealthShown(void)
@@ -334,7 +333,7 @@ static s32 phWeaponIcon(s32 item)
 
 static s32 phStripStart(s32 count, s32 selected, s32 slots)
 {
-    s32 start = selected < 0 ? 0 : selected - slots / 2;
+    s32 start = selected < 0 ? 0 : selected - (slots - 1) / 2; /* two cards: the selected one, then the next */
     if (start > count - slots) start = count - slots;
     return start < 0 ? 0 : start;
 }
@@ -421,7 +420,8 @@ static Gfx *phRect(Gfx *g, f32 x, f32 y, f32 w, f32 h, u32 rgba)
     return g + 1;
 }
 
-static Gfx *phTextAligned(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth, s32 centered)
+/* Centred on x and kept between left and right when right > left. */
+static Gfx *phTextAligned(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth, s32 left, s32 right)
 {
     char line[196];
     s32 h, w;
@@ -433,8 +433,7 @@ static Gfx *phTextAligned(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32
         if (w <= maxWidth || !line[0]) break;
         line[strlen(line)-1] = '\0';
     }
-    if (centered) {
-        const s32 left = viGetViewLeft()+4, right = viGetViewLeft()+viGetViewWidth()-4;
+    if (right > left) {
         x -= w/2;
         if (x+w > right) x = right-w;
         if (x < left) x = left;
@@ -451,7 +450,7 @@ static Gfx *phTextAligned(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32
 
 static Gfx *phText(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth)
 {
-    return phTextAligned(g, text, x, y, scale, color, maxWidth, FALSE);
+    return phTextAligned(g, text, x, y, scale, color, maxWidth, 0, 0);
 }
 
 /* A pair card shows both guns: the left hand's behind and up-left, the right
@@ -487,41 +486,39 @@ static Gfx *phDrawStrip(Gfx *g)
 {
     HudWeapon weapons[HUD_WEAPONS];
     s32 selected, n = portHudWeapons(weapons, HUD_WEAPONS, &selected);
-    const f32 scale = 0.7f, pitch = 54 * scale;
-    s32 width = viGetViewWidth(), slots = (s32)((width - 36 * scale) / pitch);
+    const f32 scale = PORT_HUD_STRIP_SCALE, pitch = PORT_HUD_STRIP_PITCH;
+    const HudStripLayout layout = portHudStripLayout(n, phOptions[4] && portIconCacheReady());
+    const s32 slots = layout.slots;
+    const f32 x = layout.x, y = layout.y;
     s32 i, start;
-    f32 x, y = viGetViewTop() + viGetViewHeight() - portHudWeaponStripTopInset();
     const f32 opacity = phQuietScale(phState[get_cur_playernum()].weaponIdle, 0.1f); /* idle: 10% */
     const f32 captionOpacity = phQuietScale(phState[get_cur_playernum()].weaponIdle, 0.0f);
     char label[64];
     if (!n || slots < 1) return g;
-    if (slots > 5) slots = 5;
-    if (slots > n) slots = n;
     start = phStripStart(n, selected, slots);
-    x = viGetViewLeft() + (width - slots * pitch) / 2;
     for (i = 0; i < slots; i++)
         g = phDrawCard(g, weapons, n, &weapons[start+i], x + i*pitch, y, start + i == selected, opacity);
-    if (start) {
+    if (start && layout.labels) {
         snprintf(label, sizeof(label), "+%d", start);
         g = phText(g, label, (s32)(x-17*scale+0.5f), (s32)(y+5*scale+0.5f), 0.6f*scale, phOpacity(0xc3ccd4ff, opacity), (s32)(17*scale));
     }
-    if (start+slots < n) {
+    if (start+slots < n && layout.labels) {
         snprintf(label, sizeof(label), "+%d", n-start-slots);
         g = phText(g, label, (s32)(x+slots*pitch+2*scale+0.5f), (s32)(y+5*scale+0.5f), 0.6f*scale, phOpacity(0xc3ccd4ff, opacity), (s32)(18*scale));
     }
     if (phOptions[4] && selected >= 0 && phWeaponIcon(weapons[selected].item) >= 0 && captionOpacity > 0) {
         const s32 center = (s32)(x+(selected-start)*pitch+26*scale+0.5f);
-        const s32 top = (s32)(y+17*scale+1.5f);
-        const s32 maxWidth = width < 108 ? width-12 : 96;
+        const s32 top = (s32)layout.captionY, left = (s32)layout.left, right = (s32)layout.right;
+        const s32 maxWidth = right - left < 96 ? right - left : 96;
         char name[132];
         portHudWeaponName(weapons, n, &weapons[selected], name, sizeof(name));
         /* Shift after viewport/HUD scaling: one physical framebuffer pixel. */
         gDPNoOpTag(g++, portHudTextOffsetTag(1, 1));
         g = phTextAligned(g, name, center, top, 0.5f,
-            phOpacity(0x000000dd, captionOpacity), maxWidth, TRUE);
+            phOpacity(0x000000dd, captionOpacity), maxWidth, left, right);
         gDPNoOpTag(g++, portHudTextOffsetTag(0, 0));
         g = phTextAligned(g, name, center, top, 0.5f,
-            phOpacity(0xf2ffdcff, captionOpacity), maxWidth, TRUE);
+            phOpacity(0xf2ffdcff, captionOpacity), maxWidth, left, right);
     }
     return g;
 }

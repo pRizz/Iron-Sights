@@ -28,7 +28,8 @@ three seconds after selection, then fades to zero over one second; the icon
 strip retains its separate idle opacity, 10% since 2026-11-14 (20% before; the
 owner wanted the idle list quieter). Icon mode reserves a small label
 row above the ammo counters, including after the name disappears, and pickup
-messages account for that row. Text fallback builds keep the text-only layout.
+messages account for that row. In split-screen the row is above the cards
+since 2026-12-05 (FORK-009). Text fallback builds keep the text-only layout.
 HUD timing tests cover complete caption disappearance and restoration on
 weapon changes at 30/60/120/240 Hz. Solo wide/4:3 and four-player captures
 checked placement, idle disappearance and selection refresh; Windows/Linux
