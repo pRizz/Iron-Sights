@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Keep WHATS_NEW.md, the dated list of player-visible changes (FORK-116).
+
+WHATS_NEW.md has a `## YYYY-MM-DD` heading for each day something a player can
+notice changed, newest first, and under it one-line bullets. A bullet starts
+with Added, Changed, Fixed or Removed and ends with its inventory entries in
+brackets, such as `(FORK-114)`. Bullets stay on one line so that Git's union
+merge (.gitattributes) can join two branches' additions.
+
+    python scripts/port/whats_new.py                  check the file
+    python scripts/port/whats_new.py add "Added ..."  add a bullet under today
+    python scripts/port/whats_new.py tidy             join repeated dates after a merge
+    python scripts/port/whats_new.py commit-msg FILE  the commit-msg hook
+
+The commit-msg hook refuses a commit that stages a change under PLAYER_PATHS
+without a new bullet, unless its message has the line `Changelog: none`.
+"""
+import datetime
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+FILE = 'WHATS_NEW.md'
+INVENTORY = 'FORK_CHANGES.md'
+VERBS = ('Added', 'Changed', 'Fixed', 'Removed')
+MAX_BULLET = 240
+# a staged change under one of these may be something a player notices
+PLAYER_PATHS = ('src/', 'port/', 'include/', 'web/src/', 'web/public/', 'web/index.html')
+
+HEADING = re.compile(r'^## (\d{4}-\d{2}-\d{2})$')
+REFS = re.compile(r'\(([^()]*\bFORK-\d{3}\b[^()]*)\)$')
+FORK_ID = re.compile(r'\bFORK-\d{3}\b')
+NONE_LINE = re.compile(r'^Changelog:\s*none\b', re.I | re.M)
+
+
+def parse(text):
+    """(preamble lines, [(date string, [bullets])], errors) of the file's text."""
+    preamble, sections, errors = [], [], []
+    for number, line in enumerate(text.splitlines(), 1):
+        if line.startswith('## '):
+            match = HEADING.match(line)
+            if not match:
+                errors.append(f'line {number}: a heading is "## YYYY-MM-DD", not "{line}"')
+            sections.append((match.group(1) if match else line[3:], []))
+        elif not sections:
+            preamble.append(line)
+        elif line.startswith('- '):
+            sections[-1][1].append(line[2:])
+        elif line.strip():
+            errors.append(f'line {number}: under a date every line is one "- " bullet: "{line[:60]}"')
+    return preamble, sections, errors
+
+
+def bullet_errors(bullet, known_ids):
+    """What is wrong with one bullet's text (without its "- ")."""
+    errors = []
+    if not bullet.startswith(tuple(verb + ' ' for verb in VERBS)):
+        errors.append('starts with none of ' + ', '.join(VERBS))
+    refs = REFS.search(bullet)
+    if not refs:
+        errors.append('does not end with its inventory entries, such as (FORK-114)')
+    elif known_ids is not None:
+        unknown = [ref for ref in FORK_ID.findall(refs.group(1)) if ref not in known_ids]
+        if unknown:
+            errors.append(f'names {", ".join(unknown)}, which {INVENTORY} does not')
+    if len(bullet) > MAX_BULLET:
+        errors.append(f'is {len(bullet)} characters, above {MAX_BULLET}')
+    return errors
+
+
+def check(text, known_ids, today):
+    """Every error in the file's text. known_ids None skips the inventory lookup."""
+    _, sections, errors = parse(text)
+    if not sections:
+        errors.append('no "## YYYY-MM-DD" section')
+    seen, previous = set(), None
+    for date, bullets in sections:
+        try:
+            day = datetime.date.fromisoformat(date)
+        except ValueError:
+            errors.append(f'{date}: not a date')
+            continue
+        if date in seen:
+            errors.append(f'{date}: appears twice; run "whats_new.py tidy"')
+        elif previous is not None and day > previous:
+            errors.append(f'{date}: newer than the date above it; run "whats_new.py tidy"')
+        seen.add(date)
+        previous = day if previous is None else min(previous, day)
+        if day > today + datetime.timedelta(days=1):
+            errors.append(f'{date}: in the future')
+        if not bullets:
+            errors.append(f'{date}: no bullet')
+        for bullet in bullets:
+            errors += [f'{date}: "{bullet[:50]}..." {error}' for error in bullet_errors(bullet, known_ids)]
+    flat = [bullet for _, bullets in sections for bullet in bullets]
+    errors += [f'"{bullet[:50]}..." appears twice' for bullet in sorted({b for b in flat if flat.count(b) > 1})]
+    return errors
+
+
+def render(preamble, sections):
+    """The file's text: dates joined and newest first, repeated bullets dropped."""
+    by_date = {}
+    for date, bullets in sections:
+        kept = by_date.setdefault(date, [])
+        kept += [bullet for bullet in bullets if bullet not in kept]
+    while preamble and not preamble[-1].strip():
+        preamble = preamble[:-1]
+    lines = list(preamble)
+    for date in sorted(by_date, reverse=True):
+        lines += ['', f'## {date}', ''] + [f'- {bullet}' for bullet in by_date[date]]
+    return '\n'.join(lines) + '\n'
+
+
+def add(text, bullet, date):
+    """The file's text with the bullet at the end of the date's section."""
+    preamble, sections, _ = parse(text)
+    return render(preamble, sections + [(date, [bullet])])
+
+
+def needs_entry(staged, added_bullets, message):
+    """Whether a commit of these staged paths lacks its changelog line."""
+    if not any(path.startswith(PLAYER_PATHS) for path in staged):
+        return False
+    body = '\n'.join(line for line in message.splitlines() if not line.startswith('#'))
+    return not added_bullets and not NONE_LINE.search(body)
+
+
+def git(*args):
+    return subprocess.run(['git', '-C', str(ROOT), *args], capture_output=True, text=True, encoding='utf-8',
+                          check=True).stdout
+
+
+def read():
+    return (ROOT / FILE).read_text(encoding='utf-8')
+
+
+def write(text):
+    (ROOT / FILE).write_bytes(text.encode('utf-8'))
+
+
+def known_ids():
+    return set(FORK_ID.findall((ROOT / INVENTORY).read_text(encoding='utf-8')))
+
+
+def commit_msg(message_file):
+    git_dir = Path(git('rev-parse', '--absolute-git-dir').strip())
+    if (git_dir / 'MERGE_HEAD').exists():
+        return []
+    staged = git('diff', '--cached', '--name-only').splitlines()
+    diff = git('diff', '--cached', '-U0', '--', FILE).splitlines()
+    added = [line for line in diff if line.startswith('+- ')]
+    message = Path(message_file).read_text(encoding='utf-8', errors='replace')
+    if not needs_entry(staged, added, message):
+        return []
+    return [f'this commit changes game files and adds no line to {FILE}.',
+            '  A change a player can notice: python scripts/port/whats_new.py add "Added ... (FORK-NNN)"',
+            f'  and stage {FILE}. Otherwise end the commit message with the line: Changelog: none']
+
+
+def main(argv):
+    command = argv[0] if argv else 'check'
+    today = datetime.date.today()
+    if command == 'check' and len(argv) <= 1:
+        errors = check(read(), known_ids(), today)
+    elif command == 'tidy' and len(argv) == 1:
+        preamble, sections, errors = parse(read())
+        if not errors:
+            write(render(preamble, sections))
+    elif command == 'add' and len(argv) in (2, 3):
+        date = argv[2] if len(argv) == 3 else today.isoformat()
+        errors = [f'"{argv[1][:50]}..." {error}' for error in bullet_errors(argv[1], known_ids())]
+        if not errors:
+            write(add(read(), argv[1], date))
+            errors = check(read(), None, today)
+    elif command == 'commit-msg' and len(argv) == 2:
+        errors = commit_msg(argv[1])
+    else:
+        print(__doc__, file=sys.stderr)
+        return 2
+    for error in errors:
+        print(f'whats_new: {error}', file=sys.stderr)
+    return 1 if errors else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

@@ -21,6 +21,8 @@ Earlier video: [ADS Update — Hands, Better Sights & Sniper Scope Zoom (60 FPS)
 
 **[See the full list of changes from upstream →](FORK_CHANGES.md)** — the maintained inventory of this fork's additions, modifications, settings, and fixes.
 
+**[What's new, day by day →](WHATS_NEW.md)** — one line for each change you can notice in the game.
+
 This fork includes upstream **1.0.2b** at `9062f9f120b7`, including its audio,
 high-tick aiming, collision and controller fixes. See the inherited
 [changelog](CHANGELOG.md). Optional Weapon FOV applies in hip fire and blends

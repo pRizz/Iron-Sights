@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+# A checkout from before WHATS_NEW.md has no tool to run.
+[ -f scripts/port/whats_new.py ] || exit 0
+python=$(git config --get midas.galleryPython || true)
+if [ -z "$python" ]; then python=python3; fi
+exec "$python" scripts/port/whats_new.py commit-msg "$1"

@@ -2,3 +2,6 @@
 * text=auto eol=lf
 # Vendored release files stay byte-identical to their manifest.
 port/fast3d/open_assets/** -text
+# Two branches' new changelog lines are both kept; whats_new.py tidy joins a
+# date that then appears twice.
+WHATS_NEW.md merge=union

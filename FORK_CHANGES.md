@@ -30,6 +30,81 @@ new areas. Status describes implementation state, not Git publication state.
 
 ## Inventory
 
+### FORK-116 — What's New: a dated list of player-visible changes
+
+**Status:** implemented on 2026-12-05 at the owner's request, and committed on
+a branch for the owner to review the backfilled lines. The owner asked for a
+changelog kept by a repository rule, with concise bullets grouped by date,
+and chose a hand-written file over lines generated from commit trailers.
+
+**Why:** nothing in the repository said what changed on a given day.
+`CHANGELOG.md` is upstream's and ends at 1.0.2b; this inventory is ordered by
+feature and is too long to skim; CI publishes a build on every push to `main`
+with notes that do not say what changed, which is why the updater's What's
+New button was removed (FORK-095).
+
+**Behaviour:**
+
+- [WHATS_NEW.md](WHATS_NEW.md) has a `## YYYY-MM-DD` heading for each day
+  something a player can notice changed, newest first, with one-line bullets
+  under it. A bullet starts with Added, Changed, Fixed or Removed and ends
+  with its inventory entries in brackets. Upstream's `CHANGELOG.md` is left
+  as upstream wrote it, so a later upstream merge does not conflict.
+- The rule is the What's new section of [AGENTS.md](AGENTS.md#whats-new):
+  which changes get a line, how a line is written, and that a commit changing
+  files under `src/`, `port/`, `include/`, `web/src/`, `web/public/` or
+  `web/index.html` without a new line ends its message with `Changelog:
+  none`. `CONTRIBUTING.md`, the README and the PR checklist link the file.
+- `scripts/port/whats_new.py` (standard library only) checks the file: the
+  headings' form and order, no date twice, none more than a day ahead of the
+  machine's date, each bullet's first word, its length (240 characters at
+  most), its bracketed `FORK-NNN` references, which must each appear in this
+  inventory, and no bullet twice. `add "TEXT" [DATE]` puts a bullet under
+  today's date or the one given; `tidy` joins a date that appears twice and
+  sorts the dates; `commit-msg FILE` is the hook's check.
+- `.githooks/pre-commit` runs the check, and the new `.githooks/commit-msg`
+  refuses a commit that stages a game file without a new bullet or the
+  `Changelog: none` line. A merge commit is passed. Both hook lines do
+  nothing in a checkout that has no `scripts/port/whats_new.py`, because one
+  clone's hooks can serve worktrees on older branches. CI's tests step runs
+  `test_whats_new.py` and the check; it does not read commit messages, so a
+  clone without the hooks can still commit a game change with no line.
+- `.gitattributes` gives the file Git's `union` merge, so two branches' new
+  lines are both kept instead of conflicting.
+- The lines for 2026-10-21 to 2026-12-05 (137 bullets under 33 dates) were
+  written on 2026-12-05 from the 752 commit subjects since the baseline, with
+  each line's entry taken from this inventory. They use each setting's name
+  at the time. Pose Lab, the benchmarks, the 64-bit and macOS work before a
+  shipped package, and other tooling have no line.
+
+**Not done:** CI's release notes do not yet quote the file, and the
+updater's What's New button is not restored.
+
+**Sources:** [WHATS_NEW.md](WHATS_NEW.md),
+[the tool](scripts/port/whats_new.py), [its test](scripts/port/test_whats_new.py),
+[pre-commit](.githooks/pre-commit), [commit-msg](.githooks/commit-msg),
+[.gitattributes](.gitattributes), [AGENTS.md](AGENTS.md),
+[CONTRIBUTING.md](CONTRIBUTING.md), [README.md](README.md),
+[PR checklist](scripts/port/project_pr_checklist.md),
+[CI](.github/workflows/windows-release.yml).
+
+**Validation (2026-12-05, Windows):** `python scripts/port/test_whats_new.py`
+passes its 15 tests and `python scripts/port/whats_new.py` passes on the
+file. `sh .githooks/commit-msg` was run by hand against staged changes: it
+passed a documentation-only stage, refused a staged `src/game/front.c`
+change, and passed the same stage with `Changelog: none` in the message and
+with a staged bullet. In a scratch repository holding the file, the tool and
+`.gitattributes`, two branches that each opened the same new date merged
+without a conflict into one section holding both bullets, as did two
+branches extending one date and a rebase, and the check passed on each
+result. The CI workflow is one of the review gallery's deferred inputs, so
+its two new lines made the gallery stale: it was regenerated from this
+worktree's own build (0 changed image cells; only `index.html` and
+`manifest.json` changed) and `hand_gallery.py verify` passes. The new hook
+lines did not run from this worktree's own commit, since this clone's
+`core.hooksPath` names the main checkout's `.githooks`, and the CI step has
+not run.
+
 ### FORK-115 — Reinforcement records: each Relentless level keeps its own best times
 
 **Status:** implemented on 2026-12-05 at the owner's request and checked as listed under Validation.
@@ -20147,6 +20222,8 @@ pages, with a ROM-free check in the same hook.
 At the owner's request (2026-11-27), AGENTS.md also asks that a job expected
 to take more than a few minutes be announced with a rough duration and what the
 estimate rests on (frame counts, an earlier run or recorded timings).
+The What's new rule (FORK-116, 2026-12-05) adds a dated, player-facing line
+to `WHATS_NEW.md` for each change a player can notice, beside this inventory.
 
 **Sources:** [AGENTS.md](AGENTS.md), [FORK_CHANGES.md](FORK_CHANGES.md),
 [CONTRIBUTING.md](CONTRIBUTING.md), [README.md](README.md),

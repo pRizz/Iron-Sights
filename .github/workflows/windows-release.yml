@@ -97,6 +97,8 @@ jobs:
           python3 scripts/port/settings_placement.py
           python3 scripts/port/test_settings_reset.py
           python3 scripts/port/settings_reset.py
+          python3 scripts/port/test_whats_new.py
+          python3 scripts/port/whats_new.py
           bash scripts/port/test_mission_hints.sh
           bash scripts/port/test_ending_song.sh
           bash scripts/port/test_wardrobe.sh

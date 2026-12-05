@@ -37,6 +37,34 @@ Before handing off work or preparing a commit/PR, compare the changes with the
 inventory and ensure every changed area is covered. Updating the inventory is
 part of completing the requested work, not a separate optional follow-up.
 
+## What's new
+
+[WHATS_NEW.md](WHATS_NEW.md) is the dated list of what changed for players
+(owner decision, 2026-12-05). The inventory above says what exists and why;
+this file says what changed and when, a line each.
+
+- A change a player can notice gets one line in the same commit: a new,
+  changed or removed setting, changed behaviour, pictures or sound, a fix for
+  something a player could have met, a new download or platform. Add it with
+  `python scripts/port/whats_new.py add "Added ... (FORK-NNN)"`, which puts it
+  under today's date, or write it by hand in the same form.
+- A line starts with Added, Changed, Fixed or Removed, says the change in a
+  player's words (the setting's name as the menu shows it, never a function or
+  file), stays on one line and ends with its inventory entries in brackets.
+  Several commits on one feature in a day share one line: reword it instead of
+  adding another.
+- Tests, tooling, documentation, refactors, benchmarks, ports not yet shipped
+  and inventory bookkeeping get no line. A commit that changes files under
+  `src/`, `port/`, `include/` or the web app's sources without adding a line
+  ends its message with `Changelog: none`; the commit-msg hook refuses it
+  otherwise.
+- Do not rewrite an earlier day's line except to correct an error. A feature
+  that is later renamed or removed gets a new line on that day.
+- The file merges with Git's union driver, so two branches' lines are both
+  kept. If a date then appears twice, `python scripts/port/whats_new.py tidy`
+  joins them. `python scripts/port/whats_new.py` checks the file; the
+  pre-commit hook and CI run it.
+
 ## First-person hand and arm invariants
 
 Before changing hands, arms, wardrobe materials or their render paths, read
@@ -750,7 +778,7 @@ from there. A worktree's gallery run passes its own executable.
 - This is a C/C++ CMake game port. Bun runs development standards checks and the
   browser tooling subpackage under `web/`. Use `bun install --frozen-lockfile`
   inside `web/` for its tests/audit tooling; the repository root has no Bun package.
-- `.githooks/pre-commit` runs `bun scripts/bright-builds-check.ts all`, the settings placement check, then staged gallery verification. Manual runs for installation, debugging or review are allowed; a commit hook rerun needs no separate confirmation.
+- `.githooks/pre-commit` runs `bun scripts/bright-builds-check.ts all`, the settings placement and reset checks, the `WHATS_NEW.md` check, then staged gallery verification. `.githooks/commit-msg` asks a commit that changes game files for its `WHATS_NEW.md` line or `Changelog: none`. Manual runs for installation, debugging or review are allowed; a commit hook rerun needs no separate confirmation.
 - Source changes use the relevant `scripts/port/test_*.sh` checks. Wardrobe/render changes require the arm contracts and gallery workflow above. Documentation/rules-only changes need no game rebuild or render regeneration.
 - A new `scripts/port/test_*.sh` that compiles code under `src/` or `port/` sources `harness_widths.sh` and runs at every width it offers, and every new harness is named in a workflow on a line without `--web` (or run by a harness that is); otherwise it goes on `HARNESS_WIDTH_EXEMPT` or `HARNESS_WORKFLOW_EXEMPT` in `scripts/port/test_harness_widths.sh` with its reason. `test_harness_widths.sh` fails, naming the harness, when neither holds, and when a list entry names no harness or gives no reason.
 - Sound volume is not linear in loudness: the mixer squares each voice's volume (`src/libultrare/audio/env.c`), so two partial voices do not add up to one full voice. Verify audible changes by recording them, not by arithmetic: `GE_AUDIO_CAPTURE=<path.wav>` records the mixed output, and `scripts/port/audit_hit_sound.ps1` is a worked capture-and-measure audit.

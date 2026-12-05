@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""ROM-free checks for the WHATS_NEW.md tool (FORK-116)."""
+import datetime
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import whats_new  # noqa: E402
+
+TODAY = datetime.date(2026, 12, 5)
+IDS = {'FORK-081', 'FORK-114'}
+GOOD = '''# What's new
+
+Intro.
+
+## 2026-12-05
+
+- Added Dead Bodies Kept. (FORK-114)
+
+## 2026-12-03
+
+- Added Relentless 2x. (FORK-081)
+- Fixed a pale band. (FORK-081, issue #15)
+'''
+
+
+def errors(text, ids=IDS, today=TODAY):
+    return whats_new.check(text, ids, today)
+
+
+class Check(unittest.TestCase):
+    def test_good_file_passes(self):
+        self.assertEqual(errors(GOOD), [])
+
+    def test_real_file_passes(self):
+        self.assertEqual(whats_new.check(whats_new.read(), whats_new.known_ids(), datetime.date.today()), [])
+
+    def test_empty_file_fails(self):
+        self.assertTrue(errors('# What\'s new\n'))
+
+    def test_bad_heading_fails(self):
+        self.assertTrue(errors(GOOD.replace('## 2026-12-03', '## December 3')))
+        self.assertTrue(errors(GOOD.replace('## 2026-12-03', '## 2026-13-03')))
+
+    def test_dates_must_descend(self):
+        swapped = GOOD.replace('2026-12-05', 'X').replace('2026-12-03', '2026-12-05').replace('X', '2026-12-03')
+        self.assertTrue(any('tidy' in error for error in errors(swapped)))
+
+    def test_repeated_date_fails(self):
+        self.assertTrue(any('twice' in error for error in errors(GOOD.replace('2026-12-03', '2026-12-05'))))
+
+    def test_future_date_fails_but_tomorrow_passes(self):
+        self.assertEqual(errors(GOOD, today=datetime.date(2026, 12, 4)), [])
+        self.assertTrue(errors(GOOD, today=datetime.date(2026, 12, 3)))
+
+    def test_bullet_needs_verb_reference_and_one_line(self):
+        self.assertTrue(errors(GOOD.replace('- Added Relentless', '- Relentless')))
+        self.assertTrue(errors(GOOD.replace(' (FORK-114)', '')))
+        self.assertTrue(errors(GOOD.replace('(FORK-114)', '(FORK-999)')))
+        self.assertTrue(errors(GOOD.replace('Kept. (FORK-114)', 'Kept.\n  (FORK-114)')))
+        self.assertTrue(errors(GOOD.replace('Kept.', 'Kept' + ' and more' * 40 + '.')))
+
+    def test_unknown_reference_passes_without_the_inventory(self):
+        self.assertEqual(errors(GOOD.replace('(FORK-114)', '(FORK-999)'), ids=None), [])
+
+    def test_empty_section_and_repeated_bullet_fail(self):
+        self.assertTrue(errors(GOOD.replace('- Added Dead Bodies Kept. (FORK-114)\n', '')))
+        self.assertTrue(errors(GOOD + '- Added Dead Bodies Kept. (FORK-114)\n'))
+
+
+class Edit(unittest.TestCase):
+    def test_render_round_trips(self):
+        preamble, sections, _ = whats_new.parse(GOOD)
+        self.assertEqual(whats_new.render(preamble, sections), GOOD)
+
+    def test_tidy_joins_a_union_merge(self):
+        merged = GOOD.replace('## 2026-12-03', '## 2026-12-05\n\n- Added Dead Bodies Kept. (FORK-114)\n'
+                              '- Fixed Y. (FORK-114)\n\n## 2026-12-03')
+        self.assertTrue(errors(merged))
+        preamble, sections, _ = whats_new.parse(merged)
+        tidied = whats_new.render(preamble, sections)
+        self.assertIn('- Added Dead Bodies Kept. (FORK-114)\n- Fixed Y. (FORK-114)\n\n## 2026-12-03', tidied)
+        self.assertEqual(tidied.count('## 2026-12-05'), 1)
+        self.assertEqual(tidied.count('Added Dead Bodies Kept'), 1)
+        self.assertEqual(errors(tidied), [])
+
+    def test_add_extends_today_or_opens_a_new_day(self):
+        same = whats_new.add(GOOD, 'Fixed Z. (FORK-114)', '2026-12-05')
+        self.assertIn('- Added Dead Bodies Kept. (FORK-114)\n- Fixed Z. (FORK-114)\n\n## 2026-12-03', same)
+        new = whats_new.add(GOOD, 'Fixed Z. (FORK-114)', '2026-12-06')
+        self.assertIn('Intro.\n\n## 2026-12-06\n\n- Fixed Z. (FORK-114)\n\n## 2026-12-05', new)
+        self.assertEqual(errors(new, today=datetime.date(2026, 12, 6)), [])
+
+
+class CommitMessage(unittest.TestCase):
+    def test_only_game_paths_need_a_line(self):
+        self.assertFalse(whats_new.needs_entry(['scripts/port/x.py', 'README.md', 'web/tests/a.ts'], [], 'Tidy'))
+        for path in ('src/game/front.c', 'port/src/a.c', 'web/src/app.tsx', 'include/x.h'):
+            self.assertTrue(whats_new.needs_entry([path], [], 'Add X'), path)
+
+    def test_a_bullet_or_the_none_line_satisfies_it(self):
+        staged = ['src/game/front.c']
+        self.assertFalse(whats_new.needs_entry(staged, ['+- Added X. (FORK-114)'], 'Add X'))
+        self.assertFalse(whats_new.needs_entry(staged, [], 'Refactor\n\nChangelog: none\n'))
+        self.assertFalse(whats_new.needs_entry(staged, [], 'Refactor\n\nchangelog: None (tooling)\n'))
+        self.assertTrue(whats_new.needs_entry(staged, [], 'Refactor\n\n# Changelog: none\n'))
+        self.assertTrue(whats_new.needs_entry(staged, [], 'Say Changelog: none is allowed\n'))
+
+
+if __name__ == '__main__':
+    unittest.main()
