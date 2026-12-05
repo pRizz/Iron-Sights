@@ -259,7 +259,7 @@ Combat Feedback** and **HUD Additions**. Mission Timer is the original setting o
 - **Decorative Pellets:** on by default, and only in effect with Shotgun Tracers on. Enemies really fire a shotgun as a single shot; this adds four fake pellet tracers in a small cone around it so it looks like a blast, drawn at half opacity so the real shot stands out. Only the real shot can hit.
 - **Explosive Rounds:** off by default. Every bullet makes a small blast where it lands: on a wall or floor, on the guard, object or door that stops it, and once per shotgun blast. **Visual** adds a quick flash, a brief pale puff, shrapnel and a small explosion sound without changing any damage; each blast is gone in under a second. **Explosive** also does splash damage to characters (you included, so mind point-blank walls) and to objects, so rounds can set off barrels and other explosive props. **Whose Rounds** chooses **Everyone** (the default: guards' bullets explode too, apart from shots that hit you) or **Players**. Rounds never shake the screen, always leave two explosion slots free for grenades and mines, and are off in demo playback.
 - **Objective Alerts:** queued notifications show the objective name and its updated status. Turn this off for the original messages.
-- **Mission Timer:** enable this to show elapsed mission time with hundredths at the top left, clear of gadget names and ammo. The clock stays visible during dialogue, with subtitles below its full timer/BEST block and objective alerts below the subtitles. On a mission/difficulty with a timed cheat unlock, its target appears beside your time (`00:42:50 / CHEAT 02:40`). The target is green while within time, amber with ten seconds remaining, and red once exceeded. Uses the same mission clock and whole-second deadline as the unlock check; pauses and suspend restores follow that clock. A saved best time for this mission and difficulty appears below as `BEST 02:03`; it is omitted if no record exists or in 007 mode. The campaign format stores whole seconds and caps records at 17:03, shown as `17:03+`. Difficulties without a cheat target still show elapsed time and any best record. Defaults to Off (`[display] mission_timer=1` enables it). Objectives and normal cheat-unlock eligibility still apply.
+- **Mission Timer:** enable this to show elapsed mission time with hundredths at the top left, clear of gadget names and ammo. The clock stays visible during dialogue, with subtitles below its full timer/BEST block and objective alerts below the subtitles. On a mission/difficulty with a timed cheat unlock, its target appears beside your time (`00:42:50 / CHEAT 02:40`). The target is green while within time, amber with ten seconds remaining, and red once exceeded. Uses the same mission clock and whole-second deadline as the unlock check; pauses and suspend restores follow that clock. A saved best time for this mission and difficulty appears below as `BEST 02:03`; it is omitted if no record exists or in 007 mode. It is the time the debrief compares your run with: your normal record, the Headshots Only record during such a run, or at a Relentless level that level's own best. The campaign format stores whole seconds and caps records at 17:03, shown as `17:03+`; a Relentless level's best has no cap. Difficulties without a cheat target still show elapsed time and any best record. Defaults to Off (`[display] mission_timer=1` enables it). Objectives and normal cheat-unlock eligibility still apply.
 - **Weapon Strip:** a compact list near the bottom, above the ammo counters, highlights your equipped weapon. Cards, icons and text are scaled down by 30%. Larger inventories scroll with selection; `+N` shows how many weapons are outside the visible strip. After three seconds without switching weapons, the strip smoothly fades to 20% opacity; switching weapons brings it back. Each two-gun pair is its own card, in the order the weapon cycle visits it: doubles show **x2**, and a mismatched pair (such as an AR33 with an RC-P90) shows both guns, left hand first. While you own the sniper rifle, unarmed attacks club with its butt, so that card shows the rifle butt and reads **Buttstroke**.
 
 **Number Format**, on HUD Additions, sets how the ammo counters group digits:
@@ -321,9 +321,23 @@ spare guard slots free, so the level's own scripted reinforcements always have
 room. A change applies from the next mission start. Demo playback and
 multiplayer keep Original.
 
+Each Relentless level keeps its own best times. With the Reinforcements row at
+a level, the page's two time columns show that level's records: the fastest
+run at that level, and the fastest Headshots Only run at it. A level is
+exact, so a 10x run counts for 10x alone. Step the row and the times change
+to the next level's at once; at Original the page shows your normal records,
+which still count runs at every level. A level's time opens its record card with
+that level's run and counts, the debrief compares a Relentless run with its
+level's best, and the Mission Timer's BEST shows that time while you play.
+These records follow the normal rule (Agent to 00 Agent, no cheats), are not
+capped at 17:03, and are kept per campaign folder in
+`Data/Saves/reinforcementrecords.ini` (in the browser, with the other saves
+and in save backups); erasing or copying a folder erases or copies them too.
+A best time you already set at a Relentless level appears under that level.
+
 There was a gentler level, **More**, until December 2026. A setting saved as
 More now plays as Relentless, and a best time set at More still says so on its
-record card.
+record card. More has no best times of its own.
 
 ### Headshots Only
 
@@ -414,7 +428,9 @@ Records follow the normal rule (Agent to 00 Agent, no cheats) and are kept per
 campaign folder in `Data/Saves/missionstats.ini` (in the browser, with the
 other saves and in save backups); erasing or copying a folder erases or copies
 them too. A best time set before this build has no run to show; its card says
-so and still gives the counts from then on.
+so and still gives the counts from then on. While the Reinforcements row is at
+a Relentless level, the times, their cards and the debrief's comparison are
+that level's own (see [Reinforcements](#reinforcements)).
 
 Completing a harder difficulty marks the easier ones complete, which unlocks
 them as before, but the save gives them its 17:03 cap as their time. The page,

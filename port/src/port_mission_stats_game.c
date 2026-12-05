@@ -4,7 +4,9 @@
  * which go straight to bossRunTitleStage, from there. When the save records the run
  * (end_of_mission_briefing), the run becomes a completion and, if it is the
  * run behind a best time, that time's record. The debrief reads the note
- * left for the run just played. */
+ * left for the run just played. A run at a Relentless level is also counted
+ * and kept under that level (FORK-115, port_reinforcement_records.c), and its
+ * note compares it with the level's own best. */
 #include <stdio.h>
 #include <time.h>
 #include <ultra64.h>
@@ -17,6 +19,7 @@
 #include "game/gun.h"
 #include "port_headshots_only.h"
 #include "port_mission_stats.h"
+#include "port_reinforcement_records.h"
 #include "port_reinforcements.h"
 
 extern s32 get_is_ramrom_flag(void);   /* ramromreplay.c */
@@ -82,6 +85,8 @@ void portMissionStatsStageEnd(s32 stage, s32 allComplete)
     pendingValid = allComplete != 0;
     portMissionStatsRunEnded(pendingFolder, pendingMission, pendingDifficulty, &pendingRun,
         g_CurrentPlayer != NULL && g_CurrentPlayer->bonddead);
+    portReinforcementRecordsRunEnded(pendingFolder, pendingMission, pendingDifficulty, &pendingRun,
+        g_CurrentPlayer != NULL && g_CurrentPlayer->bonddead);   /* FORK-115: its level's counts */
     fprintf(stderr, "ge: mission stats: folder %d stage %d difficulty %d ended in %d frames (complete %d, kills %d)\n",
         pendingFolder, pendingMission, pendingDifficulty, pendingRun.frames, allComplete != 0, pendingRun.kills);
 }
@@ -100,6 +105,11 @@ void portMissionStatsMissionRecorded(void)
         || selected_folder_num != pendingFolder || selected_difficulty != pendingDifficulty) return;
     debriefNote = portMissionStatsRunCompleted(pendingFolder, pendingMission, pendingDifficulty,
         &pendingRun, pendingPrevious);
+    if (portReinforcementRecordsLevelIndex(pendingRun.reinforcements) >= 0) {
+        /* a Relentless run races its own level's best (FORK-115) */
+        debriefNote = portReinforcementRecordsRunCompleted(pendingFolder, pendingMission, pendingDifficulty,
+            &pendingRun);
+    }
     fprintf(stderr, "ge: mission stats: recorded, new best %d, delta %d frames%s\n",
         debriefNote.newBest, debriefNote.deltaFrames, debriefNote.deltaWhole ? " (whole seconds)" : "");
 }

@@ -6,6 +6,14 @@
  * 1023-second cap that a harder completion left on an easier difficulty
  * reads --:-- (FORK-098). */
 s32 portMissionBestTimeText(s32 mission, s32 folder, s32 difficulty, char *text, s32 size);
+/* FORK-115: the Reinforcements level whose times the page shows. It is the
+ * row's setting, so the page shows the times the next run races: a
+ * Relentless level's own records (port_reinforcement_records.h), or at
+ * Original the save's best and the Headshots Only records as before. */
+s32 portMissionTimesLevel(void);
+/* A time cell's text at that level, record PORT_MISSION_RECORD_*: TRUE for
+ * a shown time, else "--:--". */
+s32 portMissionTimesCellText(s32 mission, s32 folder, s32 difficulty, s32 record, char *text, s32 size);
 /* cellDifficulty and cellRecord name the highlighted time cell, or -1. */
 Gfx *portMissionBestTimesDraw(Gfx *dl, s32 mission, s32 folder, s32 highestDifficulty,
     s32 cellDifficulty, s32 cellRecord);

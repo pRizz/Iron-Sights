@@ -13,6 +13,7 @@ extern int strcmp(const char *, const char *);
 #include "../../port/src/port_mission_times.c"
 #include "test_headshots_records.c"   /* FORK-083 */
 #include "test_mission_stats.c"       /* FORK-098 */
+#include "test_reinforcement_records.c"   /* FORK-115 */
 
 s32 portUnlockAll(void) { return 1; }
 void osSyncPrintf(const char *fmt, ...)
@@ -95,6 +96,7 @@ int main(void)
     testBoundedOutput();
     testHeadshotsRecords();
     testMissionStats();
-    puts("Mission best-time checks passed: packed records, folders, sentinel, 007, Unlock All, bounded output, Headshots Only records and mission records.");
+    testReinforcementRecords();
+    puts("Mission best-time checks passed: packed records, folders, sentinel, 007, Unlock All, bounded output, Headshots Only records, mission records and reinforcement records.");
     return 0;
 }

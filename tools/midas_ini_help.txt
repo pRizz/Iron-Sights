@@ -234,6 +234,8 @@ padN_stickmode.
                       |            | red after exceeding the target. CC = hundredths.
                       |            | BEST MM:SS below when this mission/difficulty
                       |            | has a saved record (except 007). 17:03+ = save cap.
+                      |            | In a Headshots Only run it is that record; at a
+                      |            | Relentless level, that level's own (no cap).
   watch_static        | 1          | 0 removes the watch's static and sound
   hit_markers         | 1          | Brief marker on confirmed character damage
   kill_markers        | 1          | The hit that kills shows a red marker, held
@@ -290,6 +292,9 @@ padN_stickmode.
                       |            | every 5, 2, 1 s, up to 16, 40, 80 alive,
                       |            | 48, 120, 240 slots; clones as at 2.
                       |            | 1 was More, removed: it reads as 2.
+                      |            | Levels 2 to 5 each keep their own best
+                      |            | times (Data/Saves/reinforcementrecords.ini),
+                      |            | shown on the difficulty page at that level.
                       |            | Read at mission start; Original in demo
                       |            | playback and multiplayer.
                       |            | Iron Sights > Enemies, or the row on each

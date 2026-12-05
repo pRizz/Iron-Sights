@@ -5,7 +5,8 @@
  * labels (time to the hundredth and the date it was set, the modifiers it
  * ran with, accuracy, weapon of choice, shots, kills and hits), then the
  * difficulty's counts over every run. A time set before the records existed
- * has no run to show; the card says so and still gives the counts.
+ * has no run to show; the card says so and still gives the counts. A time
+ * of a Relentless level (FORK-115) opens that level's run and counts.
  *
  * The debrief note: after a recorded run, NEW RECORD and the time gained,
  * or how far the run was from the best, right-aligned on the STATISTICS
@@ -24,6 +25,8 @@
 #include "port_headshots_only.h"
 #include "port_mission_record_card.h"
 #include "port_mission_stats.h"
+#include "port_mission_times.h"
+#include "port_reinforcement_records.h"
 #include "port_reinforcements.h"
 
 extern char *get_ptr_difficulty_name(s32 difficulty);   /* front.c */
@@ -42,6 +45,9 @@ extern char *get_ptr_difficulty_name(s32 difficulty);   /* front.c */
 
 static s32 cardOpen;
 static s32 cardFolder, cardMission, cardDifficulty, cardRecord;
+/* FORK-115: the level whose time was opened, Original for the stock and
+ * Headshots Only records */
+static s32 cardLevel;
 
 void portMissionRecordCardOpen(s32 folder, s32 mission, s32 difficulty, s32 record)
 {
@@ -50,6 +56,7 @@ void portMissionRecordCardOpen(s32 folder, s32 mission, s32 difficulty, s32 reco
     cardMission = mission;
     cardDifficulty = difficulty;
     cardRecord = record;
+    cardLevel = portMissionTimesLevel();
 }
 
 void portMissionRecordCardClose(void)
@@ -213,15 +220,23 @@ static Gfx *cardTimeOnly(Gfx *dl, s32 seconds)
     return ink(dl, "before this build kept mission records.", LEFT_X, 0xCC + 12, NOTE_SCALE, PAPER_INK);
 }
 
+/* The counts behind the card: the level's own for a Relentless time. */
+static const PortMissionCounts *cardModeCounts(s32 mode)
+{
+    if (cardLevel != PORT_REINFORCEMENTS_ORIGINAL)
+        return portReinforcementRecordsCounts(cardFolder, cardMission, cardDifficulty, cardLevel, mode);
+    return portMissionStatsCounts(cardFolder, cardMission, cardDifficulty, mode);
+}
+
 static Gfx *cardCounts(Gfx *dl, s32 y)
 {
     PortMissionCounts sum;
-    const PortMissionCounts *hs = portMissionStatsCounts(cardFolder, cardMission, cardDifficulty, PORT_MISSION_MODE_HEADSHOTS);
+    const PortMissionCounts *hs = cardModeCounts(PORT_MISSION_MODE_HEADSHOTS);
     char text[128];
     sum = *hs;
     if (cardRecord != PORT_MISSION_RECORD_HEADSHOTS) {
         /* the stock best counts every run */
-        const PortMissionCounts *normal = portMissionStatsCounts(cardFolder, cardMission, cardDifficulty, PORT_MISSION_MODE_NORMAL);
+        const PortMissionCounts *normal = cardModeCounts(PORT_MISSION_MODE_NORMAL);
         sum.attempts += normal->attempts;
         sum.completions += normal->completions;
         sum.deaths += normal->deaths;
@@ -240,7 +255,10 @@ Gfx *portMissionRecordCardDraw(Gfx *dl)
     /* the debrief's line pitch: its STATISTICS heading's height */
     textMeasure(&y2, &x2, (char *)titleText(TITLE_STR_104_STATS), ptrFontZurichBoldChars, ptrFontZurichBold, 0);
     dl = cardHeading(dl, y2);
-    if (portMissionStatsRecordBacksShown(cardFolder, cardMission, cardDifficulty, cardRecord)) {
+    if (cardLevel != PORT_REINFORCEMENTS_ORIGINAL) {
+        /* a level's time is always its run (FORK-115) */
+        dl = cardRun(dl, portReinforcementRecordsRecord(cardFolder, cardMission, cardDifficulty, cardLevel, cardRecord), y2);
+    } else if (portMissionStatsRecordBacksShown(cardFolder, cardMission, cardDifficulty, cardRecord)) {
         dl = cardRun(dl, portMissionStatsRecord(cardFolder, cardMission, cardDifficulty, cardRecord), y2);
     } else {
         const s32 seconds = cardRecord == PORT_MISSION_RECORD_HEADSHOTS

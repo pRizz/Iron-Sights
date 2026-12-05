@@ -109,7 +109,7 @@ static const struct PortOptHelp sHelp[] = {
     { "decorative_pellets", "Enemies really fire one shotgun shot; this adds 4 fake pellets. Needs Shotgun Tracers." },
     { "explosive_rounds",   "A small blast where bullets land. Visual: looks only. Explosive: splash damage, to you too." },
     { "explosive_rounds_guards", "Whose bullets explode with Explosive Rounds on: Everyone, guards too, or just Players." },
-    { "reinforcements",     "Extra guards: clones when they hear you, more sent once spotted. 2x to 10x send more. From next mission." },
+    { "reinforcements",     "Extra guards: clones when they hear you, more once spotted; 2x to 10x send more. Best times per level. From next mission." },
     { "headshots_only",     "Solo: only your head hits hurt guards; explosions still do. Own best times. From the next mission." },
     { "headshots_only_melee", "With Headshots Only on: Allowed lets punches and knife slashes still hurt guards." },
     { "enemy_boxes",        "Boxes every enemy, even behind walls: green in sight, red hidden. Bottom edge is health." },

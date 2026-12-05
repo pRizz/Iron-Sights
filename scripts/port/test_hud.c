@@ -291,6 +291,7 @@ static void testMainObjectiveCue(void)
 #include "test_hud_corner.inl"
 #include "test_hud_vector.inl"
 #include "test_hud_kill_markers.inl"
+#include "test_hud_best.inl"
 
 int main(void)
 {
@@ -309,6 +310,7 @@ int main(void)
     testScriptedObjectiveEchoTable();
     testScriptedObjectiveEchoYields();
     testHudVectorWholeWords();
+    testMissionBestCategory();
 #if IS_64_BIT
     testHitMarkerWholeWords();
 #endif

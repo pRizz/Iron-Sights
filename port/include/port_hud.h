@@ -53,6 +53,8 @@ Gfx *portHudChevrons(Gfx *gdl, f32 x, f32 y, f32 halfHeight, f32 stroke, u32 col
 /* Cheat targets apply only to the corresponding solo stage and difficulty. */
 s32 portHudMissionTargetSeconds(s32 stage, s32 difficulty);
 s32 portHudMissionBestSeconds(s32 stage, s32 difficulty);
+/* The same, and whether it is the save's 1023-second cap ("17:03+"). */
+s32 portHudMissionBest(s32 stage, s32 difficulty, s32 *capped);
 void portHudMissionTimerText(s32 ticks, s32 target, char *text, s32 size);
 u32 portHudMissionTargetColor(s32 ticks, s32 target);
 /* Shared smooth strokes for gameplay sights and menu/watch cursors. */
