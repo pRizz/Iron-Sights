@@ -2697,7 +2697,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     ChrRecord                   *chr   = chrFindById(ChrEntityp, ai->CHR_NUM);
 
 #ifndef TARGET_N64
-                    value = portBossToughnessCompare(chr, value); /* Relentless Bosses (FORK-119) */
+                    value = portBossToughnessCompare(chr, value); /* Relentless bosses (FORK-119) */
 #endif
                     if (chr && ((chr->maxdamage - chr->damage) < value))
                     {
@@ -2716,7 +2716,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     ChrRecord                      *chr   = chrFindById(ChrEntityp, ai->CHR_NUM);
 
 #ifndef TARGET_N64
-                    value = portBossToughnessCompare(chr, value); /* Relentless Bosses (FORK-119) */
+                    value = portBossToughnessCompare(chr, value); /* Relentless bosses (FORK-119) */
 #endif
                     if (chr && ((chr->maxdamage - chr->damage) > value))
                     {
@@ -3048,7 +3048,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     AiSetMyHealthTotalRecord *ai     = AiListp + Offset;
                     f32                       amount = ntohs(ai->HEALTH) * 0.1f;
 #ifndef TARGET_N64
-                    amount = portBossToughnessHealth(ChrEntityp, amount); /* Relentless Bosses (FORK-119) */
+                    amount = portBossToughnessHealth(ChrEntityp, amount); /* Relentless bosses (FORK-119) */
 #endif
                     chrSetMaxDamage(ChrEntityp, amount);
                     Offset += sizeof(AiSetMyHealthTotalRecord);
@@ -3059,7 +3059,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     AiSetMyArmourRecord *ai     = AiListp + Offset;
                     f32                  amount = ntohs(ai->AMOUNT) * 0.1f; /*if (cheatIsActive(CHEAT_ENEMYSHIELDS)) { amount = amount < 8 ? 8 : amount; } */
 #ifndef TARGET_N64
-                    amount = portBossToughnessArmour(ChrEntityp, amount); /* Relentless Bosses (FORK-119) */
+                    amount = portBossToughnessArmour(ChrEntityp, amount); /* Relentless bosses (FORK-119) */
 #endif
                     chrAddHealth(ChrEntityp, amount);
                     Offset += sizeof(AiSetMyArmourRecord);

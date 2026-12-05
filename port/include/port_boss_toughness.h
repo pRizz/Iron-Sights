@@ -1,6 +1,8 @@
-/* Relentless Bosses (FORK-119): at Reinforcements' Relentless 2x, 5x and 10x
+/* Relentless bosses (FORK-119): at Reinforcements' Relentless 2x, 5x and 10x
  * the four bosses a mission ends on get that many times the health and armour
- * their scripts give them.
+ * their scripts give them. It is part of those levels, with no setting of
+ * its own: the one it had on its first day was removed at the owner's
+ * request, and a midas.ini line `relentless_bosses` is no longer read.
  *
  * Rare gives a boss its health and armour with two script commands
  * (guard_set_health_total, guard_set_armour), and 007 mode's enemy health
@@ -28,7 +30,7 @@
  * None of the other three bosses' scripts compare their health.
  *
  * Relentless itself (the 1x level) and Original leave bosses as they are.
- * The level and the setting are read when a stage loads. */
+ * The level is read when a stage loads. */
 #ifndef PORT_BOSS_TOUGHNESS_H
 #define PORT_BOSS_TOUGHNESS_H
 
@@ -36,9 +38,7 @@
 #include <bondconstants.h>
 #include "port_reinforcements.h"
 
-#define PORT_RELENTLESS_BOSSES_DEFAULT 1
-
-/* Is this body, in this stage, a boss the setting covers? */
+/* Is this body, in this stage, a boss the Relentless levels toughen? */
 static inline s32 portBossToughnessIsBoss(s32 stage, s32 body)
 {
     switch (stage)
@@ -52,10 +52,10 @@ static inline s32 portBossToughnessIsBoss(s32 stage, s32 body)
 }
 
 /* How many times its script's health and armour a boss gets: the stage's
- * Reinforcements multiple while the setting is on, never less than 1. */
-static inline s32 portBossToughnessMultiple(s32 settingOn, s32 stageLevel)
+ * Reinforcements multiple, never less than 1. */
+static inline s32 portBossToughnessMultiple(s32 stageLevel)
 {
-    const s32 multiple = settingOn ? portReinforcementsMultiple(stageLevel) : 0;
+    const s32 multiple = portReinforcementsMultiple(stageLevel);
     return multiple > 1 ? multiple : 1;
 }
 
@@ -78,9 +78,6 @@ static inline f32 portBossToughnessHealthLine(f32 scriptValue, f32 addedHealth, 
 {
     return scriptValue + addedHealth + addedArmour;
 }
-
-/* Setting (port_reinforcements.c, beside Reinforcements'). */
-s32 portRelentlessBossesSetting(void);
 
 /* Game hooks (port_boss_toughness.c). */
 struct ChrRecord;

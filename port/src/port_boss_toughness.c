@@ -1,6 +1,5 @@
-/* Relentless Bosses (FORK-119): the game hooks. The rules are in
- * port_boss_toughness.h; the setting is beside Reinforcements'
- * (port_reinforcements.c).
+/* Relentless bosses (FORK-119): the game hooks. The rules are in
+ * port_boss_toughness.h; the level is Reinforcements' (FORK-081).
  *
  * A side table per character slot holds the health and armour a boss was
  * given on top of its script's, for its script's health comparisons. Slots
@@ -54,7 +53,7 @@ static s32 bossSlot(ChrRecord *chr)
 void portBossToughnessBeginStage(s32 stageLevel)
 {
     s32 i;
-    stageMultiple = portBossToughnessMultiple(portRelentlessBossesSetting(), stageLevel);
+    stageMultiple = portBossToughnessMultiple(stageLevel);
     for (i = 0; i < PORT_REINFORCEMENTS_MAX_SLOTS; i++) clearSlot(i);
     if (logEnabled() && stageMultiple > 1)
     {

@@ -291,6 +291,14 @@ padN_stickmode.
                       |            | Relentless 2x, 5x, 10x: a guard sent
                       |            | every 5, 2, 1 s, up to 16, 40, 80 alive,
                       |            | 48, 120, 240 slots; clones as at 2.
+                      |            | At 3, 4, 5 four bosses also get 2, 5, 10
+                      |            | times the health and armour their scripts
+                      |            | give them: Jaws (Aztec), Xenia (Jungle),
+                      |            | Baron Samedi (Egyptian, all three fights)
+                      |            | and Trevelyan (Cradle), whose chase is as
+                      |            | long as before, the added health all in
+                      |            | his last fight. This multiplies with 007
+                      |            | mode's enemy health.
                       |            | 1 was More, removed: it reads as 2.
                       |            | Levels 2 to 5 each keep their own best
                       |            | times (Data/Saves/reinforcementrecords.ini),
@@ -299,19 +307,6 @@ padN_stickmode.
                       |            | playback and multiplayer.
                       |            | Iron Sights > Enemies, or the row on each
                       |            | mission's difficulty page.
-  relentless_bosses   | 1          | 1 = with reinforcements at 3, 4 or 5
-                      |            | (Relentless 2x, 5x, 10x) four bosses get
-                      |            | 2, 5 or 10 times the health and armour
-                      |            | their scripts give them: Jaws (Aztec),
-                      |            | Xenia (Jungle), Baron Samedi (Egyptian,
-                      |            | all three fights) and Trevelyan (Cradle).
-                      |            | Trevelyan's chase is as long as before;
-                      |            | the added health is all in his last
-                      |            | fight on the platform. Nothing changes at
-                      |            | reinforcements 0 or 2. Multiplies with
-                      |            | 007 mode's enemy health. 0 = bosses as
-                      |            | Rare made them at every level. Read at
-                      |            | mission start. Iron Sights > Enemies
   headshots_only      | 0          | 1 = solo missions where only your head
                       |            | hits hurt guards: a body or limb hit
                       |            | makes them flinch (the hit sound still

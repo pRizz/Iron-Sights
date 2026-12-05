@@ -276,40 +276,33 @@ static void testReinforcementsMenuLine(void)
         assert(strlen(portReinforcementsRecordName(level)) <= strlen(portReinforcementsRecordName(PORT_REINFORCEMENTS_MAX)));
 }
 
-/* Relentless Bosses (FORK-119): the setting, which characters it covers, the
- * multiple each Reinforcements level gives, and the health a boss's script
- * comparison is made against. The game hooks (port_boss_toughness.c) need the
- * engine and are checked in game with GE_REINFORCEMENTS_LOG. */
+/* Relentless bosses (FORK-119): that there is no setting, which characters
+ * are covered, the multiple each Reinforcements level gives, and the health a
+ * boss's script comparison is made against. The game hooks
+ * (port_boss_toughness.c) need the engine and are checked in game with
+ * GE_REINFORCEMENTS_LOG. */
 static void testRelentlessBosses(void)
 {
-    const s32 opt = portOptFind("relentless_bosses");
     s32 value = -1;
     s32 level;
 
-    /* On by default, a toggle on the Gameplay options, kept beside Reinforcements. */
-    assert(opt >= 0 && portOptCategoryOf(opt) == PORTOPT_CAT_GAMEPLAY);
-    assert(portOptValueCount(opt) == 2);
-    assert(portJoyPortOptionGet("relentless_bosses", &value) && value == PORT_RELENTLESS_BOSSES_DEFAULT && value == 1);
-    assert(portJoyPortSetOption("relentless_bosses", "0") && portRelentlessBossesSetting() == 0);
-    assert(portJoyPortSetOption("relentless_bosses", "7") && portRelentlessBossesSetting() == 1);
-    /* Setting one key leaves the other alone. */
-    assert(portJoyPortSetOption("reinforcements", "4") && portRelentlessBossesSetting() == 1);
-    assert(portJoyPortSetOption("relentless_bosses", "0") && portReinforcementsSetting() == PORT_REINFORCEMENTS_RELENTLESS_5X);
-    assert(portJoyPortSetOption("reinforcements", "0") && portJoyPortSetOption("relentless_bosses", "1"));
+    /* Part of the level: the setting of the first day is gone, and its
+     * midas.ini key is no longer a key. */
+    assert(portOptFind("relentless_bosses") < 0);
+    assert(!portJoyPortOptionGet("relentless_bosses", &value));
+    assert(!portReinforcementsOptionSet("relentless_bosses", 0));
 
     /* The multiple is the level's own: Original and Relentless leave bosses
-     * as they are, and so does every level with the setting off. */
-    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_ORIGINAL) == 1);
-    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RETIRED_MORE) == 1);
-    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RELENTLESS) == 1);
-    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RELENTLESS_2X) == 2);
-    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RELENTLESS_5X) == 5);
-    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RELENTLESS_10X) == 10);
-    for (level = PORT_REINFORCEMENTS_ORIGINAL; level <= PORT_REINFORCEMENTS_MAX; level++)
-        assert(portBossToughnessMultiple(FALSE, level) == 1);
+     * as they are. */
+    assert(portBossToughnessMultiple(PORT_REINFORCEMENTS_ORIGINAL) == 1);
+    assert(portBossToughnessMultiple(PORT_REINFORCEMENTS_RETIRED_MORE) == 1);
+    assert(portBossToughnessMultiple(PORT_REINFORCEMENTS_RELENTLESS) == 1);
+    assert(portBossToughnessMultiple(PORT_REINFORCEMENTS_RELENTLESS_2X) == 2);
+    assert(portBossToughnessMultiple(PORT_REINFORCEMENTS_RELENTLESS_5X) == 5);
+    assert(portBossToughnessMultiple(PORT_REINFORCEMENTS_RELENTLESS_10X) == 10);
     /* Demo playback and multiplayer latch Original, so their bosses are Rare's. */
-    assert(portBossToughnessMultiple(TRUE, portReinforcementsStageLevel(PORT_REINFORCEMENTS_RELENTLESS_10X, 40, TRUE)) == 1);
-    assert(portBossToughnessMultiple(TRUE, portReinforcementsStageLevel(PORT_REINFORCEMENTS_RELENTLESS_10X, 0, FALSE)) == 1);
+    assert(portBossToughnessMultiple(portReinforcementsStageLevel(PORT_REINFORCEMENTS_RELENTLESS_10X, 40, TRUE)) == 1);
+    assert(portBossToughnessMultiple(portReinforcementsStageLevel(PORT_REINFORCEMENTS_RELENTLESS_10X, 0, FALSE)) == 1);
 
     /* Four bosses, each only in its own mission. */
     assert(portBossToughnessIsBoss(LEVELID_AZTEC, BODY_Jaws));
@@ -338,7 +331,7 @@ static void testRelentlessBosses(void)
      * always the script's 10 damage and the last fight has the rest. */
     for (level = PORT_REINFORCEMENTS_RELENTLESS; level <= PORT_REINFORCEMENTS_MAX; level++)
     {
-        const s32 multiple = portBossToughnessMultiple(TRUE, level);
+        const s32 multiple = portBossToughnessMultiple(level);
         const f32 total = portBossToughnessScaled(multiple, 17.0f) + portBossToughnessScaled(multiple, 2.0f);
         const f32 line = portBossToughnessHealthLine(9.0f, portBossToughnessAdded(multiple, 17.0f),
             portBossToughnessAdded(multiple, 2.0f));
