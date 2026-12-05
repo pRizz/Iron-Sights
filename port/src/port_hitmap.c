@@ -384,3 +384,55 @@ void portHitMapHitPoint(const PortHitMapFigure *figure, const PortHitMapHit *hit
     hitmapLocalPoint(b, sx * sqrtf(1.0f - sy * sy * 0.5f) * b->hx,
                      sy * sqrtf(1.0f - sx * sx * 0.5f) * b->hy, x, y);
 }
+
+s32 portHitMapDeathKind(s32 item, s32 byPlayer)
+{
+    if (!byPlayer) return PORT_HITMAP_DEATH_OTHERS;
+    if (item == ITEM_FIST || item == ITEM_KNIFE) return PORT_HITMAP_DEATH_MELEE;
+    if (item == ITEM_THROWKNIFE) return PORT_HITMAP_DEATH_THROWN;
+    return PORT_HITMAP_DEATH_SHOT;
+}
+
+/* Only the tank's crush calls chrlvExplosionDamage outside a blast while the
+ * player drives the tank; the tank's own shells arrive as blasts. */
+s32 portHitMapBlastKind(s32 inBlast, s32 inTank)
+{
+    return (!inBlast && inTank) ? PORT_HITMAP_DEATH_RUNOVER : PORT_HITMAP_DEATH_EXPLOSION;
+}
+
+void portHitMapLethalNote(PortHitMapLethal *lethal, const void *chr)
+{
+    s32 i;
+
+    for (i = 0; i < PORT_HITMAP_LETHAL_MAX; i++) {
+        if (lethal->chrs[i] == chr) return;
+    }
+    lethal->chrs[lethal->next] = chr;
+    lethal->next = (lethal->next + 1) % PORT_HITMAP_LETHAL_MAX;
+}
+
+s32 portHitMapLethalTake(PortHitMapLethal *lethal, const void *chr)
+{
+    s32 i;
+
+    for (i = 0; i < PORT_HITMAP_LETHAL_MAX; i++) {
+        if (lethal->chrs[i] != chr) continue;
+        lethal->chrs[i] = NULL;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+#define LEGEND_ROOMY_LINES 6   /* tally lines the roomy layout fits */
+#define LEGEND_LAST_ROW    312 /* the lowest row a line may start on, above the page's foot */
+#define LEGEND_PITCH       12
+
+PortHitMapLegendRows portHitMapLegendRows(s32 lines)
+{
+    static const PortHitMapLegendRows roomy = { { 180, 194, 208 }, 224, 250, LEGEND_PITCH };
+    PortHitMapLegendRows tight = { { 176, 188, 200 }, 213, 236, LEGEND_PITCH };
+
+    if (lines <= LEGEND_ROOMY_LINES) return roomy;
+    if (tight.tally + (lines - 1) * tight.pitch > LEGEND_LAST_ROW) tight.pitch = (LEGEND_LAST_ROW - tight.tally) / (lines - 1);
+    return tight;
+}

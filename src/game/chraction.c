@@ -2209,6 +2209,9 @@ void triggered_on_shot_hit(ChrRecord *self, coord3d *arg1, f32 arg2, s32 req_ani
 
             chrDropItems(self);
             increment_num_kills_display_text_in_MP();
+#ifndef TARGET_N64
+            portHitMapDeath(self, item); /* FORK-048: how this counted kill came about */
+#endif
 
             if (self->chrflags & CHRFLAG_COUNT_DEATH_AS_CIVILIAN)
             {
@@ -2843,6 +2846,9 @@ s32 chrlvExplosionDamage(ChrRecord *self, coord3d *arg1, f32 damage, s32 arg3)
 
         chrDropItems(self);
         increment_num_kills_display_text_in_MP();
+#ifndef TARGET_N64
+        portHitMapBlastDeath(self); /* FORK-048: a blast's kill, or the tank's */
+#endif
 
         if (self->chrflags & CHRFLAG_COUNT_DEATH_AS_CIVILIAN)
         {

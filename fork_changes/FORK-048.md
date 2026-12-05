@@ -8,7 +8,13 @@ scripted hits on Dam; it has not been play-tested yet. The closer look's gun
 filter (2026-11-14) is built and captured with scripted hits in the Windows
 build; the owner play-tested it, asked for more padding in the list, and
 approved the padded version (2026-11-14). The browser target was not built or
-tested with it.
+tested with it. The FIGURES tally's odd counts (2026-12-05: hat and gun hits,
+and kills by explosion, melee, thrown knife, the tank and others) are built
+and captured in the Windows build, with the probe's fixture and with the
+game's own `chrlvExplosionDamage` killing guards; a real grenade or mine, a
+melee or thrown-knife kill, a tank run-over and a guard shooting a guard have
+not been played, and the owner has not play-tested it. The browser target was
+not built or tested with it.
 
 Adds default-on **Gameplay > Iron Sights > Combat Feedback > Debrief Hit Map**
 (`[display] debrief_hit_map=1`) to the Options folder and the watch. Upstream's
@@ -112,7 +118,53 @@ understands (2026-11-05). It replaces **Placed** and **Not placed**, whose
 description wrongly blamed melee and thrown knives. A Melee/thrown line was
 tried and dropped once those weapons proved never to count. A mission whose
 hits were all unrecorded, or with the setting off, shows the stock page.
-Explosions never count as hits upstream, so they appear nowhere.
+Explosions never count as hits upstream, so they put no dot on the figures;
+their kills are in the tally's odd counts below.
+
+**Odd counts.** Under Hits shown, the FIGURES tally lists counts that have no
+place on the figures, each on its own line and only when it is not 0 (the
+owner asked for text lines over icons, for the tank's run-overs and the other
+odd kills as well, and for no line at 0, 2026-12-05): **Not recorded**, as
+before; **Hat hits** and **Gun hits**, the shown guns' counters that PARTS
+also prints; and, with All guns shown, the kills in Kill total that no kill
+shot dot stands for: **Explosion kills**, **Melee kills** (fists and the
+knife's slash), **Thrown knife kills**, **Run-over kills** (under the tank
+Bond drives) and **Kills by others** (a death Bond's hit did not bring: a
+guard shot by a guard, or a script's hit). These kills carry no gun the
+filter lists, so a picked gun shows only its own hat and gun hits. PARTS is
+unchanged and still prints its Gun hits and Hat hits at 0.
+
+Upstream adds to Kill total in two places, whoever dealt the blow:
+`triggered_on_shot_hit`, where a hit's death starts, and
+`chrlvExplosionDamage`. The fork counts each of those deaths by kind there
+(`portHitMapDeath`, `portHitMapBlastDeath`, solo only), so the kinds and the
+player's gun kills add up to Kill total. A hit's death is the player's when
+one of the player's hits took that character past its health:
+`portHitMapDamage`, which the fork's damage hook already calls for every
+damaging player hit (fists and knives included), notes the character
+(`PortHitMapLethal`, the last 16), because the death can start ticks later,
+after a hit reaction, where upstream no longer knows whose hit it was. The
+item then gives the kind (`portHitMapDeathKind`): fists and the knife are
+melee, the throwing knife thrown, anything else the player's gun, which the
+kill shot dots show and the tally leaves out. An unnoted death is Kills by
+others. `chrlvExplosionDamage` is called by a blast (`explosion.c`), by a
+rocket's direct hit (`propobj.c`) and by the tank's crush (`bondview2.c`).
+`explosion.c` flags its call (`portHitMapBlast`), and a death outside a blast
+while `isBondInTank()` is the tank's (`portHitMapBlastKind`); every other one
+is an explosion's, so a tank shell's blast is an explosion kill. This reads
+the tank's state rather than hooking `bondview2.c`, a strict-tier gallery
+input. A direct rocket hit while driving the tank would count as a run-over;
+Bond holds no launcher in the tank. Explosion kills count every blast, as
+Kill total does: a guard's grenade, a barrel another blast set off.
+
+Up to six tally lines keep the legend where it was. A longer tally (nine
+lines at most) starts 14 rows higher, under a legend drawn closer together,
+with its lines 9 to 12 rows apart, so the last starts by row 312, above the
+page's foot (`portHitMapLegendRows`). A line that would pass the page's edge
+is drawn narrower (`port_hitmap_tally.c`); with one-digit counts only
+**Thrown knife kills** is.
+The lines are drawn only on the debrief's closer look and the play-time cost
+is one counter per death, so no render benchmark was run for them.
 
 **Parts view.** The closer look has **FIGURES** and **PARTS** tabs between its
 title and CLOSE; it opens on FIGURES, the shown tab is underlined, and the
@@ -211,7 +263,10 @@ filled rounded box (`portHudBox`); the ellipse replaced it.
 `init_player_BONDdata_stats` (`initBondDATA.c`),
 `inc_curplayer_hitcount_with_weapon` (`gunfire.c`, the gun filter's tally),
 the existing fork block of
-`handles_shot_actors` (`chraction.c`), and the debrief's init, interface and
+`handles_shot_actors` (`chraction.c`), after the Kill total bump in
+`triggered_on_shot_hit` and in `chrlvExplosionDamage` (`chraction.c`, the odd
+counts), two lines in FORK-078's block around `explosion.c`'s
+`chrlvExplosionDamage` call (`portHitMapBlast`), and the debrief's init, interface and
 constructor (`front.c`), all under `#ifndef TARGET_N64`. The constructor also
 reports seven value rows through `PORT_HITMAP_TEXT`, which is empty on N64. Its
 stock hit-count block is wrapped in braces as the `else` of a
@@ -221,7 +276,7 @@ closer look returns before the statistics.
 
 **Audit:** `scripts/port/audit_hitmap.ps1` runs an isolated copy on a solo stage
 with invulnerability.
-`GE_HITMAP_PROBE=<hits>[,zoom][,parts][,live][,best=<s>][,cheat][,cap=<n>][,guns][,gun=<n>][,list]`
+`GE_HITMAP_PROBE=<hits>[,zoom][,parts][,live][,best=<s>][,cheat][,cap=<n>][,guns][,gun=<n>][,list][,odd=<counts>]`
 fires bullets
 through the game's own `chrTestHit` and `chrHandleBulletHit` at random points
 inside on-screen characters' body boxes, at the point where Bond's own shots
@@ -239,19 +294,39 @@ four guns with different accuracies; `-Gun n` picks the list's nth entry (0 is
 All guns) and `-List` opens it for the capture. `-Vitals 62/50` (the probe's
 `vitals=<health>/<armor>`, 2026-12-05) sets Bond's health and armor, in
 percent of a full bar, just before the abort, for the debrief's Health and
-Armor (FORK-098). `GE_HITMAP_LOG=1`
+Armor (FORK-098). `-Odd 3/5/4/2/1/3/2` (the probe's
+`odd=<hat>/<gun>/<explosion>/<melee>/<thrown>/<run-over>/<others>`,
+2026-12-05) adds that many hat and gun hits through the game's own counter
+and that many deaths of each kind, which the probe's bullets cannot bring
+about. `GE_HITMAP_LOG=1`
 prints the figure boxes,
-each hit, its damage and kill, and the game's own front test (the melee bearing from
+each hit, its damage and kill, each counted death with its kind
+(`ge: hitmap death chr=<n> kind=<k>`), and the game's own front test (the melee bearing from
 `get_distance_actor_to_position`). Captures stay in the ignored
 `build_win/hitmap-audit-*` directories.
+
+The odd counts were checked on Dam at 960x720 (2026-12-05). `-Zoom -Cap 40
+-Odd 3/5/4/2/1/3/2` drew all nine tally lines in the closer layout, the last
+above the foot; `-Zoom -Odd 3/0/4/0/0/2/0` drew five lines in the unchanged
+layout, with no line for the counts at 0; `-Zoom` alone drew Hits shown only,
+as before; `-Zoom -Guns -Gun 1 -Odd 3/5/4/2/1/3/2` (the KF7) drew its hat and
+gun hits and no kills; `-Parts` was unchanged. In every run each kill shot
+logged one death of the gun kind, and with `-Cap 40` a kill past the cap
+still did. With `GE_DEAD_BODIES_KILL=90` (FORK-114's audit, which calls
+`chrlvExplosionDamage` on the nearest guard) beside `-Zoom -Hits 60`, the log
+counted 34 explosion deaths and 2 gun deaths and the closer look read
+**Explosion kills: 34** and **Kill shot: 2**. `test_hitmap.sh` covers the
+kinds, the note of lethal hits and the legend's rows at 32 and 64 bits.
 
 **Sources:** [header](../port/include/port_hitmap.h), [core](../port/src/port_hitmap.c),
 [recorder](../port/src/port_hitmap_game.c), [debrief](../port/src/port_hitmap_draw.c),
 [Parts view](../port/src/port_hitmap_parts.c), [gun
-filter](../port/src/port_hitmap_guns.c), [drawing
+filter](../port/src/port_hitmap_guns.c),
+[FIGURES tally](../port/src/port_hitmap_tally.c), [drawing
 header](../port/src/port_hitmap_draw.h),
 [probe](../port/src/port_hitmap_probe.c), hooks in [chr.c](../src/game/chr.c),
 [chraction.c](../src/game/chraction.c),
+[explosion.c](../src/game/explosion.c),
 [initBondDATA.c](../src/game/initBondDATA.c),
 [gunfire.c](../src/game/gunfire.c),
 [lv.c](../src/game/lv.c) and [front.c](../src/game/front.c); the ellipse shape in

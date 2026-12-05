@@ -21,6 +21,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Added Health and Armor to the debrief and to record cards: what Bond finished the mission with, as percents of a full bar. ([FORK-098](fork_changes/FORK-098.md))
 - Fixed the browser game running ahead of a phone or tablet that cannot keep up, which made play stutter while the frame counter read 50; a notice now suggests turning Tone Mapping off. ([FORK-120](fork_changes/FORK-120.md))
 - Added Skip Intro in Iron Sights > System: the game starts at the file select after the legal screen, without the logos and gun barrel, and a press ends the legal screen. ([FORK-121](fork_changes/FORK-121.md))
+- Added hat hits, gun hits and kills by explosion, melee, thrown knife, tank run-over and others to the debrief hit map's closer look; each shows only when it is not 0. ([FORK-048](fork_changes/FORK-048.md))
 
 ## 2026-12-03
 

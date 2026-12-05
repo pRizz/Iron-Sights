@@ -11,6 +11,7 @@
 #include <bondconstants.h>
 #include <bondtypes.h>
 #include "bondaicommands.h"
+#include "game/bondview.h"
 #include "game/model.h"
 #include "port_hitmap.h"
 
@@ -30,6 +31,11 @@ static PortHitMapGunTally hitmapGuns; /* the debrief's counters by gun, for the 
 static ChrRecord *hitmapPendingChr;
 static s32 hitmapPendingIndex;
 static s32 hitmapLog = -1; /* GE_HITMAP_LOG=1: each figure box and hit on stderr */
+/* Kill total's deaths by how they came about. A hit's death is the player's
+ * when one of the player's hits took that character past its health. */
+static s32 hitmapDeaths[PORT_HITMAP_DEATH_KINDS];
+static PortHitMapLethal hitmapLethal;
+static s32 hitmapBlast; /* explosion.c is dealing a blast's damage */
 
 s32 portHitMapOptionGet(const char *key, s32 *value)
 {
@@ -56,6 +62,40 @@ void portHitMapReset(void)
     hitmapFigure.count = 0;
     hitmapPendingChr = NULL;
     portHitMapGunTallyReset(&hitmapGuns);
+    memset(hitmapDeaths, 0, sizeof(hitmapDeaths));
+    memset(&hitmapLethal, 0, sizeof(hitmapLethal));
+    hitmapBlast = FALSE;
+}
+
+static void hitmapDeathCount(ChrRecord *chr, s32 kind)
+{
+    if (getPlayerCount() != 1) return;
+    hitmapDeaths[kind]++;
+    if (hitmapLog < 0) hitmapLog = getenv("GE_HITMAP_LOG") != NULL;
+    if (hitmapLog > 0) fprintf(stderr, "ge: hitmap death chr=%d kind=%d\n", chr->chrnum, kind);
+}
+
+void portHitMapDeath(ChrRecord *chr, s32 item)
+{
+    hitmapDeathCount(chr, portHitMapDeathKind(item, portHitMapLethalTake(&hitmapLethal, chr)));
+}
+
+void portHitMapBlastDeath(ChrRecord *chr)
+{
+    portHitMapLethalTake(&hitmapLethal, chr);
+    hitmapDeathCount(chr, portHitMapBlastKind(hitmapBlast, isBondInTank()));
+}
+
+void portHitMapBlast(s32 on) { hitmapBlast = on != 0; }
+
+s32 portHitMapDeaths(s32 kind)
+{
+    return (kind >= 0 && kind < PORT_HITMAP_DEATH_KINDS) ? hitmapDeaths[kind] : 0;
+}
+
+void portHitMapDeathsAdd(s32 kind, s32 n)
+{
+    if (kind >= 0 && kind < PORT_HITMAP_DEATH_KINDS && n > 0) hitmapDeaths[kind] += n;
 }
 
 void portHitMapShotRegister(s32 gun, s32 shotRegister)
@@ -236,6 +276,12 @@ void portHitMapDamage(ChrRecord *chr, f32 before)
 {
     PortHitMapHit *hit;
 
+    /* Every hit of the player's that does damage comes here, placed on the
+     * map or not (fists, knives): note the one that takes the character past
+     * its health, for the death it brings. */
+    if (getPlayerCount() == 1 && before < chr->maxdamage && chr->damage >= chr->maxdamage) {
+        portHitMapLethalNote(&hitmapLethal, chr);
+    }
     if (chr != hitmapPendingChr) return;
     hitmapPendingChr = NULL;
     hit = &hitmapHits[hitmapPendingIndex];

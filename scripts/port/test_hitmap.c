@@ -385,6 +385,71 @@ static void testGunListSortsByHits(void)
     assert(n == 2 && guns[0] == ITEM_AK47 && guns[1] == ITEM_MP5K);
 }
 
+static void testDeathKindsFollowTheItemAndWhoseHit(void)
+{
+    /* Arrange / Act / Assert: the player's fists and knife slash are melee,
+     * a thrown knife its own kind, any other item a gun. */
+    assert(portHitMapDeathKind(ITEM_FIST, TRUE) == PORT_HITMAP_DEATH_MELEE);
+    assert(portHitMapDeathKind(ITEM_KNIFE, TRUE) == PORT_HITMAP_DEATH_MELEE);
+    assert(portHitMapDeathKind(ITEM_THROWKNIFE, TRUE) == PORT_HITMAP_DEATH_THROWN);
+    assert(portHitMapDeathKind(ITEM_AK47, TRUE) == PORT_HITMAP_DEATH_SHOT);
+    /* A hit that was not the player's is the others', whatever dealt it. */
+    assert(portHitMapDeathKind(ITEM_AK47, FALSE) == PORT_HITMAP_DEATH_OTHERS);
+    assert(portHitMapDeathKind(ITEM_FIST, FALSE) == PORT_HITMAP_DEATH_OTHERS);
+}
+
+static void testBlastKindIsTheTanksOnlyOutsideABlast(void)
+{
+    /* Arrange / Act / Assert: the tank's crush is the one call outside a
+     * blast while the player drives; the tank's shells are blasts. */
+    assert(portHitMapBlastKind(FALSE, TRUE) == PORT_HITMAP_DEATH_RUNOVER);
+    assert(portHitMapBlastKind(TRUE, TRUE) == PORT_HITMAP_DEATH_EXPLOSION);
+    assert(portHitMapBlastKind(TRUE, FALSE) == PORT_HITMAP_DEATH_EXPLOSION);
+    /* A rocket's direct hit, on foot. */
+    assert(portHitMapBlastKind(FALSE, FALSE) == PORT_HITMAP_DEATH_EXPLOSION);
+}
+
+static void testLethalNotesAreTakenOnce(void)
+{
+    /* Arrange */
+    static PortHitMapLethal lethal;
+    s32 chrs[PORT_HITMAP_LETHAL_MAX + 2], i;
+
+    /* Act: note one character twice. */
+    portHitMapLethalNote(&lethal, &chrs[0]);
+    portHitMapLethalNote(&lethal, &chrs[0]);
+    /* Assert: it is taken once, and an unknown one never. */
+    assert(!portHitMapLethalTake(&lethal, &chrs[1]));
+    assert(portHitMapLethalTake(&lethal, &chrs[0]));
+    assert(!portHitMapLethalTake(&lethal, &chrs[0]));
+    /* Act: more notes than it holds. */
+    for (i = 0; i < PORT_HITMAP_LETHAL_MAX + 2; i++) portHitMapLethalNote(&lethal, &chrs[i]);
+    /* Assert: the oldest were forgotten, the newest kept. */
+    assert(!portHitMapLethalTake(&lethal, &chrs[0]));
+    assert(!portHitMapLethalTake(&lethal, &chrs[1]));
+    assert(portHitMapLethalTake(&lethal, &chrs[2]));
+    assert(portHitMapLethalTake(&lethal, &chrs[PORT_HITMAP_LETHAL_MAX + 1]));
+}
+
+static void testLegendRowsTightenOnlyWhenTheTallyIsLong(void)
+{
+    /* Arrange: the page's foot, and the most lines the tally can have. */
+    const s32 lastRow = 312, most = 4 + PORT_HITMAP_DEATH_KINDS - 1;
+    s32 lines;
+
+    for (lines = 1; lines <= most; lines++) {
+        /* Act */
+        const PortHitMapLegendRows r = portHitMapLegendRows(lines);
+
+        /* Assert: up to six lines keep the layout the map always had. */
+        if (lines <= 6) assert(r.dot[0] == 180 && r.dot[2] == 208 && r.heat == 224 && r.tally == 250 && r.pitch == 12);
+        /* Every line starts above the foot, in order, with the key's label (9 below it) above the tally. */
+        assert(r.tally + (lines - 1) * r.pitch <= lastRow);
+        assert(r.pitch >= 9 && r.dot[0] < r.dot[1] && r.dot[1] < r.dot[2] && r.dot[2] < r.heat);
+        assert(r.heat + 9 + 9 <= r.tally);
+    }
+}
+
 int main(void)
 {
     testRayToLocalUndoesScaledTurn();
@@ -402,6 +467,10 @@ int main(void)
     testStatsFilterByGun();
     testTallyCountsShotsThatHit();
     testGunListSortsByHits();
+    testDeathKindsFollowTheItemAndWhoseHit();
+    testBlastKindIsTheTanksOnlyOutsideABlast();
+    testLethalNotesAreTakenOnce();
+    testLegendRowsTightenOnlyWhenTheTallyIsLong();
     puts("hit map: ok");
     return 0;
 }

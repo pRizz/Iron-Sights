@@ -2,7 +2,8 @@
 #define PORT_HITMAP_DRAW_H
 /* Shared by the debrief hit map's drawing files (FORK-048): port_hitmap_draw.c
  * draws the overview, the closer look's figures and its tabs,
- * port_hitmap_parts.c draws the closer look's Parts view and
+ * port_hitmap_tally.c the lines under the figures' legend,
+ * port_hitmap_parts.c the closer look's Parts view and
  * port_hitmap_guns.c its gun filter. */
 #include <ultra64.h>
 
@@ -23,6 +24,12 @@ s32 portHitMapCursorIn(f32 x, f32 y, f32 w, f32 h);
 void portHitMapSound(void);
 /* The Parts view: hits, kill shots and damage by body part, and the tally. */
 Gfx *portHitMapPartsDraw(Gfx *g, s32 bodyHits);
+
+/* The FIGURES view's lines under its legend (port_hitmap_tally.c): the hits
+ * shown, then each count that is not 0. shown is the dots on the figures and
+ * bodyHits the debrief's head, body and limb hits, both for the shown guns. */
+s32 portHitMapTallyCount(s32 shown, s32 bodyHits);
+Gfx *portHitMapTallyDraw(Gfx *g, s32 shown, s32 bodyHits, s32 top, s32 pitch);
 
 /* The gun filter (port_hitmap_guns.c): the gun shown (PORT_HITMAP_ALL_GUNS
  * or an ITEM_IDS gun) and whether its list is open. */

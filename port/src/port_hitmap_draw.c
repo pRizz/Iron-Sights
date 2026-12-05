@@ -531,22 +531,6 @@ static Gfx *hitmapLegendHeat(Gfx *g, s32 y)
     return portHitMapInk(g, "Hits per part", ZOOM_LEGEND_X, y + 9, 0.5f, PAPER_TEXT);
 }
 
-/* The hits with a dot; then, only when there are any, the debrief's head,
- * body and limb hits without one. Fists and knives never count as debrief
- * hits (no WEAPONSTATBITFLAG_PLAYER_STAT_HIT), so those are bullet hits the
- * map could not record: past its cap, or a box it could not find. */
-static Gfx *hitmapTally(Gfx *g, s32 shown, s32 bodyHits)
-{
-    const s32 unshown = bodyHits > shown ? bodyHits - shown : 0;
-    char line[48];
-
-    snprintf(line, sizeof(line), "Hits shown: %d", shown);
-    g = portHitMapInk(g, line, ZOOM_LEGEND_X, 250, 0.55f, PAPER_TEXT);
-    if (unshown <= 0) return g;
-    snprintf(line, sizeof(line), "Not recorded: %d", unshown);
-    return portHitMapInk(g, line, ZOOM_LEGEND_X, 262, 0.55f, PAPER_TEXT);
-}
-
 /* FIGURES and PARTS, the shown one underlined in ink, with the tabs' hover highlight. */
 static Gfx *hitmapTabs(Gfx *g)
 {
@@ -567,6 +551,7 @@ static Gfx *hitmapTabs(Gfx *g)
 static Gfx *hitmapZoomFigures(Gfx *g, s32 bodyHits)
 {
     const s32 gun = portHitMapGunShown();
+    PortHitMapLegendRows rows;
     s32 ink, head, kill;
 
     g = portHitMapInk(g, "FRONT", (s32)(ZOOM_FRONT_X + ZOOM_FIG_W * 0.5f) - portHitMapInkWidth("FRONT", 0.6f) / 2,
@@ -576,11 +561,13 @@ static Gfx *hitmapZoomFigures(Gfx *g, s32 bodyHits)
     g = hitmapFigure(g, FALSE, gun, ZOOM_FRONT_X, ZOOM_FIG_Y, ZOOM_FIG_W, ZOOM_FIG_H);
     g = hitmapFigure(g, TRUE, gun, ZOOM_BACK_X, ZOOM_FIG_Y, ZOOM_FIG_W, ZOOM_FIG_H);
     hitmapLegendCounts(gun, &ink, &head, &kill);
-    g = hitmapLegendDot(g, 180, INK, FALSE, "Hit", ink);
-    g = hitmapLegendDot(g, 194, DOT_HEAD, FALSE, "Head", head);
-    g = hitmapLegendDot(g, 208, INK, TRUE, "Kill shot", kill);
-    g = hitmapLegendHeat(g, 224);
-    return hitmapTally(g, ink + head, portHitMapGunBodyHits(bodyHits));
+    bodyHits = portHitMapGunBodyHits(bodyHits);
+    rows = portHitMapLegendRows(portHitMapTallyCount(ink + head, bodyHits));
+    g = hitmapLegendDot(g, rows.dot[0], INK, FALSE, "Hit", ink);
+    g = hitmapLegendDot(g, rows.dot[1], DOT_HEAD, FALSE, "Head", head);
+    g = hitmapLegendDot(g, rows.dot[2], INK, TRUE, "Kill shot", kill);
+    g = hitmapLegendHeat(g, rows.heat);
+    return portHitMapTallyDraw(g, ink + head, bodyHits, rows.tally, rows.pitch);
 }
 
 static Gfx *hitmapZoom(Gfx *g, s32 bodyHits)
