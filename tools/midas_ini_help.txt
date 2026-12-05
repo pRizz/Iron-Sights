@@ -299,6 +299,19 @@ padN_stickmode.
                       |            | playback and multiplayer.
                       |            | Iron Sights > Enemies, or the row on each
                       |            | mission's difficulty page.
+  relentless_bosses   | 1          | 1 = with reinforcements at 3, 4 or 5
+                      |            | (Relentless 2x, 5x, 10x) four bosses get
+                      |            | 2, 5 or 10 times the health and armour
+                      |            | their scripts give them: Jaws (Aztec),
+                      |            | Xenia (Jungle), Baron Samedi (Egyptian,
+                      |            | all three fights) and Trevelyan (Cradle).
+                      |            | Trevelyan's chase is as long as before;
+                      |            | the added health is all in his last
+                      |            | fight on the platform. Nothing changes at
+                      |            | reinforcements 0 or 2. Multiplies with
+                      |            | 007 mode's enemy health. 0 = bosses as
+                      |            | Rare made them at every level. Read at
+                      |            | mission start. Iron Sights > Enemies
   headshots_only      | 0          | 1 = solo missions where only your head
                       |            | hits hurt guards: a body or limb hit
                       |            | makes them flinch (the hit sound still

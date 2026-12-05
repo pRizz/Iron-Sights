@@ -67,7 +67,7 @@ static const char *const sResetIsFeedback[] = {
     "shotgun_tracers", "decorative_pellets", "explosive_rounds", "explosive_rounds_guards",
 };
 static const char *const sResetIsEnemies[] = {
-    "reinforcements", "headshots_only", "headshots_only_melee", "enemy_boxes", "enemy_xray",
+    "reinforcements", "relentless_bosses", "headshots_only", "headshots_only_melee", "enemy_boxes", "enemy_xray",
     "dead_bodies_kept", "dead_bodies_shootable",
 };
 static const char *const sResetIsHud[] = {

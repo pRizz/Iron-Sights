@@ -17,6 +17,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Added best times for each Relentless level: the difficulty page, the debrief and the Mission Timer show the records of the level Reinforcements is set to. (FORK-115)
 - Added What's New: after an update the file-select screen shows a What's New notice with a blue dot, and Iron Sights > System > What's New lists every change, the ones since your last build first. (FORK-117)
 - Added Random Blood, from upstream Project Midas, on the Port Options page: with the Paintball cheat on, each blood stain on a character takes a random colour. (FORK-118)
+- Added Relentless Bosses: at Relentless 2x, 5x and 10x Jaws, Xenia, Baron Samedi and Trevelyan get that many times their health and armour. (FORK-119)
 
 ## 2026-12-03
 

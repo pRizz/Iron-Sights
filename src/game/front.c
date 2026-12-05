@@ -4930,7 +4930,7 @@ static const struct PortSheetRow port_sheet_rows_is_feedback[] = {
  * (FORK-083) are also on each mission's difficulty page
  * (port_reinforcements_menu.c, port_headshots_menu.c). */
 static const struct PortSheetRow port_sheet_rows_is_enemies[] = {
-    { SHROW_OPT, "reinforcements" },
+    { SHROW_OPT, "reinforcements" }, { SHROW_OPT, "relentless_bosses" },      /* FORK-119 */
     { SHROW_OPT, "headshots_only" }, { SHROW_OPT, "headshots_only_melee" },   /* FORK-083 */
     { SHROW_OPT, "enemy_boxes" }, { SHROW_OPT, "enemy_xray" },                /* FORK-110: the wallhack */
     { SHROW_OPT, "dead_bodies_kept" }, { SHROW_OPT, "dead_bodies_shootable" }, /* FORK-114 */

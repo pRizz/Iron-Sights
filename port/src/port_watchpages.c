@@ -213,6 +213,7 @@ static const struct PortWatchRowDef sIsFeedback[] = {
  * each mission's difficulty page. */
 static const struct PortWatchRowDef sIsEnemies[] = {
     { PWROW_OPT,       "reinforcements",   NULL, 0, 0 },
+    { PWROW_OPT,       "relentless_bosses", NULL, 0, 0 },   /* FORK-119 */
     { PWROW_OPT,       "headshots_only",   NULL, 0, 0 },
     { PWROW_OPT,       "headshots_only_melee", NULL, 0, 0 },
     { PWROW_OPT,       "enemy_boxes",      NULL, 0, 0 },   /* FORK-110 */

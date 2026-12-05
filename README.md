@@ -299,7 +299,12 @@ step to the next level; a level above Original shows in red), and under
   more guards.
 - **Relentless 2x**, **5x** and **10x:** the same clones, with that many times
   the guards sent after you (below) and that many times the room: 48, 120 and
-  240 more guards.
+  240 more guards. With **Relentless Bosses** on (the default, under
+  **Enemies**), four bosses also get that many times their health and armour:
+  Jaws on Aztec, Xenia on Jungle, Baron Samedi in all three of his fights on
+  Egyptian, and Trevelyan on Cradle. Trevelyan's chase is as long as before;
+  the added health is all in his last fight on the platform. Relentless itself
+  and Original leave bosses as they are.
 
 Clones need a guard to hear you before you see it, which open levels such as
 Dam rarely allow, so every level above Original also sends reinforcements of

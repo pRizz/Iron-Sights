@@ -7,6 +7,7 @@
 #include "port_reinforcements_director.h"
 #include "port_mission_options_line.h"
 #include "port_model_hit_pool.h"
+#include "port_boss_toughness.h"
 
 static void testReinforcementsSetting(void)
 {
@@ -275,8 +276,84 @@ static void testReinforcementsMenuLine(void)
         assert(strlen(portReinforcementsRecordName(level)) <= strlen(portReinforcementsRecordName(PORT_REINFORCEMENTS_MAX)));
 }
 
+/* Relentless Bosses (FORK-119): the setting, which characters it covers, the
+ * multiple each Reinforcements level gives, and the health a boss's script
+ * comparison is made against. The game hooks (port_boss_toughness.c) need the
+ * engine and are checked in game with GE_REINFORCEMENTS_LOG. */
+static void testRelentlessBosses(void)
+{
+    const s32 opt = portOptFind("relentless_bosses");
+    s32 value = -1;
+    s32 level;
+
+    /* On by default, a toggle on the Gameplay options, kept beside Reinforcements. */
+    assert(opt >= 0 && portOptCategoryOf(opt) == PORTOPT_CAT_GAMEPLAY);
+    assert(portOptValueCount(opt) == 2);
+    assert(portJoyPortOptionGet("relentless_bosses", &value) && value == PORT_RELENTLESS_BOSSES_DEFAULT && value == 1);
+    assert(portJoyPortSetOption("relentless_bosses", "0") && portRelentlessBossesSetting() == 0);
+    assert(portJoyPortSetOption("relentless_bosses", "7") && portRelentlessBossesSetting() == 1);
+    /* Setting one key leaves the other alone. */
+    assert(portJoyPortSetOption("reinforcements", "4") && portRelentlessBossesSetting() == 1);
+    assert(portJoyPortSetOption("relentless_bosses", "0") && portReinforcementsSetting() == PORT_REINFORCEMENTS_RELENTLESS_5X);
+    assert(portJoyPortSetOption("reinforcements", "0") && portJoyPortSetOption("relentless_bosses", "1"));
+
+    /* The multiple is the level's own: Original and Relentless leave bosses
+     * as they are, and so does every level with the setting off. */
+    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_ORIGINAL) == 1);
+    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RETIRED_MORE) == 1);
+    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RELENTLESS) == 1);
+    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RELENTLESS_2X) == 2);
+    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RELENTLESS_5X) == 5);
+    assert(portBossToughnessMultiple(TRUE, PORT_REINFORCEMENTS_RELENTLESS_10X) == 10);
+    for (level = PORT_REINFORCEMENTS_ORIGINAL; level <= PORT_REINFORCEMENTS_MAX; level++)
+        assert(portBossToughnessMultiple(FALSE, level) == 1);
+    /* Demo playback and multiplayer latch Original, so their bosses are Rare's. */
+    assert(portBossToughnessMultiple(TRUE, portReinforcementsStageLevel(PORT_REINFORCEMENTS_RELENTLESS_10X, 40, TRUE)) == 1);
+    assert(portBossToughnessMultiple(TRUE, portReinforcementsStageLevel(PORT_REINFORCEMENTS_RELENTLESS_10X, 0, FALSE)) == 1);
+
+    /* Four bosses, each only in its own mission. */
+    assert(portBossToughnessIsBoss(LEVELID_AZTEC, BODY_Jaws));
+    assert(portBossToughnessIsBoss(LEVELID_JUNGLE, BODY_Xenia));
+    assert(portBossToughnessIsBoss(LEVELID_EGYPT, BODY_Baron_Samedi));
+    assert(portBossToughnessIsBoss(LEVELID_CRADLE, BODY_Trevelyan_Janus));
+    /* Xenia and Trevelyan on the Train, Trevelyan in Caverns and Control and
+     * Ourumov in Silo are scenes, not fights; guards are never bosses. */
+    assert(!portBossToughnessIsBoss(LEVELID_TRAIN, BODY_Xenia));
+    assert(!portBossToughnessIsBoss(LEVELID_TRAIN, BODY_Trevelyan_Janus));
+    assert(!portBossToughnessIsBoss(LEVELID_TRAIN, BODY_Ourumov));
+    assert(!portBossToughnessIsBoss(LEVELID_CAVERNS, BODY_Trevelyan_Janus));
+    assert(!portBossToughnessIsBoss(LEVELID_CONTROL, BODY_Trevelyan_Janus));
+    assert(!portBossToughnessIsBoss(LEVELID_SILO, BODY_Ourumov));
+    assert(!portBossToughnessIsBoss(LEVELID_AZTEC, BODY_Moonraker_Elite_1_Male));
+    assert(!portBossToughnessIsBoss(LEVELID_CRADLE, BODY_Janus_Special_Forces));
+    assert(!portBossToughnessIsBoss(LEVELID_JUNGLE, BODY_Jaws));
+
+    /* Jaws's 50 health and 50 armour at each multiple, and what that adds. */
+    assert(portBossToughnessScaled(1, 50.0f) == 50.0f && portBossToughnessAdded(1, 50.0f) == 0.0f);
+    assert(portBossToughnessScaled(2, 50.0f) == 100.0f && portBossToughnessAdded(2, 50.0f) == 50.0f);
+    assert(portBossToughnessScaled(10, 50.0f) == 500.0f && portBossToughnessAdded(10, 50.0f) == 450.0f);
+
+    /* Trevelyan: 17 health and 2 armour, and a script that ends the chase at
+     * 9 or less. The line moves by all he was given on top, so the chase is
+     * always the script's 10 damage and the last fight has the rest. */
+    for (level = PORT_REINFORCEMENTS_RELENTLESS; level <= PORT_REINFORCEMENTS_MAX; level++)
+    {
+        const s32 multiple = portBossToughnessMultiple(TRUE, level);
+        const f32 total = portBossToughnessScaled(multiple, 17.0f) + portBossToughnessScaled(multiple, 2.0f);
+        const f32 line = portBossToughnessHealthLine(9.0f, portBossToughnessAdded(multiple, 17.0f),
+            portBossToughnessAdded(multiple, 2.0f));
+        assert(total - line == 10.0f);
+        assert(line == 19.0f * (f32)multiple - 10.0f);
+    }
+    assert(portBossToughnessHealthLine(9.0f, 0.0f, 0.0f) == 9.0f);
+    assert(portBossToughnessHealthLine(9.0f, portBossToughnessAdded(2, 17.0f), portBossToughnessAdded(2, 2.0f)) == 28.0f);
+    assert(portBossToughnessHealthLine(9.0f, portBossToughnessAdded(5, 17.0f), portBossToughnessAdded(5, 2.0f)) == 85.0f);
+    assert(portBossToughnessHealthLine(9.0f, portBossToughnessAdded(10, 17.0f), portBossToughnessAdded(10, 2.0f)) == 180.0f);
+}
+
 static void testReinforcements(void)
 {
+    testRelentlessBosses();
     testReinforcementsMenuLine();
     testReinforcementsSetting();
     testReinforcementsStage();

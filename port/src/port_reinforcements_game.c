@@ -20,6 +20,7 @@
 #include "port_reinforcements.h"
 #include "port_reinforcements_director.h"
 #include "port_dead_bodies.h"
+#include "port_boss_toughness.h"
 
 extern s32 get_is_ramrom_flag(void);
 extern PropRecord *getCurrentPlayerProp(void);
@@ -132,6 +133,7 @@ s32 portReinforcementsBeginStage(s32 placedGuards)
     cloneSource = NULL;
     directorSpawn = FALSE;
     portReinforcementsDirectorReset();
+    portBossToughnessBeginStage(stageLevel);   /* FORK-119 */
     if (logEnabled() && placedGuards > 0)
     {
         fprintf(stderr, "[reinforcements] stage level %d: %d placed guards, %d extra slots\n",
@@ -172,6 +174,7 @@ void portReinforcementsChrFreed(ChrRecord *chr)
     if (slot < 0) return;
     clearSlot(slot);
     portReinforcementsDirectorChrFreed(slot);
+    portBossToughnessChrFreed(slot);   /* FORK-119 */
     for (i = 0; i < PORT_REINFORCEMENTS_MAX_SLOTS; i++)
     {
         if (slotParent[i] == slot) slotParent[i] = -1;

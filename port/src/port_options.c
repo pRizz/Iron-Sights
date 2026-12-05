@@ -388,6 +388,7 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("explosive_rounds",   "[display]", "Explosive Rounds\n",   PORTOPT_CAT_GAMEPLAY, sExplosiveRoundsVals, sExplosiveRoundsText, NULL), /* FORK-078 */
     TOGGLET("explosive_rounds_guards", "[display]", "Whose Rounds\n",         PORTOPT_CAT_GAMEPLAY, sExplosiveRoundsGuardsText), /* FORK-078 */
     ENUMR ("reinforcements",     "[display]", "Reinforcements\n",     PORTOPT_CAT_GAMEPLAY, sReinforcementsVals, sReinforcementsText, NULL), /* FORK-081 */
+    TOGGLE("relentless_bosses",  "[display]", "Relentless Bosses\n",  PORTOPT_CAT_GAMEPLAY), /* FORK-119 */
     TOGGLE("headshots_only",     "[display]", "Headshots Only\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-083 */
     TOGGLET("headshots_only_melee", "[display]", "Headshots Melee\n", PORTOPT_CAT_GAMEPLAY, sHeadshotsMeleeText), /* FORK-083 */
     TOGGLE("enemy_boxes",        "[display]", "Enemy Boxes\n",        PORTOPT_CAT_GAMEPLAY), /* FORK-110 */
