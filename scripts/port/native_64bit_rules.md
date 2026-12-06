@@ -67,8 +67,8 @@ with it.
 
 The macOS window (MAC-002, [the macOS guide](macos.md#the-game-in-a-window)):
 strict-tier macOS work is on the branch `macos/strict` until the owner's
-laptop lands it (MAC-002's half landed on 2026-12-05), so work made
-since the last landing builds only in that
+laptop lands it (MAC-002's half landed on 2026-12-05 and MAC-003's on
+2026-12-06), so work made since the last landing builds only in that
 branch's working tree (`git worktree add ../Iron-Sights-macos-strict
 macos/strict`). The check there adds, to the headless lines above, `cmake
 -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug

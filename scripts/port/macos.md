@@ -27,8 +27,10 @@ and checked.
 bundled game keeps its data in a player's folder that it makes and fills
 itself, its messages name that folder, the downloads and the weapon icon
 worker run, and saves are exported and imported through the system's own
-panels. Its files outside the strict tier are on `main`; its strict-tier
-half is on `macos/strict`, waiting for a laptop session.
+panels. Its files outside the strict tier went to `main` from the Mac;
+its strict-tier half was made on `macos/strict` and landed from the
+laptop on 2026-12-06. A Mac has not yet rebuilt and checked `main` with
+it.
 ["Platform features"](#platform-features) below says which is where and
 how it is checked. Packaging, crash reporting and signing are MAC-004 to
 MAC-006. Nothing on macOS is shipped.
@@ -290,9 +292,10 @@ software; give that run `--timeout-scale 4`.
   and the exit never writes Windowed over a chosen Exclusive
   (`portMacExitSavesDisplayMode`). **The code
   that follows the system is in `port/fast3d/gfx_sdl2.cpp`, strict tier,
-  so it is on `macos/strict` until that lands; `main` alone does not see
-  the green button (the Display Mode row may go on saying Windowed) and
-  saves no Display Mode at exit.**
+  so it was on `macos/strict` until the laptop landed it on 2026-12-06;
+  a `main` from before that does not see the green button (the Display
+  Mode row may go on saying Windowed) and saves no Display Mode at
+  exit.**
 - **A `midas.ini` from Windows or Linux.** Its line ends and `[data] rom=`
   path are read as on those systems (a `C:\` path is refused by name and
   the ROM is looked for in `Data`). SDL names Option and Command per
@@ -391,10 +394,10 @@ software; give that run `--timeout-scale 4`.
   suggests `iron-sights-saves-<time>.json`, adds `.json` to a bare name
   and asks before replacing a file itself. The pointer is shown for it
   and hidden again by the next poll. **The call that opens a panel is in
-  `port/fast3d/save_transfer.cpp`, strict tier, so it is on
-  `macos/strict` until that lands; `main` alone has the panel code and
-  the hook below, and its Export and Import still end in the message that
-  zenity or kdialog is missing.** No Objective-C compiler checks a
+  `port/fast3d/save_transfer.cpp`, strict tier, so it was on
+  `macos/strict` until the laptop landed it on 2026-12-06; a `main` from
+  before that has the panel code and the hook below, and its Export and
+  Import still end in the message that zenity or kdialog is missing.** No Objective-C compiler checks a
   message sent from C, so every one the panel sends is a row of a table
   with the types its call was written for, the game compares the table
   with the running system before it makes a panel (`portMacPanelMissing`;
@@ -494,14 +497,14 @@ and `port/src/port_macos_panel.c` (AppKit, the video tree only), beside
 **Which half is where.** On `main`: the player's folder, its defaults,
 the messages that name it, the panel code, the key names of another
 platform, the Display Mode kept across a quit, and the platform check
-with its cases (a) to (g) and (k) to (m). On `macos/strict` only, until
-a laptop session lands it: the downloads' transport
+with its cases (a) to (g) and (k) to (m). Made on `macos/strict` and on
+`main` since the laptop landed it on 2026-12-06: the downloads' transport
 (`enhanced_fonts_http.cpp`), the weapon icon worker (`weapon_worker.cpp`,
 `weapon_cache.cpp`), the call that opens a panel and the four recorded
 save transfer defects (`save_transfer.cpp`, `posix_dialog.cpp` and `.h`),
 About's platform line (`about.cpp`), the follow of the green button
-(`gfx_sdl2.cpp`), and cases (h) to (j). Build the branch's tree to check
-any of the second list.
+(`gfx_sdl2.cpp`), and cases (h) to (j). Strict-tier work made after that
+landing is on the branch alone: build the branch's tree to check it.
 
 ### The game's root
 
@@ -710,16 +713,13 @@ in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
 
 ## What it lacks so far
 
-- On `main`: MAC-003's strict-tier half, which is on `macos/strict` until
-  a laptop session lands it: the downloads' transport, the weapon icon
-  worker, the call that opens a save panel, the four save transfer
-  defects' fixes, About's platform line and the follow of the green
-  button ("Platform features" above). `main` alone has no Enhanced font
-  or HD texture download, no icon worker (About says native preparation
-  is available on Windows and Linux), Export and Import that end in the
-  message that zenity or kdialog is missing, no platform line in About,
-  and a Display Mode row that does not see the green button. A headless
-  build compiles nothing under `port/fast3d/`.
+- On `main`: only strict-tier work made on `macos/strict` since the last
+  landing. MAC-003's strict-tier half (the downloads' transport, the
+  weapon icon worker, the call that opens a save panel, the four save
+  transfer defects' fixes, About's platform line and the follow of the
+  green button, "Platform features" above) landed from the laptop on
+  2026-12-06; a Mac has not yet rebuilt and checked `main` with it. A
+  headless build compiles nothing under `port/fast3d/`.
 - With Exclusive chosen as the Display Mode, the game does not follow the
   green button's fullscreen, by design (the follow would call it
   exclusive).

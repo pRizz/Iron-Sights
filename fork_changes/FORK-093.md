@@ -22,10 +22,14 @@ rebuilt `main`'s macOS trees and reran the Mac's part of the task check
 there ("The Mac's check on `main`" below), and MAC-002 is done. MAC-003
 ([its plan](../scripts/port/macos_mac_003.md), 2026-12-05, its four
 recommendations accepted by the owner the same day) was built on
-2026-12-05 and 2026-12-06 and is ready for the laptop ("MAC-003 as built"
-below): its half outside the strict tier is on `main`, its strict-tier
-half on `macos/strict`, waiting for a laptop session, and the owner's
-list waits for the owner. MAC-004 to MAC-006 are not started.
+2026-12-05 and 2026-12-06 ("MAC-003 as built" below): its half outside
+the strict tier went to `main` from the Mac, and its strict-tier half was
+made on `macos/strict`; the owner's laptop regenerated the gallery there
+on 2026-12-06 (no image cell changed) and fast-forwarded `main` to the
+branch ("The laptop's session for MAC-003" below). Still to come: a Mac
+session rebuilds `main`'s macOS trees and runs the platform check there,
+and the owner's list waits for the owner. MAC-004 to MAC-006 are not
+started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -2736,7 +2740,11 @@ Mac's Option bind was; unchecked, without a Windows build. In the other
 direction, a bind Windows wrote as `Menu` (its name for the Application
 key) is probably read on a Mac as SDL's separate Menu key, silently, since
 the alias table is asked only for names SDL does not know; not verified (no
-Windows SDL here), and the laptop can check it.
+Windows SDL here), and the laptop can check it. *Checked on the laptop
+(2026-12-06), with the Windows build's SDL 2.30.11:* both guesses hold,
+and the Windows row's two inferences are right. "The laptop's session
+for MAC-003" below has the names SDL gave before and after its video
+started and the game's run.
 
 *The green button.* `portMacWindowToggleFullScreen`
 ([`port_macos_panel.c`](../port/src/port_macos_panel.c), a video build's)
@@ -3000,6 +3008,98 @@ the standards checks). Not part of this check, and still owed: the
 gallery's regeneration and the landing (the laptop), and the owner's
 list.
 
+**The laptop's session for MAC-003 (2026-12-06).** The hand-over's list
+in [MAC-003's plan](../scripts/port/macos_mac_003.md) (Task 11), at the
+branch's tip da2a1a2, which held `main` as it then was (d6ce6ec), on the
+owner's Windows laptop as on 2026-12-05: a linked worktree, and the
+32-bit Windows build from the worktree's own `build_win`
+(`worktree_build.py`), with no game running.
+
+- *The gallery.* `hand_gallery.py generate` with that executable: 108
+  cases verified in each of two passes, 38 icons, `Changed image cells:
+  0`, and `verify` passes. Only the manifest's two fingerprints and the
+  page's copy of them changed, so there was no image to review.
+- *No benchmark,* as the hand-over says, confirmed against `git diff main
+  macos/strict -- port/fast3d` before landing: every line `gfx_sdl2.cpp`
+  gains is inside `#ifdef __APPLE__`, `about.cpp`'s line runs when the
+  dialog opens, and the other six files change macOS or Linux code. For
+  the same reason no late-load audit was run: no build but macOS loads
+  anything it did not.
+- *The hand-over's check 1, About on Windows: made.* The real dialog,
+  opened by `GE_ABOUT=1` in a run folder of its own and read through UI
+  Automation, has `Platform: Windows i686` on the line after `Builder:
+  Local build - no CI attestation`, with the other lines in the order
+  they had. The executable holds the four What's New lines of
+  2026-12-06 (found in its bytes; the What's New page was not opened).
+- *Check 2, Linux's Export with a real zenity: in part.* WSL 2 with
+  Ubuntu 24.04.1, WSLg and zenity 4.0.1. `posix_dialog.cpp`, compiled in
+  the x86_64 container with a scratch caller, was given the game's own
+  three argument lists (the export chooser, the import chooser and the
+  Replace question) with `--timeout=3` added. Each started, zenity closed
+  itself (exit 5), and `run` returned 3.9 to 4.1 s after it was called,
+  having pumped about 80 times; a list with an option zenity does not
+  have came back with exit 255 in 0.02 s, so an argument zenity 4 refused
+  would have shown. zenity 4.0.1 says `--confirm-overwrite` is deprecated
+  and ignored, as it did before this branch. `test_posix_dialog.sh` (the
+  fake tools) passes with 12 cases at both widths in the container. *Not
+  made:* the game itself under WSL with a name typed and a file chosen
+  (the second question and its No, a plain Export's message, an Import).
+  Those need a person at the dialogs.
+- *Check 3, the Application and Windows keys' names on Windows: answered,
+  without a key pressed.* A scratch program with the game's `SDL2.dll`
+  (2.30.11) printed SDL's names before and after
+  `SDL_Init(SDL_INIT_VIDEO)`:
+
+  | scancode | before video | after video |
+  |---|---|---|
+  | 101, the Application key | `Application` | `Menu` |
+  | 118, SDL's separate Menu key | `Menu` | `Menu` |
+  | 227 and 231, the Windows keys | `Left GUI`, `Right GUI` | `Left Windows`, `Right Windows` |
+
+  Before video `Menu` reads as 118 and `Left Windows` as no key; after
+  it `Menu` reads as 101, and `Application`, `Left GUI` and `Right GUI`
+  as no key. The game names a bind after its video has started and reads
+  `Data/Devices/kbm.gedevice` before (`videoLoadConfig`). A run of the
+  game from a folder of its own, with `dpad_up=Left Windows`,
+  `dpad_down=Right Windows` and `l=Menu` written into that file, logged
+  `ge: midas.ini: unknown key name "Left Windows" for dpad_up`, the same
+  for `Right Windows`, and nothing for `Menu`. **So on Windows a bind to
+  a Windows key is lost at the next start, with that log line, and a
+  bind to the Application key is written as `Menu` and comes back as
+  scancode 118, a key no PC keyboard sends: lost without a word.** A Mac
+  reads a Windows file's `Menu` the same way, as Task 10's record
+  guessed. Both are the Windows build as it was before this branch (the
+  order of the read and the video's start is `main`'s), and reading the
+  names changes a shipped build, so it is left with the owner beside
+  decision 4's other direction. Not done: the two keys were not pressed
+  on the bind screen; that Windows' SDL gives them scancodes 101 and 227
+  is SDL's own table.
+- *Check 4, the window's place on Windows: at SDL's level only.* A
+  scratch program with the same `SDL2.dll` made
+  `gfx_sdl_set_dimensions`' two calls. A new size with a new place sends
+  `SIZE_CHANGED`, and the window then reads the new size and the new
+  place; that event is where the game remembers the window's geometry.
+  A new place at an unchanged size sends neither `MOVED` nor
+  `SIZE_CHANGED`, as on macOS. Leaving desktop fullscreen sends `MOVED`
+  and `SIZE_CHANGED` with the place from before it. So another
+  Resolution is remembered on Windows, and only a place the game sets
+  without changing the size could go stale there. *Not made:* the game's
+  own Video page, Alt-Enter and the place `midas.ini` saves were not
+  looked at; nothing was checked on Linux.
+- *64-bit and harnesses, at the tip, in the x86_64 container:* the gate
+  `391`, `434` and `432 files compiled, 0 failed` (gate, gate-video,
+  gate-mingw), `OK: 0 narrowings in 0 files, all allowed`, `OK: 3
+  unprototyped calls in 3 files, all allowed`, `OK: 121 pointer-only
+  types`; `test_http_transport.sh` and `test_build_arch.sh` pass at both
+  widths, and `test_macos_platform_strict_cases.py` runs its 6 tests. On
+  the host: `OK: 24 truncating casts in 11 files, all allowed` and `OK:
+  1661 sites, all reviewed`.
+- *The landing.* The gallery's commit was made on the branch, and `main`
+  was fast-forwarded to the branch and pushed. Nothing was installed into
+  the main checkout's `build_win`. The scratch programs, the run folders
+  and the gate's trees were deleted. A Mac session's rebuild of `main`
+  and its platform check there, and the owner's list, are what remain.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
@@ -3127,7 +3227,10 @@ laptop's commit and is never touched on the Mac.
 
 **MAC-003's strict-tier half, on `macos/strict`.** One line a commit, as
 for MAC-002: the file, the change, and whether any build but macOS
-compiles it. "MAC-003 as built" above has each task's whole account.
+compiles it. "MAC-003 as built" above has each task's whole account. It
+existed only on the branch until the owner's laptop regenerated the
+gallery and landed the branch on 2026-12-06 ("The laptop's session for
+MAC-003" above).
 
 - *Task 5, "Download on macOS through the system's libcurl".*
   `port/fast3d/enhanced_fonts_http.cpp`: the four guards of the libcurl

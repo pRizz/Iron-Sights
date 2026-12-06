@@ -18,13 +18,16 @@ play cases, the comparison with aarch64 Linux identical in every stream,
 the Linux gates and play sets, and a Windows program that differs only
 in the About box's line and the What's New list; FORK-093 has the
 figures.
-The tasks' files outside the strict tier are on `main`; the strict-tier
-half is on `macos/strict`, which holds `main`, and waits for a laptop
-session that regenerates the gallery and lands it ("Hand-over to the
-laptop session" under Task 11). The owner's list (Task 11, Step 4, about
-20 minutes at the Mac) waits for the owner, and "Open items this build
-leaves with you" at the end lists what this build left unchanged for the
-owner to decide. It is not done until the laptop has landed the branch.
+The tasks' files outside the strict tier went to `main` from the Mac; the
+strict-tier half was made on `macos/strict`. **Landed on 2026-12-06:**
+the owner's laptop regenerated the gallery on the branch (no image cell
+changed), made the hand-over's checks as far as they go without a person
+at the dialogs, and fast-forwarded `main` ("As carried out on the laptop"
+under Task 11's hand-over). A Mac session's rebuild of `main` and its
+platform check there are what remain before the row says Done, with the
+owner's list (Task 11, Step 4, about 20 minutes at the Mac), which waits
+for the owner. "Open items this build leaves with you" at the end lists
+what this build left unchanged for the owner to decide.
 
 **Goal:** On Apple Silicon macOS the game does what the Linux 64-bit
 packages do around the game itself: it keeps a player's data in a folder
@@ -1148,6 +1151,21 @@ files above or record them: the two CI lines in
 2026-12-06; and the branch's records in FORK-019, FORK-020, FORK-052,
 FORK-053, FORK-092 and FORK-093 ("MAC-003's strict-tier half").
 
+*As carried out on the laptop (2026-12-06):* steps 1 to 3, at the
+branch's tip da2a1a2, which held `main` as it then was (d6ce6ec). The
+gallery regenerated with no image cell changed, and `main` was
+fast-forwarded to the branch and pushed. No benchmark was run: the diff
+under `port/fast3d` bears out that nothing here runs in a frame on
+Windows or Linux. Of the four checks: 1 was made on the real dialog
+(`Platform: Windows i686` under `Builder:`); 2 in part, the game's own
+zenity argument lists against WSL's zenity 4.0.1, but not the game with a
+name typed; 3 was answered from SDL's names and a run of the game (a
+Windows bind to the Application or a Windows key does not survive a
+restart; see the open items); 4 at SDL's level only (another Resolution
+is remembered on Windows). FORK-093, "The laptop's session for MAC-003",
+has what ran and what was not looked at by hand. Step 4, the Mac's check
+on `main`, is open.
+
 ---
 
 ## What this plan does not do
@@ -1245,6 +1263,13 @@ call of yours; FORK-093's "MAC-003 as built" has the details.
 - Windows' name for the Application (context menu) key, probably
   `Menu`, is probably read on a Mac as SDL's separate Menu key, without
   a word in the log. Unverified here; the laptop's item 3 checks the name.
+  *The laptop checked it on 2026-12-06: it is so, and Windows reads its
+  own file the same way.* On Windows a bind to the Application key is
+  written as `Menu` and comes back as SDL's separate Menu key, silently,
+  and a bind to a Windows key (`Left Windows`, `Right Windows`) is logged
+  as an unknown key name at the next start and lost: the game names a
+  bind after SDL's video has started and reads the bind file before.
+  This is the Windows build as it was before this plan, left as it is.
 - With Fullscreen (exclusive) chosen as the Display Mode, the game does
   not follow the green button's fullscreen, since the follow would call
   it exclusive.
@@ -1259,7 +1284,11 @@ call of yours; FORK-093's "MAC-003 as built" has the details.
   Places for save panels, a list the panel service keeps for every app.
 - Windows and Linux probably keep a stale window place after the game
   sets one itself, as macOS did before Task 10; unchecked (the laptop's
-  item 4).
+  item 4). *The laptop, 2026-12-06, at SDL's level only:* on Windows a
+  place set with a new size is remembered (SDL sends `SIZE_CHANGED`, and
+  the window then reads the new place), and a place set at an unchanged
+  size sends no event, as on macOS. The game's own Video page was not
+  looked at, and Linux was not checked.
 
 **Calls made in drafting, which you can correct:**
 
