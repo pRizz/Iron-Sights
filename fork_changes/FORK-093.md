@@ -20,10 +20,12 @@ the game, fixed the same day ("After the owner's session" below), and
 decided that the render thread stays on for macOS. A Mac session then
 rebuilt `main`'s macOS trees and reran the Mac's part of the task check
 there ("The Mac's check on `main`" below), and MAC-002 is done. MAC-003
-is planned
-([its plan](../scripts/port/macos_mac_003.md), 2026-12-05), and the owner
-accepted its four recommendations the same day; nothing in it is built.
-MAC-004 to MAC-006 are not started.
+([its plan](../scripts/port/macos_mac_003.md), 2026-12-05, its four
+recommendations accepted by the owner the same day) was built on
+2026-12-05 and 2026-12-06 and is ready for the laptop ("MAC-003 as built"
+below): its half outside the strict tier is on `main`, its strict-tier
+half on `macos/strict`, waiting for a laptop session, and the owner's
+list waits for the owner. MAC-004 to MAC-006 are not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -2920,6 +2922,83 @@ passed, 2 skipped by name, 0 failed`; `tc.sh platform` `macos_platform: OK
 `test_macos_platform_strict_cases.py` 6, all OK; `test_harness_widths.sh`
 `PASS`; `fork_inventory.py` and `whats_new.py` exit 0;
 `bright-builds-check.ts all` `findings=0`.
+
+*Task 11, the guide, the rules and the hand-over (2026-12-06,
+documentation only).* [The macOS guide](../scripts/port/macos.md) gains
+"Platform features": which half is where, the root's three cases and the
+log lines for a folder made, not made or not named, the first run's
+defaults, the messages, the stand-in bundle, the platform check with its
+13 cases in a table (13 on the branch with the ROM, 10 on `main`, 7
+without the ROM), the test hooks, and what a visible check needs; its
+"What it lacks so far" now names what the macOS build lacks after
+MAC-003. [The 64-bit rules](../scripts/port/native_64bit_rules.md)'
+macOS sections gain the rules a later session keeps: the
+`port_macos*.c` files; no automated run touches the player's folder or
+the icon cache, and every run gives `GE_DATA_ROOT` or `HOME` and
+`GE_ICON_CACHE_DIR` folders of its own; a new file in the root joins
+`portMacSeedDefaults`, the stand-in bundle's list and the packager's; a
+child process is hidden and out of the Dock before its first run and the
+`lsappinfo` watch stays; a branch-only workflow line stays on the
+branch; a commit for `main` from the worktree takes only its uncommitted
+hunks; a box or panel is checked by a person with real mouse movement in
+a window and in fullscreen; AppKit messages go through the panel file's
+type-checked table, on the main thread.
+[MAC-003's plan](../scripts/port/macos_mac_003.md) has its status (Ready
+for the laptop), the owner's list (Task 11, Step 4, about 20 minutes with
+the stand-in bundle, items 2 to 6 from the branch's build), the
+hand-over to the laptop (its steps, four checks on Windows and in WSL,
+and the table of strict-tier files confirmed against `git diff --stat
+main macos/strict -- port/fast3d`: eight files) and the open items it
+leaves with the owner. [The macOS plan](../scripts/port/macos_plan.md)'s
+status row says Ready for the laptop, and its "Package" section has what
+MAC-004 inherits. Checks, in the worktree: `fork_inventory.py` and
+`whats_new.py` exit 0, `bright-builds-check.ts all` `findings=0`,
+`test_harness_widths.sh` `PASS`; every relative link added to the guide,
+the rules and the two plans names a file that exists.
+*The whole check at the tip* (Task 11, Steps 1 and 2; 2026-12-06, 02:59
+to 05:11, one after another on the Mac with nothing shown; `macos/strict`
+at 3b5cc78, which holds `main` e89e739, the commit the Linux reference
+trees were built from in the checkout). On the Mac, the branch's tree:
+the video build with `OK: 702 weak references, 0 strong`, the gate (`427
+files compiled, 0 failed`) and `OK: 33 narrowings in 19 files, all
+allowed`; `macos_platform: OK (13 checks)` with the ROM from a work
+folder whose path has a space, and `OK (7 checks)` with `--no-rom` on
+the headless build; the 20 missions `PASS`; the headless build ran 600
+frames and `macos_harnesses: 53 passed, 2 skipped by name, 0 failed`;
+the play sets hidden, `OK: 119 of 119 cases` in 15 min 48 s, `OK: 319
+pool and stage pairs within budget`, and both sound captures with
+signal. The comparison build against aarch64 Linux, both run twice and
+agreeing with themselves (`OK: 38 of 38 cases agree with themselves`
+four times): under the default profile and under `--profile all`, `sim`
+38, `gfx` 38 and `snd` 24 streams identical, none as recorded. *The
+sanitizer build* (`build/mac/san-video`, AddressSanitizer without leak
+detection and UndefinedBehaviorSanitizer stopping at the first report):
+the platform check `OK (13 checks)` and the 20 missions `PASS`, and no
+file of either run holds a sanitizer report. *The late-load audit* of
+Dam and Runway (original textures, hidden): no shader compiled during
+play and no kind of late load MAC-002 did not record (rooms, models,
+textures, uploads); Runway no frame over the 4 ms budget, Dam one, as in
+MAC-002's audit and at the same place (the frame the tour enters a room,
+tick 544: 7.1 ms of a 14.1 ms frame here, 4.0 of 8.8 then; 1,542 late
+events in Dam, 379 in Runway). *Linux, at `main` e89e739:* the x86_64
+gate (`391` and `434 files compiled, 0 failed`, `0 narrowings`, `3
+unprototyped calls in 3 files, all allowed`), the aarch64 headless boot
+(600 frames), the play sets `OK: 117 of 117 cases` on aarch64 with video
+(45 min) and on x86_64 headless (17 min), and the headless comparison
+sets of the two, `sim` 38 streams identical. *The Windows program*
+(`compare_win32.py commits e89e739 macos/strict`): different, as Tasks 8
+and 9 say and no further. Of the two builds' 400 objects six differ:
+`about.cpp.obj` in `_portAboutOpen` alone (the platform line) and
+`port_whats_new.c.obj` in the list and the four functions that hold its
+length (the branch's four lines of 2026-12-06 in `WHATS_NEW.md`);
+`gfx_sdl2.cpp.obj`, `save_transfer.cpp.obj`, `weapon_worker.cpp.obj` and
+`enhanced_fonts_http.cpp.obj` have the same code and the same non-debug
+bytes, only debug line information differing. CI on `main` at e89e739:
+its three workflows succeeded (the Windows builds and provenance with
+the harness and macOS jobs that had failed at d3e9566, the browser build,
+the standards checks). Not part of this check, and still owed: the
+gallery's regeneration and the landing (the laptop), and the owner's
+list.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

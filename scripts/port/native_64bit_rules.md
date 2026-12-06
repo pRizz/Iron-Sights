@@ -35,10 +35,33 @@ which that flag would otherwise leave to fail in play. On a clang tree
 cannot see; a new one is fixed, or read and given its line and reason),
 and `unprototyped` exits 2, since it needs GCC: run it and the other
 static checks in the x86_64 container as above. macOS-only code goes in
-`port/src/port_macos.c`; an edit to a shared file is behind `__APPLE__`
+the `port/src/port_macos*.c` files (`port_macos.c`, `port_macos_data.c`,
+`port_macos_panel.c`), each compiled under `-Wall -Wextra -Werror` and
+kept under 500 lines; an edit to a shared file is behind `__APPLE__`
 or CMake's `APPLE` and still owes the Linux gate and `compare_win32.py`.
 A harness takes compiler- and linker-specific flags from the helpers in
 `scripts/port/harness_widths.sh`, never a GNU flag by name.
+
+No automated run on a Mac reads or writes the player's folder,
+`~/Library/Application Support/Iron Sights`, or the weapon icon cache,
+`~/Library/Application Support/IronSights`: every run gives `GE_DATA_ROOT`
+or `HOME`, and `GE_ICON_CACHE_DIR`, folders of its own under its work
+folder (`macos_platform.py`, `lp64_play_run`, `bench.py` and
+`late_load_audit.py` do), and a new tool that starts the game on a Mac
+does the same. A new file the game expects in its root joins
+`portMacSeedDefaults` (`port/src/port_macos_data.c`), the stand-in
+bundle's list (`DEFAULT_FILES` in `scripts/port/macos_platform_cases.py`)
+and the packager's list, in the same change. A child process the game
+starts is hidden and kept out of the Dock (`SDL_MAC_BACKGROUND_APP=1` in
+its environment, honoured through `portMacStayOutOfDock`) before it is
+first run; the platform check's `lsappinfo` watch, which fails a run
+listed as a Foreground app, stays on for every video case. A workflow
+line that runs a file only `macos/strict` has stays on the branch until
+the branch lands; `test_harness_widths.sh` fails on a workflow line that
+names a `scripts/port/` path the tree lacks. A commit for `main` made from
+the branch's working tree takes only that tree's uncommitted hunks of a
+file, never the file's whole copy, which carries the branch's own lines
+with it.
 
 ## The macOS window
 
@@ -77,7 +100,17 @@ focus, to fullscreen or to a system dialog keeps the pointer hidden over
 the picture of a game in a window and all over the screen of a
 fullscreen one (owner decision, 2026-12-05), and shown everywhere else,
 and is checked with real mouse movement, since a warped pointer and a
-hidden window never show the arrow.
+hidden window never show the arrow. Each box or panel the game adds or
+first reaches on macOS is checked by a person, announced, with real mouse
+movement, in a window and in fullscreen: the pointer is drawn while it is
+up and hidden again over the game afterwards. A script that drives a
+visible check posts a key only to a process it has just read as frontmost
+by its process id and types no path into a panel. AppKit is called from C
+through `objc_msgSend` (there is no Objective-C compiler), on the main
+thread only; a new AppKit message is a row of the type-checked table in
+`port/src/port_macos_panel.c`, compared with the running system before it
+is sent (`portMacPanelMissing`, and `test_macos_host.sh` against AppKit),
+so that a wrong selector or type is a message and not a crash.
 
 ## Windows x64 trees and runs
 

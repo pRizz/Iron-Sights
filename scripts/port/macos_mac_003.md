@@ -8,7 +8,23 @@ day with all four recommendations ("I accept all four"); "Decisions for
 the owner" at the end lists them, and the tasks are written for them.
 MAC-002's strict-tier half landed on `main` from the laptop that day, at
 14ca8a2, before any task here started: "Landing" below says what that
-changes. Nothing is built: execution has not been asked for.
+changes. **Built on 2026-12-05 and 2026-12-06 on the owner's Mac: Ready
+for the laptop.** Tasks 1 to 10 and the fixes from the whole branch's
+review are made and checked (FORK-093, "MAC-003 as built", has what ran
+for each). The whole check at the branch's tip (Task 11, Step 2):
+it passed on 2026-12-06 (02:59 to 05:11): the platform check with 13
+cases, the 20 missions, also under the sanitizers with no report, the 119
+play cases, the comparison with aarch64 Linux identical in every stream,
+the Linux gates and play sets, and a Windows program that differs only
+in the About box's line and the What's New list; FORK-093 has the
+figures.
+The tasks' files outside the strict tier are on `main`; the strict-tier
+half is on `macos/strict`, which holds `main`, and waits for a laptop
+session that regenerates the gallery and lands it ("Hand-over to the
+laptop session" under Task 11). The owner's list (Task 11, Step 4, about
+20 minutes at the Mac) waits for the owner, and "Open items this build
+leaves with you" at the end lists what this build left unchanged for the
+owner to decide. It is not done until the laptop has landed the branch.
 
 **Goal:** On Apple Silicon macOS the game does what the Linux 64-bit
 packages do around the game itself: it keeps a player's data in a folder
@@ -878,21 +894,167 @@ with real mouse movement in a window and in fullscreen.
 
 - [ ] **Step 4: The owner's list (about 20 minutes)**
 
-Written into this plan from what the tasks left to a person. With the
-stand-in bundle, started from Terminal:
+Written into this plan from what the tasks left to a person: the plan's
+six items, each with what the tasks added to it. Everything automated
+has passed; this is what only a person at the Mac can see. Items 2 to 6
+need the strict-tier half, so the game is built from the branch's tree,
+and started from Terminal as the stand-in bundle, which is shaped like
+the app (MAC-004 makes the real one). The build takes about 4 minutes
+from clean on this Mac and does nothing when the tree is current; the
+two downloads of item 3 take their own time on top of the 20 minutes
+(about 150 MB for the HD textures and 250 KB for the Enhanced font, each
+size shown on its page before Download).
 
-1. The first start, with no ROM: the box names
-   `~/Library/Application Support/Iron Sights/Data`; "Show in Finder"
-   opens it; with the ROM put there, the next start plays.
-2. Export a save in fullscreen: the panel, the pointer, the file; then
-   Import it: the question, the restart, the saves as they were.
-3. Text Style to Enhanced and the HD textures: each asks, downloads and
-   shows; one cancelled part way says so and can be started again.
-4. Weapon icons: names first, icons from the next mission; About says
-   they were prepared from the ROM; no second icon in the Dock.
-5. About: the platform line; each link opens the browser.
-6. The green button and Option-Return in turn; a control bound to
-   Option.
+```bash
+cd /Users/peterryszkiewicz/Repos/Iron-Sights-macos-strict
+cmake --build build/mac/video
+python3 scripts/port/macos_platform.py bundle build/mac/video/IronSights build/mac/owner
+APP="build/mac/owner/Iron Sights.app/Contents/MacOS/IronSights"
+"$APP" 2>&1 | tee build/mac/owner/run1.log
+```
+
+Leave `GE_ROM`, `GE_DATA_ROOT` and `HOME` unset: this run uses your own
+player's folder, `~/Library/Application Support/Iron Sights`, and your
+weapon icon cache, `~/Library/Application Support/IronSights`, as a
+player's game would. Before the first start, move both aside if they
+exist, so that item 1 sees a first start and item 4 sees the icons
+prepared (with a cache in place the icons show at once, and item 4's
+first half cannot be seen). Paste this whole into Terminal; it never
+moves a folder onto a name that exists, and if a `(before MAC-003 list)`
+folder is left from an earlier attempt it changes nothing for that
+folder and says so:
+
+```bash
+cd ~/"Library/Application Support"
+for d in "Iron Sights" IronSights; do
+  if [ -e "$d (before MAC-003 list)" ]; then
+    echo "$d (before MAC-003 list) already exists: an earlier attempt was not finished."
+    echo "  Run the closing block of item 7 first, or look at the two folders. $d is left as it is."
+  elif [ -e "$d" ]; then
+    mv -n "$d" "$d (before MAC-003 list)" && echo "$d moved aside to $d (before MAC-003 list)"
+  else
+    echo "no $d: nothing to move aside"
+  fi
+done
+cd - >/dev/null
+```
+
+Run it once, before the first start: run again after the game has made
+its folders, it would take a test folder for yours. Item 7 puts them
+back. The game has a Dock icon of its own,
+as the app will. For each later start use the last line again with a new log
+name. Anything other than what an item says is worth a note with its log.
+
+1. **The first start, with no ROM** (about 3 minutes). Before any window,
+   a box says the ROM goes in the game's Data folder and names
+   `/Users/<you>/Library/Application Support/Iron Sights/Data` on a line
+   of its own, with the buttons Show in Finder and Quit; nothing about
+   dragging a ROM onto the game. Move the mouse over the box: the
+   pointer is drawn. Press Show in Finder: Finder opens that `Data`
+   folder and the game ends. The log has `ge: root: made` and `ge: root:
+   4 default file(s) copied`. Copy the US ROM into that `Data` folder and
+   start again: the game plays, and the log has `0 default file(s)
+   copied`. Report the box's text if it differs, a missing Finder window,
+   or a second start that does not find the ROM.
+2. **Export and Import, in fullscreen** (about 6 minutes). A new
+   `midas.ini` starts in the system's fullscreen; once a save exists, go
+   to the file-select screen and click Export.
+   - The panel opens over the game, on the game's own Space, and the
+     picture stays drawn behind it. Move the mouse: the pointer is drawn
+     over the panel and over the picture beside it.
+   - The suggested name is `iron-sights-saves-<date and time>.json`,
+     with `.json` shown, in your home folder. Type a `` ` `` into the
+     name and delete it: when the panel closes the console does not open.
+   - Press Return to save, then Return again for the box that says the
+     backup was exported. The file-select screen must not open Export
+     again (if it does, the fix is `SDL_ResetKeyboard` after the panel and
+     the box, on the branch). The pointer is hidden again over the game.
+   - Export again under the same name: the panel asks; press Replace. The
+     panel starts in the folder of the last export.
+   - Click Import, choose the file, confirm the question: the game
+     restarts with the saves as they were.
+   - Press Option-Return for a window and open Export once more: the
+     pointer is drawn over the panel; Escape closes it, saving nothing.
+   Report where the panel opened, a pointer not drawn or not hidden
+   again, a picture gone black, or a step that did something else.
+3. **The Enhanced font and the HD textures** (about 4 minutes, plus the
+   downloads). **These two download from the real hosts: only you start
+   them.** In Gameplay > Iron Sights > System, open Enhanced Fonts and
+   press Download (the page is the consent: it names the pack, its size
+   and its source); then open HD Textures and press Download. Each shows
+   its progress on its page while the game goes on, and then shows (the
+   Enhanced letters; the HD textures in the next stage); a finished
+   download sets the Fonts row (Original or Enhanced) and the Texture
+   Pack row by itself, and the Fonts row then switches between the two.
+   On one of the two pages press Remove Enhanced Fonts (or Remove HD
+   Textures), press Download again and Cancel Download part way: the
+   page says so, and Download starts it again and it finishes (a failure
+   offers Retry Download). Report an error's text and the log's lines
+   about the download.
+4. **Weapon icons** (about 2 minutes, in the same runs). On the first
+   start with the ROM the weapons show their names, and their icons from
+   the next mission on; About / Build Info then says the icons were
+   prepared from the ROM. While they are prepared there is no second
+   icon in the Dock. Report a second Dock icon, or icons that never come.
+5. **About / Build Info** (about 1 minute). In Gameplay > Iron Sights >
+   System, open About / Build Info: `Platform: macOS aarch64` is on the
+   line under `Builder:`, and nothing else in the box moved. The pointer
+   is drawn over the box and hidden again after Escape. Each link opens
+   the browser. Report the box's text if it differs.
+6. **The green button and Option-Return** (about 4 minutes). From a
+   window, click the green button: the window goes into its own Space
+   with the system's animation, the picture keeps drawing, nothing
+   flickers or goes black, and the pointer is hidden over the game; the
+   Display Mode row says Borderless. Click it again (or press
+   Control-Command-F): the window comes back at its size and in its
+   place. Press Option-Return in and out, then the green button again,
+   in turn: each works from wherever the other left it. Quit while in
+   the green button's fullscreen: the next start is fullscreen. Bind a
+   control to Option on the Rebind Inputs page (the Mouse and Keyboard
+   device), quit and start again:
+   the control is still bound to Option. With Fullscreen (exclusive)
+   chosen as the Display Mode the game does not follow the green button;
+   that is known, not a finding. Report a window that comes back
+   elsewhere or at the display's size, flicker or black, a visible
+   pointer over the fullscreen game, or a bind that is lost.
+
+7. **Put your folders back** (about 1 minute). The test's player's
+   folder holds the ROM copy, `midas.ini`, the saves and the backups'
+   last folder; the test's icon cache holds the icons it prepared. Paste
+   this whole into Terminal. For each folder that was moved aside it
+   moves the test's folder to `(MAC-003 list)` and renames yours back; it
+   refuses, changing nothing for that folder, when a `(MAC-003 list)`
+   folder already exists; run again, it finds nothing to do:
+
+   ```bash
+   cd ~/"Library/Application Support"
+   for d in "Iron Sights" IronSights; do
+     if [ ! -e "$d (before MAC-003 list)" ]; then
+       echo "no $d (before MAC-003 list): nothing to put back for $d"
+     elif [ -e "$d (MAC-003 list)" ]; then
+       echo "$d (MAC-003 list) already exists: nothing changed for $d."
+       echo "  Move or delete that folder, then run this again."
+     else
+       if [ -e "$d" ]; then
+         mv -n "$d" "$d (MAC-003 list)" && echo "the test's $d moved to $d (MAC-003 list)"
+       fi
+       if [ -e "$d" ]; then
+         echo "$d could not be moved: nothing else changed for $d"
+       else
+         mv -n "$d (before MAC-003 list)" "$d" && echo "your $d is back"
+       fi
+     fi
+   done
+   cd - >/dev/null
+   ```
+
+   A folder you did not have before the list (it says "nothing to put
+   back") stays where the test made it: it is your player's folder or
+   icon cache from now on, or you may delete it. Delete the
+   `(MAC-003 list)` folders when you no longer want what is in them, and
+   `build/mac/owner` in the branch's tree. An export through the panel
+   added its folder to the system's Recent Places for save panels, as any
+   app's does.
 
 - [ ] **Step 5: Hand over to the laptop**
 
@@ -903,32 +1065,88 @@ delete `W/build/mac/platform` and the other run output, and commit.
 git commit -m "MAC-003: ready for the laptop"
 ```
 
-#### Hand-over to the laptop session (to be filled in at Task 11)
+#### Hand-over to the laptop session (written 2026-12-06)
 
-MAC-002's half landed at 14ca8a2, so this session lands MAC-003's alone.
-Its list is the first four steps of MAC-002's
-([there](macos_mac_002.md#hand-over-to-the-laptop-session-written-2026-11-28)):
-fetch the branch and merge `origin/main` into it, regenerate and review
-the gallery on the branch, fast-forward `main` and push; plus:
+MAC-002's half landed at 14ca8a2, so this session lands MAC-003's alone:
+everything `macos/strict` holds that `main` does not. The branch is on
+`origin`, current with `main` by merges and never rebased; review the
+tip of `macos/strict` when this is read. Nothing on it was compared
+against the hand gallery: this Mac cannot render it, its hook passed each
+strict commit with `midas.galleryDefer`, and `review/hand-gallery` was not
+touched here.
 
-1. On Windows: About shows `Platform: Windows i686`, and nothing else in
-   the dialog moved.
+**What the laptop does** (steps 1, 2 and 4 of MAC-002's list,
+[there](macos_mac_002.md#hand-over-to-the-laptop-session-written-2026-11-28)):
+
+1. `git fetch origin && git switch macos/strict` (or a worktree), and
+   merge `origin/main` into it if `main` has moved.
+2. `python scripts/port/hand_gallery.py generate`, review the changed
+   images, and commit the gallery **on the branch**.
+3. `git switch main && git merge --ff-only macos/strict && git push`.
+   The merge brings the branch's two CI lines to `main` with the files
+   they run, as intended: `bash scripts/port/test_http_transport.sh`
+   (the harness job) and `python3
+   scripts/port/test_macos_platform_strict_cases.py` (the
+   `macos-arm64-tests` job).
+4. Afterwards a session on the Mac rebuilds `main`'s macOS trees, runs
+   the platform check there (`macos_platform: OK (13 checks)` with the
+   ROM), and marks the MAC-003 row Done once the owner's list (Step 4) is
+   through.
+
+No benchmark is owed: nothing here runs in a frame. The follow of the
+green button runs on window events only and only on macOS; Tasks 8 and
+9 run when a button is pressed or a dialog opens; the What's New list is
+compiled-in text.
+
+**Checks for the laptop, on Windows and in WSL** (no Mac can make them):
+
+1. On Windows: About / Build Info shows `Platform: Windows i686` under
+   `Builder:`, and nothing else in the dialog moved. What's New lists the
+   three Fixed lines for Linux's Export and file chooser and the Added
+   line for About.
 2. In WSL, with a real zenity: Export a save typing a bare name that
    already exists with `.json`: asked once more, and No keeps the old
-   file; a plain Export and an Import still work.
-3. No benchmark is owed for Tasks 8 and 9: neither runs in a frame.
+   file; a plain Export says nothing failed; an Import still works, and
+   the chooser lets the game go on as soon as a file is chosen.
+3. On Windows: bind a control to the Application (context menu) key and
+   another to the Windows key on the bind screen, and read which names
+   the game writes to `midas.ini` (or `Data/Devices/kbm.gedevice`), then
+   start again and see whether both binds are kept. If the Application
+   key is written as `Menu`, a Mac probably reads that name as SDL's
+   separate Menu key, silently; this was not verified here, since the Mac
+   has no Windows SDL (FORK-093, Task 10's record).
+4. On Windows, and on Linux if one is at hand: in a window, choose
+   another Resolution on the Video page, beside Display Mode (the game
+   sets the size and centres the window), go fullscreen with Alt-Enter and back, and
+   quit. Whether the window comes back to the place the game set, and
+   whether `midas.ini` saves that place or the one from before, is
+   unchecked: on macOS SDL kept the old place until `gfx_sdl2.cpp`
+   remembered the one the game set (Task 10), and SDL's window events are
+   shared. This branch leaves Windows and Linux as they were; a stale
+   place there is an open item for the owner.
 
 **Every strict-tier file this plan changes, and who compiles the
-change** (to be confirmed against the branch at the hand-over):
+change** (confirmed against `git diff --stat main macos/strict --
+port/fast3d` on 2026-12-06: these eight files and no other):
 
 | File | Change | Compiled by |
 |---|---|---|
 | `port/fast3d/enhanced_fonts_http.cpp` | macOS takes the libcurl path, opening the system's library by its full path (Task 5) | macOS only |
 | `port/fast3d/weapon_worker.cpp`, `weapon_cache.cpp` | macOS starts the worker as Linux does, without `prctl`, with no Dock icon (Task 6) | macOS only |
 | `port/fast3d/save_transfer.cpp` | the system's panels (Task 7) | macOS only |
-| `port/fast3d/save_transfer.cpp`, `posix_dialog.cpp`, `posix_dialog.h` | the four recorded defects (Task 8) | **Linux and macOS; no Windows build.** The Linux packages' Export and their dialog runner change |
-| `port/fast3d/about.cpp` | the platform line (Task 9) | **every build: the owner's decision 3.** The Windows program differs in `portAboutOpen` only |
-| `port/fast3d/gfx_sdl2.cpp` | the fullscreen state follows the system's toggle (Task 10) | macOS only |
+| `port/fast3d/save_transfer.cpp`, `posix_dialog.cpp`, `posix_dialog.h` | the four recorded defects (Task 8) | **Linux and macOS; no Windows build.** The Linux packages' Export and their dialog runner change. The Windows program still changes, through the What's New list: Task 8's three Fixed lines, which every build compiles into `port_whats_new.c` (FORK-117) |
+| `port/fast3d/about.cpp` | the platform line (Task 9) | **every build: the owner's decision 3.** The Windows program differs in `portAboutOpen` and, through Task 9's Added line, in the What's New list |
+| `port/fast3d/gfx_sdl2.cpp` | the fullscreen state follows the system's toggle; on leaving it the kept windowed size and place are put back; a size the system's fullscreen gave is never kept as the window's; `gfx_sdl_set_dimensions` keeps the place and size the game set; the follow is announced to the exit save only with the callback (Task 10) | macOS only |
+
+Also on the branch and not strict tier, there because they need the
+files above or record them: the two CI lines in
+`.github/workflows/windows-release.yml`;
+`scripts/port/macos_platform_strict_cases.py` and its test (cases (h) to
+(j)); `scripts/port/test_http_transport.sh` and `.cpp`;
+`scripts/port/test_posix_dialog.sh` and `.cpp`;
+`scripts/port/save_transfer.md`; the four `WHATS_NEW.md` lines of
+2026-12-06; and the branch's records in FORK-019, FORK-020, FORK-052,
+FORK-053, FORK-092 and FORK-093 ("MAC-003's strict-tier half").
 
 ---
 
@@ -1015,6 +1233,34 @@ owner.
    scope only), or take all four, which changes the Windows and Linux
    builds' baked lighting and pacing in a macOS milestone.
 
+**Open items this build leaves with you.** Each was found while building
+and left as it is, since changing it changes a shipped build or needs a
+call of yours; FORK-093's "MAC-003 as built" has the details.
+
+- A Mac's `midas.ini` binds are not read on Windows or Linux: the bind
+  screen on a Mac writes `Left Option` and `Left Command`, which those
+  builds call unknown key names (Linux also a Windows file's `Left
+  Windows`). The Mac reads the other platforms' names; this is decision
+  4's remaining direction.
+- Windows' name for the Application (context menu) key, probably
+  `Menu`, is probably read on a Mac as SDL's separate Menu key, without
+  a word in the log. Unverified here; the laptop's item 3 checks the name.
+- With Fullscreen (exclusive) chosen as the Display Mode, the game does
+  not follow the green button's fullscreen, since the follow would call
+  it exclusive.
+- When the player's folder cannot be made (platform case (l), a home
+  whose `Library` is a file), the no-ROM message still asks for the ROM
+  in that folder's `Data`, which cannot exist.
+- A bundled game whose player's folder cannot be named (no home, or a
+  path that does not fit) plays from inside the bundle and says so only
+  in the log. Its saves would then sit in the app and break the
+  signature MAC-004 gives it.
+- An Export through the panel adds its folder to the system's Recent
+  Places for save panels, a list the panel service keeps for every app.
+- Windows and Linux probably keep a stale window place after the game
+  sets one itself, as macOS did before Task 10; unchecked (the laptop's
+  item 4).
+
 **Calls made in drafting, which you can correct:**
 
 - The game recognises a bundle by its own path
@@ -1040,6 +1286,8 @@ owner.
   made again from the ROM at any time.
 - Automated runs never fetch the real font or texture packs.
 
-**Needed from you:** after the build, the list of Task 11, Step 4 (about
-20 minutes at the Mac), and a laptop session that lands MAC-003's half
-of `macos/strict`.
+**Needed from you:** the list of Task 11, Step 4 (about 20 minutes at
+the Mac, with the two downloads only you start); a laptop session that
+lands MAC-003's half of `macos/strict` ("Hand-over to the laptop
+session"); and a word on each open item above, when you want one
+changed.

@@ -3,7 +3,8 @@
 Iron Sights builds as a native 64-bit program on Apple Silicon macOS with
 Apple clang. The work and its decisions are in the
 [macOS plan](macos_plan.md), [MAC-001's plan](macos_mac_001.md),
-[MAC-002's plan](macos_mac_002.md) and the inventory's FORK-093. This
+[MAC-002's plan](macos_mac_002.md), [MAC-003's plan](macos_mac_003.md)
+and the inventory's FORK-093. This
 guide is for developers: how the macOS game is built and checked today,
 and what it does not have yet. It is finished in MAC-006.
 
@@ -17,11 +18,20 @@ builds'.
 window,** with picture, sound, keyboard, mouse and gamepad through SDL2
 and Apple's OpenGL 4.1. Its files under `port/fast3d/` reach `main` only
 through the owner's Windows laptop, which regenerates the hand gallery;
-the laptop landed them on 2026-12-05, and a Mac has not yet rebuilt and
-checked `main` itself since.
+the laptop landed them on 2026-12-05, and a Mac rebuilt and checked
+`main` the same day.
 ["The game in a window"](#the-game-in-a-window) below is how it is built
-and checked. Packaging, crash reporting and signing are
-MAC-004 to MAC-006. Nothing on macOS is shipped.
+and checked.
+
+**What MAC-003 adds: the platform features** of the Linux packages. A
+bundled game keeps its data in a player's folder that it makes and fills
+itself, its messages name that folder, the downloads and the weapon icon
+worker run, and saves are exported and imported through the system's own
+panels. Its files outside the strict tier are on `main`; its strict-tier
+half is on `macos/strict`, waiting for a laptop session.
+["Platform features"](#platform-features) below says which is where and
+how it is checked. Packaging, crash reporting and signing are MAC-004 to
+MAC-006. Nothing on macOS is shipped.
 
 ## Where it has run
 
@@ -472,6 +482,180 @@ Windows executables and `GE_PROFILE` is Windows code: macOS has no
 GE_WINDOW_HIDDEN=1 --env SDL_MAC_BACKGROUND_APP=1 --keep --out
 build/mac/late-loads` audits the stages (under two minutes).
 
+## Platform features
+
+MAC-003 gives the macOS game what the Linux packages give theirs around
+the game itself ([its plan](macos_mac_003.md); FORK-093, "MAC-003 as
+built", has each task's record). macOS-only code outside the strict tier
+is in `port/src/port_macos_data.c` (plain C and libSystem, in both trees)
+and `port/src/port_macos_panel.c` (AppKit, the video tree only), beside
+`port_macos.c`, declared in `port/include/port_macos.h`.
+
+**Which half is where.** On `main`: the player's folder, its defaults,
+the messages that name it, the panel code, the key names of another
+platform, the Display Mode kept across a quit, and the platform check
+with its cases (a) to (g) and (k) to (m). On `macos/strict` only, until
+a laptop session lands it: the downloads' transport
+(`enhanced_fonts_http.cpp`), the weapon icon worker (`weapon_worker.cpp`,
+`weapon_cache.cpp`), the call that opens a panel and the four recorded
+save transfer defects (`save_transfer.cpp`, `posix_dialog.cpp` and `.h`),
+About's platform line (`about.cpp`), the follow of the green button
+(`gfx_sdl2.cpp`), and cases (h) to (j). Build the branch's tree to check
+any of the second list.
+
+### The game's root
+
+`portInitRootDir` (`port/src/main.c`) takes, on macOS:
+
+1. **An absolute `GE_DATA_ROOT`.** It is the root, and the game makes it
+   when it is missing (on macOS only; on Linux the AppImage's launcher
+   does that).
+2. **A bundle.** When the executable is `<x>.app/Contents/MacOS/<name>`
+   the root is the player's folder,
+   `~/Library/Application Support/Iron Sights/`, the home taken from
+   `HOME` or, when that is unset or relative, from the password database.
+   The game makes the folder when it is missing.
+3. **A bare executable**, as in a build tree: the root is the
+   executable's folder, as on the other platforms.
+
+A folder made logs `ge: root: made <path>` before the `ge: root:` line;
+one that cannot be made logs `ge: root: could not make <path>: <reason>`
+and the game goes on. A bundled game whose player's folder cannot be
+named (no home, or a path that does not fit) plays from the bundle's
+`Contents/MacOS/` and logs `ge: root: could not name the player's folder
+(<cause>); using <folder>`; it shows no box.
+
+**The defaults.** A bundled game whose root is the player's folder or a
+`GE_DATA_ROOT` copies the package's defaults from `Contents/Resources/`
+on every start (`portMacSeedDefaults`), right after the `ge: root:` line
+and so before anything reads them, by the AppImage launcher's rule:
+`gamecontrollerdb.txt` and `gamecontrollerdefault.txt` only when missing,
+`midas_ini_help.txt` and `Data/shaders_base.txt` when missing or when
+their bytes differ. It logs `ge: root: N default file(s) copied`, or
+`ge: root: could not copy the default files from <resources>:
+<reason>`, and goes on. The icon worker, which has `GE_ICON_WORKER` set,
+copies nothing. That layout is what MAC-004's packager follows.
+
+**The messages.** With no ROM, the box names the root's `Data` folder by
+its whole path and has two buttons, Show in Finder (the default) and
+Quit; either way the game then exits with status 3. A folder the game
+cannot write to is named in its message and in the log line `ge:
+midas.ini: the game folder is not writable`. The other platforms'
+words, and their one-button box, are unchanged.
+
+**The weapon icon cache** stays where SDL puts it on every platform,
+`~/Library/Application Support/IronSights/IronSights`, unless
+`GE_ICON_CACHE_DIR` names another folder. A run with `GE_FRAMES` (every
+tool's) never prepares icons.
+
+### The stand-in bundle
+
+Until MAC-004's packager exists, a check makes a folder shaped like the
+app:
+
+```bash
+python3 scripts/port/macos_platform.py bundle build/mac/video/IronSights "build/mac/platform/bundle"
+```
+
+It copies the executable to `Iron Sights.app/Contents/MacOS/IronSights`
+and the four default files from `tools/` to `Contents/Resources/`. It has
+no `Info.plist`, on purpose: a real bundle leaves `LSUIElement` out, so
+macOS makes either one a Foreground app with a Dock icon unless the game
+keeps itself out of the Dock. A hidden run does that
+(`portMacStayOutOfDock`, under `SDL_MAC_BACKGROUND_APP`). The stand-in is
+a folder for checks, not a product. Started without `HOME` or
+`GE_DATA_ROOT`, it uses the real player's folder: only a person does
+that.
+
+### The platform check
+
+```bash
+python3 scripts/port/macos_platform.py check build/mac/video/IronSights --rom "$ROM" --work "build/mac/platform"
+python3 scripts/port/macos_platform.py check build/mac/headless/IronSights --no-rom --work "build/mac/platform"
+```
+
+Each case makes its own folder under the work folder, with a `HOME` and
+a `GE_ICON_CACHE_DIR` whose names have a space (one also has non-ASCII
+letters), and starts the game hidden with `GE_NOMSGBOX=1`; the tool
+refuses a run without those variables. `--no-rom` (which wins over
+`--rom`) runs only the cases that need no ROM; `--cases a,h` runs only
+the named ones. The last line is `macos_platform: OK (N checks)`, or a
+`macos_platform: FAIL` line naming each failed case (exit 1); a check
+that cannot start (a selection that leaves no case, an executable `otool`
+cannot read) says `macos_platform: refused:` and exits 2. While a video
+build's run lives, `lsappinfo` is read every 0.2 s: a run listed as a
+Foreground app fails its case, and so does a run that played and was
+never listed. A build that does not link `libSDL2` (`otool -L`) is taken
+for headless and not watched.
+
+| Case | What it checks | Needs | Half |
+|---|---|---|---|
+| (a) | the bundle under a `HOME` with non-ASCII letters: the player's folder made once, `midas.ini` and `Data/Saves` there | | `main` |
+| (b) | the bundle with a `GE_DATA_ROOT` two levels from existing: made, and nothing under `HOME` | | `main` |
+| (c) | the bare executable in a folder with a space: root beside it, nothing under `HOME` | | `main` |
+| (d) | the first run's four defaults, the shader list read, no shader hitch in Dam; none copied the second time | | `main` |
+| (e) | the no-ROM message names the `Data` folder and offers no dragged ROM; status 3 | always without the ROM | `main` |
+| (f) | a read-only player's folder: named in the log, and Dam still plays | ROM, video | `main` |
+| (g) | nothing downloads unasked: no request at a server on 127.0.0.1, no `ge: update:` line | ROM | `main` |
+| (h) | weapon icons prepared in the foreground, and the cache reused next time | ROM, video | branch |
+| (i) | icons prepared in the background, no run listed as Foreground | ROM, video | branch |
+| (j) | the worker ends within a second of its game's `SIGKILL` | ROM, video | branch |
+| (k) | a `midas.ini` written on Windows: CRLF, other platforms' key names, a `C:\` ROM path | ROM, video | `main` |
+| (l) | a `HOME` whose `Library` is a file: `could not make`, status 3, nothing made | always without the ROM | `main` |
+| (m) | a `HOME` too long for the player's folder: `could not name`, root in the bundle, status 3 | always without the ROM | `main` |
+
+A blank "Needs" runs with or without the ROM (the folder-making half
+alone without it). So the check runs 13 cases on the branch with the ROM,
+10 on `main` with the ROM (cases (h) to (j) are in
+`macos_platform_strict_cases.py`, which only the branch has), and 7
+without it: (a) to (e), (l) and (m). CI's `macos-arm64-tests` job runs
+the headless `--no-rom` check and the tool's unit tests
+(`test_macos_platform.py`, `test_macos_platform_cases.py`,
+`test_macos_platform_settings_cases.py`, and on the branch
+`test_macos_platform_strict_cases.py`). `test_macos_host.sh` tests the C
+side without a game: the folders, the defaults, the panel's message
+table against AppKit, the key names and the Display Mode rule.
+
+### Test hooks
+
+None is a setting or a `midas.ini` key.
+
+- `GE_DATA_ROOT`, `HOME` and `GE_ICON_CACHE_DIR` move the root, the
+  player's folder and the icon cache into a run's own folders.
+- `GE_WINDOW_HIDDEN=1` makes the window and never shows it;
+  `SDL_MAC_BACKGROUND_APP=1` keeps the game, and the icon worker it
+  starts, out of the Dock and away from the keys; `GE_NOMSGBOX=1` (and
+  any `GE_FRAMES`) makes the game's error boxes, the no-ROM box among
+  them, return at once without showing. A panel is not hidden by any of
+  them.
+- `GE_SAVE_TRANSFER_PROBE=export` or `=import` (macOS video builds)
+  opens a save panel at frame 300: "Save backups: the file panels" above.
+- `GE_ABOUT` (any value; every video build) opens About / Build Info
+  right after the window is made.
+- `GE_WINDOW_EXERCISE=N`, with `GE_WINDOW_EXERCISE_SYSTEM=1` for the
+  system's own fullscreen toggle and `GE_WINDOW_EXERCISE_QUIT=K`: the
+  render thread bullet above.
+- `GE_FONTPACK_BASE_URL` and `GE_HDPACK_BASE_URL` point the downloads at
+  a test server (`http_fixture.py`, on 127.0.0.1); no automated run
+  fetches the real packs.
+
+### A visible check
+
+A panel, a box or the system's fullscreen is on the owner's screen
+whatever hides the window, so such a check is a person's or is announced
+to the owner first, with how long it takes. A script that drives one
+asks System Events only about the game's own process, posts a key only
+to a process it has just read as frontmost by its process id, clicks
+nothing blind and types no path into a panel; run it from the branch's
+tree, with `HOME`, `GE_DATA_ROOT` and `GE_ICON_CACHE_DIR` in a work
+folder, `GE_RENDERTHREAD=1`, a frame limit, and once under Xcode's Main
+Thread Checker. An Export that saves adds its folder to the panel
+service's Recent Places, which `HOME` does not move; read `defaults
+domains` before and after a pass and fail it if a domain of the game's
+appears ("What a visible pass leaves in the real home" above). The
+checks with a mouse in hand that no script can make are the owner's list
+in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
+
 ## What is different on macOS
 
 - **macOS code is in a few files of its own.** `port/src/port_macos.c`
@@ -526,17 +710,23 @@ build/mac/late-loads` audits the stages (under two minutes).
 
 ## What it lacks so far
 
-- On `main`: strict-tier macOS work made on `macos/strict` after the
-  laptop's last landing (2026-12-05, MAC-002's window, picture, sound and
-  input). A headless build compiles nothing under `port/fast3d/`.
-- The platform features of the Linux packages: MAC-003. The game's root
-  is the executable's folder (no player's folder yet, and no message
-  that names one when the ROM is missing); the Enhanced font and HD
-  texture downloads have no transport; the weapon icon worker is off;
-  Export and Import of saves fail with a message (the file panels are
-  in `port_macos_panel.c`, and the call that opens them is on
-  `macos/strict`: "Save backups: the file panels" above). A
-  `midas.ini` bind that names Alt or GUI the way another platform spells
-  it is not read (SDL calls those keys Option and Command on a Mac).
-- A package, crash reporting, a signature: MAC-004 to MAC-006.
+- On `main`: MAC-003's strict-tier half, which is on `macos/strict` until
+  a laptop session lands it: the downloads' transport, the weapon icon
+  worker, the call that opens a save panel, the four save transfer
+  defects' fixes, About's platform line and the follow of the green
+  button ("Platform features" above). `main` alone has no Enhanced font
+  or HD texture download, no icon worker (About says native preparation
+  is available on Windows and Linux), Export and Import that end in the
+  message that zenity or kdialog is missing, no platform line in About,
+  and a Display Mode row that does not see the green button. A headless
+  build compiles nothing under `port/fast3d/`.
+- With Exclusive chosen as the Display Mode, the game does not follow the
+  green button's fullscreen, by design (the follow would call it
+  exclusive).
+- An app bundle, its icon, `Info.plist`, a pinned SDL2 and a disk image:
+  MAC-004. The stand-in bundle is a folder for checks.
+- No ROM dropped on the app or chosen in a panel, and no "try again" in
+  the no-ROM box: a player puts the ROM in the `Data` folder the box
+  names.
+- Crash reports (MAC-005), a signature and an updater (MAC-006).
 - Suspend points, as every 64-bit build.
