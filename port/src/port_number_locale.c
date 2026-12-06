@@ -62,16 +62,19 @@ int portNumberLocaleProbe(char *separator, size_t size, int *group, int *group2)
 {
     /* Intl formats 123456789 in the browser's locale; the integer parts'
      * lengths give the groups, nearest the units last. Returns group |
-     * group2 << 8, or 0 without Intl. */
+     * group2 << 8, or 0 without Intl. The script is a macro argument: a
+     * comma outside parentheses would split it, and the preprocessor reads
+     * '' as an empty character constant, so it uses double quotes. */
     const int packed = EM_ASM_INT({
         try {
             var parts = new Intl.NumberFormat(undefined, { useGrouping: true }).formatToParts(123456789);
-            var sizes = parts.filter(function (p) { return p.type === 'integer'; })
+            var sizes = parts.filter(function (p) { return p.type === "integer"; })
                              .map(function (p) { return p.value.length; });
-            var sep = parts.filter(function (p) { return p.type === 'group'; });
-            stringToUTF8(sep.length ? sep[0].value : '', $0, $1);
+            var sep = parts.filter(function (p) { return p.type === "group"; });
+            stringToUTF8(sep.length ? sep[0].value : "", $0, $1);
             if (sizes.length < 2) return 3 | (3 << 8);
-            var g1 = sizes[sizes.length - 1], g2 = sizes.length > 2 ? sizes[sizes.length - 2] : g1;
+            var g1 = sizes[sizes.length - 1];
+            var g2 = sizes.length > 2 ? sizes[sizes.length - 2] : g1;
             return g1 | (g2 << 8);
         } catch (e) {
             return 0;
@@ -89,6 +92,7 @@ int portNumberLocaleProbe(char *separator, size_t size, int *group, int *group2)
 
 #else
 #include <limits.h>
+#include <str.h> /* strncmp, strncpy: the tree's string.h does not declare them */
 #include <locale.h>
 #ifdef __APPLE__
 #include <xlocale.h>

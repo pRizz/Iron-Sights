@@ -263,6 +263,7 @@ build_pc/
 cmake_*.log
 third_party/
 !/port/fast3d/third_party/
+!/tools/pose_lab/third_party/
 /dist/
 build_win/
 build_win64/

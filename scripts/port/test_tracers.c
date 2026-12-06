@@ -240,3 +240,5 @@ static void testTracers(void)
 #include "test_reinforcements.c"
 /* Headshots Only (FORK-083), the other Enemies setting. */
 #include "test_headshots_only.c"
+/* Visual Dead Bodies Kept (FORK-114), another Enemies setting. */
+#include "test_dead_bodies.c"

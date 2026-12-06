@@ -1,0 +1,248 @@
+# FORK-017 — Mission wardrobe on native arms and unarmed icons
+
+**Status:** Implemented.
+
+Inherited pistol/chop forearms were uniformly bare, with empty wardrobe switches.
+The native first-person karate-chop and all seven pistol variants now use the
+pause-watch model's authored forearm geometry, materials and UV mapping. This
+supersedes the initial implementation that clipped the native bare forearm at
+estimated sleeve percentages and projected jacket textures onto it. The shared
+watch cuff selector supplies actual blue/formal, boiler, rolled jungle, snow
+and tuxedo clothing. Wrist width, depth and center now fit the original native
+mesh's wrist ring independently of arm length, with the watch/palm axes mapped
+to the native hand's actual width and back-of-hand directions. The shared
+watch hand/forearm opening supplies source bounds; the native arm supplies target bounds.
+A short fit across the tilted wrist seam joins the retained native hand. Wrist
+bounds and seam membership now come from vertices shared by the authored hand
+and forearm, rather than an approximate proximal-X band.
+The native hand and watch forearm have different polygon outlines at the seam.
+The forearm boundary now uses actual native wrist vertices, including their
+authored tilt. Edge triangles split at the remaining native corners, retaining
+the forearm's skin materials and interpolating its UVs/colors. Both meshes thus
+share exactly the same outline without a separate patch, enlarged wrist or
+changes to the hand. Split draws restore the original vertex-cache bindings;
+allocations account for the added commands/vertices. This closes background
+wedges through the chop animation and applies to both hands and all six wardrobe
+icons. Pistol nodes contain palm surfaces as well as the forearm: replacing the
+whole node previously removed those palm triangles, producing see-through hand
+patches. The current implementation detects the long wrist-to-elbow strip from
+the native mesh's separated longitudinal rings, preserves every distal triangle
+with its original positions/materials/UVs/vertex shade, and replaces only the proximal
+arm triangles. Their actual shared wrist boundary supplies the fit and stitch,
+including its nonplanar tilt; there is no assumed pistol wrist plane at Z=0.
+The same closed PP7 hand is reused by the rifle grip renderer (FORK-004), with
+the source weapon and reload-bone geometry excluded. Generated rifle grip hands and
+split wrist triangles also produce complete geometry-only ADS fade depth lists.
+The shared renderer also closes the nearest substantial open clothing
+rim with a fan using its existing boundary positions, UVs, colors and material.
+This fills the annular opening around the wrist inside the cuff, which the
+inherited watch pose normally hides but chopping and ADS angles can expose.
+The cached topology selects clothing rather than skin or the elbow; generated
+faces use frame-owned vertices and also enter the geometry-only ADS depth pass.
+It applies across native arms, ADS arms and wardrobe icons without extending
+clothing along the hand. Elbow bounds and native centerline are measured too;
+cached cross-sections of
+the ROM triangle mesh normalize cuff/sleeve flare to the native arm, with a small
+clothing allowance. First-person arms extend only their proximal end behind
+the camera, keeping elbow caps out of view while preserving wrist/cuff/watch
+spacing; static HUD exports keep their complete visible forearm. This replaces
+uniform length-based scaling, which
+made the chopping wrist especially shallow, and supersedes the subsequent
+arm-body-only thickening. The watch strap fits the corrected wrist, with its
+case/face/clock kept proportional in their plane. The native palm-width and
+back-of-hand axes also align with the retained hand, preventing the watch from
+being mounted on the wrong side of the wrist. Native distal hand/finger
+meshes, bone matrices, grip positions, chop/reload/raise animations and sights
+remain intact. Both hands
+are supported, including dual pistols; left-hand draws also carry the watch's
+actual body, strap, face and hands. No new setting is required.
+
+Native pistol hands now have a separate protected render path: a frame-owned
+copy of the original display list suppresses only proximal forearm triangles
+with degenerate TRI1/TRI4 slots, preserving every retained index and every
+non-triangle command. It references the unchanged original vertex buffer, so
+positions, UVs and RGBA cannot be enlarged, remapped or recolored by the generated
+arm renderer. The hand draws last through the original model type/culling/fog/
+environment/material setup in `model.c`, with native mip LOD restored. Its
+dynamic filtered list bypasses the retained GPU part cache. This supersedes the
+shared copied-hand renderer and wrist brightness lift, which preserved shape
+data but changed the stock palm's shading and made it appear chunky.
+The added pistol wrist now uses UVs and vertex shade sampled from the native
+forearm's same-material triangles, retaining its fitted geometry. This replaces
+the watch wrist's separate skin mapping and uniform brightness adjustments.
+The added arm also uses the native two-cycle material and authored mip/texture
+commands, matching the stock hand's sampling and shading. Clothing and watch
+mapping stay authored; only exclusively skin-owned vertices can be remapped.
+Geometry and fade alpha are unchanged. The retained stock hand is never
+recolored or remapped to hide the seam. The arm fits its measured wrist.
+Surface-mapping regressions check native barycentric UV/RGB sampling, scene-light
+scaling, unknown-material fallback, and preservation of geometry/alpha. Mixed
+material fixtures cover skin ownership, sleeve/watch UV preservation, shared
+vertices and matching color/depth topology. Native-material fixtures also
+require the source mip LOD and texture commands rather than a single-tile
+override. The stock hand remains on its original renderer with immutable data.
+The skin-mapping correction passed wardrobe/ADS regressions and Windows/Linux
+builds. Windows review covered all 20 guns on Runway and Surface/Snow (220
+transition captures each), all seven dual pistols, and PP7 samples in the other
+four outfits. The wrist color seam is removed while retaining the sleeve depth
+fix and existing forearm proportions. No new setting is required.
+Native pistols now share the near weapon depth layer between the retained hand,
+gun and added sleeve/watch, including hip fire, ADS transitions and dual wield.
+The sleeve writes depth and the native hand compares against it; skin drawn
+later can no longer cover a cuff that is physically in front. This supersedes
+the previous painter ordering for these seven pistols. The layer retains the
+selected gun pass's XY projection (the scene projection by default) and restores
+scene projection/depth state after each draw. FORK-026 carries upstream's optional
+Weapon FOV through this layer so hands, sleeves and gun stay aligned.
+Stock hand data and material colors remain untouched. Rifle grip shaping and
+native chopping/icon rendering retain their existing paths.
+The actual-model regression requires arm depth writes, native hand depth
+comparisons and the geometry depth-enable bit while retaining the native
+two-cycle material setup. The occlusion fix passed wardrobe/ADS regressions
+and Windows/Linux builds. Windows audits covered all 20 guns on Runway (219
+sampled transitions) and Surface/Snow (220), all seven dual pistols, and PP7
+transitions in the other four outfits. Before/after review confirmed that skin
+strips no longer overpaint the sleeve; stock hand vertices, UVs and colors are
+unchanged. The guide and repository rule now protect cuff occlusion alongside
+the stock hand data contract.
+Fix for [issue 5](https://github.com/pRizz/Iron-Sights/issues/5): ending this
+layer used to clear the `G_ZBUFFER` geometry mode. Upstream's `lvlRender`
+enables it only once per frame (`dlZBufferGeometry`) before the player loop, so
+in split screen every view drawn after a player holding one of these pistols
+(or aiming a long gun with added ADS hands, which shares the layer) rendered
+without depth testing and its rooms flickered as draw order changed.
+Single player hid it because the next frame re-enabled the mode. The layer now
+ends in `portAdsEndHandLayer` ([ads_hands.c](../port/src/ads_hands.c)), which only
+reloads the scene projection; `gunfire.c` calls it instead of its inline
+clear/reload. `test_hand_layer.c` (run by `test_ads.sh`) requires that the end
+of the layer emits just the projection load. A display-list trace of a
+2-player Temple frame showed the
+clear and player 2's 382 triangles drawn without depth testing. In isolated
+2-player Temple runs, player 2's view changed on about half of 250-390 sampled
+frames with the PP7 or DD44 before the fix and on none after it with the PP7,
+DD44 or Cougar Magnum; the AK47 control showed none either way.
+
+A scoped model hook runs only around first-person pistol/chop draws and offline
+unarmed exports. It validates the proximal forearm's vertex/matrix references,
+retargets the authored watch forearm into its original bone space and emits a
+frame-owned copy. Unrecognized nodes retain their native draw. World/NPC/watch
+models retain their normal render path. The six wardrobe-specific unarmed HUD
+images render this same treatment; cache generator version 6 refreshes their
+shared wrist fit and directly stitched chopping seam. Version 5 refreshed their
+exposed-skin tone to match the retained hand. Version 4 invalidated the
+thin-wrist proportions. Version 2 introduced authored forearms, and version 3
+expanded their bodies; the measured-joint fit supersedes that profile
+(FORK-019). Source ROM assets stay immutable and
+are never committed. Wardrobe selection follows player changes and restores.
+
+Generated arm commands, vertices and transition depth lists now receive a
+native auxiliary frame-buffer floor of 256 KiB per player per half, retaining
+larger inherited stage budgets. The inherited PC doubling alone allowed Aztec's
+AR33 transition to use 93,504 bytes in an 81,920-byte half and overwrite the
+following smoke/fire texture pool. GPU texture caching could hide that damage
+until a quickload cleared the cache (FORK-014). All four dynamic allocation
+entry points now reject exhausted/invalid requests before advancing or writing
+outside the active half. Native hand geometry, materials and arm fits are
+unchanged; N64 keeps its inherited allocator. The shared non-N64 path also
+protects browser frame data, without claiming to resolve issue #3's flicker.
+The focused [capacity/allocator module](../port/src/port_dyn.c) and
+[API](../port/include/port_dyn.h) attach through small hooks in
+[dyn.c](../src/game/dyn.c). The [ROM-free regression](../scripts/port/test_dyn.sh)
+links the real allocator and covers per-player capacity, larger budgets,
+alignment, vertices/matrices/lights, exact exhaustion, negative/overflowing
+requests, swapping halves and untouched texture sentinels. Existing ADS test
+runs invoke this allocator regression, including existing release CI. It and
+wardrobe, ADS, HUD and suspend regressions passed. Both Aztec stress runs reached
+the formerly overflowing 93,504-byte usage within the new 262,144-byte budget,
+preserved effect bytes and rendered normal smoke after repeated quickloads.
+The same camera passed all 21 supported gun captures and 231 raise/lower
+transition captures, with peak auxiliary usage of 114,624/262,144 bytes and no
+pool-overflow reports. Windows/Linux video and optimized Wasm builds passed.
+The review gallery regenerated 72 views and 35 icons, checked repeated samples
+and an independent second pass, and reported zero changed image cells.
+
+FORK-036 also registers the native arm/grip model cache owners with the saved
+world image. Those headers reference the restored high arena and must not
+remain attached to the pre-load world; fresh-process cross-mission restoration
+now passes. This is an ownership fix with no model, fit or material changes.
+
+**Sources:** [wardrobe mapping](../port/src/port_wardrobe.c),
+[API](../port/include/port_wardrobe.h), [native arms](../port/src/port_native_arms.c),
+[closed grip source](../port/src/port_grip_mesh.c),
+[scoped draws](../src/game/gunfire.c), [model hook](../src/game/model.c),
+[ADS arms](../port/src/ads_hands.c), [icon selection](../port/src/port_hud.c),
+[exporter](../port/src/port_weapon_export.c), [generator guide](../scripts/port/weapon_icons.md),
+[depth-layer end regression](../scripts/port/test_hand_layer.c).
+**Checks:** [ROM-free wardrobe tests](../scripts/port/test_wardrobe.sh) cover all
+six authored outfits, Folder resolution, pistol/chop scope, original bone
+preservation, left-only watch inclusion, UV/alpha preservation, malformed
+vertex rejection and immutable source meshes. The wrist/rim regressions check
+shared seam membership, a complete seven-to-twelve-sided synthetic join in both
+directions, native-corner coverage/tilt, split vertex-cache restoration and
+material/UV preservation. A hollow sleeve fixture checks the clothing rim cap,
+excludes skin and elbow caps, and verifies its color/depth geometry and alpha.
+Native-pistol preservation fixtures require unchanged vertex-buffer references,
+all non-triangle commands, retained packed triangle indices, record metadata
+and source bytes. They also check the neutral pistol-arm material policy cannot
+inherit the generated-arm skin lift. These contracts are documented in
+[the rendering guide](../scripts/port/arm_rendering.md); the existing release CI runs
+the wardrobe and ADS regressions without requiring a ROM.
+The wardrobe test links the actual `model.c` renderer and verifies the retained
+hand receives its native two-cycle material setup and bypasses immutable-part
+caching, rather than testing a duplicate rendering wrapper.
+The test compiles without builtins, rejects implicit function declarations and
+links the game's actual `atan2f`, matching its runtime angle convention.
+Additional fixtures preserve palm triangles from a mixed node, exclude source
+weapon/reload-hand branches, check rigid hand placement and identical wrist
+transforms, and compare complete color/depth geometry during ADS fading.
+The ADS audit supports isolated wardrobe overrides for all six outfits and
+per-gun hand crops of ADS/raising/lowering views; the override changes only the
+RAM fixture while `GE_ADS_AUDIT` is active, not campaign wardrobe or settings.
+`-Dual` without an item audits all seven dual-capable pistols, including both
+native palms and their left watches. Runtime arm diagnostics report preserved
+palm/replaced arm triangle counts and the measured interface for each pistol.
+`-StockHands` supplies an isolated native-pistol reference for matched camera/
+pose comparisons. An initial PP7 comparison matched all 9,589 skin pixels in a
+distal-hand crop exactly after restoring the native render path; the wardrobe
+arm below the wrist is intentionally different. This is a local reference,
+not a portable cross-GPU pixel guarantee.
+Optional audit environment values treat empty strings as disabled, preventing
+a preceding dual/stock-reference/wardrobe run from affecting a later audit in
+the same PowerShell session.
+The protected native-hand refactor passed wardrobe/ADS and distribution/cache
+regressions and Windows/Linux video builds. Windows review covered 20 guns with
+220 transition captures, all seven dual pistols, matched stock/wardrobe Jungle
+PP7 transitions and Surface PP7 transitions. All 35 regenerated icon images
+again matched the preceding version-6 cache byte-for-byte. Reference captures
+and generated game data remain ignored local artifacts, except the final
+rendered review PNGs explicitly covered by FORK-022.
+The palm/grip fixes passed the 20-gun audit in all six outfits (120 combinations,
+1,319 transition captures), plus all seven dual pistols. A separate Surface/Snow
+run passed all 20 guns and 220 transitions; dynamic frame-pool checks reported
+no overflow, with vertex/auxiliary usage peaking at 76,352 of 102,400 bytes.
+Enlarged hand crops were reviewed. Wardrobe/ADS/HUD/distribution checks and
+Windows/Linux video builds passed. Native icon regeneration completed all 35
+repeated-pixel checks and matched the preceding cache byte-for-byte, so the
+version-6 icon cache remains compatible.
+The correction passes wardrobe/ADS/HUD/distribution tests and Windows/Linux
+video builds. Windows checks cover the 20-gun Runway audit with 213 sampled
+raise/lower frames and denser Surface chopping captures, including palm/back
+views that previously exposed the cuff opening. Native version-6 preparation
+completed all 35 repeated-pixel checks; its six wardrobe icons were reviewed.
+Current Windows gameplay checks
+cover all seven pistol variants through the 20-gun ADS audit, dual PP7 (including
+its left watch) and native chopping on Surface. The refreshed native cache
+rendered all 35 images with exact repeated black/white pixels; all six wardrobe
+icons were visually reviewed. ADS, HUD, wardrobe, distribution/cache codec and
+suspend-state regressions pass. Real Windows save audits passed write, all four
+manual slot round trips, undo-load and cross-process/cross-mission restore with
+the new native-arm cache active.
+
+The updated HUD audit accepts `-Chop` for repeated native melee captures; it
+removes the sniper only in the isolated RAM fixture (`GE_HUD_AUDIT_CHOP`), since
+upstream substitutes a rifle-butt attack whenever Bond owns that weapon,
+including Surface's starting inventory. Normal attack selection is unchanged.
+Windows and Linux builds passed; runtime captures ran on Windows. Native
+caching supersedes the previous embedded wardrobe pack (FORK-019). Generated
+ROM-derived output packs remain ignored, with the final review-PNG exception in
+FORK-022. Temporary audit executables are removed.

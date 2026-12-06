@@ -108,7 +108,8 @@ class Profiles(unittest.TestCase):
 
     def test_default_profile_runs_windowed(self):
         # Assert
-        self.assertEqual(lp64_equiv_profile.profile_ini('default'), '[display]\nfullscreen=windowed\n')
+        self.assertEqual(lp64_equiv_profile.profile_ini('default'),
+                         '[display]\nfullscreen=windowed\ndead_bodies_kept=0\n')
 
 
 if __name__ == '__main__':

@@ -762,6 +762,9 @@ Gfx *sub_GAME_7F0B3C8C(Gfx *gdl)
     assert(notdone == 0);
     #endif
  
+#ifndef TARGET_N64
+    { extern Gfx *portWallhackXrayPass(Gfx *gdl); gdl = portWallhackXrayPass(gdl); } /* FORK-110: Enemy X-Ray, once every room's opaque geometry is down */
+#endif
     gdl = bgScissorCurrentPlayerViewDefault(fogRenderClearFogMode(gdl));
     gSPMatrix(gdl++, osVirtualToPhysical((void*)get_BONDdata_field_10E0()), (G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_PROJECTION));
  

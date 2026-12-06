@@ -16,6 +16,7 @@
 #include "game/front.h"
 #include "port_headshots_only.h"
 #include "port_headshots_menu.h"
+#include "port_mission_options_line.h"
 #include "port_hud.h"
 
 extern s32 portOptFind(const char *key);
@@ -23,10 +24,11 @@ extern void portOptStep(s32 i, s32 dir);
 extern const char *portOptValueText(s32 i);
 
 /* The Reinforcements row's line (port_reinforcements_menu.c), from the
- * "DIFFICULTY:" heading's x; it ends well left of that row's text. */
-#define ROW_X 55
-#define ROW_Y 295
-#define ROW_PAD_X 4
+ * "DIFFICULTY:" heading's x. The line's text size is shared with that row
+ * and keeps the two apart (port_mission_options_line.h). */
+#define ROW_X PORT_OPTIONS_LINE_LEFT_X
+#define ROW_Y PORT_OPTIONS_LINE_Y
+#define ROW_PAD_X PORT_OPTIONS_LINE_PAD_X
 #define ROW_LABEL "Headshots Only: "
 #define VALUE_RED 0xA00000FFu   /* the dossier's emphasis red, as the cheat badges */
 #define MARK_RADIUS 4.4f   /* the debrief mark's ring; its ticks reach about 6 */
@@ -42,11 +44,9 @@ static void rowText(char *text, s32 size)
 static s32 rowRightX(void)
 {
     char text[48];
-    s32 height, width;
     if (!ptrFontZurichBoldChars || !ptrFontZurichBold) return ROW_X;
     rowText(text, sizeof(text));
-    textMeasure(&height, &width, text, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
-    return ROW_X + width;
+    return ROW_X + portMissionOptionsLineWidth(text);
 }
 
 s32 portHeadshotsMenuHit(f32 cursorX, f32 cursorY)
@@ -67,24 +67,16 @@ Gfx *portHeadshotsMenuDraw(Gfx *dl, s32 highlighted)
     const char *value = opt >= 0 ? portOptValueText(opt) : "OFF\n";
     /* ON reads in red */
     const u32 valueColor = portHeadshotsOnlySetting() ? VALUE_RED : 0x000000ffu;
-    s32 x = ROW_X, y = ROW_Y, labelHeight, labelWidth;
+    s32 x = ROW_X, labelX = ROW_X;
     if (!ptrFontZurichBoldChars || !ptrFontZurichBold) return dl;
     if (highlighted)
     {
         /* the same box the difficulty rows get */
         dl = microcode_constructor_related_to_menus(dl, ROW_X - ROW_PAD_X, ROW_Y - 2, rowRightX() + ROW_PAD_X, ROW_Y + 15, 0x32);
     }
-    textMeasure(&labelHeight, &labelWidth, ROW_LABEL, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
-    dl = microcode_constructor(dl);
-    {
-        s32 lx = x, ly = y;
-        dl = frontPrintText(dl, &lx, &ly, (s8 *)ROW_LABEL, ptrFontZurichBoldChars, ptrFontZurichBold,
-            0x000000ff, viGetX(), viGetY(), 0, 0);
-    }
-    x += labelWidth;
-    dl = microcode_constructor(dl);
-    return frontPrintText(dl, &x, &y, (s8 *)value, ptrFontZurichBoldChars, ptrFontZurichBold,
-        valueColor, viGetX(), viGetY(), 0, 0);
+    dl = portMissionOptionsLineText(dl, &labelX, ROW_LABEL, 0x000000ffu);
+    x += portMissionOptionsLineWidth(ROW_LABEL);
+    return portMissionOptionsLineText(dl, &x, value, valueColor);
 }
 
 /* A scope reticle around a head and shoulders, ring radius r. Each of the

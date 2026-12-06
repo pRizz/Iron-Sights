@@ -25,6 +25,8 @@
 #include "port_enhanced_fonts.h"
 #include "port_download_page.h"   /* FORK-052, FORK-053 */
 #include "port_state.h"           /* FORK-014: PORT_STATE_AVAILABLE */
+#include "port_settings_reset.h"  /* FORK-103 */
+#include "port_whats_new.h"       /* FORK-117 */
 #ifdef GE_UPDATER
 #include "port_update_ui.h"       /* FORK-095 */
 #endif
@@ -46,6 +48,12 @@ extern void        portOptStep(s32 i, s32 dir);
 extern void        portOptSave(void);
 
 /* ---- row tables ---------------------------------------------------------- */
+
+/* FORK-103: a reset row's action is PWACT_RESET + its PORT_RESET_* section. On
+ * Reset Settings it reads as the section; on any other page it is that page's
+ * Reset This Page. */
+#define PWACT_RESET 200
+#define PWROW_RESET(section) { PWROW_ACTION, NULL, NULL, PWACT_RESET + (section), 0 }
 
 struct PortWatchRowDef {
     s32 kind;
@@ -122,6 +130,7 @@ static const struct PortWatchRowDef sHud[] = {
     { PWROW_OPT,       "hud_scale",        NULL, 0, 0 },       /* the HUD on a 640x480 canvas */
     { PWROW_OPT,       "show_fps",         NULL, 0, 0 },       /* the folder's HUD row too */
     { PWROW_OPT,       "armor_hud",        NULL, 0, 0 },       /* the arcs on a body armour pickup */
+    PWROW_RESET(PORT_RESET_HUD),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 /* GENERAL SETTINGS: the folder's General Settings less Rare's four vanilla options, which are
@@ -130,6 +139,7 @@ static const struct PortWatchRowDef sGenSettings[] = {
     { PWROW_OPT,       "aim_lock",         NULL, 0, 0 },
     { PWROW_OPT,       "scope_steady",     NULL, 0, 0 },
     { PWROW_OPT,       "head_roll",        NULL, 0, 0 },
+    PWROW_RESET(PORT_RESET_GENERAL),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sPortOpts[] = {
@@ -142,7 +152,9 @@ static const struct PortWatchRowDef sPortOpts[] = {
     { PWROW_OPT,       "fast_pause",         NULL, 0, 0 },   /* the watch at Rare's top speed */
     { PWROW_OPT,       "mouse_auto_aim",     NULL, 0, 0 },   /* the folder's row too */
     { PWROW_OPT,       "high_lod", "High Detail Models\n", 0, 0 },   /* from Graphics */
+    { PWROW_OPT,       "random_blood",        NULL, 0, 0 },       /* randomize blood colours */
     { PWROW_OPT,       "setting_help",       NULL, 0, 0 },   /* the folder's help box; never drawn on the watch */
+    PWROW_RESET(PORT_RESET_PORTOPTS),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 /* IRON SIGHTS: the folder's Iron Sights page and subsections (front.c
@@ -155,15 +167,19 @@ static const struct PortWatchRowDef sIronSights[] = {
     { PWROW_SUBSCREEN, NULL, "System\n",              PORTWATCH_IS_SYSTEM,   0 },
     { PWROW_SUBSCREEN, NULL, "Graphics\n",            PORTWATCH_IS_GRAPHICS, 0 },
     { PWROW_ACTION,    NULL, "Suspend Points\n", 100, 0 },
+    PWROW_RESET(PORT_RESET_IRONSIGHTS),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sIsAim[] = {
     { PWROW_OPT,       "aim_mode",         NULL, 0, 0 },
+    { PWROW_OPT,       "dual_ads",         NULL, 0, 0 },   /* FORK-108 */
     { PWROW_OPT,       "knife_ads",        NULL, 0, 0 },
     { PWROW_OPT,       "hip_arms",         NULL, 0, 0 },
     { PWROW_OPT,       "ads_spread",       NULL, 0, 0 },
-    { PWROW_OPT,       "ads_recoil",       NULL, 0, 0 },
     { PWROW_OPT,       "weapon_kick",      NULL, 0, 0 },
+    { PWROW_OPT,       "ads_recoil",       NULL, 0, 0 },
+    { PWROW_OPT,       "ads_aim_assist",   NULL, 0, 0 },   /* FORK-109 */
+    { PWROW_OPT,       "show_aim_assist_cone", NULL, 0, 0 }, /* FORK-109 */
     { PWROW_OPT,       "reload_speed",     NULL, 0, 0 },
     { PWROW_OPT,       "ammo_capacity",    NULL, 0, 0 },   /* FORK-099 */
     { PWROW_OPT,       "leaning",          NULL, 0, 0 },
@@ -176,10 +192,12 @@ static const struct PortWatchRowDef sIsAim[] = {
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
     { PWROW_OPT,       "touch_double_tap_fire", NULL, 0, 0 }, /* FORK-079 */
 #endif
+    PWROW_RESET(PORT_RESET_IS_AIM),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sIsFeedback[] = {
     { PWROW_OPT,       "hit_markers",      NULL, 0, 0 },
+    { PWROW_OPT,       "kill_markers",     NULL, 0, 0 }, /* FORK-106 */
     { PWROW_OPT,       "hit_sounds",       NULL, 0, 0 },
     { PWROW_OPT,       "damage_indicators", NULL, 0, 0 },
     { PWROW_OPT,       "debrief_hit_map",  NULL, 0, 0 },
@@ -188,6 +206,7 @@ static const struct PortWatchRowDef sIsFeedback[] = {
     { PWROW_OPT,       "decorative_pellets", NULL, 0, 0 },
     { PWROW_OPT,       "explosive_rounds", NULL, 0, 0 },
     { PWROW_OPT,       "explosive_rounds_guards", NULL, 0, 0 },
+    PWROW_RESET(PORT_RESET_IS_FEEDBACK),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 /* ENEMIES (FORK-081): Reinforcements and Headshots Only (FORK-083) are also on
@@ -196,6 +215,11 @@ static const struct PortWatchRowDef sIsEnemies[] = {
     { PWROW_OPT,       "reinforcements",   NULL, 0, 0 },
     { PWROW_OPT,       "headshots_only",   NULL, 0, 0 },
     { PWROW_OPT,       "headshots_only_melee", NULL, 0, 0 },
+    { PWROW_OPT,       "enemy_boxes",      NULL, 0, 0 },   /* FORK-110 */
+    { PWROW_OPT,       "enemy_xray",       NULL, 0, 0 },   /* FORK-110 */
+    { PWROW_OPT,       "dead_bodies_kept", NULL, 0, 0 },   /* FORK-114 */
+    { PWROW_OPT,       "dead_bodies_shootable", NULL, 0, 0 },   /* FORK-114 */
+    PWROW_RESET(PORT_RESET_IS_ENEMIES),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sIsHud[] = {
@@ -215,6 +239,7 @@ static const struct PortWatchRowDef sIsHud[] = {
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
     { PWROW_OPT,       "touch_controls_opacity", NULL, 0, 0 }, /* FORK-080 */
 #endif
+    PWROW_RESET(PORT_RESET_IS_HUD),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 /* FORK-082: Tone Mapping, HDR Output (Windows), Baked Lighting, and whether
@@ -246,10 +271,12 @@ static const struct PortWatchRowDef sIsGraphics[] = {
     { PWROW_OPT,       "baked_lighting",   NULL, 0, 0 },
     { PWROW_OPT,       "baked_lighting_strength", NULL, 0, 0 },
     { PWROW_OPT,       "graphics_viewmodel", NULL, 0, 0 },
+    PWROW_RESET(PORT_RESET_IS_GRAPHICS),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sIsSystem[] = {
     { PWROW_ACTION, NULL, "About / Build Info\n", 101, 0 },
+    { PWROW_SUBSCREEN, NULL, "Reset Settings\n", PORTWATCH_IS_RESET, 0 },   /* FORK-103 */
 #ifdef GE_UPDATER
     { PWROW_SUBSCREEN, NULL, "Updates\n", PORTWATCH_IS_UPDATES, 0 },   /* FORK-095 */
 #endif
@@ -270,6 +297,9 @@ static const struct PortWatchRowDef sIsSystem[] = {
     { PWROW_OPT,       "crash_reporting",  NULL, 0, 0 },
 #endif
     { PWROW_OPT,       "show_debug_pos",   NULL, 0, 0 }, /* FORK-084 */
+    { PWROW_OPT,       "skip_intro",       NULL, 0, 0 }, /* FORK-121 */
+    { PWROW_SUBSCREEN, NULL, "What's New\n", PORTWATCH_IS_WHATSNEW, 0 },   /* FORK-117 */
+    PWROW_RESET(PORT_RESET_IS_SYSTEM),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 
@@ -341,6 +371,52 @@ static const struct PortWatchRowDef sIsUpdates[] = {
     { PWROW_BACK,   NULL, "Back\n", 0, 0 },
 };
 #endif
+/* WHAT'S NEW (FORK-117): a screen of port_whats_new.c's lines, a button that
+ * turns to the next screen and one that opens the full list in a browser */
+#define PWHINT_WHATSNEW 5000
+#define PWACT_WHATSNEW 116
+#define PWACT_WHATSNEW_OPEN 117
+static const struct PortWatchRowDef sIsWhatsNew[] = {
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 0, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 1, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 2, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 3, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 4, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 5, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 6, 0 },
+    { PWROW_ACTION, NULL, NULL, PWACT_WHATSNEW, 0 },
+    { PWROW_ACTION, NULL, NULL, PWACT_WHATSNEW_OPEN, 0 },
+    { PWROW_BACK,   NULL, "Back\n", 0, 0 },
+};
+_Static_assert(sizeof(sIsWhatsNew) / sizeof(sIsWhatsNew[0]) == PORT_WHATS_NEW_WATCH_ROWS + 3,
+               "the What's New page has a hint row for each line of a screen");
+/* RESET SETTINGS (FORK-103): the folder's page, section by section */
+static const struct PortWatchRowDef sIsReset[] = {
+    PWROW_RESET(PORT_RESET_ALL),
+    PWROW_RESET(PORT_RESET_GENERAL),
+    PWROW_RESET(PORT_RESET_HUD),
+    PWROW_RESET(PORT_RESET_PORTOPTS),
+    PWROW_RESET(PORT_RESET_MPOPTS),
+    PWROW_RESET(PORT_RESET_IRONSIGHTS),
+    PWROW_RESET(PORT_RESET_IS_AIM),
+    PWROW_RESET(PORT_RESET_IS_FEEDBACK),
+    PWROW_RESET(PORT_RESET_IS_ENEMIES),
+    PWROW_RESET(PORT_RESET_IS_HUD),
+    PWROW_RESET(PORT_RESET_IS_SYSTEM),
+    PWROW_RESET(PORT_RESET_IS_GRAPHICS),
+    PWROW_RESET(PORT_RESET_VIDEO),
+    PWROW_RESET(PORT_RESET_CLASSIC),
+    PWROW_RESET(PORT_RESET_AUDIO),
+    PWROW_RESET(PORT_RESET_MOUSEKB),
+    PWROW_RESET(PORT_RESET_PAD),
+    PWROW_RESET(PORT_RESET_CTLGENERAL),
+    { PWROW_BACK,   NULL, "Back\n", 0, 0 },
+};
+/* The reset row pressed once (step 1) or, for everything, twice (step 2);
+ * the next press resets. Leaving the page disarms it. */
+static s32 sSetResetPage = -1;
+static s32 sSetResetRow = -1;
+static s32 sSetResetStep;
 static s32 sDlRemoveArmed;
 
 /* The download page a hint row (and its line) or an action row belongs to. */
@@ -387,6 +463,7 @@ static const struct PortWatchRowDef sVideo[] = {
     { PWROW_OPT,        "msaa",       NULL, 0, 0 },
     { PWROW_OPT,        "filter_2d",  NULL, 0, 0 },
     { PWROW_OPT,        "maxfps",     NULL, 0, 0 },
+    PWROW_RESET(PORT_RESET_VIDEO),   /* FORK-103 */
     { PWROW_BACK,       NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sAudio[] = {
@@ -396,6 +473,7 @@ static const struct PortWatchRowDef sAudio[] = {
     { PWROW_OPT,       "sfx_volume",   "FX\n",    0, 0 },
     { PWROW_OPT,       "stereo_pan",   NULL, 0, 0 },
     { PWROW_OPT,       "mute_unfocused", NULL, 0, 0 },
+    PWROW_RESET(PORT_RESET_AUDIO),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sGraphics[] = {
@@ -910,6 +988,7 @@ static void dynBuild(s32 page)
                 sDynCount++;
             }
         }
+        dynPush(PWROW_ACTION, NULL, NULL, PWACT_RESET + PORT_RESET_CTLGENERAL);   /* FORK-103 */
         dynPush(PWROW_BACK, NULL, "Back\n", 0);
         return;
     }
@@ -939,6 +1018,7 @@ static void dynBuild(s32 page)
             }
         }
     }
+    dynPush(PWROW_ACTION, NULL, NULL, PWACT_RESET + ((sDevice == 0) ? PORT_RESET_MOUSEKB : PORT_RESET_PAD));   /* FORK-103 */
     dynPush(PWROW_BACK, NULL, "Back\n", 0);
 }
 
@@ -975,6 +1055,8 @@ static const struct PortWatchPageDef {
 #ifdef GE_UPDATER
     [PORTWATCH_IS_UPDATES]  = PWPAGE(sIsUpdates),   /* FORK-095 */
 #endif
+    [PORTWATCH_IS_RESET]    = PWPAGE(sIsReset),     /* FORK-103 */
+    [PORTWATCH_IS_WHATSNEW] = PWPAGE(sIsWhatsNew),  /* FORK-117 */
     /* PORTWATCH_CONTROLLER, _MORE and _BINDS are dynamic (dynBuild): { NULL, 0 } */
     /* PORTWATCH_CTLGENERAL too (the raphnet's gadget switch) */
 #undef PWPAGE
@@ -1172,6 +1254,47 @@ const char *portWatchDeviceText(void)
     return portWatchDeviceNoneConnected() ? "Connect a Controller\n" : portInputDeviceLabel(sDevice);
 }
 
+/* FORK-103: a reset row's text, armed or not */
+static const char *resetRowLabel(s32 page, s32 row, s32 section)
+{
+    if (sSetResetStep > 0 && page == sSetResetPage && row == sSetResetRow)
+    {
+        if (section == PORT_RESET_ALL)
+        {
+            return (sSetResetStep == 1) ? "Confirm Reset All\n" : "Are You Sure?\n";
+        }
+        return "Confirm Reset\n";
+    }
+    if (page == PORTWATCH_IS_RESET)
+    {
+        return portSettingsResetName(section);
+    }
+    return (page == PORTWATCH_IRONSIGHTS) ? "Reset All Iron Sights\n" : "Reset This Page\n";
+}
+
+/* FORK-103: a press on a reset row arms it, and the last press resets. */
+static void resetRowPress(s32 page, s32 row, s32 section)
+{
+    if (page != sSetResetPage || row != sSetResetRow)
+    {
+        sSetResetStep = 0;
+    }
+    sSetResetPage = page;
+    sSetResetRow = row;
+    if (sSetResetStep < portSettingsResetConfirmations(section))
+    {
+        sSetResetStep++;
+        return;
+    }
+    sSetResetStep = 0;
+    sSetResetPage = -1;
+    sSetResetRow = -1;
+    portSettingsReset(section, (page == PORTWATCH_CONTROLLER_MORE && sDevice != 0) ? sDevice : PORT_RESET_EVERY_PAD);
+    portWatchDeferCancel();   /* a pending display mode was for the old value */
+    portWatchResCancel();
+    sDynPage = -1;            /* the controller pages read the defaults */
+}
+
 static const char *rowLabelShared(s32 page, s32 row)
 {
     const struct PortWatchRowDef *d = rowDef(page, row);
@@ -1187,9 +1310,25 @@ static const char *rowLabelShared(s32 page, s32 row)
         return portStateRowLabel();
     }
 #endif
+    if (d->kind == PWROW_ACTION && d->arg >= PWACT_RESET && d->arg < PWACT_RESET + PORT_RESET_COUNT)
+    {   /* FORK-103 */
+        return resetRowLabel(page, row, d->arg - PWACT_RESET);
+    }
     if (d->label != NULL)
     {
         return d->label;
+    }
+    if (d->kind == PWROW_HINT && d->arg >= PWHINT_WHATSNEW)
+    {   /* FORK-117 */
+        return portWhatsNewWatchLine(d->arg - PWHINT_WHATSNEW);
+    }
+    if (d->kind == PWROW_ACTION && d->arg == PWACT_WHATSNEW)
+    {
+        return portWhatsNewWatchActionLabel();
+    }
+    if (d->kind == PWROW_ACTION && d->arg == PWACT_WHATSNEW_OPEN)
+    {
+        return portWhatsNewOpenLabel();
     }
     if (d->kind == PWROW_HINT && d->arg >= PWHINT_FONTS)
     {
@@ -1287,6 +1426,22 @@ void portWatchPageEntered(s32 page)
     s32 i;
 
     sDlRemoveArmed = 0;   /* FORK-052: a page change disarms Remove */
+    {   /* FORK-117: What's New starts at its first screen, and showing it is
+         * what makes its lines no longer news */
+        static s32 sLastEntered = -1;
+
+        if (page == PORTWATCH_IS_WHATSNEW && sLastEntered != page)
+        {
+            portWhatsNewWatchRewind();
+            portWhatsNewOpened();
+        }
+        sLastEntered = page;
+    }
+    if (page != sSetResetPage)
+    {
+        sSetResetStep = 0;    /* FORK-103: and a reset armed on another page (the
+                               * GE_WATCHPAGE harness re-enters its page every tick) */
+    }
     if (page != PORTWATCH_VIDEO || aa < 0 || portOptGet(aa) == 0)
     {
         return;
@@ -1350,6 +1505,12 @@ s32 portWatchRowSubdued(s32 page, s32 row)
     const struct PortWatchRowDef *d = rowDef(page, row);
     s32 n;
 
+    if (d != NULL && d->kind == PWROW_HINT && d->arg >= PWHINT_WHATSNEW)
+    {   /* FORK-117: a change's rows are dimmer than the headings and dates */
+        const char *line = portWhatsNewWatchLine(d->arg - PWHINT_WHATSNEW);
+
+        return line[0] == '-' || line[0] == ' ';
+    }
     return d != NULL && d->kind == PWROW_HINT && d->arg >= PWHINT_FONTS
         && hintPage(d->arg, &n)->info_line(n + 1) != NULL;
 }
@@ -1376,6 +1537,8 @@ s32 portWatchParentPage(s32 page)
         case PORTWATCH_IS_HDTEX:
         case PORTWATCH_IS_CUSTOMTEX:
         case PORTWATCH_IS_UPDATES:
+        case PORTWATCH_IS_RESET:   /* FORK-103 */
+        case PORTWATCH_IS_WHATSNEW:   /* FORK-117 */
             return PORTWATCH_IS_SYSTEM;
         case PORTWATCH_VIDEO:
         case PORTWATCH_AUDIO:
@@ -2086,6 +2249,21 @@ s32 portWatchRowAction(s32 page, s32 row)
     if (d == NULL || d->kind != PWROW_ACTION)
     {
         return 0;
+    }
+    if (d->arg >= PWACT_RESET && d->arg < PWACT_RESET + PORT_RESET_COUNT) {
+        sDlRemoveArmed = 0;
+        resetRowPress(page, row, d->arg - PWACT_RESET);   /* FORK-103 */
+        return 1;
+    }
+    if (d->arg == PWACT_WHATSNEW) {   /* FORK-117: the next screen of lines */
+        sDlRemoveArmed = 0;
+        portWhatsNewWatchAction();
+        return 1;
+    }
+    if (d->arg == PWACT_WHATSNEW_OPEN) {   /* FORK-117: Full List on GitHub */
+        sDlRemoveArmed = 0;
+        portWhatsNewOpenFullList();
+        return 1;
     }
     if (d->arg == 101) {
         extern void portAboutOpen(void);

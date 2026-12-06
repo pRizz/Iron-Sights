@@ -1,0 +1,71 @@
+# FORK-099 — Ammo Capacity: carry more of every weapon's ammo
+
+**Status:** implemented on 2026-11-28 at the owner's request, built for
+Windows into the main `build_win/IronSights.exe` and approved by the owner
+after play-testing it. Linux, Steam Deck, macOS and browser builds not run
+locally.
+
+Inherited behaviour: each ammo type has a cap in `ammo_related[].MaxAmmo`
+(`src/game/gun.c`): 800 9 mm, 400 rifle, 200 magnum, 100 shotgun shells and
+Golden Gun bullets, 12 grenades and grenade rounds, 10 of each mine kind and
+of throwing knives, 3 rockets; gadgets and mission items have their own.
+`give_cur_player_ammo` cuts added ammo to the cap, and a player at the cap
+leaves a gun of that ammo or an ammo box on the floor (`propobj.c`). The Max
+Ammo and Infinite Ammo cheats fill to the cap.
+
+**Gameplay > Iron Sights > Aiming and Movement > Ammo Capacity**
+(`[display] ammo_capacity`, default 1 = Original), right after Reload Speed,
+offers 2x, 5x and Unlimited:
+
+- A multiplier scales every weapon ammo type alike, `AMMO_9MM` through
+  `AMMO_GGUN`, explosives included (at 5x: 4,000 9 mm, 15 rockets, 60
+  grenades, 50 of each mine). Unlimited (midas.ini `ammo_capacity=0`) sets
+  each to 1,000,000 (`PORT_AMMO_CAPACITY_UNLIMITED_MAX`), so pickups are never
+  refused; the HUD shows such counts as 7k+ (FORK-100). midas.ini accepts any
+  whole number from 0 to 10 (the menu snaps an unlisted one to the nearest
+  choice); larger values read as 10 and negative ones as 1.
+- Gadgets and mission items (darts and the later types, the watch laser, the
+  tank's shells) keep their caps, so no objective sees a new count.
+- Demo playback (`get_is_ramrom_flag`) keeps the original caps, since its
+  recorded input expects the pickups the recording made. Multiplayer players
+  share the global setting.
+- Lowering the setting mid-mission keeps ammo already above the new cap
+  until it is used; only pickups are refused.
+- The pickup messages still name the amount picked up, which the setting
+  does not change.
+
+**Hooks** (`gunfire.c`, inside `#ifndef TARGET_N64`, with the N64 build
+keeping the inherited code): `give_cur_player_ammo` and
+`get_max_ammo_for_type` ask `portAmmoCapacityMax(type, MaxAmmo)`;
+`set_max_ammo_for_cur_player` and `get_max_ammo_for_weapon` take
+`get_max_ammo_for_type`, so the pickup checks in `propobj.c` and every cheat
+use the same cap. The option registers through `joy_port.c`'s option
+dispatch, `port_options.c` (ENUM after Reload Speed), the folder's Aiming and
+Movement rows (`front.c`) and the watch's (`port_watchpages.c`), with help in
+`port_option_help.c`, `tools/midas_ini_help.txt`, the default `midas.ini`
+writer (`video.c`) and README.md. `lp64_equiv_profile.py`'s `all` profile
+sets `ammo_capacity=0` (Unlimited, the strongest choice).
+
+**Placement:** the first proposal was a new Iron Sights subsection, Weapons
+and Ammo; Aiming and Movement already holds Reload Speed, the other setting
+about the player's guns, so Ammo Capacity sits beside it in both menus.
+
+**Input:** an ordinary option row, adjusted as Reload Speed is.
+
+**Sources:** [header with the pure rules](../port/include/port_ammo_capacity.h),
+[setting and hook](../port/src/port_ammo_capacity.c) and the
+[ROM-free test](../scripts/port/test_ammo_capacity.c) (included through
+`test_reload_speed.c` by `test_ads.c`).
+
+**Checks:** `test_ammo_capacity.c` passes at 32 and 64 bits inside the
+`test_ads.c` binary: the default and menu entry, midas.ini clamping, each
+multiplier on guns, rockets, grenades, every mine and knives, Unlimited,
+gadgets and the tank unchanged, demos unchanged, and each menu choice;
+`test_ads.sh` passes end to end (FORK-100's checks). The `gunfire.c` change is
+a strict hand-gallery input: the
+gallery was regenerated with this build with no changed image cells (only its
+input hashes moved), and `hand_gallery.py verify` passes. A gameplay-only
+change needs no benchmark; it shipped with FORK-100's, which covers the
+same builds. Not checked in this work: picking up
+past the original caps, carrying dozens of mines (the level's limit on placed
+objects), the Max Ammo cheat at each setting, and multiplayer.

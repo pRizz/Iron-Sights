@@ -107,9 +107,12 @@ CAPTURE_VARIABLE = 'GE_AUDIO_CAPTURE'
 FOLDER_VARIABLES = ('HOME', 'GE_ICON_CACHE_DIR')
 # GE_WINDOW sets only the windowed size (port/src/video.c, videoInit); the default midas.ini has
 # fullscreen=1, a borderless window the size of the display (1024x768 offscreen). The game reads
-# midas.ini from its root, the executable's folder; a file with only this key keeps every other
-# setting at its code default.
-WINDOWED_INI = '[display]\nfullscreen=windowed\n'
+# midas.ini from its root, the executable's folder; a file with only these keys keeps every other
+# setting at its code default. dead_bodies_kept=0 is the one setting held off its default, which
+# is 100 in a build that draws (FORK-114): a level above Original grows the stage's pools, and the
+# cases' frames and the pool budgets (lp64_budgets.txt) were measured with Rare's. A headless
+# build and the comparison build start at Original by themselves.
+WINDOWED_INI = '[display]\nfullscreen=windowed\ndead_bodies_kept=0\n'
 
 
 @dataclass(frozen=True)

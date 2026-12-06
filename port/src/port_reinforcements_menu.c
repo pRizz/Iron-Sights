@@ -2,7 +2,7 @@
  * the best times that shows the setting, so it can be raised for any
  * mission without visiting the options. Pointing at it highlights it like a
  * difficulty; the confirm press (A, Start or Z on a pad, Enter, a mouse click
- * or a tap) moves it to the next level, Original after Relentless. It writes
+ * or a tap) moves it to the next level, Original after Relentless 10x. It writes
  * the same midas.ini key as Gameplay > Iron Sights > Enemies. */
 #include <stdio.h>
 #include <ultra64.h>
@@ -12,6 +12,7 @@
 #include "game/front.h"
 #include "port_reinforcements.h"
 #include "port_reinforcements_menu.h"
+#include "port_mission_options_line.h"
 
 extern s32 portOptFind(const char *key);
 extern void portOptStep(s32 i, s32 dir);
@@ -20,10 +21,11 @@ extern const char *portOptValueText(s32 i);
 /* Under the best times, just short of a difficulty pitch below the 007 row
  * so its highlight clears the cheat footer below (FORK-083 moved it up from
  * 300 when Headshots Only took the line's left end), ending clear of the
- * dossier's tabs. */
-#define ROW_RIGHT_X 370
-#define ROW_Y 295
-#define ROW_PAD_X 4
+ * dossier's tabs. The line's text size is shared with that row
+ * (port_mission_options_line.h). */
+#define ROW_RIGHT_X PORT_OPTIONS_LINE_RIGHT_X
+#define ROW_Y PORT_OPTIONS_LINE_Y
+#define ROW_PAD_X PORT_OPTIONS_LINE_PAD_X
 #define ROW_LABEL "Reinforcements: "
 #define VALUE_RED 0xA00000FFu   /* the dossier's emphasis red, as the cheat badges */
 
@@ -37,11 +39,9 @@ static void rowText(char *text, s32 size)
 static s32 rowLeftX(void)
 {
     char text[48];
-    s32 height, width;
     if (!ptrFontZurichBoldChars || !ptrFontZurichBold) return ROW_RIGHT_X;
     rowText(text, sizeof(text));
-    textMeasure(&height, &width, text, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
-    return ROW_RIGHT_X - width;
+    return ROW_RIGHT_X - portMissionOptionsLineWidth(text);
 }
 
 s32 portReinforcementsMenuHit(f32 cursorX, f32 cursorY)
@@ -62,22 +62,15 @@ Gfx *portReinforcementsMenuDraw(Gfx *dl, s32 highlighted)
     const char *value = opt >= 0 ? portOptValueText(opt) : "Original\n";
     /* a level above Original reads in red */
     const u32 valueColor = portReinforcementsSetting() != PORT_REINFORCEMENTS_ORIGINAL ? VALUE_RED : 0x000000ffu;
-    s32 x = rowLeftX(), y = ROW_Y, labelHeight, labelWidth;
+    s32 x = rowLeftX(), labelX;
     if (!ptrFontZurichBoldChars || !ptrFontZurichBold) return dl;
     if (highlighted)
     {
         /* the same box the difficulty rows get */
         dl = microcode_constructor_related_to_menus(dl, x - ROW_PAD_X, ROW_Y - 2, ROW_RIGHT_X + ROW_PAD_X, ROW_Y + 15, 0x32);
     }
-    textMeasure(&labelHeight, &labelWidth, ROW_LABEL, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
-    dl = microcode_constructor(dl);
-    {
-        s32 lx = x, ly = y;
-        dl = frontPrintText(dl, &lx, &ly, (s8 *)ROW_LABEL, ptrFontZurichBoldChars, ptrFontZurichBold,
-            0x000000ff, viGetX(), viGetY(), 0, 0);
-    }
-    x += labelWidth;
-    dl = microcode_constructor(dl);
-    return frontPrintText(dl, &x, &y, (s8 *)value, ptrFontZurichBoldChars, ptrFontZurichBold,
-        valueColor, viGetX(), viGetY(), 0, 0);
+    labelX = x;
+    dl = portMissionOptionsLineText(dl, &labelX, ROW_LABEL, 0x000000ffu);
+    x += portMissionOptionsLineWidth(ROW_LABEL);
+    return portMissionOptionsLineText(dl, &x, value, valueColor);
 }

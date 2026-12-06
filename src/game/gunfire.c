@@ -59,10 +59,15 @@
 #include "port_weapon_export.h"
 #include "port_wardrobe.h"
 #include "port_shiny.h"
-/* Reload Speed (FORK-071): Instant ends each reload state on the tick it starts. */
+/* Reload Speed (FORK-071): Instant ends each reload state on the tick it
+ * starts; a slow speed draws the pose between whole fields. */
 #define RELOAD_INSTANT() portReloadInstant()
+#define RELOAD_POSE_FIELDS(hand, h) portReloadSpeedPoseFields((hand), (h)->weapon_action_state, (h)->field_890)
+#define RELOAD_POSE_FIELDS_LEFT(hand, h, end) ((f32) (end) - RELOAD_POSE_FIELDS(hand, h))
 #else
 #define RELOAD_INSTANT() 0
+#define RELOAD_POSE_FIELDS(hand, h) ((f32) (h)->field_890)
+#define RELOAD_POSE_FIELDS_LEFT(hand, h, end) ((f32) ((end) - (h)->field_890))
 #endif
 
 
@@ -104,6 +109,7 @@ extern u32 D_80035CC0;
 #include <string.h> /* memset */
 #include <inttypes.h> /* PRIxPTR - port diagnostics */
 #include "port_ads.h"
+#include "port_pose_lab.h" /* FORK-113: no effect outside a lab build */
 #include "port_knife_ads.h"
 #include "port_projectile_arc.h"
 extern u32 D_80035CC4[];
@@ -1043,12 +1049,19 @@ void gunUpdateAndFire(GUNHAND handnum)
             if(header->Switches && header->Switches[3]) {
                 coord3d pose;
                 if(portAdsWeaponPose(item,(const coord3d *)header->Switches[3]->Data,&pose)) {
-                    f32 pitch=portAdsWeaponPitch(item);
+                    /* Part way up (Pose Lab, FORK-113) the pose follows the
+                     * blend as play does; settled, it is the ADS pose itself. */
+                    f32 pitch=portAdsWeaponPitch(item)*ads;
                     matrix_4x4_set_rotation_around_x(pitch,&tmpmtx);
                     matrix_4x4_multiply_homogeneous(&gunmtx,&tmpmtx,&aimmtx);
-                    matrix_4x4_copy(&aimmtx,&gunmtx);gunofs=pose;
+                    matrix_4x4_copy(&aimmtx,&gunmtx);
+                    if(ads<1.0f) {
+                        gunofs.x+=(pose.x-gunofs.x)*ads;
+                        gunofs.y+=(pose.y-gunofs.y)*ads;
+                        gunofs.z+=(pose.z-gunofs.z)*ads;
+                    } else gunofs=pose;
                     if(portAdsWeaponRoll(item)!=0.0f) {
-                        matrix_4x4_set_rotation_around_z(portAdsWeaponRoll(item),&tmpmtx);
+                        matrix_4x4_set_rotation_around_z(portAdsWeaponRoll(item)*ads,&tmpmtx);
                         matrix_4x4_multiply_homogeneous(&tmpmtx,&gunmtx,&aimmtx);
                         matrix_4x4_copy(&aimmtx,&gunmtx);
                     }
@@ -2203,7 +2216,9 @@ void gunRenderFirstPersonGunModels(Gfx **gdlptr)
         /* Below a settled ADS the long gun keeps its stock painter's order
          * (written for the hip camera), with its arms drawn after it. */
         s32 gunPainter = adsHands && portAdsBlend() < 1.0f;
-        s32 armDepth = adsHands || portWardrobeDepthRequired(item);
+        /* Pose Lab's orbit camera (FORK-113; 0 outside a lab build) depth
+         * tests every gun, since it looks from where no draw order was written for. */
+        s32 armDepth = adsHands || portWardrobeDepthRequired(item) || PORT_POSE_LAB_ORBIT_ON();
         /* Raise the rifle into the eye, then look through the optic. Keep the
          * simulation and firing updates running while hiding gun and hands. */
         if (handnum == GUNRIGHT && portAdsScopeBlend() == 1.0f) continue;
@@ -2276,7 +2291,9 @@ void gunRenderFirstPersonGunModels(Gfx **gdlptr)
              * actual surfaces in the weapon's near depth range. */
             gSPSetGeometryMode(renderdata.gdl++, G_ZBUFFER);
             renderdata.gdl = portAdsBeginHandLayer(renderdata.gdl,
-                wfov ? &gunProjection : currentPlayerGetProjectionMatrixF());
+                PORT_POSE_LAB_ORBIT(wfov ? &gunProjection : currentPlayerGetProjectionMatrixF(),
+                    g_CurrentPlayer->hands[GUNRIGHT].gunmtx_camspace.m[3]));
+            renderdata.gdl = PORT_POSE_LAB_HANDLES(renderdata.gdl, item, handnum, &handptr->gunmtx_camspace);
             if (adsHands && !gunPainter) {
                 renderdata.gdl = portAdsDrawHands(renderdata.gdl, item, &handptr->gunmtx_camspace);
             }
@@ -2285,7 +2302,7 @@ void gunRenderFirstPersonGunModels(Gfx **gdlptr)
              * support hand that the gun is to cover. */
             if (gunPainter) {
                 renderdata.gdl = portAdsDrawHandsBehindGun(renderdata.gdl, item, &handptr->gunmtx_camspace);
-                renderdata.gdl = portAdsGunPainterTag(renderdata.gdl, TRUE);
+                renderdata.gdl = portAdsGunPainterTag(renderdata.gdl, !PORT_POSE_LAB_ORBIT_ON());
             }
         }
 #endif
@@ -3743,7 +3760,7 @@ void gunTickHandState(enum GUNHAND hand, s32 triggerOn)
     if (g_ClockTimer > 0)
     {
 #ifndef TARGET_N64
-        handptr->field_890 += portReloadSpeedFields(handptr->weapon_action_state, g_ClockTimer); /* Reload Speed (FORK-071) */
+        handptr->field_890 += portReloadSpeedFields(hand, handptr->weapon_action_state, g_ClockTimer); /* Reload Speed (FORK-071) */
 #else
         handptr->field_890 += g_ClockTimer;
 #endif
@@ -4742,7 +4759,7 @@ void gunTickHandState(enum GUNHAND hand, s32 triggerOn)
         }
         else
         {
-            sp128 = ((f32) handptr->field_890 * M_LN2F) / un_f32_div_1;
+            sp128 = (RELOAD_POSE_FIELDS(hand, handptr) * M_LN2F) / un_f32_div_1;
             handptr->field_92C = 1;
 
             if (hand == GUNRIGHT)
@@ -4908,7 +4925,7 @@ void gunTickHandState(enum GUNHAND hand, s32 triggerOn)
         }
         else
         {
-            sp98 = ((f32) (WHEN_C_FLD890 - handptr->field_890) * M_LN2F) / un_f32_div_2;
+            sp98 = (RELOAD_POSE_FIELDS_LEFT(hand, handptr, WHEN_C_FLD890) * M_LN2F) / un_f32_div_2;
             handptr->field_92C = 1;
 
             if (hand == GUNRIGHT)

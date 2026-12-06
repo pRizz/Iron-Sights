@@ -15,6 +15,9 @@
 #include "gfx_screen_config.h"
 #include "glad/glad.h" /* GE bring-up: glReadPixels for GE_SHOT screenshots */
 #include "icon_rgba.h"  /* the window icon (scripts/port/make_brand_art.py) */
+#ifdef GE_POSE_LAB
+#include "port_pose_lab.h" /* FORK-113: the lab's panel; no other build compiles it */
+#endif
 
 #ifdef _WIN32
 /* Hybrid-GPU laptops: NVIDIA / AMD drivers read these two exports to run the exe
@@ -792,6 +795,9 @@ static void gfx_sdl_handle_events(void) {
         if (dirty) { SDL_SetWindowTitle(wnd, title); }
     }
     while (SDL_PollEvent(&event)) {
+#ifdef GE_POSE_LAB
+        portPoseLabUiEvent(&event);
+#endif
         SDL_AtomicAdd(&stat_events, 1);
         if (event.type == SDL_MOUSEMOTION) { SDL_AtomicAdd(&stat_mouse_events, 1); }
         switch (event.type) {
@@ -989,6 +995,9 @@ static void gfx_sdl_maybe_screenshot(void) {
     SDL_snprintf(name, sizeof(name), "shot_%05d.bmp", framenum);
     if (weapon_capture) SDL_snprintf(name, sizeof(name), "weapon_%02d_%d.bmp",
         weapon_capture >> 8, weapon_capture & 15);
+#ifdef GE_POSE_LAB
+    if (!weapon_capture) portPoseLabShotName(name, sizeof(name)); /* a picture the lab asked for */
+#endif
     FILE *f = fopen(name, "wb");
     if (f) {
         uint32_t imgsize = (uint32_t)(padded * h);
@@ -1213,6 +1222,9 @@ static void gfx_sdl_swap_buffers_begin(void) {
     if (portLateLoadHideFrame()) {
         gfx_sdl_blank_back_buffer();
     }
+#ifdef GE_POSE_LAB
+    portPoseLabUiFrame(wnd); /* after the capture above, so no picture holds the panel */
+#endif
     if (!gfx_opengl_hdr_present(vsync_enabled)) { /* FORK-082: HDR Output presents through DXGI */
         SDL_GL_SwapWindow(wnd);
     }

@@ -60,6 +60,7 @@ class Distribution(unittest.TestCase):
             info=build_info.metadata(root,env)
             self.assertTrue(info['ci']);self.assertFalse(info['dirty'])
             self.assertEqual(info['commit'],sha)
+            self.assertEqual(build_info.metadata(root,dict(env,MIDAS_HOST_COMMIT="f"*40))['commit'],sha)  # Git wins
             self.assertTrue(info['workflow_url'].endswith('/actions/runs/123'))
             self.assertEqual(info['built_at'],env['MIDAS_BUILD_TIME_UTC'])
             (root/"source.c").write_text("changed\n")
@@ -81,6 +82,21 @@ class Distribution(unittest.TestCase):
             for arch,output in outputs.items():
                 self.assertEqual(json.loads((output.parent/"build-info.json").read_text())['architecture'],arch)
             self.assertEqual(outputs["i686"].read_text(),outputs["x86_64"].read_text())
+
+    def test_host_identity_stands_in_only_where_git_cannot_read_the_checkout(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange: worktree_build.py's variables (FORK-102); no Git in the folder.
+            sha="0123456789abcdef0123456789abcdef01234567"
+            env={"SOURCE_DATE_EPOCH":"0","MIDAS_HOST_COMMIT":sha,"MIDAS_HOST_BRANCH":"claude/x-1",
+                 "MIDAS_HOST_BUILD_NUMBER":"42","MIDAS_HOST_DIRTY":"0","GITHUB_ACTIONS":"true","GITHUB_SHA":sha}
+            # Act
+            info=build_info.metadata(Path(folder),env)
+            # Assert
+            self.assertEqual((info['commit'],info['branch'],info['build_number']),(sha,"claude/x-1",42))
+            self.assertFalse(info['dirty']);self.assertFalse(info['ci']);self.assertEqual(info['builder'],"Local build")
+            self.assertTrue(build_info.metadata(Path(folder),dict(env,MIDAS_HOST_DIRTY=""))['dirty'])
+            self.assertEqual(build_info.metadata(Path(folder),dict(env,MIDAS_HOST_COMMIT="HEAD"))['commit'],"nogit")
+            self.assertEqual(build_info.metadata(Path(folder),dict(env,MIDAS_HOST_BRANCH="a b"))['branch'],"")
 
     def test_metadata_without_git_and_with_fixed_epoch(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -172,11 +188,25 @@ class Distribution(unittest.TestCase):
                 linux_packager.package(build,out)
             self.assertFalse(out.exists())
 
+    def test_packagers_refuse_a_pose_lab_build(self):
+        # Arrange (FORK-113)
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);build=root/"build";out=root/"dist"
+            build.mkdir()
+            (build/"CMakeCache.txt").write_text("GE_COMPARE:BOOL=OFF\nGE_POSE_LAB:BOOL=ON\nGE_VIDEO:BOOL=ON\n")
+            license=root/"SDL-LICENSE";license.write_text("license fixture")
+            # Act, Assert
+            with self.assertRaisesRegex(ValueError,"Pose Lab build"):
+                packager.package(build,out,sdl_license=license)
+            with self.assertRaisesRegex(ValueError,"Pose Lab build"):
+                linux_packager.package(build,out)
+            self.assertFalse(out.exists())
+
     def test_packagers_accept_a_tree_without_the_comparison_option(self):
         # Arrange
         with tempfile.TemporaryDirectory() as folder:
             build=Path(folder)
-            (build/"CMakeCache.txt").write_text("GE_COMPARE:BOOL=OFF\nGE_COMPARE_LIBM:BOOL=OFF\n")
+            (build/"CMakeCache.txt").write_text("GE_COMPARE:BOOL=OFF\nGE_COMPARE_LIBM:BOOL=OFF\nGE_POSE_LAB:BOOL=OFF\n")
             # Act, Assert (no exception)
             packager.refuse_comparison_build(build)
             linux_packager.refuse_comparison_build(build)

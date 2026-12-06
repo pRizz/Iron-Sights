@@ -1,0 +1,236 @@
+# FORK-019 — Native first-launch weapon image cache
+
+**Status:** Implemented on Windows and Linux (Linux since 2026-11-07); other
+targets read no cache and use names.
+
+Replaced rebuild-time embedding (FORK-011) with local preparation by an isolated
+copy of the current game's renderer. First launch with a validated ROM renders
+all 35 weapon/wardrobe images at 2048x1536, checks exact repeated black/white
+pixels, recovers transparency and downsamples with premultiplied area sampling
+to 512x160 RGBA. Players need no Python, compiler, admin rights or downloads.
+(Since 2026-11-07 preparation runs in the background; see below. Before,
+a progress window allowed Esc/close to skip and continue with names.) Scoped
+intentional-wait tracking prevents the Windows hang watchdog from killing a
+healthy preparation that exceeds its normal startup grace. The helper
+uses neutral settings and no player campaign files, references the ROM without
+copying it, and removes temporary program files after exit.
+
+A per-user SDL application-data cache is keyed by ROM fingerprint and generator
+version. Version 2 adopted the watch model forearms (FORK-017), replacing cached
+sleeve projections; version 3 expanded their forearm bodies. Version 4 replaces
+the narrow wrist joints using measured native/source wrist bounds, a coordinated
+palm/arm taper and a refitted watch. Version 5 adds the shared renderer's
+skin-only brightness correction to blend exposed wrists/forearms with hands.
+Version 6 measures the shared wrist seam and directly stitches the forearm edge
+to the native chopping hand's polygon outline. It also closes the inherited
+open clothing rim, preventing gaps seen inside the cuff (FORK-017).
+Version 7 adds the tank image in slot 38 (39 slots, 36 rendered images), for
+the weapon strip's tank card (FORK-009). The tank has no first-person gun model,
+so the export harness loads the world prop, hides the parked tank's muzzle-flash
+parts and draws its highest-detail LOD. The usual 35-degree camera frames it by
+bounding radius as a side profile, cannon to the left. An isolated full
+preparation rendered 36/36 images with exact repeats and wrote a correctly sized
+cache. Sources: `port/src/port_weapon_export.c`,
+`port/include/port_icon_cache_format.h` and `port/fast3d/weapon_cache.cpp`;
+`scripts/port/test_icon_cache.c` covers the 39-slot layout.
+Version 8 adds the watch laser in slot 23 (37 rendered images; only the
+detonator slot 30 stays empty). The inherited watch-item renderer already draws
+it as Bond's watch. An isolated full preparation rendered 37/37 images with
+exact repeats and wrote a correctly sized cache.
+Version 9 adds the rifle butt in slot 39 (40 slots, 38 rendered images) for the
+weapon strip's unarmed card while Bond owns the sniper rifle (FORK-009). The
+export harness draws the sniper rifle's watch-menu model turned stock-first and
+tilted 20 degrees muzzle-down so the butt is raised, rotating its framed point
+with the model. A first pose dipped the stock instead; play-testing preferred
+the raised butt.
+`test_icon_cache.c` checks the new slot. An isolated preparation rendered all 38
+images with exact repeats and wrote a cache that the HUD audit then used.
+The validator, runtime loader (`weapon_cache.cpp`) and tests now share one
+slot rule, `portIconSlotStored`, in `port_icon_cache_format.h`. A play-test found
+that the loader still treated slot 23 as empty: it rejected the new cache, so icon
+mode fell back to weapon names. With the shared rule, an isolated icon-mode HUD
+audit reuses the existing version-8 cache and shows weapon images.
+Older versions are not reused. The version-6 cache rendered all 35 images
+with exact repeated black/white pixels; its six corrected wrist/forearm
+variants were visually reviewed. Headers, dimensions, complete slot coverage,
+sizes and CRC are checked.
+Generation is serialized per cache folder and published atomically. Invalid
+caches regenerate; storage errors, generation failure or skipping preserve text
+fallback. Wide Windows process/filesystem APIs and UTF-8 SDL paths support
+Unicode. Scoped locks/process/window cleanup handles exceptions. About reports
+readiness; last-preparation.log retains diagnostics. The HUD reads cached images,
+including all six wardrobe icons and the selected-weapon caption. Generated
+cache data stays out of Git. FORK-022 commits final rendered review PNGs under
+its narrow exception. The optional Python PNG exporter remains for inspection.
+The later first-person palm/grip fixes (FORK-004/FORK-017) retain cache version 6:
+regenerating all 35 images after those fixes matched the preceding cache
+byte-for-byte on the audited laptop, including the six unarmed wardrobe icons.
+The exporter now explicitly enables geometry depth testing before drawing its
+fixed model view, rather than inheriting the preceding gameplay gun's depth
+state. This prevents the pistol depth-layer restoration from changing icon
+occlusion. A fresh 35-image preparation after the wrist skin-mapping fix matched
+the preceding version-6 cache byte-for-byte; no cache version change is needed.
+
+**In-process icon stage for the web player (2026-11-07).** The browser
+cannot start a worker process, so a web launch without a cache prepares the
+icons inside the game, behind the startup screen. `portIconCacheInit` arms the
+stage (the cache now lives in the persistent `/user/Data/Cache`); the front
+end's direct launcher (`portDirectLaunchTick`) plays Dam in place of the boot
+sequence; export mode (`portWeaponExportEnabled`) is on for that stage only, so
+the worker's hooks (8-frame schedule, intro, swirl and world skips) apply
+unchanged and no cheats are needed (a worker without `GE_CHEATS` wrote a
+byte-identical cache). `gfx_pc.cpp` treats the window as 2048x1536 (4:3) and
+renders single-sampled into the game framebuffer for the stage, so a canvas of
+any shape, widescreen, low resolution or MSAA settings change nothing: earlier
+attempts leaked the window's aspect into the tank (a world prop drawn through
+the game's widened projection) and clipped it. Each tagged frame is read back
+as RGBA (`gfx_opengl_read_framebuffer_rgb`; WebGL guarantees no RGB read)
+before presenting. Failures end the stage instead of exiting. When the last
+image is recovered the cache is written and, from the game thread
+(`portIconStageTick`; captures may arrive on a render thread), the stage fades
+out the attract demos' way (`ramromFadeToTitle`); `MENU_RUN_STAGE` then routes
+to the legal screen as for a demo (`portIconStageIsCurrent`, asked as the
+stage starts) and the boot sequence runs normally. The first front-end tick
+after the stage ends it, also when it ended early (counted as failed); it gives
+up after 60 s. Audio output is muted during it. The web wrapper shows a new
+startup step, **Preparing weapon icons** (0-38), between graphics and the
+start, waits in `engine.start()` while `_portWebIconStageBusy()` (at most
+90 s), and persists the cache with the saves but keeps it out of backups
+(`icon-cache-paths.ts`). Natively `GE_ICON_STAGE=1` runs the same stage for
+testing. Checks: natively the stage took 4.6-4.7 s at default settings; its
+caches were byte-identical across 1280x720, 1280x960 and 2048x1536 windows and
+the player's defaults (widescreen, MSAA, threaded rendering) and within 0.1/255
+of the worker's (sub-pixel edge differences on the rocket launcher, not
+visible); the campaign EEPROM it leaves is byte-identical to a launch without
+the stage; screenshots show the legal screen, logos, gun barrel and title
+after it. `web/tools/icon-stage-audit.mjs` (private, actual ROM, Chrome): the
+first launch showed Preparing graphics > Preparing weapon icons > Starting
+GoldenEye, the stage took 12.8-15.7 s, a 12,779,712-byte cache reached
+`/user/Data/Cache`, a reload reused it without the step (2.7-5.0 s to start)
+and the first Dam mission latched the icons (the strip shows them). Web unit
+tests (222), TypeScript, site verification, the startup, launcher, room,
+storage, filesystem, touch and sampler audits, the touch and logo bridges and
+the menu-pointer test pass; the startup audits now count seven steps. Not
+checked: Safari and Firefox, phones, and the browser's 12.7 MB of IndexedDB on
+a low-quota device.
+The native worker process code (its settings, child process, lock and
+leftover-folder cleanup) moved out of `weapon_cache.cpp` into
+`port/fast3d/weapon_worker.cpp` (`weapon_worker::withLock`, `removeStale`,
+`generate`), keeping the cache file under the file-length limit; after the
+move the forced worker and background preparation still wrote caches
+byte-identical to the baseline, the in-process stage its own, and none left a
+worker folder. The private browser audit is `bun run audit:icon-stage <rom>
+<out> <origin>` (`web/tools/icon-stage-audit.mjs`).
+
+**Strip shaders compiled ahead (2026-11-07).** The strip's two icon shaders
+(`00000000d1d81000 10000001`, the alpha rim, and `00000000d1d88000 10000001`,
+the image) were missing from the shipped prewarm list `tools/shaders_base.txt`
+(87 to 89 lines), because missions with text names never use them. So the first
+mission with icons compiled them in the frame the strip first drew, a pause
+of a few hundred ms on mobile web just as the strip appeared. Natively a run
+with icons recorded exactly these two programs beyond the list, and a run with
+names recorded none. Browser check: `bun run audit:strip-hitch <rom> <out>
+<origin> [cpu-throttle]` (`web/tools/strip-hitch-audit.mjs`; private, actual
+ROM, fresh Chrome profile, 4x CPU throttle; optional CPU profile and trace with
+`MIDAS_PROFILE=1` / `MIDAS_TRACE=1`) served one build with only that file
+swapped. The frame where the player gets control took 120 and 330 ms with the
+old list and 27 ms in both runs with the new one. No phone was tested. There
+are no setting or input changes.
+
+**Background preparation (2026-11-07).** A launch without a cache no longer
+waits: `portIconCacheInit` starts an SDL thread that takes the cache lock,
+removes `worker-*` folders a launch that quit mid-preparation left behind,
+runs the worker and reads the result, while the game boots. The finished
+cache is published with an atomic flag, and the HUD latches it at a mission
+start (`portIconCacheLatch`, called from `portHudReset`, which runs for every
+player at stage start and on respawn): `portIconAvailable` and
+`portIconCacheReady` answer from the latch, so a mission started before the
+icons were ready shows names throughout, and icons never appear mid-mission.
+The `icons` array is written only before the flag is set and is never
+destroyed, since a quitting game may run static destructors while the thread
+still writes it. The worker runs below normal priority and dies with the
+game: on Windows a kill-on-close job object (created running, then assigned:
+a suspended child orphaned by a game quitting in between stayed suspended
+forever in testing), on Linux `PR_SET_PDEATHSIG` from the waiting thread
+plus `nice(10)`. The progress window and its Esc skip are gone; About reads
+`Preparing in the background (weapon names until ready)`, then `Ready`
+(with "shown from the next mission" until a mission latches it).
+`GE_ICON_CACHE_FORCE=1` keeps foreground preparation for harnesses such as
+the review gallery; `GE_ICON_CACHE_BACKGROUND=1` lets a scripted run prepare
+in the background. Weapon Strip Style now defaults to **Icons**
+(`weapon_hud_icons=1`, FORK-009); existing settings files keep their value.
+Checks: `test_hud.sh` (the new default, `portHudReset` latching) and
+`test_ads.sh` (the option row's default) pass. Windows, fresh cache folders,
+no `weapon_hud_icons` line: a Dam mission launched after about 15 s showed
+icons; one launched at once kept names for the whole mission although the
+cache finished early in it; a game quitting about 4 s in left no worker
+process, and the next launch removed its `worker-*` folder and prepared the
+cache. Slow-frame logs of a 900-frame start were alike with and without
+background preparation (one frame over 30 ms each; the worst, 55 ms, in a
+control run). The review gallery's forced preparation still works. Linux
+(Docker, Xvfb, software GL): background preparation finished in 18 s, a
+quick quit left no worker, and the next launch cleared its folder.
+
+**Faster preparation (2026-11-07).** A first launch's icon preparation took
+about 27 s of worker time (about 31 s with the game's own start). Measured
+on the audited laptop, it was 38 images x 32 frames at the worker's 60 fps
+cap, plus the Dam intro and Bond swirl that three Start presses cut short;
+each frame also drew the whole level, which the capture then cleared. Now:
+- each image takes 8 frames (`PORT_ICON_FRAMES`, `port_weapon_export.c`): 4
+  frames to settle (3 sufficed, 2 failed the repeat check on the first
+  image) and the black, white, black, white captures on consecutive frames;
+- in export mode the game ends the overview camera and the swirl itself
+  (two hooks in `bondview2.c`; the swirl still waits for the AI pass that
+  Silo and Statue need) and skips `bgLevelRender` (`lv.c`), so the replay is
+  neutral input;
+- the worker runs at `maxfps=240`, as fast as the GPU draws (240, 500 and
+  1000 measured the same; uncapped stalled on Xvfb's 0 Hz display), with a
+  3,000-frame safety limit;
+- each image's alpha recovery (about 40 ms) runs on an SDL thread while the
+  next model renders (SDL's C threads: `<thread>` pulls in `<semaphore>`,
+  which this target's own `limits.h` breaks on Linux).
+The worker now takes 5.4-6 s and a forced first launch about 9 s, and every
+run's cache was byte-identical to the 27 s baseline's (12,779,712 bytes). The
+optional `generate_weapon_icons.py` exporter also sends neutral input now
+(a Start press once gameplay began would open the pause watch) and still
+produced its 35 PNGs. Parallel workers were considered and not used: each
+pays about 3 s of start-up, more than the remaining rendering. On Linux the
+software-GL check above now finishes in 10 s, with a cache byte-identical to
+the slow schedule's.
+
+**Linux generation (2026-11-07).** Linux builds had read a cache but never
+made one, so their weapon strip always showed names. `generate()` now has a
+Linux branch: it runs the game's own binary (`/proc/self/exe`) as the worker,
+forked and exec'd with a private environment (the player's `GE_` variables
+dropped, the worker's added) and `GE_DATA_ROOT` set to a temporary folder, so
+the worker's `midas.ini`, input replay and logs live in that folder and
+nothing is copied: a copied binary could miss the libraries bundled beside it.
+(main.c appends `/IronSights` to `GE_DATA_ROOT` and then drops the last part
+as the executable's name, so the root is the folder itself; a first version
+wrote the worker's files one level down, where it never read them.) Checks:
+the Linux build compiles; in a Docker container with Xvfb and
+Mesa's software renderer, the 32-bit Linux worker (its settings as
+`generate()` writes them, a 1024x768 window and a raised frame limit, since
+software GL draws a frame in about 5 s and the real 1,800-frame limit ends
+first) rendered all 38 images with exact repeats and wrote a 12,779,712-byte
+cache whose 39 slots decode to correct renders. A forced first launch there
+reached the worker and lock as designed but timed out for the same reason.
+On Windows a forced isolated generation still wrote a full cache in 31 s.
+Not checked: a full first launch on Linux hardware GL. A per-user `flock` on `weapon-icons.lock`
+replaces the Windows named mutex (released if its holder dies); 180 s send
+SIGTERM, then SIGKILL. The worker settings,
+replay and log copy are now shared by both branches
+(`kWorkerIni`, `kWorkerReplay`, `kWorkerEnv`, `showProgress`, `keepLog`).
+
+**Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
+[format](../port/include/port_icon_cache_format.h),
+[capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
+[startup](../port/src/main.c), [HUD](../port/src/port_hud.c),
+[guide](../scripts/port/weapon_icons.md).
+**Validation:** Native generation rendered all 35 images with exact repeated
+pixels in a Unicode cache folder. Reuse, corrupt-cache regeneration and
+unwritable-folder fallback ran successfully on Windows. Regeneration matched
+the prior cache byte-for-byte on this laptop; cross-GPU identity is not assumed.
+The contact sheet was visually reviewed; an isolated gameplay audit of the
+downloaded, attested ZIP also displayed the cached icons correctly. Codec/HUD tests cover malformed
+cache cases and text layout without a cache. Python exporter tests passed.

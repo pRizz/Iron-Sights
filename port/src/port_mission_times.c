@@ -3,7 +3,9 @@
  * Headshots Only records (port_headshots_records.c) under the crosshair mark.
  * Each shown time is its own target (FORK-098): it opens that time's record
  * card (port_mission_record_card.c), while only the difficulty names start
- * the mission. */
+ * the mission. With the Reinforcements row at a Relentless level (FORK-115)
+ * both columns show that level's own records; the row below the list names
+ * the level, so the columns carry no label of their own. */
 #include <stdio.h>
 #include <ultra64.h>
 #include <bondconstants.h>
@@ -19,6 +21,8 @@
 #include "port_mission_stats.h"    /* FORK-098: implied completions */
 #include "port_headshots_only.h"   /* FORK-083: the headshot records column */
 #include "port_headshots_menu.h"
+#include "port_reinforcement_records.h"   /* FORK-115: a level's own times */
+#include "port_reinforcements.h"
 
 s32 portMissionBestTimeText(s32 mission, s32 folder, s32 difficulty, char *text, s32 size)
 {
@@ -37,6 +41,22 @@ s32 portMissionBestTimeText(s32 mission, s32 folder, s32 difficulty, char *text,
     if (seconds <= 0) return 0;
     snprintf(text, size, "%02d:%02d%s", seconds / 60, seconds % 60, seconds == 0x3ff ? "+" : "");
     return 1;
+}
+
+s32 portMissionTimesLevel(void)
+{
+    const s32 level = portReinforcementsSetting();
+    return portReinforcementRecordsLevelIndex(level) >= 0 ? level : PORT_REINFORCEMENTS_ORIGINAL;
+}
+
+s32 portMissionTimesCellText(s32 mission, s32 folder, s32 difficulty, s32 record, char *text, s32 size)
+{
+    const s32 level = portMissionTimesLevel();
+    if (level != PORT_REINFORCEMENTS_ORIGINAL)
+        return portReinforcementRecordsTimeText(folder, mission, difficulty, level, record, text, size);
+    if (record == PORT_MISSION_RECORD_HEADSHOTS)
+        return portHeadshotsBestTimeText(folder, mission, difficulty, text, size);
+    return portMissionBestTimeText(mission, folder, difficulty, text, size);
 }
 
 /* Two time columns between the difficulty names (and cheat-target badges,
@@ -58,18 +78,17 @@ s32 portMissionBestTimeText(s32 mission, s32 folder, s32 difficulty, char *text,
  * each row's top) and its hit area, which meets the next column's. */
 #define CELL_BOX_HALF 27
 #define CELL_HIT_HALF 31
-/* the names' band and row highlight end where the stock cell's hit area begins */
+/* the row highlight ends where the stock cell's hit area begins */
 _Static_assert(PORT_MISSION_TIMES_ROW_RIGHT == TIMES_X - CELL_HIT_HALF, "row edge meets the time cell");
 #define CELL_BOX_TOP 178
 #define CELL_BOX_BOTTOM 195
 #define CELL_HIT_TOP 174
 #define CELL_HIT_BOTTOM 202
-/* The names' band: the paper's left margin, then the rows from just above
- * Agent's box to just below the last unlocked row's (a cheat badge reaches
- * 8 below it). */
-#define NAMES_LEFT 40
-#define NAMES_TOP 172
-#define NAMES_LAST_BOTTOM 205
+/* The time columns: the two cells' hit areas side by side, from the stock
+ * column's left edge to the Headshots Only column's right edge. */
+#define COLUMNS_LEFT (TIMES_X - CELL_HIT_HALF)
+#define COLUMNS_RIGHT (HEADSHOT_TIMES_X + CELL_HIT_HALF)
+_Static_assert(TIMES_X + CELL_HIT_HALF == HEADSHOT_TIMES_X - CELL_HIT_HALF, "the time cells meet");
 
 static Gfx *portMissionTimeLabel(Gfx *dl, char *text, s32 columnCenterX, s32 y)
 {
@@ -101,9 +120,7 @@ static Gfx *portMissionCheckHeading(Gfx *dl, f32 x, f32 y)
 static s32 cellShown(s32 mission, s32 folder, s32 difficulty, s32 record)
 {
     char text[8];
-    if (record == PORT_MISSION_RECORD_HEADSHOTS)
-        return portHeadshotsBestTimeText(folder, mission, difficulty, text, sizeof(text));
-    return portMissionBestTimeText(mission, folder, difficulty, text, sizeof(text));
+    return portMissionTimesCellText(mission, folder, difficulty, record, text, sizeof(text));
 }
 
 s32 portMissionTimesCellHit(f32 cursorX, f32 cursorY, s32 mission, s32 folder, s32 highestDifficulty,
@@ -129,13 +146,15 @@ s32 portMissionTimesCellHit(f32 cursorX, f32 cursorY, s32 mission, s32 folder, s
     return FALSE;
 }
 
-s32 portMissionDifficultyNameHit(f32 cursorX, f32 cursorY, s32 highestDifficulty)
+s32 portMissionTimesColumnsHit(f32 cursorX, f32 cursorY, s32 highestDifficulty)
 {
-    if (highestDifficulty < DIFFICULTY_AGENT) highestDifficulty = DIFFICULTY_AGENT;
-    if (highestDifficulty > DIFFICULTY_007) highestDifficulty = DIFFICULTY_007;
-    return cursorX >= (f32)NAMES_LEFT && cursorX < (f32)PORT_MISSION_TIMES_ROW_RIGHT
-        && cursorY >= (f32)NAMES_TOP
-        && cursorY < (f32)(NAMES_LAST_BOTTOM + highestDifficulty * ROWS_PITCH);
+    /* 007 is never recorded: its row keeps its stock band across the page */
+    s32 lastTimed = highestDifficulty;
+    if (lastTimed < DIFFICULTY_AGENT) lastTimed = DIFFICULTY_AGENT;
+    if (lastTimed > DIFFICULTY_00) lastTimed = DIFFICULTY_00;
+    return cursorX >= (f32)COLUMNS_LEFT && cursorX < (f32)COLUMNS_RIGHT
+        && cursorY >= (f32)CELL_HIT_TOP
+        && cursorY < (f32)(CELL_HIT_BOTTOM + lastTimed * ROWS_PITCH);
 }
 
 Gfx *portMissionBestTimesDraw(Gfx *dl, s32 mission, s32 folder, s32 highestDifficulty,
@@ -158,10 +177,10 @@ Gfx *portMissionBestTimesDraw(Gfx *dl, s32 mission, s32 folder, s32 highestDiffi
     for (difficulty = DIFFICULTY_AGENT; difficulty < rows; difficulty++) {
         char text[8];
         const s32 y = ROWS_Y + difficulty * ROWS_PITCH;
-        portMissionBestTimeText(mission, folder, difficulty, text, sizeof(text));
+        portMissionTimesCellText(mission, folder, difficulty, PORT_MISSION_RECORD_BEST, text, sizeof(text));
         dl = portMissionTimeLabel(dl, text, TIMES_X, y);
         /* 007 is never recorded, so its row reads --:-- in both columns */
-        portHeadshotsBestTimeText(folder, mission, difficulty, text, sizeof(text));
+        portMissionTimesCellText(mission, folder, difficulty, PORT_MISSION_RECORD_HEADSHOTS, text, sizeof(text));
         dl = portMissionTimeLabel(dl, text, HEADSHOT_TIMES_X, y);
     }
     return dl;

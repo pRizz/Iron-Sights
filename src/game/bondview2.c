@@ -56,6 +56,9 @@
 #include <stdio.h> /* stderr - port diagnostics */
 #include <stdlib.h> /* getenv - port diagnostics */
 #include "port_ads.h"
+#include "port_pose_lab.h" /* FORK-113: no effect outside a lab build */
+#include "port_ads_aim_assist_debug.h" /* and port_ads_aim_assist.h */
+#include "port_wallhack.h"
 #include "port_hud.h"
 #include "port_mission_hints.h"
 #include "port_mission_clock.h"
@@ -1393,11 +1396,12 @@ void bondviewFrozenCameraTick(u16 buttons, u16 oldbuttons, struct coord3d *pos, 
             camera_transition_timer += g_GlobalTimerDelta;
 
 #ifndef TARGET_N64
-            /* FORK-019: the weapon-icon worker draws no intro; skip it at once. */
+            /* FORK-019: the weapon-icon worker draws no intro; skip it at once.
+             * FORK-113: so does Pose Lab, which shows a still scene. */
             {
                 extern s32 portWeaponExportEnabled(void);
 
-                if (portWeaponExportEnabled())
+                if (portWeaponExportEnabled() || portPoseLabActive())
                 {
                     g_CameraAfterCinema = CAMERAMODE_INTRO;
                 }
@@ -1439,6 +1443,12 @@ void bondviewFrozenCameraTick(u16 buttons, u16 oldbuttons, struct coord3d *pos, 
         {
             g_CameraAfterCinema = CAMERAMODE_INTRO;
         }
+#ifndef TARGET_N64
+        else if (portPoseLabActive())
+        {   /* FORK-113: Pose Lab does not wait a second for the overview to fade out */
+            g_CameraAfterCinema = CAMERAMODE_INTRO;
+        }
+#endif
 
         pos->f[0] = ptr_random06cam_entry->unk04.fval;
         pos->f[1] = ptr_random06cam_entry->unk08.fval;
@@ -1646,10 +1656,10 @@ void bondviewFrozenCameraTick(u16 buttons, u16 oldbuttons, struct coord3d *pos, 
         }
 
 #ifndef TARGET_N64
-        {   /* FORK-019: the weapon-icon worker skips the swirl too */
+        {   /* FORK-019: the weapon-icon worker skips the swirl too; FORK-113: and Pose Lab */
             extern s32 portWeaponExportEnabled(void);
 
-            if (portWeaponExportEnabled())
+            if (portWeaponExportEnabled() || portPoseLabActive())
             {
                 g_CameraAfterCinema = CAMERAMODE_INTRO;
             }
@@ -7436,6 +7446,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
 
 #ifndef TARGET_N64
     portAdsTick();
+    portAimAssistTick(); /* FORK-109: this tick's ADS Aim Assist turn, read below and in MoveBond */
     portHudTick();
     portMissionHintsTick();
     g_CurrentPlayer->sniper_zoom = portAdsWheelZoom(g_CurrentPlayer->sniper_zoom, GE_DEFAULT_FOV * 0.75f);
@@ -8202,7 +8213,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
 #ifndef TARGET_N64
         if (portAdsActive())
         {
-            const f32 adsFov = GE_DEFAULT_FOV * portAdsWeaponFovScale(getCurrentPlayerWeaponId(GUNRIGHT));
+            const f32 adsFov = GE_DEFAULT_FOV * portAdsFovScale(); /* the right gun's, or two guns' (FORK-108) */
             if (ftemp_nostack_spE0 > adsFov)
             {
                 ftemp_nostack_spE0 = adsFov;
@@ -8895,6 +8906,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
             {
                 g_CurrentPlayer->vv_verta += g_portPadLookPitchDeg;
             }
+            g_CurrentPlayer->vv_verta += portAimAssistPitchDeg(); /* FORK-109: up is positive; 0 unless ADS Aim Assist turns */
 #endif
 
             if ((g_PlayerIsInTank == 1) && (g_EnterTankAudioState == TANK_RUN_STATE_RUNNING) && (g_CurrentPlayer->vv_verta < -20.0f))
@@ -10137,6 +10149,7 @@ void MoveBond(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
         {
             stack_padding_9 += g_portPadLookYawDeg;
         }
+        stack_padding_9 += portAimAssistYawDeg(); /* FORK-109: right is positive; 0 unless ADS Aim Assist turns */
 
         { /* GE_AIMDBG=1 aim probe: print whether insightaimmode is set and
            * where the crosshair sits, on aim-state change plus a 1s heartbeat
@@ -13178,6 +13191,8 @@ blood_frame_held:;
     gdl = generate_ammo_total_microcode(gdl);
 #ifndef TARGET_N64
     gdl = portHudDraw(gdl);
+    gdl = portAimAssistDebugDraw(gdl); /* FORK-109: Debug Aim Assist Cone; nothing unless that setting is on */
+    gdl = portWallhackDraw(gdl); /* FORK-110: Enemy Boxes; nothing unless that setting is on */
     gdl = portMissionHintsDraw(gdl);
 #endif
     gdl = countdownTimerRender(gdl);
@@ -13544,7 +13559,7 @@ void record_damage_kills(f32 damage_amount, f32 vectorx, f32 vectorz, s32 player
                     || g_CurrentPlayer->bondarmour < g_CurrentPlayer->oldarmour)
                 {
                     portHudDamage(get_cur_playernum(), vectorx, vectorz);
-                    if (playerid != get_cur_playernum()) portHudHit(playerid, 0);
+                    if (playerid != get_cur_playernum()) portHudHit(playerid, 0, g_CurrentPlayer->bondhealth <= 0.0f);
                 }
 #endif
 

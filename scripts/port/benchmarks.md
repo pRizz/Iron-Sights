@@ -99,7 +99,10 @@ full work; it is a comparison tool, not a prediction of the fps counter.
 - **Presets** are `midas.ini` lines added to the harness settings (window, no
   vsync, no frame cap). `default` adds nothing, so each build runs as it ships.
   `matched` sets the settings both builds share to stock's defaults and turns
-  the fork's graphics features off, to compare the engines alone.
+  the fork's graphics features off, and Visual Dead Bodies Kept with them
+  (100 by default on the desktop builds, FORK-114; a fight then draws bodies
+  stock has freed), to
+  compare the engines alone.
 
 The game's own scripted drivers (`GE_DRIVE`, `GE_MPDRIVE`) are not used: they
 count controller polls, which outrun game ticks in an unpaced run, so they give
@@ -241,6 +244,26 @@ executable can be measured against itself instead:
 gives a build its own environment after the `@`. Then profile one scenario of
 each build as below and read the differences table, and record the before and
 after figures in the change's inventory entry.
+
+A change to the triangle path (`gfx_sp_tri1`), or to renderer state set
+between triangles, also gets one kept run with `--env GE_TRIHOIST_CHECK=1`
+(FORK-111): the `ge: trihoist:` lines in its `stdout.log` must report 0
+mismatches. A difference of a few hundredths of a millisecond in one function
+needs more samples than one profiled run has: repeat it, or add `--env
+GE_PROFILE_HZ=4000`.
+
+A change to the Hardware pacing estimate (the `GE HW pacing` block of
+`gfx_sp_tri1`, or anything else that adds to `g_PortHwLoad`) must leave its
+figures as they were, since `tickhz=hw` holds frames by them (FORK-112).
+Compare them between the two builds, not their timings: add a temporary
+preset `"hwpace": ["tickhz=hw", "render_thread=0"]` to `scenarios.json`, run
+`bench.py run --preset hwpace --keep --env GE_TICKHZ=60` with each build as
+`LABEL=PATH@GE_HWDBG=1`, twice, and compare the `ge: hwpace:` lines of the
+kept `stdout.log` files; all but `stage load took`, which is the host's own
+load time, must be the same in every run. Each run takes about three minutes,
+since the frames are held in real time. `GE_HWCAL=1` with `GE_DEMO=<name>`
+prints the whole record at every tick of an attract demo, for a comparison
+of every frame. Do not commit the preset: `--smoke` runs every preset.
 
 ## Profiling
 

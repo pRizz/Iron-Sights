@@ -9,8 +9,10 @@
 /* PORT: on N64 the ModelHitEntry[600] pool is just the adjacent bss stand-ins
  * below, which the free-list init walks by adjacency. GCC doesn't keep bss
  * order (the init used to corrupt unrelated globals), so on PC the pool gets
- * its real size here and the stand-ins are N64-only. */
-char g_ModelHitEntries[600 * sizeof(ModelHitEntry)];
+ * its real size here and the stand-ins are N64-only. Rare's 600 entries
+ * grow for the guards Reinforcements adds (FORK-081, port_model_hit_pool.h). */
+#include "port_model_hit_pool.h"
+char g_ModelHitEntries[PORT_MODEL_HIT_ENTRIES * sizeof(ModelHitEntry)];
 #else
 char g_ModelHitEntries[0xC];
 //CODE.bss:80076A5C
@@ -1285,7 +1287,19 @@ s32 sub_GAME_7F06C010(ModelHitEntry **entryptr, coord3d *modelRayStart, coord3d 
 {
     ModelHitEntry *entry = *entryptr;
 
-    while (entry->next != NULL) 
+#ifndef TARGET_N64
+    /* PORT: a character drawn while the hit entry pool was empty has no list
+     * (FORK-081, port_model_hit_pool.h): nothing to hit, as at the end of an
+     * unsuccessful walk below, instead of reading through a null entry. */
+    if (entry == NULL)
+    {
+        *outModel = NULL;
+        *outNode = NULL;
+        return 0;
+    }
+#endif
+
+    while (entry->next != NULL)
     {
         entry = entry->next;
     }

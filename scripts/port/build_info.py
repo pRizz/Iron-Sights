@@ -10,6 +10,21 @@ import subprocess
 REPOSITORY = "pRizz/Iron-Sights"
 
 
+def host_identity(env):
+    """The checkout's commit, branch, build number and dirty flag as the host
+    read them (worktree_build.py, FORK-102), for a container whose Git cannot
+    open a linked worktree; None when absent or malformed. A missing dirty
+    flag counts as dirty."""
+    sha = env.get("MIDAS_HOST_COMMIT", "")
+    if not re.fullmatch(r"[0-9a-f]{40}", sha):
+        return None
+    branch = env.get("MIDAS_HOST_BRANCH", "")
+    if not re.fullmatch(r"[A-Za-z0-9._/-]*", branch):
+        branch = ""
+    count = env.get("MIDAS_HOST_BUILD_NUMBER", "0")
+    return sha, branch, count if count.isdigit() else "0", env.get("MIDAS_HOST_DIRTY") != "0"
+
+
 def metadata(root, env):
     def git(*args):
         try:
@@ -18,16 +33,21 @@ def metadata(root, env):
         except (OSError, subprocess.CalledProcessError):
             return ""
     sha = git("rev-parse", "HEAD")
-    if not re.fullmatch(r"[0-9a-f]{40}", sha):
-        sha = "nogit"
-    branch = git("branch", "--show-current") or env.get("GITHUB_REF_NAME", "")
-    count = git("rev-list", "--count", "HEAD") if git("rev-parse", "--is-shallow-repository") == "false" else "0"
-    dirty = bool(git("status", "--porcelain", "--untracked-files=normal"))
+    host = None if re.fullmatch(r"[0-9a-f]{40}", sha) else host_identity(env)
+    if host:
+        sha, branch, count, dirty = host
+    else:
+        if not re.fullmatch(r"[0-9a-f]{40}", sha):
+            sha = "nogit"
+        branch = git("branch", "--show-current") or env.get("GITHUB_REF_NAME", "")
+        count = git("rev-list", "--count", "HEAD") if git("rev-parse", "--is-shallow-repository") == "false" else "0"
+        dirty = bool(git("status", "--porcelain", "--untracked-files=normal"))
     repo = env.get("GITHUB_REPOSITORY", REPOSITORY)
     if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
         repo = REPOSITORY
     base = "https://github.com/"+repo
-    ci = env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_SHA") == sha and not dirty
+    # A host-reported identity is a local worktree build, never CI's.
+    ci = not host and env.get("GITHUB_ACTIONS") == "true" and env.get("GITHUB_SHA") == sha and not dirty
     run = env.get("GITHUB_RUN_ID", "")
     tag = env.get("MIDAS_RELEASE_TAG", "")
     stamp = env.get("MIDAS_BUILD_TIME_UTC")

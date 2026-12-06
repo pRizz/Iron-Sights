@@ -18,13 +18,38 @@
 #include "gbi_extension.h"
 #include "port_hud.h"
 #include "port_mission_clock.h"
+#include "port_headshots_only.h"
 #include "port_mission_stats.h"
 #include "port_noclip.h"
+#include "port_reinforcement_records.h"
 
-s32 portHudMissionBestSeconds(s32 stage, s32 difficulty)
+/* The best time the running stage's run will be compared with at the
+ * debrief: its Relentless level's own (FORK-115), else the Headshots Only
+ * record in that mode (FORK-083), else the stock best. capped is set for the
+ * save's 1023-second ceiling, which a level's record does not have. */
+static s32 missionBestSeconds(s32 mission, s32 difficulty, s32 *capped)
+{
+    const s32 folder = selected_folder_num, level = portReinforcementsStageLevelNow();
+    const s32 headshots = portHeadshotsOnlyStageOn();
+    s32 seconds;
+    *capped = FALSE;
+    if (portReinforcementRecordsLevelIndex(level) >= 0) {
+        return portReinforcementRecordsSeconds(portReinforcementRecordsShownFrames(folder, mission, difficulty,
+            level, headshots ? PORT_MISSION_RECORD_HEADSHOTS : PORT_MISSION_RECORD_BEST));
+    }
+    /* an easier difficulty's cap left by a harder completion is no best
+     * (FORK-098) */
+    seconds = !headshots ? portMissionStatsShownSeconds(folder, mission, difficulty)
+        : portHeadshotsRecordShown(folder, mission, difficulty) ? portHeadshotsRecordGet(folder, mission, difficulty) : 0;
+    *capped = seconds >= PORT_MISSION_STATS_UNTIMED;
+    return seconds;
+}
+
+s32 portHudMissionBest(s32 stage, s32 difficulty, s32 *capped)
 {
     s32 i;
     save_data *save;
+    *capped = FALSE;
     /* 007's saved 0x3ff is an unlock flag, not a completion time. */
     if (difficulty < DIFFICULTY_AGENT || difficulty > DIFFICULTY_00) return 0;
     save = fileGetSaveForFoldernum(selected_folder_num);
@@ -32,11 +57,15 @@ s32 portHudMissionBestSeconds(s32 stage, s32 difficulty)
     for (i = 0; mission_folder_setup_entries[i].folder_text_preset; i++) {
         const struct mission_folder_setup *entry = &mission_folder_setup_entries[i];
         if (entry->stage_id == stage && entry->mission_num >= 0 && entry->mission_num < 20)
-            /* an easier difficulty's cap left by a harder completion is no
-             * best (FORK-098) */
-            return portMissionStatsShownSeconds(selected_folder_num, entry->mission_num, difficulty);
+            return missionBestSeconds(entry->mission_num, difficulty, capped);
     }
     return 0;
+}
+
+s32 portHudMissionBestSeconds(s32 stage, s32 difficulty)
+{
+    s32 capped;
+    return portHudMissionBest(stage, difficulty, &capped);
 }
 
 s32 portHudMissionTargetSeconds(s32 stage, s32 difficulty)
@@ -366,7 +395,8 @@ Gfx *portHudDrawMissionTimer(Gfx *gdl)
     s32 targetText = FALSE;
     const s32 stage = bossGetStageNum(), difficulty = lvlGetSelectedDifficulty();
     const s32 target = portHudMissionTargetSeconds(stage, difficulty);
-    const s32 best = portHudMissionBestSeconds(stage, difficulty);
+    s32 bestCapped = FALSE;
+    const s32 best = portHudMissionBest(stage, difficulty, &bestCapped);
     const s32 ticks = getMissiontimer();
     const u32 targetColor = portHudMissionTargetColor(ticks, target);
     PortMissionClockLayout layout;
@@ -404,8 +434,9 @@ Gfx *portHudDrawMissionTimer(Gfx *gdl)
         x += cell + 1;
     }
     if (best > 0) {
-        /* Campaign records have whole-second precision and cap at 1023. */
-        snprintf(timer, sizeof(timer), "BEST %02d:%02d%s\n", best/60, best%60, best == 1023 ? "+" : "");
+        /* Shown in whole seconds. The save's records cap at 1023; a
+         * Relentless level's (FORK-115) do not. */
+        snprintf(timer, sizeof(timer), "BEST %02d:%02d%s\n", best/60, best%60, bestCapped ? "+" : "");
         gdl = gunDrawHudString(gdl, (s8 *)timer, layout.x, HUDHALIGN_LEFT,
             layout.bestY, HUDVALIGN_MIDDLE, TRUE);
     }

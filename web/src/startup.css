@@ -1,6 +1,10 @@
 .startup-screen {
     position: fixed;
-    inset: 0;
+    /* The visible box in touch play, else the browser's fixed box (room.css). */
+    left: var(--touch-view-left, 0px);
+    top: var(--touch-view-top, 0px);
+    width: var(--touch-view-width, 100%);
+    height: var(--touch-view-height, 100%);
     z-index: 20;
     display: grid;
     place-items: center;

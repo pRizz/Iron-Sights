@@ -78,6 +78,7 @@ jobs:
         if: matrix.part == 'harnesses'
         run: |
           bash scripts/port/test_ads.sh
+          bash scripts/port/test_pose_lab.sh
           MIDAS_BUFFER_SANITIZE=1 bash scripts/port/test_buffers.sh
           bash scripts/port/test_build_time.sh
           bash scripts/port/test_build_arch.sh
@@ -94,7 +95,14 @@ jobs:
           python3 scripts/port/test_hit_sound_capture.py
           python3 scripts/port/test_settings_placement.py
           python3 scripts/port/settings_placement.py
+          python3 scripts/port/test_settings_reset.py
+          python3 scripts/port/settings_reset.py
+          python3 scripts/port/test_whats_new.py
+          python3 scripts/port/whats_new.py
+          python3 scripts/port/test_fork_inventory.py
+          python3 scripts/port/fork_inventory.py
           bash scripts/port/test_mission_hints.sh
+          bash scripts/port/test_ending_song.sh
           bash scripts/port/test_wardrobe.sh
           bash scripts/port/test_mission_cheats.sh
           bash scripts/port/test_mission_times.sh
@@ -109,6 +117,8 @@ jobs:
           bash scripts/port/test_posix_dialog.sh
           bash scripts/port/test_web_logo.sh
           python3 scripts/port/test_distribution.py
+          python3 scripts/port/test_worktree_build.py
+          python3 scripts/port/test_pose_lab.py
           python3 scripts/port/test_update_cycle.py
           python3 scripts/port/test_open_assets.py
           python3 scripts/port/test_linux_launcher.py
@@ -143,6 +153,7 @@ jobs:
           bash scripts/port/test_gfx_digest.sh
           bash scripts/port/test_image_inflate.sh
           bash scripts/port/test_startup_stamp.sh
+          bash scripts/port/test_whats_new_game.sh
           bash scripts/port/test_hidpi.sh
           python3 scripts/port/test_lp64_equiv_streams.py
           python3 scripts/port/test_lp64_equiv.py
@@ -735,6 +746,12 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      # The release notes quote WHATS_NEW.md's lines since the release before.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          path: source
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: windows-player-package
@@ -777,6 +794,10 @@ jobs:
           (cd dist && sha256sum -c SHA256SUMS-linux-x86_64.txt)
           cp "$BUNDLE" dist/build-provenance.sigstore.json
           tag="build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"
+          # The newest published release of another commit; a tag ends with its commit.
+          # Without one, or without its commit here, the notes carry the link alone.
+          previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -v -- "-${GITHUB_SHA:0:12}\$" | head -n 1 || true)
+          python3 source/scripts/port/whats_new.py since "${previous##*-}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA" > whats-new.md || printf '%s\n' "## What's new in this build" > whats-new.md
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -813,7 +834,9 @@ jobs:
 
           Windows and Linux crash reporting is ON by default. Turn it off in Port Options > Crash Reporting or set `[diagnostics] crash_reporting=0` in midas.ini. Reports contain technical diagnostics; no minidumps, ROMs or saves are attached. See scripts/port/crash_reporting.md for payload and privacy details.
           '''
-          Path('notes.md').write_text(text)
+          news=Path('whats-new.md').read_text()
+          every=f"{os.environ['GITHUB_SERVER_URL']}/{m['repository']}/blob/{m['commit']}/WHATS_NEW.md"
+          Path('notes.md').write_text(f"{news}\nEvery day's changes: [WHATS_NEW.md]({every})\n\n## Download and install\n\n{text}")
           PY
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest

@@ -1,4 +1,5 @@
-/* ADS Spread and ADS Recoil (FORK-045). gunfire.c keeps the native spread and
+/* ADS Bullet Spread and Visual ADS Kick (FORK-045; first named ADS Spread and
+ * ADS Recoil, which comments elsewhere still use). gunfire.c keeps the native spread and
  * recoil math; these only scale the weapon stats it reads while in ADS. */
 #include <string.h>
 #include <str.h>
@@ -46,7 +47,8 @@ f32 portAdsAccuracyScale(s32 percent, s32 item, f32 blend)
 static f32 adsAccuracyLive(s32 percent, s32 item)
 {
     if (get_is_ramrom_flag() != 0) return 1.0f;
-    return portAdsAccuracyScale(percent, item, portAdsBlend());
+    /* Dual Wield ADS (FORK-108): two guns get half of what one gun does. */
+    return portAdsAccuracyScale(percent, item, portAdsAccuracyBlendFor(portAdsBlend(), portAdsDualBlend()));
 }
 
 f32 portAdsSpreadScale(s32 item) { return adsAccuracyLive(adsSpread, item); }

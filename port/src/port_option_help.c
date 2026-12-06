@@ -15,12 +15,15 @@ struct PortOptHelp { const char *key; const char *text; };
 
 static const struct PortOptHelp sHelp[] = {
     /* GENERAL SETTINGS */
+    { "dual_ads",           "Two guns: ADS turns the view, the red reticle stays centred. Off: the reticle moves." },
     { "knife_ads",          "Butt Centered keeps the stock grip. Tip Centered flips to throw." },
     { "hip_arms",           "Rifles, SMGs and launchers keep their ADS hands and arms at the hip too." },
-    { "ads_spread",         "Bullet spread kept in ADS. 100% is the original. Not shotguns." },
-    { "ads_recoil",         "Gun kick kept in ADS. 100% is the original. Not shotguns." },
-    { "weapon_kick",        "Every shot kicks the gun; Ludicrous 3x, Cartoon 5.5x. Original: after firing." },
-    { "reload_speed",       "Your reloads go 2x to 10x faster; Instant refills with no reload at all." },
+    { "ads_spread",         "How far bullets stray in ADS, as a share of the original. None: dead on. Not shotguns." },
+    { "weapon_kick",        "Shots kick the gun, not your aim. Ludicrous 3x, Cartoon 5.5x. Original: after firing." },
+    { "ads_recoil",         "How much the gun kicks in ADS, as a share of its hip kick. Looks only. Not shotguns." },
+    { "ads_aim_assist",     "Raising the sights turns to a nearby enemy. Stronger levels keep following." },
+    { "show_aim_assist_cone", "Draws ADS Aim Assist's reach: a ring for its cone, green when it would take someone, a dot on them." },
+    { "reload_speed",       "Reloads from 1/8 speed to 10x faster; Instant refills with no reload at all." },
     { "ammo_capacity",      "Carry 2x or 5x the ammo of every gun and explosive, or no limit. Not in demos." },
     { "number_format",      "How ammo counts group digits. System follows your region; over 7,000 reads 7k+." },
     { "fog",                "The level's distance fog. Off clears the haze; the view distance stays the same." },
@@ -76,6 +79,7 @@ static const struct PortOptHelp sHelp[] = {
     { "fast_pause",         "Watch opens and closes at full speed." },
     { "mouse_auto_aim",     "Lets Auto-Aim work with the mouse." },
     { "high_lod",           "Always draws the most detailed models." },
+    { "random_blood",       "Randomize the colour of blood splats when the Paintball Cheat is on" },
     { "setting_help",       "Shows this help box." },
     { "crash_reporting",    "Sends technical crash reports to Sentry. OFF stops uploads." },
     { "font_style",         "Original or Enhanced (community redraw). Our own font is hidden while we fix it." },
@@ -86,6 +90,7 @@ static const struct PortOptHelp sHelp[] = {
     { "texture_pack",       "HD: intermissionfb's pack from HD Textures, and any pack put in Data/TexturePacks." },
     { "close_hd_matches",   "Adds HD art for 17 textures whose colours only roughly match the pack." },
     { "show_debug_pos",     "Shows your room, x/y/z position, heading H and pitch P across the top." },
+    { "skip_intro",         "Goes from the legal screen straight to the file select. A press ends the legal screen early." },
     /* FORK-095 */
     { "mode",               "Automatic installs a newer build at launch. Notify only tells you. Off checks only when asked." },
 
@@ -99,15 +104,20 @@ static const struct PortOptHelp sHelp[] = {
     { "crosshair_color",    "Colour of both crosshairs." },
     { "ammo_on_screen",     "Shows your ammo count." },
     { "mission_timer",      "Shows elapsed mission time." },
+    { "kill_markers",       "The hit that kills shows a red marker and holds it longer. Needs Hit Markers." },
     { "hit_sounds",         "Hits sound as they do up close, at any range. Solo only." },
     { "tracer_strength",    "Bullet tracers wider, longer and glowing. 100% is the original." },
     { "shotgun_tracers",    "Shotguns draw tracers: a thin one per pellet, guards one per shot." },
     { "decorative_pellets", "Enemies really fire one shotgun shot; this adds 4 fake pellets. Needs Shotgun Tracers." },
     { "explosive_rounds",   "A small blast where bullets land. Visual: looks only. Explosive: splash damage, to you too." },
     { "explosive_rounds_guards", "Whose bullets explode with Explosive Rounds on: Everyone, guards too, or just Players." },
-    { "reinforcements",     "More guards: clones when they hear you, and more sent once you are spotted. From the next mission." },
+    { "reinforcements",     "Extra guards: clones, more once spotted; 2x to 10x send more and toughen bosses. Best times per level. From next mission." },
     { "headshots_only",     "Solo: only your head hits hurt guards; explosions still do. Own best times. From the next mission." },
     { "headshots_only_melee", "With Headshots Only on: Allowed lets punches and knife slashes still hurt guards." },
+    { "enemy_boxes",        "Boxes every enemy, even behind walls: green in sight, red hidden. Bottom edge is health." },
+    { "enemy_xray",         "Shows enemies as red ghosts through whatever covers them, in rooms in view." },
+    { "dead_bodies_kept",   "Solo: this many dead guards stay where they fall; the oldest fades. Original keeps none. From the next mission." },
+    { "dead_bodies_shootable", "Kept bodies take your shots: impact sound, puffs and blood, no damage. Off: shots pass through." },
     { "debrief_hit_map",    "Solo debrief maps each bullet hit. Select the hit counts for figures and per-part stats." },
     { "pause_pillars",      "Black side bars ease in while paused." },
     { "hud_wide",           "Wide moves ammo and messages to the screen edges." },
@@ -189,6 +199,7 @@ static const struct PortOptHelp sHelp[] = {
     { "@hd_textures_get",   "Downloads the pack named above from GitHub and uses it, or cancels, or switches." },
     { "@hd_textures_remove", "Deletes the downloaded HD texture files. Asks first." },
     { "@updates_action",    "Checks GitHub now, cancels, or installs the build found and restarts. Saves stay." },
+    { "@whatsnew_open",     "Opens every change, with a link to each one's notes, on GitHub in your web browser." },
 
     /* CLASSIC: what Classic Mode forces while it is on */
     { "classic_res",        "Classic Mode renders 3D at the N64's 240 lines." },
@@ -234,6 +245,7 @@ static const struct PortOptHelp sHelp[] = {
     { "@page_is_enemies",   "Reinforcements and Headshots Only, both also on the mission's difficulty page." },
     { "@page_is_system",    "Build info, updates, fonts, reflections, fog, crash reports and debug position." },
     { "@page_is_updates",   "Whether Iron Sights checks GitHub for new builds, at most twice a day." },
+    { "@page_is_whatsnew",  "What changed in Iron Sights, newest first; changes since your last build lead." },
 #ifdef __EMSCRIPTEN__ /* FORK-082: no HDR Output in the browser, which keeps F11 */
     { "@page_is_graphics",  "Tone mapping and baked lighting. F8 compares; Home/End, PgUp/PgDn tune sliders in play." },
 #else
@@ -246,6 +258,29 @@ static const struct PortOptHelp sHelp[] = {
     { "@page_video",        "Display mode, resolution and picture quality." },
     { "@page_audio",        "Volume and sound options." },
     { "@page_classic",      "Choose which settings Classic Mode overrides." },
+
+    /* RESET SETTINGS (FORK-103). Binds, the window, crash reports, updates and
+     * Controllers are never reset (port_settings_reset.c sResetNever). */
+    { "@page_is_reset",     "Put every setting, or one page's, back to its default. Binds are kept." },
+    { "@reset_page",        "Puts every setting on this page back to its default. Asks first." },
+    { "@reset_all",         "Every setting on every page back to its default. Keeps binds, window, crash reports, updates." },
+    { "@reset_general",     "General Settings back to their defaults, Rare's look and aim options too." },
+    { "@reset_hud",         "The HUD page back to its defaults, Crosshair Colour too." },
+    { "@reset_portopts",    "The Port Options page back to its defaults, Unlock All too." },
+    { "@reset_mpopts",      "Multiplayer Options and its cheats back to their defaults." },
+    { "@reset_ironsights",  "All six Iron Sights pages back to their defaults." },
+    { "@reset_is_aim",      "Aiming and Movement back to its defaults." },
+    { "@reset_is_feedback", "Combat Feedback back to its defaults." },
+    { "@reset_is_enemies",  "Enemies back to its defaults." },
+    { "@reset_is_hud",      "HUD Additions back to its defaults." },
+    { "@reset_is_system",   "System back to its defaults: fonts, reflections, fog, texture pack. Crash reports stay." },
+    { "@reset_is_graphics", "Graphics back to its defaults: the Vibrant Look and Tone Mapping." },
+    { "@reset_video",       "Video back to its defaults, Classic Mode off. The window size stays." },
+    { "@reset_classic",     "Which parts Classic Mode applies, back to all of them." },
+    { "@reset_audio",       "Volumes and sound options back to their defaults." },
+    { "@reset_mousekb",     "Mouse look, sensitivity and P1 Hybrid Input back to their defaults." },
+    { "@reset_pad",         "Deadzones, trigger, stick speed and rumble, and every pad's own rows. Binds stay." },
+    { "@reset_ctlgeneral",  "General Control Options back to their defaults." },
 };
 
 /** The help line for a row's key, or NULL (no box). padN_ keys read as pad1_. */

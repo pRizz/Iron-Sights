@@ -1161,8 +1161,51 @@ because taller framebuffers stretch the game's screens; every browser window is
 non-resizable for SDL. `touch-game-audit.mjs` checks the framebuffer fills
 the stage at start, in portrait and at tablet size.
 
-**Next action:** Run the touch audit on WebKit and a physical iPhone and Android
-phone, including a Home Screen launch, to confirm rotation there.
+**2026-11-29 rotation on a tablet:** Reported by the owner on mobile web: after
+turning the device the canvas no longer filled the screen and stayed smaller.
+Measured on the owner's iPad (iPadOS 27.2.1, Chrome 158) through a LAN preview
+with a diagnostics script: after a turn to landscape Chrome keeps the page laid
+out at its portrait size, 820x1042 in a window 1180 wide with 682 visible, and
+only `outerWidth` and `visualViewport.height` report the truth. A first fix
+that day (stage as the browser's fixed box) rested on a guess that emulation
+could not test, did not help on the iPad and was not pushed. In touch play the
+stage now takes `visualViewport`'s box, and the page widens itself to
+`outerWidth` when the layout is narrower than the window, keeping only as much
+as becomes visible (FORK-025, FORK-028). With that build the iPad gave a
+1180x682 stage and a 2360x1364 framebuffer in landscape and 820x1042 upright
+again, and the owner confirmed it. The corner clearance now also measures again
+when the overlay or canvas box changes. New ROM-free `bun run test:stage` (in
+the Pages workflow) and the extended real-ROM `touch-game-audit.mjs` cover
+turns both ways, turns without events, a browser-bar height change, fullscreen
+and a model of the iPad's state; they pass in Edge on Windows at phone and
+tablet size with `test:touch`, `test:launcher`, `test:room`, `test:startup`,
+the typecheck and 280 unit tests. Not checked: Safari on an iPad or iPhone,
+Android, a Home Screen launch, a phone. The stage fix was published from
+c5d4f5d3 (a94e379f failed the Pages build in the new audit's fullscreen step).
+A follow-up the same day gave the room, the startup screen, modal dialogs, the
+hint and the phone-keyboard button the same visible box, counts the widening
+trial in frames so a game stall cannot end it, and fixed a measuring race in
+the real-ROM audit's new steps. On the iPad the room and the startup screen
+then read 1180x682 in landscape and the owner confirmed they fit; a dialog was
+not opened there. That follow-up was never published: ebaa4f04 failed the
+Pages build in `test:stage` (a 60-frame trial where CI draws under two frames
+a second) and 308b88bd in `test:room` (the touch ROM dialog outside a 390x844
+window). On 2026-11-30 the page was made to step in only where the browser's
+layout is wrong: the box is published only when it differs from the browser's
+own fixed box, and the page is widened only under a layout taller than the
+whole window (1042 against 820 on the iPad). `test:stage` now also requires a
+normally laid-out window to get neither. With that build, in Edge on Windows:
+`test:stage`, `test:room`, `test:launcher`, `test:startup`, `test:touch`, the
+real-ROM audit 5 runs of 5 (3 phone, 2 tablet), the typecheck and 284 unit
+tests pass. The owner deferred an iPad check of this build, so on the device
+it rests on the earlier readings.
+
+**Next action:** After the Pages publication, turn the iPad both ways in play
+and in the room in Chrome (the 2026-11-30 conditions have not run on it) and
+open the ROM dialog in landscape; then turn an iPhone and an Android
+phone both ways in play and in the room, in Safari and from a Home Screen
+launch, and confirm the picture and the room fill the screen with the controls
+in their corners.
 
 **2026-11-15 safe-area text inset:** Reported on an iPhone: with show_fps on, the
 counter was cut off in the top-left corner under the notch/rounded corner. The
@@ -1904,6 +1947,42 @@ accepted desktop preview. Later documentation-only publication refreshes do not
 change the accepted feature behavior.
 
 ## WEB-011 | 2026-10-25 | Touch controls
+
+**A link the game asks for, 2026-12-05:** What's New's Full List on GitHub
+(FORK-117) is the first thing in the game that opens a web page. The game
+calls `Module.onOpenLink` (`port/src/port_whats_new_ui.c`); the page opens
+the tab itself and, when the browser refuses, shows a link in `.link-notice`
+for 30 seconds (`open-link.ts`, `engine.ts`, `player.tsx`). The notice sits
+above the touch controls' surface (z-index 9 over 8), which would otherwise
+take its taps for the game. Verification: 300 unit tests and TypeScript
+pass; the real-ROM `whats-new-link-audit.mjs` passes in headless Edge with a
+mouse (a click opens the tab; a refused tab leaves a working link). Not
+run: the touch layout, a tap or a gamepad, and WebKit, whose rule for a tab
+opened a frame after a tap is the one the owner's tablet follows. Next
+action: try the button on the tablet from a LAN preview.
+
+**Frame pacing and slow-picture notice, 2026-12-05:** The owner reported slow
+play in Chrome on an iPad in landscape while the frame counter read about 50.
+Measured on the device: with Tone Mapping and Baked Lighting on, the
+2360x1364 landscape picture is more than its GPU draws, and the timer-paced
+game went on submitting about 50 frames a second while the page showed 11 to
+20. The game now also waits for a rendering update of the page after each
+submitted frame (`port/web/frame_pace.c`, the pump in `port/src/pcsched.c`),
+so it submits no more than is shown, and touch play with Tone Mapping on is
+told once when that is slow (`slow-picture-notice.ts`, `capture.ts`,
+`player.tsx`). A fixed limit on the touch framebuffer was tried and rejected
+by the owner; no setting was added (FORK-120). Verification: 296 unit tests
+and TypeScript pass; the real-ROM `touch-game-audit.mjs` (Edge, tablet and
+phone sizes) passes with a new step that holds the page to 15 updates a
+second: the game follows at 15.0 with the wait on and stays at 59.8 with it
+off (`MIDAS_FRAME_GATE=0`), free play is 60 either way, and the notice
+appears only with Tone Mapping on; `test:stage` passes. The owner then
+played the final build on the iPad from the LAN preview and said it was good:
+in landscape the page showed 36 to 40 frames a second and the game submitted
+the same, where it had shown 11 to 20. Blocker: none. Not recorded on the
+device: whether the notice appeared, and landscape with Tone Mapping off in
+this build. Next action: after Pages publication, try the published site on
+the iPad once, and a phone when one is at hand.
 
 **Touch Controls Opacity, 2026-11-14:** The owner asked for a setting to fade
 the floating controls: Gameplay > Iron Sights > HUD Additions > Touch Controls

@@ -39,6 +39,7 @@
 #include "port_tracers.h"
 #include "port_explosive_rounds.h"
 #include "port_reinforcements.h"
+#include "port_dead_bodies.h"
 #include "port_headshots_only.h"
 #endif
 
@@ -2208,6 +2209,9 @@ void triggered_on_shot_hit(ChrRecord *self, coord3d *arg1, f32 arg2, s32 req_ani
 
             chrDropItems(self);
             increment_num_kills_display_text_in_MP();
+#ifndef TARGET_N64
+            portHitMapDeath(self, item); /* FORK-048: how this counted kill came about */
+#endif
 
             if (self->chrflags & CHRFLAG_COUNT_DEATH_AS_CIVILIAN)
             {
@@ -2661,7 +2665,7 @@ bool handles_shot_actors(ChrRecord *self, s32 hitpart, coord3d *vector, s32 weap
                 const f32 before = g_CurrentPlayer->bondhealth + g_CurrentPlayer->bondarmour;
                 record_damage_kills(damageToCause * 0.125f, vector->x, vector->z, playerNum, 1);
                 if (isPlayer && before > g_CurrentPlayer->bondhealth + g_CurrentPlayer->bondarmour
-                    && playerNum != get_cur_playernum()) portHudHit(playerNum, hitpart == HIT_HEAD);
+                    && playerNum != get_cur_playernum()) portHudHit(playerNum, hitpart == HIT_HEAD, g_CurrentPlayer->bondhealth <= 0.0f);
             }
 #else
             record_damage_kills(damageToCause * 0.125f, vector->x, vector->z, playerNum, 1);
@@ -2681,7 +2685,7 @@ bool handles_shot_actors(ChrRecord *self, s32 hitpart, coord3d *vector, s32 weap
 
 #ifndef TARGET_N64
             if (isPlayer && self->damage > beforeDamage) {
-                portHudHit(get_cur_playernum(), hitpart == HIT_HEAD);
+                portHudHit(get_cur_playernum(), hitpart == HIT_HEAD, self->damage >= self->maxdamage);
                 portHitSoundConfirmed(myprop);
                 portHitMapDamage(self, beforeDamage);
             }
@@ -2842,6 +2846,9 @@ s32 chrlvExplosionDamage(ChrRecord *self, coord3d *arg1, f32 damage, s32 arg3)
 
         chrDropItems(self);
         increment_num_kills_display_text_in_MP();
+#ifndef TARGET_N64
+        portHitMapBlastDeath(self); /* FORK-048: a blast's kill, or the tank's */
+#endif
 
         if (self->chrflags & CHRFLAG_COUNT_DEATH_AS_CIVILIAN)
         {
@@ -5483,6 +5490,11 @@ void chrlvTickSurrender(ChrRecord *self)
 */
 void chrlvTickDead(ChrRecord *self)
 {
+#ifndef TARGET_N64
+    /* Visual Dead Bodies Kept (FORK-114): the body waits out the fade's time
+     * without fading, then stays */
+    if (portDeadBodiesTickDead(self)) return;
+#endif
     if (self->act_init.padding[0] >= 0)
     {
         self->act_init.padding[0] += g_ClockTimer;
@@ -5541,6 +5553,9 @@ void chrlvIterateGuardSeeShotDie(ChrRecord *self, s32 flag)
     {
         guard = &g_ChrSlots[i];
 
+#ifndef TARGET_N64
+        if (portDeadBodiesSlotKept(i)) continue; /* FORK-114: not one of the four characters told of this */
+#endif
         if (guard->model != NULL)
         {
             guard_prop = guard->prop;
@@ -5642,6 +5657,9 @@ void chrlvTickDie(ChrRecord *self)
             return;
         }
 
+#ifndef TARGET_N64
+        portDeadBodiesDied(self); /* FORK-114: only a body that died may be kept, never a scripted fade */
+#endif
         chrlvActorFadeAway(self);
     }
 
@@ -11369,7 +11387,7 @@ PropRecord *chrSpawnAtChr(ChrRecord *self, s32 bodynum, s32 headnum, s32 chrnum,
     chr = chrFindById(self, chrnum);
 
 #ifndef TARGET_N64
-    /* Reinforcements (FORK-081): Relentless clones a seen guard while it is off screen */
+    /* Reinforcements (FORK-081): above Original, a seen guard clones while it is off screen */
     if (!(chr->chrflags & CHRFLAG_HAS_BEEN_ON_SCREEN) || portReinforcementsSpawnBesideSeen(chr))
 #else
     if (!(chr->chrflags & CHRFLAG_HAS_BEEN_ON_SCREEN))

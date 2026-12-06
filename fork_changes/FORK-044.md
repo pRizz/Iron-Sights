@@ -1,0 +1,63 @@
+# FORK-044 — Iron Sights settings page and placement rule
+
+**Status:** Implemented; part of the Windows build the user play-tested for FORK-043.
+
+Upstream's settings pages held fork settings mixed in with upstream's. Every
+setting this fork adds now lives under **Gameplay > Iron Sights**, in five
+subsections (four until Enemies arrived with FORK-081), in both the Options
+folder and the watch:
+
+| Subsection | Settings |
+| --- | --- |
+| Aiming and Movement | Aim Mode, Dual Wield ADS (FORK-108), Knife ADS, Hip-Fire Arms (FORK-075), ADS Bullet Spread (FORK-045), Visual Weapon Kick (FORK-061), Visual ADS Kick (FORK-045), ADS Aim Assist and Debug Aim Assist Cone (FORK-109), Reload Speed (FORK-071), Leaning and Lean Tilt (FORK-073), Allow Noclip and Noclip View Distance (FORK-072), Sprint, Ludicrous Sprint, Sprint FOV (FORK-006) |
+| Combat Feedback | Hit Markers, Kill Markers (FORK-106), Hit Sounds, Damage Direction, Tracer Strength (FORK-062), Shotgun Tracers and Decorative Pellets (FORK-063) |
+| Enemies | Reinforcements (FORK-081), also on each mission's difficulty page; Headshots Only and Headshots Melee (FORK-083); Enemy Boxes and Enemy X-Ray (FORK-110) |
+| HUD Additions | Always Crosshair Size, Projectile Arc and Arc Impact Crosshair (FORK-069), Sprint Indicator (FORK-006), Weapon Strip, Weapon Strip Style, Health Display, Objective Alerts, Mission Start Hints (desktop) |
+| System | About / Build Info, Fonts (FORK-051, FORK-052), Fog (FORK-074), Crash Reporting (Windows/Linux), Debug Position (FORK-084) |
+
+The watch's Iron Sights page also holds the Suspend Points action, which moved
+there from the watch's Gameplay page. Rows left General Settings, HUD, Port
+Options and Video, so those pages are back to upstream's rows plus upstream-owned
+port settings. Enhanced Fonts then applied immediately, as it already did on the
+watch, rather than waiting for the Video sheet's Apply Changes (the setting was
+removed with FORK-021). Crash Reporting
+is new on the watch. midas.ini keys, sections and defaults are unchanged.
+Fork changes to upstream settings, such as Mission Timer's cheat targets,
+stay on upstream's pages.
+
+The folder uses its existing page-link rows (`SHROW_GOSHEET`): new sheet kinds
+appended after Classic, titles, help lines and a `GE_MENU=zironsights` /
+`zaim` / `zfeedback` / `zhud` / `zsystem` harness (`i` was already the mission
+grid). The watch adds five pages before `PORTWATCH_CONTROLLER`, which moves the
+Control tab's `GE_WATCHPAGE` numbers up by five; Game Options pages keep theirs.
+The HUD, sight and browser crosshair-size audits now open the new pages (as
+did the HD texture audit until FORK-033 was removed); the watch sight audit
+uses `GE_WATCHPAGE=3,12,0,0`.
+
+AGENTS.md now requires new fork settings to go on these pages. The ROM-free
+[placement check](../scripts/port/settings_placement.py) treats every option key
+missing from [the baseline key list](../scripts/port/settings_upstream_keys.txt)
+(generated from `9062f9f`, the 1.0.2b baseline) as a fork setting. It fails when
+a fork setting is missing from either menu's Iron Sights pages or appears on an
+upstream page, or when an upstream setting appears on an Iron Sights page.
+Documented ini-only or single-menu exceptions live in the script. The
+pre-commit hook runs it before gallery verification, and the Windows workflow's
+ROM-free test step runs it and its tests.
+
+Since 2026-11-29 one fork row sits on upstream's pages by the owner's
+decision: Reset This Page at the end of every settings page (FORK-103). It is
+an action, not a setting, so this check does not see it; FORK-103's own check
+keeps its sections in step with the pages.
+
+**Sources:** [folder sheets](../src/game/front.c),
+[watch pages](../port/src/port_watchpages.c) and [enum](../port/include/port_watchpages.h),
+[help](../port/src/port_option_help.c), [AGENTS.md](../AGENTS.md),
+[standards overrides](../standards-overrides.md), [hook](../.githooks/pre-commit),
+[audits](../scripts/port/audit_sights.ps1), [HUD audit](../scripts/port/audit_hud.ps1),
+[browser audit](../web/tools/crosshair-size-audit.mjs), [README](../README.md),
+[settings reference](../tools/midas_ini_help.txt) and the feature guides that name
+menu paths.
+**Checks:** [placement tests](../scripts/port/test_settings_placement.py) cover
+option parsing, a clean layout, a setting missing from one menu, a fork setting
+on an upstream page, an upstream setting on an Iron Sights page, and the
+repository itself; the committed pre-change layout produced 55 errors.

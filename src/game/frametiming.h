@@ -43,6 +43,7 @@ void portTickSetHz(s32 hz);     /* midas.ini [display] tickhz; GE_TICKHZ still w
 void portTickSetHwPace(s32 on); /* tickhz=hw: the console's frame pacing on the 60 Hz sim (frametiming.c) */
 s32 portTickHwPace(void);       /* 1 = hold frames for the modelled N64 fields (not during demos / recording) */
 s32 portHwPaceFields(void);     /* the fields the last frame would have cost the console, 1..6 */
+s32 portHwLoadWanted(void);     /* 1 = something reads the renderer's fill estimate: tickhz=hw, GE_HWDBG, GE_HWCAL */
 s32 portFastTickFixOn(void);    /* port collision fixes: tick under two fields, no demo, no Hardware pacing */
 /* Sub-field smoothing (see frametiming.c "Sub-field SMOOTHING"):
  * portAnimTicks() = fractional anim ticks this tick (== g_ClockTimer when the

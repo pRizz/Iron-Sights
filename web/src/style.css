@@ -243,6 +243,14 @@ dialog {
     border-radius: 12px;
     padding: 30px;
 }
+/* A modal centres in what is visible; without a published box this is the
+   browser's own inset of 0 (room.css). */
+.experience dialog:modal {
+    inset: var(--touch-view-top, 0px)
+        calc(100% - var(--touch-view-left, 0px) - var(--touch-view-width, 100%))
+        calc(100% - var(--touch-view-top, 0px) - var(--touch-view-height, 100%))
+        var(--touch-view-left, 0px);
+}
 dialog::backdrop {
     background: #080d08bd;
     backdrop-filter: blur(4px);

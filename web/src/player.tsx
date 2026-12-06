@@ -174,11 +174,41 @@ export function Player(props: PlayerProps) {
                     tabIndex={started() ? 0 : -1}
                     aria-label="Iron Sights game canvas"
                 />
-                <Show when={capture.hitchNotice()}>
-                    <p class="hitch-notice" role="status">
-                        Performance hitch detected. If this keeps happening, closing extra browser
-                        tabs or apps may help.
-                    </p>
+                <div class="play-notices">
+                    <Show when={capture.hitchNotice()}>
+                        <p class="hitch-notice" role="status">
+                            Performance hitch detected. If this keeps happening, closing extra
+                            browser tabs or apps may help.
+                        </p>
+                    </Show>
+                    <Show when={capture.slowPictureNotice()}>
+                        <p class="hitch-notice" role="status">
+                            The picture is updating slowly on this device. Turning Tone Mapping off
+                            may help: Gameplay &gt; Iron Sights &gt; Graphics.
+                        </p>
+                    </Show>
+                </div>
+                <Show when={engine.maybeOfferedLink()}>
+                    {(link) => (
+                        <p class="link-notice" role="status">
+                            Your browser did not open a new tab.{' '}
+                            <a
+                                href={link()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => engine.dismissOfferedLink()}
+                            >
+                                Open the page on GitHub
+                            </a>
+                            <button
+                                type="button"
+                                aria-label="Dismiss"
+                                onClick={() => engine.dismissOfferedLink()}
+                            >
+                                <span aria-hidden="true">×</span>
+                            </button>
+                        </p>
+                    )}
                 </Show>
                 <Show when={started() && props.touch.enabled()}>
                     <TouchControls

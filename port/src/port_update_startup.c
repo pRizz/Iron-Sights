@@ -23,6 +23,7 @@
 #include "port_update.h"
 #include "port_update_app.h"
 #include "port_update_files.h"
+#include "port_whats_new.h"   /* FORK-117 */
 
 extern const char *portRootPath(const char *name);
 
@@ -272,5 +273,6 @@ void portUpdateLegalScreen(void)
     env = portUpdateAppEnv();
     if (env != NULL && (build = portUpdateConfirm(env)) != 0) {
         portUpdateAppNote("build %ld reached the legal screen; the previous build's files are removed", build);
+        portWhatsNewAfterUpdate();   /* FORK-117: the first start of an installed update */
     }
 }

@@ -33,6 +33,7 @@
 #include <stdio.h> /* GE_INTRODBG diag in chrRenderProp */
 #include "port_hitmap.h"
 #include "port_reinforcements.h"
+#include "port_dead_bodies.h"
 extern void sysFatalError(const char *format, ...);
 #endif
 #include "propobj.h"
@@ -1872,6 +1873,7 @@ void chrpropCleanupForRemoval(PropRecord *prop)
 
 #ifndef TARGET_N64
     portReinforcementsChrFreed(chr); /* Reinforcements (FORK-081) */
+    portDeadBodiesChrFreed(chr);     /* Visual Dead Bodies Kept (FORK-114) */
 #endif
     chr->model = NULL;
     chr->chrnum = -1;
@@ -2436,6 +2438,25 @@ s32 chrTick(PropRecord *prop)
     tickamount = portAnimTicks();
 #else
     tickamount = g_ClockTimer;
+#endif
+
+#ifndef TARGET_N64
+    { /* Visual Dead Bodies Kept (FORK-114): a kept body has no action, AI or
+       * animation left to tick. It is only tested for view and drawn as it
+       * lies; a released one fades here and is freed. */
+        const s32 kept = portDeadBodiesTick(prop, &headSwitchVisible);
+
+        if (kept == 2)
+        {
+            chrpropCleanupForRemoval(prop);
+            return TICKOP_FREE;
+        }
+
+        if (kept == 1)
+        {
+            goto after_position_update;
+        }
+    }
 #endif
 
     if ((!(chr->chrflags & CHRFLAG_HIDDEN)) || (chr->chrflags & CHRFLAG_00040000))
@@ -3154,6 +3175,12 @@ Gfx *chrRenderProp(PropRecord *prop, Gfx *gdl, s32 withalpha)
             }
 
             g_playerPerm->time_other_players_on_screen += 1;
+#ifndef TARGET_N64
+            { /* FORK-110: Enemy X-Ray draws this figure again after the rooms (port_wallhack_xray.c) */
+                extern void portWallhackXrayNote(PropRecord *prop, const ModelRenderData *data, ModelHitEntry *list);
+                portWallhackXrayNote(prop, &mrData, chr->field_20);
+            }
+#endif
             drawjointlist(&mrData, chr->field_20);
 
             gdl = mrData.gdl;
@@ -3484,6 +3511,271 @@ after_opcode:
 #endif
 }
 
+// port: random blood colours. 95% of this is a copy of chrCreateBloodStain
+#ifndef TARGET_N64
+void chrCreateBloodStainRandom(Model *model, s32 arg1, ModelNode *root, struct coord3d *pos)
+{
+    s32 sp_pos[3];
+    s32 unused_stack_pad[1];
+    s32 bestdist;
+    ModelNode *bestnode;
+    s32 bestindex;
+    ModelNode *node;
+    s32 opcode;
+    ModelRoData_DisplayList_CollisionRecord *rodata;
+    ModelRoData_DisplayList_CollisionRecord *relatedrodata;
+    ModelRwData_DisplayList_CollisionRecord *relatedrwdata;
+    ModelNode *relatednode;
+    ModelNode *rwdata;
+    Vertex *vtx;
+    Vertex *newvertices;
+    s32 i;
+    s32 n;
+    s32 paintval;
+    s32 relatedindex;
+    
+    s32 redval = 0;
+    s32 greenval = 0;
+    s32 blueval = 0;
+    extern s32 portRandomBlood(void);
+    if (portRandomBlood()){
+
+        i = (randomGetNext() & 0xff);
+        if (i <= 31){
+            /*clamp the colour values so they aren't too dark or too bright*/
+            i = (randomGetNext() & 0xbf);
+            i = (i < 50) ? 50 : i;
+            redval = i;
+            greenval = i;
+            blueval = i;
+        }else
+        {
+            i = (randomGetNext() & 0xff);
+            i = (i < 50) ? 50 : i;
+            redval = i;
+            i = (randomGetNext() & 0xff);
+            i = (i < 50) ? 50 : i;
+            blueval = i;
+            i = (randomGetNext() & 0xff);
+            i = (i < 50) ? 50 : i;
+            greenval = i;
+        }
+    }
+
+    sp_pos[0] = pos->x;
+    sp_pos[1] = pos->y;
+    sp_pos[2] = pos->z;
+
+    bestnode = NULL;
+    bestindex = 0;
+    bestdist = 0x7fffffff;
+    node = root;
+
+    while (node != NULL)
+    {
+        opcode = node->Opcode & 0xff;
+
+        if (opcode == MODELNODE_OPCODE_LOD)
+        {
+            goto apply_distance;
+        }
+
+        if (opcode == MODELNODE_OPCODE_SWITCH)
+        {
+            goto apply_toggle;
+        }
+
+        if (opcode == MODELNODE_OPCODE_HEAD)
+        {
+            goto apply_head;
+        }
+
+        if (opcode != MODELNODE_OPCODE_DLCOLLISION)
+        {
+            goto after_opcode;
+        }
+
+        rodata = &node->Data->DisplayListCollisions;
+        n = 0;
+
+        if (rodata->numCollisionVertices > 0)
+        {
+            vtx = rodata->CollisionVertices;
+
+            do
+            {
+                s32 dx;
+                s32 dy;
+                s32 dz;
+                s32 dist;
+
+                dx = sp_pos[0] - vtx->coord.x;
+                dy = sp_pos[1] - vtx->coord.y;
+                dz = sp_pos[2] - vtx->coord.z;
+                dist = ((((u32) dx) * ((u32) dx)) + (((u32) dy) * ((u32) dy))) + (((u32) dz) * ((u32) dz));
+
+                if (dist < bestdist)
+                {
+                    bestdist = dist;
+                    bestnode = node;
+                    bestindex = n;
+                }
+
+                n++;
+                vtx++;
+            }
+            while (n < rodata->numCollisionVertices);
+        }
+
+        goto after_opcode;
+
+apply_distance:
+        modelApplyDistanceRelations(model, node);
+        goto after_opcode;
+
+apply_toggle:
+        modelApplyToggleRelations(model, node);
+        goto after_opcode;
+
+apply_head:
+        modelApplyHeadRelations(model, node);
+
+after_opcode:
+        if ((node->Child != NULL) && ((node == root) || ((opcode != MODELNODE_OPCODE_BBOX) && (opcode != MODELNODE_OPCODE_OP17))))
+        {
+            node = node->Child;
+        }
+        else
+        {
+            while (node != NULL)
+            {
+                if (node == root)
+                {
+                    node = NULL;
+                    break;
+                }
+
+                if (node->Next != NULL)
+                {
+                    node = node->Next;
+                    break;
+                }
+
+                node = node->Parent;
+            }
+        }
+    }
+
+    if (bestnode == NULL)
+    {
+        return;
+    }
+
+    node = (ModelNode *) bestnode->Data;
+    rwdata = (ModelNode *) modelGetNodeRwData(model, bestnode);
+    relatedrodata = NULL;
+    relatedrwdata = NULL;
+    relatedindex = 0;
+    paintval = (randomGetNext() % 50) + 20;
+
+    if (arg1 == 8)
+    {
+        paintval += 100;
+    }
+
+    if (arg1 == 0x0f)
+    {
+        paintval += 50;
+    }
+
+    /* fork (FORK-118): the link is read as chrCreateBloodStain reads it, since a 64-bit Vertex holds an offset, not a pointer */
+    relatednode = (ModelNode *) VERTEX_COLLISION_NODE(((ModelRoData_DisplayList_CollisionRecord *) node)->BaseAddr, ((ModelRoData_DisplayList_CollisionRecord *) node)->CollisionVertices[bestindex]);
+
+    if (VERTEX_COLLISION_NODE(((ModelRoData_DisplayList_CollisionRecord *) node)->BaseAddr, ((ModelRoData_DisplayList_CollisionRecord *) node)->CollisionVertices[bestindex]) != NULL)
+    {
+        relatedrodata = &relatednode->Data->DisplayListCollisions;
+        relatedrwdata = (ModelRwData_DisplayList_CollisionRecord *) modelGetNodeRwData(model, relatednode);
+        relatedindex = ((ModelRoData_DisplayList_CollisionRecord *) node)->CollisionVertices[bestindex].CollisionRelatedIndex;
+    }
+
+    if (((ModelRwData_DisplayList_CollisionRecord *) rwdata)->Vertices == ((ModelRoData_DisplayList_CollisionRecord *) node)->Vertices)
+    {
+        newvertices = (Vertex *) vtxstore_allocate(((ModelRoData_DisplayList_CollisionRecord *) node)->numVertices, 0xcccc, 0, 0);
+
+        if (newvertices != NULL)
+        {
+            s32 j;
+
+            ((ModelRwData_DisplayList_CollisionRecord *) rwdata)->Vertices = newvertices;
+
+            for (j = 0; j < ((ModelRoData_DisplayList_CollisionRecord *) node)->numVertices; j++)
+            {
+                newvertices[j] = ((ModelRoData_DisplayList_CollisionRecord *) node)->Vertices[j];
+            }
+        }
+    }
+
+    if ((relatedrwdata != NULL) && (relatedrwdata->Vertices == relatedrodata->Vertices))
+    {
+        newvertices = (Vertex *) vtxstore_allocate(relatedrodata->numVertices, 0xcccc, 0, 0);
+
+        if (newvertices != NULL)
+        {
+            s32 j;
+
+            relatedrwdata->Vertices = newvertices;
+
+            for (j = 0; j < relatedrodata->numVertices; j++)
+            {
+                newvertices[j] = relatedrodata->Vertices[j];
+            }
+        }
+    }
+
+    if (((ModelRwData_DisplayList_CollisionRecord *) rwdata)->Vertices != ((ModelRoData_DisplayList_CollisionRecord *) node)->Vertices)
+    {
+        s32 index;
+
+        index = ((ModelRoData_DisplayList_CollisionRecord *) node)->CollisionVertices[bestindex].index;
+
+        while (index >= 0)
+        {
+            ((ModelRwData_DisplayList_CollisionRecord *) rwdata)->Vertices[index].a = paintval;
+            if (portRandomBlood()){ /*randomly color the blood*/
+                ((ModelRwData_DisplayList_CollisionRecord *) rwdata)->Vertices[index].r += redval;
+                ((ModelRwData_DisplayList_CollisionRecord *) rwdata)->Vertices[index].g += greenval;
+                ((ModelRwData_DisplayList_CollisionRecord *) rwdata)->Vertices[index].b += blueval;
+            }
+            index = ((ModelRoData_DisplayList_CollisionRecord *) node)->PointUsage[index];
+        }
+    }
+
+    if ((relatedrwdata != NULL) && (relatedrwdata->Vertices != relatedrodata->Vertices))
+    {
+        s32 index;
+
+        index = relatedrodata->CollisionVertices[relatedindex].index;
+
+        while (index >= 0)
+        {
+            relatedrwdata->Vertices[index].a = paintval;
+            if (portRandomBlood()){ /*randomly color the blood*/
+                relatedrwdata->Vertices[index].r = redval;
+                relatedrwdata->Vertices[index].g = greenval;
+                relatedrwdata->Vertices[index].b = blueval;
+            }
+            index = relatedrodata->PointUsage[index];
+        }
+    }
+#ifndef TARGET_N64
+    { /* port: the per-instance vertices were edited in place - any GPU-retained part on them is stale (roc_hooks.c) */
+        extern void portPartCacheVerticesFreed(const void *vtx);
+        portPartCacheVerticesFreed(((ModelRwData_DisplayList_CollisionRecord *) rwdata)->Vertices);
+        if (relatedrwdata != NULL) portPartCacheVerticesFreed(relatedrwdata->Vertices);
+    }
+#endif
+}
+#endif
 
 /**
  *
@@ -3533,7 +3825,12 @@ void chrTestHit(PropRecord *prop, ShotData *shotdata)
 
     chr = prop->chr;
 
+#ifndef TARGET_N64
+    /* Dead Bodies Shootable (FORK-114): a kept body takes the shot */
+    if (chr->actiontype == ACT_DEAD && !portDeadBodiesTakesShot(chr, shotdata))
+#else
     if (chr->actiontype == ACT_DEAD)
+#endif
     {
         return;
     }
@@ -3624,7 +3921,12 @@ void chrTestHit(PropRecord *prop, ShotData *shotdata)
 
         if (dist < shotdata->maxdist)
         {
+#ifndef TARGET_N64
+            /* FORK-114: a kept body (the only ACT_DEAD one to get here) is marked but does not stop the bullet */
+            chrpropAddBulletHit(shotdata, prop, dist, hitpart, hitnode, &hitthing, mtxindex, dlnode, hitmodel, portDeadBodiesShotStops(chr), FALSE);
+#else
             chrpropAddBulletHit(shotdata, prop, dist, hitpart, hitnode, &hitthing, mtxindex, dlnode, hitmodel, TRUE, FALSE);
+#endif
         }
     }
 
@@ -3860,8 +4162,16 @@ void chrHandleBulletHit(struct ShotData *shot, struct BulletHit *bhit)
     matrix_4x4_set_inverse_rotation_and_translation(mtx, &invmtx);
     mtx4TransformVecInPlace(&invmtx, &jointpos);
 
-    // Create a blood stain at the impact point.
-    chrCreateBloodStain(bhit->model, bhit->hitpart, bhit->node, &jointpos);
+    // Add paintball check for random blood colours
+    if (!cheatIsActive(CHEAT_PAINTBALL))
+    {
+        // Create a blood stain at the impact point.
+        chrCreateBloodStain(bhit->model, bhit->hitpart, bhit->node, &jointpos);
+    }
+    else{
+        chrCreateBloodStainRandom(bhit->model, bhit->hitpart, bhit->node, &jointpos);
+    }
+
 }
 
 
@@ -3973,6 +4283,13 @@ void chrCheckGuardsHeardSound(f32 noise)
 ChrRecord* chrFindByLiteralId(s32 index)
 {
     s32 i;
+
+#ifndef TARGET_N64
+    if (portDeadBodiesStageCount() > 0)
+    {
+        return portDeadBodiesFindLiteral(index); /* FORK-114: the same search, passing over kept bodies */
+    }
+#endif
 
     for (i=0; i<g_NumChrSlots; i++)
     {

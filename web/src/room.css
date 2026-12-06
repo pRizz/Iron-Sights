@@ -33,11 +33,14 @@
     border: 0;
     border-radius: 0;
 }
+/* The stage is the browser's own fixed box over the window, with no viewport
+   unit: layout follows a resize and fullscreen by itself and presentation.ts
+   follows the box. Touch play narrows it to what is visible (touch.css). */
 .experience:not(.controls-open) .game-stage {
     position: fixed;
     inset: 0;
-    width: 100%;
-    height: 100dvh;
+    width: auto;
+    height: auto;
     aspect-ratio: auto;
 }
 .controls-open {
@@ -51,9 +54,15 @@
     z-index: 30;
     background: #242a21ed;
 }
+/* Screens over the whole window take the visible box that touch play
+   publishes (touch-viewport.ts). Without one, each fallback below is the
+   browser's own fixed box, as before. */
 .room-layer {
     position: fixed;
-    inset: 0;
+    left: var(--touch-view-left, 0px);
+    top: var(--touch-view-top, 0px);
+    width: var(--touch-view-width, 100%);
+    height: var(--touch-view-height, 100%);
     z-index: 10;
     background: #080a0e;
 }
@@ -133,7 +142,7 @@
 }
 .rom-dialog {
     width: min(480px, calc(100vw - 36px));
-    max-height: calc(100dvh - 32px);
+    max-height: calc(var(--touch-view-height, 100dvh) - 32px);
     overflow: auto;
     padding: 32px;
     color: var(--mission-text);
@@ -211,12 +220,12 @@
 }
 .experience-hint {
     position: fixed;
-    bottom: 22px;
-    left: 50%;
+    bottom: calc(100% - var(--touch-view-top, 0px) - var(--touch-view-height, 100%) + 22px);
+    left: calc(var(--touch-view-left, 0px) + var(--touch-view-width, 100%) / 2);
     transform: translateX(-50%);
     z-index: 40;
     padding: 13px 20px;
-    max-width: calc(100vw - 32px);
+    max-width: calc(var(--touch-view-width, 100vw) - 32px);
     background: #121915eb;
     border: 1px solid #657052;
     border-radius: 8px;
@@ -226,6 +235,6 @@
     pointer-events: none;
 }
 .experience-hint.touch-message {
-    top: calc(env(safe-area-inset-top, 0px) + 8px);
+    top: calc(var(--touch-view-top, 0px) + env(safe-area-inset-top, 0px) + 8px);
     bottom: auto;
 }

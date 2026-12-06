@@ -173,6 +173,10 @@ struct GfxRenderingAPI {
      * the bound target in place - see GfxGradeParams. NULL on backends
      * without it. */
     void (*grade)(const struct GfxGradeParams* p);
+    /* FORK-082, Glow (gfx_grade.inl): record the bound target's 32x32 averages
+     * as they are now, before the first-person guns, for the next grade's
+     * bright pass. NULL on backends without it. */
+    void (*grade_surround)(void);
 };
 
 #endif

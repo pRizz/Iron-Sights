@@ -700,6 +700,18 @@ endif()
 
 # By default the exe carries none of Rare's data and exits without the user's ROM.
 # -DGE_ROMDATA_FALLBACK=ON keeps compiled-in copies as a no-ROM fallback (see docs/port/romdata.md).
+# FORK-113: Pose Lab, a development build for placing the first-person gun,
+# hands and arms: the game's pose lookups take the figures an on-screen panel
+# (Dear ImGui, tools/pose_lab) is trying, and the panel exports them. It
+# builds into its own tree (scripts/port/pose_lab.py, scripts/port/pose_lab.md).
+# Never a shipped build: package_linux.py and package_windows.py refuse it.
+option(GE_POSE_LAB "FORK-113 Pose Lab: try gun, hand and ADS pose figures in a running game. Never a shipped build" OFF)
+if(GE_POSE_LAB)
+    if(NOT GE_VIDEO OR EMSCRIPTEN OR GE_XBOX)
+        message(FATAL_ERROR "GE_POSE_LAB=ON needs a native GE_VIDEO=ON build")
+    endif()
+    add_compile_definitions(GE_POSE_LAB=1)
+endif()
 option(GE_ROMDATA_FALLBACK "Keep compiled-in copies of the ROM-served asset classes (GE_ROMDATA=0 / missing-ROM fallback)" OFF)
 if(GE_ROMDATA_FALLBACK)
     set_source_files_properties(port/src/segments.c port/src/ramrom_data.c port/src/romdata.c port/src/animdata.c
@@ -758,6 +770,10 @@ if(GE_VIDEO)
         endif()
     endif()
     list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_hdr_dxgi>)
+    if(GE_POSE_LAB)
+        include(tools/pose_lab/pose_lab.cmake) # FORK-113
+        midas_pose_lab(FAST3D_SRC)
+    endif()
     if(NOT EMSCRIPTEN AND NOT GE_XBOX)
         # FORK-053: player-installed HD texture packs (native only). Like the
         # font sources, it builds without the game's include directories.
@@ -949,6 +965,7 @@ add_custom_target(ge_buildinfo
             -DARCH=${GE_BUILD_ARCHITECTURE}
             -P ${CMAKE_SOURCE_DIR}/scripts/port/buildinfo.cmake
     BYPRODUCTS ${CMAKE_BINARY_DIR}/generated/port_buildinfo.h
+               ${CMAKE_BINARY_DIR}/generated/port_whats_new_data.h
     COMMENT "build stamp"
     VERBATIM)
 add_dependencies(ge ge_buildinfo)

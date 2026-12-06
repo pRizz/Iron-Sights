@@ -74,6 +74,36 @@ typedef struct PortHitMapGunTally {
     s32 pullScored; /* that shot has already hit something */
 } PortHitMapGunTally;
 
+/* How a kill in the debrief's Kill total came about. The closer look's
+ * FIGURES view lists every kind but the first, which the kill shot dots show. */
+enum {
+    PORT_HITMAP_DEATH_SHOT,      /* the player's gun */
+    PORT_HITMAP_DEATH_EXPLOSION, /* any blast, and a rocket's direct hit */
+    PORT_HITMAP_DEATH_MELEE,     /* the player's fists or knife slash */
+    PORT_HITMAP_DEATH_THROWN,    /* the player's thrown knife */
+    PORT_HITMAP_DEATH_RUNOVER,   /* under the tank the player drives */
+    PORT_HITMAP_DEATH_OTHERS,    /* not the player's hit: a guard's shot, a script */
+    PORT_HITMAP_DEATH_KINDS
+};
+
+/* The characters the player's hits have taken past their health and that
+ * have not been counted as kills yet (the death can start a few ticks later,
+ * after a hit reaction). The oldest is forgotten when it is full. */
+#define PORT_HITMAP_LETHAL_MAX 16
+typedef struct PortHitMapLethal {
+    const void *chrs[PORT_HITMAP_LETHAL_MAX];
+    s32 next;
+} PortHitMapLethal;
+
+/* Where the FIGURES view's legend and the lines under it go, in native page
+ * rows: the three dot entries, the shading key, then the tally's first line
+ * and the step between its lines. */
+typedef struct PortHitMapLegendRows {
+    s32 dot[3];
+    s32 heat;
+    s32 tally, pitch;
+} PortHitMapLegendRows;
+
 /* A body part's hit box, drawn as the ellipse inscribed in it. GE's unanimated
  * skeleton spreads every limb out sideways along its bone's local x, so
  * portHitMapPose swings the leg chains down about the hips and the arms into
@@ -131,6 +161,17 @@ s32 portHitMapGunAccuracy(const PortHitMapGunCounts *counts);
 /* The guns that fired or hit, most hits first, then most shots, then item
  * order. Returns how many were written (at most max). */
 s32 portHitMapGunList(const PortHitMapGunTally *tally, s32 *guns, s32 max);
+/* The kind of a death by a hit with an ITEM_IDS item, the player's or not. */
+s32 portHitMapDeathKind(s32 item, s32 byPlayer);
+/* The kind of a death chrlvExplosionDamage dealt: a blast's, or, outside
+ * one, the tank's when the player is driving it. */
+s32 portHitMapBlastKind(s32 inBlast, s32 inTank);
+void portHitMapLethalNote(PortHitMapLethal *lethal, const void *chr);
+/* TRUE when the character was noted; it is forgotten either way. */
+s32 portHitMapLethalTake(PortHitMapLethal *lethal, const void *chr);
+/* The legend's rows for a tally of this many lines: the roomy layout while
+ * they fit above the page's foot, else everything closer together. */
+PortHitMapLegendRows portHitMapLegendRows(s32 lines);
 void portHitMapPose(PortHitMapFigure *figure);
 /* Fit a posed figure in a screen rectangle; back views mirror it. */
 PortHitMapView portHitMapLayout(const PortHitMapFigure *figure, s32 back,
@@ -149,6 +190,16 @@ void portHitMapDamage(struct ChrRecord *chr, f32 before);
 /* inc_curplayer_hitcount_with_weapon (gunfire.c): a counter the debrief keeps, by gun. */
 void portHitMapShotRegister(s32 gun, s32 shotRegister);
 const PortHitMapGunTally *portHitMapGuns(void);
+/* triggered_on_shot_hit (chraction.c): a hit's death, as Kill total counts it. */
+void portHitMapDeath(struct ChrRecord *chr, s32 item);
+/* chrlvExplosionDamage (chraction.c): its death, as Kill total counts it. */
+void portHitMapBlastDeath(struct ChrRecord *chr);
+/* explosion.c, around its chrlvExplosionDamage call: a blast is dealing damage. */
+void portHitMapBlast(s32 on);
+/* This mission's deaths of a PORT_HITMAP_DEATH_* kind. */
+s32 portHitMapDeaths(s32 kind);
+/* Test harness only (GE_HITMAP_PROBE odd=): count n more deaths of a kind. */
+void portHitMapDeathsAdd(s32 kind, s32 n);
 s32 portHitMapCount(void);
 /* Test harness only (GE_HITMAP_PROBE cap=<n>): record at most limit hits. */
 void portHitMapLimitSet(s32 limit);

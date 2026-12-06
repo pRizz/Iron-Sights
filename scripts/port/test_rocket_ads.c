@@ -116,7 +116,7 @@ static void testRocketAds(void)
         assert(!portAdsActive());
         g_PlayerIsInTank = 0;
         g_CurrentPlayer->hand_item[GUNLEFT] = ITEM_ROCKETLAUNCH;
-        assert(!portAdsActive());
+        assert(portAdsDualActive() && portAdsBlend() == 0.0f); /* two launchers: no shoulder pose (FORK-108) */
         g_CurrentPlayer->hand_item[GUNLEFT] = ITEM_UNARMED;
         g_CurrentPlayer->hands[GUNRIGHT].weapon_action_state = GUN_ANIM_STATE_RELOAD_LOWER;
         assert(!portAdsActive());

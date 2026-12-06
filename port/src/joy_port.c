@@ -83,6 +83,8 @@
 #include "port_hit_sound.h"
 #include "port_hitmap.h"
 #include "port_ads_accuracy.h"
+#include "port_ads_aim_assist.h"
+#include "port_wallhack.h"
 #include "port_gun_kick.h"
 #include "port_tracers.h"
 #include "port_reload_speed.h"
@@ -92,13 +94,16 @@
 #include "port_lean.h"
 #include "port_fog.h"
 #include "port_debug_pos.h" /* FORK-084 */
+#include "port_skip_intro.h" /* FORK-121 */
 #include "port_graphics.h" /* FORK-082 */
 #include "port_explosive_rounds.h"
 #include "port_reinforcements.h"
 #include "port_headshots_only.h"
+#include "port_dead_bodies.h"
 #include "port_projectile_arc.h"
 #include "port_sprint_toggle.h"
 #include "port_sprint_feedback.h"
+#include "port_pose_lab.h" /* FORK-113: no effect outside a lab build */
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
 extern s32 portWebTouchOptionGet(const char *key, s32 *out); /* port/web/touch.c, FORK-079 */
 extern s32 portWebTouchOptionSet(const char *key, s32 value);
@@ -283,6 +288,7 @@ static s32 sDetonateUseReload = 1;
  * bondviewProcessInput reports shoot each tick (portJoyPortShootChord). */
 static s32 sShootNextPrev = 1;
 static s32 sAimMode = 1; /* [display] aim_mode: 1 = ADS, 0 = red reticle */
+static s32 sDualAds = PORT_DUAL_ADS_DEFAULT; /* [display] dual_ads (FORK-108): ADS with a gun in each hand */
 static s32 sSprint = 1;  /* [display] sprint: the Walk bind sprints instead */
 static s32 sLudicrousSprint = 0; /* [display] ludicrous_sprint: sprint at 5x, not 1.5x */
 static s32 sShootPrev[4];   /* shoot was down last tick */
@@ -394,6 +400,8 @@ s32 portJoyPortSetOption(const char *key, const char *value)
     if (portHitSoundOptionSet(key, atoi(value))) return 1;
     if (portHitMapOptionSet(key, atoi(value))) return 1;
     if (portAdsAccuracyOptionSet(key, atoi(value))) return 1;
+    if (portAimAssistOptionSet(key, atoi(value))) return 1; /* FORK-109 */
+    if (portWallhackOptionSet(key, atoi(value))) return 1; /* FORK-110 */
     if (portGunKickOptionSet(key, atoi(value))) return 1;
     if (portTracerOptionSet(key, atoi(value))) return 1;
     if (portReloadSpeedOptionSet(key, atoi(value))) return 1;
@@ -403,10 +411,12 @@ s32 portJoyPortSetOption(const char *key, const char *value)
     if (portLeanOptionSet(key, atoi(value))) return 1;
     if (portFogOptionSet(key, atoi(value))) return 1;
     if (portDebugPosOptionSet(key, atoi(value))) return 1; /* FORK-084 */
+    if (portSkipIntroOptionSet(key, atoi(value))) return 1; /* FORK-121 */
     if (portGraphicsOptionSet(key, atoi(value))) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionSet(key, atoi(value))) return 1;
     if (portReinforcementsOptionSet(key, atoi(value))) return 1;
     if (portHeadshotsOnlyOptionSet(key, atoi(value))) return 1;
+    if (portDeadBodiesOptionSet(key, atoi(value))) return 1;
     if (portProjectileArcOptionSet(key, atoi(value))) return 1;
     if (portSprintFeedbackOptionSet(key, atoi(value))) return 1;
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
@@ -422,6 +432,10 @@ s32 portJoyPortSetOption(const char *key, const char *value)
     }
     if (strcmp(key, "aim_mode") == 0) {
         sAimMode = atoi(value) != 0;
+        return 1;
+    }
+    if (strcmp(key, "dual_ads") == 0) {
+        sDualAds = atoi(value) != 0;
         return 1;
     }
     if (strcmp(key, "always_walk") == 0) {
@@ -565,6 +579,8 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
     if (portHitSoundOptionGet(key, out)) return 1;
     if (portHitMapOptionGet(key, out)) return 1;
     if (portAdsAccuracyOptionGet(key, out)) return 1;
+    if (portAimAssistOptionGet(key, out)) return 1; /* FORK-109 */
+    if (portWallhackOptionGet(key, out)) return 1; /* FORK-110 */
     if (portGunKickOptionGet(key, out)) return 1;
     if (portTracerOptionGet(key, out)) return 1;
     if (portReloadSpeedOptionGet(key, out)) return 1;
@@ -574,10 +590,12 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
     if (portLeanOptionGet(key, out)) return 1;
     if (portFogOptionGet(key, out)) return 1;
     if (portDebugPosOptionGet(key, out)) return 1; /* FORK-084 */
+    if (portSkipIntroOptionGet(key, out)) return 1; /* FORK-121 */
     if (portGraphicsOptionGet(key, out)) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionGet(key, out)) return 1;
     if (portReinforcementsOptionGet(key, out)) return 1;
     if (portHeadshotsOnlyOptionGet(key, out)) return 1;
+    if (portDeadBodiesOptionGet(key, out)) return 1;
     if (portProjectileArcOptionGet(key, out)) return 1;
     if (portSprintFeedbackOptionGet(key, out)) return 1;
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
@@ -593,6 +611,10 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
     }
     if (strcmp(key, "aim_mode") == 0) {
         *out = sAimMode;
+        return 1;
+    }
+    if (strcmp(key, "dual_ads") == 0) {
+        *out = sDualAds;
         return 1;
     }
     if (strcmp(key, "detonate_use_reload") == 0) {
@@ -622,6 +644,8 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
     if (portHitSoundOptionSet(key, v)) return 1;
     if (portHitMapOptionSet(key, v)) return 1;
     if (portAdsAccuracyOptionSet(key, v)) return 1;
+    if (portAimAssistOptionSet(key, v)) return 1; /* FORK-109 */
+    if (portWallhackOptionSet(key, v)) return 1; /* FORK-110 */
     if (portGunKickOptionSet(key, v)) return 1;
     if (portTracerOptionSet(key, v)) return 1;
     if (portReloadSpeedOptionSet(key, v)) return 1;
@@ -631,10 +655,12 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
     if (portLeanOptionSet(key, v)) return 1;
     if (portFogOptionSet(key, v)) return 1;
     if (portDebugPosOptionSet(key, v)) return 1; /* FORK-084 */
+    if (portSkipIntroOptionSet(key, v)) return 1; /* FORK-121 */
     if (portGraphicsOptionSet(key, v)) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionSet(key, v)) return 1;
     if (portReinforcementsOptionSet(key, v)) return 1;
     if (portHeadshotsOnlyOptionSet(key, v)) return 1;
+    if (portDeadBodiesOptionSet(key, v)) return 1;
     if (portProjectileArcOptionSet(key, v)) return 1;
     if (portSprintFeedbackOptionSet(key, v)) return 1;
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
@@ -650,6 +676,10 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
     }
     if (strcmp(key, "aim_mode") == 0) {
         sAimMode = v != 0;
+        return 1;
+    }
+    if (strcmp(key, "dual_ads") == 0) {
+        sDualAds = v != 0;
         return 1;
     }
     if (strcmp(key, "always_walk") == 0) {
@@ -883,6 +913,7 @@ static s32 joyPortPermitted(void)
 }
 
 static f32 sAdsBlend[PORT_PADS];
+static s32 sAdsBlendDual[PORT_PADS]; /* sAdsBlend is the two-gun blend (FORK-108) */
 static s32 sAdsNormalAim[PORT_PADS];
 static PortSprintToggle sSprintToggle[PORT_PADS]; /* sprint_toggle latch, per pad */
 static u8 sSprintBoost[PORT_PADS]; /* the move scale applied the sprint boost since last taken */
@@ -910,13 +941,14 @@ void portStateResetInput(void)
 /* Sight height above the bore and eye distance, in view units. A small
  * muzzle-up pitch reveals the front sight above the rear of each gun;
  * portAdsWeaponPose keeps the muzzle at the same height below the aim point. */
-static const struct {
+typedef struct {
     s32 item;
     f32 sightHeight;
     f32 distance;
     f32 pitch;
     f32 sightX; /* view units right of the muzzle axis the sight tip sits; 0 = on it */
-} sAdsPoses[] = {
+} AdsPose;
+static const AdsPose sAdsPoses[] = {
     /* Pistols sit low enough that the topmost point of each sight just
      * touches the centered shot ray, like the plated PP7s below. */
     { ITEM_WPPK,          1.55f, 33.5f, -0.025f },
@@ -970,25 +1002,43 @@ static const struct {
     { ITEM_TASER,        13.6f, 36.0f, 0.0f, -6.2f },
 };
 
-s32 portAdsWeaponPose(s32 item, const coord3d *muzzle, coord3d *pose)
+/* An item's row: the table's, or the one Pose Lab (FORK-113) is trying. */
+static s32 joyPortAdsPose(s32 item, AdsPose *row)
 {
     s32 i;
     for (i = 0; i < sizeof(sAdsPoses) / sizeof(sAdsPoses[0]); i++)
     {
         if (sAdsPoses[i].item == item)
         {
-            pose->x = -muzzle->x * 0.1f - sAdsPoses[i].sightX;
+            *row = sAdsPoses[i];
+            PORT_POSE_LAB_F(item, POSE_LAB_SIGHT_HEIGHT, &row->sightHeight);
+            PORT_POSE_LAB_F(item, POSE_LAB_SIGHT_DISTANCE, &row->distance);
+            PORT_POSE_LAB_F(item, POSE_LAB_SIGHT_PITCH, &row->pitch);
+            PORT_POSE_LAB_F(item, POSE_LAB_SIGHT_X, &row->sightX);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
+s32 portAdsWeaponPose(s32 item, const coord3d *muzzle, coord3d *pose)
+{
+    AdsPose row;
+    {
+        if (joyPortAdsPose(item, &row))
+        {
+            pose->x = -muzzle->x * 0.1f - row.sightX;
             /* This model's sights sit at X=-3, off the root/muzzle axis. */
             if (item == ITEM_ROCKETLAUNCH) pose->x = -0.3f;
-            pose->y = -muzzle->y * 0.1f - sAdsPoses[i].sightHeight;
-            if (sAdsPoses[i].pitch != 0.0f)
+            pose->y = -muzzle->y * 0.1f - row.sightHeight;
+            if (row.pitch != 0.0f)
             {
                 extern float sinf(float);
                 extern float cosf(float);
-                pose->y = -(muzzle->y * cosf(sAdsPoses[i].pitch)
-                    - muzzle->z * sinf(sAdsPoses[i].pitch)) * 0.1f - sAdsPoses[i].sightHeight;
+                pose->y = -(muzzle->y * cosf(row.pitch)
+                    - muzzle->z * sinf(row.pitch)) * 0.1f - row.sightHeight;
             }
-            pose->z = -sAdsPoses[i].distance;
+            pose->z = -row.distance;
             {
                 /* Roll the origin about the view axis with the gun, so
                  * sights on that axis stay centered (gunfire.c). */
@@ -1012,7 +1062,9 @@ s32 portAdsWeaponPose(s32 item, const coord3d *muzzle, coord3d *pose)
  * as if the head tilts behind its stacked pins. Others are held upright. */
 f32 portAdsWeaponRoll(s32 item)
 {
-    return item == ITEM_ROCKETLAUNCH ? PORT_ADS_ROCKET_ROLL : 0.0f;
+    f32 roll = item == ITEM_ROCKETLAUNCH ? PORT_ADS_ROCKET_ROLL : 0.0f;
+    PORT_POSE_LAB_F(item, POSE_LAB_ROLL, &roll);
+    return roll;
 }
 
 /* ADS orientation (XYZ radians, matrix_4x4_set_rotation_around_xyz) for the
@@ -1056,12 +1108,8 @@ f32 portAdsWeaponFovScale(s32 item)
 
 f32 portAdsWeaponPitch(s32 item)
 {
-    s32 i;
-    for (i = 0; i < sizeof(sAdsPoses) / sizeof(sAdsPoses[0]); i++)
-    {
-        if (sAdsPoses[i].item == item) return sAdsPoses[i].pitch;
-    }
-    return 0.0f;
+    AdsPose row;
+    return joyPortAdsPose(item, &row) ? row.pitch : 0.0f;
 }
 
 static s32 sHandGalleryCase;
@@ -1070,17 +1118,27 @@ s32 portHandGalleryActive(void)
 #ifdef GE_VIDEO
     static s32 enabled=-1;
     if(enabled<0) {const char *value=getenv("GE_HAND_GALLERY");enabled=value && *value;}
-    return enabled;
+    /* Pose Lab (FORK-113) shows its guns on the same fixture. */
+    return enabled || portPoseLabActive();
 #else
     return FALSE;
 #endif
 }
+#ifdef GE_POSE_LAB
+/* FORK-113: in the lab the panel, not the gallery's case number, picks these. */
+s32 portHandGalleryStock(void) {return portPoseLabActive() ? portPoseLabView()->stock : portHandGalleryActive() && !(sHandGalleryCase&1);}
+#else
 s32 portHandGalleryStock(void) {return portHandGalleryActive() && !(sHandGalleryCase&1);}
+#endif
 /* Cases 0-71 keep the original order (stock/fork, regular/ADS, gun, wardrobe)
  * and timeline; 72-107 add stock/fork with Hip-Fire Arms (FORK-075) per gun
  * and wardrobe. The pistol's level reflection (FORK-058) changes with game
  * time, so a reordered timeline can split a case's two samples across a change. */
+#ifdef GE_POSE_LAB
+s32 portHandGalleryHipArms(void) {return portPoseLabActive() ? portPoseLabView()->hipArms : portHandGalleryActive() && sHandGalleryCase>=72;}
+#else
 s32 portHandGalleryHipArms(void) {return portHandGalleryActive() && sHandGalleryCase>=72;}
+#endif
 
 #ifdef GE_VIDEO
 static s32 joyPortHandGalleryWardrobe(void)
@@ -1118,6 +1176,57 @@ static void joyPortHandGallery(void)
         ge_shot_force=1;if(samples==2) advance=1;
     }
 }
+#ifdef GE_POSE_LAB
+/* Pose Lab's fixture (FORK-113): the gun, wardrobe and ADS blend the panel
+ * asks for, on the gallery's still scene. Returns whether the lab is running,
+ * in which case the ADS tick takes its blend from the panel. */
+extern void portAdsPoseLabPrime(s32 item); /* ads_hands.c */
+static s32 joyPortAdsWeapon(void);
+static void joyPortPoseLabPrime(void)
+{
+    s32 i;
+    for (i = 0; i < portPoseLabItemCount(); i++) {
+        const s32 item = portPoseLabItemAt(i)->id;
+        AdsPose row;
+        portPoseLabPrimeBegin(item);
+        (void)joyPortAdsPose(item, &row);
+        (void)portAdsWeaponRoll(item);
+        portAdsPoseLabPrime(item);
+        portPoseLabPrimeEnd();
+    }
+}
+static s32 joyPortPoseLab(s32 pad)
+{
+    static s32 configured = -1, primed;
+    PortPoseLabView *view;
+    if (!portPoseLabActive()) return FALSE;
+    if (get_cur_playernum() != 0 || !joyPortPermitted()) return TRUE;
+    if (!primed) {
+        joyPortPoseLabPrime();
+        currentPlayerSetFadeFrac(0.0f, 0.0f); /* the lab skips the mission's intro (bondview2.c): no fade in after it */
+        primed = TRUE;
+    }
+    hudmsgsSetOff(1); /* the fixture's cheats announce themselves about a second in; the scene shows no message */
+    portPoseLabTick();
+    view = portPoseLabView();
+    if (view->blend < 0.0f) view->blend = 0.0f;
+    if (view->blend > 1.0f) view->blend = 1.0f;
+    sHeld[0][PORTACT_AIM_DOWN_SIGHTS] = view->blend > 0.0f;
+    g_CurrentPlayer->bondtype = portWardrobeCuff(view->wardrobe);
+    if (configured != view->item) {
+        bondinvSetAllGunsFlag(TRUE);
+        currentPlayerEquipWeaponWrapper(GUNLEFT, ITEM_UNARMED);
+        currentPlayerEquipWeaponWrapper(GUNRIGHT, view->item);
+        configured = view->item;
+    }
+    if (getCurrentPlayerWeaponId(GUNRIGHT) == view->item) {
+        g_CurrentPlayer->hands[GUNRIGHT].weapon_ammo_in_magazine = get_ptr_item_statistics(view->item)->MagSize;
+    }
+    sAdsBlend[pad] = joyPortAdsWeapon() ? view->blend : 0.0f;
+    sAdsBlendDual[pad] = FALSE;
+    return TRUE;
+}
+#endif
 /* GE_HIP_DUAL_AUDIT=<item> (FORK-075): with one gun settled, take up the
  * second and later put it away, capturing every 4 ticks through both switches
  * so the support arm's slide can be reviewed. Exits when done. */
@@ -1261,12 +1370,19 @@ void portAdsConfigureMovement(struct MoveData *move, s32 digitalX, s32 digitalY)
     move->crouchUp = move->crouchDown = 0;
 }
 
+/* A gun in each hand: Dual Wield ADS (FORK-108) keeps both at the hip. */
+static s32 joyPortAdsDual(void)
+{
+    return get_itemtype_in_hand(GUNLEFT) != 0;
+}
+
 static s32 joyPortAdsSupported(void)
 {
     const s32 item = getCurrentPlayerWeaponId(GUNRIGHT);
 
-    /* One sight at a time; other thrown weapons/gadgets and the tank keep their controls. */
-    return g_PlayerIsInTank != 1 && get_itemtype_in_hand(GUNLEFT) == 0
+    /* One sight at a time, or none with two guns; other thrown weapons/gadgets
+     * and the tank keep their controls. */
+    return g_PlayerIsInTank != 1 && (sDualAds || !joyPortAdsDual())
         && get_itemtype_in_hand(GUNRIGHT) != 0
         && ((item >= ITEM_WPPK && item <= ITEM_WATCHLASER) || item == ITEM_GRENADELAUNCH
             || item == ITEM_ROCKETLAUNCH || item == ITEM_THROWKNIFE || item == ITEM_TASER);
@@ -1275,10 +1391,13 @@ static s32 joyPortAdsSupported(void)
 static s32 joyPortAdsWeapon(void)
 {
     const s32 state = g_CurrentPlayer->hands[GUNRIGHT].weapon_action_state;
-    return joyPortAdsSupported()
-        && (state < GUN_ANIM_STATE_SWITCH_LOWER || state == GUN_ANIM_STATE_DRY_FIRE
-            || (getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_THROWKNIFE
-                && state >= GUN_ANIM_STATE_THROWKNIFE_DRAW && state <= GUN_ANIM_STATE_THROWKNIFE_RECOVER));
+    if (!joyPortAdsSupported()) return FALSE;
+    /* Two guns have no sight pose for a reload or switch to drop, so the view
+     * stays aimed through them, as the red reticle does. */
+    if (joyPortAdsDual()) return TRUE;
+    return state < GUN_ANIM_STATE_SWITCH_LOWER || state == GUN_ANIM_STATE_DRY_FIRE
+        || (getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_THROWKNIFE
+            && state >= GUN_ANIM_STATE_THROWKNIFE_DRAW && state <= GUN_ANIM_STATE_THROWKNIFE_RECOVER);
 }
 
 s32 portAdsUpdateAim(s32 held, s32 pressed, s32 toggle)
@@ -1301,10 +1420,35 @@ s32 portAdsActive(void)
         && (sAdsNormalAim[pad] || sHeld[pad][PORTACT_AIM_DOWN_SIGHTS] != 0);
 }
 
-f32 portAdsBlend(void)
+/* The pad's blend when it belongs to the asked kind of ADS (one gun's sight
+ * pose, or two guns at the hip), else 0. */
+static f32 joyPortAdsBlendOf(s32 dual)
 {
     const s32 pad = joyPortPad();
-    f32 blend = (pad >= 0 && joyPortPermitted() && joyPortAdsWeapon()) ? sAdsBlend[pad] : 0.0f;
+    if (pad < 0 || !joyPortPermitted() || !joyPortAdsWeapon()) return 0.0f;
+    if (joyPortAdsDual() != dual || sAdsBlendDual[pad] != dual) return 0.0f;
+    return sAdsBlend[pad];
+}
+
+s32 portAdsDualActive(void)
+{
+    return portAdsActive() && joyPortAdsDual();
+}
+
+f32 portAdsDualBlend(void)
+{
+    return joyPortAdsBlendOf(TRUE);
+}
+
+f32 portAdsFovScale(void)
+{
+    if (joyPortAdsDual()) return PORT_DUAL_ADS_FOV_SCALE;
+    return portAdsWeaponFovScale(getCurrentPlayerWeaponId(GUNRIGHT));
+}
+
+f32 portAdsBlend(void)
+{
+    f32 blend = joyPortAdsBlendOf(FALSE);
     /* The rocket launcher eases out, settling gently onto its stacked pins;
      * the end points (0 and 1) are unchanged. */
     if (getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_ROCKETLAUNCH) {
@@ -1356,10 +1500,14 @@ void portAdsTick(void)
 {
     const s32 pad = joyPortPad();
     f32 step;
+    s32 dual;
 
-    portAdsHandsTick(); /* FORK-075: before the dual-wield return below */
+    portAdsHandsTick(); /* FORK-075: every tick, whatever the returns below */
     if (pad < 0) return;
 #ifdef GE_VIDEO
+#ifdef GE_POSE_LAB
+    if (joyPortPoseLab(pad)) return; /* FORK-113: the panel sets the blend */
+#endif
     if(portHandGalleryActive()) joyPortHandGallery();
     else if (!joyPortHipDualAudit()) joyPortAdsAudit();
     {   /* GE_ARC_AUDIT (FORK-069): aim for its grenade rounds, Use to board its tank */
@@ -1377,11 +1525,17 @@ void portAdsTick(void)
     }
     /* A 150 ms raise/lower, independent of the simulation rate; the rocket
      * launcher's eased swing onto the shoulder takes 250 ms. */
-    step = g_GlobalTimerDelta / (getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_ROCKETLAUNCH ? 15.0f : 9.0f);
+    dual = joyPortAdsDual();
+    if (sAdsBlendDual[pad] != dual)
+    {   /* a sight pose never starts from the two-gun zoom's blend, nor the zoom from a pose's */
+        sAdsBlend[pad] = 0.0f;
+        sAdsBlendDual[pad] = dual;
+    }
+    step = g_GlobalTimerDelta / (!dual && getCurrentPlayerWeaponId(GUNRIGHT) == ITEM_ROCKETLAUNCH ? 15.0f : 9.0f);
     sAdsBlend[pad] += portAdsActive() ? step : -step;
     if (sAdsBlend[pad] < 0.0f) sAdsBlend[pad] = 0.0f;
     if (sAdsBlend[pad] > 1.0f) sAdsBlend[pad] = 1.0f;
-    portKnifeAdsTick(pad, TRUE, sAdsBlend[pad], g_GlobalTimerDelta);
+    portKnifeAdsTick(pad, !dual, dual ? 0.0f : sAdsBlend[pad], g_GlobalTimerDelta); /* two knives keep the stock grip */
 #ifdef GE_VIDEO
     joyPortAdsAuditTransitionFrame();
 #endif

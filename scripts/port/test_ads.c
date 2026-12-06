@@ -33,7 +33,7 @@ static OSTime testTime = 1;
 static s32 savedSprint = -1, savedLudicrousSprint = -1;
 static s32 savedKnifeStyle = -1;
 static s32 savedCrosshairSize = -1;
-static s32 savedHud[6] = {-1,-1,-1,-1,-1,-1};
+static s32 savedHud[HUD_OPTIONS] = { [0 ... HUD_OPTIONS - 1] = -1 }; /* one a HUD key, however many */
 uintptr_t osVirtualToPhysical(void *address) { return (uintptr_t)address; }
 
 s32 portVideoOptionGet(const char *key, s32 *out) { (void) key; (void) out; return 0; }
@@ -127,6 +127,7 @@ static void normalAim(s32 held, s32 pressed, s32 toggle)
 #include "test_settle_ticks.c"
 #include "test_hand_layer.c"
 #include "test_hip_arms.c"
+#include "test_dual_ads.c"
 
 int main(void)
 {
@@ -148,12 +149,13 @@ int main(void)
     testAdsAccuracy();
     testGunKick();
     testTracers();
-    testReloadSpeed(); testAmmoCapacity(); testNumberFormat(); testNoclip(); testLean(); testFog(); testGraphics(); testDebugPos(); /* FORK-071 to FORK-074, FORK-082, FORK-084, FORK-099, FORK-100 */
+    testReloadSpeed(); testAmmoCapacity(); testNumberFormat(); testNoclip(); testLean(); testFog(); testGraphics(); testDebugPos(); testSkipIntro(); /* FORK-071 to FORK-074, FORK-082, FORK-084, FORK-099, FORK-100, FORK-121 */
     testProjectileArc();
     testProjectileArcThrown();
     testSettleTicks();
     testSprint(); testLudicrousSprint(); testSprintToggle(); testSprintFeedback();
-    testHandLayerEnd(); testHipArms(); testExplosiveRounds(); testReinforcements(); testHeadshotsOnly(); /* FORK-075, FORK-078, FORK-081, FORK-083 */
+    testDualAds(); /* FORK-108 */
+    testHandLayerEnd(); testHipArms(); testExplosiveRounds(); testReinforcements(); testHeadshotsOnly(); testAdsAimAssist(); testWallhack(); testDeadBodies(); /* FORK-075, FORK-078, FORK-081, FORK-083, FORK-109, FORK-110, FORK-114 */
     { /* The support palm faces up under the gun. The watch follows that
        * roll rather than being billboarded towards the camera. */
         Mtxf gun = {.m={{-1,0,0,0},{0,1,0,0},{0,0,-1,0},{0,-4,-42,1}}};
@@ -487,10 +489,7 @@ int main(void)
     assert(portAdsBlend() == 0.0f);
     g_PlayerIsInTank = 1;
     assert(!portAdsActive());
-    g_PlayerIsInTank = 0;
-    g_CurrentPlayer->hand_item[GUNLEFT] = ITEM_WPPKSIL;
-    assert(!portAdsActive());
-    g_CurrentPlayer->hand_item[GUNLEFT] = ITEM_UNARMED;
+    g_PlayerIsInTank = 0; /* a gun in each hand: test_dual_ads.c */
 
     for (i = ITEM_UNARMED; i <= ITEM_CAMERA; i++)
     {

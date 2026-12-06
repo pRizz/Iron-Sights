@@ -226,6 +226,7 @@ static void testGraphicsTags(void)
     end = portGraphicsGradeTag(list);
     assert(end == list + 1 && (list[0].words.w0 >> 24) == (u8) G_NOOP && list[0].words.w1 == 0x66000000u);
 
+    assert(portJoyPortOptionSet("tone_glow", 0));
     end = portGraphicsViewmodelTag(list);
     assert(end == list); /* Baked Lighting off: the viewmodel keeps its colours */
     assert(portJoyPortOptionSet("baked_lighting", 1));
@@ -234,12 +235,24 @@ static void testGraphicsTags(void)
     bakeProbe[2] = 2.5f; /* clamps at 255 = 1.99x */
     end = portGraphicsViewmodelTag(list);
     assert(end == list + 1 && list[0].words.w1 == 0x674080FFu);
+    /* Glow on: its surroundings are read before the guns (issue 15), then the probe */
+    assert(portJoyPortOptionSet("tone_glow", 5));
+    end = portGraphicsViewmodelTag(list);
+    assert(end == list + 2 && (list[0].words.w0 >> 24) == (u8) G_NOOP && list[0].words.w1 == 0x66000001u);
+    assert(list[1].words.w1 == 0x674080FFu);
+    assert(portJoyPortOptionSet("baked_lighting", 0));
+    end = portGraphicsViewmodelTag(list);
+    assert(end == list + 1 && list[0].words.w1 == 0x66000001u); /* the probe needs the bake, the reading does not */
+    assert(portJoyPortOptionSet("tone_mapping", 0));
+    assert(portGraphicsViewmodelTag(list) == list); /* no grade, no Glow */
+    assert(portJoyPortOptionSet("tone_mapping", 1) && portJoyPortOptionSet("baked_lighting", 1));
     iconExport = 1; /* the weapon icon export captures stock pixels */
     assert(portGraphicsViewmodelTag(list) == list && portGraphicsGradeTag(list) == list);
     iconExport = 0;
     assert(portJoyPortOptionSet("graphics_viewmodel", 0));
     assert(portGraphicsViewmodelTag(list) == list);
 
+    assert(portJoyPortOptionSet("tone_glow", PORT_GLOW_DEFAULT));
     assert(portJoyPortOptionSet("graphics_viewmodel", PORT_GRAPHICS_VIEWMODEL_DEFAULT));
     assert(portJoyPortOptionSet("baked_lighting", PORT_BAKED_LIGHTING_DEFAULT));
     assert(portJoyPortOptionSet("tone_mapping", PORT_TONE_MAPPING_DEFAULT));

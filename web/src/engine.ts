@@ -7,6 +7,7 @@ import type { SaveStatus } from './sync-queue';
 import { acquireUserFilesLock, UserFilesInUse } from './user-lock';
 import { workProgress, type StartupProgress } from './startup-progress';
 import { ensureBrowserSettings } from './browser-settings';
+import { OFFERED_LINK_MS, showLink } from './open-link';
 export { ensureBrowserSettings } from './browser-settings';
 
 export type EngineStatus =
@@ -78,6 +79,24 @@ export function createEngine(pointerless: () => boolean = () => false) {
     let pointerRelease = () => {};
     let roomRequested = () => {};
     let saveTransfer = (_exporting: boolean) => {};
+    // A link the browser would not open for the game (open-link.ts): the page
+    // shows it for the player to press, for a while.
+    const [maybeOfferedLink, setOfferedLink] = createSignal<string>();
+    let maybeOfferTimer: ReturnType<typeof setTimeout> | undefined;
+    const dismissOfferedLink = () => {
+        clearTimeout(maybeOfferTimer);
+        setOfferedLink(undefined);
+    };
+    const openLink = (address: string): number =>
+        showLink(
+            address,
+            (href) => window.open(href, '_blank'),
+            (href) => {
+                dismissOfferedLink();
+                setOfferedLink(href);
+                maybeOfferTimer = setTimeout(dismissOfferedLink, OFFERED_LINK_MS);
+            },
+        );
     const log = (line: string) => setLogs((previous) => [...previous.slice(-99), line]);
     const loading = (label: string, maybePercent: number | null = null) =>
         setStatus({ kind: 'loading', label, maybePercent });
@@ -152,6 +171,7 @@ export function createEngine(pointerless: () => boolean = () => false) {
                 onPointerRelease: () => pointerRelease(),
                 onRoomRequested: () => roomRequested(),
                 onSaveTransfer: (exporting) => saveTransfer(exporting),
+                onOpenLink: openLink,
                 onStartupProgress: (label, completed, total) =>
                     setStartup(workProgress(label, completed, total)),
                 onAbort: (reason) => {
@@ -208,6 +228,8 @@ export function createEngine(pointerless: () => boolean = () => false) {
         maybeFiles,
         maybeManifest,
         logs,
+        maybeOfferedLink,
+        dismissOfferedLink,
         onPointerRelease: (callback: () => void) => {
             pointerRelease = callback;
         },

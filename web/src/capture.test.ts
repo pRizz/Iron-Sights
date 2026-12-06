@@ -44,6 +44,7 @@ function captureFixture(touch = false, pointerLock = true, browserRequests = '')
     let next = 0;
     let live = false;
     let deferCapture = false;
+    let maybePace: { frames: number; waitedMs: number; toneMapping: boolean } | undefined;
     let release = () => {};
     const pauses: number[] = [];
     class ElementStub extends EventTarget {
@@ -77,7 +78,11 @@ function captureFixture(touch = false, pointerLock = true, browserRequests = '')
         maybeGame: () => ({
             _portWebSetPaused: (value: number) => pauses.push(value),
             _portWebControlsLive: () => Number(live),
-            _portWebGetGfxTasks: () => 100,
+            _portWebGetGfxTasks: () => maybePace?.frames ?? 100,
+            ...(maybePace && {
+                _portWebPaceMetric: (which: number) => (which === 3 ? maybePace!.waitedMs : 0),
+                _portWebToneMapping: () => Number(maybePace!.toneMapping),
+            }),
             _portWebCaptureMouse: () => {
                 if (browserRequests) {
                     void canvas.requestPointerLock();
@@ -110,6 +115,9 @@ function captureFixture(touch = false, pointerLock = true, browserRequests = '')
         rejectCapture: () => page.dispatchEvent(new Event('pointerlockerror')),
         live: (value: boolean) => {
             live = value;
+        },
+        pace: (value: typeof maybePace) => {
+            maybePace = value;
         },
         step: (now = performance.now()) => {
             const pending = [...frames.values()];
@@ -153,6 +161,50 @@ test('active play exposes one temporary hitch notice after a long frame', () => 
         expect(fixture.capture.hitchNotice()).toBe(true);
     } finally {
         fixture.dispose();
+    }
+});
+
+// Seconds of play at 25 frames a second, half of each spent waiting for the page.
+function playSlowly(fixture: ReturnType<typeof captureFixture>, from: number, seconds: number) {
+    for (let now = from; now <= from + seconds * 1000; now += 250) {
+        fixture.pace({ frames: now / 40, waitedMs: now / 2, toneMapping: true });
+        fixture.step(now);
+    }
+}
+
+test('touch play that waits for the page shows the slow-picture notice once', () => {
+    const fixture = captureFixture(true, false);
+    try {
+        fixture.live(true);
+        playSlowly(fixture, 0, 4);
+        expect(fixture.capture.slowPictureNotice()).toBe(false);
+        playSlowly(fixture, 4250, 2);
+        expect(fixture.capture.slowPictureNotice()).toBe(true);
+        fixture.capture.pause('manual');
+        expect(fixture.capture.slowPictureNotice()).toBe(false);
+    } finally {
+        fixture.dispose();
+    }
+});
+
+test('mouse play and a runtime without the counters show no slow-picture notice', () => {
+    const mouse = captureFixture();
+    try {
+        mouse.live(true);
+        mouse.lock(true);
+        playSlowly(mouse, 0, 10);
+        expect(mouse.capture.state().kind).toBe('playing');
+        expect(mouse.capture.slowPictureNotice()).toBe(false);
+    } finally {
+        mouse.dispose();
+    }
+    const old = captureFixture(true, false);
+    try {
+        old.live(true);
+        for (let now = 0; now <= 10000; now += 250) old.step(now);
+        expect(old.capture.slowPictureNotice()).toBe(false);
+    } finally {
+        old.dispose();
     }
 });
 

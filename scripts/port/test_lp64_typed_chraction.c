@@ -56,6 +56,18 @@ u32 randomGetNext(void)
     return 0;
 }
 
+/* Visual Dead Bodies Kept (FORK-114): nothing is kept in these checks. */
+s32 portDeadBodiesSlotKept(s32 slot)
+{
+    (void) slot;
+    return 0;
+}
+
+void portDeadBodiesDied(ChrRecord *chr)
+{
+    (void) chr;
+}
+
 void modelSetAnimation(Model *model, ModelAnimation *animation, s32 flip, f32 startframe, f32 speed, f32 merge)
 {
     lastAnimation = animation;

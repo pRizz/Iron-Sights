@@ -617,12 +617,26 @@ extern "C" {
 }
 
 static struct PortHwLoad g_PortHwLoad; /* the frame in progress (gfx_api.h) */
+/* FORK-112: whether this frame's record gets the per-triangle fill estimate.
+ * gfx_run asks once, before the frame's first triangle, so a record is whole
+ * or has none; with nobody to read it the triangle path skips the arithmetic. */
+extern "C" int portHwLoadWanted(void); /* frametiming.c */
+static bool s_GeHwLoadFill = false;
+/* The smaller and the larger of two floats by comparison: one instruction,
+ * where fminf and fmaxf are calls into the C library in the 32-bit build.
+ * They differ from those only for a NaN operand, and a NaN coordinate has
+ * already made the triangle's area NaN whatever its bounding box is. */
+static inline float ge_hw_lo(float a, float b) { return a < b ? a : b; }
+static inline float ge_hw_hi(float a, float b) { return a > b ? a : b; }
 /* ZMODE_DEC projection intercept + pull distance of the current decal state,
  * for the GL backend's decal clip (gfx_opengl_draw_triangles) */
 float gfx_ge_dec_b = 0.0f, gfx_ge_dec_d = 0.0f;
 /* FORK-077: inside the bullet-hole / scorch span (G_NOOP 0x65, explosion.c):
  * only those decals take the backend's two-sided decal window */
 bool gfx_ge_dec_window = false;
+/* FORK-110: inside Enemy X-Ray's span (G_NOOP 0x6A, port_wallhack_xray.c): 1 = the mark pass,
+ * 2 = the ghost pass, 0 = outside it. The GL backend draws the span's batches (gfx_xray.inl) */
+int gfx_ge_xray = 0;
 /* FORK-086: inside a room's opaque list (G_NOOP 0x68, port_room_seams.c):
  * each opaque triangle also draws a backing copy, grown in its plane by
  * gfx_seam_amount() world units and pushed just behind the real surfaces,
@@ -1671,6 +1685,7 @@ static void gfx_dxlu_draw(void) {
     }
     gfx_flush();
     gfx_ge_dec_window = false; /* FORK-077: the frame's spans are closed */
+    gfx_ge_xray = 0; /* FORK-110 */
 
     /* The replay applied captured viewport/scissor rects directly, and those
      * two are flag-gated in the normal path, so force a re-compare or the next
@@ -4227,6 +4242,26 @@ static void gfx_glass_span(uint8_t kind) {
     }
 }
 
+/* GE_TRIHOIST_CHECK=1 (FORK-111): a triangle whose state the hoist would have
+ * reused was derived again. `same` is whether that gave the hoisted state and
+ * set no GL state; `newly` marks one hoisted only since FORK-111. One line
+ * every 2,000,000 such triangles, and the first 20 that differ. */
+static void gfx_tri_hoist_checked(bool same, bool newly, bool is_rect, unsigned applied) {
+    static unsigned long long checked, newly_hoisted, differ;
+    checked++;
+    newly_hoisted += newly ? 1u : 0u;
+    if (!same && ++differ <= 20) {
+        printf("ge: trihoist: MISMATCH on a %s%s: the hoisted state differs from the derived one (%u GL state calls)\n",
+               newly ? "newly hoisted " : "", is_rect ? "rectangle triangle" : "triangle", applied);
+        fflush(stdout);
+    }
+    if ((checked % 2000000ull) == 0) {
+        printf("ge: trihoist: %llu hoisted triangles derived again, %llu of them hoisted since FORK-111, %llu mismatches\n",
+               checked, newly_hoisted, differ);
+        fflush(stdout);
+    }
+}
+
 static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bool is_rect) {
     const unsigned capacity = is_rect ? MAX_VERTICES + 4 : MAX_VERTICES;
     if (vtx1_idx >= capacity || vtx2_idx >= capacity || vtx3_idx >= capacity)
@@ -4359,19 +4394,20 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
     }
     ge_tris_drawn++;
 
-    { /* GE HW pacing: this triangle's RDP fill at the console's 320x240 (the
+    if (s_GeHwLoadFill) { /* GE HW pacing: this triangle's RDP fill at the console's 320x240 (the
        * emitted x carries the port's aspect pin: undone; the visible share of
        * the bounding box stands in for clipping). Rects come through here too
-       * (is_rect) and go to their own bucket. */
+       * (is_rect) and go to their own bucket. Only while something reads the
+       * record (FORK-112, s_GeHwLoadFill). */
         const float w1 = v1->w, w2 = v2->w, w3 = v3->w;
         if (w1 > 0.0f && w2 > 0.0f && w3 > 0.0f) {
             const float x1 = v1->x / w1, y1 = v1->y / w1, x2 = v2->x / w2, y2 = v2->y / w2, x3 = v3->x / w3, y3 = v3->y / w3;
             float area = 0.5f * fabsf((x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1));
-            const float bx0 = fminf(fminf(x1, x2), x3), bx1 = fmaxf(fmaxf(x1, x2), x3);
-            const float by0 = fminf(fminf(y1, y2), y3), by1 = fmaxf(fmaxf(y1, y2), y3);
+            const float bx0 = ge_hw_lo(ge_hw_lo(x1, x2), x3), bx1 = ge_hw_hi(ge_hw_hi(x1, x2), x3);
+            const float by0 = ge_hw_lo(ge_hw_lo(y1, y2), y3), by1 = ge_hw_hi(ge_hw_hi(y1, y2), y3);
             const float bb = (bx1 - bx0) * (by1 - by0);
             if (bb > 1e-9f) {
-                const float cx0 = fmaxf(bx0, -1.0f), cx1 = fminf(bx1, 1.0f), cy0 = fmaxf(by0, -1.0f), cy1 = fminf(by1, 1.0f);
+                const float cx0 = ge_hw_hi(bx0, -1.0f), cx1 = ge_hw_lo(bx1, 1.0f), cy0 = ge_hw_hi(by0, -1.0f), cy1 = ge_hw_lo(by1, 1.0f);
                 const float cb = (cx1 > cx0 && cy1 > cy0) ? (cx1 - cx0) * (cy1 - cy0) : 0.0f;
                 area *= cb / bb;
             }
@@ -4519,6 +4555,7 @@ ndcprobe_done:;
         struct GfxClipParameters clip_parameters;
         bool dec_pull;
         float dec_pull_b;
+        bool comb_tex[2];
     } ts;
     const uint32_t ts_fp = (is_rect ? 1u : 0u) | (s_DrawingRect ? 2u : 0u) | (ge_sky_tri_active ? 4u : 0u)
         | (ge_sky_persw_active ? 8u : 0u) | (fbActive ? 16u : 0u) | (ge_sky_pixdiv_active ? 32u : 0u)
@@ -4534,8 +4571,24 @@ ndcprobe_done:;
                ? ((((((uint32_t) s_RectUvS0 * 31u + (uint32_t) s_RectUvS1) * 31u + (uint32_t) s_RectUvT0) * 31u
                     + (uint32_t) s_RectUvT1) << 9) | 512u)
                : 0u);
-    const bool ts_recompute = gfx_tri_hoist == 0 || ts.prg == NULL || ts.serial != ge_state_serial || ts.fp != ts_fp
-        || rdp.textures_changed[0] || rdp.textures_changed[1];
+    /* FORK-111: a pending texture change counts only on a slot the hoisted
+     * combiner samples; the recompute imports no other. A draw clears the
+     * flags of the slots it samples, so an untextured one (a HUD vector, a
+     * fill) cleared none and a one-texture one left slot 1's set, and testing
+     * both flags re-derived the state for every such triangle.
+     * GE_TRIHOIST_CHECK=1 re-derives it for every triangle and reports a
+     * hoisted one whose state differs or that had GL state to apply. */
+    static int ts_check = -1;
+    static decltype(ts) ts_was;
+    if (ts_check < 0) {
+        const char* e = getenv("GE_TRIHOIST_CHECK");
+        ts_check = (e != NULL && e[0] != '\0' && e[0] != '0') ? 1 : 0;
+    }
+    const bool ts_hoisted = gfx_tri_hoist != 0 && ts.prg != NULL && ts.serial == ge_state_serial && ts.fp == ts_fp
+        && !(rdp.textures_changed[0] && ts.comb_tex[0]) && !(rdp.textures_changed[1] && ts.comb_tex[1]);
+    const bool ts_recompute = !ts_hoisted || ts_check != 0;
+    unsigned ts_applied = 0; /* GL state the recompute set: none for a triangle that could be hoisted */
+    if (ts_check) ts_was = ts;
     bool depth_test, depth_update, depth_compare, depth_source_prim;
     uint16_t zmode;
     uint8_t depth_mode;
@@ -4577,6 +4630,7 @@ ndcprobe_done:;
         gfx_flush();
         gfx_rapi->set_depth_mode(depth_test, depth_update, depth_compare, depth_source_prim, zmode);
         rendering_state.depth_mode = depth_mode;
+        ts_applied++;
     }
 
 
@@ -4784,6 +4838,7 @@ ndcprobe_done:;
             if (rdp.textures_changed[i]) {
                 import_texture(i, tile, false); /* flushes itself, only when the binding really changes */
                 rdp.textures_changed[i] = false;
+                ts_applied++;
             }
 
             uint8_t cms = rdp.texture_tile[tile].cms;
@@ -5035,6 +5090,7 @@ ndcprobe_done:;
                     rendering_state.textures[i]->second.mip_filter = mip_filter;
                     rendering_state.textures[i]->second.cms = cms;
                     rendering_state.textures[i]->second.cmt = cmt;
+                    ts_applied++;
                 }
             }
         }
@@ -5050,12 +5106,14 @@ ndcprobe_done:;
         gfx_rapi->unload_shader(rendering_state.shader_program);
         gfx_rapi->load_shader(prg);
         rendering_state.shader_program = prg;
+        ts_applied++;
     }
     if (use_alpha != rendering_state.alpha_blend || use_modulate != rendering_state.modulate) {
         gfx_flush();
         gfx_rapi->set_use_alpha(use_alpha, use_modulate);
         rendering_state.alpha_blend = use_alpha;
         rendering_state.modulate = use_modulate;
+        ts_applied++;
     }
     gfx_rapi->shader_get_info(prg, &num_inputs, used_textures);
 
@@ -5137,6 +5195,22 @@ ndcprobe_done:;
     }
     ts.prg = prg; ts.num_inputs = num_inputs; ts.clip_parameters = clip_parameters;
     ts.dec_pull = dec_pull; ts.dec_pull_b = dec_pull_b;
+    ts.comb_tex[0] = comb->used_textures[0]; ts.comb_tex[1] = comb->used_textures[1];
+    if (ts_check && ts_hoisted) {
+        bool same = ts_applied == 0 && ts.depth_mode == ts_was.depth_mode && ts.zmode == ts_was.zmode
+            && ts.use_alpha == ts_was.use_alpha && ts.use_fog == ts_was.use_fog && ts.use_pixfog == ts_was.use_pixfog
+            && ts.use_grayscale == ts_was.use_grayscale && ts.use_modulate == ts_was.use_modulate
+            && ts.comb == ts_was.comb && ts.tm == ts_was.tm && ts.prg == ts_was.prg && ts.num_inputs == ts_was.num_inputs
+            && ts.clip_parameters.z_is_from_0_to_1 == ts_was.clip_parameters.z_is_from_0_to_1
+            && ts.clip_parameters.invert_y == ts_was.clip_parameters.invert_y
+            && ts.dec_pull == ts_was.dec_pull && ts.dec_pull_b == ts_was.dec_pull_b;
+        for (int i = 0; i < 2; i++) { /* a slot's sizes are derived only when the combiner samples it */
+            same = same && ts.used_textures[i] == ts_was.used_textures[i] && ts.comb_tex[i] == ts_was.comb_tex[i]
+                && (!ts.comb_tex[i] || (ts.tex_width[i] == ts_was.tex_width[i] && ts.tex_height[i] == ts_was.tex_height[i]
+                                        && ts.tex_width2[i] == ts_was.tex_width2[i] && ts.tex_height2[i] == ts_was.tex_height2[i]));
+        }
+        gfx_tri_hoist_checked(same, rdp.textures_changed[0] || rdp.textures_changed[1], is_rect, ts_applied);
+    }
     } /* ts_recompute */
 #ifdef __EMSCRIPTEN__
     /* A cached texture can skip set_sampler_parameters after a caption changed
@@ -5152,7 +5226,8 @@ ndcprobe_done:;
         }
     }
 #endif
-    const bool dxlu_capture = gfx_dxlu_enabled() && !dxlu_closed
+    /* FORK-110: an X-ray pass draws its figures now, never in the sorted translucent replay */
+    const bool dxlu_capture = gfx_dxlu_enabled() && !dxlu_closed && gfx_ge_xray == 0
         && use_alpha && depth_test && depth_compare && !depth_update
         && dxlu_num_tris < DXLU_MAX_TRIS && dxlu_num_states < DXLU_MAX_STATES;
     const uint32_t dxlu_start = buf_vbo_len;
@@ -6028,6 +6103,36 @@ static void gfx_adjust_viewport_or_scissor(XYWidthHeight* area, bool preserve_as
                     (gfx_current_game_window_viewport.y + gfx_current_game_window_viewport.height);
     }
 }
+
+#ifdef GE_POSE_LAB
+/* FORK-113, Pose Lab builds only: where the first-person gun pass lands in
+ * the window, for the lab's drag handles (G_NOOP 0x6B, emitted once the hand
+ * layer's projection is loaded; port_pose_lab.h). The lab is given the
+ * projection and, for a clip position, the fractions of the window from its
+ * top left: x = ax * clip.x / clip.w + bx and y = ay * clip.y / clip.w + by. */
+#include "port_pose_lab.h"
+extern int g_GfxPresentX, g_GfxPresentW;
+extern "C" uint32_t gfx_real_window_width;
+static void gfx_pose_lab_screen_map(void) {
+    /* the vertex path's aspect map is (ofs * w + x) * k */
+    const float k = gfx_adjust_x_for_aspect_ratio(1.0f, 0.0f), shift = gfx_adjust_x_for_aspect_ratio(0.0f, 1.0f);
+    const float window_w = (float) (gfx_real_window_width > 0 ? gfx_real_window_width : gfx_current_window_dimensions.width);
+    const float window_h = (float) gfx_current_window_dimensions.height;
+    const float x0 = (float) rdp.viewport.x, w = (float) rdp.viewport.width;
+    const float y0 = (float) rdp.viewport.y, h = (float) rdp.viewport.height;
+    /* viewport pixels to window fractions: straight into the window, or into
+     * a framebuffer that is then presented into the window's (pillarboxed) rect */
+    float sx = 1.0f / window_w, ox = 0.0f, sy = 1.0f / window_h;
+    if (game_renders_to_framebuffer) {
+        const float present_w = g_GfxPresentW > 0 ? (float) g_GfxPresentW : window_w;
+        sx = present_w / ((float) gfx_current_dimensions.width * window_w);
+        ox = g_GfxPresentW > 0 ? (float) g_GfxPresentX / window_w : 0.0f;
+        sy = 1.0f / (float) gfx_current_dimensions.height;
+    }
+    portPoseLabScreenMap(&rsp.P_matrix[0][0], sx * w * 0.5f * k, ox + sx * (x0 + (shift * 0.5f + 0.5f) * w),
+                         -sy * h * 0.5f, 1.0f - sy * (y0 + 0.5f * h));
+}
+#endif
 
 static void gfx_calc_and_set_viewport(const Vp_t* viewport) {
     // 2 bits fraction
@@ -8493,6 +8598,14 @@ static void gfx_run_dl(Gfx* cmd) {
                     /* FORK-077: bullet-hole / scorch span on / off (port_bullet_rooms.c) */
                     gfx_flush(); /* draws before the tag belong outside the span */
                     gfx_ge_dec_window = (cmd->words.w1 & 1u) != 0;
+#ifdef GE_POSE_LAB
+                } else if ((cmd->words.w1 >> 24) == 0x6Bu) {
+                    gfx_pose_lab_screen_map(); /* FORK-113: where the gun pass lands, for the lab's handles */
+#endif
+                } else if ((cmd->words.w1 >> 24) == 0x6Au) {
+                    /* FORK-110: Enemy X-Ray pass (port_wallhack_xray.c) */
+                    gfx_flush(); /* a batch is drawn in the pass it was built in */
+                    gfx_ge_xray = (int)(cmd->words.w1 & 3u);
                 } else if ((cmd->words.w1 >> 24) == 0x68u) {
                     /* FORK-086: a room's opaque list on / off (port_room_seams.c);
                      * it only adds triangles to the batch, so nothing to flush */
@@ -8559,6 +8672,15 @@ static void gfx_run_dl(Gfx* cmd) {
                                 rsp.lookat_enabled ? 1 : 0, rsp.lookat[0].dir[0], rsp.lookat[0].dir[1],
                                 rsp.lookat[0].dir[2], rsp.lookat[1].dir[0], rsp.lookat[1].dir[1],
                                 rsp.lookat[1].dir[2]);
+                    }
+                } else if ((cmd->words.w1 >> 24) == 0x66u && (cmd->words.w1 & 0x00FFFFFFu) == 1u) {
+                    /* FORK-082: Glow's surroundings, before the first-person guns
+                     * (port_graphics.c). Nothing deferred is drawn here: the
+                     * translucent draws keep their place after the guns. */
+                    gfx_flush();
+                    gfx_sync_viewport_scissor(); /* the reading covers the player's view, as the grade does */
+                    if (gfx_rapi->grade_surround != NULL && g_PortGraphicsRender.tone_mapping) {
+                        gfx_rapi->grade_surround();
                     }
                 } else if ((cmd->words.w1 >> 24) == 0x66u) {
                     /* FORK-082: Tone Mapping regrades the view drawn so far (port_graphics.c) */
@@ -9176,6 +9298,17 @@ extern "C" void gfx_start_frame(void) {
             g_GfxPresentW = (int) w43;
         }
     }
+#ifdef GE_POSE_LAB
+    /* FORK-113, Pose Lab builds only: the whole picture moves right, at its
+     * full width, so the lab's panel has the left of the window. What passes
+     * the window's right edge is cut off. */
+    if (const int shift = g_GfxPresentW == 0 ? portPoseLabSceneShift((int) gfx_current_window_dimensions.width,
+                                                                      (int) gfx_current_window_dimensions.height) : 0) {
+        gfx_current_game_window_viewport.x = (int16_t) shift;
+        g_GfxPresentX = shift;
+        g_GfxPresentW = (int) gfx_current_window_dimensions.width;
+    }
+#endif
 
     gfx_current_dimensions = gfx_current_window_dimensions;
 
@@ -9276,6 +9409,7 @@ extern "C" void gfx_run(Gfx* commands) {
     } ge_run_timer{ ge_run_t0 };
 
     ++num_dls;
+    s_GeHwLoadFill = portHwLoadWanted() != 0; /* GE HW pacing: one answer for the whole frame (FORK-112) */
     gfx_sp_reset();
     s_GeHudScale = false;   /* a bracket never outlives its frame */
     s_GeRectFracPending = false;

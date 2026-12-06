@@ -51,10 +51,21 @@ void init_load_objpos_table(void)
     g_LastOnScreenProp = (PropRecord *) g_OnScreenPropList;
     g_FreeProps = g_Props;
 
+#ifndef TARGET_N64
+    /* Visual Dead Bodies Kept (FORK-114): the stage's share of the pool, 600
+     * at Original. The last one ends the list here: Rare left its link as the
+     * stage before had it. */
+    for (i = 0; i < (portDeadBodiesStageProps() - 1); i++)
+    {
+        g_Props[i].prev = &g_Props[i + 1];
+    }
+    g_Props[i].prev = NULL;
+#else
     for (i = 0; i < (MAX_PROPS - 1); i++)
     {
         g_Props[i].prev = &g_Props[i + 1];
     }
+#endif
 
     alloc_lookup_buffers();
 }
@@ -123,7 +134,7 @@ void reinit_between_menus(void)
 
     g_NextWeaponSlot = 0;
 
-    for (i = 0; i < MAX_HAT_SLOTS; i++)
+    for (i = 0; i < HAT_SLOTS_LEN; i++)
     {
         g_HatSlots[i].prop = NULL;
     }

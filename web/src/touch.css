@@ -27,9 +27,15 @@
 .experience:not(.controls-open) .touch-setting {
     display: none;
 }
+/* In touch play the stage is the part of the window the player can see
+   (touch-viewport.ts), which on a phone or tablet is not always the browser's
+   layout. Without a reading it stays the fixed box of room.css. */
 .experience:not(.controls-open) .game-stage.touch-mode {
+    inset: auto;
+    left: var(--touch-view-left, 0px);
+    top: var(--touch-view-top, 0px);
     width: var(--touch-view-width, 100%);
-    height: var(--touch-view-height, 100dvh);
+    height: var(--touch-view-height, 100%);
 }
 .touch-controls button,
 .touch-stick,
@@ -311,8 +317,14 @@
     font-size: 14px;
 }
 .touch-text-launch {
-    right: calc(max(12px, env(safe-area-inset-right)) + 24px);
-    bottom: calc(max(20px, env(safe-area-inset-bottom)) + 20px);
+    right: calc(
+        100% - var(--touch-view-left, 0px) - var(--touch-view-width, 100%) +
+            max(12px, env(safe-area-inset-right)) + 24px
+    );
+    bottom: calc(
+        100% - var(--touch-view-top, 0px) - var(--touch-view-height, 100%) +
+            max(20px, env(safe-area-inset-bottom)) + 20px
+    );
     min-height: 48px;
     padding: 6px 16px;
     background: #141a18e6;

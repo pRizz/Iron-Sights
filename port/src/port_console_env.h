@@ -60,6 +60,13 @@ static const char *const sPortConEnvNames[] = {
     "GE_CURSOR",
     "GE_CUTDBG",
     "GE_DARK_GROUND",
+    "GE_DEAD_BODIES_HIDE",
+    "GE_DEAD_BODIES_KILL",
+    "GE_DEAD_BODIES_KILL_SEEN",
+    "GE_DEAD_BODIES_KILL_WITHIN",
+    "GE_DEAD_BODIES_LEVEL",
+    "GE_DEAD_BODIES_LOG",
+    "GE_DEAD_BODIES_STATE",
     "GE_DEBUGPOS",
     "GE_DEC_PULL",
     "GE_DEC_TRACE",
@@ -183,6 +190,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_NOTICKCARRY",
     "GE_NOVISCRIPT",
     "GE_NOXLUSORT",
+    "GE_OBJTEST",
     "GE_OSK",
     "GE_OSKFONT",
     "GE_OSKTEXT",
@@ -296,6 +304,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_TRACE_TEXADDR",
     "GE_TRACE_TEXNUM",
     "GE_TRIHOIST",
+    "GE_TRIHOIST_CHECK",
     "GE_TWINSTICK_AUTO",
     "GE_TWINSTICK_AUTO_PADS",
     "GE_UNLOCKALL",
@@ -333,6 +342,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_XLU_ROOMMEAN",
     "GE_XLU_ROOMUNITS",
     "GE_XLU_ZBIAS",
+    "GE_RANDOMBLOOD"
 };
 
 #endif /* PORT_CONSOLE_ENV_H */

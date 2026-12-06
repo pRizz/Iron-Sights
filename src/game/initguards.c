@@ -7,6 +7,7 @@
 #include "initguards.h"
 #ifndef TARGET_N64
 #include "port_reinforcements.h"
+#include "port_dead_bodies.h"
 #endif
 
 void init_guards(void) {
@@ -33,6 +34,7 @@ void alloc_init_GUARDdata_entries(s32 count)
     g_NumChrSlots = count + 10; //special guards?
 #ifndef TARGET_N64
     g_NumChrSlots += portReinforcementsBeginStage(count); /* Reinforcements (FORK-081) */
+    g_NumChrSlots += portDeadBodiesStageSlots();          /* Visual Dead Bodies Kept (FORK-114) */
 #endif
 
     g_ChrSlots = mempAllocBytesInBank(align_addr_zero(g_NumChrSlots * sizeof(ChrRecord)), MEMPOOL_STAGE);

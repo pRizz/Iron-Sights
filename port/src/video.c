@@ -20,6 +20,7 @@
 #include "port_ads_accuracy.h"
 #include "port_gun_kick.h"
 #include "port_tracers.h"
+#include "port_dead_bodies.h" /* FORK-114: its defaults in the fresh midas.ini */
 #include "port_lockstep.h"   /* LP64-006: lockstep keeps the render thread off */
 #ifdef GE_COMPARE
 #include "port_gfx_digest.h" /* LP64-006 Task 7: GE_GFXDIGEST, the picture digest */
@@ -292,6 +293,7 @@ static int s_CfgTrueEnemyRockets = 1; /* 0 = restore the vanilla Enemy Rockets
                                        * the guard with their original
                                        * weapon right after giving them the
                                        * rocket launcher) */
+static int s_CfgRandomBlood = 0;   /* [display] random_blood: randomize blood splat colours */
 static int s_CfgShowFps = 0;          /* 1 = in-game FPS/TPS overlay strip */
 /* what midas.ini literally contained, so the derived value can be written back
  * only when the file disagrees */
@@ -1178,6 +1180,7 @@ static int videoSetDisplayOption(const char *key, const char *value)
     if (SDL_strcasecmp(key, "distance_fading") == 0) { s_CfgDistanceFading = SDL_atoi(value); return 1; }
     if (SDL_strcasecmp(key, "true_enemy_rockets") == 0) { s_CfgTrueEnemyRockets = SDL_atoi(value); return 1; }
     if (SDL_strcasecmp(key, "show_fps") == 0)      { s_CfgShowFps = SDL_atoi(value); return 1; }
+    if (SDL_strcasecmp(key, "random_blood") == 0)  { s_CfgRandomBlood = SDL_atoi(value); return 1; }
     if (SDL_strcasecmp(key, "classic_saved") == 0)
     {
         int f[CLASSIC_SAVED_MAX];
@@ -1611,6 +1614,7 @@ s32 portVideoOptionGet(const char *key, s32 *out)
     if (SDL_strcasecmp(key, "true_enemy_rockets") == 0) { *out = s_CfgTrueEnemyRockets; return 1; }
     if (SDL_strcasecmp(key, "adzy") == 0)          { *out = s_CfgAdzy;         return 1; }
     if (SDL_strcasecmp(key, "unlock_all") == 0)    { *out = s_CfgUnlockAll;    return 1; }
+    if (SDL_strcasecmp(key, "random_blood") == 0)    { *out = s_CfgRandomBlood;    return 1; }
     return 0;
 }
 
@@ -2438,8 +2442,11 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "stereo_pan=%d\n", s_CfgStereoPan);
     fprintf(f, "aim_lock=%d\n", s_CfgAimLock);
     fprintf(f, "aim_mode=1\n");
+    fprintf(f, "dual_ads=1\n");     /* PORT_DUAL_ADS_DEFAULT (FORK-108) */
     fprintf(f, "hip_arms=0\n");     /* PORT_HIP_ARMS_DEFAULT (FORK-075) */
     fprintf(f, "ads_spread=%d\nads_recoil=%d\n", PORT_ADS_ACCURACY_DEFAULT, PORT_ADS_ACCURACY_DEFAULT);
+    fprintf(f, "ads_aim_assist=0\n"); /* PORT_AIM_ASSIST_DEFAULT (FORK-109) */
+    fprintf(f, "show_aim_assist_cone=0\n"); /* PORT_AIM_ASSIST_DEBUG_DEFAULT (FORK-109) */
     fprintf(f, "weapon_kick=%d\n", PORT_GUN_KICK_DEFAULT);
     fprintf(f, "reload_speed=1\n"); /* PORT_RELOAD_SPEED_DEFAULT (FORK-071) */
     fprintf(f, "ammo_capacity=1\n"); /* PORT_AMMO_CAPACITY_DEFAULT (FORK-099) */
@@ -2448,6 +2455,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "lean_tilt=0\n");    /* PORT_LEAN_TILT_DEFAULT (FORK-073) */
     fprintf(f, "fog=1\n");          /* PORT_FOG_DEFAULT (FORK-074) */
     fprintf(f, "show_debug_pos=0\n"); /* PORT_DEBUG_POS_DEFAULT (FORK-084) */
+    fprintf(f, "skip_intro=0\n");   /* PORT_SKIP_INTRO_DEFAULT (FORK-121) */
     /* FORK-082: the Graphics page (port_graphics.h defaults) */
     fprintf(f, "graphics_look=%d\n", PORT_LOOK_DEFAULT); /* before the sliders it sets */
     fprintf(f, "tone_mapping=%d\n", PORT_TONE_MAPPING_DEFAULT);
@@ -2477,6 +2485,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "noclip_view=4\n");  /* PORT_NOCLIP_VIEW_DEFAULT (FORK-072) */
     fprintf(f, "sprint=1\nludicrous_sprint=0\n");
     fprintf(f, "hit_markers=1\n");
+    fprintf(f, "kill_markers=1\n");
     fprintf(f, "hit_sounds=1\n");
     fprintf(f, "damage_indicators=1\n");
     fprintf(f, "debrief_hit_map=1\n");
@@ -2488,6 +2497,8 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "reinforcements=0\n");          /* PORT_REINFORCEMENTS_DEFAULT (FORK-081) */
     fprintf(f, "headshots_only=0\n");          /* PORT_HEADSHOTS_ONLY_DEFAULT (FORK-083) */
     fprintf(f, "headshots_only_melee=1\n");    /* PORT_HEADSHOTS_ONLY_MELEE_DEFAULT (FORK-083) */
+    fprintf(f, "enemy_boxes=0\nenemy_xray=0\n"); /* PORT_WALLHACK_BOXES_DEFAULT, PORT_WALLHACK_XRAY_DEFAULT (FORK-110) */
+    fprintf(f, "dead_bodies_kept=%d\ndead_bodies_shootable=%d\n", PORT_DEAD_BODIES_DEFAULT, PORT_DEAD_BODIES_SHOOTABLE_DEFAULT); /* FORK-114 */
     fprintf(f, "objective_notifications=1\n");
     fprintf(f, "mission_hints=1\nmission_hints_shown=0\n");
     fprintf(f, "weapon_hud=1\n");
@@ -6303,4 +6314,12 @@ s32 portMpP1EndsMatch(void)
 s32 portVideoScopeSteady(void)
 {
     return s_CfgScopeSteady;
+}
+
+s32 portRandomBlood(void)
+{
+    static s32 env = -1;
+    s32 e = videoEnvKnob("GE_RANDOMBLOOD", &env);
+
+    return (e == 2) ? (s_CfgRandomBlood != 0) : e;
 }

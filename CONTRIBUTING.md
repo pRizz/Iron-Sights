@@ -1,9 +1,19 @@
 # Contributing to Iron Sights
 
+## Iron Sights fork: what's new
+
+A player-visible change also gets one line in
+[WHATS_NEW.md](WHATS_NEW.md), under the day's date, in the same commit:
+`python scripts/port/whats_new.py add "Added ... (FORK-NNN)"`. A commit that
+changes game files without one ends its message with `Changelog: none`. See
+[AGENTS.md](AGENTS.md#whats-new) for what counts and how a line is written.
+
 ## Iron Sights fork: change inventory
 
-For work in this fork, update [FORK_CHANGES.md](FORK_CHANGES.md) in the same change
-whenever you add, modify, remove or replace repository content. This includes
+For work in this fork, update the fork inventory in the same change
+whenever you add, modify, remove or replace repository content:
+[FORK_CHANGES.md](FORK_CHANGES.md) lists the entries, and each entry is its
+own file in [fork_changes](fork_changes/). This includes
 code, settings, fixes, documentation, tooling, tests, build configuration and
 repository rules. Update an existing entry for refinements, or add a stable
 `FORK-NNN` entry for a new area. Describe behavior/defaults, the difference from

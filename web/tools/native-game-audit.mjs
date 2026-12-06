@@ -1,7 +1,8 @@
 // Private audit access to existing exported counters. Never bundled in the site.
 import assert from 'node:assert/strict';
 
-export async function installGameProbe(page, { readMemory = false } = {}) {
+// `env` adds variables to the game's environment before it starts.
+export async function installGameProbe(page, { readMemory = false, env = {} } = {}) {
     await page.route('**/runtime/*/ProjectMidas.mjs', async (route) => {
         const response = await route.fetch();
         let source = await response.text();
@@ -20,6 +21,11 @@ export async function installGameProbe(page, { readMemory = false } = {}) {
                 'export default createMidas;',
                 `
 export default async function(options) {
+    const previous = options.preRun;
+    options.preRun = (module) => {
+        previous?.(module);
+        Object.assign(module.ENV, ${JSON.stringify(env)});
+    };
     const game = await createMidas(options);
     globalThis.midasAuditGame = game;
     return game;

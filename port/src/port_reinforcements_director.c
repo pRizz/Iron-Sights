@@ -1,7 +1,11 @@
 /* Reinforcements (FORK-081): the director. Rules and thresholds are in
  * port_reinforcements_director.h; the level settings in port_reinforcements.h.
- * GE_REINFORCEMENTS_LOG=1 logs each guard it sends: pad, route steps, distance
- * from Bond and the outfit it copied. */
+ * GE_REINFORCEMENTS_LOG=1 logs each guard it sends (pad, spot, route steps,
+ * distance from Bond and the outfit it copied), each search that finds no
+ * pad with the reasons, and a status line every 5 seconds.
+ * GE_REINFORCEMENTS_FORCE=1 sends without Bond being noticed, and
+ * GE_REINFORCEMENTS_EVERY=N (audits) sends one every N ticks at any level
+ * that sends at all. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,8 +21,11 @@
 #include "game/objecthandler.h"
 #include "game/player.h"
 #include "game/propobj.h"
+#include "game/stan.h"
+#include "memp.h"
 #include "port_reinforcements.h"
 #include "port_reinforcements_director.h"
+#include "port_model_hit_pool.h"
 
 extern s32 g_GlobalTimer;
 extern s32 chrGetNumFree(void);
@@ -140,29 +147,60 @@ static waypoint *nearestWaypoint(coord3d *pos)
     return best;
 }
 
-static s32 padClear(PadRecord *pad, coord3d *bond)
+/* Collision a spot is tested against, as chrAdjustPosForSpawn tests its own:
+ * what blocks the walk from the pad, and what a guard standing there hits. */
+#define SPOT_WALK_CD (CDTYPE_OBJS | CDTYPE_DOORS | CDTYPE_PATHBLOCKER)
+#define SPOT_FIT_CD (CDTYPE_OBJS | CDTYPE_DOORS | CDTYPE_PLAYERS | CDTYPE_CHRS | CDTYPE_PATHBLOCKER)
+#define SPOT_RADIUS 20.0f
+
+/* A free spot at a pad, or -1: the pad itself, then the two rings around it
+ * (port_reinforcements_director.h). It makes the tests chrSpawnAtCoord makes
+ * on a position, so the spawn that follows takes the spot as given. */
+static s32 chooseSpot(PadRecord *pad, coord3d *spot, StandTile **stan)
 {
     s32 i;
-    if (portSpawnTooClose(bond->f[0] - pad->pos.f[0], bond->f[1] - pad->pos.f[1], bond->f[2] - pad->pos.f[2],
-            PORT_SPAWN_BOND_CLEARANCE)) return FALSE;
-    for (i = 0; i < g_NumChrSlots; i++)
+    for (i = 0; i < PORT_DIRECTOR_PAD_SPOTS; i++)
     {
-        ChrRecord *chr = &g_ChrSlots[i];
-        if (chr->model == NULL || chr->prop == NULL) continue;
-        if (portSpawnTooClose(chr->prop->pos.f[0] - pad->pos.f[0], chr->prop->pos.f[1] - pad->pos.f[1],
-                chr->prop->pos.f[2] - pad->pos.f[2], PORT_SPAWN_CLEARANCE)) return FALSE;
+        StandTile *tile = pad->stan;
+        f32 dx, dz;
+        portDirectorSpotOffset(i, &dx, &dz);
+        spot->f[0] = pad->pos.f[0] + dx;
+        spot->f[1] = pad->pos.f[1];
+        spot->f[2] = pad->pos.f[2] + dz;
+        /* the walk from the pad also finds the spot's own floor tile */
+        if (i > 0 && !stanTestLineUnobstructed(&tile, pad->pos.f[0], pad->pos.f[2], spot->f[0], spot->f[2],
+                SPOT_WALK_CD, 0.0f, 1.0f, 0.0f, 1.0f)) continue;
+        if (stanTestVolume(&tile, spot->f[0], spot->f[2], SPOT_RADIUS, SPOT_FIT_CD, 0.0f, 1.0f) >= 0) continue;
+        if (!chrIsPosOffScreen(spot, tile) || !portReinforcementsDirectorSpotClear(spot)) continue;
+        *stan = tile;
+        return i;
     }
-    return TRUE;
+    return -1;
 }
 
-/* The best pad for the next guard, or NULL; *hopsOut gets its route steps. */
-static waypoint *choosePad(coord3d *bond, s32 *hopsOut)
+/* Why the last pad search found nothing (GE_REINFORCEMENTS_LOG). */
+static s32 searchInRange, searchOnScreen, searchNoSpot, searchBadRoute;
+
+/* Where the next guard starts. */
+typedef struct Start
+{
+    waypoint *point;
+    coord3d pos;
+    StandTile *stan;
+    s32 spot;   /* 0: on the pad */
+    s32 hops;
+} Start;
+
+/* The best pad for the next guard and a free spot at it; FALSE for none. */
+static s32 chooseStart(coord3d *bond, Start *best)
 {
     waypoint *candidates[CANDIDATE_MAX];
     waypoint *route[ROUTE_MAX];
-    waypoint *target = nearestWaypoint(bond), *node, *best = NULL;
-    s32 count = 0, tried = 0, bestHops = 0, i;
-    if (target == NULL) return NULL;
+    waypoint *target = nearestWaypoint(bond), *node;
+    s32 count = 0, tried = 0, i;
+    best->point = NULL;
+    searchInRange = searchOnScreen = searchNoSpot = searchBadRoute = 0;
+    if (target == NULL) return FALSE;
     for (node = g_CurrentSetup.pathwaypoints; node->padID >= 0 && count < CANDIDATE_MAX; node++)
     {
         PadRecord *pad = &g_CurrentSetup.pads[node->padID];
@@ -179,22 +217,24 @@ static waypoint *choosePad(coord3d *bond, s32 *hopsOut)
         candidates[i] = candidates[j];
         candidates[j] = node;
     }
+    searchInRange = count;
     for (i = 0; i < count && tried < PORT_DIRECTOR_CANDIDATES; i++)
     {
         PadRecord *pad = &g_CurrentSetup.pads[candidates[i]->padID];
-        s32 hops;
-        if (!chrIsPosOffScreen(&pad->pos, pad->stan) || !padClear(pad, bond)) continue;
+        Start start;
+        if (!chrIsPosOffScreen(&pad->pos, pad->stan)) { searchOnScreen++; continue; }
+        start.spot = chooseSpot(pad, &start.pos, &start.stan);
+        if (start.spot < 0) { searchNoSpot++; continue; }
         tried++;
-        hops = waypointFindRoute(candidates[i], target, route, ROUTE_MAX) - 1;
-        if (!portDirectorRouteInRange(hops)) continue;
-        if (best == NULL || hops < bestHops)
+        start.hops = waypointFindRoute(candidates[i], target, route, ROUTE_MAX) - 1;
+        if (!portDirectorRouteInRange(start.hops)) { searchBadRoute++; continue; }
+        if (best->point == NULL || start.hops < best->hops)
         {
-            best = candidates[i];
-            bestHops = hops;
+            start.point = candidates[i];
+            *best = start;
         }
     }
-    *hopsOut = bestHops;
-    return best;
+    return best->point != NULL;
 }
 
 static SourceGear *nearestGear(coord3d *pos)
@@ -226,23 +266,38 @@ static void giveGear(ChrRecord *chr, SourceGear *gear)
 
 static void sendGuard(coord3d *bond)
 {
-    s32 hops = 0;
-    waypoint *point = choosePad(bond, &hops);
+    Start start;
     PadRecord *pad;
     SourceGear *gear;
     PropRecord *prop;
     f32 angle;
-    if (point == NULL) return;
-    pad = &g_CurrentSetup.pads[point->padID];
+    if (!chooseStart(bond, &start))
+    {
+        if (logEnabled())
+        {
+            fprintf(stderr, "[reinforcements] t=%d no pad: %d in range, %d on screen, %d without a free spot, %d bad route\n",
+                g_GlobalTimer, searchInRange, searchOnScreen, searchNoSpot, searchBadRoute);
+        }
+        return;
+    }
+    pad = &g_CurrentSetup.pads[start.point->padID];
     gear = nearestGear(&pad->pos);
     if (gear == NULL) return;
     /* facing Bond, in atan2's -pi..pi as chrSpawnAtPad gives a pad's look */
-    angle = atan2f(bond->f[0] - pad->pos.f[0], bond->f[2] - pad->pos.f[2]);
+    angle = atan2f(bond->f[0] - start.pos.f[0], bond->f[2] - start.pos.f[2]);
     portReinforcementsSetDirectorSpawn(TRUE);
-    prop = chrSpawnAtCoord(gear->body, -1, &pad->pos, pad->stan, angle,
+    prop = chrSpawnAtCoord(gear->body, -1, &start.pos, start.stan, angle,
         ailistFindById(GAILIST_STANDARD_CLONE), 0);
     portReinforcementsSetDirectorSpawn(FALSE);
-    if (prop == NULL || prop->chr == NULL) return;
+    if (prop == NULL || prop->chr == NULL)
+    {
+        if (logEnabled())
+        {
+            fprintf(stderr, "[reinforcements] t=%d spawn refused at pad %d spot %d (%d route steps), %d free slots\n",
+                g_GlobalTimer, start.point->padID, start.spot, start.hops, chrGetNumFree());
+        }
+        return;
+    }
     giveGear(prop->chr, gear);
     portReinforcementsMarkDirectorGuard(prop->chr);
     {
@@ -250,26 +305,80 @@ static void sendGuard(coord3d *bond)
         if (slot >= 0 && slot < PORT_REINFORCEMENTS_MAX_SLOTS) slotDirector[slot] = TRUE;
         if (logEnabled())
         {
-            fprintf(stderr, "[reinforcements] t=%d director sent slot %d (body %d, gun %d) from pad %d: %d route steps, %.0f from Bond, %d free slots\n",
-                g_GlobalTimer, slot, gear->body, gear->itemR, point->padID, hops,
+            fprintf(stderr, "[reinforcements] t=%d director sent slot %d (body %d, gun %d) from pad %d spot %d: %d route steps, %.0f from Bond, %d free slots\n",
+                g_GlobalTimer, slot, gear->body, gear->itemR, start.point->padID, start.spot, start.hops,
                 sqrtf(flatDistSq(&prop->pos, bond)), chrGetNumFree());
         }
     }
     lastSpawn = g_GlobalTimer;
 }
 
+/* Hit entries no guard on screen holds (port_model_hit_pool.h). */
+static s32 hitEntriesFree(void)
+{
+    const ModelHitEntry *entry;
+    s32 count = 0;
+    for (entry = g_ModelHitFreeList; entry != NULL && count < PORT_MODEL_HIT_ENTRIES; entry = entry->next) count++;
+    return count;
+}
+
+/* GE_REINFORCEMENTS_LOG: every 5 seconds, how many guards the director and
+ * the level hold and what room is left. */
+static void logStatus(const PortReinforcementRules *rules, s32 living)
+{
+    static s32 lastStatus = -1;
+    s32 i, alive = 0, onScreen = 0;
+    if (lastStatus >= 0 && g_GlobalTimer >= lastStatus && g_GlobalTimer - lastStatus < 5 * PORT_REINFORCEMENTS_TICKS) return;
+    lastStatus = g_GlobalTimer;
+    for (i = 0; i < g_NumChrSlots; i++)
+    {
+        ChrRecord *chr = &g_ChrSlots[i];
+        if (chr->model == NULL || chr->prop == NULL) continue;
+        if (!chrIsDead(chr)) alive++;
+        if (chr->prop->flags & PROPFLAG_ONSCREEN) onScreen++;
+    }
+    fprintf(stderr, "[reinforcements] t=%d status: director %d of %d alive, chrs %d alive %d on screen, %d of %d slots free, %d of %d hit entries free, stage bank %d bytes left\n",
+        g_GlobalTimer, living, rules->directorCap, alive, onScreen, chrGetNumFree(), g_NumChrSlots,
+        hitEntriesFree(), PORT_MODEL_HIT_ENTRIES, (s32)mempGetBankSizeLeft(MEMPOOL_STAGE));
+}
+
+/* GE_REINFORCEMENTS_FORCE=1 (audits): the director sends without Bond being
+ * noticed, so a soak can start where no guard sees him. */
+static s32 forced(void)
+{
+    static s32 cached = -1;
+    if (cached < 0) cached = getenv("GE_REINFORCEMENTS_FORCE") != NULL;
+    return cached;
+}
+
+/* GE_REINFORCEMENTS_EVERY=N (audits): the level's own interval gives way to N
+ * ticks, so a soak that needs thousands of guards (Visual Dead Bodies Kept,
+ * FORK-114) gets them in minutes. */
+static s32 forcedTicks(void)
+{
+    static s32 cached = -1;
+    if (cached < 0)
+    {
+        const char *env = getenv("GE_REINFORCEMENTS_EVERY");
+        cached = env != NULL && atoi(env) > 0 ? atoi(env) : 0;
+    }
+    return cached;
+}
+
 void portReinforcementsDirectorTick(void)
 {
-    const PortReinforcementRules rules = portReinforcementsStageRules();
+    PortReinforcementRules rules = portReinforcementsStageRules();
     PropRecord *bond;
     s32 living;
+    if (rules.directorTicks > 0 && forcedTicks() > 0) rules.directorTicks = forcedTicks();
     if (rules.directorTicks <= 0 || g_ChrSlots == NULL || g_CurrentPlayer == NULL || g_CurrentPlayer->bonddead) return;
     bond = getCurrentPlayerProp();
     if (bond == NULL) return;
-    if (scanGuards(&living) || alarmIsActive()) lastNoticed = g_GlobalTimer;
+    if (scanGuards(&living) || alarmIsActive() || forced()) lastNoticed = g_GlobalTimer;
+    if (logEnabled()) logStatus(&rules, living);
     if (!portDirectorDue(&rules, portDirectorActive(lastNoticed, g_GlobalTimer), living, lastSpawn,
             g_GlobalTimer, chrGetNumFree())) return;
-    if (lastTry >= 0 && g_GlobalTimer - lastTry < PORT_DIRECTOR_TRY_TICKS) return;
+    if (lastTry >= 0 && g_GlobalTimer - lastTry < (forcedTicks() > 0 ? forcedTicks() : PORT_DIRECTOR_TRY_TICKS)) return;
     lastTry = g_GlobalTimer;
     sendGuard(&bond->pos);
 }

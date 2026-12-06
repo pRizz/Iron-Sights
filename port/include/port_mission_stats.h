@@ -9,6 +9,10 @@
  * completions tell them apart: a capped time shows only where one was
  * recorded here.
  *
+ * A run also keeps the health and armor Bond ended it with (2026-12-05),
+ * which the debrief shows for every solo run and the record card for the
+ * run behind a best time.
+ *
  * Runs are recorded under the stock save's rule (not 007, no cheats), only
  * in solo play outside demo playback. Harness runs (GE_NOINISAVE or
  * GE_WINDOW) read the file but never write it. */
@@ -21,6 +25,7 @@
 #define PORT_MISSION_STATS_MISSIONS 20      /* SP_LEVEL_DAM .. SP_LEVEL_MAX - 1 */
 #define PORT_MISSION_STATS_DIFFICULTIES 3   /* Agent, Secret Agent, 00 Agent */
 #define PORT_MISSION_STATS_UNTIMED 1023     /* the stock save's cap */
+#define PORT_MISSION_VITAL_FULL 1000        /* a full health or armor bar, in a run's units */
 
 /* Which runs a record or a count covers. */
 enum {
@@ -50,6 +55,11 @@ typedef struct PortMissionRun {
     s32 reinforcements;    /* PORT_REINFORCEMENTS_* (FORK-081) */
     s32 headshotsOnly;
     s32 date;              /* YYYYMMDD local, 0 unknown */
+    /* What Bond ended the run with, in thousandths of a full bar. A
+     * completed run's health is never 0: 0 is a record from before these
+     * were kept, and its armor is then unknown too. */
+    s32 health;
+    s32 armor;
 } PortMissionRun;
 
 /* Every run started on one mission and difficulty in one mode. */
@@ -92,6 +102,36 @@ static inline s32 portMissionStatsRecordSeconds(s32 record, s32 frames)
 {
     return record == PORT_MISSION_RECORD_HEADSHOTS ? portMissionStatsHeadshotsSeconds(frames)
                                                    : portMissionStatsSaveSeconds(frames);
+}
+
+/* A health or armor bar (bondhealth, bondarmour: 0 to 1) in a run's units.
+ * Any health or armor left is at least 1, so only none reads 0. */
+static inline s32 portMissionStatsVitalUnits(f32 bar)
+{
+    s32 units;
+    if (!(bar > 0.0f)) return 0;
+    if (bar >= 1.0f) return PORT_MISSION_VITAL_FULL;
+    units = (s32)(bar * PORT_MISSION_VITAL_FULL + 0.5f);
+    if (units < 1) return 1;
+    return units >= PORT_MISSION_VITAL_FULL ? PORT_MISSION_VITAL_FULL - 1 : units;
+}
+
+/* The percent shown for a run's units: only a full bar reads 100 and only
+ * an empty one 0. */
+static inline s32 portMissionStatsVitalPercent(s32 units)
+{
+    s32 percent;
+    if (units <= 0) return 0;
+    if (units >= PORT_MISSION_VITAL_FULL) return 100;
+    percent = (units + 5) / 10;
+    if (percent < 1) return 1;
+    return percent > 99 ? 99 : percent;
+}
+
+/* Whether a record holds its run's ending health and armor. */
+static inline s32 portMissionStatsRunHasVitals(const PortMissionRun *run)
+{
+    return run->health > 0;
 }
 
 /* Whether a run replaces the kept record. A record is only ever the run
@@ -138,6 +178,9 @@ void portMissionStatsStageEnd(s32 stage, s32 allComplete);   /* bossReturnTitleS
 void portMissionStatsStageExit(s32 stage);   /* bossRunTitleStage: any exit not yet counted */
 void portMissionStatsMissionRecorded(void);                  /* end_of_mission_briefing */
 const PortMissionDebriefNote *portMissionStatsDebriefNote(void);
+/* The health and armor the run just played ended with, in a run's units:
+ * every solo run, recorded or not. FALSE when there is none to show. */
+s32 portMissionStatsDebriefVitals(s32 *health, s32 *armor);
 /* The hit map probe's debrief fixture (port_hitmap_probe.c). */
 void portMissionStatsDebriefNoteSet(const PortMissionDebriefNote *note);
 

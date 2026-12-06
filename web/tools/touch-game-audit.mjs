@@ -7,6 +7,14 @@ import { launchAuditBrowser } from './browser-choice.mjs';
 import { installGameProbe } from './native-game-audit.mjs';
 import { observeAudio, readAudio } from './audio-observer.mjs';
 import { auditTouchWatch } from './touch-watch-audit.mjs';
+import { auditFramePace } from './frame-pace-audit.mjs';
+import {
+    reportViewport,
+    resizeUnreported,
+    stickLayout,
+    unstickLayout,
+    viewportModels,
+} from './stale-viewport.mjs';
 
 const [rom, outputPath = '../build/web-touch/game', origin = 'http://127.0.0.1:4177/Iron-Sights/'] =
     process.argv.slice(2);
@@ -14,11 +22,10 @@ if (!rom) throw new Error('Usage: touch-game-audit.mjs private-rom private-outpu
 const output = resolve(outputPath);
 await mkdir(output, { recursive: true });
 const { browser, kind } = await launchAuditBrowser();
+const startSize =
+    process.env.MIDAS_TABLET === '1' ? { width: 1024, height: 768 } : { width: 844, height: 390 };
 const context = await browser.newContext({
-    viewport:
-        process.env.MIDAS_TABLET === '1'
-            ? { width: 1024, height: 768 }
-            : { width: 844, height: 390 },
+    viewport: startSize,
     deviceScaleFactor: Number(process.env.MIDAS_DPR || 2),
     isMobile: true,
     hasTouch: true,
@@ -41,12 +48,19 @@ if (kind === 'webkit')
         // Desktop WebKit's mobile viewport driver does not expose iOS hardware points.
         Object.defineProperty(Navigator.prototype, 'maxTouchPoints', { get: () => 5 });
     });
+await context.addInitScript(viewportModels);
 const page = await context.newPage();
 if (kind === 'chromium') {
     const focus = await context.newCDPSession(page);
     await focus.send('Emulation.setFocusEmulationEnabled', { enabled: false });
 }
-await installGameProbe(page, { readMemory: !!process.env.MIDAS_TOUCH_WATCH_MAP });
+// MIDAS_FRAME_GATE=0 plays with the frame pacing's wait off (GE_WEB_FRAME_GATE=0),
+// the control for its step below.
+const frameGate = process.env.MIDAS_FRAME_GATE !== '0';
+await installGameProbe(page, {
+    readMemory: !!process.env.MIDAS_TOUCH_WATCH_MAP,
+    env: frameGate ? {} : { GE_WEB_FRAME_GATE: '0' },
+});
 await page.addInitScript(observeAudio);
 const errors = [];
 page.on('pageerror', (error) => errors.push(String(error)));
@@ -129,6 +143,10 @@ try {
             const canvas = document.querySelector('#canvas');
             const stage = canvas.parentElement;
             const box = canvas.getBoundingClientRect();
+            const stageBox = stage.getBoundingClientRect();
+            const maybeOverlay = document.querySelector('.touch-controls');
+            const overlayBox = (maybeOverlay ?? stage).getBoundingClientRect();
+            const corner = (rect) => [rect.left, rect.top, rect.width, rect.height];
             const shown = [
                 stage.clientWidth,
                 Math.min(stage.clientHeight, (stage.clientWidth * 3) / 4),
@@ -138,6 +156,21 @@ try {
                 actual: [canvas.width, canvas.height],
                 css: [canvas.clientWidth, canvas.clientHeight],
                 stage: [stage.clientWidth, stage.clientHeight],
+                // The stage against the window the browser laid out, and the
+                // controls against the stage.
+                window: [
+                    0,
+                    0,
+                    document.documentElement.clientWidth,
+                    document.documentElement.clientHeight,
+                ],
+                stageBox: corner(stageBox),
+                overlayBox: corner(overlayBox),
+                lifts: ['left', 'right'].map(
+                    (side) =>
+                        parseFloat(maybeOverlay?.style.getPropertyValue(`--touch-lift-${side}`)) ||
+                        0,
+                ),
                 covered:
                     Math.abs(box.width - shown[0]) <= 1 && Math.abs(box.height - shown[1]) <= 1,
                 dpr: devicePixelRatio,
@@ -148,23 +181,47 @@ try {
                 ],
             };
         });
-    const expectFilledStage = async (label) => {
+    // maybeVisible is the visible window when the browser's layout is not it.
+    const expectFilledStage = async (label, maybeVisible) => {
+        // Wait for the stage to reach the window and the picture to reach the
+        // stage; a picture that still fits the old stage is not an answer.
         await page
             .waitForFunction(
-                () => {
+                (maybeSize) => {
                     const canvas = document.querySelector('#canvas');
                     const stage = canvas.parentElement;
+                    const root = document.documentElement;
+                    const wanted = maybeSize ?? {
+                        width: root.clientWidth,
+                        height: root.clientHeight,
+                    };
+                    const box = stage.getBoundingClientRect();
                     const height = Math.min(stage.clientHeight, (stage.clientWidth * 3) / 4);
                     return (
+                        Math.abs(box.width - wanted.width) <= 1 &&
+                        Math.abs(box.height - wanted.height) <= 1 &&
                         canvas.width === Math.round(stage.clientWidth * devicePixelRatio) &&
                         canvas.height === Math.round(height * devicePixelRatio)
                     );
                 },
-                undefined,
+                maybeVisible,
                 { timeout: 10000 },
             )
             .catch(() => {});
         const state = await filledStage();
+        const near = (actual, expected) =>
+            actual.every((value, index) => Math.abs(value - expected[index]) <= 1);
+        const visible = maybeVisible
+            ? [0, 0, maybeVisible.width, maybeVisible.height]
+            : state.window;
+        assert.ok(
+            near(state.stageBox, visible),
+            `${label}: stage ${state.stageBox} does not fill the window ${visible}`,
+        );
+        assert.ok(
+            near(state.overlayBox, state.stageBox),
+            `${label}: touch controls ${state.overlayBox} are off the stage ${state.stageBox}`,
+        );
         assert.deepEqual(
             state.actual,
             state.expected,
@@ -261,6 +318,8 @@ try {
     assert.equal(await page.evaluate(() => !!document.pointerLockElement), false);
     await expect(page.locator('.pause-overlay')).toHaveCount(0);
     await expect(page.locator('.mouse-capture-hint')).toHaveCount(0);
+    // FORK-120: the game follows the page's frame rate, and says why it is slow.
+    console.log('Frame pacing', JSON.stringify(await auditFramePace(page, output, frameGate)));
     const before = await sample();
     await tap(action('aim'));
     await expect(action('aim')).toHaveAttribute('aria-pressed', 'true');
@@ -372,6 +431,20 @@ try {
             audio.some((s) => s.state === 'running' && Math.max(s.peak, s.outputPeak) > 0.00001),
             'Touch gestures did not unlock game audio',
         );
+    // Corner lifts once the controls have settled over the picture.
+    const settledLifts = async () => {
+        await page.waitForTimeout(1500);
+        return (await filledStage()).lifts;
+    };
+    // The browser's bar showing and hiding changes the height alone. It also
+    // measures the lifts afresh, so the comparisons below start from a rest.
+    await resizeUnreported(page, { width: startSize.width, height: startSize.height - 56 });
+    await expectFilledStage('Browser bar shown');
+    await reportViewport(page);
+    await resizeUnreported(page, startSize);
+    await expectFilledStage('Browser bar hidden');
+    await reportViewport(page);
+    const startLifts = await settledLifts();
     await resize(390, 844);
     for (const element of [page.locator('.touch-stick'), action('fire'), action('watch')]) {
         const box = await element.boundingBox();
@@ -382,9 +455,36 @@ try {
     }
     const portrait = await expectFilledStage('Portrait rotation');
     await page.screenshot({ path: resolve(output, 'portrait.png') });
+    // Back the other way: the picture fills the window again and the controls
+    // sit where they did before the rotation.
+    await resize(startSize.width, startSize.height);
+    const returned = await expectFilledStage('Rotation back');
+    const returnedLifts = await settledLifts();
+    assert.deepEqual(returnedLifts, startLifts, 'Rotating there and back moved the controls');
+    await page.screenshot({ path: resolve(output, 'rotated-back.png') });
+    // Rotations the page hears no event for are followed all the same.
+    await resizeUnreported(page, { width: 390, height: 844 });
+    const unreportedPortrait = await expectFilledStage('Unreported portrait rotation');
+    await reportViewport(page);
+    await resizeUnreported(page, startSize);
+    const unreported = await expectFilledStage('Unreported rotation back');
+    assert.deepEqual(
+        await settledLifts(),
+        startLifts,
+        'An unreported rotation there and back moved the controls',
+    );
+    await reportViewport(page);
+    await page.screenshot({ path: resolve(output, 'unreported-back.png') });
     await resize(1024, 768);
     const tablet = await expectFilledStage('Tablet resize');
     await page.screenshot({ path: resolve(output, 'tablet.png') });
+    // Chrome on an iPad after a turn: the window is wider and less tall than
+    // the layout the browser keeps. The picture follows what is visible.
+    const turned = { width: 1400, height: 600 };
+    await stickLayout(page, turned);
+    const stuck = await expectFilledStage('Window wider than the layout', turned);
+    await unstickLayout(page);
+    const unstuck = await expectFilledStage('Layout following again');
     assert.deepEqual(errors, []);
     await writeFile(
         resolve(output, 'report.json'),
@@ -393,14 +493,21 @@ try {
                 before,
                 resolution,
                 portrait: { actual: portrait.actual, css: portrait.css },
+                returned: { actual: returned.actual, css: returned.css, lifts: returnedLifts },
+                unreported: {
+                    portrait: unreportedPortrait.actual,
+                    back: unreported.actual,
+                },
+                startLifts,
                 tablet: { actual: tablet.actual, css: tablet.css },
+                stuck: { actual: stuck.actual, css: stuck.css, after: unstuck.actual },
                 renderedFps,
                 moved,
                 audio,
                 audioAvailable,
                 errors,
                 contexts,
-                checks: 'cursor-only startup/menus to Dam, hidden HUD during intro, native input-ready fade, Z firing, thumbstick, Start watch, hidden Pause/Options, focus pause/resume, audio, portrait/tablet bounds, stage-filling framebuffer after rotation',
+                checks: 'cursor-only startup/menus to Dam, hidden HUD during intro, native input-ready fade, Z firing, thumbstick, Start watch, hidden Pause/Options, focus pause/resume, audio, portrait/tablet bounds, window-filling stage and stage-filling framebuffer after the browser bar and reported and unreported rotations both ways and a layout left narrower than the window, controls on the stage',
                 driver:
                     kind === 'webkit'
                         ? 'desktop WebKit: simulated touch capability/resize; single pointer drag'

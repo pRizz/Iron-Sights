@@ -39,6 +39,8 @@ extern s32 objectiveGetStatus_WEAK(s32 objectiveNum, s32);
 
 #ifndef TARGET_N64
 #include "port_reinforcements.h"
+#include "port_boss_toughness.h"   /* FORK-119 */
+#include "port_ending_song.h"
 
 /* PORT: GE_AIDBG=1 traces every AI list switch and AI PRINT (chrnum, list id,
  * resolved pointer), to find which code parks a chr in m_DeadAI and whether
@@ -1873,7 +1875,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                 {
                     AiIFIveNotBeenSeenRecord *ai = AiListp + Offset;
 #ifndef TARGET_N64
-                    /* Reinforcements (FORK-081): Relentless, off screen, in Rare's clone list */
+                    /* Reinforcements (FORK-081): above Original, off screen, in Rare's clone list */
                     if (!(ChrEntityp->chrflags & CHRFLAG_HAS_BEEN_ON_SCREEN)
                         || portReinforcementsTreatAsUnseen(ChrEntityp, AiListp))
 #else
@@ -2694,6 +2696,9 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     f32                          value = (ai->HEALTH) * 0.1f;
                     ChrRecord                   *chr   = chrFindById(ChrEntityp, ai->CHR_NUM);
 
+#ifndef TARGET_N64
+                    value = portBossToughnessCompare(chr, value); /* Relentless bosses (FORK-119) */
+#endif
                     if (chr && ((chr->maxdamage - chr->damage) < value))
                     {
                         Offset = chraiGoToLabel(AiListp, Offset, ai->GOTOLABEL);
@@ -2710,6 +2715,9 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     f32                             value = (ai->HEALTH) * 0.1f;
                     ChrRecord                      *chr   = chrFindById(ChrEntityp, ai->CHR_NUM);
 
+#ifndef TARGET_N64
+                    value = portBossToughnessCompare(chr, value); /* Relentless bosses (FORK-119) */
+#endif
                     if (chr && ((chr->maxdamage - chr->damage) > value))
                     {
                         Offset = chraiGoToLabel(AiListp, Offset, ai->GOTOLABEL);
@@ -3039,6 +3047,9 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                 {
                     AiSetMyHealthTotalRecord *ai     = AiListp + Offset;
                     f32                       amount = ntohs(ai->HEALTH) * 0.1f;
+#ifndef TARGET_N64
+                    amount = portBossToughnessHealth(ChrEntityp, amount); /* Relentless bosses (FORK-119) */
+#endif
                     chrSetMaxDamage(ChrEntityp, amount);
                     Offset += sizeof(AiSetMyHealthTotalRecord);
                     break;
@@ -3047,6 +3058,9 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                 {
                     AiSetMyArmourRecord *ai     = AiListp + Offset;
                     f32                  amount = ntohs(ai->AMOUNT) * 0.1f; /*if (cheatIsActive(CHEAT_ENEMYSHIELDS)) { amount = amount < 8 ? 8 : amount; } */
+#ifndef TARGET_N64
+                    amount = portBossToughnessArmour(ChrEntityp, amount); /* Relentless bosses (FORK-119) */
+#endif
                     chrAddHealth(ChrEntityp, amount);
                     Offset += sizeof(AiSetMyArmourRecord);
                     break;
@@ -3692,7 +3706,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     ObjectRecord          *hatobj;
                     // bool tryhat;
 #ifndef TARGET_N64
-                    /* Reinforcements (FORK-081): More and Relentless clone soldiers without the flag */
+                    /* Reinforcements (FORK-081): above Original, soldiers clone without the flag */
                     if (chr && ((chr->chrflags & CHRFLAG_CLONE) || portReinforcementsMayClone(chr)))
 #else
                     if (chr && (chr->chrflags & CHRFLAG_CLONE))
@@ -4062,6 +4076,16 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     }
                     else
                     {
+#ifndef TARGET_N64
+                        /* FORK-104: the ending song's last phrase sounds first
+                         * (port_ending_song.h); ask again on the next pass */
+                        if (ChrEntityp && portEndingSongHoldsExit())
+                        {
+                            ChrEntityp->ailist   = AiListp;
+                            ChrEntityp->aioffset = Offset;
+                            return;
+                        }
+#endif
                         bossReturnTitleStage();
                     }
                     Offset += sizeof(AiEndLevelRecord);

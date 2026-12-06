@@ -17,7 +17,9 @@
  *  2. Glow: the bright pass (linear light above 0.4 luminance and above its
  *     surroundings, so a whole snowfield does not glow) sampled at four
  *     mip levels of the half-size buffer and added, so lamps, sky and flashes
- *     bleed a soft halo; a curve rolls the result off afterwards.
+ *     bleed a soft halo; a curve rolls the result off afterwards. With Gun
+ *     and Hands on, the surroundings are also read before the guns draw
+ *     (gfx_opengl_grade_surround) and the brighter reading counts.
  *  3. Brightness (an exposure gain) and Contrast (a power around mid grey).
  *  4. Intensity mixes in a filmic highlight roll-off: an ACES-fitted curve on a
  *     highlight range recovered from the image (inverse Reinhard on luminance,
@@ -50,13 +52,21 @@
 static bool gl_grade_failed = false;
 static GLuint gl_grade_prog = 0, gl_grade_bright_prog = 0, gl_grade_vao = 0, gl_grade_vbo = 0;
 static GLuint gl_grade_copy = 0, gl_grade_copy_fbo = 0, gl_grade_glow = 0, gl_grade_glow_fbo = 0;
+/* Glow's surroundings before the guns (gfx_opengl_grade_surround): a second
+ * scene copy with its mips, made when first asked for; ready = this view's
+ * was taken since the last grade */
+static GLuint gl_grade_before = 0, gl_grade_before_fbo = 0;
+static uint32_t gl_grade_before_w = 0, gl_grade_before_h = 0;
+static GLenum gl_grade_before_fmt = 0;
+static bool gl_grade_before_ok = false, gl_grade_before_ready = false;
 static uint32_t gl_grade_w = 0, gl_grade_h = 0;
 static GLenum gl_grade_fmt = 0;
 static GLint gl_grade_u_scene = -1, gl_grade_u_glowtex = -1, gl_grade_u_hdr = -1, gl_grade_u_exposure = -1,
              gl_grade_u_expand = -1, gl_grade_u_bright = -1, gl_grade_u_contrast = -1, gl_grade_u_filmic = -1,
              gl_grade_u_vibrance = -1, gl_grade_u_clarity = -1, gl_grade_u_sharpen = -1, gl_grade_u_glow = -1,
              gl_grade_u_peak = -1, gl_grade_u_split = -1, gl_grade_u_texel = -1, gl_grade_u_size = -1,
-             gl_grade_u_bp_scene = -1, gl_grade_u_bp_texel = -1, gl_grade_u_sat = -1, gl_grade_u_tone = -1,
+             gl_grade_u_bp_scene = -1, gl_grade_u_bp_texel = -1, gl_grade_u_bp_around = -1,
+             gl_grade_u_sat = -1, gl_grade_u_tone = -1,
              gl_grade_u_fade = -1, gl_grade_u_vignette = -1, gl_grade_u_grain = -1, gl_grade_u_frame = -1,
              gl_grade_u_temp = -1, gl_grade_u_shadow = -1, gl_grade_u_high = -1, gl_grade_u_rect = -1,
              gl_grade_u_adapt = -1, gl_grade_u_auto = -1, gl_grade_u_keylog = -1;
@@ -176,9 +186,18 @@ static const char* const kGradeFs =
 
 /* Glow's bright pass, at half size: linear light above 0.4 luminance and above
  * 1.25x its surroundings (a 32x32 mip average), so lamps, flashes and sky edges
- * glow while a wide bright area such as a snowfield does not haze over */
+ * glow while a wide bright area such as a snowfield does not haze over. The
+ * first-person gun, hands and arms are no part of the scene's surroundings: in
+ * front of snow they pulled the average down and the snow beside them glowed
+ * as a pale band (issue 15). uAround is the scene as it was before the guns
+ * were drawn, with the same mips, and the brighter of the two averages
+ * counts: the earlier one where the guns darkened it, the later one where a
+ * muzzle flash or a pale sleeve is held against itself. Where no gun reaches
+ * a block the two are the same pixels, so the rest of the picture is
+ * unchanged. Without an earlier reading uAround is the scene copy itself. */
 static const char* const kGradeBrightFs =
     "uniform sampler2D uScene;\n"
+    "uniform sampler2D uAround;\n"
     "uniform vec2 uTexel;\n"
     "out vec4 outColor;\n"
     "void main() {\n"
@@ -186,7 +205,8 @@ static const char* const kGradeBrightFs =
     "    vec2 uv = gl_FragCoord.xy * uTexel;\n"
     "    vec3 c = pow(texture(uScene, uv).rgb, vec3(2.2));\n"
     "    float l = dot(c, LUM);\n"
-    "    float around = dot(pow(textureLod(uScene, uv, 5.0).rgb, vec3(2.2)), LUM);\n"
+    "    float around = max(dot(pow(textureLod(uScene, uv, 5.0).rgb, vec3(2.2)), LUM),\n"
+    "                       dot(pow(textureLod(uAround, uv, 5.0).rgb, vec3(2.2)), LUM));\n"
     "    outColor = vec4(c * (max(l - max(0.4, around * 1.25), 0.0) / max(l, 1e-4)), 1.0);\n"
     "}\n";
 
@@ -241,6 +261,7 @@ static bool gl_grade_program(void) {
     gl_grade_u_keylog = glGetUniformLocation(g, "uKeyLog");
     gl_grade_u_bp_scene = glGetUniformLocation(gl_grade_bright_prog, "uScene");
     gl_grade_u_bp_texel = glGetUniformLocation(gl_grade_bright_prog, "uTexel");
+    gl_grade_u_bp_around = glGetUniformLocation(gl_grade_bright_prog, "uAround");
     static const float quad[] = { -1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f };
     /* leave the renderer's VAO and buffer bound: it sets attribute pointers into
      * whatever VAO is bound, and once overwrote this quad's (half a window drew) */
@@ -279,6 +300,19 @@ static bool gl_grade_target(GLuint* tex, GLuint* fbo, uint32_t w, uint32_t h, GL
     return glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
 }
 
+/* Glow's second scene copy, for the reading before the guns; false when the
+ * driver refuses it, and then the bright pass keeps its one reading */
+static bool gl_grade_before_target(uint32_t w, uint32_t h, GLenum fmt) {
+    if (gl_grade_before_fbo != 0 && w == gl_grade_before_w && h == gl_grade_before_h && fmt == gl_grade_before_fmt) {
+        return gl_grade_before_ok;
+    }
+    gl_grade_before_ok = gl_grade_target(&gl_grade_before, &gl_grade_before_fbo, w, h, fmt);
+    gl_grade_before_w = w;
+    gl_grade_before_h = h;
+    gl_grade_before_fmt = fmt;
+    return gl_grade_before_ok;
+}
+
 /* the scene copy (the bound target's size and format: RGB8, or RGBA16F while
  * HDR Output runs - GLES and WebGL resolve MSAA only between identical formats)
  * and Glow's half-size buffer */
@@ -297,13 +331,16 @@ static bool gl_grade_buffers(uint32_t w, uint32_t h, GLenum fmt) {
     return ok;
 }
 
-/* copy the target, build its mips and (with Glow) the bright pass's */
+/* copy the target, build its mips and (with Glow) the bright pass's; texture
+ * unit 0 is active on entry and on return */
 static void gl_grade_prepare(GLuint draw_fbo, const Framebuffer& fb, bool glow) {
     glBindFramebuffer(GL_READ_FRAMEBUFFER, draw_fbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gl_grade_copy_fbo);
     glBlitFramebuffer(0, 0, fb.width, fb.height, 0, 0, fb.width, fb.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D, gl_grade_copy);
     glGenerateMipmap(GL_TEXTURE_2D);
+    const bool before = gl_grade_before_ready;
+    gl_grade_before_ready = false; /* one view's reading serves one grade */
     if (!glow) return;
     const uint32_t hw = (fb.width + 1) / 2, hh = (fb.height + 1) / 2;
     glBindFramebuffer(GL_FRAMEBUFFER, gl_grade_glow_fbo);
@@ -311,6 +348,10 @@ static void gl_grade_prepare(GLuint draw_fbo, const Framebuffer& fb, bool glow) 
     glUseProgram(gl_grade_bright_prog);
     glUniform1i(gl_grade_u_bp_scene, 0);
     glUniform2f(gl_grade_u_bp_texel, 1.0f / (float)hw, 1.0f / (float)hh);
+    glUniform1i(gl_grade_u_bp_around, 1);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, before ? gl_grade_before : gl_grade_copy);
+    glActiveTexture(GL_TEXTURE0);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glBindTexture(GL_TEXTURE_2D, gl_grade_glow);
     glGenerateMipmap(GL_TEXTURE_2D);
@@ -445,4 +486,51 @@ static void gfx_opengl_grade(const struct GfxGradeParams* p) {
     if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
     if (cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
     if (stencil) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
+}
+
+/* Glow's surroundings before the first-person guns (issue 15): at G_NOOP 0x66
+ * with 1 in its low bits, sent before the guns when Gun and Hands and Glow are
+ * on. The bound target is copied (and resolved, when multisampled) into the
+ * second scene copy and its mips are built; the bright pass of the grade that
+ * follows the guns reads its 32x32 level beside its own. The copy takes the
+ * player's view (GL's viewport, as the grade takes it) and 64 pixels around
+ * it, which the averages along the view's edge reach into, so in split screen
+ * each view takes its own reading. The cost is per GL step, not per pixel:
+ * the copy alone took 8% off four-player Temple's unpaced frame rate and each
+ * further blit, mip build or texture copy about 3%, so this is one copy and
+ * one mip build. Only the state touched is saved: neither step uses the
+ * program, the viewport or blend state, but the scissor test clips a blit.
+ * The first grade compiles the programs and finds what the driver lacks;
+ * until it has, the bright pass keeps its one reading. */
+static void gfx_opengl_grade_surround(void) {
+    gl_grade_before_ready = false;
+    if (gl_grade_failed || gl_grade_prog == 0 || !gfx_framebuffers_enabled || current_framebuffer >= framebuffers.size()) return;
+    const Framebuffer& fb = framebuffers[current_framebuffer];
+    const GLenum fmt = gl_target_is_float(current_framebuffer) ? GL_RGBA16F : GL_RGB8;
+
+    GLint viewport[4], tex, read_fbo, draw_fbo;
+    const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
+
+    const GLint pad = 64;
+    const GLint x0 = std::max(viewport[0] - pad, 0), y0 = std::max(viewport[1] - pad, 0);
+    const GLint x1 = std::min(viewport[0] + viewport[2] + pad, (GLint)fb.width);
+    const GLint y1 = std::min(viewport[1] + viewport[3] + pad, (GLint)fb.height);
+    if (x1 > x0 && y1 > y0 && gl_grade_before_target(fb.width, fb.height, fmt)) {
+        glDisable(GL_SCISSOR_TEST);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)draw_fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gl_grade_before_fbo);
+        glBlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        glBindTexture(GL_TEXTURE_2D, gl_grade_before);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        gl_grade_before_ready = true;
+    }
+
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+    if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
 }

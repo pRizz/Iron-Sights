@@ -30,6 +30,7 @@
 #include "port_crosshair.h"
 #include "port_enhanced_fonts.h"
 #include "port_options.h"
+#include "port_settings_reset.h" /* FORK-103: Reset All */
 #if defined(_WIN32) || defined(MIDAS_LINUX_CRASH)
 #include "port_crash.h"
 #endif
@@ -153,8 +154,18 @@ static const s32 sAimModeVals[] = { 1, 0 };
 static const char *const sAimModeText[] = { "ADS\n", "Red Reticle\n" };
 static const s32 sKnifeAdsVals[] = { 0, 1 };
 static const char *const sKnifeAdsText[] = { "Butt Centered\n", "Tip Centered\n" };
+/* ADS Aim Assist (FORK-109): how hard raising the sights turns the view to an enemy (port_ads_aim_assist.h) */
+static const s32 sAimAssistVals[] = { 0, 1, 2, 3, 4 };
+static const char *const sAimAssistText[] = { "Off\n", "Light\n", "Medium\n", "Heavy\n", "Aimbot\n" };
 static const s32 sWeaponKickVals[] = { 0, 1, 2, 3 };
 static const char *const sWeaponKickText[] = { "Original\n", "Enhanced\n", "Ludicrous\n", "Cartoon\n" };
+/* ADS Bullet Spread and Visual ADS Kick (FORK-045): the percent kept in ADS.
+ * The ends are named, so nobody reads 0% as "off" or the percent as the amount
+ * removed. The rows are ENUMP with base 0: the value is already a percent, so
+ * an off-list ini value (35) still reads "35%". */
+static const s32 sAdsKeptVals[] = { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 };
+static const char *const sAdsKeptText[] = { "None\n", "10%\n", "20%\n", "30%\n", "40%\n", "50%\n",
+                                            "60%\n", "70%\n", "80%\n", "90%\n", "Original\n" };
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
 /* Touch Controls Opacity (FORK-080): port/web/touch.c keeps the same steps */
 static const s32 sTouchOpacityVals[] = { 25, 35, 50, 75, 100 };
@@ -163,9 +174,10 @@ static const char *const sTouchOpacityText[] = { "25%\n", "35%\n", "50%\n", "75%
 /* Sprint FOV (FORK-006): how far the view widens while sprinting (port_sprint_feedback.h) */
 static const s32 sSprintFovVals[] = { 0, 1, 2, 3 };
 static const char *const sSprintFovText[] = { "Off\n", "Normal\n", "Wider\n", "Crazy Wide\n" };
-/* Reload Speed (FORK-071): a multiplier, 0 = Instant (port_reload_speed.h) */
-static const s32 sReloadSpeedVals[] = { 1, 2, 3, 5, 10, 0 };
-static const char *const sReloadSpeedText[] = { "Original\n", "2x\n", "3x\n", "5x\n", "10x\n", "Instant\n" };
+/* Reload Speed (FORK-071): a multiplier, a slow divisor as -2 to -8, 0 = Instant (port_reload_speed.h) */
+static const s32 sReloadSpeedVals[] = { -8, -4, -3, -2, 1, 2, 3, 5, 10, 0 };
+static const char *const sReloadSpeedText[] = { "1/8x\n", "1/4x\n", "1/3x\n", "1/2x\n", "Original\n",
+                                                 "2x\n", "3x\n", "5x\n", "10x\n", "Instant\n" };
 /* Ammo Capacity (FORK-099): a multiplier of every weapon ammo cap, 0 = Unlimited (port_ammo_capacity.h) */
 static const s32 sAmmoCapacityVals[] = { 1, 2, 5, 0 };
 static const char *const sAmmoCapacityText[] = { "Original\n", "2x\n", "5x\n", "Unlimited\n" };
@@ -190,11 +202,17 @@ static const s32 sExplosiveRoundsVals[] = { 0, 1, 2 };
 static const char *const sExplosiveRoundsText[] = { "Off\n", "Visual\n", "Explosive\n" };
 /* Whose Rounds (FORK-078): explosive_rounds_guards 0 or 1 */
 static const char *const sExplosiveRoundsGuardsText[] = { "Players\n", "Everyone\n" };
-/* Reinforcements (FORK-081): 0 Original, 1 More, 2 Relentless (port_reinforcements.h) */
-static const s32 sReinforcementsVals[] = { 0, 1, 2 };
-static const char *const sReinforcementsText[] = { "Original\n", "More\n", "Relentless\n" };
+/* Reinforcements (FORK-081): 0 Original, 2 Relentless, 3 to 5 its 2x, 5x and 10x. 1 was More,
+ * removed on 2026-12-03; a stored 1 reads as 2 (port_reinforcements.h) */
+static const s32 sReinforcementsVals[] = { 0, 2, 3, 4, 5 };
+static const char *const sReinforcementsText[] = { "Original\n", "Relentless\n", "Relentless 2x\n",
+                                                   "Relentless 5x\n", "Relentless 10x\n" };
 /* Headshots Melee (FORK-083): headshots_only_melee 0 or 1 */
 static const char *const sHeadshotsMeleeText[] = { "Blocked\n", "Allowed\n" };
+/* Visual Dead Bodies Kept (FORK-114): dead_bodies_kept 0 to 4, the bodies a mission keeps
+ * (port_dead_bodies.h holds the counts beside these names) */
+static const s32 sDeadBodiesVals[] = { 0, 1, 2, 3, 4 };
+static const char *const sDeadBodiesText[] = { "Original\n", "100\n", "500\n", "1000\n", "5000 (unstable)\n" };
 static const s32 sWeaponStyleVals[] = { 0, 1 };
 static const char *const sWeaponStyleText[] = { "Text\n", "Icons\n" };
 static const s32 sHealthDisplayVals[] = { 0, 1 };
@@ -276,6 +294,8 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("fog", "[display]", "Fog\n", PORTOPT_CAT_DISPLAY), /* FORK-074 */
     /* FORK-084: the room / x y z / heading readout (port_debug_pos.c) */
     TOGGLE("show_debug_pos", "[display]", "Debug Position\n", PORTOPT_CAT_DISPLAY),
+    /* FORK-121: the launch's legal screen goes to the file select (port_skip_intro.c) */
+    TOGGLE("skip_intro", "[display]", "Skip Intro\n", PORTOPT_CAT_DISPLAY),
     /* FORK-082: the Graphics page (port_graphics.c) */
     ENUMR ("graphics_look", "[display]", "Look\n", PORTOPT_CAT_DISPLAY, sLookVals, sLookText, NULL), /* before the sliders it sets */
     TOGGLE("tone_mapping", "[display]", "Tone Mapping\n", PORTOPT_CAT_DISPLAY),
@@ -360,6 +380,7 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("projectile_arc",     "[display]", "Projectile Arc\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-069 */
     TOGGLE("arc_crosshair",      "[display]", "Arc Impact Crosshair\n", PORTOPT_CAT_GAMEPLAY), /* FORK-069 */
     TOGGLE("hit_markers",        "[display]", "Hit Markers\n",        PORTOPT_CAT_GAMEPLAY),
+    TOGGLE("kill_markers",       "[display]", "Kill Markers\n",       PORTOPT_CAT_GAMEPLAY), /* FORK-106 */
     TOGGLE("hit_sounds",         "[display]", "Hit Sounds\n",         PORTOPT_CAT_GAMEPLAY),
     TOGGLE("damage_indicators",  "[display]", "Damage Direction\n",   PORTOPT_CAT_GAMEPLAY),
     TOGGLE("debrief_hit_map",    "[display]", "Debrief Hit Map\n",    PORTOPT_CAT_GAMEPLAY),
@@ -371,6 +392,10 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("reinforcements",     "[display]", "Reinforcements\n",     PORTOPT_CAT_GAMEPLAY, sReinforcementsVals, sReinforcementsText, NULL), /* FORK-081 */
     TOGGLE("headshots_only",     "[display]", "Headshots Only\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-083 */
     TOGGLET("headshots_only_melee", "[display]", "Headshots Melee\n", PORTOPT_CAT_GAMEPLAY, sHeadshotsMeleeText), /* FORK-083 */
+    TOGGLE("enemy_boxes",        "[display]", "Enemy Boxes\n",        PORTOPT_CAT_GAMEPLAY), /* FORK-110 */
+    TOGGLE("enemy_xray",         "[display]", "Enemy X-Ray\n",        PORTOPT_CAT_GAMEPLAY), /* FORK-110 */
+    ENUMR ("dead_bodies_kept",   "[display]", "Visual Dead Bodies Kept\n", PORTOPT_CAT_GAMEPLAY, sDeadBodiesVals, sDeadBodiesText, NULL), /* FORK-114 */
+    TOGGLE("dead_bodies_shootable", "[display]", "Dead Bodies Shootable\n", PORTOPT_CAT_GAMEPLAY), /* FORK-114 */
     TOGGLE("objective_notifications", "[display]", "Objective Alerts\n", PORTOPT_CAT_GAMEPLAY),
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     TOGGLE("mission_hints", "[display]", "Mission Start Hints\n", PORTOPT_CAT_GAMEPLAY),
@@ -382,6 +407,8 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("aim_lock",           "[display]", "Aim Lock\n",           PORTOPT_CAT_GAMEPLAY),
     TOGGLE("head_roll",          "[display]", "Stamina Sway\n",       PORTOPT_CAT_GAMEPLAY), /* replaces the inverted no_head_roll;
                                                                                               * formerly labelled "Head Roll" */
+    TOGGLE("random_blood",       "[display]", "Random Blood\n",       PORTOPT_CAT_GAMEPLAY),
+
     /* Multiplayer-only copies, used with two or more players and set on the MP Options sheet.
      * The first two split Rare's four-way MP "Aim" row into its two halves. */
     TOGGLE("mp_sight_on_screen", "[display]", "Sight on Screen\n",    PORTOPT_CAT_GAMEPLAY),
@@ -425,11 +452,16 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("auto_aim",           "[display]", "Auto-Aim\n",           PORTOPT_CAT_GAMEPLAY),
     ENUMR ("aim_control",        "[display]", "Aim Control\n",        PORTOPT_CAT_GAMEPLAY, sAimControlVals, sAimControlText, NULL),
     ENUMR ("aim_mode",           "[display]", "Aim Mode\n",           PORTOPT_CAT_GAMEPLAY, sAimModeVals, sAimModeText, NULL),
+    TOGGLE("dual_ads",           "[display]", "Dual Wield ADS\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-108 */
     ENUMR ("knife_ads",          "[display]", "Knife ADS\n",          PORTOPT_CAT_GAMEPLAY, sKnifeAdsVals, sKnifeAdsText, NULL),
     TOGGLE("hip_arms",           "[display]", "Hip-Fire Arms\n",      PORTOPT_CAT_GAMEPLAY), /* FORK-075 */
-    INTR  ("ads_spread",         "[display]", "ADS Spread\n",         PORTOPT_CAT_GAMEPLAY, 0, 100, 10, "%"),
-    INTR  ("ads_recoil",         "[display]", "ADS Recoil\n",         PORTOPT_CAT_GAMEPLAY, 0, 100, 10, "%"),
-    ENUMR ("weapon_kick",        "[display]", "Weapon Kick\n",        PORTOPT_CAT_GAMEPLAY, sWeaponKickVals, sWeaponKickText, NULL), /* FORK-061 */
+    /* FORK-045 and FORK-061. The two kick rows only move the drawn gun, so their
+     * labels say Visual; the ini keys keep their first names. */
+    ENUMP ("ads_spread",         "[display]", "ADS Bullet Spread\n",  PORTOPT_CAT_GAMEPLAY, sAdsKeptVals, sAdsKeptText, 0),
+    ENUMR ("weapon_kick",        "[display]", "Visual Weapon Kick\n", PORTOPT_CAT_GAMEPLAY, sWeaponKickVals, sWeaponKickText, NULL), /* FORK-061 */
+    ENUMP ("ads_recoil",         "[display]", "Visual ADS Kick\n",    PORTOPT_CAT_GAMEPLAY, sAdsKeptVals, sAdsKeptText, 0),
+    ENUMR ("ads_aim_assist",     "[display]", "ADS Aim Assist\n",     PORTOPT_CAT_GAMEPLAY, sAimAssistVals, sAimAssistText, NULL), /* FORK-109 */
+    TOGGLE("show_aim_assist_cone", "[display]", "Debug Aim Assist Cone\n", PORTOPT_CAT_GAMEPLAY), /* FORK-109 */
     ENUMR ("reload_speed",       "[display]", "Reload Speed\n",       PORTOPT_CAT_GAMEPLAY, sReloadSpeedVals, sReloadSpeedText, NULL), /* FORK-071 */
     ENUMR ("ammo_capacity",      "[display]", "Ammo Capacity\n",      PORTOPT_CAT_GAMEPLAY, sAmmoCapacityVals, sAmmoCapacityText, NULL), /* FORK-099 */
     ENUMR ("number_format",      "[display]", "Number Format\n",      PORTOPT_CAT_GAMEPLAY, sNumberFormatVals, sNumberFormatText, NULL), /* FORK-100 */
@@ -1545,26 +1577,24 @@ void portOptCaptureDefaults(void)
     }
 }
 
-/** Puts every row back to its default, live, in one ini write. */
+/** Row i's captured default into *out; 0 when the owning side had none. */
+s32 portOptDefault(s32 i, s32 *out)
+{
+    if (i < 0 || i >= PORTOPT_COUNT || !sOptDefaultHave[i])
+    {
+        return 0;
+    }
+    *out = sOptDefault[i];
+    return 1;
+}
+
+/** Puts every row back to its default, live, in one ini write. FORK-103:
+ * through Reset Settings (port_settings_reset.c), which keeps consent and
+ * hardware rows (crash_reporting, [updates] mode, pads) and also resets the
+ * crosshair colour; Classic Mode still goes first. */
 void portOptResetDefaults(void)
 {
-    const s32 classic = portOptFind("n64_aa");
-    s32 i;
-
-    /* Classic Mode first and raw (not portClassicSetLive), so its remembered
-     * values can't come back over the defaults set below. */
-    if (classic >= 0 && sOptDefaultHave[classic])
-    {
-        optSet(sOpts[classic].key, sOptDefault[classic]);
-    }
-    for (i = 0; i < PORTOPT_COUNT; i++)
-    {
-        if (i != classic && sOptDefaultHave[i])
-        {
-            optSet(sOpts[i].key, sOptDefault[i]);
-        }
-    }
-    portOptSave();
+    portSettingsReset(PORT_RESET_ALL, PORT_RESET_EVERY_PAD);
 }
 
 /** Set without saving - for a preset that writes many rows in one go. */

@@ -24,6 +24,7 @@
 #include "port_ads.h"
 #include "port_hud.h"
 #include "port_hud_weapons.h"
+#include "port_hud_strip.h"
 #include "port_objective_progress.h"
 #include "port_crosshair.h"
 #include "port_mission_clock.h"
@@ -46,8 +47,10 @@ extern void *memmove(void *dst, const void *src, size_t size);
 #define HUD_TOAST_LIFETIME 210.0f /* 3.5 s at 60 timer units per second */
 #define HUD_TOAST_FADE 18.0f /* 300 ms */
 #define HUD_PI 3.14159265358979323846f
-static const char *const phKeys[] = { "hit_markers", "damage_indicators", "objective_notifications", "weapon_hud", "weapon_hud_icons", "always_health" };
-static s32 phOptions[] = { 1, 1, 1, 1, 1, 1 };
+#define HUD_HIT_TIME 12.0f  /* 200 ms */
+#define HUD_KILL_TIME 18.0f /* 300 ms: a kill's marker also holds longer, a cue that is not colour */
+static const char *const phKeys[] = { "hit_markers", "damage_indicators", "objective_notifications", "weapon_hud", "weapon_hud_icons", "always_health", "kill_markers" };
+static s32 phOptions[] = { 1, 1, 1, 1, 1, 1, 1 };
 #define HUD_OPTIONS (sizeof(phOptions) / sizeof(phOptions[0]))
 typedef struct { f32 time, bearing; s32 directional; } HudDamage;
 typedef struct { s32 index, letter, status; char text[192]; } HudToast;
@@ -55,7 +58,7 @@ typedef struct {
     f32 hitTime, toastTime;
     f32 weaponIdle, healthIdle, health, armour;
     s32 observed, weapon;
-    s32 headshot, toastCount, mainObjectivesNotified;
+    s32 headshot, kill, toastCount, mainObjectivesNotified;
     HudDamage damage[4];
     HudToast toasts[HUD_TOASTS];
 } HudState;
@@ -83,6 +86,7 @@ s32 portHudOptionSet(const char *key, s32 value)
         }
         if (!value) for (p = 0; p < 4; p++) {
             if (i == 0) phState[p].hitTime = 0;
+            if (i == 6) phState[p].kill = 0;
             if (i == 1) memset(phState[p].damage, 0, sizeof(phState[p].damage));
             if (i == 2) { phState[p].toastCount = 0; phState[p].mainObjectivesNotified = 0; }
         }
@@ -100,12 +104,18 @@ void portHudReset(s32 player)
     portSprintFeedbackReset(player); /* FORK-006: no indicator or widening carried over */
 }
 
-void portHudHit(s32 attacker, s32 headshot)
+void portHudHit(s32 attacker, s32 headshot, s32 kill)
 {
+    HudState *h;
+    s32 sameBlast;
     if (!phOptions[0] || attacker < 0 || attacker >= 4) return;
-    /* A body pellet must not overwrite a headshot from the same blast. */
-    phState[attacker].headshot = headshot || (phState[attacker].hitTime > 10.0f && phState[attacker].headshot);
-    phState[attacker].hitTime = 12.0f;
+    h = &phState[attacker];
+    /* A later pellet must not overwrite a headshot or a kill from the same
+     * blast: hits within two timer units of the last one share its marker. */
+    sameBlast = h->hitTime > (h->kill ? HUD_KILL_TIME : HUD_HIT_TIME) - 2.0f;
+    h->headshot = headshot || (sameBlast && h->headshot);
+    h->kill = (kill && phOptions[6]) || (sameBlast && h->kill); /* Kill Markers (FORK-106) */
+    h->hitTime = h->kill ? HUD_KILL_TIME : HUD_HIT_TIME;
 }
 
 void portHudDamage(s32 victim, f32 incomingX, f32 incomingZ)
@@ -280,9 +290,7 @@ s32 portHudWeaponStripShown(void)
 
 s32 portHudWeaponStripTopInset(void)
 {
-    /* Reserve a small caption row above the original ammo counters. Keep the
-     * icon row stable when the caption fades or a gadget is equipped. */
-    return PORT_HUD_WEAPON_BOTTOM + (phOptions[4] && portIconCacheReady() ? 7 : 0);
+    return portHudStripTopInset(phOptions[4] && portIconCacheReady());
 }
 
 s32 portHudAlwaysHealthShown(void)
@@ -325,7 +333,7 @@ static s32 phWeaponIcon(s32 item)
 
 static s32 phStripStart(s32 count, s32 selected, s32 slots)
 {
-    s32 start = selected < 0 ? 0 : selected - slots / 2;
+    s32 start = selected < 0 ? 0 : selected - (slots - 1) / 2; /* two cards: the selected one, then the next */
     if (start > count - slots) start = count - slots;
     return start < 0 ? 0 : start;
 }
@@ -412,7 +420,8 @@ static Gfx *phRect(Gfx *g, f32 x, f32 y, f32 w, f32 h, u32 rgba)
     return g + 1;
 }
 
-static Gfx *phTextAligned(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth, s32 centered)
+/* Centred on x and kept between left and right when right > left. */
+static Gfx *phTextAligned(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth, s32 left, s32 right)
 {
     char line[196];
     s32 h, w;
@@ -424,8 +433,7 @@ static Gfx *phTextAligned(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32
         if (w <= maxWidth || !line[0]) break;
         line[strlen(line)-1] = '\0';
     }
-    if (centered) {
-        const s32 left = viGetViewLeft()+4, right = viGetViewLeft()+viGetViewWidth()-4;
+    if (right > left) {
         x -= w/2;
         if (x+w > right) x = right-w;
         if (x < left) x = left;
@@ -442,7 +450,7 @@ static Gfx *phTextAligned(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32
 
 static Gfx *phText(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth)
 {
-    return phTextAligned(g, text, x, y, scale, color, maxWidth, FALSE);
+    return phTextAligned(g, text, x, y, scale, color, maxWidth, 0, 0);
 }
 
 /* A pair card shows both guns: the left hand's behind and up-left, the right
@@ -478,48 +486,46 @@ static Gfx *phDrawStrip(Gfx *g)
 {
     HudWeapon weapons[HUD_WEAPONS];
     s32 selected, n = portHudWeapons(weapons, HUD_WEAPONS, &selected);
-    const f32 scale = 0.7f, pitch = 54 * scale;
-    s32 width = viGetViewWidth(), slots = (s32)((width - 36 * scale) / pitch);
+    const f32 scale = PORT_HUD_STRIP_SCALE, pitch = PORT_HUD_STRIP_PITCH;
+    const HudStripLayout layout = portHudStripLayout(n, phOptions[4] && portIconCacheReady());
+    const s32 slots = layout.slots;
+    const f32 x = layout.x, y = layout.y;
     s32 i, start;
-    f32 x, y = viGetViewTop() + viGetViewHeight() - portHudWeaponStripTopInset();
     const f32 opacity = phQuietScale(phState[get_cur_playernum()].weaponIdle, 0.1f); /* idle: 10% */
     const f32 captionOpacity = phQuietScale(phState[get_cur_playernum()].weaponIdle, 0.0f);
     char label[64];
     if (!n || slots < 1) return g;
-    if (slots > 5) slots = 5;
-    if (slots > n) slots = n;
     start = phStripStart(n, selected, slots);
-    x = viGetViewLeft() + (width - slots * pitch) / 2;
     for (i = 0; i < slots; i++)
         g = phDrawCard(g, weapons, n, &weapons[start+i], x + i*pitch, y, start + i == selected, opacity);
-    if (start) {
+    if (start && layout.labels) {
         snprintf(label, sizeof(label), "+%d", start);
         g = phText(g, label, (s32)(x-17*scale+0.5f), (s32)(y+5*scale+0.5f), 0.6f*scale, phOpacity(0xc3ccd4ff, opacity), (s32)(17*scale));
     }
-    if (start+slots < n) {
+    if (start+slots < n && layout.labels) {
         snprintf(label, sizeof(label), "+%d", n-start-slots);
         g = phText(g, label, (s32)(x+slots*pitch+2*scale+0.5f), (s32)(y+5*scale+0.5f), 0.6f*scale, phOpacity(0xc3ccd4ff, opacity), (s32)(18*scale));
     }
     if (phOptions[4] && selected >= 0 && phWeaponIcon(weapons[selected].item) >= 0 && captionOpacity > 0) {
         const s32 center = (s32)(x+(selected-start)*pitch+26*scale+0.5f);
-        const s32 top = (s32)(y+17*scale+1.5f);
-        const s32 maxWidth = width < 108 ? width-12 : 96;
+        const s32 top = (s32)layout.captionY, left = (s32)layout.left, right = (s32)layout.right;
+        const s32 maxWidth = right - left < 96 ? right - left : 96;
         char name[132];
         portHudWeaponName(weapons, n, &weapons[selected], name, sizeof(name));
         /* Shift after viewport/HUD scaling: one physical framebuffer pixel. */
         gDPNoOpTag(g++, portHudTextOffsetTag(1, 1));
         g = phTextAligned(g, name, center, top, 0.5f,
-            phOpacity(0x000000dd, captionOpacity), maxWidth, TRUE);
+            phOpacity(0x000000dd, captionOpacity), maxWidth, left, right);
         gDPNoOpTag(g++, portHudTextOffsetTag(0, 0));
         g = phTextAligned(g, name, center, top, 0.5f,
-            phOpacity(0xf2ffdcff, captionOpacity), maxWidth, TRUE);
+            phOpacity(0xf2ffdcff, captionOpacity), maxWidth, left, right);
     }
     return g;
 }
 
 Gfx *portHudPanel(Gfx *g, f32 x, f32 y, f32 w, f32 h, u32 color)
 {
-    return phRect(g, x, y, w, h, color);
+    return x < 0 ? phVector(g, 5, x, y, w, h, 0, 0, color) : phRect(g, x, y, w, h, color); /* a fill rectangle cannot start left of the 4:3 band */
 }
 
 Gfx *portHudLabel(Gfx *g, const char *text, s32 x, s32 y, f32 scale, u32 color, s32 maxWidth)
@@ -597,7 +603,8 @@ Gfx *portHudDraw(Gfx *g)
     }
     if (phOptions[0] && h->hitTime > 0) {
         f32 x = g_CurrentPlayer->crosshair_angle.x, y = g_CurrentPlayer->crosshair_angle.y;
-        const u32 color = (h->headshot ? 0xf6cf7900 : 0xf1f5f900) | (u32)((h->hitTime < 5 ? h->hitTime/5 : 1) * 255);
+        /* White, gold for a headshot, red for a kill (which wins over gold). */
+        const u32 color = (h->kill ? 0xf5222d00 : h->headshot ? 0xf6cf7900 : 0xf1f5f900) | (u32)((h->hitTime < 5 ? h->hitTime/5 : 1) * 255);
         if (portAdsActive()) { x = cx; y = cy; }
 #if IS_64_BIT
         g = phHitMarker(g, x, y, color);

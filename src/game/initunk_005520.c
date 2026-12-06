@@ -9,8 +9,11 @@
 /* Reinforcements (FORK-081): room for the stage's added guards and their guns.
  * model.c's level-reset search skips the same spare slots. */
 #include "port_reinforcements.h"
-#define MODEL_SPARE_SLOTS          (30 + portReinforcementsExtraModels(portReinforcementsStageExtraChrs()))
-#define ANIM_MODEL_SPARE_SLOTS     (10 + portReinforcementsExtraAnimModels(portReinforcementsStageExtraChrs()))
+/* Visual Dead Bodies Kept (FORK-114): a kept body holds its animated model
+ * and, for its hat, a plain one. */
+#include "port_dead_bodies.h"
+#define MODEL_SPARE_SLOTS          (30 + portReinforcementsExtraModels(portReinforcementsStageExtraChrs()) + portDeadBodiesStageSlots())
+#define ANIM_MODEL_SPARE_SLOTS     (10 + portReinforcementsExtraAnimModels(portReinforcementsStageExtraChrs()) + portDeadBodiesStageSlots())
 #else
 #define MODEL_SPARE_SLOTS          30
 #define ANIM_MODEL_SPARE_SLOTS     10

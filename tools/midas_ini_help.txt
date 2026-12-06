@@ -11,6 +11,11 @@ Data/Devices/kbm.gedevice (see the last section).
  - Edit the files by hand only while the game is closed.
  - Deleting midas.ini restores the default settings (the game writes a new
    one). Your binds are kept.
+ - In the menus, Gameplay > Iron Sights > System > Reset Settings puts every
+   setting, or one page's, back to its default without deleting the file, and
+   each settings page ends with Reset This Page. Binds, layouts, the window
+   size and position, crash_reporting, [updates] mode, pads and the keys that
+   are only in this file are kept.
  - An old ge.ini is renamed to midas.ini automatically on first start, and
    its [controls] binds move to Data/Devices/kbm.gedevice.
  - Switches: 1 = on, 0 = off, unless stated otherwise. Key names are not
@@ -229,8 +234,12 @@ padN_stickmode.
                       |            | red after exceeding the target. CC = hundredths.
                       |            | BEST MM:SS below when this mission/difficulty
                       |            | has a saved record (except 007). 17:03+ = save cap.
+                      |            | In a Headshots Only run it is that record; at a
+                      |            | Relentless level, that level's own (no cap).
   watch_static        | 1          | 0 removes the watch's static and sound
   hit_markers         | 1          | Brief marker on confirmed character damage
+  kill_markers        | 1          | The hit that kills shows a red marker, held
+                      |            | a little longer; needs hit_markers
   hit_sounds          | 1          | Solo: confirmed hits keep their close-range
                       |            | flesh impact sound at any distance
   damage_indicators   | 1          | Red arcs toward the source of damage
@@ -270,17 +279,30 @@ padN_stickmode.
   explosive_rounds_guards | 1      | With explosive_rounds on: 1 = everyone's
                       |            | bullets explode, guards' too; 0 = players'
                       |            | only. Iron Sights > Combat Feedback
-  reinforcements      | 0          | How many clones guards call in when they
-                      |            | hear you: 0 = Original (Rare's clone
-                      |            | guards only, one each), 1 = More (any
-                      |            | placed soldier, 2 living clones each, one
-                      |            | per 8 s, 12 extra guard slots), 2 =
-                      |            | Relentless (3 each, one per 4 s, 24
-                      |            | slots; a seen guard off screen can call
-                      |            | one too). 1 and 2 also send a guard every
-                      |            | 20 s (up to 4 alive) or 10 s (up to 8)
-                      |            | once Bond is spotted or the alarm is on,
-                      |            | from an unseen pad with a route to him.
+  reinforcements      | 0          | How many extra guards a mission sends:
+                      |            | 0 = Original (Rare's clone guards only,
+                      |            | one each). 2 = Relentless: any placed
+                      |            | soldier calls clones, 3 living each, one
+                      |            | per 4 s, a seen guard off screen too; and
+                      |            | once Bond is spotted or the alarm is on a
+                      |            | guard is sent every 10 s (up to 8 alive)
+                      |            | from an unseen pad with a route to him;
+                      |            | 24 extra guard slots. 3, 4, 5 =
+                      |            | Relentless 2x, 5x, 10x: a guard sent
+                      |            | every 5, 2, 1 s, up to 16, 40, 80 alive,
+                      |            | 48, 120, 240 slots; clones as at 2.
+                      |            | At 3, 4, 5 four bosses also get 2, 5, 10
+                      |            | times the health and armour their scripts
+                      |            | give them: Jaws (Aztec), Xenia (Jungle),
+                      |            | Baron Samedi (Egyptian, all three fights)
+                      |            | and Trevelyan (Cradle), whose chase is as
+                      |            | long as before, the added health all in
+                      |            | his last fight. This multiplies with 007
+                      |            | mode's enemy health.
+                      |            | 1 was More, removed: it reads as 2.
+                      |            | Levels 2 to 5 each keep their own best
+                      |            | times (Data/Saves/reinforcementrecords.ini),
+                      |            | shown on the difficulty page at that level.
                       |            | Read at mission start; Original in demo
                       |            | playback and multiplayer.
                       |            | Iron Sights > Enemies, or the row on each
@@ -301,6 +323,39 @@ padN_stickmode.
                       |            | knife slashes still hurt guards (melee
                       |            | never reports a head hit); 0 = they do
                       |            | nothing either. Iron Sights > Enemies.
+  enemy_boxes         | 0          | Enemy Boxes: 1 = a box in the HUD around
+                      |            | every armed enemy (in multiplayer, every
+                      |            | other player) in front of you, through
+                      |            | walls too. Green while a straight line
+                      |            | reaches the chest, red while something
+                      |            | is in the way. The bottom edge is as
+                      |            | thick as the health left; the number is
+                      |            | the distance in metres. Drawn only.
+                      |            | Iron Sights > Enemies.
+  enemy_xray          | 0          | Enemy X-Ray: 1 = the same enemies show
+                      |            | as red-tinted ghosts through whatever
+                      |            | covers them. Only those in rooms the
+                      |            | game is drawing; enemy_boxes marks the
+                      |            | rest. Drawn only. Iron Sights > Enemies.
+  dead_bodies_kept    | 1          | Visual Dead Bodies Kept: 0 = Original
+                      |            | (none kept: a dead guard fades after
+                      |            | 1.5 s; the browser's default, where a
+                      |            | body costs more to draw). 1, 2, 3, 4 =
+                      |            | 100, 500, 1000, 5000 (unstable): that
+                      |            | many bodies stay where they fell, the
+                      |            | oldest fading when the count is full.
+                      |            | The game treats a kept body as gone; it
+                      |            | is only drawn, at most 1000 in a frame
+                      |            | (the nearest in view).
+                      |            | The stage's pools grow to hold them.
+                      |            | Solo missions only; read at mission
+                      |            | start. Iron Sights > Enemies.
+  dead_bodies_shootable | 1        | With dead_bodies_kept on: 1 = a kept body
+                      |            | takes your shots as a falling one does
+                      |            | (impact sound, puffs, blood, a hat
+                      |            | knocked off; no damage, no hit marker)
+                      |            | and never stops the bullet; 0 = shots
+                      |            | pass through. Iron Sights > Enemies.
   objective_notifications | 1     | Named objective status alerts; 0 = original
                       |            | Scripted top messages that only repeat
                       |            | an alert's result give way to it.
@@ -413,6 +468,14 @@ padN_stickmode.
                       |            | in game (Iron Sights > System). The
                       |            | GE_DEBUGPOS env overrides it: 0 hides,
                       |            | anything else shows
+  skip_intro          | 0          | [display] Skip Intro. 1 = the legal
+                      |            | screen shown as the game starts goes
+                      |            | straight to the file select (no logos,
+                      |            | gun barrel or GoldenEye logo), and a
+                      |            | press ends that legal screen early.
+                      |            | The idle loop from the file select
+                      |            | still plays every screen. Read at the
+                      |            | start (Iron Sights > System)
   graphics_look       | 2          | [display] Look (FORK-082): a preset of
                       |            | the grading sliders below. 0 Custom,
                       |            | 1 Natural, 2 Vibrant, 3 Cinematic,
@@ -550,16 +613,53 @@ padN_stickmode.
                       |            | auto_aim or the multiplayer settings say
   aim_control         | 0          | 0 = hold to aim, 1 = toggle
   aim_mode            | 1          | 1 = ADS (default), 0 = original red reticle
+  dual_ads            | 1          | Dual Wield ADS: 1 = with a gun in each
+                      |            | hand, ADS turns the view and holds the red
+                      |            | reticle at the centre, with a slight zoom
+                      |            | and half the ADS spread and kick bonus;
+                      |            | both guns stay at the hip. 0 = two guns
+                      |            | keep the original moving red reticle
   hip_arms            | 0          | 1 = the rifles', SMGs', shotguns' and
                       |            | launchers' generated ADS hands and arms
                       |            | also show at the hip, held as in ADS;
                       |            | 0 = only while aiming. Not dual wielding
-  ads_spread          | 50         | Percent of a weapon's bullet spread kept
-                      |            | in ADS; 100 = original. Shotguns keep theirs
-  ads_recoil          | 50         | Percent of a weapon's visual kick kept in
-                      |            | ADS; 100 = original. Shotguns keep theirs.
-                      |            | Also scales weapon_kick in ADS
-  weapon_kick         | 1          | 1 = every round kicks the gun back and up,
+  ads_spread          | 50         | ADS Bullet Spread: percent of a weapon's
+                      |            | bullet spread kept in ADS; 100 = original,
+                      |            | 0 = none (the menu shows Original and
+                      |            | None). Shotguns keep theirs
+  ads_recoil          | 50         | Visual ADS Kick: percent of the drawn gun
+                      |            | kick kept in ADS; 100 = original, 0 = none.
+                      |            | Shotguns keep theirs. Also scales
+                      |            | weapon_kick in ADS. Visual only; aim is
+                      |            | unchanged
+  ads_aim_assist      | 0          | ADS Aim Assist: raising the sights turns
+                      |            | the view to an armed enemy near the
+                      |            | centre: 0 = off, 1 = light (within 4
+                      |            | degrees, half the way, on the raise only),
+                      |            | 2 = medium (7 degrees, all the way, then a
+                      |            | weak pull while aiming), 3 = heavy (12
+                      |            | degrees, a strong pull), 4 = aimbot (locks
+                      |            | on anyone on screen). Aims at the chest, or
+                      |            | the head with headshots_only; when cover
+                      |            | hides the chest, at the head or the side
+                      |            | that shows. Only weapons
+                      |            | Auto-Aim works with. Not in demos, nor in
+                      |            | multiplayer with mp_no_auto_aim=1
+  show_aim_assist_cone | 0         | Debug Aim Assist Cone: 1 = draws what
+                      |            | ads_aim_assist looks at, at the hip and in
+                      |            | ADS: a labelled ring at its cone, a
+                      |            | fainter one where a kept target is let
+                      |            | go, and on the held target a dot at the
+                      |            | aim point and a box for the zone the pull
+                      |            | leaves alone (green inside it, amber
+                      |            | while pulling). At the hip the cone's
+                      |            | ring and a dot turn green on an enemy
+                      |            | that raising the sights would take; both
+                      |            | rings are green while one is held.
+                      |            | Nothing while ads_aim_assist is 0 or
+                      |            | cannot act; aimbot has no ring
+  weapon_kick         | 1          | Visual Weapon Kick:
+                      |            | 1 = every round kicks the gun back and up,
                       |            | with a capped climb in automatic fire;
                       |            | 2 = ludicrous: the same, with three times
                       |            | the muzzle flip and climb and half again
@@ -570,6 +670,9 @@ padN_stickmode.
   reload_speed        | 1          | Player reload speed: 1 = original,
                       |            | 2, 3, 5 or 10 = that many times faster
                       |            | (any whole number up to 10 works);
+                      |            | -2, -3, -4 or -8 = a half, a third, a
+                      |            | quarter or an eighth of the speed (-5
+                      |            | reads as -4, -6 or lower as -8);
                       |            | 0 = instant, the magazine refills with
                       |            | no reload. Guards, weapon switches and
                       |            | demo playback keep the original speed
@@ -648,7 +751,11 @@ padN_stickmode.
                       |            | cheat bug (guards keep old weapon)
   unlimited_explosions| 1          | 100 explosions at once instead of 6.
                       |            | Demo playback always uses 6
-  adzy                | 0          | 1 = play missions as the Siberian
+  random_blood        | 0          | 1 = with the Paintball cheat on, each
+                      |            | blood stain on a character takes a
+                      |            | random colour. Does nothing without
+                      |            | the cheat
+  adzy               | 0          | 1 = play missions as the Siberian
                       |            | Special Forces model. Cosmetic
   unlock_all          | 0          | 1 = every mission, difficulty and cheat
                       |            | selectable. Saves still record

@@ -11,8 +11,9 @@
 /* Reinforcements (FORK-081): initunk_005520.c adds spare slots for the
  * stage's extra guards; the level-reset searches below skip them too. */
 #include "port_reinforcements.h"
-#define MODEL_RESET_SPARE      (30 + portReinforcementsExtraModels(portReinforcementsStageExtraChrs()))
-#define ANIM_MODEL_RESET_SPARE (10 + portReinforcementsExtraAnimModels(portReinforcementsStageExtraChrs()))
+#include "port_dead_bodies.h" /* Visual Dead Bodies Kept (FORK-114) adds its own, in both files */
+#define MODEL_RESET_SPARE      (30 + portReinforcementsExtraModels(portReinforcementsStageExtraChrs()) + portDeadBodiesStageSlots())
+#define ANIM_MODEL_RESET_SPARE (10 + portReinforcementsExtraAnimModels(portReinforcementsStageExtraChrs()) + portDeadBodiesStageSlots())
 #else
 #define MODEL_RESET_SPARE      30
 #define ANIM_MODEL_RESET_SPARE 10

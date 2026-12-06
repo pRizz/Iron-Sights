@@ -27,11 +27,11 @@
 #include "game/file2.h"
 #include "port_headshots_only.h"
 #include "port_mission_stats.h"
+#include "port_mission_stats_file.h"
+#include "port_reinforcement_records.h"   /* FORK-115: follows the folder */
 
 #define STATS_FILE "Data/Saves/missionstats.ini"
 #define STATS_VERSION 1
-#define RUN_FIELDS 13
-#define COUNT_FIELDS 4
 
 extern const char *portRootPath(const char *name);   /* main.c */
 extern save_data *fileGetSaveForFoldernum(u32 folder);
@@ -53,25 +53,25 @@ static s32 statsInRange(s32 folder, s32 mission, s32 difficulty)
         && difficulty >= 0 && difficulty < PORT_MISSION_STATS_DIFFICULTIES;
 }
 
-static void statsRunToFields(const PortMissionRun *run, s32 *f)
+void portMissionStatsRunToFields(const PortMissionRun *run, s32 *f)
 {
     f[0] = run->frames; f[1] = run->kills; f[2] = run->shots;
     f[3] = run->head; f[4] = run->body; f[5] = run->limb; f[6] = run->other; f[7] = run->hits;
     f[8] = run->weaponRight; f[9] = run->weaponLeft;
     f[10] = run->reinforcements; f[11] = run->headshotsOnly; f[12] = run->date;
+    f[13] = run->health; f[14] = run->armor;
 }
 
-static void statsRunFromFields(PortMissionRun *run, const s32 *f)
+void portMissionStatsRunFromFields(PortMissionRun *run, const s32 *f)
 {
     run->frames = f[0]; run->kills = f[1]; run->shots = f[2];
     run->head = f[3]; run->body = f[4]; run->limb = f[5]; run->other = f[6]; run->hits = f[7];
     run->weaponRight = f[8]; run->weaponLeft = f[9];
     run->reinforcements = f[10]; run->headshotsOnly = f[11]; run->date = f[12];
+    run->health = f[13]; run->armor = f[14];
 }
 
-/* Up to max comma-separated integers; the rest read 0. FALSE for a
- * malformed list or a negative value. */
-static s32 statsParseFields(const char *text, s32 *f, s32 max)
+s32 portMissionStatsParseFields(const char *text, s32 *f, s32 max)
 {
     s32 i;
     for (i = 0; i < max; i++) f[i] = 0;
@@ -91,7 +91,7 @@ static void statsParseLine(const char *line)
 {
     int folder, mission, difficulty, offset = 0;
     char kind[16];
-    s32 f[RUN_FIELDS];
+    s32 f[PORT_MISSION_RUN_FIELDS];
     Entry *entry;
     if (sscanf(line, "f%d_m%d_d%d_%15[a-z0-9]=%n", &folder, &mission, &difficulty, kind, &offset) != 4
         || offset == 0) return;
@@ -100,11 +100,11 @@ static void statsParseLine(const char *line)
     entry = &entries[folder][mission][difficulty];
     if (!strcmp(kind, "count0") || !strcmp(kind, "count1")) {
         PortMissionCounts *counts = &entry->counts[kind[5] - '0'];
-        if (!statsParseFields(line + offset, f, COUNT_FIELDS)) return;
+        if (!portMissionStatsParseFields(line + offset, f, PORT_MISSION_COUNT_FIELDS)) return;
         counts->attempts = f[0]; counts->completions = f[1]; counts->deaths = f[2]; counts->kills = f[3];
     } else if (!strcmp(kind, "best") || !strcmp(kind, "hs")) {
-        if (!statsParseFields(line + offset, f, RUN_FIELDS) || f[0] <= 0) return;
-        statsRunFromFields(&entry->records[kind[0] == 'h' ? PORT_MISSION_RECORD_HEADSHOTS : PORT_MISSION_RECORD_BEST], f);
+        if (!portMissionStatsParseFields(line + offset, f, PORT_MISSION_RUN_FIELDS) || f[0] <= 0) return;
+        portMissionStatsRunFromFields(&entry->records[kind[0] == 'h' ? PORT_MISSION_RECORD_HEADSHOTS : PORT_MISSION_RECORD_BEST], f);
     }
 }
 
@@ -124,24 +124,25 @@ static void statsLoad(void)
 void portMissionStatsPreload(void)
 {
     statsLoad();
+    portReinforcementRecordsPreload();   /* FORK-115: read with the stage load too */
 }
 
-static s32 statsWritesAllowed(void)
+s32 portMissionStatsWritesAllowed(void)
 {
     return getenv("GE_NOINISAVE") == NULL && getenv("GE_WINDOW") == NULL;
 }
 
-static void statsWriteFields(FILE *file, s32 folder, s32 mission, s32 difficulty, const char *kind, const s32 *f, s32 count)
+void portMissionStatsWriteFields(FILE *file, const char *key, const s32 *f, s32 count)
 {
     s32 i;
-    fprintf(file, "f%d_m%02d_d%d_%s=", (int)folder + 1, (int)mission, (int)difficulty, kind);
+    fprintf(file, "%s=", key);
     for (i = 0; i < count; i++) fprintf(file, i ? ",%d" : "%d", (int)f[i]);
     fputc('\n', file);
 }
 
 /* The run ends before the save is written, so on a new install the folder
  * may not exist yet (libultra_shim.c makes it for eeprom.bin the same way). */
-static void statsEnsureDir(void)
+void portMissionStatsEnsureDir(void)
 {
     static const char *const dirs[] = { "Data", "Data/Saves" };
     s32 i;
@@ -160,8 +161,8 @@ static void statsSave(void)
 {
     s32 folder, mission, difficulty, i;
     FILE *file;
-    if (!statsWritesAllowed()) return;
-    statsEnsureDir();
+    if (!portMissionStatsWritesAllowed()) return;
+    portMissionStatsEnsureDir();
     file = fopen(portRootPath(STATS_FILE), "w");
     if (file == NULL) {
         fprintf(stderr, "ge: mission stats: cannot write %s\n", portRootPath(STATS_FILE));
@@ -172,18 +173,21 @@ static void statsSave(void)
         for (mission = 0; mission < PORT_MISSION_STATS_MISSIONS; mission++)
             for (difficulty = 0; difficulty < PORT_MISSION_STATS_DIFFICULTIES; difficulty++) {
                 const Entry *entry = &entries[folder][mission][difficulty];
-                s32 f[RUN_FIELDS];
+                s32 f[PORT_MISSION_RUN_FIELDS];
+                char key[32];
                 for (i = 0; i < PORT_MISSION_MODES; i++) {
                     const PortMissionCounts *c = &entry->counts[i];
                     if (c->attempts || c->completions || c->deaths || c->kills) {
                         f[0] = c->attempts; f[1] = c->completions; f[2] = c->deaths; f[3] = c->kills;
-                        statsWriteFields(file, folder, mission, difficulty, i ? "count1" : "count0", f, COUNT_FIELDS);
+                        snprintf(key, sizeof(key), "f%d_m%02d_d%d_count%d", (int)folder + 1, (int)mission, (int)difficulty, (int)i);
+                        portMissionStatsWriteFields(file, key, f, PORT_MISSION_COUNT_FIELDS);
                     }
                 }
                 for (i = 0; i < PORT_MISSION_RECORDS; i++) {
                     if (entry->records[i].frames <= 0) continue;
-                    statsRunToFields(&entry->records[i], f);
-                    statsWriteFields(file, folder, mission, difficulty, i ? "hs" : "best", f, RUN_FIELDS);
+                    portMissionStatsRunToFields(&entry->records[i], f);
+                    snprintf(key, sizeof(key), "f%d_m%02d_d%d_%s", (int)folder + 1, (int)mission, (int)difficulty, i ? "hs" : "best");
+                    portMissionStatsWriteFields(file, key, f, PORT_MISSION_RUN_FIELDS);
                 }
             }
     fclose(file);
@@ -322,6 +326,7 @@ void portMissionStatsFolderErased(s32 folder)
     statsLoad();
     statsSetFolder(folder, -1);
     statsSave();
+    portReinforcementRecordsFolderErased(folder);   /* FORK-115 */
 }
 
 void portMissionStatsFolderCopied(s32 from, s32 to)
@@ -331,4 +336,5 @@ void portMissionStatsFolderCopied(s32 from, s32 to)
     statsLoad();
     statsSetFolder(to, from);
     statsSave();
+    portReinforcementRecordsFolderCopied(from, to);   /* FORK-115 */
 }

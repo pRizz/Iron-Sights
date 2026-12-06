@@ -40,6 +40,23 @@ export async function auditHudClearance(page) {
     await ammo(1, await under('.touch-n64', 690));
     await expect.poll(() => bottom('.touch-n64')).toBeLessThanOrEqual(690 - GAP);
     assert.ok((await bottom('.touch-n64')) > 690 - GAP - 1.5, 'N64 cluster rose too far');
+    // The canvas takes a new box with no window event, as when the framebuffer
+    // follows a rotation: the same fractions are now clear of the controls.
+    const resizeCanvas = (width, height) =>
+        page.evaluate(
+            ([w, h]) => {
+                const canvas = document.querySelector('canvas');
+                canvas.style.width = w;
+                canvas.style.height = h;
+            },
+            [width, height],
+        );
+    await resizeCanvas('600px', '300px');
+    await expect
+        .poll(() => bottom('.touch-n64'), { message: 'A resized canvas kept the old ammo place' })
+        .toBeCloseTo(rest, 0);
+    await resizeCanvas('', '');
+    await expect.poll(() => bottom('.touch-n64')).toBeLessThanOrEqual(690 - GAP);
     // A hidden counter or shorter icon never drops the settled cluster.
     await page.waitForTimeout(800);
     await ammo(1, undefined);

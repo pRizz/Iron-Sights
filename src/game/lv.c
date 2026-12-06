@@ -1222,7 +1222,10 @@ Gfx* lvlRender(Gfx* DL)
             portPlayPlayerTick(); /* GE_PLAYKILL, shots, moved (port_playlog.h) */
             { extern void portHitMapProbeTick(void); portHitMapProbeTick(); } /* GE_HITMAP_PROBE: fires as Bond does */
             { extern void portProjectileArcTick(void); portProjectileArcTick(); } /* FORK-069: after the props tick, as a real round */
+            { extern void portAimAssistScan(void); portAimAssistScan(); } /* FORK-109: this player's ADS Aim Assist target, beside Auto-Aim's */
+            { extern void portWallhackScan(void); portWallhackScan(); } /* FORK-110: this player's Enemy Boxes, and a fresh X-ray list */
             { extern void portReinforcementsDirectorTick(void); portReinforcementsDirectorTick(); } /* FORK-081: rooms drawn this frame are fresh here */
+            { extern void portDeadBodiesFrame(void); portDeadBodiesFrame(); } /* FORK-114: the kept bodies the next frame may draw */
 #endif
 
             if (bond_pressed_reload_activate() && bond_interact_object())
@@ -1326,6 +1329,7 @@ Gfx* lvlRender(Gfx* DL)
             portSpawnWeaponTick(); /* GE_SPAWNWEAPON pickup drops */
             portSpawnWepTrace();
             portGotoTick();  /* GE_GOTO test-man steering */
+            { extern void portObjTestTick(void); portObjTestTick(); } /* GE_OBJTEST (port_objtest.c) */
             { extern void portHitSoundProbeTick(void); portHitSoundProbeTick(); } /* GE_HITSOUND_PROBE */
             { extern void portSoakTick(s32 stage); portSoakTick(g_CurrentStageToLoad); } /* GE_SOAK / GE_MEMSTATS */
 #endif

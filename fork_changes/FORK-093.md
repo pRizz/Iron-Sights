@@ -1,0 +1,1788 @@
+# FORK-093 — Native macOS build plan
+
+**Status:** MAC-001 is done (2026-11-27, its eleven tasks below): the
+headless 64-bit game builds with Apple clang, boots, plays its 20 missions
+and its play sets, runs them under the sanitizers, and its simulation is
+identical to the aarch64 Linux build's in all 38 comparison cases. It has
+no window, picture, sound or input, and nothing on macOS is shipped.
+MAC-002 ([its plan](../scripts/port/macos_mac_002.md), planned 2026-11-27, its
+five recommendations accepted by the owner on 2026-11-28) is ready for the
+laptop (2026-11-28; "MAC-002 as built" below has each task): the game
+runs in a window on macOS with picture, sound and input, and its pictures,
+simulation and sound match the aarch64 Linux build's. Its strict-tier half
+is on the branch `macos/strict`, not on `main`, which alone neither builds
+nor starts a macOS video game; the owner's play session, the render
+thread's answer and the laptop's landing are still to come. MAC-003 to
+MAC-006 are not started.
+The owner chose the
+audience, the graphics path and the outline on 2026-11-26, approved the
+design on 2026-11-27 and accepted MAC-001's plan the same day.
+
+**What it is.** [The macOS plan](../scripts/port/macos_plan.md) is the
+project after the 64-bit port (FORK-089): a native Apple Silicon macOS build
+that ends as a Developer ID signed, notarized download. It follows the
+64-bit plan's form: why, goals, non-goals, anti-goals, constraints, what was
+measured, approaches, design, verification, six milestones (MAC-001 to
+MAC-006), decisions and a status table. `AGENTS.md` ("Repo-Local Guidance")
+points to it, and `scripts/port/linux_64bit.md`'s last section now names it
+instead of calling macOS a later milestone of the 64-bit plan.
+
+**Why it differs from upstream.** The inherited baseline has no macOS
+build. Upstream's open pull requests #42 and #95 add one and ship an ad-hoc
+signed zip. Under the 64-bit plan's decision to write our own, they were
+read for approach only and no code was taken.
+
+**The owner's decisions.** A notarized download rather than self-build only
+or an ad-hoc signed zip; OpenGL 4.1 core as the renderer already has it,
+with ANGLE over Metal as the recorded fallback and a new backend rejected;
+six milestones, Apple Silicon only. The plan's "Decisions" lists the calls
+made in drafting that the owner accepted with the design.
+
+**What was measured** (2026-11-26, `main` at 843c143, macOS 27.2.1, Apple M4
+Max, Apple clang 21.0.0, in scratch trees outside the repository). The plan
+gives each with its file reference or command:
+
+- Apple clang configures the 64-bit headless tree as it is and fails 61 of
+  361 compile steps, from six causes: `include/PR/os.h:1019-1033`'s libc
+  redeclarations, the ELF section names of `port/include/asmsym.h`, the
+  `#error` in `port/src/port_lp64.c`, `clock_nanosleep` in
+  `port/src/pcsched.c`, `__errno_location` in `port/src/romdata.c`, and two
+  redeclarations in `src/game/lv.c` and `src/game/spectrum.c`. A video tree
+  fails 75 of 393: the same `os.h` lines in seven more C files, and seven
+  renderer files where the game's headers come before libc++'s.
+- An SDL2 probe on the Mac got an OpenGL "4.1 Metal" core context and none
+  for 3.0 compatibility, which the renderer asks for first; its context list
+  (`port/fast3d/gfx_sdl2.cpp:404-415`) then asks for 4.1 core. No shipped
+  build has yet run that path.
+- With no macOS code in the tree, save transfer would stop the game at
+  startup (`port/fast3d/save_transfer.cpp:141-146` reads `/proc/self/exe`),
+  and crash reporting, the downloads, the weapon icon worker and the file
+  pickers exist only for Windows and Linux.
+- SDL's offscreen driver cannot make a GL window on the Mac, so picture
+  checks there need a real window.
+
+**Constraints the plan carries.** Every edit under `port/fast3d/` is strict
+tier: it is committed on a branch and reaches `main` through a gallery
+regeneration on the owner's Windows laptop. A headless build compiles none
+of those files, so MAC-001 lands on `main` from the Mac. The plan needs from
+the owner an Apple Developer Program membership, a bundle identifier, a
+Developer ID certificate and a notarization key.
+
+**MAC-001's plan (2026-11-27).** [macos_mac_001.md](../scripts/port/macos_mac_001.md)
+plans the first milestone in eleven tasks. The owner accepted it on
+2026-11-27 with all seven of its recommendations: how its done condition
+is read; which of clang's undefined-behaviour checks a sanitizer build
+runs; Arm's MIT-licensed `sinf`, `expf` and `powf` for comparison builds
+only; a macOS build-and-test job in CI from this milestone; clang's
+narrowings read and listed; dynamic lookup with a link check for the weak
+references; and no 32-bit harness half on macOS. Nothing was built when it
+was accepted; "MAC-001 as built" below records its execution. It was
+measured in a copy of the tree (`git archive` of 990f991) edited and built
+outside the repository, then discarded:
+
+- Seven guarded edits (a seventh site, `include/bstring.h:28`, appeared once
+  `os.h` compiled) and two host functions (the executable's range from
+  dyld, a sleep to an absolute time) build the headless game. The link also
+  needs `-Wl,-map,` and `-Wl,-undefined,dynamic_lookup`: 705 weak
+  references are undefined, which ELF resolves to null and Mach-O does not.
+- That executable ran `lp64_boot.py --expect-run --frames 600` (`OK`), the
+  mission smoke (20 of 20) and the headless play sets (`OK: 117 of 117
+  cases`, 292 pool and stage pairs within budget).
+- Clang prints 9,706 warnings in 19 classes where GCC's log is clean.
+- `lp64_diagnostics.py narrowing --check` printed `OK` on the clang tree
+  without reading it (it knows only GCC's wording); clang itself reports 33
+  implicit narrowings of pointer-sized integers that GCC's check cannot
+  see. `unprototyped` needs GCC's `-aux-info`.
+- The sanitizer build boots; AddressSanitizer reported nothing; clang's
+  undefined-behaviour checks report 43 source lines of six kinds that
+  GCC's build never did, three of them in strict-tier files.
+- 7 of the 46 harnesses pass as they are; Apple clang's acceptance of
+  `-m32` is the main cause, and with the 32-bit half off 21 pass.
+- macOS's `sinf`, `expf` and `powf` differ from glibc's (`3990ade5`,
+  `027eb54f`, `e758d294` against `cc151db4`, `8be3a4cd`, `648805d1`). A
+  macOS comparison build agreed with itself in 38 of 38 cases and with the
+  aarch64 Linux build in 33; the other five matched once both builds were
+  given one `sinf`, `expf` and `powf`.
+
+**MAC-001 as built.** One paragraph a task, each with what ran on the
+owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang 21.0.0) and in the
+Linux containers of `scripts/port/lp64_env.py`.
+
+- **Task 1, the harness helper and the two host functions.**
+  `harness_widths` (`scripts/port/harness_widths.sh`) never offers 32 on an
+  Apple compiler (`harness_apple_compiler`: its `-dumpmachine` names
+  `-apple-`), because Apple clang accepts `-m32` for arm64 and can then
+  build nothing with it; `test_harness_widths.sh` has the two cases, which
+  printed `32 64` and `32` before the fix. `port/src/port_macos.c`
+  (`port/include/port_macos.h`) holds `portMacImageRange`, the main
+  executable's span from dyld's `LC_SEGMENT_64` commands with the slide
+  applied and `__PAGEZERO` left out, and `portMacSleepUntil`, a sleep to an
+  absolute `CLOCK_MONOTONIC` time that returns 0 or `EINTR` as Linux's
+  `clock_nanosleep(..., TIMER_ABSTIME, ...)` does. It sleeps with
+  `nanosleep` and reads the clock again until the target is reached, since
+  `nanosleep` counts on another clock. Nothing calls them yet (Task 2).
+  `CMakeLists.txt` globs `port/src/*.c`, so the same change keeps the file
+  out of every build that is not macOS (it includes dyld's headers) and
+  compiles it there with `-Wall -Wextra -Werror`; the plan had those lines
+  in Task 2. `scripts/port/test_macos_host.sh` (driver
+  `test_macos_host.c`, no game header) checks five things: the range holds
+  `main` and a file-scope variable, it starts at or above 4 GB, a sleep
+  reaches a future time, returns at once for a past one, and says `EINTR`
+  when `SIGALRM` interrupts it and then finishes on retry. Off macOS it
+  prints `test_macos_host: SKIP (not macOS)`. It is on
+  `HARNESS_WORKFLOW_EXEMPT` until Task 10's macOS job names it.
+  *Ran:* on macOS `test_macos_host: PASS (64-bit)` (it failed to link
+  before `port_macos.c` existed) and `test_harness_widths: PASS`; in the
+  x86_64 container the `SKIP` line, `test_harness_widths: PASS`, the gate
+  on `build/lp64/gate` and `gate-video` (361 and 394 files compiled, 0
+  failed), `narrowing --check` and
+  `unprototyped --check` `OK`; in the aarch64 container `OK: ran 600
+  frames`; `compare_win32.py commits HEAD WORKTREE` printed `identical in loaded code
+  and data`.
+
+- **Task 2, the headless game builds, links and boots.** `CMakeLists.txt`
+  refuses a macOS configure that is not 64-bit ("macOS builds are 64-bit
+  only: configure with -DGE_POINTER_BITS=64") or not arm64 ("macOS builds
+  are Apple Silicon only"), links with `-Wl,-map,` in place of GNU ld's
+  `-Wl,-Map=` and with `-Wl,-undefined,dynamic_lookup`, and runs
+  `scripts/port/macos_link_check.py` on the executable after every link.
+  The compile causes are fixed behind `__APPLE__`, so every other compiler
+  sees the tokens it saw: `include/PR/os.h` and `include/bstring.h` take
+  `<strings.h>` there, and `os.h` and `src/game/image.c` skip their
+  `sprintf` declaration where macOS's `<stdio.h>` has made it a macro;
+  `port/include/asmsym.h` has Mach-O section names (`__DATA,__data`,
+  `__DATA,__const`); `src/game/lv.c` and `src/game/spectrum.c` share the
+  browser build's `#define` in place of `#pragma weak A = B`, which Mach-O
+  lacks; `port/src/romdata.c` reads `errno` through `__error()`;
+  `port/src/port_lp64.c` fills its range from `portMacImageRange` and
+  keeps its `#error` for any other platform; `port/src/pcsched.c`'s two
+  `clock_nanosleep` calls have a `portMacSleepUntil` twin. Two things the
+  plan did not foresee: `port_macos.c` compiled under the game's include
+  path sees the game's short `include/string.h`, so it compares the
+  segment name with `memcmp`; and clang's unknown `-Wno-discarded-qualifiers`
+  is an error under that file's `-Werror`, so the flag became GCC-only in
+  this task rather than the next (GCC's command lines are unchanged).
+  *Why dynamic lookup.* A 64-bit build has no compiled-in assets, so 705
+  weak references are undefined: 702 file symbols of
+  `assets/obseg/obseg.h` and `portHealthWide`, `portMpHudWide` and
+  `portInputPadDigMoveP1`, video-only functions the headless build tests
+  for. ELF makes such a reference null at link time; Mach-O does so only
+  with dynamic lookup, which would also let a strong undefined symbol
+  through. `macos_link_check.py` reads `nm -m` and fails the build naming
+  any strong one (`strong_lookups`, tested on any host by
+  `test_macos_link_check.py`, which CI's tests step runs); a line it
+  cannot classify counts as strong. The link prints one warning, `reducing
+  alignment of section __DATA,__common from 0x8000 to 0x4000`: two common
+  symbols of 0x8000 bytes (`sp_main`, `decompressdata.s_huftWorkspace`)
+  whose alignment no source asks for.
+  `scripts/port/test_pointer_bits.sh` gained case 0 for macOS (the refusal,
+  the link line, the link check, `port_macos.c` compiled) and, since a Mac
+  can no longer configure the default 32-bit tree, skips by name there the
+  cases that read one (1, 1b, 6, 7's video half, 7b, 7d, 8d and the 32-bit
+  halves of 7e); its Linux run is unchanged. Its canary cases still fail on
+  macOS on clang's wording, which is Task 4's.
+  *Ran, on macOS:* `build/mac/headless` builds with exit 0 and `OK: 705
+  weak references, 0 strong`; `lp64_diagnostics.py gate`: `361 files
+  compiled, 0 failed`; `lp64_boot.py --expect-run --frames 600`: `OK: ran
+  600 frames` (the tool requires the `ge: lp64: address space OK` line);
+  the mission smoke: 20 of 20 `PASS`; `test_macos_link_check.py`: 7 tests
+  `OK`; `test_macos_host: PASS (64-bit)`. *In the containers:* x86_64, the
+  gate on `build/lp64/gate` and
+  `gate-video` (361 and 394 files compiled, 0 failed), `narrowing --check`
+  and `unprototyped --check` `OK`, and all 43 `bash scripts/port/test_*.sh`
+  lines of CI's tests step passed at the widths they ran before;
+  `test_buffers.sh` ran there without `MIDAS_BUFFER_SANITIZE=1`, whose
+  32-bit AddressSanitizer binary hangs under the Mac's i386 emulation
+  (FORK-089), and with it at 64 bits in the aarch64 container (`OK`);
+  aarch64, `OK: ran 600 frames`. `compare_win32.py commits HEAD WORKTREE`:
+  `identical in loaded code and data; .buildid differs` (exit 0; the
+  identifier hashes debug information, which a header's new lines move).
+
+- **Task 3, clang's warnings named.** A clean headless build printed 9,343
+  compiler warnings in 18 classes where GCC's log is clean (the plan's
+  nineteenth, 362 `unknown-warning-option`, went with Task 2's GCC-only
+  flag). `CMakeLists.txt` now gives clang one `-Wno-` for each, with its
+  count in the comment beside the flags, as the GCC classes have; the three
+  `-Werror=` pointer checks are the same for both compilers, and GCC's
+  command lines are unchanged (361 entries of the x86_64 gate tree still
+  carry `-Wno-discarded-qualifiers`). Not read site by site, being
+  spellings rather than possible defects: `microsoft-anon-tag` 8,148
+  (anonymous struct members under `-fms-extensions`), `pointer-sign` 621,
+  `empty-body` 217, `comment` 81, `pragma-pack` 46, `parentheses` 9. Every
+  site of the other twelve was read before its class was switched off:
+  - `macro-redefined` 82: idiom. `src/bondconstants.h:4764-4765` defines
+    its own `ntohl` and `ntohs` over the macOS SDK's (`sys/_endian.h`) in
+    41 files; the game's definition is the later one and wins in each,
+    and only `src/game/chrai.c` uses them.
+  - `implicit-enum-enum-cast` 29: idiom. 27 in `src/game/language.c`
+    (text-bank indices returned as a `LEVELID`) and 2 in `propobj.c`.
+  - `implicit-const-int-float-conversion` 29: idiom. `1.0f / UINT_MAX`
+    and its macro forms, where 4294967295 becomes 4294967296.0f on every
+    compiler.
+  - `pointer-bool-conversion` 23: idiom. Decompiled `if (&x);` and
+    `if (array)` statements with no effect; `initpathtablelinks.c:187,190`
+    test `!(&g_CurrentSetup)`, always false, as decompiled.
+  - `unused-value` 21: idiom. Decompiled `(0, x)` comma expressions and
+    two `*pointnums++;`.
+  - `switch` 13: idiom. Switches over an enumeration that name some of
+    its values.
+  - `format-security` 12: idiom. `sprintf(buffer, langGet(...))` in
+    `mpmenu.c`, `options.c` and `gunfire.c`: the game's own text as the
+    format, as in the original.
+  - `tautological-constant-out-of-range-compare` 5: **two defects, in
+    debug traces on every build, recorded and not fixed here.**
+    `src/game/lightfixture.c:160-161` compares a `u8` opcode with
+    `G_SETOTHERMODE_L`, `G_SETOTHERMODE_H`, `G_SETGEOMETRYMODE` and
+    `G_CLEARGEOMETRYMODE`, which are negative constants (-71, -70, -73,
+    -74), so the `lightdbg` dump never prints those four commands.
+    `src/game/prop.c:839` writes `!isNotBoundPad(arg1->lookpad)`, which
+    expands to `!arg1->lookpad < 10000` and is always true, so the
+    `cctvprobe` trace reads `boundpads[lookpad - 10000]` for a pad that is
+    not a bound pad. Neither fix is a macOS-only line.
+  - `logical-not-parentheses` 2: `prop.c:839` again, and `src/joy.c:259`,
+    `!(g_ControllerStates) & (1 << i)`, which the source's own comment
+    calls a typo in the original game; kept as the original has it.
+  - `non-literal-null-conversion` 2: idiom. `RMON_THREAD_ID` (0) passed as
+    a thread pointer in `src/init.c`.
+  - `shift-op-parentheses` 2: idiom. `x + width << 2` in
+    `textrelated.c:800,816`, where the addition first is what is meant.
+  - `parentheses-equality` 1: idiom. `if ((a == b))` in `propobj.c:8215`.
+
+  *Ran:* the macOS build from clean has no compiler warning (its one
+  remaining line is the linker's `__common` alignment) and `OK: 705 weak
+  references, 0 strong`; gate `361 files compiled, 0 failed`; `OK: ran 600
+  frames`; mission smoke 20 of 20. x86_64 container: gate 361 and 394
+  files, 0 failed, `narrowing --check` and `unprototyped --check` `OK`,
+  `test_pointer_bits.sh` and `test_headless_configure.sh` pass; aarch64:
+  `OK: ran 600 frames`. `compare_win32.py commits HEAD WORKTREE`:
+  `identical in loaded code and data`.
+
+- **Task 4, the harnesses run on macOS.** Of the 47 `scripts/port/test_*.sh`
+  (the plan's 46 and `test_macos_host`), 22 passed on macOS before this
+  task and 45 pass now; `test_web_touch` and `test_xwayland_pointer` print
+  a `SKIP` line with its reason and exit 0. The harnesses change only
+  where they name a flag a compiler or linker does not share, through
+  helpers in `scripts/port/harness_widths.sh`, each tested with a stand-in
+  compiler in `test_harness_widths.sh` (the tests failed before each
+  helper existed). GCC's command lines keep the flags they had. By cause,
+  with the macOS count after each:
+  - *The linker's flag for dropping unreached code* (28 pass):
+    `harness_gc_flags` prints `-ffunction-sections -fdata-sections
+    -Wl,--gc-sections`, or `-Wl,-dead_strip` for Apple's linker, in the 16
+    harnesses that named the GNU flags.
+  - *Clang's default errors, which `-w` does not reach* (35 pass):
+    `harness_quiet_flags` prints `-w`, and on clang also
+    `-Wno-error=implicit-function-declaration -Wno-error=int-conversion`,
+    in `test_ads`, `test_dyn`, `test_wardrobe`, `test_lp64_typed_reads`,
+    `test_save_widths`, `test_start_input`, `test_upstream_merge`, and
+    behind them `test_inputrec_headless` and `test_lp64_compare`. Where a
+    command also names `-Werror=implicit-function-declaration`, the helper
+    comes after it: GCC's `-w` silences that flag anyway, and on clang the
+    later flag wins.
+  - *The 32-bit flags and the named skips* (41 pass, 2 skip):
+    `test_mema_order` and `test_monitor_script` loop over `harness_widths`
+    instead of trying `-m32` themselves, which Apple clang accepts and
+    cannot build; `test_headless_configure` configures the 64-bit tree on a
+    Mac and says so; `harness_skip_unless_tool` skips `test_web_touch`
+    without `emcc`; `test_xwayland_pointer` skips off Linux;
+    `test_pointer_bits`'s canaries accept clang's wording (`error: ...
+    [-Werror,-Wflag]`, or `[-Wflag]` for the conversion clang makes an
+    error by itself) only from a clang compiler, and GCC's from GCC.
+  - *What lay behind those* (45 pass, 2 skip):
+    `harness_game_header_flags` replaces the bare
+    `-Wno-builtin-declaration-mismatch` in `test_lp64_address`,
+    `test_lp64_notice` and `test_romconv`: clang's name for that class is
+    `-Wno-incompatible-library-redeclaration`, and their `-Wall -Wextra
+    -Werror` compiles of the game's headers also need the three classes the
+    game build switches off there (`microsoft-anon-tag`, `macro-redefined`,
+    `pragma-pack`). The plan's `harness_known_flag` was dropped for it: GCC
+    accepts an unknown `-Wno-` silently, so a probe cannot tell it that a
+    flag is clang's. `harness_host_sources` adds `port/src/port_macos.c`
+    to the four harnesses that link `pcsched.c` or `port_lp64.c`.
+    `harness_weak_undefined` names `test_ads`'s two live weak references
+    to Apple's linker (`-Wl,-U,_name`), keeping any other undefined symbol
+    an error. `harness_wrap_flags` gives `test_lp64_notice` its refusing
+    `malloc` without GNU ld's `--wrap` (`-Dmalloc=__wrap_malloc`, with
+    `__real_malloc` defined under `__APPLE__` in `test_lp64_stops.c`).
+    `test_lp64_address` drops `-pie` on a Mac (every executable is
+    position-independent there, and clang calls the flag unused) and skips
+    its one `-no-pie` case by name: Apple's linker cannot place an arm64
+    image below 4 GB. `test_audio_buffers.c` defines `MAP_FIXED_NOREPLACE`
+    as 0 where the system lacks it; it already checks the page it got.
+  No harness was loosened on a difference in the game's code: every
+  second-layer failure was a flag, a linker feature or a Linux-only
+  constant. Three harnesses pass on macOS having said what they left out,
+  as they do on any one-width host: `test_abi_probe` (its 32-bit layout
+  half), `test_save_widths` (the other width's half and the cross-width
+  reads) and `test_pointer_bits` (the cases that read a 32-bit tree, by
+  number). The plan asked for one commit a cause; the causes overlap
+  inside single files (`test_ads` has three), so this is one commit with
+  the counts above.
+  *Ran, on macOS:* all 47: 45 pass, 2 `SKIP` by name, 0 fail;
+  `test_harness_widths: PASS`. *In the containers:* x86_64, all 43
+  `bash scripts/port/test_*.sh` lines
+  of CI's tests step pass at 32 and 64 bits as before (`test_buffers.sh`
+  without `MIDAS_BUFFER_SANITIZE=1`, as in Task 2), the gate compiles 361
+  and 394 files with 0 failed, and `narrowing --check` and `unprototyped
+  --check` are `OK`; aarch64, the same 43 lines give 42 passes and one
+  failure, `test_headless_configure.sh`, exactly as at the commit before
+  this task (it configures the default 32-bit tree, which an Arm host
+  cannot build), and `OK: ran 600 frames`. `compare_win32.py commits HEAD
+  WORKTREE`: `identical in loaded code and data`.
+
+- **Task 5, the static checks on clang.** `lp64_diagnostics.py narrowing
+  --check` printed `OK: 0 narrowings in 0 files` on a clang tree without
+  reading a line of it: its pattern knew only GCC's wording. Both static
+  checks now ask the trees' compiler which it is first
+  (`lp64_static_checks.tree_family`, by `--version`, clang before GCC
+  because Apple's `cc` and `gcc` are clang). `narrowing` compiles a clang
+  tree with `-Wshorten-64-to-32` and reads clang's line, "implicit
+  conversion loses integer precision: 'SRC' (aka 'X') to 'DST'"; a GCC
+  tree is run and read as before. A compiler that is neither exits 2
+  ("neither GCC nor clang by its --version"), and so do GCC and clang
+  trees given together: an `OK` never means that nothing was read.
+  `unprototyped` exits 2 on a clang tree ("needs GCC's -aux-info: run it
+  in the x86_64 or aarch64 container"); `port_macos.c`, the one file only
+  clang compiles, is covered by its own `-Wall -Wextra -Werror`.
+  `narrowing --check` compares a clang tree with
+  `scripts/port/lp64_narrowing_clang.txt` (`path<TAB>count<TAB>reason`,
+  exact match) and never with GCC's list: clang keeps a typedef's name
+  through arithmetic and so lists places GCC's run shows only as `long
+  unsigned int`. On `build/mac/headless` it lists 33 places in 19 files
+  (the plan counted 18 files). Each was read: 26 are a difference of two
+  addresses in one object, segment or table; 3 (`front.c`) a file size
+  rounded up through `ALIGN64_V2`'s `uintptr_t` cast; 2 (`prop.c`) an AI
+  list ID read in place from a pointer-sized field; 1 (`stan.c:2801`) a
+  flag kept in one; 1 (`resample.c:132`) a float's bits passed through a
+  pointer-typed parameter. **None carries a host address into 32 bits**,
+  so nothing was fixed and nothing goes to the owner. The Linux check is
+  no stricter than before: GCC still cannot see these 33.
+  Tests (`test_lp64_static_checks.py`, where these checks' tests live; its
+  stand-in compiler now answers `--version` and refuses the other
+  compiler's flags): clang's wording is listed; `unsigned long` only with
+  `--all`; `--check` reads the clang list and fails a place only GCC's
+  list allows; `unprototyped` refuses a clang tree; an unknown compiler and
+  mixed trees exit 2. All eight failed before the change.
+  *Ran:* `test_lp64_static_checks.py` 34 tests and
+  `test_lp64_diagnostics.py` 44 tests `OK` on macOS; `narrowing --check
+  build/mac/headless`: `OK: 33 narrowings in 19 files, all allowed`;
+  `unprototyped --check build/mac/headless`: exit 2 with the message; the
+  macOS build, gate (361 files, 0 failed), `OK: ran 600 frames` and 20 of
+  20 missions. In the x86_64 container, where the compiler is GCC 13: both
+  test files `OK`, the gate 361 and 394 files with 0 failed, `narrowing
+  --check` `OK: 0 narrowings in 0 files` and `unprototyped --check` `OK: 4
+  unprototyped calls in 4 files`, as before; aarch64 `OK: ran 600 frames`;
+  `compare_win32.py commits HEAD WORKTREE`: `identical in loaded code and
+  data`.
+
+- **Task 6, the sanitizers under clang** (the owner's decision 2). A
+  `-DGE_SANITIZE=ON` tree builds and boots under Apple clang, and before
+  this task its mission smoke failed 20 of 20, each log's first report at
+  `src/game/stan.c:782`. Clang's undefined-behaviour checks are stricter
+  than GCC's: with reports made non-fatal in a scratch tree, the 20
+  missions logged 43 distinct source lines that GCC's build never
+  reported, and AddressSanitizer reported nothing. Two of them were the
+  fork's own and are fixed: `stan.c:3472-3473`, a debug trace that took a
+  member's offset through a null pointer, uses `offsetof` on macOS, behind
+  `__APPLE__`; every other build compiles the lines it compiled before
+  (the correction below says why the guard). The other 41 are decompiled idioms in
+  upstream-owned or strict-tier lines, so with `GE_SANITIZE` on a clang
+  compiler `CMakeLists.txt` adds
+  `-fno-sanitize=array-bounds,object-size,float-cast-overflow`, and
+  `-fno-sanitize=pointer-overflow` for `src/game/model.c` alone; the
+  comment beside the options has the sites. GCC's options do not change,
+  and no AddressSanitizer report is switched off. The 41, re-measured
+  after the fix:
+  - `array-bounds`, 38 lines: 37 index past `struct coord2d[4]` where
+    `rect4f.points` is used as a longer polygon (`stan.c` 18, `chrprop.c`
+    10, `propobj.c` 9), and `gunfire.c:5455` (the compiler's numbering: the file has `#line`
+    directives) indexes past `struct hand[2]`;
+  - `object-size`, 1: `stan.c:782` reads a record wider than the object it
+    is read through (`prefix = &stan_prefix`, as decompiled);
+  - `float-cast-overflow`, 1: `bondview2.c:5505`, `(s8)(frac * 255)` with
+    246.5 (GCC's `-fsanitize=undefined` has no such check);
+  - `pointer-overflow`, 1: `model.c:5959`, `+= 1` on a null
+    `uselessPointer`.
+
+  **Correction (same day).** This task first committed the `offsetof` form
+  for every build (2af7d4b), as its plan said, and that broke CI's Linux
+  tests job: `lp64_pointer_types.py check` reported `no longer
+  pointer-only: StandTile` (and the two records it embeds). GCC prints
+  `<stddef.h>`'s `offsetof` macro with each piece on its own indented
+  line, the tool looks only 40 characters behind a type name, so it missed
+  `__builtin_offsetof (` and took the type for an object held by value.
+  The tests job failed on the runs of 2af7d4b, 6b6c49d and 844f7de, and
+  their `publish` job was skipped; the task check here had run the gate,
+  the two static checks and the harness lines of that CI step, not its
+  other lines. The fix guards the `offsetof` form with `__APPLE__`, so the
+  trees that tool reads hold the original lines again. Before it was
+  pushed, every line of CI's tests step ran in the x86_64 container on a
+  snapshot (105 of 108 passed; the other three read Git's file list, which
+  a snapshot lacks, and pass in the checkout: `lp64_casts.py check`,
+  `test_lp64_overlays.py`, `lp64_overlays.py check --no-defects`), and
+  `lp64_pointer_types.py check` printed `OK: 121 pointer-only types, as
+  pinned`. Two ways not taken, for the record: taking the offsets from the
+  trace's own pointers adds a `(StandTile *)` cast, a new site for
+  `lp64_overlays.py`; widening the tool's look-behind fixes its reading of
+  `offsetof` but also changes how it counts `ALBank_s` and `ALInstrument`,
+  which needs FORK-089's R11 judgement. **That tool defect stands and is
+  for the owner:** an `offsetof` of a pointer-only type from a system
+  header's macro is misread on a GCC tree.
+
+  **For MAC-002:** three of those sites are in strict-tier files and were
+  not touched: `src/game/gunfire.c:5455` (compiler's numbering),
+  `src/game/model.c:5959` and
+  `src/game/bondview2.c:5505`. The same build also printed 78
+  `deprecated-declarations` warnings, all `sprintf`: AddressSanitizer
+  switches off the SDK's checked `sprintf` macro and the plain function is
+  marked deprecated there, so that class is named for a clang sanitizer
+  build too.
+  *Ran, on the macOS sanitizer build (`build/mac/san`):* no compiler
+  warning; `OK: 705 weak references, 0 strong`; `OK: ran 600 frames`; the
+  mission smoke 20 of 20 `PASS` (20 `FAIL` before); `lp64_play.py run --set
+  demos,stages,stops,menus,tours,attract --frames-scale 3`: `OK: 117 of
+  117 cases`, with no sanitizer report in any log. No new report kind
+  appeared beyond the mission smoke's. *Elsewhere:*
+  x86_64 container, gate 361 and 394 files with 0 failed, `narrowing
+  --check` and `unprototyped --check` `OK`, `test_pointer_bits.sh` passes,
+  and all 43 harness lines of CI's tests step pass (`test_buffers.sh`
+  as in Task 2); aarch64 `OK: ran 600 frames`; `compare_win32.py commits HEAD
+  WORKTREE`: `identical in loaded code and data`.
+
+- **Task 7, the play sets and the pool budgets.** No source changed. On
+  the plain macOS build (`build/mac/headless`, at the tree of Task 6):
+  `lp64_play.py run --set demos,stages,stops,menus,tours,attract`: `OK:
+  117 of 117 cases`, paced in real time; `lp64_play.py peaks --budget
+  scripts/port/lp64_budgets.txt`: `OK: 291 pool and stage pairs within
+  budget`, with no pool past half its size and no exhaustion line (the
+  plan's scratch run counted 292 pairs; the attract loop picks its demos
+  at random, so the stages it visits differ from run to run);
+  `lp64_play.py traces --expect scripts/port/lp64_demo_traces.txt` against
+  an i686 reference: `OK: 14 demos, 14 identical, 0 differing as
+  recorded`. The reference was built from the same tree in the x86 container
+  (`build/lp64/ref-i686`, the default 32-bit headless tree) and run twice;
+  `traces --reference-check` printed `OK: 14 demos agree with themselves`
+  after one demo of the first run, `silo2`, was run again (its log had a
+  torn line at tick 443, two streams cutting each other, which the tool
+  names and refuses). Nothing in these runs showed a dependence on the 4 KB
+  page the tree had always run on (macOS arm64 pages are 16 KB), and the
+  demos ended at their measured ticks, which they do only at the right
+  pace: `portMacSleepUntil` holds the game's 60 retraces a second.
+
+- **Task 10, a macOS job in CI** (the owner's decision 4; done before
+  Tasks 8 and 9, which waited on the owner's answer about a download and
+  share nothing with it). `.github/workflows/windows-release.yml` gains
+  `macos-arm64-tests` on GitHub's `macos-26` runner (Apple Silicon; the
+  `macos-latest` image when this was written). It prints the image's
+  macOS, Xcode and clang, installs Bash, Ninja and SDL2 with Homebrew (the
+  system's Bash is 3.2 and the harnesses need 4; `test_start_input`
+  compiles against SDL2), configures and builds `build/mac/headless` (the
+  link check runs in the build), runs `lp64_diagnostics.py gate` and
+  `narrowing --check` on it, `test_macos_host.sh`, every harness, and the
+  game with no ROM. The `publish` job does not list it under `needs`: a
+  red macOS job shows on the run and holds back no release.
+  Two small scripts keep the job's logic out of the workflow file.
+  `scripts/port/macos_harnesses.sh` runs every `scripts/port/test_*.sh`,
+  shows a failing one with its exit status and carries on, and passes a
+  `NAME: SKIP (reason)` line only when it is on its list of two
+  (`test_web_touch` without `emcc`, `test_xwayland_pointer` off Linux), so
+  a harness cannot start skipping its body unnoticed; a folder with no
+  harness fails. `test_macos_harnesses.sh` tests it on fixture folders on
+  any host (its nine checks failed before the runner existed), and CI's
+  Linux tests step runs that too. `scripts/port/macos_no_rom.sh
+  EXECUTABLE` runs a copy of the game in an empty folder with `GE_ROM`
+  unset and `GE_NOINPUT=1` and requires exit status 3 and the line `ge:
+  romdata: NO ROM`. `test_macos_host` left `HARNESS_WORKFLOW_EXEMPT`, which
+  is empty again.
+  Two things the rehearsal and the runner's toolchain brought.
+  (1) Run in a fresh clone under the scratch folder, `narrowing --check`
+  listed nothing and failed every allowlist line: macOS's `/tmp` is a
+  symlink, CMake recorded the files through it, and
+  `lp64_static_checks.relative` compared those with the repository's real
+  path, so every place counted as outside the repository and was dropped.
+  It now compares real paths on both sides
+  (`test_a_tree_reached_through_a_symlink_is_still_read`, which failed
+  first). The same silent drop was possible on Linux for a checkout
+  reached through a symlink. (2) The runner's Xcode is not the Mac's, and
+  a clang that lacks one of the 18 class names answers with
+  `unknown-warning-option`, an error under `port_macos.c`'s `-Werror`; the
+  clang list in `CMakeLists.txt` now starts with
+  `-Wno-unknown-warning-option`, which silences nothing on the clang the
+  classes were counted with.
+  *Ran, before the push:* every command of the job in a fresh clone of the
+  repository (no ROM, no `build/` folder) with a `PATH` holding only the
+  system's folders and Bash, CMake, Ninja, SDL2's config tool, Python and
+  Node: the build with `OK: 705 weak references, 0 strong`; gate `361
+  files compiled, 0 failed`; `OK: 33 narrowings in 19 files, all allowed`;
+  `test_macos_host: PASS (64-bit)`; `macos_harnesses: 46 passed, 2 skipped
+  by name, 0 failed`; `macos_no_rom: OK (exit 3, ...)`. In the main tree:
+  `test_lp64_static_checks.py` 35 tests `OK`, the macOS build with no
+  compiler warning, `OK: ran 600 frames`, 20 of 20 missions. In the x86_64
+  container: gate 361 and 394 files with 0 failed, `narrowing --check` and
+  `unprototyped --check` `OK`, `test_lp64_static_checks.py` `OK`,
+  `test_harness_widths: PASS`, `test_macos_harnesses: PASS`,
+  `test_macos_host: SKIP (not macOS)`, `test_pointer_bits.sh` passes (the
+  first container run of these stalled in `unprototyped` with every thread
+  idle and was killed after 26 minutes; run again from a fresh snapshot it
+  took 11 seconds, so that was the emulated container, not the change).
+  aarch64: `OK: ran 600 frames`. `compare_win32.py commits HEAD WORKTREE`:
+  `identical in loaded code and data`.
+  *The job's first run on GitHub* (run 46054927807, on 844f7de): `success`
+  in 2 minutes 12 seconds on image `macos-26-arm64`: macOS 26.7.2 (25G332),
+  Xcode 26.6 (17F113), Apple clang 21.0.0 (clang-2100.1.1.101), an older
+  Xcode than the Mac's 27.2. The build printed no compiler warning and
+  `OK: 705 weak references, 0 strong`; gate `361 files compiled, 0
+  failed`; `OK: 33 narrowings in 19 files, all allowed`; `test_macos_host:
+  PASS (64-bit)`; `macos_harnesses: 46 passed, 2 skipped by name, 0
+  failed`; `macos_no_rom: OK (exit 3, ...)`. On that run `linux`,
+  `linux-x86_64`, `windows`, `sentry-sdk` and `sentry-smoke` succeeded,
+  `tests` failed on Task 6's `lp64_pointer_types` line (its correction is
+  above) and `publish` was skipped. The run on the correction (46057656449,
+  on 6e6dd06) passed in every job: `tests`, `macos-arm64-tests`, `linux`,
+  `linux-x86_64`, `windows`, `sentry-sdk`, `sentry-smoke` and `publish`.
+- **Task 8, one `sinf`, `expf` and `powf` for the comparison build** (the
+  owner's decision 3; the owner allowed the download on 2026-11-27, "Yes,
+  download"). A comparison build (`-DGE_COMPARE=ON`, never shipped) now
+  takes these three from Arm's optimized-routines, MIT, instead of the C
+  library: v26.07, commit `4be260a5117480382690c6d8c300bc784e927d76`
+  (`math/sinf.c`, `sincosf.h`, `sincosf_data.c`, `expf.c`, `exp2f_data.c`,
+  `powf.c`, `powf_common.h`, `powf_log2_data.c`, `math_errf.c` and the
+  helpers of `math_config.h`; twelve text files with the licence, fetched
+  into a scratch folder outside the repository). A shipped build's maths
+  is untouched: CMake removes the new files from every build without
+  `GE_COMPARE`, and `test_pointer_bits.sh` fails if a plain tree compiles
+  or links one.
+  *Step 1, the premise, measured before anything was written.* Arm's
+  sources built alone with the sweep (`lp64_libm_sweep.c`, with
+  `-fno-builtin -ffp-contract=off`) print glibc's hashes, `sinf cc151db4`,
+  `expf 8be3a4cd`, `powf 648805d1`, on macOS (Apple clang 21) and in the
+  aarch64 and x86_64 containers (GCC 13.3, glibc 2.39), in each of three
+  configurations: Arm's default (rounding intrinsics on aarch64), without
+  the intrinsics, and that with `WANT_ROUNDING` 0. macOS's own C library
+  gives `3990ade5`, `027eb54f`, `e758d294`.
+  *The code.* `port/src/port_compare_math_arm.c` (`expf`, `powf` and the
+  tables they share), `port/src/port_compare_math_arm_sinf.c` (`sinf`) and
+  `port/include/port_compare_math_arm.h` (the three compile-time refusals
+  of `port_compare_math.c`: no x87, `FLT_EVAL_METHOD` 0, no fast-math; and
+  the bit helpers). The plan named one file; in this tree's layout that
+  was 645 lines and the plan keeps a new source file under 500, so it is
+  two (405 and 201 lines) and a header. What was changed from Arm's: one
+  configuration for every host (no rounding intrinsics, so aarch64 takes
+  the same shift-and-subtract path as the others; `WANT_ROUNDING` 1; no
+  errno; the 32-entry exp2 table; the unscaled powf tables), no
+  `<math.h>` and no call into the C library, every helper and table
+  static, powf's special cases moved into a helper, and the code that only
+  raises a floating-point exception flag left out. Each statement that
+  computes is Arm's, in Arm's order. CMake compiles the three maths files
+  with `-ffp-contract=off` by name (`GE_COMPARE_MATH_SRC`); with
+  `GE_COMPARE_LIBM` the new files define nothing. `tools/THIRD_PARTY_NOTICES.txt`
+  has the entry and the MIT text ("comparison builds only, never
+  shipped").
+  *Tests, each failing first.* `test_lp64_compare.sh` pins all six sweep
+  hashes and links the new files: with the pins alone it failed on macOS
+  (`the sweep's sinf hash is 3990ade5, expected cc151db4`).
+  `test_pointer_bits.sh` requires the comparison tree to compile and link
+  the three maths files, the plain tree to do neither (with the files
+  present and no CMake change: `FAIL: bits64 tree compiles or links
+  port_compare_math_arm.c`), and the 32-bit video comparison tree to
+  compile each with `-ffp-contract=off` (in the x86_64 container, on a
+  snapshot whose CMake file gave the flag to `port_compare_math.c` alone:
+  `FAIL: 32-bit video compare tree compiles port_compare_math_arm.c
+  without -ffp-contract=off`). `test_compare_math.c` gains the
+  check the other three have (within two ulp of the C library's double
+  function over 100,000 inputs; `powf` over a non-negative base and an
+  exponent in [-16, 16)) and one of exact special cases the sweep never
+  reaches (17 `powf` pairs, the NaNs, `sinf` of each zero, `expf` at and
+  past its limits); six deliberate faults in scratch copies of the files
+  each failed it.
+  *The port against Arm's originals, in scratch (not committed: the
+  originals are not in the repository).* Bit for bit on macOS: `sinf` and
+  `expf` over all 4,294,967,296 floats, 0 differ, against Arm's default
+  configuration and against the one without intrinsics; `powf` over
+  1,597,696 pairs of special values and 200,000,000 scrambled pairs, 0
+  differ, against both.
+  *Step 3, the Linux comparison builds did not move.* Headless comparison
+  trees built from this change in the aarch64 container (native) and the
+  x86_64 container (Rosetta 2), `lp64_equiv.py run --set
+  demos,solo,mp,menus,reload --repeat 2` on each: `OK: 38 of 38 cases ran`
+  and `OK: 38 of 38 cases agree with themselves` on both; `compare
+  --streams sim --expect scripts/port/lp64_equiv_expected.txt`: `OK: 38
+  cases, 38 streams, 38 identical, 0 as recorded`, so `x64:a64` still has
+  no line. One run beyond the plan's: the aarch64 comparison build of the
+  commit before this one (6e6dd06, the C library's three functions) ran
+  the same 38 cases, and its streams are identical to this change's in
+  all 38. The i686 lines of the expected file were not exercised, as the
+  plan says: glibc's i686 functions had the hashes now pinned (FORK-089),
+  and the 32-bit sweep is in the harness (below).
+  *Ran.* macOS: the headless build with no compiler warning and `OK: 705
+  weak references, 0 strong` (it compiles none of the maths files); gate
+  `361 files compiled, 0 failed`; `OK: 33 narrowings in 19 files, all
+  allowed`; `OK: ran 600 frames`; 20 of 20 missions; `macos_harnesses: 46
+  passed, 2 skipped by name, 0 failed`; a macOS comparison tree
+  (`build/mac/cmp`): gate `365 files compiled, 0 failed`, the six
+  functions defined in the executable, `OK: ran 600 frames`. aarch64
+  container: `OK: ran 600 frames`. `compare_win32.py commits HEAD
+  WORKTREE`: `identical in loaded code and data`. x86_64 container (i686
+  and x86_64 halves; Rosetta 2 and qemu), on a snapshot of the change:
+  every line of CI's tests step, 108 lines, with the sanitized
+  `test_buffers.sh` line run unsanitized (its 32-bit half hangs under the
+  Mac's emulation, FORK-089). 103 passed, among them `test_lp64_compare.sh`
+  at both widths (`lp64_libm_sweep (32-bit): sinf cc151db4 cosf 4c162bf1
+  tanf e3ccc704 atanf f160154d expf 8be3a4cd powf 648805d1`, the same line
+  at 64 bits, `test_compare_math: PASS` at both), `Pointer-bits configure
+  checks passed` (with its 32-bit trees), gates of 361 and 394 files with 0
+  failed, `OK: 0 narrowings`, `OK: 4 unprototyped calls in 4 files, all
+  allowed`, `OK: 121 pointer-only types`, `OK: 15 mismatches, all
+  allowed`, `test_harness_widths: PASS`. The five that failed there need
+  Git, which a snapshot lacks, and pass in the checkout: `lp64_casts.py
+  check` (`OK: 24 truncating casts in 11 files, all allowed`),
+  `test_lp64_overlays.py`, `lp64_overlays.py check --no-defects` (`OK:
+  1620 sites, all reviewed`), `hand_gallery.py verify --allow-pending`
+  (`Gallery pending: strict inputs fresh`) and `test_distribution.py`'s
+  `test_every_ci_build_folder_is_ignored_by_git` (its other tests passed
+  in the container). A first run of those lines was spoiled from
+  `test_distribution.py` on by this session, which replaced the
+  snapshot's folder under it; the figures are the rerun's.
+- **Task 9, the simulation matches the aarch64 Linux build.** No source
+  changed. At 4d877cd, a headless comparison tree on macOS
+  (`build/mac/cmp`, Apple clang, native) and one in the aarch64 container
+  (GCC 13.3, glibc 2.39, native on the same Mac, built from an export of
+  the same commit) each ran `lp64_equiv.py run --set
+  demos,solo,mp,menus,reload --repeat 2`: `OK: 38 of 38 cases ran` and
+  `OK: 38 of 38 cases agree with themselves` on both. `compare --streams
+  sim --expect scripts/port/lp64_equiv_expected.txt` on the two folders:
+  `OK: 38 cases, 38 streams, 38 identical, 0 as recorded`, 100,975 ticks
+  in all, where the plan's measurement before Task 8 had 33 identical and
+  5 different. `lp64_equiv.py sensitivity` on the macOS build: `OK: sim
+  differs between seeds`. `scripts/port/lp64_equiv_expected.txt` gains no
+  line, only a comment in its header that `a64:mac` has none (as `x64:a64`
+  has none) and that a line for the pair would carry no hash pin. Only the
+  `sim` stream of the default profile is judged: a headless build has no
+  picture or sound, and those streams wait for MAC-002. The aarch64
+  folder's record names no commit, since an export is not a checkout; the
+  tool notes it.
+  *Ran.* The seven `test_lp64_equiv*.py` files `OK`. macOS: the build with
+  `OK: 705 weak references, 0 strong`, gate `361 files compiled, 0
+  failed`, `OK: ran 600 frames`, 20 of 20 missions. x86_64 container:
+  gates of 361 and 394 files with 0 failed, `narrowing --check` and
+  `unprototyped --check` `OK`. aarch64: `OK: ran 600 frames`.
+  `compare_win32.py commits HEAD WORKTREE`: `identical in loaded code and
+  data`. The harnesses and the rest of CI's tests step were not rerun:
+  the change is a comment in a data file and this text.
+  *CI on Task 8's commit* (4d877cd, run 46073108133): `tests`,
+  `macos-arm64-tests`, `linux`, `linux-x86_64`, `windows`, `sentry-sdk`
+  and `sentry-smoke` succeeded. `publish` failed after its checksums
+  passed, at `gh release create`, with `HTTP 403: Resource not accessible
+  by integration`: GitHub refused the job's token, and no release was
+  made for that commit. Task 8 changed no workflow file, and the cause is
+  not known here. It did not recur: the runs on the next two commits
+  (46073236837 on 4fde028, another session's, and 46073982716 on 36a280a,
+  Task 9's) passed in every job, `publish` and `macos-arm64-tests`
+  included.
+- **Task 11, the guide and the close.** [The macOS
+  guide](../scripts/port/macos.md) is new: what exists (the headless game),
+  where it has run, what a developer needs, the build and its checks, the
+  play sets, the sanitizer build, the comparison with Linux, what differs
+  on macOS and what it lacks; it is finished in MAC-006. `AGENTS.md`
+  ("Repo-Local Guidance") gains one paragraph: the `build/mac/` trees, the
+  check of a change on a Mac, the link check, the clang forms of the
+  static checks, where macOS code goes, and the harness helpers. The
+  macOS plan's status table marks MAC-001 done, with its figures and the
+  hand-over to MAC-002.
+  *The closing runs,* at 36a280a (Task 9's commit, on top of another
+  session's WIN64-001, 4fde028) with this task's text, on the Mac:
+  - the headless build, no compiler warning, `OK: 705 weak references, 0
+    strong`; gate `361 files compiled, 0 failed`; `OK: 33 narrowings in 19
+    files, all allowed`; `OK: ran 600 frames`; 20 of 20 missions;
+    `macos_no_rom: OK (exit 3, ...)`; `macos_harnesses: 46 passed, 2
+    skipped by name, 0 failed` (the plan's 44 and 2, with
+    `test_macos_host` and `test_macos_harnesses` added by Tasks 1 and 10);
+    `test_macos_host: PASS (64-bit)`;
+  - the play sets on it: `OK: 117 of 117 cases`; `OK: 291 pool and stage
+    pairs within budget`; the 14 demos against the i686 reference of Task
+    7 (made at 2af7d4b's tree, not rebuilt): `OK: 14 demos, 14 identical,
+    0 differing as recorded`;
+  - the sanitizer build (`build/mac/san`), no compiler warning: `OK: ran
+    600 frames`, 20 of 20 missions, the play sets at three times their
+    frames `OK: 117 of 117 cases` (`OK: 293 pool and stage pairs within
+    budget`), and no AddressSanitizer or undefined-behaviour report in any
+    log, under decision 2's checks;
+  - the comparison build (`build/mac/cmp`) and the aarch64 container's, of
+    the same commit: `OK: 38 of 38 cases ran` and `agree with themselves`
+    on both, `OK: 38 cases, 38 streams, 38 identical, 0 as recorded`,
+    `OK: sim differs between seeds`.
+  In the containers: aarch64 `OK: ran 600 frames`; x86_64 gates of 361 and
+  394 files with 0 failed, `OK: 0 narrowings`, `OK: 3 unprototyped calls
+  in 3 files, all allowed` (4 before WIN64-001). Of the 110 lines of CI's
+  tests step, run on a snapshot in the x86_64 container (the sanitized
+  `test_buffers.sh` line unsanitized, as before), 100 passed; the five
+  that need Git passed in the checkout (`OK: 24 truncating casts`,
+  `test_lp64_overlays.py` `OK`, `OK: 1633 sites, all reviewed`, the
+  gallery pending with its strict inputs fresh, and
+  `test_every_ci_build_folder_is_ignored_by_git`). **Five were not run
+  here:** WIN64-001's MinGW x64 gate (`build/lp64/gate-mingw`: its
+  configure, its `ge_buildinfo` target and the three `lp64_diagnostics.py`
+  lines that now name that tree) needs `x86_64-w64-mingw32-gcc`, which the
+  Mac's `goldeneye` image, built before 4fde028's Dockerfile change, does
+  not have; CI runs them. The same three checks on the two Linux trees
+  alone are the figures above. `compare_win32.py commits HEAD WORKTREE`:
+  `identical in loaded code and data`.
+  *For MAC-002, measured at the close and edited nowhere:* a macOS video
+  tree (`-DGE_VIDEO=ON -DSDL2_LINUX_ROOT=/opt/homebrew`) configures, and 7
+  of its 396 steps fail, where the macOS plan measured 75 of 393 in 14
+  more files than the headless tree. The seven `port/src` files of that
+  measurement compile now (Task 2's `os.h` guards were all they needed).
+  The seven that remain are the renderer's, all strict tier:
+  `port/fast3d/about.cpp`, `gfx_cc.cpp`, `gfx_opengl.cpp`, `gfx_pc.cpp`,
+  `gfx_shiny.cpp`, `weapon_cache.cpp` and `hd_textures.cpp`. They fail
+  because the game's `include/math.h` is found in front of libc++'s
+  (`<cmath> tried including <math.h> but didn't find libc++'s`, then
+  `fabsf`, `expf`, `acosf`, `lroundf`, `fmodf`, `fminf`, `atan2f` and
+  `asinf` undeclared, unresolved using-declarations and an ambiguous
+  `to_string`); the link, which would still take the Linux line, was not
+  reached. Also handed over, each recorded in its task's paragraph above:
+  the three sanitizer sites in strict-tier files that decision 2's
+  switches cover (`src/game/gunfire.c:5455` by the compiler's numbering,
+  `src/game/model.c:5959`, `src/game/bondview2.c:5505`); the two defects
+  in debug traces that clang's warnings showed and no build fixes
+  (`src/game/lightfixture.c:160-161`, `src/game/prop.c:839`); the 705
+  undefined weak references, 702 of them asset symbols and three
+  video-only functions (`portHealthWide`, `portMpHudWide`,
+  `portInputPadDigMoveP1`) that a video build should define (not
+  measured: no video tree links yet); and `lp64_pointer_types.py`'s misreading of `offsetof` on GCC
+  trees, which Task 6's correction steps around and does not fix.
+  `build/mac/` and the session's scratch folder (the downloaded Arm
+  sources among them) were deleted at the close.
+- **The final review and its fix pass.** One fresh reviewer read the
+  eleven commits against the plan, its Review Focus and the executor's
+  rulings: nothing critical, three important findings, each fixed with a
+  test that failed first, and one question that a measurement answered.
+  1. *`src/game/stan.c` had lost its line endings.* Task 6's two-line edit
+     went through a tool that rewrites the whole file, and the commit
+     turned 3,747 of its lines from CRLF to LF: a reformatting of an
+     upstream-owned file that hid the edit in the diff, which neither the
+     commit nor this entry said, and which Task 6's correction left in
+     place. The file has its own endings again, written to the index
+     unfiltered (`.gitattributes` would otherwise normalise it once more);
+     against the commit before Task 6 it now differs by the five guarded
+     lines and nothing else. `scripts/port/test_line_endings.py` (new, in
+     CI's tests step) pins the 17 tracked files Git stores with CRLF or
+     mixed endings and fails when one loses them or another gains them; it
+     failed on `stan.c` first. No compiled byte depends on it (the Windows
+     comparison below).
+  2. *`test_web_touch.sh` could pass without its compiler off macOS.*
+     Task 4's `harness_skip_unless_tool` skipped wherever `emcc` was
+     missing, so CI's browser job (`web-pages.yml`), which runs that
+     harness in the SDK image, would have printed `SKIP` and passed if the
+     image ever lacked it. The helper now skips only on a Mac and returns 0
+     elsewhere, so the harness fails on the missing tool as it did before
+     Task 4 (`a missing tool is not skipped off macOS`, in
+     `test_harness_widths.sh`, failed first).
+  3. *The skip list saw one spelling.* `macos_harnesses.sh` matched only
+     `NAME: SKIP (`, so the partial skips of four harnesses were held by
+     nothing, and a harness that printed nothing passed. It now treats
+     every line that speaks of skipping ("skip", "skipped", "SKIP", "did
+     not run"; a line starting `ok: ` is a check's own name) as a skip
+     line that must start with one of its 17 listed lines, shows the
+     partial ones as `PART`, and fails a harness that prints nothing.
+     `test_macos_harnesses.sh` gained seven checks, which failed first.
+     This supersedes Task 10's "list of two": two harnesses still skip
+     whole, and 15 listed lines are parts (`test_pointer_bits`' 32-bit and
+     MinGW cases, `test_abi_probe`'s 32-bit and Windows x64 halves,
+     `test_save_widths`' other width, `test_lp64_address`'s `-no-pie`
+     case, `test_save_transfer`'s two Windows-only tests, and one game log
+     line of `test_enhanced_fonts`). The plan named three skips; its
+     as-built note now names the rest.
+  *The question: are Task 8's three functions glibc's bits?* The plan's
+  test was the sweep's 1,048,576 inputs, which passed. Compared in the
+  containers with the C library itself, in scratch (a NaN counted as one
+  value): against aarch64 glibc 2.39, `expf` is equal on all
+  4,294,967,296 floats, `sinf` differs on 12 (six values and their
+  negatives, |x| between 53 and 117, each by one unit in the last place),
+  and `powf` is equal on 300,000,000 scrambled pairs and differs on 19 of
+  about 940 million pairs chosen at its range edges. Against x86_64 glibc
+  on a processor with FMA (the container's, under Rosetta 2): the same 12
+  `sinf` inputs, 2 `expf` inputs and the same kind of `powf` pairs.
+  Against i686 glibc: equal on all 14 of the differing inputs listed and
+  on 20,000,000 scrambled pairs (not run over every float: 32-bit code is
+  emulated here). The cause is fused multiply-adds: Arm's originals built
+  with `-ffp-contract=fast` and their default aarch64 configuration equal
+  aarch64 glibc on every float for `sinf` and `expf` and on all the `powf`
+  pairs above, and built without fusing they equal this port. So glibc's
+  hosts never agreed with each other on every input, only on those the
+  sweep and the cases reach; the port, which must not fuse, follows the
+  i686 results, and every comparison build now agrees on all of them. The
+  Linux comparison streams did not move (Task 8's before-and-after run),
+  and no line of the expected file was exercised again at i686: the
+  reviewer advised an i686 `stage-jungle` run against its pins, which the
+  plan leaves out and this session did not make. `port_compare_math_arm.c`
+  and the guide say what was found. This went to the owner against
+  decision 3, whose wording was "reproduce glibc's bits". **The owner
+  accepted the functions as built (2026-11-27, "Accept as built"):** the
+  comparison build's `sinf`, `expf` and `powf` are Arm's without fused
+  multiply-adds, equal to glibc's on the sweep and on every input the 38
+  cases reach, and not glibc's bits on the inputs counted above. The
+  i686 `stage-jungle` run was still not made.
+  *Left as the reviewer's minor notes, not acted on:* a NaN's sign is the
+  host's in these functions; no `#pragma STDC FP_CONTRACT OFF` in the Arm
+  files (flags alone prevent fusing); the Apple-Silicon-only refusal reads
+  `CMAKE_SYSTEM_PROCESSOR`; clang's narrowing warning misses narrowings to
+  16 or 8 bits, and `__APPLE__` branches are outside `unprototyped`;
+  `macos_no_rom.sh` and `macos_harnesses.sh` have no deadline of their
+  own; the two clang blocks in `CMakeLists.txt` would apply to a clang
+  off macOS; and three text slips (`CMakeLists.txt`'s "Linux gcc only"
+  beside the sanitizer options, "All eight failed" in Task 5's paragraph
+  where seven tests were added, one `nanosleep` in the plan's Task 1).
+  *Ran after the fix pass.* macOS: `test_line_endings.py` `OK`,
+  `test_harness_widths: PASS`, `test_macos_harnesses: PASS`,
+  `macos_harnesses: 46 passed, 2 skipped by name, 0 failed` with its 15
+  `PART` lines, the headless build rebuilt with `OK: 705 weak references,
+  0 strong`, gate `361 files compiled, 0 failed`, `OK: ran 600 frames`, 20
+  of 20 missions. The play sets, the sanitizer sets and the comparison run
+  were not repeated: the pass changed no compiled byte (line endings, a
+  comment, shell and Python). x86_64 container, on a snapshot: gates of 361
+  and 394 files with 0 failed, `narrowing --check` and `unprototyped
+  --check` `OK`; of the 111 lines of CI's tests step, 100 passed
+  (`test_harness_widths: PASS` and `test_macos_harnesses: PASS` among
+  them), the six that need Git passed in the checkout (the five of the
+  closing runs and `test_line_endings.py`), and the five MinGW x64 lines
+  could not run, as above; `test_web_touch.sh`, which that image cannot
+  run for want of `emcc`, now exits 127 there instead of printing `SKIP`.
+  aarch64: `OK: ran 600 frames`. `compare_win32.py commits HEAD WORKTREE`:
+  `identical in loaded code and data`. CI on the closing commit
+  (`9a1e389`, run 46082375237) passed in every job, `tests`,
+  `macos-arm64-tests` and `publish` among them, so the five MinGW x64
+  lines ran there.
+
+**MAC-002's plan (2026-11-27, documentation only).**
+[`scripts/port/macos_mac_002.md`](../scripts/port/macos_mac_002.md) plans the
+window, picture, sound and input in 13 tasks. It was measured on a scratch
+copy of `main` at 567251f outside the repository; no source, tool or
+workflow file changed, and nothing it describes is built. What the
+measurements found, each with its command or file reference in the plan:
+
+- The macOS video tree fails 7 of 396 steps, all C++ under `port/fast3d/`,
+  because libc++'s `<cmath>` finds the game's `include/math.h`. Three
+  lines in that header clear six; the seventh needs one cast in
+  `hd_textures.cpp`, a strict-tier file. With a link line of SDL2 alone it
+  links (`OK: 702 weak references, 0 strong`), and the gate compiles its
+  393 files.
+- With the executable's path taken from dyld instead of `/proc/self/exe`
+  the game starts, gets Apple's OpenGL 4.1 core context and draws Dam
+  correctly. The log holds three faults the Linux logs do not: the two sky
+  programs' retained twins fail to link under the core profile, glad's
+  loader logs 36 functions the context does not export, and a 3.0 request
+  fails before the 4.1 one.
+- A window created and never shown is drawn by the GPU on macOS. With a
+  variable that keeps the game's window hidden and `cocoa` as the tools'
+  video driver: 119 of 119 video play cases (the two sound cases among
+  them), 318 pool and stage pairs within budget, 20 of 20 missions.
+- A macOS video comparison build against the aarch64 Linux one, both at
+  567251f: 38 of 38 simulation streams, 38 of 38 picture digests and 24 of
+  24 sound streams identical.
+- A sanitizer video build ran Dam with no report. The late-load audit and
+  the smoke benchmark run on macOS as they are.
+- Retina needs two edits, not one: `gfx_sdl2.cpp:396` tests an SDL
+  enumerator with `#ifdef`, so no build has ever asked for a HiDPI window.
+  With both, Dam is drawn at 3,456x2,234 and holds 120 pictures a second.
+- At the tools' 60 Hz tick a shown window on the 120 Hz panel logs frames
+  of 25 ms; at the shipped 120 Hz it does not.
+- A defect in every build, read and not run: `gfx_sdl2.cpp:827` copies a
+  screenshot row into a 4,096-pixel stack buffer whatever the drawable's
+  width.
+
+The owner accepted the plan's five recommendations on 2026-11-28 ("Accept
+all five"): hidden windows for automated runs; the strict branch
+`macos/strict` kept current by merging, never rebased, which the macOS
+plan's "Landing" now says in place of "kept rebased"; Retina on without a
+new setting; the screenshot row fixed for every build; the cost figures
+as a first macOS baseline. The same change corrected the plan's count of
+measurement runs that showed a window on the owner's screen (about ten,
+not three). The scratch copy and its run folders were deleted; the
+aarch64 reference run stayed under `build/lp64/` until the same cleanup.
+
+**MAC-002 as built.** One paragraph a task. Each task is made and checked
+in a second working tree on the branch `macos/strict`
+(`git worktree add -b macos/strict ../Iron-Sights-macos-strict main`), at
+that branch's tip; its files outside the strict tier are then committed on
+`main`, `main` is merged into the branch, and its strict-tier files are
+committed on the branch, which is pushed and never rebased. A paragraph
+names both halves; the branch's own record of its commits is a paragraph
+that exists only on the branch until the owner's laptop lands it. What ran
+is on the owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang 21.0.0,
+Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
+
+- **Task 1, the video tree builds and links.** *On `main`:*
+  `CMakeLists.txt` gives a macOS video build its own SDL2: the cache path
+  `SDL2_MACOS_ROOT` (default `/opt/homebrew`) must hold
+  `lib/libSDL2.dylib`, or the configure stops naming the variable and `brew
+  install sdl2`; the game and `ge_save_transfer` include
+  `${SDL2_MACOS_ROOT}/include/SDL2`, and the link names that one library
+  and nothing of Linux's line (`SDL2 GL dl pthread`): macOS has no `libGL`,
+  glad resolves every GL function through SDL, and `dlopen` and threads are
+  in libSystem. `include/math.h` starts with `#include_next <math.h>` for
+  `__APPLE__` C++ only, as `include/string.h` and `include/stdlib.h` do for
+  every hosted C++ build: libc++'s `<cmath>` includes `<math.h>` expecting
+  its own wrapper and found the game's, which `-I include` puts first, and
+  six renderer files failed on `fabsf`, `acosf` and `expf` undeclared. C,
+  and C++ on every other platform, read the file as before. The clang list
+  names two C++ classes with their counts, counted by compiling every C++
+  file without them: `macro-redefined` 13 (the game's `M_PI` family after
+  the system's) and `null-character` 1 (`port/fast3d/gfx_sdl2.cpp:711`
+  holds a NUL byte inside a character literal), with
+  `unknown-warning-option` first as for C.
+  `scripts/port/test_pointer_bits.sh` gained case 0b for macOS: a 64-bit
+  video tree's link names `/lib/libSDL2.dylib` and neither `-lGL` nor
+  `-ldl`, and a configure with `-DSDL2_MACOS_ROOT=/nonexistent` fails
+  naming the variable (it read the Makefile generator's `link.txt`, as the
+  harness's other cases do, not `build.ninja`; before the CMake change it
+  failed with "macOS video link does not name libSDL2.dylib").
+  *On `macos/strict`:* one line, `port/fast3d/hd_textures.cpp:252`, where
+  `std::to_string` of a file time's count is ambiguous on libc++ (its file
+  clock counts in `__int128`) and now takes a `static_cast<long long>`,
+  the value's own type on 32-bit Windows and Linux and a `long` of the
+  same width on 64-bit Linux, where the text it makes is the same. **On `main` alone the macOS
+  video tree fails in exactly that one file** (`cmake --build ... -- -k 0`
+  in the checkout: one `FAILED`, `call to 'to_string' is ambiguous`) until
+  the branch lands.
+  *Ran, at the branch's tip:* `build/mac/video` (`-DGE_POINTER_BITS=64
+  -DGE_VIDEO=ON`, Ninja) builds with no compiler warning and `OK: 702 weak
+  references, 0 strong`; `lp64_diagnostics.py gate`: `393 files compiled, 0
+  failed`; `narrowing --check`: `OK: 33 narrowings in 19 files, all
+  allowed`. The headless tree builds (`OK: 705 weak references, 0 strong`),
+  `lp64_boot.py --expect-run --frames 600`: `OK: ran 600 frames`, and
+  `macos_harnesses.sh`: `47 passed, 2 skipped by name, 0 failed`. In the
+  x86_64 container the gate compiled `build/lp64/gate` and `gate-video`
+  (361 and 402 files, 0 failed), `narrowing --check` `OK: 0 narrowings`,
+  `unprototyped --check` `OK: 3 unprototyped calls in 3 files, all
+  allowed`; in the aarch64 container `OK: ran 600 frames`.
+  `compare_win32.py commits main WORKTREE` in the branch's tree, with both
+  halves: `identical in loaded code and data; .buildid differs`.
+
+- **Task 2, the game finds itself and starts.** *On `main`:*
+  `portMacExecutablePath` (`port/src/port_macos.c`, `port_macos.h`): the
+  running executable's real path, from `_NSGetExecutablePath` and
+  `realpath`, NUL-terminated; it returns the length, or 0 with the buffer
+  unchanged when the path does not fit or cannot be read. The header gained
+  `extern "C"` for the renderer's C++. `port/src/main.c` takes the data
+  root from it in an `__APPLE__` branch beside the `readlink` of
+  `/proc/self/exe`, which the other platforms keep; `argv[0]` stays the
+  fallback, and it was all macOS had (it worked only when the game was
+  started by a full path). `scripts/port/test_macos_host.sh` gained three
+  cases (driver `test_macos_host.c`): the path is absolute and names the
+  test's own file (`st_dev` and `st_ino` equal); a 4-byte buffer returns 0
+  and keeps its bytes; started through a symlink in a folder whose name has
+  a space, it is the real file's path. They failed to compile before the
+  function existed.
+  *On `macos/strict`:* `port/fast3d/save_transfer.cpp` reads the restart
+  path from the same function in an `__APPLE__` branch. Without it a macOS
+  game stops at startup with `ge: save transfer: Cannot locate Iron Sights
+  for restart.`, so **`main` alone still cannot start a macOS video game**
+  (nor build one, Task 1).
+  *Ran, at the branch's tip:* `test_macos_host: PASS (64-bit)` with eight
+  cases. The game started twice in a visible 640x480 window (about 5 s
+  each, `GE_FRAMES=300`, `GE_NOINPUT=1`, `SDL_AUDIODRIVER=dummy`, a
+  `midas.ini` of `[display] fullscreen=windowed`): by its full path, exit
+  0, `ge: video: window + GL context up`, `GL: version: 4.1 Metal - 91.7`
+  and `ge: frame limit reached: frames=300 gfxtasks=145`; and by a relative
+  path from another folder, exit 0, `gfxtasks=146`, its `ge: root:` line
+  naming the executable's folder. The task check: the video tree builds
+  (`OK: 702 weak references, 0 strong`), gate `393 files compiled, 0
+  failed`, `OK: 33 narrowings in 19 files, all allowed`; the headless tree
+  builds, `OK: ran 600 frames`, `macos_harnesses: 47 passed, 2 skipped by
+  name, 0 failed`; the x86_64 gate 361 and 402 files, 0 failed, with both
+  static checks `OK`; aarch64 `OK: ran 600 frames`; `compare_win32.py
+  commits main WORKTREE`: `identical in loaded code and data`.
+
+- **Task 3, the tools run the game in a hidden window** (the owner's
+  decision 1). *On `main`:* `scripts/port/lp64_play_run.py` picks the SDL
+  video driver by host, `host_video_driver(os_name, platform)`: `cocoa` on
+  macOS, `windows` on Windows, `offscreen` elsewhere (SDL's offscreen
+  driver makes no GL window on a Mac). `host_video_variables(platform)` is
+  the set a video case gets; `VIDEO_VARIABLES` stays the module's name for
+  the host's own. On macOS it adds `GE_WINDOW_HIDDEN=1` (the game creates
+  its window and never shows it) and `SDL_MAC_BACKGROUND_APP=1`, SDL's own
+  hint. The second is not in the plan: measured with `lsappinfo`, a hidden
+  case kept the frontmost app where it was but was listed as a foreground
+  app, with a Dock icon, for as long as it ran; with the hint it is
+  `BackgroundOnly` and draws the same (Dam, 900 frames, 890 pictures, its
+  screenshot read by eye). Linux's and Windows' sets are byte for byte
+  what they were, which a test now pins. `lp64_play.py`, `lp64_equiv.py`
+  and `audit_buffers.py` take the set unchanged, so each refuses `--env
+  GE_WINDOW_HIDDEN` with `--video` on a Mac; `lp64_equiv_pictures.py`'s
+  gallery mode takes the driver and the two macOS variables from the same
+  set instead of naming `offscreen`, and keeps the gallery's own window
+  size. Tests, each failing before its change: `test_run_copies.py` (the
+  driver for each host, the hidden window, the background app, the Linux
+  and Windows sets), `test_lp64_play_options.py` (`--env
+  GE_WINDOW_HIDDEN=0` refused where the tool sets it; the case's
+  environment is the host's set), `test_lp64_equiv_pictures.py` (the
+  gallery's environment on a macOS and a Linux set).
+  *On `macos/strict`:* `port/fast3d/gfx_sdl2.cpp` does not show its window
+  when `GE_WINDOW_HIDDEN` is set, inside `#ifdef __APPLE__`.
+  `port/src/port_console_env.h`, a list pasted by hand, is left alone.
+  *Ran, at the branch's tip, every window hidden:* `lp64_play.py run
+  --video --set demos,stages,stops,menus,tours,attract,sound`: `OK: 119 of
+  119 cases` in 15 min 49 s; `peaks --budget`: `OK: 319 pool and stage
+  pairs within budget`; `lp64_play.py sound`: `capture-dam` 27.80 s, peak
+  16,103, and `capture-title` 27.80 s, peak 23,568, both 22,050 Hz stereo;
+  `audit_buffers.py --mission-smoke --video --frames 1800 --jobs 4`: 20 of
+  20 `PASS` in 2 min 32 s, each with its pictures (Dam 1,792). The play
+  sets ran before the background-app hint was added and the mission smoke
+  again after it (20 of 20); Task 4 reruns the play sets with it. The six
+  changed or dependent Python tests pass on macOS and in the aarch64
+  container. The task check: the headless tree, `OK: ran 600 frames`,
+  `macos_harnesses: 47 passed, 2 skipped by name, 0 failed`; the x86_64
+  gate 361 and 402 files, 0 failed, both static checks `OK`; aarch64 `OK:
+  ran 600 frames`; `compare_win32.py commits main WORKTREE`: `identical in
+  loaded code and data`.
+
+- **Task 4, the core profile first, and a clean log.** *On `main`:*
+  `scripts/port/lp64_play_judge.py` fails a video case whose log holds a
+  render fault (`RENDER_FAULTS`): `Failed to compile`, `Failed to link` or
+  `GL: could not find function`, the renderer's own reports
+  (`port/fast3d/gfx_opengl.cpp`), after each of which the game carries on,
+  so nothing else failed the case. A headless case is not judged by them.
+  It applies on every host; the 20 Linux video logs kept under
+  `build/lp64/smoke` hold none, and Task 5's aarch64 runs are judged by
+  it. `test_lp64_play_video.py` has the four cases (three failed before the
+  rule). With the rule and before the branch's edits, the macOS `sound` and
+  `stops` sets failed 14 of 14, each naming `GL: could not find function:
+  glVertexP2ui`.
+  *On `macos/strict`, all inside `#ifdef __APPLE__`:* the context list of
+  `port/fast3d/gfx_sdl2.cpp` is 4.1 core, then 3.2 core, and nothing else,
+  so the 3.0 compatibility request no longer makes and destroys a window
+  first. `gfx_opengl.cpp`'s loader counts the functions the context does
+  not export instead of logging each as an error, and one line gives the
+  count: `GL: 30 functions not exported by this context` (30, not the
+  plan's 36: the packed-vertex family, `glVertexP2ui` to
+  `glSecondaryColorP3uiv`; no file under `port/fast3d/` but glad names any
+  of them). No retained twin is linked for a program with
+  `opt_ge_sky_pixdiv`: its fragment shader reads `vGeSkyQ`, which only the
+  interpreter's vertex shader writes; the compatibility profile links such
+  a twin with the input unwritten and the core profile refuses it (`Failed
+  to link the retained program ... 'vGeSkyQ' not written by vertex
+  shader`, in 52 of the 119 logs before). The twin's program is 0, which
+  means what a failed link meant, without the error: a retained build with
+  it is refused and its list stays on the interpreter. Skipping was chosen
+  over writing the varying: a twin that wrote a constant would draw a
+  wrong texture divide if it were ever used, and it never is, because the
+  sky and water are RDP triangles (`gfx_rdp_triangle`) drawn outside any
+  room's display list, which is all the room cache captures.
+  *Ran, at the branch's tip, hidden, now with the background-app hint of
+  Task 3:* the play sets `OK: 119 of 119 cases` (15 min 49 s), `OK: 319
+  pool and stage pairs within budget`, recordings 27.78 s peaking 16,103
+  and 27.80 s peaking 22,400; the mission smoke 20 of 20. Over the 119
+  logs: 0 lines of the three patterns, 119 `SDL: created GL4.1core
+  context`, 0 `could not create`, 119 `GL: 30 functions not exported by
+  this context`. The task check: video tree `OK: 702 weak references, 0
+  strong`, gate 393 files, 0 failed, `OK: 33 narrowings in 19 files, all
+  allowed`; headless `OK: ran 600 frames` and `macos_harnesses: 47 passed,
+  2 skipped by name, 0 failed`; the x86_64 gate 0 failed with both static
+  checks `OK`; aarch64 `OK: ran 600 frames`; `compare_win32.py commits
+  main WORKTREE`: `identical in loaded code and data`.
+
+- **Task 5, the same pictures, simulation and sound as aarch64 Linux.**
+  *On `main`; no strict-tier file.* A macOS video comparison build
+  (`build/mac/cmp-video`, `-DGE_COMPARE=ON -DGE_VIDEO=ON`) and the aarch64
+  Linux one (`build/lp64/cmp-a64-video`, in its container, at `main`
+  ee6c774, which the branch had merged) each ran `lp64_equiv.py run
+  --video --set demos,solo,mp,menus,reload --repeat 2`: `OK: 38 of 38
+  cases ran` and `OK: 38 of 38 cases agree with themselves` on both (about
+  7 min 35 s each; the macOS runs hidden). `compare --expect
+  lp64_equiv_expected.txt A64 MAC`: `sim` `38 streams, 38 identical`, `gfx`
+  `38 identical`, `snd` `24 streams, 24 identical` (a demo's sound is
+  never judged). So what the game asks the renderer to draw is the same on
+  Apple's 4.1 core context as on Mesa's 3.0 compatibility one.
+  **With every fork option on (`--profile all`), 11 of the 38 picture
+  digests differed** (`facility3`, `bunker2`, `frigate1`, `frigate2`,
+  `stage-bunker2`, `stage-statue`, `stage-archives`, `stage-streets`,
+  `stage-depot`, `stage-caverns`, `stage-cradle`), with `sim` and `snd`
+  identical. Traced: `GE_GFXDIGEST_DETAIL` named two calls of Bunker 2's
+  frame 6, the vertices of a `draw_triangles` and of a `retained_build`;
+  running that case with eight subsets of the profile's 70 keys, then with
+  each key of the differing subset alone, on both hosts, left one key,
+  `baked_lighting`. Its tracer (`port/src/port_baked_trace.c`) builds its
+  tree by sorting each node's triangles by centroid with `SDL_qsort`,
+  which is the host's `qsort`, and many centroids are equal (level
+  geometry is full of axis-aligned quads): glibc's `qsort` is a merge sort
+  and keeps equal keys in the order they came, macOS's does not. The trees
+  differed, and with them which of two surfaces at one distance a ray
+  hits. Routing the tracer's `powf`, `sinf` and `cosf` (which it calls
+  through SDL, so through the host's C library even in a comparison build)
+  to the in-tree functions changed nothing, which ruled the C library out;
+  a stable sort on macOS made Bunker 2's digest Linux's.
+  *The change:* `port/src/port_baked_sort.h` (new), `portBakeStableSort`,
+  a bottom-up merge sort of triangle indices by centroid; under
+  `#if defined(__APPLE__)` the tree build calls it, with working space
+  allocated once a build, and the comparator the other builds give
+  `SDL_qsort` is compiled out there (unused, it failed the harness's
+  `-Werror`). Every macOS build takes it, shipped ones too, so a Mac's
+  bake is a Linux build's; the other builds compile the tokens they had.
+  `scripts/port/test_baked_trace.sh` (driver `test_baked_trace.c`) gained
+  three cases on every host: equal keys keep their order; 1,000 triangles
+  with seven distinct keys sort as a stable insertion sort does; an empty
+  or single list is left alone. They failed before the header existed.
+  The working space's allocation is one more `stored` site of
+  `lp64_overlays.py` (a macOS-only line, which the scanner reads on every
+  host): it has its reviewed line, and `test_lp64_overlays.py`'s pinned
+  count of that kind is 294.
+  **A finding left as it is:** the bake therefore depends on the host's
+  `qsort` on the other builds too. Windows' is not glibc's, so a Windows
+  bake may colour a few vertices otherwise than a Linux one; that pair is
+  compared only under the default profile, where Baked Lighting is off. A
+  stable sort for every build would change the Windows program and, where
+  it moved a vertex, the pinned Linux streams, so it is the owner's call.
+  *Ran, at the branch's tip with this change (a scratch working tree,
+  since the branch's own tree held Task 6's work):* both macOS runs again,
+  default and `--profile all`, `38 of 38` and agreeing with themselves;
+  against the aarch64 runs of each profile, `sim` 38, `gfx` 38 and `snd`
+  24 identical, twice, and no `a64:mac` line was written
+  (`lp64_equiv_expected.txt`'s header now says so for `gfx` and `snd`).
+  `lp64_equiv.py sensitivity --video` on the macOS build: `OK: sim, gfx
+  and snd differ between seeds`.
+  *The drawn pixels, by eye.* Both builds once more with `--draw --shots
+  600` (two heavy stages, Control and Caverns, passed the aarch64
+  container's time limit drawn in software and were run again with
+  `--timeout-scale 4`). `lp64_equiv_pictures.py shots`: all 38 cases
+  differ, as expected of two rasterizers, by 23,626 to 203,443 of 307,200
+  pixels with a largest channel difference of 31 to 200. Read side by
+  side at picture 1,200: the 24 lockstep cases show the same frame on both
+  hosts and the same picture (level, sky, characters, the gun and hand,
+  the HUD, the four-player split, the cast list); macOS's minified
+  textures are a little sharper, and Mesa's pictures have faint lines
+  along some surfaces' edges that macOS's lack. Nothing is missing or
+  miscoloured on macOS. The 14 demos are paced, so a screenshot counted in
+  pictures is another moment of the intro on each host; their pictures
+  were read each on its own and rest on the digest, which is keyed by the
+  recording's tick.
+  *The hands, by eye.* `lp64_equiv_pictures.py gallery --keep-shots`
+  (hidden): `OK: 216 captures ...; 108 of 108 cases repeat their pose
+  between samples`. Twelve captures (the Blue and Snow wardrobes; PP7,
+  AK47 and Klobb; hip and aimed, the fork's arms) were read beside the
+  committed images of `review/hand-gallery`: hand, cuff, sleeve, watch and
+  the support hand are as committed. Nothing was written to that folder
+  and `hand_gallery.py generate` was not run.
+  *The task check,* in the same scratch tree: the video tree `OK: 702
+  weak references, 0 strong`, gate 393 files, 0 failed, `OK: 33 narrowings
+  in 19 files, all allowed`; the mission smoke 20 of 20; the headless
+  tree, `OK: ran 600 frames`, `macos_harnesses: 47 passed, 2 skipped by
+  name, 0 failed`; the x86_64 gate 0 failed with both static checks `OK`,
+  and `test_baked_trace: PASS` there at 32 and 64 bits; aarch64 `OK: ran
+  600 frames`; `compare_win32.py commits main WORKTREE`: `identical in
+  loaded code and data`.
+
+- **Task 6, Retina** (the owner's decision 3). On a HiDPI display SDL
+  measures the window, the mouse and the pointer warp in points and the GL
+  drawable in pixels. The rule: sizes saved to `midas.ini` and positions
+  given to SDL are points; sizes given to the renderer and compared with
+  the framebuffer are pixels. *On `main`:* `port/src/video.c` sets
+  `allow_hidpi` under `__APPLE__` unless `GE_WINDOW` is set, so a tool's
+  run keeps one pixel a point and its pictures and digests do not change
+  with the Mac's display; no setting and no ini key. `GE_HIDPI=1` or `0`
+  (macOS only, not in the plan) says it outright for a measuring run: the
+  benchmark sets `GE_WINDOW`, and Retina's cost is that run with
+  `GE_HIDPI=1` against it without. `port/src/port_hidpi.c`
+  (`port/include/port_hidpi.h`, new; CMake compiles the file only on
+  macOS, under `-Wall -Wextra -Werror`) has `portHidpiToPixels` and
+  `portHidpiToPoints`: a value scaled by the two sizes of one axis,
+  rounded to nearest, unchanged when the sizes are equal or either is not
+  positive. The header declares them with `int32_t`, the game's `s32`, so
+  the renderer's C++ and a harness without game headers can include it.
+  `port/src/input_pc.c` keeps everything in SDL's points and converts in
+  the three functions that hand a position to the menus or take one from
+  them (`portInputMouseWindowPos`, `portInputMouseWarp`,
+  `portInputMousePark`), reading the window's two sizes once a poll on the
+  main thread; the menus (`video.c`) go on measuring the window in the
+  renderer's pixels. The Resolution list (`videoResBuild`,
+  `portVideoResCurrent`) measures the window in points on macOS, as
+  display modes, `window_width` and `set_dimensions` are: the drawable's
+  pixel size would have added a bogus entry and matched none. The size
+  saved to the ini (`remember_window_geometry`) and the window fitted to
+  the display were already points. Every edit is inside `#if
+  defined(__APPLE__)`. `portBmpPackRows`, an inline function in
+  `port_hidpi.h`, repacks a screenshot's rows for a BMP file at any width
+  with no row buffer (last row first, each row from its last pixel, the
+  padding zeroed); nothing on `main` calls it yet. `scripts/port/test_hidpi.sh`
+  (driver `test_hidpi.c`, new; every width the host offers; named in the
+  workflow's tests step, and run by `macos_harnesses.sh`) has nine cases:
+  100 of 640 points on 1,280 pixels is 200 and 0 stays 0; the last point
+  maps inside the last pixel pair; equal sizes and a window with no size
+  return the value; a 1.5 scale rounds to nearest; a negative position
+  stays negative; to-points of to-pixels returns each of 1,728 points;
+  rows of 1, 2, 3, 4, 4,096, 4,097 and 5,120 pixels are packed whole with
+  a guard byte intact; an empty image is left alone. Each failed before
+  its function existed.
+  *On `macos/strict`:* `port/fast3d/gfx_sdl2.cpp`'s guard around
+  `SDL_WINDOW_ALLOW_HIGHDPI` is true on macOS (the name is an enumerator,
+  so `#ifdef` was false in every build and none ever asked for a HiDPI
+  window; the other builds still compile nothing there); its screenshot
+  calls `portBmpPackRows` in every build (decision 4: the 4,096-pixel row
+  buffer on the stack was overrun by a wider drawable); and
+  `port/fast3d/gfx_pc.cpp` sizes the first framebuffer from the drawable
+  on macOS, as every later frame's is.
+  *Ran, at the branch's tip.* Visible, 5 s: a `midas.ini` of
+  `fullscreen=windowed`, 640 by 480, and no `GE_WINDOW` logged `SDL:
+  window 640x480` and `SDL: drawable 1280x960`; hidden with `GE_WINDOW`
+  set, `drawable 640x480`; with `GE_WINDOW` and `GE_HIDPI=1`, 1280x960
+  (640x480 before the override existed); with `GE_HIDPI=0` alone, 640x480.
+  A hidden Retina run's `GE_SHOT` screenshot is 1,280x960 and shows the
+  whole picture (Dam's opening, read by eye). The pointer on a Retina
+  menu, by hand, is on Task 13's list: this Mac could not reach a
+  5,120-pixel screenshot end to end either (the game clamps a window to
+  the display, 3,456 pixels).
+  *Cost* (`bench.py run --smoke --resolution 1728x1117`, hidden, one
+  session, three repeats; `off` and `on` are one executable without and
+  with `GE_HIDPI=1`, so 1,728x1,117 against 3,456x2,234 pixels; run-to-run
+  range 1 to 5%). Default preset, pictures a second and render ms a frame:
+  `cradle-fight` 409 and 2.04 off, 348 and 2.39 on (-15%); `dam-walk` 610
+  and 1.24, 574 and 1.30 (-6%); `temple-4p` 399 and 2.10, 287 and 3.06
+  (-28%). Matched preset: 900 to 829, 1,299 to 1,245, 980 to 826. Retina
+  costs at most about 1 ms of render a frame here, a long way inside a
+  120 Hz frame's 8.3 ms, so it stays on with no setting; the Low Res row
+  is the player's way to fewer pixels.
+  *The task check:* video tree `OK: 702 weak references, 0 strong`, gate
+  394 files, 0 failed, `OK: 33 narrowings in 19 files, all allowed`;
+  mission smoke 20 of 20; the comparison builds again, default and
+  `--profile all`, 38 of 38 each and `sim` 38, `gfx` 38, `snd` 24
+  identical to the aarch64 runs of Task 5 under both; headless `OK: ran
+  600 frames`, `macos_harnesses: 48 passed, 2 skipped by name, 0 failed`
+  (`test_hidpi` is the 48th); the x86_64 gate 0 failed with both static
+  checks `OK`, `test_hidpi` and `test_harness_widths` passing there at 32
+  and 64 bits; aarch64 `OK: ran 600 frames`. `compare_win32.py commits
+  HEAD WORKTREE` in the checkout, the half on `main`: `identical in loaded
+  code and data`. In the branch's tree, with the screenshot change, it
+  differs as decision 4 expects: by symbol, `gfx_sdl_maybe_screenshot` no
+  longer exists as its own function and `gfx_sdl_swap_buffers_begin`, its
+  one caller, is 5,344 bytes where it was 4,112 (without the 12 KB row
+  array the compiler inlines it); no other function's size changed.
+
+- **Task 7, fullscreen, and what a Mac user expects of a window.** *On
+  `main`:* the in-game help line of the Display Mode row
+  (`port/src/port_option_help.c`) reads "Windowed, Borderless (the Mac's
+  own fullscreen), or exclusive Fullscreen." in the macOS build only,
+  inside `#if defined(__APPLE__)`. `tools/midas_ini_help.txt` is left as
+  it is: one data file is copied beside every build, so it cannot carry
+  wording for one of them.
+  *On `macos/strict`, all inside `#ifdef __APPLE__`
+  (`port/fast3d/gfx_sdl2.cpp`):* Borderless, the default, is the system's
+  own fullscreen there, SDL's desktop fullscreen
+  (`SDL_SetWindowFullscreen(wnd, SDL_WINDOW_FULLSCREEN_DESKTOP)`), in
+  place of the display-sized borderless window the other builds make,
+  which leaves the macOS menu bar and Dock in place. The windowed size and
+  position are kept and put back on leaving. A game that starts
+  fullscreen makes its window at the windowed size and enters fullscreen
+  once the window is shown, so there is a window to go back to, and logs
+  `SDL: system fullscreen, window WxH, drawable WxH on display N`.
+  `set_fullscreen` no longer calls `SDL_SetWindowFullscreen(wnd, 0)` on
+  its way into borderless on macOS (there it would have left the
+  fullscreen it was entering); it does so only out of exclusive.
+  *Measured (visible, about 6 s each, Dam, `GE_NOINPUT=1`, silent):*
+  started with `fullscreen=borderless` and with `fullscreen=fullscreen`
+  (one mode, two spellings): `SDL: system fullscreen, window 1728x1084,
+  drawable 3456x2168 on display 0`, exit 0, 442 and 451 pictures in 600
+  retraces. That is the area below the camera housing, not the panel's
+  3,456x2,234 the plan expected: the system keeps a fullscreen picture
+  out from under the housing. A screenshot of it is 3,456x2,168 and shows
+  the whole picture (read by eye). *Exclusive (Step 2):* started with
+  `fullscreen=exclusive` at the desktop's own mode (`exclusive_width=1728`,
+  `exclusive_height=1117`): `SDL: exclusive mode 1728x1117 @ 120Hz on
+  display 0`, drawable 3,456x2,234 (the whole panel, the strip beside the
+  housing included), exit 0, and `system_profiler` showed the display at
+  3456 x 2234 afterwards. It entered, drew and left with the desktop as it
+  was, so exclusive stays SDL's on macOS. An exclusive mode of another
+  size, which changes the display's mode and may move the owner's other
+  windows, was not run here; it is on Task 13's list.
+  *The keys (Step 3).* A quit request reaches the game as `SDL_QUIT`,
+  the event Command-Q sends: a hidden run sent `SIGTERM`, which SDL turns
+  into that event, exited 0, logged `ge: video: render thread stop:
+  joined` and `ge: midas.ini: saved window 640x480 at (100,100) display
+  0`, and its `midas.ini` grew from 4 lines to 8. Option-Return is the
+  game's own toggle (Alt+Enter on a Mac keyboard). Control-Command-F and
+  the window's green button are answered by the system through the Window
+  menu SDL makes ("Toggle Full Screen"); **a convention left half
+  supported:** that route does not pass through the game, and SDL 2 does
+  not mark the window fullscreen for it, so the picture follows but the
+  Display Mode row may go on saying Windowed and the size saved at exit
+  may be the fullscreen's. Telling would need an AppKit query, and the
+  macOS plan keeps Objective-C out of the tree. No prompt or help line of
+  the files read (`port_option_help.c`, `port_watchpages.c`,
+  `port_input_prompt.c`, `front.c`, `video.c`, `input_pc.c`,
+  `midas_ini_help.txt`) names Alt or the Windows key to the player.
+  Changing mode during play, Option-Return, Command-Q by hand, Command-Tab,
+  Mission Control and Command-H are on Task 13's list with what should
+  happen.
+  *The task check, at the branch's tip:* video tree `OK: 702 weak
+  references, 0 strong`, gate 394 files, 0 failed, `OK: 33 narrowings in
+  19 files, all allowed`; mission smoke 20 of 20; the comparison build 38
+  of 38, agreeing with itself, and `sim` 38, `gfx` 38, `snd` 24 identical
+  to the aarch64 runs; headless `OK: ran 600 frames`, `macos_harnesses: 48
+  passed, 2 skipped by name, 0 failed`; the x86_64 gate 361 and 403 files,
+  0 failed, both static checks `OK`; aarch64 `OK: ran 600 frames`.
+  `compare_win32.py commits HEAD WORKTREE` in the checkout (the help
+  line) and `commits macos/strict WORKTREE` in the branch's tree (the
+  window code, against the branch as Task 6 left it): `identical in
+  loaded code and data`, both.
+
+- **Task 8, the render thread.** It stays on at the shipped 120 Hz tick;
+  whether it stays for good is the owner's question after the session of
+  Task 13. *Step 1, as it was (visible, 60 s each: Dam, a 640x480 window,
+  Retina, `GE_FRAMES=7200`, Xcode's `libMainThreadChecker.dylib`
+  inserted):* 118 to 120 pictures a second once the stage had loaded,
+  7,062 pictures, seven `ge: hitch:` lines (six frames of 25 to 28 ms at
+  the title screen and the stage's first frame, 123.7 ms), and **two
+  reports**: `Main Thread Checker: UI API called on a background thread:
+  -[NSView bounds]` and `-[NSView convertRectToBacking:]`, both from
+  `gfx_sdl_get_dimensions` in `gfx_start_frame`, the render thread's
+  per-frame read of the drawable's size. The plan's measurement had none
+  because Retina was off then: with HiDPI allowed SDL asks the view for
+  its backing size. The sanitizer build (`build/mac/san-video`): the same
+  two reports, no sanitizer report, 118 to 120 a second.
+  *Step 2, on `macos/strict`, inside `#ifdef __APPLE__`
+  (`port/fast3d/gfx_sdl2.cpp`):* the drawable's size and the window's
+  position are read on the main thread (`mac_read_window_metrics`: at
+  start-up, on every window event, and after each change the main thread
+  makes itself: fullscreen, maximize, size, resolution) and kept in four
+  atomics, which `gfx_sdl_get_dimensions` and the screenshot read on the
+  render thread; and the display-change probe asks GL for its renderer
+  only when this thread has a context current (with the render thread on
+  it has none, and a GL call without one is an error on macOS). The same
+  run again: **no report**, 118 to 120 a second, 7,066 pictures, seven
+  hitch lines (the first frame 101.1 ms).
+  *A test hook, on `main` (not in the plan):* `GE_WINDOW_EXERCISE=N`
+  (`portMacWindowExercise`, `port/src/video.c`, called from the pump in
+  `port/src/pcsched.c`, both inside `#if defined(__APPLE__)`): every N
+  pumps the main thread changes the window as a player would, a larger
+  size, the first size again, fullscreen, windowed again, while the
+  render thread draws. It exists because the plan left resizing and
+  fullscreen changes with the thread on to the owner's session, and a
+  hang between the two threads is the failure this milestone's review
+  names; unset it costs one `getenv`. *Ran (visible, 45 s, with the
+  checker):* 14 changes, among them three trips into the system's
+  fullscreen and back, exit 0, no report, no hang, 5,249 pictures; the
+  rate returns to 118 to 120 after each change, and each fullscreen
+  switch holds one picture for 574 to 598 ms, the system's own
+  animation. Hidden, its screenshots follow the size (1,280x960, then
+  1,600x1,200, then 1,280x960), so the atomics are refreshed. The
+  sanitizer build, 60 s with the exercise and the checker: 14 changes, no
+  report of either kind.
+  *Step 3, the cost of going without (`GE_RENDERTHREAD=0`, the same 60
+  s):* 120 pictures a second, 7,066 pictures, three hitch lines (the
+  first frame 85.5 ms), `gl` 2.3 to 2.9 ms and `swap` 4.4 to 5.5 ms a
+  frame against 2.7 to 3.2 and 5.1 to 5.6 with the thread, and the main
+  thread idle 3 to 7% of the time against 96 to 98%. On this Mac at Dam
+  both hold the display's 120 Hz; without the thread the main thread
+  spends the frame waiting in the swap and has nothing in hand.
+  A display change and the owner's hands are Task 13's.
+  *The task check, at the branch's tip:* video tree `OK: 702 weak
+  references, 0 strong`, gate 394 files, 0 failed, `OK: 33 narrowings in
+  19 files, all allowed`; mission smoke 20 of 20; the comparison build 38
+  of 38 and `sim` 38, `gfx` 38, `snd` 24 identical to the aarch64 runs;
+  headless `OK: ran 600 frames`, `macos_harnesses: 48 passed, 2 skipped
+  by name, 0 failed`; the x86_64 gate 0 failed, both static checks `OK`;
+  aarch64 `OK: ran 600 frames`; `compare_win32.py`, `commits HEAD
+  WORKTREE` in the checkout and `commits macos/strict WORKTREE` in the
+  branch's tree: `identical in loaded code and data`, both.
+
+- **Task 9, pacing and cost** (the owner's decision 5: macOS has no
+  earlier build, so these figures are its first baseline). *On `main`,
+  tools only; no strict-tier file.* `bench.py run --hidden` hides the
+  window on a Mac too (`bench_plan.hidden_env`: `GE_WINDOW_HIDDEN=1` and
+  `SDL_MAC_BACKGROUND_APP=1` for `darwin`, nothing elsewhere; it did
+  nothing off Windows before), and `audit_buffers.py --mission-smoke
+  --video --visible` leaves those two variables
+  (`lp64_play_run.HIDDEN_VARIABLES`) out of a mission's environment, for
+  the one pass a person can watch; `--visible` without `--video` is
+  refused. `test_bench.py` and `test_audit_buffers.py` have the cases,
+  each failing first.
+  *Pacing in a shown window* (640x480, Dam, 60 s each, vsync on). At the
+  shipped 120 Hz tick (render thread on, vsync lock on): 117 to 121
+  pictures a second with Retina and 120 without, and ten `ge: hitch:`
+  lines either way: eight or nine in the first seconds at the title
+  screen (frames of 25 to 38 ms, and one load frame of 108 ms) and the
+  stage's first frame (207 ms with Retina, 150 without); none after it.
+  At `GE_TICKHZ=60` on the 120 Hz panel (render thread off, vsync lock
+  off, as the code has it at a 60 Hz tick): 60 pictures a second, but 86
+  hitch lines in 60 s without Retina, 58 of them Dam frames of 25 or 26
+  ms, three retraces where two were due; 16 with Retina, whose longer
+  frames happened to sit elsewhere in the beat; and **2 with `vsync=0`**
+  (the first frame and one of 31 ms). *The cause* is in the shared pacing
+  code, not in anything macOS's: at a 60 Hz tick the pump sleeps on its
+  own 60 Hz grid (`port/src/pcsched.c`) while the swap waits for the next
+  retrace of a 120 Hz display, the two clocks run free, and whenever a
+  frame's swap lands just past a retrace it waits a whole one more. The
+  vsync lock that ties them together is off at a 60 Hz tick and whenever
+  the display is more than 1.35 times the tick, by design
+  (`portVsyncLock`). So it is recorded, not fixed here: any 120 Hz
+  display at `tickhz=60` should show it on any build. A player does not
+  have it by default; `tickhz=120`, the default, or `vsync=0` avoids it.
+  The tools' runs set 60 and are hidden, where it does not matter.
+  *The smoke benchmark* (`bench.py run --smoke --resolution 1280x720`,
+  three repeats, one session each; `base` is the build as it runs,
+  `retina` the same with `GE_HIDPI=1` (2,560x1,440), `nothread` with
+  `GE_RENDERTHREAD=0`; the game's logs confirm each). **Shown**, default
+  preset, pictures a second (1% low; render ms a frame): `cradle-fight`
+  379 (107; 1.88), `dam-walk` 583 (138; 1.09), `temple-4p` 394 (129;
+  1.78). Retina: 329, 494, 298 (-13%, -15%, -24%; render 2.19, 1.32,
+  2.36). Without the render thread: 411, 646, 413 (+8%, +11%, +5%), 1%
+  lows 109, 188, 141. Matched preset: 754, 1,129, 853; Retina 716, 1,109,
+  761; without the thread 794, 1,206, 901 with 1% lows 38 to 81% higher.
+  Run-to-run range 1 to 3% (one cell 13%). So in an unpaced run the
+  render thread costs 5 to 11% of the average and more of the lows on
+  this Mac, the hand-off between two threads with nothing to wait for;
+  paced at 120 Hz both hold the display's rate (Task 8). **Hidden**,
+  default preset: `base` 453, 667, 434, Retina 387, 593, 355, without the
+  thread 347, 447, 298; range 1 to 11% (one cell 19%). A hidden window on
+  a Mac is 10 to 20% faster than a shown one with the render thread on,
+  the reverse of Windows, and noisier; without the thread it is 23 to 33%
+  slower than hidden `base`, so the thread's cost is read from the shown
+  runs only. No figure needed `sample` to explain.
+  *The late-load audit* (`late_load_audit.py --exe
+  build/mac/video/IronSights --no-pack --env GE_WINDOW_HIDDEN=1 --env
+  SDL_MAC_BACKGROUND_APP=1 --keep`, hidden, the 20 missions and 6 arenas
+  in 1 min 37 s): no shader compiled during play in any stage; 24 stages
+  with no frame over the 4 ms budget, and one frame each in Dam (51
+  texture uploads in the frame the tour enters a room, 4.0 ms of an 8.8 ms
+  frame) and Jungle (64 uploads, 4.9 ms of 8.3). An upload costs about 94
+  microseconds on this Mac. Those are the game's own first-sight uploads
+  of original textures, which no build prefetches, and the tour puts Bond
+  in each room at once, harsher than play; they are recorded as the
+  feature's cost on macOS, not changed. Compared with the same audit of
+  the aarch64 Linux build at the same commit (in its container with
+  `--video-driver offscreen`; about 75 minutes under software GL):
+  `--compare` reports every stage, because the two tours, which are not
+  paced, reload rooms a different number of times; by stage, kind and
+  name, macOS logged one event Linux did not (a texture in Bunker 2) and
+  Linux ten that macOS did not, out of 18,049 on macOS (10,124 rooms,
+  6,791 uploads, 1,008 textures, 126 models). No kind of late load is
+  macOS's own.
+  **A late load that was macOS's own, fixed:** every macOS boot logged
+  `ge: late load: uploads 4.3 ms during play (stage 90, tick 5): fmt 0 siz
+  2 32x32` (10 of 10 hidden boots, 3.8 to 17.2 ms): Apple's driver spends
+  that on the first texture upload of a run that makes a mipmap chain, and
+  it was the title screen's first frame. *On `macos/strict`:*
+  `port/fast3d/gfx_opengl.cpp` does the same calls on a scratch texture at
+  the end of `gfx_opengl_init`, inside `#ifdef __APPLE__`, with a
+  `glFinish`, so the cost is paid while the game starts: 0 of 10 boots
+  log it afterwards.
+  *One visible pass of the missions* (`audit_buffers.py --mission-smoke
+  --video --visible --jobs 1`, 640x480 windows): 20 of 20 `PASS` in 10
+  min 6 s, 1,789 to 1,792 pictures a mission against the hidden pass's
+  1,787 to 1,792 (the furthest apart, Runway, 1,791 against 1,787).
+  *The task check, at the branch's tip:* video tree `OK: 702 weak
+  references, 0 strong`, gate 394 files, 0 failed, `OK: 33 narrowings in
+  19 files, all allowed`; mission smoke 20 of 20; the comparison build 38
+  of 38 and `sim` 38, `gfx` 38, `snd` 24 identical to the aarch64 runs;
+  headless `OK: ran 600 frames`, `macos_harnesses: 48 passed, 2 skipped
+  by name, 0 failed`; the x86_64 gate 0 failed, both static checks `OK`;
+  aarch64 `OK: ran 600 frames`; `compare_win32.py commits macos/strict
+  WORKTREE` in the branch's tree: `identical in loaded code and data`.
+  The five changed or dependent Python tests pass on macOS and in the
+  aarch64 container. The guide ([macos.md](../scripts/port/macos.md), "The
+  game in a window") has the commands.
+
+- **Task 10, the sanitizers, with a window.** *No source changed.*
+  `build/mac/san-video` (`-DGE_SANITIZE=ON -DGE_VIDEO=ON`, at the branch's
+  tip) ran, every window hidden: `audit_buffers.py --mission-smoke --video
+  --frames 1800 --jobs 4`, 20 of 20 `PASS` in 2 min 32 s; and `lp64_play.py
+  run --video --frames-scale 3 --set
+  demos,stages,stops,menus,tours,attract`, `OK: 117 of 117 cases` in 44
+  min 3 s. No log of either holds an AddressSanitizer or
+  undefined-behaviour report, under the checks MAC-001's decision 2
+  names, so no site was added to the comment beside `GE_SANITIZE` and
+  `CMakeLists.txt` is unchanged. Task 8 ran the same build for 60 s in a
+  shown window with the window exercise and Xcode's Main Thread Checker,
+  also with no report.
+
+- **Task 11, sound and input, as far as a session can check.** *No
+  source changed.* *The real sound device (audible, 30 s, hidden):* Dam
+  with `SDL_AUDIODRIVER` unset and `GE_AUDIO_CAPTURE` set logged `ge:
+  audio: opened the default device on driver 'coreaudio': 22050 Hz, 2 ch,
+  format 0x8010, 256-sample buffer` and `output device 1 of 1: 'MacBook
+  Pro Speakers'`, no `audio frame skipped` line, and its recording is
+  30.02 s at 22,050 Hz stereo, peaking at 15,200 with 92.6% of samples
+  non-zero: `lp64_play.py sound`'s limits (10 s, peak 1,000) with room.
+  *What the game calls the Mac's controls.* The bind screen takes a key's
+  name from `SDL_GetScancodeName` (`port/src/video.c`); a probe on this
+  Mac printed `Left Option`, `Right Option`, `Left Command` and `Right
+  Command` for the keys other hosts call Alt and GUI, and `Left Ctrl`,
+  `Left Shift`, `Return`, `Backspace` and `Delete` as elsewhere. The
+  default binds name only keys spelled the same on a Mac (`Left Shift`,
+  `Left Ctrl`). The aim action's default, `Mouse Right`, is the right
+  button; a trackpad's two-finger click sends it. No prompt or help line
+  names Alt or the Windows key (Task 7). `tools/gamecontrollerdb.txt` has
+  317 `platform:Mac OS X` lines against 866 for Windows and 734 for
+  Linux; a pad without one falls to SDL's own mappings.
+  **A finding for MAC-003, not changed here:** on macOS
+  `SDL_GetScancodeFromName("Left Alt")` is 0, so a bind spelled `Left Alt`
+  or `Left GUI` in a `midas.ini` written on Windows or Linux is not read
+  on a Mac, and one written there as `Left Option` is not read elsewhere.
+  MAC-003 owns a `midas.ini` copied between platforms.
+  *A pad:* none was connected (the log said `ge: input: player 1 =
+  keyboard and mouse`); the owner's gamepad is on Task 13's list.
+
+- **Task 12, CI, the harness list and the guide.** *On `main`:*
+  [the macOS guide](../scripts/port/macos.md) says what exists on `main` (the
+  headless game) and on `macos/strict` (the game in a window), and its
+  closing list names what MAC-003 still lacks as the code has it today;
+  its section "The game in a window" (added with Task 9) has the video
+  tree, `SDL2_MACOS_ROOT`, the working tree and what is committed where,
+  hidden and visible runs, the play sets and the comparison with
+  `--video`, Retina and `GE_WINDOW`, fullscreen, the render thread and
+  its check, and cost. `AGENTS.md` ("Repo-Local Guidance") gained the
+  macOS window's paragraph: the video tree's lines of the check,
+  `GE_WINDOW_HIDDEN`, the rule that an automated run on a Mac is hidden
+  and a shown one is announced, `GE_WINDOW` and Retina, and where
+  strict-tier macOS work is committed. `scripts/port/macos_harnesses.sh`'s
+  list is unchanged: Task 1's case 0b skips nothing, and `test_hidpi`
+  (Task 6) runs whole on a Mac.
+  *On `macos/strict`:* the workflow's `macos-arm64-tests` job
+  (`.github/workflows/windows-release.yml`) also configures and builds
+  `build/mac/video` with `-DSDL2_MACOS_ROOT="$(brew --prefix)"` and runs
+  the gate and the narrowing check over both trees. It runs nothing: the
+  runner has no ROM and no display. The workflow file is not strict tier;
+  the change is on the branch because on `main` alone that build fails in
+  one file (Task 1), and it lands with the branch.
+
+- **The whole-branch review, and its one fix** (2026-11-28; a fresh
+  reviewer read the milestone's 21 commits and ran nothing). It found no
+  leak into another build: with the Apple branches stripped, every shared
+  C and C++ file differs from before only in the two changes the plan
+  names (the `hd_textures.cpp` cast and the screenshot's rows) and their
+  include. **A deadlock, found by reading and then reproduced:** after a
+  window moves or changes size, SDL's Cocoa swap hands the GL context's
+  update to the main thread's queue and waits for it; the swap is on the
+  render thread, and the main thread sometimes waits for that thread
+  without servicing its queue (the join at exit and on a live tick
+  change). `GE_WINDOW_EXERCISE_QUIT=K` (on `main`, `port/src/video.c`,
+  inside `#if defined(__APPLE__)`; it also stops a negative
+  `GE_WINDOW_EXERCISE` from reading the environment every pump) quits as
+  soon as the Kth change is asked for: 60 hidden runs of a resize and a
+  quit **hung 10 times** (`ge: video: render thread stop: waiting (state
+  pending=0 executing=1 completed=0)`, killed at 12 s). *On
+  `macos/strict`:* `port/fast3d/gfx_sdl2.cpp` sets
+  `SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH` to 1 before `SDL_Init`, inside
+  `#if defined(__APPLE__)`, so the swap does not wait and the update
+  still runs on the main thread a moment later: the same 60 runs, **0
+  hung**. The visible exercise run under Xcode's checker again: exit 0,
+  no report, 14 changes, and a screenshot between each pair of changes
+  fills its buffer at the new size (1,600x1,200, 1,280x960, 3,456x2,168),
+  but for one taken in the frame a resize landed.
+  *Recorded, not changed:* the window's green button and
+  Control-Command-F (Task 7): besides the Display Mode row, an
+  Option-Return pressed while in that system-made fullscreen takes the
+  fullscreen's size for the windowed one, so leaving gives a
+  display-sized window; it is on the owner's list. On macOS the GL
+  loader only counts the functions the context lacks, so one the
+  renderer did call would not be named; the mission smoke does not apply
+  the play judge's render-fault rule; no test ties the tracer's tree
+  build to the stable sort (the `--profile all` comparison would catch a
+  revert); `input_pc.c` asks SDL for the drawable's size each poll where
+  the window code keeps a copy; a failed `SDL_SetWindowFullscreen` leaves
+  the game believing it is fullscreen. On a Windows host
+  `lp64_equiv_pictures.py`'s gallery mode now takes the `windows` driver
+  from the play runs' set, a shown window, where it named `offscreen`,
+  which has no GL there (Task 3 said only that the sets are unchanged).
+  The guide's "macOS code is in one file" now names the two files
+  MAC-002 added.
+  **CI when this was written:** `main` has been red since another
+  session's commit b9137b0 ("Keep HDR Output's launch verdict off the
+  screen", `port/src/port_graphics.c`), whose change
+  `scripts/port/test_graphics.c:126-130` still contradicts (`ASSERTION
+  FAULT - noclipPopups == 1`, run by `test_ads.sh`): the `tests
+  (harnesses)` leg and `macos_harnesses.sh` in `macos-arm64-tests` fail
+  on it, on `main` and on the branch alike. It is not this milestone's
+  and was left to its owner. The workflow was run once on the branch
+  (`workflow_dispatch`, run 46203224208, at bfca8b3): on GitHub's
+  `macos-26` runner the job's new steps passed (the video tree built,
+  `OK: 702 weak references, 0 strong`; gate 363 and 395 files, 0 failed;
+  `OK: 33 narrowings in 19 files, all allowed`) and the job then failed
+  only on that harness.
+
+- **Task 13, the whole check at the tip, and the hand-over.** *Step 1,
+  at the branch's tip aa572a5, which held `main` at c3c39fb* (2 h 51 min,
+  every macOS window hidden). The task check: the video tree `OK: 702
+  weak references, 0 strong`, gate 398 files, 0 failed, `OK: 33 narrowings
+  in 19 files, all allowed`; the mission smoke 20 of 20; the headless
+  tree, `OK: ran 600 frames`; `macos_harnesses: 47 passed, 2 skipped by
+  name, 1 failed`, the one being `test_ads` on another session's commit
+  (the review's paragraph above; its owner fixed it on `main` later that
+  day). The comparison, against aarch64 runs made at c3c39fb in a
+  detached working tree of `main`: both builds `38 of 38` and agreeing
+  with themselves under both profiles; `sim` 38, `gfx` 38 and `snd` 24
+  streams identical under the default profile and under `--profile all`;
+  `OK: sim, gfx and snd differ between seeds`. Task 3's play sets: `OK:
+  119 of 119 cases`, `OK: 318 pool and stage pairs within budget`, the
+  recordings 27.82 s peaking 16,103 and 27.77 s peaking 22,400. Task 10's
+  sanitizer runs: 20 of 20 and `OK: 117 of 117 cases` at three times the
+  frames (44 min 3 s), no report in any log. The quit-after-resize check:
+  0 hung of 40, and 0 of 20 on the sanitizer build. *Verification 9, in
+  the containers, at c3c39fb:* the x86_64 gate 365 and 407 files, 0
+  failed, `OK: 0 narrowings`, `OK: 3 unprototyped calls in 3 files, all
+  allowed`; aarch64 `OK: ran 600 frames`; the aarch64 video play sets
+  (`--video --jobs 4 --timeout-scale 4`) `OK: 117 of 117 cases` in 43 min
+  19 s; the x86_64 headless play sets (`--jobs 6 --timeout-scale 2`)
+  `OK: 117 of 117 cases` in 16 min 59 s; the headless comparison builds
+  `38 of 38` each and `compare --streams sim` for `x64:a64`: `38 streams,
+  38 identical`. The Linux video play sets were run on aarch64 only and
+  the x86_64 ones headless, as FORK-089's checkpoints ran them: an x86_64
+  video run is translated and drawn in software at once.
+  `compare_win32.py commits c3c39fb macos/strict` differs, as decision 4
+  expects, and by symbol in one place: `gfx_sdl_maybe_screenshot` is
+  inlined into `gfx_sdl_swap_buffers_begin` (4,112 to 5,344 bytes); no
+  other function's size changes.
+  *Then `main` moved,* and the branch was merged with it once more
+  (cd389c5, holding 89249d8). A shorter check there: the video tree
+  builds, `OK: 702 weak references, 0 strong`, gate 404 files, 0 failed;
+  20 of 20 missions; the comparison against a fresh aarch64 run at
+  89249d8, default profile, `sim` 38, `gfx` 38, `snd` 24 identical;
+  `OK: ran 600 frames`; `macos_harnesses: 48 passed, 2 skipped by name, 1
+  failed`, the one now `test_lp64_typed_reads`, which does not link since
+  another session's c42f024 (`portHudReserveCount` undefined) and fails on
+  `main` the same way.
+  *CI on `main`:* green for each of this milestone's commits from
+  ca3151b to 59489da (Tasks 1 to 9: every one that changed code or tools
+  but the last). Red from a4cba3e (another session's) on: this
+  milestone's later commits (the records of Tasks 10 to 12, and c3c39fb,
+  the exercise hook's quit option) failed only in `tests (harnesses)` and
+  `macos-arm64-tests`, on `test_ads`; `main`'s newest commits fail on
+  other sessions' later work as well (an LTO mismatch in
+  `port_number_locale.c`, a stale gallery for strict inputs,
+  `test_lp64_typed_reads`). No failing step is in a file this milestone
+  changed. `main` is not green, and that is left to those changes'
+  owners.
+  *Steps 2 and 3, the owner's:* the session's list (a mission with the
+  gamepad and one with mouse-look, window and fullscreen changes with the
+  render thread on, two displays, other apps, headphones, sleep, an
+  unplugged display, Command-Q) and the render thread's question, with
+  its figures and the recommendation to keep it, are in
+  [the plan](../scripts/port/macos_mac_002.md), Task 13. Neither has
+  happened yet, so verification 13 is waiting.
+  *Step 4:* the plan's Task 13 has the laptop's list and the table of
+  every strict-tier file the branch changes with who compiles each
+  change; [the macOS plan](../scripts/port/macos_plan.md)'s MAC-002 row says
+  "Ready for the laptop". The run output under `build/mac/` and the
+  scratch working trees were deleted; the branch's build trees are kept
+  for the owner's session.
+
+**Validation.** Through the plans' acceptance this entry was documentation
+only, and the measurements above it were taken on scratch copies outside
+the repository: they are the plans' inputs, not checks of a change. From
+MAC-001 Task 1 each task's paragraph above names what ran for it, and
+MAC-002's paragraphs do the same, each at the tip of `macos/strict`. The
+pre-commit hook's standards and settings placement checks ran on each
+commit.
+
+**Rules for a change (2026-12-05):** AGENTS.md's paragraphs on the macOS
+trees and checks and on the macOS window are now sections of
+[the 64-bit rules](../scripts/port/native_64bit_rules.md#macos-trees-and-checks),
+word for word; AGENTS.md keeps the plan's bullet and points there
+(FORK-012).
+
+**MAC-002's strict-tier half, on `macos/strict`.** This paragraph is the
+branch's own record and exists only on it until the owner's laptop
+regenerates the gallery and lands the branch; "MAC-002 as built" above
+has each task's whole account and what ran. One line a commit: the file,
+the change, and whether any build but macOS compiles it. The Mac's hook
+passes these commits because `midas.galleryDefer` is set and the branch is
+not `main`; `review/hand-gallery` is stale on the branch and is not
+touched on the Mac.
+
+- *Task 1, "Give libc++'s file time to to_string as a long long".*
+  `port/fast3d/hd_textures.cpp:252`: `static_cast<long long>` on the file
+  time's count. Every build compiles it; it is the value's own type on
+  Windows and Linux, and `compare_win32.py commits main WORKTREE` with it
+  said `identical in loaded code and data; .buildid differs`.
+
+- *Task 2, "Start on macOS: the restart path without /proc".*
+  `port/fast3d/save_transfer.cpp`: `portSaveTransferStartup` reads the
+  executable's path from `portMacExecutablePath` (`port_macos.h`) in an
+  `#ifdef __APPLE__` branch beside the `readlink` of `/proc/self/exe`, and
+  includes that header under the same guard. Compiled only on macOS.
+
+- *Task 3, "Keep the macOS window hidden when a tool asks".*
+  `port/fast3d/gfx_sdl2.cpp`, `gfx_sdl_init`: inside `#ifdef __APPLE__`,
+  `SDL_ShowWindow` is skipped when `GE_WINDOW_HIDDEN` is set, as it already
+  is for `GE_WEAPON_ICON_EXPORT`; the `#else` branch is the line every
+  other build had. Compiled only on macOS.
+
+- *Task 4, "Ask macOS for the core profile first and link what it
+  can".* Three edits, each inside `#ifdef __APPLE__` (or `#elif
+  defined(__APPLE__)`), so no other build compiles them.
+  `port/fast3d/gfx_sdl2.cpp`: the context list is 4.1 core, then 3.2 core.
+  `port/fast3d/gfx_opengl.cpp`: `gl_load_proc` counts a function the
+  context does not export and `gfx_opengl_init` logs `GL: N functions not
+  exported by this context` once (30 on macOS 27.2.1); and
+  `gl_ret_program_build` returns program 0, with no error, for a program
+  with `opt_ge_sky_pixdiv`, whose retained twin the core profile cannot
+  link.
+
+- *Task 6, "Size the macOS framebuffer from the drawable".*
+  `port/fast3d/gfx_sdl2.cpp`: the guard around `SDL_WINDOW_ALLOW_HIGHDPI`
+  becomes `#if defined(SDL_WINDOW_ALLOW_HIGHDPI) || defined(__APPLE__)`
+  (the name is an enumerator, so the other builds' guard stays false and
+  they compile what they did); macOS only. `port/fast3d/gfx_pc.cpp`,
+  `gfx_init`: inside `#ifdef __APPLE__` the first framebuffer and viewport
+  take the drawable's size from `get_dimensions`; the `#else` branch is
+  the code every other build had; macOS only.
+  **Not macOS-only (decision 4):** `gfx_sdl2.cpp`'s screenshot repacks its
+  rows with `portBmpPackRows` (`port_hidpi.h`) in place of the loop that
+  copied each row through `uint8_t row[4096 * 3]` on the stack, which a
+  drawable wider than 4,096 pixels overran in every build. The picture
+  written is the same bytes, except that a row's padding (widths not a
+  multiple of 4) is now zero where it was whatever the buffer held.
+  `compare_win32.py commits main macos/strict` differs for this commit,
+  and by symbol only here: `gfx_sdl_maybe_screenshot` is no longer a
+  function of its own and `gfx_sdl_swap_buffers_begin`, its one caller, is
+  5,344 bytes where it was 4,112 (without the 12 KB array the compiler
+  inlines it); no other function changed size. The code that changed runs
+  when a screenshot is taken; the per-frame part is the same early return,
+  now inline. The landing rule asks the laptop session for a
+  before-and-after smoke benchmark of this one change.
+
+- *Task 7, "Use the system's fullscreen on macOS".*
+  `port/fast3d/gfx_sdl2.cpp`, each edit inside `#ifdef __APPLE__` with the
+  other builds' code in the `#else`: `set_borderless_fullscreen` has a
+  macOS twin that enters and leaves SDL's desktop fullscreen and restores
+  the windowed geometry; `set_fullscreen` leaves SDL fullscreen only out
+  of exclusive there; `gfx_sdl_init` makes a window that starts
+  fullscreen at its windowed size and enters fullscreen after it is
+  shown, logging the mode, window and drawable. Compiled only on macOS;
+  `compare_win32.py commits macos/strict WORKTREE` before the commit said
+  `identical in loaded code and data`.
+
+- *Task 8, "Read the macOS window's size on the main thread".*
+  `port/fast3d/gfx_sdl2.cpp`, each edit inside `#ifdef __APPLE__` with the
+  other builds' code in the `#else` where a line was replaced:
+  `mac_read_window_metrics` reads the drawable's size and the window's
+  position into four atomics on the main thread (at start-up, on every
+  window event, and after the fullscreen, maximize, size and resolution
+  calls); `gfx_sdl_get_dimensions` and the screenshot read the atomics;
+  the display-change probe calls `glGetString` only with a context
+  current on its thread. Compiled only on macOS; `compare_win32.py
+  commits macos/strict WORKTREE` before the commit said `identical in
+  loaded code and data`.
+
+- *Task 9, "Warm the first texture upload at start-up on macOS".*
+  `port/fast3d/gfx_opengl.cpp`: `gl_mac_warm_first_upload`, defined and
+  called (at the end of `gfx_opengl_init`) inside `#ifdef __APPLE__`:
+  a 32x32 scratch texture is uploaded, given a mipmap chain, finished and
+  deleted, so Apple's driver pays its first-upload cost (about 4 ms)
+  while the game starts and not in the title screen's first frame.
+  Compiled only on macOS; `compare_win32.py commits macos/strict
+  WORKTREE` before the commit said `identical in loaded code and data`.
+
+- *Task 12, "Build the macOS video tree in CI".* Not a strict-tier
+  file: `.github/workflows/windows-release.yml`, job `macos-arm64-tests`,
+  gains a step that configures and builds `build/mac/video` with SDL2 from
+  Homebrew's prefix, and its gate and narrowing steps take both trees. It
+  is on the branch because the video tree builds only with the branch's
+  `port/fast3d/` edits, and lands with them.
+
+- *After the review, "Do not wait for the main thread in the macOS
+  swap".* `port/fast3d/gfx_sdl2.cpp`, `gfx_sdl_init`: inside `#if
+  defined(__APPLE__) && defined(SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH)`,
+  `SDL_SetHint(SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH, "1")` before
+  `SDL_Init`. Compiled only on macOS. The workflow's comment on the video
+  build step no longer says a compiler warning fails it (only the link
+  check's strong symbol does).

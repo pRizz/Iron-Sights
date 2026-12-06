@@ -125,6 +125,12 @@ Every package carries `package.txt`, naming its flavor for the in-game updater,
 and its own `SHA256SUMS.txt`, listing every other file in it with its hash
 (`package_identity.py`, UPD-001 of the [in-game update plan](self_update_plan.md)).
 
+Each release's notes start with "What's new in this build": the lines
+[WHATS_NEW.md](../../WHATS_NEW.md) gained since the release before (FORK-116),
+from `python scripts/port/whats_new.py since COMMIT`, and a link to the whole
+file. The `publish` job takes the release before from `gh release list`; when
+it finds none, the notes carry the link alone.
+
 ### In-game updates
 
 Each release is an update for the packages before it (FORK-095). The game
@@ -188,6 +194,9 @@ that produced the bytes; it is not an Authenticode signature or a security audit
 dirty status and available GitHub run/release URLs into a generated header and
 matching JSON. CI status requires an exact matching commit and a clean tree.
 Local builds say local, and missing Git metadata never invents a commit/run.
+A worktree built by `worktree_build.py` passes the host's commit, branch,
+build count and dirty flag (`MIDAS_HOST_*`), used only when Git in the build
+cannot read the checkout; such a build is never marked CI.
 `MIDAS_BUILD_TIME_UTC` or `SOURCE_DATE_EPOCH` fixes the timestamp for controlled
 builds. These display fields are informational; use the attestation to verify
 downloaded bytes.

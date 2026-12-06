@@ -48,6 +48,8 @@ export type GameModule = {
     _portWebSetSafeArea?(left: number, top: number, right: number, bottom: number): void;
     _portWebFileMenuMetric(metric: number): number;
     _portWebGetFrames(): number;
+    _portWebPaceMetric?(which: number): number;
+    _portWebToneMapping?(): number;
     _portWebGetPlayerHeading(): number;
     _portWebTouchEnable(enabled: number): void;
     _portWebTouchReset(): void;
@@ -72,6 +74,8 @@ export type GameOptions = {
     onPointerRelease(): void;
     onRoomRequested(): void;
     onSaveTransfer(exporting: boolean): void;
+    /** Shows a web address for the game; one of open-link.ts's LINK_* values. */
+    onOpenLink(address: string): number;
     onStartupProgress(label: string, completed: number, total: number): void;
     onAbort(reason: unknown): void;
     onExit(code: number): void;
