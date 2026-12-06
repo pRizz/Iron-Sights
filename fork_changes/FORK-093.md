@@ -3202,3 +3202,92 @@ compiles it. "MAC-003 as built" above has each task's whole account.
   Linux)` and `PASS (64-bit, Linux)`, and the 64-bit gate; on the Mac
   the task check with both halves (`macos_platform: OK (10 checks)`, 20
   missions `PASS`, `53 passed, 2 skipped by name, 0 failed`).
+- *Task 10, "Follow the macOS green button's fullscreen".*
+  `port/fast3d/gfx_sdl2.cpp`, every line inside `#ifdef __APPLE__`
+  (`unifdef -U__APPLE__` of the file before and after gives the same
+  text, with its one literal NUL byte, in a character constant on the
+  display probe's line, replaced by `@` on both sides first, since
+  unifdef stops at it). The window's green button and Control-Command-F
+  take it into the system's fullscreen and out without SDL, whose flags
+  miss them. At each window event `mac_follow_system_fullscreen` reads
+  where the system has the window (`portMacWindowIsFullScreen`, the
+  NSWindow from `SDL_GetWindowWMInfo`); on a change it sets the game's
+  fullscreen state as Option-Return would (`borderless_state` and
+  `fullscreen_state`, the last windowed geometry kept for the way back),
+  brings SDL's flags in line with `SDL_SetWindowFullscreen` (SDL's Space
+  is already where the call asks, so nothing moves; Option-Return then
+  leaves it as usual), logs `SDL: the system's fullscreen entered (or
+  left) by the window's own control`, calls `portMacFullscreenFollowed`
+  (`main`'s hook in `port_macos.h`, which nothing on `main` calls) and
+  then the fullscreen callback, so `main`'s video.c sets the Display Mode
+  to Borderless or Windowed and the hook arms its exit save for that
+  change: a quit in the system's fullscreen keeps it, while a later
+  Option-Return, Display Mode row or console change disarms it again
+  (`portMacExitSavesDisplayMode`, FORK-093's Task 10 record). On the way
+  out it does what `set_borderless_fullscreen(false)` does: after
+  `SDL_SetWindowFullscreen(wnd, 0)` it sets the kept windowed size and
+  place (`windowed_*`, when known) and calls `fit_window_to_display`, so
+  a window that started fullscreen, or whose size AppKit or SDL recorded
+  as the display's during the animation, comes back to its windowed
+  frame, and `remember_window_geometry`, which runs next in the same
+  event, keeps that frame (fix round 1). Each followed change also logs
+  `SDL: system fullscreen follow: going in` (or `after the restore`)
+  `, SDL reads WxH at (X,Y), windowed WxH at (X,Y)`: one line a change,
+  from the window event, never a frame (fix round 2). And
+  `gfx_sdl_set_dimensions` now calls `remember_window_geometry` after its
+  change (inside its existing `#ifdef __APPLE__`): SDL sends no MOVED event
+  for a place it set itself (its window already holds it) and no
+  SIZE_CHANGED for an unchanged size, so a place the game set (the
+  exercise's change 1, 800x600 at (120,120), the size it already had) was
+  never kept: the way back from the system's fullscreen, and the ini, got
+  the place from creation, (100,100). The first visible `roundtrip` showed
+  it (fix round 2): the frame 120,88 before going in and 100,68 after
+  leaving, both 800x632 points, which are the content's (120,120) and
+  (100,100) under a 32-point title bar, while the run's `midas.ini` had
+  saved `(100,100)` too; no cascade by AppKit was involved. A hidden plain
+  exercise to 700 frames now saves `window 800x600 at (120,120)`. SDL's
+  window event code is shared, so Windows and Linux probably keep the old
+  place the same way; not checked there, and this change leaves them
+  alone (an open item for the owner). SDL 2.32.10's Cocoa code sends no
+  window event while the system animates (`windowDidResize` returns early
+  in the transition, and the move and resize are sent at its end), and
+  `SDL_SetWindowFullscreen` waits for a running transition before it
+  returns, so the size is set after the animation; not measured, since a
+  hidden window is never sent the toggle: the visible passes show it. A
+  change the game made itself arrives with
+  the state already set, and only the last value seen moves. With
+  exclusive fullscreen chosen the state is not followed (the callback
+  would call it exclusive). `remember_window_geometry` never keeps a size
+  while the window is in the system's fullscreen, so its size is never
+  saved as the window's. Only window events run it, not frames. Checks:
+  the hidden window exercise with `GE_WINDOW_EXERCISE_SYSTEM=1` and with
+  the plain exercise, under the Main Thread Checker (exit 0, no checker
+  line; a hidden window is never sent the toggle); `tc.sh video`,
+  `tc.sh platform` with 11 checks; the hidden plain exercise quitting in
+  fullscreen by Option-Return's path leaves `fullscreen=windowed` in
+  `midas.ini` and logs no `entered by the window's own control` line (fix
+  round 1). The task check on this code with both halves: `macos_platform: OK (11
+  checks)`, 20 missions `PASS`, `53 passed, 2 skipped by name, 0 failed`,
+  the 64-bit gate, `test_start_input: PASS (64-bit)` in the x86_64
+  container, and `compare_win32.py commits f2acf2e WORKTREE`: `identical
+  in loaded code and data`.
+
+  *Seen on the owner's screen* (announced runs, 2026-12-06,
+  `visible-task-10-green.sh` from the session's workspace, the toggle
+  sent by the game's own exercise, nothing clicked): `roundtrip`,
+  `started-borderless` and `quit-in-fullscreen`, each also under the
+  Main Thread Checker, all six `PASS` on this build. In the round trip
+  System Events read `AXFullScreen` true then false, the frame
+  `120,88,800,632` before going in and after leaving, and the game logged
+  `going in, SDL reads 1728x1084 at (0,0), windowed 800x600 at (120,120)`
+  and `after the restore, SDL reads 800x600 at (120,120)`; `midas.ini`
+  kept 800x600 and Windowed. A game started in Borderless and taken out by
+  the toggle came back as `800x600 at (100,100)`, saved 800x600 and
+  Windowed. A quit in the system's fullscreen saved 800x600 and
+  `fullscreen=fullscreen`. The checker reported nothing. On `main`'s
+  build without this file's change (d3e9566) `quit-in-fullscreen` fails
+  two checks: no `entered by the window's own control` line, and
+  `fullscreen=windowed` saved. The first passes, on the code before the
+  fixes above, are how the place kept from creation was found. What a
+  person must still look at (the animation, no flicker, the pointer) is on
+  the owner's list.

@@ -18,6 +18,10 @@
 #ifdef GE_POSE_LAB
 #include "port_pose_lab.h" /* FORK-113: the lab's panel; no other build compiles it */
 #endif
+#ifdef __APPLE__
+#include <SDL_syswm.h>
+#include "port_macos.h" /* MAC-003 Task 10: portMacWindowIsFullScreen */
+#endif
 
 #ifdef _WIN32
 /* Hybrid-GPU laptops: NVIDIA / AMD drivers read these two exports to run the exe
@@ -53,6 +57,15 @@ static bool borderless_state;
  * (window_x/window_y/window_display + width/height). */
 static int saved_x, saved_y, saved_w, saved_h, saved_display = -1;
 static bool saved_valid;
+#ifdef __APPLE__
+/* MAC-003 Task 10: whether the window is in the system's fullscreen, however
+ * it got there; SDL's flags miss the green button and Control-Command-F. */
+static bool mac_in_system_fullscreen(void) {
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    return wnd && SDL_GetWindowWMInfo(wnd, &info) && portMacWindowIsFullScreen((void *)info.info.cocoa.window);
+}
+#endif
 
 static void remember_window_geometry(void) {
     if (!wnd) {
@@ -67,6 +80,11 @@ static void remember_window_geometry(void) {
         (fl & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN))) {
         return; /* keep the last real windowed geometry */
     }
+#ifdef __APPLE__
+    if (mac_in_system_fullscreen()) {
+        return; /* a size the system's fullscreen gave is never kept as the window's */
+    }
+#endif
     SDL_GetWindowPosition(wnd, &saved_x, &saved_y);
     SDL_GetWindowSize(wnd, &saved_w, &saved_h);
     saved_valid = true;
@@ -176,6 +194,64 @@ static void mac_read_window_metrics(void) {
     SDL_AtomicSet(&mac_drawable_h, h);
     SDL_AtomicSet(&mac_window_x, x);
     SDL_AtomicSet(&mac_window_y, y);
+}
+
+/* MAC-003 Task 10: the green button and Control-Command-F take the window
+ * into the system's fullscreen and out of it without SDL. Each window event
+ * reads where the system has it; on a change the game's fullscreen state
+ * follows, as Option-Return would have set it, keeping the last windowed
+ * geometry for the way back, SDL's flags are brought in line (its Space is
+ * already where the call asks, so nothing moves) and the Display Mode hears
+ * of it through the callback. A change the game made itself arrives with the
+ * state already set, so only the last value seen moves. With exclusive
+ * fullscreen chosen the state is not followed (the callback would call the
+ * system's fullscreen exclusive); remember_window_geometry still keeps the
+ * system's size out of the window's. */
+static bool mac_system_fullscreen;
+static void fit_window_to_display(void);
+
+static void mac_follow_system_fullscreen(void) {
+    const bool now = mac_in_system_fullscreen();
+    if (now == mac_system_fullscreen) {
+        return;
+    }
+    mac_system_fullscreen = now;
+    if (now == borderless_state || fullscreen_flag != SDL_WINDOW_FULLSCREEN_DESKTOP) {
+        return;
+    }
+    if (now && saved_valid) {
+        windowed_x = saved_x;
+        windowed_y = saved_y;
+        windowed_w = saved_w;
+        windowed_h = saved_h;
+    }
+    int sx = 0, sy = 0, sw = 0, sh = 0;
+    borderless_state = now;
+    fullscreen_state = now;
+    SDL_SetWindowFullscreen(wnd, now ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
+    if (!now) {
+        /* As set_borderless_fullscreen(false): the frame AppKit puts back
+         * is the one from before the system's fullscreen, which a window
+         * that started fullscreen never had. SDL sends no window event
+         * while the system animates, and the call above waits for it to
+         * end, so these land after it. */
+        if (windowed_w > 0 && windowed_h > 0) {
+            SDL_SetWindowSize(wnd, windowed_w, windowed_h);
+            SDL_SetWindowPosition(wnd, windowed_x, windowed_y);
+        }
+        fit_window_to_display();
+        mac_read_window_metrics(); /* as set_fullscreen does after its change */
+    }
+    sysLogPrintf(LOG_NOTE, "SDL: the system's fullscreen %s by the window's own control", now ? "entered" : "left");
+    /* what the game believes, once a change (a window event, never a frame) */
+    SDL_GetWindowPosition(wnd, &sx, &sy);
+    SDL_GetWindowSize(wnd, &sw, &sh);
+    sysLogPrintf(LOG_NOTE, "SDL: system fullscreen follow: %s, SDL reads %dx%d at (%d,%d), windowed %dx%d at (%d,%d)",
+                 now ? "going in" : "after the restore", sw, sh, sx, sy, windowed_w, windowed_h, windowed_x, windowed_y);
+    portMacFullscreenFollowed(); /* the change the callback brings is the follow's: kept across a quit */
+    if (on_fullscreen_changed_callback) {
+        on_fullscreen_changed_callback(now);
+    }
 }
 #endif
 
@@ -740,6 +816,11 @@ static void gfx_sdl_set_dimensions(uint32_t width, uint32_t height, int32_t posX
     fit_window_to_display();
 #ifdef __APPLE__
     mac_read_window_metrics();
+    /* SDL sends no MOVED event for a place it set itself (its window
+     * already holds it), nor SIZE_CHANGED for an unchanged size, so the
+     * window's own change is kept here, or the way back from the system's
+     * fullscreen and the ini get the place from before it (fix round 2). */
+    remember_window_geometry();
 #endif
 }
 
@@ -835,6 +916,7 @@ static void gfx_sdl_handle_events(void) {
             case SDL_WINDOWEVENT:
 #ifdef __APPLE__
                 mac_read_window_metrics(); /* the size, the place or the display's scale may have changed */
+                mac_follow_system_fullscreen();
 #endif
                 /* Multi-GPU probe: dragging the window onto a display driven by
                  * another adapter can migrate or invalidate the GL context,
