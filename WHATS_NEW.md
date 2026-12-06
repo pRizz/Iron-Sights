@@ -1,6 +1,6 @@
 # What's new in Iron Sights
 
-Changes a player can notice, by the day they were committed, newest first.
+Player-visible changes, by the day they were committed, newest first.
 Every push to `main` publishes a build, so a day's lines are in the builds
 published from that day on. Each line ends with links to its entries in the
 [fork inventory](FORK_CHANGES.md), which have the details, the settings and

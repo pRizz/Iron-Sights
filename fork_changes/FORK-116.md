@@ -14,8 +14,10 @@ New button was removed (FORK-095).
 **Behaviour:**
 
 - [WHATS_NEW.md](../WHATS_NEW.md) has a `## YYYY-MM-DD` heading for each day
-  something a player can notice changed, newest first, with one-line bullets
-  under it. A bullet starts with Added, Changed, Fixed or Removed and ends
+  something player-visible changed, newest first, with one-line bullets
+  under it. The file's opening line and the rule say "player-visible
+  changes" (the owner's wording, 2026-12-05; they had said "changes a player
+  can notice"). A bullet starts with Added, Changed, Fixed or Removed and ends
   with its inventory entries in brackets, each a link to the entry's file
   since 2026-12-05 (`([FORK-114](fork_changes/FORK-114.md))`; see the last
   bullet). Upstream's `CHANGELOG.md` is left as upstream wrote it, so a later

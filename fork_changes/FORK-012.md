@@ -25,7 +25,7 @@ At the owner's request (2026-11-27), AGENTS.md also asks that a job expected
 to take more than a few minutes be announced with a rough duration and what the
 estimate rests on (frame counts, an earlier run or recorded timings).
 The What's new rule (FORK-116, 2026-12-05) adds a dated, player-facing line
-to `WHATS_NEW.md` for each change a player can notice, beside this inventory.
+to `WHATS_NEW.md` for each player-visible change, beside this inventory.
 
 **One file an entry (2026-12-05, owner decision).** The inventory had been one
 file, `FORK_CHANGES.md`: 2,841,403 bytes in 23,852 lines, 53% of it FORK-089.

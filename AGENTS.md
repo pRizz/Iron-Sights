@@ -80,7 +80,7 @@ part of completing the requested work, not a separate optional follow-up.
 (owner decision, 2026-12-05). The inventory above says what exists and why;
 this file says what changed and when, a line each.
 
-- A change a player can notice gets one line in the same commit: a new,
+- A player-visible change gets one line in the same commit: a new,
   changed or removed setting, changed behaviour, pictures or sound, a fix for
   something a player could have met, a new download or platform. Add it with
   `python scripts/port/whats_new.py add "Added ... (FORK-NNN)"`, which puts it

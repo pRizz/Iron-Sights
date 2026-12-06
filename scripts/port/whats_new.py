@@ -235,7 +235,7 @@ def commit_msg(message_file):
     if not needs_entry(staged, added, message):
         return []
     return [f'this commit changes game files and adds no line to {FILE}.',
-            '  A change a player can notice: python scripts/port/whats_new.py add "Added ... (FORK-NNN)"',
+            '  A player-visible change: python scripts/port/whats_new.py add "Added ... (FORK-NNN)"',
             f'  and stage {FILE}. Otherwise end the commit message with the line: Changelog: none']
 
 

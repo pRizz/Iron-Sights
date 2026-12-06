@@ -31,7 +31,7 @@ Please describe every way you've tried to break the game. How did this not break
 
 ## Checklist
 - [ ] I updated [FORK_CHANGES.md](../../FORK_CHANGES.md) for every added, modified, removed or replaced area, including documentation and tooling
-- [ ] I added a line to [WHATS_NEW.md](../../WHATS_NEW.md) for each change a player can notice
+- [ ] I added a line to [WHATS_NEW.md](../../WHATS_NEW.md) for each player-visible change
 - [ ] My code has been thoroughly tested and is free of bugs
 - [ ] I have performed a self-review of my code
 - [ ] I have commented my code, particularly in hard-to-understand areas
