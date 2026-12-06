@@ -2820,6 +2820,17 @@ passed, 2 skipped by name, 0 failed`; `tc.sh platform` `OK (11 checks)`;
 the four unit test files 25, 54, 6 and 13 OK; `fork_inventory.py` exit 0;
 `bright-builds-check.ts all` `findings=0`.
 
+*A correction to Task 10's commit on `main` (2026-12-06).* d3e9566 took the
+worktree's whole copy of `.github/workflows/windows-release.yml`, and with it
+two lines that belong to the branch's half: `bash
+scripts/port/test_http_transport.sh` (Task 5) and `python3
+scripts/port/test_macos_platform_strict_cases.py` (Task 6). Neither file is
+on `main`, so CI's harness job and the macOS job failed there at that commit
+and the release job was skipped. The next commit removes the two lines from
+`main`; they stay on `macos/strict` with the files they run. Found by the
+milestone's whole-branch review; no local check compared the workflows'
+lines with the tree.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
