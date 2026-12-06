@@ -2730,15 +2730,19 @@ file's `Left Windows` as unknown, and the Windows build the Mac's names.
 Reading them there changes those builds and is left for the owner. If
 Windows' SDL also renames `Left GUI` only once its video starts, a
 Windows player's own `Left Windows` bind is lost at the next start as a
-Mac's Option bind was; unchecked, without a Windows build.
+Mac's Option bind was; unchecked, without a Windows build. In the other
+direction, a bind Windows wrote as `Menu` (its name for the Application
+key) is probably read on a Mac as SDL's separate Menu key, silently, since
+the alias table is asked only for names SDL does not know; not verified (no
+Windows SDL here), and the laptop can check it.
 
 *The green button.* `portMacWindowToggleFullScreen`
 ([`port_macos_panel.c`](../port/src/port_macos_panel.c), a video build's)
 sends the game's NSWindow `toggleFullScreen:`, what the green button and
 Control-Command-F send. Its row in the panel file's message table is
 checked where it is sent, apart from the panels' rows that
-`portMacPanelMissing` checks (fix round 1: a system without the message
-keeps its save panels). It returns 1 when it sent the message and 0 when
+`portMacPanelMissing` checks, so a system without the message keeps its
+save panels. It returns 1 when it sent the message and 0 when
 not, saying why on a `ge: mac window:` line: off the main thread, when the
 system cannot answer the message as the call is written, for `NULL`, and
 for a window that is not shown, which the toggle would bring onto the
@@ -2751,7 +2755,7 @@ types (with the row's types made wrong, it fails). The window exercise
 changes are then a size of 800x600 and the system's toggle twice, each
 once, and it stops.
 
-*The Display Mode across a quit (fix round 1, controller's ruling).* A mode
+*The Display Mode across a quit (the controller's ruling).* A mode
 changed by Option-Return, the Display Mode row or the console is saved by
 the next ordinary save, as on Windows and Linux, never at exit. Only the
 system's fullscreen, which a player who quits in it expects to come back
@@ -2759,16 +2763,18 @@ to, is kept across a quit: on macOS the exit saver writes `[display]
 fullscreen` (`videoMacSaveDisplayMode`, in Port Options' words) only when
 `portMacExitSavesDisplayMode` ([`port_macos.c`](../port/src/port_macos.c),
 no AppKit) says the last change of the mode followed the system's
-fullscreen, the mode differs from the ini's, and it would not write
-`windowed` over a chosen `exclusive`. The follow announces itself through
+fullscreen, the mode differs from what the ini holds (what it held when the
+exit saver was armed, or what the exit save or an ordinary save of the key
+last wrote there), and it would not write `windowed` over a chosen
+`exclusive`. The follow announces itself through
 the hook `portMacFullscreenFollowed` (`port_macos.h`) just before it tells
 video.c; `videoOnFullscreenChanged` and the `fullscreen` key's setter call
 `portMacDisplayModeChanged`, which arms the exit save after the hook and
 disarms it otherwise. On `main` the hook and the exit save exist and
 nothing calls the hook, so the exit writes no mode: `main`'s behaviour is
-that of 62f8e11. The first version of this task saved any changed mode at
-exit, which lost a chosen Exclusive to an Option-Return and a quit; the
-review found it. `test_macos_display_mode.c`, run by
+that of 62f8e11. A rule that saved any changed mode at exit would lose a
+chosen Exclusive to an Option-Return and a quit, which is why only the
+follow's change is kept. `test_macos_display_mode.c`, run by
 `test_macos_host.sh`, tests the rule without a window: nothing saved
 without the follow, the follow's change saved (in and out), a later change
 disarming it, the hook alone arming nothing, an unchanged mode not written
@@ -2782,14 +2788,14 @@ under the Main Thread Checker (900 frames, `main`'s half alone, and 1,200
 with the branch's): exit 0, `the system's fullscreen toggle not sent: the
 window is not shown` twice, no checker line, `render thread stop:
 joined`, and the hidden plain exercise the same. That `main` alone saves no
-mode at exit (fix round 1): a tree of the working files with
+mode at exit: a tree of the working files with
 `gfx_sdl2.cpp` as on `main` (a scratch tree, since removed) ran the
 hidden plain exercise from `fullscreen=windowed` for 1,700 frames, so it
 quit just after change 3 had put the game in fullscreen by Option-Return's
 path (`gfx_sdl.set_fullscreen`): exit 0 and `midas.ini` still
 `fullscreen=windowed`; the branch's build the same, with no `entered by the
-window's own control` line. The same tree with the first version's rule
-(save any changed mode) put back in `port_macos.c` for one run wrote `ge:
+window's own control` line. The same tree with a rule that saves any
+changed mode put in `port_macos.c` for one run wrote `ge:
 midas.ini: saved display mode fullscreen` and `fullscreen=fullscreen`, so
 the run sees the fault. The visible check (`roundtrip`,
 `quit-in-fullscreen` and `started-borderless`, each also under the
@@ -2810,8 +2816,8 @@ run failed `test_start_input` on the missing stand-in); `tc.sh platform`:
 `macos_platform: OK (11 checks)`; `test_macos_platform.py` 25 tests,
 `test_macos_platform_cases.py` 54, `test_macos_platform_strict_cases.py`
 6 and `test_macos_platform_settings_cases.py` 13, all OK;
-`fork_inventory.py` and `bright-builds-check.ts all` passed. After fix
-round 1, again: `test_macos_host.sh` (with `test_macos_keys`,
+`fork_inventory.py` and `bright-builds-check.ts all` passed. With the
+Display Mode rule above, again: `test_macos_host.sh` (with `test_macos_keys`,
 `test_macos_display_mode` and `test_macos_panel`) `PASS (64-bit)`;
 `test_start_input.sh` `PASS (64-bit)`; `tc.sh video` `427 files compiled,
 0 failed`, `OK: 33 narrowings in 19 files, all allowed`; the headless
@@ -2830,6 +2836,90 @@ and the release job was skipped. The next commit removes the two lines from
 `main`; they stay on `macos/strict` with the files they run. Found by the
 milestone's whole-branch review; no local check compared the workflows'
 lines with the tree.
+
+*The final review's fixes (Main half, 2026-12-06).* What the whole-branch
+review of MAC-003 found, made in one pass:
+
+- *The workflows' paths.* `test_harness_widths.sh` now also fails, naming
+  the workflow, the line and the path, when a line of a file under
+  `.github/workflows/` (comments aside) names a `scripts/port/` path the
+  tree does not hold, or runs with `bash`, `sh`, `python3` or `python` a
+  path that starts with one of the tree's folders and is not there
+  (`workflow_path_problems`); a path from another checkout (`source/...`)
+  is not the tree's and is left alone. It is the fault that broke `main`'s
+  CI at d3e9566 (the correction above), which no check caught: the harness
+  runs in CI's harness job and in `macos_harnesses.sh` before a push.
+  Shown: a fixture tree with one missing harness and one missing tool
+  fails by name (red before the function existed); on `main`'s tree as of
+  d3e9566 the check names `windows-release.yml:93` and `:750`, the two
+  lines e8b90ee removed; on `main` at e8b90ee and on the branch it passes;
+  a scratch copy of the branch's workflow with one made-up harness line
+  fails on that line (since removed).
+- *The Display Mode the exit save compares with.* `video.c`'s
+  `s_MacSavedFullscreen`, what the exit save takes the ini to hold, was set
+  when the save was armed and by the exit save only, though an ordinary
+  save (`portIniWriteStrs`: Port Options, the console) also writes
+  `[display] fullscreen`. Started windowed, the green button in, an option
+  saved (the ini now `fullscreen`), the green button out and a quit wrote
+  nothing, and the game came back fullscreen; with Exclusive in the ini
+  and the row set to Borderless, the stale "saved is exclusive" guard kept
+  the windowed mode from being saved. `portIniWriteStrs` now sets it from
+  what an ordinary save writes, through
+  `portMacIniDisplayModeWritten` (`port_macos.c`, no AppKit): the value a
+  `[display]` save writes for `fullscreen`, or `NULL`. The exit save's
+  block moved above `portIniWriteStrs` unchanged, so the variable is
+  declared before the hook. `test_macos_display_mode.c` gains three tests
+  of the function and the two sequences above as a stand-in for
+  `video.c`'s variable (the green button cannot be pressed in a hidden
+  run): both red against a stand-in that saw no save, then green.
+- *A bundled game whose player's folder cannot be named.* When
+  `portMacBundledRoot` returns 0 for a bundled game (no home, or the
+  folder's path does not fit or the system gives none), the game still
+  plays from the executable's folder in the bundle, and now logs one line
+  saying so: `ge: root: could not name the player's folder (CAUSE); using
+  FOLDER`. No box, no refusal (the controller's ruling).
+  `portMacPlayerFolder`'s comment names its third 0 return, the system
+  giving no path.
+- *Two platform cases* (`macos_platform_settings_cases.py`, both run
+  without the ROM even when the check has one, unit-tested on fake logs):
+  (l) a HOME holding a file named `Library`: the game logs `ge: root:
+  could not make <the player's folder>/: Not a directory`, stops at the
+  no-ROM exit (status 3), says it made nothing, and HOME and the folder
+  beside the executable hold nothing new; (m) a HOME too long for the
+  player's folder to fit: the line above, naming the bundle's
+  `Contents/MacOS/`, which is the root, status 3, and nothing made under
+  HOME. The check runs 13 cases on the branch with the ROM (10 on `main`)
+  and 7 without it on both. Neither case looks in the owner's own home,
+  which no check may read. *Open item for the owner (not changed here):*
+  in case (l) the no-ROM message asks for the ROM in `<the player's
+  folder>/Data`, a folder that cannot exist while `Library` is a file.
+- *Smaller ones.* `portMacSeedDefaults`' failed copy is tested (the root's
+  `Data` a file: -1 with `ENOTDIR`, the three files before it kept; red
+  against a copy that went on past the failure); the default-file tests
+  moved from `test_macos_host.c`, which the new test took past the
+  628-line limit, into `test_macos_defaults.c`, which
+  `test_macos_host.sh` builds and runs. `portMacStayOutOfDock`'s comment
+  says what an immutable info dictionary would do (no fallback: a hidden
+  run with a Dock icon) and that the platform check's `lsappinfo` watch is
+  the guard. `portBuildPlatform`'s comment says that `__APPLE__` with
+  `__MACH__` is true on iOS and tvOS too, which it names "macOS" until the
+  Apple TV plan names them. In `port_macos.h` the system fullscreen
+  comment sits on `portMacWindowToggleFullScreen`, and two long comment
+  lines there and in `test_macos_panel.c` are wrapped. Task 10's record
+  above says what the code does rather than its fix rounds.
+
+Checks for this pass (the Main and Branch halves together, in the
+worktree): `tc.sh video` `427 files compiled, 0
+failed`, `OK: 33 narrowings in 19 files, all allowed`; the headless build
+`OK: 705 weak references, 0 strong` and its gate `393 files compiled, 0
+failed`; `test_macos_host.sh` `PASS (64-bit)`; `macos_harnesses.sh` `53
+passed, 2 skipped by name, 0 failed`; `tc.sh platform` `macos_platform: OK
+(13 checks)`; the headless `--no-rom` check `OK (7 checks)`;
+`test_macos_platform.py` 25 tests, `test_macos_platform_cases.py` 54,
+`test_macos_platform_settings_cases.py` 21 and
+`test_macos_platform_strict_cases.py` 6, all OK; `test_harness_widths.sh`
+`PASS`; `fork_inventory.py` and `whats_new.py` exit 0;
+`bright-builds-check.ts all` `findings=0`.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

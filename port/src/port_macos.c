@@ -199,6 +199,25 @@ int portMacExitSavesDisplayMode(int changed, int savedIsExclusive, int nowIsWind
     return s_ExitSaveArmed && changed && !(savedIsExclusive && nowIsWindowed);
 }
 
+const char *portMacIniDisplayModeWritten(const char *section, const char *const *keys,
+                                         const char *const *vals, int n)
+{
+    int i;
+
+    if (strcmp(section, "[display]") != 0)
+    {
+        return NULL;
+    }
+    for (i = 0; i < n; i++)
+    {
+        if (strcmp(keys[i], "fullscreen") == 0)
+        {
+            return vals[i];
+        }
+    }
+    return NULL;
+}
+
 #ifdef GE_VIDEO
 /* NSWindowStyleMaskFullScreen: AppKit's headers are Objective-C. */
 #define MAC_STYLE_FULL_SCREEN (1UL << 14)

@@ -293,6 +293,52 @@ run_by_named() {
     return 1
 }
 
+# The paths LINE of a workflow runs, one a line: every scripts/port/ path on it,
+# and the first argument after bash, sh, python3 or python that names a file in
+# a folder. Quotes and a trailing dot or slash are dropped.
+workflow_line_paths() {
+    local line=$1 word
+    {
+        grep -oE 'scripts/port/[[:alnum:]_./-]+' <<<"$line" || [[ $? -eq 1 ]]
+        grep -oE "(^|[[:space:];&|(])(bash|sh|python3?)[[:space:]]+[\"']?[[:alnum:]_.][[:alnum:]_.-]*/[^[:space:]\"']+" <<<"$line" |
+            awk '{print $NF}' | tr -d "\"'" || [[ $? -eq 1 ]]
+    } | while IFS= read -r word; do
+        word=${word%.}
+        echo "${word%/}"
+    done | awk '!seen[$0]++'
+}
+
+# Prints one line for each path a workflow under ROOT runs that ROOT does not
+# hold, naming the workflow, the line and the path. Main's CI once ran two
+# harnesses only a branch had (FORK-093). A path outside the scripts/port
+# folder counts only when it starts with a folder ROOT has: a workflow may run
+# a file from another checkout (source/...) or one a step builds.
+workflow_path_problems() {
+    local root=$1 workflow number line path
+    local -a workflows
+    shopt -s nullglob
+    workflows=("$root"/.github/workflows/*.yml)
+    shopt -u nullglob
+    for workflow in "${workflows[@]}"; do
+        number=0
+        while IFS= read -r line || [[ -n $line ]]; do
+            number=$((number + 1))
+            if [[ $line =~ ^[[:space:]]*# ]]; then
+                continue
+            fi
+            while IFS= read -r path; do
+                if [[ $path != scripts/port/* && ! -d $root/${path%%/*} ]]; then
+                    continue
+                fi
+                if [[ ! -e $root/$path ]]; then
+                    echo "${workflow#"$root"/}:$number runs $path, which the tree does not hold"
+                fi
+            done < <(workflow_line_paths "$line")
+        done <"$workflow"
+    done
+    return 0
+}
+
 # Arrange / Act: the repository's own harnesses and workflows.
 list_problems=$(harness_list_problems .)
 # Assert
@@ -397,6 +443,31 @@ write_harness "$root" test_both "$both_widths" named
 # Act and Assert
 expect "a list entry without a reason fails" "HARNESS_WIDTH_EXEMPT entry 'test_both' gives no reason" \
     "$(fixture_problems "$root" "test_both")"
+
+# Arrange / Act: the repository's own workflows.
+path_problems=$(workflow_path_problems .)
+# Assert
+expect "every path a workflow runs is in the tree" "" "$path_problems"
+
+# Arrange
+root=$(new_fixture paths)
+write_harness "$root" test_both "$both_widths" named
+mkdir -p "$root/tools"
+: >"$root/tools/real.py"
+{
+    echo "          MIDAS_X=1 bash scripts/port/test_gone.sh"
+    echo "          python3 tools/real.py"
+    echo "          python3 tools/missing.py --flag"
+    echo "          # bash scripts/port/test_commented.sh"
+    echo "          python3 source/scripts/port/test_both.sh"
+    echo "          python3 -c \"print('scripts/port/')\""
+} >>"$root/.github/workflows/ci.yml"
+# Act
+fixture_paths=$(workflow_path_problems "$root")
+# Assert
+expect "a workflow line naming a path the tree lacks fails, with its workflow, line and path" \
+    ".github/workflows/ci.yml:2 runs scripts/port/test_gone.sh, which the tree does not hold
+.github/workflows/ci.yml:4 runs tools/missing.py, which the tree does not hold" "$fixture_paths"
 
 if [[ $failures -ne 0 ]]; then
     echo "test_harness_widths: $failures failed"

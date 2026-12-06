@@ -717,10 +717,12 @@ static void portMacFindResources(char *out, size_t size)
 /* MAC-003: for a bundled game (RESOURCES not ""), writes the player's folder
  * to PATH and returns its length; else returns 0 and leaves PATH. A bundle is
  * signed and may sit where the player cannot write, so its settings and saves
- * live in ~/Library/Application Support. */
-static size_t portMacBundledRoot(const char *resources, char *path, size_t size)
+ * live in ~/Library/Application Support. When a bundled game's folder cannot
+ * be named, *CAUSE says why for the log; it is left alone otherwise. */
+static size_t portMacBundledRoot(const char *resources, char *path, size_t size, const char **cause)
 {
     const char *home = getenv("HOME");
+    size_t length;
 
     if (resources[0] == '\0')
     {
@@ -732,7 +734,17 @@ static size_t portMacBundledRoot(const char *resources, char *path, size_t size)
 
         home = maybe_user != NULL ? maybe_user->pw_dir : NULL;
     }
-    return home != NULL ? portMacPlayerFolder(home, path, size) : 0;
+    if (home == NULL)
+    {
+        *cause = "HOME is unset or not absolute and the system names no home folder";
+        return 0;
+    }
+    length = portMacPlayerFolder(home, path, size);
+    if (length == 0)
+    {
+        *cause = "the system gave no Application Support folder, or the path is too long";
+    }
+    return length;
 }
 
 /* MAC-003: makes the root when it is missing, as the AppImage's launcher does
@@ -788,6 +800,7 @@ static void portInitRootDir(const char *argv0)
     int make_root = 0; /* MAC-003: a GE_DATA_ROOT or the player's folder */
     size_t bundled;
     char resources[1024]; /* MAC-003: the bundle's resources, or "" */
+    const char *maybe_unnamed = NULL; /* MAC-003: why a bundled game has no player's folder */
 #endif
 #ifdef _WIN32
     /* authoritative on Windows regardless of how we were launched */
@@ -821,7 +834,8 @@ static void portInitRootDir(const char *argv0)
 #if defined(__APPLE__)
         /* macOS has no /proc: dyld names the executable (port_macos.c). */
         n = (ssize_t) portMacExecutablePath(sPortRootDir, sizeof(sPortRootDir) - 1);
-        if (n > 0 && (bundled = portMacBundledRoot(resources, sPortRootDir, sizeof(sPortRootDir) - 1)) > 0) {
+        if (n > 0 && (bundled = portMacBundledRoot(resources, sPortRootDir, sizeof(sPortRootDir) - 1,
+                                                    &maybe_unnamed)) > 0) {
             n = (ssize_t) bundled;
             make_root = 1;
         }
@@ -855,6 +869,13 @@ static void portInitRootDir(const char *argv0)
     }
 #endif
 
+#if defined(__APPLE__)
+    if (maybe_unnamed != NULL) {
+        /* plays on from inside the bundle, but a report shows why */
+        portConLogf("ge: root: could not name the player's folder (%s); using %s\n", maybe_unnamed,
+                    sPortRootDir[0] != '\0' ? sPortRootDir : "(cwd)");
+    }
+#endif
     /* always-on: log where eeprom.bin/midas.ini actually live this run */
     portConLogf("ge: root: %s\n", sPortRootDir[0] != '\0' ? sPortRootDir : "(cwd)");
 #if defined(__APPLE__)

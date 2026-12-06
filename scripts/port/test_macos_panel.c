@@ -5,8 +5,8 @@
  * and that every message the panel code sends exists in AppKit with the
  * argument and return types the C calls were written for: the check an
  * Objective-C compiler would have made; the system fullscreen toggle's
- * (Task 10) is checked apart, so a system without it keeps its panels. scripts/port/test_macos_host.sh
- * builds and runs this. */
+ * (Task 10) is checked apart, so a system without it keeps its panels.
+ * scripts/port/test_macos_host.sh builds and runs this. */
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>

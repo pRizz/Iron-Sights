@@ -27,9 +27,10 @@ static inline const char *portBuildArchitecture(void)
  * portBuildArchitecture it reads only the compiler's predefined macros, so
  * every harness and tool can use it. Emscripten is tested first: it defines
  * __unix__, and its older releases defined __linux__ too, so a test for Linux
- * ahead of it could name the browser build Linux. Windows (_WIN32,
- * which MinGW and MSVC define for both widths) and Apple (__APPLE__ with
- * __MACH__) define neither, so their order among the rest does not matter. */
+ * ahead of it could name the browser build Linux. Windows is _WIN32, which
+ * MinGW and MSVC define for both widths. __APPLE__ with __MACH__ is true on
+ * iOS and tvOS as well as macOS, so this names those builds "macOS" too,
+ * until the Apple TV plan gives them names of their own. */
 static inline const char *portBuildPlatform(void)
 {
 #if defined(__EMSCRIPTEN__)
