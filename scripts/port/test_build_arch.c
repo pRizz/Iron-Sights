@@ -1,6 +1,9 @@
 /* ROM-free check (LP64-007 Task 2): portBuildArchitecture() names the
  * architecture this file was compiled for, in the words the crash reports'
- * `architecture` tag, the log and build-info.json use. */
+ * `architecture` tag, the log and build-info.json use; and (MAC-003 Task 9)
+ * portBuildPlatform() names the system the About box says it was built for.
+ * The expected platform comes from the harness, which reads it from the host
+ * (`uname -s`), not from the compiler macros the function itself reads. */
 #include <stdio.h>
 #include <string.h>
 #include "port_build_arch.h"
@@ -18,7 +21,7 @@ static const char *expectedArchitecture(void)
 #endif
 }
 
-int main(void)
+static int architectureIsNamed(void)
 {
     // Arrange
     const char *expected = expectedArchitecture();
@@ -33,4 +36,29 @@ int main(void)
         return 1;
     }
     return 0;
+}
+
+static int platformIsTheHosts(const char *expected)
+{
+    // Arrange: expected is the harness's name for the host
+
+    // Act
+    const char *actual = portBuildPlatform();
+
+    // Assert
+    if (strcmp(actual, expected) != 0) {
+        fprintf(stderr, "test_build_arch: FAIL: portBuildPlatform() is \"%s\", expected \"%s\" for this host\n",
+                actual, expected);
+        return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    if (argc != 2) {
+        fprintf(stderr, "usage: %s EXPECTED-PLATFORM\n", argv[0]);
+        return 2;
+    }
+    return architectureIsNamed() | platformIsTheHosts(argv[1]);
 }
