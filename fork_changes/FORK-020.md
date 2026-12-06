@@ -51,6 +51,17 @@ every architecture. The About dialog (`port/fast3d/about.cpp`, strict tier)
 does not show it. The 32-bit program does not change
 (`compare_win32.py`; `scripts/port/test_build_arch.sh` checks the names at
 every width).
+Beside it, `portBuildPlatform()` (MAC-003 Task 9, FORK-093) returns
+`Windows`, `Linux`, `macOS` or `Web`, else `unknown`, also from the
+compiler's predefined macros only, so that every harness and tool can use
+it. Emscripten's macro is tested first, since Emscripten defines
+`__unix__` and its older releases `__linux__`. `test_build_arch.sh` now
+also requires the host's own name, from `uname -s` rather than the macros
+(macOS on a Mac, where `macos_harnesses.sh` and CI's macOS job run it,
+Linux in the containers and on CI's Ubuntu; its case for a Windows shell,
+MSYS2, has not been run anywhere).
+On `main` nothing calls it yet: the About dialog's line that uses it is on
+the `macos/strict` branch, with the strict-tier file.
 A linked worktree built in the container, whose Git cannot open it, takes its
 commit, branch, build number and dirty flag from the host's
 `MIDAS_HOST_*` variables (`build_info.py`'s `host_identity`, set by

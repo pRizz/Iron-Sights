@@ -2613,6 +2613,41 @@ controller's reading). The scripts now read `defaults domains` before the
 game starts and after it ends, and fail a pass in which a domain of the
 game's appears; they write and delete nothing in the real home.
 
+**MAC-003 Task 9 as built (the About box's platform), the `main` half.**
+The owner's decision 3: About / Build Info names the platform and the
+processor a build was made for, in every build. On `main` this is the
+name only: `portBuildPlatform()`
+([`port_build_arch.h`](../port/include/port_build_arch.h), beside
+`portBuildArchitecture()`) returns `Windows`, `Linux`, `macOS`, `Web`, else
+`unknown`, from the compiler's predefined macros alone (no SDL call, no
+`uname`), so every harness and tool can use it. Emscripten is tested first,
+because it defines `__unix__` and its older releases `__linux__`; `_WIN32`
+and `__APPLE__` with `__MACH__` come before `__linux__`, which neither
+defines. Nothing on `main` calls it, so every tree builds and behaves as
+before; the dialog's line is strict tier and on `macos/strict`. The test is
+the existing
+host-independent harness,
+[`test_build_arch.sh`](../scripts/port/test_build_arch.sh): it now passes
+the host's name, read from `uname -s` and not from the macros under test,
+to `test_build_arch.c`, which requires it besides the architecture: macOS on
+a Mac (`macos_harnesses.sh`, CI's macOS job), Linux in the containers and on
+CI's Ubuntu at both widths. Its case for a Windows shell (MSYS2) has not
+been run anywhere. A new case in
+`test_macos_host.c` was left out: that file is at its length limit, and the
+Mac's run of `test_build_arch.sh` already requires `macOS` and `aarch64`.
+The About box is opened for the visible check by the existing `GE_ABOUT`
+hook (`port/src/main.c`, after `videoInit`), so no test hook was added.
+Checks, on the Mac: before the function, `test_build_arch.sh` failed to
+compile (`call to undeclared function 'portBuildPlatform'`); after,
+`test_build_arch: PASS (64-bit, macOS)`; in the aarch64 container
+`test_build_arch: PASS (64-bit, Linux)`. `tc.sh video` (with the branch's
+`about.cpp`): `427 files compiled, 0 failed`, `OK: 33 narrowings in 19
+files, all allowed`; the headless build linked (`OK: 705 weak references,
+0 strong`); `macos_harnesses.sh`: `53 passed, 2 skipped by name, 0
+failed`; `tc.sh platform`: `macos_platform: OK (10 checks)`;
+`fork_inventory.py` and `bright-builds-check.ts all` (`findings=0`)
+passed.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
