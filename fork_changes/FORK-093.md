@@ -20,8 +20,8 @@ the game, fixed the same day ("After the owner's session" below), and
 decided that the render thread stays on for macOS. Still to come: a Mac
 session rebuilds `main`'s video tree, reruns the task check there and
 marks the milestone Done. MAC-003 is planned
-([its plan](../scripts/port/macos_mac_003.md), 2026-12-05) and awaits the
-owner's acceptance of four recommendations; nothing in it is built.
+([its plan](../scripts/port/macos_mac_003.md), 2026-12-05), and the owner
+accepted its four recommendations the same day; nothing in it is built.
 MAC-004 to MAC-006 are not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
@@ -1887,8 +1887,9 @@ the platform features in 11 tasks: the player's folder and its first-run
 defaults, the no-ROM message, downloads, the weapon icon worker, the file
 pickers, the four defects the 64-bit plan's review recorded, the About
 dialog's platform line, and two things MAC-002 handed on. The owner asked
-for the draft on 2026-12-05 ("Yes, draft it", in the MAC-002 session); it
-awaits acceptance. It was measured with copies of the video build MAC-002
+for the draft on 2026-12-05 ("Yes, draft it", in the MAC-002 session)
+and accepted it the same day (the last paragraph here). It was measured
+with copies of the video build MAC-002
 left at `macos/strict` 63664e2 (which holds `main` e02893d), in a scratch
 folder outside the repository, since deleted; no source, tool or workflow
 file changed, and nothing it describes is built. The runs were hidden
@@ -1942,6 +1943,16 @@ dialog of every build; and, of the four things MAC-002's row hands on,
 take the two that are macOS-only (another platform's key names; the
 green button's fullscreen) and leave the two that change shipped builds.
 The macOS plan's milestone, status row and question point at it.
+
+The owner accepted all four on 2026-12-05 ("I accept all four"), and the
+plan, the macOS plan's decisions and its status row say so. The first was
+overtaken the same day, before any task started: the laptop landed
+MAC-002's half at 14ca8a2, so `macos/strict` starts level with `main`,
+MAC-003's strict-tier work is what the branch gains after that commit,
+and it gets a laptop session of its own. The second corrects the macOS
+plan's drafting call for `osascript`; the third answers the question the
+64-bit plan left about the About dialog; the fourth leaves two findings
+that change shipped builds open with the owner.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

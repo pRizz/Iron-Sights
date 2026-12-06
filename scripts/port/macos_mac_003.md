@@ -3,9 +3,12 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** Planned on 2026-12-05 from measurements at `macos/strict`
-63664e2, which holds `main` at e02893d. **Awaiting the owner's
-acceptance:** "Decisions for the owner" at the end puts four
-recommendations, and the tasks are written for them. Nothing is built.
+63664e2, which holds `main` at e02893d, and accepted by the owner the same
+day with all four recommendations ("I accept all four"); "Decisions for
+the owner" at the end lists them, and the tasks are written for them.
+MAC-002's strict-tier half landed on `main` from the laptop that day, at
+14ca8a2, before any task here started: "Landing" below says what that
+changes. Nothing is built: execution has not been asked for.
 
 **Goal:** On Apple Silicon macOS the game does what the Linux 64-bit
 packages do around the game itself: it keeps a player's data in a folder
@@ -27,7 +30,8 @@ launcher script, finds it, makes it and copies the packaged defaults.
 macOS-only code goes in two new files beside `port/src/port_macos.c`,
 outside the strict tier, so it lands on `main` from the Mac; the
 strict-tier half is seven files under `port/fast3d/` and goes on
-`macos/strict`, on top of MAC-002's half.
+`macos/strict`, which starts level with `main` now that MAC-002's half
+has landed.
 
 **Tech Stack:** C and C++ (Apple clang 21, Xcode 27.2), SDL2 (Homebrew's
 2.32.10 until MAC-004 pins 2.30.11), AppKit called from C through
@@ -180,28 +184,32 @@ It does not reopen: the render thread (on), Retina, the hidden window for
 automated runs, merging and never rebasing the branch, MAC-001's
 sanitizer switches, or the pointer rule.
 
-## Landing: the strict branch, with MAC-002 not yet landed
+## Landing: the strict branch, after MAC-002's landing
 
-MAC-002's strict-tier half is on `macos/strict` and waits for the laptop.
-By decision 1 this milestone does not wait for it. The working tree `W`
-is `/Users/peterryszkiewicz/Repos/Iron-Sights-macos-strict`, as in
-MAC-002; the checkout at `/Users/peterryszkiewicz/Repos/Iron-Sights`
-stays on `main`.
+This plan was written while MAC-002's strict-tier half waited on
+`macos/strict` for the laptop, and decision 1 was not to wait for it. The
+laptop landed it the same day (2026-12-05): `main` and `macos/strict` are
+both at 14ca8a2, so the branch starts level with `main`, and this
+milestone's strict-tier work is everything the branch gains after that
+commit. The working tree `W` is
+`/Users/peterryszkiewicz/Repos/Iron-Sights-macos-strict`, as in MAC-002;
+the checkout at `/Users/peterryszkiewicz/Repos/Iron-Sights` stays on
+`main`.
 
 - **Work in `W`.** A task's changes are made and checked there. When its
   checks pass, its files outside the strict tier are committed on `main`
   from the checkout and pushed, `main` is merged into the branch, and its
   strict-tier files are committed on the branch and pushed. Each task
   lists its files under **Main** and **Branch**.
-- **The MAC-002 mark.** Before the first strict commit of this plan,
-  record the branch's tip in FORK-093 and in this plan's hand-over as
-  "MAC-002's last commit". The laptop can then review the branch in two
-  parts (up to the mark, and after it) and lands its tip once.
-- **`main` alone must keep working as it does today.** It still builds,
-  gates and boots the headless macOS tree (CI's `macos-arm64-tests`), so
-  code this plan puts on `main` compiles there, and anything that needs
-  AppKit sits inside `#ifdef GE_VIDEO`. A harness or workflow line that
-  needs the branch's code to pass is committed on the branch.
+- **The MAC-002 mark is 14ca8a2**, the commit the laptop landed. The
+  laptop's next session reviews `14ca8a2..macos/strict`, which is this
+  milestone's strict-tier half and nothing else.
+- **`main` alone must keep working as it does today.** Since the landing
+  it builds, gates and plays both macOS trees (CI's `macos-arm64-tests`
+  builds and gates them), so code this plan puts on `main` compiles in
+  both, and anything that needs AppKit sits inside `#ifdef GE_VIDEO`. A
+  harness or workflow line that needs the branch's code to pass is
+  committed on the branch.
 - The branch is pushed after each task, never force-pushed, never rebased
   and never merged into `main` from the Mac.
 
@@ -480,10 +488,12 @@ owner's list (Task 11).
   `scripts/port/macos_harnesses.sh` if the new Python test is not picked
   up by it, this plan, `FORK_CHANGES.md`'s entry
 
-- [ ] **Step 1: Record the MAC-002 mark**
+- [ ] **Step 1: Check the MAC-002 mark**
 
-`git -C W rev-parse macos/strict` after merging `main`: write the commit
-into "Hand-over to the laptop session" below and into FORK-093.
+The mark is 14ca8a2 (the laptop's landing). `git -C W merge-base
+macos/strict main` prints it, or a later commit of `main` once `main` has
+been merged into the branch again; `git -C W diff --name-only
+main..macos/strict` then lists only this plan's strict-tier files.
 
 - [ ] **Step 2: CI runs what needs no ROM**
 
@@ -619,7 +629,7 @@ weapon icons on macOS".
 
 ### Task 7: The file pickers
 
-Written for decision 2: AppKit's own panels.
+Written for decision 2, as accepted: AppKit's own panels.
 
 **Files:**
 - Main: `port/src/port_macos_panel.c` (new, video builds only),
@@ -736,7 +746,7 @@ not end), each ending `(FORK-092)`.
 
 ### Task 9: The About dialog names the platform
 
-Written for decision 3: every build.
+Written for decision 3, as accepted: every build.
 
 **Files:**
 - Main: `port/include/port_build_arch.h`, the harness that covers
@@ -775,8 +785,8 @@ the platform and processor type to About / Build Info (FORK-093)").
 
 ### Task 10: Settings from another platform, and the green button
 
-Written for decision 4: the two macOS-only items of the four MAC-002
-handed on.
+Written for decision 4, as accepted: the two macOS-only items of the
+four MAC-002 handed on.
 
 **Files:**
 - Main: `port/src/video.c` (`sSepKeyNames` and `videoParseBindValue`,
@@ -895,18 +905,18 @@ git commit -m "MAC-003: ready for the laptop"
 
 #### Hand-over to the laptop session (to be filled in at Task 11)
 
-MAC-002's last commit on the branch: *(Task 4, Step 1)*. One laptop
-session can land both milestones: its list is MAC-002's
-([there](macos_mac_002.md#hand-over-to-the-laptop-session-written-2026-11-28)),
-with the gallery regenerated once at the branch's tip, plus:
+MAC-002's half landed at 14ca8a2, so this session lands MAC-003's alone.
+Its list is the first four steps of MAC-002's
+([there](macos_mac_002.md#hand-over-to-the-laptop-session-written-2026-11-28)):
+fetch the branch and merge `origin/main` into it, regenerate and review
+the gallery on the branch, fast-forward `main` and push; plus:
 
 1. On Windows: About shows `Platform: Windows i686`, and nothing else in
    the dialog moved.
 2. In WSL, with a real zenity: Export a save typing a bare name that
    already exists with `.json`: asked once more, and No keeps the old
    file; a plain Export and an Import still work.
-3. No benchmark is owed for Tasks 8 and 9: neither runs in a frame. The
-   benchmark MAC-002's screenshot change owes still stands.
+3. No benchmark is owed for Tasks 8 and 9: neither runs in a frame.
 
 **Every strict-tier file this plan changes, and who compiles the
 change** (to be confirmed against the branch at the hand-over):
@@ -940,8 +950,17 @@ change** (to be confirmed against the branch at the hand-over):
 
 ## Decisions for the owner
 
-Four recommendations; the tasks are written for them. Each has the
-alternative that was not taken.
+**The owner accepted all four recommendations on 2026-12-05** ("I accept
+all four"), in the session that wrote this plan. They are kept here as
+put, each with the alternative that was not taken; the tasks are written
+for the recommendations. Decision 1 was overtaken the same day, before
+any task started: the laptop landed MAC-002's half at 14ca8a2, so there
+is no unlanded half to build on and MAC-003 gets a laptop session of its
+own ("Landing" above). Decision 2 corrects a drafting call of the macOS
+plan and returns to the owner if Task 7's first step finds its premise
+false; decision 3 changes every build's About dialog; decision 4 takes
+two items beyond the milestone's listed scope and leaves two with the
+owner.
 
 1. **Build it now, on top of MAC-002's unlanded half.** MAC-003's
    strict-tier work needs MAC-002's, which waits for a laptop session.
@@ -1022,5 +1041,5 @@ alternative that was not taken.
 - Automated runs never fetch the real font or texture packs.
 
 **Needed from you:** after the build, the list of Task 11, Step 4 (about
-20 minutes at the Mac), and the laptop session that lands
-`macos/strict`, which can now be one session for MAC-002 and MAC-003.
+20 minutes at the Mac), and a laptop session that lands MAC-003's half
+of `macos/strict`.
