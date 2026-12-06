@@ -53,6 +53,20 @@ size_t portMacBundleResources(const char *exePath, char *out, size_t size);
 size_t portMacPlayerFolder(const char *home, char *out, size_t size);
 int portMacMakeFolders(const char *path);
 
+/* The first run's defaults (MAC-003 Task 2): copies the package's files from
+ * resources into root, both ending in '/', by scripts/port/linux/AppRun's
+ * rule: gamecontrollerdb.txt and gamecontrollerdefault.txt only when missing
+ * (a player may edit them), midas_ini_help.txt and Data/shaders_base.txt
+ * when missing or when their bytes differ (the package's own, so an update's
+ * copy replaces the old one). Each is written under a temporary name and
+ * renamed. Returns how many it copied; -1 with errno ENOENT, writing
+ * nothing, when resources has none of them, and -1 with the errno of a copy
+ * that failed (the files before it stay copied). A bundle's resources hold
+ * them so: Contents/Resources/gamecontrollerdb.txt,
+ * gamecontrollerdefault.txt, midas_ini_help.txt and Data/shaders_base.txt,
+ * the layout MAC-004's packager follows. */
+int portMacSeedDefaults(const char *resources, const char *root);
+
 #ifdef GE_VIDEO
 /* The system pointer over the game's window (MAC-002). SDL hides it by
  * giving the window an invisible cursor image, and macOS 27 draws its arrow

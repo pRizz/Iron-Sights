@@ -697,19 +697,32 @@ static char sPortRootDir[1024]; /* with trailing separator; "" = cwd fallback */
 #include <unistd.h> /* readlink */
 #if defined(__APPLE__)
 #include "port_macos.h" /* MAC-002: portMacExecutablePath */
+#include <errno.h>  /* MAC-003: the default files' copy failure */
 #include <pwd.h>    /* MAC-003: getpwuid, the player's home when HOME is unset */
 #include <string.h> /* strerror */
 
-/* MAC-003: when PATH, the executable's real path, is inside an app bundle,
- * replaces it with the player's folder and returns its length; else returns 0
- * and leaves it. A bundle is signed and may sit where the player cannot
- * write, so its settings and saves live in ~/Library/Application Support. */
-static size_t portMacBundledRoot(char *path, size_t size)
+/* MAC-003: the bundle's Contents/Resources/ in out when the executable is in
+ * an app bundle, else "". */
+static void portMacFindResources(char *out, size_t size)
 {
-    char resources[1024];
+    char exe[1024];
+
+    out[0] = '\0';
+    if (portMacExecutablePath(exe, sizeof(exe)) > 0)
+    {
+        portMacBundleResources(exe, out, size);
+    }
+}
+
+/* MAC-003: for a bundled game (RESOURCES not ""), writes the player's folder
+ * to PATH and returns its length; else returns 0 and leaves PATH. A bundle is
+ * signed and may sit where the player cannot write, so its settings and saves
+ * live in ~/Library/Application Support. */
+static size_t portMacBundledRoot(const char *resources, char *path, size_t size)
+{
     const char *home = getenv("HOME");
 
-    if (portMacBundleResources(path, resources, sizeof(resources)) == 0)
+    if (resources[0] == '\0')
     {
         return 0;
     }
@@ -729,7 +742,7 @@ static void portMacMakeRoot(const char *root)
     struct stat info;
     int result;
 
-    if (stat(root, &info) == 0)
+    if (stat(root, &info) == 0 && S_ISDIR(info.st_mode))
     {
         return;
     }
@@ -743,6 +756,27 @@ static void portMacMakeRoot(const char *root)
         portConLogf("ge: root: could not make %s: %s\n", root, strerror(result));
     }
 }
+
+/* MAC-003: copies the bundle's default files into the root before anything
+ * reads them (the controller mappings, the shader list Dam's first frame
+ * needs), as the AppImage's launcher does on Linux. The icon worker has a
+ * root of its own and needs none of them. */
+static void portMacSeedRoot(const char *resources, const char *root)
+{
+    int copied;
+
+    if (getenv("GE_ICON_WORKER") != NULL)
+    {
+        return;
+    }
+    copied = portMacSeedDefaults(resources, root);
+    if (copied < 0)
+    {
+        portConLogf("ge: root: could not copy the default files from %s: %s\n", resources, strerror(errno));
+        return;
+    }
+    portConLogf("ge: root: %d default file(s) copied\n", copied);
+}
 #endif
 #endif
 
@@ -753,6 +787,7 @@ static void portInitRootDir(const char *argv0)
 #if defined(__APPLE__)
     int make_root = 0; /* MAC-003: a GE_DATA_ROOT or the player's folder */
     size_t bundled;
+    char resources[1024]; /* MAC-003: the bundle's resources, or "" */
 #endif
 #ifdef _WIN32
     /* authoritative on Windows regardless of how we were launched */
@@ -774,6 +809,9 @@ static void portInitRootDir(const char *argv0)
      * for other POSIX. */
     const char *maybe_data_root = getenv("GE_DATA_ROOT");
     ssize_t n;
+#if defined(__APPLE__)
+    portMacFindResources(resources, sizeof(resources));
+#endif
     if (maybe_data_root && maybe_data_root[0] == '/') {
         n = snprintf(sPortRootDir, sizeof(sPortRootDir), "%s/IronSights", maybe_data_root);
 #if defined(__APPLE__)
@@ -783,7 +821,7 @@ static void portInitRootDir(const char *argv0)
 #if defined(__APPLE__)
         /* macOS has no /proc: dyld names the executable (port_macos.c). */
         n = (ssize_t) portMacExecutablePath(sPortRootDir, sizeof(sPortRootDir) - 1);
-        if (n > 0 && (bundled = portMacBundledRoot(sPortRootDir, sizeof(sPortRootDir) - 1)) > 0) {
+        if (n > 0 && (bundled = portMacBundledRoot(resources, sPortRootDir, sizeof(sPortRootDir) - 1)) > 0) {
             n = (ssize_t) bundled;
             make_root = 1;
         }
@@ -791,6 +829,11 @@ static void portInitRootDir(const char *argv0)
         n = readlink("/proc/self/exe", sPortRootDir, sizeof(sPortRootDir) - 1);
 #endif
     }
+#if defined(__APPLE__)
+    if (n <= 0 || (size_t) n >= sizeof(sPortRootDir) - 1) {
+        make_root = 0; /* the argv0 fallback below is no root to make */
+    }
+#endif
     if (n > 0 && (size_t) n < sizeof(sPortRootDir) - 1) {
         sPortRootDir[n] = '\0';
     } else if (argv0 == NULL ||
@@ -814,6 +857,11 @@ static void portInitRootDir(const char *argv0)
 
     /* always-on: log where eeprom.bin/midas.ini actually live this run */
     portConLogf("ge: root: %s\n", sPortRootDir[0] != '\0' ? sPortRootDir : "(cwd)");
+#if defined(__APPLE__)
+    if (make_root && resources[0] != '\0') {
+        portMacSeedRoot(resources, sPortRootDir);
+    }
+#endif
 }
 
 const char *portRootPath(const char *name)

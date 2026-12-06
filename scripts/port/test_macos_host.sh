@@ -6,8 +6,8 @@
 # and the rule and the count that hide the system pointer over the game's
 # window (MAC-002; a video build's, so the file is compiled as one); and from
 # port/src/port_macos_data.c the bundle's resources, the player's folder and
-# the folders made for it (MAC-003 Task 1), in folders whose names have a
-# space.
+# the folders made for it (MAC-003 Task 1) and the default files copied into
+# it (MAC-003 Task 2), in folders whose names have a space.
 # The file compiles only on macOS, so elsewhere this harness says so and
 # passes. A Mac has no 32-bit half (harness_widths.sh).
 set -euo pipefail
@@ -35,5 +35,7 @@ for width in $widths; do
     "$work/a folder/link$width" "$work/host$width"
     mkdir "$work/folders $width"
     "$work/host$width" --folders "$work/folders $width"
+    mkdir "$work/defaults $width"
+    "$work/host$width" --defaults "$work/defaults $width"
     echo "test_macos_host: PASS ($width-bit)"
 done

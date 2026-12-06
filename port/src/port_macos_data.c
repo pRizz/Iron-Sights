@@ -2,14 +2,18 @@
  * settings, saves and logs. An app bundle is signed and may sit in a folder
  * the player cannot write, so its data goes in
  * ~/Library/Application Support/Iron Sights, which the game makes itself:
- * a bundle has no launcher script to make it, as the AppImage's AppRun does.
+ * a bundle has no launcher script to make it, as the AppImage's AppRun does,
+ * nor to copy the package's default files into it on the first run.
  * Plain C and libSystem only, so the headless build compiles it too.
  * scripts/port/test_macos_host.sh tests it. */
 #include "port_macos.h"
 
 #include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include <sys/syslimits.h>
 #include <sysdir.h>
 
@@ -133,4 +137,185 @@ int portMacMakeFolders(const char *path)
         }
     }
     return makeOneFolder(partial);
+}
+
+/* The files a bundle carries for a first run, kept in scripts/port/linux/
+ * AppRun's order and by its rule: the controller files are copied only when
+ * missing, as a player may edit them; the ini help and the shader list are
+ * the package's own, so an update's copy replaces the old one. */
+static const struct
+{
+    const char *name;
+    int refresh;
+} kDefaults[] = {
+    { "gamecontrollerdb.txt", 0 },
+    { "gamecontrollerdefault.txt", 0 },
+    { "midas_ini_help.txt", 1 },
+    { "Data/shaders_base.txt", 1 },
+};
+
+#define DEFAULT_COUNT (sizeof(kDefaults) / sizeof(kDefaults[0]))
+#define TEMPORARY_SUFFIX ".copying"
+
+/* 1 when the files at a and b hold the same bytes; 0 when they differ or
+ * either cannot be read. */
+static int sameBytes(const char *a, const char *b)
+{
+    FILE *fa = fopen(a, "rb");
+    FILE *fb = fa != NULL ? fopen(b, "rb") : NULL;
+    int same = fb != NULL;
+
+    while (same)
+    {
+        const int ca = getc(fa);
+
+        same = ca == getc(fb);
+        if (ca == EOF)
+        {
+            break;
+        }
+    }
+    if (fb != NULL)
+    {
+        fclose(fb);
+    }
+    if (fa != NULL)
+    {
+        fclose(fa);
+    }
+    return same;
+}
+
+/* Copies from to to through to.copying, renamed into place, so a run that
+ * stops part way leaves no half file under the real name. 0 or an errno. */
+static int copyFile(const char *from, const char *to)
+{
+    char temporary[PATH_MAX];
+    char buffer[16384];
+    ssize_t got = 0;
+    int result = 0;
+    int in;
+    int out;
+
+    if ((size_t) snprintf(temporary, sizeof(temporary), "%s" TEMPORARY_SUFFIX, to) >= sizeof(temporary))
+    {
+        return ENAMETOOLONG;
+    }
+    in = open(from, O_RDONLY);
+    if (in < 0)
+    {
+        return errno;
+    }
+    out = open(temporary, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (out < 0)
+    {
+        result = errno;
+        close(in);
+        return result;
+    }
+    while (result == 0 && (got = read(in, buffer, sizeof(buffer))) > 0)
+    {
+        const ssize_t wrote = write(out, buffer, (size_t) got);
+
+        result = wrote == got ? 0 : (wrote < 0 ? errno : EIO);
+    }
+    if (result == 0 && got < 0)
+    {
+        result = errno;
+    }
+    close(in);
+    if (close(out) != 0 && result == 0)
+    {
+        result = errno;
+    }
+    if (result == 0 && rename(temporary, to) != 0)
+    {
+        result = errno;
+    }
+    if (result != 0)
+    {
+        unlink(temporary);
+    }
+    return result;
+}
+
+static int joinPath(char *out, const char *folder, const char *name)
+{
+    return (size_t) snprintf(out, PATH_MAX, "%s%s", folder, name) < PATH_MAX;
+}
+
+static int isRegularFile(const char *path)
+{
+    struct stat info;
+
+    return stat(path, &info) == 0 && S_ISREG(info.st_mode);
+}
+
+/* Copies one default file when its rule says to: 1 when it copied, 0 when it
+ * had nothing to do, or -1 with errno set. */
+static int seedOne(const char *resources, const char *root, size_t index)
+{
+    char from[PATH_MAX];
+    char to[PATH_MAX];
+    struct stat info;
+    int result = 0;
+
+    if (!joinPath(from, resources, kDefaults[index].name) || !joinPath(to, root, kDefaults[index].name))
+    {
+        errno = ENAMETOOLONG;
+        return -1;
+    }
+    if (!isRegularFile(from) ||
+        (kDefaults[index].refresh ? sameBytes(from, to) : stat(to, &info) == 0))
+    {
+        return 0;
+    }
+    if (strchr(kDefaults[index].name, '/') != NULL)
+    {
+        /* Data/, the one folder a default file sits in below the root */
+        char folder[PATH_MAX];
+
+        memcpy(folder, to, sizeof(folder));
+        *strrchr(folder, '/') = '\0';
+        result = makeOneFolder(folder);
+    }
+    if (result == 0)
+    {
+        result = copyFile(from, to);
+    }
+    if (result != 0)
+    {
+        errno = result;
+        return -1;
+    }
+    return 1;
+}
+
+int portMacSeedDefaults(const char *resources, const char *root)
+{
+    char from[PATH_MAX];
+    size_t present = 0;
+    size_t i;
+    int copied = 0;
+
+    for (i = 0; i < DEFAULT_COUNT; i++)
+    {
+        present += joinPath(from, resources, kDefaults[i].name) && isRegularFile(from);
+    }
+    if (present == 0)
+    {
+        errno = ENOENT;
+        return -1;
+    }
+    for (i = 0; i < DEFAULT_COUNT; i++)
+    {
+        const int result = seedOne(resources, root, i);
+
+        if (result < 0)
+        {
+            return -1;
+        }
+        copied += result;
+    }
+    return copied;
 }

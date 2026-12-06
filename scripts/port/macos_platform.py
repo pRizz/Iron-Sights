@@ -15,10 +15,11 @@ built game.
 Each case starts the game hidden (lp64_play_run's video variables, which keep a macOS window off
 the screen and the process out of the Dock, and GE_NOMSGBOX=1, so no message box opens either),
 with a HOME and GE_ICON_CACHE_DIR inside its folder whose names have a space, and never touches the
-player's own folder. With the ROM a run plays 300 frames of Dam; without it the game stops at the
-no-ROM exit, status 3, after making its folder. A headless build runs the --no-rom cases the same
-way (CI, which has no ROM and no display). Run output can name the ROM's data: it stays in the work
-folder, under build/ and out of Git.
+player's own folder. With the ROM a run plays 300 frames in all: GE_STAGE_AFTER's default two
+seconds of the title, then Dam. Without it the game stops at the no-ROM exit, status 3, after
+making its folder and copying the bundle's default files. A headless build runs the --no-rom
+cases the same way (CI, which has no ROM and no display). Run output can name the ROM's data: it
+stays in the work folder, under build/ and out of Git.
 
 A later task adds a case by appending one entry to CASES.
 """
@@ -51,6 +52,9 @@ NO_ROM_TIMEOUT_SECONDS = 60
 
 ROOT_LINE = re.compile(r'^ge: root: (/.*)$', re.MULTILINE)
 MADE_LINE = re.compile(r'^ge: root: made (.*)$', re.MULTILINE)
+COPIED_LINE = re.compile(r'^ge: root: (\d+) default file\(s\) copied$', re.MULTILINE)
+LAUNCH_LINE = 'ge: GE_STAGE direct launch:'
+SHADER_HITCH = re.compile(r'^ge: hitch: .* shaders \d+ \(.*$', re.MULTILINE)
 
 
 def root_of(log: str) -> str | None:
@@ -73,8 +77,8 @@ def run_problem(status: int | None, log: str, with_rom: bool) -> str | None:
     if with_rom:
         if status != 0:
             return f'exit status {status}, expected 0'
-        if 'ge: GE_STAGE direct launch:' not in log:
-            return 'no line: ge: GE_STAGE direct launch:'
+        if LAUNCH_LINE not in log:
+            return f'no line: {LAUNCH_LINE}'
         if f'frame limit reached: frames={FRAMES}' not in log:
             return f'no line: frame limit reached: frames={FRAMES}'
         return None
@@ -99,6 +103,41 @@ def root_problems(log: str, expected_root: Path, made: int) -> list[str]:
     elif made and paths[0] != expected:
         problems.append(f'made {paths[0]!r}, expected {expected!r}')
     return problems
+
+
+def copied_count(log: str) -> int | None:
+    """How many default files a run's LOG says the game copied into its root, or None when it
+    says nothing of them."""
+    found = COPIED_LINE.findall(log)
+    return int(found[-1]) if found else None
+
+
+def shader_hitches(log: str) -> list[str]:
+    """The `ge: hitch:` lines of a run's LOG, after Dam's launch, that name shaders compiled
+    during play: what the shader list the defaults carry prevents."""
+    launched = log.find(LAUNCH_LINE)
+    return [] if launched < 0 else SHADER_HITCH.findall(log, launched)
+
+
+def base_shader_count() -> int:
+    """How many shaders the package's list carries (two hexadecimal fields a line)."""
+    return len((ROOT/'tools/shaders_base.txt').read_text(encoding='ascii').split()) // 2
+
+
+def defaults_problems(log: str, copied: int, played: bool) -> list[str]:
+    """What is wrong with LOG's default files when the game should have copied COPIED of them
+    and, for a run that PLAYED Dam, read the controller mappings and the shader list and compiled
+    no shader during Dam's play."""
+    problems = []
+    count = copied_count(log)
+    if count != copied:
+        problems.append(f'{count} default file(s) copied, expected {copied}')
+    if not played:
+        return problems
+    shaders = f'ge: shaders: {base_shader_count()} from shaders_base.txt'
+    problems += [f'no line: {line}' for line in ('mappings from gamecontrollerdb.txt', shaders)
+                 if line not in log]
+    return problems + [f'Dam compiled shaders during play: {line}' for line in shader_hitches(log)]
 
 
 def make_bundle(executable: Path, folder: Path) -> Path:
@@ -216,6 +255,26 @@ def case_bare_executable(context: Context) -> list[str]:
     return problems
 
 
+def case_first_run_defaults(context: Context) -> list[str]:
+    """(d) The stand-in bundle's first run copies the four default files into the player's folder,
+    with the package's bytes, and with the ROM reads the controller mappings and the shader list
+    before Dam compiles a shader during play; its second run copies none."""
+    program = make_bundle(context.executable, context.folder)
+    home = context.folder/'home d'
+    home.mkdir()
+    root = home/PLAYER_FOLDER
+    resources = program.parents[1]/'Resources'
+    played = context.maybe_rom is not None
+    first = context.run(program, home)
+    problems = context.checked(first) + defaults_problems(first.log, 4, played)
+    problems += [f'{name} in the root is not the package\'s' for _, name in DEFAULT_FILES
+                 if not (root/name).is_file() or (root/name).read_bytes() != (resources/name).read_bytes()]
+    second = context.run(program, home)
+    problems += [f'second run: {problem}'
+                 for problem in context.checked(second) + defaults_problems(second.log, 0, played=False)]
+    return problems
+
+
 @dataclass(frozen=True)
 class Case:
     """A check: its NAME (a letter), what it shows, its function, and whether it runs, as far as
@@ -229,7 +288,8 @@ class Case:
 CASES = (
     Case('a', 'the player\'s folder', case_player_folder, without_rom=True),
     Case('b', 'GE_DATA_ROOT not yet made', case_data_root, without_rom=True),
-    Case('c', 'the bare executable', case_bare_executable, without_rom=False),
+    Case('c', 'the bare executable', case_bare_executable, without_rom=True),
+    Case('d', 'the first run\'s defaults', case_first_run_defaults, without_rom=True),
 )
 
 

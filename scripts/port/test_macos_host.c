@@ -3,10 +3,12 @@
  * (MAC-002 Task 2), and when the system pointer is hidden (MAC-002, the
  * owner's session); and from port/src/port_macos_data.c the bundle's
  * resources, the player's folder and the folders made for it (MAC-003 Task
- * 1). No game header: the functions use only the system's. Each
- * test prints its name and aborts on a failed check. Run with one argument, a
- * path, it checks only that the executable's path is that file's real path:
- * the harness runs it so through a symlink. */
+ * 1), and the default files copied into it (MAC-003 Task 2). No game
+ * header: the functions use only the system's. Each test prints its name
+ * and aborts on a failed check. Run with one argument, a path, it checks
+ * only that the executable's path is that file's real path: the harness
+ * runs it so through a symlink. */
+#include <dirent.h>
 #include <errno.h>
 #include <signal.h>
 #include <stdint.h>
@@ -386,6 +388,161 @@ static void noFolderUnderARegularFile(const char *work)
     CHECK(portMacMakeFolders(file) == ENOTDIR);
 }
 
+/* The four files a bundle carries; the tests write each holding its own name. */
+static const char *const kDefaultNames[] = { "gamecontrollerdb.txt", "gamecontrollerdefault.txt",
+                                             "midas_ini_help.txt", "Data/shaders_base.txt" };
+
+static void writeText(const char *folder, const char *name, const char *text)
+{
+    char path[PATH_MAX];
+    char parent[PATH_MAX];
+    FILE *f;
+
+    snprintf(path, sizeof(path), "%s%s", folder, name);
+    snprintf(parent, sizeof(parent), "%s", path);
+    *strrchr(parent, '/') = '\0';
+    CHECK(portMacMakeFolders(parent) == 0);
+    f = fopen(path, "wb");
+    CHECK(f != NULL);
+    CHECK(fputs(text, f) >= 0);
+    CHECK(fclose(f) == 0);
+}
+
+static int holdsText(const char *folder, const char *name, const char *text)
+{
+    char path[PATH_MAX];
+    char read[256];
+    size_t length;
+    FILE *f;
+
+    snprintf(path, sizeof(path), "%s%s", folder, name);
+    f = fopen(path, "rb");
+    if (f == NULL)
+    {
+        return 0;
+    }
+    length = fread(read, 1, sizeof(read) - 1, f);
+    fclose(f);
+    read[length] = '\0';
+    return strcmp(read, text) == 0;
+}
+
+static int countEntries(const char *folder)
+{
+    DIR *dir = opendir(folder);
+    const struct dirent *entry;
+    int count = 0;
+
+    if (dir == NULL)
+    {
+        return -1;
+    }
+    while ((entry = readdir(dir)) != NULL)
+    {
+        count += entry->d_name[0] != '.';
+    }
+    closedir(dir);
+    return count;
+}
+
+/* Makes WORK/NAME/resources/ with the four files and an empty WORK/NAME/root/. */
+static void makeSeedFolders(const char *work, const char *name, char *resources, char *root)
+{
+    size_t i;
+
+    snprintf(resources, PATH_MAX, "%s/%s/resources/", work, name);
+    snprintf(root, PATH_MAX, "%s/%s/root/", work, name);
+    for (i = 0; i < sizeof(kDefaultNames) / sizeof(kDefaultNames[0]); i++)
+    {
+        writeText(resources, kDefaultNames[i], kDefaultNames[i]);
+    }
+    CHECK(portMacMakeFolders(root) == 0);
+}
+
+static void anEmptyRootGetsTheFourFiles(const char *work)
+{
+    char resources[PATH_MAX];
+    char root[PATH_MAX];
+    char data[PATH_MAX];
+    size_t i;
+
+    puts("an empty root gets the four files");
+    /* Arrange */
+    makeSeedFolders(work, "seed empty", resources, root);
+    /* Act */
+    CHECK(portMacSeedDefaults(resources, root) == 4);
+    /* Assert: each file, and nothing left under a temporary name */
+    for (i = 0; i < sizeof(kDefaultNames) / sizeof(kDefaultNames[0]); i++)
+    {
+        CHECK(holdsText(root, kDefaultNames[i], kDefaultNames[i]));
+    }
+    snprintf(data, sizeof(data), "%sData", root);
+    CHECK(countEntries(root) == 4);
+    CHECK(countEntries(data) == 1);
+}
+
+static void aSecondCallCopiesNone(const char *work)
+{
+    char resources[PATH_MAX];
+    char root[PATH_MAX];
+
+    puts("a second call copies none");
+    /* Arrange */
+    makeSeedFolders(work, "seed twice", resources, root);
+    CHECK(portMacSeedDefaults(resources, root) == 4);
+    /* Act and assert */
+    CHECK(portMacSeedDefaults(resources, root) == 0);
+}
+
+static void anEditedControllerFileIsKept(const char *work)
+{
+    char resources[PATH_MAX];
+    char root[PATH_MAX];
+
+    puts("an edited controller file is kept");
+    /* Arrange */
+    makeSeedFolders(work, "seed edited", resources, root);
+    CHECK(portMacSeedDefaults(resources, root) == 4);
+    writeText(root, "gamecontrollerdb.txt", "the player's own mapping");
+    /* Act */
+    CHECK(portMacSeedDefaults(resources, root) == 0);
+    /* Assert */
+    CHECK(holdsText(root, "gamecontrollerdb.txt", "the player's own mapping"));
+}
+
+static void aChangedShaderListReplacesTheRoots(const char *work)
+{
+    char resources[PATH_MAX];
+    char root[PATH_MAX];
+
+    puts("a changed shader list replaces the root's");
+    /* Arrange: an update brings another list */
+    makeSeedFolders(work, "seed update", resources, root);
+    CHECK(portMacSeedDefaults(resources, root) == 4);
+    writeText(resources, "Data/shaders_base.txt", "the update's list");
+    /* Act */
+    CHECK(portMacSeedDefaults(resources, root) == 1);
+    /* Assert */
+    CHECK(holdsText(root, "Data/shaders_base.txt", "the update's list"));
+}
+
+static void resourcesWithoutTheFilesWriteNothing(const char *work)
+{
+    char resources[PATH_MAX];
+    char root[PATH_MAX];
+
+    puts("resources without the files write nothing");
+    /* Arrange */
+    snprintf(resources, sizeof(resources), "%s/seed none/resources/", work);
+    snprintf(root, sizeof(root), "%s/seed none/root/", work);
+    CHECK(portMacMakeFolders(resources) == 0);
+    CHECK(portMacMakeFolders(root) == 0);
+    /* Act */
+    CHECK(portMacSeedDefaults(resources, root) == -1);
+    /* Assert */
+    CHECK(countEntries(root) == 0);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2)
@@ -398,6 +555,15 @@ int main(int argc, char **argv)
         missingFoldersAreMade(argv[2]);
         foldersThatExistAreFine(argv[2]);
         noFolderUnderARegularFile(argv[2]);
+        return 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "--defaults") == 0)
+    {
+        anEmptyRootGetsTheFourFiles(argv[2]);
+        aSecondCallCopiesNone(argv[2]);
+        anEditedControllerFileIsKept(argv[2]);
+        aChangedShaderListReplacesTheRoots(argv[2]);
+        resourcesWithoutTheFilesWriteNothing(argv[2]);
         return 0;
     }
     executablePathNamesThisFile(argv[0]);

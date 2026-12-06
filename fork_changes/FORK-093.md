@@ -2014,9 +2014,10 @@ What ran is on the owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang
   video variables and `GE_NOMSGBOX=1`), with `HOME` and
   `GE_ICON_CACHE_DIR` folders whose names have a space, one with
   non-ASCII letters (`home é テスト`). With the ROM a run plays 300 frames
-  of Dam, launched after `GE_STAGE_AFTER`'s default two seconds of the
-  title: a launch at once skips the title's save check, and no
-  `Data/Saves` is written in 300 frames. (a) the bundle under that home:
+  in all: `GE_STAGE_AFTER`'s default two seconds of the title, then Dam
+  (corrected in Task 2; this said 300 frames of Dam): a launch at once
+  skips the title's save check, and no `Data/Saves` is written in 300
+  frames. (a) the bundle under that home:
   the root is the player's folder, made once, with `midas.ini` and
   `Data/Saves` after the run, and a second run makes nothing; (b) the
   bundle with `GE_DATA_ROOT` naming a folder two levels from existing:
@@ -2046,6 +2047,71 @@ What ran is on the owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang
   weak references, 0 strong`, `426 files compiled, 0 failed` and `OK: 33
   narrowings in 19 files, all allowed`; the headless tree built;
   `test_harness_widths.sh`, `PASS`.
+
+- **Task 2, the first run's defaults.** *On `main`:* a bundled game copies
+  the package's default files from `Contents/Resources/` into its root on
+  every start, by the AppImage `AppRun`'s rule, kept the same on purpose:
+  `gamecontrollerdb.txt` and `gamecontrollerdefault.txt` only when
+  missing (a player may edit them), `midas_ini_help.txt` and
+  `Data/shaders_base.txt` when missing or when their bytes differ (the
+  package's own, so an update's copy replaces the old one). Without them
+  a bundle's first run read no controller mappings and had no shader
+  list: in the plan's measurement Dam's first frame compiled 18 programs
+  during play (`ge: hitch: 99.1 ms frame ... shaders 18 (20.6 ms)`); this
+  task's own run without the copy, on the same Mac, logged `ge: hitch:
+  134.5 ms frame ... shaders 32 (32.8 ms)`, and with it Dam's first frame
+  was `99.2 ms` and named no shaders (rooms, models, textures and uploads
+  are that frame's other costs, unchanged). `portMacSeedDefaults`
+  ([`port/src/port_macos_data.c`](../port/src/port_macos_data.c),
+  declared in `port/include/port_macos.h`) writes each copy under a
+  `.copying` name and renames it, returns how many it copied, and -1
+  (`ENOENT`, writing nothing) when the resources hold none of the four,
+  or -1 with the `errno` of a copy that failed. `portInitRootDir`
+  (`port/src/main.c`, `__APPLE__` only) calls it, through
+  `portMacSeedRoot`, right after the `ge: root:` line and so before
+  anything reads the root (the controller database in `input_pc.c`, the
+  shader list in `gfx_pc.cpp`'s prewarm, both before the first frame),
+  when the executable is in a bundle, the root is the player's folder or
+  a `GE_DATA_ROOT`, and `GE_ICON_WORKER` is unset (the worker has a root
+  of its own); it logs `ge: root: N default file(s) copied` or `ge: root:
+  could not copy the default files from <resources>: <reason>`, and the
+  game goes on. The bundle's layout, which MAC-004's packager follows:
+  `Contents/Resources/gamecontrollerdb.txt`, `gamecontrollerdefault.txt`,
+  `midas_ini_help.txt` and `Data/shaders_base.txt`. Three fixes from Task
+  1's review: `portMacMakeRoot` returns early only for a directory, so a
+  root that is a regular file is reported by the existing `could not
+  make` line (the root always ends in `/`, so `stat` already failed with
+  `ENOTDIR` there: the run logged `could not make .../a file/: Not a
+  directory` before and after; the check no longer leans on that); a
+  `GE_DATA_ROOT` too long for the buffer, which falls back to `argv0`,
+  no longer makes or seeds that fallback (before, a bare `argv0` logged
+  `ge: root: could not make : No such file or directory`; now only `ge:
+  root: (cwd)`); and the platform tool's (c) runs under `--no-rom` too.
+  [`scripts/port/macos_platform.py`](../scripts/port/macos_platform.py)
+  gained (d): the stand-in bundle's first run logs `ge: root: 4 default
+  file(s) copied` and leaves the four files in the player's folder with
+  the package's bytes; with the ROM it also logs `mappings from
+  gamecontrollerdb.txt` and `ge: shaders: N from shaders_base.txt` (N the
+  list's own count, 89 today), and no `ge: hitch:` line after `GE_STAGE
+  direct launch:` names shaders; its second run logs `0 default file(s)
+  copied`. Without the ROM (d) checks the counts and the files.
+  `test_macos_host.c` and `.sh` gained, in a folder whose name has a
+  space: an empty root gets four files and no temporary name is left; a
+  second call copies none; an edited `gamecontrollerdb.txt` is kept; a
+  changed `Data/shaders_base.txt` in the resources replaces the root's;
+  resources without the files give -1 and write nothing. *On
+  `macos/strict`:* nothing. *Ran, in the worktree:* `test_macos_host.sh`
+  failed first (`call to undeclared function 'portMacSeedDefaults'`),
+  then `test_macos_host: PASS (64-bit)`; `test_macos_platform.py` failed
+  first (`FAILED (errors=10)`), then `OK` (32 tests); `macos_platform.py
+  check build/mac/video/IronSights --rom ... --work build/mac/platform`
+  failed first on (d) (`None default file(s) copied, expected 4`, no
+  mappings or shader-list line, and Dam's shader hitch above), then
+  `macos_platform: OK (4 checks)`, with no `ge: late load:` line in any
+  run; `check --no-rom` with the video and with the headless executable,
+  `macos_platform: OK (4 checks)` each; the video tree built, `OK: 702
+  weak references, 0 strong`, `426 files compiled, 0 failed` and `OK: 33
+  narrowings in 19 files, all allowed`; the headless tree built.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
