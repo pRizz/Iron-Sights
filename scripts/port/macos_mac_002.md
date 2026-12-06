@@ -1047,7 +1047,11 @@ git commit -m "MAC-002: ready for the laptop"
 arrow drawn over the game in the menus and in play. It was MAC-002's and
 was fixed test-first the same day (FORK-093, "After the owner's
 session"): macOS 27 does not honour SDL's way of hiding the pointer, so
-the game also sets the window server's hide count. The session wrote no
+the game also sets the window server's hide count. The owner then saw it
+once more, briefly, while moving the mouse in a mission's opening camera:
+the strip above the fullscreen picture, where the first form of the fix
+still showed it. Asked, the owner chose to hide it all over the screen in
+fullscreen. The session wrote no
 log, so its pool peaks were not read, and the list's lines were not
 reported one by one. Step 3 is the owner's and stays open: the list
 below was the session's, and the question follows it. Step 4's hand-over

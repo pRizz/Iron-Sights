@@ -846,21 +846,53 @@ static void inputMacReadWindowSizes(void)
 
 /* MAC-002: macOS 27 draws its arrow over the window whatever SDL_ShowCursor
  * says, once the mouse moves (port_macos.h), so each poll also sets the
- * window server's hide count from the same facts. SDL's mouse focus says
- * the pointer is within the window's picture; the window server says
- * whether the window is the top one there (not the Dock, not another
- * app's). That is a round trip, 28 us measured, so it is asked only when
- * its answer decides: in the menus, never while the mouse is captured. A
+ * window server's hide count from the same facts. A fullscreen game hides
+ * the pointer all over the screen it fills; SDL's flag knows its own two
+ * fullscreens and AppKit the green button's. In a window, SDL's mouse focus
+ * says the pointer is within the picture and the window server says whether
+ * the window is the top one there (not the Dock, not another app's). That
+ * is a round trip, 28 us measured, so it is asked only when its answer
+ * decides: in a window, in the menus, never while the mouse is captured. A
  * system dialog (About, a save import, a fatal error) stops the polls with
  * the pointer hidden, and the window's loss of the keys is the one sign of
- * it: the watch gives the pointer back there and then. Both run on the main
- * thread. */
+ * it: the watch gives the pointer back there and then. All of it runs on
+ * the main thread. */
 static int inputMacPointerWatch(void *user, SDL_Event *event)
 {
     (void) user;
     if (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_FOCUS_LOST)
     {
         portMacPointerSetHidden(0);
+    }
+    return 1;
+}
+
+/* 0 when the pointer is on a display other than the window's: a second
+ * display stays the player's to point at. Asked as "is it within another
+ * display" and not "is it within ours", because at a screen's last row and
+ * column the system's position can round to one past its bounds, and a
+ * Mac with one display has nowhere else for the pointer to be. */
+static int inputMacPointerOnWindowDisplay(SDL_Window *window)
+{
+    int own = SDL_GetWindowDisplayIndex(window);
+    int count = SDL_GetNumVideoDisplays();
+    int x = 0, y = 0;
+    int i;
+
+    if (count < 2)
+    {
+        return 1;
+    }
+    SDL_GetGlobalMouseState(&x, &y);
+    for (i = 0; i < count; i++)
+    {
+        SDL_Rect bounds;
+
+        if (i != own && SDL_GetDisplayBounds(i, &bounds) == 0 && x >= bounds.x && x < bounds.x + bounds.w
+            && y >= bounds.y && y < bounds.y + bounds.h)
+        {
+            return 0;
+        }
     }
     return 1;
 }
@@ -872,21 +904,30 @@ static void inputMacPointerUpdate(int mouseOn, int captured)
     SDL_Window *window = gfx_sdl_get_window();
     Uint32 flags = (window != NULL) ? SDL_GetWindowFlags(window) : 0;
     int focused = (flags & SDL_WINDOW_INPUT_FOCUS) != 0;
-    int over = 0;
+    int fills = 0, over = 0;
 
     if (!s_Watching)
     {
         s_Watching = 1;
         SDL_AddEventWatch(inputMacPointerWatch, NULL);
     }
-    if (mouseOn && focused && !captured && (flags & SDL_WINDOW_MOUSE_FOCUS) != 0)
+    if (mouseOn && focused && !captured)
     {
         SDL_SysWMinfo info;
+        void *nsWindow;
 
         SDL_VERSION(&info.version);
-        over = SDL_GetWindowWMInfo(window, &info) && portMacPointerOverWindow(info.info.cocoa.window);
+        nsWindow = SDL_GetWindowWMInfo(window, &info) ? (void *) info.info.cocoa.window : NULL;
+        if ((flags & SDL_WINDOW_FULLSCREEN) != 0 || portMacWindowIsFullScreen(nsWindow))
+        {
+            fills = inputMacPointerOnWindowDisplay(window);
+        }
+        else if ((flags & SDL_WINDOW_MOUSE_FOCUS) != 0)
+        {
+            over = portMacPointerOverWindow(nsWindow);
+        }
     }
-    portMacPointerSetHidden(portMacPointerShouldHide(mouseOn, focused, captured, over));
+    portMacPointerSetHidden(portMacPointerShouldHide(mouseOn, focused, captured, fills, over));
 }
 #endif
 static int s_MouseMoved;

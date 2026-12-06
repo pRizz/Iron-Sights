@@ -193,33 +193,49 @@ static void thePointerHidesOverTheFocusedWindow(void)
     puts("the pointer hides over the focused window");
     /* Act and assert: free over the window (menus), then captured (play),
      * when SDL's own place for the frozen pointer does not matter. */
-    CHECK(portMacPointerShouldHide(1, 1, 0, 1) == 1);
-    CHECK(portMacPointerShouldHide(1, 1, 1, 1) == 1);
-    CHECK(portMacPointerShouldHide(1, 1, 1, 0) == 1);
+    CHECK(portMacPointerShouldHide(1, 1, 0, 0, 1) == 1);
+    CHECK(portMacPointerShouldHide(1, 1, 1, 0, 1) == 1);
+    CHECK(portMacPointerShouldHide(1, 1, 1, 0, 0) == 1);
+}
+
+static void thePointerHidesAllOverAFullScreenGame(void)
+{
+    puts("the pointer hides all over a fullscreen game");
+    /* Act and assert: on the game's screen but off its picture, which is
+     * the strip beside the camera housing where the menu bar comes down. */
+    CHECK(portMacPointerShouldHide(1, 1, 0, 1, 0) == 1);
 }
 
 static void thePointerShowsOffTheWindow(void)
 {
     puts("the pointer shows off the window");
     /* Act and assert: the title bar, the menu bar, the Dock, another screen. */
-    CHECK(portMacPointerShouldHide(1, 1, 0, 0) == 0);
+    CHECK(portMacPointerShouldHide(1, 1, 0, 0, 0) == 0);
 }
 
 static void thePointerShowsForAnotherApp(void)
 {
     puts("the pointer shows for another app");
     /* Act and assert: the window is not the one taking keys, though the
-     * pointer crosses it and the game still holds its capture flag. */
-    CHECK(portMacPointerShouldHide(1, 0, 0, 1) == 0);
-    CHECK(portMacPointerShouldHide(1, 0, 1, 1) == 0);
+     * pointer crosses it, it fills the screen and the game still holds its
+     * capture flag. */
+    CHECK(portMacPointerShouldHide(1, 0, 0, 0, 1) == 0);
+    CHECK(portMacPointerShouldHide(1, 0, 1, 1, 1) == 0);
 }
 
 static void thePointerShowsWithTheMouseOff(void)
 {
     puts("the pointer shows with the mouse off");
     /* Act and assert */
-    CHECK(portMacPointerShouldHide(0, 1, 0, 1) == 0);
-    CHECK(portMacPointerShouldHide(0, 1, 1, 1) == 0);
+    CHECK(portMacPointerShouldHide(0, 1, 0, 0, 1) == 0);
+    CHECK(portMacPointerShouldHide(0, 1, 1, 1, 1) == 0);
+}
+
+static void noWindowIsNotFullScreen(void)
+{
+    puts("no window is not fullscreen");
+    /* Act and assert */
+    CHECK(portMacWindowIsFullScreen(NULL) == 0);
 }
 
 static void noWindowIsUnderThePointer(void)
@@ -256,10 +272,12 @@ int main(int argc, char **argv)
     sleepReturnsAtOnceForAPastTime();
     anInterruptedSleepSaysEintr();
     thePointerHidesOverTheFocusedWindow();
+    thePointerHidesAllOverAFullScreenGame();
     thePointerShowsOffTheWindow();
     thePointerShowsForAnotherApp();
     thePointerShowsWithTheMouseOff();
     noWindowIsUnderThePointer();
+    noWindowIsNotFullScreen();
     hidingThePointerIsCountedOnce();
     return 0;
 }
