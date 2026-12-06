@@ -24,6 +24,6 @@ extern const struct PortDownloadPage portEnhancedFontsPage;  /* port_enhanced_fo
 extern const struct PortDownloadPage portHdTexturesPage;     /* port_hd_download.c */
 extern const struct PortDownloadPage portCustomTexturesPage; /* port_hd_download.c */
 extern const struct PortDownloadPage portUpdatesPage;        /* port_update_ui.c (FORK-095) */
-extern const struct PortDownloadPage portWhatsNewPage;       /* port_whats_new.c (FORK-117): text only */
+extern const struct PortDownloadPage portWhatsNewPage;       /* port_whats_new.c (FORK-117): text and one button */
 
 #endif

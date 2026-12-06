@@ -1,10 +1,19 @@
-/* What's New (FORK-117): the notice on the file-select screen. The list, the
- * record of shown lines and the page's text are port_whats_new.c's; front.c
- * draws the page as an Options sheet and port_watchpages.c as a watch page. */
+/* What's New (FORK-117): the notice on the file-select screen, and the
+ * opener behind the page's Full List on GitHub button. The list, the record
+ * of shown lines and the page's text are port_whats_new.c's; front.c draws
+ * the page as an Options sheet and port_watchpages.c as a watch page. */
+#if defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#elif defined(GE_VIDEO)
+#include <SDL.h>
+#endif
+#include <stdio.h>
 #include <ultra64.h>
 #include <bondconstants.h>
 #include "game/textrelated.h"
 #include "game/front.h"
+#include "port_about.h"
+#include "port_buildinfo.h"
 #include "port_whats_new.h"
 
 extern s16 viGetX(void);
@@ -68,4 +77,38 @@ Gfx *portWhatsNewNoticeDraw(Gfx *gdl)
 s32 portWhatsNewNoticeHit(f32 x, f32 y)
 {
     return sRight > sLeft && sLeft <= x && x <= sRight && sUp <= y && y <= sDown;
+}
+
+/* FULL LIST ON GITHUB. A browser lets a page open a tab only on the player's
+ * own press, and the game acts on a press a frame later, so the page does the
+ * opening and says whether the tab came (web/src/open-link.ts). */
+#if defined(__EMSCRIPTEN__)
+EM_JS(int, pageOpenLink, (const char *url), {
+    return typeof Module['onOpenLink'] === 'function' ? (Module['onOpenLink'](UTF8ToString(url)) | 0) : 0;
+});
+#endif
+
+int portWhatsNewShowFullList(void)
+{
+    char url[160];
+
+    if (!portWhatsNewFullListUrl(PORT_BUILD_DOWNLOADS_URL, url, (int) sizeof(url)) || !portAboutUrlAllowed(url)) {
+        return PORT_WHATS_NEW_SHOWN_FAILED;
+    }
+#if defined(__EMSCRIPTEN__)
+    {
+        const int shown = pageOpenLink(url);
+
+        return (shown == PORT_WHATS_NEW_SHOWN_OPENED || shown == PORT_WHATS_NEW_SHOWN_LINK)
+             ? shown : PORT_WHATS_NEW_SHOWN_FAILED;
+    }
+#elif defined(GE_VIDEO)
+    if (SDL_OpenURL(url) != 0) {
+        fprintf(stderr, "ge: whats new: cannot open %s: %s\n", url, SDL_GetError());
+        return PORT_WHATS_NEW_SHOWN_FAILED;
+    }
+    return PORT_WHATS_NEW_SHOWN_OPENED;
+#else
+    return PORT_WHATS_NEW_SHOWN_FAILED;   /* a build with no window has no browser to ask */
+#endif
 }

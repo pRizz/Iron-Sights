@@ -15,7 +15,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 - Added Visual Dead Bodies Kept and Dead Bodies Shootable: dead guards stay where they fall, 100 by default (none in the browser), and can take shots. ([FORK-114](fork_changes/FORK-114.md))
 - Added best times for each Relentless level: the difficulty page, the debrief and the Mission Timer show the records of the level Reinforcements is set to. ([FORK-115](fork_changes/FORK-115.md))
-- Added What's New: after an update the file-select screen shows a What's New notice with a blue dot, and Iron Sights > System > What's New lists every change, the ones since your last build first. ([FORK-117](fork_changes/FORK-117.md))
+- Added What's New: after an update the file-select screen shows a What's New notice with a blue dot, and Iron Sights > System > What's New lists the changes, those since your last build first, with a Full List on GitHub button. ([FORK-117](fork_changes/FORK-117.md))
 - Added Random Blood, from upstream Project Midas, on the Port Options page: with the Paintball cheat on, each blood stain on a character takes a random colour. ([FORK-118](fork_changes/FORK-118.md))
 - Added tougher bosses to Relentless 2x, 5x and 10x: Jaws, Xenia, Baron Samedi and Trevelyan get that many times their health and armour. ([FORK-119](fork_changes/FORK-119.md))
 - Added Health and Armor to the debrief and to record cards: what Bond finished the mission with, as percents of a full bar. ([FORK-098](fork_changes/FORK-098.md))

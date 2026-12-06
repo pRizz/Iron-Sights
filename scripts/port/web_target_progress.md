@@ -1948,6 +1948,19 @@ change the accepted feature behavior.
 
 ## WEB-011 | 2026-10-25 | Touch controls
 
+**A link the game asks for, 2026-12-05:** What's New's Full List on GitHub
+(FORK-117) is the first thing in the game that opens a web page. The game
+calls `Module.onOpenLink` (`port/src/port_whats_new_ui.c`); the page opens
+the tab itself and, when the browser refuses, shows a link in `.link-notice`
+for 30 seconds (`open-link.ts`, `engine.ts`, `player.tsx`). The notice sits
+above the touch controls' surface (z-index 9 over 8), which would otherwise
+take its taps for the game. Verification: 300 unit tests and TypeScript
+pass; the real-ROM `whats-new-link-audit.mjs` passes in headless Edge with a
+mouse (a click opens the tab; a refused tab leaves a working link). Not
+run: the touch layout, a tap or a gamepad, and WebKit, whose rule for a tab
+opened a frame after a tap is the one the owner's tablet follows. Next
+action: try the button on the tablet from a LAN preview.
+
 **Frame pacing and slow-picture notice, 2026-12-05:** The owner reported slow
 play in Chrome on an iPad in landscape while the frame counter read about 50.
 Measured on the device: with Tone Mapping and Baked Lighting on, the

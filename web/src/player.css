@@ -77,6 +77,44 @@
     line-height: 1.4;
     pointer-events: none;
 }
+/* A link the browser would not open for the game (open-link.ts). It takes
+ * presses, so it sits above the touch controls' surface (z-index 8), which
+ * would otherwise take them for the game. */
+.link-notice {
+    position: absolute;
+    z-index: 9;
+    top: max(12px, env(safe-area-inset-top));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(420px, calc(100% - 24px));
+    margin: 0;
+    padding: 6px 6px 6px 12px;
+    color: #f3e6c3;
+    background: #222015eb;
+    border: 1px solid #a28b58;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.4;
+}
+.link-notice a {
+    padding: 8px 4px;
+    color: #ffd98a;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.link-notice button {
+    min-width: 36px;
+    min-height: 36px;
+    color: inherit;
+    background: none;
+    border: 0;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
 .mouse-capture-hint {
     position: absolute;
     z-index: 4;

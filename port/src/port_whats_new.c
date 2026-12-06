@@ -40,6 +40,7 @@ static const struct Entry sEntries[] = {
 
 static unsigned char sNew[sizeof(sEntries) / sizeof(sEntries[0])];   /* this run's new lines */
 static int sLoaded, sLineCount, sNewCount, sUnread, sAfterUpdate, sForced;
+static int sShown;   /* PORT_WHATS_NEW_SHOWN_*: what the page's button came to */
 
 static unsigned long hashOf(const char *text)
 {
@@ -193,6 +194,7 @@ int portWhatsNewNewCount(void)
 void portWhatsNewOpened(void)
 {
     load();
+    sShown = PORT_WHATS_NEW_SHOWN_NOT;   /* the button says what it does again */
     if (sUnread) {
         sUnread = 0;
         save();
@@ -209,6 +211,7 @@ void portWhatsNewAfterUpdate(void)
 struct Page {
     int width, count;
     int screen;   /* rows shown at once: a date is never left alone at a screen's foot */
+    int tail;     /* rows kept for the end: the closing line and, on the sheet, its button */
     char text[PORT_WHATS_NEW_MAX_LINES][TEXT_MAX];
 };
 static struct Page sPages[2];
@@ -271,7 +274,7 @@ static int padFor(const struct Page *page, int rows)
 
 /* Pushes heading, then the new lines (isNew 1) or the others under their
  * dates. A line stays on one screen with the date and heading above it. 0 once
- * a line does not fit above the last row, which is kept for the closing line. */
+ * a line does not fit above the page's tail, which is kept for the closing line. */
 static int pushSection(struct Page *page, int isNew, const char *heading)
 {
     const char *date = NULL;
@@ -291,7 +294,7 @@ static int pushSection(struct Page *page, int isNew, const char *heading)
         /* a blank row sets a later heading apart, unless it starts a screen */
         gap = heading != NULL && page->count % page->screen != 0 && padFor(page, rows + 1) == 0;
         pad = padFor(page, rows + gap);
-        if (page->count + pad + gap + rows > PORT_WHATS_NEW_MAX_LINES - 1) {
+        if (page->count + pad + gap + rows > PORT_WHATS_NEW_MAX_LINES - page->tail) {
             return 0;
         }
         for (pad += gap; pad > 0; pad--) {
@@ -313,7 +316,7 @@ static int pushSection(struct Page *page, int isNew, const char *heading)
 static const struct Page *pageFor(int width)
 {
     struct Page *page = &sPages[width == PORT_WHATS_NEW_WATCH_WIDTH];
-    int whole;
+    int whole, pad;
 
     if (page->width == width) {
         return page;
@@ -321,6 +324,10 @@ static const struct Page *pageFor(int width)
     load();
     page->width = width > TEXT_MAX - 2 ? TEXT_MAX - 2 : width;
     page->screen = width == PORT_WHATS_NEW_WATCH_WIDTH ? PORT_WHATS_NEW_WATCH_ROWS : PORT_WHATS_NEW_SHEET_ROWS;
+    /* The watch's buttons are rows of their own under every screen. The
+     * sheet's button follows the closing line and a blank row (front.c), so
+     * those three stay on one screen. */
+    page->tail = width == PORT_WHATS_NEW_WATCH_WIDTH ? 1 : PORT_WHATS_NEW_SHEET_TAIL;
     page->count = 0;
     if (sNewCount == 0) {
         whole = pushSection(page, 0, NULL);
@@ -328,7 +335,12 @@ static const struct Page *pageFor(int width)
         whole = pushSection(page, 1, "New since your last build:")
              && pushSection(page, 0, "Earlier:");
     }
-    push(page, whole ? "That is every change so far." : "More: WHATS_NEW.md on GitHub");
+    /* The pad cannot pass the page's end: the sections stopped a tail short
+     * of it, and the sheet's page is a whole number of screens. */
+    for (pad = padFor(page, page->tail); pad > 0; pad--) {
+        push(page, "");
+    }
+    push(page, whole ? "That is every change so far." : "The full list has the rest.");
     page->width = width;
     return page;
 }
@@ -346,14 +358,58 @@ static const char *sheetLine(int i)
     return portWhatsNewPageLine(PORT_WHATS_NEW_SHEET_WIDTH, i);
 }
 
-static const char *noAction(int action)
+/* FULL LIST ON GITHUB: the one button, in both menus. */
+#define GITHUB "https://github.com/"
+#define RELEASES "/releases"
+#define FULL_LIST "/blob/HEAD/WHATS_NEW.md"   /* HEAD: whatever the default branch is called */
+
+int portWhatsNewFullListUrl(const char *releases_url, char *out, int size)
 {
-    (void) action;
-    return NULL;
+    const int length = releases_url != NULL ? (int) strlen(releases_url) : 0;
+    const int repo = length - (int) (sizeof(RELEASES) - 1);   /* GITHUB "OWNER/REPO" */
+    int i, slashes = 0;
+
+    if (size > 0) {
+        out[0] = '\0';
+    }
+    /* longer than GITHUB by now, so the comparison stays inside it */
+    if (repo <= (int) (sizeof(GITHUB) - 1) || memcmp(releases_url, GITHUB, sizeof(GITHUB) - 1) != 0
+        || strcmp(releases_url + repo, RELEASES) != 0) {
+        return 0;
+    }
+    for (i = (int) (sizeof(GITHUB) - 1); i < repo; i++) {
+        const char c = releases_url[i];
+
+        slashes += c == '/';
+        if (c != '/' && c != '-' && c != '_' && c != '.' && !(c >= '0' && c <= '9')
+            && !(c >= 'A' && c <= 'Z') && !(c >= 'a' && c <= 'z')) {
+            return 0;
+        }
+    }
+    if (slashes != 1 || releases_url[sizeof(GITHUB) - 1] == '/' || releases_url[repo - 1] == '/'
+        || repo + (int) sizeof(FULL_LIST) > size) {
+        return 0;
+    }
+    snprintf(out, (size_t) size, "%.*s%s", repo, releases_url, FULL_LIST);
+    return 1;
 }
 
-static void nothing(void)
+const char *portWhatsNewOpenLabel(void)
 {
+    return sShown == PORT_WHATS_NEW_SHOWN_OPENED ? "Opened in your browser\n"
+         : sShown == PORT_WHATS_NEW_SHOWN_LINK ? "Use the link on the page\n"
+         : sShown == PORT_WHATS_NEW_SHOWN_FAILED ? "No browser could be opened\n"
+         : "Full list on GitHub\n";
+}
+
+void portWhatsNewOpenFullList(void)
+{
+    sShown = portWhatsNewShowFullList();
+}
+
+static const char *sheetAction(int action)
+{
+    return action == 0 ? portWhatsNewOpenLabel() : NULL;   /* a text page has nothing to remove */
 }
 
 static int noFiles(void)
@@ -362,7 +418,7 @@ static int noFiles(void)
 }
 
 const struct PortDownloadPage portWhatsNewPage = {
-    sheetLine, noAction, nothing, noFiles, NULL, NULL, NULL, NULL,
+    sheetLine, sheetAction, portWhatsNewOpenFullList, noFiles, NULL, NULL, "@whatsnew_open", NULL,
 };
 
 /* THE WATCH'S PAGE: a screen of rows and a button to the next screen. */

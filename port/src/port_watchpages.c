@@ -371,10 +371,11 @@ static const struct PortWatchRowDef sIsUpdates[] = {
     { PWROW_BACK,   NULL, "Back\n", 0, 0 },
 };
 #endif
-/* WHAT'S NEW (FORK-117): a screen of port_whats_new.c's lines, and a button
- * that turns to the next screen */
+/* WHAT'S NEW (FORK-117): a screen of port_whats_new.c's lines, a button that
+ * turns to the next screen and one that opens the full list in a browser */
 #define PWHINT_WHATSNEW 5000
 #define PWACT_WHATSNEW 116
+#define PWACT_WHATSNEW_OPEN 117
 static const struct PortWatchRowDef sIsWhatsNew[] = {
     { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 0, 0 },
     { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 1, 0 },
@@ -384,9 +385,10 @@ static const struct PortWatchRowDef sIsWhatsNew[] = {
     { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 5, 0 },
     { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 6, 0 },
     { PWROW_ACTION, NULL, NULL, PWACT_WHATSNEW, 0 },
+    { PWROW_ACTION, NULL, NULL, PWACT_WHATSNEW_OPEN, 0 },
     { PWROW_BACK,   NULL, "Back\n", 0, 0 },
 };
-_Static_assert(sizeof(sIsWhatsNew) / sizeof(sIsWhatsNew[0]) == PORT_WHATS_NEW_WATCH_ROWS + 2,
+_Static_assert(sizeof(sIsWhatsNew) / sizeof(sIsWhatsNew[0]) == PORT_WHATS_NEW_WATCH_ROWS + 3,
                "the What's New page has a hint row for each line of a screen");
 /* RESET SETTINGS (FORK-103): the folder's page, section by section */
 static const struct PortWatchRowDef sIsReset[] = {
@@ -1324,6 +1326,10 @@ static const char *rowLabelShared(s32 page, s32 row)
     {
         return portWhatsNewWatchActionLabel();
     }
+    if (d->kind == PWROW_ACTION && d->arg == PWACT_WHATSNEW_OPEN)
+    {
+        return portWhatsNewOpenLabel();
+    }
     if (d->kind == PWROW_HINT && d->arg >= PWHINT_FONTS)
     {
         s32 n;
@@ -2252,6 +2258,11 @@ s32 portWatchRowAction(s32 page, s32 row)
     if (d->arg == PWACT_WHATSNEW) {   /* FORK-117: the next screen of lines */
         sDlRemoveArmed = 0;
         portWhatsNewWatchAction();
+        return 1;
+    }
+    if (d->arg == PWACT_WHATSNEW_OPEN) {   /* FORK-117: Full List on GitHub */
+        sDlRemoveArmed = 0;
+        portWhatsNewOpenFullList();
         return 1;
     }
     if (d->arg == 101) {

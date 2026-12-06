@@ -188,6 +188,28 @@ export function Player(props: PlayerProps) {
                         </p>
                     </Show>
                 </div>
+                <Show when={engine.maybeOfferedLink()}>
+                    {(link) => (
+                        <p class="link-notice" role="status">
+                            Your browser did not open a new tab.{' '}
+                            <a
+                                href={link()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => engine.dismissOfferedLink()}
+                            >
+                                Open the page on GitHub
+                            </a>
+                            <button
+                                type="button"
+                                aria-label="Dismiss"
+                                onClick={() => engine.dismissOfferedLink()}
+                            >
+                                <span aria-hidden="true">×</span>
+                            </button>
+                        </p>
+                    )}
+                </Show>
                 <Show when={started() && props.touch.enabled()}>
                     <TouchControls
                         engine={engine}

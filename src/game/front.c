@@ -5033,7 +5033,7 @@ static const struct PortDownloadPage *portSheetDownloadPage(s32 kind)
 {
     return (kind == PORT_SHEET_IS_FONTS) ? &portEnhancedFontsPage
          : (kind == PORT_SHEET_IS_HDTEX) ? &portHdTexturesPage
-         : (kind == PORT_SHEET_IS_WHATSNEW) ? &portWhatsNewPage   /* FORK-117: text only */
+         : (kind == PORT_SHEET_IS_WHATSNEW) ? &portWhatsNewPage   /* FORK-117: text, and Full List on GitHub */
 #ifdef GE_UPDATER
          : (kind == PORT_SHEET_IS_UPDATES) ? &portUpdatesPage   /* FORK-095 */
 #endif
@@ -5694,7 +5694,7 @@ static void portSheetBuild(s32 kind)
             port_sheet_row_bind[port_sheet_rows] = k;
             port_sheet_rows++;
         }
-        if (port_sheet_rows < PORT_SHEET_ROWS_MAX && kind != PORT_SHEET_IS_WHATSNEW)   /* FORK-117: no buttons */
+        if (port_sheet_rows < PORT_SHEET_ROWS_MAX)
         {   /* a blank line, so the buttons stand apart from the text */
             port_sheet_row_kind[port_sheet_rows] = SHROW_INFO;
             port_sheet_row_opt[port_sheet_rows] = -1;

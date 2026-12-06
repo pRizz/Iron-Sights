@@ -74,6 +74,8 @@ export type GameOptions = {
     onPointerRelease(): void;
     onRoomRequested(): void;
     onSaveTransfer(exporting: boolean): void;
+    /** Shows a web address for the game; one of open-link.ts's LINK_* values. */
+    onOpenLink(address: string): number;
     onStartupProgress(label: string, completed: number, total: number): void;
     onAbort(reason: unknown): void;
     onExit(code: number): void;

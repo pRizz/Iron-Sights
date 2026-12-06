@@ -44,20 +44,60 @@ that.
   to 22-25). The page starts with "New since your last build:" and those
   lines under their dates, then "Earlier:" and the rest, newest first. With
   nothing new it lists every line. It holds 78 rows (six folder pages of 13);
-  a list that does not fit ends with "More: WHATS_NEW.md on GitHub". Lines
+  it ends with "That is every change so far." or, for a list that does not
+  fit, "The full list has the rest." (until the button below it was
+  "More: WHATS_NEW.md on GitHub"). Lines
   are wrapped at 44 characters in the folder and 29 on the watch, and blank
   rows keep a change on one screen with its date. Dates and headings are in
   full ink and the changes in the lighter ink of a download page's
   description. The watch shows seven rows at a time with a **More (n of m)**
   button that turns to the next screen and wraps to the first, and Back.
-- The page is text only: there is no button to open the full list in a
-  browser, since the only URL opener is in the strict-tier About window
-  (`port/fast3d/about.cpp`).
+- **Full List on GitHub** (2026-12-05, at the owner's request: the page
+  named GitHub and could not go there) is a button under the closing line
+  of the folder page and a row between More and Back on the watch. A press
+  opens `WHATS_NEW.md` on the repository's default branch in the player's
+  web browser, where each change links to its inventory entry. The address
+  is made from the one a build knows itself by, its releases address
+  (`PORT_BUILD_DOWNLOADS_URL`, `https://github.com/OWNER/REPO/releases`),
+  as `https://github.com/OWNER/REPO/blob/HEAD/WHATS_NEW.md`, so a fork's
+  build opens the fork's list; anything that is not a GitHub repository's
+  releases address makes no address, and `portAboutUrlAllowed` checks the
+  result again. It is the newest list, not this build's: a build behind
+  `main` shows changes it does not have yet. The earlier text of this entry
+  said the page had no button because the only URL opener was in the
+  strict-tier About window; the Updates page's Open Release Page (FORK-095)
+  had since opened one from `port/src` with `SDL_OpenURL`, and this does
+  the same.
+  - The button's words then say what the press came to, until the page is
+    opened again: **Opened in your browser**, **No browser could be
+    opened** (the system refused, or a build with no window), or in a
+    browser **Use the link on the page**. A full-screen game does not show
+    the browser arriving behind it, so the words are the only sign there.
+  - In the folder the closing line, a blank row and the button are kept on
+    one screen: the text stops three rows short of the page's 78
+    (`PORT_WHATS_NEW_SHEET_TAIL`) and blank rows move the closing line to
+    the next screen when fewer than three rows are left. The watch's rows
+    are its own, so its text is laid out as before.
+  - In a browser the page does the opening (`Module.onOpenLink`,
+    `web/src/open-link.ts`), because a browser opens a tab only on the
+    player's own press and the game acts on a press a frame or more later.
+    It calls `window.open`, cuts the new tab's `opener`, and tells the game
+    whether the tab came. When the browser refuses, the page shows "Your
+    browser did not open a new tab." with **Open the page on GitHub**, a
+    real link, and a dismiss button, for 30 seconds, above the touch
+    controls' surface so that a tap reaches it. Only an `https` address on
+    `github.com` is opened or offered.
 - Inputs: the notice is a click box like the file-select buttons (cursor and
   A from a keyboard, mouse, pad or a touch tap). The folder page turns with
-  its NEXT and PREVIOUS tabs and B, as every text page does; the watch page
-  has two rows, More and Back, reached with the watch's own up, down and
-  select on every input. Nothing needs a control an input lacks.
+  its NEXT and PREVIOUS tabs and B, as every text page does, and its button
+  takes the cursor and A like a download page's; the watch page has three
+  rows, More, Full List on GitHub and Back, reached with the watch's own up,
+  down and select on every input. Nothing needs a control an input lacks.
+  One input is left without the tab in a browser: a browser does not count
+  a gamepad's button as the player's press, so there the button brings the
+  page's link, which takes a mouse, a touch or the keyboard's Tab and
+  Enter. A phone or tablet browser that refuses the tab after a tap gets
+  the same link.
 - A comparison build (`GE_COMPARE`) reads no file and never shows the
   notice, so its pictures stay the same. A harness run (`GE_NOINISAVE` or
   `GE_WINDOW`) reads the file and never writes it. `GE_WHATSNEW=N` makes the
@@ -78,9 +118,11 @@ object, so no benchmark or late-load audit was run.
 kind, its title, label, help key and `GE_MENU` letter, one System row, the
 file-select draw call, click test and menu change, the return to file select
 in `portSheetLeave`, the call that records the page as shown in
-`portSheetBuild`, the ink rule for the page's rows, and no blank row after a
-page with no buttons. `port/src/port_watchpages.c` gains the page, its rows'
-text and ink, and its action.
+`portSheetBuild` and the ink rule for the page's rows. The page's button is
+an ordinary download page's first action (`action_label`, `primary_action`,
+`help_get`), so the rule that left out the blank row for a page with no
+buttons is gone again. `port/src/port_watchpages.c` gains the page, its rows'
+text and ink, and its two actions (`PWACT_WHATSNEW`, `PWACT_WHATSNEW_OPEN`).
 
 **Sources:** [the list and record](../port/src/port_whats_new.c),
 [its header](../port/include/port_whats_new.h),
@@ -88,7 +130,12 @@ text and ink, and its action.
 [its header](../port/include/port_whats_new_ui.h), `src/game/front.c`,
 `port/src/port_watchpages.c`, `port/include/port_watchpages.h`,
 `port/include/port_download_page.h`, `port/src/port_option_help.c`
-(`@page_is_whatsnew`), `port/src/port_update_startup.c`,
+(`@page_is_whatsnew`, `@whatsnew_open`), `port/src/port_about.c`
+(`portAboutUrlAllowed`), `web/src/open-link.ts` and
+[its test](../web/src/open-link.test.ts), `web/src/engine.ts`,
+`web/src/player.tsx`, `web/src/player.css`, `web/src/runtime-types.ts`,
+[the browser audit](../web/tools/whats-new-link-audit.mjs),
+`port/src/port_update_startup.c`,
 [the tool](../scripts/port/whats_new.py), `scripts/port/buildinfo.cmake`,
 `CMakeLists.txt`, `web/src/backup.ts`, `web/src/persistent-files.ts`,
 [the harness](../scripts/port/test_whats_new_game.sh) and
@@ -136,3 +183,64 @@ install, in a browser or with a pad or touch screen):**
   screen, `test_distribution.py`'s Linux bundling test, which fails on this
   Windows host in code this change does not touch (its other 37 pass or
   skip), and the review gallery's CI check.
+
+**Validation of Full List on GitHub (2026-12-05, Windows; not tried on a
+phone or tablet, with a pad, or on Linux or macOS). The build was installed
+for the owner, who tried the button, said it works and said to push it:**
+
+- `bash scripts/port/test_whats_new_game.sh` passes at 32 and 64 bits in the
+  `goldeneye` container with its new cases: the closing line of the long
+  list, of the repository's own and of lists of 1 to 40 two-row changes
+  leaves two rows of its screen free on a page of at most 78; the button's
+  words before a press, after each of the three results and after the page
+  is opened again, one request to the opener a press, no second button and
+  the help key; and the address from 12 inputs, of which only the two
+  GitHub releases addresses make one and none overruns a 40-byte buffer.
+  With the tail set to 1, the pad removed, the one-slash rule dropped, the
+  character rule dropped or the reset removed, in a scratch copy, the
+  harness failed each time.
+- This worktree's 32-bit Windows build, hidden and silent (`GE_NOINISAVE`,
+  so nothing was written), pictures read by eye: `GE_MENU=zwhatsnew` with
+  `GE_SHEETPAGE=5` shows page 6/6 ending "The full list has the rest.", a
+  blank row and the boxed **FULL LIST ON GITHUB**. With the cursor parked on
+  it (`GE_CURSOR=137,279`) and A pressed for four polls (`GE_AUTOBTN`), the
+  button reads **OPENED IN YOUR BROWSER** with its help line under it;
+  `SDL_OpenURL` returned success, and whether a browser window came was not
+  looked at. On Dam, with the watch opened by a replayed Start
+  (`GE_INPUTPLAY`) and `GE_WATCHPAGE=3,21,8`, the page shows seven rows,
+  **More (1 of 12)**, **Full List on GitHub** under the highlight and Back,
+  with no scrolling.
+- The browser build (`web_build.py video`, then `bun run build`) in headless
+  Edge through Playwright, with the local ROM:
+  `MIDAS_BROWSER=msedge node tools/whats-new-link-audit.mjs ROM` passes. It
+  opens the page's last screen, puts the mouse on the button and reads the
+  game's cursor there, and clicks: the browser's own rule let the tab open
+  at `https://github.com/pRizz/Iron-Sights/blob/HEAD/WHATS_NEW.md` (answered
+  by a stand-in page, so GitHub was not reached), its `opener` was null and
+  the game was told 1. With `window.open` made to refuse, a second click
+  told the game 2, the button read **USE THE LINK ON THE PAGE**, and the
+  page's link had the address, `target="_blank"` and `noopener`; pressing it
+  opened the tab and removed the notice. No page error. Playwright's
+  Firefox would not start on this machine, so only Chromium's rule was
+  seen; WebKit's, which the owner's tablet uses, was not.
+- `bun test src/open-link.test.ts` passes its 5 tests (the tab cut off, a
+  refused tab and a throwing `window.open` offered as a link, an `opener`
+  that cannot be written, nine addresses that are not an `https` page on
+  `github.com` neither opened nor offered); `bun run test` passes its 300
+  and `bun run typecheck` passes.
+- The 64-bit gate in the container: `lp64_diagnostics.py gate` compiled 390,
+  433 and 431 files of `build/lp64/gate`, `gate-video` and `gate-mingw` with
+  none failing; `narrowing --check` (0), `unprototyped --check` (3, all
+  allowed) and `lp64_pointer_types.py check` (121 types) pass. The
+  unprototyped check first refused a `strncmp` in `port_whats_new.c`, which
+  the game's own `string.h` does not declare; it is a `memcmp` now. The
+  harness and the browser audit were run again after that change; the
+  hidden press of the Windows build was not, so as not to open the owner's
+  browser twice.
+- `test_harness_widths.sh` passes in the container; `settings_placement.py`,
+  `settings_reset.py`, `test_whats_new.py` (29 tests), `whats_new.py`,
+  `fork_inventory.py`, `bun scripts/bright-builds-check.ts all` (no
+  findings), `lp64_casts.py check` and `lp64_overlays.py check --no-defects`
+  (exit 0) pass on the host. The review gallery was regenerated from this
+  worktree's build with 0 changed image cells and `hand_gallery.py verify`
+  passes.
