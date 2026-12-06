@@ -2189,6 +2189,22 @@ What ran is on the owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang
   the x86_64 container, and `macos_harnesses: 52 passed, 2 skipped by
   name, 0 failed`.
 
+**MAC-003 Task 4 as built (CI).** The `macos-arm64-tests` job in
+[`windows-release.yml`](../.github/workflows/windows-release.yml) gained
+a step after the no-ROM stop check: `macos_platform.py check
+build/mac/headless/IronSights --no-rom --work "$RUNNER_TEMP/mac
+platform"` (the work folder has a space, as the player's does; the five
+cases that need no ROM, (a) to (e), each stop at the no-ROM exit) and
+`test_macos_platform.py`, which `macos_harnesses.sh` does not run (it runs
+only `test_*.sh`). *The mark:* `git merge-base macos/strict main` prints
+`368efa8`, a later commit of `main` than the mark 14ca8a2, and `git diff
+--name-only main..macos/strict` prints nothing, as no strict-tier file
+has been edited yet. *Ran, in the worktree:* the check command above with
+the headless executable and a work folder with a space,
+`macos_platform: OK (5 checks)`; `test_macos_platform.py`, `OK` (42
+tests); the workflow parsed by Ruby's YAML loader. Not run: the job
+itself on GitHub.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

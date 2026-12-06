@@ -736,6 +736,14 @@ jobs:
       - name: Stop by name without a ROM
         timeout-minutes: 2
         run: bash scripts/port/macos_no_rom.sh build/mac/headless/IronSights
+      - name: Check the player's folder and the first run without a ROM
+        # The folder has a space in its name, as the player's does. The check
+        # stops each case at the no-ROM exit; the test of the tool needs no
+        # game at all (neither is run by macos_harnesses.sh).
+        timeout-minutes: 5
+        run: |
+          python3 scripts/port/macos_platform.py check build/mac/headless/IronSights --no-rom --work "$RUNNER_TEMP/mac platform"
+          python3 scripts/port/test_macos_platform.py
 
   publish:
     needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64]

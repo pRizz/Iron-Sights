@@ -488,14 +488,14 @@ owner's list (Task 11).
   `scripts/port/macos_harnesses.sh` if the new Python test is not picked
   up by it, this plan, `FORK_CHANGES.md`'s entry
 
-- [ ] **Step 1: Check the MAC-002 mark**
+- [x] **Step 1: Check the MAC-002 mark**
 
 The mark is 14ca8a2 (the laptop's landing). `git -C W merge-base
 macos/strict main` prints it, or a later commit of `main` once `main` has
 been merged into the branch again; `git -C W diff --name-only
 main..macos/strict` then lists only this plan's strict-tier files.
 
-- [ ] **Step 2: CI runs what needs no ROM**
+- [x] **Step 2: CI runs what needs no ROM**
 
 The `macos-arm64-tests` job, after its headless build: `python3
 scripts/port/macos_platform.py check build/mac/headless/IronSights
