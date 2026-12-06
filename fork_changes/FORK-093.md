@@ -2205,6 +2205,53 @@ the headless executable and a work folder with a space,
 tests); the workflow parsed by Ruby's YAML loader. Not run: the job
 itself on GitHub.
 
+**MAC-003 Task 5 as built (downloads), the `main` half.** The download
+transport itself, `port/fast3d/enhanced_fonts_http.cpp`, is strict tier:
+its macOS branch (the system's libcurl, so that the Enhanced Fonts and HD
+Textures downloads work there), the harness that tests it
+(`test_http_transport.sh` and its driver) and that harness's workflow
+line are on `macos/strict`, with their record. On `main`:
+[`scripts/port/http_fixture.py`](../scripts/port/http_fixture.py), a
+standard-library server on 127.0.0.1 at a port the system picks, written
+whole to a port file, serving `/ok`, `/moved` (302 to `/ok`), `/missing`
+(404), `/busy` (503, `Retry-After: 7`), `/big` (2 MiB) and `/slow` (a body
+that never ends, until the client hangs up or the server stops), listing
+each request's path in a log file when asked, and stopping with every
+`/slow` answer on SIGTERM; it binds without Python's name lookup of the
+address, which waited for DNS on the Mac. `macos_platform.py` was split
+before its next case: the cases and how each reads the game's log, the
+stand-in bundle and the fixture runner moved to
+[`macos_platform_cases.py`](../scripts/port/macos_platform_cases.py),
+leaving the command line, the runner and `CASES` in `macos_platform.py`;
+its tests were split the same way, into `test_macos_platform.py` (16) and
+[`test_macos_platform_cases.py`](../scripts/port/test_macos_platform_cases.py)
+(26 moved, 5 new), which the `macos-arm64-tests` job now runs after the
+first. Case (g), with the ROM: the stand-in bundle whose `midas.ini` has
+`[updates] mode=automatic` and no download consent, run with
+`GE_FONTPACK_BASE_URL` and `GE_HDPACK_BASE_URL` naming the fixture, plays
+Dam to its frame limit, the fixture is asked for nothing (no pack is
+fetched before the player consents) and the log has no `ge: update:`
+line. The plan expected the updater's reason, `a local build never
+updates`; on macOS the updater is not built at all (`CMakeLists.txt`
+builds it, and with it `port_update_http.cpp`, for Windows and Linux only,
+`NOT APPLE`), so the case requires its silence instead. (g) passes with
+`main`'s transport, which has nothing on macOS, as with the branch's.
+*A pack through the game, not checked:* no scripted run can press the
+Enhanced Fonts or HD Textures row: `GE_MENU` opens the top OPTIONS page
+but no Iron Sights subsection or download page, `GE_CURSOR` only parks
+the pointer, and `GE_INPUTPLAY` replays a route recorded by hand. Nor
+could a fixture pack built here install, since each file is checked
+against a SHA-256 compiled into the game (`enhanced_font_masks.h`,
+`hd_download_engine.h`), and the real packs are never fetched by a test.
+Both downloads through the game are on the owner's list; no hook was
+added. *Ran, in the worktree:* `test_macos_platform.py`, `OK` (16
+tests); `test_macos_platform_cases.py`, `OK` (31 tests); `check
+build/mac/video/IronSights --rom ... --work build/mac/platform`,
+`macos_platform: OK (7 checks)` in 43 s, the fixture's log empty; (g)
+alone with an executable built from `main`'s transport file, passed;
+`bright-builds-check.ts all`, `findings=0`; `fork_inventory.py`, no
+complaint.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

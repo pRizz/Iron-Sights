@@ -744,6 +744,7 @@ jobs:
         run: |
           python3 scripts/port/macos_platform.py check build/mac/headless/IronSights --no-rom --work "$RUNNER_TEMP/mac platform"
           python3 scripts/port/test_macos_platform.py
+          python3 scripts/port/test_macos_platform_cases.py
 
   publish:
     needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64]
