@@ -125,12 +125,74 @@ class Selected(unittest.TestCase):
         # Assert
         self.assertEqual(names, ['a'])
 
+    def test_named_cases_run_alone(self):
+        # Arrange
+        cases = (case('a', True), case('c', False))
+
+        # Act
+        names = [chosen.name for chosen in platform.selected(cases, with_rom=True, maybe_names=('c',))]
+
+        # Assert
+        self.assertEqual(names, ['c'])
+
     def test_the_cases_have_distinct_names(self):
         # Act
         names = [each.name for each in platform.CASES]
 
         # Assert
         self.assertEqual(len(names), len(set(names)))
+
+
+class Checked(unittest.TestCase):
+    def test_a_run_listed_as_foreground_fails(self):
+        # Arrange
+        context = platform.Context(Path('/g/IronSights'), Path('/rom.z64'), Path('/case a'), video=True)
+
+        # Act
+        problems = context.checked(platform.Run(0, NAMED + PLAYED, frozenset({'Foreground'})))
+
+        # Assert
+        self.assertEqual(problems, [platform.platform_cases.FOREGROUND_PROBLEM])
+
+    def test_a_played_video_run_never_listed_fails(self):
+        # Arrange
+        context = platform.Context(Path('/g/IronSights'), Path('/rom.z64'), Path('/case a'), video=True)
+
+        # Act
+        problems = context.checked(platform.Run(0, NAMED + PLAYED))
+
+        # Assert
+        self.assertEqual(problems, [platform.platform_cases.NEVER_LISTED_PROBLEM])
+
+    def test_a_headless_run_never_listed_passes(self):
+        # Arrange
+        context = platform.Context(Path('/g/IronSights'), Path('/rom.z64'), Path('/case a'), video=False)
+
+        # Act
+        problems = context.checked(platform.Run(0, NAMED + PLAYED))
+
+        # Assert
+        self.assertEqual(problems, [])
+
+    def test_a_watch_error_fails_the_run(self):
+        # Arrange
+        context = platform.Context(Path('/g/IronSights'), Path('/rom.z64'), Path('/case a'), video=True)
+
+        # Act
+        problems = context.checked(platform.Run(0, NAMED + PLAYED, frozenset({'UIElement'}),
+                                                'lsappinfo could not be asked: gone'))
+
+        # Assert
+        self.assertEqual(problems, ['lsappinfo could not be asked: gone'])
+
+
+class UnknownCases(unittest.TestCase):
+    def test_a_letter_that_names_no_case_is_named(self):
+        # Arrange
+        cases = (case('a', True), case('c', False))
+
+        # Act and assert
+        self.assertEqual(platform.unknown_cases(('a', 'z'), cases), ['z'])
 
 
 class Summary(unittest.TestCase):

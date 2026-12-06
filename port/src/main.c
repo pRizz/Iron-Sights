@@ -986,6 +986,21 @@ static void portDirectLaunchLog(void)
 
 int main(int argc, char **argv)
 {
+#if defined(__APPLE__)
+    /* MAC-003: a hidden run (the automated tools' games, the icon worker)
+     * stays out of the Dock. SDL's hint alone does not do it in an app
+     * bundle, and AppKit registers the app in SDL_Init, so this goes first. */
+    if (portMacHintIsTrue(getenv("SDL_MAC_BACKGROUND_APP")))
+    {
+        portMacStayOutOfDock();
+    }
+    /* MAC-003: the weapon icon worker ends with its game, as prctl's
+     * PR_SET_PDEATHSIG makes the Linux worker do; macOS has no such call. */
+    if (getenv("GE_ICON_WORKER") != NULL)
+    {
+        portMacDieWithParent();
+    }
+#endif
     { /* before the first log line, so the tilde console's ring holds the
        * whole run from `ge: root:` onward (spec section 7) */
         extern void portConInit(void);

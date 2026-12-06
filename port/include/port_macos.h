@@ -67,6 +67,33 @@ int portMacMakeFolders(const char *path);
  * the layout MAC-004's packager follows. */
 int portMacSeedDefaults(const char *resources, const char *root);
 
+/* The weapon icon worker's end (MAC-003 Task 6): arranges, once, for this
+ * process to exit with status 1 as soon as its parent does, through a
+ * libdispatch process source on the parent's id, and exits at once when the
+ * parent is already gone. What PR_SET_PDEATHSIG does for the Linux worker:
+ * a game killed mid-preparation leaves no worker behind. main calls it when
+ * GE_ICON_WORKER is set. */
+void portMacDieWithParent(void);
+
+/* Keeping a hidden run out of the Dock (MAC-003 Task 6, port_macos_data.c;
+ * CoreFoundation only, so both trees have it). SDL_MAC_BACKGROUND_APP only
+ * stops SDL from making the app a regular one; an executable in an app
+ * bundle whose Info.plist lacks LSUIElement (the stand-in bundle has none,
+ * a real one leaves it out because the game belongs in the Dock) is a
+ * Foreground app all the same, with a Dock icon.
+ *
+ * portMacHintIsTrue reads a boolean hint's value as SDL does: 0 for NULL,
+ * "", a value starting with '0' and "false" in any case; 1 otherwise.
+ *
+ * portMacStayOutOfDock sets LSUIElement to "1" in the main bundle's info
+ * dictionary, the run-time way a program declares itself a UI-element app
+ * (no Dock icon, never takes the keys unasked). It must run before AppKit
+ * registers the app, which SDL_Init does: main calls it first thing when
+ * SDL_MAC_BACKGROUND_APP is true, for the hidden automated game and for the
+ * icon worker, whose environment sets it. A player's game is untouched. */
+int portMacHintIsTrue(const char *maybeValue);
+void portMacStayOutOfDock(void);
+
 #ifdef GE_VIDEO
 /* The system pointer over the game's window (MAC-002). SDL hides it by
  * giving the window an invisible cursor image, and macOS 27 draws its arrow

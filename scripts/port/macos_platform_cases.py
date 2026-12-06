@@ -2,11 +2,13 @@
 game and how it reads the game's log, kept apart from the runner and its command line.
 
 A case is a function of a macos_platform.Context returning its problems (none when it passed); it
-is registered by appending one entry to macos_platform.CASES.
+is registered by appending one entry to macos_platform.CASES. The weapon icon cases, which need the
+strict tier's worker, are in macos_platform_strict_cases.py and registered through strict_cases.
 """
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
+import importlib
 from pathlib import Path
 import re
 import shutil
@@ -46,6 +48,14 @@ SHADER_HITCH = re.compile(r'^ge: hitch: .* shaders \d+ \(.*$', re.MULTILINE)
 UPDATER_LINE = re.compile(r'^ge: update: .*$', re.MULTILINE)
 AUTOMATIC_UPDATES_INI = '[updates]\nmode=automatic\n'
 FIXTURE_START_SECONDS = 10
+# lsappinfo list's line for a process checked in with the window server, and the type it gives.
+APP_TYPE = re.compile(r'\bpid = (\d+) .*?\btype="([^"]+)"')
+FOREGROUND = 'Foreground'
+FOREGROUND_PROBLEM = ('lsappinfo listed a process of the run as Foreground: it had a Dock icon and could take '
+                      'the keys')
+NEVER_LISTED_PROBLEM = ('the lsappinfo watch never listed the game, which played with video: the watch saw '
+                        'nothing, so it could not have seen a Dock icon either')
+STRICT_MODULE = 'macos_platform_strict_cases'
 
 
 def root_of(log: str) -> str | None:
@@ -89,9 +99,10 @@ def shader_hitches(log: str) -> list[str]:
     return [] if launched < 0 else SHADER_HITCH.findall(log, launched)
 
 
-def base_shader_count() -> int:
-    """How many shaders the package's list carries (two hexadecimal fields a line)."""
-    return len((ROOT/'tools/shaders_base.txt').read_text(encoding='ascii').split()) // 2
+def base_shader_count(shaders: Path = ROOT/'tools/shaders_base.txt') -> int:
+    """How many shaders SHADERS, by default the package's list, carries (two hexadecimal fields a
+    line)."""
+    return len(shaders.read_text(encoding='ascii').split()) // 2
 
 
 def defaults_problems(log: str, copied: int, played: bool) -> list[str]:
@@ -132,9 +143,105 @@ def unwritable_problems(log: str, root: Path) -> list[str]:
     return [] if lines[-1].endswith(expected) else [f'the line does not name {root}/']
 
 
+def app_types(listing: str) -> dict[int, str]:
+    """Each process's application type in LISTING, `lsappinfo list`'s output: Foreground for an
+    app with a Dock icon that can take the keys, UIElement or BackgroundOnly otherwise. A process
+    that never checked in with the window server (a headless build) is not listed."""
+    return {int(pid): kind for pid, kind in APP_TYPE.findall(listing)}
+
+
+def own_processes(program: Path, listing: str) -> list[int]:
+    """The ids in LISTING, `ps -axww -o pid=,command=`'s output, of the processes running
+    PROGRAM: the game and its icon worker, which runs the same file."""
+    prefix = f'{program} '
+    pids = []
+    for line in listing.splitlines():
+        pid, _, command = line.strip().partition(' ')
+        if f'{command.strip()} '.startswith(prefix):
+            pids.append(int(pid))
+    return pids
+
+
+def processes_of(program: Path) -> list[int]:
+    """The ids of the processes running PROGRAM now."""
+    listing = subprocess.run(['ps', '-axww', '-o', 'pid=,command='], capture_output=True, text=True,
+                             check=True, timeout=10).stdout
+    return own_processes(program, listing)
+
+
+def listed_types(pids: list[int]) -> set[str]:
+    """The application types lsappinfo (which only reads) lists now for the processes PIDS."""
+    if not pids:
+        return set()
+    listing = subprocess.run(['lsappinfo', 'list'], capture_output=True, text=True, check=True,
+                             timeout=10).stdout
+    types = app_types(listing)
+    return {types[pid] for pid in pids if pid in types}
+
+
+def foreground_problems(types: set[str] | frozenset[str]) -> list[str]:
+    """What is wrong with a run whose processes lsappinfo listed with TYPES: a hidden run must
+    never be a Foreground app, which has a Dock icon on the owner's screen."""
+    return [FOREGROUND_PROBLEM] if FOREGROUND in types else []
+
+
+def links_sdl(otool_listing: str) -> bool:
+    """Whether OTOOL_LISTING, `otool -L EXECUTABLE`'s output, names SDL2. CMakeLists.txt links
+    libSDL2 into a video build only; a headless build has no SDL, so it never makes a window or
+    checks in with the window server, and lsappinfo has nothing of it to list."""
+    return 'libSDL2' in otool_listing
+
+
+def is_video_build(executable: Path) -> bool:
+    """Whether EXECUTABLE is a video build (links_sdl), read from the file without running it."""
+    listing = subprocess.run(['otool', '-L', str(executable)], capture_output=True, text=True, check=True,
+                             timeout=30).stdout
+    return links_sdl(listing)
+
+
+def watch_problems(types: frozenset[str], maybe_error: str | None, video: bool, played: bool) -> list[str]:
+    """What is wrong with a run whose watch listed TYPES, or failed with MAYBE_ERROR. Any
+    Foreground listing fails. A VIDEO build's run that PLAYED (reached its frame limit) must
+    have been listed at least once, so that a watch that matches nothing (a changed lsappinfo
+    format) fails instead of passing in silence; a run that stopped before its window existed
+    (no ROM, killed early) and a headless build are not required to be listed."""
+    if maybe_error is not None:
+        return [maybe_error]
+    if video and played and not types:
+        return [NEVER_LISTED_PROBLEM]
+    return foreground_problems(types)
+
+
+@dataclass
+class Watch:
+    """lsappinfo's view of the processes running PROGRAM, sampled while a run lives. A headless
+    build (VIDEO false) is never asked about. A failing ps or lsappinfo stops the sampling and
+    becomes the run's problem, not the check's traceback. Sampling every few tenths of a second
+    can miss a process that lives less than that."""
+    program: Path
+    video: bool
+    types: set[str] = field(default_factory=set)
+    maybe_error: str | None = None
+
+    def sample(self) -> None:
+        """Adds the types lsappinfo lists now for the processes running PROGRAM."""
+        if not self.video or self.maybe_error is not None:
+            return
+        try:
+            self.types |= listed_types(processes_of(self.program))
+        except (OSError, subprocess.SubprocessError) as error:
+            self.maybe_error = f'lsappinfo could not be asked: {error}'
+
+    def problems(self, played: bool) -> list[str]:
+        """watch_problems for what this watch saw, for a run that PLAYED or not."""
+        return watch_problems(frozenset(self.types), self.maybe_error, self.video, played)
+
+
 def make_bundle(executable: Path, folder: Path) -> Path:
     """Makes FOLDER/Iron Sights.app around a copy of EXECUTABLE, with the default files in its
-    resources, and returns the copy's path inside it."""
+    resources, and returns the copy's path inside it. The bundle has no Info.plist, on purpose: it
+    stands for a real bundle without LSUIElement, which macOS makes a Foreground app unless the
+    game keeps itself out of the Dock (portMacStayOutOfDock, under SDL_MAC_BACKGROUND_APP)."""
     contents = folder/BUNDLE_NAME/'Contents'
     target = contents/'MacOS'/EXECUTABLE_NAME
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -282,8 +389,18 @@ def fixture(folder: Path) -> Iterator[tuple[str, Path]]:
             time.sleep(0.1)
         yield f'http://127.0.0.1:{port_file.read_text(encoding="ascii").strip()}', requests
     finally:
-        server.terminate()
-        server.wait(timeout=FIXTURE_START_SECONDS)
+        stop_server(server, FIXTURE_START_SECONDS)
+
+
+def stop_server(server: subprocess.Popen, seconds: float) -> None:
+    """Stops SERVER: SIGTERM, then SIGKILL when it has not exited within SECONDS, so that a server
+    stuck on its way out is not left running and does not hide the error that ended its block."""
+    server.terminate()
+    try:
+        server.wait(timeout=seconds)
+    except subprocess.TimeoutExpired:
+        server.kill()
+        server.wait()
 
 
 def case_nothing_downloads_unasked(context: 'Context') -> list[str]:
@@ -300,3 +417,17 @@ def case_nothing_downloads_unasked(context: 'Context') -> list[str]:
         run = context.run(program, home, {'GE_FONTPACK_BASE_URL': base, 'GE_HDPACK_BASE_URL': base})
         asked = requests.read_text(encoding='utf-8').split()
     return context.checked(run) + download_problems(run.log, asked)
+
+
+def strict_cases(module_name: str = STRICT_MODULE) -> tuple:
+    """The CASES entries (name, title, function, without_rom) of MODULE_NAME, the cases that need
+    the strict tier's code, or none when that module is not there. They live on the branch
+    macos/strict, with the code they test, until that branch lands; an error inside the module
+    is raised, not taken for its absence."""
+    try:
+        module = importlib.import_module(module_name)
+    except ModuleNotFoundError as error:
+        if error.name != module_name:
+            raise
+        return ()
+    return tuple(module.CASES)

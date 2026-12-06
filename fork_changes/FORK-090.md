@@ -49,6 +49,13 @@ background; leaving it on first use needs a reason here.
   HD pack linked in and the shipped shader list; a report per stage, the
   costliest late events, shaders compiled during play, `--check`,
   `--env GE_LOAD_AHEAD=0` for the old behaviour, and `--learn-prefetch`.
+  On macOS each run has its own `HOME` and icon cache (`home`, `icons` in its
+  folder) with or without `--video-driver` (MAC-003 Task 6, FORK-093).
+  Without it, a Mac game makes the player's
+  `~/Library/Application Support/IronSights/IronSights` when it is missing
+  and reads the weapon icon cache there. The audit's runs are diagnostic
+  (`GE_FRAMES`), so they start no icon worker (`macos/strict` adds one, for a
+  run that is not diagnostic).
 - **HD prefetch** ([hd_texture_prefetch.cpp](../port/fast3d/hd_texture_prefetch.cpp)).
   As a stage starts loading (`boss.c`, `portHdPrefetchStage`) the download's
   images for it are read on 2-8 worker threads: its mission folder in the

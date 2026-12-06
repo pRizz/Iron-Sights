@@ -976,6 +976,12 @@ target_include_directories(ge PRIVATE ${CMAKE_BINARY_DIR}/generated)
 
 # libm: sinf/cosf/sqrtf (math_sincos.s and gu asm on N64; libm on PC).
 target_link_libraries(ge m)
+# MAC-003: CoreFoundation, in both macOS trees, for the main bundle's info
+# dictionary a hidden run marks LSUIElement (port_macos_data.c,
+# portMacStayOutOfDock).
+if(APPLE)
+    target_link_libraries(ge "-framework CoreFoundation")
+endif()
 
 if(GE_VIDEO AND NOT EMSCRIPTEN)
     if(WIN32)

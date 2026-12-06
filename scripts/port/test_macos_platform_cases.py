@@ -3,6 +3,9 @@ the stand-in bundle and the local fixture the download case runs, on fake logs (
 started)."""
 import importlib.util
 from pathlib import Path
+import signal
+import subprocess
+import sys
 import tempfile
 import unittest
 import urllib.request
@@ -177,10 +180,16 @@ class DefaultsProblems(unittest.TestCase):
 class BaseShaderCount(unittest.TestCase):
     def test_the_list_has_one_shader_a_line(self):
         # Arrange
-        lines = (cases.ROOT/'tools/shaders_base.txt').read_text(encoding='ascii').split()
+        with tempfile.TemporaryDirectory(prefix='midas shaders ') as temporary:
+            shaders = Path(temporary)/'shaders_base.txt'
+            shaders.write_text('0000000100000002 00000003\n0000000400000005 00000006\n'
+                               '0000000700000008 00000009\n', encoding='ascii')
 
-        # Act and assert
-        self.assertEqual(cases.base_shader_count(), len(lines) // 2)
+            # Act
+            count = cases.base_shader_count(shaders)
+
+        # Assert
+        self.assertEqual(count, 3)
 
 
 DATA = '/Users/me/home e/Library/Application Support/Iron Sights/Data'
@@ -317,6 +326,201 @@ class Fixture(unittest.TestCase):
             # Act and assert
             with self.assertRaises(OSError):
                 opener.open(f'{base}/ok', timeout=10)
+
+
+PROGRAM = Path('/Users/me/build/mac/platform/case j/Iron Sights.app/Contents/MacOS/IronSights')
+LSAPPINFO = (' 1) "Finder" ASN:0x0-0x43043: \n'
+             '    pid = 907 token=[sess=100002 pid=907] type="Foreground" flavor=3 Version="15.0" \n'
+             ' 2) "IronSights" ASN:0x0-0x99099: \n'
+             '    pid = 4242 token=[sess=100002 pid=4242] !signalled type="UIElement" flavor=3 Version=[ NULL ] \n')
+
+
+class AppTypes(unittest.TestCase):
+    def test_each_listed_process_has_its_type(self):
+        # Act
+        types = cases.app_types(LSAPPINFO)
+
+        # Assert
+        self.assertEqual(types, {907: 'Foreground', 4242: 'UIElement'})
+
+
+class OwnProcesses(unittest.TestCase):
+    def test_the_game_and_its_worker_are_found(self):
+        # Arrange
+        listing = (f'  100 {PROGRAM}\n'
+                   f'  101 {PROGRAM}\n'
+                   '  102 /Applications/Iron Sights.app/Contents/MacOS/IronSights\n'
+                   f'  103 {PROGRAM}-other --flag\n')
+
+        # Act
+        pids = cases.own_processes(PROGRAM, listing)
+
+        # Assert
+        self.assertEqual(pids, [100, 101])
+
+    def test_arguments_after_the_program_are_allowed(self):
+        # Act
+        pids = cases.own_processes(PROGRAM, f'  100 {PROGRAM} --rom-file x\n')
+
+        # Assert
+        self.assertEqual(pids, [100])
+
+
+class ForegroundProblems(unittest.TestCase):
+    def test_a_foreground_type_fails(self):
+        # Act
+        problems = cases.foreground_problems({'UIElement', 'Foreground'})
+
+        # Assert
+        self.assertEqual(problems, [cases.FOREGROUND_PROBLEM])
+
+    def test_background_types_pass(self):
+        # Act
+        problems = cases.foreground_problems({'UIElement', 'BackgroundOnly'})
+
+        # Assert
+        self.assertEqual(problems, [])
+
+
+OTOOL_VIDEO = ('/g/IronSights:\n\t/opt/homebrew/opt/sdl2/lib/libSDL2-2.0.0.dylib (compatibility version 3201.0.0)\n'
+               '\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation\n')
+OTOOL_HEADLESS = ('/g/IronSights:\n\t/System/Library/Frameworks/CoreFoundation.framework/Versions/A/CoreFoundation\n'
+                  '\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0)\n')
+
+
+class LinksSdl(unittest.TestCase):
+    def test_a_video_build_links_sdl2(self):
+        # Act and assert
+        self.assertTrue(cases.links_sdl(OTOOL_VIDEO))
+
+    def test_a_headless_build_does_not(self):
+        # Act and assert
+        self.assertFalse(cases.links_sdl(OTOOL_HEADLESS))
+
+
+class WatchProblems(unittest.TestCase):
+    def test_a_played_video_run_listed_in_the_background_passes(self):
+        # Act and assert
+        self.assertEqual(cases.watch_problems(frozenset({'UIElement'}), None, video=True, played=True), [])
+
+    def test_a_foreground_listing_fails(self):
+        # Act
+        problems = cases.watch_problems(frozenset({'Foreground'}), None, video=True, played=True)
+
+        # Assert
+        self.assertEqual(problems, [cases.FOREGROUND_PROBLEM])
+
+    def test_a_played_video_run_never_listed_fails(self):
+        # Act
+        problems = cases.watch_problems(frozenset(), None, video=True, played=True)
+
+        # Assert
+        self.assertEqual(problems, [cases.NEVER_LISTED_PROBLEM])
+
+    def test_a_video_run_that_stopped_before_playing_need_not_be_listed(self):
+        # Act and assert
+        self.assertEqual(cases.watch_problems(frozenset(), None, video=True, played=False), [])
+
+    def test_a_headless_run_need_not_be_listed(self):
+        # Act and assert
+        self.assertEqual(cases.watch_problems(frozenset(), None, video=False, played=True), [])
+
+    def test_a_watch_error_is_a_problem(self):
+        # Act
+        problems = cases.watch_problems(frozenset(), 'lsappinfo could not be asked: gone', video=True, played=True)
+
+        # Assert
+        self.assertEqual(problems, ['lsappinfo could not be asked: gone'])
+
+
+class WatchSample(unittest.TestCase):
+    def stand_in(self, name, function):
+        original = getattr(cases, name)
+        setattr(cases, name, function)
+        self.addCleanup(setattr, cases, name, original)
+
+    def test_a_headless_watch_never_asks_lsappinfo(self):
+        # Arrange
+        def refuse(pids):
+            raise AssertionError('lsappinfo was asked')
+        self.stand_in('listed_types', refuse)
+        self.stand_in('processes_of', lambda program: [1])
+        watch = cases.Watch(Path('/g/IronSights'), video=False)
+
+        # Act
+        watch.sample()
+
+        # Assert
+        self.assertEqual((watch.types, watch.maybe_error), (set(), None))
+
+    def test_a_failing_lsappinfo_becomes_a_problem(self):
+        # Arrange
+        def fail(pids):
+            raise FileNotFoundError('lsappinfo')
+        self.stand_in('listed_types', fail)
+        self.stand_in('processes_of', lambda program: [1])
+        watch = cases.Watch(Path('/g/IronSights'), video=True)
+
+        # Act
+        watch.sample()
+
+        # Assert
+        self.assertEqual(watch.maybe_error, 'lsappinfo could not be asked: lsappinfo')
+
+    def test_a_sample_collects_the_types(self):
+        # Arrange
+        self.stand_in('listed_types', lambda pids: {'UIElement'})
+        self.stand_in('processes_of', lambda program: [1])
+        watch = cases.Watch(Path('/g/IronSights'), video=True)
+
+        # Act
+        watch.sample()
+
+        # Assert
+        self.assertEqual(watch.types, {'UIElement'})
+
+
+IGNORES_SIGTERM = ('import signal, time\n'
+                   'signal.signal(signal.SIGTERM, signal.SIG_IGN)\n'
+                   'print("ready", flush=True)\n'
+                   'time.sleep(60)\n')
+
+
+class StopServer(unittest.TestCase):
+    def test_a_server_that_ignores_sigterm_is_killed(self):
+        # Arrange
+        server = subprocess.Popen([sys.executable, '-c', IGNORES_SIGTERM], stdout=subprocess.PIPE)
+        self.addCleanup(server.stdout.close)
+        server.stdout.readline()
+
+        # Act
+        cases.stop_server(server, 0.5)
+
+        # Assert
+        self.assertEqual(server.returncode, -signal.SIGKILL)
+
+
+class StrictCases(unittest.TestCase):
+    def test_a_missing_module_registers_no_case(self):
+        # Act
+        registered = cases.strict_cases('macos_platform_no_such_cases')
+
+        # Assert
+        self.assertEqual(registered, ())
+
+    def test_the_modules_cases_are_registered(self):
+        # Arrange
+        with tempfile.TemporaryDirectory(prefix='midas strict ') as temporary:
+            (Path(temporary)/'midas_fake_strict_cases.py').write_text(
+                "CASES = (('z', 'a stand-in', None, False),)\n", encoding='ascii')
+            sys.path.insert(0, temporary)
+            self.addCleanup(sys.path.remove, temporary)
+
+            # Act
+            registered = cases.strict_cases('midas_fake_strict_cases')
+
+        # Assert
+        self.assertEqual(registered, (('z', 'a stand-in', None, False),))
 
 
 if __name__ == '__main__':

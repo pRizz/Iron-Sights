@@ -526,6 +526,23 @@ static void aChangedShaderListReplacesTheRoots(const char *work)
     CHECK(holdsText(root, "Data/shaders_base.txt", "the update's list"));
 }
 
+static void anotherRunsTemporaryNameDoesNotStopACopy(const char *work)
+{
+    char resources[PATH_MAX];
+    char root[PATH_MAX];
+    char taken[PATH_MAX];
+
+    puts("another run's temporary name does not stop a copy");
+    /* Arrange: the name a fixed temporary would take is in use */
+    makeSeedFolders(work, "seed taken", resources, root);
+    snprintf(taken, sizeof(taken), "%sgamecontrollerdb.txt.copying", root);
+    CHECK(portMacMakeFolders(taken) == 0);
+    /* Act */
+    CHECK(portMacSeedDefaults(resources, root) == 4);
+    /* Assert */
+    CHECK(holdsText(root, "gamecontrollerdb.txt", "gamecontrollerdb.txt"));
+}
+
 static void resourcesWithoutTheFilesWriteNothing(const char *work)
 {
     char resources[PATH_MAX];
@@ -563,6 +580,7 @@ int main(int argc, char **argv)
         aSecondCallCopiesNone(argv[2]);
         anEditedControllerFileIsKept(argv[2]);
         aChangedShaderListReplacesTheRoots(argv[2]);
+        anotherRunsTemporaryNameDoesNotStopACopy(argv[2]);
         resourcesWithoutTheFilesWriteNothing(argv[2]);
         return 0;
     }

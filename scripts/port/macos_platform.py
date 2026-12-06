@@ -8,24 +8,30 @@ built game.
   macos_platform.py check EXECUTABLE --rom ROM --work FOLDER
   macos_platform.py check EXECUTABLE --no-rom --work FOLDER
       Runs every case, or with --no-rom (which wins over --rom) only the cases that need no ROM,
-      each in its own folder under FOLDER, made afresh. The last line is
+      each in its own folder under FOLDER, made afresh; --cases a,h runs only those. The last line is
       `macos_platform: OK (N checks)`; otherwise a `macos_platform: FAIL` line names each failed
       case and the exit status is 1.
 
 Each case starts the game hidden (lp64_play_run's video variables, which keep a macOS window off
 the screen and the process out of the Dock, and GE_NOMSGBOX=1, so no message box opens either),
 with a HOME and GE_ICON_CACHE_DIR inside its folder whose names have a space, and never touches the
-player's own folder. With the ROM a run plays 300 frames in all: GE_STAGE_AFTER's default two
+player's own folder. While a video build's run lives, lsappinfo (read-only) is asked what its
+processes are, every 0.2 s: a run listed as a Foreground app, which has a Dock icon, fails its
+case, and so does a run that played and was never listed (a watch that saw nothing) or whose
+lsappinfo could not be asked. A headless build, which links no SDL2 (otool -L), is not watched. With the ROM a run plays 300 frames in all: GE_STAGE_AFTER's default two
 seconds of the title, then Dam. Without it the game stops at the no-ROM exit, status 3, after
 making its folder and copying the bundle's default files. A headless build runs the --no-rom
 cases the same way (CI, which has no ROM and no display). Case (e) runs without the ROM even when
 the check has one; case (f), the settings check a headless build does not make, needs the ROM and
 a video build; case (g) needs the ROM, so that the game plays, and asks nothing of any host but
-its own server on 127.0.0.1 (http_fixture.py). Run output can name the ROM's data: it stays in the work folder, under build/ and
-out of Git.
+its own server on 127.0.0.1 (http_fixture.py); cases (h) to (j), the weapon icon worker's, need
+the ROM and a video build. Run output can name the ROM's data: it stays in the work folder, under
+build/ and out of Git.
 
 The cases, and how each reads the game's log, are in macos_platform_cases.py; a later task adds
-one there and appends its entry to CASES.
+one there and appends its entry to CASES. Cases (h) to (j) need the strict tier's worker code and
+are in macos_platform_strict_cases.py, on macos/strict until that branch lands: without that file
+the check runs the other seven.
 """
 import argparse
 from dataclasses import dataclass
@@ -34,6 +40,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,6 +53,8 @@ NO_ROM_STATUS = 3
 NO_ROM_TIMEOUT_SECONDS = 60
 # What keeps a run off the owner's screen: no case may leave one of them out.
 HIDDEN_VARIABLES = ('SDL_VIDEODRIVER', 'GE_WINDOW_HIDDEN', 'SDL_MAC_BACKGROUND_APP', 'GE_NOMSGBOX')
+WATCH_SECONDS = 0.2
+FRAME_LIMIT_LINE = 'frame limit reached: frames='
 
 
 def run_problem(status: int | None, log: str, with_rom: bool) -> str | None:
@@ -88,23 +97,31 @@ def run_environment(inherited: dict[str, str], video: dict[str, str], fixed: dic
 
 @dataclass(frozen=True)
 class Run:
-    """One run of the game: its exit status (None when it was killed at its limit) and log."""
+    """One run of the game: its exit status (None when it was killed at its limit), its log, the
+    application types lsappinfo listed for its processes while it lived, and why lsappinfo could
+    not be asked, when it could not."""
     status: int | None
     log: str
+    types: frozenset[str] = frozenset()
+    maybe_watch_error: str | None = None
 
 
 @dataclass
 class Context:
-    """What a case is given: the game, the ROM (None for a --no-rom check) and its own folder."""
+    """What a case is given: the game, the ROM (None for a --no-rom check), its own folder, and
+    whether the game is a video build (platform_cases.is_video_build), whose runs are watched."""
     executable: Path
     maybe_rom: Path | None
     folder: Path
     runs: int = 0
+    video: bool = True
 
     def run(self, program: Path, home: Path, extra: dict[str, str] | None = None,
             without: tuple[str, ...] = ()) -> Run:
         """Runs PROGRAM hidden, from the case's folder, with HOME and EXTRA and without the
-        variables named in WITHOUT, and keeps its log there as run-N.log."""
+        variables named in WITHOUT, and keeps its log there as run-N.log. While it lives, a video
+        build's processes (the game and any icon worker) are sampled with lsappinfo every
+        WATCH_SECONDS."""
         self.runs += 1
         icons = self.folder/'icon cache'
         icons.mkdir(exist_ok=True)
@@ -120,19 +137,30 @@ class Context:
         fixed.update(extra or {})
         env = run_environment(dict(os.environ), lp64_play_run.VIDEO_VARIABLES, fixed, without)
         log_path = self.folder/f'run-{self.runs}.log'
-        status = None
+        watch = platform_cases.Watch(program, self.video)
+        deadline = time.monotonic() + timeout
         with log_path.open('w', encoding='utf-8') as log:
-            try:
-                status = subprocess.run([str(program)], cwd=self.folder, env=env, stdout=log,
-                                        stderr=subprocess.STDOUT, timeout=timeout).returncode
-            except subprocess.TimeoutExpired:
-                pass
-        return Run(status, log_path.read_text(encoding='utf-8', errors='replace'))
+            game = subprocess.Popen([str(program)], cwd=self.folder, env=env, stdout=log,
+                                    stderr=subprocess.STDOUT)
+        try:
+            while game.poll() is None and time.monotonic() < deadline:
+                watch.sample()
+                time.sleep(WATCH_SECONDS)
+            status = game.poll()
+        finally:
+            if game.poll() is None:
+                game.kill()
+            game.wait()
+        return Run(status, log_path.read_text(encoding='utf-8', errors='replace'), frozenset(watch.types),
+                   watch.maybe_error)
 
     def checked(self, run: Run) -> list[str]:
-        """RUN's own problem as a list (empty when it ended as expected)."""
+        """RUN's own problems: none when it ended as expected and its watch passed
+        (platform_cases.watch_problems; it played when it reached its frame limit)."""
         problem = run_problem(run.status, run.log, self.maybe_rom is not None)
-        return [] if problem is None else [problem]
+        played = self.maybe_rom is not None and FRAME_LIMIT_LINE in run.log
+        return (([] if problem is None else [problem])
+                + platform_cases.watch_problems(run.types, run.maybe_watch_error, self.video, played))
 
 
 @dataclass(frozen=True)
@@ -153,12 +181,20 @@ CASES = (
     Case('e', 'the no-ROM message', platform_cases.case_no_rom_message, without_rom=True),
     Case('f', 'an unwritable folder', platform_cases.case_unwritable_folder, without_rom=False),
     Case('g', 'nothing downloads unasked', platform_cases.case_nothing_downloads_unasked, without_rom=False),
-)
+) + tuple(Case(*entry) for entry in platform_cases.strict_cases())
 
 
-def selected(cases: tuple[Case, ...], with_rom: bool) -> list[Case]:
-    """The CASES a check runs: every one with the ROM, else those that run without it."""
-    return [case for case in cases if with_rom or case.without_rom]
+def selected(cases: tuple[Case, ...], with_rom: bool, maybe_names: tuple[str, ...] | None = None) -> list[Case]:
+    """The CASES a check runs: every one with the ROM, else those that run without it; only those
+    named in MAYBE_NAMES when it is given."""
+    return [case for case in cases
+            if (with_rom or case.without_rom) and (maybe_names is None or case.name in maybe_names)]
+
+
+def unknown_cases(names: tuple[str, ...], cases: tuple[Case, ...]) -> list[str]:
+    """The NAMES that name none of CASES."""
+    known = {case.name for case in cases}
+    return [name for name in names if name not in known]
 
 
 def summary(results: list[tuple[Case, list[str]]]) -> tuple[list[str], int]:
@@ -171,17 +207,18 @@ def summary(results: list[tuple[Case, list[str]]]) -> tuple[list[str], int]:
             for case, problems in failed], 1
 
 
-def check(executable: Path, maybe_rom: Path | None, work: Path) -> int:
+def check(executable: Path, maybe_rom: Path | None, work: Path, maybe_names: tuple[str, ...] | None = None) -> int:
     """Runs the selected cases, each in WORK/case-NAME made afresh, and prints the result."""
     executable = executable.resolve(strict=True)
     work = work.resolve()
+    video = platform_cases.is_video_build(executable)
     results = []
-    for case in selected(CASES, maybe_rom is not None):
+    for case in selected(CASES, maybe_rom is not None, maybe_names):
         folder = work/f'case {case.name}'
         if folder.exists():
             shutil.rmtree(folder)
         folder.mkdir(parents=True)
-        problems = case.check(Context(executable, maybe_rom, folder))
+        problems = case.check(Context(executable, maybe_rom, folder, video=video))
         verdict = 'PASS' if not problems else 'FAIL'
         print(f'({case.name}) {case.title}: {verdict}', flush=True)
         for problem in problems:
@@ -203,6 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument('--rom', type=Path)
     run.add_argument('--no-rom', action='store_true', help='only the cases that need no ROM')
     run.add_argument('--work', type=Path, required=True)
+    run.add_argument('--cases', help='only these cases, by letter, comma-separated (a,h)')
     args = parser.parse_args(argv)
     if args.command == 'bundle':
         print(make_bundle(args.executable, args.folder))
@@ -210,7 +248,10 @@ def main(argv: list[str] | None = None) -> int:
     if not args.no_rom and args.rom is None:
         parser.error('check needs --rom ROM or --no-rom')
     maybe_rom = None if args.no_rom else args.rom.resolve(strict=True)
-    return check(args.executable, maybe_rom, args.work)
+    maybe_names = tuple(args.cases.split(',')) if args.cases else None
+    if maybe_names is not None and unknown_cases(maybe_names, CASES):
+        parser.error(f'--cases names no case {", ".join(unknown_cases(maybe_names, CASES))}')
+    return check(args.executable, maybe_rom, args.work, maybe_names)
 
 
 if __name__ == '__main__':
