@@ -185,12 +185,24 @@ class ContainerOptionTests(unittest.TestCase):
         options = self.options()
 
         # Act
-        env = audit.run_env('dam', self.folder/'rom', self.folder/'dam', options)
+        env = audit.run_env('dam', self.folder/'rom', self.folder/'dam', options, platform='linux')
 
         # Assert
         self.assertEqual(env.get('SDL_VIDEODRIVER'), os.environ.get('SDL_VIDEODRIVER'))
         self.assertEqual(env.get('HOME'), os.environ.get('HOME'))
         self.assertNotIn('GE_ICON_CACHE_DIR', env)
+
+    def test_a_mac_run_has_its_own_home_and_icon_cache_without_a_video_driver(self):
+        # Arrange: a macOS game with no ready cache starts a worker that writes one
+        options = self.options()
+
+        # Act
+        env = audit.run_env('dam', self.folder/'rom', self.folder/'dam', options, platform='darwin')
+
+        # Assert
+        self.assertEqual((env['HOME'], env['GE_ICON_CACHE_DIR']),
+                         (str(self.folder/'dam'/'home'), str(self.folder/'dam'/'icons')))
+        self.assertEqual(env.get('SDL_VIDEODRIVER'), os.environ.get('SDL_VIDEODRIVER'))
 
     def test_a_video_driver_is_given_to_the_game(self):
         # Arrange

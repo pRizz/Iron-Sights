@@ -1,5 +1,6 @@
-"""A local HTTP server for the download tests (MAC-003, FORK-093): the HTTPS transports' harness
-(test_http_transport.sh) and the macOS platform check's download case ask it, never a real host.
+"""A local HTTP server for the download tests (MAC-003, FORK-093): the macOS platform check's
+download case asks it, never a real host, and so does the HTTPS transports' harness, which is on
+the branch macos/strict until that branch lands.
 
   http_fixture.py PORTFILE [--log FILE]
 

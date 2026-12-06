@@ -98,6 +98,14 @@ change as real only when it exceeds the runs' own slowest-to-fastest range.
   can carry environment of its own (`label=path@NAME=VALUE,...`), so one
   executable can be measured against itself with a switch flipped, and
   `bench_web.py plan --env` does the same for a browser session.
+- **A Mac run's own folders** (MAC-003 Task 6, FORK-093): on macOS each run
+  gets a `HOME` and `GE_ICON_CACHE_DIR` inside its run folder
+  (`bench_plan.folder_env`). Without it, a Mac game makes the player's
+  `~/Library/Application Support/IronSights/IronSights` when it is missing
+  and reads the weapon icon cache there (`portIconCacheInit`). A bench run is
+  a diagnostic one (`GE_FRAMES`), so it starts no icon worker, on `main`,
+  which has none on macOS, or on `macos/strict`, whose worker runs only for
+  a run that is not diagnostic. Other hosts are unchanged.
 
 **Findings while building it** (they shape how the numbers must be read):
 

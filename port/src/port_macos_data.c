@@ -4,13 +4,18 @@
  * ~/Library/Application Support/Iron Sights, which the game makes itself:
  * a bundle has no launcher script to make it, as the AppImage's AppRun does,
  * nor to copy the package's default files into it on the first run.
- * Plain C and libSystem only, so the headless build compiles it too.
+ * The weapon icon worker's tie to its game, and a hidden run's way out of
+ * the Dock, are here too (Task 6). Plain C, libSystem and CoreFoundation
+ * only, so the headless build compiles it too.
  * scripts/port/test_macos_host.sh tests it. */
 #include "port_macos.h"
 
+#include <CoreFoundation/CoreFoundation.h>
+#include <dispatch/dispatch.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -155,7 +160,9 @@ static const struct
 };
 
 #define DEFAULT_COUNT (sizeof(kDefaults) / sizeof(kDefaults[0]))
-#define TEMPORARY_SUFFIX ".copying"
+/* mkstemp's pattern: a name of its own in the destination's folder, so two
+ * first runs against one root never write the same temporary file. */
+#define TEMPORARY_SUFFIX ".XXXXXX"
 
 /* 1 when the files at a and b hold the same bytes; 0 when they differ or
  * either cannot be read. */
@@ -186,8 +193,9 @@ static int sameBytes(const char *a, const char *b)
     return same;
 }
 
-/* Copies from to to through to.copying, renamed into place, so a run that
- * stops part way leaves no half file under the real name. 0 or an errno. */
+/* Copies from to to through a temporary beside it, renamed into place, so a
+ * run that stops part way leaves no half file under the real name. 0 or an
+ * errno. */
 static int copyFile(const char *from, const char *to)
 {
     char temporary[PATH_MAX];
@@ -206,10 +214,15 @@ static int copyFile(const char *from, const char *to)
     {
         return errno;
     }
-    out = open(temporary, O_WRONLY | O_CREAT | O_TRUNC, 0644);
-    if (out < 0)
+    out = mkstemp(temporary);
+    if (out < 0 || fchmod(out, 0644) != 0)
     {
         result = errno;
+        if (out >= 0)
+        {
+            close(out);
+            unlink(temporary);
+        }
         close(in);
         return result;
     }
@@ -275,7 +288,7 @@ static int seedOne(const char *resources, const char *root, size_t index)
         /* Data/, the one folder a default file sits in below the root */
         char folder[PATH_MAX];
 
-        memcpy(folder, to, sizeof(folder));
+        memcpy(folder, to, strlen(to) + 1);
         *strrchr(folder, '/') = '\0';
         result = makeOneFolder(folder);
     }
@@ -318,4 +331,78 @@ int portMacSeedDefaults(const char *resources, const char *root)
         copied += result;
     }
     return copied;
+}
+
+/* The source's handler, on a libdispatch thread: _exit, as the parent's
+ * death means the worker's work is wanted by nobody, and atexit handlers
+ * could wait on threads that are mid-frame. */
+static void exitWithParent(void *context)
+{
+    (void) context;
+    _exit(1);
+}
+
+void portMacDieWithParent(void)
+{
+    static dispatch_source_t source;
+    pid_t parent;
+
+    if (source != NULL)
+    {
+        return;
+    }
+    /* launchd (1) adopts a process whose parent has died. */
+    parent = getppid();
+    if (parent == 1)
+    {
+        _exit(1);
+    }
+    source = dispatch_source_create(DISPATCH_SOURCE_TYPE_PROC, (uintptr_t) parent, DISPATCH_PROC_EXIT,
+                                    dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0));
+    if (source == NULL)
+    {
+        return;
+    }
+    dispatch_source_set_event_handler_f(source, exitWithParent);
+    dispatch_resume(source);
+    /* A parent that died before the source watched it sends no event. */
+    if (getppid() != parent)
+    {
+        _exit(1);
+    }
+}
+
+int portMacHintIsTrue(const char *maybeValue)
+{
+    static const char kFalse[] = "false";
+    size_t i;
+
+    if (maybeValue == NULL || maybeValue[0] == '\0' || maybeValue[0] == '0')
+    {
+        return 0;
+    }
+    /* By hand, not with strcasecmp: the game's build has its own <string.h>. */
+    for (i = 0; i < sizeof(kFalse); i++)
+    {
+        const char c = maybeValue[i];
+
+        if ((c >= 'A' && c <= 'Z' ? (char) (c - 'A' + 'a') : c) != kFalse[i])
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void portMacStayOutOfDock(void)
+{
+    CFBundleRef maybeBundle = CFBundleGetMainBundle();
+    CFDictionaryRef maybeInfo = maybeBundle != NULL ? CFBundleGetInfoDictionary(maybeBundle) : NULL;
+
+    /* The dictionary is the bundle's own, mutable in practice, and AppKit
+     * reads LSUIElement from it when it registers the app. */
+    if (maybeInfo != NULL)
+    {
+        CFDictionarySetValue((CFMutableDictionaryRef) maybeInfo, CFSTR("LSUIElement"), CFSTR("1"));
+    }
 }

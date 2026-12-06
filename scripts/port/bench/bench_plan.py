@@ -82,6 +82,18 @@ def hidden_env(platform):
     return {'GE_WINDOW_HIDDEN': '1', 'SDL_MAC_BACKGROUND_APP': '1'} if platform == 'darwin' else {}
 
 
+def folder_env(platform, folder):
+    """A run's HOME and icon cache inside its FOLDER, on a host whose sys.platform is PLATFORM.
+
+    A macOS game with no ready weapon icon cache starts a worker that writes one (MAC-003), by
+    default in the player's ~/Library/Application Support/IronSights; a run's own folders keep the
+    player's untouched, as lp64_play_run.folder_environment does. Other hosts keep their folders.
+    """
+    if platform != 'darwin':
+        return {}
+    return {'HOME': str(folder/'home'), 'GE_ICON_CACHE_DIR': str(folder/'icon cache')}
+
+
 def run_env(scenario, rom, resolution, log_path, route):
     """Environment of a measured run: fixed tick, unpaced, replaying the route.
 

@@ -46,8 +46,10 @@ LEARNED = REPO/'port'/'fast3d'/'texture_packs'/'hd_stage_prefetch.json'
 RUN_TIMEOUT_S = 600
 QUIET_WAIT_S = 900
 BASE_INI = ('[display]', 'fullscreen=window', 'vsync=0', 'maxfps=0')
-# With --video-driver, the folders of a run's own HOME and icon cache (GE_ICON_CACHE_DIR), as
-# lp64_play_run.py gives a video case: the game writes nothing outside the run's folder.
+# With --video-driver, and always on macOS, the folders of a run's own HOME and icon cache
+# (GE_ICON_CACHE_DIR), as lp64_play_run.py gives a video case: the game writes nothing outside the
+# run's folder. A macOS game with no ready weapon icon cache starts a worker that writes one, by
+# default in the player's ~/Library/Application Support/IronSights (MAC-003).
 CONTAINER_FOLDERS = ('home', 'icons')
 
 
@@ -91,21 +93,28 @@ def link_pack(source, folder):
                 shutil.copy2(path, destination)
 
 
-def container_env(folder, options):
-    """With --video-driver, the SDL driver and a HOME and icon cache inside FOLDER; else nothing."""
-    if not options.video_driver:
-        return {}
-    home, icons = (str(folder/name) for name in CONTAINER_FOLDERS)
-    return {'SDL_VIDEODRIVER': options.video_driver, 'HOME': home, 'GE_ICON_CACHE_DIR': icons}
+def own_folders(options, platform=sys.platform):
+    """Whether a run gets its own HOME and icon cache: with --video-driver, and on macOS."""
+    return bool(options.video_driver) or platform == 'darwin'
 
 
-def run_env(item, rom, folder, options):
+def container_env(folder, options, platform=sys.platform):
+    """With --video-driver the SDL driver, and with own_folders a HOME and icon cache inside
+    FOLDER; else nothing."""
+    env = {'SDL_VIDEODRIVER': options.video_driver} if options.video_driver else {}
+    if own_folders(options, platform):
+        home, icons = (str(folder/name) for name in CONTAINER_FOLDERS)
+        env.update(HOME=home, GE_ICON_CACHE_DIR=icons)
+    return env
+
+
+def run_env(item, rom, folder, options, platform=sys.platform):
     env = dict(os.environ)
     env.update(GE_ROM=str(rom), GE_WINDOW=options.window, GE_NOINPUT='1', GE_SEED='1', GE_NOINISAVE='1',
                GE_NOMSGBOX='1', GE_FRAMES='2000000000', GE_FIXEDTICK='1', GE_NOSLEEP='1', GE_HITCHMS='0',
                GE_LOADTOUR=f'{options.dwell},{options.settle}', GE_LATELOG=str(folder/'late.txt'),
                GE_BENCH=str(folder/'frames.csv'), GE_BENCH_END=str(options.max_ticks), SDL_AUDIODRIVER='dummy')
-    env.update(container_env(folder, options))
+    env.update(container_env(folder, options, platform))
     env.update(options.env)
     if options.learn_prefetch:
         env['GE_HD_USED'] = str(folder/'hd_used.txt')
@@ -120,7 +129,7 @@ def play(item, rom, folder, options):
     """Run one stage to the tour's end; returns the process exit code."""
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir(parents=True)
-    if options.video_driver:
+    if own_folders(options):
         for name in CONTAINER_FOLDERS:
             (folder/name).mkdir()
     copy = folder/options.exe.name

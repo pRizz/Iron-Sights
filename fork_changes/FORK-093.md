@@ -2252,6 +2252,142 @@ alone with an executable built from `main`'s transport file, passed;
 `bright-builds-check.ts all`, `findings=0`; `fork_inventory.py`, no
 complaint.
 
+**MAC-003 Task 6 as built (the weapon icon worker), the `main` half.**
+The worker code itself, `port/fast3d/weapon_worker.cpp` and
+`weapon_cache.cpp`, is strict tier, so it is on `macos/strict` with its
+own record, together with cases (h) to (j) and their tests. On `main`:
+
+- *The worker ends with its game.* `portMacDieWithParent()`
+  ([`port_macos_data.c`](../port/src/port_macos_data.c)) stands in for the
+  `PR_SET_PDEATHSIG` that the Linux worker uses, which macOS lacks. It
+  makes a libdispatch process source (`DISPATCH_PROC_EXIT`) on the parent
+  and `_exit(1)`s when the source fires. When `getppid()` is already 1 it
+  exits at once, and it checks the parent again after the source starts,
+  in case the parent died before then. `main`
+  ([`main.c`](../port/src/main.c)) calls it first thing, inside `__APPLE__`,
+  when `GE_ICON_WORKER` is set.
+- *Hidden runs stay out of the Dock.* The worker was meant to have no Dock
+  icon through `SDL_MAC_BACKGROUND_APP=1` in its environment. The platform
+  check's new `lsappinfo` watch found that this is not enough. SDL reads
+  the hint only to skip its own call that makes the app a regular one. An
+  executable inside a `.app` bundle whose Info.plist lacks `LSUIElement`
+  (the stand-in bundle has no Info.plist; a real one leaves the key out,
+  because the game belongs in the Dock) registers as a `Foreground` app all
+  the same, Dock icon included.
+
+  Before the fix, case (a) alone listed the bundled game as `Foreground` on
+  both of its runs. So **every stand-in-bundle run of this check since
+  Task 1** has briefly put an IronSights icon in the owner's Dock: cases
+  (a), (b), (d) to (g), and (h) to (j) on the branch. Each lasted a few
+  seconds, without a window. Runs of a bare executable, such as the mission
+  smoke and every `lp64_play_run` case, were not affected. The runs that
+  found this showed such icons as well: the branch's first check run
+  showed them for (h) to (j), and the red run of (a) for both of its runs.
+
+  The fix is `portMacStayOutOfDock()`, which sets `LSUIElement` to `"1"` in
+  the main bundle's info dictionary, the run-time way a program declares
+  itself a UI-element app. `main` calls it before any SDL call, so before
+  AppKit registers the app in `SDL_Init`, whenever
+  `portMacHintIsTrue(getenv("SDL_MAC_BACKGROUND_APP"))`. That function
+  reads the value the way SDL reads a boolean hint: unset, empty, starting
+  with `0`, or `false` in any case is off; anything else is on. The hidden
+  automated games and the worker, whose environment sets the variable,
+  take this path. A player's game never has the variable and is untouched.
+  CoreFoundation is now linked into both macOS trees (`CMakeLists.txt`).
+
+  After the fix, every `lsappinfo` sample (one each 0.2 s) listed the
+  bundled game and its worker as `UIElement`, and a bare copy as
+  `BackgroundOnly`; no sample listed one as `Foreground`.
+- *The check watches for it.*
+  [`macos_platform.py`](../scripts/port/macos_platform.py) now starts each
+  run with `Popen`. For a video build it samples `lsappinfo list`
+  (read-only) every 0.2 s for the run's processes, found by the copied
+  executable's path, which also catches the worker. A sample can miss a
+  process that lives less than that. A run fails its case when any sample
+  lists it as `Foreground`, when `ps` or `lsappinfo` cannot be asked (a
+  case problem, not a traceback), or when it played to its frame limit and
+  no sample listed it at all (a watch that saw nothing). A run that
+  stopped before its window existed (no ROM, killed early) need not have
+  been listed. The check tells a video build from a headless one by
+  whether `otool -L` names `libSDL2` (only a video build links it), and
+  never asks `lsappinfo` about a headless build, which has no app
+  registration; CI's `--no-rom` step does not depend on it. `--cases a,h`
+  runs only the named cases, and a letter that names no case is refused.
+  [`macos_platform_cases.py`](../scripts/port/macos_platform_cases.py) has
+  the helpers (`app_types`, `own_processes`, `listed_types`, `links_sdl`,
+  `watch_problems`, `Watch`) and `strict_cases()`, which registers the entries
+  of `macos_platform_strict_cases.py` when that file is there and none
+  otherwise. That file lives on `macos/strict` until the branch lands, so
+  `main`'s check runs 7 cases and the branch's runs 10.
+- *Fixes carried from earlier reviews:*
+  - `copyFile` writes through a temporary from `mkstemp("<dest>.XXXXXX")`,
+    so two first runs against one root cannot share a temporary name.
+  - The `Data/` folder name is copied as a string, not as a whole
+    `PATH_MAX` buffer.
+  - The shader-count test reads a fixture with a known count.
+  - The fixture's stop (`stop_server`) kills a server that ignores SIGTERM
+    and waits for it again, instead of raising `TimeoutExpired`.
+  - The `http_fixture.py` docstring now names its callers as they stand.
+  - A 130-character docstring line in `macos_platform.py` is rewrapped.
+- *Tools keep the player's cache untouched.* A Mac game without
+  `GE_ICON_CACHE_DIR` makes the player's
+  `~/Library/Application Support/IronSights/IronSights` when it is missing
+  and reads the weapon icon cache there (`portIconCacheInit`). `main` has
+  no macOS worker (`native preparation available on Windows and Linux`).
+  The branch adds one, but only for a run that is not diagnostic: every
+  automated tool sets `GE_FRAMES`, and `portIconCacheInit` returns before
+  preparing for such a run, so the mission smoke's logs have no
+  `ge: icons:` line at all.
+  - `audit_buffers.py --video` and `lp64_equiv.py --video` already gave
+    each run its own `HOME` and `GE_ICON_CACHE_DIR`
+    (`lp64_play_run.folder_environment`).
+  - `bench.py` now does too, on macOS (`bench_plan.folder_env`, FORK-085).
+  - `late_load_audit.py` now does so on macOS without `--video-driver` as
+    well (FORK-090).
+
+*What the branch's worker costs the game* (measured in the worktree with
+both halves, since `main` alone has no macOS worker: hidden runs of a bare
+copy at the shipped tick, 120, Dam after two seconds of the title, 2,400
+frames):
+
+- **The run that prepares in the background.** The worker lived from start
+  to just after Dam's first frame. Ten title frames of 25.0 to 33.3 ms were
+  logged as `ge: hitch:` lines, and Dam's first frame took 109.7 ms (gl
+  49.0 ms).
+- **The run with the ready cache.** Six title frames of 25.0 to 25.3 ms,
+  and Dam's first frame took 91.7 ms (gl 26.3 ms).
+- After `ready`, neither run logged a hitch.
+
+So the branch's worker adds about 18 ms to Dam's first frame, which is
+already a loading frame (`clock reset`), and a few title frames of up to
+33 ms. No frame of play stalls. `GE_ICON_STAGE=1`, the in-process way, stays the
+alternative and was not measured.
+
+*Ran, in the worktree:*
+- `test_macos_host.sh`, `test_macos_host: PASS (64-bit)`. It now also
+  builds the new
+  [`test_macos_host_process.c`](../scripts/port/test_macos_host_process.c):
+  a child is gone within 1 s of its parent's `SIGKILL`; a child whose
+  parent is already gone ends at once; the hint is read as SDL reads it;
+  and the main bundle is marked `LSUIElement`.
+- `test_macos_platform.py`, `OK` (22 tests).
+- `test_macos_platform_cases.py`, `OK` (50 tests).
+- `test_bench.py` and `test_late_load_audit.py`, `OK`.
+- `check build/mac/video/IronSights --rom ...`:
+  - without the strict file, `macos_platform: OK (7 checks)`;
+  - with it (the branch's three cases, which need the branch's worker),
+    `OK (10 checks)`;
+  - `--no-rom` with the headless build, `OK (5 checks)`.
+- The mission smoke, 20 `PASS`.
+- `macos_harnesses.sh`, `53 passed, 2 skipped by name, 0 failed`.
+- The video tree: `426 files compiled, 0 failed`,
+  `OK: 33 narrowings in 19 files, all allowed`.
+- The headless tree, `OK: 705 weak references, 0 strong`.
+
+No process of any run was left behind, and a read-only listing of
+`~/Library/Application Support/IronSights` was the same before and after
+the platform runs and the smoke.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

@@ -318,6 +318,17 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(plan.hidden_env('win32'), {})
         self.assertEqual(plan.hidden_env('linux'), {})
 
+    def test_a_mac_run_keeps_its_home_and_icon_cache_in_its_folder(self):
+        # Act
+        env = plan.folder_env('darwin', Path('/runs/one run'))
+
+        # Assert: never the player's Application Support, where a worker would write the cache
+        self.assertEqual(env, {'HOME': '/runs/one run/home', 'GE_ICON_CACHE_DIR': '/runs/one run/icon cache'})
+
+    def test_other_hosts_keep_their_folders(self):
+        # Act and assert
+        self.assertEqual((plan.folder_env('win32', Path('/r')), plan.folder_env('linux', Path('/r'))), ({}, {}))
+
     def test_a_run_off_windows_without_out_is_refused(self):
         # Act, Assert: the default would put results and run folders under build_win
         with self.assertRaisesRegex(SystemExit, '--out'):
