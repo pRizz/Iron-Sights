@@ -19,8 +19,10 @@ game works very well") and found one fault, the system's arrow drawn over
 the game, fixed the same day ("After the owner's session" below), and
 decided that the render thread stays on for macOS. Still to come: a Mac
 session rebuilds `main`'s video tree, reruns the task check there and
-marks the milestone Done. MAC-003
-to MAC-006 are not started.
+marks the milestone Done. MAC-003 is planned
+([its plan](../scripts/port/macos_mac_003.md), 2026-12-05) and awaits the
+owner's acceptance of four recommendations; nothing in it is built.
+MAC-004 to MAC-006 are not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -1878,6 +1880,68 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   passed when rerun. The play sets
   and the comparison against Linux were not rerun: the change is reached
   only with a focused, shown window, which no tool run has.
+
+**MAC-003's plan (2026-12-05, documentation only).**
+[`scripts/port/macos_mac_003.md`](../scripts/port/macos_mac_003.md) plans
+the platform features in 11 tasks: the player's folder and its first-run
+defaults, the no-ROM message, downloads, the weapon icon worker, the file
+pickers, the four defects the 64-bit plan's review recorded, the About
+dialog's platform line, and two things MAC-002 handed on. The owner asked
+for the draft on 2026-12-05 ("Yes, draft it", in the MAC-002 session); it
+awaits acceptance. It was measured with copies of the video build MAC-002
+left at `macos/strict` 63664e2 (which holds `main` e02893d), in a scratch
+folder outside the repository, since deleted; no source, tool or workflow
+file changed, and nothing it describes is built. The runs were hidden
+except three that were not announced to the owner first, as the rules
+ask: the no-ROM box shown for about 3 seconds, and two worker runs that
+each put a second icon in the Dock for about 3 seconds. What the
+measurements found, each with its file reference in the plan:
+
+- A data root whose path has a space and non-ASCII letters runs: the
+  root line, the default `midas.ini`, saves, 183 controller mappings and
+  the 89 programs of the shader list.
+- A root that does not exist is not made. The game then plays with
+  `saves are memory-only` in its log and no `midas.ini`, and shows the
+  player nothing. On Linux the AppImage's launcher makes the folder; an
+  app bundle has no launcher, so the game must.
+- A root made but empty plays without controller mappings and compiles
+  18 programs during Dam's first frame (20.6 ms of a 99.1 ms frame): the
+  late loads the packaged shader list prevents.
+- With no ROM, SDL's message box (an `NSAlert`, 410x550) is on screen
+  before any window, and the game waits in it; with `GE_NOMSGBOX=1` it
+  exits 3. The text offers dragging a ROM onto the game, which nothing
+  on macOS does.
+- The system's `libcurl.4.dylib` (8.7.1), opened with `dlopen`, answers
+  the entry points and option numbers `enhanced_fonts_http.cpp` uses: an
+  HTTPS page came back with status 200. The game's own loader names
+  `libcurl.so.4` and its guards say `__linux__`, so today macOS has no
+  transport. The updater takes the same transport and stays off in a
+  local build and without a macOS flavor (read, not run).
+- The weapon icon worker, started by hand as `weapon_worker.cpp` starts
+  it and from a folder with a space, exits 0 in 3 seconds with 38 of 38
+  icons and a 12,779,712-byte cache that a normal run then reuses. While
+  it runs it is a foreground app with a Dock icon. The code that starts
+  it is compiled for Windows and Linux only and uses `/proc/self/exe`
+  and `prctl`.
+- `sysdir` (libSystem) names `~/Library/Application Support` without
+  Objective-C. SDL's preference folder, where the icon cache lives,
+  already has a space in its path.
+- Export and Import find no zenity or kdialog on macOS and say so (read,
+  not run). `test_posix_dialog.sh` and `test_save_transfer.sh` pass on
+  macOS and cover none of the four recorded defects.
+
+The plan puts four recommendations to the owner: build MAC-003 now on
+`macos/strict`, on top of MAC-002's unlanded half and after a recorded
+mark, so that one laptop session can land both milestones (the laptop
+landed MAC-002's half later that day, and the plan's decision 1 has a
+note saying so); make the file
+pickers the system's own panels, called from C through `objc_msgSend`
+as the pointer fix calls AppKit, in place of the macOS plan's drafting
+call for `osascript`; name the platform and processor in the About
+dialog of every build; and, of the four things MAC-002's row hands on,
+take the two that are macOS-only (another platform's key names; the
+green button's fullscreen) and leave the two that change shipped builds.
+The macOS plan's milestone, status row and question point at it.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
