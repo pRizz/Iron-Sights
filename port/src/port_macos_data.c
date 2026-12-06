@@ -400,7 +400,11 @@ void portMacStayOutOfDock(void)
     CFDictionaryRef maybeInfo = maybeBundle != NULL ? CFBundleGetInfoDictionary(maybeBundle) : NULL;
 
     /* The dictionary is the bundle's own, mutable in practice, and AppKit
-     * reads LSUIElement from it when it registers the app. */
+     * reads LSUIElement from it when it registers the app. The cast has no
+     * fallback: were it immutable, CoreFoundation would refuse the set (or
+     * trap), and the hidden run would be a Foreground app with a Dock icon.
+     * The platform check's lsappinfo watch, which fails a run listed as
+     * Foreground, is what would catch that. */
     if (maybeInfo != NULL)
     {
         CFDictionarySetValue((CFMutableDictionaryRef) maybeInfo, CFSTR("LSUIElement"), CFSTR("1"));

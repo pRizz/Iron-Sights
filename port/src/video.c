@@ -3058,6 +3058,42 @@ static int videoIniWriteKeys(const char *section, const char *const *keys, const
     return written;
 }
 
+#if defined(__APPLE__)
+/* MAC-003 Task 10: the Display Mode the ini held when the exit saver was
+ * armed, or last saved by it. The system's fullscreen (the green button,
+ * Control-Command-F) changes s_CfgFullscreen through videoOnFullscreenChanged
+ * as Option-Return does, and saves nothing; a player who quits in it expects
+ * to come back to it, so when the last change of the mode was the follow's
+ * (portMacExitSavesDisplayMode: only gfx_sdl2's follow, on MAC-003's
+ * strict-tier branch, arms it), the exit saves the mode with the window, in
+ * Port Options' words. Option-Return, the row and the console are saved by
+ * the next ordinary save, as on Windows and Linux; portIniWriteStrs keeps
+ * this value current when that save writes the mode, so the exit compares
+ * with what the ini really holds. */
+static int s_MacSavedFullscreen = -1;
+
+static void videoMacSaveDisplayMode(void)
+{
+    static const char *const keys[] = { "fullscreen" };
+    const char *vals[1];
+
+    if (s_MacSavedFullscreen < 0
+        || !portMacExitSavesDisplayMode(s_CfgFullscreen != s_MacSavedFullscreen,
+                                        s_MacSavedFullscreen == VIDEO_FS_EXCLUSIVE,
+                                        s_CfgFullscreen == VIDEO_FS_WINDOWED))
+    {
+        return;
+    }
+    vals[0] = (s_CfgFullscreen == VIDEO_FS_WINDOWED) ? "windowed"
+            : (s_CfgFullscreen == VIDEO_FS_EXCLUSIVE) ? "exclusive" : "fullscreen";
+    if (videoIniWriteKeys("[display]", keys, vals, 1, 0))
+    {
+        s_MacSavedFullscreen = s_CfgFullscreen;
+        printf("ge: midas.ini: saved display mode %s\n", vals[0]);
+    }
+}
+#endif
+
 /**
  * Port Options page (port_options.c): persist integer keys of one section
  * in place, right when the player changes them. Same harness guard as the
@@ -3078,6 +3114,14 @@ s32 portIniWriteStrs(const char *section, const char *const *keys, const char *c
     }
     if (videoIniWriteKeys(section, keys, vals, (int) n, 1))
     {
+#if defined(__APPLE__)
+        const char *maybeMode = portMacIniDisplayModeWritten(section, keys, vals, (int) n);
+
+        if (maybeMode != NULL && s_MacSavedFullscreen >= 0)
+        {
+            s_MacSavedFullscreen = videoDisplayMode(maybeMode); /* the exit save compares with this */
+        }
+#endif
         printf("ge: midas.ini: saved %d %s option(s)\n", (int) n, section);
         return 1;
     }
@@ -3413,40 +3457,6 @@ static void videoIniDropSection(const char *section)
     for (i = 0; i < nlines; i++) SDL_free(lines[i]);
     SDL_free(lines);
 }
-
-#if defined(__APPLE__)
-/* MAC-003 Task 10: the Display Mode the ini held when the exit saver was
- * armed, or last saved by it. The system's fullscreen (the green button,
- * Control-Command-F) changes s_CfgFullscreen through videoOnFullscreenChanged
- * as Option-Return does, and saves nothing; a player who quits in it expects
- * to come back to it, so when the last change of the mode was the follow's
- * (portMacExitSavesDisplayMode: only gfx_sdl2's follow, on MAC-003's
- * strict-tier branch, arms it), the exit saves the mode with the window, in
- * Port Options' words. Option-Return, the row and the console are saved by
- * the next ordinary save, as on Windows and Linux. */
-static int s_MacSavedFullscreen = -1;
-
-static void videoMacSaveDisplayMode(void)
-{
-    static const char *const keys[] = { "fullscreen" };
-    const char *vals[1];
-
-    if (s_MacSavedFullscreen < 0
-        || !portMacExitSavesDisplayMode(s_CfgFullscreen != s_MacSavedFullscreen,
-                                        s_MacSavedFullscreen == VIDEO_FS_EXCLUSIVE,
-                                        s_CfgFullscreen == VIDEO_FS_WINDOWED))
-    {
-        return;
-    }
-    vals[0] = (s_CfgFullscreen == VIDEO_FS_WINDOWED) ? "windowed"
-            : (s_CfgFullscreen == VIDEO_FS_EXCLUSIVE) ? "exclusive" : "fullscreen";
-    if (videoIniWriteKeys("[display]", keys, vals, 1, 0))
-    {
-        s_MacSavedFullscreen = s_CfgFullscreen;
-        printf("ge: midas.ini: saved display mode %s\n", vals[0]);
-    }
-}
-#endif
 
 static void videoSaveWindowIni(void)
 {

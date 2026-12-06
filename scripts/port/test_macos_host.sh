@@ -6,8 +6,9 @@
 # and the rule and the count that hide the system pointer over the game's
 # window (MAC-002; a video build's, so the file is compiled as one); and from
 # port/src/port_macos_data.c the bundle's resources, the player's folder and
-# the folders made for it (MAC-003 Task 1) and the default files copied into
-# it (MAC-003 Task 2), in folders whose names have a space; and, built on its
+# the folders made for it (MAC-003 Task 1) and, built on its own from
+# test_macos_defaults.c, the default files copied into it (MAC-003 Task 2),
+# in folders whose names have a space; and, built on its
 # own from test_macos_host_process.c (MAC-003 Task 6), that a process asking
 # to end with its parent (the weapon icon worker) does, and that one asked
 # to stay out of the Dock marks itself a UI-element app; and, built on its own
@@ -45,8 +46,12 @@ for width in $widths; do
     "$work/a folder/link$width" "$work/host$width"
     mkdir "$work/folders $width"
     "$work/host$width" --folders "$work/folders $width"
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        scripts/port/test_macos_defaults.c port/src/port_macos_data.c \
+        -framework CoreFoundation -o "$work/defaults$width"
     mkdir "$work/defaults $width"
-    "$work/host$width" --defaults "$work/defaults $width"
+    "$work/defaults$width" "$work/defaults $width"
     # shellcheck disable=SC2046  # harness_flags prints separate flags
     "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
         scripts/port/test_macos_host_process.c port/src/port_macos_data.c \

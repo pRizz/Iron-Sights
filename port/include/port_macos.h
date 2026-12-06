@@ -44,7 +44,8 @@ size_t portMacExecutablePath(char *buffer, size_t size);
  * portMacPlayerFolder writes <home>/Library/Application Support/Iron Sights/
  * to out, the middle part as the system names the user's Application
  * Support folder, and returns its length; 0, leaving out alone, when it does
- * not fit or home is not absolute.
+ * not fit, home is not absolute, or the system gives no path for that
+ * folder.
  *
  * portMacMakeFolders makes path and every missing parent, mode 0755, and
  * returns 0 (also when they all exist) or the errno of the first that could
@@ -120,10 +121,16 @@ int portMacModifierKey(const char *name);
  * mode: the change right after the hook arms the exit save, any other
  * disarms it. portMacExitSavesDisplayMode is 1 when the exit should write
  * the mode: armed, changed from what the ini holds, and never windowed over
- * a chosen exclusive. */
+ * a chosen exclusive. What the ini holds is what the exit save, or an
+ * ordinary save, last wrote there: portMacIniDisplayModeWritten gives the
+ * value an ordinary save of section writes for the mode (keys[i]
+ * "fullscreen" in "[display]"), and NULL when it writes none, so that
+ * video.c's portIniWriteStrs can keep its idea of the ini current. */
 void portMacFullscreenFollowed(void);
 void portMacDisplayModeChanged(void);
 int portMacExitSavesDisplayMode(int changed, int savedIsExclusive, int nowIsWindowed);
+const char *portMacIniDisplayModeWritten(const char *section, const char *const *keys,
+                                         const char *const *vals, int n);
 
 #ifdef GE_VIDEO
 /* The system pointer over the game's window (MAC-002). SDL hides it by
@@ -180,11 +187,11 @@ int portMacPointerIsHidden(void);
  * on the main thread or portMacPanelMissing finds a message missing, and -1
  * when OK came without a file or the chosen path does not fit in size
  * bytes; the log names which, and a caller's message for -1 must be true
- * of all of them. out is written only for 1. The save panel adds .json to a name without it and asks before
- * replacing a file itself. The pointer is shown for the panel
- * (portMacPointerSetHidden) and the next poll hides it again; nsWindow, the
- * game's NSWindow or NULL, takes the keys back afterwards if AppKit has not
- * already given them to it. A panel is on the screen whatever hides the
+ * of all of them. out is written only for 1. The save panel adds .json to
+ * a name without it and asks before replacing a file itself. The pointer
+ * is shown for the panel (portMacPointerSetHidden) and the next poll hides
+ * it again; nsWindow, the game's NSWindow or NULL, takes the keys back
+ * afterwards if AppKit has not already given them to it. A panel is on the screen whatever hides the
  * game's window, so no automated run may reach this.
  *
  * portMacPanelResult is its rule for the answer, with no AppKit in it:
@@ -196,8 +203,7 @@ int portMacPointerIsHidden(void);
  * portMacPanelMissing counts the messages portMacChooseFile sends that this
  * process cannot answer as the C code calls them (the toggle below checks
  * its own message, so a system without it keeps its panels): the class is
- * not loaded,
- * it has no such method, or the method's argument and return types are not
+ * not loaded, it has no such method, or the method's argument and return types are not
  * the ones the call was written for. No compiler checks a message sent
  * through objc_msgSend, and a wrong one ends the game; this does at run
  * time what an Objective-C compiler would have. 0 when every one is there;
@@ -207,6 +213,12 @@ int portMacPointerIsHidden(void);
  * portMacSaveTransferProbeKind reads GE_SAVE_TRANSFER_PROBE's value for the
  * test run's hook in video.c: 1 for "export", 0 for "import", -1 for
  * anything else and for NULL. */
+int portMacChooseFile(int exporting, const char *message, const char *folder, const char *name, void *nsWindow,
+                      char *out, size_t size);
+int portMacPanelResult(long response, const char *maybePath, char *out, size_t size);
+const char *portMacPanelResultText(int result, const char *maybePath);
+int portMacPanelMissing(const char **className, const char **selector);
+int portMacSaveTransferProbeKind(const char *maybeValue);
 
 /* The system's own fullscreen (MAC-003 Task 10, port_macos_panel.c):
  * portMacWindowToggleFullScreen sends nsWindow, the game's NSWindow, the
@@ -219,12 +231,6 @@ int portMacPointerIsHidden(void);
  * call is written, and for a window that is not shown (a hidden run's),
  * which the toggle would bring onto the screen. It returns 1 when the
  * message was sent and 0 when it was not. */
-int portMacChooseFile(int exporting, const char *message, const char *folder, const char *name, void *nsWindow,
-                      char *out, size_t size);
-int portMacPanelResult(long response, const char *maybePath, char *out, size_t size);
-const char *portMacPanelResultText(int result, const char *maybePath);
-int portMacPanelMissing(const char **className, const char **selector);
-int portMacSaveTransferProbeKind(const char *maybeValue);
 int portMacWindowToggleFullScreen(void *nsWindow);
 #endif
 

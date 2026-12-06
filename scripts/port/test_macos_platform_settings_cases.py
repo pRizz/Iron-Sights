@@ -1,5 +1,6 @@
 """ROM-free tests for macos_platform_settings_cases.py: the Windows midas.ini case (k) writes and
-how it reads the game's log, on fake logs (no game is started)."""
+how it and the player's folder cases (l) and (m) read the game's log, on fake logs (no game is
+started)."""
 import importlib.util
 from pathlib import Path
 import sys
@@ -121,6 +122,78 @@ class Case(unittest.TestCase):
 
         # Assert
         self.assertEqual((name, without_rom), ('k', False))
+
+
+ROOT = Path('/Users/me/case l/home l é/Library/Application Support/Iron Sights')
+UNMADE = f'ge: root: could not make {ROOT}/: Not a directory\n'
+USED = Path('/Users/me/case m/Iron Sights.app/Contents/MacOS')
+UNNAMED = (f"ge: root: could not name the player's folder (the system gave no Application Support folder, "
+           f"or the path is too long); using {USED}/\nge: root: {USED}/\n")
+
+
+class UnmadeProblems(unittest.TestCase):
+    def test_a_run_that_names_the_folder_it_could_not_make_passes(self):
+        # Act and assert
+        self.assertEqual(settings.unmade_problems(UNMADE + f'ge: root: {ROOT}/\n', ROOT), [])
+
+    def test_a_run_that_does_not_say_so_fails(self):
+        # Act
+        problems = settings.unmade_problems(f'ge: root: {ROOT}/\n', ROOT)
+
+        # Assert
+        self.assertEqual(problems, [f'no line: ge: root: could not make {ROOT}/: Not a directory'])
+
+    def test_a_run_that_says_it_made_a_folder_fails(self):
+        # Arrange
+        log = UNMADE + 'ge: root: made /Users/me/elsewhere/\n'
+
+        # Act
+        problems = settings.unmade_problems(log, ROOT)
+
+        # Assert
+        self.assertEqual(problems, ['the game says it made /Users/me/elsewhere/'])
+
+
+class UnnamedProblems(unittest.TestCase):
+    def test_a_run_that_names_the_cause_and_the_folder_it_uses_passes(self):
+        # Act and assert
+        self.assertEqual(settings.unnamed_problems(UNNAMED, USED), [])
+
+    def test_a_run_that_does_not_say_so_fails(self):
+        # Act
+        problems = settings.unnamed_problems(f'ge: root: {USED}/\n', USED)
+
+        # Assert
+        self.assertEqual(problems, [f"no line: ge: root: could not name the player's folder (...); using {USED}/"])
+
+    def test_a_run_rooted_elsewhere_fails(self):
+        # Arrange
+        log = UNNAMED + 'ge: root: /Users/me/other/\n'
+
+        # Act
+        problems = settings.unnamed_problems(log, USED)
+
+        # Assert
+        self.assertEqual(problems, [f"root '/Users/me/other/', expected '{USED}/'"])
+
+
+class FolderCases(unittest.TestCase):
+    def test_the_cases_are_l_and_m_and_need_no_rom(self):
+        # Act
+        entries = [(name, without_rom) for name, _, _, without_rom in settings.FOLDER_CASES]
+
+        # Assert
+        self.assertEqual(entries, [('l', True), ('m', True)])
+
+    def test_the_long_home_does_not_fit_the_root(self):
+        # Arrange: main.c's sPortRootDir is 1024 bytes, one kept for the NUL
+        home = Path('/').joinpath(*[settings.LONG_HOME_PART] * settings.LONG_HOME_PARTS)
+
+        # Act
+        length = len(str(home/settings.PLAYER_FOLDER)) + 1
+
+        # Assert
+        self.assertGreaterEqual(length, 1023)
 
 
 if __name__ == '__main__':
