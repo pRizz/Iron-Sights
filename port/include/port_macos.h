@@ -40,21 +40,30 @@ size_t portMacExecutablePath(char *buffer, size_t size);
  * count as well as SDL's state.
  *
  * portMacPointerShouldHide is the rule, 1 to hide: the mouse feature is on,
- * the game's window takes the keys, and the pointer is captured or over the
- * window. Off the window (title bar, menu bar, Dock) and for another app it
- * shows.
+ * the game's window takes the keys, and the pointer is captured, or the
+ * game fills the screen the pointer is on, or the pointer is over the
+ * window. A fullscreen game hides it all over its screen (owner decision,
+ * 2026-12-05): above the picture is the strip beside the camera housing,
+ * and a free pointer nobody can see ends up pinned there. For a game in a
+ * window it shows off the window (title bar, menu bar, Dock), and for
+ * another app it always shows.
  *
- * portMacPointerOverWindow asks the window server whether nsWindow (an
- * NSWindow, SDL's for the game) is the topmost window under the pointer:
- * 1 when it is, 0 over the Dock, another app's window or the desktop, and 0
- * for NULL. SDL's own mouse focus cannot say: macOS sends a window nothing
- * when the pointer goes straight from it onto something lying over it.
+ * portMacWindowIsFullScreen says whether nsWindow (an NSWindow, SDL's for
+ * the game) is in the system's fullscreen, however it got there: SDL's own
+ * flag misses the green button and Control-Command-F. 0 for NULL.
+ *
+ * portMacPointerOverWindow asks the window server whether nsWindow is the
+ * topmost window under the pointer: 1 when it is, 0 over the Dock, another
+ * app's window or the desktop, and 0 for NULL. SDL's own mouse focus
+ * cannot say: macOS sends a window nothing when the pointer goes straight
+ * from it onto something lying over it.
  *
  * portMacPointerSetHidden hides or shows the pointer, touching the count
  * only on a change, so it can be called every poll. Returns 1 when it
  * changed something and 0 when the pointer already was so, or when the
- * window server refused. All three on the main thread. */
-int portMacPointerShouldHide(int mouseOn, int windowFocused, int captured, int overWindow);
+ * window server refused. All four on the main thread. */
+int portMacPointerShouldHide(int mouseOn, int windowFocused, int captured, int fillsPointerScreen, int overWindow);
+int portMacWindowIsFullScreen(void *nsWindow);
 int portMacPointerOverWindow(void *nsWindow);
 int portMacPointerSetHidden(int hidden);
 #endif

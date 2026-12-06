@@ -1697,22 +1697,41 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   *The fix,* all in files outside the strict tier and compiled only on
   macOS. `port/src/port_macos.c` (in a video build) gains
   `portMacPointerShouldHide`, the rule (the mouse feature is on, the
-  game's window takes the keys, and the pointer is captured or over the
-  window), `portMacPointerOverWindow`, which asks AppKit through
-  `objc_msgSend` whether the game's window is the topmost one under the
-  pointer, and `portMacPointerSetHidden`, which calls `CGDisplayHideCursor`
-  or `CGDisplayShowCursor` once a change and keeps the state when the
+  game's window takes the keys, and the pointer is captured, or the game
+  fills the screen the pointer is on, or the pointer is over the window),
+  `portMacWindowIsFullScreen` and `portMacPointerOverWindow`, which ask
+  AppKit through `objc_msgSend` for the window's fullscreen style and
+  whether the game's window is the topmost one under the pointer, and
+  `portMacPointerSetHidden`, which calls `CGDisplayHideCursor` or
+  `CGDisplayShowCursor` once a change and keeps the state when the
   window server refuses. `input_pc.c` calls them at both ends of
   `portInputMouseUpdate` inside `#if defined(__APPLE__)`
-  (`inputMacPointerUpdate`), with SDL's mouse focus for "within the
-  window's picture" (it is clear on the title bar and on the strip beside
-  the camera housing, where the menu bar comes down). The window server
-  is asked as well because SDL's flag stays set when the pointer goes
-  straight from the window onto something lying over it: measured with a
-  window reaching under the Dock, SDL said 1 on the Dock and the window
-  server 0. That question is a round trip, 28 us a call over 20,000
-  calls, so it is asked only in the menus, when it decides, and never
-  while the mouse is captured. A system dialog (About, a save import, a
+  (`inputMacPointerUpdate`). *In a window* it takes SDL's mouse focus
+  for "within the window's picture" (clear on the title bar) and asks
+  the window server as well, because SDL's flag stays set when the
+  pointer goes straight from the window onto something lying over it:
+  measured with a window reaching under the Dock, SDL said 1 on the Dock
+  and the window server 0. That question is a round trip, 28 us a call
+  over 20,000 calls, so it is asked only in a window, in the menus, when
+  it decides, and never while the mouse is captured. *In fullscreen* the
+  pointer is hidden all over the screen the game fills (owner decision,
+  2026-12-05). The first form of the fix showed it off the picture
+  there too, and the owner saw the arrow again "briefly" when moving the
+  mouse during a mission's opening camera: above the picture is the
+  33-point strip beside the camera housing, which is the menu bar's
+  window (the window server's, layer 24) and not the game's, and a free
+  pointer nobody can see is soon pinned against the top edge. Sampled
+  every 4 ms, the pointer was never drawn while shaken in the middle of
+  the picture and was drawn only in that strip. So the menu bar still
+  comes down up there, with no pointer to see; Option-Return leaves
+  fullscreen and Command-Tab gives the pointer back. Fullscreen is SDL's
+  flag (its borderless and exclusive modes) or AppKit's style, since
+  SDL's flag stays clear when the green button or Control-Command-F did
+  it (measured). On a Mac with more than one display the pointer shows
+  again on a display the game is not on; that is asked as "within another
+  display's bounds", because at a screen's last row the system's position
+  rounds to one past the bounds (a pointer held at the left edge was
+  drawn in 126 of 204 samples while the test was "within ours"). A system dialog (About, a save import, a
   fatal error) runs on the main thread and stops the polls, so an SDL
   event watch shows the pointer when the window loses the keys: without
   it an SDL message box opened with the pointer hidden, with it the
@@ -1720,24 +1739,28 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   CoreGraphics and libobjc for the macOS video build. SDL's own state is
   left as it was, so nothing changes on another platform. No setting.
   *What ran,* at `macos/strict` merged with `main` 91c84cd plus this
-  change. `test_macos_host.sh`, first failing on the three missing
-  functions, passes with six new cases (the rule's four, no window, and
-  the count touched once a change). With real mouse events posted by a
-  second process and the pointer read as above: in the system's
-  fullscreen, hidden at the centre, the corners' side and the left and
-  bottom edges of the title screen, drawn on the strip above the picture
-  and hidden again below it; in Dam, hidden through the opening camera
-  (where it was drawn before), on capture and in play; in a 640x480
-  window, hidden inside, drawn on the title bar, beside the window and
-  on the Dock, hidden again inside; drawn after the game quits in each
-  run. Under Xcode's Main Thread Checker with `GE_WINDOW_EXERCISE=600`
-  and the mouse moving: no report, and the pointer hidden again after
-  each change of the window. A game started from a background shell in a
+  change. `test_macos_host.sh`, first failing on the missing functions
+  and then on the rule's new argument, passes with eight new cases (the
+  rule's five, no window twice, and the count touched once a change).
+  With real mouse events posted by a second process, and
+  `CGCursorIsVisible` sampled every 4 ms while the pointer glides to
+  each place and stays there: in the system's fullscreen at the title
+  screen, never drawn at the centre, in the strip, pinned at the top
+  edge, at the left, right and bottom edges or a few points past any of
+  them; in Dam, never drawn through the opening camera (where it was
+  drawn before), in the strip during it, on capture and in play; in a
+  640x480 window, never drawn while inside and drawn the whole time on
+  the title bar, beside the window and on the Dock; drawn after the game
+  quits in each run. Under Xcode's Main Thread Checker with
+  `GE_WINDOW_EXERCISE=600` and the mouse moving: no report, and the
+  pointer hidden through each change of the window. Two displays were
+  not tried: this Mac had only its own. A game started from a background shell in a
   window does not come to the front on macOS 27 (the fullscreen one
   does), so the window run was brought forward by its process id; that
   is how macOS treats a program started that way, and is not changed
   here.
-  The rest, hidden: the video tree builds with `OK: 702 weak references,
+  The rest, hidden, run for each of the fix's two forms with the same
+  figures: the video tree builds with `OK: 702 weak references,
   0 strong`, gate 425 files, 0 failed, `OK: 33 narrowings in 19 files,
   all allowed`; 20 of 20 missions; the headless tree `OK: 705 weak
   references, 0 strong` and `OK: ran 600 frames`; `macos_harnesses: 52
@@ -1745,8 +1768,10 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   (`input_pc.c`, `CMakeLists.txt`): the x86_64 Linux gate 391 and 434
   files, 0 failed, with its narrowing and unprototyped checks;
   `lp64_casts.py check` and `lp64_overlays.py check --no-defects` as
-  before; `compare_win32.py commits HEAD WORKTREE` at `main` 91c84cd
-  `identical in loaded code and data; .buildid differs`. The play sets
+  before; `compare_win32.py commits HEAD WORKTREE` at `main` 91c84cd and
+  again at 6c2343c `identical in loaded code and data; .buildid
+  differs`. CI on `main` was green in every job for the first form
+  (6c2343c), `macos-arm64-tests` among them. The play sets
   and the comparison against Linux were not rerun: the change is reached
   only with a focused, shown window, which no tool run has.
 

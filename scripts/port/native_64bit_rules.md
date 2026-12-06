@@ -72,10 +72,11 @@ the main thread. The system pointer over the game is hidden by the window
 server's count (`portMacPointerSetHidden`, set each poll in
 `input_pc.c`), not by `SDL_ShowCursor` alone, which macOS 27 does not
 honour once the mouse moves: a change to the mouse's capture, to window
-focus or to a system dialog keeps the pointer hidden over the game's
-picture and shown everywhere else, and is checked with real mouse
-movement, since a warped pointer and a hidden window never show the
-arrow.
+focus, to fullscreen or to a system dialog keeps the pointer hidden over
+the picture of a game in a window and all over the screen of a
+fullscreen one (owner decision, 2026-12-05), and shown everywhere else,
+and is checked with real mouse movement, since a warped pointer and a
+hidden window never show the arrow.
 
 ## Windows x64 trees and runs
 

@@ -127,9 +127,22 @@ size_t portMacExecutablePath(char *buffer, size_t size)
 }
 
 #ifdef GE_VIDEO
-int portMacPointerShouldHide(int mouseOn, int windowFocused, int captured, int overWindow)
+/* NSWindowStyleMaskFullScreen: AppKit's headers are Objective-C. */
+#define MAC_STYLE_FULL_SCREEN (1UL << 14)
+
+int portMacPointerShouldHide(int mouseOn, int windowFocused, int captured, int fillsPointerScreen, int overWindow)
 {
-    return mouseOn && windowFocused && (captured || overWindow);
+    return mouseOn && windowFocused && (captured || fillsPointerScreen || overWindow);
+}
+
+int portMacWindowIsFullScreen(void *nsWindow)
+{
+    if (nsWindow == NULL)
+    {
+        return 0;
+    }
+    return (((unsigned long (*)(id, SEL)) objc_msgSend)((id) nsWindow, sel_registerName("styleMask"))
+            & MAC_STYLE_FULL_SCREEN) != 0;
 }
 
 int portMacPointerOverWindow(void *nsWindow)
