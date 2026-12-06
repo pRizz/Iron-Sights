@@ -1,9 +1,13 @@
 """ROM-free tests for macos_platform.py: how it judges a run, the environment it gives one, the
 cases it picks and its closing lines, on fake logs (no game is started). The cases' own tests are
 in test_macos_platform_cases.py."""
+import contextlib
 import importlib.util
+import io
 from pathlib import Path
+import tempfile
 import unittest
+from unittest import mock
 
 spec = importlib.util.spec_from_file_location('macos_platform', Path(__file__).with_name('macos_platform.py'))
 platform = importlib.util.module_from_spec(spec)
@@ -193,6 +197,55 @@ class UnknownCases(unittest.TestCase):
 
         # Act and assert
         self.assertEqual(platform.unknown_cases(('a', 'z'), cases), ['z'])
+
+
+class Refused(unittest.TestCase):
+    def run_main(self, argv: list[str]) -> tuple[int, str]:
+        errors = io.StringIO()
+        with contextlib.redirect_stderr(errors):
+            status = platform.main(argv)
+        return status, errors.getvalue()
+
+    def test_a_selection_that_leaves_no_case_is_refused(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)/'IronSights'
+            game.write_bytes(b'')
+
+            # Act
+            status, errors = self.run_main(['check', str(game), '--no-rom', '--cases', 'f',
+                                            '--work', str(Path(folder)/'work')])
+
+        # Assert
+        self.assertEqual((status, errors),
+                         (2, 'macos_platform: refused: --cases f leaves no case to run without the ROM\n'))
+
+    def test_a_refused_check_makes_no_work_folder(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            game = Path(folder)/'IronSights'
+            game.write_bytes(b'')
+
+            # Act
+            self.run_main(['check', str(game), '--no-rom', '--cases', 'f', '--work', str(Path(folder)/'work')])
+
+            # Assert
+            self.assertFalse((Path(folder)/'work').exists())
+
+    def test_an_executable_otool_cannot_read_is_refused(self):
+        # Arrange
+        refusal = platform.platform_cases.Refusal('otool -L could not read /g/IronSights')
+        with tempfile.TemporaryDirectory() as folder, \
+                mock.patch.object(platform.platform_cases, 'is_video_build', side_effect=refusal):
+            game = Path(folder)/'IronSights'
+            game.write_bytes(b'')
+
+            # Act
+            status, errors = self.run_main(['check', str(game), '--no-rom', '--cases', 'a',
+                                            '--work', str(Path(folder)/'work')])
+
+        # Assert
+        self.assertEqual((status, errors), (2, 'macos_platform: refused: otool -L could not read /g/IronSights\n'))
 
 
 class Summary(unittest.TestCase):

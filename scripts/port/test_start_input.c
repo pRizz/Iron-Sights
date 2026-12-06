@@ -12,6 +12,16 @@ void portConLogf(const char *format, ...)
     abort(); /* A valid test binding must not log a parser error. */
 }
 
+#if defined(__APPLE__)
+/* port_macos.c's (MAC-003 Task 10), which this driver does not link: none
+ * of its bindings names the Option or Command key. */
+int portMacModifierKey(const char *name)
+{
+    (void) name;
+    return 0;
+}
+#endif
+
 void osSyncPrintf(const char *format, ...)
 {
     va_list args;

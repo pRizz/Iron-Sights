@@ -267,9 +267,34 @@ software; give that run `--timeout-scale 4`.
   (SDL's desktop fullscreen): the menu bar and Dock are hidden and the
   picture sits below the camera housing (1,728x1,084 points on the
   built-in display of the Mac this was measured on). Exclusive is SDL's
-  and takes the whole panel. Option-Return toggles; the window's green
-  button and Control-Command-F go through the system, which the game does
-  not see (the Display Mode row may go on saying Windowed).
+  and takes the whole panel. Option-Return toggles. The window's green
+  button and Control-Command-F go through the system, not SDL; the game
+  reads where the system has the window at each window event and follows
+  it as if Option-Return had been pressed: the Display Mode row says
+  Borderless, the windowed size and place are kept and put back on the
+  way out (never the fullscreen ones), and a quit in the system's
+  fullscreen saves `fullscreen=fullscreen`, so the next start is
+  fullscreen again. Only the green button's fullscreen is kept across a
+  quit: a Display Mode changed by Option-Return, the row or the console is
+  saved by the next ordinary save, not at exit, as on the other platforms,
+  and the exit never writes Windowed over a chosen Exclusive
+  (`portMacExitSavesDisplayMode`). **The code
+  that follows the system is in `port/fast3d/gfx_sdl2.cpp`, strict tier,
+  so it is on `macos/strict` until that lands; `main` alone does not see
+  the green button (the Display Mode row may go on saying Windowed) and
+  saves no Display Mode at exit.**
+- **A `midas.ini` from Windows or Linux.** Its line ends and `[data] rom=`
+  path are read as on those systems (a `C:\` path is refused by name and
+  the ROM is looked for in `Data`). SDL names Option and Command per
+  platform, and on a Mac only once its video has started: `Left Alt` and
+  `Left GUI` before, `Left Option` and `Left Command` after; Windows calls
+  Command's place `Left Windows`. The game reads its binds before SDL's
+  video starts and writes them (the bind screen) after, so it reads `Left
+  Alt`, `Right Alt`, `Left GUI`, `Right GUI`, `Left Windows`, `Right
+  Windows`, `Left Option`, `Right Option`, `Left Command` and `Right
+  Command` as those keys whenever SDL does not (`portMacModifierKey`), and
+  writes names as SDL gives them. Windows and Linux do not read a Mac's
+  names (FORK-093 has the table). Platform case (k) checks a Windows file.
 - **The pointer.** The system's arrow is hidden over the game by the
   window server's hide count (`portMacPointerSetHidden`,
   `port/src/port_macos.c`), set each poll by `input_pc.c`. While the
@@ -302,6 +327,43 @@ software; give that run `--timeout-scale 4`.
   `GE_WINDOW_EXERCISE=N` (macOS only) resizes the window and switches the
   system's fullscreen on and off every N pumps from the main thread. The
   log must hold no `Main Thread Checker:` line and end at its frame limit.
+  With `GE_WINDOW_EXERCISE_SYSTEM=1` as well (MAC-003) its changes are a
+  size of 800x600 and then the system's own fullscreen toggle twice, in
+  and out (`portMacWindowToggleFullScreen`, what the green button sends),
+  each once; a window that is not shown is never sent the toggle (the log
+  says so), so a hidden run with it shows nothing and checks only the
+  exercise. The check is visible and announced first, since the system's
+  fullscreen takes the whole display for a few seconds; from the branch's
+  tree:
+
+  ```bash
+  W=$PWD; work="$W/build/mac/platform/green check é"; mkdir -p "$work/home" "$work/root"
+  printf '[display]\nfullscreen=windowed\nwindow_width=800\nwindow_height=600\n' >"$work/root/midas.ini"
+  HOME="$work/home" GE_DATA_ROOT="$work/root" GE_ICON_CACHE_DIR="$work/icons" GE_ROM="$ROM" \
+    GE_TICKHZ=120 GE_RENDERTHREAD=1 SDL_AUDIODRIVER=dummy GE_FRAMES=1920 \
+    GE_WINDOW_EXERCISE=480 GE_WINDOW_EXERCISE_SYSTEM=1 build/mac/video/IronSights 2>&1 | tee "$work/run.log"
+  ```
+
+  The window goes into the system's fullscreen about 8 s in and back to
+  800x600, in the place it had, about 4 s later. The log must hold `ge: mac window: the system's
+  fullscreen toggle sent` twice, `SDL: the system's fullscreen entered by
+  the window's own control` and `... left ...`, and end at its frame limit
+  with `render thread stop: joined`; `midas.ini` must then hold
+  `window_width=800`, `window_height=600` and `fullscreen=windowed`. With
+  `GE_FRAMES=1320` the game quits about 3 s into the fullscreen, and
+  `midas.ini` must hold `fullscreen=fullscreen` and the same size. Started
+  with `fullscreen=fullscreen` in that `midas.ini`, `GE_WINDOW_EXERCISE=720`
+  and `GE_FRAMES=2100`, the game starts in the system's fullscreen, leaves
+  it about 12 s in for an 800x600 window (not the display's size) and quits
+  about 5 s later, and
+  `midas.ini` must hold `fullscreen=windowed` and the same size. Run each
+  again under the Main Thread Checker (`DYLD_INSERT_LIBRARIES` as above):
+  no `Main Thread Checker:` line. Each change the game follows logs `SDL:
+  system fullscreen follow:` with SDL's reading of the window and the
+  windowed frame kept for the way back. The task's script runs these as passes
+  `roundtrip`, `quit-in-fullscreen` and `started-borderless` and reads the
+  window's place and size from the game's own process.
+
   With `GE_WINDOW_EXERCISE_QUIT=K` as well the game quits as soon as the
   Kth change is asked for; run that a few dozen times, hidden, each under
   `timeout -k 1 12`: every run must exit 0 (`ge: video: render thread

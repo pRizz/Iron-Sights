@@ -94,6 +94,37 @@ void portMacDieWithParent(void);
 int portMacHintIsTrue(const char *maybeValue);
 void portMacStayOutOfDock(void);
 
+/* The Option and Command keys' names (MAC-003 Task 10; no AppKit, so both
+ * trees have it). SDL names them per platform, and on a Mac only once its
+ * video has started: "Left Alt" and "Left GUI" before, "Left Option" and
+ * "Left Command" after (SDL 2.32.10, measured); Windows calls the Command
+ * key's place "Left Windows". video.c reads midas.ini before SDL's video
+ * starts, so neither a Mac's own names, written after it, nor Windows' are
+ * known then. portMacModifierKey gives the SDL scancode of "Left Alt",
+ * "Right Alt", "Left GUI", "Right GUI", "Left Windows", "Right Windows",
+ * "Left Option", "Right Option", "Left Command" and "Right Command", in any
+ * case, and 0 for any other name and for NULL. video.c asks it only for a
+ * name SDL did not know, and only reads with it: names are still written
+ * as SDL gives them. */
+int portMacModifierKey(const char *name);
+
+/* Whether the exit saves the Display Mode (MAC-003 Task 10; no AppKit, so
+ * both trees have it). Upstream saves a mode changed by Option-Return or the
+ * console with the next ordinary save, not at exit, and so does a Mac; only
+ * the system's fullscreen (the green button, Control-Command-F), which the
+ * player expects to come back to, is kept across a quit.
+ * portMacFullscreenFollowed is the hook for the code that follows the
+ * system's fullscreen (gfx_sdl2.cpp's, on MAC-003's strict-tier branch;
+ * nothing calls it on main): it calls it just before it tells video.c of the
+ * change. video.c calls portMacDisplayModeChanged on every change of the
+ * mode: the change right after the hook arms the exit save, any other
+ * disarms it. portMacExitSavesDisplayMode is 1 when the exit should write
+ * the mode: armed, changed from what the ini holds, and never windowed over
+ * a chosen exclusive. */
+void portMacFullscreenFollowed(void);
+void portMacDisplayModeChanged(void);
+int portMacExitSavesDisplayMode(int changed, int savedIsExclusive, int nowIsWindowed);
+
 #ifdef GE_VIDEO
 /* The system pointer over the game's window (MAC-002). SDL hides it by
  * giving the window an invisible cursor image, and macOS 27 draws its arrow
@@ -163,7 +194,9 @@ int portMacPointerIsHidden(void);
  * without a file and a path too long for the buffer, and each is named.
  *
  * portMacPanelMissing counts the messages portMacChooseFile sends that this
- * process cannot answer as the C code calls them: the class is not loaded,
+ * process cannot answer as the C code calls them (the toggle below checks
+ * its own message, so a system without it keeps its panels): the class is
+ * not loaded,
  * it has no such method, or the method's argument and return types are not
  * the ones the call was written for. No compiler checks a message sent
  * through objc_msgSend, and a wrong one ends the game; this does at run
@@ -174,12 +207,25 @@ int portMacPointerIsHidden(void);
  * portMacSaveTransferProbeKind reads GE_SAVE_TRANSFER_PROBE's value for the
  * test run's hook in video.c: 1 for "export", 0 for "import", -1 for
  * anything else and for NULL. */
+
+/* The system's own fullscreen (MAC-003 Task 10, port_macos_panel.c):
+ * portMacWindowToggleFullScreen sends nsWindow, the game's NSWindow, the
+ * message the window's green button and Control-Command-F send
+ * (toggleFullScreen:), so the system, not SDL, takes the window into its
+ * fullscreen or out of it, animated, a moment later. The window exercise
+ * (GE_WINDOW_EXERCISE_SYSTEM=1, video.c) uses it: no script may click the
+ * button. Nothing is sent, and a `ge: mac window:` line says why, off the
+ * main thread, for NULL, when this system cannot answer the message as the
+ * call is written, and for a window that is not shown (a hidden run's),
+ * which the toggle would bring onto the screen. It returns 1 when the
+ * message was sent and 0 when it was not. */
 int portMacChooseFile(int exporting, const char *message, const char *folder, const char *name, void *nsWindow,
                       char *out, size_t size);
 int portMacPanelResult(long response, const char *maybePath, char *out, size_t size);
 const char *portMacPanelResultText(int result, const char *maybePath);
 int portMacPanelMissing(const char **className, const char **selector);
 int portMacSaveTransferProbeKind(const char *maybeValue);
+int portMacWindowToggleFullScreen(void *nsWindow);
 #endif
 
 #ifdef __cplusplus

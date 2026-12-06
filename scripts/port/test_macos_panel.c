@@ -4,12 +4,14 @@
  * the rule for the panel's answer, the reading of the test hook's variable,
  * and that every message the panel code sends exists in AppKit with the
  * argument and return types the C calls were written for: the check an
- * Objective-C compiler would have made. scripts/port/test_macos_host.sh
+ * Objective-C compiler would have made; the system fullscreen toggle's
+ * (Task 10) is checked apart, so a system without it keeps its panels. scripts/port/test_macos_host.sh
  * builds and runs this. */
 #include <dlfcn.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "port_macos.h"
 
@@ -142,6 +144,47 @@ static void everyMessageThePanelSendsIsInAppKit(void)
     CHECK(strcmp(className, "none") == 0 && strcmp(selector, "none") == 0);
 }
 
+/* stderr's text while call runs, in out (cut to size) */
+static void stderrOf(void (*call)(void), char *out, size_t size)
+{
+    FILE *capture = tmpfile();
+    int saved;
+    size_t got;
+
+    CHECK(capture != NULL);
+    fflush(stderr);
+    saved = dup(fileno(stderr));
+    CHECK(saved >= 0 && dup2(fileno(capture), fileno(stderr)) >= 0);
+    call();
+    fflush(stderr);
+    CHECK(dup2(saved, fileno(stderr)) >= 0);
+    close(saved);
+    rewind(capture);
+    got = fread(out, 1, size - 1, capture);
+    out[got] = '\0';
+    fclose(capture);
+}
+
+static int s_ToggleResult = -1;
+
+static void toggleNoWindow(void)
+{
+    s_ToggleResult = portMacWindowToggleFullScreen(NULL);
+}
+
+static void aMissingWindowIsLeftAlone(void)
+{
+    char said[512];
+
+    puts("the system's fullscreen toggle leaves a missing window alone, its message being in AppKit");
+    /* Act */
+    stderrOf(toggleNoWindow, said, sizeof(said));
+    /* Assert: nothing sent, and the refusal is the window's, which is
+     * checked after the message's types (AppKit is loaded by now). */
+    CHECK(s_ToggleResult == 0);
+    CHECK(strstr(said, "ge: mac window: the system's fullscreen toggle not sent: no window\n") != NULL);
+}
+
 int main(void)
 {
     exportAndImportAreTheProbesKinds();
@@ -153,5 +196,6 @@ int main(void)
     eachEndingOfAPanelHasItsOwnWords();
     aProgramWithoutAppKitHasNoPanel();
     everyMessageThePanelSendsIsInAppKit();
+    aMissingWindowIsLeftAlone();
     return 0;
 }

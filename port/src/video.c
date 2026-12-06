@@ -36,6 +36,10 @@
 #define gfx_opengl_api gfx_nv2a_api
 #else
 #include <SDL.h>
+#if defined(__APPLE__)
+#include <SDL_syswm.h> /* MAC-003: the NSWindow, for the window exercise's system toggle */
+#include "port_macos.h"
+#endif
 
 #include "../fast3d/gfx_api.h"
 #include "../fast3d/gfx_sdl.h"
@@ -1123,7 +1127,14 @@ static int videoSetDisplayOption(const char *key, const char *value)
     if (SDL_strcasecmp(key, "window_display") == 0) { s_CfgWindowDisplay = SDL_atoi(value); return 1; }
     if (SDL_strcasecmp(key, "exclusive_width") == 0)  { s_CfgExclW = SDL_atoi(value); return 1; }
     if (SDL_strcasecmp(key, "exclusive_height") == 0) { s_CfgExclH = SDL_atoi(value); return 1; }
-    if (SDL_strcasecmp(key, "fullscreen") == 0)    { s_CfgFullscreen = videoDisplayMode(value); return 1; }
+    if (SDL_strcasecmp(key, "fullscreen") == 0)
+    {
+        s_CfgFullscreen = videoDisplayMode(value);
+#if defined(__APPLE__)
+        portMacDisplayModeChanged(); /* the row or the console: no exit save (videoMacSaveDisplayMode) */
+#endif
+        return 1;
+    }
     if (SDL_strcasecmp(key, "widescreen") == 0)    { s_CfgWidescreen = SDL_atoi(value); return 1; }
     if (SDL_strcasecmp(key, "scope_steady") == 0)  { s_CfgScopeSteady = SDL_atoi(value); return 1; }
     if (SDL_strcasecmp(key, "msaa") == 0)          { s_CfgMsaa = SDL_atoi(value); return 1; }
@@ -1497,6 +1508,9 @@ static void videoOnFullscreenChanged(bool on)
          * the kind survives the windowed state recorded above */
         s_CfgFullscreen = (gfx_sdl.get_fullscreen_flag_mode() == 1) ? VIDEO_FS_EXCLUSIVE : VIDEO_FS_BORDERLESS;
     }
+#if defined(__APPLE__)
+    portMacDisplayModeChanged(); /* arms the exit save only after the system's fullscreen follow */
+#endif
 }
 
 #ifdef GE_XBOX
@@ -2263,6 +2277,17 @@ static int videoParseBindValue(char *value, SDL_Scancode *out, const char *bindn
             {
                 sc = SDL_GetScancodeFromName(name);
             }
+#if defined(__APPLE__)
+            if (sc == SDL_SCANCODE_UNKNOWN)
+            {   /* MAC-003: SDL names Option and Command only for the moment:
+                 * "Left Alt" before its video starts, "Left Option" (which
+                 * the game writes) after, "Left Windows" never; this file is
+                 * read before, and a file from Windows or Linux has theirs */
+                SDL_COMPILE_TIME_ASSERT(mac_lalt, SDL_SCANCODE_LALT == 226 && SDL_SCANCODE_LGUI == 227);
+                SDL_COMPILE_TIME_ASSERT(mac_ralt, SDL_SCANCODE_RALT == 230 && SDL_SCANCODE_RGUI == 231);
+                sc = (SDL_Scancode) portMacModifierKey(name);
+            }
+#endif
             if (sc == SDL_SCANCODE_UNKNOWN)
             {
 #ifndef GE_XBOX /* no keyboard on the console: every key name is unknown, by design */
@@ -3389,6 +3414,40 @@ static void videoIniDropSection(const char *section)
     SDL_free(lines);
 }
 
+#if defined(__APPLE__)
+/* MAC-003 Task 10: the Display Mode the ini held when the exit saver was
+ * armed, or last saved by it. The system's fullscreen (the green button,
+ * Control-Command-F) changes s_CfgFullscreen through videoOnFullscreenChanged
+ * as Option-Return does, and saves nothing; a player who quits in it expects
+ * to come back to it, so when the last change of the mode was the follow's
+ * (portMacExitSavesDisplayMode: only gfx_sdl2's follow, on MAC-003's
+ * strict-tier branch, arms it), the exit saves the mode with the window, in
+ * Port Options' words. Option-Return, the row and the console are saved by
+ * the next ordinary save, as on Windows and Linux. */
+static int s_MacSavedFullscreen = -1;
+
+static void videoMacSaveDisplayMode(void)
+{
+    static const char *const keys[] = { "fullscreen" };
+    const char *vals[1];
+
+    if (s_MacSavedFullscreen < 0
+        || !portMacExitSavesDisplayMode(s_CfgFullscreen != s_MacSavedFullscreen,
+                                        s_MacSavedFullscreen == VIDEO_FS_EXCLUSIVE,
+                                        s_CfgFullscreen == VIDEO_FS_WINDOWED))
+    {
+        return;
+    }
+    vals[0] = (s_CfgFullscreen == VIDEO_FS_WINDOWED) ? "windowed"
+            : (s_CfgFullscreen == VIDEO_FS_EXCLUSIVE) ? "exclusive" : "fullscreen";
+    if (videoIniWriteKeys("[display]", keys, vals, 1, 0))
+    {
+        s_MacSavedFullscreen = s_CfgFullscreen;
+        printf("ge: midas.ini: saved display mode %s\n", vals[0]);
+    }
+}
+#endif
+
 static void videoSaveWindowIni(void)
 {
     extern int gfx_sdl_get_saved_geometry(int *x, int *y, int *w, int *h, int *display);
@@ -3399,6 +3458,9 @@ static void videoSaveWindowIni(void)
     int x, y, w, h, d, i;
     int changed;
 
+#if defined(__APPLE__)
+    videoMacSaveDisplayMode();
+#endif
     if (!gfx_sdl_get_saved_geometry(&x, &y, &w, &h, &d) || w <= 0 || h <= 0)
     {
         return;
@@ -5328,6 +5390,9 @@ s32 videoInit(void)
     {
         s_CfgWindowSaveArmed = 1;
         atexit(videoSaveWindowIni);
+#if defined(__APPLE__)
+        s_MacSavedFullscreen = s_CfgFullscreen; /* what the ini says now (videoMacSaveDisplayMode) */
+#endif
     }
 
     /* [display] maxfps / vsync (0 and 0 = uncapped). At any tickhz other
@@ -5689,17 +5754,46 @@ static void portRenderThreadStop(void)
  * the keyboard. GE_WINDOW_EXERCISE_QUIT=K also quits right after the Kth
  * change, the case where the exit's join of the render thread meets a change
  * that thread has not taken yet. Unset, it costs one getenv at the first pump.
+ *
+ * MAC-003 Task 10: with GE_WINDOW_EXERCISE_SYSTEM=1 as well, the changes are
+ * a size of 800x600, then the system's own fullscreen toggle twice (in and
+ * out, what the green button sends), each once; then the exercise stops.
+ * That toggle is the system's, not SDL's, so the game has to notice it as it
+ * does a player's click; a hidden window is never sent it (port_macos.h).
  */
+static void videoMacSystemExercise(unsigned int change)
+{
+    extern SDL_Window *gfx_sdl_get_window(void); /* gfx_sdl2.cpp's; no C header declares it */
+    SDL_SysWMinfo info;
+
+    if (change == 1)
+    {
+        portConLogf("ge: window exercise: %u size 800x600\n", change);
+        gfx_sdl.set_dimensions(800, 600, 120, 120);
+        return;
+    }
+    portConLogf("ge: window exercise: %u the system's fullscreen toggle\n", change);
+    SDL_VERSION(&info.version);
+    portMacWindowToggleFullScreen(SDL_GetWindowWMInfo(gfx_sdl_get_window(), &info) ? (void *) info.info.cocoa.window
+                                                                                     : NULL);
+    if (change == 3)
+    {
+        portConLogf("ge: window exercise: done (the system's changes are made once)\n");
+    }
+}
+
 void portMacWindowExercise(void)
 {
     static int period = -1;
     static int quitAfter;
+    static int systemToggle;
     static unsigned int pumps, step;
 
     if (period < 0)
     {
         const char *e = getenv("GE_WINDOW_EXERCISE");
         const char *q = getenv("GE_WINDOW_EXERCISE_QUIT");
+        const char *s = getenv("GE_WINDOW_EXERCISE_SYSTEM");
 
         period = (e != NULL) ? atoi(e) : 0;
         if (period < 0)
@@ -5707,16 +5801,22 @@ void portMacWindowExercise(void)
             period = 0;
         }
         quitAfter = (q != NULL) ? atoi(q) : 0;
+        systemToggle = s != NULL && SDL_strcmp(s, "1") == 0;
         if (period > 0)
         {
-            portConLogf("ge: window exercise: a change every %d pumps\n", period);
+            portConLogf("ge: window exercise: a change every %d pumps%s\n", period,
+                        systemToggle ? ", fullscreen by the system's toggle" : "");
         }
     }
-    if (period <= 0 || !s_VideoInitDone || (++pumps % (unsigned int) period) != 0)
+    if (period <= 0 || !s_VideoInitDone || (systemToggle && step >= 3) || (++pumps % (unsigned int) period) != 0)
     {
         return;
     }
-    switch (step++ % 4)
+    if (systemToggle)
+    {
+        videoMacSystemExercise(++step);
+    }
+    else switch (step++ % 4)
     {
         case 0:
             portConLogf("ge: window exercise: %u size 800x600\n", step);

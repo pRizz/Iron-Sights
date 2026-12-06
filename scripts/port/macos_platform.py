@@ -10,7 +10,9 @@ built game.
       Runs every case, or with --no-rom (which wins over --rom) only the cases that need no ROM,
       each in its own folder under FOLDER, made afresh; --cases a,h runs only those. The last line is
       `macos_platform: OK (N checks)`; otherwise a `macos_platform: FAIL` line names each failed
-      case and the exit status is 1.
+      case and the exit status is 1. A check that cannot start says `macos_platform: refused:` why
+      and exits 2, running nothing: a --cases selection that leaves no case to run (--cases f
+      --no-rom), or an executable otool cannot read.
 
 Each case starts the game hidden (lp64_play_run's video variables, which keep a macOS window off
 the screen and the process out of the Dock, and GE_NOMSGBOX=1, so no message box opens either),
@@ -25,13 +27,15 @@ cases the same way (CI, which has no ROM and no display). Case (e) runs without 
 the check has one; case (f), the settings check a headless build does not make, needs the ROM and
 a video build; case (g) needs the ROM, so that the game plays, and asks nothing of any host but
 its own server on 127.0.0.1 (http_fixture.py); cases (h) to (j), the weapon icon worker's, need
-the ROM and a video build. Run output can name the ROM's data: it stays in the work folder, under
-build/ and out of Git.
+the ROM and a video build; case (k), a midas.ini written on Windows, needs the ROM and a video
+build. Run output can name the ROM's data: it stays in the work folder, under build/ and out of
+Git.
 
 The cases, and how each reads the game's log, are in macos_platform_cases.py; a later task adds
 one there and appends its entry to CASES. Cases (h) to (j) need the strict tier's worker code and
 are in macos_platform_strict_cases.py, on macos/strict until that branch lands: without that file
-the check runs the other seven.
+the check runs the other eight. Case (k) is in macos_platform_settings_cases.py, which keeps
+macos_platform_cases.py under its length.
 """
 import argparse
 from dataclasses import dataclass
@@ -46,6 +50,7 @@ from typing import Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_play_run  # noqa: E402  (beside this file)
 import macos_platform_cases as platform_cases  # noqa: E402
+import macos_platform_settings_cases as settings_cases  # noqa: E402
 from macos_platform_cases import LAUNCH_LINE, make_bundle  # noqa: E402
 
 FRAMES = 300
@@ -181,7 +186,7 @@ CASES = (
     Case('e', 'the no-ROM message', platform_cases.case_no_rom_message, without_rom=True),
     Case('f', 'an unwritable folder', platform_cases.case_unwritable_folder, without_rom=False),
     Case('g', 'nothing downloads unasked', platform_cases.case_nothing_downloads_unasked, without_rom=False),
-) + tuple(Case(*entry) for entry in platform_cases.strict_cases())
+) + tuple(Case(*entry) for entry in platform_cases.strict_cases()) + (Case(*settings_cases.CASE),)
 
 
 def selected(cases: tuple[Case, ...], with_rom: bool, maybe_names: tuple[str, ...] | None = None) -> list[Case]:
@@ -208,12 +213,17 @@ def summary(results: list[tuple[Case, list[str]]]) -> tuple[list[str], int]:
 
 
 def check(executable: Path, maybe_rom: Path | None, work: Path, maybe_names: tuple[str, ...] | None = None) -> int:
-    """Runs the selected cases, each in WORK/case-NAME made afresh, and prints the result."""
+    """Runs the selected cases, each in WORK/case-NAME made afresh, and prints the result. Raises
+    platform_cases.Refusal, running nothing, when the selection leaves no case to run or when
+    whether EXECUTABLE is a video build cannot be read."""
+    chosen = selected(CASES, maybe_rom is not None, maybe_names)
+    if not chosen:
+        raise platform_cases.Refusal(f'--cases {",".join(maybe_names or ())} leaves no case to run without the ROM')
     executable = executable.resolve(strict=True)
     work = work.resolve()
     video = platform_cases.is_video_build(executable)
     results = []
-    for case in selected(CASES, maybe_rom is not None, maybe_names):
+    for case in chosen:
         folder = work/f'case {case.name}'
         if folder.exists():
             shutil.rmtree(folder)
@@ -251,7 +261,11 @@ def main(argv: list[str] | None = None) -> int:
     maybe_names = tuple(args.cases.split(',')) if args.cases else None
     if maybe_names is not None and unknown_cases(maybe_names, CASES):
         parser.error(f'--cases names no case {", ".join(unknown_cases(maybe_names, CASES))}')
-    return check(args.executable, maybe_rom, args.work, maybe_names)
+    try:
+        return check(args.executable, maybe_rom, args.work, maybe_names)
+    except platform_cases.Refusal as refusal:
+        print(f'macos_platform: refused: {refusal}', file=sys.stderr)
+        return 2
 
 
 if __name__ == '__main__':

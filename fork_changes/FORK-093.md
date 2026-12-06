@@ -2648,6 +2648,178 @@ failed`; `tc.sh platform`: `macos_platform: OK (10 checks)`;
 `fork_inventory.py` and `bright-builds-check.ts all` (`findings=0`)
 passed.
 
+**MAC-003 Task 10 as built (another platform's settings, and the green
+button), the `main` half.** *A `midas.ini` from Windows or Linux.* SDL
+names the Option and Command keys per platform, and on a Mac only once
+its video has started: measured with SDL 2.32.10 on the Mac (a probe
+built against `/opt/homebrew`, hidden as a background app),
+`SDL_GetScancodeName` gives `Left Alt` and `Left GUI` before
+`SDL_Init(SDL_INIT_VIDEO)` and `Left Option` and `Left Command` after, and
+`SDL_GetScancodeFromName` reads only the names of the moment: `Left Alt`
+and `Left GUI` before, `Left Option` and `Left Command` after, `Left
+Windows` never. video.c reads `midas.ini` and the keyboard's record before
+the window, so a Windows file's `Left Alt` was read but its `Left Windows`
+(Windows' name for Command's place) was logged as an unknown key name; and
+so was the Mac's own `Left Option` or `Left Command`, which the game
+writes once SDL's video is up (the bind screen): a control bound to Option
+on a Mac was lost at the next start. In
+[`videoParseBindValue`](../port/src/video.c), inside `#if
+defined(__APPLE__)`, a name SDL did not know is given to
+`portMacModifierKey` ([`port_macos.c`](../port/src/port_macos.c), no
+AppKit, so both trees have it), which reads exactly ten names, in any
+case, as the Option and Command keys in their place: `Left Alt`, `Right
+Alt`, `Left GUI`, `Right GUI`, `Left Windows` and `Right Windows` (other
+platforms'), and `Left Option`, `Right Option`, `Left Command` and `Right
+Command` (the Mac's own, controller's ruling R8), before and after SDL's
+video starts; two compile-time assertions check
+that SDL's scancodes for them are the numbers it returns. It only reads:
+names are written as SDL gives them. CRLF line ends and `[data] rom=` with
+a `C:\` path were already read (`iniTrim` and `romdataTrim` drop `\r`; the
+path is tried and refused by name). Platform case (k)
+([`macos_platform_settings_cases.py`](../scripts/port/macos_platform_settings_cases.py),
+a new module, since `macos_platform_cases.py` would have passed 480 lines;
+its tests in `test_macos_platform_settings_cases.py`, run by CI beside the
+others) runs the stand-in bundle hidden with a `midas.ini` of CRLF lines:
+the window off fullscreen, `msaa=4`, `low_res=480` and
+`filtering=bilinear` (each not its default, all on the `ge: video:
+config:` line), `[controls]` `l=Left Alt,Left Windows` and, written the
+Mac's way, `a=Left Option,Right Command`, and `[data]`
+`rom=C:\Games\ge.z64`. The game tries `GE_ROM` before `rom=`, so the case
+leaves `GE_ROM` out and links the ROM into the folder's `Data`: it requires
+no `unknown key name` line, the three values on the config line, `ge:
+romdata: C:\Games\ge.z64: cannot open (midas.ini [data] rom=)` and the ROM
+then found by the `./Data scan`. Before the fix it failed with `unknown
+key name "Left Windows" for l`; with `Left Alt` alone it had passed, since
+the read comes before SDL renames that key, so the brief's expected
+failure was on the wrong name. With the six names read and the Mac's bind
+added it failed with `unknown key name "Left Option" for a` and `"Right
+Command" for a`. After the ten, `(k) a midas.ini from Windows: PASS`.
+`test_macos_keys.c`, run by `test_macos_host.sh`, tests the ten names
+(red on the Mac's four before they were added), the case, and that other
+names, a part of a name, `""` and `NULL` give 0. A hidden round trip
+(the stand-in bundle, `GE_WINDOW` left out so the game saves): a first
+run with `[controls]` `a=Left Option,Right Command` read it with no
+`unknown key name` line and moved it to `Data/Devices/kbm.gedevice` as
+`a=Left Alt,Right GUI` (that move runs before SDL's video, so it writes
+the names of that moment); a second run read the record with no such
+line. A bind written after SDL's video starts (`Left Option`) comes only
+from the bind screen, so that write is covered by the reading test and
+by the owner's list (a control bound to Option survives a restart);
+`test_start_input.c`, which compiles video.c, gains a stand-in for the
+function on macOS.
+
+*Open item for the owner, found here and not fixed (Step 2): a Mac's
+`midas.ini` on Windows and Linux.* A Mac's file holds `Left Option` and
+`Left Command` when the bind screen wrote them. Which builds read which
+names at start-up (when the binds are read):
+
+| names | macOS (SDL 2.32.10) | Linux (SDL 2.30.0) | Windows (SDL 2.30.11) |
+|---|---|---|---|
+| `Left Alt`, `Left GUI` | yes (SDL) | yes | yes, by inference |
+| `Left Option`, `Left Command` | yes (this task) | no | no |
+| `Left Windows` | yes (this task) | no | no, by inference |
+
+The Mac's row is measured; Linux's from the aarch64 container's
+`libSDL2-2.0.so.0` (its strings hold only `Left Alt`, `Left GUI`, `Right
+Alt` and `Right GUI`; no SDL sources there or on the Mac); Windows' from
+SDL's header (`SDL_keyboard.h`, 2.32.10 on the Mac: the name of
+`SDL_SCANCODE_LGUI` is "Left GUI" under Linux but "Left Windows" under
+Microsoft Windows) and the Mac's behaviour, not from its DLL (fetched by
+CI; no copy here). So the Linux build logs a Mac's names and a Windows
+file's `Left Windows` as unknown, and the Windows build the Mac's names.
+Reading them there changes those builds and is left for the owner. If
+Windows' SDL also renames `Left GUI` only once its video starts, a
+Windows player's own `Left Windows` bind is lost at the next start as a
+Mac's Option bind was; unchecked, without a Windows build.
+
+*The green button.* `portMacWindowToggleFullScreen`
+([`port_macos_panel.c`](../port/src/port_macos_panel.c), a video build's)
+sends the game's NSWindow `toggleFullScreen:`, what the green button and
+Control-Command-F send. Its row in the panel file's message table is
+checked where it is sent, apart from the panels' rows that
+`portMacPanelMissing` checks (fix round 1: a system without the message
+keeps its save panels). It returns 1 when it sent the message and 0 when
+not, saying why on a `ge: mac window:` line: off the main thread, when the
+system cannot answer the message as the call is written, for `NULL`, and
+for a window that is not shown, which the toggle would bring onto the
+screen. The message is checked before the window, so
+`test_macos_panel.c`'s `aMissingWindowIsLeftAlone`, which requires 0 and
+the `no window` line, also shows that AppKit has the message with its
+types (with the row's types made wrong, it fails). The window exercise
+([`portMacWindowExercise`](../port/src/video.c)) takes
+`GE_WINDOW_EXERCISE_SYSTEM=1`, a test run's variable and no setting: its
+changes are then a size of 800x600 and the system's toggle twice, each
+once, and it stops.
+
+*The Display Mode across a quit (fix round 1, controller's ruling).* A mode
+changed by Option-Return, the Display Mode row or the console is saved by
+the next ordinary save, as on Windows and Linux, never at exit. Only the
+system's fullscreen, which a player who quits in it expects to come back
+to, is kept across a quit: on macOS the exit saver writes `[display]
+fullscreen` (`videoMacSaveDisplayMode`, in Port Options' words) only when
+`portMacExitSavesDisplayMode` ([`port_macos.c`](../port/src/port_macos.c),
+no AppKit) says the last change of the mode followed the system's
+fullscreen, the mode differs from the ini's, and it would not write
+`windowed` over a chosen `exclusive`. The follow announces itself through
+the hook `portMacFullscreenFollowed` (`port_macos.h`) just before it tells
+video.c; `videoOnFullscreenChanged` and the `fullscreen` key's setter call
+`portMacDisplayModeChanged`, which arms the exit save after the hook and
+disarms it otherwise. On `main` the hook and the exit save exist and
+nothing calls the hook, so the exit writes no mode: `main`'s behaviour is
+that of 62f8e11. The first version of this task saved any changed mode at
+exit, which lost a chosen Exclusive to an Option-Return and a quit; the
+review found it. `test_macos_display_mode.c`, run by
+`test_macos_host.sh`, tests the rule without a window: nothing saved
+without the follow, the follow's change saved (in and out), a later change
+disarming it, the hook alone arming nothing, an unchanged mode not written
+and `windowed` never written over `exclusive` (red against stand-ins that
+saved nothing, then green). That the game follows the system is the
+strict-tier half (`gfx_sdl2.cpp`, on `macos/strict`); `main` alone builds
+and sends the toggle, and does not see the green button.
+[`macos.md`](../scripts/port/macos.md) has the variable, the case and the
+visible check's commands. A hidden run of the exercise with the variable,
+under the Main Thread Checker (900 frames, `main`'s half alone, and 1,200
+with the branch's): exit 0, `the system's fullscreen toggle not sent: the
+window is not shown` twice, no checker line, `render thread stop:
+joined`, and the hidden plain exercise the same. That `main` alone saves no
+mode at exit (fix round 1): a tree of the working files with
+`gfx_sdl2.cpp` as on `main` (a scratch tree, since removed) ran the
+hidden plain exercise from `fullscreen=windowed` for 1,700 frames, so it
+quit just after change 3 had put the game in fullscreen by Option-Return's
+path (`gfx_sdl.set_fullscreen`): exit 0 and `midas.ini` still
+`fullscreen=windowed`; the branch's build the same, with no `entered by the
+window's own control` line. The same tree with the first version's rule
+(save any changed mode) put back in `port_macos.c` for one run wrote `ge:
+midas.ini: saved display mode fullscreen` and `fullscreen=fullscreen`, so
+the run sees the fault. The visible check (`roundtrip`,
+`quit-in-fullscreen` and `started-borderless`, each also under the
+checker) is announced and run by the controller.
+
+*The platform check's two fixes from Task 6's review.* An `otool` that
+cannot be run, fails or does not answer in 30 s is now a refusal
+(`Refusal`, `macos_platform: refused: otool -L could not read ...`,
+exit 2) and not a traceback; and a `--cases` selection that leaves no
+case to run (`--cases f --no-rom`) is refused the same way, making no
+work folder, where it had printed `OK (0 checks)`. Both are unit-tested.
+
+Checks, on the Mac: `tc.sh video` (the branch's tree): `427 files
+compiled, 0 failed`, `OK: 33 narrowings in 19 files, all allowed`; the
+headless build linked (`OK: 705 weak references, 0 strong`);
+`macos_harnesses.sh`: `53 passed, 2 skipped by name, 0 failed` (the first
+run failed `test_start_input` on the missing stand-in); `tc.sh platform`:
+`macos_platform: OK (11 checks)`; `test_macos_platform.py` 25 tests,
+`test_macos_platform_cases.py` 54, `test_macos_platform_strict_cases.py`
+6 and `test_macos_platform_settings_cases.py` 13, all OK;
+`fork_inventory.py` and `bright-builds-check.ts all` passed. After fix
+round 1, again: `test_macos_host.sh` (with `test_macos_keys`,
+`test_macos_display_mode` and `test_macos_panel`) `PASS (64-bit)`;
+`test_start_input.sh` `PASS (64-bit)`; `tc.sh video` `427 files compiled,
+0 failed`, `OK: 33 narrowings in 19 files, all allowed`; the headless
+build `OK: 705 weak references, 0 strong`; `macos_harnesses.sh` `53
+passed, 2 skipped by name, 0 failed`; `tc.sh platform` `OK (11 checks)`;
+the four unit test files 25, 54, 6 and 13 OK; `fork_inventory.py` exit 0;
+`bright-builds-check.ts all` `findings=0`.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

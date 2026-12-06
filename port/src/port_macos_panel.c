@@ -1,5 +1,6 @@
 /* The save backup's file panels on macOS (MAC-003 Task 7): NSSavePanel and
- * NSOpenPanel. port/include/port_macos.h has the contracts and
+ * NSOpenPanel; and the system's own fullscreen toggle for the window
+ * exercise (Task 10). port/include/port_macos.h has the contracts and
  * scripts/port/test_macos_host.sh (test_macos_panel.c) the tests. CMake
  * compiles this file only for a macOS video build, with -Wall -Wextra
  * -Werror.
@@ -9,7 +10,8 @@
  * message's name or its types, and a wrong one is an exception that ends
  * the game, so every message sent here is a row of s_Messages with the type
  * encoding its call was written for, and portMacPanelMissing compares the
- * rows with the running system before a panel is made. AppKit comes with
+ * panels' rows with the running system before a panel is made (the toggle
+ * checks its own row before it is sent). AppKit comes with
  * SDL2; the link names libobjc only. */
 #include "port_macos.h"
 
@@ -49,6 +51,8 @@ enum PanelMessage
     MSG_WINDOW_VISIBLE,
     MSG_WINDOW_IS_KEY,
     MSG_WINDOW_MAKE_KEY,
+    MSG_PANEL_COUNT, /* the panels' messages end here: portMacPanelMissing */
+    MSG_WINDOW_TOGGLE_FULL_SCREEN = MSG_PANEL_COUNT,
     MSG_COUNT
 };
 
@@ -84,6 +88,7 @@ static const struct PanelMessageRow s_Messages[MSG_COUNT] = {
     [MSG_WINDOW_VISIBLE] = {"NSWindow", "isVisible", 0, "B@:"},
     [MSG_WINDOW_IS_KEY] = {"NSWindow", "isKeyWindow", 0, "B@:"},
     [MSG_WINDOW_MAKE_KEY] = {"NSWindow", "makeKeyWindow", 0, "v@:"},
+    [MSG_WINDOW_TOGGLE_FULL_SCREEN] = {"NSWindow", "toggleFullScreen:", 0, "v@:@"},
 };
 
 static int encodingIs(const char *encoding, const char *types)
@@ -124,7 +129,9 @@ int portMacPanelMissing(const char **className, const char **selector)
     int missing = 0;
     int i;
 
-    for (i = 0; i < MSG_COUNT; i++)
+    /* the toggle's row is checked where it is sent, so a system without it
+     * keeps its panels */
+    for (i = 0; i < MSG_PANEL_COUNT; i++)
     {
         if (messageIsThere(&s_Messages[i]))
         {
@@ -362,4 +369,42 @@ int portMacChooseFile(int exporting, const char *message, const char *folder, co
     }
     objc_autoreleasePoolPop(pool);
     return result;
+}
+
+int portMacWindowToggleFullScreen(void *nsWindow)
+{
+    id window = (id) nsWindow;
+
+    /* AppKit's, so the main thread's; and a window that is not shown is
+     * left alone, since the toggle would bring a hidden run's onto the
+     * screen. Each refusal is a log line, so a test run says why nothing
+     * changed. The messages are checked before the window, so a test's
+     * NULL, refused as "no window", shows that they passed. */
+    if (pthread_main_np() == 0)
+    {
+        fprintf(stderr, "ge: mac window: the system's fullscreen toggle not sent: not on the main thread\n");
+        return 0;
+    }
+    if (!messageIsThere(&s_Messages[MSG_WINDOW_TOGGLE_FULL_SCREEN]) || !messageIsThere(&s_Messages[MSG_WINDOW_VISIBLE]))
+    {
+        fprintf(stderr, "ge: mac window: the system's fullscreen toggle not sent: this system has no [NSWindow "
+                        "toggleFullScreen:] as the game calls it\n");
+        return 0;
+    }
+    if (window == nil)
+    {
+        fprintf(stderr, "ge: mac window: the system's fullscreen toggle not sent: no window\n");
+        return 0;
+    }
+    if (!getFlag(window, MSG_WINDOW_VISIBLE))
+    {
+        fprintf(stderr, "ge: mac window: the system's fullscreen toggle not sent: the window is not shown\n");
+        return 0;
+    }
+    /* nil for the sender: the green button sends itself, and NSWindow does
+     * not read it */
+    setObject(window, MSG_WINDOW_TOGGLE_FULL_SCREEN, nil);
+    fprintf(stderr, "ge: mac window: the system's fullscreen toggle sent\n");
+    fflush(stderr);
+    return 1;
 }
