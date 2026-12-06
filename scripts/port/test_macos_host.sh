@@ -13,7 +13,11 @@
 # to stay out of the Dock marks itself a UI-element app; and, built on its own
 # from test_macos_panel.c (MAC-003 Task 7), port/src/port_macos_panel.c's
 # rule for a file panel's answer and that AppKit has every message the panel
-# code sends, with the types it was written for. No panel is opened.
+# code sends, with the types it was written for. No panel is opened. And,
+# built on their own from test_macos_keys.c and test_macos_display_mode.c
+# (MAC-003 Task 10), the ten Option and Command key names port_macos.c reads
+# in a midas.ini from Windows, Linux or a Mac, and its rule for when the exit
+# saves the Display Mode.
 # The file compiles only on macOS, so elsewhere this harness says so and
 # passes. A Mac has no 32-bit half (harness_widths.sh).
 set -euo pipefail
@@ -48,6 +52,14 @@ for width in $widths; do
         scripts/port/test_macos_host_process.c port/src/port_macos_data.c \
         -framework CoreFoundation -o "$work/process$width"
     "$work/process$width"
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        scripts/port/test_macos_keys.c port/src/port_macos.c -o "$work/keys$width"
+    "$work/keys$width"
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        scripts/port/test_macos_display_mode.c port/src/port_macos.c -o "$work/mode$width"
+    "$work/mode$width"
     # The panel file names AppKit's classes only at run time, so libobjc is
     # all it links; the test loads AppKit itself.
     # shellcheck disable=SC2046  # harness_flags prints separate flags

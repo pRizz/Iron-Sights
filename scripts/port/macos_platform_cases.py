@@ -192,10 +192,20 @@ def links_sdl(otool_listing: str) -> bool:
     return 'libSDL2' in otool_listing
 
 
+class Refusal(Exception):
+    """A check that cannot start; its message says why. macos_platform prints it and exits 2."""
+
+
 def is_video_build(executable: Path) -> bool:
-    """Whether EXECUTABLE is a video build (links_sdl), read from the file without running it."""
-    listing = subprocess.run(['otool', '-L', str(executable)], capture_output=True, text=True, check=True,
-                             timeout=30).stdout
+    """Whether EXECUTABLE is a video build (links_sdl), read from the file without running it.
+    Raises Refusal when otool cannot be run, fails or does not answer within 30 s: a check that
+    does not know whether to watch its runs does not start."""
+    try:
+        listing = subprocess.run(['otool', '-L', str(executable)], capture_output=True, text=True, check=True,
+                                 timeout=30).stdout
+    except (OSError, subprocess.SubprocessError) as error:
+        raise Refusal(f'otool -L could not read {executable}, so whether it is a video build is not known: '
+                      f'{error}') from error
     return links_sdl(listing)
 
 

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 import urllib.request
 
 spec = importlib.util.spec_from_file_location('macos_platform_cases',
@@ -396,6 +397,47 @@ class LinksSdl(unittest.TestCase):
     def test_a_headless_build_does_not(self):
         # Act and assert
         self.assertFalse(cases.links_sdl(OTOOL_HEADLESS))
+
+
+class IsVideoBuild(unittest.TestCase):
+    def refusal_for(self, error: Exception) -> str:
+        with mock.patch.object(cases.subprocess, 'run', side_effect=error):
+            with self.assertRaises(cases.Refusal) as raised:
+                cases.is_video_build(Path('/g/IronSights'))
+        return str(raised.exception)
+
+    def test_no_otool_is_a_refusal(self):
+        # Act
+        message = self.refusal_for(FileNotFoundError(2, 'No such file or directory', 'otool'))
+
+        # Assert
+        self.assertTrue(message.startswith('otool -L could not read /g/IronSights, so whether it is a video build '
+                                           'is not known: '))
+
+    def test_a_failing_otool_is_a_refusal(self):
+        # Act
+        message = self.refusal_for(subprocess.CalledProcessError(1, ['otool', '-L', '/g/IronSights']))
+
+        # Assert
+        self.assertIn('returned non-zero exit status 1', message)
+
+    def test_an_otool_that_does_not_answer_is_a_refusal(self):
+        # Act
+        message = self.refusal_for(subprocess.TimeoutExpired(['otool', '-L', '/g/IronSights'], 30))
+
+        # Assert
+        self.assertIn('timed out after 30 seconds', message)
+
+    def test_an_otool_listing_is_read(self):
+        # Arrange
+        answer = subprocess.CompletedProcess(['otool'], 0, stdout=OTOOL_VIDEO)
+
+        # Act
+        with mock.patch.object(cases.subprocess, 'run', return_value=answer):
+            video = cases.is_video_build(Path('/g/IronSights'))
+
+        # Assert
+        self.assertTrue(video)
 
 
 class WatchProblems(unittest.TestCase):

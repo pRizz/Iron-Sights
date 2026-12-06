@@ -746,6 +746,7 @@ jobs:
           python3 scripts/port/macos_platform.py check build/mac/headless/IronSights --no-rom --work "$RUNNER_TEMP/mac platform"
           python3 scripts/port/test_macos_platform.py
           python3 scripts/port/test_macos_platform_cases.py
+          python3 scripts/port/test_macos_platform_settings_cases.py
           python3 scripts/port/test_macos_platform_strict_cases.py
 
   publish:
