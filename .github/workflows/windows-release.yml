@@ -90,6 +90,7 @@ jobs:
           bash scripts/port/test_roomcache_key.sh
           bash scripts/port/test_open_fonts.sh
           bash scripts/port/test_enhanced_fonts.sh
+          bash scripts/port/test_http_transport.sh
           bash scripts/port/test_hd_textures.sh
           bash scripts/port/test_hit_sound.sh
           python3 scripts/port/test_hit_sound_capture.py
@@ -746,6 +747,7 @@ jobs:
           python3 scripts/port/test_macos_platform.py
           python3 scripts/port/test_macos_platform_cases.py
           python3 scripts/port/test_macos_platform_settings_cases.py
+          python3 scripts/port/test_macos_platform_strict_cases.py
 
   publish:
     needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64]
