@@ -12,9 +12,10 @@ and 3, the owner's session and the render thread's question, were done on
 2026-12-05 (the thread stays on); the session's list and the hand-over
 are under Task 13. **Landed on 2026-12-05:** the owner's laptop
 regenerated the gallery on the branch, ran the smoke benchmark and
-fast-forwarded `main` (Task 13, "As carried out on the laptop"). A Mac
-session's rerun of the task check on `main` is what remains before the
-row says Done.
+fast-forwarded `main` (Task 13, "As carried out on the laptop"). **Done
+on 2026-12-05:** a Mac session rebuilt both macOS trees from `main` at
+14ca8a2 and reran the Mac's part of the task check there (FORK-093, "The
+Mac's check on `main`"); the status row says Done.
 
 **Goal:** The 64-bit game runs in a window on Apple Silicon macOS, drawn by
 the Mac's GPU through Apple's OpenGL 4.1, with sound, keyboard, mouse and

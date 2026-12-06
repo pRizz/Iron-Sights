@@ -162,7 +162,7 @@ MAC-002 adds the window, picture, sound and input: SDL2 and Apple's OpenGL
 work is made on the branch `macos/strict` and reaches `main` when the
 owner's Windows laptop regenerates the hand gallery and lands it.**
 MAC-002's half landed on 2026-12-05, so `main` holds what the branch held
-then (the Mac's own rebuild and check of `main` is still to come); work
+then (the Mac rebuilt and checked `main` that day); work
 made on the branch since is only there. Build and check the window in the
 branch's working tree:
 

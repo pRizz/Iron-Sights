@@ -17,9 +17,10 @@ runs' range) and fast-forwarded `main` to the branch (Task 13's paragraph,
 "The laptop's session"). The owner played it on 2026-12-05 ("the
 game works very well") and found one fault, the system's arrow drawn over
 the game, fixed the same day ("After the owner's session" below), and
-decided that the render thread stays on for macOS. Still to come: a Mac
-session rebuilds `main`'s video tree, reruns the task check there and
-marks the milestone Done. MAC-003 is planned
+decided that the render thread stays on for macOS. A Mac session then
+rebuilt `main`'s macOS trees and reran the Mac's part of the task check
+there ("The Mac's check on `main`" below), and MAC-002 is done. MAC-003
+is planned
 ([its plan](../scripts/port/macos_mac_003.md), 2026-12-05), and the owner
 accepted its four recommendations the same day; nothing in it is built.
 MAC-004 to MAC-006 are not started.
@@ -1880,6 +1881,27 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   passed when rerun. The play sets
   and the comparison against Linux were not rerun: the change is reached
   only with a focused, shown window, which no tool run has.
+
+**The Mac's check on `main` (2026-12-05, MAC-002's last step).** The
+owner said the laptop had finished and asked for this check. `origin/main`
+and `origin/macos/strict` were both at 14ca8a2, a merge whose first parent
+is the laptop's gallery commit b7b9169; against the branch's tip that the
+Mac had checked, 63664e2, it changes only documentation, this entry and
+`review/hand-gallery`'s manifest and page (`git diff --name-only 63664e2
+14ca8a2`), no source file. The main checkout and the branch's working
+tree were fast-forwarded to it. Then, in the main checkout, which had no
+macOS tree, with every run hidden: `build/mac/video` built from nothing
+with `OK: 702 weak references, 0 strong`, gate 425 files, 0 failed, and
+`OK: 33 narrowings in 19 files, all allowed`; the 20 missions `PASS`;
+`build/mac/headless` built with `OK: 705 weak references, 0 strong` and
+`OK: ran 600 frames`; `macos_harnesses: 52 passed, 2 skipped by name, 0
+failed`. The link prints one linker warning (`reducing alignment of
+section __DATA,__common`), not looked into here. It took under four
+minutes. Not rerun: the comparison against aarch64 Linux, the Linux
+gates and `compare_win32.py`, because no source file differs from the
+tip they last ran at; CI's three workflows passed at 14ca8a2. So `main`
+alone now builds and plays the macOS game in a window, and the macOS
+plan's MAC-002 row says Done.
 
 **MAC-003's plan (2026-12-05, documentation only).**
 [`scripts/port/macos_mac_003.md`](../scripts/port/macos_mac_003.md) plans
