@@ -1754,7 +1754,8 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   quits in each run. Under Xcode's Main Thread Checker with
   `GE_WINDOW_EXERCISE=600` and the mouse moving: no report, and the
   pointer hidden through each change of the window. Two displays were
-  not tried: this Mac had only its own. A game started from a background shell in a
+  not tried: this Mac had only its own. The owner then tried the cut
+  scene again on this build: "the cursor stays hidden now; looks good". A game started from a background shell in a
   window does not come to the front on macOS 27 (the fullscreen one
   does), so the window run was brought forward by its process id; that
   is how macOS treats a program started that way, and is not changed
@@ -1771,7 +1772,10 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   before; `compare_win32.py commits HEAD WORKTREE` at `main` 91c84cd and
   again at 6c2343c `identical in loaded code and data; .buildid
   differs`. CI on `main` was green in every job for the first form
-  (6c2343c), `macos-arm64-tests` among them. The play sets
+  (6c2343c) and for the second (494bc88), `macos-arm64-tests` among
+  them; for the second, `tests (gate)` and `tests (harnesses)` first
+  timed out fetching Ubuntu's package index before any test ran, and
+  passed when rerun. The play sets
   and the comparison against Linux were not rerun: the change is reached
   only with a focused, shown window, which no tool run has.
 
