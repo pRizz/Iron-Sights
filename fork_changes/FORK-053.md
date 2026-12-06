@@ -300,6 +300,8 @@ Texture Pack row nor the HD Textures page; 150 MB in browser storage would not
 suit the browser version. The 4K and HTS versions of the pack are not read or
 offered (7z archives in a different format). Linux downloads need libcurl,
 like the fonts; without it the page reads `Copy to Data/TexturePacks`.
+macOS downloads through the system's own libcurl
+(`/usr/lib/libcurl.4.dylib`, MAC-003 Task 5, [FORK-093](FORK-093.md)).
 
 **Input:** both pages use the shared download-page code, so keyboard, mouse
 and gamepad confirm, back out and scroll as on Enhanced Fonts; there is no

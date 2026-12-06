@@ -11,7 +11,7 @@
 #include <windows.h>
 #include <winhttp.h>
 #include <cwchar>
-#elif defined(__linux__) && !defined(__EMSCRIPTEN__)
+#elif (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
 #include <dlfcn.h>
 #endif
 
@@ -20,7 +20,7 @@ namespace {
 
 constexpr size_t kMaxBody = 1u << 20;
 
-#if (defined(_WIN32) && !defined(GE_XBOX)) || (defined(__linux__) && !defined(__EMSCRIPTEN__))
+#if (defined(_WIN32) && !defined(GE_XBOX)) || (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
 /* Answers worth asking again after a wait: rate limited, or the server or its
  * gateway briefly unavailable. */
 bool busy_status(long status) {
@@ -126,7 +126,7 @@ bool winhttp_fetch(const std::string &url, std::vector<uint8_t> &out, Failure &f
     return ok && !too_large;
 }
 
-#elif defined(__linux__) && !defined(__EMSCRIPTEN__)
+#elif (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
 
 /* The few libcurl entry points and constants used, so the game needs no
  * libcurl to start: curl.h's values, stable across libcurl 7 and 8. */
@@ -151,8 +151,14 @@ const Curl *load_curl() {
     static bool tried = false;
     if (!tried) {
         tried = true;
+#if defined(__APPLE__)
+        /* the system's own, by its full path: a bare name could find another
+         * libcurl first */
+        void *lib = dlopen("/usr/lib/libcurl.4.dylib", RTLD_NOW | RTLD_LOCAL);
+#else
         void *lib = dlopen("libcurl.so.4", RTLD_NOW | RTLD_LOCAL);
         if (lib == nullptr) lib = dlopen("libcurl-gnutls.so.4", RTLD_NOW | RTLD_LOCAL);
+#endif
         if (lib != nullptr) {
             curl.init = reinterpret_cast<void *(*)()>(dlsym(lib, "curl_easy_init"));
             curl.setopt = reinterpret_cast<int (*)(void *, int, ...)>(dlsym(lib, "curl_easy_setopt"));
@@ -245,7 +251,7 @@ bool curl_stream(const std::string &url, const Sink &sink, Failure &failure, con
 Transport platform_transport() {
 #if defined(_WIN32) && !defined(GE_XBOX)
     return winhttp_fetch;
-#elif defined(__linux__) && !defined(__EMSCRIPTEN__)
+#elif (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
     if (load_curl() == nullptr) return Transport();
     return curl_fetch;
 #else
@@ -256,7 +262,7 @@ Transport platform_transport() {
 StreamTransport platform_stream_transport() {
 #if defined(_WIN32) && !defined(GE_XBOX)
     return winhttp_get;
-#elif defined(__linux__) && !defined(__EMSCRIPTEN__)
+#elif (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
     if (load_curl() == nullptr) return StreamTransport();
     return curl_stream;
 #else

@@ -2376,3 +2376,51 @@ laptop's commit and is never touched on the Mac.
   `SDL_Init`. Compiled only on macOS. The workflow's comment on the video
   build step no longer says a compiler warning fails it (only the link
   check's strong symbol does).
+
+**MAC-003's strict-tier half, on `macos/strict`.** One line a commit, as
+for MAC-002: the file, the change, and whether any build but macOS
+compiles it. "MAC-003 as built" above has each task's whole account.
+
+- *Task 5, "Download on macOS through the system's libcurl".*
+  `port/fast3d/enhanced_fonts_http.cpp`: the four guards of the libcurl
+  transport (the `dlfcn.h` include, `busy_status` and `status_failure`,
+  the libcurl block, and the two `platform_*transport` branches) gain
+  `|| defined(__APPLE__)`, and inside `load_curl` an `#if
+  defined(__APPLE__)` branch opens `/usr/lib/libcurl.4.dylib` by its full
+  path (the system's own library, in the shared cache; a bare name could
+  find a Homebrew or other libcurl first), the `#else` branch being the
+  two Linux `dlopen` lines unchanged. So the Enhanced Fonts and HD
+  Textures downloads work on macOS, which the plan's probe of 2026-12-05 found to be
+  `libcurl/8.7.1 SecureTransport` on the owner's Mac. Compiled only on macOS: `unifdef -U__APPLE__` of the
+  file before and after differs only in those five guard lines, each of
+  which, with ` || defined(__APPLE__)` (and the brackets it needed)
+  removed, is the old line; unifdef 2.12 leaves a line it cannot settle,
+  such as `A || 0` with `A` unknown, as written. The updater, which takes
+  the same stream transport (`port/src/port_update_http.cpp`), stays off
+  on macOS: `CMakeLists.txt` builds it for Windows and Linux only (`NOT
+  APPLE`), so neither its bridge nor any of its hooks is compiled there.
+  [`scripts/port/test_http_transport.sh`](../scripts/port/test_http_transport.sh)
+  with its driver
+  [`test_http_transport.cpp`](../scripts/port/test_http_transport.cpp)
+  compiles the transport at every width the host offers and runs it
+  against [`http_fixture.py`](../scripts/port/http_fixture.py) on
+  127.0.0.1 (no proxy; the fixture is stopped on every exit): `/ok` and
+  `/moved` give the body through both transports, `/missing` fails `Server
+  error 404`, `/busy` fails with `retry_after` 7, `/big` (2 MiB) fails the
+  fetch `File too large` and streams whole, `/slow` ends within 2 s of the
+  cancel flag through both, and a port bound, read and closed fails `No
+  connection`. A Linux width that cannot load libcurl must have both
+  transports empty and says so; on macOS an empty transport fails. CI's
+  harness job runs it (`windows-release.yml`, after
+  `test_enhanced_fonts.sh`), and `macos_harnesses.sh` runs it on macOS.
+  *Ran, in the worktree:* before the change the harness failed on the
+  Mac (`FAIL: macOS has both transports: a transport is empty`) and
+  passed in the aarch64 container (14 checks, `PASS (64-bit)`); after it,
+  `PASS (64-bit)` on the Mac (14 checks, under 2 s, no fixture process or
+  temporary folder left), `PASS (64-bit)` in the aarch64 container, and
+  in the x86_64 container `this host has no libcurl; required both
+  transports empty` then `PASS (32-bit)`, and `PASS (64-bit)`.
+  With the branch half in place `macos_harnesses.sh` gave `53 passed, 2
+  skipped by name, 0 failed`; the video tree built (`426 files compiled,
+  0 failed`, `OK: 33 narrowings in 19 files, all allowed`) and the
+  headless tree linked (`OK: 705 weak references, 0 strong`).

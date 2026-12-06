@@ -211,7 +211,11 @@ Texture Pack/<path>` (percent-encoded), checks the size and SHA-256, writes
 inside a transfer; quitting mid-download abandons it, and no partial file is
 ever used. Transports (`enhanced_fonts_http.cpp`): WinHTTP on Windows (linked
 as `winhttp`) and, on Linux, libcurl loaded at run time (`libcurl.so.4`, then
-`libcurl-gnutls.so.4`); each caps a file at 1 MiB and gives short reasons (No
+`libcurl-gnutls.so.4`) and, on macOS (MAC-003 Task 5,
+[FORK-093](FORK-093.md)), the system's libcurl loaded at run time by its
+full path, `/usr/lib/libcurl.4.dylib`; on macOS
+`scripts/port/test_http_transport.sh` runs both transports against a
+local fixture. Each caps a file at 1 MiB and gives short reasons (No
 connection, Timed out, Secure link failed, Server error N, File too large, A
 file did not match, Folder not writable). A Linux system without libcurl gets
 **Check Folder Again** and the manual-install hint. Xbox has no transport;
