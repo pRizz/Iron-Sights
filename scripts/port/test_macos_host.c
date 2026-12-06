@@ -1,7 +1,9 @@
 /* Host tests for port/src/port_macos.c: the executable's loaded range and the
  * sleep to an absolute time (MAC-001 Task 1), and the executable's real path
  * (MAC-002 Task 2), and when the system pointer is hidden (MAC-002, the
- * owner's session). No game header: the functions use only the system's. Each
+ * owner's session); and from port/src/port_macos_data.c the bundle's
+ * resources, the player's folder and the folders made for it (MAC-003 Task
+ * 1). No game header: the functions use only the system's. Each
  * test prints its name and aborts on a failed check. Run with one argument, a
  * path, it checks only that the executable's path is that file's real path:
  * the harness runs it so through a symlink. */
@@ -257,11 +259,145 @@ static void hidingThePointerIsCountedOnce(void)
     CHECK(portMacPointerSetHidden(0) == 0);
 }
 
+static void resourcesOfABundledExecutable(void)
+{
+    char out[PATH_MAX];
+    size_t length;
+
+    puts("resources of a bundled executable");
+    /* Act */
+    length = portMacBundleResources("/Applications/Iron Sights.app/Contents/MacOS/IronSights", out, sizeof(out));
+    /* Assert */
+    CHECK(strcmp(out, "/Applications/Iron Sights.app/Contents/Resources/") == 0);
+    CHECK(length == strlen(out));
+}
+
+static void noResourcesWhenTheAppIsNotThirdFromTheEnd(void)
+{
+    char out[PATH_MAX] = "unchanged";
+
+    puts("no resources when the .app is not third from the end");
+    /* Act and assert */
+    CHECK(portMacBundleResources("/Applications/Iron Sights.app/Contents/Tools/MacOS/IronSights", out,
+                                 sizeof(out)) == 0);
+    CHECK(portMacBundleResources("/Applications/Iron Sights.app/Contents/IronSights", out, sizeof(out)) == 0);
+    CHECK(strcmp(out, "unchanged") == 0);
+}
+
+static void noResourcesInABuildTree(void)
+{
+    char out[PATH_MAX] = "unchanged";
+
+    puts("no resources in a build tree");
+    /* Act and assert */
+    CHECK(portMacBundleResources("/Users/me/Iron Sights/build/mac/video/IronSights", out, sizeof(out)) == 0);
+    CHECK(strcmp(out, "unchanged") == 0);
+}
+
+static void resourcesTooLongForTheBufferAreLeftOut(void)
+{
+    char out[4] = { 'a', 'b', 'c', 'd' };
+
+    puts("resources too long for the buffer are left out");
+    /* Act and assert */
+    CHECK(portMacBundleResources("/Applications/Iron Sights.app/Contents/MacOS/IronSights", out, sizeof(out)) == 0);
+    CHECK(memcmp(out, "abcd", 4) == 0);
+}
+
+static void thePlayersFolderIsUnderTheHome(void)
+{
+    static const char home[] = "/Users/Jos\xc3\xa9 \xc3\x9cn\xc3\xaf";
+    static const char tail[] = "/Library/Application Support/Iron Sights/";
+    char out[PATH_MAX];
+    size_t length;
+
+    puts("the player's folder is under the home");
+    /* Act */
+    length = portMacPlayerFolder(home, out, sizeof(out));
+    /* Assert */
+    CHECK(length == strlen(home) + strlen(tail));
+    CHECK(strlen(out) == length);
+    CHECK(strncmp(out, home, strlen(home)) == 0);
+    CHECK(strcmp(out + strlen(home), tail) == 0);
+}
+
+static void noPlayersFolderForARelativeHome(void)
+{
+    char out[PATH_MAX] = "unchanged";
+
+    puts("no player's folder for a relative home");
+    /* Act and assert */
+    CHECK(portMacPlayerFolder("Users/me", out, sizeof(out)) == 0);
+    CHECK(strcmp(out, "unchanged") == 0);
+}
+
+static int isFolder(const char *path)
+{
+    struct stat info;
+
+    return stat(path, &info) == 0 && S_ISDIR(info.st_mode);
+}
+
+static void missingFoldersAreMade(const char *work)
+{
+    char deepest[PATH_MAX];
+    struct stat info;
+    mode_t mask = umask(0);
+
+    puts("missing folders are made");
+    /* Arrange: three levels missing under a folder whose name has a space. */
+    umask(mask);
+    snprintf(deepest, sizeof(deepest), "%s/a folder/one/two/three", work);
+    /* Act */
+    CHECK(portMacMakeFolders(deepest) == 0);
+    /* Assert */
+    CHECK(isFolder(deepest));
+    CHECK(stat(deepest, &info) == 0);
+    CHECK((info.st_mode & 0777) == (0755 & ~mask));
+}
+
+static void foldersThatExistAreFine(const char *work)
+{
+    char deepest[PATH_MAX];
+
+    puts("folders that exist are fine");
+    /* Arrange */
+    snprintf(deepest, sizeof(deepest), "%s/a folder/one/two/three/", work);
+    CHECK(portMacMakeFolders(deepest) == 0);
+    /* Act and assert */
+    CHECK(portMacMakeFolders(deepest) == 0);
+}
+
+static void noFolderUnderARegularFile(const char *work)
+{
+    char file[PATH_MAX];
+    char under[PATH_MAX];
+    FILE *f;
+
+    puts("no folder under a regular file");
+    /* Arrange */
+    snprintf(file, sizeof(file), "%s/a file", work);
+    snprintf(under, sizeof(under), "%s/a file/below", work);
+    f = fopen(file, "w");
+    CHECK(f != NULL);
+    CHECK(fclose(f) == 0);
+    /* Act and assert */
+    CHECK(portMacMakeFolders(under) == ENOTDIR);
+    CHECK(portMacMakeFolders(file) == ENOTDIR);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2)
     {
         executablePathResolvesASymlink(argv[1]);
+        return 0;
+    }
+    if (argc == 3 && strcmp(argv[1], "--folders") == 0)
+    {
+        missingFoldersAreMade(argv[2]);
+        foldersThatExistAreFine(argv[2]);
+        noFolderUnderARegularFile(argv[2]);
         return 0;
     }
     executablePathNamesThisFile(argv[0]);
@@ -279,5 +415,11 @@ int main(int argc, char **argv)
     noWindowIsUnderThePointer();
     noWindowIsNotFullScreen();
     hidingThePointerIsCountedOnce();
+    resourcesOfABundledExecutable();
+    noResourcesWhenTheAppIsNotThirdFromTheEnd();
+    noResourcesInABuildTree();
+    resourcesTooLongForTheBufferAreLeftOut();
+    thePlayersFolderIsUnderTheHome();
+    noPlayersFolderForARelativeHome();
     return 0;
 }

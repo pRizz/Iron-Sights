@@ -1976,6 +1976,77 @@ plan's drafting call for `osascript`; the third answers the question the
 64-bit plan left about the About dialog; the fourth leaves two findings
 that change shipped builds open with the owner.
 
+**MAC-003 as built.** One paragraph a task, made and checked in the
+`macos/strict` worktree as MAC-002's were; a task's files outside the
+strict tier are committed on `main`, its strict-tier files on the branch.
+What ran is on the owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang
+21.0.0, Homebrew SDL2 2.32.10).
+
+- **Task 1, the player's folder.** *On `main`:* a bundled macOS game
+  keeps its data in `~/Library/Application Support/Iron Sights/`, and the
+  game makes that folder itself: a bundle is signed, may sit where the
+  player cannot write, and has no launcher script to make the folder, as
+  the AppImage's `AppRun` does on Linux. Before, a root that did not
+  exist was not made and the game played saving nothing. The new
+  [`port/src/port_macos_data.c`](../port/src/port_macos_data.c) (plain C
+  and libSystem, so the headless build compiles it too, under `-Wall
+  -Wextra -Werror` like `port_macos.c`; `CMakeLists.txt` drops it from
+  every other build) has `portMacBundleResources` (the bundle's
+  `Contents/Resources/` when the executable is
+  `<x>.app/Contents/MacOS/<name>`, reading no file),
+  `portMacPlayerFolder` (the home, then the Application Support part as
+  `sysdir` names it, then `Iron Sights/`) and `portMacMakeFolders` (every
+  missing level, mode 0755, an `errno` on failure), declared in
+  `port/include/port_macos.h`. `portInitRootDir` (`port/src/main.c`)
+  takes, inside `#if defined(__APPLE__)` only: an absolute `GE_DATA_ROOT`;
+  else the player's folder when the executable is in a bundle, the home
+  from `HOME` or, when that is unset or relative, the password database;
+  else the executable's folder, as before. The first two are made when
+  missing, logging `ge: root: made <path>` (or `ge: root: could not make
+  <path>: <reason>`) before the `ge: root:` line. The other platforms'
+  lines are unchanged. The new
+  [`scripts/port/macos_platform.py`](../scripts/port/macos_platform.py)
+  makes a stand-in bundle (`bundle EXECUTABLE FOLDER`: the executable
+  under `Contents/MacOS`, the four default files from `tools/` under
+  `Contents/Resources`, until MAC-004's packager exists) and runs the
+  platform cases (`check EXECUTABLE --rom ROM | --no-rom --work FOLDER`),
+  each in its own folder under the work folder, hidden (lp64_play_run's
+  video variables and `GE_NOMSGBOX=1`), with `HOME` and
+  `GE_ICON_CACHE_DIR` folders whose names have a space, one with
+  non-ASCII letters (`home é テスト`). With the ROM a run plays 300 frames
+  of Dam, launched after `GE_STAGE_AFTER`'s default two seconds of the
+  title: a launch at once skips the title's save check, and no
+  `Data/Saves` is written in 300 frames. (a) the bundle under that home:
+  the root is the player's folder, made once, with `midas.ini` and
+  `Data/Saves` after the run, and a second run makes nothing; (b) the
+  bundle with `GE_DATA_ROOT` naming a folder two levels from existing:
+  that folder is the root and is made, and nothing is made under `HOME`;
+  (c) the bare executable in a folder with a space: the root is beside it
+  and nothing is made under `HOME`. `--no-rom` runs the folder-making
+  halves of (a) and (b), which end at the no-ROM exit (status 3), for a
+  runner with no ROM and no display; a later task adds a case by
+  appending one entry to `CASES`.
+  [`scripts/port/test_macos_platform.py`](../scripts/port/test_macos_platform.py)
+  tests the tool's reading of logs, its choice of cases and its closing
+  lines on fake logs, and its stand-in bundle; CI does not run it yet.
+  `scripts/port/test_macos_host.c` and `.sh` gained the bundle's
+  resources (a bundled path, a `.app` not third from the end, a build
+  tree, a 4-byte buffer left unchanged), the player's folder for
+  `/Users/José Ünï` and for a relative home, and the folders made three
+  levels deep under a folder with a space, again when they exist, and
+  `ENOTDIR` under a regular file. *On `macos/strict`:* nothing.
+  *Ran, in the worktree:* `test_macos_host.sh` failed first (`no such
+  file or directory: 'port/src/port_macos_data.c'`), then `test_macos_host:
+  PASS (64-bit)`; `macos_platform.py check build/mac/video/IronSights
+  --rom ... --work build/mac/platform` failed first on (a) and (b) (the
+  root was `.../Iron Sights.app/Contents/MacOS/`, and nothing was made),
+  then `macos_platform: OK (3 checks)`; `check --no-rom` with the video
+  and with the headless executable, `macos_platform: OK (2 checks)` each;
+  `test_macos_platform.py`, `OK` (22 tests); the video tree built, `OK: 702
+  weak references, 0 strong`, `426 files compiled, 0 failed` and `OK: 33
+  narrowings in 19 files, all allowed`; the headless tree built;
+  `test_harness_widths.sh`, `PASS`.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

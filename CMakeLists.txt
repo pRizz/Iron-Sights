@@ -490,12 +490,15 @@ if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_xwayland_pointer.c)
 endif()
 # The macOS host functions (port_macos.h, MAC-001): the file includes dyld's
-# headers, so only a macOS build compiles it, and under every warning.
+# headers, so only a macOS build compiles it, and under every warning. The
+# player's folder (port_macos_data.c, MAC-003) includes sysdir.h: the same.
 if(APPLE)
-    set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_macos.c APPEND PROPERTY
+    set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_macos.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_macos_data.c APPEND PROPERTY
         COMPILE_OPTIONS -Wall -Wextra -Werror)
 else()
-    list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_macos.c)
+    list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_macos.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_macos_data.c)
 endif()
 # Points to pixels and back (port_hidpi.h, MAC-002): only a macOS window has
 # more than one pixel a point, and only macOS branches call these, so no

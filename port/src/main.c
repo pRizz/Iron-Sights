@@ -697,6 +697,52 @@ static char sPortRootDir[1024]; /* with trailing separator; "" = cwd fallback */
 #include <unistd.h> /* readlink */
 #if defined(__APPLE__)
 #include "port_macos.h" /* MAC-002: portMacExecutablePath */
+#include <pwd.h>    /* MAC-003: getpwuid, the player's home when HOME is unset */
+#include <string.h> /* strerror */
+
+/* MAC-003: when PATH, the executable's real path, is inside an app bundle,
+ * replaces it with the player's folder and returns its length; else returns 0
+ * and leaves it. A bundle is signed and may sit where the player cannot
+ * write, so its settings and saves live in ~/Library/Application Support. */
+static size_t portMacBundledRoot(char *path, size_t size)
+{
+    char resources[1024];
+    const char *home = getenv("HOME");
+
+    if (portMacBundleResources(path, resources, sizeof(resources)) == 0)
+    {
+        return 0;
+    }
+    if (home == NULL || home[0] != '/')
+    {
+        const struct passwd *maybe_user = getpwuid(getuid());
+
+        home = maybe_user != NULL ? maybe_user->pw_dir : NULL;
+    }
+    return home != NULL ? portMacPlayerFolder(home, path, size) : 0;
+}
+
+/* MAC-003: makes the root when it is missing, as the AppImage's launcher does
+ * on Linux; a bundle has no launcher. */
+static void portMacMakeRoot(const char *root)
+{
+    struct stat info;
+    int result;
+
+    if (stat(root, &info) == 0)
+    {
+        return;
+    }
+    result = portMacMakeFolders(root);
+    if (result == 0)
+    {
+        portConLogf("ge: root: made %s\n", root);
+    }
+    else
+    {
+        portConLogf("ge: root: could not make %s: %s\n", root, strerror(result));
+    }
+}
 #endif
 #endif
 
@@ -704,6 +750,10 @@ static void portInitRootDir(const char *argv0)
 {
     int last = -1;
     int i;
+#if defined(__APPLE__)
+    int make_root = 0; /* MAC-003: a GE_DATA_ROOT or the player's folder */
+    size_t bundled;
+#endif
 #ifdef _WIN32
     /* authoritative on Windows regardless of how we were launched */
     DWORD n = GetModuleFileNameA(NULL, sPortRootDir, sizeof(sPortRootDir) - 1);
@@ -726,10 +776,17 @@ static void portInitRootDir(const char *argv0)
     ssize_t n;
     if (maybe_data_root && maybe_data_root[0] == '/') {
         n = snprintf(sPortRootDir, sizeof(sPortRootDir), "%s/IronSights", maybe_data_root);
+#if defined(__APPLE__)
+        make_root = 1;
+#endif
     } else {
 #if defined(__APPLE__)
         /* macOS has no /proc: dyld names the executable (port_macos.c). */
         n = (ssize_t) portMacExecutablePath(sPortRootDir, sizeof(sPortRootDir) - 1);
+        if (n > 0 && (bundled = portMacBundledRoot(sPortRootDir, sizeof(sPortRootDir) - 1)) > 0) {
+            n = (ssize_t) bundled;
+            make_root = 1;
+        }
 #else
         n = readlink("/proc/self/exe", sPortRootDir, sizeof(sPortRootDir) - 1);
 #endif
@@ -749,6 +806,11 @@ static void portInitRootDir(const char *argv0)
     /* keep the separator; drop the basename. No separator = bare name on
      * PATH/cwd - fall back to cwd-relative files. */
     sPortRootDir[last + 1] = '\0';
+#if defined(__APPLE__)
+    if (make_root) {
+        portMacMakeRoot(sPortRootDir);
+    }
+#endif
 
     /* always-on: log where eeprom.bin/midas.ini actually live this run */
     portConLogf("ge: root: %s\n", sPortRootDir[0] != '\0' ? sPortRootDir : "(cwd)");

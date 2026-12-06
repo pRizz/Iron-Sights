@@ -32,6 +32,27 @@ int portMacSleepUntil(const struct timespec *target);
  * save import start from this. */
 size_t portMacExecutablePath(char *buffer, size_t size);
 
+/* The player's folder (MAC-003, port/src/port_macos_data.c; no AppKit, so
+ * the headless build has these too). A bundled game keeps its data there:
+ * the bundle is signed and may be in a folder the player cannot write.
+ *
+ * portMacBundleResources: when exePath is <x>.app/Contents/MacOS/<name>,
+ * writes <x>.app/Contents/Resources/ to out and returns its length;
+ * otherwise, or when it does not fit in size bytes, returns 0 and leaves out
+ * alone. It reads no file.
+ *
+ * portMacPlayerFolder writes <home>/Library/Application Support/Iron Sights/
+ * to out, the middle part as the system names the user's Application
+ * Support folder, and returns its length; 0, leaving out alone, when it does
+ * not fit or home is not absolute.
+ *
+ * portMacMakeFolders makes path and every missing parent, mode 0755, and
+ * returns 0 (also when they all exist) or the errno of the first that could
+ * not be made: ENOTDIR when one is a file. */
+size_t portMacBundleResources(const char *exePath, char *out, size_t size);
+size_t portMacPlayerFolder(const char *home, char *out, size_t size);
+int portMacMakeFolders(const char *path);
+
 #ifdef GE_VIDEO
 /* The system pointer over the game's window (MAC-002). SDL hides it by
  * giving the window an invisible cursor image, and macOS 27 draws its arrow
