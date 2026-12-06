@@ -2560,3 +2560,70 @@ compiles it. "MAC-003 as built" above has each task's whole account.
   skipped by name, 0 failed`; the video tree built (`426 files compiled,
   0 failed`, `OK: 33 narrowings in 19 files, all allowed`) and the
   headless tree linked (`OK: 705 weak references, 0 strong`).
+- *Task 6, "Prepare the weapon icons on macOS".*
+  `port/fast3d/weapon_worker.cpp`:
+  - The file guard (`:4`) gains `|| defined(__APPLE__)`, and the Linux
+    branch's `#elif defined(__linux__)` (`:188`) becomes `#elif
+    defined(__linux__) || defined(__APPLE__)`.
+  - `<sys/prctl.h>` moves into the `#else` of an `#if defined(__APPLE__)`
+    that includes `port_macos.h`.
+  - The worker's path comes from `portMacExecutablePath` under
+    `__APPLE__`, with `readlink("/proc/self/exe")` in the `#else`.
+  - On macOS the worker's environment drops any inherited
+    `SDL_MAC_BACKGROUND_APP=` and sets `SDL_MAC_BACKGROUND_APP=1`. Through
+    the `main` half's `portMacStayOutOfDock`, that keeps the worker out of
+    the Dock (it is listed as `UIElement`) and away from the keys. The hint
+    alone, without that function, left a worker in a bundle `Foreground`.
+  - `prctl(PR_SET_PDEATHSIG)` stays in the `#else`. On macOS the worker's
+    `main` calls `portMacDieWithParent`, because `GE_ICON_WORKER` is set.
+
+  `port/fast3d/weapon_cache.cpp`: the guards of `prepare` and of the
+  native preparation (`:361`, `:435`) gain `|| defined(__APPLE__)`. The
+  About line for unsupported, "native preparation available on Windows and
+  Linux", is no longer reached on macOS and is left as it is.
+
+  Compiled only on macOS. `unifdef -U__APPLE__` of each file before and
+  after differs only in those four guard lines, and each is the old line
+  once ` || defined(__APPLE__)` is removed.
+
+  [`scripts/port/macos_platform_strict_cases.py`](../scripts/port/macos_platform_strict_cases.py),
+  registered by `macos_platform_cases.strict_cases`, adds three cases with
+  the ROM, each with `GE_ICON_CACHE_DIR` in the case's folder (a name with
+  a space):
+  - (h) `GE_ICON_CACHE_FORCE=1` prepares in the foreground. The cache file
+    `weapon-icons-v9-b6330846.cache` (the version, then the ROM's CRC-32)
+    is written, and the next run logs `ge: icons: reusing validated cache`.
+  - (i) `GE_ICON_CACHE_BACKGROUND=1` over 1,200 frames logs `ge: icons:
+    background preparation ready`. `lsappinfo`, sampled every 0.2 s while
+    they live (the `main` half's `Watch`), must list the game at least
+    once, and no sample may list the game or its worker as `Foreground`.
+  - (j) The game is killed with `SIGKILL` once its worker shows. A second
+    later no process of the run is left. Until the kill, `lsappinfo` is
+    sampled the same way and no sample may be `Foreground`. A killed game
+    did not play, so it need not have been listed.
+
+  Processes are found by the bundle copy's path in the case's folder, never
+  by the bare name. Every case kills whatever of its own run is left.
+  [`test_macos_platform_strict_cases.py`](../scripts/port/test_macos_platform_strict_cases.py)
+  (6 tests) covers the name, the version and the judging of a background
+  preparation. CI's `macos-arm64-tests` job runs it
+  after `test_macos_platform_cases.py`.
+
+  *Ran, in the worktree:*
+  - Before the worker code (the `main` half only), (h) to (j) failed with
+    `ge: icons: Weapon names (native preparation available on Windows and
+    Linux)`.
+  - With the worker code but before `portMacStayOutOfDock`, (h) and (j)
+    passed and (i) failed: `Foreground`.
+  - After the fix, (h), (i) and (j) passed. In (h) and (i) every sample
+    listed the game and its worker as `UIElement` (printed by a scratch
+    wrapper). (j) was not watched then; it is since review round 1, and
+    with the watch it passed in `macos_platform: OK (10 checks)` with no
+    `Foreground` sample. Whether its short-lived game was listed at all is
+    not recorded.
+  - With both halves, `macos_platform: OK (10 checks)`;
+    `macos_harnesses.sh` gave `53 passed, 2 skipped by name, 0 failed`; the
+    video tree built with `426 files compiled, 0 failed` and
+    `OK: 33 narrowings in 19 files, all allowed`; the headless tree gave
+    `OK: 705 weak references, 0 strong`; the mission smoke gave 20 `PASS`.
+  - Step 4's cost figures are in the `main` half's Task 6 paragraph.

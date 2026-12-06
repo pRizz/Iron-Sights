@@ -358,7 +358,7 @@ extern "C" void portIconWorkerCapture(int icon, int capture, int w, int h, const
 }
 
 
-#if defined(_WIN32) || defined(__linux__)
+#if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
 /* Under the per-user cache lock (simultaneous launches neither duplicate the
  * work nor race the atomic replacement): reads the cache another launch may
  * have finished meanwhile, or runs the worker. */
@@ -432,7 +432,7 @@ extern "C" void portIconCacheInit(const char *rom, unsigned int fingerprint)
             portConLogf("ge: icons: preparing in process before the title\n");
             return;
         }
-#if defined(_WIN32) || defined(__linux__)
+#if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
         SDL_AtomicSet(&cacheState,kPreparing);
         if (forced) {
             /* Harnesses (the review gallery) need the cache before their

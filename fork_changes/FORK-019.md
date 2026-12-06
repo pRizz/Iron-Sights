@@ -1,7 +1,8 @@
 # FORK-019 — Native first-launch weapon image cache
 
-**Status:** Implemented on Windows and Linux (Linux since 2026-11-07); other
-targets read no cache and use names.
+**Status:** Implemented on Windows, Linux (since 2026-11-07) and macOS
+(since 2026-12-05, MAC-003 Task 6, FORK-093); other targets read no
+cache and use names.
 
 Replaced rebuild-time embedding (FORK-011) with local preparation by an isolated
 copy of the current game's renderer. First launch with a validated ROM renders
@@ -221,6 +222,24 @@ replaces the Windows named mutex (released if its holder dies); 180 s send
 SIGTERM, then SIGKILL. The worker settings,
 replay and log copy are now shared by both branches
 (`kWorkerIni`, `kWorkerReplay`, `kWorkerEnv`, `showProgress`, `keepLog`).
+
+**macOS generation (2026-12-05).** The macOS build (FORK-093, MAC-003
+Task 6) takes the Linux branch of `generate()`. The worker is the game's
+own binary, named by `portMacExecutablePath` because there is no `/proc`,
+and it runs with `GE_DATA_ROOT` set to a temporary folder, under the same
+`flock` on `weapon-icons.lock`. Two parts differ from Linux:
+- macOS has no `prctl`, so the worker's `main` calls
+  `portMacDieWithParent` (a libdispatch process source on its parent) and
+  ends with the game.
+- Its environment sets `SDL_MAC_BACKGROUND_APP=1`, which makes `main`
+  mark the process `LSUIElement` before SDL starts, so the worker has no
+  Dock icon and never takes the keys from the game.
+
+The default cache folder is `SDL_GetPrefPath`'s
+`~/Library/Application Support/IronSights/IronSights/`. The platform
+check's cases (h) to (j) test the foreground and background preparation
+and the worker's end. On the owner's Mac the worker took about 3 s, and
+the game's frames while it ran are in FORK-093.
 
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [format](../port/include/port_icon_cache_format.h),

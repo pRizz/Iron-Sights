@@ -1,0 +1,188 @@
+"""The macOS platform check's weapon icon cases (MAC-003 Task 6): the game prepares its weapon
+icons with the background worker process the Linux builds use. They need the worker's code under
+port/fast3d/, the strict tier, so they live on the branch macos/strict with it until that branch
+lands; macos_platform_cases.strict_cases registers them when this file is there.
+
+Each case runs a stand-in bundle hidden, with GE_ICON_CACHE_DIR in the case's folder (a name with
+a space), and needs the ROM: the worker renders the weapons from it. A worker is found by its
+executable's path, the bundle's copy in the case's folder, so a case sees and stops only the
+processes of its own run, never another copy of the game.
+"""
+from pathlib import Path
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+import zlib
+from typing import TYPE_CHECKING
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lp64_play_run  # noqa: E402  (beside this file)
+from macos_platform_cases import LAUNCH_LINE, ROOT, Watch, make_bundle, processes_of  # noqa: E402
+
+if TYPE_CHECKING:
+    from macos_platform import Context
+
+CACHE_FORMAT = ROOT/'port/include/port_icon_cache_format.h'
+CACHE_VERSION = re.compile(r'^#define PORT_ICON_CACHE_VERSION (\d+)$', re.MULTILINE)
+REUSED_LINE = 'ge: icons: reusing validated cache'
+READY_LINE = 'ge: icons: background preparation ready'
+BACKGROUND_FRAMES = 1200
+KILLED_FRAMES = 3000
+POLL_SECONDS = 0.2
+WORKER_START_SECONDS = 60
+GONE_SECONDS = 1
+
+
+def cache_version(header: str) -> int:
+    """The cache format's version, PORT_ICON_CACHE_VERSION, in HEADER's text."""
+    found = CACHE_VERSION.search(header)
+    if found is None:
+        raise ValueError('no PORT_ICON_CACHE_VERSION')
+    return int(found.group(1))
+
+
+def cache_name(version: int, rom: bytes) -> str:
+    """The cache file's name for a cache of VERSION from ROM, as weapon_cache.cpp names it: the
+    ROM's fingerprint is the CRC-32 of its image (romdata.c)."""
+    return f'weapon-icons-v{version}-{zlib.crc32(rom):08x}.cache'
+
+
+def stop_all(program: Path) -> None:
+    """Kills every process still running PROGRAM, so that no case leaves one behind."""
+    for pid in processes_of(program):
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def start(context: 'Context', program: Path, home: Path, frames: int) -> tuple[subprocess.Popen, Path]:
+    """Starts PROGRAM hidden with HOME, the case's icon cache, the ROM and a background
+    preparation, playing Dam for FRAMES frames, and returns the process and its log's path."""
+    # Lazily: macos_platform imports this file through macos_platform_cases.
+    from macos_platform import run_environment
+    icons = context.folder/'icon cache'
+    icons.mkdir(exist_ok=True)
+    fixed = {'HOME': str(home), 'GE_ICON_CACHE_DIR': str(icons), 'GE_FRAMES': str(frames), 'GE_SEED': '1',
+             'GE_ROM': str(context.maybe_rom), 'GE_STAGE': 'dam', 'GE_ICON_CACHE_BACKGROUND': '1'}
+    env = run_environment(dict(os.environ), lp64_play_run.VIDEO_VARIABLES, fixed)
+    log_path = context.folder/f'run-{frames}.log'
+    with log_path.open('w', encoding='utf-8') as log:
+        game = subprocess.Popen([str(program)], cwd=context.folder, env=env, stdout=log,
+                                stderr=subprocess.STDOUT)
+    return game, log_path
+
+
+def workers_of(game: subprocess.Popen, program: Path) -> list[int]:
+    """The ids of the workers GAME, running PROGRAM, has now."""
+    return [pid for pid in processes_of(program) if pid != game.pid]
+
+
+def case_icons_prepared_in_foreground(context: 'Context') -> list[str]:
+    """(h) With GE_ICON_CACHE_FORCE=1 the stand-in bundle prepares its icons before it plays: the
+    cache file of the ROM's name is there after the run, and the next run reuses it."""
+    program = make_bundle(context.executable, context.folder)
+    home = context.folder/'home h'
+    home.mkdir()
+    name = cache_name(cache_version(CACHE_FORMAT.read_text(encoding='ascii')), context.maybe_rom.read_bytes())
+    try:
+        first = context.run(program, home, {'GE_ICON_CACHE_FORCE': '1'})
+        problems = context.checked(first)
+        if not (context.folder/'icon cache'/name).is_file():
+            problems.append(f'no cache file {name}; the run said: {icon_lines(first.log)}')
+        second = context.run(program, home)
+    finally:
+        stop_all(program)
+    problems += [f'second run: {problem}' for problem in context.checked(second)]
+    if REUSED_LINE not in second.log:
+        problems.append(f'second run: no line: {REUSED_LINE}')
+    return problems
+
+
+def icon_lines(log: str) -> list[str]:
+    """LOG's `ge: icons:` lines, to say what a run did instead."""
+    return [line for line in log.splitlines() if line.startswith('ge: icons:')]
+
+
+def background_problems(status: int | None, log: str, workers_seen: int) -> list[str]:
+    """What is wrong with a background preparation that ended with STATUS (None: it timed out),
+    wrote LOG and showed WORKERS_SEEN workers."""
+    problems = []
+    if status != 0:
+        problems.append('timed out' if status is None else f'exit status {status}, expected 0')
+    for line in (LAUNCH_LINE, f'frame limit reached: frames={BACKGROUND_FRAMES}', READY_LINE):
+        if line not in log:
+            problems.append(f'no line: {line}')
+    if not workers_seen:
+        problems.append(f'no worker was seen; the run said: {icon_lines(log)}')
+    return problems
+
+
+def case_icons_in_background(context: 'Context') -> list[str]:
+    """(i) With GE_ICON_CACHE_BACKGROUND=1 the stand-in bundle prepares its icons with a worker
+    while it plays 1,200 frames and logs the preparation ready; lsappinfo, sampled while they
+    live, lists the game and never lists it or its worker as a Foreground app."""
+    program = make_bundle(context.executable, context.folder)
+    home = context.folder/'home i'
+    home.mkdir()
+    seen: set[int] = set()
+    watch = Watch(program, context.video)
+    deadline = time.monotonic() + lp64_play_run.timeout_seconds(BACKGROUND_FRAMES)
+    game, log_path = start(context, program, home, BACKGROUND_FRAMES)
+    try:
+        while game.poll() is None and time.monotonic() < deadline:
+            processes = processes_of(program)
+            seen.update(pid for pid in processes if pid != game.pid)
+            watch.sample()
+            time.sleep(POLL_SECONDS)
+        status = game.poll()
+    finally:
+        if game.poll() is None:
+            game.kill()
+        game.wait()
+        stop_all(program)
+    log = log_path.read_text(encoding='utf-8', errors='replace')
+    played = f'frame limit reached: frames={BACKGROUND_FRAMES}' in log
+    return background_problems(status, log, len(seen)) + watch.problems(played)
+
+
+def case_worker_ends_with_game(context: 'Context') -> list[str]:
+    """(j) The stand-in bundle killed with SIGKILL while its worker runs leaves no process of its
+    own a second later: the worker ends with its game. Until the kill, lsappinfo is sampled as in
+    (i); a killed game did not play, so it need not have been listed."""
+    program = make_bundle(context.executable, context.folder)
+    home = context.folder/'home j'
+    home.mkdir()
+    watch = Watch(program, context.video)
+    deadline = time.monotonic() + WORKER_START_SECONDS
+    game, log_path = start(context, program, home, KILLED_FRAMES)
+    try:
+        while not workers_of(game, program):
+            watch.sample()
+            if game.poll() is not None or time.monotonic() > deadline:
+                log = log_path.read_text(encoding='utf-8', errors='replace')
+                return [f'no worker was seen; the run said: {icon_lines(log)}'] + watch.problems(played=False)
+            time.sleep(POLL_SECONDS)
+        watch.sample()
+        game.kill()
+        game.wait()
+        time.sleep(GONE_SECONDS)
+        left = processes_of(program)
+    finally:
+        if game.poll() is None:
+            game.kill()
+        game.wait()
+        stop_all(program)
+    problems = [f'{len(left)} process(es) of the run left a second after the game: {left}'] if left else []
+    return problems + watch.problems(played=False)
+
+
+# Registered by macos_platform_cases.strict_cases: (name, title, function, without_rom).
+CASES = (
+    ('h', 'icons prepared in the foreground', case_icons_prepared_in_foreground, False),
+    ('i', 'icons prepared in the background', case_icons_in_background, False),
+    ('j', 'the worker ends with its game', case_worker_ends_with_game, False),
+)

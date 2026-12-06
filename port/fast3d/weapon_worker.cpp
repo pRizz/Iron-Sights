@@ -1,7 +1,7 @@
 /* The weapon icon worker process (FORK-019): Windows and Linux run this
  * executable a second time to render the icons (weapon_cache.cpp's
  * portIconWorkerCapture), under a per-user lock. */
-#if defined(_WIN32) || defined(__linux__)
+#if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
 #include <cmath> /* Must precede SDL's math.h include on Linux. */
 #include <SDL.h>
 #include <algorithm>
@@ -20,7 +20,11 @@
 #include <csignal>
 #include <fcntl.h>
 #include <sys/file.h>
+#if defined(__APPLE__)
+#include "port_macos.h" /* MAC-003: portMacExecutablePath */
+#else
 #include <sys/prctl.h>
+#endif
 #include <sys/wait.h>
 #include <unistd.h>
 extern char **environ;
@@ -185,7 +189,7 @@ bool withLock(const fs::path &folder, const std::function<void()> &fn)
     fn();
     return true;
 }
-#elif defined(__linux__)
+#elif defined(__linux__) || defined(__APPLE__)
 /* The same binary runs as the worker, with GE_DATA_ROOT giving it a root of
  * its own, so nothing is copied and its bundled libraries resolve as for the
  * game. main.c appends "/IronSights" to GE_DATA_ROOT and then drops the last
@@ -212,7 +216,12 @@ struct ChildProcess {
 };
 bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
 {
+#if defined(__APPLE__)
+    /* MAC-003: macOS has no /proc; dyld names the executable. */
+    char self[4096]; ssize_t n=(ssize_t)portMacExecutablePath(self,sizeof self-1);
+#else
     char self[4096]; ssize_t n=readlink("/proc/self/exe",self,sizeof self-1);
+#endif
     if (n<=0 || n>=(ssize_t)sizeof self-1) return false;
     self[n]='\0';
     ChildFiles files {cache.parent_path()/("worker-"+std::to_string(getpid())+"-"+std::to_string(SDL_GetTicks()))};
@@ -227,6 +236,13 @@ bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
     char crc[16]; std::snprintf(crc,sizeof crc,"%08x",romFingerprint); set("GE_ICON_ROM_CRC",crc);
     set("GE_INPUTPLAY",utf8(root/"input.txt"));
     for (auto &pair : kWorkerEnv) set(pair[0],pair[1]);
+#if defined(__APPLE__)
+    /* MAC-003: a background app has no Dock icon and never takes the keys
+     * from the game; whatever the player's environment says, this wins. */
+    entries.erase(std::remove_if(entries.begin(),entries.end(),[](const std::string &entry)
+        { return entry.rfind("SDL_MAC_BACKGROUND_APP=",0)==0; }),entries.end());
+    set("SDL_MAC_BACKGROUND_APP","1");
+#endif
     /* Everything the child needs is built before fork: after it, only
      * async-signal-safe calls. */
     std::vector<char *> environment;
@@ -241,7 +257,12 @@ bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
     if (child.pid==0) {
         /* Dies with the thread that started it (which waits for it), so the
          * game quitting mid-preparation ends it too; and yields the CPU. */
+#if defined(__APPLE__)
+        /* MAC-003: macOS has no prctl; the worker's main calls
+         * portMacDieWithParent, as GE_ICON_WORKER is set. */
+#else
         prctl(PR_SET_PDEATHSIG,SIGKILL);
+#endif
         if (getppid()!=parent) _exit(127);
         if (nice(10)==-1) { /* a lower priority is only a courtesy */ }
         int null=open("/dev/null",O_RDWR);
