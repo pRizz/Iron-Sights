@@ -1000,7 +1000,7 @@ and aarch64 play sets and the `x64:a64` comparison at the commit of
 `compare_win32.py commits main macos/strict` identical; CI green on
 `main`.
 
-- [ ] **Step 2: The owner plays (verification 13)**
+- [x] **Step 2: The owner plays (verification 13)**
 
 A written list, each line with what should happen, built from Tasks 6,
 7, 8 and 11. The owner, with `build/mac/video/IronSights` from `W`:
@@ -1042,8 +1042,15 @@ git commit -m "MAC-002: ready for the laptop"
 ```
 
 *As carried out:* Step 1 ran at the branch's tip on 2026-11-28
-(FORK-093, Task 13). Steps 2 and 3 are the owner's and stay open: the list
-below is the session's, and the question follows it. Step 4's hand-over
+(FORK-093, Task 13). Step 2: the owner played on 2026-12-05 and reported
+"Session done; the game works very well", with one fault, the system's
+arrow drawn over the game in the menus and in play. It was MAC-002's and
+was fixed test-first the same day (FORK-093, "After the owner's
+session"): macOS 27 does not honour SDL's way of hiding the pointer, so
+the game also sets the window server's hide count. The session wrote no
+log, so its pool peaks were not read, and the list's lines were not
+reported one by one. Step 3 is the owner's and stays open: the list
+below was the session's, and the question follows it. Step 4's hand-over
 is written below and in the macOS plan's status row; the branch's build
 trees (`build/mac/video` and its siblings in the branch's working tree)
 are kept for the owner's session, and the run output was deleted.

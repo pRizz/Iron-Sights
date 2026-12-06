@@ -32,6 +32,33 @@ int portMacSleepUntil(const struct timespec *target);
  * save import start from this. */
 size_t portMacExecutablePath(char *buffer, size_t size);
 
+#ifdef GE_VIDEO
+/* The system pointer over the game's window (MAC-002). SDL hides it by
+ * giving the window an invisible cursor image, and macOS 27 draws its arrow
+ * all the same as soon as the mouse moves, in a window and in fullscreen.
+ * Only the window server's hide count hides it, so a video build keeps that
+ * count as well as SDL's state.
+ *
+ * portMacPointerShouldHide is the rule, 1 to hide: the mouse feature is on,
+ * the game's window takes the keys, and the pointer is captured or over the
+ * window. Off the window (title bar, menu bar, Dock) and for another app it
+ * shows.
+ *
+ * portMacPointerOverWindow asks the window server whether nsWindow (an
+ * NSWindow, SDL's for the game) is the topmost window under the pointer:
+ * 1 when it is, 0 over the Dock, another app's window or the desktop, and 0
+ * for NULL. SDL's own mouse focus cannot say: macOS sends a window nothing
+ * when the pointer goes straight from it onto something lying over it.
+ *
+ * portMacPointerSetHidden hides or shows the pointer, touching the count
+ * only on a change, so it can be called every poll. Returns 1 when it
+ * changed something and 0 when the pointer already was so, or when the
+ * window server refused. All three on the main thread. */
+int portMacPointerShouldHide(int mouseOn, int windowFocused, int captured, int overWindow);
+int portMacPointerOverWindow(void *nsWindow);
+int portMacPointerSetHidden(int hidden);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

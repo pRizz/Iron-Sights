@@ -68,7 +68,14 @@ never merged into `main` from a Mac; every edit under `port/fast3d/` is
 inside `#ifdef __APPLE__`, or FORK-093 says why not. A change to the
 window's code runs once under Xcode's Main Thread Checker with
 `GE_WINDOW_EXERCISE` (the guide has the line): window queries stay on
-the main thread.
+the main thread. The system pointer over the game is hidden by the window
+server's count (`portMacPointerSetHidden`, set each poll in
+`input_pc.c`), not by `SDL_ShowCursor` alone, which macOS 27 does not
+honour once the mouse moves: a change to the mouse's capture, to window
+focus or to a system dialog keeps the pointer hidden over the game's
+picture and shown everywhere else, and is checked with real mouse
+movement, since a warped pointer and a hidden window never show the
+arrow.
 
 ## Windows x64 trees and runs
 

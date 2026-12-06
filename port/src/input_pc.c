@@ -35,6 +35,8 @@
 #include "port_xwayland_pointer.h"
 #if defined(__APPLE__)
 #include "port_hidpi.h" /* MAC-002: SDL's pointer is in points, the renderer's window in pixels */
+#include "port_macos.h" /* MAC-002: the window server's pointer hide count */
+#include <SDL_syswm.h>  /* MAC-002: the NSWindow, to ask what is under the pointer */
 #endif
 #ifdef __EMSCRIPTEN__
 #include "../web/menu_pointer.h"
@@ -840,6 +842,51 @@ static void inputMacReadWindowSizes(void)
         SDL_GetWindowSize(window, &s_MacPointsW, &s_MacPointsH);
         SDL_GL_GetDrawableSize(window, &s_MacPixelsW, &s_MacPixelsH);
     }
+}
+
+/* MAC-002: macOS 27 draws its arrow over the window whatever SDL_ShowCursor
+ * says, once the mouse moves (port_macos.h), so each poll also sets the
+ * window server's hide count from the same facts. SDL's mouse focus says
+ * the pointer is within the window's picture; the window server says
+ * whether the window is the top one there (not the Dock, not another
+ * app's). That is a round trip, 28 us measured, so it is asked only when
+ * its answer decides: in the menus, never while the mouse is captured. A
+ * system dialog (About, a save import, a fatal error) stops the polls with
+ * the pointer hidden, and the window's loss of the keys is the one sign of
+ * it: the watch gives the pointer back there and then. Both run on the main
+ * thread. */
+static int inputMacPointerWatch(void *user, SDL_Event *event)
+{
+    (void) user;
+    if (event->type == SDL_WINDOWEVENT && event->window.event == SDL_WINDOWEVENT_FOCUS_LOST)
+    {
+        portMacPointerSetHidden(0);
+    }
+    return 1;
+}
+
+static void inputMacPointerUpdate(int mouseOn, int captured)
+{
+    static int s_Watching;
+    extern SDL_Window *gfx_sdl_get_window(void);
+    SDL_Window *window = gfx_sdl_get_window();
+    Uint32 flags = (window != NULL) ? SDL_GetWindowFlags(window) : 0;
+    int focused = (flags & SDL_WINDOW_INPUT_FOCUS) != 0;
+    int over = 0;
+
+    if (!s_Watching)
+    {
+        s_Watching = 1;
+        SDL_AddEventWatch(inputMacPointerWatch, NULL);
+    }
+    if (mouseOn && focused && !captured && (flags & SDL_WINDOW_MOUSE_FOCUS) != 0)
+    {
+        SDL_SysWMinfo info;
+
+        SDL_VERSION(&info.version);
+        over = SDL_GetWindowWMInfo(window, &info) && portMacPointerOverWindow(info.info.cocoa.window);
+    }
+    portMacPointerSetHidden(portMacPointerShouldHide(mouseOn, focused, captured, over));
 }
 #endif
 static int s_MouseMoved;
@@ -8553,6 +8600,9 @@ void portInputMouseUpdate(void)
         s_MouseAccDX = s_MouseAccDY = 0;
         s_MouseMoved = 0;
         s_MouseMovedAcc = s_MouseMovedTick = 0;
+#if defined(__APPLE__)
+        inputMacPointerUpdate(0, 0);
+#endif
         return;
     }
 
@@ -8733,6 +8783,9 @@ void portInputMouseUpdate(void)
     s_MouseAccDX += dx; /* consumed (and zeroed) once per sim tick, see above */
     s_MouseAccDY += dy;
     s_MouseMovedAcc |= s_MouseMoved;
+#if defined(__APPLE__)
+    inputMacPointerUpdate(1, s_MouseLocked);
+#endif
 
     { /* GE_FAKEMOUSE=dx,dy,after[,until]: inject a constant relative motion of
        * (dx,dy) counts per poll from poll `after` (to `until`), as if captured,

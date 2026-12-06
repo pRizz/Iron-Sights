@@ -266,6 +266,19 @@ software; give that run `--timeout-scale 4`.
   and takes the whole panel. Option-Return toggles; the window's green
   button and Control-Command-F go through the system, which the game does
   not see (the Display Mode row may go on saying Windowed).
+- **The pointer.** The system's arrow is hidden over the game by the
+  window server's hide count (`portMacPointerSetHidden`,
+  `port/src/port_macos.c`), set each poll by `input_pc.c`: hidden while
+  the game's window takes the keys and the pointer is captured or over
+  its picture, shown on the title bar, the menu bar's strip, the Dock,
+  another app's window and in a system dialog. SDL's own hiding, an
+  invisible cursor image for the window, does not hold on macOS 27 once
+  the mouse really moves. A run that moves the pointer with
+  `CGWarpMouseCursorPosition`, or a hidden one, cannot show the fault:
+  check a change with a mouse in hand, or with posted mouse events
+  (they need the Accessibility permission) while a second process reads
+  `CGCursorIsVisible`. FORK-093, "After the owner's session", has the
+  measurements.
 - **The render thread** is on at the shipped 120 Hz tick, as elsewhere.
   Window queries stay on the main thread: it reads the drawable's size
   when a window event says it changed and the render thread reads the
