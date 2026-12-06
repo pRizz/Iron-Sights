@@ -47,8 +47,9 @@ included: CMake picks the same name (`wasm32` for Emscripten, `i686` for any
 32-bit native build, which is always x86 with `-m32`, else from
 `CMAKE_SYSTEM_PROCESSOR`) and passes it to `build_info.py --architecture`
 through `buildinfo.cmake`; the generated `port_buildinfo.h` is the same for
-every architecture. The About dialog (`port/fast3d/about.cpp`, strict tier)
-does not show it. The 32-bit program does not change
+every architecture. The About dialog (`port/fast3d/about.cpp`, strict tier) shows
+it, after `Builder:`, as `Platform: <platform> <architecture>` (MAC-003
+Task 9, in every build). The 32-bit program does not change
 (`compare_win32.py`; `scripts/port/test_build_arch.sh` checks the names at
 every width).
 Beside it, `portBuildPlatform()` (MAC-003 Task 9, FORK-093) returns
@@ -60,8 +61,9 @@ also requires the host's own name, from `uname -s` rather than the macros
 (macOS on a Mac, where `macos_harnesses.sh` and CI's macOS job run it,
 Linux in the containers and on CI's Ubuntu; its case for a Windows shell,
 MSYS2, has not been run anywhere).
-On `main` nothing calls it yet: the About dialog's line that uses it is on
-the `macos/strict` branch, with the strict-tier file.
+The About dialog's `Platform:` line is its one caller; in the Windows
+program `about.cpp`'s object differs from before only in `portAboutOpen`
+and its strings (FORK-093 has the comparison).
 A linked worktree built in the container, whose Git cannot open it, takes its
 commit, branch, build number and dirty flag from the host's
 `MIDAS_HOST_*` variables (`build_info.py`'s `host_identity`, set by

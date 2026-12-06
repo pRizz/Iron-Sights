@@ -11,6 +11,7 @@ const char *portIconCacheStatus(void);
 #include "port_modal.h"
 #include "port_buildinfo.h"
 #include "port_build_time.h"
+#include "port_build_arch.h"
 #ifdef GE_VIDEO
 #include <SDL.h>
 #ifdef _WIN32
@@ -77,10 +78,11 @@ void portAboutOpen(void)
     char builtAt[96];
     portFormatBuildTime(builtAt, sizeof(builtAt), PORT_BUILD_TIME);
 
-    snprintf(text, sizeof(text), "Iron Sights - a fork of Project Midas\n\nBuilt at: %s\nBuild: %s\nCommit: %s%s\nBranch: %s\nBuilder: %s\n\nWeapon icons: %s\n\n"
+    snprintf(text, sizeof(text), "Iron Sights - a fork of Project Midas\n\nBuilt at: %s\nBuild: %s\nCommit: %s%s\nBranch: %s\nBuilder: %s\nPlatform: %s %s\n\nWeapon icons: %s\n\n"
         "Build details identify this executable. Verify the download's signed GitHub attestation for provenance.",
         builtAt, PORT_BUILD_STRING, PORT_BUILD_SHA, PORT_BUILD_DIRTY ? " (modified source)" : "",
-        PORT_BUILD_BRANCH, PORT_BUILD_CI ? "GitHub Actions" : "Local build - no CI attestation", portIconCacheStatus());
+        PORT_BUILD_BRANCH, PORT_BUILD_CI ? "GitHub Actions" : "Local build - no CI attestation",
+        portBuildPlatform(), portBuildArchitecture(), portIconCacheStatus());
 #ifdef _WIN32
     {
         char links[6000];

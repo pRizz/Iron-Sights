@@ -2984,3 +2984,49 @@ compiles it. "MAC-003 as built" above has each task's whole account.
   there only by the message box's fallback) and the third fix's line,
   and its panels are unchanged. [FORK-092](FORK-092.md) has the account
   and the checks.
+- *Task 9, "Show the platform and processor in About".*
+  `port/fast3d/about.cpp`: the dialog's text gains `Platform: <platform>
+  <architecture>` after the `Builder:` line, from the `main` half's
+  `portBuildPlatform()` and the existing `portBuildArchitecture()`
+  (`port/include/port_build_arch.h`, now included), for example
+  `Platform: macOS aarch64` and `Platform: Windows i686`. **In every
+  build** (the owner's decision 3), so no `unifdef -U__APPLE__` sameness
+  applies: the Windows, Linux, macOS and web dialogs all show it. Nothing
+  else in the dialog moves: the blank line and `Weapon icons:` follow it
+  as before, and the buttons and links are unchanged. The longest text
+  the line can add is 26 bytes (the longest names have 7 letters each:
+  `Windows` or `unknown`, `aarch64` or `unknown`), and the worst case of the whole text
+  with an empty branch name is 527 of `text[2400]`'s 2,399 characters,
+  leaving 1,872 for the branch name; `snprintf` truncates beyond that as
+  before. [FORK-020](FORK-020.md) has the build identity's account.
+
+  *Seen on the owner's screen (2026-12-06, about 00:47, the controller's
+  announced run, by a task script kept outside Git):* the box, opened by
+  the existing `GE_ABOUT` hook over a 640x480 window, was a dialog of the
+  game's process; its text, read through System Events from that process
+  only, held `Platform: macOS aarch64` right after the `Builder:` line,
+  with the blank line and `Weapon icons:` after it; Escape closed it and
+  the game ran on to its frame limit and exited 0. Not seen, and on the
+  owner's list: the pointer over the box, and each link.
+
+  *The Windows program.* `compare_win32.py commits main WORKTREE` says
+  `different`: `.text` grows by 16 bytes, so what follows moves. Object
+  by object (400 objects in each build, compared with `cmp`, then
+  `llvm-objdump -d -r` by function and the non-debug sections' bytes),
+  five differ:
+  - `about.cpp.obj`: of its 9 functions only `_portAboutOpen` differs
+    (`.text` 0xbf0 to 0xc00, `.rdata` 0x278 to 0x298: the format's new
+    text and the two names).
+  - `port_whats_new.c.obj`: Task 8's three `WHATS_NEW.md` lines, which
+    every build compiles in (FORK-117): `.rdata` 0x3040 to 0x3160, and
+    the four functions that hold the list's count (`_markNewest`,
+    `_save`, `_load.part.0`, `_pushSection`). Task 8's own comparison
+    said `identical` because it ran before its lines were added.
+  - `weapon_worker.cpp.obj`, `enhanced_fonts_http.cpp.obj` and
+    `save_transfer.cpp.obj` (Tasks 5 to 8): the same code and the same
+    non-debug bytes; only debug line information differs.
+
+  *Also ran:* in the x86_64 container `test_build_arch: PASS (32-bit,
+  Linux)` and `PASS (64-bit, Linux)`, and the 64-bit gate; on the Mac
+  the task check with both halves (`macos_platform: OK (10 checks)`, 20
+  missions `PASS`, `53 passed, 2 skipped by name, 0 failed`).
