@@ -3392,3 +3392,24 @@ compiles it. "MAC-003 as built" above has each task's whole account.
   fixes above, are how the place kept from creation was found. What a
   person must still look at (the animation, no flicker, the pointer) is on
   the owner's list.
+- *The final review's fixes (branch half).* `gfx_sdl2.cpp`'s
+  `mac_follow_system_fullscreen` calls `portMacFullscreenFollowed` only
+  inside the `if` that calls the fullscreen callback, so a follow before
+  the callback is set leaves no announcement behind to arm the exit save
+  at a later, unrelated change; and the comment on
+  `remember_window_geometry` in `gfx_sdl_set_dimensions` says what the
+  code does instead of naming a fix round. Both inside `#ifdef
+  __APPLE__`: `unifdef -U__APPLE__` of the file before and after (its one
+  literal NUL made `@` on both sides) is the same. In `save_transfer.cpp`
+  one comment says why a `.json` name whose presence `fs::exists` cannot
+  read is taken as absent (the question would claim a file that may not
+  exist, and an export that cannot write says so); it is Linux code, so
+  `unifdef -U__APPLE__ -U_WIN32 -D__linux__` differs by those two comment
+  lines only and is the same with comments aside; `-D_WIN32` and
+  `-D__APPLE__` are the same. The `#endif` before `chooseFile` is left as
+  it was: a blank line on both sides of the macOS block changes either
+  the Windows and Linux text or the macOS text by a blank line, which the
+  review asked not to change. `WHATS_NEW.md`'s About line now cites
+  FORK-020 with FORK-093; `whats_new.py embed`, what the game shows, is
+  the same before and after. Checked with the Main half: see the
+  paragraph before Validation.

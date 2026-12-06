@@ -16,7 +16,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Fixed Export on Linux replacing a backup without asking when its name was typed without .json ([FORK-092](fork_changes/FORK-092.md))
 - Fixed Export on Linux showing an error after the backup was saved ([FORK-092](fork_changes/FORK-092.md))
 - Fixed the Linux file chooser sometimes keeping the game waiting after a file was chosen ([FORK-092](fork_changes/FORK-092.md))
-- Added the platform and processor type to About / Build Info ([FORK-093](fork_changes/FORK-093.md))
+- Added the platform and processor type to About / Build Info ([FORK-020](fork_changes/FORK-020.md), [FORK-093](fork_changes/FORK-093.md))
 
 ## 2026-12-05
 

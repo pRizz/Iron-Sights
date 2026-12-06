@@ -306,6 +306,8 @@ static fs::path chooseFile(bool exporting)
     if (exporting && chosen.extension().empty()) {
         chosen += ".json";
         std::error_code error;
+        /* On purpose, a name whose presence cannot be read counts as absent: the question would say a file exists that
+         * may not, and an export that then cannot write there says so. */
         if (posix_dialog::addedExtensionNeedsQuestion(line, ".json", fs::exists(chosen, error)) && !confirmReplace(chosen))
             return {};
     }

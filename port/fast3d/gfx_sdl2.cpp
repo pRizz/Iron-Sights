@@ -248,8 +248,9 @@ static void mac_follow_system_fullscreen(void) {
     SDL_GetWindowSize(wnd, &sw, &sh);
     sysLogPrintf(LOG_NOTE, "SDL: system fullscreen follow: %s, SDL reads %dx%d at (%d,%d), windowed %dx%d at (%d,%d)",
                  now ? "going in" : "after the restore", sw, sh, sx, sy, windowed_w, windowed_h, windowed_x, windowed_y);
-    portMacFullscreenFollowed(); /* the change the callback brings is the follow's: kept across a quit */
     if (on_fullscreen_changed_callback) {
+        /* only here, so a follow before the callback is set announces nothing */
+        portMacFullscreenFollowed(); /* the change the callback brings is the follow's: kept across a quit */
         on_fullscreen_changed_callback(now);
     }
 }
@@ -818,8 +819,9 @@ static void gfx_sdl_set_dimensions(uint32_t width, uint32_t height, int32_t posX
     mac_read_window_metrics();
     /* SDL sends no MOVED event for a place it set itself (its window
      * already holds it), nor SIZE_CHANGED for an unchanged size, so the
-     * window's own change is kept here, or the way back from the system's
-     * fullscreen and the ini get the place from before it (fix round 2). */
+     * size and place set here are kept as the window's own now; otherwise
+     * the way back from the system's fullscreen, and the ini, would get the
+     * place from before it. */
     remember_window_geometry();
 #endif
 }
