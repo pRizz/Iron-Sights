@@ -165,13 +165,15 @@ int portMacPointerOverWindow(void *nsWindow)
     return top == ((long (*)(id, SEL)) objc_msgSend)((id) nsWindow, sel_registerName("windowNumber"));
 }
 
+/* What the window server's count was last made to hold by this file. */
+static int s_PointerHidden;
+
 int portMacPointerSetHidden(int hidden)
 {
-    static int s_Hidden;
     CGError result;
 
     hidden = hidden != 0;
-    if (hidden == s_Hidden)
+    if (hidden == s_PointerHidden)
     {
         return 0;
     }
@@ -183,7 +185,12 @@ int portMacPointerSetHidden(int hidden)
     {
         return 0;
     }
-    s_Hidden = hidden;
+    s_PointerHidden = hidden;
     return 1;
+}
+
+int portMacPointerIsHidden(void)
+{
+    return s_PointerHidden;
 }
 #endif

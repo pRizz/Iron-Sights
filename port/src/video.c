@@ -5744,6 +5744,71 @@ void portMacWindowExercise(void)
         exit(0);
     }
 }
+
+#if defined(GE_SAVE_TRANSFER)
+#define MAC_SAVE_PROBE_FRAME 300u
+#define MAC_SAVE_PROBE_REPORT_FRAMES 120u
+/**
+ * MAC-003 Task 7, a test run's hook beside the window exercise. With
+ * GE_SAVE_TRANSFER_PROBE=export (or =import) set, the first pump from frame
+ * 300 on asks for the save transfer once, as the file-select screen's Export
+ * and Import buttons do: on the main thread, between two frames, while the
+ * render thread has the last one. No script can press those buttons, and
+ * the file panel they open (port_macos_panel.c) has to be seen over the
+ * game with that thread running. 120 frames after the request returns, one
+ * line says whether the window took the keys back and what the pointer's
+ * hide count was set to. A file panel is on the screen whatever hides the
+ * window, so no automated run sets this: scripts/port/macos.md has the
+ * announced, visible check. Unset, it costs one getenv at the first pump.
+ */
+void portMacSaveTransferProbe(void)
+{
+    extern u32 g_PortFramesPumped;
+    extern void portSaveTransferRequest(int exporting);
+    extern int portMacSaveTransferProbeKind(const char *maybeValue);
+    extern int portMacPointerIsHidden(void);
+    extern SDL_Window *gfx_sdl_get_window(void);
+    static int kind = -2; /* -2: GE_SAVE_TRANSFER_PROBE not read yet */
+    static int asked;
+    static u32 reportAt;
+
+    if (kind == -2)
+    {
+        kind = portMacSaveTransferProbeKind(getenv("GE_SAVE_TRANSFER_PROBE"));
+        if (kind >= 0)
+        {
+            portConLogf("ge: save transfer probe: %s at frame %u\n", kind ? "export" : "import", MAC_SAVE_PROBE_FRAME);
+        }
+    }
+    if (kind < 0 || !s_VideoInitDone)
+    {
+        return;
+    }
+    if (!asked)
+    {
+        if (g_PortFramesPumped < MAC_SAVE_PROBE_FRAME)
+        {
+            return;
+        }
+        asked = 1;
+        portConLogf("ge: save transfer probe: asking for the %s (frame %u)\n", kind ? "export" : "import",
+                    g_PortFramesPumped);
+        portSaveTransferRequest(kind);
+        portConLogf("ge: save transfer probe: the request returned\n");
+        reportAt = g_PortFramesPumped + MAC_SAVE_PROBE_REPORT_FRAMES;
+        return;
+    }
+    if (reportAt != 0 && g_PortFramesPumped >= reportAt)
+    {
+        const Uint32 flags = SDL_GetWindowFlags(gfx_sdl_get_window());
+
+        reportAt = 0;
+        portConLogf("ge: save transfer probe: %u frames on: window focused=%d fullscreen=%d pointer hidden=%d\n",
+                    MAC_SAVE_PROBE_REPORT_FRAMES, (flags & SDL_WINDOW_INPUT_FOCUS) != 0,
+                    (flags & SDL_WINDOW_FULLSCREEN) != 0, portMacPointerIsHidden());
+    }
+}
+#endif
 #endif
 
 /* the [display] render_thread rule, one copy: -1 auto = ON when tickhz != 60 */

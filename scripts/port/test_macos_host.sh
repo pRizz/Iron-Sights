@@ -10,7 +10,10 @@
 # it (MAC-003 Task 2), in folders whose names have a space; and, built on its
 # own from test_macos_host_process.c (MAC-003 Task 6), that a process asking
 # to end with its parent (the weapon icon worker) does, and that one asked
-# to stay out of the Dock marks itself a UI-element app.
+# to stay out of the Dock marks itself a UI-element app; and, built on its own
+# from test_macos_panel.c (MAC-003 Task 7), port/src/port_macos_panel.c's
+# rule for a file panel's answer and that AppKit has every message the panel
+# code sends, with the types it was written for. No panel is opened.
 # The file compiles only on macOS, so elsewhere this harness says so and
 # passes. A Mac has no 32-bit half (harness_widths.sh).
 set -euo pipefail
@@ -45,5 +48,12 @@ for width in $widths; do
         scripts/port/test_macos_host_process.c port/src/port_macos_data.c \
         -framework CoreFoundation -o "$work/process$width"
     "$work/process$width"
+    # The panel file names AppKit's classes only at run time, so libobjc is
+    # all it links; the test loads AppKit itself.
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        -DGE_VIDEO=1 scripts/port/test_macos_panel.c port/src/port_macos_panel.c port/src/port_macos.c \
+        -framework CoreGraphics -lobjc -o "$work/panel$width"
+    "$work/panel$width"
     echo "test_macos_host: PASS ($width-bit)"
 done

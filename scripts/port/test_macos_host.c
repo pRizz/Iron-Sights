@@ -261,6 +261,19 @@ static void hidingThePointerIsCountedOnce(void)
     CHECK(portMacPointerSetHidden(0) == 0);
 }
 
+static void thePointersStateCanBeRead(void)
+{
+    puts("the pointer's state can be read");
+    /* Arrange */
+    CHECK(portMacPointerIsHidden() == 0);
+    /* Act */
+    CHECK(portMacPointerSetHidden(1) == 1);
+    /* Assert: hidden after a hide that took, shown again after the show. */
+    CHECK(portMacPointerIsHidden() == 1);
+    CHECK(portMacPointerSetHidden(0) == 1);
+    CHECK(portMacPointerIsHidden() == 0);
+}
+
 static void resourcesOfABundledExecutable(void)
 {
     char out[PATH_MAX];
@@ -599,6 +612,7 @@ int main(int argc, char **argv)
     noWindowIsUnderThePointer();
     noWindowIsNotFullScreen();
     hidingThePointerIsCountedOnce();
+    thePointersStateCanBeRead();
     resourcesOfABundledExecutable();
     noResourcesWhenTheAppIsNotThirdFromTheEnd();
     noResourcesInABuildTree();

@@ -2388,6 +2388,231 @@ No process of any run was left behind, and a read-only listing of
 `~/Library/Application Support/IronSights` was the same before and after
 the platform runs and the smoke.
 
+**MAC-003 Task 7 as built (the file panels), the `main` half.** The save
+backup's Export and Import (FORK-092) choose their file in macOS's own
+panels, `NSSavePanel` and `NSOpenPanel` (the macOS plan's Decision 2). The
+one call that opens a panel is in `port/fast3d/save_transfer.cpp`, which is
+strict tier, so it is on `macos/strict` with its own record. **On `main`
+alone a Mac's Export and Import still end in the message "Install zenity
+or kdialog to choose save backup files."** `main` has the panel code, its
+tests and the test run's hook, and builds both macOS trees without the
+branch's call:
+
+- *The panels.* `portMacChooseFile`
+  ([`port_macos_panel.c`](../port/src/port_macos_panel.c), new, 365 lines;
+  the contract is in [`port_macos.h`](../port/include/port_macos.h)) makes
+  an `NSSavePanel` or an `NSOpenPanel`, limits it to `.json` files
+  (`setAllowedContentTypes:` with `[UTType typeWithFilenameExtension:]`; an
+  Apple Silicon Mac is macOS 11 or later), sets the message, the start
+  folder and, for Export, the suggested name with its extension shown, and
+  runs it with `runModal`. It returns 1 with the chosen file's path
+  (`fileSystemRepresentation`), 0 when the player cancelled, and -1 when
+  no panel could be made, when OK came without a file, or when the path
+  does not fit the caller's buffer.
+  The save panel itself adds `.json` to a bare name and asks before
+  replacing a file.
+- *Why app-modal and not a sheet.* The game's loop is the process's main
+  thread and waits in the panel, as it already waits in SDL's message
+  boxes. The render thread never waits for the main thread
+  (`SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH`, MAC-002), so it cannot deadlock
+  with a modal loop. `runModal` is the panels' own app-modal run and
+  needs nothing of the caller but to wait. A sheet on the game's window
+  returns at once and answers through a completion block, so the game
+  would need a modal loop of its own around it to wait as its callers
+  expect. Whether the app-modal panel shows on a fullscreen game's own
+  Space is one of the visible check's passes; if it does not, a sheet is
+  the variant to weigh, and that is the owner's decision, not built.
+- *No compiler checks these messages.* The build has no Objective-C
+  compiler: AppKit is called through `objc_msgSend`, as `port_macos.c`
+  calls it for the pointer, and a misspelt selector or a wrong argument
+  type would be an exception that ends the game. So every message the
+  file sends is a row of one table (20 rows: class, selector, class or
+  instance method, and the type encoding the C call was written for), the
+  senders take their selectors from the table, and `portMacPanelMissing`
+  compares each row with the running system
+  (`class_getClassMethod`/`class_getInstanceMethod`,
+  `method_getTypeEncoding` without its stack offsets) before a panel is
+  made. A mismatch logs `ge: mac panel: export panel not opened: this
+  system has no [Class selector] as the game calls it` and returns -1,
+  which the caller turns into a message box. AppKit reaches the game
+  through SDL2's library; the link still names only `libobjc` and
+  CoreGraphics.
+- *The main thread only.* `portMacChooseFile` refuses, with a log line,
+  when `pthread_main_np()` is 0. The file-select screen's buttons
+  (`src/game/front.c`) and the hook below both call from the main thread.
+- *The pointer and the keys.* The game sets the pointer's hide count each
+  poll (MAC-002), and the poll does not run while the panel is up. The
+  function shows the pointer before `runModal` (`portMacPointerSetHidden(0)`;
+  the window's loss of the keys shows it too, through `input_pc.c`'s
+  watch) and the first poll afterwards hides it again. When the panel
+  closes, AppKit gives the keys back to the game's window; if the window
+  is visible and has not got them, it is sent `makeKeyWindow`.
+  `portMacPointerIsHidden` ([`port_macos.c`](../port/src/port_macos.c))
+  is new: it reads what the game last set the count to, asking the window
+  server nothing, for the hook's log line.
+- *The log.* `ge: mac panel: export panel opening (pointer was hidden)`
+  and `ge: mac panel: export panel closed: a file chosen`, `import`
+  likewise, on stderr. The other endings are `cancelled`, and for the two
+  refused answers, each with its own words (`portMacPanelResultText`),
+  `OK without a file` and `the chosen file's path is too long for the
+  game`. The first log had one line, `no path that fits`, for both
+  (review, fix round 1).
+- *The build.* `CMakeLists.txt` compiles the file with `-Wall -Wextra
+  -Werror` for `APPLE AND GE_VIDEO` and removes it from every other build.
+  The headless macOS tree has no window and no panel symbols.
+- *A test run's hook.* `GE_SAVE_TRANSFER_PROBE=export` (or `=import`),
+  macOS video builds only, beside `GE_WINDOW_EXERCISE`:
+  `portMacSaveTransferProbe` (`port/src/video.c`, inside `__APPLE__` and
+  `GE_SAVE_TRANSFER`) is called from the pump's existing `__APPLE__` block
+  in `port/src/pcsched.c`, on the main thread between two frames. At
+  frame 300 it calls `portSaveTransferRequest` once, as the screen's
+  button does, and 120 frames after the request returns it logs `ge: save
+  transfer probe: 120 frames on: window focused=1 fullscreen=0 pointer
+  hidden=1` (the window's SDL flags and `portMacPointerIsHidden`). Unset,
+  it costs one `getenv` at the first pump; it is not a setting and has no
+  `midas.ini` key. No script can press the file-select screen's buttons,
+  and the panel has to be seen over the game with the render thread on.
+- *A panel is always visible.* `GE_WINDOW_HIDDEN` and
+  `SDL_MAC_BACKGROUND_APP` hide the game's window, not a panel. So no
+  tool's run sets the hook, the platform check has no case for it, and
+  the check of the panel itself is a visible one that is announced first:
+  [the guide](../scripts/port/macos.md) ("Save backups: the file panels")
+  has its commands and what to look for.
+- *Inputs.* A panel is the system's. Mouse and keyboard work it (Return
+  saves or opens, Escape cancels, and Cancel is a button), so there is
+  always a way out. A gamepad is deliberately left unsupported in the
+  panel: macOS gives a pad no part in an AppKit panel, and the game's own
+  loop, which reads the pad, is waiting. The pad still presses Export and
+  Import and still works the game once the panel has closed. Browser
+  touch does not reach a macOS build.
+
+*Tests.* [`test_macos_panel.c`](../scripts/port/test_macos_panel.c) (new,
+9 tests), built and run by
+[`test_macos_host.sh`](../scripts/port/test_macos_host.sh) as a third
+program. It opens no panel. It covers:
+- the hook's reading of its variable (`export`, `import`, anything else);
+- the rule for a panel's answer, `portMacPanelResult`: a cancel gives no
+  path and leaves the buffer; a path that fits exactly is copied; one a
+  byte too long, an empty one and none at all are refused;
+- the log's words for each ending, `portMacPanelResultText`: the two
+  refused answers are told apart (fix round 1);
+- that a program without AppKit is told the first missing message,
+  `[NSSavePanel savePanel]`;
+- that with AppKit loaded (`dlopen`; no window, no app) every one of the
+  20 rows is there with its types.
+
+`test_macos_host.c` gains one test, that the pointer's state can be read.
+Written test first: with a stand-in that returned -99 the first check
+failed (`portMacSaveTransferProbeKind("export") == 1`), and the pointer
+test failed to link for want of `_portMacPointerIsHidden`. Three mutants
+of the finished file each failed a test: `runModal`'s return type as
+`i`, a selector spelt `setNameFieldStringvalue:`, and the fit rule off by
+one. Fix round 1's test failed first against the one old line (`FAILED
+... portMacPanelResultText(-1, NULL), "OK without a file"`), and a mutant
+that swaps the two refusals' words fails it.
+
+*Ran, in the worktree (both halves; again, with the same lines, after
+fix round 1):*
+- `test_macos_host.sh`, `test_macos_host: PASS (64-bit)`.
+- The video tree: `427 files compiled, 0 failed`,
+  `OK: 33 narrowings in 19 files, all allowed`,
+  `OK: 702 weak references, 0 strong`.
+- The headless tree, `OK: 705 weak references, 0 strong`; `nm` shows no
+  `portMacChooseFile` in it.
+- `macos_harnesses.sh`, `53 passed, 2 skipped by name, 0 failed`.
+- `check build/mac/video/IronSights --rom ...`, hidden, with the
+  branch's cases: `macos_platform: OK (10 checks)`.
+- One hidden run of the game through the visible scripts' own launch
+  (the stand-in bundle, a windowed `midas.ini`, the Main Thread Checker
+  loaded, `GE_RENDERTHREAD=1`, the hook **unset**): `render thread ON`,
+  `frame limit reached: frames=900`, `render thread stop: joined`, exit 0.
+
+*Seen on the owner's screen (2026-12-05, 23:52 to 23:57; the
+controller's runs, announced, in the worktree with both halves).* No
+process the implementer started set `GE_SAVE_TRANSFER_PROBE` or called
+`portMacChooseFile`. Two task scripts, kept with the task's notes outside
+Git, start the stand-in bundle **not hidden**, with `HOME` in a work
+folder, the hook set, `GE_RENDERTHREAD=1` and a frame limit of 900. They
+ask System Events only about the game's own process, and post Escape or
+Return only in the script that has just read the game as frontmost; they
+click nothing and type no path. Seven passes, each `PASS`:
+
+- *The premise, four passes* (one script): the Export panel over a
+  640x480 window and over the system's fullscreen, each also under
+  Xcode's Main Thread Checker (loaded, by `lsof`). In each:
+  - the log held `ge: mac panel: export panel opening`, and System Events
+    listed the panel as a second window of the game's process, a dialog
+    (windows, dialogs, sheets: 2,1,0);
+  - Escape gave `closed: cancelled` and 1,0,0, with no `ge: save
+    transfer:` line and no box after it;
+  - the game ran on to frame 900 and exited 0, with `render thread stop:
+    joined`;
+  - 120 frames after the request the log held `window focused=1`;
+  - the checker, where loaded, reported nothing.
+
+  In fullscreen the log held `pointer was hidden` at the opening and
+  `pointer hidden=1` afterwards. In the window the real pointer was
+  elsewhere: `pointer was shown`, `pointer hidden=0`.
+- *The Import panel* (the same script, a window): opened and cancelled
+  with the same lines and counts.
+- *An export, end to end* (the second script, a window): Return in the
+  panel gave `closed: a file chosen` and `ge: save transfer: Save backup
+  exported.`, and one file,
+  `iron-sights-saves-2026-12-05T23-53-20.json`, in the work folder's
+  home. The save transfer driver's `validate` (the game's own reader,
+  built by the script) accepted it. A copy in the script of the checks
+  `test_save_transfer.py` makes of an export also held: the format, the
+  version and the SHA-256 of each of its 3 files
+  (`Data/Devices/kbm.gedevice`, `Data/Saves/eeprom.bin`, `midas.ini`).
+  `test_save_transfer.py` itself was not run on the file. The "Save
+  backup exported" box was up (1,1,1: a sheet on the game's window),
+  Return dismissed it (1,0,0), and `.save-transfer-folder` named the
+  home.
+- *A second export to a name that exists* (the second script): no script
+  may type a name, so the home held an empty file under every name the
+  game could suggest for 90 s (93 files). Return left the panel open and
+  asking (2,1,1). Two Escapes left the question and the panel
+  (`cancelled`). All 93 files were still empty, and no folder was
+  remembered.
+
+*Not seen, and on the owner's list*, because no script can see it:
+- that the pointer is drawn while the panel is up, and hidden again over
+  the game afterwards (the log's `pointer hidden=1` is the count the game
+  set, not what was drawn);
+- that the game's picture stays drawn behind the panel;
+- that the fullscreen panel was on the game's own Space (System Events
+  listed it as the fullscreen game's window, not where it was drawn);
+- the suggested name and the start folder as the panel shows them;
+- Replace in the panel's question;
+- choosing a file in the Import panel, the confirmation and the restart;
+- a pad's part, which is none in a panel.
+
+The seven passes ran on the build from before the review's fixes (the
+two refused answers' own words, and the Branch half's order of calls).
+On the build with them, the windowed premise pass was run once more
+(2026-12-06, 00:07, announced) and passed with the same lines and counts,
+and with no preferences domain of the game's appearing; the panel
+service's preferences were not written by that cancelled pass. No visible
+pass reaches the two refused answers' new log lines or the message for
+them; `test_macos_panel.c` covers the wording.
+
+*What the passes left in the real home.* `HOME` moves the game's own
+files into the work folder, but not what the system keeps through its
+preferences, which do not read `HOME`. The export pass, which saved
+through the panel, made the system's panel service add the run's work
+folder to its Recent Places for save panels once
+(`com.apple.appkit.xpc.openAndSavePanelService`, key
+`NSOSPRecentPlaces`, written five seconds after the backup). That list is
+a separate system process's, in its own preferences, and no variable of
+the game's moves it; the folder it names has since been deleted. The
+passes that cancelled the panel saved nothing. The passes made no
+preferences domain of the game's: afterwards `defaults domains` listed no
+`IronSights`, `~/Library/Preferences` held no file of that name, and
+`~/Library/Application Support/IronSights` was untouched (the
+controller's reading). The scripts now read `defaults domains` before the
+game starts and after it ends, and fail a pass in which a domain of the
+game's appears; they write and delete nothing in the real home.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
