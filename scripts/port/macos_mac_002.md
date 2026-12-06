@@ -1051,7 +1051,8 @@ the game also sets the window server's hide count. The owner then saw it
 once more, briefly, while moving the mouse in a mission's opening camera:
 the strip above the fullscreen picture, where the first form of the fix
 still showed it. Asked, the owner chose to hide it all over the screen in
-fullscreen. The session wrote no
+fullscreen. Trying the cut scene again, the owner reported "the cursor
+stays hidden now; looks good". The session wrote no
 log, so its pool peaks were not read, and the list's lines were not
 reported one by one. Step 3 is the owner's and stays open: the list
 below was the session's, and the question follows it. Step 4's hand-over
