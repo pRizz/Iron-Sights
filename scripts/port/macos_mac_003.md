@@ -1269,7 +1269,10 @@ call of yours; FORK-093's "MAC-003 as built" has the details.
   and a bind to a Windows key (`Left Windows`, `Right Windows`) is logged
   as an unknown key name at the next start and lost: the game names a
   bind after SDL's video has started and reads the bind file before.
-  This is the Windows build as it was before this plan, left as it is.
+  This is the Windows build as it was before this plan. *Fixed for
+  Windows on 2026-12-06 at the owner's request (FORK-122): it reads its
+  own three names. Still open: a Mac reads a Windows file's `Menu` as
+  SDL's separate Menu key, and Linux does not know `Left Windows`.*
 - With Fullscreen (exclusive) chosen as the Display Mode, the game does
   not follow the green button's fullscreen, since the follow would call
   it exclusive.

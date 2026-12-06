@@ -2744,7 +2744,9 @@ Windows SDL here), and the laptop can check it. *Checked on the laptop
 (2026-12-06), with the Windows build's SDL 2.30.11:* both guesses hold,
 and the Windows row's two inferences are right. "The laptop's session
 for MAC-003" below has the names SDL gave before and after its video
-started and the game's run.
+started and the game's run. Since FORK-122, the same day, the Windows
+build reads `Left Windows`, `Right Windows` and `Menu` as the keys it
+wrote them for; the table's other cells are as they were.
 
 *The green button.* `portMacWindowToggleFullScreen`
 ([`port_macos_panel.c`](../port/src/port_macos_panel.c), a video build's)
@@ -3070,8 +3072,11 @@ owner's Windows laptop as on 2026-12-05: a linked worktree, and the
   reads a Windows file's `Menu` the same way, as Task 10's record
   guessed. Both are the Windows build as it was before this branch (the
   order of the read and the video's start is `main`'s), and reading the
-  names changes a shipped build, so it is left with the owner beside
-  decision 4's other direction. Not done: the two keys were not pressed
+  names changes a shipped build, so it was left with the owner beside
+  decision 4's other direction. *The owner asked for the fix the same
+  day: FORK-122 makes the Windows build read its own names; a Mac's
+  reading of a Windows file's `Menu` is as it was.* Not done: the two
+  keys were not pressed
   on the bind screen; that Windows' SDL gives them scancodes 101 and 227
   is SDL's own table.
 - *Check 4, the window's place on Windows: at SDL's level only.* A

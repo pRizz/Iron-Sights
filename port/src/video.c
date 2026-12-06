@@ -40,6 +40,9 @@
 #include <SDL_syswm.h> /* MAC-003: the NSWindow, for the window exercise's system toggle */
 #include "port_macos.h"
 #endif
+#if defined(_WIN32)
+#include "port_key_names.h" /* FORK-122: Windows' names for three keys */
+#endif
 
 #include "../fast3d/gfx_api.h"
 #include "../fast3d/gfx_sdl.h"
@@ -2273,6 +2276,18 @@ static int videoParseBindValue(char *value, SDL_Scancode *out, const char *bindn
                     }
                 }
             }
+#if defined(_WIN32) && !defined(GE_XBOX) /* the console has no keyboard */
+            if (sc == SDL_SCANCODE_UNKNOWN)
+            {   /* FORK-122: on Windows SDL renames three keys when its video
+                 * starts (Application to "Menu", the GUI keys to "Left
+                 * Windows" and "Right Windows"); a bind is written after and
+                 * read before. Asked first, since "Menu" is until then SDL's
+                 * name for another key, which no PC keyboard sends. */
+                SDL_COMPILE_TIME_ASSERT(win_application, SDL_SCANCODE_APPLICATION == 101);
+                SDL_COMPILE_TIME_ASSERT(win_gui, SDL_SCANCODE_LGUI == 227 && SDL_SCANCODE_RGUI == 231);
+                sc = (SDL_Scancode) portWindowsKeyName(name);
+            }
+#endif
             if (sc == SDL_SCANCODE_UNKNOWN)
             {
                 sc = SDL_GetScancodeFromName(name);

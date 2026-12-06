@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-122](fork_changes/FORK-122.md) — Windows reads its own names for the Application and Windows keys
 - [FORK-121](fork_changes/FORK-121.md) — Skip Intro: the game starts at the file select
 - [FORK-120](fork_changes/FORK-120.md) — Browser frame pacing: the game keeps to the frames the page shows, and a slow-picture notice on touch
 - [FORK-119](fork_changes/FORK-119.md) — Relentless bosses: boss health and armour follow the Relentless level
