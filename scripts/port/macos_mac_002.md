@@ -8,8 +8,9 @@ and accepted by the owner on 2026-11-28 with all five recommendations
 the tasks are written for them. **Carried out on 2026-11-28:** Tasks 1 to
 12 and Task 13's Step 1 are done, FORK-093 ("MAC-002 as built") has what
 ran for each, and the branch is ready for the laptop. Task 13's Steps 2
-and 3, the owner's session and the render thread's question, wait for the
-owner; the session's list and the hand-over are under Task 13.
+and 3, the owner's session and the render thread's question, were done on
+2026-12-05 (the thread stays on); the session's list and the hand-over
+are under Task 13.
 
 **Goal:** The 64-bit game runs in a window on Apple Silicon macOS, drawn by
 the Mac's GPU through Apple's OpenGL 4.1, with sound, keyboard, mouse and
@@ -1020,7 +1021,7 @@ session's log; a pool past half its size is a finding for the owner. A
 fault in 3 to 6 is a defect: fixed test-first if this milestone owns it,
 or recorded with its log.
 
-- [ ] **Step 3: The render thread's question**
+- [x] **Step 3: The render thread's question**
 
 Put Task 8's figures and the session's result to the owner: does the
 thread stay on macOS? Record the answer in the macOS plan's decisions.
@@ -1054,8 +1055,10 @@ still showed it. Asked, the owner chose to hide it all over the screen in
 fullscreen. Trying the cut scene again, the owner reported "the cursor
 stays hidden now; looks good". The session wrote no
 log, so its pool peaks were not read, and the list's lines were not
-reported one by one. Step 3 is the owner's and stays open: the list
-below was the session's, and the question follows it. Step 4's hand-over
+reported one by one. Step 3: put to the owner the same day with Task
+8's figures and the recommendation to keep it; the owner answered "Keep
+it on", and the macOS plan's decisions record it. The list below was the
+session's, and the question follows it. Step 4's hand-over
 is written below and in the macOS plan's status row; the branch's build
 trees (`build/mac/video` and its siblings in the branch's working tree)
 are kept for the owner's session, and the run output was deleted.
@@ -1147,7 +1150,8 @@ switches from the main thread while it drew made no hang, also under the
 sanitizers. A display change and real input are what this session adds.
 The recommendation is to keep it, as every other build has it at this
 tick; say otherwise and macOS runs without it
-(`portRenderThreadWanted` returns 0 under `__APPLE__`).
+(`portRenderThreadWanted` returns 0 under `__APPLE__`). *The owner's
+answer, 2026-12-05: "Keep it on".*
 
 #### Hand-over to the laptop session (written 2026-11-28)
 
@@ -1261,7 +1265,7 @@ not macOS-only on the strict branch; decision 5 defines what verification
 
 **Coming back to you during the milestone:** whether the render thread
 stays on macOS (Task 13, Step 3, with Task 8's figures), as the macOS plan
-says.
+says. *Answered on 2026-12-05: it stays on.*
 
 **Needed from you:** the session of Task 13, Step 2 (about an hour, with
 a gamepad and an external display), and after it the laptop session that
