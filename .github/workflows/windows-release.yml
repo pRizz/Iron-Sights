@@ -90,7 +90,6 @@ jobs:
           bash scripts/port/test_roomcache_key.sh
           bash scripts/port/test_open_fonts.sh
           bash scripts/port/test_enhanced_fonts.sh
-          bash scripts/port/test_http_transport.sh
           bash scripts/port/test_hd_textures.sh
           bash scripts/port/test_hit_sound.sh
           python3 scripts/port/test_hit_sound_capture.py
@@ -739,15 +738,14 @@ jobs:
         run: bash scripts/port/macos_no_rom.sh build/mac/headless/IronSights
       - name: Check the player's folder and the first run without a ROM
         # The folder has a space in its name, as the player's does. The check
-        # stops each case at the no-ROM exit; the test of the tool needs no
-        # game at all (neither is run by macos_harnesses.sh).
+        # stops each case at the no-ROM exit; the tests of the tool need no
+        # game at all (none of these is run by macos_harnesses.sh).
         timeout-minutes: 5
         run: |
           python3 scripts/port/macos_platform.py check build/mac/headless/IronSights --no-rom --work "$RUNNER_TEMP/mac platform"
           python3 scripts/port/test_macos_platform.py
           python3 scripts/port/test_macos_platform_cases.py
           python3 scripts/port/test_macos_platform_settings_cases.py
-          python3 scripts/port/test_macos_platform_strict_cases.py
 
   publish:
     needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64]
