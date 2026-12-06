@@ -13,8 +13,9 @@ simulation and sound match the aarch64 Linux build's. Its strict-tier half
 is on the branch `macos/strict`, not on `main`, which alone neither builds
 nor starts a macOS video game. The owner played it on 2026-12-05 ("the
 game works very well") and found one fault, the system's arrow drawn over
-the game, fixed the same day ("After the owner's session" below); the
-render thread's answer and the laptop's landing are still to come. MAC-003
+the game, fixed the same day ("After the owner's session" below), and
+decided that the render thread stays on for macOS; the laptop's landing
+is still to come. MAC-003
 to MAC-006 are not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
@@ -1327,8 +1328,9 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   loaded code and data`, both.
 
 - **Task 8, the render thread.** It stays on at the shipped 120 Hz tick;
-  whether it stays for good is the owner's question after the session of
-  Task 13. *Step 1, as it was (visible, 60 s each: Dam, a 640x480 window,
+  whether it stays for good was the owner's question after the session of
+  Task 13, answered on 2026-12-05: it stays. *Step 1, as it was
+  (visible, 60 s each: Dam, a 640x480 window,
   Retina, `GE_FRAMES=7200`, Xcode's `libMainThreadChecker.dylib`
   inserted):* 118 to 120 pictures a second once the stage had loaded,
   7,062 pictures, seven `ge: hitch:` lines (six frames of 25 to 28 ms at
@@ -1660,7 +1662,11 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   its figures and the recommendation to keep it, are in
   [the plan](../scripts/port/macos_mac_002.md), Task 13. Neither had
   happened at the hand-over; the session came on 2026-12-05 (the next
-  paragraph), and the question is still open.
+  paragraph), and the owner answered the question the same day: "Keep it
+  on". The render thread stays on for macOS, recorded in the macOS
+  plan's decisions; no code changed, since it was already on at the
+  shipped 120 Hz tick, and `GE_RENDERTHREAD=0` still turns it off for a
+  run.
   *Step 4:* the plan's Task 13 has the laptop's list and the table of
   every strict-tier file the branch changes with who compiles each
   change; [the macOS plan](../scripts/port/macos_plan.md)'s MAC-002 row says
