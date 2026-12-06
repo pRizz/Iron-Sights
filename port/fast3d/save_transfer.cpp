@@ -22,7 +22,8 @@
 #include <vector>
 #include "posix_dialog.h"
 #ifdef __APPLE__
-#include "port_macos.h" /* MAC-002: portMacExecutablePath */
+#include "port_macos.h" /* MAC-002: portMacExecutablePath; MAC-003: portMacChooseFile */
+#include <SDL_syswm.h> /* the game's NSWindow, which takes the keys back after a panel */
 #endif
 #if __has_include(<X11/Xlib.h>)
 #include <SDL_syswm.h> /* the game window's X11 id, a dialog's parent */
@@ -174,6 +175,46 @@ static std::string exportFilename()
     return filename;
 }
 
+#ifdef __APPLE__
+/* MAC-003: macOS's own save and open panels (port/src/port_macos_panel.c),
+ * not a helper's: the panel belongs to the game, so it opens over the game's
+ * window, in fullscreen too, and no path is passed to another process. It
+ * starts where the Linux pickers do, adds .json to a bare name and asks
+ * before replacing a file itself. SDL's state is set as SDL_ShowMessageBox
+ * sets it for a box, and put back: the mouse let go and its cursor shown.
+ * A name is typed into a panel, though, and SDL's application object hands
+ * every key AppKit dispatches, the panel's too, to SDL's keyboard and to
+ * its own text field: text events are off while the panel is up, and the
+ * key events it queued are dropped, or a typed grave would open the
+ * console afterwards. */
+static fs::path chooseFileMac(bool exporting, const std::string &filename)
+{
+    SDL_SysWMinfo native;
+    SDL_VERSION(&native.version);
+    SDL_Window *maybeWindow = gfx_sdl_get_window();
+    void *maybeNsWindow = maybeWindow && SDL_GetWindowWMInfo(maybeWindow, &native) && native.subsystem == SDL_SYSWM_COCOA
+        ? static_cast<void *>(native.info.cocoa.window) : nullptr;
+    /* before SDL's state is changed: nothing between the change and its
+     * undoing may throw */
+    const std::string folder = startFolder().string();
+    const SDL_bool relative = SDL_GetRelativeMouseMode();
+    SDL_SetRelativeMouseMode(SDL_FALSE);
+    const int shown = SDL_ShowCursor(SDL_ENABLE);
+    const Uint8 text = SDL_EventState(SDL_TEXTINPUT, SDL_DISABLE);
+    char chosen[4096];
+    const int result = portMacChooseFile(exporting, exporting ? "Export Save" : "Import Save",
+        folder.c_str(), filename.c_str(), maybeNsWindow, chosen, sizeof(chosen));
+    SDL_EventState(SDL_TEXTINPUT, text);
+    SDL_FlushEvents(SDL_KEYDOWN, SDL_TEXTINPUT);
+    SDL_ShowCursor(shown);
+    SDL_SetRelativeMouseMode(relative);
+    /* -1 is a panel that did not open or an answer the game cannot use (no
+     * file, or a path too long); the log says which. */
+    if (result < 0) throw std::runtime_error("The macOS file panel did not open, or returned a file the game cannot use.");
+    return result > 0 ? fs::path(chosen) : fs::path();
+}
+
+#endif
 static fs::path chooseFile(bool exporting)
 {
     const std::string filename = exporting ? exportFilename() : "";
@@ -195,6 +236,9 @@ static fs::path chooseFile(bool exporting)
     if (exporting ? GetSaveFileNameW(&picker) : GetOpenFileNameW(&picker)) return fs::path(path);
     if (CommDlgExtendedError()) throw std::runtime_error("Windows could not open the file picker.");
     return {};
+#else
+#ifdef __APPLE__
+    return chooseFileMac(exporting, filename);
 #else
     /* FORK-092: the pickers start in the last export's folder, else home, with a
      * full path: zenity 4 ignores the suggested name (4.0.1 opens the folder but
@@ -226,6 +270,7 @@ static fs::path chooseFile(bool exporting)
      * backup saved as a bare name could not be found. */
     if (exporting && chosen.extension().empty()) chosen += ".json";
     return chosen;
+#endif
 #endif
 }
 

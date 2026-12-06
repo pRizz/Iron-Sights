@@ -2852,3 +2852,87 @@ compiles it. "MAC-003 as built" above has each task's whole account.
     `OK: 33 narrowings in 19 files, all allowed`; the headless tree gave
     `OK: 705 weak references, 0 strong`; the mission smoke gave 20 `PASS`.
   - Step 4's cost figures are in the `main` half's Task 6 paragraph.
+- *Task 7, "Choose save backups on macOS with the system's panels".*
+  `port/fast3d/save_transfer.cpp`:
+  - Under the file's existing `#ifdef __APPLE__` includes, `port_macos.h`'s
+    comment names `portMacChooseFile`, and `<SDL_syswm.h>` is included for
+    the game's `NSWindow`.
+  - A new `chooseFileMac`, inside `#ifdef __APPLE__`, directly before
+    `chooseFile`. It takes the `NSWindow` from `SDL_GetWindowWMInfo`
+    (`SDL_SYSWM_COCOA`), lets the mouse go and shows SDL's cursor as
+    `SDL_ShowMessageBox` does for a box, and calls the `main` half's
+    `portMacChooseFile` with "Export Save" or "Import Save", the folder
+    the Linux pickers start in (`startFolder()`: the last export's, else
+    the home) and the suggested name. Afterwards it puts the cursor and
+    the relative mode back as they were. The folder is read before SDL's
+    state is changed, so that nothing between the change and its undoing
+    can throw (review, fix round 1). A chosen path is returned and a
+    cancel is the empty path.
+  - -1 throws "The macOS file panel did not open, or returned a file the
+    game cannot use.", which the existing code shows in its message box.
+    -1 has several causes (no panel could be made, OK without a file, a
+    path longer than the 4,096-byte buffer), the message is true of each,
+    and the `main` half's log line names which. The first wording,
+    "macOS could not open the file panel.", was false for a path too
+    long (review, fix round 1).
+  - *Keys typed into the panel.* SDL's application object hands every key
+    AppKit dispatches to SDL's keyboard as well, a modal panel's
+    included, and with text input on it feeds SDL's own text field. A
+    name typed into the save panel would so queue key and text events
+    for the game, and a typed grave would open the console once the panel
+    closed. `chooseFileMac` turns `SDL_TEXTINPUT` off for the panel
+    (`SDL_EventState`, restored after) and drops the queued
+    `SDL_KEYDOWN` to `SDL_TEXTINPUT` events when it returns.
+  - In `chooseFile`'s non-Windows branch, `#ifdef __APPLE__` returns
+    `chooseFileMac(exporting, filename)` and the zenity and kdialog code
+    is its `#else`, unedited. Nothing after the choice differs from
+    Linux: Export writes the file and remembers its folder in
+    `.save-transfer-folder`, Import validates, asks and restarts through
+    MAC-002's `portMacExecutablePath`.
+
+  Compiled only on macOS: `unifdef -U__APPLE__` of the file before and
+  after gives the same text (275 lines, `cmp` silent).
+
+  With this call the `main` half's panel is reached: Export and Import on
+  a Mac open the system's panels and no longer end in "Install zenity or
+  kdialog to choose save backup files."
+
+  *Ran, in the worktree, with both halves (again, with the same lines,
+  after fix round 1):* the video tree built
+  (`427 files compiled, 0 failed`, `OK: 33 narrowings in 19 files, all
+  allowed`, `OK: 702 weak references, 0 strong`); `macos_harnesses.sh`
+  gave `53 passed, 2 skipped by name, 0 failed`; the hidden platform
+  check gave `macos_platform: OK (10 checks)`. None of these opens a
+  panel: a panel is on the screen whatever hides the game's window, so
+  no automated run reaches this call.
+
+  *Seen on the owner's screen (2026-12-05, 23:52 to 23:57, the
+  controller's runs, announced, with both halves):* seven passes of the
+  task's two scripts, each `PASS`. The `main` half's Task 7 paragraph has
+  each pass's lines; in short:
+  - *The premise* (one script): the Export panel over a 640x480 window
+    and over the system's fullscreen, each also under Xcode's Main Thread
+    Checker, and the Import panel over a window. The panel was a window
+    of the game's process (windows, dialogs, sheets: 2,1,0), Escape was
+    read as `cancelled`, the game ran on to its frame limit, exited 0 and
+    joined the render thread, its window had the keys again 120 frames
+    on, and the checker reported nothing.
+  - *An export, end to end* (the second script): Return saved
+    `iron-sights-saves-2026-12-05T23-53-20.json`. The save transfer
+    driver's `validate` accepted it, and a copy in the script of the
+    checks `test_save_transfer.py` makes of an export held (format,
+    version, the SHA-256 of each of 3 files); that test itself was not
+    run on the file. The box was dismissed with Return, and
+    `.save-transfer-folder` named the folder.
+  - *A second export to an existing name* (the second script): Return
+    left the panel open and asking, two Escapes cancelled, and all 93
+    placeholder files were still empty.
+
+  *Not seen*, on the owner's list: the pointer drawn while the panel is
+  up and hidden again afterwards; the picture behind the panel; that the
+  fullscreen panel was on the game's own Space; the suggested name and
+  start folder as shown; Replace; choosing a file to import, the
+  confirmation and the restart; and that a key typed into the panel does
+  not reach the game afterwards (the text input switch above is reasoned
+  from SDL 2.32.10's source). The passes ran on the build from before
+  fix round 1.

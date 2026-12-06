@@ -6,7 +6,8 @@ select that file, then confirm **Import and restart**. Export first if
 you want to keep the destination's current progress.
 
 The suggested filename includes local date and time, for example
-`iron-sights-saves-2026-10-30T19-45-09.json`, on Windows, Linux and web.
+`iron-sights-saves-2026-10-30T19-45-09.json`, on Windows, Linux, macOS and
+web.
 Desktop Save dialogs let you edit it. Backup metadata keeps its ISO UTC time.
 
 Import/Export form the leftmost action column, followed by Copy/Options and
@@ -26,7 +27,10 @@ requires its own ROM. Imported settings also replace display/input preferences.
 
 Windows uses its standard Open/Save dialogs. Linux requires `zenity` or
 `kdialog` on `PATH`; install one through your distribution's package manager if
-neither is available. Canceling a picker or confirmation changes no saves.
+neither is available. macOS uses its own save and open panels (FORK-093):
+they list `.json` files, start in the last export's folder, and the Export
+panel asks before replacing a file. Canceling a picker or confirmation
+changes no saves.
 
 On Linux (FORK-092) both pickers start in the folder of the last export,
 remembered in `.save-transfer-folder` beside the data (not a setting, and not

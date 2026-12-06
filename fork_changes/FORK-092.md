@@ -125,23 +125,28 @@ the laptop: after a pause and quit the menu cursor followed the mouse.
 `compare_win32.py commits HEAD WORKTREE` (this change against `f069653`):
 `identical in loaded code and data; .buildid differs`.
 
-**macOS (2026-12-05, the `main` half).** The macOS build (FORK-093, MAC-003
-Task 7) is to choose the file in the system's own save and open panels,
-not through zenity or kdialog, which a Mac does not have. The panel code,
-`portMacChooseFile` in `port/src/port_macos_panel.c`, and its tests are on
-`main`; [FORK-093](FORK-093.md) has their account. The call to it from
-`chooseFile` is in `port/fast3d/save_transfer.cpp`, strict tier, and is on
-`macos/strict`. Until that lands, a Mac's Export and Import take the path
-above and end in its message, "Install zenity or kdialog to choose save
-backup files." Nothing in this entry's Linux or Windows behaviour changes.
+**macOS (2026-12-05).** The macOS build (FORK-093, MAC-003 Task 7)
+chooses the file in the system's own save and open panels, not through
+zenity or kdialog, which a Mac does not have. `chooseFile` calls
+`chooseFileMac` inside `#ifdef __APPLE__`, which runs
+`portMacChooseFile` (`port/src/port_macos_panel.c`); the zenity and
+kdialog code is the `#else` and is unedited. The panels list `.json`
+files and start where the Linux pickers do, in the last export's folder
+(`.save-transfer-folder`), else the home. The Export panel suggests the
+same `iron-sights-saves-<time>.json`, adds `.json` to a bare name and
+asks before replacing a file itself. The result message and Import's
+confirmation are SDL's boxes.
+[FORK-093](FORK-093.md) has the panel's account, its tests and the
+visible check. Nothing in this entry's Linux or Windows behaviour
+changes.
 
 **Sources:** `port/src/port_xwayland_pointer.c` and its header
 (`portXwaylandPointerReleased`), `port/src/input_pc.c` (`portMouseApplyCapture`),
 `scripts/port/test_xwayland_pointer.c`, `port/fast3d/gfx_pc.cpp` (the icon combiner),
 `tools/shaders_base.txt`, `port/fast3d/weapon_cache.cpp` (`prepare`),
 `port/fast3d/save_transfer.cpp`, `port/fast3d/posix_dialog.h`,
-`port/fast3d/posix_dialog.cpp`, `CMakeLists.txt` (`ge_save_transfer`),
-`scripts/port/save_transfer.md`.
+`port/fast3d/posix_dialog.cpp`, `port/src/port_macos_panel.c`, `CMakeLists.txt`
+(`ge_save_transfer`), `scripts/port/save_transfer.md`.
 
 **Checks:**
 - [ROM-free test](../scripts/port/test_posix_dialog.cpp) and its
