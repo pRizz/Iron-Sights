@@ -83,7 +83,9 @@ the owner's runs:
   is Cancel.
 - **Where the files go.** An exported name without an extension gets `.json`,
   as the Windows picker's default extension does; Import lists only `*.json`,
-  so the owner's backup saved as `aab` could not be found. Both pickers start
+  so the owner's backup saved as `aab` could not be found. When a file of the
+  longer name exists the game asks "Replace it?" itself (2026-12-06, below).
+  Both pickers start
   in the folder of the last export, remembered in `.save-transfer-folder`
   beside the data (not a setting, so not on the Iron Sights page or in
   `midas.ini`; outside `save_backup.cpp`'s backup allowlist), else in the home
@@ -91,9 +93,10 @@ the owner's runs:
   folder's parent with the folder selected. The Windows dialog remembers its
   own folder and is unchanged.
 - The game window is passed as the dialog's parent (zenity `--attach`,
-  kdialog `--attach`) when SDL's X11 driver gives its id. zenity 4 ignores it
-  ("DEPRECATED; does nothing") and still prints a warning; zenity 3 and kdialog
-  honour it.
+  kdialog `--attach`) when SDL's X11 driver gives its id; compiled only where
+  SDL has its X11 driver and Xlib's headers are present (2026-12-06,
+  below). zenity 4 ignores it ("DEPRECATED; does nothing") and still prints a
+  warning; zenity 3 and kdialog honour it.
 - Known limit: zenity 4.0.1 opens the suggested folder but leaves Export's
   name field empty, so the player types a name.
 
@@ -140,6 +143,83 @@ confirmation are SDL's boxes.
 visible check. Nothing in this entry's Linux or Windows behaviour
 changes.
 
+**Four defects fixed (2026-12-06).** An earlier 64-bit review recorded
+four defects in this Linux code; MAC-003 Task 8 (FORK-093) fixed them on
+the `macos/strict` branch. These are the Linux lines, not macOS-only: the
+Linux builds compile them, no Windows build does (all four sit outside
+`_WIN32` code). The macOS build compiles the runner (the first fix and the
+helper of the second), where only `message()`'s fallback reaches it, when
+SDL's box fails and zenity or kdialog is on `PATH`, and the third fix's
+line; the rest is Linux only.
+- **A dialog that would not end.** `posix_dialog::run` read the tool's
+  output until the pipe's end, so a helper the tool left running (a portal,
+  a background process of a script) that kept its stdout open held the game
+  in the dialog after the player had chosen, until the helper exited. The
+  read loop now also ends once the tool itself has exited (`waitpid` with
+  `WNOHANG` when a 50 ms poll finds nothing) and what it wrote has been
+  read; the pipe's end still ends it as before.
+- **A backup replaced without asking.** zenity's `--confirm-overwrite` and
+  kdialog ask about the name as typed; a name typed without `.json` then got
+  `.json` from the game, and a file of that longer name was replaced
+  unasked. `posix_dialog::addedExtensionNeedsQuestion(typed, extension,
+  exists)` says when that is about to happen, and `chooseFile` then asks
+  "`<name>` already exists. Replace it?" through `confirmReplace`, as
+  `confirmImport` asks: SDL's box, else zenity's `--question` or kdialog's
+  `--warningyesno`, with Cancel and Replace. Only a clean Replace replaces;
+  Cancel, Escape or a failed dialog returns to nothing chosen. macOS's panel
+  adds the extension itself and asks, so this is reached on Linux only
+  (`confirmReplace` is not compiled on macOS).
+- **An export reported as failed.** `rememberFolder`, called after the
+  backup was written, used the throwing `fs::absolute`; a failure there (no
+  working folder) reached the caller's `catch` and showed an error for a
+  written backup. It now uses the `std::error_code` form and remembers no
+  folder when the path cannot be made absolute. Nothing else between
+  `savebackup::write` and the success message can throw but for memory.
+  This line is compiled on macOS too, where the panel returns an absolute
+  path, so nothing there changes.
+- **One guard for one type.** `SDL_syswm.h` was included under
+  `__has_include(<X11/Xlib.h>)` and its type used under
+  `SDL_VIDEO_DRIVER_X11`: an SDL with its X11 driver but no Xlib headers
+  failed to compile. One macro, `SAVE_TRANSFER_X11_PARENT`, defined once
+  when SDL has its X11 driver, Xlib's headers are present and the build is
+  not macOS, now guards both the include and the use. macOS's own include of
+  `SDL_syswm.h` (MAC-003 Task 7, for the `NSWindow`) is unchanged.
+
+Tests: [the runner's test](../scripts/port/test_posix_dialog.cpp) gained
+a fake zenity that starts `sleep 30` in the background with its stdout,
+prints a path and exits (the harness kills the `sleep` when it exits), and
+the
+helper's four cases (a bare name with the longer file present, and absent;
+a name typed with its extension; a dot in the folder but not the name). Run
+first against the code from before: the lingering case failed (`FAIL:
+linger: returned within 3 s 30.023036 s`) and, with a stub helper, two of
+the four (`bare name, longer file exists`, `a dot in the folder`). No
+harness reaches `chooseFile`, `confirmReplace`, `rememberFolder` or the X11
+guard without SDL and a display; they were checked by reading and by
+compiling, and the question was never shown. The wait now trusts the
+tool's exit, not the end of its output: a tool that exits and leaves a
+child to print the answer later would lose it. zenity and kdialog print
+before they exit.
+Checks, 2026-12-06: on the Mac `test_posix_dialog.sh` `PASS (64-bit): 12
+cases` (in about 1 s), `test_save_transfer.sh` `PASS (64-bit)`, `macos_harnesses.sh` `53
+passed, 2 skipped by name, 0 failed`, the video tree `427 files compiled, 0
+failed` and `OK: 33 narrowings in 19 files, all allowed`, the headless tree
+built, `macos_platform: OK (10 checks)`; in the aarch64 container
+`test_posix_dialog.sh` `PASS (64-bit): 12 cases` and
+`test_save_transfer.sh` `PASS (64-bit)`, the `ge_save_transfer` target of
+a video tree built, with `SAVE_TRANSFER_X11_PARENT` defined there (SDL's
+X11 driver and `/usr/include/X11/Xlib.h` present), and `save_transfer.cpp`
+compiled with `-Wall -Wextra` without a diagnostic. On the Mac the macro is
+not defined and neither `confirmReplace` nor the X11 lines are in the
+preprocessed file.
+In the x86_64 container: `test_posix_dialog.sh` `PASS (32-bit): 12 cases`
+and `PASS (64-bit): 12 cases`, `test_save_transfer.sh` `PASS (64-bit)`, and
+the 64-bit gate (`391 files compiled, 0 failed`, `434 files compiled, 0
+failed`, `OK: 0 narrowings in 0 files, all allowed`, `OK: 3 unprototyped
+calls in 3 files, all allowed`). `compare_win32.py commits main WORKTREE`:
+`identical in loaded code and data; .buildid differs`. Not checked: an
+export in WSL with a real zenity, which is the laptop's.
+
 **Sources:** `port/src/port_xwayland_pointer.c` and its header
 (`portXwaylandPointerReleased`), `port/src/input_pc.c` (`portMouseApplyCapture`),
 `scripts/port/test_xwayland_pointer.c`, `port/fast3d/gfx_pc.cpp` (the icon combiner),
@@ -155,7 +235,9 @@ changes.
   holding a space and a quote, a tool that prints and then dies of SIGSEGV,
   Cancel, the kdialog fallback, no tool, and the GL switches (an existing
   `GDK_DEBUG` keeps its flags). `PASS (32-bit): 7 cases`, `PASS (64-bit): 7
-  cases` in the x86_64 container; `test_harness_widths.sh` passes.
+  cases` in the x86_64 container; `test_harness_widths.sh` passes. Since
+  2026-12-06 also a tool whose helper holds its output after it exits, and
+  the extension question's four cases: 12 cases (results above).
 - CI's 64-bit gate lines on task-owned trees in the x86_64 container
   (`lp64_diagnostics.py gate`, `narrowing --check`, `unprototyped --check`,
   `lp64_pointer_types.py check`, `lp64_lto.py check`, `lp64_overlays.py check

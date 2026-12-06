@@ -4,6 +4,7 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <poll.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -80,21 +81,32 @@ Result run(const std::vector<std::string> &zenityArgs, const std::vector<std::st
     if (child < 0) { close(pipes[0]); return result; }
     result.started = true;
     if (pump) pump();
+    /* The pipe's end alone is not enough: a helper the tool started (a GTK
+     * portal, a sleep in a script) can hold its stdout open long after the
+     * tool has answered and gone. The tool's exit also ends the wait, once
+     * what it wrote has been read. */
     char buffer[1024];
+    int waited = 0;
     for (;;) {
         pollfd ready = {pipes[0], POLLIN, 0};
-        const int n = poll(&ready, 1, 50);
+        const int n = poll(&ready, 1, waited ? 0 : 50);
         if (n < 0 && errno == EINTR) continue;
         if (n < 0) break;
-        if (n == 0) { if (pump) pump(); continue; }
+        if (n == 0) {
+            if (waited) break;  /* gone, and nothing more to read */
+            if (pump) pump();
+            while ((waited = waitpid(child, &result.status, WNOHANG)) < 0 && errno == EINTR) {}
+            if (waited < 0) break;
+            continue;
+        }
         const ssize_t count = ::read(pipes[0], buffer, sizeof(buffer));
         if (count < 0 && errno == EINTR) continue;
         if (count <= 0) break;
         result.output.append(buffer, (size_t) count);
     }
     close(pipes[0]);
-    int waited;
-    while ((waited = waitpid(child, &result.status, 0)) < 0 && errno == EINTR) {}
+    if (waited == 0)
+        while ((waited = waitpid(child, &result.status, 0)) < 0 && errno == EINTR) {}
     if (waited < 0) result.status = -1;  /* unknown: never read as OK or Yes */
     if (WIFEXITED(result.status) && WEXITSTATUS(result.status) == 127) result.started = false;
     return result;
@@ -103,6 +115,12 @@ Result run(const std::vector<std::string> &zenityArgs, const std::vector<std::st
 bool accepted(const Result &result)
 {
     return result.started && WIFEXITED(result.status) && WEXITSTATUS(result.status) == 0;
+}
+
+bool addedExtensionNeedsQuestion(const std::string &typed, const std::string &extension, bool exists)
+{
+    /* the test save_transfer.cpp's chooseFile makes before it adds one */
+    return exists && !extension.empty() && std::filesystem::path(typed).extension().empty();
 }
 
 std::string chosenLine(const Result &result)

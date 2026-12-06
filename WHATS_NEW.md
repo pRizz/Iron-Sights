@@ -11,6 +11,12 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-06
+
+- Fixed Export on Linux replacing a backup without asking when its name was typed without .json ([FORK-092](fork_changes/FORK-092.md))
+- Fixed Export on Linux showing an error after the backup was saved ([FORK-092](fork_changes/FORK-092.md))
+- Fixed the Linux file chooser sometimes keeping the game waiting after a file was chosen ([FORK-092](fork_changes/FORK-092.md))
+
 ## 2026-12-05
 
 - Added Visual Dead Bodies Kept and Dead Bodies Shootable: dead guards stay where they fall, 100 by default (none in the browser), and can take shots. ([FORK-114](fork_changes/FORK-114.md))

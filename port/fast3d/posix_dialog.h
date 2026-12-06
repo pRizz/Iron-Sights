@@ -31,6 +31,11 @@ bool accepted(const Result &result);
  * tool that then fails on its way out still chose that file. */
 std::string chosenLine(const Result &result);
 
+/* True when the game is about to add extension to a name the player typed
+ * without one and a file of the longer name exists (exists): the picker asked
+ * about the name as typed, not about this file. */
+bool addedExtensionNeedsQuestion(const std::string &typed, const std::string &extension, bool exists);
+
 /* The environment a dialog runs with: env plus GTK's GL switches. */
 std::vector<std::string> environment(const std::vector<std::string> &env);
 

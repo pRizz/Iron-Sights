@@ -2935,4 +2935,17 @@ compiles it. "MAC-003 as built" above has each task's whole account.
   confirmation and the restart; and that a key typed into the panel does
   not reach the game afterwards (the text input switch above is reasoned
   from SDL 2.32.10's source). The passes ran on the build from before
-  fix round 1.
+  fix round 1. On the build with the fixes the windowed premise pass was
+  run once more (2026-12-06, 00:07, announced): PASS.
+
+- *Task 8, "Fix four save transfer defects the 64-bit review recorded".*
+  `port/fast3d/save_transfer.cpp`, `port/fast3d/posix_dialog.cpp` and
+  `.h`, `scripts/port/test_posix_dialog.sh` and `.cpp`: the dialog
+  runner's wait ends when the tool exits, a name typed without `.json`
+  is asked about before an existing file of the longer name is replaced,
+  a written export is no longer reported as failed, and one macro guards
+  the X11 include and its use. Not macOS-only: the Linux builds compile
+  these lines, no Windows build does; macOS compiles the runner (reached
+  there only by the message box's fallback) and the third fix's line,
+  and its panels are unchanged. [FORK-092](FORK-092.md) has the account
+  and the checks.

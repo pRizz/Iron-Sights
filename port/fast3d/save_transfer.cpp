@@ -25,8 +25,15 @@
 #include "port_macos.h" /* MAC-002: portMacExecutablePath; MAC-003: portMacChooseFile */
 #include <SDL_syswm.h> /* the game's NSWindow, which takes the keys back after a panel */
 #endif
-#if __has_include(<X11/Xlib.h>)
-#include <SDL_syswm.h> /* the game window's X11 id, a dialog's parent */
+/* FORK-092: the game window's X11 id, a dialog's parent, needs both SDL's
+ * X11 driver and Xlib's headers (SDL_syswm.h includes them for the type); one
+ * macro guards the include and the use, so neither is compiled without the
+ * other. Never on macOS, where the game's window is Cocoa's. */
+#if !defined(__APPLE__) && defined(SDL_VIDEO_DRIVER_X11) && __has_include(<X11/Xlib.h>)
+#define SAVE_TRANSFER_X11_PARENT 1
+#endif
+#ifdef SAVE_TRANSFER_X11_PARENT
+#include <SDL_syswm.h>
 #endif
 #endif
 
@@ -64,7 +71,7 @@ static posix_dialog::Result dialog(std::vector<std::string> zenity, std::vector<
     if (overGame) {
         SDL_SetRelativeMouseMode(SDL_FALSE);
         SDL_ShowCursor(SDL_ENABLE);
-#if defined(SDL_VIDEO_DRIVER_X11)
+#ifdef SAVE_TRANSFER_X11_PARENT
         SDL_SysWMinfo native;
         SDL_VERSION(&native.version);
         SDL_Window *window = gfx_sdl_get_window();
@@ -93,11 +100,39 @@ static fs::path startFolder()
     return home && *home ? fs::path(home) : fs::current_path(error);
 }
 
+/* Called after the backup is written: the throwing fs::absolute (no working
+ * folder, say) reported a written backup as a failed export. A folder that
+ * cannot be named is not remembered. */
 static void rememberFolder(const fs::path &file)
 {
+    std::error_code error;
+    const fs::path absolute = fs::absolute(file, error);
+    if (error) return;
     std::ofstream out(folderFile(), std::ios::trunc);
-    if (out) out << fs::absolute(file).parent_path().string() << '\n';
+    if (out) out << absolute.parent_path().string() << '\n';
 }
+
+#ifndef __APPLE__
+/* FORK-092: the Linux pickers asked before replacing the name as typed; the
+ * .json the game then adds names another file, which needs its own question.
+ * Asked as confirmImport asks: SDL's box, else the dialog tool; only a clean
+ * Replace replaces. */
+static bool confirmReplace(const fs::path &file)
+{
+    const std::string question = file.filename().string() + " already exists.\n\nReplace it?";
+    const SDL_MessageBoxButtonData buttons[] = {
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Cancel"}, {0, 1, "Replace"}};
+    SDL_MessageBoxData box = {SDL_MESSAGEBOX_WARNING, gfx_sdl_get_window(), "Export Save", question.c_str(),
+        2, buttons, nullptr};
+    int choice = 0;
+    if (SDL_ShowMessageBox(&box, &choice) == 0) return choice == 1;
+    std::fprintf(stderr, "ge: save transfer: SDL message box unavailable (%s); using zenity or kdialog\n", SDL_GetError());
+    return posix_dialog::accepted(dialog(
+        {"--question", "--title=Export Save", "--no-markup", "--ok-label=Replace", "--cancel-label=Cancel",
+            "--text=" + question},
+        {"--title", "Export Save", "--yes-label", "Replace", "--no-label", "Cancel", "--warningyesno", question}));
+}
+#endif
 #endif
 
 static void message(const char *text, bool error = false, bool afterShutdown = false)
@@ -268,7 +303,12 @@ static fs::path chooseFile(bool exporting)
     fs::path chosen(line);
     /* As the Windows picker's default extension: Import lists only *.json, so a
      * backup saved as a bare name could not be found. */
-    if (exporting && chosen.extension().empty()) chosen += ".json";
+    if (exporting && chosen.extension().empty()) {
+        chosen += ".json";
+        std::error_code error;
+        if (posix_dialog::addedExtensionNeedsQuestion(line, ".json", fs::exists(chosen, error)) && !confirmReplace(chosen))
+            return {};
+    }
     return chosen;
 #endif
 #endif

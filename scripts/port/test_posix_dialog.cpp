@@ -1,6 +1,7 @@
 /* FORK-092: posix_dialog's zenity / kdialog runner, against fake tools on PATH
  * (test_posix_dialog.sh writes them). The stand-in SDL pump only counts. */
 #include "posix_dialog.h"
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -44,6 +45,16 @@ int main(int argc, char **argv)
     expect(!posix_dialog::accepted(crashed) && WIFSIGNALED(crashed.status), "crash: not accepted");
     expect(pumps > 0, "crash: pumped while the tool ran");
 
+    /* The tool prints its answer and exits, but a helper it started still
+     * holds its output open for 30 s: the answer comes back once the tool has
+     * gone, not when the helper does (a dialog that would not end). */
+    const auto lingerStart = std::chrono::steady_clock::now();
+    auto lingered = runWith((bin + "/linger").c_str(), {}, {});
+    const double lingerSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - lingerStart).count();
+    expect(lingerSeconds < 3.0, "linger: returned within 3 s", std::to_string(lingerSeconds) + " s");
+    expect(posix_dialog::accepted(lingered) && posix_dialog::chosenLine(lingered) == "/tmp/linger.json",
+        "linger: the chosen line", lingered.output);
+
     /* Cancel: nothing printed, exit 1. */
     auto cancelled = runWith((bin + "/cancel").c_str(), {}, {});
     expect(cancelled.started && !posix_dialog::accepted(cancelled), "cancel: not accepted");
@@ -66,7 +77,18 @@ int main(int argc, char **argv)
     env = runWith((bin + "/env").c_str(), {}, {});
     expect(env.output == "interactive,gl-disable gl\n", "env: flags kept", env.output);
 
+    /* The game adds .json to a name typed without it; the picker asked about
+     * the name as typed, so a file of the longer name needs its own question. */
+    expect(posix_dialog::addedExtensionNeedsQuestion("/home/p/saves", ".json", true),
+        "extension: bare name, longer file exists");
+    expect(!posix_dialog::addedExtensionNeedsQuestion("/home/p/saves", ".json", false),
+        "extension: bare name, no longer file");
+    expect(!posix_dialog::addedExtensionNeedsQuestion("/home/p/saves.json", ".json", true),
+        "extension: typed with its extension, the picker asked");
+    expect(posix_dialog::addedExtensionNeedsQuestion("/home/p.q/saves", ".json", true),
+        "extension: a dot in the folder is not the name's extension");
+
     if (failures) return 1;
-    std::printf("7 cases\n");
+    std::printf("12 cases\n");
     return 0;
 }
