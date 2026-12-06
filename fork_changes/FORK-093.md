@@ -11,9 +11,11 @@ laptop (2026-11-28; "MAC-002 as built" below has each task): the game
 runs in a window on macOS with picture, sound and input, and its pictures,
 simulation and sound match the aarch64 Linux build's. Its strict-tier half
 is on the branch `macos/strict`, not on `main`, which alone neither builds
-nor starts a macOS video game; the owner's play session, the render
-thread's answer and the laptop's landing are still to come. MAC-003 to
-MAC-006 are not started.
+nor starts a macOS video game. The owner played it on 2026-12-05 ("the
+game works very well") and found one fault, the system's arrow drawn over
+the game, fixed the same day ("After the owner's session" below); the
+render thread's answer and the laptop's landing are still to come. MAC-003
+to MAC-006 are not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -1656,14 +1658,97 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   render thread on, two displays, other apps, headphones, sleep, an
   unplugged display, Command-Q) and the render thread's question, with
   its figures and the recommendation to keep it, are in
-  [the plan](../scripts/port/macos_mac_002.md), Task 13. Neither has
-  happened yet, so verification 13 is waiting.
+  [the plan](../scripts/port/macos_mac_002.md), Task 13. Neither had
+  happened at the hand-over; the session came on 2026-12-05 (the next
+  paragraph), and the question is still open.
   *Step 4:* the plan's Task 13 has the laptop's list and the table of
   every strict-tier file the branch changes with who compiles each
   change; [the macOS plan](../scripts/port/macos_plan.md)'s MAC-002 row says
   "Ready for the laptop". The run output under `build/mac/` and the
   scratch working trees were deleted; the branch's build trees are kept
   for the owner's session.
+
+- **After the owner's session (2026-12-05): the system pointer.** The
+  owner played `build/mac/video/IronSights` from the branch's working
+  tree and reported: "Session done; the game works very well; the only
+  minor issue I'd fix is that right now I can see the macOS arrow cursor
+  on the screen in addition to the red reticle during the main menu
+  screens, and during gameplay". That is verification 13's result; the
+  session wrote no log, so the pool peaks of Step 2 were not read from
+  it, and no line of the list was reported one by one.
+  *The cause.* The game already hid the arrow as on every platform:
+  `portInputMouseUpdate` (`port/src/input_pc.c`) sets
+  `SDL_ShowCursor(SDL_DISABLE)` each poll on the main thread. SDL 2.32.10
+  hides it on macOS by giving the window a cursor rectangle with an
+  invisible image, and macOS 27.2.1 draws its arrow all the same once the
+  mouse really moves. Measured from a second process (the image of
+  `NSCursor.currentSystemCursor` and `CGCursorIsVisible`, checked against
+  screenshots taken with the pointer in them), a plain SDL window that
+  only calls `SDL_ShowCursor(SDL_DISABLE)` shows the arrow at every place
+  inside it, in a window and in the system's fullscreen, never captured,
+  after a capture and a release, and after SDL's show and hide again.
+  Moved by `CGWarpMouseCursorPosition` instead of a mouse event the
+  pointer stays hidden, which is why the hidden and scripted runs of
+  Tasks 6 to 9 never showed it. In the game the arrow came back the
+  moment the mouse moved during Dam's opening camera. Captured, SDL adds
+  the window server's own hide (`[NSCursor hide]`), which holds; `[NSCursor
+  hide]` and `CGDisplayHideCursor` are the only two calls that hid the
+  pointer in every case tried, and their count adds up across the two.
+  *The fix,* all in files outside the strict tier and compiled only on
+  macOS. `port/src/port_macos.c` (in a video build) gains
+  `portMacPointerShouldHide`, the rule (the mouse feature is on, the
+  game's window takes the keys, and the pointer is captured or over the
+  window), `portMacPointerOverWindow`, which asks AppKit through
+  `objc_msgSend` whether the game's window is the topmost one under the
+  pointer, and `portMacPointerSetHidden`, which calls `CGDisplayHideCursor`
+  or `CGDisplayShowCursor` once a change and keeps the state when the
+  window server refuses. `input_pc.c` calls them at both ends of
+  `portInputMouseUpdate` inside `#if defined(__APPLE__)`
+  (`inputMacPointerUpdate`), with SDL's mouse focus for "within the
+  window's picture" (it is clear on the title bar and on the strip beside
+  the camera housing, where the menu bar comes down). The window server
+  is asked as well because SDL's flag stays set when the pointer goes
+  straight from the window onto something lying over it: measured with a
+  window reaching under the Dock, SDL said 1 on the Dock and the window
+  server 0. That question is a round trip, 28 us a call over 20,000
+  calls, so it is asked only in the menus, when it decides, and never
+  while the mouse is captured. A system dialog (About, a save import, a
+  fatal error) runs on the main thread and stops the polls, so an SDL
+  event watch shows the pointer when the window loses the keys: without
+  it an SDL message box opened with the pointer hidden, with it the
+  pointer was drawn while the box was up. `CMakeLists.txt` links
+  CoreGraphics and libobjc for the macOS video build. SDL's own state is
+  left as it was, so nothing changes on another platform. No setting.
+  *What ran,* at `macos/strict` merged with `main` 91c84cd plus this
+  change. `test_macos_host.sh`, first failing on the three missing
+  functions, passes with six new cases (the rule's four, no window, and
+  the count touched once a change). With real mouse events posted by a
+  second process and the pointer read as above: in the system's
+  fullscreen, hidden at the centre, the corners' side and the left and
+  bottom edges of the title screen, drawn on the strip above the picture
+  and hidden again below it; in Dam, hidden through the opening camera
+  (where it was drawn before), on capture and in play; in a 640x480
+  window, hidden inside, drawn on the title bar, beside the window and
+  on the Dock, hidden again inside; drawn after the game quits in each
+  run. Under Xcode's Main Thread Checker with `GE_WINDOW_EXERCISE=600`
+  and the mouse moving: no report, and the pointer hidden again after
+  each change of the window. A game started from a background shell in a
+  window does not come to the front on macOS 27 (the fullscreen one
+  does), so the window run was brought forward by its process id; that
+  is how macOS treats a program started that way, and is not changed
+  here.
+  The rest, hidden: the video tree builds with `OK: 702 weak references,
+  0 strong`, gate 425 files, 0 failed, `OK: 33 narrowings in 19 files,
+  all allowed`; 20 of 20 missions; the headless tree `OK: 705 weak
+  references, 0 strong` and `OK: ran 600 frames`; `macos_harnesses: 52
+  passed, 2 skipped by name, 0 failed`. For the shared files
+  (`input_pc.c`, `CMakeLists.txt`): the x86_64 Linux gate 391 and 434
+  files, 0 failed, with its narrowing and unprototyped checks;
+  `lp64_casts.py check` and `lp64_overlays.py check --no-defects` as
+  before; `compare_win32.py commits HEAD WORKTREE` at `main` 91c84cd
+  `identical in loaded code and data; .buildid differs`. The play sets
+  and the comparison against Linux were not rerun: the change is reached
+  only with a focused, shown window, which no tool run has.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

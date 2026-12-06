@@ -991,11 +991,14 @@ if(GE_VIDEO AND NOT EMSCRIPTEN)
         add_custom_command(TARGET ge POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_ROOT}/bin/SDL2.dll $<TARGET_FILE_DIR:ge>)
     elseif(APPLE)
-        # MAC-002: SDL2 and nothing else. macOS has no libGL (glad resolves
-        # every GL function through SDL) and dlopen and threads are in
-        # libSystem.
+        # MAC-002: SDL2 and two system libraries. macOS has no libGL (glad
+        # resolves every GL function through SDL) and dlopen and threads are
+        # in libSystem. CoreGraphics holds the window server's pointer hide
+        # count and libobjc sends AppKit the question of what lies under
+        # the pointer (port_macos.h): SDL's own way of hiding the arrow does
+        # not hold on macOS 27.
         target_include_directories(ge PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
-        target_link_libraries(ge ${SDL2_MACOS_ROOT}/lib/libSDL2.dylib)
+        target_link_libraries(ge ${SDL2_MACOS_ROOT}/lib/libSDL2.dylib "-framework CoreGraphics" objc)
     else()
         # 32-bit SDL2: needs libsdl2-dev:i386 (+ libgl-dev:i386), or set
         # SDL2_LINUX_ROOT to a self-built prefix (e.g. CI's cached, user-writable

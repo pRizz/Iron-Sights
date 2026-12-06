@@ -10,6 +10,12 @@
 #include <string.h>
 #include <sys/syslimits.h>
 
+#ifdef GE_VIDEO
+#include <CoreGraphics/CoreGraphics.h>
+#include <objc/message.h>
+#include <objc/runtime.h>
+#endif
+
 #define NS_PER_S 1000000000LL
 
 int portMacImageRange(uintptr_t *lowest, uintptr_t *end)
@@ -119,3 +125,52 @@ size_t portMacExecutablePath(char *buffer, size_t size)
     memcpy(buffer, real, length + 1);
     return length;
 }
+
+#ifdef GE_VIDEO
+int portMacPointerShouldHide(int mouseOn, int windowFocused, int captured, int overWindow)
+{
+    return mouseOn && windowFocused && (captured || overWindow);
+}
+
+int portMacPointerOverWindow(void *nsWindow)
+{
+    /* AppKit from C: this file is the game's only caller of it, and two
+     * messages do not earn the build an Objective-C compiler. The class is
+     * there once SDL has made a window; a program without AppKit gets 0. */
+    Class eventClass = objc_getClass("NSEvent");
+    Class windowClass = objc_getClass("NSWindow");
+    CGPoint pointer;
+    long top;
+
+    if (nsWindow == NULL || eventClass == Nil || windowClass == Nil)
+    {
+        return 0;
+    }
+    pointer = ((CGPoint (*)(Class, SEL)) objc_msgSend)(eventClass, sel_registerName("mouseLocation"));
+    top = ((long (*)(Class, SEL, CGPoint, long)) objc_msgSend)(
+        windowClass, sel_registerName("windowNumberAtPoint:belowWindowWithWindowNumber:"), pointer, 0L);
+    return top == ((long (*)(id, SEL)) objc_msgSend)((id) nsWindow, sel_registerName("windowNumber"));
+}
+
+int portMacPointerSetHidden(int hidden)
+{
+    static int s_Hidden;
+    CGError result;
+
+    hidden = hidden != 0;
+    if (hidden == s_Hidden)
+    {
+        return 0;
+    }
+    /* The count is the window server's, shared with SDL's own hide while
+     * the mouse is captured: each side takes back only what it added. A
+     * refused call leaves the state as it was, so the next poll asks again. */
+    result = hidden ? CGDisplayHideCursor(CGMainDisplayID()) : CGDisplayShowCursor(CGMainDisplayID());
+    if (result != kCGErrorSuccess)
+    {
+        return 0;
+    }
+    s_Hidden = hidden;
+    return 1;
+}
+#endif

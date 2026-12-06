@@ -1,6 +1,7 @@
 /* Host tests for port/src/port_macos.c: the executable's loaded range and the
  * sleep to an absolute time (MAC-001 Task 1), and the executable's real path
- * (MAC-002 Task 2). No game header: the functions use only the system's. Each
+ * (MAC-002 Task 2), and when the system pointer is hidden (MAC-002, the
+ * owner's session). No game header: the functions use only the system's. Each
  * test prints its name and aborts on a failed check. Run with one argument, a
  * path, it checks only that the executable's path is that file's real path:
  * the harness runs it so through a symlink. */
@@ -187,6 +188,59 @@ static void executablePathResolvesASymlink(const char *realFile)
     CHECK(strcmp(path, expected) == 0);
 }
 
+static void thePointerHidesOverTheFocusedWindow(void)
+{
+    puts("the pointer hides over the focused window");
+    /* Act and assert: free over the window (menus), then captured (play),
+     * when SDL's own place for the frozen pointer does not matter. */
+    CHECK(portMacPointerShouldHide(1, 1, 0, 1) == 1);
+    CHECK(portMacPointerShouldHide(1, 1, 1, 1) == 1);
+    CHECK(portMacPointerShouldHide(1, 1, 1, 0) == 1);
+}
+
+static void thePointerShowsOffTheWindow(void)
+{
+    puts("the pointer shows off the window");
+    /* Act and assert: the title bar, the menu bar, the Dock, another screen. */
+    CHECK(portMacPointerShouldHide(1, 1, 0, 0) == 0);
+}
+
+static void thePointerShowsForAnotherApp(void)
+{
+    puts("the pointer shows for another app");
+    /* Act and assert: the window is not the one taking keys, though the
+     * pointer crosses it and the game still holds its capture flag. */
+    CHECK(portMacPointerShouldHide(1, 0, 0, 1) == 0);
+    CHECK(portMacPointerShouldHide(1, 0, 1, 1) == 0);
+}
+
+static void thePointerShowsWithTheMouseOff(void)
+{
+    puts("the pointer shows with the mouse off");
+    /* Act and assert */
+    CHECK(portMacPointerShouldHide(0, 1, 0, 1) == 0);
+    CHECK(portMacPointerShouldHide(0, 1, 1, 1) == 0);
+}
+
+static void noWindowIsUnderThePointer(void)
+{
+    puts("no window is under the pointer");
+    /* Act and assert: without a window there is nothing to ask about. */
+    CHECK(portMacPointerOverWindow(NULL) == 0);
+}
+
+static void hidingThePointerIsCountedOnce(void)
+{
+    puts("hiding the pointer is counted once");
+    /* Act and assert: only a change reaches the window server's count, so
+     * a call every poll neither stacks hides nor shows more than it hid. */
+    CHECK(portMacPointerSetHidden(0) == 0);
+    CHECK(portMacPointerSetHidden(1) == 1);
+    CHECK(portMacPointerSetHidden(1) == 0);
+    CHECK(portMacPointerSetHidden(0) == 1);
+    CHECK(portMacPointerSetHidden(0) == 0);
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2)
@@ -201,5 +255,11 @@ int main(int argc, char **argv)
     sleepReachesAFutureTime();
     sleepReturnsAtOnceForAPastTime();
     anInterruptedSleepSaysEintr();
+    thePointerHidesOverTheFocusedWindow();
+    thePointerShowsOffTheWindow();
+    thePointerShowsForAnotherApp();
+    thePointerShowsWithTheMouseOff();
+    noWindowIsUnderThePointer();
+    hidingThePointerIsCountedOnce();
     return 0;
 }
