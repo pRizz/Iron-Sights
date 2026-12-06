@@ -94,6 +94,20 @@ void portShowErrorBox(const char *title, const char *text)
     (void) title, (void) text;
     unreached("portShowErrorBox");
 }
+#if defined(__APPLE__)
+/* MAC-003: the macOS no-ROM box and its Show in Finder (romdataInit) */
+int portShowErrorBoxChoice(const char *title, const char *text, const char *choice)
+{
+    (void) title, (void) text, (void) choice;
+    unreached("portShowErrorBoxChoice");
+    return 0;
+}
+void portOpenFolder(const char *path)
+{
+    (void) path;
+    unreached("portOpenFolder");
+}
+#endif
 u32 portSetupConvertedSize(const u8 *file, u32 size, const char *name)
 {
     (void) file, (void) size, (void) name;

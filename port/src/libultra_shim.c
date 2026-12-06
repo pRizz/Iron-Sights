@@ -69,6 +69,17 @@ __attribute__((weak)) void portShowErrorBox(const char *title, const char *text)
     (void) title;
     (void) text;
 }
+#if defined(__APPLE__)
+
+/* MAC-003: no box to choose in, so the player has not chosen (video.c) */
+__attribute__((weak)) int portShowErrorBoxChoice(const char *title, const char *text, const char *choice)
+{
+    (void) title;
+    (void) text;
+    (void) choice;
+    return 0;
+}
+#endif
 
 __attribute__((weak)) void portPumpEvents(void)
 {

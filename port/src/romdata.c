@@ -1472,6 +1472,11 @@ const char *romdataPath(void) { return sRomPath; }
 s32 romdataInit(int argc, char **argv)
 {
     extern void portShowErrorBox(const char *title, const char *text); /* video.c; weak no-op headless */
+#if defined(__APPLE__)
+    /* MAC-003: video.c and about.cpp; weak no-ops headless (libultra_shim.c) */
+    extern int portShowErrorBoxChoice(const char *title, const char *text, const char *choice);
+    extern void portOpenFolder(const char *path);
+#endif
     const char *e;
     const char *argvrom = NULL;
     const char *flagrom = NULL;
@@ -1569,6 +1574,38 @@ s32 romdataInit(int argc, char **argv)
         char msg[1700];
         const char *dir = portRootPath(ROMDATA_DATA_DIR);
 
+#if defined(__APPLE__)
+        /* MAC-003: a bundle's Data folder is in the player's Library, not
+         * beside the game, so name it whole; and a Mac cannot hand the game a
+         * ROM dragged onto it (MAC-004 may give the bundle a way), so do not
+         * offer it. Show in Finder takes the player to the folder. */
+        char folder[1200];
+
+        snprintf(folder, sizeof(folder), "%s", dir);
+        if (sRefusedCarts > 0) {
+            snprintf(msg, sizeof(msg),
+                     "No usable GoldenEye 007 ROM found in the game's %s folder.\n\n"
+                     "%d cart image(s) were found, but none of them is a stock GoldenEye 007 (U) cart: "
+                     "a modded ROM, another region, or a bad dump.\n"
+                     "Please provide your ROM into this folder and try again.\n\n"
+                     "Looked in:\n%s",
+                     ROMDATA_DATA_DIR, sRefusedCarts, folder);
+        } else if (sRefusedArchives > 0) {
+            snprintf(msg, sizeof(msg),
+                     "No GoldenEye 007 ROM found in the game's %s folder.\n\n"
+                     "The ROM is still packed in an archive (.zip/.7z/...). "
+                     "Extract the .z64, .v64 or .n64 file from it into this folder and try again.\n\n"
+                     "Looked in:\n%s",
+                     ROMDATA_DATA_DIR, folder);
+        } else {
+            snprintf(msg, sizeof(msg),
+                     "No GoldenEye 007 ROM found in the game's %s folder.\n"
+                     "Please provide your ROM into this folder and try again.\n\n"
+                     "Looked in:\n%s\n\n"
+                     "The ROM may be .z64, .v64 or .n64.",
+                     ROMDATA_DATA_DIR, folder);
+        }
+#else
         if (sRefusedCarts > 0) {
             snprintf(msg, sizeof(msg),
                      "No usable GoldenEye 007 ROM found in ./%s.\n\n"
@@ -1592,9 +1629,16 @@ s32 romdataInit(int argc, char **argv)
                      "The ROM may be .z64, .v64 or .n64. You can also drag one onto the game.",
                      ROMDATA_DATA_DIR, dir);
         }
+#endif
         portConLogf("ge: romdata: %s\n", msg);
         fflush(stderr);
+#if defined(__APPLE__)
+        if (portShowErrorBoxChoice("GoldenEye 007", msg, "Show in Finder")) {
+            portOpenFolder(folder);
+        }
+#else
         portShowErrorBox("GoldenEye 007", msg);
+#endif
         exit(3);
     }
 #endif

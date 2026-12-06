@@ -227,6 +227,104 @@ class BaseShaderCount(unittest.TestCase):
         self.assertEqual(platform.base_shader_count(), len(lines) // 2)
 
 
+DATA = '/Users/me/home e/Library/Application Support/Iron Sights/Data'
+
+
+class NoRomMessageProblems(unittest.TestCase):
+    def test_a_message_naming_the_folder_passes(self):
+        # Arrange
+        log = NO_ROM + f'ge: romdata: No GoldenEye 007 ROM found.\n\nLooked in:\n{DATA}\n'
+
+        # Act
+        problems = platform.no_rom_message_problems(log, Path(DATA))
+
+        # Assert
+        self.assertEqual(problems, [])
+
+    def test_a_message_naming_another_folder_fails(self):
+        # Arrange
+        log = NO_ROM + f'ge: romdata: No GoldenEye 007 ROM found.\n\nLooked in:\n{DATA}/Saves\n'
+
+        # Act
+        problems = platform.no_rom_message_problems(log, Path(DATA))
+
+        # Assert
+        self.assertEqual(problems, [f'the message does not name {DATA}'])
+
+    def test_a_message_offering_to_take_a_dragged_rom_fails(self):
+        # Arrange
+        log = NO_ROM + f'Looked in:\n{DATA}\n\nYou can also drag one onto the game.\n'
+
+        # Act
+        problems = platform.no_rom_message_problems(log, Path(DATA))
+
+        # Assert
+        self.assertEqual(problems, ['the message offers to take a ROM dragged onto the game'])
+
+
+class UnwritableProblems(unittest.TestCase):
+    def test_the_not_writable_line_naming_the_root_passes(self):
+        # Arrange
+        log = NAMED + ('ge: midas.ini: the game folder is not writable, settings will not be saved '
+                       f'({ROOT})\n')
+
+        # Act and assert
+        self.assertEqual(platform.unwritable_problems(log, Path(ROOT)), [])
+
+    def test_a_run_without_it_fails(self):
+        # Act
+        problems = platform.unwritable_problems(NAMED + PLAYED, Path(ROOT))
+
+        # Assert
+        self.assertEqual(problems, ['no line: ge: midas.ini: the game folder is not writable'])
+
+    def test_a_line_that_does_not_name_the_root_fails(self):
+        # Arrange
+        log = NAMED + 'ge: midas.ini: the game folder is not writable, settings will not be saved\n'
+
+        # Act
+        problems = platform.unwritable_problems(log, Path(ROOT))
+
+        # Assert
+        self.assertEqual(problems, [f'the line does not name {ROOT}'])
+
+
+class RunEnvironment(unittest.TestCase):
+    def environment(self, without: tuple[str, ...]) -> dict[str, str]:
+        video = platform.lp64_play_run.host_video_variables('darwin')
+        return platform.run_environment({'PATH': '/bin', 'GE_ROM': '/old.z64'}, video, {'HOME': '/h'},
+                                        without)
+
+    def test_a_run_is_hidden_and_shows_no_box(self):
+        # Act
+        env = self.environment(())
+
+        # Assert
+        self.assertEqual((env['GE_WINDOW_HIDDEN'], env['SDL_MAC_BACKGROUND_APP'], env['GE_NOMSGBOX']),
+                         ('1', '1', '1'))
+
+    def test_the_callers_game_variables_are_dropped(self):
+        # Act
+        env = self.environment(())
+
+        # Assert
+        self.assertNotIn('GE_ROM', env)
+
+    def test_a_left_out_variable_is_dropped_and_the_run_stays_hidden(self):
+        # Act
+        env = self.environment(('GE_WINDOW',))
+
+        # Assert
+        self.assertNotIn('GE_WINDOW', env)
+        self.assertEqual((env['GE_WINDOW_HIDDEN'], env['SDL_MAC_BACKGROUND_APP'], env['GE_NOMSGBOX'],
+                          env['SDL_VIDEODRIVER']), ('1', '1', '1', 'cocoa'))
+
+    def test_a_hidden_variable_cannot_be_left_out(self):
+        # Act and assert
+        with self.assertRaises(ValueError):
+            self.environment(('GE_NOMSGBOX',))
+
+
 class Selected(unittest.TestCase):
     def test_every_case_runs_with_the_rom(self):
         # Arrange

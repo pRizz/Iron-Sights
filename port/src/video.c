@@ -2728,6 +2728,33 @@ void portShowErrorBox(const char *title, const char *text)
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, NULL);
     portModalEnd();
 }
+#if defined(__APPLE__)
+
+/* MAC-003: portShowErrorBox with a second button, CHOICE, beside Quit.
+ * Returns 1 when the player pressed CHOICE; 0 for Quit, a closed box, a box
+ * SDL could not show, and at once where portShowErrorBox returns at once. */
+int portShowErrorBoxChoice(const char *title, const char *text, const char *choice)
+{
+    /* NSAlert puts the first button rightmost, where a Mac's default goes */
+    const SDL_MessageBoxButtonData buttons[] = {
+        {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, choice},
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit"}};
+    SDL_MessageBoxData box = {SDL_MESSAGEBOX_ERROR, NULL, title, text, SDL_arraysize(buttons), buttons, NULL};
+    int pressed = 0;
+
+    if (getenv("GE_FRAMES") != NULL || getenv("GE_NOMSGBOX") != NULL)
+    {
+        return 0;
+    }
+    portModalBegin();
+    if (SDL_ShowMessageBox(&box, &pressed) != 0)
+    {
+        pressed = 0;
+    }
+    portModalEnd();
+    return pressed == 1;
+}
+#endif
 
 /* Files screen EXIT GAME returns to the room in a browser. Native retains
  * the close box's SDL_QUIT/atexit path, including its ini saver. */
@@ -5096,6 +5123,24 @@ static void videoIniWritableCheck(void)
         fclose(f);
         return;
     }
+#if defined(__APPLE__)
+    {
+        /* MAC-003: a Mac has no C:\Games nor Controlled Folder Access; name
+         * the folder the game tried, which a bundle keeps in the Library */
+        extern const char *portRootPath(const char *name);
+        char msg[1500];
+        char folder[1200];
+
+        snprintf(folder, sizeof(folder), "%s", portRootPath(""));
+        portConLogf("ge: midas.ini: the game folder is not writable, settings will not be saved (%s)\n", folder);
+        snprintf(msg, sizeof(msg),
+                 "Iron Sights cannot write to its folder:\n%s\n\n"
+                 "Any settings you change, and your saves, will not be kept when you quit. "
+                 "Make the folder writable for your account and start the game again.",
+                 folder);
+        portShowErrorBox("Iron Sights: settings will not be saved", msg);
+    }
+#else
     portConLogf("ge: midas.ini: the game folder is not writable, settings will not be saved\n");
     portShowErrorBox("Iron Sights: settings will not be saved",
                      "Iron Sights cannot write midas.ini in its own folder, so any settings you change "
@@ -5103,6 +5148,7 @@ static void videoIniWritableCheck(void)
                      "Move the game folder somewhere you can write to, such as C:\\Games\\IronSights. "
                      "Avoid Program Files. If the folder is under Documents or Desktop, Windows "
                      "Controlled Folder Access may be blocking it.");
+#endif
 }
 
 s32 videoInit(void)

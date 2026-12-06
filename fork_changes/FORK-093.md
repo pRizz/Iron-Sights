@@ -2113,6 +2113,82 @@ What ran is on the owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang
   weak references, 0 strong`, `426 files compiled, 0 failed` and `OK: 33
   narrowings in 19 files, all allowed`; the headless tree built.
 
+- **Task 3, the messages a Mac player reads.** *On `main`:* the no-ROM
+  message (`romdataInit`, `port/src/romdata.c`) on macOS says the ROM goes
+  in "the game's Data folder" and names that folder's whole path, since a
+  bundle's is in the player's Library and not beside the game, and drops
+  "You can also drag one onto the game.", which is false on a Mac (MAC-004
+  may give the bundle a way to take a dropped ROM). Its three messages
+  (refused carts, a packed ROM, an empty folder) keep their other words.
+  The box has two buttons, Show in Finder (the default, rightmost) and
+  Quit: the new `portShowErrorBoxChoice(title, text, choice)` in
+  `port/src/video.c` (`SDL_ShowMessageBox`, inside `portModalBegin` and
+  `portModalEnd` as `portShowErrorBox`) returns 1 for the choice and 0 for
+  Quit, a closed box or a box SDL could not show, and 0 at once under
+  `GE_FRAMES` or `GE_NOMSGBOX`, as `portShowErrorBox` returns; a headless
+  build's weak stub in `port/src/libultra_shim.c` returns 0. On 1 the game
+  opens the folder with `portOpenFolder` (`port/fast3d/about.cpp`,
+  unchanged; its weak no-op in `libultra_shim.c` serves a headless build),
+  then exits 3 as before. The unwritable-folder message
+  (`videoIniWritableCheck`, `video.c`) on macOS names the folder the game
+  tried (`portRootPath("")`) instead of `C:\Games` and Windows' Controlled
+  Folder Access, says settings and saves will not be kept, and its log line
+  ends with that folder in brackets. Every edit is inside `#if
+  defined(__APPLE__)`; `unifdef -U__APPLE__` of each of the three files
+  before and after gives the same text, so the other platforms keep their
+  words and their one-button box.
+  [`scripts/port/macos_no_rom.sh`](../scripts/port/macos_no_rom.sh) runs
+  the game in a folder whose name has a space, with `GE_NOMSGBOX=1`,
+  `GE_WINDOW_HIDDEN=1` and `SDL_MAC_BACKGROUND_APP=1`, and on macOS also
+  requires a line that is the folder's `Data` path and no "drag one onto
+  the game". [`scripts/port/macos_platform.py`](../scripts/port/macos_platform.py)
+  gained (e), without the ROM even when the check has one: the stand-in
+  bundle exits 3, the player's `Data` folder exists afterwards, and the
+  message names it on a line of its own and offers no dragged ROM (a
+  headless build writes the same message and shows no box); and (f), with
+  the ROM: the stand-in bundle whose player's folder (mode 0555) and
+  `midas.ini` (0444, a windowed `[display]`) are read-only logs `ge:
+  midas.ini: the game folder is not writable` naming that folder, and
+  plays Dam to its frame limit; the run leaves `GE_WINDOW` out, which
+  makes the game skip the check, and stays hidden, and the folder's modes
+  are restored afterwards. A run's environment is now built by
+  `run_environment`, which refuses to leave out `SDL_VIDEODRIVER`,
+  `GE_WINDOW_HIDDEN`, `SDL_MAC_BACKGROUND_APP` or `GE_NOMSGBOX`. (f) also
+  reaches `ge: root: could not copy the default files ... Permission
+  denied`; no case reaches `ge: root: could not make`. *The box, seen
+  (one visible run, announced, about 10 s, 2026-12-05):* the stand-in
+  bundle with no ROM and `HOME` in the work folder showed the box before
+  any window, as the process's only window, with a Show in Finder
+  button; pressed by its name through System Events once the game was
+  checked frontmost by its process id, the button opened a Finder window
+  named Data, which the run closed, and the game exited 3. That the
+  pointer is drawn over the box was not checked and is on the owner's
+  list.
+  [`scripts/port/test_romdata_damaged.c`](../scripts/port/test_romdata_damaged.c),
+  which includes `romdata.c` without `libultra_shim.c`, gained stand-ins
+  for the two functions, under `__APPLE__`, that fail the test if reached,
+  as its `portShowErrorBox` does. *On `macos/strict`:* nothing.
+  *Ran, in the worktree:* `test_macos_platform.py` failed first
+  (`FAILED (errors=9)`), then `OK` (42 tests); `macos_no_rom.sh` with the
+  headless executable failed first (`the message offers to take a dragged
+  ROM, which a Mac cannot`), then `macos_no_rom: OK (exit 3, ...)` with
+  the headless and with the video executable; `macos_platform.py check
+  build/mac/headless/IronSights --no-rom` failed first on (e) (`the
+  message offers to take a ROM dragged onto the game`); (f) alone with the
+  video executable and the ROM failed first (`the line does not name
+  .../Iron Sights/`), then passed; `check build/mac/video/IronSights --rom
+  ... --work build/mac/platform`, `macos_platform: OK (6 checks)`; `check
+  --no-rom` with the video and with the headless executable,
+  `macos_platform: OK (5 checks)` each; the video tree built, `OK: 702
+  weak references, 0 strong`, `426 files compiled, 0 failed` and `OK: 33
+  narrowings in 19 files, all allowed`; the headless tree built, `OK: 705
+  weak references, 0 strong`; `bright-builds-check.ts all`, `findings=0`;
+  after `macos_harnesses.sh` failed on `test_romconv` (`Undefined symbols
+  ... _portOpenFolder, _portShowErrorBoxChoice`), `test_romconv.sh`
+  `PASS (64-bit)` on the Mac and `PASS (32-bit)` and `PASS (64-bit)` in
+  the x86_64 container, and `macos_harnesses: 52 passed, 2 skipped by
+  name, 0 failed`.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

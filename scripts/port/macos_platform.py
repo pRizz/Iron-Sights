@@ -18,13 +18,15 @@ with a HOME and GE_ICON_CACHE_DIR inside its folder whose names have a space, an
 player's own folder. With the ROM a run plays 300 frames in all: GE_STAGE_AFTER's default two
 seconds of the title, then Dam. Without it the game stops at the no-ROM exit, status 3, after
 making its folder and copying the bundle's default files. A headless build runs the --no-rom
-cases the same way (CI, which has no ROM and no display). Run output can name the ROM's data: it
-stays in the work folder, under build/ and out of Git.
+cases the same way (CI, which has no ROM and no display). Case (e) runs without the ROM even when
+the check has one; case (f), the settings check a headless build does not make, needs the ROM and
+a video build. Run output can name the ROM's data: it stays in the work folder, under build/ and
+out of Git.
 
 A later task adds a case by appending one entry to CASES.
 """
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import os
 from pathlib import Path
 import re
@@ -54,6 +56,10 @@ ROOT_LINE = re.compile(r'^ge: root: (/.*)$', re.MULTILINE)
 MADE_LINE = re.compile(r'^ge: root: made (.*)$', re.MULTILINE)
 COPIED_LINE = re.compile(r'^ge: root: (\d+) default file\(s\) copied$', re.MULTILINE)
 LAUNCH_LINE = 'ge: GE_STAGE direct launch:'
+DRAG_SENTENCE = 'drag one onto the game'
+UNWRITABLE_LINE = 'ge: midas.ini: the game folder is not writable'
+# What keeps a run off the owner's screen: no case may leave one of them out.
+HIDDEN_VARIABLES = ('SDL_VIDEODRIVER', 'GE_WINDOW_HIDDEN', 'SDL_MAC_BACKGROUND_APP', 'GE_NOMSGBOX')
 SHADER_HITCH = re.compile(r'^ge: hitch: .* shaders \d+ \(.*$', re.MULTILINE)
 
 
@@ -140,6 +146,45 @@ def defaults_problems(log: str, copied: int, played: bool) -> list[str]:
     return problems + [f'Dam compiled shaders during play: {line}' for line in shader_hitches(log)]
 
 
+def no_rom_message_problems(log: str, data: Path) -> list[str]:
+    """What is wrong with the no-ROM message in a run's LOG when it should name DATA, the folder
+    the ROM goes in, on a line of its own, and not offer to take a ROM dragged onto the game, which
+    a Mac cannot do (MAC-004 may give the bundle a way)."""
+    problems = []
+    if str(data) not in log.splitlines():
+        problems.append(f'the message does not name {data}')
+    if DRAG_SENTENCE in log:
+        problems.append('the message offers to take a ROM dragged onto the game')
+    return problems
+
+
+def unwritable_problems(log: str, root: Path) -> list[str]:
+    """What is wrong with a run's LOG when the game should have found ROOT, its folder,
+    unwritable and named it in brackets at the end of the line."""
+    lines = [line for line in log.splitlines() if line.startswith(UNWRITABLE_LINE)]
+    if not lines:
+        return [f'no line: {UNWRITABLE_LINE}']
+    expected = f'({root}/)'
+    return [] if lines[-1].endswith(expected) else [f'the line does not name {root}/']
+
+
+def run_environment(inherited: dict[str, str], video: dict[str, str], fixed: dict[str, str],
+                    without: tuple[str, ...] = ()) -> dict[str, str]:
+    """A run's environment: INHERITED without its game variables, the VIDEO variables that keep
+    a window hidden, GE_NOMSGBOX=1 and FIXED, less the names in WITHOUT. Raises ValueError when
+    WITHOUT names a variable that keeps the run off the screen."""
+    shown = [name for name in without if name in HIDDEN_VARIABLES]
+    if shown:
+        raise ValueError(f'a run cannot leave out {", ".join(shown)}')
+    env = {key: value for key, value in inherited.items() if not key.startswith('GE_')}
+    env.update(video)
+    env.update(GE_NOMSGBOX='1')
+    env.update(fixed)
+    for name in without:
+        env.pop(name, None)
+    return env
+
+
 def make_bundle(executable: Path, folder: Path) -> Path:
     """Makes FOLDER/Iron Sights.app around a copy of EXECUTABLE, with the default files in its
     resources, and returns the copy's path inside it."""
@@ -169,24 +214,24 @@ class Context:
     folder: Path
     runs: int = 0
 
-    def run(self, program: Path, home: Path, extra: dict[str, str] | None = None) -> Run:
-        """Runs PROGRAM hidden, from the case's folder, with HOME and EXTRA, and keeps its log
-        there as run-N.log."""
+    def run(self, program: Path, home: Path, extra: dict[str, str] | None = None,
+            without: tuple[str, ...] = ()) -> Run:
+        """Runs PROGRAM hidden, from the case's folder, with HOME and EXTRA and without the
+        variables named in WITHOUT, and keeps its log there as run-N.log."""
         self.runs += 1
         icons = self.folder/'icon cache'
         icons.mkdir(exist_ok=True)
-        env = {key: value for key, value in os.environ.items() if not key.startswith('GE_')}
-        env.update(lp64_play_run.VIDEO_VARIABLES)
-        env.update(HOME=str(home), GE_ICON_CACHE_DIR=str(icons), GE_NOMSGBOX='1',
-                   GE_FRAMES=str(FRAMES), GE_SEED='1')
+        fixed = {'HOME': str(home), 'GE_ICON_CACHE_DIR': str(icons), 'GE_FRAMES': str(FRAMES),
+                 'GE_SEED': '1'}
         if self.maybe_rom is None:
             timeout = NO_ROM_TIMEOUT_SECONDS
         else:
             # Dam after GE_STAGE_AFTER's default two seconds of the title, whose first save
             # check writes Data/Saves (a launch at once skips it and writes no save).
-            env.update(GE_ROM=str(self.maybe_rom), GE_STAGE='dam')
+            fixed.update(GE_ROM=str(self.maybe_rom), GE_STAGE='dam')
             timeout = lp64_play_run.timeout_seconds(FRAMES)
-        env.update(extra or {})
+        fixed.update(extra or {})
+        env = run_environment(dict(os.environ), lp64_play_run.VIDEO_VARIABLES, fixed, without)
         log_path = self.folder/f'run-{self.runs}.log'
         status = None
         with log_path.open('w', encoding='utf-8') as log:
@@ -275,6 +320,43 @@ def case_first_run_defaults(context: Context) -> list[str]:
     return problems
 
 
+def case_no_rom_message(context: Context) -> list[str]:
+    """(e) The stand-in bundle with no ROM, even when the check has one, stops with the no-ROM
+    exit having made the player's Data folder, and its message names that folder and offers no
+    dragged ROM. A headless build writes the same message and shows no box."""
+    no_rom = replace(context, maybe_rom=None)
+    program = make_bundle(no_rom.executable, no_rom.folder)
+    home = no_rom.folder/'home e'
+    home.mkdir()
+    data = home/PLAYER_FOLDER/'Data'
+    run = no_rom.run(program, home)
+    problems = no_rom.checked(run) + no_rom_message_problems(run.log, data)
+    if not data.is_dir():
+        problems.append(f'no folder {data}')
+    return problems
+
+
+def case_unwritable_folder(context: Context) -> list[str]:
+    """(f) The stand-in bundle whose player's folder and midas.ini are read-only says so in its
+    log and plays. The run leaves GE_WINDOW out, which would skip the game's check, and stays
+    hidden; its midas.ini, written before the folder is locked, keeps the window off fullscreen."""
+    program = make_bundle(context.executable, context.folder)
+    home = context.folder/'home f'
+    root = home/PLAYER_FOLDER
+    root.mkdir(parents=True)
+    ini = root/'midas.ini'
+    ini.write_text(lp64_play_run.WINDOWED_INI, encoding='ascii')
+    ini.chmod(0o444)
+    root.chmod(0o555)
+    try:
+        run = context.run(program, home, without=('GE_WINDOW',))
+    finally:
+        # so that the next check can delete the case's folder
+        root.chmod(0o755)
+        ini.chmod(0o644)
+    return context.checked(run) + unwritable_problems(run.log, root)
+
+
 @dataclass(frozen=True)
 class Case:
     """A check: its NAME (a letter), what it shows, its function, and whether it runs, as far as
@@ -290,6 +372,8 @@ CASES = (
     Case('b', 'GE_DATA_ROOT not yet made', case_data_root, without_rom=True),
     Case('c', 'the bare executable', case_bare_executable, without_rom=True),
     Case('d', 'the first run\'s defaults', case_first_run_defaults, without_rom=True),
+    Case('e', 'the no-ROM message', case_no_rom_message, without_rom=True),
+    Case('f', 'an unwritable folder', case_unwritable_folder, without_rom=False),
 )
 
 
