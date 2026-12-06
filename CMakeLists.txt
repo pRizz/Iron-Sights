@@ -685,6 +685,16 @@ if(APPLE AND GE_VIDEO)
         message(FATAL_ERROR "SDL2_MACOS_ROOT (${SDL2_MACOS_ROOT}) has no lib/libSDL2.dylib: install SDL2 (brew install sdl2) or pass -DSDL2_MACOS_ROOT=<prefix>")
     endif()
 endif()
+# The save backup's file panels (port_macos_panel.c, MAC-003): AppKit's own,
+# sent their messages through libobjc, which the macOS video link already
+# names. Only that build has a window for a panel to open over, so no other
+# compiles the file. Under every warning, like port_macos.c.
+if(APPLE AND GE_VIDEO)
+    set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_macos_panel.c APPEND PROPERTY
+        COMPILE_OPTIONS -Wall -Wextra -Werror)
+else()
+    list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_macos_panel.c)
+endif()
 
 # Testing convenience: every solo mission, bonus stage and difficulty
 # (incl. 007 mode) selectable regardless of save state. Progression logic

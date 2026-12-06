@@ -1189,6 +1189,14 @@ pace_done:
         extern void portMacWindowExercise(void);
         portMacWindowExercise();
     }
+#if defined(GE_SAVE_TRANSFER)
+    { /* MAC-003 Task 7: a test run's save transfer (GE_SAVE_TRANSFER_PROBE,
+       * video.c), asked for here as a player's is: on the main thread,
+       * between frames */
+        extern void portMacSaveTransferProbe(void);
+        portMacSaveTransferProbe();
+    }
+#endif
 #endif
 #endif
 

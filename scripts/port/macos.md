@@ -309,6 +309,81 @@ software; give that run `--timeout-scale 4`.
   thread after a window change, and it must never wait for it: the game
   sets `SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH` (without it a quit right
   after a resize hung 10 times in 60).
+- **Save backups: the file panels.** Export and Import on the file-select
+  screen choose their file in macOS's own panels, `NSSavePanel` and
+  `NSOpenPanel` (`portMacChooseFile`, `port/src/port_macos_panel.c`),
+  called from C like the pointer's code, on the main thread, modal: the
+  game's loop waits in the panel as it does in a message box, and the
+  render thread, which never waits for the main thread, idles. The panel
+  lists `.json` files, starts in the last export's folder or the home,
+  suggests `iron-sights-saves-<time>.json`, adds `.json` to a bare name
+  and asks before replacing a file itself. The pointer is shown for it
+  and hidden again by the next poll. **The call that opens a panel is in
+  `port/fast3d/save_transfer.cpp`, strict tier, so it is on
+  `macos/strict` until that lands; `main` alone has the panel code and
+  the hook below, and its Export and Import still end in the message that
+  zenity or kdialog is missing.** No Objective-C compiler checks a
+  message sent from C, so every one the panel sends is a row of a table
+  with the types its call was written for, the game compares the table
+  with the running system before it makes a panel (`portMacPanelMissing`;
+  a mismatch is a message, not a crash), and `test_macos_host.sh` runs
+  the same comparison against AppKit without opening anything.
+
+  A panel is on the screen whatever hides the window
+  (`GE_WINDOW_HIDDEN` and `SDL_MAC_BACKGROUND_APP` do not hide it), so
+  **no tool's run opens one** and the check is visible and announced
+  first. `GE_SAVE_TRANSFER_PROBE=export` (or `=import`; macOS only, a
+  test run's hook beside `GE_WINDOW_EXERCISE` in `port/src/video.c`) asks
+  for the save transfer once at frame 300, as the screen's button does;
+  120 frames after the request returns it logs whether the window has
+  the keys again and what the pointer's hide count was set to. By hand,
+  from the branch's tree, in a work folder (the backup and the game's
+  data stay in it):
+
+  ```bash
+  work="$PWD/build/mac/platform/panel check"; mkdir -p "$work/home" "$work/root"
+  printf '[display]\nfullscreen=windowed\n' >"$work/root/midas.ini"   # leave out: the system's fullscreen
+  DYLD_INSERT_LIBRARIES=/Applications/Xcode.app/Contents/Developer/usr/lib/libMainThreadChecker.dylib \
+    HOME="$work/home" GE_DATA_ROOT="$work/root" GE_ICON_CACHE_DIR="$work/icons" GE_ROM="$ROM" \
+    GE_RENDERTHREAD=1 GE_FRAMES=900 SDL_AUDIODRIVER=dummy GE_SAVE_TRANSFER_PROBE=export \
+    build/mac/video/IronSights 2>&1 | tee "$work/run.log"
+  ```
+
+  The panel opens over the game about three seconds in. Move the mouse:
+  the pointer must be drawn, over the panel and over the game's picture
+  beside it, and the picture must stay. Escape closes the panel; Return
+  saves, and a box says the backup was exported. The pointer is then
+  hidden again over the game. The log must hold `ge: mac panel: export
+  panel opening`, `ge: mac panel: export panel closed: cancelled` (or `a
+  file chosen`), `ge: save transfer probe: 120 frames on: window
+  focused=1`, no `Main Thread Checker:` line, and end at its frame limit
+  with `ge: video: render thread stop: joined`. Repeat without the
+  `midas.ini` line for fullscreen, and with `=import`. A second export
+  to a name that exists must be asked about by the panel. Choosing a
+  file to import, confirming, and the restart that follows are checked
+  by a person: a script may not type a path into a panel.
+
+  To check an exported file, give it to the save transfer driver's
+  `validate` (`test_save_transfer.sh` builds the driver, which is the
+  game's own reader). The passes of 2026-12-05 did that and also checked
+  the file's format, version and each file's SHA-256 with a copy of the
+  checks `test_save_transfer.py` makes of an export; that test itself
+  makes its own exports and was not run on the file.
+
+  **What a visible pass leaves in the real home.** `HOME` moves the
+  game's own files into the work folder, but not what the system keeps
+  through its preferences, which do not read `HOME`. A pass that saves
+  through the panel adds the folder it saved in to the system's Recent
+  Places for save panels. The panel service, a separate system process,
+  keeps that list in its own preferences
+  (`com.apple.appkit.xpc.openAndSavePanelService`, key
+  `NSOSPRecentPlaces`), and no variable of the game's moves it. The
+  export pass of 2026-12-05 did so once, with its work folder, which has
+  since been deleted. A pass that cancels the panel saves nothing and
+  adds nothing. Those passes made no preferences domain of the game's:
+  `defaults domains` listed no `IronSights` afterwards. Read that list
+  before and after a pass (it only lists), and delete nothing in the
+  real home on the game's behalf.
 - **The GL context** is 4.1 core, asked for first. The log's `GL: 30
   functions not exported by this context` counts entry points glad's
   loader asks for and Apple's core profile lacks; the renderer calls none.
@@ -396,7 +471,9 @@ build/mac/late-loads` audits the stages (under two minutes).
   is the executable's folder (no player's folder yet, and no message
   that names one when the ROM is missing); the Enhanced font and HD
   texture downloads have no transport; the weapon icon worker is off;
-  Export and Import of saves fail with a message (no file picker). A
+  Export and Import of saves fail with a message (the file panels are
+  in `port_macos_panel.c`, and the call that opens them is on
+  `macos/strict`: "Save backups: the file panels" above). A
   `midas.ini` bind that names Alt or GUI the way another platform spells
   it is not read (SDL calls those keys Option and Command on a Mac).
 - A package, crash reporting, a signature: MAC-004 to MAC-006.

@@ -123,11 +123,63 @@ void portMacStayOutOfDock(void);
  * portMacPointerSetHidden hides or shows the pointer, touching the count
  * only on a change, so it can be called every poll. Returns 1 when it
  * changed something and 0 when the pointer already was so, or when the
- * window server refused. All four on the main thread. */
+ * window server refused. All four on the main thread.
+ *
+ * portMacPointerIsHidden says what the game last had the count hold: 1
+ * after a hide that took, 0 otherwise. It asks the window server nothing,
+ * so a test run can log it (MAC-003 Task 7). */
 int portMacPointerShouldHide(int mouseOn, int windowFocused, int captured, int fillsPointerScreen, int overWindow);
 int portMacWindowIsFullScreen(void *nsWindow);
 int portMacPointerOverWindow(void *nsWindow);
 int portMacPointerSetHidden(int hidden);
+int portMacPointerIsHidden(void);
+
+/* The save backup's file panels (MAC-003 Task 7, port/src/port_macos_panel.c):
+ * AppKit's own NSSavePanel and NSOpenPanel, sent their messages from C as
+ * the pointer's are. The panel belongs to the game, so it opens over the
+ * game's window, in the system's fullscreen too, and no helper process is
+ * handed a path.
+ *
+ * portMacChooseFile runs an NSSavePanel (exporting) or an NSOpenPanel,
+ * showing message, limited to .json files, starting in folder with name
+ * suggested (each left out when NULL or empty), and returns when the player
+ * has answered: the panel is modal, and the game's loop waits in it as it
+ * does in a message box. Returns 1 with the chosen file's path in out, 0
+ * when the player cancelled, and -1, opening nothing, when it is not called
+ * on the main thread or portMacPanelMissing finds a message missing, and -1
+ * when OK came without a file or the chosen path does not fit in size
+ * bytes; the log names which, and a caller's message for -1 must be true
+ * of all of them. out is written only for 1. The save panel adds .json to a name without it and asks before
+ * replacing a file itself. The pointer is shown for the panel
+ * (portMacPointerSetHidden) and the next poll hides it again; nsWindow, the
+ * game's NSWindow or NULL, takes the keys back afterwards if AppKit has not
+ * already given them to it. A panel is on the screen whatever hides the
+ * game's window, so no automated run may reach this.
+ *
+ * portMacPanelResult is its rule for the answer, with no AppKit in it:
+ * response is what runModal returned (1 is OK) and maybePath the chosen
+ * file's path. portMacPanelResultText gives the log's words for that
+ * rule's result and the same maybePath: -1 has two causes, an OK that came
+ * without a file and a path too long for the buffer, and each is named.
+ *
+ * portMacPanelMissing counts the messages portMacChooseFile sends that this
+ * process cannot answer as the C code calls them: the class is not loaded,
+ * it has no such method, or the method's argument and return types are not
+ * the ones the call was written for. No compiler checks a message sent
+ * through objc_msgSend, and a wrong one ends the game; this does at run
+ * time what an Objective-C compiler would have. 0 when every one is there;
+ * otherwise *className and *selector (each may be NULL) name the first. It
+ * sends no message itself.
+ *
+ * portMacSaveTransferProbeKind reads GE_SAVE_TRANSFER_PROBE's value for the
+ * test run's hook in video.c: 1 for "export", 0 for "import", -1 for
+ * anything else and for NULL. */
+int portMacChooseFile(int exporting, const char *message, const char *folder, const char *name, void *nsWindow,
+                      char *out, size_t size);
+int portMacPanelResult(long response, const char *maybePath, char *out, size_t size);
+const char *portMacPanelResultText(int result, const char *maybePath);
+int portMacPanelMissing(const char **className, const char **selector);
+int portMacSaveTransferProbeKind(const char *maybeValue);
 #endif
 
 #ifdef __cplusplus
