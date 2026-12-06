@@ -6,16 +6,20 @@ and its play sets, runs them under the sanitizers, and its simulation is
 identical to the aarch64 Linux build's in all 38 comparison cases. It has
 no window, picture, sound or input, and nothing on macOS is shipped.
 MAC-002 ([its plan](../scripts/port/macos_mac_002.md), planned 2026-11-27, its
-five recommendations accepted by the owner on 2026-11-28) is ready for the
-laptop (2026-11-28; "MAC-002 as built" below has each task): the game
+five recommendations accepted by the owner on 2026-11-28) was carried out
+by 2026-11-28 ("MAC-002 as built" below has each task): the game
 runs in a window on macOS with picture, sound and input, and its pictures,
 simulation and sound match the aarch64 Linux build's. Its strict-tier half
-is on the branch `macos/strict`, not on `main`, which alone neither builds
-nor starts a macOS video game. The owner played it on 2026-12-05 ("the
+was made on the branch `macos/strict`; the owner's laptop regenerated the
+gallery there on 2026-12-05 (no image cell changed), ran the smoke
+benchmark for the one change every build compiles (nothing beyond the
+runs' range) and fast-forwarded `main` to the branch (Task 13's paragraph,
+"The laptop's session"). The owner played it on 2026-12-05 ("the
 game works very well") and found one fault, the system's arrow drawn over
 the game, fixed the same day ("After the owner's session" below), and
-decided that the render thread stays on for macOS; the laptop's landing
-is still to come. MAC-003
+decided that the render thread stays on for macOS. Still to come: a Mac
+session rebuilds `main`'s video tree, reruns the task check there and
+marks the milestone Done. MAC-003
 to MAC-006 are not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
@@ -911,7 +915,8 @@ that branch's tip; its files outside the strict tier are then committed on
 `main`, `main` is merged into the branch, and its strict-tier files are
 committed on the branch, which is pushed and never rebased. A paragraph
 names both halves; the branch's own record of its commits is a paragraph
-that exists only on the branch until the owner's laptop lands it. What ran
+that existed only on the branch until the owner's laptop landed it
+(2026-12-05). What ran
 is on the owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang 21.0.0,
 Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
 
@@ -1673,6 +1678,95 @@ Homebrew SDL2 2.32.10) and in the containers of `scripts/port/lp64_env.py`.
   "Ready for the laptop". The run output under `build/mac/` and the
   scratch working trees were deleted; the branch's build trees are kept
   for the owner's session.
+  *The laptop's session (2026-12-05), the hand-over's list,* at the
+  branch's tip 63664e2, which held `main` as it then was (e02893d). It
+  ran on the owner's Windows laptop (Intel Core i7-10870H,
+  NVIDIA GeForce RTX 3070 Laptop GPU) in a linked worktree, the 32-bit
+  Windows program built into the worktree's own `build_win` by
+  `worktree_build.py`.
+  *The gallery:* `hand_gallery.py generate --executable
+  build_win/IronSights.exe` regenerated the 38 icons and captured the 108
+  cases in two independent passes, all verified, and printed `Changed
+  image cells: 0`. Only the manifest's two fingerprints and the page's
+  copy of them changed, so there was no image to review, and `verify`
+  passes. `main`'s own gallery was pending at e02893d for deferred inputs
+  (commits made from the Mac since the laptop's regeneration at 8402d50),
+  and this run clears that too. The gallery's captures and icons are
+  written through the screenshot path decision 4 changed (`ge_shot_force`
+  and `ge_weapon_icon_capture` in `gfx_sdl_maybe_screenshot`), so the
+  unchanged pixels are also that change's check on Windows at the
+  gallery's sizes.
+  *The smoke benchmark for the screenshot's rows* (`stock.py --ref
+  origin/main --name before`, then `bench.py run --smoke`: a shown
+  1,920x1,080 window, three repeats, medians; "before" is `main` at
+  e02893d, "after" the branch at 63664e2, both trees with the same CMake
+  options; processor use across the machine 25% median, 30% highest):
+
+  | Preset | Scenario | Average fps, before | after | Render ms, before | after | Draws, both |
+  |---|---|---:|---:|---:|---:|---:|
+  | default | cradle-fight | 560 | 560 (+0%) | 1.05 | 1.06 (+1%) | 245 |
+  | default | dam-walk | 890 | 895 (+1%) | 0.55 | 0.55 (-0%) | 122 |
+  | default | temple-4p | 659 | 657 (-0%) | 0.91 | 0.90 (-1%) | 187 |
+  | matched | cradle-fight | 880 | 887 (+1%) | 0.90 | 0.91 (+1%) | 245 |
+  | matched | dam-walk | 1298 | 1344 (+4%) | 0.51 | 0.49 (-4%) | 122 |
+  | matched | temple-4p | 956 | 973 (+2%) | 0.92 | 0.92 (-0%) | 187 |
+
+  No frame rate, frame time, Render ms or Game ms moved by more than its
+  runs' own range (1 to 11% of the average frame rate). The one figure
+  outside its range is Cradle's load under the default preset, 110 to
+  104 ms, which is one frame's length a run and code the change does not
+  touch.
+  *The profile* (Cradle, default preset, one run of each with
+  `GE_PROFILE`, 1,000 samples a second, read with `bench_profile.py`):
+  493 and 484 pictures a second, 2% apart and inside the smoke runs' 3%
+  range for that scenario; the render thread 1.98 and 2.05 ms of
+  processor a frame, the difference in the system's and the driver's
+  modules (`[ntdll.dll]` itself 0.884 and 0.946 ms);
+  `gfx_sdl_swap_buffers_begin`, which now holds the screenshot's early
+  return, 0.000 and 0.001 ms a frame inclusive, and
+  `gfx_sdl_maybe_screenshot` drew no sample before. The change has no
+  cost to fix or to state.
+  *The browser build,* which compiles the same change (`web_build.py
+  video` and the site at each commit, each served on its own port;
+  `bench_web.py plan` and `bench-audit.mjs` in headless Chrome with
+  ANGLE's Direct3D 11, a 1,280x960 canvas; the same three scenarios
+  under both presets, one run a pass, the passes played after, before,
+  before, after because the first session played reads high). Render ms a
+  frame, each build's two passes:
+
+  | Preset | Scenario | Before | After | Draws, both |
+  |---|---|---:|---:|---:|
+  | default | cradle-fight | 2.62, 2.68 | 2.70, 2.61 | 208 |
+  | default | dam-walk | 1.48, 1.54 | 1.51, 1.55 | 94 |
+  | default | temple-4p | 2.76, 2.77 | 2.84, 2.77 | 165 |
+  | matched | cradle-fight | 2.04, 2.04 | 2.05, 2.02 | 208 |
+  | matched | dam-walk | 1.19, 1.20 | 1.20, 1.20 | 94 |
+  | matched | temple-4p | 2.11, 2.09 | 2.17, 2.10 | 165 |
+
+  The first session played, "after", read up to 3% above the "before"
+  pass that followed it; the second passes, played back to back, agree
+  within 1% in five rows, and in the sixth (Cradle, default) "after" is
+  3% lower. Game ms agrees within 0.03 ms in every row. No difference
+  beyond the passes' own spread.
+  *The 64-bit checks at the tip,* in the `goldeneye` container (x86_64,
+  GCC 13): `lp64_diagnostics.py gate` over `build/lp64/gate`,
+  `gate-video` and `gate-mingw`, 391, 434 and 432 files compiled, 0
+  failed; `narrowing --check`, `OK: 0 narrowings in 0 files, all
+  allowed`; `unprototyped --check`, `OK: 3 unprototyped calls in 3 files,
+  all allowed`; `lp64_pointer_types.py check`, `OK: 121 pointer-only
+  types`. On the host: `lp64_casts.py check`, `OK: 24 truncating casts in
+  11 files, all allowed`; `lp64_overlays.py check --no-defects`, `OK:
+  1661 sites, all reviewed`.
+  The late-load audit was not run: no build but macOS gains an asset, a
+  texture, a shader, a file read or a GL object from the branch. Run
+  folders, the "before" tree and the gallery's capture folder were
+  deleted afterwards. *Then* the gallery and this record were committed
+  on the branch. `main` had moved meanwhile by one documentation commit
+  from the Mac (0ca019e, MAC-003's plan, no rendering input), which was
+  merged into the branch; `main` was then fast-forwarded to the branch
+  and pushed. What is
+  left of MAC-002 is the Mac's: rebuild `main`'s video tree, rerun the
+  task check there, and mark the row Done.
 
 - **After the owner's session (2026-12-05): the system pointer.** The
   owner played `build/mac/video/IronSights` from the branch's working
@@ -1800,13 +1894,14 @@ word for word; AGENTS.md keeps the plan's bullet and points there
 (FORK-012).
 
 **MAC-002's strict-tier half, on `macos/strict`.** This paragraph is the
-branch's own record and exists only on it until the owner's laptop
-regenerates the gallery and lands the branch; "MAC-002 as built" above
+branch's own record and existed only on it until the owner's laptop
+regenerated the gallery and landed the branch on 2026-12-05 (Task 13's
+paragraph above, "The laptop's session"); "MAC-002 as built" above
 has each task's whole account and what ran. One line a commit: the file,
 the change, and whether any build but macOS compiles it. The Mac's hook
-passes these commits because `midas.galleryDefer` is set and the branch is
-not `main`; `review/hand-gallery` is stale on the branch and is not
-touched on the Mac.
+passed these commits because `midas.galleryDefer` is set and the branch is
+not `main`; `review/hand-gallery` was stale on the branch until the
+laptop's commit and is never touched on the Mac.
 
 - *Task 1, "Give libc++'s file time to to_string as a long long".*
   `port/fast3d/hd_textures.cpp:252`: `static_cast<long long>` on the file
@@ -1858,7 +1953,9 @@ touched on the Mac.
   inlines it); no other function changed size. The code that changed runs
   when a screenshot is taken; the per-frame part is the same early return,
   now inline. The landing rule asks the laptop session for a
-  before-and-after smoke benchmark of this one change.
+  before-and-after smoke benchmark of this one change; it ran on
+  2026-12-05 and shows nothing beyond the runs' own range (Task 13's
+  paragraph, "The laptop's session", has the figures).
 
 - *Task 7, "Use the system's fullscreen on macOS".*
   `port/fast3d/gfx_sdl2.cpp`, each edit inside `#ifdef __APPLE__` with the

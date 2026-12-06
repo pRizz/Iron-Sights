@@ -10,7 +10,11 @@ the tasks are written for them. **Carried out on 2026-11-28:** Tasks 1 to
 ran for each, and the branch is ready for the laptop. Task 13's Steps 2
 and 3, the owner's session and the render thread's question, were done on
 2026-12-05 (the thread stays on); the session's list and the hand-over
-are under Task 13.
+are under Task 13. **Landed on 2026-12-05:** the owner's laptop
+regenerated the gallery on the branch, ran the smoke benchmark and
+fast-forwarded `main` (Task 13, "As carried out on the laptop"). A Mac
+session's rerun of the task check on `main` is what remains before the
+row says Done.
 
 **Goal:** The 64-bit game runs in a window on Apple Silicon macOS, drawn by
 the Mac's GPU through Apple's OpenGL 4.1, with sound, keyboard, mouse and
@@ -1190,6 +1194,15 @@ passed each strict commit with `midas.galleryDefer`, and
 Also on the branch and not strict tier: `.github/workflows/windows-release.yml`
 (the macOS job builds and gates the video tree, Task 12), there because
 that build needs the files above.
+
+*As carried out on the laptop (2026-12-05):* items 1 to 4, at the branch's
+tip 63664e2, which held `main` as it then was (e02893d); one later
+documentation commit of `main` (0ca019e) was merged before the landing.
+The gallery regenerated with no image cell changed; the smoke benchmark,
+one profiled run of each build and the browser build's Render ms show
+nothing beyond the runs' own range; `main` was fast-forwarded to the branch and pushed. FORK-093, Task
+13, "The laptop's session", has what ran and its figures. Item 5, the
+Mac's check on `main`, is open.
 
 ---
 

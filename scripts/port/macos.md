@@ -13,12 +13,14 @@ That is enough to boot, to run the 20 missions and the play sets, to run
 under the sanitizers, and to compare its simulation with the Linux
 builds'.
 
-**What exists on the branch `macos/strict` (MAC-002): the game in a
+**What MAC-002 added: the game in a
 window,** with picture, sound, keyboard, mouse and gamepad through SDL2
 and Apple's OpenGL 4.1. Its files under `port/fast3d/` reach `main` only
 through the owner's Windows laptop, which regenerates the hand gallery;
+the laptop landed them on 2026-12-05, and a Mac has not yet rebuilt and
+checked `main` itself since.
 ["The game in a window"](#the-game-in-a-window) below is how it is built
-and checked until then. Packaging, crash reporting and signing are
+and checked. Packaging, crash reporting and signing are
 MAC-004 to MAC-006. Nothing on macOS is shipped.
 
 ## Where it has run
@@ -156,11 +158,13 @@ build never fuses, so every host now agrees on all of them.
 ## The game in a window
 
 MAC-002 adds the window, picture, sound and input: SDL2 and Apple's OpenGL
-4.1 core profile, the renderer the other builds use. **Its strict-tier
-half is on the branch `macos/strict` until the owner's Windows laptop
-regenerates the hand gallery and lands it.** On `main` alone the macOS
-video tree does not build (one file under `port/fast3d/` fails), so build
-and check the window in the branch's working tree:
+4.1 core profile, the renderer the other builds use. **Strict-tier macOS
+work is made on the branch `macos/strict` and reaches `main` when the
+owner's Windows laptop regenerates the hand gallery and lands it.**
+MAC-002's half landed on 2026-12-05, so `main` holds what the branch held
+then (the Mac's own rebuild and check of `main` is still to come); work
+made on the branch since is only there. Build and check the window in the
+branch's working tree:
 
 ```bash
 git worktree add ../Iron-Sights-macos-strict macos/strict   # once
@@ -385,9 +389,9 @@ build/mac/late-loads` audits the stages (under two minutes).
 
 ## What it lacks so far
 
-- On `main`: a window, picture, sound and input, until the laptop lands
-  `macos/strict` (MAC-002). A headless build compiles nothing under
-  `port/fast3d/`.
+- On `main`: strict-tier macOS work made on `macos/strict` after the
+  laptop's last landing (2026-12-05, MAC-002's window, picture, sound and
+  input). A headless build compiles nothing under `port/fast3d/`.
 - The platform features of the Linux packages: MAC-003. The game's root
   is the executable's folder (no player's folder yet, and no message
   that names one when the ROM is missing); the Enhanced font and HD
