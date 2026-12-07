@@ -53,6 +53,11 @@ size_t portMacBundleResources(const char *exePath, char *out, size_t size)
     return length;
 }
 
+int portMacRootRefused(int bundled, int rootGiven, int named, int made)
+{
+    return bundled && !rootGiven && !(named && made);
+}
+
 size_t portMacPlayerFolder(const char *home, char *out, size_t size)
 {
     char support[PATH_MAX];

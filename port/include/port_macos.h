@@ -54,6 +54,14 @@ size_t portMacBundleResources(const char *exePath, char *out, size_t size);
 size_t portMacPlayerFolder(const char *home, char *out, size_t size);
 int portMacMakeFolders(const char *path);
 
+/* Whether a game stops instead of playing with the root it found (MAC-004
+ * Task 3): 1 for a bundled game (bundled) given no absolute GE_DATA_ROOT
+ * (rootGiven 0) whose player's folder could not be named (named 0) or made
+ * (made 0), which would otherwise keep its settings and saves inside its
+ * signed bundle; 0, to play, for every other game, a bare executable and a
+ * given root among them. */
+int portMacRootRefused(int bundled, int rootGiven, int named, int made);
+
 /* The first run's defaults (MAC-003 Task 2): copies the package's files from
  * resources into root, both ending in '/', by scripts/port/linux/AppRun's
  * rule: gamecontrollerdb.txt and gamecontrollerdefault.txt only when missing

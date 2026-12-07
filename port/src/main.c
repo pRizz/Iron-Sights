@@ -748,15 +748,16 @@ static size_t portMacBundledRoot(const char *resources, char *path, size_t size,
 }
 
 /* MAC-003: makes the root when it is missing, as the AppImage's launcher does
- * on Linux; a bundle has no launcher. */
-static void portMacMakeRoot(const char *root)
+ * on Linux; a bundle has no launcher. Returns 0 when the root is a folder,
+ * else the errno of the folder that could not be made. */
+static int portMacMakeRoot(const char *root)
 {
     struct stat info;
     int result;
 
     if (stat(root, &info) == 0 && S_ISDIR(info.st_mode))
     {
-        return;
+        return 0;
     }
     result = portMacMakeFolders(root);
     if (result == 0)
@@ -767,6 +768,23 @@ static void portMacMakeRoot(const char *root)
     {
         portConLogf("ge: root: could not make %s: %s\n", root, strerror(result));
     }
+    return result;
+}
+
+/* MAC-004 Task 3: a bundled game that cannot keep its settings and saves in
+ * FOLDER, for CAUSE, says so in a box with one button and exits, status 4,
+ * having written nothing: its bundle is signed, and its folder in /Volumes or
+ * a translocated copy is read-only. The box comes before any window, so it is
+ * never behind a fullscreen game. */
+static void portMacStopWithoutRoot(const char *folder, const char *cause)
+{
+    extern int portShowErrorBoxChoice(const char *title, const char *text, const char *choice);
+    char text[1400];
+
+    portConLogf("ge: root: not playing from inside the application\n");
+    snprintf(text, sizeof(text), "Iron Sights cannot keep its settings and saves in %s: %s.", folder, cause);
+    portShowErrorBoxChoice("Iron Sights", text, NULL);
+    exit(4);
 }
 
 /* MAC-003: copies the bundle's default files into the root before anything
@@ -801,6 +819,8 @@ static void portInitRootDir(const char *argv0)
     size_t bundled;
     char resources[1024]; /* MAC-003: the bundle's resources, or "" */
     const char *maybe_unnamed = NULL; /* MAC-003: why a bundled game has no player's folder */
+    int root_given = 0; /* MAC-004: an absolute GE_DATA_ROOT */
+    int make_error = -1; /* MAC-004: portMacMakeRoot's result; -1 when not tried */
 #endif
 #ifdef _WIN32
     /* authoritative on Windows regardless of how we were launched */
@@ -829,6 +849,7 @@ static void portInitRootDir(const char *argv0)
         n = snprintf(sPortRootDir, sizeof(sPortRootDir), "%s/IronSights", maybe_data_root);
 #if defined(__APPLE__)
         make_root = 1;
+        root_given = 1;
 #endif
     } else {
 #if defined(__APPLE__)
@@ -865,15 +886,16 @@ static void portInitRootDir(const char *argv0)
     sPortRootDir[last + 1] = '\0';
 #if defined(__APPLE__)
     if (make_root) {
-        portMacMakeRoot(sPortRootDir);
+        make_error = portMacMakeRoot(sPortRootDir);
     }
-#endif
-
-#if defined(__APPLE__)
     if (maybe_unnamed != NULL) {
-        /* plays on from inside the bundle, but a report shows why */
-        portConLogf("ge: root: could not name the player's folder (%s); using %s\n", maybe_unnamed,
-                    sPortRootDir[0] != '\0' ? sPortRootDir : "(cwd)");
+        portConLogf("ge: root: could not name the player's folder (%s)\n", maybe_unnamed);
+    }
+    if (portMacRootRefused(resources[0] != '\0', root_given, maybe_unnamed == NULL, make_error == 0)) {
+        portMacStopWithoutRoot(maybe_unnamed != NULL ? "your Library/Application Support folder" : sPortRootDir,
+                               maybe_unnamed != NULL ? maybe_unnamed
+                               : make_error > 0      ? strerror(make_error)
+                                                     : "the game could not find its own path");
     }
 #endif
     /* always-on: log where eeprom.bin/midas.ini actually live this run */

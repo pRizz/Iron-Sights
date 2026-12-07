@@ -3335,6 +3335,37 @@ images, 1024 px at the largest, the eight PNG ones identical to the
 generator's pixels and the two packed ones differing only where partly
 transparent. The Dock and Finder are the owner's (Task 8).
 
+**MAC-004 Task 3 (2026-12-07): a bundled game never plays from inside its
+bundle.** A bundled game given no absolute `GE_DATA_ROOT` whose player's
+folder cannot be named (no home, or a path that does not fit) or made now
+stops before it writes anything: `portInitRootDir` (`port/src/main.c`)
+logs today's `ge: root: could not make <path>: <reason>` or `ge: root:
+could not name the player's folder (<cause>)` (no longer `; using
+<folder>`), then `ge: root: not playing from inside the application`,
+shows one box, "Iron Sights cannot keep its settings and saves in
+<folder>: <cause>." with one button, Quit (Return's default), and exits
+with status 4. Until now it played from the bundle's `Contents/MacOS/` and
+left `midas.ini`, a save and the shader list there, breaking the bundle's
+seal, or, with a folder it could not make, wrote nowhere; and its no-ROM
+box asked for a ROM in a folder that could not exist (MAC-003's open item,
+closed). The decision is `portMacRootRefused` in `port_macos_data.c`; the
+box is `portShowErrorBoxChoice` with no choice, which now shows Quit alone
+(`video.c`, macOS only). `GE_NOMSGBOX` and `GE_FRAMES` skip the box. A bare
+executable, and any run with `GE_DATA_ROOT`, are as before. The platform
+check's cases (l) and (m) now run with the ROM when the check has it, so
+that a game that played on is seen, and require status 4, the new line,
+no root, nothing added to the bundle and nothing made in `HOME`. Checks:
+`test_macos_host.sh` (two new tests: every combination of bundled, root
+given, named and made) passes; cases (l) and (m) against the release tree
+built before the change fail, the old game exiting 0 and adding six files
+under `Contents/MacOS/` (`midas.ini`, `Data/Saves/eeprom.bin`,
+`Data/shaders.txt` and their folders); after it, `macos_platform: OK (14
+checks)` on `build/mac/video` with the ROM and `OK (7 checks)` with
+`--no-rom`; `test_macos_platform_settings_cases.py` (25 tests); and the
+task check in Task 1's paragraph. Not seen yet: the box itself, which
+waits for a click no automated run may give; it is on the owner's list
+(the plan's Task 8, item 8).
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

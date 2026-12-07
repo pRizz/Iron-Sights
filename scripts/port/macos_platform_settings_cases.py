@@ -1,6 +1,7 @@
 """The macOS platform check's settings case (MAC-003 Task 10): a midas.ini written on Windows,
 carried to a Mac, is read there; and the two cases of a bundled game whose player's folder cannot
-be used (the final review's fixes): one it cannot make, one it cannot name. Kept apart from
+be used (the final review's fixes): one it cannot make, one it cannot name. Since MAC-004 Task 3
+the game stops in both, status 4, instead of playing from inside its bundle. Kept apart from
 macos_platform_cases.py, which would otherwise pass its length; macos_platform.CASES registers them.
 
 The file has Windows' line ends, a key bind of two keys named as SDL names them on Windows (`Left
@@ -11,7 +12,6 @@ video: config:` line. video.c reads the file before SDL's video starts, when the
 `Left Alt` and `Left GUI` but not `Left Option`, `Left Command` or `Left Windows`: before MAC-003
 Task 10 the game did not read the last three.
 """
-from dataclasses import replace
 from pathlib import Path
 import re
 import sys
@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_play_run  # noqa: E402  (beside this file)
-from macos_platform_cases import PLAYER_FOLDER, made_paths, make_bundle, root_of  # noqa: E402
+from macos_platform_cases import PLAYER_FOLDER, made_paths, make_bundle, root_of, watch_problems  # noqa: E402
 
 if TYPE_CHECKING:
     from macos_platform import Context
@@ -87,12 +87,28 @@ def case_other_platform_ini(context: 'Context') -> list[str]:
 CASE = ('k', 'a midas.ini from Windows', case_other_platform_ini, False)
 
 
-# The ends of the line main.c logs when a bundled game has no player's folder it can name.
+# The start of the line main.c logs when a bundled game has no player's folder it can name.
 UNNAMED_START = "ge: root: could not name the player's folder ("
+# How a bundled game that cannot use its player's folder stops (MAC-004 Task 3, main.c).
+REFUSED_STATUS = 4
+REFUSED_LINE = 'ge: root: not playing from inside the application'
 # A HOME whose player's folder does not fit main.c's 1024-byte root: never made, so its parts
 # need not be names the file system would take.
 LONG_HOME_PARTS = 6
 LONG_HOME_PART = 'x' * 200
+
+
+def refused_problems(status: int | None, log: str) -> list[str]:
+    """What is wrong with a run that should have stopped because its player's folder could not be
+    used: it must exit with REFUSED_STATUS, log REFUSED_LINE and name no root, having used none."""
+    if status is None:
+        problems = ['timed out']
+    else:
+        problems = [] if status == REFUSED_STATUS else [f'exit status {status}, expected {REFUSED_STATUS}']
+    if REFUSED_LINE not in log.splitlines():
+        problems.append(f'no line: {REFUSED_LINE}')
+    root = root_of(log)
+    return problems + ([] if root is None else [f'the game used {root} as its root'])
 
 
 def unmade_problems(log: str, root: Path) -> list[str]:
@@ -104,47 +120,58 @@ def unmade_problems(log: str, root: Path) -> list[str]:
     return problems + [f'the game says it made {path}' for path in made_paths(log)]
 
 
-def unnamed_problems(log: str, used: Path) -> list[str]:
-    """What is wrong with a run's LOG when the game could not name its player's folder and should
-    play on from USED, the executable's folder in the bundle: one line must give the cause and
-    name USED, and the root must be USED."""
-    expected = f'{used}/'
-    lines = [line for line in log.splitlines() if line.startswith(UNNAMED_START)]
-    problems = [] if any(line.endswith(f'); using {expected}') for line in lines) else [
-        f'no line: {UNNAMED_START}...); using {expected}']
-    root = root_of(log)
-    return problems + ([] if root == expected else [f'root {root!r}, expected {expected!r}'])
+def unnamed_problems(log: str) -> list[str]:
+    """What is wrong with a run's LOG when the game could not name its player's folder: one line
+    must give the cause."""
+    if any(line.startswith(UNNAMED_START) and line.endswith(')') for line in log.splitlines()):
+        return []
+    return [f'no line: {UNNAMED_START}...)']
+
+
+def bundle_files(program: Path) -> list[str]:
+    """Every path in the bundle around PROGRAM (<x>.app/Contents/MacOS/<name>), relative to it."""
+    bundle = program.parents[2]
+    return sorted(str(path.relative_to(bundle)) for path in bundle.rglob('*'))
+
+
+def refused_run_problems(context: 'Context', program: Path, home: Path) -> tuple[list[str], str]:
+    """Runs PROGRAM with HOME, with the ROM when the check has it, so that a game that played on
+    would be seen; returns the run's problems as a refused run, the bundle left as it was, and its
+    log."""
+    before = bundle_files(program)
+    run = context.run(program, home)
+    problems = refused_problems(run.status, run.log)
+    problems += watch_problems(run.types, run.maybe_watch_error, context.video, False)
+    after = bundle_files(program)
+    problems += [f'the game added {path} to the bundle' for path in after if path not in before]
+    return problems, run.log
 
 
 def case_unmade_folder(context: 'Context') -> list[str]:
     """(l) The stand-in bundle whose HOME holds a file named Library: the game cannot make its
-    player's folder, says so naming it, and stops at the no-ROM exit, even when the check has the
-    ROM, having made no folder in HOME or beside the executable."""
-    no_rom = replace(context, maybe_rom=None)
-    program = make_bundle(no_rom.executable, no_rom.folder)
-    home = no_rom.folder/'home l é'
+    player's folder, says so naming it, and stops with status 4, even with the ROM, having made
+    no folder in HOME or in the bundle."""
+    program = make_bundle(context.executable, context.folder)
+    home = context.folder/'home l é'
     home.mkdir()
     library = home/'Library'
     library.write_text('a file, not a folder\n', encoding='ascii')
-    run = no_rom.run(program, home)
-    problems = no_rom.checked(run) + unmade_problems(run.log, home/PLAYER_FOLDER)
+    problems, log = refused_run_problems(context, program, home)
+    problems += unmade_problems(log, home/PLAYER_FOLDER)
     if sorted(path.name for path in home.iterdir()) != ['Library'] or not library.is_file():
         problems.append('HOME holds more than the Library file, or Library is no longer a file')
-    if sorted(path.name for path in program.parent.iterdir()) != [program.name]:
-        problems.append(f'the game made something beside the executable in {program.parent}')
     return problems
 
 
 def case_unnamed_folder(context: 'Context') -> list[str]:
     """(m) The stand-in bundle whose HOME is too long for the player's folder to fit: the game
-    says it cannot name that folder, why, and the folder it uses instead, the executable's in the
-    bundle, and plays on from there to the no-ROM exit, even when the check has the ROM."""
-    no_rom = replace(context, maybe_rom=None)
-    program = make_bundle(no_rom.executable, no_rom.folder)
-    home = no_rom.folder/'home m'
+    says it cannot name that folder and why, and stops with status 4, even with the ROM, having
+    made nothing in HOME or in the bundle."""
+    program = make_bundle(context.executable, context.folder)
+    home = context.folder/'home m'
     long_home = home.joinpath(*[LONG_HOME_PART] * LONG_HOME_PARTS)
-    run = no_rom.run(program, long_home)
-    problems = no_rom.checked(run) + unnamed_problems(run.log, program.parent)
+    problems, log = refused_run_problems(context, program, long_home)
+    problems += unnamed_problems(log)
     if home.exists():
         problems.append(f'the game made {home}')
     return problems

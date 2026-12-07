@@ -3,7 +3,8 @@
  * (MAC-002 Task 2), and when the system pointer is hidden (MAC-002, the
  * owner's session); and from port/src/port_macos_data.c the bundle's
  * resources, the player's folder and the folders made for it (MAC-003 Task
- * 1); the default files copied into it (MAC-003 Task 2) are tested by
+ * 1) and when a bundled game stops without it (MAC-004 Task 3); the default
+ * files copied into it (MAC-003 Task 2) are tested by
  * test_macos_defaults.c. No game header: the functions use only the system's. Each test prints its name
  * and aborts on a failed check. Run with one argument, a path, it checks
  * only that the executable's path is that file's real path: the harness
@@ -400,6 +401,34 @@ static void noFolderUnderARegularFile(const char *work)
     CHECK(portMacMakeFolders(file) == ENOTDIR);
 }
 
+static void aBundledGameStopsWithoutItsFolder(void)
+{
+    puts("a bundled game stops without its folder");
+    /* Act and assert: bundled, no root given, named and made or not */
+    CHECK(portMacRootRefused(1, 0, 0, 0) == 1);
+    CHECK(portMacRootRefused(1, 0, 0, 1) == 1);
+    CHECK(portMacRootRefused(1, 0, 1, 0) == 1);
+    CHECK(portMacRootRefused(1, 0, 1, 1) == 0);
+}
+
+static void aGivenRootOrABareExecutableAlwaysPlays(void)
+{
+    int named;
+    int made;
+
+    puts("a given root or a bare executable always plays");
+    /* Act and assert */
+    for (named = 0; named <= 1; named++)
+    {
+        for (made = 0; made <= 1; made++)
+        {
+            CHECK(portMacRootRefused(1, 1, named, made) == 0);
+            CHECK(portMacRootRefused(0, 0, named, made) == 0);
+            CHECK(portMacRootRefused(0, 1, named, made) == 0);
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2)
@@ -436,5 +465,7 @@ int main(int argc, char **argv)
     resourcesTooLongForTheBufferAreLeftOut();
     thePlayersFolderIsUnderTheHome();
     noPlayersFolderForARelativeHome();
+    aBundledGameStopsWithoutItsFolder();
+    aGivenRootOrABareExecutableAlwaysPlays();
     return 0;
 }

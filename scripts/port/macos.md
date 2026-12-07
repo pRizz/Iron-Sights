@@ -120,7 +120,6 @@ the library's own hash, the compiler, Xcode, the SDK and the target).
 Its game links SDL2 by the absolute path of `build/mac/deps/sdl/lib`, so
 it runs where it is built; the packager rewrites that for the bundle.
 
-
 ### The play sets
 
 ```bash
@@ -560,11 +559,17 @@ landing is on the branch alone: build the branch's tree to check it.
    executable's folder, as on the other platforms.
 
 A folder made logs `ge: root: made <path>` before the `ge: root:` line;
-one that cannot be made logs `ge: root: could not make <path>: <reason>`
-and the game goes on. A bundled game whose player's folder cannot be
-named (no home, or a path that does not fit) plays from the bundle's
-`Contents/MacOS/` and logs `ge: root: could not name the player's folder
-(<cause>); using <folder>`; it shows no box.
+one that cannot be made logs `ge: root: could not make <path>: <reason>`.
+A `GE_DATA_ROOT` that cannot be made, and a bare executable, go on. A
+bundled game whose player's folder cannot be made, or cannot be named
+(no home, or a path that does not fit; it logs `ge: root: could not name
+the player's folder (<cause>)`), stops before it writes anything (MAC-004
+Task 3): it logs `ge: root: not playing from inside the application`,
+shows one box, "Iron Sights cannot keep its settings and saves in
+<folder>: <cause>." with a Quit button, before any window, and exits with
+status 4. Until MAC-004 it played from the bundle's `Contents/MacOS/` and
+broke its seal. `GE_NOMSGBOX` and `GE_FRAMES` skip the box, as for the
+others.
 
 **The defaults.** A bundled game whose root is the player's folder or a
 `GE_DATA_ROOT` copies the package's defaults from `Contents/Resources/`
@@ -642,8 +647,8 @@ for headless and not watched.
 | (i) | icons prepared in the background, no run listed as Foreground | ROM, video | branch |
 | (j) | the worker ends within a second of its game's `SIGKILL` | ROM, video | branch |
 | (k) | a `midas.ini` written on Windows: CRLF, other platforms' key names, a `C:\` ROM path | ROM, video | `main` |
-| (l) | a `HOME` whose `Library` is a file: `could not make`, status 3, nothing made | always without the ROM | `main` |
-| (m) | a `HOME` too long for the player's folder: `could not name`, root in the bundle, status 3 | always without the ROM | `main` |
+| (l) | a `HOME` whose `Library` is a file: `could not make`, status 4, nothing made in `HOME` or the bundle | | `main` |
+| (m) | a `HOME` too long for the player's folder: `could not name`, status 4, nothing made in `HOME` or the bundle | | `main` |
 | (n) | a game started as the icon worker opens SDL's dummy sound driver, though the environment names the one that writes a file | ROM, video | `main` |
 
 A blank "Needs" runs with or without the ROM (the folder-making half

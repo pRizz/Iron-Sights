@@ -2759,21 +2759,28 @@ void portShowErrorBox(const char *title, const char *text)
 }
 #if defined(__APPLE__)
 
-/* MAC-003: portShowErrorBox with a second button, CHOICE, beside Quit.
- * Returns 1 when the player pressed CHOICE; 0 for Quit, a closed box, a box
- * SDL could not show, and at once where portShowErrorBox returns at once. */
+/* MAC-003: portShowErrorBox with a second button, CHOICE, beside Quit; a
+ * NULL CHOICE (MAC-004) shows Quit alone, Return's default. Returns 1 when the
+ * player pressed CHOICE; 0 for Quit, a closed box, a box SDL could not show,
+ * and at once where portShowErrorBox returns at once. */
 int portShowErrorBoxChoice(const char *title, const char *text, const char *choice)
 {
     /* NSAlert puts the first button rightmost, where a Mac's default goes */
     const SDL_MessageBoxButtonData buttons[] = {
         {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, choice},
         {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit"}};
+    const SDL_MessageBoxButtonData quitAlone[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Quit"}};
     SDL_MessageBoxData box = {SDL_MESSAGEBOX_ERROR, NULL, title, text, SDL_arraysize(buttons), buttons, NULL};
     int pressed = 0;
 
     if (getenv("GE_FRAMES") != NULL || getenv("GE_NOMSGBOX") != NULL)
     {
         return 0;
+    }
+    if (choice == NULL)
+    {
+        box.numbuttons = 1;
+        box.buttons = quitAlone;
     }
     portModalBegin();
     if (SDL_ShowMessageBox(&box, &pressed) != 0)

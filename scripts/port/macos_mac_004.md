@@ -492,27 +492,30 @@ playing from inside the application`. A bare executable, and any run
 with `GE_DATA_ROOT`, are as they are. This also closes MAC-003's open
 item that the no-ROM box asked for a ROM in a folder that cannot exist.
 
-- [ ] **Step 1: Change the cases first (failing)**
+- [x] **Step 1: Change the cases first (failing)**
 
 Cases (l) and (m) run with the ROM when the check has it, so that a game
 that played on would be seen: status 4, the new log line, no file added
 under the bundle, nothing made under `HOME`. The tests of how the cases
 read a log follow. Run. Expected: (l) and (m) FAIL.
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 The decision is a small function in `port_macos_data.c` with a host test
 (in a bundle or not, a root given or not, named and made or not); the
 box is `portShowErrorBox`. Run. Expected: `macos_platform: OK (14
 checks)`, and `OK (7 checks)` with `--no-rom`.
 
-- [ ] **Step 3: See the box (visible, announced, about 10 s)**
+- [x] **Step 3: See the box (visible, announced, about 10 s)**
 
 The stand-in bundle with case (m)'s `HOME`: the box appears before any
 window, the pointer is drawn over it, Quit ends the game with status 4.
-The same in fullscreen cannot arise: no window exists yet.
+The same in fullscreen cannot arise: no window exists yet. *Moved to the
+owner's list (Task 8, item 8) when the task was built: the box waits for
+a click, which no automated run may give, and nothing a session cannot
+watch is shown on the owner's screen.*
 
-- [ ] **Step 4: Task check and commit**
+- [x] **Step 4: Task check and commit**
 
 `main`: "Stop a bundled macOS game that cannot use the player's folder".
 `Changelog: none`.
@@ -799,6 +802,18 @@ With the image the Mac made (not downloaded, so macOS asks nothing):
    that happen without your click.
 7. **Leaving.** Command-Q quits. Drag the app to the Trash: your
    player's folder stays.
+8. **The box when the player's folder cannot be used** (Task 3, about
+   10 s), from the repository in Terminal:
+
+   ```bash
+   python3 scripts/port/macos_platform.py bundle build/mac/video/IronSights build/mac/box
+   HOME="/tmp/$(printf 'x%.0s' $(seq 1100))" "build/mac/box/Iron Sights.app/Contents/MacOS/IronSights"; echo "status $?"
+   ```
+
+   One box, "Iron Sights cannot keep its settings and saves in ...",
+   comes before any window, with the pointer drawn over it and one
+   button, Quit; Return presses it. Terminal then says `status 4`.
+   Delete `build/mac/box`.
 
 Report an icon that looks wrong or small, a name that is not Iron
 Sights, a prompt you did not expect, or a step that did something else.
