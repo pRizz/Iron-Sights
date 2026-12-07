@@ -49,6 +49,20 @@ def png_size(path):
     return struct.unpack(">II", header[16:24])
 
 
+def icns_unrle(data):
+    """Decode Apple's icon run-length code (make_brand_art.icns_rle's inverse)."""
+    out, i = bytearray(), 0
+    while i < len(data):
+        control = data[i]
+        if control < 0x80:
+            out += data[i + 1:i + 2 + control]
+            i += 2 + control
+        else:
+            out += bytes([data[i + 1]]) * (control - 0x80 + 3)
+            i += 2
+    return bytes(out)
+
+
 def ico_sizes(path):
     data = path.read_bytes()
     reserved, kind, count = struct.unpack("<HHH", data[:6])
@@ -66,7 +80,11 @@ class BrandIcons(unittest.TestCase):
         "web/public/icons/icon-maskable-512.png", "web/public/social-card.png",
         "scripts/port/linux/steam-art/cover.png", "scripts/port/linux/steam-art/banner.png",
         "scripts/port/linux/steam-art/hero.png", "scripts/port/linux/steam-art/logo.png",
+        "port/mac/IronSights.icns",
     }
+    # The macOS icon's entries (MAC-004): type, pixel size. ic04 and ic05 hold packed ARGB.
+    ICNS_ENTRIES = [("ic04", 16), ("ic05", 32), ("ic07", 128), ("ic08", 256), ("ic09", 512),
+                    ("ic10", 1024), ("ic11", 32), ("ic12", 64), ("ic13", 256), ("ic14", 512)]
 
     def recorded(self):
         lines = (HERE / "brand-art.sha256").read_text(encoding="utf-8").splitlines()
@@ -102,6 +120,27 @@ class BrandIcons(unittest.TestCase):
             offset += 12 + length
         # The first pixel of the first row decodes to itself under every PNG filter.
         self.assertEqual(zlib.decompress(idat)[1:5][3], 0)
+
+    def test_macos_icon_holds_ten_entries_of_their_sizes(self):
+        # Arrange
+        data = (ROOT / "port/mac/IronSights.icns").read_bytes()
+        entries, offset = [], 8
+        # Act
+        while offset < len(data):
+            kind, length = struct.unpack(">4sI", data[offset:offset + 8])
+            body = data[offset + 8:offset + length]
+            if kind in (b"ic04", b"ic05"):
+                self.assertEqual(body[:4], b"ARGB", kind)
+                side = int((len(icns_unrle(body[4:])) // 4) ** 0.5)
+            else:
+                self.assertEqual(body[:8], b"\x89PNG\r\n\x1a\n", kind)
+                side = struct.unpack(">I", body[16:20])[0]
+            entries.append((kind.decode("ascii"), side))
+            offset += length
+        # Assert
+        self.assertEqual(data[:4], b"icns")
+        self.assertEqual(struct.unpack(">I", data[4:8])[0], len(data))
+        self.assertEqual(entries, self.ICNS_ENTRIES)
 
     def test_linux_packages_ship_the_master_icon(self):
         packager = (HERE / "package_linux.py").read_text(encoding="utf-8")

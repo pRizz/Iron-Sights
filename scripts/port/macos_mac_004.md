@@ -139,7 +139,9 @@ box or Dock icon was shown.
   an `info` entry. A file written in 12 lines of Python (the four-byte
   name, the length, the PNG, with `icp4` and `icp5` for the two small
   sizes) is read back by `iconutil -c iconset` as all ten images, and
-  `sips -g format` calls it `icns`. `make_brand_art.py` draws with
+  `sips -g format` calls it `icns`. (Building it, Task 2 found that
+  `iconutil` turns the PNG in `icp4` and `icp5` into coloured noise;
+  the generator writes `ic04` and `ic05` in the packed form instead.) `make_brand_art.py` draws with
   Pillow, which this Mac's `python3` lacks (`import PIL`:
   `ModuleNotFoundError`), and has three styles: the master icon is a tile
   that fills its whole square with rounded corners.
@@ -422,26 +424,31 @@ its own SDL2". `Changelog: none`.
 tier; no existing icon changes.
 
 **Interfaces:**
-- `icon_art(size, "macos")`: the detailed art on a tile set inside the
+- `macos_icon(size)`: the detailed art on a tile set inside the
   square as Apple's grid has it (824 of 1,024 pixels, centred, corner
   radius 185), so the icon sits in the Dock at its neighbours' size. At
   48 pixels and below it uses the simplified art, as the other icons do.
+  (`icon_art` takes the tile's corner radius for it.)
 - `save_icns(path)`: the container written by the generator itself (the
-  name, the length, the PNG), ten entries in a fixed order: `icp4` 16,
-  `icp5` 32, `ic07` 128, `ic08` 256, `ic09` 512, `ic10` 1,024, and the
-  four doubled sizes `ic11` 32, `ic12` 64, `ic13` 256, `ic14` 512. It
-  depends on no Pillow writer and no macOS tool, so the generator runs
-  on any platform.
+  name, the length, the data), ten entries in a fixed order: `ic04` 16,
+  `ic05` 32, `ic07` 128, `ic08` 256, `ic09` 512, `ic10` 1,024, and the
+  four doubled sizes `ic11` 32, `ic12` 64, `ic13` 256, `ic14` 512.
+  `ic04` and `ic05` hold Apple's packed form (`ARGB`, then the alpha,
+  red, green and blue planes, each run-length coded), the rest a PNG.
+  It depends on no Pillow writer and no macOS tool, so the generator
+  runs on any platform.
 - `port/mac/IronSights.icns` joins `checksum_outputs()`.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 In `test_steam_art.py`: the file exists, is listed in
 `brand-art.sha256`, starts `icns` with its own length, holds exactly the
-ten entries, and each is a PNG whose header gives the entry's size. Run.
+ten entries, and each is a PNG whose header gives the entry's size (the
+two packed ones: `ARGB` and a decoded length of four planes of that
+size). Run.
 Expected: FAIL.
 
-- [ ] **Step 2: The style and the writer**
+- [x] **Step 2: The style and the writer**
 
 Run the generator with `--icons-only` in a virtual environment under
 `build/` with Pillow (a download from PyPI: say so first). Expected:
@@ -449,7 +456,7 @@ Run the generator with `--icons-only` in a virtual environment under
 output's bytes changed, Pillow's version did it and not the design:
 restore those files, and let the checksum file gain one line only.
 
-- [ ] **Step 3: Check it with the system's tools**
+- [x] **Step 3: Check it with the system's tools**
 
 `iconutil -c iconset port/mac/IronSights.icns -o SCRATCH` writes ten
 PNG files; `sips -g pixelWidth` says 1024. Run the test. Expected: PASS.
@@ -457,7 +464,7 @@ Look at the 1,024, 128 and 16 pixel images (`Read` the PNG files): the
 sight picture is whole and centred. How it looks in the Dock is the
 owner's (Task 8).
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 `main`: "Generate the macOS application icon".
 

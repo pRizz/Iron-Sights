@@ -13,6 +13,8 @@ gets a new output here, never a separately drawn image. Outputs:
                                     running taskbar entry on every platform)
     port/include/icon.png           1024 px master; shipped by package_linux.py as
                                     iron-sights.png (Linux and Steam Deck menu entry)
+    port/mac/IronSights.icns        16..1024 px macOS application icon (Dock, Finder),
+                                    copied into the app bundle by package_macos.py
     web/icons/favicon.ico           16/32/48 px browser tab icon
     web/icons/apple-touch-icon.png  opaque 180 px iOS Home Screen icon
     web/public/icons/icon-{192,512,maskable-512}.png  web app manifest icons
@@ -30,7 +32,9 @@ the design and commit the outputs; the builds and packaging only copy them, so
 none of them needs Pillow.
 """
 import hashlib
+import io
 from pathlib import Path
+import struct
 import sys
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -43,6 +47,7 @@ WEB_ICONS = ROOT / "web/icons"
 EXE_ICON = ROOT / "port/win/ProjectMidas.ico"
 WINDOW_ICON = ROOT / "port/include/icon_rgba.h"
 MASTER_ICON = ROOT / "port/include/icon.png"
+MAC_ICON = ROOT / "port/mac/IronSights.icns"
 CHECKSUMS = ROOT / "scripts/port/brand-art.sha256"
 APP_ICONS = ROOT / "web/public/icons"  # web app manifest icons, at fixed published paths
 SOCIAL_CARD = ROOT / "web/public/social-card.png"
@@ -51,6 +56,17 @@ FAVICON_SIZES = (16, 32, 48)
 EXE_ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
 SMALL_ICON_MAX = 48  # at or below this size, use the simplified tab art
 WINDOW_ICON_SIZE = 64
+TILE_RADIUS = 0.18  # the rounded tile's corner radius, as a share of its side
+# Apple's app icon grid (MAC-004): the tile is 824 of 1024 px, centred, with a 185 px corner
+# radius, so a Mac icon sits in the Dock at its neighbours' size instead of filling the square.
+MACOS_TILE = 824 / 1024
+MACOS_RADIUS = 185 / 824
+# The .icns entries, in this order: Apple's type code and the image's side in pixels. ic04 and
+# ic05 (16 and 32 px) hold Apple's packed ARGB; macOS 27 reads a PNG in their PNG twins, icp4 and
+# icp5, as noise (iconutil, MAC-004). The others hold a PNG. No macOS tool writes the file.
+ICNS_ENTRIES = (("ic04", 16), ("ic05", 32), ("ic07", 128), ("ic08", 256), ("ic09", 512),
+                ("ic10", 1024), ("ic11", 32), ("ic12", 64), ("ic13", 256), ("ic14", 512))
+ICNS_ARGB = ("ic04", "ic05")
 FONT_COMMIT = "d50a0d29b8b01a0a5d2cc7f6fd0fee1fbdbe4ce5"
 FONT_URL = f"https://raw.githubusercontent.com/google/fonts/{FONT_COMMIT}/ofl/blackopsone/BlackOpsOne-Regular.ttf"
 FONT_SHA256 = "282a825b5f294377387e3969f765408157dbea8da0f5d0aae68c6bc704b145b3"
@@ -158,7 +174,7 @@ def sight_picture(image, cx, tip, width):
 ICON_STYLES = ("tab", "desktop", "square")
 
 
-def icon_art(size, style):
+def icon_art(size, style, radius=TILE_RADIUS):
     """Square sight picture for icons, framed close so the dots stay legible.
 
     "tab" is the simplified art on a transparent rounded tile, for 48 px and below.
@@ -175,7 +191,7 @@ def icon_art(size, style):
     if style == "square":
         tile.paste(255, (0, 0, s, s))
     else:
-        ImageDraw.Draw(tile).rounded_rectangle((0, 0, s - 1, s - 1), radius=0.18 * s, fill=255)
+        ImageDraw.Draw(tile).rounded_rectangle((0, 0, s - 1, s - 1), radius=radius * s, fill=255)
     paint(image, tile, gradient((s, s), (SKY_TOP, SKY_BOTTOM)))
 
     cx, tip = s / 2, 0.40 * s
@@ -224,6 +240,66 @@ def sized_icon(size):
     return icon_art(size, "tab" if size <= SMALL_ICON_MAX else "desktop")
 
 
+def macos_icon(size):
+    """The rounded tile art inside Apple's grid: transparent margin, the tile centred."""
+    inner = round(size * MACOS_TILE)
+    art = icon_art(inner, "tab" if size <= SMALL_ICON_MAX else "desktop", radius=MACOS_RADIUS)
+    image = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    offset = (size - inner) // 2
+    image.paste(art, (offset, offset))
+    return image
+
+
+def icns_rle(data):
+    """Apple's icon run-length code: a byte below 0x80 copies the next byte+1 bytes; one at or
+    above it repeats the next byte byte-0x80+3 times (3 to 130)."""
+    out, literal, i = bytearray(), bytearray(), 0
+
+    def flush():
+        while literal:
+            out.append(len(literal[:128]) - 1)
+            out.extend(literal[:128])
+            del literal[:128]
+
+    while i < len(data):
+        run = 1
+        while i + run < len(data) and data[i + run] == data[i] and run < 130:
+            run += 1
+        if run >= 3:
+            flush()
+            out.extend((0x80 + run - 3, data[i]))
+            i += run
+        else:
+            literal.append(data[i])
+            i += 1
+    flush()
+    return bytes(out)
+
+
+def icns_argb(image):
+    """An ic04/ic05 entry's data: 'ARGB', then the alpha, red, green and blue planes, each coded
+    on its own so that no run crosses from one plane into the next."""
+    red, green, blue, alpha = image.split()
+    return b"ARGB" + b"".join(icns_rle(plane.tobytes()) for plane in (alpha, red, green, blue))
+
+
+def save_icns(path):
+    """Write the macOS icon: 'icns', its length, then each entry's type, length and data."""
+    entries = []
+    for kind, size in ICNS_ENTRIES:
+        if kind in ICNS_ARGB:
+            data = icns_argb(macos_icon(size))
+        else:
+            stream = io.BytesIO()
+            macos_icon(size).save(stream, "PNG", optimize=True)
+            data = stream.getvalue()
+        entries.append(kind.encode("ascii") + struct.pack(">I", len(data) + 8) + data)
+    body = b"".join(entries)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"icns" + struct.pack(">I", len(body) + 8) + body)
+    print(path)
+
+
 def save_ico(path, sizes):
     frames = [sized_icon(size) for size in sizes]
     frames[-1].save(path, sizes=[frame.size for frame in frames], append_images=frames[:-1])
@@ -245,7 +321,7 @@ def write_window_icon(path):
 
 
 def render_icons():
-    """Every application icon: browser, Windows executable, window and Linux menu."""
+    """Every application icon: browser, Windows executable, window, Linux menu and macOS app."""
     WEB_ICONS.mkdir(parents=True, exist_ok=True)
     save_ico(WEB_ICONS / "favicon.ico", FAVICON_SIZES)
     icon_art(180, "square").convert("RGB").save(WEB_ICONS / "apple-touch-icon.png", optimize=True)
@@ -254,6 +330,7 @@ def render_icons():
     write_window_icon(WINDOW_ICON)
     icon_art(1024, "desktop").save(MASTER_ICON, optimize=True)
     print(MASTER_ICON)
+    save_icns(MAC_ICON)
     APP_ICONS.mkdir(parents=True, exist_ok=True)
     for size in (192, 512):
         icon_art(size, "desktop").save(APP_ICONS / f"icon-{size}.png", optimize=True)
@@ -267,7 +344,8 @@ def checksum_outputs():
     """All generated files, so a hand-placed replacement shows up in test_steam_art.py."""
     return [EXE_ICON, WINDOW_ICON, MASTER_ICON, WEB_ICONS / "favicon.ico", WEB_ICONS / "apple-touch-icon.png",
             *(APP_ICONS / name for name in ("icon-192.png", "icon-512.png", "icon-maskable-512.png")),
-            SOCIAL_CARD, *(OUTPUT / name for name in ("cover.png", "banner.png", "hero.png", "logo.png"))]
+            SOCIAL_CARD, *(OUTPUT / name for name in ("cover.png", "banner.png", "hero.png", "logo.png")),
+            MAC_ICON]
 
 
 def write_checksums():

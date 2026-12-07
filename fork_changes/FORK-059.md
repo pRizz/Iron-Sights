@@ -23,6 +23,14 @@ version on an opaque full square for iOS. The generator writes:
 - since FORK-024's search metadata, the web app manifest's 192/512 px desktop
   icons and opaque maskable 512 px icon in `web/public/icons/`, and the
   1200x630 link-preview image `web/public/social-card.png`.
+- since MAC-004 (FORK-093), `port/mac/IronSights.icns`, the macOS
+  application's icon: the desktop art (tab art at 48 px and below) on a tile
+  of 824 of 1024 px with a 185 px corner radius, centred on a transparent
+  square as Apple's icon grid has it, so it sits in the Dock at its
+  neighbours' size. The generator writes the container itself, so it needs no
+  macOS tool: ten entries, `ic07` to `ic14` as PNG and `ic04`/`ic05` (16 and
+  32 px) in Apple's packed `ARGB` form, run-length coded per plane, because
+  `iconutil` reads a PNG in their twins `icp4`/`icp5` as coloured noise.
 
 The file names and paths are unchanged, so the `.rc` file, CMake, `gfx_sdl2.cpp`
 and the packager change only in comments that named the old script. Upstream's
@@ -41,7 +49,15 @@ Project Midas press image (`port/include/presskit/`) is deliberately left alone.
 
 **Sources:** [generator](../scripts/port/make_brand_art.py),
 [checksums](../scripts/port/brand-art.sha256), [executable icon](../port/win/ProjectMidas.ico),
-[window icon](../port/include/icon_rgba.h), [master icon](../port/include/icon.png).
+[window icon](../port/include/icon_rgba.h), [master icon](../port/include/icon.png),
+[macOS icon](../port/mac/IronSights.icns).
+**Checks (macOS icon, 2026-12-07):** `test_steam_art.py` passes its 33 tests,
+one of them reading the ten entries and their sizes. With Pillow 13.0.0 the
+generator reproduces every earlier output byte for byte. `iconutil -c iconset`
+writes ten images from the file (1024 px by `sips`), the eight PNG ones
+identical to the generator's pixels and the 16 and 32 px ones differing only
+where they are partly transparent; `sips -g format` reads it as `icns`. How it
+looks in the Dock and Finder is the owner's list (MAC-004 Task 8).
 **Checks:** `test_steam_art.py` passes its 29 tests, and rerunning the generator
 reproduces identical files. The main Windows build was rebuilt. The 32 px icon
 that Windows extracts from `IronSights.exe` matches the generated frame pixel
