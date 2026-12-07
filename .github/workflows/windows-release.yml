@@ -134,6 +134,7 @@ jobs:
           python3 scripts/port/test_lp64_env.py
           python3 scripts/port/test_linux_build.py
           python3 scripts/port/test_macos_build.py
+          python3 scripts/port/test_package_macos.py
           bash scripts/port/test_harness_widths.sh
           bash scripts/port/test_macos_harnesses.sh
           bash scripts/port/test_abi_probe.sh

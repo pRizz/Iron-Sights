@@ -1,0 +1,37 @@
+Iron Sights for macOS (Apple silicon)
+
+A native 64-bit build for Macs with Apple silicon, macOS 26 or newer. SDL2
+is inside the application; nothing else needs installing.
+
+Install: drag Iron Sights onto Applications, then open it there. It also
+runs from this disk image.
+
+The ROM: no ROM or extracted game data is included. Put your own stock USA
+ROM in the Data folder of your player's folder:
+
+    ~/Library/Application Support/Iron Sights/Data
+
+In Finder choose Go > Go to Folder and paste that line. The game makes the
+folder the first time it opens, and its no-ROM message names it. Settings
+(midas.ini), saves and logs live in that folder too, never inside the
+application, so replacing or deleting the application keeps them. If the
+game cannot make or name that folder it says so and quits, rather than
+writing inside itself.
+
+This copy is not signed for distribution yet. The first time, macOS may
+refuse to open it: open System Settings > Privacy & Security and choose
+Open Anyway for Iron Sights, once. If your midas.ini names a ROM in your
+Desktop, Documents or Downloads folder, macOS asks once whether Iron Sights
+may read it.
+
+Not in this build yet: crash reports, updates (it never checks for or
+installs a new build; replace the application to update, and your player's
+folder is kept) and suspend points. Campaign saves work as everywhere.
+
+On the four-campaign Files screen, Export writes a JSON backup for desktop
+or web. Import confirms full replacement of campaigns, profiles, settings
+and custom controller mappings, then restarts the game. Export current
+progress first to keep it. ROMs, textures and suspend points are not
+transferred.
+
+Verify the disk image with SHA256SUMS-macos-arm64.txt, published beside it.

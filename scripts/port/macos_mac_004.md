@@ -587,7 +587,7 @@ tests), FORK-093. None is strict tier.
   repository's bytes; `codesign --verify --deep --strict` fails; the
   signature is not ad hoc with the identifier.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 `test_package_macos.py` needs no Mac: the `Info.plist` dictionary for a
 sample `build-info.json`; an identifier with a space, an underscore or
@@ -597,7 +597,7 @@ texts; a file list with one extra file and with one missing. Run on the
 Mac and on Linux, where the `tests` job runs it. Expected: FAIL (no
 module).
 
-- [ ] **Step 2: Implement, and make a bundle**
+- [x] **Step 2: Implement, and make a bundle**
 
 Run the tests (PASS), then the packager on `build/mac/release`.
 Expected: it prints the bundle's path, and `bundle_problems` is empty.
@@ -605,7 +605,7 @@ Break it on purpose, one at a time, and see each named: add a file
 under `Resources`, `touch` a file in `MacOS`, pass the video tree with
 Homebrew's SDL2.
 
-- [ ] **Step 3: Run it once by hand, hidden**
+- [x] **Step 3: Run it once by hand, hidden**
 
 The bundle's game with the hidden variables, a `HOME` under the work
 folder and 300 frames of Dam, with `lsappinfo` watched. This is the
@@ -615,7 +615,7 @@ bundle, an icon shows in the Dock for about 3 seconds). Expected: status
 0, never listed as Foreground. If it is listed, stop: the hook is fixed
 before any other run of the bundle.
 
-- [ ] **Step 4: Commit**
+- [x] **Step 4: Commit**
 
 `main`: "Package the macOS game as an application bundle".
 

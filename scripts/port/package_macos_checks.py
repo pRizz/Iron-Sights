@@ -1,0 +1,163 @@
+"""What package_macos.py's bundle must be, and the checks that say what is wrong with one.
+
+MAC-004 (scripts/port/macos_mac_004.md, Task 4). The bundle holds exactly the files of
+bundle_sources(); its two Mach-O files are arm64 alone, built for the deployment target, carry no
+LC_RPATH and link only the system and the bundled SDL2; its Info.plist is info_plist()'s; its
+icon and defaults are the repository's bytes; and its ad hoc signature verifies. The parsing
+functions take the tools' text, so the tests need no Mac; bundle_problems() runs the tools.
+"""
+import json
+from pathlib import Path
+import plistlib
+import re
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+IDENTIFIER = "io.github.prizz.iron-sights"
+BUNDLE_NAME = "Iron Sights.app"
+EXECUTABLE = "IronSights"
+LIBRARY = "libSDL2-2.0.0.dylib"
+INSTALL_NAME = f"@executable_path/../Frameworks/{LIBRARY}"
+SYSTEM_PREFIXES = ("/usr/lib/", "/System/Library/")
+SIGNATURE = "_CodeSignature/CodeResources"
+# The package's defaults, as macos_platform_cases.DEFAULT_FILES and port_macos.h name them: the
+# repository's file and its path under Contents/Resources.
+DEFAULT_FILES = (("tools/gamecontrollerdb.txt", "gamecontrollerdb.txt"),
+                 ("tools/gamecontrollerdefault.txt", "gamecontrollerdefault.txt"),
+                 ("tools/midas_ini_help.txt", "midas_ini_help.txt"),
+                 ("tools/shaders_base.txt", "Data/shaders_base.txt"))
+# The notices, as the Linux packages name them: the repository's file and its name in Resources.
+NOTICES = (("LICENSE", "LICENSE.txt"),
+           ("port/fast3d/third_party/save-backup-LICENSE.txt", "Save-Transfer-LICENSE.txt"),
+           ("port/fast3d/open_assets/LICENSE", "Open-Assets-LICENSE.txt"))
+ICON = ("port/mac/IronSights.icns", "IronSights.icns")
+USAGE = "Iron Sights reads the ROM file its settings name when that file is in this folder."
+IDENTIFIER_FORM = re.compile(r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
+MINOS = re.compile(r"^\s*minos (\S+)$", re.MULTILINE)
+
+
+def valid_identifier(identifier: str) -> bool:
+    """True for a reverse-domain bundle identifier: letters, digits and hyphens, in at least two
+    parts joined by periods (Apple's form; no space or underscore)."""
+    return IDENTIFIER_FORM.match(identifier) is not None
+
+
+def bundle_sources(build: Path) -> dict:
+    """The bundle's files under Contents/ and where each comes from: a path to copy, or None for
+    what the packager writes (Info.plist, build-inputs.json) and codesign writes."""
+    resources = {f"Resources/{name}": ROOT / source for source, name in DEFAULT_FILES + NOTICES + (ICON,)}
+    resources.update({"Resources/SDL2-LICENSE.txt": build / "SDL2-LICENSE.txt",
+                      "Resources/build-info.json": build / "generated/build-info.json",
+                      "Resources/build-inputs.json": None})
+    return {"Info.plist": None, f"MacOS/{EXECUTABLE}": build / EXECUTABLE,
+            f"Frameworks/{LIBRARY}": None, **resources, SIGNATURE: None}
+
+
+def info_plist(build_info: dict, target: str, identifier: str = IDENTIFIER) -> dict:
+    """The bundle's Info.plist for a tree whose build-info.json is BUILD_INFO, built for TARGET.
+    It has no LSUIElement: the app belongs in the Dock, and a hidden run keeps itself out."""
+    if not valid_identifier(identifier):
+        raise ValueError(f"{identifier!r} is not a bundle identifier")
+    version = str(build_info["build_number"])
+    return {"CFBundleIdentifier": identifier, "CFBundleExecutable": EXECUTABLE,
+            "CFBundleName": "Iron Sights", "CFBundleDisplayName": "Iron Sights",
+            "CFBundlePackageType": "APPL", "CFBundleInfoDictionaryVersion": "6.0",
+            "CFBundleDevelopmentRegion": "en", "CFBundleShortVersionString": version,
+            "CFBundleVersion": version, "CFBundleIconFile": "IronSights",
+            "LSMinimumSystemVersion": target,
+            "LSApplicationCategoryType": "public.app-category.action-games",
+            "NSHighResolutionCapable": True, "NSPrincipalClass": "NSApplication",
+            "NSDesktopFolderUsageDescription": USAGE, "NSDocumentsFolderUsageDescription": USAGE,
+            "NSDownloadsFolderUsageDescription": USAGE}
+
+
+def file_list_problems(found: set, expected: set) -> list:
+    """What differs between the files FOUND in a bundle and the EXPECTED list, each by name."""
+    return ([f"a file no list names: {path}" for path in sorted(found - expected)]
+            + [f"a file is missing: {path}" for path in sorted(expected - found)])
+
+
+def link_problems(name: str, otool_l: str, own_id: str = "") -> list:
+    """What is wrong with what NAME links, from `otool -L` text: anything but the system's
+    libraries and the bundled SDL2. A library's own install name (OWN_ID) is its first line."""
+    problems = []
+    for line in otool_l.splitlines()[1:]:
+        path = line.strip().split(" (")[0]
+        if path and path != own_id and path != INSTALL_NAME and not path.startswith(SYSTEM_PREFIXES):
+            problems.append(f"{name} links {path}")
+    return problems
+
+
+def load_command_problems(name: str, otool_load: str, target: str) -> list:
+    """What is wrong with NAME's load commands, from `otool -l` text: an LC_RPATH, or a minos
+    other than TARGET."""
+    problems = [f"{name} has an LC_RPATH"] if "cmd LC_RPATH" in otool_load else []
+    found = MINOS.findall(otool_load)
+    if found != [target]:
+        problems.append(f"{name} is built for {found or 'no macOS'}, not {target}")
+    return problems
+
+
+def plist_problems(found: dict, expected: dict) -> list:
+    """What differs between a bundle's Info.plist and EXPECTED, key by key."""
+    return [f"Info.plist {key}: {found.get(key)!r}, expected {expected.get(key)!r}"
+            for key in sorted(set(found) | set(expected)) if found.get(key) != expected.get(key)]
+
+
+def signature_problems(codesign_display: str, identifier: str = IDENTIFIER) -> list:
+    """What is wrong with a signature, from `codesign -dv` text: it must be ad hoc, for IDENTIFIER."""
+    problems = [] if "Signature=adhoc" in codesign_display.splitlines() else ["the signature is not ad hoc"]
+    if f"Identifier={identifier}" not in codesign_display.splitlines():
+        problems.append(f"the signature is not for {identifier}")
+    return problems
+
+
+def output(*args) -> subprocess.CompletedProcess:
+    """One query of a macOS tool, its output and errors together, never raising on its status."""
+    return subprocess.run([str(arg) for arg in args], capture_output=True, text=True, timeout=120)
+
+
+def files_under(folder: Path) -> set:
+    """Every file under FOLDER, by its path relative to it."""
+    return {path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()}
+
+
+def mach_o_problems(contents: Path, target: str) -> list:
+    """The two Mach-O files' architecture, load commands, links and strings."""
+    problems = []
+    for relative, own_id in ((f"MacOS/{EXECUTABLE}", ""), (f"Frameworks/{LIBRARY}", INSTALL_NAME)):
+        path = contents / relative
+        if not path.is_file():
+            continue
+        archs = output("lipo", "-archs", path).stdout.split()
+        if archs != ["arm64"]:
+            problems.append(f"{relative} holds {archs}, not arm64 alone")
+        problems += load_command_problems(relative, output("otool", "-l", path).stdout, target)
+        problems += link_problems(relative, output("otool", "-L", path).stdout, own_id)
+        text = output("strings", "-a", path).stdout
+        problems += [f"{relative} names {word}" for word in ("/Users/", str(ROOT)) if word in text]
+    return problems
+
+
+def bundle_problems(app: Path, target: str) -> list:
+    """Everything wrong with the bundle APP for TARGET, each by name; empty for a good one."""
+    contents = app / "Contents"
+    problems = file_list_problems(files_under(contents), set(bundle_sources(Path())))
+    problems += mach_o_problems(contents, target)
+    plist = contents / "Info.plist"
+    lint = output("plutil", "-lint", plist)
+    if lint.returncode != 0:
+        problems.append(f"plutil: {lint.stdout.strip()}")
+    else:
+        build_info = json.loads((contents / "Resources/build-info.json").read_text())
+        problems += plist_problems(plistlib.loads(plist.read_bytes()), info_plist(build_info, target))
+    for source, name in DEFAULT_FILES + (ICON,):
+        copy = contents / "Resources" / name
+        if copy.is_file() and copy.read_bytes() != (ROOT / source).read_bytes():
+            problems.append(f"Resources/{name} differs from {source}")
+    verify = output("codesign", "--verify", "--deep", "--strict", app)
+    if verify.returncode != 0:
+        lines = [line for line in verify.stderr.splitlines() if line.strip()]
+        problems.append("codesign --verify --deep --strict: " + " / ".join(lines[:3]))
+    problems += signature_problems(output("codesign", "-dv", app).stderr)
+    return problems

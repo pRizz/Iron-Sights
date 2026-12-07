@@ -1,0 +1,235 @@
+"""Tests for the macOS packager's lists, Info.plist, refusals and checks (MAC-004 Task 4).
+
+They read the tools' text from samples, so they run on Linux too, where CI's tests job runs them.
+"""
+import contextlib
+import io
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import package_macos  # noqa: E402  (beside this file)
+import package_macos_checks as checks  # noqa: E402
+
+BUILD_INFO = {"build_number": 859, "architecture": "aarch64"}
+GAME_LINKS = """IronSights:
+\t@executable_path/../Frameworks/libSDL2-2.0.0.dylib (compatibility version 3201.0.0, current version 3201.10.0)
+\t/System/Library/Frameworks/OpenGL.framework/Versions/A/OpenGL (compatibility version 1.0.0, current version 1.0.0)
+\t/usr/lib/libc++.1.dylib (compatibility version 1.0.0, current version 2000.67.0)
+\t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1356.0.0)
+"""
+LIBRARY_LINKS = """libSDL2-2.0.0.dylib:
+\t@executable_path/../Frameworks/libSDL2-2.0.0.dylib (compatibility version 3201.0.0, current version 3201.10.0)
+\t/usr/lib/libobjc.A.dylib (compatibility version 1.0.0, current version 228.0.0)
+"""
+LOAD_COMMANDS = """Load command 9
+      cmd LC_BUILD_VERSION
+  cmdsize 32
+ platform 1
+    minos 26.0
+      sdk 27.2
+"""
+SIGNED = "Executable=/x/Iron Sights.app/Contents/MacOS/IronSights\nIdentifier=io.github.prizz.iron-sights\nSignature=adhoc\n"
+
+
+class Identifier(unittest.TestCase):
+    def test_the_bundle_identifier_is_a_reverse_domain_name(self):
+        # Act and assert
+        self.assertTrue(checks.valid_identifier(checks.IDENTIFIER))
+
+    def test_an_identifier_with_a_space_an_underscore_or_no_period_is_refused(self):
+        # Act and assert
+        for identifier in ("io.github.iron sights", "io.github.iron_sights", "ironsights", ".io.x", "io..x"):
+            self.assertFalse(checks.valid_identifier(identifier), identifier)
+
+    def test_info_plist_refuses_a_bad_identifier(self):
+        # Act and assert
+        with self.assertRaises(ValueError):
+            checks.info_plist(BUILD_INFO, "26.0", "iron_sights")
+
+
+class InfoPlist(unittest.TestCase):
+    def test_the_version_is_the_build_number(self):
+        # Act
+        plist = checks.info_plist(BUILD_INFO, "26.0")
+
+        # Assert
+        self.assertEqual((plist["CFBundleShortVersionString"], plist["CFBundleVersion"]), ("859", "859"))
+
+    def test_the_minimum_macos_is_the_deployment_target(self):
+        # Act and assert
+        self.assertEqual(checks.info_plist(BUILD_INFO, "26.0")["LSMinimumSystemVersion"], "26.0")
+
+    def test_the_app_names_itself_and_its_icon(self):
+        # Act
+        plist = checks.info_plist(BUILD_INFO, "26.0")
+
+        # Assert
+        self.assertEqual([plist[key] for key in ("CFBundleIdentifier", "CFBundleExecutable", "CFBundleName",
+                                                 "CFBundleDisplayName", "CFBundleIconFile", "CFBundlePackageType")],
+                         ["io.github.prizz.iron-sights", "IronSights", "Iron Sights", "Iron Sights", "IronSights",
+                          "APPL"])
+
+    def test_the_app_belongs_in_the_dock(self):
+        # Act and assert
+        self.assertNotIn("LSUIElement", checks.info_plist(BUILD_INFO, "26.0"))
+
+    def test_the_three_folders_have_one_reason(self):
+        # Act
+        plist = checks.info_plist(BUILD_INFO, "26.0")
+
+        # Assert
+        reasons = {plist[f"NS{name}FolderUsageDescription"] for name in ("Desktop", "Documents", "Downloads")}
+        self.assertEqual(reasons, {checks.USAGE})
+
+
+class BundleSources(unittest.TestCase):
+    def test_the_bundle_holds_exactly_the_tables_files(self):
+        # Act
+        sources = checks.bundle_sources(Path("/tree"))
+
+        # Assert
+        self.assertEqual(sorted(sources), sorted([
+            "Info.plist", "MacOS/IronSights", "Frameworks/libSDL2-2.0.0.dylib", "Resources/IronSights.icns",
+            "Resources/gamecontrollerdb.txt", "Resources/gamecontrollerdefault.txt",
+            "Resources/midas_ini_help.txt", "Resources/Data/shaders_base.txt", "Resources/LICENSE.txt",
+            "Resources/SDL2-LICENSE.txt", "Resources/Save-Transfer-LICENSE.txt",
+            "Resources/Open-Assets-LICENSE.txt", "Resources/build-info.json", "Resources/build-inputs.json",
+            "_CodeSignature/CodeResources"]))
+
+    def test_every_repository_file_it_copies_exists(self):
+        # Act
+        missing = [path for path in checks.bundle_sources(Path("/tree")).values()
+                   if path is not None and not str(path).startswith("/tree") and not path.is_file()]
+
+        # Assert
+        self.assertEqual(missing, [])
+
+    def test_the_defaults_are_the_platform_checks_list(self):
+        # Arrange
+        import macos_platform_cases
+
+        # Act and assert
+        self.assertEqual(checks.DEFAULT_FILES, macos_platform_cases.DEFAULT_FILES)
+
+
+class FileList(unittest.TestCase):
+    def test_one_extra_file_is_named(self):
+        # Act
+        problems = checks.file_list_problems({"Info.plist", "Resources/midas.ini"}, {"Info.plist"})
+
+        # Assert
+        self.assertEqual(problems, ["a file no list names: Resources/midas.ini"])
+
+    def test_one_missing_file_is_named(self):
+        # Act
+        problems = checks.file_list_problems({"Info.plist"}, {"Info.plist", "MacOS/IronSights"})
+
+        # Assert
+        self.assertEqual(problems, ["a file is missing: MacOS/IronSights"])
+
+
+class Links(unittest.TestCase):
+    def test_the_system_and_the_bundled_library_are_allowed(self):
+        # Act and assert
+        self.assertEqual(checks.link_problems("MacOS/IronSights", GAME_LINKS), [])
+
+    def test_the_library_may_name_itself(self):
+        # Act and assert
+        self.assertEqual(checks.link_problems("Frameworks/x", LIBRARY_LINKS, checks.INSTALL_NAME), [])
+
+    def test_homebrews_sdl2_is_refused(self):
+        # Arrange
+        links = GAME_LINKS.replace("@executable_path/../Frameworks", "/opt/homebrew/opt/sdl2/lib")
+
+        # Act
+        problems = checks.link_problems("MacOS/IronSights", links)
+
+        # Assert
+        self.assertEqual(problems, ["MacOS/IronSights links /opt/homebrew/opt/sdl2/lib/libSDL2-2.0.0.dylib"])
+
+
+class LoadCommands(unittest.TestCase):
+    def test_the_target_alone_passes(self):
+        # Act and assert
+        self.assertEqual(checks.load_command_problems("MacOS/IronSights", LOAD_COMMANDS, "26.0"), [])
+
+    def test_another_minos_is_named(self):
+        # Act
+        problems = checks.load_command_problems("MacOS/IronSights", LOAD_COMMANDS.replace("26.0", "27.2"), "26.0")
+
+        # Assert
+        self.assertEqual(problems, ["MacOS/IronSights is built for ['27.2'], not 26.0"])
+
+    def test_an_rpath_is_named(self):
+        # Act
+        problems = checks.load_command_problems("x", LOAD_COMMANDS + "      cmd LC_RPATH\n", "26.0")
+
+        # Assert
+        self.assertEqual(problems, ["x has an LC_RPATH"])
+
+
+class Signature(unittest.TestCase):
+    def test_an_ad_hoc_signature_for_the_identifier_passes(self):
+        # Act and assert
+        self.assertEqual(checks.signature_problems(SIGNED), [])
+
+    def test_another_signature_is_named(self):
+        # Act
+        problems = checks.signature_problems(SIGNED.replace("Signature=adhoc", "Authority=Developer ID")
+                                             .replace("iron-sights", "other"))
+
+        # Assert
+        self.assertEqual(problems, ["the signature is not ad hoc", "the signature is not for io.github.prizz.iron-sights"])
+
+
+class PlistDifferences(unittest.TestCase):
+    def test_a_changed_and_an_added_key_are_named(self):
+        # Arrange
+        expected = checks.info_plist(BUILD_INFO, "26.0")
+        found = dict(expected, CFBundleVersion="1", LSUIElement=True)
+
+        # Act
+        problems = checks.plist_problems(found, expected)
+
+        # Assert
+        self.assertEqual(problems, ["Info.plist CFBundleVersion: '1', expected '859'",
+                                    "Info.plist LSUIElement: True, expected None"])
+
+
+class Refusals(unittest.TestCase):
+    def refusal(self, cache: str) -> str:
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "CMakeCache.txt").write_text(cache)
+            with self.assertRaises(ValueError) as caught:
+                package_macos.refuse_unshippable_tree(Path(folder), "26.0")
+        return str(caught.exception)
+
+    def test_test_builds_are_refused_by_their_cache(self):
+        # Arrange
+        caches = {"GE_COMPARE:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "comparison build",
+                  "GE_POSE_LAB:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "Pose Lab build",
+                  "GE_SANITIZE:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "sanitizer build",
+                  "GE_LP64_ORACLE:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "oracle build",
+                  "GE_HEADLESS:BOOL=ON\n": "headless build",
+                  "GE_ROMDATA_FALLBACK:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "compiled-in asset copies",
+                  "GE_VIDEO:BOOL=OFF\n": "without video"}
+        for cache, kind in caches.items():
+            # Act and assert
+            self.assertIn(kind, self.refusal(cache))
+
+
+class CommandLine(unittest.TestCase):
+    def test_an_unknown_option_is_refused(self):
+        # Arrange
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+            # Act
+            package_macos.main(["--bogus"])
+        # Assert
+        self.assertEqual(caught.exception.code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

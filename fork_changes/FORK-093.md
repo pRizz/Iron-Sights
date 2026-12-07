@@ -3366,6 +3366,46 @@ task check in Task 1's paragraph. Not seen yet: the box itself, which
 waits for a click no automated run may give; it is on the owner's list
 (the plan's Task 8, item 8).
 
+**MAC-004 Task 4 (2026-12-07): the bundle.**
+[`package_macos.py`](../scripts/port/package_macos.py) `--build
+build/mac/release --output build/mac/dist` makes `Iron Sights.app` from
+the release tree and nothing else. It refuses an existing bundle and a
+tree that is not a release tree: `package_linux.py`'s refusals by cache
+option (comparison, Pose Lab, sanitizer, oracle, headless, compiled-in
+assets, no video), a game that is not arm64 alone, a `build-info.json`
+not naming `aarch64`, no `macos-build.json`, a game that does not link the
+SDL2 that file records or a library whose hash differs (Homebrew's is so
+refused), and a `minos` other than the target. The bundle holds exactly
+the 15 files of `package_macos_checks.bundle_sources()`: `Info.plist`, the
+game stripped with `strip -S` (its symbols stay in the tree's dSYM), the
+pinned SDL2 in `Frameworks`, and in `Resources` the icon, the four
+defaults `portMacSeedDefaults` copies, the four notices the Linux packages
+carry, `build-info.json` and the packager's `build-inputs.json`; then
+`_CodeSignature`. Both Mach-O files are pointed at
+`@executable_path/../Frameworks/libSDL2-2.0.0.dylib` and signed ad hoc,
+the library first and the bundle last (`--identifier
+io.github.prizz.iron-sights`); nothing touches the bundle after that.
+`Info.plist` has the identifier, the build number as both versions,
+`LSMinimumSystemVersion` 26.0, the action games category,
+`NSHighResolutionCapable`, `NSPrincipalClass` and one reason for the
+Desktop, Documents and Downloads folders, and no `LSUIElement`.
+[`package_macos_checks.py`](../scripts/port/package_macos_checks.py)'s
+`bundle_problems` names each fault: the file list, architecture, an
+`LC_RPATH`, `minos`, a link outside `/usr/lib`, `/System/Library` and the
+bundled library, `/Users/` or the source root in the strings, the plist
+key by key, the icon or a default changed, `codesign --verify --deep
+--strict`, and a signature that is not ad hoc for the identifier.
+`scripts/port/macos/START-HERE.txt` is the note Task 5 puts beside the
+app. Checks: `test_package_macos.py` (24 tests, also in CI's tests job);
+the bundle from `build/mac/release` (7.6 MB) with no problem; on copies, a
+file added under `Resources`, a file made in `MacOS` and a default changed
+after signing each named, with the broken seal; the video tree refused
+(no `macos-build.json`, and with the release tree's record, for linking
+another SDL2). Its first run, announced, hidden, with its own `HOME` and
+the ROM: status 0, at its frame limit, listed by `lsappinfo` only as
+`UIElement`, its data in that `HOME`, no domain, preferences file or saved
+state added to the real home's, and the bundle verifying afterwards.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
