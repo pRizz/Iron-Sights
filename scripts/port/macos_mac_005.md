@@ -655,7 +655,7 @@ this plan's checkboxes, FORK-093, FORK-030.
   source context offline.
 - [x] **Step 3:** Update the macOS plan's status table and FORK-093
   ("MAC-005 as built"), with each figure from a run named by its commit.
-- [ ] **Step 4:** The owner's list, about 15 minutes at the Mac, with
+- [x] **Step 4:** The owner's list, about 15 minutes at the Mac, with
   CI's `macos-arm64-package-unsigned` artifact from a push to `main`
   whose upload step passed:
   1. Open the app from the image and find Iron Sights > System > Crash
@@ -669,7 +669,10 @@ this plan's checkboxes, FORK-093, FORK-030.
   3. Turn the row off, run the same command, and see no new event in
      Sentry. Turn it back on.
 
-  The owner's word that the list passed closes the milestone.
+  The owner's word that the list passed closes the milestone. *Done on
+  2026-12-07 with CI build 882 of a2c37a4. The owner said "It passed, the
+  event shows in Sentry" (FORK-093, "MAC-005's owner's list"). MAC-005 is
+  done.*
 
 ## What runs where
 

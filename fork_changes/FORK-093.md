@@ -31,8 +31,9 @@ branch ("The laptop's session for MAC-003" below). The Mac rebuilt
 MAC-003" below). The owner's list for MAC-003 was through on 2026-12-07,
 and MAC-004 (the app and disk image) was done the same day after its
 owner's list. MAC-005 (crash reporting) was planned, accepted and built on
-2026-12-07 ("MAC-005 as built" below). It waits for its owner's list,
-which sends one real event to Sentry. MAC-006 is not started.
+2026-12-07 ("MAC-005 as built" below) and was done the same day after its
+owner's list, which sent one real event to Sentry ("MAC-005's owner's
+list" below). MAC-006 is not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -3834,6 +3835,26 @@ bytes with 538 images. There the watch caught the helper in none of
 the cases, which live 0.05 s to 2.5 s; a helper left after a case would
 still fail it. What is left is the owner's list (the plan's Task 6,
 Step 4).
+
+**MAC-005's owner's list (2026-12-07).** The owner downloaded
+`macos-arm64-package-unsigned` from run 47924504547 with `gh run
+download`. Its image matched `SHA256SUMS-macos-arm64.txt`, and its
+`build-info.json` named a2c37a4, CI build 882, clean, `aarch64`. The
+older images at `/Volumes/Iron Sights` and `/Volumes/Iron Sights 1`
+were detached first, so the command ran this image's game. Run from
+the attached image with no `GE_SENTRY_DSN`, `--test-crash-reporting`
+logged `ge: crash reporting preference=ON active=1` and `release=
+iron-sights@a2c37a4...` from the player's folder. The daemon started
+its curl transport, and the game printed its own `fatal signal 11`
+backtrace and exited with 139. The queue in `~/Library/Application
+Support/Iron Sights/Data/CrashReports` held no envelope afterwards, only
+the run folder, `last_crash` (22:17:20 UTC) and the consent and
+installation files, which is what the loopback runs leave after a sent
+event. The owner said "It passed, the event shows in Sentry", naming
+issue 7887720146 in the `iron-sights` project. That answered the list
+as a whole (the menu row, the event with its source context, and no
+event with the row off); this session did not see the event itself.
+MAC-005 is done.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

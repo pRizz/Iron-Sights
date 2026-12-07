@@ -33,10 +33,9 @@ laptop on 2026-12-06. A Mac rebuilt and checked `main` with it the same
 day, and the owner's list was through on 2026-12-07.
 ["Platform features"](#platform-features) below says which is where and
 how it is checked. MAC-004 (done 2026-12-07) packages the game as an app
-and a disk image, signed ad hoc ("The package" below). MAC-005 (built
-on 2026-12-07; the owner's list is still to come) adds crash reporting
-(["Crash reporting"](#crash-reporting) below), and a signature for
-distribution is MAC-006. Nothing on macOS is shipped.
+and a disk image, signed ad hoc ("The package" below). MAC-005 (done
+2026-12-07) adds crash reporting (["Crash reporting"](#crash-reporting)
+below), and a signature for distribution is MAC-006. Nothing on macOS is shipped.
 
 ## Where it has run
 
@@ -895,7 +894,6 @@ sources on each push to `main`.
 - No ROM dropped on the app or chosen in a panel, and no "try again" in
   the no-ROM box: a player puts the ROM in the `Data` folder the box
   names.
-- A real crash seen in Sentry by the owner (MAC-005's owner's list), a
-  signature and an updater (MAC-006). Under the hardened runtime, library
+- A signature and an updater (MAC-006). Under the hardened runtime, library
   validation refuses the ad hoc signed SDK, which is MAC-006's to settle.
 - Suspend points, as every 64-bit build.

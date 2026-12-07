@@ -78,7 +78,9 @@ cases on every macOS CI run against a loopback receiver: Linux's eight,
 less the AppImage and Steam Deck ones, plus `image`, from the attached
 image. The game's helper, `sentry-crash`, runs as long as the game when
 reporting is on, named bare with the game's pid. The check refuses to
-run the game without the loopback DSN.
+run the game without the loopback DSN. On 2026-12-07 the owner ran CI's
+package of a2c37a4 with `--test-crash-reporting` and saw its event in
+Sentry (issue 7887720146), which closed MAC-005.
 
 **Sources:** [Windows adapter](../port/crash/reporting_win.c),
 [Linux and macOS adapter](../port/crash/reporting_posix.c),
