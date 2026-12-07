@@ -723,7 +723,7 @@ the cases that stop at the no-ROM exit.
 (`macos-arm64-tests`, and the `tests` job's two Python test lines from
 Tasks 1 and 4), FORK-093.
 
-- [ ] **Step 1: The job's new steps**
+- [x] **Step 1: The job's new steps**
 
 After the existing ones: restore a cache of `build/mac/deps/downloads`
 keyed by `macos_build.py`'s hash; `python3 scripts/port/macos_build.py

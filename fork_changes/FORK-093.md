@@ -3466,6 +3466,21 @@ nothing left attached; and the stand-in path unchanged, `macos_platform:
 OK (14 checks)` on `build/mac/video` with the ROM and `OK (7 checks)`
 without.
 
+**MAC-004 Task 7 (2026-12-07): CI.** After its existing steps,
+`macos-arm64-tests` restores a cache of `build/mac/deps/downloads` keyed by
+`macos_build.py`'s hash, sets `MIDAS_BUILD_TIME_UTC` and
+`MIDAS_RELEASE_TAG` as the other release jobs do, builds the release tree
+with `macos_build.py`, requires a clean checkout and a `build-info.json`
+that says `ci`, not `dirty`, and `aarch64`, saves the cache, packages the
+game, runs `package_macos.py check ... --no-rom`, and uploads the image,
+its sums and its two JSON files as the artifact
+`macos-arm64-package-unsigned`, kept 7 days (decision 6). `publish` is
+unchanged: it neither waits for the job nor attaches the image. The tests
+job runs `test_macos_build.py` and `test_package_macos.py`. The job's
+result on GitHub's runner is recorded below once a run has ended; the
+runs for this day's earlier commits had the job cancelled by the next
+push before it ended.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

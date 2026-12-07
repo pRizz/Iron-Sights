@@ -751,6 +751,43 @@ jobs:
           python3 scripts/port/test_macos_platform_cases.py
           python3 scripts/port/test_macos_platform_settings_cases.py
           python3 scripts/port/test_macos_platform_strict_cases.py
+      # MAC-004: the release tree with SDL2 from its pinned source archive, the
+      # bundle and disk image, and the package check without a ROM. The image is
+      # kept as an unsigned workflow artifact for a week and never published.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/mac/deps/downloads
+          key: macos-sdl2-${{ hashFiles('scripts/port/macos_build.py') }}
+      - name: Choose build identity
+        run: |
+          echo "MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+      - name: Build the release tree with the pinned SDL2
+        timeout-minutes: 20
+        run: |
+          python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
+          git diff --exit-code HEAD
+          python3 -c "import json; m=json.load(open('build/mac/release/generated/build-info.json')); assert m['ci'] and not m['dirty'] and m['architecture'] == 'aarch64'"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: build/mac/deps/downloads
+          key: macos-sdl2-${{ hashFiles('scripts/port/macos_build.py') }}
+      - name: Package the game as a bundle and a disk image
+        timeout-minutes: 5
+        run: python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist
+      - name: Check the package without a ROM
+        timeout-minutes: 10
+        run: python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg --no-rom --work "$RUNNER_TEMP/mac package"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos-arm64-package-unsigned
+          path: |
+            build/mac/dist/Iron-Sights-macos-arm64.dmg
+            build/mac/dist/SHA256SUMS-macos-arm64.txt
+            build/mac/dist/macos-arm64-build-info.json
+            build/mac/dist/macos-arm64-build-inputs.json
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64]
