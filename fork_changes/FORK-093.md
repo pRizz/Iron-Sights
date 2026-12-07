@@ -3525,6 +3525,49 @@ by the owner the same day from the stand-in bundle with a home too long
 to use: the log named both causes, the one box appeared with one Quit
 button, and the game exited with status 4.
 
+**MAC-005 planned (2026-12-07).**
+[Its plan](../scripts/port/macos_mac_005.md), for crash reporting, was
+written at `main` 8fda5f5; nothing is built and no source changed. The
+owner accepted its five recommendations the same day ("Accept all
+five"): the `native` backend; one adapter for Linux and macOS; symbols
+uploaded from CI on every push to `main`; macro-only path maps in the
+release tree, so that the dSYM keeps absolute source paths; and the
+crash cases on every CI run. It has six
+tasks and no strict-tier file: the pinned SDK built by `macos_build.py`;
+one adapter for Linux and macOS (`reporting_linux.c` renamed
+`reporting_posix.c`, `MIDAS_LINUX_CRASH` renamed `MIDAS_POSIX_CRASH`);
+the SDK and its helper in the bundle; debug files and source context;
+`test_sentry_macos.py`'s nine crash cases; and the guide with a list for
+the owner. Measured for it on the owner's Mac, with the owner's leave to
+fetch sentry-native's source at the pinned commit and sentry-cli
+3.8.2's `sentry-cli-Darwin-universal` (SHA-256 `2d1b118f...b77db`, equal
+to GitHub's digest for the asset), in `build/mac/sentry` and a scratch
+folder, both since deleted, with a loopback receiver and nothing sent to
+Sentry: the SDK at `740313523edd` configures with
+`SENTRY_BACKEND=native` for macOS and builds its 130 steps with no
+warning at `minos 26.0`, `libsentry.dylib` and `sentry-crash` linking
+only CoreFoundation, Security and libSystem and opening the system's
+`libcurl.4.dylib` at run time; a scratch program with
+`reporting_linux.c`'s options, loading the SDK with `dlopen`, exited 139
+after writing to address 1, and one 80,335-byte envelope reached the
+receiver 0.13 s after the start: `fatal`, signal 11, the callback's
+`extra`, no attachment, 395 images, the program's image named by its
+`LC_UUID` as it is (`b97a5cd0-...-5ac4e457c7ea`, the dSYM's too) and the
+crash frame inside it, but the leaf function's caller missing (the
+helper follows frame records); no `sentry-crash` was left after a
+healthy run or a crash; signed ad hoc with `-o runtime`, `dlopen`
+refused the SDK for "different Team IDs", and with library validation
+switched off by entitlement the crash was reported with no other
+entitlement. `sentry-cli debug-files check` passes the game's dSYM DWARF
+file (UUID `62F1B48C-...-25989EB3D335`, the release game's) and refuses
+the `.dSYM` folder; `bundle-sources` on it bundles 314 Xcode headers and
+none of the game's files, because MAC-004's `-ffile-prefix-map` leaves
+compile units relative (`DW_AT_comp_dir` `build/mac/release`), while a
+scratch file built with only `-fmacro-prefix-map` is bundled and its
+stripped program names no path of its folder. The macOS plan's
+milestone line, decisions and status table record the plan and its
+acceptance.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
