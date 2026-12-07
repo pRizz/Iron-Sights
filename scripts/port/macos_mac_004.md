@@ -5,10 +5,9 @@
 **Status:** Planned on 2026-12-07 from measurements at `main` 2c1eed9,
 and accepted by the owner the same day with all six recommendations
 ("Accept all six"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. **Nothing is built.** One thing is still
-needed before Task 4 can make a bundle: the identifier itself. Decision
-1's recommendation gave a form and a fallback, and the owner has not yet
-said which name it is.
+the tasks are written for them. The owner then chose the identifier,
+`io.github.prizz.iron-sights` (decision 1's fallback, "Use the GitHub fallback").
+**Nothing is built.**
 
 **Goal:** `python3 scripts/port/package_macos.py` turns a macOS release
 tree into `Iron-Sights-macos-arm64.dmg`: a disk image holding
@@ -545,7 +544,7 @@ tests), FORK-093. None is strict tier.
 
   | Key | Value |
   |---|---|
-  | `CFBundleIdentifier` | the owner's (decision 1) |
+  | `CFBundleIdentifier` | `io.github.prizz.iron-sights` (decision 1) |
   | `CFBundleExecutable` | `IronSights` |
   | `CFBundleName`, `CFBundleDisplayName` | `Iron Sights` |
   | `CFBundlePackageType` | `APPL` |
@@ -839,9 +838,8 @@ virtual environment; keep the trees.
 **The owner accepted all six recommendations on 2026-12-07** ("Accept
 all six"), in the session that wrote this plan. They are kept here as
 put, each with the alternative that was not taken; the tasks are written
-for the recommendations. Decision 1 is accepted in its form, and the
-name itself is still to be given: a domain of the owner's, or the
-fallback. Decision 2 corrects a drafting call of the macOS plan (SDL2
+for the recommendations. For decision 1 the owner then chose the
+fallback, `io.github.prizz.iron-sights`, the same day. Decision 2 corrects a drafting call of the macOS plan (SDL2
 2.32.10 for macOS, not 2.30.11) and returns to the owner if Task 1's
 first step finds that the archive does not build; decision 4 settles
 what that plan left to the builder; decision 5 closes an open item
@@ -856,6 +854,7 @@ MAC-003 left.
    domain, `io.github.prizz.iron-sights`, after the repository's home on
    GitHub. The alternative is any other name of that form. The Apple TV
    build will want a related one. Nothing is built until you give it.
+   *Chosen on 2026-12-07: `io.github.prizz.iron-sights`.*
 2. **Which SDL2 is pinned.** The macOS plan's drafting call was 2.30.11,
    the version the Linux and Windows packages pin. The Mac game has
    never run with it: every check of MAC-002 and MAC-003, and both of
@@ -930,9 +929,8 @@ MAC-003 left.
 
 **Needed from you:**
 
-- The bundle identifier's name (decision 1): the domain to reverse, or
-  a word that the fallback `io.github.prizz.iron-sights` is the one.
-  Decisions 2 to 6 are answered.
+- Nothing more before building: the six decisions are answered and the
+  identifier is `io.github.prizz.iron-sights`.
 - Leave to fetch two things when the tasks reach them: SDL2's source
   archive from its GitHub release (about 8 MB, checked by hash) and
   Pillow from PyPI for the icon generator.

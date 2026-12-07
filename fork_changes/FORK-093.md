@@ -3235,8 +3235,8 @@ without the log's requirement, and passes as it is.
 [Its plan](../scripts/port/macos_mac_004.md), for the app bundle and the
 packager, was written at `main` 2c1eed9; nothing is built and no source
 changed. The owner accepted its six recommendations the same day
-("Accept all six"); the identifier's name is still to be given, its form
-being accepted. It has eight tasks
+("Accept all six") and chose the bundle identifier,
+`io.github.prizz.iron-sights`. It has eight tasks
 and no strict-tier file, and ends with six decisions (the bundle
 identifier; which SDL2 is pinned; SDL2 as a library in the bundle; the
 oldest macOS built for; a box in place of playing from inside the
