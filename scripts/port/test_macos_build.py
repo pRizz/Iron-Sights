@@ -75,14 +75,20 @@ class GameArguments(unittest.TestCase):
         self.assertFalse([a for a in arguments if any(name in a for name in (
             "GE_COMPARE", "GE_SANITIZE", "GE_HEADLESS", "GE_POSE_LAB", "GE_LP64_ORACLE"))])
 
-    def test_the_game_source_paths_are_mapped_for_c_and_cxx(self):
+    def test_the_game_macro_paths_are_mapped_for_c_and_cxx(self):
         # Arrange
-        flag = f"-ffile-prefix-map={macos_build.ROOT}/="
+        flag = f"-fmacro-prefix-map={macos_build.ROOT}/="
         # Act
         arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "26.0"))
         # Assert
         self.assertIn("-DCMAKE_C_FLAGS=" + flag, arguments)
         self.assertIn("-DCMAKE_CXX_FLAGS=" + flag, arguments)
+
+    def test_the_game_debug_paths_stay_absolute_for_source_context(self):
+        # Arrange / Act
+        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "26.0"))
+        # Assert
+        self.assertFalse([a for a in arguments if "-ffile-prefix-map" in a])
 
 
 class SentryArguments(unittest.TestCase):

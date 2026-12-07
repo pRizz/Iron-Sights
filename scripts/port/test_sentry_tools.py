@@ -14,8 +14,8 @@ spec.loader.exec_module(tools)
 
 class SentryTools(unittest.TestCase):
     def cli_fixture(self, work, data):
-        target = work / ("sentry-cli.exe" if tools.os.name == "nt" else "sentry-cli")
-        filename = "sentry-cli-Windows-x86_64.exe" if tools.os.name == "nt" else "sentry-cli-Linux-x86_64"
+        filename, name = tools.cli_asset()
+        target = work / name
         config = dict(tools.CONFIG, cli_sha256={filename: tools.hashlib.sha256(data).hexdigest()})
         return target, filename, config
 
@@ -56,6 +56,30 @@ class SentryTools(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "pinned SHA256"):
                     tools.cli(work)
                 download.assert_not_called()
+
+    def test_the_cli_asset_follows_the_host(self):
+        # Act / Assert: a Mac gets the macOS binary, not the Linux one os.name would choose
+        self.assertEqual(tools.cli_asset("darwin"), ("sentry-cli-Darwin-universal", "sentry-cli"))
+        self.assertEqual(tools.cli_asset("win32"), ("sentry-cli-Windows-x86_64.exe", "sentry-cli.exe"))
+        self.assertEqual(tools.cli_asset("linux"), ("sentry-cli-Linux-x86_64", "sentry-cli"))
+
+    def test_every_cli_asset_is_pinned(self):
+        # Act
+        pins = {tools.cli_asset(host)[0]: tools.CONFIG["cli_sha256"].get(tools.cli_asset(host)[0], "")
+                for host in ("darwin", "win32", "linux")}
+        # Assert
+        self.assertTrue(all(tools.re.fullmatch(r"[0-9a-f]{64}", pin) for pin in pins.values()), pins)
+
+    def test_source_count_counts_only_the_trees_sources(self):
+        # Arrange
+        root = "/work/Iron-Sights"
+        names = ["manifest.json", f"files{root}/src/game/front.c", f"files{root}/port/src/main.c",
+                 f"files{root}/build/mac/release/generated/x.h",
+                 "files/Applications/Xcode.app/Contents/Developer/usr/include/stdio.h"]
+        # Act
+        count = tools.source_count(names, Path(root))
+        # Assert
+        self.assertEqual(count, 2)
 
     def test_header_escapes_public_dsn(self):
         # Arrange

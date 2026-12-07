@@ -68,8 +68,12 @@ helper is (beside the game on both) and the default environment
 its object changed with the refactor, though it behaves the same; a
 path too long for its buffer now leaves reporting off. A macOS event
 names the game's image by its `LC_UUID`, which is also the debug ID.
-The plan adds the bundle's reporter, the macOS crash cases, symbol upload
-and source context.
+The bundle carries the helper and the SDK (Task 3). Since Task 4 the
+game's dSYM keeps absolute source paths (only macros are mapped), `sentry_tools.py`
+runs the pinned `sentry-cli-Darwin-universal` on a Mac, `sources` checks
+offline that a debug file bundles the tree's sources, and
+`macos-arm64-tests` uploads the three dSYMs with sources on a push to
+`main`. The plan's macOS crash cases come next.
 
 **Sources:** [Windows adapter](../port/crash/reporting_win.c),
 [Linux and macOS adapter](../port/crash/reporting_posix.c),

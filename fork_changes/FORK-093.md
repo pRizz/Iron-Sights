@@ -3696,6 +3696,33 @@ crash. A watch every 10 ms through a crash saw only the game, never
 listed as a Dock app. The helper lives about 0.2 s and is a
 command-line tool with no `Info.plist`; Task 5's cases watch for it.
 
+**MAC-005 Task 4 (2026-12-07): debug files and source context.** The
+game's release tree is configured with `-fmacro-prefix-map=<root>/=`
+(`macos_build.macro_map`) in place of `-ffile-prefix-map`, so `__FILE__`
+stays relative while the dSYM keeps the absolute paths `sentry-cli`
+reads; SDL2 keeps its file map. `sentry_config.json` pins
+`sentry-cli-Darwin-universal` (3.8.2), and `sentry_tools.cli_asset`
+chooses the asset by `sys.platform`, where `os.name` had handed a Mac the
+Linux binary. `sentry_tools.py sources --debug-file F --work W --min N`
+runs `debug-files bundle-sources` offline and fails unless the bundle
+holds N of the tree's files under `src/` or `port/` (`source_count`).
+`macos-arm64-tests` runs it on every run after the release tree is
+built. On a push to `main` it then runs `upload` with the game's DWARF
+file and the `symbols` folder (three dSYMs), with `SENTRY_AUTH_TOKEN`
+from secrets. `upload` itself is unchanged. Checked: three new tests in
+`test_sentry_tools.py` and one in `test_macos_build.py` failed first and
+then passed with the rest. The release tree rebuilt with the new map,
+and the first run downloaded the pinned macOS `sentry-cli` (28,680,352
+bytes). `sources --min 300` found 701 of the tree's files in the game's
+bundle, where MAC-004's relative paths gave none. `debug-files check`
+calls all three dSYMs usable, each with its file's `LC_UUID` as the
+debug ID (`29bec379-...` the game's, `1a85a1e1-...` the SDK's,
+`fc75f237-...` the helper's). The package check of Task 3 ran on this
+tree, and its strings check still found no path of the tree in the
+bundle. `actionlint` reports only the workflow's four existing
+shellcheck findings. No upload ran from the Mac: the first will be CI's,
+on this commit's push.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

@@ -542,19 +542,20 @@ FORK-030. None is strict tier.
   from secrets, runs `sentry_tools.py upload` after the release tree is
   built (decision 3). Like the job, it holds back no release.
 
-- [ ] **Step 1:** Write the failing tests: `cli()` on `darwin` picks
+- [x] **Step 1:** Write the failing tests: `cli()` on `darwin` picks
   the universal asset and checks its pin; `sources` fails on a zip with
   only SDK headers and passes on one with `src/` files; and the game's
   configure arguments carry `-fmacro-prefix-map` and no
   `-ffile-prefix-map`. See them fail.
-- [ ] **Step 2:** Say that this step fetches sentry-cli 3.8.2's macOS
+- [x] **Step 2:** Say that this step fetches sentry-cli 3.8.2's macOS
   binary (about 28 MB), then implement. Rebuild the release tree. Run
   `sentry_tools.py sources --debug-file build/mac/release/symbols/
   IronSights.dSYM/Contents/Resources/DWARF/IronSights --min 300`.
   Expected: more than 300 of the game's files (the measured zip held
   none). Package, and run the package check. Expected: its `strings`
-  test still finds no path of the tree in the bundle.
-- [ ] **Step 3:** Add the CI step, and run `actionlint` on the
+  test still finds no path of the tree in the bundle. *Done on 2026-12-07:
+  701 files. The package check was Task 3's, run on this tree.*
+- [x] **Step 3:** Add the CI step, and run `actionlint` on the
   workflow. Run the "Task check" for tools, and commit with FORK-093
   ("MAC-005 Task 4") and FORK-030.
 

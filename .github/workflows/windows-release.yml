@@ -778,6 +778,20 @@ jobs:
             build/mac/deps/downloads
             build/mac/deps/sentry/source
           key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
+      # MAC-005 Task 4: the game's dSYM keeps absolute source paths (only
+      # macros are mapped), so sentry-cli can bundle its sources. The check
+      # bundles them offline on every run; the upload sends the three dSYMs
+      # with their sources on a push to main (decision 3) and holds back no
+      # release.
+      - name: Check that the game's dSYM bundles its sources
+        timeout-minutes: 5
+        run: python3 scripts/port/sentry_tools.py sources --debug-file build/mac/release/symbols/IronSights.dSYM/Contents/Resources/DWARF/IronSights --work build/mac/sentry-cli --min 300
+      - name: Upload exact macOS debug information and source context
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 10
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: python3 scripts/port/sentry_tools.py upload --exe build/mac/release/symbols/IronSights.dSYM/Contents/Resources/DWARF/IronSights --sdk build/mac/release/symbols --work build/mac/sentry-cli
       - name: Package the game as a bundle and a disk image
         timeout-minutes: 5
         run: python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist

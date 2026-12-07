@@ -60,6 +60,13 @@ def prefix_map(source: Path) -> str:
     return f"-ffile-prefix-map={source}/="
 
 
+def macro_map(source: Path) -> str:
+    """The flag that writes SOURCE's paths relative to it in __FILE__ only. The debug information
+    keeps absolute paths, which sentry-cli needs to find the files it bundles as source context
+    (MAC-005 decision 4); the package check refuses the build folder in the shipped strings."""
+    return f"-fmacro-prefix-map={source}/="
+
+
 def sdl_configure_args(source: Path, build: Path, prefix: Path, target: str) -> list:
     """The argument list that configures SDL2 for arm64 at TARGET, installing into PREFIX."""
     flag = prefix_map(source)
@@ -73,7 +80,7 @@ def sdl_configure_args(source: Path, build: Path, prefix: Path, target: str) -> 
 def sentry_configure_args(source: Path, build: Path, target: str) -> list:
     """The argument list that configures the pinned Sentry SDK for arm64 at TARGET: the arguments
     linux_build.py gives it, less the $ORIGIN run paths, with only macro paths mapped."""
-    flag = f"-fmacro-prefix-map={source}/="
+    flag = macro_map(source)
     return ["cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
             "-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
             "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_CXX_FLAGS=" + flag,
@@ -83,7 +90,7 @@ def sentry_configure_args(source: Path, build: Path, target: str) -> list:
 
 def game_configure_args(output: Path, prefix: Path, target: str) -> list:
     """The argument list that configures the game's release tree in OUTPUT against PREFIX's SDL2."""
-    flag = prefix_map(ROOT)
+    flag = macro_map(ROOT)
     return ["cmake", "-S", ROOT, "-B", output, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug",
             "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", "-DGE_ROMDATA_FALLBACK=OFF",
             "-DSDL2_MACOS_ROOT=" + str(prefix), "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
