@@ -596,8 +596,8 @@ tool's) never prepares icons.
 
 ### The stand-in bundle
 
-Until MAC-004's packager exists, a check makes a folder shaped like the
-app:
+The package ("The package" below) is made only from a release tree. For a
+development tree, a check makes a folder shaped like the app:
 
 ```bash
 python3 scripts/port/macos_platform.py bundle build/mac/video/IronSights "build/mac/platform/bundle"
@@ -703,6 +703,82 @@ appears ("What a visible pass leaves in the real home" above). The
 checks with a mouse in hand that no script can make are the owner's list
 in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
 
+## The package
+
+MAC-004 ([its plan](macos_mac_004.md)) makes `Iron Sights.app` and a disk
+image from the release tree ("Build and check" above), and checks them as
+a player gets them. Three commands, after `macos_build.py`:
+
+```bash
+# The bundle and the image (about 10 s). Prints the image's path.
+python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist
+
+# The package as a player gets it (about 6 min, hidden).
+python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg \
+    --rom "$ROM" --work "build/mac/package check"
+
+# The same without a ROM, as CI runs it (about 10 s).
+python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg \
+    --no-rom --work "build/mac/package check no rom"
+```
+
+The packager refuses a folder that already holds a bundle and a tree that
+is not a release tree: a test or comparison build, one without video, a
+game that is not arm64 alone, a `build-info.json` that does not name
+`aarch64`, a tree without `macos-build.json`, an SDL2 other than the one
+that file records (Homebrew's is refused), or a `minos` other than the
+deployment target. It then checks the bundle, writes the image, checks
+the image attached read-only, and prints the image's path; a problem is
+printed as `package_macos: ...` and it exits 1. The check prints a line a
+step and ends `package_macos: OK (6 checks)` with the ROM, `OK (5
+checks)` without: the image's structure; the platform cases run on the
+app inside the attached image (those that only read); the 20 missions
+from the image, with the ROM; the platform cases on a copy of the app;
+and the real home, which must hold no trace of the identifier afterwards.
+
+`build/mac/dist` then holds `Iron-Sights-macos-arm64.dmg`,
+`SHA256SUMS-macos-arm64.txt`, `macos-arm64-build-info.json` and
+`macos-arm64-build-inputs.json` (the release tree's record, the bundled
+library's hash before it was rewritten, the signature and the image's
+form).
+
+**The bundle** holds exactly 15 files, the list in
+`package_macos_checks.bundle_sources`, and the check compares the bundle
+with it: `Contents/Info.plist`; `MacOS/IronSights`, stripped of its debug
+map (`strip -S`; the `dSYM` stays in the tree); `Frameworks/libSDL2-2.0.0.dylib`,
+the pinned SDL2, which the game finds through `@executable_path` and no
+`LC_RPATH`; in `Resources`, the four default files the game reads
+(`gamecontrollerdb.txt`, `gamecontrollerdefault.txt`,
+`midas_ini_help.txt`, `Data/shaders_base.txt`), the three notices
+(`LICENSE.txt`, `Save-Transfer-LICENSE.txt`, `Open-Assets-LICENSE.txt`),
+`SDL2-LICENSE.txt`, `IronSights.icns`, `build-info.json` and
+`build-inputs.json`; and `_CodeSignature/CodeResources`. The identifier is
+`io.github.prizz.iron-sights`; the version macOS shows is the build
+number; the category is games; there is no `LSUIElement`. The library and
+then the bundle are signed ad hoc, and nothing touches the bundle after
+that. No save, setting, log or ROM from the tree can reach it: the
+packager copies only the list.
+
+**The image** is HFS+, compressed with zlib, made with `hdiutil create
+-srcfolder` (never `makehybrid`, whose image gives every file a Finder
+attribute that codesign then refuses). Its volume, `Iron Sights`, holds
+the app, a link to `/Applications` and `START-HERE.txt`, and nothing
+else: no background and no arranged window. On macOS 27 `hdiutil create`,
+`attach` and `detach` print a notice that they are deprecated in favour of
+`diskutil image`; they still work.
+
+**A run of the real bundle by a tool** carries the identifier the
+player's own copy does, so what it leaves, the player's copy finds. It
+is always hidden (the variables of "Hidden runs and visible ones"; the
+check refuses to start if the tools' set lacks one), has a `HOME` of its
+own and attaches the image with `-nobrowse`, so no volume is listed in
+Finder. It never runs `open` or Launch Services, never uses the real
+player's folder, and leaves no defaults domain, no saved state and no
+preferences file under the real home's `Library`; the check reads `defaults
+domains` and those paths before and after and fails on a new one. A
+look at the app in Finder, the Dock, a quarantined copy and the system's
+prompts belongs to the owner's list in the plan (Task 8, Step 3).
+
 ## What is different on macOS
 
 - **macOS code is in a few files of its own.** `port/src/port_macos.c`
@@ -771,8 +847,10 @@ in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
 - With Exclusive chosen as the Display Mode, the game does not follow the
   green button's fullscreen, by design (the follow would call it
   exclusive).
-- An app bundle, its icon, `Info.plist`, a pinned SDL2 and a disk image:
-  MAC-004. The stand-in bundle is a folder for checks.
+- A signature for distribution, the hardened runtime and notarization
+  (MAC-006): the package is signed ad hoc, so macOS refuses a downloaded
+  copy until the player allows it once in System Settings. Nothing is
+  attached to a release; CI keeps the unsigned image for 7 days.
 - No ROM dropped on the app or chosen in a panel, and no "try again" in
   the no-ROM box: a player puts the ROM in the `Data` folder the box
   names.

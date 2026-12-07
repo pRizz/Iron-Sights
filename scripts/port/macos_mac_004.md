@@ -757,12 +757,12 @@ left to the Mac by name and the entry says so.
 ("macOS trees and checks"), `scripts/port/macos_plan.md` (the status
 row, and "Package" where a decision changed it), this plan, FORK-093.
 
-- [ ] **Step 1: The whole check at `main`'s tip**
+- [x] **Step 1: The whole check at `main`'s tip**
 
 The task check and the package check on trees rebuilt from clean. The
 Windows program is identical for every commit of this plan.
 
-- [ ] **Step 2: The guide and the rules**
+- [x] **Step 2: The guide and the rules**
 
 `macos.md` gains "The package": the three commands, what each prints,
 the bundle's and the image's contents, what an automated run of a real

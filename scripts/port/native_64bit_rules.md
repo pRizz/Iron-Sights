@@ -63,6 +63,25 @@ the branch's working tree takes only that tree's uncommitted hunks of a
 file, never the file's whole copy, which carries the branch's own lines
 with it.
 
+The package (MAC-004, "The package" in [the macOS guide](macos.md)) is
+made only from a release tree, which lives in `build/mac/release` with
+its pinned SDL2 built in `build/mac/deps` beside it, both by
+`macos_build.py`; a development tree keeps Homebrew's SDL2 and is never
+packaged. Every file the package carries is on the packager's list
+(`bundle_sources` in `scripts/port/package_macos_checks.py`), and the
+check compares the bundle with that list, so a file joins the bundle by
+joining the list in the same change. An image is made with `hdiutil
+create -srcfolder`, never `makehybrid`, whose files carry a Finder
+attribute that codesign refuses. Nothing edits a bundle after it is
+signed: the packager signs the library, then the bundle, last, and a
+change after that is a new bundle from the release tree. A run of a
+bundle with the real identifier (`io.github.prizz.iron-sights`) is hidden,
+has a `HOME` of its own, attaches an image with `-nobrowse`, never goes
+through `open` or Launch Services, and leaves no defaults domain,
+preferences file or saved state of the identifier in the real home;
+`package_macos.py check` reads them before and after and fails on a new
+one.
+
 ## The macOS window
 
 The macOS window (MAC-002, [the macOS guide](macos.md#the-game-in-a-window)):

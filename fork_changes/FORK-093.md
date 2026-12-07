@@ -3476,10 +3476,49 @@ game, runs `package_macos.py check ... --no-rom`, and uploads the image,
 its sums and its two JSON files as the artifact
 `macos-arm64-package-unsigned`, kept 7 days (decision 6). `publish` is
 unchanged: it neither waits for the job nor attaches the image. The tests
-job runs `test_macos_build.py` and `test_package_macos.py`. The job's
-result on GitHub's runner is recorded below once a run has ended; the
-runs for this day's earlier commits had the job cancelled by the next
-push before it ended.
+job runs `test_macos_build.py` and `test_package_macos.py`. Measured on
+GitHub's `macos-26` runner, run 47895673641 for 24bd006: the job passed in
+8 min 16 s (5 min 13 s before, at 178b004; the release tree takes 2 min
+4 s with SDL2 downloaded, packaging 21 s, the check 11 s), so its
+45-minute limit stays. Every no-ROM case ran there, none left to the
+Mac: `package_macos: OK (5 checks)`, with the platform cases on the image
+`OK (2 checks)` and on a copy `OK (6 checks)`. The artifact
+`macos-arm64-package-unsigned` is 3,163,139 bytes. The runs for this
+day's earlier commits had the job cancelled by the next push before it
+ended.
+
+**MAC-004 Task 8 (2026-12-07): the whole check, the guide and the rules.**
+At `main` 24bd006, with the macOS trees `video`, `headless`, `release` and
+`cmp-video` and the package deleted first and rebuilt (SDL2's built copy in
+`build/mac/deps` kept, its hash checked), in 32 minutes, hidden: the video
+tree `OK: 702 weak references, 0 strong`, its gate `428 files compiled, 0
+failed`, `OK: 33 narrowings in 19 files, all allowed`; the 20 missions
+`PASS`; the headless tree `OK: 705 weak references`, `OK: ran 600
+frames`, `macos_harnesses: 54 passed, 2 skipped by name, 0 failed`; the
+release tree `macos_platform: OK (14 checks)`; the package built and
+`package_macos: OK (6 checks)` with the ROM (platform cases on the image
+2, on a copy 13) and `OK (5 checks)` without; the comparison with aarch64
+Linux (its tree built incrementally) `38 of 38 cases ran` and agree with
+themselves on both, `38 identical` for `sim` and `gfx`, `24 identical` for
+`snd`, none as recorded; the Linux gates `392` and `435 files compiled, 0
+failed`, narrowing and unprototyped checks OK; `lp64_casts.py check` and
+`lp64_overlays.py check --no-defects` OK; and `compare_win32.py` identical
+in loaded code and data across 5e0d0f2 to ac4c048 (Task 1), ac4c048 to
+4290197 (Task 3) and 4290197 to 24bd006, so for every commit of the plan.
+[The macOS guide](../scripts/port/macos.md) gains "The package" (the
+three commands, what each prints, the bundle's 15 files and the image's
+three entries, what a tool's run of the real bundle must never do), the
+stand-in bundle's paragraph no longer waits for the packager, and "What
+it lacks so far" names the distribution signature instead of the bundle.
+[The 64-bit rules](../scripts/port/native_64bit_rules.md) ("macOS trees
+and checks") gain the package's rules: release trees in
+`build/mac/release` with `build/mac/deps`; every packaged file on the
+packager's list and checked against it; images by `hdiutil create
+-srcfolder`, never `makehybrid`; nothing edits a signed bundle; a run of
+the real identifier hidden, with its own `HOME`, leaving no defaults
+domain. The macOS plan's "Package" notes how MAC-004 decided what MAC-003
+left. MAC-004 is not Done: the owner's list (the plan's Task 8, Step 3,
+about 20 minutes) has not been run.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
