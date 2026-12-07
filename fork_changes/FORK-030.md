@@ -55,6 +55,12 @@ sources; nothing in it names a width. The CI job `linux-x86_64` (FORK-031)
 uploads the x86_64 debug files the same way. Every Linux event carries the tag
 `architecture` (`i686` or `x86_64`, LP64-007 Task 2, FORK-020).
 
+macOS (FORK-093, MAC-005, [its plan](../scripts/port/macos_mac_005.md)):
+`macos_build.py` builds the same pinned SDK, native backend, for the
+macOS release tree (Task 1, 2026-12-07); the game does not load it yet.
+The plan shares the Linux adapter with macOS and adds the macOS crash
+cases, symbol upload and source context.
+
 **Sources:** [Windows adapter](../port/crash/reporting_win.c),
 [Linux adapter](../port/crash/reporting_linux.c),
 [public API](../port/include/port_crash.h), [startup/logger](../port/src/main.c),

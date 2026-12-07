@@ -1,4 +1,5 @@
-"""Build the macOS release tree: SDL2 from its pinned source archive, then the game against it.
+"""Build the macOS release tree: SDL2 from its pinned source archive, the pinned Sentry SDK, then the
+game against both.
 
 MAC-004 (scripts/port/macos_mac_004.md, Task 1), beside linux_build.py. SDL2 is 2.32.10, the
 version every macOS check ran with (the plan's decision 2), checked against a pinned SHA-256 and
@@ -7,9 +8,16 @@ decision 4). Its install name is absolute, as Homebrew's is, so the tree's game 
 built; package_macos.py rewrites it for the bundle. Source paths are mapped to relative ones, so
 neither file names the tree or the builder's home.
 
+The Sentry SDK (MAC-005, scripts/port/macos_mac_005.md, Task 1) is sentry-native at the commit
+sentry_config.json pins, checked out as the other platforms check it out, with the native backend
+they ship (decision 1). Its library takes its bundle name now, so no file says @rpath, and its
+paths are mapped for macros only, so that its dSYMs keep the absolute source paths sentry-cli
+bundles (decision 4).
+
     python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
 
-The output holds the game, symbols/IronSights.dSYM, SDL2-LICENSE.txt and macos-build.json, which
+The output holds the game, libsentry.dylib and sentry-crash beside it, include/sentry.h,
+symbols/ with the three dSYMs, SDL2-LICENSE.txt, Sentry-LICENSE.txt and macos-build.json, which
 records what the package's inputs were (package_macos.py checks the library against it).
 """
 import argparse
@@ -24,12 +32,16 @@ import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from linux_build import download  # noqa: E402  (beside this file)
+from sentry_tools import CONFIG, checkout_source, licenses  # noqa: E402  (beside this file)
 
 ROOT = Path(__file__).resolve().parents[2]
 SDL_VERSION = "2.32.10"
 SDL_SHA256 = "5f5993c530f084535c65a6879e9b26ad441169b3e25d789d83287040a9ca5165"
 SDL_URL = f"https://github.com/libsdl-org/SDL/releases/download/release-{SDL_VERSION}/SDL2-{SDL_VERSION}.tar.gz"
 SDL_LIBRARY = "libSDL2-2.0.0.dylib"
+SENTRY_LIBRARY = "libsentry.dylib"
+SENTRY_INSTALL_NAME = f"@executable_path/../Frameworks/{SENTRY_LIBRARY}"
+SENTRY_FILES = (SENTRY_LIBRARY, "sentry-crash")
 TARGET_LINE = re.compile(r"^set\(GE_MACOS_DEPLOYMENT_TARGET ([0-9]+(?:\.[0-9]+)*)\)$", re.MULTILINE)
 # A step that takes longer than this has hung (SDL builds in about 20 s here, the game in 3 min).
 STEP_SECONDS = 1800
@@ -58,12 +70,24 @@ def sdl_configure_args(source: Path, build: Path, prefix: Path, target: str) -> 
             "-DCMAKE_INSTALL_PREFIX=" + str(prefix), "-DCMAKE_INSTALL_NAME_DIR=" + str(prefix / "lib")]
 
 
+def sentry_configure_args(source: Path, build: Path, target: str) -> list:
+    """The argument list that configures the pinned Sentry SDK for arm64 at TARGET: the arguments
+    linux_build.py gives it, less the $ORIGIN run paths, with only macro paths mapped."""
+    flag = f"-fmacro-prefix-map={source}/="
+    return ["cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
+            "-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
+            "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_CXX_FLAGS=" + flag,
+            "-DSENTRY_BACKEND=native", "-DSENTRY_BUILD_SHARED_LIBS=ON", "-DSENTRY_LINK_CURL=OFF",
+            "-DSENTRY_BUILD_TESTS=OFF", "-DSENTRY_BUILD_EXAMPLES=OFF"]
+
+
 def game_configure_args(output: Path, prefix: Path, target: str) -> list:
     """The argument list that configures the game's release tree in OUTPUT against PREFIX's SDL2."""
     flag = prefix_map(ROOT)
     return ["cmake", "-S", ROOT, "-B", output, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug",
             "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", "-DGE_ROMDATA_FALLBACK=OFF",
             "-DSDL2_MACOS_ROOT=" + str(prefix), "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
+            "-DMIDAS_SENTRY_INCLUDE_DIR=" + str(output / "include"),
             "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_CXX_FLAGS=" + flag]
 
 
@@ -96,6 +120,49 @@ def sdl(work: Path, target: str) -> tuple:
     return source, prefix
 
 
+def sentry(work: Path, target: str) -> tuple:
+    """Check out and build the pinned Sentry SDK under WORK; return its source and build folders."""
+    source, build = checkout_source(work / "sentry")
+    run(*sentry_configure_args(source, build, target))
+    run("cmake", "--build", build)
+    return source, build
+
+
+def install_name(listing: str) -> str:
+    """The install name in `otool -D`'s LISTING; raises unless it is the bundle's name."""
+    lines = [line.strip() for line in listing.splitlines()[1:] if line.strip()]
+    name = lines[0].split(" (")[0] if lines else ""
+    if name != SENTRY_INSTALL_NAME:
+        raise ValueError(f"{SENTRY_LIBRARY} has the install name {name!r}, not {SENTRY_INSTALL_NAME}")
+    return name
+
+
+def stage_sentry(source: Path, build: Path, output: Path) -> dict:
+    """Copy the SDK's library, helper, header, notices and dSYMs into the release tree OUTPUT, give
+    the library its bundle name, and return the two files' SHA-256 values."""
+    for name in SENTRY_FILES:
+        shutil.copy2(build / name, output / name)
+    run("install_name_tool", "-id", SENTRY_INSTALL_NAME, output / SENTRY_LIBRARY)
+    # install_name_tool leaves the linker's ad hoc signature invalid; the tree's game loads the
+    # library from here, so it is signed again (the packager signs every file once more).
+    run("codesign", "--force", "--sign", "-", output / SENTRY_LIBRARY)
+    install_name(output_of("otool", "-D", output / SENTRY_LIBRARY))
+    (output / "include").mkdir(exist_ok=True)
+    shutil.copy2(source / "include/sentry.h", output / "include/sentry.h")
+    licenses(source, output)
+    for name in SENTRY_FILES:
+        dsym = output / "symbols" / f"{name}.dSYM"
+        shutil.rmtree(dsym, ignore_errors=True)
+        run("dsymutil", build / name, "-o", dsym)
+    return {name: sha256(output / name) for name in SENTRY_FILES}
+
+
+def sentry_record(digests: dict) -> dict:
+    """The SDK's fields of macos-build.json, as sentry-build.json records them on Linux."""
+    return dict(sentry_version=CONFIG["sdk_version"], sentry_commit=CONFIG["sdk_commit"],
+                sentry_backend="native", sentry_sha256=digests)
+
+
 def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -123,6 +190,10 @@ def record(prefix: Path, target: str) -> dict:
 def build(work: Path, output: Path) -> None:
     target = deployment_target()
     source, prefix = sdl(work, target)
+    sentry_source, sentry_build = sentry(work, target)
+    output.mkdir(parents=True, exist_ok=True)
+    (output / "symbols").mkdir(exist_ok=True)
+    digests = stage_sentry(sentry_source, sentry_build, output)
     run(*game_configure_args(output, prefix, target))
     run("cmake", "--build", output)
     symbols = output / "symbols"
@@ -130,7 +201,8 @@ def build(work: Path, output: Path) -> None:
     symbols.mkdir(exist_ok=True)
     run("dsymutil", output / "IronSights", "-o", symbols / "IronSights.dSYM")
     shutil.copy2(source / "LICENSE.txt", output / "SDL2-LICENSE.txt")
-    (output / "macos-build.json").write_text(json.dumps(record(prefix, target), indent=2) + "\n")
+    (output / "macos-build.json").write_text(
+        json.dumps(record(prefix, target) | sentry_record(digests), indent=2) + "\n")
     print(output / "IronSights")
 
 

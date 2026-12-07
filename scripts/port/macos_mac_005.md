@@ -315,12 +315,15 @@ tier.
 **Interfaces:**
 - `macos_build.sentry(work, target) -> Path`: checks out the SDK with
   `sentry_tools.checkout_source(work / "sentry")` (the pinned commit,
-  refusing a modified tree). It configures `work / "sentry-build"` with
+  refusing a modified tree), which gives the build folder `work /
+  "sentry/build"`. It configures that folder with
   `sentry_configure_args(source, build, target)`, builds it, and returns
-  the build folder.
+  the source and build folders.
 - `sentry_configure_args(source, build, target) -> list`: Ninja,
   `RelWithDebInfo`, `-DCMAKE_OSX_ARCHITECTURES=arm64`,
-  `-DCMAKE_OSX_DEPLOYMENT_TARGET=<target>`, the source prefix map,
+  `-DCMAKE_OSX_DEPLOYMENT_TARGET=<target>`, macro paths mapped
+  (`-fmacro-prefix-map=<source>/=`, as decision 4 maps the game's, so
+  that the SDK's dSYMs keep absolute source paths),
   `-DSENTRY_BACKEND=native`, `-DSENTRY_BUILD_SHARED_LIBS=ON`,
   `-DSENTRY_LINK_CURL=OFF`, `-DSENTRY_BUILD_TESTS=OFF` and
   `-DSENTRY_BUILD_EXAMPLES=OFF`: the Linux arguments, less the
@@ -328,8 +331,11 @@ tier.
 - The release tree gains `libsentry.dylib` and `sentry-crash` beside the
   game. `install_name_tool -id @executable_path/../Frameworks/
   libsentry.dylib` gives the library its bundle name now, so no file
-  says `@rpath`. The tree also gains `symbols/libsentry.dylib.dSYM` and
-  `symbols/sentry-crash.dSYM` (copied from the SDK build), `include/
+  says `@rpath`, and the library is signed ad hoc again, since
+  `install_name_tool` leaves the linker's signature invalid and the
+  tree's game loads it. The tree also gains `symbols/libsentry.dylib.dSYM` and
+  `symbols/sentry-crash.dSYM` (made by `dsymutil` from the SDK build),
+  `include/
   sentry.h` for the game's configure, and `Sentry-LICENSE.txt` from
   `sentry_tools.licenses`.
 - `macos-build.json` gains `sentry_version`, `sentry_commit`,
@@ -339,24 +345,28 @@ tier.
   include` (used from Task 2 on; until then `sentry.cmake` ignores it on
   macOS).
 
-- [ ] **Step 1:** Say that this step fetches sentry-native's source at
+- [x] **Step 1:** Say that this step fetches sentry-native's source at
   the pinned commit from GitHub (about 15 MB). Then write the failing
   tests in `test_macos_build.py`: the configure arguments name the
   backend, the target and `SENTRY_LINK_CURL=OFF`, and no `$ORIGIN`; the
   record carries the SDK's fields; and the library's install name check
   refuses `@rpath`. Run them and see them fail.
-- [ ] **Step 2:** Implement `sentry`, `sentry_configure_args`, the
+- [x] **Step 2:** Implement `sentry`, `sentry_configure_args`, the
   copies and the record. Run `python3 scripts/port/macos_build.py --work
   build/mac/deps --output build/mac/release`. Expected: the SDK builds
   with no compiler warning. `otool -L` of both files names only
   CoreFoundation, Security and libSystem, `otool -l` shows `minos 26.0`
   and no `LC_RPATH`, and `strings` of both finds no path under the
-  builder's home.
-- [ ] **Step 3:** The cache key of `build/mac/deps/downloads` in
+  builder's home. *Done on 2026-12-07: as expected, but `nm -ap` finds
+  52 and 58 debug-map (`OSO`) paths of the SDK's build tree, under the
+  builder's home, which `strings -a` does not show and `strip -S`
+  removes; the game has 421 (FORK-093, "MAC-005 Task 1"). Task 3 strips
+  the SDK's files and checks with `nm`.*
+- [x] **Step 3:** The cache key of `build/mac/deps/downloads` in
   `macos-arm64-tests` already hashes `macos_build.py`. Add the SDK's
   checkout to what is cached, keyed by `sentry_config.json` as well, so
   the runner fetches it once per pin.
-- [ ] **Step 4:** Run the tools' tests and the checks named in "Task
+- [x] **Step 4:** Run the tools' tests and the checks named in "Task
   check" for tools. Commit with FORK-093 ("MAC-005 Task 1") and a line
   in FORK-030.
 
@@ -463,7 +473,11 @@ FORK-093. None is strict tier.
   target, no `LC_RPATH`, links only under `SYSTEM_PREFIXES` and the
   bundled SDL2, and `libsentry.dylib`'s install name
   `@executable_path/../Frameworks/libsentry.dylib`. `sentry-crash` links
-  nothing from the bundle.
+  nothing from the bundle. The packager strips both SDK files with
+  `strip -S`, as it strips the game, and the check fails if `nm -ap`
+  finds an `OSO` entry in any packaged Mach-O file: `strings -a`, which
+  the check uses today, does not see the symbol table's paths (measured
+  in Task 1).
 - Signing goes inner first: `libSDL2-2.0.0.dylib`, `libsentry.dylib`,
   `sentry-crash`, then the bundle. The check verifies each file's
   signature and the bundle's `--deep --strict` on the attached image.
@@ -495,8 +509,9 @@ FORK-030. None is strict tier.
   of `-ffile-prefix-map=<root>/=` (decision 4). `__FILE__` in the
   shipped game stays relative. The debug information, which reaches
   only the dSYM because the packager strips the debug map, keeps
-  absolute paths that `sentry-cli` can read. The SDL2 and SDK builds
-  keep their maps, since their sources are not uploaded.
+  absolute paths that `sentry-cli` can read. SDL2 keeps its map, since
+  its sources are not uploaded. The SDK has mapped only macros since
+  Task 1, so `upload --include-sources` can bundle its sources too.
 - `sentry_config.json` gains `"sentry-cli-Darwin-universal":
   "2d1b118fa46960ba5e8e0cca9a6e197366905776a0ddc5a89c7d05a3908b77db"`.
   `sentry_tools.cli()` chooses the asset by `sys.platform` (`darwin`,

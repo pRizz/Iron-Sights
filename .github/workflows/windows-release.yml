@@ -754,15 +754,19 @@ jobs:
       # MAC-004: the release tree with SDL2 from its pinned source archive, the
       # bundle and disk image, and the package check without a ROM. The image is
       # kept as an unsigned workflow artifact for a week and never published.
+      # MAC-005: the tree also builds the pinned Sentry SDK, whose checkout is
+      # cached with SDL2's archive.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: build/mac/deps/downloads
-          key: macos-sdl2-${{ hashFiles('scripts/port/macos_build.py') }}
+          path: |
+            build/mac/deps/downloads
+            build/mac/deps/sentry/source
+          key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
       - name: Choose build identity
         run: |
           echo "MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
           echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
-      - name: Build the release tree with the pinned SDL2
+      - name: Build the release tree with the pinned SDL2 and Sentry SDK
         timeout-minutes: 20
         run: |
           python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
@@ -770,8 +774,10 @@ jobs:
           python3 -c "import json; m=json.load(open('build/mac/release/generated/build-info.json')); assert m['ci'] and not m['dirty'] and m['architecture'] == 'aarch64'"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: build/mac/deps/downloads
-          key: macos-sdl2-${{ hashFiles('scripts/port/macos_build.py') }}
+          path: |
+            build/mac/deps/downloads
+            build/mac/deps/sentry/source
+          key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
       - name: Package the game as a bundle and a disk image
         timeout-minutes: 5
         run: python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist

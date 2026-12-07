@@ -1,4 +1,4 @@
-"""ROM-free tests for the macOS release build's arguments and its pins (MAC-004 Task 1)."""
+"""ROM-free tests for the macOS release build's arguments and its pins (MAC-004 Task 1, MAC-005 Task 1)."""
 import contextlib
 import importlib.util
 import io
@@ -83,6 +83,65 @@ class GameArguments(unittest.TestCase):
         # Assert
         self.assertIn("-DCMAKE_C_FLAGS=" + flag, arguments)
         self.assertIn("-DCMAKE_CXX_FLAGS=" + flag, arguments)
+
+
+class SentryArguments(unittest.TestCase):
+    def test_the_sdk_is_the_shared_native_backend_at_the_target(self):
+        # Arrange / Act
+        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "26.0"))
+        # Assert
+        for expected in ("-DSENTRY_BACKEND=native", "-DSENTRY_BUILD_SHARED_LIBS=ON",
+                         "-DSENTRY_LINK_CURL=OFF", "-DSENTRY_BUILD_TESTS=OFF",
+                         "-DSENTRY_BUILD_EXAMPLES=OFF", "-DCMAKE_OSX_ARCHITECTURES=arm64",
+                         "-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0"):
+            self.assertIn(expected, arguments)
+
+    def test_the_sdk_carries_no_linux_run_path(self):
+        # Arrange / Act
+        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "26.0"))
+        # Assert
+        self.assertFalse([a for a in arguments if "$ORIGIN" in a or "RPATH" in a])
+
+    def test_the_sdk_maps_only_macro_paths(self):
+        # Arrange / Act
+        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "26.0"))
+        # Assert
+        self.assertIn("-DCMAKE_C_FLAGS=-fmacro-prefix-map=/SOURCE/=", arguments)
+        self.assertFalse([a for a in arguments if "-ffile-prefix-map" in a])
+
+    def test_the_game_is_configured_against_the_sdk_header(self):
+        # Arrange / Act
+        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "26.0"))
+        # Assert
+        self.assertIn("-DMIDAS_SENTRY_INCLUDE_DIR=/OUTPUT/include", arguments)
+
+
+class SentryInstallName(unittest.TestCase):
+    def test_the_bundle_name_is_accepted(self):
+        # Arrange
+        listing = "libsentry.dylib:\n\t@executable_path/../Frameworks/libsentry.dylib (compatibility version 0.0.0)\n"
+        # Act / Assert
+        self.assertEqual(macos_build.install_name(listing), macos_build.SENTRY_INSTALL_NAME)
+
+    def test_an_rpath_name_is_refused(self):
+        # Arrange
+        listing = "libsentry.dylib:\n\t@rpath/libsentry.dylib (compatibility version 0.0.0)\n"
+        # Act / Assert
+        with self.assertRaises(ValueError):
+            macos_build.install_name(listing)
+
+
+class SentryRecord(unittest.TestCase):
+    def test_the_record_names_the_pinned_sdk_and_its_files(self):
+        # Arrange
+        digests = {name: "0" * 64 for name in macos_build.SENTRY_FILES}
+        # Act
+        fields = macos_build.sentry_record(digests)
+        # Assert
+        self.assertEqual(fields["sentry_version"], macos_build.CONFIG["sdk_version"])
+        self.assertEqual(fields["sentry_commit"], macos_build.CONFIG["sdk_commit"])
+        self.assertEqual(fields["sentry_backend"], "native")
+        self.assertEqual(set(fields["sentry_sha256"]), {"libsentry.dylib", "sentry-crash"})
 
 
 class Pins(unittest.TestCase):

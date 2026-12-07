@@ -3568,6 +3568,40 @@ stripped program names no path of its folder. The macOS plan's
 milestone line, decisions and status table record the plan and its
 acceptance.
 
+**MAC-005 Task 1 (2026-12-07): the pinned SDK, built for macOS.**
+`macos_build.py` checks out sentry-native at the commit
+`sentry_config.json` pins, with `sentry_tools.checkout_source` (into
+`build/mac/deps/sentry`), and builds it for arm64 at the deployment
+target with the native backend, shared, curl opened at run time and
+only macro paths mapped (`sentry_configure_args`). It copies
+`libsentry.dylib` and `sentry-crash` beside the release game, gives the
+library the install name `@executable_path/../Frameworks/libsentry.dylib`
+and signs it ad hoc again (`install_name_tool` invalidates the linker's
+signature), refuses any other install name, and adds `include/sentry.h`,
+`Sentry-LICENSE.txt` and the two files' dSYMs under `symbols/`;
+`macos-build.json` gains `sentry_version`, `sentry_commit`,
+`sentry_backend` and the two files' SHA-256 values. The game is
+configured with `MIDAS_SENTRY_INCLUDE_DIR`, which `sentry.cmake` does
+not read on macOS until Task 2. CI's `macos-arm64-tests` caches the
+SDK's checkout with SDL2's archive under one key that also hashes
+`sentry_config.json`. Checked on the owner's Mac: seven new tests in
+`test_macos_build.py` failed first and then passed with the others (18);
+the release tree built in 6.8 s of wall time with the game already
+built (the SDK's 114 steps with no compiler warning; the one linker
+warning, the game's `__DATA,__common` alignment, is MAC-001's); `otool`
+shows both files arm64 at `minos 26.0`, with no `LC_RPATH`, linking only
+CoreFoundation, Security and libSystem, the library's own name the
+bundle's; `codesign -v` passes on the library; each dSYM's UUID is its
+file's (`1A85A1E1-...-FBEB564935FF` for the library, `FC75F237-...-
+BA90F23AE9D7` for the helper); the SDK's dSYMs keep absolute source
+paths. `strings -a` finds no path under the builder's home in either
+file or in the game, but `nm -ap` finds 52, 58 and 421 debug-map
+(`OSO`) entries naming the build trees, which `strip -S` removes: the
+packager strips the game already, and Task 3 strips the SDK's files and
+checks with `nm`. `test_sentry_tools.py` and `test_package_macos.py`
+pass; `actionlint` reports the workflow's four existing shellcheck
+findings and none from this change.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
