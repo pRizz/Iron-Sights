@@ -9,9 +9,11 @@ It refuses a folder that already holds a bundle, and a tree that is not a releas
 build (package_linux.py's refusals by cache option), a game that is not arm64 alone, a
 build-info.json that does not name aarch64, a tree without macos-build.json, an SDL2 that is not
 the one that file records (Homebrew's is refused), or a minos that is not the deployment target.
-The bundle holds exactly package_macos_checks.bundle_sources(); the game is stripped of its debug
-symbols (they stay in the tree's dSYM), both Mach-O files are pointed at the bundled SDL2, and the
-library and then the bundle are signed. Nothing touches the bundle after that.
+The bundle holds exactly package_macos_checks.bundle_sources(); the game, the Sentry SDK and its
+helper are stripped of their debug maps (their dSYMs stay in the tree), the game and SDL2 are
+pointed at the bundled SDL2, and the inner code (SIGNED_INNER) and then the bundle are signed.
+Nothing touches the bundle after that. The SDK and helper (MAC-005 Task 3) must be the ones
+macos-build.json records.
 
 Then (Task 5) it writes Iron-Sights-macos-arm64.dmg, holding the app, a link to /Applications and
 START-HERE.txt, with SHA256SUMS-macos-arm64.txt, macos-arm64-build-info.json and
@@ -83,7 +85,12 @@ def refuse_unshippable_tree(build: Path, target: str) -> Path:
         raise ValueError(f"{game} does not link the pinned SDL2 {library} (it links {linked})")
     if not library.is_file() or sha256(library) != record["sdl_library_sha256"]:
         raise ValueError(f"{library} is not the SDL2 macos-build.json records")
-    for path in (game, library):
+    for name, digest in record.get("sentry_sha256", {}).items():
+        if not (build / name).is_file() or sha256(build / name) != digest:
+            raise ValueError(f"{build / name} is not the Sentry file macos-build.json records")
+    if set(record.get("sentry_sha256", {})) != {checks.SENTRY_LIBRARY, checks.HELPER}:
+        raise ValueError(f"{record_path} records no Sentry SDK: build it with macos_build.py")
+    for path in (game, library, build / checks.SENTRY_LIBRARY, build / checks.HELPER):
         if minos(path) != [target]:
             raise ValueError(f"{path} is built for {minos(path)}, not macOS {target}")
     return library
@@ -115,13 +122,21 @@ def make_bundle(build: Path, output: Path) -> Path:
             copy(source, contents / relative)
     copy(library, contents / "Frameworks" / checks.LIBRARY)
     game, bundled = contents / "MacOS" / checks.EXECUTABLE, contents / "Frameworks" / checks.LIBRARY
-    run("strip", "-S", game)
+    reporter = (contents / "Frameworks" / checks.SENTRY_LIBRARY, contents / "MacOS" / checks.HELPER)
+    for path in (game, *reporter):
+        run("strip", "-S", path)
     run("install_name_tool", "-id", checks.INSTALL_NAME, bundled)
     run("install_name_tool", "-change", library, checks.INSTALL_NAME, game)
     build_info = json.loads((build / "generated/build-info.json").read_text())
     (contents / "Info.plist").write_bytes(plistlib.dumps(checks.info_plist(build_info, target)))
     (contents / "Resources/build-inputs.json").write_text(json.dumps(build_inputs(build, library), indent=2) + "\n")
-    run("codesign", "--force", "--sign", "-", "--timestamp=none", bundled)
+    for relative in checks.SIGNED_INNER:
+        run("codesign", "--force", "--sign", "-", "--timestamp=none", contents / relative)
+    # The reporter's record names the files as shipped: stripped and signed. It is a resource, so
+    # it is written before the bundle's own signature seals it.
+    record = json.loads((build / "macos-build.json").read_text())
+    reporting = checks.sentry_build_info(record, {path.name: sha256(path) for path in reporter})
+    (contents / "Resources/sentry-build.json").write_text(json.dumps(reporting, indent=2) + "\n")
     run("codesign", "--force", "--sign", "-", "--timestamp=none", "--identifier", checks.IDENTIFIER, app)
     return app
 

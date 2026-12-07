@@ -494,15 +494,19 @@ FORK-093. None is strict tier.
   no process from the bundle other than the game appears in the
   application list during a run.
 
-- [ ] **Step 1:** Write the failing tests: the list holds the four new
+- [x] **Step 1:** Write the failing tests: the list holds the four new
   paths, a bundle missing one is refused, an `@rpath` install name is
   refused, and the signing order puts the bundle last. Run
   `test_package_macos.py` and see them fail.
-- [ ] **Step 2:** Implement, package, and run the package check.
+- [x] **Step 2:** Implement, package, and run the package check.
   Expected: `package_macos: OK`, the 20 missions and the platform cases
   as before, the image's size recorded in FORK-093 (it was 3.2 MB), and
-  no Dock icon for the helper.
-- [ ] **Step 3:** Run the "Task check" for tools and commit with
+  no Dock icon for the helper. *Done on 2026-12-07: `OK (6 checks)`, 3,537,991
+  bytes. The check's runs set `GE_NOINPUT`, which leaves reporting off,
+  so the helper never ran in them. It runs only at a crash, for about
+  0.2 s, and a watch through one by hand saw no Dock app (FORK-093,
+  "MAC-005 Task 3"). Task 5's cases watch for it.*
+- [x] **Step 3:** Run the "Task check" for tools and commit with
   FORK-093 ("MAC-005 Task 3").
 
 ### Task 4: Debug files and source context

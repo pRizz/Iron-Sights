@@ -3656,6 +3656,46 @@ Linux, and the game exited with status 139. `settings_placement.py` and
 `settings_reset.py` pass: the Crash Reporting row is in both macOS menus,
 and `crash_reporting` stays in `sResetNever`.
 
+**MAC-005 Task 3 (2026-12-07): the bundle carries the reporter.**
+`package_macos_checks.bundle_sources()` adds `MacOS/sentry-crash`,
+`Frameworks/libsentry.dylib`, `Resources/Sentry-LICENSE.txt` and
+`Resources/sentry-build.json`. The last holds the SDK's version, commit,
+backend, `aarch64` and the SHA-256 of the two files as signed in the
+bundle (`sentry_build_info`, checked by `reporter_record_problems`). The
+packager refuses a tree whose two files are not the ones
+`macos-build.json` records, or whose `minos` is not the target. It
+strips the game and both SDK files with `strip -S`, points the game and
+SDL2 at the bundled SDL2, signs the inner code (`SIGNED_INNER`: SDL2,
+the SDK, the helper) one file at a time, writes `sentry-build.json`, and
+signs the bundle last. The Mach-O checks cover the four files: the SDK
+and helper may link nothing from the bundle, the SDK's install name must
+be the bundle's, and `debug_map_problems` fails on any `OSO` entry `nm
+-ap` finds (`strings -a` misses those, as Task 1 found). `bundle_problems`
+verifies each inner file's signature with `codesign --verify --strict`
+as well as the bundle's. The platform check's Dock watch
+(`own_processes`) counts the helper beside the game with the game and its
+icon worker. Checked: the eight new tests in `test_package_macos.py`
+(`Reporter`, `ReporterRecord`) and one in `test_macos_platform_cases.py`
+failed first and then passed with the rest. The release tree packaged
+here had been rebuilt with Task 4's macro-only map, then uncommitted.
+Its image is 3,537,991 bytes (3.2 MB before). In the bundle, `nm -ap`
+finds no `OSO` entry and `strings -a` no path under the builder's home
+in the game, the SDK or the helper, and `codesign --verify --strict
+--deep` passes. `package_macos.py check ... --rom` said `package_macos:
+OK (6 checks)` in 4 min 29 s: the 20 missions and both platform passes
+(2 checks on the image, 13 on a copy) as before. Its 37 game runs all
+logged `active=0`, because the `GE_NOINPUT` that every hidden run sets
+(`lp64_play_run.host_video_variables`) leaves reporting off. So the
+local release tree's compiled-in public DSN reached nothing, and the
+helper never ran there. Run by hand against a loopback receiver, the
+bundled game reported: one event and exit status 139, the image named
+`29bec379-...-a5c99b5b5897` as in the tree (`strip -S` keeps
+`LC_UUID`), and two frames inside it. During play with reporting active
+no helper ran, since the native backend starts `sentry-crash` only at a
+crash. A watch every 10 ms through a crash saw only the game, never
+listed as a Dock app. The helper lives about 0.2 s and is a
+command-line tool with no `Info.plist`; Task 5's cases watch for it.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

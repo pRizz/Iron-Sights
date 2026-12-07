@@ -152,12 +152,13 @@ def app_types(listing: str) -> dict[int, str]:
 
 def own_processes(program: Path, listing: str) -> list[int]:
     """The ids in LISTING, `ps -axww -o pid=,command=`'s output, of the processes running
-    PROGRAM: the game and its icon worker, which runs the same file."""
-    prefix = f'{program} '
+    PROGRAM: the game and its icon worker, which runs the same file, and the crash reporter's
+    helper beside it (MAC-005), which must stay out of the Dock as well."""
+    prefixes = (f'{program} ', f'{program.parent / "sentry-crash"} ')
     pids = []
     for line in listing.splitlines():
         pid, _, command = line.strip().partition(' ')
-        if f'{command.strip()} '.startswith(prefix):
+        if f'{command.strip()} '.startswith(prefixes):
             pids.append(int(pid))
     return pids
 

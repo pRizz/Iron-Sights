@@ -359,6 +359,18 @@ class OwnProcesses(unittest.TestCase):
         # Assert
         self.assertEqual(pids, [100, 101])
 
+    def test_the_crash_helper_beside_the_game_is_found(self):
+        # Arrange: MAC-005's helper, which the SDK starts from the game's folder
+        listing = (f'  100 {PROGRAM}\n'
+                   f'  104 {PROGRAM.parent / "sentry-crash"} 100\n'
+                   '  105 /Applications/Iron Sights.app/Contents/MacOS/sentry-crash 7\n')
+
+        # Act
+        pids = cases.own_processes(PROGRAM, listing)
+
+        # Assert
+        self.assertEqual(pids, [100, 104])
+
     def test_arguments_after_the_program_are_allowed(self):
         # Act
         pids = cases.own_processes(PROGRAM, f'  100 {PROGRAM} --rom-file x\n')

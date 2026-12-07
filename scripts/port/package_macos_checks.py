@@ -3,9 +3,12 @@
 MAC-004 (scripts/port/macos_mac_004.md, Task 4). The bundle holds exactly the files of
 bundle_sources(); its two Mach-O files are arm64 alone, built for the deployment target, carry no
 LC_RPATH and link only the system and the bundled SDL2; its Info.plist is info_plist()'s; its
-icon and defaults are the repository's bytes; and its ad hoc signature verifies. The parsing
+icon and defaults are the repository's bytes; and its ad hoc signature verifies. Since MAC-005
+(scripts/port/macos_mac_005.md, Task 3) it also holds the crash reporter: the SDK in Frameworks
+and its helper beside the game, four Mach-O files in all, none keeping a debug map. The parsing
 functions take the tools' text, so the tests need no Mac; bundle_problems() runs the tools.
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,6 +23,11 @@ BUNDLE_NAME = "Iron Sights.app"
 EXECUTABLE = "IronSights"
 LIBRARY = "libSDL2-2.0.0.dylib"
 INSTALL_NAME = f"@executable_path/../Frameworks/{LIBRARY}"
+SENTRY_LIBRARY = "libsentry.dylib"
+SENTRY_INSTALL_NAME = f"@executable_path/../Frameworks/{SENTRY_LIBRARY}"
+HELPER = "sentry-crash"
+# The bundle's inner code, signed in this order before the bundle itself.
+SIGNED_INNER = (f"Frameworks/{LIBRARY}", f"Frameworks/{SENTRY_LIBRARY}", f"MacOS/{HELPER}")
 SYSTEM_PREFIXES = ("/usr/lib/", "/System/Library/")
 SIGNATURE = "_CodeSignature/CodeResources"
 # The package's defaults, as macos_platform_cases.DEFAULT_FILES and port_macos.h name them: the
@@ -57,9 +65,19 @@ def bundle_sources(build: Path) -> dict:
     resources = {f"Resources/{name}": ROOT / source for source, name in DEFAULT_FILES + NOTICES + (ICON,)}
     resources.update({"Resources/SDL2-LICENSE.txt": build / "SDL2-LICENSE.txt",
                       "Resources/build-info.json": build / "generated/build-info.json",
-                      "Resources/build-inputs.json": None})
+                      "Resources/build-inputs.json": None,
+                      "Resources/Sentry-LICENSE.txt": build / "Sentry-LICENSE.txt",
+                      "Resources/sentry-build.json": None})
     return {"Info.plist": None, f"MacOS/{EXECUTABLE}": build / EXECUTABLE,
-            f"Frameworks/{LIBRARY}": None, **resources, SIGNATURE: None}
+            f"MacOS/{HELPER}": build / HELPER, f"Frameworks/{LIBRARY}": None,
+            f"Frameworks/{SENTRY_LIBRARY}": build / SENTRY_LIBRARY, **resources, SIGNATURE: None}
+
+
+def sentry_build_info(record: dict, digests: dict) -> dict:
+    """The bundle's sentry-build.json, as the Linux packages write theirs: the pinned SDK the release
+    tree's RECORD names, and the bundled files' SHA-256 values (DIGESTS), taken after stripping."""
+    return dict(sdk_version=record["sentry_version"], sdk_commit=record["sentry_commit"],
+                architecture="aarch64", backend=record["sentry_backend"], sha256=digests)
 
 
 def info_plist(build_info: dict, target: str, identifier: str = IDENTIFIER) -> dict:
@@ -86,13 +104,14 @@ def file_list_problems(found: set, expected: set) -> list:
             + [f"a file is missing: {path}" for path in sorted(expected - found)])
 
 
-def link_problems(name: str, otool_l: str, own_id: str = "") -> list:
+def link_problems(name: str, otool_l: str, own_id: str = "", allowed: tuple = (INSTALL_NAME,)) -> list:
     """What is wrong with what NAME links, from `otool -L` text: anything but the system's
-    libraries and the bundled SDL2. A library's own install name (OWN_ID) is its first line."""
+    libraries and the ALLOWED bundled ones (SDL2 by default). A library's own install name
+    (OWN_ID) is its first line."""
     problems = []
     for line in otool_l.splitlines()[1:]:
         path = line.strip().split(" (")[0]
-        if path and path != own_id and path != INSTALL_NAME and not path.startswith(SYSTEM_PREFIXES):
+        if path and path != own_id and path not in allowed and not path.startswith(SYSTEM_PREFIXES):
             problems.append(f"{name} links {path}")
     return problems
 
@@ -105,6 +124,21 @@ def load_command_problems(name: str, otool_load: str, target: str) -> list:
     if found != [target]:
         problems.append(f"{name} is built for {found or 'no macOS'}, not {target}")
     return problems
+
+
+def reporter_record_problems(info: dict, found: dict) -> list:
+    """What differs between sentry-build.json's INFO and the bundled reporter files' SHA-256
+    values (FOUND), each by name."""
+    return [f"Resources/sentry-build.json does not match the bundled {name}"
+            for name in sorted(set(info.get("sha256", {})) | set(found))
+            if info.get("sha256", {}).get(name) != found.get(name)]
+
+
+def debug_map_problems(name: str, nm_ap: str) -> list:
+    """A debug map left in NAME, from `nm -ap` text: its OSO entries name object files of the
+    build tree, under the builder's home, which `strings -a` does not show (MAC-005 Task 1)."""
+    count = sum(1 for line in nm_ap.splitlines() if " OSO " in line)
+    return [f"{name} keeps a debug map of {count} object files"] if count else []
 
 
 def plist_problems(found: dict, expected: dict) -> list:
@@ -132,9 +166,13 @@ def files_under(folder: Path) -> set:
 
 
 def mach_o_problems(contents: Path, target: str) -> list:
-    """The two Mach-O files' architecture, load commands, links and strings."""
+    """The four Mach-O files' architecture, load commands, links, strings and debug maps. The game
+    may link the bundled SDL2; the SDK and its helper link only the system."""
     problems = []
-    for relative, own_id in ((f"MacOS/{EXECUTABLE}", ""), (f"Frameworks/{LIBRARY}", INSTALL_NAME)):
+    for relative, own_id, allowed in ((f"MacOS/{EXECUTABLE}", "", (INSTALL_NAME,)),
+                                      (f"Frameworks/{LIBRARY}", INSTALL_NAME, ()),
+                                      (f"Frameworks/{SENTRY_LIBRARY}", SENTRY_INSTALL_NAME, ()),
+                                      (f"MacOS/{HELPER}", "", ())):
         path = contents / relative
         if not path.is_file():
             continue
@@ -142,7 +180,8 @@ def mach_o_problems(contents: Path, target: str) -> list:
         if archs != ["arm64"]:
             problems.append(f"{relative} holds {archs}, not arm64 alone")
         problems += load_command_problems(relative, output("otool", "-l", path).stdout, target)
-        problems += link_problems(relative, output("otool", "-L", path).stdout, own_id)
+        problems += link_problems(relative, output("otool", "-L", path).stdout, own_id, allowed)
+        problems += debug_map_problems(relative, output("nm", "-ap", path).stdout)
         text = output("strings", "-a", path).stdout
         problems += [f"{relative} names {word}" for word in ("/Users/", str(ROOT)) if word in text]
     return problems
@@ -164,6 +203,15 @@ def bundle_problems(app: Path, target: str) -> list:
         copy = contents / "Resources" / name
         if copy.is_file() and copy.read_bytes() != (ROOT / source).read_bytes():
             problems.append(f"Resources/{name} differs from {source}")
+    record = contents / "Resources/sentry-build.json"
+    if record.is_file():
+        found = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()
+                 for path in (contents / "Frameworks" / SENTRY_LIBRARY, contents / "MacOS" / HELPER) if path.is_file()}
+        problems += reporter_record_problems(json.loads(record.read_text()), found)
+    for relative in SIGNED_INNER:
+        inner = output("codesign", "--verify", "--strict", contents / relative)
+        if inner.returncode != 0:
+            problems.append(f"codesign --verify {relative}: {inner.stderr.strip().splitlines()[:1]}")
     verify = output("codesign", "--verify", "--deep", "--strict", app)
     if verify.returncode != 0:
         lines = [line for line in verify.stderr.splitlines() if line.strip()]

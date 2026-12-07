@@ -97,7 +97,8 @@ class BundleSources(unittest.TestCase):
             "Resources/midas_ini_help.txt", "Resources/Data/shaders_base.txt", "Resources/LICENSE.txt",
             "Resources/SDL2-LICENSE.txt", "Resources/Save-Transfer-LICENSE.txt",
             "Resources/Open-Assets-LICENSE.txt", "Resources/build-info.json", "Resources/build-inputs.json",
-            "_CodeSignature/CodeResources"]))
+            "Frameworks/libsentry.dylib", "MacOS/sentry-crash", "Resources/Sentry-LICENSE.txt",
+            "Resources/sentry-build.json", "_CodeSignature/CodeResources"]))
 
     def test_every_repository_file_it_copies_exists(self):
         # Act
@@ -149,6 +150,75 @@ class Links(unittest.TestCase):
 
         # Assert
         self.assertEqual(problems, ["MacOS/IronSights links /opt/homebrew/opt/sdl2/lib/libSDL2-2.0.0.dylib"])
+
+
+class Reporter(unittest.TestCase):
+    """The crash reporter in the bundle (MAC-005 Task 3)."""
+
+    def test_the_sdk_may_not_link_sdl2(self):
+        # Arrange
+        links = ("libsentry.dylib:\n\t@executable_path/../Frameworks/libsentry.dylib (compatibility version 0.0.0)\n"
+                 "\t@executable_path/../Frameworks/libSDL2-2.0.0.dylib (compatibility version 1.0.0)\n")
+        # Act
+        problems = checks.link_problems("Frameworks/libsentry.dylib", links, checks.SENTRY_INSTALL_NAME, allowed=())
+        # Assert
+        self.assertEqual(problems, ["Frameworks/libsentry.dylib links @executable_path/../Frameworks/libSDL2-2.0.0.dylib"])
+
+    def test_an_rpath_install_name_is_named(self):
+        # Arrange
+        links = "libsentry.dylib:\n\t@rpath/libsentry.dylib (compatibility version 0.0.0)\n"
+        # Act
+        problems = checks.link_problems("Frameworks/libsentry.dylib", links, checks.SENTRY_INSTALL_NAME, allowed=())
+        # Assert
+        self.assertEqual(problems, ["Frameworks/libsentry.dylib links @rpath/libsentry.dylib"])
+
+    def test_a_debug_map_is_named(self):
+        # Arrange
+        nm = ("0000000000000000 - 00 0000    SO /Users/me/src/\n"
+              "000000006b171fa7 - 00 0001   OSO /Users/me/build/CMakeFiles/sentry.dir/src/a.c.o\n"
+              "000000006b171fa8 - 00 0001   OSO /Users/me/build/CMakeFiles/sentry.dir/src/b.c.o\n")
+        # Act
+        problems = checks.debug_map_problems("MacOS/sentry-crash", nm)
+        # Assert
+        self.assertEqual(problems, ["MacOS/sentry-crash keeps a debug map of 2 object files"])
+
+    def test_a_stripped_file_has_no_debug_map_problem(self):
+        # Act / Assert
+        self.assertEqual(checks.debug_map_problems("MacOS/IronSights", "0000000100000000 T _main\n"), [])
+
+    def test_inner_code_is_signed_before_the_bundle(self):
+        # Act
+        order = checks.SIGNED_INNER
+        # Assert
+        self.assertEqual(order, ("Frameworks/libSDL2-2.0.0.dylib", "Frameworks/libsentry.dylib", "MacOS/sentry-crash"))
+
+    def test_the_reporter_record_names_the_pinned_sdk_and_the_bundled_files(self):
+        # Arrange
+        record = {"sentry_version": "0.17.4", "sentry_commit": "c" * 40, "sentry_backend": "native",
+                  "sentry_sha256": {"libsentry.dylib": "a" * 64, "sentry-crash": "b" * 64}}
+        digests = {"libsentry.dylib": "1" * 64, "sentry-crash": "2" * 64}
+        # Act
+        info = checks.sentry_build_info(record, digests)
+        # Assert
+        self.assertEqual(info, {"sdk_version": "0.17.4", "sdk_commit": "c" * 40, "architecture": "aarch64",
+                                "backend": "native", "sha256": digests})
+
+
+class ReporterRecord(unittest.TestCase):
+    def test_a_file_that_changed_after_the_record_is_named(self):
+        # Arrange
+        info = {"sha256": {"libsentry.dylib": "1" * 64, "sentry-crash": "2" * 64}}
+        found = {"libsentry.dylib": "1" * 64, "sentry-crash": "3" * 64}
+        # Act
+        problems = checks.reporter_record_problems(info, found)
+        # Assert
+        self.assertEqual(problems, ["Resources/sentry-build.json does not match the bundled sentry-crash"])
+
+    def test_matching_files_pass(self):
+        # Arrange
+        digests = {"libsentry.dylib": "1" * 64, "sentry-crash": "2" * 64}
+        # Act / Assert
+        self.assertEqual(checks.reporter_record_problems({"sha256": digests}, dict(digests)), [])
 
 
 class LoadCommands(unittest.TestCase):
