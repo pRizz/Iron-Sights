@@ -126,58 +126,6 @@ size_t portMacExecutablePath(char *buffer, size_t size)
     return length;
 }
 
-/* The four keys' USB usage numbers, which are SDL's scancodes for them
- * (SDL_SCANCODE_LALT and so on; video.c checks the two agree). */
-#define MAC_KEY_LEFT_ALT 226
-#define MAC_KEY_LEFT_GUI 227
-#define MAC_KEY_RIGHT_ALT 230
-#define MAC_KEY_RIGHT_GUI 231
-
-/* ASCII letters only: every name in the table is ASCII. */
-static int sameNameIgnoringCase(const char *a, const char *b)
-{
-    for (; *a != '\0' && *b != '\0'; a++, b++)
-    {
-        char x = (*a >= 'A' && *a <= 'Z') ? (char) (*a - 'A' + 'a') : *a;
-        char y = (*b >= 'A' && *b <= 'Z') ? (char) (*b - 'A' + 'a') : *b;
-
-        if (x != y)
-        {
-            return 0;
-        }
-    }
-    return *a == *b;
-}
-
-int portMacModifierKey(const char *name)
-{
-    static const struct
-    {
-        const char *name;
-        int scancode;
-    } s_Names[] = {
-        {"Left Alt", MAC_KEY_LEFT_ALT},       {"Right Alt", MAC_KEY_RIGHT_ALT},
-        {"Left GUI", MAC_KEY_LEFT_GUI},       {"Right GUI", MAC_KEY_RIGHT_GUI},
-        {"Left Windows", MAC_KEY_LEFT_GUI},   {"Right Windows", MAC_KEY_RIGHT_GUI},
-        {"Left Option", MAC_KEY_LEFT_ALT},    {"Right Option", MAC_KEY_RIGHT_ALT},
-        {"Left Command", MAC_KEY_LEFT_GUI},   {"Right Command", MAC_KEY_RIGHT_GUI},
-    };
-    size_t i;
-
-    if (name == NULL)
-    {
-        return 0;
-    }
-    for (i = 0; i < sizeof(s_Names) / sizeof(s_Names[0]); i++)
-    {
-        if (sameNameIgnoringCase(name, s_Names[i].name))
-        {
-            return s_Names[i].scancode;
-        }
-    }
-    return 0;
-}
-
 int portMacWheelNotches(int x, int y, int shiftHeld)
 {
     if (y != 0 || !shiftHeld)

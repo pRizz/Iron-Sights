@@ -2747,7 +2747,14 @@ and the Windows row's two inferences are right. "The laptop's session
 for MAC-003" below has the names SDL gave before and after its video
 started and the game's run. Since FORK-122, the same day, the Windows
 build reads `Left Windows`, `Right Windows` and `Menu` as the keys it
-wrote them for; the table's other cells are as they were.
+wrote them for; the table's other cells are as they were. *Closed on
+2026-12-07 ([FORK-122](FORK-122.md)):* every build now reads all of these
+names, and `Application` and `Menu` as the Application key, from one
+table, `portKeyName` in `port/src/port_key_names.c`, asked before SDL, so
+every cell of the table above is a yes. `portMacModifierKey` and its
+`__APPLE__` block in `videoParseBindValue` are gone, folded into it;
+`test_macos_keys.c` tests the same ten names through `portKeyName`, and
+`test_start_input.c` needs no stand-in.
 
 *The green button.* `portMacWindowToggleFullScreen`
 ([`port_macos_panel.c`](../port/src/port_macos_panel.c), a video build's)
@@ -3076,7 +3083,8 @@ owner's Windows laptop as on 2026-12-05: a linked worktree, and the
   names changes a shipped build, so it was left with the owner beside
   decision 4's other direction. *The owner asked for the fix the same
   day: FORK-122 makes the Windows build read its own names; a Mac's
-  reading of a Windows file's `Menu` is as it was.* Not done: the two
+  reading of a Windows file's `Menu` is as it was (until 2026-12-07,
+  when FORK-122's table became every build's).* Not done: the two
   keys were not pressed
   on the bind screen; that Windows' SDL gives them scancodes 101 and 227
   is SDL's own table.

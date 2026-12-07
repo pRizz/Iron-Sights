@@ -305,9 +305,12 @@ software; give that run `--timeout-scale 4`.
   video starts and writes them (the bind screen) after, so it reads `Left
   Alt`, `Right Alt`, `Left GUI`, `Right GUI`, `Left Windows`, `Right
   Windows`, `Left Option`, `Right Option`, `Left Command` and `Right
-  Command` as those keys whenever SDL does not (`portMacModifierKey`), and
-  writes names as SDL gives them. Windows and Linux do not read a Mac's
-  names (FORK-093 has the table). Platform case (k) checks a Windows file.
+  Command` as those keys whenever they are read, and writes names as SDL
+  gives them. Since FORK-122 (2026-12-07) every build reads them, and
+  `Application` and Windows' and Linux's `Menu` as the Application key,
+  from one table (`portKeyName`, `port/src/port_key_names.c`), so a
+  Mac's file reads on Windows and Linux as well; MAC-003's
+  `portMacModifierKey` is gone. Platform case (k) checks a Windows file.
 - **The pointer.** The system's arrow is hidden over the game by the
   window server's hide count (`portMacPointerSetHidden`,
   `port/src/port_macos.c`), set each poll by `input_pc.c`. While the

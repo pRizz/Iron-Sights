@@ -16,9 +16,10 @@
 # rule for a file panel's answer and that AppKit has every message the panel
 # code sends, with the types it was written for. No panel is opened. And,
 # built on their own from test_macos_keys.c and test_macos_display_mode.c
-# (MAC-003 Task 10), the ten Option and Command key names port_macos.c reads
-# in a midas.ini from Windows, Linux or a Mac, and its rule for when the exit
-# saves the Display Mode; and, from test_macos_wheel.c, that a wheel notch
+# (MAC-003 Task 10), the ten Option and Command key names the game reads in
+# a midas.ini from Windows, Linux or a Mac (port/src/port_key_names.c since
+# FORK-122), and port_macos.c's rule for when the exit saves the Display
+# Mode; and, from test_macos_wheel.c, that a wheel notch
 # AppKit turned sideways because a Shift key is held still reaches the Mouse
 # Wheel binds.
 # The file compiles only on macOS, so elsewhere this harness says so and
@@ -61,7 +62,7 @@ for width in $widths; do
     "$work/process$width"
     # shellcheck disable=SC2046  # harness_flags prints separate flags
     "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
-        scripts/port/test_macos_keys.c port/src/port_macos.c -o "$work/keys$width"
+        scripts/port/test_macos_keys.c port/src/port_key_names.c -o "$work/keys$width"
     "$work/keys$width"
     # shellcheck disable=SC2046  # harness_flags prints separate flags
     "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
