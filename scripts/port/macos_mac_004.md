@@ -644,20 +644,25 @@ before any other run of the bundle.
   **on the image**; detach in every case, with a deadline, naming the
   mount point if it could not.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 The argument list of `hdiutil create` (and that no list names
 `makehybrid` or `convert`); the sums file's text; the image's entry
 list read from a folder. Run. Expected: FAIL.
 
-- [ ] **Step 2: Implement, make an image, check it**
+- [x] **Step 2: Implement, make an image, check it**
 
 Expected: an image of about 3.5 MB, `image_problems` empty, nothing left
 attached (`hdiutil info` names no image under the work folder). Run the
 packager while an image of the same volume name is attached under the
 work folder: it still makes its image.
 
-- [ ] **Step 3: Commit**
+*Built on 2026-12-07:* on macOS 27.2 `hdiutil create`, `attach` and
+`detach` each print that they are deprecated in favour of `diskutil
+image`; they still work, and the plan keeps them. A later macOS that
+drops them needs the commands changed, with the image checked again.
+
+- [x] **Step 3: Commit**
 
 `main`: "Write the macOS disk image".
 

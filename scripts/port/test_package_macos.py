@@ -221,6 +221,76 @@ class Refusals(unittest.TestCase):
             self.assertIn(kind, self.refusal(cache))
 
 
+class Image(unittest.TestCase):
+    def test_the_image_is_written_by_hdiutil_create_from_a_folder(self):
+        # Act
+        arguments = [str(a) for a in package_macos.hdiutil_create_args(Path("/stage"), Path("/out/x.dmg"))]
+
+        # Assert
+        self.assertEqual(arguments[:2], ["hdiutil", "create"])
+        for pair in (["-srcfolder", "/stage"], ["-fs", "HFS+"], ["-format", "UDZO"],
+                     ["-imagekey", "zlib-level=9"], ["-volname", "Iron Sights"]):
+            index = arguments.index(pair[0])
+            self.assertEqual(arguments[index:index + 2], pair)
+
+    def test_no_tool_writes_the_image_any_other_way(self):
+        # Arrange
+        here = Path(package_macos.__file__).parent
+        sources = [(here / name).read_text() for name in ("package_macos.py", "package_macos_checks.py")]
+
+        # Act
+        code = "".join(line for source in sources for line in source.splitlines(keepends=True)
+                       if not line.lstrip().startswith(("#", '"""')) and "makehybrid: its" not in line)
+
+        # Assert
+        self.assertNotIn('"makehybrid"', code)
+        self.assertNotIn('"convert"', code)
+
+    def test_the_sums_file_is_sha256sums_text(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            image = Path(folder) / "Iron-Sights-macos-arm64.dmg"
+            image.write_bytes(b"abc")
+
+            # Act
+            text = package_macos.sums_text([image])
+
+        # Assert
+        self.assertEqual(text, "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  "
+                               "Iron-Sights-macos-arm64.dmg\n")
+
+    def test_the_entries_are_read_from_a_folder(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "Iron Sights.app").mkdir()
+            (root / "Applications").symlink_to("/Applications")
+            (root / "START-HERE.txt").write_text("")
+
+            # Act
+            entries = checks.image_entries(root)
+
+        # Assert
+        self.assertEqual(entries, checks.IMAGE_ENTRIES)
+        self.assertEqual(checks.entry_problems(entries), [])
+
+    def test_an_extra_entry_a_missing_one_and_a_wrong_link_are_named(self):
+        # Arrange
+        found = {"Iron Sights.app": None, "Applications": "/Users/me/Applications", ".DS_Store": None}
+
+        # Act
+        problems = checks.entry_problems(found)
+
+        # Assert
+        self.assertEqual(problems, ["the image holds .DS_Store, which no list names",
+                                    "the image has no START-HERE.txt",
+                                    "Applications links /Users/me/Applications, not /Applications"])
+
+    def test_the_note_beside_the_app_exists(self):
+        # Act and assert
+        self.assertTrue((checks.ROOT / checks.NOTE_SOURCE).is_file())
+
+
 class CommandLine(unittest.TestCase):
     def test_an_unknown_option_is_refused(self):
         # Arrange

@@ -31,6 +31,13 @@ NOTICES = (("LICENSE", "LICENSE.txt"),
            ("port/fast3d/third_party/save-backup-LICENSE.txt", "Save-Transfer-LICENSE.txt"),
            ("port/fast3d/open_assets/LICENSE", "Open-Assets-LICENSE.txt"))
 ICON = ("port/mac/IronSights.icns", "IronSights.icns")
+VOLUME_NAME = "Iron Sights"
+IMAGE_NAME = "Iron-Sights-macos-arm64.dmg"
+SUMS_NAME = "SHA256SUMS-macos-arm64.txt"
+NOTE_SOURCE, NOTE_NAME = "scripts/port/macos/START-HERE.txt", "START-HERE.txt"
+# What the image holds at its root: the app, a link to /Applications to drag it onto, the note.
+IMAGE_ENTRIES = {BUNDLE_NAME: None, "Applications": "/Applications", NOTE_NAME: None}
+DETACH_SECONDS = 60
 USAGE = "Iron Sights reads the ROM file its settings name when that file is in this folder."
 IDENTIFIER_FORM = re.compile(r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
 MINOS = re.compile(r"^\s*minos (\S+)$", re.MULTILINE)
@@ -161,3 +168,54 @@ def bundle_problems(app: Path, target: str) -> list:
         problems.append("codesign --verify --deep --strict: " + " / ".join(lines[:3]))
     problems += signature_problems(output("codesign", "-dv", app).stderr)
     return problems
+
+
+def image_entries(folder: Path) -> dict:
+    """The entries at FOLDER's root: each name, with a link's target or None."""
+    return {path.name: (str(path.readlink()) if path.is_symlink() else None) for path in folder.iterdir()}
+
+
+def entry_problems(found: dict) -> list:
+    """What differs between an image's root entries and IMAGE_ENTRIES, each by name."""
+    problems = [f"the image holds {name}, which no list names" for name in sorted(set(found) - set(IMAGE_ENTRIES))]
+    problems += [f"the image has no {name}" for name in sorted(set(IMAGE_ENTRIES) - set(found))]
+    return problems + [f"{name} links {found[name]}, not {target}" for name, target in IMAGE_ENTRIES.items()
+                       if name in found and found[name] != target]
+
+
+def detach(mount: Path) -> list:
+    """Detach the image at MOUNT within DETACH_SECONDS, forcing it the second time; a problem
+    naming the mount point if it is still attached."""
+    for extra in ([], ["-force"]):
+        try:
+            if output("hdiutil", "detach", mount, *extra).returncode == 0:
+                return []
+        except subprocess.TimeoutExpired:
+            pass
+    return [f"the image is still attached at {mount}: detach it with hdiutil detach -force"]
+
+
+def image_problems(image: Path, work: Path, target: str) -> list:
+    """Everything wrong with the disk image IMAGE for TARGET: it must verify, attach read-only,
+    hold IMAGE_ENTRIES, and its app must pass bundle_problems where it is, on the image. It is
+    attached under WORK, unlisted, and detached in every case."""
+    verify = output("hdiutil", "verify", image)
+    if verify.returncode != 0:
+        return [f"hdiutil verify: {verify.stderr.strip() or verify.stdout.strip()}"]
+    mount = work / "image"
+    mount.mkdir(parents=True, exist_ok=True)
+    attach = output("hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, image)
+    if attach.returncode != 0:
+        return [f"hdiutil attach: {attach.stderr.strip()}"]
+    try:
+        problems = entry_problems(image_entries(mount))
+        if (mount / BUNDLE_NAME).is_dir():
+            problems += [f"on the image: {problem}" for problem in bundle_problems(mount / BUNDLE_NAME, target)]
+        note = mount / NOTE_NAME
+        if note.is_file() and note.read_bytes() != (ROOT / NOTE_SOURCE).read_bytes():
+            problems.append(f"{NOTE_NAME} differs from {NOTE_SOURCE}")
+    finally:
+        problems_on_detach = detach(mount)
+    if not problems_on_detach:
+        mount.rmdir()
+    return problems + problems_on_detach

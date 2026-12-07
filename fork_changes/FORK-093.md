@@ -3406,6 +3406,31 @@ the ROM: status 0, at its frame limit, listed by `lsappinfo` only as
 `UIElement`, its data in that `HOME`, no domain, preferences file or saved
 state added to the real home's, and the bundle verifying afterwards.
 
+**MAC-004 Task 5 (2026-12-07): the disk image.** After the bundle,
+`package_macos.py` stages it (`ditto`), a link `Applications` to
+`/Applications` and `START-HERE.txt`, and writes
+`Iron-Sights-macos-arm64.dmg` with `hdiutil create -volname "Iron Sights"
+-srcfolder ... -fs HFS+ -format UDZO -imagekey zlib-level=9`, within 600 s,
+saying first that `hdiutil` mounts a volume of that name, unlisted, for a
+few seconds. Never `makehybrid` (a test reads both tools' code for it).
+Beside the image it writes `SHA256SUMS-macos-arm64.txt`,
+`macos-arm64-build-info.json` and `macos-arm64-build-inputs.json` (the
+bundle's record with `signature: adhoc` and the image's format); no
+`package.txt`, macOS having no updater. It then runs `image_problems`:
+`hdiutil verify`, the image attached `-nobrowse -readonly` under the
+output's `image check` folder, its three entries and the link's target,
+the note's bytes, `bundle_problems` of the app on the image, and a detach
+in every case (forced the second time, naming the mount point if it
+stays). Checks: `test_package_macos.py` (30 tests: the `hdiutil create`
+arguments, no `makehybrid` or `convert`, the sums text, the entries read
+from a folder, an extra entry, a missing one and a wrong link named); the
+image from `build/mac/release`, 3.2 MB in about 9 s for bundle and image,
+`image_problems` empty and `hdiutil info` naming nothing attached
+afterwards; and the same while that image was attached, read-only, under
+a scratch folder: the new image was written and checked. On macOS 27.2
+`hdiutil create`, `attach` and `detach` each print a deprecation notice
+naming `diskutil image`; they still work.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

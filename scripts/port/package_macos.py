@@ -12,6 +12,10 @@ the one that file records (Homebrew's is refused), or a minos that is not the de
 The bundle holds exactly package_macos_checks.bundle_sources(); the game is stripped of its debug
 symbols (they stay in the tree's dSYM), both Mach-O files are pointed at the bundled SDL2, and the
 library and then the bundle are signed. Nothing touches the bundle after that.
+
+Then (Task 5) it writes Iron-Sights-macos-arm64.dmg, holding the app, a link to /Applications and
+START-HERE.txt, with SHA256SUMS-macos-arm64.txt, macos-arm64-build-info.json and
+macos-arm64-build-inputs.json beside it, checks the image attached read-only, and prints its path.
 """
 import argparse
 import hashlib
@@ -28,6 +32,10 @@ from package_linux import TRUE, UNSHIPPABLE_OPTIONS, cache_options, refuse_compa
 import package_macos_checks as checks  # noqa: E402
 
 STEP_SECONDS = 300
+# hdiutil create of a 7.6 MB bundle takes about 4 s; past this it has hung.
+IMAGE_SECONDS = 600
+BUILD_INFO_NAME = "macos-arm64-build-info.json"
+BUILD_INPUTS_NAME = "macos-arm64-build-inputs.json"
 
 
 def run(*args) -> None:
@@ -114,6 +122,46 @@ def make_bundle(build: Path, output: Path) -> Path:
     return app
 
 
+def hdiutil_create_args(folder: Path, image: Path) -> list:
+    """The one command that writes the image from FOLDER. Never makehybrid: its image gives every
+    file a com.apple.FinderInfo attribute, and codesign then refuses the bundle (measured)."""
+    return ["hdiutil", "create", "-volname", checks.VOLUME_NAME, "-srcfolder", folder, "-fs", "HFS+",
+            "-format", "UDZO", "-imagekey", "zlib-level=9", "-ov", image]
+
+
+def sums_text(paths: list) -> str:
+    """The SHA256SUMS file's text for PATHS, as sha256sum writes it."""
+    return "".join(f"{sha256(path)}  {path.name}\n" for path in paths)
+
+
+def image_inputs(app: Path) -> dict:
+    """The image's record: what the bundle was made from, how it was signed, the image's form."""
+    inputs = json.loads((app / "Contents/Resources/build-inputs.json").read_text())
+    return dict(inputs, signature="adhoc", image=dict(format="UDZO", filesystem="HFS+", zlib_level=9))
+
+
+def make_image(app: Path, output: Path) -> Path:
+    """Write OUTPUT's image of APP, beside the link to /Applications and the note, with its sums
+    and records; return the image's path."""
+    staging = output / "image staging"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    run("ditto", app, staging / checks.BUNDLE_NAME)
+    (staging / "Applications").symlink_to("/Applications")
+    copy(checks.ROOT / checks.NOTE_SOURCE, staging / checks.NOTE_NAME)
+    image = output / checks.IMAGE_NAME
+    print(f"package_macos: writing {image.name}; hdiutil mounts a volume named "
+          f"{checks.VOLUME_NAME!r}, unlisted, for a few seconds", flush=True)
+    subprocess.run([str(arg) for arg in hdiutil_create_args(staging, image)], check=True, timeout=IMAGE_SECONDS,
+                   stdout=subprocess.DEVNULL)
+    shutil.rmtree(staging)
+    copy(app / "Contents/Resources/build-info.json", output / BUILD_INFO_NAME)
+    (output / BUILD_INPUTS_NAME).write_text(json.dumps(image_inputs(app), indent=2) + "\n")
+    (output / checks.SUMS_NAME).write_text(sums_text([image]))
+    return image
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", type=Path, required=True)
@@ -121,13 +169,17 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if sys.platform != "darwin":
         parser.error("the macOS package is made on a Mac")
-    app = make_bundle(args.build.resolve(), args.output.resolve())
+    output = args.output.resolve()
+    app = make_bundle(args.build.resolve(), output)
     problems = checks.bundle_problems(app, deployment_target())
+    if not problems:
+        image = make_image(app, output)
+        problems = checks.image_problems(image, output / "image check", deployment_target())
     for problem in problems:
         print(f"package_macos: {problem}", file=sys.stderr)
     if problems:
         return 1
-    print(app)
+    print(image)
     return 0
 
 
