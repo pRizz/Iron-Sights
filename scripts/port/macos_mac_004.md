@@ -699,13 +699,13 @@ tests, FORK-093.
   `package_macos: OK (N checks)` or names each failure, and refuses to
   start without the hidden variables.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 The tools' own tests (how a bundle is placed, which cases a bundle
 skips, how an unchanged file list is told from a changed one, the
 in-place environment). Run. Expected: FAIL.
 
-- [ ] **Step 2: Implement, and run the check (about 10 minutes)**
+- [x] **Step 2: Implement, and run the check (about 10 minutes)**
 
 Say the time first. Expected: `package_macos: OK`, with 20 `PASS` from
 the attached image, 13 platform cases on the copy, every copy verifying
@@ -713,7 +713,7 @@ afterwards, no domain of the identifier in `defaults domains`, and no
 run listed as Foreground. With `--no-rom`: the structure, the image and
 the cases that stop at the no-ROM exit.
 
-- [ ] **Step 3: Commit**
+- [x] **Step 3: Commit**
 
 `main`: "Check the packaged macOS game from its disk image".
 

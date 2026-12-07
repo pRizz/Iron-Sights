@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_play_run  # noqa: E402  (beside this file)
-from macos_platform_cases import PLAYER_FOLDER, made_paths, make_bundle, root_of, watch_problems  # noqa: E402
+from macos_platform_cases import PLAYER_FOLDER, made_paths, place_bundle, root_of, watch_problems  # noqa: E402
 
 if TYPE_CHECKING:
     from macos_platform import Context
@@ -71,7 +71,7 @@ def case_other_platform_ini(context: 'Context') -> list[str]:
     game tries GE_ROM before midas.ini's rom=, so the run leaves GE_ROM out: the C: path is then
     tried and refused by name, and the check's ROM, linked into the folder's Data, is found by the
     scan that follows."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home k'
     root = home/PLAYER_FOLDER
     (root/'Data').mkdir(parents=True)
@@ -151,7 +151,7 @@ def case_unmade_folder(context: 'Context') -> list[str]:
     """(l) The stand-in bundle whose HOME holds a file named Library: the game cannot make its
     player's folder, says so naming it, and stops with status 4, even with the ROM, having made
     no folder in HOME or in the bundle."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home l é'
     home.mkdir()
     library = home/'Library'
@@ -167,7 +167,7 @@ def case_unnamed_folder(context: 'Context') -> list[str]:
     """(m) The stand-in bundle whose HOME is too long for the player's folder to fit: the game
     says it cannot name that folder and why, and stops with status 4, even with the ROM, having
     made nothing in HOME or in the bundle."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home m'
     long_home = home.joinpath(*[LONG_HOME_PART] * LONG_HOME_PARTS)
     problems, log = refused_run_problems(context, program, long_home)

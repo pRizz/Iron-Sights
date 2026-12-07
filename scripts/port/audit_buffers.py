@@ -8,6 +8,7 @@ as lp64_play.py run --video does.
 """
 import argparse
 from collections import Counter
+import contextlib
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import importlib.util
@@ -15,6 +16,7 @@ import json
 from pathlib import Path
 import re
 import os
+import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -47,6 +49,8 @@ _run_copies_spec = importlib.util.spec_from_file_location('run_copies', Path(__f
 _run_copies = importlib.util.module_from_spec(_run_copies_spec)
 _run_copies_spec.loader.exec_module(_run_copies)
 SharedExecutable = _run_copies.SharedExecutable
+# Where a bundled macOS game keeps its settings, under its HOME (macos_platform_cases.PLAYER_FOLDER).
+PLAYER_FOLDER = Path('Library/Application Support/Iron Sights')
 REFUSAL_MARKERS = lp64_boot.REFUSAL_MARKERS
 # The smoke with video takes the play runs' offscreen variables, run folder, wall-clock limit and
 # picture rule (LP64-006 Task 10), imported so the two tools cannot drift apart. They sit beside
@@ -118,20 +122,31 @@ def video_problem(text):
     return None
 
 
+def in_place_settings(folder):
+    """For a game run where it is (--in-place), inside an app bundle: the bundled game reads its
+    settings from the player's folder under the run's HOME (MAC-003), not from the midas.ini
+    folder_environment wrote beside the run, so the same file goes there too."""
+    root = folder/'home'/PLAYER_FOLDER
+    root.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(folder/'midas.ini', root/'midas.ini')
+
+
 def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick=False, video=False,
-                  visible=False):
+                  visible=False, in_place=False):
     """Every child owns its executable/runtime directory. FIXED_TICK runs one game field a frame
     with the 64-bit census lines, for lp64_census.py. VIDEO runs a GE_VIDEO executable offscreen with
     lp64_play_run's variables, HOME, icon cache and windowed midas.ini in the child's folder, limited
     to lp64_play_run.timeout_seconds(frames) instead of the headless 120 s, and requires the video
-    rule (video_problem)."""
+    rule (video_problem). IN_PLACE runs EXECUTABLE where it is, unlinked (MAC-004 Task 6: a game
+    inside a bundle finds its library there), each mission keeping its HOME, icon cache and log in a
+    folder of its own."""
     executable, rom = executable.resolve(strict=True), rom.resolve(strict=True)
     output.parent.mkdir(parents=True, exist_ok=True)
 
     def check(stage):
         with tempfile.TemporaryDirectory(prefix='midas-buffer-') as temporary:
             folder = Path(temporary)
-            child = shared.place(folder)
+            child = executable if in_place else shared.place(folder)
             env = {key: value for key, value in os.environ.items() if not key.startswith('GE_')}
             env.update(GE_ROM=str(rom), GE_STAGE=stage, GE_STAGE_AFTER='1',
                        GE_FRAMES=str(frames), GE_SEED='1', GE_CHEATS='invuln,invis',
@@ -150,6 +165,8 @@ def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick
                     for name in lp64_play_run.HIDDEN_VARIABLES:
                         env.pop(name, None)
                 env = lp64_play_run.folder_environment(env, folder, VIDEO_DISPLAY)
+                if in_place:
+                    in_place_settings(folder)
                 timeout = lp64_play_run.timeout_seconds(frames)
             log_path = output.parent / (stage + '.log')
             status = None
@@ -179,7 +196,8 @@ def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick
 
     # One copy made before any mission starts, linked into each mission's folder (run_copies.py): a copy
     # made per mission inside the pool raced with the other missions' starts (Text file busy).
-    with SharedExecutable(executable) as shared, ThreadPoolExecutor(max_workers=jobs) as pool:
+    with (contextlib.nullcontext() if in_place else SharedExecutable(executable)) as shared, \
+            ThreadPoolExecutor(max_workers=jobs) as pool:
         results = list(pool.map(check, MISSIONS))
     output.write_text(json.dumps(results, indent=2) + '\n', encoding='utf-8')
     return 0 if all(record['passed'] for record in results) else 1
@@ -200,6 +218,9 @@ def main():
     parser.add_argument('--video', action='store_true',
                         help='Mission smoke on a GE_VIDEO executable, offscreen (on macOS in a hidden window) as '
                              'lp64_play.py run --video')
+    parser.add_argument('--in-place', action='store_true',
+                        help='Mission smoke with the executable run where it is, not a copy: one inside an '
+                             'app bundle (MAC-004), which finds its library and reads its settings there')
     parser.add_argument('--visible', action='store_true',
                         help='With --video on macOS: show each mission\'s window instead of keeping it hidden '
                              '(use --jobs 1; elsewhere it changes nothing)')
@@ -211,7 +232,7 @@ def main():
             parser.error('--mission-smoke needs --rom and 600..36000 frames')
         return mission_smoke(options.mission_smoke, options.rom, options.output,
                              options.frames, options.jobs, options.leaks, options.fixed_tick, options.video,
-                             options.visible)
+                             options.visible, options.in_place)
     names = subprocess.check_output(['git', '-C', str(ROOT), 'ls-files', '-z']).decode().split('\0')
     sources = [source_record(name, (ROOT/name).read_bytes()) for name in names
                if Path(name).suffix.lower() in EXTENSIONS and (ROOT/name).is_file()]

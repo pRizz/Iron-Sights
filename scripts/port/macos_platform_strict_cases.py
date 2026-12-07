@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_play_run  # noqa: E402  (beside this file)
-from macos_platform_cases import LAUNCH_LINE, ROOT, Watch, make_bundle, processes_of  # noqa: E402
+from macos_platform_cases import LAUNCH_LINE, ROOT, Watch, place_bundle, processes_of  # noqa: E402
 
 if TYPE_CHECKING:
     from macos_platform import Context
@@ -90,7 +90,7 @@ def workers_of(game: subprocess.Popen, program: Path) -> list[int]:
 def case_icons_prepared_in_foreground(context: 'Context') -> list[str]:
     """(h) With GE_ICON_CACHE_FORCE=1 the stand-in bundle prepares its icons before it plays: the
     cache file of the ROM's name is there after the run, and the next run reuses it."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home h'
     home.mkdir()
     name = cache_name(cache_version(CACHE_FORMAT.read_text(encoding='ascii')), context.maybe_rom.read_bytes())
@@ -131,7 +131,7 @@ def case_icons_in_background(context: 'Context') -> list[str]:
     """(i) With GE_ICON_CACHE_BACKGROUND=1 the stand-in bundle prepares its icons with a worker
     while it plays 1,200 frames and logs the preparation ready; lsappinfo, sampled while they
     live, lists the game and never lists it or its worker as a Foreground app."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home i'
     home.mkdir()
     seen: set[int] = set()
@@ -159,7 +159,7 @@ def case_worker_ends_with_game(context: 'Context') -> list[str]:
     """(j) The stand-in bundle killed with SIGKILL while its worker runs leaves no process of its
     own a second later: the worker ends with its game. Until the kill, lsappinfo is sampled as in
     (i); a killed game did not play, so it need not have been listed."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home j'
     home.mkdir()
     watch = Watch(program, context.video)
@@ -203,7 +203,7 @@ def case_worker_opens_no_sound_device(context: 'Context') -> list[str]:
     """(n) The stand-in bundle started as the icon worker (GE_ICON_WORKER=1, a root of its own)
     plays Dam with SDL's dummy sound driver, whatever the environment names: here SDL's disk
     driver and a file in the case's folder, which must not appear."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home n'
     home.mkdir()
     sound = context.folder/'sound n.raw'

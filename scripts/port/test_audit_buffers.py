@@ -132,7 +132,9 @@ class VideoSmokeTests(unittest.TestCase):
         seen = {}
 
         def run(args, cwd, env, stdout, timeout, **kwargs):
-            seen.update(env=env, ini=(Path(cwd)/'midas.ini').read_text(), folder=Path(cwd), timeout=timeout)
+            player_ini = Path(cwd)/'home'/audit.PLAYER_FOLDER/'midas.ini'
+            seen.update(env=env, ini=(Path(cwd)/'midas.ini').read_text(), folder=Path(cwd), timeout=timeout,
+                        program=Path(args[0]), player_ini=player_ini.read_text() if player_ini.is_file() else None)
             stdout.write(VIDEO_LOG.format(pictures=pictures))
             return type('Result', (), {'returncode': 0})()
 
@@ -147,6 +149,25 @@ class VideoSmokeTests(unittest.TestCase):
                 status = audit.main()
             record = json.loads((folder/'results.json').read_text())[0]
         return status, record, seen
+
+    def test_in_place_runs_the_executable_where_it_is(self):
+        # Act
+        _, _, copied = self.video_smoke(pictures=1800)
+        _, _, in_place = self.video_smoke(pictures=1800, extra=('--in-place',))
+
+        # Assert: a copy linked into the mission's folder, or the given file itself
+        self.assertEqual(copied['program'].parent, copied['folder'])
+        self.assertEqual(in_place['program'].name, 'video')
+        self.assertNotEqual(in_place['program'].parent, in_place['folder'])
+
+    def test_in_place_gives_a_bundled_game_its_settings_in_the_players_folder(self):
+        # Act
+        _, _, copied = self.video_smoke(pictures=1800)
+        _, _, in_place = self.video_smoke(pictures=1800, extra=('--in-place',))
+
+        # Assert
+        self.assertIsNone(copied['player_ini'])
+        self.assertEqual(in_place['player_ini'], lp64_play_run.WINDOWED_INI)
 
     def test_a_visible_smoke_on_a_mac_shows_its_window(self):
         # Arrange: a macOS host's variables, whatever host the test runs on

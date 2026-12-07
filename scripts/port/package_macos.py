@@ -16,6 +16,10 @@ library and then the bundle are signed. Nothing touches the bundle after that.
 Then (Task 5) it writes Iron-Sights-macos-arm64.dmg, holding the app, a link to /Applications and
 START-HERE.txt, with SHA256SUMS-macos-arm64.txt, macos-arm64-build-info.json and
 macos-arm64-build-inputs.json beside it, checks the image attached read-only, and prints its path.
+
+    python3 scripts/port/package_macos.py check IMAGE --rom ROM --work FOLDER   (--no-rom for CI)
+
+checks the package as a player gets it (Task 6): see package_macos_checks.package_check.
 """
 import argparse
 import hashlib
@@ -162,7 +166,26 @@ def make_image(app: Path, output: Path) -> Path:
     return image
 
 
+def check_main(argv: list) -> int:
+    """package_macos.py check IMAGE --rom ROM --work FOLDER (or --no-rom): the package check."""
+    parser = argparse.ArgumentParser(prog="package_macos.py check", description=checks.package_check.__doc__)
+    parser.add_argument("image", type=Path)
+    parser.add_argument("--rom", type=Path)
+    parser.add_argument("--no-rom", action="store_true", help="the structure, the image and the no-ROM cases (CI)")
+    parser.add_argument("--work", type=Path, required=True)
+    args = parser.parse_args(argv)
+    if not args.no_rom and args.rom is None:
+        parser.error("check needs --rom ROM or --no-rom")
+    if sys.platform != "darwin":
+        parser.error("the macOS package is checked on a Mac")
+    maybe_rom = None if args.no_rom else args.rom.resolve(strict=True)
+    return checks.package_check(args.image.resolve(strict=True), maybe_rom, args.work.resolve(), deployment_target())
+
+
 def main(argv=None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["check"]:
+        return check_main(argv[1:])
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)

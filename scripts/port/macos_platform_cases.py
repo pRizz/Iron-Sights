@@ -263,10 +263,21 @@ def make_bundle(executable: Path, folder: Path) -> Path:
     return target
 
 
+def place_bundle(context: 'Context') -> Path:
+    """The program a case runs, inside a bundle: a stand-in made around the check's executable in
+    the case's folder, or, given a real bundle (MAC-004 Task 6), the copy of it the check made in
+    the case's folder, or with in_place the bundle where it is, on a read-only image."""
+    if context.maybe_bundle is None:
+        return make_bundle(context.executable, context.folder)
+    if context.in_place:
+        return context.maybe_bundle/'Contents'/'MacOS'/EXECUTABLE_NAME
+    return context.folder/BUNDLE_NAME/'Contents'/'MacOS'/EXECUTABLE_NAME
+
+
 def case_player_folder(context: 'Context') -> list[str]:
     """(a) The stand-in bundle keeps its data in the player's folder under a HOME with a space and
     non-ASCII letters, made once; with the ROM, midas.ini and Data/Saves are written there."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home é テスト'
     home.mkdir()
     root = home/PLAYER_FOLDER
@@ -286,7 +297,7 @@ def case_player_folder(context: 'Context') -> list[str]:
 def case_data_root(context: 'Context') -> list[str]:
     """(b) The stand-in bundle with GE_DATA_ROOT naming a folder not yet made: that folder is the
     root, and the game makes it."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home b'
     home.mkdir()
     root = context.folder/'data root'/'Iron Sights'
@@ -319,7 +330,7 @@ def case_first_run_defaults(context: 'Context') -> list[str]:
     """(d) The stand-in bundle's first run copies the four default files into the player's folder,
     with the package's bytes, and with the ROM reads the controller mappings and the shader list
     before Dam compiles a shader during play; its second run copies none."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home d'
     home.mkdir()
     root = home/PLAYER_FOLDER
@@ -340,7 +351,7 @@ def case_no_rom_message(context: 'Context') -> list[str]:
     exit having made the player's Data folder, and its message names that folder and offers no
     dragged ROM. A headless build writes the same message and shows no box."""
     no_rom = replace(context, maybe_rom=None)
-    program = make_bundle(no_rom.executable, no_rom.folder)
+    program = place_bundle(no_rom)
     home = no_rom.folder/'home e'
     home.mkdir()
     data = home/PLAYER_FOLDER/'Data'
@@ -355,7 +366,7 @@ def case_unwritable_folder(context: 'Context') -> list[str]:
     """(f) The stand-in bundle whose player's folder and midas.ini are read-only says so in its
     log and plays. The run leaves GE_WINDOW out, which would skip the game's check, and stays
     hidden; its midas.ini, written before the folder is locked, keeps the window off fullscreen."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home f'
     root = home/PLAYER_FOLDER
     root.mkdir(parents=True)
@@ -418,7 +429,7 @@ def case_nothing_downloads_unasked(context: 'Context') -> list[str]:
     naming the local fixture asks the fixture for nothing, since no pack is fetched before the
     player consents (this midas.ini records no consent), and logs no updater line: macOS builds
     no updater, so automatic updates ask nothing either."""
-    program = make_bundle(context.executable, context.folder)
+    program = place_bundle(context)
     home = context.folder/'home g'
     root = home/PLAYER_FOLDER
     root.mkdir(parents=True)

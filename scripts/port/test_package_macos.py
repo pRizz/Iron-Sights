@@ -291,6 +291,62 @@ class Image(unittest.TestCase):
         self.assertTrue((checks.ROOT / checks.NOTE_SOURCE).is_file())
 
 
+class PackageCheck(unittest.TestCase):
+    def test_the_identifiers_traces_in_a_home_are_found(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder)
+            (home / "Library/Preferences").mkdir(parents=True)
+            (home / "Library/Preferences/io.github.prizz.iron-sights.plist").write_text("")
+
+            # Act
+            traces = checks.home_traces(home, "com.apple.finder, io.github.prizz.iron-sights")
+
+        # Assert
+        self.assertEqual(traces, {"Library/Preferences/io.github.prizz.iron-sights.plist",
+                                  "the defaults domain io.github.prizz.iron-sights"})
+
+    def test_only_a_trace_the_check_added_is_a_problem(self):
+        # Act
+        problems = checks.home_problems({"a"}, {"a", "b"})
+
+        # Assert
+        self.assertEqual(problems, ["the real home gained b"])
+
+    def test_runs_without_a_hiding_variable_are_refused(self):
+        # Act
+        problems = checks.hidden_problems({"SDL_VIDEODRIVER": "cocoa", "GE_WINDOW_HIDDEN": "1"})
+
+        # Assert
+        self.assertEqual(problems, ["the runs' variables lack SDL_MAC_BACKGROUND_APP"])
+
+    def test_the_platform_cases_run_in_place_from_the_image_and_on_copies_otherwise(self):
+        # Act
+        in_place = [str(a) for a in checks.platform_args(Path("/i/x.app"), None, Path("/w"), True)]
+        copies = [str(a) for a in checks.platform_args(Path("/c/x.app"), Path("/rom"), Path("/w"), False)]
+
+        # Assert
+        self.assertEqual(in_place[2:], ["check", "--bundle", "/i/x.app", "--in-place", "--no-rom", "--work", "/w"])
+        self.assertEqual(copies[2:], ["check", "--bundle", "/c/x.app", "--rom", "/rom", "--work", "/w"])
+
+    def test_the_missions_run_the_bundles_game_in_place_with_pictures(self):
+        # Act
+        arguments = [str(a) for a in checks.mission_args(Path("/i/x.app"), Path("/rom"), Path("/w"))]
+
+        # Assert
+        self.assertEqual(arguments[2:4], ["--mission-smoke", "/i/x.app/Contents/MacOS/IronSights"])
+        for flag in ("--video", "--in-place"):
+            self.assertIn(flag, arguments)
+
+    def test_check_needs_a_rom_or_no_rom(self):
+        # Arrange
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:
+            # Act
+            package_macos.main(["check", "x.dmg", "--work", "w"])
+        # Assert
+        self.assertEqual(caught.exception.code, 2)
+
+
 class CommandLine(unittest.TestCase):
     def test_an_unknown_option_is_refused(self):
         # Arrange

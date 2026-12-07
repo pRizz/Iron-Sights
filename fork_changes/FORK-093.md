@@ -3431,6 +3431,41 @@ a scratch folder: the new image was written and checked. On macOS 27.2
 `hdiutil create`, `attach` and `detach` each print a deprecation notice
 naming `diskutil image`; they still work.
 
+**MAC-004 Task 6 (2026-12-07): the package check.** `package_macos.py
+check IMAGE --rom ROM --work FOLDER` (`--no-rom` for CI) checks the
+package as a player gets it, in order: `image_problems`; the image
+attached read-only and unlisted under the work folder; from it
+`macos_platform.py check --bundle APP --in-place` (cases (a) and (d), the
+bundle where it is) and, with the ROM, the 20 missions with pictures run
+from the bundle where it is (`audit_buffers.py --mission-smoke ... --video
+--in-place`, each mission's temporary folder, `HOME` and icon cache under
+`<work>/home of a player/` through `TMPDIR`); the bundle copied out with
+`ditto`; the image detached; `macos_platform.py check --bundle` on that
+copy; and the real home's traces of the identifier (its defaults domain,
+preferences file and saved state) before and after, a new one failing. It
+refuses to start when the runners' variables lack one that hides a run, and
+ends `package_macos: OK (N checks)` or a FAIL line for each failure. For it,
+`macos_platform.py check` takes `--bundle APP` in place of an executable:
+each case runs a copy of the bundle made in its folder (`place_bundle` in
+`macos_platform_cases.py`, used by every case in place of the stand-in),
+case (c), the bare executable, is left out, and with `--in-place` only
+cases (a) and (d) run; after a case's runs the bundle must hold the paths
+it started with and pass `codesign --verify --deep --strict`.
+`audit_buffers.py --mission-smoke --in-place` runs the executable where it
+is, unlinked, and gives a bundled game the windowed `midas.ini` in the
+player's folder under the mission's `HOME`, where it reads its settings.
+Checks: `test_package_macos.py` (36 tests), `test_macos_platform.py` (with
+nine new tests: the cases a bundle runs, path changes, where a case's game
+is, a stand-in made without a bundle, the options refused), `test_audit_buffers.py` (two new), the cases'
+own tests; the check of the image from `build/mac/release` with the ROM,
+about 6 minutes: the image, `OK (2 checks)` on the image, 20 `PASS` from it,
+`OK (13 checks)` on copies, every copy unchanged and verifying, nothing
+added to the real home, `package_macos: OK (6 checks)`; with `--no-rom`, 10
+s, `OK (2 checks)` and `OK (6 checks)`, `package_macos: OK (5 checks)`;
+nothing left attached; and the stand-in path unchanged, `macos_platform:
+OK (14 checks)` on `build/mac/video` with the ROM and `OK (7 checks)`
+without.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

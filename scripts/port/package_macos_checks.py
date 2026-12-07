@@ -7,10 +7,12 @@ icon and defaults are the repository's bytes; and its ad hoc signature verifies.
 functions take the tools' text, so the tests need no Mac; bundle_problems() runs the tools.
 """
 import json
+import os
 from pathlib import Path
 import plistlib
 import re
 import subprocess
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 IDENTIFIER = "io.github.prizz.iron-sights"
@@ -219,3 +221,115 @@ def image_problems(image: Path, work: Path, target: str) -> list:
     if not problems_on_detach:
         mount.rmdir()
     return problems + problems_on_detach
+
+
+# What a run of the real bundle could leave in the real home (MAC-004 Task 6): the identifier's
+# defaults domain, its preferences file and its saved window state.
+HOME_TRACES = (Path("Library/Preferences") / f"{IDENTIFIER}.plist",
+               Path("Library/Saved Application State") / f"{IDENTIFIER}.savedState")
+CHECK_SECONDS = 3600
+SCRIPTS = Path(__file__).resolve().parent
+# What keeps a run off the screen: the runners' variables must hold them all.
+HIDDEN_VARIABLES = ("SDL_VIDEODRIVER", "GE_WINDOW_HIDDEN", "SDL_MAC_BACKGROUND_APP")
+
+
+def home_traces(home: Path, domains: str) -> set:
+    """What of the identifier the real HOME holds, given `defaults domains`' text DOMAINS."""
+    found = {str(trace) for trace in HOME_TRACES if (home / trace).exists()}
+    if IDENTIFIER in [name.strip() for name in domains.split(",")]:
+        found.add(f"the defaults domain {IDENTIFIER}")
+    return found
+
+
+def home_problems(before: set, after: set) -> list:
+    """Each trace of the identifier that a check's runs added to the real home."""
+    return [f"the real home gained {trace}" for trace in sorted(after - before)]
+
+
+def hidden_problems(variables: dict) -> list:
+    """Why a check whose runs get VARIABLES would show something: a hiding variable missing."""
+    return [f"the runs' variables lack {name}" for name in HIDDEN_VARIABLES if name not in variables]
+
+
+def step(label: str, args: list, log: Path, env: dict | None = None) -> list:
+    """Run one of the check's tools, its output in LOG; its problem when it fails, naming the log
+    and its last line."""
+    log.parent.mkdir(parents=True, exist_ok=True)
+    print(f"package_macos: {label}...", flush=True)
+    with log.open("w", encoding="utf-8") as stream:
+        try:
+            status = subprocess.run([str(arg) for arg in args], stdout=stream, stderr=subprocess.STDOUT,
+                                    env=env, timeout=CHECK_SECONDS).returncode
+        except subprocess.TimeoutExpired:
+            return [f"{label}: timed out after {CHECK_SECONDS} s (log: {log})"]
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    last = lines[-1] if lines else "(no output)"
+    print(f"package_macos: {label}: {last}", flush=True)
+    return [] if status == 0 else [f"{label}: exit {status}: {last} (log: {log})"]
+
+
+def platform_args(app: Path, maybe_rom: Path | None, work: Path, in_place: bool) -> list:
+    """The platform check of the bundle APP, in place or on copies."""
+    rom = ["--no-rom"] if maybe_rom is None else ["--rom", maybe_rom]
+    return [sys.executable, SCRIPTS / "macos_platform.py", "check", "--bundle", app,
+            *(["--in-place"] if in_place else []), *rom, "--work", work]
+
+
+def mission_args(app: Path, rom: Path, work: Path) -> list:
+    """The 20 missions, hidden, with pictures, run from the bundle APP where it is."""
+    return [sys.executable, SCRIPTS / "audit_buffers.py", "--mission-smoke", app / "Contents/MacOS" / EXECUTABLE,
+            "--rom", rom, "--video", "--in-place", "--frames", "1800", "--jobs", "4",
+            "--output", work / "missions/missions.json"]
+
+
+def package_check(image: Path, maybe_rom: Path | None, work: Path, target: str) -> int:
+    """The package check (verification 11): the image, then from the image attached read-only the
+    platform cases in place and the 20 missions, then the bundle copied out and the platform cases
+    on copies of it, then the real home's traces of the identifier. Prints each result and ends
+    `package_macos: OK (N checks)` or a FAIL line for each failure."""
+    import lp64_play_run  # noqa: E402  (beside this file; it needs the path set by its caller)
+    refused = hidden_problems(lp64_play_run.VIDEO_VARIABLES)
+    if refused:
+        print(f"package_macos: refused: {refused[0]}", file=sys.stderr)
+        return 2
+    work.mkdir(parents=True, exist_ok=True)
+    home = Path.home()
+    before = home_traces(home, output("defaults", "domains").stdout)
+    results = [("the image", image_problems(image, work / "image check", target))]
+    mount = work / "image"
+    mount.mkdir(exist_ok=True)
+    attach = output("hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", mount, image)
+    if attach.returncode != 0:
+        results.append(("attaching the image", [attach.stderr.strip()]))
+    else:
+        copy = work / "copied out" / BUNDLE_NAME
+        try:
+            app = mount / BUNDLE_NAME
+            results.append(("the platform cases on the image", step(
+                "the platform cases on the image", platform_args(app, maybe_rom, work / "platform on the image", True),
+                work / "logs/platform on the image.log")))
+            if maybe_rom is not None:
+                players = work / "home of a player"
+                players.mkdir(exist_ok=True)
+                results.append(("the 20 missions from the image", step(
+                    "the 20 missions from the image", mission_args(app, maybe_rom, work),
+                    work / "logs/missions.log", dict(os.environ, TMPDIR=str(players)))))
+            if copy.parent.exists():
+                subprocess.run(["rm", "-rf", str(copy.parent)], check=True, timeout=120)
+            copy.parent.mkdir(parents=True)
+            subprocess.run(["ditto", str(app), str(copy)], check=True, timeout=120)
+        finally:
+            results.append(("detaching the image", detach(mount)))
+        results.append(("the platform cases on a copy", step(
+            "the platform cases on a copy", platform_args(copy, maybe_rom, work / "platform on a copy", False),
+            work / "logs/platform on a copy.log")))
+    after = home_traces(home, output("defaults", "domains").stdout)
+    results.append(("the real home left alone", home_problems(before, after)))
+    failed = [(label, problems) for label, problems in results if problems]
+    for label, problems in failed:
+        for problem in problems:
+            print(f"package_macos: FAIL {label}: {problem}")
+    if failed:
+        return 1
+    print(f"package_macos: OK ({len(results)} checks)")
+    return 0
