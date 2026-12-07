@@ -23,10 +23,12 @@ strict-tier half was made on `macos/strict`. **Landed on 2026-12-06:**
 the owner's laptop regenerated the gallery on the branch (no image cell
 changed), made the hand-over's checks as far as they go without a person
 at the dialogs, and fast-forwarded `main` ("As carried out on the laptop"
-under Task 11's hand-over). A Mac session's rebuild of `main` and its
-platform check there are what remain before the row says Done, with the
-owner's list (Task 11, Step 4, about 20 minutes at the Mac), which waits
-for the owner. "Open items this build leaves with you" at the end lists
+under Task 11's hand-over). The Mac rebuilt `main` at dbd9978 the same
+day and its platform check passed there with 13 cases (FORK-093, "The
+Mac's check on `main` for MAC-003"). What remains before the row says
+Done is the owner's list (Task 11, Step 4, about 20 minutes at the Mac),
+which waits for the owner; it can now be done from `main`'s build as
+well as the branch's, the two being the same. "Open items this build leaves with you" at the end lists
 what this build left unchanged for the owner to decide.
 
 **Goal:** On Apple Silicon macOS the game does what the Linux 64-bit
@@ -1164,7 +1166,9 @@ Windows bind to the Application or a Windows key does not survive a
 restart; see the open items); 4 at SDL's level only (another Resolution
 is remembered on Windows). FORK-093, "The laptop's session for MAC-003",
 has what ran and what was not looked at by hand. Step 4, the Mac's check
-on `main`, is open.
+on `main`, was made on 2026-12-06 at dbd9978 and passed (`macos_platform:
+OK (13 checks)` with the ROM); marking the row Done waits for the owner's
+list.
 
 ---
 

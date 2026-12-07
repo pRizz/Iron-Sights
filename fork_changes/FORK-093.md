@@ -26,9 +26,10 @@ recommendations accepted by the owner the same day) was built on
 the strict tier went to `main` from the Mac, and its strict-tier half was
 made on `macos/strict`; the owner's laptop regenerated the gallery there
 on 2026-12-06 (no image cell changed) and fast-forwarded `main` to the
-branch ("The laptop's session for MAC-003" below). Still to come: a Mac
-session rebuilds `main`'s macOS trees and runs the platform check there,
-and the owner's list waits for the owner. MAC-004 to MAC-006 are not
+branch ("The laptop's session for MAC-003" below). The Mac rebuilt
+`main` and checked it there the same day ("The Mac's check on `main` for
+MAC-003" below). The owner's list waits for the owner, and the row says
+Done once it is through. MAC-004 to MAC-006 are not
 started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
@@ -3104,6 +3105,33 @@ owner's Windows laptop as on 2026-12-05: a linked worktree, and the
   the main checkout's `build_win`. The scratch programs, the run folders
   and the gate's trees were deleted. A Mac session's rebuild of `main`
   and its platform check there, and the owner's list, are what remain.
+
+**The Mac's check on `main` for MAC-003 (2026-12-06).** The hand-over's
+last step for a session on the Mac, at dbd9978: the commit the laptop
+landed (0ab6e43, the branch's tip with the regenerated gallery) and the
+laptop's fix for Windows' own key names on top of it (FORK-122, whose
+edit to `port/src/video.c` is inside `_WIN32`). The checkout was
+fast-forwarded and both macOS trees rebuilt there, everything hidden:
+the video tree `OK: 702 weak references, 0 strong`, `428 files compiled,
+0 failed` and `OK: 33 narrowings in 19 files, all allowed`; the headless
+tree `OK: 705 weak references, 0 strong`, `394 files compiled, 0 failed`,
+600 frames run; `test_macos_host: PASS (64-bit)` and `macos_harnesses:
+54 passed, 2 skipped by name, 0 failed` (one more than at the branch's
+tip: FORK-122's `test_key_names.sh`); the platform tool's four unit test
+files `OK`; `macos_platform: OK (13 checks)` with the ROM, cases (a) to
+(m), from a work folder whose path has a space, which is the first time
+(h) to (j) ran from `main`'s tree, and `OK (7 checks)` with `--no-rom` on
+the headless build; the 20 missions `PASS`; `OK: 24 truncating casts in
+11 files, all allowed`. `hand_gallery.py verify`: 108 matrix cells and 38
+icons verified. `fork_inventory.py`, `whats_new.py` and
+`test_harness_widths.sh` pass, the last now with the branch's two
+harness lines on `main` beside the files they run. CI on `main` had
+succeeded at 0ab6e43 and at dbd9978 in all three workflows.
+`macos/strict` was fast-forwarded to `main`: nothing is left on it that
+`main` lacks. Not run again here: the play sets, the comparison with
+Linux and the sanitizer build, which passed at the branch's tip
+(3b5cc78) and whose sources the landing did not change apart from
+FORK-122's Windows-only lines. Still owed: the owner's list.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
