@@ -3213,6 +3213,16 @@ its 401 objects two differ, `audio_pc.c.obj` (the rule, and an import of
 Linux game was run with it. Not checked by ear: a first start on the Mac
 with an empty icon cache.
 
+**One commit waits on `macos/strict` (2026-12-07).** The side finding of
+the paragraph above's fix, that a Linux or macOS game keeps no
+`last-preparation.log`, is fixed on the branch in 99cc8ea
+(`port/fast3d/weapon_worker.cpp`, strict tier; FORK-019 and this entry's
+branch section have it, on the branch). `main` gets it when a laptop
+session regenerates the gallery and lands the branch;
+[the macOS plan](../scripts/port/macos_plan.md), "Needed from the
+owner", says how. Until then `main`'s platform check has case (h)
+without the log's requirement, and passes as it is.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
