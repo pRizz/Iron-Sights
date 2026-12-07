@@ -3517,8 +3517,10 @@ packager's list and checked against it; images by `hdiutil create
 -srcfolder`, never `makehybrid`; nothing edits a signed bundle; a run of
 the real identifier hidden, with its own `HOME`, leaving no defaults
 domain. The macOS plan's "Package" notes how MAC-004 decided what MAC-003
-left. MAC-004 is not Done until the owner's list (the plan's Task 8,
-Step 3, about 20 minutes) is through. Its item 8, Task 3's box, was seen
+left. **MAC-004 is done (2026-12-07):** the owner ran the list (the plan's
+Task 8, Step 3) with the image made at 4171955 (build 873) and CI's
+downloaded artifact of 24bd006, and reported every item passed; the
+image and `build/mac/dist` were then deleted. Item 8, Task 3's box, was seen
 by the owner the same day from the stand-in bundle with a home too long
 to use: the log named both causes, the one box appeared with one Quit
 button, and the game exited with status 4.

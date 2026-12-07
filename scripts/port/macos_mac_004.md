@@ -774,7 +774,7 @@ against it; an image is made with `hdiutil create -srcfolder`, never
 bundle with the real identifier is hidden, has its own `HOME`, and
 leaves no defaults domain.
 
-- [ ] **Step 3: The owner's list (about 20 minutes at the Mac)**
+- [x] **Step 3: The owner's list (about 20 minutes at the Mac)**
 
 With the image the Mac made (not downloaded, so macOS asks nothing):
 
@@ -826,7 +826,11 @@ With the image the Mac made (not downloaded, so macOS asks nothing):
 Report an icon that looks wrong or small, a name that is not Iron
 Sights, a prompt you did not expect, or a step that did something else.
 
-- [ ] **Step 4: Close**
+*Through on 2026-12-07:* the owner ran the list with the image made at
+4171955 (build 873) and the downloaded CI artifact of 24bd006, and
+reported every item passed.
+
+- [x] **Step 4: Close**
 
 The status row says Done only when the whole check and the owner's list
 are through. Delete `build/mac/dist`, the check's work folders and the

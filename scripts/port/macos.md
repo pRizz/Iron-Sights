@@ -32,8 +32,10 @@ its strict-tier half was made on `macos/strict` and landed from the
 laptop on 2026-12-06. A Mac rebuilt and checked `main` with it the same
 day, and the owner's list was through on 2026-12-07.
 ["Platform features"](#platform-features) below says which is where and
-how it is checked. Packaging, crash reporting and signing are MAC-004 to
-MAC-006. Nothing on macOS is shipped.
+how it is checked. MAC-004 (done 2026-12-07) packages the game as an app
+and a disk image, signed ad hoc ("The package" below); crash reporting
+and a signature for distribution are MAC-005 and MAC-006. Nothing on
+macOS is shipped.
 
 ## Where it has run
 
