@@ -150,17 +150,32 @@ def app_types(listing: str) -> dict[int, str]:
     return {int(pid): kind for pid, kind in APP_TYPE.findall(listing)}
 
 
-def own_processes(program: Path, listing: str) -> list[int]:
-    """The ids in LISTING, `ps -axww -o pid=,command=`'s output, of the processes running
-    PROGRAM: the game and its icon worker, which runs the same file, and the crash reporter's
-    helper beside it (MAC-005), which must stay out of the Dock as well."""
-    prefixes = (f'{program} ', f'{program.parent / "sentry-crash"} ')
+def helper_processes(games: set[int], listing: str) -> list[int]:
+    """The ids in LISTING, `ps -axww -o pid=,command=`'s output, of crash reporter helpers started
+    by a process in GAMES (MAC-005). The SDK starts its helper with the bare name and the game's
+    pid as the first argument (`sentry-crash 70110 ...`, measured), not with its path, so it is
+    known by that argument, which stays when the game has ended."""
     pids = []
     for line in listing.splitlines():
         pid, _, command = line.strip().partition(' ')
-        if f'{command.strip()} '.startswith(prefixes):
+        words = command.split()
+        if len(words) > 1 and Path(words[0]).name == 'sentry-crash' and words[1].isdigit() \
+                and int(words[1]) in games:
             pids.append(int(pid))
     return pids
+
+
+def own_processes(program: Path, listing: str) -> list[int]:
+    """The ids in LISTING, `ps -axww -o pid=,command=`'s output, of the processes running
+    PROGRAM: the game and its icon worker, which runs the same file, and the crash reporter's
+    helper either started (MAC-005), which must stay out of the Dock as well."""
+    prefix = f'{program} '
+    games = []
+    for line in listing.splitlines():
+        pid, _, command = line.strip().partition(' ')
+        if f'{command.strip()} '.startswith(prefix):
+            games.append(int(pid))
+    return games + helper_processes(set(games), listing)
 
 
 def processes_of(program: Path) -> list[int]:

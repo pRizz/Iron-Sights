@@ -126,6 +126,7 @@ jobs:
           python3 scripts/port/test_linux_launcher.py
           python3 scripts/port/test_steam_art.py
           python3 scripts/port/test_sentry_tools.py
+          python3 scripts/port/test_test_sentry_macos.py
           python3 scripts/port/test_download_retry.py
           python3 scripts/port/test_bench.py
           python3 scripts/port/test_ci_dependencies.py
@@ -798,6 +799,12 @@ jobs:
       - name: Check the package without a ROM
         timeout-minutes: 10
         run: python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg --no-rom --work "$RUNNER_TEMP/mac package"
+      - name: Run the crash cases on the package
+        # MAC-005 Task 5 (decision 5): nine ROM-free cases against a loopback
+        # receiver, from the attached image and from copies; the check refuses
+        # to run the game without the loopback GE_SENTRY_DSN.
+        timeout-minutes: 10
+        run: python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "$RUNNER_TEMP/mac crash"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: macos-arm64-package-unsigned

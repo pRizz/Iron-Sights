@@ -3690,11 +3690,16 @@ local release tree's compiled-in public DSN reached nothing, and the
 helper never ran there. Run by hand against a loopback receiver, the
 bundled game reported: one event and exit status 139, the image named
 `29bec379-...-a5c99b5b5897` as in the tree (`strip -S` keeps
-`LC_UUID`), and two frames inside it. During play with reporting active
-no helper ran, since the native backend starts `sentry-crash` only at a
-crash. A watch every 10 ms through a crash saw only the game, never
-listed as a Dock app. The helper lives about 0.2 s and is a
-command-line tool with no `Info.plist`; Task 5's cases watch for it.
+`LC_UUID`), and two frames inside it. *Corrected in Task 5:* this
+paragraph said that no helper ran during play and that the native
+backend starts `sentry-crash` only at a crash. Both were wrong. The SDK
+starts it when reporting starts (`crash daemon started with PID ...`),
+and it runs as long as the game. `ps` shows it with the bare name and
+the game's pid as its first argument (`sentry-crash 70110 ...`), or as
+`(sentry-crash)` before its arguments can be read, never with its path.
+The watch here, and the `own_processes` match added for the Dock watch,
+looked for the path, so they could not see it. Task 5 matches it by the
+game's pid.
 
 **MAC-005 Task 4 (2026-12-07): debug files and source context.** The
 game's release tree is configured with `-fmacro-prefix-map=<root>/=`
@@ -3722,6 +3727,59 @@ tree, and its strings check still found no path of the tree in the
 bundle. `actionlint` reports only the workflow's four existing
 shellcheck findings. No upload ran from the Mac: the first will be CI's,
 on this commit's push.
+
+**MAC-005 Task 5 (2026-12-07): the crash cases.** `scripts/port/
+test_sentry_macos.py --image DMG --build TREE --output DIR` attaches the
+image read-only and unlisted under DIR and starts the loopback
+`Receiver` of `test_sentry_windows.py`. It runs nine cases: Linux's
+`enabled`, `healthy`, `optout`, `toggle-off`, `override-off`,
+`missing-sdk` (a copy without `Frameworks/libsentry.dylib`),
+`symlink-cache` and `offline-retry`, plus `image`, which runs the app
+from the attached image; the others run `ditto` copies in a folder with
+a space. Each case has its own `HOME` and icon cache, and the
+hidden-window variables without `GE_NOINPUT`, which would leave
+reporting off. `GE_SENTRY_DSN` is the receiver's, and `dsn_problems`
+refuses, before anything is made and before every game run, a DSN that
+is missing or not the loopback one. A case must have the expected
+uploads and exit status, and the adapter's `active=` line where the case
+depends on it. The `symlink-cache` case's adapter refuses the linked
+database before it logs that line, as on Linux. After each case, any
+crash database must be the one under `<HOME>/Library/Application
+Support/Iron Sights/Data/CrashReports`, and the bundle's file list and
+`codesign --verify --strict --deep` verdict must be as before. No
+helper the run started may be left after a 2 s grace, and none may be
+listed as a Dock app while the game runs. The check matches the helper
+as the game's child, or by the game's pid as its first argument
+(`macos_platform_cases.helper_processes`, which the platform check's
+`own_processes` now uses as well). The `enabled` event must have
+`level: fatal`, an `iron-sights@` release, `extra` `{stage: -1, menu:
+-1, frame: 0}`, `architecture: aarch64` and no attachment, and must name
+the game's image by the tree dSYM's UUID (`dwarfdump --uuid`), with a
+frame inside it. So must each later event. The real home's traces of
+the identifier must be unchanged (`package_macos_checks.home_traces`).
+DIR keeps `captured-event.json`, `results.json` and a zip of the logs.
+The copies and the mount are removed. `test_test_sentry_macos.py` (18
+tests, on any host) covers the UUID reading, the envelope's event, the
+image and frame test, the case table, the environment, the DSN refusal
+and the helper match. It failed first and then passed, also under
+Python 3.12 in the aarch64 Linux container. Checked on the Mac:
+`test_sentry_macos: OK (9 cases)` in 6.7 s of wall time. `enabled`,
+`offline-retry` and `image` uploaded once each, and `healthy`,
+`missing-sdk` and `symlink-cache` exited 0. The others exited 139.
+The event was 112,132 bytes, with 546 images, and the game's debug ID
+was `29bec379-aa92-3210-8414-a5c99b5b5897`. The helper was seen in the
+three uploading cases, never listed by `lsappinfo`, and none was left.
+The first runs failed for two reasons, both fixed. `symlink-cache`
+expected an `active=0` line that the adapter never logs, and the
+`image` case's folder had the mount point's name. A scratch copy that
+expected the UUID with its last byte changed failed: `AssertionError:
+("the game's debug ID is not the dSYM's UUID", '29bec379-...-
+a5c99b5b5897', '29bec379-...-a5c99b5b5800')`. A scratch copy that did
+not set `GE_SENTRY_DSN` refused to start, making no folder: `refusing to
+start: GE_SENTRY_DSN is not set; the game would report to the DSN it
+was built with`. The `tests` job runs `test_test_sentry_macos.py`, and
+`macos-arm64-tests` runs the cases after the package check, with a
+10-minute limit; `actionlint` reports only the four existing findings.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

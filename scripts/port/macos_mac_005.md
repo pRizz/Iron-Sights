@@ -503,9 +503,9 @@ FORK-093. None is strict tier.
   as before, the image's size recorded in FORK-093 (it was 3.2 MB), and
   no Dock icon for the helper. *Done on 2026-12-07: `OK (6 checks)`, 3,537,991
   bytes. The check's runs set `GE_NOINPUT`, which leaves reporting off,
-  so the helper never ran in them. It runs only at a crash, for about
-  0.2 s, and a watch through one by hand saw no Dock app (FORK-093,
-  "MAC-005 Task 3"). Task 5's cases watch for it.*
+  so the helper never ran in them. This note said the helper runs only
+  at a crash. In fact it runs as long as the game, named bare with the
+  game's pid (corrected in Task 5). Task 5's cases watch for it.*
 - [x] **Step 3:** Run the "Task check" for tools and commit with
   FORK-093 ("MAC-005 Task 3").
 
@@ -604,20 +604,23 @@ None is strict tier.
   captured event and a `results.json` are kept in DIR. Logs are zipped,
   and the copies and the mount are removed.
 
-- [ ] **Step 1:** Write the failing tests for the parsing functions (the
+- [x] **Step 1:** Write the failing tests for the parsing functions (the
   UUID reading, the envelope's event, the frame-in-image test, and the
   case table). Run them and see them fail.
-- [ ] **Step 2:** Implement, and run the nine cases on the Mac. Expected:
+- [x] **Step 2:** Implement, and run the nine cases on the Mac. Expected:
   `OK` with `enabled`, `offline-retry` and `image` uploading once each,
   `healthy`, `missing-sdk` and `symlink-cache` exiting 0, and nothing
   left in the real home (the before-and-after reading of `defaults
   domains` and `~/Library/Saved Application State` MAC-004's check
-  makes). Record the event's size and its count of images in FORK-093.
-- [ ] **Step 3:** See the check fail for the right reasons. A scratch
+  makes). Record the event's size and its count of images in FORK-093. *Done on 2026-12-07: `OK (9 cases)` in 6.7 s,
+  112,132 bytes, 546 images. The case table has `symlink-cache` claim no
+  `active=` line, because the adapter refuses a linked database before
+  logging it (FORK-093, "MAC-005 Task 5").*
+- [x] **Step 3:** See the check fail for the right reasons. A scratch
   copy that expects a UUID with one byte changed must fail on the debug
   ID, and a copy that does not set `GE_SENTRY_DSN` must refuse to start.
   Record both in FORK-093, as LP64-007 did for Linux.
-- [ ] **Step 4:** Add the step to `macos-arm64-tests`, after the package
+- [x] **Step 4:** Add the step to `macos-arm64-tests`, after the package
   check, with the same timeout pattern, and the unit tests to the
   `tests` job. Run `actionlint`. Commit with FORK-093 ("MAC-005 Task 5")
   and FORK-030.

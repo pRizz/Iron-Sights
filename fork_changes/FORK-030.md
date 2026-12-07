@@ -73,7 +73,12 @@ game's dSYM keeps absolute source paths (only macros are mapped), `sentry_tools.
 runs the pinned `sentry-cli-Darwin-universal` on a Mac, `sources` checks
 offline that a debug file bundles the tree's sources, and
 `macos-arm64-tests` uploads the three dSYMs with sources on a push to
-`main`. The plan's macOS crash cases come next.
+`main`. Since Task 5, `test_sentry_macos.py` runs nine ROM-free crash
+cases on every macOS CI run against a loopback receiver: Linux's eight,
+less the AppImage and Steam Deck ones, plus `image`, from the attached
+image. The game's helper, `sentry-crash`, runs as long as the game when
+reporting is on, named bare with the game's pid. The check refuses to
+run the game without the loopback DSN.
 
 **Sources:** [Windows adapter](../port/crash/reporting_win.c),
 [Linux and macOS adapter](../port/crash/reporting_posix.c),
