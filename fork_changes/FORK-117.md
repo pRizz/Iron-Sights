@@ -33,7 +33,14 @@ that.
   and the newest day's lines are new.
 - While lines are new and unread, the file-select screen shows **What's New**
   with a blue dot at its upper right, in the buttons' text size, inside the
-  backdrop and above the folders. Putting the cursor on it and pressing A, Z
+  backdrop and above the folders. The dot, 6 menu units across, is drawn
+  with the renderer's feathered ellipse (`portHudEllipse`, the path the
+  Headshots Only mark and the hit map use), so its edge is smooth at the
+  window's resolution; it was six stacked fill rectangles, which scaled up
+  as a stepped, pixelated disc (owner report, 2026-12-07). Its place, size,
+  colour and click box are unchanged. No smoke benchmark was taken: the
+  benchmark plays no menu, and the ellipse (a few dozen triangles) is drawn
+  only on the file-select screen while lines are unread. Putting the cursor on it and pressing A, Z
   or Start, clicking it, or tapping it opens the What's New page; PREVIOUS or
   B there returns to file select, and its OPTIONS tab opens the Options
   folder. Opening the page from either menu records the lines as shown, so

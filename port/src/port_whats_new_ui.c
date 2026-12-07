@@ -14,6 +14,7 @@
 #include "game/front.h"
 #include "port_about.h"
 #include "port_buildinfo.h"
+#include "port_hud.h"
 #include "port_whats_new.h"
 
 extern s16 viGetX(void);
@@ -33,18 +34,14 @@ extern s16 viGetY(void);
 
 static f32 sLeft, sUp, sRight, sDown;   /* the click box; empty while not shown */
 
-/* A filled dot NOTICE_DOT_SIZE across with its top-left corner at (x, y). */
+/* A filled dot NOTICE_DOT_SIZE across with its top-left corner at (x, y),
+ * drawn as the renderer's feathered ellipse (port_hud.c), so its edge is
+ * smooth at the window's own resolution rather than stepped in menu units. */
 static Gfx *noticeDot(Gfx *gdl, s32 x, s32 y)
 {
-    static const s32 inset[NOTICE_DOT_SIZE] = { 2, 1, 0, 0, 1, 2 };
-    s32 row;
+    const f32 radius = NOTICE_DOT_SIZE * 0.5f;
 
-    for (row = 0; row < NOTICE_DOT_SIZE; row++)
-    {
-        gdl = microcode_constructor_related_to_menus(gdl, x + inset[row], y + row,
-            x + NOTICE_DOT_SIZE - inset[row], y + row + 1, NOTICE_DOT);
-    }
-    return gdl;
+    return portHudEllipse(gdl, x + radius, y + radius, radius, radius, 0.0f, 0.0f, NOTICE_DOT);
 }
 
 Gfx *portWhatsNewNoticeDraw(Gfx *gdl)
