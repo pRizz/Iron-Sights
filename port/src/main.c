@@ -1023,7 +1023,7 @@ static void portDirectLaunchLog(void)
 }
 #endif
 
-#if defined(MIDAS_LINUX_CRASH)
+#if defined(MIDAS_POSIX_CRASH)
 #include "port_crash.h"
 #endif
 
@@ -1152,7 +1152,7 @@ int main(int argc, char **argv)
         portAllocHighReserve();
     }
 
-#if defined(MIDAS_LINUX_CRASH)
+#if defined(MIDAS_POSIX_CRASH)
     portCrashInit();
     if (portCrashTestMode(argc, argv)) return 0;
 #endif

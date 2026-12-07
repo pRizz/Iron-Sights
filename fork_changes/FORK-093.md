@@ -3602,6 +3602,60 @@ checks with `nm`. `test_sentry_tools.py` and `test_package_macos.py`
 pass; `actionlint` reports the workflow's four existing shellcheck
 findings and none from this change.
 
+**MAC-005 Task 2 (2026-12-07): one adapter for Linux and macOS.**
+`port/crash/reporting_linux.c` is now `port/crash/reporting_posix.c`
+(`git mv`), and the macro `MIDAS_LINUX_CRASH` is `MIDAS_POSIX_CRASH` in
+`port_crash.h`, `main.c`, `port_options.c`, `port_watchpages.c`,
+`front.c` and `sentry.cmake`. The adapter's platform differences are
+four functions under "Where the game is": `executablePath`
+(`readlink("/proc/self/exe")` on Linux, `portMacExecutablePath` on
+macOS), `sdkPath` (`lib/libsentry.so` beside the game on Linux,
+`portMacSentryLibrary` on macOS), `handlerPath` (`sentry-crash` beside
+the game on both) and `defaultEnvironment` (`macos-release` or
+`macos-local` in place of the `linux-` names). The plan said the rename
+and the macro would be the only edits other builds compile; that was
+wrong for Linux. Linux compiles the four functions, whose Linux
+branches do what the inline code did, except that a path too long for
+its buffer now leaves reporting off where it was cut short before.
+`portMacSentryLibrary` (`port_macos_data.c`, pure, beside
+`portMacBundleResources`) writes `<x>.app/Contents/Frameworks/
+libsentry.dylib` for a game in a bundle's `Contents/MacOS` and
+`<dir>/libsentry.dylib` otherwise, and returns 0 when there is no folder
+or the result does not fit; `test_macos_host.c` has four tests for it
+(bundle, tree, one byte too small, no folder), which failed first and
+then passed. `sentry.cmake` has an `APPLE` branch outside `EMSCRIPTEN`
+with the same adapter and macro and none of Linux's GNU linker options
+(`--build-id` is now Linux-only); `test_pointer_bits.sh` names the new
+file. Checked:
+`compare_win32.py commits HEAD WORKTREE` said `identical in loaded code
+and data`. In the aarch64 Linux container the gate compiled 392 and 435
+files with 0 failed, `narrowing --check` and `unprototyped --check` were
+`OK`, the adapter compiled against the SDK's header with
+`MIDAS_SENTRY_ENABLED`, and the 64-bit boot ran 600 frames. On the Mac
+the headless, video and release trees built with no new warning (the
+two each are the existing `-Wnull-character` in
+`port_mission_record_card.c` and MAC-001's `__DATA,__common` alignment)
+and their link checks said `OK: 705 weak references, 0 strong` (headless)
+and `702` (video, release). The video and headless gates compiled 429
+and 395 files with 0 failed, `narrowing --check` was `OK` (33 allowed),
+the headless boot ran 600 frames, the video mission smoke passed all 20
+missions, `macos_harnesses.sh` passed 54 with 2 skipped by name, and
+`macos_platform.py check` passed its 14 cases. Run hidden with a
+loopback `GE_SENTRY_DSN`, the release game logged `ge: crash reporting
+preference=ON active=1`. The game's first crash on macOS, with
+`--test-crash-reporting` against the probe's receiver, sent one envelope
+in 0.2 s. Its event had `extra` `{stage: -1, menu: -1, frame: 0}`, the
+tags `architecture: aarch64` and `build_dirty`, and a synthetic
+`SIGSEGV` from the `signalhandler` mechanism. It named the game's image
+`macho` by its `LC_UUID` as the debug ID (`29bec379-aa92-3210-8414-
+a5c99b5b5897`, the dSYM's UUID by `dwarfdump --uuid`) with two frames
+inside it, among 546 images. The game's own `ge: fatal signal 11`
+backtrace followed in its standard error (`portCrashHandler`, the SDK's
+`crash_signal_handler`, `_sigtramp`, `portCrashTestMode`, `main`), as on
+Linux, and the game exited with status 139. `settings_placement.py` and
+`settings_reset.py` pass: the Crash Reporting row is in both macOS menus,
+and `crash_reporting` stays in `sResetNever`.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

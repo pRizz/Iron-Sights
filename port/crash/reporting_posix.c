@@ -1,4 +1,6 @@
-/* Linux adapter: optional executable-relative SDK, writable-root preferences. */
+/* Linux and macOS adapter: optional executable-relative SDK, writable-root
+ * preferences. The two platforms differ only in the four functions under
+ * "Where the game is" (MAC-005, scripts/port/macos_mac_005.md, decision 2). */
 #define _GNU_SOURCE
 #define _FILE_OFFSET_BITS 64
 #include <stdio.h>
@@ -16,12 +18,58 @@
 #include "port_build_arch.h"
 #include "port_buildinfo.h"
 #include "port_sentry_config.h"
+#if defined(__APPLE__)
+#include "port_macos.h"
+#endif
 
 extern const char *portRootPath(const char *name);
 extern void portConLogf(const char *format, ...);
 extern int portIniWriteStrs(const char *, const char *const *, const char *const *, int);
 static int sPreference = 1, sActive, sSuppressed;
-static char sDatabase[1400], sExecutableDir[1200];
+static char sDatabase[1400], sExecutableDir[1200], sExecutablePath[1200];
+
+/* ---- Where the game is ------------------------------------------------- */
+
+/* The running game's own path, resolved, into out; 0 when it cannot be read. */
+static int executablePath(char *out, size_t size)
+{
+#if defined(__APPLE__)
+    return portMacExecutablePath(out, size) != 0;
+#else
+    ssize_t length = readlink("/proc/self/exe", out, size - 1);
+    if (length <= 0 || (size_t)length >= size - 1) return 0;
+    out[length] = 0;
+    return 1;
+#endif
+}
+
+/* The SDK's library for the game at exe: lib/libsentry.so beside it on Linux,
+ * the bundle's Frameworks or beside it on macOS. 0 when it does not fit. */
+static int sdkPath(const char *exe, char *out, size_t size)
+{
+#if defined(__APPLE__)
+    return portMacSentryLibrary(exe, out, size) != 0;
+#else
+    (void)exe;
+    return snprintf(out, size, "%slib/libsentry.so", sExecutableDir) < (int)size;
+#endif
+}
+
+/* The crash helper, beside the game on both (in a bundle, Contents/MacOS). */
+static int handlerPath(char *out, size_t size)
+{
+    return snprintf(out, size, "%ssentry-crash", sExecutableDir) < (int)size;
+}
+
+/* The Sentry environment of a build that names none in GE_SENTRY_ENVIRONMENT. */
+static const char *defaultEnvironment(void)
+{
+#if defined(__APPLE__)
+    return PORT_BUILD_CI ? "macos-release" : "macos-local";
+#else
+    return PORT_BUILD_CI ? "linux-release" : "linux-local";
+#endif
+}
 
 /* Walk only opened directories, with no symlink traversal, even during races. */
 static void clearDirectory(int fd)
@@ -100,7 +148,7 @@ static int loadSdk(void)
 {
     if (sSdk) return 1;
     char path[1400];
-    snprintf(path, sizeof(path), "%slib/libsentry.so", sExecutableDir);
+    if (!sdkPath(sExecutablePath, path, sizeof(path))) return 0;
     void *maybe_sdk = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (!maybe_sdk) return 0;
 #define RESOLVE(name) \
@@ -133,16 +181,14 @@ static void startReporting(void)
     if (!maybe_dsn) maybe_dsn = MIDAS_SENTRY_DSN;
     if (sActive || !sPreference || sSuppressed || !maybe_dsn[0] || !loadSdk()) return;
     char handler[1400];
-    snprintf(handler, sizeof(handler), "%ssentry-crash", sExecutableDir);
-    if (access(handler, X_OK)) return;
+    if (!handlerPath(handler, sizeof(handler)) || access(handler, X_OK)) return;
     sentry_options_t *options = p_sentry_options_new();
     p_sentry_options_set_dsn(options, maybe_dsn);
     p_sentry_options_set_debug(options, getenv("GE_SENTRY_DEBUG") != NULL);
     p_sentry_options_set_database_path(options, sDatabase);
     p_sentry_options_set_handler_path(options, handler);
     p_sentry_options_set_release(options, "iron-sights@" PORT_BUILD_SHA);
-    p_sentry_options_set_environment(options, maybe_environment ? maybe_environment :
-        (PORT_BUILD_CI ? "linux-release" : "linux-local"));
+    p_sentry_options_set_environment(options, maybe_environment ? maybe_environment : defaultEnvironment());
     p_sentry_options_set_auto_session_tracking(options, 0);
     p_sentry_options_set_require_user_consent(options, 1);
     p_sentry_options_set_crash_reporting_mode(options, SENTRY_CRASH_REPORTING_MODE_NATIVE);
@@ -175,9 +221,8 @@ void portCrashShutdown(void)
 
 void portCrashInit(void)
 {
-    ssize_t length = readlink("/proc/self/exe", sExecutableDir, sizeof(sExecutableDir) - 1);
-    if (length <= 0 || length >= sizeof(sExecutableDir) - 1) return;
-    sExecutableDir[length] = 0;
+    if (!executablePath(sExecutablePath, sizeof(sExecutablePath))) return;
+    snprintf(sExecutableDir, sizeof(sExecutableDir), "%s", sExecutablePath);
     char *maybe_slash = strrchr(sExecutableDir, '/');
     if (!maybe_slash) return;
     maybe_slash[1] = 0;

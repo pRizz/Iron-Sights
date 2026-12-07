@@ -57,12 +57,22 @@ uploads the x86_64 debug files the same way. Every Linux event carries the tag
 
 macOS (FORK-093, MAC-005, [its plan](../scripts/port/macos_mac_005.md)):
 `macos_build.py` builds the same pinned SDK, native backend, for the
-macOS release tree (Task 1, 2026-12-07); the game does not load it yet.
-The plan shares the Linux adapter with macOS and adds the macOS crash
-cases, symbol upload and source context.
+macOS release tree (Task 1, 2026-12-07). Since Task 2 (2026-12-07) Linux
+and macOS share one adapter, `reporting_posix.c` (until then
+`reporting_linux.c`), built with `MIDAS_POSIX_CRASH` (until then
+`MIDAS_LINUX_CRASH`). It differs by platform only in four functions:
+where the game is, where its SDK is (`lib/libsentry.so` on Linux, the
+bundle's `Frameworks/libsentry.dylib` or the tree's on macOS), where the
+helper is (beside the game on both) and the default environment
+(`macos-release`/`macos-local`). Linux compiles those functions too, so
+its object changed with the refactor, though it behaves the same; a
+path too long for its buffer now leaves reporting off. A macOS event
+names the game's image by its `LC_UUID`, which is also the debug ID.
+The plan adds the bundle's reporter, the macOS crash cases, symbol upload
+and source context.
 
 **Sources:** [Windows adapter](../port/crash/reporting_win.c),
-[Linux adapter](../port/crash/reporting_linux.c),
+[Linux and macOS adapter](../port/crash/reporting_posix.c),
 [public API](../port/include/port_crash.h), [startup/logger](../port/src/main.c),
 [menu table](../port/src/port_options.c), [menu row](../src/game/front.c),
 [help](../port/src/port_option_help.c), [build integration](../scripts/port/sentry.cmake),

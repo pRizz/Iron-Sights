@@ -420,27 +420,35 @@ names the old file; FORK-093, FORK-030. None is strict tier.
   they are GNU linker options, `dlopen` is in libSystem, Mach-O has its
   `LC_UUID` already, and the game finds its SDK by path.
 
-- [ ] **Step 1:** Write the failing host test for
+- [x] **Step 1:** Write the failing host test for
   `portMacSentryLibrary`: a bundle path, a tree path, a path with a
   space, and a buffer one byte too small. Run `bash scripts/port/
   test_macos_host.sh` and see it fail. Implement it, and see the test
-  pass.
-- [ ] **Step 2:** `git mv` the adapter, rename the macro in the five
+  pass. *Done on 2026-12-07 with a path with no folder in place of one
+  with a space: the function does not look at spaces, and a path with
+  no slash is the case that returns 0.*
+- [x] **Step 2:** `git mv` the adapter, rename the macro in the five
   files and `sentry.cmake`, and run `compare_win32.py commits main
   WORKTREE`. Expected: `identical in loaded code and data`. Build the
   i686 and x86_64 Linux release trees in their containers
   (`linux_build.py`; x86_64 runs under Rosetta 2, so tell the owner how long
   the last such build took, from FORK-031, before it starts).
   Expected: both build, and `nm` of the game names the same reporting
-  functions as before.
-- [ ] **Step 3:** Add the four macOS functions and the `APPLE` branch.
+  functions as before. *Done on 2026-12-07, with two differences. Linux
+  does compile more than the rename: Step 3's four functions are shared,
+  so its adapter object changed. Windows came out `identical`. In place
+  of the two release trees, the aarch64 container ran the 64-bit gate
+  (0 failed), compiled the adapter against the SDK, and booted 600
+  frames. CI's i686 and x86_64 jobs build the release trees and run
+  `test_sentry_linux.py` on the push (FORK-093, "MAC-005 Task 2").*
+- [x] **Step 3:** Add the four macOS functions and the `APPLE` branch.
   Build the macOS headless and video trees (no SDK: the menu row and the
   opt-out work, nothing reports) and the release tree (with the SDK).
   Expected: no compiler warning, the link checks `OK`, and the release
   game logs `ge: crash reporting preference=ON active=1` when run hidden
   with `--check-crash-reporting` and a loopback `GE_SENTRY_DSN` from the
   tree, where it finds `libsentry.dylib` beside itself.
-- [ ] **Step 4:** Run the game's first crash on macOS. Start the
+- [x] **Step 4:** Run the game's first crash on macOS. Start the
   probe's receiver, run the release game with `--test-crash-reporting`,
   and record the event's image, debug ID, frames, `extra` and tags in
   FORK-093. Expected: one envelope, `extra` `{stage: -1, menu: -1,
@@ -448,8 +456,9 @@ names the old file; FORK-093, FORK-030. None is strict tier.
   `LC_UUID`, and a frame inside it. Record whether the game's own
   `ge: fatal signal 11` backtrace follows in its standard error, as it
   does on Linux, and the exit status. If an expectation fails, stop and
-  record it before going on.
-- [ ] **Step 5:** Run `python3 scripts/port/settings_placement.py` and
+  record it before going on. *Done on 2026-12-07: all as expected. The
+  backtrace followed, and the game exited with 139.*
+- [x] **Step 5:** Run `python3 scripts/port/settings_placement.py` and
   `settings_reset.py`: the row is now in both macOS menus, and
   `crash_reporting` stays in `sResetNever`. The `toggle-off` case (Task
   5) turns it off through the game, and the owner's list sees it. Run

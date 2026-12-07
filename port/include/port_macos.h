@@ -51,6 +51,12 @@ size_t portMacExecutablePath(char *buffer, size_t size);
  * returns 0 (also when they all exist) or the errno of the first that could
  * not be made: ENOTDIR when one is a file. */
 size_t portMacBundleResources(const char *exePath, char *out, size_t size);
+/* portMacSentryLibrary writes where the crash reporter's SDK is for the
+ * game at exePath (MAC-005): <x>.app/Contents/Frameworks/libsentry.dylib for
+ * a bundled game, <folder>/libsentry.dylib beside any other, and returns its
+ * length; 0, leaving out alone, when exePath has no folder or the path does
+ * not fit in size bytes. It reads no file. */
+size_t portMacSentryLibrary(const char *exePath, char *out, size_t size);
 size_t portMacPlayerFolder(const char *home, char *out, size_t size);
 int portMacMakeFolders(const char *path);
 

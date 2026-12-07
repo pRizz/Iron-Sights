@@ -319,6 +319,55 @@ static void resourcesTooLongForTheBufferAreLeftOut(void)
     CHECK(memcmp(out, "abcd", 4) == 0);
 }
 
+static void theSentryLibraryOfABundleIsInItsFrameworks(void)
+{
+    char out[PATH_MAX];
+    size_t length;
+
+    puts("the Sentry library of a bundle is in its Frameworks");
+    /* Act */
+    length = portMacSentryLibrary("/Applications/Iron Sights.app/Contents/MacOS/IronSights", out, sizeof(out));
+    /* Assert */
+    CHECK(strcmp(out, "/Applications/Iron Sights.app/Contents/Frameworks/libsentry.dylib") == 0);
+    CHECK(length == strlen(out));
+}
+
+static void theSentryLibraryOfATreeIsBesideTheGame(void)
+{
+    char out[PATH_MAX];
+    size_t length;
+
+    puts("the Sentry library of a tree is beside the game");
+    /* Act */
+    length = portMacSentryLibrary("/Users/me/Iron Sights/build/mac/release/IronSights", out, sizeof(out));
+    /* Assert */
+    CHECK(strcmp(out, "/Users/me/Iron Sights/build/mac/release/libsentry.dylib") == 0);
+    CHECK(length == strlen(out));
+}
+
+static void aSentryLibraryTooLongForTheBufferIsLeftOut(void)
+{
+    static const char exe[] = "/a/IronSights";
+    char out[sizeof("/a/libsentry.dylib") - 1];
+
+    puts("a Sentry library too long for the buffer is left out");
+    /* Arrange */
+    memset(out, 'x', sizeof(out));
+    /* Act and assert: one byte short of the terminator */
+    CHECK(portMacSentryLibrary(exe, out, sizeof(out)) == 0);
+    CHECK(out[0] == 'x');
+}
+
+static void aSentryLibraryNeedsAFolder(void)
+{
+    char out[PATH_MAX] = "unchanged";
+
+    puts("a Sentry library needs a folder");
+    /* Act and assert */
+    CHECK(portMacSentryLibrary("IronSights", out, sizeof(out)) == 0);
+    CHECK(strcmp(out, "unchanged") == 0);
+}
+
 static void thePlayersFolderIsUnderTheHome(void)
 {
     static const char home[] = "/Users/Jos\xc3\xa9 \xc3\x9cn\xc3\xaf";
@@ -463,6 +512,10 @@ int main(int argc, char **argv)
     noResourcesWhenTheAppIsNotThirdFromTheEnd();
     noResourcesInABuildTree();
     resourcesTooLongForTheBufferAreLeftOut();
+    theSentryLibraryOfABundleIsInItsFrameworks();
+    theSentryLibraryOfATreeIsBesideTheGame();
+    aSentryLibraryTooLongForTheBufferIsLeftOut();
+    aSentryLibraryNeedsAFolder();
     thePlayersFolderIsUnderTheHome();
     noPlayersFolderForARelativeHome();
     aBundledGameStopsWithoutItsFolder();

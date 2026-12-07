@@ -351,8 +351,8 @@ if [[ $has32 == 1 ]]; then
     mapfile -t other32 < <(entry_command oracle port/src/port_lp64.c)
     command_has "${other32[1]}" -w || fail "oracle port_lp64.c lost -w"
     # sentry.cmake adds the crash adapter after add_executable; it needs -w too.
-    mapfile -t adapter32 < <(entry_command oracle port/crash/reporting_linux.c)
-    command_has "${adapter32[1]}" -w || fail "oracle port/crash/reporting_linux.c lacks -w"
+    mapfile -t adapter32 < <(entry_command oracle port/crash/reporting_posix.c)
+    command_has "${adapter32[1]}" -w || fail "oracle port/crash/reporting_posix.c lacks -w"
     echo "ok 7e: converter sources make incompatible pointer types errors at both widths; the oracle build keeps -w elsewhere, the crash adapter included"
     # The 64-bit stops' message box (LP64-007 Task 6): 64-bit builds only, and a
     # headless one compiles it to do nothing.

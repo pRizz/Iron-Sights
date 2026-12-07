@@ -4985,7 +4985,7 @@ static const struct PortSheetRow port_sheet_rows_is_system[] = {
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_HDTEX },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_CUSTOMTEX },   /* how to add one's own pack */
 #endif
-#if defined(_WIN32) || defined(MIDAS_LINUX_CRASH)
+#if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
     { SHROW_OPT, "crash_reporting" },
 #endif
     { SHROW_OPT, "show_debug_pos" },     /* FORK-084: room, x/y/z and heading */
