@@ -18,7 +18,9 @@
 # built on their own from test_macos_keys.c and test_macos_display_mode.c
 # (MAC-003 Task 10), the ten Option and Command key names port_macos.c reads
 # in a midas.ini from Windows, Linux or a Mac, and its rule for when the exit
-# saves the Display Mode.
+# saves the Display Mode; and, from test_macos_wheel.c, that a wheel notch
+# AppKit turned sideways because a Shift key is held still reaches the Mouse
+# Wheel binds.
 # The file compiles only on macOS, so elsewhere this harness says so and
 # passes. A Mac has no 32-bit half (harness_widths.sh).
 set -euo pipefail
@@ -65,6 +67,10 @@ for width in $widths; do
     "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
         scripts/port/test_macos_display_mode.c port/src/port_macos.c -o "$work/mode$width"
     "$work/mode$width"
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        scripts/port/test_macos_wheel.c port/src/port_macos.c -o "$work/wheel$width"
+    "$work/wheel$width"
     # The panel file names AppKit's classes only at run time, so libobjc is
     # all it links; the test loads AppKit itself.
     # shellcheck disable=SC2046  # harness_flags prints separate flags

@@ -178,6 +178,15 @@ int portMacModifierKey(const char *name)
     return 0;
 }
 
+int portMacWheelNotches(int x, int y, int shiftHeld)
+{
+    if (y != 0 || !shiftHeld)
+    {
+        return y;
+    }
+    return -x;
+}
+
 /* Both are the main thread's: the follow runs in its event loop, and every
  * change of the mode comes from that loop or the menus it runs. */
 static int s_FollowAnnounced;

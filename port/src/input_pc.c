@@ -2158,7 +2158,14 @@ static int inputEventWatch(void *userdata, SDL_Event *event)
         }
         { /* "Mouse Wheel Up/Down" binds (video.c) */
             extern void videoMouseWheel(int dy);
+#if defined(__APPLE__)
+            /* With a Shift key held (Walk, by default) AppKit gives the
+             * wheel's notch as a sideways one (port_macos.h). */
+            videoMouseWheel(
+                portMacWheelNotches(event->wheel.x, event->wheel.y, (SDL_GetModState() & KMOD_SHIFT) != 0));
+#else
             videoMouseWheel(event->wheel.y);
+#endif
         }
         break;
     case SDL_KEYDOWN:

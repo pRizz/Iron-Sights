@@ -325,6 +325,16 @@ software; give that run `--timeout-scale 4`.
   `CGCursorIsVisible` every few milliseconds, during the movement and not
   only after it. FORK-093, "After the owner's session", has the
   measurements.
+- **The wheel with Shift held.** While a Shift key is down, AppKit gives a
+  wheel turned up or down as a sideways one, and SDL passes that on
+  (`wheel.x`, with `wheel.y` 0). The Mouse Wheel Up and Down binds, the
+  weapon change by default, read only up and down, so with the default
+  Walk key (Left Shift) held the wheel did nothing. `input_pc.c` asks
+  `portMacWheelNotches` (`port_macos.c`), which gives the sideways notch
+  back as the up or down one while Shift is held and the event has no
+  `y`; `test_macos_wheel.c`, run by `test_macos_host.sh`, tests it. A
+  wheel or trackpad moved sideways with Shift held reads as up or down
+  too; nothing in the game reads sideways scrolling.
 - **The render thread** is on at the shipped 120 Hz tick, as elsewhere.
   Window queries stay on the main thread: it reads the drawable's size
   when a window event says it changed and the render thread reads the

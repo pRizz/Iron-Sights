@@ -109,6 +109,18 @@ void portMacStayOutOfDock(void);
  * as SDL gives them. */
 int portMacModifierKey(const char *name);
 
+/* The wheel notches of one SDL wheel event (no AppKit, so both trees have
+ * it). While a Shift key is held, AppKit gives a wheel turned up or down as
+ * a sideways one: deltaY is 0 and deltaX holds the notch (measured on macOS
+ * 27 with a line-unit scroll event), and SDL 2.32.10 passes that on as
+ * wheel.x = -deltaX, wheel.y = 0. The game's Mouse Wheel Up and Down binds
+ * read only up and down, so with the default Walk key (Left Shift) held the
+ * wheel did nothing. portMacWheelNotches gives y as it is, and -x when y is
+ * 0 and a Shift key is held: the notch the wheel made before AppKit turned
+ * it. A wheel or trackpad moved sideways with Shift held reads as up or
+ * down too; nothing in the game reads sideways scrolling. */
+int portMacWheelNotches(int x, int y, int shiftHeld);
+
 /* Whether the exit saves the Display Mode (MAC-003 Task 10; no AppKit, so
  * both trees have it). Upstream saves a mode changed by Option-Return or the
  * console with the next ordinary save, not at exit, and so does a Mac; only

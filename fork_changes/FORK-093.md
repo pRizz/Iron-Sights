@@ -3133,6 +3133,46 @@ Linux and the sanitizer build, which passed at the branch's tip
 (3b5cc78) and whose sources the landing did not change apart from
 FORK-122's Windows-only lines. Still owed: the owner's list.
 
+**The wheel with Shift held (2026-12-07).** From the owner's list: the
+weapon could not be changed while the Walk key was held. The default
+binds are Mouse Wheel Up and Down for the weapon and Left Shift for Walk
+(`port/src/joy_port.c`), and the one place the wheel reaches the binds,
+`SDL_MOUSEWHEEL` in `port/src/input_pc.c`, read `wheel.y` alone. On a Mac
+a Shift key turns the wheel sideways before the game sees it. Measured
+on macOS 27 with a scratch program that builds a one-line scroll event in
+memory (nothing posted, no window) and reads it as an `NSEvent`: without
+a modifier `deltaX 0, deltaY +1` (and `-1` down); with the Shift flag
+`deltaX +1, deltaY 0` (and `-1, 0`). SDL 2.32.10's
+`Cocoa_HandleMouseWheel` sends `x = -deltaX`, `y = deltaY` and looks at
+no modifier, so the game got `wheel.y` 0 and counted no notch. Now, on
+macOS only, `input_pc.c` gives the event's `x`, `y` and whether a Shift
+key is held (`SDL_GetModState`) to `portMacWheelNotches`
+(`port/src/port_macos.c`, `port/include/port_macos.h`): `y` as it is, and
+`-x` when `y` is 0 and Shift is held. Everything the wheel does goes
+through that one call (`videoMouseWheel`: the binds, the sniper zoom's
+notches, the menus' steps), so each gets the notch. Accepted with it: a
+wheel tilted, or a trackpad swiped, sideways while Shift is held reads
+as up or down; nothing in the game reads sideways scrolling. Other
+platforms compile the line they had: `unifdef -U__APPLE__` gives the
+same text of `input_pc.c` before and after, and `compare_win32.py
+commits HEAD WORKTREE` says `identical in loaded code and data; .buildid
+differs`. `scripts/port/test_macos_wheel.c`, built and run by
+`test_macos_host.sh`, has five tests of the rule; with the function
+still returning `y` it failed at `portMacWheelNotches(-1, 0, 1) == 1`,
+and passes now. Checks, all hidden, in the checkout: the video tree `OK:
+702 weak references, 0 strong`, `428 files compiled, 0 failed`, `OK: 33
+narrowings in 19 files, all allowed`; the headless tree 600 frames run;
+`macos_harnesses: 54 passed, 2 skipped by name, 0 failed`;
+`macos_platform: OK (13 checks)` and `OK (7 checks)` with `--no-rom`;
+the x86_64 gate `392` and `435 files compiled, 0 failed`, `OK: 3
+unprototyped calls in 3 files, all allowed`; `OK: 24 truncating casts in
+11 files, all allowed`; `0 defect lines`. `hand_gallery.py verify
+--allow-pending`: `Gallery pending: strict inputs fresh; deferred inputs
+changed since the last render` (`input_pc.c` is a deferred input; this
+Mac cannot render the gallery). Not checked: the game with a real wheel
+and Shift held, which no hidden run can do; the owner tries it. No
+What's New line: the macOS build is not shipped.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
