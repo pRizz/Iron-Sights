@@ -28,9 +28,11 @@ made on `macos/strict`; the owner's laptop regenerated the gallery there
 on 2026-12-06 (no image cell changed) and fast-forwarded `main` to the
 branch ("The laptop's session for MAC-003" below). The Mac rebuilt
 `main` and checked it there the same day ("The Mac's check on `main` for
-MAC-003" below). The owner's list waits for the owner, and the row says
-Done once it is through. MAC-004 to MAC-006 are not
-started.
+MAC-003" below). The owner's list for MAC-003 was through on 2026-12-07,
+and MAC-004 (the app and disk image) was done the same day after its
+owner's list. MAC-005 (crash reporting) was planned, accepted and built on
+2026-12-07 ("MAC-005 as built" below). It waits for its owner's list,
+which sends one real event to Sentry. MAC-006 is not started.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -3780,6 +3782,58 @@ start: GE_SENTRY_DSN is not set; the game would report to the DSN it
 was built with`. The `tests` job runs `test_test_sentry_macos.py`, and
 `macos-arm64-tests` runs the cases after the package check, with a
 10-minute limit; `actionlint` reports only the four existing findings.
+
+**MAC-005 as built (2026-12-07).** Tasks 1 to 5 are above, one paragraph
+each. They were pushed to `main` as e728a48 (the SDK), 8d31a70 (one
+adapter), 870335d (the bundle), 17d69b1 (debug files and source
+context) and a2c37a4 (the crash cases). Task 6 adds the guides:
+[the crash reporting guide](../scripts/port/crash_reporting.md#macos-builds-not-yet-released)
+gives macOS its queue, environments and payload, and
+[the macOS guide](../scripts/port/macos.md#crash-reporting) adds how to
+build, check source context and run the crash cases. It also corrects
+the plan's four statements that other builds' compiled code would not
+change: Linux's did, as Task 2 found. *The whole check at a2c37a4, on
+the owner's Mac.* SDL2's and the SDK's build folders were removed and
+rebuilt (283 and 114 steps). The video, headless and release trees were
+cleaned with their `clean` targets and rebuilt (431, 397 and 431 steps).
+The release tree's first `clean` failed, because SDL2's prefix had
+already been removed, so its build checks were rerun after a second
+`clean` that worked. The trees built with the two existing warnings,
+`-Wnull-character` and the `__common` alignment. Their link checks said
+`702`, `705` and `702` weak references with 0 strong. The video and
+headless gates compiled 429 and 395 files with 0 failed, `narrowing
+--check` was `OK` (33 allowed), the headless boot ran 600 frames, the
+video mission smoke passed all 20 missions, `macos_harnesses.sh` passed
+54 with 2 skipped by name, and `macos_platform.py check` passed its 14
+cases. From the clean release tree, `sources --min 300` found 701
+files, and the image was 3,537,971 bytes. `package_macos.py check ...
+--rom` said `OK (6 checks)` in 4 min 30 s, and `test_sentry_macos.py`
+said `OK (9 cases)`. Its event was 112,129 bytes with 546 images, the
+game's debug ID was `6bc997f7-b4e0-34ac-901d-038765d705b4` (the
+rebuilt game's `LC_UUID`), and the helper was seen in `enabled`,
+`offline-retry` and `image`. `compare_win32.py commits dbedf0f HEAD`
+said `identical in loaded code and data`; dbedf0f is the last commit
+before MAC-005's first change to code, and b7d7fd5 before it changed
+only documents. In the aarch64 Linux container the gate compiled 392
+and 435 files with 0 failed, `narrowing --check` and `unprototyped
+--check` were `OK`, the adapter compiled against the SDK's header, and
+the boot ran 600 frames. *CI.* On 17d69b1 (run 47923267820) every job
+passed, both Linux crash tests among them. `macos-arm64-tests` built
+SDL2 and the SDK on the runner, `sources` found 701 files, and the
+upload step's first run sent six files to the project, each `OK`: a
+dSYM and a source bundle each for the game (`a5d9372b-...`), the SDK
+(`dfc10cff-...`) and the helper (`283aad17-...`). The cached SDK
+checkout meant the runner fetched only the pinned commit. 8d31a70's run
+was cancelled when 17d69b1's started, so 17d69b1's run is the first CI
+check of Task 2. b7d7fd5's earlier `publish` failure was an HTTP 403
+from GitHub's releases API, before any MAC-005 code; later runs
+published. On a2c37a4 (run 47924504547) every job passed. The `tests`
+job ran `test_test_sentry_macos.py` on Ubuntu, and `macos-arm64-tests`
+ran the crash cases on the runner: `OK (9 cases)`, an event of 111,902
+bytes with 538 images. There the watch caught the helper in none of
+the cases, which live 0.05 s to 2.5 s; a helper left after a case would
+still fail it. What is left is the owner's list (the plan's Task 6,
+Step 4).
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

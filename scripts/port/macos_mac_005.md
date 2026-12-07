@@ -208,8 +208,10 @@ strict-tier file stops and says so.
   --name-only origin/main..main` names no file under `port/fast3d/` and
   none of `STRICT_FILES`.
 - **The other builds do not change.** The rename and the new macro
-  (Task 2) are the only edits other builds compile. Before each commit
-  that touches `src/`, `port/`, `include/`, `CMakeLists.txt` or
+  (Task 2) are the only edits other builds compile. *(Corrected after Task 2:
+  Linux also compiles the adapter's four shared functions, so its object
+  changed; Windows did not change. See FORK-093, "MAC-005 Task 2".)*
+  Before each commit that touches `src/`, `port/`, `include/`, `CMakeLists.txt` or
   `scripts/port/sentry.cmake`, `python3 scripts/port/compare_win32.py
   commits main WORKTREE` exits 0 with `identical in loaded code and
   data`. The Linux gate passes, and the i686 and x86_64 Linux release
@@ -387,7 +389,9 @@ names the old file; FORK-093, FORK-030. None is strict tier.
   `port_options.c` (two bridges), `port_watchpages.c` and `front.c` (the
   System rows). `sentry.cmake` defines it for Linux and, newly, for a
   macOS build. Preprocessor names only: no compiled code changes on
-  Windows or Linux.
+  Windows or Linux. *(Corrected after Task 2: Linux also compiles the
+  adapter's four shared functions, so its object changed; Windows did not
+  change. See FORK-093, "MAC-005 Task 2".)*
 - `size_t portMacSentryLibrary(const char *exePath, char *out, size_t
   size)` in `port_macos_data.c`: for `<x>.app/Contents/MacOS/<name>` it
   writes `<x>.app/Contents/Frameworks/libsentry.dylib`, and for any
@@ -612,8 +616,8 @@ None is strict tier.
   `healthy`, `missing-sdk` and `symlink-cache` exiting 0, and nothing
   left in the real home (the before-and-after reading of `defaults
   domains` and `~/Library/Saved Application State` MAC-004's check
-  makes). Record the event's size and its count of images in FORK-093. *Done on 2026-12-07: `OK (9 cases)` in 6.7 s,
-  112,132 bytes, 546 images. The case table has `symlink-cache` claim no
+  makes). Record the event's size and its count of images in FORK-093.
+  *Done on 2026-12-07: `OK (9 cases)` in 6.7 s, 112,132 bytes, 546 images. The case table has `symlink-cache` claim no
   `active=` line, because the adapter refuses a linked database before
   logging it (FORK-093, "MAC-005 Task 5").*
 - [x] **Step 3:** See the check fail for the right reasons. A scratch
@@ -631,21 +635,25 @@ None is strict tier.
 ("Crash reporting"), `scripts/port/macos_plan.md` (the status table),
 this plan's checkboxes, FORK-093, FORK-030.
 
-- [ ] **Step 1:** Rebuild both macOS trees and the release tree from
+- [x] **Step 1:** Rebuild both macOS trees and the release tree from
   clean. Run the "Task check" and the crash cases at the tip. Run
   `compare_win32.py` over every commit since 8fda5f5. Push, and record
   CI's `macos-arm64-tests` run: the SDK built on the runner, the nine
-  cases, and the upload step's output on `main`.
-- [ ] **Step 2:** In `crash_reporting.md`, give macOS its own lines:
+  cases, and the upload step's output on `main`. *Done on 2026-12-07 at a2c37a4:
+  everything passed, and the release tree was rebuilt after a second
+  `clean` (FORK-093, "MAC-005 as built"). CI's upload on 17d69b1 sent
+  six files, each `OK`.*
+- [x] **Step 2:** In `crash_reporting.md`, give macOS its own lines:
   where the queue is (`~/Library/Application Support/Iron Sights/Data/
   CrashReports`), the environments `macos-release` and `macos-local`,
   and the payload. The payload is the same kinds of data as Linux, but
   each image's path is where the player put the app, which can include
   their user name (`/Users/<name>/Downloads/...`), and the list holds
-  every loaded system library (395 measured). In `macos.md`, add how to
+  every loaded system library (395 measured; 546 in the game's event
+  at a2c37a4). In `macos.md`, add how to
   build the release tree with the SDK, run the crash cases, and check
   source context offline.
-- [ ] **Step 3:** Update the macOS plan's status table and FORK-093
+- [x] **Step 3:** Update the macOS plan's status table and FORK-093
   ("MAC-005 as built"), with each figure from a run named by its commit.
 - [ ] **Step 4:** The owner's list, about 15 minutes at the Mac, with
   CI's `macos-arm64-package-unsigned` artifact from a push to `main`
@@ -690,7 +698,9 @@ this plan's checkboxes, FORK-093, FORK-030.
   `checkout_source`.
 - It adds nothing to the release notes and no `WHATS_NEW.md` line, and
   changes nothing about Windows or Linux reporting except the adapter's
-  file name and the macro.
+  file name and the macro. *(Corrected after Task 2: Linux also compiles the
+  adapter's four shared functions, so its object changed; Windows did not
+  change. See FORK-093, "MAC-005 Task 2".)*
 - It edits no strict-tier file and does not touch `review/hand-gallery`.
 
 ## Decisions for the owner
@@ -700,7 +710,9 @@ all five"), in the session that wrote this plan. They are kept here as
 put, each with the alternative that was not taken; the tasks are written
 for the recommendations. Decision 4 changes how MAC-004's release tree
 maps its paths; decision 2 renames a file and a macro that the Linux and
-Windows builds read, with no change to their compiled code.
+Windows builds read, with no change to their compiled code. *(Corrected after
+Task 2: Linux also compiles the adapter's four shared functions, so its object
+changed; Windows did not change. See FORK-093, "MAC-005 Task 2".)*
 
 1. **The SDK's crash backend on macOS.** *Recommended:* `native`, the
    backend Windows and Linux ship, at the same commit. It was measured

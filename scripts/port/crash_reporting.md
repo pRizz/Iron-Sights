@@ -1,7 +1,7 @@
 # Native crash reporting
 
-Windows and Linux player releases report crashes to the `iron-sights` project in the
-Bright Builds Sentry organization. Reporting defaults to **ON**. Disable it in
+Windows and Linux player releases, and the unreleased macOS build, report crashes to
+the `iron-sights` project in the Bright Builds Sentry organization. Reporting defaults to **ON**. Disable it in
 **Gameplay > Iron Sights > System > Crash Reporting**, or edit the executable's `midas.ini` before
 starting:
 
@@ -192,3 +192,51 @@ or a different software renderer. This observation is not a Linux driver-matrix
 or Steam Deck certification. A Linux ELF export rule also keeps the game's N64
 libc/math replacements private from shared graphics, audio and reporting code;
 private debug symbols remain available for uploaded source resolution.
+
+## macOS builds (not yet released)
+
+The macOS build (FORK-093, MAC-005, [its plan](macos_mac_005.md)) reports
+with the same pinned SDK, project, public DSN, default ON and opt-out
+behavior. It uses the native backend and stacktrace-only mode, as Linux
+does. It has no release yet: MAC-006 signs and notarizes it. Linux and
+macOS share one adapter, `port/crash/reporting_posix.c`. On macOS it
+opens the bundle's `Contents/Frameworks/libsentry.dylib`, or the
+`libsentry.dylib` beside a tree's game, and starts the helper
+`Contents/MacOS/sentry-crash`. The helper runs as long as the game
+while reporting is on. `ps` shows it as `sentry-crash <game pid> ...`,
+and it is never a Dock app. curl comes from the system.
+
+- **Queue:** `~/Library/Application Support/Iron Sights/Data/CrashReports`,
+  in the player's folder (MAC-003), never inside the bundle. A tree's
+  game uses its own folder's `Data/CrashReports`.
+- **Environments:** `macos-release` for a CI build and `macos-local`
+  otherwise; every event is tagged `architecture: aarch64`.
+- **Payload:** the same kinds of data as Linux. Each image's path is
+  where the player put the app, so it can include their user name
+  (`/Users/<name>/Downloads/Iron Sights.app/...`). The image list holds
+  every loaded system library: 546 images in the game's event at
+  `a2c37a4`.
+- **Symbols:** the game's image is named by its Mach-O `LC_UUID`, which
+  is its dSYM's UUID and Sentry's debug ID, as it is. The packager
+  strips the debug map with `strip -S`, which keeps the UUID. The game
+  maps only macro paths (`-fmacro-prefix-map`), so its dSYM keeps the
+  absolute source paths that `sentry-cli` bundles as source context.
+
+`macos-arm64-tests` builds the SDK from the pinned commit and packages
+the bundle with the helper and SDK signed first. It checks offline that
+the game's dSYM bundles its sources, runs the nine crash cases against a
+loopback receiver, and on a push to `main` uploads the three dSYMs with
+sources. To reproduce on a Mac:
+
+```sh
+python3 scripts/port/macos_build.py
+python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist
+python3 scripts/port/sentry_tools.py sources --debug-file build/mac/release/symbols/IronSights.dSYM/Contents/Resources/DWARF/IronSights --work build/mac/sentry-cli --min 300
+python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "build/mac/crash check"
+```
+
+The crash cases refuse to run the game without their loopback
+`GE_SENTRY_DSN`. A local release tree compiles in the public DSN, so a
+game run by hand with reporting on and no `GE_SENTRY_DSN` sends a crash
+to the real project. Hidden runs set `GE_NOINPUT`, which suppresses
+reporting.

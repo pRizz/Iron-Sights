@@ -223,7 +223,7 @@ def wait_helpers_gone(games: list) -> list:
     return left
 
 
-def run_case(case: Case, mount: Path, work: Path, server, uuid: str) -> dict:
+def run_case(case: Case, mount: Path, work: Path, server) -> dict:
     """Run CASE; its result. Raises AssertionError naming what failed."""
     folder = work / case.name
     home = folder / "home of a player"
@@ -306,7 +306,7 @@ def check(image: Path, build: Path, output_folder: Path) -> dict:
             if case.name == "offline-retry":
                 server.reject_uploads = True
             before = len(server.envelopes)
-            results.append(run_case(case, mount, work, server, uuid))
+            results.append(run_case(case, mount, work, server))
             events += server.envelopes[before:]
         body = events[0]
         event = envelope_event(body)

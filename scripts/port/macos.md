@@ -33,9 +33,10 @@ laptop on 2026-12-06. A Mac rebuilt and checked `main` with it the same
 day, and the owner's list was through on 2026-12-07.
 ["Platform features"](#platform-features) below says which is where and
 how it is checked. MAC-004 (done 2026-12-07) packages the game as an app
-and a disk image, signed ad hoc ("The package" below); crash reporting
-and a signature for distribution are MAC-005 and MAC-006. Nothing on
-macOS is shipped.
+and a disk image, signed ad hoc ("The package" below). MAC-005 (built
+on 2026-12-07; the owner's list is still to come) adds crash reporting
+(["Crash reporting"](#crash-reporting) below), and a signature for
+distribution is MAC-006. Nothing on macOS is shipped.
 
 ## Where it has run
 
@@ -744,21 +745,27 @@ and the real home, which must hold no trace of the identifier afterwards.
 library's hash before it was rewritten, the signature and the image's
 form).
 
-**The bundle** holds exactly 15 files, the list in
+**The bundle** holds exactly 19 files, the list in
 `package_macos_checks.bundle_sources`, and the check compares the bundle
 with it: `Contents/Info.plist`; `MacOS/IronSights`, stripped of its debug
 map (`strip -S`; the `dSYM` stays in the tree); `Frameworks/libSDL2-2.0.0.dylib`,
 the pinned SDL2, which the game finds through `@executable_path` and no
-`LC_RPATH`; in `Resources`, the four default files the game reads
+`LC_RPATH`; the crash reporter (MAC-005, "Crash reporting" below),
+`MacOS/sentry-crash` and `Frameworks/libsentry.dylib`, also stripped,
+with `Sentry-LICENSE.txt` and `sentry-build.json` in `Resources`; in
+`Resources`, the four default files the game reads
 (`gamecontrollerdb.txt`, `gamecontrollerdefault.txt`,
 `midas_ini_help.txt`, `Data/shaders_base.txt`), the three notices
 (`LICENSE.txt`, `Save-Transfer-LICENSE.txt`, `Open-Assets-LICENSE.txt`),
 `SDL2-LICENSE.txt`, `IronSights.icns`, `build-info.json` and
 `build-inputs.json`; and `_CodeSignature/CodeResources`. The identifier is
 `io.github.prizz.iron-sights`; the version macOS shows is the build
-number; the category is games; there is no `LSUIElement`. The library and
-then the bundle are signed ad hoc, and nothing touches the bundle after
-that. No save, setting, log or ROM from the tree can reach it: the
+number; the category is games; there is no `LSUIElement`. SDL2, the SDK
+and the helper, one at a time, and then the bundle are signed ad hoc, and
+nothing touches the bundle after that; the check verifies each inner
+file's signature and the bundle's. It also fails on a debug map left in
+any of the four Mach-O files: `nm -ap` finds those paths, and `strings
+-a` does not. No save, setting, log or ROM from the tree can reach it: the
 packager copies only the list.
 
 **The image** is HFS+, compressed with zlib, made with `hdiutil create
@@ -780,6 +787,38 @@ preferences file under the real home's `Library`; the check reads `defaults
 domains` and those paths before and after and fails on a new one. A
 look at the app in Finder, the Dock, a quarantined copy and the system's
 prompts belongs to the owner's list in the plan (Task 8, Step 3).
+
+### Crash reporting
+
+MAC-005 ([its plan](macos_mac_005.md)) reports crashes as Windows and Linux
+do, with Gameplay > Iron Sights > System > Crash Reporting on by default.
+[The crash reporting guide](crash_reporting.md#macos-builds-not-yet-released)
+covers what is sent, where the queue is and the environments. The release
+tree has the SDK: `macos_build.py` builds the pinned sentry-native with
+the native backend (its checkout cached with SDL2's archive under
+`build/mac/deps`) and puts `libsentry.dylib`, `sentry-crash`, their dSYMs
+and the game's under `build/mac/release`. The headless and video trees
+have no SDK: the menu row and the opt-out work, and nothing reports.
+After packaging:
+
+```bash
+# The game's dSYM bundles its sources (about 3 s; the first run fetches
+# the pinned sentry-cli, about 28 MB, into build/mac/sentry-cli).
+python3 scripts/port/sentry_tools.py sources \
+    --debug-file build/mac/release/symbols/IronSights.dSYM/Contents/Resources/DWARF/IronSights \
+    --work build/mac/sentry-cli --min 300
+
+# The nine crash cases against a loopback receiver (about 7 s, hidden).
+python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg \
+    --build build/mac/release --output "build/mac/crash check"
+```
+
+The crash cases refuse to run without their loopback `GE_SENTRY_DSN`.
+A release tree compiles in the project's public DSN, so a game you run
+by hand with reporting on and no `GE_SENTRY_DSN` sends a crash to the
+real project. The hidden runs of the other checks set `GE_NOINPUT`,
+which suppresses reporting. CI uploads the three dSYMs with their
+sources on each push to `main`.
 
 ## What is different on macOS
 
@@ -856,5 +895,7 @@ prompts belongs to the owner's list in the plan (Task 8, Step 3).
 - No ROM dropped on the app or chosen in a panel, and no "try again" in
   the no-ROM box: a player puts the ROM in the `Data` folder the box
   names.
-- Crash reports (MAC-005), a signature and an updater (MAC-006).
+- A real crash seen in Sentry by the owner (MAC-005's owner's list), a
+  signature and an updater (MAC-006). Under the hardened runtime, library
+  validation refuses the ad hoc signed SDK, which is MAC-006's to settle.
 - Suspend points, as every 64-bit build.
