@@ -6,9 +6,12 @@
 > checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** Drafted on 2026-12-07 from measurements at `main` 11d83e9.
-**Not yet accepted:** "Decisions for the owner" at the end puts six
-recommendations to the owner, and the tasks are written for them.
-**Nothing is built.**
+**Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
+widen our supported macOS versions to allow for decently older versions
+of mac, whatever is reasonable, say, perhaps up to 5 to 10 years old mac
+os / OSX versions?"): decisions 2 to 6 as recommended, and decision 1
+rewritten to macOS 11 Big Sur, the oldest macOS an Apple Silicon Mac
+runs, measured the same day and added as Task 0. **Nothing is built.**
 
 **Goal:** One push to `main` publishes `Iron-Sights-macos-arm64.dmg`
 beside the Windows and Linux packages on the same GitHub release,
@@ -37,8 +40,9 @@ into a temporary keychain, signs, notarizes, staples, checks with
 releases with the others.
 
 **Tech Stack:** Python 3 (the packager, the notarization tool, their
-tests), GitHub Actions on `macos-26`, Xcode's `codesign`, `notarytool`,
-`stapler` and `spctl`. No C, CMake or strict-tier change.
+tests), GitHub Actions on `macos-26` and `macos-14`, Xcode's `codesign`,
+`notarytool`, `stapler` and `spctl`. No C or strict-tier change; one
+CMake value and one macOS-only warning flag (Task 0).
 
 **Spec:** [macos_plan.md](macos_plan.md): "Design" (Packaging and release),
 milestone 6, verification 12, "Needed from the owner" ("Before MAC-006")
@@ -82,6 +86,27 @@ made (`build/mac/dist`), copied to a scratch folder with a space:
   with Xcode 27.2 on the Mac; the `macos-26` runner has Xcode 26.6
   (MAC-005's CI log), which carries both.
 
+### macOS 11 as the oldest (measured after the owner's answer, 2026-12-07)
+
+In a scratch tree, `build/mac/target11` (deleted after), with
+`macos_build.py`'s own argument lists at target `11.0` and
+`-Wunguarded-availability -Wunguarded-availability-new` added to every C,
+C++ and Objective-C flag: SDL2 2.32.10, sentry-native 0.17.4 and the
+release game all built. The availability warnings, which name a call to
+an API newer than the target that no `@available` check guards, fired
+**zero** times in the three builds. SDL2 printed only its usual
+deprecation warnings, the SDK none, and the game two unrelated ones (a
+section alignment note and `-Wnull-character`). `vtool -show-build`
+gives `minos 11.0` for `IronSights`, `libsentry.dylib`, `sentry-crash`
+and `libSDL2-2.0.0.dylib`. No libc++ feature the game uses is newer than
+11.0, or the build would have failed with "is unavailable: introduced
+in macOS". MAC-004's drafting had already built a video tree at 11.0 and
+played Dam for 300 frames with it on this Mac (FORK-093, "MAC-004
+planned"). macOS 11 Big Sur (November 2020) is the oldest macOS any
+Apple Silicon Mac runs, so every such Mac, from the first M1, can open
+the download; anything older would need an Intel build, which the macOS
+plan leaves out.
+
 ### What could not be measured
 
 - Signing with a Developer ID Application identity, notarization,
@@ -90,8 +115,10 @@ made (`build/mac/dist`), copied to a scratch folder with a space:
   measures them first, on the Mac, before CI does anything with them.
 - How long Apple's notary service takes: usually minutes, sometimes
   much longer. Task 3 records it, and the CI step's limit follows it.
-- Any macOS older than 26: every tree targets 26.0 (MAC-004), this Mac
-  runs 27.2.1, and the runner 26. See decision 1.
+- A run on macOS 11, 12 or 13. This Mac runs 27.2.1, and GitHub's
+  oldest Apple Silicon runner image is `macos-14` (`macos-13` is
+  Intel). Task 0 runs the package there; 11 to 13 are checked by the
+  compiler and the linker only. See decision 1.
 
 ## What MAC-006 owns, and what it leaves
 
@@ -106,8 +133,8 @@ left on `macos/strict`; and verification 12.
 
 It leaves: the in-game updater on macOS (the updater's plan lists macOS
 as a non-goal until a signed, notarized `.app` exists, and later; decision
-5); Intel Macs; the Mac App Store; a lower deployment target unless
-decision 1 asks for it; and the Apple TV build itself.
+5); Intel Macs, and with them any macOS older than 11; the Mac App
+Store; and the Apple TV build itself.
 
 ## Landing: all on `main`, except one laptop session
 
@@ -176,6 +203,42 @@ python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-mac
    Expected: `test_distribution.py` checks the macOS files in `needs`,
    `subject-path`, `sha256sum -c`, the build-info check and the release
    list. (Task 5.)
+
+### Task 0: macOS 11 as the oldest
+
+**Files:** `CMakeLists.txt` (`GE_MACOS_DEPLOYMENT_TARGET` 26.0 to 11.0,
+and `-Werror=unguarded-availability-new` for macOS only),
+`scripts/port/macos_build.py` (the same error flag for SDL2 and the SDK),
+`scripts/port/test_macos_build.py`, `.github/workflows/windows-release.yml`
+(a `macos-arm64-oldest` job), `scripts/port/macos.md`,
+`scripts/port/macos_plan.md`, FORK-093.
+
+**Interfaces:**
+- Every macOS tree is built for 11.0. `LSMinimumSystemVersion`, the
+  packager's `minos` check and the package check follow
+  `deployment_target()`, so they need no edit; `test_macos_build.py`
+  expects `11.0`.
+- A call to an API newer than 11.0 without an `@available` check fails
+  the build, so a later change cannot silently raise the floor.
+- `macos-arm64-oldest` runs on `macos-14`, the oldest Apple Silicon
+  image GitHub offers (to be confirmed against GitHub's runner list when
+  the job is written; if it is retired, the oldest arm64 one left). It
+  needs `macos-arm64-tests`, downloads the unsigned package and the
+  game's dSYM from the same run, and runs the package check without a ROM
+  and the crash cases with their loopback DSN. It builds nothing.
+- The owner's trees are rebuilt with `cmake --build ... --target clean`
+  first, never by deleting the folder (the files beside the video game
+  are the owner's).
+
+- [ ] **Step 1:** Change the value and the tests; add the error flag.
+  Rebuild the headless, video and release trees from clean. Expected: no
+  new warning, `minos 11.0` on every Mach-O file, MAC-002's task check,
+  the platform check, the package check and the crash cases pass.
+- [ ] **Step 2:** Add the job; `actionlint`; push, and record the
+  runner's macOS version and both results.
+- [ ] **Step 3:** The guide says "macOS 11 or later", untested on 11 to
+  13 (checked by the compiler and linker, run on 14). Task check, and
+  commit with FORK-093 ("MAC-006 Task 0").
 
 ### Task 1: Signing in the packager
 
@@ -297,7 +360,7 @@ temporary keychain; import the certificate), its test in
   `sha256sum -c SHA256SUMS-macos-arm64.txt`, asserts the build info
   (`ci`, not `dirty`, `aarch64`, the commit), adds a macOS install
   paragraph to the notes (open the image, drag to Applications, the ROM
-  in the player's folder the no-ROM box names, macOS 26 or later on
+  in the player's folder the no-ROM box names, macOS 11 or later on
   Apple Silicon; crash reporting on by default; no in-game updater on
   macOS yet), and releases the image, its sums, build info and inputs.
 - `test_distribution.py` gains `test_publish_job_releases_macos` and the
@@ -356,9 +419,11 @@ temporary keychain; import the certificate), its test in
 
 ## What runs where
 
-| | The Mac | CI (`macos-26`) | Only a person |
+| | The Mac | CI (`macos-26`, `macos-14`) | Only a person |
 |---|---|---|---|
 | Ad hoc packaging and every existing check | yes | yes, every run | |
+| The package run on the oldest arm64 image (`macos-14`) | | yes, every run | |
+| A run on macOS 11 to 13 | | | only if someone has such a Mac |
 | Developer ID signing and notarization | yes (Task 3) | yes, on `main` | |
 | `spctl` and `stapler validate` | yes | yes, on `main` | |
 | The release with the macOS files, attested | | yes, on `main` | |
@@ -377,12 +442,20 @@ temporary keychain; import the certificate), its test in
 
 ## Decisions for the owner
 
-1. **The oldest macOS the download supports.** *Recommended:* macOS 26,
-   the target every tree is built for and every check has run on. A
-   lower target (15, say) would reach more players, but this Mac runs 27
-   and the runner 26, so nothing here could test it; it would be its own
-   measured change later, with a `macos-15` runner job. *Alternative:*
-   lower it now, untested.
+*Accepted on 2026-12-07: 2 to 6 as recommended, and 1 as settled
+below.*
+
+1. **The oldest macOS the download supports.** *Drafted:* macOS 26.
+   *The owner (2026-12-07):* widen it to something 5 to 10 years old,
+   "whatever is reasonable". *Settled:* **macOS 11 Big Sur** (2020), the
+   oldest an Apple Silicon Mac runs, so every Apple Silicon Mac. It
+   builds with no availability warning ("macOS 11 as the oldest" above).
+   Task 0 makes it the target, makes such a warning an error, and runs
+   the package on `macos-14`, the oldest arm64 runner; 11 to 13 are
+   checked by the compiler and linker, not run, and the notes say so. A
+   fault found there is fixed, or the floor raised to 14 with a new line
+   in `WHATS_NEW.md`. Older than 11 would need an Intel build, out of
+   scope.
 2. **What is notarized and stapled.** *Recommended:* the app and then
    the image, each stapled (two submissions). An app copied out of the
    image then opens offline on its first launch too. *Alternative:* only

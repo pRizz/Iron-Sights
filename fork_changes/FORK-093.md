@@ -34,7 +34,7 @@ owner's list. MAC-005 (crash reporting) was planned, accepted and built on
 2026-12-07 ("MAC-005 as built" below) and was done the same day after its
 owner's list, which sent one real event to Sentry ("MAC-005's owner's
 list" below). MAC-006 was planned on 2026-12-07 ("MAC-006 planned"
-below) and waits for the owner's decisions.
+below) and accepted the same day, with the oldest macOS widened to 11.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -3876,6 +3876,26 @@ signing and notarization. `notarytool` 1.1.4 is present with Xcode
 27.2. Signing with a Developer ID, notarization and Gatekeeper on a
 quarantined download wait for the owner's certificate and notary key
 (the plan's "Needed from you").
+
+**MAC-006 accepted (2026-12-07).** The owner accepted decisions 2 to 6
+as recommended and asked for decision 1 to be widened: "can we widen our
+supported macOS versions to allow for decently older versions of mac,
+whatever is reasonable, say, perhaps up to 5 to 10 years old mac os /
+OSX versions?". The answer is macOS 11 Big Sur (2020), the oldest macOS
+an Apple Silicon Mac runs; older would need an Intel build, which the
+macOS plan leaves out. Measured that day in a scratch tree,
+`build/mac/target11`, since deleted: `macos_build.py`'s own argument
+lists at target 11.0, with `-Wunguarded-availability` and
+`-Wunguarded-availability-new` added, built SDL2 2.32.10, sentry-native
+0.17.4 and the release game with zero availability warnings (SDL2 its
+usual deprecation warnings, the SDK none, the game two unrelated ones),
+and `vtool -show-build` gave `minos 11.0` for the game, the SDK's two
+files and SDL2. The plan gained Task 0: `GE_MACOS_DEPLOYMENT_TARGET`
+becomes 11.0, an unguarded call newer than the target becomes a build
+error, and a `macos-arm64-oldest` job runs the package on `macos-14`,
+GitHub's oldest Apple Silicon image. macOS 11 to 13 are checked by the
+compiler and linker only, never run here, and the guide and release
+notes will say so. Nothing is built yet.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
