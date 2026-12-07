@@ -101,7 +101,9 @@ receive (`src/events/scancodes_*.h`, `SDL_emscriptenevents.c`,
   where it is the Application key (always on Windows, nearly always on
   Linux).
 - **On Linux the name is ambiguous, and the reader takes the common
-  key.** Under X11 and Wayland both keys are written `Menu`. Read as 118,
+  key (owner decision, 2026-12-07: "Keep it", asked whether to keep
+  reading `Menu` as the Application key on Linux at the cost of
+  `KEY_MENU` binds).** Under X11 and Wayland both keys are written `Menu`. Read as 118,
   as until now, the context menu key of every full-size PC keyboard lost
   its bind at each start, as on Windows. Read as 101, a bind to
   `KEY_MENU` comes back as the Application key instead. **That is this
