@@ -34,20 +34,33 @@ extern s16 viGetY(void);
 
 static f32 sLeft, sUp, sRight, sDown;   /* the click box; empty while not shown */
 
-/* A filled dot NOTICE_DOT_SIZE across with its top-left corner at (x, y),
- * drawn as the renderer's feathered ellipse (port_hud.c), so its edge is
- * smooth at the window's own resolution rather than stepped in menu units. */
-static Gfx *noticeDot(Gfx *gdl, s32 x, s32 y)
+/* A filled dot NOTICE_DOT_SIZE across, its left edge at x and its centre at
+ * centerY, drawn as the renderer's feathered ellipse (port_hud.c), so its
+ * edge is smooth at the window's own resolution rather than stepped in menu
+ * units. */
+static Gfx *noticeDot(Gfx *gdl, s32 x, f32 centerY)
 {
     const f32 radius = NOTICE_DOT_SIZE * 0.5f;
 
-    return portHudEllipse(gdl, x + radius, y + radius, radius, radius, 0.0f, 0.0f, NOTICE_DOT);
+    return portHudEllipse(gdl, x + radius, centerY, radius, radius, 0.0f, 0.0f, NOTICE_DOT);
+}
+
+/* The middle of the label's capitals for a line drawn from top: a glyph's ink
+ * runs from baseline to baseline + height, both scaled with the text
+ * (textrelated.c). textMeasure's height is the unscaled line, with room below
+ * the baseline, so centring on it put the dot 1.4 units low. */
+static f32 noticeCapsMiddle(s32 top)
+{
+    const struct fontchar *cap = &ptrFontZurichBoldChars['W' - 0x21];
+
+    return top + (cap->baseline + cap->height * 0.5f) * NOTICE_SCALE;
 }
 
 Gfx *portWhatsNewNoticeDraw(Gfx *gdl)
 {
     char label[] = "What's New\n";
-    s32 height = 0, width = 0, x, y = NOTICE_TOP, dotX, dotY;
+    s32 height = 0, width = 0, x, y = NOTICE_TOP, dotX;
+    f32 dotY;
 
     sLeft = sUp = sRight = sDown = 0.0f;
     if (!portWhatsNewUnread())
@@ -59,7 +72,7 @@ Gfx *portWhatsNewNoticeDraw(Gfx *gdl)
     textMeasure(&height, &width, label, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
     x = NOTICE_RIGHT - width;
     dotX = x - NOTICE_DOT_GAP - NOTICE_DOT_SIZE;
-    dotY = y + (height - NOTICE_DOT_SIZE) / 2;
+    dotY = noticeCapsMiddle(y);
     sLeft = (f32) (dotX - NOTICE_HIT_PAD);
     sUp = (f32) (y - NOTICE_HIT_PAD);
     sRight = (f32) (NOTICE_RIGHT + NOTICE_HIT_PAD);

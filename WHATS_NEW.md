@@ -15,7 +15,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 - Fixed Dam's music and gun sounds being heard over the startup screens the first time the game prepares its weapon icons ([FORK-019](fork_changes/FORK-019.md))
 - Fixed binds to the Menu key being lost at the next start on Linux, and binds to the Windows, Command, Option and Menu keys being lost when the keyboard's binds are copied between Windows, Linux and a Mac ([FORK-122](fork_changes/FORK-122.md))
-- Fixed the blue dot beside What's New on the file-select screen looking blocky; it is now a smooth circle ([FORK-117](fork_changes/FORK-117.md))
+- Fixed the blue dot beside What's New on the file-select screen looking blocky and sitting low; it is now a smooth circle level with the text ([FORK-117](fork_changes/FORK-117.md))
 
 ## 2026-12-06
 

@@ -37,8 +37,13 @@ that.
   with the renderer's feathered ellipse (`portHudEllipse`, the path the
   Headshots Only mark and the hit map use), so its edge is smooth at the
   window's resolution; it was six stacked fill rectangles, which scaled up
-  as a stepped, pixelated disc (owner report, 2026-12-07). Its place, size,
-  colour and click box are unchanged. No smoke benchmark was taken: the
+  as a stepped, pixelated disc (owner report, 2026-12-07). It is centred on
+  the middle of the label's capitals (the W glyph's ink at the label's 0.8
+  text scale, `noticeCapsMiddle`); it had been centred on `textMeasure`'s
+  line height, which is unscaled and leaves room below the baseline, and a
+  1920x1080 capture measured it 4.5 px (1.4 menu units) low. Captured again
+  after the change, its centre is within 0.5 px of the lettering's. Its size,
+  colour, left edge and click box are unchanged. No smoke benchmark was taken: the
   benchmark plays no menu, and the ellipse (a few dozen triangles) is drawn
   only on the file-select screen while lines are unread. Putting the cursor on it and pressing A, Z
   or Start, clicking it, or tapping it opens the What's New page; PREVIOUS or
@@ -114,7 +119,7 @@ that.
   (`allowedUserPath`, `knownPaths`), so it persists with the saves, is part
   of a save backup, and a newly deployed build shows its lines as new.
 
-**Cost:** the notice is one text string and six filled rows on the
+**Cost:** the notice is one text string and one filled circle on the
 file-select screen, drawn only while lines are unread; nothing is drawn or
 computed in a mission. The record (about 1.5 KB for 138 lines) is read once,
 on the file-select screen's first picture, and written on a first start and
