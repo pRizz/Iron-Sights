@@ -820,6 +820,9 @@ With the image the Mac made (not downloaded, so macOS asks nothing):
    button, Quit; Return presses it. Terminal then says `status 4`.
    Delete `build/mac/box`.
 
+   *Seen by the owner on 2026-12-07:* the log named both causes, Terminal
+   said `status 4`, and the one box appeared with one Quit button.
+
 Report an icon that looks wrong or small, a name that is not Iron
 Sights, a prompt you did not expect, or a step that did something else.
 
