@@ -3271,6 +3271,54 @@ printed one compiler warning that is not this plan's
 (`port/src/port_mission_record_card.c:344`, a null character in a
 character literal).
 
+**MAC-004 Task 1 (2026-12-07): one macOS for every tree, and the release
+tree.** `CMakeLists.txt` sets `GE_MACOS_DEPLOYMENT_TARGET` to 26.0 before
+`project()` and, on a Mac host without a toolchain file, puts it in an empty
+`CMAKE_OSX_DEPLOYMENT_TARGET` (forced, so a tree configured before the line
+takes it); a non-empty `-D` or `MACOSX_DEPLOYMENT_TARGET` still wins. Every
+macOS tree is so built for the oldest macOS a check runs on (GitHub's
+`macos-26` runner) instead of the building Mac's own (it had been `minos
+27.2`). Windows, Linux and the browser read nothing of it. The new
+[`macos_build.py`](../scripts/port/macos_build.py) builds the release tree
+the package is made from: SDL2 2.32.10 from its source archive, refused
+unless its SHA-256 is `5f5993c5...a5165` (the digest GitHub shows for the
+release's file), built shared for arm64 at the target with an absolute
+install name, and the game against it (`GE_VIDEO=ON`,
+`GE_ROMDATA_FALLBACK=OFF`), both with `-ffile-prefix-map` of their source
+folders; then `dsymutil` into `symbols/IronSights.dSYM`, SDL's licence as
+`SDL2-LICENSE.txt` and `macos-build.json` (versions, hashes, compiler,
+Xcode, SDK, target; the prefix relative to the repository).
+`test_macos_build.py` (11 tests, also in CI's tests job) checks the target
+read from `CMakeLists.txt`, both argument lists, the pin and a changed
+archive refused. Measured: SDL2 builds in 17 to 24 s with 36 warnings in its
+own sources (deprecations and variable-length arrays), one
+`libSDL2-2.0.0.dylib`, arm64, `minos 26.0`, linking only `/usr/lib` and
+`/System/Library`, no path of the tree in its strings; the release game is
+`minos 26.0`, prints `OK: 702 weak references, 0 strong` and FORK-093's
+known linker alignment warning, has no `/Users/` string, and its dSYM's
+UUID is the game's. Checks, at the tree holding Tasks 1 and 3 before either
+was committed (the comparison at Task 1 alone): `build/mac/headless` and
+`build/mac/video` rebuilt whole (the flag changed for every object) at
+`minos 26.0` with only the
+`port_mission_record_card.c:344` warning noted below, links `OK: 705` and
+`OK: 702 ... 0 strong`; the video gate `428 files compiled, 0 failed` and
+`OK: 33 narrowings in 19 files, all allowed`; the headless boot `OK: ran
+600 frames`; `macos_harnesses: 54 passed, 2 skipped by name, 0 failed`;
+`macos_no_rom: OK (exit 3, ...)`; the comparison build against aarch64
+Linux, each `OK: 38 of 38 cases agree with themselves`, then `sim` and
+`gfx` `38 identical` and `snd` `24 identical`, no line added to the
+expected file; the Linux gate in the aarch64 container, `392` and `435
+files compiled, 0 failed`, `OK: 0 narrowings`, `OK: 3 unprototyped calls
+in 3 files, all allowed`; on the release tree, hidden, the 20 missions with
+pictures (20 `PASS`), the play sets with pictures and sound (`OK: 119 of
+119 cases`, `OK: 319 pool and stage pairs within budget`, two recordings
+of 27.77 s), `macos_platform: OK (14 checks)`, and one run under Xcode's
+Main Thread Checker with `GE_WINDOW_EXERCISE=480`, its data in a folder
+of its own: no `Main Thread Checker:` line, and it ended at its frame limit
+of 7,200; `compare_win32.py commits main WORKTREE`: `identical in loaded
+code and data; .buildid differs`. What only a person sees with this SDL2
+(the pointer, the green button, a panel) is on the owner's list (Task 8).
+
 **MAC-004 Task 2 (2026-12-07): the icon.** `make_brand_art.py` writes
 `port/mac/IronSights.icns`, which Task 4's bundle names: the generator's
 desktop art (its tab art at 48 px and below) on a tile of 824 of 1024 px

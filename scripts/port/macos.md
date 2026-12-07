@@ -96,6 +96,31 @@ A macOS configure must be 64-bit (`-DGE_POINTER_BITS=64`) and arm64; CMake
 says so otherwise. Always pass `--output` under `build/mac/` to
 `audit_buffers.py` (its default folder is the Windows tree's).
 
+Every macOS tree is built for macOS 26.0, the oldest a check runs on
+(GitHub's `macos-26` runner), not for the building Mac's own (MAC-004,
+decision 4): `GE_MACOS_DEPLOYMENT_TARGET` in `CMakeLists.txt` fills an
+empty `CMAKE_OSX_DEPLOYMENT_TARGET`, also in a tree configured before it,
+and `otool -l IronSights | grep minos` says `minos 26.0`. A non-empty
+`-DCMAKE_OSX_DEPLOYMENT_TARGET` or `MACOSX_DEPLOYMENT_TARGET` still wins,
+for a measuring build.
+
+**The release tree** is what the package is made from: SDL2 2.32.10
+built from its source archive, checked against a pinned SHA-256, and the
+game against it, both for arm64 at that target, with source paths mapped
+so that neither file names the tree (about 25 s for SDL2 and 3 min for
+the game from clean; the archive is a download of about 8 MB):
+
+```bash
+python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
+```
+
+`build/mac/release` then holds the game, `symbols/IronSights.dSYM`,
+`SDL2-LICENSE.txt` and `macos-build.json` (the SDL version and hashes,
+the library's own hash, the compiler, Xcode, the SDK and the target).
+Its game links SDL2 by the absolute path of `build/mac/deps/sdl/lib`, so
+it runs where it is built; the packager rewrites that for the bundle.
+
+
 ### The play sets
 
 ```bash

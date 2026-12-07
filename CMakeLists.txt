@@ -1,4 +1,17 @@
 cmake_minimum_required(VERSION 3.16)
+# macOS (MAC-004, scripts/port/macos_mac_004.md, decision 4): every tree is
+# built for one macOS, the oldest a check runs on (GitHub's macos-26 runner),
+# not the building Mac's own. Set before project(), which reads it; a tree
+# configured before this line holds an empty value, which is replaced. A
+# non-empty -D or MACOSX_DEPLOYMENT_TARGET still wins. macos_build.py reads
+# GE_MACOS_DEPLOYMENT_TARGET from this line. A toolchain file (MinGW, the
+# browser) builds for another system and is left alone.
+set(GE_MACOS_DEPLOYMENT_TARGET 26.0)
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_TOOLCHAIN_FILE
+        AND NOT CMAKE_OSX_DEPLOYMENT_TARGET AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET})
+    set(CMAKE_OSX_DEPLOYMENT_TARGET ${GE_MACOS_DEPLOYMENT_TARGET} CACHE STRING
+        "Oldest macOS the build runs on (MAC-004)" FORCE)
+endif()
 project(ge007 C)
 
 # GoldenEye PC port build (docs/port/PORT-PLAN.md). 32-bit by default, which

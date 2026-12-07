@@ -336,10 +336,12 @@ Expected: `package_macos: OK (N checks)`.
 tests), FORK-093. None is strict tier.
 
 **Interfaces:**
-- `MACOS_DEPLOYMENT_TARGET`, one value (decision 4: `26.0`). In
-  `CMakeLists.txt`, before `project()`: `if(APPLE)` sets
-  `CMAKE_OSX_DEPLOYMENT_TARGET` to it as a cache default, so every macOS
-  tree is built for it and a `-D` still overrides for a measuring build.
+- `GE_MACOS_DEPLOYMENT_TARGET`, one value (decision 4: `26.0`). In
+  `CMakeLists.txt`, before `project()`: on a Mac host without a toolchain
+  file (`APPLE` is not yet set there) it fills an empty
+  `CMAKE_OSX_DEPLOYMENT_TARGET`, so every macOS tree is built for it,
+  one configured before the line included, and a non-empty `-D` or
+  `MACOSX_DEPLOYMENT_TARGET` still overrides for a measuring build.
   `macos_build.py` reads the same value out of `CMakeLists.txt`.
 - `macos_build.py --work build/mac/deps --output build/mac/release`:
   - fetches `SDL2-<version>.tar.gz` with `linux_build.download` (its
@@ -364,7 +366,7 @@ tests), FORK-093. None is strict tier.
   recommendation they are 2.32.10 and the hash Step 1 records; with its
   alternative they are imported from `linux_build.py` (2.30.11).
 
-- [ ] **Step 1: Measure what the plan could not (a download, about 8 MB)**
+- [x] **Step 1: Measure what the plan could not (a download, about 8 MB)**
 
 Say so first. Fetch the archive into `build/mac/deps/downloads`, compare
 its SHA-256 with the digest GitHub shows for the release's file, and
@@ -375,14 +377,14 @@ target's `minos`, only `/usr/lib` and `/System/Library` linked. If it
 does not build with Xcode 27.2, stop: the choice of version returns to
 the owner with the compiler's message.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 `test_macos_build.py`, as `test_linux_build.py` is written: the SDL and
 game argument lists for placeholder paths, the target read from
 `CMakeLists.txt`, the hash check refusing a changed archive. Run.
 Expected: FAIL (no module).
 
-- [ ] **Step 3: The deployment target in `CMakeLists.txt`**
+- [x] **Step 3: The deployment target in `CMakeLists.txt`**
 
 Rebuild `build/mac/headless` and `build/mac/video` from clean. Expected:
 `otool -l` gives `minos 26.0` for both, the builds print no new warning
@@ -393,14 +395,14 @@ macOS comparison build with aarch64 Linux once
 the Linux half): all `sim`, `gfx` and `snd` streams identical, no line
 added to the expected file.
 
-- [ ] **Step 4: Implement `macos_build.py`, and build the release tree**
+- [x] **Step 4: Implement `macos_build.py`, and build the release tree**
 
 Run the tests (PASS), then the tool. Expected: `build/mac/release`
 builds with no warning; `otool -L` names `<work>/sdl/lib/...`; `minos
 26.0` for the game and the library; `strings -a IronSights | grep -c
 /Users/` is 0; the `dSYM`'s UUID is the game's.
 
-- [ ] **Step 5: The window's checks on the pinned SDL2**
+- [x] **Step 5: The window's checks on the pinned SDL2**
 
 The release tree's game, hidden, where it is built: the 20 missions with
 `--video` (20 `PASS`, about 2 min 30 s), the play sets with pictures and
@@ -411,7 +413,7 @@ line; no `Main Thread Checker:` line). What only a person can see with
 another SDL2 (the pointer, the green button, a panel) is on the owner's
 list in Task 8.
 
-- [ ] **Step 6: Task check and commit**
+- [x] **Step 6: Task check and commit**
 
 `main`: "Build every macOS tree for one macOS, and a release tree with
 its own SDL2". `Changelog: none`.
