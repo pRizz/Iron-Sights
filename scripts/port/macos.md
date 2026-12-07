@@ -616,16 +616,17 @@ for headless and not watched.
 | (k) | a `midas.ini` written on Windows: CRLF, other platforms' key names, a `C:\` ROM path | ROM, video | `main` |
 | (l) | a `HOME` whose `Library` is a file: `could not make`, status 3, nothing made | always without the ROM | `main` |
 | (m) | a `HOME` too long for the player's folder: `could not name`, root in the bundle, status 3 | always without the ROM | `main` |
+| (n) | a game started as the icon worker opens SDL's dummy sound driver, though the environment names the one that writes a file | ROM, video | `main` |
 
 A blank "Needs" runs with or without the ROM (the folder-making half
-alone without it). So the check runs 13 cases on the branch with the ROM,
-10 on `main` with the ROM (cases (h) to (j) are in
-`macos_platform_strict_cases.py`, which only the branch has), and 7
-without it: (a) to (e), (l) and (m). CI's `macos-arm64-tests` job runs
-the headless `--no-rom` check and the tool's unit tests
-(`test_macos_platform.py`, `test_macos_platform_cases.py`,
-`test_macos_platform_settings_cases.py`, and on the branch
-`test_macos_platform_strict_cases.py`). `test_macos_host.sh` tests the C
+alone without it). So the check runs 14 cases with the ROM (cases (h)
+to (j) and (n) are in `macos_platform_strict_cases.py`, which `main` has
+had since the branch landed on 2026-12-06; "branch" in the table is
+where a case was made), and 7 without it: (a) to (e), (l) and (m). CI's
+`macos-arm64-tests` job runs the headless `--no-rom` check and the
+tool's unit tests (`test_macos_platform.py`,
+`test_macos_platform_cases.py`, `test_macos_platform_settings_cases.py`
+and `test_macos_platform_strict_cases.py`). `test_macos_host.sh` tests the C
 side without a game: the folders, the defaults, the panel's message
 table against AppKit, the key names and the Display Mode rule.
 

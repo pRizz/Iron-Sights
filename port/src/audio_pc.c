@@ -857,6 +857,14 @@ static s32 portAudioInit(void)
     want.samples = PORT_AUDIO_DEV_SAMPLES;
 
     s_AudioLogOpen = s_AudioFails != 0 ? portAudioLogDue(s_AudioFails + 1) : portAudioLogDue(s_AudioReopens);
+    if (SDL_getenv("GE_ICON_WORKER") != NULL) {
+        /* FORK-019: the weapon icon worker is a second game playing Dam behind
+         * the first one's startup screens. It was heard: its music and guns
+         * came out of the player's speakers. SDL's dummy driver takes the
+         * sound at the device's pace and plays nothing, whatever driver the
+         * player's environment names. */
+        SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
+    }
     s_AudioDev = portAudioOpenAnyDriver(&want, &have);
     if (s_AudioDev == 0) {
         portAudioClose();

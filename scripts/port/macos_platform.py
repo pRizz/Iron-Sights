@@ -29,13 +29,14 @@ a video build; case (g) needs the ROM, so that the game plays, and asks nothing 
 its own server on 127.0.0.1 (http_fixture.py); cases (h) to (j), the weapon icon worker's, need
 the ROM and a video build; case (k), a midas.ini written on Windows, needs the ROM and a video
 build; cases (l) and (m), a player's folder the game cannot make or cannot name, run without the
-ROM even when the check has one. Run output can name the ROM's data: it stays in the work folder, under build/ and out of
+ROM even when the check has one; case (n), the icon worker's sound, needs the ROM and a video
+build. Run output can name the ROM's data: it stays in the work folder, under build/ and out of
 Git.
 
 The cases, and how each reads the game's log, are in macos_platform_cases.py; a later task adds
 one there and appends its entry to CASES. Cases (h) to (j) need the strict tier's worker code and
-are in macos_platform_strict_cases.py, on macos/strict until that branch lands: without that file
-the check runs the other ten. Cases (k) to (m) are in macos_platform_settings_cases.py, which
+are in macos_platform_strict_cases.py, which came to main with macos/strict: without that file
+the check runs the other ten. Case (n), the worker's sound, is there with them. Cases (k) to (m) are in macos_platform_settings_cases.py, which
 keeps macos_platform_cases.py under its length.
 """
 import argparse
@@ -189,6 +190,8 @@ CASES = (
     Case('g', 'nothing downloads unasked', platform_cases.case_nothing_downloads_unasked, without_rom=False),
 ) + tuple(Case(*entry) for entry in platform_cases.strict_cases()) + (Case(*settings_cases.CASE),) + tuple(
     Case(*entry) for entry in settings_cases.FOLDER_CASES)
+# By letter: a module's cases need not be next to one another ((n) is with the worker's (h) to (j)).
+CASES = tuple(sorted(CASES, key=lambda case: case.name))
 
 
 def selected(cases: tuple[Case, ...], with_rom: bool, maybe_names: tuple[str, ...] | None = None) -> list[Case]:

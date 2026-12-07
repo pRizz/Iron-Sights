@@ -1,5 +1,5 @@
 """ROM-free tests for macos_platform_strict_cases.py: how the weapon icon cases name the cache,
-and judge a background preparation, on fake text (no game is
+judge a background preparation and judge the worker's sound, on fake text (no game is
 started)."""
 import importlib.util
 from pathlib import Path
@@ -72,6 +72,38 @@ class BackgroundProblems(unittest.TestCase):
 
         # Assert
         self.assertEqual(problems, ['no line: ge: icons: background preparation ready'])
+
+
+class WorkerSoundProblems(unittest.TestCase):
+    OPENED = "ge: audio: opened the default device on driver '{}': 22050 Hz, 2 ch\n"
+
+    def test_the_dummy_driver_and_no_file_pass(self):
+        # Act
+        problems = cases.worker_sound_problems(self.OPENED.format('dummy'), False)
+
+        # Assert
+        self.assertEqual(problems, [])
+
+    def test_the_driver_the_environment_named_fails(self):
+        # Act
+        problems = cases.worker_sound_problems(self.OPENED.format('disk'), False)
+
+        # Assert
+        self.assertEqual(problems, ["the worker opened the sound driver(s) ['disk'], expected only dummy"])
+
+    def test_a_sound_file_fails(self):
+        # Act
+        problems = cases.worker_sound_problems(self.OPENED.format('dummy'), True)
+
+        # Assert
+        self.assertEqual(problems, ['the worker wrote sound to the file the environment named'])
+
+    def test_a_log_without_a_device_fails(self):
+        # Act
+        problems = cases.worker_sound_problems('ge: audio: global volumes - music 70%, sound 70%\n', False)
+
+        # Assert
+        self.assertEqual(problems, ['the worker opened the sound driver(s) [], expected only dummy'])
 
 
 if __name__ == '__main__':

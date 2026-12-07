@@ -11,6 +11,10 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-07
+
+- Fixed Dam's music and gun sounds being heard over the startup screens the first time the game prepares its weapon icons ([FORK-019](fork_changes/FORK-019.md))
+
 ## 2026-12-06
 
 - Fixed Export on Linux replacing a backup without asking when its name was typed without .json ([FORK-092](fork_changes/FORK-092.md))

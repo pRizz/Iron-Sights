@@ -241,7 +241,41 @@ check's cases (h) to (j) test the foreground and background preparation
 and the worker's end. On the owner's Mac the worker took about 3 s, and
 the game's frames while it ran are in FORK-093.
 
+**The worker is silent (2026-12-07).** The worker is a second game
+playing Dam, with every weapon, behind the first game's startup screens.
+Nothing kept it from the speakers: its environment is the player's less
+the `GE_` variables, its `midas.ini` has no sound settings (so music and
+sound at their default 70%), and the only mute is for the in-process
+stage (`portIconStageActive`). The owner heard Dam's music and a gun
+being cocked over the Legal screen on the Mac's first start, and not on
+the next, when the cache was reused. Shown without a sound being played:
+a game started with the worker's environment and SDL's dummy driver
+logged `opened the default device on driver 'dummy'`, `global volumes -
+music 70%, sound 70%` and `first nonzero sample`, and never `muted`; and
+one started as the worker with `SDL_AUDIODRIVER=disk` wrote 428 KB of
+sound to the file named. Now `portAudioInit` (`port/src/audio_pc.c`), in
+a process with `GE_ICON_WORKER` set, sets `SDL_AUDIODRIVER=dummy` before
+it opens a device, over whatever the environment names. The dummy driver
+takes the sound at a device's pace and plays nothing, and it is what
+every automated run of the worker has had (the tools' environment sets
+it, which is why no check heard this), so the worker's timing and its
+icons are as measured before. The code is the same on Windows and Linux,
+where the worker's environment is built the same way; the fault was
+heard only on the Mac, and on those two it is fixed by reading, not by
+ear. The macOS platform check's case (n) starts the game as the worker
+with SDL told to write its sound to a file, and fails if any driver but
+`dummy` is opened or the file appears: it failed before the change
+(`the worker opened the sound driver(s) ['disk']`) and passes after.
+FORK-093 has the checks' figures. Not yet done: hearing a first start on
+a Mac with an empty cache, which is the owner's to try. A separate
+finding, left as it is: only a Windows game writes
+`Data/Logs/ge_direct.log` (`portDirectLaunchLog` in `port/src/main.c`),
+and the Linux and macOS worker's output goes to `/dev/null`, so
+`keepLog` has nothing to copy there and keeps no `last-preparation.log`
+(seen on the Mac: none beside the cache after a preparation).
+
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
+[the worker's sound](../port/src/audio_pc.c),
 [format](../port/include/port_icon_cache_format.h),
 [capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
 [startup](../port/src/main.c), [HUD](../port/src/port_hud.c),

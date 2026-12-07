@@ -7,6 +7,11 @@ Each case runs a stand-in bundle hidden, with GE_ICON_CACHE_DIR in the case's fo
 a space), and needs the ROM: the worker renders the weapons from it. A worker is found by its
 executable's path, the bundle's copy in the case's folder, so a case sees and stops only the
 processes of its own run, never another copy of the game.
+
+Case (n) is the worker's sound (FORK-019): the worker is a second game playing Dam behind the
+first one's startup screens, and must open no sound device. It starts the game as the worker
+with SDL told to write its sound to a file (SDL's disk driver), so a game that opens what the
+environment names is caught by the file, and no run of the case can be heard.
 """
 from pathlib import Path
 import os
@@ -34,6 +39,7 @@ KILLED_FRAMES = 3000
 POLL_SECONDS = 0.2
 WORKER_START_SECONDS = 60
 GONE_SECONDS = 1
+OPENED_DRIVER = re.compile(r"^ge: audio: opened the default device on driver '([^']*)'", re.MULTILINE)
 
 
 def cache_version(header: str) -> int:
@@ -180,9 +186,39 @@ def case_worker_ends_with_game(context: 'Context') -> list[str]:
     return problems + watch.problems(played=False)
 
 
+def worker_sound_problems(log: str, sound_file_made: bool) -> list[str]:
+    """What is wrong with the sound of a game started as the icon worker while SDL was told to
+    write sound to a file: LOG must show the dummy driver opened and no other, and
+    SOUND_FILE_MADE must be false."""
+    drivers = OPENED_DRIVER.findall(log)
+    problems = []
+    if drivers != ['dummy']:
+        problems.append(f'the worker opened the sound driver(s) {drivers}, expected only dummy')
+    if sound_file_made:
+        problems.append('the worker wrote sound to the file the environment named')
+    return problems
+
+
+def case_worker_opens_no_sound_device(context: 'Context') -> list[str]:
+    """(n) The stand-in bundle started as the icon worker (GE_ICON_WORKER=1, a root of its own)
+    plays Dam with SDL's dummy sound driver, whatever the environment names: here SDL's disk
+    driver and a file in the case's folder, which must not appear."""
+    program = make_bundle(context.executable, context.folder)
+    home = context.folder/'home n'
+    home.mkdir()
+    sound = context.folder/'sound n.raw'
+    try:
+        run = context.run(program, home, {'GE_ICON_WORKER': '1', 'GE_DATA_ROOT': str(context.folder/'root n'),
+                                          'SDL_AUDIODRIVER': 'disk', 'SDL_DISKAUDIOFILE': str(sound)})
+    finally:
+        stop_all(program)
+    return context.checked(run) + worker_sound_problems(run.log, sound.exists())
+
+
 # Registered by macos_platform_cases.strict_cases: (name, title, function, without_rom).
 CASES = (
     ('h', 'icons prepared in the foreground', case_icons_prepared_in_foreground, False),
     ('i', 'icons prepared in the background', case_icons_in_background, False),
     ('j', 'the worker ends with its game', case_worker_ends_with_game, False),
+    ('n', 'the icon worker opens no sound device', case_worker_opens_no_sound_device, False),
 )

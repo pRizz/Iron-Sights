@@ -3188,6 +3188,31 @@ the wheel after the fix. The open items at the end of MAC-003's plan
 stay with the owner. Documentation only; nothing was built or run for
 this.
 
+**The icon worker's sound (2026-12-07).** After the list the owner
+reported Dam's music and a gun being cocked over the Legal screen on a
+first start, not on the next. It was the weapon icon worker, heard on
+every platform's code but found on the Mac; FORK-019, "The worker is
+silent", has the cause and the rule (`port/src/audio_pc.c`: a process
+with `GE_ICON_WORKER` set opens SDL's dummy sound driver). The platform
+check gained case (n) for it in `macos_platform_strict_cases.py`, with
+four unit tests of how it reads the log, and `macos_platform.py` now
+orders its cases by letter. Checks in the checkout, all hidden and with
+the dummy or the file-writing sound driver, so that nothing was played:
+case (n) alone `FAIL` before the change and `PASS` after; the video tree
+`OK: 702 weak references, 0 strong`, `428 files compiled, 0 failed`,
+`OK: 33 narrowings in 19 files, all allowed`; the headless tree 600
+frames run; `macos_harnesses: 54 passed, 2 skipped by name, 0 failed`;
+`macos_platform: OK (14 checks)` with the ROM, (h) and (i) among them
+preparing the icons with the real worker, and `OK (7 checks)` with
+`--no-rom`; the x86_64 gate `392` and `435 files compiled, 0 failed`,
+`OK: 3 unprototyped calls in 3 files, all allowed`; `OK: 24 truncating
+casts in 11 files, all allowed`; `0 defect lines`. `compare_win32.py
+commits HEAD WORKTREE` says the Windows program differs, as it must: of
+its 401 objects two differ, `audio_pc.c.obj` (the rule, and an import of
+`SDL_setenv`) and `port_whats_new.c.obj` (the day's line). No Windows or
+Linux game was run with it. Not checked by ear: a first start on the Mac
+with an empty icon cache.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
