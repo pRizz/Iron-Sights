@@ -29,8 +29,8 @@ itself, its messages name that folder, the downloads and the weapon icon
 worker run, and saves are exported and imported through the system's own
 panels. Its files outside the strict tier went to `main` from the Mac;
 its strict-tier half was made on `macos/strict` and landed from the
-laptop on 2026-12-06. A Mac has not yet rebuilt and checked `main` with
-it.
+laptop on 2026-12-06. A Mac rebuilt and checked `main` with it the same
+day, and the owner's list was through on 2026-12-07.
 ["Platform features"](#platform-features) below says which is where and
 how it is checked. Packaging, crash reporting and signing are MAC-004 to
 MAC-006. Nothing on macOS is shipped.
@@ -728,8 +728,9 @@ in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
   weapon icon worker, the call that opens a save panel, the four save
   transfer defects' fixes, About's platform line and the follow of the
   green button, "Platform features" above) landed from the laptop on
-  2026-12-06; a Mac has not yet rebuilt and checked `main` with it. A
-  headless build compiles nothing under `port/fast3d/`.
+  2026-12-06, and a Mac rebuilt and checked `main` with it that day, so
+  nothing is missing there now. A headless build compiles nothing under
+  `port/fast3d/`.
 - With Exclusive chosen as the Display Mode, the game does not follow the
   green button's fullscreen, by design (the follow would call it
   exclusive).

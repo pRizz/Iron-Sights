@@ -25,11 +25,12 @@ changed), made the hand-over's checks as far as they go without a person
 at the dialogs, and fast-forwarded `main` ("As carried out on the laptop"
 under Task 11's hand-over). The Mac rebuilt `main` at dbd9978 the same
 day and its platform check passed there with 13 cases (FORK-093, "The
-Mac's check on `main` for MAC-003"). What remains before the row says
-Done is the owner's list (Task 11, Step 4, about 20 minutes at the Mac),
-which waits for the owner; it can now be done from `main`'s build as
-well as the branch's, the two being the same. "Open items this build leaves with you" at the end lists
-what this build left unchanged for the owner to decide.
+Mac's check on `main` for MAC-003"). **Done on 2026-12-07:** the owner
+went through the list (Task 11, Step 4) at the Mac and reported one
+fault, the wheel doing nothing while Shift was held, fixed that day in
+798c7a8; "As the owner reported" under Step 4 has it. "Open items this
+build leaves with you" at the end lists what this build left unchanged
+for the owner to decide; those stay open.
 
 **Goal:** On Apple Silicon macOS the game does what the Linux 64-bit
 packages do around the game itself: it keeps a player's data in a folder
@@ -899,6 +900,18 @@ with real mouse movement in a window and in fullscreen.
 
 - [ ] **Step 4: The owner's list (about 20 minutes)**
 
+*As the owner reported (2026-12-07).* "I tested almost everything you
+mentioned and it all just about works", with one fault: the weapon could
+not be changed while sprinting, that is, with Shift held. The cause was
+the system's, not an item's: with a Shift key down macOS gives a wheel
+turned up or down as a sideways one, and the game read only up and down
+(FORK-093, "The wheel with Shift held"; fixed in 798c7a8, with a test).
+Asked which items were skipped or differed, the owner answered "All
+fine, mark Done". Not recorded: the items one by one, and a retry of the
+wheel after the fix. The two folders' names in `~/Library/Application
+Support` are as item 7 leaves them (an `IronSights (MAC-003 list)`
+beside the owner's own cache, and no `(before MAC-003 list)` folder).
+
 Written into this plan from what the tasks left to a person: the plan's
 six items, each with what the tasks added to it. Everything automated
 has passed; this is what only a person at the Mac can see. Items 2 to 6
@@ -1096,7 +1109,7 @@ touched here.
 4. Afterwards a session on the Mac rebuilds `main`'s macOS trees, runs
    the platform check there (`macos_platform: OK (13 checks)` with the
    ROM), and marks the MAC-003 row Done once the owner's list (Step 4) is
-   through.
+   through. *Done: the check on 2026-12-06, the row on 2026-12-07.*
 
 No benchmark is owed: nothing here runs in a frame. The follow of the
 green button runs on window events only and only on macOS; Tasks 8 and

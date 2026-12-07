@@ -3173,6 +3173,21 @@ Mac cannot render the gallery). Not checked: the game with a real wheel
 and Shift held, which no hidden run can do; the owner tries it. No
 What's New line: the macOS build is not shipped.
 
+**MAC-003 done (2026-12-07).** The owner tested the stand-in bundle at
+the Mac from the owner's list (MAC-003's plan, Task 11, Step 4) and
+reported that almost everything was tested and worked, with one fault,
+the wheel with Shift held, which the paragraph above records and 798c7a8
+fixes. Asked which items were skipped or differed, the owner answered
+that all was fine and to mark the milestone Done.
+[The macOS plan](../scripts/port/macos_plan.md)'s MAC-003 row and
+[MAC-003's plan](../scripts/port/macos_mac_003.md) say Done from this
+day, and [the guide](../scripts/port/macos.md) no longer says that a Mac
+has yet to check `main` with the strict-tier half (it did on
+2026-12-06). Not recorded: the list's items one by one, and a retry of
+the wheel after the fix. The open items at the end of MAC-003's plan
+stay with the owner. Documentation only; nothing was built or run for
+this.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
