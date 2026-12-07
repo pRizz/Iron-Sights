@@ -14,6 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-07
 
 - Fixed Dam's music and gun sounds being heard over the startup screens the first time the game prepares its weapon icons ([FORK-019](fork_changes/FORK-019.md))
+- Fixed binds to the Menu key being lost at the next start on Linux, and binds to the Windows, Command, Option and Menu keys being lost when the keyboard's binds are copied between Windows, Linux and a Mac ([FORK-122](fork_changes/FORK-122.md))
 
 ## 2026-12-06
 

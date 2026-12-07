@@ -1276,7 +1276,8 @@ call of yours; FORK-093's "MAC-003 as built" has the details.
   screen on a Mac writes `Left Option` and `Left Command`, which those
   builds call unknown key names (Linux also a Windows file's `Left
   Windows`). The Mac reads the other platforms' names; this is decision
-  4's remaining direction.
+  4's remaining direction. *Closed on 2026-12-07 (FORK-122): every build
+  reads the Alt, Option, GUI, Windows and Command names from one table.*
 - Windows' name for the Application (context menu) key, probably
   `Menu`, is probably read on a Mac as SDL's separate Menu key, without
   a word in the log. Unverified here; the laptop's item 3 checks the name.
@@ -1290,6 +1291,11 @@ call of yours; FORK-093's "MAC-003 as built" has the details.
   Windows on 2026-12-06 at the owner's request (FORK-122): it reads its
   own three names. Still open: a Mac reads a Windows file's `Menu` as
   SDL's separate Menu key, and Linux does not know `Left Windows`.*
+  *Closed on 2026-12-07 (FORK-122): every build reads `Menu` as the
+  Application key and `Left Windows` as the left GUI key. Linux had
+  Windows' defect too (X11 and Wayland rename the Application key to
+  `Menu`), and its price there is in FORK-122: a bind to Linux's separate
+  Menu key, `KEY_MENU`, now comes back as the Application key.*
 - With Fullscreen (exclusive) chosen as the Display Mode, the game does
   not follow the green button's fullscreen, since the follow would call
   it exclusive.

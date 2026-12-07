@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# ROM-free regression (FORK-122): portWindowsKeyName reads Windows' names
-# for the Application and Windows keys, those SDL gives once its video has
-# started and those it gives before, and leaves every other name to SDL.
-# The file has no SDL in it, so it is built alone at every width.
+# ROM-free regression (FORK-122): portKeyName reads the names SDL gives the
+# Alt, GUI and Application keys on each platform, before and after its video
+# starts, so a bind written on one reads as the same key on every other and
+# at the next start, and leaves every other name to SDL. The file has no SDL
+# and nothing per platform in it, so it is built alone at every width, and a
+# run on any host tests what every build compiles.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source scripts/port/harness_widths.sh

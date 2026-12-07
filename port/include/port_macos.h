@@ -95,20 +95,6 @@ void portMacDieWithParent(void);
 int portMacHintIsTrue(const char *maybeValue);
 void portMacStayOutOfDock(void);
 
-/* The Option and Command keys' names (MAC-003 Task 10; no AppKit, so both
- * trees have it). SDL names them per platform, and on a Mac only once its
- * video has started: "Left Alt" and "Left GUI" before, "Left Option" and
- * "Left Command" after (SDL 2.32.10, measured); Windows calls the Command
- * key's place "Left Windows". video.c reads midas.ini before SDL's video
- * starts, so neither a Mac's own names, written after it, nor Windows' are
- * known then. portMacModifierKey gives the SDL scancode of "Left Alt",
- * "Right Alt", "Left GUI", "Right GUI", "Left Windows", "Right Windows",
- * "Left Option", "Right Option", "Left Command" and "Right Command", in any
- * case, and 0 for any other name and for NULL. video.c asks it only for a
- * name SDL did not know, and only reads with it: names are still written
- * as SDL gives them. */
-int portMacModifierKey(const char *name);
-
 /* The wheel notches of one SDL wheel event (no AppKit, so both trees have
  * it). While a Shift key is held, AppKit gives a wheel turned up or down as
  * a sideways one: deltaY is 0 and deltaX holds the notch (measured on macOS

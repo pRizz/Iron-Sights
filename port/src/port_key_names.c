@@ -1,14 +1,16 @@
-/* Windows' names for the Application and Windows keys (FORK-122): see
+/* The key names SDL gives differently per platform (FORK-122): see
  * port_key_names.h. No SDL here, so the harness builds this file alone
  * (scripts/port/test_key_names.sh). */
 #include <stddef.h>
 
 #include "port_key_names.h"
 
-/* The three keys' USB usage numbers, which are SDL's scancodes for them
+/* The keys' USB usage numbers, which are SDL's scancodes for them
  * (SDL_SCANCODE_APPLICATION and so on; video.c checks the two agree). */
 #define KEY_APPLICATION 101
+#define KEY_LEFT_ALT 226
 #define KEY_LEFT_GUI 227
+#define KEY_RIGHT_ALT 230
 #define KEY_RIGHT_GUI 231
 
 /* ASCII letters only: every name in the table is ASCII. */
@@ -27,16 +29,22 @@ static int sameNameIgnoringCase(const char *a, const char *b)
     return *a == *b;
 }
 
-int portWindowsKeyName(const char *maybeName)
+int portKeyName(const char *maybeName)
 {
+    /* SDL's own name first, then Windows', then a Mac's. "Menu" is the
+     * Application key as Windows and Linux name it once SDL's video has
+     * started; SDL's separate Menu key can then not be named (FORK-122). */
     static const struct
     {
         const char *name;
         int scancode;
     } s_Names[] = {
-        {"Menu", KEY_APPLICATION},        {"Application", KEY_APPLICATION},
-        {"Left Windows", KEY_LEFT_GUI},   {"Left GUI", KEY_LEFT_GUI},
-        {"Right Windows", KEY_RIGHT_GUI}, {"Right GUI", KEY_RIGHT_GUI},
+        {"Application", KEY_APPLICATION}, {"Menu", KEY_APPLICATION},
+        {"Left Alt", KEY_LEFT_ALT},       {"Left Option", KEY_LEFT_ALT},
+        {"Right Alt", KEY_RIGHT_ALT},     {"Right Option", KEY_RIGHT_ALT},
+        {"Left GUI", KEY_LEFT_GUI},       {"Left Windows", KEY_LEFT_GUI},
+        {"Left Command", KEY_LEFT_GUI},   {"Right GUI", KEY_RIGHT_GUI},
+        {"Right Windows", KEY_RIGHT_GUI}, {"Right Command", KEY_RIGHT_GUI},
     };
     size_t i;
 

@@ -39,7 +39,7 @@ for width in $widths; do
         $(harness_gc_flags) \
         -DVERSION_US -DLANG_US -DREFRESH_NTSC -D_LANGUAGE_C \
         -I. -Iinclude -Iinclude/ultra64 -Iinclude/PR -Isrc -Isrc/game -Iport/include \
-        $("$sdl_config" --cflags) scripts/port/test_start_input.c \
+        $("$sdl_config" --cflags) scripts/port/test_start_input.c port/src/port_key_names.c \
         $("$sdl_config" --libs) -lm -o "$test_bin"
     "$test_bin"
     echo "test_start_input: PASS (${width}-bit)"
