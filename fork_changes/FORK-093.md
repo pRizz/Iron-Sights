@@ -33,7 +33,8 @@ and MAC-004 (the app and disk image) was done the same day after its
 owner's list. MAC-005 (crash reporting) was planned, accepted and built on
 2026-12-07 ("MAC-005 as built" below) and was done the same day after its
 owner's list, which sent one real event to Sentry ("MAC-005's owner's
-list" below). MAC-006 is not started.
+list" below). MAC-006 was planned on 2026-12-07 ("MAC-006 planned"
+below) and waits for the owner's decisions.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -3855,6 +3856,26 @@ issue 7887720146 in the `iron-sights` project. That answered the list
 as a whole (the menu row, the event with its source context, and no
 event with the row off); this session did not see the event itself.
 MAC-005 is done.
+
+**MAC-006 planned (2026-12-07).** [Its plan](../scripts/port/macos_mac_006.md)
+was drafted from measurements at `main` 11d83e9 and waits for the
+owner's six decisions. The owner said the paid Apple Developer Program
+membership is active. The Mac's keychain holds only an `Apple
+Development` identity (Team ID `2QYZ88DN8A`), no Developer ID one. A
+scratch copy of the clean release tree's package of a2c37a4 was signed
+with that identity: SDL2, `libsentry.dylib` and `sentry-crash` one at a
+time, then the bundle, all with `--options runtime` and no entitlements.
+`codesign` verified it with the runtime flag and that Team ID. An image
+of it passed the nine crash cases, and the copy passed the thirteen
+platform cases and all 20 missions, hidden. So MAC-005's "different
+Team IDs" refusal came only from mixing an ad hoc SDK with a
+team-signed game, and the bundle needs no entitlement. `spctl` rejects
+the copy (`origin=Apple Development`) and the unsigned image, and
+`stapler validate` finds no ticket, as expected before Developer ID
+signing and notarization. `notarytool` 1.1.4 is present with Xcode
+27.2. Signing with a Developer ID, notarization and Gatekeeper on a
+quarantined download wait for the owner's certificate and notary key
+(the plan's "Needed from you").
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
