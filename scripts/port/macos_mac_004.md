@@ -2,11 +2,13 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Planned on 2026-12-07 from measurements at `main` 2c1eed9.
-**Not accepted, and nothing is built:** it waits for the owner's answers
-to the six decisions at the end and for the bundle identifier. The tasks
-are written for the recommendations; a different answer changes the task
-named beside it.
+**Status:** Planned on 2026-12-07 from measurements at `main` 2c1eed9,
+and accepted by the owner the same day with all six recommendations
+("Accept all six"); "Decisions for the owner" at the end lists them, and
+the tasks are written for them. **Nothing is built.** One thing is still
+needed before Task 4 can make a bundle: the identifier itself. Decision
+1's recommendation gave a form and a fallback, and the owner has not yet
+said which name it is.
 
 **Goal:** `python3 scripts/port/package_macos.py` turns a macOS release
 tree into `Iron-Sights-macos-arm64.dmg`: a disk image holding
@@ -834,8 +836,16 @@ virtual environment; keep the trees.
 
 ## Decisions for the owner
 
-Six, each with a recommendation and the alternative. The tasks are
-written for the recommendations.
+**The owner accepted all six recommendations on 2026-12-07** ("Accept
+all six"), in the session that wrote this plan. They are kept here as
+put, each with the alternative that was not taken; the tasks are written
+for the recommendations. Decision 1 is accepted in its form, and the
+name itself is still to be given: a domain of the owner's, or the
+fallback. Decision 2 corrects a drafting call of the macOS plan (SDL2
+2.32.10 for macOS, not 2.30.11) and returns to the owner if Task 1's
+first step finds that the archive does not build; decision 4 settles
+what that plan left to the builder; decision 5 closes an open item
+MAC-003 left.
 
 1. **The bundle identifier.** It names the app to macOS: its signature,
    its permission prompts and its preferences are kept under it, and
@@ -920,7 +930,9 @@ written for the recommendations.
 
 **Needed from you:**
 
-- The bundle identifier (decision 1), and a word on decisions 2 to 6.
+- The bundle identifier's name (decision 1): the domain to reverse, or
+  a word that the fallback `io.github.prizz.iron-sights` is the one.
+  Decisions 2 to 6 are answered.
 - Leave to fetch two things when the tasks reach them: SDL2's source
   archive from its GitHub release (about 8 MB, checked by hash) and
   Pillow from PyPI for the icon generator.
