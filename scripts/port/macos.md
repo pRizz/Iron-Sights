@@ -729,9 +729,12 @@ in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
   weapon icon worker, the call that opens a save panel, the four save
   transfer defects' fixes, About's platform line and the follow of the
   green button, "Platform features" above) landed from the laptop on
-  2026-12-06, and a Mac rebuilt and checked `main` with it that day, so
-  nothing is missing there now. A headless build compiles nothing under
-  `port/fast3d/`.
+  2026-12-06, and a Mac rebuilt and checked `main` with it that day.
+  One commit has been made on the branch since (2026-12-07): the weapon
+  icon worker's log, `last-preparation.log`, kept beside the cache on
+  Linux and macOS as it is on Windows (FORK-019); with it the platform
+  check's case (h) requires that log. A headless build compiles nothing
+  under `port/fast3d/`.
 - With Exclusive chosen as the Display Mode, the game does not follow the
   green button's fullscreen, by design (the follow would call it
   exclusive).

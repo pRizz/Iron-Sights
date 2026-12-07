@@ -629,6 +629,13 @@ still correct:
   again, and its list's four checks on Windows and in WSL were made as
   far as they go without a person at the dialogs, the hand-over in
   [MAC-003's plan](macos_mac_003.md), Task 11, saying which.*
+- **Since 2026-12-07:** one more laptop session, for one commit on
+  `macos/strict` made after MAC-003 closed (99cc8ea, the weapon icon
+  worker's log kept on Linux and macOS; FORK-019). Merge `origin/main`
+  into the branch, regenerate the gallery there (the file draws nothing,
+  so no image should change), fast-forward `main` and push. Until then
+  `main` lacks it: a Linux or macOS game keeps no
+  `last-preparation.log`, as before.
 - **After MAC-003's build:** the owner's list in MAC-003's plan, Task 11,
   Step 4: about 20 minutes at the Mac with the stand-in bundle, including
   the Enhanced font and HD texture downloads, which only the owner
