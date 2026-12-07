@@ -3231,6 +3231,44 @@ session regenerates the gallery and lands the branch;
 owner", says how. Until then `main`'s platform check has case (h)
 without the log's requirement, and passes as it is.
 
+**MAC-004 planned (2026-12-07).**
+[Its plan](../scripts/port/macos_mac_004.md), for the app bundle and the
+packager, was written at `main` 2c1eed9 and waits for the owner: it is
+not accepted, nothing is built and no source changed. It has eight tasks
+and no strict-tier file, and ends with six decisions (the bundle
+identifier; which SDL2 is pinned; SDL2 as a library in the bundle; the
+oldest macOS built for; a box in place of playing from inside the
+bundle; CI's unsigned image kept as a workflow artifact). Measured for
+it on the owner's Mac, in a scratch folder outside the repository since
+deleted, every game run hidden with a `HOME` of its own and nothing
+shown: `otool -L` of the video game names five system libraries and
+Homebrew's SDL2 2.32.10 by its absolute path; the game's `minos` is
+27.2, the building Mac's, and scratch trees with
+`-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `26.0` build (431 steps in
+6 s, `OK: 702 weak references, 0 strong`), the first running Dam for 300
+frames; the game holds 421 debug-map paths of the build tree, which
+`strip -S` removes, and 6 source paths under the builder's home, which
+`-ffile-prefix-map` removes; the stand-in bundle with SDL2 copied to
+`Contents/Frameworks` and the game's reference rewritten is killed at
+start (status 137) until the library and the bundle are signed again,
+and then, with an `Info.plist` and an ad hoc signature, plays 300 frames
+with its data in a player's folder whose path has a space and an
+accent, writes nothing in the bundle and leaves no defaults domain in
+the real home; the same bundle given platform case (m)'s home plays
+from `Contents/MacOS/`, leaves `midas.ini`, a save and a shader list
+there, and then fails `codesign --verify --deep --strict` (`a sealed
+resource is missing or invalid`); an `.icns` written by hand as ten PNG
+entries is read back by `iconutil`; `hdiutil create -srcfolder` writes
+a 3.4 MB image in 4 s on which the bundle verifies and from which,
+attached read-only, the game plays, while `hdiutil makehybrid` gives
+every file a `com.apple.FinderInfo` attribute that makes `codesign`
+refuse the bundle. Not measured: building SDL2 from its source archive
+(it needs a download), a hidden run of a bundle whose `Info.plist` has
+no `LSUIElement`, and anything a person must open. Both scratch builds
+printed one compiler warning that is not this plan's
+(`port/src/port_mission_record_card.c:344`, a null character in a
+character literal).
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
