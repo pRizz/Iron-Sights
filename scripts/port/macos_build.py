@@ -67,9 +67,14 @@ def macro_map(source: Path) -> str:
     return f"-fmacro-prefix-map={source}/="
 
 
+# A call newer than the deployment target without an @available check fails the build, as it does
+# in the game (CMakeLists.txt; MAC-006 decision 1). SDL2 and the SDK built at 11.0 with none.
+AVAILABILITY = "-Werror=unguarded-availability"
+
+
 def sdl_configure_args(source: Path, build: Path, prefix: Path, target: str) -> list:
     """The argument list that configures SDL2 for arm64 at TARGET, installing into PREFIX."""
-    flag = prefix_map(source)
+    flag = prefix_map(source) + " " + AVAILABILITY
     return ["cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Release",
             "-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
             "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_OBJC_FLAGS=" + flag,
@@ -80,7 +85,7 @@ def sdl_configure_args(source: Path, build: Path, prefix: Path, target: str) -> 
 def sentry_configure_args(source: Path, build: Path, target: str) -> list:
     """The argument list that configures the pinned Sentry SDK for arm64 at TARGET: the arguments
     linux_build.py gives it, less the $ORIGIN run paths, with only macro paths mapped."""
-    flag = macro_map(source)
+    flag = macro_map(source) + " " + AVAILABILITY
     return ["cmake", "-S", source, "-B", build, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=RelWithDebInfo",
             "-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
             "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_CXX_FLAGS=" + flag,

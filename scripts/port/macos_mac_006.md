@@ -6,7 +6,8 @@
 > checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** Drafted on 2026-12-07 from measurements at `main` 11d83e9.
-**Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
+**Task 0 built on 2026-12-07** (FORK-093, "MAC-006 Task 0"); its CI run
+is recorded there. **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
 widen our supported macOS versions to allow for decently older versions
 of mac, whatever is reasonable, say, perhaps up to 5 to 10 years old mac
 os / OSX versions?"): decisions 2 to 6 as recommended, and decision 1
@@ -40,7 +41,7 @@ into a temporary keychain, signs, notarizes, staples, checks with
 releases with the others.
 
 **Tech Stack:** Python 3 (the packager, the notarization tool, their
-tests), GitHub Actions on `macos-26` and `macos-14`, Xcode's `codesign`,
+tests), GitHub Actions on `macos-26` and `macos-15`, Xcode's `codesign`,
 `notarytool`, `stapler` and `spctl`. No C or strict-tier change; one
 CMake value and one macOS-only warning flag (Task 0).
 
@@ -115,10 +116,12 @@ plan leaves out.
   measures them first, on the Mac, before CI does anything with them.
 - How long Apple's notary service takes: usually minutes, sometimes
   much longer. Task 3 records it, and the CI step's limit follows it.
-- A run on macOS 11, 12 or 13. This Mac runs 27.2.1, and GitHub's
-  oldest Apple Silicon runner image is `macos-14` (`macos-13` is
-  Intel). Task 0 runs the package there; 11 to 13 are checked by the
-  compiler and the linker only. See decision 1.
+- A run on macOS 11 to 14. This Mac runs 27.2.1, and GitHub's oldest
+  Apple Silicon runner image is `macos-15` (15.8.2): `macos-14` arm64
+  was retired on 2 November 2026, which Task 0 found from GitHub's
+  runner list when it wrote the job (this plan had first named
+  `macos-14`). Task 0 runs the package there; 11 to 14 are checked by
+  the compiler and the linker only. See decision 1.
 
 ## What MAC-006 owns, and what it leaves
 
@@ -220,7 +223,7 @@ and `-Werror=unguarded-availability-new` for macOS only),
   expects `11.0`.
 - A call to an API newer than 11.0 without an `@available` check fails
   the build, so a later change cannot silently raise the floor.
-- `macos-arm64-oldest` runs on `macos-14`, the oldest Apple Silicon
+- `macos-arm64-oldest` runs on `macos-15`, the oldest Apple Silicon
   image GitHub offers (to be confirmed against GitHub's runner list when
   the job is written; if it is retired, the oldest arm64 one left). It
   needs `macos-arm64-tests`, downloads the unsigned package and the
@@ -230,14 +233,14 @@ and `-Werror=unguarded-availability-new` for macOS only),
   first, never by deleting the folder (the files beside the video game
   are the owner's).
 
-- [ ] **Step 1:** Change the value and the tests; add the error flag.
+- [x] **Step 1:** Change the value and the tests; add the error flag.
   Rebuild the headless, video and release trees from clean. Expected: no
   new warning, `minos 11.0` on every Mach-O file, MAC-002's task check,
   the platform check, the package check and the crash cases pass.
 - [ ] **Step 2:** Add the job; `actionlint`; push, and record the
   runner's macOS version and both results.
-- [ ] **Step 3:** The guide says "macOS 11 or later", untested on 11 to
-  13 (checked by the compiler and linker, run on 14). Task check, and
+- [x] **Step 3:** The guide says "macOS 11 or later", untested on 11 to
+  14 (checked by the compiler and linker, run on 15). Task check, and
   commit with FORK-093 ("MAC-006 Task 0").
 
 ### Task 1: Signing in the packager
@@ -419,11 +422,11 @@ temporary keychain; import the certificate), its test in
 
 ## What runs where
 
-| | The Mac | CI (`macos-26`, `macos-14`) | Only a person |
+| | The Mac | CI (`macos-26`, `macos-15`) | Only a person |
 |---|---|---|---|
 | Ad hoc packaging and every existing check | yes | yes, every run | |
-| The package run on the oldest arm64 image (`macos-14`) | | yes, every run | |
-| A run on macOS 11 to 13 | | | only if someone has such a Mac |
+| The package run on the oldest arm64 image (`macos-15`) | | yes, every run | |
+| A run on macOS 11 to 14 | | | only if someone has such a Mac |
 | Developer ID signing and notarization | yes (Task 3) | yes, on `main` | |
 | `spctl` and `stapler validate` | yes | yes, on `main` | |
 | The release with the macOS files, attested | | yes, on `main` | |
@@ -451,9 +454,9 @@ below.*
    oldest an Apple Silicon Mac runs, so every Apple Silicon Mac. It
    builds with no availability warning ("macOS 11 as the oldest" above).
    Task 0 makes it the target, makes such a warning an error, and runs
-   the package on `macos-14`, the oldest arm64 runner; 11 to 13 are
+   the package on `macos-15`, the oldest arm64 runner; 11 to 14 are
    checked by the compiler and linker, not run, and the notes say so. A
-   fault found there is fixed, or the floor raised to 14 with a new line
+   fault found there is fixed, or the floor raised with a new line
    in `WHATS_NEW.md`. Older than 11 would need an Intel build, out of
    scope.
 2. **What is notarized and stapled.** *Recommended:* the app and then

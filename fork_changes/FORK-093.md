@@ -3892,10 +3892,47 @@ usual deprecation warnings, the SDK none, the game two unrelated ones),
 and `vtool -show-build` gave `minos 11.0` for the game, the SDK's two
 files and SDL2. The plan gained Task 0: `GE_MACOS_DEPLOYMENT_TARGET`
 becomes 11.0, an unguarded call newer than the target becomes a build
-error, and a `macos-arm64-oldest` job runs the package on `macos-14`,
-GitHub's oldest Apple Silicon image. macOS 11 to 13 are checked by the
+error, and a `macos-arm64-oldest` job runs the package on GitHub's
+oldest Apple Silicon image (first written as `macos-14`; it is
+`macos-15`, since `macos-14` was retired on 2 November 2026, as Task 0
+found). macOS 11 to 14 are checked by the
 compiler and linker only, never run here, and the guide and release
 notes will say so. Nothing is built yet.
+
+**MAC-006 Task 0 (2026-12-07): macOS 11 as the oldest.**
+`GE_MACOS_DEPLOYMENT_TARGET` in `CMakeLists.txt` is 11.0. A tree that
+holds the value the line set before (`GE_MACOS_TARGET_APPLIED`, or 26.0
+in a tree configured under MAC-004) takes the new one when it next
+configures; an empty value is filled as before, and any other `-D`, or
+`MACOSX_DEPLOYMENT_TARGET`, still wins (tried in scratch trees: an empty
+one became 11.0, a `-D...=15.0` one stayed 15.0 across a reconfigure,
+the owner's four trees moved from 26.0 to 11.0). Every macOS compile has
+`-Werror=unguarded-availability`: the game through `add_compile_options`
+in the `if(APPLE)` block, SDL2 (C and Objective-C) and the SDK (C and
+C++) through `macos_build.AVAILABILITY`. `test_macos_build.py` expects
+11.0 and the flag (21 tests). CI gained `macos-arm64-oldest` on
+`macos-15`, GitHub's oldest Apple Silicon image (15.8.2; `macos-14`
+arm64 was retired on 2 November 2026), which downloads the run's
+unsigned package and a new one-day artifact, `macos-arm64-game-dsym`,
+and runs the package check without a ROM and the crash cases; it builds
+nothing. The packager and the package check needed no edit: both read
+`deployment_target()`. **Validation** at 2ec132f with these edits, every
+macOS tree rebuilt from clean (the release tree's `--target clean`
+failed regenerating `build.ninja` after its SDL2 was removed, as in
+MAC-005's whole check, and `macos_build.py` then rebuilt all 432
+steps): no availability error; SDL2's generated `SDL_config.h` identical
+to the 26.0 build's, so the error flag changed none of its feature
+checks; `minos 11.0` on the headless, video and release games, the SDK's
+two files, SDL2 and the four files in the bundle, and
+`LSMinimumSystemVersion` 11.0. The only new warning is the video tree's
+link against Homebrew's SDL2 (`building for macOS-11.0, but linking with
+dylib ... built for newer version 26.0`), a development tree's. The
+64-bit gate, the narrowing check, a 600-frame headless boot, the 20
+missions hidden, `macos_harnesses.sh` (54 passed, 2 skipped by name),
+the platform check (14), the package (3,552,992 bytes), its dSYM's
+sources, the package check (`OK (6 checks)`, the 20 missions from the
+image) and the nine crash cases all passed. `actionlint` reports only
+the four shellcheck notes it reported before.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

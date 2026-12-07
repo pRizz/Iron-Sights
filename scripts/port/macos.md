@@ -47,6 +47,10 @@ below), and a signature for distribution is MAC-006. Nothing on macOS is shipped
   `macos-arm64-tests` of `.github/workflows/windows-release.yml`. It has no
   ROM, so it builds and checks but never plays; the `publish` job does not
   wait for it.
+- **CI, the oldest runner:** label `macos-15` (image `macos-15-arm64`,
+  macOS 15.8.2 when the job was written), in the job
+  `macos-arm64-oldest` (MAC-006 Task 0). It builds nothing: it runs the
+  package that `macos-arm64-tests` made, without a ROM.
 
 Nothing has run on an Intel Mac, and CMake refuses to configure one.
 
@@ -98,13 +102,27 @@ A macOS configure must be 64-bit (`-DGE_POINTER_BITS=64`) and arm64; CMake
 says so otherwise. Always pass `--output` under `build/mac/` to
 `audit_buffers.py` (its default folder is the Windows tree's).
 
-Every macOS tree is built for macOS 26.0, the oldest a check runs on
-(GitHub's `macos-26` runner), not for the building Mac's own (MAC-004,
-decision 4): `GE_MACOS_DEPLOYMENT_TARGET` in `CMakeLists.txt` fills an
-empty `CMAKE_OSX_DEPLOYMENT_TARGET`, also in a tree configured before it,
-and `otool -l IronSights | grep minos` says `minos 26.0`. A non-empty
-`-DCMAKE_OSX_DEPLOYMENT_TARGET` or `MACOSX_DEPLOYMENT_TARGET` still wins,
-for a measuring build.
+Every macOS tree is built for macOS 11.0, the oldest macOS an Apple
+Silicon Mac runs, not for the building Mac's own (MAC-006, decision 1,
+which replaced MAC-004's 26.0): `GE_MACOS_DEPLOYMENT_TARGET` in
+`CMakeLists.txt` fills an empty `CMAKE_OSX_DEPLOYMENT_TARGET`, and
+replaces one that line set before (26.0 in a tree configured under
+MAC-004), so an existing tree moves to 11.0 when it next configures.
+`otool -l IronSights | grep minos` says `minos 11.0`. Any other non-empty
+`-DCMAKE_OSX_DEPLOYMENT_TARGET`, or `MACOSX_DEPLOYMENT_TARGET`, still
+wins, for a measuring build. Every macOS compile has
+`-Werror=unguarded-availability` (the game from `CMakeLists.txt`, SDL2
+and the Sentry SDK from `macos_build.py`): a call to an API newer than
+11.0 must sit behind an `@available` or `__builtin_available` check, or
+the build fails. A video tree linked against Homebrew's SDL2 prints one
+linker warning, `building for macOS-11.0, but linking with dylib ...
+built for newer version 26.0`: that tree is for development only, and
+the release tree builds its own SDL2 at 11.0.
+
+Only macOS 15 and later are ever run: CI's `macos-arm64-oldest` job runs
+the package check without a ROM and the crash cases on GitHub's oldest
+Apple Silicon image, `macos-15`, and this Mac runs 27. macOS 11 to 14 are
+held by the compiler's availability errors and the `minos` checks alone.
 
 **The release tree** is what the package is made from: SDL2 2.32.10
 built from its source archive, checked against a pinned SHA-256, and the

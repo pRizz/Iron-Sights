@@ -24,8 +24,8 @@ class DeploymentTarget(unittest.TestCase):
     def test_the_target_is_read_from_cmakelists(self):
         # Arrange / Act
         target = macos_build.deployment_target()
-        # Assert
-        self.assertEqual(target, "26.0")
+        # Assert: the oldest macOS an Apple Silicon Mac runs (MAC-006 decision 1)
+        self.assertEqual(target, "11.0")
 
     def test_a_cmakelists_without_the_line_is_refused(self):
         # Arrange
@@ -40,37 +40,45 @@ class DeploymentTarget(unittest.TestCase):
 class SdlArguments(unittest.TestCase):
     def test_sdl_is_a_shared_arm64_library_at_the_target(self):
         # Arrange / Act
-        arguments = strings(macos_build.sdl_configure_args(SOURCE, BUILD, PREFIX, "26.0"))
+        arguments = strings(macos_build.sdl_configure_args(SOURCE, BUILD, PREFIX, "11.0"))
         # Assert
-        for expected in ("-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0",
+        for expected in ("-DCMAKE_OSX_ARCHITECTURES=arm64", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0",
                          "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF"):
             self.assertIn(expected, arguments)
 
+    def test_sdl_fails_on_an_unguarded_call_newer_than_the_target(self):
+        # Arrange / Act
+        arguments = strings(macos_build.sdl_configure_args(SOURCE, BUILD, PREFIX, "11.0"))
+        # Assert
+        for language in ("C", "OBJC"):
+            flags = next(a for a in arguments if a.startswith(f"-DCMAKE_{language}_FLAGS="))
+            self.assertIn("-Werror=unguarded-availability", flags.split())
+
     def test_sdl_install_name_is_the_absolute_prefix(self):
         # Arrange / Act
-        arguments = strings(macos_build.sdl_configure_args(SOURCE, BUILD, PREFIX, "26.0"))
+        arguments = strings(macos_build.sdl_configure_args(SOURCE, BUILD, PREFIX, "11.0"))
         # Assert
         self.assertIn("-DCMAKE_INSTALL_NAME_DIR=/PREFIX/lib", arguments)
 
     def test_sdl_source_paths_are_mapped(self):
         # Arrange / Act
-        arguments = strings(macos_build.sdl_configure_args(SOURCE, BUILD, PREFIX, "26.0"))
+        arguments = strings(macos_build.sdl_configure_args(SOURCE, BUILD, PREFIX, "11.0"))
         # Assert
-        self.assertIn("-DCMAKE_C_FLAGS=-ffile-prefix-map=/SOURCE/=", arguments)
+        self.assertIn("-DCMAKE_C_FLAGS=-ffile-prefix-map=/SOURCE/= " + macos_build.AVAILABILITY, arguments)
 
 
 class GameArguments(unittest.TestCase):
     def test_the_game_is_a_64_bit_video_release_tree_without_asset_copies(self):
         # Arrange / Act
-        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "26.0"))
+        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "11.0"))
         # Assert
         for expected in ("-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", "-DGE_ROMDATA_FALLBACK=OFF",
-                         "-DSDL2_MACOS_ROOT=/PREFIX", "-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0"):
+                         "-DSDL2_MACOS_ROOT=/PREFIX", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"):
             self.assertIn(expected, arguments)
 
     def test_the_game_is_never_a_test_build(self):
         # Arrange / Act
-        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "26.0"))
+        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "11.0"))
         # Assert
         self.assertFalse([a for a in arguments if any(name in a for name in (
             "GE_COMPARE", "GE_SANITIZE", "GE_HEADLESS", "GE_POSE_LAB", "GE_LP64_ORACLE"))])
@@ -79,14 +87,14 @@ class GameArguments(unittest.TestCase):
         # Arrange
         flag = f"-fmacro-prefix-map={macos_build.ROOT}/="
         # Act
-        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "26.0"))
+        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "11.0"))
         # Assert
         self.assertIn("-DCMAKE_C_FLAGS=" + flag, arguments)
         self.assertIn("-DCMAKE_CXX_FLAGS=" + flag, arguments)
 
     def test_the_game_debug_paths_stay_absolute_for_source_context(self):
         # Arrange / Act
-        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "26.0"))
+        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "11.0"))
         # Assert
         self.assertFalse([a for a in arguments if "-ffile-prefix-map" in a])
 
@@ -94,30 +102,38 @@ class GameArguments(unittest.TestCase):
 class SentryArguments(unittest.TestCase):
     def test_the_sdk_is_the_shared_native_backend_at_the_target(self):
         # Arrange / Act
-        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "26.0"))
+        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "11.0"))
         # Assert
         for expected in ("-DSENTRY_BACKEND=native", "-DSENTRY_BUILD_SHARED_LIBS=ON",
                          "-DSENTRY_LINK_CURL=OFF", "-DSENTRY_BUILD_TESTS=OFF",
                          "-DSENTRY_BUILD_EXAMPLES=OFF", "-DCMAKE_OSX_ARCHITECTURES=arm64",
-                         "-DCMAKE_OSX_DEPLOYMENT_TARGET=26.0"):
+                         "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"):
             self.assertIn(expected, arguments)
+
+    def test_the_sdk_fails_on_an_unguarded_call_newer_than_the_target(self):
+        # Arrange / Act
+        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "11.0"))
+        # Assert
+        for language in ("C", "CXX"):
+            flags = next(a for a in arguments if a.startswith(f"-DCMAKE_{language}_FLAGS="))
+            self.assertIn("-Werror=unguarded-availability", flags.split())
 
     def test_the_sdk_carries_no_linux_run_path(self):
         # Arrange / Act
-        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "26.0"))
+        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "11.0"))
         # Assert
         self.assertFalse([a for a in arguments if "$ORIGIN" in a or "RPATH" in a])
 
     def test_the_sdk_maps_only_macro_paths(self):
         # Arrange / Act
-        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "26.0"))
+        arguments = strings(macos_build.sentry_configure_args(SOURCE, BUILD, "11.0"))
         # Assert
-        self.assertIn("-DCMAKE_C_FLAGS=-fmacro-prefix-map=/SOURCE/=", arguments)
+        self.assertIn("-DCMAKE_C_FLAGS=-fmacro-prefix-map=/SOURCE/= " + macos_build.AVAILABILITY, arguments)
         self.assertFalse([a for a in arguments if "-ffile-prefix-map" in a])
 
     def test_the_game_is_configured_against_the_sdk_header(self):
         # Arrange / Act
-        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "26.0"))
+        arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "11.0"))
         # Assert
         self.assertIn("-DMIDAS_SENTRY_INCLUDE_DIR=/OUTPUT/include", arguments)
 
