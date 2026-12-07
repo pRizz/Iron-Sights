@@ -83,10 +83,20 @@ void removeStale(const fs::path &folder)
         }
     }
 }
+#ifndef _WIN32
+/* Only a Windows game writes Data/Logs/ge_direct.log (main.c,
+ * portDirectLaunchLog). Elsewhere the worker writes to stdout and stderr,
+ * which generate() opens on this file in the worker's folder. */
+static const char kWorkerLog[]="worker.log";
+#endif
 static void keepLog(const fs::path &root, const fs::path &cache)
 {
     std::error_code error;
+#ifdef _WIN32
     fs::copy_file(root/"Data"/"Logs"/"ge_direct.log",cache.parent_path()/"last-preparation.log",fs::copy_options::overwrite_existing,error);
+#else
+    fs::copy_file(root/kWorkerLog,cache.parent_path()/"last-preparation.log",fs::copy_options::overwrite_existing,error);
+#endif
 }
 
 
@@ -250,6 +260,7 @@ bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
     environment.push_back(nullptr);
     char *argv[]={self,nullptr};
     const std::string dir=utf8(root);
+    const std::string log=utf8(root/kWorkerLog);
     const pid_t parent=getpid();
     ChildProcess child;
     child.pid=fork();
@@ -265,8 +276,11 @@ bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
 #endif
         if (getppid()!=parent) _exit(127);
         if (nice(10)==-1) { /* a lower priority is only a courtesy */ }
+        /* Its output is the log keepLog() keeps; without the file, nowhere. */
         int null=open("/dev/null",O_RDWR);
-        if (null>=0) { dup2(null,0); dup2(null,1); dup2(null,2); }
+        int out=open(log.c_str(),O_WRONLY|O_CREAT|O_TRUNC,0644);
+        if (out<0) out=null;
+        if (null>=0) { dup2(null,0); dup2(out,1); dup2(out,2); }
         if (chdir(dir.c_str())==0) execve(self,argv,environment.data());
         _exit(127);
     }

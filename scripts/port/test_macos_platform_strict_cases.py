@@ -1,6 +1,6 @@
 """ROM-free tests for macos_platform_strict_cases.py: how the weapon icon cases name the cache,
-judge a background preparation and judge the worker's sound, on fake text (no game is
-started)."""
+judge a background preparation, the worker's kept log and the worker's sound, on fake text (no
+game is started)."""
 import importlib.util
 from pathlib import Path
 import sys
@@ -72,6 +72,29 @@ class BackgroundProblems(unittest.TestCase):
 
         # Assert
         self.assertEqual(problems, ['no line: ge: icons: background preparation ready'])
+
+
+class KeptLogProblems(unittest.TestCase):
+    def test_a_log_that_shows_the_launch_passes(self):
+        # Act
+        problems = cases.kept_log_problems(PLAYED)
+
+        # Assert
+        self.assertEqual(problems, [])
+
+    def test_no_file_fails(self):
+        # Act
+        problems = cases.kept_log_problems(None)
+
+        # Assert
+        self.assertEqual(problems, ['no last-preparation.log beside the cache'])
+
+    def test_a_log_without_the_launch_fails(self):
+        # Act
+        problems = cases.kept_log_problems('ge: audio: global volumes - music 70%, sound 70%\n')
+
+        # Assert
+        self.assertEqual(problems, [f'last-preparation.log has no line: {cases.LAUNCH_LINE}'])
 
 
 class WorkerSoundProblems(unittest.TestCase):

@@ -610,7 +610,7 @@ for headless and not watched.
 | (e) | the no-ROM message names the `Data` folder and offers no dragged ROM; status 3 | always without the ROM | `main` |
 | (f) | a read-only player's folder: named in the log, and Dam still plays | ROM, video | `main` |
 | (g) | nothing downloads unasked: no request at a server on 127.0.0.1, no `ge: update:` line | ROM | `main` |
-| (h) | weapon icons prepared in the foreground, and the cache reused next time | ROM, video | branch |
+| (h) | weapon icons prepared in the foreground, the worker's log kept beside the cache, and the cache reused next time | ROM, video | branch |
 | (i) | icons prepared in the background, no run listed as Foreground | ROM, video | branch |
 | (j) | the worker ends within a second of its game's `SIGKILL` | ROM, video | branch |
 | (k) | a `midas.ini` written on Windows: CRLF, other platforms' key names, a `C:\` ROM path | ROM, video | `main` |

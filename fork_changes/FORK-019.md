@@ -272,7 +272,38 @@ finding, left as it is: only a Windows game writes
 `Data/Logs/ge_direct.log` (`portDirectLaunchLog` in `port/src/main.c`),
 and the Linux and macOS worker's output goes to `/dev/null`, so
 `keepLog` has nothing to copy there and keeps no `last-preparation.log`
-(seen on the Mac: none beside the cache after a preparation).
+(seen on the Mac: none beside the cache after a preparation). The next
+paragraph changes that on `macos/strict`.
+
+**The worker's log on Linux and macOS (2026-12-07, on `macos/strict`).**
+`last-preparation.log`, the worker's own log beside the cache, was kept
+on Windows only: `keepLog` copies `Data/Logs/ge_direct.log` from the
+worker's folder, a file only a Windows game writes, while the Linux and
+macOS worker's stdout and stderr were opened on `/dev/null`. Now, off
+Windows, `generate()` opens them on `worker.log` in the worker's folder
+(the path is built before `fork`; the child only calls `open` and
+`dup2`, and falls back to `/dev/null` if the file cannot be made), and
+`keepLog` copies that file. Windows compiles the text it had: `unifdef
+-D_WIN32` of `weapon_worker.cpp` is the same before and after, and
+`compare_win32.py commits main WORKTREE` says `identical in loaded code
+and data; .buildid differs`. The log is the worker's whole output, about
+300 lines and 22 KB on the Mac (386 lines and 36 KB on Linux), replaced
+at each preparation; it can name the ROM's path, as the Windows one
+does, and stays in the player's own cache folder. The macOS platform
+check's case (h) now fails without the file or without the worker's
+`GE_STAGE direct launch` line in it (it failed before the change: `no
+last-preparation.log beside the cache`), with three unit tests of that
+reading. On Linux, in the aarch64 container with SDL's offscreen video
+driver, a 64-bit video build prepared its icons in the foreground and
+kept a log with the launch line and `prepared 1/38` to `38/38`. There
+the copy showed mode 0200 inside the container: a probe that makes and
+copies a file the same way gave 644 and 644 on the container's own disk
+and 644 and 200 on the folder shared from the Mac, so it is the shared
+folder's doing; on the Mac the kept log is `rw-r--r--`. Nothing here
+runs in a frame or loads anything in play. `weapon_worker.cpp` is strict
+tier, so this waits on the branch for a laptop session; it draws
+nothing, so the gallery's images should not change. FORK-093 has the
+checks' figures.
 
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the worker's sound](../port/src/audio_pc.c),

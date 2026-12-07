@@ -33,6 +33,8 @@ if TYPE_CHECKING:
 CACHE_FORMAT = ROOT/'port/include/port_icon_cache_format.h'
 CACHE_VERSION = re.compile(r'^#define PORT_ICON_CACHE_VERSION (\d+)$', re.MULTILINE)
 REUSED_LINE = 'ge: icons: reusing validated cache'
+# The worker's own log, which the game keeps beside the cache after a preparation (FORK-019).
+KEPT_LOG = 'last-preparation.log'
 READY_LINE = 'ge: icons: background preparation ready'
 BACKGROUND_FRAMES = 1200
 KILLED_FRAMES = 3000
@@ -89,7 +91,8 @@ def workers_of(game: subprocess.Popen, program: Path) -> list[int]:
 
 def case_icons_prepared_in_foreground(context: 'Context') -> list[str]:
     """(h) With GE_ICON_CACHE_FORCE=1 the stand-in bundle prepares its icons before it plays: the
-    cache file of the ROM's name is there after the run, and the next run reuses it."""
+    cache file of the ROM's name is there after the run with the worker's log kept beside it, and
+    the next run reuses the cache."""
     program = make_bundle(context.executable, context.folder)
     home = context.folder/'home h'
     home.mkdir()
@@ -99,6 +102,8 @@ def case_icons_prepared_in_foreground(context: 'Context') -> list[str]:
         problems = context.checked(first)
         if not (context.folder/'icon cache'/name).is_file():
             problems.append(f'no cache file {name}; the run said: {icon_lines(first.log)}')
+        kept = context.folder/'icon cache'/KEPT_LOG
+        problems += kept_log_problems(kept.read_text(encoding='utf-8', errors='replace') if kept.is_file() else None)
         second = context.run(program, home)
     finally:
         stop_all(program)
@@ -106,6 +111,16 @@ def case_icons_prepared_in_foreground(context: 'Context') -> list[str]:
     if REUSED_LINE not in second.log:
         problems.append(f'second run: no line: {REUSED_LINE}')
     return problems
+
+
+def kept_log_problems(maybe_log: str | None) -> list[str]:
+    """What is wrong with the worker's kept log, whose text is MAYBE_LOG (None: there is no such
+    file): it must be there and show the worker launching Dam."""
+    if maybe_log is None:
+        return [f'no {KEPT_LOG} beside the cache']
+    if LAUNCH_LINE not in maybe_log:
+        return [f'{KEPT_LOG} has no line: {LAUNCH_LINE}']
+    return []
 
 
 def icon_lines(log: str) -> list[str]:

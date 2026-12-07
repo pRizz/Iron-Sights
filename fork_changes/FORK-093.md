@@ -3708,3 +3708,28 @@ MAC-003" above).
   FORK-020 with FORK-093; `whats_new.py embed`, what the game shows, is
   the same before and after. Checked with the Main half: see the
   paragraph before Validation.
+- *After MAC-003, "Keep the weapon icon worker's log on Linux and
+  macOS" (2026-12-07).* `port/fast3d/weapon_worker.cpp`, off Windows:
+  the worker's stdout and stderr go to `worker.log` in its folder
+  instead of `/dev/null`, and `keepLog` copies that file to
+  `last-preparation.log` beside the cache (FORK-019, "The worker's log
+  on Linux and macOS", has the reasons). With it on the branch: case
+  (h) of the platform check requires the kept log
+  (`macos_platform_strict_cases.py`, three unit tests), and the guide's
+  row for (h). Checked in the branch's tree, hidden: case (h) `FAIL`
+  before (`no last-preparation.log beside the cache`) and `PASS` after;
+  the video tree `OK: 702 weak references, 0 strong`, `428 files
+  compiled, 0 failed`, `OK: 33 narrowings in 19 files, all allowed`;
+  the headless tree 600 frames run; `macos_harnesses: 54 passed, 2
+  skipped by name, 0 failed`; `macos_platform: OK (14 checks)` and `OK
+  (7 checks)` with `--no-rom`; the x86_64 gate `392` and `435 files
+  compiled, 0 failed`, `OK: 3 unprototyped calls in 3 files, all
+  allowed`; `OK: 24 truncating casts in 11 files, all allowed`; `0
+  defect lines`; `compare_win32.py commits main WORKTREE`: `identical in
+  loaded code and data; .buildid differs`; and on aarch64 Linux a video
+  build's foreground preparation kept a 386-line log. No benchmark is
+  owed: the worker is started once, at a preparation. *For the laptop:*
+  merge `origin/main` into `macos/strict`, regenerate the gallery on the
+  branch (no image should change: the file draws nothing), fast-forward
+  `main` and push; on Windows `last-preparation.log` should be written
+  as before, since Windows compiles the same text.
