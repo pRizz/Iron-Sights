@@ -5,8 +5,10 @@
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Drafted on 2026-12-08 from measurements on `main` at b80c631,
-with three decisions for the owner at the end. Nothing is built yet.
+**Status:** Drafted on 2026-12-08 from measurements on `main` at b80c631;
+accepted by the owner on 2026-12-08, all three
+[decisions](#decisions-for-the-owner) as recommended. Nothing is built yet;
+Task 1 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -549,6 +551,8 @@ step 5 about 15 minutes.
 - Change the macOS, Linux, Windows or browser builds in any way.
 
 ## Decisions for the owner
+
+Accepted by the owner on 2026-12-08: all three as recommended.
 
 1. **What the tools draw in the simulator.** The simulator renders in
    software: a frame of the title took about 550 ms at 3840 x 2160.

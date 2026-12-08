@@ -11,8 +11,8 @@ and in the simulator, through `scripts/port/tvos_sim.py`, it passes the
 no report, and its simulation matches the aarch64 Linux build's; CI builds
 both tvOS trees on every push. Players get nothing. TV-002, the app in the
 simulator, has its detailed plan, [apple_tv_tv_002.md](../scripts/port/apple_tv_tv_002.md),
-drafted on 2026-12-08 with three decisions for the owner; nothing of it is
-built yet.
+accepted by the owner on 2026-12-08 with its three decisions as
+recommended; nothing of it is built yet, and its Task 1 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -381,9 +381,14 @@ about 550 ms a frame at 3840 x 2160. One crash report of the signal-5 run
 was left by the system in
 `~/Library/Logs/DiagnosticReports/IronSights-2026-12-08-125414.ips`; the
 simulator was shut down after each run with nothing installed, and the
-scratch folder was deleted. The plan's decisions for the owner: what the
-tools draw in the simulator, the Home screen icon, and the bundle
-identifier.
+scratch folder was deleted. The owner accepted the plan the same day,
+its three decisions as recommended: the 38 comparison cases' picture
+digests without drawing, the mission smoke and the comparison's
+screenshots drawn at 1080p, and the drawn play sets left to the device in
+TV-004; a layered Home screen icon from the generator's parts and a Top
+Shelf image; the bundle identifier `io.github.prizz.iron-sights`, the
+macOS app's, with `--bundle-id` and `GE_TVOS_BUNDLE_ID` for other
+builders.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
