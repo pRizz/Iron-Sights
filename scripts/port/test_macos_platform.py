@@ -248,6 +248,95 @@ class Refused(unittest.TestCase):
         self.assertEqual((status, errors), (2, 'macos_platform: refused: otool -L could not read /g/IronSights\n'))
 
 
+class Bundle(unittest.TestCase):
+    """A real bundle (MAC-004 Task 6) in place of the stand-in."""
+    CASES = [case(name, True) for name in 'abcdefg']
+
+    def test_a_bundle_leaves_out_the_bare_executable(self):
+        # Act
+        names = [c.name for c in platform.bundle_cases(self.CASES, in_place=False)]
+
+        # Assert
+        self.assertEqual(names, list('abdefg'))
+
+    def test_a_bundle_in_place_runs_only_the_cases_that_read(self):
+        # Act
+        names = [c.name for c in platform.bundle_cases(self.CASES, in_place=True)]
+
+        # Assert
+        self.assertEqual(names, ['a', 'd'])
+
+    def test_an_unchanged_bundle_has_no_path_changes(self):
+        # Arrange
+        paths = ['Contents', 'Contents/Info.plist']
+
+        # Act and assert
+        self.assertEqual(platform.path_changes(paths, list(paths)), [])
+
+    def test_a_gained_and_a_lost_path_are_named(self):
+        # Act
+        problems = platform.path_changes(['Contents', 'Contents/Info.plist'], ['Contents', 'Contents/midas.ini'])
+
+        # Assert
+        self.assertEqual(problems, ['the bundle gained Contents/midas.ini', 'the bundle lost Contents/Info.plist'])
+
+    def test_the_bundles_paths_are_listed_relative_to_it(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder)/'Iron Sights.app'
+            (app/'Contents/MacOS').mkdir(parents=True)
+            (app/'Contents/MacOS/IronSights').write_text('')
+
+            # Act
+            paths = platform.bundle_files(app)
+
+        # Assert
+        self.assertEqual(paths, ['Contents', 'Contents/MacOS', 'Contents/MacOS/IronSights'])
+
+    def test_a_case_runs_the_copy_in_its_folder_or_the_bundle_in_place(self):
+        # Arrange
+        app, folder = Path('/image/Iron Sights.app'), Path('/work/case a')
+        copied = platform.Context(Path('/x'), None, folder, maybe_bundle=app)
+        in_place = platform.Context(Path('/x'), None, folder, maybe_bundle=app, in_place=True)
+
+        # Act and assert
+        self.assertEqual(platform.platform_cases.place_bundle(copied), folder/'Iron Sights.app/Contents/MacOS/IronSights')
+        self.assertEqual(platform.platform_cases.place_bundle(in_place), app/'Contents/MacOS/IronSights')
+
+    def test_without_a_bundle_a_case_makes_a_stand_in(self):
+        # Arrange
+        context = platform.Context(Path('/x/IronSights'), None, Path('/work/case a'))
+
+        # Act
+        with mock.patch.object(platform.platform_cases, 'make_bundle', return_value=Path('/made')) as made:
+            program = platform.platform_cases.place_bundle(context)
+
+        # Assert
+        self.assertEqual(program, Path('/made'))
+        made.assert_called_once_with(Path('/x/IronSights'), Path('/work/case a'))
+
+    def run_main(self, argv):
+        with contextlib.redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit) as stop:
+            platform.main(argv)
+        return stop.exception.code, errors.getvalue()
+
+    def test_an_executable_and_a_bundle_together_are_refused(self):
+        # Act
+        status, errors = self.run_main(['check', 'game', '--bundle', 'x.app', '--no-rom', '--work', 'w'])
+
+        # Assert
+        self.assertEqual(status, 2)
+        self.assertIn('EXECUTABLE or --bundle APP, not both', errors)
+
+    def test_in_place_without_a_bundle_is_refused(self):
+        # Act
+        status, errors = self.run_main(['check', 'game', '--in-place', '--no-rom', '--work', 'w'])
+
+        # Assert
+        self.assertEqual(status, 2)
+        self.assertIn('--in-place needs --bundle', errors)
+
+
 class Summary(unittest.TestCase):
     def test_all_passed_counts_the_checks(self):
         # Act

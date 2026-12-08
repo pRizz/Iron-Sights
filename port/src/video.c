@@ -40,9 +40,7 @@
 #include <SDL_syswm.h> /* MAC-003: the NSWindow, for the window exercise's system toggle */
 #include "port_macos.h"
 #endif
-#if defined(_WIN32)
-#include "port_key_names.h" /* FORK-122: Windows' names for three keys */
-#endif
+#include "port_key_names.h" /* FORK-122: the key names SDL gives per platform */
 
 #include "../fast3d/gfx_api.h"
 #include "../fast3d/gfx_sdl.h"
@@ -2276,33 +2274,24 @@ static int videoParseBindValue(char *value, SDL_Scancode *out, const char *bindn
                     }
                 }
             }
-#if defined(_WIN32) && !defined(GE_XBOX) /* the console has no keyboard */
+#ifndef GE_XBOX /* the console has no keyboard */
             if (sc == SDL_SCANCODE_UNKNOWN)
-            {   /* FORK-122: on Windows SDL renames three keys when its video
-                 * starts (Application to "Menu", the GUI keys to "Left
-                 * Windows" and "Right Windows"); a bind is written after and
-                 * read before. Asked first, since "Menu" is until then SDL's
-                 * name for another key, which no PC keyboard sends. */
-                SDL_COMPILE_TIME_ASSERT(win_application, SDL_SCANCODE_APPLICATION == 101);
-                SDL_COMPILE_TIME_ASSERT(win_gui, SDL_SCANCODE_LGUI == 227 && SDL_SCANCODE_RGUI == 231);
-                sc = (SDL_Scancode) portWindowsKeyName(name);
+            {   /* FORK-122: SDL names the Alt, GUI and Application keys per
+                 * platform, and renames them when its video starts (a Mac's
+                 * "Left Option", Windows' "Left Windows" and "Menu"); a bind
+                 * is written after and read before, and may come from
+                 * another platform. Asked first, since "Menu" is until then
+                 * SDL's name for another key. */
+                SDL_COMPILE_TIME_ASSERT(key_application, SDL_SCANCODE_APPLICATION == 101);
+                SDL_COMPILE_TIME_ASSERT(key_left, SDL_SCANCODE_LALT == 226 && SDL_SCANCODE_LGUI == 227);
+                SDL_COMPILE_TIME_ASSERT(key_right, SDL_SCANCODE_RALT == 230 && SDL_SCANCODE_RGUI == 231);
+                sc = (SDL_Scancode) portKeyName(name);
             }
 #endif
             if (sc == SDL_SCANCODE_UNKNOWN)
             {
                 sc = SDL_GetScancodeFromName(name);
             }
-#if defined(__APPLE__)
-            if (sc == SDL_SCANCODE_UNKNOWN)
-            {   /* MAC-003: SDL names Option and Command only for the moment:
-                 * "Left Alt" before its video starts, "Left Option" (which
-                 * the game writes) after, "Left Windows" never; this file is
-                 * read before, and a file from Windows or Linux has theirs */
-                SDL_COMPILE_TIME_ASSERT(mac_lalt, SDL_SCANCODE_LALT == 226 && SDL_SCANCODE_LGUI == 227);
-                SDL_COMPILE_TIME_ASSERT(mac_ralt, SDL_SCANCODE_RALT == 230 && SDL_SCANCODE_RGUI == 231);
-                sc = (SDL_Scancode) portMacModifierKey(name);
-            }
-#endif
             if (sc == SDL_SCANCODE_UNKNOWN)
             {
 #ifndef GE_XBOX /* no keyboard on the console: every key name is unknown, by design */
@@ -2770,21 +2759,28 @@ void portShowErrorBox(const char *title, const char *text)
 }
 #if defined(__APPLE__)
 
-/* MAC-003: portShowErrorBox with a second button, CHOICE, beside Quit.
- * Returns 1 when the player pressed CHOICE; 0 for Quit, a closed box, a box
- * SDL could not show, and at once where portShowErrorBox returns at once. */
+/* MAC-003: portShowErrorBox with a second button, CHOICE, beside Quit; a
+ * NULL CHOICE (MAC-004) shows Quit alone, Return's default. Returns 1 when the
+ * player pressed CHOICE; 0 for Quit, a closed box, a box SDL could not show,
+ * and at once where portShowErrorBox returns at once. */
 int portShowErrorBoxChoice(const char *title, const char *text, const char *choice)
 {
     /* NSAlert puts the first button rightmost, where a Mac's default goes */
     const SDL_MessageBoxButtonData buttons[] = {
         {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, choice},
         {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit"}};
+    const SDL_MessageBoxButtonData quitAlone[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Quit"}};
     SDL_MessageBoxData box = {SDL_MESSAGEBOX_ERROR, NULL, title, text, SDL_arraysize(buttons), buttons, NULL};
     int pressed = 0;
 
     if (getenv("GE_FRAMES") != NULL || getenv("GE_NOMSGBOX") != NULL)
     {
         return 0;
+    }
+    if (choice == NULL)
+    {
+        box.numbuttons = 1;
+        box.buttons = quitAlone;
     }
     portModalBegin();
     if (SDL_ShowMessageBox(&box, &pressed) != 0)

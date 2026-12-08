@@ -840,6 +840,9 @@ Key name syntax
   - Names are physical key positions, so WASD is the same cluster on any
     keyboard layout.
   - The comma key is written "Comma".
+  - Alt, the Windows key and the Menu key have a name per system, and each
+    reads on every system: "Left Alt" or "Left Option"; "Left GUI", "Left
+    Windows" or "Left Command"; "Application" or "Menu" (and "Right ...").
   - Mouse: "Mouse Left", "Mouse Right", "Mouse Middle", "Mouse X1",
     "Mouse X2", "Mouse Wheel Up", "Mouse Wheel Down".
   - The wheel cannot be used for held actions: walk, crouch_hold, zoom_in,

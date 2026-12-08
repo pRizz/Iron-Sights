@@ -55,8 +55,35 @@ sources; nothing in it names a width. The CI job `linux-x86_64` (FORK-031)
 uploads the x86_64 debug files the same way. Every Linux event carries the tag
 `architecture` (`i686` or `x86_64`, LP64-007 Task 2, FORK-020).
 
+macOS (FORK-093, MAC-005, [its plan](../scripts/port/macos_mac_005.md)):
+`macos_build.py` builds the same pinned SDK, native backend, for the
+macOS release tree (Task 1, 2026-12-07). Since Task 2 (2026-12-07) Linux
+and macOS share one adapter, `reporting_posix.c` (until then
+`reporting_linux.c`), built with `MIDAS_POSIX_CRASH` (until then
+`MIDAS_LINUX_CRASH`). It differs by platform only in four functions:
+where the game is, where its SDK is (`lib/libsentry.so` on Linux, the
+bundle's `Frameworks/libsentry.dylib` or the tree's on macOS), where the
+helper is (beside the game on both) and the default environment
+(`macos-release`/`macos-local`). Linux compiles those functions too, so
+its object changed with the refactor, though it behaves the same; a
+path too long for its buffer now leaves reporting off. A macOS event
+names the game's image by its `LC_UUID`, which is also the debug ID.
+The bundle carries the helper and the SDK (Task 3). Since Task 4 the
+game's dSYM keeps absolute source paths (only macros are mapped), `sentry_tools.py`
+runs the pinned `sentry-cli-Darwin-universal` on a Mac, `sources` checks
+offline that a debug file bundles the tree's sources, and
+`macos-arm64-tests` uploads the three dSYMs with sources on a push to
+`main`. Since Task 5, `test_sentry_macos.py` runs nine ROM-free crash
+cases on every macOS CI run against a loopback receiver: Linux's eight,
+less the AppImage and Steam Deck ones, plus `image`, from the attached
+image. The game's helper, `sentry-crash`, runs as long as the game when
+reporting is on, named bare with the game's pid. The check refuses to
+run the game without the loopback DSN. On 2026-12-07 the owner ran CI's
+package of a2c37a4 with `--test-crash-reporting` and saw its event in
+Sentry (issue 7887720146), which closed MAC-005.
+
 **Sources:** [Windows adapter](../port/crash/reporting_win.c),
-[Linux adapter](../port/crash/reporting_linux.c),
+[Linux and macOS adapter](../port/crash/reporting_posix.c),
 [public API](../port/include/port_crash.h), [startup/logger](../port/src/main.c),
 [menu table](../port/src/port_options.c), [menu row](../src/game/front.c),
 [help](../port/src/port_option_help.c), [build integration](../scripts/port/sentry.cmake),
@@ -98,3 +125,14 @@ passed the tightened test; the `linux-x86_64` job stopped before packaging
 (FORK-031). In CI run 45550221862 on b688f64 the `linux-x86_64` job ran all ten
 cases on GitHub's x86_64 runner, the real AppImage included, with the tightened
 assertion, and passed; `linux` passed again.
+
+**The opt-out's menu path (2026-12-07).** The toggle has been on the
+Iron Sights > System page for some time, but five texts still sent players to
+"Port Options > Crash Reporting": the release notes' crash reporting
+sentence (`.github/workflows/windows-release.yml`), both Linux
+`START-HERE` notes (`scripts/port/linux/START-HERE.txt`,
+`START-HERE-x86_64.txt`), the legacy `scripts/port/package_release.ps1` and
+the Windows console line at start-up (`port/crash/reporting_win.c`). They now
+say Gameplay > Iron Sights > System > Crash Reporting (the console line:
+Iron Sights > System > Crash Reporting), as the Windows and macOS notes
+already did. The change is to strings only; no test checks them.

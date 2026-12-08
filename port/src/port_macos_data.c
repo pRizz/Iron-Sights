@@ -5,7 +5,8 @@
  * a bundle has no launcher script to make it, as the AppImage's AppRun does,
  * nor to copy the package's default files into it on the first run.
  * The weapon icon worker's tie to its game, and a hidden run's way out of
- * the Dock, are here too (Task 6). Plain C, libSystem and CoreFoundation
+ * the Dock, are here too (Task 6), and where the crash reporter's SDK is
+ * (MAC-005). Plain C, libSystem and CoreFoundation
  * only, so the headless build compiles it too.
  * scripts/port/test_macos_host.sh tests it. */
 #include "port_macos.h"
@@ -25,6 +26,7 @@
 #define BUNDLE_TAIL "/Contents/MacOS/"
 #define RESOURCES "Contents/Resources/"
 #define FOLDER_NAME "/Iron Sights/"
+#define SENTRY_LIBRARY "libsentry.dylib"
 
 size_t portMacBundleResources(const char *exePath, char *out, size_t size)
 {
@@ -51,6 +53,42 @@ size_t portMacBundleResources(const char *exePath, char *out, size_t size)
     memcpy(out, exePath, app + 1);
     memcpy(out + app + 1, RESOURCES, sizeof(RESOURCES));
     return length;
+}
+
+size_t portMacSentryLibrary(const char *exePath, char *out, size_t size)
+{
+    static const char frameworks[] = "Frameworks/" SENTRY_LIBRARY;
+    char resources[PATH_MAX];
+    const char *name = strrchr(exePath, '/');
+    const char *tail = SENTRY_LIBRARY;
+    size_t folder;
+    size_t length;
+
+    if (name == NULL)
+    {
+        return 0;
+    }
+    folder = (size_t) (name - exePath) + 1;
+    /* A bundle keeps its libraries in Contents/Frameworks, beside Resources:
+     * the folder is then <x>.app/Contents/. */
+    length = portMacBundleResources(exePath, resources, sizeof(resources));
+    if (length != 0)
+    {
+        folder = length - (sizeof(RESOURCES) - 1) + sizeof("Contents/") - 1;
+        tail = frameworks;
+    }
+    if (folder + strlen(tail) >= size)
+    {
+        return 0;
+    }
+    memcpy(out, exePath, folder);
+    memcpy(out + folder, tail, strlen(tail) + 1);
+    return folder + strlen(tail);
+}
+
+int portMacRootRefused(int bundled, int rootGiven, int named, int made)
+{
+    return bundled && !rootGiven && !(named && made);
 }
 
 size_t portMacPlayerFolder(const char *home, char *out, size_t size)

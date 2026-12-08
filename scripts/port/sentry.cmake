@@ -1,7 +1,8 @@
 # Optional pinned headers: native games load the matching platform SDK at runtime.
 set(MIDAS_SENTRY_INCLUDE_DIR "" CACHE PATH "Pinned sentry-native include directory")
 set(MIDAS_SENTRY_DSN "" CACHE STRING "Public Sentry ingestion DSN (never an auth token)")
-if(WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN))
+# macOS shares the Linux adapter (MAC-005, scripts/port/macos_mac_005.md, decision 2).
+if(WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN) OR (APPLE AND NOT EMSCRIPTEN))
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/scripts/port/sentry_config.json"
         "${CMAKE_SOURCE_DIR}/scripts/port/sentry_tools.py")
@@ -15,9 +16,15 @@ if(WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN))
     endif()
     if(WIN32)
         set(sentry_adapter port/crash/reporting_win.c)
+    elseif(APPLE)
+        # No version script, build id, dl library or $ORIGIN run path: those are
+        # GNU linker options, dlopen is in libSystem, a Mach-O file carries its
+        # LC_UUID, and the adapter finds the SDK by its path.
+        set(sentry_adapter port/crash/reporting_posix.c)
+        target_compile_definitions(ge PRIVATE MIDAS_POSIX_CRASH=1)
     else()
-        set(sentry_adapter port/crash/reporting_linux.c)
-        target_compile_definitions(ge PRIVATE MIDAS_LINUX_CRASH=1)
+        set(sentry_adapter port/crash/reporting_posix.c)
+        target_compile_definitions(ge PRIVATE MIDAS_POSIX_CRASH=1)
         target_link_libraries(ge dl)
         # The executable defines N64 sprintf/math/string routines. Exporting
         # them interposes on Mesa/LLVM and libcurl's standard libc calls.
@@ -28,7 +35,9 @@ if(WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN))
         set_property(TARGET ge PROPERTY INSTALL_RPATH "$ORIGIN/lib")
     endif()
     target_sources(ge PRIVATE ${sentry_adapter})
-    target_link_options(ge PRIVATE -Wl,--build-id)
+    if(NOT APPLE)
+        target_link_options(ge PRIVATE -Wl,--build-id)
+    endif()
     if(MIDAS_SENTRY_INCLUDE_DIR)
         if(NOT EXISTS "${MIDAS_SENTRY_INCLUDE_DIR}/sentry.h")
             message(FATAL_ERROR "MIDAS_SENTRY_INCLUDE_DIR must contain the pinned sentry.h")

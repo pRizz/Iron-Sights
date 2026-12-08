@@ -51,8 +51,22 @@ size_t portMacExecutablePath(char *buffer, size_t size);
  * returns 0 (also when they all exist) or the errno of the first that could
  * not be made: ENOTDIR when one is a file. */
 size_t portMacBundleResources(const char *exePath, char *out, size_t size);
+/* portMacSentryLibrary writes where the crash reporter's SDK is for the
+ * game at exePath (MAC-005): <x>.app/Contents/Frameworks/libsentry.dylib for
+ * a bundled game, <folder>/libsentry.dylib beside any other, and returns its
+ * length; 0, leaving out alone, when exePath has no folder or the path does
+ * not fit in size bytes. It reads no file. */
+size_t portMacSentryLibrary(const char *exePath, char *out, size_t size);
 size_t portMacPlayerFolder(const char *home, char *out, size_t size);
 int portMacMakeFolders(const char *path);
+
+/* Whether a game stops instead of playing with the root it found (MAC-004
+ * Task 3): 1 for a bundled game (bundled) given no absolute GE_DATA_ROOT
+ * (rootGiven 0) whose player's folder could not be named (named 0) or made
+ * (made 0), which would otherwise keep its settings and saves inside its
+ * signed bundle; 0, to play, for every other game, a bare executable and a
+ * given root among them. */
+int portMacRootRefused(int bundled, int rootGiven, int named, int made);
 
 /* The first run's defaults (MAC-003 Task 2): copies the package's files from
  * resources into root, both ending in '/', by scripts/port/linux/AppRun's
@@ -94,20 +108,6 @@ void portMacDieWithParent(void);
  * icon worker, whose environment sets it. A player's game is untouched. */
 int portMacHintIsTrue(const char *maybeValue);
 void portMacStayOutOfDock(void);
-
-/* The Option and Command keys' names (MAC-003 Task 10; no AppKit, so both
- * trees have it). SDL names them per platform, and on a Mac only once its
- * video has started: "Left Alt" and "Left GUI" before, "Left Option" and
- * "Left Command" after (SDL 2.32.10, measured); Windows calls the Command
- * key's place "Left Windows". video.c reads midas.ini before SDL's video
- * starts, so neither a Mac's own names, written after it, nor Windows' are
- * known then. portMacModifierKey gives the SDL scancode of "Left Alt",
- * "Right Alt", "Left GUI", "Right GUI", "Left Windows", "Right Windows",
- * "Left Option", "Right Option", "Left Command" and "Right Command", in any
- * case, and 0 for any other name and for NULL. video.c asks it only for a
- * name SDL did not know, and only reads with it: names are still written
- * as SDL gives them. */
-int portMacModifierKey(const char *name);
 
 /* The wheel notches of one SDL wheel event (no AppKit, so both trees have
  * it). While a Shift key is held, AppKit gives a wheel turned up or down as

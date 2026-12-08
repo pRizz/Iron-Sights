@@ -372,3 +372,8 @@ executables are unchanged" is gone: build 416's i686 executable carries Task
 12's changes), and the notes, README and `START-HERE-x86_64.txt` add that WSL
 is not a way to play the 64-bit build. FORK-089's closing-wave note has the
 checks.
+MAC-006 Task 5 (2026-12-07): the same `publish` job also waits for
+`macos-arm64-tests` and releases the signed macOS image with its sums,
+build info and inputs, so a release holds 25 files and
+`test_distribution.py`'s Linux publish test counts them; the Linux steps
+are unchanged. FORK-093 has the details.

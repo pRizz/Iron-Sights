@@ -359,6 +359,18 @@ class OwnProcesses(unittest.TestCase):
         # Assert
         self.assertEqual(pids, [100, 101])
 
+    def test_the_crash_helper_the_game_started_is_found(self):
+        # Arrange: MAC-005's helper, named bare with the game's pid first, as ps shows it
+        listing = (f'  100 {PROGRAM}\n'
+                   '  104 sentry-crash 100 20b195300 5 8 4\n'
+                   '  105 sentry-crash 7 20b195300 5 8 4\n')
+
+        # Act
+        pids = cases.own_processes(PROGRAM, listing)
+
+        # Assert
+        self.assertEqual(pids, [100, 104])
+
     def test_arguments_after_the_program_are_allowed(self):
         # Act
         pids = cases.own_processes(PROGRAM, f'  100 {PROGRAM} --rom-file x\n')

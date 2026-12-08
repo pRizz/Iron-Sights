@@ -126,6 +126,7 @@ jobs:
           python3 scripts/port/test_linux_launcher.py
           python3 scripts/port/test_steam_art.py
           python3 scripts/port/test_sentry_tools.py
+          python3 scripts/port/test_test_sentry_macos.py
           python3 scripts/port/test_download_retry.py
           python3 scripts/port/test_bench.py
           python3 scripts/port/test_ci_dependencies.py
@@ -133,6 +134,10 @@ jobs:
           python3 scripts/port/test_pe_machine.py
           python3 scripts/port/test_lp64_env.py
           python3 scripts/port/test_linux_build.py
+          python3 scripts/port/test_macos_build.py
+          python3 scripts/port/test_package_macos.py
+          python3 scripts/port/test_notarize_macos.py
+          python3 scripts/port/test_macos_ci_keychain.py
           bash scripts/port/test_harness_widths.sh
           bash scripts/port/test_macos_harnesses.sh
           bash scripts/port/test_abi_probe.sh
@@ -690,7 +695,9 @@ jobs:
   # macOS job is visible on the run and holds back no release.
   macos-arm64-tests:
     runs-on: macos-26
-    timeout-minutes: 45
+    # 45 before MAC-006 Task 4; signing and notarizing on main add up to 70
+    # (two 30-minute submissions) and two more checks.
+    timeout-minutes: 120
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
@@ -749,9 +756,161 @@ jobs:
           python3 scripts/port/test_macos_platform_cases.py
           python3 scripts/port/test_macos_platform_settings_cases.py
           python3 scripts/port/test_macos_platform_strict_cases.py
+      # MAC-004: the release tree with SDL2 from its pinned source archive, the
+      # bundle and disk image, and the package check without a ROM. The image is
+      # kept as an unsigned workflow artifact for a week and never published.
+      # MAC-005: the tree also builds the pinned Sentry SDK, whose checkout is
+      # cached with SDL2's archive.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/mac/deps/downloads
+            build/mac/deps/sentry/source
+          key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
+      - name: Choose build identity
+        run: |
+          echo "MIDAS_BUILD_TIME_UTC=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+          echo "MIDAS_RELEASE_TAG=build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}" >> "$GITHUB_ENV"
+      - name: Build the release tree with the pinned SDL2 and Sentry SDK
+        timeout-minutes: 20
+        run: |
+          python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
+          git diff --exit-code HEAD
+          python3 -c "import json; m=json.load(open('build/mac/release/generated/build-info.json')); assert m['ci'] and not m['dirty'] and m['architecture'] == 'aarch64'"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            build/mac/deps/downloads
+            build/mac/deps/sentry/source
+          key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
+      # MAC-005 Task 4: the game's dSYM keeps absolute source paths (only
+      # macros are mapped), so sentry-cli can bundle its sources. The check
+      # bundles them offline on every run; the upload sends the three dSYMs
+      # with their sources on a push to main (decision 3) and holds back no
+      # release.
+      - name: Check that the game's dSYM bundles its sources
+        timeout-minutes: 5
+        run: python3 scripts/port/sentry_tools.py sources --debug-file build/mac/release/symbols/IronSights.dSYM/Contents/Resources/DWARF/IronSights --work build/mac/sentry-cli --min 300
+      - name: Upload exact macOS debug information and source context
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 10
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: python3 scripts/port/sentry_tools.py upload --exe build/mac/release/symbols/IronSights.dSYM/Contents/Resources/DWARF/IronSights --sdk build/mac/release/symbols --work build/mac/sentry-cli
+      - name: Package the game as a bundle and a disk image
+        timeout-minutes: 5
+        run: python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist
+      - name: Check the package without a ROM
+        timeout-minutes: 10
+        run: python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg --no-rom --work "$RUNNER_TEMP/mac package"
+      - name: Run the crash cases on the package
+        # MAC-005 Task 5 (decision 5): nine ROM-free cases against a loopback
+        # receiver, from the attached image and from copies; the check refuses
+        # to run the game without the loopback GE_SENTRY_DSN.
+        timeout-minutes: 10
+        run: python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "$RUNNER_TEMP/mac crash"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos-arm64-package-unsigned
+          path: |
+            build/mac/dist/Iron-Sights-macos-arm64.dmg
+            build/mac/dist/SHA256SUMS-macos-arm64.txt
+            build/mac/dist/macos-arm64-build-info.json
+            build/mac/dist/macos-arm64-build-inputs.json
+          if-no-files-found: error
+          retention-days: 7
+      # MAC-006 Task 0: the crash cases on the oldest runner read the game's
+      # dSYM for its debug ID. It is a workflow artifact for a day, never
+      # published.
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: macos-arm64-game-dsym
+          path: build/mac/release/symbols/IronSights.dSYM
+          if-no-files-found: error
+          retention-days: 1
+      # MAC-006 Task 4 (decisions 2 and 3): on a push to main the release tree
+      # is packaged again for players, signed with the owner's Developer ID
+      # under the hardened runtime, and the app and then the image notarized
+      # and stapled, then checked again. The secrets reach only these steps,
+      # from step env; pull requests and forks keep the ad hoc package above.
+      # The keychain and the key file live under RUNNER_TEMP and are removed
+      # in an always() step.
+      - name: Import the Developer ID certificate into a temporary keychain
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        env:
+          MACOS_DEVELOPER_ID_P12: ${{ secrets.MACOS_DEVELOPER_ID_P12 }}
+          MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+        run: bash scripts/port/macos_ci_keychain.sh import
+      - name: Package, sign and notarize the game for players
+        # Two submissions of up to 30 minutes each (decision 3), and packaging.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 70
+        env:
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/player --notarize
+      - name: Check the signed package without a ROM
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 10
+        run: python3 scripts/port/package_macos.py check build/mac/player/Iron-Sights-macos-arm64.dmg --no-rom --work "$RUNNER_TEMP/mac player package"
+      - name: Run the crash cases on the signed package
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 10
+        run: python3 scripts/port/test_sentry_macos.py --image build/mac/player/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "$RUNNER_TEMP/mac player crash"
+      - name: Remove the signing keychain and the notary key
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 2
+        run: bash scripts/port/macos_ci_keychain.sh cleanup
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: macos-arm64-player-package
+          path: |
+            build/mac/player/Iron-Sights-macos-arm64.dmg
+            build/mac/player/SHA256SUMS-macos-arm64.txt
+            build/mac/player/macos-arm64-build-info.json
+            build/mac/player/macos-arm64-build-inputs.json
+          if-no-files-found: error
+          retention-days: 30
+
+  # MAC-006 Task 0 (decision 1): the download supports macOS 11, the oldest
+  # an Apple Silicon Mac runs. GitHub's oldest arm64 image runs the package
+  # built above; it builds nothing. macOS 11 to 13 have no runner and are
+  # checked by the compiler (availability errors) and the minos check only.
+  macos-arm64-oldest:
+    needs: macos-arm64-tests
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Identify the runner image
+        run: |
+          sw_vers
+          uname -m
+          python3 --version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: macos-arm64-package-unsigned
+          path: build/mac/dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: macos-arm64-game-dsym
+          path: build/mac/release/symbols/IronSights.dSYM
+      - name: Check the package without a ROM
+        timeout-minutes: 10
+        run: python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg --no-rom --work "$RUNNER_TEMP/mac package"
+      - name: Run the crash cases on the package
+        timeout-minutes: 10
+        run: python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "$RUNNER_TEMP/mac crash"
 
   publish:
-    needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64]
+    # macos-arm64-tests since MAC-006 Task 5 (decision 4): every release carries
+    # every platform, so a macOS failure holds the release back as any other does.
+    needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64, macos-arm64-tests]
     runs-on: ubuntu-24.04
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
@@ -781,6 +940,10 @@ jobs:
         with:
           name: linux-x86_64-player-package
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: macos-arm64-player-package
+          path: dist
       - name: Attest native player packages
         id: attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
@@ -795,6 +958,7 @@ jobs:
             dist/Iron-Sights-linux-x86_64.tar.gz
             dist/Iron-Sights-linux-x86_64.AppImage
             dist/Iron-Sights-steamdeck-x86_64.zip
+            dist/Iron-Sights-macos-arm64.dmg
       - name: Preserve provenance and publish versioned release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -805,6 +969,7 @@ jobs:
           (cd dist && sha256sum -c SHA256SUMS-windows-x64.txt)
           (cd dist && sha256sum -c SHA256SUMS-linux.txt)
           (cd dist && sha256sum -c SHA256SUMS-linux-x86_64.txt)
+          (cd dist && sha256sum -c SHA256SUMS-macos-arm64.txt)
           cp "$BUNDLE" dist/build-provenance.sigstore.json
           tag="build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"
           # The newest published release of another commit; a tag ends with its commit.
@@ -822,6 +987,8 @@ jobs:
           assert linux['commit']==m['commit'] and linux['ci'] and not linux['dirty']
           linux64=json.loads(Path('dist/linux-x86_64-build-info.json').read_text())
           assert linux64['commit']==m['commit'] and linux64['ci'] and not linux64['dirty']
+          mac=json.loads(Path('dist/macos-arm64-build-info.json').read_text())
+          assert mac['commit']==m['commit'] and mac['ci'] and not mac['dirty'] and mac['architecture']=='aarch64'
           text=f'''Download **Iron-Sights-windows-x86.zip**, extract the entire ZIP, put your own stock USA ROM in its Data folder, then run IronSights.exe.
 
           64-bit Windows: **Iron-Sights-windows-x64.zip** is a native 64-bit build of the same game for 64-bit Windows 10/11, installed the same way. It has no suspend points (campaign saves work), so the x86 download stays the default and the one with suspend points. Keep the two in separate folders.
@@ -832,6 +999,8 @@ jobs:
 
           64-bit Linux: **Iron-Sights-linux-x86_64.tar.gz** and **Iron-Sights-linux-x86_64.AppImage** are a native 64-bit build for x86_64 Linux with glibc 2.35+ and OpenGL 3.3 drivers; no 32-bit libraries are needed, and the C++ runtime comes from your distribution. **Iron-Sights-steamdeck-x86_64.zip** packages the same 64-bit game for the Deck; it has not been run on a Steam Deck. Known issue: under WSL with NVIDIA's driver, quitting the 64-bit game ends in a crash inside the driver (exit status 139). WSL is not a way to play the 64-bit build: mouse-look cannot be played under WSLg, and there the game reaches the graphics card only with `GALLIUM_DRIVER=d3d12` (and, beside an Intel chip, `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`); without them it draws with Mesa's software renderer. Suspend points are unavailable in 64-bit builds (campaign saves work), so the i686 downloads remain for suspend points and 32-bit systems. The i686 Linux downloads take the C++ runtime from the system, not from bundled copies (not yet confirmed on a system with Mesa 25). See START-HERE.txt in each package.
 
+          macOS (Apple Silicon): download **Iron-Sights-macos-arm64.dmg**, open it, drag Iron Sights onto Applications and open it there. It needs macOS 11 or later on a Mac with Apple Silicon (M1 or newer); Intel Macs are not supported. The app and the disk image are signed with a Developer ID and notarized by Apple. Put your own stock USA ROM in `~/Library/Application Support/Iron Sights/Data`; the game makes that folder and names it if no ROM is there. It has been run on macOS 15 and 27; macOS 11 to 14 are supported but untested. The Mac build does not update itself: download each new build and replace the app, and your folder is kept. It has no suspend points (campaign saves work). See START-HERE.txt in the disk image.
+
           This is a continuously published development build. Weapon icons are prepared locally on first launch; no Python or asset downloads are required.
 
           - Source: [{m['commit']}]({m['source_url']})
@@ -841,17 +1010,17 @@ jobs:
 
           Verify with `gh attestation verify Iron-Sights-windows-x86.zip -R {m['repository']}`. Build metadata, input fingerprints, checksums and the provenance bundle are preserved below. The ROM is not included.
 
-          Desktop builds from build-463.1 on check GitHub at most twice a day and update themselves at launch, keeping Data and midas.ini; turn this off, or down to Notify, in Gameplay > Iron Sights > System > Updates. To update by hand, preserve Data and midas.ini. Suspend points require their original executable; campaign saves are separate.
+          Windows and Linux builds from build-463.1 on check GitHub at most twice a day and update themselves at launch, keeping Data and midas.ini; turn this off, or down to Notify, in Gameplay > Iron Sights > System > Updates. To update by hand, preserve Data and midas.ini. Suspend points require their original executable; campaign saves are separate.
 
           Fonts: Gameplay > Iron Sights > System > Fonts chooses Original (the default) or Enhanced; our own Iron Sights font is hidden for now while its deficiencies are fixed. Enhanced is Carnivorous's CC0 redraw from GitHub (Graslu/GEPDTexturePacks), which these downloads do not include: the game fetches its 186 files (250 KB) only when you choose Download on the Enhanced Fonts page or Get Enhanced Fonts in Options, and Remove there deletes them.
 
-          Windows and Linux crash reporting is ON by default. Turn it off in Port Options > Crash Reporting or set `[diagnostics] crash_reporting=0` in midas.ini. Reports contain technical diagnostics; no minidumps, ROMs or saves are attached. See scripts/port/crash_reporting.md for payload and privacy details.
+          Windows, Linux and macOS crash reporting is ON by default. Turn it off in Gameplay > Iron Sights > System > Crash Reporting or set `[diagnostics] crash_reporting=0` in midas.ini. Reports contain technical diagnostics; no minidumps, ROMs or saves are attached. See scripts/port/crash_reporting.md for payload and privacy details.
           '''
           news=Path('whats-new.md').read_text()
           every=f"{os.environ['GITHUB_SERVER_URL']}/{m['repository']}/blob/{m['commit']}/WHATS_NEW.md"
           Path('notes.md').write_text(f"{news}\nEvery day's changes: [WHATS_NEW.md]({every})\n\n## Download and install\n\n{text}")
           PY
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json dist/Iron-Sights-macos-arm64.dmg dist/SHA256SUMS-macos-arm64.txt dist/macos-arm64-build-info.json dist/macos-arm64-build-inputs.json
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           echo "## Native downloads" >> "$GITHUB_STEP_SUMMARY"
           echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

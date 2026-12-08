@@ -3,7 +3,8 @@
  * (MAC-002 Task 2), and when the system pointer is hidden (MAC-002, the
  * owner's session); and from port/src/port_macos_data.c the bundle's
  * resources, the player's folder and the folders made for it (MAC-003 Task
- * 1); the default files copied into it (MAC-003 Task 2) are tested by
+ * 1) and when a bundled game stops without it (MAC-004 Task 3); the default
+ * files copied into it (MAC-003 Task 2) are tested by
  * test_macos_defaults.c. No game header: the functions use only the system's. Each test prints its name
  * and aborts on a failed check. Run with one argument, a path, it checks
  * only that the executable's path is that file's real path: the harness
@@ -318,6 +319,55 @@ static void resourcesTooLongForTheBufferAreLeftOut(void)
     CHECK(memcmp(out, "abcd", 4) == 0);
 }
 
+static void theSentryLibraryOfABundleIsInItsFrameworks(void)
+{
+    char out[PATH_MAX];
+    size_t length;
+
+    puts("the Sentry library of a bundle is in its Frameworks");
+    /* Act */
+    length = portMacSentryLibrary("/Applications/Iron Sights.app/Contents/MacOS/IronSights", out, sizeof(out));
+    /* Assert */
+    CHECK(strcmp(out, "/Applications/Iron Sights.app/Contents/Frameworks/libsentry.dylib") == 0);
+    CHECK(length == strlen(out));
+}
+
+static void theSentryLibraryOfATreeIsBesideTheGame(void)
+{
+    char out[PATH_MAX];
+    size_t length;
+
+    puts("the Sentry library of a tree is beside the game");
+    /* Act */
+    length = portMacSentryLibrary("/Users/me/Iron Sights/build/mac/release/IronSights", out, sizeof(out));
+    /* Assert */
+    CHECK(strcmp(out, "/Users/me/Iron Sights/build/mac/release/libsentry.dylib") == 0);
+    CHECK(length == strlen(out));
+}
+
+static void aSentryLibraryTooLongForTheBufferIsLeftOut(void)
+{
+    static const char exe[] = "/a/IronSights";
+    char out[sizeof("/a/libsentry.dylib") - 1];
+
+    puts("a Sentry library too long for the buffer is left out");
+    /* Arrange */
+    memset(out, 'x', sizeof(out));
+    /* Act and assert: one byte short of the terminator */
+    CHECK(portMacSentryLibrary(exe, out, sizeof(out)) == 0);
+    CHECK(out[0] == 'x');
+}
+
+static void aSentryLibraryNeedsAFolder(void)
+{
+    char out[PATH_MAX] = "unchanged";
+
+    puts("a Sentry library needs a folder");
+    /* Act and assert */
+    CHECK(portMacSentryLibrary("IronSights", out, sizeof(out)) == 0);
+    CHECK(strcmp(out, "unchanged") == 0);
+}
+
 static void thePlayersFolderIsUnderTheHome(void)
 {
     static const char home[] = "/Users/Jos\xc3\xa9 \xc3\x9cn\xc3\xaf";
@@ -400,6 +450,34 @@ static void noFolderUnderARegularFile(const char *work)
     CHECK(portMacMakeFolders(file) == ENOTDIR);
 }
 
+static void aBundledGameStopsWithoutItsFolder(void)
+{
+    puts("a bundled game stops without its folder");
+    /* Act and assert: bundled, no root given, named and made or not */
+    CHECK(portMacRootRefused(1, 0, 0, 0) == 1);
+    CHECK(portMacRootRefused(1, 0, 0, 1) == 1);
+    CHECK(portMacRootRefused(1, 0, 1, 0) == 1);
+    CHECK(portMacRootRefused(1, 0, 1, 1) == 0);
+}
+
+static void aGivenRootOrABareExecutableAlwaysPlays(void)
+{
+    int named;
+    int made;
+
+    puts("a given root or a bare executable always plays");
+    /* Act and assert */
+    for (named = 0; named <= 1; named++)
+    {
+        for (made = 0; made <= 1; made++)
+        {
+            CHECK(portMacRootRefused(1, 1, named, made) == 0);
+            CHECK(portMacRootRefused(0, 0, named, made) == 0);
+            CHECK(portMacRootRefused(0, 1, named, made) == 0);
+        }
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc == 2)
@@ -434,7 +512,13 @@ int main(int argc, char **argv)
     noResourcesWhenTheAppIsNotThirdFromTheEnd();
     noResourcesInABuildTree();
     resourcesTooLongForTheBufferAreLeftOut();
+    theSentryLibraryOfABundleIsInItsFrameworks();
+    theSentryLibraryOfATreeIsBesideTheGame();
+    aSentryLibraryTooLongForTheBufferIsLeftOut();
+    aSentryLibraryNeedsAFolder();
     thePlayersFolderIsUnderTheHome();
     noPlayersFolderForARelativeHome();
+    aBundledGameStopsWithoutItsFolder();
+    aGivenRootOrABareExecutableAlwaysPlays();
     return 0;
 }

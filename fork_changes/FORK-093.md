@@ -28,9 +28,13 @@ made on `macos/strict`; the owner's laptop regenerated the gallery there
 on 2026-12-06 (no image cell changed) and fast-forwarded `main` to the
 branch ("The laptop's session for MAC-003" below). The Mac rebuilt
 `main` and checked it there the same day ("The Mac's check on `main` for
-MAC-003" below). The owner's list waits for the owner, and the row says
-Done once it is through. MAC-004 to MAC-006 are not
-started.
+MAC-003" below). The owner's list for MAC-003 was through on 2026-12-07,
+and MAC-004 (the app and disk image) was done the same day after its
+owner's list. MAC-005 (crash reporting) was planned, accepted and built on
+2026-12-07 ("MAC-005 as built" below) and was done the same day after its
+owner's list, which sent one real event to Sentry ("MAC-005's owner's
+list" below). MAC-006 was planned on 2026-12-07 ("MAC-006 planned"
+below) and accepted the same day, with the oldest macOS widened to 11.
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -2747,7 +2751,14 @@ and the Windows row's two inferences are right. "The laptop's session
 for MAC-003" below has the names SDL gave before and after its video
 started and the game's run. Since FORK-122, the same day, the Windows
 build reads `Left Windows`, `Right Windows` and `Menu` as the keys it
-wrote them for; the table's other cells are as they were.
+wrote them for; the table's other cells are as they were. *Closed on
+2026-12-07 ([FORK-122](FORK-122.md)):* every build now reads all of these
+names, and `Application` and `Menu` as the Application key, from one
+table, `portKeyName` in `port/src/port_key_names.c`, asked before SDL, so
+every cell of the table above is a yes. `portMacModifierKey` and its
+`__APPLE__` block in `videoParseBindValue` are gone, folded into it;
+`test_macos_keys.c` tests the same ten names through `portKeyName`, and
+`test_start_input.c` needs no stand-in.
 
 *The green button.* `portMacWindowToggleFullScreen`
 ([`port_macos_panel.c`](../port/src/port_macos_panel.c), a video build's)
@@ -3076,7 +3087,8 @@ owner's Windows laptop as on 2026-12-05: a linked worktree, and the
   names changes a shipped build, so it was left with the owner beside
   decision 4's other direction. *The owner asked for the fix the same
   day: FORK-122 makes the Windows build read its own names; a Mac's
-  reading of a Windows file's `Menu` is as it was.* Not done: the two
+  reading of a Windows file's `Menu` is as it was (until 2026-12-07,
+  when FORK-122's table became every build's).* Not done: the two
   keys were not pressed
   on the bind screen; that Windows' SDL gives them scancodes 101 and 227
   is SDL's own table.
@@ -3222,6 +3234,921 @@ session regenerates the gallery and lands the branch;
 [the macOS plan](../scripts/port/macos_plan.md), "Needed from the
 owner", says how. Until then `main`'s platform check has case (h)
 without the log's requirement, and passes as it is.
+
+**MAC-004 planned (2026-12-07).**
+[Its plan](../scripts/port/macos_mac_004.md), for the app bundle and the
+packager, was written at `main` 2c1eed9; nothing is built and no source
+changed. The owner accepted its six recommendations the same day
+("Accept all six") and chose the bundle identifier,
+`io.github.prizz.iron-sights`. It has eight tasks
+and no strict-tier file, and ends with six decisions (the bundle
+identifier; which SDL2 is pinned; SDL2 as a library in the bundle; the
+oldest macOS built for; a box in place of playing from inside the
+bundle; CI's unsigned image kept as a workflow artifact). Measured for
+it on the owner's Mac, in a scratch folder outside the repository since
+deleted, every game run hidden with a `HOME` of its own and nothing
+shown: `otool -L` of the video game names five system libraries and
+Homebrew's SDL2 2.32.10 by its absolute path; the game's `minos` is
+27.2, the building Mac's, and scratch trees with
+`-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0` and `26.0` build (431 steps in
+6 s, `OK: 702 weak references, 0 strong`), the first running Dam for 300
+frames; the game holds 421 debug-map paths of the build tree, which
+`strip -S` removes, and 6 source paths under the builder's home, which
+`-ffile-prefix-map` removes; the stand-in bundle with SDL2 copied to
+`Contents/Frameworks` and the game's reference rewritten is killed at
+start (status 137) until the library and the bundle are signed again,
+and then, with an `Info.plist` and an ad hoc signature, plays 300 frames
+with its data in a player's folder whose path has a space and an
+accent, writes nothing in the bundle and leaves no defaults domain in
+the real home; the same bundle given platform case (m)'s home plays
+from `Contents/MacOS/`, leaves `midas.ini`, a save and a shader list
+there, and then fails `codesign --verify --deep --strict` (`a sealed
+resource is missing or invalid`); an `.icns` written by hand as ten PNG
+entries is read back by `iconutil`; `hdiutil create -srcfolder` writes
+a 3.4 MB image in 4 s on which the bundle verifies and from which,
+attached read-only, the game plays, while `hdiutil makehybrid` gives
+every file a `com.apple.FinderInfo` attribute that makes `codesign`
+refuse the bundle. Not measured: building SDL2 from its source archive
+(it needs a download), a hidden run of a bundle whose `Info.plist` has
+no `LSUIElement`, and anything a person must open. Both scratch builds
+printed one compiler warning that is not this plan's
+(`port/src/port_mission_record_card.c:344`, a null character in a
+character literal).
+
+**MAC-004 Task 1 (2026-12-07): one macOS for every tree, and the release
+tree.** `CMakeLists.txt` sets `GE_MACOS_DEPLOYMENT_TARGET` to 26.0 before
+`project()` and, on a Mac host without a toolchain file, puts it in an empty
+`CMAKE_OSX_DEPLOYMENT_TARGET` (forced, so a tree configured before the line
+takes it); a non-empty `-D` or `MACOSX_DEPLOYMENT_TARGET` still wins. Every
+macOS tree is so built for the oldest macOS a check runs on (GitHub's
+`macos-26` runner) instead of the building Mac's own (it had been `minos
+27.2`). Windows, Linux and the browser read nothing of it. The new
+[`macos_build.py`](../scripts/port/macos_build.py) builds the release tree
+the package is made from: SDL2 2.32.10 from its source archive, refused
+unless its SHA-256 is `5f5993c5...a5165` (the digest GitHub shows for the
+release's file), built shared for arm64 at the target with an absolute
+install name, and the game against it (`GE_VIDEO=ON`,
+`GE_ROMDATA_FALLBACK=OFF`), both with `-ffile-prefix-map` of their source
+folders; then `dsymutil` into `symbols/IronSights.dSYM`, SDL's licence as
+`SDL2-LICENSE.txt` and `macos-build.json` (versions, hashes, compiler,
+Xcode, SDK, target; the prefix relative to the repository).
+`test_macos_build.py` (11 tests, also in CI's tests job) checks the target
+read from `CMakeLists.txt`, both argument lists, the pin and a changed
+archive refused. Measured: SDL2 builds in 17 to 24 s with 36 warnings in its
+own sources (deprecations and variable-length arrays), one
+`libSDL2-2.0.0.dylib`, arm64, `minos 26.0`, linking only `/usr/lib` and
+`/System/Library`, no path of the tree in its strings; the release game is
+`minos 26.0`, prints `OK: 702 weak references, 0 strong` and FORK-093's
+known linker alignment warning, has no `/Users/` string, and its dSYM's
+UUID is the game's. Checks, at the tree holding Tasks 1 and 3 before either
+was committed (the comparison at Task 1 alone): `build/mac/headless` and
+`build/mac/video` rebuilt whole (the flag changed for every object) at
+`minos 26.0` with only the
+`port_mission_record_card.c:344` warning noted below, links `OK: 705` and
+`OK: 702 ... 0 strong`; the video gate `428 files compiled, 0 failed` and
+`OK: 33 narrowings in 19 files, all allowed`; the headless boot `OK: ran
+600 frames`; `macos_harnesses: 54 passed, 2 skipped by name, 0 failed`;
+`macos_no_rom: OK (exit 3, ...)`; the comparison build against aarch64
+Linux, each `OK: 38 of 38 cases agree with themselves`, then `sim` and
+`gfx` `38 identical` and `snd` `24 identical`, no line added to the
+expected file; the Linux gate in the aarch64 container, `392` and `435
+files compiled, 0 failed`, `OK: 0 narrowings`, `OK: 3 unprototyped calls
+in 3 files, all allowed`; on the release tree, hidden, the 20 missions with
+pictures (20 `PASS`), the play sets with pictures and sound (`OK: 119 of
+119 cases`, `OK: 319 pool and stage pairs within budget`, two recordings
+of 27.77 s), `macos_platform: OK (14 checks)`, and one run under Xcode's
+Main Thread Checker with `GE_WINDOW_EXERCISE=480`, its data in a folder
+of its own: no `Main Thread Checker:` line, and it ended at its frame limit
+of 7,200; `compare_win32.py commits main WORKTREE`: `identical in loaded
+code and data; .buildid differs`. What only a person sees with this SDL2
+(the pointer, the green button, a panel) is on the owner's list (Task 8).
+
+**MAC-004 Task 2 (2026-12-07): the icon.** `make_brand_art.py` writes
+`port/mac/IronSights.icns`, which Task 4's bundle names: the generator's
+desktop art (its tab art at 48 px and below) on a tile of 824 of 1024 px
+with a 185 px corner radius, centred on a transparent square as Apple's icon
+grid has it. The generator writes the container itself, so any platform can
+regenerate it: ten entries, `ic07` to `ic14` as PNG and `ic04` and `ic05`
+(16 and 32 px) in Apple's packed `ARGB` form. The plan's measurement had
+used PNG in `icp4` and `icp5`, which `iconutil` reads back as coloured
+noise; the plan now says so. FORK-059 has the generator's side. Checks:
+`test_steam_art.py` (33 tests, one reading the ten entries and their
+sizes); with Pillow 13.0.0 in a virtual environment under `build/mac`, every
+earlier output regenerated byte for byte; `iconutil -c iconset` writes ten
+images, 1024 px at the largest, the eight PNG ones identical to the
+generator's pixels and the two packed ones differing only where partly
+transparent. The Dock and Finder are the owner's (Task 8).
+
+**MAC-004 Task 3 (2026-12-07): a bundled game never plays from inside its
+bundle.** A bundled game given no absolute `GE_DATA_ROOT` whose player's
+folder cannot be named (no home, or a path that does not fit) or made now
+stops before it writes anything: `portInitRootDir` (`port/src/main.c`)
+logs today's `ge: root: could not make <path>: <reason>` or `ge: root:
+could not name the player's folder (<cause>)` (no longer `; using
+<folder>`), then `ge: root: not playing from inside the application`,
+shows one box, "Iron Sights cannot keep its settings and saves in
+<folder>: <cause>." with one button, Quit (Return's default), and exits
+with status 4. Until now it played from the bundle's `Contents/MacOS/` and
+left `midas.ini`, a save and the shader list there, breaking the bundle's
+seal, or, with a folder it could not make, wrote nowhere; and its no-ROM
+box asked for a ROM in a folder that could not exist (MAC-003's open item,
+closed). The decision is `portMacRootRefused` in `port_macos_data.c`; the
+box is `portShowErrorBoxChoice` with no choice, which now shows Quit alone
+(`video.c`, macOS only). `GE_NOMSGBOX` and `GE_FRAMES` skip the box. A bare
+executable, and any run with `GE_DATA_ROOT`, are as before. The platform
+check's cases (l) and (m) now run with the ROM when the check has it, so
+that a game that played on is seen, and require status 4, the new line,
+no root, nothing added to the bundle and nothing made in `HOME`. Checks:
+`test_macos_host.sh` (two new tests: every combination of bundled, root
+given, named and made) passes; cases (l) and (m) against the release tree
+built before the change fail, the old game exiting 0 and adding six files
+under `Contents/MacOS/` (`midas.ini`, `Data/Saves/eeprom.bin`,
+`Data/shaders.txt` and their folders); after it, `macos_platform: OK (14
+checks)` on `build/mac/video` with the ROM and `OK (7 checks)` with
+`--no-rom`; `test_macos_platform_settings_cases.py` (25 tests); and the
+task check in Task 1's paragraph. Not seen yet: the box itself, which
+waits for a click no automated run may give; it is on the owner's list
+(the plan's Task 8, item 8).
+
+**MAC-004 Task 4 (2026-12-07): the bundle.**
+[`package_macos.py`](../scripts/port/package_macos.py) `--build
+build/mac/release --output build/mac/dist` makes `Iron Sights.app` from
+the release tree and nothing else. It refuses an existing bundle and a
+tree that is not a release tree: `package_linux.py`'s refusals by cache
+option (comparison, Pose Lab, sanitizer, oracle, headless, compiled-in
+assets, no video), a game that is not arm64 alone, a `build-info.json`
+not naming `aarch64`, no `macos-build.json`, a game that does not link the
+SDL2 that file records or a library whose hash differs (Homebrew's is so
+refused), and a `minos` other than the target. The bundle holds exactly
+the 15 files of `package_macos_checks.bundle_sources()`: `Info.plist`, the
+game stripped with `strip -S` (its symbols stay in the tree's dSYM), the
+pinned SDL2 in `Frameworks`, and in `Resources` the icon, the four
+defaults `portMacSeedDefaults` copies, the four notices the Linux packages
+carry, `build-info.json` and the packager's `build-inputs.json`; then
+`_CodeSignature`. Both Mach-O files are pointed at
+`@executable_path/../Frameworks/libSDL2-2.0.0.dylib` and signed ad hoc,
+the library first and the bundle last (`--identifier
+io.github.prizz.iron-sights`); nothing touches the bundle after that.
+`Info.plist` has the identifier, the build number as both versions,
+`LSMinimumSystemVersion` 26.0, the action games category,
+`NSHighResolutionCapable`, `NSPrincipalClass` and one reason for the
+Desktop, Documents and Downloads folders, and no `LSUIElement`.
+[`package_macos_checks.py`](../scripts/port/package_macos_checks.py)'s
+`bundle_problems` names each fault: the file list, architecture, an
+`LC_RPATH`, `minos`, a link outside `/usr/lib`, `/System/Library` and the
+bundled library, `/Users/` or the source root in the strings, the plist
+key by key, the icon or a default changed, `codesign --verify --deep
+--strict`, and a signature that is not ad hoc for the identifier.
+`scripts/port/macos/START-HERE.txt` is the note Task 5 puts beside the
+app. Checks: `test_package_macos.py` (24 tests, also in CI's tests job);
+the bundle from `build/mac/release` (7.6 MB) with no problem; on copies, a
+file added under `Resources`, a file made in `MacOS` and a default changed
+after signing each named, with the broken seal; the video tree refused
+(no `macos-build.json`, and with the release tree's record, for linking
+another SDL2). Its first run, announced, hidden, with its own `HOME` and
+the ROM: status 0, at its frame limit, listed by `lsappinfo` only as
+`UIElement`, its data in that `HOME`, no domain, preferences file or saved
+state added to the real home's, and the bundle verifying afterwards.
+
+**MAC-004 Task 5 (2026-12-07): the disk image.** After the bundle,
+`package_macos.py` stages it (`ditto`), a link `Applications` to
+`/Applications` and `START-HERE.txt`, and writes
+`Iron-Sights-macos-arm64.dmg` with `hdiutil create -volname "Iron Sights"
+-srcfolder ... -fs HFS+ -format UDZO -imagekey zlib-level=9`, within 600 s,
+saying first that `hdiutil` mounts a volume of that name, unlisted, for a
+few seconds. Never `makehybrid` (a test reads both tools' code for it).
+Beside the image it writes `SHA256SUMS-macos-arm64.txt`,
+`macos-arm64-build-info.json` and `macos-arm64-build-inputs.json` (the
+bundle's record with `signature: adhoc` and the image's format); no
+`package.txt`, macOS having no updater. It then runs `image_problems`:
+`hdiutil verify`, the image attached `-nobrowse -readonly` under the
+output's `image check` folder, its three entries and the link's target,
+the note's bytes, `bundle_problems` of the app on the image, and a detach
+in every case (forced the second time, naming the mount point if it
+stays). Checks: `test_package_macos.py` (30 tests: the `hdiutil create`
+arguments, no `makehybrid` or `convert`, the sums text, the entries read
+from a folder, an extra entry, a missing one and a wrong link named); the
+image from `build/mac/release`, 3.2 MB in about 9 s for bundle and image,
+`image_problems` empty and `hdiutil info` naming nothing attached
+afterwards; and the same while that image was attached, read-only, under
+a scratch folder: the new image was written and checked. On macOS 27.2
+`hdiutil create`, `attach` and `detach` each print a deprecation notice
+naming `diskutil image`; they still work.
+
+**MAC-004 Task 6 (2026-12-07): the package check.** `package_macos.py
+check IMAGE --rom ROM --work FOLDER` (`--no-rom` for CI) checks the
+package as a player gets it, in order: `image_problems`; the image
+attached read-only and unlisted under the work folder; from it
+`macos_platform.py check --bundle APP --in-place` (cases (a) and (d), the
+bundle where it is) and, with the ROM, the 20 missions with pictures run
+from the bundle where it is (`audit_buffers.py --mission-smoke ... --video
+--in-place`, each mission's temporary folder, `HOME` and icon cache under
+`<work>/home of a player/` through `TMPDIR`); the bundle copied out with
+`ditto`; the image detached; `macos_platform.py check --bundle` on that
+copy; and the real home's traces of the identifier (its defaults domain,
+preferences file and saved state) before and after, a new one failing. It
+refuses to start when the runners' variables lack one that hides a run, and
+ends `package_macos: OK (N checks)` or a FAIL line for each failure. For it,
+`macos_platform.py check` takes `--bundle APP` in place of an executable:
+each case runs a copy of the bundle made in its folder (`place_bundle` in
+`macos_platform_cases.py`, used by every case in place of the stand-in),
+case (c), the bare executable, is left out, and with `--in-place` only
+cases (a) and (d) run; after a case's runs the bundle must hold the paths
+it started with and pass `codesign --verify --deep --strict`.
+`audit_buffers.py --mission-smoke --in-place` runs the executable where it
+is, unlinked, and gives a bundled game the windowed `midas.ini` in the
+player's folder under the mission's `HOME`, where it reads its settings.
+Checks: `test_package_macos.py` (36 tests), `test_macos_platform.py` (with
+nine new tests: the cases a bundle runs, path changes, where a case's game
+is, a stand-in made without a bundle, the options refused), `test_audit_buffers.py` (two new), the cases'
+own tests; the check of the image from `build/mac/release` with the ROM,
+about 6 minutes: the image, `OK (2 checks)` on the image, 20 `PASS` from it,
+`OK (13 checks)` on copies, every copy unchanged and verifying, nothing
+added to the real home, `package_macos: OK (6 checks)`; with `--no-rom`, 10
+s, `OK (2 checks)` and `OK (6 checks)`, `package_macos: OK (5 checks)`;
+nothing left attached; and the stand-in path unchanged, `macos_platform:
+OK (14 checks)` on `build/mac/video` with the ROM and `OK (7 checks)`
+without.
+
+**MAC-004 Task 7 (2026-12-07): CI.** After its existing steps,
+`macos-arm64-tests` restores a cache of `build/mac/deps/downloads` keyed by
+`macos_build.py`'s hash, sets `MIDAS_BUILD_TIME_UTC` and
+`MIDAS_RELEASE_TAG` as the other release jobs do, builds the release tree
+with `macos_build.py`, requires a clean checkout and a `build-info.json`
+that says `ci`, not `dirty`, and `aarch64`, saves the cache, packages the
+game, runs `package_macos.py check ... --no-rom`, and uploads the image,
+its sums and its two JSON files as the artifact
+`macos-arm64-package-unsigned`, kept 7 days (decision 6). `publish` is
+unchanged: it neither waits for the job nor attaches the image. The tests
+job runs `test_macos_build.py` and `test_package_macos.py`. Measured on
+GitHub's `macos-26` runner, run 47895673641 for 24bd006: the job passed in
+8 min 16 s (5 min 13 s before, at 178b004; the release tree takes 2 min
+4 s with SDL2 downloaded, packaging 21 s, the check 11 s), so its
+45-minute limit stays. Every no-ROM case ran there, none left to the
+Mac: `package_macos: OK (5 checks)`, with the platform cases on the image
+`OK (2 checks)` and on a copy `OK (6 checks)`. The artifact
+`macos-arm64-package-unsigned` is 3,163,139 bytes. The runs for this
+day's earlier commits had the job cancelled by the next push before it
+ended.
+
+**MAC-004 Task 8 (2026-12-07): the whole check, the guide and the rules.**
+At `main` 24bd006, with the macOS trees `video`, `headless`, `release` and
+`cmp-video` and the package deleted first and rebuilt (SDL2's built copy in
+`build/mac/deps` kept, its hash checked), in 32 minutes, hidden: the video
+tree `OK: 702 weak references, 0 strong`, its gate `428 files compiled, 0
+failed`, `OK: 33 narrowings in 19 files, all allowed`; the 20 missions
+`PASS`; the headless tree `OK: 705 weak references`, `OK: ran 600
+frames`, `macos_harnesses: 54 passed, 2 skipped by name, 0 failed`; the
+release tree `macos_platform: OK (14 checks)`; the package built and
+`package_macos: OK (6 checks)` with the ROM (platform cases on the image
+2, on a copy 13) and `OK (5 checks)` without; the comparison with aarch64
+Linux (its tree built incrementally) `38 of 38 cases ran` and agree with
+themselves on both, `38 identical` for `sim` and `gfx`, `24 identical` for
+`snd`, none as recorded; the Linux gates `392` and `435 files compiled, 0
+failed`, narrowing and unprototyped checks OK; `lp64_casts.py check` and
+`lp64_overlays.py check --no-defects` OK; and `compare_win32.py` identical
+in loaded code and data across 5e0d0f2 to ac4c048 (Task 1), ac4c048 to
+4290197 (Task 3) and 4290197 to 24bd006, so for every commit of the plan.
+[The macOS guide](../scripts/port/macos.md) gains "The package" (the
+three commands, what each prints, the bundle's 15 files and the image's
+three entries, what a tool's run of the real bundle must never do), the
+stand-in bundle's paragraph no longer waits for the packager, and "What
+it lacks so far" names the distribution signature instead of the bundle.
+[The 64-bit rules](../scripts/port/native_64bit_rules.md) ("macOS trees
+and checks") gain the package's rules: release trees in
+`build/mac/release` with `build/mac/deps`; every packaged file on the
+packager's list and checked against it; images by `hdiutil create
+-srcfolder`, never `makehybrid`; nothing edits a signed bundle; a run of
+the real identifier hidden, with its own `HOME`, leaving no defaults
+domain. The macOS plan's "Package" notes how MAC-004 decided what MAC-003
+left. **MAC-004 is done (2026-12-07):** the owner ran the list (the plan's
+Task 8, Step 3) with the image made at 4171955 (build 873) and CI's
+downloaded artifact of 24bd006, and reported every item passed; the
+image and `build/mac/dist` were then deleted. Item 8, Task 3's box, was seen
+by the owner the same day from the stand-in bundle with a home too long
+to use: the log named both causes, the one box appeared with one Quit
+button, and the game exited with status 4.
+
+**MAC-005 planned (2026-12-07).**
+[Its plan](../scripts/port/macos_mac_005.md), for crash reporting, was
+written at `main` 8fda5f5; nothing is built and no source changed. The
+owner accepted its five recommendations the same day ("Accept all
+five"): the `native` backend; one adapter for Linux and macOS; symbols
+uploaded from CI on every push to `main`; macro-only path maps in the
+release tree, so that the dSYM keeps absolute source paths; and the
+crash cases on every CI run. It has six
+tasks and no strict-tier file: the pinned SDK built by `macos_build.py`;
+one adapter for Linux and macOS (`reporting_linux.c` renamed
+`reporting_posix.c`, `MIDAS_LINUX_CRASH` renamed `MIDAS_POSIX_CRASH`);
+the SDK and its helper in the bundle; debug files and source context;
+`test_sentry_macos.py`'s nine crash cases; and the guide with a list for
+the owner. Measured for it on the owner's Mac, with the owner's leave to
+fetch sentry-native's source at the pinned commit and sentry-cli
+3.8.2's `sentry-cli-Darwin-universal` (SHA-256 `2d1b118f...b77db`, equal
+to GitHub's digest for the asset), in `build/mac/sentry` and a scratch
+folder, both since deleted, with a loopback receiver and nothing sent to
+Sentry: the SDK at `740313523edd` configures with
+`SENTRY_BACKEND=native` for macOS and builds its 130 steps with no
+warning at `minos 26.0`, `libsentry.dylib` and `sentry-crash` linking
+only CoreFoundation, Security and libSystem and opening the system's
+`libcurl.4.dylib` at run time; a scratch program with
+`reporting_linux.c`'s options, loading the SDK with `dlopen`, exited 139
+after writing to address 1, and one 80,335-byte envelope reached the
+receiver 0.13 s after the start: `fatal`, signal 11, the callback's
+`extra`, no attachment, 395 images, the program's image named by its
+`LC_UUID` as it is (`b97a5cd0-...-5ac4e457c7ea`, the dSYM's too) and the
+crash frame inside it, but the leaf function's caller missing (the
+helper follows frame records); no `sentry-crash` was left after a
+healthy run or a crash; signed ad hoc with `-o runtime`, `dlopen`
+refused the SDK for "different Team IDs", and with library validation
+switched off by entitlement the crash was reported with no other
+entitlement. `sentry-cli debug-files check` passes the game's dSYM DWARF
+file (UUID `62F1B48C-...-25989EB3D335`, the release game's) and refuses
+the `.dSYM` folder; `bundle-sources` on it bundles 314 Xcode headers and
+none of the game's files, because MAC-004's `-ffile-prefix-map` leaves
+compile units relative (`DW_AT_comp_dir` `build/mac/release`), while a
+scratch file built with only `-fmacro-prefix-map` is bundled and its
+stripped program names no path of its folder. The macOS plan's
+milestone line, decisions and status table record the plan and its
+acceptance.
+
+**MAC-005 Task 1 (2026-12-07): the pinned SDK, built for macOS.**
+`macos_build.py` checks out sentry-native at the commit
+`sentry_config.json` pins, with `sentry_tools.checkout_source` (into
+`build/mac/deps/sentry`), and builds it for arm64 at the deployment
+target with the native backend, shared, curl opened at run time and
+only macro paths mapped (`sentry_configure_args`). It copies
+`libsentry.dylib` and `sentry-crash` beside the release game, gives the
+library the install name `@executable_path/../Frameworks/libsentry.dylib`
+and signs it ad hoc again (`install_name_tool` invalidates the linker's
+signature), refuses any other install name, and adds `include/sentry.h`,
+`Sentry-LICENSE.txt` and the two files' dSYMs under `symbols/`;
+`macos-build.json` gains `sentry_version`, `sentry_commit`,
+`sentry_backend` and the two files' SHA-256 values. The game is
+configured with `MIDAS_SENTRY_INCLUDE_DIR`, which `sentry.cmake` does
+not read on macOS until Task 2. CI's `macos-arm64-tests` caches the
+SDK's checkout with SDL2's archive under one key that also hashes
+`sentry_config.json`. Checked on the owner's Mac: seven new tests in
+`test_macos_build.py` failed first and then passed with the others (18);
+the release tree built in 6.8 s of wall time with the game already
+built (the SDK's 114 steps with no compiler warning; the one linker
+warning, the game's `__DATA,__common` alignment, is MAC-001's); `otool`
+shows both files arm64 at `minos 26.0`, with no `LC_RPATH`, linking only
+CoreFoundation, Security and libSystem, the library's own name the
+bundle's; `codesign -v` passes on the library; each dSYM's UUID is its
+file's (`1A85A1E1-...-FBEB564935FF` for the library, `FC75F237-...-
+BA90F23AE9D7` for the helper); the SDK's dSYMs keep absolute source
+paths. `strings -a` finds no path under the builder's home in either
+file or in the game, but `nm -ap` finds 52, 58 and 421 debug-map
+(`OSO`) entries naming the build trees, which `strip -S` removes: the
+packager strips the game already, and Task 3 strips the SDK's files and
+checks with `nm`. `test_sentry_tools.py` and `test_package_macos.py`
+pass; `actionlint` reports the workflow's four existing shellcheck
+findings and none from this change.
+
+**MAC-005 Task 2 (2026-12-07): one adapter for Linux and macOS.**
+`port/crash/reporting_linux.c` is now `port/crash/reporting_posix.c`
+(`git mv`), and the macro `MIDAS_LINUX_CRASH` is `MIDAS_POSIX_CRASH` in
+`port_crash.h`, `main.c`, `port_options.c`, `port_watchpages.c`,
+`front.c` and `sentry.cmake`. The adapter's platform differences are
+four functions under "Where the game is": `executablePath`
+(`readlink("/proc/self/exe")` on Linux, `portMacExecutablePath` on
+macOS), `sdkPath` (`lib/libsentry.so` beside the game on Linux,
+`portMacSentryLibrary` on macOS), `handlerPath` (`sentry-crash` beside
+the game on both) and `defaultEnvironment` (`macos-release` or
+`macos-local` in place of the `linux-` names). The plan said the rename
+and the macro would be the only edits other builds compile; that was
+wrong for Linux. Linux compiles the four functions, whose Linux
+branches do what the inline code did, except that a path too long for
+its buffer now leaves reporting off where it was cut short before.
+`portMacSentryLibrary` (`port_macos_data.c`, pure, beside
+`portMacBundleResources`) writes `<x>.app/Contents/Frameworks/
+libsentry.dylib` for a game in a bundle's `Contents/MacOS` and
+`<dir>/libsentry.dylib` otherwise, and returns 0 when there is no folder
+or the result does not fit; `test_macos_host.c` has four tests for it
+(bundle, tree, one byte too small, no folder), which failed first and
+then passed. `sentry.cmake` has an `APPLE` branch outside `EMSCRIPTEN`
+with the same adapter and macro and none of Linux's GNU linker options
+(`--build-id` is now Linux-only); `test_pointer_bits.sh` names the new
+file. Checked:
+`compare_win32.py commits HEAD WORKTREE` said `identical in loaded code
+and data`. In the aarch64 Linux container the gate compiled 392 and 435
+files with 0 failed, `narrowing --check` and `unprototyped --check` were
+`OK`, the adapter compiled against the SDK's header with
+`MIDAS_SENTRY_ENABLED`, and the 64-bit boot ran 600 frames. On the Mac
+the headless, video and release trees built with no new warning (the
+two each are the existing `-Wnull-character` in
+`port_mission_record_card.c` and MAC-001's `__DATA,__common` alignment)
+and their link checks said `OK: 705 weak references, 0 strong` (headless)
+and `702` (video, release). The video and headless gates compiled 429
+and 395 files with 0 failed, `narrowing --check` was `OK` (33 allowed),
+the headless boot ran 600 frames, the video mission smoke passed all 20
+missions, `macos_harnesses.sh` passed 54 with 2 skipped by name, and
+`macos_platform.py check` passed its 14 cases. Run hidden with a
+loopback `GE_SENTRY_DSN`, the release game logged `ge: crash reporting
+preference=ON active=1`. The game's first crash on macOS, with
+`--test-crash-reporting` against the probe's receiver, sent one envelope
+in 0.2 s. Its event had `extra` `{stage: -1, menu: -1, frame: 0}`, the
+tags `architecture: aarch64` and `build_dirty`, and a synthetic
+`SIGSEGV` from the `signalhandler` mechanism. It named the game's image
+`macho` by its `LC_UUID` as the debug ID (`29bec379-aa92-3210-8414-
+a5c99b5b5897`, the dSYM's UUID by `dwarfdump --uuid`) with two frames
+inside it, among 546 images. The game's own `ge: fatal signal 11`
+backtrace followed in its standard error (`portCrashHandler`, the SDK's
+`crash_signal_handler`, `_sigtramp`, `portCrashTestMode`, `main`), as on
+Linux, and the game exited with status 139. `settings_placement.py` and
+`settings_reset.py` pass: the Crash Reporting row is in both macOS menus,
+and `crash_reporting` stays in `sResetNever`.
+
+**MAC-005 Task 3 (2026-12-07): the bundle carries the reporter.**
+`package_macos_checks.bundle_sources()` adds `MacOS/sentry-crash`,
+`Frameworks/libsentry.dylib`, `Resources/Sentry-LICENSE.txt` and
+`Resources/sentry-build.json`. The last holds the SDK's version, commit,
+backend, `aarch64` and the SHA-256 of the two files as signed in the
+bundle (`sentry_build_info`, checked by `reporter_record_problems`). The
+packager refuses a tree whose two files are not the ones
+`macos-build.json` records, or whose `minos` is not the target. It
+strips the game and both SDK files with `strip -S`, points the game and
+SDL2 at the bundled SDL2, signs the inner code (`SIGNED_INNER`: SDL2,
+the SDK, the helper) one file at a time, writes `sentry-build.json`, and
+signs the bundle last. The Mach-O checks cover the four files: the SDK
+and helper may link nothing from the bundle, the SDK's install name must
+be the bundle's, and `debug_map_problems` fails on any `OSO` entry `nm
+-ap` finds (`strings -a` misses those, as Task 1 found). `bundle_problems`
+verifies each inner file's signature with `codesign --verify --strict`
+as well as the bundle's. The platform check's Dock watch
+(`own_processes`) counts the helper beside the game with the game and its
+icon worker. Checked: the eight new tests in `test_package_macos.py`
+(`Reporter`, `ReporterRecord`) and one in `test_macos_platform_cases.py`
+failed first and then passed with the rest. The release tree packaged
+here had been rebuilt with Task 4's macro-only map, then uncommitted.
+Its image is 3,537,991 bytes (3.2 MB before). In the bundle, `nm -ap`
+finds no `OSO` entry and `strings -a` no path under the builder's home
+in the game, the SDK or the helper, and `codesign --verify --strict
+--deep` passes. `package_macos.py check ... --rom` said `package_macos:
+OK (6 checks)` in 4 min 29 s: the 20 missions and both platform passes
+(2 checks on the image, 13 on a copy) as before. Its 37 game runs all
+logged `active=0`, because the `GE_NOINPUT` that every hidden run sets
+(`lp64_play_run.host_video_variables`) leaves reporting off. So the
+local release tree's compiled-in public DSN reached nothing, and the
+helper never ran there. Run by hand against a loopback receiver, the
+bundled game reported: one event and exit status 139, the image named
+`29bec379-...-a5c99b5b5897` as in the tree (`strip -S` keeps
+`LC_UUID`), and two frames inside it. *Corrected in Task 5:* this
+paragraph said that no helper ran during play and that the native
+backend starts `sentry-crash` only at a crash. Both were wrong. The SDK
+starts it when reporting starts (`crash daemon started with PID ...`),
+and it runs as long as the game. `ps` shows it with the bare name and
+the game's pid as its first argument (`sentry-crash 70110 ...`), or as
+`(sentry-crash)` before its arguments can be read, never with its path.
+The watch here, and the `own_processes` match added for the Dock watch,
+looked for the path, so they could not see it. Task 5 matches it by the
+game's pid.
+
+**MAC-005 Task 4 (2026-12-07): debug files and source context.** The
+game's release tree is configured with `-fmacro-prefix-map=<root>/=`
+(`macos_build.macro_map`) in place of `-ffile-prefix-map`, so `__FILE__`
+stays relative while the dSYM keeps the absolute paths `sentry-cli`
+reads; SDL2 keeps its file map. `sentry_config.json` pins
+`sentry-cli-Darwin-universal` (3.8.2), and `sentry_tools.cli_asset`
+chooses the asset by `sys.platform`, where `os.name` had handed a Mac the
+Linux binary. `sentry_tools.py sources --debug-file F --work W --min N`
+runs `debug-files bundle-sources` offline and fails unless the bundle
+holds N of the tree's files under `src/` or `port/` (`source_count`).
+`macos-arm64-tests` runs it on every run after the release tree is
+built. On a push to `main` it then runs `upload` with the game's DWARF
+file and the `symbols` folder (three dSYMs), with `SENTRY_AUTH_TOKEN`
+from secrets. `upload` itself is unchanged. Checked: three new tests in
+`test_sentry_tools.py` and one in `test_macos_build.py` failed first and
+then passed with the rest. The release tree rebuilt with the new map,
+and the first run downloaded the pinned macOS `sentry-cli` (28,680,352
+bytes). `sources --min 300` found 701 of the tree's files in the game's
+bundle, where MAC-004's relative paths gave none. `debug-files check`
+calls all three dSYMs usable, each with its file's `LC_UUID` as the
+debug ID (`29bec379-...` the game's, `1a85a1e1-...` the SDK's,
+`fc75f237-...` the helper's). The package check of Task 3 ran on this
+tree, and its strings check still found no path of the tree in the
+bundle. `actionlint` reports only the workflow's four existing
+shellcheck findings. No upload ran from the Mac: the first will be CI's,
+on this commit's push.
+
+**MAC-005 Task 5 (2026-12-07): the crash cases.** `scripts/port/
+test_sentry_macos.py --image DMG --build TREE --output DIR` attaches the
+image read-only and unlisted under DIR and starts the loopback
+`Receiver` of `test_sentry_windows.py`. It runs nine cases: Linux's
+`enabled`, `healthy`, `optout`, `toggle-off`, `override-off`,
+`missing-sdk` (a copy without `Frameworks/libsentry.dylib`),
+`symlink-cache` and `offline-retry`, plus `image`, which runs the app
+from the attached image; the others run `ditto` copies in a folder with
+a space. Each case has its own `HOME` and icon cache, and the
+hidden-window variables without `GE_NOINPUT`, which would leave
+reporting off. `GE_SENTRY_DSN` is the receiver's, and `dsn_problems`
+refuses, before anything is made and before every game run, a DSN that
+is missing or not the loopback one. A case must have the expected
+uploads and exit status, and the adapter's `active=` line where the case
+depends on it. The `symlink-cache` case's adapter refuses the linked
+database before it logs that line, as on Linux. After each case, any
+crash database must be the one under `<HOME>/Library/Application
+Support/Iron Sights/Data/CrashReports`, and the bundle's file list and
+`codesign --verify --strict --deep` verdict must be as before. No
+helper the run started may be left after a 2 s grace, and none may be
+listed as a Dock app while the game runs. The check matches the helper
+as the game's child, or by the game's pid as its first argument
+(`macos_platform_cases.helper_processes`, which the platform check's
+`own_processes` now uses as well). The `enabled` event must have
+`level: fatal`, an `iron-sights@` release, `extra` `{stage: -1, menu:
+-1, frame: 0}`, `architecture: aarch64` and no attachment, and must name
+the game's image by the tree dSYM's UUID (`dwarfdump --uuid`), with a
+frame inside it. So must each later event. The real home's traces of
+the identifier must be unchanged (`package_macos_checks.home_traces`).
+DIR keeps `captured-event.json`, `results.json` and a zip of the logs.
+The copies and the mount are removed. `test_test_sentry_macos.py` (18
+tests, on any host) covers the UUID reading, the envelope's event, the
+image and frame test, the case table, the environment, the DSN refusal
+and the helper match. It failed first and then passed, also under
+Python 3.12 in the aarch64 Linux container. Checked on the Mac:
+`test_sentry_macos: OK (9 cases)` in 6.7 s of wall time. `enabled`,
+`offline-retry` and `image` uploaded once each, and `healthy`,
+`missing-sdk` and `symlink-cache` exited 0. The others exited 139.
+The event was 112,132 bytes, with 546 images, and the game's debug ID
+was `29bec379-aa92-3210-8414-a5c99b5b5897`. The helper was seen in the
+three uploading cases, never listed by `lsappinfo`, and none was left.
+The first runs failed for two reasons, both fixed. `symlink-cache`
+expected an `active=0` line that the adapter never logs, and the
+`image` case's folder had the mount point's name. A scratch copy that
+expected the UUID with its last byte changed failed: `AssertionError:
+("the game's debug ID is not the dSYM's UUID", '29bec379-...-
+a5c99b5b5897', '29bec379-...-a5c99b5b5800')`. A scratch copy that did
+not set `GE_SENTRY_DSN` refused to start, making no folder: `refusing to
+start: GE_SENTRY_DSN is not set; the game would report to the DSN it
+was built with`. The `tests` job runs `test_test_sentry_macos.py`, and
+`macos-arm64-tests` runs the cases after the package check, with a
+10-minute limit; `actionlint` reports only the four existing findings.
+
+**MAC-005 as built (2026-12-07).** Tasks 1 to 5 are above, one paragraph
+each. They were pushed to `main` as e728a48 (the SDK), 8d31a70 (one
+adapter), 870335d (the bundle), 17d69b1 (debug files and source
+context) and a2c37a4 (the crash cases). Task 6 adds the guides:
+[the crash reporting guide](../scripts/port/crash_reporting.md#macos-builds)
+gives macOS its queue, environments and payload, and
+[the macOS guide](../scripts/port/macos.md#crash-reporting) adds how to
+build, check source context and run the crash cases. It also corrects
+the plan's four statements that other builds' compiled code would not
+change: Linux's did, as Task 2 found. *The whole check at a2c37a4, on
+the owner's Mac.* SDL2's and the SDK's build folders were removed and
+rebuilt (283 and 114 steps). The video, headless and release trees were
+cleaned with their `clean` targets and rebuilt (431, 397 and 431 steps).
+The release tree's first `clean` failed, because SDL2's prefix had
+already been removed, so its build checks were rerun after a second
+`clean` that worked. The trees built with the two existing warnings,
+`-Wnull-character` and the `__common` alignment. Their link checks said
+`702`, `705` and `702` weak references with 0 strong. The video and
+headless gates compiled 429 and 395 files with 0 failed, `narrowing
+--check` was `OK` (33 allowed), the headless boot ran 600 frames, the
+video mission smoke passed all 20 missions, `macos_harnesses.sh` passed
+54 with 2 skipped by name, and `macos_platform.py check` passed its 14
+cases. From the clean release tree, `sources --min 300` found 701
+files, and the image was 3,537,971 bytes. `package_macos.py check ...
+--rom` said `OK (6 checks)` in 4 min 30 s, and `test_sentry_macos.py`
+said `OK (9 cases)`. Its event was 112,129 bytes with 546 images, the
+game's debug ID was `6bc997f7-b4e0-34ac-901d-038765d705b4` (the
+rebuilt game's `LC_UUID`), and the helper was seen in `enabled`,
+`offline-retry` and `image`. `compare_win32.py commits dbedf0f HEAD`
+said `identical in loaded code and data`; dbedf0f is the last commit
+before MAC-005's first change to code, and b7d7fd5 before it changed
+only documents. In the aarch64 Linux container the gate compiled 392
+and 435 files with 0 failed, `narrowing --check` and `unprototyped
+--check` were `OK`, the adapter compiled against the SDK's header, and
+the boot ran 600 frames. *CI.* On 17d69b1 (run 47923267820) every job
+passed, both Linux crash tests among them. `macos-arm64-tests` built
+SDL2 and the SDK on the runner, `sources` found 701 files, and the
+upload step's first run sent six files to the project, each `OK`: a
+dSYM and a source bundle each for the game (`a5d9372b-...`), the SDK
+(`dfc10cff-...`) and the helper (`283aad17-...`). The cached SDK
+checkout meant the runner fetched only the pinned commit. 8d31a70's run
+was cancelled when 17d69b1's started, so 17d69b1's run is the first CI
+check of Task 2. b7d7fd5's earlier `publish` failure was an HTTP 403
+from GitHub's releases API, before any MAC-005 code; later runs
+published. On a2c37a4 (run 47924504547) every job passed. The `tests`
+job ran `test_test_sentry_macos.py` on Ubuntu, and `macos-arm64-tests`
+ran the crash cases on the runner: `OK (9 cases)`, an event of 111,902
+bytes with 538 images. There the watch caught the helper in none of
+the cases, which live 0.05 s to 2.5 s; a helper left after a case would
+still fail it. What is left is the owner's list (the plan's Task 6,
+Step 4).
+
+**MAC-005's owner's list (2026-12-07).** The owner downloaded
+`macos-arm64-package-unsigned` from run 47924504547 with `gh run
+download`. Its image matched `SHA256SUMS-macos-arm64.txt`, and its
+`build-info.json` named a2c37a4, CI build 882, clean, `aarch64`. The
+older images at `/Volumes/Iron Sights` and `/Volumes/Iron Sights 1`
+were detached first, so the command ran this image's game. Run from
+the attached image with no `GE_SENTRY_DSN`, `--test-crash-reporting`
+logged `ge: crash reporting preference=ON active=1` and `release=
+iron-sights@a2c37a4...` from the player's folder. The daemon started
+its curl transport, and the game printed its own `fatal signal 11`
+backtrace and exited with 139. The queue in `~/Library/Application
+Support/Iron Sights/Data/CrashReports` held no envelope afterwards, only
+the run folder, `last_crash` (22:17:20 UTC) and the consent and
+installation files, which is what the loopback runs leave after a sent
+event. The owner said "It passed, the event shows in Sentry", naming
+issue 7887720146 in the `iron-sights` project. That answered the list
+as a whole (the menu row, the event with its source context, and no
+event with the row off); this session did not see the event itself.
+MAC-005 is done.
+
+**MAC-006 planned (2026-12-07).** [Its plan](../scripts/port/macos_mac_006.md)
+was drafted from measurements at `main` 11d83e9 and waits for the
+owner's six decisions. The owner said the paid Apple Developer Program
+membership is active. The Mac's keychain holds only an `Apple
+Development` identity (Team ID `2QYZ88DN8A`), no Developer ID one. A
+scratch copy of the clean release tree's package of a2c37a4 was signed
+with that identity: SDL2, `libsentry.dylib` and `sentry-crash` one at a
+time, then the bundle, all with `--options runtime` and no entitlements.
+`codesign` verified it with the runtime flag and that Team ID. An image
+of it passed the nine crash cases, and the copy passed the thirteen
+platform cases and all 20 missions, hidden. So MAC-005's "different
+Team IDs" refusal came only from mixing an ad hoc SDK with a
+team-signed game, and the bundle needs no entitlement. `spctl` rejects
+the copy (`origin=Apple Development`) and the unsigned image, and
+`stapler validate` finds no ticket, as expected before Developer ID
+signing and notarization. `notarytool` 1.1.4 is present with Xcode
+27.2. Signing with a Developer ID, notarization and Gatekeeper on a
+quarantined download wait for the owner's certificate and notary key
+(the plan's "Needed from you").
+
+**MAC-006 accepted (2026-12-07).** The owner accepted decisions 2 to 6
+as recommended and asked for decision 1 to be widened: "can we widen our
+supported macOS versions to allow for decently older versions of mac,
+whatever is reasonable, say, perhaps up to 5 to 10 years old mac os /
+OSX versions?". The answer is macOS 11 Big Sur (2020), the oldest macOS
+an Apple Silicon Mac runs; older would need an Intel build, which the
+macOS plan leaves out. Measured that day in a scratch tree,
+`build/mac/target11`, since deleted: `macos_build.py`'s own argument
+lists at target 11.0, with `-Wunguarded-availability` and
+`-Wunguarded-availability-new` added, built SDL2 2.32.10, sentry-native
+0.17.4 and the release game with zero availability warnings (SDL2 its
+usual deprecation warnings, the SDK none, the game two unrelated ones),
+and `vtool -show-build` gave `minos 11.0` for the game, the SDK's two
+files and SDL2. The plan gained Task 0: `GE_MACOS_DEPLOYMENT_TARGET`
+becomes 11.0, an unguarded call newer than the target becomes a build
+error, and a `macos-arm64-oldest` job runs the package on GitHub's
+oldest Apple Silicon image (first written as `macos-14`; it is
+`macos-15`, since `macos-14` was retired on 2 November 2026, as Task 0
+found). macOS 11 to 14 are checked by the
+compiler and linker only, never run here, and the guide and release
+notes will say so. Nothing is built yet.
+
+**MAC-006 Task 0 (2026-12-07): macOS 11 as the oldest.**
+`GE_MACOS_DEPLOYMENT_TARGET` in `CMakeLists.txt` is 11.0. A tree that
+holds the value the line set before (`GE_MACOS_TARGET_APPLIED`, or 26.0
+in a tree configured under MAC-004) takes the new one when it next
+configures; an empty value is filled as before, and any other `-D`, or
+`MACOSX_DEPLOYMENT_TARGET`, still wins (tried in scratch trees: an empty
+one became 11.0, a `-D...=15.0` one stayed 15.0 across a reconfigure,
+the owner's four trees moved from 26.0 to 11.0). Every macOS compile has
+`-Werror=unguarded-availability`: the game through `add_compile_options`
+in the `if(APPLE)` block, SDL2 (C and Objective-C) and the SDK (C and
+C++) through `macos_build.AVAILABILITY`. `test_macos_build.py` expects
+11.0 and the flag (21 tests). CI gained `macos-arm64-oldest` on
+`macos-15`, GitHub's oldest Apple Silicon image (15.8.2; `macos-14`
+arm64 was retired on 2 November 2026), which downloads the run's
+unsigned package and a new one-day artifact, `macos-arm64-game-dsym`,
+and runs the package check without a ROM and the crash cases; it builds
+nothing. The packager and the package check needed no edit: both read
+`deployment_target()`. **Validation** at 2ec132f with these edits, every
+macOS tree rebuilt from clean (the release tree's `--target clean`
+failed regenerating `build.ninja` after its SDL2 was removed, as in
+MAC-005's whole check, and `macos_build.py` then rebuilt all 432
+steps): no availability error; SDL2's generated `SDL_config.h` identical
+to the 26.0 build's, so the error flag changed none of its feature
+checks; `minos 11.0` on the headless, video and release games, the SDK's
+two files, SDL2 and the four files in the bundle, and
+`LSMinimumSystemVersion` 11.0. The only new warning is the video tree's
+link against Homebrew's SDL2 (`building for macOS-11.0, but linking with
+dylib ... built for newer version 26.0`), a development tree's. The
+64-bit gate, the narrowing check, a 600-frame headless boot, the 20
+missions hidden, `macos_harnesses.sh` (54 passed, 2 skipped by name),
+the platform check (14), the package (3,552,992 bytes), its dSYM's
+sources, the package check (`OK (6 checks)`, the 20 missions from the
+image) and the nine crash cases all passed. `actionlint` reports only
+the four shellcheck notes it reported before. **CI on 6ee1dc4** (run
+47948728871) passed every job. `macos-arm64-tests` took 7 min 55 s on
+`macos-26`; `macos-arm64-oldest` ran on image `macos-15-arm64`
+20261130.0572, macOS 15.8.2 (24H232), Python 3.15.2, where the package
+check without a ROM said `OK (5 checks)` and the crash cases `OK (9
+cases)` (event 92,295 bytes, 444 images), the first run of the package
+on a macOS older than 26. The job waited about 10 minutes for a runner
+and then took 34 s.
+
+**MAC-006 Tasks 1 and 2 (2026-12-07): signing and notarization in the
+packager.** `package_macos.py --identity ID` (a keychain identity's SHA-1
+or part of its name, or `MACOS_SIGNING_IDENTITY`) signs the three inner
+files and then the bundle with `--options runtime --timestamp` and no
+entitlements, and the image with `--timestamp`; without it the packager
+signs ad hoc as before. `resolve_identity` reads `security find-identity
+-v -p codesigning` and takes only a Developer ID Application certificate,
+or an Apple Development one with `--development` (a local test). The
+package check (`signature_form`, `signature_problems`,
+`signature_kind_problems`) wants the bundle and its inner files all ad
+hoc, or all one team's with the hardened runtime and a secure timestamp,
+and the image of a team-signed bundle signed by that team; it allows
+the stapled ticket, `Contents/CodeResources`, only in a team-signed
+bundle. `macos-arm64-build-inputs.json` records `signature` (`adhoc`,
+`development` or `developer-id`), `team_id`, `certificate_sha1` and
+`notarized`, never the certificate's name. The new
+`scripts/port/notarize_macos.py` zips an app with `ditto`, submits the
+app or image with `notarytool submit --wait --timeout 30m --output-format
+json`, fetches `notarytool log` on any status but Accepted, staples,
+runs `stapler validate` and `spctl` (execute for the app, open with
+`context:primary-signature` for the image), and fails unless the verdict
+is `source=Notarized Developer ID`. Its credential is `--keychain-profile`
+or the three `MACOS_NOTARY_*` variables; it refuses neither, names only
+the missing variables, and hides every credential value in the lines it
+prints. `package_macos.py --notarize` (Developer ID only) notarizes and
+staples the app, makes the image from it, then signs, notarizes and
+staples the image before its sums are written (decision 2). Tests:
+`test_package_macos.py` 69 (25 new), `test_notarize_macos.py` 19, both
+in CI's tests job. **Validation** at 6ee1dc4 with these edits: the ad hoc
+package of the clean release tree is byte for byte the bundle and build
+inputs Task 0's check made. Packaged with the Apple Development
+identity (`--development`): every signature carries Team ID `2QYZ88DN8A`
+and a secure timestamp, the four pieces of code the runtime flag, the
+image none (an image takes none), no entitlements, the record
+`development`; `spctl` rejects the app (`origin=Apple Development`), as
+it should. That image passed the package check with the ROM (`OK (6
+checks)`, the 20 missions from the image) and the nine crash cases
+(event 112,153 bytes, 546 images), and `image_problems` passed again on
+it and on the ad hoc image after the stapled-ticket allowance was added.
+A copy with `sentry-crash` signed ad hoc is refused, `MacOS/sentry-crash:
+the signature is not by team 2QYZ88DN8A`. Not yet run: a Developer ID
+signature, a submission to Apple and stapling (Task 3, which needs the
+owner's certificate and notary key).
+
+**MAC-006's credentials (2026-12-07).** The owner asked how to make them
+and whether any of it could be automated. `scripts/port/macos_signing_setup.sh`
+is a seven-stage wizard (the `/wizard` skill's library, unedited, and
+its stages) that the owner runs: the Developer ID Application
+certificate through Xcode, or Apple's page as a fallback, waited for in
+the keychain; the App Store Connect key moved to
+`~/.appstoreconnect/private_keys` (mode 600, folder 700), its Key ID
+read from the file name; `notarytool store-credentials iron-sights`,
+checked with `notarytool history`; the certificate exported from
+Keychain Access with a generated password pasted from the clipboard,
+checked by importing it into a throwaway keychain that must show one
+identity, the Developer ID one; the five secrets through `gh secret set`
+on standard input; and the key's backup. No value is printed or written
+into the repository, and no session saw one. It passed `bash -n` and
+`shellcheck` (only the library's unused `RED`). The owner ran it on
+2026-12-07 and said it was done. Checked after, without reading any
+value: `security find-identity` lists `Developer ID Application: ...
+(2QYZ88DN8A)`, SHA-1 `653FB3DE6430FF38ACF8445B8B512BA7F7EFC0CF`, twice
+(the login keychain holds it once; the second listing is the same
+certificate from the data protection keychain Xcode also writes to);
+`notarytool history --keychain-profile iron-sights` answers "No
+submission history."; `gh secret list` shows the five names, set at
+01:11 UTC on 2026-12-08; the `.p12` is gone from the Desktop. A
+scratch file signed with that SHA-1 carried the Developer ID authority
+chain and a secure timestamp. `resolve_identity` had counted the two
+listings as two identities and would have refused it ("matches
+several"); it now takes one certificate listed twice as one identity
+(`test_package_macos.py`, 70 tests).
+
+**MAC-006 Task 3 (2026-12-07): the first notarized package, on the
+Mac.** The release tree rebuilt at 8ec6dea (build 892, `dirty: false`)
+was packaged with `--identity 653FB3DE...` (the Developer ID) `--notarize
+--keychain-profile iron-sights`, in 56 s in all. Apple accepted both
+submissions: the app's archive, `7171ef22-710f-4d2f-ac05-4ce3ee5ecf8d`,
+created 01:13:35 UTC on 2026-12-08, and the image,
+`3809d4df-ab60-468a-a72a-edb853cb0f38`, created 01:14:03, each about 20
+to 25 s from upload to `Accepted`, with no issue in either. `stapler
+validate` passed on both; `spctl` says `accepted`, `source=Notarized
+Developer ID`, `origin=Developer ID Application: ... (2QYZ88DN8A)` for
+the app (execute) and the image (open, primary signature). The stapled
+app holds the ticket in `Contents/CodeResources`, which the package
+check allowed. The image is 3,593,659 bytes, and its record says
+`developer-id`, Team `2QYZ88DN8A`, `notarized: true`. The notarized
+image passed the package check with the ROM (`OK (6 checks)`, the 20
+missions from the image) and the nine crash cases (event 112,190 bytes,
+546 images). A copy of the image given a Safari quarantine attribute
+(`0083;...;Safari;...`) was `accepted` as notarized; the app copied out
+of it with `ditto`, given the same attribute, was `accepted` as
+notarized, its ticket validated and `codesign --verify --deep --strict`
+passed. No entitlement and no game change was needed. A double-click by
+a person on a browser download is the owner's list (Task 7).
+
+**MAC-006 Task 4 (2026-12-07): CI signs and notarizes on `main`.** On a
+push to `main`, after the ad hoc package and its checks, the
+`macos-arm64-tests` job runs `scripts/port/macos_ci_keychain.sh import`
+with `MACOS_DEVELOPER_ID_P12`, its password and `MACOS_NOTARY_KEY` from
+step env: it decodes the `.p12` under `$RUNNER_TEMP`, makes a keychain
+there with a random password (no lock for six hours), imports the
+certificate for `/usr/bin/codesign` alone, sets its partition list so
+codesign needs no dialog, puts it first in the user's search list,
+refuses anything but one Developer ID Application identity, writes the
+key to a `.p8` of mode 600, deletes the decoded `.p12`, and appends
+`MACOS_SIGNING_IDENTITY` (the SHA-1) and `MACOS_NOTARY_KEY_PATH` to
+`$GITHUB_ENV`. `package_macos.py --notarize` then packages into
+`build/mac/player` with `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER_ID`
+(step limit 70 minutes, decision 3's two 30-minute submissions), the
+package check without a ROM and the crash cases run on the notarized
+image, `macos_ci_keychain.sh cleanup` (an `always()` step) restores the
+search list and removes the keychain and key, and the image, its sums,
+build info and inputs are kept 30 days as `macos-arm64-player-package`
+for `publish` (Task 5). The job's limit went from 45 to 120 minutes.
+Pull requests and forks run none of these steps. `test_macos_ci_keychain.py`
+(14 tests, in CI's tests job) runs the script against a stand-in
+`security`: the refusals (a missing variable, named; a development or a
+second identity; a wrong password; a second import), what reaches
+`$GITHUB_ENV`, the key's mode, the `.p12` removed, no secret printed,
+the search list, codesign alone, and cleanup restoring the list and
+running twice. `actionlint` reports only its four earlier notes.
+**CI on c0d9a5e** (run 47962588349) passed every job. On the `macos-26`
+runner the import took 1 s (`imported the Developer ID identity
+653FB3DE...`); packaging with `--notarize` took 64 s, Apple accepting the
+app's archive (`9d930ead-7eac-4571-8306-fa0cab238198`, created 01:38:12
+UTC on 2026-12-08) and the image (`7896c230-4b56-4690-9c1b-7d4c590db7f7`,
+01:38:44), so `stapler validate` and `spctl` (`source=Notarized Developer
+ID`) passed on the runner too; the signed package's check without a ROM
+said `OK (5 checks)` in 11 s and its crash cases `OK (9 cases)` in 44 s;
+cleanup ran; `macos-arm64-player-package` is 3,520,055 bytes. The job
+took 11 min 8 s, and `macos-arm64-oldest` still passed. The job's log
+holds no key text. Not yet seen: a pull request's run with these steps
+skipped (none was opened; the `if:` on each step is the same test the
+symbol upload already uses).
+
+**MAC-006 Task 5 (2026-12-07): the release carries macOS.** The
+`publish` job of `.github/workflows/windows-release.yml` now needs
+`macos-arm64-tests` (decision 4: a release waits for the Mac package, as
+it waits for Windows and Linux), downloads `macos-arm64-player-package`
+into `dist/`, checks `sha256sum -c SHA256SUMS-macos-arm64.txt`, asserts
+that `macos-arm64-build-info.json` names the release's commit with `ci`
+true, `dirty` false and `aarch64`, attests `Iron-Sights-macos-arm64.dmg`
+with the other packages, and releases the image, its sums, build info and
+inputs (25 files where there were 21). The notes gain a macOS paragraph
+(open the image, drag to Applications; macOS 11 or later on Apple
+Silicon, no Intel; signed and notarized; the ROM in
+`~/Library/Application Support/Iron Sights/Data`; run on macOS 15 and 27,
+11 to 14 untested; no self-update, no suspend points), say that crash
+reporting is on by default on macOS too, and keep the updater sentence
+to Windows and Linux. `README.md` gains a **macOS (Apple Silicon)** line
+after Linux. The image's `scripts/port/macos/START-HERE.txt` now says
+macOS 11 or newer, signed and notarized (an ad hoc copy still needs Open
+Anyway once), and crash reports on, with Gameplay > Iron Sights > System
+> Crash Reporting to turn them off; updates and suspend points are still
+absent. `crash_reporting.md`'s macOS section says the build is released.
+`test_distribution.py` gains `test_publish_job_releases_macos` (the
+needs, the download, the sums and build-info checks, the attestation and
+the four release files), and the Linux publish test counts 25 files.
+`WHATS_NEW.md`: "Added a macOS download for Apple Silicon Macs".
+`crash_reporting.md`'s heading is now "macOS builds", so the links to its
+old anchor, here and in the macOS guide, were changed with Task 6.
+Before the push `test_distribution.py` passed but for its Mac-only `-m32`
+error, which predates this change, `test_package_macos.py` and
+`test_macos_build.py` passed, and `actionlint` reported only its four
+earlier notes. **CI on 6df976a** (run 47965875352) passed all 14 jobs.
+Its `publish` log has `Iron-Sights-macos-arm64.dmg: OK` and `Attestation
+created for 10 subjects`. Release `build-596.1-6df976a9405b` ("Native
+build 596.1 (6df976a94)", immutable, latest) holds 25 assets: the 21 of
+`build-595.1-b2cb75369d87`, by name, plus `Iron-Sights-macos-arm64.dmg`
+(3,565,822 bytes, sha256 `38d745e0...`), `SHA256SUMS-macos-arm64.txt`,
+`macos-arm64-build-info.json` and `macos-arm64-build-inputs.json`. GitHub's
+attestation API (no download) returns two attestations for the image's
+digest: the SLSA provenance, whose 10 subjects include the image, from
+`.github/workflows/windows-release.yml` at `refs/heads/main` in run
+47965875352, and the release's own attestation, which lists it. The
+notes carry the What's New line, the macOS paragraph and the crash
+reporting sentence. The image has not been downloaded and opened from
+the release; Task 3's local image and Task 4's CI image were checked the
+same way.
+
+**MAC-006 Task 6 (2026-12-07): the guide and the Apple TV hand-over.**
+[The macOS guide](../scripts/port/macos.md#making-a-release) gains
+"Making a release" (decision 6: this guide, not a new file): a table of
+the four credentials and where each lives, the five secrets' names, the
+wizard, the commands that sign, notarize and check a package on the Mac,
+what the packager does (moved there from "The package", which now points
+to it), what CI does on `main` and what `publish` checks and releases,
+and what to do when the certificate expires (it was made on 2026-12-08
+and expires on 2028-01-07, read from the keychain with `openssl x509
+-enddate`; renew with the wizard, do not revoke for a renewal), when the
+membership lapses, when the key leaks and when Apple refuses a
+submission. "What it lacks so far" no longer lists the signature and
+notarization, and names the updater as decision 5's. The links to
+`crash_reporting.md`'s old anchor were changed to `#macos-builds`.
+[`apple_tv_handover.md`](../scripts/port/apple_tv_handover.md) (new) says
+what a tvOS build inherits (the 64-bit port and its rules, Apple clang's
+warning list, the link check and the availability error, SDL2 2.32.10,
+the POSIX and dyld shims, the Linux equivalence, Sentry's server side,
+the team), what it does not (OpenGL, so ANGLE or Metal is its first
+question; a file system the player can reach, so the ROM's way in is its
+second; the Siri Remote; App Store signing with provisioning profiles;
+the weapon icon worker and the native Sentry backend, which start
+another process; AppKit's panels and the system's libcurl; the bundle
+and package; suspend points and the updater), a table of which checks
+carry over, and where to start. Nothing was built or run for tvOS; the
+page says which of its statements are unmeasured. Documentation only:
+the fork inventory check and the relative links were checked.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

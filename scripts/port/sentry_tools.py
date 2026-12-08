@@ -1,4 +1,5 @@
-"""Pinned Windows Sentry build, package and symbol-upload tooling."""
+"""Pinned Sentry build, package, source-context and symbol-upload tooling (Windows; the CLI, the
+source check and the upload for Linux and macOS too)."""
 import argparse
 import hashlib
 import json
@@ -7,6 +8,9 @@ import re
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import tempfile
+import zipfile
 import urllib.request  # tests patch urlopen through this module
 
 from download_retry import fetch
@@ -101,14 +105,24 @@ def stage(source, destination, arch="x86"):
         shutil.copy2(source / name, destination / name)
 
 
+def cli_asset(host=sys.platform):
+    """The pinned sentry-cli release asset for HOST (sys.platform's value) and the name it is kept
+    under. A Mac gets the macOS binary (MAC-005); os.name would hand it the Linux one."""
+    if host == "win32":
+        return "sentry-cli-Windows-x86_64.exe", "sentry-cli.exe"
+    if host == "darwin":
+        return "sentry-cli-Darwin-universal", "sentry-cli"
+    return "sentry-cli-Linux-x86_64", "sentry-cli"
+
+
 def cli(work):
-    filename = "sentry-cli-Windows-x86_64.exe" if os.name == "nt" else "sentry-cli-Linux-x86_64"
+    filename, name = cli_asset()
     digest = CONFIG["cli_sha256"][filename]
     if not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise ValueError("Expected a pinned SHA256 digest for the Sentry CLI asset")
     url = f"https://github.com/getsentry/sentry-cli/releases/download/{CONFIG['cli_version']}/{filename}"
     work.mkdir(parents=True, exist_ok=True)
-    target = work / ("sentry-cli.exe" if os.name == "nt" else "sentry-cli")
+    target = work / name
     if not target.exists() or hashlib.sha256(target.read_bytes()).hexdigest() != digest:
         data = fetch(url, timeout=60)
         if hashlib.sha256(data).hexdigest() != digest:
@@ -116,6 +130,31 @@ def cli(work):
         target.write_bytes(data)
         target.chmod(0o755)
     return target
+
+
+def source_count(names, root=ROOT):
+    """How many of NAMES, a source bundle's entries, are the tree's own sources under src/ or port/
+    of ROOT; SDK and system headers are not counted."""
+    prefixes = tuple(f"files{root.as_posix()}/{folder}/" for folder in ("src", "port"))
+    return sum(1 for name in names if name.startswith(prefixes))
+
+
+def sources(debug_file, work, minimum):
+    """Bundle DEBUG_FILE's sources offline, as `upload --include-sources` does, and fail unless the
+    bundle holds at least MINIMUM of the tree's own files (MAC-005 Task 4: a dSYM with relative
+    paths bundles none of them). Prints the count."""
+    tool = cli(work)
+    with tempfile.TemporaryDirectory(dir=work) as folder:
+        run(tool, "debug-files", "bundle-sources", "--output", folder, debug_file, stdout=subprocess.DEVNULL)
+        bundles = list(Path(folder).glob("*.src.zip"))
+        if len(bundles) != 1:
+            raise ValueError(f"sentry-cli wrote {len(bundles)} source bundles for {debug_file}")
+        with zipfile.ZipFile(bundles[0]) as bundle:
+            count = source_count(bundle.namelist())
+    print(f"sources: {count} of the tree's files in the source bundle of {debug_file}")
+    if count < minimum:
+        raise ValueError(f"the source bundle of {debug_file} holds {count} of the tree's files, fewer than {minimum}")
+    return count
 
 
 def upload(executable, sdk, work):
@@ -141,6 +180,10 @@ def main():
     command.add_argument("--source", type=Path, required=True)
     command.add_argument("--destination", type=Path, required=True)
     command.add_argument("--arch", choices=sorted(ARCHITECTURES), default="x86")
+    command = commands.add_parser("sources")
+    command.add_argument("--debug-file", type=Path, required=True)
+    command.add_argument("--work", type=Path, required=True)
+    command.add_argument("--min", type=int, required=True)
     command = commands.add_parser("upload")
     command.add_argument("--exe", type=Path, required=True)
     command.add_argument("--sdk", type=Path, required=True)
@@ -149,6 +192,7 @@ def main():
     if args.command == "header": header(args.output, args.dsn)
     if args.command == "build": build(args.work, args.output, args.arch)
     if args.command == "stage": stage(args.source, args.destination, args.arch)
+    if args.command == "sources": sources(args.debug_file, args.work, args.min)
     if args.command == "upload": upload(args.exe, args.sdk, args.work)
 
 

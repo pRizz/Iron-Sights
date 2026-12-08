@@ -1,4 +1,24 @@
 cmake_minimum_required(VERSION 3.16)
+# macOS (MAC-004 decision 4; MAC-006 decision 1, scripts/port/macos_mac_006.md):
+# every tree is built for one macOS, 11.0, the oldest an Apple Silicon Mac runs,
+# not the building Mac's own. Set before project(), which reads it. A tree
+# holding an empty value, or one this line set before (GE_MACOS_TARGET_APPLIED,
+# or 26.0, MAC-004's value, in a tree configured before that was recorded),
+# takes the current one; any other non-empty -D, or MACOSX_DEPLOYMENT_TARGET,
+# still wins, for a measuring build. macos_build.py reads
+# GE_MACOS_DEPLOYMENT_TARGET from this line. A toolchain file (MinGW, the
+# browser) builds for another system and is left alone.
+set(GE_MACOS_DEPLOYMENT_TARGET 11.0)
+if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_TOOLCHAIN_FILE
+        AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET}
+        AND (NOT CMAKE_OSX_DEPLOYMENT_TARGET
+             OR CMAKE_OSX_DEPLOYMENT_TARGET STREQUAL "${GE_MACOS_TARGET_APPLIED}"
+             OR (NOT DEFINED GE_MACOS_TARGET_APPLIED AND CMAKE_OSX_DEPLOYMENT_TARGET STREQUAL "26.0")))
+    set(CMAKE_OSX_DEPLOYMENT_TARGET ${GE_MACOS_DEPLOYMENT_TARGET} CACHE STRING
+        "Oldest macOS the build runs on (MAC-006)" FORCE)
+    set(GE_MACOS_TARGET_APPLIED ${GE_MACOS_DEPLOYMENT_TARGET} CACHE INTERNAL
+        "The deployment target this file last set")
+endif()
 project(ge007 C)
 
 # GoldenEye PC port build (docs/port/PORT-PLAN.md). 32-bit by default, which
@@ -48,6 +68,10 @@ if(APPLE)
     if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
         message(FATAL_ERROR "macOS builds are Apple Silicon only")
     endif()
+    # A call to an API newer than the deployment target without an @available
+    # check fails the build, so no change raises the oldest macOS by accident
+    # (MAC-006 decision 1). It covers both classes, -new included.
+    add_compile_options(-Werror=unguarded-availability)
 endif()
 
 # The converter oracle (LP64-004, scripts/port/native_64bit_lp64_004.md): a

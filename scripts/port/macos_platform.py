@@ -7,6 +7,11 @@ built game.
 
   macos_platform.py check EXECUTABLE --rom ROM --work FOLDER
   macos_platform.py check EXECUTABLE --no-rom --work FOLDER
+  macos_platform.py check --bundle APP [--in-place] --rom ROM --work FOLDER
+      With a real bundle (MAC-004 Task 6) each case runs a copy of it made in its folder, as one
+      dragged to Applications is, and case (c), the bare executable, is left out; with --in-place
+      the bundle runs where it is (on a read-only image) and only cases (a) and (d) run. After a
+      case's runs the bundle must hold the paths it started with and still verify.
       Runs every case, or with --no-rom (which wins over --rom) only the cases that need no ROM,
       each in its own folder under FOLDER, made afresh; --cases a,h runs only those. The last line is
       `macos_platform: OK (N checks)`; otherwise a `macos_platform: FAIL` line names each failed
@@ -122,6 +127,9 @@ class Context:
     folder: Path
     runs: int = 0
     video: bool = True
+    # A real bundle (MAC-004 Task 6), copied into the case's folder, or run where it is (in_place).
+    maybe_bundle: Path | None = None
+    in_place: bool = False
 
     def run(self, program: Path, home: Path, extra: dict[str, str] | None = None,
             without: tuple[str, ...] = ()) -> Run:
@@ -201,6 +209,52 @@ def selected(cases: tuple[Case, ...], with_rom: bool, maybe_names: tuple[str, ..
             if (with_rom or case.without_rom) and (maybe_names is None or case.name in maybe_names)]
 
 
+# A real bundle has no bare executable; one on a read-only image runs the cases that read only.
+BUNDLE_SKIPPED = ('c',)
+IN_PLACE_CASES = ('a', 'd')
+
+
+def bundle_cases(cases: list[Case], in_place: bool) -> list[Case]:
+    """The CASES a check of a real bundle runs: all but BUNDLE_SKIPPED, only IN_PLACE_CASES in place."""
+    return [case for case in cases
+            if case.name not in BUNDLE_SKIPPED and (not in_place or case.name in IN_PLACE_CASES)]
+
+
+def bundle_files(app: Path) -> list[str]:
+    """Every path in the bundle APP, relative to it."""
+    return sorted(str(path.relative_to(app)) for path in app.rglob('*'))
+
+
+def path_changes(before: list[str], after: list[str]) -> list[str]:
+    """Each path AFTER holds that BEFORE did not, and each it lost."""
+    return ([f'the bundle gained {path}' for path in after if path not in before]
+            + [f'the bundle lost {path}' for path in before if path not in after])
+
+
+def changed_bundle_problems(app: Path, before: list[str]) -> list[str]:
+    """What a case's runs did to the bundle APP whose paths were BEFORE: a path added or removed,
+    and a seal that no longer verifies (codesign --verify --deep --strict)."""
+    problems = path_changes(before, bundle_files(app))
+    verify = subprocess.run(['codesign', '--verify', '--deep', '--strict', str(app)], capture_output=True,
+                            text=True, timeout=120)
+    if verify.returncode != 0:
+        problems.append('the bundle no longer verifies: ' + ' / '.join(verify.stderr.split('\n')[:2]).strip(' /'))
+    return problems
+
+
+def run_case(case: Case, context: Context) -> list[str]:
+    """CASE's problems with CONTEXT; given a real bundle, the copy (or the bundle in place) must
+    end with the paths it started with and still verify."""
+    if context.maybe_bundle is None:
+        return case.check(context)
+    app = context.maybe_bundle
+    if not context.in_place:
+        app = context.folder/platform_cases.BUNDLE_NAME
+        subprocess.run(['ditto', str(context.maybe_bundle), str(app)], check=True, timeout=120)
+    before = bundle_files(app)
+    return case.check(context) + changed_bundle_problems(app, before)
+
+
 def unknown_cases(names: tuple[str, ...], cases: tuple[Case, ...]) -> list[str]:
     """The NAMES that name none of CASES."""
     known = {case.name for case in cases}
@@ -217,13 +271,18 @@ def summary(results: list[tuple[Case, list[str]]]) -> tuple[list[str], int]:
             for case, problems in failed], 1
 
 
-def check(executable: Path, maybe_rom: Path | None, work: Path, maybe_names: tuple[str, ...] | None = None) -> int:
-    """Runs the selected cases, each in WORK/case-NAME made afresh, and prints the result. Raises
+def check(executable: Path, maybe_rom: Path | None, work: Path, maybe_names: tuple[str, ...] | None = None,
+          maybe_bundle: Path | None = None, in_place: bool = False) -> int:
+    """Runs the selected cases, each in WORK/case-NAME made afresh, and prints the result; given a
+    real bundle (MAYBE_BUNDLE, whose game is EXECUTABLE), the cases bundle_cases keeps. Raises
     platform_cases.Refusal, running nothing, when the selection leaves no case to run or when
     whether EXECUTABLE is a video build cannot be read."""
     chosen = selected(CASES, maybe_rom is not None, maybe_names)
+    if maybe_bundle is not None:
+        chosen = bundle_cases(chosen, in_place)
     if not chosen:
-        raise platform_cases.Refusal(f'--cases {",".join(maybe_names or ())} leaves no case to run without the ROM')
+        why = 'without the ROM' if maybe_bundle is None else 'with this bundle'
+        raise platform_cases.Refusal(f'--cases {",".join(maybe_names or ())} leaves no case to run {why}')
     executable = executable.resolve(strict=True)
     work = work.resolve()
     video = platform_cases.is_video_build(executable)
@@ -233,7 +292,8 @@ def check(executable: Path, maybe_rom: Path | None, work: Path, maybe_names: tup
         if folder.exists():
             shutil.rmtree(folder)
         folder.mkdir(parents=True)
-        problems = case.check(Context(executable, maybe_rom, folder, video=video))
+        problems = run_case(case, Context(executable, maybe_rom, folder, video=video, maybe_bundle=maybe_bundle,
+                                          in_place=in_place))
         verdict = 'PASS' if not problems else 'FAIL'
         print(f'({case.name}) {case.title}: {verdict}', flush=True)
         for problem in problems:
@@ -251,7 +311,10 @@ def main(argv: list[str] | None = None) -> int:
     bundle.add_argument('executable', type=Path)
     bundle.add_argument('folder', type=Path)
     run = commands.add_parser('check', help='run the platform cases')
-    run.add_argument('executable', type=Path)
+    run.add_argument('executable', type=Path, nargs='?')
+    run.add_argument('--bundle', type=Path, help='a real bundle in place of a stand-in made around EXECUTABLE')
+    run.add_argument('--in-place', action='store_true',
+                     help='with --bundle: run it where it is (on a read-only image), cases (a) and (d) only')
     run.add_argument('--rom', type=Path)
     run.add_argument('--no-rom', action='store_true', help='only the cases that need no ROM')
     run.add_argument('--work', type=Path, required=True)
@@ -262,12 +325,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if not args.no_rom and args.rom is None:
         parser.error('check needs --rom ROM or --no-rom')
+    if (args.executable is None) == (args.bundle is None):
+        parser.error('check needs EXECUTABLE or --bundle APP, not both')
+    if args.in_place and args.bundle is None:
+        parser.error('--in-place needs --bundle')
+    maybe_bundle = args.bundle.resolve(strict=True) if args.bundle is not None else None
+    executable = args.executable if maybe_bundle is None else maybe_bundle/'Contents/MacOS'/platform_cases.EXECUTABLE_NAME
     maybe_rom = None if args.no_rom else args.rom.resolve(strict=True)
     maybe_names = tuple(args.cases.split(',')) if args.cases else None
     if maybe_names is not None and unknown_cases(maybe_names, CASES):
         parser.error(f'--cases names no case {", ".join(unknown_cases(maybe_names, CASES))}')
     try:
-        return check(args.executable, maybe_rom, args.work, maybe_names)
+        return check(executable, maybe_rom, args.work, maybe_names, maybe_bundle, args.in_place)
     except platform_cases.Refusal as refusal:
         print(f'macos_platform: refused: {refusal}', file=sys.stderr)
         return 2

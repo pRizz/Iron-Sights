@@ -4,9 +4,10 @@ Iron Sights builds as a native 64-bit program on Apple Silicon macOS with
 Apple clang. The work and its decisions are in the
 [macOS plan](macos_plan.md), [MAC-001's plan](macos_mac_001.md),
 [MAC-002's plan](macos_mac_002.md), [MAC-003's plan](macos_mac_003.md)
-and the inventory's FORK-093. This
-guide is for developers: how the macOS game is built and checked today,
-and what it does not have yet. It is finished in MAC-006.
+[MAC-004's](macos_mac_004.md), [MAC-005's](macos_mac_005.md),
+[MAC-006's](macos_mac_006.md) and the inventory's FORK-093. This
+guide is for developers: how the macOS game is built, checked and
+released, and what it does not have yet.
 
 **What exists on `main` (MAC-001): the headless game.** It has no window,
 no sound and no input: it loads the ROM, runs the simulation and logs.
@@ -32,8 +33,13 @@ its strict-tier half was made on `macos/strict` and landed from the
 laptop on 2026-12-06. A Mac rebuilt and checked `main` with it the same
 day, and the owner's list was through on 2026-12-07.
 ["Platform features"](#platform-features) below says which is where and
-how it is checked. Packaging, crash reporting and signing are MAC-004 to
-MAC-006. Nothing on macOS is shipped.
+how it is checked. MAC-004 (done 2026-12-07) packages the game as an app
+and a disk image, signed ad hoc ("The package" below). MAC-005 (done
+2026-12-07) adds crash reporting (["Crash reporting"](#crash-reporting)
+below). MAC-006 signs it with the owner's Developer ID, has Apple
+notarize it, and publishes it on every release since
+`build-596.1-6df976a9405b` (["Making a release"](#making-a-release)
+below).
 
 ## Where it has run
 
@@ -45,6 +51,10 @@ MAC-006. Nothing on macOS is shipped.
   `macos-arm64-tests` of `.github/workflows/windows-release.yml`. It has no
   ROM, so it builds and checks but never plays; the `publish` job does not
   wait for it.
+- **CI, the oldest runner:** label `macos-15` (image `macos-15-arm64`,
+  macOS 15.8.2 when the job was written), in the job
+  `macos-arm64-oldest` (MAC-006 Task 0). It builds nothing: it runs the
+  package that `macos-arm64-tests` made, without a ROM.
 
 Nothing has run on an Intel Mac, and CMake refuses to configure one.
 
@@ -95,6 +105,44 @@ failed`; `macos_no_rom: OK (exit 3, ...)`.
 A macOS configure must be 64-bit (`-DGE_POINTER_BITS=64`) and arm64; CMake
 says so otherwise. Always pass `--output` under `build/mac/` to
 `audit_buffers.py` (its default folder is the Windows tree's).
+
+Every macOS tree is built for macOS 11.0, the oldest macOS an Apple
+Silicon Mac runs, not for the building Mac's own (MAC-006, decision 1,
+which replaced MAC-004's 26.0): `GE_MACOS_DEPLOYMENT_TARGET` in
+`CMakeLists.txt` fills an empty `CMAKE_OSX_DEPLOYMENT_TARGET`, and
+replaces one that line set before (26.0 in a tree configured under
+MAC-004), so an existing tree moves to 11.0 when it next configures.
+`otool -l IronSights | grep minos` says `minos 11.0`. Any other non-empty
+`-DCMAKE_OSX_DEPLOYMENT_TARGET`, or `MACOSX_DEPLOYMENT_TARGET`, still
+wins, for a measuring build. Every macOS compile has
+`-Werror=unguarded-availability` (the game from `CMakeLists.txt`, SDL2
+and the Sentry SDK from `macos_build.py`): a call to an API newer than
+11.0 must sit behind an `@available` or `__builtin_available` check, or
+the build fails. A video tree linked against Homebrew's SDL2 prints one
+linker warning, `building for macOS-11.0, but linking with dylib ...
+built for newer version 26.0`: that tree is for development only, and
+the release tree builds its own SDL2 at 11.0.
+
+Only macOS 15 and later are ever run: CI's `macos-arm64-oldest` job runs
+the package check without a ROM and the crash cases on GitHub's oldest
+Apple Silicon image, `macos-15`, and this Mac runs 27. macOS 11 to 14 are
+held by the compiler's availability errors and the `minos` checks alone.
+
+**The release tree** is what the package is made from: SDL2 2.32.10
+built from its source archive, checked against a pinned SHA-256, and the
+game against it, both for arm64 at that target, with source paths mapped
+so that neither file names the tree (about 25 s for SDL2 and 3 min for
+the game from clean; the archive is a download of about 8 MB):
+
+```bash
+python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/release
+```
+
+`build/mac/release` then holds the game, `symbols/IronSights.dSYM`,
+`SDL2-LICENSE.txt` and `macos-build.json` (the SDL version and hashes,
+the library's own hash, the compiler, Xcode, the SDK and the target).
+Its game links SDL2 by the absolute path of `build/mac/deps/sdl/lib`, so
+it runs where it is built; the packager rewrites that for the bundle.
 
 ### The play sets
 
@@ -305,9 +353,12 @@ software; give that run `--timeout-scale 4`.
   video starts and writes them (the bind screen) after, so it reads `Left
   Alt`, `Right Alt`, `Left GUI`, `Right GUI`, `Left Windows`, `Right
   Windows`, `Left Option`, `Right Option`, `Left Command` and `Right
-  Command` as those keys whenever SDL does not (`portMacModifierKey`), and
-  writes names as SDL gives them. Windows and Linux do not read a Mac's
-  names (FORK-093 has the table). Platform case (k) checks a Windows file.
+  Command` as those keys whenever they are read, and writes names as SDL
+  gives them. Since FORK-122 (2026-12-07) every build reads them, and
+  `Application` and Windows' and Linux's `Menu` as the Application key,
+  from one table (`portKeyName`, `port/src/port_key_names.c`), so a
+  Mac's file reads on Windows and Linux as well; MAC-003's
+  `portMacModifierKey` is gone. Platform case (k) checks a Windows file.
 - **The pointer.** The system's arrow is hidden over the game by the
   window server's hide count (`portMacPointerSetHidden`,
   `port/src/port_macos.c`), set each poll by `input_pc.c`. While the
@@ -532,11 +583,17 @@ landing is on the branch alone: build the branch's tree to check it.
    executable's folder, as on the other platforms.
 
 A folder made logs `ge: root: made <path>` before the `ge: root:` line;
-one that cannot be made logs `ge: root: could not make <path>: <reason>`
-and the game goes on. A bundled game whose player's folder cannot be
-named (no home, or a path that does not fit) plays from the bundle's
-`Contents/MacOS/` and logs `ge: root: could not name the player's folder
-(<cause>); using <folder>`; it shows no box.
+one that cannot be made logs `ge: root: could not make <path>: <reason>`.
+A `GE_DATA_ROOT` that cannot be made, and a bare executable, go on. A
+bundled game whose player's folder cannot be made, or cannot be named
+(no home, or a path that does not fit; it logs `ge: root: could not name
+the player's folder (<cause>)`), stops before it writes anything (MAC-004
+Task 3): it logs `ge: root: not playing from inside the application`,
+shows one box, "Iron Sights cannot keep its settings and saves in
+<folder>: <cause>." with a Quit button, before any window, and exits with
+status 4. Until MAC-004 it played from the bundle's `Contents/MacOS/` and
+broke its seal. `GE_NOMSGBOX` and `GE_FRAMES` skip the box, as for the
+others.
 
 **The defaults.** A bundled game whose root is the player's folder or a
 `GE_DATA_ROOT` copies the package's defaults from `Contents/Resources/`
@@ -563,8 +620,8 @@ tool's) never prepares icons.
 
 ### The stand-in bundle
 
-Until MAC-004's packager exists, a check makes a folder shaped like the
-app:
+The package ("The package" below) is made only from a release tree. For a
+development tree, a check makes a folder shaped like the app:
 
 ```bash
 python3 scripts/port/macos_platform.py bundle build/mac/video/IronSights "build/mac/platform/bundle"
@@ -614,8 +671,8 @@ for headless and not watched.
 | (i) | icons prepared in the background, no run listed as Foreground | ROM, video | branch |
 | (j) | the worker ends within a second of its game's `SIGKILL` | ROM, video | branch |
 | (k) | a `midas.ini` written on Windows: CRLF, other platforms' key names, a `C:\` ROM path | ROM, video | `main` |
-| (l) | a `HOME` whose `Library` is a file: `could not make`, status 3, nothing made | always without the ROM | `main` |
-| (m) | a `HOME` too long for the player's folder: `could not name`, root in the bundle, status 3 | always without the ROM | `main` |
+| (l) | a `HOME` whose `Library` is a file: `could not make`, status 4, nothing made in `HOME` or the bundle | | `main` |
+| (m) | a `HOME` too long for the player's folder: `could not name`, status 4, nothing made in `HOME` or the bundle | | `main` |
 | (n) | a game started as the icon worker opens SDL's dummy sound driver, though the environment names the one that writes a file | ROM, video | `main` |
 
 A blank "Needs" runs with or without the ROM (the folder-making half
@@ -669,6 +726,246 @@ domains` before and after a pass and fail it if a domain of the game's
 appears ("What a visible pass leaves in the real home" above). The
 checks with a mouse in hand that no script can make are the owner's list
 in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
+
+## The package
+
+MAC-004 ([its plan](macos_mac_004.md)) makes `Iron Sights.app` and a disk
+image from the release tree ("Build and check" above), and checks them as
+a player gets them. Three commands, after `macos_build.py`:
+
+```bash
+# The bundle and the image (about 10 s). Prints the image's path.
+python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist
+
+# The package as a player gets it (about 6 min, hidden).
+python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg \
+    --rom "$ROM" --work "build/mac/package check"
+
+# The same without a ROM, as CI runs it (about 10 s).
+python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg \
+    --no-rom --work "build/mac/package check no rom"
+```
+
+The packager refuses a folder that already holds a bundle and a tree that
+is not a release tree: a test or comparison build, one without video, a
+game that is not arm64 alone, a `build-info.json` that does not name
+`aarch64`, a tree without `macos-build.json`, an SDL2 other than the one
+that file records (Homebrew's is refused), or a `minos` other than the
+deployment target. It then checks the bundle, writes the image, checks
+the image attached read-only, and prints the image's path; a problem is
+printed as `package_macos: ...` and it exits 1. The check prints a line a
+step and ends `package_macos: OK (6 checks)` with the ROM, `OK (5
+checks)` without: the image's structure; the platform cases run on the
+app inside the attached image (those that only read); the 20 missions
+from the image, with the ROM; the platform cases on a copy of the app;
+and the real home, which must hold no trace of the identifier afterwards.
+
+`build/mac/dist` then holds `Iron-Sights-macos-arm64.dmg`,
+`SHA256SUMS-macos-arm64.txt`, `macos-arm64-build-info.json` and
+`macos-arm64-build-inputs.json` (the release tree's record, the bundled
+library's hash before it was rewritten, the signature and the image's
+form).
+
+**The bundle** holds exactly 19 files, the list in
+`package_macos_checks.bundle_sources`, and the check compares the bundle
+with it: `Contents/Info.plist`; `MacOS/IronSights`, stripped of its debug
+map (`strip -S`; the `dSYM` stays in the tree); `Frameworks/libSDL2-2.0.0.dylib`,
+the pinned SDL2, which the game finds through `@executable_path` and no
+`LC_RPATH`; the crash reporter (MAC-005, "Crash reporting" below),
+`MacOS/sentry-crash` and `Frameworks/libsentry.dylib`, also stripped,
+with `Sentry-LICENSE.txt` and `sentry-build.json` in `Resources`; in
+`Resources`, the four default files the game reads
+(`gamecontrollerdb.txt`, `gamecontrollerdefault.txt`,
+`midas_ini_help.txt`, `Data/shaders_base.txt`), the three notices
+(`LICENSE.txt`, `Save-Transfer-LICENSE.txt`, `Open-Assets-LICENSE.txt`),
+`SDL2-LICENSE.txt`, `IronSights.icns`, `build-info.json` and
+`build-inputs.json`; and `_CodeSignature/CodeResources`. The identifier is
+`io.github.prizz.iron-sights`; the version macOS shows is the build
+number; the category is games; there is no `LSUIElement`. SDL2, the SDK
+and the helper, one at a time, and then the bundle are signed ad hoc, and
+nothing touches the bundle after that; the check verifies each inner
+file's signature and the bundle's. It also fails on a debug map left in
+any of the four Mach-O files: `nm -ap` finds those paths, and `strings
+-a` does not. No save, setting, log or ROM from the tree can reach it: the
+packager copies only the list.
+
+**The image** is HFS+, compressed with zlib, made with `hdiutil create
+-srcfolder` (never `makehybrid`, whose image gives every file a Finder
+attribute that codesign then refuses). Its volume, `Iron Sights`, holds
+the app, a link to `/Applications` and `START-HERE.txt`, and nothing
+else: no background and no arranged window. On macOS 27 `hdiutil create`,
+`attach` and `detach` print a notice that they are deprecated in favour of
+`diskutil image`; they still work.
+
+**Signing for players** (MAC-006): `--identity` and `--notarize` sign
+with the Developer ID and notarize; "Making a release" below has them,
+the credentials and what CI does.
+
+**A run of the real bundle by a tool** carries the identifier the
+player's own copy does, so what it leaves, the player's copy finds. It
+is always hidden (the variables of "Hidden runs and visible ones"; the
+check refuses to start if the tools' set lacks one), has a `HOME` of its
+own and attaches the image with `-nobrowse`, so no volume is listed in
+Finder. It never runs `open` or Launch Services, never uses the real
+player's folder, and leaves no defaults domain, no saved state and no
+preferences file under the real home's `Library`; the check reads `defaults
+domains` and those paths before and after and fails on a new one. A
+look at the app in Finder, the Dock, a quarantined copy and the system's
+prompts belongs to the owner's list in the plan (Task 8, Step 3).
+
+### Crash reporting
+
+MAC-005 ([its plan](macos_mac_005.md)) reports crashes as Windows and Linux
+do, with Gameplay > Iron Sights > System > Crash Reporting on by default.
+[The crash reporting guide](crash_reporting.md#macos-builds)
+covers what is sent, where the queue is and the environments. The release
+tree has the SDK: `macos_build.py` builds the pinned sentry-native with
+the native backend (its checkout cached with SDL2's archive under
+`build/mac/deps`) and puts `libsentry.dylib`, `sentry-crash`, their dSYMs
+and the game's under `build/mac/release`. The headless and video trees
+have no SDK: the menu row and the opt-out work, and nothing reports.
+After packaging:
+
+```bash
+# The game's dSYM bundles its sources (about 3 s; the first run fetches
+# the pinned sentry-cli, about 28 MB, into build/mac/sentry-cli).
+python3 scripts/port/sentry_tools.py sources \
+    --debug-file build/mac/release/symbols/IronSights.dSYM/Contents/Resources/DWARF/IronSights \
+    --work build/mac/sentry-cli --min 300
+
+# The nine crash cases against a loopback receiver (about 7 s, hidden).
+python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg \
+    --build build/mac/release --output "build/mac/crash check"
+```
+
+The crash cases refuse to run without their loopback `GE_SENTRY_DSN`.
+A release tree compiles in the project's public DSN, so a game you run
+by hand with reporting on and no `GE_SENTRY_DSN` sends a crash to the
+real project. The hidden runs of the other checks set `GE_NOINPUT`,
+which suppresses reporting. CI uploads the three dSYMs with their
+sources on each push to `main`.
+
+## Making a release
+
+MAC-006 ([its plan](macos_mac_006.md)) signs the package with the owner's
+Developer ID, has Apple notarize it, and publishes it on each release
+beside the Windows and Linux packages. A push to `main` does all of it;
+the Mac is needed only to make or renew the credentials, and to sign a
+package by hand.
+
+**The credentials.** Four things, all the owner's, none in the
+repository:
+
+| What | Where it lives | Used for |
+|---|---|---|
+| Developer ID Application certificate, Team `2QYZ88DN8A` | the owner's login keychain (`security find-identity -v -p codesigning` lists it twice, once from the data protection keychain; the packager takes it once) | signing the code and the image |
+| App Store Connect team key, Developer role | `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` on the Mac | notarizing |
+| `iron-sights` notarytool profile | the login keychain, made from that key | notarizing on the Mac |
+| Five GitHub secrets | `pRizz/Iron-Sights`, repository secrets | CI's signing and notarizing |
+
+The secrets are `MACOS_DEVELOPER_ID_P12` (the certificate and its private
+key, exported as a `.p12`, base64), `MACOS_DEVELOPER_ID_P12_PASSWORD`,
+`MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` and `MACOS_NOTARY_KEY`
+(the `.p8`'s text). `bash scripts/port/macos_signing_setup.sh`, run by the
+owner in Terminal, makes all four: it walks through the certificate
+(Xcode's Manage Certificates, or Apple's web page), the key, the profile
+(checked with `notarytool history`), the `.p12` (checked by importing it
+into a throwaway keychain, which must show the Developer ID identity
+alone) and the secrets, set through `gh`'s standard input. It prints no
+value, writes none into the repository, pastes the `.p12`'s generated
+password from the clipboard and clears it, and deletes the `.p12` on
+exit. Only the owner runs it: a session never types a password, a key or
+a token, and never reads the secrets' values.
+
+**Signing and notarizing on the Mac.** After `macos_build.py` (the
+release tree, "Build and check" above), into a folder that holds no
+bundle:
+
+```bash
+# Sign with the Developer ID, notarize and staple the app and the image
+# (about 1 min: two submissions, each accepted in about 25 s).
+python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist-signed \
+    --identity "Developer ID Application" --notarize --keychain-profile iron-sights
+
+# The same checks as an ad hoc package (with the ROM about 6 min, hidden).
+python3 scripts/port/package_macos.py check build/mac/dist-signed/Iron-Sights-macos-arm64.dmg \
+    --rom "$ROM" --work "build/mac/package check signed"
+python3 scripts/port/test_sentry_macos.py --image build/mac/dist-signed/Iron-Sights-macos-arm64.dmg \
+    --build build/mac/release --output "build/mac/crash check signed"
+```
+
+macOS may ask once to let `codesign` use the key: that is the owner's
+answer to give (Always Allow). A local package is for a test or a
+fallback; players get CI's, whose build info says `ci: true`, which the
+release requires.
+
+**What the packager does** (MAC-006 Tasks 1 and 2). Without options
+the packager signs ad hoc, byte for byte as before. `--identity ID` (a
+keychain identity's SHA-1 or part of its name, or
+`MACOS_SIGNING_IDENTITY`) signs SDL2, the SDK, the helper and the bundle
+with it, each with `--options runtime --timestamp` and no entitlements,
+and then the image with `--timestamp`. Only a Developer ID Application
+certificate is taken; `--development` lets an Apple Development one sign
+a local test, which Gatekeeper rejects. The check then wants one Team ID
+throughout, the hardened runtime on the code and a secure timestamp on
+every signature, and the image signed by the same team; an ad hoc file
+inside a team-signed bundle is refused by name. `macos-arm64-build-inputs.json`
+records the kind, the Team ID and the certificate's SHA-1, and whether
+it was notarized. `--notarize` (with a Developer ID identity) notarizes
+and staples the app, makes the image from the stapled app, then signs,
+notarizes and staples the image before writing its sums, through
+`notarize_macos.py`, which takes `--keychain-profile NAME` on the Mac or
+`MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` and `MACOS_NOTARY_KEY_PATH`
+in CI, never prints them, waits up to 30 minutes a submission, prints
+the service's log on a refusal, and fails unless `stapler validate`
+passes and `spctl` says `source=Notarized Developer ID`.
+
+**In CI** (MAC-006 Task 4), on a push to `main` only, `macos-arm64-tests`
+imports the certificate into a temporary keychain with
+`scripts/port/macos_ci_keychain.sh import`, packages with `--notarize`
+into `build/mac/player`, checks that package without a ROM and runs the
+crash cases on it, removes the keychain and key with
+`macos_ci_keychain.sh cleanup` in an `always()` step, and keeps the
+notarized image as `macos-arm64-player-package`. Pull requests and forks
+never see the secrets and keep only the ad hoc package.
+
+The `publish` job (Task 5) then waits for `macos-arm64-tests` as for
+every other package, checks the image's sums and that its build info
+names the release's commit, `ci` true, `dirty` false and `aarch64`,
+attests the image with the other packages, and releases
+`Iron-Sights-macos-arm64.dmg`, `SHA256SUMS-macos-arm64.txt`,
+`macos-arm64-build-info.json` and `macos-arm64-build-inputs.json`.
+`build-596.1-6df976a9405b` was the first release to carry them. The
+release's notes have a macOS paragraph; the image's `START-HERE.txt` is
+`scripts/port/macos/START-HERE.txt`.
+
+**When something expires or leaks.**
+
+- *The certificate* made on 2026-12-08 expires on 2028-01-07, 13
+  months later (`security
+  find-certificate -c "Developer ID Application" -p | openssl x509
+  -noout -enddate`). Every signature carries a secure timestamp, so
+  copies signed before then keep opening after it. Before it expires,
+  run the wizard again: it makes a new certificate and replaces
+  `MACOS_DEVELOPER_ID_P12` and its password; the next push to `main`
+  signs with it, and `macos_ci_keychain.sh` refuses a `.p12` that holds
+  anything but one Developer ID identity. While the old certificate is
+  still in the keychain, `--identity "Developer ID Application"` matches
+  two and is refused: give the new one's SHA-1. Do not revoke the old
+  certificate for a renewal: Apple's revocation can stop copies players
+  already have from opening. Revoke it only if its private key leaked,
+  then make a new one at once.
+- *The membership* is yearly. While it lapses nothing new can be
+  notarized and CI's notarizing step fails; published copies keep
+  opening.
+- *The key* does not expire. If it leaks, revoke it in App Store Connect
+  (Users and Access > Integrations > App Store Connect API), and run the wizard to
+  make a new key, profile and the two `MACOS_NOTARY_*` secrets that
+  change.
+- *A refusal* from Apple fails the step, and `notarize_macos.py` prints
+  the service's log, whose `issues` name the file and the problem. The
+  submissions are listed by `xcrun notarytool history --keychain-profile
+  iron-sights`.
 
 ## What is different on macOS
 
@@ -738,10 +1035,9 @@ in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
 - With Exclusive chosen as the Display Mode, the game does not follow the
   green button's fullscreen, by design (the follow would call it
   exclusive).
-- An app bundle, its icon, `Info.plist`, a pinned SDL2 and a disk image:
-  MAC-004. The stand-in bundle is a folder for checks.
 - No ROM dropped on the app or chosen in a panel, and no "try again" in
   the no-ROM box: a player puts the ROM in the `Data` folder the box
   names.
-- Crash reports (MAC-005), a signature and an updater (MAC-006).
+- An updater (MAC-006's decision 5): the game never checks for a new
+  build; a player downloads each one and replaces the app.
 - Suspend points, as every 64-bit build.

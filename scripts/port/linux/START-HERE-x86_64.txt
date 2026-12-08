@@ -31,8 +31,9 @@ Steam and run the script again. Data and midas.ini stay beside the game. See
 STEAM-DECK.txt in that ZIP. This packages the same x86_64 binary and has not
 yet been tested on a Steam Deck device.
 
-Crash reporting is ON by default. Disable it in Port Options > Crash Reporting
-or set crash_reporting=0 under [diagnostics] in midas.ini before launching.
+Crash reporting is ON by default. Disable it in Gameplay > Iron Sights >
+System > Crash Reporting or set crash_reporting=0 under [diagnostics] in
+midas.ini before launching.
 Reports contain technical stack/system data, paths (possibly account names)
 and a generated installation ID. Sentry receives the network connection IP.
 No minidumps, ROMs, saves, screenshots or raw logs are attached. See

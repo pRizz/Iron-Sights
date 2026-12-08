@@ -293,7 +293,7 @@ static const struct PortWatchRowDef sIsSystem[] = {
     { PWROW_SUBSCREEN, NULL, "HD Textures\n", PORTWATCH_IS_HDTEX, 0 },
     { PWROW_SUBSCREEN, NULL, "Custom Texture Packs\n", PORTWATCH_IS_CUSTOMTEX, 0 },
 #endif
-#if defined(_WIN32) || defined(MIDAS_LINUX_CRASH)
+#if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
     { PWROW_OPT,       "crash_reporting",  NULL, 0, 0 },
 #endif
     { PWROW_OPT,       "show_debug_pos",   NULL, 0, 0 }, /* FORK-084 */

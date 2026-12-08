@@ -4,6 +4,7 @@ started)."""
 import importlib.util
 from pathlib import Path
 import sys
+import tempfile
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -126,19 +127,40 @@ class Case(unittest.TestCase):
 
 ROOT = Path('/Users/me/case l/home l é/Library/Application Support/Iron Sights')
 UNMADE = f'ge: root: could not make {ROOT}/: Not a directory\n'
-USED = Path('/Users/me/case m/Iron Sights.app/Contents/MacOS')
-UNNAMED = (f"ge: root: could not name the player's folder (the system gave no Application Support folder, "
-           f"or the path is too long); using {USED}/\nge: root: {USED}/\n")
+UNNAMED = ("ge: root: could not name the player's folder (the system gave no Application Support folder, "
+           "or the path is too long)\n")
+STOPPED = 'ge: root: not playing from inside the application\n'
+
+
+class RefusedProblems(unittest.TestCase):
+    def test_a_run_that_stops_with_status_4_passes(self):
+        # Act and assert
+        self.assertEqual(settings.refused_problems(4, UNMADE + STOPPED), [])
+
+    def test_a_run_that_played_on_fails(self):
+        # Act
+        problems = settings.refused_problems(0, UNMADE + f'ge: root: {ROOT}/\n')
+
+        # Assert
+        self.assertEqual(problems, ['exit status 0, expected 4', f'no line: {STOPPED.strip()}',
+                                    f'the game used {ROOT}/ as its root'])
+
+    def test_a_run_that_timed_out_fails(self):
+        # Act
+        problems = settings.refused_problems(None, STOPPED)
+
+        # Assert
+        self.assertEqual(problems, ['timed out'])
 
 
 class UnmadeProblems(unittest.TestCase):
     def test_a_run_that_names_the_folder_it_could_not_make_passes(self):
         # Act and assert
-        self.assertEqual(settings.unmade_problems(UNMADE + f'ge: root: {ROOT}/\n', ROOT), [])
+        self.assertEqual(settings.unmade_problems(UNMADE + STOPPED, ROOT), [])
 
     def test_a_run_that_does_not_say_so_fails(self):
         # Act
-        problems = settings.unmade_problems(f'ge: root: {ROOT}/\n', ROOT)
+        problems = settings.unmade_problems(STOPPED, ROOT)
 
         # Assert
         self.assertEqual(problems, [f'no line: ge: root: could not make {ROOT}/: Not a directory'])
@@ -155,26 +177,41 @@ class UnmadeProblems(unittest.TestCase):
 
 
 class UnnamedProblems(unittest.TestCase):
-    def test_a_run_that_names_the_cause_and_the_folder_it_uses_passes(self):
+    def test_a_run_that_names_the_cause_passes(self):
         # Act and assert
-        self.assertEqual(settings.unnamed_problems(UNNAMED, USED), [])
+        self.assertEqual(settings.unnamed_problems(UNNAMED + STOPPED), [])
 
     def test_a_run_that_does_not_say_so_fails(self):
         # Act
-        problems = settings.unnamed_problems(f'ge: root: {USED}/\n', USED)
+        problems = settings.unnamed_problems(STOPPED)
 
         # Assert
-        self.assertEqual(problems, [f"no line: ge: root: could not name the player's folder (...); using {USED}/"])
+        self.assertEqual(problems, ["no line: ge: root: could not name the player's folder (...)"])
 
-    def test_a_run_rooted_elsewhere_fails(self):
+    def test_the_old_line_that_played_on_from_the_bundle_fails(self):
         # Arrange
-        log = UNNAMED + 'ge: root: /Users/me/other/\n'
+        log = UNNAMED.replace(')\n', '); using /Users/me/Iron Sights.app/Contents/MacOS/\n')
 
         # Act
-        problems = settings.unnamed_problems(log, USED)
+        problems = settings.unnamed_problems(log)
 
         # Assert
-        self.assertEqual(problems, [f"root '/Users/me/other/', expected '{USED}/'"])
+        self.assertEqual(problems, ["no line: ge: root: could not name the player's folder (...)"])
+
+
+class BundleFiles(unittest.TestCase):
+    def test_the_bundles_paths_are_listed_relative_to_it(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder)/'Iron Sights.app'/'Contents'/'MacOS'/'IronSights'
+            program.parent.mkdir(parents=True)
+            program.write_text('')
+
+            # Act
+            files = settings.bundle_files(program)
+
+        # Assert
+        self.assertEqual(files, ['Contents', 'Contents/MacOS', 'Contents/MacOS/IronSights'])
 
 
 class FolderCases(unittest.TestCase):

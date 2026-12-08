@@ -31,7 +31,7 @@
 #include "port_enhanced_fonts.h"
 #include "port_options.h"
 #include "port_settings_reset.h" /* FORK-103: Reset All */
-#if defined(_WIN32) || defined(MIDAS_LINUX_CRASH)
+#if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
 #include "port_crash.h"
 #endif
 #ifdef GE_UPDATER
@@ -537,7 +537,7 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("background_input",  "[input]", "BG Input\n", PORTOPT_CAT_CONTROLLER),
     /* the folder sheets' help box (front.c portSheetDrawHelp), Port Options */
     TOGGLE("setting_help",      "[display]", "Setting Help\n", PORTOPT_CAT_GAMEPLAY),
-#if defined(_WIN32) || defined(MIDAS_LINUX_CRASH)
+#if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
     TOGGLE("crash_reporting", "[diagnostics]", "Crash Reporting\n", PORTOPT_CAT_GAMEPLAY),
 #endif
 #ifdef GE_UPDATER
@@ -557,7 +557,7 @@ void portOptSave(void);
 
 static s32 optGet(const char *key, s32 *out)
 {
-#if defined(_WIN32) || defined(MIDAS_LINUX_CRASH)
+#if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
     if (portCrashOptionGet(key, out)) return 1;
 #endif
 #ifdef GE_UPDATER
@@ -570,7 +570,7 @@ static void classicPartChanged(const char *key, s32 on);   /* "classic mode" bel
 
 static s32 optSet(const char *key, s32 v)
 {
-#if defined(_WIN32) || defined(MIDAS_LINUX_CRASH)
+#if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
     if (portCrashOptionSet(key, v)) return 1;
 #endif
 #ifdef GE_UPDATER
