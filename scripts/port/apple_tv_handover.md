@@ -114,9 +114,9 @@ on macOS, and everything about tvOS itself is a question for that plan.
 
 ## Where to start
 
-1. Decide the graphics path (ANGLE or Metal) and measure it on the
-   simulator with one stage, before anything else is planned around it.
-2. Decide how the ROM reaches the device.
-3. Then write the plan in the form of `macos_plan.md`: decisions for the
-   owner, milestones, a status table, and an entry in FORK-093 or a new
-   one for the tvOS work.
+[The Apple TV plan](apple_tv_plan.md) (drafted on 2026-12-07, FORK-123)
+starts from this page. Its measurements add a third graphics answer this
+page did not weigh: the tvOS 27.2 SDK still ships OpenGL ES 3, which the
+game's ES path (the browser's) can use, and it drew in the simulator once
+SDL2 was given UIKit's scene life cycle, which tvOS 27 requires. The ROM's
+way in and where saves live are among its decisions for the owner.

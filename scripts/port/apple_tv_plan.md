@@ -1,0 +1,396 @@
+# Apple TV build plan
+
+**Status: drafted on 2026-12-07, not accepted.** Nothing is built. The
+owner's decisions are [below](#decisions-for-the-owner); each has a
+recommendation and the alternatives. The [milestone status](#milestone-status)
+table records what is built and verified, and says nothing yet.
+
+Iron Sights has no Apple TV build. This plan makes the 64-bit game run on
+Apple TV, built from this repository, installed by its builder on their own
+Apple TV. It is the third of three projects: the
+[64-bit port](native_64bit_plan.md) (done on 2026-11-26), the
+[macOS build](macos_plan.md) (done on 2026-12-07), then this one. It
+starts from [the macOS build's hand-over](apple_tv_handover.md), which says
+what a tvOS build inherits and what it does not, and from the
+measurements below, which answer part of that page's questions.
+
+It was drafted under `AGENTS.md` (the fork inventory, the two-tier gallery
+rule, render performance, load before play, input idioms, direct-to-main
+delivery), [the 64-bit rules](native_64bit_rules.md), the 64-bit plan's
+and the macOS plan's recorded decisions, and FORK-089 and FORK-093.
+
+## Why
+
+- The 64-bit plan's first target was "the owner's Apple TV and
+  self-building developers" (its decisions, 2026-11-15). The 64-bit port
+  and the macOS build were its prerequisites: the same compiler, system
+  libraries and signing.
+- An Apple TV is a games console under the television: a controller, a
+  large screen and no desk.
+
+## Goals
+
+1. Iron Sights runs on Apple TV 4K, built by Apple clang from this
+   repository: picture through the Apple TV's GPU, sound, a game
+   controller and the Siri Remote.
+2. It is the same game as the 64-bit Linux and macOS builds: its
+   simulation matches aarch64 Linux's tick for tick, or each difference is
+   traced and recorded.
+3. A builder installs it on their own Apple TV from their own checkout
+   with documented commands, signed with their own Apple developer team,
+   with their own ROM.
+4. Campaign saves and settings survive the system clearing an app's cache.
+5. Every screen works with a controller and with the Siri Remote alone.
+6. The 32-bit Windows, Linux, browser, 64-bit Linux, Windows x64 and macOS
+   builds are unchanged in behaviour.
+
+## Non-goals
+
+- The App Store, TestFlight, or any build of the game given to someone
+  else (the owner's decision of 2026-11-15; see decision 1).
+- iPhone, iPad and Apple Vision Pro. Much would carry over; none is
+  planned here.
+- A Metal renderer, Vulkan or MoltenVK. ANGLE stays the recorded fallback
+  ([Approaches](#approaches)).
+- Mouse and keyboard play. A keyboard paired with the Apple TV may work
+  through SDL; nothing is promised.
+- Suspend points (no 64-bit build has them), the in-game updater (a
+  builder rebuilds), HDR, the sampling profiler.
+- Multiplayer with more than the controllers the Apple TV pairs.
+
+## Anti-goals
+
+These would make the project a failure even if the game runs:
+
+- A ROM, or anything made from one, in Git, in a CI artifact, or in any
+  build the project publishes.
+- A tvOS change that alters another build's behaviour, maths, pools or
+  timing without the owner's say.
+- A strict-tier file committed to `main` from the Mac.
+- A screen that a Siri Remote cannot leave.
+- Saves that disappear when tvOS clears the app's cache.
+
+## Constraints
+
+- **Strict tier.** Every file under `port/fast3d/` and the 16 files of
+  `STRICT_FILES` (`scripts/port/hand_gallery.py`) needs a fresh, reviewed
+  gallery; the Mac commits such a change on a branch (`midas.galleryDefer`),
+  and the owner's Windows laptop regenerates the gallery and lands it, as
+  for `macos/strict`. Four of the seven files that fail to compile for
+  tvOS are strict tier ("What was measured", 3); the window, the context
+  list and the scene shim's caller are too.
+- **The ROM** is the builder's own. On the Mac it is in the checkout root,
+  ignored by Git, used through `GE_ROM`. CI has no ROM.
+- **No App Store distribution** (2026-11-15). A build reaches an Apple TV
+  only from its builder's Mac, signed with the builder's team.
+- **tvOS forbids other processes.** The tvOS 27.2 SDK marks `fork`,
+  `vfork` and the `exec` family `__TVOS_PROHIBITED` and `posix_spawn`
+  unavailable. Anything that starts a second process needs another way.
+- **Storage.** An app's caches can be cleared by the system. SDL's
+  preference path on tvOS is under `Library/Caches` (measured, 6).
+- **Recorded decisions stand:** widen pointers; write our own; no
+  suspend points at 64 bits; a shipping build's maths does not change
+  without the owner's say; the two-tier gallery rule; the macOS plan's
+  decisions for macOS.
+- **The 64-bit rules** bind every C, C++ and build edit
+  ([the 64-bit rules](native_64bit_rules.md)): storage sized by `sizeof`,
+  no pointer and 32-bit integer mixing, the diagnostics gate before
+  pushing.
+
+## What was measured
+
+On 2026-12-07, `main` at e81d798, on the owner's Mac: macOS 27.2, Apple
+M4 Max, Xcode 27.2 (27B52) with the tvOS 27.2 SDK, the tvOS 27.2
+Simulator SDK and the tvOS 27.2 simulator runtime, all already installed.
+Scratch folders outside the repository; nothing in it was changed. No
+Apple TV device was used.
+
+1. **The SDK.** `AppleTVOS27.2.sdk` has `OpenGLES.framework` with `ES2`
+   and `ES3` headers and `EAGL.h`, each call marked deprecated since tvOS
+   12 (`OPENGLES_DEPRECATED(ios(2.0, 12.0), tvos(9.0, 12.0))`); also
+   `Metal`, `MetalKit`, `GLKit`, `GameController`, `AVFAudio`,
+   `AudioToolbox`, `CoreHaptics`, `Network` and `UIKit`. It has no
+   `AppKit` and no `libcurl`. `fork`, `vfork` and `execl` to `execve` are
+   `__TVOS_PROHIBITED`; `posix_spawn` is `__API_UNAVAILABLE(watchos,
+   tvos)`.
+2. **SDL2 2.32.10 builds for tvOS.** The pinned source archive
+   (`macos_build.py`'s `SDL_VERSION`), configured with CMake
+   (`-DCMAKE_SYSTEM_NAME=tvOS`, deployment target 17.0, static), builds
+   for the device and the simulator in about 15 s each, 266 steps, two
+   warnings. Its configuration has the UIKit video driver, OpenGL ES 1
+   and 2, Metal (video and renderer), MFi and HIDAPI joysticks, Core
+   Audio, and the dummy haptic driver. The device library is 2,123,408
+   bytes.
+3. **The game nearly compiles for tvOS.** Every command of the macOS
+   headless and video trees (395 and 429 files), with the tvOS SDK,
+   `-mtvos-version-min=17.0`, the tvOS SDL2's headers and
+   `-fsyntax-only`, the rest as the trees have it (so
+   `-Werror=unguarded-availability` too): the headless tree compiles but
+   for `port/src/port_macos.c`, and the video tree fails in seven files
+   (`port_macos.c` among them) for three causes:
+   - `fork` and `execve` in `port/fast3d/weapon_worker.cpp:266,284` (the
+     weapon icon worker) and `port/fast3d/posix_dialog.cpp:74,77` (the
+     dialogs), and `execv` in `port/fast3d/save_transfer.cpp:169`;
+   - SDL's Cocoa window handle, `SDL_SysWMinfo.info.cocoa`, which a tvOS
+     SDL2 does not have (it has `uikit`): `port/fast3d/save_transfer.cpp:231`,
+     `port/fast3d/gfx_sdl2.cpp:66`, `port/src/input_pc.c:920`,
+     `port/src/video.c:5798`;
+   - `CGMainDisplayID`, `CGDisplayHideCursor` and `CGDisplayShowCursor`
+     in `port/src/port_macos.c`, which tvOS lacks;
+   Nothing else fails. `port/src/port_macos_panel.c` compiles (it names
+   AppKit's classes as strings) but would find none at run time.
+
+   The renderer compiles as it is: it loads GL through glad, not the
+   system's headers. The link was not tried.
+4. **SDL2 2.32.10 does not start on tvOS 27 as it is.** A probe (SDL2's
+   static library and `SDL2main`, an ES 3.0 context, a teal screen)
+   built for the simulator, signed ad hoc and launched on an Apple TV 4K
+   (4th generation) simulator, stopped at once with `EXC_BREAKPOINT` in
+   UIKit's `_UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption`:
+   UIKit built against the 27 SDK stops an app that has not adopted the
+   scene life cycle, and SDL2's UIKit code has no `UIScene` or
+   `windowScene` in it. A scene manifest in `Info.plist` alone does not
+   pass it.
+5. **With a small shim it draws in OpenGL ES 3.** A scratch copy of SDL2
+   whose `UIKit_CreateWindow` sets the new window's `windowScene` to the
+   connected window scene (waiting up to 2 s for it), and a probe with a
+   scene delegate class named in `Info.plist`'s scene manifest, ran and
+   drew the teal screen at 3840 x 2160: `GL_VERSION` "OpenGL ES 3.0
+   APPLE-24.0.2", `GL_RENDERER` "Apple Software Renderer", GLSL ES 3.00,
+   video driver `uikit`, audio driver `coreaudio`. The simulator draws in
+   software, so a device's GPU is not measured.
+6. **SDL's preference path** on tvOS was the app container's
+   `Library/Caches/probe/glprobe/`, a folder the system may clear.
+7. **The game's ES path** is the one the browser build uses: `gl_es` in
+   `port/fast3d/gfx_opengl.cpp` (16 uses) turns off no-perspective
+   shading (`:478`, `:2516`) and the mip LOD bias (`:1293`), and adds
+   `precision mediump float` to the shaders (`:3143`). The context list
+   is in `port/fast3d/gfx_sdl2.cpp`.
+
+Not measured: a real Apple TV (its GPU, frame time at 4K and 1080p, its
+storage, the remote and controllers); the link of the game for tvOS;
+sentry-native on tvOS; whether ANGLE builds for tvOS; whether SDL3 has
+the scene life cycle; how long a tvOS app's caches survive in practice.
+
+## Approaches
+
+### Graphics
+
+| Approach | Cost | Verdict |
+|---|---|---|
+| OpenGL ES 3 as it is | No new renderer code: the browser's ES path and SDL2's EAGL context; ran on the simulator (5). Deprecated since tvOS 12 and could be removed in a later tvOS; a device's GPU not measured. | **Recommended** (decision 2). |
+| ANGLE (OpenGL ES 3 over Metal) | Two libraries to build, pin, bundle and sign; whether it builds for tvOS is not measured. Survives a removal of Apple's ES. | The fallback: one more entry in the context list. |
+| A Metal backend | About 5,740 lines of GL rewritten behind `struct GfxRenderingAPI`, all strict tier, and kept equal to GL on every platform. | Rejected. |
+
+### SDL and the scene life cycle
+
+| Approach | Cost | Verdict |
+|---|---|---|
+| SDL2 2.32.10 with a pinned patch | A few lines in SDL2's `UIKit_CreateWindow` and a scene delegate in the app (5), applied by the build script to the pinned archive, with its hash. The same SDL2 as every other build. | **Recommended** (decision 3). |
+| SDL3 | Every platform's SDL calls ported (the renderer, input, audio, the window code), all strict tier, for one platform's need; its scene support not measured. | Rejected for this plan. |
+| Our own UIKit shell, no SDL | A window, a GL view, input, sound and the run loop written for tvOS alone. | Rejected. |
+
+### The ROM
+
+| Approach | Cost | Verdict |
+|---|---|---|
+| Copied into the app at build time | The builder's ROM goes into the app bundle on their Mac; nothing to transfer, nothing tvOS can clear. The app then holds a ROM, so it must never leave the builder's hands: the packager refuses to put it anywhere but the builder's own Apple TV, and CI never builds it. | **Recommended** (decision 4). |
+| A transfer page on the local network | The game serves a page; the player uploads the ROM from a phone or computer. A server in the game, its security, and a ROM kept where tvOS can clear it. | Alternative. |
+| Downloaded from an address the player types | Typing a URL with a remote; the ROM must be on a server the player runs. | Rejected. |
+
+### Saves and settings
+
+| Approach | Cost | Verdict |
+|---|---|---|
+| Kept by the system's preferences (`NSUserDefaults`) | Campaign saves (the game's EEPROM is 512 bytes, plus the port's files) and `midas.ini` are small; the preferences survive a cache purge. A bridge from the port's file calls to a key store. | **Recommended** (decision 5), sizes measured in TV-003. |
+| Files under `Library/Caches` | No new code; tvOS may delete them. | Rejected (anti-goal). |
+| iCloud key-value store | Survives a reinstall and moves between Apple TVs; needs the iCloud entitlement and the builder's container. | Later, if the owner wants it. |
+
+### Crash reporting
+
+| Approach | Cost | Verdict |
+|---|---|---|
+| Off on tvOS | The setting is hidden; nothing reports. | **Recommended** (decision 6). |
+| sentry-native, in-process backend | No helper process; not measured on tvOS. | Alternative, measured first. |
+| Sentry's Cocoa SDK | A second SDK with its own symbols path. | Rejected for this plan. |
+
+## Design
+
+### Build
+
+A CMake branch on `CMAKE_SYSTEM_NAME STREQUAL "tvOS"` (`GE_TVOS`), beside
+the macOS one (`APPLE` is true for both; every existing `if(APPLE)` is
+read for which it means). `scripts/port/tvos_build.py`, beside
+`macos_build.py`, builds SDL2 2.32.10 for `appletvos` or
+`appletvsimulator` with the scene patch, then the game, as static
+libraries in one app. The app is an Xcode-free bundle like the macOS one:
+`Info.plist` with the scene manifest, `UIDeviceFamily` 3, the icons and
+Top Shelf image from `make_brand_art.py` (AGENTS.md: a new icon is a
+generator output), the game, and its default files. Deployment target per
+decision 7, with `-Werror=unguarded-availability`.
+
+### The app's life
+
+`port/src/port_tvos.m` (new, Objective-C, not strict tier) holds the
+scene delegate and what UIKit needs: pausing on leaving the foreground,
+the Menu button's meaning at the top level (tvOS returns to the Home
+screen; the game's menus take it first), the idle timer off while
+playing. SDL2's `SDL_main` stays the entry.
+
+### Picture
+
+The context list on tvOS asks for ES 3.0 first (decision 2). The window
+is fullscreen at the display's size; the game's 4:3 and 16:9 handling and
+the HUD scale as on other platforms. Strict-tier branch.
+
+### Input
+
+SDL2 delivers MFi, Xbox and PlayStation controllers and the Siri Remote.
+The remote is a small controller: the touch surface or clickpad as a
+direction, select as A, Menu as B and back, play/pause as Start. Every
+screen is checked with the remote alone and with a controller (AGENTS.md,
+"Input idioms"); a prompt names the control the player holds. The
+keyboard and mouse paths stay compiled and unused.
+
+### Player data
+
+The ROM per decision 4. Saves and settings per decision 5: the port's
+root (`portGetRootDir` and friends) gets a tvOS form whose files live in
+a store that survives a purge. The weapon icon cache, HD textures and the
+Enhanced font pack may live in `Library/Caches`, since each can be
+rebuilt or downloaded again.
+
+### What needs a second process, or AppKit
+
+- The weapon icon worker renders icons in a second run of the game. On
+  tvOS it renders them in the game's own process during the stage load
+  (load before play), or the icons fall back as when the cache is empty;
+  measured in TV-003.
+- The dialogs (`posix_dialog.cpp`) become an in-game message on tvOS.
+- Save backup and restore (`save_transfer.cpp`, the macOS panels) are off
+  on tvOS in this plan; a builder's saves stay on the device.
+- The Enhanced font and HD texture downloads use `libcurl` through
+  `dlopen`, which tvOS lacks: a small NSURLSession transport under the
+  same interface, or the downloads are off; measured in TV-003.
+
+### Signing and installing
+
+The builder's own team signs with an Apple Development certificate and a
+development provisioning profile for their Apple TV, which Xcode makes
+when the Apple TV is paired. `tvos_build.py install` builds, signs and
+installs on a paired Apple TV with `xcrun devicectl` (measured in
+TV-004); on the simulator, `simctl install`. Nothing is notarized or uploaded.
+
+## Verification
+
+1. **The simulation.** The headless game built for the tvOS simulator and
+   run there (`xcrun simctl spawn`, which runs a simulator executable
+   without an app bundle; measured in TV-001): the 600-frame boot, the 20 missions, and the 38
+   simulation streams against aarch64 Linux's, identical.
+2. **The picture.** The app in the simulator draws the title screen,
+   the menus and a mission; the play sets' pictures compared with the
+   macOS build's where the ES path draws the same.
+3. **On the owner's Apple TV.** The app installed from the Mac, played to
+   a mission with a controller and with the remote; frame time at 4K and
+   1080p; the 20 missions from the device if the harness can reach it.
+4. **Storage.** A save made, the app's caches cleared (simulator: delete
+   `Library/Caches`; device: the system's own purge where it can be
+   forced), the save still there.
+5. **Input.** Every screen reached and left with the remote alone, and
+   with a controller.
+6. **No ROM leaks.** The packager refuses to write a bundle with a ROM
+   anywhere but a scratch folder it removes after installing; CI's tvOS
+   job builds without a ROM; a check fails if a ROM-sized file or the
+   ROM's hash appears in an artifact.
+7. **Other builds unchanged.** `compare_win32.py` over each milestone's
+   commits, the macOS whole check, the Linux 64-bit gate, CI.
+
+## Milestones
+
+Each milestone gets its own detailed plan before it starts, accepted by
+the owner, as MAC-001 to MAC-006 did.
+
+1. **TV-001 Headless on the tvOS simulator.** The `GE_TVOS` branch, the
+   headless tree for `appletvsimulator`, `port_macos.c`'s cursor calls
+   kept to macOS, the link, and runs through `simctl spawn`. No
+   strict-tier file. Done when verification 1 holds on `main`.
+2. **TV-002 The app in the simulator.** `tvos_build.py`, SDL2 with the
+   scene patch, `port_tvos.m`, the bundle and its icons, the ES context
+   first, the four Cocoa window-handle uses kept to macOS, the three
+   process uses kept off tvOS. Done when verification 2 holds at the
+   strict branch's tip and the branch is on `main` through the laptop.
+3. **TV-003 Player data, input and what tvOS lacks.** The ROM, saves and
+   settings, the remote and controllers on every screen, the icon worker,
+   the downloads and the dialogs. Done when verification 4 and 5 hold in
+   the simulator.
+4. **TV-004 On the owner's Apple TV.** Signing with the owner's team,
+   `install`, the device measurements and fixes they call for, and the
+   owner's list. Done when verification 3 holds.
+5. **TV-005 The builder's guide and CI.** `tvos.md` (build, install,
+   update, where the data is), a CI job that builds the simulator app
+   and runs the headless checks that need no ROM, the ROM-leak check,
+   and the hand-over. Done when verification 6 and 7 hold and a second
+   checkout builds and installs from the guide alone.
+
+## Decisions for the owner
+
+1. **Who gets it.** *Recommended:* self-build only, as decided on
+   2026-11-15: the builder installs from their own Mac onto their own
+   Apple TV. *Alternatives:* TestFlight for a few people (reopens "No App
+   Store distribution", needs App Store Connect review for outside
+   testers, and a build without a ROM); ad hoc builds for registered
+   devices (a signed app passed to others, which must then carry no ROM).
+2. **Graphics.** *Recommended:* OpenGL ES 3 as it is, measured on the
+   simulator, with ANGLE as the fallback if a device or a later tvOS
+   refuses it. *Alternative:* ANGLE from the start.
+3. **SDL.** *Recommended:* SDL2 2.32.10 with a pinned scene patch,
+   measured in scratch. *Alternative:* SDL3 for every platform.
+4. **The ROM.** *Recommended:* copied into the app on the builder's Mac at
+   install time, never anywhere else. *Alternative:* a transfer page on
+   the local network.
+5. **Saves and settings.** *Recommended:* in the system's preferences,
+   which survive a cache purge, on this Apple TV only. *Alternative:*
+   synced through iCloud as well.
+6. **Crash reporting.** *Recommended:* off on tvOS for this plan, the
+   setting hidden there. *Alternative:* sentry-native's in-process
+   backend, if TV-001 measures that it builds and reports.
+7. **The oldest tvOS.** *Recommended:* tvOS 17, the target the
+   measurements compiled at with no availability error; the plan claims
+   only what a check runs on (the 27.2 simulator and the owner's Apple
+   TV). *Alternative:* the owner's Apple TV's version only.
+
+## Left to the builder
+
+- How each compile cause is kept to its platform.
+- The scene patch's exact form, kept as small as the measurement's.
+- Whether `simctl spawn` can run the play and smoke harnesses as they are,
+  or they gain a simulator runner.
+- The remote's mapping in detail, and the Menu button at the top level.
+- Where the caches live, and the icon worker's in-process form.
+- The NSURLSession transport, or turning the downloads off.
+
+## Needed from the owner
+
+- **Now:** the Apple TV's model and tvOS version, and whether a game
+  controller is paired with it (and which).
+- **Before TV-004:** the Apple TV paired with the Mac in Xcode
+  (Window > Devices and Simulators), on the same network, for
+  development installs.
+- **After TV-002:** a laptop session for the strict branch, as for
+  `macos/strict`.
+- **TV-004:** the owner's list: a session at the television with the
+  remote and a controller, about 20 minutes.
+
+## Milestone status
+
+Update this table before handing off. Record evidence in the notes; do
+not mark a milestone done without it.
+
+| Milestone | Status | Notes |
+|---|---|---|
+| Plan | Drafted (2026-12-07), not accepted | Measured at `main` e81d798 on the Mac, with the tvOS 27.2 SDK and simulator and no Apple TV: SDL2 2.32.10 builds for tvOS; the game's sources compile for tvOS but for seven files with three causes; SDL2 stops at launch on tvOS 27 for want of the scene life cycle, and with a small shim draws an OpenGL ES 3.0 context in the simulator (FORK-123). |
+| TV-001 | Not started | |
+| TV-002 | Not started | |
+| TV-003 | Not started | |
+| TV-004 | Not started | |
+| TV-005 | Not started | |

@@ -1,0 +1,57 @@
+# FORK-123 — Apple TV build plan
+
+**Status:** Drafted on 2026-12-07, not accepted. Documentation only:
+nothing is built for tvOS.
+
+**Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
+64-bit plan (FORK-089) named "the owner's Apple TV and self-building
+developers" as its first target, with no App Store distribution
+(2026-11-15), and the macOS plan (FORK-093) ended with
+[the Apple TV hand-over](../scripts/port/apple_tv_handover.md).
+
+**Now:** [The Apple TV plan](../scripts/port/apple_tv_plan.md) follows the
+macOS plan's form: why, goals, non-goals, anti-goals, constraints, what
+was measured, approaches, design, verification, five milestones (TV-001
+headless on the tvOS simulator, TV-002 the app in the simulator, TV-003
+player data, input and what tvOS lacks, TV-004 on the owner's Apple TV,
+TV-005 the builder's guide and CI), seven decisions for the owner, what
+is left to the builder, what is needed from the owner, and a status
+table. Its recommendations: self-build only, as decided; OpenGL ES 3 as
+the browser build uses it, with ANGLE as the fallback; SDL2 2.32.10 with
+a pinned patch for UIKit's scene life cycle; the builder's ROM copied
+into the app on their Mac and nowhere else; saves and settings in the
+system's preferences, which survive a cache purge; crash reporting off on
+tvOS; tvOS 17 as the oldest.
+
+*What was measured (2026-12-07, `main` e81d798, the owner's Mac, Xcode
+27.2 with the tvOS 27.2 SDK, simulator SDK and runtime; scratch folders
+outside the repository; no Apple TV).* The SDK still ships OpenGL ES 2
+and 3, deprecated since tvOS 12, and marks `fork`, `vfork`, the `exec`
+family and `posix_spawn` unavailable; it has no AppKit and no libcurl.
+SDL2 2.32.10 from the pinned archive builds static for the tvOS device
+and simulator (266 steps, about 15 s each) with UIKit video, OpenGL ES,
+Metal, MFi and HIDAPI joysticks and Core Audio. Compiled for tvOS with
+`-fsyntax-only`, the macOS headless and video trees' commands fail in
+seven files for three causes: `fork` and `exec` in `weapon_worker.cpp`,
+`posix_dialog.cpp` and `save_transfer.cpp`; SDL's Cocoa window handle in
+`save_transfer.cpp`, `gfx_sdl2.cpp`, `input_pc.c` and `video.c`; Core
+Graphics cursor calls in `port_macos.c`; the renderer compiles. A probe
+built with SDL2 for the Apple TV 4K (4th generation) simulator stopped at
+launch in UIKit's check for scene life cycle adoption, which the 27 SDK
+enforces and SDL2 2.32.10 lacks; an `Info.plist` scene manifest alone
+did not pass it. A scratch copy of SDL2 that attaches its window to the
+connected window scene, with a scene delegate in the probe, drew an
+OpenGL ES 3.0 context (`OpenGL ES 3.0 APPLE-24.0.2`, the simulator's
+"Apple Software Renderer", GLSL ES 3.00) at 3840 x 2160, with the
+`uikit` video and `coreaudio` audio drivers. SDL's preference path there
+was under `Library/Caches`. The simulator was shut down and the probe
+uninstalled afterwards; the probe's three crash reports are in
+`~/Library/Logs/DiagnosticReports`.
+
+**Sources:** `scripts/port/apple_tv_plan.md` (new),
+`scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
+(link to it).
+
+**Validation:** Documentation only. The measurements above are the plan's
+inputs, taken on scratch copies; nothing in the repository was built for
+tvOS. `fork_inventory.py` and the relative links were checked.

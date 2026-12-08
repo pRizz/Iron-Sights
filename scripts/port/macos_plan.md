@@ -19,7 +19,8 @@ on `main` that day; MAC-003 landed from the laptop on 2026-12-06, passed
 the Mac's check on `main` that day, and its owner's list was through on
 2026-12-07; MAC-004, MAC-005 and MAC-006 were each planned, built and
 checked on 2026-12-07. The Apple TV build starts from
-[its hand-over](apple_tv_handover.md).
+[its hand-over](apple_tv_handover.md); [its plan](apple_tv_plan.md) was
+drafted on 2026-12-07 (FORK-123).
 
 This plan was drafted under `AGENTS.md` (the fork inventory, the two-tier
 gallery rule, render performance, load before play, direct-to-main
