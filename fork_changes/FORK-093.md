@@ -3985,6 +3985,35 @@ the signature is not by team 2QYZ88DN8A`. Not yet run: a Developer ID
 signature, a submission to Apple and stapling (Task 3, which needs the
 owner's certificate and notary key).
 
+**MAC-006's credentials (2026-12-07).** The owner asked how to make them
+and whether any of it could be automated. `scripts/port/macos_signing_setup.sh`
+is a seven-stage wizard (the `/wizard` skill's library, unedited, and
+its stages) that the owner runs: the Developer ID Application
+certificate through Xcode, or Apple's page as a fallback, waited for in
+the keychain; the App Store Connect key moved to
+`~/.appstoreconnect/private_keys` (mode 600, folder 700), its Key ID
+read from the file name; `notarytool store-credentials iron-sights`,
+checked with `notarytool history`; the certificate exported from
+Keychain Access with a generated password pasted from the clipboard,
+checked by importing it into a throwaway keychain that must show one
+identity, the Developer ID one; the five secrets through `gh secret set`
+on standard input; and the key's backup. No value is printed or written
+into the repository, and no session saw one. It passed `bash -n` and
+`shellcheck` (only the library's unused `RED`). The owner ran it on
+2026-12-07 and said it was done. Checked after, without reading any
+value: `security find-identity` lists `Developer ID Application: ...
+(2QYZ88DN8A)`, SHA-1 `653FB3DE6430FF38ACF8445B8B512BA7F7EFC0CF`, twice
+(the login keychain holds it once; the second listing is the same
+certificate from the data protection keychain Xcode also writes to);
+`notarytool history --keychain-profile iron-sights` answers "No
+submission history."; `gh secret list` shows the five names, set at
+01:11 UTC on 2026-12-08; the `.p12` is gone from the Desktop. A
+scratch file signed with that SHA-1 carried the Developer ID authority
+chain and a secure timestamp. `resolve_identity` had counted the two
+listings as two identities and would have refused it ("matches
+several"); it now takes one certificate listed twice as one identity
+(`test_package_macos.py`, 70 tests).
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

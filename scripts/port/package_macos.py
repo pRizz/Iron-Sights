@@ -69,7 +69,9 @@ def resolve_identity(wanted: str, listing: str, development: bool) -> Identity:
     or whose name holds it. Only a Developer ID Application certificate signs a download; an Apple
     Development one is taken only with DEVELOPMENT (a local test). Raises otherwise."""
     found = IDENTITY_LINE.findall(listing)
-    matches = [(sha1, name) for sha1, name in found if wanted.upper() == sha1 or wanted in name]
+    # One certificate can be listed twice (the login keychain and the data protection keychain
+    # Xcode also writes to, measured with the owner's Developer ID): it is one identity.
+    matches = sorted({(sha1, name) for sha1, name in found if wanted.upper() == sha1 or wanted in name})
     if not matches:
         raise ValueError(f"no signing identity in the keychain matches {wanted!r}")
     if len(matches) > 1:

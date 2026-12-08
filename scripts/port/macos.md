@@ -814,6 +814,19 @@ in CI, never prints them, waits up to 30 minutes a submission, prints
 the service's log on a refusal, and fails unless `stapler validate`
 passes and `spctl` says `source=Notarized Developer ID`.
 
+**Making the credentials.** `bash scripts/port/macos_signing_setup.sh`, run
+by the owner in Terminal, walks through the Developer ID Application
+certificate (Xcode's Manage Certificates, or Apple's web page), an App
+Store Connect team key with the Developer role (kept in
+`~/.appstoreconnect/private_keys`), the `iron-sights` notarytool profile
+(checked with `notarytool history`), the certificate exported as a
+`.p12` (checked by importing it into a throwaway keychain, which must
+show the Developer ID identity alone) and the five GitHub secrets, set
+through `gh`'s standard input. It prints no value, writes none into the
+repository, pastes the `.p12`'s generated password from the clipboard
+and clears it, and deletes the `.p12` on exit. Run it again to renew the
+certificate or replace the key.
+
 **A run of the real bundle by a tool** carries the identifier the
 player's own copy does, so what it leaves, the player's copy finds. It
 is always hidden (the variables of "Hidden runs and visible ones"; the

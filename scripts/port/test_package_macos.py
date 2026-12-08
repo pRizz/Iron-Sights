@@ -356,6 +356,15 @@ class Identities(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no signing identity"):
             package_macos.resolve_identity("Nobody", IDENTITIES, False)
 
+    def test_one_certificate_listed_twice_is_one_identity(self):
+        # Arrange
+        listing = IDENTITIES.replace("     2 valid", "  3) 0123456789ABCDEF0123456789ABCDEF01234567 "
+                                     '"Developer ID Application: Example Person (2QYZ88DN8A)"\n     3 valid')
+        # Act
+        identity = package_macos.resolve_identity("Developer ID Application", listing, False)
+        # Assert
+        self.assertEqual(identity, DEVELOPER_ID)
+
     def test_an_identity_matching_several_is_refused(self):
         # Act and assert
         with self.assertRaisesRegex(ValueError, "several"):
