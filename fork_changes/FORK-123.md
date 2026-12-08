@@ -1,8 +1,8 @@
 # FORK-123 — Apple TV build plan
 
 **Status:** Accepted by the owner on 2026-12-07, all seven decisions as
-recommended. Documentation only: nothing is built for tvOS. TV-001 is
-next.
+recommended. Documentation only: nothing is built for tvOS in the
+repository. TV-001's plan is drafted and waits for the owner.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -56,7 +56,35 @@ plan's status, decisions, input, verification and owner sections say
 so, and `AGENTS.md` gained a bullet pointing at the plan, in place of
 the macOS bullet's "gets its own plan after it".
 
-**Sources:** `scripts/port/apple_tv_plan.md` (new), `AGENTS.md`,
+*TV-001 planned (2026-12-07, `main` e1881f6).*
+[TV-001's plan](../scripts/port/apple_tv_tv_001.md) has eight tasks: a
+tvOS toolchain file (`cmake/tvos.cmake`, tvOS 17, no bundle), a
+simulator helper (`scripts/port/tvos_sim.py`), the five places the
+harnesses start the game, the missions and play sets, the sanitizers,
+the simulation comparison with aarch64 Linux, a CI link step and the
+close; three decisions for the owner (an environment variable for the
+harnesses, keeping `-undefined dynamic_lookup`, the CI step now). Its
+measurements, on scratch trees from the unedited checkout: every one of
+the 395 headless C files compiles for tvOS, so the parent plan's three
+headless failures were its syntax-only run's artefact, and the Core
+Graphics cursor calls are video-only (moved to TV-002); the configure
+stops only at `CMakeLists.txt:69`, the Apple Silicon check, because a
+cross build leaves `CMAKE_SYSTEM_PROCESSOR` empty; with it set the
+simulator and device trees link (`OK: 705 weak references, 0 strong`,
+`platform TVOSSIMULATOR` and `TVOS`, `minos 17.0`), adding only the
+linker's `-undefined dynamic_lookup is deprecated` warning to macOS's.
+Through `xcrun simctl spawn` the 600-frame boot exits 0 with every arena
+above 4 GB, Dam runs 1,800 frames in 30 s, four Dam runs at once pass
+in one simulator, and the game's root and save are beside the
+executable. `simctl spawn` starts the child in the device's data folder,
+passes only `SIMCTL_CHILD_` variables, passes an exit status through,
+turns a signal into 128 + n with a line of its own, and ends the child
+when it is killed. The `GE_COMPARE` and `GE_SANITIZE` trees build and
+boot 600 frames (the latter with the tvOS simulator's ASan runtime and
+no report). The simulator was shut down afterwards.
+
+**Sources:** `scripts/port/apple_tv_plan.md` (new),
+`scripts/port/apple_tv_tv_001.md` (new), `AGENTS.md`,
 `scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
 (link to it).
 

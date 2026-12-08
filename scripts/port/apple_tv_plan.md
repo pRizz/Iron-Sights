@@ -314,13 +314,15 @@ TV-004); on the simulator, `simctl install`. Nothing is notarized or uploaded.
 Each milestone gets its own detailed plan before it starts, accepted by
 the owner, as MAC-001 to MAC-006 did.
 
-1. **TV-001 Headless on the tvOS simulator.** The `GE_TVOS` branch, the
-   headless tree for `appletvsimulator`, `port_macos.c`'s cursor calls
-   kept to macOS, the link, and runs through `simctl spawn`. No
-   strict-tier file. Done when verification 1 holds on `main`.
+1. **TV-001 Headless on the tvOS simulator.** A tvOS toolchain file,
+   the headless trees for `appletvsimulator` and `appletvos`, the link,
+   and the harnesses run through `simctl spawn`. No strict-tier file.
+   Done when verification 1 holds on `main`. [Its plan](apple_tv_tv_001.md)
+   measured that the headless game needs no source edit for tvOS.
 2. **TV-002 The app in the simulator.** `tvos_build.py`, SDL2 with the
    scene patch, `port_tvos.m`, the bundle and its icons, the ES context
-   first, the four Cocoa window-handle uses kept to macOS, the three
+   first, the four Cocoa window-handle uses and `port_macos.c`'s cursor
+   calls kept to macOS, the three
    process uses kept off tvOS. Done when verification 2 holds at the
    strict branch's tip and the branch is on `main` through the laptop.
 3. **TV-003 Player data, input and what tvOS lacks.** The ROM, saves and
@@ -400,7 +402,7 @@ not mark a milestone done without it.
 | Milestone | Status | Notes |
 |---|---|---|
 | Plan | Accepted (2026-12-07) | All seven decisions as recommended. The owner's device: Apple TV 4K A2843, tvOS 27.2.1, with PS5 DualSense controllers. Measured at `main` e81d798 on the Mac, with the tvOS 27.2 SDK and simulator and no Apple TV: SDL2 2.32.10 builds for tvOS; the game's sources compile for tvOS but for seven files with three causes; SDL2 stops at launch on tvOS 27 for want of the scene life cycle, and with a small shim draws an OpenGL ES 3.0 context in the simulator (FORK-123). |
-| TV-001 | Not started | |
+| TV-001 | Planned (2026-12-07), not accepted | [Its plan](apple_tv_tv_001.md), drafted at `main` e1881f6 with three decisions for the owner. Measured in scratch, with no source edit: the headless game builds for the tvOS simulator and the Apple TV (`OK: 705 weak references, 0 strong`, `minos 17.0`) once a toolchain file sets the processor; in the simulator, through `simctl spawn`, it boots 600 frames, plays Dam, and its comparison and sanitizer trees boot (FORK-123, "TV-001 planned"). |
 | TV-002 | Not started | |
 | TV-003 | Not started | |
 | TV-004 | Not started | |
