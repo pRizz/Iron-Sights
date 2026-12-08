@@ -942,6 +942,27 @@ if(EMSCRIPTEN)
 else()
     set_target_properties(ge PROPERTIES OUTPUT_NAME IronSights)
 endif()
+# The tvOS app (TV-002, scripts/port/apple_tv_tv_002.md): the scene delegate
+# UIKit's scene life cycle needs (port_tvos.m, Objective-C) and the app's
+# Info.plist, embedded in the executable so a bare executable runs under
+# simctl spawn. The bundle identifier is the macOS app's by default (the
+# plan's decision 3); another builder passes their own.
+if(CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND GE_VIDEO)
+    enable_language(OBJC)
+    set(GE_TVOS_BUNDLE_ID "io.github.prizz.iron-sights" CACHE STRING "The tvOS app's bundle identifier")
+    if(GE_TVOS_SDK STREQUAL "appletvos")
+        set(GE_TVOS_PLATFORM AppleTVOS)
+    else()
+        set(GE_TVOS_PLATFORM AppleTVSimulator)
+    endif()
+    set(GE_TVOS_INFO_PLIST ${CMAKE_BINARY_DIR}/tvos/Info.plist)
+    configure_file(${CMAKE_SOURCE_DIR}/port/tvos/Info.plist.in ${GE_TVOS_INFO_PLIST} @ONLY)
+    target_sources(ge PRIVATE ${CMAKE_SOURCE_DIR}/port/src/port_tvos.m)
+    set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_tvos.m APPEND PROPERTY
+        COMPILE_OPTIONS -fobjc-arc -Wall -Wextra -Werror)
+    target_link_options(ge PRIVATE "LINKER:-sectcreate,__TEXT,__info_plist,${GE_TVOS_INFO_PLIST}")
+    set_property(TARGET ge APPEND PROPERTY LINK_DEPENDS ${GE_TVOS_INFO_PLIST})
+endif()
 if(EMSCRIPTEN)
     midas_web_target(ge)
 else()

@@ -12,8 +12,9 @@ no report, and its simulation matches the aarch64 Linux build's; CI builds
 both tvOS trees on every push. Players get nothing. TV-002, the app in the
 simulator, has its detailed plan, [apple_tv_tv_002.md](../scripts/port/apple_tv_tv_002.md),
 accepted by the owner on 2026-12-08 with its three decisions as
-recommended. Its Tasks 1 (SDL2 for tvOS with the scene patch) and 2 (the
-video tree links for tvOS) are done; Task 3 is next.
+recommended. Its Tasks 1 (SDL2 for tvOS with the scene patch), 2 (the
+video tree links for tvOS) and 3 (the game starts as a tvOS app) are done;
+Task 4 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -444,6 +445,35 @@ the same before and after; the aarch64 gate 392 and 435 files with 0
 failed, 0 narrowings, 3 unprototyped calls allowed; `compare_win32.py`
 identical in loaded code and data.
 
+TV-002 Task 3 (2026-12-08): the game starts as a tvOS app. The tvOS video
+build compiles `port/src/port_tvos.m` (new; CMake enables Objective-C for
+it alone, with ARC and `-Wall -Wextra -Werror`): `IronSightsSceneDelegate`,
+the scene delegate UIKit's scene life cycle needs, holding only the window
+property, as SDL2 puts its window in the scene itself.
+`port/tvos/Info.plist.in` (new) is filled in for the tree as
+`<build>/tvos/Info.plist` (the identifier from `GE_TVOS_BUNDLE_ID`, default
+`io.github.prizz.iron-sights` as decided; the platform from
+`GE_TVOS_SDK`; `MinimumOSVersion` from `GE_TVOS_DEPLOYMENT_TARGET`; device
+family 3, arm64, indirect input events, one scene naming the delegate) and
+embedded in the executable's `__TEXT,__info_plist` section, so a bare
+executable runs under `simctl spawn`. `port/src/main.c` includes
+`SDL_main.h` before `main` in the tvOS video build, so SDL2main's `main`
+starts UIKit and calls the game's as `SDL_main`, and on every tvOS build
+makes the root the working folder, since a launched app's is its bundle and
+a spawned one's the simulated device's data folder. `test_tvos_cmake.py`
+reads the configured plist and the link line, and checks the headless build
+has neither. In the simulator the spawned bare executable, with `GE_ROM`, a
+scratch `GE_DATA_ROOT` and `GE_FRAMES=120`, started SDL under UIKit (no
+`SDL_main.h` complaint, no signal 5), made its root and stopped at the
+context list, which has no OpenGL ES entry until Task 4; nothing was
+written in the simulator's data folder. Checked in the strict branch's
+working tree: both tvOS video trees and both headless trees link with 0
+strong references; `OK: ran 600 frames` in the simulator and on macOS; the
+macOS video smoke 20 `PASS` in 2 min 32 s; `main.c`'s macOS objects (both
+trees) disassemble the same before and after; the aarch64 gate 392 and 435
+files with 0 failed, 0 narrowings, 3 unprototyped calls allowed;
+`compare_win32.py` identical in loaded code and data.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -451,7 +481,8 @@ identical in loaded code and data.
 `scripts/port/tvos_sim_testkit.py` (new),
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
 (new), `scripts/port/tvos/sdl2-scene.patch` (new),
-`scripts/port/test_tvos_guards.py` (new), `port/src/port_macos.c`,
+`scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
+`port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, and on `tvos/strict`
 `port/fast3d/gfx_sdl2.cpp`, `port/fast3d/save_transfer.cpp`,
 `port/fast3d/weapon_worker.cpp`, `port/fast3d/posix_dialog.cpp`,
