@@ -125,3 +125,14 @@ passed the tightened test; the `linux-x86_64` job stopped before packaging
 (FORK-031). In CI run 45550221862 on b688f64 the `linux-x86_64` job ran all ten
 cases on GitHub's x86_64 runner, the real AppImage included, with the tightened
 assertion, and passed; `linux` passed again.
+
+**The opt-out's menu path (2026-12-07).** The toggle has been on the
+Iron Sights > System page for some time, but five texts still sent players to
+"Port Options > Crash Reporting": the release notes' crash reporting
+sentence (`.github/workflows/windows-release.yml`), both Linux
+`START-HERE` notes (`scripts/port/linux/START-HERE.txt`,
+`START-HERE-x86_64.txt`), the legacy `scripts/port/package_release.ps1` and
+the Windows console line at start-up (`port/crash/reporting_win.c`). They now
+say Gameplay > Iron Sights > System > Crash Reporting (the console line:
+Iron Sights > System > Crash Reporting), as the Windows and macOS notes
+already did. The change is to strings only; no test checks them.

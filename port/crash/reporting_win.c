@@ -146,7 +146,7 @@ static void startReporting(void)
     p_sentry_set_tag("architecture", portBuildArchitecture());
     p_sentry_user_consent_give();
     sSdkFilter = SetUnhandledExceptionFilter(reportException);
-    portConLogf("ge: crash reporting ON (Sentry); opt out in Port Options or [diagnostics] crash_reporting=0\n");
+    portConLogf("ge: crash reporting ON (Sentry); opt out in Iron Sights > System > Crash Reporting or [diagnostics] crash_reporting=0\n");
 }
 #endif
 
