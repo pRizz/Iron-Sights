@@ -7,8 +7,8 @@
 
 **Status:** Drafted on 2026-12-08 from measurements on `main` at b80c631;
 accepted by the owner on 2026-12-08, all three
-[decisions](#decisions-for-the-owner) as recommended. Nothing is built yet;
-Task 1 is next.
+[decisions](#decisions-for-the-owner) as recommended. Task 1 is done
+(SDL2 for tvOS with the scene patch); Task 2 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -178,8 +178,8 @@ git worktree add -b tvos/strict ../Iron-Sights-tvos-strict main
   today; the 64-bit gate passes.
 - **tvOS-only code** lives in `port/src/port_tvos.m` (Objective-C; CMake
   enables `OBJC` only when `CMAKE_SYSTEM_NAME` is `tvOS`), under `-Wall
-  -Wextra -Werror` and under 500 lines, and in `port/tvos/` (the
-  `Info.plist` template and the scene patch). An edit to a shared file is
+  -Wextra -Werror` and under 500 lines, in `port/tvos/` (the
+  `Info.plist` template), and in `scripts/port/tvos/` (the scene patch). An edit to a shared file is
   behind `TARGET_OS_TV`; one that is macOS's alone becomes
   `TARGET_OS_OSX` where tvOS would otherwise compile it.
 - **No ROM in any bundle, artifact or Git.** TV-002 runs the game in the
@@ -281,23 +281,32 @@ step 5 about 15 minutes.
   `SCENE_PATCH: Path`, used by later tasks; SDL's version and SHA-256
   imported from `macos_build.py`.
 
-- [ ] **Step 1:** The patch: the measured 13 lines in
+- [x] **Step 1:** The patch: the measured 13 lines in
   `src/video/uikit/SDL_uikitwindow.m`'s `UIKit_CreateWindow`, which give
   the new window the connected window scene, waiting up to 2 s for it,
   under `@available(tvOS 13.0, iOS 13.0, *)`; its comment names this plan.
-- [ ] **Step 2:** `test_tvos_build.py`, failing first: the patch applies
+- [x] **Step 2:** `test_tvos_build.py`, failing first: the patch applies
   whole to the pinned archive (`patch --dry-run -p1`), an archive with
   another hash is refused before unpacking, the configure arguments carry
   `-DCMAKE_SYSTEM_NAME=tvOS`, the SDK, `-DCMAKE_OSX_DEPLOYMENT_TARGET`
   read from `cmake/tvos.cmake`, `-DSDL_STATIC=ON -DSDL_SHARED=OFF
   -DSDL_TESTS=OFF`, and the source prefix maps of `macos_build.py`.
   Skips off a Mac where it needs Xcode.
-- [ ] **Step 3:** `tvos_build.py sdl`, reusing `macos_build.py`'s
+- [x] **Step 3:** `tvos_build.py sdl`, reusing `macos_build.py`'s
   `download`, `prefix_map` and `run`; a built prefix whose recorded hash
   and patch hash match is reused.
-- [ ] **Step 4:** Both SDKs build (about 15 s each, 266 steps); the tests
+- [x] **Step 4:** Both SDKs build (about 15 s each, 266 steps); the tests
   pass; `test_tvos_build.py` joins CI's tests list. FORK-123; commit;
   push. No task check yet beyond TV-001's.
+
+As done (2026-12-08): `scripts/port/tvos/sdl2-scene.patch` is the measured
+13 lines with a comment naming this plan (15 with it). `tvos_build.py sdl`
+unpacks a fresh source for each SDK, applies the patch with `patch
+--dry-run` first, configures with `-Werror=unguarded-availability` as the
+macOS build does, and records its inputs in `tvos-sdl.json`. Each SDK built
+in about 16 s; the objects say platform 8 (simulator) and 3 (Apple TV),
+`minos 17.0`, and name no home folder. The install also writes
+`libSDL2_test.a`, unused.
 
 ### Task 2: The video tree compiles and links for tvOS
 

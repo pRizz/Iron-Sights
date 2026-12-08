@@ -12,7 +12,8 @@ no report, and its simulation matches the aarch64 Linux build's; CI builds
 both tvOS trees on every push. Players get nothing. TV-002, the app in the
 simulator, has its detailed plan, [apple_tv_tv_002.md](../scripts/port/apple_tv_tv_002.md),
 accepted by the owner on 2026-12-08 with its three decisions as
-recommended; nothing of it is built yet, and its Task 1 is next.
+recommended. Its Task 1 (SDL2 for tvOS with the scene patch) is done; Task 2
+is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -390,11 +391,33 @@ Shelf image; the bundle identifier `io.github.prizz.iron-sights`, the
 macOS app's, with `--bundle-id` and `GE_TVOS_BUNDLE_ID` for other
 builders.
 
+TV-002 Task 1 (2026-12-08): SDL2 for tvOS. `scripts/port/tvos_build.py
+sdl --sdk appletvsimulator|appletvos` builds the pinned SDL2 2.32.10
+(`macos_build.py`'s version, URL and SHA-256, reusing the macOS build's
+download when it is there) as static arm64 libraries at the toolchain
+file's `GE_TVOS_DEPLOYMENT_TARGET`, into `build/tvos/deps/<sdk>`, with
+source paths mapped and `-Werror=unguarded-availability`. First it applies
+`scripts/port/tvos/sdl2-scene.patch`: in `UIKit_CreateWindow` the new
+window takes the app's connected window scene, waiting up to 2 s for it,
+because an app built with the tvOS 27 SDK shows no window outside a scene.
+`patch --dry-run` runs first, so a patch that does not apply whole changes
+nothing and fails the build; an archive with another hash is refused before
+it is unpacked; `tvos-sdl.json` records the archive's and the patch's
+hashes, the SDK and the target, and a prefix whose record matches is
+reused. Each SDK built in about 16 s; `SDL_uikitwindow.m.o` is platform 8
+(simulator) or 3 (Apple TV), `minos 17.0`, and holds the scene code, and
+neither library names the home folder. `python3
+scripts/port/test_tvos_build.py`: 14 tests pass, the patch applied whole to
+the pinned archive among them (skipped where the archive is not fetched);
+it joins CI's tests job.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
 `.github/workflows/windows-release.yml` (its tests job),
 `scripts/port/tvos_sim_testkit.py` (new),
+`scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
+(new), `scripts/port/tvos/sdl2-scene.patch` (new),
 `scripts/port/lp64_equiv_expected.txt` (its header), `scripts/port/lp64_boot.py`,
 `scripts/port/audit_buffers.py`, `scripts/port/lp64_play_run.py`,
 `scripts/port/lp64_play.py`, `scripts/port/lp64_equiv.py` and their

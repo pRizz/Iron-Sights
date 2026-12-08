@@ -139,6 +139,7 @@ jobs:
           python3 scripts/port/test_notarize_macos.py
           python3 scripts/port/test_macos_ci_keychain.py
           python3 scripts/port/test_tvos_sim.py
+          python3 scripts/port/test_tvos_build.py
           bash scripts/port/test_harness_widths.sh
           bash scripts/port/test_macos_harnesses.sh
           bash scripts/port/test_abi_probe.sh

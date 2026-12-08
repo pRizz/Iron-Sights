@@ -1,0 +1,24 @@
+--- a/src/video/uikit/SDL_uikitwindow.m
++++ b/src/video/uikit/SDL_uikitwindow.m
+@@ -208,6 +208,21 @@
+         /* ignore the size user requested, and make a fullscreen window */
+         /* !!! FIXME: can we have a smaller view? */
+         uiwindow = [[SDL_uikitwindow alloc] initWithFrame:data.uiscreen.bounds];
++        /* Iron Sights (scripts/port/apple_tv_tv_002.md, Task 1): an app built
++         * with the tvOS 27 SDK must use the scene life cycle, so a window
++         * without a scene is never shown. Give it the app's window scene,
++         * waiting up to 2 s for the scene to connect. */
++        if (@available(tvOS 13.0, iOS 13.0, *)) {
++            for (int i = 0; i < 200 && [UIApplication sharedApplication].connectedScenes.count == 0; i++) {
++                [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
++            }
++            for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
++                if ([scene isKindOfClass:[UIWindowScene class]]) {
++                    uiwindow.windowScene = (UIWindowScene *)scene;
++                    break;
++                }
++            }
++        }
+ 
+         /* put the window on an external display if appropriate. */
+         if (data.uiscreen != [UIScreen mainScreen]) {
