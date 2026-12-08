@@ -5,7 +5,7 @@
 **Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Tasks 1 (2026-12-07), 2, 3 and 4
+the tasks are written for them. Tasks 1 (2026-12-07) and 2 to 5
 (2026-12-08) are done; a ticked box below is a step done, and FORK-123 records what
 ran.
 
@@ -370,8 +370,8 @@ python3 scripts/port/tvos_sim.py run -- python3 scripts/port/lp64_boot.py --rom 
 python3 scripts/port/tvos_sim.py run -- python3 scripts/port/audit_buffers.py --mission-smoke build/tvos/sanitize/IronSights --rom "$ROM" --frames 1800 --fixed-tick --jobs 4 --output build/tvos/smoke/sanitize.json
 ```
 
-- [ ] **Step 1:** The boot passes with no report (as measured).
-- [ ] **Step 2:** The mission smoke gives the reports the macOS sanitizer
+- [x] **Step 1:** The boot passes with no report (as measured).
+- [x] **Step 2:** The mission smoke gives the reports the macOS sanitizer
   smoke gives and no other (MAC-001 Task 6 and FORK-093 list them); a new
   kind is diagnosed. Task check; FORK-123; commit; push.
 

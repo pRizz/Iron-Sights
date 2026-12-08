@@ -2,11 +2,12 @@
 
 **Status:** The plan was accepted by the owner on 2026-12-07, all seven
 decisions as recommended. TV-001 is in progress: Task 1 (the toolchain
-file), Task 2 (the simulator helper), Task 3 (the harnesses) and Task 4
-(the missions and play sets) are done, so the headless game builds for
-the tvOS simulator and the Apple TV from `main`, and in the simulator,
-through `scripts/port/tvos_sim.py`, it passes the 20-mission smoke and
-the 117 play cases; players get nothing.
+file), Task 2 (the simulator helper), Task 3 (the harnesses), Task 4
+(the missions and play sets) and Task 5 (the sanitizers) are done, so
+the headless game builds for the tvOS simulator and the Apple TV from
+`main`, and in the simulator, through `scripts/port/tvos_sim.py`, it
+passes the 20-mission smoke and the 117 play cases, and its sanitizer
+build the smoke with no report; players get nothing.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -234,6 +235,28 @@ and for `build/mac/headless`, `test_macos_build.py` passes); step 5 was
 not run, since the task changed no file it compiles or compares (its
 last run, for Task 3 at the same sources, passed). The runs' outputs, outside Git,
 were deleted afterwards; the figures above are what they showed.
+
+*TV-001 Task 5 (2026-12-08, `main` d65a68a): the sanitizers in the
+simulator.* With no change to any file, `build/tvos/sanitize`
+(`-DGE_SANITIZE=ON` with `cmake/tvos.cmake`, which implies headless)
+built in 6 s: `OK: 705 weak references, 0 strong`, `platform
+TVOSSIMULATOR`, `minos 17.0`, linking
+`@rpath/libclang_rt.asan_tvossim_dynamic.dylib`; its warnings were
+`null-character` and the `dynamic_lookup` deprecation, without macOS's
+alignment warning. Every file compiles with `-fsanitize=address`,
+`-fsanitize=undefined` and `-fno-sanitize-recover=all`, and with
+MAC-001 Task 6's clang exclusions (`-fno-sanitize=array-bounds,
+object-size,float-cast-overflow`, and `pointer-overflow` for
+`src/game/model.c`), as on macOS. In the simulator, through
+`tvos_sim.py run`: the 600-frame boot `OK: ran 600 frames` in 17 s, and
+`audit_buffers.py --mission-smoke --frames 1800 --fixed-tick --jobs 4`
+20 `PASS` in 2 min 36 s, no log holding `runtime error`,
+`AddressSanitizer`, `ERROR:` or `SUMMARY:`: the reports the macOS
+sanitizer smoke gives, which are none. That the sanitizers were armed:
+the same executable run in the simulator with `ASAN_OPTIONS=help=1`
+printed `Available flags for AddressSanitizer:`. The task check: steps 1
+to 4 as for Task 4; step 5 not run, for the same reason. The smoke's
+output, outside Git, was deleted afterwards; the tree is kept.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
