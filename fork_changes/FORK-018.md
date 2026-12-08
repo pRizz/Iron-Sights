@@ -7,6 +7,17 @@ Task 11 (FORK-089) a release also carries and attests the three x86_64 Linux
 packages, seventeen assets in all: the first is `build-415.1-5a3b99fe7f1f`
 (CI run 45866116537 on 5a3b99f, every job passed; its attestation covers 8
 subjects).
+The workflow is shown on GitHub as `Native builds and provenance` from
+2026-12-07; it was `Windows builds and provenance` until then, and earlier
+runs and the entries that cite them keep that name. It had come to build
+and check every native package (Windows x86 and x64, Linux i686 and x86_64,
+the notarized macOS package) and publish each release, which it names
+`Native build N`. Only the display name changed: the file stays
+`.github/workflows/windows-release.yml`, because each release's attestation
+records that path and the shipped `VERIFY.txt` and `release_inputs.py`
+require it, so renaming the file would fail verification for players
+following an older `VERIFY.txt`.
+
 FORK-030 adds a separate MSVC x86 reporter build, exact symbol/source uploads and
 a packaged Windows crash-reporting smoke gate. The game itself remains a GCC x86
 build. The player ZIP now includes the optional Sentry runtime, license and

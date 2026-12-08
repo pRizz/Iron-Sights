@@ -1,4 +1,4 @@
-name: Windows builds and provenance
+name: Native builds and provenance
 
 on:
   push:
