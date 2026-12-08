@@ -6,8 +6,8 @@
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
 the tasks are written for them. **TV-001 is done (2026-12-08):** Tasks 1
-(2026-12-07) and 2 to 8 (2026-12-08) are done; a ticked box below is a step done, and FORK-123 records what
-ran.
+(2026-12-07) and 2 to 8 (2026-12-08) are done; a ticked box below is a
+step done, and FORK-123 records what ran.
 
 **Goal:** The 64-bit headless game builds for tvOS from `main`, and in the
 tvOS simulator boots, plays the 20 missions and the play sets, passes the

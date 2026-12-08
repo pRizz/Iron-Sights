@@ -2,14 +2,14 @@
 
 **Status:** The plan was accepted by the owner on 2026-12-07, all seven
 decisions as recommended. TV-001 is done (2026-12-08): Task 1 (the toolchain
-file), Task 2 (the simulator helper), Task 3 (the harnesses), Task 4
-(the missions and play sets), Task 5 (the sanitizers), Task 6 (the
-comparison), Task 7 (CI's tvOS build step) and Task 8 (the close) are done, so the headless game builds for the tvOS
-simulator and the Apple TV from `main`, and in the simulator, through
-`scripts/port/tvos_sim.py`, it passes the 20-mission smoke and the 117
-play cases, its sanitizer build the smoke with no report, and its
-simulation matches the aarch64 Linux build's; CI builds both tvOS
-trees on every push. Players get nothing. TV-002, the app in the
+file), Task 2 (the simulator helper), Task 3 (the harnesses), Task 4 (the
+missions and play sets), Task 5 (the sanitizers), Task 6 (the comparison),
+Task 7 (CI's tvOS build step) and Task 8 (the close) are done, so the
+headless game builds for the tvOS simulator and the Apple TV from `main`,
+and in the simulator, through `scripts/port/tvos_sim.py`, it passes the
+20-mission smoke and the 117 play cases, its sanitizer build the smoke with
+no report, and its simulation matches the aarch64 Linux build's; CI builds
+both tvOS trees on every push. Players get nothing. TV-002, the app in the
 simulator, is next and gets its own detailed plan first.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
@@ -357,7 +357,8 @@ afterwards; the trees are kept.
 `scripts/port/lp64_equiv_expected.txt` (its header), `scripts/port/lp64_boot.py`,
 `scripts/port/audit_buffers.py`, `scripts/port/lp64_play_run.py`,
 `scripts/port/lp64_play.py`, `scripts/port/lp64_equiv.py` and their
-tests `test_lp64_boot.py`, `test_audit_buffers.py`, `test_lp64_equiv.py`, `scripts/port/apple_tv_plan.md`
+tests `test_lp64_boot.py`, `test_audit_buffers.py`, `test_lp64_equiv.py`,
+`scripts/port/apple_tv_plan.md`
 (new), `scripts/port/apple_tv_tv_001.md` (new), `AGENTS.md`,
 `scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
 (link to it).
