@@ -700,6 +700,7 @@ static char sPortRootDir[1024]; /* with trailing separator; "" = cwd fallback */
 #include <errno.h>  /* MAC-003: the default files' copy failure */
 #include <pwd.h>    /* MAC-003: getpwuid, the player's home when HOME is unset */
 #include <string.h> /* strerror */
+#include <TargetConditionals.h> /* TV-002: TARGET_OS_TV */
 
 /* MAC-003: the bundle's Contents/Resources/ in out when the executable is in
  * an app bundle, else "". */
@@ -1027,6 +1028,13 @@ static void portDirectLaunchLog(void)
 #include "port_crash.h"
 #endif
 
+#if defined(__APPLE__) && TARGET_OS_TV && defined(GE_VIDEO)
+/* TV-002: UIKit must be running before SDL can make a window, so SDL2main's
+ * main starts it and then calls the game's, which this header renames
+ * SDL_main. */
+#include <SDL_main.h>
+#endif
+
 int main(int argc, char **argv)
 {
 #if defined(__APPLE__)
@@ -1050,6 +1058,16 @@ int main(int argc, char **argv)
         portConInit();
     }
     portInitRootDir(argv[0]);
+#if defined(__APPLE__) && TARGET_OS_TV
+    /* TV-002: a launched app's working folder is its bundle (read-only on the
+     * Apple TV), a spawned one's the simulated device's data folder. The
+     * game's relative files (screenshots, logs) belong in its root, which a
+     * harness's copied executable makes its case folder, as on macOS. */
+    if (sPortRootDir[0] != '\0' && chdir(sPortRootDir) != 0)
+    {
+        portConLogf("ge: root: could not make %s the working folder (%s)\n", sPortRootDir, strerror(errno));
+    }
+#endif
 #ifdef GE_SAVE_TRANSFER
     { /* Apply staged imports before any settings, profiles or EEPROM are read. */
         extern int portSaveTransferStartup(int argc, char **argv);

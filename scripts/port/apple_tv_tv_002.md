@@ -8,8 +8,8 @@
 **Status:** Drafted on 2026-12-08 from measurements on `main` at b80c631;
 accepted by the owner on 2026-12-08, all three
 [decisions](#decisions-for-the-owner) as recommended. Tasks 1 (SDL2
-for tvOS with the scene patch) and 2 (the video tree links for tvOS) are
-done; Task 3 is next.
+for tvOS with the scene patch), 2 (the video tree links for tvOS) and 3
+(the game starts as a tvOS app) are done; Task 4 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -377,18 +377,28 @@ its four cases on made-up text show that it finds each wrong form.
   `UIApplicationSupportsIndirectInputEvents` true, and the scene manifest
   (one scene, `UISceneDelegateClassName` `IronSightsSceneDelegate`).
 
-- [ ] **Step 1:** `test_tvos_cmake.py`'s new case, failing first: a
+- [x] **Step 1:** `test_tvos_cmake.py`'s new case, failing first: a
   configured simulator video tree's executable carries an `__info_plist`
   section whose `MinimumOSVersion` is `17.0`, whose identifier is the
   cache value, and whose scene delegate class is in the executable's
   symbols.
-- [ ] **Step 2:** The files above. In the simulator, through
+- [x] **Step 2:** The files above. In the simulator, through
   `tvos_sim.py run`, spawn the bare executable with `GE_ROM`, a
   `GE_DATA_ROOT` in a scratch folder and `GE_FRAMES=120`. Expected until
   Task 4: SDL starts (no `did you include SDL_main.h` line, no signal 5)
   and the game stops at the context list, which has no ES entry yet;
   nothing new in the simulator's data folder.
-- [ ] **Step 3:** The task check; FORK-123; commit; push.
+- [x] **Step 3:** The task check; FORK-123; commit; push.
+
+As done (2026-12-08): no `port_tvos.h` was needed, as nothing in the game
+calls `port_tvos.m` (UIKit finds the delegate class by name). The test reads
+the configured `tvos/Info.plist` and the link line in `build.ninja`, not the
+built executable; the executable was checked by hand (`otool -s __TEXT
+__info_plist`, the class in its symbols, `LC_MAIN` at SDL2main's `main`).
+The embedded plist's versions are `1.0` and `1` until Task 7's bundle. The
+change to the root is made on every tvOS build, the headless one too: a
+harness's copied executable makes the root its case folder, so relative
+files land where the harnesses look, as on macOS.
 
 ### Task 4: ES 3.0, and the screen is SDL's framebuffer
 

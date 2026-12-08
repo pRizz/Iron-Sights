@@ -10,6 +10,7 @@ every case is skipped.
 """
 from pathlib import Path
 import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -124,6 +125,47 @@ class TvosToolchain(unittest.TestCase):
         self.assertIn("-framework OpenGLES", ninja)
         self.assertNotIn("libSDL2.dylib", ninja)
         self.assertNotIn("port_macos_panel.c", ninja)
+
+    def video_tree(self, *arguments: str) -> Path:
+        return self.configured(f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", "-DCMAKE_BUILD_TYPE=Debug",
+                               "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL2_TVOS_ROOT={self.fake_sdl()}",
+                               *arguments)
+
+    def test_the_video_build_embeds_its_info_plist_for_a_bare_run(self):
+        # Arrange / Act
+        folder = self.video_tree()
+        info = plistlib.loads((folder / "tvos" / "Info.plist").read_bytes())
+        ninja = (folder / "build.ninja").read_text()
+        # Assert
+        self.assertEqual(info["MinimumOSVersion"], "17.0")
+        self.assertEqual(info["CFBundleIdentifier"], "io.github.prizz.iron-sights")
+        self.assertEqual(info["CFBundleExecutable"], "IronSights")
+        self.assertEqual(info["CFBundleSupportedPlatforms"], ["AppleTVSimulator"])
+        self.assertEqual(info["UIDeviceFamily"], [3])
+        self.assertTrue(info["UIApplicationSupportsIndirectInputEvents"])
+        scenes = info["UIApplicationSceneManifest"]["UISceneConfigurations"]["UIWindowSceneSessionRoleApplication"]
+        self.assertEqual([scene["UISceneDelegateClassName"] for scene in scenes], ["IronSightsSceneDelegate"])
+        # CMake spells LINKER:-sectcreate,... as one -Xlinker for each word.
+        embedded = re.search(r"-Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker (\S+)", ninja)
+        self.assertIsNotNone(embedded)
+        self.assertEqual(Path(embedded.group(1)).resolve(), (folder / "tvos" / "Info.plist").resolve())
+        self.assertIn("port/src/port_tvos.m", ninja)
+
+    def test_the_bundle_identifier_and_platform_follow_the_configuration(self):
+        # Arrange / Act
+        folder = self.video_tree("-DGE_TVOS_SDK=appletvos", "-DGE_TVOS_BUNDLE_ID=org.example.sights")
+        info = plistlib.loads((folder / "tvos" / "Info.plist").read_bytes())
+        # Assert
+        self.assertEqual(info["CFBundleIdentifier"], "org.example.sights")
+        self.assertEqual(info["CFBundleSupportedPlatforms"], ["AppleTVOS"])
+
+    def test_the_headless_build_has_no_app_parts(self):
+        # Arrange / Act
+        folder = self.configured(f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", *HEADLESS)
+        ninja = (folder / "build.ninja").read_text()
+        # Assert
+        self.assertNotIn("__info_plist", ninja)
+        self.assertNotIn("port_tvos.m", ninja)
 
     def test_a_configure_without_the_toolchain_file_is_still_macos_11(self):
         # Arrange / Act
