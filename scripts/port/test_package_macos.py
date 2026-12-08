@@ -2,6 +2,7 @@
 
 They read the tools' text from samples, so they run on Linux too, where CI's tests job runs them.
 """
+import argparse
 import contextlib
 import io
 from pathlib import Path
@@ -255,6 +256,150 @@ class Signature(unittest.TestCase):
         self.assertEqual(problems, ["the signature is not ad hoc", "the signature is not for io.github.prizz.iron-sights"])
 
 
+TEAM_SIGNED = """Executable=/x/Iron Sights.app/Contents/MacOS/IronSights
+Identifier=io.github.prizz.iron-sights
+Format=app bundle with Mach-O thin (arm64)
+CodeDirectory v=20500 size=1358 flags=0x10000(runtime) hashes=37+2 location=embedded
+Signature size=9100
+Timestamp=Dec 7, 2026 at 5:54:18 PM
+Info.plist entries=14
+TeamIdentifier=2QYZ88DN8A
+Runtime Version=27.2.0
+"""
+IDENTITIES = """  1) DC1949407BEC7D0839A959ECC81D470906A8D8DF "Apple Development: Example Person (MS7EC4PWRX)"
+  2) 0123456789ABCDEF0123456789ABCDEF01234567 "Developer ID Application: Example Person (2QYZ88DN8A)"
+     2 valid identities found
+"""
+DEVELOPER_ID = package_macos.Identity("0123456789ABCDEF0123456789ABCDEF01234567", "developer-id")
+
+
+class TeamSignature(unittest.TestCase):
+    def test_the_form_of_an_ad_hoc_signature_is_adhoc(self):
+        # Act and assert
+        self.assertEqual(checks.signature_form(SIGNED), "adhoc")
+
+    def test_the_form_of_a_team_signature_is_its_team(self):
+        # Act and assert
+        self.assertEqual(checks.signature_form(TEAM_SIGNED), "2QYZ88DN8A")
+
+    def test_an_unsigned_file_has_no_form(self):
+        # Act and assert
+        self.assertIsNone(checks.signature_form("x: code object is not signed at all\n"))
+
+    def test_a_team_signature_with_the_runtime_and_a_timestamp_passes(self):
+        # Act and assert
+        self.assertEqual(checks.signature_problems(TEAM_SIGNED, checks.IDENTIFIER, "2QYZ88DN8A"), [])
+
+    def test_another_team_is_named(self):
+        # Act
+        problems = checks.signature_problems(TEAM_SIGNED, checks.IDENTIFIER, "ZZZZZZZZZZ")
+        # Assert
+        self.assertEqual(problems, ["the signature is not by team ZZZZZZZZZZ"])
+
+    def test_a_team_signature_without_the_runtime_is_named(self):
+        # Arrange
+        display = TEAM_SIGNED.replace("flags=0x10000(runtime)", "flags=0x0(none)")
+        # Act
+        problems = checks.signature_problems(display, checks.IDENTIFIER, "2QYZ88DN8A")
+        # Assert
+        self.assertEqual(problems, ["the signature has no hardened runtime"])
+
+    def test_a_team_signature_without_a_secure_timestamp_is_named(self):
+        # Arrange
+        display = TEAM_SIGNED.replace("Timestamp=", "Signed Time=")
+        # Act
+        problems = checks.signature_problems(display, checks.IDENTIFIER, "2QYZ88DN8A")
+        # Assert
+        self.assertEqual(problems, ["the signature has no secure timestamp"])
+
+    def test_an_image_needs_no_runtime(self):
+        # Arrange
+        display = TEAM_SIGNED.replace("flags=0x10000(runtime)", "flags=0x0(none)")
+        # Act
+        problems = checks.signature_problems(display, None, "2QYZ88DN8A", runtime=False)
+        # Assert
+        self.assertEqual(problems, [])
+
+    def test_an_ad_hoc_inner_file_in_a_team_bundle_is_named(self):
+        # Act
+        problems = checks.signature_problems(SIGNED, None, "2QYZ88DN8A")
+        # Assert
+        self.assertIn("the signature is not by team 2QYZ88DN8A", problems)
+
+
+class Identities(unittest.TestCase):
+    def test_a_developer_id_is_found_by_its_sha1(self):
+        # Act
+        identity = package_macos.resolve_identity("0123456789abcdef0123456789abcdef01234567", IDENTITIES, False)
+        # Assert
+        self.assertEqual(identity, DEVELOPER_ID)
+
+    def test_a_developer_id_is_found_by_its_name(self):
+        # Act
+        identity = package_macos.resolve_identity("Developer ID Application", IDENTITIES, False)
+        # Assert
+        self.assertEqual(identity, DEVELOPER_ID)
+
+    def test_a_development_certificate_is_refused_without_development(self):
+        # Act and assert
+        with self.assertRaisesRegex(ValueError, "not a Developer ID Application"):
+            package_macos.resolve_identity("Apple Development", IDENTITIES, False)
+
+    def test_a_development_certificate_is_taken_with_development(self):
+        # Act
+        identity = package_macos.resolve_identity("Apple Development", IDENTITIES, True)
+        # Assert
+        self.assertEqual(identity, package_macos.Identity("DC1949407BEC7D0839A959ECC81D470906A8D8DF", "development"))
+
+    def test_an_identity_matching_none_is_refused(self):
+        # Act and assert
+        with self.assertRaisesRegex(ValueError, "no signing identity"):
+            package_macos.resolve_identity("Nobody", IDENTITIES, False)
+
+    def test_an_identity_matching_several_is_refused(self):
+        # Act and assert
+        with self.assertRaisesRegex(ValueError, "several"):
+            package_macos.resolve_identity("Example Person", IDENTITIES, True)
+
+
+class SigningCommands(unittest.TestCase):
+    def test_without_an_identity_the_signature_is_ad_hoc_as_before(self):
+        # Act
+        arguments = [str(a) for a in package_macos.codesign_args(Path("/a/x"), None)]
+        # Assert
+        self.assertEqual(arguments, ["codesign", "--force", "--sign", "-", "--timestamp=none", "/a/x"])
+
+    def test_with_an_identity_the_signature_has_the_runtime_and_a_timestamp(self):
+        # Act
+        arguments = [str(a) for a in package_macos.codesign_args(Path("/a/x"), DEVELOPER_ID, checks.IDENTIFIER)]
+        # Assert
+        self.assertEqual(arguments, ["codesign", "--force", "--sign", DEVELOPER_ID.sha1, "--options", "runtime",
+                                     "--timestamp", "--identifier", checks.IDENTIFIER, "/a/x"])
+
+    def test_no_entitlements_are_given(self):
+        # Act
+        arguments = [str(a) for a in package_macos.codesign_args(Path("/a/x"), DEVELOPER_ID)]
+        # Assert
+        self.assertFalse([a for a in arguments if "entitlements" in a])
+
+    def test_the_image_is_signed_with_a_timestamp_and_no_runtime(self):
+        # Act
+        arguments = [str(a) for a in package_macos.image_codesign_args(Path("/out/x.dmg"), DEVELOPER_ID)]
+        # Assert
+        self.assertEqual(arguments, ["codesign", "--force", "--sign", DEVELOPER_ID.sha1, "--timestamp", "/out/x.dmg"])
+
+    def test_the_record_names_the_kind_team_and_certificate_only(self):
+        # Act
+        record = package_macos.signature_record(DEVELOPER_ID, "2QYZ88DN8A")
+        # Assert
+        self.assertEqual(record, {"signature": "developer-id", "team_id": "2QYZ88DN8A",
+                                  "certificate_sha1": DEVELOPER_ID.sha1})
+
+    def test_an_ad_hoc_record_is_as_before(self):
+        # Act and assert
+        self.assertEqual(package_macos.signature_record(None, None), {"signature": "adhoc"})
+
+
 class PlistDifferences(unittest.TestCase):
     def test_a_changed_and_an_added_key_are_named(self):
         # Arrange
@@ -418,6 +563,33 @@ class PackageCheck(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
+    def test_development_without_an_identity_is_refused(self):
+        # Arrange
+        args = argparse.Namespace(identity=None, development=True, notarize=False)
+        # Act and assert
+        with self.assertRaisesRegex(ValueError, "--development needs --identity"):
+            package_macos.signing_options(args)
+
+    def test_notarizing_a_development_signature_is_refused(self):
+        # Arrange
+        args = argparse.Namespace(identity="Apple Development", development=True, notarize=True)
+        # Act and assert
+        with self.assertRaisesRegex(ValueError, "--notarize needs a Developer ID"):
+            package_macos.signing_options(args)
+
+    def test_notarizing_an_ad_hoc_package_is_refused(self):
+        # Arrange
+        args = argparse.Namespace(identity=None, development=False, notarize=True)
+        # Act and assert
+        with self.assertRaisesRegex(ValueError, "--notarize needs a Developer ID"):
+            package_macos.signing_options(args)
+
+    def test_no_signing_option_signs_ad_hoc_without_notarizing(self):
+        # Arrange
+        args = argparse.Namespace(identity=None, development=False, notarize=False)
+        # Act and assert
+        self.assertEqual(package_macos.signing_options(args), (None, None))
+
     def test_an_unknown_option_is_refused(self):
         # Arrange
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as caught:

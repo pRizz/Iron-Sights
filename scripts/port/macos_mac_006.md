@@ -7,7 +7,8 @@
 
 **Status:** Drafted on 2026-12-07 from measurements at `main` 11d83e9.
 **Task 0 built on 2026-12-07** (FORK-093, "MAC-006 Task 0"); its CI run
-is recorded there. **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
+is recorded there. **Tasks 1 and 2 built the same day** (FORK-093,
+"MAC-006 Tasks 1 and 2"); notarization itself waits for Task 3. **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
 widen our supported macOS versions to allow for decently older versions
 of mac, whatever is reasonable, say, perhaps up to 5 to 10 years old mac
 os / OSX versions?"): decisions 2 to 6 as recommended, and decision 1
@@ -264,16 +265,17 @@ package_macos_checks.py`, `scripts/port/test_package_macos.py`, FORK-093.
 - `macos-arm64-build-inputs.json` records the signature's kind, the Team
   ID and the certificate's SHA-1, never more.
 
-- [ ] **Step 1:** Write the failing tests (argument lists for ad hoc and
+- [x] **Step 1:** Write the failing tests (argument lists for ad hoc and
   identity signing, the refusal of a development certificate without
   `--development`, the Team ID and runtime checks on `codesign -dv`
   text). See them fail.
-- [ ] **Step 2:** Implement. Package with `--identity` and
+- [x] **Step 2:** Implement. Package with `--identity` and
   `--development` using the Apple Development identity, and run the
   package check and the crash cases on it. Expected: both pass, and
   `spctl` still rejects it (no notarization). Package without an
   identity and see the ad hoc result unchanged.
-- [ ] **Step 3:** Task check, and commit with FORK-093 ("MAC-006 Task 1").
+- [x] **Step 3:** Task check, and commit with FORK-093 ("MAC-006 Task 1"),
+  one commit with Task 2, which edits the same packager.
 
 ### Task 2: The notarization tool
 
@@ -298,11 +300,11 @@ test_notarize_macos.py` (new), FORK-093.
   make the image from the stapled app, sign the image, notarize and
   staple the image (decision 2).
 
-- [ ] **Step 1:** Write the failing tests: the argument lists for both
+- [x] **Step 1:** Write the failing tests: the argument lists for both
   credential kinds, the refusal without credentials, the parsing of
   `notarytool`'s JSON output (`--output-format json`) for `Accepted`,
   `Invalid` and a timeout, and of `spctl`'s verdict. See them fail.
-- [ ] **Step 2:** Implement, and wire it into `package_macos.py` behind
+- [x] **Step 2:** Implement, and wire it into `package_macos.py` behind
   `--notarize` (which needs `--identity`). Task check; commit with
   FORK-093 ("MAC-006 Task 2").
 

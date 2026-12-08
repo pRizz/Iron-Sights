@@ -793,6 +793,27 @@ else: no background and no arranged window. On macOS 27 `hdiutil create`,
 `attach` and `detach` print a notice that they are deprecated in favour of
 `diskutil image`; they still work.
 
+**Signing with a certificate** (MAC-006 Tasks 1 and 2). Without options
+the packager signs ad hoc, byte for byte as before. `--identity ID` (a
+keychain identity's SHA-1 or part of its name, or
+`MACOS_SIGNING_IDENTITY`) signs SDL2, the SDK, the helper and the bundle
+with it, each with `--options runtime --timestamp` and no entitlements,
+and then the image with `--timestamp`. Only a Developer ID Application
+certificate is taken; `--development` lets an Apple Development one sign
+a local test, which Gatekeeper rejects. The check then wants one Team ID
+throughout, the hardened runtime on the code and a secure timestamp on
+every signature, and the image signed by the same team; an ad hoc file
+inside a team-signed bundle is refused by name. `macos-arm64-build-inputs.json`
+records the kind, the Team ID and the certificate's SHA-1, and whether
+it was notarized. `--notarize` (with a Developer ID identity) notarizes
+and staples the app, makes the image from the stapled app, then signs,
+notarizes and staples the image before writing its sums, through
+`notarize_macos.py`, which takes `--keychain-profile NAME` on the Mac or
+`MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` and `MACOS_NOTARY_KEY_PATH`
+in CI, never prints them, waits up to 30 minutes a submission, prints
+the service's log on a refusal, and fails unless `stapler validate`
+passes and `spctl` says `source=Notarized Developer ID`.
+
 **A run of the real bundle by a tool** carries the identifier the
 player's own copy does, so what it leaves, the player's copy finds. It
 is always hidden (the variables of "Hidden runs and visible ones"; the

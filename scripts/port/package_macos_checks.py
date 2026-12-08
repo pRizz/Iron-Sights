@@ -3,7 +3,9 @@
 MAC-004 (scripts/port/macos_mac_004.md, Task 4). The bundle holds exactly the files of
 bundle_sources(); its two Mach-O files are arm64 alone, built for the deployment target, carry no
 LC_RPATH and link only the system and the bundled SDL2; its Info.plist is info_plist()'s; its
-icon and defaults are the repository's bytes; and its ad hoc signature verifies. Since MAC-005
+icon and defaults are the repository's bytes; and its signature verifies: ad hoc, or since MAC-006
+(scripts/port/macos_mac_006.md, Task 1) one team's throughout, with the hardened runtime and a
+secure timestamp, the image signed by the same team. Since MAC-005
 (scripts/port/macos_mac_005.md, Task 3) it also holds the crash reporter: the SDK in Frameworks
 and its helper beside the game, four Mach-O files in all, none keeping a debug map. The parsing
 functions take the tools' text, so the tests need no Mac; bundle_problems() runs the tools.
@@ -147,11 +149,36 @@ def plist_problems(found: dict, expected: dict) -> list:
             for key in sorted(set(found) | set(expected)) if found.get(key) != expected.get(key)]
 
 
-def signature_problems(codesign_display: str, identifier: str = IDENTIFIER) -> list:
-    """What is wrong with a signature, from `codesign -dv` text: it must be ad hoc, for IDENTIFIER."""
-    problems = [] if "Signature=adhoc" in codesign_display.splitlines() else ["the signature is not ad hoc"]
-    if f"Identifier={identifier}" not in codesign_display.splitlines():
-        problems.append(f"the signature is not for {identifier}")
+STAPLED_TICKET = "CodeResources"
+FLAGS = re.compile(r"\bflags=0x[0-9a-f]+\(([^)]*)\)")
+
+
+def signature_form(codesign_display: str) -> str | None:
+    """How a file is signed, from `codesign -dv` text: "adhoc", its Team ID, or None if unsigned."""
+    lines = codesign_display.splitlines()
+    if "Signature=adhoc" in lines:
+        return "adhoc"
+    teams = [line.split("=", 1)[1] for line in lines if line.startswith("TeamIdentifier=")]
+    return teams[0] if teams and teams[0] != "not set" else None
+
+
+def signature_problems(codesign_display: str, maybe_identifier: str | None = IDENTIFIER,
+                       maybe_team: str | None = None, runtime: bool = True) -> list:
+    """What is wrong with a signature, from `codesign -dv` text. Without MAYBE_TEAM it must be ad
+    hoc; with one (MAC-006 Task 1) it must be that team's, with a secure timestamp and, for code
+    (RUNTIME), the hardened runtime. MAYBE_IDENTIFIER, when given, is the signature's identifier."""
+    lines = codesign_display.splitlines()
+    if maybe_team is None:
+        problems = [] if "Signature=adhoc" in lines else ["the signature is not ad hoc"]
+    elif f"TeamIdentifier={maybe_team}" not in lines:
+        problems = [f"the signature is not by team {maybe_team}"]
+    else:
+        flags = [flag for match in FLAGS.finditer(codesign_display) for flag in match[1].split(",")]
+        problems = [] if not runtime or "runtime" in flags else ["the signature has no hardened runtime"]
+        if not any(line.startswith("Timestamp=") for line in lines):
+            problems.append("the signature has no secure timestamp")
+    if maybe_identifier is not None and f"Identifier={maybe_identifier}" not in lines:
+        problems.append(f"the signature is not for {maybe_identifier}")
     return problems
 
 
@@ -190,7 +217,12 @@ def mach_o_problems(contents: Path, target: str) -> list:
 def bundle_problems(app: Path, target: str) -> list:
     """Everything wrong with the bundle APP for TARGET, each by name; empty for a good one."""
     contents = app / "Contents"
-    problems = file_list_problems(files_under(contents), set(bundle_sources(Path())))
+    found = files_under(contents)
+    # stapler keeps a notarized app's ticket in Contents/CodeResources (MAC-006 Task 2); only a
+    # team-signed bundle can have one, and stapler validate checks it, so it is no stray file.
+    if STAPLED_TICKET in found and bundle_team(app) is not None:
+        found.discard(STAPLED_TICKET)
+    problems = file_list_problems(found, set(bundle_sources(Path())))
     problems += mach_o_problems(contents, target)
     plist = contents / "Info.plist"
     lint = output("plutil", "-lint", plist)
@@ -216,7 +248,28 @@ def bundle_problems(app: Path, target: str) -> list:
     if verify.returncode != 0:
         lines = [line for line in verify.stderr.splitlines() if line.strip()]
         problems.append("codesign --verify --deep --strict: " + " / ".join(lines[:3]))
-    problems += signature_problems(output("codesign", "-dv", app).stderr)
+    problems += signature_kind_problems(app)
+    return problems
+
+
+def bundle_team(app: Path) -> str | None:
+    """The Team ID the bundle APP is signed by, or None for an ad hoc or unsigned one."""
+    form = signature_form(output("codesign", "-dv", app).stderr)
+    return None if form in (None, "adhoc") else form
+
+
+def signature_kind_problems(app: Path) -> list:
+    """The bundle's signature and its inner code's: all ad hoc, or all one team's with the hardened
+    runtime and a secure timestamp (MAC-006 Task 1). Mixing them is refused: the hardened runtime
+    will not load code of another team (MAC-005)."""
+    display = output("codesign", "-dv", app).stderr
+    if signature_form(display) is None:
+        return ["the bundle is not signed"]
+    maybe_team = bundle_team(app)
+    problems = signature_problems(display, IDENTIFIER, maybe_team)
+    for relative in SIGNED_INNER:
+        inner = output("codesign", "-dv", app / "Contents" / relative).stderr
+        problems += [f"{relative}: {problem}" for problem in signature_problems(inner, None, maybe_team)]
     return problems
 
 
@@ -261,6 +314,11 @@ def image_problems(image: Path, work: Path, target: str) -> list:
         problems = entry_problems(image_entries(mount))
         if (mount / BUNDLE_NAME).is_dir():
             problems += [f"on the image: {problem}" for problem in bundle_problems(mount / BUNDLE_NAME, target)]
+            maybe_team = bundle_team(mount / BUNDLE_NAME)
+            if maybe_team is not None:
+                image_display = output("codesign", "-dv", image).stderr
+                problems += [f"the image: {problem}"
+                             for problem in signature_problems(image_display, None, maybe_team, runtime=False)]
         note = mount / NOTE_NAME
         if note.is_file() and note.read_bytes() != (ROOT / NOTE_SOURCE).read_bytes():
             problems.append(f"{NOTE_NAME} differs from {NOTE_SOURCE}")

@@ -15,6 +15,14 @@ pointed at the bundled SDL2, and the inner code (SIGNED_INNER) and then the bund
 Nothing touches the bundle after that. The SDK and helper (MAC-005 Task 3) must be the ones
 macos-build.json records.
 
+With --identity (or MACOS_SIGNING_IDENTITY), MAC-006 (scripts/port/macos_mac_006.md, Task 1), the
+inner code, the bundle and then the image are signed with that keychain identity instead, with the
+hardened runtime (code only), a secure timestamp and no entitlements. It must be a Developer ID
+Application certificate, unless --development allows an Apple Development one for a local test.
+With --notarize as well (Task 2, decision 2), the signed app is notarized and stapled, the image is
+made from the stapled app, then signed, notarized and stapled, before its sums are written
+(notarize_macos.py; --keychain-profile NAME, or the MACOS_NOTARY_* variables).
+
 Then (Task 5) it writes Iron-Sights-macos-arm64.dmg, holding the app, a link to /Applications and
 START-HERE.txt, with SHA256SUMS-macos-arm64.txt, macos-arm64-build-info.json and
 macos-arm64-build-inputs.json beside it, checks the image attached read-only, and prints its path.
@@ -26,22 +34,75 @@ checks the package as a player gets it (Task 6): see package_macos_checks.packag
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
 import sys
+from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from macos_build import deployment_target  # noqa: E402  (beside this file)
 from package_linux import TRUE, UNSHIPPABLE_OPTIONS, cache_options, refuse_comparison_build  # noqa: E402
 import package_macos_checks as checks  # noqa: E402
+import notarize_macos  # noqa: E402  (beside this file)
 
 STEP_SECONDS = 300
 # hdiutil create of a 7.6 MB bundle takes about 4 s; past this it has hung.
 IMAGE_SECONDS = 600
 BUILD_INFO_NAME = "macos-arm64-build-info.json"
 BUILD_INPUTS_NAME = "macos-arm64-build-inputs.json"
+IDENTITY_LINE = re.compile(r'^\s*\d+\) ([0-9A-F]{40}) "(.+)"$', re.MULTILINE)
+KINDS = (("Developer ID Application:", "developer-id"), ("Apple Development:", "development"))
+
+
+class Identity(NamedTuple):
+    """A keychain signing identity: its certificate's SHA-1 and its kind (developer-id or development)."""
+    sha1: str
+    kind: str
+
+
+def resolve_identity(wanted: str, listing: str, development: bool) -> Identity:
+    """The one identity in `security find-identity -v -p codesigning`'s LISTING whose SHA-1 is WANTED
+    or whose name holds it. Only a Developer ID Application certificate signs a download; an Apple
+    Development one is taken only with DEVELOPMENT (a local test). Raises otherwise."""
+    found = IDENTITY_LINE.findall(listing)
+    matches = [(sha1, name) for sha1, name in found if wanted.upper() == sha1 or wanted in name]
+    if not matches:
+        raise ValueError(f"no signing identity in the keychain matches {wanted!r}")
+    if len(matches) > 1:
+        raise ValueError(f"{wanted!r} matches several signing identities: give the certificate's SHA-1")
+    sha1, name = matches[0]
+    kind = next((kind for prefix, kind in KINDS if name.startswith(prefix)), None)
+    if kind == "developer-id" or (kind == "development" and development):
+        return Identity(sha1, kind)
+    raise ValueError(f"{sha1} is not a Developer ID Application certificate"
+                     " (--development takes an Apple Development one, for a local test only)")
+
+
+def codesign_args(path: Path, maybe_identity: Identity | None, maybe_identifier: str | None = None) -> list:
+    """The signature of one piece of code: ad hoc as MAC-004 made it, or the identity's with the
+    hardened runtime and a secure timestamp. No entitlements: the bundle needs none (MAC-006)."""
+    identifier = ["--identifier", maybe_identifier] if maybe_identifier else []
+    if maybe_identity is None:
+        return ["codesign", "--force", "--sign", "-", "--timestamp=none", *identifier, path]
+    return ["codesign", "--force", "--sign", maybe_identity.sha1, "--options", "runtime", "--timestamp",
+            *identifier, path]
+
+
+def image_codesign_args(image: Path, identity: Identity) -> list:
+    """The image's own signature, which Gatekeeper reads before it opens the image."""
+    return ["codesign", "--force", "--sign", identity.sha1, "--timestamp", image]
+
+
+def signature_record(maybe_identity: Identity | None, maybe_team: str | None) -> dict:
+    """How the package was signed, for its build inputs: the kind, the team and the certificate's
+    SHA-1, never the certificate's name."""
+    if maybe_identity is None:
+        return {"signature": "adhoc"}
+    return {"signature": maybe_identity.kind, "team_id": maybe_team, "certificate_sha1": maybe_identity.sha1}
 
 
 def run(*args) -> None:
@@ -109,8 +170,9 @@ def build_inputs(build: Path, library: Path) -> dict:
                 sdl_library_sha256=sha256(library))
 
 
-def make_bundle(build: Path, output: Path) -> Path:
-    """Make OUTPUT/Iron Sights.app from the release tree BUILD and return its path."""
+def make_bundle(build: Path, output: Path, maybe_identity: Identity | None = None) -> Path:
+    """Make OUTPUT/Iron Sights.app from the release tree BUILD, signed ad hoc or by MAYBE_IDENTITY,
+    and return its path."""
     target = deployment_target()
     library = refuse_unshippable_tree(build, target)
     app = output / checks.BUNDLE_NAME
@@ -131,13 +193,13 @@ def make_bundle(build: Path, output: Path) -> Path:
     (contents / "Info.plist").write_bytes(plistlib.dumps(checks.info_plist(build_info, target)))
     (contents / "Resources/build-inputs.json").write_text(json.dumps(build_inputs(build, library), indent=2) + "\n")
     for relative in checks.SIGNED_INNER:
-        run("codesign", "--force", "--sign", "-", "--timestamp=none", contents / relative)
+        run(*codesign_args(contents / relative, maybe_identity))
     # The reporter's record names the files as shipped: stripped and signed. It is a resource, so
     # it is written before the bundle's own signature seals it.
     record = json.loads((build / "macos-build.json").read_text())
     reporting = checks.sentry_build_info(record, {path.name: sha256(path) for path in reporter})
     (contents / "Resources/sentry-build.json").write_text(json.dumps(reporting, indent=2) + "\n")
-    run("codesign", "--force", "--sign", "-", "--timestamp=none", "--identifier", checks.IDENTIFIER, app)
+    run(*codesign_args(app, maybe_identity, checks.IDENTIFIER))
     return app
 
 
@@ -153,14 +215,20 @@ def sums_text(paths: list) -> str:
     return "".join(f"{sha256(path)}  {path.name}\n" for path in paths)
 
 
-def image_inputs(app: Path) -> dict:
+def image_inputs(app: Path, maybe_identity: Identity | None = None) -> dict:
     """The image's record: what the bundle was made from, how it was signed, the image's form."""
     inputs = json.loads((app / "Contents/Resources/build-inputs.json").read_text())
-    return dict(inputs, signature="adhoc", image=dict(format="UDZO", filesystem="HFS+", zlib_level=9))
+    return dict(inputs, **signature_record(maybe_identity, checks.bundle_team(app) if maybe_identity else None),
+                image=dict(format="UDZO", filesystem="HFS+", zlib_level=9))
 
 
-def make_image(app: Path, output: Path) -> Path:
-    """Write OUTPUT's image of APP, beside the link to /Applications and the note, with its sums
+class NotarizationFailed(Exception):
+    """Apple's notary service, stapler or Gatekeeper refused a submission; holds their problems."""
+
+
+def make_image(app: Path, output: Path, maybe_identity: Identity | None = None, maybe_notarize=None) -> Path:
+    """Write OUTPUT's image of APP, beside the link to /Applications and the note, signed by
+    MAYBE_IDENTITY when given and notarized by MAYBE_NOTARIZE(path, kind) when given, with its sums
     and records; return the image's path."""
     staging = output / "image staging"
     if staging.exists():
@@ -175,8 +243,15 @@ def make_image(app: Path, output: Path) -> Path:
     subprocess.run([str(arg) for arg in hdiutil_create_args(staging, image)], check=True, timeout=IMAGE_SECONDS,
                    stdout=subprocess.DEVNULL)
     shutil.rmtree(staging)
+    if maybe_identity is not None:
+        run(*image_codesign_args(image, maybe_identity))
+    if maybe_notarize is not None:
+        problems = maybe_notarize(image, "image")
+        if problems:
+            raise NotarizationFailed(problems)
     copy(app / "Contents/Resources/build-info.json", output / BUILD_INFO_NAME)
-    (output / BUILD_INPUTS_NAME).write_text(json.dumps(image_inputs(app), indent=2) + "\n")
+    inputs = dict(image_inputs(app, maybe_identity), notarized=maybe_notarize is not None)
+    (output / BUILD_INPUTS_NAME).write_text(json.dumps(inputs, indent=2) + "\n")
     (output / checks.SUMS_NAME).write_text(sums_text([image]))
     return image
 
@@ -197,6 +272,29 @@ def check_main(argv: list) -> int:
     return checks.package_check(args.image.resolve(strict=True), maybe_rom, args.work.resolve(), deployment_target())
 
 
+def notarizer(credentials: list, minutes: int):
+    """notarize(path, kind) with CREDENTIALS, waiting up to MINUTES for each submission."""
+    return lambda path, kind: notarize_macos.notarize(path, kind, credentials, minutes)
+
+
+def signing_options(args) -> tuple:
+    """The identity and the notarizer the command line asks for, each None when it asks for none;
+    raises ValueError on a combination that cannot sign a download."""
+    if args.development and not args.identity:
+        raise ValueError("--development needs --identity")
+    if args.notarize and (not args.identity or args.development):
+        raise ValueError("--notarize needs a Developer ID --identity")
+    maybe_identity = None
+    if args.identity:
+        listing = checks.output("security", "find-identity", "-v", "-p", "codesigning").stdout
+        maybe_identity = resolve_identity(args.identity, listing, args.development)
+    maybe_notarize = None
+    if args.notarize:
+        credentials = notarize_macos.credential_args(args.keychain_profile, os.environ)
+        maybe_notarize = notarizer(credentials, args.notary_timeout_minutes)
+    return maybe_identity, maybe_notarize
+
+
 def main(argv=None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["check"]:
@@ -204,14 +302,31 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--build", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--identity", default=os.environ.get("MACOS_SIGNING_IDENTITY") or None,
+                        help="a keychain signing identity, by SHA-1 or name (default: ad hoc)")
+    parser.add_argument("--development", action="store_true",
+                        help="take an Apple Development identity: a local test, never a download")
+    parser.add_argument("--notarize", action="store_true", help="notarize and staple the app and the image")
+    parser.add_argument("--keychain-profile", help="the notarytool profile (else the MACOS_NOTARY_* variables)")
+    parser.add_argument("--notary-timeout-minutes", type=int, default=notarize_macos.TIMEOUT_MINUTES)
     args = parser.parse_args(argv)
     if sys.platform != "darwin":
         parser.error("the macOS package is made on a Mac")
+    try:
+        maybe_identity, maybe_notarize = signing_options(args)
+    except ValueError as error:
+        parser.error(str(error))
     output = args.output.resolve()
-    app = make_bundle(args.build.resolve(), output)
+    app = make_bundle(args.build.resolve(), output, maybe_identity)
     problems = checks.bundle_problems(app, deployment_target())
+    if not problems and maybe_notarize is not None:
+        problems = maybe_notarize(app, "app")
     if not problems:
-        image = make_image(app, output)
+        try:
+            image = make_image(app, output, maybe_identity, maybe_notarize)
+        except NotarizationFailed as failure:
+            problems = list(failure.args[0])
+    if not problems:
         problems = checks.image_problems(image, output / "image check", deployment_target())
     for problem in problems:
         print(f"package_macos: {problem}", file=sys.stderr)

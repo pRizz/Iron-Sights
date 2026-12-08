@@ -3934,6 +3934,50 @@ sources, the package check (`OK (6 checks)`, the 20 missions from the
 image) and the nine crash cases all passed. `actionlint` reports only
 the four shellcheck notes it reported before.
 
+**MAC-006 Tasks 1 and 2 (2026-12-07): signing and notarization in the
+packager.** `package_macos.py --identity ID` (a keychain identity's SHA-1
+or part of its name, or `MACOS_SIGNING_IDENTITY`) signs the three inner
+files and then the bundle with `--options runtime --timestamp` and no
+entitlements, and the image with `--timestamp`; without it the packager
+signs ad hoc as before. `resolve_identity` reads `security find-identity
+-v -p codesigning` and takes only a Developer ID Application certificate,
+or an Apple Development one with `--development` (a local test). The
+package check (`signature_form`, `signature_problems`,
+`signature_kind_problems`) wants the bundle and its inner files all ad
+hoc, or all one team's with the hardened runtime and a secure timestamp,
+and the image of a team-signed bundle signed by that team; it allows
+the stapled ticket, `Contents/CodeResources`, only in a team-signed
+bundle. `macos-arm64-build-inputs.json` records `signature` (`adhoc`,
+`development` or `developer-id`), `team_id`, `certificate_sha1` and
+`notarized`, never the certificate's name. The new
+`scripts/port/notarize_macos.py` zips an app with `ditto`, submits the
+app or image with `notarytool submit --wait --timeout 30m --output-format
+json`, fetches `notarytool log` on any status but Accepted, staples,
+runs `stapler validate` and `spctl` (execute for the app, open with
+`context:primary-signature` for the image), and fails unless the verdict
+is `source=Notarized Developer ID`. Its credential is `--keychain-profile`
+or the three `MACOS_NOTARY_*` variables; it refuses neither, names only
+the missing variables, and hides every credential value in the lines it
+prints. `package_macos.py --notarize` (Developer ID only) notarizes and
+staples the app, makes the image from it, then signs, notarizes and
+staples the image before its sums are written (decision 2). Tests:
+`test_package_macos.py` 69 (25 new), `test_notarize_macos.py` 19, both
+in CI's tests job. **Validation** at 6ee1dc4 with these edits: the ad hoc
+package of the clean release tree is byte for byte the bundle and build
+inputs Task 0's check made. Packaged with the Apple Development
+identity (`--development`): every signature carries Team ID `2QYZ88DN8A`
+and a secure timestamp, the four pieces of code the runtime flag, the
+image none (an image takes none), no entitlements, the record
+`development`; `spctl` rejects the app (`origin=Apple Development`), as
+it should. That image passed the package check with the ROM (`OK (6
+checks)`, the 20 missions from the image) and the nine crash cases
+(event 112,153 bytes, 546 images), and `image_problems` passed again on
+it and on the ad hoc image after the stapled-ticket allowance was added.
+A copy with `sentry-crash` signed ad hoc is refused, `MacOS/sentry-crash:
+the signature is not by team 2QYZ88DN8A`. Not yet run: a Developer ID
+signature, a submission to Apple and stapling (Task 3, which needs the
+owner's certificate and notary key).
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
