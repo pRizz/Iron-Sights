@@ -5,7 +5,8 @@
 **Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Not started.
+the tasks are written for them. Task 1 is done (2026-12-07); a ticked
+box below is a step done, and FORK-123 records what ran.
 
 **Goal:** The 64-bit headless game builds for tvOS from `main`, and in the
 tvOS simulator boots, plays the 20 missions and the play sets, passes the
@@ -239,14 +240,14 @@ compile and the two Windows builds (61 s each).
   a macOS case without the toolchain file still gets `11.0` and the
   macOS sysroot. Off macOS it prints `SKIP (not macOS)` and exits 0.
 
-- [ ] **Step 1:** Write `test_tvos_cmake.py` with the four cases; run it;
+- [x] **Step 1:** Write `test_tvos_cmake.py` with the four cases; run it;
   the tvOS cases fail (no toolchain file).
-- [ ] **Step 2:** Write `cmake/tvos.cmake` and the `GE_VIDEO` refusal; run
+- [x] **Step 2:** Write `cmake/tvos.cmake` and the `GE_VIDEO` refusal; run
   the test; all four pass.
-- [ ] **Step 3:** Run the task check, steps 1, 2, 4 and 5. Record the
+- [x] **Step 3:** Run the task check, steps 1, 2, 4 and 5. Record the
   warnings of both tvOS links: macOS's alignment warning and the
   `dynamic_lookup` deprecation (decision 2); any other is investigated.
-- [ ] **Step 4:** FORK-123 (retitled "Apple TV build"; `fork_inventory.py
+- [x] **Step 4:** FORK-123 (retitled "Apple TV build"; `fork_inventory.py
   index`), the commit (`Changelog: none`), the push.
 
 ### Task 2: The simulator helper

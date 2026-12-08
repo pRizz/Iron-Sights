@@ -7,7 +7,8 @@ cmake_minimum_required(VERSION 3.16)
 # takes the current one; any other non-empty -D, or MACOSX_DEPLOYMENT_TARGET,
 # still wins, for a measuring build. macos_build.py reads
 # GE_MACOS_DEPLOYMENT_TARGET from this line. A toolchain file (MinGW, the
-# browser) builds for another system and is left alone.
+# browser, tvOS) builds for another system and is left alone; cmake/tvos.cmake
+# sets its own oldest tvOS.
 set(GE_MACOS_DEPLOYMENT_TARGET 11.0)
 if(CMAKE_HOST_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_TOOLCHAIN_FILE
         AND NOT DEFINED ENV{MACOSX_DEPLOYMENT_TARGET}
@@ -61,12 +62,19 @@ endif()
 
 # macOS (scripts/port/macos_plan.md): Apple Silicon and 64-bit pointers only.
 # APPLE is false for the browser build and a MinGW cross build made on a Mac.
+# It is true for tvOS (cmake/tvos.cmake, scripts/port/apple_tv_plan.md), which
+# takes these checks too, availability included, against its oldest tvOS.
 if(APPLE)
     if(NOT GE_POINTER_BITS EQUAL 64)
         message(FATAL_ERROR "macOS builds are 64-bit only: configure with -DGE_POINTER_BITS=64")
     endif()
     if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
         message(FATAL_ERROR "macOS builds are Apple Silicon only")
+    endif()
+    # TV-001 builds the headless game only; -DGE_VIDEO=ON is in the cache
+    # before its option() line below.
+    if(CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND GE_VIDEO)
+        message(FATAL_ERROR "The tvOS video build arrives in TV-002 (scripts/port/apple_tv_plan.md): configure tvOS with -DGE_HEADLESS=ON")
     endif()
     # A call to an API newer than the deployment target without an @available
     # check fails the build, so no change raises the oldest macOS by accident

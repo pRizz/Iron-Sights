@@ -1,8 +1,10 @@
-# FORK-123 — Apple TV build plan
+# FORK-123 — Apple TV build
 
-**Status:** Accepted by the owner on 2026-12-07, all seven decisions as
-recommended. Documentation only: nothing is built for tvOS in the
-repository. TV-001's plan is accepted (2026-12-07) and not started.
+**Status:** The plan was accepted by the owner on 2026-12-07, all seven
+decisions as recommended. TV-001 is in progress: Task 1 (the toolchain
+file) is done, so the headless game builds for the tvOS simulator and the
+Apple TV from `main`; nothing runs in the simulator from the repository
+yet, and players get nothing.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -84,11 +86,46 @@ when it is killed. The `GE_COMPARE` and `GE_SANITIZE` trees build and
 boot 600 frames (the latter with the tvOS simulator's ASan runtime and
 no report). The simulator was shut down afterwards.
 
-**Sources:** `scripts/port/apple_tv_plan.md` (new),
-`scripts/port/apple_tv_tv_001.md` (new), `AGENTS.md`,
+*TV-001 Task 1 (2026-12-07): the toolchain file.*
+[`cmake/tvos.cmake`](../cmake/tvos.cmake) is the one way into tvOS. It
+sets the system (`tvOS`), the processor and architecture (`arm64`, so
+`CMakeLists.txt`'s Apple Silicon check passes unchanged), the oldest tvOS
+(`GE_TVOS_DEPLOYMENT_TARGET 17.0`, the plan's decision 7, set there
+alone), the SDK from `GE_TVOS_SDK` (`appletvsimulator` by default or
+`appletvos`; anything else stops the configure), and no app bundle, so
+the headless game is a bare `IronSights` as on macOS. `CMakeLists.txt`
+gains a refusal of `GE_VIDEO=ON` on tvOS, which names TV-002, and two
+comments: the macOS target block leaves the toolchain build alone, and
+tvOS takes the Apple checks, `-Werror=unguarded-availability` included,
+against tvOS 17. No source file changed.
+[`test_tvos_cmake.py`](../scripts/port/test_tvos_cmake.py) configures
+five cases without building and reads `build.ninja`: the simulator and
+the device at 17.0 with no bundle, another SDK name refused, the video
+build refused, and a configure without the toolchain file still macOS
+11.0; it skips off macOS, and CI runs it from Task 7. Before the
+toolchain file the four tvOS cases failed and the macOS case passed;
+after it all five pass. The task check: `build/tvos/headless` (simulator)
+and `build/tvos/device` build with exit 0, each `OK: 705 weak references,
+0 strong`, `platform TVOSSIMULATOR` and `TVOS` with `minos 17.0`; their
+warnings are macOS's (`null-character` at
+`port_mission_record_card.c:344` and the `__DATA,__common` alignment)
+plus the linker's `-undefined dynamic_lookup is deprecated on tvOS`
+(`-simulator`), kept by TV-001's decision 2. The 64-bit gate over the
+tvOS tree: `395 files compiled, 0 failed`; narrowing `OK: 33 narrowings
+in 19 files, all allowed`. `build/mac/headless` rebuilt, `OK: ran 600
+frames`, and `test_macos_build.py` passed. The Linux gate in the aarch64 container:
+`build/lp64/gate` 392 and `gate-video` 435 files compiled, 0 failed;
+narrowing `OK: 0`, unprototyped `OK: 3 unprototyped calls in 3 files, all
+allowed`. `compare_win32.py commits HEAD WORKTREE`: `identical in loaded
+code and data`.
+
+**Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
+`scripts/port/test_tvos_cmake.py` (new), `scripts/port/apple_tv_plan.md`
+(new), `scripts/port/apple_tv_tv_001.md` (new), `AGENTS.md`,
 `scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
 (link to it).
 
-**Validation:** Documentation only. The measurements above are the plan's
-inputs, taken on scratch copies; nothing in the repository was built for
-tvOS. `fork_inventory.py` and the relative links were checked.
+**Validation:** The plan's measurements were taken on scratch copies.
+From TV-001 Task 1, `python3 scripts/port/test_tvos_cmake.py` and each
+task's check as the paragraphs above record them; `fork_inventory.py`
+and the relative links were checked.
