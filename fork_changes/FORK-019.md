@@ -301,9 +301,9 @@ copies a file the same way gave 644 and 644 on the container's own disk
 and 644 and 200 on the folder shared from the Mac, so it is the shared
 folder's doing; on the Mac the kept log is `rw-r--r--`. Nothing here
 runs in a frame or loads anything in play. `weapon_worker.cpp` is strict
-tier, so this waits on the branch for a laptop session; it draws
-nothing, so the gallery's images should not change. FORK-093 has the
-checks' figures.
+tier, so this was made on `macos/strict` and landed on `main` on
+2026-12-07 by a laptop session, which regenerated the gallery with no
+image cell changed (it draws nothing). FORK-093 has the checks' figures.
 
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the worker's sound](../port/src/audio_pc.c),

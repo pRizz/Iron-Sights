@@ -154,7 +154,9 @@ Mac. One thing does not: `macos/strict` holds 99cc8ea (the weapon icon
 worker's log on Linux and macOS, FORK-019) and its merge of `main`. The
 milestone closes only with nothing left on that branch, which needs the
 owner's laptop session that the macOS plan already lists ("Since
-2026-12-07"). It can come at any point before Task 7.
+2026-12-07"). It can come at any point before Task 7. *It came on
+2026-12-07 (FORK-093, "The laptop's session for 99cc8ea"): no image cell
+changed, and `git log origin/main..origin/macos/strict` is empty.*
 
 ## Global Constraints
 
@@ -525,3 +527,4 @@ below.*
 4. The five GitHub secrets above, set by you (Settings > Secrets and
    variables > Actions, or `gh secret set`).
 5. The laptop session for `macos/strict` (99cc8ea), before Task 7.
+   *Done on 2026-12-07.*

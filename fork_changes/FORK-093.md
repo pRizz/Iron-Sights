@@ -3233,7 +3233,9 @@ branch section have it, on the branch). `main` gets it when a laptop
 session regenerates the gallery and lands the branch;
 [the macOS plan](../scripts/port/macos_plan.md), "Needed from the
 owner", says how. Until then `main`'s platform check has case (h)
-without the log's requirement, and passes as it is.
+without the log's requirement, and passes as it is. *Landed on
+2026-12-07 ("The laptop's session for 99cc8ea" below): `main` has the
+fix and case (h)'s requirement.*
 
 **MAC-004 planned (2026-12-07).**
 [Its plan](../scripts/port/macos_mac_004.md), for the app bundle and the
@@ -4149,6 +4151,44 @@ and package; suspend points and the updater), a table of which checks
 carry over, and where to start. Nothing was built or run for tvOS; the
 page says which of its statements are unmeasured. Documentation only:
 the fork inventory check and the relative links were checked.
+
+**The laptop's session for 99cc8ea (2026-12-07).** The macOS plan's
+"Since 2026-12-07" item, on the owner's Windows laptop as on 2026-12-06:
+a linked worktree and the 32-bit Windows build from its own `build_win`
+(`worktree_build.py`), with no game running.
+
+- *The merge.* `origin/main` (5f2e4d2) was merged into `macos/strict`
+  (60e028b). One conflict, in `macos_platform_strict_cases.py`'s case
+  (h): the branch's docstring (the kept log) and `main`'s
+  `place_bundle` (the case runs from the disk image, MAC-005) were both
+  kept; the rest of the case had merged by itself and uses `main`'s
+  `icon cache` folder as before. `test_macos_platform_strict_cases.py`
+  passes on the host.
+- *The gallery.* `hand_gallery.py generate` with that executable: 108
+  cases verified in each of two passes, `Changed image cells: 0`, and
+  `verify` passes (108 matrix cells, 38 icons). Only the manifest's
+  fingerprints and the page's copy of them changed. The regenerated
+  gallery is in the merge commit.
+- *No benchmark and no late-load audit:* `git diff main` at the merge
+  touches one source file, `port/fast3d/weapon_worker.cpp`, whose new
+  lines are all off Windows (`#ifndef _WIN32` or the POSIX fork path).
+  The worker starts once, at a preparation.
+- *64-bit and harnesses, in the x86_64 container (GCC 13):* the gate
+  `392`, `435` and `433 files compiled, 0 failed` (gate, gate-video,
+  gate-mingw), `OK: 0 narrowings in 0 files, all allowed`, `OK: 3
+  unprototyped calls in 3 files, all allowed`, `OK: 121 pointer-only
+  types`; `test_build_arch.sh` and `test_http_transport.sh` pass at both
+  widths, the four `test_macos_platform*.py` files pass (three of them
+  fail on the Windows host at `main` and at the merge alike, so they were
+  run in the container), and `test_harness_widths.sh` passes. On the
+  host: `OK: 24 truncating casts in 11 files, all allowed`, `OK: 1661
+  sites, all reviewed`, and the inventory and `WHATS_NEW.md` checks.
+- *The landing.* The merge and this record were committed on the branch,
+  `macos/strict` was pushed, and `main` was fast-forwarded to it and
+  pushed. Nothing was installed into the main checkout's `build_win`.
+  *Not run here:* a Windows game's icon preparation (Windows compiles
+  the text it had), and the Mac's rebuild and platform check of `main`,
+  which MAC-006 Task 7 makes.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
