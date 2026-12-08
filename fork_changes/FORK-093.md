@@ -3789,7 +3789,7 @@ was built with`. The `tests` job runs `test_test_sentry_macos.py`, and
 each. They were pushed to `main` as e728a48 (the SDK), 8d31a70 (one
 adapter), 870335d (the bundle), 17d69b1 (debug files and source
 context) and a2c37a4 (the crash cases). Task 6 adds the guides:
-[the crash reporting guide](../scripts/port/crash_reporting.md#macos-builds-not-yet-released)
+[the crash reporting guide](../scripts/port/crash_reporting.md#macos-builds)
 gives macOS its queue, environments and payload, and
 [the macOS guide](../scripts/port/macos.md#crash-reporting) adds how to
 build, check source context and run the crash cases. It also corrects
@@ -4101,6 +4101,8 @@ absent. `crash_reporting.md`'s macOS section says the build is released.
 needs, the download, the sums and build-info checks, the attestation and
 the four release files), and the Linux publish test counts 25 files.
 `WHATS_NEW.md`: "Added a macOS download for Apple Silicon Macs".
+`crash_reporting.md`'s heading is now "macOS builds", so the links to its
+old anchor, here and in the macOS guide, were changed with Task 6.
 Before the push `test_distribution.py` passed but for its Mac-only `-m32`
 error, which predates this change, `test_package_macos.py` and
 `test_macos_build.py` passed, and `actionlint` reported only its four
@@ -4119,6 +4121,34 @@ notes carry the What's New line, the macOS paragraph and the crash
 reporting sentence. The image has not been downloaded and opened from
 the release; Task 3's local image and Task 4's CI image were checked the
 same way.
+
+**MAC-006 Task 6 (2026-12-07): the guide and the Apple TV hand-over.**
+[The macOS guide](../scripts/port/macos.md#making-a-release) gains
+"Making a release" (decision 6: this guide, not a new file): a table of
+the four credentials and where each lives, the five secrets' names, the
+wizard, the commands that sign, notarize and check a package on the Mac,
+what the packager does (moved there from "The package", which now points
+to it), what CI does on `main` and what `publish` checks and releases,
+and what to do when the certificate expires (it was made on 2026-12-08
+and expires on 2028-01-07, read from the keychain with `openssl x509
+-enddate`; renew with the wizard, do not revoke for a renewal), when the
+membership lapses, when the key leaks and when Apple refuses a
+submission. "What it lacks so far" no longer lists the signature and
+notarization, and names the updater as decision 5's. The links to
+`crash_reporting.md`'s old anchor were changed to `#macos-builds`.
+[`apple_tv_handover.md`](../scripts/port/apple_tv_handover.md) (new) says
+what a tvOS build inherits (the 64-bit port and its rules, Apple clang's
+warning list, the link check and the availability error, SDL2 2.32.10,
+the POSIX and dyld shims, the Linux equivalence, Sentry's server side,
+the team), what it does not (OpenGL, so ANGLE or Metal is its first
+question; a file system the player can reach, so the ROM's way in is its
+second; the Siri Remote; App Store signing with provisioning profiles;
+the weapon icon worker and the native Sentry backend, which start
+another process; AppKit's panels and the system's libcurl; the bundle
+and package; suspend points and the updater), a table of which checks
+carry over, and where to start. Nothing was built or run for tvOS; the
+page says which of its statements are unmeasured. Documentation only:
+the fork inventory check and the relative links were checked.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

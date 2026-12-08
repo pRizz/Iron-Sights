@@ -13,7 +13,9 @@ Gatekeeper accepts both as notarized (FORK-093, "MAC-006 Task 3").
 **Task 4 done the same day:** CI signs, notarizes and checks the package
 on `main` (FORK-093, "MAC-006 Task 4"). **Task 5 built the same day:**
 each release carries the notarized image, first on
-`build-596.1-6df976a9405b` (FORK-093, "MAC-006 Task 5"). **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
+`build-596.1-6df976a9405b` (FORK-093, "MAC-006 Task 5"). **Task 6 written
+the same day:** the guide's "Making a release" and
+[the Apple TV hand-over](apple_tv_handover.md) (FORK-093, "MAC-006 Task 6"). **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
 widen our supported macOS versions to allow for decently older versions
 of mac, whatever is reasonable, say, perhaps up to 5 to 10 years old mac
 os / OSX versions?"): decisions 2 to 6 as recommended, and decision 1
@@ -409,7 +411,7 @@ temporary keychain; import the certificate), its test in
   checks (`macos_harnesses.sh`, the platform cases) that do or do not
   carry over.
 
-- [ ] **Step 1:** Write both, and update the macOS plan's status table.
+- [x] **Step 1:** Write both, and update the macOS plan's status table.
   Task check; commit.
 
 ### Task 7: The whole check and the owner's list

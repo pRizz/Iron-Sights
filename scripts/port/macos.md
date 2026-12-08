@@ -4,9 +4,10 @@ Iron Sights builds as a native 64-bit program on Apple Silicon macOS with
 Apple clang. The work and its decisions are in the
 [macOS plan](macos_plan.md), [MAC-001's plan](macos_mac_001.md),
 [MAC-002's plan](macos_mac_002.md), [MAC-003's plan](macos_mac_003.md)
-and the inventory's FORK-093. This
-guide is for developers: how the macOS game is built and checked today,
-and what it does not have yet. It is finished in MAC-006.
+[MAC-004's](macos_mac_004.md), [MAC-005's](macos_mac_005.md),
+[MAC-006's](macos_mac_006.md) and the inventory's FORK-093. This
+guide is for developers: how the macOS game is built, checked and
+released, and what it does not have yet.
 
 **What exists on `main` (MAC-001): the headless game.** It has no window,
 no sound and no input: it loads the ROM, runs the simulation and logs.
@@ -35,7 +36,10 @@ day, and the owner's list was through on 2026-12-07.
 how it is checked. MAC-004 (done 2026-12-07) packages the game as an app
 and a disk image, signed ad hoc ("The package" below). MAC-005 (done
 2026-12-07) adds crash reporting (["Crash reporting"](#crash-reporting)
-below), and a signature for distribution is MAC-006. Nothing on macOS is shipped.
+below). MAC-006 signs it with the owner's Developer ID, has Apple
+notarize it, and publishes it on every release since
+`build-596.1-6df976a9405b` (["Making a release"](#making-a-release)
+below).
 
 ## Where it has run
 
@@ -793,48 +797,9 @@ else: no background and no arranged window. On macOS 27 `hdiutil create`,
 `attach` and `detach` print a notice that they are deprecated in favour of
 `diskutil image`; they still work.
 
-**Signing with a certificate** (MAC-006 Tasks 1 and 2). Without options
-the packager signs ad hoc, byte for byte as before. `--identity ID` (a
-keychain identity's SHA-1 or part of its name, or
-`MACOS_SIGNING_IDENTITY`) signs SDL2, the SDK, the helper and the bundle
-with it, each with `--options runtime --timestamp` and no entitlements,
-and then the image with `--timestamp`. Only a Developer ID Application
-certificate is taken; `--development` lets an Apple Development one sign
-a local test, which Gatekeeper rejects. The check then wants one Team ID
-throughout, the hardened runtime on the code and a secure timestamp on
-every signature, and the image signed by the same team; an ad hoc file
-inside a team-signed bundle is refused by name. `macos-arm64-build-inputs.json`
-records the kind, the Team ID and the certificate's SHA-1, and whether
-it was notarized. `--notarize` (with a Developer ID identity) notarizes
-and staples the app, makes the image from the stapled app, then signs,
-notarizes and staples the image before writing its sums, through
-`notarize_macos.py`, which takes `--keychain-profile NAME` on the Mac or
-`MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` and `MACOS_NOTARY_KEY_PATH`
-in CI, never prints them, waits up to 30 minutes a submission, prints
-the service's log on a refusal, and fails unless `stapler validate`
-passes and `spctl` says `source=Notarized Developer ID`.
-
-**Making the credentials.** `bash scripts/port/macos_signing_setup.sh`, run
-by the owner in Terminal, walks through the Developer ID Application
-certificate (Xcode's Manage Certificates, or Apple's web page), an App
-Store Connect team key with the Developer role (kept in
-`~/.appstoreconnect/private_keys`), the `iron-sights` notarytool profile
-(checked with `notarytool history`), the certificate exported as a
-`.p12` (checked by importing it into a throwaway keychain, which must
-show the Developer ID identity alone) and the five GitHub secrets, set
-through `gh`'s standard input. It prints no value, writes none into the
-repository, pastes the `.p12`'s generated password from the clipboard
-and clears it, and deletes the `.p12` on exit. Run it again to renew the
-certificate or replace the key.
-
-**In CI** (MAC-006 Task 4), on a push to `main` only, `macos-arm64-tests`
-imports the certificate into a temporary keychain with
-`scripts/port/macos_ci_keychain.sh import`, packages with `--notarize`
-into `build/mac/player`, checks that package without a ROM and runs the
-crash cases on it, removes the keychain and key with
-`macos_ci_keychain.sh cleanup` in an `always()` step, and keeps the
-notarized image as `macos-arm64-player-package`. Pull requests and forks
-never see the secrets and keep only the ad hoc package.
+**Signing for players** (MAC-006): `--identity` and `--notarize` sign
+with the Developer ID and notarize; "Making a release" below has them,
+the credentials and what CI does.
 
 **A run of the real bundle by a tool** carries the identifier the
 player's own copy does, so what it leaves, the player's copy finds. It
@@ -852,7 +817,7 @@ prompts belongs to the owner's list in the plan (Task 8, Step 3).
 
 MAC-005 ([its plan](macos_mac_005.md)) reports crashes as Windows and Linux
 do, with Gameplay > Iron Sights > System > Crash Reporting on by default.
-[The crash reporting guide](crash_reporting.md#macos-builds-not-yet-released)
+[The crash reporting guide](crash_reporting.md#macos-builds)
 covers what is sent, where the queue is and the environments. The release
 tree has the SDK: `macos_build.py` builds the pinned sentry-native with
 the native backend (its checkout cached with SDL2's archive under
@@ -879,6 +844,128 @@ by hand with reporting on and no `GE_SENTRY_DSN` sends a crash to the
 real project. The hidden runs of the other checks set `GE_NOINPUT`,
 which suppresses reporting. CI uploads the three dSYMs with their
 sources on each push to `main`.
+
+## Making a release
+
+MAC-006 ([its plan](macos_mac_006.md)) signs the package with the owner's
+Developer ID, has Apple notarize it, and publishes it on each release
+beside the Windows and Linux packages. A push to `main` does all of it;
+the Mac is needed only to make or renew the credentials, and to sign a
+package by hand.
+
+**The credentials.** Four things, all the owner's, none in the
+repository:
+
+| What | Where it lives | Used for |
+|---|---|---|
+| Developer ID Application certificate, Team `2QYZ88DN8A` | the owner's login keychain (`security find-identity -v -p codesigning` lists it twice, once from the data protection keychain; the packager takes it once) | signing the code and the image |
+| App Store Connect team key, Developer role | `~/.appstoreconnect/private_keys/AuthKey_<KEY ID>.p8` on the Mac | notarizing |
+| `iron-sights` notarytool profile | the login keychain, made from that key | notarizing on the Mac |
+| Five GitHub secrets | `pRizz/Iron-Sights`, repository secrets | CI's signing and notarizing |
+
+The secrets are `MACOS_DEVELOPER_ID_P12` (the certificate and its private
+key, exported as a `.p12`, base64), `MACOS_DEVELOPER_ID_P12_PASSWORD`,
+`MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` and `MACOS_NOTARY_KEY`
+(the `.p8`'s text). `bash scripts/port/macos_signing_setup.sh`, run by the
+owner in Terminal, makes all four: it walks through the certificate
+(Xcode's Manage Certificates, or Apple's web page), the key, the profile
+(checked with `notarytool history`), the `.p12` (checked by importing it
+into a throwaway keychain, which must show the Developer ID identity
+alone) and the secrets, set through `gh`'s standard input. It prints no
+value, writes none into the repository, pastes the `.p12`'s generated
+password from the clipboard and clears it, and deletes the `.p12` on
+exit. Only the owner runs it: a session never types a password, a key or
+a token, and never reads the secrets' values.
+
+**Signing and notarizing on the Mac.** After `macos_build.py` (the
+release tree, "Build and check" above), into a folder that holds no
+bundle:
+
+```bash
+# Sign with the Developer ID, notarize and staple the app and the image
+# (about 1 min: two submissions, each accepted in about 25 s).
+python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist-signed \
+    --identity "Developer ID Application" --notarize --keychain-profile iron-sights
+
+# The same checks as an ad hoc package (with the ROM about 6 min, hidden).
+python3 scripts/port/package_macos.py check build/mac/dist-signed/Iron-Sights-macos-arm64.dmg \
+    --rom "$ROM" --work "build/mac/package check signed"
+python3 scripts/port/test_sentry_macos.py --image build/mac/dist-signed/Iron-Sights-macos-arm64.dmg \
+    --build build/mac/release --output "build/mac/crash check signed"
+```
+
+macOS may ask once to let `codesign` use the key: that is the owner's
+answer to give (Always Allow). A local package is for a test or a
+fallback; players get CI's, whose build info says `ci: true`, which the
+release requires.
+
+**What the packager does** (MAC-006 Tasks 1 and 2). Without options
+the packager signs ad hoc, byte for byte as before. `--identity ID` (a
+keychain identity's SHA-1 or part of its name, or
+`MACOS_SIGNING_IDENTITY`) signs SDL2, the SDK, the helper and the bundle
+with it, each with `--options runtime --timestamp` and no entitlements,
+and then the image with `--timestamp`. Only a Developer ID Application
+certificate is taken; `--development` lets an Apple Development one sign
+a local test, which Gatekeeper rejects. The check then wants one Team ID
+throughout, the hardened runtime on the code and a secure timestamp on
+every signature, and the image signed by the same team; an ad hoc file
+inside a team-signed bundle is refused by name. `macos-arm64-build-inputs.json`
+records the kind, the Team ID and the certificate's SHA-1, and whether
+it was notarized. `--notarize` (with a Developer ID identity) notarizes
+and staples the app, makes the image from the stapled app, then signs,
+notarizes and staples the image before writing its sums, through
+`notarize_macos.py`, which takes `--keychain-profile NAME` on the Mac or
+`MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` and `MACOS_NOTARY_KEY_PATH`
+in CI, never prints them, waits up to 30 minutes a submission, prints
+the service's log on a refusal, and fails unless `stapler validate`
+passes and `spctl` says `source=Notarized Developer ID`.
+
+**In CI** (MAC-006 Task 4), on a push to `main` only, `macos-arm64-tests`
+imports the certificate into a temporary keychain with
+`scripts/port/macos_ci_keychain.sh import`, packages with `--notarize`
+into `build/mac/player`, checks that package without a ROM and runs the
+crash cases on it, removes the keychain and key with
+`macos_ci_keychain.sh cleanup` in an `always()` step, and keeps the
+notarized image as `macos-arm64-player-package`. Pull requests and forks
+never see the secrets and keep only the ad hoc package.
+
+The `publish` job (Task 5) then waits for `macos-arm64-tests` as for
+every other package, checks the image's sums and that its build info
+names the release's commit, `ci` true, `dirty` false and `aarch64`,
+attests the image with the other packages, and releases
+`Iron-Sights-macos-arm64.dmg`, `SHA256SUMS-macos-arm64.txt`,
+`macos-arm64-build-info.json` and `macos-arm64-build-inputs.json`.
+`build-596.1-6df976a9405b` was the first release to carry them. The
+release's notes have a macOS paragraph; the image's `START-HERE.txt` is
+`scripts/port/macos/START-HERE.txt`.
+
+**When something expires or leaks.**
+
+- *The certificate* made on 2026-12-08 expires on 2028-01-07, 13
+  months later (`security
+  find-certificate -c "Developer ID Application" -p | openssl x509
+  -noout -enddate`). Every signature carries a secure timestamp, so
+  copies signed before then keep opening after it. Before it expires,
+  run the wizard again: it makes a new certificate and replaces
+  `MACOS_DEVELOPER_ID_P12` and its password; the next push to `main`
+  signs with it, and `macos_ci_keychain.sh` refuses a `.p12` that holds
+  anything but one Developer ID identity. While the old certificate is
+  still in the keychain, `--identity "Developer ID Application"` matches
+  two and is refused: give the new one's SHA-1. Do not revoke the old
+  certificate for a renewal: Apple's revocation can stop copies players
+  already have from opening. Revoke it only if its private key leaked,
+  then make a new one at once.
+- *The membership* is yearly. While it lapses nothing new can be
+  notarized and CI's notarizing step fails; published copies keep
+  opening.
+- *The key* does not expire. If it leaks, revoke it in App Store Connect
+  (Users and Access > Integrations > App Store Connect API), and run the wizard to
+  make a new key, profile and the two `MACOS_NOTARY_*` secrets that
+  change.
+- *A refusal* from Apple fails the step, and `notarize_macos.py` prints
+  the service's log, whose `issues` name the file and the problem. The
+  submissions are listed by `xcrun notarytool history --keychain-profile
+  iron-sights`.
 
 ## What is different on macOS
 
@@ -948,13 +1035,9 @@ sources on each push to `main`.
 - With Exclusive chosen as the Display Mode, the game does not follow the
   green button's fullscreen, by design (the follow would call it
   exclusive).
-- A signature for distribution, the hardened runtime and notarization
-  (MAC-006): the package is signed ad hoc, so macOS refuses a downloaded
-  copy until the player allows it once in System Settings. Nothing is
-  attached to a release; CI keeps the unsigned image for 7 days.
 - No ROM dropped on the app or chosen in a panel, and no "try again" in
   the no-ROM box: a player puts the ROM in the `Data` folder the box
   names.
-- A signature and an updater (MAC-006). Under the hardened runtime, library
-  validation refuses the ad hoc signed SDK, which is MAC-006's to settle.
+- An updater (MAC-006's decision 5): the game never checks for a new
+  build; a player downloads each one and replaces the app.
 - Suspend points, as every 64-bit build.
