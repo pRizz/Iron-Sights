@@ -3,6 +3,8 @@
  * compiles this file only when APPLE is true, with -Wall -Wextra -Werror. */
 #include "port_macos.h"
 
+#include <TargetConditionals.h>
+
 #include <errno.h>
 #include <mach-o/dyld.h>
 #include <mach-o/loader.h>
@@ -219,6 +221,11 @@ static int s_PointerHidden;
 
 int portMacPointerSetHidden(int hidden)
 {
+#if TARGET_OS_TV
+    /* TV-002: tvOS has no pointer and no window server to hide one. */
+    (void) hidden;
+    return 0;
+#else
     CGError result;
 
     hidden = hidden != 0;
@@ -236,6 +243,7 @@ int portMacPointerSetHidden(int hidden)
     }
     s_PointerHidden = hidden;
     return 1;
+#endif
 }
 
 int portMacPointerIsHidden(void)

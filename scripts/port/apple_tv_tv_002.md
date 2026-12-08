@@ -7,8 +7,9 @@
 
 **Status:** Drafted on 2026-12-08 from measurements on `main` at b80c631;
 accepted by the owner on 2026-12-08, all three
-[decisions](#decisions-for-the-owner) as recommended. Task 1 is done
-(SDL2 for tvOS with the scene patch); Task 2 is next.
+[decisions](#decisions-for-the-owner) as recommended. Tasks 1 (SDL2
+for tvOS with the scene patch) and 2 (the video tree links for tvOS) are
+done; Task 3 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -332,14 +333,25 @@ in about 16 s; the objects say platform 8 (simulator) and 3 (Apple TV),
   (task check step 2), and in each shared file the guard form later tasks
   copy.
 
-- [ ] **Step 1:** `test_tvos_guards.py`, failing first: every file under
+- [x] **Step 1:** `test_tvos_guards.py`, failing first: every file under
   `port/` and `src/` that names `TARGET_OS_TV` or `TARGET_OS_OSX`
   includes `<TargetConditionals.h>` (directly or through `port_tvos.h`),
   and no file uses either under a bare `#ifdef`.
-- [ ] **Step 2:** The guards and the CMake branch, in `W`. The video
+- [x] **Step 2:** The guards and the CMake branch, in `W`. The video
   trees build and link for both SDKs (task check step 2).
-- [ ] **Step 3:** The task check, steps 1, 2, 4 and 5; FORK-123; commit
+- [x] **Step 3:** The task check, steps 1, 2, 4 and 5; FORK-123; commit
   `main` then the branch; push both.
+
+As done (2026-12-08): the compiler's list was the measured seven files
+plus one: `video.c`'s save transfer probe calls `port_macos_panel.c`, which
+tvOS leaves out, so on tvOS the probe reads as unset. `port_hidpi.c` stays
+in the tvOS build (the headless tree already compiled it and nothing calls
+it there). Each file includes `<TargetConditionals.h>` inside its existing
+`__APPLE__` include block: that line is outside a tvOS test, so every
+touched macOS object was compared, and all eight (the video tree's seven,
+the headless tree's `port_macos.c`) disassemble the same before and after.
+The guard test cannot fail first, as no file tested `TARGET_OS_` before;
+its four cases on made-up text show that it finds each wrong form.
 
 ### Task 3: The game starts as a tvOS app
 

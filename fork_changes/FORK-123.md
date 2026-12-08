@@ -12,8 +12,8 @@ no report, and its simulation matches the aarch64 Linux build's; CI builds
 both tvOS trees on every push. Players get nothing. TV-002, the app in the
 simulator, has its detailed plan, [apple_tv_tv_002.md](../scripts/port/apple_tv_tv_002.md),
 accepted by the owner on 2026-12-08 with its three decisions as
-recommended. Its Task 1 (SDL2 for tvOS with the scene patch) is done; Task 2
-is next.
+recommended. Its Tasks 1 (SDL2 for tvOS with the scene patch) and 2 (the
+video tree links for tvOS) are done; Task 3 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -411,6 +411,39 @@ scripts/port/test_tvos_build.py`: 14 tests pass, the patch applied whole to
 the pinned archive among them (skipped where the archive is not fetched);
 it joins CI's tests job.
 
+TV-002 Task 2 (2026-12-08): the video tree links for tvOS. `CMakeLists.txt`
+no longer refuses `GE_VIDEO=ON` on tvOS: it takes SDL2 from `SDL2_TVOS_ROOT`
+(default `build/tvos/deps/<GE_TVOS_SDK>`, refused with the `tvos_build.py sdl`
+line when `lib/libSDL2.a` is missing), links `libSDL2main.a` and
+`libSDL2.a` with the 13 frameworks SDL2's `sdl2.pc` names (GameController
+and CoreHaptics weak) and `objc`, and leaves `port_macos_panel.c` (AppKit's
+panels) out of tvOS. What tvOS does not have is kept to its platform with
+`<TargetConditionals.h>`'s `TARGET_OS_TV`, each giving the failure its
+caller already handles: `port_macos.c`'s Core Graphics cursor call does
+nothing; the Cocoa window reads in `input_pc.c`, `video.c` and
+`gfx_sdl2.cpp` give no window (no system fullscreen); `video.c`'s save
+transfer probe, a macOS panel test, reads as unset; `weapon_worker.cpp`
+starts no icon worker (icons fall back to names, logged `ge: icons: no
+worker on tvOS`); `posix_dialog.cpp` starts no helper; `save_transfer.cpp`
+says save backup files cannot be chosen on Apple TV and, after an import,
+asks the player to reopen the app rather than restarting it. The four
+`port/fast3d/` files are on the strict branch `tvos/strict`, not on `main`,
+so `main` configures the tvOS video build but does not compile it until the
+branch lands. `scripts/port/test_tvos_guards.py` (new, in CI's tests job)
+fails a file that names `TARGET_OS_TV` or `TARGET_OS_OSX` before including
+the header, or tests either with `#ifdef` or `defined()`;
+`test_tvos_cmake.py` now configures the video build against a stand-in
+SDL2 prefix (static SDL2, UIKit and OpenGL ES linked, no dylib, no panel
+file) and checks the refusal without one. Checked in the strict branch's
+working tree: both video trees link, `OK: 702 weak references, 0 strong`,
+platform TVOSSIMULATOR and TVOS, `minos 17.0`; TV-001's check (both
+headless trees `OK: 705 weak references, 0 strong`, `OK: ran 600 frames` in
+the simulator and on macOS, `test_macos_build.py` passes); the macOS video
+tree's mission smoke 20 `PASS`; the eight touched macOS objects disassemble
+the same before and after; the aarch64 gate 392 and 435 files with 0
+failed, 0 narrowings, 3 unprototyped calls allowed; `compare_win32.py`
+identical in loaded code and data.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -418,6 +451,10 @@ it joins CI's tests job.
 `scripts/port/tvos_sim_testkit.py` (new),
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
 (new), `scripts/port/tvos/sdl2-scene.patch` (new),
+`scripts/port/test_tvos_guards.py` (new), `port/src/port_macos.c`,
+`port/src/input_pc.c`, `port/src/video.c`, and on `tvos/strict`
+`port/fast3d/gfx_sdl2.cpp`, `port/fast3d/save_transfer.cpp`,
+`port/fast3d/weapon_worker.cpp`, `port/fast3d/posix_dialog.cpp`,
 `scripts/port/lp64_equiv_expected.txt` (its header), `scripts/port/lp64_boot.py`,
 `scripts/port/audit_buffers.py`, `scripts/port/lp64_play_run.py`,
 `scripts/port/lp64_play.py`, `scripts/port/lp64_equiv.py` and their

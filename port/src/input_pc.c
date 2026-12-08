@@ -36,6 +36,7 @@
 #if defined(__APPLE__)
 #include "port_hidpi.h" /* MAC-002: SDL's pointer is in points, the renderer's window in pixels */
 #include "port_macos.h" /* MAC-002: the window server's pointer hide count */
+#include <TargetConditionals.h>
 #include <SDL_syswm.h>  /* MAC-002: the NSWindow, to ask what is under the pointer */
 #endif
 #ifdef __EMSCRIPTEN__
@@ -917,7 +918,13 @@ static void inputMacPointerUpdate(int mouseOn, int captured)
         void *nsWindow;
 
         SDL_VERSION(&info.version);
+#if TARGET_OS_TV
+        /* TV-002: SDL's tvOS window is a UIKit one; there is no NSWindow. */
+        (void) info;
+        nsWindow = NULL;
+#else
         nsWindow = SDL_GetWindowWMInfo(window, &info) ? (void *) info.info.cocoa.window : NULL;
+#endif
         if ((flags & SDL_WINDOW_FULLSCREEN) != 0 || portMacWindowIsFullScreen(nsWindow))
         {
             fills = inputMacPointerOnWindowDisplay(window);

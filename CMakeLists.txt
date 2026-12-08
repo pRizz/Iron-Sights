@@ -71,11 +71,6 @@ if(APPLE)
     if(NOT CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
         message(FATAL_ERROR "macOS builds are Apple Silicon only")
     endif()
-    # TV-001 builds the headless game only; -DGE_VIDEO=ON is in the cache
-    # before its option() line below.
-    if(CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND GE_VIDEO)
-        message(FATAL_ERROR "The tvOS video build arrives in TV-002 (scripts/port/apple_tv_plan.md): configure tvOS with -DGE_HEADLESS=ON")
-    endif()
     # A call to an API newer than the deployment target without an @available
     # check fails the build, so no change raises the oldest macOS by accident
     # (MAC-006 decision 1). It covers both classes, -new included.
@@ -709,7 +704,14 @@ list(APPEND PORT_SRC src/libultrare/io/vitbl.c)
 # GE microcode opcode work lands (docs/port/ge-microcode.md); the null
 # renderer in pcsched.c stays the headless default.
 option(GE_VIDEO "Build the fast3d renderer (SDL2 + OpenGL)" OFF)
-if(APPLE AND GE_VIDEO)
+if(APPLE AND GE_VIDEO AND CMAKE_SYSTEM_NAME STREQUAL "tvOS")
+    # TV-002 (scripts/port/apple_tv_tv_002.md): the tvOS video build links
+    # SDL2 static, built with the scene patch by tvos_build.py for its SDK.
+    set(SDL2_TVOS_ROOT "${CMAKE_SOURCE_DIR}/build/tvos/deps/${GE_TVOS_SDK}" CACHE PATH "Prefix holding include/SDL2, lib/libSDL2.a and lib/libSDL2main.a for the tvOS video build")
+    if(NOT EXISTS "${SDL2_TVOS_ROOT}/lib/libSDL2.a")
+        message(FATAL_ERROR "SDL2_TVOS_ROOT (${SDL2_TVOS_ROOT}) has no lib/libSDL2.a: run python3 scripts/port/tvos_build.py sdl --sdk ${GE_TVOS_SDK}, or pass -DSDL2_TVOS_ROOT=<prefix>")
+    endif()
+elseif(APPLE AND GE_VIDEO)
     # MAC-002: the macOS video build takes SDL2 from one prefix, Homebrew's
     # by default (MAC-004 pins and bundles its own build).
     set(SDL2_MACOS_ROOT "/opt/homebrew" CACHE PATH "Prefix holding include/SDL2 and lib/libSDL2.dylib for the macOS video build")
@@ -720,8 +722,9 @@ endif()
 # The save backup's file panels (port_macos_panel.c, MAC-003): AppKit's own,
 # sent their messages through libobjc, which the macOS video link already
 # names. Only that build has a window for a panel to open over, so no other
-# compiles the file. Under every warning, like port_macos.c.
-if(APPLE AND GE_VIDEO)
+# compiles the file, tvOS included (it has no AppKit). Under every warning,
+# like port_macos.c.
+if(APPLE AND GE_VIDEO AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
     set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_macos_panel.c APPEND PROPERTY
         COMPILE_OPTIONS -Wall -Wextra -Werror)
 else()
@@ -852,6 +855,8 @@ if(GE_VIDEO)
                 target_include_directories(ge_save_transfer PRIVATE
                     ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
             endif()
+        elseif(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
+            target_include_directories(ge_save_transfer PRIVATE ${SDL2_TVOS_ROOT}/include/SDL2)
         elseif(APPLE)
             target_include_directories(ge_save_transfer PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
         elseif(SDL2_LINUX_ROOT)
@@ -1041,6 +1046,17 @@ if(GE_VIDEO AND NOT EMSCRIPTEN)
         # the game needs SDL2.dll beside the exe
         add_custom_command(TARGET ge POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different ${SDL2_ROOT}/bin/SDL2.dll $<TARGET_FILE_DIR:ge>)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
+        # TV-002: SDL2 static, with the frameworks its sdl2.pc names (two of
+        # them weak, as SDL itself checks for them at run time) and libobjc.
+        # OpenGL ES comes from the OpenGLES framework through SDL.
+        target_include_directories(ge PRIVATE ${SDL2_TVOS_ROOT}/include/SDL2)
+        target_link_libraries(ge ${SDL2_TVOS_ROOT}/lib/libSDL2main.a ${SDL2_TVOS_ROOT}/lib/libSDL2.a
+            "-framework CoreVideo" "-framework CoreAudio" "-framework AudioToolbox"
+            "-framework AVFoundation" "-framework CoreBluetooth" "-framework CoreGraphics"
+            "-framework Foundation" "-weak_framework GameController" "-framework Metal"
+            "-framework OpenGLES" "-framework QuartzCore" "-framework UIKit"
+            "-weak_framework CoreHaptics" objc)
     elseif(APPLE)
         # MAC-002: SDL2 and two system libraries. macOS has no libGL (glad
         # resolves every GL function through SDL) and dlopen and threads are

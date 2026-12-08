@@ -39,6 +39,7 @@
 #if defined(__APPLE__)
 #include <SDL_syswm.h> /* MAC-003: the NSWindow, for the window exercise's system toggle */
 #include "port_macos.h"
+#include <TargetConditionals.h>
 #endif
 #include "port_key_names.h" /* FORK-122: the key names SDL gives per platform */
 
@@ -5794,9 +5795,14 @@ static void videoMacSystemExercise(unsigned int change)
         return;
     }
     portConLogf("ge: window exercise: %u the system's fullscreen toggle\n", change);
+#if TARGET_OS_TV
+    /* TV-002: a tvOS window is always the whole screen; nothing to toggle. */
+    (void) info;
+#else
     SDL_VERSION(&info.version);
     portMacWindowToggleFullScreen(SDL_GetWindowWMInfo(gfx_sdl_get_window(), &info) ? (void *) info.info.cocoa.window
                                                                                      : NULL);
+#endif
     if (change == 3)
     {
         portConLogf("ge: window exercise: done (the system's changes are made once)\n");
@@ -5895,7 +5901,11 @@ void portMacSaveTransferProbe(void)
 
     if (kind == -2)
     {
+#if TARGET_OS_TV
+        kind = -1; /* TV-002: tvOS has no file panel (port_macos_panel.c) to probe */
+#else
         kind = portMacSaveTransferProbeKind(getenv("GE_SAVE_TRANSFER_PROBE"));
+#endif
         if (kind >= 0)
         {
             portConLogf("ge: save transfer probe: %s at frame %u\n", kind ? "export" : "import", MAC_SAVE_PROBE_FRAME);

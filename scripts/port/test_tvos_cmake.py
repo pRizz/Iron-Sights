@@ -1,4 +1,5 @@
-"""Configure-only tests for the tvOS toolchain file, cmake/tvos.cmake (TV-001 Task 1).
+"""Configure-only tests for the tvOS toolchain file, cmake/tvos.cmake (TV-001 Task 1), and the
+tvOS video build's configuration (TV-002 Task 2).
 
 Each case configures the checkout into a temporary folder, builds nothing, and reads what CMake
 generated: the compile flags and the game's output file in build.ninja. The tvOS cases need Xcode's
@@ -88,13 +89,41 @@ class TvosToolchain(unittest.TestCase):
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("GE_TVOS_SDK", done.stderr)
 
-    def test_the_video_build_is_refused_until_tv_002(self):
-        # Arrange / Act
+    def fake_sdl(self) -> Path:
+        """A prefix shaped like tvos_build.py's, holding empty files: enough to configure."""
+        prefix = Path(tempfile.mkdtemp(prefix="midas-tvos-sdl-"))
+        self.addCleanup(shutil.rmtree, prefix, ignore_errors=True)
+        (prefix / "include" / "SDL2").mkdir(parents=True)
+        (prefix / "lib").mkdir()
+        for name in ("libSDL2.a", "libSDL2main.a"):
+            (prefix / "lib" / name).write_bytes(b"")
+        return prefix
+
+    def test_the_video_build_without_its_sdl2_is_refused_naming_the_tool(self):
+        # Arrange
+        empty = Path(tempfile.mkdtemp(prefix="midas-tvos-nosdl-"))
+        self.addCleanup(shutil.rmtree, empty, ignore_errors=True)
+        # Act
         done = configure(self.folder, f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", "-DCMAKE_BUILD_TYPE=Debug",
-                         "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON")
+                         "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL2_TVOS_ROOT={empty}")
         # Assert
         self.assertNotEqual(done.returncode, 0)
-        self.assertIn("TV-002", done.stderr)
+        # CMake wraps its messages, so the words are compared without the line breaks.
+        self.assertIn("tvos_build.py sdl --sdk appletvsimulator", " ".join(done.stderr.split()))
+
+    def test_the_video_build_links_sdl2_static_with_uikit_and_no_appkit_panel(self):
+        # Arrange
+        prefix = self.fake_sdl()
+        # Act
+        folder = self.configured(f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", "-DCMAKE_BUILD_TYPE=Debug",
+                                 "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL2_TVOS_ROOT={prefix}")
+        ninja = (folder / "build.ninja").read_text()
+        # Assert
+        self.assertIn(f"{prefix}/lib/libSDL2.a", ninja)
+        self.assertIn("-framework UIKit", ninja)
+        self.assertIn("-framework OpenGLES", ninja)
+        self.assertNotIn("libSDL2.dylib", ninja)
+        self.assertNotIn("port_macos_panel.c", ninja)
 
     def test_a_configure_without_the_toolchain_file_is_still_macos_11(self):
         # Arrange / Act
