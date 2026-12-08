@@ -1,15 +1,16 @@
 # FORK-123 — Apple TV build
 
 **Status:** The plan was accepted by the owner on 2026-12-07, all seven
-decisions as recommended. TV-001 is in progress: Task 1 (the toolchain
+decisions as recommended. TV-001 is done (2026-12-08): Task 1 (the toolchain
 file), Task 2 (the simulator helper), Task 3 (the harnesses), Task 4
 (the missions and play sets), Task 5 (the sanitizers), Task 6 (the
-comparison) and Task 7 (CI's tvOS build step) are done, so the headless game builds for the tvOS
+comparison), Task 7 (CI's tvOS build step) and Task 8 (the close) are done, so the headless game builds for the tvOS
 simulator and the Apple TV from `main`, and in the simulator, through
 `scripts/port/tvos_sim.py`, it passes the 20-mission smoke and the 117
 play cases, its sanitizer build the smoke with no report, and its
 simulation matches the aarch64 Linux build's; CI builds both tvOS
-trees on every push. Players get nothing.
+trees on every push. Players get nothing. TV-002, the app in the
+simulator, is next and gets its own detailed plan first.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -318,6 +319,35 @@ runner, as run 614 had, and nothing else needs it. Run 610's publish had
 failed creating its release with HTTP 403 ("Resource not accessible by
 integration") with the workflow's permissions unchanged since run 609
 published; run 615's publish passed, so it is taken as GitHub's.
+
+*TV-001 Task 8 (2026-12-08, `main` dcadd9f): the close.* The full task
+check from clean trees and Tasks 4 to 6's commands once more, at the
+final commit, with no file changed. `build/tvos/headless`, `device`,
+`sanitize` and `cmp` were cleaned with `cmake --build X --target clean`
+and rebuilt in 13 s together: each `OK: 705 weak references, 0 strong`,
+`platform TVOSSIMULATOR` (`TVOS` for `device`), `minos 17.0`. The task
+check: step 3 `OK: ran 600 frames` in the simulator; step 4
+`build/mac/headless` `OK: 705 weak references, 0 strong`, `OK: ran 600
+frames`, `test_macos_build.py` 21 tests `OK`; step 5 in the aarch64
+container: 392 and 435 files compiled, 0 failed, `OK: 0 narrowings`,
+`OK: 3 unprototyped calls in 3 files, all allowed`, and
+`compare_win32.py commits HEAD WORKTREE` `identical in loaded code and
+data`. In the simulator, through one `tvos_sim.py run`: Task 4's mission
+smoke 20 `PASS` in 2 min 31 s and play sets `OK: 117 of 117 cases` in
+15 min 49 s, `peaks --budget` `OK: 292 pool and stage pairs within
+budget` (Task 4's run counted 290 at the same game sources: the pairs a
+run sees vary, as FORK-093's 291 to 293 do); Task 5's sanitizer boot `OK:
+ran 600 frames` in 10 s and smoke 20 `PASS` in 2 min 32 s, no log
+holding `runtime error`, `AddressSanitizer`, `ERROR:` or `SUMMARY:`;
+Task 6's comparison run `OK: 38 of 38 cases agree with themselves` in
+3 min 34 s. The aarch64 Linux comparison run, alongside in the
+container, agreed with itself too, and `lp64_equiv.py compare --streams
+sim --expect scripts/port/lp64_equiv_expected.txt` gave `OK: 38 cases,
+38 streams, 38 identical, 0 as recorded`. The simulator was shut down
+before and after. The simulator runs and the container's shared the
+machine, 26 minutes in all. The runs' outputs (`build/tvos/smoke`,
+`play`, `equiv` and `build/lp64/equiv`), outside Git, were deleted
+afterwards; the trees are kept.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

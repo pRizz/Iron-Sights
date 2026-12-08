@@ -5,8 +5,8 @@
 **Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Tasks 1 (2026-12-07) and 2 to 7
-(2026-12-08) are done; a ticked box below is a step done, and FORK-123 records what
+the tasks are written for them. **TV-001 is done (2026-12-08):** Tasks 1
+(2026-12-07) and 2 to 8 (2026-12-08) are done; a ticked box below is a step done, and FORK-123 records what
 ran.
 
 **Goal:** The 64-bit headless game builds for tvOS from `main`, and in the
@@ -422,11 +422,14 @@ was fixed (f9fb98d) and run 615 passed the step.
   text loses "`port_macos.c`'s cursor calls kept to macOS", which moves
   to TV-002), this file (status), `fork_changes/FORK-123.md`
 
-- [ ] **Step 1:** The full task check from clean `build/tvos/` trees, and
+- [x] **Step 1:** The full task check from clean `build/tvos/` trees, and
   the commands of Tasks 4 to 6 once more at the final commit.
-- [ ] **Step 2:** The status table: TV-001 done with the evidence; the
+- [x] **Step 2:** The status table: TV-001 done with the evidence; the
   hand-over line for TV-002. Delete `build/tvos/` run output (not the
   trees) and the containers' `build/lp64/equiv` runs; commit; push.
+
+As done: milestone 1's text in the parent plan had already lost the
+`port_macos.c` cursor clause, which TV-002's line carries; nothing moved.
 
 ## What this plan does not do
 
