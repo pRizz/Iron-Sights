@@ -238,7 +238,7 @@ and `-Werror=unguarded-availability-new` for macOS only),
   Rebuild the headless, video and release trees from clean. Expected: no
   new warning, `minos 11.0` on every Mach-O file, MAC-002's task check,
   the platform check, the package check and the crash cases pass.
-- [ ] **Step 2:** Add the job; `actionlint`; push, and record the
+- [x] **Step 2:** Add the job; `actionlint`; push, and record the
   runner's macOS version and both results.
 - [x] **Step 3:** The guide says "macOS 11 or later", untested on 11 to
   14 (checked by the compiler and linker, run on 15). Task check, and

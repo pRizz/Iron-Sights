@@ -3932,7 +3932,14 @@ missions hidden, `macos_harnesses.sh` (54 passed, 2 skipped by name),
 the platform check (14), the package (3,552,992 bytes), its dSYM's
 sources, the package check (`OK (6 checks)`, the 20 missions from the
 image) and the nine crash cases all passed. `actionlint` reports only
-the four shellcheck notes it reported before.
+the four shellcheck notes it reported before. **CI on 6ee1dc4** (run
+47948728871) passed every job. `macos-arm64-tests` took 7 min 55 s on
+`macos-26`; `macos-arm64-oldest` ran on image `macos-15-arm64`
+20261130.0572, macOS 15.8.2 (24H232), Python 3.15.2, where the package
+check without a ROM said `OK (5 checks)` and the crash cases `OK (9
+cases)` (event 92,295 bytes, 444 images), the first run of the package
+on a macOS older than 26. The job waited about 10 minutes for a runner
+and then took 34 s.
 
 **MAC-006 Tasks 1 and 2 (2026-12-07): signing and notarization in the
 packager.** `package_macos.py --identity ID` (a keychain identity's SHA-1
