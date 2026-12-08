@@ -5,7 +5,7 @@
 **Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Tasks 1 (2026-12-07), 2 and 3
+the tasks are written for them. Tasks 1 (2026-12-07), 2, 3 and 4
 (2026-12-08) are done; a ticked box below is a step done, and FORK-123 records what
 ran.
 
@@ -351,11 +351,11 @@ python3 scripts/port/tvos_sim.py run -- python3 scripts/port/lp64_play.py run --
 python3 scripts/port/lp64_play.py peaks --budget scripts/port/lp64_budgets.txt build/tvos/play/plain
 ```
 
-- [ ] **Step 1:** The mission smoke: 20 `PASS` (about 2.5 minutes, as on
+- [x] **Step 1:** The mission smoke: 20 `PASS` (about 2.5 minutes, as on
   macOS, 151 s with 4 jobs; four at once in one simulator was measured).
-- [ ] **Step 2:** The play sets: every case `OK` (about 16 minutes, as on
+- [x] **Step 2:** The play sets: every case `OK` (about 16 minutes, as on
   macOS) and every pool within its budget.
-- [ ] **Step 3:** A failure is diagnosed to its cause before any fix; a
+- [x] **Step 3:** A failure is diagnosed to its cause before any fix; a
   fix in a strict-tier file is recorded for TV-002. Task check; FORK-123
   with the counts and times; commit; push.
 

@@ -2,11 +2,11 @@
 
 **Status:** The plan was accepted by the owner on 2026-12-07, all seven
 decisions as recommended. TV-001 is in progress: Task 1 (the toolchain
-file), Task 2 (the simulator helper) and Task 3 (the harnesses) are
-done, so the headless game builds for the tvOS simulator and the Apple
-TV from `main`, and `scripts/port/tvos_sim.py` runs the boot, mission
-smoke, play and equivalence harnesses with the game in the simulator;
-the missions and play sets there are Task 4, and players get nothing.
+file), Task 2 (the simulator helper), Task 3 (the harnesses) and Task 4
+(the missions and play sets) are done, so the headless game builds for
+the tvOS simulator and the Apple TV from `main`, and in the simulator,
+through `scripts/port/tvos_sim.py`, it passes the 20-mission smoke and
+the 117 play cases; players get nothing.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -216,6 +216,24 @@ pass); step 3, `tvos_sim.py run -- lp64_boot.py --expect-run --frames
 with the simulator shut down before and after and no copy left running;
 step 5 as for Task 2 (`0 failed` for both Linux trees, narrowing `OK: 0`,
 unprototyped `OK: 3`, `identical in loaded code and data`).
+
+*TV-001 Task 4 (2026-12-08, `main` f03d787): the missions and the play
+sets in the simulator.* With no change to any file, through
+`tvos_sim.py run` on the Apple TV 4K (4th generation) simulator, tvOS
+27.2: `audit_buffers.py --mission-smoke build/tvos/headless/IronSights
+--frames 1800 --fixed-tick --jobs 4` gave 20 `PASS` in 2 min 41 s
+(macOS: 151 s); `lp64_play.py run --set
+demos,stages,stops,menus,tours,attract` gave `OK: 117 of 117 cases` in
+15 min 53 s (macOS: about 16 minutes); `lp64_play.py peaks --budget
+scripts/port/lp64_budgets.txt` over its output gave `OK: 290 pool and
+stage pairs within budget`. The simulator was shut down before and after
+each run, with no copy left running. With no failure there was nothing
+to fix. The task check: steps 1 to 4 as for Task 3 (both tvOS trees `OK:
+705 weak references, 0 strong`, `OK: ran 600 frames` in the simulator
+and for `build/mac/headless`, `test_macos_build.py` passes); step 5 was
+not run, since the task changed no file it compiles or compares (its
+last run, for Task 3 at the same sources, passed). The outputs are in
+`build/tvos/smoke` and `build/tvos/play`, outside Git.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
