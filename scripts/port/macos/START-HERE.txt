@@ -1,7 +1,9 @@
 Iron Sights for macOS (Apple silicon)
 
-A native 64-bit build for Macs with Apple silicon, macOS 26 or newer. SDL2
-is inside the application; nothing else needs installing.
+A native 64-bit build for Macs with Apple silicon (M1 or newer), macOS 11
+Big Sur or newer. It has run on macOS 15 and 27; 11 to 14 are supported
+but untested. Intel Macs are not supported. SDL2 is inside the
+application; nothing else needs installing.
 
 Install: drag Iron Sights onto Applications, then open it there. It also
 runs from this disk image.
@@ -18,15 +20,21 @@ application, so replacing or deleting the application keeps them. If the
 game cannot make or name that folder it says so and quits, rather than
 writing inside itself.
 
-This copy is not signed for distribution yet. The first time, macOS may
-refuse to open it: open System Settings > Privacy & Security and choose
-Open Anyway for Iron Sights, once. If your midas.ini names a ROM in your
-Desktop, Documents or Downloads folder, macOS asks once whether Iron Sights
-may read it.
+The application and this disk image are signed with a Developer ID and
+notarized by Apple: the first time, macOS asks once whether to open an
+application downloaded from the internet. A copy built from source, or
+CI's test image, is signed ad hoc instead; macOS refuses to open that until
+you choose Open Anyway for Iron Sights in System Settings > Privacy &
+Security, once. If your midas.ini names a ROM in your Desktop, Documents or
+Downloads folder, macOS asks once whether Iron Sights may read it.
 
-Not in this build yet: crash reports, updates (it never checks for or
-installs a new build; replace the application to update, and your player's
-folder is kept) and suspend points. Campaign saves work as everywhere.
+Crash reports are on: if the game crashes, it sends a technical report
+(no ROM, save or minidump) to the project's Sentry. Turn it off in
+Gameplay > Iron Sights > System > Crash Reporting.
+
+Not in this build: updates (it never checks for or installs a new build;
+replace the application to update, and your player's folder is kept) and
+suspend points. Campaign saves work as everywhere.
 
 On the four-campaign Files screen, Export writes a JSON backup for desktop
 or web. Import confirms full replacement of campaigns, profiles, settings

@@ -908,7 +908,9 @@ jobs:
         run: python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "$RUNNER_TEMP/mac crash"
 
   publish:
-    needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64]
+    # macos-arm64-tests since MAC-006 Task 5 (decision 4): every release carries
+    # every platform, so a macOS failure holds the release back as any other does.
+    needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64, macos-arm64-tests]
     runs-on: ubuntu-24.04
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     permissions:
@@ -938,6 +940,10 @@ jobs:
         with:
           name: linux-x86_64-player-package
           path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: macos-arm64-player-package
+          path: dist
       - name: Attest native player packages
         id: attest
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
@@ -952,6 +958,7 @@ jobs:
             dist/Iron-Sights-linux-x86_64.tar.gz
             dist/Iron-Sights-linux-x86_64.AppImage
             dist/Iron-Sights-steamdeck-x86_64.zip
+            dist/Iron-Sights-macos-arm64.dmg
       - name: Preserve provenance and publish versioned release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -962,6 +969,7 @@ jobs:
           (cd dist && sha256sum -c SHA256SUMS-windows-x64.txt)
           (cd dist && sha256sum -c SHA256SUMS-linux.txt)
           (cd dist && sha256sum -c SHA256SUMS-linux-x86_64.txt)
+          (cd dist && sha256sum -c SHA256SUMS-macos-arm64.txt)
           cp "$BUNDLE" dist/build-provenance.sigstore.json
           tag="build-${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}-${GITHUB_SHA:0:12}"
           # The newest published release of another commit; a tag ends with its commit.
@@ -979,6 +987,8 @@ jobs:
           assert linux['commit']==m['commit'] and linux['ci'] and not linux['dirty']
           linux64=json.loads(Path('dist/linux-x86_64-build-info.json').read_text())
           assert linux64['commit']==m['commit'] and linux64['ci'] and not linux64['dirty']
+          mac=json.loads(Path('dist/macos-arm64-build-info.json').read_text())
+          assert mac['commit']==m['commit'] and mac['ci'] and not mac['dirty'] and mac['architecture']=='aarch64'
           text=f'''Download **Iron-Sights-windows-x86.zip**, extract the entire ZIP, put your own stock USA ROM in its Data folder, then run IronSights.exe.
 
           64-bit Windows: **Iron-Sights-windows-x64.zip** is a native 64-bit build of the same game for 64-bit Windows 10/11, installed the same way. It has no suspend points (campaign saves work), so the x86 download stays the default and the one with suspend points. Keep the two in separate folders.
@@ -989,6 +999,8 @@ jobs:
 
           64-bit Linux: **Iron-Sights-linux-x86_64.tar.gz** and **Iron-Sights-linux-x86_64.AppImage** are a native 64-bit build for x86_64 Linux with glibc 2.35+ and OpenGL 3.3 drivers; no 32-bit libraries are needed, and the C++ runtime comes from your distribution. **Iron-Sights-steamdeck-x86_64.zip** packages the same 64-bit game for the Deck; it has not been run on a Steam Deck. Known issue: under WSL with NVIDIA's driver, quitting the 64-bit game ends in a crash inside the driver (exit status 139). WSL is not a way to play the 64-bit build: mouse-look cannot be played under WSLg, and there the game reaches the graphics card only with `GALLIUM_DRIVER=d3d12` (and, beside an Intel chip, `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`); without them it draws with Mesa's software renderer. Suspend points are unavailable in 64-bit builds (campaign saves work), so the i686 downloads remain for suspend points and 32-bit systems. The i686 Linux downloads take the C++ runtime from the system, not from bundled copies (not yet confirmed on a system with Mesa 25). See START-HERE.txt in each package.
 
+          macOS (Apple Silicon): download **Iron-Sights-macos-arm64.dmg**, open it, drag Iron Sights onto Applications and open it there. It needs macOS 11 or later on a Mac with Apple Silicon (M1 or newer); Intel Macs are not supported. The app and the disk image are signed with a Developer ID and notarized by Apple. Put your own stock USA ROM in `~/Library/Application Support/Iron Sights/Data`; the game makes that folder and names it if no ROM is there. It has been run on macOS 15 and 27; macOS 11 to 14 are supported but untested. The Mac build does not update itself: download each new build and replace the app, and your folder is kept. It has no suspend points (campaign saves work). See START-HERE.txt in the disk image.
+
           This is a continuously published development build. Weapon icons are prepared locally on first launch; no Python or asset downloads are required.
 
           - Source: [{m['commit']}]({m['source_url']})
@@ -998,17 +1010,17 @@ jobs:
 
           Verify with `gh attestation verify Iron-Sights-windows-x86.zip -R {m['repository']}`. Build metadata, input fingerprints, checksums and the provenance bundle are preserved below. The ROM is not included.
 
-          Desktop builds from build-463.1 on check GitHub at most twice a day and update themselves at launch, keeping Data and midas.ini; turn this off, or down to Notify, in Gameplay > Iron Sights > System > Updates. To update by hand, preserve Data and midas.ini. Suspend points require their original executable; campaign saves are separate.
+          Windows and Linux builds from build-463.1 on check GitHub at most twice a day and update themselves at launch, keeping Data and midas.ini; turn this off, or down to Notify, in Gameplay > Iron Sights > System > Updates. To update by hand, preserve Data and midas.ini. Suspend points require their original executable; campaign saves are separate.
 
           Fonts: Gameplay > Iron Sights > System > Fonts chooses Original (the default) or Enhanced; our own Iron Sights font is hidden for now while its deficiencies are fixed. Enhanced is Carnivorous's CC0 redraw from GitHub (Graslu/GEPDTexturePacks), which these downloads do not include: the game fetches its 186 files (250 KB) only when you choose Download on the Enhanced Fonts page or Get Enhanced Fonts in Options, and Remove there deletes them.
 
-          Windows and Linux crash reporting is ON by default. Turn it off in Port Options > Crash Reporting or set `[diagnostics] crash_reporting=0` in midas.ini. Reports contain technical diagnostics; no minidumps, ROMs or saves are attached. See scripts/port/crash_reporting.md for payload and privacy details.
+          Windows, Linux and macOS crash reporting is ON by default. Turn it off in Port Options > Crash Reporting or set `[diagnostics] crash_reporting=0` in midas.ini. Reports contain technical diagnostics; no minidumps, ROMs or saves are attached. See scripts/port/crash_reporting.md for payload and privacy details.
           '''
           news=Path('whats-new.md').read_text()
           every=f"{os.environ['GITHUB_SERVER_URL']}/{m['repository']}/blob/{m['commit']}/WHATS_NEW.md"
           Path('notes.md').write_text(f"{news}\nEvery day's changes: [WHATS_NEW.md]({every})\n\n## Download and install\n\n{text}")
           PY
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json dist/Iron-Sights-macos-arm64.dmg dist/SHA256SUMS-macos-arm64.txt dist/macos-arm64-build-info.json dist/macos-arm64-build-inputs.json
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           echo "## Native downloads" >> "$GITHUB_STEP_SUMMARY"
           echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

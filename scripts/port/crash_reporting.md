@@ -193,12 +193,16 @@ or Steam Deck certification. A Linux ELF export rule also keeps the game's N64
 libc/math replacements private from shared graphics, audio and reporting code;
 private debug symbols remain available for uploaded source resolution.
 
-## macOS builds (not yet released)
+## macOS builds
 
 The macOS build (FORK-093, MAC-005, [its plan](macos_mac_005.md)) reports
 with the same pinned SDK, project, public DSN, default ON and opt-out
 behavior. It uses the native backend and stacktrace-only mode, as Linux
-does. It has no release yet: MAC-006 signs and notarizes it. Linux and
+does. Since MAC-006 Task 5 every release carries it, signed with the
+owner's Developer ID and notarized
+(`Iron-Sights-macos-arm64.dmg`); the helper and the SDK are signed by
+the same team under the hardened runtime, which loads them with no
+entitlement ([MAC-006's plan](macos_mac_006.md)). Linux and
 macOS share one adapter, `port/crash/reporting_posix.c`. On macOS it
 opens the bundle's `Contents/Frameworks/libsentry.dylib`, or the
 `libsentry.dylib` beside a tree's game, and starts the helper

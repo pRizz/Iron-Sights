@@ -4077,6 +4077,31 @@ holds no key text. Not yet seen: a pull request's run with these steps
 skipped (none was opened; the `if:` on each step is the same test the
 symbol upload already uses).
 
+**MAC-006 Task 5 (2026-12-07): the release carries macOS.** The
+`publish` job of `.github/workflows/windows-release.yml` now needs
+`macos-arm64-tests` (decision 4: a release waits for the Mac package, as
+it waits for Windows and Linux), downloads `macos-arm64-player-package`
+into `dist/`, checks `sha256sum -c SHA256SUMS-macos-arm64.txt`, asserts
+that `macos-arm64-build-info.json` names the release's commit with `ci`
+true, `dirty` false and `aarch64`, attests `Iron-Sights-macos-arm64.dmg`
+with the other packages, and releases the image, its sums, build info and
+inputs (25 files where there were 21). The notes gain a macOS paragraph
+(open the image, drag to Applications; macOS 11 or later on Apple
+Silicon, no Intel; signed and notarized; the ROM in
+`~/Library/Application Support/Iron Sights/Data`; run on macOS 15 and 27,
+11 to 14 untested; no self-update, no suspend points), say that crash
+reporting is on by default on macOS too, and keep the updater sentence
+to Windows and Linux. `README.md` gains a **macOS (Apple Silicon)** line
+after Linux. The image's `scripts/port/macos/START-HERE.txt` now says
+macOS 11 or newer, signed and notarized (an ad hoc copy still needs Open
+Anyway once), and crash reports on, with Gameplay > Iron Sights > System
+> Crash Reporting to turn them off; updates and suspend points are still
+absent. `crash_reporting.md`'s macOS section says the build is released.
+`test_distribution.py` gains `test_publish_job_releases_macos` (the
+needs, the download, the sums and build-info checks, the attestation and
+the four release files), and the Linux publish test counts 25 files.
+`WHATS_NEW.md`: "Added a macOS download for Apple Silicon Macs".
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From
