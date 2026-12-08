@@ -10,7 +10,9 @@ and in the simulator, through `scripts/port/tvos_sim.py`, it passes the
 20-mission smoke and the 117 play cases, its sanitizer build the smoke with
 no report, and its simulation matches the aarch64 Linux build's; CI builds
 both tvOS trees on every push. Players get nothing. TV-002, the app in the
-simulator, is next and gets its own detailed plan first.
+simulator, has its detailed plan, [apple_tv_tv_002.md](../scripts/port/apple_tv_tv_002.md),
+drafted on 2026-12-08 with three decisions for the owner; nothing of it is
+built yet.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -349,6 +351,40 @@ machine, 26 minutes in all. The runs' outputs (`build/tvos/smoke`,
 `play`, `equiv` and `build/lp64/equiv`), outside Git, were deleted
 afterwards; the trees are kept.
 
+TV-002 planned (2026-12-08, `main` at b80c631). The plan,
+[apple_tv_tv_002.md](../scripts/port/apple_tv_tv_002.md), rests on
+measurements in a scratch copy of the tree, nothing in the repository
+written. With seven stubs (the three process uses, the four Cocoa window
+reads and the Core Graphics cursor call kept off tvOS) the video tree
+compiled and linked for the simulator in 6 s and for the Apple TV, `OK:
+702 weak references, 0 strong`, against SDL2 2.32.10 built static with the
+scene patch and the 15 frameworks its `sdl2.pc` names plus `objc`. In an
+app bundle with a scene delegate it booted, read the ROM through `GE_ROM`
+and wrote `midas.ini` under a `GE_DATA_ROOT` on the Mac. Four causes stood
+between that and a picture, three settled there: SDL must start the game
+(`SDL_main.h` included before `main`), the context list needs `{ 3, 0,
+SDL_GL_CONTEXT_PROFILE_ES }` (then `OpenGL ES 3.0 APPLE-24.0.2`, the Apple
+Software Renderer, a 1920 x 1080 window with a 3840 x 2160 drawable, Core
+Audio at 22,050 Hz, the Siri Remote as a controller), and glad must load
+the ES functions (`gladLoadGLES2Loader`; the desktop loader left
+`glDepthRangef` null and crashed in `gfx_opengl_init`). The fourth is not
+settled: SDL draws into framebuffer 1, the renderer assumes 0 for the
+screen, and the game's frames (343 calls each, GL errors 0x0506, 0x0502,
+0x0500) stayed black, also with the screen buffer moved to SDL's and with
+the render thread, MSAA and the state shadow off; a probe clearing to teal
+through the same SDL2 showed, so the plan's Task 4 starts there. `simctl
+spawn` ran the bundle's executable without installing it, 120 frames to
+exit 0, and a bare copy did the same once its `Info.plist` was embedded
+with `-sectcreate`; without it the child stopped with signal 5, so the
+harnesses' one-file copies carry over. The simulator renders in software:
+about 550 ms a frame at 3840 x 2160. One crash report of the signal-5 run
+was left by the system in
+`~/Library/Logs/DiagnosticReports/IronSights-2026-12-08-125414.ips`; the
+simulator was shut down after each run with nothing installed, and the
+scratch folder was deleted. The plan's decisions for the owner: what the
+tools draw in the simulator, the Home screen icon, and the bundle
+identifier.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -359,7 +395,8 @@ afterwards; the trees are kept.
 `scripts/port/lp64_play.py`, `scripts/port/lp64_equiv.py` and their
 tests `test_lp64_boot.py`, `test_audit_buffers.py`, `test_lp64_equiv.py`,
 `scripts/port/apple_tv_plan.md`
-(new), `scripts/port/apple_tv_tv_001.md` (new), `AGENTS.md`,
+(new), `scripts/port/apple_tv_tv_001.md` (new),
+`scripts/port/apple_tv_tv_002.md` (new), `AGENTS.md`,
 `scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
 (link to it).
 

@@ -1,0 +1,574 @@
+# TV-002 The App in the tvOS Simulator Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use
+> superpowers:subagent-driven-development (recommended) or
+> superpowers:executing-plans to implement this plan task-by-task. Steps use
+> checkbox (`- [ ]`) syntax for tracking.
+
+**Status:** Drafted on 2026-12-08 from measurements on `main` at b80c631,
+with three decisions for the owner at the end. Nothing is built yet.
+
+**Goal:** The 64-bit game with its picture and sound builds for tvOS as
+an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
+screen, the menus and a mission, and gives the same simulation, picture
+digests and sound as the aarch64 Linux build; its strict-tier part sits on
+one branch, landed on `main` through the owner's laptop.
+
+**Architecture:** The measurements below show the video tree is close: with
+seven stubs it compiles and links for the simulator and the Apple TV, and
+in the simulator it boots, reads the ROM, opens a UIKit window with an
+OpenGL ES 3.0 context, plays sound through Core Audio and sees the Siri
+Remote as a controller. Four things stand between that and a picture: the
+game must start inside UIKit's run loop (SDL's `SDL_main`), the context
+list must ask for ES 3.0, glad must load the ES functions, and the screen
+must be SDL's framebuffer, which on tvOS is not framebuffer 0. A UIKit app
+needs its `Info.plist`; embedded in the executable it lets the harnesses
+keep running one bare file through `simctl spawn`, as in TV-001. So the
+milestone is: keep each compile cause to its platform, start the game the
+UIKit way, find the screen, make the tools run the app, compare it with
+aarch64 Linux, and wrap it as an app with its icons. Every strict-tier
+edit is inside a tvOS test, so no other build's objects change.
+
+**Tech Stack:** C, C++ and Objective-C (Apple clang 21, Xcode 27.2, the
+tvOS 27.2 SDK and simulator), SDL2 2.32.10 built static with a pinned
+scene patch, OpenGL ES 3.0 through glad, CMake with Ninja, Python 3
+standard library (Pillow for `make_brand_art.py`, as now), `xcrun simctl`
+and `xcrun actool`.
+
+**Spec:** [apple_tv_plan.md](apple_tv_plan.md): "What was measured" (3 to
+7), "Design" (Build, The app's life, Picture), verification items 2 and
+7, milestone TV-002 and its accepted decisions (2: OpenGL ES 3; 3: SDL2
+with a pinned scene patch; 7: tvOS 17). Read it first, then
+[TV-001's plan](apple_tv_tv_001.md), whose toolchain file and simulator
+helper this one extends, [MAC-002's plan](macos_mac_002.md) ("Landing:
+the strict branch", Tasks 3 and 5), `AGENTS.md` and
+[the 64-bit rules](native_64bit_rules.md): "macOS trees and checks",
+"The macOS window", "The play harness with video and sound",
+"The equivalence runner".
+
+## What was measured for this plan (2026-12-08, `main` at b80c631)
+
+On the owner's Mac: macOS 27.2, Apple clang 21.0.0, Xcode 27.2 with the
+tvOS 27.2 SDK and simulator runtime, the Apple TV 4K (4th generation)
+simulator, booted and shut down by `tvos_sim.py run` each time. A copy of
+the tree (`git archive HEAD`) in a scratch folder was edited and built
+there; nothing in the repository was written. SDL2 was the parent plan's
+scratch build of the pinned 2.32.10 archive with its scene patch (the
+archive's SHA-256 matches `macos_build.py`'s `SDL_SHA256`). The ROM was
+read through `GE_ROM`.
+
+- **The video tree compiles and links with seven stubs.** The parent
+  plan's three causes, stubbed under `TARGET_OS_TV`: `fork` and `execve`
+  in `weapon_worker.cpp` and `posix_dialog.cpp` return failure, `execv` in
+  `save_transfer.cpp` likewise; the four `info.cocoa.window` reads give a
+  null window; `port_macos.c`'s Core Graphics cursor call is skipped. With
+  the tvOS SDL2's static libraries and the 15 frameworks its `sdl2.pc`
+  names (CoreVideo, CoreAudio, AudioToolbox, AVFoundation, CoreBluetooth,
+  CoreGraphics, Foundation, GameController weak, Metal, OpenGLES,
+  QuartzCore, UIKit, CoreHaptics weak), plus `objc`, the simulator tree
+  builds in 6 s and the device tree too: `OK: 702 weak references, 0
+  strong`, `platform TVOSSIMULATOR` and `TVOS`, `minos 17.0`.
+- **It boots in an app.** In a bundle with the parent probe's
+  `Info.plist` (its scene manifest naming a scene delegate class compiled
+  into the game), signed ad hoc and started with `simctl launch
+  --console-pty`, the game logs its root (a folder on the Mac given as
+  `GE_DATA_ROOT`), reads the ROM from `GE_ROM`, passes `ge: lp64: address
+  space OK` and writes `midas.ini`. A simulator app reads and writes the
+  Mac's paths.
+- **SDL must start the game.** Then `ge: FATAL: Could not init SDL:
+  Application didn't initialize properly, did you include SDL_main.h`.
+  With `SDL_main.h` included before `main` in `port/src/main.c` (tvOS
+  only), the game's `main` becomes `SDL_main`, which `libSDL2main.a`'s
+  `main` calls from `SDL_UIKitRunApp` after UIKit has launched.
+- **The context list.** The macOS entries (4.1 and 3.2 core) fail on
+  tvOS. With `{ 3, 0, SDL_GL_CONTEXT_PROFILE_ES }` for tvOS: `SDL: created
+  GL3.0es context`, a 1920 x 1080 window, drawable 3840 x 2160, video
+  driver `uikit`, `OpenGL ES 3.0 APPLE-24.0.2`, "Apple Software
+  Renderer", GLSL ES 3.00; Core Audio at 22,050 Hz; the Siri Remote as
+  controller `'Gamepad'`. SDL also printed `You need
+  UIApplicationSupportsIndirectInputEvents in your Info.plist for mouse
+  support` and, from a `SDL_GetPrefPath` call (`weapon_cache.cpp:404`),
+  that tvOS has no persistent local storage.
+- **glad.** The desktop loader then crashed (`SIGSEGV` in
+  `gfx_opengl_init`, `gfx_opengl.cpp:1876`): it reads "OpenGL ES 3.0" as
+  3.0 and leaves `glDepthRangef` unloaded, and the fallback
+  `glDepthRange` is not in ES. `gladLoadGLES2Loader`, as the browser build
+  uses, fixed it.
+- **The screen is not framebuffer 0.** Running, the game drew 343 calls a
+  frame and logged GL errors 0x0506, 0x0502 and 0x0500, and nothing
+  reached the screen: the simulator's screenshot showed the system's blur,
+  and the game's own screenshots (`GE_SHOT`) were black. SDL on UIKit
+  draws into a framebuffer of its own: `GL_FRAMEBUFFER_BINDING` after the
+  context is 1. Making the renderer's screen buffer that framebuffer
+  (`framebuffers[0].fbo` and its three binds of 0) gave 0x0502 and 0x0500
+  and still black: `gl_blit_to` and others still read 0 as "the screen".
+  With the render thread off, MSAA off and the state shadow off
+  (`GE_GLSHADOW=0`) the same. Not settled; Task 4 starts here. A probe
+  that clears to teal through the same SDL2 shows in the screenshot, so
+  the window and its presentation work.
+- **The working folder.** A launched app's working folder is its
+  installed bundle (read-only on a device): the game's screenshots landed
+  there. Under `simctl spawn` it is the simulated device's data folder.
+- **`simctl spawn` runs the app.** The bundle's executable, spawned from
+  its folder on the Mac with no install, with `GE_FRAMES=120`: window, ES
+  3.0 context, `ge: frame limit reached: frames=120 gfxtasks=115`, the
+  pool peaks, exit 0. A bare copy of the executable does the same when
+  its `Info.plist` is embedded (`-Wl,-sectcreate,__TEXT,__info_plist`);
+  without it the child stops at once with signal 5 (UIKit's scene check),
+  exit 133. So the harnesses' one-file copy and parallel runs carry over.
+- **Speed.** The simulator renders in software. At 3840 x 2160 a frame
+  of 7 calls took about 550 ms and one of 343 calls about 800 ms; the
+  picture digest's no-draw mode skips that cost.
+- **Tools.** `xcrun actool` (Xcode 27.2) is present, for an asset catalog
+  of tvOS's layered icons and Top Shelf image.
+- **Left behind.** One crash report of the signal-5 run,
+  `~/Library/Logs/DiagnosticReports/IronSights-2026-12-08-125414.ips`;
+  the simulator was shut down after each run, with nothing installed.
+
+## What TV-002 owns, and what it leaves
+
+It owns the parent plan's verification item 2 (the app draws the title,
+the menus and a mission in the simulator; its pictures compared where the
+ES path draws the same) and item 7 for its own commits; the scene patch;
+`tvos_build.py`; the bundle, its `Info.plist` and icons; the four Cocoa
+uses, the cursor call and the three process uses kept to their
+platforms; the screen framebuffer. It leaves to TV-003 the player's data
+(the ROM's way in, where saves live, the `SDL_GetPrefPath` call), the
+remote and controllers on every screen, the Menu button, pausing in the
+background, the icon worker in process, the dialogs as in-game messages
+and the downloads; to TV-004 the device, its GPU, frame time and the
+render thread's default there; to TV-005 the guide and the CI job that
+runs the simulator. On tvOS the three process uses fail as a feature that
+is not there: icons fall back to names, a dialog is not shown, a save
+transfer reports it cannot restart.
+
+## Landing: the strict branch
+
+As MAC-002's "Landing", with these names. The checkout stays on `main`.
+Strict-tier work happens in a second working tree:
+
+```bash
+git worktree add -b tvos/strict ../Iron-Sights-tvos-strict main
+```
+
+- **`W`** is that folder; its trees are `W/build/tvos/...` and
+  `W/build/mac/...`. The clone has `midas.galleryDefer` set, so a
+  strict-tier commit on the branch passes its hook with the gallery
+  stale. `review/hand-gallery` is never regenerated on the Mac.
+- A task's changes are made and checked in `W`. Its files outside the
+  strict tier are committed on `main` from the checkout (only `W`'s
+  uncommitted hunks, never a whole file) and pushed, `main` is merged into
+  the branch, then its strict-tier files are committed on the branch.
+  Each task lists its files under **Main** and **Branch**.
+- Every edit under `port/fast3d/` sits inside `#if defined(__APPLE__) &&
+  TARGET_OS_TV` (`<TargetConditionals.h>`), so no other build compiles
+  it: `compare_win32.py` stays identical and each macOS object the edit
+  touches disassembles the same (`otool -tV`, before and after).
+- A workflow change that needs the branch lands with it. The branch is
+  pushed after each task, never force-pushed, never rebased, and never
+  merged into `main` from the Mac.
+
+## Global Constraints
+
+- **Other builds unchanged.** `python3 scripts/port/compare_win32.py
+  commits HEAD WORKTREE` exits 0 before every commit that touches a
+  shared file or `CMakeLists.txt`; the macOS trees configure and draw as
+  today; the 64-bit gate passes.
+- **tvOS-only code** lives in `port/src/port_tvos.m` (Objective-C; CMake
+  enables `OBJC` only when `CMAKE_SYSTEM_NAME` is `tvOS`), under `-Wall
+  -Wextra -Werror` and under 500 lines, and in `port/tvos/` (the
+  `Info.plist` template and the scene patch). An edit to a shared file is
+  behind `TARGET_OS_TV`; one that is macOS's alone becomes
+  `TARGET_OS_OSX` where tvOS would otherwise compile it.
+- **No ROM in any bundle, artifact or Git.** TV-002 runs the game in the
+  simulator with `GE_ROM` only; copying the ROM into an app is TV-003.
+- **The simulator is left as found.** Booted only if shut down, then shut
+  down; an app installed by `tvos_build.py run` is uninstalled before it
+  returns. No run writes in the simulator's data folder or the app's
+  bundle: the game's working folder on tvOS is its root.
+- **Downloads.** `tvos_build.py` takes SDL2 through `macos_build.py`'s
+  pinned URL and SHA-256 (the same archive, reused from
+  `build/mac/deps/downloads` when there). Nothing else is downloaded.
+- **Every commit updates FORK-123.** TV-002 changes nothing a player
+  meets (no build is shipped for tvOS), so no `WHATS_NEW.md` line;
+  commits touching `src/`, `port/` or `include/` end with `Changelog:
+  none`. Never `--no-verify`; messages end with `Co-Authored-By: Claude
+  Opus 5.5 <noreply@anthropic.com>`. Delivery direct to `main`.
+- **Render performance and load before play.** Every new per-frame path
+  is tvOS-only; other builds' objects are unchanged (above), so their
+  benchmark is not owed. The simulator renders in software, so tvOS's
+  own cost is measured on the device in TV-004. Nothing new loads during
+  play.
+- tvOS trees and run output live under `build/tvos/`; run output is
+  deleted before each push. Python uses the standard library only.
+
+### Task check
+
+Every task ends by running what exists of this, in `W` at the branch's
+tip, and recording the results in FORK-123. `ROM` is the ROM's path.
+
+```bash
+# 1. TV-001's task check, steps 1 to 4: the headless tvOS trees, the boot
+#    in the simulator, macOS's headless tree, boot and CMake tests.
+# 2. The tvOS video trees (from Task 2).
+python3 scripts/port/tvos_build.py sdl --sdk appletvsimulator
+cmake -S . -B build/tvos/video -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON && cmake --build build/tvos/video
+python3 scripts/port/tvos_build.py sdl --sdk appletvos
+cmake -S . -B build/tvos/video-device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON && cmake --build build/tvos/video-device
+# 3. The video mission smoke in the simulator (from Task 5).
+python3 scripts/port/tvos_sim.py run -- python3 scripts/port/audit_buffers.py --mission-smoke build/tvos/video/IronSights --rom "$ROM" --video --frames 1800 --jobs 4 --output build/tvos/smoke-video/missions.json
+# 4. macOS's video tree and its smoke, and the disassembly of each macOS
+#    object a shared edit touched, before and after.
+cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON && cmake --build build/mac/video
+python3 scripts/port/audit_buffers.py --mission-smoke build/mac/video/IronSights --rom "$ROM" --video --frames 1800 --jobs 4 --output build/mac/smoke-video/missions.json
+# 5. TV-001's step 5: the Linux 64-bit gate and compare_win32.py.
+```
+
+Expected: steps 1 as in TV-001; step 2 both trees `OK: N weak
+references, 0 strong` (N about 702; the strong count may not move),
+`platform TVOSSIMULATOR` and `TVOS`, `minos 17.0`; step 3 20 `PASS`; step
+4 20 `PASS` and no disassembly difference; step 5 as in TV-001.
+`build/mac/video` and `build/mac/headless` are trees the owner uses:
+build them, never delete them. Times: step 2 seconds once SDL2 is built
+(about 15 s each); step 3 measured in Task 5; step 4 about 3 minutes;
+step 5 about 15 minutes.
+
+## Review Focus
+
+1. **A tvOS line in a macOS or Windows object.** A guard written as
+   `#ifdef __APPLE__` alone, or `TARGET_OS_TV` used without its header,
+   compiles the tvOS branch on macOS or none at all. Expected: the
+   disassembly check of step 4 and `compare_win32.py` find no difference;
+   `test_tvos_guards.py` (Task 2) fails a `TARGET_OS_TV` in a file that
+   does not include `<TargetConditionals.h>` or `port_tvos.h`.
+2. **A run that writes into the simulator.** The working folder under
+   `simctl spawn` is the simulated device's data folder, and a launched
+   app's is its bundle. Expected: the game changes to its root at start
+   on tvOS (Task 3); `test_tvos_build.py` checks `run` leaves nothing
+   installed, and the smoke's screenshots land in each case's folder.
+3. **The screen framebuffer elsewhere.** Bloom, HDR, the grade, the
+   screenshot and the window blit each bind or test framebuffer 0.
+   Expected: one name for the screen in the renderer (Task 4), and a run
+   with `GE_GLSHADOW_CHECK=1` that reports no mismatch.
+4. **An `Info.plist` that drifts from the build.** The deployment target
+   or bundle identifier written in two places. Expected: the template's
+   `MinimumOSVersion` comes from `GE_TVOS_DEPLOYMENT_TARGET` and the
+   identifier from one CMake cache value; `test_tvos_cmake.py` reads the
+   embedded section of a configured tree.
+5. **The scene patch on another SDL2.** A new pinned version leaves the
+   patch unapplied or half applied. Expected: `tvos_build.py sdl` refuses
+   an archive whose hash is not the pinned one, and the patch is applied
+   with `patch --dry-run` first, failing the build when it does not apply
+   whole (`test_tvos_build.py`).
+
+---
+
+### Task 1: SDL2 for tvOS, with the scene patch
+
+**Files:**
+- Main: `scripts/port/tvos_build.py` (new), `scripts/port/tvos/sdl2-scene.patch`
+  (new), `scripts/port/test_tvos_build.py` (new),
+  `.github/workflows/windows-release.yml` (the tests job's list),
+  `fork_changes/FORK-123.md`
+
+**Interfaces:**
+- Produces: `tvos_build.py sdl --sdk {appletvsimulator,appletvos} [--work
+  DIR]` (default `build/tvos/deps`), which writes
+  `DIR/<sdk>/{include/SDL2/,lib/libSDL2.a,lib/libSDL2main.a}` and prints
+  that prefix; `sdl_prefix(work: Path, sdk: str) -> Path` and
+  `SCENE_PATCH: Path`, used by later tasks; SDL's version and SHA-256
+  imported from `macos_build.py`.
+
+- [ ] **Step 1:** The patch: the measured 13 lines in
+  `src/video/uikit/SDL_uikitwindow.m`'s `UIKit_CreateWindow`, which give
+  the new window the connected window scene, waiting up to 2 s for it,
+  under `@available(tvOS 13.0, iOS 13.0, *)`; its comment names this plan.
+- [ ] **Step 2:** `test_tvos_build.py`, failing first: the patch applies
+  whole to the pinned archive (`patch --dry-run -p1`), an archive with
+  another hash is refused before unpacking, the configure arguments carry
+  `-DCMAKE_SYSTEM_NAME=tvOS`, the SDK, `-DCMAKE_OSX_DEPLOYMENT_TARGET`
+  read from `cmake/tvos.cmake`, `-DSDL_STATIC=ON -DSDL_SHARED=OFF
+  -DSDL_TESTS=OFF`, and the source prefix maps of `macos_build.py`.
+  Skips off a Mac where it needs Xcode.
+- [ ] **Step 3:** `tvos_build.py sdl`, reusing `macos_build.py`'s
+  `download`, `prefix_map` and `run`; a built prefix whose recorded hash
+  and patch hash match is reused.
+- [ ] **Step 4:** Both SDKs build (about 15 s each, 266 steps); the tests
+  pass; `test_tvos_build.py` joins CI's tests list. FORK-123; commit;
+  push. No task check yet beyond TV-001's.
+
+### Task 2: The video tree compiles and links for tvOS
+
+**Files:**
+- Main: `CMakeLists.txt` (the tvOS refusal of `GE_VIDEO` goes; an
+  `SDL2_TVOS_ROOT` cache path, default `build/tvos/deps/${GE_TVOS_SDK}`,
+  refused with the `tvos_build.py sdl` line when its library is missing;
+  the static link and frameworks above; `port_macos_panel.c` and
+  `port_hidpi.c` left out of tvOS), `cmake/tvos.cmake` (its comments),
+  `port/src/port_macos.c` (the cursor call under `TARGET_OS_OSX`),
+  `port/src/input_pc.c`, `port/src/video.c` (their Cocoa window reads
+  under `TARGET_OS_OSX`), `scripts/port/test_tvos_cmake.py` (the video
+  build is no longer refused: a case that it configures),
+  `scripts/port/test_tvos_guards.py` (new), `fork_changes/FORK-123.md`
+- Branch: `port/fast3d/gfx_sdl2.cpp` (its Cocoa read),
+  `port/fast3d/save_transfer.cpp` (its Cocoa read and `execv`),
+  `port/fast3d/weapon_worker.cpp`, `port/fast3d/posix_dialog.cpp` (their
+  `fork` and `exec`), each under `TARGET_OS_TV` giving the failure the
+  caller already handles
+
+**Interfaces:**
+- Produces: the trees `build/tvos/video` and `build/tvos/video-device`
+  (task check step 2), and in each shared file the guard form later tasks
+  copy.
+
+- [ ] **Step 1:** `test_tvos_guards.py`, failing first: every file under
+  `port/` and `src/` that names `TARGET_OS_TV` or `TARGET_OS_OSX`
+  includes `<TargetConditionals.h>` (directly or through `port_tvos.h`),
+  and no file uses either under a bare `#ifdef`.
+- [ ] **Step 2:** The guards and the CMake branch, in `W`. The video
+  trees build and link for both SDKs (task check step 2).
+- [ ] **Step 3:** The task check, steps 1, 2, 4 and 5; FORK-123; commit
+  `main` then the branch; push both.
+
+### Task 3: The game starts as a tvOS app
+
+**Files:**
+- Main: `port/src/port_tvos.m` (new: the scene delegate class
+  `IronSightsSceneDelegate`, a `UIResponder <UIWindowSceneDelegate>` with
+  a `window` property, as the probe's), `port/include/port_tvos.h` (new),
+  `port/tvos/Info.plist.in` (new), `CMakeLists.txt` (`OBJC` for tvOS;
+  the template configured and embedded with
+  `-Wl,-sectcreate,__TEXT,__info_plist`), `port/src/main.c` (on tvOS:
+  `SDL_main.h` before `main`; the working folder changed to the root once
+  it is known), `scripts/port/test_tvos_cmake.py`,
+  `fork_changes/FORK-123.md`
+
+**Interfaces:**
+- Consumes: Task 2's trees.
+- Produces: `GE_TVOS_BUNDLE_ID` (CMake cache, default per decision 3);
+  the embedded `Info.plist` keys: `CFBundleExecutable` `IronSights`,
+  `CFBundleIdentifier`, `CFBundleName` `Iron Sights`,
+  `CFBundlePackageType` `APPL`, `CFBundleSupportedPlatforms` (the SDK's),
+  `MinimumOSVersion` (`GE_TVOS_DEPLOYMENT_TARGET`), `UIDeviceFamily` `[3]`,
+  `UIRequiredDeviceCapabilities` `[arm64]`,
+  `UIApplicationSupportsIndirectInputEvents` true, and the scene manifest
+  (one scene, `UISceneDelegateClassName` `IronSightsSceneDelegate`).
+
+- [ ] **Step 1:** `test_tvos_cmake.py`'s new case, failing first: a
+  configured simulator video tree's executable carries an `__info_plist`
+  section whose `MinimumOSVersion` is `17.0`, whose identifier is the
+  cache value, and whose scene delegate class is in the executable's
+  symbols.
+- [ ] **Step 2:** The files above. In the simulator, through
+  `tvos_sim.py run`, spawn the bare executable with `GE_ROM`, a
+  `GE_DATA_ROOT` in a scratch folder and `GE_FRAMES=120`. Expected until
+  Task 4: SDL starts (no `did you include SDL_main.h` line, no signal 5)
+  and the game stops at the context list, which has no ES entry yet;
+  nothing new in the simulator's data folder.
+- [ ] **Step 3:** The task check; FORK-123; commit; push.
+
+### Task 4: ES 3.0, and the screen is SDL's framebuffer
+
+**Files:**
+- Branch: `port/fast3d/gfx_sdl2.cpp` (`{ 3, 0, SDL_GL_CONTEXT_PROFILE_ES }`
+  as tvOS's only entry; the screen's binds), `port/fast3d/gfx_opengl.cpp`
+  (`gladLoadGLES2Loader` on tvOS; one name for the screen framebuffer,
+  read from `GL_FRAMEBUFFER_BINDING` once after the context is made and
+  before the state shadow is installed, used wherever the renderer now
+  binds or tests 0 for the screen), `port/fast3d/gfx_gl_shadow.inl` and
+  the `.inl` passes as the search finds them
+- Main: `fork_changes/FORK-123.md`
+
+**Interfaces:**
+- Produces: `gl_screen_fbo` (`GLuint`, `gfx_opengl.cpp`, 0 on every
+  platform but tvOS), read by every pass that targets the screen.
+
+- [ ] **Step 1:** Every place the renderer binds, blits to or tests
+  framebuffer 0 for the screen, listed (`port/fast3d/*.cpp`, `*.inl`) and
+  each given `gl_screen_fbo`, on tvOS only.
+- [ ] **Step 2:** In the simulator, the 120-frame spawned run: `SDL:
+  created GL3.0es context`, `ge: video: window + GL context up`, no `ge:
+  gfx: GL error` line, and with `GE_SHOT=100` a screenshot of the title
+  screen, read by eye. A GL error left is traced to its call
+  (`GE_GLSHADOW_CHECK=1`, then `glGetError` after each call of the frame
+  in a scratch copy) before anything else changes.
+- [ ] **Step 3:** The menus and a mission by eye: `GE_STAGE=dam
+  GE_STAGE_AFTER=1 GE_SHOT=600`, 1,800 frames; a picture that is wrong (a
+  missing surface, a wrong colour, a seam) stops the task. The ES path's
+  known differences (no no-perspective shading, no mip LOD bias, the
+  shaders' `mediump`) are the browser's and are recorded, not fixed here.
+- [ ] **Step 4:** `GE_GLSHADOW_CHECK=1` over the same run: no mismatch.
+  The render thread's two settings both draw. The task check; FORK-123;
+  commit the branch; push.
+
+### Task 5: The tools run the app in the simulator
+
+**Files:**
+- Main: `scripts/port/lp64_play_run.py` (`host_video_variables`: under
+  the simulator helper, no `SDL_VIDEODRIVER`, `GE_WINDOW_HIDDEN` or
+  `SDL_MAC_BACKGROUND_APP`), `scripts/port/lp64_equiv_pictures.py` and
+  `scripts/port/audit_buffers.py` where they set the same,
+  `scripts/port/tvos_sim.py` (whatever the measurement below needs),
+  their tests (`test_lp64_play_run.py` or its neighbours, with
+  `tvos_sim_testkit.FakeSimulator`), `fork_changes/FORK-123.md`
+
+**Interfaces:**
+- Consumes: Task 4's picture; TV-001's `tvos_sim.launch`, `environment`,
+  `end`.
+- Produces: a video case under `tvos_sim.py run` that is drawn, judged
+  and screenshotted like a macOS one, with its screenshots in the case's
+  folder.
+
+- [ ] **Step 1:** The tests, failing first: under `FakeSimulator`, a video
+  case's spawn carries `GE_WINDOW`, `GE_NOINPUT`, `GE_TICKHZ`, `HOME` and
+  `GE_ICON_CACHE_DIR` and none of the three macOS variables.
+- [ ] **Step 2:** Measure, and record: the drawable a video case gets
+  (with `GE_WINDOW` set a macOS run keeps one pixel a point; on tvOS
+  whether that gives 1920 x 1080), the time of one mission's 1,800 frames
+  drawn, and of the Apple TV 4K (at 1080p) simulator if that is smaller.
+  Decision 1 sets what runs drawn.
+- [ ] **Step 3:** Task check step 3 passes: 20 `PASS`, each with `ge:
+  video: window + GL context up`; its time recorded as the step's
+  estimate. With `--timeout-scale` if decision 1's measurement needs it.
+- [ ] **Step 4:** The task check; FORK-123; commit; push.
+
+### Task 6: The same simulation, picture digests and sound as aarch64 Linux
+
+**Files:**
+- Main: `scripts/port/lp64_equiv_expected.txt` (its header only),
+  `fork_changes/FORK-123.md`
+
+- [ ] **Step 1:** Build `build/tvos/cmp-video`
+  (`-DGE_VIDEO=ON -DGE_COMPARE=ON` with the toolchain file) and run the 38
+  cases twice through the helper: `tvos_sim.py run -- python3
+  scripts/port/lp64_equiv.py run --video --rom "$ROM" --set
+  demos,solo,mp,menus,reload --repeat 2 --output
+  build/tvos/equiv/RUN/tvos build/tvos/cmp-video/IronSights` (no
+  `--draw`: the digest without drawing). Beside it, `build/lp64/cmp-a64-video`
+  in the aarch64 container at the commit of `main` the branch last
+  merged. Expected, both: `OK: 38 of 38 cases ran`, `OK: 38 of 38 cases
+  agree with themselves`.
+- [ ] **Step 2:** `lp64_equiv.py compare --streams sim`, then `gfx`, then
+  `snd`, `--expect scripts/port/lp64_equiv_expected.txt`, a64 against
+  tvOS. Expected: `38 identical`, `38 identical`, `24 identical`. A
+  difference is traced to its cause before any line is written; the
+  header says `a64:tvos` has no `gfx` or `snd` line either.
+- [ ] **Step 3:** The drawn pixels by eye, as decision 1 says:
+  `--draw --shots 600` on both, `lp64_equiv_pictures.py shots A64 TVOS`,
+  each tvOS screenshot read beside Linux's. Differences of the ES path,
+  filtering or edges are recorded with their size; a wrong picture stops
+  the task.
+- [ ] **Step 4:** The hands by eye: `lp64_equiv_pictures.py gallery`
+  through the helper on `build/tvos/cmp-video`; twelve captures (both
+  hands, three weapons, two wardrobes) read beside `review/hand-gallery`.
+  Nothing is written to that folder.
+- [ ] **Step 5:** The sanitizers with a window: `build/tvos/sanitize-video`
+  (`-DGE_VIDEO=ON -DGE_SANITIZE=ON`), the 120-frame spawned run and Dam's
+  1,800 frames with no report. The task check; FORK-123; commit; push.
+
+### Task 7: The app, its icons, and a run by hand
+
+**Files:**
+- Main: `scripts/port/tvos_build.py` (`app` and `run`),
+  `scripts/port/make_brand_art.py` (tvOS outputs per decision 2: the
+  icon's layers at 400 x 240 and 1280 x 768, the Top Shelf image at 1920 x
+  720 and 2320 x 720, and the `.xcassets` folder's JSON, under
+  `port/tvos/Assets.xcassets/`), `scripts/port/brand-art.sha256`, the
+  generated files, `scripts/port/test_tvos_build.py`,
+  `fork_changes/FORK-123.md`
+
+**Interfaces:**
+- Consumes: Tasks 1 to 4.
+- Produces: `tvos_build.py app --sdk SDK [--bundle-id ID] [--output
+  build/tvos/app]` writing `IronSights.app` (the executable, the default
+  files the build writes beside it, `Assets.car` and the asset catalog's
+  `Info.plist` keys from `xcrun actool`, signed ad hoc for the
+  simulator); `tvos_build.py run --rom ROM [--seconds N]`: boots the
+  simulator if shut down, installs the app, launches it with
+  `SIMCTL_CHILD_GE_ROM` and a `GE_DATA_ROOT` of `build/tvos/run/root`,
+  keeps its console in `build/tvos/run/console.log`, writes the
+  simulator's screenshot to `build/tvos/run/shot.png` after N seconds
+  (default 60), terminates, uninstalls and shuts the simulator down if it
+  booted it.
+
+- [ ] **Step 1:** `test_tvos_build.py`'s cases, failing first: `app`
+  refuses a ROM-sized file or the ROM's hash in the bundle, refuses the
+  device SDK until TV-004, and lists the bundle's files; `run` (with
+  `FakeSimulator` and a fake `simctl`) installs, launches, terminates and
+  uninstalls in that order, uninstalling after a failure too.
+- [ ] **Step 2:** `make_brand_art.py`'s tvOS outputs; `test_steam_art.py`
+  passes with the new sums.
+- [ ] **Step 3:** `tvos_build.py app` then `run`: the simulator's own
+  screenshot shows the title screen (not the blur), the icon is on the
+  simulator's Home screen while installed, and afterwards
+  `xcrun simctl listapps` has no Iron Sights. The task check; FORK-123;
+  commit; push.
+
+### Task 8: CI keeps the tvOS video trees linking
+
+**Files:**
+- Branch: `.github/workflows/windows-release.yml` (the macOS job's tvOS
+  step builds SDL2 for both SDKs with `tvos_build.py sdl`, cached by its
+  recorded hash, and the two video trees after the headless ones;
+  timeout raised to the measured time plus half), `fork_changes/FORK-123.md`
+  on `main`
+
+- [ ] **Step 1:** The step, on the branch (the video trees need it).
+- [ ] **Step 2:** The branch's CI run, watched by its ID with a deadline:
+  the step passes. If it cannot run on a branch push, it is checked on
+  the laptop's landing run instead, and FORK-123 says so.
+
+### Task 9: The hand-over to the laptop
+
+**Files:**
+- Main: `scripts/port/apple_tv_plan.md` (TV-002's row), this file
+  (status), `fork_changes/FORK-123.md`
+
+- [ ] **Step 1:** The full task check from clean `W/build/tvos/` trees at
+  the branch's tip; the macOS disassembly check for every shared file the
+  branch changed; `compare_win32.py` identical.
+- [ ] **Step 2:** The laptop's list in this file: fetch `tvos/strict`,
+  regenerate the gallery (expected unchanged: every strict edit is
+  tvOS-only), review it, run `hand_gallery.py verify`, merge into `main`
+  and push. The status row says "Ready for the laptop".
+- [ ] **Step 3 (after the landing):** A Mac session rebuilds the tvOS and
+  macOS trees from `main` and reruns task check steps 2 to 4 there; the
+  status row says Done, with the hand-over line for TV-003.
+
+## What this plan does not do
+
+- Copy the ROM into an app, or keep saves and settings where tvOS cannot
+  clear them (TV-003).
+- Map the Siri Remote and controllers on every screen, give the Menu
+  button its meaning, or pause in the background (TV-003).
+- Render weapon icons in process, show dialogs in the game, or download
+  anything on tvOS (TV-003).
+- Sign for or install on an Apple TV, or measure its GPU and frame time
+  (TV-004). The device tree only links here.
+- Write the builder's guide, or run the simulator in CI (TV-005).
+- Change the macOS, Linux, Windows or browser builds in any way.
+
+## Decisions for the owner
+
+1. **What the tools draw in the simulator.** The simulator renders in
+   software: a frame of the title took about 550 ms at 3840 x 2160.
+   *Recommended:* the 38 comparison cases' picture digests without
+   drawing (the runner's default, fast), the video mission smoke and the
+   comparison's screenshots drawn at the smallest drawable Task 5 finds
+   (1920 x 1080 expected), with `--timeout-scale` as measured, and the
+   play sets with video left to the device in TV-004 (they ran headless
+   in TV-001). *Alternative:* every play set drawn in the simulator too,
+   which at a few pictures a second would take hours.
+2. **The Home screen icon.** tvOS shows an app's icon as a layered image
+   that moves with the remote (two to five layers) and a Top Shelf image
+   above the row, both compiled by `actool` into the app.
+   *Recommended:* a layered icon from the generator's existing parts (the
+   background gradient, the sight, its glow), and a Top Shelf image of
+   the same design with the title, as the Steam banner has.
+   *Alternative:* one flat layer, which tvOS still shows, without
+   movement.
+3. **The bundle identifier.** *Recommended:* `io.github.prizz.iron-sights`,
+   the macOS app's (the platforms are separate, and TV-004 registers it
+   with the owner's team), with `--bundle-id` and `GE_TVOS_BUNDLE_ID` for
+   another builder, who must use their own. *Alternative:*
+   `io.github.prizz.iron-sights.tv`, kept apart from the Mac's.
