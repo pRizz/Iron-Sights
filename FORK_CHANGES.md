@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-124](fork_changes/FORK-124.md) — README download buttons
 - [FORK-123](fork_changes/FORK-123.md) — Apple TV build
 - [FORK-122](fork_changes/FORK-122.md) — Key names SDL gives per platform read as the same key on every build
 - [FORK-121](fork_changes/FORK-121.md) — Skip Intro: the game starts at the file select
