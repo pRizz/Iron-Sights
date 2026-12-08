@@ -232,8 +232,8 @@ to fix. The task check: steps 1 to 4 as for Task 3 (both tvOS trees `OK:
 705 weak references, 0 strong`, `OK: ran 600 frames` in the simulator
 and for `build/mac/headless`, `test_macos_build.py` passes); step 5 was
 not run, since the task changed no file it compiles or compares (its
-last run, for Task 3 at the same sources, passed). The outputs are in
-`build/tvos/smoke` and `build/tvos/play`, outside Git.
+last run, for Task 3 at the same sources, passed). The runs' outputs, outside Git,
+were deleted afterwards; the figures above are what they showed.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
