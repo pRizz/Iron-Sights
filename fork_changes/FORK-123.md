@@ -3,11 +3,12 @@
 **Status:** The plan was accepted by the owner on 2026-12-07, all seven
 decisions as recommended. TV-001 is in progress: Task 1 (the toolchain
 file), Task 2 (the simulator helper), Task 3 (the harnesses), Task 4
-(the missions and play sets) and Task 5 (the sanitizers) are done, so
-the headless game builds for the tvOS simulator and the Apple TV from
-`main`, and in the simulator, through `scripts/port/tvos_sim.py`, it
-passes the 20-mission smoke and the 117 play cases, and its sanitizer
-build the smoke with no report; players get nothing.
+(the missions and play sets), Task 5 (the sanitizers) and Task 6 (the
+comparison) are done, so the headless game builds for the tvOS
+simulator and the Apple TV from `main`, and in the simulator, through
+`scripts/port/tvos_sim.py`, it passes the 20-mission smoke and the 117
+play cases, its sanitizer build the smoke with no report, and its
+simulation matches the aarch64 Linux build's; players get nothing.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -258,11 +259,35 @@ printed `Available flags for AddressSanitizer:`. The task check: steps 1
 to 4 as for Task 4; step 5 not run, for the same reason. The smoke's
 output, outside Git, was deleted afterwards; the tree is kept.
 
+*TV-001 Task 6 (2026-12-08, `main` 0ce1a05): the simulation matches the
+aarch64 Linux build.* With no source change, `build/tvos/cmp`
+(`-DGE_COMPARE=ON` with `cmake/tvos.cmake`, headless; `OK: 705 weak
+references, 0 strong`, `platform TVOSSIMULATOR`, `minos 17.0`) ran
+`lp64_equiv.py run --set demos,solo,mp,menus,reload --repeat 2` in the
+simulator through `tvos_sim.py run`, and `build/lp64/cmp-a64` (GCC 13,
+the aarch64 container on the same Mac, the same checkout) ran it there,
+at the same time: each `OK: 38 of 38 cases ran` and `OK: 38 of 38 cases
+agree with themselves`, in 3 min 40 s and 3 min 48 s (the latter with
+its build). Both `equiv.json` files record commit 0ce1a05. `compare
+--streams sim --expect scripts/port/lp64_equiv_expected.txt` on the two
+folders: `OK: 38 cases, 38 streams, 38 identical, 0 as recorded`,
+100,975 ticks in all, the count MAC-001 Task 9 compared for `a64:mac`.
+`scripts/port/lp64_equiv_expected.txt` gains no line, only a header
+comment that `a64:tvos` has none and that a line for the pair would
+carry no pin. Only the `sim` stream of the default profile is judged: a
+headless build has no picture or sound, and those streams wait for
+TV-002. `test_lp64_equiv_expect.py`, `test_lp64_equiv_compare.py` and
+`test_lp64_equiv.py` pass with the edited file. The task check: steps 1
+to 4 as for Task 4; step 5 not run, since only a comment in a text file
+changed. The run folders, ROM-derived, were deleted afterwards
+(`build/tvos/equiv` and `build/lp64/equiv/tv001`); the trees are kept.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
 `.github/workflows/windows-release.yml` (its tests job),
-`scripts/port/tvos_sim_testkit.py` (new), `scripts/port/lp64_boot.py`,
+`scripts/port/tvos_sim_testkit.py` (new),
+`scripts/port/lp64_equiv_expected.txt` (its header), `scripts/port/lp64_boot.py`,
 `scripts/port/audit_buffers.py`, `scripts/port/lp64_play_run.py`,
 `scripts/port/lp64_play.py`, `scripts/port/lp64_equiv.py` and their
 tests `test_lp64_boot.py`, `test_audit_buffers.py`, `test_lp64_equiv.py`, `scripts/port/apple_tv_plan.md`

@@ -40,6 +40,11 @@
 # does not). So it has no `gfx` or `snd` line either. A line for this pair carries no hash pin (the
 # macOS plan's decision).
 #
+# `a64:tvos` has no line: TV-001 Task 6 (2026-12-08) found the headless tvOS simulator build (Apple
+# TV 4K, tvOS 27.2, Apple clang, run through tvos_sim.py) identical to the aarch64 Linux build in the
+# `sim` stream of all 38 cases, default profile, 100,975 ticks, both run at 0ce1a05 with no source
+# change. A line for this pair would carry no hash pin, as for `a64:mac`.
+#
 # `x64:win64` has no line: WIN64-002 (2026-11-27) found the Windows x64 comparison video build
 # (MinGW-w64 GCC 13, run natively on Windows with a real window) identical to the x86_64 Linux one
 # in every judged stream of the 38 cases, default profile: 100 of 100 `sim`, `gfx` and `snd`.

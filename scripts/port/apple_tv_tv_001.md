@@ -5,7 +5,7 @@
 **Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Tasks 1 (2026-12-07) and 2 to 5
+the tasks are written for them. Tasks 1 (2026-12-07) and 2 to 6
 (2026-12-08) are done; a ticked box below is a step done, and FORK-123 records what
 ran.
 
@@ -389,11 +389,11 @@ python3 scripts/port/lp64_env.py run --arch aarch64 -- sh -c 'cmake -S . -B buil
 python3 scripts/port/lp64_equiv.py compare --streams sim --expect scripts/port/lp64_equiv_expected.txt build/lp64/equiv/RUN/a64 build/tvos/equiv/RUN/tvos
 ```
 
-- [ ] **Step 1:** Both runs agree with themselves (`--repeat 2`).
-- [ ] **Step 2:** `compare` prints `OK: 38` streams identical, as MAC-001
+- [x] **Step 1:** Both runs agree with themselves (`--repeat 2`).
+- [x] **Step 2:** `compare` prints `OK: 38` streams identical, as MAC-001
   Task 9 did for macOS. A difference is traced to its cause; it is never
   added to the expected file without one (the file's header rule).
-- [ ] **Step 3:** Task check; FORK-123; commit; push.
+- [x] **Step 3:** Task check; FORK-123; commit; push.
 
 ### Task 7: CI keeps both tvOS trees linking (decision 3)
 
