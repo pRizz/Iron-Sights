@@ -15,9 +15,8 @@ accepted by the owner on 2026-12-08 with its three decisions as
 recommended. Its Tasks 1 (SDL2 for tvOS with the scene patch), 2 (the
 video tree links for tvOS), 3 (the game starts as a tvOS app) and 4 (ES
 3.0, and the screen is SDL's framebuffer) are done, so the game draws its
-title, menus and missions in the simulator. Task 5 (the tools run the
-app) has its first two steps done and waits for the owner: drawn in full,
-the video mission smoke would take 5 to 6 hours in the simulator.
+title, menus and missions in the simulator, and 5 (the tools run the app
+in the simulator) is done; Task 6 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -518,6 +517,20 @@ a 1920 x 1080 drawable (`GE_WINDOW` keeps one pixel a point); at
 `GE_TICKHZ=60` the render thread is off and a mission frame takes 1.7 to
 2.3 s, also with four at once, so a mission's 1,800 frames take about an
 hour; with `GE_RENDERTHREAD=1` Dam's 4,200 frames drew 34 pictures in 82 s.
+The owner chose the render thread on (decision 1, amended 2026-12-08):
+in the simulator `scripts/port/audit_buffers.py` gives a mission with
+video `GE_RENDERTHREAD=1` (`SIMULATOR_VIDEO_VARIABLES`; a host run leaves
+the choice to the game), and the task check's video smoke runs 10,000
+frames, since at 6,000 Frigate drew 23 pictures. Two tests in
+`test_audit_buffers.py` check the variable in the simulator and its
+absence on the host. The task check: the simulator's video smoke 20
+`PASS` in 14 min 34 s, 34 (Frigate) to 142 pictures, each with the GL
+line (Frigate's margin over the 30 is small); TV-001's steps 1 to 4 (both
+headless trees `OK: 705 weak references, 0 strong`, `OK: ran 600 frames`
+in the simulator and on macOS, `test_macos_build.py` passes); both video
+trees `OK: 702 weak references, 0 strong`, `TVOSSIMULATOR` and `TVOS`,
+`minos 17.0`; the macOS video smoke 20 `PASS` in 2 min 32 s. Step 5 was
+not rerun: no C, C++ or build file changed since Task 4's run.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

@@ -9,8 +9,9 @@
 accepted by the owner on 2026-12-08, all three
 [decisions](#decisions-for-the-owner) as recommended. Tasks 1 (SDL2
 for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
-(the game starts as a tvOS app) and 4 (ES 3.0, and the screen is SDL's
-framebuffer) are done; Task 5 is next.
+(the game starts as a tvOS app), 4 (ES 3.0, and the screen is SDL's
+framebuffer) and 5 (the tools run the app in the simulator) are done;
+Task 6 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -220,7 +221,7 @@ cmake -S . -B build/tvos/video -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake 
 python3 scripts/port/tvos_build.py sdl --sdk appletvos
 cmake -S . -B build/tvos/video-device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON && cmake --build build/tvos/video-device
 # 3. The video mission smoke in the simulator (from Task 5).
-python3 scripts/port/tvos_sim.py run -- python3 scripts/port/audit_buffers.py --mission-smoke build/tvos/video/IronSights --rom "$ROM" --video --frames 1800 --jobs 4 --output build/tvos/smoke-video/missions.json
+python3 scripts/port/tvos_sim.py run -- python3 scripts/port/audit_buffers.py --mission-smoke build/tvos/video/IronSights --rom "$ROM" --video --frames 10000 --jobs 4 --output build/tvos/smoke-video/missions.json
 # 4. macOS's video tree and its smoke, and the disassembly of each macOS
 #    object a shared edit touched, before and after.
 cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON && cmake --build build/mac/video
@@ -234,7 +235,7 @@ references, 0 strong` (N about 702; the strong count may not move),
 4 20 `PASS` and no disassembly difference; step 5 as in TV-001.
 `build/mac/video` and `build/mac/headless` are trees the owner uses:
 build them, never delete them. Times: step 2 seconds once SDL2 is built
-(about 15 s each); step 3 measured in Task 5; step 4 about 3 minutes;
+(about 15 s each); step 3 about 15 minutes (14 min 34 s in Task 5); step 4 about 3 minutes;
 step 5 about 15 minutes.
 
 ## Review Focus
@@ -487,10 +488,10 @@ frame 600 of both render-thread-off runs; render thread on (auto) and off
   whether that gives 1920 x 1080), the time of one mission's 1,800 frames
   drawn, and of the Apple TV 4K (at 1080p) simulator if that is smaller.
   Decision 1 sets what runs drawn.
-- [ ] **Step 3:** Task check step 3 passes: 20 `PASS`, each with `ge:
+- [x] **Step 3:** Task check step 3 passes: 20 `PASS`, each with `ge:
   video: window + GL context up`; its time recorded as the step's
   estimate. With `--timeout-scale` if decision 1's measurement needs it.
-- [ ] **Step 4:** The task check; FORK-123; commit; push.
+- [x] **Step 4:** The task check; FORK-123; commit; push.
 
 Steps 1 and 2 as done (2026-12-08): the host's display variables are left
 out in one place, `tvos_sim.environment`, which every harness's child
@@ -505,8 +506,14 @@ is off (auto), so every frame is drawn, and a mission frame takes 1.7 to
 about an hour, so the 20-mission smoke at `--jobs 4` would be 5 to 6
 hours, far past decision 1's estimate, which rested on a title frame. With
 the render thread on (`GE_RENDERTHREAD=1`) the game keeps time and draws
-what it can: Dam's 4,200 frames drew 34 pictures in 82 s and passed. Step
-3 waits for the owner's choice between these.
+what it can: Dam's 4,200 frames drew 34 pictures in 82 s and passed. The
+owner chose the render thread on (decision 1, amended): in the simulator
+`audit_buffers.py` gives a mission with video `GE_RENDERTHREAD=1`
+(`SIMULATOR_VIDEO_VARIABLES`), and the task check's smoke runs 10,000
+frames: at 6,000 Frigate drew 23 pictures, the others 37 to 76. Step 3
+as done: 20 `PASS` in 14 min 34 s, each log with `ge: video: window + GL
+context up`, 34 (Frigate) to 142 pictures; Frigate's margin over the 30
+is small, so a slower Mac may need more frames.
 
 ### Task 6: The same simulation, picture digests and sound as aarch64 Linux
 
@@ -637,6 +644,14 @@ Accepted by the owner on 2026-12-08: all three as recommended.
    play sets with video left to the device in TV-004 (they ran headless
    in TV-001). *Alternative:* every play set drawn in the simulator too,
    which at a few pictures a second would take hours.
+   *Amended by the owner on 2026-12-08, after Task 5's measurement:* a
+   mission frame takes about 2 s at 1920 x 1080, so the smoke drawn in
+   full (render thread off, 1,800 frames) would take 5 to 6 hours. In the
+   simulator the video mission smoke runs with the render thread on
+   (`audit_buffers.SIMULATOR_VIDEO_VARIABLES`) and 10,000 frames: the
+   game keeps time and draws what it can, at least 30 pictures a mission
+   (Frigate, the heaviest, drew 23 in 6,000), in about 15 minutes for the
+   20.
 2. **The Home screen icon.** tvOS shows an app's icon as a layered image
    that moves with the remote (two to five layers) and a Top Shelf image
    above the row, both compiled by `actool` into the app.

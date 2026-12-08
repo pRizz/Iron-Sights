@@ -60,6 +60,11 @@ import tvos_sim
 from lp64_play_cases import Case
 from lp64_play_judge import VIDEO_UP, pictures_drawn
 VIDEO_DISPLAY = lp64_play_run.Display(video=True)
+# In the tvOS simulator, which draws in software at about 2 s a mission frame, a mission with video
+# runs with the render thread on, so the game keeps time and draws what it can; with it off (the
+# game's choice at the tools' tick rate) every frame is drawn and the smoke would take hours. Owner's
+# choice, 2026-12-08 (scripts/port/apple_tv_tv_002.md, decision 1 and Task 5).
+SIMULATOR_VIDEO_VARIABLES = {'GE_RENDERTHREAD': '1'}
 
 
 def sanitizer_env(leaks):
@@ -138,7 +143,8 @@ def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick
     with the 64-bit census lines, for lp64_census.py. VIDEO runs a GE_VIDEO executable offscreen with
     lp64_play_run's variables, HOME, icon cache and windowed midas.ini in the child's folder, limited
     to lp64_play_run.timeout_seconds(frames) instead of the headless 120 s, and requires the video
-    rule (video_problem). IN_PLACE runs EXECUTABLE where it is, unlinked (MAC-004 Task 6: a game
+    rule (video_problem); in the tvOS simulator with the render thread on (SIMULATOR_VIDEO_VARIABLES).
+    IN_PLACE runs EXECUTABLE where it is, unlinked (MAC-004 Task 6: a game
     inside a bundle finds its library there), each mission keeping its HOME, icon cache and log in a
     folder of its own."""
     executable, rom = executable.resolve(strict=True), rom.resolve(strict=True)
@@ -161,6 +167,8 @@ def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick
             timeout = 300 if leaks else 120
             if video:
                 env.update(lp64_play_run.VIDEO_VARIABLES)
+                if tvos_sim.where():
+                    env.update(SIMULATOR_VIDEO_VARIABLES)
                 if visible:
                     # One pass a person can watch (MAC-002 Task 9): on macOS the window is shown.
                     for name in lp64_play_run.HIDDEN_VARIABLES:

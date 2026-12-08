@@ -185,6 +185,13 @@ class VideoSmokeTests(unittest.TestCase):
         self.assertNotIn('SDL_MAC_BACKGROUND_APP', shown['env'])
         self.assertEqual((shown['env']['SDL_VIDEODRIVER'], shown['env']['GE_WINDOW']), ('cocoa', '640x480'))
 
+    def test_a_video_mission_on_the_host_leaves_the_render_thread_to_the_game(self):
+        # Act
+        _, _, seen = self.video_smoke(pictures=1800)
+
+        # Assert
+        self.assertNotIn('GE_RENDERTHREAD', seen['env'])
+
     def test_visible_without_video_is_refused(self):
         # Arrange
         argv = ['audit_buffers.py', '--mission-smoke', 'exe', '--rom', 'rom', '--visible', '--output', 'out.json']
@@ -435,6 +442,24 @@ class SimulatorTests(unittest.TestCase):
             self.assertIn(name, spawn['env'])
         for name in ('SDL_VIDEODRIVER', 'GE_WINDOW_HIDDEN', 'SDL_MAC_BACKGROUND_APP'):
             self.assertNotIn(name, spawn['env'])
+
+    def test_a_video_mission_in_the_simulator_draws_on_the_render_thread(self):
+        # Arrange: the simulator draws in software, about 2 s a mission frame; with the render thread
+        # on the game keeps time and draws what it can (TV-002 Task 5, the owner's choice)
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            executable, rom, log = folder/'video', folder/'rom', folder/'log'
+            log.write_text(VIDEO_LOG.format(pictures=40))
+            executable.write_text(f'#!/bin/sh\ncat "{log}"\n')
+            executable.chmod(0o755)
+            rom.write_bytes(b'test')
+            with patch.object(audit, 'MISSIONS', ('dam',)), FakeSimulator() as simulator, \
+                    redirect_stdout(StringIO()):
+                # Act
+                audit.mission_smoke(executable, rom, folder/'results.json', 1800, 1, video=True)
+                spawn = simulator.spawns()[0]
+        # Assert
+        self.assertEqual(spawn['env'].get('GE_RENDERTHREAD'), '1')
 
 
 if __name__ == '__main__':
