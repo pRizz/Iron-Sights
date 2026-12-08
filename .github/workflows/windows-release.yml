@@ -712,6 +712,7 @@ jobs:
         run: |
           sw_vers
           xcodebuild -version
+          xcodebuild -showsdks
           cc --version
           uname -m
       - name: Install what the build and the harnesses need
@@ -726,6 +727,18 @@ jobs:
         run: |
           cmake -S . -B build/mac/headless -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/mac/headless
+      - name: Build the headless game for the tvOS simulator and the Apple TV
+        # TV-001 Task 7 (its decision 3): both tvOS trees from cmake/tvos.cmake,
+        # each with its link check, so a change that breaks tvOS fails here; the
+        # toolchain file's configure tests first. Nothing runs in a simulator
+        # (TV-005). The SDKs the image has are in the identification step.
+        timeout-minutes: 10
+        run: |
+          python3 scripts/port/test_tvos_cmake.py
+          cmake -S . -B build/tvos/headless -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON
+          cmake --build build/tvos/headless
+          cmake -S . -B build/tvos/device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON
+          cmake --build build/tvos/device
       - name: Build the video game and check its link
         # SDL2 from Homebrew's prefix (SDL2_MACOS_ROOT); the link names that
         # one library, and the link check fails on a strong undefined symbol.

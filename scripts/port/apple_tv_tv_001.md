@@ -403,7 +403,7 @@ python3 scripts/port/lp64_equiv.py compare --streams sim --expect scripts/port/l
   with the toolchain file and runs `test_tvos_cmake.py`),
   `fork_changes/FORK-123.md`
 
-- [ ] **Step 1:** The step, with `xcodebuild -showsdks` in the image's
+- [x] **Step 1:** The step, with `xcodebuild -showsdks` in the image's
   identification step so the log says which tvOS SDK it had. Timeout 10
   minutes. No simulator run (TV-005).
 - [ ] **Step 2:** Push; watch the run by its ID with a deadline (about 40

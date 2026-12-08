@@ -282,6 +282,25 @@ to 4 as for Task 4; step 5 not run, since only a comment in a text file
 changed. The run folders, ROM-derived, were deleted afterwards
 (`build/tvos/equiv` and `build/lp64/equiv/tv001`); the trees are kept.
 
+*TV-001 Task 7 (2026-12-08): CI keeps both tvOS trees linking* (TV-001's
+decision 3). `.github/workflows/windows-release.yml`'s
+`macos-arm64-tests` job gains the step "Build the headless game for the
+tvOS simulator and the Apple TV", after the macOS headless build, with a
+10-minute limit: `test_tvos_cmake.py`, then `build/tvos/headless` and
+`build/tvos/device` configured from `cmake/tvos.cmake` and built, each
+build ending in its link check, so a change that breaks tvOS fails the
+job; nothing runs in a simulator (TV-005). The image's identification
+step also prints `xcodebuild -showsdks`, so the log names the tvOS SDKs
+it had. On the owner's Mac (Xcode 27.2: `appletvos27.2`,
+`appletvsimulator27.2`) the step's commands passed in 6 s on existing
+trees: `test_tvos_cmake.py` `OK`, both `OK: 705 weak references, 0
+strong`. The workflow parses, and `test_hand_gallery.py`,
+`test_lp64_overlays_check.py` and `test_ci_dependencies.py`, which read
+it, pass; `test_distribution.py`'s workflow cases pass too, while its
+`test_runtime_inline_model_texels` fails on the Mac with or without the
+change (it compiles with `gcc -m32`, which Apple clang cannot; CI runs
+it on Ubuntu). The CI run follows below.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
