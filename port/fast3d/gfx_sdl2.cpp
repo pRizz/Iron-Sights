@@ -58,12 +58,18 @@ static bool borderless_state;
 static int saved_x, saved_y, saved_w, saved_h, saved_display = -1;
 static bool saved_valid;
 #ifdef __APPLE__
+#include <TargetConditionals.h>
 /* MAC-003 Task 10: whether the window is in the system's fullscreen, however
  * it got there; SDL's flags miss the green button and Control-Command-F. */
 static bool mac_in_system_fullscreen(void) {
+#if TARGET_OS_TV
+    /* TV-002: SDL's tvOS window is a UIKit one, with no system fullscreen. */
+    return false;
+#else
     SDL_SysWMinfo info;
     SDL_VERSION(&info.version);
     return wnd && SDL_GetWindowWMInfo(wnd, &info) && portMacWindowIsFullScreen((void *)info.info.cocoa.window);
+#endif
 }
 #endif
 

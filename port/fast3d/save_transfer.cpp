@@ -24,6 +24,7 @@
 #ifdef __APPLE__
 #include "port_macos.h" /* MAC-002: portMacExecutablePath; MAC-003: portMacChooseFile */
 #include <SDL_syswm.h> /* the game's NSWindow, which takes the keys back after a panel */
+#include <TargetConditionals.h>
 #endif
 /* FORK-092: the game window's X11 id, a dialog's parent, needs both SDL's
  * X11 driver and Xlib's headers (SDL_syswm.h includes them for the type); one
@@ -165,6 +166,8 @@ static void restartAfterShutdown()
         CloseHandle(process.hProcess);
         return;
     }
+#elif defined(__APPLE__) && TARGET_OS_TV
+    /* TV-002: tvOS starts no process; the player reopens the app. */
 #else
     execv(args[0], const_cast<char *const *>(args.data()));
 #endif
@@ -210,7 +213,7 @@ static std::string exportFilename()
     return filename;
 }
 
-#ifdef __APPLE__
+#if defined(__APPLE__) && !TARGET_OS_TV
 /* MAC-003: macOS's own save and open panels (port/src/port_macos_panel.c),
  * not a helper's: the panel belongs to the game, so it opens over the game's
  * window, in fullscreen too, and no path is passed to another process. It
@@ -272,7 +275,11 @@ static fs::path chooseFile(bool exporting)
     if (CommDlgExtendedError()) throw std::runtime_error("Windows could not open the file picker.");
     return {};
 #else
-#ifdef __APPLE__
+#if defined(__APPLE__) && TARGET_OS_TV
+    /* TV-002: tvOS has no file panels, and starts no helper for one. */
+    (void) filename;
+    throw std::runtime_error("Save backup files cannot be chosen on Apple TV.");
+#elif defined(__APPLE__)
     return chooseFileMac(exporting, filename);
 #else
     /* FORK-092: the pickers start in the last export's folder, else home, with a

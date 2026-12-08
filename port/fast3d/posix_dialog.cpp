@@ -8,6 +8,9 @@
 #include <poll.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 extern char **environ;
 
@@ -52,6 +55,11 @@ Result run(const std::vector<std::string> &zenityArgs, const std::vector<std::st
     void (*pump)(void))
 {
     Result result;
+#if defined(__APPLE__) && TARGET_OS_TV
+    /* TV-002: tvOS starts no process, so no helper is ever started. */
+    (void) zenityArgs; (void) kdialogArgs; (void) pump;
+    return result;
+#else
     std::string tool = findOnPath("zenity");
     const std::vector<std::string> *args = &zenityArgs;
     const char *name = "zenity";
@@ -110,6 +118,7 @@ Result run(const std::vector<std::string> &zenityArgs, const std::vector<std::st
     if (waited < 0) result.status = -1;  /* unknown: never read as OK or Yes */
     if (WIFEXITED(result.status) && WEXITSTATUS(result.status) == 127) result.started = false;
     return result;
+#endif
 }
 
 bool accepted(const Result &result)

@@ -22,6 +22,7 @@
 #include <sys/file.h>
 #if defined(__APPLE__)
 #include "port_macos.h" /* MAC-003: portMacExecutablePath */
+#include <TargetConditionals.h>
 #else
 #include <sys/prctl.h>
 #endif
@@ -226,6 +227,12 @@ struct ChildProcess {
 };
 bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
 {
+#if defined(__APPLE__) && TARGET_OS_TV
+    /* TV-002: tvOS starts no process, so the icons fall back to names. */
+    (void) cache; (void) rom; (void) romFingerprint;
+    portConLogf("ge: icons: no worker on tvOS\n");
+    return false;
+#else
 #if defined(__APPLE__)
     /* MAC-003: macOS has no /proc; dyld names the executable. */
     char self[4096]; ssize_t n=(ssize_t)portMacExecutablePath(self,sizeof self-1);
@@ -292,6 +299,7 @@ bool generate(const fs::path &cache, const char *rom, unsigned romFingerprint)
                          WIFSIGNALED(child.status) ? WTERMSIG(child.status) : WEXITSTATUS(child.status));
     keepLog(root,cache);
     return ok;
+#endif
 }
 bool withLock(const fs::path &folder, const std::function<void()> &fn)
 {
