@@ -8,8 +8,9 @@
 **Status:** Drafted on 2026-12-08 from measurements on `main` at b80c631;
 accepted by the owner on 2026-12-08, all three
 [decisions](#decisions-for-the-owner) as recommended. Tasks 1 (SDL2
-for tvOS with the scene patch), 2 (the video tree links for tvOS) and 3
-(the game starts as a tvOS app) are done; Task 4 is next.
+for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
+(the game starts as a tvOS app) and 4 (ES 3.0, and the screen is SDL's
+framebuffer) are done; Task 5 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -416,23 +417,49 @@ files land where the harnesses look, as on macOS.
 - Produces: `gl_screen_fbo` (`GLuint`, `gfx_opengl.cpp`, 0 on every
   platform but tvOS), read by every pass that targets the screen.
 
-- [ ] **Step 1:** Every place the renderer binds, blits to or tests
+- [x] **Step 1:** Every place the renderer binds, blits to or tests
   framebuffer 0 for the screen, listed (`port/fast3d/*.cpp`, `*.inl`) and
   each given `gl_screen_fbo`, on tvOS only.
-- [ ] **Step 2:** In the simulator, the 120-frame spawned run: `SDL:
+- [x] **Step 2:** In the simulator, the 120-frame spawned run: `SDL:
   created GL3.0es context`, `ge: video: window + GL context up`, no `ge:
   gfx: GL error` line, and with `GE_SHOT=100` a screenshot of the title
   screen, read by eye. A GL error left is traced to its call
   (`GE_GLSHADOW_CHECK=1`, then `glGetError` after each call of the frame
   in a scratch copy) before anything else changes.
-- [ ] **Step 3:** The menus and a mission by eye: `GE_STAGE=dam
+- [x] **Step 3:** The menus and a mission by eye: `GE_STAGE=dam
   GE_STAGE_AFTER=1 GE_SHOT=600`, 1,800 frames; a picture that is wrong (a
   missing surface, a wrong colour, a seam) stops the task. The ES path's
   known differences (no no-perspective shading, no mip LOD bias, the
   shaders' `mediump`) are the browser's and are recorded, not fixed here.
-- [ ] **Step 4:** `GE_GLSHADOW_CHECK=1` over the same run: no mismatch.
+- [x] **Step 4:** `GE_GLSHADOW_CHECK=1` over the same run: no mismatch.
   The render thread's two settings both draw. The task check; FORK-123;
   commit the branch; push.
+
+As done (2026-12-08): the screen's name is not given to each pass.
+`port/fast3d/gfx_gl_screen.inl` (new, tvOS only) sits between glad's
+pointers and the driver, below the state shadow: a bind of framebuffer 0
+binds SDL's (1 in the simulator), a binding query that would answer SDL's
+answers 0, and `GL_BACK` or `GL_FRONT` read from it becomes its colour
+attachment, so no pass changed and the shadow records 0 for the screen.
+Three more causes of a black picture were found with a scratch tracer
+(deleted): SDL's swap presents whatever renderbuffer is bound and the
+renderer binds its own, so `gfx_opengl_screen_before_swap()` binds SDL's
+colour renderbuffer (read once, as SDL leaves it bound) just before the
+swap; `GL_CLAMP_TO_BORDER` is not in ES 3.0, so the grown-glyph wrap is
+`GL_CLAMP_TO_EDGE` on tvOS as in the browser; and the screenshot reads
+`GL_RGBA` and packs it, as ES guarantees only that format. The renderer
+already reads `gl_es` from the context, so the browser's ES differences
+apply unchanged. Measured: at the default 3840 x 2160 drawable a title
+frame takes about 0.4 s and a Dam frame 40 s; with
+`SDL_VIDEO_HIGHDPI_DISABLED=1` the drawable is 1920 x 1080, a title frame
+0.19 s, a menu frame about 1.7 s and a Dam frame 9 s (for Task 5 step 2).
+Step 3 ran at 1080p: the legal screen, the gun barrel, Select File, the
+folder menu and the Dam briefing (`GE_AUTOSTART`, render thread off,
+stopped by its 1,500 s limit at frame 850) and Dam's intro camera
+(`GE_STAGE=dam`, render thread on, 3,600 ticks, 9 frames drawn) all drew
+whole by eye, and the legal screen matched the macOS reference's. Step 4: no `MISMATCH` line in any run, `0 mismatches` at
+frame 600 of both render-thread-off runs; render thread on (auto) and off
+(`GE_RENDERTHREAD=0`) both draw.
 
 ### Task 5: The tools run the app in the simulator
 
