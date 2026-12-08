@@ -34,7 +34,12 @@ owner's list. MAC-005 (crash reporting) was planned, accepted and built on
 2026-12-07 ("MAC-005 as built" below) and was done the same day after its
 owner's list, which sent one real event to Sentry ("MAC-005's owner's
 list" below). MAC-006 was planned on 2026-12-07 ("MAC-006 planned"
-below) and accepted the same day, with the oldest macOS widened to 11.
+below) and accepted the same day, with the oldest macOS widened to 11,
+and was done the same day ("MAC-006 as built" below): every release since
+`build-596.1-6df976a9405b` carries a Developer ID signed, notarized macOS
+download, and the owner opened one. **The macOS plan is closed;** the
+Apple TV build starts from
+[its hand-over](../scripts/port/apple_tv_handover.md).
 The owner chose the
 audience, the graphics path and the outline on 2026-11-26, approved the
 design on 2026-11-27 and accepted MAC-001's plan the same day.
@@ -4189,6 +4194,68 @@ a linked worktree and the 32-bit Windows build from its own `build_win`
   *Not run here:* a Windows game's icon preparation (Windows compiles
   the text it had), and the Mac's rebuild and platform check of `main`,
   which MAC-006 Task 7 makes.
+
+**MAC-006 as built (2026-12-07): the whole check and the owner's list.**
+MAC-006's commits are 5b1e970 and 2ec132f (the plan and its acceptance),
+6ee1dc4 (Task 0), c0a9102 (Tasks 1 and 2), 8ec6dea (the wizard), fbab04b
+(Task 3's record), c0d9a5e and b2cb753 (Task 4), 6df976a and c6d74d4
+(Task 5), 5f2e4d2 (Task 6), with dde1e2e (FORK-030's menu path) beside
+them. The laptop's session above landed `macos/strict`, so `git log
+origin/main..origin/macos/strict` was empty at `main` a916e8a, where the
+Mac then ran Task 7's check. *The clean rebuild.* The video, headless
+and release trees were cleaned with their `clean` targets, SDL2's and
+the SDK's build folders and SDL2's prefix removed, and `macos_build.py`
+and the two trees rebuilt (829 steps for SDL2, the SDK and the release
+game; 432 and 398 for the video and headless games; 33 s in all on the
+16-core Mac). No new warning: the games' `-Wnull-character` and
+`__common` alignment, the video tree's link against Homebrew's SDL2
+built for 26.0, and SDL2's own deprecation notes. `minos 11.0` on the
+three games; the link checks said 702, 705 and 702 weak references, 0
+strong. *MAC-002's task check:* the video and headless gates compiled 429
+and 395 files with 0 failed, `narrowing --check` `OK: 33 narrowings in
+19 files, all allowed`, the headless boot ran 600 frames, the video
+mission smoke passed 20 of 20 in 151 s, `macos_harnesses.sh` passed 54
+with 2 skipped by name; in the aarch64 Linux container the gate and
+`narrowing` and `unprototyped --check` passed (`OK: 3 unprototyped calls
+in 3 files, all allowed`) and the boot ran 600 frames (the laptop ran the
+x86_64 container's gates at the merge). *The platform check:* `OK (14
+checks)` with the ROM on the video game, case (h) now requiring
+`last-preparation.log`, and `OK (7 checks)` without it on the headless
+game. *The package.* From the clean release tree, `sources --min 300`
+found 701 files; the ad hoc image was 3,549,413 bytes and passed the nine
+crash cases (event 650760f1-..., 546 images, debug ID
+`899491fc-c608-3870-ad82-bc891bc81d61`, the rebuilt game's). *The
+release's own image:* the owner's download in `~/Downloads` had the same
+sha256 (`8234d1f6...`) as `Iron-Sights-macos-arm64.dmg` on
+`build-601.1-a916e8ae5efb`, the release from `main` a916e8a, and its
+build info says commit a916e8a, build 904, `ci` true, `dirty` false; its
+quarantine attribute names Chrome. Attached read-only, it passed
+`package_macos.py check --rom` (`OK (6 checks)` in 267 s, the 20
+missions from the image and 13 platform cases on a copy), and `spctl
+--assess --type open --context context:primary-signature` said
+`accepted`, `source=Notarized Developer ID`, `origin=Developer ID
+Application: Peter Ryszkiewicz (2QYZ88DN8A)`. Its game's `LC_UUID`
+(`04152B74-...`) is CI's, not the Mac's, so the crash cases, which match
+the event to the tree's dSYM, were not run on it here; CI run 47976708517
+on a916e8a ran them on that signed package (`OK (9 cases)`) after its
+check without a ROM (`OK (5 checks)`), and `publish` released it after
+`sha256sum -c`. *The Windows program.* `compare_win32.py commits 2ec132f
+b2cb753` (Tasks 0 to 4) said `identical in loaded code and data`, and
+`commits dde1e2e a916e8a` (Task 6, the laptop's landing and FORK-018's
+workflow name) said the same with `.buildid` differing. `commits b2cb753
+6df976a` differs (`.rdata` 64 bytes longer, and `.text`, `.data` and
+`.reloc` moved with it): 6df976a's one file the Windows build reads is
+`WHATS_NEW.md`, which `CMakeLists.txt` compiles into
+`generated/port_whats_new_data.h` (FORK-117), and the line it added is
+the player-visible "Added a macOS download for Apple Silicon Macs".
+dde1e2e changes the Windows console line's menu path on purpose
+(FORK-030) and was not compared. Each Windows build took about 61 s in
+the x86_64 container. *The owner's list:* the owner tested the download
+from the latest release on the Mac (Task 7, Step 3): "I tested the
+download and it works." MAC-006 is done, and with
+it the macOS plan. Not run: macOS 11 to 14 (no such Mac or runner), and
+the picture, simulation and sound comparison with aarch64 Linux (MAC-002's
+step 3), whose inputs no MAC-006 commit touched.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

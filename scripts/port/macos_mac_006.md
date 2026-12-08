@@ -5,7 +5,10 @@
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Drafted on 2026-12-07 from measurements at `main` 11d83e9.
+**Status: done (2026-12-07).** Task 7's whole check passed at `main`
+a916e8a and the owner's download test passed ("I tested the download and
+it works"), so MAC-006 and the macOS plan are closed (FORK-093, "MAC-006
+as built"). Drafted on 2026-12-07 from measurements at `main` 11d83e9.
 **Task 0 built on 2026-12-07** (FORK-093, "MAC-006 Task 0"); its CI run
 is recorded there. **Tasks 1 and 2 built the same day** (FORK-093,
 "MAC-006 Tasks 1 and 2"); **Task 3 done the same day:** Apple accepted the app and the image, and
@@ -20,7 +23,7 @@ widen our supported macOS versions to allow for decently older versions
 of mac, whatever is reasonable, say, perhaps up to 5 to 10 years old mac
 os / OSX versions?"): decisions 2 to 6 as recommended, and decision 1
 rewritten to macOS 11 Big Sur, the oldest macOS an Apple Silicon Mac
-runs, measured the same day and added as Task 0. **Nothing is built.**
+runs, measured the same day and added as Task 0.
 
 **Goal:** One push to `main` publishes `Iron-Sights-macos-arm64.dmg`
 beside the Windows and Linux packages on the same GitHub release,
@@ -418,14 +421,14 @@ temporary keychain; import the certificate), its test in
 
 ### Task 7: The whole check and the owner's list
 
-- [ ] **Step 1:** After the laptop session has landed `macos/strict`
+- [x] **Step 1:** After the laptop session has landed `macos/strict`
   (`git log origin/main..origin/macos/strict` empty), rebuild the macOS
   trees from clean, run MAC-002's task check, the platform check, and
   the package check and crash cases on CI's notarized image of the
   release, and `compare_win32.py` over the milestone's commits.
-- [ ] **Step 2:** FORK-093 "MAC-006 as built" and the status table, each
+- [x] **Step 2:** FORK-093 "MAC-006 as built" and the status table, each
   figure named by its commit.
-- [ ] **Step 3:** The owner's list, about 10 minutes, on the Mac: in
+- [x] **Step 3:** The owner's list, about 10 minutes, on the Mac: in
   Safari, download `Iron-Sights-macos-arm64.dmg` from the latest
   release page; open it; drag the app to Applications; eject the image;
   open the app from Applications with a double click. Expected: only
