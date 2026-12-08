@@ -233,6 +233,27 @@ class End(unittest.TestCase):
         listing.assert_not_called()
 
 
+class RunChild(unittest.TestCase):
+    def test_a_timed_out_child_is_ended_and_the_timeout_passes_on(self):
+        # Arrange
+        child = Path('/midas-none/run/IronSights')
+        timeout = subprocess.TimeoutExpired(['xcrun'], 1)
+        with mock.patch.object(sim.subprocess, 'run', side_effect=timeout), \
+                mock.patch.object(sim, 'end') as end:
+            # Act / Assert
+            with self.assertRaises(subprocess.TimeoutExpired):
+                sim.run_child(child, cwd=Path('/midas-none/run'), env={})
+        end.assert_called_once_with(child)
+
+    def test_where_names_the_simulator_only_while_the_variable_is_set(self):
+        # Arrange / Act / Assert
+        with mock.patch.dict(os.environ, {sim.VARIABLE: UDID}):
+            self.assertEqual(sim.where(), f'tvOS simulator {UDID}')
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop(sim.VARIABLE, None)
+            self.assertEqual(sim.where(), '')
+
+
 class FakeSimctl:
     """Stands in for `xcrun simctl`: answers the listing from a state, records every call."""
 

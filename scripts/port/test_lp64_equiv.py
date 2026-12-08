@@ -15,6 +15,7 @@ from lp64_equiv_testkit import (COMPARE_LIBM, COMPARE_ON, DAM1_GOOD, DAM_GOOD, L
 from lp64_play_cases import Case, frame_limit  # noqa: E402
 from lp64_play_route import START_BUTTON, Press, Route, Step, play_line  # noqa: E402
 from run_copies import SharedExecutable  # noqa: E402
+from tvos_sim_testkit import UDID, FakeSimulator  # noqa: E402
 
 
 class Run(StandIns):
@@ -231,6 +232,49 @@ class Run(StandIns):
         self.assertEqual(record['executable_sha256'], hashlib.sha256(exe.read_bytes()).hexdigest())
         self.assertIn('commit', record)
         self.assertIn('worktree_changed', record)
+
+
+class Simulator(StandIns):
+    """With IRONSIGHTS_TVOS_SIMULATOR set, every run starts in a stand-in simulator (TV-001 Task 3)."""
+
+    def assert_spawned(self, spawns: list[dict]) -> None:
+        for spawn in spawns:
+            self.assertEqual(spawn['argv'][:3], ['simctl', 'spawn', UDID])
+            self.assertEqual(Path(spawn['env']['GE_ROM']).resolve(), self.rom.resolve())
+
+    def test_the_build_check_and_the_case_run_in_the_simulator(self):
+        # Arrange
+        exe = self.fake(DAM_GOOD)
+
+        # Act
+        with FakeSimulator() as simulator:
+            status, out = self.run_dam(exe)
+            spawns = simulator.spawns()
+
+        # Assert
+        self.assertEqual(status, 0, out)
+        self.assertEqual(len(spawns), 2)
+        self.assert_spawned(spawns)
+        self.assertIn('GE_SIMTRACE', spawns[1]['env'])
+
+    def test_the_recording_runs_of_a_route_of_steps_run_in_the_simulator(self):
+        # Arrange
+        exe = self.fake('ge: frame limit reached: frames=60 gfxtasks=30\n',
+                        script='printf "ge: play: tick 5\\nge: play: menu 7\\n" >&2')
+        step = Step(Press(START_BUTTON), 10, play_line('menu', 7), 'ge: play: menu 7')
+        case = Case('steps', 'solo', (), 60, (frame_limit(60),), route=Route(steps=(step,)))
+        self.output.mkdir()
+
+        # Act
+        with FakeSimulator() as simulator, SharedExecutable(exe) as shared:
+            outcome = lp64_play_run.run_case(case, shared, self.rom, {}, self.output)
+            spawns = simulator.spawns()
+
+        # Assert
+        self.assertEqual(outcome.problems, [])
+        self.assertEqual(len(spawns), 2)
+        self.assert_spawned(spawns)
+        self.assertIn('GE_INPUTPLAY', spawns[0]['env'])
 
 
 if __name__ == '__main__':

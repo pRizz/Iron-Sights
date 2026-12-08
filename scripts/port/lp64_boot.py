@@ -32,6 +32,8 @@ import subprocess
 import sys
 import tempfile
 
+import tvos_sim
+
 ROOT = Path(__file__).resolve().parents[2]
 TIMEOUT_SECONDS = 120
 EXPECTED_STATUS = 5
@@ -181,18 +183,19 @@ def run_one(executable: Path, rom: Path, stage: str | None, expect: Expectation)
         log_path = folder/'boot.log'
         with log_path.open('wb') as log:
             try:
-                status = subprocess.run([str(child)], cwd=folder,
-                                        env=boot_environment(rom, stage, expect.frames),
-                                        stdout=log, stderr=subprocess.STDOUT,
-                                        timeout=expect.timeout).returncode
+                status = tvos_sim.run_child(child, cwd=folder, env=boot_environment(rom, stage, expect.frames),
+                                            stdout=log, stderr=subprocess.STDOUT,
+                                            timeout=expect.timeout).returncode
             except subprocess.TimeoutExpired:
                 status = None
-        return status, log_path.read_text(errors='replace')
+        text = log_path.read_text(errors='replace')
+        return tvos_sim.status(status, text), text
 
 
 def check(executable: Path, rom: Path, expect: Expectation, stage: str | None) -> bool:
     """Runs one executable and prints its verdict; True when it did what EXPECT asks."""
-    label = str(executable) + (f', GE_STAGE={stage}' if stage is not None else '')
+    label = (str(executable) + (f', GE_STAGE={stage}' if stage is not None else '')
+             + (f', {tvos_sim.where()}' if tvos_sim.where() else ''))
     status, text = run_one(executable, rom, stage, expect)
     found = problems(status, parse_log(text), expect)
     if not found:

@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import audit_buffers as audit
 import lp64_play_run
+from tvos_sim_testkit import UDID, FakeSimulator
 
 
 class AuditTests(unittest.TestCase):
@@ -386,6 +387,32 @@ class RefusalLineTests(unittest.TestCase):
 
         # Assert
         self.assertIs(markers, audit.lp64_boot.REFUSAL_MARKERS)
+
+
+class SimulatorTests(unittest.TestCase):
+    """With IRONSIGHTS_TVOS_SIMULATOR set, each mission runs in a stand-in simulator (TV-001 Task 3)."""
+
+    def test_each_mission_spawns_its_own_copy_in_the_simulator(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            executable, rom = folder/'headless', folder/'rom'
+            executable.write_text('#!/bin/sh\nprintf "GE_STAGE direct launch: %s\\nframe limit reached: '
+                                  'frames=%s\\n" "$GE_STAGE" "$GE_FRAMES"\n')
+            executable.chmod(0o755)
+            rom.write_bytes(b'test')
+            with patch.object(audit, 'MISSIONS', ('dam', 'facility')), FakeSimulator() as simulator, \
+                    redirect_stdout(StringIO()):
+                # Act
+                status = audit.mission_smoke(executable, rom, folder/'results.json', 600, 2)
+                spawns = simulator.spawns()
+        # Assert
+        self.assertEqual(status, 0)
+        self.assertEqual(sorted(spawn['env']['GE_STAGE'] for spawn in spawns), ['dam', 'facility'])
+        for spawn in spawns:
+            self.assertEqual(spawn['argv'][:3], ['simctl', 'spawn', UDID])
+            self.assertNotEqual(Path(spawn['argv'][3]), executable.resolve())
+            self.assertEqual(spawn['env']['GE_ROM'], str(rom.resolve()))
 
 
 if __name__ == '__main__':

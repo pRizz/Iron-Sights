@@ -84,6 +84,7 @@ from lp64_play_sound import MIN_PEAK, read_recording  # noqa: E402
 from lp64_play_run import (FOLDER_VARIABLES, VIDEO_VARIABLES, Display, folder_environment, run_case,  # noqa: E402
                            timeout_seconds)
 from run_copies import SharedExecutable  # noqa: E402
+import tvos_sim  # noqa: E402
 
 DEFAULT_JOBS = 7
 # The variables the runner sets for its own streams, its lockstep and its seed; --env refuses them
@@ -222,9 +223,9 @@ def compare_build(shared: SharedExecutable, options: Options, maths_off: bool) -
         if options.display.video:
             env.update(VIDEO_VARIABLES)
         try:
-            text = subprocess.run([str(child)], cwd=folder, env=folder_environment(env, folder, options.display),
-                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, errors='replace', text=True,
-                                  timeout=timeout_seconds(1, options.display.timeout_scale)).stdout
+            text = tvos_sim.run_child(child, cwd=folder, env=folder_environment(env, folder, options.display),
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, errors='replace', text=True,
+                                      timeout=timeout_seconds(1, options.display.timeout_scale)).stdout
         except subprocess.TimeoutExpired:
             return 'its check run timed out'
     lines = set(text.splitlines())
@@ -431,6 +432,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    tvos_sim.announce()
     command = {'run': command_run, 'compare': command_compare, 'pins': command_pins,
                'sensitivity': command_sensitivity}[args.command]
     return command(parser, args)

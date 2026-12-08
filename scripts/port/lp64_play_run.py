@@ -44,6 +44,7 @@ from lp64_play_judge import pictures_drawn, problems
 from lp64_play_route import RouteError, Step, build_presses, event_tick, route_text
 from lp64_play_sound import capture_path, capture_problems
 from run_copies import SharedExecutable
+import tvos_sim
 
 # GE_FIXEDTICK=1 makes a demo advance one field a tick instead of at its recorded pace, and
 # GE_NOSLEEP=1 lets the frame limit, which counts retraces, pass before the game has done
@@ -229,8 +230,8 @@ def recording_tick(case: Case, executable: SharedExecutable, env: dict[str, str]
         child = executable.place(Path(temporary))
         if maybe_saves is not None:
             shutil.copytree(maybe_saves, temporary, dirs_exist_ok=True)
-        run_env = folder_environment(env, Path(temporary), display)
-        process = subprocess.Popen([str(child)], cwd=temporary, env=run_env, stdout=subprocess.PIPE,
+        run_env = tvos_sim.environment(folder_environment(env, Path(temporary), display), Path(temporary))
+        process = subprocess.Popen(tvos_sim.launch(child), cwd=temporary, env=run_env, stdout=subprocess.PIPE,
                                    stderr=subprocess.STDOUT, text=True, errors='replace')
         watchdog = threading.Timer(timeout_seconds(case.frames, display.timeout_scale), process.kill)
         watchdog.start()
@@ -247,6 +248,7 @@ def recording_tick(case: Case, executable: SharedExecutable, env: dict[str, str]
             watchdog.cancel()
             process.kill()
             process.wait()
+            tvos_sim.end(child)
     return found
 
 
@@ -309,8 +311,8 @@ def run_case(case: Case, executable: SharedExecutable, rom: Path, extra: dict[st
             shutil.copytree(maybe_saves, folder, dirs_exist_ok=True)
         with log_path.open('wb') as log:
             try:
-                status = subprocess.run([str(child)], cwd=folder, env=folder_environment(env, folder, display),
-                                        stdout=log, stderr=subprocess.STDOUT, timeout=timeout).returncode
+                status = tvos_sim.run_child(child, cwd=folder, env=folder_environment(env, folder, display),
+                                            stdout=log, stderr=subprocess.STDOUT, timeout=timeout).returncode
             except subprocess.TimeoutExpired:
                 status = None
         changed = [] if maybe_saves is None else saves_changed(maybe_saves, folder)
@@ -320,6 +322,7 @@ def run_case(case: Case, executable: SharedExecutable, rom: Path, extra: dict[st
             keep_every_shot(folder, output/f'{case.name}.shots')
     seconds = time.monotonic() - started
     text = log_path.read_text(errors='replace')
+    status = tvos_sim.status(status, text)
     found = problems(case, status, text, timeout, display.video) + changed
     if case.capture:
         found += capture_problems(capture_path(output, case))

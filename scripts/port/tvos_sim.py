@@ -15,6 +15,9 @@ unset:
   variables, so every variable the harness set or changed goes under that prefix, its relative paths
   made absolute (the child starts in the device's data folder, not in CWD).
 - `status(code, text)` turns simctl's 128 + n for a signal back into -n, as a host run reports it.
+- `run_child(child, cwd=, env=, ...)` is `subprocess.run` through `launch` and `environment`, with
+  `end` after it; a harness that reads the child's output as it comes uses the three itself.
+- `where()` names the simulator for a harness's report.
 - `end(child)`, called after every run, ends a copy of CHILD still running in the simulator. simctl
   passes SIGTERM and SIGINT to the child, but after a SIGKILL (a timeout's, a watchdog's) the child
   kept running about two times in five when this was measured, adopted by the simulator's launchd.
@@ -220,6 +223,28 @@ def status(code: Optional[int], text: str) -> Optional[int]:
     if any(int(number) == code - 128 for number in SIGNAL_LINE.findall(text)):
         return 128 - code
     return code
+
+
+def run_child(child: Path, *, cwd: Path, env: dict[str, str], **options) -> subprocess.CompletedProcess:
+    """subprocess.run of CHILD from CWD with ENV and OPTIONS, in the simulator when the variable is set,
+    ending a copy left there afterwards, a timeout's included. Pass the status through status() with
+    the run's output."""
+    try:
+        return subprocess.run(launch(child), cwd=cwd, env=environment(env, cwd), **options)
+    finally:
+        end(child)
+
+
+def where() -> str:
+    """'tvOS simulator UDID' while IRONSIGHTS_TVOS_SIMULATOR is set, else ''."""
+    udid = os.environ.get(VARIABLE)
+    return f'tvOS simulator {udid}' if udid else ''
+
+
+def announce() -> None:
+    """Prints where a harness's children run, when that is the simulator."""
+    if where():
+        print(f'Running each child in the {where()}', flush=True)
 
 
 def run(command: list[str], wanted: Optional[str]) -> int:

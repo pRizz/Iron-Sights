@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from unittest import mock
 
+from tvos_sim_testkit import UDID, FakeSimulator  # noqa: E402
+
 spec = importlib.util.spec_from_file_location('lp64_boot', Path(__file__).with_name('lp64_boot.py'))
 boot = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(boot)
@@ -463,6 +465,55 @@ class RunMode(StandIns):
 
         # Assert
         self.assertEqual(raised.exception.code, 2)
+
+
+class Simulator(StandIns):
+    """With IRONSIGHTS_TVOS_SIMULATOR set, the boot's copy runs in a stand-in simulator (TV-001 Task 3)."""
+
+    def boot_run(self, executable: Path) -> tuple[int, str, list[dict]]:
+        out = io.StringIO()
+        with FakeSimulator() as simulator, contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            status = boot.main(['--rom', str(self.rom), '--expect-run', '--frames', '600', str(executable)])
+            spawns = simulator.spawns()
+        return status, out.getvalue(), spawns
+
+    def test_the_copy_is_spawned_in_the_simulator_with_the_boot_environment(self):
+        # Arrange
+        exe = self.fake('good', RAN, 0)
+
+        # Act
+        status, out, spawns = self.boot_run(exe)
+
+        # Assert
+        self.assertEqual(status, 0, out)
+        self.assertEqual(len(spawns), 1)
+        argv, env = spawns[0]['argv'], spawns[0]['env']
+        self.assertEqual(argv[:3], ['simctl', 'spawn', UDID])
+        self.assertEqual(Path(argv[3]).name, 'good')
+        self.assertNotEqual(Path(argv[3]).parent, self.folder.resolve())
+        self.assertEqual(env['GE_ROM'], str(self.rom.resolve()))
+        self.assertEqual(env['GE_FRAMES'], '600')
+
+    def test_the_report_names_the_simulator(self):
+        # Arrange
+        exe = self.fake('good', RAN, 0)
+
+        # Act
+        _, out, _ = self.boot_run(exe)
+
+        # Assert
+        self.assertIn(f'tvOS simulator {UDID}', out)
+
+    def test_a_crash_in_the_simulator_reads_as_its_signal(self):
+        # Arrange
+        exe = self.fake('crash', FATAL, 0, script='cat "$0.log" >&2; kill -SEGV $$')
+
+        # Act
+        status, out, _ = self.boot_run(exe)
+
+        # Assert
+        self.assertEqual(status, 1, out)
+        self.assertIn('killed by signal 11', out)
 
 
 if __name__ == '__main__':

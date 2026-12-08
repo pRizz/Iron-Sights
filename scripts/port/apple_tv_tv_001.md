@@ -5,8 +5,8 @@
 **Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Tasks 1 (2026-12-07) and 2 (2026-12-08)
-are done; a ticked box below is a step done, and FORK-123 records what
+the tasks are written for them. Tasks 1 (2026-12-07), 2 and 3
+(2026-12-08) are done; a ticked box below is a step done, and FORK-123 records what
 ran.
 
 **Goal:** The 64-bit headless game builds for tvOS from `main`, and in the
@@ -313,7 +313,13 @@ compile and the two Windows builds (61 s each).
   `tvos_sim.launch(child)`, `tvos_sim.environment(...)`, its status
   passes through `tvos_sim.status`, and `tvos_sim.end(child)` follows
   it, a timeout's included), their tests,
-  `fork_changes/FORK-123.md`
+  `fork_changes/FORK-123.md`. *As done:* `tvos_sim.run_child` wraps
+  `launch`, `environment`, `subprocess.run` and `end` for the four
+  `subprocess.run` sites, the `Popen` site uses the three itself, and
+  `scripts/port/tvos_sim_testkit.py` (new) is the stand-in simulator the
+  tests share; the tests went into `test_lp64_boot.py`,
+  `test_audit_buffers.py` and `test_lp64_equiv.py`, the last covering
+  `lp64_equiv.py`'s build check and `lp64_play_run.py`'s two sites.
 
 **Interfaces:**
 - With `IRONSIGHTS_TVOS_SIMULATOR` unset every harness runs exactly as
@@ -324,13 +330,13 @@ compile and the two Windows builds (61 s each).
 - Each harness's report names where it ran (`(tvOS simulator <udid>)`)
   when the variable is set.
 
-- [ ] **Step 1:** A test per harness that, with the variable set and the
+- [x] **Step 1:** A test per harness that, with the variable set and the
   helper's `simctl` faked, the argv is the spawn form and the environment
   carries `SIMCTL_CHILD_GE_ROM`; run; they fail.
-- [ ] **Step 2:** The five call sites; every harness test passes, and
+- [x] **Step 2:** The five call sites; every harness test passes, and
   CI's harness lines pass unchanged in the containers (the 64-bit rules,
   "The play harness").
-- [ ] **Step 3:** The full task check, step 3 included: `OK: ran 600
+- [x] **Step 3:** The full task check, step 3 included: `OK: ran 600
   frames` in the simulator. FORK-123; commit; push.
 
 ### Task 4: The missions and the play sets in the simulator

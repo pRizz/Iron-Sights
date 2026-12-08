@@ -56,6 +56,7 @@ REFUSAL_MARKERS = lp64_boot.REFUSAL_MARKERS
 # picture rule (LP64-006 Task 10), imported so the two tools cannot drift apart. They sit beside
 # this file, the first entry of sys.path both when it runs and when lp64_oracle.py loads it.
 import lp64_play_run
+import tvos_sim
 from lp64_play_cases import Case
 from lp64_play_judge import VIDEO_UP, pictures_drawn
 VIDEO_DISPLAY = lp64_play_run.Display(video=True)
@@ -172,14 +173,15 @@ def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick
             status = None
             with log_path.open('w', encoding='utf-8') as log:
                 try:
-                    status = subprocess.run([str(child)], cwd=folder, env=env, stdout=log,
-                                            stderr=subprocess.STDOUT, timeout=timeout).returncode
+                    status = tvos_sim.run_child(child, cwd=folder, env=env, stdout=log,
+                                                stderr=subprocess.STDOUT, timeout=timeout).returncode
                 except subprocess.TimeoutExpired:
                     # A headless mission still stops the smoke at its limit, as before; one with video
                     # fails alone, naming its limit, and the other missions carry on.
                     if not video:
                         raise
             text = log_path.read_text(errors='replace')
+            status = tvos_sim.status(status, text)
             refusal = next(iter(lp64_boot.failing_lp64_lines(text.splitlines())), None)
             maybe_video_problem = video_problem(text) if video else None
             passed = (status == 0 and 'GE_STAGE direct launch:' in text
@@ -225,6 +227,7 @@ def main():
                         help='With --video on macOS: show each mission\'s window instead of keeping it hidden '
                              '(use --jobs 1; elsewhere it changes nothing)')
     options = parser.parse_args()
+    tvos_sim.announce()
     if options.visible and not options.video:
         parser.error('--visible needs --video: a headless build has no window')
     if options.mission_smoke:

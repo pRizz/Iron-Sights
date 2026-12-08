@@ -2,10 +2,11 @@
 
 **Status:** The plan was accepted by the owner on 2026-12-07, all seven
 decisions as recommended. TV-001 is in progress: Task 1 (the toolchain
-file) and Task 2 (the simulator helper) are done, so the headless game
-builds for the tvOS simulator and the Apple TV from `main`, and
-`scripts/port/tvos_sim.py` can run a command with a booted simulator; no
-harness starts the game there yet (Task 3), and players get nothing.
+file), Task 2 (the simulator helper) and Task 3 (the harnesses) are
+done, so the headless game builds for the tvOS simulator and the Apple
+TV from `main`, and `scripts/port/tvos_sim.py` runs the boot, mission
+smoke, play and equivalence harnesses with the game in the simulator;
+the missions and play sets there are Task 4, and players get nothing.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -167,10 +168,63 @@ compiled, 0 failed, narrowing `OK: 0`, unprototyped `OK: 3 unprototyped
 calls in 3 files, all allowed`; `compare_win32.py commits HEAD WORKTREE`:
 `identical in loaded code and data`.
 
+*TV-001 Task 3 (2026-12-08): the harnesses start the game through the
+helper.* The five places that start the game, `lp64_boot.py`'s
+`run_one`, `audit_buffers.py`'s mission smoke, `lp64_equiv.py`'s build
+check and `lp64_play_run.py`'s `run_case` and `recording_tick` (which
+`lp64_play.py` and `lp64_equiv.py` run), go through
+`scripts/port/tvos_sim.py`: four call `tvos_sim.run_child` (new), which
+is `subprocess.run` of `launch(child)` with `environment(env, cwd)` and
+`end(child)` after it, a timeout's included; `recording_tick` reads the
+child's output as it comes, so it calls `launch` and `environment` for
+its `Popen` and `end` after its kill. Each status that is judged passes
+through `tvos_sim.status` with the run's log. With
+`IRONSIGHTS_TVOS_SIMULATOR` unset every function returns what it was
+given, so the argv, environment and status are as before; every
+existing harness test passes unchanged. With it set, the copy in the
+run's temporary folder runs in the simulator, so its root, saves and
+shots stay in that folder; `lp64_boot.py`'s verdict names the simulator
+(`OK: ran 600 frames (..., tvOS simulator <udid>)`) and
+`audit_buffers.py`, `lp64_play.py` and `lp64_equiv.py` print `Running
+each child in the tvOS simulator <udid>` first (`tvos_sim.where` and
+`announce`, new). An executable not built for the simulator stops the
+harness with `SimulatorError` ("is built for MACOS, not the tvOS
+simulator") and a Python traceback. The tests use
+[`tvos_sim_testkit.py`](../scripts/port/tvos_sim_testkit.py) (new), a
+stand-in simulator: a fake `xcrun` first on `PATH` that, as `simctl
+spawn` does, runs the child in a folder of its own with only the
+`SIMCTL_CHILD_` variables, turns a signal into 128 + n with simctl's
+line, and records each spawn. `test_lp64_boot.py` gains three cases (the
+copy spawned with `GE_ROM` and `GE_FRAMES`, the report naming the
+simulator, a SIGSEGV read as `killed by signal 11`),
+`test_audit_buffers.py` one (two missions, each its own linked copy, with
+`GE_STAGE` and `GE_ROM`), `test_lp64_equiv.py` two (the build check and
+the case, and a route of steps' recording run and its case), and
+`test_tvos_sim.py` two (`run_child` ends a timed-out child and passes
+the timeout on; `where`). Before the call sites changed, the five
+spawn and report cases failed (the crash case passes on the host as
+well); after, `test_lp64_boot`, `test_audit_buffers`, `test_lp64_equiv`,
+`test_tvos_sim`, the seven `test_lp64_play*`, `test_lp64_budgets`,
+`test_run_copies`, the three other `test_lp64_equiv_*` and
+`test_lp64_oracle` pass on the Mac, and nine of them in the aarch64
+container. The task check: steps 1, 2 and 4 as for Task 2 (`OK: 705 weak
+references, 0 strong` twice, `OK: ran 600 frames` for
+`build/mac/headless`, `test_macos_build.py` and `test_tvos_cmake.py`
+pass); step 3, `tvos_sim.py run -- lp64_boot.py --expect-run --frames
+600 build/tvos/headless/IronSights`, printed `OK: ran 600 frames
+(build/tvos/headless/IronSights, tvOS simulator 89A12043-...)` in 18 s,
+with the simulator shut down before and after and no copy left running;
+step 5 as for Task 2 (`0 failed` for both Linux trees, narrowing `OK: 0`,
+unprototyped `OK: 3`, `identical in loaded code and data`).
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
-`.github/workflows/windows-release.yml` (its tests job), `scripts/port/apple_tv_plan.md`
+`.github/workflows/windows-release.yml` (its tests job),
+`scripts/port/tvos_sim_testkit.py` (new), `scripts/port/lp64_boot.py`,
+`scripts/port/audit_buffers.py`, `scripts/port/lp64_play_run.py`,
+`scripts/port/lp64_play.py`, `scripts/port/lp64_equiv.py` and their
+tests `test_lp64_boot.py`, `test_audit_buffers.py`, `test_lp64_equiv.py`, `scripts/port/apple_tv_plan.md`
 (new), `scripts/port/apple_tv_tv_001.md` (new), `AGENTS.md`,
 `scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
 (link to it).

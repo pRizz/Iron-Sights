@@ -76,6 +76,7 @@ from lp64_play_peaks import budget_report, by_stage_report, peaks_report  # noqa
 from lp64_play_run import (CAPTURE_VARIABLE, FOLDER_VARIABLES, FORBIDDEN_VARIABLES, LOCKSTEP_VARIABLE,  # noqa: E402
                            TOOL_VARIABLES, VIDEO_VARIABLES, Display, run_cases)
 from lp64_play_sound import sound_report  # noqa: E402
+import tvos_sim  # noqa: E402
 from lp64_play_traces import compare_with_expectations, reference_check  # noqa: E402
 
 DEFAULT_JOBS = 7
@@ -236,6 +237,7 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     options = parser.parse_args(argv)
+    tvos_sim.announce()
     command = {'run': command_run, 'traces': command_traces, 'callers': command_callers,
                'sound': command_sound, 'peaks': command_peaks}[options.command]
     return command(parser, options)
