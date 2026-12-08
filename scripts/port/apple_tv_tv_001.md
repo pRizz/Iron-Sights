@@ -2,9 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6,
-not accepted. "Decisions for the owner" at the end lists three choices,
-each with a recommendation; the tasks are written for the recommendations.
+**Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
+and accepted by the owner the same day with all three recommendations
+("Accept all three"); "Decisions for the owner" at the end lists them, and
+the tasks are written for them. Not started.
 
 **Goal:** The 64-bit headless game builds for tvOS from `main`, and in the
 tvOS simulator boots, plays the 20 missions and the play sets, passes the
@@ -415,6 +416,8 @@ python3 scripts/port/lp64_equiv.py compare --streams sim --expect scripts/port/l
   trees; `tvos_build.py` arrives with the bundle in TV-002.
 
 ## Decisions for the owner
+
+**Accepted by the owner on 2026-12-07: all three as recommended.**
 
 1. **How the harnesses reach the simulator.** *Recommended:* one
    environment variable, `IRONSIGHTS_TVOS_SIMULATOR`, set by

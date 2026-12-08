@@ -2,7 +2,7 @@
 
 **Status:** Accepted by the owner on 2026-12-07, all seven decisions as
 recommended. Documentation only: nothing is built for tvOS in the
-repository. TV-001's plan is drafted and waits for the owner.
+repository. TV-001's plan is accepted (2026-12-07) and not started.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -63,7 +63,8 @@ simulator helper (`scripts/port/tvos_sim.py`), the five places the
 harnesses start the game, the missions and play sets, the sanitizers,
 the simulation comparison with aarch64 Linux, a CI link step and the
 close; three decisions for the owner (an environment variable for the
-harnesses, keeping `-undefined dynamic_lookup`, the CI step now). Its
+harnesses, keeping `-undefined dynamic_lookup`, the CI step now), all
+three accepted as recommended on 2026-12-07. Its
 measurements, on scratch trees from the unedited checkout: every one of
 the 395 headless C files compiles for tvOS, so the parent plan's three
 headless failures were its syntax-only run's artefact, and the Core
