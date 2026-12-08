@@ -8,8 +8,10 @@
 **Status:** Drafted on 2026-12-08 from measurements on `main` at b80c631;
 accepted by the owner on 2026-12-08, all three
 [decisions](#decisions-for-the-owner) as recommended. Tasks 1 (SDL2
-for tvOS with the scene patch), 2 (the video tree links for tvOS) and 3
-(the game starts as a tvOS app) are done; Task 4 is next.
+for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
+(the game starts as a tvOS app), 4 (ES 3.0, and the screen is SDL's
+framebuffer) and 5 (the tools run the app in the simulator) are done;
+Task 6 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -219,7 +221,7 @@ cmake -S . -B build/tvos/video -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake 
 python3 scripts/port/tvos_build.py sdl --sdk appletvos
 cmake -S . -B build/tvos/video-device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON && cmake --build build/tvos/video-device
 # 3. The video mission smoke in the simulator (from Task 5).
-python3 scripts/port/tvos_sim.py run -- python3 scripts/port/audit_buffers.py --mission-smoke build/tvos/video/IronSights --rom "$ROM" --video --frames 1800 --jobs 4 --output build/tvos/smoke-video/missions.json
+python3 scripts/port/tvos_sim.py run -- python3 scripts/port/audit_buffers.py --mission-smoke build/tvos/video/IronSights --rom "$ROM" --video --frames 10000 --jobs 4 --output build/tvos/smoke-video/missions.json
 # 4. macOS's video tree and its smoke, and the disassembly of each macOS
 #    object a shared edit touched, before and after.
 cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON && cmake --build build/mac/video
@@ -233,7 +235,7 @@ references, 0 strong` (N about 702; the strong count may not move),
 4 20 `PASS` and no disassembly difference; step 5 as in TV-001.
 `build/mac/video` and `build/mac/headless` are trees the owner uses:
 build them, never delete them. Times: step 2 seconds once SDL2 is built
-(about 15 s each); step 3 measured in Task 5; step 4 about 3 minutes;
+(about 15 s each); step 3 about 15 minutes (14 min 34 s in Task 5); step 4 about 3 minutes;
 step 5 about 15 minutes.
 
 ## Review Focus
@@ -416,23 +418,49 @@ files land where the harnesses look, as on macOS.
 - Produces: `gl_screen_fbo` (`GLuint`, `gfx_opengl.cpp`, 0 on every
   platform but tvOS), read by every pass that targets the screen.
 
-- [ ] **Step 1:** Every place the renderer binds, blits to or tests
+- [x] **Step 1:** Every place the renderer binds, blits to or tests
   framebuffer 0 for the screen, listed (`port/fast3d/*.cpp`, `*.inl`) and
   each given `gl_screen_fbo`, on tvOS only.
-- [ ] **Step 2:** In the simulator, the 120-frame spawned run: `SDL:
+- [x] **Step 2:** In the simulator, the 120-frame spawned run: `SDL:
   created GL3.0es context`, `ge: video: window + GL context up`, no `ge:
   gfx: GL error` line, and with `GE_SHOT=100` a screenshot of the title
   screen, read by eye. A GL error left is traced to its call
   (`GE_GLSHADOW_CHECK=1`, then `glGetError` after each call of the frame
   in a scratch copy) before anything else changes.
-- [ ] **Step 3:** The menus and a mission by eye: `GE_STAGE=dam
+- [x] **Step 3:** The menus and a mission by eye: `GE_STAGE=dam
   GE_STAGE_AFTER=1 GE_SHOT=600`, 1,800 frames; a picture that is wrong (a
   missing surface, a wrong colour, a seam) stops the task. The ES path's
   known differences (no no-perspective shading, no mip LOD bias, the
   shaders' `mediump`) are the browser's and are recorded, not fixed here.
-- [ ] **Step 4:** `GE_GLSHADOW_CHECK=1` over the same run: no mismatch.
+- [x] **Step 4:** `GE_GLSHADOW_CHECK=1` over the same run: no mismatch.
   The render thread's two settings both draw. The task check; FORK-123;
   commit the branch; push.
+
+As done (2026-12-08): the screen's name is not given to each pass.
+`port/fast3d/gfx_gl_screen.inl` (new, tvOS only) sits between glad's
+pointers and the driver, below the state shadow: a bind of framebuffer 0
+binds SDL's (1 in the simulator), a binding query that would answer SDL's
+answers 0, and `GL_BACK` or `GL_FRONT` read from it becomes its colour
+attachment, so no pass changed and the shadow records 0 for the screen.
+Three more causes of a black picture were found with a scratch tracer
+(deleted): SDL's swap presents whatever renderbuffer is bound and the
+renderer binds its own, so `gfx_opengl_screen_before_swap()` binds SDL's
+colour renderbuffer (read once, as SDL leaves it bound) just before the
+swap; `GL_CLAMP_TO_BORDER` is not in ES 3.0, so the grown-glyph wrap is
+`GL_CLAMP_TO_EDGE` on tvOS as in the browser; and the screenshot reads
+`GL_RGBA` and packs it, as ES guarantees only that format. The renderer
+already reads `gl_es` from the context, so the browser's ES differences
+apply unchanged. Measured: at the default 3840 x 2160 drawable a title
+frame takes about 0.4 s and a Dam frame 40 s; with
+`SDL_VIDEO_HIGHDPI_DISABLED=1` the drawable is 1920 x 1080, a title frame
+0.19 s, a menu frame about 1.7 s and a Dam frame 9 s (for Task 5 step 2).
+Step 3 ran at 1080p: the legal screen, the gun barrel, Select File, the
+folder menu and the Dam briefing (`GE_AUTOSTART`, render thread off,
+stopped by its 1,500 s limit at frame 850) and Dam's intro camera
+(`GE_STAGE=dam`, render thread on, 3,600 ticks, 9 frames drawn) all drew
+whole by eye, and the legal screen matched the macOS reference's. Step 4: no `MISMATCH` line in any run, `0 mismatches` at
+frame 600 of both render-thread-off runs; render thread on (auto) and off
+(`GE_RENDERTHREAD=0`) both draw.
 
 ### Task 5: The tools run the app in the simulator
 
@@ -452,18 +480,40 @@ files land where the harnesses look, as on macOS.
   and screenshotted like a macOS one, with its screenshots in the case's
   folder.
 
-- [ ] **Step 1:** The tests, failing first: under `FakeSimulator`, a video
+- [x] **Step 1:** The tests, failing first: under `FakeSimulator`, a video
   case's spawn carries `GE_WINDOW`, `GE_NOINPUT`, `GE_TICKHZ`, `HOME` and
   `GE_ICON_CACHE_DIR` and none of the three macOS variables.
-- [ ] **Step 2:** Measure, and record: the drawable a video case gets
+- [x] **Step 2:** Measure, and record: the drawable a video case gets
   (with `GE_WINDOW` set a macOS run keeps one pixel a point; on tvOS
   whether that gives 1920 x 1080), the time of one mission's 1,800 frames
   drawn, and of the Apple TV 4K (at 1080p) simulator if that is smaller.
   Decision 1 sets what runs drawn.
-- [ ] **Step 3:** Task check step 3 passes: 20 `PASS`, each with `ge:
+- [x] **Step 3:** Task check step 3 passes: 20 `PASS`, each with `ge:
   video: window + GL context up`; its time recorded as the step's
   estimate. With `--timeout-scale` if decision 1's measurement needs it.
-- [ ] **Step 4:** The task check; FORK-123; commit; push.
+- [x] **Step 4:** The task check; FORK-123; commit; push.
+
+Steps 1 and 2 as done (2026-12-08): the host's display variables are left
+out in one place, `tvos_sim.environment`, which every harness's child
+passes through (`HOST_DISPLAY_VARIABLES`: `SDL_VIDEODRIVER`,
+`GE_WINDOW_HIDDEN`, `SDL_MAC_BACKGROUND_APP`), not in each tool;
+`test_audit_buffers.py` runs a video mission under `FakeSimulator` with a
+Mac's variables. Measured in the simulator, through the smoke tool: with
+`GE_WINDOW` set the drawable is 1920 x 1080 (the Apple TV 4K at 1080p
+simulator is no smaller); at the tools' `GE_TICKHZ=60` the render thread
+is off (auto), so every frame is drawn, and a mission frame takes 1.7 to
+2.3 s, the same with four missions at once. One mission's 1,800 frames is
+about an hour, so the 20-mission smoke at `--jobs 4` would be 5 to 6
+hours, far past decision 1's estimate, which rested on a title frame. With
+the render thread on (`GE_RENDERTHREAD=1`) the game keeps time and draws
+what it can: Dam's 4,200 frames drew 34 pictures in 82 s and passed. The
+owner chose the render thread on (decision 1, amended): in the simulator
+`audit_buffers.py` gives a mission with video `GE_RENDERTHREAD=1`
+(`SIMULATOR_VIDEO_VARIABLES`), and the task check's smoke runs 10,000
+frames: at 6,000 Frigate drew 23 pictures, the others 37 to 76. Step 3
+as done: 20 `PASS` in 14 min 34 s, each log with `ge: video: window + GL
+context up`, 34 (Frigate) to 142 pictures; Frigate's margin over the 30
+is small, so a slower Mac may need more frames.
 
 ### Task 6: The same simulation, picture digests and sound as aarch64 Linux
 
@@ -594,6 +644,14 @@ Accepted by the owner on 2026-12-08: all three as recommended.
    play sets with video left to the device in TV-004 (they ran headless
    in TV-001). *Alternative:* every play set drawn in the simulator too,
    which at a few pictures a second would take hours.
+   *Amended by the owner on 2026-12-08, after Task 5's measurement:* a
+   mission frame takes about 2 s at 1920 x 1080, so the smoke drawn in
+   full (render thread off, 1,800 frames) would take 5 to 6 hours. In the
+   simulator the video mission smoke runs with the render thread on
+   (`audit_buffers.SIMULATOR_VIDEO_VARIABLES`) and 10,000 frames: the
+   game keeps time and draws what it can, at least 30 pictures a mission
+   (Frigate, the heaviest, drew 23 in 6,000), in about 15 minutes for the
+   20.
 2. **The Home screen icon.** tvOS shows an app's icon as a layered image
    that moves with the remote (two to five layers) and a Top Shelf image
    above the row, both compiled by `actool` into the app.

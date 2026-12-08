@@ -13,8 +13,10 @@ both tvOS trees on every push. Players get nothing. TV-002, the app in the
 simulator, has its detailed plan, [apple_tv_tv_002.md](../scripts/port/apple_tv_tv_002.md),
 accepted by the owner on 2026-12-08 with its three decisions as
 recommended. Its Tasks 1 (SDL2 for tvOS with the scene patch), 2 (the
-video tree links for tvOS) and 3 (the game starts as a tvOS app) are done;
-Task 4 is next.
+video tree links for tvOS), 3 (the game starts as a tvOS app) and 4 (ES
+3.0, and the screen is SDL's framebuffer) are done, so the game draws its
+title, menus and missions in the simulator, and 5 (the tools run the app
+in the simulator) is done; Task 6 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -474,6 +476,62 @@ trees) disassemble the same before and after; the aarch64 gate 392 and 435
 files with 0 failed, 0 narrowings, 3 unprototyped calls allowed;
 `compare_win32.py` identical in loaded code and data.
 
+TV-002 Task 4 (2026-12-08): ES 3.0, and the screen is SDL's framebuffer.
+On `tvos/strict`: `gfx_sdl2.cpp` asks tvOS for an OpenGL ES 3.0 context
+alone, and `gfx_opengl.cpp` loads it with glad's ES loader, as the browser
+does. SDL on UIKit draws into a framebuffer object of its own (1 in the
+simulator), not 0, so `port/fast3d/gfx_gl_screen.inl` (new, compiled on
+tvOS only) sits between glad's pointers and the driver, below the state
+shadow (FORK-088): a bind of 0 binds SDL's framebuffer, a binding query
+that would answer it answers 0, and `GL_BACK` or `GL_FRONT` read from it
+is its colour attachment, so the renderer's passes are unchanged and the
+shadow records 0 for the screen. SDL presents whatever renderbuffer is
+bound, so `gfx_opengl_screen_before_swap()` binds SDL's colour
+renderbuffer again just before the swap. ES 3.0 has no
+`GL_CLAMP_TO_BORDER`, so the grown-glyph wrap is `GL_CLAMP_TO_EDGE` on
+tvOS, as in the browser, and the `GE_SHOT` screenshot reads `GL_RGBA` and
+packs it to RGB, the one format ES guarantees. The renderer's ES path
+(`gl_es`, read from the context: GLSL ES with `mediump`, no
+`noperspective` shading, no mip LOD bias) is the browser's, unchanged. In
+the simulator the legal screen matched the macOS reference's, and at
+1920 x 1080 the gun barrel, Select File, the folder menu, the Dam briefing
+and Dam's intro camera drew whole by eye; `GE_GLSHADOW_CHECK=1` reported
+no mismatch, and the render thread on and off both draw. The simulator
+renders in software: at the default 3840 x 2160 drawable a Dam frame took
+about 40 s, at 1920 x 1080 (`SDL_VIDEO_HIGHDPI_DISABLED=1`) about 9 s.
+Checked in the strict branch's working tree: both tvOS video trees link
+with 0 strong references; the macOS objects of `gfx_opengl.cpp` and
+`gfx_sdl2.cpp` disassemble the same before and after;
+`test_tvos_guards.py` passes; the aarch64 gate 392 and 435 files with 0
+failed, 0 narrowings, 3 unprototyped calls allowed; `compare_win32.py`
+identical in loaded code and data.
+
+TV-002 Task 5, steps 1 and 2 (2026-12-08): `scripts/port/tvos_sim.py`'s
+`environment` leaves the host's display variables (`SDL_VIDEODRIVER`,
+`GE_WINDOW_HIDDEN`, `SDL_MAC_BACKGROUND_APP`) out of a simulator child's
+environment, since SDL there has UIKit alone; the tools' other video
+variables (`GE_WINDOW`, `GE_NOINPUT`, `GE_TICKHZ`, the run's `HOME` and
+icon cache) go through. `test_audit_buffers.py` checks it with a video
+mission under `FakeSimulator`. Measured in the simulator: a tool run gets
+a 1920 x 1080 drawable (`GE_WINDOW` keeps one pixel a point); at
+`GE_TICKHZ=60` the render thread is off and a mission frame takes 1.7 to
+2.3 s, also with four at once, so a mission's 1,800 frames take about an
+hour; with `GE_RENDERTHREAD=1` Dam's 4,200 frames drew 34 pictures in 82 s.
+The owner chose the render thread on (decision 1, amended 2026-12-08):
+in the simulator `scripts/port/audit_buffers.py` gives a mission with
+video `GE_RENDERTHREAD=1` (`SIMULATOR_VIDEO_VARIABLES`; a host run leaves
+the choice to the game), and the task check's video smoke runs 10,000
+frames, since at 6,000 Frigate drew 23 pictures. Two tests in
+`test_audit_buffers.py` check the variable in the simulator and its
+absence on the host. The task check: the simulator's video smoke 20
+`PASS` in 14 min 34 s, 34 (Frigate) to 142 pictures, each with the GL
+line (Frigate's margin over the 30 is small); TV-001's steps 1 to 4 (both
+headless trees `OK: 705 weak references, 0 strong`, `OK: ran 600 frames`
+in the simulator and on macOS, `test_macos_build.py` passes); both video
+trees `OK: 702 weak references, 0 strong`, `TVOSSIMULATOR` and `TVOS`,
+`minos 17.0`; the macOS video smoke 20 `PASS` in 2 min 32 s. Step 5 was
+not rerun: no C, C++ or build file changed since Task 4's run.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -484,7 +542,8 @@ files with 0 failed, 0 narrowings, 3 unprototyped calls allowed;
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, and on `tvos/strict`
-`port/fast3d/gfx_sdl2.cpp`, `port/fast3d/save_transfer.cpp`,
+`port/fast3d/gfx_sdl2.cpp`, `port/fast3d/gfx_opengl.cpp`,
+`port/fast3d/gfx_gl_screen.inl` (new), `port/fast3d/save_transfer.cpp`,
 `port/fast3d/weapon_worker.cpp`, `port/fast3d/posix_dialog.cpp`,
 `scripts/port/lp64_equiv_expected.txt` (its header), `scripts/port/lp64_boot.py`,
 `scripts/port/audit_buffers.py`, `scripts/port/lp64_play_run.py`,

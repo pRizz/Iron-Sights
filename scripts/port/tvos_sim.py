@@ -13,7 +13,8 @@ unset:
   for the tvOS simulator, so a harness never passes by running the host's build.
 - `environment(env, cwd)` gives the environment: simctl passes the child only `SIMCTL_CHILD_`
   variables, so every variable the harness set or changed goes under that prefix, its relative paths
-  made absolute (the child starts in the device's data folder, not in CWD).
+  made absolute (the child starts in the device's data folder, not in CWD); the host's display
+  variables (its SDL video driver, the macOS window's hiding) are left out, as the simulator has UIKit.
 - `status(code, text)` turns simctl's 128 + n for a signal back into -n, as a host run reports it.
 - `run_child(child, cwd=, env=, ...)` is `subprocess.run` through `launch` and `environment`, with
   `end` after it; a harness that reads the child's output as it comes uses the three itself.
@@ -46,6 +47,10 @@ END_SECONDS = 10
 TVOS_RUNTIME = re.compile(r'\.tvOS-(\d+)-(\d+)$')
 APPLE_TV_4K = re.compile(r'^Apple TV 4K \((\d+)\w* generation\)$')
 SIGNAL_LINE = re.compile(r'^Child process terminated with signal (\d+)', re.MULTILINE)
+# The host's display, which the tools set for a run with video (lp64_play_run.host_video_variables):
+# its SDL video driver and the macOS window's hiding. In the simulator SDL has UIKit alone and the
+# game fills the screen, so none of them is passed (TV-002 Task 5).
+HOST_DISPLAY_VARIABLES = ('SDL_VIDEODRIVER', 'GE_WINDOW_HIDDEN', 'SDL_MAC_BACKGROUND_APP')
 
 
 class SimulatorError(Exception):
@@ -165,14 +170,15 @@ def launch(child: Path) -> list[str]:
 def environment(env: dict[str, str], cwd: Optional[Path] = None) -> dict[str, str]:
     """ENV for the child, as a harness would pass it to a host run whose working folder is CWD (by
     default the current one). In the simulator: the host's variables, without stale SIMCTL_CHILD_ ones,
-    plus SIMCTL_CHILD_NAME for each variable ENV sets or changes against the host's; a value naming a
-    file or folder relative to CWD is made absolute."""
+    plus SIMCTL_CHILD_NAME for each variable ENV sets or changes against the host's, except the host's
+    display (HOST_DISPLAY_VARIABLES); a value naming a file or folder relative to CWD is made
+    absolute."""
     if not os.environ.get(VARIABLE):
         return env
     base = Path(cwd) if cwd is not None else Path.cwd()
     result = {key: value for key, value in os.environ.items() if not key.startswith(CHILD_PREFIX)}
     for key, value in env.items():
-        if key.startswith(CHILD_PREFIX) or os.environ.get(key) == value:
+        if key.startswith(CHILD_PREFIX) or key in HOST_DISPLAY_VARIABLES or os.environ.get(key) == value:
             continue
         if value and not os.path.isabs(value) and (base/value).exists():
             value = str((base/value).resolve())
