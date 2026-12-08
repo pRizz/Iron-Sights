@@ -1,7 +1,8 @@
 # FORK-123 — Apple TV build plan
 
-**Status:** Drafted on 2026-12-07, not accepted. Documentation only:
-nothing is built for tvOS.
+**Status:** Accepted by the owner on 2026-12-07, all seven decisions as
+recommended. Documentation only: nothing is built for tvOS. TV-001 is
+next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -48,7 +49,14 @@ was under `Library/Caches`. The simulator was shut down and the probe
 uninstalled afterwards; the probe's three crash reports are in
 `~/Library/Logs/DiagnosticReports`.
 
-**Sources:** `scripts/port/apple_tv_plan.md` (new),
+*Accepted (2026-12-07).* The owner accepted all seven recommendations
+and named the device: an Apple TV 4K, model A2843 (third generation,
+128 GB), on tvOS 27.2.1, with PS5 DualSense controllers to pair. The
+plan's status, decisions, input, verification and owner sections say
+so, and `AGENTS.md` gained a bullet pointing at the plan, in place of
+the macOS bullet's "gets its own plan after it".
+
+**Sources:** `scripts/port/apple_tv_plan.md` (new), `AGENTS.md`,
 `scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
 (link to it).
 

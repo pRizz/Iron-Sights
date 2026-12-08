@@ -352,8 +352,13 @@ from there. A worktree's gallery run passes its own executable.
   accepted [macOS plan](scripts/port/macos_plan.md). Read it before resuming,
   do not reopen its recorded decisions or the 64-bit plan's, keep every edit
   under `port/fast3d/` on its strict-tier branch, and update its milestone
-  status table before handing off. The Apple TV build gets its own plan after
-  it.
+  status table before handing off.
+- The Apple TV build (TV-001 to TV-005) follows the accepted
+  [Apple TV plan](scripts/port/apple_tv_plan.md). Read it before resuming,
+  do not reopen its recorded decisions or the 64-bit and macOS plans', keep
+  every strict-tier edit on its strict-tier branch, never let a ROM reach
+  anything but the builder's own install, and update its milestone status
+  table before handing off.
 - The native Windows x64 build (WIN64-001 to WIN64-004) follows the accepted
   [Windows x64 plan](scripts/port/windows_x64_plan.md). Read it before
   resuming, do not reopen its recorded decisions or the 64-bit plan's, keep

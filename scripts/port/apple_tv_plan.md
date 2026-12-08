@@ -1,9 +1,10 @@
 # Apple TV build plan
 
-**Status: drafted on 2026-12-07, not accepted.** Nothing is built. The
-owner's decisions are [below](#decisions-for-the-owner); each has a
-recommendation and the alternatives. The [milestone status](#milestone-status)
-table records what is built and verified, and says nothing yet.
+**Status: accepted on 2026-12-07,** all seven
+[decisions](#decisions-for-the-owner) as recommended. Nothing is built yet.
+TV-001 is next and gets its own detailed plan first. The
+[milestone status](#milestone-status) table records what is built and
+verified.
 
 Iron Sights has no Apple TV build. This plan makes the 64-bit game run on
 Apple TV, built from this repository, installed by its builder on their own
@@ -246,6 +247,9 @@ the HUD scale as on other platforms. Strict-tier branch.
 ### Input
 
 SDL2 delivers MFi, Xbox and PlayStation controllers and the Siri Remote.
+The owner plays with PS5 DualSense controllers, which tvOS pairs over
+Bluetooth and SDL2 reads through the Game Controller framework; their
+touchpad, light bar and adaptive triggers stay unused unless asked for.
 The remote is a small controller: the touch surface or clickpad as a
 direction, select as A, Menu as B and back, play/pause as Start. Every
 screen is checked with the remote alone and with a controller (AGENTS.md,
@@ -291,7 +295,7 @@ TV-004); on the simulator, `simctl install`. Nothing is notarized or uploaded.
    the menus and a mission; the play sets' pictures compared with the
    macOS build's where the ES path draws the same.
 3. **On the owner's Apple TV.** The app installed from the Mac, played to
-   a mission with a controller and with the remote; frame time at 4K and
+   a mission with a DualSense controller and with the Siri Remote; frame time at 4K and
    1080p; the 20 missions from the device if the harness can reach it.
 4. **Storage.** A save made, the app's caches cleared (simulator: delete
    `Library/Caches`; device: the system's own purge where it can be
@@ -334,6 +338,10 @@ the owner, as MAC-001 to MAC-006 did.
 
 ## Decisions for the owner
 
+**Accepted by the owner on 2026-12-07: all seven as recommended.** The
+alternatives stay below for the record; reopening one needs the owner's
+say.
+
 1. **Who gets it.** *Recommended:* self-build only, as decided on
    2026-11-15: the builder installs from their own Mac onto their own
    Apple TV. *Alternatives:* TestFlight for a few people (reopens "No App
@@ -371,11 +379,14 @@ the owner, as MAC-001 to MAC-006 did.
 
 ## Needed from the owner
 
-- **Now:** the Apple TV's model and tvOS version, and whether a game
-  controller is paired with it (and which).
+- **Given (2026-12-07):** an Apple TV 4K, model A2843 (the third
+  generation, 128 GB, Wi-Fi and Ethernet), on tvOS 27.2.1, and PS5
+  DualSense controllers, to be paired with it. The simulator measured on
+  runs tvOS 27.2; TV-004 checks that Xcode 27.2 installs on 27.2.1.
 - **Before TV-004:** the Apple TV paired with the Mac in Xcode
   (Window > Devices and Simulators), on the same network, for
-  development installs.
+  development installs, and a DualSense paired with the Apple TV
+  (Settings > Remotes and Devices > Bluetooth).
 - **After TV-002:** a laptop session for the strict branch, as for
   `macos/strict`.
 - **TV-004:** the owner's list: a session at the television with the
@@ -388,7 +399,7 @@ not mark a milestone done without it.
 
 | Milestone | Status | Notes |
 |---|---|---|
-| Plan | Drafted (2026-12-07), not accepted | Measured at `main` e81d798 on the Mac, with the tvOS 27.2 SDK and simulator and no Apple TV: SDL2 2.32.10 builds for tvOS; the game's sources compile for tvOS but for seven files with three causes; SDL2 stops at launch on tvOS 27 for want of the scene life cycle, and with a small shim draws an OpenGL ES 3.0 context in the simulator (FORK-123). |
+| Plan | Accepted (2026-12-07) | All seven decisions as recommended. The owner's device: Apple TV 4K A2843, tvOS 27.2.1, with PS5 DualSense controllers. Measured at `main` e81d798 on the Mac, with the tvOS 27.2 SDK and simulator and no Apple TV: SDL2 2.32.10 builds for tvOS; the game's sources compile for tvOS but for seven files with three causes; SDL2 stops at launch on tvOS 27 for want of the scene life cycle, and with a small shim draws an OpenGL ES 3.0 context in the simulator (FORK-123). |
 | TV-001 | Not started | |
 | TV-002 | Not started | |
 | TV-003 | Not started | |

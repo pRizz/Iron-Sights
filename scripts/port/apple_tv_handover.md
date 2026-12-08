@@ -114,7 +114,7 @@ on macOS, and everything about tvOS itself is a question for that plan.
 
 ## Where to start
 
-[The Apple TV plan](apple_tv_plan.md) (drafted on 2026-12-07, FORK-123)
+[The Apple TV plan](apple_tv_plan.md) (accepted on 2026-12-07, FORK-123)
 starts from this page. Its measurements add a third graphics answer this
 page did not weigh: the tvOS 27.2 SDK still ships OpenGL ES 3, which the
 game's ES path (the browser's) can use, and it drew in the simulator once
