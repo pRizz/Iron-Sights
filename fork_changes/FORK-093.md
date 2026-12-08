@@ -4037,6 +4037,33 @@ notarized, its ticket validated and `codesign --verify --deep --strict`
 passed. No entitlement and no game change was needed. A double-click by
 a person on a browser download is the owner's list (Task 7).
 
+**MAC-006 Task 4 (2026-12-07): CI signs and notarizes on `main`.** On a
+push to `main`, after the ad hoc package and its checks, the
+`macos-arm64-tests` job runs `scripts/port/macos_ci_keychain.sh import`
+with `MACOS_DEVELOPER_ID_P12`, its password and `MACOS_NOTARY_KEY` from
+step env: it decodes the `.p12` under `$RUNNER_TEMP`, makes a keychain
+there with a random password (no lock for six hours), imports the
+certificate for `/usr/bin/codesign` alone, sets its partition list so
+codesign needs no dialog, puts it first in the user's search list,
+refuses anything but one Developer ID Application identity, writes the
+key to a `.p8` of mode 600, deletes the decoded `.p12`, and appends
+`MACOS_SIGNING_IDENTITY` (the SHA-1) and `MACOS_NOTARY_KEY_PATH` to
+`$GITHUB_ENV`. `package_macos.py --notarize` then packages into
+`build/mac/player` with `MACOS_NOTARY_KEY_ID` and `MACOS_NOTARY_ISSUER_ID`
+(step limit 70 minutes, decision 3's two 30-minute submissions), the
+package check without a ROM and the crash cases run on the notarized
+image, `macos_ci_keychain.sh cleanup` (an `always()` step) restores the
+search list and removes the keychain and key, and the image, its sums,
+build info and inputs are kept 30 days as `macos-arm64-player-package`
+for `publish` (Task 5). The job's limit went from 45 to 120 minutes.
+Pull requests and forks run none of these steps. `test_macos_ci_keychain.py`
+(14 tests, in CI's tests job) runs the script against a stand-in
+`security`: the refusals (a missing variable, named; a development or a
+second identity; a wrong password; a second import), what reaches
+`$GITHUB_ENV`, the key's mode, the `.p12` removed, no secret printed,
+the search list, codesign alone, and cleanup restoring the list and
+running twice. `actionlint` reports only its four earlier notes.
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

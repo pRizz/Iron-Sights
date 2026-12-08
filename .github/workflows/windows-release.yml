@@ -137,6 +137,7 @@ jobs:
           python3 scripts/port/test_macos_build.py
           python3 scripts/port/test_package_macos.py
           python3 scripts/port/test_notarize_macos.py
+          python3 scripts/port/test_macos_ci_keychain.py
           bash scripts/port/test_harness_widths.sh
           bash scripts/port/test_macos_harnesses.sh
           bash scripts/port/test_abi_probe.sh
@@ -694,7 +695,9 @@ jobs:
   # macOS job is visible on the run and holds back no release.
   macos-arm64-tests:
     runs-on: macos-26
-    timeout-minutes: 45
+    # 45 before MAC-006 Task 4; signing and notarizing on main add up to 70
+    # (two 30-minute submissions) and two more checks.
+    timeout-minutes: 120
     env:
       HOMEBREW_NO_AUTO_UPDATE: 1
       HOMEBREW_NO_INSTALL_CLEANUP: 1
@@ -825,6 +828,52 @@ jobs:
           path: build/mac/release/symbols/IronSights.dSYM
           if-no-files-found: error
           retention-days: 1
+      # MAC-006 Task 4 (decisions 2 and 3): on a push to main the release tree
+      # is packaged again for players, signed with the owner's Developer ID
+      # under the hardened runtime, and the app and then the image notarized
+      # and stapled, then checked again. The secrets reach only these steps,
+      # from step env; pull requests and forks keep the ad hoc package above.
+      # The keychain and the key file live under RUNNER_TEMP and are removed
+      # in an always() step.
+      - name: Import the Developer ID certificate into a temporary keychain
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 5
+        env:
+          MACOS_DEVELOPER_ID_P12: ${{ secrets.MACOS_DEVELOPER_ID_P12 }}
+          MACOS_DEVELOPER_ID_P12_PASSWORD: ${{ secrets.MACOS_DEVELOPER_ID_P12_PASSWORD }}
+          MACOS_NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+        run: bash scripts/port/macos_ci_keychain.sh import
+      - name: Package, sign and notarize the game for players
+        # Two submissions of up to 30 minutes each (decision 3), and packaging.
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 70
+        env:
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/player --notarize
+      - name: Check the signed package without a ROM
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 10
+        run: python3 scripts/port/package_macos.py check build/mac/player/Iron-Sights-macos-arm64.dmg --no-rom --work "$RUNNER_TEMP/mac player package"
+      - name: Run the crash cases on the signed package
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 10
+        run: python3 scripts/port/test_sentry_macos.py --image build/mac/player/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "$RUNNER_TEMP/mac player crash"
+      - name: Remove the signing keychain and the notary key
+        if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 2
+        run: bash scripts/port/macos_ci_keychain.sh cleanup
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        with:
+          name: macos-arm64-player-package
+          path: |
+            build/mac/player/Iron-Sights-macos-arm64.dmg
+            build/mac/player/SHA256SUMS-macos-arm64.txt
+            build/mac/player/macos-arm64-build-info.json
+            build/mac/player/macos-arm64-build-inputs.json
+          if-no-files-found: error
+          retention-days: 30
 
   # MAC-006 Task 0 (decision 1): the download supports macOS 11, the oldest
   # an Apple Silicon Mac runs. GitHub's oldest arm64 image runs the package

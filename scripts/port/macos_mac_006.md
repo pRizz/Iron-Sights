@@ -348,7 +348,7 @@ temporary keychain; import the certificate), its test in
   `SHA256SUMS`, build info and inputs) for `publish`; the unsigned
   artifact stays for pull requests.
 
-- [ ] **Step 1:** Write the keychain script and its test (it refuses
+- [x] **Step 1:** Write the keychain script and its test (it refuses
   missing variables, never echoes a value, and its cleanup is
   idempotent). Add the steps. Run `actionlint`.
 - [ ] **Step 2:** Push, and record the run: the import, each

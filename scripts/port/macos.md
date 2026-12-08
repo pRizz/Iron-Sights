@@ -827,6 +827,15 @@ repository, pastes the `.p12`'s generated password from the clipboard
 and clears it, and deletes the `.p12` on exit. Run it again to renew the
 certificate or replace the key.
 
+**In CI** (MAC-006 Task 4), on a push to `main` only, `macos-arm64-tests`
+imports the certificate into a temporary keychain with
+`scripts/port/macos_ci_keychain.sh import`, packages with `--notarize`
+into `build/mac/player`, checks that package without a ROM and runs the
+crash cases on it, removes the keychain and key with
+`macos_ci_keychain.sh cleanup` in an `always()` step, and keeps the
+notarized image as `macos-arm64-player-package`. Pull requests and forks
+never see the secrets and keep only the ad hoc package.
+
 **A run of the real bundle by a tool** carries the identifier the
 player's own copy does, so what it leaves, the player's copy finds. It
 is always hidden (the variables of "Hidden runs and visible ones"; the
