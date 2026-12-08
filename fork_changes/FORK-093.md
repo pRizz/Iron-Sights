@@ -4101,6 +4101,24 @@ absent. `crash_reporting.md`'s macOS section says the build is released.
 needs, the download, the sums and build-info checks, the attestation and
 the four release files), and the Linux publish test counts 25 files.
 `WHATS_NEW.md`: "Added a macOS download for Apple Silicon Macs".
+Before the push `test_distribution.py` passed but for its Mac-only `-m32`
+error, which predates this change, `test_package_macos.py` and
+`test_macos_build.py` passed, and `actionlint` reported only its four
+earlier notes. **CI on 6df976a** (run 47965875352) passed all 14 jobs.
+Its `publish` log has `Iron-Sights-macos-arm64.dmg: OK` and `Attestation
+created for 10 subjects`. Release `build-596.1-6df976a9405b` ("Native
+build 596.1 (6df976a94)", immutable, latest) holds 25 assets: the 21 of
+`build-595.1-b2cb75369d87`, by name, plus `Iron-Sights-macos-arm64.dmg`
+(3,565,822 bytes, sha256 `38d745e0...`), `SHA256SUMS-macos-arm64.txt`,
+`macos-arm64-build-info.json` and `macos-arm64-build-inputs.json`. GitHub's
+attestation API (no download) returns two attestations for the image's
+digest: the SLSA provenance, whose 10 subjects include the image, from
+`.github/workflows/windows-release.yml` at `refs/heads/main` in run
+47965875352, and the release's own attestation, which lists it. The
+notes carry the What's New line, the macOS paragraph and the crash
+reporting sentence. The image has not been downloaded and opened from
+the release; Task 3's local image and Task 4's CI image were checked the
+same way.
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside

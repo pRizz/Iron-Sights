@@ -12,7 +12,8 @@ is recorded there. **Tasks 1 and 2 built the same day** (FORK-093,
 Gatekeeper accepts both as notarized (FORK-093, "MAC-006 Task 3").
 **Task 4 done the same day:** CI signs, notarizes and checks the package
 on `main` (FORK-093, "MAC-006 Task 4"). **Task 5 built the same day:**
-each release carries the notarized image (FORK-093, "MAC-006 Task 5"). **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
+each release carries the notarized image, first on
+`build-596.1-6df976a9405b` (FORK-093, "MAC-006 Task 5"). **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
 widen our supported macOS versions to allow for decently older versions
 of mac, whatever is reasonable, say, perhaps up to 5 to 10 years old mac
 os / OSX versions?"): decisions 2 to 6 as recommended, and decision 1
@@ -383,7 +384,7 @@ temporary keychain; import the certificate), its test in
 
 - [x] **Step 1:** Write the failing test; add the publish steps, the
   README line and the `WHATS_NEW.md` line; run `actionlint` and the test.
-- [ ] **Step 2:** Push, and record the release: the macOS files, the
+- [x] **Step 2:** Push, and record the release: the macOS files, the
   attestation's subjects (`gh attestation verify Iron-Sights-macos-arm64.dmg
   -R pRizz/Iron-Sights`), and that the other platforms' files are as
   before.
