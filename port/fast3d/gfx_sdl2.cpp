@@ -59,6 +59,9 @@ static int saved_x, saved_y, saved_w, saved_h, saved_display = -1;
 static bool saved_valid;
 #ifdef __APPLE__
 #include <TargetConditionals.h>
+#if TARGET_OS_TV
+extern "C" void gfx_opengl_screen_before_swap(void); /* gfx_gl_screen.inl, TV-002 */
+#endif
 /* MAC-003 Task 10: whether the window is in the system's fullscreen, however
  * it got there; SDL's flags miss the green button and Control-Command-F. */
 static bool mac_in_system_fullscreen(void) {
@@ -586,6 +589,9 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
         { 0, 0, 0                                    }, // for command line override
 #ifdef __EMSCRIPTEN__
         { 3, 0, SDL_GL_CONTEXT_PROFILE_ES            }, // WebGL 2 only
+#elif defined(__APPLE__) && TARGET_OS_TV
+        /* TV-002: tvOS has OpenGL ES 3.0 and nothing else. */
+        { 3, 0, SDL_GL_CONTEXT_PROFILE_ES            },
 #elif defined(__APPLE__)
         /* MAC-002: macOS gives 4.1 core and 2.1 legacy and nothing else, so the
          * 3.0 compatibility request below only made and destroyed a window
@@ -1072,7 +1078,17 @@ static void gfx_sdl_maybe_screenshot(void) {
     uint8_t *px = (uint8_t *)SDL_calloc(1, padded * h);
     if (!px) return;
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+#if defined(__APPLE__) && TARGET_OS_TV
+    { /* TV-002: OpenGL ES reads GL_RGBA; GL_RGB is not guaranteed */
+        uint8_t *rgba = (uint8_t *)SDL_malloc((size_t)w * h * 4);
+        if (!rgba) { SDL_free(px); return; }
+        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        for (size_t i = 0; i < (size_t)w * h; i++) memcpy(px + i * 3, rgba + i * 4, 3);
+        SDL_free(rgba);
+    }
+#else
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, px);
+#endif
     if (weapon_capture && portIconWorkerEnabled()) {
         portIconWorkerCapture(weapon_capture >> 8, weapon_capture & 15, w, h, px);
         SDL_free(px); return;
@@ -1314,6 +1330,9 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
 #ifdef GE_POSE_LAB
     portPoseLabUiFrame(wnd); /* after the capture above, so no picture holds the panel */
+#endif
+#if defined(__APPLE__) && TARGET_OS_TV
+    gfx_opengl_screen_before_swap(); /* TV-002: SDL presents the bound renderbuffer */
 #endif
     if (!gfx_opengl_hdr_present(vsync_enabled)) { /* FORK-082: HDR Output presents through DXGI */
         SDL_GL_SwapWindow(wnd);

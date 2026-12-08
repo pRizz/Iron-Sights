@@ -20,6 +20,9 @@
 #include <PR/gbi.h>
 
 #include "glad/glad.h"
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 #ifdef __EMSCRIPTEN__
 #include "../web/sampler.h"
 #include "web_sampler_shader.h"
@@ -1234,6 +1237,8 @@ static uint32_t gfx_cm_to_opengl(uint32_t val) {
                     * texture is GL's default border colour, transparent black */
 #ifdef __EMSCRIPTEN__
             return GL_CLAMP_TO_EDGE; /* transparent border is sampled in GLSL */
+#elif defined(__APPLE__) && TARGET_OS_TV
+            return GL_CLAMP_TO_EDGE; /* TV-002: OpenGL ES 3.0 has no border clamp */
 #else
             return GL_CLAMP_TO_BORDER;
 #endif
@@ -1758,6 +1763,9 @@ static void gfx_opengl_init_extensions(void) {
 }
 
 #include "gfx_gl_shadow.inl" /* FORK-088: GL state queries answered from memory */
+#if defined(__APPLE__) && TARGET_OS_TV
+#include "gfx_gl_screen.inl" /* TV-002: the screen is SDL's framebuffer */
+#endif
 
 #ifdef __APPLE__
 /* MAC-002 Task 9 (load before play): Apple's driver spends about 4 ms on the
@@ -1780,7 +1788,9 @@ static void gl_mac_warm_first_upload(void) {
 #endif
 
 static void gfx_opengl_init(void) {
-#ifdef __EMSCRIPTEN__
+#if defined(__EMSCRIPTEN__) || (defined(__APPLE__) && TARGET_OS_TV)
+    /* TV-002: tvOS is OpenGL ES 3.0 too; the desktop loader reads its version
+     * as 3.0 and leaves ES functions such as glDepthRangef unloaded. */
     const bool loaded = gladLoadGLES2Loader(gl_load_proc);
 #else
     const bool loaded = gladLoadGLLoader(gl_load_proc);
@@ -1792,6 +1802,9 @@ static void gfx_opengl_init(void) {
     if (gl_procs_not_exported > 0) {
         sysLogPrintf(LOG_NOTE, "GL: %d functions not exported by this context", gl_procs_not_exported);
     }
+#endif
+#if defined(__APPLE__) && TARGET_OS_TV
+    gl_screen_install(); /* below the shadow, so the shadow records 0 for the screen */
 #endif
     gfx_gl_shadow_install();
 
