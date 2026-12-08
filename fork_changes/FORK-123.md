@@ -2,9 +2,10 @@
 
 **Status:** The plan was accepted by the owner on 2026-12-07, all seven
 decisions as recommended. TV-001 is in progress: Task 1 (the toolchain
-file) is done, so the headless game builds for the tvOS simulator and the
-Apple TV from `main`; nothing runs in the simulator from the repository
-yet, and players get nothing.
+file) and Task 2 (the simulator helper) are done, so the headless game
+builds for the tvOS simulator and the Apple TV from `main`, and
+`scripts/port/tvos_sim.py` can run a command with a booted simulator; no
+harness starts the game there yet (Task 3), and players get nothing.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -82,7 +83,8 @@ in one simulator, and the game's root and save are beside the
 executable. `simctl spawn` starts the child in the device's data folder,
 passes only `SIMCTL_CHILD_` variables, passes an exit status through,
 turns a signal into 128 + n with a line of its own, and ends the child
-when it is killed. The `GE_COMPARE` and `GE_SANITIZE` trees build and
+when it is terminated (Task 2 found that a SIGKILL does not always end
+it: see below). The `GE_COMPARE` and `GE_SANITIZE` trees build and
 boot 600 frames (the latter with the tvOS simulator's ASan runtime and
 no report). The simulator was shut down afterwards.
 
@@ -119,13 +121,62 @@ narrowing `OK: 0`, unprototyped `OK: 3 unprototyped calls in 3 files, all
 allowed`. `compare_win32.py commits HEAD WORKTREE`: `identical in loaded
 code and data`.
 
+*TV-001 Task 2 (2026-12-08): the simulator helper.*
+[`scripts/port/tvos_sim.py`](../scripts/port/tvos_sim.py) `run [--device
+NAME_OR_UDID] -- COMMAND` picks the newest tvOS runtime's newest Apple TV
+4K at its own resolution (or the device named), boots it only if it is
+shut down and waits for `simctl bootstatus -b` (180 s at most), runs
+COMMAND with `IRONSIGHTS_TVOS_SIMULATOR` set to its UDID (TV-001's
+decision 1), and shuts it down afterwards only if it booted it, after a
+failure or Ctrl-C too; the status is COMMAND's (127 when it cannot
+start, 2 for a simulator error). For the harnesses (Task 3) it has four
+functions that do nothing while the variable is unset: `launch(child)`
+gives `xcrun simctl spawn UDID <absolute path>` and refuses an executable
+whose `vtool -show-build` platform is not `TVOSSIMULATOR`;
+`environment(env, cwd)` gives the host's variables, without stale
+`SIMCTL_CHILD_` ones, plus `SIMCTL_CHILD_<NAME>` for each variable the
+harness set or changed, a value naming a file relative to the child's
+folder made absolute; `status(code, text)` turns 128 + n into -n when
+simctl's `Child process terminated with signal n` line names that n; and
+`end(child)` kills any process running exactly the child's resolved path
+(from `ps`) and waits until none is left, 10 s at most. `end` comes from
+a correction to the measurement: terminating `simctl spawn` ends the
+child, but a SIGKILL of it, which Python's timeout and the play
+harness's watchdog send, left the child running, adopted by the
+simulator's `launchd_sim`, in 4 of 10 kills at delays from 0.5 to 8 s
+(at 1, 4, 6 and 1 s), and for 40 s when watched;
+TV-001's plan records the correction, and Task 3's harnesses call `end`
+after each run. [`test_tvos_sim.py`](../scripts/port/test_tvos_sim.py)
+has 25 cases with `simctl`, `vtool` and `ps` faked (device choice, the
+three functions, `end`, and the state rule: a shut-down simulator is
+booted, waited for and shut down after, also when the command fails or
+Ctrl-C arrives; a running one is left running) and 5 live cases with a
+probe built for the simulator: exit 5 gives 5, SIGSEGV gives -11, six
+runs killed by a 2 s timeout leave no process once ended, a relative
+path reaches the child absolute, and a macOS build is refused. Before
+the helper the tests failed to load; after it all 30 pass in 18 s on the
+Mac with the simulator shut down before and after and no probe process
+left, and in the aarch64 container 25 pass and the 5 live ones skip.
+With `end` replaced by a no-op the live timeout case failed in both of
+two runs. CI's tests job runs it. The task check (steps 1, 2 and 4; step
+3 waits for Task 3): both tvOS trees `OK: 705 weak references, 0
+strong`; `build/mac/headless` `OK: ran 600 frames`;
+`test_macos_build.py` and `test_tvos_cmake.py` pass; the Linux gate in
+the aarch64 container: `build/lp64/gate` 392 and `gate-video` 435 files
+compiled, 0 failed, narrowing `OK: 0`, unprototyped `OK: 3 unprototyped
+calls in 3 files, all allowed`; `compare_win32.py commits HEAD WORKTREE`:
+`identical in loaded code and data`.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
-`scripts/port/test_tvos_cmake.py` (new), `scripts/port/apple_tv_plan.md`
+`scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
+(new), `scripts/port/test_tvos_sim.py` (new),
+`.github/workflows/windows-release.yml` (its tests job), `scripts/port/apple_tv_plan.md`
 (new), `scripts/port/apple_tv_tv_001.md` (new), `AGENTS.md`,
 `scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
 (link to it).
 
 **Validation:** The plan's measurements were taken on scratch copies.
-From TV-001 Task 1, `python3 scripts/port/test_tvos_cmake.py` and each
-task's check as the paragraphs above record them; `fork_inventory.py`
+From TV-001 Task 1, `python3 scripts/port/test_tvos_cmake.py`, from Task
+2 `python3 scripts/port/test_tvos_sim.py`, and each task's check as the
+paragraphs above record them; `fork_inventory.py`
 and the relative links were checked.

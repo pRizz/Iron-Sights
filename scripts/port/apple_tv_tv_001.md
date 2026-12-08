@@ -5,8 +5,9 @@
 **Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Task 1 is done (2026-12-07); a ticked
-box below is a step done, and FORK-123 records what ran.
+the tasks are written for them. Tasks 1 (2026-12-07) and 2 (2026-12-08)
+are done; a ticked box below is a step done, and FORK-123 records what
+ran.
 
 **Goal:** The 64-bit headless game builds for tvOS from `main`, and in the
 tvOS simulator boots, plays the 20 missions and the play sets, passes the
@@ -81,8 +82,12 @@ afterwards, as it was found.
   `SIMCTL_CHILD_<NAME>`; an exit status passes through (5 gives 5); a
   signal gives 128 + n (SIGSEGV gives 139) and the line `Child process
   terminated with signal 11: Segmentation fault`, where Python's direct
-  run reports -11; killing or terminating the `xcrun` process ends the
-  child (SIGTERM gives 143).
+  run reports -11; terminating the `xcrun` process ends the child
+  (SIGTERM gives 143). *Corrected on 2026-12-08 (Task 2):* killing it
+  with SIGKILL, as Python's timeout and the play harness's watchdog do,
+  left the child running in 4 of 10 kills, adopted by the simulator's
+  `launchd_sim`, at any delay from 1 to 6 s; the helper's `end(child)`
+  ends such a copy.
 - **The comparison and sanitizer trees.** `-DGE_COMPARE=ON` builds and
   boots 600 frames. `-DGE_SANITIZE=ON` builds, links
   `@rpath/libclang_rt.asan_tvossim_dynamic.dylib`, and boots 600 frames
@@ -279,17 +284,23 @@ compile and the two Windows builds (61 s each).
   - `status(code: int, text: str) -> int`: 128 + n becomes -n when the
     output holds simctl's `Child process terminated with signal n` line,
     so a harness judges a crash as it does on the host.
+  - `end(child: Path) -> None` (added in the task, from the corrected
+    measurement): called after every run, it kills any process running
+    exactly CHILD's resolved path, read from `ps`, and waits until none
+    is left (10 s at most, then an error). Nothing happens while the
+    variable is unset.
 - `test_tvos_sim.py` tests the three functions and the state rule with
   `simctl` replaced by a fake (no simulator needed), and, on a Mac with a
   tvOS runtime, one live case per behaviour of the measurement: a probe
   built for the simulator exits 5, raises SIGSEGV (status -11), is killed
-  by a timeout and leaves no process. The live cases skip with their
+  by a timeout six times and leaves no process once ended, and sees a
+  relative path made absolute; a macOS build is refused. The live cases skip with their
   reason elsewhere.
 
-- [ ] **Step 1:** The fake-`simctl` tests; run; they fail.
-- [ ] **Step 2:** `tvos_sim.py`; the tests pass; the live cases pass on
+- [x] **Step 1:** The fake-`simctl` tests; run; they fail.
+- [x] **Step 2:** `tvos_sim.py`; the tests pass; the live cases pass on
   the Mac with the simulator shut down before and after.
-- [ ] **Step 3:** Task check (steps 1, 2, 4, 5; step 3 waits for Task 3);
+- [x] **Step 3:** Task check (steps 1, 2, 4, 5; step 3 waits for Task 3);
   FORK-123; commit; push.
 
 ### Task 3: The harnesses start the game through the helper
@@ -299,8 +310,9 @@ compile and the two Windows builds (61 s each).
   `scripts/port/audit_buffers.py:175`, `scripts/port/lp64_equiv.py:225`,
   `scripts/port/lp64_play_run.py:233` and `:312` (each
   `subprocess.run`/`Popen([str(child)], ..., env=...)` becomes
-  `tvos_sim.launch(child)`, `tvos_sim.environment(...)`, and its status
-  passes through `tvos_sim.status`), their tests,
+  `tvos_sim.launch(child)`, `tvos_sim.environment(...)`, its status
+  passes through `tvos_sim.status`, and `tvos_sim.end(child)` follows
+  it, a timeout's included), their tests,
   `fork_changes/FORK-123.md`
 
 **Interfaces:**
