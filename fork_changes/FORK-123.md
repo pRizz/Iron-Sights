@@ -299,7 +299,18 @@ strong`. The workflow parses, and `test_hand_gallery.py`,
 it, pass; `test_distribution.py`'s workflow cases pass too, while its
 `test_runtime_inline_model_texels` fails on the Mac with or without the
 change (it compiles with `gcc -m32`, which Apple clang cannot; CI runs
-it on Ubuntu). The CI run follows below.
+it on Ubuntu). Run 614 (a8117e6) first found no macOS runner (GitHub's
+arm64 capacity notice); its second attempt had one, Xcode 26.6 on macOS
+26.7.2 with `appletvos26.5` and `appletvsimulator26.5`, and the four tvOS
+cases passed, but the macOS case failed: the image's CMake 4 names no
+`-isysroot` for a plain macOS configure, leaving the compiler's default
+SDK, where the Mac's CMake 3.27 names `MacOSX.platform`. The case now
+takes either, and refuses any `AppleTV` in that configure's flags; with
+Homebrew's CMake 4.3.0 first on PATH it failed as on CI before the change
+and passes after, still passes with CMake 3.27.9, and both tvOS trees
+built with CMake 4.3.0 (`TVOSSIMULATOR` and `TVOS`, `minos 17.0`). The
+identification step prints `cmake --version` too. The fix's CI run
+follows below.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

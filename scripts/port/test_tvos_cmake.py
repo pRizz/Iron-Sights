@@ -101,7 +101,11 @@ class TvosToolchain(unittest.TestCase):
         folder = self.configured(*HEADLESS)
         flags = game_flags(folder)
         # Assert
-        self.assertIn("MacOSX.platform", sysroot(flags))
+        # CMake 3 names the macOS SDK; CMake 4 names none and leaves the compiler's default, macOS.
+        maybe_sysroot = re.search(r"-isysroot (\S+)", flags)
+        if maybe_sysroot is not None:
+            self.assertIn("MacOSX.platform", maybe_sysroot.group(1))
+        self.assertNotIn("AppleTV", flags)
         self.assertIn("-mmacosx-version-min=11.0", flags)
         self.assertEqual(game_file(folder), "IronSights")
 

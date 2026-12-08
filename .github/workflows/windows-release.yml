@@ -714,6 +714,7 @@ jobs:
           xcodebuild -version
           xcodebuild -showsdks
           cc --version
+          cmake --version
           uname -m
       - name: Install what the build and the harnesses need
         # Bash 4 or later (the system's is 3.2), Ninja, and SDL2 for the video
