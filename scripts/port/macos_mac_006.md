@@ -9,7 +9,9 @@
 **Task 0 built on 2026-12-07** (FORK-093, "MAC-006 Task 0"); its CI run
 is recorded there. **Tasks 1 and 2 built the same day** (FORK-093,
 "MAC-006 Tasks 1 and 2"); **Task 3 done the same day:** Apple accepted the app and the image, and
-Gatekeeper accepts both as notarized (FORK-093, "MAC-006 Task 3"). **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
+Gatekeeper accepts both as notarized (FORK-093, "MAC-006 Task 3").
+**Task 4 done the same day:** CI signs, notarizes and checks the package
+on `main` (FORK-093, "MAC-006 Task 4"). **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
 widen our supported macOS versions to allow for decently older versions
 of mac, whatever is reasonable, say, perhaps up to 5 to 10 years old mac
 os / OSX versions?"): decisions 2 to 6 as recommended, and decision 1
@@ -351,9 +353,10 @@ temporary keychain; import the certificate), its test in
 - [x] **Step 1:** Write the keychain script and its test (it refuses
   missing variables, never echoes a value, and its cleanup is
   idempotent). Add the steps. Run `actionlint`.
-- [ ] **Step 2:** Push, and record the run: the import, each
+- [x] **Step 2:** Push, and record the run: the import, each
   notarization's time and status, `spctl` and `stapler` on the runner,
   and the artifact. A pull request's run must show the steps skipped.
+  (Run 47962588349 on c0d9a5e passed; no pull request has run since.)
 
 ### Task 5: The release carries macOS
 

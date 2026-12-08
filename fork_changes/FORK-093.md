@@ -4063,6 +4063,19 @@ second identity; a wrong password; a second import), what reaches
 `$GITHUB_ENV`, the key's mode, the `.p12` removed, no secret printed,
 the search list, codesign alone, and cleanup restoring the list and
 running twice. `actionlint` reports only its four earlier notes.
+**CI on c0d9a5e** (run 47962588349) passed every job. On the `macos-26`
+runner the import took 1 s (`imported the Developer ID identity
+653FB3DE...`); packaging with `--notarize` took 64 s, Apple accepting the
+app's archive (`9d930ead-7eac-4571-8306-fa0cab238198`, created 01:38:12
+UTC on 2026-12-08) and the image (`7896c230-4b56-4690-9c1b-7d4c590db7f7`,
+01:38:44), so `stapler validate` and `spctl` (`source=Notarized Developer
+ID`) passed on the runner too; the signed package's check without a ROM
+said `OK (5 checks)` in 11 s and its crash cases `OK (9 cases)` in 44 s;
+cleanup ran; `macos-arm64-player-package` is 3,520,055 bytes. The job
+took 11 min 8 s, and `macos-arm64-oldest` still passed. The job's log
+holds no key text. Not yet seen: a pull request's run with these steps
+skipped (none was opened; the `if:` on each step is the same test the
+symbol upload already uses).
 
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
