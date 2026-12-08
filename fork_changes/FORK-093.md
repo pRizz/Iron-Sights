@@ -4014,6 +4014,29 @@ listings as two identities and would have refused it ("matches
 several"); it now takes one certificate listed twice as one identity
 (`test_package_macos.py`, 70 tests).
 
+**MAC-006 Task 3 (2026-12-07): the first notarized package, on the
+Mac.** The release tree rebuilt at 8ec6dea (build 892, `dirty: false`)
+was packaged with `--identity 653FB3DE...` (the Developer ID) `--notarize
+--keychain-profile iron-sights`, in 56 s in all. Apple accepted both
+submissions: the app's archive, `7171ef22-710f-4d2f-ac05-4ce3ee5ecf8d`,
+created 01:13:35 UTC on 2026-12-08, and the image,
+`3809d4df-ab60-468a-a72a-edb853cb0f38`, created 01:14:03, each about 20
+to 25 s from upload to `Accepted`, with no issue in either. `stapler
+validate` passed on both; `spctl` says `accepted`, `source=Notarized
+Developer ID`, `origin=Developer ID Application: ... (2QYZ88DN8A)` for
+the app (execute) and the image (open, primary signature). The stapled
+app holds the ticket in `Contents/CodeResources`, which the package
+check allowed. The image is 3,593,659 bytes, and its record says
+`developer-id`, Team `2QYZ88DN8A`, `notarized: true`. The notarized
+image passed the package check with the ROM (`OK (6 checks)`, the 20
+missions from the image) and the nine crash cases (event 112,190 bytes,
+546 images). A copy of the image given a Safari quarantine attribute
+(`0083;...;Safari;...`) was `accepted` as notarized; the app copied out
+of it with `ditto`, given the same attribute, was `accepted` as
+notarized, its ticket validated and `codesign --verify --deep --strict`
+passed. No entitlement and no game change was needed. A double-click by
+a person on a browser download is the owner's list (Task 7).
+
 **Validation.** Through the plans' acceptance this entry was documentation
 only, and the measurements above it were taken on scratch copies outside
 the repository: they are the plans' inputs, not checks of a change. From

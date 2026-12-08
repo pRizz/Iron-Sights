@@ -8,7 +8,8 @@
 **Status:** Drafted on 2026-12-07 from measurements at `main` 11d83e9.
 **Task 0 built on 2026-12-07** (FORK-093, "MAC-006 Task 0"); its CI run
 is recorded there. **Tasks 1 and 2 built the same day** (FORK-093,
-"MAC-006 Tasks 1 and 2"); notarization itself waits for Task 3. **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
+"MAC-006 Tasks 1 and 2"); **Task 3 done the same day:** Apple accepted the app and the image, and
+Gatekeeper accepts both as notarized (FORK-093, "MAC-006 Task 3"). **Accepted by the owner on 2026-12-07** ("I accept all 6 except, can we
 widen our supported macOS versions to allow for decently older versions
 of mac, whatever is reasonable, say, perhaps up to 5 to 10 years old mac
 os / OSX versions?"): decisions 2 to 6 as recommended, and decision 1
@@ -313,17 +314,18 @@ test_notarize_macos.py` (new), FORK-093.
 Needs the owner's Developer ID Application certificate in the Mac's
 keychain and a `notarytool` keychain profile ("Needed from you").
 
-- [ ] **Step 1:** Package the release tree of `main` with `--identity`
+- [x] **Step 1:** Package the release tree of `main` with `--identity`
   (the Developer ID) and `--notarize --keychain-profile iron-sights`.
   Record each submission's time and status, `spctl` and `stapler`
   output, and the image's size, in FORK-093.
-- [ ] **Step 2:** Run the package check and the crash cases on the
+- [x] **Step 2:** Run the package check and the crash cases on the
   notarized image. Copy the image with the quarantine attribute a
   browser sets (`xattr -w com.apple.quarantine ...`), attach it, copy
   the app out, and assess the copy with `spctl`. Expected: accepted,
   `source=Notarized Developer ID`.
-- [ ] **Step 3:** If Apple rejects a submission, record the log's issues
+- [x] **Step 3:** If Apple rejects a submission, record the log's issues
   and stop with them for the owner; nothing in this plan expects one.
+  (Apple accepted both, with no issue.)
 
 ### Task 4: CI signs and notarizes on `main`
 
