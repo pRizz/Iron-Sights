@@ -15,7 +15,9 @@ accepted by the owner on 2026-12-08 with its three decisions as
 recommended. Its Tasks 1 (SDL2 for tvOS with the scene patch), 2 (the
 video tree links for tvOS), 3 (the game starts as a tvOS app) and 4 (ES
 3.0, and the screen is SDL's framebuffer) are done, so the game draws its
-title, menus and missions in the simulator; Task 5 is next.
+title, menus and missions in the simulator. Task 5 (the tools run the
+app) has its first two steps done and waits for the owner: drawn in full,
+the video mission smoke would take 5 to 6 hours in the simulator.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -504,6 +506,18 @@ with 0 strong references; the macOS objects of `gfx_opengl.cpp` and
 `test_tvos_guards.py` passes; the aarch64 gate 392 and 435 files with 0
 failed, 0 narrowings, 3 unprototyped calls allowed; `compare_win32.py`
 identical in loaded code and data.
+
+TV-002 Task 5, steps 1 and 2 (2026-12-08): `scripts/port/tvos_sim.py`'s
+`environment` leaves the host's display variables (`SDL_VIDEODRIVER`,
+`GE_WINDOW_HIDDEN`, `SDL_MAC_BACKGROUND_APP`) out of a simulator child's
+environment, since SDL there has UIKit alone; the tools' other video
+variables (`GE_WINDOW`, `GE_NOINPUT`, `GE_TICKHZ`, the run's `HOME` and
+icon cache) go through. `test_audit_buffers.py` checks it with a video
+mission under `FakeSimulator`. Measured in the simulator: a tool run gets
+a 1920 x 1080 drawable (`GE_WINDOW` keeps one pixel a point); at
+`GE_TICKHZ=60` the render thread is off and a mission frame takes 1.7 to
+2.3 s, also with four at once, so a mission's 1,800 frames take about an
+hour; with `GE_RENDERTHREAD=1` Dam's 4,200 frames drew 34 pictures in 82 s.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

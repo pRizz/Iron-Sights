@@ -479,10 +479,10 @@ frame 600 of both render-thread-off runs; render thread on (auto) and off
   and screenshotted like a macOS one, with its screenshots in the case's
   folder.
 
-- [ ] **Step 1:** The tests, failing first: under `FakeSimulator`, a video
+- [x] **Step 1:** The tests, failing first: under `FakeSimulator`, a video
   case's spawn carries `GE_WINDOW`, `GE_NOINPUT`, `GE_TICKHZ`, `HOME` and
   `GE_ICON_CACHE_DIR` and none of the three macOS variables.
-- [ ] **Step 2:** Measure, and record: the drawable a video case gets
+- [x] **Step 2:** Measure, and record: the drawable a video case gets
   (with `GE_WINDOW` set a macOS run keeps one pixel a point; on tvOS
   whether that gives 1920 x 1080), the time of one mission's 1,800 frames
   drawn, and of the Apple TV 4K (at 1080p) simulator if that is smaller.
@@ -491,6 +491,22 @@ frame 600 of both render-thread-off runs; render thread on (auto) and off
   video: window + GL context up`; its time recorded as the step's
   estimate. With `--timeout-scale` if decision 1's measurement needs it.
 - [ ] **Step 4:** The task check; FORK-123; commit; push.
+
+Steps 1 and 2 as done (2026-12-08): the host's display variables are left
+out in one place, `tvos_sim.environment`, which every harness's child
+passes through (`HOST_DISPLAY_VARIABLES`: `SDL_VIDEODRIVER`,
+`GE_WINDOW_HIDDEN`, `SDL_MAC_BACKGROUND_APP`), not in each tool;
+`test_audit_buffers.py` runs a video mission under `FakeSimulator` with a
+Mac's variables. Measured in the simulator, through the smoke tool: with
+`GE_WINDOW` set the drawable is 1920 x 1080 (the Apple TV 4K at 1080p
+simulator is no smaller); at the tools' `GE_TICKHZ=60` the render thread
+is off (auto), so every frame is drawn, and a mission frame takes 1.7 to
+2.3 s, the same with four missions at once. One mission's 1,800 frames is
+about an hour, so the 20-mission smoke at `--jobs 4` would be 5 to 6
+hours, far past decision 1's estimate, which rested on a title frame. With
+the render thread on (`GE_RENDERTHREAD=1`) the game keeps time and draws
+what it can: Dam's 4,200 frames drew 34 pictures in 82 s and passed. Step
+3 waits for the owner's choice between these.
 
 ### Task 6: The same simulation, picture digests and sound as aarch64 Linux
 

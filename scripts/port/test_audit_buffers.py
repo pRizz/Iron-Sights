@@ -414,6 +414,28 @@ class SimulatorTests(unittest.TestCase):
             self.assertNotEqual(Path(spawn['argv'][3]), executable.resolve())
             self.assertEqual(spawn['env']['GE_ROM'], str(rom.resolve()))
 
+    def test_a_video_mission_gets_the_run_variables_and_none_of_the_hosts_display(self):
+        # Arrange: a macOS host's variables, whatever host the test runs on (TV-002 Task 5)
+        mac = lp64_play_run.host_video_variables('darwin')
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            executable, rom, log = folder/'video', folder/'rom', folder/'log'
+            log.write_text(VIDEO_LOG.format(pictures=40))
+            executable.write_text(f'#!/bin/sh\ncat "{log}"\n')
+            executable.chmod(0o755)
+            rom.write_bytes(b'test')
+            with patch.object(audit, 'MISSIONS', ('dam',)), patch.object(lp64_play_run, 'VIDEO_VARIABLES', mac), \
+                    FakeSimulator() as simulator, redirect_stdout(StringIO()):
+                # Act
+                status = audit.mission_smoke(executable, rom, folder/'results.json', 1800, 1, video=True)
+                spawn = simulator.spawns()[0]
+        # Assert
+        self.assertEqual(status, 0)
+        for name in ('GE_WINDOW', 'GE_NOINPUT', 'GE_TICKHZ', 'HOME', 'GE_ICON_CACHE_DIR'):
+            self.assertIn(name, spawn['env'])
+        for name in ('SDL_VIDEODRIVER', 'GE_WINDOW_HIDDEN', 'SDL_MAC_BACKGROUND_APP'):
+            self.assertNotIn(name, spawn['env'])
+
 
 if __name__ == '__main__':
     unittest.main()
