@@ -3,12 +3,13 @@
 **Status:** The plan was accepted by the owner on 2026-12-07, all seven
 decisions as recommended. TV-001 is in progress: Task 1 (the toolchain
 file), Task 2 (the simulator helper), Task 3 (the harnesses), Task 4
-(the missions and play sets), Task 5 (the sanitizers) and Task 6 (the
-comparison) are done, so the headless game builds for the tvOS
+(the missions and play sets), Task 5 (the sanitizers), Task 6 (the
+comparison) and Task 7 (CI's tvOS build step) are done, so the headless game builds for the tvOS
 simulator and the Apple TV from `main`, and in the simulator, through
 `scripts/port/tvos_sim.py`, it passes the 20-mission smoke and the 117
 play cases, its sanitizer build the smoke with no report, and its
-simulation matches the aarch64 Linux build's; players get nothing.
+simulation matches the aarch64 Linux build's; CI builds both tvOS
+trees on every push. Players get nothing.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -309,8 +310,14 @@ takes either, and refuses any `AppleTV` in that configure's flags; with
 Homebrew's CMake 4.3.0 first on PATH it failed as on CI before the change
 and passes after, still passes with CMake 3.27.9, and both tvOS trees
 built with CMake 4.3.0 (`TVOSSIMULATOR` and `TVOS`, `minos 17.0`). The
-identification step prints `cmake --version` too. The fix's CI run
-follows below.
+identification step prints `cmake --version` too. Run 615 (f9fb98d)
+passed `macos-arm64-tests`, the tvOS step in 46 s (CMake 4.5.1: `Ran 5
+tests`, `OK`, both trees `OK: 705 weak references, 0 strong`), and
+published release 615.1; its `macos-arm64-oldest` (macos-15) found no
+runner, as run 614 had, and nothing else needs it. Run 610's publish had
+failed creating its release with HTTP 403 ("Resource not accessible by
+integration") with the workflow's permissions unchanged since run 609
+published; run 615's publish passed, so it is taken as GitHub's.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

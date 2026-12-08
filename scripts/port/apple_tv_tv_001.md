@@ -5,7 +5,7 @@
 **Status:** Drafted on 2026-12-07 from measurements on `main` at e1881f6
 and accepted by the owner the same day with all three recommendations
 ("Accept all three"); "Decisions for the owner" at the end lists them, and
-the tasks are written for them. Tasks 1 (2026-12-07) and 2 to 6
+the tasks are written for them. Tasks 1 (2026-12-07) and 2 to 7
 (2026-12-08) are done; a ticked box below is a step done, and FORK-123 records what
 ran.
 
@@ -105,8 +105,8 @@ afterwards, as it was found.
   (Task 3 teaches them).
 - The 20 missions in a mission smoke, the play sets, the sanitizer smoke
   and the simulation comparison.
-- Whether GitHub's `macos-26` image carries the tvOS SDK (Task 7 finds
-  out on its first run).
+- Whether GitHub's `macos-26` image carries the tvOS SDK (Task 7 found
+  it does: Xcode 26.6 with `appletvos26.5` and `appletvsimulator26.5`).
 - Whether `-undefined dynamic_lookup` loads on the device (TV-004).
 
 ## What TV-001 owns, and what it leaves
@@ -406,10 +406,14 @@ python3 scripts/port/lp64_equiv.py compare --streams sim --expect scripts/port/l
 - [x] **Step 1:** The step, with `xcodebuild -showsdks` in the image's
   identification step so the log says which tvOS SDK it had. Timeout 10
   minutes. No simulator run (TV-005).
-- [ ] **Step 2:** Push; watch the run by its ID with a deadline (about 40
+- [x] **Step 2:** Push; watch the run by its ID with a deadline (about 40
   minutes for the whole workflow); the step passes. If the image has no
   tvOS SDK, the step is removed again and the finding goes to TV-005.
-- [ ] **Step 3:** FORK-123 with the run's number.
+- [x] **Step 3:** FORK-123 with the run's number.
+
+As done: the first run (614) showed the image's CMake 4 names no macOS
+`-isysroot`, which failed `test_tvos_cmake.py`'s macOS case; the case
+was fixed (f9fb98d) and run 615 passed the step.
 
 ### Task 8: The close
 
