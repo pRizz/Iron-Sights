@@ -23,7 +23,10 @@ polygons near the camera draw wrong, recorded unexplained for TV-004 by
 the owner's choice (2026-12-08). Task 7 (the app, its icons and a run by
 hand) is done: `tvos_build.py app` and `run` make the app and run it in the
 simulator. Task 8 (CI builds the tvOS video trees, on the strict
-branch) is done; Task 9 (the hand-over to the laptop) is next.
+branch) is done. Task 9's steps 1 and 2 are done (2026-12-09): the full
+task check passed at the branch's tip, and `tvos/strict` is ready for the
+laptop, which regenerates the gallery and lands it on `main`; its step 3,
+the Mac's check on `main`, follows the landing.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -685,6 +688,28 @@ with no cache, and the macOS job passed. That run's `tests (harnesses)`
 job failed only at the hand gallery's check ("stale for strict rendering
 inputs"), as AGENTS.md expects on the strict branch until the laptop
 regenerates it; every tvOS test in it passed.
+
+TV-002 Task 9 step 1 (2026-12-09): the full task check in `W` at
+`tvos/strict` d8d80a6 (`main` 04cad2b merged), the four tvOS trees built
+from clean (`cmake --build --target clean`). Step 1: the headless and
+device trees `OK: 705 weak references, 0 strong`, the simulator's boot
+`OK: ran 600 frames` in 17 s, macOS's headless boot the same and
+`test_macos_build.py`'s 21 tests OK. Step 2: both video trees
+`OK: 702 weak references, 0 strong` (7 s and 6 s); `vtool` reads
+`platform TVOSSIMULATOR` or `TVOS` and `minos 17.0` for all four. Step 3:
+the simulator's video mission smoke at 10,000 frames, 20 `PASS`, in
+877 s. Step 4: macOS's video smoke at 1,800 frames, 20 `PASS`, in 152 s;
+the five macOS objects built from the branch's six edited strict-tier
+files (`gfx_opengl.cpp`, `gfx_sdl2.cpp`, `weapon_worker.cpp`,
+`posix_dialog.cpp`, `save_transfer.cpp`; the headless tree builds none of
+them, and `gfx_gl_screen.inl` is new and included only under
+`TARGET_OS_TV`) disassemble the same with those files as at the merge
+base and as on the branch, and the branch's rebuild matched itself.
+Step 5: the aarch64 gate, 392 and 435 files compiled, 0 failed;
+narrowing `OK: 0`, unprototyped `OK: 3 ... all allowed`;
+`compare_win32.py` identical in loaded code and data, for the worktree
+against HEAD and for the merge base against the branch (`.buildid`
+differs).
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
