@@ -24,9 +24,9 @@ the owner's choice (2026-12-08). Task 7 (the app, its icons and a run by
 hand) is done: `tvos_build.py app` and `run` make the app and run it in the
 simulator. Task 8 (CI builds the tvOS video trees, on the strict
 branch) is done. Task 9's steps 1 and 2 are done (2026-12-09): the full
-task check passed at the branch's tip, and `tvos/strict` is ready for the
-laptop, which regenerates the gallery and lands it on `main`; its step 3,
-the Mac's check on `main`, follows the landing.
+task check passed at the branch's tip, and the laptop regenerated the
+gallery (no image changed) and landed `tvos/strict` on `main` the same
+day; its step 3, the Mac's check on `main`, is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -711,6 +711,20 @@ narrowing `OK: 0`, unprototyped `OK: 3 ... all allowed`;
 against HEAD and for the merge base against the branch (`.buildid`
 differs).
 
+TV-002 Task 9's laptop list (2026-12-09, the Windows laptop): `main`
+(9016d9a) merged into `tvos/strict` without conflict, the worktree's own
+`build_win` built by `worktree_build.py` (1 min 28 s), and
+`hand_gallery.py generate` with that executable: `Changed image cells: 0`,
+only `inputs_sha256` and `strict_inputs_sha256` moved, as expected of
+edits that compile only for tvOS; `hand_gallery.py verify` passed. The
+gallery was committed on the branch ("TV-002 Task 9: the laptop's gallery,
+tvos/strict lands on main (FORK-123)"), and `main` was fast-forwarded
+to it and pushed: that commit is the landing for step 3. The 64-bit gate
+and `compare_win32.py` were not rerun on the laptop: the merge brought in
+only `main`'s FORK-125 (the browser's touch controls: a new setting in
+`port/src/` and `src/game/front.c`, and `port/web/`), no strict-tier or
+tvOS file; step 3 rebuilds the tvOS and macOS trees from `main` with it.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -721,7 +735,8 @@ differs).
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
 (new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
 (new, generated), `scripts/port/make_brand_art.py`,
-`scripts/port/brand-art.sha256`, `scripts/port/test_steam_art.py`, `scripts/port/tvos/sdl2-scene.patch` (new),
+`scripts/port/brand-art.sha256`, `scripts/port/test_steam_art.py`,
+`scripts/port/tvos/sdl2-scene.patch` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, and on `tvos/strict`

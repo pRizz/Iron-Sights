@@ -13,8 +13,10 @@ for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
 framebuffer), 5 (the tools run the app in the simulator), 6 (the
 comparison, with a picture fault recorded for TV-004), 7 (the app, its
 icons and a run by hand) and 8 (CI builds the video trees) are done, and
-Task 9's steps 1 and 2 (2026-12-09): **ready for the laptop**, whose list
-is under Task 9. Its step 3 follows the landing.
+Task 9's steps 1 and 2 (2026-12-09); the laptop's list is done and
+`tvos/strict` is landed on `main` (2026-12-09, the commit "TV-002 Task 9:
+the laptop's gallery, tvos/strict lands on main"). Its step 3, a Mac
+session's check on `main`, is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -683,6 +685,12 @@ but the gallery's freshness check.
    moved), run the hooks' checks, and push. CI's landing run then saves
    the tvOS SDL2 cache for the first time.
 5. Tell the Mac session the landing commit, for step 3.
+
+*As done (2026-12-09):* `main` merged into the branch, the gallery
+regenerated with no image changed (only its two input fingerprints) and
+verified, committed on the branch and fast-forwarded onto `main`. The
+landing commit is "TV-002 Task 9: the laptop's gallery, tvos/strict lands
+on main (FORK-123)"; FORK-123 has the run.
 - [ ] **Step 3 (after the landing):** A Mac session rebuilds the tvOS and
   macOS trees from `main` and reruns task check steps 2 to 4 there; the
   status row says Done, with the hand-over line for TV-003.
