@@ -1,12 +1,15 @@
-"""ROM-free tests for tvos_build.py: SDL2 for tvOS with the scene patch (TV-002 Task 1)."""
+"""ROM-free tests for tvos_build.py: SDL2 for tvOS with the scene patch (TV-002 Task 1), and the app
+and its run in the simulator (Task 7)."""
 import hashlib
 import importlib.util
 import io
 from pathlib import Path
+import plistlib
 import subprocess
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("tvos_build", HERE / "tvos_build.py")
@@ -182,6 +185,155 @@ class Record(unittest.TestCase):
         patch_digest = hashlib.sha256(tvos_build.SCENE_PATCH.read_bytes()).hexdigest()
         self.assertEqual(wanted, {"sdl": tvos_build.SDL_VERSION, "sdl_sha256": tvos_build.SDL_SHA256,
                                   "patch_sha256": patch_digest, "sdk": "appletvos", "target": "17.0"})
+
+
+def write_tree(folder, extra=None):
+    """A stand-in video tree in FOLDER: the game, the files beside it and its Info.plist."""
+    tree = Path(folder) / "tree"
+    for name in tvos_build.BUNDLE_FILES:
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
+        (tree / name).write_text(name)
+    (tree / "tvos").mkdir()
+    (tree / "tvos/Info.plist").write_bytes(plistlib.dumps(
+        {"CFBundleIdentifier": "io.github.prizz.iron-sights", "CFBundleExecutable": "IronSights"}))
+    for name, data in (extra or {}).items():
+        (tree / name).write_bytes(data)
+    return tree
+
+
+def fake_steps(calls):
+    """A stand-in for run(): records each step, and as actool writes Assets.car and its partial
+    Info.plist."""
+    def step(*args):
+        args = [str(arg) for arg in args]
+        calls.append(args[0] if args[0] != "xcrun" else args[1])
+        if args[:2] == ["xcrun", "actool"]:
+            compiled = Path(args[args.index("--compile") + 1])
+            (compiled / "Assets.car").write_bytes(b"car")
+            partial = Path(args[args.index("--output-partial-info-plist") + 1])
+            partial.write_bytes(plistlib.dumps({"CFBundleIcons": {"CFBundlePrimaryIcon": "App Icon"},
+                                                "TVTopShelfImage": {"TVTopShelfPrimaryImage": "Top Shelf"}}))
+    return step
+
+
+class App(unittest.TestCase):
+    def make(self, folder, extra=None, bundle_id=None):
+        calls = []
+        with mock.patch.object(tvos_build, "run", fake_steps(calls)):
+            app = tvos_build.app(write_tree(folder, extra), "appletvsimulator", bundle_id, Path(folder) / "app")
+        return app, calls
+
+    def test_the_bundle_holds_the_game_its_files_and_the_compiled_catalog(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            # Act
+            app, _ = self.make(folder)
+            # Assert
+            self.assertEqual(tvos_build.bundle_files(app),
+                             sorted([*tvos_build.BUNDLE_FILES, "Assets.car", "Info.plist"]))
+
+    def test_the_catalog_is_compiled_then_the_bundle_signed(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            # Act
+            _, calls = self.make(folder)
+            # Assert
+            self.assertEqual(calls, ["actool", "codesign"])
+
+    def test_the_info_plist_takes_the_catalog_keys_and_the_bundle_id_asked_for(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            # Act
+            app, _ = self.make(folder, bundle_id="org.example.sights")
+            info = plistlib.loads((app / "Info.plist").read_bytes())
+            # Assert
+            self.assertEqual((info["CFBundleIdentifier"], info["CFBundleExecutable"], "TVTopShelfImage" in info),
+                             ("org.example.sights", "IronSights", True))
+
+    def test_a_rom_sized_file_is_refused(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            extra = {"Data/shaders_base.txt": bytes(tvos_build.ROM_BYTES)}
+            # Act / Assert
+            with self.assertRaisesRegex(ValueError, "ROM"):
+                self.make(folder, extra)
+
+    def test_a_file_with_a_rom_hash_is_refused(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            data = b"not a rom"
+            with mock.patch.object(tvos_build, "rom_hashes", return_value={hashlib.sha1(data).hexdigest()}):
+                # Act / Assert
+                with self.assertRaisesRegex(ValueError, "ROM"):
+                    self.make(folder, {"midas_ini_help.txt": data})
+
+    def test_the_rom_hashes_are_the_three_regions_records(self):
+        # Arrange / Act
+        hashes = tvos_build.rom_hashes()
+        # Assert: the US ROM's, as README.md gives it
+        self.assertEqual(len(hashes), 3)
+        self.assertIn("abe01e4aeb033b6c0836819f549c791b26cfde83", hashes)
+
+    def test_the_device_sdk_is_refused_until_tv_004(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            # Act / Assert
+            with self.assertRaisesRegex(ValueError, "TV-004"):
+                tvos_build.app(write_tree(folder), "appletvos", None, Path(folder) / "app")
+
+
+class Run(unittest.TestCase):
+    def run_app(self, failing=None):
+        calls = []
+
+        def simctl(*arguments, env=None):
+            calls.append(arguments[0])
+            if arguments[0] in (failing, "get_app_container"):
+                raise tvos_build.tvos_sim.SimulatorError(f"{arguments[0]} failed")
+            if arguments[0] == "launch":
+                self.env = env
+
+        booted = mock.MagicMock()
+        booted.return_value.__enter__.return_value = "UDID"
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder) / "IronSights.app"
+            app.mkdir()
+            (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "io.example.app"}))
+            with mock.patch.object(tvos_build, "app_simctl", simctl), \
+                 mock.patch.object(tvos_build.tvos_sim, "Booted", booted), \
+                 mock.patch.object(tvos_build.time, "sleep"):
+                try:
+                    tvos_build.run_app(app, Path("/rom.z64"), 1, None, Path(folder) / "run")
+                except tvos_build.tvos_sim.SimulatorError:
+                    pass
+        return calls
+
+    def test_the_app_is_installed_launched_shot_terminated_its_home_shot_and_uninstalled(self):
+        # Arrange / Act
+        calls = self.run_app()
+        # Assert
+        self.assertEqual(calls, ["install", "launch", "io", "terminate", "io", "uninstall", "get_app_container"])
+
+    def test_a_run_fails_while_the_app_stays_installed(self):
+        # Arrange
+        with mock.patch.object(tvos_build, "app_simctl"), mock.patch.object(tvos_build.time, "sleep"):
+            # Act / Assert: get_app_container keeps answering
+            with self.assertRaisesRegex(tvos_build.tvos_sim.SimulatorError, "still installed"):
+                tvos_build.wait_uninstalled("UDID", "io.example.app", 3)
+
+    def test_the_app_is_uninstalled_after_a_failure(self):
+        # Arrange / Act
+        calls = self.run_app(failing="launch")
+        # Assert
+        self.assertEqual(calls[-1], "uninstall")
+
+    def test_the_game_gets_the_rom_its_root_and_no_crash_reports(self):
+        # Arrange / Act
+        self.run_app()
+        # Assert
+        self.assertEqual((self.env["SIMCTL_CHILD_GE_ROM"], self.env["SIMCTL_CHILD_GE_SENTRY_DSN"]),
+                         ("/rom.z64", tvos_build.SENTRY_OFF))
+        self.assertTrue(self.env["SIMCTL_CHILD_GE_DATA_ROOT"].endswith("run/root"))
 
 
 if __name__ == "__main__":

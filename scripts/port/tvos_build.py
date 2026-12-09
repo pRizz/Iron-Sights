@@ -1,4 +1,4 @@
-"""Build what the tvOS app needs: SDL2 for tvOS with the scene patch.
+"""Build what the tvOS app needs: SDL2 for tvOS with the scene patch, the app, and a run of it.
 
 TV-002 (scripts/port/apple_tv_tv_002.md, Task 1). SDL2 is macos_build.py's pin (2.32.10, the
 same archive and SHA-256; the Apple TV plan's decision 3), built static for arm64 at the
@@ -11,20 +11,41 @@ are mapped to relative ones, so no file names the tree or the builder's home.
 
 The prefix, WORK/<sdk>, holds include/SDL2/, lib/libSDL2.a, lib/libSDL2main.a and
 tvos-sdl.json, which records the inputs; a prefix whose record matches is reused.
+
+Task 7 makes the app from a video tree and runs it in the simulator:
+
+    python3 scripts/port/tvos_build.py app --sdk appletvsimulator [--tree build/tvos/video]
+        [--bundle-id ID] [--output build/tvos/app]
+    python3 scripts/port/tvos_build.py run --rom ROM [--seconds 90] [--app build/tvos/app/IronSights.app]
+
+`app` writes IronSights.app: the game and the files the build writes beside it, the asset
+catalog port/tvos/Assets.xcassets compiled by actool (the layered icon and the Top Shelf image)
+and the tree's Info.plist with actool's keys, signed ad hoc. The bundle identifier is --bundle-id,
+else GE_TVOS_BUNDLE_ID, else the tree's (TV-002 decision 3). It refuses a file of a ROM's size or
+with a ROM's SHA-1 (ge007.*.sha1), and the Apple TV SDK until TV-004 signs for a device. `run`
+boots the simulator if it is shut down, installs the app, launches it with the ROM, a data root
+of build/tvos/run/root and crash reports sent nowhere, keeps its console in
+build/tvos/run/console.log, saves the simulator's screenshot to build/tvos/run/shot.png after
+--seconds, terminates it, saves the Home screen's, with the icon, to build/tvos/run/home.png,
+uninstalls it (after a failure too) and shuts the simulator down if it booted it.
 """
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
+import plistlib
 import re
 import shutil
 import subprocess
 import sys
 import tarfile
+import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from linux_build import download  # noqa: E402  (beside this file)
 from macos_build import AVAILABILITY, SDL_SHA256, SDL_URL, SDL_VERSION, prefix_map, run  # noqa: E402,F401
+import tvos_sim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLCHAIN = ROOT / "cmake/tvos.cmake"
@@ -34,6 +55,24 @@ LIBRARIES = ("libSDL2.a", "libSDL2main.a")
 RECORD = "tvos-sdl.json"
 # The macOS build's copy of the same archive, used when it is already here.
 MAC_ARCHIVE = ROOT / "build/mac/deps/downloads/sdl.tar.gz"
+# The app (Task 7): what the build writes beside the game, as package_linux.py ships it.
+BUNDLE_FILES = ("IronSights", "gamecontrollerdb.txt", "gamecontrollerdefault.txt", "midas_ini_help.txt",
+                "Data/shaders_base.txt")
+ASSETS = ROOT / "port/tvos/Assets.xcassets"
+APP_ICON = "App Icon & Top Shelf Image"
+ROM_BYTES = 12 * 1024 * 1024
+ROM_SHA1_FILES = tuple(ROOT / f"ge007.{region}.sha1" for region in "uej")
+BUNDLE_ID_VARIABLE = "GE_TVOS_BUNDLE_ID"
+RUN = ROOT / "build/tvos/run"
+# A loopback address that refuses, so an automated run sends no crash report.
+SENTRY_OFF = "http://key@127.0.0.1:9/1"
+# The simulator draws an app in software at 3840 x 2160, a title frame in about 0.1 to 0.5 s, so at
+# 90 s the title stage shows the Rareware logo; at 60 s it was between screens (TV-002 Task 7).
+RUN_SECONDS = 90
+# After the game is terminated, the Home screen is back within this (measured: TV-002 Task 7).
+HOME_SECONDS = 5
+UNINSTALL_SECONDS = 30
+UNINSTALL_SETTLE_SECONDS = 30
 TARGET_LINE = re.compile(r"^set\(GE_TVOS_DEPLOYMENT_TARGET ([0-9]+(?:\.[0-9]+)*)\)$", re.MULTILINE)
 
 
@@ -138,14 +177,143 @@ def sdl(work: Path, sdk: str) -> Path:
     return prefix
 
 
+def rom_hashes() -> set:
+    """The SHA-1 of each region's ROM, from the repository's ge007.*.sha1 records."""
+    return {path.read_text(encoding="utf-8").split()[0] for path in ROM_SHA1_FILES}
+
+
+def bundle_files(bundle: Path) -> list:
+    """The bundle's files, as sorted paths relative to it, signature excluded."""
+    return sorted(path.relative_to(bundle).as_posix() for path in bundle.rglob("*")
+                  if path.is_file() and "_CodeSignature" not in path.parts)
+
+
+def refuse_rom(bundle: Path) -> None:
+    """Raise when a file in BUNDLE has a ROM's size or a ROM's SHA-1: an app is never given a ROM."""
+    hashes = rom_hashes()
+    for name in bundle_files(bundle):
+        path = bundle / name
+        if path.stat().st_size == ROM_BYTES or hashlib.sha1(path.read_bytes()).hexdigest() in hashes:
+            raise ValueError(f"{path} has a ROM's size or hash: an app never carries a ROM")
+
+
+def actool_args(compiled: Path, partial: Path, sdk: str, target: str) -> list:
+    """actool's command for the catalog: Assets.car into COMPILED, its Info.plist keys to PARTIAL."""
+    return ["xcrun", "actool", "--compile", compiled, "--platform", sdk, "--minimum-deployment-target",
+            target, "--target-device", "tv", "--app-icon", APP_ICON, "--output-partial-info-plist",
+            partial, "--output-format", "human-readable-text", "--notices", "--warnings", ASSETS]
+
+
+def app(tree: Path, sdk: str, maybe_bundle_id, output: Path) -> Path:
+    """Write OUTPUT/IronSights.app from the video TREE for SDK; return the bundle."""
+    if sdk != "appletvsimulator":
+        raise ValueError(f"{sdk}: an app for the Apple TV itself waits for TV-004's signing")
+    info = plistlib.loads((tree / "tvos/Info.plist").read_bytes())
+    bundle = output / "IronSights.app"
+    shutil.rmtree(bundle, ignore_errors=True)
+    bundle.mkdir(parents=True)
+    for name in BUNDLE_FILES:
+        (bundle / name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(tree / name, bundle / name)
+    partial = output / "actool-info.plist"
+    run(*actool_args(bundle, partial, sdk, deployment_target()))
+    info.update(plistlib.loads(partial.read_bytes()))
+    partial.unlink()
+    info["CFBundleIdentifier"] = maybe_bundle_id or os.environ.get(BUNDLE_ID_VARIABLE) or info["CFBundleIdentifier"]
+    (bundle / "Info.plist").write_bytes(plistlib.dumps(info))
+    refuse_rom(bundle)
+    run("codesign", "--force", "--sign", "-", "--timestamp=none", bundle)
+    for name in bundle_files(bundle):
+        print(f"  {name}")
+    return bundle
+
+
+def app_simctl(*arguments: str, env=None) -> None:
+    """One `xcrun simctl` step of a run, failing on a non-zero status."""
+    done = subprocess.run(["xcrun", "simctl", *arguments], env=env, capture_output=True, text=True,
+                          timeout=tvos_sim.SIMCTL_SECONDS)
+    if done.returncode != 0:
+        raise tvos_sim.SimulatorError(f"simctl {' '.join(arguments)} failed ({done.returncode}): "
+                                      f"{done.stderr.strip()}")
+
+
+def end_app(udid: str, bundle_id: str) -> None:
+    """Terminate and uninstall the app while another error is on its way out: a failure here is
+    printed, so that error stays the one reported."""
+    for step in (("terminate", udid, bundle_id), ("uninstall", udid, bundle_id)):
+        try:
+            app_simctl(*step)
+        except tvos_sim.SimulatorError as error:
+            print(f"tvos_build: {error}", file=sys.stderr)
+
+
+def wait_uninstalled(udid: str, bundle_id: str, deadline: float = UNINSTALL_SECONDS) -> None:
+    """Wait until the simulator has no container for BUNDLE_ID, then UNINSTALL_SETTLE_SECONDS more.
+    Measured in TV-002 Task 7: after the app had run, a shutdown straight after `simctl uninstall`
+    returned, even once the container was gone, brought the app back at the next boot; 30 s later
+    it stayed uninstalled."""
+    for _ in range(int(deadline)):
+        try:
+            app_simctl("get_app_container", udid, bundle_id)
+        except tvos_sim.SimulatorError:
+            time.sleep(UNINSTALL_SETTLE_SECONDS)
+            return
+        time.sleep(1)
+    raise tvos_sim.SimulatorError(f"{bundle_id} was still installed {deadline:g} s after its uninstall")
+
+
+def run_app(bundle: Path, rom: Path, seconds: float, maybe_device, folder: Path = RUN) -> Path:
+    """Install BUNDLE in the simulator, run it SECONDS with ROM and keep its screenshot, then the
+    Home screen's with the app's icon on it; return the first."""
+    bundle_id = plistlib.loads((bundle / "Info.plist").read_bytes())["CFBundleIdentifier"]
+    (folder / "root").mkdir(parents=True, exist_ok=True)
+    console, shot, home = folder / "console.log", folder / "shot.png", folder / "home.png"
+    env = dict(os.environ)
+    env.update({tvos_sim.CHILD_PREFIX + "GE_ROM": str(rom),
+                tvos_sim.CHILD_PREFIX + "GE_DATA_ROOT": str(folder / "root"),
+                tvos_sim.CHILD_PREFIX + "GE_SENTRY_DSN": SENTRY_OFF})
+    with tvos_sim.Booted(maybe_device) as udid:
+        app_simctl("install", udid, str(bundle))
+        try:
+            app_simctl("launch", "--terminate-running-process", f"--stdout={console}", f"--stderr={console}",
+                       udid, bundle_id, env=env)
+            time.sleep(seconds)
+            app_simctl("io", udid, "screenshot", str(shot))
+            app_simctl("terminate", udid, bundle_id)
+            time.sleep(HOME_SECONDS)
+            app_simctl("io", udid, "screenshot", str(home))
+        except BaseException:
+            end_app(udid, bundle_id)
+            raise
+        app_simctl("uninstall", udid, bundle_id)
+        wait_uninstalled(udid, bundle_id)
+    print(f"the console: {console}\nthe screenshot after {seconds:g} s: {shot}\nthe Home screen: {home}")
+    return shot
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     build = sub.add_parser("sdl", help="build SDL2 for a tvOS SDK with the scene patch")
     build.add_argument("--sdk", choices=SDKS, required=True)
     build.add_argument("--work", type=Path, default=ROOT / "build/tvos/deps")
+    make = sub.add_parser("app", help="make IronSights.app from a video tree")
+    make.add_argument("--sdk", choices=SDKS, required=True)
+    make.add_argument("--tree", type=Path, default=ROOT / "build/tvos/video")
+    make.add_argument("--bundle-id")
+    make.add_argument("--output", type=Path, default=ROOT / "build/tvos/app")
+    start = sub.add_parser("run", help="run the app in the tvOS simulator and keep a screenshot")
+    start.add_argument("--rom", type=Path, required=True)
+    start.add_argument("--seconds", type=float, default=RUN_SECONDS)
+    start.add_argument("--app", type=Path, default=ROOT / "build/tvos/app/IronSights.app")
+    start.add_argument("--device", help="a simulator's name or UDID (default: the newest Apple TV 4K)")
     args = parser.parse_args(argv)
-    print(sdl(args.work.resolve(), args.sdk))
+    if args.command == "app":
+        print(app(args.tree.resolve(), args.sdk, args.bundle_id, args.output.resolve()))
+    elif args.command == "run":
+        run_app(args.app.resolve(), args.rom.resolve(strict=True), args.seconds, args.device)
+    else:
+        print(sdl(args.work.resolve(), args.sdk))
     return 0
 
 
