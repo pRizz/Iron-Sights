@@ -164,6 +164,24 @@ class Environment(unittest.TestCase):
         self.assertEqual(result['SIMCTL_CHILD_GE_SEED'], '1')
 
 
+    def test_the_child_sees_no_controller(self):
+        # Arrange: the simulator gives the game a controller, and the game's prompts name its
+        # buttons; a host's tool run has none (TV-002 Task 6)
+        with mock.patch.dict(os.environ, {sim.VARIABLE: UDID}, clear=True):
+            # Act
+            result = sim.environment({'GE_SEED': '1'})
+        # Assert
+        self.assertEqual(result['SIMCTL_CHILD_SDL_JOYSTICK_MFI'], '0')
+
+    def test_a_harness_may_ask_for_a_controller(self):
+        # Arrange
+        with mock.patch.dict(os.environ, {sim.VARIABLE: UDID}, clear=True):
+            # Act
+            result = sim.environment({'SDL_JOYSTICK_MFI': '1'})
+        # Assert
+        self.assertEqual(result['SIMCTL_CHILD_SDL_JOYSTICK_MFI'], '1')
+
+
 class Status(unittest.TestCase):
     def test_simctls_signal_line_turns_128_plus_n_into_minus_n(self):
         # Arrange

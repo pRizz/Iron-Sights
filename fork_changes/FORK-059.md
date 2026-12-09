@@ -31,6 +31,11 @@ version on an opaque full square for iOS. The generator writes:
   macOS tool: ten entries, `ic07` to `ic14` as PNG and `ic04`/`ic05` (16 and
   32 px) in Apple's packed `ARGB` form, run-length coded per plane, because
   `iconutil` reads a PNG in their twins `icp4`/`icp5` as coloured noise.
+- since FORK-124, the README's six download buttons in `.github/readme/`:
+  SVGs drawn by `readme_buttons.py` with the platforms' own logos (from
+  Simple Icons and Bootstrap Icons) and Inter outlines, the one output that
+  is not original art and needs fontTools; `--icons-only` skips them with
+  the other text art.
 
 The file names and paths are unchanged, so the `.rc` file, CMake, `gfx_sdl2.cpp`
 and the packager change only in comments that named the old script. Upstream's

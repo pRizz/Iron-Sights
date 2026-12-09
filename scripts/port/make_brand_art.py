@@ -1,6 +1,6 @@
 """Regenerate every Iron Sights icon and the Steam library artwork.
 
-Usage (from the repo root, with Pillow installed):
+Usage (from the repo root, with Pillow and fontTools installed):
 
     python scripts/port/make_brand_art.py [--icons-only]
 
@@ -20,16 +20,19 @@ gets a new output here, never a separately drawn image. Outputs:
     web/public/icons/icon-{192,512,maskable-512}.png  web app manifest icons
     web/public/social-card.png      1200 x 630 link preview (Open Graph, Twitter)
     scripts/port/linux/steam-art/{cover,banner,hero,logo}.png  Steam library art
+    .github/readme/*.svg            README download buttons, drawn by readme_buttons.py
+                                    (platform logos on GitHub green, Apple TV grey)
 
 It also records each output's SHA-256 in scripts/port/brand-art.sha256, which
 test_steam_art.py checks, so hand-replaced icons fail CI. --icons-only skips the
-Steam art, the social card and their font download.
+Steam art, the social card, the download buttons and their font download.
 
 The artwork is original: an iron-sight picture drawn from polygons and the Iron
 Sights title in Black Ops One (SIL Open Font License 1.1), downloaded from a
 pinned Google Fonts commit. The icons carry no text. Run it again after changing
 the design and commit the outputs; the builds and packaging only copy them, so
-none of them needs Pillow.
+none of them needs Pillow. The README buttons are the exception to "original":
+they carry the platforms' own logos, from the icon packs readme_buttons.py names.
 """
 import hashlib
 import io
@@ -40,6 +43,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from linux_build import download
+import readme_buttons
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "scripts/port/linux/steam-art"
@@ -52,6 +56,7 @@ CHECKSUMS = ROOT / "scripts/port/brand-art.sha256"
 APP_ICONS = ROOT / "web/public/icons"  # web app manifest icons, at fixed published paths
 SOCIAL_CARD = ROOT / "web/public/social-card.png"
 SOCIAL_CARD_SIZE = (1200, 630)
+BUTTONS = ROOT / ".github/readme"  # README download buttons, as SVG (readme_buttons.py)
 FAVICON_SIZES = (16, 32, 48)
 EXE_ICON_SIZES = (16, 24, 32, 48, 64, 128, 256)
 SMALL_ICON_MAX = 48  # at or below this size, use the simplified tab art
@@ -345,7 +350,7 @@ def checksum_outputs():
     return [EXE_ICON, WINDOW_ICON, MASTER_ICON, WEB_ICONS / "favicon.ico", WEB_ICONS / "apple-touch-icon.png",
             *(APP_ICONS / name for name in ("icon-192.png", "icon-512.png", "icon-maskable-512.png")),
             SOCIAL_CARD, *(OUTPUT / name for name in ("cover.png", "banner.png", "hero.png", "logo.png")),
-            MAC_ICON]
+            MAC_ICON, *readme_buttons.outputs(BUTTONS)]
 
 
 def write_checksums():
@@ -449,6 +454,10 @@ def render(font_path):
 
 if __name__ == "__main__":
     if "--icons-only" not in sys.argv[1:]:
-        render(download(FONT_URL, FONT_SHA256, ROOT / "build/steam-art/BlackOpsOne-Regular.ttf"))
+        font_path = download(FONT_URL, FONT_SHA256, ROOT / "build/steam-art/BlackOpsOne-Regular.ttf")
+        render(font_path)
+        inter = download(readme_buttons.INTER_URL, readme_buttons.INTER_SHA256,
+                         ROOT / "build/steam-art/Inter.ttf")
+        readme_buttons.render(BUTTONS, inter, download, ROOT / "build/steam-art/logos")
     render_icons()
     write_checksums()

@@ -169,7 +169,10 @@ Apple TV device was used.
    `port/fast3d/gfx_opengl.cpp` (16 uses) turns off no-perspective
    shading (`:478`, `:2516`) and the mip LOD bias (`:1293`), and adds
    `precision mediump float` to the shaders (`:3143`). The context list
-   is in `port/fast3d/gfx_sdl2.cpp`.
+   is in `port/fast3d/gfx_sdl2.cpp`. *Corrected in TV-002 Task 6
+   (2026-12-08):* the browser's fragment shaders declare `highp`; Apple's
+   ES renderers keep `mediump` at 16 bits, so tvOS's shaders declare
+   `highp` in both stages.
 
 Not measured: a real Apple TV (its GPU, frame time at 4K and 1080p, its
 storage, the remote and controllers); the link of the game for tvOS;

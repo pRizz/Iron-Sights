@@ -13,6 +13,39 @@
 
 Iron Sights is an independent fork of [Project Midas](https://github.com/murkantor/Project-Midas), adding modern aiming, movement, and HUD options to the GE PC port. This fork is maintained separately from upstream.
 
+## Download
+
+<!-- Buttons drawn by scripts/port/make_brand_art.py; test_readme_downloads.py checks each link against the release. -->
+<p align="center">
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-windows-x86.zip"><img src=".github/readme/windows.svg" width="260" alt="Download for Windows"></a>
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-macos-arm64.dmg"><img src=".github/readme/macos.svg" width="260" alt="Download for macOS (Apple Silicon)"></a>
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-linux-x86_64.AppImage"><img src=".github/readme/linux.svg" width="260" alt="Download for Linux (x86_64 AppImage)"></a>
+  <br>
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-steamdeck-i686.zip"><img src=".github/readme/steamdeck.svg" width="260" alt="Download for Steam Deck"></a>
+  <a href="https://prizz.github.io/Iron-Sights/"><img src=".github/readme/browser.svg" width="260" alt="Play in your browser"></a>
+  <img src=".github/readme/appletv.svg" width="260" alt="Apple TV: coming soon" title="Apple TV: coming soon">
+</p>
+
+<p align="center">
+  Other builds:
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-windows-x64.zip">Windows x64</a> ·
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-linux-x86_64.tar.gz">Linux x86_64 tar.gz</a> ·
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-linux-i686.AppImage">Linux i686 AppImage</a> ·
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-linux-i686.tar.gz">Linux i686 tar.gz</a> ·
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-steamdeck-x86_64.zip">Steam Deck 64-bit</a> ·
+  <a href="https://github.com/pRizz/Iron-Sights/releases/latest">All files and checksums</a>
+</p>
+
+Every download needs your own unmodified GoldenEye 007 USA ROM; none is included.
+See [Install and play](#install-and-play) for where to put it on each platform,
+and which builds keep suspend points.
+
+<sub>Windows is a trademark of the Microsoft group of companies. macOS, Apple TV and
+the Apple logo are trademarks of Apple Inc. Steam and Steam Deck are trademarks of
+Valve Corporation. Linux® is the registered trademark of Linus Torvalds. Tux is by
+Larry Ewing, made with The GIMP. Iron Sights is not affiliated with or endorsed by
+any of them. Logos from Simple Icons and Bootstrap Icons.</sub>
+
 [![Watch on YouTube: Iron Sights, aim down sights and more for the GoldenEye 007 PC port](https://img.youtube.com/vi/lq_tJ_B7bDY/maxresdefault.jpg)](https://youtu.be/lq_tJ_B7bDY)
 
 **[▶ Watch on YouTube: Aim Down Sights and More for the GoldenEye 007 PC Port (3 min)](https://youtu.be/lq_tJ_B7bDY)**
@@ -32,9 +65,11 @@ high-tick aiming, collision and controller fixes. See the inherited
 back to the calibrated scene projection for ADS; HUD Scale also scales our
 vector sights. Existing ADS, HUD and browser controls retain their defaults.
 
-## Download and play
+## Install and play
 
-**[DOWNLOAD HERE — latest Windows ZIP](https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-windows-x86.zip)** · [Release details and provenance](https://github.com/pRizz/Iron-Sights/releases/latest) · [Build status](https://github.com/pRizz/Iron-Sights/actions/workflows/windows-release.yml)
+The buttons under [Download](#download) fetch the newest build for each platform. [Release details and provenance](https://github.com/pRizz/Iron-Sights/releases/latest) · [Build status](https://github.com/pRizz/Iron-Sights/actions/workflows/windows-release.yml)
+
+**Windows:**
 
 1. Download **Iron-Sights-windows-x86.zip** and **extract the entire ZIP** into a writable folder, such as Documents. Keep `SDL2.dll` beside the executable. GitHub's “Source code” archives are for building, not playing.
 2. Put your own **unmodified GoldenEye 007 USA ROM** (`.z64`, `.v64`, or `.n64`) in the extracted **Data** folder. Extract zipped ROMs first. No ROM is included or downloaded by the game.
@@ -51,6 +86,10 @@ Windows 10/11, an x86-compatible CPU and an OpenGL 3.3-capable graphics driver a
 **Steam Deck / SteamOS:** [Steam Deck ZIP](https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-steamdeck-i686.zip) packages the same i686 game with a `run.sh` launcher. Extract it to a writable folder, put your ROM in `Data`, then run `sh run.sh` in Desktop Mode. The ZIP includes Gaming Mode setup steps and a `set-steam-art.py` helper that gives the Steam shortcut its icon, cover and library artwork. It still needs the system's 32-bit loader, glibc 2.35+, 32-bit C++ runtime and 32-bit OpenGL drivers; a Steam Deck device test remains pending. A 64-bit [Steam Deck ZIP](https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-steamdeck-x86_64.zip) packages the x86_64 game the same way, without 32-bit libraries and without suspend points; it has not been run on a Steam Deck either.
 
 **macOS (Apple Silicon):** [disk image](https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-macos-arm64.dmg). Open it, drag **Iron Sights** onto **Applications** and open it there. It needs macOS 11 Big Sur or later on a Mac with Apple Silicon (M1 or newer); Intel Macs are not supported. The app and the disk image are signed with a Developer ID and notarized by Apple, so they open with a double click. Put your ROM in `~/Library/Application Support/Iron Sights/Data` (Finder: Go > Go to Folder); the game makes that folder and names it when no ROM is there. It has run on macOS 15 and 27; macOS 11 to 14 are supported but untested. The Mac build does not update itself (download each new build and replace the app; your folder is kept) and has no suspend points; campaign saves work. See the `START-HERE.txt` in the disk image.
+
+**Apple TV:** coming soon, as a build you make on your own Mac and install on
+your own Apple TV; there will be no download or App Store version. It is in
+progress: see [the Apple TV plan](scripts/port/apple_tv_plan.md).
 
 For the embedded build time, commit and clickable source/build/release links, open **Options > Gameplay > Iron Sights > System > About / Build Info**; the watch has the same entry. Windows links are blue and underlined and open in your default browser. Local or modified builds are labeled accordingly. The release page supplies signed provenance, hashes and build-input details; see [verification and maintainer instructions](scripts/port/releases.md).
 

@@ -20,6 +20,9 @@ WEB_ICONS = ROOT / "web/icons"
 SPEC = importlib.util.spec_from_file_location("set_steam_art", SCRIPT)
 steam_art = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(steam_art)
+# The README's download buttons come from make_brand_art.py too. Their link check runs
+# with these tests, so CI needs no step of its own for it (FORK-124).
+from test_readme_downloads import ReadmeDownloads  # noqa: E402,F401
 
 
 def encode_vdf(mapping):
@@ -81,6 +84,8 @@ class BrandIcons(unittest.TestCase):
         "scripts/port/linux/steam-art/cover.png", "scripts/port/linux/steam-art/banner.png",
         "scripts/port/linux/steam-art/hero.png", "scripts/port/linux/steam-art/logo.png",
         "port/mac/IronSights.icns",
+        *(f".github/readme/{name}.svg" for name in ("windows", "macos", "linux", "steamdeck",
+                                                     "browser", "appletv")),
     }
     # The macOS icon's entries (MAC-004): type, pixel size. ic04 and ic05 hold packed ARGB.
     ICNS_ENTRIES = [("ic04", 16), ("ic05", 32), ("ic07", 128), ("ic08", 256), ("ic09", 512),
