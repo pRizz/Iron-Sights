@@ -22,10 +22,14 @@ gets a new output here, never a separately drawn image. Outputs:
     scripts/port/linux/steam-art/{cover,banner,hero,logo}.png  Steam library art
     .github/readme/*.svg            README download buttons, drawn by readme_buttons.py
                                     (platform logos on GitHub green, Apple TV grey)
+    port/tvos/Assets.xcassets/      the Apple TV app's layered Home screen icon and Top
+                                    Shelf images, drawn by tvos_brand_art.py; compiled
+                                    into the app by tvos_build.py app (actool)
 
 It also records each output's SHA-256 in scripts/port/brand-art.sha256, which
 test_steam_art.py checks, so hand-replaced icons fail CI. --icons-only skips the
-Steam art, the social card, the download buttons and their font download.
+Steam art, the social card, the download buttons, the Apple TV Top Shelf images
+and their font download.
 
 The artwork is original: an iron-sight picture drawn from polygons and the Iron
 Sights title in Black Ops One (SIL Open Font License 1.1), downloaded from a
@@ -44,6 +48,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 from linux_build import download
 import readme_buttons
+import tvos_brand_art
 
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "scripts/port/linux/steam-art"
@@ -128,19 +133,26 @@ def vignette(image, strength):
     image.alpha_composite(shade)
 
 
-def sight_picture(image, cx, tip, width):
-    """Three-dot pistol sights: a far front post centred in the rear notch."""
-    w, h = image.size
-    notch, depth, chamfer = 0.16 * width, 0.11 * width, 0.03 * width
-    left, right, bottom = cx - width / 2, cx + width / 2, tip + 0.22 * width
-    post = 0.055 * width
-
+def sight_glow(image, cx, tip, width):
+    """The bloom and ring behind the sights' front post; the Apple TV icon's middle layer."""
     glow(image, (cx, tip - 0.02 * width), 0.75 * width, GLOW, 0.55)
     glow(image, (cx, tip - 0.02 * width), 0.16 * width, GOLD_TOP, 0.65)
     ring = Image.new("RGBA", image.size, (0, 0, 0, 0))
     r = 0.2 * width
     ImageDraw.Draw(ring).ellipse((cx - r, tip - r, cx + r, tip + r), outline=GOLD_TOP + (90,), width=max(1, round(0.008 * width)))
     image.alpha_composite(ring.filter(ImageFilter.GaussianBlur(0.006 * width)))
+
+
+def sight_picture(image, cx, tip, width, with_glow=True):
+    """Three-dot pistol sights: a far front post centred in the rear notch, with the glow behind it
+    unless WITH_GLOW is false (the Apple TV icon draws that on a layer of its own)."""
+    w, h = image.size
+    notch, depth, chamfer = 0.16 * width, 0.11 * width, 0.03 * width
+    left, right, bottom = cx - width / 2, cx + width / 2, tip + 0.22 * width
+    post = 0.055 * width
+
+    if with_glow:
+        sight_glow(image, cx, tip, width)
 
     mask = Image.new("L", image.size)
     ImageDraw.Draw(mask).rectangle((cx - post / 2, tip, cx + post / 2, bottom), fill=255)
@@ -343,6 +355,7 @@ def render_icons():
     # Android crops maskable icons to its own shape, keeping the centre 80%.
     icon_art(512, "square").convert("RGB").save(APP_ICONS / "icon-maskable-512.png", optimize=True)
     print(APP_ICONS / "icon-maskable-512.png")
+    tvos_brand_art.render_icons(sys.modules[__name__])
 
 
 def checksum_outputs():
@@ -350,7 +363,7 @@ def checksum_outputs():
     return [EXE_ICON, WINDOW_ICON, MASTER_ICON, WEB_ICONS / "favicon.ico", WEB_ICONS / "apple-touch-icon.png",
             *(APP_ICONS / name for name in ("icon-192.png", "icon-512.png", "icon-maskable-512.png")),
             SOCIAL_CARD, *(OUTPUT / name for name in ("cover.png", "banner.png", "hero.png", "logo.png")),
-            MAC_ICON, *readme_buttons.outputs(BUTTONS)]
+            MAC_ICON, *readme_buttons.outputs(BUTTONS), *tvos_brand_art.outputs()]
 
 
 def write_checksums():
@@ -450,6 +463,8 @@ def render(font_path):
     title(image, font_path, ("IRON", "SIGHTS"), (70 * s, 150 * s, 440 * s))
     subtitle(image, font_path, ("PLAY GOLDENEYE", "IN YOUR BROWSER"), (74 * s, 390 * s, 432 * s))
     finish(image, size, SOCIAL_CARD)
+
+    tvos_brand_art.render_top_shelf(sys.modules[__name__], font_path)
 
 
 if __name__ == "__main__":

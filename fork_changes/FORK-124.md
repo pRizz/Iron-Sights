@@ -1,8 +1,9 @@
 # FORK-124 — README download buttons
 
 **Status:** README buttons on `main` since 2026-12-08 (`e7a8f78d`), seen on
-GitHub's rendered README page. Release-note buttons added the same day; not
-yet seen on a published release.
+GitHub's rendered README page. Release-note buttons on `main` the same day
+(`ea150597`); first shown on release build-630.1, where all six images loaded
+and each download link answered with GitHub's redirect to its file.
 
 **Inherited behaviour:** Upstream's README has no download section. Before
 this entry, the fork's README put one bold Windows link under "Download and
@@ -51,8 +52,22 @@ The logos are copied path for path from pinned, checksummed files:
 | Steam Deck | Simple Icons 16.40.0 `steamdeck.svg` | CC0 1.0 |
 | Apple TV | Simple Icons 16.40.0 `appletv.svg` | CC0 1.0 |
 | Browser | Bootstrap Icons 1.13.2 `play-circle-fill.svg` | MIT |
+| Download cue | Bootstrap Icons 1.13.2 `download.svg` | MIT |
+| Opens-a-page cue | Bootstrap Icons 1.13.2 `box-arrow-up-right.svg` | MIT |
 
-Each SVG names its logo's source, licence and copyright in a comment. Simple
+A 20 px cue on the right, inset 19 px like the logo on the left and
+centred, says what a button does: a download tray on Windows, macOS, Linux
+and Steam Deck, an arrow out of a box on Browser, which opens a page and
+downloads nothing, and none on Apple TV, which does nothing yet. Its thin
+strokes keep it secondary to the logo and name. `readme_buttons.py` measures
+each text line, with kerning, and refuses to draw a button whose text comes
+within 8 px of the cue; the widest line, "Steam Deck", ends 27 px short of
+it. The owner asked for the cue on 2026-12-08 and chose the tray from a
+preview beside arrows in thin circles. Without a cue the code writes the
+earlier buttons byte for byte.
+
+Each SVG names its logo's source, licence and copyright, and its cue's
+pack, in a comment. Simple
 Icons removed Microsoft's logos in November 2024 (its PR #10019, citing
 Microsoft's trademark terms), so Windows comes from Bootstrap Icons. The
 packs' licences cover only their drawings: the logos remain their owners'
@@ -133,3 +148,17 @@ the credit line in UTF-8. Changing `windows-release.yml`, a deferred render
 input, made the hand gallery stale, so it was regenerated again with this
 worktree's own build: 108 cases and 38 icons verified, 0 changed image
 cells.
+
+**Validation, cue (2026-12-08, Windows, Pillow 12.0.0, fontTools 4.68.0):**
+`make_brand_art.py` redrew the five buttons with a cue; Apple TV's button and
+every other output it owns came out byte for byte. It also rewrote the four
+tvOS Top Shelf PNGs from FORK-123's commit `04cad2b4` with different bytes,
+which were not taken: those images and their checksums stay as committed,
+since their text drawing differs between that commit's machine and this
+one. The preview was viewed in the browser pane over white and GitHub's dark
+background. `test_readme_downloads.py` passes its 12 tests, the new one
+checking that each button shows the right cue; `test_steam_art.py` fails
+only `test_two_installs_keep_two_entries_and_two_artwork_sets`, as before.
+The commit hook found the gallery stale from deferred inputs of `04cad2b4`
+(none of this change's files is an input), so it was regenerated with this
+worktree's own build: 108 cases and 38 icons verified, 0 changed image cells.

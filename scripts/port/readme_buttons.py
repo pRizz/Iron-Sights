@@ -6,7 +6,11 @@ outlines here, because an SVG shown through an <img> tag cannot load a font.
 The logos are copied path for path from pinned releases of two icon packs:
 
     Simple Icons 16.40.0 (CC0 1.0)      Apple, Tux, Steam Deck, Apple TV
-    Bootstrap Icons 1.13.2 (MIT)        Windows, the play button
+    Bootstrap Icons 1.13.2 (MIT)        Windows, the play button, the cues
+
+A smaller cue on the right says what a button does: a download tray on the
+buttons that fetch a file, an arrow out of a box on the browser button, which
+opens a page, and none on a button that does nothing yet.
 
 The packs' licences cover their drawings only. The logos are trademarks of
 their owners; README.md credits each one under the buttons.
@@ -39,7 +43,16 @@ LOGOS = {
     "play": (BOOTSTRAP_ICONS + "play-circle-fill.svg",
              "428b2b1d3b1736a8048d76d1d1b2a8a6e7cbee25e6acf1e7bd17079fe32cc3e8",
              "Bootstrap Icons 1.13.2 (MIT, Copyright (c) 2019-2024 The Bootstrap Authors)"),
+    "download": (BOOTSTRAP_ICONS + "download.svg",
+                 "ef82782835351c43f0e41025888b00459268a767113d33524d4f8fbfe8008c16",
+                 "Bootstrap Icons 1.13.2 (MIT, Copyright (c) 2019-2024 The Bootstrap Authors)"),
+    "external": (BOOTSTRAP_ICONS + "box-arrow-up-right.svg",
+                 "b443fbe171d2b0481e080784d8fe3dc86beec6f64b0ee4289c814dfd0ada679c",
+                 "Bootstrap Icons 1.13.2 (MIT, Copyright (c) 2019-2024 The Bootstrap Authors)"),
 }
+# The cue drawn on the right of each button, by file stem; a stem not listed has none.
+CUES = {"windows": "download", "macos": "download", "linux": "download", "steamdeck": "download",
+        "browser": "external"}
 # File stem, platform, detail line, logo, available. README.md links each available button.
 BUTTONS = (
     ("windows", "Windows", "Windows 10/11 · ZIP", "windows", True),
@@ -54,6 +67,8 @@ GREEN = "#1f883d"  # GitHub's primary button green; white text on it reaches 4.5
 GREY = "#6e7781"   # the unavailable button; white text on it reaches 4.6:1
 INK = "#ffffff"
 LOGO_BOX = (19, 19, 32)  # left, top, side
+CUE_BOX = (WIDTH - 19 - 20, 25, 20)  # the logo's inset from the right edge, centred, smaller
+CUE_GAP = 8              # the least room between a text line's end and the cue
 TEXT_LEFT = 66
 NAME = (600, 22, 33)     # Inter weight, size in px, baseline
 DETAIL = (400, 12, 51)
@@ -105,6 +120,13 @@ class Face:
                 return value.XAdvance
         return 0
 
+    def advance(self, text, size):
+        """How far the text runs, kerning included, in px."""
+        names = [self.cmap[ord(character)] for character in text]
+        units = sum(self.glyphs[name].width for name in names)
+        units += sum(self.kern(a, b) for a, b in zip(names, names[1:]))
+        return units * size / self.upem
+
     def outline(self, text, size, left, baseline):
         """The text's outlines as one SVG path, its left edge at left on baseline."""
         scale = size / self.upem
@@ -119,31 +141,58 @@ class Face:
         return pen.getCommands()
 
 
-def logo_path(svg_text):
-    """The single path and the viewBox side of an icon pack's SVG."""
-    paths = re.findall(r'<path[^>]* d="([^"]+)"', svg_text)
-    if len(paths) != 1:
-        raise ValueError("expected one path in a logo, found %d" % len(paths))
+def icon_paths(svg_text):
+    """An icon pack SVG's paths, each (d, evenodd), and its viewBox side."""
+    tags = re.findall(r"<path[^>]*>", svg_text)
+    if not tags:
+        raise ValueError("expected a path in an icon")
+    paths = [(re.search(r' d="([^"]+)"', tag).group(1), 'fill-rule="evenodd"' in tag) for tag in tags]
     box = [float(value) for value in re.search(r'viewBox="([^"]+)"', svg_text).group(1).split()]
     if box[0] or box[1] or box[2] != box[3]:
         raise ValueError("expected a square viewBox from the origin")
-    return paths[0], box[2]
+    return paths, box[2]
 
 
-def button_svg(name, detail, logo, credit, available, faces):
+def logo_path(svg_text):
+    """The single path and the viewBox side of a logo."""
+    paths, side = icon_paths(svg_text)
+    if len(paths) != 1 or paths[0][1]:
+        raise ValueError("expected one plain path in a logo, found %d" % len(paths))
+    return paths[0][0], side
+
+
+def placed(icon, place):
+    """An icon's paths scaled into a square at (left, top)."""
+    paths, side = icon
+    left, top, box = place
+    transform = f'transform="translate({left} {top}) scale({number(box / side)})"'
+    rules = {True: ' fill-rule="evenodd"', False: ""}
+    return [f'<path fill="{INK}"{rules[evenodd]} {transform} d="{d}"/>' for d, evenodd in paths]
+
+
+def button_svg(name, detail, logo, credit, available, faces, cue=None):
+    """One button; cue is an icon_paths() result for the right-hand cue, or None."""
     path, side = logo
-    left, top, box = LOGO_BOX
     label = f"{name}: {detail}"
+    cue_lines = []
+    if cue is not None:
+        room = CUE_BOX[0] - CUE_GAP - TEXT_LEFT
+        for face, text, size in ((faces[0], name, NAME[1]), (faces[1], detail, DETAIL[1])):
+            if face.advance(text, size) > room:
+                raise ValueError(f"{text!r} runs into the cue: it needs at most {room} px")
+        cue_lines = placed(cue, CUE_BOX)
     return "\n".join((
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" '
         f'viewBox="0 0 {WIDTH} {HEIGHT}" role="img" aria-label="{label}">',
         f"<title>{label}</title>",
         "<!-- Drawn by scripts/port/make_brand_art.py. Text: Inter (SIL OFL 1.1) as outlines. "
-        f"Logo: {credit}. The logo is a trademark of its owner. -->",
+        f"Logo: {credit}. The logo is a trademark of its owner."
+        + (" Cue: Bootstrap Icons 1.13.2 (MIT)." if cue is not None else "") + " -->",
         f'<rect width="{WIDTH}" height="{HEIGHT}" rx="{RADIUS}" fill="{GREEN if available else GREY}"/>',
-        f'<path fill="{INK}" transform="translate({left} {top}) scale({number(box / side)})" d="{path}"/>',
+        *placed(([(path, False)], side), LOGO_BOX),
         f'<path fill="{INK}" d="{faces[0].outline(name, NAME[1], TEXT_LEFT, NAME[2])}"/>',
         f'<path fill="{INK}" d="{faces[1].outline(detail, DETAIL[1], TEXT_LEFT, DETAIL[2])}"/>',
+        *cue_lines,
         "</svg>",
         ""))
 
@@ -152,11 +201,15 @@ def render(output, font_path, download, cache):
     """Write every button into output; download(url, sha256, target) fetches the pinned files."""
     output.mkdir(parents=True, exist_ok=True)
     faces = (Face(font_path, NAME[0]), Face(font_path, DETAIL[0]))
+    def fetch(key):
+        url, digest, _ = LOGOS[key]
+        return download(url, digest, cache / f"{key}.svg").read_text(encoding="utf-8")
+
     for stem, name, detail, logo, available in BUTTONS:
-        url, digest, credit = LOGOS[logo]
-        source = download(url, digest, cache / f"{logo}.svg").read_text(encoding="utf-8")
+        cue = icon_paths(fetch(CUES[stem])) if stem in CUES else None
         target = output / f"{stem}.svg"
-        target.write_bytes(button_svg(name, detail, logo_path(source), credit, available, faces).encode("utf-8"))
+        svg = button_svg(name, detail, logo_path(fetch(logo)), LOGOS[logo][2], available, faces, cue)
+        target.write_bytes(svg.encode("utf-8"))
         print(target)
 
 

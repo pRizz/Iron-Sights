@@ -10,9 +10,10 @@ accepted by the owner on 2026-12-08, all three
 [decisions](#decisions-for-the-owner) as recommended. Tasks 1 (SDL2
 for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
 (the game starts as a tvOS app), 4 (ES 3.0, and the screen is SDL's
-framebuffer), 5 (the tools run the app in the simulator) and 6 (the
-comparison, with a picture fault recorded for TV-004) are done; Task 7
-is next.
+framebuffer), 5 (the tools run the app in the simulator), 6 (the
+comparison, with a picture fault recorded for TV-004) and 7 (the app,
+its icons and a run by hand) and 8 (CI builds the video trees) are
+done; Task 9 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -598,18 +599,25 @@ is small, so a slower Mac may need more frames.
   (default 60), terminates, uninstalls and shuts the simulator down if it
   booted it.
 
-- [ ] **Step 1:** `test_tvos_build.py`'s cases, failing first: `app`
+- [x] **Step 1:** `test_tvos_build.py`'s cases, failing first: `app`
   refuses a ROM-sized file or the ROM's hash in the bundle, refuses the
   device SDK until TV-004, and lists the bundle's files; `run` (with
   `FakeSimulator` and a fake `simctl`) installs, launches, terminates and
   uninstalls in that order, uninstalling after a failure too.
-- [ ] **Step 2:** `make_brand_art.py`'s tvOS outputs; `test_steam_art.py`
+- [x] **Step 2:** `make_brand_art.py`'s tvOS outputs; `test_steam_art.py`
   passes with the new sums.
-- [ ] **Step 3:** `tvos_build.py app` then `run`: the simulator's own
+  *As done (2026-12-08):* drawn by `tvos_brand_art.py` (the generator
+  calls it), with 2x copies of the Home icon and the Top Shelf images;
+  Pillow 12.0.0 and the title font downloaded with the owner's leave.
+- [x] **Step 3:** `tvos_build.py app` then `run`: the simulator's own
   screenshot shows the title screen (not the blur), the icon is on the
   simulator's Home screen while installed, and afterwards
   `xcrun simctl listapps` has no Iron Sights. The task check; FORK-123;
   commit; push.
+  *As done (2026-12-08):* at 90 s (the default; at 60 s the title stage
+  was between screens) the title stage's Rareware logo, drawn at 3840 x
+  2160; the icon beside Settings; no `iron-sights` after a fresh boot,
+  once `run` waited 30 s after the uninstall, as FORK-123 records.
 
 ### Task 8: CI keeps the tvOS video trees linking
 
@@ -620,10 +628,15 @@ is small, so a slower Mac may need more frames.
   timeout raised to the measured time plus half), `fork_changes/FORK-123.md`
   on `main`
 
-- [ ] **Step 1:** The step, on the branch (the video trees need it).
-- [ ] **Step 2:** The branch's CI run, watched by its ID with a deadline:
+- [x] **Step 1:** The step, on the branch (the video trees need it).
+- [x] **Step 2:** The branch's CI run, watched by its ID with a deadline:
   the step passes. If it cannot run on a branch push, it is checked on
   the laptop's landing run instead, and FORK-123 says so.
+  *As done (2026-12-09):* a branch push does not start the workflow
+  (`push: branches: [main]`), so it was dispatched on the branch: run
+  48238648617, the step in 3 min 12 s without a cache. The timeout is 20
+  minutes, not the measured time plus half: the other build steps' 20,
+  since a cold runner varies more than this step does.
 
 ### Task 9: The hand-over to the laptop
 

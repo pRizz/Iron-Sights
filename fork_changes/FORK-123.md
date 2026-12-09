@@ -20,7 +20,10 @@ in the simulator) is done, and 6 (the comparison): its simulation,
 picture digests and sound match aarch64 Linux's, its hands match the
 gallery and its sanitizer build runs clean, but in the simulator large
 polygons near the camera draw wrong, recorded unexplained for TV-004 by
-the owner's choice (2026-12-08). Task 7 (the app bundle) is next.
+the owner's choice (2026-12-08). Task 7 (the app, its icons and a run by
+hand) is done: `tvos_build.py app` and `run` make the app and run it in the
+simulator. Task 8 (CI builds the tvOS video trees, on the strict
+branch) is done; Task 9 (the hand-over to the laptop) is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -632,6 +635,57 @@ samples, in 1,097 s; the twelve captures (Blue and Snow wardrobes; PP7,
 AK47 and Klobb; regular and aiming down sights) match
 `review/hand-gallery` by eye. Nothing was written there.
 
+TV-002 Task 7 (2026-12-08): the app. `scripts/port/tvos_build.py app
+--sdk appletvsimulator [--tree build/tvos/video]` writes
+`build/tvos/app/IronSights.app`: the game and the four files the build
+writes beside it (package_linux.py's list), `Assets.car` compiled by
+`xcrun actool` from `port/tvos/Assets.xcassets` (the layered icon and Top
+Shelf images that `make_brand_art.py` now draws, FORK-059), and the tree's
+Info.plist with actool's `CFBundleIcons` and `TVTopShelfImage` keys, signed
+ad hoc. The bundle identifier is `--bundle-id`, else `GE_TVOS_BUNDLE_ID`,
+else the tree's `io.github.prizz.iron-sights` (decision 3). It refuses a
+file of a ROM's 12 MiB or with a ROM's SHA-1 (`ge007.{u,e,j}.sha1`), and
+the `appletvos` SDK until TV-004 signs for a device. `tvos_build.py run
+--rom ROM [--seconds 90]` boots the simulator if it is shut down, installs
+the app, launches it (`simctl launch --stdout --stderr` into
+`build/tvos/run/console.log`) with `GE_ROM`, a data root of
+`build/tvos/run/root` and the loopback `GE_SENTRY_DSN`, saves the
+simulator's screenshot to `shot.png`, terminates the app, saves the Home
+screen's to `home.png`, uninstalls it (terminating and uninstalling after
+a failure too) and shuts the simulator down if it booted it. Two
+measurements set its waits:
+- An app draws at the simulator's 3840 x 2160 (`SDL_VIDEO_HIGHDPI_DISABLED`
+  did not lower a launched app's drawable, unlike a spawned executable's),
+  a title frame in 0.1 to 0.5 s; at 60 s the title stage was between
+  screens or on the Nintendo logo, at 90 s on the Rareware logo, so 90 s
+  is the default.
+- After the app had run, shutting the simulator down straight after
+  `simctl uninstall` returned brought the app back at the next boot, even
+  once `simctl get_app_container` no longer found it; 30 s later it stayed
+  gone. `run` waits for the container to go (30 s at most), then 30 s.
+The check: the run's screenshot at 90 s showed the Rareware logo drawn (no
+launch blur), the Home screen showed the icon beside Settings, and after
+the run a fresh boot's `simctl listapps` had no `iron-sights`.
+`test_tvos_build.py` (25 tests: the bundle's files, the order actool then
+codesign, the Info.plist keys and bundle identifier, the ROM refusals, the
+device SDK refused, the run's order, the uninstall after a failure, the
+wait, the child's variables) and `test_steam_art.py` (41) pass.
+
+TV-002 Task 8 (2026-12-09): on `tvos/strict` (d8d80a6), the macOS job's
+step "Build the video game for the tvOS simulator and the Apple TV"
+builds SDL2 for both SDKs with `tvos_build.py sdl` from the pinned
+archive the release step has restored, then `build/tvos/video` and
+`build/tvos/video-device` with their link checks. The two SDL2 prefixes
+are cached under `tvos-sdl-` and the hash of `macos_build.py`,
+`tvos_build.py`, the scene patch and `cmake/tvos.cmake`, saved only on a
+push to `main`. Its timeout is 20 minutes. From scratch on the Mac the
+step's work took 47 s (SDL2 17 s and 16 s, each tree 7 s). The check:
+run 48238648617, dispatched on the branch, ran the step in 3 min 12 s
+with no cache, and the macOS job passed. That run's `tests (harnesses)`
+job failed only at the hand gallery's check ("stale for strict rendering
+inputs"), as AGENTS.md expects on the strict branch until the laptop
+regenerates it; every tvOS test in it passed.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -640,7 +694,9 @@ AK47 and Klobb; regular and aiming down sights) match
 `scripts/port/test_run_copies.py`, `scripts/port/lp64_equiv_pictures.py`,
 `scripts/port/test_lp64_equiv_pictures.py`,
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
-(new), `scripts/port/tvos/sdl2-scene.patch` (new),
+(new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
+(new, generated), `scripts/port/make_brand_art.py`,
+`scripts/port/brand-art.sha256`, `scripts/port/test_steam_art.py`, `scripts/port/tvos/sdl2-scene.patch` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, and on `tvos/strict`

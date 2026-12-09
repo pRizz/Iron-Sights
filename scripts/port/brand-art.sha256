@@ -12,9 +12,40 @@ fb5af7c222910235e4861f64dbb6ae8bc2abe63b230f4cb2faddb5ca5683a595  scripts/port/l
 ad0f485f3c9878a4a6e2072ad0645e820b6a4d82f3f51b468cc6829260f1adc7  scripts/port/linux/steam-art/hero.png
 cfd62893f26e1191a0d4281a188033ffbbebed143f41abe8c46109f66eb67280  scripts/port/linux/steam-art/logo.png
 9c4b3d0dc63111fd9853252a36e88c08c2dd76d23db5626d15c43e70b8712637  port/mac/IronSights.icns
-5d4a7d32e21a9765221de01b5040470d5c07acc49c54030ba0f36ef07bcc11ae  .github/readme/windows.svg
-c147c4e0e3debe2febee44090a2dbc69e44d1b474b2f005b6b8fd2863d1d4d6f  .github/readme/macos.svg
-de8947a265e278cc7359bc37b2a04b48c50900510b903a76d3934889ee9c07be  .github/readme/linux.svg
-3873d359eeba345dc33cd0ee9da0dae06e2b825bc53f4da34cc4945d2110899e  .github/readme/steamdeck.svg
-6204a72c1fb12ca65d1e4c1088555d41eccc31370db45989107ca488e5b36063  .github/readme/browser.svg
+4010f7616bb80bea3587628a693a03707d84db006e1b57f5c5dea68605cc89f7  .github/readme/windows.svg
+3b6b4074289bb5ec4055ea4cfd81f8a9dd8b1d496cff0b2456db747b21fe4747  .github/readme/macos.svg
+30d23007878db30818b754c21463553e969af55c823817757cf2e5aa1017e5d0  .github/readme/linux.svg
+dec3ed0d3e0d30d499b47610cddc886ed2aa100af8d62f40213b13e6224dfb83  .github/readme/steamdeck.svg
+9fcb3925301c818d024095d7d06c4a1ec7858b7d6868af23647be973fb93293f  .github/readme/browser.svg
 d583902cb5d4ce15c59b55c7a2dbf62b4dc4f16a4086df7b74ecce561b98135f  .github/readme/appletv.svg
+f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f  port/tvos/Assets.xcassets/Contents.json
+2445f5c199149ee9c32a47758248086a7d2acdfc0edd31c792884ecc10947e9e  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/Contents.json
+69a8c87c1588bcc20d0fa6a35e23e153dc9fbba0c32aa44d64835c82917c5eba  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Contents.json
+f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Front.imagestacklayer/Contents.json
+b9fd7d6a3f0221616428410c1668db9deeb1cc1643f6c6afd511d1761c9a172b  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Front.imagestacklayer/Content.imageset/Contents.json
+b6076fccf177bf4dd336919aef631825eb12e09d53346d499a762e2b0d9a97fe  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Front.imagestacklayer/Content.imageset/front@1x.png
+35c9b5268420183024a3b1587e5dda729dc36f7ee258e929ff258b0d0ca79fd6  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Front.imagestacklayer/Content.imageset/front@2x.png
+f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Middle.imagestacklayer/Contents.json
+af549fa754f75647c2e01e2f775dde26a46aefa42c19b7b501c91492dc969c32  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Middle.imagestacklayer/Content.imageset/Contents.json
+71bb21ea47d2df9a85ad1a4fcdaba37468c73c8d278dd4727ee21b64afe54643  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Middle.imagestacklayer/Content.imageset/middle@1x.png
+fd90a32b34845bf1254572c48f68db98ff13590efc61e1df03b94fbc8a851031  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Middle.imagestacklayer/Content.imageset/middle@2x.png
+f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Back.imagestacklayer/Contents.json
+d5c57b146ac669dbc4aa85e9a10000d4b2ea1f226f6a4c0706734c0833b724e1  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Back.imagestacklayer/Content.imageset/Contents.json
+a2a0483ed7821b7961838e9184874913c000a2fa849de74984ac7b88dd4cd3ec  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Back.imagestacklayer/Content.imageset/back@1x.png
+77c62d46c86f33623a7455a64b413b96f98b19fb14a727ae6d00354501387e8e  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon.imagestack/Back.imagestacklayer/Content.imageset/back@2x.png
+69a8c87c1588bcc20d0fa6a35e23e153dc9fbba0c32aa44d64835c82917c5eba  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Contents.json
+f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Front.imagestacklayer/Contents.json
+992817d5f2c06d74c3a5ddd30c462534f82f6cc35696c6f4d9800f7cc139bd8c  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Front.imagestacklayer/Content.imageset/Contents.json
+8beeadb06a8e4a6ddeadb9dcedc346e18e2361c6f731bdc20a0eb9e1a8ecae66  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Front.imagestacklayer/Content.imageset/front@1x.png
+f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Middle.imagestacklayer/Contents.json
+7eb4b1d9246fccc7468a9bcca73d4006ffaff7b355526602f51bb7bb4b188797  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Middle.imagestacklayer/Content.imageset/Contents.json
+f6d3df1fefa0d862cebe2a4c8bd9b86ae2302e96d61d6344849353ae6dd40b8d  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Middle.imagestacklayer/Content.imageset/middle@1x.png
+f5fb0e1f3a8142892ed092efb5955c1c2cc537003a89ad7bbdb9dade7fe8985f  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Back.imagestacklayer/Contents.json
+228fc15c6e336553a8737130631bafa246128abf86187f73eaee87424890656a  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Back.imagestacklayer/Content.imageset/Contents.json
+0649e05617ee156422b6200e34732aa9467634d54101604f2075106b45b80212  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/App Icon - App Store.imagestack/Back.imagestacklayer/Content.imageset/back@1x.png
+03c9fab327ab5aae6ab125b2346c68b9c20a77f2cb699d469713c07401a160d8  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/Top Shelf Image.imageset/Contents.json
+4a95258c632fb1549f0c477997d4b0f239681968955585765057c863f5d611b5  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/Top Shelf Image.imageset/top-shelf@1x.png
+ec87906f520f770dcf8248a14a80cdd34c35ffcfc093ab6aeb17202597fe6200  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/Top Shelf Image.imageset/top-shelf@2x.png
+03c9fab327ab5aae6ab125b2346c68b9c20a77f2cb699d469713c07401a160d8  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/Top Shelf Image Wide.imageset/Contents.json
+b307278a34d64af49af2f055bfc22c75605d094910f2d306c32211cebfa53653  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/Top Shelf Image Wide.imageset/top-shelf@1x.png
+54de0fcc80a50cae624e9d700eb43238ff95aa830f092e4a4a7df657265149f8  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/Top Shelf Image Wide.imageset/top-shelf@2x.png
