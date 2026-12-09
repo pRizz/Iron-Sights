@@ -33,8 +33,8 @@ simulation, picture digests and sound there; the picture fault near the
 camera is left to TV-004. TV-003 (player data, input and what tvOS lacks)
 is next: its detailed plan,
 [apple_tv_tv_003.md](../scripts/port/apple_tv_tv_003.md), drafted on
-2026-12-09 at `main` a33c07e, waits for the owner's review and four
-decisions.
+2026-12-09 at `main` a33c07e, was accepted by the owner the same day
+with its four decisions as recommended; its Task 1 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building

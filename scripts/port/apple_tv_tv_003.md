@@ -6,8 +6,8 @@
 > checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** Drafted on 2026-12-09 from measurements and a reading of the
-code on `main` at a33c07e; waiting for the owner's review and the four
-[decisions](#decisions-for-the-owner).
+code on `main` at a33c07e; accepted by the owner on 2026-12-09, all four
+[decisions](#decisions-for-the-owner) as recommended. Task 1 is next.
 
 **Goal:** On tvOS the game finds the builder's ROM in its own app, keeps
 campaign saves and settings where a cache purge cannot reach them, works on
@@ -559,6 +559,8 @@ console names the ROM inside the app and its root inside the app's
 - Change any other build's behaviour, files or menus.
 
 ## Decisions for the owner
+
+Accepted by the owner on 2026-12-09: all four as recommended.
 
 1. **What the remote does in play.** It has a touch surface, a click,
    Menu and Play/Pause. *Recommended:* the N64's one-stick way: the touch
