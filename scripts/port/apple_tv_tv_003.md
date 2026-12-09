@@ -492,14 +492,24 @@ console names the ROM inside the app and its root inside the app's
   `SDL_APP_WILLENTERFOREGROUND`, then resumes the sound. In play,
   `SDL_APP_WILLENTERBACKGROUND` opens the watch as Start does.
 
-- [ ] **Step 1:** The files above.
-- [ ] **Step 2:** In the simulator, with the simulator's remote: Menu on
+- [x] **Step 1:** The files above.
+- [x] **Step 2:** In the simulator, with the simulator's remote: Menu on
   the Files screen shows the Home screen and the app is still running;
   Menu on any other screen goes back in the game; in a mission, the Home
   button and a return show the watch open, and the console has `ge:
   tvos: background` and no frame drawn between it and `ge: tvos:
   foreground`.
-- [ ] **Step 3:** The task check; FORK-123; commit; push.
+- [x] **Step 3:** The task check; FORK-123; commit; push.
+  *As done (2026-12-09):* the rules live in a plain-C
+  `port_tvos_life.c` with a 9-case test. The wait runs in the scheduler's
+  event pump, since UIKit ends an app that blocks its background
+  notification; leaving presses player 1's Start through the pad when
+  play is live (the watch code stays out of the strict-tier
+  `bondview2.c`), and `audio_pc.c` pauses the sound. SDL's view keeps every press from UIKit, so `sdl2-scene.patch`
+  gains a hunk passing the remote's Menu to UIKit while the hint is on.
+  Not seen: Menu reaching the Home screen. The simulator tool's Menu is a
+  keyboard Escape, which UIKit does not leave on; the simulator's own
+  remote (Device Hub) or the Apple TV at TV-004 must show it.
 
 ### Task 7: Rows and boxes tvOS cannot honour
 

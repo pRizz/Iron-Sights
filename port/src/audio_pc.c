@@ -839,6 +839,17 @@ static void portAudioClose(void)
     SDL_AudioQuit(); /* a fallback driver is not reference counted */
 }
 
+#ifdef GE_TVOS
+/* TV-003 Task 6 (port_tvos.m): silent while the app is in the background,
+ * where the game fills no sound */
+void portAudioSetPaused(s32 paused)
+{
+    if (s_AudioDev != 0) {
+        SDL_PauseAudioDevice(s_AudioDev, paused != 0);
+    }
+}
+#endif
+
 /* Returns 1 when a device is open; on failure the pump retries later. */
 static s32 portAudioInit(void)
 {

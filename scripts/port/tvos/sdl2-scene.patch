@@ -22,3 +22,67 @@
  
          /* put the window on an external display if appropriate. */
          if (data.uiscreen != [UIScreen mainScreen]) {
+--- a/src/video/uikit/SDL_uikitview.m
++++ b/src/video/uikit/SDL_uikitview.m
+@@ -412,8 +412,39 @@
+     return SDL_SCANCODE_UNKNOWN;
+ }
+ 
++/* Iron Sights (scripts/port/apple_tv_tv_003.md, Task 6): while the game sets
++ * SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, a press of the remote's Menu is
++ * passed on to UIKit, which takes an app that does not handle it to the Home
++ * screen, and reaches the game as no key. Its release follows it there; a
++ * press that went to the game ends there, whatever the hint is by then. */
++static BOOL SDL_menuInUIKit = NO;
++
++static BOOL SDL_HasMenuPress(NSSet<UIPress *> *presses)
++{
++    for (UIPress *press in presses) {
++        if (press.type == UIPressTypeMenu) {
++            return YES;
++        }
++    }
++    return NO;
++}
++
++static BOOL SDL_MenuEndsInUIKit(NSSet<UIPress *> *presses)
++{
++    if (!SDL_menuInUIKit || !SDL_HasMenuPress(presses)) {
++        return NO;
++    }
++    SDL_menuInUIKit = NO;
++    return YES;
++}
++
+ - (void)pressesBegan:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
+ {
++    if (SDL_GetHintBoolean(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, SDL_FALSE) && SDL_HasMenuPress(presses)) {
++        SDL_menuInUIKit = YES;
++        [super pressesBegan:presses withEvent:event];
++        return;
++    }
+     if (!SDL_HasGCKeyboard()) {
+         for (UIPress *press in presses) {
+             SDL_Scancode scancode = [self scancodeFromPress:press];
+@@ -427,6 +458,10 @@
+ 
+ - (void)pressesEnded:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
+ {
++    if (SDL_MenuEndsInUIKit(presses)) {
++        [super pressesEnded:presses withEvent:event];
++        return;
++    }
+     if (!SDL_HasGCKeyboard()) {
+         for (UIPress *press in presses) {
+             SDL_Scancode scancode = [self scancodeFromPress:press];
+@@ -440,6 +475,10 @@
+ 
+ - (void)pressesCancelled:(NSSet<UIPress *> *)presses withEvent:(UIPressesEvent *)event
+ {
++    if (SDL_MenuEndsInUIKit(presses)) {
++        [super pressesCancelled:presses withEvent:event];
++        return;
++    }
+     if (!SDL_HasGCKeyboard()) {
+         for (UIPress *press in presses) {
+             SDL_Scancode scancode = [self scancodeFromPress:press];

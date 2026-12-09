@@ -2993,12 +2993,14 @@ s32 interface_menu05_fileselect(void)
                 port_filesel_options_selected = TRUE;
                 sndPlaySfx((struct ALBankAlt_s *)g_musicSfxBufferPtr, DOOR_METAL_CLOSE_SFX, NULL);
             }
+#ifndef GE_TVOS /* TV-003 decision 2: no Exit Game on tvOS */
             else if (hit == PORT_FSBTN_EXIT)
             {
                 folder_selection_screen_option_icon = 0;
                 portDlgOpen("Are you sure?\n", "Yes\n", "No\n", 0);
                 sndPlaySfx((struct ALBankAlt_s *)g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
             }
+#endif
 #if defined(GE_WEB) || defined(GE_SAVE_TRANSFER)
             else if (hit == PORT_FSBTN_IMPORT || hit == PORT_FSBTN_EXPORT)
             {
@@ -3634,6 +3636,16 @@ Gfx *constructor_menu05_fileselect(Gfx *DL)
             {
                 sImageTableEntry *img = mainfolderimages + btn_img[b];
                 struct rectbbox *bound = &port_filesel_btn_bound[b];
+#ifdef GE_TVOS
+                if (b == PORT_FSBTN_EXIT)
+                {   /* TV-003 decision 2: a tvOS app is left by Menu to the
+                     * Home screen, never quit, so no Exit Game; a box no
+                     * cursor is in */
+                    bound->left = 1.0f;
+                    bound->right = 0.0f;
+                    continue;
+                }
+#endif
                 /* EXTERNAL ICONS: Data/Textures/Base/option.bmp
                  * and exitgm.bmp replace the borrowed check and X when present
                  * (port_textures.c, docs/port/external-assets.md). Absent =
@@ -20896,6 +20908,19 @@ void menu_init(void)
          * has settled, or everything at once as a stage starts */
         extern void portProfileAutoSave(s32 flush);
         portProfileAutoSave(current_menu == MENU_RUN_STAGE);
+    }
+#endif
+
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    {   /* TV-003: the remote's Menu reaches the Home screen where the game
+         * has no back of its own (port_tvos.h) */
+        extern void portTvosAllowHomeMenu(int allow);
+        extern int portTvosHomeMenuAllowed(int intro_screen, int files_idle);
+        const s32 intro = current_menu >= MENU_LEGAL_SCREEN && current_menu <= MENU_GOLDENEYE_LOGO;
+        const s32 filesIdle = current_menu == MENU_FILE_SELECT && folder_selection_screen_option_icon == 0
+                              && folder_selected_for_deletion < 0 && !portDlgIsOpen();
+
+        portTvosAllowHomeMenu(portTvosHomeMenuAllowed(intro, filesIdle));
     }
 #endif
 

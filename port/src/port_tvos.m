@@ -8,10 +8,19 @@
  * the window property the protocol expects. UIKit finds the class by name,
  * so nothing in the game refers to it. When the scene leaves the foreground,
  * the store (port_tvos_store.m, TV-003) keeps every changed save at once: a
- * suspended app may be ended without another chance. */
+ * suspended app may be ended without another chance. The functions after
+ * the delegate (port_tvos.h, TV-003 Task 6) let the remote's Menu reach the
+ * Home screen and keep the game still while the app is away. */
 #import <UIKit/UIKit.h>
+#include <SDL.h>
 
+#include "port_console.h"
+#include "port_tvos.h"
+#include "port_tvos_life.h"
 #include "port_tvos_store.h"
+
+extern void portRenderStateBarrier(void); /* video.c */
+extern void portAudioSetPaused(int paused); /* audio_pc.c */
 
 @interface IronSightsSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property (strong, nonatomic) UIWindow *window;
@@ -32,3 +41,68 @@
 }
 
 @end
+
+static PortTvosLife sLife;
+static int sHomeMenu = -1;
+
+void portTvosAllowHomeMenu(int allow)
+{
+    allow = allow != 0;
+    if (allow == sHomeMenu)
+    {
+        return;
+    }
+    sHomeMenu = allow;
+    portConLogf("ge: tvos: Menu %s\n", allow ? "goes to the Home screen" : "stays in the game");
+    SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, allow ? "1" : "0");
+}
+
+void portTvosAppEvent(unsigned type)
+{
+    switch (type)
+    {
+    case SDL_APP_WILLENTERBACKGROUND:
+        portTvosLifeEvent(&sLife, PORT_TVOS_WILL_BACKGROUND);
+        break;
+    case SDL_APP_DIDENTERBACKGROUND:
+        portTvosLifeEvent(&sLife, PORT_TVOS_DID_BACKGROUND);
+        break;
+    case SDL_APP_WILLENTERFOREGROUND:
+        portTvosLifeEvent(&sLife, PORT_TVOS_WILL_FOREGROUND);
+        break;
+    case SDL_APP_DIDENTERFOREGROUND:
+        portTvosLifeEvent(&sLife, PORT_TVOS_DID_FOREGROUND);
+        break;
+    default:
+        break;
+    }
+}
+
+void portTvosWaitInBackground(void)
+{
+    if (!portTvosLifeWaiting(&sLife))
+    {
+        return;
+    }
+    portConLogf("ge: tvos: background\n");
+    portAudioSetPaused(1);
+    portRenderStateBarrier();
+    while (portTvosLifeWaiting(&sLife))
+    {   /* the pump delivers the foreground's events to input_pc.c's watch;
+         * a suspended app does not run this loop at all */
+        SDL_PumpEvents();
+        SDL_Delay(50);
+    }
+    portAudioSetPaused(0);
+    portConLogf("ge: tvos: foreground\n");
+}
+
+int portTvosStartHeld(int play_live)
+{
+    return portTvosLifeStartHeld(&sLife, play_live);
+}
+
+void portTvosLifeTickConsume(void)
+{
+    portTvosLifeTick(&sLife);
+}

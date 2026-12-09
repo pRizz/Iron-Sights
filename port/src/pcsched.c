@@ -842,6 +842,12 @@ void portPumpEvents(void)
 #else
     const s32 lockstepIdle = 0;
 #endif
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    { /* TV-003: nothing drawn, no frame run, while the app is away (port_tvos.m) */
+        extern void portTvosWaitInBackground(void);
+        portTvosWaitInBackground();
+    }
+#endif
 #ifdef __EMSCRIPTEN__
     { extern void portWebWaitIfPaused(void); portWebWaitIfPaused(); }
     if (getenv("GE_NOSLEEP") != NULL)

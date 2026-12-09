@@ -35,6 +35,7 @@
 #include "port_remote.h" /* TV-003: the Siri Remote, told by its shape */
 #ifdef GE_TVOS
 #include "port_tvos_remote.h" /* TV-003: the remote's keys as a remote */
+#include "port_tvos.h" /* TV-003: leaving and coming back */
 #endif
 #include "port_xwayland_pointer.h"
 #if defined(__APPLE__)
@@ -2143,6 +2144,14 @@ static int inputEventWatch(void *userdata, SDL_Event *event)
 #ifdef __EMSCRIPTEN__
     case SDL_MOUSEMOTION:
         if (s_OptMouse && !SDL_GetRelativeMouseMode()) portWebMenuPointerMotion(&s_WebMenuPointer);
+        break;
+#endif
+#ifdef GE_TVOS
+    case SDL_APP_WILLENTERBACKGROUND:
+    case SDL_APP_DIDENTERBACKGROUND:
+    case SDL_APP_WILLENTERFOREGROUND:
+    case SDL_APP_DIDENTERFOREGROUND:
+        portTvosAppEvent(event->type); /* TV-003: the pump waits while the app is away */
         break;
 #endif
     case SDL_JOYDEVICEADDED:
@@ -8027,6 +8036,23 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
                 pad->stick_y = (s8) g_PortGotoStickY;
             }
         }
+#ifdef GE_TVOS
+        if (idx == 0)
+        {   /* TV-003: leaving the foreground (the Home button, an overlay)
+             * presses player 1's Start once play owns the controls, so the
+             * watch, or the pause menu in multiplayer, is open on the
+             * return (port_tvos.h); never in a replay */
+            extern s32 portStageRunning(void);
+            extern s32 portPlayerControlsLive(s32 p);
+            extern s32 get_is_ramrom_flag(void);
+            const s32 live = portStageRunning() && get_is_ramrom_flag() == 0 && portPlayerControlsLive(0);
+
+            if (portTvosStartHeld(live))
+            {
+                pad->button |= CONT_START;
+            }
+        }
+#endif
         if (s_SkipIntro && idx == 0)
         {   /* GE_SKIPINTRO=1: tap A through the mission intro cameras
              * (2-tick presses, one per ~2/3s, first 15s only). Stop as
@@ -8966,6 +8992,7 @@ void portInputMouseTickConsume(void)
 {
 #ifdef GE_TVOS
     portTvosRemoteTickConsume(); /* the remote keys' minimum hold runs in ticks */
+    portTvosLifeTickConsume();   /* and the Start press of a return */
 #endif
     s_MouseDX = s_MouseAccDX;
     s_MouseDY = s_MouseAccDY;

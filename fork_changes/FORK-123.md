@@ -36,7 +36,8 @@ is next: its detailed plan,
 2026-12-09 at `main` a33c07e, was accepted by the owner the same day
 with its four decisions as recommended. Its Task 1 (the root on tvOS) is
 done, Task 2 (the ROM in the app), Task 3 (the store), Task 4 (the
-storage check) and Task 5 (the remote); Task 6 is next.
+storage check), Task 5 (the remote) and Task 6 (Menu and the
+background; Menu reaching the Home screen is not yet seen); Task 7 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -834,7 +835,8 @@ header: a warning at 512 KB, the process ended at 1 MB); files live in
 profile; iCloud Documents, GameKit saved games and GameSave are not on
 tvOS; nor is AVFoundation's offline video download
 (`AVAssetDownloadURLSession`), and Netflix offers downloads on no TV
-device (added 2026-12-09 at the owner's question). It was asked for when the store's set was bounded at about 950 KB
+device (added 2026-12-09 at the owner's question). It was asked for when the
+store's set was bounded at about 950 KB
 in the worst case (about 420 KB with every record slot filled at
 realistic figures, about 6 KB today), past the plan's 400 KB.
 
@@ -989,6 +991,69 @@ in `front.c`, `video.c` and `port_watchpages.c` only the debug
 sections (their lines moved), so its code and data change only in
 `input_pc.c`, with three more SDL imports.
 
+TV-003 Task 6 (2026-12-09): Menu, the Home screen and leaving the
+foreground. tvOS expects the remote's Menu to leave an app only at its top
+level, and a suspended app gets no time. `port/src/port_tvos_life.c` (plain
+C, no SDL; `port_tvos_life.h`) holds the rules: the game waits while it is
+in the background (from SDL_APP_DIDENTERBACKGROUND until
+SDL_APP_WILLENTERFOREGROUND or DIDENTERFOREGROUND; resigning active alone,
+as under a passing overlay, does not wait), leaving the foreground
+(SDL_APP_WILLENTERBACKGROUND) asks once for a Start press, and Menu may reach
+the Home screen only on the title and logo screens (the legal screen to
+the GoldenEye logo) and on an idle Files screen (no Copy or Erase armed,
+no erase question, no dialog). `input_pc.c`'s event watch forwards the
+four events to `port_tvos.m` (`port_tvos.h`). The wait runs in the
+scheduler's event pump (`pcsched.c`, beside the web build's pause), not in
+the event: UIKit ends an app that blocks its background notification for
+about 5 s. `portTvosWaitInBackground` logs `ge: tvos: background`, pauses
+the sound device (`portAudioSetPaused`, `audio_pc.c`), waits for the
+render thread to finish its frame, pumps SDL's events every 50 ms until
+the foreground, then resumes the sound and logs `ge: tvos: foreground`.
+Leaving presses player 1's Start: `input_pc.c`'s pad merge holds it
+for two game ticks (`PORT_TVOS_START_TICKS`, settled beside the remote's
+keys) when play owns the controls (`portStageRunning`, not a replay,
+`portPlayerControlsLive(0)`: the watch and the pause menu closed, Bond
+alive, the controls not locked), so the game's own Start opens the watch,
+or the pause menu in multiplayer; a leave that finds play not live (an
+intro camera, a menu) is dropped. A first version opened the watch in
+`bondview2.c`, a strict-tier gallery input; the commit hook refused it, and
+the press through the pad leaves that file untouched. `front.c` sets the Home permission
+each menu frame (`portTvosAllowHomeMenu`, which sets
+`SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS` on a change and logs it).
+SDL's view keeps every press from UIKit unless text input is on, so the
+hint alone never let Menu leave: `sdl2-scene.patch` gains a hunk for
+`SDL_uikitview.m` that passes a press of the remote's Menu (press type 5)
+to UIKit while the hint is on, with no key for the game, and sends its
+release the same way; a press that went to the game ends there whatever
+the hint is by then. The patch changes SDL's record, so `tvos_build.py
+sdl` rebuilds both SDKs. Exit Game is hidden on tvOS (decision 2: tvOS
+apps do not quit themselves): the Files screen neither draws it nor acts
+on it. The check: `test_tvos_life.sh` (ROM-free, at every width
+`harness_widths.sh` offers, in CI's harness job) with 11 cases, each seen
+failing first, and `test_tvos_build.py`'s two patch tests (two files,
+both plans named; the pinned archive takes the Menu hunk), seen failing
+on the old patch. In the simulator, in Dam at `GE_LOWRES=240` (full size
+drew a frame every 6 s): Home during play and a return show the watch
+open (in both versions), in the same process, with no frame drawn between `ge: tvos:
+background` and `ge: tvos: foreground` and the app at 4.5% CPU while
+away; Home during the intro camera returns to the intro with the watch
+closed; Menu on the watch stays in the game (B has no page to go back to
+there, as on the N64); the Files screen shows no Exit Game. Not shown: Menu
+reaching the Home screen. The simulator tool's Menu is a keyboard Escape
+(press type 2041, 2000 plus its HID usage), not the remote's Menu; passed
+to UIKit in a trial build it did not leave, so the patch counts the
+remote's Menu only. The simulator's own remote is in Device Hub, which
+needs the owner's approval to drive; the check is left to the owner or
+TV-004 on the Apple TV. The task check: the four tvOS trees and both macOS ones link with `0
+strong`, both boots `OK: ran 600 frames`, the tests pass, the aarch64 gate
+0 failed, narrowing and unprototyped OK, casts and overlays OK. The four
+shared files' macOS objects are unchanged (`DISASSEMBLY: NO DIFFERENCE`).
+Windows' exe differs (`compare_win32.py`): four objects differ only in
+their debug sections, and the new `port_tvos_life.c` adds an object
+holding only GCC's 20-byte `.rdata$zzz` ident, which moves the MinGW
+runtime's pseudo-relocation calls by 20 bytes (17 bytes of `.text`); no
+game code changes.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1017,7 +1082,11 @@ sections (their lines moved), so its code and data change only in
 `port/include/port_tvos_remote.h` (new), `tools/gamecontrollerdefault.txt`,
 `src/game/front.c`, `port/src/port_watchpages.c`,
 `scripts/port/test_remote_layout.sh` (new),
-`scripts/port/test_remote_layout.c` (new), and on `tvos/strict`
+`scripts/port/test_remote_layout.c` (new), `port/src/port_tvos_life.c`
+(new), `port/include/port_tvos_life.h` (new), `port/include/port_tvos.h`
+(new), `port/src/pcsched.c`, `port/src/audio_pc.c`,
+`scripts/port/test_tvos_life.sh` (new), `scripts/port/test_tvos_life.c`
+(new), and on `tvos/strict`
 `port/fast3d/gfx_sdl2.cpp`, `port/fast3d/gfx_opengl.cpp`,
 `port/fast3d/gfx_gl_screen.inl` (new), `port/fast3d/save_transfer.cpp`,
 `port/fast3d/weapon_worker.cpp`, `port/fast3d/posix_dialog.cpp`,
