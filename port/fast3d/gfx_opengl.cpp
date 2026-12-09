@@ -414,7 +414,13 @@ static void gfx_opengl_shader_build_begin(struct GlShaderBuild* b, uint64_t shad
     vs_len += shader_appendf(vs_buf, vs_len, "#version %s\n", gl_glsl_version_str);
 
     if (gl_es) {
+#if defined(__APPLE__) && TARGET_OS_TV
+        /* TV-002: GLSL ES's own vertex default; at 16 bits a large polygon's
+         * far vertices overflow and the polygon near the camera vanishes */
+        append_line(vs_buf, &vs_len, "precision highp float;");
+#else
         append_line(vs_buf, &vs_len, "precision mediump float;");
+#endif
     }
 
     if (gl_glsl_version >= 130) {
@@ -529,6 +535,10 @@ static void gfx_opengl_shader_build_begin(struct GlShaderBuild* b, uint64_t shad
 
     if (gl_es) {
 #ifdef __EMSCRIPTEN__
+        append_line(fs_buf, &fs_len, "precision highp float;");
+#elif defined(__APPLE__) && TARGET_OS_TV
+        /* TV-002: Apple's ES renderers keep mediump at 16 bits, which flattens
+         * a large surface's texture to one texel (Surface's snow) */
         append_line(fs_buf, &fs_len, "precision highp float;");
 #else
         append_line(fs_buf, &fs_len, "precision mediump float;");
@@ -2489,7 +2499,13 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
     size_t vs_len = 0;
     vs_len += shader_appendf(vs_buf, vs_len, "#version %s\n", gl_glsl_version_str);
     if (gl_es) {
+#if defined(__APPLE__) && TARGET_OS_TV
+        /* TV-002: GLSL ES's own vertex default; at 16 bits a large polygon's
+         * far vertices overflow and the polygon near the camera vanishes */
+        append_line(vs_buf, &vs_len, "precision highp float;");
+#else
         append_line(vs_buf, &vs_len, "precision mediump float;");
+#endif
     }
     if (gl_glsl_version >= 130) {
         append_line(vs_buf, &vs_len, "#define INPUT in");

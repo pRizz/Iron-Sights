@@ -61,6 +61,14 @@ static bool saved_valid;
 #include <TargetConditionals.h>
 #if TARGET_OS_TV
 extern "C" void gfx_opengl_screen_before_swap(void); /* gfx_gl_screen.inl, TV-002 */
+#ifdef GE_COMPARE
+/* TV-002 Task 6: a tvOS window is the whole screen, whatever size was asked
+ * for, and it settles as its scene attaches, so its size would reach the
+ * picture digest (every frame against Linux's 640 x 480, and frame 1 apart
+ * from run to run). A comparison build draws at the size the game asked for
+ * (GE_WINDOW, which every tool run sets), in the screen's lower left. */
+static int tvos_compare_w, tvos_compare_h;
+#endif
 #endif
 /* MAC-003 Task 10: whether the window is in the system's fullscreen, however
  * it got there; SDL's flags miss the green button and Control-Command-F. */
@@ -443,6 +451,10 @@ static void gfx_sdl_get_active_window_refresh_rate(uint32_t* refresh_rate) {
 static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
     window_width = set->width;
     window_height = set->height;
+#if defined(__APPLE__) && TARGET_OS_TV && defined(GE_COMPARE)
+    tvos_compare_w = set->width;
+    tvos_compare_h = set->height;
+#endif
 
 #ifdef SDL_HINT_VIDEO_HIGHDPI_DISABLED
     if (!set->allow_hidpi) {
@@ -846,6 +858,10 @@ static void gfx_sdl_get_dimensions(uint32_t* width, uint32_t* height, int32_t* p
     *height = (uint32_t)SDL_AtomicGet(&mac_drawable_h);
     *posX = SDL_AtomicGet(&mac_window_x);
     *posY = SDL_AtomicGet(&mac_window_y);
+#if TARGET_OS_TV && defined(GE_COMPARE)
+    *width = (uint32_t)tvos_compare_w;
+    *height = (uint32_t)tvos_compare_h;
+#endif
 #else
     SDL_GL_GetDrawableSize(wnd, static_cast<int*>((void*)width), static_cast<int*>((void*)height));
     SDL_GetWindowPosition(wnd, static_cast<int*>(posX), static_cast<int*>(posY));
@@ -1067,6 +1083,10 @@ static void gfx_sdl_maybe_screenshot(void) {
     /* the size the main thread last read: this runs where the frame is drawn */
     w = SDL_AtomicGet(&mac_drawable_w);
     h = SDL_AtomicGet(&mac_drawable_h);
+#if TARGET_OS_TV && defined(GE_COMPARE)
+    w = tvos_compare_w;
+    h = tvos_compare_h;
+#endif
 #else
     SDL_GL_GetDrawableSize(wnd, &w, &h);
 #endif
