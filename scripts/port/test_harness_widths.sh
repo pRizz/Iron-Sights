@@ -175,6 +175,7 @@ HARNESS_WIDTH_EXEMPT=(
     "test_hd_textures: port/fast3d C++ that includes no header from src/ or include/: no game record"
     "test_open_fonts: port/fast3d C++ that includes no header from src/ or include/: no game record"
     "test_room_seams: port/fast3d/gfx_seam_grow.h, float and fixed-width integer maths with no pointer or record"
+    "test_tvos_store: port/src/port_tvos_store.m is Objective-C that only the 64-bit tvOS app compiles, with no game record"
 )
 # Harnesses that no workflow runs.
 HARNESS_WORKFLOW_EXEMPT=()

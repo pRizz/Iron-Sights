@@ -701,6 +701,9 @@ static char sPortRootDir[1024]; /* with trailing separator; "" = cwd fallback */
 #include <pwd.h>    /* MAC-003: getpwuid, the player's home when HOME is unset */
 #include <string.h> /* strerror */
 #include <TargetConditionals.h> /* TV-002: TARGET_OS_TV */
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+#include "port_tvos_store.h" /* TV-003: the saves kept outside Library/Caches */
+#endif
 
 /* MAC-003: the bundle's Contents/Resources/ in out when the executable is in
  * an app bundle, else "". */
@@ -904,6 +907,16 @@ static void portInitRootDir(const char *argv0)
 #if defined(__APPLE__)
     if (make_root && resources[0] != '\0') {
         portMacSeedRoot(resources, sPortRootDir);
+    }
+#endif
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    /* TV-003: tvOS may empty the app's Library/Caches, so the files a player
+     * must not lose come back from the app's defaults before anything reads
+     * them, and go there as they change. A root given by GE_DATA_ROOT is a
+     * test's, kept apart. */
+    if (make_root && resources[0] != '\0' && !root_given) {
+        portTvosStoreRestore(sPortRootDir);
+        portTvosStoreStart(sPortRootDir);
     }
 #endif
 }

@@ -1,0 +1,41 @@
+#ifndef PORT_TVOS_STORE_H
+#define PORT_TVOS_STORE_H
+
+/* The tvOS store (TV-003 Task 3, port/src/port_tvos_store.m). A tvOS app
+ * may write only Library/Caches, which the system may empty, so the files a
+ * player must not lose are mirrored into the app's defaults, one value each
+ * under the key "store/<path relative to the root>": midas.ini,
+ * gamecontrolleruser.txt, Data/Saves/<file>, Data/Devices/<x>.gedevice,
+ * Data/Profiles/<x>.geprofile and .gestats, Data/MatchSettings/<x>.gemp and
+ * Data/WeaponSets/<x>.gewset. Each value is the file compressed with LZFSE;
+ * the values together stay under STORE_LIMIT (400 KB), below the 512 KB at
+ * which tvOS warns (it ends the app at 1 MB; NSUserDefaults.h). The records
+ * (missionstats.ini, reinforcementrecords.ini, headshots.ini,
+ * whats_new_seen.txt in Data/Saves) always leave RECORDS_RESERVE (128 KB) of
+ * it to the rest. A file that would pass its limit is not stored, its
+ * earlier copy is kept, and "ge: store: full" is logged
+ * (scripts/port/apple_tv_storage_research.md has the reasons). */
+
+/* Writes each stored file missing under root (ending in '/'), and stores each
+ * file of the set under root whose stored copy is missing or differs: the
+ * copy on disk wins. Logs "ge: store: restored N, pushed M, K bytes". */
+void portTvosStoreRestore(const char *root);
+
+/* Scans the root every 2 s on a background queue (portTvosStoreScanOnce) and
+ * registers portTvosStoreFlush with atexit. Call after portTvosStoreRestore. */
+void portTvosStoreStart(const char *root);
+
+/* One scan: stores a file that two scans in a row saw with the same size
+ * and time and that differs from its stored copy, and removes the stored copy
+ * of a file two scans in a row found missing. */
+void portTvosStoreScanOnce(void);
+
+/* Stores every changed file and mirrors every removal now, without waiting
+ * for two scans; from any thread (the scene leaving the foreground, exit). */
+void portTvosStoreFlush(void);
+
+/* Uses the defaults suite NAME instead of the app's standard defaults; for
+ * the test (scripts/port/test_tvos_store.m). NULL goes back to the standard. */
+void portTvosStoreUseSuite(const char *name);
+
+#endif

@@ -758,6 +758,7 @@ jobs:
         timeout-minutes: 30
         run: |
           bash scripts/port/test_macos_host.sh
+          bash scripts/port/test_tvos_store.sh
           bash scripts/port/macos_harnesses.sh
       - name: Stop by name without a ROM
         timeout-minutes: 2

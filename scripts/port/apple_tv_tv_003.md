@@ -8,7 +8,8 @@
 **Status:** Drafted on 2026-12-09 from measurements and a reading of the
 code on `main` at a33c07e; accepted by the owner on 2026-12-09, all four
 [decisions](#decisions-for-the-owner) as recommended. Task 1 (the root on
-tvOS) and Task 2 (the ROM in the app) are done; Task 3 is next.
+tvOS), Task 2 (the ROM in the app) and Task 3 (the store) are done;
+Task 4 is next.
 
 **Goal:** On tvOS the game finds the builder's ROM in its own app, keeps
 campaign saves and settings where a cache purge cannot reach them, works on
@@ -368,10 +369,10 @@ console names the ROM inside the app and its root inside the app's
   `Data/WeaponSets/*.gewset`. Each file is one `NSData` value under the
   key `store/<relative path>`; `STORE_LIMIT` 400 KB counts the values.
 
-- [ ] **Step 1:** Bound the set's largest size from each writer's format
+- [x] **Step 1:** Bound the set's largest size from each writer's format
   (profiles, match settings, weapon sets, layouts, device records) and
   record it in FORK-123. If it can pass 400 KB, stop and ask the owner.
-- [ ] **Step 2:** `test_tvos_store.sh`, failing first, one case each:
+- [x] **Step 2:** `test_tvos_store.sh`, failing first, one case each:
   `restore_writes_missing_files`, `disk_copy_wins_at_start`,
   `new_file_on_disk_is_pushed`, `removal_is_mirrored`,
   `files_outside_the_set_are_ignored`, `unstable_file_waits` (pushed only
@@ -379,11 +380,20 @@ console names the ROM inside the app and its root inside the app's
   `flush_pushes_unscanned_change`, `limit_keeps_earlier_copies` (the file
   that would pass 400 KB is not stored, earlier values stay, `ge: store:
   full` is logged).
-- [ ] **Step 3:** The files above. `main.c` calls restore, then start,
+- [x] **Step 3:** The files above. `main.c` calls restore, then start,
   right after the root and its defaults (Task 1), before the ini is read;
   `port_tvos.m`'s scene delegate calls `portTvosStoreFlush` in
   `sceneWillResignActive:` and `sceneDidEnterBackground:`.
-- [ ] **Step 4:** The test passes; the task check; FORK-123; commit; push.
+- [x] **Step 4:** The test passes; the task check; FORK-123; commit; push.
+  *As done (2026-12-09):* the bound was about 948 KB at worst (about
+  420 KB with every record slot filled at realistic figures), so the
+  owner was asked, asked for research
+  ([apple_tv_storage_research.md](apple_tv_storage_research.md)), and
+  chose compression and a priority: each value is LZFSE-compressed,
+  `STORE_LIMIT` counts compressed bytes, the record files leave 128 KB
+  (`RECORDS_RESERVE`) to the rest, and tvOS's size warning is logged.
+  `portTvosStoreScanOnce` is in the header for the test. Two more
+  cases: `values_are_compressed`, `records_leave_room_for_saves`.
 
 ### Task 4: Storage across a purge in the simulator
 

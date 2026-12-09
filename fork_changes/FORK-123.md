@@ -35,7 +35,8 @@ is next: its detailed plan,
 [apple_tv_tv_003.md](../scripts/port/apple_tv_tv_003.md), drafted on
 2026-12-09 at `main` a33c07e, was accepted by the owner the same day
 with its four decisions as recommended. Its Task 1 (the root on tvOS) is
-done, and Task 2 (the ROM in the app); Task 3 (the store) is next.
+done, Task 2 (the ROM in the app) and Task 3 (the store); Task 4 (the
+storage check) is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -803,6 +804,55 @@ tvOS. It was asked for when the store's set was bounded at about 950 KB
 in the worst case (about 420 KB with every record slot filled at
 realistic figures, about 6 KB today), past the plan's 400 KB.
 
+TV-003 Task 3 (2026-12-09): the store. tvOS may empty the app's
+`Library/Caches`, so `port/src/port_tvos_store.m` keeps the files a
+player must not lose in the app's defaults, one value each under
+`store/<path in the root>`: `midas.ini`, `gamecontrolleruser.txt`,
+`Data/Saves/<file>`, `Data/Devices/*.gedevice`,
+`Data/Profiles/*.geprofile` and `*.gestats`, `Data/MatchSettings/*.gemp`
+and `Data/WeaponSets/*.gewset`. At start (`portInitRootDir`, for a
+bundled tvOS game whose root GE_DATA_ROOT did not give) it writes each
+stored file that is missing and stores each file whose stored copy is
+missing or differs, the copy on disk winning, and logs `ge: store:
+restored N, pushed M, K bytes`; a background scan every 2 s stores a
+file once two scans in a row see the same size and time, and removes
+the stored copy of a file two scans find missing; the scene delegate
+(`port_tvos.m`) flushes every change at once when the scene resigns or
+goes to the background, and so does `atexit`. The bound (Step 1, from
+each writer's format): about 948 KB at worst, of which
+`reinforcementrecords.ini` can be 472 KB (960 records),
+`missionstats.ini` 115 KB, the 50 `.gemp` files 205 KB, the 32 profiles
+66 KB and the 32 layouts 33 KB; `.gedevice` files have no count limit
+(one per controller model); about 420 KB with every record slot filled
+at realistic figures. That passes the plan's 400 KB, so the owner was
+asked; after the storage research above the owner chose (2026-12-09)
+compression and a priority: each value is the file compressed with
+LZFSE (the records file compressed 2.3 to 2.9 times in a test); the
+400 KB `STORE_LIMIT` counts compressed bytes; the record files
+(`missionstats.ini`, `reinforcementrecords.ini`, `headshots.ini`,
+`whats_new_seen.txt`) are stored only while 128 KB (`RECORDS_RESERVE`)
+stays free for the rest; a file that would pass its limit is not
+stored, its earlier copy is kept and `ge: store: full` is logged once
+for that version; and tvOS's own warning
+(`NSUserDefaultsSizeLimitExceededNotification`, posted at 512 KB; the
+app is ended at 1 MB) is logged. An iCloud key-value mirror, which needs
+the paid account's signing, waits for TV-004. The check:
+`test_tvos_store.sh` (ROM-free, `test_tvos_store.m` built for macOS
+against Foundation, in CI's macOS job; on `HARNESS_WIDTH_EXEMPT`, being
+Objective-C only the 64-bit tvOS app compiles) with ten cases, each seen
+failing first (restore writes missing files, the disk copy wins at
+start, a new file is pushed, a removal is mirrored, files outside the
+set are ignored, an unstable file waits, a flush pushes an unscanned
+change, values are compressed, the limit keeps earlier copies, records
+leave room for saves); in the simulator the app was run, its
+`Library/Caches/Iron Sights` deleted and the app run again, which
+logged `ge: store: restored 2, pushed 0, 1896 bytes` and brought back
+`midas.ini` and `Data/Saves/eeprom.bin`. The task check: the four tvOS
+trees and both macOS ones link with `0 strong`, both boots `OK: ran 600
+frames`, `main.c`'s two macOS objects disassemble the same, the aarch64
+gate 0 failed, narrowing and unprototyped OK, `compare_win32.py`
+identical in loaded code and data.
+
 TV-003 Task 2 (2026-12-09): the ROM in the app. A tvOS app has no folder
 a player can put a file in, so the builder's ROM comes with the install
 (the Apple TV plan's decision 4). `tvos_build.py run` now copies the app
@@ -843,7 +893,16 @@ code and data (the build stamp differs).
 `scripts/port/test_run_copies.py`, `scripts/port/lp64_equiv_pictures.py`,
 `scripts/port/test_lp64_equiv_pictures.py`,
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
-(new), `scripts/port/apple_tv_storage_research.md` (new), `port/src/romdata.c`, `port/include/romdata.h`, `scripts/port/test_tvos_root.c` (new), `scripts/port/test_macos_host.sh`, `port/src/port_macos_data.c`, `port/include/port_macos.h`, `scripts/port/apple_tv_tv_003.md` (new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
+(new), `port/src/port_tvos_store.m` (new), `port/include/port_tvos_store.h`
+(new), `port/src/port_tvos.m`, `port/src/main.c`,
+`scripts/port/test_tvos_store.sh` (new), `scripts/port/test_tvos_store.m`
+(new), `scripts/port/test_harness_widths.sh`,
+`.github/workflows/windows-release.yml`,
+`scripts/port/apple_tv_storage_research.md` (new), `port/src/romdata.c`,
+`port/include/romdata.h`, `scripts/port/test_tvos_root.c` (new),
+`scripts/port/test_macos_host.sh`, `port/src/port_macos_data.c`,
+`port/include/port_macos.h`, `scripts/port/apple_tv_tv_003.md` (new),
+`scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
 (new, generated), `scripts/port/make_brand_art.py`,
 `scripts/port/brand-art.sha256`, `scripts/port/test_steam_art.py`,
 `scripts/port/tvos/sdl2-scene.patch` (new),
