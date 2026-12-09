@@ -35,7 +35,7 @@ is next: its detailed plan,
 [apple_tv_tv_003.md](../scripts/port/apple_tv_tv_003.md), drafted on
 2026-12-09 at `main` a33c07e, was accepted by the owner the same day
 with its four decisions as recommended. Its Task 1 (the root on tvOS) is
-done; Task 2 (the ROM in the app) is next.
+done, and Task 2 (the ROM in the app); Task 3 (the store) is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -790,6 +790,38 @@ disassemble the same before and after, the aarch64 gate 0 failed (392
 and 435 files), narrowing and unprototyped OK, `compare_win32.py`
 identical.
 
+TV-003 Task 2 (2026-12-09): the ROM in the app. A tvOS app has no folder
+a player can put a file in, so the builder's ROM comes with the install
+(the Apple TV plan's decision 4). `tvos_build.py run` now copies the app
+under `build/tvos/stage/<random>/`, puts the ROM at
+`IronSights.app/Data/rom.z64`, signs the copy ad hoc, installs the copy
+and removes it when the run ends, after a failure too (`stage()`); it
+sets no `GE_ROM` and no `GE_DATA_ROOT` (the game's root is its own
+`Library/Caches`), and after the uninstall it fails if a file of a ROM's
+size is left under the simulator's folder. `app` still refuses a ROM,
+so the app it writes never holds one. On tvOS `romdata.c` scans the
+app's own `Data/` after the root's (`ROMSRC_BUNDLE`, logged as "the
+app's Data scan"), finding the bundle as Task 1 does, through
+`portMacExecutablePath` and `portMacBundleResources` rather than
+`SDL_GetBasePath`, so the headless tvOS trees have it too; and its
+no-ROM box on tvOS says to install again with
+`tvos_build.py run --rom` and offers no Show in Finder. The new code is
+all under `GE_TVOS` and the root's scan is left as it was: a first form
+that shared one scan function changed the macOS objects and the
+Windows executable's layout, so it was undone. The check: five new
+`test_tvos_build.py` cases (the staged copy holds the ROM and is signed,
+it is removed after use and after a failure, ROM-sized files are found,
+a run installs the copy without `GE_ROM`, a run fails when a ROM-sized
+file is left), seen failing first, 31 in all; `tvos_build.py run --rom`
+logged `ROM = …/IronSights.app/Data/rom.z64 (the app's Data scan)` and
+a root under `Library/Caches/Iron Sights/`, its screenshot at 90 s
+showed the Rareware logo, the stage folder was empty and no ROM-sized
+file was left. The task check: the four tvOS trees and both macOS ones
+link with `0 strong`, both boots `OK: ran 600 frames`, `romdata.c`'s
+two macOS objects disassemble the same, the aarch64 gate 0 failed,
+narrowing and unprototyped OK, `compare_win32.py` identical in loaded
+code and data (the build stamp differs).
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -798,7 +830,7 @@ identical.
 `scripts/port/test_run_copies.py`, `scripts/port/lp64_equiv_pictures.py`,
 `scripts/port/test_lp64_equiv_pictures.py`,
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
-(new), `scripts/port/test_tvos_root.c` (new), `scripts/port/test_macos_host.sh`, `port/src/port_macos_data.c`, `port/include/port_macos.h`, `scripts/port/apple_tv_tv_003.md` (new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
+(new), `port/src/romdata.c`, `port/include/romdata.h`, `scripts/port/test_tvos_root.c` (new), `scripts/port/test_macos_host.sh`, `port/src/port_macos_data.c`, `port/include/port_macos.h`, `scripts/port/apple_tv_tv_003.md` (new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
 (new, generated), `scripts/port/make_brand_art.py`,
 `scripts/port/brand-art.sha256`, `scripts/port/test_steam_art.py`,
 `scripts/port/tvos/sdl2-scene.patch` (new),

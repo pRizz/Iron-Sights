@@ -8,7 +8,7 @@
 **Status:** Drafted on 2026-12-09 from measurements and a reading of the
 code on `main` at a33c07e; accepted by the owner on 2026-12-09, all four
 [decisions](#decisions-for-the-owner) as recommended. Task 1 (the root on
-tvOS) is done; Task 2 is next.
+tvOS) and Task 2 (the ROM in the app) are done; Task 3 is next.
 
 **Goal:** On tvOS the game finds the builder's ROM in its own app, keeps
 campaign saves and settings where a cache purge cannot reach them, works on
@@ -316,22 +316,28 @@ console names the ROM inside the app and its root inside the app's
   `GE_DATA_ROOT`; after the uninstall it fails if a file of a ROM's size
   is left under `~/Library/Developer/CoreSimulator/Devices/<udid>/data`.
 
-- [ ] **Step 1:** `test_tvos_build.py`'s new cases, failing first:
+- [x] **Step 1:** `test_tvos_build.py`'s new cases, failing first:
   `staged_copy_holds_the_rom_and_is_signed`,
   `staged_copy_removed_after_failure` (an exception inside the context
   leaves no `build/tvos/stage/` entry), `app_still_refuses_a_rom`,
   `run_installs_the_staged_copy_without_ge_rom`,
   `run_fails_when_a_rom_sized_file_is_left`.
-- [ ] **Step 2:** `tvos_build.py`. Then `romdata.c`: on tvOS, after the
+- [x] **Step 2:** `tvos_build.py`. Then `romdata.c`: on tvOS, after the
   root's `Data/`, the first ROM in `SDL_GetBasePath()`'s `Data/`; the
   no-ROM text on tvOS says to install again with
   `tvos_build.py run --rom` (or `install`, TV-004) and offers no Finder
   button.
-- [ ] **Step 3:** `tvos_build.py run --rom ROM`: the console's
+- [x] **Step 3:** `tvos_build.py run --rom ROM`: the console's
   `romdata: ROM =` names `IronSights.app/Data/rom.z64`, the root is in
   `Library/Caches`, the screenshot shows the title stage, and nothing of
   a ROM's size is left after the uninstall.
-- [ ] **Step 4:** The task check; FORK-123; commit; push.
+- [x] **Step 4:** The task check; FORK-123; commit; push.
+  *As done (2026-12-09):* the bundle is found through
+  `portMacExecutablePath` and `portMacBundleResources` (Task 1's flat
+  bundle), not `SDL_GetBasePath()`, so the headless trees have it; the
+  new scan is all under `GE_TVOS` and the root's scan is unedited, so
+  no other build's code changes. `app_still_refuses_a_rom` is the
+  existing `App` cases' refusal, unchanged.
 
 ### Task 3: The store
 

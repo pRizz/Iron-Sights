@@ -23,13 +23,16 @@ catalog port/tvos/Assets.xcassets compiled by actool (the layered icon and the T
 and the tree's Info.plist with actool's keys, signed ad hoc. The bundle identifier is --bundle-id,
 else GE_TVOS_BUNDLE_ID, else the tree's (TV-002 decision 3). It refuses a file of a ROM's size or
 with a ROM's SHA-1 (ge007.*.sha1), and the Apple TV SDK until TV-004 signs for a device. `run`
-boots the simulator if it is shut down, installs the app, launches it with the ROM, a data root
-of build/tvos/run/root and crash reports sent nowhere, keeps its console in
+boots the simulator if it is shut down, copies the app under build/tvos/stage with the ROM at
+Data/rom.z64 (TV-003 Task 2; the copy is removed when the run ends), installs the copy, launches
+it with crash reports sent nowhere (its root is its own Library/Caches), keeps its console in
 build/tvos/run/console.log, saves the simulator's screenshot to build/tvos/run/shot.png after
 --seconds, terminates it, saves the Home screen's, with the icon, to build/tvos/run/home.png,
-uninstalls it (after a failure too) and shuts the simulator down if it booted it.
+uninstalls it (after a failure too), fails if a file of a ROM's size is left in the simulator's
+folder, and shuts the simulator down if it booted it.
 """
 import argparse
+import contextlib
 import hashlib
 import json
 import os
@@ -40,6 +43,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -64,6 +68,9 @@ ROM_BYTES = 12 * 1024 * 1024
 ROM_SHA1_FILES = tuple(ROOT / f"ge007.{region}.sha1" for region in "uej")
 BUNDLE_ID_VARIABLE = "GE_TVOS_BUNDLE_ID"
 RUN = ROOT / "build/tvos/run"
+# TV-003 Task 2: the copy of the app that carries the ROM for one install, removed after it.
+STAGE = ROOT / "build/tvos/stage"
+STAGED_ROM = "Data/rom.z64"
 # A loopback address that refuses, so an automated run sends no crash report.
 SENTRY_OFF = "http://key@127.0.0.1:9/1"
 # The simulator draws an app in software at 3840 x 2160, a title frame in about 0.1 to 0.5 s, so at
@@ -197,6 +204,36 @@ def refuse_rom(bundle: Path) -> None:
             raise ValueError(f"{path} has a ROM's size or hash: an app never carries a ROM")
 
 
+def rom_sized_files(folder: Path) -> list:
+    """Every file under FOLDER of a ROM's size, sorted."""
+    return sorted(path for path in folder.rglob("*") if path.is_file() and not path.is_symlink()
+                  and path.stat().st_size == ROM_BYTES)
+
+
+def device_data(udid: str) -> Path:
+    """The simulator's own folder for device UDID, where an installed app's bundle is kept."""
+    return Path.home() / "Library/Developer/CoreSimulator/Devices" / udid / "data"
+
+
+@contextlib.contextmanager
+def stage(bundle: Path, rom: Path, base: Path = None):
+    """Yield a copy of BUNDLE under BASE (STAGE) holding ROM at STAGED_ROM, signed ad hoc, for one
+    install; the copy is removed on the way out, after a failure too (the Apple TV plan's decision
+    4: the ROM reaches an app only for its builder's own install)."""
+    base = base or STAGE
+    base.mkdir(parents=True, exist_ok=True)
+    folder = Path(tempfile.mkdtemp(prefix="app-", dir=base))
+    try:
+        copy = folder / bundle.name
+        shutil.copytree(bundle, copy, symlinks=True)
+        (copy / STAGED_ROM).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(rom, copy / STAGED_ROM)
+        run("codesign", "--force", "--sign", "-", "--timestamp=none", copy)
+        yield copy
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
 def actool_args(compiled: Path, partial: Path, sdk: str, target: str) -> list:
     """actool's command for the catalog: Assets.car into COMPILED, its Info.plist keys to PARTIAL."""
     return ["xcrun", "actool", "--compile", compiled, "--platform", sdk, "--minimum-deployment-target",
@@ -262,18 +299,24 @@ def wait_uninstalled(udid: str, bundle_id: str, deadline: float = UNINSTALL_SECO
     raise tvos_sim.SimulatorError(f"{bundle_id} was still installed {deadline:g} s after its uninstall")
 
 
+def refuse_rom_left(udid: str) -> None:
+    """Raise when the simulator's folder for UDID still holds a file of a ROM's size."""
+    left = rom_sized_files(device_data(udid))
+    if left:
+        raise ValueError(f"a file of a ROM's size is left in the simulator: {left[0]}")
+
+
 def run_app(bundle: Path, rom: Path, seconds: float, maybe_device, folder: Path = RUN) -> Path:
-    """Install BUNDLE in the simulator, run it SECONDS with ROM and keep its screenshot, then the
-    Home screen's with the app's icon on it; return the first."""
+    """Install a copy of BUNDLE holding ROM in the simulator, run it SECONDS and keep its
+    screenshot, then the Home screen's with the app's icon on it; return the first. The game keeps
+    its own root, in the app's Library/Caches (TV-003 Task 1), and finds the ROM in its bundle."""
     bundle_id = plistlib.loads((bundle / "Info.plist").read_bytes())["CFBundleIdentifier"]
-    (folder / "root").mkdir(parents=True, exist_ok=True)
+    folder.mkdir(parents=True, exist_ok=True)
     console, shot, home = folder / "console.log", folder / "shot.png", folder / "home.png"
     env = dict(os.environ)
-    env.update({tvos_sim.CHILD_PREFIX + "GE_ROM": str(rom),
-                tvos_sim.CHILD_PREFIX + "GE_DATA_ROOT": str(folder / "root"),
-                tvos_sim.CHILD_PREFIX + "GE_SENTRY_DSN": SENTRY_OFF})
-    with tvos_sim.Booted(maybe_device) as udid:
-        app_simctl("install", udid, str(bundle))
+    env.update({tvos_sim.CHILD_PREFIX + "GE_SENTRY_DSN": SENTRY_OFF})
+    with tvos_sim.Booted(maybe_device) as udid, stage(bundle, rom) as staged:
+        app_simctl("install", udid, str(staged))
         try:
             app_simctl("launch", "--terminate-running-process", f"--stdout={console}", f"--stderr={console}",
                        udid, bundle_id, env=env)
@@ -287,6 +330,7 @@ def run_app(bundle: Path, rom: Path, seconds: float, maybe_device, folder: Path 
             raise
         app_simctl("uninstall", udid, bundle_id)
         wait_uninstalled(udid, bundle_id)
+        refuse_rom_left(udid)
     print(f"the console: {console}\nthe screenshot after {seconds:g} s: {shot}\nthe Home screen: {home}")
     return shot
 

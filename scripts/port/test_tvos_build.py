@@ -1,5 +1,6 @@
-"""ROM-free tests for tvos_build.py: SDL2 for tvOS with the scene patch (TV-002 Task 1), and the app
-and its run in the simulator (Task 7)."""
+"""ROM-free tests for tvos_build.py: SDL2 for tvOS with the scene patch (TV-002 Task 1), the app
+and its run in the simulator (Task 7), and the ROM staged into a copy of the app for a run
+(TV-003 Task 2)."""
 import hashlib
 import importlib.util
 import io
@@ -282,9 +283,71 @@ class App(unittest.TestCase):
                 tvos_build.app(write_tree(folder), "appletvos", None, Path(folder) / "app")
 
 
-class Run(unittest.TestCase):
-    def run_app(self, failing=None):
+def write_app(folder):
+    """A stand-in IronSights.app in FOLDER with its Info.plist and game."""
+    app = Path(folder) / "IronSights.app"
+    app.mkdir()
+    (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "io.example.app"}))
+    (app / "IronSights").write_text("game")
+    return app
+
+
+class Stage(unittest.TestCase):
+    def test_staged_copy_holds_the_rom_and_is_signed(self):
+        # Arrange
         calls = []
+        with tempfile.TemporaryDirectory() as folder:
+            app, rom, base = write_app(folder), Path(folder) / "rom.z64", Path(folder) / "stage"
+            rom.write_bytes(b"rom bytes")
+            with mock.patch.object(tvos_build, "run", fake_steps(calls)):
+                # Act
+                with tvos_build.stage(app, rom, base) as copy:
+                    # Assert
+                    self.assertEqual((copy / "Data/rom.z64").read_bytes(), b"rom bytes")
+                    self.assertEqual((copy / "IronSights").read_text(), "game")
+                    self.assertEqual(copy.parent.parent, base)
+            self.assertEqual(calls, ["codesign"])
+            self.assertFalse((app / "Data/rom.z64").exists())
+
+    def test_staged_copy_removed_after_use(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            app, rom, base = write_app(folder), Path(folder) / "rom.z64", Path(folder) / "stage"
+            rom.write_bytes(b"rom")
+            with mock.patch.object(tvos_build, "run"):
+                # Act
+                with tvos_build.stage(app, rom, base):
+                    pass
+            # Assert
+            self.assertEqual(list(base.iterdir()), [])
+
+    def test_staged_copy_removed_after_failure(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            app, rom, base = write_app(folder), Path(folder) / "rom.z64", Path(folder) / "stage"
+            rom.write_bytes(b"rom")
+            with mock.patch.object(tvos_build, "run"):
+                # Act
+                with self.assertRaises(RuntimeError):
+                    with tvos_build.stage(app, rom, base):
+                        raise RuntimeError("install failed")
+            # Assert
+            self.assertEqual(list(base.iterdir()), [])
+
+    def test_rom_sized_files_are_found(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "a/b").mkdir(parents=True)
+            (Path(folder) / "a/b/rom.z64").write_bytes(bytes(tvos_build.ROM_BYTES))
+            (Path(folder) / "a/small").write_bytes(b"x")
+            # Act / Assert
+            self.assertEqual(tvos_build.rom_sized_files(Path(folder)), [Path(folder) / "a/b/rom.z64"])
+
+
+class Run(unittest.TestCase):
+    def run_app(self, failing=None, left=None):
+        calls = []
+        self.installed = None
 
         def simctl(*arguments, env=None):
             calls.append(arguments[0])
@@ -292,20 +355,31 @@ class Run(unittest.TestCase):
                 raise tvos_build.tvos_sim.SimulatorError(f"{arguments[0]} failed")
             if arguments[0] == "launch":
                 self.env = env
+            if arguments[0] == "install":
+                self.installed = Path(arguments[2])
+                self.installed_rom = (self.installed / "Data/rom.z64").exists()
 
         booted = mock.MagicMock()
         booted.return_value.__enter__.return_value = "UDID"
+        self.error = None
         with tempfile.TemporaryDirectory() as folder:
-            app = Path(folder) / "IronSights.app"
-            app.mkdir()
-            (app / "Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": "io.example.app"}))
+            app, rom, data = write_app(folder), Path(folder) / "rom.z64", Path(folder) / "data"
+            rom.write_bytes(b"rom")
+            data.mkdir()
+            if left:
+                (data / "rom.z64").write_bytes(bytes(tvos_build.ROM_BYTES))
             with mock.patch.object(tvos_build, "app_simctl", simctl), \
+                 mock.patch.object(tvos_build, "run"), \
+                 mock.patch.object(tvos_build, "STAGE", Path(folder) / "stage"), \
+                 mock.patch.object(tvos_build, "device_data", lambda udid: data), \
                  mock.patch.object(tvos_build.tvos_sim, "Booted", booted), \
                  mock.patch.object(tvos_build.time, "sleep"):
                 try:
-                    tvos_build.run_app(app, Path("/rom.z64"), 1, None, Path(folder) / "run")
-                except tvos_build.tvos_sim.SimulatorError:
-                    pass
+                    tvos_build.run_app(app, rom, 1, None, Path(folder) / "run")
+                except (tvos_build.tvos_sim.SimulatorError, ValueError) as error:
+                    self.error = error
+            self.app = app
+            self.stage_left = list((Path(folder) / "stage").iterdir())
         return calls
 
     def test_the_app_is_installed_launched_shot_terminated_its_home_shot_and_uninstalled(self):
@@ -326,14 +400,24 @@ class Run(unittest.TestCase):
         calls = self.run_app(failing="launch")
         # Assert
         self.assertEqual(calls[-1], "uninstall")
+        self.assertEqual(self.stage_left, [])
 
-    def test_the_game_gets_the_rom_its_root_and_no_crash_reports(self):
+    def test_run_installs_the_staged_copy_without_ge_rom(self):
         # Arrange / Act
         self.run_app()
         # Assert
-        self.assertEqual((self.env["SIMCTL_CHILD_GE_ROM"], self.env["SIMCTL_CHILD_GE_SENTRY_DSN"]),
-                         ("/rom.z64", tvos_build.SENTRY_OFF))
-        self.assertTrue(self.env["SIMCTL_CHILD_GE_DATA_ROOT"].endswith("run/root"))
+        self.assertNotEqual(self.installed, self.app)
+        self.assertTrue(self.installed_rom)
+        self.assertEqual(self.stage_left, [])
+        self.assertNotIn("SIMCTL_CHILD_GE_ROM", self.env)
+        self.assertNotIn("SIMCTL_CHILD_GE_DATA_ROOT", self.env)
+        self.assertEqual(self.env["SIMCTL_CHILD_GE_SENTRY_DSN"], tvos_build.SENTRY_OFF)
+
+    def test_run_fails_when_a_rom_sized_file_is_left(self):
+        # Arrange / Act
+        self.run_app(left=True)
+        # Assert
+        self.assertRegex(str(self.error), "ROM")
 
 
 if __name__ == "__main__":

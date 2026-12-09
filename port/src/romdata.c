@@ -74,6 +74,9 @@
 #ifdef GE_LP64_ORACLE
 #include "port_lp64_oracle.h"
 #endif
+#ifdef GE_TVOS
+#include "port_macos.h" /* TV-003: the app's flat bundle, which holds the ROM */
+#endif
 
 /* port_console.c: same output as the fprintf(stderr, ...) this replaced,
  * plus a silent copy in the tilde console ring (spec section 7). */
@@ -160,6 +163,9 @@ static const char *romdataSourceName(enum romsource s)
     case ROMSRC_INI:     return "midas.ini [data] rom=";
     case ROMSRC_DATADIR: return "./" ROMDATA_DATA_DIR " scan";
     case ROMSRC_LEGACY:  return "legacy repo baserom (dev)";
+#ifdef GE_TVOS
+    case ROMSRC_BUNDLE:  return "the app's " ROMDATA_DATA_DIR " scan";
+#endif
     default:             return "none";
     }
 }
@@ -1469,6 +1475,43 @@ static void romdataNoteRefusal(const char *path)
 
 const char *romdataPath(void) { return sRomPath; }
 
+#ifdef GE_TVOS
+/* TV-003: loads the first usable ROM in DATADIR, read as SOURCE; returns 1
+ * when one loaded. The root's Data scan in romdataInit, left as it was so
+ * that no other build's code changes, does the same. */
+static int romdataScanDir(const char *datadir, enum romsource source)
+{
+    static char names[ROMDATA_LIST_MAX][256];
+    const int n = romdataListDir(datadir, 0, names, ROMDATA_LIST_MAX);
+    int i;
+
+    for (i = 0; i < n; i++) {
+        char p[1500];
+        snprintf(p, sizeof(p), "%s" PATHSEP "%s", datadir, names[i]);
+        if (romdataTryLoad(p, source, 1)) return 1;
+        romdataNoteRefusal(p);
+    }
+    if (n == 0) {
+        portConLogf("ge: romdata: %s is empty\n", datadir);
+    }
+    return 0;
+}
+
+/* TV-003: the tvOS app's own Data folder, <x>.app/Data, where
+ * tvos_build.py's install puts the builder's ROM (a tvOS app has no folder a
+ * player can drop a file into); "" when the game is not in an app. */
+static void romdataBundleDir(char *out, size_t size)
+{
+    char exe[1024];
+    char app[1024];
+
+    out[0] = '\0';
+    if (portMacExecutablePath(exe, sizeof(exe)) > 0 && portMacBundleResources(exe, app, sizeof(app)) > 0) {
+        snprintf(out, size, "%s%s", app, ROMDATA_DATA_DIR);
+    }
+}
+#endif
+
 s32 romdataInit(int argc, char **argv)
 {
     extern void portShowErrorBox(const char *title, const char *text); /* video.c; weak no-op headless */
@@ -1550,6 +1593,13 @@ s32 romdataInit(int argc, char **argv)
             portConLogf("ge: romdata: %s is empty\n", datadir);
         }
     }
+#ifdef GE_TVOS
+    {
+        char bundledir[1100];
+        romdataBundleDir(bundledir, sizeof(bundledir));
+        if (bundledir[0] != '\0' && romdataScanDir(bundledir, ROMSRC_BUNDLE)) goto done;
+    }
+#endif
     {
         char p[1200];
         snprintf(p, sizeof(p), "%s", portRootPath("baserom.u.z64"));
@@ -1574,7 +1624,26 @@ s32 romdataInit(int argc, char **argv)
         char msg[1700];
         const char *dir = portRootPath(ROMDATA_DATA_DIR);
 
-#if defined(__APPLE__)
+#if defined(GE_TVOS)
+        /* TV-003: a tvOS app has no folder the player can put a file in and
+         * no Finder: the ROM comes with the builder's own install. */
+        (void) dir;
+        if (sRefusedCarts > 0) {
+            snprintf(msg, sizeof(msg),
+                     "No usable GoldenEye 007 ROM found in this app.\n\n"
+                     "%d cart image(s) were found, but none of them is a stock GoldenEye 007 (U) cart: "
+                     "a modded ROM, another region, or a bad dump.\n"
+                     "Install the app again with your own ROM: "
+                     "python3 scripts/port/tvos_build.py run --rom YOUR_ROM.",
+                     sRefusedCarts);
+        } else {
+            snprintf(msg, sizeof(msg),
+                     "No GoldenEye 007 ROM found in this app.\n\n"
+                     "The ROM comes with the install: install the app again with your own ROM, "
+                     "python3 scripts/port/tvos_build.py run --rom YOUR_ROM.\n\n"
+                     "The ROM may be .z64, .v64 or .n64.");
+        }
+#elif defined(__APPLE__)
         /* MAC-003: a bundle's Data folder is in the player's Library, not
          * beside the game, so name it whole; and a Mac cannot hand the game a
          * ROM dragged onto it (MAC-004 may give the bundle a way), so do not
@@ -1632,7 +1701,7 @@ s32 romdataInit(int argc, char **argv)
 #endif
         portConLogf("ge: romdata: %s\n", msg);
         fflush(stderr);
-#if defined(__APPLE__)
+#if defined(__APPLE__) && !defined(GE_TVOS)
         if (portShowErrorBoxChoice("GoldenEye 007", msg, "Show in Finder")) {
             portOpenFolder(folder);
         }
