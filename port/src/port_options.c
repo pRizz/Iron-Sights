@@ -481,6 +481,10 @@ static const struct PortOpt sOpts[] = {
     /* FORK-079: browser touch only (port/web/touch.c keeps the value) */
     TOGGLE("touch_double_tap_fire", "[display]", "Double-Tap Fire\n", PORTOPT_CAT_GAMEPLAY),
 #endif
+#if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
+    /* FORK-125: browser touch only (port/web/touch.c keeps the value) */
+    TOGGLE("touch_hide_with_controller", "[display]", "Hide Touch With Controller\n", PORTOPT_CAT_GAMEPLAY),
+#endif
     TOGGLE("sight_on_screen",    "[display]", "Sight on Screen\n",    PORTOPT_CAT_GAMEPLAY),
     TOGGLE("look_ahead",         "[display]", "Look Ahead\n",         PORTOPT_CAT_GAMEPLAY),
     TOGGLE("ammo_on_screen",     "[display]", "Ammo on Screen\n",     PORTOPT_CAT_GAMEPLAY),

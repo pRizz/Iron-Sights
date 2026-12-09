@@ -49,6 +49,9 @@ int gfx_hud_touch_ammo_box(int side, float out[4])
     for (i = 0; i < 4; i++) out[i] = ammoBox[side][i];
     return 1;
 }
+/* Player 1's prompt device: >= 0 while the controller pressed last and is connected. */
+static s32 promptDevice = -1;
+s32 portInputP1PromptDevice(void) { return promptDevice; }
 s32 portWebControlsLive(void) { return live; }
 s32 portConIsOpen(void) { return consoleOpen; }
 s32 bondinvCountTotalItemsInInv(void) { inventoryReads++; return inventoryCount; }
@@ -379,6 +382,50 @@ static void testControlsOpacityOption(void)
     assert(portWebTouchOptionSet("touch_controls_opacity", 50) && portWebTouchControlsOpacity() == 50);
 }
 
+/* Hide Touch With Controller (FORK-125): on by default; a controller press
+ * hides the controls until a touch wakes them, a key press or unplugging
+ * makes the prompts keyboard ones, or the setting or touch is turned off.
+ * While hidden, prompts name the controller and the ammo is not raised. */
+static void testHideWithController(void)
+{
+    s32 value = -1;
+    assert(portWebTouchOptionGet("touch_hide_with_controller", &value) && value == 1);
+    portWebTouchHudCorner(1, 1);
+    assert(corners[1]);
+    /* Act: the controller presses. Assert: hidden, prompts and HUD follow. */
+    promptDevice = 1;
+    portWebTouchPadUsed();
+    assert(portWebTouchPadInCharge() && !portWebTouchEnabled());
+    portWebTouchHudCorner(1, 1);
+    assert(!corners[1]);
+    portWebTouchWake();
+    assert(!portWebTouchPadInCharge() && portWebTouchEnabled());
+    /* A key press (prompts go to the keyboard) or unplugging shows them. */
+    portWebTouchPadUsed();
+    promptDevice = -1;
+    assert(!portWebTouchPadInCharge());
+    promptDevice = 1;
+    assert(!portWebTouchPadInCharge()); /* the lead was dropped, not paused */
+    /* Off: a press never hides; turning it off mid-lead shows them. */
+    portWebTouchPadUsed();
+    assert(portWebTouchOptionSet("touch_hide_with_controller", 0) && !portWebTouchPadInCharge());
+    portWebTouchPadUsed();
+    assert(!portWebTouchPadInCharge() && portWebTouchEnabled());
+    assert(portWebTouchOptionSet("touch_hide_with_controller", 3));
+    assert(portWebTouchOptionGet("touch_hide_with_controller", &value) && value == 1);
+    /* Touch turned off drops the lead, and an off overlay never takes one. */
+    portWebTouchPadUsed();
+    portWebTouchEnable(0);
+    portWebTouchEnable(1);
+    assert(!portWebTouchPadInCharge());
+    portWebTouchEnable(0);
+    portWebTouchPadUsed();
+    portWebTouchEnable(1);
+    assert(!portWebTouchPadInCharge());
+    promptDevice = -1;
+    portWebTouchHudCorner(1, 0);
+}
+
 int main(void)
 {
     OSContPad pad = {0};
@@ -397,6 +444,7 @@ int main(void)
     testPhoneText();
     testStickSprint();
     testHudClearance();
+    testHideWithController();
     portWebTouchButton(TOUCH_FIRE, 1);
     portWebTouchButton(TOUCH_AIM, 1);
     portWebTouchButton(TOUCH_RELOAD, 1);
@@ -447,6 +495,6 @@ int main(void)
     pad.button = 0;
     portWebTouchPoll(&pad);
     assert(pad.button == 0);
-    puts("Touch bridge: semantic buttons, independent holds, analog movement, stick-overdrag sprint, HUD clearance, menu sticks, slider and list steps, hold-drag, capture and text contexts, phone text, held volume arrows, Double-Tap Fire and Controls Opacity options, reset, bounds and locked-look discard passed.");
+    puts("Touch bridge: semantic buttons, independent holds, analog movement, stick-overdrag sprint, HUD clearance, menu sticks, slider and list steps, hold-drag, capture and text contexts, phone text, held volume arrows, Double-Tap Fire, Controls Opacity and Hide Touch With Controller options, reset, bounds and locked-look discard passed.");
     return 0;
 }

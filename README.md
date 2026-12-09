@@ -119,7 +119,9 @@ weapons. You can also tap a free screen area, then touch it again and hold to fi
 that finger keeps aiming (**Double-Tap Fire** under Gameplay > Iron Sights > Aiming and Movement,
 on by default; a single tap never fires). The controls rest at half strength while you play and
 brighten to 80% under your finger (**Touch Controls Opacity** under Gameplay > Iron Sights > HUD
-Additions: 25-100%). Start opens the watch; A/B navigate its menus. Choose **Modern actions** in
+Additions: 25-100%). Pressing a button on a connected controller hides the touch controls;
+tap the screen to bring them back (**Hide Touch With Controller**, same page, on by
+default). Start opens the watch; A/B navigate its menus. Choose **Modern actions** in
 settings for the previous Fire/Use/Reload controls and More tray. Touch controls
 sit farther inside the safe screen edges. The mobile overlay omits browser
 Pause/Options buttons and leaves gaps between controls available for gestures.

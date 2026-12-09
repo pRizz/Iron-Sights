@@ -1948,6 +1948,19 @@ change the accepted feature behavior.
 
 ## WEB-011 | 2026-10-25 | Touch controls
 
+**Hide Touch With Controller, 2026-12-08:** Issue 11 asked for the touch
+controls to go away while a controller is used. Gameplay > Iron Sights > HUD
+Additions > Hide Touch With Controller (`[display]
+touch_hide_with_controller`, default on): a press on player 1's controller
+hides every touch control, and the first tap on the screen, a key press or
+unplugging the controller brings them back; the waking tap does nothing
+else. Native prompts and the corner ammo follow. Sources: `port/web/touch.c`,
+a one-line hook in `port/src/input_pc.c`, `touch-controls.tsx` and the gated
+rows (FORK-125). Verification: the touch bridge regression in the pinned
+emsdk image and the Chrome touch fixture audit with a new controller step
+pass. Not yet tried on a phone or tablet with a real controller. Next action:
+pair a controller with the owner's tablet after Pages publication.
+
 **A link the game asks for, 2026-12-05:** What's New's Full List on GitHub
 (FORK-117) is the first thing in the game that opens a web page. The game
 calls `Module.onOpenLink` (`port/src/port_whats_new_ui.c`); the page opens

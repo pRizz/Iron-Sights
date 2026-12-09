@@ -16,6 +16,9 @@ let gadgets = true;
 let doubleTapFire = true;
 // Iron Sights > HUD Additions > Touch Controls Opacity (default 50%).
 let controlsOpacity = 50;
+// Hide Touch With Controller: player 1's controller pressed last.
+let padLeads = false;
+let wakes = 0;
 let movement = [0, 0],
     look = [0, 0];
 let stickSprint = false;
@@ -58,6 +61,11 @@ const game = {
     _portWebTouchHasGadgets: () => Number(gadgets && context === 2 && !fileMenu()),
     _portWebTouchDoubleTapFire: () => Number(doubleTapFire),
     _portWebTouchControlsOpacity: () => controlsOpacity,
+    _portWebTouchPadInCharge: () => Number(padLeads),
+    _portWebTouchWake: () => {
+        padLeads = false;
+        wakes++;
+    },
     _portWebTouchHudCorner: (side: number, covered: number) => {
         corners[side] = !!covered;
     },
@@ -126,6 +134,7 @@ Object.assign(globalThis, {
             cursor,
             exported,
             imported,
+            wakes,
         }),
         fileMenu: setFileMenu,
         ammo: (side: number, box?: number[]) => {
@@ -139,6 +148,9 @@ Object.assign(globalThis, {
         },
         controlsOpacity: (percent: number) => {
             controlsOpacity = percent;
+        },
+        controller: (value: boolean) => {
+            padLeads = value;
         },
         menu: (value: boolean) => {
             live = !value;

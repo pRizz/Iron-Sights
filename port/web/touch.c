@@ -34,6 +34,7 @@ extern s32 portOskWebChar(s32 field, s32 index);
 extern void portOskWebClear(void);
 extern void portOskWebAppend(s32 code);
 extern void portOskWebFinish(s32 ok);
+extern s32 portInputP1PromptDevice(void);
 extern void gfx_hud_touch_corner(int side, int covered);
 extern int gfx_hud_touch_ammo_box(int side, float out[4]);
 
@@ -102,6 +103,15 @@ static s32 doubleTapFire = 1;
 static const s32 sOpacitySteps[] = { 25, 35, 50, 75, 100 };
 static s32 controlsOpacity = 50;
 
+/* Hide Touch With Controller (FORK-125; [display] touch_hide_with_controller,
+ * Iron Sights > HUD Additions, browser only): a press on player 1's controller
+ * hides the overlay until the screen is touched again, a key is pressed, or
+ * that controller goes away. input_pc.c reports the press
+ * (portWebTouchPadUsed); the overlay asks portWebTouchPadInCharge each frame
+ * and calls portWebTouchWake on the tap that brings it back. */
+static s32 hideWithController = 1;
+static s32 padLead;
+
 /* An off-list value (a hand-edited midas.ini) takes the nearest step. */
 static s32 touchOpacityStep(s32 value)
 {
@@ -124,6 +134,10 @@ s32 portWebTouchOptionGet(const char *key, s32 *out)
         *out = controlsOpacity;
         return 1;
     }
+    if (strcmp(key, "touch_hide_with_controller") == 0) {
+        *out = hideWithController;
+        return 1;
+    }
     return 0;
 }
 
@@ -137,7 +151,34 @@ s32 portWebTouchOptionSet(const char *key, s32 value)
         controlsOpacity = touchOpacityStep(value);
         return 1;
     }
+    if (strcmp(key, "touch_hide_with_controller") == 0) {
+        hideWithController = value != 0;
+        if (!hideWithController) padLead = 0;
+        return 1;
+    }
     return 0;
+}
+
+/* Player 1's controller pressed a button or pushed a stick (input_pc.c, every
+ * poll it is held). */
+void portWebTouchPadUsed(void)
+{
+    if (enabled && hideWithController) padLead = 1;
+}
+
+/* The controller leads while it pressed last and is still connected: a key
+ * press, or unplugging it, makes player 1's prompts keyboard ones again
+ * (portInputP1PromptDevice), and the controls come back with them. */
+EMSCRIPTEN_KEEPALIVE s32 portWebTouchPadInCharge(void)
+{
+    if (padLead && (!enabled || !hideWithController || portInputP1PromptDevice() < 0)) padLead = 0;
+    return padLead;
+}
+
+/* A touch on the hidden overlay: the controls show again. */
+EMSCRIPTEN_KEEPALIVE void portWebTouchWake(void)
+{
+    padLead = 0;
 }
 
 EMSCRIPTEN_KEEPALIVE s32 portWebTouchControlsOpacity(void)
@@ -157,10 +198,11 @@ EMSCRIPTEN_KEEPALIVE void portWebTouchReset(void)
     moveX = moveY = yaw = pitch = 0;
 }
 
-/* The player's touch controls are on: native prompts then name the overlay's buttons. */
+/* The player's touch controls are on and showing: native prompts then name the
+ * overlay's buttons. While a controller leads they name its controls instead. */
 s32 portWebTouchEnabled(void)
 {
-    return enabled;
+    return enabled && !portWebTouchPadInCharge();
 }
 
 EMSCRIPTEN_KEEPALIVE void portWebTouchEnable(s32 on)
@@ -168,6 +210,7 @@ EMSCRIPTEN_KEEPALIVE void portWebTouchEnable(s32 on)
     on = on != 0;
     if (on != enabled) portWebTouchReset();
     enabled = on;
+    if (!on) padLead = 0;
     if (!on) { /* hidden controls cover nothing */
         gfx_hud_touch_corner(0, 0);
         gfx_hud_touch_corner(1, 0);
@@ -184,7 +227,7 @@ static f32 bounded(f32 value, f32 limit)
  * little and reports where it drew, so the overlay can raise them above it. */
 EMSCRIPTEN_KEEPALIVE void portWebTouchHudCorner(s32 side, s32 covered)
 {
-    gfx_hud_touch_corner(side, covered && enabled);
+    gfx_hud_touch_corner(side, covered && portWebTouchEnabled());
 }
 
 /* One edge of where a corner's ammo last drew, as a canvas fraction (0 left,

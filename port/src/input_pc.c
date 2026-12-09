@@ -7847,6 +7847,9 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
         && (inputSlotAnyButtonDown(idx) || inputSlotStickMoved(idx)))
     {
         s_P1LastInput = PORT_PROMPT_INPUT_PAD;
+#if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
+        { extern void portWebTouchPadUsed(void); portWebTouchPadUsed(); } /* FORK-125 */
+#endif
     }
     if (idx == 0)
     {

@@ -5,6 +5,8 @@
 Adds keyboard-free browser input requested for iPhone, iPad and Android. Touch
 mode defaults on for coarse touchscreens or touch devices without Pointer Lock;
 an on-screen checkbox saves an explicit override independently of game files.
+While player 1's controller pressed last, the overlay hides until the screen
+is touched ([FORK-125](FORK-125.md), Hide Touch With Controller).
 The saved **Touch layout** selector defaults to **N64 controller** for new or
 unset preferences. Its right-hand cluster has a circular blue A, circular green
 B, circular red Start and gray rectangular Z. Their colored fills use 50% alpha
