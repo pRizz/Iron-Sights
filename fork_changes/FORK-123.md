@@ -22,7 +22,8 @@ gallery and its sanitizer build runs clean, but in the simulator large
 polygons near the camera draw wrong, recorded unexplained for TV-004 by
 the owner's choice (2026-12-08). Task 7 (the app, its icons and a run by
 hand) is done: `tvos_build.py app` and `run` make the app and run it in the
-simulator. Task 8 (CI's step on the strict branch) is next.
+simulator. Task 8 (CI builds the tvOS video trees, on the strict
+branch) is done; Task 9 (the hand-over to the laptop) is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -669,6 +670,21 @@ the run a fresh boot's `simctl listapps` had no `iron-sights`.
 codesign, the Info.plist keys and bundle identifier, the ROM refusals, the
 device SDK refused, the run's order, the uninstall after a failure, the
 wait, the child's variables) and `test_steam_art.py` (41) pass.
+
+TV-002 Task 8 (2026-12-09): on `tvos/strict` (d8d80a6), the macOS job's
+step "Build the video game for the tvOS simulator and the Apple TV"
+builds SDL2 for both SDKs with `tvos_build.py sdl` from the pinned
+archive the release step has restored, then `build/tvos/video` and
+`build/tvos/video-device` with their link checks. The two SDL2 prefixes
+are cached under `tvos-sdl-` and the hash of `macos_build.py`,
+`tvos_build.py`, the scene patch and `cmake/tvos.cmake`, saved only on a
+push to `main`. Its timeout is 20 minutes. From scratch on the Mac the
+step's work took 47 s (SDL2 17 s and 16 s, each tree 7 s). The check:
+run 48238648617, dispatched on the branch, ran the step in 3 min 12 s
+with no cache, and the macOS job passed. That run's `tests (harnesses)`
+job failed only at the hand gallery's check ("stale for strict rendering
+inputs"), as AGENTS.md expects on the strict branch until the laptop
+regenerates it; every tvOS test in it passed.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

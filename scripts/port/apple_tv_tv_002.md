@@ -12,7 +12,8 @@ for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
 (the game starts as a tvOS app), 4 (ES 3.0, and the screen is SDL's
 framebuffer), 5 (the tools run the app in the simulator), 6 (the
 comparison, with a picture fault recorded for TV-004) and 7 (the app,
-its icons and a run by hand) are done; Task 8 is next.
+its icons and a run by hand) and 8 (CI builds the video trees) are
+done; Task 9 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -627,10 +628,15 @@ is small, so a slower Mac may need more frames.
   timeout raised to the measured time plus half), `fork_changes/FORK-123.md`
   on `main`
 
-- [ ] **Step 1:** The step, on the branch (the video trees need it).
-- [ ] **Step 2:** The branch's CI run, watched by its ID with a deadline:
+- [x] **Step 1:** The step, on the branch (the video trees need it).
+- [x] **Step 2:** The branch's CI run, watched by its ID with a deadline:
   the step passes. If it cannot run on a branch push, it is checked on
   the laptop's landing run instead, and FORK-123 says so.
+  *As done (2026-12-09):* a branch push does not start the workflow
+  (`push: branches: [main]`), so it was dispatched on the branch: run
+  48238648617, the step in 3 min 12 s without a cache. The timeout is 20
+  minutes, not the measured time plus half: the other build steps' 20,
+  since a cold runner varies more than this step does.
 
 ### Task 9: The hand-over to the laptop
 
