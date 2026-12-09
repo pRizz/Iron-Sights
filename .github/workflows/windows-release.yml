@@ -993,6 +993,8 @@ jobs:
           # Without one, or without its commit here, the notes carry the link alone.
           previous=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 30 --json tagName --jq '.[].tagName' | grep -v -- "-${GITHUB_SHA:0:12}\$" | head -n 1 || true)
           python3 source/scripts/port/whats_new.py since "${previous##*-}" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA" > whats-new.md || printf '%s\n' "## What's new in this build" > whats-new.md
+          # Download buttons for this release's own files; release_buttons.py says why.
+          python3 source/scripts/port/release_buttons.py "$tag" "$GITHUB_SHA" "$GITHUB_REPOSITORY" > buttons.md
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -1033,9 +1035,10 @@ jobs:
 
           Windows, Linux and macOS crash reporting is ON by default. Turn it off in Gameplay > Iron Sights > System > Crash Reporting or set `[diagnostics] crash_reporting=0` in midas.ini. Reports contain technical diagnostics; no minidumps, ROMs or saves are attached. See scripts/port/crash_reporting.md for payload and privacy details.
           '''
+          buttons=Path('buttons.md').read_text(encoding='utf-8')
           news=Path('whats-new.md').read_text()
           every=f"{os.environ['GITHUB_SERVER_URL']}/{m['repository']}/blob/{m['commit']}/WHATS_NEW.md"
-          Path('notes.md').write_text(f"{news}\nEvery day's changes: [WHATS_NEW.md]({every})\n\n## Download and install\n\n{text}")
+          Path('notes.md').write_text(f"{buttons}\n{news}\nEvery day's changes: [WHATS_NEW.md]({every})\n\n## Download and install\n\n{text}", encoding='utf-8')
           PY
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json dist/Iron-Sights-macos-arm64.dmg dist/SHA256SUMS-macos-arm64.txt dist/macos-arm64-build-info.json dist/macos-arm64-build-inputs.json
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest

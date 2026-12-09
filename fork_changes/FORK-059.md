@@ -36,6 +36,15 @@ version on an opaque full square for iOS. The generator writes:
   Simple Icons and Bootstrap Icons) and Inter outlines, the one output that
   is not original art and needs fontTools; `--icons-only` skips them with
   the other text art.
+- since TV-002 Task 7 (FORK-123), the Apple TV app's asset catalog
+  `port/tvos/Assets.xcassets`, drawn by `tvos_brand_art.py`: a layered Home
+  screen icon of three layers (the opaque sky with its vignette, the sight's
+  glow, the sight; `sight_glow` is split out of `sight_picture`, which draws
+  it unless `with_glow=False`) at 400 x 240 and 800 x 480 and the App Store
+  size 1280 x 768, and the Top Shelf image, the Steam banner's design with the
+  title, at 1920 x 720 and 2320 x 720 (wide) and their 2x copies, with the
+  catalog's JSON. `tvos_build.py app` compiles it with `actool`. The Top Shelf
+  images carry the title, so `--icons-only` skips them.
 
 The file names and paths are unchanged, so the `.rc` file, CMake, `gfx_sdl2.cpp`
 and the packager change only in comments that named the old script. Upstream's
@@ -55,7 +64,16 @@ Project Midas press image (`port/include/presskit/`) is deliberately left alone.
 **Sources:** [generator](../scripts/port/make_brand_art.py),
 [checksums](../scripts/port/brand-art.sha256), [executable icon](../port/win/ProjectMidas.ico),
 [window icon](../port/include/icon_rgba.h), [master icon](../port/include/icon.png),
-[macOS icon](../port/mac/IronSights.icns).
+[macOS icon](../port/mac/IronSights.icns),
+[Apple TV catalog](../scripts/port/tvos_brand_art.py).
+**Checks (Apple TV catalog, 2026-12-08):** drawn on the Mac with Pillow
+12.0.0 by calling `tvos_brand_art`'s two functions and `write_checksums`
+alone, so the earlier outputs were not rewritten and their sums are
+unchanged. `test_steam_art.py` passes its 41 tests: the record covers every
+file in the catalog, each image has its role's size at its scale (13
+images), and the Home icon has three layers over an opaque back. `actool`
+compiled it with no warning, and the icon showed on the simulator's Home
+screen while the app was installed.
 **Checks (macOS icon, 2026-12-07):** `test_steam_art.py` passes its 33 tests,
 one of them reading the ten entries and their sizes. With Pillow 13.0.0 the
 generator reproduces every earlier output byte for byte. `iconutil -c iconset`

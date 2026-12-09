@@ -86,7 +86,11 @@ class BrandIcons(unittest.TestCase):
         "port/mac/IronSights.icns",
         *(f".github/readme/{name}.svg" for name in ("windows", "macos", "linux", "steamdeck",
                                                      "browser", "appletv")),
+        # The Apple TV asset catalog (TV-002 Task 7): every file in it is generated.
+        *(path.relative_to(ROOT).as_posix() for path in (ROOT / "port/tvos/Assets.xcassets").rglob("*")
+          if path.is_file()),
     }
+    TVOS_BRAND = ROOT / "port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets"
     # The macOS icon's entries (MAC-004): type, pixel size. ic04 and ic05 hold packed ARGB.
     ICNS_ENTRIES = [("ic04", 16), ("ic05", 32), ("ic07", 128), ("ic08", 256), ("ic09", 512),
                     ("ic10", 1024), ("ic11", 32), ("ic12", 64), ("ic13", 256), ("ic14", 512)]
@@ -103,6 +107,36 @@ class BrandIcons(unittest.TestCase):
         for name, digest in self.recorded().items():
             with self.subTest(name=name):
                 self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), digest)
+
+    def test_the_apple_tv_catalog_names_only_files_it_holds_at_their_role_sizes(self):
+        # Arrange: each role's size, and each image set's scale, from the catalog's own JSON
+        brand = json.loads((self.TVOS_BRAND / "Contents.json").read_text(encoding="utf-8"))
+        expected = {}
+        for asset in brand["assets"]:
+            width, height = (int(part) for part in asset["size"].split("x"))
+            folder = self.TVOS_BRAND / asset["filename"]
+            sets = sorted(folder.glob("*.imagestacklayer/Content.imageset")) or [folder]
+            for imageset in sets:
+                images = json.loads((imageset / "Contents.json").read_text(encoding="utf-8"))["images"]
+                for image in images:
+                    scale = int(image["scale"].rstrip("x"))
+                    expected[imageset / image["filename"]] = (width * scale, height * scale)
+        # Act / Assert
+        self.assertEqual(len(expected), 13)  # 3 layers at 1x and 2x, 3 at 1x, 2 Top Shelf at 1x and 2x
+        for path, size in expected.items():
+            with self.subTest(path=path.relative_to(self.TVOS_BRAND).as_posix()):
+                self.assertEqual(png_size(path), size)
+
+    def test_the_apple_tv_icon_has_three_layers_over_an_opaque_back(self):
+        # Arrange
+        stack = self.TVOS_BRAND / "App Icon.imagestack"
+        # Act
+        layers = [layer["filename"] for layer in
+                  json.loads((stack / "Contents.json").read_text(encoding="utf-8"))["layers"]]
+        back = (stack / "Back.imagestacklayer/Content.imageset/back@1x.png").read_bytes()
+        # Assert: colour type 2 is RGB, with no alpha to show through
+        self.assertEqual(layers, ["Front.imagestacklayer", "Middle.imagestacklayer", "Back.imagestacklayer"])
+        self.assertEqual(back[25], 2)
 
     def test_executable_icon_holds_windows_sizes(self):
         self.assertEqual(ico_sizes(ROOT / "port/win/ProjectMidas.ico"), [16, 24, 32, 48, 64, 128, 256])

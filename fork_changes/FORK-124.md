@@ -1,7 +1,8 @@
 # FORK-124 — README download buttons
 
-**Status:** Implemented on 2026-12-08 on a branch, not yet on `main`; not yet
-seen on GitHub's rendered README page.
+**Status:** README buttons on `main` since 2026-12-08 (`e7a8f78d`), seen on
+GitHub's rendered README page. Release-note buttons added the same day; not
+yet seen on a published release.
 
 **Inherited behaviour:** Upstream's README has no download section. Before
 this entry, the fork's README put one bold Windows link under "Download and
@@ -71,13 +72,38 @@ a README download link names a file that `gh release create` in
 `windows-release.yml` does not upload, when an uploaded player package has no
 README link, when a button image is missing or not recorded in
 `brand-art.sha256`, when the trademark credit line is missing an owner, or
-when the Apple TV button sits inside a link.
-CI runs it through `test_steam_art.py`, which imports its test case.
-`windows-release.yml` is a hand-gallery render input, so a new step there
-would have left the gallery stale, and `bright-builds-checks.yml` is
-managed upstream.
+when the Apple TV button sits inside a link. For the release notes it fails
+when a button names a file the release does not upload or one the README's
+buttons do not offer, when an image is not at the release's commit or not
+recorded in `brand-art.sha256`, when a download is not at the release's tag,
+when the newest-build disclosure, an owner's credit or the Apple TV button's
+lack of a link is missing, or when the workflow no longer puts the buttons at
+the top of the notes. CI runs it through `test_steam_art.py`, which imports
+its test case, so the release workflow (a hand-gallery render input) needs
+no test step of its own, and `bright-builds-checks.yml` is managed upstream.
+
+**Release notes:** each release made by `windows-release.yml` opens with the
+same six buttons, written by `scripts/port/release_buttons.py TAG COMMIT
+OWNER/REPO` (standard library only, since the release job has no fontTools)
+into `buttons.md`, which the notes step puts above "What's new in this build"
+(owner's request, 2026-12-08). A release's notes cannot use the README's
+relative paths, so each image is
+`raw.githubusercontent.com/<repo>/<commit>/.github/readme/<stem>.svg` at the
+release's own commit; GitHub serves those as `image/svg+xml`. Each download
+button links `releases/download/<tag>/<file>` and not `latest`, so an older
+release keeps offering its own build. The Browser button still opens the
+Pages site, which always runs the newest build; the owner kept it with a
+disclosure, so a line under the buttons says the download buttons fetch this
+build and the Browser button always plays the newest one. Apple TV stays as
+the grey Coming soon button with no link, at the owner's request. The notes
+carry their own copy of the trademark credit line. The download buttons
+offer the same four files as the README's; the release's other packages stay
+under Assets, and the existing "Download and install" text is unchanged. The
+notes file is now written as UTF-8 explicitly, for the credit line's ®.
 
 **Sources:** [README](../README.md),
+[release notes buttons](../scripts/port/release_buttons.py),
+[release workflow](../.github/workflows/windows-release.yml),
 [generator](../scripts/port/make_brand_art.py),
 [button drawing](../scripts/port/readme_buttons.py),
 [link check](../scripts/port/test_readme_downloads.py),
@@ -98,3 +124,12 @@ earlier commits had changed (none of this entry's files is a render input),
 so it was regenerated with this worktree's own build: both passes verified
 108 cases and 38 icons with 0 changed image cells; only the source
 fingerprint moved.
+
+**Validation, release notes (2026-12-08, Windows):**
+`test_readme_downloads.py` passes its 11 tests. `release_buttons.py` was run
+with a sample tag and commit and its output read: six images at the commit,
+four downloads at the tag, the Pages link, the unlinked Apple TV button and
+the credit line in UTF-8. Changing `windows-release.yml`, a deferred render
+input, made the hand gallery stale, so it was regenerated again with this
+worktree's own build: 108 cases and 38 icons verified, 0 changed image
+cells.

@@ -5,12 +5,16 @@ GitHub serves only while the newest release has a file of that name. This
 checks every such link against the files windows-release.yml uploads with
 `gh release create`, that every player package is offered somewhere in the
 README, and that the button images exist and come from make_brand_art.py.
+It checks release_buttons.py the same way: the buttons at the top of each
+release's notes name files that release uploads, at its own tag and commit.
 Standard library only. CI runs it through test_steam_art.py, which imports
 its test case, so the release workflow (a gallery render input) needs no step.
 """
 from pathlib import Path
 import re
 import unittest
+
+import release_buttons
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -81,6 +85,48 @@ class ReadmeDownloads(unittest.TestCase):
         self.assertIsNotNone(tag)
         before = text[:tag.start()]
         self.assertGreater(before.rfind("</a>"), before.rfind("<a "))
+
+
+    def test_release_buttons_name_released_files(self):
+        released = released_files(WORKFLOW.read_text(encoding="utf-8"))
+        files = {target for _, target, _ in release_buttons.BUTTONS
+                 if target not in (None, release_buttons.BROWSER)}
+        self.assertEqual(files - released, set(), "release notes link to files the release does not publish")
+        self.assertEqual(files, linked_files(readme()) & files, "release buttons differ from the README's")
+
+    def test_release_buttons_use_the_release_tag_and_commit(self):
+        text = release_buttons.notes("build-9.1-0123456789ab", "0123456789abcdef", "o/r")
+        links = re.findall(r'<a href="([^"]+)">', text)
+        images = re.findall(r'<img src="([^"]+)"', text)
+        self.assertEqual(len(images), len(release_buttons.BUTTONS))
+        for image in images:
+            self.assertTrue(image.startswith("https://raw.githubusercontent.com/o/r/0123456789abcdef/.github/readme/"))
+            self.assertIn(image.split("0123456789abcdef/", 1)[1], CHECKSUMS.read_text(encoding="utf-8"))
+        downloads = [link for link in links if link != release_buttons.PAGES]
+        self.assertEqual(len(downloads), 4)
+        for link in downloads:
+            self.assertTrue(link.startswith("https://github.com/o/r/releases/download/build-9.1-0123456789ab/"))
+        self.assertIn(release_buttons.PAGES, links)
+        self.assertIn("always plays the newest one", text)
+
+    def test_release_coming_soon_button_has_no_link(self):
+        text = release_buttons.notes("t", "c", "o/r")
+        tag = re.search(r'<img src="[^"]*appletv\.svg"[^>]*>', text)
+        self.assertIsNotNone(tag)
+        before = text[:tag.start()]
+        self.assertGreater(before.rfind("</a>"), before.rfind("<a "))
+
+    def test_release_logos_are_credited(self):
+        text = release_buttons.notes("t", "c", "o/r")
+        for owner in ("Microsoft", "Apple Inc.", "Valve Corporation", "Linus Torvalds",
+                      "not affiliated with or endorsed by"):
+            with self.subTest(owner=owner):
+                self.assertIn(owner, text)
+
+    def test_release_workflow_puts_the_buttons_first(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn('scripts/port/release_buttons.py "$tag" "$GITHUB_SHA" "$GITHUB_REPOSITORY" > buttons.md', workflow)
+        self.assertIn('write_text(f"{buttons}\\n{news}', workflow)
 
 
 if __name__ == "__main__":
