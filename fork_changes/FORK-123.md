@@ -16,9 +16,11 @@ recommended. Its Tasks 1 (SDL2 for tvOS with the scene patch), 2 (the
 video tree links for tvOS), 3 (the game starts as a tvOS app) and 4 (ES
 3.0, and the screen is SDL's framebuffer) are done, so the game draws its
 title, menus and missions in the simulator, and 5 (the tools run the app
-in the simulator) is done. Task 6 (the comparison) is under way: its
-simulation, picture digests and sound match aarch64 Linux's and its
-sanitizer build runs clean; its drawn pictures and hands are being read.
+in the simulator) is done, and 6 (the comparison): its simulation,
+picture digests and sound match aarch64 Linux's, its hands match the
+gallery and its sanitizer build runs clean, but in the simulator large
+polygons near the camera draw wrong, recorded unexplained for TV-004 by
+the owner's choice (2026-12-08). Task 7 (the app bundle) is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -495,7 +497,10 @@ tvOS, as in the browser, and the `GE_SHOT` screenshot reads `GL_RGBA` and
 packs it to RGB, the one format ES guarantees. The renderer's ES path
 (`gl_es`, read from the context: GLSL ES, no `noperspective` shading, no
 mip LOD bias) is the browser's, unchanged, but for precision: since Task 6
-tvOS's shaders declare `highp` (step 3 below). In
+tvOS's shaders declare `highp` in both stages, the browser's fragment
+precision and GLSL ES's vertex default (its comments on `tvos/strict`
+blame `mediump` for the near polygons; Task 6 step 3 below found
+`highp` did not mend them). In
 the simulator the legal screen matched the macOS reference's, and at
 1920 x 1080 the gun barrel, Select File, the folder menu, the Dam briefing
 and Dam's intro camera drew whole by eye; `GE_GLSHADOW_CHECK=1` reported
@@ -575,6 +580,57 @@ through `tvos_sim` as the play runs do (`launch`, `environment`, `end`),
 so under `tvos_sim.py run` it runs in the simulator without the host's
 display variables; `test_lp64_equiv_pictures.py` checks it under
 `FakeSimulator`.
+
+Steps 3 and 4 (2026-12-08). The drawn comparison, `--draw --shots 600
+--timeout-scale 30`, ran the 38 cases on Linux's video build in 3,717 s
+and in the simulator in 5,874 s (`mediump`), then again with `highp`
+(`tvos/strict` 38c817b) beside the gallery in 5,112 s. The 24 lockstep
+cases drew the same frames on both; the 14 paced demos fail drawn with
+`demo=1 again`, as on every host, and were read by their screenshots
+alone. Read beside Linux's at picture 1200, the simulator draws large
+polygons near the camera as one flat colour or not at all; the rest of
+each picture matches:
+- Surface: the near snow is a flat lavender wedge, the fog's colour,
+  over the lower left third; Surface 2 the same in its dark red fog.
+- Streets: the column filling Linux's picture is missing; the street
+  behind it shows.
+- The walk: the near water is missing over the lower half; the rock
+  and sky behind show.
+- Bunker 2: the near wall on the left half is two dark red wedges.
+- Silo: a flat blue triangle in the top left corner.
+- Depot: the near crate's side is black below its top edge.
+- Train: the lowest fifth of the picture is black.
+- Temple, four players: each view has a flat dark wedge near the camera.
+- Control, Statue and the other lockstep cases: no difference seen.
+The first run, with `mediump`, also had Control and Statue wrong. The
+pictures are ROM-derived and were not kept: run the
+drawn set on both (TV-002 Task 6 step 3) and read picture 1200.
+
+What was tried, in scratch builds, two hours by the owner's leave:
+- The digests match, so the game sends the same triangles; macOS with
+  `GL_DEPTH_CLAMP` off (the tvOS ES 3.0 has none, so the
+  `gl_Position.z *= 0.3` workaround applies) draws the same views whole.
+- Near clipping is not it: about 2 of 635 triangles a frame have a
+  vertex behind the eye and none one in front of the near plane;
+  clipping those on the CPU, or clamping each vertex's depth to the
+  near plane after the workaround, left the pictures wrong.
+- In runs started in Surface (`GE_STAGE=surface GE_STAGE_AFTER=1`,
+  render thread off, picture 600), vertex fog (`GE_NOPIXFOG=1` or
+  `GE_PIXFOG_PASSTHRU=1`), the per-pixel fog taken from
+  `gl_FragCoord.z`, or the fog's `vGeZw` varying scaled by 1/256 each
+  removed the flat wedge, which suggests the software renderer
+  overflowing a varying. But the scaling in the lockstep cases (render
+  thread on) left Surface's, Streets', the walk's and Bunker 2's
+  picture 1200 byte for byte as before, and Bunker 2's wedges show
+  with vertex fog too. Why the two runs differ is not known.
+TV-004 reads a real Apple TV first; if it shows the fault, start from
+the lockstep cases with `GE_NOPIXFOG=1`.
+
+The gallery (step 4), through the helper on `build/tvos/cmp-video`:
+`OK: 216 captures`, 108 of 108 cases repeating their pose between
+samples, in 1,097 s; the twelve captures (Blue and Snow wardrobes; PP7,
+AK47 and Klobb; regular and aiming down sights) match
+`review/hand-gallery` by eye. Nothing was written there.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
