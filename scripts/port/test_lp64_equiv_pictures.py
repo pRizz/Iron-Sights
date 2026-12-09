@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hand_gallery  # noqa: E402
 import lp64_equiv_pictures  # noqa: E402
 import lp64_play_run  # noqa: E402
+from tvos_sim_testkit import UDID, FakeSimulator  # noqa: E402
 
 TICK = 1800
 GREY = (128, 128, 128)
@@ -206,6 +207,27 @@ class Pictures(unittest.TestCase):
                          ('cocoa', '1', '960x540'))
         self.assertEqual(on_linux['SDL_VIDEODRIVER'], 'offscreen')
         self.assertNotIn('GE_WINDOW_HIDDEN', on_linux)
+
+    def test_a_gallery_capture_in_the_simulator_starts_through_simctl(self):
+        # Arrange: a stand-in game that prints a capture line and exits 0
+        game = self.folder/'game'
+        game.mkdir()
+        executable = game/'IronSights'
+        executable.write_text('#!/bin/sh\necho "hand-gallery capture case=0 sample=1" >&2\n')
+        executable.chmod(0o755)
+        env = {'GE_HAND_GALLERY': '1', 'SDL_VIDEODRIVER': 'cocoa', 'GE_WINDOW_HIDDEN': '1'}
+
+        # Act
+        with FakeSimulator() as simulator, contextlib.redirect_stdout(io.StringIO()):
+            exited, log = lp64_equiv_pictures.run_capture(executable, game, env, self.folder, 30)
+            spawns = [json.loads(line) for line in simulator.log.read_text().splitlines()]
+
+        # Assert: the game ran in the simulator, without the host's display variables
+        self.assertTrue(exited)
+        self.assertIn('case=0 sample=1', log)
+        self.assertEqual([spawn['argv'][:4] for spawn in spawns], [['simctl', 'spawn', UDID, str(executable.resolve())]])
+        self.assertEqual(spawns[0]['env']['GE_HAND_GALLERY'], '1')
+        self.assertNotIn('SDL_VIDEODRIVER', spawns[0]['env'])
 
 
 if __name__ == '__main__':

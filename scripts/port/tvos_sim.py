@@ -14,7 +14,8 @@ unset:
 - `environment(env, cwd)` gives the environment: simctl passes the child only `SIMCTL_CHILD_`
   variables, so every variable the harness set or changed goes under that prefix, its relative paths
   made absolute (the child starts in the device's data folder, not in CWD); the host's display
-  variables (its SDL video driver, the macOS window's hiding) are left out, as the simulator has UIKit.
+  variables (its SDL video driver, the macOS window's hiding) are left out, as the simulator has UIKit,
+  and the game sees no controller (CHILD_DEFAULTS), as a host's tool run has none.
 - `status(code, text)` turns simctl's 128 + n for a signal back into -n, as a host run reports it.
 - `run_child(child, cwd=, env=, ...)` is `subprocess.run` through `launch` and `environment`, with
   `end` after it; a harness that reads the child's output as it comes uses the three itself.
@@ -51,6 +52,11 @@ SIGNAL_LINE = re.compile(r'^Child process terminated with signal (\d+)', re.MULT
 # its SDL video driver and the macOS window's hiding. In the simulator SDL has UIKit alone and the
 # game fills the screen, so none of them is passed (TV-002 Task 5).
 HOST_DISPLAY_VARIABLES = ('SDL_VIDEODRIVER', 'GE_WINDOW_HIDDEN', 'SDL_MAC_BACKGROUND_APP')
+# What every child gets unless the harness sets it: SDL's game controller driver off. The simulator
+# gives the game a controller ('Gamepad', not marked a Siri Remote, so SDL_TV_REMOTE_AS_JOYSTICK
+# leaves it), and the game's prompts then name its buttons, where a host's tool run has none
+# (TV-002 Task 6: a watch page's picture differed from Linux's).
+CHILD_DEFAULTS = {'SDL_JOYSTICK_MFI': '0'}
 
 
 class SimulatorError(Exception):
@@ -171,12 +177,13 @@ def environment(env: dict[str, str], cwd: Optional[Path] = None) -> dict[str, st
     """ENV for the child, as a harness would pass it to a host run whose working folder is CWD (by
     default the current one). In the simulator: the host's variables, without stale SIMCTL_CHILD_ ones,
     plus SIMCTL_CHILD_NAME for each variable ENV sets or changes against the host's, except the host's
-    display (HOST_DISPLAY_VARIABLES); a value naming a file or folder relative to CWD is made
-    absolute."""
+    display (HOST_DISPLAY_VARIABLES), and for each of CHILD_DEFAULTS that ENV does not set; a value
+    naming a file or folder relative to CWD is made absolute."""
     if not os.environ.get(VARIABLE):
         return env
     base = Path(cwd) if cwd is not None else Path.cwd()
     result = {key: value for key, value in os.environ.items() if not key.startswith(CHILD_PREFIX)}
+    result.update({CHILD_PREFIX + key: value for key, value in CHILD_DEFAULTS.items()})
     for key, value in env.items():
         if key.startswith(CHILD_PREFIX) or key in HOST_DISPLAY_VARIABLES or os.environ.get(key) == value:
             continue

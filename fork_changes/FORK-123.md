@@ -16,7 +16,9 @@ recommended. Its Tasks 1 (SDL2 for tvOS with the scene patch), 2 (the
 video tree links for tvOS), 3 (the game starts as a tvOS app) and 4 (ES
 3.0, and the screen is SDL's framebuffer) are done, so the game draws its
 title, menus and missions in the simulator, and 5 (the tools run the app
-in the simulator) is done; Task 6 is next.
+in the simulator) is done. Task 6 (the comparison) is under way: its
+simulation, picture digests and sound match aarch64 Linux's and its
+sanitizer build runs clean; its drawn pictures and hands are being read.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -491,8 +493,9 @@ renderbuffer again just before the swap. ES 3.0 has no
 `GL_CLAMP_TO_BORDER`, so the grown-glyph wrap is `GL_CLAMP_TO_EDGE` on
 tvOS, as in the browser, and the `GE_SHOT` screenshot reads `GL_RGBA` and
 packs it to RGB, the one format ES guarantees. The renderer's ES path
-(`gl_es`, read from the context: GLSL ES with `mediump`, no
-`noperspective` shading, no mip LOD bias) is the browser's, unchanged. In
+(`gl_es`, read from the context: GLSL ES, no `noperspective` shading, no
+mip LOD bias) is the browser's, unchanged, but for precision: since Task 6
+tvOS's shaders declare `highp` (step 3 below). In
 the simulator the legal screen matched the macOS reference's, and at
 1920 x 1080 the gun barrel, Select File, the folder menu, the Dam briefing
 and Dam's intro camera drew whole by eye; `GE_GLSHADOW_CHECK=1` reported
@@ -532,11 +535,54 @@ trees `OK: 702 weak references, 0 strong`, `TVOSSIMULATOR` and `TVOS`,
 `minos 17.0`; the macOS video smoke 20 `PASS` in 2 min 32 s. Step 5 was
 not rerun: no C, C++ or build file changed since Task 4's run.
 
+TV-002 Task 6, steps 1 and 2 (2026-12-08): the tvOS simulator video
+comparison build matches the aarch64 Linux one. The 38 cases twice
+through the helper (no drawing, 506 s) gave `OK: 38 of 38 cases agree
+with themselves`, and against Linux's video build at `main` 9bdd16c
+`sim`, `gfx` and `snd` were 38, 38 and 24 identical, so
+`scripts/port/lp64_equiv_expected.txt` has no line for `a64:tvos`, only
+its header. Three causes made a run differ from itself at frame 1 first,
+each traced in the digest's `GE_GFXDIGEST_DETAIL` call lines:
+- The window's size: the simulator gives every window the screen, so in
+  a comparison build on tvOS `gfx_sdl2.cpp` reports the size asked for
+  (`GE_WINDOW`, 640 x 480) and reads screenshots at it
+  (`#if TARGET_OS_TV && defined(GE_COMPARE)`, on `tvos/strict`).
+- A controller: the simulator gives the game one ('Gamepad', not marked
+  a Siri Remote), and the walk's watch page drew its button names, 276
+  triangles against 280. `tvos_sim.py` gives each child
+  `SDL_JOYSTICK_MFI=0` (`CHILD_DEFAULTS`; a harness may set it), as a
+  host tool run has no controller.
+- A shared root folder: `run_copies.py` placed each case's executable as
+  a hard link of one copy, and the game takes its root folder from the
+  realpath of its executable, which on macOS may name any of a hard
+  link's names. In about 1 run in 25 a case took another running case's
+  folder and read its `Data/shaders.txt`, prewarming a shader there.
+  On macOS each case now gets an APFS clone (`clonefile(2)` through
+  ctypes, which opens no file for writing, so the ETXTBSY race stays
+  gone); other hosts keep the hard link. `test_run_copies.py` checks
+  both.
+
+Step 5: `build/tvos/sanitize-video` (`-DGE_VIDEO=ON -DGE_SANITIZE=ON`,
+ASan's `libclang_rt.asan_tvossim_dynamic.dylib`, `OK: 702 weak
+references, 0 strong`) in the simulator: the 120-frame spawned run made
+the ES 3.0 context and exited 0; Dam (`GE_STAGE=dam GE_STAGE_AFTER=1`,
+render thread on, a 1920 x 1080 drawable) reached its 1,800 frames in
+24 s having drawn 9 pictures, and at 10,000 frames (101 s) 24, each
+exiting 0 with no sanitizer report and no GL error. At the 3840 x 2160
+drawable an ASan picture of Dam took 60 to 80 s. Step 4's gallery capture
+(`scripts/port/lp64_equiv_pictures.py`, `run_capture`) now starts the game
+through `tvos_sim` as the play runs do (`launch`, `environment`, `end`),
+so under `tvos_sim.py run` it runs in the simulator without the host's
+display variables; `test_lp64_equiv_pictures.py` checks it under
+`FakeSimulator`.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
 `.github/workflows/windows-release.yml` (its tests job),
-`scripts/port/tvos_sim_testkit.py` (new),
+`scripts/port/tvos_sim_testkit.py` (new), `scripts/port/run_copies.py`,
+`scripts/port/test_run_copies.py`, `scripts/port/lp64_equiv_pictures.py`,
+`scripts/port/test_lp64_equiv_pictures.py`,
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
 (new), `scripts/port/tvos/sdl2-scene.patch` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),

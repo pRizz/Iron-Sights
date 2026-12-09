@@ -34,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audit_buffers  # noqa: E402
 import lp64_play  # noqa: E402
 import lp64_play_run  # noqa: E402
+import run_copies  # noqa: E402
 from run_copies import SharedExecutable  # noqa: E402
 
 SPAWN_HOLD = 1.5
@@ -205,6 +206,42 @@ class RuntimeLibraries(unittest.TestCase):
 
             # Assert
             self.assertEqual(sorted(path.name for path in Path(case).iterdir()), ['IronSights'])
+
+
+    def test_on_a_mac_each_placed_copy_is_a_file_of_its_own(self):
+        # Arrange: macOS's realpath may give any of a hard-linked file's names, and the game takes
+        # its root folder from its realpath, so two cases sharing one file shared a root (TV-002
+        # Task 6)
+        if sys.platform != 'darwin':
+            self.skipTest('clonefile is APFS\'s')
+        with tempfile.TemporaryDirectory() as source, tempfile.TemporaryDirectory() as one, \
+                tempfile.TemporaryDirectory() as two:
+            executable = Path(source)/'IronSights'
+            executable.write_bytes(b'exe')
+
+            # Act
+            with SharedExecutable(executable) as shared:
+                first, second = shared.place(Path(one)), shared.place(Path(two))
+                inodes = {first.stat().st_ino, second.stat().st_ino, shared.copy.stat().st_ino}
+
+            # Assert
+            self.assertEqual(len(inodes), 3)
+            self.assertEqual((first.read_bytes(), second.read_bytes()), (b'exe', b'exe'))
+            self.assertEqual(first.stat().st_nlink, 1)
+
+    def test_elsewhere_each_placed_copy_is_a_link_to_the_one_copy(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as source, tempfile.TemporaryDirectory() as case:
+            executable = Path(source)/'IronSights'
+            executable.write_bytes(b'exe')
+
+            # Act
+            with mock.patch.object(run_copies.sys, 'platform', 'linux'), SharedExecutable(executable) as shared:
+                child = shared.place(Path(case))
+                same = child.stat().st_ino == shared.copy.stat().st_ino
+
+            # Assert
+            self.assertTrue(same)
 
 
 class VideoDriver(unittest.TestCase):

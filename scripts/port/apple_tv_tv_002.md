@@ -11,7 +11,7 @@ accepted by the owner on 2026-12-08, all three
 for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
 (the game starts as a tvOS app), 4 (ES 3.0, and the screen is SDL's
 framebuffer) and 5 (the tools run the app in the simulator) are done;
-Task 6 is next.
+in Task 6, steps 1, 2 and 5 are done and steps 3 and 4 are running.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -432,6 +432,8 @@ files land where the harnesses look, as on macOS.
   missing surface, a wrong colour, a seam) stops the task. The ES path's
   known differences (no no-perspective shading, no mip LOD bias, the
   shaders' `mediump`) are the browser's and are recorded, not fixed here.
+  *Corrected in Task 6:* the browser's fragment shaders are `highp`, and
+  `mediump` on tvOS broke near polygons; tvOS now declares `highp`.
 - [x] **Step 4:** `GE_GLSHADOW_CHECK=1` over the same run: no mismatch.
   The render thread's two settings both draw. The task check; FORK-123;
   commit the branch; push.
@@ -521,7 +523,7 @@ is small, so a slower Mac may need more frames.
 - Main: `scripts/port/lp64_equiv_expected.txt` (its header only),
   `fork_changes/FORK-123.md`
 
-- [ ] **Step 1:** Build `build/tvos/cmp-video`
+- [x] **Step 1:** Build `build/tvos/cmp-video`
   (`-DGE_VIDEO=ON -DGE_COMPARE=ON` with the toolchain file) and run the 38
   cases twice through the helper: `tvos_sim.py run -- python3
   scripts/port/lp64_equiv.py run --video --rom "$ROM" --set
@@ -531,11 +533,18 @@ is small, so a slower Mac may need more frames.
   in the aarch64 container at the commit of `main` the branch last
   merged. Expected, both: `OK: 38 of 38 cases ran`, `OK: 38 of 38 cases
   agree with themselves`.
-- [ ] **Step 2:** `lp64_equiv.py compare --streams sim`, then `gfx`, then
+- [x] **Step 2:** `lp64_equiv.py compare --streams sim`, then `gfx`, then
   `snd`, `--expect scripts/port/lp64_equiv_expected.txt`, a64 against
   tvOS. Expected: `38 identical`, `38 identical`, `24 identical`. A
   difference is traced to its cause before any line is written; the
   header says `a64:tvos` has no `gfx` or `snd` line either.
+  *As done (2026-12-08):* 38, 38 and 24 identical, after three causes
+  of a run differing from itself were fixed: the comparison build on
+  tvOS reports the window size asked for (`gfx_sdl2.cpp`), a simulator
+  child sees no controller (`tvos_sim.py` `SDL_JOYSTICK_MFI=0`), and on
+  macOS each case gets a clone of the executable, not a hard link
+  (`run_copies.py`), since macOS's realpath of a hard link let two cases
+  share a root folder. FORK-123 has the traces.
 - [ ] **Step 3:** The drawn pixels by eye, as decision 1 says:
   `--draw --shots 600` on both, `lp64_equiv_pictures.py shots A64 TVOS`,
   each tvOS screenshot read beside Linux's. Differences of the ES path,
@@ -545,9 +554,12 @@ is small, so a slower Mac may need more frames.
   through the helper on `build/tvos/cmp-video`; twelve captures (both
   hands, three weapons, two wardrobes) read beside `review/hand-gallery`.
   Nothing is written to that folder.
-- [ ] **Step 5:** The sanitizers with a window: `build/tvos/sanitize-video`
+- [x] **Step 5:** The sanitizers with a window: `build/tvos/sanitize-video`
   (`-DGE_VIDEO=ON -DGE_SANITIZE=ON`), the 120-frame spawned run and Dam's
   1,800 frames with no report. The task check; FORK-123; commit; push.
+  *As done (2026-12-08):* no report in either; Dam ran 1,800 frames and
+  then 10,000 (24 pictures drawn, render thread on, 1920 x 1080), since
+  at 1,800 the render thread drew 9.
 
 ### Task 7: The app, its icons, and a run by hand
 

@@ -15,9 +15,9 @@ case is `CASE: FAIL (reason)`: neither equal nor different).
 
 gallery: the hand gallery's capture mode (GE_HAND_GALLERY=1, hand_gallery.py's FIXTURE_INI and the
 variables hand_gallery.run_game sets, read from it by capture_environment) on EXECUTABLE, offscreen
-(SDL_VIDEODRIVER=offscreen; on macOS a hidden Cocoa window), in DIR/game/ (a copy of the executable,
-removed when it ends; HOME and
-the icon cache inside DIR). The game's output goes to DIR/gallery.engine.log and
+(SDL_VIDEODRIVER=offscreen; on macOS a hidden Cocoa window; under tvos_sim.py run in the tvOS
+simulator, without the host's display variables), in DIR/game/ (a copy of the executable, removed
+when it ends; HOME and the icon cache inside DIR). The game's output goes to DIR/gallery.engine.log and
 DIR/gallery.stdout.log; a progress line every 12 captures gives the count and the seconds so far.
 When all hand_gallery.CASES cases' two samples are written, DIR/gallery.txt gets one line a capture,
 `CASE SAMPLE SHA256 CELL` (the SHA-256 of its RGB pixels, as the gallery's pixels_sha256), and the
@@ -51,6 +51,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import hand_gallery  # noqa: E402
 import lp64_play_run  # noqa: E402
+import tvos_sim  # noqa: E402
 
 RECORD = 'equiv.json'
 GALLERY_FILE = 'gallery.txt'
@@ -200,11 +201,13 @@ def captures_in(log: str) -> list[tuple[int, int, str]]:
 
 def run_capture(executable: Path, game: Path, env: dict[str, str], output: Path, timeout: float) -> tuple[bool, str]:
     """Runs the capture in GAME until it exits or TIMEOUT seconds pass, printing progress; (whether it
-    exited 0 in time, the engine log)."""
+    exited 0 in time, the engine log). Under tvos_sim.py run the game runs in the simulator, with
+    ENV less the host's display variables, as the play runs' children do."""
     engine = output/'gallery.engine.log'
     start, reported = time.monotonic(), 0
     with (output/'gallery.stdout.log').open('wb') as out, engine.open('wb') as errors:
-        process = subprocess.Popen([str(executable)], cwd=game, env=env, stdout=out, stderr=errors)
+        process = subprocess.Popen(tvos_sim.launch(executable), cwd=game, env=tvos_sim.environment(env, game),
+                                   stdout=out, stderr=errors)
         try:
             while process.poll() is None:
                 elapsed = time.monotonic() - start
@@ -224,6 +227,7 @@ def run_capture(executable: Path, game: Path, env: dict[str, str], output: Path,
                 except subprocess.TimeoutExpired:
                     process.kill()
                     process.wait()
+            tvos_sim.end(executable)
     print(f'  the game exited {process.returncode} after {time.monotonic() - start:.0f} s', flush=True)
     return process.returncode == 0, engine.read_text(errors='replace')
 

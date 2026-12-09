@@ -43,7 +43,14 @@
 # `a64:tvos` has no line: TV-001 Task 6 (2026-12-08) found the headless tvOS simulator build (Apple
 # TV 4K, tvOS 27.2, Apple clang, run through tvos_sim.py) identical to the aarch64 Linux build in the
 # `sim` stream of all 38 cases, default profile, 100,975 ticks, both run at 0ce1a05 with no source
-# change. A line for this pair would carry no hash pin, as for `a64:mac`.
+# change. TV-002 Task 6 (2026-12-08) found the tvOS simulator video comparison build (OpenGL ES 3.0,
+# Apple's software renderer, at the asked-for 640 x 480; `tvos/strict` 38c817b, on `main` 9bdd16c,
+# with the comparison size of port/fast3d/gfx_sdl2.cpp) identical to the aarch64 Linux video
+# build at 9bdd16c in `sim`, `gfx` and `snd` of all 38 cases, default profile: 38, 38 and 24 streams.
+# Its runs agreed with themselves only once a simulator child saw no controller (tvos_sim.py
+# CHILD_DEFAULTS) and each case had its own clone of the executable (run_copies.py: macOS's realpath
+# of a hard link let two cases share a root folder and its Data/shaders.txt). So it has no `gfx` or
+# `snd` line either. A line for this pair would carry no hash pin, as for `a64:mac`.
 #
 # `x64:win64` has no line: WIN64-002 (2026-11-27) found the Windows x64 comparison video build
 # (MinGW-w64 GCC 13, run natively on Windows with a real window) identical to the x86_64 Linux one
