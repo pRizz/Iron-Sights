@@ -790,6 +790,19 @@ disassemble the same before and after, the aarch64 gate 0 failed (392
 and 435 files), narrowing and unprototyped OK, `compare_win32.py`
 identical.
 
+TV-003 Task 3's storage research (2026-12-09):
+[apple_tv_storage_research.md](../scripts/port/apple_tv_storage_research.md)
+answers where a tvOS app can keep a player's files, from Apple's
+documentation, the tvOS 27.2 SDK headers and Apple staff answers: on a
+device only `NSUserDefaults` is local, persistent and writable (the
+header: a warning at 512 KB, the process ended at 1 MB); files live in
+`Library/Caches` or `tmp`, which tvOS may purge; iCloud key-value storage
+(1 MB, 1024 keys) and CloudKit need a paid account and a provisioning
+profile; iCloud Documents, GameKit saved games and GameSave are not on
+tvOS. It was asked for when the store's set was bounded at about 950 KB
+in the worst case (about 420 KB with every record slot filled at
+realistic figures, about 6 KB today), past the plan's 400 KB.
+
 TV-003 Task 2 (2026-12-09): the ROM in the app. A tvOS app has no folder
 a player can put a file in, so the builder's ROM comes with the install
 (the Apple TV plan's decision 4). `tvos_build.py run` now copies the app
@@ -830,7 +843,7 @@ code and data (the build stamp differs).
 `scripts/port/test_run_copies.py`, `scripts/port/lp64_equiv_pictures.py`,
 `scripts/port/test_lp64_equiv_pictures.py`,
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
-(new), `port/src/romdata.c`, `port/include/romdata.h`, `scripts/port/test_tvos_root.c` (new), `scripts/port/test_macos_host.sh`, `port/src/port_macos_data.c`, `port/include/port_macos.h`, `scripts/port/apple_tv_tv_003.md` (new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
+(new), `scripts/port/apple_tv_storage_research.md` (new), `port/src/romdata.c`, `port/include/romdata.h`, `scripts/port/test_tvos_root.c` (new), `scripts/port/test_macos_host.sh`, `port/src/port_macos_data.c`, `port/include/port_macos.h`, `scripts/port/apple_tv_tv_003.md` (new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
 (new, generated), `scripts/port/make_brand_art.py`,
 `scripts/port/brand-art.sha256`, `scripts/port/test_steam_art.py`,
 `scripts/port/tvos/sdl2-scene.patch` (new),
