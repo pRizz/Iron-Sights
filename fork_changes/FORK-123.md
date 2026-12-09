@@ -26,7 +26,12 @@ simulator. Task 8 (CI builds the tvOS video trees, on the strict
 branch) is done. Task 9's steps 1 and 2 are done (2026-12-09): the full
 task check passed at the branch's tip, and the laptop regenerated the
 gallery (no image changed) and landed `tvos/strict` on `main` the same
-day; its step 3, the Mac's check on `main`, is next.
+day, and its step 3, the Mac's check on `main`, passed: **TV-002 is done
+(2026-12-09).** The game with its picture and sound builds for tvOS from
+`main`, runs as an app in the simulator, and matches aarch64 Linux's
+simulation, picture digests and sound there; the picture fault near the
+camera is left to TV-004. TV-003 (player data, input and what tvOS lacks)
+is next and has no detailed plan yet.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -724,6 +729,20 @@ and `compare_win32.py` were not rerun on the laptop: the merge brought in
 only `main`'s FORK-125 (the browser's touch controls: a new setting in
 `port/src/` and `src/game/front.c`, and `port/web/`), no strict-tier or
 tvOS file; step 3 rebuilds the tvOS and macOS trees from `main` with it.
+
+TV-002 Task 9 step 3 (2026-12-09), the Mac's check on `main` at 7ec301b
+(the landing 1fe395b and one later web commit), in the main checkout,
+the four tvOS trees built from clean: the headless and device trees
+`OK: 705 weak references, 0 strong`, the simulator's boot and macOS's
+headless boot `OK: ran 600 frames`, `test_macos_build.py` OK; both video
+trees `OK: 702 weak references, 0 strong`, all four `minos 17.0` on
+their platform; the simulator's video smoke at 10,000 frames 20 `PASS`
+in 874 s; macOS's video smoke at 1,800 frames 20 `PASS` in 152 s; the
+five macOS objects of the edited strict-tier files disassemble the same
+with those files as at 9016d9a (`main` before the landing) and as on
+`main`. CI's runs on 1fe395b (48344243019) and 7ec301b (48347179670)
+passed every job, the gate, harness and both macOS jobs included; the
+first saved the tvOS SDL2 cache and the second used it.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

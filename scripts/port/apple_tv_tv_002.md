@@ -15,8 +15,10 @@ comparison, with a picture fault recorded for TV-004), 7 (the app, its
 icons and a run by hand) and 8 (CI builds the video trees) are done, and
 Task 9's steps 1 and 2 (2026-12-09); the laptop's list is done and
 `tvos/strict` is landed on `main` (2026-12-09, the commit "TV-002 Task 9:
-the laptop's gallery, tvos/strict lands on main"). Its step 3, a Mac
-session's check on `main`, is next.
+the laptop's gallery, tvos/strict lands on main"). **Done on
+2026-12-09:** a Mac session rebuilt the tvOS and macOS trees from `main`
+at 7ec301b and reran the task check's steps 1 to 4 there, all passing
+(FORK-123, "TV-002 Task 9 step 3"); TV-003 is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -691,9 +693,12 @@ regenerated with no image changed (only its two input fingerprints) and
 verified, committed on the branch and fast-forwarded onto `main`. The
 landing commit is "TV-002 Task 9: the laptop's gallery, tvos/strict lands
 on main (FORK-123)"; FORK-123 has the run.
-- [ ] **Step 3 (after the landing):** A Mac session rebuilds the tvOS and
+- [x] **Step 3 (after the landing):** A Mac session rebuilds the tvOS and
   macOS trees from `main` and reruns task check steps 2 to 4 there; the
   status row says Done, with the hand-over line for TV-003.
+  *As done (2026-12-09):* at 7ec301b, steps 1 to 4, with the four tvOS
+  trees from clean; the disassembly compared `main` with 9016d9a, its
+  commit before the landing. Every step passed.
 
 ## What this plan does not do
 
