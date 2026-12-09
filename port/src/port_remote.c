@@ -1,0 +1,128 @@
+/* The Siri Remote as a controller (TV-003 Task 5): see port/include/port_remote.h. */
+#include <stddef.h>
+
+#include "port_remote.h"
+
+int portRemoteShape(unsigned vendor, int has_right_stick, int has_start)
+{
+    return vendor == PORT_REMOTE_VENDOR && !has_right_stick && !has_start;
+}
+
+const char *portRemoteButtonName(int button)
+{
+    switch (button)
+    {
+    case PORT_REMOTE_BUTTON_A:
+        return "Select";
+    case PORT_REMOTE_BUTTON_B:
+        return "Menu";
+    case PORT_REMOTE_BUTTON_X:
+        return "Play/Pause";
+    default:
+        return NULL;
+    }
+}
+
+const char *portRemoteAxisName(int axis, int dir)
+{
+    switch (axis)
+    {
+    case PORT_REMOTE_AXIS_LEFTX:
+        return (dir < 0) ? "Touch Surface Left" : "Touch Surface Right";
+    case PORT_REMOTE_AXIS_LEFTY:
+        return (dir < 0) ? "Touch Surface Up" : "Touch Surface Down";
+    default:
+        return NULL;
+    }
+}
+
+int portRemoteCaptureCancels(int is_remote, int button)
+{
+    return is_remote && button == PORT_REMOTE_BUTTON_B;
+}
+
+const char *portRemoteAcceptPrompt(int is_remote)
+{
+    return is_remote ? "Press Select\n" : "Press A\n";
+}
+
+const char *portRemoteUnbindHint(int is_remote)
+{
+    return is_remote ? "Hold Unbinds, Menu Cancels\n" : "Del or Hold to Unbind\n";
+}
+
+int portRemoteKeyControl(int scancode)
+{
+    switch (scancode)
+    {
+    case PORT_REMOTE_SC_RETURN:
+        return PORT_REMOTE_CTL_SELECT;
+    case PORT_REMOTE_SC_ESCAPE:
+        return PORT_REMOTE_CTL_MENU;
+    case PORT_REMOTE_SC_PAUSE:
+        return PORT_REMOTE_CTL_PLAYPAUSE;
+    case PORT_REMOTE_SC_UP:
+        return PORT_REMOTE_CTL_UP;
+    case PORT_REMOTE_SC_DOWN:
+        return PORT_REMOTE_CTL_DOWN;
+    case PORT_REMOTE_SC_LEFT:
+        return PORT_REMOTE_CTL_LEFT;
+    case PORT_REMOTE_SC_RIGHT:
+        return PORT_REMOTE_CTL_RIGHT;
+    default:
+        return PORT_REMOTE_CTL_NONE;
+    }
+}
+
+static int remoteControlValid(int control)
+{
+    return control >= 0 && control < PORT_REMOTE_CTL_COUNT;
+}
+
+void portRemoteKeysPress(PortRemoteKeys *keys, int control)
+{
+    if (!remoteControlValid(control))
+    {
+        return;
+    }
+    keys->down[control] = 1;
+    keys->ticks_left[control] = PORT_REMOTE_MIN_HOLD_TICKS;
+    keys->ms_left[control] = PORT_REMOTE_MIN_HOLD_MS;
+}
+
+void portRemoteKeysRelease(PortRemoteKeys *keys, int control)
+{
+    if (remoteControlValid(control))
+    {
+        keys->down[control] = 0;
+    }
+}
+
+int portRemoteKeysLevel(const PortRemoteKeys *keys, int control)
+{
+    if (!remoteControlValid(control))
+    {
+        return 0;
+    }
+    return keys->down[control] || keys->ticks_left[control] > 0 || keys->ms_left[control] > 0;
+}
+
+void portRemoteKeysAxes(const PortRemoteKeys *keys, int *x, int *y)
+{
+    *x = 32767 * (portRemoteKeysLevel(keys, PORT_REMOTE_CTL_RIGHT) - portRemoteKeysLevel(keys, PORT_REMOTE_CTL_LEFT));
+    *y = 32767 * (portRemoteKeysLevel(keys, PORT_REMOTE_CTL_DOWN) - portRemoteKeysLevel(keys, PORT_REMOTE_CTL_UP));
+}
+
+void portRemoteKeysSettle(PortRemoteKeys *keys, unsigned elapsed_ms)
+{
+    int control;
+
+    for (control = 0; control < PORT_REMOTE_CTL_COUNT; control++)
+    {
+        if (keys->ticks_left[control] > 0)
+        {
+            keys->ticks_left[control]--;
+        }
+        keys->ms_left[control] = (unsigned short) (keys->ms_left[control] > elapsed_ms ? keys->ms_left[control] - elapsed_ms : 0);
+    }
+}

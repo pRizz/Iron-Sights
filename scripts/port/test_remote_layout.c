@@ -1,0 +1,262 @@
+/* The Siri Remote as a controller on a device (TV-003 Task 5,
+ * scripts/port/apple_tv_tv_003.md): port/src/port_remote.c, which tells the
+ * remote from other controllers, names its controls and ends a bind capture
+ * on Menu, and the Apple Remote line of tools/gamecontrollerdefault.txt.
+ * The shapes are SDL 2.32.10's for tvOS 14 and later (SDL_mfijoystick.m:
+ * every controller read through its physical input profile is vendor 0x05AC
+ * product 4; the remote's touch surface is leftx/lefty, its click a, Menu b,
+ * Play/Pause x). The tvOS simulator has no remote controller: its remote
+ * arrives as keys, which drive a virtual remote of the same shape
+ * (port/src/port_tvos_remote.c), so the key core is tested here too. Run by
+ * scripts/port/test_remote_layout.sh. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "port_remote.h"
+
+#define CHECK(cond) \
+    do \
+    { \
+        if (!(cond)) \
+        { \
+            fprintf(stderr, "test_remote_layout: FAILED %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            exit(1); \
+        } \
+    } while (0)
+
+static char sLine[4096];
+
+/* Reads the Apple Remote line of LAYOUTS into sLine. */
+static void readRemoteLine(const char *layouts)
+{
+    FILE *file = fopen(layouts, "r");
+    char line[4096];
+
+    CHECK(file != NULL);
+    sLine[0] = '\0';
+    while (fgets(line, sizeof(line), file) != NULL)
+    {
+        if (strncmp(line, "Apple Remote |", 14) == 0)
+        {
+            snprintf(sLine, sizeof(sLine), "%s", line);
+            break;
+        }
+    }
+    fclose(file);
+    CHECK(sLine[0] != '\0');
+}
+
+/* 1 when the line's bindings hold exactly KEY=VALUE as one entry. */
+static int binds(const char *key, const char *value)
+{
+    char want[128];
+    const char *at = strrchr(sLine, '|');
+    size_t length;
+
+    snprintf(want, sizeof(want), "%s=%s", key, value);
+    length = strlen(want);
+    for (at = at + 1; *at != '\0'; at++)
+    {
+        while (*at == ' ' || *at == ';')
+        {
+            at++;
+        }
+        if (strncmp(at, want, length) == 0 && (at[length] == ';' || at[length] == '\n' || at[length] == '\0'))
+        {
+            return 1;
+        }
+        at = strchr(at, ';');
+        if (at == NULL)
+        {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+static void remote_term_matches_the_remote_only(void)
+{
+    // Arrange: vendor, a right stick, a Start button
+    // Act / Assert
+    CHECK(portRemoteShape(0x05AC, 0, 0) == 1);  /* the Siri Remote */
+    CHECK(portRemoteShape(0x05AC, 1, 1) == 0);  /* the simulator's 'Gamepad', any profile pad */
+    CHECK(portRemoteShape(0x054C, 1, 1) == 0);  /* a DualSense */
+    CHECK(portRemoteShape(0x045E, 1, 1) == 0);  /* an Xbox pad */
+    CHECK(portRemoteShape(0x057E, 0, 0) == 0);  /* a Joy-Con, no stick pair and no Start of its own */
+}
+
+static void the_line_carries_the_remote_term(void)
+{
+    // Act
+    const char *terms = strchr(sLine, '|');
+
+    // Assert
+    CHECK(terms != NULL && strstr(terms, " remote") != NULL && strstr(terms, "n64") != NULL);
+}
+
+static void play_pause_is_start(void)
+{
+    // Act / Assert
+    CHECK(binds("start", "x"));
+}
+
+static void menu_is_menu_back(void)
+{
+    // Act / Assert
+    CHECK(binds("menu_back", "b"));
+    CHECK(binds("b", "b"));
+}
+
+static void select_is_menu_accept(void)
+{
+    // Act / Assert: and the click fires, the N64's Z
+    CHECK(binds("menu_accept", "a"));
+    CHECK(binds("z", "a"));
+}
+
+static void the_touch_surface_is_the_stick(void)
+{
+    // Act / Assert
+    CHECK(binds("stick_x", "leftx+"));
+    CHECK(binds("stick_y", "lefty-"));
+}
+
+static void remote_names_its_controls(void)
+{
+    // Act / Assert
+    CHECK(strcmp(portRemoteButtonName(PORT_REMOTE_BUTTON_A), "Select") == 0);
+    CHECK(strcmp(portRemoteButtonName(PORT_REMOTE_BUTTON_B), "Menu") == 0);
+    CHECK(strcmp(portRemoteButtonName(PORT_REMOTE_BUTTON_X), "Play/Pause") == 0);
+    CHECK(portRemoteButtonName(PORT_REMOTE_BUTTON_X + 1) == NULL);
+    CHECK(strcmp(portRemoteAxisName(PORT_REMOTE_AXIS_LEFTX, -1), "Touch Surface Left") == 0);
+    CHECK(strcmp(portRemoteAxisName(PORT_REMOTE_AXIS_LEFTX, 1), "Touch Surface Right") == 0);
+    CHECK(strcmp(portRemoteAxisName(PORT_REMOTE_AXIS_LEFTY, -1), "Touch Surface Up") == 0);
+    CHECK(strcmp(portRemoteAxisName(PORT_REMOTE_AXIS_LEFTY, 1), "Touch Surface Down") == 0);
+    CHECK(portRemoteAxisName(PORT_REMOTE_AXIS_LEFTY + 1, 1) == NULL);
+}
+
+static void remote_menu_cancels_capture(void)
+{
+    // Act / Assert: Menu cannot be held, so it can never be a bind worth having
+    CHECK(portRemoteCaptureCancels(1, PORT_REMOTE_BUTTON_B) == 1);
+    CHECK(portRemoteCaptureCancels(1, PORT_REMOTE_BUTTON_A) == 0);
+    CHECK(portRemoteCaptureCancels(0, PORT_REMOTE_BUTTON_B) == 0);
+}
+
+static void remote_keys_map_to_the_remote(void)
+{
+    // Act / Assert
+    CHECK(portRemoteKeyControl(PORT_REMOTE_SC_RETURN) == PORT_REMOTE_CTL_SELECT);
+    CHECK(portRemoteKeyControl(PORT_REMOTE_SC_ESCAPE) == PORT_REMOTE_CTL_MENU);
+    CHECK(portRemoteKeyControl(PORT_REMOTE_SC_PAUSE) == PORT_REMOTE_CTL_PLAYPAUSE);
+    CHECK(portRemoteKeyControl(PORT_REMOTE_SC_UP) == PORT_REMOTE_CTL_UP);
+    CHECK(portRemoteKeyControl(PORT_REMOTE_SC_DOWN) == PORT_REMOTE_CTL_DOWN);
+    CHECK(portRemoteKeyControl(PORT_REMOTE_SC_LEFT) == PORT_REMOTE_CTL_LEFT);
+    CHECK(portRemoteKeyControl(PORT_REMOTE_SC_RIGHT) == PORT_REMOTE_CTL_RIGHT);
+    CHECK(portRemoteKeyControl(4) == PORT_REMOTE_CTL_NONE);   /* SDL_SCANCODE_A */
+}
+
+static void a_tap_lasts_two_slow_ticks(void)
+{
+    // Arrange: a swipe's press and release in the same instant, on a
+    // machine whose ticks are far apart (the simulator's are 400 ms)
+    PortRemoteKeys keys;
+    memset(&keys, 0, sizeof(keys));
+    portRemoteKeysPress(&keys, PORT_REMOTE_CTL_SELECT);
+    portRemoteKeysRelease(&keys, PORT_REMOTE_CTL_SELECT);
+
+    // Act / Assert: the first tick may have read the controller before the
+    // press was polled; the second cannot have
+    portRemoteKeysSettle(&keys, 400);
+    CHECK(portRemoteKeysLevel(&keys, PORT_REMOTE_CTL_SELECT) == 1);
+    portRemoteKeysSettle(&keys, 400);
+    CHECK(portRemoteKeysLevel(&keys, PORT_REMOTE_CTL_SELECT) == 0);
+}
+
+static void a_tap_lasts_the_minimum_time_at_full_speed(void)
+{
+    // Arrange: ticks 16 ms apart
+    PortRemoteKeys keys;
+    int tick;
+    memset(&keys, 0, sizeof(keys));
+    portRemoteKeysPress(&keys, PORT_REMOTE_CTL_RIGHT);
+    portRemoteKeysRelease(&keys, PORT_REMOTE_CTL_RIGHT);
+
+    // Act / Assert: down for PORT_REMOTE_MIN_HOLD_MS, not two ticks
+    for (tick = 0; tick < 6; tick++)
+    {
+        portRemoteKeysSettle(&keys, 16);
+    }
+    CHECK(portRemoteKeysLevel(&keys, PORT_REMOTE_CTL_RIGHT) == 1);   /* 96 ms */
+    portRemoteKeysSettle(&keys, 16);
+    CHECK(portRemoteKeysLevel(&keys, PORT_REMOTE_CTL_RIGHT) == 0);   /* 112 ms */
+}
+
+static void a_held_key_stays_down_until_released(void)
+{
+    // Arrange
+    PortRemoteKeys keys;
+    int tick;
+    memset(&keys, 0, sizeof(keys));
+    portRemoteKeysPress(&keys, PORT_REMOTE_CTL_MENU);
+    for (tick = 0; tick < 10; tick++)
+    {
+        portRemoteKeysSettle(&keys, 400);
+    }
+
+    // Act / Assert
+    CHECK(portRemoteKeysLevel(&keys, PORT_REMOTE_CTL_MENU) == 1);
+    portRemoteKeysRelease(&keys, PORT_REMOTE_CTL_MENU);
+    CHECK(portRemoteKeysLevel(&keys, PORT_REMOTE_CTL_MENU) == 0);
+}
+
+static void arrows_push_the_touch_surface(void)
+{
+    // Arrange
+    PortRemoteKeys keys;
+    int x = 1;
+    int y = 1;
+    memset(&keys, 0, sizeof(keys));
+    portRemoteKeysPress(&keys, PORT_REMOTE_CTL_UP);
+    portRemoteKeysPress(&keys, PORT_REMOTE_CTL_LEFT);
+    portRemoteKeysPress(&keys, PORT_REMOTE_CTL_RIGHT);
+
+    // Act
+    portRemoteKeysAxes(&keys, &x, &y);
+
+    // Assert: up is SDL's negative y; left and right together cancel
+    CHECK(y == -32767);
+    CHECK(x == 0);
+}
+
+static void remote_prompts_name_its_controls(void)
+{
+    // Act / Assert: the remote has no A and no Delete key
+    CHECK(strcmp(portRemoteAcceptPrompt(1), "Press Select\n") == 0);
+    CHECK(strcmp(portRemoteAcceptPrompt(0), "Press A\n") == 0);
+    CHECK(strcmp(portRemoteUnbindHint(1), "Hold Unbinds, Menu Cancels\n") == 0);
+    CHECK(strcmp(portRemoteUnbindHint(0), "Del or Hold to Unbind\n") == 0);
+}
+
+int main(int argc, char **argv)
+{
+    CHECK(argc == 2);
+    readRemoteLine(argv[1]);
+    remote_term_matches_the_remote_only();
+    the_line_carries_the_remote_term();
+    play_pause_is_start();
+    menu_is_menu_back();
+    select_is_menu_accept();
+    the_touch_surface_is_the_stick();
+    remote_names_its_controls();
+    remote_menu_cancels_capture();
+    remote_keys_map_to_the_remote();
+    a_tap_lasts_two_slow_ticks();
+    a_tap_lasts_the_minimum_time_at_full_speed();
+    a_held_key_stays_down_until_released();
+    arrows_push_the_touch_surface();
+    remote_prompts_name_its_controls();
+    puts("test_remote_layout: PASS");
+    return 0;
+}

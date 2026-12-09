@@ -21,6 +21,7 @@
 #include <ultra64.h>
 #include <bondconstants.h>   /* PLAYER_OPTION_* - the real enum, not a copy */
 
+#include "port_remote.h" /* TV-003: the remote's unbind line */
 #include "port_watchpages.h"
 #include "port_enhanced_fonts.h"
 #include "port_download_page.h"   /* FORK-052, FORK-053 */
@@ -948,7 +949,15 @@ static void dynBuild(s32 page)
         sResetArmed = 0;
         dynPush(PWROW_ACTION, NULL, NULL, 0);
         /* how to unbind: Delete, or any button held two seconds */
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+        {   /* TV-003: the remote has no Delete, and Menu ends a capture */
+            extern s32 portInputDeviceIsRemote(s32 dev);
+
+            dynPush(PWROW_HINT, NULL, portRemoteUnbindHint(portInputDeviceIsRemote(sDevice)), 0);
+        }
+#else
         dynPush(PWROW_HINT, NULL, "Del or Hold to Unbind\n", 0);
+#endif
         if (portBindModeCanN64(sDevice))
         {
             dynPush(PWROW_BINDMODE, NULL, "Bindings\n", 0);

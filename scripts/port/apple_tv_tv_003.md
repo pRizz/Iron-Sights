@@ -450,21 +450,30 @@ console names the ROM inside the app and its root inside the app's
   | remote | stick_x=leftx+; stick_y=lefty-; start=x; menu_accept=a;
   menu_back=b; ...`, its play bindings per decision 1.
 
-- [ ] **Step 1:** In the simulator, through the simulator's remote (Back,
+- [x] **Step 1:** In the simulator, through the simulator's remote (Back,
   Play/Pause, arrows, select): the name, vendor, product, buttons and axes
   SDL reports for the remote, from a one-off log line in a scratch build.
   Record them in FORK-123; if the remote cannot be told from a profile
   controller by the term above, stop and report.
-- [ ] **Step 2:** `test_remote_layout.sh`, failing first:
+- [x] **Step 2:** `test_remote_layout.sh`, failing first:
   `remote_term_matches_the_remote_only` (the remote's reported shape, a
   DualSense's and an Xbox pad's), `play_pause_is_start`,
   `menu_is_menu_back`, `select_is_menu_accept`,
   `remote_names_its_controls` ("Select", "Menu", "Play/Pause",
   "Touch Surface"), `remote_menu_cancels_capture`.
-- [ ] **Step 3:** The files above. The fixed prompts change only on tvOS
+- [x] **Step 3:** The files above. The fixed prompts change only on tvOS
   (`GE_TVOS`).
-- [ ] **Step 4:** The test passes at every width; the task check;
+- [x] **Step 4:** The test passes at every width; the task check;
   FORK-123; commit; push.
+  *As done (2026-12-09):* the simulator has no remote controller; its
+  remote arrives as keys, so (owner, 2026-12-09) those keys drive a
+  virtual controller of the remote's shape (`port_tvos_remote.c`), the
+  layout is written from SDL's source and the device confirms it at
+  TV-004. The layout carries `n64` too, and play binds z to the click.
+  The rules and prompts live in a plain-C `port_remote.c` so the test
+  needs no SDL. The stepping rows needed no change (Select opens their
+  lists). A press lasts at least 100 ms and two game ticks. The test
+  has 14 cases.
 
 ### Task 6: Menu, the Home screen and leaving the foreground
 

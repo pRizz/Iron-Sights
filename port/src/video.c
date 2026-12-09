@@ -12,6 +12,9 @@
 #include <stdbool.h>
 #include <ultra64.h>
 #include "port_modal.h"
+#ifdef GE_TVOS
+#include "port_remote.h" /* TV-003: the remote's keys */
+#endif
 #include "port_graphics.h"   /* FORK-082: the Graphics defaults in the fresh midas.ini */
 #include "port_crosshair.h"
 #include "port_enhanced_fonts.h"
@@ -4784,6 +4787,23 @@ void videoGetPad(OSContPad *pad)
             sFiltKeys[SDL_SCANCODE_F1] = 0;
             keys = sFiltKeys;
         }
+#ifdef GE_TVOS
+        { /* TV-003: the remote's keys drive the virtual remote
+           * (port_tvos_remote.c), never the keyboard's binds */
+            static const int remote[] = { PORT_REMOTE_SC_RETURN, PORT_REMOTE_SC_ESCAPE, PORT_REMOTE_SC_PAUSE,
+                PORT_REMOTE_SC_UP, PORT_REMOTE_SC_DOWN, PORT_REMOTE_SC_LEFT, PORT_REMOTE_SC_RIGHT };
+
+            if (keys != sFiltKeys)
+            {
+                SDL_memcpy(sFiltKeys, keys, SDL_NUM_SCANCODES);
+            }
+            for (i = 0; i < (int) SDL_arraysize(remote); i++)
+            {
+                sFiltKeys[remote[i]] = 0;
+            }
+            keys = sFiltKeys;
+        }
+#endif
         { /* `moved` is per poll and several polls can run between one tick and the next mouse
            * report, so latch it until the watch layer reads it (else the
            * crosshair shows only after a click). */

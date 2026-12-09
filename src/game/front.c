@@ -6805,6 +6805,21 @@ static s32 portSheetRowDisabled(s32 row)
     return 0;
 }
 
+/* "Press A" on a row Select acts on; on tvOS, "Press Select" when player 1
+ * is on the Siri Remote (TV-003) */
+static const char *portSheetAcceptPrompt(void)
+{
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    extern s32 portInputDeviceIsRemote(s32 dev);
+    extern s32 portInputP1PromptDevice(void);
+    extern const char *portRemoteAcceptPrompt(int is_remote);
+
+    return portRemoteAcceptPrompt(portInputDeviceIsRemote(portInputP1PromptDevice()));
+#else
+    return "Press A\n";
+#endif
+}
+
 /** The value column: the pending pick (red) if there is one, else what is live. */
 static const char *portSheetValueText(s32 row, s32 *colour)
 {
@@ -6822,7 +6837,7 @@ static const char *portSheetValueText(s32 row, s32 *colour)
     }
     if (port_sheet_row_kind[row] == SHROW_SAVELAYOUT)
     {
-        return (portInputDeviceCount() > 1) ? "Press A\n" : "No Pad\n";
+        return (portInputDeviceCount() > 1) ? portSheetAcceptPrompt() : "No Pad\n";
     }
     if (port_sheet_row_kind[row] == SHROW_MANAGELAYOUT)
     {
@@ -6887,7 +6902,7 @@ static const char *portSheetValueText(s32 row, s32 *colour)
             *colour = PORT_SHEET_COL_DIM;
             return "Built In\n";
         }
-        return "Press A\n";
+        return portSheetAcceptPrompt();
     }
     if (port_sheet_row_kind[row] == SHROW_LAYOUT)
     {
@@ -9651,6 +9666,12 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
          * unbind, in the Exit prompt's window - Delete, or any button held
          * two seconds (the unbind at the top of the sheet tick) */
         const char *unbind = "Del or Hold to Unbind\n";
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+        extern s32 portInputDeviceIsRemote(s32 dev);
+        extern const char *portRemoteUnbindHint(int is_remote);
+
+        unbind = portRemoteUnbindHint(portInputDeviceIsRemote(port_sheet_bind_dev));   /* TV-003 */
+#endif
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
         extern s32 portWebTouchEnabled(void);
 

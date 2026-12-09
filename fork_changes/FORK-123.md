@@ -35,8 +35,8 @@ is next: its detailed plan,
 [apple_tv_tv_003.md](../scripts/port/apple_tv_tv_003.md), drafted on
 2026-12-09 at `main` a33c07e, was accepted by the owner the same day
 with its four decisions as recommended. Its Task 1 (the root on tvOS) is
-done, Task 2 (the ROM in the app), Task 3 (the store) and Task 4 (the
-storage check); Task 5 (the remote) is next.
+done, Task 2 (the ROM in the app), Task 3 (the store), Task 4 (the
+storage check) and Task 5 (the remote); Task 6 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -918,6 +918,77 @@ four tvOS trees and both macOS ones link with `0 strong`, both boots
 `OK: ran 600 frames`, the tests pass, the aarch64 gate 0 failed,
 narrowing and unprototyped OK, `compare_win32.py` identical.
 
+TV-003 Task 5 (2026-12-09): the remote. Step 1, in the simulator: SDL
+opens no Siri Remote controller there; the simulator's remote arrives as
+keys (`SDL_uikitview.m`: the arrows, Select as Return, Menu as Escape,
+Play/Pause as Pause), and its `Gamepad` (vendor 05AC, product 0004) is a
+full extended pad. On a device SDL (tvOS 14 and later) reads the remote
+through its physical input profile, as vendor 05AC product 0004 like
+every profile controller, with Select a, Menu b (a 250 ms pulse that
+cannot be held) and Play/Pause x, no Start and no right stick; that is
+read from SDL's source, not measured. The owner chose (2026-12-09) to
+give the simulator's remote keys their meaning, write the layout from
+SDL's source, test it without a device and confirm it on the Apple TV at
+TV-004. `port/src/port_remote.c` (plain C, no SDL; `port_remote.h`)
+holds the remote's rules: its shape (`portRemoteShape`: Apple's vendor
+ID, no right stick, no Start), the names of its controls (Select, Menu,
+Play/Pause, Touch Surface), its prompts ("Press Select"; an unbind line
+without Delete), Menu ending a binding capture (it cannot be held, so
+it ends the capture as Escape does on a keyboard), the keys' controls
+and their minimum hold. `tools/gamecontrollerdefault.txt` gains the
+match term `remote` and the layout `Apple Remote | remote, n64 |
+stick_x=leftx+; stick_y=lefty-; z=a; b=b; start=x; menu_accept=a;
+menu_back=b`: the N64's one-stick play, the touch surface moving and
+turning, the click firing, Menu as B (use, and back in menus) and
+Play/Pause as Start. `input_pc.c` matches the term on every platform
+(`inputIsRemote`, through `SDL_GameControllerGetVendor`, `HasAxis` and
+`HasButton`, SDL 2.0.14; the game already needs 2.0.18 for
+`HasRumble`), names the remote's controls through a fourth pad style
+and ends a capture on Menu. On tvOS, where SDL opens no remote,
+`port/src/port_tvos_remote.c` turns the remote's keys into a virtual
+controller of the remote's shape (`SDL_JoystickAttachVirtualEx`: vendor
+05AC, product 0004, buttons a, b and x, the left stick, named `Siri
+Remote (keys)`), attached at the first such key, so a device whose
+remote SDL opens never shows it; those keys leave the keyboard's binds
+(`video.c`) and make player 1's prompts the pad's. A press stays down
+for at least 100 ms and at least two game ticks
+(`PORT_REMOTE_MIN_HOLD_MS`, `PORT_REMOTE_MIN_HOLD_TICKS`, settled from
+`portInputMouseTickConsume`): SDL releases a swipe's arrow at the next
+event pump, and the game reads the stick from each tick's last sample,
+so a press settled by polls or by time alone was often never seen; a
+hold of six ticks crossed the whole screen in the simulator, whose ticks
+are about 400 ms apart, and wall time keeps a tap the same length at 60
+ticks a second. The two value rows that step only on the D-pad
+(`front.c`) need no change: Select opens their lists. The prompts change
+only under `GE_TVOS`: the binding sheet's "Press A" reads "Press
+Select" for a remote (`front.c`), and its unbind line and the watch's
+(`port_watchpages.c`) drop Delete. The check: `test_remote_layout.sh`
+(ROM-free, at every width `harness_widths.sh` offers, in CI's harness
+job) with 14 cases, each seen failing first (the term matches the remote
+only, the line carries it, Play/Pause is Start, Menu is menu back,
+Select is menu accept, the touch surface is the stick, the remote's
+control names, Menu cancels a capture, the keys' controls, a tap lasts
+two slow ticks, a tap lasts the minimum time at full speed, a held key
+stays down until released, the arrows push the touch surface, the
+remote's prompts). In the simulator, through its remote: SDL took the
+virtual remote's mapping `Siri Remote (keys),a:b0,b:b1,x:b2,leftx:a0,
+lefty:a1`; an arrow tap moves the Files screen's crosshair a short step
+(about a twelfth of the screen) in each direction and Down moves the
+folder's highlight; Select opens a folder; Play/Pause leaves the title
+and opens a folder (player 1's samples carried Start, 0x1000); Menu
+backs out of mission select to the folder and from the folder to Files
+(B, 0x4000). The simulator draws a menu frame only every 6 s on screen
+changes while the game runs on, so a screenshot taken soon after a
+press shows the screen before it. The task check: the four tvOS trees and
+both macOS ones link with `0 strong`, both boots `OK: ran 600 frames`,
+the tests pass, the aarch64 gate 0 failed, narrowing and unprototyped
+OK. Of the four shared files' macOS objects only `input_pc.c`'s
+differs (the term and the pad style are every platform's). Windows'
+exe differs (`compare_win32.py`): of its 401 objects four differ, and
+in `front.c`, `video.c` and `port_watchpages.c` only the debug
+sections (their lines moved), so its code and data change only in
+`input_pc.c`, with three more SDL imports.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -941,7 +1012,12 @@ narrowing and unprototyped OK, `compare_win32.py` identical.
 `scripts/port/tvos/sdl2-scene.patch` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
-`port/src/input_pc.c`, `port/src/video.c`, and on `tvos/strict`
+`port/src/input_pc.c`, `port/src/video.c`, `port/src/port_remote.c` (new),
+`port/include/port_remote.h` (new), `port/src/port_tvos_remote.c` (new),
+`port/include/port_tvos_remote.h` (new), `tools/gamecontrollerdefault.txt`,
+`src/game/front.c`, `port/src/port_watchpages.c`,
+`scripts/port/test_remote_layout.sh` (new),
+`scripts/port/test_remote_layout.c` (new), and on `tvos/strict`
 `port/fast3d/gfx_sdl2.cpp`, `port/fast3d/gfx_opengl.cpp`,
 `port/fast3d/gfx_gl_screen.inl` (new), `port/fast3d/save_transfer.cpp`,
 `port/fast3d/weapon_worker.cpp`, `port/fast3d/posix_dialog.cpp`,
