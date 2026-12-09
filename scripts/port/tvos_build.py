@@ -6,8 +6,10 @@ deployment target cmake/tvos.cmake names, for the simulator or the Apple TV. The
 shows a window only in a window scene, and SDL2 2.32.10 gives its window none, so the build
 applies scripts/port/tvos/sdl2-scene.patch first, checking that it applies whole. The same patch
 lets the remote's Menu reach UIKit while the game allows the Home screen (TV-003 Task 6; SDL's
-view otherwise keeps every press from UIKit). Source paths
-are mapped to relative ones, so no file names the tree or the builder's home.
+view otherwise keeps every press from UIKit), and puts the window SDL makes for a message box
+in the app's scene, without which the box never shows and the game waits on it (TV-003
+Task 7). Source paths are mapped to relative ones, so no file names the tree or the
+builder's home.
 
     python3 scripts/port/tvos_build.py sdl --sdk appletvsimulator [--work build/tvos/deps]
 

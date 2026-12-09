@@ -20,6 +20,7 @@ spec.loader.exec_module(tvos_build)
 SOURCE, BUILD, PREFIX = (Path("/" + name) for name in ("SOURCE", "BUILD", "PREFIX"))
 PATCHED_FILE = "src/video/uikit/SDL_uikitwindow.m"
 VIEW_FILE = "src/video/uikit/SDL_uikitview.m"
+BOX_FILE = "src/video/uikit/SDL_uikitmessagebox.m"
 
 
 def strings(arguments):
@@ -154,6 +155,21 @@ class Unpack(unittest.TestCase):
             self.assertEqual(text.count("SDL_MenuEndsInUIKit(presses)"), 2)
             self.assertIn("SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, SDL_FALSE) && SDL_HasMenuPress", text)
 
+    def test_the_pinned_archive_puts_the_alert_window_in_the_scene(self):
+        # Arrange
+        archive = pinned_archive()
+        if archive is None:
+            self.skipTest("the pinned SDL2 archive has not been fetched here")
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "source"
+            # Act
+            tvos_build.unpack(archive, source)
+            tvos_build.apply_patch(source)
+            # Assert
+            text = (source / BOX_FILE).read_text()
+            self.assertIn("alertwindow.windowScene = (UIWindowScene *)scene;", text)
+            self.assertLess(text.index("alertwindow.windowScene"), text.index("[alertwindow makeKeyAndVisible]"))
+
 
 class Patch(unittest.TestCase):
     def test_a_source_the_patch_does_not_fit_is_refused_unchanged(self):
@@ -169,13 +185,14 @@ class Patch(unittest.TestCase):
             self.assertEqual(target.read_text(), "int nothing_like_the_pinned_file;\n")
             self.assertEqual(sorted(p.name for p in target.parent.iterdir()), ["SDL_uikitwindow.m"])
 
-    def test_the_patch_names_its_plans_and_two_files(self):
+    def test_the_patch_names_its_plans_and_three_files(self):
         # Arrange / Act
         text = tvos_build.SCENE_PATCH.read_text()
         # Assert
-        self.assertEqual(text.count("+++ "), 2)
+        self.assertEqual(text.count("+++ "), 3)
         self.assertIn(f"+++ b/{PATCHED_FILE}", text)
         self.assertIn(f"+++ b/{VIEW_FILE}", text)
+        self.assertIn(f"+++ b/{BOX_FILE}", text)
         self.assertIn("apple_tv_tv_002.md", text)
         self.assertIn("apple_tv_tv_003.md", text)
 

@@ -6447,7 +6447,11 @@ static struct {
 
 s32 portInputP1ViewPad(void)
 {
+#ifdef GE_TVOS
+    return 1;   /* TV-003: player 1 is the remote; the keys are its buttons */
+#else
     return s_OptP1View;
+#endif
 }
 
 static void inputAssignCloseProbes(void)
@@ -7087,6 +7091,13 @@ s32 portInputAssignTick(void)
         s_Assign.done = 1;
         return 1;
     }
+#ifdef GE_TVOS
+    /* TV-003: the keys press the remote's buttons (port_remote.c), which the
+     * pads above already heard; no key or click makes the keyboard a player */
+    SDL_memcpy(s_Assign.keyBase, keys, SDL_NUM_SCANCODES);
+    s_Assign.mouseBase = SDL_GetMouseState(NULL, NULL);
+    return 0;
+#endif
     {
         const u32 mb = SDL_GetMouseState(NULL, NULL);
 

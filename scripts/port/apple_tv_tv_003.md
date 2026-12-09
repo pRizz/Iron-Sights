@@ -523,14 +523,24 @@ console names the ROM inside the app and its root inside the app's
   tvOS per decision 3), the crash-consent first run never asked on tvOS,
   `fork_changes/FORK-123.md`
 
-- [ ] **Step 1:** The files above. `settings_placement.py` and
+- [x] **Step 1:** The files above. `settings_placement.py` and
   `settings_reset.py` pass, unchanged.
-- [ ] **Step 2:** In the simulator: none of these rows or buttons shows in
+- [x] **Step 2:** In the simulator: none of these rows or buttons shows in
   either menu; the console has no crash-consent prompt; an error box
   (forced by a read-only root in a scratch build) is answered with the
   remote.
-- [ ] **Step 3:** The task check, with the macOS objects of each edited
+- [x] **Step 3:** The task check, with the macOS objects of each edited
   shared file disassembling the same; FORK-123; commit; push.
+  *As done (2026-12-09):* Crash Reporting goes by the build
+  (`sentry.cmake` leaves `MIDAS_POSIX_CRASH` off on tvOS), not by
+  `#ifndef`; HD's Open Folder is the Custom Texture Packs page's only
+  action, so the page is left out whole; the Full List button goes in
+  `port_whats_new.c`, which owns it. The keyboard is never a player and
+  the device picker starts at the first controller. The error box was
+  invisible and the game hung: SDL's alert window had no scene, so
+  `sdl2-scene.patch` gains a third hunk. The box was forced by a
+  read-only `GE_DATA_ROOT`, with no scratch build, and answered with the
+  simulator tool's Return; the remote's own Select is left to TV-004.
 
 ### Task 8: Every screen with the remote and with a controller
 

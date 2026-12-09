@@ -36,8 +36,9 @@ is next: its detailed plan,
 2026-12-09 at `main` a33c07e, was accepted by the owner the same day
 with its four decisions as recommended. Its Task 1 (the root on tvOS) is
 done, Task 2 (the ROM in the app), Task 3 (the store), Task 4 (the
-storage check), Task 5 (the remote) and Task 6 (Menu and the
-background; Menu reaching the Home screen is not yet seen); Task 7 is next.
+storage check), Task 5 (the remote), Task 6 (Menu and the
+background; Menu reaching the Home screen is not yet seen) and Task 7 (the
+rows and boxes tvOS cannot honour); Task 8 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1054,6 +1055,46 @@ holding only GCC's 20-byte `.rdata$zzz` ident, which moves the MinGW
 runtime's pseudo-relocation calls by 20 bytes (17 bytes of `.text`); no
 game code changes.
 
+TV-003 Task 7 (2026-12-09): the rows and boxes tvOS cannot honour. A tvOS
+app has one full-screen window, no file manager, no keyboard player and
+no way to quit, so `#ifndef GE_TVOS` leaves out of both menus (`front.c`
+and `port_watchpages.c`) Display Mode and Resolution (Video), Mute in
+Background (Audio) and the Custom Texture Packs page (System), whose only
+action is Open Folder; the Custom page is left out whole, since without
+the folder it says only where packs would go. What's New loses its Full
+List button (`port_whats_new.c`'s sheet action is NULL; the watch's
+What's New page has one button fewer, `PW_WHATSNEW_BUTTONS`). Crash
+Reporting goes by the build: `scripts/port/sentry.cmake` no longer turns
+on `MIDAS_POSIX_CRASH` for tvOS, so there is no reporter, no Crash
+Reporting row in either menu and no consent question (decision 6 of the
+Apple TV plan), and `CMakeLists.txt` leaves out `GE_SAVE_TRANSFER`. The
+keyboard is never a player on tvOS: `input_pc.c`'s assignment ignores
+keys and clicks (the simulator's remote keys drive the remote's virtual
+controller, Task 5), player 1's view is the pad, and the watch's device
+picker starts at the first controller (`firstDevice`, Mouse and Keyboard
+not listed when a controller is). Error boxes (decision 3) use SDL's
+system alert: `video.c` brackets `portShowErrorBox` and
+`portShowErrorBoxChoice` with `portTvosAlertBegin` and
+`portTvosAlertEnd` (`port_tvos.m`), which turn on
+`SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS` for the alert, so the remote
+reaches it, and put back the Home permission after. SDL makes the alert
+its own window, which the tvOS 27 SDK shows only in a window scene; with
+none, the box never showed and the game waited on it. A third hunk in
+`sdl2-scene.patch` (`SDL_uikitmessagebox.m`) gives that window the app's
+scene, waiting up to 2 s for one. The check: `test_tvos_build.py`'s
+patch tests (three files; the pinned archive puts the alert window in the
+scene before it is shown), seen failing on the old patch;
+`settings_placement.py` and `settings_reset.py` pass unchanged. In the
+simulator: the folder's Video, Audio, System and What's New pages and the
+watch's Video page show none of the rows; player 1's Input Device reads
+Gamepad; the log has no crash or consent line. An error box, forced by a
+read-only `GE_DATA_ROOT` (on tvOS the root itself) instead of a scratch
+build, showed and was answered with the simulator tool's Return, after
+which the game went on to the Rare logo. The remote's own Select on an
+alert is left to TV-004, as Task 6's Menu is. The watch's device picker
+and its Audio, System and What's New pages were checked by the build
+only.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1086,7 +1127,8 @@ game code changes.
 (new), `port/include/port_tvos_life.h` (new), `port/include/port_tvos.h`
 (new), `port/src/pcsched.c`, `port/src/audio_pc.c`,
 `scripts/port/test_tvos_life.sh` (new), `scripts/port/test_tvos_life.c`
-(new), and on `tvos/strict`
+(new), `scripts/port/sentry.cmake`, `port/src/port_whats_new.c`, and on
+`tvos/strict`
 `port/fast3d/gfx_sdl2.cpp`, `port/fast3d/gfx_opengl.cpp`,
 `port/fast3d/gfx_gl_screen.inl` (new), `port/fast3d/save_transfer.cpp`,
 `port/fast3d/weapon_worker.cpp`, `port/fast3d/posix_dialog.cpp`,

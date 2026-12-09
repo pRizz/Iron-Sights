@@ -293,7 +293,9 @@ static const struct PortWatchRowDef sIsSystem[] = {
     { PWROW_OPT,       "texture_pack",     NULL, 0, 0 },
     { PWROW_OPT,       "close_hd_matches", NULL, 0, 0 },
     { PWROW_SUBSCREEN, NULL, "HD Textures\n", PORTWATCH_IS_HDTEX, 0 },
+#ifndef GE_TVOS   /* TV-003: nothing can put a folder of files on an Apple TV */
     { PWROW_SUBSCREEN, NULL, "Custom Texture Packs\n", PORTWATCH_IS_CUSTOMTEX, 0 },
+#endif
 #endif
 #if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
     { PWROW_OPT,       "crash_reporting",  NULL, 0, 0 },
@@ -387,10 +389,15 @@ static const struct PortWatchRowDef sIsWhatsNew[] = {
     { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 5, 0 },
     { PWROW_HINT,   NULL, NULL, PWHINT_WHATSNEW + 6, 0 },
     { PWROW_ACTION, NULL, NULL, PWACT_WHATSNEW, 0 },
+#ifndef GE_TVOS   /* TV-003: an Apple TV has no browser to show it */
     { PWROW_ACTION, NULL, NULL, PWACT_WHATSNEW_OPEN, 0 },
+#define PW_WHATSNEW_BUTTONS 2
+#else
+#define PW_WHATSNEW_BUTTONS 1
+#endif
     { PWROW_BACK,   NULL, "Back\n", 0, 0 },
 };
-_Static_assert(sizeof(sIsWhatsNew) / sizeof(sIsWhatsNew[0]) == PORT_WHATS_NEW_WATCH_ROWS + 3,
+_Static_assert(sizeof(sIsWhatsNew) / sizeof(sIsWhatsNew[0]) == PORT_WHATS_NEW_WATCH_ROWS + PW_WHATSNEW_BUTTONS + 1,
                "the What's New page has a hint row for each line of a screen");
 /* RESET SETTINGS (FORK-103): the folder's page, section by section */
 static const struct PortWatchRowDef sIsReset[] = {
@@ -449,8 +456,10 @@ static const struct PortWatchRowDef sVideo[] = {
     /* Deferred until A is pressed, like the resolution row below: stepping through `exclusive`
      * does a real mode switch per notch and could strand a player on a display
      * that cannot take it. `defer` is the last field. */
+#ifndef GE_TVOS   /* TV-003: the TV sets the mode and the size */
     { PWROW_OPT,        "fullscreen", NULL, 0, 0, 1 },  /* display mode 3-way */
     { PWROW_RESOLUTION, NULL,         "Resolution\n", 0, 0 },   /* the window / fullscreen size */
+#endif
     { PWROW_OPT,        "vsync",      NULL, 0, 0 },
     { PWROW_OPT,        "widescreen", NULL, 0, 0 },
     /* CLASSIC MODE SITS OVER WHAT IT FORCES: every row below it is one of
@@ -474,7 +483,9 @@ static const struct PortWatchRowDef sAudio[] = {
     { PWROW_OPT,       "music_volume", "Music\n", 0, 0 },
     { PWROW_OPT,       "sfx_volume",   "FX\n",    0, 0 },
     { PWROW_OPT,       "stereo_pan",   NULL, 0, 0 },
+#ifndef GE_TVOS   /* TV-003: a tvOS app away from the screen is paused (port_tvos.m) */
     { PWROW_OPT,       "mute_unfocused", NULL, 0, 0 },
+#endif
     PWROW_RESET(PORT_RESET_AUDIO),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
@@ -1121,9 +1132,23 @@ s32 portWatchDevice(void)
  * unplugged while this page is open must not leave the menu editing a slot
  * that no longer has a device in it.
  */
+/* The picker's first device. TV-003: on tvOS the keys are the remote
+ * (input_pc.c), never a device of their own, so the list starts at the first
+ * controller while one is connected. */
+static s32 firstDevice(s32 n)
+{
+#ifdef GE_TVOS
+    return (n > 1) ? 1 : 0;
+#else
+    (void) n;
+    return 0;
+#endif
+}
+
 void portWatchDeviceStep(s32 dir)
 {
     const s32 n = portInputDeviceCount();
+    const s32 first = firstDevice(n);
 
     if (dir == 0 || n <= 0)
     {
@@ -1132,9 +1157,9 @@ void portWatchDeviceStep(s32 dir)
     sDevice += (dir > 0) ? 1 : -1;
     if (sDevice >= n)
     {
-        sDevice = 0;
+        sDevice = first;
     }
-    if (sDevice < 0)
+    if (sDevice < first)
     {
         sDevice = n - 1;
     }
@@ -1153,10 +1178,11 @@ void portWatchDeviceSet(s32 dev)
 void portWatchDeviceValidate(void)
 {
     const s32 n = portInputDeviceCount();
+    const s32 first = firstDevice(n);
 
-    if (sDevice >= n || sDevice < 0)
+    if (sDevice >= n || sDevice < first)
     {
-        sDevice = 0;
+        sDevice = first;
         sDynPage = -1;
     }
 }

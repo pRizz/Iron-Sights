@@ -409,7 +409,12 @@ void portWhatsNewOpenFullList(void)
 
 static const char *sheetAction(int action)
 {
+#ifdef GE_TVOS
+    (void) action;
+    return NULL;   /* TV-003: an Apple TV has no browser to show the full list */
+#else
     return action == 0 ? portWhatsNewOpenLabel() : NULL;   /* a text page has nothing to remove */
+#endif
 }
 
 static int noFiles(void)

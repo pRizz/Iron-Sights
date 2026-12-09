@@ -838,7 +838,9 @@ if(GE_VIDEO)
         endif()
         list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_hd_textures> ${HD_TEXTURE_SCOPE_SRC})
     endif()
-    if(NOT EMSCRIPTEN AND NOT GE_XBOX)
+    # TV-003 Task 7: tvOS has no file picker, and its only folders are the app's
+    # own, so no save import or export there.
+    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
         add_compile_definitions(GE_SAVE_TRANSFER=1)
         add_library(ge_save_transfer OBJECT port/fast3d/save_backup.cpp
             port/fast3d/save_restore.cpp port/fast3d/save_transfer.cpp)

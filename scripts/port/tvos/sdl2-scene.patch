@@ -86,3 +86,28 @@
      if (!SDL_HasGCKeyboard()) {
          for (UIPress *press in presses) {
              SDL_Scancode scancode = [self scancodeFromPress:press];
+--- a/src/video/uikit/SDL_uikitmessagebox.m
++++ b/src/video/uikit/SDL_uikitmessagebox.m
+@@ -100,6 +100,22 @@
+ 
+     if (window == nil || window.rootViewController == nil) {
+         alertwindow = [[UIWindow alloc] initWithFrame:[UIScreen mainScreen].bounds];
++        /* Iron Sights (scripts/port/apple_tv_tv_003.md, Task 7): as with the
++         * game's window (this patch's SDL_uikitwindow.m hunk), a window
++         * without the app's scene is never shown, so a box raised before the
++         * game's window exists waited on an alert nobody could see. Give it
++         * the scene, waiting up to 2 s for the scene to connect. */
++        if (@available(tvOS 13.0, iOS 13.0, *)) {
++            for (int i = 0; i < 200 && [UIApplication sharedApplication].connectedScenes.count == 0; i++) {
++                [[NSRunLoop currentRunLoop] runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
++            }
++            for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
++                if ([scene isKindOfClass:[UIWindowScene class]]) {
++                    alertwindow.windowScene = (UIWindowScene *)scene;
++                    break;
++                }
++            }
++        }
+         alertwindow.rootViewController = [UIViewController new];
+         alertwindow.windowLevel = UIWindowLevelAlert;
+ 

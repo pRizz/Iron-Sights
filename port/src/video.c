@@ -14,6 +14,7 @@
 #include "port_modal.h"
 #ifdef GE_TVOS
 #include "port_remote.h" /* TV-003: the remote's keys */
+#include "port_tvos.h" /* TV-003 Task 7: the alert takes the remote */
 #endif
 #include "port_graphics.h"   /* FORK-082: the Graphics defaults in the fresh midas.ini */
 #include "port_crosshair.h"
@@ -2758,7 +2759,13 @@ void portShowErrorBox(const char *title, const char *text)
         return;
     }
     portModalBegin();
+#ifdef GE_TVOS
+    portTvosAlertBegin();   /* TV-003 decision 3: the remote works the alert */
+#endif
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, NULL);
+#ifdef GE_TVOS
+    portTvosAlertEnd();
+#endif
     portModalEnd();
 }
 #if defined(__APPLE__)
@@ -2787,10 +2794,16 @@ int portShowErrorBoxChoice(const char *title, const char *text, const char *choi
         box.buttons = quitAlone;
     }
     portModalBegin();
+#ifdef GE_TVOS
+    portTvosAlertBegin();   /* TV-003 decision 3: the remote works the alert */
+#endif
     if (SDL_ShowMessageBox(&box, &pressed) != 0)
     {
         pressed = 0;
     }
+#ifdef GE_TVOS
+    portTvosAlertEnd();
+#endif
     portModalEnd();
     return pressed == 1;
 }

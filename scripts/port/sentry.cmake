@@ -2,7 +2,10 @@
 set(MIDAS_SENTRY_INCLUDE_DIR "" CACHE PATH "Pinned sentry-native include directory")
 set(MIDAS_SENTRY_DSN "" CACHE STRING "Public Sentry ingestion DSN (never an auth token)")
 # macOS shares the Linux adapter (MAC-005, scripts/port/macos_mac_005.md, decision 2).
-if(WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN) OR (APPLE AND NOT EMSCRIPTEN))
+# tvOS has none (TV-003, scripts/port/apple_tv_tv_003.md, decision 6): without
+# MIDAS_POSIX_CRASH both menus leave out Crash Reporting.
+if(WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
+   OR (APPLE AND NOT EMSCRIPTEN AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS"))
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/scripts/port/sentry_config.json"
         "${CMAKE_SOURCE_DIR}/scripts/port/sentry_tools.py")

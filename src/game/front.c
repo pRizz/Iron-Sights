@@ -4996,7 +4996,9 @@ static const struct PortSheetRow port_sheet_rows_is_system[] = {
     { SHROW_OPT, "texture_pack" },  /* FORK-053: an HD pack, downloaded or copied in */
     { SHROW_OPT, "close_hd_matches" },  /* FORK-053: the pack's rough palette matches */
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_HDTEX },
+#ifndef GE_TVOS   /* TV-003: nothing can put a folder of files on an Apple TV */
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_CUSTOMTEX },   /* how to add one's own pack */
+#endif
 #endif
 #if defined(_WIN32) || defined(MIDAS_POSIX_CRASH)
     { SHROW_OPT, "crash_reporting" },
@@ -5136,7 +5138,10 @@ static const struct PortSheetRow port_sheet_rows_video[] = {
     /* the whole sheet is DEFERRED to APPLY CHANGES (portSheetDeferred).
      * widescreen, msaa, classic mode (n64_aa), mipmaps and 2d filtering moved
      * here from GRAPHICS. */
-    { SHROW_OPT, "fullscreen" }, { SHROW_RES, NULL }, { SHROW_OPT, "vsync" },
+#ifndef GE_TVOS   /* TV-003: the TV sets the mode and the size */
+    { SHROW_OPT, "fullscreen" }, { SHROW_RES, NULL },
+#endif
+    { SHROW_OPT, "vsync" },
     { SHROW_OPT, "widescreen" },
     /* CLASSIC MODE SITS OVER WHAT IT FORCES: every row below
      * it is one of port_options.c's classic keys, greyed while it is on
@@ -5167,7 +5172,9 @@ static const struct PortSheetRow port_sheet_rows_audio[] = {
     /* disable mp death music goes here */
     /* not one of the requested rows, but it is audio, so it lives here */
     { SHROW_OPT, "stereo_pan" },
+#ifndef GE_TVOS   /* TV-003: a tvOS app away from the screen is paused (port_tvos.m) */
     { SHROW_OPT, "mute_unfocused" },   /* silence while the window has no focus */
+#endif
 };
 static const struct PortSheetRow port_sheet_rows_graphics[] = {
     /* EMPTY: FOV went to VIDEO, High Detail Models to PORT

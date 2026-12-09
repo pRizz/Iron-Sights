@@ -1,6 +1,6 @@
-/* The tvOS app's links to the system (TV-003 Task 6, port/src/port_tvos.m):
- * where the remote's Menu reaches the Home screen, and what the game does
- * while the app is away. Built only into the tvOS video trees. */
+/* The tvOS app's links to the system (TV-003 Tasks 6 and 7,
+ * port/src/port_tvos.m): where the remote's Menu reaches the Home screen, the
+ * system's alert, and what the game does while the app is away. Built only into the tvOS video trees. */
 #ifndef PORT_TVOS_H
 #define PORT_TVOS_H
 
@@ -9,6 +9,13 @@
  * SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS only when ALLOW changes. Called
  * each front-end frame with portTvosHomeMenuAllowed's answer. */
 void portTvosAllowHomeMenu(int allow);
+
+/* Around one of SDL's message boxes, a UIAlertController on tvOS (TV-003
+ * Task 7, decision 3): the remote's presses reach the alert only while
+ * SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS is on, so Begin turns it on and End
+ * puts back what portTvosAllowHomeMenu last asked for. They nest. */
+void portTvosAlertBegin(void);
+void portTvosAlertEnd(void);
 
 /* Takes one of SDL's application events (SDL_APP_WILLENTERBACKGROUND and
  * the three after it); input_pc.c's event watch passes them on. */

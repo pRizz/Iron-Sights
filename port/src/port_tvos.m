@@ -10,7 +10,8 @@
  * the store (port_tvos_store.m, TV-003) keeps every changed save at once: a
  * suspended app may be ended without another chance. The functions after
  * the delegate (port_tvos.h, TV-003 Task 6) let the remote's Menu reach the
- * Home screen and keep the game still while the app is away. */
+ * Home screen and keep the game still while the app is away, and (Task 7)
+ * let the remote work the system's alert. */
 #import <UIKit/UIKit.h>
 #include <SDL.h>
 
@@ -44,6 +45,7 @@ extern void portAudioSetPaused(int paused); /* audio_pc.c */
 
 static PortTvosLife sLife;
 static int sHomeMenu = -1;
+static int sAlertDepth;
 
 void portTvosAllowHomeMenu(int allow)
 {
@@ -54,7 +56,26 @@ void portTvosAllowHomeMenu(int allow)
     }
     sHomeMenu = allow;
     portConLogf("ge: tvos: Menu %s\n", allow ? "goes to the Home screen" : "stays in the game");
-    SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, allow ? "1" : "0");
+    if (sAlertDepth == 0)
+    {   /* an open alert keeps the presses; portTvosAlertEnd applies this */
+        SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, allow ? "1" : "0");
+    }
+}
+
+void portTvosAlertBegin(void)
+{
+    if (sAlertDepth++ == 0)
+    {
+        SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, "1");
+    }
+}
+
+void portTvosAlertEnd(void)
+{
+    if (sAlertDepth > 0 && --sAlertDepth == 0)
+    {
+        SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, sHomeMenu == 1 ? "1" : "0");
+    }
 }
 
 void portTvosAppEvent(unsigned type)
