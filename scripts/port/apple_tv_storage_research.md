@@ -299,6 +299,18 @@ I found no WWDC session or document that changes the model.
   system may remove. It doesn't make anything persistent.
 - I found no WWDC 2023–2026 session or release note that changes tvOS local
   storage or purge behaviour. Nothing found.
+- **Offline video, as streaming apps do on a phone, isn't on tvOS
+  either** (asked 2026-12-09: can large files be kept the way Netflix keeps
+  downloads?). Apple's download API for offline video,
+  `AVAssetDownloadURLSession` and `AVAssetDownloadTask`, is marked
+  `API_UNAVAILABLE(tvos)` (SDK `AVFoundation.framework/Headers/`
+  `AVAssetDownloadTask.h:114` and `:346`). Netflix's Help Center lists
+  downloads on phones, tablets and Chromebooks only, with no TV device
+  ([help.netflix.com/en/node/54816](https://help.netflix.com/en/node/54816);
+  secondary to the question of what tvOS allows, but first-party for
+  Netflix). Streaming apps on Apple TV buffer in memory or in
+  `Library/Caches`, which the system may purge; that's the cache the game
+  already uses for its root, not a way to keep a save.
 
 ## 9. Practical comparison
 

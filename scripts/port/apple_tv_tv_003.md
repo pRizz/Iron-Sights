@@ -8,8 +8,8 @@
 **Status:** Drafted on 2026-12-09 from measurements and a reading of the
 code on `main` at a33c07e; accepted by the owner on 2026-12-09, all four
 [decisions](#decisions-for-the-owner) as recommended. Task 1 (the root on
-tvOS), Task 2 (the ROM in the app) and Task 3 (the store) are done;
-Task 4 is next.
+tvOS), Task 2 (the ROM in the app), Task 3 (the store) and Task 4 (the
+storage check) are done; Task 5 is next.
 
 **Goal:** On tvOS the game finds the builder's ROM in its own app, keeps
 campaign saves and settings where a cache purge cannot reach them, works on
@@ -413,15 +413,20 @@ console names the ROM inside the app and its root inside the app's
   console says `ge: store: restored` with N of at least 1. It prints
   `OK: restored N files`, then uninstalls (TV-002's settle).
 
-- [ ] **Step 1:** `test_tvos_build.py`'s cases, failing first, with
+- [x] **Step 1:** `test_tvos_build.py`'s cases, failing first, with
   `app_simctl` patched: `check_storage_order` (install, write marker,
   launch, wait, purge, launch, wait, compare, uninstall),
   `check_storage_fails_when_marker_differs`,
   `check_storage_uninstalls_after_failure`.
-- [ ] **Step 2:** `check-storage`. Run it: `OK: restored`. Run it once
+- [x] **Step 2:** `check-storage`. Run it: `OK: restored`. Run it once
   with the store's restore disabled by hand (a scratch build) to see it
   fail, then not again.
-- [ ] **Step 3:** The task check; FORK-123; commit; push.
+- [x] **Step 3:** The task check; FORK-123; commit; push.
+  *As done (2026-12-09):* `OK: restored 3 files`; the scratch build
+  without the restore failed. The consoles are read through
+  `--console-pty`. The failed run showed `end_app` left the app to come
+  back at the next boot; it now waits for the uninstall
+  (`check_storage_fails_without_a_restore` is a fourth case).
 
 ### Task 5: The remote's layout and prompts
 

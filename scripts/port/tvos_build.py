@@ -30,6 +30,12 @@ build/tvos/run/console.log, saves the simulator's screenshot to build/tvos/run/s
 --seconds, terminates it, saves the Home screen's, with the icon, to build/tvos/run/home.png,
 uninstalls it (after a failure too), fails if a file of a ROM's size is left in the simulator's
 folder, and shuts the simulator down if it booted it.
+
+TV-003 Task 4 checks that the store keeps a player's files when tvOS empties the app's caches:
+    python3 scripts/port/tvos_build.py check-storage --rom ROM [--app ...] [--device ...]
+It installs the staged app, writes Data/Saves/storage-check.txt into the app's root, runs the game
+600 frames (GE_FRAMES; it exits, flushing the store), deletes the app's Library/Caches, runs it
+again, and prints `OK: restored N files` when the marker came back and the store restored N >= 1.
 """
 import argparse
 import contextlib
@@ -71,6 +77,14 @@ RUN = ROOT / "build/tvos/run"
 # TV-003 Task 2: the copy of the app that carries the ROM for one install, removed after it.
 STAGE = ROOT / "build/tvos/stage"
 STAGED_ROM = "Data/rom.z64"
+# TV-003 Task 4: the storage check's marker, a file in the store's set that the game never writes.
+CACHES_ROOT = "Library/Caches/Iron Sights"
+MARKER = "Data/Saves/storage-check.txt"
+MARKER_TEXT = "TV-003 storage check: this file must come back after Library/Caches is emptied.\n"
+# The game ends itself after this many paced frames, about 10 s, and its exit flushes the store.
+CHECK_FRAMES = 600
+CHECK_LAUNCH_SECONDS = 300
+RESTORED_LINE = re.compile(r"ge: store: restored (\d+), pushed \d+, \d+ bytes")
 # A loopback address that refuses, so an automated run sends no crash report.
 SENTRY_OFF = "http://key@127.0.0.1:9/1"
 # The simulator draws an app in software at 3840 x 2160, a title frame in about 0.1 to 0.5 s, so at
@@ -265,23 +279,30 @@ def app(tree: Path, sdk: str, maybe_bundle_id, output: Path) -> Path:
     return bundle
 
 
-def app_simctl(*arguments: str, env=None) -> None:
-    """One `xcrun simctl` step of a run, failing on a non-zero status."""
+def app_simctl(*arguments: str, env=None, timeout: float = tvos_sim.SIMCTL_SECONDS) -> str:
+    """One `xcrun simctl` step of a run, failing on a non-zero status; returns its output."""
     done = subprocess.run(["xcrun", "simctl", *arguments], env=env, capture_output=True, text=True,
-                          timeout=tvos_sim.SIMCTL_SECONDS)
+                          timeout=timeout)
     if done.returncode != 0:
         raise tvos_sim.SimulatorError(f"simctl {' '.join(arguments)} failed ({done.returncode}): "
                                       f"{done.stderr.strip()}")
+    return done.stdout
 
 
 def end_app(udid: str, bundle_id: str) -> None:
-    """Terminate and uninstall the app while another error is on its way out: a failure here is
-    printed, so that error stays the one reported."""
+    """Terminate and uninstall the app while another error is on its way out, and wait for the
+    uninstall as wait_uninstalled does: without the wait, the shutdown that follows brought the app
+    back at the next boot (TV-003 Task 4, as TV-002 Task 7 found after a run that passed). A failure
+    here is printed, so that error stays the one reported."""
     for step in (("terminate", udid, bundle_id), ("uninstall", udid, bundle_id)):
         try:
             app_simctl(*step)
         except tvos_sim.SimulatorError as error:
             print(f"tvos_build: {error}", file=sys.stderr)
+    try:
+        wait_uninstalled(udid, bundle_id)
+    except tvos_sim.SimulatorError as error:
+        print(f"tvos_build: {error}", file=sys.stderr)
 
 
 def wait_uninstalled(udid: str, bundle_id: str, deadline: float = UNINSTALL_SECONDS) -> None:
@@ -335,6 +356,45 @@ def run_app(bundle: Path, rom: Path, seconds: float, maybe_device, folder: Path 
     return shot
 
 
+def check_storage(bundle: Path, rom: Path, maybe_device, folder: Path = RUN) -> int:
+    """TV-003 Task 4: install a copy of BUNDLE holding ROM, put MARKER in the app's root, run the
+    game CHECK_FRAMES frames, empty the app's Library/Caches as tvOS may, run it again, and check
+    that the store brought the marker back; return how many files it restored. Each run's console
+    is kept in FOLDER; the app is uninstalled after a failure too."""
+    bundle_id = plistlib.loads((bundle / "Info.plist").read_bytes())["CFBundleIdentifier"]
+    folder.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env.update({tvos_sim.CHILD_PREFIX + "GE_SENTRY_DSN": SENTRY_OFF,
+                tvos_sim.CHILD_PREFIX + "GE_FRAMES": str(CHECK_FRAMES)})
+    # A pseudo-terminal carries the game's stderr, where its log goes, with its stdout.
+    launch = ("launch", "--console-pty", "--terminate-running-process")
+    with tvos_sim.Booted(maybe_device) as udid, stage(bundle, rom) as staged:
+        app_simctl("install", udid, str(staged))
+        try:
+            data = Path(app_simctl("get_app_container", udid, bundle_id, "data").strip())
+            marker = data / CACHES_ROOT / MARKER
+            marker.parent.mkdir(parents=True, exist_ok=True)
+            marker.write_text(MARKER_TEXT, encoding="utf-8")
+            first = app_simctl(*launch, udid, bundle_id, env=env, timeout=CHECK_LAUNCH_SECONDS)
+            (folder / "storage-first.log").write_text(first, encoding="utf-8")
+            shutil.rmtree(data / "Library/Caches")
+            second = app_simctl(*launch, udid, bundle_id, env=env, timeout=CHECK_LAUNCH_SECONDS)
+            (folder / "storage-second.log").write_text(second, encoding="utf-8")
+            if not marker.is_file() or marker.read_text(encoding="utf-8") != MARKER_TEXT:
+                raise ValueError(f"the marker {MARKER} did not come back after Library/Caches was emptied")
+            match = RESTORED_LINE.search(second)
+            if match is None or int(match[1]) < 1:
+                raise ValueError(f"the second run restored nothing: {match[0] if match else 'no store line'}")
+        except BaseException:
+            end_app(udid, bundle_id)
+            raise
+        app_simctl("uninstall", udid, bundle_id)
+        wait_uninstalled(udid, bundle_id)
+        refuse_rom_left(udid)
+    print(f"OK: restored {match[1]} files")
+    return int(match[1])
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -351,11 +411,17 @@ def main(argv=None) -> int:
     start.add_argument("--seconds", type=float, default=RUN_SECONDS)
     start.add_argument("--app", type=Path, default=ROOT / "build/tvos/app/IronSights.app")
     start.add_argument("--device", help="a simulator's name or UDID (default: the newest Apple TV 4K)")
+    storage = sub.add_parser("check-storage", help="check in the simulator that the saves survive a purge")
+    storage.add_argument("--rom", type=Path, required=True)
+    storage.add_argument("--app", type=Path, default=ROOT / "build/tvos/app/IronSights.app")
+    storage.add_argument("--device", help="a simulator's name or UDID (default: the newest Apple TV 4K)")
     args = parser.parse_args(argv)
     if args.command == "app":
         print(app(args.tree.resolve(), args.sdk, args.bundle_id, args.output.resolve()))
     elif args.command == "run":
         run_app(args.app.resolve(), args.rom.resolve(strict=True), args.seconds, args.device)
+    elif args.command == "check-storage":
+        check_storage(args.app.resolve(), args.rom.resolve(strict=True), args.device)
     else:
         print(sdl(args.work.resolve(), args.sdk))
     return 0

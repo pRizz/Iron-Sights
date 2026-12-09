@@ -35,8 +35,8 @@ is next: its detailed plan,
 [apple_tv_tv_003.md](../scripts/port/apple_tv_tv_003.md), drafted on
 2026-12-09 at `main` a33c07e, was accepted by the owner the same day
 with its four decisions as recommended. Its Task 1 (the root on tvOS) is
-done, Task 2 (the ROM in the app) and Task 3 (the store); Task 4 (the
-storage check) is next.
+done, Task 2 (the ROM in the app), Task 3 (the store) and Task 4 (the
+storage check); Task 5 (the remote) is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -791,6 +791,38 @@ disassemble the same before and after, the aarch64 gate 0 failed (392
 and 435 files), narrowing and unprototyped OK, `compare_win32.py`
 identical.
 
+TV-003 Task 2 (2026-12-09): the ROM in the app. A tvOS app has no folder
+a player can put a file in, so the builder's ROM comes with the install
+(the Apple TV plan's decision 4). `tvos_build.py run` now copies the app
+under `build/tvos/stage/<random>/`, puts the ROM at
+`IronSights.app/Data/rom.z64`, signs the copy ad hoc, installs the copy
+and removes it when the run ends, after a failure too (`stage()`); it
+sets no `GE_ROM` and no `GE_DATA_ROOT` (the game's root is its own
+`Library/Caches`), and after the uninstall it fails if a file of a ROM's
+size is left under the simulator's folder. `app` still refuses a ROM,
+so the app it writes never holds one. On tvOS `romdata.c` scans the
+app's own `Data/` after the root's (`ROMSRC_BUNDLE`, logged as "the
+app's Data scan"), finding the bundle as Task 1 does, through
+`portMacExecutablePath` and `portMacBundleResources` rather than
+`SDL_GetBasePath`, so the headless tvOS trees have it too; and its
+no-ROM box on tvOS says to install again with
+`tvos_build.py run --rom` and offers no Show in Finder. The new code is
+all under `GE_TVOS` and the root's scan is left as it was: a first form
+that shared one scan function changed the macOS objects and the
+Windows executable's layout, so it was undone. The check: five new
+`test_tvos_build.py` cases (the staged copy holds the ROM and is signed,
+it is removed after use and after a failure, ROM-sized files are found,
+a run installs the copy without `GE_ROM`, a run fails when a ROM-sized
+file is left), seen failing first, 31 in all; `tvos_build.py run --rom`
+logged `ROM = …/IronSights.app/Data/rom.z64 (the app's Data scan)` and
+a root under `Library/Caches/Iron Sights/`, its screenshot at 90 s
+showed the Rareware logo, the stage folder was empty and no ROM-sized
+file was left. The task check: the four tvOS trees and both macOS ones
+link with `0 strong`, both boots `OK: ran 600 frames`, `romdata.c`'s
+two macOS objects disassemble the same, the aarch64 gate 0 failed,
+narrowing and unprototyped OK, `compare_win32.py` identical in loaded
+code and data (the build stamp differs).
+
 TV-003 Task 3's storage research (2026-12-09):
 [apple_tv_storage_research.md](../scripts/port/apple_tv_storage_research.md)
 answers where a tvOS app can keep a player's files, from Apple's
@@ -800,7 +832,9 @@ header: a warning at 512 KB, the process ended at 1 MB); files live in
 `Library/Caches` or `tmp`, which tvOS may purge; iCloud key-value storage
 (1 MB, 1024 keys) and CloudKit need a paid account and a provisioning
 profile; iCloud Documents, GameKit saved games and GameSave are not on
-tvOS. It was asked for when the store's set was bounded at about 950 KB
+tvOS; nor is AVFoundation's offline video download
+(`AVAssetDownloadURLSession`), and Netflix offers downloads on no TV
+device (added 2026-12-09 at the owner's question). It was asked for when the store's set was bounded at about 950 KB
 in the worst case (about 420 KB with every record slot filled at
 realistic figures, about 6 KB today), past the plan's 400 KB.
 
@@ -853,37 +887,36 @@ frames`, `main.c`'s two macOS objects disassemble the same, the aarch64
 gate 0 failed, narrowing and unprototyped OK, `compare_win32.py`
 identical in loaded code and data.
 
-TV-003 Task 2 (2026-12-09): the ROM in the app. A tvOS app has no folder
-a player can put a file in, so the builder's ROM comes with the install
-(the Apple TV plan's decision 4). `tvos_build.py run` now copies the app
-under `build/tvos/stage/<random>/`, puts the ROM at
-`IronSights.app/Data/rom.z64`, signs the copy ad hoc, installs the copy
-and removes it when the run ends, after a failure too (`stage()`); it
-sets no `GE_ROM` and no `GE_DATA_ROOT` (the game's root is its own
-`Library/Caches`), and after the uninstall it fails if a file of a ROM's
-size is left under the simulator's folder. `app` still refuses a ROM,
-so the app it writes never holds one. On tvOS `romdata.c` scans the
-app's own `Data/` after the root's (`ROMSRC_BUNDLE`, logged as "the
-app's Data scan"), finding the bundle as Task 1 does, through
-`portMacExecutablePath` and `portMacBundleResources` rather than
-`SDL_GetBasePath`, so the headless tvOS trees have it too; and its
-no-ROM box on tvOS says to install again with
-`tvos_build.py run --rom` and offers no Show in Finder. The new code is
-all under `GE_TVOS` and the root's scan is left as it was: a first form
-that shared one scan function changed the macOS objects and the
-Windows executable's layout, so it was undone. The check: five new
-`test_tvos_build.py` cases (the staged copy holds the ROM and is signed,
-it is removed after use and after a failure, ROM-sized files are found,
-a run installs the copy without `GE_ROM`, a run fails when a ROM-sized
-file is left), seen failing first, 31 in all; `tvos_build.py run --rom`
-logged `ROM = …/IronSights.app/Data/rom.z64 (the app's Data scan)` and
-a root under `Library/Caches/Iron Sights/`, its screenshot at 90 s
-showed the Rareware logo, the stage folder was empty and no ROM-sized
-file was left. The task check: the four tvOS trees and both macOS ones
-link with `0 strong`, both boots `OK: ran 600 frames`, `romdata.c`'s
-two macOS objects disassemble the same, the aarch64 gate 0 failed,
-narrowing and unprototyped OK, `compare_win32.py` identical in loaded
-code and data (the build stamp differs).
+TV-003 Task 4 (2026-12-09): the storage check.
+`tvos_build.py check-storage --rom ROM` installs the staged app, writes
+`Data/Saves/storage-check.txt` (a fixed text the game never writes) into
+the app's `Library/Caches/Iron Sights`, runs the game with
+`GE_FRAMES=600` (it ends itself after about 10 s, and its exit flushes
+the store), deletes the container's `Library/Caches` as tvOS may, runs
+it again, and prints `OK: restored N files` when the marker is back
+with the same bytes and the second run's `ge: store: restored` has N of
+at least 1; the runs' consoles are kept as
+`build/tvos/run/storage-first.log` and `storage-second.log`, read
+through `simctl launch --console-pty` (with `--console` the game's
+stderr, where its log goes, was not in the output). Run in the
+simulator: `OK: restored 3 files` (the marker, `midas.ini`,
+`Data/Saves/eeprom.bin`; the first run `pushed 1`, the marker, at start,
+and the exit flush stored the rest, 2,002 bytes). Run once against a
+scratch build with the restore turned off by hand, it failed (the
+marker did not come back). That failed run found a gap: `end_app`, the
+uninstall after a failure, did not wait for the uninstall, and the
+simulator's next boot brought the app back, as TV-002 Task 7 had found
+after a passing run; `end_app` now waits as `wait_uninstalled` does (the
+app was uninstalled by hand with the wait; a run forced to fail after
+the fix left it gone after a reboot). `app_simctl` now returns simctl's
+output and takes a timeout. The check: four `CheckStorage` cases in
+`test_tvos_build.py` (the order, a marker that differs, no restore, the
+uninstall after a failure) and the two failure cases now expecting the
+waited uninstall, each seen failing first, 34 in all. The task check,
+with the simulator's video mission smoke (878 s, 20 missions PASS): the
+four tvOS trees and both macOS ones link with `0 strong`, both boots
+`OK: ran 600 frames`, the tests pass, the aarch64 gate 0 failed,
+narrowing and unprototyped OK, `compare_win32.py` identical.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

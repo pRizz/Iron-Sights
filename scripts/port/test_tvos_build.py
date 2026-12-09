@@ -1,6 +1,6 @@
 """ROM-free tests for tvos_build.py: SDL2 for tvOS with the scene patch (TV-002 Task 1), the app
-and its run in the simulator (Task 7), and the ROM staged into a copy of the app for a run
-(TV-003 Task 2)."""
+and its run in the simulator (Task 7), the ROM staged into a copy of the app for a run
+(TV-003 Task 2), and the check that the store brings the saves back after a purge (Task 4)."""
 import hashlib
 import importlib.util
 import io
@@ -398,8 +398,8 @@ class Run(unittest.TestCase):
     def test_the_app_is_uninstalled_after_a_failure(self):
         # Arrange / Act
         calls = self.run_app(failing="launch")
-        # Assert
-        self.assertEqual(calls[-1], "uninstall")
+        # Assert: and waited for, so a shutdown cannot bring it back (TV-002 Task 7)
+        self.assertEqual(calls[-2:], ["uninstall", "get_app_container"])
         self.assertEqual(self.stage_left, [])
 
     def test_run_installs_the_staged_copy_without_ge_rom(self):
@@ -418,6 +418,84 @@ class Run(unittest.TestCase):
         self.run_app(left=True)
         # Assert
         self.assertRegex(str(self.error), "ROM")
+
+
+class CheckStorage(unittest.TestCase):
+    def check(self, restored_text=tvos_build.MARKER_TEXT, console="ge: store: restored 3, pushed 0, 900 bytes\n",
+              failing=None):
+        calls = []
+        state = {"launches": 0, "uninstalled": False}
+        self.caches_at_second_launch = None
+        self.error = None
+        booted = mock.MagicMock()
+        booted.return_value.__enter__.return_value = "UDID"
+
+        def simctl(*arguments, env=None, timeout=None):
+            calls.append(arguments[0])
+            if arguments[0] == failing:
+                raise tvos_build.tvos_sim.SimulatorError(f"{arguments[0]} failed")
+            if arguments[0] == "get_app_container":
+                if state["uninstalled"]:
+                    raise tvos_build.tvos_sim.SimulatorError("no container")
+                return str(data)
+            if arguments[0] == "uninstall":
+                state["uninstalled"] = True
+            if arguments[0] == "launch":
+                self.env = env
+                state["launches"] += 1
+                if state["launches"] == 2:
+                    self.caches_at_second_launch = (data / "Library/Caches").exists()
+                    marker = data / tvos_build.CACHES_ROOT / tvos_build.MARKER
+                    marker.parent.mkdir(parents=True, exist_ok=True)
+                    marker.write_text(restored_text)
+                    return console
+            return ""
+
+        with tempfile.TemporaryDirectory() as folder:
+            app, rom, data = write_app(folder), Path(folder) / "rom.z64", Path(folder) / "data"
+            rom.write_bytes(b"rom")
+            data.mkdir()
+            with mock.patch.object(tvos_build, "app_simctl", simctl), \
+                 mock.patch.object(tvos_build, "run"), \
+                 mock.patch.object(tvos_build, "STAGE", Path(folder) / "stage"), \
+                 mock.patch.object(tvos_build, "device_data", lambda udid: Path(folder) / "device"), \
+                 mock.patch.object(tvos_build.tvos_sim, "Booted", booted), \
+                 mock.patch.object(tvos_build.time, "sleep"):
+                try:
+                    self.restored = tvos_build.check_storage(app, rom, None)
+                except (tvos_build.tvos_sim.SimulatorError, ValueError) as error:
+                    self.error = error
+        return calls
+
+    def test_check_storage_order(self):
+        # Arrange / Act
+        calls = self.check()
+        # Assert
+        self.assertIsNone(self.error)
+        self.assertEqual(calls, ["install", "get_app_container", "launch", "launch", "uninstall",
+                                 "get_app_container"])
+        self.assertFalse(self.caches_at_second_launch)
+        self.assertEqual(self.restored, 3)
+        self.assertEqual(self.env["SIMCTL_CHILD_GE_FRAMES"], str(tvos_build.CHECK_FRAMES))
+
+    def test_check_storage_fails_when_marker_differs(self):
+        # Arrange / Act
+        self.check(restored_text="something else")
+        # Assert
+        self.assertRegex(str(self.error), "marker")
+
+    def test_check_storage_fails_without_a_restore(self):
+        # Arrange / Act
+        self.check(console="ge: store: restored 0, pushed 1, 40 bytes\n")
+        # Assert
+        self.assertRegex(str(self.error), "restored")
+
+    def test_check_storage_uninstalls_after_failure(self):
+        # Arrange / Act
+        calls = self.check(failing="launch")
+        # Assert
+        self.assertIsNotNone(self.error)
+        self.assertEqual(calls[-2:], ["uninstall", "get_app_container"])
 
 
 if __name__ == "__main__":
