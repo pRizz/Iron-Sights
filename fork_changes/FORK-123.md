@@ -31,7 +31,10 @@ day, and its step 3, the Mac's check on `main`, passed: **TV-002 is done
 `main`, runs as an app in the simulator, and matches aarch64 Linux's
 simulation, picture digests and sound there; the picture fault near the
 camera is left to TV-004. TV-003 (player data, input and what tvOS lacks)
-is next and has no detailed plan yet.
+is next: its detailed plan,
+[apple_tv_tv_003.md](../scripts/port/apple_tv_tv_003.md), drafted on
+2026-12-09 at `main` a33c07e, waits for the owner's review and four
+decisions.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -743,6 +746,22 @@ with those files as at 9016d9a (`main` before the landing) and as on
 `main`. CI's runs on 1fe395b (48344243019) and 7ec301b (48347179670)
 passed every job, the gate, harness and both macOS jobs included; the
 first saved the tvOS SDL2 cache and the second used it.
+
+TV-003 planned (2026-12-09, `main` at a33c07e): one run of the app and a
+reading of the code. A run to the title writes `midas.ini` (2,796
+bytes), `Data/Saves/eeprom.bin` (512) and `Data/shaders.txt` (234). On a
+device the root would be the read-only app bundle: `portInitRootDir`
+has no tvOS branch and the simulator works only through `run`'s
+`GE_DATA_ROOT`. The files that must survive are about 7 KB in a typical
+root, all written by `fopen` (16 calls through `portRootFopen`, 43 other
+accesses in 13 files), so the plan mirrors them into the system's
+preferences (500 KB allowed on tvOS, 400 KB used at most) from a root in
+`Library/Caches`, with no file call changed. The Siri Remote reaches the
+game as a controller with A (click), B (Menu, a pulse), X (Play/Pause)
+and the left stick (touch surface), and no Start: alone it cannot open or
+close the watch. Its four decisions: what the remote does in play, Exit
+Game on tvOS, error boxes as the system's alert, and an NSURLSession
+transport for the downloads.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
