@@ -4964,6 +4964,7 @@ static const struct PortSheetRow port_sheet_rows_is_hud[] = {
 #endif
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
     { SHROW_OPT, "touch_controls_opacity" },  /* FORK-080: the gameplay touch controls at rest */
+    { SHROW_OPT, "touch_hide_with_controller" }, /* FORK-125: a controller press hides them */
 #endif
 };
 static const struct PortSheetRow port_sheet_rows_is_system[] = {

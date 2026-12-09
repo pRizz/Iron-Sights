@@ -483,3 +483,10 @@
     opacity: max(var(--touch-rest-opacity, 0.5), 0.8);
     transition: none;
 }
+
+/* Hide Touch With Controller (FORK-125; [display] touch_hide_with_controller):
+ * while player 1's controller pressed last, only the overlay's bare surface and
+ * its hint stay, and the first touch on that surface shows the controls. */
+.touch-controls[data-controller] > :not(.touch-menu-hint) {
+    display: none;
+}

@@ -14,7 +14,8 @@ import type { Capture } from './capture';
 import { stickOverdrag, stickVector, type TouchAction, type TouchInput } from './touch-input';
 import { createTouchContacts, suppressTouchGestures } from './touch-contacts';
 import { TouchMenu } from './touch-menu';
-import { createTouchHints } from './touch-hints';
+import { createTouchHints, touchHintText, type TouchHintContext } from './touch-hints';
+import { createControllerLead } from './touch-controller';
 import { touchContext, type TouchContext } from './touch-context';
 import { HelperText } from './helper-text';
 import { TouchText } from './touch-text';
@@ -74,35 +75,25 @@ export function TouchControls(props: Props) {
     }>();
     const active = () =>
         props.visible() && props.input.enabled() && props.capture.state().kind !== 'paused';
+    const controller = createControllerLead(props.engine.maybeGame); // FORK-125
+    const shown = () => active() && !controller.leads();
     const editing = () => context() === 'edit';
     const listing = () => context() === 'list';
     // A bind capture or Input Device wait answers to keys and pads only, and a
     // pad-only screen has no cursor: a menu tap there would land on whatever row
     // the game last highlighted, so only their buttons show.
     const waiting = () => context() === 'capture' || context() === 'assign' || context() === 'pad';
-    const hints = createTouchHints(() => {
+    const hintContext = (): TouchHintContext => {
         if (!active()) return 'inactive';
+        if (controller.leads()) return 'controller';
         const current = context();
         if (current === 'edit' || current === 'list') return current;
         if (current === 'capture' || current === 'assign') return current;
         if (current === 'hold' || current === 'pad' || current === 'text') return current;
         if (current !== 'navigation') return 'inactive';
         return files() ? 'files' : 'menu';
-    });
-    const hintText = () => {
-        const current = context();
-        if (current === 'edit') return 'Drag sideways or tap − + to change · Done keeps it';
-        if (current === 'list') return 'Tap an entry to pick it · ▲ ▼ scroll · Cancel closes';
-        if (current === 'capture') return 'Press a key or button to bind · Unbind clears the row';
-        if (current === 'assign')
-            return 'Press a button on a connected controller · Cancel stops waiting';
-        if (current === 'hold')
-            return 'Touch a bar and drag along it to set it · Tap tabs to go on';
-        if (current === 'pad')
-            return 'This screen takes a controller · Use the D-pad, A, B and Start';
-        if (current === 'text') return 'Tap the letters, or Phone keyboard to type the name';
-        return 'Drag to move cursor · Tap to select';
     };
+    const hints = createTouchHints(hintContext);
     const contacts = createTouchContacts(
         (id, maybeEvent) => {
             const maybeTap = buttonGestures.maybeTakeTap(
@@ -188,7 +179,7 @@ export function TouchControls(props: Props) {
         if (menu()) untrack(() => sprintStick(false));
     });
     createEffect(() => {
-        if (!active()) clear();
+        if (!shown()) clear();
     });
     createEffect(() => {
         props.input.layout();
@@ -199,7 +190,7 @@ export function TouchControls(props: Props) {
     let maybeRoot: HTMLDivElement | undefined;
     const clearance = createCornerClearance();
     createEffect(() => {
-        active();
+        shown();
         context();
         files();
         hasGadgets();
@@ -230,8 +221,9 @@ export function TouchControls(props: Props) {
                 setContext(next);
             }
             const maybeGame = props.engine.maybeGame();
+            controller.poll();
             fade.update(maybeRoot, maybeGame?._portWebTouchControlsOpacity?.());
-            const covering = active() && hud();
+            const covering = shown() && hud();
             if (maybeGame)
                 clearance.update(
                     maybeGame,
@@ -397,19 +389,24 @@ export function TouchControls(props: Props) {
     };
     return (
         <Show when={active()}>
-            <TouchText engine={props.engine} open={() => context() === 'text'} />
+            <TouchText
+                engine={props.engine}
+                open={() => context() === 'text' && !controller.leads()}
+            />
             <div
                 ref={(surface) => {
                     maybeRoot = surface;
                     onCleanup(suppressTouchGestures(surface));
                 }}
                 class="touch-controls"
-                aria-label="Touch game controls"
+                aria-label={controller.label()}
                 data-mode={menu() ? 'menu' : 'game'}
                 data-context={context()}
                 data-layout={props.input.layout()}
                 data-file-screen={files() ? 'true' : undefined}
+                data-controller={controller.leads() ? 'true' : undefined}
                 onContextMenu={(event) => event.preventDefault()}
+                onPointerDown={(event) => controller.wake(event, props.input.gesture)}
             >
                 <Show when={hud() && props.input.layout() === 'modern'}>
                     <div class="touch-top">
@@ -617,7 +614,7 @@ export function TouchControls(props: Props) {
                     </div>
                 </Show>
                 <HelperText when={hints()} class="touch-menu-hint">
-                    {hintText()}
+                    {touchHintText(hintContext())}
                 </HelperText>
             </div>
         </Show>

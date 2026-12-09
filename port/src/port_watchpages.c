@@ -238,6 +238,7 @@ static const struct PortWatchRowDef sIsHud[] = {
 #endif
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
     { PWROW_OPT,       "touch_controls_opacity", NULL, 0, 0 }, /* FORK-080 */
+    { PWROW_OPT,       "touch_hide_with_controller", NULL, 0, 0 }, /* FORK-125 */
 #endif
     PWROW_RESET(PORT_RESET_IS_HUD),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },

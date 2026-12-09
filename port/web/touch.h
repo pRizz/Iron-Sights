@@ -23,6 +23,10 @@ s32 portWebTouchOptionSet(const char *key, s32 value);
 s32 portWebTouchDoubleTapFire(void);
 /* Touch Controls Opacity (FORK-080): [display] touch_controls_opacity, percent. */
 s32 portWebTouchControlsOpacity(void);
+/* Hide Touch With Controller (FORK-125): [display] touch_hide_with_controller. */
+void portWebTouchPadUsed(void);
+s32 portWebTouchPadInCharge(void);
+void portWebTouchWake(void);
 /* Browser-local virtual controls, player one only. No saved bind IDs change. */
 void portWebTouchReset(void);
 void portWebTouchPoll(OSContPad *pad);

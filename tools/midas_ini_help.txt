@@ -729,6 +729,12 @@ padN_stickmode.
                       |            | 25, 35, 50, 75 or 100. A control you
                       |            | touch shows at 80% or this, whichever
                       |            | is more; menus keep full strength
+  touch_hide_with_controller | 1   | Browser only. 1 = a press on player
+                      |            | 1's controller hides the on-screen
+                      |            | touch controls; a tap on the screen,
+                      |            | a key press or unplugging the
+                      |            | controller shows them again. 0 = they
+                      |            | always show while touch is on
   touch_double_tap_fire | 1        | Browser only. 1 = with the on-screen
                       |            | touch controls, tap the look area and
                       |            | touch it again within 0.3 s to hold

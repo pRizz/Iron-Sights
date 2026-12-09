@@ -38,6 +38,8 @@ export type GameModule = {
     _portWebTouchHasGadgets?(): number;
     _portWebTouchDoubleTapFire?(): number;
     _portWebTouchControlsOpacity?(): number;
+    _portWebTouchPadInCharge?(): number;
+    _portWebTouchWake?(): void;
     _portWebTouchHudCorner?(side: number, covered: number): void;
     _portWebTouchAmmoBox?(side: number, edge: number): number;
     _portWebCaptureMouse(): number;

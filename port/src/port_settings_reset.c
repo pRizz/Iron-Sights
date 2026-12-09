@@ -73,7 +73,7 @@ static const char *const sResetIsEnemies[] = {
 static const char *const sResetIsHud[] = {
     "always_crosshair_size", "ads_crosshair", "projectile_arc", "arc_crosshair", "sprint_indicator",
     "weapon_hud", "weapon_hud_icons", "always_health", "number_format", "objective_notifications",
-    "mission_hints", "touch_controls_opacity",
+    "mission_hints", "touch_controls_opacity", "touch_hide_with_controller",
 };
 static const char *const sResetIsSystem[] = {
     "font_style", "text_antialiasing", "shiny_weapons", "gun_glint", "glass_reflections", "fog",

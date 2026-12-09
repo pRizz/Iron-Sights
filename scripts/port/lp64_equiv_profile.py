@@ -59,6 +59,7 @@ ALL_ON = {
     'tone_grain': 50, 'tone_intensity': 100, 'tone_mapping': 1, 'tone_saturation': 150,
     'tone_sharpen': 50, 'tone_split': 50, 'tone_split_colours': 1, 'tone_temperature': 50,
     'tone_vignette': 50, 'touch_controls_opacity': 75, 'touch_double_tap_fire': 1,
+    'touch_hide_with_controller': 1,
     'tracer_strength': 400, 'vibrance': 50, 'weapon_hud': 1, 'weapon_hud_icons': 1, 'weapon_kick': 3,
 }
 
