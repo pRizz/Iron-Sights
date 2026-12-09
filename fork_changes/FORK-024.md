@@ -147,7 +147,12 @@ preview image and the manifest icons are `make_brand_art.py`
 outputs (FORK-059), published unhashed from `web/public` so the absolute
 `og:image` URL stays stable. `verify-site.ts` allows the manifest and exactly
 the `web/public` images recorded in `scripts/port/brand-art.sha256`
-(`brand-assets.ts`), and checks their bytes against that record. It also checks
+(`brand-assets.ts`), and checks their bytes against that record. A recorded
+path may contain spaces, as the tvOS asset catalog's folders do (FORK-123); a
+published `web/public` path may not. Until 2026-12-09 the reader refused any
+line with a space, so from TV-002 Task 7 (which added those folders) every
+`main` push's browser build failed at `brand-assets.test.ts` and Pages was
+not deployed. It also checks
 the manifest link, that every manifest icon is published, and every absolute tag
 when `MIDAS_SITE_URL` is set. The launcher audit loads the manifest, its icons
 and the preview image under `/Iron-Sights/`, and asserts the `standalone`

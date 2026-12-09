@@ -8,6 +8,7 @@ test('keeps only web/public entries, at their published paths', () => {
     const checksums = [
         `${digest}  port/win/ProjectMidas.ico`,
         `${digest}  web/icons/favicon.ico`,
+        `${digest}  port/tvos/Assets.xcassets/App Icon & Top Shelf Image.brandassets/Contents.json`,
         `${digest}  web/public/icons/icon-192.png`,
         `${digest}  web/public/social-card.png`,
         '',
@@ -33,6 +34,8 @@ for (const line of [
     `${digest} web/public/social-card.png`,
     `${digest}  web/public/../secret.png`,
     `${digest}  web/public/room/model.glb`,
+    `${digest}  web/public/social card.png`,
+    `${digest}  web/public/social-card.png `,
 ])
     test('rejects checksum line ' + JSON.stringify(line), () => {
         expect(() => publicBrandAssets(line + '\n')).toThrow();

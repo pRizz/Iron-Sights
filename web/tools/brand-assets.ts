@@ -8,7 +8,8 @@ export function publicBrandAssets(checksums: string): BrandAsset[] {
     const assets: BrandAsset[] = [];
     for (const line of checksums.split('\n')) {
         if (!line) continue;
-        const match = /^([0-9a-f]{64}) {2}(\S+)$/.exec(line);
+        // A path may contain spaces (tvOS asset catalog folders); a published one may not.
+        const match = /^([0-9a-f]{64}) {2}(\S(?:.*\S)?)$/.exec(line);
         if (!match) throw new Error('Invalid brand checksum line: ' + line);
         const [, sha256, source] = match;
         if (!source.startsWith(PUBLIC_PREFIX)) continue;
