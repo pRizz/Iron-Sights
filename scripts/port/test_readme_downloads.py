@@ -87,6 +87,20 @@ class ReadmeDownloads(unittest.TestCase):
         self.assertGreater(before.rfind("</a>"), before.rfind("<a "))
 
 
+    def test_buttons_show_what_they_do(self):
+        # A download tray on the buttons that fetch a file, an arrow out of a box
+        # (Bootstrap's only even-odd drawing here) on the browser's, none on Apple TV's.
+        def svg(stem):
+            return (ROOT / f".github/readme/{stem}.svg").read_text(encoding="utf-8")
+
+        for stem in ("windows", "macos", "linux", "steamdeck"):
+            with self.subTest(stem=stem):
+                self.assertIn("Cue: Bootstrap Icons", svg(stem))
+                self.assertNotIn('fill-rule="evenodd"', svg(stem))
+        self.assertIn("Cue: Bootstrap Icons", svg("browser"))
+        self.assertIn('fill-rule="evenodd"', svg("browser"))
+        self.assertNotIn("Cue:", svg("appletv"))
+
     def test_release_buttons_name_released_files(self):
         released = released_files(WORKFLOW.read_text(encoding="utf-8"))
         files = {target for _, target, _ in release_buttons.BUTTONS
