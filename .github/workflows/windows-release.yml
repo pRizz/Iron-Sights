@@ -800,6 +800,35 @@ jobs:
             build/mac/deps/downloads
             build/mac/deps/sentry/source
           key: macos-deps-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/sentry_config.json') }}
+      # TV-002 Task 8: the tvOS video trees, the game with its picture and
+      # sound for the simulator and the Apple TV, each with its link check, so
+      # a change that breaks them fails here. SDL2 for tvOS is the macOS
+      # build's pinned archive (restored above) with the scene patch, built by
+      # tvos_build.py for each SDK; its prefixes are cached by what they are
+      # built from. Nothing runs in a simulator (TV-005).
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: restore-tvos-sdl
+        with:
+          path: |
+            build/tvos/deps/appletvsimulator
+            build/tvos/deps/appletvos
+          key: tvos-sdl-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/tvos_build.py', 'scripts/port/tvos/sdl2-scene.patch', 'cmake/tvos.cmake') }}
+      - name: Build the video game for the tvOS simulator and the Apple TV
+        timeout-minutes: 20
+        run: |
+          python3 scripts/port/tvos_build.py sdl --sdk appletvsimulator
+          python3 scripts/port/tvos_build.py sdl --sdk appletvos
+          cmake -S . -B build/tvos/video -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON
+          cmake --build build/tvos/video
+          cmake -S . -B build/tvos/video-device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON
+          cmake --build build/tvos/video-device
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.restore-tvos-sdl.outputs.cache-hit != 'true'
+        with:
+          path: |
+            build/tvos/deps/appletvsimulator
+            build/tvos/deps/appletvos
+          key: tvos-sdl-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/tvos_build.py', 'scripts/port/tvos/sdl2-scene.patch', 'cmake/tvos.cmake') }}
       # MAC-005 Task 4: the game's dSYM keeps absolute source paths (only
       # macros are mapped), so sentry-cli can bundle its sources. The check
       # bundles them offline on every run; the upload sends the three dSYMs
