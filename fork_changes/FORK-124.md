@@ -1,8 +1,9 @@
 # FORK-124 — README download buttons
 
 **Status:** README buttons on `main` since 2026-12-08 (`e7a8f78d`), seen on
-GitHub's rendered README page. Release-note buttons added the same day; not
-yet seen on a published release.
+GitHub's rendered README page. Release-note buttons on `main` the same day
+(`ea150597`); first shown on release build-630.1, where all six images loaded
+and each download link answered with GitHub's redirect to its file.
 
 **Inherited behaviour:** Upstream's README has no download section. Before
 this entry, the fork's README put one bold Windows link under "Download and
