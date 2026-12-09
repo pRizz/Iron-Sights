@@ -10,8 +10,9 @@ accepted by the owner on 2026-12-08, all three
 [decisions](#decisions-for-the-owner) as recommended. Tasks 1 (SDL2
 for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
 (the game starts as a tvOS app), 4 (ES 3.0, and the screen is SDL's
-framebuffer) and 5 (the tools run the app in the simulator) are done;
-in Task 6, steps 1, 2 and 5 are done and steps 3 and 4 are running.
+framebuffer), 5 (the tools run the app in the simulator) and 6 (the
+comparison, with a picture fault recorded for TV-004) are done; Task 7
+is next.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -433,7 +434,8 @@ files land where the harnesses look, as on macOS.
   known differences (no no-perspective shading, no mip LOD bias, the
   shaders' `mediump`) are the browser's and are recorded, not fixed here.
   *Corrected in Task 6:* the browser's fragment shaders are `highp`, and
-  `mediump` on tvOS broke near polygons; tvOS now declares `highp`.
+  tvOS now declares `highp` in both stages; the near polygons Task 6
+  found wrong stayed wrong with it (FORK-123).
 - [x] **Step 4:** `GE_GLSHADOW_CHECK=1` over the same run: no mismatch.
   The render thread's two settings both draw. The task check; FORK-123;
   commit the branch; push.
@@ -545,15 +547,25 @@ is small, so a slower Mac may need more frames.
   macOS each case gets a clone of the executable, not a hard link
   (`run_copies.py`), since macOS's realpath of a hard link let two cases
   share a root folder. FORK-123 has the traces.
-- [ ] **Step 3:** The drawn pixels by eye, as decision 1 says:
+- [x] **Step 3:** The drawn pixels by eye, as decision 1 says:
   `--draw --shots 600` on both, `lp64_equiv_pictures.py shots A64 TVOS`,
   each tvOS screenshot read beside Linux's. Differences of the ES path,
   filtering or edges are recorded with their size; a wrong picture stops
   the task.
-- [ ] **Step 4:** The hands by eye: `lp64_equiv_pictures.py gallery`
+  *As done (2026-12-08):* a wrong picture: in the simulator large
+  polygons near the camera draw as one flat colour (the fog's or the
+  sky's) or not at all, in Surface, Surface 2, Streets, the walk, Bunker
+  2, Silo, Depot, Train and Temple's four views at picture 1200; the rest of each
+  picture matches Linux's. `highp` in both shader stages did not mend
+  it, and two hours' diagnosis left it unexplained. The owner chose to
+  record it and go on (2026-12-08); a real Apple TV is read in TV-004.
+  FORK-123 has the pictures in words and what was tried.
+- [x] **Step 4:** The hands by eye: `lp64_equiv_pictures.py gallery`
   through the helper on `build/tvos/cmp-video`; twelve captures (both
   hands, three weapons, two wardrobes) read beside `review/hand-gallery`.
   Nothing is written to that folder.
+  *As done (2026-12-08):* `OK: 216 captures`, 108 of 108 poses repeated
+  between samples; the twelve match the gallery by eye.
 - [x] **Step 5:** The sanitizers with a window: `build/tvos/sanitize-video`
   (`-DGE_VIDEO=ON -DGE_SANITIZE=ON`), the 120-frame spawned run and Dam's
   1,800 frames with no report. The task check; FORK-123; commit; push.
