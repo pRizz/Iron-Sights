@@ -11,9 +11,10 @@ accepted by the owner on 2026-12-08, all three
 for tvOS with the scene patch), 2 (the video tree links for tvOS), 3
 (the game starts as a tvOS app), 4 (ES 3.0, and the screen is SDL's
 framebuffer), 5 (the tools run the app in the simulator), 6 (the
-comparison, with a picture fault recorded for TV-004) and 7 (the app,
-its icons and a run by hand) and 8 (CI builds the video trees) are
-done; Task 9 is next.
+comparison, with a picture fault recorded for TV-004), 7 (the app, its
+icons and a run by hand) and 8 (CI builds the video trees) are done, and
+Task 9's steps 1 and 2 (2026-12-09): **ready for the laptop**, whose list
+is under Task 9. Its step 3 follows the landing.
 
 **Goal:** The 64-bit game with its picture and sound builds for tvOS as
 an app, runs in the tvOS simulator through OpenGL ES 3, draws the title
@@ -644,13 +645,44 @@ is small, so a slower Mac may need more frames.
 - Main: `scripts/port/apple_tv_plan.md` (TV-002's row), this file
   (status), `fork_changes/FORK-123.md`
 
-- [ ] **Step 1:** The full task check from clean `W/build/tvos/` trees at
+- [x] **Step 1:** The full task check from clean `W/build/tvos/` trees at
   the branch's tip; the macOS disassembly check for every shared file the
   branch changed; `compare_win32.py` identical.
-- [ ] **Step 2:** The laptop's list in this file: fetch `tvos/strict`,
+  *As done (2026-12-09):* every step passed; FORK-123 has the figures.
+- [x] **Step 2:** The laptop's list in this file: fetch `tvos/strict`,
   regenerate the gallery (expected unchanged: every strict edit is
   tvOS-only), review it, run `hand_gallery.py verify`, merge into `main`
   and push. The status row says "Ready for the laptop".
+  *As done (2026-12-09):* the list follows.
+
+**The laptop's list.** `tvos/strict`'s tip has this hand-over merged in
+from `main`; CI's run 48238648617 on it (at d8d80a6) passed every job
+but the gallery's freshness check.
+
+1. `git fetch origin` and check out `tvos/strict` in its own worktree.
+2. `python scripts/port/hand_gallery.py generate`, with that worktree's
+   own executable (`worktree_build.py`). Expected: no image cell changes,
+   only the source fingerprint, since each strict-tier edit compiles only
+   for tvOS:
+   - `port/fast3d/gfx_opengl.cpp`: highp in both shaders, edge clamp for
+     border clamp, the loader read as ES 3.0 and the screen's framebuffer,
+     under `defined(__APPLE__) && TARGET_OS_TV`;
+   - `port/fast3d/gfx_gl_screen.inl` (new): the screen's framebuffer,
+     included only under that guard;
+   - `port/fast3d/gfx_sdl2.cpp`: the ES 3.0 context, no system
+     fullscreen, the comparison build's size and the screenshot read as
+     RGBA, under `TARGET_OS_TV`;
+   - `port/fast3d/posix_dialog.cpp`, `port/fast3d/save_transfer.cpp`,
+     `port/fast3d/weapon_worker.cpp`: no dialog, file picker or worker
+     process on tvOS, under `defined(__APPLE__) && TARGET_OS_TV` (the
+     macOS branch of `save_transfer.cpp` is now `!TARGET_OS_TV`, and its
+     disassembly is unchanged).
+3. Review the gallery, run `python scripts/port/hand_gallery.py verify`,
+   and commit the gallery on the branch.
+4. Merge `tvos/strict` into `main` (a fast-forward if `main` has not
+   moved), run the hooks' checks, and push. CI's landing run then saves
+   the tvOS SDL2 cache for the first time.
+5. Tell the Mac session the landing commit, for step 3.
 - [ ] **Step 3 (after the landing):** A Mac session rebuilds the tvOS and
   macOS trees from `main` and reruns task check steps 2 to 4 there; the
   status row says Done, with the hand-over line for TV-003.
