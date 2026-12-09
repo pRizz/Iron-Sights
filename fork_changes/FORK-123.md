@@ -34,7 +34,8 @@ camera is left to TV-004. TV-003 (player data, input and what tvOS lacks)
 is next: its detailed plan,
 [apple_tv_tv_003.md](../scripts/port/apple_tv_tv_003.md), drafted on
 2026-12-09 at `main` a33c07e, was accepted by the owner the same day
-with its four decisions as recommended; its Task 1 is next.
+with its four decisions as recommended. Its Task 1 (the root on tvOS) is
+done; Task 2 (the ROM in the app) is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -763,6 +764,32 @@ close the watch. Its four decisions: what the remote does in play, Exit
 Game on tvOS, error boxes as the system's alert, and an NSURLSession
 transport for the downloads.
 
+TV-003 Task 1 (2026-12-09): the root on tvOS. CMake defines `GE_TVOS=1`
+for every tvOS tree and no other, the one name shared C and C++ code
+tests for tvOS. MAC-003's bundled-game path now serves the tvOS app too:
+built with `GE_TVOS`, `portMacBundleResources` takes the flat bundle
+`<x>.app/<name>` and gives `<x>.app/`, and `portMacPlayerFolder` gives
+`<home>/Library/Caches/Iron Sights/` (the system's caches folder, the
+one a tvOS app may write), so `portInitRootDir` makes that root, copies
+the four default files from the bundle into it and refuses a root it
+cannot make, with no edit to `main.c`. A bare executable (a harness's
+copy) keeps its own folder as its root. The plan named
+`portTvosRootDir` and `portTvosCopyDefaults` in `port_tvos.m`; the
+existing path does both, in plain C, in the headless trees too. The
+check: `test_tvos_root.c` (run by `test_macos_host.sh`, compiling
+`port_macos_data.c` with `GE_TVOS` on the Mac: a flat bundle, a bare
+executable, a macOS bundle refused, the caches folder, a relative home)
+and two `test_tvos_cmake.py` cases (`GE_TVOS` in a tvOS tree, not in a
+macOS one), each seen failing first; the app installed in the simulator
+and launched with `GE_ROM` and no `GE_DATA_ROOT` wrote `midas.ini`,
+`Data/Saves/eeprom.bin` and the four default files under its container's
+`Library/Caches/Iron Sights/`. The task check: the four tvOS trees
+`OK: 705` / `702 weak references, 0 strong`, both boots `OK: ran 600
+frames`, the tests pass, `port_macos_data.c`'s two macOS objects
+disassemble the same before and after, the aarch64 gate 0 failed (392
+and 435 files), narrowing and unprototyped OK, `compare_win32.py`
+identical.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -771,7 +798,7 @@ transport for the downloads.
 `scripts/port/test_run_copies.py`, `scripts/port/lp64_equiv_pictures.py`,
 `scripts/port/test_lp64_equiv_pictures.py`,
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
-(new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
+(new), `scripts/port/test_tvos_root.c` (new), `scripts/port/test_macos_host.sh`, `port/src/port_macos_data.c`, `port/include/port_macos.h`, `scripts/port/apple_tv_tv_003.md` (new), `scripts/port/tvos_brand_art.py` (new), `port/tvos/Assets.xcassets`
 (new, generated), `scripts/port/make_brand_art.py`,
 `scripts/port/brand-art.sha256`, `scripts/port/test_steam_art.py`,
 `scripts/port/tvos/sdl2-scene.patch` (new),

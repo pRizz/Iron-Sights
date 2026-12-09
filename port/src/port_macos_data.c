@@ -28,6 +28,28 @@
 #define FOLDER_NAME "/Iron Sights/"
 #define SENTRY_LIBRARY "libsentry.dylib"
 
+#ifdef GE_TVOS
+/* TV-003 Task 1: a tvOS app is a flat bundle, <x>.app/<name>, which keeps its
+ * files beside the executable. */
+size_t portMacBundleResources(const char *exePath, char *out, size_t size)
+{
+    const char *name = strrchr(exePath, '/');
+    size_t folder;
+
+    if (name == NULL || name[1] == '\0')
+    {
+        return 0;
+    }
+    folder = (size_t) (name - exePath) + 1;
+    if (folder < sizeof(".app/") || memcmp(name - 4, ".app", 4) != 0 || folder >= size)
+    {
+        return 0;
+    }
+    memcpy(out, exePath, folder);
+    out[folder] = '\0';
+    return folder;
+}
+#else
 size_t portMacBundleResources(const char *exePath, char *out, size_t size)
 {
     const char *name = strrchr(exePath, '/');
@@ -54,6 +76,7 @@ size_t portMacBundleResources(const char *exePath, char *out, size_t size)
     memcpy(out + app + 1, RESOURCES, sizeof(RESOURCES));
     return length;
 }
+#endif
 
 size_t portMacSentryLibrary(const char *exePath, char *out, size_t size)
 {
@@ -71,7 +94,13 @@ size_t portMacSentryLibrary(const char *exePath, char *out, size_t size)
     folder = (size_t) (name - exePath) + 1;
     /* A bundle keeps its libraries in Contents/Frameworks, beside Resources:
      * the folder is then <x>.app/Contents/. */
+#ifdef GE_TVOS
+    /* a tvOS app has no Contents/Frameworks: the folder is the bundle */
+    (void) resources;
+    length = 0;
+#else
     length = portMacBundleResources(exePath, resources, sizeof(resources));
+#endif
     if (length != 0)
     {
         folder = length - (sizeof(RESOURCES) - 1) + sizeof("Contents/") - 1;
@@ -103,9 +132,15 @@ size_t portMacPlayerFolder(const char *home, char *out, size_t size)
     {
         return 0;
     }
-    /* The system gives the user's folder as "~/Library/Application Support". */
+    /* The system gives the user's folder as "~/Library/Application Support";
+     * on tvOS "~/Library/Caches", the one folder an app may write there
+     * (TV-003 Task 1: tvOS may empty it, so port_tvos_store.m keeps the saves). */
+#ifdef GE_TVOS
+    state = sysdir_start_search_path_enumeration(SYSDIR_DIRECTORY_CACHES, SYSDIR_DOMAIN_MASK_USER);
+#else
     state = sysdir_start_search_path_enumeration(SYSDIR_DIRECTORY_APPLICATION_SUPPORT,
                                                  SYSDIR_DOMAIN_MASK_USER);
+#endif
     if (sysdir_get_next_search_path_enumeration(state, support) == 0 || support[0] != '~' ||
         support[1] != '/')
     {

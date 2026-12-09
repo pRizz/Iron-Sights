@@ -21,7 +21,8 @@
 # FORK-122), and port_macos.c's rule for when the exit saves the Display
 # Mode; and, from test_macos_wheel.c, that a wheel notch
 # AppKit turned sideways because a Shift key is held still reaches the Mouse
-# Wheel binds.
+# Wheel binds; and, from test_tvos_root.c, the tvOS app's flat bundle and
+# its root in Library/Caches (TV-003 Task 1).
 # The file compiles only on macOS, so elsewhere this harness says so and
 # passes. A Mac has no 32-bit half (harness_widths.sh).
 set -euo pipefail
@@ -79,5 +80,12 @@ for width in $widths; do
         -DGE_VIDEO=1 scripts/port/test_macos_panel.c port/src/port_macos_panel.c port/src/port_macos.c \
         -framework CoreGraphics -lobjc -o "$work/panel$width"
     "$work/panel$width"
+    # The tvOS form of the bundle's resources and the player's folder
+    # (TV-003 Task 1): the same file, compiled as the tvOS trees compile it.
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        -DGE_TVOS=1 scripts/port/test_tvos_root.c port/src/port_macos_data.c \
+        -framework CoreFoundation -o "$work/tvosroot$width"
+    "$work/tvosroot$width"
     echo "test_macos_host: PASS ($width-bit)"
 done

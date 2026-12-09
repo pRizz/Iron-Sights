@@ -39,9 +39,11 @@ size_t portMacExecutablePath(char *buffer, size_t size);
  * portMacBundleResources: when exePath is <x>.app/Contents/MacOS/<name>,
  * writes <x>.app/Contents/Resources/ to out and returns its length;
  * otherwise, or when it does not fit in size bytes, returns 0 and leaves out
- * alone. It reads no file.
+ * alone. It reads no file. Built for tvOS (GE_TVOS), it takes a flat
+ * bundle, <x>.app/<name>, and writes <x>.app/.
  *
  * portMacPlayerFolder writes <home>/Library/Application Support/Iron Sights/
+ * (on tvOS <home>/Library/Caches/Iron Sights/)
  * to out, the middle part as the system names the user's Application
  * Support folder, and returns its length; 0, leaving out alone, when it does
  * not fit, home is not absolute, or the system gives no path for that

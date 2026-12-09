@@ -947,6 +947,11 @@ endif()
 # Info.plist, embedded in the executable so a bare executable runs under
 # simctl spawn. The bundle identifier is the macOS app's by default (the
 # plan's decision 3); another builder passes their own.
+# TV-003 (scripts/port/apple_tv_tv_003.md): the one name a shared C or C++
+# file tests for tvOS, defined for every tvOS tree and for no other build.
+if(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
+    add_compile_definitions(GE_TVOS=1)
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND GE_VIDEO)
     enable_language(OBJC)
     set(GE_TVOS_BUNDLE_ID "io.github.prizz.iron-sights" CACHE STRING "The tvOS app's bundle identifier")

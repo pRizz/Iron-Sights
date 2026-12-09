@@ -7,7 +7,8 @@
 
 **Status:** Drafted on 2026-12-09 from measurements and a reading of the
 code on `main` at a33c07e; accepted by the owner on 2026-12-09, all four
-[decisions](#decisions-for-the-owner) as recommended. Task 1 is next.
+[decisions](#decisions-for-the-owner) as recommended. Task 1 (the root on
+tvOS) is done; Task 2 is next.
 
 **Goal:** On tvOS the game finds the builder's ROM in its own app, keeps
 campaign saves and settings where a cache purge cannot reach them, works on
@@ -275,19 +276,29 @@ console names the ROM inside the app and its root inside the app's
   each of the bundle's four default files into the root where it is
   missing.
 
-- [ ] **Step 1:** `test_tvos_cmake.py`, failing first: a configured tvOS
+- [x] **Step 1:** `test_tvos_cmake.py`, failing first: a configured tvOS
   simulator tree's `build.ninja` defines `GE_TVOS=1` for the game's
   objects; a macOS tree's does not.
-- [ ] **Step 2:** The files above. `GE_DATA_ROOT`, when set, still wins;
+- [x] **Step 2:** The files above. `GE_DATA_ROOT`, when set, still wins;
   otherwise the root is `portTvosRootDir`'s, followed by
   `portTvosCopyDefaults`, before anything reads the root.
-- [ ] **Step 3:** `tvos_build.py run` keeps its `GE_DATA_ROOT` until Task
+  *As done (2026-12-09):* no `portTvosRootDir` or `portTvosCopyDefaults`:
+  MAC-003's bundled-game path already makes the root, copies the default
+  files and refuses a root it cannot make, so `port_macos_data.c`'s
+  `portMacBundleResources` and `portMacPlayerFolder` gained their tvOS
+  forms (`GE_TVOS`: the flat bundle, the caches folder), tested by
+  `test_tvos_root.c` in `test_macos_host.sh`; `main.c` and `port_tvos.m`
+  are unchanged.
+- [x] **Step 3:** `tvos_build.py run` keeps its `GE_DATA_ROOT` until Task
   2. By hand, in a booted simulator: `simctl install` the app, `simctl
   launch` it with `GE_ROM` and without `GE_DATA_ROOT`: the console's `ge:
   root:` is inside the app's data container (`simctl get_app_container
   ... data`), under `Library/Caches/Iron Sights/`, and the four default
   files are there; then terminate, uninstall, wait 30 s and shut down.
-- [ ] **Step 4:** The task check; FORK-123; commit; push.
+- [x] **Step 4:** The task check; FORK-123; commit; push.
+  *As done:* the task check runs per task without the simulator's video
+  smoke, which runs at Tasks 4, 8 and 10 (15 minutes each, and only
+  Tasks 3, 6 and 9 touch what it plays).
 
 ### Task 2: The ROM in the app
 

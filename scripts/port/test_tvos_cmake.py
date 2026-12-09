@@ -38,6 +38,14 @@ def game_flags(folder: Path) -> str:
     return match.group(1)
 
 
+def game_defines(folder: Path) -> str:
+    """The first C compile's DEFINES line in FOLDER's build.ninja."""
+    match = re.search(r"^\s*DEFINES = (.*)$", (folder / "build.ninja").read_text(), re.MULTILINE)
+    if match is None:
+        raise AssertionError(f"no DEFINES line in {folder / 'build.ninja'}")
+    return match.group(1)
+
+
 def sysroot(flags: str) -> str:
     match = re.search(r"-isysroot (\S+)", flags)
     if match is None:
@@ -166,6 +174,18 @@ class TvosToolchain(unittest.TestCase):
         # Assert
         self.assertNotIn("__info_plist", ninja)
         self.assertNotIn("port_tvos.m", ninja)
+
+    def test_every_tvos_tree_defines_ge_tvos(self):
+        # Arrange / Act
+        folder = self.configured(f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", *HEADLESS)
+        # Assert
+        self.assertIn("-DGE_TVOS=1", game_defines(folder))
+
+    def test_a_macos_tree_does_not_define_ge_tvos(self):
+        # Arrange / Act
+        folder = self.configured(*HEADLESS)
+        # Assert
+        self.assertNotIn("GE_TVOS", game_defines(folder))
 
     def test_a_configure_without_the_toolchain_file_is_still_macos_11(self):
         # Arrange / Act
