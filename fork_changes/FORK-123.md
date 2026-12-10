@@ -49,7 +49,8 @@ with no late load; a mission drawn with the pack was not seen, since with
 no icon cache the in-process icon stage turns a `GE_STAGE` run into the
 title). Task 10's first two steps are done, and the laptop
 regenerated the gallery (no image changed) and landed `tvos/strict` on
-`main` (2026-12-09); its step 3, the Mac's check on `main`, is next.
+`main` (2026-12-09); its step 3, the Mac's check on `main`, passed the
+same day, so TV-003 is done. TV-004, on the owner's Apple TV, is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1260,6 +1261,21 @@ step 3. The 64-bit gate and `compare_win32.py` were not rerun on the
 laptop: the Mac ran both on the branch at 51ca04be, CI's run on 4e1c089
 passed every job but the gallery's, and the branch since changed only
 FORK-123 and this plan's text.
+
+TV-003 Task 10 step 3 (2026-12-09), the Mac's check on `main` at
+7409699 (the landing a4c3527 and the download walk's record), in the
+main checkout: the four tvOS trees built from clean
+(`OK: 705 weak references, 0 strong` headless and device, 702 both video
+trees), the simulator's boot and macOS's headless boot `OK: ran 600 frames`,
+the host tests and the store, remote, background, HTTP and platform-name
+harnesses passing, the simulator's video smoke at 10,000 frames 20 `PASS` in
+861 s, the 64-bit gate (395 and 438 files, 0 failed, narrowing and
+unprototyped within their allowlists), the casts and overlays checks and the
+overlay pin test, `hand_gallery.py verify`, and `compare_win32.py` over the
+landing (cef5e39 to 7409699): identical in loaded code and data, only
+`.buildid` differing. CI's runs on a4c3527 and 7409699
+passed every workflow (native builds, browser build, Bright Builds
+checks).
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

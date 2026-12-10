@@ -12,8 +12,8 @@ tvOS), Task 2 (the ROM in the app), Task 3 (the store) and Task 4 (the
 storage check) are done; Task 5 is next. *Since then:* Tasks 5 to 9 and
 Task 10's steps 1 and 2 are done, and the laptop landed `tvos/strict` on
 `main` (2026-12-09, the commit "TV-003 Task 10: the laptop's gallery,
-tvos/strict lands on main"). Task 10 step 3, a Mac session's check on
-`main`, is next.
+tvos/strict lands on main"), and Task 10 step 3, the Mac's check on
+`main` at 7409699, passed the same day: TV-003 is done.
 
 **Goal:** On tvOS the game finds the builder's ROM in its own app, keeps
 campaign saves and settings where a cache purge cannot reach them, works on
@@ -510,7 +510,8 @@ console names the ROM inside the app and its root inside the app's
   event pump, since UIKit ends an app that blocks its background
   notification; leaving presses player 1's Start through the pad when
   play is live (the watch code stays out of the strict-tier
-  `bondview2.c`), and `audio_pc.c` pauses the sound. SDL's view keeps every press from UIKit, so `sdl2-scene.patch`
+  `bondview2.c`), and `audio_pc.c` pauses the sound. SDL's view keeps every
+  press from UIKit, so `sdl2-scene.patch`
   gains a hunk passing the remote's Menu to UIKit while the hint is on.
   Not seen: Menu reaching the Home screen. The simulator tool's Menu is a
   keyboard Escape, which UIKit does not leave on; the simulator's own
@@ -687,7 +688,7 @@ Play/Pause to Skip" and Play/Pause skipped them.
   tip; the laptop's list, as TV-002's: regenerate the gallery (expected
   unchanged), verify, merge into `main`, push. The row says "Ready for the
   laptop".
-- [ ] **Step 3 (after the landing):** A Mac session reruns the task check
+- [x] **Step 3 (after the landing):** A Mac session reruns the task check
   on `main`; the row says Done, with the hand-over line for TV-004.
 
 *As done (2026-12-09):* the dispatched run failed on the HTTP fixture's
@@ -709,6 +710,18 @@ merged; the gallery regenerated with no image changed (only its two input
 fingerprints) and verified, committed on the branch and fast-forwarded
 onto `main`. The landing commit is "TV-003 Task 10: the laptop's gallery,
 tvos/strict lands on main (FORK-123)"; FORK-123 has the run.
+
+*Step 3 as done (2026-12-09, `main` at 7409699, the main checkout):*
+the four tvOS trees built from clean (`OK: 705 weak references, 0 strong`
+headless and device, 702 both video trees), the simulator's boot and macOS's
+headless boot `OK: ran 600 frames`, the host tests and the store, remote,
+background, HTTP and platform-name harnesses passing, the simulator's video
+smoke at 10,000 frames 20 `PASS` in 861 s, the 64-bit gate (395 and 438 files,
+0 failed, narrowing and unprototyped within their allowlists), the casts and
+overlays checks and the overlay pin test, `hand_gallery.py verify`, and
+`compare_win32.py` over the landing (cef5e39 to 7409699): identical in loaded
+code and data, only `.buildid` differing. CI passed every workflow on the
+landing (a4c3527) and on 7409699.
 
 ## What this plan does not do
 
