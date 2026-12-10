@@ -32,8 +32,8 @@
 #include <SDL.h>
 #include "port_console.h" /* the tilde console: fixed keys feed it below */
 #include "port_input_prompt.h"
-#include "port_remote.h" /* TV-003: the Siri Remote, told by its shape */
 #ifdef GE_TVOS
+#include "port_remote.h" /* TV-003: the Siri Remote, told by its shape */
 #include "port_tvos_remote.h" /* TV-003: the remote's keys as a remote */
 #include "port_tvos.h" /* TV-003: leaving and coming back */
 #endif
@@ -399,6 +399,7 @@ static int inputParseMapToken(const char *v, PadMapEntry *e);
  * up here as well - see the block comment on inputPadStyle */
 enum { PADSTYLE_XBOX, PADSTYLE_PS, PADSTYLE_NINTENDO, PADSTYLE_REMOTE };
 static int inputPadStyle(SDL_GameController *gc);
+#ifdef GE_TVOS
 /* TV-003: port_remote.h names SDL's button and axis values without SDL */
 SDL_COMPILE_TIME_ASSERT(remote_a, PORT_REMOTE_BUTTON_A == SDL_CONTROLLER_BUTTON_A);
 SDL_COMPILE_TIME_ASSERT(remote_b, PORT_REMOTE_BUTTON_B == SDL_CONTROLLER_BUTTON_B);
@@ -424,6 +425,7 @@ static int inputIsRemote(SDL_GameController *c)
                            SDL_GameControllerHasAxis(c, SDL_CONTROLLER_AXIS_RIGHTX),
                            SDL_GameControllerHasButton(c, SDL_CONTROLLER_BUTTON_START));
 }
+#endif
 static const char *inputPadButtonName(int style, SDL_GameControllerButton b);
 static const char *inputPadAxisName(int style, SDL_GameControllerAxis a, int dir);
 s32 portInputDeviceIniKey(s32 dev, const char *name, char *buf, s32 len);
@@ -3032,7 +3034,11 @@ static int inputLayoutMatches(const PadLayout *L, SDL_GameController *c)
     if (name == NULL) name = "";
     if (L->mname[0] != '\0' && SDL_strcasecmp(L->mname, name) != 0) return 0;
     if (L->msub[0] != '\0' && SDL_strstr(name, L->msub) == NULL) return 0;
+#ifdef GE_TVOS
     if (L->remote && !inputIsRemote(c)) return 0;
+#else
+    if (L->remote) return 0;   /* TV-003: no other build has a Siri Remote */
+#endif
     if (L->noxy
         && (SDL_GameControllerGetBindForButton(c, SDL_CONTROLLER_BUTTON_X).bindType != SDL_CONTROLLER_BINDTYPE_NONE
             || SDL_GameControllerGetBindForButton(c, SDL_CONTROLLER_BUTTON_Y).bindType != SDL_CONTROLLER_BINDTYPE_NONE))
@@ -4046,6 +4052,7 @@ const char *portInputDeviceLabel(s32 dev)
     return label;
 }
 
+#ifdef GE_TVOS
 /** TV-003: 1 when menu device `dev` is the Apple TV's Siri Remote. */
 s32 portInputDeviceIsRemote(s32 dev)
 {
@@ -4053,6 +4060,7 @@ s32 portInputDeviceIsRemote(s32 dev)
 
     return slot >= 0 && inputIsRemote(s_Pads[slot]);
 }
+#endif
 
 /** Raphnet adapters cannot be remapped; they keep the N64 control styles. */
 s32 portInputDeviceIsRaphnet(s32 dev)
@@ -4369,10 +4377,12 @@ static int inputPadStyle(SDL_GameController *gc)
 {
     SDL_GameControllerType t = gc ? SDL_GameControllerGetType(gc) : SDL_CONTROLLER_TYPE_UNKNOWN;
 
+#ifdef GE_TVOS
     if (inputIsRemote(gc))
     {
         return PADSTYLE_REMOTE;
     }
+#endif
     if (t == SDL_CONTROLLER_TYPE_PS3 || t == SDL_CONTROLLER_TYPE_PS4
 #if SDL_VERSION_ATLEAST(2, 0, 14)
         || t == SDL_CONTROLLER_TYPE_PS5
@@ -4397,10 +4407,12 @@ static int inputPadStyle(SDL_GameController *gc)
 /** What this pad calls that button, or NULL when even SDL has no name. */
 static const char *inputPadButtonName(int style, SDL_GameControllerButton b)
 {
+#ifdef GE_TVOS
     if (style == PADSTYLE_REMOTE && portRemoteButtonName((int) b) != NULL)
     {
         return portRemoteButtonName((int) b);
     }
+#endif
     /* The A/B mirror is only right while SDL reports Nintendo buttons by
      * POSITION; SDL's default is by LABEL, so mirror only when that hint says
      * positional (otherwise Use read "B" on a Switch Pro whose A worked it). */
@@ -4459,10 +4471,12 @@ static const char *inputPadButtonName(int style, SDL_GameControllerButton b)
 /** What this pad calls that axis pushed that way. `dir` < 0 = left / up. */
 static const char *inputPadAxisName(int style, SDL_GameControllerAxis a, int dir)
 {
+#ifdef GE_TVOS
     if (style == PADSTYLE_REMOTE && portRemoteAxisName((int) a, dir) != NULL)
     {
         return portRemoteAxisName((int) a, dir);
     }
+#endif
     switch (a)
     {
     case SDL_CONTROLLER_AXIS_LEFTX:  return (dir < 0) ? "L stick Left" : "L stick Right";
@@ -6255,6 +6269,7 @@ s32 portInputPadCaptureTick(void)
         {
             return 0;
         }
+#ifdef GE_TVOS
         {   /* TV-003: the remote's Menu is a pulse that cannot be held, so on
              * the remote it ends the capture, as Escape does on a keyboard */
             const SDL_GameControllerButtonBind menu = s_Pads[slot]
@@ -6270,6 +6285,7 @@ s32 portInputPadCaptureTick(void)
                 return 1;
             }
         }
+#endif
         SDL_snprintf(s_PadCap.token, sizeof(s_PadCap.token), "b%d", s_PadCap.pendBtn);
         s_PadCap.done = 1;
         portConLogf("ge: input: captured %s on player %d\n", s_PadCap.token, slot + 1);

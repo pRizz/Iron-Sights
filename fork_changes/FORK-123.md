@@ -41,7 +41,9 @@ background; Menu reaching the Home screen is not yet seen), Task 7 (the
 rows and boxes tvOS cannot honour), Task 8 (every screen with the
 remote and with a controller) and Task 9 (icons, downloads and the
 strict-tier prompts; its download walk in the simulator waits for the
-owner's permission); Task 10 is next.
+owner's permission). Task 10's first two steps are done and the branch
+is ready for the laptop; its step 3, the Mac's check on `main` after the
+landing, is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1190,6 +1192,50 @@ check builds the before side from a clean stash; compiled with the same
 build-info header, the file before and after the edit gives the same
 object.
 
+TV-003 Task 10 (2026-12-09): CI and the hand-over. CI's macOS job runs
+`test_tvos_store.sh` and `test_tvos_http.sh`, and every harness through
+`macos_harnesses.sh`; the tests job runs `test_remote_layout.sh`. The run
+dispatched on `tvos/strict` (51ca04be) failed twice where the Mac's
+checks had passed: on the busy macOS runner the HTTP fixture took over
+5 s to start (the harness now waits 30 s and stops if the server exits),
+and `test_lp64_overlays.py` pins the count of stored-pointer sites, which
+the skip prompt's cast raises from 294 to 295 (the pin moves on the
+branch with the site). The full task check in `W` at 51ca04be, the four
+tvOS trees built from clean: all four and both macOS trees link with `0
+strong`, both boots `OK: ran 600 frames`, the tests pass, the
+simulator's video mission smoke 20 `PASS` in 856 s, the aarch64 gate 0
+failed, narrowing and unprototyped OK, casts and overlays OK, and
+`compare_win32.py` identical in loaded code and data both for the
+worktree and for `main` b0e16a0 against the branch. Of the four strict
+files' macOS objects between `main` and the branch only `about.cpp`'s
+differed, by its build stamp, as in Task 9.
+
+TV-003's final review (2026-12-09), by a fresh reviewer over the whole
+branch, found no critical issue and five important ones; four were
+fixed. A purge of `Library/Caches` while the game ran would have been
+mirrored into the store, removing every stored copy: the restore now
+leaves a `.store-root` marker in the root, outside the stored set, and a
+scan or flush that finds it gone writes the stored files back and
+removes nothing (`purge_while_running_restores`,
+`purge_before_flush_keeps_copies`). `tvos_build.py` installed outside its
+cleanup, never checked for a ROM after a failure, and a killed run left
+its staged copy: one `installed()` context now covers the install,
+prints any ROM-sized file left after a failure, `stage()` sweeps stale
+copies and refuses to pass when one cannot be removed, and SIGTERM
+unwinds as an exit (five new tests). Task 5 had built the remote's code
+into every platform, so the Windows exe changed: everything but the
+layout's `remote` term is now under `GE_TVOS`. The term is still parsed
+everywhere, since `tools/gamecontrollerdefault.txt` is shared and an
+unknown term would let the remote's layout match any pad, and off tvOS
+a layout with the term never matches. macOS's `input_pc.o` is now 9
+instructions longer than before TV-003 (255 at the branch's tip) with no
+new export, and the Windows exe loses Task 5's three SDL imports. Task 6's
+and Task 9's steps that were not fully seen are unticked with what is
+open. Left to TV-004: whether the Siri Remote takes player 1 ahead of a
+controller on a device (slots fill in arrival order), with Menu reaching
+the Home screen, the remote's Select on an alert, the touch surface's
+precision, the icon stage, and a purge while the app is suspended.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1225,7 +1271,8 @@ object.
 `scripts/port/tvos_http_fixture.py` (new), `port/include/port_build_arch.h`,
 `scripts/port/test_build_arch.sh`; on `tvos/strict`:
 `port/fast3d/weapon_cache.cpp`, `port/fast3d/enhanced_fonts_http.cpp`,
-`port/fast3d/about.cpp`, `src/game/bondview2.c`
+`port/fast3d/about.cpp`, `src/game/bondview2.c`,
+`scripts/port/lp64_overlays_reviewed.txt`, `scripts/port/test_lp64_overlays.py`
 (new), `port/include/port_tvos_life.h` (new), `port/include/port_tvos.h`
 (new), `port/src/pcsched.c`, `port/src/audio_pc.c`,
 `scripts/port/test_tvos_life.sh` (new), `scripts/port/test_tvos_life.c`

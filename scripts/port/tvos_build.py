@@ -50,6 +50,7 @@ from pathlib import Path
 import plistlib
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -240,6 +241,8 @@ def stage(bundle: Path, rom: Path, base: Path = None):
     4: the ROM reaches an app only for its builder's own install)."""
     base = base or STAGE
     base.mkdir(parents=True, exist_ok=True)
+    for stale in base.glob("app-*"):   # a copy a killed run left, with its ROM
+        remove_staged(stale)
     folder = Path(tempfile.mkdtemp(prefix="app-", dir=base))
     try:
         copy = folder / bundle.name
@@ -249,7 +252,20 @@ def stage(bundle: Path, rom: Path, base: Path = None):
         run("codesign", "--force", "--sign", "-", "--timestamp=none", copy)
         yield copy
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        remove_staged(folder)
+
+
+def remove_staged(folder: Path) -> None:
+    """Remove a staged copy, raising when any of it, and so maybe its ROM, is left."""
+    shutil.rmtree(folder, ignore_errors=True)
+    if folder.exists():
+        raise ValueError(f"the staged copy {folder} could not be removed; delete it, it may hold a ROM")
+
+
+def on_term(signum, frame) -> None:
+    """SIGTERM (a `timeout`, a killed terminal) as SystemExit, so the staged copy and the installed
+    app are removed on the way out as after any other failure."""
+    raise SystemExit(128 + signum)
 
 
 def actool_args(compiled: Path, partial: Path, sdk: str, target: str) -> list:
@@ -331,6 +347,25 @@ def refuse_rom_left(udid: str) -> None:
         raise ValueError(f"a file of a ROM's size is left in the simulator: {left[0]}")
 
 
+@contextlib.contextmanager
+def installed(udid: str, staged: Path, bundle_id: str):
+    """Install STAGED in UDID for the block; on the way out uninstall it, wait for that, and refuse
+    a ROM left in the simulator. After a failure, the install's included (CoreSimulator may finish
+    one simctl gave up on), end the app and print any ROM-sized file left, keeping that error the
+    one raised."""
+    try:
+        app_simctl("install", udid, str(staged))
+        yield
+    except BaseException:
+        end_app(udid, bundle_id)
+        for path in rom_sized_files(device_data(udid)):
+            print(f"tvos_build: a file of a ROM's size is left in the simulator: {path}", file=sys.stderr)
+        raise
+    app_simctl("uninstall", udid, bundle_id)
+    wait_uninstalled(udid, bundle_id)
+    refuse_rom_left(udid)
+
+
 def run_app(bundle: Path, rom: Path, seconds: float, maybe_device, folder: Path = RUN) -> Path:
     """Install a copy of BUNDLE holding ROM in the simulator, run it SECONDS and keep its
     screenshot, then the Home screen's with the app's icon on it; return the first. The game keeps
@@ -340,22 +375,14 @@ def run_app(bundle: Path, rom: Path, seconds: float, maybe_device, folder: Path 
     console, shot, home = folder / "console.log", folder / "shot.png", folder / "home.png"
     env = dict(os.environ)
     env.update({tvos_sim.CHILD_PREFIX + "GE_SENTRY_DSN": SENTRY_OFF})
-    with tvos_sim.Booted(maybe_device) as udid, stage(bundle, rom) as staged:
-        app_simctl("install", udid, str(staged))
-        try:
-            app_simctl("launch", "--terminate-running-process", f"--stdout={console}", f"--stderr={console}",
-                       udid, bundle_id, env=env)
-            time.sleep(seconds)
-            app_simctl("io", udid, "screenshot", str(shot))
-            app_simctl("terminate", udid, bundle_id)
-            time.sleep(HOME_SECONDS)
-            app_simctl("io", udid, "screenshot", str(home))
-        except BaseException:
-            end_app(udid, bundle_id)
-            raise
-        app_simctl("uninstall", udid, bundle_id)
-        wait_uninstalled(udid, bundle_id)
-        refuse_rom_left(udid)
+    with tvos_sim.Booted(maybe_device) as udid, stage(bundle, rom) as staged, installed(udid, staged, bundle_id):
+        app_simctl("launch", "--terminate-running-process", f"--stdout={console}", f"--stderr={console}",
+                   udid, bundle_id, env=env)
+        time.sleep(seconds)
+        app_simctl("io", udid, "screenshot", str(shot))
+        app_simctl("terminate", udid, bundle_id)
+        time.sleep(HOME_SECONDS)
+        app_simctl("io", udid, "screenshot", str(home))
     print(f"the console: {console}\nthe screenshot after {seconds:g} s: {shot}\nthe Home screen: {home}")
     return shot
 
@@ -372,34 +399,27 @@ def check_storage(bundle: Path, rom: Path, maybe_device, folder: Path = RUN) -> 
                 tvos_sim.CHILD_PREFIX + "GE_FRAMES": str(CHECK_FRAMES)})
     # A pseudo-terminal carries the game's stderr, where its log goes, with its stdout.
     launch = ("launch", "--console-pty", "--terminate-running-process")
-    with tvos_sim.Booted(maybe_device) as udid, stage(bundle, rom) as staged:
-        app_simctl("install", udid, str(staged))
-        try:
-            data = Path(app_simctl("get_app_container", udid, bundle_id, "data").strip())
-            marker = data / CACHES_ROOT / MARKER
-            marker.parent.mkdir(parents=True, exist_ok=True)
-            marker.write_text(MARKER_TEXT, encoding="utf-8")
-            first = app_simctl(*launch, udid, bundle_id, env=env, timeout=CHECK_LAUNCH_SECONDS)
-            (folder / "storage-first.log").write_text(first, encoding="utf-8")
-            shutil.rmtree(data / "Library/Caches")
-            second = app_simctl(*launch, udid, bundle_id, env=env, timeout=CHECK_LAUNCH_SECONDS)
-            (folder / "storage-second.log").write_text(second, encoding="utf-8")
-            if not marker.is_file() or marker.read_text(encoding="utf-8") != MARKER_TEXT:
-                raise ValueError(f"the marker {MARKER} did not come back after Library/Caches was emptied")
-            match = RESTORED_LINE.search(second)
-            if match is None or int(match[1]) < 1:
-                raise ValueError(f"the second run restored nothing: {match[0] if match else 'no store line'}")
-        except BaseException:
-            end_app(udid, bundle_id)
-            raise
-        app_simctl("uninstall", udid, bundle_id)
-        wait_uninstalled(udid, bundle_id)
-        refuse_rom_left(udid)
+    with tvos_sim.Booted(maybe_device) as udid, stage(bundle, rom) as staged, installed(udid, staged, bundle_id):
+        data = Path(app_simctl("get_app_container", udid, bundle_id, "data").strip())
+        marker = data / CACHES_ROOT / MARKER
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.write_text(MARKER_TEXT, encoding="utf-8")
+        first = app_simctl(*launch, udid, bundle_id, env=env, timeout=CHECK_LAUNCH_SECONDS)
+        (folder / "storage-first.log").write_text(first, encoding="utf-8")
+        shutil.rmtree(data / "Library/Caches")
+        second = app_simctl(*launch, udid, bundle_id, env=env, timeout=CHECK_LAUNCH_SECONDS)
+        (folder / "storage-second.log").write_text(second, encoding="utf-8")
+        if not marker.is_file() or marker.read_text(encoding="utf-8") != MARKER_TEXT:
+            raise ValueError(f"the marker {MARKER} did not come back after Library/Caches was emptied")
+        match = RESTORED_LINE.search(second)
+        if match is None or int(match[1]) < 1:
+            raise ValueError(f"the second run restored nothing: {match[0] if match else 'no store line'}")
     print(f"OK: restored {match[1]} files")
     return int(match[1])
 
 
 def main(argv=None) -> int:
+    signal.signal(signal.SIGTERM, on_term)
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     sub = parser.add_subparsers(dest="command", required=True)
     build = sub.add_parser("sdl", help="build SDL2 for a tvOS SDK with the scene patch")

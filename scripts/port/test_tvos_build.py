@@ -1,11 +1,13 @@
 """ROM-free tests for tvos_build.py: SDL2 for tvOS with the scene patch (TV-002 Task 1), the app
 and its run in the simulator (Task 7), the ROM staged into a copy of the app for a run
 (TV-003 Task 2), and the check that the store brings the saves back after a purge (Task 4)."""
+import contextlib
 import hashlib
 import importlib.util
 import io
 from pathlib import Path
 import plistlib
+import signal
 import subprocess
 import tarfile
 import tempfile
@@ -369,6 +371,36 @@ class Stage(unittest.TestCase):
             # Assert
             self.assertEqual(list(base.iterdir()), [])
 
+    def test_stale_staged_copies_are_swept(self):
+        # Arrange: a run killed before its cleanup left a copy with its ROM
+        with tempfile.TemporaryDirectory() as folder:
+            app, rom, base = write_app(folder), Path(folder) / "rom.z64", Path(folder) / "stage"
+            rom.write_bytes(b"rom")
+            (base / "app-old/IronSights.app/Data").mkdir(parents=True)
+            (base / "app-old/IronSights.app/Data/rom.z64").write_bytes(b"old rom")
+            with mock.patch.object(tvos_build, "run"):
+                # Act
+                with tvos_build.stage(app, rom, base) as copy:
+                    # Assert
+                    self.assertEqual([path.name for path in base.iterdir()], [copy.parent.name])
+
+    def test_a_staged_copy_that_cannot_be_removed_is_refused(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            app, rom, base = write_app(folder), Path(folder) / "rom.z64", Path(folder) / "stage"
+            rom.write_bytes(b"rom")
+            with mock.patch.object(tvos_build, "run"), \
+                 mock.patch.object(tvos_build.shutil, "rmtree"):
+                # Act / Assert
+                with self.assertRaisesRegex(ValueError, "staged copy"):
+                    with tvos_build.stage(app, rom, base):
+                        pass
+
+    def test_a_term_signal_unwinds_the_cleanup(self):
+        # Act / Assert: SystemExit runs every finally and context exit on its way out
+        with self.assertRaises(SystemExit):
+            tvos_build.on_term(signal.SIGTERM, None)
+
     def test_rom_sized_files_are_found(self):
         # Arrange
         with tempfile.TemporaryDirectory() as folder:
@@ -447,6 +479,23 @@ class Run(unittest.TestCase):
         self.assertNotIn("SIMCTL_CHILD_GE_ROM", self.env)
         self.assertNotIn("SIMCTL_CHILD_GE_DATA_ROOT", self.env)
         self.assertEqual(self.env["SIMCTL_CHILD_GE_SENTRY_DSN"], tvos_build.SENTRY_OFF)
+
+    def test_a_failed_install_ends_the_app(self):
+        # Arrange / Act: CoreSimulator may finish an install simctl gave up on
+        calls = self.run_app(failing="install")
+        # Assert
+        self.assertEqual(calls, ["install", "terminate", "uninstall", "get_app_container"])
+        self.assertEqual(self.stage_left, [])
+
+    def test_a_failed_run_reports_a_rom_left(self):
+        # Arrange
+        err = io.StringIO()
+        # Act
+        with contextlib.redirect_stderr(err):
+            self.run_app(failing="launch", left=True)
+        # Assert: the launch's error stays the one raised
+        self.assertIn("a file of a ROM's size is left", err.getvalue())
+        self.assertRegex(str(self.error), "launch failed")
 
     def test_run_fails_when_a_rom_sized_file_is_left(self):
         # Arrange / Act

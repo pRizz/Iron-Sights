@@ -22,12 +22,18 @@ clang -std=gnu11 -fobjc-arc -Wall -Wextra -Werror -Iport/include \
     -framework Foundation -o "$work/http"
 python3 -I scripts/port/tvos_http_fixture.py "$work/port" &
 server=$!
-for _ in $(seq 50); do
+# 30 s: on CI's busy macOS runner, among the other harnesses, Python took
+# more than 5 s to start the server (TV-003 Task 10).
+for _ in $(seq 300); do
     [[ -s $work/port ]] && break
+    if ! kill -0 "$server" 2>/dev/null; then
+        echo "test_tvos_http: the fixture server exited before naming its port" >&2
+        exit 1
+    fi
     sleep 0.1
 done
 if [[ ! -s $work/port ]]; then
-    echo "test_tvos_http: the fixture server did not start in 5 s" >&2
+    echo "test_tvos_http: the fixture server did not name its port in 30 s" >&2
     exit 1
 fi
 "$work/http" "$(cat "$work/port")"
