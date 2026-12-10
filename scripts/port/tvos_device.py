@@ -84,6 +84,12 @@ def copy_to(device: str, bundle_id: str, source: Path, destination: str) -> None
               "--destination", destination)
 
 
+def activate(device: str, bundle_id: str) -> None:
+    """Bring BUNDLE_ID to the front on DEVICE: a running copy comes back as it was, from the
+    background (TV-004 Task 5); one not running starts, with no console."""
+    devicectl("device", "process", "launch", "--device", device, bundle_id)
+
+
 def screenshot(device: str, destination: Path) -> None:
     """Save DEVICE's screen to DESTINATION."""
     devicectl("device", "capture", "screenshot", "--device", device, "--destination", destination)

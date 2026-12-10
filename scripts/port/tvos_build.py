@@ -40,6 +40,8 @@ TV-003 Task 4 checks that the store keeps a player's files when tvOS empties the
 It installs the staged app, writes Data/Saves/storage-check.txt into the app's root, runs the game
 600 frames (GE_FRAMES; it exits, flushing the store), deletes the app's Library/Caches, runs it
 again, and prints `OK: restored N files` when the marker came back and the store restored N >= 1.
+With an Apple TV's UDID as --device (TV-004 Task 5), the check app runs there instead: it also
+checks a purge at start and one on returning from the background (tvos_device_storage.py).
 
 TV-004 Task 1 signs for the owner's Apple TV (scripts/port/apple_tv_tv_004.md):
     python3 scripts/port/tvos_build.py profile --device UDID [--check] [--bundle-id ID]
@@ -86,6 +88,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from linux_build import download  # noqa: E402  (beside this file)
 from macos_build import AVAILABILITY, SDL_SHA256, SDL_URL, SDL_VERSION, prefix_map, run  # noqa: E402,F401
 import tvos_device  # noqa: E402
+import tvos_device_storage  # noqa: E402
 import tvos_sign  # noqa: E402
 import tvos_sim  # noqa: E402
 
@@ -480,6 +483,32 @@ def install(bundle: Path, rom: Path, device: str) -> None:
     print(f"installed {bundle_id_of(bundle)} on {device}")
 
 
+APPLE_TV_UDID = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{16}$")   # a simulator's is 8-4-4-4-12
+
+
+def is_apple_tv(name: str) -> bool:
+    """Whether NAME is a real Apple TV's UDID rather than a simulator's UDID or name."""
+    return bool(APPLE_TV_UDID.match(name or ""))
+
+
+@contextlib.contextmanager
+def check_app(bundle: Path, rom: Path, device: str):
+    """TV-004: the check app BUNDLE holding ROM installed on the Apple TV DEVICE for the block,
+    which gets its identifier; afterwards, a failure too, it is uninstalled with its data."""
+    bundle_id = bundle_id_of(bundle)
+    if not bundle_id.endswith(tvos_sign.CHECK_SUFFIX):
+        raise ValueError(f"{bundle_id}: device runs use the check app (`app --sdk appletvos --check`)")
+    try:
+        with stage(bundle, rom) as staged:
+            tvos_device.install(device, staged)
+        yield bundle_id
+    finally:
+        if bundle_id in tvos_device.installed(device):
+            tvos_device.uninstall(device, bundle_id)
+        if bundle_id in tvos_device.installed(device):
+            raise ValueError(f"{bundle_id} is still installed on {device}, with its ROM: uninstall it")
+
+
 def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, fetch=(),
                folder: Path = DEVICE_RUN, push=()) -> Path:
     """TV-004 Task 2: install the check app BUNDLE holding ROM on the Apple TV DEVICE, launch it with
@@ -489,18 +518,13 @@ def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, 
     case's route, TV-004 Task 4); a run replaying a route (GE_INPUTPLAY) hides the Siri Remote from
     the game, as the simulator's runs do (tvos_sim.CHILD_DEFAULTS), unless ENV says otherwise.
     Returns FOLDER."""
-    bundle_id = bundle_id_of(bundle)
-    if not bundle_id.endswith(tvos_sign.CHECK_SUFFIX):
-        raise ValueError(f"{bundle_id}: device runs use the check app (`app --sdk appletvos --check`)")
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("console.log", DEVICE_LOG, "shot.png", *(Path(name).name for name in fetch)):
         (folder / name).unlink(missing_ok=True)   # only the run's own files, never the folder
     child = {"GE_TVOS_LOG": DEVICE_LOG, "GE_SENTRY_DSN": SENTRY_OFF, **env}
     if "GE_INPUTPLAY" in env:
         child = {**tvos_sim.CHILD_DEFAULTS, **child}   # else the Siri Remote takes the route's player
-    try:
-        with stage(bundle, rom) as staged:
-            tvos_device.install(device, staged)
+    with check_app(bundle, rom, device) as bundle_id:
         for source in push:
             tvos_device.copy_to(device, bundle_id, Path(source), f"{CACHES_ROOT}/{Path(source).name}")
         tvos_device.launch(device, bundle_id, child, folder / "console.log", seconds,
@@ -508,13 +532,20 @@ def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, 
         tvos_device.copy_from(device, bundle_id, f"Library/Caches/{DEVICE_LOG}", folder / DEVICE_LOG)
         for name in fetch:
             tvos_device.copy_from(device, bundle_id, f"{CACHES_ROOT}/{name}", folder / Path(name).name)
-    finally:
-        if bundle_id in tvos_device.installed(device):
-            tvos_device.uninstall(device, bundle_id)
-        if bundle_id in tvos_device.installed(device):
-            raise ValueError(f"{bundle_id} is still installed on {device}, with its ROM: uninstall it")
     print(f"the run's files: {folder}\nuninstalled; no check app left")
     return folder
+
+
+def check_storage_device(bundle: Path, rom: Path, device: str, folder: Path = DEVICE_RUN) -> list:
+    """TV-004 Task 5: the store's check on the Apple TV DEVICE with the check app BUNDLE holding ROM
+    (tvos_device_storage.check); returns the files restored after each purge."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with check_app(bundle, rom, device) as bundle_id:
+        restored = tvos_device_storage.check(device, bundle_id, folder, root=CACHES_ROOT, marker=MARKER,
+                                             marker_text=MARKER_TEXT, frames=CHECK_FRAMES, log=DEVICE_LOG,
+                                             env={"GE_TVOS_LOG": DEVICE_LOG, "GE_SENTRY_DSN": SENTRY_OFF})
+    print(f"the check's files: {folder}\nuninstalled; no check app left")
+    return restored
 
 
 def main(argv=None) -> int:
@@ -541,10 +572,11 @@ def main(argv=None) -> int:
     start.add_argument("--seconds", type=float, default=RUN_SECONDS)
     start.add_argument("--app", type=Path, default=ROOT / "build/tvos/app/IronSights.app")
     start.add_argument("--device", help="a simulator's name or UDID (default: the newest Apple TV 4K)")
-    storage = sub.add_parser("check-storage", help="check in the simulator that the saves survive a purge")
+    storage = sub.add_parser("check-storage", help="check that the saves survive a purge")
     storage.add_argument("--rom", type=Path, required=True)
-    storage.add_argument("--app", type=Path, default=ROOT / "build/tvos/app/IronSights.app")
-    storage.add_argument("--device", help="a simulator's name or UDID (default: the newest Apple TV 4K)")
+    storage.add_argument("--app", type=Path, help="default: build/tvos/app, or app-check on an Apple TV")
+    storage.add_argument("--device", help="an Apple TV's UDID, or a simulator's name or UDID (default: the "
+                                          "newest Apple TV 4K simulator)")
     put = sub.add_parser("install", help="install the owner's app with the ROM on the Apple TV")
     put.add_argument("--rom", type=Path, required=True)
     put.add_argument("--device", required=True, help="the Apple TV's UDID")
@@ -576,8 +608,12 @@ def main(argv=None) -> int:
         env = dict(item.split("=", 1) for item in args.env)
         device_run(args.app.resolve(), args.rom.resolve(strict=True), args.device, args.seconds, env, args.fetch,
                    push=[path.resolve(strict=True) for path in args.push])
+    elif args.command == "check-storage" and is_apple_tv(args.device):
+        app_path = args.app or CHECK_APP / "IronSights.app"
+        check_storage_device(app_path.resolve(), args.rom.resolve(strict=True), args.device)
     elif args.command == "check-storage":
-        check_storage(args.app.resolve(), args.rom.resolve(strict=True), args.device)
+        app_path = args.app or ROOT / "build/tvos/app/IronSights.app"
+        check_storage(app_path.resolve(), args.rom.resolve(strict=True), args.device)
     else:
         print(sdl(args.work.resolve(), args.sdk))
     return 0

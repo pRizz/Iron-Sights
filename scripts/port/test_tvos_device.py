@@ -93,6 +93,19 @@ class Devicectl(unittest.TestCase):
         self.assertEqual((fake.children[0]["DEVICECTL_CHILD_GE_FRAMES"], launch[-1], "--console" in launch,
                           "--terminate-existing" in launch), ("600", CHECK, True, True))
 
+    def test_activate_brings_a_running_app_forward(self):
+        # Arrange
+        fake = FakeDevicectl()
+        with mock.patch.object(tvos_device.subprocess, "run", fake.run):
+            # Act
+            tvos_device.activate(DEVICE, CHECK)
+        # Assert: a running copy is brought back, not ended and started again
+        command = [str(part) for part in fake.commands[0]]
+        self.assertEqual(command[-1], CHECK)
+        self.assertIn("launch", command)
+        self.assertNotIn("--terminate-existing", command)
+        self.assertNotIn("--console", command)
+
     def asleep_launch(self, folder, before_end):
         """Launches through a devicectl that refuses at once, as on an Apple TV that is asleep."""
         def popen(args, stdout=None, **kwargs):

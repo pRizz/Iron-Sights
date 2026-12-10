@@ -458,24 +458,32 @@ seen on the device at Task 4 step 2.
   before the store's restore at start, or on the next return to the
   foreground.
 
-- [ ] **Step 1: Write the failing tests** in `test_tvos_store.m`:
+- [x] **Step 1: Write the failing tests** in `test_tvos_store.m`:
   `limit_notification_is_logged` (posting the notification sets
   `portTvosStoreLimitWarned`); `purge_on_resume_restores` (with
   `GE_TVOS_PURGE=resume`, a foreground event empties the root and the
   next scan restores every stored file). In `test_tvos_build.py`:
   `check_storage_on_device_uses_check_app`.
-- [ ] **Step 2:** Run `bash scripts/port/test_tvos_store.sh` and the
+- [x] **Step 2:** Run `bash scripts/port/test_tvos_store.sh` and the
   build test. Expected: the new cases fail.
-- [ ] **Step 3:** Implement both in `port_tvos_store.m` (under 500
+- [x] **Step 3:** Implement both in `port_tvos_store.m` (under 500
   lines) and `check-storage --device TV`: the check app run 600 frames
   with a marker file, then again with `GE_TVOS_PURGE=start`, then once
   backgrounded and resumed with `GE_TVOS_PURGE=resume` by launching
   Settings (`com.apple.TVSettings`) over it and the check app again.
-- [ ] **Step 4:** Run the tests. Expected: all pass.
-- [ ] **Step 5: On the Apple TV.** `check-storage --rom ROM --device TV`.
+- [x] **Step 4:** Run the tests. Expected: all pass.
+- [x] **Step 5: On the Apple TV.** `check-storage --rom ROM --device TV`.
   Expected: `OK: restored N files` after each purge; the store's size
   printed; no limit warning.
-- [ ] **Step 6:** Task check; FORK-123; commit; push.
+- [x] **Step 6:** Task check; FORK-123; commit; push.
+
+  As done (2026-12-10): the device sequence is `tvos_device_storage.py`,
+  since `tvos_build.py` is near the file-length limit, and its tests are
+  `test_tvos_device_storage.py`; `--device` runs on
+  the Apple TV when it has a device UDID's form. The purges take the
+  stored files and the marker, not the bundle's default files. On the
+  Apple TV: 3 files restored after the purge at start, 5 after the purge
+  on resuming, the store 2,619 bytes, no limit warning.
 
 ### Task 6: Frame time and the 20 missions on the device
 

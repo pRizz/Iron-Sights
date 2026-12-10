@@ -144,6 +144,7 @@ jobs:
           python3 scripts/port/test_tvos_build.py
           python3 scripts/port/test_tvos_sign.py
           python3 scripts/port/test_tvos_device.py
+          python3 scripts/port/test_tvos_device_storage.py
           python3 scripts/port/test_tvos_guards.py
           bash scripts/port/test_harness_widths.sh
           bash scripts/port/test_macos_harnesses.sh

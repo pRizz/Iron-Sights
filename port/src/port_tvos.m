@@ -43,6 +43,12 @@ extern void portAudioSetPaused(int paused); /* audio_pc.c */
     portTvosStoreFlush();
 }
 
+- (void)sceneWillEnterForeground:(UIScene *)scene
+{
+    (void) scene;
+    portTvosStoreForeground(); /* a check's purge only (GE_TVOS_PURGE=resume) */
+}
+
 @end
 
 void portTvosOpenLog(void)

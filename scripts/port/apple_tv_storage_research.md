@@ -109,6 +109,12 @@ scene manifest never reaches `didFinishLaunching` on tvOS 27: the probe had
 to run from `main()`. The game is not affected, since its SDL keeps a
 scene manifest (TV-003).
 
+**The store on the device (TV-004 Task 5, 2026-12-10).** The game's
+store (`port/src/port_tvos_store.m`) brought its files back on the same
+Apple TV after a purge at start and one while the app was in the
+background (3 and 5 files, 2,619 bytes stored), and tvOS posted no size
+warning.
+
 **Changes since 2017.** The tvOS 26 and 27 release notes have no
 storage, defaults or file-system entries. tvOS 27 adds only localized asset
 packs for Background Assets

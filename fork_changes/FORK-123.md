@@ -1418,6 +1418,46 @@ GPU`, saved its screenshot and ended `uninstalled; no check app left`;
 TV-003's check was not rerun, as no C, C++ or build file changed since
 Task 3's.
 
+TV-004 Task 5 (2026-12-10), storage on the device. The store logs `ge:
+store: the system warned at its limit (N bytes stored)` when tvOS posts
+`NSUserDefaultsSizeLimitExceededNotification` (at 512 KB; it ends the
+app at 1 MB), and `portTvosStoreLimitWarned()` reports it; the observer
+is registered once from `portTvosStoreRestore`, replacing the log-only
+one `portTvosStoreStart` had. For checks only, `GE_TVOS_PURGE=start`
+removes the stored files and the store's marker from the root before
+the restore at start, and `GE_TVOS_PURGE=resume` does so when the scene
+returns to the foreground (`portTvosStoreForeground`, called from the
+scene delegate's `sceneWillEnterForeground:`), as tvOS emptying
+`Library/Caches` while the app was away would; the next scan finds the
+marker gone and restores them. The purge takes only what the store
+keeps: the bundle's default files are read at boot and copied again by
+a real start. `test_tvos_store.m` has `limit_notification_is_logged`,
+`purge_on_resume_restores`, `purge_at_start_restores` and
+`foreground_without_purge_keeps_files`. `tvos_build.py check-storage
+--device UDID` with an Apple TV's UDID (8-16 hex digits; a simulator's
+has the 8-4-4-4-12 form) runs `tvos_device_storage.py` (new, beside
+`tvos_build.py`, which is near the file-length limit): the check app
+600 frames, then again with the marker pushed, then with
+`GE_TVOS_PURGE=start`, then with `GE_TVOS_PURGE=resume` while Settings
+(`com.apple.TVSettings`) is brought over it and the check app back
+(`tvos_device.activate`, a launch without `--terminate-existing`); it
+fails when the marker does not come back, when a purge restored
+nothing, or on the limit warning. `device_run` and the storage check
+share `check_app`, which installs the check app and uninstalls it after
+a failure too. Its tests are `test_tvos_device_storage.py` (new, 8
+cases, in CI's tests job beside the others; `test_tvos_build.py` keeps
+40 under the file-length limit); `test_tvos_device.py` has 21. On the
+Apple TV: `OK: restored 3 files (purge at start); the store
+holds 2619 bytes`, `OK: restored 5 files (purge on resuming)` (the log:
+`background`, `GE_TVOS_PURGE=resume removed 5 files`, `foreground`, `the
+root was emptied; restored 5 files`), no limit warning, the check app
+uninstalled. The task check: the tvOS video trees (simulator and Apple
+TV) built (`OK: 702 weak references, 0 strong`); `test_tvos_store.sh`
+`PASS`; the simulator's `check-storage` `OK: restored 2 files`, the
+simulator left shut down. The 64-bit gate, the Windows comparison and the
+macOS objects were not rerun: only the tvOS video trees compile the
+changed files (`port_tvos_store.m`, `port_tvos.m`).
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1443,6 +1483,8 @@ Task 3's.
 `Profile/Info.plist`), `scripts/port/tvos_sign.py` (new),
 `scripts/port/test_tvos_sign.py` (new), `scripts/port/tvos_device.py` (new),
 `scripts/port/test_tvos_device.py` (new),
+`scripts/port/tvos_device_storage.py` (new),
+`scripts/port/test_tvos_device_storage.py` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, `port/src/port_remote.c` (new),

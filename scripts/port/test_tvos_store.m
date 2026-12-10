@@ -347,6 +347,79 @@ static void records_leave_room_for_saves(void)
     end();
 }
 
+static void limit_notification_is_logged(void)
+{
+    // Arrange
+    begin("limit-note");
+    portTvosStoreRestore(sRoot.UTF8String);
+
+    // Act: tvOS posts this when the defaults pass 512 KB (the constant is not on macOS)
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"NSUserDefaultsSizeLimitExceededNotification"
+                                                        object:nil];
+
+    // Assert
+    CHECK(portTvosStoreLimitWarned());
+    CHECK(strstr(sLog, "ge: store: the system warned at its limit") != NULL);
+    end();
+}
+
+static void purge_on_resume_restores(void)
+{
+    // Arrange: a check that empties the root when the game comes back to the foreground
+    begin("purge-resume");
+    writeFile(@"Data/Saves/eeprom.bin", @"saved game");
+    writeFile(@"midas.ini", @"[video]");
+    setenv("GE_TVOS_PURGE", "resume", 1);
+    portTvosStoreRestore(sRoot.UTF8String);
+    CHECK([readFile(@"midas.ini") isEqualToString:@"[video]"]);
+
+    // Act
+    portTvosStoreForeground();
+    BOOL emptied = readFile(@"midas.ini") == nil && readFile(@"Data/Saves/eeprom.bin") == nil;
+    portTvosStoreScanOnce();
+    unsetenv("GE_TVOS_PURGE");
+
+    // Assert
+    CHECK(emptied);
+    CHECK([readFile(@"Data/Saves/eeprom.bin") isEqualToString:@"saved game"]);
+    CHECK([readFile(@"midas.ini") isEqualToString:@"[video]"]);
+    CHECK(strstr(sLog, "ge: store: the root was emptied; restored 2 files") != NULL);
+    end();
+}
+
+static void purge_at_start_restores(void)
+{
+    // Arrange: a stored save, and a copy on disk that the purge takes
+    begin("purge-start");
+    store(@"Data/Saves/eeprom.bin", @"stored game");
+    writeFile(@"Data/Saves/eeprom.bin", @"disk game");
+    setenv("GE_TVOS_PURGE", "start", 1);
+
+    // Act
+    portTvosStoreRestore(sRoot.UTF8String);
+    unsetenv("GE_TVOS_PURGE");
+
+    // Assert: the disk copy went before the restore, so the stored one is back
+    CHECK([readFile(@"Data/Saves/eeprom.bin") isEqualToString:@"stored game"]);
+    CHECK(strstr(sLog, "ge: store: restored 1, pushed 0") != NULL);
+    end();
+}
+
+static void foreground_without_purge_keeps_files(void)
+{
+    // Arrange
+    begin("no-purge");
+    writeFile(@"midas.ini", @"[video]");
+    portTvosStoreRestore(sRoot.UTF8String);
+
+    // Act
+    portTvosStoreForeground();
+
+    // Assert
+    CHECK([readFile(@"midas.ini") isEqualToString:@"[video]"]);
+    end();
+}
+
 int main(void)
 {
     @autoreleasepool
@@ -363,6 +436,10 @@ int main(void)
         values_are_compressed();
         limit_keeps_earlier_copies();
         records_leave_room_for_saves();
+        limit_notification_is_logged();
+        purge_on_resume_restores();
+        purge_at_start_restores();
+        foreground_without_purge_keeps_files();
     }
     puts("test_tvos_store: PASS");
     return 0;
