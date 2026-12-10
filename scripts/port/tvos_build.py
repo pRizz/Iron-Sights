@@ -26,7 +26,7 @@ Task 7 makes the app from a video tree and runs it in the simulator:
 catalog port/tvos/Assets.xcassets compiled by actool (the layered icon and the Top Shelf image)
 and the tree's Info.plist with actool's keys, signed ad hoc. The bundle identifier is --bundle-id,
 else GE_TVOS_BUNDLE_ID, else the tree's (TV-002 decision 3). It refuses a file of a ROM's size or
-with a ROM's SHA-1 (ge007.*.sha1), and the Apple TV SDK until TV-004 signs for a device. `run`
+with a ROM's SHA-1 (ge007.*.sha1). `run`
 boots the simulator if it is shut down, copies the app under build/tvos/stage with the ROM at
 Data/rom.z64 (TV-003 Task 2; the copy is removed when the run ends), installs the copy, launches
 it with crash reports sent nowhere (its root is its own Library/Caches), keeps its console in
@@ -40,6 +40,19 @@ TV-003 Task 4 checks that the store keeps a player's files when tvOS empties the
 It installs the staged app, writes Data/Saves/storage-check.txt into the app's root, runs the game
 600 frames (GE_FRAMES; it exits, flushing the store), deletes the app's Library/Caches, runs it
 again, and prints `OK: restored N files` when the marker came back and the store restored N >= 1.
+
+TV-004 Task 1 signs for the owner's Apple TV (scripts/port/apple_tv_tv_004.md):
+    python3 scripts/port/tvos_build.py profile --device UDID [--check] [--bundle-id ID]
+    python3 scripts/port/tvos_build.py app --sdk appletvos [--check] [--device UDID]
+`profile` builds scripts/port/tvos/profile/Profile.xcodeproj for the Apple TV with
+-allowProvisioningUpdates, so Xcode registers the device and makes a tvOS development profile with
+the account it already has (decision 1); nothing is installed. `app --sdk appletvos` makes the app
+from build/tvos/video-device into build/tvos/app-device (with --check, the check app
+io.github.prizz.iron-sights.check, into build/tvos/app-check: decision 2) and signs it with the one
+Apple Development identity in the keychain and the installed tvOS profile that names the app (or
+`TEAM.*`), lists the device and has not expired, embedded as embedded.mobileprovision with its
+entitlements. A staged copy of a signed app is signed again the same way after the ROM goes in.
+The signing is tvos_sign.py's.
 """
 import argparse
 import contextlib
@@ -60,6 +73,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from linux_build import download  # noqa: E402  (beside this file)
 from macos_build import AVAILABILITY, SDL_SHA256, SDL_URL, SDL_VERSION, prefix_map, run  # noqa: E402,F401
+import tvos_sign  # noqa: E402
 import tvos_sim  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -98,8 +112,13 @@ RUN_SECONDS = 90
 # After the game is terminated, the Home screen is back within this (measured: TV-002 Task 7).
 HOME_SECONDS = 5
 UNINSTALL_SECONDS = 30
+# TV-004 Task 1: the app for the owner's Apple TV, and the check app (tvos_sign.py).
+DEVICE_TREE = ROOT / "build/tvos/video-device"
+DEVICE_APP = ROOT / "build/tvos/app-device"
+CHECK_APP = ROOT / "build/tvos/app-check"
 UNINSTALL_SETTLE_SECONDS = 30
 TARGET_LINE = re.compile(r"^set\(GE_TVOS_DEPLOYMENT_TARGET ([0-9]+(?:\.[0-9]+)*)\)$", re.MULTILINE)
+
 
 
 def deployment_target(toolchain: Path = TOOLCHAIN) -> str:
@@ -249,7 +268,10 @@ def stage(bundle: Path, rom: Path, base: Path = None):
         shutil.copytree(bundle, copy, symlinks=True)
         (copy / STAGED_ROM).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(rom, copy / STAGED_ROM)
-        run("codesign", "--force", "--sign", "-", "--timestamp=none", copy)
+        if (copy / "embedded.mobileprovision").exists():   # an app for the Apple TV (TV-004)
+            tvos_sign.sign(copy, tvos_sign.device_identity(), copy / "embedded.mobileprovision")
+        else:
+            run("codesign", "--force", "--sign", "-", "--timestamp=none", copy)
         yield copy
     finally:
         remove_staged(folder)
@@ -275,10 +297,10 @@ def actool_args(compiled: Path, partial: Path, sdk: str, target: str) -> list:
             partial, "--output-format", "human-readable-text", "--notices", "--warnings", ASSETS]
 
 
-def app(tree: Path, sdk: str, maybe_bundle_id, output: Path) -> Path:
-    """Write OUTPUT/IronSights.app from the video TREE for SDK; return the bundle."""
-    if sdk != "appletvsimulator":
-        raise ValueError(f"{sdk}: an app for the Apple TV itself waits for TV-004's signing")
+def app(tree: Path, sdk: str, maybe_bundle_id, output: Path, check: bool = False, maybe_device=None) -> Path:
+    """Write OUTPUT/IronSights.app from the video TREE for SDK; return the bundle. CHECK gives it the
+    check app's identifier. For the Apple TV it is signed with the builder's Apple Development
+    identity and a tvOS profile (listing MAYBE_DEVICE when given); for the simulator, ad hoc."""
     info = plistlib.loads((tree / "tvos/Info.plist").read_bytes())
     bundle = output / "IronSights.app"
     shutil.rmtree(bundle, ignore_errors=True)
@@ -290,10 +312,15 @@ def app(tree: Path, sdk: str, maybe_bundle_id, output: Path) -> Path:
     run(*actool_args(bundle, partial, sdk, deployment_target()))
     info.update(plistlib.loads(partial.read_bytes()))
     partial.unlink()
-    info["CFBundleIdentifier"] = maybe_bundle_id or os.environ.get(BUNDLE_ID_VARIABLE) or info["CFBundleIdentifier"]
+    bundle_id = maybe_bundle_id or os.environ.get(BUNDLE_ID_VARIABLE) or info["CFBundleIdentifier"]
+    info["CFBundleIdentifier"] = tvos_sign.check_id(bundle_id) if check else bundle_id
     (bundle / "Info.plist").write_bytes(plistlib.dumps(info))
     refuse_rom(bundle)
-    run("codesign", "--force", "--sign", "-", "--timestamp=none", bundle)
+    if sdk == "appletvos":
+        identity = tvos_sign.device_identity()
+        tvos_sign.sign(bundle, identity, tvos_sign.find_profile(info["CFBundleIdentifier"], identity, maybe_device))
+    else:
+        run("codesign", "--force", "--sign", "-", "--timestamp=none", bundle)
     for name in bundle_files(bundle):
         print(f"  {name}")
     return bundle
@@ -427,9 +454,16 @@ def main(argv=None) -> int:
     build.add_argument("--work", type=Path, default=ROOT / "build/tvos/deps")
     make = sub.add_parser("app", help="make IronSights.app from a video tree")
     make.add_argument("--sdk", choices=SDKS, required=True)
-    make.add_argument("--tree", type=Path, default=ROOT / "build/tvos/video")
+    make.add_argument("--tree", type=Path, help="default: build/tvos/video, or video-device for appletvos")
     make.add_argument("--bundle-id")
-    make.add_argument("--output", type=Path, default=ROOT / "build/tvos/app")
+    make.add_argument("--output", type=Path,
+                      help="default: build/tvos/app; app-device or app-check for appletvos")
+    make.add_argument("--check", action="store_true", help="the check app's identifier (TV-004)")
+    make.add_argument("--device", help="an Apple TV's UDID its profile must list")
+    profile = sub.add_parser("profile", help="have Xcode make a tvOS profile for the Apple TV")
+    profile.add_argument("--device", required=True, help="the Apple TV's UDID")
+    profile.add_argument("--bundle-id", default=None)
+    profile.add_argument("--check", action="store_true", help="the check app's profile")
     start = sub.add_parser("run", help="run the app in the tvOS simulator and keep a screenshot")
     start.add_argument("--rom", type=Path, required=True)
     start.add_argument("--seconds", type=float, default=RUN_SECONDS)
@@ -441,7 +475,14 @@ def main(argv=None) -> int:
     storage.add_argument("--device", help="a simulator's name or UDID (default: the newest Apple TV 4K)")
     args = parser.parse_args(argv)
     if args.command == "app":
-        print(app(args.tree.resolve(), args.sdk, args.bundle_id, args.output.resolve()))
+        device = args.sdk == "appletvos"
+        tree = args.tree or (DEVICE_TREE if device else ROOT / "build/tvos/video")
+        output = args.output or ((CHECK_APP if args.check else DEVICE_APP) if device else ROOT / "build/tvos/app")
+        print(app(tree.resolve(), args.sdk, args.bundle_id, output.resolve(), args.check, args.device))
+    elif args.command == "profile":
+        bundle_id = args.bundle_id or os.environ.get(BUNDLE_ID_VARIABLE) or plistlib.loads(
+            (DEVICE_TREE / "tvos/Info.plist").read_bytes())["CFBundleIdentifier"]
+        tvos_sign.make_profile(args.device, tvos_sign.check_id(bundle_id) if args.check else bundle_id)
     elif args.command == "run":
         run_app(args.app.resolve(), args.rom.resolve(strict=True), args.seconds, args.device)
     elif args.command == "check-storage":

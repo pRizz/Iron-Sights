@@ -312,13 +312,6 @@ class App(unittest.TestCase):
         self.assertEqual(len(hashes), 3)
         self.assertIn("abe01e4aeb033b6c0836819f549c791b26cfde83", hashes)
 
-    def test_the_device_sdk_is_refused_until_tv_004(self):
-        # Arrange
-        with tempfile.TemporaryDirectory() as folder:
-            # Act / Assert
-            with self.assertRaisesRegex(ValueError, "TV-004"):
-                tvos_build.app(write_tree(folder), "appletvos", None, Path(folder) / "app")
-
 
 def write_app(folder):
     """A stand-in IronSights.app in FOLDER with its Info.plist and game."""

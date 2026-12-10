@@ -6,8 +6,9 @@
 > checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** Drafted on 2026-12-09 from measurements on the owner's Mac
-and Apple TV at `main` 0d4940e; waiting for the owner's review and the
-four [decisions](#decisions-for-the-owner).
+and Apple TV at `main` 0d4940e; the four
+[decisions](#decisions-for-the-owner) accepted as recommended the same
+day; executed natively.
 
 **Goal:** The game installs from the owner's Mac onto the owner's Apple
 TV, signed with the owner's team, and is played there to a mission with a
@@ -214,7 +215,7 @@ step 2 every test passes; step 3 prints the GPU's `GL_RENDERER`, saves
   str, profile_path: Path) -> None`; `app(tree, sdk, maybe_bundle_id,
   output, check=False) -> Path`, signing for `appletvos`.
 
-- [ ] **Step 1: Write the failing tests** in `test_tvos_build.py`, with
+- [x] **Step 1: Write the failing tests** in `test_tvos_build.py`, with
   profile dictionaries built in the test (no profile file needed):
   `choose_profile_picks_tvos_profile_listing_device` (a tvOS profile
   whose `Entitlements["application-identifier"]` is `TEAM.` + the bundle
@@ -231,9 +232,9 @@ step 2 every test passes; step 3 prints the GPU's `GL_RENDERER`, saves
   --force --sign <identity> --entitlements <file> --timestamp=none` and
   `embedded.mobileprovision` copied into the bundle);
   `staged_copy_removed_when_signing_fails`.
-- [ ] **Step 2:** Run `python3 scripts/port/test_tvos_build.py`.
+- [x] **Step 2:** Run `python3 scripts/port/test_tvos_build.py`.
   Expected: the new cases fail (names undefined).
-- [ ] **Step 3: The profile project.** A minimal tvOS app project
+- [x] **Step 3: The profile project.** A minimal tvOS app project
   (Objective-C `main.m` calling `UIApplicationMain`, deployment target
   17.0, automatic signing) whose `PRODUCT_BUNDLE_IDENTIFIER` and
   `DEVELOPMENT_TEAM` come from the command line. `tvos_build.py profile
@@ -244,21 +245,33 @@ step 2 every test passes; step 3 prints the GPU's `GL_RENDERER`, saves
   PRODUCT_BUNDLE_IDENTIFIER=<id> SYMROOT=build/tvos/profile build`, the
   team taken from the Apple Development identity's name; then prints the
   chosen profile's name, platforms and expiry. Nothing is installed.
-- [ ] **Step 4: Signing.** `app --sdk appletvos` stops refusing; it finds
+- [x] **Step 4: Signing.** `app --sdk appletvos` stops refusing; it finds
   the identity (`security find-identity -v -p codesigning`, the one
   "Apple Development" line, else an error naming the count), chooses the
   profile from Xcode's folder, copies it to `embedded.mobileprovision`,
   writes its entitlements beside the bundle and signs. `--check` sets the
   check identifier. `stage()` signs its copy the same way for
   `appletvos`, after the ROM is in, and ad hoc for the simulator as now.
-- [ ] **Step 5:** Run the tests. Expected: all pass, the old ones too.
-- [ ] **Step 6: On the Mac and the Apple TV.** `profile --device TV` and
+- [x] **Step 5:** Run the tests. Expected: all pass, the old ones too.
+- [x] **Step 6: On the Mac and the Apple TV.** `profile --device TV` and
   `profile --device TV --check`. Expected: two tvOS profiles listing the
   Apple TV (Xcode registers it on the first). Then `app --sdk appletvos`
   and `app --sdk appletvos --check`: `codesign --verify --deep --strict`
   passes on both. If `codesign` asks for the keychain, the owner answers.
-- [ ] **Step 7:** Task check steps 1 and 2; FORK-123 (the profiles'
+- [x] **Step 7:** Task check steps 1 and 2; FORK-123 (the profiles'
   names and expiry, not their contents); commit; push.
+
+As done (2026-12-09): `profile` made Xcode register the Apple TV and
+make one wildcard profile, "tvOS Team Provisioning Profile: *" (tvOS,
+expiring 2027-12-10), which serves both identifiers, so the plan's two
+profiles are one. The team is the certificate's organizational unit:
+an Apple Development name's parenthesis is the member's identifier,
+not the team's. Both apps verify (`codesign --verify --deep --strict`)
+with no keychain prompt. The project needed `CLANG_ENABLE_MODULES` to
+link UIKit. Ruling: the signing went into a new `tvos_sign.py`
+(tests in `test_tvos_sign.py`, run by CI's tests job) to keep
+`tvos_build.py` and its test under the 628-line limit; the full task
+check waits for a task that changes a game file.
 
 ### Task 2: Install and the device runner
 
@@ -519,6 +532,8 @@ screenshots. About 30 minutes. Each line is seen or a finding.
 - Use the DualSense's touchpad, light bar or adaptive triggers.
 
 ## Decisions for the owner
+
+Accepted by the owner on 2026-12-09: all four as recommended.
 
 1. **How the tvOS profile is made.** No profile covers tvOS or the Apple
    TV. *Recommended:* `tvos_build.py profile`, which has Xcode register

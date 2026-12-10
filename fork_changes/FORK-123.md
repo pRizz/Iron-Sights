@@ -1292,8 +1292,35 @@ planning: on tvOS the in-process icon stage takes any harness run without
 an icon cache, so the plan's Task 3 checks whether the simulator's smoke
 played each mission. Its four decisions (how the tvOS profile is made, a
 check copy beside the owner's, the 20 missions on the device, the
-default resolution if 4K cannot keep 60 frames a second) wait for the
-owner.
+default resolution if 4K cannot keep 60 frames a second) were accepted
+as recommended the same day, and the plan is executed natively.
+
+TV-004 Task 1 (2026-12-09), signing for the Apple TV: `tvos_build.py
+profile --device UDID [--check]` builds a small tvOS project kept in
+`scripts/port/tvos/profile/` with `xcodebuild -allowProvisioningUpdates
+-allowProvisioningDeviceRegistration`, so Xcode registers the Apple TV
+and makes a development profile with the account it already has; the
+first run registered it and made "tvOS Team Provisioning Profile: *"
+(tvOS, wildcard, expiring 2027-12-10), which also serves the check app.
+`app --sdk appletvos` no longer refuses: it makes the app from
+`build/tvos/video-device` into `build/tvos/app-device`, or with `--check`
+the check app `io.github.prizz.iron-sights.check` into
+`build/tvos/app-check` (decision 2: automated runs never install or
+uninstall the owner's copy, whose saves an uninstall would delete), and
+signs it with the one Apple Development identity and the installed
+profile `choose_profile` picks (tvOS, the app's identifier or the team's
+wildcard, the device listed, not expired; the exact app before a
+wildcard, then the latest expiry), embedded with the entitlements it
+grants. A staged copy of a signed app is signed again after the ROM goes
+in. The team comes from the public certificate's organizational unit.
+Nothing secret is read. Both apps pass `codesign --verify --deep
+--strict`. The signing is in `tvos_sign.py`, which keeps
+`tvos_build.py` under the 628-line limit; `test_tvos_sign.py`'s 17 cases
+(profile choice, entitlements, the identity, the device and check apps, a
+staged copy removed when signing fails), `test_tvos_build.py`,
+`test_tvos_cmake.py`, `test_tvos_sim.py`,
+`test_audit_buffers.py` and `test_run_copies.py` pass. No game file
+changed, so the trees and smokes were not rerun for this task.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
@@ -1316,6 +1343,9 @@ owner.
 (new, generated), `scripts/port/make_brand_art.py`,
 `scripts/port/brand-art.sha256`, `scripts/port/test_steam_art.py`,
 `scripts/port/tvos/sdl2-scene.patch` (new),
+`scripts/port/tvos/profile/` (new: `Profile.xcodeproj`, `Profile/main.m`,
+`Profile/Info.plist`), `scripts/port/tvos_sign.py` (new),
+`scripts/port/test_tvos_sign.py` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, `port/src/port_remote.c` (new),
