@@ -187,6 +187,50 @@ static void removal_is_mirrored(void)
     end();
 }
 
+static void purge_while_running_restores(void)
+{
+    // Arrange: tvOS empties Library/Caches while the game runs
+    begin("purge-scan");
+    writeFile(@"Data/Saves/eeprom.bin", @"saved game");
+    writeFile(@"midas.ini", @"[video]");
+    portTvosStoreRestore(sRoot.UTF8String);
+    for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:sRoot error:nil])
+    {
+        CHECK([[NSFileManager defaultManager] removeItemAtPath:path(name) error:nil]);
+    }
+
+    // Act
+    portTvosStoreScanOnce();
+    portTvosStoreScanOnce();
+
+    // Assert: the copies stay, and the files are back
+    CHECK([stored(@"Data/Saves/eeprom.bin") isEqualToString:@"saved game"]);
+    CHECK([readFile(@"Data/Saves/eeprom.bin") isEqualToString:@"saved game"]);
+    CHECK([readFile(@"midas.ini") isEqualToString:@"[video]"]);
+    CHECK(strstr(sLog, "ge: store: the root was emptied") != NULL);
+    end();
+}
+
+static void purge_before_flush_keeps_copies(void)
+{
+    // Arrange
+    begin("purge-flush");
+    writeFile(@"Data/Profiles/Bond.geprofile", @"profile");
+    portTvosStoreRestore(sRoot.UTF8String);
+    for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:sRoot error:nil])
+    {
+        CHECK([[NSFileManager defaultManager] removeItemAtPath:path(name) error:nil]);
+    }
+
+    // Act
+    portTvosStoreFlush();
+
+    // Assert
+    CHECK([stored(@"Data/Profiles/Bond.geprofile") isEqualToString:@"profile"]);
+    CHECK([readFile(@"Data/Profiles/Bond.geprofile") isEqualToString:@"profile"]);
+    end();
+}
+
 static void files_outside_the_set_are_ignored(void)
 {
     // Arrange
@@ -311,6 +355,8 @@ int main(void)
         disk_copy_wins_at_start();
         new_file_on_disk_is_pushed();
         removal_is_mirrored();
+        purge_while_running_restores();
+        purge_before_flush_keeps_copies();
         files_outside_the_set_are_ignored();
         unstable_file_waits();
         flush_pushes_unscanned_change();

@@ -27,7 +27,9 @@ void portTvosStoreStart(const char *root);
 
 /* One scan: stores a file that two scans in a row saw with the same size
  * and time and that differs from its stored copy, and removes the stored copy
- * of a file two scans in a row found missing. */
+ * of a file two scans in a row found missing. When the restore's marker is
+ * gone from root, tvOS emptied it under the running game: the stored files are
+ * written back and nothing is removed (this and the flush). */
 void portTvosStoreScanOnce(void);
 
 /* Stores every changed file and mirrors every removal now, without waiting

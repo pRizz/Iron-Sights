@@ -17,6 +17,10 @@ extern void portConLogf(const char *fmt, ...);
 #define SCAN_SECONDS 2
 
 static NSString *const kPrefix = @"store/";
+/* Left in the root by the restore, outside the set: when it is gone, tvOS
+ * emptied Library/Caches under the running game, and the stored copies are
+ * written back instead of being removed (final review, 2026-12-09). */
+static NSString *const kMarker = @".store-root";
 
 /* The folders whose files of one extension are in the set ("" takes any). */
 static const struct
@@ -233,10 +237,50 @@ static void mirrorRemovals(NSDictionary<NSString *, NSString *> *files, int scan
     }
 }
 
-void portTvosStoreRestore(const char *root)
+/* Writes each stored file missing from the root; returns how many. */
+static int restoreMissing(void)
 {
     NSFileManager *manager = [NSFileManager defaultManager];
     int restored = 0;
+
+    for (NSString *key in defaults().dictionaryRepresentation)
+    {
+        NSString *relative = [key hasPrefix:kPrefix] ? [key substringFromIndex:kPrefix.length] : nil;
+        NSString *full = [sRoot stringByAppendingString:relative ?: @""];
+        NSData *data = relative != nil ? storedFile(relative) : nil;
+        if (data == nil || !inSet(relative) || [manager fileExistsAtPath:full])
+        {
+            continue;
+        }
+        [manager createDirectoryAtPath:full.stringByDeletingLastPathComponent withIntermediateDirectories:YES
+                            attributes:nil error:nil];
+        if ([data writeToFile:full atomically:YES])
+        {
+            restored++;
+        }
+        else
+        {
+            portConLogf("ge: store: could not restore %s\n", relative.UTF8String);
+        }
+    }
+    [[NSData data] writeToFile:[sRoot stringByAppendingString:kMarker] atomically:YES];
+    return restored;
+}
+
+/* After a purge under the running game: the files back, no removal counted. */
+static void recoverFromPurge(void)
+{
+    if ([[NSFileManager defaultManager] fileExistsAtPath:[sRoot stringByAppendingString:kMarker]])
+    {
+        return;
+    }
+    [sMissing removeAllObjects];
+    portConLogf("ge: store: the root was emptied; restored %d files\n", restoreMissing());
+}
+
+void portTvosStoreRestore(const char *root)
+{
+    int restored;
     int pushed = 0;
 
     sLock = sLock != nil ? sLock : [NSObject new];
@@ -247,26 +291,7 @@ void portTvosStoreRestore(const char *root)
         sPushed = [NSMutableDictionary dictionary];
         sRefused = [NSMutableDictionary dictionary];
         sMissing = [NSMutableDictionary dictionary];
-        for (NSString *key in defaults().dictionaryRepresentation)
-        {
-            NSString *relative = [key hasPrefix:kPrefix] ? [key substringFromIndex:kPrefix.length] : nil;
-            NSString *full = [sRoot stringByAppendingString:relative ?: @""];
-            NSData *data = relative != nil ? storedFile(relative) : nil;
-            if (data == nil || !inSet(relative) || [manager fileExistsAtPath:full])
-            {
-                continue;
-            }
-            [manager createDirectoryAtPath:full.stringByDeletingLastPathComponent withIntermediateDirectories:YES
-                                attributes:nil error:nil];
-            if ([data writeToFile:full atomically:YES])
-            {
-                restored++;
-            }
-            else
-            {
-                portConLogf("ge: store: could not restore %s\n", relative.UTF8String);
-            }
-        }
+        restored = restoreMissing();
         NSDictionary<NSString *, NSString *> *files = filesOnDisk();
         for (NSString *relative in files)
         {
@@ -295,6 +320,7 @@ void portTvosStoreScanOnce(void)
     }
     @synchronized(sLock)
     {
+        recoverFromPurge();
         NSDictionary<NSString *, NSString *> *files = filesOnDisk();
         for (NSString *relative in files)
         {
@@ -318,6 +344,7 @@ void portTvosStoreFlush(void)
     }
     @synchronized(sLock)
     {
+        recoverFromPurge();
         NSDictionary<NSString *, NSString *> *files = filesOnDisk();
         for (NSString *relative in files)
         {

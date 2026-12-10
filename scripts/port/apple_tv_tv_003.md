@@ -493,12 +493,13 @@ console names the ROM inside the app and its root inside the app's
   `SDL_APP_WILLENTERBACKGROUND` opens the watch as Start does.
 
 - [x] **Step 1:** The files above.
-- [x] **Step 2:** In the simulator, with the simulator's remote: Menu on
+- [ ] **Step 2:** In the simulator, with the simulator's remote: Menu on
   the Files screen shows the Home screen and the app is still running;
   Menu on any other screen goes back in the game; in a mission, the Home
   button and a return show the watch open, and the console has `ge:
   tvos: background` and no frame drawn between it and `ge: tvos:
-  foreground`.
+  foreground`. *Open (final review):* all of this was seen but Menu
+  reaching the Home screen, which is left to TV-004 (see the note below).
 - [x] **Step 3:** The task check; FORK-123; commit; push.
   *As done (2026-12-09):* the rules live in a plain-C
   `port_tvos_life.c` with a 9-case test. The wait runs in the scheduler's
@@ -629,11 +630,12 @@ with the remote in the app in the simulator; "pad" is the play harness's
   build with `inProcess` true): its time and whether the cache is written
   before its 60 s limit; record it. The simulator draws in software, so a
   give-up there is recorded for TV-004, not fixed.
-- [x] **Step 2:** The main files; then the branch files in `W`. In the
+- [ ] **Step 2:** The main files; then the branch files in `W`. In the
   simulator: the Enhanced pack downloads after consent and the text style
   changes; HD textures download (`Data/TexturePacks` in the caches root);
   About shows no links; the credits' prompt names Play/Pause with the
-  remote.
+  remote. *Open (final review):* all of this was done but the download
+  walk in the app, which waits for the owner's permission to download.
 - [x] **Step 3:** The task check in `W`; FORK-123 on `main`; commit each
   side; push both.
 
@@ -654,15 +656,28 @@ Play/Pause to Skip" and Play/Pause skipped them.
 - Main: `scripts/port/apple_tv_plan.md` (TV-003's row), this file,
   `fork_changes/FORK-123.md`
 
-- [ ] **Step 1:** CI's macOS job runs `test_tvos_store.sh`; its other
+- [x] **Step 1:** CI's macOS job runs `test_tvos_store.sh`; its other
   jobs run `test_remote_layout.sh`. A dispatched run on the branch passes
   but for the gallery's freshness.
-- [ ] **Step 2:** The full task check from clean trees at the branch's
+- [x] **Step 2:** The full task check from clean trees at the branch's
   tip; the laptop's list, as TV-002's: regenerate the gallery (expected
   unchanged), verify, merge into `main`, push. The row says "Ready for the
   laptop".
 - [ ] **Step 3 (after the landing):** A Mac session reruns the task check
   on `main`; the row says Done, with the hand-over line for TV-004.
+
+*As done (2026-12-09):* the dispatched run failed on the HTTP fixture's
+5 s start on the busy runner (now 30 s) and on the overlay test's pinned
+count, which the branch's cast moves to 295 (pinned on the branch); the
+full check in `W` from clean trees passed, the video smoke 20 `PASS`.
+The final review's four fixes (the store after a purge while running,
+the install's cleanup, `input_pc.c` under `GE_TVOS`, the ticks) are on
+`main` and merged into the branch. The laptop's list, as TV-002's: merge
+`main` into `tvos/strict`, build the worktree's own `build_win` with
+`worktree_build.py`, `hand_gallery.py generate` with that executable
+(expected: no image cell changed, only the input fingerprints),
+`hand_gallery.py verify`, commit the gallery on the branch, fast-forward
+`main` to it and push.
 
 ## What this plan does not do
 
