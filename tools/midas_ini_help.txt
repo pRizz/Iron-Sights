@@ -145,7 +145,8 @@ padN_stickmode.
   low_res             | 0          | Level render height in lines, scaled up
                       |            | to the window: 0 = window size,
                       |            | 240 = the N64's, or 480, 720, 1080.
-                      |            | Frontend menus stay at window size
+                      |            | Frontend menus stay at window size.
+                      |            | 1080 by default on Apple TV
   n64_aa              | 0          | 1 = N64-style edge anti-aliasing. Uses
                       |            | MSAA (at least 4x); best with low_res=240.
                       |            | Classic Mode: in solo play black side

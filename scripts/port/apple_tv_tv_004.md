@@ -518,8 +518,8 @@ seen on the device at Task 4 step 2.
   tests in `test_tvos_device_bench.py`; the route replays with
   `GE_INPUTPLAY`, not `GE_INPUTREC`. At 4K the medians were 47.5, 62.8
   and 109.1 ms; at 1080 17.1, 16.9 and 30.1 ms, with 7.1 % and 36.4 %
-  of single-player frames over 20 ms, so decision 4's rule was not met
-  and the default stayed native, the choice back with the owner. The
+  of single-player frames over 20 ms, so decision 4's rule was not met;
+  the owner chose 1080, tvOS's `low_res` default since. The
   smoke: 20 of 20 `PASS` in 1,703 s.
 
 ### Task 7: The owner's session at the television

@@ -1490,9 +1490,16 @@ ran 50 to 67 ms). A single-player frame at 1080 lands on the refresh, so
 the 16.7 ms count also takes frames a hair over it; a further run of each
 counted frames over 20 ms, a refresh truly missed: 7.1 % in `dam-walk`
 (2.9 % over 33.4 ms) and 36.4 % in `cradle-fight` (13.2 % over 33.4 ms).
-Decision 4's rule (1080 under 1 % over 16.7 ms in every scenario) is not
-met, so tvOS's default stays native and the choice went back to the
-owner. `device-smoke`: 20 of 20 `PASS` in 1,703 s. The task check: the
+Decision 4's rule (1080 under 1 % over 16.7 ms in every scenario) was
+not met, so the choice went back to the owner, who chose 1080 (owner
+decision, 2026-12-10): on tvOS `[display] low_res` defaults to 1080
+(`port/src/video.c`, under `GE_TVOS`; levels drawn at 1080 lines and
+scaled to 4K, the menus native), still settable in `midas.ini`, and
+Reset Settings returns it there; `tools/midas_ini_help.txt` says so. The
+Resolution row stays hidden. A fresh install on the Apple TV logged `ge:
+video: config: ... low_res=1080`; the other builds compile the
+unchanged `0`, so the 64-bit gate and the Windows comparison were not
+rerun. `device-smoke`: 20 of 20 `PASS` in 1,703 s. The task check: the
 four tvOS tool test files pass (40, 21, 8 and 7 cases); no C, C++ or
 build file changed.
 
@@ -1524,6 +1531,7 @@ build file changed.
 `scripts/port/tvos_device_storage.py` (new),
 `scripts/port/test_tvos_device_storage.py` (new),
 `scripts/port/tvos_device_bench.py` (new),
+`tools/midas_ini_help.txt`,
 `scripts/port/test_tvos_device_bench.py` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
