@@ -62,6 +62,31 @@ of scope" call now notes that the owner lifted it for this plan.
   filter calls such a handler before Windows reaches the unhandled-exception
   filter, so `portCrashHandler`'s `_exit(139)` pre-empted the dump (and
   would pre-empt Sentry, WIN64-003).
+- *A call through a null pointer* (2026-12-09, for
+  [issue 29](https://github.com/pRizz/Iron-Sights/issues/29)). A player's
+  x64 build crashed at the start of every mission, with `rip` 0, an
+  execute fault, and no frame in the SEH dump, the first-chance lines or
+  Sentry (IRON-SIGHTS-6: ten events from one player's Quadro P1000 laptop,
+  every build since 2026-12-04). `portUnwindStack` stopped at RIP 0 before
+  its own leaf rule could read the caller from the top stack slot. It now
+  takes RIP 0 as the first frame, so the walk goes on from that caller.
+  The dumps also name the faulting thread: its id, `main` or `not main`,
+  and its description where Windows has one (`GetThreadDescription`,
+  looked up at start-up with the main thread's id). An access
+  violation's kind prints as READ, WRITE or EXECUTE; an execute fault
+  used to print as a WRITE. `--test-crash-null-call` (reporting_win.c)
+  crashes through a null pointer, so the walk can be checked. On a
+  64-bit build of the change, that test's dumps print `EXECUTE of address
+  0` on `thread ... (main)`, and the walk symbolizes with `addr2line` to
+  `portCrashTestMode` (the call is a tail jump, so the test's own function
+  has no frame), `main` and the CRT start-up, where before it printed
+  none. `--test-crash-reporting` still prints its WRITE and frames. A
+  named non-main thread was not exercised. The crash
+  itself is not yet understood. Sentry's dumps place the game's main
+  thread in `portRenderWaitCompletion`, not in the fault. The reporter's
+  build, with every Iron Sights setting on, the HD download and
+  `GE_HDR_FORCE=1`, played Dam without a fault on the owner's RTX 3070
+  laptop.
 - *Profiler.* At 64 bits `port_profile.c` compiles a stand-in that says
   `GE_PROFILE` is not available yet (WIN64-003); it tests `_WIN64`, since
   `bench/stock.py` compiles the file into stock trees.

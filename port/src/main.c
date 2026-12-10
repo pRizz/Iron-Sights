@@ -27,6 +27,7 @@ extern void portConLogf(const char *fmt, ...);
 #ifdef _WIN32
 #include <windows.h>
 #include <dbghelp.h>
+#include <string.h> /* strlen: portCrashThreadLabel */
 #include <io.h> /* _dup2/_fileno: portDirectLaunchLog */
 #include "port_crash.h"
 #include "port_win_context.h" /* WIN64-001: registers, addresses and PE offsets by width */
@@ -131,6 +132,59 @@ static const char *portModuleFor(PortWinAddr addr, PortWinAddr *offset)
     return name;
 }
 
+/* The faulting thread, for the dumps: its id, whether it is the game's main
+ * thread, and the description its creator gave it (SDL names its threads;
+ * GetThreadDescription exists from Windows 10 1607). Issue #29's crash came
+ * from a thread the dumps could not name. Both are looked up at start-up, so
+ * a dump takes no loader lock for them. */
+typedef HRESULT (WINAPI *PortGetThreadDescriptionFn)(HANDLE thread, PWSTR *description);
+static PortGetThreadDescriptionFn s_PortGetThreadDescription;
+static DWORD s_PortMainThreadId;
+
+static void portCrashThreadInit(void)
+{
+    HMODULE kernel = GetModuleHandleA("kernel32.dll");
+
+    s_PortMainThreadId = GetCurrentThreadId();
+    s_PortGetThreadDescription = kernel != NULL
+        ? (PortGetThreadDescriptionFn) (void *) GetProcAddress(kernel, "GetThreadDescription") : NULL;
+}
+
+/* An access violation's first parameter: 0 read, 1 write, 8 execute (DEP or
+ * a jump to an unmapped page, such as a call through a null pointer, which
+ * the dumps used to print as a WRITE). */
+static const char *portAccessKind(ULONG_PTR kind)
+{
+    return kind == 0 ? "READ" : kind == 8 ? "EXECUTE" : "WRITE";
+}
+
+static const char *portCrashThreadLabel(void)
+{
+    static char label[96];
+    const DWORD id = GetCurrentThreadId();
+    PWSTR wide = NULL;
+    size_t n;
+
+    snprintf(label, sizeof(label), "thread %lu (%s", (unsigned long) id,
+             id == s_PortMainThreadId ? "main" : "not main");
+    n = strlen(label);
+    if (s_PortGetThreadDescription != NULL && SUCCEEDED(s_PortGetThreadDescription(GetCurrentThread(), &wide))
+        && wide != NULL) {
+        size_t i;
+        if (wide[0] != 0 && n + 4 < sizeof(label)) {
+            label[n++] = ',';
+            label[n++] = ' ';
+            for (i = 0; wide[i] != 0 && n + 2 < sizeof(label); i++) {
+                label[n++] = (wide[i] >= 32 && wide[i] < 127) ? (char) wide[i] : '?';
+            }
+        }
+        LocalFree(wide);
+    }
+    label[n++] = ')';
+    label[n] = '\0';
+    return label;
+}
+
 #ifdef _WIN64
 /* x64 code keeps no frame chain the walks below can follow: system DLLs omit
  * the frame pointer, and MinGW's RBP points into its frame rather than at the
@@ -143,7 +197,10 @@ static int portUnwindStack(const CONTEXT *start, PortWinAddr *frames, int max)
     CONTEXT ctx = *start;
     int n = 0;
 
-    while (n < max && ctx.Rip != 0) {
+    /* A call through a null pointer faults with RIP 0. It has no unwind entry,
+     * so the leaf rule below gives its caller; stopping at RIP 0 first left
+     * the dumps of issue #29's crash with no frames at all. */
+    while (n < max && (ctx.Rip != 0 || n == 0)) {
         DWORD64 imageBase = 0;
         DWORD64 previousRsp = ctx.Rsp;
         PRUNTIME_FUNCTION fn;
@@ -190,10 +247,11 @@ static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
     crashPrintf( "\nge: EXCEPTION 0x%08lx (menu=%d stage=%d frame=%u)\n",
             (unsigned long) ep->ExceptionRecord->ExceptionCode,
             current_menu, g_MainStageNum, g_PortFramesPumped);
+    crashPrintf( "  on %s\n", portCrashThreadLabel());
     if (ep->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
         ep->ExceptionRecord->NumberParameters >= 2) {
         crashPrintf( "  %s of address 0x" PORT_WIN_ADDR_FMT " at eip 0x" PORT_WIN_ADDR_FMT "\n",
-                ep->ExceptionRecord->ExceptionInformation[0] ? "WRITE" : "READ",
+                portAccessKind(ep->ExceptionRecord->ExceptionInformation[0]),
                 (PortWinAddr) ep->ExceptionRecord->ExceptionInformation[1],
                 (PortWinAddr) PORT_WIN_PC(ctx));
     }
@@ -360,9 +418,10 @@ static LONG WINAPI portFirstChanceAV(EXCEPTION_POINTERS *ep)
 #endif
         int d;
         crashPrintf( "ge: AV(first-chance) %s 0x" PORT_WIN_ADDR_FMT " eip=0x" PORT_WIN_ADDR_FMT " frame=%u\n",
-                ep->ExceptionRecord->ExceptionInformation[0] ? "WRITE" : "READ",
+                portAccessKind(ep->ExceptionRecord->ExceptionInformation[0]),
                 (PortWinAddr) ep->ExceptionRecord->ExceptionInformation[1],
                 (PortWinAddr) PORT_WIN_PC(ep->ContextRecord), g_PortFramesPumped);
+        crashPrintf( "   on %s\n", portCrashThreadLabel());
 #ifdef _WIN64
         { /* the callers, as the EBP walk prints them at 32 bits */
             PortWinAddr frames[13];
@@ -1143,6 +1202,7 @@ int main(int argc, char **argv)
     signal(SIGSEGV, portCrashHandler);
 #endif
 #ifdef _WIN32
+    portCrashThreadInit(); /* main's thread id, for the dumps' thread line */
     SetUnhandledExceptionFilter(portSehHandler);
     portArmWatchpoints(); /* GE_WATCH=1: see comment above */
     portArmStallWatchdog(); /* always on: hangs become backtraces */

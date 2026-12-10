@@ -250,6 +250,11 @@ __attribute__((noinline)) static void testCrashFault(volatile int *address)
     *address = 42; /* Intentional ROM-free crash: verify this source line in Sentry. */
 }
 
+__attribute__((noinline)) static void testCrashNullCall(void (*volatile function)(void))
+{
+    function();
+}
+
 int portCrashTestMode(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -262,6 +267,14 @@ int portCrashTestMode(int argc, char **argv)
             portConLogf("ge: intentional crash reporting test active=%d release=iron-sights@%s\n", sActive, PORT_BUILD_SHA);
             SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
             testCrashFault((volatile int *)(uintptr_t)1);
+        }
+        if (!strcmp(argv[i], "--test-crash-null-call")) {
+            /* A call through a null pointer (issue #29's crash): the dumps
+             * must still name this line as the caller (testCrashNullCall's
+             * call is a tail jump, so its own frame does not appear). */
+            portConLogf("ge: intentional null-call crash test active=%d\n", sActive);
+            SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+            testCrashNullCall(NULL);
         }
         if (!strcmp(argv[i], "--check-crash-reporting")) {
             portConLogf("ge: crash reporting check active=%d preference=%d\n", sActive, sPreference);
