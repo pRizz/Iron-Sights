@@ -50,7 +50,9 @@ no icon cache the in-process icon stage turns a `GE_STAGE` run into the
 title). Task 10's first two steps are done, and the laptop
 regenerated the gallery (no image changed) and landed `tvos/strict` on
 `main` (2026-12-09); its step 3, the Mac's check on `main`, passed the
-same day, so TV-003 is done. TV-004, on the owner's Apple TV, is next.
+same day, so TV-003 is done. TV-004, on the owner's Apple TV, is next:
+its plan, [apple_tv_tv_004.md](../scripts/port/apple_tv_tv_004.md), was
+drafted on 2026-12-09 and waits for the owner's review.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1276,6 +1278,22 @@ landing (cef5e39 to 7409699): identical in loaded code and data, only
 `.buildid` differing. CI's runs on a4c3527 and 7409699
 passed every workflow (native builds, browser build, Bright Builds
 checks).
+
+TV-004 planned (2026-12-09), from read-only queries at `main` 0d4940e,
+nothing installed on the Apple TV: the Apple TV 4K (AppleTV14,1) runs
+tvOS 27.2.1 (24K157), is paired over the local network with Developer
+Mode on and its developer disk image services available, so Xcode 27.2
+(27B52) can install on it; its display is 3840 x 2160. The Mac's login
+keychain has an Apple Development identity, and Xcode an account, but no
+profile covers tvOS or this Apple TV. `devicectl` can install, launch
+with variables and a console, copy files from the app's container, take a
+screenshot and uninstall; it cannot press the remote. Found while
+planning: on tvOS the in-process icon stage takes any harness run without
+an icon cache, so the plan's Task 3 checks whether the simulator's smoke
+played each mission. Its four decisions (how the tvOS profile is made, a
+check copy beside the owner's, the 20 missions on the device, the
+default resolution if 4K cannot keep 60 frames a second) wait for the
+owner.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
