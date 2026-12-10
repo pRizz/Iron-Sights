@@ -1345,7 +1345,7 @@ through Metal on the "Apple A15 GPU", a 3840 x 2160 drawable at 60 Hz,
 the 38 weapon icons prepared in process in 7,739 ms (the simulator's
 stage gives up on a repeat capture), the intro's cast roll drawn at 60
 s; the check app uninstalled. The owner's copy is installed on the Apple
-TV and stays. `test_tvos_device.py`'s 13 cases pass (CI runs it). The task check: the
+TV and stays. `test_tvos_device.py`'s 13 cases pass then (CI runs it). The task check: the
 four tvOS trees built (`OK: 705 weak references, 0 strong` headless and
 device, 702 both video trees), the boots in the simulator and on macOS
 `OK: ran 600 frames`, `test_macos_build.py`, macOS's `main.c` object the
@@ -1366,6 +1366,18 @@ a scripted run on tvOS skips the icons, as on other platforms, unless it
 sets `GE_ICON_STAGE`, `GE_ICON_CACHE_FORCE` or
 `GE_ICON_CACHE_BACKGROUND`; from `W` the smoke gave 20 `PASS` with no
 icon stage. Until the branch lands, `main`'s simulator smoke fails.
+
+TV-004 Task 4 (begun 2026-12-09), first look on the device. `device-run
+--push FILE` copies a local file into the game's root before launch, so
+a drawn case's route and the comparison profile's `midas.ini` reach the
+Apple TV (the disk copy wins over the stored one at start). A launch
+the Apple TV refuses now ends the run at once and says why: one that is
+asleep refuses every launch ("System is asleep - foreground app launch
+forbidden"), and the run says to wake it with its remote; no devicectl
+command wakes it. The screenshot is taken only while the app still runs,
+since once it ends the screen is the owner's Home screen.
+`test_tvos_device.py` has 17 cases (push before launch, the asleep
+refusal named, no screenshot after a refusal or after the app ended).
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

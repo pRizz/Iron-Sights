@@ -57,13 +57,14 @@ The signing is tvos_sign.py's.
 TV-004 Task 2 installs and runs on the Apple TV through tvos_device.py (`xcrun devicectl`):
     python3 scripts/port/tvos_build.py install --rom ROM --device UDID [--app build/tvos/app-device/...]
     python3 scripts/port/tvos_build.py device-run --rom ROM --device UDID [--seconds 60] [--env K=V ...]
-        [--fetch NAME ...] [--app build/tvos/app-check/IronSights.app]
+        [--fetch NAME ...] [--push FILE ...] [--app build/tvos/app-check/IronSights.app]
 `install` stages the owner's app with the ROM and installs it over any earlier copy, whose saves
 stay; no tool uninstalls it (decision 2). `device-run` takes the check app only: it stages and
-installs it, launches it with GE_TVOS_LOG=device.log (the game's stderr in its Library/Caches),
-crash reports sent nowhere and the given variables, keeps the console (stdout, where the GL lines
-go) in build/tvos/device-run/console.log, screenshots it after --seconds, fetches device.log and each
---fetch file from the game's root, and uninstalls it with its data, after a failure too.
+installs it, copies each --push file into the game's root, launches it with GE_TVOS_LOG=device.log
+(the game's stderr in its Library/Caches), crash reports sent nowhere and the given variables,
+keeps the console (stdout, where the GL lines go) in build/tvos/device-run/console.log,
+screenshots it after --seconds, fetches device.log and each --fetch file from the game's root,
+and uninstalls it with its data, after a failure too.
 """
 import argparse
 import contextlib
@@ -480,11 +481,12 @@ def install(bundle: Path, rom: Path, device: str) -> None:
 
 
 def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, fetch=(),
-               folder: Path = DEVICE_RUN) -> Path:
+               folder: Path = DEVICE_RUN, push=()) -> Path:
     """TV-004 Task 2: install the check app BUNDLE holding ROM on the Apple TV DEVICE, launch it with
     ENV (its log in Library/Caches/DEVICE_LOG, crash reports sent nowhere), screenshot it after
     SECONDS, fetch its log and the root's files named in FETCH into FOLDER, and uninstall it with its
-    data, after a failure too. Returns FOLDER."""
+    data, after a failure too. PUSH, local files, are copied into the root before launch (a drawn
+    case's route, TV-004 Task 4). Returns FOLDER."""
     bundle_id = bundle_id_of(bundle)
     if not bundle_id.endswith(tvos_sign.CHECK_SUFFIX):
         raise ValueError(f"{bundle_id}: device runs use the check app (`app --sdk appletvos --check`)")
@@ -495,6 +497,8 @@ def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, 
     try:
         with stage(bundle, rom) as staged:
             tvos_device.install(device, staged)
+        for source in push:
+            tvos_device.copy_to(device, bundle_id, Path(source), f"{CACHES_ROOT}/{Path(source).name}")
         tvos_device.launch(device, bundle_id, child, folder / "console.log", seconds,
                            before_end=lambda: tvos_device.screenshot(device, folder / "shot.png"))
         tvos_device.copy_from(device, bundle_id, f"Library/Caches/{DEVICE_LOG}", folder / DEVICE_LOG)
@@ -548,6 +552,8 @@ def main(argv=None) -> int:
     trial.add_argument("--seconds", type=float, default=DEVICE_RUN_SECONDS)
     trial.add_argument("--env", action="append", default=[], metavar="K=V", help="a variable for the game")
     trial.add_argument("--fetch", action="append", default=[], help="a file in the game's root to copy back")
+    trial.add_argument("--push", action="append", default=[], type=Path,
+                       help="a local file to copy into the game's root before launch")
     args = parser.parse_args(argv)
     if args.command == "app":
         device = args.sdk == "appletvos"
@@ -564,7 +570,8 @@ def main(argv=None) -> int:
         install(args.app.resolve(), args.rom.resolve(strict=True), args.device)
     elif args.command == "device-run":
         env = dict(item.split("=", 1) for item in args.env)
-        device_run(args.app.resolve(), args.rom.resolve(strict=True), args.device, args.seconds, env, args.fetch)
+        device_run(args.app.resolve(), args.rom.resolve(strict=True), args.device, args.seconds, env, args.fetch,
+                   push=[path.resolve(strict=True) for path in args.push])
     elif args.command == "check-storage":
         check_storage(args.app.resolve(), args.rom.resolve(strict=True), args.device)
     else:
