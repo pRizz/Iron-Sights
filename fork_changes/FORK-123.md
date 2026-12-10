@@ -41,9 +41,9 @@ background; Menu reaching the Home screen is not yet seen), Task 7 (the
 rows and boxes tvOS cannot honour), Task 8 (every screen with the
 remote and with a controller) and Task 9 (icons, downloads and the
 strict-tier prompts; its download walk in the simulator waits for the
-owner's permission). Task 10's first two steps are done and the branch
-is ready for the laptop; its step 3, the Mac's check on `main` after the
-landing, is next.
+owner's permission). Task 10's first two steps are done, and the laptop
+regenerated the gallery (no image changed) and landed `tvos/strict` on
+`main` (2026-12-09); its step 3, the Mac's check on `main`, is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1237,6 +1237,22 @@ open. Left to TV-004: whether the Siri Remote takes player 1 ahead of a
 controller on a device (slots fill in arrival order), with Menu reaching
 the Home screen, the remote's Select on an alert, the touch surface's
 precision, the icon stage, and a purge while the app is suspended.
+
+TV-003 Task 10's laptop list (2026-12-09, the Windows laptop):
+`tvos/strict` at dbc71fa already had `main` (cef5e39) merged, so nothing
+new was merged. The worktree's own `build_win` built by
+`worktree_build.py` (1 min 6 s), and `hand_gallery.py generate` with that
+executable: `Changed image cells: 0`, only `inputs_sha256` and
+`strict_inputs_sha256` moved, as expected of the branch's edits to
+`about.cpp`, `enhanced_fonts_http.cpp`, `weapon_cache.cpp` and
+`bondview2.c`, each under a tvOS guard; `hand_gallery.py verify` passed.
+The gallery was committed on the branch ("TV-003 Task 10: the laptop's
+gallery, tvos/strict lands on main (FORK-123)"), and `main` was
+fast-forwarded to it and pushed: that commit is the landing for Task 10
+step 3. The 64-bit gate and `compare_win32.py` were not rerun on the
+laptop: the Mac ran both on the branch at 51ca04be, CI's run on 4e1c089
+passed every job but the gallery's, and the branch since changed only
+FORK-123 and this plan's text.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

@@ -9,7 +9,11 @@
 code on `main` at a33c07e; accepted by the owner on 2026-12-09, all four
 [decisions](#decisions-for-the-owner) as recommended. Task 1 (the root on
 tvOS), Task 2 (the ROM in the app), Task 3 (the store) and Task 4 (the
-storage check) are done; Task 5 is next.
+storage check) are done; Task 5 is next. *Since then:* Tasks 5 to 9 and
+Task 10's steps 1 and 2 are done, and the laptop landed `tvos/strict` on
+`main` (2026-12-09, the commit "TV-003 Task 10: the laptop's gallery,
+tvos/strict lands on main"). Task 10 step 3, a Mac session's check on
+`main`, is next.
 
 **Goal:** On tvOS the game finds the builder's ROM in its own app, keeps
 campaign saves and settings where a cache purge cannot reach them, works on
@@ -679,6 +683,12 @@ the install's cleanup, `input_pc.c` under `GE_TVOS`, the ticks) are on
 (expected: no image cell changed, only the input fingerprints),
 `hand_gallery.py verify`, commit the gallery on the branch, fast-forward
 `main` to it and push.
+
+*Laptop's list as done (2026-12-09):* the branch already had `main`
+merged; the gallery regenerated with no image changed (only its two input
+fingerprints) and verified, committed on the branch and fast-forwarded
+onto `main`. The landing commit is "TV-003 Task 10: the laptop's gallery,
+tvos/strict lands on main (FORK-123)"; FORK-123 has the run.
 
 ## What this plan does not do
 
