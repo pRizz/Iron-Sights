@@ -6,6 +6,12 @@
  * for the callers' backoff. */
 #include "enhanced_fonts_download.h"
 
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+#if defined(__APPLE__) && TARGET_OS_TV
+#include "../include/port_tvos_http.h"
+#endif
 #if defined(_WIN32) && !defined(GE_XBOX)
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -246,11 +252,49 @@ bool curl_stream(const std::string &url, const Sink &sink, Failure &failure, con
 
 #endif
 
+#if defined(__APPLE__) && TARGET_OS_TV
+/* TV-003 Task 9 (decision 4): tvOS has no libcurl to load, so NSURLSession
+ * (port/src/port_tvos_http.m) carries both forms. */
+struct TvosCall {
+    const Sink *sink;
+    const std::atomic<bool> *cancel;
+};
+
+int tvos_sink(void *ctx, const unsigned char *data, size_t size) {
+    return (*static_cast<TvosCall *>(ctx)->sink)(data, size) ? 1 : 0;
+}
+
+int tvos_cancelled(void *ctx) {
+    return static_cast<TvosCall *>(ctx)->cancel->load() ? 1 : 0;
+}
+
+bool tvos_stream(const std::string &url, const Sink &sink, Failure &failure, const std::atomic<bool> &cancel) {
+    TvosCall call{&sink, &cancel};
+    char reason[64] = "";
+    int retry_after = -1;
+    if (portTvosHttpGet(url.c_str(), tvos_sink, tvos_cancelled, &call, reason, sizeof reason, &retry_after)) return true;
+    failure.reason = reason;
+    if (retry_after >= 0) failure.retry_after = retry_after;
+    return false;
+}
+
+bool tvos_fetch(const std::string &url, std::vector<uint8_t> &out, Failure &failure, const std::atomic<bool> &cancel) {
+    out.clear();
+    return tvos_stream(url, [&](const uint8_t *data, size_t size) {
+        if (out.size() + size > kMaxBody) return false;
+        out.insert(out.end(), data, data + size);
+        return true;
+    }, failure, cancel);
+}
+#endif
+
 }  // namespace
 
 Transport platform_transport() {
 #if defined(_WIN32) && !defined(GE_XBOX)
     return winhttp_fetch;
+#elif defined(__APPLE__) && TARGET_OS_TV
+    return tvos_fetch;
 #elif (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
     if (load_curl() == nullptr) return Transport();
     return curl_fetch;
@@ -262,6 +306,8 @@ Transport platform_transport() {
 StreamTransport platform_stream_transport() {
 #if defined(_WIN32) && !defined(GE_XBOX)
     return winhttp_get;
+#elif defined(__APPLE__) && TARGET_OS_TV
+    return tvos_stream;
 #elif (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
     if (load_curl() == nullptr) return StreamTransport();
     return curl_stream;

@@ -12,6 +12,13 @@ const char *portIconCacheStatus(void);
 #include "port_buildinfo.h"
 #include "port_build_time.h"
 #include "port_build_arch.h"
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
+#if defined(GE_VIDEO) && defined(__APPLE__) && TARGET_OS_TV
+extern "C" void portTvosAlertBegin(void);   /* port_tvos.m (TV-003 decision 3) */
+extern "C" void portTvosAlertEnd(void);
+#endif
 #ifdef GE_VIDEO
 #include <SDL.h>
 #ifdef _WIN32
@@ -112,6 +119,15 @@ void portAboutOpen(void)
         dialog.pfCallback = aboutLink;
         if (FAILED(TaskDialogIndirect(&dialog, NULL, NULL, NULL)))
             MessageBoxW(NULL, wide, L"About Iron Sights", MB_OK|MB_ICONINFORMATION);
+    }
+#elif defined(__APPLE__) && TARGET_OS_TV
+    {   /* TV-003: tvOS opens no links, so Close alone; the remote answers the alert */
+        const SDL_MessageBoxButtonData close = {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT|SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,0,"Close"};
+        SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION,NULL,"About Iron Sights",text,1,&close,NULL};
+        int choice;
+        portTvosAlertBegin();
+        if (SDL_ShowMessageBox(&box, &choice) != 0) SDL_Log("About: %s", SDL_GetError());
+        portTvosAlertEnd();
     }
 #else
     {

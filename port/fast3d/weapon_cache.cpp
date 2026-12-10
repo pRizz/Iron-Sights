@@ -19,6 +19,9 @@
 #include <windows.h>
 #endif
 #include "weapon_worker.h"
+#if defined(__APPLE__)
+#include <TargetConditionals.h>
+#endif
 namespace fs = std::filesystem;
 using Bytes = std::vector<unsigned char>;
 /* Never destroyed: a background preparation may still be writing it while a
@@ -421,6 +424,8 @@ extern "C" void portIconCacheInit(const char *rom, unsigned int fingerprint)
         const bool forced=SDL_getenv("GE_ICON_CACHE_FORCE")!=nullptr;
 #ifdef __EMSCRIPTEN__
         const bool inProcess=true;
+#elif defined(__APPLE__) && TARGET_OS_TV
+        const bool inProcess=true;  /* TV-003: tvOS starts no worker process */
 #else
         const bool inProcess=SDL_getenv("GE_ICON_STAGE")!=nullptr;
 #endif

@@ -12838,7 +12838,15 @@ Gfx *bondviewRenderCredits(Gfx *gdl)
              * letterbox bar under the picture when it fits, else inside the
              * corner. It is drawn last so it sits over the credits, and shows
              * only while a press keeps it up (g_portSkipHintFields). */
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+            /* TV-003: the remote's Start is Play/Pause */
+            extern s32 portInputDeviceIsRemote(s32 dev);
+            extern s32 portInputP1PromptDevice(void);
+            extern const char *portRemoteSkipPrompt(int is_remote);
+            char *const hint = (char *) portRemoteSkipPrompt(portInputDeviceIsRemote(portInputP1PromptDevice()));
+#else
             static char *const hint = "Press Start to Skip\n";
+#endif
             s32 lw = 0;
             s32 lh = 0;
             s32 right = viGetViewLeft() + viGetViewWidth() - 8;
