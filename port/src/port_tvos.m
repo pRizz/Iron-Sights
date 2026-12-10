@@ -14,6 +14,8 @@
  * let the remote work the system's alert. */
 #import <UIKit/UIKit.h>
 #include <SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include "port_console.h"
 #include "port_tvos.h"
@@ -42,6 +44,31 @@ extern void portAudioSetPaused(int paused); /* audio_pc.c */
 }
 
 @end
+
+void portTvosOpenLog(void)
+{
+    const char *name = getenv("GE_TVOS_LOG");
+    if (name == NULL || name[0] == '\0')
+    {
+        return;
+    }
+    NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
+    const char *path = [caches stringByAppendingPathComponent:@(name)].fileSystemRepresentation;
+    /* A failed freopen closes stderr, losing the console too: try the file first. */
+    FILE *probe = fopen(path, "a");
+    if (probe == NULL)
+    {
+        portConLogf("ge: log: could not open %s; the log stays on the console\n", path);
+        return;
+    }
+    fclose(probe);
+    if (freopen(path, "a", stderr) == NULL)
+    {
+        return;
+    }
+    setvbuf(stderr, NULL, _IONBF, 0); /* a run ended by a signal keeps every line */
+    portConLogf("ge: log: %s\n", path);
+}
 
 static PortTvosLife sLife;
 static int sHomeMenu = -1;

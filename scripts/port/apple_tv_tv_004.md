@@ -166,7 +166,7 @@ python3 scripts/port/tvos_build.py device-run --rom "$ROM" --device "$TV" --seco
 
 Expected: step 1 as in TV-003 (about 35 minutes, the smoke most of it);
 step 2 every test passes; step 3 prints the GPU's `GL_RENDERER`, saves
-`build/tvos/device/shot.png`, and ends `uninstalled; no check app left`
+`build/tvos/device-run/shot.png`, and ends `uninstalled; no check app left`
 (about 3 minutes).
 
 ## Review Focus
@@ -299,7 +299,7 @@ check waits for a task that changes a game file.
 - Produces, in `port_tvos.m`: `GE_TVOS_LOG=<name>` appends stderr to
   `<root>/<name>` (a harness variable; nothing else changes).
 
-- [ ] **Step 1: Write the failing tests** in `test_tvos_device.py`, with
+- [x] **Step 1: Write the failing tests** in `test_tvos_device.py`, with
   `subprocess.run` replaced by a recorder: `launch_passes_child_variables`
   (`DEVICECTL_CHILD_GE_FRAMES=600` in the environment, the bundle
   identifier last); `devicectl_timeout_names_call`;
@@ -309,11 +309,11 @@ check waits for a task that changes a game file.
   `installed_parses_apps` (from `devicectl device info apps
   --json-output` text kept in the test). In `test_tvos_build.py`:
   `install_keeps_owner_data` (`install` never uninstalls first).
-- [ ] **Step 2:** Run both test files. Expected: the new cases fail.
-- [ ] **Step 3:** Implement `tvos_device.py` and `GE_TVOS_LOG` (in
+- [x] **Step 2:** Run both test files. Expected: the new cases fail.
+- [x] **Step 3:** Implement `tvos_device.py` and `GE_TVOS_LOG` (in
   `port_tvos.m`, before the game's first log line, with `freopen(...,
   "a", stderr)` and a `ge: log: ...` line naming the file).
-- [ ] **Step 4: `install --rom ROM --device TV`** builds nothing: it
+- [x] **Step 4: `install --rom ROM --device TV`** builds nothing: it
   stages the owner's app (`app --sdk appletvos` output) with the ROM,
   installs it over any earlier copy (its container, and so its saves,
   stay), removes the staged copy and checks `rom_sized_files` of
@@ -321,19 +321,40 @@ check waits for a task that changes a game file.
   [--seconds 60] [--env K=V ...]`** stages the check app, installs it,
   launches it with `GE_TVOS_LOG=device.log`, crash reports sent nowhere
   and the given variables, saves a screenshot to
-  `build/tvos/device/shot.png` at SECONDS, copies `device.log` and any
-  file named by `--fetch` from the root to `build/tvos/device/`,
+  `build/tvos/device-run/shot.png` at SECONDS, copies `device.log` and any
+  file named by `--fetch` from the root to `build/tvos/device-run/`,
   uninstalls, and prints `uninstalled; no check app left` once
   `installed` lacks it.
-- [ ] **Step 5:** Run the tests. Expected: all pass.
-- [ ] **Step 6: On the Apple TV.** Task check step 3. Expected: the log
+- [x] **Step 5:** Run the tests. Expected: all pass.
+- [x] **Step 6: On the Apple TV.** Task check step 3. Expected: the log
   has `GL_RENDERER` naming the Apple GPU (not "Apple Software
   Renderer"), the root inside the app's `Library/Caches`, the ROM read
   from the bundle; the screenshot shows the title or the intro. Then
   `install --rom ROM --device TV`: the app's icon is on the Home screen
   (a `devicectl` screenshot of it, with the owner's leave if the
   television shows anything of theirs).
-- [ ] **Step 7:** Task check; FORK-123; commit; push.
+- [x] **Step 7:** Task check; FORK-123; commit; push.
+
+Steps 1 to 6 as done (2026-12-09): the first run on the Apple TV read
+the ROM from the app's bundle, made its root in the app's
+`Library/Caches`, opened OpenGL ES 3.0 on the "Apple A15 GPU" (`GL:
+version: OpenGL ES 3.0 Metal - 105`) with a 3840 x 2160 drawable at 60
+Hz, prepared the 38 weapon icons in process in 7,739 ms (the simulator's
+stage gives up), and was in the intro's cast roll at 60 s; the check app
+was uninstalled with its data. The owner's copy is installed and stays.
+Rulings: `GE_TVOS_LOG` names a file in the app's `Library/Caches`, not
+the root, so it opens before the root and holds the root's and the
+store's lines; the GL lines go to stdout, which `--console` keeps in
+`console.log`; the install was confirmed by `devicectl`'s list of apps,
+not a screenshot of the owner's Home screen, which the owner sees at
+Task 7; `install_keeps_owner_data` is in `test_tvos_device.py`, beside
+the fake `devicectl` it uses.
+Found by the task check: the plan's run folder, `build/tvos/device`,
+is TV-001's headless tree for the Apple TV, and the first run emptied
+it; the runner now writes `build/tvos/device-run/` and deletes only its
+own files there (`test_device_run_keeps_other_files_in_its_folder`,
+`test_device_run_folder_is_not_a_build_tree`), and the tree was
+configured again.
 
 ### Task 3: Harness runs reach their stage
 

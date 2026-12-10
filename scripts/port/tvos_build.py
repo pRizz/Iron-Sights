@@ -53,6 +53,17 @@ Apple Development identity in the keychain and the installed tvOS profile that n
 `TEAM.*`), lists the device and has not expired, embedded as embedded.mobileprovision with its
 entitlements. A staged copy of a signed app is signed again the same way after the ROM goes in.
 The signing is tvos_sign.py's.
+
+TV-004 Task 2 installs and runs on the Apple TV through tvos_device.py (`xcrun devicectl`):
+    python3 scripts/port/tvos_build.py install --rom ROM --device UDID [--app build/tvos/app-device/...]
+    python3 scripts/port/tvos_build.py device-run --rom ROM --device UDID [--seconds 60] [--env K=V ...]
+        [--fetch NAME ...] [--app build/tvos/app-check/IronSights.app]
+`install` stages the owner's app with the ROM and installs it over any earlier copy, whose saves
+stay; no tool uninstalls it (decision 2). `device-run` takes the check app only: it stages and
+installs it, launches it with GE_TVOS_LOG=device.log (the game's stderr in its Library/Caches),
+crash reports sent nowhere and the given variables, keeps the console (stdout, where the GL lines
+go) in build/tvos/device-run/console.log, screenshots it after --seconds, fetches device.log and each
+--fetch file from the game's root, and uninstalls it with its data, after a failure too.
 """
 import argparse
 import contextlib
@@ -73,6 +84,7 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from linux_build import download  # noqa: E402  (beside this file)
 from macos_build import AVAILABILITY, SDL_SHA256, SDL_URL, SDL_VERSION, prefix_map, run  # noqa: E402,F401
+import tvos_device  # noqa: E402
 import tvos_sign  # noqa: E402
 import tvos_sim  # noqa: E402
 
@@ -116,6 +128,10 @@ UNINSTALL_SECONDS = 30
 DEVICE_TREE = ROOT / "build/tvos/video-device"
 DEVICE_APP = ROOT / "build/tvos/app-device"
 CHECK_APP = ROOT / "build/tvos/app-check"
+# TV-004 Task 2: a device run's console, log, screenshot and fetched files.
+DEVICE_RUN = ROOT / "build/tvos/device-run"   # not build/tvos/device, TV-001's headless tree
+DEVICE_LOG = "device.log"   # GE_TVOS_LOG: in the app's Library/Caches, opened before the root
+DEVICE_RUN_SECONDS = 60
 UNINSTALL_SETTLE_SECONDS = 30
 TARGET_LINE = re.compile(r"^set\(GE_TVOS_DEPLOYMENT_TARGET ([0-9]+(?:\.[0-9]+)*)\)$", re.MULTILINE)
 
@@ -445,6 +461,54 @@ def check_storage(bundle: Path, rom: Path, maybe_device, folder: Path = RUN) -> 
     return int(match[1])
 
 
+def bundle_id_of(bundle: Path) -> str:
+    """BUNDLE's identifier."""
+    return plistlib.loads((bundle / "Info.plist").read_bytes())["CFBundleIdentifier"]
+
+
+def install(bundle: Path, rom: Path, device: str) -> None:
+    """TV-004 Task 2: install the owner's copy of BUNDLE, holding ROM, on the Apple TV DEVICE, over
+    any earlier copy, so its saves and settings stay (never uninstalled by a tool: decision 2)."""
+    if bundle_id_of(bundle).endswith(tvos_sign.CHECK_SUFFIX):
+        raise ValueError(f"{bundle}: `install` puts the owner's app on the Apple TV, not the check app")
+    with stage(bundle, rom) as staged:
+        tvos_device.install(device, staged)
+    left = rom_sized_files(STAGE)
+    if left:
+        raise ValueError(f"a ROM-sized file is left in the stage: {left[0]}")
+    print(f"installed {bundle_id_of(bundle)} on {device}")
+
+
+def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, fetch=(),
+               folder: Path = DEVICE_RUN) -> Path:
+    """TV-004 Task 2: install the check app BUNDLE holding ROM on the Apple TV DEVICE, launch it with
+    ENV (its log in Library/Caches/DEVICE_LOG, crash reports sent nowhere), screenshot it after
+    SECONDS, fetch its log and the root's files named in FETCH into FOLDER, and uninstall it with its
+    data, after a failure too. Returns FOLDER."""
+    bundle_id = bundle_id_of(bundle)
+    if not bundle_id.endswith(tvos_sign.CHECK_SUFFIX):
+        raise ValueError(f"{bundle_id}: device runs use the check app (`app --sdk appletvos --check`)")
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in ("console.log", DEVICE_LOG, "shot.png", *(Path(name).name for name in fetch)):
+        (folder / name).unlink(missing_ok=True)   # only the run's own files, never the folder
+    child = {"GE_TVOS_LOG": DEVICE_LOG, "GE_SENTRY_DSN": SENTRY_OFF, **env}
+    try:
+        with stage(bundle, rom) as staged:
+            tvos_device.install(device, staged)
+        tvos_device.launch(device, bundle_id, child, folder / "console.log", seconds,
+                           before_end=lambda: tvos_device.screenshot(device, folder / "shot.png"))
+        tvos_device.copy_from(device, bundle_id, f"Library/Caches/{DEVICE_LOG}", folder / DEVICE_LOG)
+        for name in fetch:
+            tvos_device.copy_from(device, bundle_id, f"{CACHES_ROOT}/{name}", folder / Path(name).name)
+    finally:
+        if bundle_id in tvos_device.installed(device):
+            tvos_device.uninstall(device, bundle_id)
+        if bundle_id in tvos_device.installed(device):
+            raise ValueError(f"{bundle_id} is still installed on {device}, with its ROM: uninstall it")
+    print(f"the run's files: {folder}\nuninstalled; no check app left")
+    return folder
+
+
 def main(argv=None) -> int:
     signal.signal(signal.SIGTERM, on_term)
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
@@ -473,6 +537,17 @@ def main(argv=None) -> int:
     storage.add_argument("--rom", type=Path, required=True)
     storage.add_argument("--app", type=Path, default=ROOT / "build/tvos/app/IronSights.app")
     storage.add_argument("--device", help="a simulator's name or UDID (default: the newest Apple TV 4K)")
+    put = sub.add_parser("install", help="install the owner's app with the ROM on the Apple TV")
+    put.add_argument("--rom", type=Path, required=True)
+    put.add_argument("--device", required=True, help="the Apple TV's UDID")
+    put.add_argument("--app", type=Path, default=DEVICE_APP / "IronSights.app")
+    trial = sub.add_parser("device-run", help="run the check app on the Apple TV and fetch its log")
+    trial.add_argument("--rom", type=Path, required=True)
+    trial.add_argument("--device", required=True, help="the Apple TV's UDID")
+    trial.add_argument("--app", type=Path, default=CHECK_APP / "IronSights.app")
+    trial.add_argument("--seconds", type=float, default=DEVICE_RUN_SECONDS)
+    trial.add_argument("--env", action="append", default=[], metavar="K=V", help="a variable for the game")
+    trial.add_argument("--fetch", action="append", default=[], help="a file in the game's root to copy back")
     args = parser.parse_args(argv)
     if args.command == "app":
         device = args.sdk == "appletvos"
@@ -485,6 +560,11 @@ def main(argv=None) -> int:
         tvos_sign.make_profile(args.device, tvos_sign.check_id(bundle_id) if args.check else bundle_id)
     elif args.command == "run":
         run_app(args.app.resolve(), args.rom.resolve(strict=True), args.seconds, args.device)
+    elif args.command == "install":
+        install(args.app.resolve(), args.rom.resolve(strict=True), args.device)
+    elif args.command == "device-run":
+        env = dict(item.split("=", 1) for item in args.env)
+        device_run(args.app.resolve(), args.rom.resolve(strict=True), args.device, args.seconds, env, args.fetch)
     elif args.command == "check-storage":
         check_storage(args.app.resolve(), args.rom.resolve(strict=True), args.device)
     else:

@@ -1070,6 +1070,12 @@ int main(int argc, char **argv)
         extern void portConInit(void);
         portConInit();
     }
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    { /* TV-004: GE_TVOS_LOG, a device run's log file, from the root's lines on */
+        extern void portTvosOpenLog(void);
+        portTvosOpenLog();
+    }
+#endif
     portInitRootDir(argv[0]);
 #if defined(__APPLE__) && TARGET_OS_TV
     /* TV-002: a launched app's working folder is its bundle (read-only on the

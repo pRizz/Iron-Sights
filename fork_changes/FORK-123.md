@@ -1322,6 +1322,38 @@ staged copy removed when signing fails), `test_tvos_build.py`,
 `test_audit_buffers.py` and `test_run_copies.py` pass. No game file
 changed, so the trees and smokes were not rerun for this task.
 
+TV-004 Task 2 (2026-12-09), install and the device runner:
+`tvos_device.py` wraps `xcrun devicectl` (install, launch with
+`DEVICECTL_CHILD_` variables and `--console`, copy from and to the app's
+data container, screenshot, uninstall, the list of apps), each call with
+a deadline and a `DeviceError` naming the call and the device.
+`tvos_build.py install` puts the owner's copy, with the ROM, on the Apple
+TV over any earlier one, so its saves stay, and refuses the check app;
+`device-run` takes only the check app, launches it with
+`GE_TVOS_LOG=device.log` and crash reports sent nowhere, screenshots it,
+fetches its log and named root files into `build/tvos/device-run/`
+(only its own files there are replaced: the first run, writing
+`build/tvos/device/`, emptied TV-001's headless tree of that name, which
+was configured again), and
+uninstalls it with its data, after a failure too. `GE_TVOS_LOG`, a
+harness variable in `port/src/port_tvos.m` called from `main.c` before
+the root is chosen (inside `#if defined(GE_TVOS) && defined(GE_VIDEO)`),
+appends the game's stderr to that file in the app's `Library/Caches`,
+unbuffered. First run on the Apple TV 4K (A15): the ROM read from the
+app's bundle, the root in the app's `Library/Caches`, OpenGL ES 3.0
+through Metal on the "Apple A15 GPU", a 3840 x 2160 drawable at 60 Hz,
+the 38 weapon icons prepared in process in 7,739 ms (the simulator's
+stage gives up on a repeat capture), the intro's cast roll drawn at 60
+s; the check app uninstalled. The owner's copy is installed on the Apple
+TV and stays. `test_tvos_device.py`'s 13 cases pass (CI runs it). The task check: the
+four tvOS trees built (`OK: 705 weak references, 0 strong` headless and
+device, 702 both video trees), the boots in the simulator and on macOS
+`OK: ran 600 frames`, `test_macos_build.py`, macOS's `main.c` object the
+same before and after (`otool -tV`), the 64-bit gate (395 and 438 files,
+0 failed, narrowing and unprototyped within their allowlists), the casts
+and overlays checks, and `compare_win32.py commits HEAD WORKTREE`:
+identical in loaded code and data, only `.buildid` differing.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1345,7 +1377,8 @@ changed, so the trees and smokes were not rerun for this task.
 `scripts/port/tvos/sdl2-scene.patch` (new),
 `scripts/port/tvos/profile/` (new: `Profile.xcodeproj`, `Profile/main.m`,
 `Profile/Info.plist`), `scripts/port/tvos_sign.py` (new),
-`scripts/port/test_tvos_sign.py` (new),
+`scripts/port/test_tvos_sign.py` (new), `scripts/port/tvos_device.py` (new),
+`scripts/port/test_tvos_device.py` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, `port/src/port_remote.c` (new),

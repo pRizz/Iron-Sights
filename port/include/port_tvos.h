@@ -39,4 +39,11 @@ int portTvosStartHeld(int play_live);
 /* At each game tick: one tick of that Start press is over. */
 void portTvosLifeTickConsume(void);
 
+/* TV-004 Task 2, a harness variable: GE_TVOS_LOG=<name> sends the game's
+ * log (stderr) to <name> in the app's Library/Caches, appended, so a run on
+ * the Apple TV leaves it where `devicectl device copy from` can fetch it.
+ * Called before the root is chosen, so the root's and the store's lines are
+ * in it. Unset, nothing changes. */
+void portTvosOpenLog(void);
+
 #endif
