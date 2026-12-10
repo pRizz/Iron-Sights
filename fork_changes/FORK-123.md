@@ -1458,6 +1458,44 @@ simulator left shut down. The 64-bit gate, the Windows comparison and the
 macOS objects were not rerun: only the tvOS video trees compile the
 changed files (`port_tvos_store.m`, `port_tvos.m`).
 
+TV-004 Task 6 (2026-12-10), frame time and the 20 missions on the Apple
+TV. `tvos_build.py device-bench --rom ROM --device UDID [--lowres 0|1080]
+[--repeats 3]` and `device-smoke` install the check app once, run
+`tvos_device_bench.py` (new) and uninstall it after a failure too
+(`on_apple_tv`, shared with the storage check). The bench runs each of
+`cradle-fight`, `dam-walk` and `temple-4p` as `bench.py` does: its route
+and `bench_plan.ini_text` with `low_res` pushed into the game's root,
+`bench_plan.run_env` without `GE_ROM` and `GE_WINDOW` (the bundle's ROM,
+the television's screen), the route replayed with `GE_INPUTPLAY` (the
+plan's `GE_INPUTREC` records), the Remote hidden, and `bench.csv` fetched
+and read by `bench_metrics`. The smoke runs the 20 missions 10,000 frames
+each with the simulator smoke's variables, each with its own log, judged
+by `audit_buffers.mission_verdict`. Its tests are
+`test_tvos_device_bench.py` (new, 7 cases, in CI's tests job);
+`tvos_build.py`'s docstring was condensed to keep it at the file-length
+limit. Both ran with `W`'s check app, which has the icon stage fix.
+
+On the Apple TV 4K (A15, 3840 x 2160, presenting at the screen's 60 Hz
+whatever `vsync` says), the median of three runs each (frame time median /
+99th percentile / frames over 16.7 ms of 3,600):
+
+| Scenario | `low_res=0` (4K) | `low_res=1080` |
+|---|---|---|
+| `cradle-fight` | 47.5 / 66.8 ms / 3,600 | 17.1 / 42.0 ms / 2,567 |
+| `dam-walk` | 62.8 / 67.4 ms / 3,599 | 16.9 / 33.9 ms / 2,392 |
+| `temple-4p` | 109.1 / 133.4 ms / 3,600 | 30.1 / 39.7 ms / 3,598 |
+
+Runs of one scenario agreed within a few percent at 1080 (4K's `dam-walk`
+ran 50 to 67 ms). A single-player frame at 1080 lands on the refresh, so
+the 16.7 ms count also takes frames a hair over it; a further run of each
+counted frames over 20 ms, a refresh truly missed: 7.1 % in `dam-walk`
+(2.9 % over 33.4 ms) and 36.4 % in `cradle-fight` (13.2 % over 33.4 ms).
+Decision 4's rule (1080 under 1 % over 16.7 ms in every scenario) is not
+met, so tvOS's default stays native and the choice went back to the
+owner. `device-smoke`: 20 of 20 `PASS` in 1,703 s. The task check: the
+four tvOS tool test files pass (40, 21, 8 and 7 cases); no C, C++ or
+build file changed.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1485,6 +1523,8 @@ changed files (`port_tvos_store.m`, `port_tvos.m`).
 `scripts/port/test_tvos_device.py` (new),
 `scripts/port/tvos_device_storage.py` (new),
 `scripts/port/test_tvos_device_storage.py` (new),
+`scripts/port/tvos_device_bench.py` (new),
+`scripts/port/test_tvos_device_bench.py` (new),
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, `port/src/port_remote.c` (new),

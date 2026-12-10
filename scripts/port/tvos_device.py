@@ -21,6 +21,8 @@ INSTALL_SECONDS = 600
 END_SECONDS = 30
 CHILD_PREFIX = "DEVICECTL_CHILD_"
 CONTAINER = ("--domain-type", "appDataContainer", "--domain-identifier")
+# The game's root in its data container (TV-003 Task 1), the same in the simulator.
+CACHES_ROOT = "Library/Caches/Iron Sights"
 
 
 LAUNCH_FAILED = "The application failed to launch"

@@ -497,23 +497,30 @@ seen on the device at Task 4 step 2.
 - Produces: `device-bench --rom ROM --device TV [--lowres 0|1080]` and
   `device-smoke --rom ROM --device TV` (decision 3).
 
-- [ ] **Step 1: Write the failing tests** in `test_tvos_build.py`:
+- [x] **Step 1: Write the failing tests** in `test_tvos_build.py`:
   `device_bench_pushes_route_and_fetches_log` (the route copied into the
   root, `GE_BENCH=bench.csv`, `GE_INPUTREC=route.rec`, `bench.csv`
   fetched); `device_smoke_runs_each_mission` (20 launches, each with
   `GE_STAGE`, `GE_FRAMES=10000`, `GE_SEED=1`, the smoke's cheats, and the
   verdict of Task 3 applied to each fetched log).
-- [ ] **Step 2:** Run it. Expected: the new cases fail.
-- [ ] **Step 3:** Implement both. One check-app install serves a whole
+- [x] **Step 2:** Run it. Expected: the new cases fail.
+- [x] **Step 3:** Implement both. One check-app install serves a whole
   command; it is uninstalled at the end, after a failure too.
-- [ ] **Step 4:** Run the tests. Expected: all pass.
-- [ ] **Step 5: On the Apple TV.** `device-bench` for the three smoke
+- [x] **Step 4:** Run the tests. Expected: all pass.
+- [x] **Step 5: On the Apple TV.** `device-bench` for the three smoke
   scenarios (`cradle-fight`, `dam-walk`, `temple-4p`), three repeats, at
   `--lowres 0` (4K) and `--lowres 1080`. Expected: each run's median and
   99th percentile frame time and frames over 16.7 ms, in FORK-123.
   Decision 4 applies the result. Then `device-smoke`. Expected: 20
   `PASS`, its time recorded.
-- [ ] **Step 6:** Task check; FORK-123; commit; push.
+- [x] **Step 6:** Task check; FORK-123; commit; push.
+  As done (2026-12-10): the sequences are `tvos_device_bench.py` with
+  tests in `test_tvos_device_bench.py`; the route replays with
+  `GE_INPUTPLAY`, not `GE_INPUTREC`. At 4K the medians were 47.5, 62.8
+  and 109.1 ms; at 1080 17.1, 16.9 and 30.1 ms, with 7.1 % and 36.4 %
+  of single-player frames over 20 ms, so decision 4's rule was not met
+  and the default stayed native, the choice back with the owner. The
+  smoke: 20 of 20 `PASS` in 1,703 s.
 
 ### Task 7: The owner's session at the television
 

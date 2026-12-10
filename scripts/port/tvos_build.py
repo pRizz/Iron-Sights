@@ -1,72 +1,58 @@
 """Build what the tvOS app needs: SDL2 for tvOS with the scene patch, the app, and a run of it.
 
-TV-002 (scripts/port/apple_tv_tv_002.md, Task 1). SDL2 is macos_build.py's pin (2.32.10, the
-same archive and SHA-256; the Apple TV plan's decision 3), built static for arm64 at the
-deployment target cmake/tvos.cmake names, for the simulator or the Apple TV. The tvOS 27 SDK
-shows a window only in a window scene, and SDL2 2.32.10 gives its window none, so the build
-applies scripts/port/tvos/sdl2-scene.patch first, checking that it applies whole. The same patch
-lets the remote's Menu reach UIKit while the game allows the Home screen (TV-003 Task 6; SDL's
-view otherwise keeps every press from UIKit), and puts the window SDL makes for a message box
-in the app's scene, without which the box never shows and the game waits on it (TV-003
-Task 7). Source paths are mapped to relative ones, so no file names the tree or the
-builder's home.
+TV-002 (scripts/port/apple_tv_tv_002.md, Task 1). SDL2 is macos_build.py's pin (2.32.10, the same
+archive and SHA-256; decision 3), built static for arm64 at cmake/tvos.cmake's deployment target.
+The tvOS 27 SDK shows a window only in a window scene, which SDL2 2.32.10 gives none, so the build
+applies scripts/port/tvos/sdl2-scene.patch first, whole. The patch also lets the remote's Menu
+reach UIKit when the game allows the Home screen (TV-003 Task 6) and puts a message box's window
+in the scene (Task 7). Source paths are mapped to relative ones, naming no tree or home.
 
     python3 scripts/port/tvos_build.py sdl --sdk appletvsimulator [--work build/tvos/deps]
 
-The prefix, WORK/<sdk>, holds include/SDL2/, lib/libSDL2.a, lib/libSDL2main.a and
-tvos-sdl.json, which records the inputs; a prefix whose record matches is reused.
+The prefix, WORK/<sdk>, holds SDL2's headers and libraries and tvos-sdl.json, the inputs'
+record; a prefix whose record matches is reused.
 
 Task 7 makes the app from a video tree and runs it in the simulator:
-
-    python3 scripts/port/tvos_build.py app --sdk appletvsimulator [--tree build/tvos/video]
-        [--bundle-id ID] [--output build/tvos/app]
+    python3 scripts/port/tvos_build.py app --sdk appletvsimulator [--tree ...] [--bundle-id ID]
     python3 scripts/port/tvos_build.py run --rom ROM [--seconds 90] [--app build/tvos/app/IronSights.app]
 
-`app` writes IronSights.app: the game and the files the build writes beside it, the asset
-catalog port/tvos/Assets.xcassets compiled by actool (the layered icon and the Top Shelf image)
-and the tree's Info.plist with actool's keys, signed ad hoc. The bundle identifier is --bundle-id,
-else GE_TVOS_BUNDLE_ID, else the tree's (TV-002 decision 3). It refuses a file of a ROM's size or
-with a ROM's SHA-1 (ge007.*.sha1). `run`
-boots the simulator if it is shut down, copies the app under build/tvos/stage with the ROM at
-Data/rom.z64 (TV-003 Task 2; the copy is removed when the run ends), installs the copy, launches
-it with crash reports sent nowhere (its root is its own Library/Caches), keeps its console in
-build/tvos/run/console.log, saves the simulator's screenshot to build/tvos/run/shot.png after
---seconds, terminates it, saves the Home screen's, with the icon, to build/tvos/run/home.png,
-uninstalls it (after a failure too), fails if a file of a ROM's size is left in the simulator's
-folder, and shuts the simulator down if it booted it.
+`app` writes IronSights.app (--output): the game, the files the build writes beside it, the asset
+catalog compiled by actool and the tree's Info.plist, signed ad hoc, its identifier --bundle-id,
+else GE_TVOS_BUNDLE_ID, else the tree's (decision 3); it refuses a ROM-sized file or a ROM's
+SHA-1. `run` boots the simulator if it is off, installs a copy staged under build/tvos/stage with
+the ROM at Data/rom.z64 (TV-003 Task 2), launches it with crash reports sent nowhere, keeps its
+console and screenshots in build/tvos/run, uninstalls it and the staged copy (after a failure
+too), fails if a ROM-sized file is left in the simulator, and shuts down one it booted.
 
 TV-003 Task 4 checks that the store keeps a player's files when tvOS empties the app's caches:
     python3 scripts/port/tvos_build.py check-storage --rom ROM [--app ...] [--device ...]
-It installs the staged app, writes Data/Saves/storage-check.txt into the app's root, runs the game
-600 frames (GE_FRAMES; it exits, flushing the store), deletes the app's Library/Caches, runs it
-again, and prints `OK: restored N files` when the marker came back and the store restored N >= 1.
-With an Apple TV's UDID as --device (TV-004 Task 5), the check app runs there instead: it also
-checks a purge at start and one on returning from the background (tvos_device_storage.py).
+It writes Data/Saves/storage-check.txt into the app's root, runs the game 600 frames (it exits,
+flushing the store), deletes Library/Caches, runs it again, and prints `OK: restored N files` when
+the marker came back. With an Apple TV's UDID as --device (TV-004 Task 5) the check app runs there,
+with a purge at start and one on returning from the background (tvos_device_storage.py).
 
 TV-004 Task 1 signs for the owner's Apple TV (scripts/port/apple_tv_tv_004.md):
     python3 scripts/port/tvos_build.py profile --device UDID [--check] [--bundle-id ID]
     python3 scripts/port/tvos_build.py app --sdk appletvos [--check] [--device UDID]
-`profile` builds scripts/port/tvos/profile/Profile.xcodeproj for the Apple TV with
--allowProvisioningUpdates, so Xcode registers the device and makes a tvOS development profile with
-the account it already has (decision 1); nothing is installed. `app --sdk appletvos` makes the app
-from build/tvos/video-device into build/tvos/app-device (with --check, the check app
-io.github.prizz.iron-sights.check, into build/tvos/app-check: decision 2) and signs it with the one
-Apple Development identity in the keychain and the installed tvOS profile that names the app (or
-`TEAM.*`), lists the device and has not expired, embedded as embedded.mobileprovision with its
-entitlements. A staged copy of a signed app is signed again the same way after the ROM goes in.
-The signing is tvos_sign.py's.
+`profile` builds scripts/port/tvos/profile/Profile.xcodeproj with -allowProvisioningUpdates, so
+Xcode registers the device and makes a tvOS profile with its account (decision 1). `app --sdk
+appletvos` makes build/tvos/app-device (with --check, the check app ...iron-sights.check in
+build/tvos/app-check: decision 2) from build/tvos/video-device, signed by tvos_sign.py with the
+keychain's Apple Development identity and the profile that names the app, lists the device and is
+current; a staged copy is signed again after the ROM goes in.
 
 TV-004 Task 2 installs and runs on the Apple TV through tvos_device.py (`xcrun devicectl`):
     python3 scripts/port/tvos_build.py install --rom ROM --device UDID [--app build/tvos/app-device/...]
     python3 scripts/port/tvos_build.py device-run --rom ROM --device UDID [--seconds 60] [--env K=V ...]
         [--fetch NAME ...] [--push FILE ...] [--app build/tvos/app-check/IronSights.app]
-`install` stages the owner's app with the ROM and installs it over any earlier copy, whose saves
-stay; no tool uninstalls it (decision 2). `device-run` takes the check app only: it stages and
-installs it, copies each --push file into the game's root, launches it with GE_TVOS_LOG=device.log
-(the game's stderr in its Library/Caches), crash reports sent nowhere and the given variables,
-keeps the console (stdout, where the GL lines go) in build/tvos/device-run/console.log,
-screenshots it after --seconds, fetches device.log and each --fetch file from the game's root,
-and uninstalls it with its data, after a failure too.
+`install` puts the owner's app with the ROM over any earlier copy, whose saves stay; no tool
+uninstalls it (decision 2). The rest take the check app only, installed for the command and then
+uninstalled with its data, after a failure too (check_app); its log (GE_TVOS_LOG) and console go to
+build/tvos/device-run. `device-run` pushes each --push file into the game's root, launches it with
+the variables, screenshots it after --seconds and fetches each --fetch file. Task 6:
+    python3 scripts/port/tvos_build.py device-bench --rom ROM --device UDID [--lowres 0|1080]
+    python3 scripts/port/tvos_build.py device-smoke --rom ROM --device UDID
+measure frame time and play the 20 missions there (tvos_device_bench.py).
 """
 import argparse
 import contextlib
@@ -88,6 +74,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from linux_build import download  # noqa: E402  (beside this file)
 from macos_build import AVAILABILITY, SDL_SHA256, SDL_URL, SDL_VERSION, prefix_map, run  # noqa: E402,F401
 import tvos_device  # noqa: E402
+import tvos_device_bench  # noqa: E402
 import tvos_device_storage  # noqa: E402
 import tvos_sign  # noqa: E402
 import tvos_sim  # noqa: E402
@@ -113,7 +100,7 @@ RUN = ROOT / "build/tvos/run"
 STAGE = ROOT / "build/tvos/stage"
 STAGED_ROM = "Data/rom.z64"
 # TV-003 Task 4: the storage check's marker, a file in the store's set that the game never writes.
-CACHES_ROOT = "Library/Caches/Iron Sights"
+CACHES_ROOT = tvos_device.CACHES_ROOT
 MARKER = "Data/Saves/storage-check.txt"
 MARKER_TEXT = "TV-003 storage check: this file must come back after Library/Caches is emptied.\n"
 # The game ends itself after this many paced frames, about 10 s, and its exit flushes the store.
@@ -135,6 +122,7 @@ CHECK_APP = ROOT / "build/tvos/app-check"
 # TV-004 Task 2: a device run's console, log, screenshot and fetched files.
 DEVICE_RUN = ROOT / "build/tvos/device-run"   # not build/tvos/device, TV-001's headless tree
 DEVICE_LOG = "device.log"   # GE_TVOS_LOG: in the app's Library/Caches, opened before the root
+DEVICE_ENV = {"GE_TVOS_LOG": DEVICE_LOG, "GE_SENTRY_DSN": SENTRY_OFF}
 DEVICE_RUN_SECONDS = 60
 UNINSTALL_SETTLE_SECONDS = 30
 TARGET_LINE = re.compile(r"^set\(GE_TVOS_DEPLOYMENT_TARGET ([0-9]+(?:\.[0-9]+)*)\)$", re.MULTILINE)
@@ -521,7 +509,7 @@ def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, 
     folder.mkdir(parents=True, exist_ok=True)
     for name in ("console.log", DEVICE_LOG, "shot.png", *(Path(name).name for name in fetch)):
         (folder / name).unlink(missing_ok=True)   # only the run's own files, never the folder
-    child = {"GE_TVOS_LOG": DEVICE_LOG, "GE_SENTRY_DSN": SENTRY_OFF, **env}
+    child = {**DEVICE_ENV, **env}
     if "GE_INPUTPLAY" in env:
         child = {**tvos_sim.CHILD_DEFAULTS, **child}   # else the Siri Remote takes the route's player
     with check_app(bundle, rom, device) as bundle_id:
@@ -536,16 +524,21 @@ def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, 
     return folder
 
 
-def check_storage_device(bundle: Path, rom: Path, device: str, folder: Path = DEVICE_RUN) -> list:
-    """TV-004 Task 5: the store's check on the Apple TV DEVICE with the check app BUNDLE holding ROM
-    (tvos_device_storage.check); returns the files restored after each purge."""
+def on_apple_tv(bundle: Path, rom: Path, device: str, work, folder: Path = DEVICE_RUN):
+    """TV-004: WORK(bundle_id, FOLDER) with the check app BUNDLE holding ROM installed on the Apple
+    TV DEVICE (check_app), its files in FOLDER; returns what WORK returns."""
     folder.mkdir(parents=True, exist_ok=True)
     with check_app(bundle, rom, device) as bundle_id:
-        restored = tvos_device_storage.check(device, bundle_id, folder, root=CACHES_ROOT, marker=MARKER,
-                                             marker_text=MARKER_TEXT, frames=CHECK_FRAMES, log=DEVICE_LOG,
-                                             env={"GE_TVOS_LOG": DEVICE_LOG, "GE_SENTRY_DSN": SENTRY_OFF})
-    print(f"the check's files: {folder}\nuninstalled; no check app left")
-    return restored
+        result = work(bundle_id, folder)
+    print(f"the files: {folder}\nuninstalled; no check app left")
+    return result
+
+
+def check_storage_device(bundle: Path, rom: Path, device: str, folder: Path = DEVICE_RUN) -> list:
+    """TV-004 Task 5: the store's check on the Apple TV (tvos_device_storage.check)."""
+    return on_apple_tv(bundle, rom, device, lambda bundle_id, where: tvos_device_storage.check(
+        device, bundle_id, where, root=CACHES_ROOT, marker=MARKER, marker_text=MARKER_TEXT, frames=CHECK_FRAMES,
+        log=DEVICE_LOG, env=DEVICE_ENV), folder)
 
 
 def main(argv=None) -> int:
@@ -590,6 +583,13 @@ def main(argv=None) -> int:
     trial.add_argument("--fetch", action="append", default=[], help="a file in the game's root to copy back")
     trial.add_argument("--push", action="append", default=[], type=Path,
                        help="a local file to copy into the game's root before launch")
+    for name, what in (("device-bench", "frame time on the Apple TV"), ("device-smoke", "the 20 missions there")):
+        tv = sub.add_parser(name, help=what)
+        tv.add_argument("--rom", type=Path, required=True)
+        tv.add_argument("--device", required=True, help="the Apple TV's UDID")
+        tv.add_argument("--app", type=Path, default=CHECK_APP / "IronSights.app")
+        tv.add_argument("--lowres", type=int, choices=(0, 1080), default=0, help="device-bench's 3D height")
+        tv.add_argument("--repeats", type=int, default=3, help="device-bench's runs of each scenario")
     args = parser.parse_args(argv)
     if args.command == "app":
         device = args.sdk == "appletvos"
@@ -608,12 +608,17 @@ def main(argv=None) -> int:
         env = dict(item.split("=", 1) for item in args.env)
         device_run(args.app.resolve(), args.rom.resolve(strict=True), args.device, args.seconds, env, args.fetch,
                    push=[path.resolve(strict=True) for path in args.push])
-    elif args.command == "check-storage" and is_apple_tv(args.device):
-        app_path = args.app or CHECK_APP / "IronSights.app"
-        check_storage_device(app_path.resolve(), args.rom.resolve(strict=True), args.device)
+    elif args.command == "device-bench":
+        on_apple_tv(args.app.resolve(), args.rom.resolve(strict=True), args.device, lambda bundle_id, where:
+                    tvos_device_bench.bench(args.device, bundle_id, where, args.lowres, args.repeats, env=DEVICE_ENV))
+    elif args.command == "device-smoke":
+        results = on_apple_tv(args.app.resolve(), args.rom.resolve(strict=True), args.device, lambda bundle_id, where:
+                              tvos_device_bench.smoke(args.device, bundle_id, where, DEVICE_ENV))
+        return 0 if all(passed for _, passed, _ in results) else 1
     elif args.command == "check-storage":
-        app_path = args.app or ROOT / "build/tvos/app/IronSights.app"
-        check_storage(app_path.resolve(), args.rom.resolve(strict=True), args.device)
+        on_tv = is_apple_tv(args.device)
+        bundle = args.app or (CHECK_APP if on_tv else ROOT / "build/tvos/app") / "IronSights.app"
+        (check_storage_device if on_tv else check_storage)(bundle.resolve(), args.rom.resolve(strict=True), args.device)
     else:
         print(sdl(args.work.resolve(), args.sdk))
     return 0
