@@ -36,6 +36,8 @@ MISSIONS = ('dam', 'facility', 'runway', 'surface', 'bunker1', 'silo', 'frigate'
             'train', 'jungle', 'control', 'caverns', 'cradle', 'aztec', 'egypt')
 LSAN_SUPPRESSIONS = ROOT/'scripts/port/lsan_suppressions.txt'
 SANITIZER_ERRORS = ('runtime error:', 'ERROR: AddressSanitizer', 'ERROR: LeakSanitizer')
+# TV-004 Task 3: the in-process icon stage's first line; on tvOS it takes a run with no icon cache.
+ICON_STAGE_LINE = 'ge: icons: preparing in process'
 # A pool too small at 64 bits, a converter's refusal (LP64-004) or any other `ge: lp64:` line outside
 # the boot check's informational list fails a mission whatever its exit status. The markers, the list
 # and the rule are the boot check's own (lp64_boot.py), loaded by path as lp64_oracle.py loads this
@@ -128,6 +130,23 @@ def video_problem(text):
     return None
 
 
+def mission_verdict(status, text, frames, timeout=None, video=False):
+    """(passed, reason) for one mission's log TEXT and exit STATUS (None: it passed TIMEOUT): the
+    stage launched, FRAMES frames ran, no sanitizer report, 64-bit refusal or (VIDEO) video
+    problem, and the run was not taken over by the in-process icon stage, which plays its own
+    stage before the title on tvOS and still prints the launch and the frame limit (TV-004 Task
+    3). The device smoke (tvos_build.py device-smoke) judges its logs by the same rule."""
+    refusal = next(iter(lp64_boot.failing_lp64_lines(text.splitlines())), None)
+    maybe_video_problem = video_problem(text) if video else None
+    maybe_icon_stage = 'icon stage took the run' if ICON_STAGE_LINE in text else None
+    passed = (status == 0 and 'GE_STAGE direct launch:' in text
+              and f'frame limit reached: frames={frames}' in text
+              and not any(error in text for error in SANITIZER_ERRORS)
+              and refusal is None and maybe_video_problem is None and maybe_icon_stage is None)
+    maybe_timeout = f'timed out after {timeout:.0f} s' if status is None and timeout is not None else None
+    return passed, (None if passed else maybe_timeout or refusal or maybe_video_problem or maybe_icon_stage)
+
+
 def in_place_settings(folder):
     """For a game run where it is (--in-place), inside an app bundle: the bundled game reads its
     settings from the player's folder under the run's HOME (MAC-003), not from the midas.ini
@@ -192,11 +211,7 @@ def mission_smoke(executable, rom, output, frames, jobs, leaks=False, fixed_tick
             status = tvos_sim.status(status, text)
             refusal = next(iter(lp64_boot.failing_lp64_lines(text.splitlines())), None)
             maybe_video_problem = video_problem(text) if video else None
-            passed = (status == 0 and 'GE_STAGE direct launch:' in text
-                      and f'frame limit reached: frames={frames}' in text
-                      and not any(error in text for error in SANITIZER_ERRORS)
-                      and refusal is None and maybe_video_problem is None)
-            reason = (f'timed out after {timeout:.0f} s' if status is None else None) or refusal or maybe_video_problem
+            passed, reason = mission_verdict(status, text, frames, timeout, video)
             verdict = ': PASS' if passed else ': FAIL' + (f' ({reason})' if reason else '')
             print(stage + verdict, flush=True)
             record = dict(stage=stage, exit=status, passed=passed, refusal=refusal, log=str(log_path))

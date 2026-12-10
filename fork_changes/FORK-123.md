@@ -1354,6 +1354,19 @@ same before and after (`otool -tV`), the 64-bit gate (395 and 438 files,
 and overlays checks, and `compare_win32.py commits HEAD WORKTREE`:
 identical in loaded code and data, only `.buildid` differing.
 
+TV-004 Task 3 (2026-12-09), harness runs reach their stage: the smoke's
+verdict is `audit_buffers.mission_verdict`, which now also fails a run
+whose log has `ge: icons: preparing in process` ("icon stage took the
+run"); `test_audit_buffers.py`'s `IconStageTests` pin it. Rerun on `main`
+in the simulator, all 20 missions fail that way: from TV-003 Task 9 on,
+the in-process icon stage played first in every smoke run (in the
+simulator it gives up after about 6 s), so the simulator's 20 `PASS`
+since then did not show each mission played. The fix, on `tvos/strict`:
+a scripted run on tvOS skips the icons, as on other platforms, unless it
+sets `GE_ICON_STAGE`, `GE_ICON_CACHE_FORCE` or
+`GE_ICON_CACHE_BACKGROUND`; from `W` the smoke gave 20 `PASS` with no
+icon stage. Until the branch lands, `main`'s simulator smoke fails.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),

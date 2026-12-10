@@ -367,18 +367,18 @@ configured again.
   smoke's verdict fails a run whose log has it, with the reason "icon
   stage took the run".
 
-- [ ] **Step 1: Write the failing test** `icon_stage_run_fails` in
+- [x] **Step 1: Write the failing test** `icon_stage_run_fails` in
   `test_audit_buffers.py`: a log with `GE_STAGE direct launch:`, the
   frame limit and `ge: icons: preparing in process before the title`
   gives `: FAIL (icon stage took the run)`.
-- [ ] **Step 2:** Run it. Expected: FAIL (the run is passed today).
-- [ ] **Step 3:** The verdict in `audit_buffers.py` checks the line.
-- [ ] **Step 4:** Run the test file. Expected: all pass.
-- [ ] **Step 5: Was the simulator's smoke real?** Rerun TV-003's smoke
+- [x] **Step 2:** Run it. Expected: FAIL (the run is passed today).
+- [x] **Step 3:** The verdict in `audit_buffers.py` checks the line.
+- [x] **Step 4:** Run the test file. Expected: all pass.
+- [x] **Step 5: Was the simulator's smoke real?** Rerun TV-003's smoke
   step (`SMOKE=1` of the task check) and read each mission's log.
   Expected: recorded in FORK-123 either way; a mission the icon stage
   took fails now.
-- [ ] **Step 6: On `tvos/strict`.** In `weapon_cache.cpp`'s tvOS branch,
+- [x] **Step 6: On `tvos/strict`.** In `weapon_cache.cpp`'s tvOS branch,
   `inProcess` becomes true unless the run is `diagnostic` and sets none
   of `GE_ICON_STAGE`, `GE_ICON_CACHE_FORCE` and
   `GE_ICON_CACHE_BACKGROUND` (tvOS has no worker, so those still prepare
@@ -389,6 +389,17 @@ configured again.
   `ge: icons: preparing` line; a `run` with no variables still shows it.
 - [ ] **Step 7:** Task check (in `W` for step 6); FORK-123; commit each
   side; push both.
+
+Steps 1 to 6 as done (2026-12-09): the verdict is now
+`audit_buffers.mission_verdict(status, text, frames, timeout, video)`,
+which Task 6 reuses. Rerun on `main` (TV-003's simulator build plus Task
+2), the smoke's 20 missions all fail "icon stage took the run": each
+log shows the icon stage before the mission (in the simulator it gives
+up after about 6 s), so TV-003's 20 `PASS` in the simulator, from its
+Task 9 on, did not show that each mission played. From `W` with the
+`weapon_cache.cpp` change, the same smoke gave 20 `PASS` and no log has
+`ge: icons: preparing`. That a player's run still makes the icons is
+seen on the device at Task 4 step 2.
 
 ### Task 4: First look on the device
 

@@ -462,5 +462,32 @@ class SimulatorTests(unittest.TestCase):
         self.assertEqual(spawn['env'].get('GE_RENDERTHREAD'), '1')
 
 
+
+class IconStageTests(unittest.TestCase):
+    """TV-004 Task 3: on tvOS the in-process icon stage plays its own stage before the title, so a
+    run taken over by it prints the launch and the frame limit without playing the mission."""
+
+    def test_icon_stage_run_fails(self):
+        # Arrange
+        sample = CLEAN_LOG + 'ge: icons: preparing in process before the title\n'
+        # Act
+        status, record, printed = RefusalLineTests.smoke(self, sample)
+        # Assert
+        self.assertEqual((status, record['passed']), (1, False))
+        self.assertIn('dam: FAIL (icon stage took the run)', printed)
+
+    def test_mission_verdict_passes_a_clean_run(self):
+        # Act
+        passed, reason = audit.mission_verdict(0, CLEAN_LOG, 900)
+        # Assert
+        self.assertEqual((passed, reason), (True, None))
+
+    def test_mission_verdict_names_the_icon_stage(self):
+        # Act
+        verdict = audit.mission_verdict(0, CLEAN_LOG + audit.ICON_STAGE_LINE + ' before the title\n', 900)
+        # Assert
+        self.assertEqual(verdict, (False, 'icon stage took the run'))
+
+
 if __name__ == '__main__':
     unittest.main()
