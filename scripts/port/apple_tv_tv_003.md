@@ -603,7 +603,7 @@ with the remote in the app in the simulator; "pad" is the play harness's
 | Multiplayer seating (Player Options) | Select on Player Options; the remote's press skips a seat, a controller's takes it, 10 s moves on; Menu leaves the panels | A press takes the seat; player 1's pad skips it | By reading (`input_pc.c`, `front.c`) |
 | Folder credits | The Options folder's CREDITS tab; Menu leaves the folder | Stick, A, B | Walked |
 | Cheat menu | A folder sheet, as Options | As Options | By reading (the sheet code) |
-| End credits | After the last mission; Play/Pause (Start) skips | Start skips | By reading; prompt wording is Task 9 |
+| End credits | After the last mission; Play/Pause (Start) skips | Start skips | By reading; the prompt names Play/Pause (Task 9) |
 
 ### Task 9: Icons, downloads and the strict-tier prompts
 
@@ -625,17 +625,28 @@ with the remote in the app in the simulator; "pad" is the play harness's
   `retry_after` from the header. `enhanced_fonts_http.cpp` wraps it as its
   `Transport` (with the 1 MiB cap) and `StreamTransport`.
 
-- [ ] **Step 1:** In the simulator, the icon stage on tvOS (a scratch
+- [x] **Step 1:** In the simulator, the icon stage on tvOS (a scratch
   build with `inProcess` true): its time and whether the cache is written
   before its 60 s limit; record it. The simulator draws in software, so a
   give-up there is recorded for TV-004, not fixed.
-- [ ] **Step 2:** The main files; then the branch files in `W`. In the
+- [x] **Step 2:** The main files; then the branch files in `W`. In the
   simulator: the Enhanced pack downloads after consent and the text style
   changes; HD textures download (`Data/TexturePacks` in the caches root);
   About shows no links; the credits' prompt names Play/Pause with the
   remote.
-- [ ] **Step 3:** The task check in `W`; FORK-123 on `main`; commit each
+- [x] **Step 3:** The task check in `W`; FORK-123 on `main`; commit each
   side; push both.
+
+*As done (2026-12-09):* the icon stage in the simulator made 5 of 38
+icons in 22 s, then gave up on a repeat capture that differed (icon 7;
+icon 1 on a second run), so it is left to TV-004. The interface takes a
+`cancelled(ctx)` callback instead of `const volatile int *cancel`, since
+the fonts' cancel is a `std::atomic<bool>`. The transport's eight cases
+pass on macOS and in the tvOS simulator; the walk in the app (the
+Enhanced pack after consent, HD textures) waits for the owner's
+permission to download. About shows only Close, its help promises no
+links and it names tvOS (it said macOS); the credits read "Press
+Play/Pause to Skip" and Play/Pause skipped them.
 
 ### Task 10: CI and the hand-over to the laptop
 

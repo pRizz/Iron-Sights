@@ -45,7 +45,8 @@ const char *portRemoteAcceptPrompt(int is_remote);
 const char *portRemoteUnbindHint(int is_remote);
 
 /* tvOS's own help line for a folder row's help KEY (port_option_help.c),
- * or NULL to keep the shared one: the bind rows' line names no key. */
+ * or NULL to keep the shared one: the bind rows' line names no key, and
+ * About's promises no links. */
 const char *portRemoteHelpFor(const char *key);
 
 /* A Yes / No box's answer after a stick push on tvOS: PICK of N answers, the
@@ -53,6 +54,9 @@ const char *portRemoteHelpFor(const char *key);
  * A fresh push left or right steps once, as the keyboard does, since the
  * remote's swipes jump the crosshair past an answer's small box. */
 int portRemoteDlgStep(int pick, int n, int dir, int last);
+
+/* The credits' skip hint on tvOS: the remote's Start is Play/Pause. */
+const char *portRemoteSkipPrompt(int is_remote);
 
 /* THE REMOTE AS KEYS. Where SDL opens no remote controller (the tvOS
  * simulator), its presses arrive as these SDL scancodes (SDL_uikitview.m):

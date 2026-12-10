@@ -252,6 +252,27 @@ static void tvos_bind_help_names_no_key(void)
     CHECK(portRemoteHelpFor(NULL) == NULL);
 }
 
+static void tvos_about_help_names_no_links(void)
+{
+    // Act
+    const char *about = portRemoteHelpFor("@about");
+
+    // Assert: tvOS opens no links, so About promises none
+    CHECK(about != NULL);
+    CHECK(strcmp(about, "Build version, commit and timestamp.") == 0);
+}
+
+static void tvos_skip_prompt_names_play_pause(void)
+{
+    // Act
+    const char *remote = portRemoteSkipPrompt(1);
+    const char *pad = portRemoteSkipPrompt(0);
+
+    // Assert: the remote's Start is Play/Pause; a controller keeps Start
+    CHECK(strcmp(remote, "Press Play/Pause to Skip\n") == 0);
+    CHECK(strcmp(pad, "Press Start to Skip\n") == 0);
+}
+
 static void tvos_box_steps_on_a_fresh_push(void)
 {
     // Arrange: a two-answer box, Yes = 0 and No = 1; stick dirs 1 right,
@@ -290,6 +311,8 @@ int main(int argc, char **argv)
     arrows_push_the_touch_surface();
     remote_prompts_name_its_controls();
     tvos_bind_help_names_no_key();
+    tvos_about_help_names_no_links();
+    tvos_skip_prompt_names_play_pause();
     tvos_box_steps_on_a_fresh_push();
     puts("test_remote_layout: PASS");
     return 0;

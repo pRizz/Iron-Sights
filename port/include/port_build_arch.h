@@ -29,14 +29,16 @@ static inline const char *portBuildArchitecture(void)
  * __unix__, and its older releases defined __linux__ too, so a test for Linux
  * ahead of it could name the browser build Linux. Windows is _WIN32, which
  * MinGW and MSVC define for both widths. __APPLE__ with __MACH__ is true on
- * iOS and tvOS as well as macOS, so this names those builds "macOS" too,
- * until the Apple TV plan gives them names of their own. */
+ * tvOS as well as macOS, so the tvOS trees' GE_TVOS (CMakeLists.txt) is
+ * tested first (TV-003 Task 9). */
 static inline const char *portBuildPlatform(void)
 {
 #if defined(__EMSCRIPTEN__)
     return "Web";
 #elif defined(_WIN32)
     return "Windows";
+#elif defined(GE_TVOS)
+    return "tvOS";
 #elif defined(__APPLE__) && defined(__MACH__)
     return "macOS";
 #elif defined(__linux__)

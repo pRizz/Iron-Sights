@@ -25,3 +25,11 @@ for width in $widths; do
     "$test_bin" "$platform"
     echo "test_build_arch: PASS (${width}-bit, $platform)"
 done
+# TV-003 Task 9: the tvOS trees define GE_TVOS (CMakeLists.txt), and their
+# About box says tvOS, not macOS. Only a Mac's compiler builds them.
+if [[ $(uname -s) == Darwin ]]; then
+    "${CC:-gcc}" -std=gnu11 -Wall -Wextra -Werror -DGE_TVOS=1 -Iport/include \
+        scripts/port/test_build_arch.c -o "$test_bin"
+    "$test_bin" tvOS
+    echo "test_build_arch: PASS (GE_TVOS, tvOS)"
+fi

@@ -38,8 +38,10 @@ with its four decisions as recommended. Its Task 1 (the root on tvOS) is
 done, Task 2 (the ROM in the app), Task 3 (the store), Task 4 (the
 storage check), Task 5 (the remote), Task 6 (Menu and the
 background; Menu reaching the Home screen is not yet seen), Task 7 (the
-rows and boxes tvOS cannot honour) and Task 8 (every screen with the
-remote and with a controller); Task 9 is next.
+rows and boxes tvOS cannot honour), Task 8 (every screen with the
+remote and with a controller) and Task 9 (icons, downloads and the
+strict-tier prompts; its download walk in the simulator waits for the
+owner's permission); Task 10 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1138,6 +1140,56 @@ gate 0 failed, narrowing and unprototyped OK, casts and overlays OK; the
 shared files' macOS objects are unchanged (`DISASSEMBLY: NO DIFFERENCE`)
 and `compare_win32.py` reports `identical in loaded code and data`.
 
+TV-003 Task 9 (2026-12-09): icons, downloads and the strict-tier
+prompts. The weapon icons: tvOS starts no worker process, so
+`weapon_cache.cpp` builds them in the game's own process there, as the
+browser does. In the simulator the in-process stage made 5 of 38 icons
+in 22 s and then gave up on icon 7, whose repeat capture differed; a
+second run gave up after 6 s on icon 1. The icon changes from run to
+run, so the give-up follows the simulator's software renderer; no cache
+is written, the HUD keeps the weapons' names and About says the
+preparation failed and will be retried. The device is checked at TV-004.
+The downloads (decision 4): `port_tvos_http.m` fetches through
+`NSURLSession` (`portTvosHttpGet`: the body streamed to a sink, a
+`cancelled` callback polled every 100 ms, Retry-After kept on 429, 502,
+503 and 504, the player's reasons "No connection", "Timed out", "Secure
+link failed", "Server error N", "File too large" and "Cancelled"), and
+`enhanced_fonts_http.cpp` makes it tvOS's `Transport` (with its 1 MiB
+cap) and `StreamTransport`, which the Enhanced fonts and the HD textures
+use. `test_tvos_http.sh` runs eight cases against a loopback server
+(`tvos_http_fixture.py`): the whole body, a redirect, a busy answer with
+and without Retry-After, a missing file, a refused sink, a cancel and a
+closed port. They pass on macOS, and the same test built for the tvOS
+simulator passed there against the same server. The walk in the app (the
+Enhanced pack after the player's consent, then HD textures) is not run
+yet: it downloads files and consents for the player, which waits for the
+owner. About on tvOS is the system alert with one Close button and no
+links, its help line no longer promises links (`portRemoteHelpFor`), and
+it names the platform tvOS (`portBuildPlatform` under `GE_TVOS`, with a
+tvOS case in `test_build_arch.sh`); it had said macOS. The end credits'
+skip hint names Play/Pause when player 1's prompts follow the remote
+(`portRemoteSkipPrompt`, from `bondview2.c`): in the simulator it read
+"Press Play/Pause to Skip" and two presses of Play/Pause skipped the
+ending. The About alert first never showed: `W`'s SDL was built before
+Task 7's third patch hunk (the alert's window takes the scene), and was
+rebuilt from the pinned archive for both SDKs. On `main`:
+`port_tvos_http.m` and `.h`, the tests, `port_remote.c`, `port_build_arch.h`
+and `CMakeLists.txt`; on `tvos/strict`: `weapon_cache.cpp`,
+`enhanced_fonts_http.cpp` and `about.cpp` (inside `__APPLE__ &&
+TARGET_OS_TV`) and `bondview2.c` (inside `GE_TVOS && GE_VIDEO`). The
+skip prompt's cast drops `const` for the text calls; its line in
+`lp64_overlays_reviewed.txt` is on `tvos/strict` with the site. The task
+check in `W`: the four tvOS trees and both macOS ones link with `0
+strong`, both boots `OK: ran 600 frames`, the tests pass (with
+`test_tvos_http.sh` and `test_build_arch.sh`), the aarch64 gate 0 failed,
+narrowing and unprototyped OK, casts and overlays OK, and
+`compare_win32.py` reports `identical in loaded code and data`. Of the
+shared files' macOS objects only `about.cpp`'s differed, because About
+compiles in whether the tree is modified (`PORT_BUILD_DIRTY`) and the
+check builds the before side from a clean stash; compiled with the same
+build-info header, the file before and after the edit gives the same
+object.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1167,7 +1219,13 @@ and `compare_win32.py` reports `identical in loaded code and data`.
 `src/game/front.c`, `port/src/port_watchpages.c`,
 `scripts/port/test_remote_layout.sh` (new),
 `scripts/port/test_remote_layout.c` (new), `port/src/port_option_help.c`,
-`port/src/port_tvos_life.c`
+`port/src/port_tvos_life.c`, `port/src/port_tvos_http.m` (new),
+`port/include/port_tvos_http.h` (new), `scripts/port/test_tvos_http.sh`
+(new), `scripts/port/test_tvos_http.m` (new),
+`scripts/port/tvos_http_fixture.py` (new), `port/include/port_build_arch.h`,
+`scripts/port/test_build_arch.sh`; on `tvos/strict`:
+`port/fast3d/weapon_cache.cpp`, `port/fast3d/enhanced_fonts_http.cpp`,
+`port/fast3d/about.cpp`, `src/game/bondview2.c`
 (new), `port/include/port_tvos_life.h` (new), `port/include/port_tvos.h`
 (new), `port/src/pcsched.c`, `port/src/audio_pc.c`,
 `scripts/port/test_tvos_life.sh` (new), `scripts/port/test_tvos_life.c`

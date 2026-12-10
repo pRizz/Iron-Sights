@@ -142,6 +142,10 @@ const char *portRemoteHelpFor(const char *key)
     {
         return "Press, then a button to add. Hold a button to unbind.";
     }
+    if (key != NULL && strcmp(key, "@about") == 0)
+    {
+        return "Build version, commit and timestamp.";   /* tvOS opens no links */
+    }
     return NULL;
 }
 
@@ -160,5 +164,10 @@ int portRemoteDlgStep(int pick, int n, int dir, int last)
         return pick + 1;
     }
     return pick;
+}
+
+const char *portRemoteSkipPrompt(int is_remote)
+{
+    return is_remote ? "Press Play/Pause to Skip\n" : "Press Start to Skip\n";
 }
 #endif
