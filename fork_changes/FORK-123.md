@@ -1365,7 +1365,8 @@ since then did not show each mission played. The fix, on `tvos/strict`:
 a scripted run on tvOS skips the icons, as on other platforms, unless it
 sets `GE_ICON_STAGE`, `GE_ICON_CACHE_FORCE` or
 `GE_ICON_CACHE_BACKGROUND`; from `W` the smoke gave 20 `PASS` with no
-icon stage. Until the branch lands, `main`'s simulator smoke fails.
+icon stage (`port/fast3d/weapon_cache.cpp`, its tvOS branch of
+`inProcess`, committed on `tvos/strict`). Until the branch lands, `main`'s simulator smoke fails.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

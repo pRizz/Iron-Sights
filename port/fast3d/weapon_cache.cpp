@@ -425,7 +425,11 @@ extern "C" void portIconCacheInit(const char *rom, unsigned int fingerprint)
 #ifdef __EMSCRIPTEN__
         const bool inProcess=true;
 #elif defined(__APPLE__) && TARGET_OS_TV
-        const bool inProcess=true;  /* TV-003: tvOS starts no worker process */
+        /* TV-003: tvOS starts no worker process, so the icons are made here.
+         * TV-004: a scripted run skips them, as on other platforms, unless it
+         * asks for them; otherwise the icon stage took its stage. */
+        const bool inProcess=!diagnostic || forced || SDL_getenv("GE_ICON_STAGE")!=nullptr
+                             || SDL_getenv("GE_ICON_CACHE_BACKGROUND")!=nullptr;
 #else
         const bool inProcess=SDL_getenv("GE_ICON_STAGE")!=nullptr;
 #endif
