@@ -1200,7 +1200,9 @@ checks had passed: on the busy macOS runner the HTTP fixture took over
 5 s to start (the harness now waits 30 s and stops if the server exits),
 and `test_lp64_overlays.py` pins the count of stored-pointer sites, which
 the skip prompt's cast raises from 294 to 295 (the pin moves on the
-branch with the site). The full task check in `W` at 51ca04be, the four
+branch with the site). The run dispatched after both fixes (4e1c089)
+passed every job but for the gallery's freshness for strict inputs,
+which the laptop's regeneration settles. The full task check in `W` at 51ca04be, the four
 tvOS trees built from clean: all four and both macOS trees link with `0
 strong`, both boots `OK: ran 600 frames`, the tests pass, the
 simulator's video mission smoke 20 `PASS` in 856 s, the aarch64 gate 0

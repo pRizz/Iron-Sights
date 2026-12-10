@@ -669,6 +669,7 @@ Play/Pause to Skip" and Play/Pause skipped them.
 *As done (2026-12-09):* the dispatched run failed on the HTTP fixture's
 5 s start on the busy runner (now 30 s) and on the overlay test's pinned
 count, which the branch's cast moves to 295 (pinned on the branch); the
+run after both fixes passed but for the gallery's freshness; the
 full check in `W` from clean trees passed, the video smoke 20 `PASS`.
 The final review's four fixes (the store after a purge while running,
 the install's cleanup, `input_pc.c` under `GE_TVOS`, the ticks) are on
