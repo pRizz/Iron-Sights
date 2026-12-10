@@ -413,7 +413,7 @@ seen on the device at Task 4 step 2.
   icon change (built from `W` until `tvos/strict` reaches `main`, since
   without it the icon stage takes every harness run).
 
-- [ ] **Step 1: The pictures near the camera.** For each case FORK-123's
+- [x] **Step 1: The pictures near the camera.** For each case FORK-123's
   TV-002 Task 6 notes name (Surface, Surface 2, Streets, the walk, Bunker
   2, Silo, Depot, Train, Temple with four players), `device-run` with the
   variables `lp64_equiv.py` gives that drawn case, its input files pushed
@@ -421,19 +421,27 @@ seen on the device at Task 4 step 2.
   each read beside the macOS video build's picture 1200 of the same
   case; the near polygons drawn whole on the GPU. If not, the fault is a
   device finding.
-- [ ] **Step 2: The icon stage.** `device-run` with no harness variables
+- [x] **Step 2: The icon stage.** `device-run` with no harness variables
   and `--seconds 120`. Expected: the log's `ge: icons:` lines end in a
   validated cache of 38 icons, and the time it took.
-- [ ] **Step 3: The writable folders.** A scratch probe app (the check
+- [x] **Step 3: The writable folders.** A scratch probe app (the check
   identifier, built outside the repository, signed by Task 1's `sign`)
   tries to create, write, read back and delete a file in `Documents`,
   `Library/Application Support`, `Library/Preferences`, `Library/Caches`
   and `tmp`, and logs each result. Expected: recorded in FORK-123 and in
   `apple_tv_storage_research.md`'s table (the "needs a device probe"
   rows).
-- [ ] **Step 4:** Each finding fixed or brought to the owner per Global
+- [x] **Step 4:** Each finding fixed or brought to the owner per Global
   Constraints; task check; FORK-123; commit; push (a strict fix on
   `tvos/strict` in `W`).
+
+  As done (2026-12-10): the drawn cases needed `--push` (route and
+  `midas.ini`) and the Siri Remote hidden from a replayed route, which
+  `device-run` now does; all nine matched the macOS views with the near
+  geometry whole. The icon stage gave 38 icons in 7,704 ms. The probe
+  ran from `main()` (tvOS 27 starts no app delegate without a scene
+  manifest): `Documents` and `Application Support` refused,
+  `Preferences`, `Caches` and `tmp` took a file.
 
 ### Task 5: Storage on the device
 

@@ -486,7 +486,9 @@ def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, 
     ENV (its log in Library/Caches/DEVICE_LOG, crash reports sent nowhere), screenshot it after
     SECONDS, fetch its log and the root's files named in FETCH into FOLDER, and uninstall it with its
     data, after a failure too. PUSH, local files, are copied into the root before launch (a drawn
-    case's route, TV-004 Task 4). Returns FOLDER."""
+    case's route, TV-004 Task 4); a run replaying a route (GE_INPUTPLAY) hides the Siri Remote from
+    the game, as the simulator's runs do (tvos_sim.CHILD_DEFAULTS), unless ENV says otherwise.
+    Returns FOLDER."""
     bundle_id = bundle_id_of(bundle)
     if not bundle_id.endswith(tvos_sign.CHECK_SUFFIX):
         raise ValueError(f"{bundle_id}: device runs use the check app (`app --sdk appletvos --check`)")
@@ -494,6 +496,8 @@ def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, 
     for name in ("console.log", DEVICE_LOG, "shot.png", *(Path(name).name for name in fetch)):
         (folder / name).unlink(missing_ok=True)   # only the run's own files, never the folder
     child = {"GE_TVOS_LOG": DEVICE_LOG, "GE_SENTRY_DSN": SENTRY_OFF, **env}
+    if "GE_INPUTPLAY" in env:
+        child = {**tvos_sim.CHILD_DEFAULTS, **child}   # else the Siri Remote takes the route's player
     try:
         with stage(bundle, rom) as staged:
             tvos_device.install(device, staged)

@@ -160,7 +160,7 @@ class Devicectl(unittest.TestCase):
 
 
 class DeviceRun(unittest.TestCase):
-    def run_once(self, folder, fake, bundle_id=CHECK, launch=None, push=()):
+    def run_once(self, folder, fake, bundle_id=CHECK, launch=None, push=(), env=None):
         app, rom = write_check_app(folder, bundle_id), Path(folder) / "rom.z64"
         rom.write_bytes(b"rom")
         patches = [mock.patch.object(tvos_device.subprocess, "run", fake.run),
@@ -172,7 +172,8 @@ class DeviceRun(unittest.TestCase):
         for patch in patches:
             patch.start()
         try:
-            return tvos_build.device_run(app, rom, DEVICE, 0, {}, folder=Path(folder) / "device", push=push)
+            return tvos_build.device_run(app, rom, DEVICE, 0, env or {}, folder=Path(folder) / "device",
+                                         push=push)
         finally:
             for patch in patches:
                 patch.stop()
@@ -251,6 +252,33 @@ class DeviceRun(unittest.TestCase):
         self.assertEqual(copy[copy.index("--destination") + 1], f"{tvos_build.CACHES_ROOT}/stage-dam.route")
         launched = next(i for i, command in enumerate(fake.commands) if "launch" in command)
         self.assertLess(fake.commands.index(copy), launched)
+
+    def launched_env(self, env):
+        seen = {}
+        def launch(device, bundle_id, child, console, seconds, before_end=None):
+            seen.update(child)
+            return 0
+        with tempfile.TemporaryDirectory() as folder:
+            self.run_once(folder, FakeDevicectl(), launch=launch, env=env)
+        return seen
+
+    def test_device_run_hides_the_remote_from_a_replayed_route(self):
+        # Act: a drawn case replays its route; the Siri Remote would take player 1 (TV-004 Task 4)
+        seen = self.launched_env({"GE_INPUTPLAY": "stage.route"})
+        # Assert
+        self.assertEqual(seen.get("SDL_JOYSTICK_MFI"), "0")
+
+    def test_device_run_keeps_the_remote_without_a_route(self):
+        # Act
+        seen = self.launched_env({})
+        # Assert
+        self.assertNotIn("SDL_JOYSTICK_MFI", seen)
+
+    def test_device_run_lets_a_route_run_keep_the_remote(self):
+        # Act
+        seen = self.launched_env({"GE_INPUTPLAY": "stage.route", "SDL_JOYSTICK_MFI": "1"})
+        # Assert
+        self.assertEqual(seen.get("SDL_JOYSTICK_MFI"), "1")
 
     def test_device_run_folder_is_not_a_build_tree(self):
         # Act / Assert: build/tvos/device is TV-001's headless tree for the Apple TV

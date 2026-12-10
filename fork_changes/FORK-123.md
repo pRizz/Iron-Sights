@@ -1367,7 +1367,7 @@ sets `GE_ICON_STAGE`, `GE_ICON_CACHE_FORCE` or
 `GE_ICON_CACHE_BACKGROUND`; from `W` the smoke gave 20 `PASS` with no
 icon stage. Until the branch lands, `main`'s simulator smoke fails.
 
-TV-004 Task 4 (begun 2026-12-09), first look on the device. `device-run
+TV-004 Task 4 (2026-12-09 and 10), first look on the device. `device-run
 --push FILE` copies a local file into the game's root before launch, so
 a drawn case's route and the comparison profile's `midas.ini` reach the
 Apple TV (the disk copy wins over the stored one at start). A launch
@@ -1378,6 +1378,45 @@ command wakes it. The screenshot is taken only while the app still runs,
 since once it ends the screen is the owner's Home screen.
 `test_tvos_device.py` has 17 cases (push before launch, the asleep
 refusal named, no screenshot after a refusal or after the app ended).
+On the device (2026-12-10), the icon stage with no harness variables
+and 120 s: `ge: icons: prepared 38/38`, `cache write complete`, ready
+after 7,704 ms, then the intro's gunbarrel on the screen; with
+`midas.ini`'s defaults the render thread runs (`auto; tickhz=120`), and
+the audio queue never ran dry (59 frames over its cap dropped in 10 s).
+The writable folders, probed by a scratch app signed as the check app:
+`Documents` refuses a write and `Library/Application Support` refuses
+its folder; `Library/Preferences`, `Library/Caches` and `tmp` take a
+file written, read back and deleted (`apple_tv_storage_research.md`'s
+table). The game builds on none of the three beyond Caches: Preferences
+is the defaults' own folder and its purging is not documented. An app
+with no scene manifest never reaches `didFinishLaunching` on tvOS 27, so
+the probe ran from `main()`; the game keeps SDL's scene manifest.
+The nine cases TV-002 Task 6 found drawn wrong near the camera in the
+simulator (Surface, Surface 2, Streets, the walk, Bunker 2, Silo, Depot,
+Train, Temple with four players), each played on the Apple TV with its
+route and the comparison profile's `midas.ini` pushed, picture 1200
+read beside the macOS comparison build's: each the same view, the near
+geometry drawn whole (the trees in both Surfaces, Streets' column, the
+walk's water, Bunker 2's wall, the crate and ceiling, all four Temple
+views), none of the simulator's flat wedges or black bands; the wider
+16:9 view at 3840 x 2160 and the GPU's sampling differ, as expected. So
+the fault is the simulator's, not the game's or the Apple TV's. A
+first try had the Siri Remote attached: the game took it as player 1's
+controller and, with no pad pressed during the intro, gave player 1 to
+keyboard and mouse, so the route's pad records led elsewhere (Streets'
+picture 1200 looked down the street). `device-run` now hides the Remote
+from a run that replays a route (`GE_INPUTPLAY`), as the simulator's
+runs hide their controller (`tvos_sim.CHILD_DEFAULTS`,
+`SDL_JOYSTICK_MFI=0`), unless the run sets `SDL_JOYSTICK_MFI` itself;
+`test_tvos_device.py` has 20 cases. A drawn case runs in lockstep, one
+frame a field, so on the Apple TV it plays slower than real time when a
+4K frame takes longer than 1/60 s (the owner saw it at about half speed);
+Task 6 measures the frame time of real-time play. The task check: the
+three test files pass (40, 20 and 29 cases); the run with no harness
+variables (from `W`'s check app, 120 s) printed `GL: renderer: Apple A15
+GPU`, saved its screenshot and ended `uninstalled; no check app left`;
+TV-003's check was not rerun, as no C, C++ or build file changed since
+Task 3's.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
