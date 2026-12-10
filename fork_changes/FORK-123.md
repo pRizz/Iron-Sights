@@ -40,8 +40,14 @@ storage check), Task 5 (the remote), Task 6 (Menu and the
 background; Menu reaching the Home screen is not yet seen), Task 7 (the
 rows and boxes tvOS cannot honour), Task 8 (every screen with the
 remote and with a controller) and Task 9 (icons, downloads and the
-strict-tier prompts; its download walk in the simulator waits for the
-owner's permission). Task 10's first two steps are done, and the laptop
+strict-tier prompts; its download walk in the simulator ran with the
+owner's permission on 2026-12-09: the Enhanced pack, 186 files, and the
+150 MB HD pack downloaded with the remote's Select into the caches root,
+switched the text style and Texture Pack, were kept by a relaunch, and
+the HD index (1039 textures) and the stage prefetches read from the pack
+with no late load; a mission drawn with the pack was not seen, since with
+no icon cache the in-process icon stage turns a `GE_STAGE` run into the
+title). Task 10's first two steps are done, and the laptop
 regenerated the gallery (no image changed) and landed `tvos/strict` on
 `main` (2026-12-09); its step 3, the Mac's check on `main`, is next.
 
@@ -1233,7 +1239,8 @@ a layout with the term never matches. macOS's `input_pc.o` is now 9
 instructions longer than before TV-003 (255 at the branch's tip) with no
 new export, and the Windows exe loses Task 5's three SDL imports. Task 6's
 and Task 9's steps that were not fully seen are unticked with what is
-open. Left to TV-004: whether the Siri Remote takes player 1 ahead of a
+open (Task 9's download walk then ran the same day and is ticked). Left to
+TV-004: whether the Siri Remote takes player 1 ahead of a
 controller on a device (slots fill in arrival order), with Menu reaching
 the Home screen, the remote's Select on an alert, the touch surface's
 precision, the icon stage, and a purge while the app is suspended.

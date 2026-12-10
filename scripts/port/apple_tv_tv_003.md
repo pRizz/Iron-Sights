@@ -634,14 +634,33 @@ with the remote in the app in the simulator; "pad" is the play harness's
   build with `inProcess` true): its time and whether the cache is written
   before its 60 s limit; record it. The simulator draws in software, so a
   give-up there is recorded for TV-004, not fixed.
-- [ ] **Step 2:** The main files; then the branch files in `W`. In the
+- [x] **Step 2:** The main files; then the branch files in `W`. In the
   simulator: the Enhanced pack downloads after consent and the text style
   changes; HD textures download (`Data/TexturePacks` in the caches root);
   About shows no links; the credits' prompt names Play/Pause with the
-  remote. *Open (final review):* all of this was done but the download
-  walk in the app, which waits for the owner's permission to download.
+  remote. *Walked (2026-12-09, with the owner's permission):* see the
+  As done note below.
 - [x] **Step 3:** The task check in `W`; FORK-123 on `main`; commit each
   side; push both.
+
+*The download walk (2026-12-09, owner's permission; `tvos/strict` at
+dbc71fa5, installed with the ROM in the simulator, player 1 pinned to the
+remote in the caches root's `midas.ini`):* on Enhanced Fonts the remote's
+Select on DOWNLOAD fetched the 186 files from GitHub (the sheet counted
+up, then said Installed); `Data/FontPacks/gepd` in the caches root held
+187 files, 776 KB. USE ENHANCED FONTS redrew the text in the new style
+and saved `font_style=1`, which a relaunch kept. On HD Textures one
+Select fetched the 150 MB pack: `Data/TexturePacks` held the zip and
+`ge007-hd-egyptian`, 159 MB, the sheet said Installed and
+`texture_pack=1` was saved. At the next launch the game indexed 1039 HD
+textures and prefetched Dam's 115 (60 MB) and the title's 299 (8 MB)
+from the pack, with no `late load` line. A mission drawn with the pack
+was not seen: with no icon cache the in-process icon stage plays Dam
+before the title and then goes to the title, so a `GE_STAGE` run on tvOS
+reaches the intro, not the stage (the browser build has the same rule),
+and a menu walk into a mission costs many minutes at the simulator's
+speed. The app was uninstalled, no ROM was left, and the simulator was
+shut down.
 
 *As done (2026-12-09):* the icon stage in the simulator made 5 of 38
 icons in 22 s, then gave up on a repeat capture that differed (icon 7;
@@ -649,8 +668,9 @@ icon 1 on a second run), so it is left to TV-004. The interface takes a
 `cancelled(ctx)` callback instead of `const volatile int *cancel`, since
 the fonts' cancel is a `std::atomic<bool>`. The transport's eight cases
 pass on macOS and in the tvOS simulator; the walk in the app (the
-Enhanced pack after consent, HD textures) waits for the owner's
-permission to download. About shows only Close, its help promises no
+Enhanced pack after consent, HD textures) waited for the owner's
+permission to download and was walked later that day (the note above).
+About shows only Close, its help promises no
 links and it names tvOS (it said macOS); the credits read "Press
 Play/Pause to Skip" and Play/Pause skipped them.
 
