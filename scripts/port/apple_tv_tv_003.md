@@ -548,18 +548,62 @@ console names the ROM inside the app and its root inside the app's
 - Main: this file (the screen table, as done), `fork_changes/FORK-123.md`,
   and a fix in the owning file for each screen that fails
 
-- [ ] **Step 1:** The table, in this file: every front-end screen, the
+- [x] **Step 1:** The table, in this file: every front-end screen, the
   briefing, the watch's tabs and sub-pages, the bind and device captures,
   the on-screen keyboard, the multiplayer setup and waiting screens, the
   credits, the boxes, and play itself. For each: how the remote reaches it
   and leaves it, and how a controller does.
-- [ ] **Step 2:** The walk with the remote, in the app in the simulator
+- [x] **Step 2:** The walk with the remote, in the app in the simulator
   through the simulator's remote, screen by screen, each reached and left;
   the walk with a controller, through the play harness's pad routes in the
   headless simulator tree (TV-001's) and `test_remote_layout.sh`'s
   DualSense case. A screen that fails gets its fix, its test where one can
   be written, and its row's result.
-- [ ] **Step 3:** The task check; FORK-123; commit; push.
+- [x] **Step 3:** The task check; FORK-123; commit; push.
+  *As done (2026-12-09):* three screens failed with the remote and were
+  fixed: the on-screen keyboard's TYPE WITH KEYBOARD row raised tvOS's own
+  keyboard, which nothing could type into or leave (the row is gone on
+  tvOS); a Yes / No box could not be answered, since the remote has no
+  D-pad and a swipe jumps the crosshair past an answer (a fresh push left
+  or right now steps, `portRemoteDlgStep`, tested by
+  `test_remote_layout.sh`'s `tvos_box_steps_on_a_fresh_push`); and the bind
+  rows' help named Delete and a keyboard (`portRemoteHelpFor`,
+  `portRemoteUnbindHint`). The controller's walk is the play harness's 29
+  `input` cases in the headless simulator tree, all OK. The device-assign
+  capture, the multiplayer seating, the cheat menu and the end credits were
+  checked by reading: at the simulator's 0.4 s to 5.3 s a frame, a 10 s
+  capture is a few frames.
+
+#### The screen table
+
+The remote's four controls: the touch surface (the simulator's arrow
+keys) moves the cursor or the stick, Select (Return) is A in a menu and Z
+in play, Menu (Escape) is B, Play/Pause is Start. A controller uses its
+stick or D-pad, A, B and Start. "Walked" is the result of Step 2's walk
+with the remote in the app in the simulator; "pad" is the play harness's
+`input` set (pad 0) in the headless simulator tree.
+
+| Screen | The remote reaches / leaves it | A controller reaches / leaves it | Result |
+|---|---|---|---|
+| Title and logo screens | Select or Play/Pause skips each; Menu goes Home (Task 6) | A or Start skips (pad `front-end`) | Walked; Home not seen (TV-004) |
+| Files screen | After the logos; Select opens a folder, Copy, Erase or Options; Menu goes Home when idle | Stick and A; B backs out (`front-end`) | Walked; pad OK |
+| Mode select | Select on a folder; Select picks, Menu back to Files | `front-end` | Walked; pad OK |
+| Mission, difficulty and 007 | Select picks; Menu back a step | `front-end`, `briefing` | Walked; pad OK |
+| Briefing | Select on a difficulty; Select starts, Menu back | `briefing` | Walked; pad OK |
+| Play | The touch surface is the stick, Select fires (Z) | `walk-fire-*`, `strafe-temple-2p`, `respawn-*` (16 stages) | Walked; pad OK |
+| The watch (the pause), its tabs and pages | Play/Pause opens and closes it; the surface moves, Select picks, Menu backs out | `watch-control`, `-options`, `-status`, `-inventory`, `-briefing`, `pause-train`, `-dam`, `-facility` | Walked; pad OK |
+| Abort and mission report | The watch's Abort, its box; Select through the report | `abort` | Walked; pad OK |
+| Options folder sheets | Select on Options; the crosshair picks a row, Select steps it, Menu back to Files | Stick or D-pad, A, B (`front-end`) | Walked; crosshair imprecise (ruling) |
+| Bind capture | Select on a bind row; a press adds, a hold unbinds, Menu cancels | Any press adds and ends it, a hold unbinds | Walked; fixed (help names no key) |
+| Device-assign capture | Select on a player row; the remote's press assigns it; ends after 10 s | A press assigns that pad; ends after 10 s | By reading (`input_pc.c`) |
+| On-screen keyboard | Select on a name; the surface moves, Select types, Menu closes | Stick or D-pad, A, B | Walked; fixed (no TYPE WITH KEYBOARD row) |
+| Yes / No boxes | Opened by their row; the crosshair or a push left or right picks, Select confirms, Menu cancels | D-pad or C left and right, A, B | Walked; fixed (a push steps) |
+| Error box (system alert) | Shown by the game; Select answers (Task 7) | A answers | Return in the simulator; Select left to TV-004 |
+| Multiplayer setup | Select on Multiplayer; Select steps a row's value, Menu back to mode select | Stick or D-pad, A, B; the pad set starts its arenas past it (`GE_MP`) | Walked |
+| Multiplayer seating (Player Options) | Select on Player Options; the remote's press skips a seat, a controller's takes it, 10 s moves on; Menu leaves the panels | A press takes the seat; player 1's pad skips it | By reading (`input_pc.c`, `front.c`) |
+| Folder credits | The Options folder's CREDITS tab; Menu leaves the folder | Stick, A, B | Walked |
+| Cheat menu | A folder sheet, as Options | As Options | By reading (the sheet code) |
+| End credits | After the last mission; Play/Pause (Start) skips | Start skips | By reading; prompt wording is Task 9 |
 
 ### Task 9: Icons, downloads and the strict-tier prompts
 

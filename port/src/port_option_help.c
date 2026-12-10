@@ -10,6 +10,9 @@
 #include <string.h>
 #include <str.h>
 #include <ultra64.h>
+#ifdef GE_TVOS
+#include "port_remote.h"
+#endif
 
 struct PortOptHelp { const char *key; const char *text; };
 
@@ -300,6 +303,12 @@ const char *portOptHelp(const char *key)
     {
         norm[3] = '1';
     }
+#ifdef GE_TVOS
+    if (portRemoteHelpFor(norm) != NULL)
+    {
+        return portRemoteHelpFor(norm);   /* TV-003: no player has a keyboard */
+    }
+#endif
     for (i = 0; i < sizeof(sHelp) / sizeof(sHelp[0]); i++)
     {
         if (strcmp(sHelp[i].key, norm) == 0)

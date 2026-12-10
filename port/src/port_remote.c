@@ -1,5 +1,8 @@
 /* The Siri Remote as a controller (TV-003 Task 5): see port/include/port_remote.h. */
 #include <stddef.h>
+#ifdef GE_TVOS
+#include <string.h>
+#endif
 
 #include "port_remote.h"
 
@@ -48,7 +51,11 @@ const char *portRemoteAcceptPrompt(int is_remote)
 
 const char *portRemoteUnbindHint(int is_remote)
 {
+#ifdef GE_TVOS   /* TV-003 Task 8: no player there has a Delete key */
+    return is_remote ? "Hold Unbinds, Menu Cancels\n" : "Hold to Unbind\n";
+#else
     return is_remote ? "Hold Unbinds, Menu Cancels\n" : "Del or Hold to Unbind\n";
+#endif
 }
 
 int portRemoteKeyControl(int scancode)
@@ -126,3 +133,32 @@ void portRemoteKeysSettle(PortRemoteKeys *keys, unsigned elapsed_ms)
         keys->ms_left[control] = (unsigned short) (keys->ms_left[control] > elapsed_ms ? keys->ms_left[control] - elapsed_ms : 0);
     }
 }
+
+/* tvOS's alone (TV-003 Task 8), so the other builds' objects stay as they were */
+#ifdef GE_TVOS
+const char *portRemoteHelpFor(const char *key)
+{
+    if (key != NULL && strcmp(key, "@bind") == 0)
+    {
+        return "Press, then a button to add. Hold a button to unbind.";
+    }
+    return NULL;
+}
+
+int portRemoteDlgStep(int pick, int n, int dir, int last)
+{
+    if (dir == last)
+    {
+        return pick;
+    }
+    if (dir == 2 && pick > 0)
+    {
+        return pick - 1;
+    }
+    if (dir == 1 && pick < n - 1)
+    {
+        return pick + 1;
+    }
+    return pick;
+}
+#endif

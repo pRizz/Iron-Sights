@@ -232,11 +232,43 @@ static void arrows_push_the_touch_surface(void)
 
 static void remote_prompts_name_its_controls(void)
 {
-    // Act / Assert: the remote has no A and no Delete key
+    // Act / Assert: the remote has no A, and no tvOS player has a Delete key
     CHECK(strcmp(portRemoteAcceptPrompt(1), "Press Select\n") == 0);
     CHECK(strcmp(portRemoteAcceptPrompt(0), "Press A\n") == 0);
     CHECK(strcmp(portRemoteUnbindHint(1), "Hold Unbinds, Menu Cancels\n") == 0);
-    CHECK(strcmp(portRemoteUnbindHint(0), "Del or Hold to Unbind\n") == 0);
+    CHECK(strcmp(portRemoteUnbindHint(0), "Hold to Unbind\n") == 0);
+}
+
+static void tvos_bind_help_names_no_key(void)
+{
+    // Act
+    const char *bind = portRemoteHelpFor("@bind");
+
+    // Assert: on tvOS no player has a keyboard, so the bind rows' help
+    // speaks of buttons and holding, and other rows keep their own line
+    CHECK(bind != NULL);
+    CHECK(strcmp(bind, "Press, then a button to add. Hold a button to unbind.") == 0);
+    CHECK(portRemoteHelpFor("@bind_mode") == NULL);
+    CHECK(portRemoteHelpFor(NULL) == NULL);
+}
+
+static void tvos_box_steps_on_a_fresh_push(void)
+{
+    // Arrange: a two-answer box, Yes = 0 and No = 1; stick dirs 1 right,
+    // 2 left, 3 down, 4 up, 0 rest
+
+    // Act / Assert: a fresh push left or right steps once, within the answers
+    CHECK(portRemoteDlgStep(1, 2, 2, 0) == 0);
+    CHECK(portRemoteDlgStep(0, 2, 1, 0) == 1);
+    CHECK(portRemoteDlgStep(0, 2, 2, 0) == 0);
+    CHECK(portRemoteDlgStep(1, 2, 1, 0) == 1);
+
+    // Assert: a push still held does not step again, nor do up and down
+    CHECK(portRemoteDlgStep(0, 2, 2, 2) == 0);
+    CHECK(portRemoteDlgStep(1, 2, 2, 2) == 1);
+    CHECK(portRemoteDlgStep(1, 2, 3, 0) == 1);
+    CHECK(portRemoteDlgStep(1, 2, 4, 0) == 1);
+    CHECK(portRemoteDlgStep(1, 2, 0, 2) == 1);
 }
 
 int main(int argc, char **argv)
@@ -257,6 +289,8 @@ int main(int argc, char **argv)
     a_held_key_stays_down_until_released();
     arrows_push_the_touch_surface();
     remote_prompts_name_its_controls();
+    tvos_bind_help_names_no_key();
+    tvos_box_steps_on_a_fresh_push();
     puts("test_remote_layout: PASS");
     return 0;
 }

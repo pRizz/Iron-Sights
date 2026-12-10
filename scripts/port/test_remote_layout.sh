@@ -14,7 +14,7 @@ compiler=${CC:-cc}
 widths=$(harness_widths)
 for width in $widths; do
     # shellcheck disable=SC2046  # harness_flags prints separate flags
-    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -DGE_TVOS -Iport/include \
         scripts/port/test_remote_layout.c port/src/port_remote.c -o "$work/remote$width"
     "$work/remote$width" tools/gamecontrollerdefault.txt
     echo "test_remote_layout: PASS ($width-bit)"

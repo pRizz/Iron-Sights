@@ -37,8 +37,9 @@ is next: its detailed plan,
 with its four decisions as recommended. Its Task 1 (the root on tvOS) is
 done, Task 2 (the ROM in the app), Task 3 (the store), Task 4 (the
 storage check), Task 5 (the remote), Task 6 (Menu and the
-background; Menu reaching the Home screen is not yet seen) and Task 7 (the
-rows and boxes tvOS cannot honour); Task 8 is next.
+background; Menu reaching the Home screen is not yet seen), Task 7 (the
+rows and boxes tvOS cannot honour) and Task 8 (every screen with the
+remote and with a controller); Task 9 is next.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1095,6 +1096,48 @@ alert is left to TV-004, as Task 6's Menu is. The watch's device picker
 and its Audio, System and What's New pages were checked by the build
 only.
 
+TV-003 Task 8 (2026-12-09): every screen with the remote and with a
+controller. The plan's table (in
+[apple_tv_tv_003.md](../scripts/port/apple_tv_tv_003.md), Task 8) lists
+each screen, how the remote and a controller reach and leave it, and its
+result. The remote's walk ran in the app in the simulator through the
+simulator tool's remote, with a scratch data root whose `midas.ini` pins
+player 1 to the remote: the logos, the Files screen, the mode, mission
+and difficulty screens, the briefing, play, the watch's tabs, the abort
+and the report, the Options sheets, a bind capture, the on-screen
+keyboard, a Yes / No box, the folder's credits and the multiplayer setup.
+Three failed and were fixed. The on-screen keyboard's TYPE WITH KEYBOARD
+row raised tvOS's own keyboard, which the remote's presses never reach,
+so nothing could be typed and neither Select nor Menu left it;
+`front.c` leaves the row out on tvOS (`PORT_OSK_ROWS` 5). A Yes / No box
+picks by pointing or by the D-pad or C buttons, and the remote has no
+D-pad while one swipe moves the crosshair past an answer's small box; on
+tvOS a fresh push of the stick left or right steps the answer once
+(`portRemoteDlgStep` in `port_remote.c`, called from `portDlgTick`). The
+bind rows' help and the capture's hint named Delete and a keyboard; on
+tvOS they name no key (`portRemoteHelpFor`, `portRemoteUnbindHint`;
+`port_option_help.c` asks `portRemoteHelpFor` first under `GE_TVOS`). A
+controller's bind capture has no cancel, but any press adds a bind and
+ends it. The controller's walk is the play harness's 29 `input` cases
+(the watch's tabs, the pause, the front end, the briefing, the abort,
+weapons, walking and firing, strafing and respawns) in the headless
+simulator tree, all OK. The device-assign capture, the multiplayer
+seating, the cheat menu and the end credits were checked by reading: the
+simulator's software GL draws a menu frame in 0.4 s to 5.3 s, so a 10 s
+capture is a few frames there. On a sheet one short press of the
+simulator's arrow keys moves the crosshair about 2.6 rows; the device's
+touch surface is left to TV-004. The check:
+`test_remote_layout.sh`'s `tvos_box_steps_on_a_fresh_push` and
+`tvos_bind_help_names_no_key`, seen failing first; in the simulator, a
+Left on "Reset All Binds?" moved the pick from No to Yes and Select reset
+the binds. `port_remote.c`'s Task 8 code is under `GE_TVOS` (the
+harness builds it so), as Task 2's scan is, so the other builds' objects
+stay as they were: the four tvOS trees and both macOS ones link with `0
+strong`, both boots `OK: ran 600 frames`, the tests pass, the aarch64
+gate 0 failed, narrowing and unprototyped OK, casts and overlays OK; the
+shared files' macOS objects are unchanged (`DISASSEMBLY: NO DIFFERENCE`)
+and `compare_win32.py` reports `identical in loaded code and data`.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1123,7 +1166,8 @@ only.
 `port/include/port_tvos_remote.h` (new), `tools/gamecontrollerdefault.txt`,
 `src/game/front.c`, `port/src/port_watchpages.c`,
 `scripts/port/test_remote_layout.sh` (new),
-`scripts/port/test_remote_layout.c` (new), `port/src/port_tvos_life.c`
+`scripts/port/test_remote_layout.c` (new), `port/src/port_option_help.c`,
+`port/src/port_tvos_life.c`
 (new), `port/include/port_tvos_life.h` (new), `port/include/port_tvos.h`
 (new), `port/src/pcsched.c`, `port/src/audio_pc.c`,
 `scripts/port/test_tvos_life.sh` (new), `scripts/port/test_tvos_life.c`

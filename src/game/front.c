@@ -3168,6 +3168,11 @@ static struct rectbbox port_dlg_bound[PORT_DLG_MAX_ANSWERS];
 static f32 port_dlg_cursor_h;      /* hover picks only on MOTION */
 static f32 port_dlg_cursor_v;
 
+#ifdef GE_TVOS
+static s32 portNavStickDir(s32 player);
+static s32 port_dlg_stick_dir;   /* the stick's push last tick, so one push steps once */
+#endif
+
 /**
  * Any number of answers up to three, left to right (e.g. the "manage config"
  * popup: save / delete / cancel). `def` is the index the
@@ -3188,6 +3193,9 @@ static void portDlgOpenN(const char *title, const char *const *answers, s32 n, s
     port_dlg_open = TRUE;
     port_dlg_cursor_h = cursor_h_pos;
     port_dlg_cursor_v = cursor_v_pos;
+#ifdef GE_TVOS
+    port_dlg_stick_dir = portNavStickDir(PLAYER_1);   /* a push already held does not step */
+#endif
 }
 
 /** The yes / no form: YES sits left as the exit prompt always had it. `def`
@@ -3235,6 +3243,16 @@ static s32 portDlgTick(void)
     {
         pick = (pick < port_dlg_n - 1) ? pick + 1 : port_dlg_n - 1;
     }
+#ifdef GE_TVOS
+    {   /* TV-003: the remote has no D-pad and its swipes jump the crosshair
+         * past an answer's small box, so a push left or right steps too */
+        extern int portRemoteDlgStep(int pick, int n, int dir, int last);
+        const s32 dir = portNavStickDir(PLAYER_1);
+
+        pick = portRemoteDlgStep(pick, port_dlg_n, dir, port_dlg_stick_dir);
+        port_dlg_stick_dir = dir;
+    }
+#endif
     for (i = 0; moved && i < port_dlg_n; i++)
     {
         if ((port_dlg_bound[i].left <= cursor_h_pos) && (cursor_h_pos <= port_dlg_bound[i].right)
@@ -7102,7 +7120,14 @@ static s32 portSheetValueX(void)
  */
 #define PORT_OSK_COLS     10
 #define PORT_OSK_CHARROWS 4
+#ifdef GE_TVOS
+/* TV-003: no "type with keyboard" row. On tvOS it raised the system keyboard,
+ * which the remote's presses never reach (the game takes them), so nothing
+ * could be typed or the keyboard left. */
+#define PORT_OSK_ROWS     5
+#else
 #define PORT_OSK_ROWS     6      /* 4 character rows + the wide row + "type with keyboard" */
+#endif
 #define PORT_OSK_ROW_WIDE 4
 #define PORT_OSK_ROW_TYPE 5
 /* Names are capped at 21 characters (+ terminator), deliberately more than the

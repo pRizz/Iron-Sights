@@ -39,9 +39,20 @@ int portRemoteCaptureCancels(int is_remote, int button);
  * remote when IS_REMOTE (it has no A). */
 const char *portRemoteAcceptPrompt(int is_remote);
 
-/* How to unbind in a capture: the remote has no Delete key, and its Menu
- * ends the capture (portRemoteCaptureCancels). */
+/* How to unbind in a capture, on tvOS: no player there has a Delete key
+ * (the keyboard is never a player), and the remote's Menu ends the capture
+ * (portRemoteCaptureCancels). */
 const char *portRemoteUnbindHint(int is_remote);
+
+/* tvOS's own help line for a folder row's help KEY (port_option_help.c),
+ * or NULL to keep the shared one: the bind rows' line names no key. */
+const char *portRemoteHelpFor(const char *key);
+
+/* A Yes / No box's answer after a stick push on tvOS: PICK of N answers, the
+ * stick's direction now and last tick (0 rest, 1 right, 2 left, 3 down, 4 up).
+ * A fresh push left or right steps once, as the keyboard does, since the
+ * remote's swipes jump the crosshair past an answer's small box. */
+int portRemoteDlgStep(int pick, int n, int dir, int last);
 
 /* THE REMOTE AS KEYS. Where SDL opens no remote controller (the tvOS
  * simulator), its presses arrive as these SDL scancodes (SDL_uikitview.m):
