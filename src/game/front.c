@@ -1335,6 +1335,20 @@ void frontUpdateControlStickPosition(void) {
         }
     }
 #endif
+#ifdef GE_TVOS
+    {   /* TV-004 Task 7: the Siri Remote's ring, the C buttons in play, moves
+         * the pointer here (port_remote.h) */
+        extern s32 portInputRemoteRingP1(s32 *dx, s32 *dy); /* input_pc.c */
+        s32 rx;
+        s32 ry;
+
+        if (portInputRemoteRingP1(&rx, &ry))
+        {
+            stickx = (s8) rx;
+            sticky = (s8) ry;
+        }
+    }
+#endif
 
 
     if (stickx < -5) {

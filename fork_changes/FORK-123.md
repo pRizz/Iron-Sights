@@ -1503,6 +1503,53 @@ rerun. `device-smoke`: 20 of 20 `PASS` in 1,703 s. The task check: the
 four tvOS tool test files pass (40, 21, 8 and 7 cases); no C, C++ or
 build file changed.
 
+TV-004 Task 7 (2026-12-10), the owner's session at the television, in
+progress. Step 1: the owner played Dam to its end with the DualSense
+before the session; the watch and its prompts were still to be
+confirmed. Found at the start: a copy installed before decision 4 keeps
+`low_res=0`, which its `midas.ini` saved at its first run, so it draws
+levels at 4K until Video's Reset This Page (recorded; no migration made
+yet). With the DualSense waking after the remote, the remote kept
+player 1 (step 5). Step 2, the remote, found three faults, each fixed and
+tried by the owner on the television:
+
+- A light touch on the touch surface selected in menus and fired in a
+  mission: SDL turns each touch into a left mouse click
+  (`SDL_touch.c`'s touch-to-mouse), which the menus and the fire bind
+  read, and the intro's guess then named player 1 keyboard and mouse.
+  `portInputInit` sets `SDL_HINT_TOUCH_MOUSE_EVENTS` to `0` on tvOS
+  (`port/src/input_pc.c`), so only a click selects or fires.
+- The clickpad's ring did nothing. A logged run showed the second-
+  generation remote's SDL map (`a:b1,b:b2,x:b3,dpup:b7,dpdown:b4,
+  dpleft:b5,dpright:b6,leftx:a4,lefty:a5~`): a ring press is its d-pad
+  and also raw button 0, which the map leaves out, and only the centre
+  click is `a`. The owner asked for the ring as the N64's C buttons:
+  the Apple Remote layout binds `c_up=dpup`, `c_down=dpdown`,
+  `c_left=dpleft` and `c_right=dpright` (`tools/gamecontrollerdefault.txt`),
+  so in play it looks up and down and sidesteps and on the watch it
+  turns pages and moves through rows, as the watch reads C. The menu
+  pointer reads only the stick, so `frontUpdateControlStickPosition`
+  (`src/game/front.c`, under `GE_TVOS`) takes the ring's push from
+  `portInputRemoteRingP1` (`input_pc.c`), worked out by
+  `portRemoteRingPointer` (`port/src/port_remote.c`, 60 of the 70 a
+  stick may give). `portRemoteButtonName` names the ring Clickpad Up,
+  Down, Left and Right.
+- The new layout never reached the television: the root's copy of
+  `gamecontrollerdefault.txt` was made at the first run and kept, by
+  MAC-003's rule that a player may edit the controller files (FORK-093).
+  No player reaches the root on an Apple TV, so on tvOS both controller
+  files are refreshed when an update's bytes differ, as the ini help and
+  the shader list are (`port/src/port_macos_data.c`); a saved layout
+  lives in its own file. The next launch logged `ge: root: 1 default
+  file(s) copied` and the copy taken from the device had the new line.
+
+The checks: `test_remote_layout.sh` (the ring's binds and pointer push
+tested red, then green) and `test_macos_host.sh`, which now also builds
+`test_macos_defaults.c` with `GE_TVOS` (an update's layouts replace the
+root's, red, then green); the device tree built. The changed C is under
+`GE_TVOS` or in files only Apple builds compile, so the 64-bit gate was
+not rerun.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1533,6 +1580,7 @@ build file changed.
 `scripts/port/tvos_device_bench.py` (new),
 `tools/midas_ini_help.txt`,
 `scripts/port/test_tvos_device_bench.py` (new),
+`scripts/port/test_macos_defaults.c`,
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, `port/src/port_remote.c` (new),

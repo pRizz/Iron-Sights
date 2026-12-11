@@ -404,6 +404,10 @@ static int inputPadStyle(SDL_GameController *gc);
 SDL_COMPILE_TIME_ASSERT(remote_a, PORT_REMOTE_BUTTON_A == SDL_CONTROLLER_BUTTON_A);
 SDL_COMPILE_TIME_ASSERT(remote_b, PORT_REMOTE_BUTTON_B == SDL_CONTROLLER_BUTTON_B);
 SDL_COMPILE_TIME_ASSERT(remote_x, PORT_REMOTE_BUTTON_X == SDL_CONTROLLER_BUTTON_X);
+SDL_COMPILE_TIME_ASSERT(remote_dpup, PORT_REMOTE_BUTTON_DPAD_UP == SDL_CONTROLLER_BUTTON_DPAD_UP);
+SDL_COMPILE_TIME_ASSERT(remote_dpdown, PORT_REMOTE_BUTTON_DPAD_DOWN == SDL_CONTROLLER_BUTTON_DPAD_DOWN);
+SDL_COMPILE_TIME_ASSERT(remote_dpleft, PORT_REMOTE_BUTTON_DPAD_LEFT == SDL_CONTROLLER_BUTTON_DPAD_LEFT);
+SDL_COMPILE_TIME_ASSERT(remote_dpright, PORT_REMOTE_BUTTON_DPAD_RIGHT == SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
 SDL_COMPILE_TIME_ASSERT(remote_leftx, PORT_REMOTE_AXIS_LEFTX == SDL_CONTROLLER_AXIS_LEFTX);
 SDL_COMPILE_TIME_ASSERT(remote_lefty, PORT_REMOTE_AXIS_LEFTY == SDL_CONTROLLER_AXIS_LEFTY);
 SDL_COMPILE_TIME_ASSERT(remote_return, PORT_REMOTE_SC_RETURN == SDL_SCANCODE_RETURN);
@@ -2408,6 +2412,11 @@ void portInputInit(void)
 #ifdef SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE
     SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
 #endif
+#ifdef GE_TVOS
+    /* TV-004 Task 7: the remote's touch surface is its stick; SDL would also
+     * make each touch a left click, so a light touch selected and fired */
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#endif
 
     if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER))
     {
@@ -4053,6 +4062,29 @@ const char *portInputDeviceLabel(s32 dev)
 }
 
 #ifdef GE_TVOS
+/** TV-004 Task 7: the menu pointer's push from player 1's remote's ring,
+ * which is the C buttons in play (front.c, port_remote.h). */
+s32 portInputRemoteRingP1(s32 *dx, s32 *dy)
+{
+    SDL_GameController *c = s_Pads[0];
+    int x;
+    int y;
+
+    *dx = 0;
+    *dy = 0;
+    if (c == NULL || !inputIsRemote(c)
+        || !portRemoteRingPointer(SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_DPAD_UP),
+                                  SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_DPAD_DOWN),
+                                  SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_DPAD_LEFT),
+                                  SDL_GameControllerGetButton(c, SDL_CONTROLLER_BUTTON_DPAD_RIGHT), &x, &y))
+    {
+        return 0;
+    }
+    *dx = x;
+    *dy = y;
+    return 1;
+}
+
 /** TV-003: 1 when menu device `dev` is the Apple TV's Siri Remote. */
 s32 portInputDeviceIsRemote(s32 dev)
 {

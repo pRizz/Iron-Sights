@@ -56,6 +56,13 @@ for width in $widths; do
         -framework CoreFoundation -o "$work/defaults$width"
     mkdir "$work/defaults $width"
     "$work/defaults$width" "$work/defaults $width"
+    # TV-004 Task 7: the same copy as an Apple TV makes it
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include -DGE_TVOS \
+        scripts/port/test_macos_defaults.c port/src/port_macos_data.c \
+        -framework CoreFoundation -o "$work/defaults-tvos$width"
+    mkdir "$work/defaults tvos $width"
+    "$work/defaults-tvos$width" "$work/defaults tvos $width"
     # shellcheck disable=SC2046  # harness_flags prints separate flags
     "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
         scripts/port/test_macos_host_process.c port/src/port_macos_data.c \
