@@ -79,6 +79,9 @@ extern void *memmove(void *, const void *, size_t);
 #else
 #define PORT_AUDIO_FIELD_HZ 60
 #endif
+#ifdef GE_RUMBLE_LAB
+#include "port_rumble_lab.h"
+#endif
 
 extern void ge_dbg_vec(const char *tag, const f32 *v, s32 n);
 extern void portConLogf(const char *fmt, ...); /* port_console.c */
@@ -1346,6 +1349,10 @@ void portAudioPump(void)
         }
 
         portAudioCaptureFrame(frameBuf, samples); /* GE_AUDIO_CAPTURE harness */
+#ifdef GE_RUMBLE_LAB
+        portRumbleLabAudioFrame(frameBuf, samples, PORT_AUDIO_RATE, /* FORK-129 */
+                                s_AudioDev != 0 ? SDL_GetQueuedAudioSize(s_AudioDev) : 0);
+#endif
 
         { /* [display] mute_unfocused: silence at the output, so the game's
            * own volumes and the saved ones are never touched */

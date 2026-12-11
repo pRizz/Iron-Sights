@@ -188,6 +188,22 @@ static void test_pulses_relative_to_click(void)
     EXPECT(strip.pulses[1].row == 1 && strip.pulses[1].startMs == 537);
 }
 
+static void test_pickup_keeps_first(void)
+{
+    // Arrange: the thud and the tick each take the same click.
+    PortRumbleLabStrip strip;
+    portRumbleLabReset();
+    portRumbleLabClick(CLICK_US);
+
+    // Act
+    portRumbleLabPickup(CLICK_US + 17000u);
+    portRumbleLabPickup(CLICK_US + 33000u);
+
+    // Assert
+    portRumbleLabStrip(&strip, 0);
+    EXPECT(strip.pickupMs == 17);
+}
+
 static void test_new_click_restarts_strip(void)
 {
     // Arrange
@@ -226,6 +242,7 @@ int main(void)
     test_gap_restarts_stream();
     test_queue_shift();
     test_pulses_relative_to_click();
+    test_pickup_keeps_first();
     test_new_click_restarts_strip();
     test_no_strip_before_click();
     if (sFailures != 0)

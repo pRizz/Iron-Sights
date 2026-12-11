@@ -9,6 +9,11 @@
 #include "game/frametiming.h"
 #include "port_trigger_feel.h"
 #include "port_trigger_gun.h"
+#ifdef GE_RUMBLE_LAB
+#include <music.h>
+#include <snd.h>
+#include "port_rumble_lab.h"
+#endif
 
 /* gunfire.c: a melee weapon, or a gun with a round in its magazine. */
 extern s32 gunCanUseWeapon(enum GUNHAND hand);
@@ -37,6 +42,9 @@ static s32 trigShotsPerSecond(s32 item)
 void portTrigGunClick(void)
 {
     portTrigNoteClick(get_cur_playernum());
+#ifdef GE_RUMBLE_LAB
+    portRumbleLabNoteClick(); /* FORK-129 */
+#endif
 }
 
 void portTrigGunTick(int32_t dualHold)
@@ -47,6 +55,15 @@ void portTrigGunTick(int32_t dualHold)
     s32 hand = g_CurrentPlayer->current_trigger_hand & 1;
     PortTrigGun gun;
 
+#ifdef GE_RUMBLE_LAB
+    /* FORK-129: the panel's Replay is the reload's click, as gunfire.c
+     * plays it, without a reload. */
+    if (portRumbleLabTakeReplay())
+    {
+        portTrigGunClick();
+        sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, GUN_RIFLECOCK_SFX, NULL);
+    }
+#endif
     /* Not dual wielding: the game fires the hand that holds the gun. */
     if (!dual && getCurrentPlayerWeaponId((enum GUNHAND) hand) == ITEM_UNARMED)
     {

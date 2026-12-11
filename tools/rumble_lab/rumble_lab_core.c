@@ -167,7 +167,7 @@ void portRumbleLabClick(uint64_t us)
 
 void portRumbleLabPickup(uint64_t us)
 {
-    if (sHaveClick) sPickupUs = (int64_t) us;
+    if (sHaveClick && sPickupUs < 0) sPickupUs = (int64_t) us;
 }
 
 void portRumbleLabPulse(int row, int pulse, uint64_t startUs, int32_t lenMs)

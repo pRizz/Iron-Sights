@@ -66,10 +66,25 @@ typedef struct
 void portRumbleLabAudio(const int16_t *stereo, uint32_t frames, uint32_t rate,
                         uint64_t mixUs, uint32_t queuedFrames);
 void portRumbleLabClick(uint64_t us);  /* the game started the click's sound */
-void portRumbleLabPickup(uint64_t us); /* the pad code took the click */
+void portRumbleLabPickup(uint64_t us); /* the pad code took the click; the first counts */
 void portRumbleLabPulse(int row, int pulse, uint64_t startUs, int32_t lenMs);
 /* 1 and the strip for the latest click, its sound moved later by the
  * queue at the click when `shiftByQueue`; 0 before any click. */
 int portRumbleLabStrip(PortRumbleLabStrip *out, int shiftByQueue);
+
+/* The glue (rumble_lab_glue.c): the game's hooks, each under the lock,
+ * timed by SDL's performance counter. */
+void portRumbleLabAudioFrame(const int16_t *stereo, uint32_t frames, uint32_t rate,
+                             uint32_t queuedBytes);
+void portRumbleLabNoteClick(void);
+void portRumbleLabNotePickup(void);
+/* Pulse `pulse` (1 or 2) of `row` (0 thud, 1 tick) as it starts; a row's
+ * pulse already noted for this click is not noted again. */
+void portRumbleLabNotePulse(int row, int pulse, int32_t lenMs);
+void portRumbleLabRequestReplay(void);
+int portRumbleLabTakeReplay(void);
+int portRumbleLabStripLocked(PortRumbleLabStrip *out, int shiftByQueue);
+int32_t portRumbleLabGetLocked(int field);
+void portRumbleLabSetLocked(int field, int32_t value);
 
 #endif

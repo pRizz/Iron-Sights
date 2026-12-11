@@ -9,6 +9,9 @@
 
 #include "port_console.h"
 #include "port_trigger_sdl.h"
+#ifdef GE_RUMBLE_LAB
+#include "port_rumble_lab.h"
+#endif
 #ifdef GE_TVOS
 #include "port_trigger_feel_apple.h"
 #endif
@@ -210,6 +213,9 @@ static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
         t->thudAt = now;
         t->thudding = 1;
         t->thudsSent = 0;
+#ifdef GE_RUMBLE_LAB
+        portRumbleLabNotePickup(); /* FORK-129 */
+#endif
     }
     if (!t->thudding) return;
     const int32_t pulse = portTrigClickPulseAt(f, now - t->thudAt);
@@ -227,6 +233,9 @@ static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
     {
         SDL_GameControllerRumble(ctrl, (Uint16) f->thudLow, (Uint16) f->thudHigh,
                                  (Uint32) portTrigClickPulseLength(f, pulse));
+#ifdef GE_RUMBLE_LAB
+        portRumbleLabNotePulse(0, pulse, portTrigClickPulseLength(f, pulse)); /* FORK-129 */
+#endif
     }
 }
 
@@ -242,6 +251,9 @@ static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_GameController *ctr
     {
         t->tickAt = now;
         t->ticking = 1;
+#ifdef GE_RUMBLE_LAB
+        portRumbleLabNotePickup(); /* FORK-129 */
+#endif
     }
     if (!t->ticking) return 0;
     const int32_t pulse = portTrigClickPulse(now - t->tickAt);
@@ -274,6 +286,15 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     in.apple = in.hasFireAxis ? trigAppleStatus(slot, t->ctrlAxis)
                               : PORT_TRIG_APPLE_UNKNOWN;
     in.tick = trigReloadFeel(slot, t, ctrl, player, rumbleFree);
+#ifdef GE_RUMBLE_LAB
+    /* FORK-129: the tick as portTrigPadUpdate sends it in place of the pull. */
+    if (in.tick && in.dualsense && in.inPlay && in.hasFireAxis)
+    {
+        const int32_t pulse = portTrigClickPulse(SDL_GetTicks() - t->tickAt);
+        if (pulse > 0)
+            portRumbleLabNotePulse(1, pulse, portTrigClickPulseLength(portReloadFeelFigures(), pulse));
+    }
+#endif
 
     /* Fire moved to the other trigger (a style or binding change): free the
      * old one first, and send the new one its effect whatever it was. */
