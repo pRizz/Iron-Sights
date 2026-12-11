@@ -1543,6 +1543,22 @@ tried by the owner on the television:
   lives in its own file. The next launch logged `ge: root: 1 default
   file(s) copied` and the copy taken from the device had the new line.
 
+With these the owner walked step 2 with the remote alone (the controller
+off): the Files screen, a mission moved with the touch surface, looked
+and sidestepped with the ring and fired with the centre click, the
+watch opened with Play/Pause and worked with the ring, and every screen
+left with Menu; all worked. The owner then found the remote given no
+Auto-Aim: with no pad press during the intro, the intro's guess makes
+keyboard and mouse player 1, and `portMouseBlocksAutoAim`
+(`port/src/video.c`) takes Auto-Aim from a mouse player unless Mouse
+Auto Aim is on. An Apple TV has no mouse player, so on tvOS it never
+blocks Auto-Aim, on every install whatever that setting saved (a new
+default would not have reached a copy that saved `mouse_auto_aim=0`);
+the Mouse Auto Aim row stays and does nothing there, which
+`tools/midas_ini_help.txt` says. The owner confirmed Auto-Aim with the
+remote on the television; the macOS tree's `video.c` was compiled to
+check the other branch.
+
 The checks: `test_remote_layout.sh` (the ring's binds and pointer push
 tested red, then green) and `test_macos_host.sh`, which now also builds
 `test_macos_defaults.c` with `GE_TVOS` (an update's layouts replace the

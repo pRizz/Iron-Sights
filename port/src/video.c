@@ -6149,7 +6149,6 @@ s32 portMouseBlocksAutoAim(s32 player)
     extern s32 portInputP1KbmMuted(void);
     extern s32 portInputOptionGet(const char *key, s32 *out);
     extern s32 get_is_ramrom_flag(void);    /* demo playback */
-    s32 mouse = 1;
 
     /* a demo replays a recorded N64 pad, so it keeps the Auto-Aim it was
      * recorded with, whatever the live player 1 device is */
@@ -6157,8 +6156,19 @@ s32 portMouseBlocksAutoAim(s32 player)
     {
         return 0;
     }
-    portInputOptionGet("mouse", &mouse);
-    return mouse && portInputP1Device() == 0 && !portInputP1KbmMuted();
+#ifdef GE_TVOS
+    /* TV-004 Task 7: an Apple TV has no mouse player, though the intro's
+     * guess names player 1 keyboard and mouse when no pad pressed anything,
+     * which took Auto-Aim from the remote */
+    return 0;
+#else
+    {
+        s32 mouse = 1;
+
+        portInputOptionGet("mouse", &mouse);
+        return mouse && portInputP1Device() == 0 && !portInputP1KbmMuted();
+    }
+#endif
 }
 
 /** midas.ini [display] health_wide: the health / armour arcs at the edges (options.c healthAnchorsToEdges) */
