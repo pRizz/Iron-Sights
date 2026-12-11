@@ -150,6 +150,7 @@ jobs:
           python3 scripts/port/test_tvos_device_bench.py
           python3 scripts/port/test_tvos_guards.py
           python3 scripts/port/test_tvos_menu_rows.py
+          python3 scripts/port/test_rom_leak.py
           bash scripts/port/test_harness_widths.sh
           bash scripts/port/test_macos_harnesses.sh
           bash scripts/port/test_abi_probe.sh

@@ -1765,6 +1765,33 @@ is done; two things are still to see at the television, for the owner's
 next session there: two controllers at once, and a fresh install's icon
 stage silent until the title.
 
+TV-005 Task 1 (2026-12-11): `scripts/port/rom_leak.py` (new) holds what a
+ROM is, moved out of `tvos_build.py`: a file of a cartridge's size (12
+MiB, any name or byte order) or with a region's SHA-1 (`ge007.*.sha1`).
+`rom_leak.py scan PATH...` hashes every file under its paths, opening
+zips, tars (plain, gzip, bzip2, xz), disk images (`hdiutil`, read-only,
+macOS only) and type-2 AppImages (`unsquashfs` at the payload after the
+ELF runtime's section table), recursively to depth 6, by name or by
+magic. A file that looks like an archive it cannot open (a `.7z`, a
+`.deb`, a disk image off macOS, an AppImage without squashfs-tools) fails
+the scan naming it, as do a missing path and a scan of no files; it
+prints `OK: no ROM in N files` or each `ROM:` and `NOT SCANNED:` line
+and exits 1. `tvos_build.refuse_rom` is now that scan of the bundle, so
+an app with an unopenable package is refused too. Every file is hashed,
+not only ROM-sized ones (as `refuse_rom` did): a ROM is always
+ROM-sized, but hashing all keeps the hash test meaningful, at about 0.5 s
+for the tvOS app and the macOS disk image together. `test_rom_leak.py`
+(new, 14 cases, in CI's host tests) passes on the Mac with the AppImage
+case skipped, and in the `midas-linux-release` image (which has
+squashfs-tools) with the disk image case skipped; `test_tvos_build.py`
+(40) passes unchanged. Scans of `build/tvos/app`, `app-device`,
+`app-check` (28 files) and `build/mac/dist` with its disk image (50 with
+the app) print `OK`; a zip holding a copy of the US ROM under another
+name failed, naming `pkg.zip!pkg/Data/game.bin` (the copy deleted after).
+`hdiutil` warns on macOS 27 that `attach -mountpoint` is deprecated in
+favour of `diskutil image attach`; it still works, and is kept as the
+form CI's older macOS 26 runner is sure to have.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1791,6 +1818,7 @@ stage silent until the title.
 `Profile/Info.plist`), `scripts/port/tvos_sign.py` (new),
 `scripts/port/test_tvos_sign.py` (new), `scripts/port/test_tvos_menu_rows.py` (new),
 `scripts/port/apple_tv_tv_005.md` (new),
+`scripts/port/rom_leak.py` (new), `scripts/port/test_rom_leak.py` (new),
 `scripts/port/tvos_device.py` (new),
 `scripts/port/test_tvos_device.py` (new),
 `scripts/port/tvos_device_storage.py` (new),

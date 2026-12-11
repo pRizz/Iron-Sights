@@ -73,6 +73,8 @@ import time
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from linux_build import download  # noqa: E402  (beside this file)
 from macos_build import AVAILABILITY, SDL_SHA256, SDL_URL, SDL_VERSION, prefix_map, run  # noqa: E402,F401
+from rom_leak import ROM_BYTES, rom_hashes, rom_sized_files  # noqa: E402,F401
+import rom_leak  # noqa: E402
 import tvos_device  # noqa: E402
 import tvos_device_bench  # noqa: E402
 import tvos_device_storage  # noqa: E402
@@ -92,8 +94,6 @@ BUNDLE_FILES = ("IronSights", "gamecontrollerdb.txt", "gamecontrollerdefault.txt
                 "Data/shaders_base.txt")
 ASSETS = ROOT / "port/tvos/Assets.xcassets"
 APP_ICON = "App Icon & Top Shelf Image"
-ROM_BYTES = 12 * 1024 * 1024
-ROM_SHA1_FILES = tuple(ROOT / f"ge007.{region}.sha1" for region in "uej")
 BUNDLE_ID_VARIABLE = "GE_TVOS_BUNDLE_ID"
 RUN = ROOT / "build/tvos/run"
 # TV-003 Task 2: the copy of the app that carries the ROM for one install, removed after it.
@@ -230,11 +230,6 @@ def sdl(work: Path, sdk: str) -> Path:
     return prefix
 
 
-def rom_hashes() -> set:
-    """The SHA-1 of each region's ROM, from the repository's ge007.*.sha1 records."""
-    return {path.read_text(encoding="utf-8").split()[0] for path in ROM_SHA1_FILES}
-
-
 def bundle_files(bundle: Path) -> list:
     """The bundle's files, as sorted paths relative to it, signature excluded."""
     return sorted(path.relative_to(bundle).as_posix() for path in bundle.rglob("*")
@@ -242,18 +237,11 @@ def bundle_files(bundle: Path) -> list:
 
 
 def refuse_rom(bundle: Path) -> None:
-    """Raise when a file in BUNDLE has a ROM's size or a ROM's SHA-1: an app is never given a ROM."""
-    hashes = rom_hashes()
-    for name in bundle_files(bundle):
-        path = bundle / name
-        if path.stat().st_size == ROM_BYTES or hashlib.sha1(path.read_bytes()).hexdigest() in hashes:
-            raise ValueError(f"{path} has a ROM's size or hash: an app never carries a ROM")
-
-
-def rom_sized_files(folder: Path) -> list:
-    """Every file under FOLDER of a ROM's size, sorted."""
-    return sorted(path for path in folder.rglob("*") if path.is_file() and not path.is_symlink()
-                  and path.stat().st_size == ROM_BYTES)
+    """Raise when BUNDLE holds a ROM, or a package rom_leak cannot look inside: an app never carries a ROM."""
+    result = rom_leak.scan([bundle], hashes=rom_hashes())
+    if result.leaks or result.unopened:
+        raise ValueError(f"{'; '.join(result.leaks + result.unopened)}: a ROM's size or hash, or a package "
+                         "that cannot be scanned; an app never carries a ROM")
 
 
 def device_data(udid: str) -> Path:
