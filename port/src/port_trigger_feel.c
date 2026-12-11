@@ -407,7 +407,7 @@ int32_t portTrigTakePadClick(int32_t player)
  * at play speed (FORK-128), but pulses that close felt like one, and the
  * owner found them better a little after the click (2026-12-11). */
 #define TRIG_CLICK_FIRST_MS 50
-#define TRIG_CLICK_SECOND_MS 300
+#define TRIG_CLICK_SECOND_MS 330
 
 int32_t portTrigClickPulse(uint32_t sinceMs)
 {
