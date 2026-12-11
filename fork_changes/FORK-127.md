@@ -7,8 +7,8 @@ The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_
 Built so far: the core module and its tests (Tasks 1 and 2), the game
 hooks that tell it each player's gun and fire button (Task 3), and the SDL
 path that sends the effects and moves the fire point (Task 4), and the
-settings rows (Task 5). Not yet tried on a DualSense; the Apple path is
-still to come.
+settings rows (Task 5), and Apple's path on Apple TV (Task 6). Not yet
+tried on a DualSense, on any platform.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -85,6 +85,28 @@ own thread and drops what is queued when it shuts down.
 each class's Weapon effect, a rifle rattle and Off on R2 for 8 seconds
 each, printing R2's position ten times a second, then exits. CMake drops
 the file wherever it drops `input_pc.c` (headless and non-video trees).
+
+**Apple TV:** SDL's controller driver there (`IOS_JoystickSendEffect`)
+refuses every effect, so on Apple TV
+[port_trigger_feel_apple.m](../port/src/port_trigger_feel_apple.m) sends
+them through `GCDualSenseAdaptiveTrigger` (`setModeWeaponWithStartPosition:
+endPosition:resistiveStrength:`, `setModeVibrationWithStartPosition:
+amplitude:frequency:`, `setModeOff`), with zone z at position z / 9,
+strength s at s / 8, and the rattle's Hz over 40 as Apple's 0-1 frequency
+(a guess until measured). Its `status` reports the break: `WeaponFired`
+fires the shot even before the position table says so; `WeaponReady` and
+`WeaponFiring` (still in the resistance) do not. Only a lone DualSense gets
+effects: with two connected there is no sure way to pair one to an SDL
+slot, so both keep plain triggers. The file is built only into the tvOS
+video tree (CMake adds it beside `port_tvos.m`, under `-fobjc-arc -Wall
+-Wextra -Werror`).
+
+**macOS:** SDL's HIDAPI driver owns the DualSense there and sends the
+effects itself, so the Mac uses the SDL path. Whether Apple's framework
+could also be used on the Mac, for its `status`, waits on a test with the
+owner's DualSense: set an effect through Apple's framework while SDL
+drives rumble and the light bar, and see whether either undoes the other.
+Until then the Mac build neither compiles nor links the Apple file.
 
 **Settings:** three rows on Iron Sights > Combat Feedback in both the
 Options folder (`port_sheet_rows_is_feedback` in `src/game/front.c`) and

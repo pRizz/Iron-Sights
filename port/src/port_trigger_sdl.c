@@ -9,6 +9,9 @@
 
 #include "port_console.h"
 #include "port_trigger_sdl.h"
+#ifdef GE_TVOS
+#include "port_trigger_feel_apple.h"
+#endif
 
 extern s32 portPlayerControlsLive(s32 p);
 extern s32 portInputWindowFocused(void);
@@ -35,6 +38,7 @@ typedef struct
     SDL_GameControllerAxis sentAxis; /* holds an effect, or INVALID */
     SDL_GameController *sentCtrl;
     int32_t unsupported; /* SDL refused an effect: plain triggers */
+    int32_t isPs5;       /* SDL types the pad in this slot as a DualSense */
 } TrigSlot;
 
 static TrigSlot sSlots[PORT_TRIG_SDL_SLOTS];
@@ -83,6 +87,52 @@ static int32_t trigSend(SDL_GameController *ctrl, SDL_GameControllerAxis axis,
 #endif
 }
 
+/* Apple TV: SDL's controller driver there refuses effects, so they go
+ * through Apple's framework, for a lone DualSense only (two could not be told
+ * apart from SDL's slots). */
+static int32_t trigUseApple(int32_t slot)
+{
+#ifdef GE_TVOS
+    if (!sSlots[slot].isPs5) return 0;
+    for (int32_t other = 0; other < PORT_TRIG_SDL_SLOTS; other++)
+    {
+        if (other != slot && sSlots[other].isPs5) return 0;
+    }
+    return portTrigAppleAvailable();
+#else
+    (void) slot;
+    return 0;
+#endif
+}
+
+static int32_t trigSendSlot(int32_t slot, SDL_GameController *ctrl,
+                            SDL_GameControllerAxis axis, const PortTrigFx *fx)
+{
+#ifdef GE_TVOS
+    if (trigUseApple(slot))
+    {
+        portTrigAppleSend(axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT, fx);
+        return 1;
+    }
+#endif
+    (void) slot;
+    return trigSend(ctrl, axis, fx);
+}
+
+static PortTrigAppleStatus trigAppleStatus(int32_t slot,
+                                           SDL_GameControllerAxis axis)
+{
+#ifdef GE_TVOS
+    if (trigUseApple(slot))
+    {
+        return portTrigAppleStatus(axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT);
+    }
+#endif
+    (void) slot;
+    (void) axis;
+    return PORT_TRIG_APPLE_UNKNOWN;
+}
+
 static void trigAtExit(void)
 {
     const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
@@ -93,7 +143,7 @@ static void trigAtExit(void)
         TrigSlot *t = &sSlots[slot];
         if (t->sentAxis == SDL_CONTROLLER_AXIS_INVALID || t->sentCtrl == NULL)
             continue;
-        sent |= trigSend(t->sentCtrl, t->sentAxis, &off);
+        sent |= trigSendSlot(slot, t->sentCtrl, t->sentAxis, &off);
         t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
     }
     if (sent) SDL_Delay(TRIG_QUIT_FLUSH_MS);
@@ -103,7 +153,7 @@ static void trigAtExit(void)
 static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
                         SDL_GameControllerAxis axis, const PortTrigFx *fx)
 {
-    if (!trigSend(ctrl, axis, fx))
+    if (!trigSendSlot(slot, ctrl, axis, fx))
     {
         portConLogf("ge: trigger: slot %d refused an effect (%s); plain "
                     "triggers until it reconnects\n", slot, SDL_GetError());
@@ -140,7 +190,8 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     const int32_t player = portTrigSlotFire(slot, &mask, &gun);
     t->ctrlAxis = SDL_CONTROLLER_AXIS_INVALID;
     t->joyAxis = -1;
-    in.dualsense = trigIsDualSense(ctrl) && !t->unsupported;
+    t->isPs5 = trigIsDualSense(ctrl);
+    in.dualsense = t->isPs5 && !t->unsupported;
     in.inPlay = player >= 0 && portPlayerControlsLive(player) &&
                 portInputWindowFocused();
     in.hasFireAxis = player >= 0 && ctrl != NULL &&
@@ -148,7 +199,8 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     in.gun = gun;
     in.axis = in.hasFireAxis ? SDL_GameControllerGetAxis(ctrl, t->ctrlAxis) : 0;
     in.threshold = threshold;
-    in.apple = PORT_TRIG_APPLE_UNKNOWN;
+    in.apple = in.hasFireAxis ? trigAppleStatus(slot, t->ctrlAxis)
+                              : PORT_TRIG_APPLE_UNKNOWN;
 
     /* Fire moved to the other trigger (a style or binding change): free the
      * old one first, and send the new one its effect whatever it was. */
@@ -207,9 +259,10 @@ void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl)
     const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
     if (ctrl != NULL && t->sentAxis != SDL_CONTROLLER_AXIS_INVALID)
     {
-        trigSend(ctrl, t->sentAxis, &off);
+        trigSendSlot(slot, ctrl, t->sentAxis, &off);
     }
     portTrigSdlForget(slot);
+    t->isPs5 = 0;
 }
 
 /* ---- GE_TRIGGERTEST ---------------------------------------------------- */
