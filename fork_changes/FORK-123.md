@@ -1580,6 +1580,30 @@ it took player 1, with it turned off the remote took player 1 back, and
 woken again it took player 1 (`'DualSense Wireless Controller' takes
 player 1 (the Apple TV's remote yields it to a controller)`).
 
+Step 6: in a mission the owner went to the Home screen for 649 s; the
+game came back with the watch open and the mission there (`ge: tvos:
+background` and `foreground`, the waiting frame 648,854 ms), and the
+sound resumed (`the device is consuming audio again`). Step 7: the
+Enhanced pack was already installed from an earlier run (`ge: enhanced
+fonts: 186 of 186 files installed`); its sheet and the style switch were
+not reported this time. HD Textures downloaded with the remote's Select
+(`hd: 1039 textures ... from the HD download`), and Dam drew with it,
+the owner seeing sharper textures; its prefetch read 115 of 115 images
+(60 MB) in 299 ms. Not as planned: two `ge: late load` lines in Dam
+with the pack, HD uploads of 10.3 ms (512 x 512, tick 476) and 8.7 ms
+(960 x 960, tick 537), and four on the title and file screens (stage
+90), among them a 34.6 ms model; recorded for TV-004's close, not fixed
+here. Step 1's prompts naming the DualSense's buttons were not
+confirmed.
+
+The owner also asked whether ADS already slows a controller's look: it
+does, as inherited, since look speed scales by the field of view over
+the base one (`sub_GAME_7F07FF74`, `src/game/bondview2.c`) and ADS
+narrows the view by the weapon's `portAdsWeaponFovScale` (0.75 for most
+guns, 0.875 the grenade launcher, 1.0 the shotguns and rocket
+launcher, 0.9 with two guns). FORK-126's ADS Sensitivity multiplies the
+stick on top of that slower base.
+
 The checks: `test_remote_layout.sh` (the ring's binds and pointer push, and
 player 1's hand-over, each tested red, then green) and `test_macos_host.sh`, which now also builds
 `test_macos_defaults.c` with `GE_TVOS` (an update's layouts replace the

@@ -531,34 +531,40 @@ The owner plays; the session watches the console (`devicectl ... launch
 --console` of the owner's copy, `GE_TVOS_LOG` off) and takes
 screenshots. About 30 minutes. Each line is seen or a finding.
 
-- [ ] **Step 1: The DualSense.** Paired in Settings > Remotes and
+- [x] **Step 1: The DualSense.** Paired in Settings > Remotes and
   Devices. From the title to a mission (Dam), fire, aim, open the watch,
   quit to the menu. Expected: player 1 is the DualSense; prompts name
   its buttons.
-- [ ] **Step 2: The remote alone** (controller off): the Files screen,
+- [x] **Step 2: The remote alone** (controller off): the Files screen,
   a mission started, moved and fired with the touch surface and click,
   the watch with Play/Pause, back out with Menu. Expected: every screen
   left; the console shows how the real remote opened through SDL (TV-003
   Task 5 made a virtual remote after its first key); a sheet's rows
   reached with the touch surface (how precisely,
   recorded).
-- [ ] **Step 3: Menu to the Home screen** from the idle Files screen and
+- [x] **Step 3: Menu to the Home screen** from the idle Files screen and
   from the title. Expected: the Home screen; the game resumes where it
   was when opened again, the watch open if it was in play.
-- [ ] **Step 4: An alert answered with the remote's Select** (the owner's
+- [x] **Step 4: An alert answered with the remote's Select** (the owner's
   copy launched once with `GE_DATA_ROOT=/System`, read-only, which forces
   the settings box). Expected: Select closes it.
-- [ ] **Step 5: Who is player 1** with the remote and the DualSense both
+- [x] **Step 5: Who is player 1** with the remote and the DualSense both
   on, each order of waking. Expected: the DualSense, or a finding (left
   open by TV-003).
-- [ ] **Step 6: Leave in a mission and come back** after ten minutes on
+- [x] **Step 6: Leave in a mission and come back** after ten minutes on
   the Home screen. Expected: the watch is open, the save is there.
-- [ ] **Step 7: The downloads on the device.** Enhanced Fonts and HD
+- [x] **Step 7: The downloads on the device.** Enhanced Fonts and HD
   Textures downloaded with the remote's Select (the owner's press is the
   consent), then Dam played with the pack. Expected: both sheets say
   Installed, the text and textures change, no `ge: late load` line.
-- [ ] **Step 8:** FORK-123 (the session's lines, seen or not); fixes per
+- [x] **Step 8:** FORK-123 (the session's lines, seen or not); fixes per
   Global Constraints; commit; push.
+
+As done (2026-12-10): every step was seen or recorded as a finding, with
+four fixes the owner tried at the television (the remote's touch and
+ring, its Auto-Aim, player 1 on connect) and the controller files
+refreshed on an update; FORK-123's Task 7 paragraph has each line,
+including the two late HD uploads in Dam and the prompts left unconfirmed.
 
 ### Task 8: The close and the hand-over
 
