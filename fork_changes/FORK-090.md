@@ -197,6 +197,19 @@ icon cache are deleted also when the run leaves no usable logs (a timeout or a
 crash), whose frame log and ini stay as before. `test_late_load_audit.py` has
 20 tests (eight new). The 64-bit audit's findings are in FORK-089.
 
+**Hidden windows (2026-12-11, owner decision).** The owner uses the
+machine while sessions audit, and the audit opened a game window for each
+stage. Its runs now start with `GE_WINDOW_HIDDEN=1` (and
+`SDL_MAC_BACKGROUND_APP=1` on macOS), so the game makes its window and
+never shows it; `--visible` shows it as before, and `--env` still wins over
+both (`window_env`). `AGENTS.md`'s rule on hidden runs (FORK-085) names
+it. Hidden timings can differ from visible ones, so an audit is compared
+with one run the same way. `test_late_load_audit.py` has three new tests
+(hidden by default, a background app on macOS, `--visible`), which failed
+first; 30 pass. A hidden audit of Dam with the Windows build ran in 9 s:
+54 of 56 rooms toured (the mission ended there), no frame over budget,
+no shader compiled during play.
+
 **Comparison by kind and name (2026-11-23, FORK-089's LP64-006 Task 17).**
 `late_load_audit.py --compare BEFORE AFTER` compares two audits kept with
 `--keep` and runs no game: for each stage folder's `late.txt` it counts the

@@ -12,7 +12,8 @@ compiled during play. --learn-prefetch records which HD textures from other
 missions' folders each stage drew and writes them to
 port/fast3d/texture_packs/hd_stage_prefetch.json, so the next build reads them
 while the stage loads. --video-driver offscreen runs it in a Linux container with
-no display (LP64-005 Task 14). Needs the ROM; see scripts/port/late_loads.md.
+no display (LP64-005 Task 14). The game's windows stay hidden unless --visible.
+Needs the ROM; see scripts/port/late_loads.md.
 
     python scripts/port/late_load_audit.py --compare BEFORE AFTER
 
@@ -108,6 +109,17 @@ def container_env(folder, options, platform=sys.platform):
     return env
 
 
+def window_env(options, platform=sys.platform):
+    """Hidden unless --visible: the game makes its window and never shows it (GE_WINDOW_HIDDEN), and
+    on macOS stays a background app. The owner uses the machine while audits run (AGENTS.md)."""
+    if options.visible:
+        return {}
+    env = {'GE_WINDOW_HIDDEN': '1'}
+    if platform == 'darwin':
+        env['SDL_MAC_BACKGROUND_APP'] = '1'
+    return env
+
+
 def run_env(item, rom, folder, options, platform=sys.platform):
     env = dict(os.environ)
     env.update(GE_ROM=str(rom), GE_WINDOW=options.window, GE_NOINPUT='1', GE_SEED='1', GE_NOINISAVE='1',
@@ -115,6 +127,7 @@ def run_env(item, rom, folder, options, platform=sys.platform):
                GE_LOADTOUR=f'{options.dwell},{options.settle}', GE_LATELOG=str(folder/'late.txt'),
                GE_BENCH=str(folder/'frames.csv'), GE_BENCH_END=str(options.max_ticks), SDL_AUDIODRIVER='dummy')
     env.update(container_env(folder, options, platform))
+    env.update(window_env(options, platform))
     env.update(options.env)
     if options.learn_prefetch:
         env['GE_HD_USED'] = str(folder/'hd_used.txt')
@@ -222,6 +235,8 @@ def parse_options(argv):
     parser.add_argument('--max-ticks', type=int, default=30000, help='end a run here if the tour has not')
     parser.add_argument('--budget-ms', type=float, default=4.0, help='load work a frame after the load may do')
     parser.add_argument('--window', default='1280x720')
+    parser.add_argument('--visible', action='store_true',
+                        help='show the game\'s windows; by default they stay hidden (AGENTS.md)')
     parser.add_argument('--video-driver', help='SDL video driver for the game, with a HOME and icon cache in '
                         'each run\'s folder (offscreen: a container with no display)')
     parser.add_argument('--run-timeout', type=int, default=RUN_TIMEOUT_S,

@@ -235,6 +235,38 @@ class ContainerOptionTests(unittest.TestCase):
         # Assert
         self.assertEqual(env['SDL_VIDEODRIVER'], 'x11')
 
+    def test_a_run_is_hidden_by_default(self):
+        # Arrange: the owner uses the machine while audits run (AGENTS.md, owner decision 2026-12-11)
+        options = self.options()
+
+        # Act
+        env = audit.run_env('dam', self.folder/'rom', self.folder/'dam', options, platform='win32')
+
+        # Assert
+        self.assertEqual(env['GE_WINDOW_HIDDEN'], '1')
+        self.assertEqual(env.get('SDL_MAC_BACKGROUND_APP'), os.environ.get('SDL_MAC_BACKGROUND_APP'))
+
+    def test_a_hidden_mac_run_is_a_background_app(self):
+        # Arrange
+        options = self.options()
+
+        # Act
+        env = audit.run_env('dam', self.folder/'rom', self.folder/'dam', options, platform='darwin')
+
+        # Assert
+        self.assertEqual((env['GE_WINDOW_HIDDEN'], env['SDL_MAC_BACKGROUND_APP']), ('1', '1'))
+
+    def test_visible_shows_the_window(self):
+        # Arrange
+        options = self.options('--visible')
+
+        # Act
+        env = audit.run_env('dam', self.folder/'rom', self.folder/'dam', options, platform='darwin')
+
+        # Assert
+        self.assertEqual(env.get('GE_WINDOW_HIDDEN'), os.environ.get('GE_WINDOW_HIDDEN'))
+        self.assertEqual(env.get('SDL_MAC_BACKGROUND_APP'), os.environ.get('SDL_MAC_BACKGROUND_APP'))
+
     def run_folder(self):
         folder = self.folder/'dam'
         for name in ('home', 'icons'):

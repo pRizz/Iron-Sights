@@ -234,7 +234,8 @@ command say the same. Hidden runs were measured slower and noisier (about
 session, and an entry says which kind it gives. `GE_WINDOW_HIDDEN=1`,
 added for macOS (MAC-002), also hides a Windows run that is started by
 hand: a 400-frame run with it drew the legal screen whole in its
-`GE_SHOT` picture. `late_load_audit.py` cannot hide its windows yet.
+`GE_SHOT` picture. `late_load_audit.py` was the one tool that could not
+hide its windows; it now does by default (FORK-090).
 
 **Sources:** [port_bench.c](../port/src/port_bench.c),
 [port_bench_weapon.c](../port/src/port_bench_weapon.c),

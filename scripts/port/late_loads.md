@@ -95,6 +95,10 @@ late events and every shader compiled during play.
   drew and writes them to `hd_stage_prefetch.json`. Rerun it after the pack's
   scope (`texture_packs/hd_level_sources.json`) changes.
 - `--stage <name>` (repeatable) audits only those.
+- The game's windows stay hidden (`GE_WINDOW_HIDDEN=1`, and a background app
+  on macOS), since the owner uses the machine while audits run (`AGENTS.md`,
+  2026-12-11); `--visible` shows them. Timings can differ between the two, so
+  compare an audit's figures with one run the same way.
 
 Shaders the report lists go into `tools/shaders_base.txt` (or rerun
 `scripts/port/record_shaders.sh`). A tour ends early when a room it enters

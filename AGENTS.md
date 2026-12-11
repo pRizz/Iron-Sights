@@ -310,14 +310,13 @@ Keep the game's windows out of the owner's way (owner decision, 2026-12-11).
 The owner often uses the machine while a session's audits, captures and
 benchmarks run, and a window that opens over their work interrupts them.
 Start the game hidden wherever the tool allows: `bench.py run --hidden`,
-`audit_buffers.py` without `--visible`, the hand gallery and Pose Lab
-captures (hidden already), and `GE_WINDOW_HIDDEN=1` for a run started by
-hand (the game makes its window and never shows it; on Windows it still
-draws and its `GE_SHOT` pictures are whole). A new harness that starts the
-game hides its window by default and offers a visible mode. A tool that
-cannot hide yet (`late_load_audit.py`) runs only when its check is owed,
-and the owner is told before its windows open. Run visible only when the
-owner has said the machine is free, or a check needs the window seen.
+`audit_buffers.py` and `late_load_audit.py` without `--visible`, the hand
+gallery and Pose Lab captures (hidden already), and `GE_WINDOW_HIDDEN=1` for
+a run started by hand (the game makes its window and never shows it; on
+Windows it still draws and its `GE_SHOT` pictures are whole). A new harness that starts the
+game hides its window by default and offers a visible mode, as
+`late_load_audit.py` does (`--visible`). Run visible only when the owner
+has said the machine is free, or a check needs the window seen.
 
 Every checkout builds into its own `build_win`. Never build a linked
 worktree's sources in the main checkout's `build_win` (for example by
