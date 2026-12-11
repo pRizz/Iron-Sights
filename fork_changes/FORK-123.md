@@ -1857,6 +1857,24 @@ generated "Coming soon" badge and the release notes' button are left as
 they are for the owner to decide at TV-005's close.
 `tvos_build.py`'s docstring points to the guide.
 
+TV-005 Task 5 (2026-12-11): a second checkout from the guide alone. A
+fresh agent, given only a clean clone of `main` at 495cd818, the guide,
+the ROM's path and the Apple TV's UDID (and SDL2's archive placed in the
+clone, so no download), built and installed the app over the owner's
+copy (decision 3) with every command passing at the first try and no
+macOS prompt: `sdl` 15 s, the device video tree 6 s on 16 cores (`OK:
+702 weak references, 0 strong`), `profile` 4 s, `app` 3 s, `install`
+2 s, and the app listed on the Apple TV. It reported ten gaps in the
+guide, all fixed: how to check a ROM, which row of `devicectl list
+devices` holds the UDID, quoting the ROM's path, the three expected build
+warnings, what `app` checks and that it prints nothing when they pass,
+`app --device`, how the team is chosen, telling builds apart (the
+version is always 1.0 (1); About / Build Info shows the commit), what an
+update reruns, and where `sdl` puts its download. A second pass over the
+changed steps answered all ten and found four smaller gaps (byte-swapped
+dumps, several identities, `profile` on update, the installed-app check's
+empty output), also fixed. The clone was deleted.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),

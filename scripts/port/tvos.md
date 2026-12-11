@@ -50,10 +50,17 @@ has run it.
   xcrun devicectl list devices
   ```
 
-- **Your own ROM** of GoldenEye 007: the US, European or Japanese release
-  (the SHA-1s are `ge007.u.sha1`, `ge007.e.sha1` and `ge007.j.sha1` at the
-  repository's root), as `.z64`, `.v64` or `.n64`. It stays on your Mac
-  and goes only into the copy installed on your Apple TV.
+  The UDID is the Identifier column (without "(UDID)") of the row whose
+  Reality is `physical` and whose model is an Apple TV; a ready Apple TV
+  shows `connected`. The same list holds simulators and other devices.
+
+- **Your own ROM** of GoldenEye 007: the US, European or Japanese release,
+  as `.z64`, `.v64` or `.n64`. It stays on your Mac and goes only into
+  the copy installed on your Apple TV. To check a `.z64` dump, compare
+  `shasum -a 1 "ROM"` with the first word of `ge007.u.sha1`,
+  `ge007.e.sha1` or `ge007.j.sha1` at the repository's root. A `.v64`
+  or `.n64` dump is the same game in another byte order, which the game
+  reads as it is, but its SHA-1 differs and cannot be checked this way.
 - **A controller or the Siri Remote.** A PS5 DualSense or another
   controller tvOS supports, paired in Settings > Remotes and Devices >
   Bluetooth, plays best; the remote plays every screen.
@@ -61,33 +68,49 @@ has run it.
 ## Build
 
 Run these from the repository's root. `UDID` is your Apple TV's
-identifier and `ROM` your ROM's path.
+identifier and `ROM` your ROM's path, in quotes, since a ROM's name
+usually has spaces and brackets. The times are the owner's Mac's, from a
+fresh clone.
 
 ```bash
-# SDL2 for the Apple TV, with the scene patch (once; it is reused while
-# its inputs are unchanged).
+# SDL2 for the Apple TV, with the scene patch (15 s; reused while its
+# inputs are unchanged). It downloads SDL2's pinned source archive once to
+# build/tvos/deps/downloads/sdl.tar.gz and checks its SHA-256; without a
+# network, put that archive there yourself.
 python3 scripts/port/tvos_build.py sdl --sdk appletvos
 
-# The game for the Apple TV.
+# The game for the Apple TV (seconds to a few minutes, by your cores).
 cmake -S . -B build/tvos/video-device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON
 cmake --build build/tvos/video-device
 
-# The development profile, made by Xcode with your account (once a year).
+# The development profile, made by Xcode with your account (4 s; once a
+# year). It prints the profile's name and expiry.
 python3 scripts/port/tvos_build.py profile --device UDID
 
-# The app, signed with your Apple Development identity and that profile.
-python3 scripts/port/tvos_build.py app --sdk appletvos
+# The app, signed with your Apple Development identity and a profile that
+# lists your Apple TV (3 s).
+python3 scripts/port/tvos_build.py app --sdk appletvos --device UDID
 ```
 
-The link ends with `OK: N weak references, 0 strong`: the link check
-fails on any symbol tvOS 17 would lack. Every check so far has used the
+The link ends with `OK: N weak references, 0 strong` (702 at the time of
+writing): the link check fails on any symbol tvOS 17 would lack. Three
+warnings before it are expected: a null character in a character literal
+in `port_mission_record_card.c`, and the linker's notes that
+`-undefined dynamic_lookup` is deprecated on tvOS and that it reduced a
+section's alignment. Every check so far has used the
 `Debug` build type, and the frame times TV-004 measured are its. `app` writes
-`build/tvos/app-device/IronSights.app` and refuses to make an app that
-holds a ROM-sized file or a ROM's SHA-1.
+`build/tvos/app-device/IronSights.app` and prints its path last. It
+refuses, with an error and no app, a bundle that holds a ROM-sized file or
+a ROM's SHA-1, and a profile that is expired, for another app or team, or
+(with `--device`) does not list your Apple TV; it prints nothing for
+these checks when they pass.
 
 `profile` builds a small project in `scripts/port/tvos/profile/` with
 `xcodebuild -allowProvisioningUpdates`, so Xcode registers your Apple TV
-with your team and makes "tvOS Team Provisioning Profile: *". macOS may
+with your team and makes "tvOS Team Provisioning Profile: *". The team is
+that of the one Apple Development identity in your login keychain; with
+several, signing stops and says so, and choosing one is not yet
+supported. macOS may
 ask once for your login keychain's password so that `codesign` can use
 your identity: that prompt is yours to answer. No tool reads a key or a
 password.
@@ -95,8 +118,17 @@ password.
 ## Install and update
 
 ```bash
-python3 scripts/port/tvos_build.py install --rom ROM --device UDID
+python3 scripts/port/tvos_build.py install --rom "ROM" --device UDID   # 2 s
 ```
+
+It ends `installed io.github.prizz.iron-sights on UDID`. To see that the
+app is there:
+
+```bash
+xcrun devicectl device info apps --device UDID | grep -i iron
+```
+
+No output means the app is not installed.
 
 `install` copies the app to `build/tvos/stage/`, puts your ROM in the
 copy at `Data/rom.z64`, signs the copy again, installs it on your Apple
@@ -104,9 +136,13 @@ TV over any earlier one, and deletes the copy, after a failure too. The
 app is `io.github.prizz.iron-sights`; it appears on the Home screen as
 Iron Sights.
 
-**To update,** pull, rebuild (the `cmake --build` and `app` lines) and
-run `install` again: installing over the app keeps your saves and
-settings. **Do not delete the app from the Home screen** unless you mean
+**To update,** pull, run the Build section's `sdl`, `cmake` and `app`
+lines again (`sdl` reuses what is current, and the configure line is
+quick), and run `install` again; `profile` is needed only when `app`
+says the profile has expired (below): installing over the app keeps your saves and
+settings. Every build reports version 1.0 (1), so the list above cannot
+tell one build from another; the game's About / Build Info shows the
+commit it was built from. **Do not delete the app from the Home screen** unless you mean
 to lose them: deleting an app on tvOS deletes its data.
 
 **When the profile expires,** `app` says so, naming the profile; run
@@ -169,8 +205,8 @@ python3 scripts/port/tvos_build.py sdl --sdk appletvsimulator
 cmake -S . -B build/tvos/video -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON
 cmake --build build/tvos/video
 python3 scripts/port/tvos_build.py app --sdk appletvsimulator
-python3 scripts/port/tvos_build.py run --rom ROM            # 90 s, a screenshot in build/tvos/run
-python3 scripts/port/tvos_build.py check-storage --rom ROM  # OK: restored N files
+python3 scripts/port/tvos_build.py run --rom "ROM"            # 90 s, a screenshot in build/tvos/run
+python3 scripts/port/tvos_build.py check-storage --rom "ROM"  # OK: restored N files
 ```
 
 `run` boots the simulator if it is off, installs a copy with the ROM,
@@ -186,10 +222,11 @@ after it, a failure too, so your own copy and its saves are never
 touched:
 
 ```bash
-python3 scripts/port/tvos_build.py device-run --rom ROM --device UDID --seconds 60
-python3 scripts/port/tvos_build.py device-bench --rom ROM --device UDID --lowres 1080
-python3 scripts/port/tvos_build.py device-smoke --rom ROM --device UDID
-python3 scripts/port/tvos_build.py check-storage --rom ROM --device UDID
+python3 scripts/port/tvos_build.py app --sdk appletvos --check --device UDID
+python3 scripts/port/tvos_build.py device-run --rom "ROM" --device UDID --seconds 60
+python3 scripts/port/tvos_build.py device-bench --rom "ROM" --device UDID --lowres 1080
+python3 scripts/port/tvos_build.py device-smoke --rom "ROM" --device UDID
+python3 scripts/port/tvos_build.py check-storage --rom "ROM" --device UDID
 ```
 
 The full task check, from the simulator's trees to the Apple TV, is in
@@ -221,3 +258,6 @@ anything made from one (`CONTRIBUTING.md`).
 - Two controllers at once have not been seen on the device.
 - The DualSense's touchpad, light bar and adaptive triggers are unused.
 - No `Release` build has been measured; every check used `Debug`.
+- The app's version is always 1.0 (1), whatever the build.
+- The tools sign with the login keychain's one Apple Development
+  identity; with several there is no way to choose.
