@@ -10,4 +10,8 @@
  * fires both guns. */
 void portTrigGunTick(int32_t dualHold);
 
+/* Reload Feel: the current player's gun clicked (a reload or a draw);
+ * gunfire.c calls it beside the click's sound. */
+void portTrigGunClick(void);
+
 #endif

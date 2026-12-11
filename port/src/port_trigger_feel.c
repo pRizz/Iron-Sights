@@ -335,7 +335,7 @@ typedef struct
     PortTrigGun gun;
     int32_t slot; /* -1 when fire is not on a trigger-capable button */
     uint16_t mask;
-    int32_t triggerClick; /* Reload Feel clicks not yet taken */
+    int32_t triggerClick; /* Reload Feel: gun ticks left to take a click */
     int32_t padClick;
 } TrigPlayerNote;
 
@@ -355,21 +355,33 @@ void portTrigNotesReset(void)
     }
 }
 
+/* Gun ticks a click waits to be taken, counting the one that noted it: a
+ * click no pad takes (a keyboard player) is dropped, not felt later. */
+#define TRIG_CLICK_TICKS 3
+
+static void trigAgeClick(int32_t *flag)
+{
+    if (*flag > 0) (*flag)--;
+}
+
 void portTrigNoteGun(int32_t player, const PortTrigGun *gun)
 {
-    if (trigPlayerValid(player)) sNotes[player].gun = *gun;
+    if (!trigPlayerValid(player)) return;
+    sNotes[player].gun = *gun;
+    trigAgeClick(&sNotes[player].triggerClick);
+    trigAgeClick(&sNotes[player].padClick);
 }
 
 void portTrigNoteClick(int32_t player)
 {
     if (!trigPlayerValid(player)) return;
-    sNotes[player].triggerClick = 1;
-    sNotes[player].padClick = 1;
+    sNotes[player].triggerClick = TRIG_CLICK_TICKS;
+    sNotes[player].padClick = TRIG_CLICK_TICKS;
 }
 
 static int32_t trigTake(int32_t *flag)
 {
-    const int32_t was = *flag;
+    const int32_t was = *flag > 0;
     *flag = 0;
     return was;
 }

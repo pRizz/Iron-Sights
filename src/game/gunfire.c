@@ -4873,6 +4873,7 @@ void gunTickHandState(enum GUNHAND hand, s32 triggerOn)
                         break;
                     }
                 }
+                portTrigGunClick(); /* Reload Feel: pulse with the click */
 #endif
                 sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, GUN_RIFLECOCK_SFX, NULL);
                 break;

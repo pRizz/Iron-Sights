@@ -28,6 +28,14 @@ extern s32 portInputWindowFocused(void);
 #define TRIG_TEST_PRINT_MS 100
 
 PortTrigSettings g_PortTrigSettings = {2, 0, 1};
+int32_t g_PortReloadFeel = 1;
+
+/* Reload Feel: the trigger's tick and the pad's thud, and the thud's two
+ * motors (low heavy, high light), tuned on the owner's pad. */
+#define RELOAD_TICK_MS 80
+#define RELOAD_THUD_MS 80
+#define RELOAD_THUD_LOW 0x9000
+#define RELOAD_THUD_HIGH 0x3000
 
 typedef struct
 {
@@ -39,6 +47,7 @@ typedef struct
     SDL_GameController *sentCtrl;
     int32_t unsupported; /* SDL refused an effect: plain triggers */
     int32_t isPs5;       /* SDL types the pad in this slot as a DualSense */
+    Uint32 tickUntil;    /* Reload Feel's tick plays until then, or 0 */
 } TrigSlot;
 
 static TrigSlot sSlots[PORT_TRIG_SDL_SLOTS];
@@ -191,8 +200,31 @@ static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
     }
 }
 
+/* Reload Feel: the click's thud on the player's own pad, and the start of
+ * the tick on the trigger `player` fires from; 1 while the tick plays. */
+static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
+                              int32_t player, int32_t rumbleFree)
+{
+    const Uint32 now = SDL_GetTicks();
+    if (portTrigTakePadClick(slot) && g_PortReloadFeel && rumbleFree &&
+        ctrl != NULL)
+    {
+        SDL_GameControllerRumble(ctrl, RELOAD_THUD_LOW, RELOAD_THUD_HIGH,
+                                 RELOAD_THUD_MS);
+    }
+    if (player >= 0 && portTrigTakeTriggerClick(player) && g_PortReloadFeel)
+    {
+        t->tickUntil = (now + RELOAD_TICK_MS) | 1u;
+    }
+    if (t->tickUntil != 0 && SDL_TICKS_PASSED(now, t->tickUntil))
+    {
+        t->tickUntil = 0;
+    }
+    return t->tickUntil != 0;
+}
+
 void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
-                      int32_t threshold)
+                      int32_t threshold, int32_t rumbleFree)
 {
     if (!trigSlotValid(slot)) return;
     TrigSlot *t = &sSlots[slot];
@@ -215,7 +247,7 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     in.threshold = threshold;
     in.apple = in.hasFireAxis ? trigAppleStatus(slot, t->ctrlAxis)
                               : PORT_TRIG_APPLE_UNKNOWN;
-    in.tick = 0;
+    in.tick = trigReloadFeel(slot, t, ctrl, player, rumbleFree);
 
     /* Fire moved to the other trigger (a style or binding change): free the
      * old one first, and send the new one its effect whatever it was. */
@@ -265,6 +297,7 @@ void portTrigSdlForget(int32_t slot)
     t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
     t->sentCtrl = NULL;
     t->unsupported = 0;
+    t->tickUntil = 0;
 }
 
 void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl)

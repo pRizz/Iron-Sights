@@ -627,6 +627,7 @@ static SDL_Joystick *s_Joys[INPUT_MAX_PADS]; /* raw fallback: DInput sticks
                                               * without a controller mapping */
 static int s_PadRaphnet[INPUT_MAX_PADS];     /* 0 = no, else RAW channel+1 */
 static int s_PadHasRumble[INPUT_MAX_PADS];
+static Uint32 s_PadRumbleUntil[INPUT_MAX_PADS]; /* the game's burst ends then, or 0 (Reload Feel) */
 /* Which physical device each slot holds, so hotplug only closes the slot whose
  * device vanished and other players keep their pads mid-match. Valid only while
  * the slot is occupied. */
@@ -8162,6 +8163,28 @@ int32_t portInputTrigFireAxis(int32_t slot, uint16_t n64Mask,
     return 0;
 }
 
+/* Reload Feel's thud may use pad `idx`'s motors: rumble is on for it, the
+ * pad has motors behind SDL (not a raphnet adapter's Rumble Pak), it is
+ * what player 1 holds, and the game's own burst is not running, so the
+ * thud never cuts it short. */
+static int inputReloadRumbleFree(s32 idx)
+{
+    if (!s_OptRumble || !s_PadRumbleOn[idx] || !s_PadHasRumble[idx] || s_PadRaphnet[idx] != 0)
+    {
+        return 0;
+    }
+    if (idx == 0 && s_OptP1View == 0 && s_OptP1ViewKbm)
+    {
+        return 0;
+    }
+    if (s_PadRumbleUntil[idx] != 0 && !SDL_TICKS_PASSED(SDL_GetTicks(), s_PadRumbleUntil[idx]))
+    {
+        return 0;
+    }
+    s_PadRumbleUntil[idx] = 0;
+    return 1;
+}
+
 void portInputPadMerge(s32 idx, OSContPad *pad)
 {
     SDL_GameController *ctrl;
@@ -8181,7 +8204,7 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
     }
     /* FORK-127: the DualSense trigger's effect and fire point for this poll,
      * before any early return below, so leaving play always frees it */
-    portTrigSdlFrame(idx, s_Pads[idx], s_OptTrigThreshold);
+    portTrigSdlFrame(idx, s_Pads[idx], s_OptTrigThreshold, inputReloadRumbleFree(idx));
     {   /* A stall (window drag, Alt+Enter, GPU hitch) must not expire the twin
          * latches, since the tick that re-arms them never ran. A latch live at
          * the last merge ages at most 50 ms per merge, never beyond one fresh
@@ -9646,6 +9669,7 @@ void portInputRumble(s32 channel, s32 on)
     if (s_Pads[channel] != NULL)
     {
         SDL_GameControllerRumble(s_Pads[channel], on ? 0xC000 : 0, on ? 0xC000 : 0, on ? 500 : 0);
+        s_PadRumbleUntil[channel] = on ? (SDL_GetTicks() + 500) | 1u : 0;
     }
     else if (s_Joys[channel] != NULL)
     {

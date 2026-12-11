@@ -14,6 +14,9 @@
 
 /* The three settings (Iron Sights > Combat Feedback). */
 extern PortTrigSettings g_PortTrigSettings;
+/* Reload Feel ([input] reload_feel): pulse the pad and tick the trigger on
+ * the reload/draw click. */
+extern int32_t g_PortReloadFeel;
 
 /* The [input] keys adaptive_triggers, trigger_break and trigger_rattle:
  * 1 when `key` is one of them. Set clamps to the rows' values. */
@@ -28,9 +31,10 @@ int32_t portInputTrigFireAxis(int32_t slot, uint16_t n64Mask,
                               int32_t *joyAxis);
 
 /* One poll for pad slot `slot`: decide the effect, send it when it changed,
- * and work out the fire point. `ctrl` may be NULL. */
+ * and work out the fire point. `ctrl` may be NULL. `rumbleFree`: the pad's
+ * rumble is on and the game's own is not running, so Reload Feel may thud. */
 void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
-                      int32_t threshold);
+                      int32_t threshold, int32_t rumbleFree);
 
 /* 1, with `*down`, when `joyAxis` (a raw joystick axis) is slot `slot`'s
  * fire trigger and its fire point is the break; 0 to use the threshold. */

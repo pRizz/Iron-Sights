@@ -89,3 +89,34 @@ static void test_notes_reset_clears_clicks(void)
     EXPECT(portTrigTakeTriggerClick(2) == 0);
     EXPECT(portTrigTakePadClick(2) == 0);
 }
+
+static void test_click_expires_when_no_pad_takes_it(void)
+{
+    // Arrange: a keyboard player's reload; no pad takes the click.
+    const PortTrigGun gun = {ITEM_WPPK, 0, 0, 0, ITEM_WPPK, 0};
+    portTrigNotesReset();
+    portTrigNoteClick(0);
+
+    // Act: the gun ticks on.
+    for (int32_t i = 0; i < 4; i++) portTrigNoteGun(0, &gun);
+
+    // Assert
+    EXPECT(portTrigTakeTriggerClick(0) == 0);
+    EXPECT(portTrigTakePadClick(0) == 0);
+}
+
+static void test_click_survives_its_own_gun_tick(void)
+{
+    // Arrange: the click is noted inside the gun tick that then notes the
+    // gun, before any poll can take it.
+    const PortTrigGun gun = {ITEM_WPPK, 0, 0, 0, ITEM_WPPK, 0};
+    portTrigNotesReset();
+    portTrigNoteClick(0);
+
+    // Act
+    portTrigNoteGun(0, &gun);
+
+    // Assert
+    EXPECT(portTrigTakeTriggerClick(0) == 1);
+    EXPECT(portTrigTakePadClick(0) == 1);
+}

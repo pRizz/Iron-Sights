@@ -275,6 +275,8 @@ int main(void)
     test_tick_needs_play();
     test_click_taken_once_per_player();
     test_notes_reset_clears_clicks();
+    test_click_expires_when_no_pad_takes_it();
+    test_click_survives_its_own_gun_tick();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);

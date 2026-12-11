@@ -34,6 +34,11 @@ static s32 trigShotsPerSecond(s32 item)
     return 60 / (rate * cadence);
 }
 
+void portTrigGunClick(void)
+{
+    portTrigNoteClick(get_cur_playernum());
+}
+
 void portTrigGunTick(int32_t dualHold)
 {
     const s32 right = getCurrentPlayerWeaponId(GUNRIGHT);
