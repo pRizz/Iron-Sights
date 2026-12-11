@@ -51,10 +51,10 @@ below).
   `macos-arm64-tests` of `.github/workflows/windows-release.yml`. It has no
   ROM, so it builds and checks but never plays; the `publish` job does not
   wait for it.
-- **CI, the oldest runner:** label `macos-15` (image `macos-15-arm64`,
-  macOS 15.8.2 when the job was written), in the job
-  `macos-arm64-oldest` (MAC-006 Task 0). It builds nothing: it runs the
-  package that `macos-arm64-tests` made, without a ROM.
+- **CI, the oldest runner (removed 2026-12-11):** the job
+  `macos-arm64-oldest` ran the package on `macos-15` (MAC-006 Task 0)
+  until the owner removed it: GitHub rarely gave it a runner, and the run
+  that waited for one held back the next run on `main`.
 
 Nothing has run on an Intel Mac, and CMake refuses to configure one.
 
@@ -123,10 +123,10 @@ linker warning, `building for macOS-11.0, but linking with dylib ...
 built for newer version 26.0`: that tree is for development only, and
 the release tree builds its own SDL2 at 11.0.
 
-Only macOS 15 and later are ever run: CI's `macos-arm64-oldest` job runs
-the package check without a ROM and the crash cases on GitHub's oldest
-Apple Silicon image, `macos-15`, and this Mac runs 27. macOS 11 to 14 are
-held by the compiler's availability errors and the `minos` checks alone.
+Only macOS 26 and later are run now: CI's `macos-26` runner and this
+Mac, on 27. The package once also ran on `macos-15` (the removed
+`macos-arm64-oldest` job). macOS 11 to 25 are held by the compiler's
+availability errors and the `minos` checks alone.
 
 **The release tree** is what the package is made from: SDL2 2.32.10
 built from its source archive, checked against a pinned SHA-256, and the

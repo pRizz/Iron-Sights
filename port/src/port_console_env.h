@@ -107,6 +107,8 @@ static const char *const sPortConEnvNames[] = {
     "GE_GLPOLL",
     "GE_GLYPHDUMP",
     "GE_GOTO",
+    "GE_GRIP_MEMO",
+    "GE_GRIP_MEMO_CHECK",
     "GE_GUNSNDRATE",
     "GE_GUNSND_OVERLAP",
     "GE_GUN_AUDIT",

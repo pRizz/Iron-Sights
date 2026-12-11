@@ -23,7 +23,7 @@ Iron Sights is an independent fork of [Project Midas](https://github.com/murkant
   <br>
   <a href="https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-steamdeck-i686.zip"><img src=".github/readme/steamdeck.svg" width="260" alt="Download for Steam Deck"></a>
   <a href="https://prizz.github.io/Iron-Sights/"><img src=".github/readme/browser.svg" width="260" alt="Play in your browser"></a>
-  <img src=".github/readme/appletv.svg" width="260" alt="Apple TV: coming soon" title="Apple TV: coming soon">
+  <a href="scripts/port/tvos.md"><img src=".github/readme/appletv.svg" width="260" alt="Apple TV: build it yourself, on a Mac with Xcode and an Apple developer account (guide)" title="Apple TV: build it yourself, on a Mac with Xcode and an Apple developer account (guide)"></a>
 </p>
 
 <p align="center">
@@ -87,9 +87,13 @@ Windows 10/11, an x86-compatible CPU and an OpenGL 3.3-capable graphics driver a
 
 **macOS (Apple Silicon):** [disk image](https://github.com/pRizz/Iron-Sights/releases/latest/download/Iron-Sights-macos-arm64.dmg). Open it, drag **Iron Sights** onto **Applications** and open it there. It needs macOS 11 Big Sur or later on a Mac with Apple Silicon (M1 or newer); Intel Macs are not supported. The app and the disk image are signed with a Developer ID and notarized by Apple, so they open with a double click. Put your ROM in `~/Library/Application Support/Iron Sights/Data` (Finder: Go > Go to Folder); the game makes that folder and names it when no ROM is there. It has run on macOS 15 and 27; macOS 11 to 14 are supported but untested. The Mac build does not update itself (download each new build and replace the app; your folder is kept) and has no suspend points; campaign saves work. See the `START-HERE.txt` in the disk image.
 
-**Apple TV:** coming soon, as a build you make on your own Mac and install on
-your own Apple TV; there will be no download or App Store version. It is in
-progress: see [the Apple TV plan](scripts/port/apple_tv_plan.md).
+**Apple TV:** a build you make on your own Mac and install on your own Apple
+TV with your own ROM; there is no download or App Store version. You need a
+Mac on Apple silicon with Xcode and an Apple developer account signed in to
+Xcode: the owner's is in the paid Apple Developer Program, whose signing lasts
+a year; a free account's seven-day signing has not been tried. How to build,
+install and update it is in [the Apple TV guide](scripts/port/tvos.md), and the
+work behind it in [the Apple TV plan](scripts/port/apple_tv_plan.md).
 
 For the embedded build time, commit and clickable source/build/release links, open **Options > Gameplay > Iron Sights > System > About / Build Info**; the watch has the same entry. Windows links are blue and underlined and open in your default browser. Local or modified builds are labeled accordingly. The release page supplies signed provenance, hashes and build-input details; see [verification and maintainer instructions](scripts/port/releases.md).
 

@@ -16,5 +16,9 @@ for width in $widths; do
         -I. -Iinclude -Iinclude/ultra64 -Iinclude/PR -Isrc -Isrc/game -Iport/include \
         scripts/port/test_wardrobe.c src/game/model.c src/game/math_atan2f.c -lm -o "$test_bin"
     "$test_bin"
+    "${CC:-gcc}" $(harness_flags "$width") -std=gnu11 -Werror=implicit-function-declaration \
+        $(harness_quiet_flags) -D_LANGUAGE_C -I. -Iinclude -Iinclude/ultra64 -Iinclude/PR -Iport/include \
+        scripts/port/test_grip_memo.c -o "$test_bin"
+    "$test_bin"
     echo "test_wardrobe: PASS (${width}-bit)"
 done

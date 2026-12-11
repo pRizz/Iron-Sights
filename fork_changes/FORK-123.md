@@ -56,7 +56,10 @@ same day, so TV-003 is done. TV-004, on the owner's Apple TV
 task check on `main` passed. TV-005, the builder's guide and CI, has its
 plan, [apple_tv_tv_005.md](../scripts/port/apple_tv_tv_005.md), drafted
 on 2026-12-11; its three decisions were accepted as recommended the same
-day.
+day, and it is done: the builder's guide,
+[tvos.md](../scripts/port/tvos.md), and CI's simulator app and ROM scan of
+every player package, on `main` with CI green at d5ac18c4. The Apple TV
+plan is done; players still get no Apple TV download, by its decision 1.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1792,6 +1795,142 @@ name failed, naming `pkg.zip!pkg/Data/game.bin` (the copy deleted after).
 favour of `diskutil image attach`; it still works, and is kept as the
 form CI's older macOS 26 runner is sure to have.
 
+TV-005 Task 2 (2026-12-11): `scripts/port/tvos_no_rom.py` (new) checks
+that the tvOS game with no ROM stops by name in the simulator, as
+`macos_no_rom.sh` does on the Mac: `GE_ROM` left out, `GE_NOINPUT=1`,
+`GE_NOMSGBOX=1` and crash reports sent nowhere. The headless build is
+copied into an empty folder first, since spawned in place it makes its
+`Data` folder beside the build (seen on the first try), and must exit 3
+logging `ge: romdata: NO ROM`; the app is installed, launched with
+`simctl launch --console-pty`, must log the line and end within 90 s,
+and is terminated and uninstalled after, a failure too. `simctl launch`
+returned 0 when the app had exited 3, so the app's status is not judged.
+It boots the simulator if it is off and shuts down one it booted. Both
+printed `OK: stopped without a ROM` in 13 s, the simulator left shut
+down. `tvos_sim_testkit.py`'s stand-in `xcrun` now records `simctl
+install`, `launch`, `terminate` and `uninstall`, a launch printing
+`FAKE_LAUNCH_OUTPUT` and exiting `FAKE_LAUNCH_EXIT`; `test_tvos_no_rom.py`
+(new, 6 cases) uses it, and its other users (`test_tvos_sim.py`,
+`test_lp64_boot.py`, `test_audit_buffers.py`, `test_lp64_equiv.py`,
+`test_lp64_equiv_pictures.py`) pass unchanged. The game's no-ROM
+message on tvOS tells the player to install again with
+`tvos_build.py run --rom`, which is the simulator's command; the device's
+is `install` (for the guide, Task 4).
+
+TV-005 Task 3 (2026-12-11): CI's `macos-arm64-tests` makes the tvOS
+simulator app from its video tree (`tvos_build.py app --sdk
+appletvsimulator`), scans it with `rom_leak.py`, and runs
+`tvos_no_rom.py` on the headless build and the app in a booted
+simulator; nothing is uploaded for tvOS. The runner identification step
+now lists the simulator runtimes: `macos-26` has tvOS 26.2, 26.4 and 26.5
+(with Xcode 26.6), so the simulator check runs on every push (decision
+1). Each job that keeps a player package scans exactly what it uploads,
+just before the upload (decision 2): the two Windows jobs `dist`, the two
+Linux jobs their tarball, AppImage, Steam Deck zip, checksums and build
+record inside their release image (which has squashfs-tools), and the
+macOS job its unsigned and, on `main`, signed disk image with their
+records; a ROM there fails the job and so holds back `publish`.
+`test_rom_leak.py` also runs in the macOS job's host tests, where its
+disk image case runs, and `test_tvos_no_rom.py` in the host tests. A
+dispatch of the change on a branch (run 48845227687) passed the macOS
+job: the app scanned `OK: no ROM in 8 files` and both stops `OK` in about
+1.5 minutes. The package jobs and `publish` run only for `main`, so no
+branch dispatch can run the package scans, and the planned red dispatch
+(a 12 MiB file in the Windows `dist`, run 48845232858) never reached its
+job; the scans are first run by `main`'s own run after this commit, and
+the scanner's failure is shown by `test_rom_leak.py` and the zipped-ROM
+check of Task 1. Both runs' `macos-arm64-oldest` and the red run's
+`macos-arm64-tests` were cancelled after 15 minutes without a step, as
+on e9a1244e: no runner was given in time.
+
+TV-005 Task 4 (2026-12-11): `scripts/port/tvos.md` (new) is the
+builder's guide, in `macos.md`'s order: where it has run, what a builder
+needs (a Mac on Apple silicon with Xcode, an Apple account with a team in
+Xcode, the Apple TV paired and in Developer Mode, their own ROM), the
+build (`sdl`, the device video tree, `profile`, `app`), install and
+update (installing over keeps the saves; deleting the app deletes them;
+renewing the profile), where the data is (the caches folder and the
+preferences store, with what survives an update, a purge and a
+deletion), playing (the remote's layout, Menu and the Home screen, what
+tvOS hides, `low_res` 1080), the simulator and the device checks, the ROM
+(`rom_leak.py`), and what it lacks. It says only what a check ran: the
+free account's seven-day profiles and a `Release` build are named as
+untried. `README.md`'s Apple TV paragraph links the guide; its
+generated "Coming soon" badge and the release notes' button are left as
+they are for the owner to decide at TV-005's close.
+`tvos_build.py`'s docstring points to the guide.
+
+TV-005 Task 5 (2026-12-11): a second checkout from the guide alone. A
+fresh agent, given only a clean clone of `main` at 495cd818, the guide,
+the ROM's path and the Apple TV's UDID (and SDL2's archive placed in the
+clone, so no download), built and installed the app over the owner's
+copy (decision 3) with every command passing at the first try and no
+macOS prompt: `sdl` 15 s, the device video tree 6 s on 16 cores (`OK:
+702 weak references, 0 strong`), `profile` 4 s, `app` 3 s, `install`
+2 s, and the app listed on the Apple TV. It reported ten gaps in the
+guide, all fixed: how to check a ROM, which row of `devicectl list
+devices` holds the UDID, quoting the ROM's path, the three expected build
+warnings, what `app` checks and that it prints nothing when they pass,
+`app --device`, how the team is chosen, telling builds apart (the
+version is always 1.0 (1); About / Build Info shows the commit), what an
+update reruns, and where `sdl` puts its download. A second pass over the
+changed steps answered all ten and found four smaller gaps (byte-swapped
+dumps, several identities, `profile` on update, the installed-app check's
+empty output), also fixed. The clone was deleted.
+
+TV-005 Task 6 (2026-12-11), the close. Verification 7: `compare_win32.py
+commits 8cbdcc99 ce12c7ce` built both 32-bit Windows executables (63 s,
+60 s): `identical in loaded code and data`. macOS's whole check, in the
+task-owned tree `build/mac-check` at ce12c7ce: `OK: 705 weak references, 0
+strong`, the gate `401 files compiled, 0 failed`, `OK: 33 narrowings in
+19 files, all allowed`, `OK: ran 600 frames`, 20 missions PASS,
+`macos_harnesses: 60 passed, 2 skipped by name, 0 failed`, and
+`macos_no_rom: OK (exit 3, ...)`. The build printed two warnings that
+predate TV-005: the null character in `port_mission_record_card.c:344`
+(FORK-093 notes it) and the linker reducing `__DATA,__common`'s
+alignment. The 64-bit gate in the aarch64 container over `build/lp64/gate`
+and `gate-video` (`442 files compiled, 0 failed` for the video tree, `OK:
+0 narrowings`, `OK: 3 unprototyped calls in 3 files, all allowed`),
+`lp64_casts.py check` (`OK: 24 truncating casts in 11 files, all
+allowed`) and `lp64_overlays.py check --no-defects` passed. Verification
+6: `test_rom_leak.py` (14, the disk image case run), `test_tvos_build.py`
+(40, among them the refusal of a ROM-sized file and of a ROM's hash in
+an app) and `test_tvos_no_rom.py` (6) pass on the Mac. On `main` the
+package jobs' scans passed in their first run (0f276232, run
+48851450497): Windows `OK: no ROM in 25 files`, Windows x64 24, Linux
+1,216 and Linux x86_64 1,132 (inside their tarball, AppImage and Steam
+Deck zip), the macOS job's unsigned package 23 and signed 24, and the
+simulator app 8, with both no-ROM stops `OK`. That run's
+`macos-arm64-oldest` waited for a `macos-15` runner after every other job,
+`publish` among them, had passed; it was cancelled, and the job removed
+at the owner's word (FORK-093). CI on `main` passed at d5ac18c4 (run
+48857123905). `tvos/strict` holds no commit beyond `main`, so the laptop
+has nothing of TV-005's. Still to see at the owner's next session at the
+television, from TV-004: two controllers at once, and a fresh install's
+icon stage silent until the title.
+
+TV-005's final review (one fresh reviewer over 8cbdcc99..2e782f9a) found
+no critical fault and four important ones, all fixed. `rom_leak.py` now
+fails an archive or a folder given to it that holds no files, though
+other files in the scan pass (an empty disk image mount or AppImage
+extraction had passed beside a package's records). In a folder given to
+the scan it follows a link out of the folder, as `upload-artifact`
+does: a link to a file is scanned as that file under the link's name, a
+link to a folder outside or to nothing fails; links inside a package
+(a disk image's `/Applications`) are still skipped (5 tests).
+`tvos_no_rom.check_app` installs inside its cleanup and reuses
+`tvos_build.end_app` and `wait_uninstalled`, so an app is never left
+from a timed-out install, and a shutdown straight after the uninstall
+cannot bring it back (2 tests; the fake `xcrun` answers
+`get_app_container` and can fail an install). The real check in the
+simulator passed again in 43 s and left it shut down. README's Apple TV
+paragraph no longer says the work is unfinished; the "coming soon"
+buttons and a What's New line for the guide are listed in the Apple TV
+plan as the owner's to decide. Six minor findings were recorded, not
+fixed. The owner decided both the same day: the Apple TV buttons now open the
+guide and say a Mac and an Apple developer account are needed, and
+What's New has a line for the Apple TV (FORK-124).
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1819,6 +1958,9 @@ form CI's older macOS 26 runner is sure to have.
 `scripts/port/test_tvos_sign.py` (new), `scripts/port/test_tvos_menu_rows.py` (new),
 `scripts/port/apple_tv_tv_005.md` (new),
 `scripts/port/rom_leak.py` (new), `scripts/port/test_rom_leak.py` (new),
+`scripts/port/tvos.md` (new), `README.md`,
+`scripts/port/tvos_no_rom.py` (new), `scripts/port/test_tvos_no_rom.py` (new),
+`scripts/port/tvos_sim_testkit.py`,
 `scripts/port/tvos_device.py` (new),
 `scripts/port/test_tvos_device.py` (new),
 `scripts/port/tvos_device_storage.py` (new),

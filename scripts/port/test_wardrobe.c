@@ -8,6 +8,7 @@
 #include "../../port/src/port_arm_mesh.c"
 #include "../../port/src/port_native_arms.c"
 #include "../../port/src/port_grip_mesh.c"
+#include "../../port/src/port_grip_memo.c" /* FORK-075: the grip memo */
 #include "test_wardrobe_lp64.c" /* LP64-003: whole texture and matrix words */
 extern int strcmp(const char *, const char *);
 static struct player player;
@@ -475,7 +476,14 @@ int main(void) {
         for (i=0;i<2;i++) {
             reset(); assert(portWardrobeBuildGrip(&mesh,CUFF_BOILER,BOND_BROSNAN,i,1,127,gripIdentity,NULL));
             assert(mesh.depth && gripTriangles(mesh.color,0,0)==gripTriangles(mesh.depth,1,0));
-
+        }
+        for (i=0;i<2;i++) { /* FORK-075: built from the grip memo, both arms are the same, byte for byte */
+            static u8 fresh[sizeof(arena.bytes)]; s32 size,pass;
+            for (pass=0;pass<3;pass++) { /* worked out, kept, handed back */
+                if (pass<2) portGripMemoReset(pass); reset(); memset(arena.bytes,0,sizeof(arena.bytes));
+                assert(portWardrobeBuildGrip(&mesh,CUFF_BOILER,BOND_BROSNAN,i,0.75f,127,gripIdentity,NULL));
+                if (!pass) { size=used; memcpy(fresh,arena.bytes,size); } else assert(used==size && !memcmp(fresh,arena.bytes,size));
+            }
         }
         assert(!memcmp(saved,mixed,sizeof(mixed)));
     }

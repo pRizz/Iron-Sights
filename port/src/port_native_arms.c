@@ -17,6 +17,8 @@
 #include "port_console.h"
 #include "port_shiny.h"
 #include "port_gfxwords.h"
+#include "port_grip_memo.h"
+#include <stddef.h>
 #include <stdlib.h>
 extern f32 fabsf(f32);
 
@@ -409,17 +411,23 @@ static f32 paSkinWeights(const NativeSkinTriangle *triangle,coord3d point,f32 *w
     return best;
 }
 
-static void paNativeSurface(const coord3d *source,uintptr_t image,Vtx *vertex,f32 light,void *context)
+/* The nearest skin triangle (or -1) and its weights, kept by grips (FORK-075). */
+static s32 paSurfaceSelect(const coord3d *source,uintptr_t image,const NativeArmPose *pose,f32 *weights)
 {
-    const NativeArmPose *pose=context; NativeArmPose sample; coord3d point;
-    f32 best=1e30f,weights[3]; const NativeSkinTriangle *selected=NULL; s32 i,j;
-    if(!pose->skinCount) return;
+    NativeArmPose sample; coord3d point; f32 best=1e30f; s32 i,selected=-1;
+    if(!pose->skinCount) return -1;
     sample=*pose;sample.extension=1;paNativePoint(source,&point,PORT_ARM_FOREARM,&sample);
     for(i=0;i<pose->skinCount;i++) if(pose->skin[i].image==image) {
         f32 candidate[3],distance=paSkinWeights(pose->skin+i,point,candidate);
-        if(distance<best) {best=distance;selected=pose->skin+i;memcpy(weights,candidate,sizeof(weights));}
+        if(distance<best) {best=distance;selected=i;memcpy(weights,candidate,3*sizeof(f32));}
     }
-    if(!selected) return;
+    return selected;
+}
+static void paSurfaceApply(const NativeArmPose *pose,s32 index,const f32 *weights,Vtx *vertex,f32 light)
+{
+    const NativeSkinTriangle *selected; s32 i,j;
+    if(index<0) return;
+    selected=pose->skin+index;
     for(i=0;i<2;i++) {
         f32 value=0;for(j=0;j<3;j++) value+=weights[j]*selected->v[j].v.tc[i];
         vertex->v.tc[i]=(s16)value;
@@ -429,6 +437,8 @@ static void paNativeSurface(const coord3d *source,uintptr_t image,Vtx *vertex,f3
         value*=light;if(value<0)value=0;if(value>255)value=255;vertex->v.cn[i]=(u8)value;
     }
 }
+static void paNativeSurface(const coord3d *source,uintptr_t image,Vtx *vertex,f32 light,void *context)
+{ f32 w[3]; paSurfaceApply(context,paSurfaceSelect(source,image,context,w),w,vertex,light); }
 
 /* The audit switches are fixed for the life of the process. Reading them once
  * matters: this runs for every hand node of every view each frame, and three
@@ -525,8 +535,9 @@ typedef struct {
     NativeArmPose pose;
     NativeArmLayout layout;
     PortGripSpace space;
-    PortGripMap map;
+    PortGripMap map; /* the memo keeps the fields above (PORT_GRIP_PREP) */
     void *context;
+    PortGripMemo *memo;
 } NativeGrip;
 
 static void paGripHand(const coord3d *source,coord3d *target,s32 part,void *context)
@@ -536,16 +547,20 @@ static void paGripHand(const coord3d *source,coord3d *target,s32 part,void *cont
 }
 static void paGripArm(const coord3d *source,coord3d *target,s32 part,void *context)
 {
-    NativeGrip *grip=context; coord3d native;
-    paNativePoint(source,&native,part,&grip->pose);
+    NativeGrip *grip=context; coord3d native; struct { coord3d point; s32 part; } key={*source,part};
+    if (portGripMemoGet(grip->memo,PORT_GRIP_POINT,&key,sizeof(key),&native,sizeof(native))<0) {
+        paNativePoint(source,&native,part,&grip->pose); portGripMemoPut(grip->memo,PORT_GRIP_POINT,&key,sizeof(key),&native,sizeof(native));
+    }
     grip->map(&native,target,part,&grip->space,grip->context);
 }
 static s32 paGripJoin(const coord3d *a,const coord3d *b,PortArmJoinPoint *points,void *context)
 {
-    NativeGrip *grip=context; s32 i,count=paWristJoin(a,b,points,&grip->pose);
-    for (i=0;i<count;i++) { coord3d native=points[i].target;
-        grip->map(&native,&points[i].target,PORT_ARM_FOREARM,&grip->space,grip->context);
-    }
+    NativeGrip *grip=context; coord3d key[2]={*a,*b};
+    s32 i,count=portGripMemoGet(grip->memo,PORT_GRIP_JOIN,key,sizeof(key),points,32*sizeof(*points));
+    if (count<0) { count=paWristJoin(a,b,points,&grip->pose)*(s32)sizeof(*points);
+        portGripMemoPut(grip->memo,PORT_GRIP_JOIN,key,sizeof(key),points,count); }
+    for (count/=(s32)sizeof(*points),i=0;i<count;i++) { coord3d native=points[i].target;
+        grip->map(&native,&points[i].target,PORT_ARM_FOREARM,&grip->space,grip->context); }
     return count;
 }
 static s32 paGripKeep(const Vtx *a,const Vtx *b,const Vtx *c,uintptr_t image,void *context)
@@ -555,29 +570,43 @@ static s32 paGripKeep(const Vtx *a,const Vtx *b,const Vtx *c,uintptr_t image,voi
 }
 static void paGripSurface(const coord3d *source,uintptr_t image,Vtx *vertex,f32 light,void *context)
 {
-    NativeGrip *grip=context;paNativeSurface(source,image,vertex,light,&grip->pose);
+    NativeGrip *grip=context; struct { uintptr_t image; coord3d point; } key={0}; struct { s32 index; f32 weights[3]; } found={0};
+    key.image=image; key.point=*source; /* zeroed first: a 64-bit key has padding */
+    if (portGripMemoGet(grip->memo,PORT_GRIP_SURFACE,&key,sizeof(key),&found,sizeof(found))<0) {
+        found.index=paSurfaceSelect(source,image,&grip->pose,found.weights); portGripMemoPut(grip->memo,PORT_GRIP_SURFACE,&key,sizeof(key),&found,sizeof(found));
+    }
+    paSurfaceApply(&grip->pose,found.index,found.weights,vertex,light);
+}
+/* The arm's fit to the closed hand: the same every frame for one wardrobe. */
+static s32 paGripPrepare(NativeGrip *grip,const ModelRoData_DisplayListRecord *arm,s32 cuff,s32 bond)
+{
+    f32 minZ=32767; s32 i;
+    if (!paLayout(arm,&grip->layout)) return FALSE;
+    for (i=0;i<arm->numVertices;i++) if (arm->Vertices[i].coord.z<minZ) minZ=arm->Vertices[i].coord.z;
+    if (!paNativeFitWithLayout(arm,minZ,0,cuff,bond,&grip->pose,&grip->layout)) {
+        if (getenv("GE_ARM_AUDIT")) portConLogf("ge: grip fit failed ring=%d minz=%.1f\n",grip->layout.count,minZ);
+        return FALSE;
+    }
+    grip->pose.stitch=TRUE; grip->pose.extension=1; paSkinSetup(&grip->pose,arm,&grip->layout);
+    for (i=0;i<3;i++) {
+        grip->space.wrist.f[i]=(grip->pose.targetMin.f[i]+grip->pose.targetMax.f[i])*.5f;
+        grip->space.elbow.f[i]=(grip->pose.targetElbowMin.f[i]+grip->pose.targetElbowMax.f[i])*.5f;
+    }
+    grip->space.elbow.z=minZ;
+    portGripMemoPut(grip->memo,PORT_GRIP_PREP,&arm,sizeof(arm),grip,offsetof(NativeGrip,map));
+    return TRUE;
 }
 
 s32 portWardrobeBuildGrip(PortArmMesh *mesh,s32 cuff,s32 bond,s32 left,f32 light,u8 alpha,PortGripMap map,void *context)
 {
     const PortGripSource *source=portArmGripSource();
     NativeGrip grip; PortArmMesh parts[26]; s32 i,count=0;
-    f32 minZ=32767;
     Gfx *color,*depth;
-    if (!source || !map || !paLayout(source->arm,&grip.layout)) return FALSE;
-    for (i=0;i<source->arm->numVertices;i++) if (source->arm->Vertices[i].coord.z<minZ) minZ=source->arm->Vertices[i].coord.z;
-    if (!paNativeFitWithLayout(source->arm,minZ,0,cuff,bond,&grip.pose,&grip.layout)) {
-        if (getenv("GE_ARM_AUDIT")) portConLogf("ge: grip fit failed ring=%d minz=%.1f\n",grip.layout.count,minZ);
-        return FALSE;
-    }
-    grip.pose.stitch=TRUE; grip.pose.extension=1;
-    paSkinSetup(&grip.pose,source->arm,&grip.layout);
+    if (!source || !map) return FALSE;
+    memset(&grip,0,sizeof(grip)); grip.memo=portGripMemoBegin(cuff,bond,left); /* FORK-075 */
+    if (portGripMemoGet(grip.memo,PORT_GRIP_PREP,&source->arm,sizeof(source->arm),&grip,offsetof(NativeGrip,map))<0
+        && !paGripPrepare(&grip,source->arm,cuff,bond)) return FALSE;
     grip.map=map; grip.context=context;
-    for (i=0;i<3;i++) {
-        grip.space.wrist.f[i]=(grip.pose.targetMin.f[i]+grip.pose.targetMax.f[i])*.5f;
-        grip.space.elbow.f[i]=(grip.pose.targetElbowMin.f[i]+grip.pose.targetElbowMax.f[i])*.5f;
-    }
-    grip.space.elbow.z=minZ;
     for (i=0;i<source->count;i++) {
         if (!portArmMeshBuildFiltered(parts+count,source->parts[i],paGripHand,&grip,light,alpha,paGripKeep,FALSE)) {
             if (getenv("GE_ARM_AUDIT")) portConLogf("ge: grip part rejected index=%d vertices=%d\n",i,source->parts[i]->numVertices);

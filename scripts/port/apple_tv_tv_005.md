@@ -3,11 +3,16 @@
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
-> checkbox (`- [ ]`) syntax for tracking.
+> checkbox (`- [x]`) syntax for tracking.
 
 **Status:** Drafted on 2026-12-11 from read-only measurements at `main`
 d52bf4d8; its three [decisions](#decisions-for-the-owner) accepted by
-the owner as recommended the same day; executed natively.
+the owner as recommended the same day; executed natively. **Done
+(2026-12-11):** Tasks 1 to 6 on `main` f19e3da5..d5ac18c4, CI green at
+d5ac18c4. One step ran otherwise than planned: Task 3's red dispatch
+could not reach a package job, which runs only for `main`; the scanner's
+failure is shown by its tests and Task 1's zipped-ROM check (FORK-123,
+"TV-005 Task 3" and "TV-005 Task 6").
 
 **Goal:** A builder who has only this repository, a Mac with Xcode and
 an Apple TV builds, installs and updates the game from a guide alone;
@@ -188,7 +193,7 @@ simulator; step 4 prints `OK: no ROM in N files` and exits 0.
   ELF runtime, where `unsquashfs` exists), recursively. A file inside
   is hashed by streaming; ROM-sized files are hashed, others only sized.
 
-- [ ] **Step 1: Write the failing tests** in `test_rom_leak.py`, each
+- [x] **Step 1: Write the failing tests** in `test_rom_leak.py`, each
   with a fake hash set (`{sha1(b"fake rom")}`) and files built in a
   temporary folder: `rom_sized_file_fails_whatever_its_name`
   (`x.bin` of `ROM_BYTES` zeros: one leak), `rom_hash_fails_at_any_size`
@@ -201,20 +206,20 @@ simulator; step 4 prints `OK: no ROM in N files` and exits 0.
   -srcfolder`), `appimage_payload_is_opened` (skipped without
   `mksquashfs` and `unsquashfs`; an ELF-headed stub followed by a
   squashfs holding the fake ROM).
-- [ ] **Step 2:** Run `python3 scripts/port/test_rom_leak.py`. Expected:
+- [x] **Step 2:** Run `python3 scripts/port/test_rom_leak.py`. Expected:
   every test fails with `No module named 'rom_leak'`.
-- [ ] **Step 3:** Write `rom_leak.py`; move the ROM facts out of
+- [x] **Step 3:** Write `rom_leak.py`; move the ROM facts out of
   `tvos_build.py` (its `refuse_rom` becomes a call to `scan` on the
   bundle with no unopened package allowed), keeping `test_tvos_build.py`
   passing unchanged but for its import.
-- [ ] **Step 4:** Run both test files. Expected: all pass (the
+- [x] **Step 4:** Run both test files. Expected: all pass (the
   AppImage test skipped on the Mac unless squashfs-tools is installed:
   say so in FORK-123).
-- [ ] **Step 5:** `python3 scripts/port/rom_leak.py scan build/tvos/app
+- [x] **Step 5:** `python3 scripts/port/rom_leak.py scan build/tvos/app
   build/mac/dist` on the Mac. Expected: `OK: no ROM in N files`. Then
   with a copy of the ROM in a scratch folder (deleted after): exit 1
   naming it.
-- [ ] **Step 6:** Task check step 2; FORK-123; commit; push.
+- [x] **Step 6:** Task check step 2; FORK-123; commit; push.
 
 ### Task 2: The simulator app without a ROM
 
@@ -234,22 +239,22 @@ simulator; step 4 prints `OK: no ROM in N files` and exits 0.
   uninstalled after, a failure too. Prints `OK: stopped without a ROM`
   for each. Each `simctl` call has a deadline (60 s; 120 s for a boot).
 
-- [ ] **Step 1: Write the failing tests** with `FakeSimulator`:
+- [x] **Step 1: Write the failing tests** with `FakeSimulator`:
   `headless_stops_by_name` (a stand-in exiting 3 with the line: OK),
   `crash_is_a_failure` (exit 139: fails naming the signal),
   `wrong_message_is_a_failure`, `rom_variable_never_passed` (no
   `SIMCTL_CHILD_GE_ROM` in any recorded spawn), and
   `app_uninstalled_after_failed_launch` (the fake's `launch` failing;
   the recorded calls end with `uninstall`).
-- [ ] **Step 2:** Run them. Expected: they fail for want of the module.
-- [ ] **Step 3:** Write `tvos_no_rom.py` (extend the fake `xcrun` in
+- [x] **Step 2:** Run them. Expected: they fail for want of the module.
+- [x] **Step 3:** Write `tvos_no_rom.py` (extend the fake `xcrun` in
   `tvos_sim_testkit.py` with `install`, `launch` and `uninstall` if it
   needs them, keeping its existing users passing).
-- [ ] **Step 4:** Run the tests, then the real thing:
+- [x] **Step 4:** Run the tests, then the real thing:
   `python3 scripts/port/tvos_no_rom.py build/tvos/headless/IronSights
   build/tvos/app/IronSights.app`. Expected: two `OK` lines; `xcrun simctl
   list devices` shows the simulator as it was before.
-- [ ] **Step 5:** Task check steps 2 and 3; FORK-123; commit; push.
+- [x] **Step 5:** Task check steps 2 and 3; FORK-123; commit; push.
 
 ### Task 3: CI builds the app and scans every package
 
@@ -260,29 +265,29 @@ simulator; step 4 prints `OK: no ROM in N files` and exits 0.
 **Interfaces:**
 - Consumes: `rom_leak.py scan` (Task 1), `tvos_no_rom.py` (Task 2).
 
-- [ ] **Step 1: Measure the runner.** On a branch `tv005-probe`, add a
+- [x] **Step 1: Measure the runner.** On a branch `tv005-probe`, add a
   step to `macos-arm64-tests` printing `xcrun simctl list runtimes` and
   `xcrun simctl list devicetypes | grep -i tv`; dispatch the workflow on
   it. Record the runtimes in FORK-123.
-- [ ] **Step 2:** In `macos-arm64-tests`, after the tvOS video trees:
+- [x] **Step 2:** In `macos-arm64-tests`, after the tvOS video trees:
   `tvos_build.py app --sdk appletvsimulator`, then
   `rom_leak.py scan build/tvos/app`; and, if step 1 found a tvOS
   runtime (decision 1), `tvos_no_rom.py build/tvos/headless/IronSights
   build/tvos/app/IronSights.app` with `timeout-minutes: 10`. No
   artifact is uploaded for tvOS (decision 1 of the parent plan).
-- [ ] **Step 3:** Before each `upload-artifact` of a player package
+- [x] **Step 3:** Before each `upload-artifact` of a player package
   (decision 2), a step `python3 scripts/port/rom_leak.py scan` over the
   same paths: the two Windows jobs, the two Linux jobs (inside their
   container, where `unsquashfs` is), both macOS packages.
-- [ ] **Step 4:** Add `test_rom_leak.py` and `test_tvos_no_rom.py` to the
+- [x] **Step 4:** Add `test_rom_leak.py` and `test_tvos_no_rom.py` to the
   host tests' list beside `test_tvos_menu_rows.py`.
-- [ ] **Step 5:** Push the branch and dispatch. Expected: every job
+- [x] **Step 5:** Push the branch and dispatch. Expected: every job
   green, each scan printing `OK: no ROM in N files` with N above zero,
   the simulator step's two `OK` lines (or its absence recorded, per step
   1). Then a deliberate red: one dispatch with a test step that writes
   a 12 MiB file into the Windows `dist/` before the scan. Expected: that
   job fails naming the file. Drop that commit.
-- [ ] **Step 6:** Land on `main` as one commit cherry-picked without the
+- [x] **Step 6:** Land on `main` as one commit cherry-picked without the
   probe and the red step (no force-push anywhere); FORK-123; delete the
   branch; CI on `main` green.
 
@@ -320,25 +325,25 @@ lines, and says only what a check has run:
 7. **The ROM:** where it goes and where it never does; `rom_leak.py`.
 8. **What it lacks so far.**
 
-- [ ] **Step 1:** Write the guide from the docstring, FORK-123 and the
+- [x] **Step 1:** Write the guide from the docstring, FORK-123 and the
   plans' measurements; each command as it is run, each time measured.
-- [ ] **Step 2:** `python3 scripts/port/fork_inventory.py` (its links)
+- [x] **Step 2:** `python3 scripts/port/fork_inventory.py` (its links)
   and `bun scripts/bright-builds-check.ts all`. Expected: both pass.
-- [ ] **Step 3:** FORK-123; commit; push.
+- [x] **Step 3:** FORK-123; commit; push.
 
 ### Task 5: A second checkout from the guide alone
 
 **Files:**
 - Modify: `scripts/port/tvos.md` (each gap found), `fork_changes/FORK-123.md`
 
-- [ ] **Step 1:** A fresh clone of `origin/main` in the scratchpad.
+- [x] **Step 1:** A fresh clone of `origin/main` in the scratchpad.
   A fresh agent, given only the clone, the ROM's path, the Apple TV's
   UDID and `tvos.md`, and told to use nothing else (no FORK-123, no
   plan, no existing `build/`), builds and installs as the guide says
   (decision 3), reporting every step it had to guess or that failed.
-- [ ] **Step 2:** Each gap fixed in the guide in the checkout; the agent
+- [x] **Step 2:** Each gap fixed in the guide in the checkout; the agent
   redoes the steps it touched in the clone. Expected: a run with no gap.
-- [ ] **Step 3:** The clone and its trees deleted; the Apple TV shows the
+- [x] **Step 3:** The clone and its trees deleted; the Apple TV shows the
   owner's copy installed (`devicectl device info apps`) and no check
   copy. FORK-123; commit; push.
 
@@ -348,14 +353,14 @@ lines, and says only what a check has run:
 - Modify: `scripts/port/apple_tv_plan.md` (the TV-005 row, the plan's
   status), `fork_changes/FORK-123.md`, this plan
 
-- [ ] **Step 1:** The full task check. Verification 7: `compare_win32.py
+- [x] **Step 1:** The full task check. Verification 7: `compare_win32.py
   commits` over TV-005's first and last commit (they touch no game
   code: exit 0), macOS's whole check (`macos.md`'s "Build and check"),
   the Linux 64-bit gate, CI on `main` green. Verification 6: Task 1's
   tests, Task 3's red and green dispatches, `app`'s refusal.
-- [ ] **Step 2:** If `tvos/strict` has commits: the laptop's list, as
+- [x] **Step 2:** If `tvos/strict` has commits: the laptop's list, as
   TV-004's.
-- [ ] **Step 3:** The TV-005 row says Done with the evidence; the plan's
+- [x] **Step 3:** The TV-005 row says Done with the evidence; the plan's
   status line says the Apple TV plan is done, with what is left for the
   owner's next session at the television.
 

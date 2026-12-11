@@ -78,18 +78,16 @@ class ReadmeDownloads(unittest.TestCase):
             with self.subTest(owner=owner):
                 self.assertIn(owner, text)
 
-    def test_coming_soon_button_has_no_link(self):
-        # Apple TV has no package yet: its button must not lead to a missing download.
+    def test_apple_tv_button_opens_the_guide(self):
+        # Apple TV has no download: a builder makes it, so its button opens the builder's guide.
         text = readme()
-        tag = re.search(r'<img src="\.github/readme/appletv\.svg"[^>]*>', text)
-        self.assertIsNotNone(tag)
-        before = text[:tag.start()]
-        self.assertGreater(before.rfind("</a>"), before.rfind("<a "))
+        self.assertRegex(text, r'<a href="scripts/port/tvos\.md"><img src="\.github/readme/appletv\.svg"')
 
 
     def test_buttons_show_what_they_do(self):
         # A download tray on the buttons that fetch a file, an arrow out of a box
-        # (Bootstrap's only even-odd drawing here) on the browser's, none on Apple TV's.
+        # (Bootstrap's only even-odd drawing here) on those that open a page: the browser's
+        # and Apple TV's, which opens the builder's guide.
         def svg(stem):
             return (ROOT / f".github/readme/{stem}.svg").read_text(encoding="utf-8")
 
@@ -97,14 +95,15 @@ class ReadmeDownloads(unittest.TestCase):
             with self.subTest(stem=stem):
                 self.assertIn("Cue: Bootstrap Icons", svg(stem))
                 self.assertNotIn('fill-rule="evenodd"', svg(stem))
-        self.assertIn("Cue: Bootstrap Icons", svg("browser"))
-        self.assertIn('fill-rule="evenodd"', svg("browser"))
-        self.assertNotIn("Cue:", svg("appletv"))
+        for stem in ("browser", "appletv"):
+            with self.subTest(stem=stem):
+                self.assertIn("Cue: Bootstrap Icons", svg(stem))
+                self.assertIn('fill-rule="evenodd"', svg(stem))
 
     def test_release_buttons_name_released_files(self):
         released = released_files(WORKFLOW.read_text(encoding="utf-8"))
         files = {target for _, target, _ in release_buttons.BUTTONS
-                 if target not in (None, release_buttons.BROWSER)}
+                 if target not in (release_buttons.BROWSER, release_buttons.GUIDE)}
         self.assertEqual(files - released, set(), "release notes link to files the release does not publish")
         self.assertEqual(files, linked_files(readme()) & files, "release buttons differ from the README's")
 
@@ -116,19 +115,19 @@ class ReadmeDownloads(unittest.TestCase):
         for image in images:
             self.assertTrue(image.startswith("https://raw.githubusercontent.com/o/r/0123456789abcdef/.github/readme/"))
             self.assertIn(image.split("0123456789abcdef/", 1)[1], CHECKSUMS.read_text(encoding="utf-8"))
-        downloads = [link for link in links if link != release_buttons.PAGES]
+        guide = "https://github.com/o/r/blob/0123456789abcdef/scripts/port/tvos.md"
+        downloads = [link for link in links if link not in (release_buttons.PAGES, guide)]
         self.assertEqual(len(downloads), 4)
         for link in downloads:
             self.assertTrue(link.startswith("https://github.com/o/r/releases/download/build-9.1-0123456789ab/"))
         self.assertIn(release_buttons.PAGES, links)
+        self.assertIn(guide, links)
         self.assertIn("always plays the newest one", text)
 
-    def test_release_coming_soon_button_has_no_link(self):
-        text = release_buttons.notes("t", "c", "o/r")
-        tag = re.search(r'<img src="[^"]*appletv\.svg"[^>]*>', text)
-        self.assertIsNotNone(tag)
-        before = text[:tag.start()]
-        self.assertGreater(before.rfind("</a>"), before.rfind("<a "))
+    def test_release_apple_tv_button_opens_the_guide_at_the_release_commit(self):
+        text = release_buttons.notes("t", "c0ffee", "o/r")
+        self.assertRegex(text, r'<a href="https://github\.com/o/r/blob/c0ffee/scripts/port/tvos\.md">'
+                               r'<img src="[^"]*appletv\.svg"')
 
     def test_release_logos_are_credited(self):
         text = release_buttons.notes("t", "c", "o/r")
