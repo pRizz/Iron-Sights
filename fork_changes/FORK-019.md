@@ -305,12 +305,32 @@ tier, so this was made on `macos/strict` and landed on `main` on
 2026-12-07 by a laptop session, which regenerated the gallery with no
 image cell changed (it draws nothing). FORK-093 has the checks' figures.
 
+**The in-process stage off screen, behind a progress screen (2026-12-10,
+on `tvos/icon-stage-overlay`).** On a fresh Apple TV install the
+in-process stage (TV-003, FORK-123) showed every gun on black, white,
+black and white for about 8 seconds: the stage rendered into the
+off-screen game framebuffer, but the frame-end present copied each frame
+to the TV. Windows, Linux and macOS never showed it (their worker's
+window stays hidden) and the browser's startup screen covered it. The
+owner asked for the frames to stay off screen and a short progress
+indicator meanwhile, and chose a native tvOS overlay over a screen drawn
+in the game's font ([the design](../scripts/port/apple_tv_icon_overlay.md),
+[the plan](../scripts/port/apple_tv_icon_overlay_plan.md)).
+What the progress screen shows comes from a plain C model,
+`port_icon_progress.c`: the stage's start shows "Preparing weapon icons
+0/38", each image made moves the count and the bar, and the stage's end
+(made, failed or timed out) hides it; an update after the end is
+ignored. `test_icon_progress.sh` runs its seven cases at every width
+`harness_widths.sh` offers (64-bit only on the Mac) and is named in
+`windows-release.yml`.
+
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the worker's sound](../port/src/audio_pc.c),
 [format](../port/include/port_icon_cache_format.h),
 [capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
 [startup](../port/src/main.c), [HUD](../port/src/port_hud.c),
-[guide](../scripts/port/weapon_icons.md).
+[guide](../scripts/port/weapon_icons.md),
+[progress model](../port/src/port_icon_progress.c).
 **Validation:** Native generation rendered all 35 images with exact repeated
 pixels in a Unicode cache folder. Reuse, corrupt-cache regeneration and
 unwritable-folder fallback ran successfully on Windows. Regeneration matched
