@@ -14,6 +14,7 @@
 #include "port_icon_cache.h"
 #include "port_modal.h"
 #include "port_icon_cache_format.h"
+#include "port_icon_progress.h"
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -182,10 +183,24 @@ extern "C" int portIconStageBusy(void) { return stage()!=kStageNone; }
 static Uint32 stageStart;
 static void stageProgress(int completed);
 static bool stageSeen;  /* an export draw ran: the stage itself has begun */
+/* The progress screen's state (port_icon_progress.h): begun on the game
+ * thread, stepped on the render thread's captures, ended on the game thread
+ * once the stage is over; the stage's atomic state orders the three. */
+static PortIconProgress progressScreen;
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+extern "C" void portTvosIconProgressShow(int visible, int completed, int total);  /* port_tvos_progress.m */
+#endif
+static void progressShow()
+{
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    portTvosIconProgressShow(progressScreen.visible,progressScreen.completed,progressScreen.total);
+#endif
+}
 extern "C" void portIconStageBegin(void)
 {
     if (!SDL_AtomicCAS(&stageState,kStagePending,kStageActive)) return;
     stageStart=SDL_GetTicks();
+    portIconProgressBegin(&progressScreen,PORT_ICON_IMAGES);
     stageProgress(0);
 }
 #ifdef __EMSCRIPTEN__
@@ -194,10 +209,10 @@ extern "C" const char *portRootPath(const char *name);  /* main.c */
 #endif
 static void stageProgress(int completed)
 {
+    portIconProgressStep(&progressScreen,completed);
+    progressShow();
 #ifdef __EMSCRIPTEN__
     portWebStartupProgress("Preparing weapon icons",(unsigned)completed,PORT_ICON_IMAGES);
-#else
-    (void)completed;
 #endif
 }
 /* The stage ends either way; the HUD keeps names when it failed. */
@@ -221,6 +236,8 @@ extern "C" void portIconStageFrontTick(void)
     if (was==kStageActive && !stageSeen) return;  /* a tick before the stage loaded */
     if (was==kStageActive) stageFinish(false);
     SDL_AtomicSet(&stageState,kStageNone);
+    portIconProgressEnd(&progressScreen);
+    progressShow();
 #ifdef __EMSCRIPTEN__
     portWebStartupProgress("Starting GoldenEye",0,0);
 #endif

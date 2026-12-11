@@ -1627,6 +1627,29 @@ root's, red, then green); the device tree built. The changed C is under
 `GE_TVOS` or in files only Apple builds compile, so the 64-bit gate was
 not rerun.
 
+The weapon icons' first run, off screen (2026-12-10, on
+`tvos/icon-stage-overlay`; FORK-019 has the design and the shared code).
+On a fresh install the in-process icon stage showed every gun on black,
+white, black and white for about 8 seconds. Now the renderer blanks the
+window while the stage runs, a native view (`port_tvos_progress.m`) says
+"Preparing weapon icons N/38" over a bar, the game reads no input under
+it, and the remote's Menu reaches the Home screen meanwhile. In the
+simulator (whose software renderer fails the stage on a repeat capture,
+as at TV-003): at 8 s the screenshot showed the black screen, "Preparing
+weapon icons 0/38" and the bar; the log had `Menu goes to the Home
+screen` and `icon progress shown`; the stage failed at icon 1 after
+6.4 s, and in a 240 s run `icon progress hidden` followed the fade and
+the intro's Rareware logo was on the screen. A 90 s run ended still
+fading (frames of 0.3 to 9 s there); a run of `main` at `baa8deb8`
+(23:07, before this change) also ended in Dam after its stage failed,
+so the simulator needs the longer run. A
+first run clashed with another session's launch on the same simulator
+and went to the background; it was repeated. The simulator, device and
+macOS trees build; `test_tvos_build.py`, `test_tvos_cmake.py`,
+`test_tvos_guards.py`, `test_audit_buffers.py`, `test_tvos_life.sh` and
+`test_icon_progress.sh` pass; the macOS tree's 64-bit gate (435 files)
+and narrowing check pass.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1636,7 +1659,8 @@ not rerun.
 `scripts/port/test_lp64_equiv_pictures.py`,
 `scripts/port/tvos_build.py` (new), `scripts/port/test_tvos_build.py`
 (new), `port/src/port_tvos_store.m` (new), `port/include/port_tvos_store.h`
-(new), `port/src/port_tvos.m`, `port/src/main.c`,
+(new), `port/src/port_tvos.m`, `port/src/port_tvos_progress.m` (new),
+`port/src/main.c`,
 `scripts/port/test_tvos_store.sh` (new), `scripts/port/test_tvos_store.m`
 (new), `scripts/port/test_harness_widths.sh`,
 `.github/workflows/windows-release.yml`,

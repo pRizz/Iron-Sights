@@ -20965,7 +20965,11 @@ void menu_init(void)
          * has no back of its own (port_tvos.h) */
         extern void portTvosAllowHomeMenu(int allow);
         extern int portTvosHomeMenuAllowed(int intro_screen, int files_idle);
-        const s32 intro = current_menu >= MENU_LEGAL_SCREEN && current_menu <= MENU_GOLDENEYE_LOGO;
+        extern int portIconStageBusy(void);
+        /* FORK-019: the icon stage's progress screen counts as an intro
+         * screen: the game reads no input under it, so Menu leaves */
+        const s32 intro = (current_menu >= MENU_LEGAL_SCREEN && current_menu <= MENU_GOLDENEYE_LOGO)
+                          || portIconStageBusy();
         const s32 filesIdle = current_menu == MENU_FILE_SELECT && folder_selection_screen_option_icon == 0
                               && folder_selected_for_deletion < 0 && !portDlgIsOpen();
 

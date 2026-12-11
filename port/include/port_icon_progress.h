@@ -7,6 +7,10 @@
 
 #include <stddef.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef struct PortIconProgress
 {
     int visible;
@@ -26,5 +30,9 @@ void portIconProgressEnd(PortIconProgress *p);
 int portIconProgressLabel(const PortIconProgress *p, char *out, size_t size);
 /* The bar's fill, 0..1; 0 when TOTAL is under 1. */
 float portIconProgressFraction(const PortIconProgress *p);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

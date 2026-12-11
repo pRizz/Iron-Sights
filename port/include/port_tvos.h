@@ -46,4 +46,11 @@ void portTvosLifeTickConsume(void);
  * in it. Unset, nothing changes. */
 void portTvosOpenLog(void);
 
+/* FORK-019: the weapon icon progress screen (port_tvos_progress.m), from
+ * the in-process icon stage's state (port_icon_progress.h): shown over the
+ * game's window while VISIBLE, "Preparing weapon icons COMPLETED/TOTAL"
+ * above a bar; removed when not. Any thread; UIKit work runs on the main
+ * thread. Logs "ge: tvos: icon progress shown" and "... hidden". */
+void portTvosIconProgressShow(int visible, int completed, int total);
+
 #endif

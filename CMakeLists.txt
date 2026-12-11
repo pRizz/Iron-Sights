@@ -966,10 +966,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND GE_VIDEO)
     set(GE_TVOS_INFO_PLIST ${CMAKE_BINARY_DIR}/tvos/Info.plist)
     configure_file(${CMAKE_SOURCE_DIR}/port/tvos/Info.plist.in ${GE_TVOS_INFO_PLIST} @ONLY)
     # TV-003 Task 3: the store keeps the saves in the app's defaults.
+    # FORK-019: the weapon icon progress screen (port_tvos_progress.m).
     target_sources(ge PRIVATE ${CMAKE_SOURCE_DIR}/port/src/port_tvos.m
-        ${CMAKE_SOURCE_DIR}/port/src/port_tvos_store.m ${CMAKE_SOURCE_DIR}/port/src/port_tvos_http.m)
+        ${CMAKE_SOURCE_DIR}/port/src/port_tvos_store.m ${CMAKE_SOURCE_DIR}/port/src/port_tvos_http.m
+        ${CMAKE_SOURCE_DIR}/port/src/port_tvos_progress.m)
     set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_tvos.m ${CMAKE_SOURCE_DIR}/port/src/port_tvos_store.m
-        ${CMAKE_SOURCE_DIR}/port/src/port_tvos_http.m
+        ${CMAKE_SOURCE_DIR}/port/src/port_tvos_http.m ${CMAKE_SOURCE_DIR}/port/src/port_tvos_progress.m
         APPEND PROPERTY COMPILE_OPTIONS -fobjc-arc -Wall -Wextra -Werror)
     target_link_options(ge PRIVATE "LINKER:-sectcreate,__TEXT,__info_plist,${GE_TVOS_INFO_PLIST}")
     set_property(TARGET ge APPEND PROPERTY LINK_DEPENDS ${GE_TVOS_INFO_PLIST})

@@ -346,6 +346,15 @@ capture; a button press can be sent only by a person (a replay applies
 after this point), so the Apple TV run covers it. `test_inputrec_headless`,
 `test_save_widths` and `test_lp64_compare`, which include
 `libultra_shim.c`, pass.
+On tvOS the model drives a native view (`port_tvos_progress.m`,
+`portTvosIconProgressShow`): a black view over the game's window with the
+label in the system font (38 pt, white) and a 600 pt bar under it, added
+when the stage begins, updated as each image is made (from the render
+thread through the main queue), removed when the stage ends, made or not;
+it takes no focus or presses. The browser keeps its own startup screen.
+While the stage is busy the remote's Menu reaches the Home screen
+(`front.c`'s tvOS call counts the stage as an intro screen): with input
+held, the game had no use for it. FORK-123 has the tvOS runs.
 
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the worker's sound](../port/src/audio_pc.c),
@@ -353,7 +362,8 @@ after this point), so the Apple TV run covers it. `test_inputrec_headless`,
 [capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
 [startup](../port/src/main.c), [HUD](../port/src/port_hud.c),
 [guide](../scripts/port/weapon_icons.md),
-[progress model](../port/src/port_icon_progress.c).
+[progress model](../port/src/port_icon_progress.c),
+[tvOS progress screen](../port/src/port_tvos_progress.m).
 **Validation:** Native generation rendered all 35 images with exact repeated
 pixels in a Unicode cache folder. Reuse, corrupt-cache regeneration and
 unwritable-folder fallback ran successfully on Windows. Regeneration matched
