@@ -28,9 +28,9 @@ each) felt like one rumble on the pad, so at the owner's request (2026-12-11,
 and further apart, then placed by feel over several tries (both 50 ms
 later, the second 30 ms later, both 50 ms later again, then both 30 ms
 later with the length back to 80 ms, since a 50 ms pulse sometimes felt
-short, then both 30 ms later again, then the second 20 ms later three
+short, then both 30 ms later again, then the second 20 ms later four
 times): 80 ms each, the first 160 ms after the click and the second
-500 ms after it (`portTrigClickPulse`: 160-240 ms and 500-580 ms). Each
+520 ms after it (`portTrigClickPulse`: 160-240 ms and 520-600 ms). Each
 pulse is:
 
 - the player's own pad thuds through its rumble motors (80 ms, low motor
@@ -105,5 +105,5 @@ Apple TV device tree build with no new warnings; `settings_placement.py`,
 came: the owner found one pulse on the Apple TV "just about right" on
 2026-12-11 and asked for one per snap; two pulses at the sound's spacing
 felt like one, so they were spread apart and moved at the owner's
-request to 160 ms and 500 ms after the click, 80 ms each; that timing is
+request to 160 ms and 520 ms after the click, 80 ms each; that timing is
 still to be felt.
