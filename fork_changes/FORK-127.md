@@ -146,7 +146,8 @@ the watch (`sIsFeedback` in `port/src/port_watchpages.c`), after Whose
 Rounds, all in `[input]` and on that page's Reset This Page list
 (`sResetIsFeedback`): Adaptive Triggers (`adaptive_triggers`, 0 Off,
 1 Light, 2 Standard, 3 Heavy; default 2), Trigger Break Point
-(`trigger_break`, -1 Early, 0 Middle, 1 Late; default 0) and Automatic
+(`trigger_break`, -1 Early, 0 Middle, 1 Late; default 0, which the owner
+chose to keep on 2026-12-11 after the pad tuning) and Automatic
 Rattle (`trigger_rattle`, default 1). `midas.ini` keeps them as numbers,
 as Explosive Rounds does. They are read and clamped by
 `portTrigSdlOptionGet` / `portTrigSdlOptionSet`, which `input_pc.c`'s

@@ -184,3 +184,21 @@ static void test_no_thud_without_click_feel_or_free_motors(void)
     EXPECT(portTrigThudWanted(1, 0, 1, 1) == 0);
     EXPECT(portTrigThudWanted(1, 1, 0, 1) == 0);
 }
+
+static void test_click_pulses_with_each_snap(void)
+{
+    // Act / Assert: the sound's two snaps are 125 ms apart at play speed.
+    EXPECT(portTrigClickPulse(0) == 1);
+    EXPECT(portTrigClickPulse(PORT_TRIG_CLICK_PULSE_MS - 1) == 1);
+    EXPECT(portTrigClickPulse(PORT_TRIG_CLICK_PULSE_MS) == 0);
+    EXPECT(portTrigClickPulse(124) == 0);
+    EXPECT(portTrigClickPulse(125) == 2);
+    EXPECT(portTrigClickPulse(125 + PORT_TRIG_CLICK_PULSE_MS - 1) == 2);
+}
+
+static void test_click_pulses_end_after_the_second(void)
+{
+    // Act / Assert
+    EXPECT(portTrigClickPulse(125 + PORT_TRIG_CLICK_PULSE_MS) == PORT_TRIG_CLICK_OVER);
+    EXPECT(portTrigClickPulse(5000) == PORT_TRIG_CLICK_OVER);
+}

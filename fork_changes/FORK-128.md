@@ -5,7 +5,7 @@ tuning of [FORK-127](FORK-127.md), designed and approved the same day
 ([reload_feel_design.md](../scripts/port/reload_feel_design.md), plan
 [reload_feel_plan.md](../scripts/port/reload_feel_plan.md)). Built on
 FORK-127's branch `claude/dualsense-trigger-feedback-1c9294`, not yet on
-`main`; not yet tried on a pad.
+`main`; tried on the owner's DualSense on the Apple TV.
 
 **Inherited behaviour:** Upstream rumbles a controller only when the game
 drives its Rumble Pak (`portInputRumble` in `port/src/input_pc.c`: a
@@ -14,9 +14,18 @@ draw play the game's "cock" click (`GUN_RIFLECOCK_SFX`, as the hand enters
 `GUN_ANIM_STATE_RELOAD_SWAP` in `gunTickHandState`) and nothing is felt.
 
 **Now:** when the game plays that click, for a reload or a draw, the
-player's controller pulses once (owner decisions, 2026-12-11: both the pad
-and the trigger; reloads and draws alike, as the sound does; caught beside
-the game's own click):
+player's controller pulses twice, once for each of the click's two snaps
+(owner decisions, 2026-12-11: both the pad and the trigger; reloads and
+draws alike, as the sound does; caught beside the game's own click; a
+pulse for each snap the owner hears). The click is one sound, not an
+unload and a reload: decoded from the ROM's sfx bank (sound 50, 1,616
+samples at 22,050 Hz, about 73 ms) and played at key 40 against the
+synth's base of 60, so at 0.315 speed, about 230 ms; its high-passed
+energy shows one snap peaking about 73 ms in and a second, after a clear
+dip, about 200 ms in. The pulses keep that 125 ms spacing: the first
+starts with the click, as the owner found right on the pad, the second
+125 ms later (`portTrigClickPulse`: 0-80 ms and 125-205 ms). Each pulse
+is:
 
 - the player's own pad thuds through its rumble motors (80 ms, low motor
   0x9000, high 0x3000), only with Rumble on for that pad, only on a pad
@@ -25,7 +34,8 @@ the game's own click):
   1's pad when player 1 plays with mouse and keyboard, only while that
   player is in play (not in an attract demo, a pause, the watch or an
   unfocused window, as for the triggers), and never while the game's own
-  rumble burst is running, so a hit's rumble is never cut short;
+  rumble burst is running, so a hit's rumble is never cut short (each
+  pulse checks these again as it starts);
 - on a DualSense with Adaptive Triggers on, the trigger the player fires
   with ticks: an 80 ms Vibration effect across the whole pull (zones 0-9,
   strength 8 at Standard, scaled by the Adaptive Triggers level, 30 Hz),
@@ -63,8 +73,9 @@ player's clicks are never felt later. `portTrigTickFx` is the tick, and
 `PortTrigInput.tick` puts it in place of the trigger's wanted effect on
 the pad only; `portTrigThudWanted` decides the thud.
 [port_trigger_sdl.c](../port/src/port_trigger_sdl.c)'s `portTrigSdlFrame`
-takes both flags each poll (`trigReloadFeel`), times the tick
-(`RELOAD_TICK_MS`) and sends the thud (`RELOAD_THUD_*`); `input_pc.c`
+takes both flags each poll (`trigReloadFeel`, `trigReloadThud`), times
+both pulses from the click with `portTrigClickPulse` and sends a thud
+(`RELOAD_THUD_*`) as each pulse starts; `input_pc.c`
 records when the game's own rumble burst ends (`s_PadRumbleUntil`) and
 passes whether the pad's motors are free (`inputReloadRumbleFree`).
 `gunfire.c` is a strict hand-gallery input, so the gallery is regenerated
@@ -75,7 +86,8 @@ before this reaches `main`, with FORK-127's.
 off, the tick replacing a slack trigger and leaving again, none out of
 play, a click taken once per player, cleared by a reset, dropped when no
 pad takes it, kept through the gun tick that noted it, a pull during the
-tick or a gun ready during it needing a new pull, and no thud out of play)
+tick or a gun ready during it needing a new pull, no thud out of play,
+and the two pulses' timing)
 passed on 2026-12-11 at 64 bits on the Mac, and at 32 and 64 bits in the
 x86_64 container; the aarch64 container's 64-bit gate (`lp64_diagnostics`
 gate, narrowing and unprototyped checks over `build/lp64/gate` and
@@ -84,4 +96,5 @@ tick and the thud's play check now cover (both reproduced by a test that
 failed first). The Mac video and headless trees and the
 Apple TV device tree build with no new warnings; `settings_placement.py`,
 `settings_reset.py`, `test_lp64_equiv*.py` and `test_ads.sh` pass. Still to
-come: tuning on the owner's DualSense on the Mac and the Apple TV.
+came: the owner found one pulse on the Apple TV "just about right" on
+2026-12-11 and asked for one per snap; the two pulses are still to be felt.

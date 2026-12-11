@@ -30,10 +30,8 @@ extern s32 portInputWindowFocused(void);
 PortTrigSettings g_PortTrigSettings = {2, 0, 1};
 int32_t g_PortReloadFeel = 1;
 
-/* Reload Feel: the trigger's tick and the pad's thud, and the thud's two
- * motors (low heavy, high light), tuned on the owner's pad. */
-#define RELOAD_TICK_MS 80
-#define RELOAD_THUD_MS 80
+/* Reload Feel: the thud's two motors (low heavy, high light). The pulses'
+ * timing is portTrigClickPulse's. */
 #define RELOAD_THUD_LOW 0x9000
 #define RELOAD_THUD_HIGH 0x3000
 
@@ -47,7 +45,11 @@ typedef struct
     SDL_GameController *sentCtrl;
     int32_t unsupported; /* SDL refused an effect: plain triggers */
     int32_t isPs5;       /* SDL types the pad in this slot as a DualSense */
-    Uint32 tickUntil;    /* Reload Feel's tick plays until then, or 0 */
+    Uint32 tickAt;       /* Reload Feel: when the trigger's click came */
+    int32_t ticking;     /* its pulses are still playing */
+    Uint32 thudAt;       /* when the pad's click came */
+    int32_t thudding;    /* its pulses are still playing */
+    int32_t thudsSent;   /* pulses already sent as a thud */
 } TrigSlot;
 
 static TrigSlot sSlots[PORT_TRIG_SDL_SLOTS];
@@ -200,31 +202,53 @@ static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
     }
 }
 
-/* Reload Feel: the click's thud on the player's own pad (slot N is player
- * N's), and the start of the tick on the trigger `player` fires from; 1
- * while the tick plays. */
+/* Reload Feel: a thud on the player's own pad (slot N is player N's) at
+ * the start of each of the click's pulses, each checked again for play and
+ * free motors when it comes. */
+static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
+                           Uint32 now, int32_t rumbleFree)
+{
+    if (portTrigTakePadClick(slot) && g_PortReloadFeel)
+    {
+        t->thudAt = now;
+        t->thudding = 1;
+        t->thudsSent = 0;
+    }
+    if (!t->thudding) return;
+    const int32_t pulse = portTrigClickPulse(now - t->thudAt);
+    if (pulse == PORT_TRIG_CLICK_OVER)
+    {
+        t->thudding = 0;
+        return;
+    }
+    if (pulse <= t->thudsSent) return;
+    t->thudsSent = pulse;
+    const int32_t slotInPlay = portPlayerControlsLive(slot) &&
+                               portInputWindowFocused();
+    if (ctrl != NULL &&
+        portTrigThudWanted(1, g_PortReloadFeel, rumbleFree, slotInPlay))
+    {
+        SDL_GameControllerRumble(ctrl, RELOAD_THUD_LOW, RELOAD_THUD_HIGH,
+                                 PORT_TRIG_CLICK_PULSE_MS);
+    }
+}
+
+/* Reload Feel: the thud, and the tick on the trigger `player` fires from;
+ * 1 while one of the tick's pulses plays. */
 static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
                               int32_t player, int32_t rumbleFree)
 {
     const Uint32 now = SDL_GetTicks();
-    const int32_t slotInPlay = portPlayerControlsLive(slot) &&
-                               portInputWindowFocused();
-    if (ctrl != NULL && portTrigThudWanted(portTrigTakePadClick(slot),
-                                           g_PortReloadFeel, rumbleFree,
-                                           slotInPlay))
-    {
-        SDL_GameControllerRumble(ctrl, RELOAD_THUD_LOW, RELOAD_THUD_HIGH,
-                                 RELOAD_THUD_MS);
-    }
+    trigReloadThud(slot, t, ctrl, now, rumbleFree);
     if (player >= 0 && portTrigTakeTriggerClick(player) && g_PortReloadFeel)
     {
-        t->tickUntil = (now + RELOAD_TICK_MS) | 1u;
+        t->tickAt = now;
+        t->ticking = 1;
     }
-    if (t->tickUntil != 0 && SDL_TICKS_PASSED(now, t->tickUntil))
-    {
-        t->tickUntil = 0;
-    }
-    return t->tickUntil != 0;
+    if (!t->ticking) return 0;
+    const int32_t pulse = portTrigClickPulse(now - t->tickAt);
+    if (pulse == PORT_TRIG_CLICK_OVER) t->ticking = 0;
+    return pulse > 0;
 }
 
 void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
@@ -301,7 +325,8 @@ void portTrigSdlForget(int32_t slot)
     t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
     t->sentCtrl = NULL;
     t->unsupported = 0;
-    t->tickUntil = 0;
+    t->ticking = 0;
+    t->thudding = 0;
 }
 
 void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl)

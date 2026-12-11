@@ -281,6 +281,8 @@ int main(void)
     test_ready_during_tick_needs_a_new_pull();
     test_no_thud_out_of_play();
     test_no_thud_without_click_feel_or_free_motors();
+    test_click_pulses_with_each_snap();
+    test_click_pulses_end_after_the_second();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);
