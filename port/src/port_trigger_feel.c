@@ -191,7 +191,7 @@ uint16_t portTrigFireAxis(const PortTrigFx *pull)
 
 void portTrigPadForget(PortTrigPad *pad)
 {
-    const PortTrigPad cleared = {{PORT_TRIG_FX_OFF, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0};
+    const PortTrigPad cleared = {{PORT_TRIG_FX_OFF, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0, 0};
     *pad = cleared;
 }
 
@@ -285,6 +285,16 @@ PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
         pad->armed = 0;
         pad->downInSlack = 0;
     }
+    /* A gun that is not automatic took its shot: the game would fire it
+     * again as soon as it is ready if the trigger stayed down, with no click
+     * to feel, so the pull counts as released until the trigger comes back
+     * below the start and through the break again. A pull on an empty gun
+     * (never ready) still reaches the game, which reloads on it. */
+    if (latched && pad->latched && pad->down && pad->ready &&
+        !in->gun.canFire && !in->gun.automatic && !in->gun.autoFiring)
+    {
+        pad->down = 0;
+    }
     pad->latched = latched;
     out.fireDown = latched ? trigLatchUpdate(pad, in, &pull, &out.fx)
                            : in->axis > in->threshold;
@@ -292,6 +302,7 @@ PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
     pad->lastSent = out.fx;
     pad->haveSent = 1;
     pad->loadout = in->gun.loadout;
+    pad->ready = in->gun.canFire;
     return out;
 }
 
@@ -313,7 +324,7 @@ void portTrigNotesReset(void)
 {
     for (int32_t p = 0; p < PORT_TRIG_PLAYERS; p++)
     {
-        const TrigPlayerNote cleared = {{ITEM_UNARMED, 0, 0, 0, 0}, -1, 0};
+        const TrigPlayerNote cleared = {{ITEM_UNARMED, 0, 0, 0, 0, 0}, -1, 0};
         sNotes[p] = cleared;
     }
 }

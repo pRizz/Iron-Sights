@@ -115,7 +115,7 @@ static const struct PortOptHelp sHelp[] = {
     { "decorative_pellets", "Enemies really fire one shotgun shot; this adds 4 fake pellets. Needs Shotgun Tracers." },
     { "explosive_rounds",   "A small blast where bullets land. Visual: looks only. Explosive: splash damage, to you too." },
     { "explosive_rounds_guards", "Whose bullets explode with Explosive Rounds on: Everyone, guards too, or just Players." },
-    { "adaptive_triggers",  "DualSense: each gun's trigger resists, then breaks as the shot fires. Not with Steam Input or in a browser." },
+    { "adaptive_triggers",  "DualSense: each gun's trigger resists, then breaks as the shot fires; a single-shot gun fires once a pull. Not with Steam Input or in a browser." },
     { "trigger_break",      "DualSense: where along the pull each gun's trigger breaks and fires." },
     { "trigger_rattle",     "DualSense: the trigger rattles with each shot of automatic fire." },
     { "reinforcements",     "Extra guards: clones, more once spotted; 2x to 10x send more and toughen bosses. Best times per level. From next mission." },

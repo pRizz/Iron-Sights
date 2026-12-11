@@ -309,6 +309,7 @@ static void test_hold_survives_wait_between_shots(void)
     // waits (slack) before automatic fire starts.
     PortTrigPad pad = freshPad();
     PortTrigInput in = readyInput(ITEM_AK47, 0);
+    in.gun.automatic = 1;
     portTrigPadUpdate(&pad, &in, &kStandardMiddle);
     in.axis = 32767;
     portTrigPadUpdate(&pad, &in, &kStandardMiddle);

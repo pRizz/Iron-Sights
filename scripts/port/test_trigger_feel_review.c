@@ -26,7 +26,7 @@ static void test_switch_held_through_slack_needs_release(void)
 static void test_dual_hold_without_a_gun_to_fire_is_slack(void)
 {
     // Arrange: both guns empty or reloading, trigger held.
-    PortTrigGun gun = {ITEM_WPPK, 0, 0, 0, ITEM_WPPK};
+    PortTrigGun gun = {ITEM_WPPK, 0, 0, 0, ITEM_WPPK, 0};
 
     // Act
     portTrigApplyDualHold(&gun, 1, 0);
@@ -38,7 +38,7 @@ static void test_dual_hold_without_a_gun_to_fire_is_slack(void)
 static void test_dual_hold_rattles_while_a_gun_fires(void)
 {
     // Arrange: one gun mid-shot, neither idle.
-    PortTrigGun gun = {ITEM_WPPK, 0, 0, 0, ITEM_WPPK};
+    PortTrigGun gun = {ITEM_WPPK, 0, 0, 0, ITEM_WPPK, 0};
 
     // Act
     portTrigApplyDualHold(&gun, 1, 1);
@@ -108,4 +108,36 @@ static void test_hold_past_zone_edge_waits_for_the_click(void)
 
     // Assert
     EXPECT(out.fireDown == 0);
+}
+
+static void test_pistol_needs_a_new_pull_through_the_click(void)
+{
+    // Arrange: a pistol's shot taken at the break; the owner then let R2
+    // up only part way (above the start zone) and squeezed again, with no
+    // resistance to feel (2026-12-11).
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_WPPK, 0);
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 32767;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.gun.canFire = 0;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act
+    in.axis = pistolStartAxis() + 2000;
+    const PortTrigOutput eased = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.gun.canFire = 1;
+    const PortTrigOutput ready = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 32767;
+    const PortTrigOutput squeezed = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 0;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 32767;
+    const PortTrigOutput pulled = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert
+    EXPECT(eased.fireDown == 0);
+    EXPECT(ready.fireDown == 0);
+    EXPECT(squeezed.fireDown == 0);
+    EXPECT(pulled.fireDown == 1);
 }

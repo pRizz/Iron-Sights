@@ -198,7 +198,7 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     TrigSlot *t = &sSlots[slot];
     const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
     uint16_t mask = 0;
-    PortTrigGun gun = {0, 0, 0, 0, 0};
+    PortTrigGun gun = {0, 0, 0, 0, 0, 0};
     PortTrigInput in;
 
     const int32_t player = portTrigSlotFire(slot, &mask, &gun);

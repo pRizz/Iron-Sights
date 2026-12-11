@@ -8,8 +8,9 @@ Built so far: the core module and its tests (Tasks 1 and 2), the game
 hooks that tell it each player's gun and fire button (Task 3), and the SDL
 path that sends the effects and moves the fire point (Task 4), and the
 settings rows (Task 5), and Apple's path on Apple TV (Task 6), with the
-fixes from the whole-branch review. Not yet tried on a DualSense, on any
-platform; tuning on the owner's pad (Task 7) is still to come.
+fixes from the whole-branch review, and tuned with the owner on their
+DualSense on the Mac, over USB and Bluetooth (Task 7, 2026-12-11). Still
+to be tried on Windows and the Apple TV.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -20,7 +21,9 @@ A DualSense's fire trigger is free, and fires once its pull passes
 trigger bound to fire gets Sony's "adaptive trigger" effects:
 - a Weapon effect (resistance, then a break) whose pull depends on the
   weapon class, with the shot fired at the break instead of at
-  `trigger_threshold`;
+  `trigger_threshold`, and, for a gun that is not automatic, one shot a
+  pull: holding fire no longer repeats a pistol, shotgun or launcher, as
+  the original game does, because the repeat came with no break to feel;
 - a rattle at the gun's rate of fire while an automatic weapon, or a
   dual-wield hold of both guns, keeps firing;
 - a slack trigger whenever the gun cannot fire (empty, reloading, switching,
@@ -46,7 +49,12 @@ when the trigger is let back below the pull's start. A finger already past
 the break never fires a gun whose break it did not feel: after play
 resumes, after a draw it was pulled through while slack, after a change
 of pull, or after any change of the guns in hand (`PortTrigGun.loadout`,
-right and left items), even one made while the trigger was slack. A hold
+right and left items), even one made while the trigger was slack. A gun
+that is not automatic (`PortTrigGun.automatic`, no automatic firing rate)
+counts its trigger released the moment it takes its shot (ready, then not
+ready, while down), so the next shot needs the trigger back below the
+start and through the break again; a pull on an empty gun, never ready,
+still reaches the game, which reloads on it. A hold
 that broke a felt break stays down through the same gun's slack between
 shots, and through its reload, so automatic fire continues as the game's
 own held trigger would. Where Apple's status is known it decides the
@@ -121,11 +129,12 @@ video tree (CMake adds it beside `port_tvos.m`, under `-fobjc-arc -Wall
 -Wextra -Werror`).
 
 **macOS:** SDL's HIDAPI driver owns the DualSense there and sends the
-effects itself, so the Mac uses the SDL path. Whether Apple's framework
-could also be used on the Mac, for its `status`, waits on a test with the
-owner's DualSense: set an effect through Apple's framework while SDL
-drives rumble and the light bar, and see whether either undoes the other.
-Until then the Mac build neither compiles nor links the Apple file.
+effects itself, so the Mac uses the SDL path. Apple's framework cannot
+share the pad with it: on 2026-12-11 a test program on the owner's Mac set
+a Weapon effect through `GCDualSenseAdaptiveTrigger` while SDL drove
+rumble and the light bar; SDL's rumble and light bar worked, but Apple's
+effect never applied (its `mode` stayed Off, no resistance on either
+trigger). So the Mac build neither compiles nor links the Apple file.
 
 **Settings:** three rows on Iron Sights > Combat Feedback in both the
 Options folder (`port_sheet_rows_is_feedback` in `src/game/front.c`) and
@@ -164,6 +173,18 @@ passed on 2026-12-11 at 64 bits on the Mac and at 32 and 64 bits in the
 x86_64 container. The 64-bit gate (`lp64_diagnostics.py gate`, `narrowing
 --check`, `unprototyped --check`, `lp64_pointer_types.py check`) passed in
 the aarch64 GCC 13 container, and the Mac video, headless and Apple TV
-device trees build with no new warnings. Still to come: the owner's
-hardware checks (DualSense on Windows, macOS and Apple TV) and the hand
-gallery's regeneration on the Windows PC.
+device trees build with no new warnings. On the owner's DualSense on the Mac (2026-12-11), `GE_TRIGGERTEST`
+over USB and over Bluetooth gave resistance and a click on every class
+at about the right distance and a buzzing rattle, the same over both.
+Its R2 log, sampled every 100 ms, held against the resistance from about
+the start zone (12,000 to 15,000) and clicked between the end zone's axis
+value (21,844 for zone 6, 25,485 for zone 7) and about 1,600 past it over
+Bluetooth (23,400 for zone 6, 25,700 for zone 7), so the shot is taken at
+`portTrigFireAxis`, one zone past the end (25,485 for zone 6), where the
+trigger, falling freely after the click, arrives about a frame later; the
+zones stay linear. In play (Facility, the PP7, KF7 Soviet, a shotgun or
+launcher, a switch while held, pause, watch, death and quit) the owner
+found it "about right", except that a partial release and squeeze fired a
+pistol again with no resistance, fixed by the one-shot-a-pull rule above
+and confirmed by the owner. Still to come: the owner's checks on Windows
+and the Apple TV, and the hand gallery's regeneration on the Windows PC.

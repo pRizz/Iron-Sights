@@ -80,6 +80,7 @@ typedef struct
     int32_t autoFiring;
     int32_t shotsPerSecond;
     int32_t loadout; /* changes when the guns in the player's hands change */
+    int32_t automatic; /* the gun keeps firing while its trigger is held */
 } PortTrigGun;
 
 /* A dual-wield hold (`held`: the trigger held past the game's swap time):
@@ -125,6 +126,7 @@ typedef struct
     int32_t down;
     int32_t downInSlack; /* pulled past the break with no break to feel */
     int32_t loadout;     /* PortTrigGun.loadout at the last update */
+    int32_t ready;       /* PortTrigGun.canFire at the last update */
 } PortTrigPad;
 
 /* Forget what the pad was sent, so the next update sends again (a pad that

@@ -61,6 +61,7 @@ void portTrigGunTick(int32_t dualHold)
     gun.autoFiring = held->weapon_action_state == GUN_ANIM_STATE_FIRE
         && held->weapon_hold_time != 0 && rate > 0 && held->field_88C >= rate;
     gun.shotsPerSecond = trigShotsPerSecond(gun.item);
+    gun.automatic = rate > 0;
     gun.loadout = right | (left << 8);
     portTrigApplyDualHold(&gun, dual && dualHold && g_CurrentPlayer->trigger_down,
                           trigHandFiring(GUNRIGHT) || trigHandFiring(GUNLEFT));
