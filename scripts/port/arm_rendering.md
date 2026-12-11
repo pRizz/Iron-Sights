@@ -135,6 +135,23 @@ target, and a settled ADS (blend 1) takes the original pose path, so its pixels
 match the setting off. Not while dual wielding (no support grip) or in the
 gallery's stock cells. The RC-P90 keeps only its support hand.
 
+**The grip memo** (FORK-075, 2026-12-11). A generated long-gun arm is built
+each frame, but four of its steps give the same result for the same input:
+the fit to the closed hand (`paGripPrepare`), a point's place on the native
+forearm (`paNativePoint` under `paGripArm`), a wrist edge's seam corners
+(`paWristJoin` under `paGripJoin`) and a wrist point's skin triangle and
+weights (`paSurfaceSelect` under `paGripSurface`). `port_grip_memo.c` keeps
+their results per arm (cuff, Bond and side) and hands one back only for the
+exact input bytes it was kept for, so the arm drawn is unchanged. Those
+steps must stay functions of their key and the arm alone: anything else a
+change makes them read (the frame, the gun's pose, a Pose Lab figure, a
+setting) goes into the key or the arm, or the step comes out of the memo.
+The light and the pose are applied after it (`paSurfaceApply`,
+`adsGripPoint`). Run a hidden bench or audit with `GE_GRIP_MEMO_CHECK=1`
+after such a change: it works every step out again and its
+`ge: grip memo:` lines must count no mismatch. `GE_GRIP_MEMO=0` turns the
+memo off.
+
 The hip camera sees the support hand from above and beside the gun, where the
 ADS palm-up cradle floated beside some fore-ends and sank into others, so a
 per-gun hip fit (`sAdsHipGrips`, owner review 2026-11-11) adjusts only the
@@ -319,6 +336,9 @@ Both already run in the Windows release workflow without a ROM. Tests cover:
 - Rigid hand/watch transforms, protected wrist continuity and the rifle body's
   radius independently of its centerline, across all 14 grip pairs and blends,
   including the rocket launcher's trigger grip and tube support.
+- The grip memo (`test_grip_memo.c`, run by `test_wardrobe.sh`): a value
+  only for its own arm, place and key bytes; and both arms built worked out,
+  kept and handed back are the same bytes (`test_wardrobe.c`).
 - Skin-only corrections and terminal material reset on generated arm meshes,
   plus geometry-only fade depth lists.
 - Native skin UV/RGB sampling, light scaling and unknown-material fallback;

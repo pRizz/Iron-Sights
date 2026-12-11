@@ -286,7 +286,11 @@ it like any other.
 **Sources:** [arms](../port/src/ads_hands.c), [declarations and the opacity
 rule](../port/include/port_ads.h), the [renderer tag](../port/fast3d/gfx_pc.cpp)
 (`s_GeGunPainter`), [contract](../scripts/port/arm_rendering.md) and
-the [ROM-free test](../scripts/port/test_hip_arms.c) (included by `test_ads.c`).
+the [ROM-free test](../scripts/port/test_hip_arms.c) (included by `test_ads.c`),
+the [grip memo](../port/src/port_grip_memo.c) with its
+[header](../port/include/port_grip_memo.h) and
+[test](../scripts/port/test_grip_memo.c), and its hooks in
+[port_native_arms.c](../port/src/port_native_arms.c).
 
 **Checks:** `test_ads.sh` (with the new Hip-Fire Arms checks for all 14 grip
 pairs, the hip fits, the painter's-order tag, the dual-wield slide and the
@@ -426,13 +430,74 @@ part in `adsDrawHands`, 0.35 ms a frame inclusive, nearly all of it
 0.12, `paGripArm` 0.09); the render thread draws the extra triangles
 (`gfx_run` +0.16). This is the feature's price with a long gun at the
 hip; Iron Sights > Aiming and Movement > Hip-Fire Arms turns it off. The
-grip's mesh could be kept between frames while the pose stands still, a
-change to the arm code for its own session. With the pistol the default
+grip memo below has since taken about 0.13 ms of the game thread's part
+off. With the pistol the default
 draws nothing more: a `--smoke` of `main` (27ad472) against the branch
 (bd47bf2) with the routes' pistol drew the same batches in every
 scenario, and its timings stayed within the runs' ranges but for matched
 Cradle's median and 99th percentile (+4 and +5 %), a range that also holds
 the branch's other changes. The gallery regenerated on the merged branch changed no image.
+
+**The grip memo (2026-12-11).** Most of a grip build is the same every
+frame: the arm's fit to the closed PP7 hand (`paGripPrepare`), each
+forearm and watch point's place on the native forearm (`paNativePoint`),
+the wrist seam's corners for each edge (`paWristJoin`) and each wrist
+point's skin triangle and weights (`paSurfaceSelect`, split from
+`paNativeSurface`, whose arithmetic is unchanged). Only `adsGripPoint`,
+the step that puts a point where the gun is now, depends on the frame.
+[port_grip_memo.c](../port/src/port_grip_memo.c) keeps those four results
+per arm (cuff, Bond and side; eight arms, the one used longest ago making
+room) in the order a build asks for them, and hands one back only when the
+exact bytes of its input match the ones it was kept for. Anything else is
+worked out again and replaces it, which is what happens each frame to the
+watch's turning hands, so nothing about a result is assumed: a build from
+the memo is the same, bit for bit. Light, alpha and the gun's pose are
+not inputs to any kept result, so walking between lit tiles and fades
+lose nothing. Keys and values are compared and copied a 32-bit word at a
+time, since the game builds `-ffreestanding` and each `memcmp` or `memcpy`
+would be a call into the C library. `GE_GRIP_MEMO=0` builds every frame as
+before, `GE_GRIP_MEMO=log` prints the hits now and then, and
+`GE_GRIP_MEMO_CHECK=1` works everything out again and compares it with
+what is kept (`ge: grip memo:` lines). The arm contracts guide says what a
+new input to those steps must do.
+
+Checked: `test_grip_memo.c` (new, run by `test_wardrobe.sh` at 32 and 64
+bits) covers hits, a changed key, the kinds' own sequences, an empty and a
+growing value, the arms' slots and their eviction, the off switch and the
+check's count; `test_wardrobe.c` builds both arms worked out, kept and
+handed back and requires the same bytes (both failed, as they should, with
+a memo that handed back a neighbouring value). Hidden runs of this
+worktree's Windows build with `GE_GRIP_MEMO_CHECK=1` and
+`GE_BENCH_WEAPON`: the ZMG on all three smoke routes and the KF7, AR33,
+RC-P90, rocket launcher and automatic shotgun on Dam compared about 75
+million kept values with none different. With the memo on, a Cradle run
+handed back 12.06 million values against 79,000 worked out (99.3 %). The
+gallery regenerated with it changed no image. Measured with `stock.py
+--ref ce12c7c --name before` against this build, `--smoke --hidden`, the
+ZMG held (`--env GE_BENCH_WEAPON=9`), three repeats each, hidden runs on
+the owner's laptop while in use:
+
+| Scenario, preset | Avg fps before / after | Game ms before / after | Render ms before / after |
+|---|---:|---:|---:|
+| Cradle fight, default | 300 / 299 | 0.53 / 0.39 | 1.15 / 1.16 |
+| Dam walk, default | 371 / 370 | 0.40 / 0.32 | 0.60 / 0.60 |
+| Temple 4p, default | 298 / 299 | 0.92 / 0.77 | 1.17 / 1.18 |
+| Cradle fight, matched | 395 / 391 | 0.52 / 0.39 | 0.93 / 0.94 |
+| Dam walk, matched | 465 / 464 | 0.40 / 0.31 | 0.53 / 0.53 |
+| Temple 4p, matched | 375 / 375 | 0.92 / 0.77 | 1.08 / 1.08 |
+
+The game thread spends 0.08 to 0.15 ms a frame less; average fps and the
+render thread stay inside the runs' ranges (0 to 13 %), since the render
+thread sets the pace of these unpaced runs on this laptop. A profiled pair
+on Cradle puts `portWardrobeBuildGrip` at 0.36 ms a frame before and 0.23
+after: `paNativePoint`, `paNativeSurface`, `paWristJoin` and
+`portArmSectionBounds` fell from 0.25 ms to nearly nothing, and the memo's
+lookups cost 0.058 (about 2,000 an arm a frame, most of them the wrist
+seam asked twice for each forearm triangle by `armJoinCounts` and
+`armJoinTriangle`). What is left is the build's walk of the display
+lists, `armMapVertex` and `adsGripPoint`, and the render thread's extra
+triangles. Matched Cradle's 1 % low read 9 % lower after, a figure
+without a range of its own in hidden runs; no other cell moved.
 
 The final TV-004 review (2026-12-10) found the arm contracts guide still
 calling the setting off by default; `scripts/port/arm_rendering.md` now
