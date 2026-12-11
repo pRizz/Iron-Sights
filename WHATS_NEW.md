@@ -15,7 +15,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 - Added Look Sensitivity and ADS Sensitivity (Iron Sights > Aiming and Movement): slow the controller's Look stick, or only while aiming, without slowing walking or running; ADS Sensitivity starts at 0.6 ([FORK-126](fork_changes/FORK-126.md))
 - Changed the Enhanced Fonts download to fetch ten files at once, about 17 times faster ([FORK-052](fork_changes/FORK-052.md))
-- Changed Hip-Fire Arms to start on: rifles, SMGs, shotguns and launchers show both hands at the hip too ([FORK-075](fork_changes/FORK-075.md))
+- Changed Hip-Fire Arms to start on in new installs: rifles, SMGs, shotguns and launchers show both hands at the hip too; others can turn it on in Iron Sights > Aiming and Movement ([FORK-075](fork_changes/FORK-075.md))
 
 ## 2026-12-08
 

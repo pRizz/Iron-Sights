@@ -400,3 +400,9 @@ laptop's list for the branch (FORK-123, TV-004 Task 8). The owner turned it on i
 the branch's Apple TV build (a05b08d) the same day and found a rifle at
 the hip looked right.
 
+The final TV-004 review (2026-12-10) found the arm contracts guide still
+calling the setting off by default; `scripts/port/arm_rendering.md` now
+says on by default, off in the gallery and Pose Lab fixtures. The What's
+New line names the menu row, since an install from before wrote
+`hip_arms=0` and keeps it.
+

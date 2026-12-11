@@ -15,7 +15,7 @@ fix one pose while breaking another.
 | Skin shading                 | Native forearm material mapping           | Match generated wrist UV/RGB to the original weapon's same-material skin triangles; keep geometry and alpha fixed. Never recolor/remap the stock hand or change clothing/watch UVs to hide a skin seam.                                                                                             |
 | Pistol hand/sleeve occlusion | First-person weapon depth layer           | Both native hands and added arms use depth testing in the same near projection. A sleeve in front must cover skin regardless of display-list order. Restore the scene projection after each weapon draw and leave the per-frame `G_ZBUFFER` geometry mode on for later split-screen views.          |
 | ADS fade                     | Shared color/depth topology               | Same triangles in both passes; depth lists contain geometry only. Opaque draws omit unused depth lists.                                                                                                                                                                                             |
-| Hip-Fire Arms (FORK-075)     | `adsHipPose` in `ads_hands.c`             | Optional, off by default. Below a settled ADS the same rigid hands draw opaque; the elbow is carried with the gun from the settled ADS pose, and the per-gun `sAdsHipGrips` fit moves only the support hand and elbow, both fading out as the blend rises. Settled ADS and the setting-off fade are unchanged. |
+| Hip-Fire Arms (FORK-075)     | `adsHipPose` in `ads_hands.c`             | Optional, on by default since 2026-12-10 (off in the gallery and Pose Lab fixtures). Below a settled ADS the same rigid hands draw opaque; the elbow is carried with the gun from the settled ADS pose, and the per-gun `sAdsHipGrips` fit moves only the support hand and elbow, both fading out as the blend rises. Settled ADS and the setting-off fade are unchanged. |
 | Graphics on Gun and Hands (FORK-082) | `port_graphics.c`, the renderer's viewmodel span | Owner-requested exception to the colour rules above, active while Tone Mapping or Baked Lighting is on (both on by default in the Windows and Linux builds since 2026-11-15, off in capture runs) with Gun and Hands on. Tone Mapping regrades the finished pixels after the hands draw; Baked Lighting scales the computed vertex colour of every viewmodel draw by one probe multiplier. Vertices, UVs, alpha, triangles, materials, shaders, depth and the native render setup stay untouched; with both off the viewmodel is unchanged. |
 
 ## Graphics on the gun and hands (FORK-082)
@@ -121,8 +121,9 @@ anchored palm origin; the 1.08 multiplier, 2.5 body profile, protected-band
 lengths and elbow targets are unchanged, and native pistols, chopping arms and
 icons keep their own transforms. `test_ads.c` locks the new scale.
 
-**Hip-Fire Arms** (`[display] hip_arms`, off by default; issue #7) keeps the
-generated long-gun arms at the hip. `portAdsHandAlpha` replaces the ADS blend
+**Hip-Fire Arms** (`[display] hip_arms`, on by default since 2026-12-10,
+off in the gallery and Pose Lab fixtures; issue #7) keeps the generated
+long-gun arms at the hip. `portAdsHandAlpha` replaces the ADS blend
 as the arms' gate and opacity in `gunfire.c`: with the setting on it is 1, so
 the arms draw opaque before the gun as a settled ADS does; off, it is the
 blend, as before. `adsSettledGun` rebuilds the settled ADS gun matrix as the
@@ -324,7 +325,7 @@ Both already run in the Windows release workflow without a ROM. Tests cover:
   per-material ownership, clothing/watch preservation and unchanged geometry/alpha.
 - Bracelet clearance around end sections and intermediate bulges in all six wardrobes;
   complete opaque/fading geometry, alpha and original source preservation.
-- Hip-Fire Arms (`test_hip_arms.c`): default off, ini/menu keys, the opacity
+- Hip-Fire Arms (`test_hip_arms.c`): default on, ini/menu keys, the opacity
   rule, dual-wield and native-hand gates, and for all 14 grip pairs an elbow
   fixed to the gun as at the settled ADS pose, unchanged ADS hands, the ADS
   elbow on the settled gun and the eased raise; per-gun hip fits that move only
