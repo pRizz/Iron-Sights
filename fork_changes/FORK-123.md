@@ -1909,6 +1909,26 @@ has nothing of TV-005's. Still to see at the owner's next session at the
 television, from TV-004: two controllers at once, and a fresh install's
 icon stage silent until the title.
 
+TV-005's final review (one fresh reviewer over 8cbdcc99..2e782f9a) found
+no critical fault and four important ones, all fixed. `rom_leak.py` now
+fails an archive or a folder given to it that holds no files, though
+other files in the scan pass (an empty disk image mount or AppImage
+extraction had passed beside a package's records). In a folder given to
+the scan it follows a link out of the folder, as `upload-artifact`
+does: a link to a file is scanned as that file under the link's name, a
+link to a folder outside or to nothing fails; links inside a package
+(a disk image's `/Applications`) are still skipped (5 tests).
+`tvos_no_rom.check_app` installs inside its cleanup and reuses
+`tvos_build.end_app` and `wait_uninstalled`, so an app is never left
+from a timed-out install, and a shutdown straight after the uninstall
+cannot bring it back (2 tests; the fake `xcrun` answers
+`get_app_container` and can fail an install). The real check in the
+simulator passed again in 43 s and left it shut down. README's Apple TV
+paragraph no longer says the work is unfinished; the "coming soon"
+buttons and a What's New line for the guide are listed in the Apple TV
+plan as the owner's to decide. Six minor findings were recorded, not
+fixed.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),

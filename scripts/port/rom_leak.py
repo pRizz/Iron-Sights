@@ -109,14 +109,33 @@ class Scanner:
         if not path.exists():
             self.result.unopened.append(f"{path}: missing")
         elif path.is_dir():
-            self.folder(path, f"{path}/", 0)
+            before = self.result.files
+            self.folder(path, f"{path}/", 0, follow_links=True)
+            if self.result.files == before:
+                self.result.unopened.append(f"{path}: held no files")
         else:
             self.file(path, str(path), 0)
 
-    def folder(self, root: Path, prefix: str, depth: int) -> None:
+    def folder(self, root: Path, prefix: str, depth: int, follow_links: bool = False) -> None:
+        """Scan the files under ROOT. A link is skipped inside a package, whose upload carries the
+        link itself; in a folder given to the scan (FOLLOW_LINKS), whose upload follows links, a link
+        out of ROOT is scanned as its target file, and one to a folder out of ROOT is not opened."""
+        inside = root.resolve()
         for child in sorted(root.rglob("*")):
-            if child.is_file() and not child.is_symlink():
-                self.file(child, prefix + child.relative_to(root).as_posix(), depth)
+            label = prefix + child.relative_to(root).as_posix()
+            if not child.is_symlink():
+                if child.is_file():
+                    self.file(child, label, depth)
+                continue
+            target = child.resolve()
+            if not follow_links or target.is_relative_to(inside):
+                continue
+            if target.is_file():
+                self.file(target, label, depth)
+            elif target.exists():
+                self.result.unopened.append(f"{label}: links to a folder outside the scan")
+            else:
+                self.result.unopened.append(f"{label}: links to nothing")
 
     def file(self, path: Path, label: str, depth: int) -> None:
         with path.open("rb") as stream:
@@ -149,8 +168,11 @@ class Scanner:
         if depth >= MAX_DEPTH or archive == "unknown":
             self.result.unopened.append(f"{label}: cannot look inside ({archive}, depth {depth})")
             return
+        before = self.result.files + len(self.result.leaks) + len(self.result.unopened)
         try:
             getattr(self, archive)(path, label, depth + 1)
+            if self.result.files + len(self.result.leaks) + len(self.result.unopened) == before:
+                self.result.unopened.append(f"{label}: opened as {archive} but held no files")
         except (OSError, ValueError, EOFError, zipfile.BadZipFile, tarfile.TarError,
                 subprocess.SubprocessError) as error:
             self.result.unopened.append(f"{label}: cannot open as {archive} ({error})")

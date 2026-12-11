@@ -2,8 +2,9 @@
 
 FakeSimulator puts a fake `xcrun` first on PATH and sets IRONSIGHTS_TVOS_SIMULATOR, so a harness
 starts its child through tvos_sim as it would in the simulator. The fake records `simctl install`,
-`launch`, `terminate` and `uninstall` (TV-005 Task 2), a launch printing FAKE_LAUNCH_OUTPUT and
-exiting FAKE_LAUNCH_EXIT; it runs `xcrun simctl spawn UDID CHILD` as simctl does in the
+`launch`, `terminate`, `uninstall` and `get_app_container` (TV-005 Task 2; no app is ever found
+installed), a launch printing FAKE_LAUNCH_OUTPUT and exiting FAKE_LAUNCH_EXIT, an install exiting
+FAKE_INSTALL_EXIT; it runs `xcrun simctl spawn UDID CHILD` as simctl does in the
 measurements (scripts/port/apple_tv_tv_001.md): it runs CHILD
 in a device data folder of its own, with only the SIMCTL_CHILD_ variables (unprefixed) and a PATH,
 passes an exit status through, and for a signal n prints simctl's line and exits 128 + n. Each spawn
@@ -22,7 +23,7 @@ import tvos_sim
 UDID = 'FAKE-SIMULATOR-UDID'
 FAKE_XCRUN = '''\
 import json, os, subprocess, sys
-APP_VERBS = ('install', 'launch', 'terminate', 'uninstall')
+APP_VERBS = ('install', 'launch', 'terminate', 'uninstall', 'get_app_container')
 arguments = sys.argv[1:]
 if arguments[:1] == ['simctl'] and len(arguments) > 2 and arguments[1] in APP_VERBS:
     with open(os.environ['FAKE_XCRUN_LOG'], 'a') as log:
@@ -32,7 +33,9 @@ if arguments[:1] == ['simctl'] and len(arguments) > 2 and arguments[1] in APP_VE
     if arguments[1] == 'launch':
         sys.stdout.write(os.environ.get('FAKE_LAUNCH_OUTPUT', ''))
         sys.exit(int(os.environ.get('FAKE_LAUNCH_EXIT', '0')))
-    sys.exit(0)
+    if arguments[1] == 'install':
+        sys.exit(int(os.environ.get('FAKE_INSTALL_EXIT', '0')))
+    sys.exit(2 if arguments[1] == 'get_app_container' else 0)
 if arguments[:2] != ['simctl', 'spawn'] or len(arguments) < 4:
     print(f'fake xcrun: unexpected arguments {arguments}', file=sys.stderr)
     sys.exit(99)

@@ -13,6 +13,8 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from tvos_sim_testkit import FakeSimulator  # noqa: E402
+import tvos_build  # noqa: E402
+import tvos_sim  # noqa: E402
 import tvos_no_rom  # noqa: E402
 
 NO_ROM = "ge: romdata: NO ROM - tried argv[1], GE_ROM"
@@ -22,6 +24,9 @@ class NoRomTests(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.folder)
+        settle = mock.patch.object(tvos_build, "UNINSTALL_SETTLE_SECONDS", 0)
+        settle.start()
+        self.addCleanup(settle.stop)
 
     def stand_in(self, body: str) -> Path:
         game = self.folder / "IronSights"
@@ -78,8 +83,8 @@ class NoRomTests(unittest.TestCase):
             line = tvos_no_rom.check_app(bundle)
             verbs = [spawn["argv"][1] for spawn in simulator.spawns()]
         # Assert
-        self.assertEqual((line.startswith("OK: stopped without a ROM"), verbs[0], verbs[-1]),
-                         (True, "install", "uninstall"))
+        self.assertEqual((line.startswith("OK: stopped without a ROM"), verbs[0], "uninstall" in verbs),
+                         (True, "install", True))
 
     def test_app_uninstalled_after_failed_launch(self):
         # Arrange
@@ -90,7 +95,28 @@ class NoRomTests(unittest.TestCase):
                 tvos_no_rom.check_app(bundle)
             verbs = [spawn["argv"][1] for spawn in simulator.spawns()]
         # Assert
-        self.assertEqual(verbs[-1], "uninstall")
+        self.assertIn("uninstall", verbs)
+
+    def test_app_waits_until_the_uninstall_is_done(self):
+        # Arrange
+        bundle = self.app()
+        with FakeSimulator() as simulator, mock.patch.dict(os.environ, {"FAKE_LAUNCH_OUTPUT": NO_ROM + "\n"}):
+            # Act
+            tvos_no_rom.check_app(bundle)
+            verbs = [spawn["argv"][1] for spawn in simulator.spawns()]
+        # Assert
+        self.assertEqual(verbs[-2:], ["uninstall", "get_app_container"])
+
+    def test_app_uninstalled_after_failed_install(self):
+        # Arrange
+        bundle = self.app()
+        with FakeSimulator() as simulator, mock.patch.dict(os.environ, {"FAKE_INSTALL_EXIT": "1"}):
+            # Act
+            with self.assertRaises(tvos_sim.SimulatorError):
+                tvos_no_rom.check_app(bundle)
+            verbs = [spawn["argv"][1] for spawn in simulator.spawns()]
+        # Assert
+        self.assertEqual(verbs[-2:], ["uninstall", "get_app_container"])
 
 
 if __name__ == "__main__":

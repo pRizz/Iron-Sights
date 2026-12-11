@@ -27,6 +27,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import tvos_build  # noqa: E402
 import tvos_sim  # noqa: E402
 
 NO_ROM_LINE = "ge: romdata: NO ROM"
@@ -75,22 +76,33 @@ def check_app(app: Path) -> str:
     """Installs APP, launches it with no ROM and uninstalls it, a failure too; its OK line, or NoRomError."""
     udid = os.environ[tvos_sim.VARIABLE]
     bundle_id = plistlib.loads((app / "Info.plist").read_bytes())["CFBundleIdentifier"]
-    tvos_sim.checked_simctl("install", udid, str(app))
     try:
-        try:
-            done = subprocess.run(["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process",
-                                   udid, bundle_id], env=tvos_sim.environment(child_env()), capture_output=True,
-                                  text=True, timeout=LAUNCH_SECONDS)
-        except subprocess.TimeoutExpired as error:
-            raise NoRomError(f"{bundle_id} did not stop within {LAUNCH_SECONDS} s") from error
-        text = done.stdout + done.stderr
-        if done.returncode != 0:
-            raise NoRomError(f"simctl launch {bundle_id} failed ({done.returncode}):\n{text}")
-        return judge(f"{app}, {tvos_sim.where()}", None, text)
-    finally:
-        # The app has normally ended already, when terminate fails; uninstall is what must succeed.
-        tvos_sim.simctl("terminate", udid, bundle_id)
-        tvos_sim.checked_simctl("uninstall", udid, bundle_id)
+        # Inside the try: an install that timed out may still finish (tvos_build.installed).
+        tvos_sim.checked_simctl("install", udid, str(app))
+        line = launch(app, udid, bundle_id)
+    except BaseException:
+        tvos_build.end_app(udid, bundle_id)
+        raise
+    # The app has normally ended already, when terminate fails; the uninstall must succeed, and is
+    # waited for, since a shutdown straight after it brought the app back (tvos_build.wait_uninstalled).
+    tvos_sim.simctl("terminate", udid, bundle_id)
+    tvos_sim.checked_simctl("uninstall", udid, bundle_id)
+    tvos_build.wait_uninstalled(udid, bundle_id)
+    return line
+
+
+def launch(app: Path, udid: str, bundle_id: str) -> str:
+    """Launches the installed BUNDLE_ID with no ROM; its OK line, or NoRomError."""
+    try:
+        done = subprocess.run(["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process",
+                               udid, bundle_id], env=tvos_sim.environment(child_env()), capture_output=True,
+                              text=True, timeout=LAUNCH_SECONDS)
+    except subprocess.TimeoutExpired as error:
+        raise NoRomError(f"{bundle_id} did not stop within {LAUNCH_SECONDS} s") from error
+    text = done.stdout + done.stderr
+    if done.returncode != 0:
+        raise NoRomError(f"simctl launch {bundle_id} failed ({done.returncode}):\n{text}")
+    return judge(f"{app}, {tvos_sim.where()}", None, text)
 
 
 def main(argv=None) -> int:

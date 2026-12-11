@@ -161,6 +161,56 @@ class ScanTests(unittest.TestCase):
         # Assert
         self.assertEqual(len(hashes), 3)
 
+    def test_an_archive_holding_no_files_fails_beside_other_files(self):
+        # Arrange
+        write(self.folder / "empty.zip", zip_bytes({}))
+        write(self.folder / "notes.txt", b"notes")
+        # Act
+        result = self.scan(self.folder)
+        # Assert
+        self.assertEqual(result.unopened, [f"{self.folder}/empty.zip: opened as zip but held no files"])
+
+    def test_a_folder_holding_no_files_fails_beside_other_files(self):
+        # Arrange
+        (self.folder / "empty").mkdir()
+        notes = write(self.folder / "notes.txt", b"notes")
+        # Act
+        result = self.scan(self.folder / "empty", notes)
+        # Assert
+        self.assertEqual(result.unopened, [f"{self.folder / 'empty'}: held no files"])
+
+    def test_a_link_to_a_rom_outside_the_folder_fails(self):
+        # Arrange
+        rom = write(self.folder / "elsewhere/game.z64", FAKE_ROM)
+        dist = self.folder / "dist"
+        dist.mkdir()
+        (dist / "game.bin").symlink_to(rom)
+        # Act
+        result = self.scan(dist)
+        # Assert
+        self.assertEqual(result.leaks, [f"{dist}/game.bin"])
+
+    def test_a_link_to_a_folder_outside_is_not_opened(self):
+        # Arrange
+        write(self.folder / "elsewhere/notes.txt", b"notes")
+        dist = self.folder / "dist"
+        write(dist / "readme.txt", b"readme")
+        (dist / "more").symlink_to(self.folder / "elsewhere")
+        # Act
+        result = self.scan(dist)
+        # Assert
+        self.assertEqual(result.unopened, [f"{dist}/more: links to a folder outside the scan"])
+
+    def test_a_link_inside_the_folder_is_scanned_once(self):
+        # Arrange
+        dist = self.folder / "dist"
+        write(dist / "a.txt", b"a")
+        (dist / "b.txt").symlink_to(dist / "a.txt")
+        # Act
+        result = self.scan(dist)
+        # Assert
+        self.assertEqual((result.files, result.ok), (1, True))
+
     @unittest.skipUnless(sys.platform == "darwin", "hdiutil is macOS's")
     def test_dmg_is_opened(self):
         # Arrange

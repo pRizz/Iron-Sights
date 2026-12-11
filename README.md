@@ -89,8 +89,8 @@ Windows 10/11, an x86-compatible CPU and an OpenGL 3.3-capable graphics driver a
 
 **Apple TV:** a build you make on your own Mac and install on your own Apple
 TV with your own ROM; there is no download or App Store version. How to build,
-install and update it is in [the Apple TV guide](scripts/port/tvos.md); the
-work is still being finished: see [the Apple TV plan](scripts/port/apple_tv_plan.md).
+install and update it is in [the Apple TV guide](scripts/port/tvos.md), and the
+work behind it in [the Apple TV plan](scripts/port/apple_tv_plan.md).
 
 For the embedded build time, commit and clickable source/build/release links, open **Options > Gameplay > Iron Sights > System > About / Build Info**; the watch has the same entry. Windows links are blue and underlined and open in your default browser. Local or modified builds are labeled accordingly. The release page supplies signed provenance, hashes and build-input details; see [verification and maintainer instructions](scripts/port/releases.md).
 
