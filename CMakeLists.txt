@@ -668,6 +668,7 @@ if(GE_HEADLESS)
         ${CMAKE_SOURCE_DIR}/port/src/audio_pc.c
         ${CMAKE_SOURCE_DIR}/port/src/video.c
         ${CMAKE_SOURCE_DIR}/port/src/input_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c
         ${CMAKE_SOURCE_DIR}/port/src/port_xwayland_pointer.c
         ${CMAKE_SOURCE_DIR}/port/src/raphnet.c)
     # port_baked_trace.c includes SDL.h for its bake thread; headless has no
@@ -926,10 +927,11 @@ if(GE_VIDEO)
 else()
     set(FAST3D_SRC)
     # video.c/input_pc.c/raphnet.c are GE_VIDEO-only; exclude them from the port glob,
-    # with input_pc.c's XWayland pointer reset.
+    # with input_pc.c's XWayland pointer reset and its DualSense trigger effects.
     list(REMOVE_ITEM PORT_SRC
         ${CMAKE_SOURCE_DIR}/port/src/video.c
         ${CMAKE_SOURCE_DIR}/port/src/input_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c
         ${CMAKE_SOURCE_DIR}/port/src/port_xwayland_pointer.c
         ${CMAKE_SOURCE_DIR}/port/src/raphnet.c
         ${UPDATER_SRC})

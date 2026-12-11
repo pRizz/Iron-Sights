@@ -33,6 +33,7 @@
 #include "port_console.h" /* the tilde console: fixed keys feed it below */
 #include "port_input_prompt.h"
 #include "port_stick_scale.h" /* FORK-126: Look and ADS Sensitivity */
+#include "port_trigger_sdl.h" /* FORK-127: DualSense adaptive triggers */
 #ifdef GE_TVOS
 #include "port_remote.h" /* TV-003: the Siri Remote, told by its shape */
 #include "port_tvos_remote.h" /* TV-003: the remote's keys as a remote */
@@ -372,6 +373,11 @@ static int inputEntryDown(SDL_Joystick *joy, int idx, const PadMapEntry *e)
         return SDL_JoystickGetButton(joy, e->idx);
     case 'a':
         ax = inputMapAxis(idx, e->idx);   /* swap_sticks */
+        if (e->dir > 0)
+        {   /* FORK-127: a DualSense fire trigger fires at its break */
+            int32_t down;
+            if (portTrigSdlJoyAxisDown(idx, ax, &down)) return down;
+        }
         v = SDL_JoystickGetAxis(joy, ax);
         rest = inputAxisRest(idx, ax, v);
         if (rest <= -24000 && e->dir > 0)
@@ -1025,6 +1031,7 @@ static void inputOpenController(int cidx, int jidx)
     SDL_GameControllerSetPlayerIndex(s_Pads[cidx], cidx);
 #endif
     s_PadInstance[cidx] = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(s_Pads[cidx]));
+    portTrigSdlForget(cidx); /* FORK-127: send its trigger effect afresh */
     portConLogf("ge: input: controller '%s' -> player %d (rumble %d)\n",
             SDL_GameControllerName(s_Pads[cidx]), cidx + 1, s_PadHasRumble[cidx]);
 
@@ -1057,6 +1064,7 @@ static void inputCloseController(int cidx)
     if (s_Pads[cidx] != NULL)
     {
         portConLogf("ge: input: controller removed from player %d\n", cidx + 1);
+        portTrigSdlRelease(cidx, s_Pads[cidx]); /* FORK-127 */
         SDL_GameControllerClose(s_Pads[cidx]);
         s_Pads[cidx] = NULL;
         s_PadHasRumble[cidx] = 0;
@@ -8091,6 +8099,63 @@ void portInputPollTick(void)
     inputP1DeviceSettingsCheck();   /* a different device is player 1: its own settings */
 }
 
+/* FORK-127: the fixed map's trigger test, at the break for a DualSense's
+ * fire trigger and at trigger_threshold otherwise */
+static int inputTrigCtrlDown(int idx, SDL_GameController *c, SDL_GameControllerAxis a)
+{
+    int32_t down;
+
+    if (portTrigSdlCtrlAxisDown(idx, a, &down))
+    {
+        return down;
+    }
+    return SDL_GameControllerGetAxis(c, a) > s_OptTrigThreshold;
+}
+
+/* FORK-127 (port_trigger_sdl.h): the trigger this slot's map binds to the
+ * N64 fire button - Z, or R in a twin-stick 2.x style */
+int32_t portInputTrigFireAxis(int32_t slot, uint16_t n64Mask,
+                              SDL_GameControllerAxis *ctrlAxis, int32_t *joyAxis)
+{
+    static const SDL_GameControllerAxis kTriggers[2] =
+        { SDL_CONTROLLER_AXIS_TRIGGERRIGHT, SDL_CONTROLLER_AXIS_TRIGGERLEFT };
+    const int row = (n64Mask == Z_TRIG) ? PM_Z : (n64Mask == R_TRIG) ? PM_R : -1;
+    SDL_GameController *c;
+    int t, a;
+
+    if (slot < 0 || slot >= INPUT_MAX_PADS || row < 0 || (c = s_Pads[slot]) == NULL)
+    {
+        return 0;
+    }
+    if (!s_PadMapCustom[slot] && !s_PadMapSeeded[slot])
+    {   /* the fixed map: RT is Z, LT is R */
+        *ctrlAxis = (row == PM_Z) ? SDL_CONTROLLER_AXIS_TRIGGERRIGHT : SDL_CONTROLLER_AXIS_TRIGGERLEFT;
+        *joyAxis = -1;
+        return 1;
+    }
+    for (t = 0; t < 2; t++)
+    {
+        const SDL_GameControllerButtonBind b = SDL_GameControllerGetBindForAxis(c, kTriggers[t]);
+
+        if (b.bindType != SDL_CONTROLLER_BINDTYPE_AXIS)
+        {
+            continue;
+        }
+        for (a = -1; a < PM_MAX_ALT; a++)
+        {
+            const PadMapEntry *e = (a < 0) ? &s_PadMap[slot][row] : &s_PadMapAlt[slot][row][a];
+
+            if (e->kind == 'a' && e->dir > 0 && inputMapAxis(slot, e->idx) == b.value.axis)
+            {
+                *ctrlAxis = kTriggers[t];
+                *joyAxis = b.value.axis;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
 void portInputPadMerge(s32 idx, OSContPad *pad)
 {
     SDL_GameController *ctrl;
@@ -8108,6 +8173,9 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
     {
         return;
     }
+    /* FORK-127: the DualSense trigger's effect and fire point for this poll,
+     * before any early return below, so leaving play always frees it */
+    portTrigSdlFrame(idx, s_Pads[idx], s_OptTrigThreshold);
     {   /* A stall (window drag, Alt+Enter, GPU hitch) must not expire the twin
          * latches, since the tick that re-arms them never ran. A latch live at
          * the last merge ages at most 50 ms per merge, never beyond one fresh
@@ -8654,8 +8722,8 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
     if (SDL_GameControllerGetButton(ctrl, SDL_CONTROLLER_BUTTON_DPAD_LEFT))     buttons |= CONT_LEFT;
     if (SDL_GameControllerGetButton(ctrl, SDL_CONTROLLER_BUTTON_DPAD_RIGHT))    buttons |= CONT_RIGHT;
 
-    if (SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > s_OptTrigThreshold) buttons |= CONT_G; /* Z: fire */
-    if (SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_TRIGGERLEFT)  > s_OptTrigThreshold) buttons |= CONT_R; /* aim */
+    if (inputTrigCtrlDown(idx, ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) buttons |= CONT_G; /* Z: fire */
+    if (inputTrigCtrlDown(idx, ctrl, SDL_CONTROLLER_AXIS_TRIGGERLEFT))  buttons |= CONT_R; /* aim */
 
     /* swap_sticks: the Move stick becomes the right one and the Look stick -
      * with the C emulation that rides on it - the left one */

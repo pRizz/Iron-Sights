@@ -4,9 +4,12 @@
 on branch `claude/dualsense-trigger-feedback-1c9294`, not yet on `main`.
 The design is [adaptive_triggers_design.md](../scripts/port/adaptive_triggers_design.md).
 The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_plan.md).
-Built so far: the core module and its tests (Tasks 1 and 2) and the game
-hooks that tell it each player's gun and fire button (Task 3). Nothing sends
-an effect yet, so the game plays as before.
+Built so far: the core module and its tests (Tasks 1 and 2), the game
+hooks that tell it each player's gun and fire button (Task 3), and the SDL
+path that sends the effects and moves the fire point (Task 4). Not yet
+tried on a DualSense; the settings rows and the Apple path are still to
+come, so for now the feature is on at Standard / Middle / rattle with no
+way to turn it off but `[input]` keys that do not exist yet.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -55,6 +58,34 @@ two guns, either), automatic fire from the second shot of a hold, or a
 dual-wield hold past the swap time, and the shots a second
 (`60 / (rate * portTickCadence)`; 8 for a held pair of guns that are not
 automatic, to be tuned).
+
+[port_trigger_sdl.c](../port/src/port_trigger_sdl.c) runs once a poll
+for each pad slot (`portTrigSdlFrame`, called at the top of
+`portInputPadMerge` before its early returns): it asks which player fires
+from the slot, finds the trigger the slot's map binds to that button
+(`portInputTrigFireAxis` in `input_pc.c`: the seeded or custom map's Z row,
+or R for twin-stick, matched to the controller's TRIGGERLEFT or
+TRIGGERRIGHT binding; on the fixed map RT is Z and LT is R), treats the
+player as in play only while `portPlayerControlsLive` holds and the window
+has focus, and sends a changed effect with `SDL_GameControllerSendEffect`
+as SDL's 47-byte `DS5EffectsState_t` (enable bit 0x04 for the right
+trigger at byte 10, 0x08 for the left at byte 21). Only a pad SDL types
+as `SDL_CONTROLLER_TYPE_PS5` gets effects, never in the browser build; a
+pad that refuses one (Steam Input, an Apple TV pad through SDL, `hidapi=0`)
+is logged once and keeps plain triggers until it reconnects. When fire
+moves to the other trigger the old one is freed first. `inputEntryDown`
+and the fixed map ask `portTrigSdlJoyAxisDown` / `portTrigSdlCtrlAxisDown`
+for the fire trigger, so the break replaces `trigger_threshold` there and
+nowhere else. A pad that opens is sent its effect afresh; one that closes
+is sent Off first; at exit an `atexit` handler sends Off to every trigger
+holding an effect and waits 50 ms, because SDL writes effects from its
+own thread and drops what is queued when it shuts down.
+`GE_TRIGGER_LOG=1` logs each effect sent
+(`ge: trigger: slot N fx M start S end E str T hz H`).
+`GE_TRIGGERTEST=<SDL index>` (in `main.c` beside `GE_RUMBLETEST`) holds
+each class's Weapon effect, a rifle rattle and Off on R2 for 8 seconds
+each, printing R2's position ten times a second, then exits. CMake drops
+the file wherever it drops `input_pc.c` (headless and non-video trees).
 
 Shared hooks in upstream files, each inside `#ifndef TARGET_N64`:
 `gunTickGameplay` in `src/game/gunfire.c` ends with

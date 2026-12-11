@@ -1,0 +1,279 @@
+/* DualSense adaptive triggers (FORK-127): asks port_trigger_feel.c for each
+ * pad's effect once a poll, sends it through SDL when it changed, and keeps
+ * the fire point input_pc.c reads back. SDL lays the DualSense's output
+ * report out as its DS5EffectsState_t: enable bits first, the right
+ * trigger's block at byte 10 and the left's at 21, 47 bytes in all. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <ultra64.h>
+
+#include "port_console.h"
+#include "port_trigger_sdl.h"
+
+extern s32 portPlayerControlsLive(s32 p);
+extern s32 portInputWindowFocused(void);
+
+#define DS5_EFFECTS_SIZE 47
+#define DS5_ENABLE_RIGHT_TRIGGER 0x04
+#define DS5_ENABLE_LEFT_TRIGGER 0x08
+#define DS5_RIGHT_TRIGGER_OFFSET 10
+#define DS5_LEFT_TRIGGER_OFFSET 21
+/* At quit SDL's output thread writes what is queued within a few ms; wait
+ * this long for the Off to reach the pad before the process ends. */
+#define TRIG_QUIT_FLUSH_MS 50
+#define TRIG_TEST_HOLD_MS 8000
+#define TRIG_TEST_PRINT_MS 100
+
+PortTrigSettings g_PortTrigSettings = {2, 0, 1};
+
+typedef struct
+{
+    PortTrigPad pad;
+    int32_t fireDown;
+    SDL_GameControllerAxis ctrlAxis; /* the fire trigger this poll */
+    int32_t joyAxis;                 /* its raw joystick axis, or -1 */
+    SDL_GameControllerAxis sentAxis; /* holds an effect, or INVALID */
+    SDL_GameController *sentCtrl;
+    int32_t unsupported; /* SDL refused an effect: plain triggers */
+} TrigSlot;
+
+static TrigSlot sSlots[PORT_TRIG_SDL_SLOTS];
+static int32_t sAtExitSet;
+
+static int32_t trigLogOn(void)
+{
+    static int32_t sLog = -1;
+    if (sLog < 0) sLog = getenv("GE_TRIGGER_LOG") != NULL;
+    return sLog;
+}
+
+static int32_t trigSlotValid(int32_t slot)
+{
+    return slot >= 0 && slot < PORT_TRIG_SDL_SLOTS;
+}
+
+static int32_t trigIsDualSense(SDL_GameController *ctrl)
+{
+#if defined(__EMSCRIPTEN__) || !SDL_VERSION_ATLEAST(2, 0, 16)
+    (void) ctrl;
+    return 0; /* no effects in a browser; SDL too old to send them */
+#else
+    return ctrl != NULL &&
+           SDL_GameControllerGetType(ctrl) == SDL_CONTROLLER_TYPE_PS5;
+#endif
+}
+
+static int32_t trigSend(SDL_GameController *ctrl, SDL_GameControllerAxis axis,
+                        const PortTrigFx *fx)
+{
+#if SDL_VERSION_ATLEAST(2, 0, 16)
+    Uint8 report[DS5_EFFECTS_SIZE];
+    const int32_t right = axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
+
+    SDL_zeroa(report);
+    report[0] = right ? DS5_ENABLE_RIGHT_TRIGGER : DS5_ENABLE_LEFT_TRIGGER;
+    portTrigEncodeDs5(fx, &report[right ? DS5_RIGHT_TRIGGER_OFFSET
+                                        : DS5_LEFT_TRIGGER_OFFSET]);
+    return SDL_GameControllerSendEffect(ctrl, report, sizeof report) == 0;
+#else
+    (void) ctrl;
+    (void) axis;
+    (void) fx;
+    return 0;
+#endif
+}
+
+static void trigAtExit(void)
+{
+    const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
+    int32_t sent = 0;
+
+    for (int32_t slot = 0; slot < PORT_TRIG_SDL_SLOTS; slot++)
+    {
+        TrigSlot *t = &sSlots[slot];
+        if (t->sentAxis == SDL_CONTROLLER_AXIS_INVALID || t->sentCtrl == NULL)
+            continue;
+        sent |= trigSend(t->sentCtrl, t->sentAxis, &off);
+        t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
+    }
+    if (sent) SDL_Delay(TRIG_QUIT_FLUSH_MS);
+}
+
+/* Send `fx` to the trigger `axis`, remembering which trigger holds one. */
+static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
+                        SDL_GameControllerAxis axis, const PortTrigFx *fx)
+{
+    if (!trigSend(ctrl, axis, fx))
+    {
+        portConLogf("ge: trigger: slot %d refused an effect (%s); plain "
+                    "triggers until it reconnects\n", slot, SDL_GetError());
+        t->unsupported = 1;
+        t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
+        portTrigPadForget(&t->pad);
+        return;
+    }
+    if (trigLogOn())
+    {
+        portConLogf("ge: trigger: slot %d fx %d start %d end %d str %d hz %d\n",
+                    slot, (int) fx->mode, fx->start, fx->end, fx->strength,
+                    fx->frequency);
+    }
+    t->sentAxis = fx->mode == PORT_TRIG_FX_OFF ? SDL_CONTROLLER_AXIS_INVALID
+                                               : axis;
+    t->sentCtrl = ctrl;
+    if (!sAtExitSet && t->sentAxis != SDL_CONTROLLER_AXIS_INVALID)
+    {
+        sAtExitSet = atexit(trigAtExit) == 0;
+    }
+}
+
+void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
+                      int32_t threshold)
+{
+    if (!trigSlotValid(slot)) return;
+    TrigSlot *t = &sSlots[slot];
+    const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
+    uint16_t mask = 0;
+    PortTrigGun gun = {0, 0, 0, 0};
+    PortTrigInput in;
+
+    const int32_t player = portTrigSlotFire(slot, &mask, &gun);
+    t->ctrlAxis = SDL_CONTROLLER_AXIS_INVALID;
+    t->joyAxis = -1;
+    in.dualsense = trigIsDualSense(ctrl) && !t->unsupported;
+    in.inPlay = player >= 0 && portPlayerControlsLive(player) &&
+                portInputWindowFocused();
+    in.hasFireAxis = player >= 0 && ctrl != NULL &&
+                     portInputTrigFireAxis(slot, mask, &t->ctrlAxis, &t->joyAxis);
+    in.gun = gun;
+    in.axis = in.hasFireAxis ? SDL_GameControllerGetAxis(ctrl, t->ctrlAxis) : 0;
+    in.threshold = threshold;
+    in.apple = PORT_TRIG_APPLE_UNKNOWN;
+
+    /* Fire moved to the other trigger (a style or binding change): free the
+     * old one first, and send the new one its effect whatever it was. */
+    if (t->sentAxis != SDL_CONTROLLER_AXIS_INVALID && in.hasFireAxis &&
+        t->sentAxis != t->ctrlAxis && ctrl != NULL)
+    {
+        trigDeliver(slot, t, ctrl, t->sentAxis, &off);
+        portTrigPadForget(&t->pad);
+    }
+
+    const PortTrigOutput out = portTrigPadUpdate(&t->pad, &in,
+                                                 &g_PortTrigSettings);
+    t->fireDown = out.fireDown;
+    if (!out.send || !in.dualsense) return;
+
+    const SDL_GameControllerAxis target = in.hasFireAxis ? t->ctrlAxis
+                                                         : t->sentAxis;
+    if (target == SDL_CONTROLLER_AXIS_INVALID) return;
+    trigDeliver(slot, t, ctrl, target, &out.fx);
+}
+
+int32_t portTrigSdlJoyAxisDown(int32_t slot, int32_t joyAxis, int32_t *down)
+{
+    if (!trigSlotValid(slot)) return 0;
+    const TrigSlot *t = &sSlots[slot];
+    if (!t->pad.latched || t->joyAxis < 0 || joyAxis != t->joyAxis) return 0;
+    *down = t->fireDown;
+    return 1;
+}
+
+int32_t portTrigSdlCtrlAxisDown(int32_t slot, SDL_GameControllerAxis axis,
+                                int32_t *down)
+{
+    if (!trigSlotValid(slot)) return 0;
+    const TrigSlot *t = &sSlots[slot];
+    if (!t->pad.latched || t->joyAxis >= 0 || axis != t->ctrlAxis) return 0;
+    *down = t->fireDown;
+    return 1;
+}
+
+void portTrigSdlForget(int32_t slot)
+{
+    if (!trigSlotValid(slot)) return;
+    TrigSlot *t = &sSlots[slot];
+    portTrigPadForget(&t->pad);
+    t->fireDown = 0;
+    t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
+    t->sentCtrl = NULL;
+    t->unsupported = 0;
+}
+
+void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl)
+{
+    if (!trigSlotValid(slot)) return;
+    TrigSlot *t = &sSlots[slot];
+    const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
+    if (ctrl != NULL && t->sentAxis != SDL_CONTROLLER_AXIS_INVALID)
+    {
+        trigSend(ctrl, t->sentAxis, &off);
+    }
+    portTrigSdlForget(slot);
+}
+
+/* ---- GE_TRIGGERTEST ---------------------------------------------------- */
+
+static void trigTestHold(SDL_GameController *ctrl, const char *name,
+                         const PortTrigFx *fx)
+{
+    const int32_t sent = trigSend(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, fx);
+    printf("ge: triggertest: %s (mode %d start %d end %d str %d hz %d)%s\n",
+           name, (int) fx->mode, fx->start, fx->end, fx->strength,
+           fx->frequency, sent ? "" : " - SDL refused it");
+    fflush(stdout);
+    for (Uint32 waited = 0; waited < TRIG_TEST_HOLD_MS;
+         waited += TRIG_TEST_PRINT_MS)
+    {
+        SDL_GameControllerUpdate();
+        printf("ge: triggertest:   R2 %5d\n",
+               SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
+        fflush(stdout);
+        SDL_Delay(TRIG_TEST_PRINT_MS);
+    }
+}
+
+void portInputTriggerTestAndExit(const char *arg)
+{
+    const int32_t index = SDL_atoi(arg);
+    const PortTrigSettings standard = {2, 0, 1};
+    static const struct
+    {
+        const char *name;
+        PortTrigClass c;
+    } kClasses[] = {{"pistol", PORT_TRIG_PISTOL},
+                    {"rifle", PORT_TRIG_RIFLE},
+                    {"shotgun", PORT_TRIG_SHOTGUN},
+                    {"launcher", PORT_TRIG_LAUNCHER}};
+    const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
+
+    if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) != 0)
+    {
+        printf("ge: triggertest: SDL init failed: %s\n", SDL_GetError());
+        exit(1);
+    }
+    SDL_GameController *ctrl = SDL_GameControllerOpen(index);
+    if (ctrl == NULL)
+    {
+        printf("ge: triggertest: no controller at index %d: %s\n", (int) index,
+               SDL_GetError());
+        exit(1);
+    }
+    printf("ge: triggertest: '%s' type %d; pull R2 through each effect\n",
+           SDL_GameControllerName(ctrl), (int) SDL_GameControllerGetType(ctrl));
+    for (size_t i = 0; i < sizeof kClasses / sizeof *kClasses; i++)
+    {
+        const PortTrigFx fx = portTrigWeaponFx(kClasses[i].c, &standard);
+        trigTestHold(ctrl, kClasses[i].name, &fx);
+    }
+    {
+        const PortTrigFx rattle = portTrigRattleFx(PORT_TRIG_RIFLE, &standard, 10);
+        trigTestHold(ctrl, "rattle", &rattle);
+    }
+    trigTestHold(ctrl, "off", &off);
+    SDL_Delay(TRIG_QUIT_FLUSH_MS);
+    SDL_GameControllerClose(ctrl);
+    printf("ge: triggertest: done\n");
+    fflush(stdout);
+    exit(0);
+}
