@@ -627,7 +627,7 @@ padN_stickmode.
                       |            | and half the ADS spread and kick bonus;
                       |            | both guns stay at the hip. 0 = two guns
                       |            | keep the original moving red reticle
-  hip_arms            | 0          | 1 = the rifles', SMGs', shotguns' and
+  hip_arms            | 1          | 1 = the rifles', SMGs', shotguns' and
                       |            | launchers' generated ADS hands and arms
                       |            | also show at the hip, held as in ADS;
                       |            | 0 = only while aiming. Not dual wielding

@@ -43,7 +43,7 @@ SKIPPED_OPTIONS = ('MIDAS_SENTRY_INCLUDE_DIR', 'MIDAS_SENTRY_DSN')
 SETTINGS = ('[display]\nfullscreen=window\nvsync=1\nmaxfps=60\ntickhz=60\n'
     'msaa=1\nrender_thread=0\nwidescreen=1\nhfov_wide=90\nlow_res=0\nfiltering=bilinear\nfilter_2d=1\n'
     'aim_mode=1\nsight_on_screen=0\nammo_on_screen=0\nalways_crosshair=0\nweapon_hud=0\nalways_health=0\n'
-    'mission_timer=0\nhit_markers=0\ndamage_indicators=0\nobjective_notifications=0\nmission_hints=0\n'
+    'mission_timer=0\nhit_markers=0\ndamage_indicators=0\nobjective_notifications=0\nmission_hints=0\nhip_arms=0\n'
     'music_volume=0\nsfx_volume=0\n[input]\nmouse=0\n')
 
 

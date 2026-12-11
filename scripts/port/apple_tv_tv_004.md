@@ -579,7 +579,13 @@ including the two late HD uploads in Dam and the prompts left unconfirmed.
 - [ ] **Step 2:** If `tvos/strict` has commits: the laptop's list, as
   TV-003's (merge `main`, `worktree_build.py`, `hand_gallery.py generate`
   and `verify`, commit, fast-forward `main`, push). The row says "Ready
-  for the laptop" until then.
+  for the laptop" until then. Added 2026-12-10, before the fast-forward:
+  the branch also holds the Enhanced Fonts download ten at once (FORK-052)
+  and Hip-Fire Arms on by default (FORK-075); the regenerated gallery
+  should change no image, and Hip-Fire Arms owes the smoke benchmark and a
+  profile, `main` before against the branch after, with
+  `--env GE_SPAWNWEAPON=rcp90` so the routes hold an SMG at the hip; its
+  figures go in FORK-075.
 - [ ] **Step 3:** On `main`, the task check again; the row says Done with
   verification 3's evidence and the hand-over to TV-005.
 

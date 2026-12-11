@@ -2485,7 +2485,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "aim_lock=%d\n", s_CfgAimLock);
     fprintf(f, "aim_mode=1\n");
     fprintf(f, "dual_ads=1\n");     /* PORT_DUAL_ADS_DEFAULT (FORK-108) */
-    fprintf(f, "hip_arms=0\n");     /* PORT_HIP_ARMS_DEFAULT (FORK-075) */
+    fprintf(f, "hip_arms=1\n");     /* PORT_HIP_ARMS_DEFAULT (FORK-075) */
     fprintf(f, "ads_spread=%d\nads_recoil=%d\n", PORT_ADS_ACCURACY_DEFAULT, PORT_ADS_ACCURACY_DEFAULT);
     fprintf(f, "ads_aim_assist=0\n"); /* PORT_AIM_ASSIST_DEFAULT (FORK-109) */
     fprintf(f, "show_aim_assist_cone=0\n"); /* PORT_AIM_ASSIST_DEBUG_DEFAULT (FORK-109) */

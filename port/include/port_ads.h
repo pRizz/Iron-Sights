@@ -63,12 +63,13 @@ Gfx *portAdsDrawHandsBehindGun(Gfx *gdl, s32 item, const Mtxf *gun);
  * depth writes kept for the arms drawn after it (FORK-075, G_NOOP 0x64). */
 Gfx *portAdsGunPainterTag(Gfx *gdl, s32 on);
 
-/* Hip-Fire Arms (FORK-075, [display] hip_arms, 0 off by default): the long
+/* Hip-Fire Arms (FORK-075, [display] hip_arms, on by default since 2026-12-10,
+ * the owner's choice; off before, as the stock game has no hip hands): the long
  * guns' generated ADS arms also show at the hip, opaque and riding rigidly
  * with the gun in their settled ADS shape. Off, they fade in with the ADS
  * blend as before. Dual wielding keeps the right gun's trigger hand while the
  * support arm slides down out of view (and back once the left gun goes). */
-#define PORT_HIP_ARMS_DEFAULT 0
+#define PORT_HIP_ARMS_DEFAULT 1
 s32 portAdsHandsOptionGet(const char *key, s32 *value);
 s32 portAdsHandsOptionSet(const char *key, s32 value);
 /* Per player tick, every tick (dual wield blocks the ADS tick's later steps). */

@@ -41,7 +41,8 @@ rise 18 units as they do, so at the hip (blend 0) nothing draws. Players asked
 to keep those arms on all the time.
 
 **Gameplay > Iron Sights > Aiming and Movement > Hip-Fire Arms** (`[display]
-hip_arms`, default 0) keeps them at the hip, opaque. The arm keeps its settled
+hip_arms`, default 1 since 2026-12-10, 0 before) keeps them at the hip,
+opaque. The arm keeps its settled
 ADS shape relative to the gun: `adsSettledGun` rebuilds the settled ADS gun
 matrix (view-facing basis, ADS pitch and roll, muzzle-derived sight pose, as
 the gallery fixture builds it in `gunfire.c`) and `adsGunCarried` carries the
@@ -52,9 +53,9 @@ ADS the original pose path runs, so ADS pixels are the same with the setting
 on or off, and with it off the fade is unchanged. Hands, wrists, scale,
 wardrobe meshes, watch and the RC-P90's support-only grip are FORK-004's. Dual
 wielding keeps the right gun's trigger hand and slides the support arm away
-(below). Off by default because the
-stock game has no hip hands and FORK-004's ADS-only arms are the established
-look.
+(below). It was off by default until 2026-12-10, because the stock game
+has no hip hands and FORK-004's ADS-only arms were the established look;
+the owner then chose it on for every platform (below).
 
 The hip camera sees the support hand from above and beside the gun. In the
 first play-test the ADS palm-up cradle left fingers floating beside the Klobb,
@@ -375,3 +376,25 @@ AR33 cell).
 `test_hand_gallery.py` passed. The owner then play-tested the Windows build
 and approved it. Other wardrobes and levels were not captured; the captures
 were standing stills, not walking; the browser build is not run locally.
+
+**On by default (owner decision, 2026-12-10).** Playing the Apple TV build,
+the owner asked for both hands on by default on every platform: Hip-Fire
+Arms' default is now 1 (`PORT_HIP_ARMS_DEFAULT`, `port/include/port_ads.h`;
+the written `midas.ini` in `port/src/video.c`; `tools/midas_ini_help.txt`;
+Reset This Page follows the macro). A `midas.ini` that already holds
+`hip_arms=0`, written by every earlier build, keeps it: no migration, so a
+player who never chose turns it on in the menu. The hand gallery's fixture
+and Pose Lab's new run folders now write `hip_arms=0`, so their plain hip
+views stay plain and the gallery's 36 Hip-Fire Arms cells still come from
+the capture switch alone; no gallery image should change. `test_dual_ads.c`'s
+two-gun block, which checks the arms with the setting off, now sets it off
+itself. Checks on the Mac, on `tvos/strict`: `test_hip_arms.c` (in
+`test_ads.sh`) failed on the new default, then passed; `test_ads.sh`,
+`test_wardrobe.sh`, `test_pose_lab.sh`, `test_hand_gallery.py`,
+`test_pose_lab.py`, `settings_placement.py` and `settings_reset.py` pass.
+Not yet run: the smoke benchmark and profile `AGENTS.md` asks for, since
+the default now draws these arms every frame a long gun is held at the hip
+(the benchmark's routes hold the starting pistol; `GE_SPAWNWEAPON=rcp90`
+gives them an SMG), and the gallery's regeneration; both are on the
+laptop's list for the branch (FORK-123, TV-004 Task 8).
+

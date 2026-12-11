@@ -97,13 +97,16 @@ static void testDualAdsHandChange(void)
     portAdsTick();
     assert(portAdsBlend() == 0.0f && portAdsDualBlend() == 0.5f);
 
-    /* Long guns' generated arms follow the sight pose only: none here. */
+    /* With Hip-Fire Arms off, long guns' generated arms follow the sight
+     * pose only: none here (on, testHipArmsDual). */
+    portJoyPortOptionSet("hip_arms", 0);
     dualAdsHold(GUNRIGHT, ITEM_AK47);
     dualAdsHold(GUNLEFT, ITEM_AK47);
     portAdsTick();
     assert(portAdsDualBlend() == 1.0f && portAdsHandAlpha(ITEM_AK47) == 0.0f);
     dualAdsHold(GUNRIGHT, ITEM_WPPKSIL);
     dualAdsHold(GUNLEFT, ITEM_WPPKSIL);
+    portJoyPortOptionSet("hip_arms", PORT_HIP_ARMS_DEFAULT);
 }
 
 /* Entered in two-gun ADS, Aim held. */

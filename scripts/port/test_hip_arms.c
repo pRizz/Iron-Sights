@@ -154,8 +154,9 @@ static void testHipArms(void)
     Mtxf identity, turn, settled, hipGun;
     s32 value = -1, grip, left;
 
-    /* Arrange: off by default, and the ini and menu paths reach the setting. */
-    assert(portJoyPortOptionGet("hip_arms", &value) && value == PORT_HIP_ARMS_DEFAULT && value == 0);
+    /* Arrange: on by default (owner decision, 2026-12-10), and the ini and
+     * menu paths reach the setting. */
+    assert(portJoyPortOptionGet("hip_arms", &value) && value == PORT_HIP_ARMS_DEFAULT && value == 1);
     assert(portJoyPortSetOption("hip_arms", "1") && portJoyPortOptionGet("hip_arms", &value) && value == 1);
     assert(portJoyPortOptionSet("hip_arms", 0) && portJoyPortOptionGet("hip_arms", &value) && value == 0);
 
