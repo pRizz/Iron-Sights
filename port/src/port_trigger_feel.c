@@ -406,8 +406,8 @@ int32_t portTrigTakePadClick(int32_t player)
 /* The pulses' starts after the click: the sound's snaps are 125 ms apart
  * at play speed (FORK-128), but pulses that close felt like one, and the
  * owner placed them by feel after the click (2026-12-11). */
-#define TRIG_CLICK_FIRST_MS 130
-#define TRIG_CLICK_SECOND_MS 410
+#define TRIG_CLICK_FIRST_MS 160
+#define TRIG_CLICK_SECOND_MS 440
 
 int32_t portTrigClickPulse(uint32_t sinceMs)
 {

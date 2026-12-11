@@ -188,21 +188,21 @@ static void test_no_thud_without_click_feel_or_free_motors(void)
 static void test_click_pulses_twice_with_a_clear_gap(void)
 {
     // Act / Assert: two 80 ms pulses, 200 ms apart so they feel like two,
-    // the first 130 ms after the click (tuned with the owner, 2026-12-11).
+    // the first 160 ms after the click (tuned with the owner, 2026-12-11).
     EXPECT(PORT_TRIG_CLICK_PULSE_MS == 80);
     EXPECT(portTrigClickPulse(0) == 0);
-    EXPECT(portTrigClickPulse(129) == 0);
-    EXPECT(portTrigClickPulse(130) == 1);
-    EXPECT(portTrigClickPulse(209) == 1);
-    EXPECT(portTrigClickPulse(210) == 0);
-    EXPECT(portTrigClickPulse(409) == 0);
-    EXPECT(portTrigClickPulse(410) == 2);
-    EXPECT(portTrigClickPulse(489) == 2);
+    EXPECT(portTrigClickPulse(159) == 0);
+    EXPECT(portTrigClickPulse(160) == 1);
+    EXPECT(portTrigClickPulse(239) == 1);
+    EXPECT(portTrigClickPulse(240) == 0);
+    EXPECT(portTrigClickPulse(439) == 0);
+    EXPECT(portTrigClickPulse(440) == 2);
+    EXPECT(portTrigClickPulse(519) == 2);
 }
 
 static void test_click_pulses_end_after_the_second(void)
 {
     // Act / Assert
-    EXPECT(portTrigClickPulse(490) == PORT_TRIG_CLICK_OVER);
+    EXPECT(portTrigClickPulse(520) == PORT_TRIG_CLICK_OVER);
     EXPECT(portTrigClickPulse(5000) == PORT_TRIG_CLICK_OVER);
 }
