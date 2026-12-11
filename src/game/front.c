@@ -1335,7 +1335,7 @@ void frontUpdateControlStickPosition(void) {
         }
     }
 #endif
-#ifdef GE_TVOS
+#if defined(GE_TVOS) && defined(GE_VIDEO)   /* input_pc.c is video-only */
     {   /* TV-004 Task 7: the Siri Remote's ring, the C buttons in play, moves
          * the pointer here (port_remote.h) */
         extern s32 portInputRemoteRingP1(s32 *dx, s32 *dy); /* input_pc.c */
