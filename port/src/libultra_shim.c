@@ -423,6 +423,7 @@ __attribute__((weak)) s32 portInputOptionSet(const char *key, s32 value)
 }
 
 extern s32 portConIsOpen(void); /* port_console.c - always linked */
+extern int portIconStageBusy(void); /* weapon_cache.cpp, or port_icon_stubs.c */
 
 /** Weak defaults: no SDL headless, so there are no input devices to pick
  * between - the watch's Controller page offers mouse and keyboard only and
@@ -1456,8 +1457,11 @@ void osContGetReadData(OSContPad *data)
                 e = getenv("GE_DRIVE");
                 if ((e != NULL) && (e[0] != '0')) mpdrive = 1;
             }
-            if (portConIsOpen()) {
-                /* Console open: every pad reads neutral, not just the keyboard,
+            if (portConIsOpen() || portIconStageBusy()) {
+                /* FORK-019: the in-process icon stage reads no input either;
+                 * a press could move Bond, open the watch or spoil a capture
+                 * while the progress screen covers the stage.
+                 * Console open: every pad reads neutral, not just the keyboard,
                  * because a controller reaches joy_port through
                  * portInputPadMerge and a held stick would steer Bond while
                  * typing. The commit below still runs with all-zero downs so
@@ -1477,7 +1481,7 @@ void osContGetReadData(OSContPad *data)
         }
 
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
-        { extern void portWebTouchPoll(OSContPad *pad); portWebTouchPoll(&data[0]); }
+        if (!portIconStageBusy()) { extern void portWebTouchPoll(OSContPad *pad); portWebTouchPoll(&data[0]); }
 #endif
         { /* Port suite (joy_port.c): every source has ORed its "down" bits
            * (keyboard -> pad 0 in videoGetPad, controller custom maps -> their

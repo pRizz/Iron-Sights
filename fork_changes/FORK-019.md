@@ -332,6 +332,20 @@ the same call as before. On the Mac (`GE_ICON_STAGE=1`, a hidden window,
 a scratch data root and cache folder) the build before and after each
 made 38/38 and wrote a cache (4,039 and 3,804 ms), and the two caches are
 byte-identical, so blanking the window changes nothing captured.
+Input reads neutral while the stage is busy (`libultra_shim.c`): the
+console's branch, which zeroes every pad (the keyboard's pad 0 included)
+and skips the controllers' merge, now also runs for the stage, and the
+browser's touch poll is skipped. A press could otherwise open the watch
+or spoil a capture under the progress screen; on tvOS the merge also
+presses Start when the app leaves for the Home screen with play live,
+which would open the watch mid-stage. Mouse look is not held: the
+browser's startup screen keeps the pointer off the canvas and tvOS has no
+mouse. A synthetic walk (`GE_DRIVE=1`, `GE_SKIPINTRO=1`) left the Mac's
+caches byte-identical before and after, so stick input never spoiled a
+capture; a button press can be sent only by a person (a replay applies
+after this point), so the Apple TV run covers it. `test_inputrec_headless`,
+`test_save_widths` and `test_lp64_compare`, which include
+`libultra_shim.c`, pass.
 
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the worker's sound](../port/src/audio_pc.c),
