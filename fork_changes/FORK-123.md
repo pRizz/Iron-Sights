@@ -56,7 +56,10 @@ same day, so TV-003 is done. TV-004, on the owner's Apple TV
 task check on `main` passed. TV-005, the builder's guide and CI, has its
 plan, [apple_tv_tv_005.md](../scripts/port/apple_tv_tv_005.md), drafted
 on 2026-12-11; its three decisions were accepted as recommended the same
-day.
+day, and it is done: the builder's guide,
+[tvos.md](../scripts/port/tvos.md), and CI's simulator app and ROM scan of
+every player package, on `main` with CI green at d5ac18c4. The Apple TV
+plan is done; players still get no Apple TV download, by its decision 1.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1874,6 +1877,37 @@ update reruns, and where `sdl` puts its download. A second pass over the
 changed steps answered all ten and found four smaller gaps (byte-swapped
 dumps, several identities, `profile` on update, the installed-app check's
 empty output), also fixed. The clone was deleted.
+
+TV-005 Task 6 (2026-12-11), the close. Verification 7: `compare_win32.py
+commits 8cbdcc99 ce12c7ce` built both 32-bit Windows executables (63 s,
+60 s): `identical in loaded code and data`. macOS's whole check, in the
+task-owned tree `build/mac-check` at ce12c7ce: `OK: 705 weak references, 0
+strong`, the gate `401 files compiled, 0 failed`, `OK: 33 narrowings in
+19 files, all allowed`, `OK: ran 600 frames`, 20 missions PASS,
+`macos_harnesses: 60 passed, 2 skipped by name, 0 failed`, and
+`macos_no_rom: OK (exit 3, ...)`. The build printed two warnings that
+predate TV-005: the null character in `port_mission_record_card.c:344`
+(FORK-093 notes it) and the linker reducing `__DATA,__common`'s
+alignment. The 64-bit gate in the aarch64 container over `build/lp64/gate`
+and `gate-video` (`442 files compiled, 0 failed` for the video tree, `OK:
+0 narrowings`, `OK: 3 unprototyped calls in 3 files, all allowed`),
+`lp64_casts.py check` (`OK: 24 truncating casts in 11 files, all
+allowed`) and `lp64_overlays.py check --no-defects` passed. Verification
+6: `test_rom_leak.py` (14, the disk image case run), `test_tvos_build.py`
+(40, among them the refusal of a ROM-sized file and of a ROM's hash in
+an app) and `test_tvos_no_rom.py` (6) pass on the Mac. On `main` the
+package jobs' scans passed in their first run (0f276232, run
+48851450497): Windows `OK: no ROM in 25 files`, Windows x64 24, Linux
+1,216 and Linux x86_64 1,132 (inside their tarball, AppImage and Steam
+Deck zip), the macOS job's unsigned package 23 and signed 24, and the
+simulator app 8, with both no-ROM stops `OK`. That run's
+`macos-arm64-oldest` waited for a `macos-15` runner after every other job,
+`publish` among them, had passed; it was cancelled, and the job removed
+at the owner's word (FORK-093). CI on `main` passed at d5ac18c4 (run
+48857123905). `tvos/strict` holds no commit beyond `main`, so the laptop
+has nothing of TV-005's. Still to see at the owner's next session at the
+television, from TV-004: two controllers at once, and a fresh install's
+icon stage silent until the title.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
