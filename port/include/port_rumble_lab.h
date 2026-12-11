@@ -10,6 +10,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 #include "port_trigger_feel.h"
 
 /* One per PortReloadFeelFigures member, in its order. */
@@ -86,5 +90,15 @@ int portRumbleLabTakeReplay(void);
 int portRumbleLabStripLocked(PortRumbleLabStrip *out, int shiftByQueue);
 int32_t portRumbleLabGetLocked(int field);
 void portRumbleLabSetLocked(int field, int32_t value);
+
+/* The panel (rumble_lab_ui.cpp), on the thread that owns the GL context.
+ * It is up only when the run sets GE_RUMBLE_LAB. UiEvent returns 1 when the
+ * panel keeps the event from the game (typing in it, the pointer over it). */
+int portRumbleLabUiEvent(const void *sdlEvent);
+void portRumbleLabUiFrame(void *sdlWindow);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif

@@ -95,6 +95,8 @@ class RunTests(unittest.TestCase):
         self.assertIn('rumble=1', out)
         self.assertIn('p1_view=pad', out)
         self.assertIn('reload_feel=1', out)
+        self.assertIn('p1_hybrid=0', out)
+        self.assertIn('mouse=0', out)
         self.assertEqual(out.count('[input]'), 1)
 
     def test_settings_add_missing_sections(self):
@@ -115,6 +117,31 @@ class RunTests(unittest.TestCase):
         self.assertEqual(env['GE_RUMBLE_LAB'], '1')
         self.assertEqual(env['GE_DATA_ROOT'], str(Path('run').resolve()))
         self.assertEqual(env['GE_ROM'], 'rom.z64')
+
+
+class SelftestTests(unittest.TestCase):
+    def test_selftest_runs_hidden_in_play_and_silent(self):
+        # Act
+        env = lab.selftest_environment({'PATH': 'p'}, Path('rom.z64'), Path('st'))
+        # Assert
+        self.assertEqual(env['GE_RUMBLE_LAB'], '1')
+        self.assertEqual(env['GE_RUMBLE_LAB_SELFTEST'], '1')
+        self.assertEqual(env['GE_WINDOW_HIDDEN'], '1')
+        self.assertEqual(env['SDL_AUDIODRIVER'], 'dummy')
+        self.assertIn('GE_STAGE', env)
+
+    def test_selftest_settings_mute_the_music(self):
+        # Act
+        out = lab.selftest_settings()
+        # Assert
+        self.assertIn('music_volume=0', out)
+        self.assertIn('render_thread=0', out)
+
+    def test_selftest_verdict_reads_the_log(self):
+        # Assert
+        self.assertEqual(lab.selftest_verdict('x\nge: rumble-lab: selftest PASS\n'), 'PASS')
+        self.assertEqual(lab.selftest_verdict('ge: rumble-lab: selftest FAIL\n'), 'FAIL')
+        self.assertIsNone(lab.selftest_verdict('nothing'))
 
 
 if __name__ == '__main__':
