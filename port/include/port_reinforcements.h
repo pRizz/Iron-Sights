@@ -32,6 +32,11 @@
  * Every added spawn, clone or director guard, keeps 60 units clear of other
  * characters, which Rare's spawn test alone does not.
  *
+ * Each added slot also brings room for its guard's gear: plain models for two
+ * guns and a hat (below), and gun records, hat records and props
+ * (port_reinforcements_pools.h). Without them a spawn past Rare's 30 run-time
+ * guns came unarmed.
+ *
  * The level is read when a stage loads, so a change applies from the next
  * mission start. Demo playback and multiplayer keep Original.
  *
@@ -45,6 +50,7 @@
 #include <ultra64.h>
 #include <bondconstants.h>
 #include "port_dead_bodies_pools.h"
+#include "port_reinforcements_pools.h"
 
 #define PORT_REINFORCEMENTS_ORIGINAL 0
 #define PORT_REINFORCEMENTS_RETIRED_MORE 1   /* reads as Relentless; old records only */
@@ -140,9 +146,22 @@ static inline s32 portReinforcementsStageLevel(s32 setting, s32 placedGuards, s3
 }
 
 /* Spare model slots for the added characters: one animated model each, and
- * plain models for up to two guns. */
+ * plain models for up to two guns and a hat. */
 static inline s32 portReinforcementsExtraAnimModels(s32 extraChrs) { return extraChrs; }
-static inline s32 portReinforcementsExtraModels(s32 extraChrs) { return extraChrs * 2; }
+static inline s32 portReinforcementsExtraModels(s32 extraChrs)
+{
+    return extraChrs * (PORT_REINFORCEMENTS_GUNS_PER_CHR + PORT_REINFORCEMENTS_HATS_PER_CHR);
+}
+
+/* The run-time gear pools for the added characters
+ * (port_reinforcements_pools.h): gun records searched, hat records added and
+ * props added to the free list. */
+static inline s32 portReinforcementsWeaponSlotsFor(s32 extraChrs)
+{
+    return PORT_WEAPON_SLOTS_STOCK + extraChrs * PORT_REINFORCEMENTS_GUNS_PER_CHR;
+}
+static inline s32 portReinforcementsHatSlotsFor(s32 extraChrs) { return extraChrs * PORT_REINFORCEMENTS_HATS_PER_CHR; }
+static inline s32 portReinforcementsPropsFor(s32 extraChrs) { return extraChrs * PORT_REINFORCEMENTS_PROPS_PER_CHR; }
 
 /* Bodies a soldier wears: a clone of one is just another guard. Named
  * characters, Bond's outfits, civilians and scientists are left out. */

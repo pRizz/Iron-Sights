@@ -20,12 +20,17 @@
 #include "port_reinforcements.h"
 #include "port_reinforcements_director.h"
 #include "port_dead_bodies.h"
+#include "port_dead_bodies_pools.h"
 #include "port_boss_toughness.h"
 
 extern s32 get_is_ramrom_flag(void);
 extern PropRecord *getCurrentPlayerProp(void);
 extern s32 g_GlobalTimer;
 extern s32 chrGetNumFree(void); /* chr.c */
+
+/* the heaviest level's slots, which the gear pools are sized for */
+_Static_assert(PORT_REINFORCEMENTS_BASE_CHRS * 10 == PORT_REINFORCEMENTS_MOST_CHRS,
+    "port_reinforcements_pools.h holds Relentless 10x's slots");
 
 static s32 stageLevel = PORT_REINFORCEMENTS_ORIGINAL;
 static PortReinforcementRules stageRules;
@@ -124,11 +129,25 @@ static s32 offScreen(ChrRecord *chr)
     return chr->prop != NULL && !(chr->prop->flags & PROPFLAG_ONSCREEN);
 }
 
+/* The stage's added props go onto the free list. init_load_objpos_table
+ * threaded the pool before the level was read, up to Visual Dead Bodies
+ * Kept's share (FORK-114); these are the props after it. The setup has not
+ * been loaded yet, so nothing has been taken from the list; this runs once a
+ * stage load, from alloc_init_GUARDdata_entries in proplvreset2, right after
+ * init_load_objpos_table. */
+static void addStageProps(void)
+{
+    const s32 first = portDeadBodiesStageProps();
+    s32 i;
+    for (i = first + portReinforcementsStageProps() - 1; i >= first; i--) chrpropFree(&g_Props[i]);
+}
+
 s32 portReinforcementsBeginStage(s32 placedGuards)
 {
     s32 i;
     stageLevel = portReinforcementsStageLevel(portReinforcementsSetting(), placedGuards, get_is_ramrom_flag() != 0);
     stageRules = portReinforcementRulesFor(stageLevel);
+    addStageProps();
     for (i = 0; i < PORT_REINFORCEMENTS_MAX_SLOTS; i++) clearSlot(i);
     cloneSource = NULL;
     directorSpawn = FALSE;
@@ -136,8 +155,9 @@ s32 portReinforcementsBeginStage(s32 placedGuards)
     portBossToughnessBeginStage(stageLevel);   /* FORK-119 */
     if (logEnabled() && placedGuards > 0)
     {
-        fprintf(stderr, "[reinforcements] stage level %d: %d placed guards, %d extra slots\n",
-            stageLevel, placedGuards, stageRules.extraChrs);
+        fprintf(stderr, "[reinforcements] stage level %d: %d placed guards, %d extra slots, %d gun records, +%d hat records, +%d props\n",
+            stageLevel, placedGuards, stageRules.extraChrs, portReinforcementsWeaponSlots(), portReinforcementsHatSlots(),
+            portReinforcementsStageProps());
     }
     return stageRules.extraChrs;
 }
@@ -146,6 +166,11 @@ s32 portReinforcementsStageExtraChrs(void)
 {
     return stageRules.extraChrs;
 }
+
+/* The stage's run-time gear pools (port_reinforcements_pools.h). */
+int portReinforcementsWeaponSlots(void) { return portReinforcementsWeaponSlotsFor(stageRules.extraChrs); }
+int portReinforcementsHatSlots(void) { return portReinforcementsHatSlotsFor(stageRules.extraChrs); }
+int portReinforcementsStageProps(void) { return portReinforcementsPropsFor(stageRules.extraChrs); }
 
 /* Mission records (FORK-098) note the level a run was played at. */
 s32 portReinforcementsStageLevelNow(void)

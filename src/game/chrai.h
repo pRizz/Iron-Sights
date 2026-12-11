@@ -177,18 +177,25 @@ Rotate Image:
  * which are Rare's 600 and 10 at Original. port_dead_bodies_game.c asserts
  * these against port_dead_bodies_pools.h. */
 #include "port_dead_bodies_pools.h"
-#define MAX_PROPS (PORT_PROPS_STOCK + PORT_DEAD_BODIES_MOST_PROPS)
+/* Reinforcements (FORK-081) add a share of the props, gun records and hat
+ * records for each slot they add, the same way: the arrays hold the heaviest
+ * level and a stage uses its own share (port_reinforcements_pools.h). */
+#include "port_reinforcements_pools.h"
+#define MAX_PROPS (PORT_PROPS_STOCK + PORT_DEAD_BODIES_MOST_PROPS + PORT_REINFORCEMENTS_MOST_PROPS)
 #endif
 #define PTR_LIST_OBJECT_LOOKUP_INDICES_LEN 512
 #define BSS_8007161C_LEN 256
 #define BSS_8007161C_DATA_LEN 16
-#define MAX_WEAPON_SLOTS 30
 #ifdef TARGET_N64
+#define MAX_WEAPON_SLOTS 30
+#define WEAPON_SLOTS_LEN MAX_WEAPON_SLOTS
 #define MAX_HAT_SLOTS 10
 #define HAT_SLOTS_LEN MAX_HAT_SLOTS
 #else
-#define MAX_HAT_SLOTS portDeadBodiesHatSlots()   /* FORK-114: this stage's */
-#define HAT_SLOTS_LEN (PORT_HAT_SLOTS_STOCK + PORT_DEAD_BODIES_MOST_SLOTS)
+#define MAX_WEAPON_SLOTS portReinforcementsWeaponSlots()   /* FORK-081: this stage's */
+#define WEAPON_SLOTS_LEN (PORT_WEAPON_SLOTS_STOCK + PORT_REINFORCEMENTS_MOST_GUNS)
+#define MAX_HAT_SLOTS (portDeadBodiesHatSlots() + portReinforcementsHatSlots())   /* FORK-114, FORK-081: this stage's */
+#define HAT_SLOTS_LEN (PORT_HAT_SLOTS_STOCK + PORT_DEAD_BODIES_MOST_SLOTS + PORT_REINFORCEMENTS_MOST_HATS)
 #endif
 #define MAX_AMMO_CRATES 20
 #define PROJECTILES_ARR_MAX 20
