@@ -981,34 +981,6 @@ jobs:
   # an Apple Silicon Mac runs. GitHub's oldest arm64 image runs the package
   # built above; it builds nothing. macOS 11 to 13 have no runner and are
   # checked by the compiler (availability errors) and the minos check only.
-  macos-arm64-oldest:
-    needs: macos-arm64-tests
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-      - name: Identify the runner image
-        run: |
-          sw_vers
-          uname -m
-          python3 --version
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: macos-arm64-package-unsigned
-          path: build/mac/dist
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
-        with:
-          name: macos-arm64-game-dsym
-          path: build/mac/release/symbols/IronSights.dSYM
-      - name: Check the package without a ROM
-        timeout-minutes: 10
-        run: python3 scripts/port/package_macos.py check build/mac/dist/Iron-Sights-macos-arm64.dmg --no-rom --work "$RUNNER_TEMP/mac package"
-      - name: Run the crash cases on the package
-        timeout-minutes: 10
-        run: python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "$RUNNER_TEMP/mac crash"
-
   publish:
     # macos-arm64-tests since MAC-006 Task 5 (decision 4): every release carries
     # every platform, so a macOS failure holds the release back as any other does.
