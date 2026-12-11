@@ -173,7 +173,9 @@ free and cost more than half of a browser frame (FORK-087); nobody could have
 known without measuring.
 
 - Build the commit from before the change (`stock.py --ref <commit> --name
-  before`) and run `bench.py run --smoke` with both builds, on a quiet machine.
+  before`) and run `bench.py run --smoke --hidden` with both builds in one
+  session, on a machine as quiet as the owner's use allows (a visible run
+  only when the owner frees it, under "Local build artifacts").
   Take one profiled run of each (`--env GE_PROFILE=profile.txt --keep`) and
   read `bench_profile.py`'s differences table. For a change the browser build
   compiles, also check its Render ms with the browser runner.
@@ -303,6 +305,19 @@ saves, logs and crash output untouched. Do not stop a user's game to make a
 build succeed. Audit only task-owned processes and remove only their temporary
 executable copies after they exit. This also applies to gallery regeneration;
 pass its isolated executable rather than rebuilding an active player binary.
+
+Keep the game's windows out of the owner's way (owner decision, 2026-12-11).
+The owner often uses the machine while a session's audits, captures and
+benchmarks run, and a window that opens over their work interrupts them.
+Start the game hidden wherever the tool allows: `bench.py run --hidden`,
+`audit_buffers.py` without `--visible`, the hand gallery and Pose Lab
+captures (hidden already), and `GE_WINDOW_HIDDEN=1` for a run started by
+hand (the game makes its window and never shows it; on Windows it still
+draws and its `GE_SHOT` pictures are whole). A new harness that starts the
+game hides its window by default and offers a visible mode. A tool that
+cannot hide yet (`late_load_audit.py`) runs only when its check is owed,
+and the owner is told before its windows open. Run visible only when the
+owner has said the machine is free, or a check needs the window seen.
 
 Every checkout builds into its own `build_win`. Never build a linked
 worktree's sources in the main checkout's `build_win` (for example by
@@ -480,7 +495,7 @@ from there. A worktree's gallery run passes its own executable.
 - Source changes use the relevant `scripts/port/test_*.sh` checks. Wardrobe/render changes require the arm contracts and gallery workflow above. Documentation/rules-only changes need no game rebuild or render regeneration.
 - A new `scripts/port/test_*.sh` that compiles code under `src/` or `port/` sources `harness_widths.sh` and runs at every width it offers, and every new harness is named in a workflow on a line without `--web` (or run by a harness that is); otherwise it goes on `HARNESS_WIDTH_EXEMPT` or `HARNESS_WORKFLOW_EXEMPT` in `scripts/port/test_harness_widths.sh` with its reason. `test_harness_widths.sh` fails, naming the harness, when neither holds, and when a list entry names no harness or gives no reason.
 - Sound volume is not linear in loudness: the mixer squares each voice's volume (`src/libultrare/audio/env.c`), so two partial voices do not add up to one full voice. Verify audible changes by recording them, not by arithmetic: `GE_AUDIO_CAPTURE=<path.wav>` records the mixed output, and `scripts/port/audit_hit_sound.ps1` is a worked capture-and-measure audit.
-- Performance work is measured, not estimated: `python scripts/port/bench/bench.py run` times fixed work across builds, including stock 1.0.2b from `scripts/port/bench/stock.py`. Build the commit from before a change with `stock.py --ref <commit> --name before`, measure before and after together in one session with a visible window on a quiet machine, and treat a difference inside the runs' own range as noise. See [the benchmark guide](scripts/port/benchmarks.md).
+- Performance work is measured, not estimated: `python scripts/port/bench/bench.py run` times fixed work across builds, including stock 1.0.2b from `scripts/port/bench/stock.py`. Build the commit from before a change with `stock.py --ref <commit> --name before`, measure before and after together in one session, hidden (`--hidden`) unless the owner has freed the machine for a visible run, and treat a difference inside the runs' own range as noise. Say in the entry whether the figures are hidden or visible runs: only figures of the same kind compare. See [the benchmark guide](scripts/port/benchmarks.md).
 - Existing long files have a documented adoption baseline in `.bright-builds-rules-checks.tsv`; new source files remain checked. See `standards-overrides.md` before changing an exempt file.
 - When a PR is needed, use the managed PR template together with [the preserved project checklist](scripts/port/project_pr_checklist.md), `CONTRIBUTING.md` and the fork inventory requirement.
 - Standards maintenance and Windows setup: [Bright Builds workflow](scripts/port/bright_builds_rules.md). Managed file updates are reviewed manually and update `FORK_CHANGES.md`; unattended updates are disabled.

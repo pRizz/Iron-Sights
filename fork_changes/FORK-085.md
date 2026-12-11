@@ -223,6 +223,19 @@ kept runs' `GE_SHOT` pictures (the ZMG in hand at frames 1,500 and 3,000,
 the fight route's reloads in its ammo count). `port_console_env.h` lists
 it; the guide's smoke section says when to use it.
 
+**Hidden by default (owner decision, 2026-12-11).** The owner uses the
+laptop while sessions measure, and visible runs kept opening windows over
+their work. `AGENTS.md` ("Local build artifacts", "Render performance" and
+the repo-local guidance) now has sessions start the game hidden wherever a
+tool allows, `bench.py run --hidden` included, and run visible only when
+the owner says the machine is free; the guide's method note and smoke
+command say the same. Hidden runs were measured slower and noisier (about
+30 %), so a hidden figure is compared only with hidden ones from the same
+session, and an entry says which kind it gives. `GE_WINDOW_HIDDEN=1`,
+added for macOS (MAC-002), also hides a Windows run that is started by
+hand: a 400-frame run with it drew the legal screen whole in its
+`GE_SHOT` picture. `late_load_audit.py` cannot hide its windows yet.
+
 **Sources:** [port_bench.c](../port/src/port_bench.c),
 [port_bench_weapon.c](../port/src/port_bench_weapon.c),
 [bench.py](../scripts/port/bench/bench.py) (runner),

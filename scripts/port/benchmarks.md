@@ -233,7 +233,7 @@ python scripts/port/bench/stock.py --ref HEAD --name before
 ```
 
 ```sh
-python scripts/port/bench/bench.py run --smoke --build before=build_win/bench-before/build/IronSights.exe --build after=build_win/IronSights.exe
+python scripts/port/bench/bench.py run --smoke --hidden --build before=build_win/bench-before/build/IronSights.exe --build after=build_win/IronSights.exe
 ```
 
 `--smoke` is three scenarios (Cradle, Dam, four-player Temple), both presets
@@ -334,8 +334,15 @@ DevTools Performance panel.
 
 ## Method notes
 
-- **Use a visible window.** A hidden window ran about 30% slower on the
-  development machine and varied more. `--hidden` exists for smoke tests only.
+- **Hidden by default, visible when the machine is free.** The owner uses
+  the machine while sessions measure, so runs pass `--hidden` (owner
+  decision, 2026-12-11; `AGENTS.md`, "Local build artifacts"). A hidden
+  window ran about 30% slower on the development machine and varied more,
+  so compare a build only with others run the same way in the same
+  session, say in the entry which way they ran, and repeat more when the
+  range is too wide to decide. A visible run, steadier and the only kind
+  comparable with earlier visible figures, waits until the owner says the
+  machine is free.
 - **Keep the machine to itself.** Before each run the runner waits (up to 15
   minutes) for other game processes to exit: another session's audit, a gallery
   capture or the player's own game takes the GPU. A run one of them overlapped
