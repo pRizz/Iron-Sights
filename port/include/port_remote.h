@@ -6,8 +6,9 @@
  * SDL reads every controller through its physical input profile and reports
  * vendor 0x05AC product 4 for each, the remote included, so the remote is
  * told apart by its shape: no right stick and no Start. Its touch surface is
- * leftx/lefty, its click a, Menu b (a short pulse: it cannot be held) and
- * Play/Pause x (SDL 2.32.10's SDL_mfijoystick.m). The tvOS simulator has no
+ * leftx/lefty, its click a (on the second-generation remote the centre
+ * of the clickpad; its ring is the d-pad), Menu b (a short pulse: it cannot
+ * be held) and Play/Pause x (SDL 2.32.10's SDL_mfijoystick.m). The tvOS simulator has no
  * remote controller: there its buttons arrive as keys. */
 
 /* SDL_GameControllerButton and SDL_GameControllerAxis values, which
@@ -15,6 +16,10 @@
 #define PORT_REMOTE_BUTTON_A 0
 #define PORT_REMOTE_BUTTON_B 1
 #define PORT_REMOTE_BUTTON_X 2
+#define PORT_REMOTE_BUTTON_DPAD_UP 11
+#define PORT_REMOTE_BUTTON_DPAD_DOWN 12
+#define PORT_REMOTE_BUTTON_DPAD_LEFT 13
+#define PORT_REMOTE_BUTTON_DPAD_RIGHT 14
 #define PORT_REMOTE_AXIS_LEFTX 0
 #define PORT_REMOTE_AXIS_LEFTY 1
 #define PORT_REMOTE_VENDOR 0x05AC
@@ -23,7 +28,32 @@
  * button, is the remote: the match term "remote" in gamecontrollerdefault.txt. */
 int portRemoteShape(unsigned vendor, int has_right_stick, int has_start);
 
-/* What the remote calls SDL button BUTTON ("Select", "Menu", "Play/Pause"), or
+/* How far a press on the clickpad's ring pushes the menu pointer, of the
+ * 70 front.c lets a stick give it. */
+#define PORT_REMOTE_RING_POINTER 60
+
+/* The menu pointer's push from the ring's UP, DOWN, LEFT and RIGHT (1 held):
+ * DX and DY, + right and down, as front.c's pointer reads its stick. Returns
+ * 1 when the ring pushes it. In play the ring is the C buttons instead. */
+int portRemoteRingPointer(int up, int down, int left, int right, int *dx, int *dy);
+
+/* What player 1's slot holds, for portRemoteP1Taker. */
+#define PORT_REMOTE_P1_EMPTY 0
+#define PORT_REMOTE_P1_REMOTE 1
+#define PORT_REMOTE_P1_CONTROLLER 2
+
+/* On an Apple TV the remote is always connected first, so it holds player 1
+ * and a controller woken later was player 2, which no menu answers (TV-004
+ * Task 7, owner decision 2026-12-10). After a hotplug, the player slot whose
+ * device should take player 1, or -1 to leave the slots: a controller
+ * arriving (ADDED 1) in slot ARRIVED_SLOT, not the remote (ARRIVED_IS_REMOTE
+ * 0), takes it from the remote (P1 PORT_REMOTE_P1_REMOTE); when a device
+ * leaves (ADDED 0) player 1 empty, the remote in REMOTE_SLOT (-1 none) takes
+ * it back. */
+int portRemoteP1Taker(int added, int p1, int arrived_slot, int arrived_is_remote, int remote_slot);
+
+/* What the remote calls SDL button BUTTON ("Select", "Menu", "Play/Pause",
+ * "Clickpad Up" and the ring's other three), or
  * NULL for a button it does not have. */
 const char *portRemoteButtonName(int button);
 

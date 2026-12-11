@@ -3,6 +3,7 @@
 #include <TargetConditionals.h>
 
 #include <stdlib.h>
+#include <string.h>
 #include <sys/stat.h>
 
 #include "port_tvos_store.h"
@@ -55,6 +56,13 @@ static NSMutableDictionary<NSString *, NSString *> *sPushed;
 static NSMutableDictionary<NSString *, NSString *> *sRefused;
 static NSMutableDictionary<NSString *, NSNumber *> *sMissing;
 static dispatch_source_t sTimer;
+static volatile int sLimitWarned;
+
+#if TARGET_OS_TV || TARGET_OS_IOS
+#define LIMIT_NOTIFICATION NSUserDefaultsSizeLimitExceededNotification
+#else /* the test's macOS has no such constant; tvOS posts this name */
+#define LIMIT_NOTIFICATION @"NSUserDefaultsSizeLimitExceededNotification"
+#endif
 
 static NSUserDefaults *defaults(void)
 {
@@ -267,6 +275,53 @@ static int restoreMissing(void)
     return restored;
 }
 
+/* GE_TVOS_PURGE names when a check empties the root (TV-004 Task 5). */
+static BOOL purgeAt(const char *when)
+{
+    const char *purge = getenv("GE_TVOS_PURGE");
+
+    return purge != NULL && strcmp(purge, when) == 0;
+}
+
+/* Removes the stored files and the marker from the root, as a purge would. */
+static void purgeForCheck(const char *when)
+{
+    NSFileManager *manager = [NSFileManager defaultManager];
+    int removed = 0;
+
+    for (NSString *relative in filesOnDisk())
+    {
+        removed += [manager removeItemAtPath:[sRoot stringByAppendingString:relative] error:nil] ? 1 : 0;
+    }
+    [manager removeItemAtPath:[sRoot stringByAppendingString:kMarker] error:nil];
+    portConLogf("ge: store: GE_TVOS_PURGE=%s removed %d files\n", when, removed);
+}
+
+/* Registered once: tvOS warns at 512 KB and ends the app at 1 MB. The store
+ * stays under STORE_LIMIT, so a warning means something else filled them. */
+static void watchLimit(void)
+{
+    static dispatch_once_t once;
+
+    dispatch_once(&once, ^{
+      [[NSNotificationCenter defaultCenter] addObserverForName:LIMIT_NOTIFICATION
+                                                        object:nil
+                                                         queue:nil
+                                                    usingBlock:^(NSNotification *note) {
+                                                      (void) note;
+                                                      sLimitWarned = 1;
+                                                      portConLogf("ge: store: the system warned at its limit "
+                                                                  "(%lu bytes stored)\n",
+                                                                  (unsigned long) storedBytes());
+                                                    }];
+    });
+}
+
+int portTvosStoreLimitWarned(void)
+{
+    return sLimitWarned;
+}
+
 /* After a purge under the running game: the files back, no removal counted. */
 static void recoverFromPurge(void)
 {
@@ -291,6 +346,11 @@ void portTvosStoreRestore(const char *root)
         sPushed = [NSMutableDictionary dictionary];
         sRefused = [NSMutableDictionary dictionary];
         sMissing = [NSMutableDictionary dictionary];
+        watchLimit();
+        if (purgeAt("start"))
+        {
+            purgeForCheck("start");
+        }
         restored = restoreMissing();
         NSDictionary<NSString *, NSString *> *files = filesOnDisk();
         for (NSString *relative in files)
@@ -359,6 +419,18 @@ void portTvosStoreFlush(void)
     }
 }
 
+void portTvosStoreForeground(void)
+{
+    if (sLock == nil || !purgeAt("resume"))
+    {
+        return;
+    }
+    @synchronized(sLock)
+    {
+        purgeForCheck("resume");
+    }
+}
+
 static void flushAtExit(void)
 {
     portTvosStoreFlush();
@@ -380,17 +452,4 @@ void portTvosStoreStart(const char *root)
     });
     dispatch_resume(sTimer);
     atexit(flushAtExit);
-#if TARGET_OS_TV
-    /* tvOS warns at 512 KB and ends the app at 1 MB; the store stays under
-     * STORE_LIMIT, so this means something else filled the defaults. */
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsSizeLimitExceededNotification
-                                                      object:nil
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *note) {
-                                                    (void) note;
-                                                    portConLogf("ge: store: tvOS says the defaults passed "
-                                                                "its size warning (%lu bytes stored)\n",
-                                                                (unsigned long) storedBytes());
-                                                  }];
-#endif
 }

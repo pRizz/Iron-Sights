@@ -88,12 +88,32 @@ A 2015 forum question on this got no answer
 
 | Location | Writable on device | Purged | Evidence |
 | --- | --- | --- | --- |
-| `Documents` | Reported no | n/a | 2015 and 2026 reports (secondary) |
-| `Library/Application Support` | Reported no (513) | n/a | 2026 report, tvOS 26.5 (secondary) |
+| `Documents` | No: write refused | n/a | Device probe, tvOS 27.2.1 (TV-004); 2015 and 2026 reports |
+| `Library/Application Support` | No: folder creation refused | n/a | Device probe, tvOS 27.2.1 (TV-004); 2026 report (513) |
+| `Library/Preferences` | Yes (own file written, read, deleted) | Not documented | Device probe, tvOS 27.2.1 (TV-004); the defaults' own folder, not a documented place for files |
 | `Library` (other) | No (sandbox deny) | n/a | DTS reproduction, tvOS 11 (staff) |
-| `Library/Caches` | Yes | When the app isn't running, under space pressure or at reboot | Guide 2017; staff 2015/2018 |
-| `tmp` | Yes | Yes | Staff 2015/2018; backup doc |
+| `Library/Caches` | Yes | When the app isn't running, under space pressure or at reboot | Device probe (TV-004); guide 2017; staff 2015/2018 |
+| `tmp` | Yes | Yes | Device probe (TV-004); staff 2015/2018; backup doc |
 | App Group container | Unknown | Unknown | API available; no tvOS statement |
+
+**The device probe (TV-004 Task 4, 2026-12-10).** A scratch app signed
+with the check identifier ran on an Apple TV 4K with tvOS 27.2.1. In each
+folder it tried to create the folder, then write, read back and delete a
+small file. `Documents` refused the write and `Library/Application Support`
+refused the folder ("You don't have permission"); `Library/Preferences`,
+`Library/Caches` and `tmp` took all four steps. Preferences is where the
+system keeps the defaults' plist; Apple documents no other files there, and
+whether it is purged is unknown, so the game does not build on it. The App
+Group container was not probed. The same run found that an app with no
+scene manifest never reaches `didFinishLaunching` on tvOS 27: the probe had
+to run from `main()`. The game is not affected, since its SDL keeps a
+scene manifest (TV-003).
+
+**The store on the device (TV-004 Task 5, 2026-12-10).** The game's
+store (`port/src/port_tvos_store.m`) brought its files back on the same
+Apple TV after a purge at start and one while the app was in the
+background (3 and 5 files, 2,619 bytes stored), and tvOS posted no size
+warning.
 
 **Changes since 2017.** The tvOS 26 and 27 release notes have no
 storage, defaults or file-system entries. tvOS 27 adds only localized asset
@@ -323,7 +343,7 @@ account. Capacities are Apple's figures, set against this game's 6 KB now,
 | NSUserDefaults | Warn 512 KB, killed at 1 MB | Yes / no / no | None | No | Yes | Yes | Yes | Low (planned bridge) |
 | Files in `Library/Caches` | Disk space | No / no / no | None | No | Yes (proves nothing) | Yes | Yes | None |
 | `tmp` | Disk space | No / no / no | None | No | Yes | Yes | Yes | None |
-| `Documents`, `Application Support`, `Library` | n/a | n/a | n/a | n/a | Writes succeed | Refused (reported) | Refused (reported) | n/a |
+| `Documents`, `Application Support`, `Library` | n/a | n/a | n/a | n/a | Writes succeed | Refused (probed, TV-004) | Refused (reported) | n/a |
 | App Group container | Unknown | Unknown | App Groups (free accounts too) | No | Likely | Unknown | Unknown | Low |
 | Keychain | Not documented | Yes (staff 2015) / not documented / no | None for own items | No | Fragile without app-identifier | Yes | Yes | Moderate; not designed for bulk data |
 | iCloud KVS | 1 MB, 1024 keys | Yes / yes / yes (same Apple account) | KVS entitlement; paid | For sync only; local otherwise | Unverified; no sync | Expected yes; docs say App Store | Yes | Low–moderate: merge on external change, quota and account notifications |

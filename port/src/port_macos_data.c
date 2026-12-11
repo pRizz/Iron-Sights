@@ -220,14 +220,21 @@ int portMacMakeFolders(const char *path)
 /* The files a bundle carries for a first run, kept in scripts/port/linux/
  * AppRun's order and by its rule: the controller files are copied only when
  * missing, as a player may edit them; the ini help and the shader list are
- * the package's own, so an update's copy replaces the old one. */
+ * the package's own, so an update's copy replaces the old one. On an Apple
+ * TV no player reaches the root, so the controller files are the package's
+ * too, and a new layout reaches an installed game (TV-004 Task 7). */
+#ifdef GE_TVOS
+#define CONTROLLER_REFRESH 1
+#else
+#define CONTROLLER_REFRESH 0
+#endif
 static const struct
 {
     const char *name;
     int refresh;
 } kDefaults[] = {
-    { "gamecontrollerdb.txt", 0 },
-    { "gamecontrollerdefault.txt", 0 },
+    { "gamecontrollerdb.txt", CONTROLLER_REFRESH },
+    { "gamecontrollerdefault.txt", CONTROLLER_REFRESH },
     { "midas_ini_help.txt", 1 },
     { "Data/shaders_base.txt", 1 },
 };

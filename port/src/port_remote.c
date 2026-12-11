@@ -21,6 +21,14 @@ const char *portRemoteButtonName(int button)
         return "Menu";
     case PORT_REMOTE_BUTTON_X:
         return "Play/Pause";
+    case PORT_REMOTE_BUTTON_DPAD_UP:
+        return "Clickpad Up";
+    case PORT_REMOTE_BUTTON_DPAD_DOWN:
+        return "Clickpad Down";
+    case PORT_REMOTE_BUTTON_DPAD_LEFT:
+        return "Clickpad Left";
+    case PORT_REMOTE_BUTTON_DPAD_RIGHT:
+        return "Clickpad Right";
     default:
         return NULL;
     }
@@ -37,6 +45,22 @@ const char *portRemoteAxisName(int axis, int dir)
     default:
         return NULL;
     }
+}
+
+int portRemoteRingPointer(int up, int down, int left, int right, int *dx, int *dy)
+{
+    *dx = (right - left) * PORT_REMOTE_RING_POINTER;
+    *dy = (down - up) * PORT_REMOTE_RING_POINTER;
+    return *dx != 0 || *dy != 0;
+}
+
+int portRemoteP1Taker(int added, int p1, int arrived_slot, int arrived_is_remote, int remote_slot)
+{
+    if (added)
+    {
+        return (p1 == PORT_REMOTE_P1_REMOTE && arrived_slot > 0 && !arrived_is_remote) ? arrived_slot : -1;
+    }
+    return (p1 == PORT_REMOTE_P1_EMPTY && remote_slot > 0) ? remote_slot : -1;
 }
 
 int portRemoteCaptureCancels(int is_remote, int button)

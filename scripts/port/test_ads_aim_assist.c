@@ -11,6 +11,9 @@ static s32 aimAssistBlocked;
 static s32 aimAssistWeaponOk = TRUE;
 s32 portAimAssistBlockedForAll(void) { return aimAssistBlocked; }
 s32 portAimAssistWeapon(void) { return aimAssistWeaponOk; }
+/* port_stick_aim.c (FORK-126) reports aiming to the input layer, which this
+ * harness does not have. */
+void portStickAimTick(void) {}
 
 static const s32 aimAssistTarget = 1; /* any address stands for a prop */
 static const s32 aimAssistOther = 2;

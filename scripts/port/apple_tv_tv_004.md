@@ -413,7 +413,7 @@ seen on the device at Task 4 step 2.
   icon change (built from `W` until `tvos/strict` reaches `main`, since
   without it the icon stage takes every harness run).
 
-- [ ] **Step 1: The pictures near the camera.** For each case FORK-123's
+- [x] **Step 1: The pictures near the camera.** For each case FORK-123's
   TV-002 Task 6 notes name (Surface, Surface 2, Streets, the walk, Bunker
   2, Silo, Depot, Train, Temple with four players), `device-run` with the
   variables `lp64_equiv.py` gives that drawn case, its input files pushed
@@ -421,19 +421,27 @@ seen on the device at Task 4 step 2.
   each read beside the macOS video build's picture 1200 of the same
   case; the near polygons drawn whole on the GPU. If not, the fault is a
   device finding.
-- [ ] **Step 2: The icon stage.** `device-run` with no harness variables
+- [x] **Step 2: The icon stage.** `device-run` with no harness variables
   and `--seconds 120`. Expected: the log's `ge: icons:` lines end in a
   validated cache of 38 icons, and the time it took.
-- [ ] **Step 3: The writable folders.** A scratch probe app (the check
+- [x] **Step 3: The writable folders.** A scratch probe app (the check
   identifier, built outside the repository, signed by Task 1's `sign`)
   tries to create, write, read back and delete a file in `Documents`,
   `Library/Application Support`, `Library/Preferences`, `Library/Caches`
   and `tmp`, and logs each result. Expected: recorded in FORK-123 and in
   `apple_tv_storage_research.md`'s table (the "needs a device probe"
   rows).
-- [ ] **Step 4:** Each finding fixed or brought to the owner per Global
+- [x] **Step 4:** Each finding fixed or brought to the owner per Global
   Constraints; task check; FORK-123; commit; push (a strict fix on
   `tvos/strict` in `W`).
+
+  As done (2026-12-10): the drawn cases needed `--push` (route and
+  `midas.ini`) and the Siri Remote hidden from a replayed route, which
+  `device-run` now does; all nine matched the macOS views with the near
+  geometry whole. The icon stage gave 38 icons in 7,704 ms. The probe
+  ran from `main()` (tvOS 27 starts no app delegate without a scene
+  manifest): `Documents` and `Application Support` refused,
+  `Preferences`, `Caches` and `tmp` took a file.
 
 ### Task 5: Storage on the device
 
@@ -450,24 +458,32 @@ seen on the device at Task 4 step 2.
   before the store's restore at start, or on the next return to the
   foreground.
 
-- [ ] **Step 1: Write the failing tests** in `test_tvos_store.m`:
+- [x] **Step 1: Write the failing tests** in `test_tvos_store.m`:
   `limit_notification_is_logged` (posting the notification sets
   `portTvosStoreLimitWarned`); `purge_on_resume_restores` (with
   `GE_TVOS_PURGE=resume`, a foreground event empties the root and the
   next scan restores every stored file). In `test_tvos_build.py`:
   `check_storage_on_device_uses_check_app`.
-- [ ] **Step 2:** Run `bash scripts/port/test_tvos_store.sh` and the
+- [x] **Step 2:** Run `bash scripts/port/test_tvos_store.sh` and the
   build test. Expected: the new cases fail.
-- [ ] **Step 3:** Implement both in `port_tvos_store.m` (under 500
+- [x] **Step 3:** Implement both in `port_tvos_store.m` (under 500
   lines) and `check-storage --device TV`: the check app run 600 frames
   with a marker file, then again with `GE_TVOS_PURGE=start`, then once
   backgrounded and resumed with `GE_TVOS_PURGE=resume` by launching
   Settings (`com.apple.TVSettings`) over it and the check app again.
-- [ ] **Step 4:** Run the tests. Expected: all pass.
-- [ ] **Step 5: On the Apple TV.** `check-storage --rom ROM --device TV`.
+- [x] **Step 4:** Run the tests. Expected: all pass.
+- [x] **Step 5: On the Apple TV.** `check-storage --rom ROM --device TV`.
   Expected: `OK: restored N files` after each purge; the store's size
   printed; no limit warning.
-- [ ] **Step 6:** Task check; FORK-123; commit; push.
+- [x] **Step 6:** Task check; FORK-123; commit; push.
+
+  As done (2026-12-10): the device sequence is `tvos_device_storage.py`,
+  since `tvos_build.py` is near the file-length limit, and its tests are
+  `test_tvos_device_storage.py`; `--device` runs on
+  the Apple TV when it has a device UDID's form. The purges take the
+  stored files and the marker, not the bundle's default files. On the
+  Apple TV: 3 files restored after the purge at start, 5 after the purge
+  on resuming, the store 2,619 bytes, no limit warning.
 
 ### Task 6: Frame time and the 20 missions on the device
 
@@ -481,23 +497,30 @@ seen on the device at Task 4 step 2.
 - Produces: `device-bench --rom ROM --device TV [--lowres 0|1080]` and
   `device-smoke --rom ROM --device TV` (decision 3).
 
-- [ ] **Step 1: Write the failing tests** in `test_tvos_build.py`:
+- [x] **Step 1: Write the failing tests** in `test_tvos_build.py`:
   `device_bench_pushes_route_and_fetches_log` (the route copied into the
   root, `GE_BENCH=bench.csv`, `GE_INPUTREC=route.rec`, `bench.csv`
   fetched); `device_smoke_runs_each_mission` (20 launches, each with
   `GE_STAGE`, `GE_FRAMES=10000`, `GE_SEED=1`, the smoke's cheats, and the
   verdict of Task 3 applied to each fetched log).
-- [ ] **Step 2:** Run it. Expected: the new cases fail.
-- [ ] **Step 3:** Implement both. One check-app install serves a whole
+- [x] **Step 2:** Run it. Expected: the new cases fail.
+- [x] **Step 3:** Implement both. One check-app install serves a whole
   command; it is uninstalled at the end, after a failure too.
-- [ ] **Step 4:** Run the tests. Expected: all pass.
-- [ ] **Step 5: On the Apple TV.** `device-bench` for the three smoke
+- [x] **Step 4:** Run the tests. Expected: all pass.
+- [x] **Step 5: On the Apple TV.** `device-bench` for the three smoke
   scenarios (`cradle-fight`, `dam-walk`, `temple-4p`), three repeats, at
   `--lowres 0` (4K) and `--lowres 1080`. Expected: each run's median and
   99th percentile frame time and frames over 16.7 ms, in FORK-123.
   Decision 4 applies the result. Then `device-smoke`. Expected: 20
   `PASS`, its time recorded.
-- [ ] **Step 6:** Task check; FORK-123; commit; push.
+- [x] **Step 6:** Task check; FORK-123; commit; push.
+  As done (2026-12-10): the sequences are `tvos_device_bench.py` with
+  tests in `test_tvos_device_bench.py`; the route replays with
+  `GE_INPUTPLAY`, not `GE_INPUTREC`. At 4K the medians were 47.5, 62.8
+  and 109.1 ms; at 1080 17.1, 16.9 and 30.1 ms, with 7.1 % and 36.4 %
+  of single-player frames over 20 ms, so decision 4's rule was not met;
+  the owner chose 1080, tvOS's `low_res` default since. The
+  smoke: 20 of 20 `PASS` in 1,703 s.
 
 ### Task 7: The owner's session at the television
 
@@ -508,34 +531,40 @@ The owner plays; the session watches the console (`devicectl ... launch
 --console` of the owner's copy, `GE_TVOS_LOG` off) and takes
 screenshots. About 30 minutes. Each line is seen or a finding.
 
-- [ ] **Step 1: The DualSense.** Paired in Settings > Remotes and
+- [x] **Step 1: The DualSense.** Paired in Settings > Remotes and
   Devices. From the title to a mission (Dam), fire, aim, open the watch,
   quit to the menu. Expected: player 1 is the DualSense; prompts name
   its buttons.
-- [ ] **Step 2: The remote alone** (controller off): the Files screen,
+- [x] **Step 2: The remote alone** (controller off): the Files screen,
   a mission started, moved and fired with the touch surface and click,
   the watch with Play/Pause, back out with Menu. Expected: every screen
   left; the console shows how the real remote opened through SDL (TV-003
   Task 5 made a virtual remote after its first key); a sheet's rows
   reached with the touch surface (how precisely,
   recorded).
-- [ ] **Step 3: Menu to the Home screen** from the idle Files screen and
+- [x] **Step 3: Menu to the Home screen** from the idle Files screen and
   from the title. Expected: the Home screen; the game resumes where it
   was when opened again, the watch open if it was in play.
-- [ ] **Step 4: An alert answered with the remote's Select** (the owner's
+- [x] **Step 4: An alert answered with the remote's Select** (the owner's
   copy launched once with `GE_DATA_ROOT=/System`, read-only, which forces
   the settings box). Expected: Select closes it.
-- [ ] **Step 5: Who is player 1** with the remote and the DualSense both
+- [x] **Step 5: Who is player 1** with the remote and the DualSense both
   on, each order of waking. Expected: the DualSense, or a finding (left
   open by TV-003).
-- [ ] **Step 6: Leave in a mission and come back** after ten minutes on
+- [x] **Step 6: Leave in a mission and come back** after ten minutes on
   the Home screen. Expected: the watch is open, the save is there.
-- [ ] **Step 7: The downloads on the device.** Enhanced Fonts and HD
+- [x] **Step 7: The downloads on the device.** Enhanced Fonts and HD
   Textures downloaded with the remote's Select (the owner's press is the
   consent), then Dam played with the pack. Expected: both sheets say
   Installed, the text and textures change, no `ge: late load` line.
-- [ ] **Step 8:** FORK-123 (the session's lines, seen or not); fixes per
+- [x] **Step 8:** FORK-123 (the session's lines, seen or not); fixes per
   Global Constraints; commit; push.
+
+As done (2026-12-10): every step was seen or recorded as a finding, with
+four fixes the owner tried at the television (the remote's touch and
+ring, its Auto-Aim, player 1 on connect) and the controller files
+refreshed on an update; FORK-123's Task 7 paragraph has each line,
+including the two late HD uploads in Dam and the prompts left unconfirmed.
 
 ### Task 8: The close and the hand-over
 

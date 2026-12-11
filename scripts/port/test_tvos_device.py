@@ -37,8 +37,9 @@ class FakeDevicectl:
     """A stand-in for subprocess.run and Popen: records each command and its DEVICECTL_CHILD_
     variables, writes `info apps` JSON listing what is installed, and keeps installs."""
 
-    def __init__(self, installed=()):
+    def __init__(self, installed=(), running=False):
         self.commands, self.children, self.installed = [], [], set(installed)
+        self.running = running   # the app runs until SIGINT, rather than ending at once
 
     def run(self, args, **kwargs):
         args = [str(arg) for arg in args]
@@ -61,7 +62,9 @@ class FakeDevicectl:
         self.children.append({key: value for key, value in (env or {}).items()
                               if key.startswith(tvos_device.CHILD_PREFIX)})
         process = mock.Mock()
-        process.poll.return_value = 0
+        state = {"ended": not self.running}
+        process.poll.side_effect = lambda: 0 if state["ended"] else None
+        process.send_signal.side_effect = lambda signal: state.update(ended=True)
         process.wait.return_value = 0
         process.returncode = 0
         return process
@@ -90,6 +93,59 @@ class Devicectl(unittest.TestCase):
         self.assertEqual((fake.children[0]["DEVICECTL_CHILD_GE_FRAMES"], launch[-1], "--console" in launch,
                           "--terminate-existing" in launch), ("600", CHECK, True, True))
 
+    def test_activate_brings_a_running_app_forward(self):
+        # Arrange
+        fake = FakeDevicectl()
+        with mock.patch.object(tvos_device.subprocess, "run", fake.run):
+            # Act
+            tvos_device.activate(DEVICE, CHECK)
+        # Assert: a running copy is brought back, not ended and started again
+        command = [str(part) for part in fake.commands[0]]
+        self.assertEqual(command[-1], CHECK)
+        self.assertIn("launch", command)
+        self.assertNotIn("--terminate-existing", command)
+        self.assertNotIn("--console", command)
+
+    def asleep_launch(self, folder, before_end):
+        """Launches through a devicectl that refuses at once, as on an Apple TV that is asleep."""
+        def popen(args, stdout=None, **kwargs):
+            stdout.write('ERROR: The application failed to launch.\n  "Transaction failed. (System is asleep'
+                         ' - foreground app launch forbidden)"\n')
+            process = mock.Mock(returncode=1)
+            process.poll.return_value = 1
+            process.wait.return_value = 1
+            return process
+        with mock.patch.object(tvos_device.subprocess, "Popen", popen):
+            tvos_device.launch(DEVICE, CHECK, {}, Path(folder) / "console.log", 60, before_end=before_end)
+
+    def test_launch_refused_names_the_sleeping_apple_tv(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            # Act / Assert
+            with self.assertRaisesRegex(tvos_device.DeviceError, "asleep.*remote"):
+                self.asleep_launch(folder, None)
+
+    def test_launch_refused_takes_no_screenshot(self):
+        # Arrange
+        before_end = mock.Mock()
+        with tempfile.TemporaryDirectory() as folder:
+            # Act
+            with self.assertRaises(tvos_device.DeviceError):
+                self.asleep_launch(folder, before_end)
+        # Assert
+        before_end.assert_not_called()
+
+    def test_launch_takes_no_screenshot_after_the_app_ended(self):
+        # Arrange: the app ends itself (GE_FRAMES), leaving the owner's Home screen in view
+        fake, before_end = FakeDevicectl(), mock.Mock()
+        with tempfile.TemporaryDirectory() as folder, \
+             mock.patch.object(tvos_device.subprocess, "run", fake.run), \
+             mock.patch.object(tvos_device.subprocess, "Popen", fake.popen):
+            # Act
+            tvos_device.launch(DEVICE, CHECK, {}, Path(folder) / "console.log", 60, before_end=before_end)
+        # Assert
+        before_end.assert_not_called()
+
     def test_devicectl_timeout_names_call(self):
         # Arrange
         expired = subprocess.TimeoutExpired(["xcrun", "devicectl"], 120)
@@ -117,7 +173,7 @@ class Devicectl(unittest.TestCase):
 
 
 class DeviceRun(unittest.TestCase):
-    def run_once(self, folder, fake, bundle_id=CHECK, launch=None):
+    def run_once(self, folder, fake, bundle_id=CHECK, launch=None, push=(), env=None):
         app, rom = write_check_app(folder, bundle_id), Path(folder) / "rom.z64"
         rom.write_bytes(b"rom")
         patches = [mock.patch.object(tvos_device.subprocess, "run", fake.run),
@@ -129,7 +185,8 @@ class DeviceRun(unittest.TestCase):
         for patch in patches:
             patch.start()
         try:
-            return tvos_build.device_run(app, rom, DEVICE, 0, {}, folder=Path(folder) / "device")
+            return tvos_build.device_run(app, rom, DEVICE, 0, env or {}, folder=Path(folder) / "device",
+                                         push=push)
         finally:
             for patch in patches:
                 patch.stop()
@@ -166,7 +223,7 @@ class DeviceRun(unittest.TestCase):
 
     def test_device_run_fetches_the_log_and_the_screenshot(self):
         # Arrange
-        fake = FakeDevicectl()
+        fake = FakeDevicectl(running=True)
         with tempfile.TemporaryDirectory() as folder:
             # Act
             out = self.run_once(folder, fake)
@@ -194,6 +251,47 @@ class DeviceRun(unittest.TestCase):
             out = self.run_once(folder, fake)
             # Assert
             self.assertTrue((out / "CMakeCache.txt").is_file())
+
+    def test_device_run_pushes_files_into_the_root_before_launch(self):
+        # Arrange: a route file, as a drawn case replays (TV-004 Task 4)
+        fake = FakeDevicectl()
+        with tempfile.TemporaryDirectory() as folder:
+            route = Path(folder) / "stage-dam.route"
+            route.write_text("0 0 0 0\n")
+            # Act
+            self.run_once(folder, fake, push=(route,))
+        # Assert
+        copy = next(command for command in fake.commands if "copy" in command and "to" in command)
+        self.assertEqual(copy[copy.index("--destination") + 1], f"{tvos_build.CACHES_ROOT}/stage-dam.route")
+        launched = next(i for i, command in enumerate(fake.commands) if "launch" in command)
+        self.assertLess(fake.commands.index(copy), launched)
+
+    def launched_env(self, env):
+        seen = {}
+        def launch(device, bundle_id, child, console, seconds, before_end=None):
+            seen.update(child)
+            return 0
+        with tempfile.TemporaryDirectory() as folder:
+            self.run_once(folder, FakeDevicectl(), launch=launch, env=env)
+        return seen
+
+    def test_device_run_hides_the_remote_from_a_replayed_route(self):
+        # Act: a drawn case replays its route; the Siri Remote would take player 1 (TV-004 Task 4)
+        seen = self.launched_env({"GE_INPUTPLAY": "stage.route"})
+        # Assert
+        self.assertEqual(seen.get("SDL_JOYSTICK_MFI"), "0")
+
+    def test_device_run_keeps_the_remote_without_a_route(self):
+        # Act
+        seen = self.launched_env({})
+        # Assert
+        self.assertNotIn("SDL_JOYSTICK_MFI", seen)
+
+    def test_device_run_lets_a_route_run_keep_the_remote(self):
+        # Act
+        seen = self.launched_env({"GE_INPUTPLAY": "stage.route", "SDL_JOYSTICK_MFI": "1"})
+        # Assert
+        self.assertEqual(seen.get("SDL_JOYSTICK_MFI"), "1")
 
     def test_device_run_folder_is_not_a_build_tree(self):
         # Act / Assert: build/tvos/device is TV-001's headless tree for the Apple TV

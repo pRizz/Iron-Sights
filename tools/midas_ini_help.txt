@@ -54,7 +54,13 @@ Data/Devices/kbm.gedevice (see the last section).
   rumble              | 1       | Vibration on or off
   deadzone            | 4096    | Stick deadzone, 0 to 32767
   trigger_threshold   | 3276    | Trigger pull that counts as pressed (~10%)
-  stick_scale         | 1.0     | Extra stick sensitivity multiplier
+  stick_scale         | 1.0     | Extra stick sensitivity multiplier, both
+                      |         | sticks
+  stick_scale_look    | 1.0     | Look stick only (Look Sensitivity, 0.1 to
+                      |         | 2.0). The Move stick keeps its run
+  stick_scale_ads     | 0.6     | Look stick again while aiming, in ADS or
+                      |         | the aim crosshair (ADS Sensitivity), on
+                      |         | top of the zoom's own slowing
   pad1..pad4          | auto    | Controller for each N64 slot: auto (connect
                       |         | order), none (slot left free), or an SDL
                       |         | controller GUID (add #2, #3 to choose among
@@ -145,7 +151,8 @@ padN_stickmode.
   low_res             | 0          | Level render height in lines, scaled up
                       |            | to the window: 0 = window size,
                       |            | 240 = the N64's, or 480, 720, 1080.
-                      |            | Frontend menus stay at window size
+                      |            | Frontend menus stay at window size.
+                      |            | 1080 by default on Apple TV
   n64_aa              | 0          | 1 = N64-style edge anti-aliasing. Uses
                       |            | MSAA (at least 4x); best with low_res=240.
                       |            | Classic Mode: in solo play black side
@@ -610,7 +617,8 @@ padN_stickmode.
   auto_aim            | 1          | Auto-aim
   mouse_auto_aim      | 0          | 1 = allow auto-aim when aiming with the
                       |            | mouse. 0 = never on the mouse, whatever
-                      |            | auto_aim or the multiplayer settings say
+                      |            | auto_aim or the multiplayer settings say;
+                      |            | no effect on Apple TV, which has no mouse
   aim_control         | 0          | 0 = hold to aim, 1 = toggle
   aim_mode            | 1          | 1 = ADS (default), 0 = original red reticle
   dual_ads            | 1          | Dual Wield ADS: 1 = with a gun in each

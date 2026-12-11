@@ -1335,6 +1335,20 @@ void frontUpdateControlStickPosition(void) {
         }
     }
 #endif
+#ifdef GE_TVOS
+    {   /* TV-004 Task 7: the Siri Remote's ring, the C buttons in play, moves
+         * the pointer here (port_remote.h) */
+        extern s32 portInputRemoteRingP1(s32 *dx, s32 *dy); /* input_pc.c */
+        s32 rx;
+        s32 ry;
+
+        if (portInputRemoteRingP1(&rx, &ry))
+        {
+            stickx = (s8) rx;
+            sticky = (s8) ry;
+        }
+    }
+#endif
 
 
     if (stickx < -5) {
@@ -4869,7 +4883,8 @@ static const struct PortSheetRow port_sheet_rows_player[] = {
 /* The player's control pages; a row may appear on two pages (the sensitivities
  * repeat on AIMING), and it is the same option either way. There is no
  * "controller sensitivity x / y": Look-stick rates are constants in bondview2.c
- * (PORT_PADLOOK_YAW_DEG_PER_SEC), and stick_scale is a Move-stick multiplier. */
+ * (PORT_PADLOOK_YAW_DEG_PER_SEC), stick_scale multiplies both sticks, and the
+ * Look stick's own Look and ADS Sensitivity are Iron Sights rows (FORK-126). */
 static const struct PortSheetRow port_sheet_rows_mousekb[] = {
     /* mouse_mode retired (direct only) */
     { SHROW_OPT, "mouse" }, { SHROW_OPT, "smart_mouse_lock" },
@@ -4948,6 +4963,8 @@ static const struct PortSheetRow port_sheet_rows_is_aim[] = {
     { SHROW_OPT, "knife_ads" },
     { SHROW_OPT, "hip_arms" },                /* FORK-075: long-gun arms at the hip */
     { SHROW_OPT, "ads_spread" }, { SHROW_OPT, "weapon_kick" }, { SHROW_OPT, "ads_recoil" },
+    { SHROW_OPT, "stick_scale_look" },        /* FORK-126: the Look stick alone */
+    { SHROW_OPT, "stick_scale_ads" },         /* FORK-126: the Look stick while aiming */
     { SHROW_OPT, "ads_aim_assist" },          /* FORK-109: raising the sights turns to an enemy */
     { SHROW_OPT, "show_aim_assist_cone" },    /* FORK-109: draws that assist's cone and target */
     { SHROW_OPT, "reload_speed" },            /* FORK-071 */

@@ -11,6 +11,10 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-10
+
+- Added Look Sensitivity and ADS Sensitivity (Iron Sights > Aiming and Movement): slow the controller's Look stick, or only while aiming, without slowing walking or running; ADS Sensitivity starts at 0.6 ([FORK-126](fork_changes/FORK-126.md))
+
 ## 2026-12-08
 
 - Added Hide Touch With Controller (Iron Sights > HUD Additions, browser): pressing a controller button hides the touch controls; tap the screen to bring them back ([FORK-125](fork_changes/FORK-125.md))

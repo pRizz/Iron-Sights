@@ -36,6 +36,19 @@ void portTvosStoreScanOnce(void);
  * for two scans; from any thread (the scene leaving the foreground, exit). */
 void portTvosStoreFlush(void);
 
+/* For a check (TV-004 Task 5): with GE_TVOS_PURGE=resume, removes the
+ * stored files and the restore's marker from the root, as tvOS emptying
+ * Library/Caches while the app was away would, so the next scan restores
+ * them; otherwise nothing. The scene calls it on returning to the foreground.
+ * GE_TVOS_PURGE=start does the same in portTvosStoreRestore, before it
+ * restores. */
+void portTvosStoreForeground(void);
+
+/* 1 once tvOS has posted NSUserDefaultsSizeLimitExceededNotification (the
+ * defaults passed 512 KB), which the store also logs as "ge: store: the
+ * system warned at its limit"; else 0. */
+int portTvosStoreLimitWarned(void);
+
 /* Uses the defaults suite NAME instead of the app's standard defaults; for
  * the test (scripts/port/test_tvos_store.m). NULL goes back to the standard. */
 void portTvosStoreUseSuite(const char *name);

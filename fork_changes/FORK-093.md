@@ -2070,7 +2070,9 @@ What ran is on the owner's Mac (macOS 27.2.1, Apple M4 Max, Apple clang
   `gamecontrollerdb.txt` and `gamecontrollerdefault.txt` only when
   missing (a player may edit them), `midas_ini_help.txt` and
   `Data/shaders_base.txt` when missing or when their bytes differ (the
-  package's own, so an update's copy replaces the old one). Without them
+  package's own, so an update's copy replaces the old one). The tvOS
+  build (FORK-123, TV-004 Task 7) refreshes the two controller files too,
+  as no player reaches its root. Without them
   a bundle's first run read no controller mappings and had no shader
   list: in the plan's measurement Dam's first frame compiled 18 programs
   during play (`ge: hitch: 99.1 ms frame ... shaders 18 (20.6 ms)`); this

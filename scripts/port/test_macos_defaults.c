@@ -130,6 +130,25 @@ static void aSecondCallCopiesNone(const char *work)
     CHECK(portMacSeedDefaults(resources, root) == 0);
 }
 
+#ifdef GE_TVOS
+/* TV-004 Task 7: on an Apple TV no player reaches the root, so an update's
+ * controller files replace the old ones there */
+static void anUpdatesControllerLayoutsReplaceTheRoots(const char *work)
+{
+    char resources[PATH_MAX];
+    char root[PATH_MAX];
+
+    puts("an update's controller layouts replace the root's (tvOS)");
+    /* Arrange */
+    makeSeedFolders(work, "seed tvos layouts", resources, root);
+    CHECK(portMacSeedDefaults(resources, root) == 4);
+    writeText(root, "gamecontrollerdefault.txt", "an earlier build's layouts");
+    /* Act */
+    CHECK(portMacSeedDefaults(resources, root) == 1);
+    /* Assert */
+    CHECK(holdsText(root, "gamecontrollerdefault.txt", "gamecontrollerdefault.txt"));
+}
+#else
 static void anEditedControllerFileIsKept(const char *work)
 {
     char resources[PATH_MAX];
@@ -145,6 +164,7 @@ static void anEditedControllerFileIsKept(const char *work)
     /* Assert */
     CHECK(holdsText(root, "gamecontrollerdb.txt", "the player's own mapping"));
 }
+#endif
 
 static void aChangedShaderListReplacesTheRoots(const char *work)
 {
@@ -227,7 +247,11 @@ int main(int argc, char **argv)
     }
     anEmptyRootGetsTheFourFiles(argv[1]);
     aSecondCallCopiesNone(argv[1]);
+#ifdef GE_TVOS
+    anUpdatesControllerLayoutsReplaceTheRoots(argv[1]);
+#else
     anEditedControllerFileIsKept(argv[1]);
+#endif
     aChangedShaderListReplacesTheRoots(argv[1]);
     anotherRunsTemporaryNameDoesNotStopACopy(argv[1]);
     resourcesWithoutTheFilesWriteNothing(argv[1]);

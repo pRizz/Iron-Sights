@@ -102,10 +102,14 @@ Switch Pro | type=switch | stick_x=leftx+; stick_y=lefty-; look_x=rightx+; look_
 
 # THE SIRI REMOTE (TV-003, owner decision 2026-12-09) plays the N64's one-stick
 # way: the touch surface moves and turns, the click fires, Menu is B (use, and
-# back in menus) and Play/Pause is Start. It has no other controls. It is
-# matched by its shape ("remote": Apple's, no right stick, no Start), since SDL
-# gives every controller on tvOS 14 and later Apple's vendor ID.
-Apple Remote | remote, n64 | stick_x=leftx+; stick_y=lefty-; z=a; b=b; start=x; menu_accept=a; menu_back=b
+# back in menus) and Play/Pause is Start. The clickpad's ring is the C buttons
+# (TV-004 Task 7, owner 2026-12-10): in play it looks up and down and
+# sidesteps, on the watch it moves through pages and rows, and in menus it
+# moves the pointer (front.c). SDL reports the second-generation remote's ring
+# as the d-pad and its centre click as a. It has no other controls. It is matched by its shape ("remote": Apple's, no
+# right stick, no Start), since SDL gives every controller on tvOS 14 and
+# later Apple's vendor ID.
+Apple Remote | remote, n64 | stick_x=leftx+; stick_y=lefty-; c_up=dpup; c_down=dpdown; c_left=dpleft; c_right=dpright; z=a; b=b; start=x; menu_accept=a; menu_back=b
 
 Xbox Standard | type=any | stick_x=leftx+; stick_y=lefty-; look_x=rightx+; look_y=righty-; move_up=dpup; move_down=dpdown; move_left=dpleft; move_right=dpright; z=righttrigger; r=lefttrigger; start=start; a=y; b=a; l=leftshoulder; c_up=righty-; c_down=righty+; c_left=rightx-; c_right=rightx+; reload=x; use=a; next_weapon=y; next_inventory=b; watch_prev=leftshoulder; watch_next=rightshoulder; detonate=rightshoulder; zoom_in=lefty-; zoom_out=lefty+; menu_accept=a; menu_back=b; crouch_toggle=rightstick; sprint_toggle=leftstick; classic_toggle=leftshoulder
 Xbox Pro | type=any | stick_x=leftx+; stick_y=lefty-; look_x=rightx+; look_y=righty-; move_up=dpup; move_down=dpdown; move_left=dpleft; move_right=dpright; z=righttrigger; r=lefttrigger; start=start; reload=x; use=a; prev_weapon=leftshoulder; next_weapon=rightshoulder; prev_inventory=y; next_inventory=b; crouch_toggle=rightstick; sprint_toggle=leftstick; watch_prev=leftshoulder; watch_next=rightshoulder; watch_objectives=back; zoom_in=lefty-,dpup; zoom_out=lefty+,dpdown; menu_accept=a; menu_back=b

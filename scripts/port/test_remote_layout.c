@@ -4,7 +4,8 @@
  * on Menu, and the Apple Remote line of tools/gamecontrollerdefault.txt.
  * The shapes are SDL 2.32.10's for tvOS 14 and later (SDL_mfijoystick.m:
  * every controller read through its physical input profile is vendor 0x05AC
- * product 4; the remote's touch surface is leftx/lefty, its click a, Menu b,
+ * product 4; the remote's touch surface is leftx/lefty, its click a (the
+ * second-generation remote's centre click; its ring is the d-pad), Menu b,
  * Play/Pause x). The tvOS simulator has no remote controller: its remote
  * arrives as keys, which drive a virtual remote of the same shape
  * (port/src/port_tvos_remote.c), so the key core is tested here too. Run by
@@ -120,6 +121,65 @@ static void the_touch_surface_is_the_stick(void)
     // Act / Assert
     CHECK(binds("stick_x", "leftx+"));
     CHECK(binds("stick_y", "lefty-"));
+}
+
+static void the_ring_is_the_c_buttons(void)
+{
+    // Act / Assert: in play the clickpad's ring looks and sidesteps, and works the watch
+    CHECK(binds("c_up", "dpup"));
+    CHECK(binds("c_down", "dpdown"));
+    CHECK(binds("c_left", "dpleft"));
+    CHECK(binds("c_right", "dpright"));
+}
+
+static void the_ring_moves_the_menu_pointer(void)
+{
+    // Arrange
+    int dx = 7;
+    int dy = 7;
+
+    // Act / Assert: front.c's pointer reads + as right and down
+    CHECK(portRemoteRingPointer(1, 0, 0, 0, &dx, &dy) == 1 && dx == 0 && dy == -PORT_REMOTE_RING_POINTER);
+    CHECK(portRemoteRingPointer(0, 1, 0, 0, &dx, &dy) == 1 && dx == 0 && dy == PORT_REMOTE_RING_POINTER);
+    CHECK(portRemoteRingPointer(0, 0, 1, 0, &dx, &dy) == 1 && dx == -PORT_REMOTE_RING_POINTER && dy == 0);
+    CHECK(portRemoteRingPointer(0, 0, 0, 1, &dx, &dy) == 1 && dx == PORT_REMOTE_RING_POINTER && dy == 0);
+    CHECK(portRemoteRingPointer(0, 0, 0, 0, &dx, &dy) == 0 && dx == 0 && dy == 0);
+}
+
+static void a_controller_arriving_takes_player_1_from_the_remote(void)
+{
+    // Act / Assert: the DualSense woke into player 2 while the remote held player 1
+    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_REMOTE, 1, 0, 0) == 1);
+}
+
+static void the_remote_arriving_takes_nothing(void)
+{
+    // Act / Assert
+    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_CONTROLLER, 1, 1, 1) == -1);
+    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_EMPTY, 0, 1, 0) == -1);
+}
+
+static void a_controller_arriving_beside_another_takes_nothing(void)
+{
+    // Act / Assert: player 1 is already a controller's
+    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_CONTROLLER, 2, 0, 1) == -1);
+}
+
+static void the_remote_takes_player_1_back_when_it_is_left_empty(void)
+{
+    // Act / Assert: the controller that held player 1 went away
+    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_EMPTY, -1, 0, 1) == 1);
+    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_EMPTY, -1, 0, -1) == -1);   /* no remote */
+    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_CONTROLLER, -1, 0, 1) == -1); /* player 2 left */
+}
+
+static void remote_names_its_ring(void)
+{
+    // Act / Assert
+    CHECK(strcmp(portRemoteButtonName(PORT_REMOTE_BUTTON_DPAD_UP), "Clickpad Up") == 0);
+    CHECK(strcmp(portRemoteButtonName(PORT_REMOTE_BUTTON_DPAD_DOWN), "Clickpad Down") == 0);
+    CHECK(strcmp(portRemoteButtonName(PORT_REMOTE_BUTTON_DPAD_LEFT), "Clickpad Left") == 0);
+    CHECK(strcmp(portRemoteButtonName(PORT_REMOTE_BUTTON_DPAD_RIGHT), "Clickpad Right") == 0);
 }
 
 static void remote_names_its_controls(void)
@@ -302,7 +362,14 @@ int main(int argc, char **argv)
     menu_is_menu_back();
     select_is_menu_accept();
     the_touch_surface_is_the_stick();
+    the_ring_is_the_c_buttons();
+    the_ring_moves_the_menu_pointer();
     remote_names_its_controls();
+    remote_names_its_ring();
+    a_controller_arriving_takes_player_1_from_the_remote();
+    the_remote_arriving_takes_nothing();
+    a_controller_arriving_beside_another_takes_nothing();
+    the_remote_takes_player_1_back_when_it_is_left_empty();
     remote_menu_cancels_capture();
     remote_keys_map_to_the_remote();
     a_tap_lasts_two_slow_ticks();

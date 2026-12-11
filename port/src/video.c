@@ -210,10 +210,16 @@ static int s_CfgGlassReflections = 1;
 static int s_CfgFontStyle = 0;
 static int s_CfgFontStyleSeen = 0;
 static int s_CfgHighLod = 1;          /* 0 = use normal distance-based model LODs */
-static int s_CfgLowRes = 0;           /* [display] low_res: the level render's
-                                       * line count - 0 off, 240 = "HW" (legacy
-                                       * value 1), 480, 720, 1080; scaled to the
-                                       * window. */
+/* [display] low_res: the level render's line count - 0 off, 240 = "HW"
+ * (legacy value 1), 480, 720, 1080; scaled to the window. The Apple TV draws
+ * levels at 1080 by default: at its 3840 x 2160 a level took 47 to 109 ms a
+ * frame, at 1080 about 17 (TV-004 decision 4, FORK-123); its Resolution row
+ * is hidden, the key still settable in midas.ini. */
+#ifdef GE_TVOS
+static int s_CfgLowRes = 1080;
+#else
+static int s_CfgLowRes = 0;
+#endif
 #ifdef GE_XBOX
 static int s_CfgRoomCache = 2;        /* [display] room_cache: 0 off, 1 CPU
                                        * replay, 2 GPU-retained rooms + model
@@ -2389,6 +2395,8 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "deadzone_look=3277\n");   /* 10%: the Look stick */
     fprintf(f, "trigger_threshold=3276\n"); /* 10% of the pull */
     fprintf(f, "stick_scale=1.0\n");
+    fprintf(f, "stick_scale_look=1.0\n"); /* FORK-126: Look Sensitivity */
+    fprintf(f, "stick_scale_ads=0.6\n");  /* FORK-126: PORT_STICK_SCALE_ADS_DEFAULT */
     fprintf(f, "pads=4\n");
     fprintf(f, "rumble=1\n");
     fprintf(f, "rawinput=1\n");
@@ -6143,7 +6151,6 @@ s32 portMouseBlocksAutoAim(s32 player)
     extern s32 portInputP1KbmMuted(void);
     extern s32 portInputOptionGet(const char *key, s32 *out);
     extern s32 get_is_ramrom_flag(void);    /* demo playback */
-    s32 mouse = 1;
 
     /* a demo replays a recorded N64 pad, so it keeps the Auto-Aim it was
      * recorded with, whatever the live player 1 device is */
@@ -6151,8 +6158,19 @@ s32 portMouseBlocksAutoAim(s32 player)
     {
         return 0;
     }
-    portInputOptionGet("mouse", &mouse);
-    return mouse && portInputP1Device() == 0 && !portInputP1KbmMuted();
+#ifdef GE_TVOS
+    /* TV-004 Task 7: an Apple TV has no mouse player, though the intro's
+     * guess names player 1 keyboard and mouse when no pad pressed anything,
+     * which took Auto-Aim from the remote */
+    return 0;
+#else
+    {
+        s32 mouse = 1;
+
+        portInputOptionGet("mouse", &mouse);
+        return mouse && portInputP1Device() == 0 && !portInputP1KbmMuted();
+    }
+#endif
 }
 
 /** midas.ini [display] health_wide: the health / armour arcs at the edges (options.c healthAnchorsToEdges) */

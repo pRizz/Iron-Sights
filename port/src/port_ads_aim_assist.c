@@ -8,6 +8,7 @@
 #include "port_ads.h"
 #include "port_ads_aim_assist.h"
 #include "port_ads_aim_assist_debug.h"
+#include "port_stick_scale.h" /* FORK-126 */
 
 extern s32 get_is_ramrom_flag(void);
 extern s32 get_cur_playernum(void);
@@ -165,6 +166,7 @@ void portAimAssistTick(void)
     struct PortAimAssistTuning tuning;
     f32 blend;
 
+    portStickAimTick(); /* FORK-126: ADS Sensitivity, whatever the returns below */
     if (maybeState == NULL) return;
     if (!aimAssistLiveNow())
     {

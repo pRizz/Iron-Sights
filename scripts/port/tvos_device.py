@@ -21,6 +21,12 @@ INSTALL_SECONDS = 600
 END_SECONDS = 30
 CHILD_PREFIX = "DEVICECTL_CHILD_"
 CONTAINER = ("--domain-type", "appDataContainer", "--domain-identifier")
+# The game's root in its data container (TV-003 Task 1), the same in the simulator.
+CACHES_ROOT = "Library/Caches/Iron Sights"
+
+
+LAUNCH_FAILED = "The application failed to launch"
+ASLEEP = "System is asleep"
 
 
 class DeviceError(RuntimeError):
@@ -80,6 +86,12 @@ def copy_to(device: str, bundle_id: str, source: Path, destination: str) -> None
               "--destination", destination)
 
 
+def activate(device: str, bundle_id: str) -> None:
+    """Bring BUNDLE_ID to the front on DEVICE: a running copy comes back as it was, from the
+    background (TV-004 Task 5); one not running starts, with no console."""
+    devicectl("device", "process", "launch", "--device", device, bundle_id)
+
+
 def screenshot(device: str, destination: Path) -> None:
     """Save DEVICE's screen to DESTINATION."""
     devicectl("device", "capture", "screenshot", "--device", device, "--destination", destination)
@@ -91,9 +103,20 @@ def child_environment(env: dict) -> dict:
     return {**base, **{CHILD_PREFIX + key: str(value) for key, value in env.items()}}
 
 
+def launch_refusal(console: str) -> str | None:
+    """Why devicectl's CONSOLE says the app never started, or None when it did. A sleeping Apple TV
+    refuses every launch (TV-004 Task 4), which only its remote can end."""
+    if LAUNCH_FAILED not in console:
+        return None
+    if ASLEEP in console:
+        return "the Apple TV is asleep: wake it with its remote, then run again"
+    return next((line.strip() for line in console.splitlines() if "NSLocalizedFailureReason" in line),
+                LAUNCH_FAILED)
+
+
 def launch(device: str, bundle_id: str, env: dict, console: Path, seconds: float, before_end=None) -> int:
     """Launch BUNDLE_ID on DEVICE with ENV, its console in CONSOLE, ending any running copy first;
-    after SECONDS (or when it ends itself) call BEFORE_END, then end it. Returns devicectl's
+    after SECONDS call BEFORE_END if it is still running, then end it. Returns devicectl's
     status."""
     command = ["xcrun", "devicectl", "device", "process", "launch", "--device", device,
                "--terminate-existing", "--console", bundle_id]
@@ -102,8 +125,13 @@ def launch(device: str, bundle_id: str, env: dict, console: Path, seconds: float
         deadline = time.monotonic() + seconds
         while process.poll() is None and time.monotonic() < deadline:
             time.sleep(0.5)
-        if before_end is not None:
-            before_end()
+        log.flush()
+        if process.poll() not in (None, 0):
+            refusal = launch_refusal(console.read_text(encoding="utf-8", errors="replace"))
+            if refusal is not None:
+                raise DeviceError(f"{bundle_id} on {device} did not launch: {refusal}")
+        if before_end is not None and process.poll() is None:
+            before_end()   # only while the app runs: once it ends, the screen is the owner's
         if process.poll() is None:
             process.send_signal(signal.SIGINT)   # devicectl passes it on to the app
         try:

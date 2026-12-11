@@ -1345,7 +1345,7 @@ through Metal on the "Apple A15 GPU", a 3840 x 2160 drawable at 60 Hz,
 the 38 weapon icons prepared in process in 7,739 ms (the simulator's
 stage gives up on a repeat capture), the intro's cast roll drawn at 60
 s; the check app uninstalled. The owner's copy is installed on the Apple
-TV and stays. `test_tvos_device.py`'s 13 cases pass (CI runs it). The task check: the
+TV and stays. `test_tvos_device.py`'s 13 cases pass then (CI runs it). The task check: the
 four tvOS trees built (`OK: 705 weak references, 0 strong` headless and
 device, 702 both video trees), the boots in the simulator and on macOS
 `OK: ran 600 frames`, `test_macos_build.py`, macOS's `main.c` object the
@@ -1367,6 +1367,250 @@ sets `GE_ICON_STAGE`, `GE_ICON_CACHE_FORCE` or
 `GE_ICON_CACHE_BACKGROUND`; from `W` the smoke gave 20 `PASS` with no
 icon stage (`port/fast3d/weapon_cache.cpp`, its tvOS branch of
 `inProcess`, committed on `tvos/strict`). Until the branch lands, `main`'s simulator smoke fails.
+
+TV-004 Task 4 (2026-12-09 and 10), first look on the device. `device-run
+--push FILE` copies a local file into the game's root before launch, so
+a drawn case's route and the comparison profile's `midas.ini` reach the
+Apple TV (the disk copy wins over the stored one at start). A launch
+the Apple TV refuses now ends the run at once and says why: one that is
+asleep refuses every launch ("System is asleep - foreground app launch
+forbidden"), and the run says to wake it with its remote; no devicectl
+command wakes it. The screenshot is taken only while the app still runs,
+since once it ends the screen is the owner's Home screen.
+`test_tvos_device.py` has 17 cases (push before launch, the asleep
+refusal named, no screenshot after a refusal or after the app ended).
+On the device (2026-12-10), the icon stage with no harness variables
+and 120 s: `ge: icons: prepared 38/38`, `cache write complete`, ready
+after 7,704 ms, then the intro's gunbarrel on the screen; with
+`midas.ini`'s defaults the render thread runs (`auto; tickhz=120`), and
+the audio queue never ran dry (59 frames over its cap dropped in 10 s).
+The writable folders, probed by a scratch app signed as the check app:
+`Documents` refuses a write and `Library/Application Support` refuses
+its folder; `Library/Preferences`, `Library/Caches` and `tmp` take a
+file written, read back and deleted (`apple_tv_storage_research.md`'s
+table). The game builds on none of the three beyond Caches: Preferences
+is the defaults' own folder and its purging is not documented. An app
+with no scene manifest never reaches `didFinishLaunching` on tvOS 27, so
+the probe ran from `main()`; the game keeps SDL's scene manifest.
+The nine cases TV-002 Task 6 found drawn wrong near the camera in the
+simulator (Surface, Surface 2, Streets, the walk, Bunker 2, Silo, Depot,
+Train, Temple with four players), each played on the Apple TV with its
+route and the comparison profile's `midas.ini` pushed, picture 1200
+read beside the macOS comparison build's: each the same view, the near
+geometry drawn whole (the trees in both Surfaces, Streets' column, the
+walk's water, Bunker 2's wall, the crate and ceiling, all four Temple
+views), none of the simulator's flat wedges or black bands; the wider
+16:9 view at 3840 x 2160 and the GPU's sampling differ, as expected. So
+the fault is the simulator's, not the game's or the Apple TV's. A
+first try had the Siri Remote attached: the game took it as player 1's
+controller and, with no pad pressed during the intro, gave player 1 to
+keyboard and mouse, so the route's pad records led elsewhere (Streets'
+picture 1200 looked down the street). `device-run` now hides the Remote
+from a run that replays a route (`GE_INPUTPLAY`), as the simulator's
+runs hide their controller (`tvos_sim.CHILD_DEFAULTS`,
+`SDL_JOYSTICK_MFI=0`), unless the run sets `SDL_JOYSTICK_MFI` itself;
+`test_tvos_device.py` has 20 cases. A drawn case runs in lockstep, one
+frame a field, so on the Apple TV it plays slower than real time when a
+4K frame takes longer than 1/60 s (the owner saw it at about half speed);
+Task 6 measures the frame time of real-time play. The task check: the
+three test files pass (40, 20 and 29 cases); the run with no harness
+variables (from `W`'s check app, 120 s) printed `GL: renderer: Apple A15
+GPU`, saved its screenshot and ended `uninstalled; no check app left`;
+TV-003's check was not rerun, as no C, C++ or build file changed since
+Task 3's.
+
+TV-004 Task 5 (2026-12-10), storage on the device. The store logs `ge:
+store: the system warned at its limit (N bytes stored)` when tvOS posts
+`NSUserDefaultsSizeLimitExceededNotification` (at 512 KB; it ends the
+app at 1 MB), and `portTvosStoreLimitWarned()` reports it; the observer
+is registered once from `portTvosStoreRestore`, replacing the log-only
+one `portTvosStoreStart` had. For checks only, `GE_TVOS_PURGE=start`
+removes the stored files and the store's marker from the root before
+the restore at start, and `GE_TVOS_PURGE=resume` does so when the scene
+returns to the foreground (`portTvosStoreForeground`, called from the
+scene delegate's `sceneWillEnterForeground:`), as tvOS emptying
+`Library/Caches` while the app was away would; the next scan finds the
+marker gone and restores them. The purge takes only what the store
+keeps: the bundle's default files are read at boot and copied again by
+a real start. `test_tvos_store.m` has `limit_notification_is_logged`,
+`purge_on_resume_restores`, `purge_at_start_restores` and
+`foreground_without_purge_keeps_files`. `tvos_build.py check-storage
+--device UDID` with an Apple TV's UDID (8-16 hex digits; a simulator's
+has the 8-4-4-4-12 form) runs `tvos_device_storage.py` (new, beside
+`tvos_build.py`, which is near the file-length limit): the check app
+600 frames, then again with the marker pushed, then with
+`GE_TVOS_PURGE=start`, then with `GE_TVOS_PURGE=resume` while Settings
+(`com.apple.TVSettings`) is brought over it and the check app back
+(`tvos_device.activate`, a launch without `--terminate-existing`); it
+fails when the marker does not come back, when a purge restored
+nothing, or on the limit warning. `device_run` and the storage check
+share `check_app`, which installs the check app and uninstalls it after
+a failure too. Its tests are `test_tvos_device_storage.py` (new, 8
+cases, in CI's tests job beside the others; `test_tvos_build.py` keeps
+40 under the file-length limit); `test_tvos_device.py` has 21. On the
+Apple TV: `OK: restored 3 files (purge at start); the store
+holds 2619 bytes`, `OK: restored 5 files (purge on resuming)` (the log:
+`background`, `GE_TVOS_PURGE=resume removed 5 files`, `foreground`, `the
+root was emptied; restored 5 files`), no limit warning, the check app
+uninstalled. The task check: the tvOS video trees (simulator and Apple
+TV) built (`OK: 702 weak references, 0 strong`); `test_tvos_store.sh`
+`PASS`; the simulator's `check-storage` `OK: restored 2 files`, the
+simulator left shut down. The 64-bit gate, the Windows comparison and the
+macOS objects were not rerun: only the tvOS video trees compile the
+changed files (`port_tvos_store.m`, `port_tvos.m`).
+
+TV-004 Task 6 (2026-12-10), frame time and the 20 missions on the Apple
+TV. `tvos_build.py device-bench --rom ROM --device UDID [--lowres 0|1080]
+[--repeats 3]` and `device-smoke` install the check app once, run
+`tvos_device_bench.py` (new) and uninstall it after a failure too
+(`on_apple_tv`, shared with the storage check). The bench runs each of
+`cradle-fight`, `dam-walk` and `temple-4p` as `bench.py` does: its route
+and `bench_plan.ini_text` with `low_res` pushed into the game's root,
+`bench_plan.run_env` without `GE_ROM` and `GE_WINDOW` (the bundle's ROM,
+the television's screen), the route replayed with `GE_INPUTPLAY` (the
+plan's `GE_INPUTREC` records), the Remote hidden, and `bench.csv` fetched
+and read by `bench_metrics`. The smoke runs the 20 missions 10,000 frames
+each with the simulator smoke's variables, each with its own log, judged
+by `audit_buffers.mission_verdict`. Its tests are
+`test_tvos_device_bench.py` (new, 7 cases, in CI's tests job);
+`tvos_build.py`'s docstring was condensed to keep it at the file-length
+limit. Both ran with `W`'s check app, which has the icon stage fix.
+
+On the Apple TV 4K (A15, 3840 x 2160, presenting at the screen's 60 Hz
+whatever `vsync` says), the median of three runs each (frame time median /
+99th percentile / frames over 16.7 ms of 3,600):
+
+| Scenario | `low_res=0` (4K) | `low_res=1080` |
+|---|---|---|
+| `cradle-fight` | 47.5 / 66.8 ms / 3,600 | 17.1 / 42.0 ms / 2,567 |
+| `dam-walk` | 62.8 / 67.4 ms / 3,599 | 16.9 / 33.9 ms / 2,392 |
+| `temple-4p` | 109.1 / 133.4 ms / 3,600 | 30.1 / 39.7 ms / 3,598 |
+
+Runs of one scenario agreed within a few percent at 1080 (4K's `dam-walk`
+ran 50 to 67 ms). A single-player frame at 1080 lands on the refresh, so
+the 16.7 ms count also takes frames a hair over it; a further run of each
+counted frames over 20 ms, a refresh truly missed: 7.1 % in `dam-walk`
+(2.9 % over 33.4 ms) and 36.4 % in `cradle-fight` (13.2 % over 33.4 ms).
+Decision 4's rule (1080 under 1 % over 16.7 ms in every scenario) was
+not met, so the choice went back to the owner, who chose 1080 (owner
+decision, 2026-12-10): on tvOS `[display] low_res` defaults to 1080
+(`port/src/video.c`, under `GE_TVOS`; levels drawn at 1080 lines and
+scaled to 4K, the menus native), still settable in `midas.ini`, and
+Reset Settings returns it there; `tools/midas_ini_help.txt` says so. The
+Resolution row stays hidden. A fresh install on the Apple TV logged `ge:
+video: config: ... low_res=1080`; the other builds compile the
+unchanged `0`, so the 64-bit gate and the Windows comparison were not
+rerun. `device-smoke`: 20 of 20 `PASS` in 1,703 s. The task check: the
+four tvOS tool test files pass (40, 21, 8 and 7 cases); no C, C++ or
+build file changed.
+
+TV-004 Task 7 (2026-12-10), the owner's session at the television, in
+progress. Step 1: the owner played Dam to its end with the DualSense
+before the session; the watch and its prompts were still to be
+confirmed. Found at the start: a copy installed before decision 4 keeps
+`low_res=0`, which its `midas.ini` saved at its first run, so it draws
+levels at 4K until Video's Reset This Page (recorded; no migration made
+yet). With the DualSense waking after the remote, the remote kept
+player 1 (step 5). Step 2, the remote, found three faults, each fixed and
+tried by the owner on the television:
+
+- A light touch on the touch surface selected in menus and fired in a
+  mission: SDL turns each touch into a left mouse click
+  (`SDL_touch.c`'s touch-to-mouse), which the menus and the fire bind
+  read, and the intro's guess then named player 1 keyboard and mouse.
+  `portInputInit` sets `SDL_HINT_TOUCH_MOUSE_EVENTS` to `0` on tvOS
+  (`port/src/input_pc.c`), so only a click selects or fires.
+- The clickpad's ring did nothing. A logged run showed the second-
+  generation remote's SDL map (`a:b1,b:b2,x:b3,dpup:b7,dpdown:b4,
+  dpleft:b5,dpright:b6,leftx:a4,lefty:a5~`): a ring press is its d-pad
+  and also raw button 0, which the map leaves out, and only the centre
+  click is `a`. The owner asked for the ring as the N64's C buttons:
+  the Apple Remote layout binds `c_up=dpup`, `c_down=dpdown`,
+  `c_left=dpleft` and `c_right=dpright` (`tools/gamecontrollerdefault.txt`),
+  so in play it looks up and down and sidesteps and on the watch it
+  turns pages and moves through rows, as the watch reads C. The menu
+  pointer reads only the stick, so `frontUpdateControlStickPosition`
+  (`src/game/front.c`, under `GE_TVOS`) takes the ring's push from
+  `portInputRemoteRingP1` (`input_pc.c`), worked out by
+  `portRemoteRingPointer` (`port/src/port_remote.c`, 60 of the 70 a
+  stick may give). `portRemoteButtonName` names the ring Clickpad Up,
+  Down, Left and Right.
+- The new layout never reached the television: the root's copy of
+  `gamecontrollerdefault.txt` was made at the first run and kept, by
+  MAC-003's rule that a player may edit the controller files (FORK-093).
+  No player reaches the root on an Apple TV, so on tvOS both controller
+  files are refreshed when an update's bytes differ, as the ini help and
+  the shader list are (`port/src/port_macos_data.c`); a saved layout
+  lives in its own file. The next launch logged `ge: root: 1 default
+  file(s) copied` and the copy taken from the device had the new line.
+
+With these the owner walked step 2 with the remote alone (the controller
+off): the Files screen, a mission moved with the touch surface, looked
+and sidestepped with the ring and fired with the centre click, the
+watch opened with Play/Pause and worked with the ring, and every screen
+left with Menu; all worked. The owner then found the remote given no
+Auto-Aim: with no pad press during the intro, the intro's guess makes
+keyboard and mouse player 1, and `portMouseBlocksAutoAim`
+(`port/src/video.c`) takes Auto-Aim from a mouse player unless Mouse
+Auto Aim is on. An Apple TV has no mouse player, so on tvOS it never
+blocks Auto-Aim, on every install whatever that setting saved (a new
+default would not have reached a copy that saved `mouse_auto_aim=0`);
+the Mouse Auto Aim row stays and does nothing there, which
+`tools/midas_ini_help.txt` says. The owner confirmed Auto-Aim with the
+remote on the television; the macOS tree's `video.c` was compiled to
+check the other branch.
+
+Step 3: Menu went to the Home screen from the idle Files screen and from
+the title, and the game came back where it was each time (`ge: tvos:
+background` and `foreground`); in a mission Menu stayed in the game.
+Step 4: the owner's copy launched with `GE_DATA_ROOT=/System` (an
+absolute root starts no store, so the saves were safe) showed the
+settings box, and the remote's Select closed it; the game carried on.
+
+Step 5 found a fault: the remote, always connected first, held player 1,
+and a DualSense woken after the intro became player 2, which no menu
+answers, so its presses did nothing. The owner chose (2026-12-10) that a
+controller takes player 1 from the remote when it connects: on a
+hotplug, `inputTvosPlayer1` (`port/src/input_pc.c`, under `GE_TVOS`)
+asks `portRemoteP1Taker` (`port/src/port_remote.c`) and moves a
+controller that arrives while the remote holds player 1 into slot 0
+through the intro claim's pass 0, the remote taking the first free slot;
+when player 1 is left empty the remote takes it back. An explicit `pad1=`
+pin keeps player 1. On the television: with the DualSense on at launch
+it took player 1, with it turned off the remote took player 1 back, and
+woken again it took player 1 (`'DualSense Wireless Controller' takes
+player 1 (the Apple TV's remote yields it to a controller)`).
+
+Step 6: in a mission the owner went to the Home screen for 649 s; the
+game came back with the watch open and the mission there (`ge: tvos:
+background` and `foreground`, the waiting frame 648,854 ms), and the
+sound resumed (`the device is consuming audio again`). Step 7: the
+Enhanced pack was already installed from an earlier run (`ge: enhanced
+fonts: 186 of 186 files installed`); its sheet and the style switch were
+not reported this time. HD Textures downloaded with the remote's Select
+(`hd: 1039 textures ... from the HD download`), and Dam drew with it,
+the owner seeing sharper textures; its prefetch read 115 of 115 images
+(60 MB) in 299 ms. Not as planned: two `ge: late load` lines in Dam
+with the pack, HD uploads of 10.3 ms (512 x 512, tick 476) and 8.7 ms
+(960 x 960, tick 537), and four on the title and file screens (stage
+90), among them a 34.6 ms model; recorded for TV-004's close, not fixed
+here. Step 1's prompts naming the DualSense's buttons were not
+confirmed.
+
+The owner also asked whether ADS already slows a controller's look: it
+does, as inherited, since look speed scales by the field of view over
+the base one (`sub_GAME_7F07FF74`, `src/game/bondview2.c`) and ADS
+narrows the view by the weapon's `portAdsWeaponFovScale` (0.75 for most
+guns, 0.875 the grenade launcher, 1.0 the shotguns and rocket
+launcher, 0.9 with two guns). FORK-126's ADS Sensitivity multiplies the
+stick on top of that slower base.
+
+The checks: `test_remote_layout.sh` (the ring's binds and pointer push, and
+player 1's hand-over, each tested red, then green) and `test_macos_host.sh`, which now also builds
+`test_macos_defaults.c` with `GE_TVOS` (an update's layouts replace the
+root's, red, then green); the device tree built. The changed C is under
+`GE_TVOS` or in files only Apple builds compile, so the 64-bit gate was
+not rerun.
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
@@ -1393,6 +1637,12 @@ icon stage (`port/fast3d/weapon_cache.cpp`, its tvOS branch of
 `Profile/Info.plist`), `scripts/port/tvos_sign.py` (new),
 `scripts/port/test_tvos_sign.py` (new), `scripts/port/tvos_device.py` (new),
 `scripts/port/test_tvos_device.py` (new),
+`scripts/port/tvos_device_storage.py` (new),
+`scripts/port/test_tvos_device_storage.py` (new),
+`scripts/port/tvos_device_bench.py` (new),
+`tools/midas_ini_help.txt`,
+`scripts/port/test_tvos_device_bench.py` (new),
+`scripts/port/test_macos_defaults.c`,
 `scripts/port/test_tvos_guards.py` (new), `port/src/port_tvos.m` (new),
 `port/tvos/Info.plist.in` (new), `port/src/main.c`, `port/src/port_macos.c`,
 `port/src/input_pc.c`, `port/src/video.c`, `port/src/port_remote.c` (new),
