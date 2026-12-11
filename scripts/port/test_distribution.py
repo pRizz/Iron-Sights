@@ -202,6 +202,17 @@ class Distribution(unittest.TestCase):
                 linux_packager.package(build,out)
             self.assertFalse(out.exists())
 
+    def test_packagers_refuse_a_rumble_lab_tree(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            build=Path(folder)
+            (build/"CMakeCache.txt").write_text("GE_COMPARE:BOOL=OFF\nGE_RUMBLE_LAB:BOOL=ON\nGE_VIDEO:BOOL=ON\n")
+            # Act, Assert
+            with self.assertRaisesRegex(ValueError,"Rumble Lab build"):
+                packager.refuse_comparison_build(build)
+            with self.assertRaisesRegex(ValueError,"Rumble Lab build"):
+                linux_packager.refuse_comparison_build(build)
+
     def test_packagers_accept_a_tree_without_the_comparison_option(self):
         # Arrange
         with tempfile.TemporaryDirectory() as folder:

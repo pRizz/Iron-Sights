@@ -34,8 +34,8 @@ FILES = {"IronSights.exe": "IronSights.exe", "SDL2.dll": "SDL2.dll",
 
 
 def refuse_comparison_build(build):
-    """Raise when `build` was configured with -DGE_COMPARE=ON or -DGE_POSE_LAB=ON: neither a
-    comparison build nor a Pose Lab build is ever shipped."""
+    """Raise when `build` was configured with -DGE_COMPARE=ON, -DGE_POSE_LAB=ON or
+    -DGE_RUMBLE_LAB=ON: comparison builds and the labs are never shipped."""
     cache = build/"CMakeCache.txt"
     if not cache.is_file():
         return
@@ -45,6 +45,8 @@ def refuse_comparison_build(build):
             raise ValueError(f"{build} is a comparison build (GE_COMPARE=ON, LP64-006): it is never shipped")
         if name.split(":")[0] == "GE_POSE_LAB" and value.strip().upper() in ("ON", "TRUE", "YES", "Y", "1"):
             raise ValueError(f"{build} is a Pose Lab build (GE_POSE_LAB=ON, FORK-113): it is never shipped")
+        if name.split(":")[0] == "GE_RUMBLE_LAB" and value.strip().upper() in ("ON", "TRUE", "YES", "Y", "1"):
+            raise ValueError(f"{build} is a Rumble Lab build (GE_RUMBLE_LAB=ON, FORK-129): it is never shipped")
 
 
 def refuse_wrong_machine(build, target):

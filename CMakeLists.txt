@@ -761,6 +761,21 @@ if(GE_POSE_LAB)
     endif()
     add_compile_definitions(GE_POSE_LAB=1)
 endif()
+# FORK-129: Rumble Lab, a macOS development build for tuning Reload Feel
+# (FORK-128) live: an on-screen panel (Dear ImGui, tools/rumble_lab) changes
+# the figures and draws the mixed sound and the pulses sent on one strip. It
+# builds into its own tree (scripts/port/rumble_lab.py, rumble_lab.md).
+# Never a shipped build: the packaging tools refuse it.
+option(GE_RUMBLE_LAB "FORK-129 Rumble Lab: tune Reload Feel in a running game. Never a shipped build" OFF)
+if(GE_RUMBLE_LAB)
+    if(NOT GE_VIDEO OR NOT APPLE OR CMAKE_SYSTEM_NAME STREQUAL "tvOS")
+        message(FATAL_ERROR "GE_RUMBLE_LAB=ON needs a macOS GE_VIDEO=ON build")
+    endif()
+    if(GE_POSE_LAB)
+        message(FATAL_ERROR "GE_RUMBLE_LAB=ON and GE_POSE_LAB=ON share the panel's hooks: build one lab at a time")
+    endif()
+    add_compile_definitions(GE_RUMBLE_LAB=1)
+endif()
 option(GE_ROMDATA_FALLBACK "Keep compiled-in copies of the ROM-served asset classes (GE_ROMDATA=0 / missing-ROM fallback)" OFF)
 if(GE_ROMDATA_FALLBACK)
     set_source_files_properties(port/src/segments.c port/src/ramrom_data.c port/src/romdata.c port/src/animdata.c
@@ -823,6 +838,10 @@ if(GE_VIDEO)
     if(GE_POSE_LAB)
         include(tools/pose_lab/pose_lab.cmake) # FORK-113
         midas_pose_lab(FAST3D_SRC)
+    endif()
+    if(GE_RUMBLE_LAB)
+        include(tools/rumble_lab/rumble_lab.cmake) # FORK-129
+        midas_rumble_lab(FAST3D_SRC)
     endif()
     if(NOT EMSCRIPTEN AND NOT GE_XBOX)
         # FORK-053: player-installed HD texture packs (native only). Like the

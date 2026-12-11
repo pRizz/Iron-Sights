@@ -435,6 +435,7 @@ class Refusals(unittest.TestCase):
         # Arrange
         caches = {"GE_COMPARE:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "comparison build",
                   "GE_POSE_LAB:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "Pose Lab build",
+                  "GE_RUMBLE_LAB:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "Rumble Lab build",
                   "GE_SANITIZE:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "sanitizer build",
                   "GE_LP64_ORACLE:BOOL=ON\nGE_VIDEO:BOOL=ON\n": "oracle build",
                   "GE_HEADLESS:BOOL=ON\n": "headless build",

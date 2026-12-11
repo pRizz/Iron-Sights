@@ -81,7 +81,8 @@ class GameArguments(unittest.TestCase):
         arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "11.0"))
         # Assert
         self.assertFalse([a for a in arguments if any(name in a for name in (
-            "GE_COMPARE", "GE_SANITIZE", "GE_HEADLESS", "GE_POSE_LAB", "GE_LP64_ORACLE"))])
+            "GE_COMPARE", "GE_SANITIZE", "GE_HEADLESS", "GE_POSE_LAB", "GE_RUMBLE_LAB",
+            "GE_LP64_ORACLE"))])
 
     def test_the_game_macro_paths_are_mapped_for_c_and_cxx(self):
         # Arrange
