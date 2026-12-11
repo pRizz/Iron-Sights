@@ -37,6 +37,21 @@ int portRemoteShape(unsigned vendor, int has_right_stick, int has_start);
  * 1 when the ring pushes it. In play the ring is the C buttons instead. */
 int portRemoteRingPointer(int up, int down, int left, int right, int *dx, int *dy);
 
+/* What player 1's slot holds, for portRemoteP1Taker. */
+#define PORT_REMOTE_P1_EMPTY 0
+#define PORT_REMOTE_P1_REMOTE 1
+#define PORT_REMOTE_P1_CONTROLLER 2
+
+/* On an Apple TV the remote is always connected first, so it holds player 1
+ * and a controller woken later was player 2, which no menu answers (TV-004
+ * Task 7, owner decision 2026-12-10). After a hotplug, the player slot whose
+ * device should take player 1, or -1 to leave the slots: a controller
+ * arriving (ADDED 1) in slot ARRIVED_SLOT, not the remote (ARRIVED_IS_REMOTE
+ * 0), takes it from the remote (P1 PORT_REMOTE_P1_REMOTE); when a device
+ * leaves (ADDED 0) player 1 empty, the remote in REMOTE_SLOT (-1 none) takes
+ * it back. */
+int portRemoteP1Taker(int added, int p1, int arrived_slot, int arrived_is_remote, int remote_slot);
+
 /* What the remote calls SDL button BUTTON ("Select", "Menu", "Play/Pause",
  * "Clickpad Up" and the ring's other three), or
  * NULL for a button it does not have. */

@@ -146,6 +146,33 @@ static void the_ring_moves_the_menu_pointer(void)
     CHECK(portRemoteRingPointer(0, 0, 0, 0, &dx, &dy) == 0 && dx == 0 && dy == 0);
 }
 
+static void a_controller_arriving_takes_player_1_from_the_remote(void)
+{
+    // Act / Assert: the DualSense woke into player 2 while the remote held player 1
+    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_REMOTE, 1, 0, 0) == 1);
+}
+
+static void the_remote_arriving_takes_nothing(void)
+{
+    // Act / Assert
+    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_CONTROLLER, 1, 1, 1) == -1);
+    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_EMPTY, 0, 1, 0) == -1);
+}
+
+static void a_controller_arriving_beside_another_takes_nothing(void)
+{
+    // Act / Assert: player 1 is already a controller's
+    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_CONTROLLER, 2, 0, 1) == -1);
+}
+
+static void the_remote_takes_player_1_back_when_it_is_left_empty(void)
+{
+    // Act / Assert: the controller that held player 1 went away
+    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_EMPTY, -1, 0, 1) == 1);
+    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_EMPTY, -1, 0, -1) == -1);   /* no remote */
+    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_CONTROLLER, -1, 0, 1) == -1); /* player 2 left */
+}
+
 static void remote_names_its_ring(void)
 {
     // Act / Assert
@@ -339,6 +366,10 @@ int main(int argc, char **argv)
     the_ring_moves_the_menu_pointer();
     remote_names_its_controls();
     remote_names_its_ring();
+    a_controller_arriving_takes_player_1_from_the_remote();
+    the_remote_arriving_takes_nothing();
+    a_controller_arriving_beside_another_takes_nothing();
+    the_remote_takes_player_1_back_when_it_is_left_empty();
     remote_menu_cancels_capture();
     remote_keys_map_to_the_remote();
     a_tap_lasts_two_slow_ticks();

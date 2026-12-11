@@ -1559,8 +1559,29 @@ the Mouse Auto Aim row stays and does nothing there, which
 remote on the television; the macOS tree's `video.c` was compiled to
 check the other branch.
 
-The checks: `test_remote_layout.sh` (the ring's binds and pointer push
-tested red, then green) and `test_macos_host.sh`, which now also builds
+Step 3: Menu went to the Home screen from the idle Files screen and from
+the title, and the game came back where it was each time (`ge: tvos:
+background` and `foreground`); in a mission Menu stayed in the game.
+Step 4: the owner's copy launched with `GE_DATA_ROOT=/System` (an
+absolute root starts no store, so the saves were safe) showed the
+settings box, and the remote's Select closed it; the game carried on.
+
+Step 5 found a fault: the remote, always connected first, held player 1,
+and a DualSense woken after the intro became player 2, which no menu
+answers, so its presses did nothing. The owner chose (2026-12-10) that a
+controller takes player 1 from the remote when it connects: on a
+hotplug, `inputTvosPlayer1` (`port/src/input_pc.c`, under `GE_TVOS`)
+asks `portRemoteP1Taker` (`port/src/port_remote.c`) and moves a
+controller that arrives while the remote holds player 1 into slot 0
+through the intro claim's pass 0, the remote taking the first free slot;
+when player 1 is left empty the remote takes it back. An explicit `pad1=`
+pin keeps player 1. On the television: with the DualSense on at launch
+it took player 1, with it turned off the remote took player 1 back, and
+woken again it took player 1 (`'DualSense Wireless Controller' takes
+player 1 (the Apple TV's remote yields it to a controller)`).
+
+The checks: `test_remote_layout.sh` (the ring's binds and pointer push, and
+player 1's hand-over, each tested red, then green) and `test_macos_host.sh`, which now also builds
 `test_macos_defaults.c` with `GE_TVOS` (an update's layouts replace the
 root's, red, then green); the device tree built. The changed C is under
 `GE_TVOS` or in files only Apple builds compile, so the 64-bit gate was

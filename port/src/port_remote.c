@@ -54,6 +54,15 @@ int portRemoteRingPointer(int up, int down, int left, int right, int *dx, int *d
     return *dx != 0 || *dy != 0;
 }
 
+int portRemoteP1Taker(int added, int p1, int arrived_slot, int arrived_is_remote, int remote_slot)
+{
+    if (added)
+    {
+        return (p1 == PORT_REMOTE_P1_REMOTE && arrived_slot > 0 && !arrived_is_remote) ? arrived_slot : -1;
+    }
+    return (p1 == PORT_REMOTE_P1_EMPTY && remote_slot > 0) ? remote_slot : -1;
+}
+
 int portRemoteCaptureCancels(int is_remote, int button)
 {
     return is_remote && button == PORT_REMOTE_BUTTON_B;

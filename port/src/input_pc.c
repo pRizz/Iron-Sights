@@ -2133,6 +2133,46 @@ static int inputFixedKeyDown(const SDL_KeyboardEvent *key)
     return 0;
 }
 
+#ifdef GE_TVOS
+/**
+ * TV-004 Task 7 (owner decision 2026-12-10): the Siri Remote, always
+ * connected first, yields player 1 to a controller that arrives and takes it
+ * back when player 1 is left empty (port_remote.h portRemoteP1Taker), through
+ * the intro claim's pass 0. ARRIVED_SLOT: the slot a device just took, or -1
+ * when one left. An explicit pad1= pin keeps player 1.
+ */
+static void inputTvosPlayer1(int added, int arrived_slot)
+{
+    int remote_slot = -1;
+    int p1;
+    int taker;
+    int k;
+
+    for (k = INPUT_MAX_PADS - 1; k >= 0; k--)
+    {
+        if (s_Pads[k] != NULL && inputIsRemote(s_Pads[k]))
+        {
+            remote_slot = k;
+        }
+    }
+    p1 = !inputSlotBusy(0) ? PORT_REMOTE_P1_EMPTY
+       : remote_slot == 0 ? PORT_REMOTE_P1_REMOTE : PORT_REMOTE_P1_CONTROLLER;
+    taker = portRemoteP1Taker(added, p1, arrived_slot, arrived_slot >= 0 && arrived_slot == remote_slot,
+                              remote_slot);
+    if (taker <= 0 || !inputSlotOpenToAuto(0, NULL, SDL_NumJoysticks()))
+    {
+        return;
+    }
+    portConLogf("ge: input: '%s' takes player 1 (the Apple TV's remote %s)\n",
+            s_Pads[taker] != NULL ? SDL_GameControllerName(s_Pads[taker]) : "?",
+            added ? "yields it to a controller" : "takes it back");
+    s_P1Instance = s_PadInstance[taker];
+    inputAssignSlotsEx(1);
+    s_P1Device = 1;
+    inputLogSlots(added ? "ADDED" : "REMOVED");
+}
+#endif
+
 /**
  * Hotplug: the fast3d frame pump (gfx_sdl_handle_events -> SDL_PollEvent)
  * generates these; a watch sees every event before that loop eats them.
@@ -2170,6 +2210,9 @@ static int inputEventWatch(void *userdata, SDL_Event *event)
         s_RaphnetOpenTries = 5;   /* new hardware: the recheck may probe again */
         inputAssignSlotsEx(0);
         inputLogSlots("ADDED");
+#ifdef GE_TVOS
+        inputTvosPlayer1(1, inputSlotForInstance(SDL_JoystickGetDeviceInstanceID(event->jdevice.which)));
+#endif
         break;
     case SDL_JOYDEVICEREMOVED:
         { /* jdevice.which is the INSTANCE id here: close just that slot,
@@ -2184,6 +2227,9 @@ static int inputEventWatch(void *userdata, SDL_Event *event)
             }
             inputAssignSlotsEx(0);
             inputLogSlots("REMOVED");
+#ifdef GE_TVOS
+            inputTvosPlayer1(0, -1);
+#endif
         }
         break;
     case SDL_MOUSEBUTTONDOWN:
