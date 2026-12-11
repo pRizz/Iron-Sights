@@ -323,6 +323,15 @@ What the progress screen shows comes from a plain C model,
 ignored. `test_icon_progress.sh` runs its seven cases at every width
 `harness_widths.sh` offers (64-bit only on the Mac) and is named in
 `windows-release.yml`.
+The frames stay off screen (`gfx_pc.cpp`, `gfx_present_or_blank`): while
+`portIconStageBusy()` (pending, playing, finishing or returning to the
+title), the frame-end present, and the console's early one, bind the
+window and clear it to black instead of copying the game framebuffer; the
+capture still reads the game framebuffer. Outside the stage the present is
+the same call as before. On the Mac (`GE_ICON_STAGE=1`, a hidden window,
+a scratch data root and cache folder) the build before and after each
+made 38/38 and wrote a cache (4,039 and 3,804 ms), and the two caches are
+byte-identical, so blanking the window changes nothing captured.
 
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the worker's sound](../port/src/audio_pc.c),

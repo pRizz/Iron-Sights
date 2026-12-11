@@ -461,6 +461,7 @@ static float gfx_ge_con2d_saved_aspect;
 static void gfx_ge_con2d_set(uint32_t w, uint32_t h);
 static void gfx_present_game_fb(void);
 static void gfx_icon_stage_capture(void); /* FORK-019 */
+static void gfx_present_or_blank(void);   /* FORK-019 */
 uint32_t gfx_low_res = 0; /* GE "Low Res": render the whole game at 240 lines
                            * and scale to the window at present; video.c
                            * [display] low_res drives it, gfx_start_frame
@@ -9483,7 +9484,7 @@ extern "C" void gfx_run(Gfx* commands) {
     gfx_ge_con2d_set(0, 0);   /* whatever the list left: the frame's own space */
     gfx_icon_stage_capture();
     if (game_renders_to_framebuffer) {
-        gfx_present_game_fb();
+        gfx_present_or_blank();
     }
 
     gfx_rapi->end_frame();
@@ -9572,12 +9573,25 @@ static void gfx_present_game_fb(void) {
     }
 }
 
+/* FORK-019: the in-process icon stage's frames never reach the window; on
+ * the Apple TV, where nothing covered them, every gun flickered onto the
+ * screen on black and white. The window is cleared to black instead and the
+ * capture still reads the game framebuffer. */
+static void gfx_present_or_blank(void) {
+    if (!portIconStageBusy()) {
+        gfx_present_game_fb();
+        return;
+    }
+    gfx_rapi->start_draw_to_framebuffer(0, 1);
+    gfx_rapi->clear_framebuffer(true, true);
+}
+
 static void gfx_ge_con2d_set(uint32_t w, uint32_t h) {
     if (w != 0 && h != 0 && !gfx_ge_con2d) {
         if (game_renders_to_framebuffer) {
             /* present the frame now and draw the console onto the window at
              * its own resolution; the frame-end present is then skipped */
-            gfx_present_game_fb();
+            gfx_present_or_blank();
             game_renders_to_framebuffer = false;
             gfx_current_dimensions = gfx_current_window_dimensions;
             gfx_rapi->start_draw_to_framebuffer(0, (float) gfx_current_dimensions.height / (float) h);
