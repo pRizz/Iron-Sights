@@ -243,10 +243,22 @@ static int32_t trigPastBreak(const PortTrigInput *in, const PortTrigFx *pull)
     return in->axis >= portTrigFireAxis(pull);
 }
 
+/* Let back below the pull's start. Where Apple's status still says Fired,
+ * the pad has not reset its break yet and the next pull would have no
+ * resistance, so the trigger must come back nearly to rest (zone 1); any
+ * trigger at rest counts, so a status that never resets cannot lock the
+ * gun. */
+static int32_t trigReleased(const PortTrigInput *in, const PortTrigFx *pull)
+{
+    if (in->axis < portTrigZoneAxis(1)) return 1;
+    if (in->apple == PORT_TRIG_APPLE_FIRED) return 0;
+    return in->axis < portTrigZoneAxis(pull->start);
+}
+
 static int32_t trigLatchUpdate(PortTrigPad *pad, const PortTrigInput *in,
                                const PortTrigFx *pull, const PortTrigFx *fx)
 {
-    if (in->axis < portTrigZoneAxis(pull->start))
+    if (trigReleased(in, pull))
     {
         pad->down = 0;
         pad->armed = 1;

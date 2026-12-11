@@ -141,3 +141,58 @@ static void test_pistol_needs_a_new_pull_through_the_click(void)
     EXPECT(squeezed.fireDown == 0);
     EXPECT(pulled.fireDown == 1);
 }
+
+static void test_stale_apple_fired_does_not_fire_again(void)
+{
+    // Arrange: on Apple TV a pistol's shot is taken as Apple reports the
+    // break; the owner lets R2 up halfway, below the start zone, but not
+    // far enough for the pad to reset its break, so Apple still reports
+    // Fired (2026-12-11).
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_WPPK, 0);
+    in.apple = PORT_TRIG_APPLE_NONE;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = pistolBreakAxis();
+    in.apple = PORT_TRIG_APPLE_FIRED;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.gun.canFire = 0;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = pistolStartAxis() - 1000;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.gun.canFire = 1;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act
+    in.axis = pistolBreakAxis();
+    const PortTrigOutput squeezed = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 0;
+    in.apple = PORT_TRIG_APPLE_NONE;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = pistolBreakAxis();
+    in.apple = PORT_TRIG_APPLE_FIRED;
+    const PortTrigOutput pulled = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert
+    EXPECT(squeezed.fireDown == 0);
+    EXPECT(pulled.fireDown == 1);
+}
+
+static void test_stuck_apple_fired_rearms_at_full_release(void)
+{
+    // Arrange: a status that stays Fired must not lock the gun.
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_WPPK, 0);
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 32767;
+    in.apple = PORT_TRIG_APPLE_FIRED;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act
+    in.axis = 0;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 32767;
+    const PortTrigOutput pulled = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert
+    EXPECT(pulled.fireDown == 1);
+}

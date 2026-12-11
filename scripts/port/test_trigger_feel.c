@@ -266,6 +266,8 @@ int main(void)
     test_full_pull_fires_when_apple_never_reports();
     test_hold_past_zone_edge_waits_for_the_click();
     test_pistol_needs_a_new_pull_through_the_click();
+    test_stale_apple_fired_does_not_fire_again();
+    test_stuck_apple_fired_rearms_at_full_release();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);

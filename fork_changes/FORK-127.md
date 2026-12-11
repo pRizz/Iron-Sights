@@ -54,7 +54,11 @@ that is not automatic (`PortTrigGun.automatic`, no automatic firing rate)
 counts its trigger released the moment it takes its shot (ready, then not
 ready, while down), so the next shot needs the trigger back below the
 start and through the break again; a pull on an empty gun, never ready,
-still reaches the game, which reloads on it. A hold
+still reaches the game, which reloads on it. Where Apple's status still
+says `WeaponFired` after a shot, the pad has not reset its break, so the
+trigger re-arms only near rest (below zone 1) instead of below the
+pull's start: on the owner's Apple TV a half release and squeeze
+otherwise fired the pistol again with no resistance (2026-12-11). A hold
 that broke a felt break stays down through the same gun's slack between
 shots, and through its reload, so automatic fire continues as the game's
 own held trigger would. Where Apple's status is known it decides the
