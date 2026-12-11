@@ -4,8 +4,8 @@
 on branch `claude/dualsense-trigger-feedback-1c9294`, not yet on `main`.
 The design is [adaptive_triggers_design.md](../scripts/port/adaptive_triggers_design.md).
 The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_plan.md).
-Built so far: the core module and its tests (Task 1). Nothing calls it yet,
-so the game behaves as before.
+Built so far: the core module and its tests (Tasks 1 and 2). Nothing calls
+it yet, so the game behaves as before.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -34,7 +34,14 @@ access keep today's behaviour.
 and [port_trigger_feel.c](../port/src/port_trigger_feel.c) hold the
 weapon classes (`portTrigClassForItem`), the settings' effect on each
 class's pull (`portTrigWeaponFx`, `portTrigRattleFx`) and the 11-byte
-DualSense effect block (`portTrigEncodeDs5`). The rest of the planned
+DualSense effect block (`portTrigEncodeDs5`), and each pad's state
+(`portTrigPadUpdate`): the effect wanted, whether to send it, and the fire
+point. The fire point is a latch: it fires at the break and re-arms only
+when the trigger is let back below the pull's start. A finger already past
+the break never fires a gun whose break it did not feel: after play
+resumes, after a reload or draw it was pulled through, or after a switch to
+a gun with another pull. A hold that broke a felt break stays down through
+the gun's slack between shots, so automatic fire continues. The rest of the planned
 sources are listed in the design.
 
 **Validation:** `bash scripts/port/test_trigger_feel.sh` (ROM-free; run

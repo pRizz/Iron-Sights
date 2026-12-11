@@ -179,3 +179,80 @@ uint16_t portTrigZoneAxis(int32_t zone)
     const int32_t z = trigClampZone(zone, 0, TRIG_ZONES - 1);
     return (uint16_t) (z * 32767 / (TRIG_ZONES - 1));
 }
+
+void portTrigPadForget(PortTrigPad *pad)
+{
+    const PortTrigPad cleared = {{PORT_TRIG_FX_OFF, 0, 0, 0, 0}, 0, 0, 0, 0, 0};
+    *pad = cleared;
+}
+
+static PortTrigFx trigWantedFx(const PortTrigInput *in, PortTrigClass c,
+                               const PortTrigSettings *s)
+{
+    if (!in->dualsense || !in->inPlay || !in->hasFireAxis) return trigOff();
+    /* Automatic fire rattles through the waits between its shots. */
+    if (in->gun.autoFiring)
+        return portTrigRattleFx(c, s, in->gun.shotsPerSecond);
+    if (!in->gun.canFire) return trigOff();
+    return portTrigWeaponFx(c, s);
+}
+
+/* A finger already past the break must not fire a gun whose break it never
+ * felt: one pulled while the trigger was slack (a reload, a draw), or one
+ * whose pull just changed (a switch). A hold that broke a felt break and
+ * waits through the gun's slack between shots stays down. */
+static int32_t trigPullChanged(const PortTrigPad *pad, const PortTrigFx *fx)
+{
+    if (fx->mode != PORT_TRIG_FX_WEAPON || !pad->haveSent) return 0;
+    if (pad->lastSent.mode == PORT_TRIG_FX_OFF) return pad->downInSlack;
+    if (pad->lastSent.mode == PORT_TRIG_FX_VIBRATION) return 0;
+    return !portTrigFxEqual(&pad->lastSent, fx);
+}
+
+static int32_t trigLatchUpdate(PortTrigPad *pad, const PortTrigInput *in,
+                               const PortTrigFx *pull, const PortTrigFx *fx)
+{
+    if (in->axis < portTrigZoneAxis(pull->start))
+    {
+        pad->down = 0;
+        pad->armed = 1;
+        pad->downInSlack = 0;
+    }
+    else if (pad->armed && (in->axis >= portTrigZoneAxis(pull->end) ||
+                            in->apple == PORT_TRIG_APPLE_FIRED))
+    {
+        pad->down = 1;
+        pad->armed = 0;
+        pad->downInSlack = fx->mode == PORT_TRIG_FX_OFF;
+    }
+    return pad->down;
+}
+
+PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
+                                 const PortTrigSettings *s)
+{
+    const PortTrigClass c = portTrigClassForItem(in->gun.item);
+    /* The break's zones hold even while the trigger is slack or rattling,
+     * so the shot lands at the same place. */
+    const PortTrigFx pull = portTrigWeaponFx(c, s);
+    PortTrigOutput out;
+
+    out.fx = trigWantedFx(in, c, s);
+    out.send = !pad->haveSent || !portTrigFxEqual(&pad->lastSent, &out.fx);
+
+    const int32_t latched = in->dualsense && in->inPlay && in->hasFireAxis &&
+                            pull.mode == PORT_TRIG_FX_WEAPON;
+    if (latched && (!pad->latched || trigPullChanged(pad, &out.fx)))
+    {
+        pad->down = 0;
+        pad->armed = 0;
+        pad->downInSlack = 0;
+    }
+    pad->latched = latched;
+    out.fireDown = latched ? trigLatchUpdate(pad, in, &pull, &out.fx)
+                           : in->axis > in->threshold;
+
+    pad->lastSent = out.fx;
+    pad->haveSent = 1;
+    return out;
+}

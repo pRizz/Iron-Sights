@@ -66,4 +66,62 @@ void portTrigEncodeDs5(const PortTrigFx *fx, uint8_t out[11]);
 /* The SDL trigger axis value (0-32767) at the start of a zone (0-9). */
 uint16_t portTrigZoneAxis(int32_t zone);
 
+/* The gun that fires next for one player. canFire is whether a pull now
+ * would fire; autoFiring is an automatic gun's held fire, or a dual-wield
+ * hold firing both guns, and covers the waits between its shots. */
+typedef struct
+{
+    int32_t item;
+    int32_t canFire;
+    int32_t autoFiring;
+    int32_t shotsPerSecond;
+} PortTrigGun;
+
+/* What Apple's trigger status says about the Weapon effect's break. */
+typedef enum
+{
+    PORT_TRIG_APPLE_UNKNOWN = -1,
+    PORT_TRIG_APPLE_NONE = 0,
+    PORT_TRIG_APPLE_FIRED = 1
+} PortTrigAppleStatus;
+
+/* One pad's frame: the trigger bound to fire and the gun it fires. */
+typedef struct
+{
+    int32_t dualsense;   /* a DualSense whose effects can be set */
+    int32_t inPlay;      /* the player is in control, the window has focus */
+    int32_t hasFireAxis; /* fire is on this trigger axis */
+    PortTrigGun gun;
+    int32_t axis;      /* 0-32767 */
+    int32_t threshold; /* [input] trigger_threshold */
+    PortTrigAppleStatus apple;
+} PortTrigInput;
+
+typedef struct
+{
+    PortTrigFx fx;    /* the effect wanted now */
+    int32_t send;     /* 1 when fx must be sent to the pad */
+    int32_t fireDown; /* the fire trigger counts as pulled */
+} PortTrigOutput;
+
+/* Per pad. Zero it with portTrigPadForget. */
+typedef struct
+{
+    PortTrigFx lastSent;
+    int32_t haveSent;
+    int32_t latched; /* the fire point is the break, not the threshold */
+    int32_t armed;   /* released below the start zone since the last shot */
+    int32_t down;
+    int32_t downInSlack; /* pulled past the break with no break to feel */
+} PortTrigPad;
+
+/* Forget what the pad was sent, so the next update sends again (a pad that
+ * opens, reconnects or was cleared). */
+void portTrigPadForget(PortTrigPad *pad);
+
+/* The effect wanted for this frame, whether to send it, and whether the
+ * fire trigger counts as pulled. */
+PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
+                                 const PortTrigSettings *s);
+
 #endif
