@@ -120,3 +120,67 @@ static void test_click_survives_its_own_gun_tick(void)
     EXPECT(portTrigTakeTriggerClick(0) == 1);
     EXPECT(portTrigTakePadClick(0) == 1);
 }
+
+static void test_pull_during_tick_needs_a_new_pull(void)
+{
+    // Arrange: reloading, trigger at rest, then the click's tick plays and
+    // the player pulls all the way through it.
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_WPPK, 0);
+    in.gun.canFire = 0;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.tick = 1;
+    in.axis = 32767;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.tick = 0;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act: the gun becomes ready with the trigger still held.
+    in.gun.canFire = 1;
+    const PortTrigOutput out = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert: no shot without a felt break.
+    EXPECT(out.fireDown == 0);
+}
+
+static void test_ready_during_tick_needs_a_new_pull(void)
+{
+    // Arrange: pulled through the slack of a reload, then the click ticks.
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_WPPK, 0);
+    in.gun.canFire = 0;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 32767;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.tick = 1;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act: the gun is ready while the tick still plays, then after it.
+    in.gun.canFire = 1;
+    const PortTrigOutput during = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.tick = 0;
+    const PortTrigOutput after = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert
+    EXPECT(during.fireDown == 0);
+    EXPECT(after.fireDown == 0);
+}
+
+static void test_no_thud_out_of_play(void)
+{
+    // Act
+    const int32_t inDemo = portTrigThudWanted(1, 1, 1, 0);
+    const int32_t inPlay = portTrigThudWanted(1, 1, 1, 1);
+
+    // Assert
+    EXPECT(inDemo == 0);
+    EXPECT(inPlay == 1);
+}
+
+static void test_no_thud_without_click_feel_or_free_motors(void)
+{
+    // Assert
+    EXPECT(portTrigThudWanted(0, 1, 1, 1) == 0);
+    EXPECT(portTrigThudWanted(1, 0, 1, 1) == 0);
+    EXPECT(portTrigThudWanted(1, 1, 0, 1) == 0);
+}

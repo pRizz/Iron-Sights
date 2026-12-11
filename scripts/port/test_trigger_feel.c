@@ -277,6 +277,10 @@ int main(void)
     test_notes_reset_clears_clicks();
     test_click_expires_when_no_pad_takes_it();
     test_click_survives_its_own_gun_tick();
+    test_pull_during_tick_needs_a_new_pull();
+    test_ready_during_tick_needs_a_new_pull();
+    test_no_thud_out_of_play();
+    test_no_thud_without_click_feel_or_free_motors();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);

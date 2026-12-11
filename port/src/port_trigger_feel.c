@@ -202,7 +202,8 @@ uint16_t portTrigFireAxis(const PortTrigFx *pull)
 
 void portTrigPadForget(PortTrigPad *pad)
 {
-    const PortTrigPad cleared = {{PORT_TRIG_FX_OFF, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0, 0};
+    const PortTrigPad cleared = {{PORT_TRIG_FX_OFF, 0, 0, 0, 0},
+                                 {PORT_TRIG_FX_OFF, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0, 0};
     *pad = cleared;
 }
 
@@ -221,7 +222,6 @@ static PortTrigFx trigWantedFx(const PortTrigInput *in, PortTrigClass c,
                                const PortTrigSettings *s)
 {
     if (!in->dualsense || !in->inPlay || !in->hasFireAxis) return trigOff();
-    if (in->tick) return portTrigTickFx(s);
     /* Automatic fire rattles through the waits between its shots. */
     if (in->gun.autoFiring)
         return portTrigRattleFx(c, s, in->gun.shotsPerSecond);
@@ -233,15 +233,16 @@ static PortTrigFx trigWantedFx(const PortTrigInput *in, PortTrigClass c,
  * felt: one pulled while the trigger was slack (a reload, a draw), one whose
  * pull just changed, or another gun in hand (a switch, even through slack).
  * A hold that broke a felt break and waits through the same gun's slack
- * between shots, or its reload, stays down. */
+ * between shots, or its reload, stays down. `fx` is the trigger's own
+ * effect: Reload Feel's tick plays over it and changes none of this. */
 static int32_t trigPullChanged(const PortTrigPad *pad, const PortTrigInput *in,
                                const PortTrigFx *fx)
 {
     if (pad->haveSent && in->gun.loadout != pad->loadout) return 1;
     if (fx->mode != PORT_TRIG_FX_WEAPON || !pad->haveSent) return 0;
-    if (pad->lastSent.mode == PORT_TRIG_FX_OFF) return pad->downInSlack;
-    if (pad->lastSent.mode == PORT_TRIG_FX_VIBRATION) return 0;
-    return !portTrigFxEqual(&pad->lastSent, fx);
+    if (pad->lastPull.mode == PORT_TRIG_FX_OFF) return pad->downInSlack;
+    if (pad->lastPull.mode == PORT_TRIG_FX_VIBRATION) return 0;
+    return !portTrigFxEqual(&pad->lastPull, fx);
 }
 
 /* Apple's status, where the pad reports it, says exactly when the break
@@ -294,7 +295,12 @@ PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
     const PortTrigFx pull = portTrigWeaponFx(c, s);
     PortTrigOutput out;
 
-    out.fx = trigWantedFx(in, c, s);
+    /* The trigger's own effect; Reload Feel's tick replaces it on the pad
+     * for a moment but the latch below goes by it alone. */
+    const PortTrigFx own = trigWantedFx(in, c, s);
+    const int32_t ticking = in->tick && in->dualsense && in->inPlay &&
+                            in->hasFireAxis;
+    out.fx = ticking ? portTrigTickFx(s) : own;
     /* A first Off clears what an earlier run may have left on the pad, but
      * with the feature off nothing is written: over Bluetooth SDL's first
      * effect switches the pad into its enhanced reports. */
@@ -303,7 +309,7 @@ PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
 
     const int32_t latched = in->dualsense && in->inPlay && in->hasFireAxis &&
                             pull.mode == PORT_TRIG_FX_WEAPON;
-    if (latched && (!pad->latched || trigPullChanged(pad, in, &out.fx)))
+    if (latched && (!pad->latched || trigPullChanged(pad, in, &own)))
     {
         pad->down = 0;
         pad->armed = 0;
@@ -320,10 +326,11 @@ PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
         pad->down = 0;
     }
     pad->latched = latched;
-    out.fireDown = latched ? trigLatchUpdate(pad, in, &pull, &out.fx)
+    out.fireDown = latched ? trigLatchUpdate(pad, in, &pull, &own)
                            : in->axis > in->threshold;
 
     pad->lastSent = out.fx;
+    pad->lastPull = own;
     pad->haveSent = 1;
     pad->loadout = in->gun.loadout;
     pad->ready = in->gun.canFire;
@@ -394,6 +401,12 @@ int32_t portTrigTakeTriggerClick(int32_t player)
 int32_t portTrigTakePadClick(int32_t player)
 {
     return trigPlayerValid(player) && trigTake(&sNotes[player].padClick);
+}
+
+int32_t portTrigThudWanted(int32_t clicked, int32_t feelOn, int32_t rumbleFree,
+                           int32_t inPlay)
+{
+    return clicked && feelOn && rumbleFree && inPlay;
 }
 
 void portTrigNoteFireStyle(int32_t player, int32_t controlType,

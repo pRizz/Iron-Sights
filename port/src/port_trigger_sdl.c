@@ -200,14 +200,18 @@ static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
     }
 }
 
-/* Reload Feel: the click's thud on the player's own pad, and the start of
- * the tick on the trigger `player` fires from; 1 while the tick plays. */
+/* Reload Feel: the click's thud on the player's own pad (slot N is player
+ * N's), and the start of the tick on the trigger `player` fires from; 1
+ * while the tick plays. */
 static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
                               int32_t player, int32_t rumbleFree)
 {
     const Uint32 now = SDL_GetTicks();
-    if (portTrigTakePadClick(slot) && g_PortReloadFeel && rumbleFree &&
-        ctrl != NULL)
+    const int32_t slotInPlay = portPlayerControlsLive(slot) &&
+                               portInputWindowFocused();
+    if (ctrl != NULL && portTrigThudWanted(portTrigTakePadClick(slot),
+                                           g_PortReloadFeel, rumbleFree,
+                                           slotInPlay))
     {
         SDL_GameControllerRumble(ctrl, RELOAD_THUD_LOW, RELOAD_THUD_HIGH,
                                  RELOAD_THUD_MS);

@@ -125,6 +125,7 @@ typedef struct
 typedef struct
 {
     PortTrigFx lastSent;
+    PortTrigFx lastPull; /* the effect under Reload Feel's tick, last update */
     int32_t haveSent;
     int32_t latched; /* the fire point is the break, not the threshold */
     int32_t armed;   /* released below the start zone since the last shot */
@@ -158,6 +159,13 @@ void portTrigNoteGun(int32_t player, const PortTrigGun *gun);
 void portTrigNoteClick(int32_t player);
 int32_t portTrigTakeTriggerClick(int32_t player);
 int32_t portTrigTakePadClick(int32_t player);
+
+/* Reload Feel's thud on a pad: a click was taken for it, the setting is
+ * on, its motors are free (Rumble on, the game's own burst not running) and
+ * its player is in play (not a demo, a pause, the watch or an unfocused
+ * window, as for the triggers). */
+int32_t portTrigThudWanted(int32_t clicked, int32_t feelOn, int32_t rumbleFree,
+                           int32_t inPlay);
 
 /* Which pad slot and N64 button fire for `player` in its control style
  * (CONTROLLER_CONFIG_*): the player's own pad's Z, or A in 1.3 and 1.4

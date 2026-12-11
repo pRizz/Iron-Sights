@@ -22,15 +22,20 @@ the game's own click):
   0x9000, high 0x3000), only with Rumble on for that pad, only on a pad
   opened as an SDL game controller (a custom-mapped pad opened as a raw
   joystick, and a raphnet adapter's Rumble Pak, get none), not for player
-  1's pad when player 1 plays with mouse and keyboard, and never while the
-  game's own rumble burst is running, so a hit's rumble is never cut short;
+  1's pad when player 1 plays with mouse and keyboard, only while that
+  player is in play (not in an attract demo, a pause, the watch or an
+  unfocused window, as for the triggers), and never while the game's own
+  rumble burst is running, so a hit's rumble is never cut short;
 - on a DualSense with Adaptive Triggers on, the trigger the player fires
   with ticks: an 80 ms Vibration effect across the whole pull (zones 0-9,
   strength 8 at Standard, scaled by the Adaptive Triggers level, 30 Hz),
   after which the trigger's own effect returns. A reloading trigger is
   slack, so the tick is felt on its own. It needs play (no tick in a pause
   or the watch) and goes through FORK-127's path, so Apple TV gets it from
-  Apple's framework.
+  Apple's framework. FORK-127's fire point ignores the tick: it judges a
+  pull by the trigger's own effect underneath (`PortTrigPad.lastPull`), so
+  a pull made during a reload or a switch still needs a new pull through
+  the break once the gun is ready, tick or no tick.
 
 Because it follows the click, it follows Reload Speed (FORK-071) and the
 game's own rules for when the click plays (not for the gadgets whose cue
@@ -55,7 +60,8 @@ fires from (`portTrigTakeTriggerClick`) and one by the player's own pad
 (`portTrigTakePadClick`); a flag no pad takes within three gun ticks
 (`TRIG_CLICK_TICKS`, aged by `portTrigNoteGun`) is dropped, so a keyboard
 player's clicks are never felt later. `portTrigTickFx` is the tick, and
-`PortTrigInput.tick` puts it in place of the trigger's wanted effect.
+`PortTrigInput.tick` puts it in place of the trigger's wanted effect on
+the pad only; `portTrigThudWanted` decides the thud.
 [port_trigger_sdl.c](../port/src/port_trigger_sdl.c)'s `portTrigSdlFrame`
 takes both flags each poll (`trigReloadFeel`), times the tick
 (`RELOAD_TICK_MS`) and sends the thud (`RELOAD_THUD_*`); `input_pc.c`
@@ -68,8 +74,14 @@ before this reaches `main`, with FORK-127's.
 (`test_trigger_feel_reload.c`: the tick's effect, Off with the feature
 off, the tick replacing a slack trigger and leaving again, none out of
 play, a click taken once per player, cleared by a reset, dropped when no
-pad takes it, and kept through the gun tick that noted it) passed on
-2026-12-11 at 64 bits on the Mac. The Mac video and headless trees and the
+pad takes it, kept through the gun tick that noted it, a pull during the
+tick or a gun ready during it needing a new pull, and no thud out of play)
+passed on 2026-12-11 at 64 bits on the Mac, and at 32 and 64 bits in the
+x86_64 container; the aarch64 container's 64-bit gate (`lp64_diagnostics`
+gate, narrowing and unprototyped checks over `build/lp64/gate` and
+`gate-video`) passed. A fresh whole-range review found the two cases the
+tick and the thud's play check now cover (both reproduced by a test that
+failed first). The Mac video and headless trees and the
 Apple TV device tree build with no new warnings; `settings_placement.py`,
 `settings_reset.py`, `test_lp64_equiv*.py` and `test_ads.sh` pass. Still to
 come: tuning on the owner's DualSense on the Mac and the Apple TV.
