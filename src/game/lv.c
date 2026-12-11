@@ -1326,6 +1326,7 @@ Gfx* lvlRender(Gfx* DL)
 #ifndef TARGET_N64
             portCheatTick(); /* GE_CHEATS one-shot, player context live here */
             portDualZmgTick();
+            { extern void portBenchWeaponTick(void); portBenchWeaponTick(); } /* GE_BENCH_WEAPON (port_bench_weapon.c) */
             portSpawnWeaponTick(); /* GE_SPAWNWEAPON pickup drops */
             portSpawnWepTrace();
             portGotoTick();  /* GE_GOTO test-man steering */

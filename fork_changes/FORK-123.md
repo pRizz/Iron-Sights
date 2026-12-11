@@ -1713,6 +1713,24 @@ and no intro claim when the owner pressed the remote's clickpad during
 the intro; the DualSense stayed player 1. Two controllers at once are not
 yet seen on the device.
 
+TV-004 Task 8's laptop list (2026-12-11, the Windows laptop): `main`
+merged into `tvos/strict` (3e7fea2, with the branch's 38afadc font-download
+fixes and `main`'s e9a1244), the worktree's own `build_win` built by
+`worktree_build.py`, and `hand_gallery.py generate` with that executable:
+`Changed image cells: 0`, weapon icons included, only `inputs_sha256` and
+`strict_inputs_sha256` moved; `hand_gallery.py verify` passed, and again
+after the benchmark switch below. Hip-Fire Arms' benchmark and profile
+are in FORK-075: the plan's `GE_SPAWNWEAPON=rcp90` never put an SMG in
+hand, so `GE_BENCH_WEAPON` (FORK-085) was added and the setting measured
+off against on with the ZMG: about 0.4 to 0.6 ms a frame, recorded as
+the feature's price. The 64-bit gate (x86_64 container: gate, gate-video,
+gate-mingw; narrowing, unprototyped, pointer types) and `lp64_casts.py`,
+`lp64_overlays.py` were run for the switch's C. The gallery was committed
+on the branch ("TV-004 Task 8: the laptop's gallery and Hip-Fire Arms'
+benchmark, tvos/strict lands on main (FORK-123)"), and `main` was
+fast-forwarded to it and pushed: that commit is the landing for Task 8
+step 3.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),

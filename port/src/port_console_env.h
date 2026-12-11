@@ -44,6 +44,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_BENCH",
     "GE_BENCH_END",
     "GE_BENCH_MAX",
+    "GE_BENCH_WEAPON",
     "GE_BINDKEY",
     "GE_BLOCKDBG",
     "GE_BLOCKTRACE",

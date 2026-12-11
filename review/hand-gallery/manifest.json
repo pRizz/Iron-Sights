@@ -2004,7 +2004,7 @@
     }
   ],
   "independent_pass_verified": true,
-  "inputs_sha256": "575a8a264e7d46cdd37b759c26342e4ddbdb897903f475dab967cc58b8049424",
+  "inputs_sha256": "eb82580d0638ec501a47f43b242eefcf71293196c42f99594372683ad9e27543",
   "recipe": {
     "background": "#30343c",
     "fov": 90,
@@ -2025,5 +2025,5 @@
   "repeat_verified": true,
   "rom_sha256": "2cdcec8a9f0cb6e36337f3ee39d8ad105dc8afa6ba1c02d466e8f5b771f9a162",
   "schema": 2,
-  "strict_inputs_sha256": "a4bae3322826332254aa3a348311d5a191a647c39497af726f3b13b0e22c60a1"
+  "strict_inputs_sha256": "bb38433e2000a0d2558a1121d86458d245c91ef24433893f7cbd8147c6e1bec3"
 }

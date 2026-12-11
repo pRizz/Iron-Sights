@@ -245,6 +245,17 @@ gives a build its own environment after the `@`. Then profile one scenario of
 each build as below and read the differences table, and record the before and
 after figures in the change's inventory entry.
 
+The routes hold the stage's own weapon, a pistol on most stages. A cost that
+only another gun shows needs `--env GE_BENCH_WEAPON=<item>` (an `ITEM_IDS`
+number: 9 the ZMG, 14 the RC-P90; `port/src/port_bench_weapon.c`): player 1
+holds that gun in the right hand for the whole run, asked for again when the
+stage hands Bond its own. `GE_SPAWNWEAPON` only drops props on the floor, and
+`GE_CHEATS=dualzmg` loses its guns to Dam's start, so neither does this.
+Check the gun in one kept run's `GE_SHOT` picture.
+A setting with no environment switch, such as Hip-Fire Arms, is compared
+through two presets that differ only in it, added to `scenarios.json` for the
+run and not committed.
+
 A change to the triangle path (`gfx_sp_tri1`), or to renderer state set
 between triangles, also gets one kept run with `--env GE_TRIHOIST_CHECK=1`
 (FORK-111): the `ge: trihoist:` lines in its `stdout.log` must report 0

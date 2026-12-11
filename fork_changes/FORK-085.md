@@ -209,7 +209,22 @@ if upstream changes that function, and keep `stock.py`'s anchor text in step
 yield at the top of `portPumpEvents` (inside its existing `__EMSCRIPTEN__`
 block). No upstream file changes otherwise.
 
+**A gun for the whole run (2026-12-11).** `GE_BENCH_WEAPON=<item>` (an
+`ITEM_IDS` number; 9 the ZMG, 14 the RC-P90) has player 1 hold that gun in
+the right hand for the whole run, emptying the left: from the fork's tick
+block in `lvlRender` (`src/game/lv.c`, one call beside
+`portDualZmgTick`), `port_bench_weapon.c` asks for it whenever the right
+hand's next weapon is another, so it survives the stage's own start
+equip, and logs `ge: bench: weapon N requested` each time (twice a run on
+Dam and Cradle). It is its own file, not `port_bench.c`, because
+`stock.py` compiles `port_bench.c` into stock 1.0.2b. Added for Hip-Fire
+Arms' cost (FORK-075), which the routes' pistol never shows; checked with
+kept runs' `GE_SHOT` pictures (the ZMG in hand at frames 1,500 and 3,000,
+the fight route's reloads in its ammo count). `port_console_env.h` lists
+it; the guide's smoke section says when to use it.
+
 **Sources:** [port_bench.c](../port/src/port_bench.c),
+[port_bench_weapon.c](../port/src/port_bench_weapon.c),
 [bench.py](../scripts/port/bench/bench.py) (runner),
 [bench_plan.py](../scripts/port/bench/bench_plan.py) (settings, environment,
 routes, host checks), [bench_metrics.py](../scripts/port/bench/bench_metrics.py)

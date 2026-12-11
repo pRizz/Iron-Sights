@@ -392,13 +392,47 @@ itself. Checks on the Mac, on `tvos/strict`: `test_hip_arms.c` (in
 `test_ads.sh`) failed on the new default, then passed; `test_ads.sh`,
 `test_wardrobe.sh`, `test_pose_lab.sh`, `test_hand_gallery.py`,
 `test_pose_lab.py`, `settings_placement.py` and `settings_reset.py` pass.
-Not yet run: the smoke benchmark and profile `AGENTS.md` asks for, since
-the default now draws these arms every frame a long gun is held at the hip
-(the benchmark's routes hold the starting pistol; `GE_SPAWNWEAPON=rcp90`
-gives them an SMG), and the gallery's regeneration; both are on the
-laptop's list for the branch (FORK-123, TV-004 Task 8). The owner turned it on in
-the branch's Apple TV build (a05b08d) the same day and found a rifle at
-the hip looked right.
+The owner turned it on in the branch's Apple TV build (a05b08d) the same
+day and found a rifle at the hip looked right.
+
+**Its cost, measured on the laptop (2026-12-11, TV-004 Task 8).** The
+benchmark's routes hold the stage's own weapon, a pistol, which takes no
+hip arms; the plan's `GE_SPAWNWEAPON=rcp90` only drops props on the floor,
+and `GE_CHEATS=dualzmg` loses its guns to Dam's start (a trace showed the
+ZMGs equipped at render tick 300 and the PP7 back at 1,140). So
+`GE_BENCH_WEAPON` (FORK-085, new) holds one gun for the whole run. One
+Windows executable (the branch merged with `main` at 3e7fea2, with the
+switch) was measured against itself, `hip_arms=0` against the default 1,
+with the ZMG (`GE_BENCH_WEAPON=9`), three repeats each, the smoke's three
+scenarios, a visible window, on the owner's laptop while it was in use:
+
+| Scenario, preset | Avg fps off / on | Draws off / on | Game ms off / on | Render ms off / on |
+|---|---:|---:|---:|---:|
+| Cradle fight, default | 587 / 554 (-6%) | 239 / 276 | 0.20 / 0.55 | 0.98 / 1.15 |
+| Dam walk, default | 978 / 882 (-10%) | 110 / 144 | 0.18 / 0.43 | 0.47 / 0.62 |
+| Temple 4p, default | 609 / 559 (-8%) | 219 / 258 | 0.60 / 0.99 | 1.06 / 1.24 |
+| Cradle fight, matched | 944 / 846 (-10%) | 239 / 276 | 0.19 / 0.56 | 0.85 / 1.01 |
+| Dam walk, matched | 1466 / 1253 (-15%) | 110 / 144 | 0.18 / 0.43 | 0.43 / 0.57 |
+| Temple 4p, matched | 869 / 785 (-10%) | 219 / 258 | 0.61 / 0.99 | 1.05 / 1.19 |
+
+The runs' own ranges of average fps were 1 to 3 % but for four cells (7,
+9, 11 and 20 %), so the cost is beyond them: about 0.25 to 0.4 ms of game
+thread and 0.15 to 0.18 ms of render thread a frame, 0.4 to 0.6 ms in
+all. A profiled run of each on
+Cradle (hidden window, 4,000 samples a second) puts the game thread's
+part in `adsDrawHands`, 0.35 ms a frame inclusive, nearly all of it
+`portWardrobeBuildGrip` rebuilding the arm mesh each frame
+(`armCopyPart` 0.27, `portArmMeshBuildJoinedSurface` 0.26, `armMapVertex`
+0.12, `paGripArm` 0.09); the render thread draws the extra triangles
+(`gfx_run` +0.16). This is the feature's price with a long gun at the
+hip; Iron Sights > Aiming and Movement > Hip-Fire Arms turns it off. The
+grip's mesh could be kept between frames while the pose stands still, a
+change to the arm code for its own session. With the pistol the default
+draws nothing more: a `--smoke` of `main` (27ad472) against the branch
+(bd47bf2) with the routes' pistol drew the same batches in every
+scenario, and its timings stayed within the runs' ranges but for matched
+Cradle's median and 99th percentile (+4 and +5 %), a range that also holds
+the branch's other changes. The gallery regenerated on the merged branch changed no image.
 
 The final TV-004 review (2026-12-10) found the arm contracts guide still
 calling the setting off by default; `scripts/port/arm_rendering.md` now

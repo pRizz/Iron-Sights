@@ -576,7 +576,7 @@ including the two late HD uploads in Dam and the prompts left unconfirmed.
 - [x] **Step 1:** The full task check from clean tvOS trees in the
   checkout, and in `W` if the branch has commits; CI dispatched on
   `tvos/strict` if it has.
-- [ ] **Step 2:** If `tvos/strict` has commits: the laptop's list, as
+- [x] **Step 2:** If `tvos/strict` has commits: the laptop's list, as
   TV-003's (merge `main`, `worktree_build.py`, `hand_gallery.py generate`
   and `verify`, commit, fast-forward `main`, push). The row says "Ready
   for the laptop" until then. Added 2026-12-10, before the fast-forward:
@@ -589,6 +589,15 @@ including the two late HD uploads in Dam and the prompts left unconfirmed.
   behind a progress screen (FORK-019) is on the branch too, its benchmark
   and load audit taken on the Mac; the gallery may change its weapon
   icons, which the laptop reviews.
+  *As done (2026-12-11, the laptop):* `main` merged; the gallery
+  regenerated with no image changed, weapon icons included, and verified.
+  `GE_SPAWNWEAPON` only drops props, so `GE_BENCH_WEAPON` (FORK-085) was
+  added and Hip-Fire Arms measured off against on with the ZMG: about
+  0.4 to 0.6 ms a frame, most of it `portWardrobeBuildGrip` rebuilding
+  the arm each frame, recorded in FORK-075 as its price. Committed on the
+  branch and fast-forwarded onto `main`: the landing commit is "TV-004
+  Task 8: the laptop's gallery and Hip-Fire Arms' benchmark, tvos/strict
+  lands on main (FORK-123)".
 - [ ] **Step 3:** On `main`, the task check again; the row says Done with
   verification 3's evidence and the hand-over to TV-005.
 
