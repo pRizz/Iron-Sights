@@ -65,6 +65,20 @@ def uninstall(device: str, bundle_id: str) -> None:
     devicectl("device", "uninstall", "app", "--device", device, bundle_id)
 
 
+def remove_check_app(device: str, bundle_id: str) -> None:
+    """Uninstall the check app BUNDLE_ID, which holds a ROM, from DEVICE when it is there, and make
+    sure it is gone; any failure says the ROM may still be on the Apple TV."""
+    try:
+        if bundle_id in installed(device):
+            uninstall(device, bundle_id)
+        left = bundle_id in installed(device)
+    except DeviceError as error:
+        raise DeviceError(f"{bundle_id} may still be installed on {device}, with its ROM ({error}): "
+                          "uninstall it") from error
+    if left:
+        raise DeviceError(f"{bundle_id} is still installed on {device}, with its ROM: uninstall it")
+
+
 def installed(device: str) -> set:
     """The bundle identifiers of the removable apps installed on DEVICE."""
     with tempfile.TemporaryDirectory() as folder:

@@ -11,6 +11,7 @@ uninstalling it never touches the owner's saves. Only identity names, SHA-1s, th
 certificate's team and a profile's own fields are read; never a key or a password.
 """
 import datetime
+import hashlib
 from pathlib import Path
 import plistlib
 import re
@@ -51,14 +52,18 @@ def read_profile(path: Path) -> dict:
     return plistlib.loads(data)
 
 
-def profile_problem(profile: dict, bundle_id: str, team: str, maybe_device, now) -> str:
-    """Why PROFILE cannot sign BUNDLE_ID for the Apple TV MAYBE_DEVICE at NOW, or "" when it can."""
+def profile_problem(profile: dict, bundle_id: str, team: str, identity: str, maybe_device, now) -> str:
+    """Why PROFILE cannot sign BUNDLE_ID with the identity whose certificate's SHA-1 is IDENTITY for
+    the Apple TV MAYBE_DEVICE at NOW, or "" when it can."""
     name = profile.get("Name", "?")
     app_id = profile.get("Entitlements", {}).get("application-identifier", "")
     if "tvOS" not in profile.get("Platform", []):
         return f"{name!r} is not for tvOS"
     if app_id not in (f"{team}.{bundle_id}", f"{team}.*"):
         return f"{name!r} is for {app_id}"
+    certificates = {hashlib.sha1(der).hexdigest().upper() for der in profile.get("DeveloperCertificates", [])}
+    if identity.upper() not in certificates:
+        return f"{name!r} is not for the signing certificate {identity}"
     if maybe_device and maybe_device not in profile.get("ProvisionedDevices", []):
         return f"{name!r} does not list the Apple TV {maybe_device}"
     if profile["ExpirationDate"] <= now:
@@ -66,11 +71,12 @@ def profile_problem(profile: dict, bundle_id: str, team: str, maybe_device, now)
     return ""
 
 
-def choose_profile(profiles: list, bundle_id: str, team: str, maybe_device, now) -> dict:
-    """The profile among PROFILES that signs BUNDLE_ID for TEAM on the Apple TV MAYBE_DEVICE (any
-    device when None) at NOW: the exact app before a wildcard, then the latest expiry. Raises
+def choose_profile(profiles: list, bundle_id: str, team: str, identity: str, maybe_device, now) -> dict:
+    """The profile among PROFILES that signs BUNDLE_ID for TEAM with the identity IDENTITY on the
+    Apple TV MAYBE_DEVICE (any device when None) at NOW: the exact app before a wildcard, then the
+    latest expiry. Raises
     ValueError naming why each profile was refused."""
-    problems = [profile_problem(profile, bundle_id, team, maybe_device, now) for profile in profiles]
+    problems = [profile_problem(profile, bundle_id, team, identity, maybe_device, now) for profile in profiles]
     usable = [profile for profile, problem in zip(profiles, problems) if not problem]
     if not usable:
         reasons = "; ".join(problems) or "no profiles found"
@@ -128,7 +134,7 @@ def find_profile(bundle_id: str, identity: str, maybe_device) -> Path:
                    for path in folder.iterdir() if path.suffix in (".mobileprovision", ".provisionprofile"))
     profiles = [read_profile(path) for path in paths]
     now = datetime.datetime.now(datetime.timezone.utc).replace(tzinfo=None)
-    chosen = choose_profile(profiles, bundle_id, device_team(identity), maybe_device, now)
+    chosen = choose_profile(profiles, bundle_id, device_team(identity), identity, maybe_device, now)
     return paths[profiles.index(chosen)]
 
 

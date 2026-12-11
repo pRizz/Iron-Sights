@@ -162,6 +162,19 @@ class Devicectl(unittest.TestCase):
             with self.assertRaisesRegex(tvos_device.DeviceError, "install.*locked"):
                 tvos_device.install(DEVICE, Path("/nowhere/IronSights.app"))
 
+    def test_remove_check_app_names_the_rom_when_devicectl_fails(self):
+        # Arrange: the uninstall is refused
+        fake = FakeDevicectl(installed={CHECK})
+
+        def run(args, **kwargs):
+            if "uninstall" in [str(arg) for arg in args]:
+                return subprocess.CompletedProcess(args, 1, stdout="", stderr="ERROR: The device is locked.")
+            return fake.run(args, **kwargs)
+        with mock.patch.object(tvos_device.subprocess, "run", run):
+            # Act / Assert
+            with self.assertRaisesRegex(tvos_device.DeviceError, "may still be installed.*ROM.*locked"):
+                tvos_device.remove_check_app(DEVICE, CHECK)
+
     def test_installed_parses_apps(self):
         # Arrange
         fake = FakeDevicectl(installed={OWNER, CHECK})

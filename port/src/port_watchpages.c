@@ -151,7 +151,9 @@ static const struct PortWatchRowDef sPortOpts[] = {
     { PWROW_OPT,       "unlimited_explosions", NULL, 0, 0 }, /* was folder-only */
     { PWROW_OPT,       "watch_static",       NULL, 0, 0 },   /* watch static */
     { PWROW_OPT,       "fast_pause",         NULL, 0, 0 },   /* the watch at Rare's top speed */
+#ifndef GE_TVOS   /* TV-004: an Apple TV has no mouse player (portMouseBlocksAutoAim) */
     { PWROW_OPT,       "mouse_auto_aim",     NULL, 0, 0 },   /* the folder's row too */
+#endif
     { PWROW_OPT,       "high_lod", "High Detail Models\n", 0, 0 },   /* from Graphics */
     { PWROW_OPT,       "random_blood",        NULL, 0, 0 },       /* randomize blood colours */
     { PWROW_OPT,       "setting_help",       NULL, 0, 0 },   /* the folder's help box; never drawn on the watch */

@@ -491,10 +491,7 @@ def check_app(bundle: Path, rom: Path, device: str):
             tvos_device.install(device, staged)
         yield bundle_id
     finally:
-        if bundle_id in tvos_device.installed(device):
-            tvos_device.uninstall(device, bundle_id)
-        if bundle_id in tvos_device.installed(device):
-            raise ValueError(f"{bundle_id} is still installed on {device}, with its ROM: uninstall it")
+        tvos_device.remove_check_app(device, bundle_id)
 
 
 def device_run(bundle: Path, rom: Path, device: str, seconds: float, env: dict, fetch=(),
