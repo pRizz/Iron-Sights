@@ -13,7 +13,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 ## 2026-12-10
 
-- Added Look Sensitivity and ADS Sensitivity (Iron Sights > Aiming and Movement): slow the controller's Look stick, or only while aiming, without slowing walking or running ([FORK-126](fork_changes/FORK-126.md))
+- Added Look Sensitivity and ADS Sensitivity (Iron Sights > Aiming and Movement): slow the controller's Look stick, or only while aiming, without slowing walking or running; ADS Sensitivity starts at 0.6 ([FORK-126](fork_changes/FORK-126.md))
 
 ## 2026-12-08
 

@@ -18,7 +18,8 @@ Sensitivity); the controller had none.
 the Options folder and the watch, after Visual ADS Kick:
 - **Look Sensitivity** (`[input] stick_scale_look`, 0.1 to 2.0 in tenths,
   default 1.0) multiplies the Look stick only.
-- **ADS Sensitivity** (`[input] stick_scale_ads`, 0.1 to 2.0, default 1.0)
+- **ADS Sensitivity** (`[input] stick_scale_ads`, 0.1 to 2.0, default 0.6
+  since 2026-12-10, 1.0 before)
   multiplies the Look stick again while that stick's player aims: in ADS, or
   in the original aim mode, where the Look stick moves the crosshair. It is
   the controller's counterpart to the mouse's Aim Sensitivity.
@@ -86,3 +87,17 @@ pass over `build/lp64/gate` and `gate-video` in the aarch64 container, with
 `lp64_casts.py check` and `lp64_overlays.py check --no-defects`. The 32-bit
 Windows and browser builds were left to CI. No render benchmark: nothing
 drawn changed, and the per-frame cost is two multiplies a Look axis.
+
+**ADS Sensitivity's default, 0.6 (owner decision, 2026-12-10).** After
+playing with a DualSense on the Apple TV the owner found ADS too fast at
+1.0. ADS already slows the look by its zoom, as inherited (look speed
+follows the field of view over the base one, `sub_GAME_7F07FF74` in
+`src/game/bondview2.c`; most guns zoom to 0.75), so with most guns aiming
+now turns at about 0.45 of the hip speed. `PORT_STICK_SCALE_ADS_DEFAULT`
+(`port/include/port_stick_scale.h`) holds it for the start-up value, the
+written midas.ini, Reset This Page and a hand-edited value at or below
+zero; Look Sensitivity's is `PORT_STICK_SCALE_LOOK_DEFAULT`, 1.0. A
+midas.ini that already holds `stick_scale_ads=1.0` keeps it: the setting
+shipped the same day, to the owner's devices only, so no migration.
+`test_stick_scale.sh` tested the 0.6 default and the hand-edited values
+red at 1.0, then green.

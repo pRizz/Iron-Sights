@@ -55,21 +55,21 @@ static void testAimingStacksAdsSensitivity(void)
     expectScale("Look stick while aiming", got, 0.3f);
 }
 
-static void testDefaultsLeaveStickScaleAlone(void)
+static void testDefaultsSlowOnlyAiming(void)
 {
-    // Arrange
+    // Arrange: the owner's choice (2026-12-10), ADS Sensitivity 0.6
     const float stick = 0.7f;
 
     // Act
-    const float hip = portStickScaleFor(stick, 1.0f, 1.0f, 1, 0);
-    const float aiming = portStickScaleFor(stick, 1.0f, 1.0f, 1, 1);
+    const float hip = portStickScaleFor(stick, PORT_STICK_SCALE_LOOK_DEFAULT, PORT_STICK_SCALE_ADS_DEFAULT, 1, 0);
+    const float aiming = portStickScaleFor(stick, PORT_STICK_SCALE_LOOK_DEFAULT, PORT_STICK_SCALE_ADS_DEFAULT, 1, 1);
 
     // Assert
     expectScale("defaults at the hip", hip, 0.7f);
-    expectScale("defaults while aiming", aiming, 0.7f);
+    expectScale("defaults while aiming", aiming, 0.42f);
 }
 
-static void testNonPositiveValuesReadAsOne(void)
+static void testNonPositiveValuesReadAsTheDefaults(void)
 {
     // Arrange
     const float stick = 1.0f;
@@ -79,8 +79,8 @@ static void testNonPositiveValuesReadAsOne(void)
     const float negative = portStickScaleFor(stick, -2.0f, -1.0f, 1, 1);
 
     // Assert
-    expectScale("zero Look and ADS", zero, 1.0f);
-    expectScale("negative Look and ADS", negative, 1.0f);
+    expectScale("zero Look and ADS", zero, 0.6f);
+    expectScale("negative Look and ADS", negative, 0.6f);
 }
 
 int main(void)
@@ -88,7 +88,7 @@ int main(void)
     testMoveStickIgnoresLookAndAds();
     testLookStickTakesLookSensitivity();
     testAimingStacksAdsSensitivity();
-    testDefaultsLeaveStickScaleAlone();
-    testNonPositiveValuesReadAsOne();
+    testDefaultsSlowOnlyAiming();
+    testNonPositiveValuesReadAsTheDefaults();
     return (sFailures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

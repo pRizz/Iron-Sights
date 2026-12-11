@@ -80,8 +80,8 @@ static float s_OptStickScale = 1.0f;    /* extra stick sensitivity */
 /* FORK-126: the Look stick alone ([input] stick_scale_look, Look Sensitivity)
  * and again while aiming (stick_scale_ads, ADS Sensitivity), so the Look stick
  * can be slowed without the Move stick losing its run (port_stick_scale.h) */
-static float s_OptStickScaleLook = 1.0f;
-static float s_OptStickScaleAds = 1.0f;
+static float s_OptStickScaleLook = PORT_STICK_SCALE_LOOK_DEFAULT;
+static float s_OptStickScaleAds = PORT_STICK_SCALE_ADS_DEFAULT;
 static int   s_OptPads = 4;             /* N64 pads reported connected */
 static int   s_OptRumble = 1;
 static int   s_OptShowInput = 0;        /* on-screen stick X/Y readout */

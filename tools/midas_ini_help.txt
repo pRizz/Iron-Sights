@@ -58,8 +58,9 @@ Data/Devices/kbm.gedevice (see the last section).
                       |         | sticks
   stick_scale_look    | 1.0     | Look stick only (Look Sensitivity, 0.1 to
                       |         | 2.0). The Move stick keeps its run
-  stick_scale_ads     | 1.0     | Look stick again while aiming, in ADS or
-                      |         | the aim crosshair (ADS Sensitivity)
+  stick_scale_ads     | 0.6     | Look stick again while aiming, in ADS or
+                      |         | the aim crosshair (ADS Sensitivity), on
+                      |         | top of the zoom's own slowing
   pad1..pad4          | auto    | Controller for each N64 slot: auto (connect
                       |         | order), none (slot left free), or an SDL
                       |         | controller GUID (add #2, #3 to choose among
