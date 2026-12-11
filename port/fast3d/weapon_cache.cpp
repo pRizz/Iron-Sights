@@ -183,24 +183,33 @@ extern "C" int portIconStageBusy(void) { return stage()!=kStageNone; }
 static Uint32 stageStart;
 static void stageProgress(int completed);
 static bool stageSeen;  /* an export draw ran: the stage itself has begun */
-/* The progress screen's state (port_icon_progress.h): begun on the game
- * thread, stepped on the render thread's captures, ended on the game thread
- * once the stage is over; the stage's atomic state orders the three. */
+/* The progress screen's state (port_icon_progress.h): begun and ended on
+ * the game thread, stepped on the render thread's captures, so every change
+ * and the copy handed to the view are taken under progressLock. The view
+ * also asks portIconStageBusy when it applies a copy, so a step that loses
+ * the race with the end cannot show the screen again. */
 static PortIconProgress progressScreen;
+static SDL_SpinLock progressLock;
 #if defined(GE_TVOS) && defined(GE_VIDEO)
 extern "C" void portTvosIconProgressShow(int visible, int completed, int total);  /* port_tvos_progress.m */
 #endif
-static void progressShow()
+template <typename Change> static void progressChange(Change change)
 {
+    SDL_AtomicLock(&progressLock);
+    change(progressScreen);
+    const PortIconProgress now=progressScreen;
+    SDL_AtomicUnlock(&progressLock);
 #if defined(GE_TVOS) && defined(GE_VIDEO)
-    portTvosIconProgressShow(progressScreen.visible,progressScreen.completed,progressScreen.total);
+    portTvosIconProgressShow(now.visible,now.completed,now.total);
+#else
+    (void)now;
 #endif
 }
 extern "C" void portIconStageBegin(void)
 {
     if (!SDL_AtomicCAS(&stageState,kStagePending,kStageActive)) return;
     stageStart=SDL_GetTicks();
-    portIconProgressBegin(&progressScreen,PORT_ICON_IMAGES);
+    progressChange([](PortIconProgress &p) { portIconProgressBegin(&p,PORT_ICON_IMAGES); });
     stageProgress(0);
 }
 #ifdef __EMSCRIPTEN__
@@ -209,8 +218,7 @@ extern "C" const char *portRootPath(const char *name);  /* main.c */
 #endif
 static void stageProgress(int completed)
 {
-    portIconProgressStep(&progressScreen,completed);
-    progressShow();
+    progressChange([completed](PortIconProgress &p) { portIconProgressStep(&p,completed); });
 #ifdef __EMSCRIPTEN__
     portWebStartupProgress("Preparing weapon icons",(unsigned)completed,PORT_ICON_IMAGES);
 #endif
@@ -236,8 +244,7 @@ extern "C" void portIconStageFrontTick(void)
     if (was==kStageActive && !stageSeen) return;  /* a tick before the stage loaded */
     if (was==kStageActive) stageFinish(false);
     SDL_AtomicSet(&stageState,kStageNone);
-    portIconProgressEnd(&progressScreen);
-    progressShow();
+    progressChange([](PortIconProgress &p) { portIconProgressEnd(&p); });
 #ifdef __EMSCRIPTEN__
     portWebStartupProgress("Starting GoldenEye",0,0);
 #endif

@@ -127,6 +127,22 @@ static void no_total_gives_an_empty_bar(void)
     CHECK(portIconProgressFraction(&progress) == 0.0f);
 }
 
+static void a_late_step_after_the_stage_shows_nothing(void)
+{
+    // Arrange: a step read while the stage ran, applied after it ended
+    PortIconProgress progress = { 0 };
+    portIconProgressBegin(&progress, 38);
+    portIconProgressStep(&progress, 5);
+
+    // Act
+    const int while_busy = portIconProgressShows(&progress, 1);
+    const int after_end = portIconProgressShows(&progress, 0);
+
+    // Assert
+    CHECK(while_busy);
+    CHECK(!after_end);
+}
+
 int main(void)
 {
     begin_shows_zero_of_total();
@@ -136,5 +152,6 @@ int main(void)
     step_after_end_stays_hidden();
     label_fits_a_small_buffer();
     no_total_gives_an_empty_bar();
+    a_late_step_after_the_stage_shows_nothing();
     return 0;
 }

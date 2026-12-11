@@ -64,9 +64,13 @@ static void portTvosProgressMake(UIWindow *window)
     ]];
 }
 
+extern int portIconStageBusy(void); /* weapon_cache.cpp */
+
 static void portTvosProgressApply(PortIconProgress progress)
 {
-    if (!progress.visible)
+    /* asked here, on the main thread: a step queued by the render thread
+     * before the stage ended must not show the screen again after it */
+    if (!portIconProgressShows(&progress, portIconStageBusy()))
     {
         if (sScreen.superview != nil)
         {
@@ -80,7 +84,7 @@ static void portTvosProgressApply(PortIconProgress progress)
         UIWindow *window = portTvosGameWindow();
         if (window == nil)
         {
-            return; /* no window yet: the next step tries again */
+            return; /* no window yet: a later step, if any, tries again */
         }
         if (sScreen == nil)
         {

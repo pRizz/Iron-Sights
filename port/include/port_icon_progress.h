@@ -30,6 +30,10 @@ void portIconProgressEnd(PortIconProgress *p);
 int portIconProgressLabel(const PortIconProgress *p, char *out, size_t size);
 /* The bar's fill, 0..1; 0 when TOTAL is under 1. */
 float portIconProgressFraction(const PortIconProgress *p);
+/* Whether the screen shows now: STAGE_BUSY is the stage's state where the
+ * view applies P (portIconStageBusy), so a step read while the stage ran
+ * but applied after its end hides the screen rather than showing it again. */
+int portIconProgressShows(const PortIconProgress *p, int stage_busy);
 
 #ifdef __cplusplus
 }

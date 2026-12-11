@@ -2001,6 +2001,7 @@ extern s32 portJoyPortAlwaysWalk(void);
 extern void portJoyPortPoll(const u8 *down);
 extern s32 portAdsMouseWheel(s32 notches);
 extern s32 portConIsOpen(void); /* port_console.c - the tilde console */
+extern int portIconStageBusy(void); /* weapon_cache.cpp, or port_icon_stubs.c (FORK-019) */
 extern s32 portInputP1KbmMuted(void); /* input_pc.c - p1_hybrid off, a pad owns player 1 */
 
 /* the keyboard's Look keys, as a stick in N64 units. Zero unless the player
@@ -4724,8 +4725,11 @@ void videoGetPad(OSContPad *pad)
         }
         kbmOnly = !portConIsOpen() && !s_BindCapArmed && !portBindCooldownActive()
                   && portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive();
+        /* FORK-019: also while the in-process icon stage runs, so a key's
+         * Port action (a graphics toggle, a suspend point) cannot spoil a
+         * capture under the progress screen */
         if (portConIsOpen() || (portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive())
-            || s_BindCapArmed || portBindCooldownActive())
+            || s_BindCapArmed || portBindCooldownActive() || portIconStageBusy())
         {
             /* Armed, or just finished: the keyboard belongs to the capture.
              * videoBindCaptureScan has already seen the real keys, so the bind
@@ -4835,7 +4839,8 @@ void videoGetPad(OSContPad *pad)
         }
 
         videoWheelDrain(); /* one EDGE per notch (helper above) */
-        if (portConIsOpen() || (portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive()))
+        if (portConIsOpen() || (portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive())
+            || portIconStageBusy()) /* FORK-019: as the keys above */
         {
             /* the notch is drained (never banked) but nothing sees it: the
              * wheel levels are what videoCodeDown reads for the WHEEL bind

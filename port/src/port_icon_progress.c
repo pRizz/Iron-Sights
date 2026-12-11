@@ -52,3 +52,8 @@ float portIconProgressFraction(const PortIconProgress *p)
     }
     return (float) p->completed / (float) p->total;
 }
+
+int portIconProgressShows(const PortIconProgress *p, int stage_busy)
+{
+    return p->visible && stage_busy;
+}

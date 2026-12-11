@@ -320,7 +320,10 @@ What the progress screen shows comes from a plain C model,
 `port_icon_progress.c`: the stage's start shows "Preparing weapon icons
 0/38", each image made moves the count and the bar, and the stage's end
 (made, failed or timed out) hides it; an update after the end is
-ignored. `test_icon_progress.sh` runs its seven cases at every width
+ignored, and the view asks whether the stage still runs when it applies
+a state (`portIconProgressShows`), so a step the render thread queued
+before the end cannot show the screen again after it.
+`test_icon_progress.sh` runs its eight cases at every width
 `harness_widths.sh` offers (64-bit only on the Mac) and is named in
 `windows-release.yml`.
 The frames stay off screen (`gfx_pc.cpp`, `gfx_present_or_blank`): while
@@ -328,33 +331,52 @@ The frames stay off screen (`gfx_pc.cpp`, `gfx_present_or_blank`): while
 title), the frame-end present, and the console's early one, bind the
 window and clear it to black instead of copying the game framebuffer; the
 capture still reads the game framebuffer. Outside the stage the present is
-the same call as before. On the Mac (`GE_ICON_STAGE=1`, a hidden window,
+the same call as before. Frames that do not render through the game
+framebuffer (while the stage is pending or fading back to the title, at
+1x MSAA and the window's own size) still reach the window; on tvOS the
+progress view covers them until the stage is over. On the Mac (`GE_ICON_STAGE=1`, a hidden window,
 a scratch data root and cache folder) the build before and after each
 made 38/38 and wrote a cache (4,039 and 3,804 ms), and the two caches are
 byte-identical, so blanking the window changes nothing captured.
 Input reads neutral while the stage is busy (`libultra_shim.c`): the
-console's branch, which zeroes every pad (the keyboard's pad 0 included)
-and skips the controllers' merge, now also runs for the stage, and the
-browser's touch poll is skipped. A press could otherwise open the watch
+console's branch, which zeroes every pad and skips the controllers'
+merge, now also runs for the stage, and the browser's touch poll is
+skipped. The keyboard and the mouse wheel are blanked in `videoGetPad`
+(`video.c`) as for the console, so their Port actions (graphics toggles,
+suspend points, Tab, noclip) do not fire either; the browser's SDL hears
+keys on the whole page, and a Bluetooth keyboard can drive the Apple TV. A press could otherwise open the watch
 or spoil a capture under the progress screen; on tvOS the merge also
 presses Start when the app leaves for the Home screen with play live,
 which would open the watch mid-stage. Mouse look is not held: the
 browser's startup screen keeps the pointer off the canvas and tvOS has no
-mouse. A synthetic walk (`GE_DRIVE=1`, `GE_SKIPINTRO=1`) left the Mac's
-caches byte-identical before and after, so stick input never spoiled a
-capture; a button press can be sent only by a person (a replay applies
-after this point), so the Apple TV run covers it. `test_inputrec_headless`,
+mouse. With a synthetic walk (`GE_DRIVE=1`, `GE_SKIPINTRO=1`) the build
+before this change still wrote a cache byte-identical to an undriven
+run's, so stick input did not spoil a capture there (after the change
+the walk is held too); a button or key press can be sent only by a
+person (a replay applies after this point), so the Apple TV run covers
+it. `test_inputrec_headless`,
 `test_save_widths` and `test_lp64_compare`, which include
 `libultra_shim.c`, pass.
 On tvOS the model drives a native view (`port_tvos_progress.m`,
 `portTvosIconProgressShow`): a black view over the game's window with the
 label in the system font (38 pt, white) and a 600 pt bar under it, added
 when the stage begins, updated as each image is made (from the render
-thread through the main queue), removed when the stage ends, made or not;
-it takes no focus or presses. The browser keeps its own startup screen.
+thread through the main queue; the model's changes and the copy handed
+over are taken under a spin lock), removed when the stage ends, made or
+not; it takes no focus or presses. If no window is found as the stage
+begins, a later step adds the view; a stage that fails before its first
+image then shows only the black window. The browser keeps its own startup screen.
 While the stage is busy the remote's Menu reaches the Home screen
 (`front.c`'s tvOS call counts the stage as an intro screen): with input
 held, the game had no use for it. FORK-123 has the tvOS runs.
+The cost, `bench.py run --smoke --hidden` on the Mac (both builds hidden,
+one session, three repeats; `GE_PROFILE` is Windows-only, so no profile):
+Render ms before and after 1.92 and 1.91 (Cradle), 1.23 and 1.22 (Dam
+walk), 1.89 and 1.87 (Temple 4p) at the default preset, and 0.71 and
+0.71, 0.43 and 0.43, 0.63 and 0.63 at the matched one; average fps
+moved between -0% and +4%, inside the runs' own 2-12% range. A review of
+the whole branch found the keyboard gap and the late-step race above;
+both were fixed before the Apple TV run.
 
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the worker's sound](../port/src/audio_pc.c),
