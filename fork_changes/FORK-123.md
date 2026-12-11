@@ -1814,6 +1814,32 @@ message on tvOS tells the player to install again with
 `tvos_build.py run --rom`, which is the simulator's command; the device's
 is `install` (for the guide, Task 4).
 
+TV-005 Task 3 (2026-12-11): CI's `macos-arm64-tests` makes the tvOS
+simulator app from its video tree (`tvos_build.py app --sdk
+appletvsimulator`), scans it with `rom_leak.py`, and runs
+`tvos_no_rom.py` on the headless build and the app in a booted
+simulator; nothing is uploaded for tvOS. The runner identification step
+now lists the simulator runtimes: `macos-26` has tvOS 26.2, 26.4 and 26.5
+(with Xcode 26.6), so the simulator check runs on every push (decision
+1). Each job that keeps a player package scans exactly what it uploads,
+just before the upload (decision 2): the two Windows jobs `dist`, the two
+Linux jobs their tarball, AppImage, Steam Deck zip, checksums and build
+record inside their release image (which has squashfs-tools), and the
+macOS job its unsigned and, on `main`, signed disk image with their
+records; a ROM there fails the job and so holds back `publish`.
+`test_rom_leak.py` also runs in the macOS job's host tests, where its
+disk image case runs, and `test_tvos_no_rom.py` in the host tests. A
+dispatch of the change on a branch (run 48845227687) passed the macOS
+job: the app scanned `OK: no ROM in 8 files` and both stops `OK` in about
+1.5 minutes. The package jobs and `publish` run only for `main`, so no
+branch dispatch can run the package scans, and the planned red dispatch
+(a 12 MiB file in the Windows `dist`, run 48845232858) never reached its
+job; the scans are first run by `main`'s own run after this commit, and
+the scanner's failure is shown by `test_rom_leak.py` and the zipped-ROM
+check of Task 1. Both runs' `macos-arm64-oldest` and the red run's
+`macos-arm64-tests` were cancelled after 15 minutes without a step, as
+on e9a1244e: no runner was given in time.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),

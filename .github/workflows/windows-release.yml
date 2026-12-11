@@ -151,6 +151,7 @@ jobs:
           python3 scripts/port/test_tvos_guards.py
           python3 scripts/port/test_tvos_menu_rows.py
           python3 scripts/port/test_rom_leak.py
+          python3 scripts/port/test_tvos_no_rom.py
           bash scripts/port/test_harness_widths.sh
           bash scripts/port/test_macos_harnesses.sh
           bash scripts/port/test_abi_probe.sh
@@ -388,6 +389,11 @@ jobs:
           python3 scripts/port/package_windows.py --build build_win --output dist --sdl-license third_party/SDL2-${SDL2_VERSION}/LICENSE.txt
           python3 scripts/port/release_inputs.py --output dist/build-inputs.json
           cp build_win/IronSights.exe dist/IronSights.exe
+      - name: Scan the package for a ROM
+        # TV-005 Task 3 (its decision 2): a ROM in a player package fails here,
+        # before the upload, and so holds back publish (scripts/port/rom_leak.py).
+        timeout-minutes: 10
+        run: python3 scripts/port/rom_leak.py scan dist
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows-player-package
@@ -498,6 +504,11 @@ jobs:
           python3 scripts/port/sentry_tools.py stage --arch x64 --source build/sentry-runtime-x64 --destination build_win64
           python3 scripts/port/package_windows.py --arch x64 --build build_win64 --output dist --sdl-license third_party/SDL2-${SDL2_VERSION}/LICENSE.txt
           python3 scripts/port/release_inputs.py --arch x64 --output dist/windows-x64-build-inputs.json
+      - name: Scan the package for a ROM
+        # TV-005 Task 3 (its decision 2): a ROM in a player package fails here,
+        # before the upload, and so holds back publish (scripts/port/rom_leak.py).
+        timeout-minutes: 10
+        run: python3 scripts/port/rom_leak.py scan dist
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: windows-x64-player-package
@@ -562,6 +573,11 @@ jobs:
         with:
           path: ${{ runner.temp }}/midas-linux-ccache
           key: linux-ccache-${{ hashFiles('scripts/port/linux-release.Dockerfile', 'scripts/port/linux_build.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Scan the package for a ROM
+        # TV-005 Task 3 (its decision 2): a ROM in a player package fails here,
+        # before the upload, and so holds back publish (scripts/port/rom_leak.py).
+        timeout-minutes: 10
+        run: docker run --rm -v "$PWD:/src" midas-linux-release python3 scripts/port/rom_leak.py scan build_linux_ci/dist/*.tar.gz build_linux_ci/dist/*.AppImage build_linux_ci/dist/*.zip build_linux_ci/dist/SHA256SUMS-linux.txt build_linux_ci/dist/linux-build-*.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-player-package
@@ -640,6 +656,11 @@ jobs:
         with:
           path: ${{ runner.temp }}/midas-linux-ccache
           key: linux-x86_64-ccache-${{ hashFiles('scripts/port/linux-release-x86_64.Dockerfile', 'scripts/port/linux_build.py') }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Scan the package for a ROM
+        # TV-005 Task 3 (its decision 2): a ROM in a player package fails here,
+        # before the upload, and so holds back publish (scripts/port/rom_leak.py).
+        timeout-minutes: 10
+        run: docker run --rm -v "$PWD:/src" midas-linux-release-x86_64 python3 scripts/port/rom_leak.py scan build_linux_x86_64_ci/dist/*.tar.gz build_linux_x86_64_ci/dist/*.AppImage build_linux_x86_64_ci/dist/*.zip build_linux_x86_64_ci/dist/SHA256SUMS-linux-x86_64.txt build_linux_x86_64_ci/dist/linux-x86_64-build-*.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: linux-x86_64-player-package
@@ -725,6 +746,7 @@ jobs:
           sw_vers
           xcodebuild -version
           xcodebuild -showsdks
+          xcrun simctl list runtimes
           cc --version
           cmake --version
           uname -m
@@ -770,6 +792,7 @@ jobs:
           bash scripts/port/test_macos_host.sh
           bash scripts/port/test_tvos_store.sh
           bash scripts/port/test_tvos_http.sh
+          python3 scripts/port/test_rom_leak.py
           bash scripts/port/macos_harnesses.sh
       - name: Stop by name without a ROM
         timeout-minutes: 2
@@ -841,6 +864,16 @@ jobs:
             build/tvos/deps/appletvsimulator
             build/tvos/deps/appletvos
           key: tvos-sdl-${{ hashFiles('scripts/port/macos_build.py', 'scripts/port/tvos_build.py', 'scripts/port/tvos/sdl2-scene.patch', 'cmake/tvos.cmake') }}
+      # TV-005 Task 3 (its decisions 1 and 2): the simulator app from the video
+      # tree, scanned for a ROM, and the game's stop without a ROM in a booted
+      # tvOS simulator, headless and as the app. Nothing is uploaded: the app
+      # is self-built only (the Apple TV plan's decision 1).
+      - name: Make the tvOS simulator app and stop it without a ROM
+        timeout-minutes: 15
+        run: |
+          python3 scripts/port/tvos_build.py app --sdk appletvsimulator
+          python3 scripts/port/rom_leak.py scan build/tvos/app
+          python3 scripts/port/tvos_no_rom.py build/tvos/headless/IronSights build/tvos/app/IronSights.app
       # MAC-005 Task 4: the game's dSYM keeps absolute source paths (only
       # macros are mapped), so sentry-cli can bundle its sources. The check
       # bundles them offline on every run; the upload sends the three dSYMs
@@ -867,6 +900,11 @@ jobs:
         # to run the game without the loopback GE_SENTRY_DSN.
         timeout-minutes: 10
         run: python3 scripts/port/test_sentry_macos.py --image build/mac/dist/Iron-Sights-macos-arm64.dmg --build build/mac/release --output "$RUNNER_TEMP/mac crash"
+      - name: Scan the package for a ROM
+        # TV-005 Task 3 (its decision 2): a ROM in a player package fails here,
+        # before the upload, and so holds back publish (scripts/port/rom_leak.py).
+        timeout-minutes: 10
+        run: python3 scripts/port/rom_leak.py scan build/mac/dist/Iron-Sights-macos-arm64.dmg build/mac/dist/SHA256SUMS-macos-arm64.txt build/mac/dist/macos-arm64-build-info.json build/mac/dist/macos-arm64-build-inputs.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: macos-arm64-package-unsigned
@@ -921,6 +959,12 @@ jobs:
         if: always() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         timeout-minutes: 2
         run: bash scripts/port/macos_ci_keychain.sh cleanup
+      - name: Scan the package for a ROM
+        # TV-005 Task 3 (its decision 2): a ROM in a player package fails here,
+        # before the upload, and so holds back publish (scripts/port/rom_leak.py).
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        timeout-minutes: 10
+        run: python3 scripts/port/rom_leak.py scan build/mac/player/Iron-Sights-macos-arm64.dmg build/mac/player/SHA256SUMS-macos-arm64.txt build/mac/player/macos-arm64-build-info.json build/mac/player/macos-arm64-build-inputs.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
