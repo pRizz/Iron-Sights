@@ -800,7 +800,8 @@ if(GE_VIDEO)
     # GCC 11's <algorithm> reaches through <pthread.h>), so they build with none.
     add_library(ge_open_fonts OBJECT port/fast3d/open_fonts.cpp port/fast3d/png_decode.cpp
         port/fast3d/enhanced_fonts.cpp port/fast3d/enhanced_font_masks.cpp
-        port/fast3d/enhanced_fonts_download.cpp port/fast3d/enhanced_fonts_http.cpp
+        port/fast3d/enhanced_fonts_download.cpp port/fast3d/enhanced_fonts_install.cpp
+        port/fast3d/enhanced_fonts_http.cpp
         port/fast3d/hd_glyphs.cpp)   # FORK-100: fork-drawn HD glyph masks
     set_target_properties(ge_open_fonts PROPERTIES INCLUDE_DIRECTORIES "")
     list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_open_fonts>)

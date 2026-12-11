@@ -14,7 +14,8 @@ c++ -std=c++20 -O1 -Wall -Wextra -Iport/fast3d port/fast3d/hd_glyphs.cpp port/fa
     -o "$out/test_hd_glyphs"
 "$out/test_hd_glyphs"
 # The download engine (FONT-3) with a fake transport; no network.
-c++ -std=c++20 -O1 -Wall -Wextra -Iport/fast3d port/fast3d/enhanced_fonts_download.cpp port/fast3d/enhanced_fonts_http.cpp \
+c++ -std=c++20 -O1 -Wall -Wextra -Iport/fast3d port/fast3d/enhanced_fonts_download.cpp port/fast3d/enhanced_fonts_install.cpp \
+    port/fast3d/enhanced_fonts_http.cpp \
     port/fast3d/enhanced_fonts.cpp port/fast3d/enhanced_font_masks.cpp port/fast3d/png_decode.cpp \
     scripts/port/test_enhanced_fonts_download.cpp "$out/puff.o" -ldl -pthread -o "$out/test_enhanced_fonts_download"
 "$out/test_enhanced_fonts_download"

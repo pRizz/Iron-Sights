@@ -386,3 +386,35 @@ styles plan. Checks: `test_distribution.py` passed locally (two tests that
 need GCC skipped; CI runs them); the Linux checks run in CI. Not run: Remove
 inside the browser game and the full launcher (FONT-4). The owner then
 play-tested the checklist and signed off the same day; FONT-5 is Done.
+
+**Ten fetches at once (owner decision, 2026-12-10).** The download fetched
+its 186 files one after another, so most of its time went on waiting for
+each answer. `Installer` now hands out up to `kParallelFetches` (10) files
+at once and takes their answers in any order (`Step::file` names the file,
+and `Pending` says nothing can start until one answers). A busy answer stops
+new fetches; once those out have answered, one wait serves them all, and
+only the first busy answer of a round counts as one of the five tries, so
+ten busy answers together do not use up the tries at once. `install()`
+fetches on a pool of that many threads and reads answers only after every
+fetch that can start has started; no fetch outlives the call. They live in
+`port/fast3d/enhanced_fonts_install.cpp`, apart from the Installer, so that
+`enhanced_fonts_download.cpp` stays under the file-length limit. The browser
+keeps up to ten `fetch()` calls open. libcurl, loaded on first use, is now
+loaded once thread-safely and set up with `curl_global_init` before any
+thread fetches, as `curl_easy_init`'s own first-call set-up is not
+thread-safe; WinHTTP and tvOS's NSURLSession open a session per fetch. The
+desktop and Apple TV game log the time (`ge: enhanced fonts: download done
+after N ms, 186 files verified, 10 at once`), and `GE_FONTPACK_PARALLEL`
+(1 to 10) fetches fewer at once, to time against.
+
+On the owner's Apple TV 4K over its own network: 20,785 ms one at a time
+(`GE_FONTPACK_PARALLEL=1`) and 1,205 ms ten at once, 186 files verified
+each time. Checks: `test_enhanced_fonts.sh`, whose new cases fetch 25
+files with at most ten at once, wait once for three busy answers together,
+let no fetch outlive a failure, and hand the browser's form fetches out of
+order (the sequential backoff cases now run one at a time, as written);
+the ten-at-once cases failed with one at a time, then passed, five runs in
+a row and three under ThreadSanitizer with no report.
+`test_http_transport.sh` passes (libcurl on macOS). The browser pump was
+only syntax-checked on the Mac (no Emscripten there); CI compiles it.
+

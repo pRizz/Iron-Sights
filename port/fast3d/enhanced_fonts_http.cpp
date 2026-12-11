@@ -147,16 +147,17 @@ enum {
     kOptWriteData = 10001, kOptUrl = 10002, kOptUserAgent = 10018, kOptTimeout = 13, kOptNoProgress = 43,
     kOptFollow = 52, kOptConnectTimeout = 78, kOptNoSignal = 99, kOptXferInfoData = 10057,
     kOptWriteFunction = 20011, kOptXferInfoFunction = 20219, kInfoResponseCode = 0x200002,
-    kOptLowSpeedLimit = 19, kOptLowSpeedTime = 20,
+    kOptLowSpeedLimit = 19, kOptLowSpeedTime = 20, kGlobalDefault = 3 /* CURL_GLOBAL_SSL | CURL_GLOBAL_WIN32 */,
     kInfoRetryAfter = 0x600000 + 57,  /* CURLINFO_RETRY_AFTER, libcurl 7.66 on; older ones refuse it */
     kErrResolve = 6, kErrConnect = 7, kErrTimeout = 28, kErrSsl = 35, kErrPeerCert = 60,
 };
 
+/* Loaded once, thread-safely: the Enhanced fonts fetch on several threads at
+ * once (kParallelFetches), and curl_easy_init's own first-call global set-up
+ * is not thread-safe, so curl_global_init runs here first. */
 const Curl *load_curl() {
-    static Curl curl;
-    static bool tried = false;
-    if (!tried) {
-        tried = true;
+    static const Curl loaded = [] {
+        Curl curl;
 #if defined(__APPLE__)
         /* the system's own, by its full path: a bare name could find another
          * libcurl first */
@@ -171,9 +172,12 @@ const Curl *load_curl() {
             curl.perform = reinterpret_cast<int (*)(void *)>(dlsym(lib, "curl_easy_perform"));
             curl.getinfo = reinterpret_cast<int (*)(void *, int, ...)>(dlsym(lib, "curl_easy_getinfo"));
             curl.cleanup = reinterpret_cast<void (*)(void *)>(dlsym(lib, "curl_easy_cleanup"));
+            const auto global_init = reinterpret_cast<int (*)(long)>(dlsym(lib, "curl_global_init"));
+            if (global_init == nullptr || global_init(kGlobalDefault) != 0) curl = Curl();
         }
-    }
-    return (curl.init && curl.setopt && curl.perform && curl.getinfo && curl.cleanup) ? &curl : nullptr;
+        return curl;
+    }();
+    return (loaded.init && loaded.setopt && loaded.perform && loaded.getinfo && loaded.cleanup) ? &loaded : nullptr;
 }
 
 struct Receiver {

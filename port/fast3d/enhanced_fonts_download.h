@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <functional>
 #include <string>
 #include <vector>
@@ -53,26 +54,36 @@ std::string file_url(const std::string &base, const enhanced_font_masks::PackFil
 /* The pack's own repository at the pinned commit. */
 std::string default_base();
 
-/* The download one step at a time, for a caller that cannot block (the
- * browser drives it a frame at a time); install() drives it with a blocking
- * transport and wait. Ask next() what to do, then report it with fetched() or
- * waited(). It keeps each valid file, verifies each fetched one, writes it as
- * .part and renames it into place, and writes SOURCE.txt last. */
+/* Fetches at once (owner decision, 2026-12-10): the pack is 186 small files,
+ * so a download one at a time spent most of its time waiting on each answer. */
+constexpr int kParallelFetches = 10;
+
+/* The download a step at a time, for a caller that cannot block (the browser
+ * drives it a frame at a time); install() drives it with a blocking transport
+ * and wait. Ask next() what to do and answer each Fetch with fetched() and a
+ * Wait with waited(), in any order. Up to `parallel` fetches are out at once.
+ * It keeps each valid file, verifies each fetched one, writes it as .part and
+ * renames it into place, and writes SOURCE.txt last. A busy answer stops new
+ * fetches until those out have answered, then asks for one wait for them all
+ * and fetches the busy files again. */
 class Installer {
   public:
     struct Step {
-        enum class Kind { Fetch, Wait, Finished };
+        /* Pending: nothing to start until a fetch out answers. */
+        enum class Kind { Fetch, Wait, Pending, Finished };
         Kind kind = Kind::Finished;
         std::string url;  /* Fetch */
+        size_t file = 0;  /* Fetch: the file to name in fetched() */
         int seconds = 0;  /* Wait */
     };
 
     Installer(std::string base, const enhanced_font_masks::PackFile *files, size_t count, std::string directory,
-              Progress &progress);
-    /* What to do now; asking again before answering returns the same step. */
+              Progress &progress, int parallel = kParallelFetches);
+    /* What to do now: each Fetch is a new file; a Wait is asked again until
+     * waited(). */
     Step next();
-    /* The answer to a Fetch step. */
-    void fetched(bool ok, const std::vector<uint8_t> &data, const Failure &failure);
+    /* The answer to the Fetch step for file. */
+    void fetched(size_t file, bool ok, const std::vector<uint8_t> &data, const Failure &failure);
     /* The answer to a Wait step. */
     void waited();
     /* How it ended, once next() says Finished. */
@@ -80,13 +91,19 @@ class Installer {
 
   private:
     void finish(Result result, std::string error);
+    void busy(size_t file, const Failure &failure);
+    Step fetch(size_t file);
 
     std::string base_, directory_;
     const enhanced_font_masks::PackFile *files_;
     size_t count_;
     Progress &progress_;
-    size_t index_ = 0;
-    bool checked_ = false, waiting_ = false, finished_ = false;
+    int parallel_;
+    size_t cursor_ = 0;          /* the next file not yet looked at */
+    std::deque<size_t> retry_;   /* files a busy server turned away */
+    std::vector<int> round_;     /* per file: the wait round its fetch began in */
+    int in_flight_ = 0, round_now_ = 0;
+    bool wait_due_ = false, waiting_ = false, finished_ = false;
     int attempt_ = 1, backoff_ = 0, wait_seconds_ = 0;
     Outcome outcome_;
 };
@@ -95,10 +112,12 @@ class Installer {
  * the others fetched and verified. progress.done is bumped per verified file.
  * While the server is busy a file is asked for again after the wait it names,
  * or after 2, 4, 8 and 16 seconds, five tries in all; a wait over a minute,
- * or a fifth busy answer, fails with "GitHub busy". */
+ * or a fifth busy answer, fails with "GitHub busy". Up to `parallel` files
+ * are fetched at once, each on a thread of its own, so the transport must be
+ * safe to call from several threads; no fetch outlives the call. */
 Outcome install(const std::string &base, const enhanced_font_masks::PackFile *files, size_t count,
                 const std::string &directory, const Transport &transport, const std::atomic<bool> &cancel,
-                Progress &progress, const Wait &wait = sleeping_wait());
+                Progress &progress, const Wait &wait = sleeping_wait(), int parallel = kParallelFetches);
 /* Deletes the pinned files, their temporaries and SOURCE.txt from directory. */
 void remove_files(const enhanced_font_masks::PackFile *files, size_t count, const std::string &directory);
 /* How many of the pinned files in directory are valid. */
