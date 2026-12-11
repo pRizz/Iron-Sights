@@ -160,15 +160,33 @@ void portTrigNoteClick(int32_t player);
 int32_t portTrigTakeTriggerClick(int32_t player);
 int32_t portTrigTakePadClick(int32_t player);
 
-/* Reload Feel pulses twice for each click, for the two snaps in the game's
- * reload sound (GUN_RIFLECOCK_SFX), spaced wider than the sound's 125 ms
- * so they feel like two (owner, 2026-12-11). Each pulse lasts this long. */
-#define PORT_TRIG_CLICK_PULSE_MS 80
+/* Reload Feel's figures (FORK-128): two pulses after each click, for the
+ * two snaps in the game's reload sound (GUN_RIFLECOCK_SFX), placed by feel
+ * with the owner (2026-12-11), and what each pulse sends. Times are ms
+ * after the input poll that takes the click. An ordinary build reads the
+ * shipped table; a Rumble Lab build (GE_RUMBLE_LAB) its live one. */
+typedef struct
+{
+    int32_t firstMs, firstLen;   /* pulse 1's start and length */
+    int32_t secondMs, secondLen; /* pulse 2's */
+    int32_t thudLow, thudHigh;   /* the thud's motors, 0-65535 */
+    int32_t tickStrength;        /* 1-8, before the Adaptive Triggers level */
+    int32_t tickHz;
+    int32_t thudOn, tickOn;
+} PortReloadFeelFigures;
+
+const PortReloadFeelFigures *portReloadFeelFigures(void);
+
 #define PORT_TRIG_CLICK_OVER (-1)
 
 /* Which pulse plays `sinceMs` after the click: 1 or 2, 0 before or
- * between them, PORT_TRIG_CLICK_OVER once both have played. */
+ * between them, PORT_TRIG_CLICK_OVER once both have played. A second pulse
+ * that starts inside the first takes over from its start. */
+int32_t portTrigClickPulseAt(const PortReloadFeelFigures *f, uint32_t sinceMs);
 int32_t portTrigClickPulse(uint32_t sinceMs);
+
+/* Pulse 1's or 2's length in ms. */
+int32_t portTrigClickPulseLength(const PortReloadFeelFigures *f, int32_t pulse);
 
 /* Reload Feel's thud on a pad: a click was taken for it, the setting is
  * on, its motors are free (Rumble on, the game's own burst not running) and

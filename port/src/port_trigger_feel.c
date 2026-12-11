@@ -10,8 +10,6 @@
 #define TRIG_ZONES 10
 #define TRIG_STRENGTH_MAX 8
 #define TRIG_RATTLE_STRENGTH 4
-#define TRIG_TICK_STRENGTH 8
-#define TRIG_TICK_HZ 30
 #define TRIG_RATTLE_HZ_MIN 1
 #define TRIG_RATTLE_HZ_MAX 40
 /* A break's zones stay inside this range, so a shifted pull keeps some
@@ -121,8 +119,9 @@ PortTrigFx portTrigTickFx(const PortTrigSettings *s)
 {
     if (s->level <= 0) return trigOff();
     PortTrigFx fx = {PORT_TRIG_FX_VIBRATION, 0, TRIG_ZONES - 1,
-                     trigScaleStrength(TRIG_TICK_STRENGTH, s->level),
-                     TRIG_TICK_HZ};
+                     trigScaleStrength(portReloadFeelFigures()->tickStrength,
+                                       s->level),
+                     (uint8_t) portReloadFeelFigures()->tickHz};
     return fx;
 }
 
@@ -403,19 +402,34 @@ int32_t portTrigTakePadClick(int32_t player)
     return trigPlayerValid(player) && trigTake(&sNotes[player].padClick);
 }
 
-/* The pulses' starts after the click: the sound's snaps are 125 ms apart
- * at play speed (FORK-128), but pulses that close felt like one, and the
- * owner placed them by feel after the click (2026-12-11). */
-#define TRIG_CLICK_FIRST_MS 160
-#define TRIG_CLICK_SECOND_MS 520
+#ifndef GE_RUMBLE_LAB
+static const PortReloadFeelFigures kReloadFeelShipped = {
+    160, 80, 520, 80, 0x9000, 0x3000, 8, 30, 1, 1,
+};
+
+const PortReloadFeelFigures *portReloadFeelFigures(void)
+{
+    return &kReloadFeelShipped;
+}
+#endif
+
+int32_t portTrigClickPulseAt(const PortReloadFeelFigures *f, uint32_t sinceMs)
+{
+    const int64_t t = sinceMs;
+    if (t >= f->secondMs)
+        return t < (int64_t) f->secondMs + f->secondLen ? 2 : PORT_TRIG_CLICK_OVER;
+    if (t >= f->firstMs && t < (int64_t) f->firstMs + f->firstLen) return 1;
+    return 0;
+}
 
 int32_t portTrigClickPulse(uint32_t sinceMs)
 {
-    if (sinceMs < TRIG_CLICK_FIRST_MS) return 0;
-    if (sinceMs < TRIG_CLICK_FIRST_MS + PORT_TRIG_CLICK_PULSE_MS) return 1;
-    if (sinceMs < TRIG_CLICK_SECOND_MS) return 0;
-    if (sinceMs < TRIG_CLICK_SECOND_MS + PORT_TRIG_CLICK_PULSE_MS) return 2;
-    return PORT_TRIG_CLICK_OVER;
+    return portTrigClickPulseAt(portReloadFeelFigures(), sinceMs);
+}
+
+int32_t portTrigClickPulseLength(const PortReloadFeelFigures *f, int32_t pulse)
+{
+    return pulse == 2 ? f->secondLen : f->firstLen;
 }
 
 int32_t portTrigThudWanted(int32_t clicked, int32_t feelOn, int32_t rumbleFree,

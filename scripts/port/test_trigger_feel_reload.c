@@ -189,7 +189,6 @@ static void test_click_pulses_twice_with_a_clear_gap(void)
 {
     // Act / Assert: two 80 ms pulses, 280 ms apart so they feel like two,
     // the first 160 ms after the click (tuned with the owner, 2026-12-11).
-    EXPECT(PORT_TRIG_CLICK_PULSE_MS == 80);
     EXPECT(portTrigClickPulse(0) == 0);
     EXPECT(portTrigClickPulse(159) == 0);
     EXPECT(portTrigClickPulse(160) == 1);
@@ -205,4 +204,50 @@ static void test_click_pulses_end_after_the_second(void)
     // Act / Assert
     EXPECT(portTrigClickPulse(600) == PORT_TRIG_CLICK_OVER);
     EXPECT(portTrigClickPulse(5000) == PORT_TRIG_CLICK_OVER);
+}
+
+static void test_shipped_figures(void)
+{
+    // Act
+    const PortReloadFeelFigures *f = portReloadFeelFigures();
+
+    // Assert
+    EXPECT(f->firstMs == 160 && f->firstLen == 80);
+    EXPECT(f->secondMs == 520 && f->secondLen == 80);
+    EXPECT(f->thudLow == 0x9000 && f->thudHigh == 0x3000);
+    EXPECT(f->tickStrength == 8 && f->tickHz == 30);
+    EXPECT(f->thudOn == 1 && f->tickOn == 1);
+}
+
+static void test_unequal_lengths(void)
+{
+    // Arrange
+    const PortReloadFeelFigures f = {100, 40, 300, 120, 0, 0, 8, 30, 1, 1};
+
+    // Act / Assert
+    EXPECT(portTrigClickPulseAt(&f, 139) == 1);
+    EXPECT(portTrigClickPulseAt(&f, 140) == 0);
+    EXPECT(portTrigClickPulseAt(&f, 419) == 2);
+    EXPECT(portTrigClickPulseAt(&f, 420) == PORT_TRIG_CLICK_OVER);
+}
+
+static void test_overlap_second_takes_over(void)
+{
+    // Arrange: the second pulse starts inside the first.
+    const PortReloadFeelFigures f = {100, 200, 150, 50, 0, 0, 8, 30, 1, 1};
+
+    // Act / Assert
+    EXPECT(portTrigClickPulseAt(&f, 149) == 1);
+    EXPECT(portTrigClickPulseAt(&f, 150) == 2);
+    EXPECT(portTrigClickPulseAt(&f, 200) == PORT_TRIG_CLICK_OVER);
+}
+
+static void test_pulse_length(void)
+{
+    // Arrange
+    const PortReloadFeelFigures f = {100, 40, 300, 120, 0, 0, 8, 30, 1, 1};
+
+    // Act / Assert
+    EXPECT(portTrigClickPulseLength(&f, 1) == 40);
+    EXPECT(portTrigClickPulseLength(&f, 2) == 120);
 }

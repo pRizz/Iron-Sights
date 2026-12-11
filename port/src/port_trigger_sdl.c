@@ -30,10 +30,6 @@ extern s32 portInputWindowFocused(void);
 PortTrigSettings g_PortTrigSettings = {2, 0, 1};
 int32_t g_PortReloadFeel = 1;
 
-/* Reload Feel: the thud's two motors (low heavy, high light). The pulses'
- * timing is portTrigClickPulse's. */
-#define RELOAD_THUD_LOW 0x9000
-#define RELOAD_THUD_HIGH 0x3000
 
 typedef struct
 {
@@ -208,14 +204,15 @@ static void trigDeliver(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
 static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
                            Uint32 now, int32_t rumbleFree)
 {
-    if (portTrigTakePadClick(slot) && g_PortReloadFeel)
+    const PortReloadFeelFigures *f = portReloadFeelFigures();
+    if (portTrigTakePadClick(slot) && g_PortReloadFeel && f->thudOn)
     {
         t->thudAt = now;
         t->thudding = 1;
         t->thudsSent = 0;
     }
     if (!t->thudding) return;
-    const int32_t pulse = portTrigClickPulse(now - t->thudAt);
+    const int32_t pulse = portTrigClickPulseAt(f, now - t->thudAt);
     if (pulse == PORT_TRIG_CLICK_OVER)
     {
         t->thudding = 0;
@@ -228,8 +225,8 @@ static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
     if (ctrl != NULL &&
         portTrigThudWanted(1, g_PortReloadFeel, rumbleFree, slotInPlay))
     {
-        SDL_GameControllerRumble(ctrl, RELOAD_THUD_LOW, RELOAD_THUD_HIGH,
-                                 PORT_TRIG_CLICK_PULSE_MS);
+        SDL_GameControllerRumble(ctrl, (Uint16) f->thudLow, (Uint16) f->thudHigh,
+                                 (Uint32) portTrigClickPulseLength(f, pulse));
     }
 }
 
@@ -240,7 +237,8 @@ static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_GameController *ctr
 {
     const Uint32 now = SDL_GetTicks();
     trigReloadThud(slot, t, ctrl, now, rumbleFree);
-    if (player >= 0 && portTrigTakeTriggerClick(player) && g_PortReloadFeel)
+    if (player >= 0 && portTrigTakeTriggerClick(player) && g_PortReloadFeel &&
+        portReloadFeelFigures()->tickOn)
     {
         t->tickAt = now;
         t->ticking = 1;
