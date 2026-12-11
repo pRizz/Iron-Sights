@@ -22,12 +22,14 @@ unload and a reload: decoded from the ROM's sfx bank (sound 50, 1,616
 samples at 22,050 Hz, about 73 ms) and played at key 40 against the
 synth's base of 60, so at 0.315 speed, about 230 ms; its high-passed
 energy shows one snap peaking about 73 ms in and a second, after a clear
-dip, about 200 ms in. The pulses keep that 125 ms spacing: the first
-starts with the click, as the owner found right on the pad, the second
-125 ms later (`portTrigClickPulse`: 0-80 ms and 125-205 ms). Each pulse
-is:
+dip, about 200 ms in. Pulses at the sound's own 125 ms spacing (80 ms
+each) felt like one rumble on the pad, so at the owner's request (2026-12-11,
+"ok if this does not line up perfectly with the sound") they are shorter
+and further apart: the first starts with the click, the second 250 ms
+after it, 50 ms each (`portTrigClickPulse`: 0-50 ms and 250-300 ms). Each
+pulse is:
 
-- the player's own pad thuds through its rumble motors (80 ms, low motor
+- the player's own pad thuds through its rumble motors (50 ms, low motor
   0x9000, high 0x3000), only with Rumble on for that pad, only on a pad
   opened as an SDL game controller (a custom-mapped pad opened as a raw
   joystick, and a raphnet adapter's Rumble Pak, get none), not for player
@@ -37,7 +39,7 @@ is:
   rumble burst is running, so a hit's rumble is never cut short (each
   pulse checks these again as it starts);
 - on a DualSense with Adaptive Triggers on, the trigger the player fires
-  with ticks: an 80 ms Vibration effect across the whole pull (zones 0-9,
+  with ticks: a 50 ms Vibration effect across the whole pull (zones 0-9,
   strength 8 at Standard, scaled by the Adaptive Triggers level, 30 Hz),
   after which the trigger's own effect returns. A reloading trigger is
   slack, so the tick is felt on its own. It needs play (no tick in a pause
@@ -97,4 +99,6 @@ failed first). The Mac video and headless trees and the
 Apple TV device tree build with no new warnings; `settings_placement.py`,
 `settings_reset.py`, `test_lp64_equiv*.py` and `test_ads.sh` pass. Still to
 came: the owner found one pulse on the Apple TV "just about right" on
-2026-12-11 and asked for one per snap; the two pulses are still to be felt.
+2026-12-11 and asked for one per snap; two pulses at the sound's spacing
+felt like one, so they were spread to 250 ms; that spacing is still to be
+felt.

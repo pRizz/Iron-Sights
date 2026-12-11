@@ -160,10 +160,10 @@ void portTrigNoteClick(int32_t player);
 int32_t portTrigTakeTriggerClick(int32_t player);
 int32_t portTrigTakePadClick(int32_t player);
 
-/* Reload Feel pulses twice for each click, with the two snaps in the
- * game's reload sound (GUN_RIFLECOCK_SFX, about 125 ms apart at the pitch
- * the game plays it). Each pulse lasts this long. */
-#define PORT_TRIG_CLICK_PULSE_MS 80
+/* Reload Feel pulses twice for each click, for the two snaps in the game's
+ * reload sound (GUN_RIFLECOCK_SFX), spaced wider than the sound's 125 ms
+ * so they feel like two (owner, 2026-12-11). Each pulse lasts this long. */
+#define PORT_TRIG_CLICK_PULSE_MS 50
 #define PORT_TRIG_CLICK_OVER (-1)
 
 /* Which pulse plays `sinceMs` after the click: 1 or 2, 0 between them,
