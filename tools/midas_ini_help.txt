@@ -618,7 +618,8 @@ padN_stickmode.
   mouse_auto_aim      | 0          | 1 = allow auto-aim when aiming with the
                       |            | mouse. 0 = never on the mouse, whatever
                       |            | auto_aim or the multiplayer settings say;
-                      |            | no effect on Apple TV, which has no mouse
+                      |            | no effect on Apple TV, which has no mouse,
+                      |            | so neither menu shows the row there
   aim_control         | 0          | 0 = hold to aim, 1 = toggle
   aim_mode            | 1          | 1 = ADS (default), 0 = original red reticle
   dual_ads            | 1          | Dual Wield ADS: 1 = with a gun in each

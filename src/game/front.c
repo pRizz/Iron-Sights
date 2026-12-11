@@ -4822,7 +4822,9 @@ static const struct PortSheetRow port_sheet_rows_portopts[] = {
     { SHROW_OPT, "unlimited_explosions" },   /* default ON */
     { SHROW_OPT, "watch_static" },           /* the watch's fuzz, default ON (vanilla) */
     { SHROW_OPT, "fast_pause" },             /* the watch at Rare's top speed, default OFF */
+#ifndef GE_TVOS   /* TV-004: an Apple TV has no mouse player (portMouseBlocksAutoAim) */
     { SHROW_OPT, "mouse_auto_aim" },         /* off: no Auto-Aim on the mouse, above every other Auto-Aim setting */
+#endif
     { SHROW_OPT, "high_lod", "High Detail Models\n" },   /* moved from GRAPHICS */
     { SHROW_OPT, "random_blood" },    /* off: no random blood colours. Needs Paintball Cheat*/
     { SHROW_OPT, "setting_help" },   /* the help box under the folder sheets, default ON */

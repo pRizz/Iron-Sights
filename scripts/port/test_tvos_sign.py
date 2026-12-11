@@ -1,5 +1,6 @@
 """Tests for tvos_sign.py and the signed device app (TV-004 Task 1)."""
 import datetime
+import hashlib
 import importlib.util
 from pathlib import Path
 import plistlib
@@ -28,12 +29,14 @@ write_tree, write_app, fake_steps = tvos_build_tests.write_tree, tvos_build_test
 TEAM = "TEAM123456"
 DEVICE = "00008110-0019259021D9A01E"
 BUNDLE = "io.github.prizz.iron-sights"
+CERT = b"the signing certificate, DER"
+IDENTITY = hashlib.sha1(CERT).hexdigest().upper()
 
 
 def tv_profile(**changes):
     """A tvOS development profile as `security cms -D` gives it, with CHANGES."""
     profile = {"Name": "iOS Team Provisioning Profile: " + BUNDLE, "Platform": ["tvOS"],
-               "TeamIdentifier": [TEAM], "ProvisionedDevices": [DEVICE],
+               "TeamIdentifier": [TEAM], "ProvisionedDevices": [DEVICE], "DeveloperCertificates": [CERT],
                "ExpirationDate": datetime.datetime(2027, 12, 9),
                "Entitlements": {"application-identifier": f"{TEAM}.{BUNDLE}",
                                 "com.apple.developer.team-identifier": TEAM, "get-task-allow": True,
@@ -51,7 +54,7 @@ class Profiles(unittest.TestCase):
         ios = tv_profile(Name="iOS", Platform=["iOS", "xrOS"])
         tv = tv_profile()
         # Act
-        chosen = tvos_sign.choose_profile([ios, tv], BUNDLE, TEAM, DEVICE, NOW)
+        chosen = tvos_sign.choose_profile([ios, tv], BUNDLE, TEAM, IDENTITY, DEVICE, NOW)
         # Assert
         self.assertIs(chosen, tv)
 
@@ -60,34 +63,41 @@ class Profiles(unittest.TestCase):
         old = tv_profile(ExpirationDate=datetime.datetime(2026, 1, 1))
         # Act / Assert
         with self.assertRaisesRegex(ValueError, "expired"):
-            tvos_sign.choose_profile([old], BUNDLE, TEAM, DEVICE, NOW)
+            tvos_sign.choose_profile([old], BUNDLE, TEAM, IDENTITY, DEVICE, NOW)
 
     def test_choose_profile_refuses_other_platform(self):
         # Arrange
         ios = tv_profile(Platform=["iOS"])
         # Act / Assert
         with self.assertRaisesRegex(ValueError, "tvOS"):
-            tvos_sign.choose_profile([ios], BUNDLE, TEAM, DEVICE, NOW)
+            tvos_sign.choose_profile([ios], BUNDLE, TEAM, IDENTITY, DEVICE, NOW)
 
     def test_choose_profile_refuses_device_missing(self):
         # Arrange
         other = tv_profile(ProvisionedDevices=["another-device"])
         # Act / Assert
         with self.assertRaisesRegex(ValueError, DEVICE):
-            tvos_sign.choose_profile([other], BUNDLE, TEAM, DEVICE, NOW)
+            tvos_sign.choose_profile([other], BUNDLE, TEAM, IDENTITY, DEVICE, NOW)
 
     def test_choose_profile_refuses_other_app(self):
         # Arrange
         other = tv_profile(Entitlements={"application-identifier": f"{TEAM}.org.example.other"})
         # Act / Assert
         with self.assertRaisesRegex(ValueError, "org.example.other"):
-            tvos_sign.choose_profile([other], BUNDLE, TEAM, DEVICE, NOW)
+            tvos_sign.choose_profile([other], BUNDLE, TEAM, IDENTITY, DEVICE, NOW)
+
+    def test_choose_profile_refuses_a_profile_for_another_certificate(self):
+        # Arrange
+        other = tv_profile(DeveloperCertificates=[b"another member's certificate"])
+        # Act / Assert
+        with self.assertRaisesRegex(ValueError, "not for the signing certificate"):
+            tvos_sign.choose_profile([other], BUNDLE, TEAM, IDENTITY, DEVICE, NOW)
 
     def test_choose_profile_accepts_wildcard(self):
         # Arrange
         wild = tv_profile(Entitlements={"application-identifier": f"{TEAM}.*"})
         # Act / Assert
-        self.assertIs(tvos_sign.choose_profile([wild], BUNDLE, TEAM, DEVICE, NOW), wild)
+        self.assertIs(tvos_sign.choose_profile([wild], BUNDLE, TEAM, IDENTITY, DEVICE, NOW), wild)
 
     def test_choose_profile_prefers_the_exact_app_over_a_wildcard(self):
         # Arrange
@@ -95,13 +105,13 @@ class Profiles(unittest.TestCase):
                           ExpirationDate=datetime.datetime(2027, 12, 31))
         exact = tv_profile()
         # Act / Assert
-        self.assertIs(tvos_sign.choose_profile([wild, exact], BUNDLE, TEAM, DEVICE, NOW), exact)
+        self.assertIs(tvos_sign.choose_profile([wild, exact], BUNDLE, TEAM, IDENTITY, DEVICE, NOW), exact)
 
     def test_choose_profile_without_a_device_skips_the_device_list(self):
         # Arrange
         other = tv_profile(ProvisionedDevices=["another-device"])
         # Act / Assert
-        self.assertIs(tvos_sign.choose_profile([other], BUNDLE, TEAM, None, NOW), other)
+        self.assertIs(tvos_sign.choose_profile([other], BUNDLE, TEAM, IDENTITY, None, NOW), other)
 
     def test_entitlements_from_profile(self):
         # Arrange

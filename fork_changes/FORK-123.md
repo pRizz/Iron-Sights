@@ -1651,12 +1651,29 @@ critical fault and three important ones. Two are fixed: a remote press
 during the intro could claim player 1 back from a controller, and with
 two controllers the remote kept player 2 (Task 7's step 5 above). The
 third, Hip-Fire Arms on by default owing its benchmark, profile and gallery
-(FORK-075), is the laptop's. Its six minor findings are left as they are:
-the busy-server wait takes the first Retry-After of a round, a profile for
-another certificate is not refused, the check app's cleanup failing does
-not say the ROM may be left on the TV, a comment in `video.c` about the
-hidden Resolution row, a font failure on Windows reported only after the
-other fetches end, and Mouse Auto-Aim's row still shown on tvOS. At the
+(FORK-075), is the laptop's. Its six minor findings were fixed the same
+day, at the owner's request. `tvos_sign.profile_problem` refuses a
+profile whose `DeveloperCertificates` do not include the signing
+identity's certificate (matched by SHA-1; the installed wildcard profile
+still signs both apps). The check app's cleanup is
+`tvos_device.remove_check_app`, which `tvos_build.check_app` calls: a
+devicectl failure there now says the check app may still be installed
+with its ROM, and to uninstall it (the move keeps `tvos_build.py` under
+the line limit). Mouse Auto-Aim's row is left out of both menus on tvOS
+(`#ifndef GE_TVOS` in `front.c` and `port_watchpages.c`), where
+`portMouseBlocksAutoAim` never takes Auto-Aim; its midas.ini key stays.
+`test_tvos_menu_rows.py` (new, in CI) reads both menus' tables as the
+tvOS build and the others compile them, and checks that row and the
+display mode rows. `video.c`'s comment on `low_res` now says the 3D
+Resolution row still offers every choice on tvOS; only the window
+Resolution row is hidden. The two font-download findings (a round's
+busy answers waiting only for the first Retry-After, and a file served
+beside a busy answer resetting the backoff; a Windows failure or cancel
+told only after WinHTTP's blocking reads end) are fixed in FORK-052, on
+`tvos/strict`, since they are under `port/fast3d/`. Each fix had its
+test fail first; `test_tvos_sign.py` (18 cases), `test_tvos_device.py`
+(22), `test_tvos_build.py`, `test_tvos_device_storage.py` and
+`test_tvos_menu_rows.py` (5) pass. At the
 television (2026-12-11), the build at d5410883, made fresh with `app
 --sdk appletvos` (`install` takes `build/tvos/app-device`, which a check
 of the check app does not remake; an earlier try ran the bundle from
@@ -1688,7 +1705,8 @@ yet seen on the device.
 `scripts/port/tvos/sdl2-scene.patch` (new),
 `scripts/port/tvos/profile/` (new: `Profile.xcodeproj`, `Profile/main.m`,
 `Profile/Info.plist`), `scripts/port/tvos_sign.py` (new),
-`scripts/port/test_tvos_sign.py` (new), `scripts/port/tvos_device.py` (new),
+`scripts/port/test_tvos_sign.py` (new), `scripts/port/test_tvos_menu_rows.py` (new),
+`scripts/port/tvos_device.py` (new),
 `scripts/port/test_tvos_device.py` (new),
 `scripts/port/tvos_device_storage.py` (new),
 `scripts/port/test_tvos_device_storage.py` (new),

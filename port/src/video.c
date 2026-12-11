@@ -213,8 +213,9 @@ static int s_CfgHighLod = 1;          /* 0 = use normal distance-based model LOD
 /* [display] low_res: the level render's line count - 0 off, 240 = "HW"
  * (legacy value 1), 480, 720, 1080; scaled to the window. The Apple TV draws
  * levels at 1080 by default: at its 3840 x 2160 a level took 47 to 109 ms a
- * frame, at 1080 about 17 (TV-004 decision 4, FORK-123); its Resolution row
- * is hidden, the key still settable in midas.ini. */
+ * frame, at 1080 about 17 (TV-004 decision 4, FORK-123). The 3D Resolution
+ * row still offers every choice there; only the window Resolution row is
+ * hidden on tvOS. */
 #ifdef GE_TVOS
 static int s_CfgLowRes = 1080;
 #else
