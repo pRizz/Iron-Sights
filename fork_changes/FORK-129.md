@@ -1,0 +1,96 @@
+# FORK-129 — Rumble Lab
+
+**Status:** asked for by the owner on 2026-12-11 while tuning Reload Feel
+(FORK-128): a playground in the running game to change the pulses' delays
+and lengths and see the reload's sound and the pulses on one timeline,
+"which I can then tell you which values to use". The owner chose a
+development build ("The first one, a development build"), the Mac only
+for now ("not apple tv"), Reload Feel only ("Just Reload Feel for now"),
+and approved the design
+([rumble_lab_design.md](../scripts/port/rumble_lab_design.md)) and the
+plan ([rumble_lab_plan.md](../scripts/port/rumble_lab_plan.md)) the same
+day. Built on branch `claude/dualsense-trigger-feedback-1c9294`, not yet on
+`main`. Its hidden self-test passes; the owner has not yet used it.
+
+**Inherited behaviour:** upstream has no Reload Feel and no such tool.
+Reload Feel's figures were tuned by editing them in the source, building
+and playing, eight times in one afternoon (FORK-128's history).
+
+**Now:** `-DGE_RUMBLE_LAB=ON` configures the game as Rumble Lab; it needs a
+macOS video build and refuses `GE_POSE_LAB=ON` beside it (both labs hook the
+same two places in `gfx_sdl2.cpp`). The variable `GE_RUMBLE_LAB=1` turns
+the panel on in a run. [The guide](../scripts/port/rumble_lab.md) is the
+owner's manual. In short:
+
+- A Dear ImGui panel (Pose Lab's vendored copy, FORK-113) over the game
+  changes every Reload Feel figure live: each pulse's start and length, the
+  thud's two motors, the tick's strength (1-8) and frequency, the thud and
+  the tick on or off. Replay (R) plays the reload's click and its pulses
+  without a reload; Copy puts the figures on the clipboard as one line,
+  which every change also writes to the log.
+- A strip from 50 ms before the click to 700 ms after it shows the mixed
+  sound's peak each millisecond, where the pad code took the click, the
+  pulses the figures place from there, and each thud and tick as sent. An
+  option moves the sound later by the audio still queued when it was mixed.
+- `scripts/port/rumble_lab.py build` makes `build/mac/rumble-lab` from the
+  checkout's `build/mac/video` options; `run` plays it from
+  `build/mac/rumble-lab-run`, a kept copy of the player's settings and saves
+  (the player's folder is only read) with Rumble and Reload Feel on, player
+  1 on the controller alone (`p1_hybrid=0`, `mouse=0`) and the render thread
+  off; `selftest` replays one click in a hidden, silent Runway run.
+- The mouse and keyboard belong to the panel; the controller plays. F2
+  hides the panel (F1 is the game's).
+
+It is never shipped: `package_linux.py`, `package_windows.py` and, through
+`package_linux`'s check, `package_macos.py` refuse a tree configured with
+`GE_RUMBLE_LAB=ON`; `macos_build.py` configures its own tree and never sets
+it. The Apple TV and Windows are not built (the owner's choice); nothing
+in the lab is Mac-specific beyond its CMake guard and the script's paths.
+
+**Sources:** the figures are one table read through
+`portReloadFeelFigures` (FORK-128): the ordinary build's returns
+`g_PortReloadFeelShipped`, a lab build's the live table in
+[rumble_lab_core.c](../tools/rumble_lab/rumble_lab_core.c), which also holds
+the ranges, the copy line and the timeline (per-millisecond peaks in stream
+time in a 2,048 ms ring, the click, the first pickup, up to four pulses).
+[rumble_lab_glue.c](../tools/rumble_lab/rumble_lab_glue.c) takes one lock
+for every call and stamps events with SDL's performance counter.
+[rumble_lab_ui.cpp](../tools/rumble_lab/rumble_lab_ui.cpp) is the panel and
+the self-test; [rumble_lab.cmake](../tools/rumble_lab/rumble_lab.cmake)
+builds it. Hooks, each under `#ifdef GE_RUMBLE_LAB`:
+`port/src/audio_pc.c` (each mixed chunk and the queue, beside
+`portAudioCaptureFrame`), `port/src/port_trigger_gun.c` (the click's mark;
+Replay in `portTrigGunTick`), `port/src/port_trigger_sdl.c` (the pickup,
+each thud as sent, each tick under the condition `portTrigPadUpdate` sends
+it), `port/fast3d/gfx_sdl2.cpp` (events and the frame, beside Pose Lab's),
+and `CMakeLists.txt` (the option). The header is
+[port_rumble_lab.h](../port/include/port_rumble_lab.h). `gfx_sdl2.cpp` is a
+strict hand-gallery input, so the gallery is regenerated before this
+reaches `main`, with FORK-127's and FORK-128's.
+
+**Validation:** `bash scripts/port/test_rumble_lab.sh` (the lab core, ROM-free,
+named in `windows-release.yml`: shipped defaults, clamping, the copy line,
+a chunk landing at its millisecond, a burst continuing the stream, a gap
+restarting it, the queue shift, pulses and the first pickup relative to the
+click, a new click restarting the strip, no strip before a click) and
+`python scripts/port/test_rumble_lab.py` (the tree's options, refusing a
+Pose Lab tree, the run folder never writing the player's files, the lab's
+settings, the environment, the self-test's settings and verdict) passed on
+the Mac on 2026-12-11, with `test_trigger_feel.sh`, `test_package_macos.py`,
+`test_macos_build.py`, `test_pose_lab.py` and `test_distribution.py`'s new
+refusal test (that file's `test_runtime_inline_model_texels` cannot compile
+`-m32` on the Mac). Configuring with both labs on fails with the clash
+message. The disassembly of the ordinary Mac build's `audio_pc`,
+`port_trigger_gun`, `port_trigger_sdl`, `port_trigger_feel` and `gfx_sdl2`
+objects is identical before and after the hooks. `rumble_lab.py selftest`
+passed on 2026-12-11: Runway loaded hidden, the replayed click's loudest
+millisecond was 291 ms after the click on the mixer's clock (level 7,804),
+the pad code took it at 57 ms, and no pulse was sent (no pad in a hidden
+run). In the containers on 2026-12-11: the aarch64 64-bit gate
+(`lp64_diagnostics` gate, narrowing and unprototyped checks over
+`build/lp64/gate` and `gate-video`, 401 and 446 files) passed;
+`test_trigger_feel.sh` and `test_rumble_lab.sh` passed at 32 and 64 bits
+in the x86_64 container; `lp64_casts.py check` and
+`lp64_overlays.py check --no-defects` passed. The ordinary gate trees do
+not compile the lab's files; the harness compiles its core. Not yet run
+visibly or with a controller.

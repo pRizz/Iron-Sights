@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-129](fork_changes/FORK-129.md) — Rumble Lab
 - [FORK-128](fork_changes/FORK-128.md) — Reload Feel
 - [FORK-127](fork_changes/FORK-127.md) — DualSense adaptive triggers
 - [FORK-126](fork_changes/FORK-126.md) — Look Sensitivity and ADS Sensitivity for the controller's Look stick

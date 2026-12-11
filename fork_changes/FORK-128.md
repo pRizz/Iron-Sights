@@ -31,8 +31,13 @@ later, the second 30 ms later, both 50 ms later again, then both 30 ms
 later with the length back to 80 ms, since a 50 ms pulse sometimes felt
 short, then both 30 ms later again, then the second 20 ms later four
 times): 80 ms each, the first 160 ms after the click and the second
-520 ms after it (`portTrigClickPulse`: 160-240 ms and 520-600 ms). Each
-pulse is:
+520 ms after it (`portTrigClickPulse`: 160-240 ms and 520-600 ms). The
+figures are one table, `g_PortReloadFeelShipped` in
+[port_trigger_feel.c](../port/src/port_trigger_feel.c), read through
+`portReloadFeelFigures`: each pulse's start and length, the thud's motors,
+the tick's strength and frequency, and a switch each for the thud and the
+tick. [Rumble Lab](FORK-129.md) is a Mac development build that changes
+them live to find new figures. Each pulse is:
 
 - the player's own pad thuds through its rumble motors (80 ms, low motor
   0x9000, high 0x3000), only with Rumble on for that pad, only on a pad
@@ -81,8 +86,10 @@ player's clicks are never felt later. `portTrigTickFx` is the tick, and
 the pad only; `portTrigThudWanted` decides the thud.
 [port_trigger_sdl.c](../port/src/port_trigger_sdl.c)'s `portTrigSdlFrame`
 takes both flags each poll (`trigReloadFeel`, `trigReloadThud`), times
-both pulses from the click with `portTrigClickPulse` and sends a thud
-(`RELOAD_THUD_*`) as each pulse starts; `input_pc.c`
+both pulses from the click with `portTrigClickPulseAt` (a second pulse
+that starts inside the first takes over from its start) and sends a thud
+with the table's motors and that pulse's length as each pulse starts;
+`input_pc.c`
 records when the game's own rumble burst ends (`s_PadRumbleUntil`) and
 passes whether the pad's motors are free (`inputReloadRumbleFree`).
 `gunfire.c` is a strict hand-gallery input, so the gallery is regenerated
@@ -94,7 +101,10 @@ off, the tick replacing a slack trigger and leaving again, none out of
 play, a click taken once per player, cleared by a reset, dropped when no
 pad takes it, kept through the gun tick that noted it, a pull during the
 tick or a gun ready during it needing a new pull, no thud out of play,
-and the two pulses' timing)
+the two pulses' timing, the shipped table, unequal lengths, a second
+pulse overlapping the first, and each pulse's length; the last four were
+added when the figures became one table for FORK-129, with the earlier
+tests unchanged)
 passed on 2026-12-11 at 64 bits on the Mac, and at 32 and 64 bits in the
 x86_64 container; the aarch64 container's 64-bit gate (`lp64_diagnostics`
 gate, narrowing and unprototyped checks over `build/lp64/gate` and
