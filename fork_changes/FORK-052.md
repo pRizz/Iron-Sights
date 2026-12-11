@@ -418,3 +418,26 @@ a row and three under ThreadSanitizer with no report.
 `test_http_transport.sh` passes (libcurl on macOS). The browser pump was
 only syntax-checked on the Mac (no Emscripten there); CI compiles it.
 
+**Busy rounds and prompt outcomes (2026-12-11).** Two minor findings of
+TV-004's final review (FORK-123), fixed at the owner's request. With ten
+fetches out, the busy answers of one round still wait once, but for the
+longest Retry-After among them (a later one over a minute gives up with
+**GitHub busy**), where the first one's wait used to serve them all; and a
+file served after a busy answer in the same round no longer resets the
+tries and the backoff, so a server that stays busy gets 2, 4, 8 and 16
+seconds as written. `install()` now tells its outcome through a `Settled`
+hook before its pool waits for the fetches still out: a blocking WinHTTP
+read, which nothing may interrupt (Microsoft documents closing a
+synchronous handle from another thread as unsafe), held a failure or a
+cancel back until its timeouts ran out, up to about 50 seconds on
+Windows. The download thread reports through the hook, so the page shows
+**Failed** or the cancel at once; the fetches then end on that thread,
+and no fetch still outlives `install()`. Source:
+`port/fast3d/enhanced_fonts_download.{h,cpp}`,
+`port/fast3d/enhanced_fonts_install.cpp`. Checks:
+`test_enhanced_fonts.sh` adds five cases, each seen failing first (a
+round's longest Retry-After, a later wait over a minute, the backoff kept
+beside a served file, a failure and a cancel told while fetches that
+ignore cancel still hang); all pass, and three runs under ThreadSanitizer
+report nothing. Not yet run on Windows.
+

@@ -30,12 +30,16 @@ class FetchPool {
         for (int i = 0; i < workers; i++) threads_.emplace_back([this] { work(); });
     }
     ~FetchPool() {
+        stop();
+        for (auto &thread : threads_) thread.join();
+    }
+    /* No more fetches start, and the transports are told to give up. */
+    void stop() {
         {
             std::lock_guard<std::mutex> guard(lock_);
             stop_ = true;
         }
         changed_.notify_all();
-        for (auto &thread : threads_) thread.join();
     }
     void start(size_t file, std::string url) {
         {
@@ -92,21 +96,29 @@ class FetchPool {
 
 Outcome install(const std::string &base, const enhanced_font_masks::PackFile *files, size_t count,
                 const std::string &directory, const Transport &transport, const std::atomic<bool> &cancel,
-                Progress &progress, const Wait &wait, int parallel) {
+                Progress &progress, const Wait &wait, int parallel, const Settled &settled) {
     Installer installer(base, files, count, directory, progress, parallel);
     FetchPool pool(parallel > 0 ? parallel : 1, transport);  /* joined before the installer goes */
+    /* The outcome is told before the pool waits for the fetches still out: a
+     * transport that cannot be interrupted, WinHTTP's blocking reads, held a
+     * failure or a cancel back for up to its timeouts, about 50 seconds. */
+    const auto settle = [&pool, &settled](const Outcome &outcome) {
+        pool.stop();
+        if (settled) settled(outcome);
+        return outcome;
+    };
     /* Answers are read only once every fetch that can start has started, so
      * the files fetched together answer a busy server together. */
     for (;;) {
-        if (cancel) return {Result::Cancelled, ""};
+        if (cancel) return settle({Result::Cancelled, ""});
         const Installer::Step step = installer.next();
         switch (step.kind) {
         case Installer::Step::Kind::Finished:
             /* a fetch that failed because cancel was set is a cancel */
-            if (cancel && installer.outcome().result == Result::Failed) return {Result::Cancelled, ""};
-            return installer.outcome();
+            if (cancel && installer.outcome().result == Result::Failed) return settle({Result::Cancelled, ""});
+            return settle(installer.outcome());
         case Installer::Step::Kind::Wait:
-            if (!wait(step.seconds, progress.waiting, cancel)) return {Result::Cancelled, ""};
+            if (!wait(step.seconds, progress.waiting, cancel)) return settle({Result::Cancelled, ""});
             installer.waited();
             break;
         case Installer::Step::Kind::Fetch:

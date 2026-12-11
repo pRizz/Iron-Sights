@@ -48,6 +48,9 @@ struct Outcome {
     Result result = Result::Failed;
     std::string error;
 };
+/* Told install()'s outcome as soon as it is known, before the fetches still
+ * out have ended. */
+using Settled = std::function<void(const Outcome &outcome)>;
 
 /* The pinned files' URL at the pack's commit; base ends in '/'. */
 std::string file_url(const std::string &base, const enhanced_font_masks::PackFile &file);
@@ -111,13 +114,17 @@ class Installer {
 /* Installs files[0..count) into directory: each one already valid is kept,
  * the others fetched and verified. progress.done is bumped per verified file.
  * While the server is busy a file is asked for again after the wait it names,
- * or after 2, 4, 8 and 16 seconds, five tries in all; a wait over a minute,
- * or a fifth busy answer, fails with "GitHub busy". Up to `parallel` files
- * are fetched at once, each on a thread of its own, so the transport must be
- * safe to call from several threads; no fetch outlives the call. */
+ * or after 2, 4, 8 and 16 seconds, five tries in all; busy answers that
+ * arrive together wait once, for the longest Retry-After among them, and a
+ * file served beside a busy answer does not shorten the next wait. A wait
+ * over a minute, or a fifth busy answer, fails with "GitHub busy". Up to
+ * `parallel` files are fetched at once, each on a thread of its own, so the
+ * transport must be safe to call from several threads; no fetch outlives the
+ * call, but `settled` is told the outcome before the fetches still out end. */
 Outcome install(const std::string &base, const enhanced_font_masks::PackFile *files, size_t count,
                 const std::string &directory, const Transport &transport, const std::atomic<bool> &cancel,
-                Progress &progress, const Wait &wait = sleeping_wait(), int parallel = kParallelFetches);
+                Progress &progress, const Wait &wait = sleeping_wait(), int parallel = kParallelFetches,
+                const Settled &settled = nullptr);
 /* Deletes the pinned files, their temporaries and SOURCE.txt from directory. */
 void remove_files(const enhanced_font_masks::PackFile *files, size_t count, const std::string &directory);
 /* How many of the pinned files in directory are valid. */

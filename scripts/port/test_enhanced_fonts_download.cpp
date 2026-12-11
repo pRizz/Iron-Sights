@@ -3,6 +3,7 @@
 // cancel, failure, a busy server's backoff, removal, URL encoding, and up to
 // ten fetches at once. No network, pack art or real waiting.
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <chrono>
 #include <cstdio>
@@ -306,6 +307,150 @@ void test_installer_hands_out_fetches_in_any_order() {
     assert(progress.done == 3 && fs::exists(f.dir / "SOURCE.txt"));
 }
 
+/* Steps an Installer by hand, two or three fetches at once: the busy rules
+ * for answers that arrive together. */
+std::vector<uint8_t> body_of(const Fixture &f, size_t i) {
+    return std::vector<uint8_t>(f.bodies[i].begin(), f.bodies[i].end());
+}
+
+Failure busy_answer(int retry_after) {
+    Failure failure;
+    failure.reason = "Server error 429";
+    failure.retry_after = retry_after;
+    return failure;
+}
+
+void test_a_round_waits_for_its_longest_retry_after() {
+    // Arrange: three fetches out at once
+    Fixture f;
+    Progress progress;
+    Installer installer("https://example.test/", f.files.data(), f.files.size(), f.dir.string(), progress, 3);
+    const size_t a = installer.next().file, b = installer.next().file, c = installer.next().file;
+
+    // Act: each busy answer names its own wait, the longest second
+    installer.fetched(a, false, {}, busy_answer(3));
+    installer.fetched(b, false, {}, busy_answer(9));
+    installer.fetched(c, false, {}, busy_answer(0));
+    const Installer::Step step = installer.next();
+
+    // Assert
+    assert(step.kind == Installer::Step::Kind::Wait && step.seconds == 9);
+}
+
+void test_a_later_wait_over_a_minute_gives_up() {
+    // Arrange
+    Fixture f;
+    Progress progress;
+    Installer installer("https://example.test/", f.files.data(), f.files.size(), f.dir.string(), progress, 2);
+    const size_t a = installer.next().file, b = installer.next().file;
+
+    // Act
+    installer.fetched(a, false, {}, busy_answer(5));
+    installer.fetched(b, false, {}, busy_answer(120));
+    const Installer::Step step = installer.next();
+
+    // Assert
+    assert(step.kind == Installer::Step::Kind::Finished && installer.outcome().error == "GitHub busy");
+}
+
+void test_a_success_after_a_busy_answer_keeps_the_backoff() {
+    // Arrange: two at once; the first round has one busy answer and one file
+    Fixture f;
+    Progress progress;
+    Installer installer("https://example.test/", f.files.data(), f.files.size(), f.dir.string(), progress, 2);
+    const size_t a = installer.next().file, b = installer.next().file;
+    installer.fetched(a, false, {}, busy_answer(0));
+    installer.fetched(b, true, body_of(f, b), Failure());
+    assert(installer.next().seconds == 2);
+    installer.waited();
+    const size_t again = installer.next().file, c = installer.next().file;
+
+    // Act: busy again in the next round
+    installer.fetched(again, false, {}, busy_answer(0));
+    installer.fetched(c, true, body_of(f, c), Failure());
+    const Installer::Step step = installer.next();
+
+    // Assert: the wait doubled; the file served beside the busy answer did not reset it
+    assert(step.kind == Installer::Step::Kind::Wait && step.seconds == 4);
+}
+
+/* Fetches that ignore cancel and hang until released, as a blocking WinHTTP
+ * read does until its timeout; `fail` names a file refused once `hang` others
+ * are hanging (empty: none). */
+Transport hanging(Fixture &f, const char *fail, int hang, std::atomic<int> &hung, std::atomic<bool> &release,
+                  std::atomic<int> &served) {
+    const Transport serve = f.serving(served);
+    return [serve, fail, hang, &hung, &release](const std::string &url, std::vector<uint8_t> &out, Failure &failure,
+                                                const std::atomic<bool> &cancel) {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        if (fail[0] != '\0' && url.find(fail) != std::string::npos) {
+            while (hung < hang && std::chrono::steady_clock::now() < deadline) std::this_thread::yield();
+            failure.reason = "No connection";
+            return false;
+        }
+        hung++;
+        while (!release && std::chrono::steady_clock::now() < deadline) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+        hung--;
+        return serve(url, out, failure, cancel);
+    };
+}
+
+void test_a_failure_is_settled_before_fetches_in_flight_end() {
+    // Arrange: D000 is refused while the other three hang
+    Fixture f(4);
+    std::atomic<bool> cancel{false}, release{false};
+    std::atomic<int> hung{0}, served{0};
+    Progress progress;
+    Outcome settled;
+    int hung_when_settled = -1;
+    const Settled on_settled = [&](const Outcome &outcome) {
+        settled = outcome;
+        hung_when_settled = hung;
+        release = true;
+    };
+
+    // Act
+    const Outcome o = install("https://example.test/", f.files.data(), f.files.size(), f.dir.string(),
+                              hanging(f, "D000", 3, hung, release, served), cancel, progress, sleeping_wait(), 4,
+                              on_settled);
+
+    // Assert: the failure was told while the three still hung; none outlives install
+    assert(settled.result == Result::Failed && settled.error == "No connection" && hung_when_settled == 3);
+    assert(o.result == Result::Failed && hung == 0);
+}
+
+void test_a_cancel_is_settled_before_fetches_in_flight_end() {
+    // Arrange: every fetch hangs; the player cancels once two are out
+    Fixture f(2);
+    std::atomic<bool> cancel{false}, release{false};
+    std::atomic<int> hung{0}, served{0};
+    Progress progress;
+    Outcome settled{Result::Done, ""};
+    int hung_when_settled = -1;
+    const Settled on_settled = [&](const Outcome &outcome) {
+        settled = outcome;
+        hung_when_settled = hung;
+        release = true;
+    };
+    std::thread player([&] {
+        const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+        while (hung < 2 && std::chrono::steady_clock::now() < deadline) std::this_thread::yield();
+        cancel = true;
+    });
+
+    // Act
+    const Outcome o = install("https://example.test/", f.files.data(), f.files.size(), f.dir.string(),
+                              hanging(f, "", 0, hung, release, served), cancel, progress, sleeping_wait(), 2,
+                              on_settled);
+    player.join();
+
+    // Assert
+    assert(settled.result == Result::Cancelled && hung_when_settled == 2);
+    assert(o.result == Result::Cancelled && hung == 0);
+}
+
 void test_sleeping_wait_counts_down() {
     std::atomic<bool> cancel{false};
     std::atomic<int> waiting{0};
@@ -327,6 +472,11 @@ int main() {
     test_busy_answers_together_wait_once();
     test_a_failure_waits_for_fetches_in_flight();
     test_installer_hands_out_fetches_in_any_order();
+    test_a_round_waits_for_its_longest_retry_after();
+    test_a_later_wait_over_a_minute_gives_up();
+    test_a_success_after_a_busy_answer_keeps_the_backoff();
+    test_a_failure_is_settled_before_fetches_in_flight_end();
+    test_a_cancel_is_settled_before_fetches_in_flight_end();
     test_sleeping_wait_counts_down();
     std::printf("enhanced fonts download: ok\n");
     return 0;

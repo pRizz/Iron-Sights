@@ -154,12 +154,18 @@ Installer::Step Installer::next() {
 }
 
 /* A busy answer: the file goes back in line. Only the first busy answer of a
- * round counts as a try and sets the wait; the others, and answers to fetches
- * begun before the last wait ended, share it. */
+ * round counts as a try and sets the wait; the others share it, a longer
+ * Retry-After among them lengthening it. Answers to fetches begun before the
+ * last wait ended are only put back. */
 void Installer::busy(size_t file, const Failure &failure) {
     const int round = round_[file];
     retry_.push_back(file);
-    if (wait_due_ || waiting_ || round < round_now_) return;
+    if (waiting_ || round < round_now_) return;
+    if (wait_due_) {
+        if (failure.retry_after > kLongestWait) finish(Result::Failed, "GitHub busy");
+        if (failure.retry_after > wait_seconds_) wait_seconds_ = failure.retry_after;
+        return;
+    }
     const int seconds = failure.retry_after > 0 ? failure.retry_after : backoff_;
     if (attempt_ >= kBusyTries || seconds > kLongestWait) {
         finish(Result::Failed, "GitHub busy");
@@ -203,8 +209,10 @@ void Installer::fetched(size_t file, bool ok, const std::vector<uint8_t> &data, 
         return;
     }
     progress_.done++;
-    attempt_ = 1;
-    backoff_ = kFirstBackoff;
+    if (!wait_due_) {  /* served in a round with no busy answer yet: the server has room again */
+        attempt_ = 1;
+        backoff_ = kFirstBackoff;
+    }
 }
 
 void Installer::waited() {
@@ -434,13 +442,17 @@ void run_download() {
     int parallel = asked != nullptr ? std::atoi(asked) : kParallelFetches;
     if (parallel < 1 || parallel > kParallelFetches) parallel = kParallelFetches;
     const auto start = std::chrono::steady_clock::now();
-    const Outcome outcome = install(download_base(), files, count, enhanced_fonts::directory(), platform_transport(),
-                                    g_download.cancel, g_download.progress, sleeping_wait(), parallel);
-    const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
-    std::fprintf(stderr, "ge: enhanced fonts: download %s after %lld ms, %d files verified, %d at once\n",
-                 outcome.result == Result::Done ? "done" : outcome.result == Result::Cancelled ? "cancelled" : "failed", ms,
-                 g_download.progress.done.load(), parallel);
-    report(outcome);
+    /* reported as soon as it is known; fetches still out end after it */
+    const Settled settled = [start, parallel](const Outcome &outcome) {
+        const long long ms =
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+        std::fprintf(stderr, "ge: enhanced fonts: download %s after %lld ms, %d files verified, %d at once\n",
+                     outcome.result == Result::Done ? "done" : outcome.result == Result::Cancelled ? "cancelled" : "failed",
+                     ms, g_download.progress.done.load(), parallel);
+        report(outcome);
+    };
+    install(download_base(), files, count, enhanced_fonts::directory(), platform_transport(), g_download.cancel,
+            g_download.progress, sleeping_wait(), parallel, settled);
 }
 
 #endif

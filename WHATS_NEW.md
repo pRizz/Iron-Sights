@@ -14,6 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-11
 
 - Fixed guards sent by Relentless and its 2x, 5x and 10x levels arriving without guns or hats once about 30 of them were alive ([FORK-081](fork_changes/FORK-081.md))
+- Fixed a failed or cancelled Enhanced Fonts download on Windows taking up to a minute to say so, and a busy server's wait being cut short ([FORK-052](fork_changes/FORK-052.md))
 
 ## 2026-12-10
 
