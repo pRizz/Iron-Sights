@@ -66,6 +66,10 @@ void portTrigEncodeDs5(const PortTrigFx *fx, uint8_t out[11]);
 /* The SDL trigger axis value (0-32767) at the start of a zone (0-9). */
 uint16_t portTrigZoneAxis(int32_t zone);
 
+/* Reload Feel's tick: a sharp vibration across the whole pull, felt on
+ * its own because a reloading trigger is slack. Off when the feature is. */
+PortTrigFx portTrigTickFx(const PortTrigSettings *s);
+
 /* The axis value at which a Weapon pull's shot is taken: a zone past its
  * end, just after the click (measured, FORK-127). */
 uint16_t portTrigFireAxis(const PortTrigFx *pull);
@@ -107,6 +111,7 @@ typedef struct
     int32_t axis;      /* 0-32767 */
     int32_t threshold; /* [input] trigger_threshold */
     PortTrigAppleStatus apple;
+    int32_t tick; /* Reload Feel: the reload/draw tick is playing */
 } PortTrigInput;
 
 typedef struct
@@ -146,6 +151,13 @@ void portTrigNotesReset(void);
 
 /* The gun that fires next for `player`, written once a gun tick. */
 void portTrigNoteGun(int32_t player, const PortTrigGun *gun);
+
+/* Reload Feel: `player`'s gun clicked (a reload or a draw). The input code
+ * takes it once for the trigger the player fires with and once for the
+ * player's own pad; each take returns 1 once a click, then 0. */
+void portTrigNoteClick(int32_t player);
+int32_t portTrigTakeTriggerClick(int32_t player);
+int32_t portTrigTakePadClick(int32_t player);
 
 /* Which pad slot and N64 button fire for `player` in its control style
  * (CONTROLLER_CONFIG_*): the player's own pad's Z, or A in 1.3 and 1.4

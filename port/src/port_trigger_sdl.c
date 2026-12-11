@@ -215,6 +215,7 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     in.threshold = threshold;
     in.apple = in.hasFireAxis ? trigAppleStatus(slot, t->ctrlAxis)
                               : PORT_TRIG_APPLE_UNKNOWN;
+    in.tick = 0;
 
     /* Fire moved to the other trigger (a style or binding change): free the
      * old one first, and send the new one its effect whatever it was. */

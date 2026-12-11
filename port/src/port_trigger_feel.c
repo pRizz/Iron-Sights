@@ -10,6 +10,8 @@
 #define TRIG_ZONES 10
 #define TRIG_STRENGTH_MAX 8
 #define TRIG_RATTLE_STRENGTH 4
+#define TRIG_TICK_STRENGTH 8
+#define TRIG_TICK_HZ 30
 #define TRIG_RATTLE_HZ_MIN 1
 #define TRIG_RATTLE_HZ_MAX 40
 /* A break's zones stay inside this range, so a shifted pull keeps some
@@ -115,6 +117,15 @@ PortTrigFx portTrigWeaponFx(PortTrigClass c, const PortTrigSettings *s)
     return fx;
 }
 
+PortTrigFx portTrigTickFx(const PortTrigSettings *s)
+{
+    if (s->level <= 0) return trigOff();
+    PortTrigFx fx = {PORT_TRIG_FX_VIBRATION, 0, TRIG_ZONES - 1,
+                     trigScaleStrength(TRIG_TICK_STRENGTH, s->level),
+                     TRIG_TICK_HZ};
+    return fx;
+}
+
 PortTrigFx portTrigRattleFx(PortTrigClass c, const PortTrigSettings *s,
                             int32_t shotsPerSecond)
 {
@@ -210,6 +221,7 @@ static PortTrigFx trigWantedFx(const PortTrigInput *in, PortTrigClass c,
                                const PortTrigSettings *s)
 {
     if (!in->dualsense || !in->inPlay || !in->hasFireAxis) return trigOff();
+    if (in->tick) return portTrigTickFx(s);
     /* Automatic fire rattles through the waits between its shots. */
     if (in->gun.autoFiring)
         return portTrigRattleFx(c, s, in->gun.shotsPerSecond);
@@ -323,6 +335,8 @@ typedef struct
     PortTrigGun gun;
     int32_t slot; /* -1 when fire is not on a trigger-capable button */
     uint16_t mask;
+    int32_t triggerClick; /* Reload Feel clicks not yet taken */
+    int32_t padClick;
 } TrigPlayerNote;
 
 static TrigPlayerNote sNotes[PORT_TRIG_PLAYERS];
@@ -336,7 +350,7 @@ void portTrigNotesReset(void)
 {
     for (int32_t p = 0; p < PORT_TRIG_PLAYERS; p++)
     {
-        const TrigPlayerNote cleared = {{ITEM_UNARMED, 0, 0, 0, 0, 0}, -1, 0};
+        const TrigPlayerNote cleared = {{ITEM_UNARMED, 0, 0, 0, 0, 0}, -1, 0, 0, 0};
         sNotes[p] = cleared;
     }
 }
@@ -344,6 +358,30 @@ void portTrigNotesReset(void)
 void portTrigNoteGun(int32_t player, const PortTrigGun *gun)
 {
     if (trigPlayerValid(player)) sNotes[player].gun = *gun;
+}
+
+void portTrigNoteClick(int32_t player)
+{
+    if (!trigPlayerValid(player)) return;
+    sNotes[player].triggerClick = 1;
+    sNotes[player].padClick = 1;
+}
+
+static int32_t trigTake(int32_t *flag)
+{
+    const int32_t was = *flag;
+    *flag = 0;
+    return was;
+}
+
+int32_t portTrigTakeTriggerClick(int32_t player)
+{
+    return trigPlayerValid(player) && trigTake(&sNotes[player].triggerClick);
+}
+
+int32_t portTrigTakePadClick(int32_t player)
+{
+    return trigPlayerValid(player) && trigTake(&sNotes[player].padClick);
 }
 
 void portTrigNoteFireStyle(int32_t player, int32_t controlType,

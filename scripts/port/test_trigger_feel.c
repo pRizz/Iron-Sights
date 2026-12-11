@@ -223,6 +223,7 @@ static void test_zone_axis_monotonic(void)
 #include "test_trigger_feel_pad.c"
 #include "test_trigger_feel_notes.c"
 #include "test_trigger_feel_review.c"
+#include "test_trigger_feel_reload.c"
 
 int main(void)
 {
@@ -268,6 +269,12 @@ int main(void)
     test_pistol_needs_a_new_pull_through_the_click();
     test_stale_apple_fired_does_not_fire_again();
     test_stuck_apple_fired_rearms_at_full_release();
+    test_tick_fx_is_a_sharp_whole_pull_vibration();
+    test_tick_off_when_feature_off();
+    test_tick_replaces_slack_then_returns();
+    test_tick_needs_play();
+    test_click_taken_once_per_player();
+    test_notes_reset_clears_clicks();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);
