@@ -1352,15 +1352,17 @@ void portAudioPump(void)
             extern s32 portVideoMuteUnfocused(void);
             extern s32 portInputWindowFocused(void);
             static s32 s_WasMuted;
-            extern int portIconStageActive(void); /* weapon_cache.cpp: icons behind the startup screen */
-            const s32 mute = (portVideoMuteUnfocused() && !portInputWindowFocused()) || portIconStageActive();
+            /* weapon_cache.cpp: the whole icon stage, its fade back to the
+             * title included, so Dam's music never plays (FORK-019) */
+            extern int portIconStageBusy(void);
+            const s32 mute = (portVideoMuteUnfocused() && !portInputWindowFocused()) || portIconStageBusy();
 
             if (mute) {
                 memset(frameBuf, 0, samples * 4);
             }
             if (mute != s_WasMuted) {
                 s_WasMuted = mute;
-                portConLogf("ge: audio: %s\n", !mute ? "unmuted" : portIconStageActive() ? "muted (weapon icons)" : "muted (window lost focus)");
+                portConLogf("ge: audio: %s\n", !mute ? "unmuted" : portIconStageBusy() ? "muted (weapon icons)" : "muted (window lost focus)");
             }
         }
 

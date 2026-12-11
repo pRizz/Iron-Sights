@@ -369,6 +369,14 @@ image then shows only the black window. The browser keeps its own startup screen
 While the stage is busy the remote's Menu reaches the Home screen
 (`front.c`'s tvOS call counts the stage as an intro screen): with input
 held, the game had no use for it. FORK-123 has the tvOS runs.
+Sound is muted for the whole stage (`audio_pc.c` asks
+`portIconStageBusy`, where it asked `portIconStageActive`), its fade back
+to the title through Dam included: on the Apple TV the owner heard Dam's
+music near the end of the progress screen, because the mute ended when
+the last image was made and the fade played unmuted. A Mac run
+(`GE_ICON_STAGE=1`, hidden) logged `ge: audio: unmuted` before the new
+`ge: icons: the stage is over, back at the title` line, and after the
+change only after it.
 The cost, `bench.py run --smoke --hidden` on the Mac (both builds hidden,
 one session, three repeats; `GE_PROFILE` is Windows-only, so no profile):
 Render ms before and after 1.92 and 1.91 (Cradle), 1.23 and 1.22 (Dam

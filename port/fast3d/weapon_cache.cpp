@@ -244,6 +244,7 @@ extern "C" void portIconStageFrontTick(void)
     if (was==kStageActive && !stageSeen) return;  /* a tick before the stage loaded */
     if (was==kStageActive) stageFinish(false);
     SDL_AtomicSet(&stageState,kStageNone);
+    portConLogf("ge: icons: the stage is over, back at the title\n");
     progressChange([](PortIconProgress &p) { portIconProgressEnd(&p); });
 #ifdef __EMSCRIPTEN__
     portWebStartupProgress("Starting GoldenEye",0,0);

@@ -1649,6 +1649,13 @@ macOS trees build; `test_tvos_build.py`, `test_tvos_cmake.py`,
 `test_tvos_guards.py`, `test_audit_buffers.py`, `test_tvos_life.sh` and
 `test_icon_progress.sh` pass; the macOS tree's 64-bit gate (435 files)
 and narrowing check pass.
+On the Apple TV (2026-12-11, `tvos_build.py device-run`, the check app
+installed fresh and removed after each run; the render thread was on):
+at 4 s the screenshot showed "Preparing weapon icons 12/38" with the bar
+a third full; a 60 s run made 38/38 in 7,632 ms, wrote the cache, hid
+the screen and was in the intro's credits at 60 s. The owner watched:
+no flicker, and presses during the stage did nothing; they heard Dam's
+music near the stage's end, now muted to the title (FORK-019).
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
