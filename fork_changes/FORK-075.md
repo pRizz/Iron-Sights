@@ -396,5 +396,7 @@ Not yet run: the smoke benchmark and profile `AGENTS.md` asks for, since
 the default now draws these arms every frame a long gun is held at the hip
 (the benchmark's routes hold the starting pistol; `GE_SPAWNWEAPON=rcp90`
 gives them an SMG), and the gallery's regeneration; both are on the
-laptop's list for the branch (FORK-123, TV-004 Task 8).
+laptop's list for the branch (FORK-123, TV-004 Task 8). The owner turned it on in
+the branch's Apple TV build (a05b08d) the same day and found a rifle at
+the hip looked right.
 
