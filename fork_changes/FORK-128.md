@@ -5,7 +5,8 @@ tuning of [FORK-127](FORK-127.md), designed and approved the same day
 ([reload_feel_design.md](../scripts/port/reload_feel_design.md), plan
 [reload_feel_plan.md](../scripts/port/reload_feel_plan.md)). Built on
 FORK-127's branch `claude/dualsense-trigger-feedback-1c9294`, not yet on
-`main`; tried on the owner's DualSense on the Apple TV.
+`main`; tuned on the owner's DualSense on the Apple TV, where the owner
+confirmed the final timing on 2026-12-11.
 
 **Inherited behaviour:** Upstream rumbles a controller only when the game
 drives its Rumble Pak (`portInputRumble` in `port/src/input_pc.c`: a
@@ -101,9 +102,10 @@ gate, narrowing and unprototyped checks over `build/lp64/gate` and
 tick and the thud's play check now cover (both reproduced by a test that
 failed first). The Mac video and headless trees and the
 Apple TV device tree build with no new warnings; `settings_placement.py`,
-`settings_reset.py`, `test_lp64_equiv*.py` and `test_ads.sh` pass. Still to
-came: the owner found one pulse on the Apple TV "just about right" on
+`settings_reset.py`, `test_lp64_equiv*.py` and `test_ads.sh` pass. On the
+pad: the owner found one pulse on the Apple TV "just about right" on
 2026-12-11 and asked for one per snap; two pulses at the sound's spacing
 felt like one, so they were spread apart and moved at the owner's
-request to 160 ms and 520 ms after the click, 80 ms each; that timing is
-still to be felt.
+request to 160 ms and 520 ms after the click, 80 ms each, which the owner
+confirmed "feels right" the same day. Not yet felt on the Mac or the
+Windows PC; the timing is the same code there.
