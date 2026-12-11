@@ -118,6 +118,7 @@ static const struct PortOptHelp sHelp[] = {
     { "adaptive_triggers",  "DualSense: each gun's trigger resists, then breaks as the shot fires; a single-shot gun fires once a pull. Not with Steam Input or in a browser." },
     { "trigger_break",      "DualSense: where along the pull each gun's trigger breaks and fires." },
     { "trigger_rattle",     "DualSense: the trigger rattles with each shot of automatic fire." },
+    { "reload_feel",        "A short pulse through the pad as a gun is reloaded or drawn; a DualSense's trigger ticks too." },
     { "reinforcements",     "Extra guards: clones, more once spotted; 2x to 10x send more and toughen bosses. Best times per level. From next mission." },
     { "headshots_only",     "Solo: only your head hits hurt guards; explosions still do. Own best times. From the next mission." },
     { "headshots_only_melee", "With Headshots Only on: Allowed lets punches and knife slashes still hurt guards." },

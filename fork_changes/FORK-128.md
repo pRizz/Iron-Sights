@@ -1,0 +1,75 @@
+# FORK-128 — Reload Feel
+
+**Status:** Asked for by the owner on 2026-12-11 during the DualSense
+tuning of [FORK-127](FORK-127.md), designed and approved the same day
+([reload_feel_design.md](../scripts/port/reload_feel_design.md), plan
+[reload_feel_plan.md](../scripts/port/reload_feel_plan.md)). Built on
+FORK-127's branch `claude/dualsense-trigger-feedback-1c9294`, not yet on
+`main`; not yet tried on a pad.
+
+**Inherited behaviour:** Upstream rumbles a controller only when the game
+drives its Rumble Pak (`portInputRumble` in `port/src/input_pc.c`: a
+500 ms burst at 0xC000 on each start, cut by each stop). A reload and a
+draw play the game's "cock" click (`GUN_RIFLECOCK_SFX`, as the hand enters
+`GUN_ANIM_STATE_RELOAD_SWAP` in `gunTickHandState`) and nothing is felt.
+
+**Now:** when the game plays that click, for a reload or a draw, the
+player's controller pulses once (owner decisions, 2026-12-11: both the pad
+and the trigger; reloads and draws alike, as the sound does; caught beside
+the game's own click):
+
+- the player's own pad thuds through its rumble motors (80 ms, low motor
+  0x9000, high 0x3000), only with Rumble on for that pad, only on a pad
+  opened as an SDL game controller (a custom-mapped pad opened as a raw
+  joystick, and a raphnet adapter's Rumble Pak, get none), not for player
+  1's pad when player 1 plays with mouse and keyboard, and never while the
+  game's own rumble burst is running, so a hit's rumble is never cut short;
+- on a DualSense with Adaptive Triggers on, the trigger the player fires
+  with ticks: an 80 ms Vibration effect across the whole pull (zones 0-9,
+  strength 8 at Standard, scaled by the Adaptive Triggers level, 30 Hz),
+  after which the trigger's own effect returns. A reloading trigger is
+  slack, so the tick is felt on its own. It needs play (no tick in a pause
+  or the watch) and goes through FORK-127's path, so Apple TV gets it from
+  Apple's framework.
+
+Because it follows the click, it follows Reload Speed (FORK-071) and the
+game's own rules for when the click plays (not for the gadgets whose cue
+the port plays instead, not in the intro camera, not while invincible).
+
+**Setting:** Reload Feel (`[input] reload_feel`, default 1), on Iron
+Sights > Combat Feedback after Automatic Rattle in both the Options folder
+(`port_sheet_rows_is_feedback` in `src/game/front.c`) and the watch
+(`sIsFeedback` in `port/src/port_watchpages.c`), and on that page's Reset
+This Page list (`sResetIsFeedback`). Help line in
+`port/src/port_option_help.c`; default ini in `port/src/video.c`;
+`tools/midas_ini_help.txt`; `lp64_equiv_profile.py`'s `all` profile sets
+it on.
+
+**Sources:** the hook is one line in `src/game/gunfire.c`,
+`portTrigGunClick()` inside the existing `#ifndef TARGET_N64` block just
+before the click's `sndPlaySfx` (after the gadget-cue skip), defined in
+[port_trigger_gun.c](../port/src/port_trigger_gun.c). It notes the click
+for the current player in [port_trigger_feel.c](../port/src/port_trigger_feel.c)
+(`portTrigNoteClick`), as two flags, one taken by the trigger the player
+fires from (`portTrigTakeTriggerClick`) and one by the player's own pad
+(`portTrigTakePadClick`); a flag no pad takes within three gun ticks
+(`TRIG_CLICK_TICKS`, aged by `portTrigNoteGun`) is dropped, so a keyboard
+player's clicks are never felt later. `portTrigTickFx` is the tick, and
+`PortTrigInput.tick` puts it in place of the trigger's wanted effect.
+[port_trigger_sdl.c](../port/src/port_trigger_sdl.c)'s `portTrigSdlFrame`
+takes both flags each poll (`trigReloadFeel`), times the tick
+(`RELOAD_TICK_MS`) and sends the thud (`RELOAD_THUD_*`); `input_pc.c`
+records when the game's own rumble burst ends (`s_PadRumbleUntil`) and
+passes whether the pad's motors are free (`inputReloadRumbleFree`).
+`gunfire.c` is a strict hand-gallery input, so the gallery is regenerated
+before this reaches `main`, with FORK-127's.
+
+**Validation:** `bash scripts/port/test_trigger_feel.sh`
+(`test_trigger_feel_reload.c`: the tick's effect, Off with the feature
+off, the tick replacing a slack trigger and leaving again, none out of
+play, a click taken once per player, cleared by a reset, dropped when no
+pad takes it, and kept through the gun tick that noted it) passed on
+2026-12-11 at 64 bits on the Mac. The Mac video and headless trees and the
+Apple TV device tree build with no new warnings; `settings_placement.py`,
+`settings_reset.py`, `test_lp64_equiv*.py` and `test_ads.sh` pass. Still to
+come: tuning on the owner's DualSense on the Mac and the Apple TV.

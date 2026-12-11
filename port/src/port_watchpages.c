@@ -214,6 +214,7 @@ static const struct PortWatchRowDef sIsFeedback[] = {
     { PWROW_OPT,       "adaptive_triggers", NULL, 0, 0 },   /* FORK-127 */
     { PWROW_OPT,       "trigger_break",    NULL, 0, 0 },
     { PWROW_OPT,       "trigger_rattle",   NULL, 0, 0 },
+    { PWROW_OPT,       "reload_feel",      NULL, 0, 0 },
     PWROW_RESET(PORT_RESET_IS_FEEDBACK),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };

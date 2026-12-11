@@ -403,6 +403,11 @@ int32_t portTrigSdlOptionGet(const char *key, int32_t *out)
         *out = g_PortTrigSettings.rattle;
         return 1;
     }
+    if (SDL_strcmp(key, "reload_feel") == 0)
+    {
+        *out = g_PortReloadFeel;
+        return 1;
+    }
     return 0;
 }
 
@@ -421,6 +426,11 @@ int32_t portTrigSdlOptionSet(const char *key, int32_t value)
     if (SDL_strcmp(key, "trigger_rattle") == 0)
     {
         g_PortTrigSettings.rattle = value != 0;
+        return 1;
+    }
+    if (SDL_strcmp(key, "reload_feel") == 0)
+    {
+        g_PortReloadFeel = value != 0;
         return 1;
     }
     return 0;

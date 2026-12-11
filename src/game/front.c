@@ -4989,7 +4989,7 @@ static const struct PortSheetRow port_sheet_rows_is_feedback[] = {
     { SHROW_OPT, "shotgun_tracers" }, { SHROW_OPT, "decorative_pellets" }, /* FORK-063 */
     { SHROW_OPT, "explosive_rounds" }, { SHROW_OPT, "explosive_rounds_guards" }, /* FORK-078 */
     { SHROW_OPT, "adaptive_triggers" }, { SHROW_OPT, "trigger_break" }, /* FORK-127 */
-    { SHROW_OPT, "trigger_rattle" },
+    { SHROW_OPT, "trigger_rattle" }, { SHROW_OPT, "reload_feel" },
 };
 /* ENEMIES (FORK-081): the guards' side. Reinforcements and Headshots Only
  * (FORK-083) are also on each mission's difficulty page

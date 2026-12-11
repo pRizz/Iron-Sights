@@ -522,6 +522,7 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("adaptive_triggers", "[input]", "Adaptive Triggers\n", PORTOPT_CAT_CONTROLLER, sAdaptiveTriggersVals, sAdaptiveTriggersText, NULL), /* FORK-127 */
     ENUMR ("trigger_break",     "[input]", "Trigger Break Point\n", PORTOPT_CAT_CONTROLLER, sTriggerBreakVals, sTriggerBreakText, NULL), /* FORK-127 */
     TOGGLE("trigger_rattle",    "[input]", "Automatic Rattle\n",  PORTOPT_CAT_CONTROLLER), /* FORK-127 */
+    TOGGLE("reload_feel",       "[input]", "Reload Feel\n",       PORTOPT_CAT_CONTROLLER), /* Reload Feel */
     INTR  ("pads",              "[input]", "Controllers\n",    PORTOPT_CAT_CONTROLLER, 1, 4, 1, ""),
     TOGGLE("rumble",            "[input]", "Rumble\n",         PORTOPT_CAT_CONTROLLER),
     TOGGLE("detonate_use_reload","[input]", "Use+Rld Detonate\n", PORTOPT_CAT_CONTROLLER),

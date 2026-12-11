@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-128](fork_changes/FORK-128.md) — Reload Feel
 - [FORK-127](fork_changes/FORK-127.md) — DualSense adaptive triggers
 - [FORK-126](fork_changes/FORK-126.md) — Look Sensitivity and ADS Sensitivity for the controller's Look stick
 - [FORK-125](fork_changes/FORK-125.md) — Hide Touch With Controller
