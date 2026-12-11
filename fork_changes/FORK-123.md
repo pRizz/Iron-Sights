@@ -1596,6 +1596,12 @@ with the pack, HD uploads of 10.3 ms (512 x 512, tick 476) and 8.7 ms
 here. Step 1's prompts naming the DualSense's buttons were not
 confirmed.
 
+The ring's pointer call in `front.c` is compiled only with `GE_VIDEO` as
+well as `GE_TVOS`, as the other remote calls are: Task 8's check found
+the headless tvOS trees, which have no `input_pc.c`, failing their link
+check on `portInputRemoteRingP1` (fixed 2026-12-10; both then
+`OK: 705 weak references, 0 strong`).
+
 The owner also asked whether ADS already slows a controller's look: it
 does, as inherited, since look speed scales by the field of view over
 the base one (`sub_GAME_7F07FF74`, `src/game/bondview2.c`) and ADS
