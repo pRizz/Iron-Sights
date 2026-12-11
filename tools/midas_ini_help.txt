@@ -54,7 +54,12 @@ Data/Devices/kbm.gedevice (see the last section).
   rumble              | 1       | Vibration on or off
   deadzone            | 4096    | Stick deadzone, 0 to 32767
   trigger_threshold   | 3276    | Trigger pull that counts as pressed (~10%)
-  stick_scale         | 1.0     | Extra stick sensitivity multiplier
+  stick_scale         | 1.0     | Extra stick sensitivity multiplier, both
+                      |         | sticks
+  stick_scale_look    | 1.0     | Look stick only (Look Sensitivity, 0.1 to
+                      |         | 2.0). The Move stick keeps its run
+  stick_scale_ads     | 1.0     | Look stick again while aiming, in ADS or
+                      |         | the aim crosshair (ADS Sensitivity)
   pad1..pad4          | auto    | Controller for each N64 slot: auto (connect
                       |         | order), none (slot left free), or an SDL
                       |         | controller GUID (add #2, #3 to choose among

@@ -509,6 +509,10 @@ static const struct PortOpt sOpts[] = {
     ENUMP ("deadzone_look",     "[input]", "Look Deadzone\n",  PORTOPT_CAT_CONTROLLER, sDeadzoneVals, sPctText, 32768),
     ENUMP ("trigger_threshold", "[input]", "Trigger Point\n",  PORTOPT_CAT_CONTROLLER, sTriggerVals, sPctText, 32767),
     ENUMR ("stick_scale",       "[input]", "Stick Sensitivity\n", PORTOPT_CAT_CONTROLLER, sStickSensVals, sStickSensText, sStickSensIni),
+    /* FORK-126: the Look stick alone, and again while aiming; 0.1 to 2.0.
+     * On Iron Sights > Aiming and Movement, not upstream's controller page. */
+    TENTHS("stick_scale_look",  "[input]", "Look Sensitivity\n", PORTOPT_CAT_CONTROLLER, 1, 20, 1),
+    TENTHS("stick_scale_ads",   "[input]", "ADS Sensitivity\n",  PORTOPT_CAT_CONTROLLER, 1, 20, 1),
     INTR  ("pads",              "[input]", "Controllers\n",    PORTOPT_CAT_CONTROLLER, 1, 4, 1, ""),
     TOGGLE("rumble",            "[input]", "Rumble\n",         PORTOPT_CAT_CONTROLLER),
     TOGGLE("detonate_use_reload","[input]", "Use+Rld Detonate\n", PORTOPT_CAT_CONTROLLER),

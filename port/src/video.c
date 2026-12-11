@@ -2395,6 +2395,8 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "deadzone_look=3277\n");   /* 10%: the Look stick */
     fprintf(f, "trigger_threshold=3276\n"); /* 10% of the pull */
     fprintf(f, "stick_scale=1.0\n");
+    fprintf(f, "stick_scale_look=1.0\n"); /* FORK-126: Look Sensitivity */
+    fprintf(f, "stick_scale_ads=1.0\n");  /* FORK-126: ADS Sensitivity */
     fprintf(f, "pads=4\n");
     fprintf(f, "rumble=1\n");
     fprintf(f, "rawinput=1\n");

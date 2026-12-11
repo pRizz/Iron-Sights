@@ -32,6 +32,7 @@
 #include <SDL.h>
 #include "port_console.h" /* the tilde console: fixed keys feed it below */
 #include "port_input_prompt.h"
+#include "port_stick_scale.h" /* FORK-126: Look and ADS Sensitivity */
 #ifdef GE_TVOS
 #include "port_remote.h" /* TV-003: the Siri Remote, told by its shape */
 #include "port_tvos_remote.h" /* TV-003: the remote's keys as a remote */
@@ -76,6 +77,11 @@ static int   s_OptTrigThreshold = 3276; /* trigger "pressed" point: 10% of the p
                                          * in the menu's own units
                                          * (10 * 32767 / 100, port_options.c PCT) */
 static float s_OptStickScale = 1.0f;    /* extra stick sensitivity */
+/* FORK-126: the Look stick alone ([input] stick_scale_look, Look Sensitivity)
+ * and again while aiming (stick_scale_ads, ADS Sensitivity), so the Look stick
+ * can be slowed without the Move stick losing its run (port_stick_scale.h) */
+static float s_OptStickScaleLook = 1.0f;
+static float s_OptStickScaleAds = 1.0f;
 static int   s_OptPads = 4;             /* N64 pads reported connected */
 static int   s_OptRumble = 1;
 static int   s_OptShowInput = 0;        /* on-screen stick X/Y readout */
@@ -787,6 +793,7 @@ static s8  s_PadRightY[INPUT_MAX_PADS];
 static int s_PadHasRight[INPUT_MAX_PADS];  /* 1 = the last merge saw an analog right stick */
 static Uint32 s_PadRightCMute[INPUT_MAX_PADS];  /* deadline: C emulation muted until then */
 static Uint32 s_PadSwapSticks[INPUT_MAX_PADS];  /* deadline: Look on pad 1 / Move as the second pad (2.2 / 2.4) */
+static Uint32 s_PadAiming[INPUT_MAX_PADS];      /* deadline: the pad's player aims (ADS Sensitivity, FORK-126) */
 
 /** 1 while a twin-stick latch deadline is still in the future (0 = never armed). */
 static int inputLatchArmed(Uint32 deadline)
@@ -3858,6 +3865,8 @@ s32 portInputSetOption(const char *key, const char *value)
     if (SDL_strcmp(key, "deadzone_look") == 0)      { s_OptDeadzoneLook = SDL_clamp(SDL_atoi(value), 0, 32767); return 1; }
     if (SDL_strcmp(key, "trigger_threshold") == 0)  { s_OptTrigThreshold = SDL_atoi(value); return 1; }
     if (SDL_strcmp(key, "stick_scale") == 0)        { s_OptStickScale = (float)SDL_atof(value); return 1; }
+    if (SDL_strcmp(key, "stick_scale_look") == 0)   { s_OptStickScaleLook = (float)SDL_atof(value); return 1; }
+    if (SDL_strcmp(key, "stick_scale_ads") == 0)    { s_OptStickScaleAds = (float)SDL_atof(value); return 1; }
     if (SDL_strcmp(key, "twin_stick") == 0)         { return 1; } /* retired, accepted and ignored */
     if (SDL_strcmp(key, "pads") == 0)               { s_OptPads = SDL_atoi(value); return 1; }
     if (SDL_strcmp(key, "rawinput") == 0)           { s_OptRawInput = SDL_atoi(value) != 0; return 1; }
@@ -7648,6 +7657,8 @@ s32 portInputOptionGet(const char *key, s32 *out)
     if (SDL_strcmp(key, "deadzone_look") == 0)     { *out = s_OptDeadzoneLook; return 1; }
     if (SDL_strcmp(key, "trigger_threshold") == 0) { *out = s_OptTrigThreshold; return 1; }
     if (SDL_strcmp(key, "stick_scale") == 0)       { *out = (s32)(s_OptStickScale * 10.0f + 0.5f); return 1; }
+    if (SDL_strcmp(key, "stick_scale_look") == 0)  { *out = (s32)(s_OptStickScaleLook * 10.0f + 0.5f); return 1; }
+    if (SDL_strcmp(key, "stick_scale_ads") == 0)   { *out = (s32)(s_OptStickScaleAds * 10.0f + 0.5f); return 1; }
     if (SDL_strcmp(key, "pads") == 0)              { *out = s_OptPads; return 1; }
     if (SDL_strcmp(key, "rumble") == 0)            { *out = s_OptRumble; return 1; }
     if (SDL_strcmp(key, "show_input") == 0)        { *out = s_OptShowInput; return 1; }
@@ -7686,6 +7697,8 @@ s32 portInputOptionSet(const char *key, s32 v)
     if (SDL_strcmp(key, "deadzone_look") == 0)     { s_OptDeadzoneLook = SDL_clamp(v, 0, 32767); return 1; }
     if (SDL_strcmp(key, "trigger_threshold") == 0) { s_OptTrigThreshold = v; return 1; }
     if (SDL_strcmp(key, "stick_scale") == 0)       { s_OptStickScale = (float) v / 10.0f; return 1; }
+    if (SDL_strcmp(key, "stick_scale_look") == 0)  { s_OptStickScaleLook = (float) v / 10.0f; return 1; }
+    if (SDL_strcmp(key, "stick_scale_ads") == 0)   { s_OptStickScaleAds = (float) v / 10.0f; return 1; }
     if (SDL_strcmp(key, "pads") == 0)              { s_OptPads = (v < 1) ? 1 : (v > 4) ? 4 : v; return 1; }
     if (SDL_strcmp(key, "rumble") == 0)            { s_OptRumble = v != 0; return 1; }
     if (SDL_strcmp(key, "show_input") == 0)        { s_OptShowInput = v != 0; return 1; }
@@ -7747,8 +7760,8 @@ static void inputCircleToOctagon(s32 *x, s32 *y)
     *y = (s32) ((double) *y * f + ((*y < 0) ? -0.5 : 0.5));
 }
 
-/** PD inputAxisScale: deadzone-rescale one raw axis, keep sign, clamp. */
-static s32 inputAxisScaleDz(s32 x, s32 dz)
+/** PD inputAxisScale: deadzone-rescale one raw axis, keep sign, scale, clamp. */
+static s32 inputAxisScaleDz(s32 x, s32 dz, float scale)
 {
     if (abs(x) < dz || dz >= 32768)   /* never divide by zero */
     {
@@ -7763,19 +7776,36 @@ static s32 inputAxisScaleDz(s32 x, s32 dz)
         x -= dz;
     }
     x = x * 32768 / (32768 - dz);
-    x = (s32)(x * s_OptStickScale);
+    x = (s32)(x * scale);
     return (x > 32767) ? 32767 : ((x < -32768) ? -32768 : x);
 }
 
 /* the Move stick's deadzone ([input] deadzone), and the Look stick's (deadzone_look) */
 static s32 inputAxisScale(s32 x)
 {
-    return inputAxisScaleDz(x, s_OptDeadzone);
+    return inputAxisScaleDz(x, s_OptDeadzone,
+                            portStickScaleFor(s_OptStickScale, s_OptStickScaleLook, s_OptStickScaleAds, 0, 0));
 }
 
-static s32 inputAxisScaleLook(s32 x)
+/* the Look stick of slot idx: Look Sensitivity, and ADS Sensitivity while
+ * that slot's player aims (FORK-126) */
+static s32 inputAxisScaleLook(s32 idx, s32 x)
 {
-    return inputAxisScaleDz(x, s_OptDeadzoneLook);
+    return inputAxisScaleDz(x, s_OptDeadzoneLook,
+                            portStickScaleFor(s_OptStickScale, s_OptStickScaleLook, s_OptStickScaleAds, 1,
+                                              inputLatchArmed(s_PadAiming[idx])));
+}
+
+/** joy_port.c, each tick of player `slot`: whether that player aims (ADS or
+ * the aim-mode crosshair). Held as a short deadline, so a player who stops
+ * ticking (a menu, the end of a mission) reads as not aiming. */
+void portInputPadAiming(s32 slot, s32 aiming)
+{
+    if (slot < 0 || slot >= INPUT_MAX_PADS)
+    {
+        return;
+    }
+    s_PadAiming[slot] = aiming ? SDL_GetTicks() + PORT_TWIN_LATCH_MS : 0;
 }
 
 /* HOW FAR a control is held, 0..1, for a port action that wants a level rather
@@ -8300,13 +8330,13 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
             {
                 s32 ax = SDL_JoystickGetAxis(joy, inputMapAxis(idx, ex->idx)) * (ex->dir < 0 ? -1 : 1);
                 /* captured direction = positive N64: look_x RIGHT, look_y UP */
-                clx = inputAxisScaleLook(ax) * 85 / 32768;
+                clx = inputAxisScaleLook(idx, ax) * 85 / 32768;
                 chaslook = 1;
             }
             if (ey->kind == 'a' && inputMapAxis(idx, ey->idx) < SDL_JoystickNumAxes(joy))
             {
                 s32 ay = SDL_JoystickGetAxis(joy, inputMapAxis(idx, ey->idx)) * (ey->dir < 0 ? -1 : 1);
-                cly = inputAxisScaleLook(ay) * 85 / 32768;
+                cly = inputAxisScaleLook(idx, ay) * 85 / 32768;
                 chaslook = 1;
             }
         }
@@ -8488,8 +8518,8 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
             s32 jrx = SDL_JoystickGetAxis(joy, jsw ? 0 : 2);
             s32 jry = SDL_JoystickGetAxis(joy, jsw ? 1 : 3);
             /* twin stick: axes 2/3 double as the analog Look stick */
-            jlookx = inputAxisScaleLook(jrx) * 85 / 32768;
-            jlooky = -inputAxisScaleLook(jry) * 85 / 32768;
+            jlookx = inputAxisScaleLook(idx, jrx) * 85 / 32768;
+            jlooky = -inputAxisScaleLook(idx, jry) * 85 / 32768;
             jhaslook = 1;
             if (!inputLatchArmed(s_PadRightCMute[idx]))
             {
@@ -8591,7 +8621,7 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
         if (rvx != 0) pad->stick_x = (s8) rvx;
         if (rvy != 0) pad->stick_y = (s8) rvy;
         inputTwinCommit(idx, pad, rvx, rvy,
-                        inputAxisScaleLook(rx) * 85 / 32768, -inputAxisScaleLook(ry) * 85 / 32768, 1);
+                        inputAxisScaleLook(idx, rx) * 85 / 32768, -inputAxisScaleLook(idx, ry) * 85 / 32768, 1);
         return;
     }
 
@@ -8604,7 +8634,7 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
 
         inputCircleToOctagon(&mx, &my);   /* a round stick's full diagonal reaches the N64 corner */
         inputTwinCommit(idx, pad, mx, my,
-                        inputAxisScaleLook(rx) * 85 / 32768, -inputAxisScaleLook(ry) * 85 / 32768, 0);
+                        inputAxisScaleLook(idx, rx) * 85 / 32768, -inputAxisScaleLook(idx, ry) * 85 / 32768, 0);
     }
 }
 
