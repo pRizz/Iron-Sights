@@ -573,7 +573,7 @@ including the two late HD uploads in Dam and the prompts left unconfirmed.
   the owner"), `fork_changes/FORK-123.md`, `scripts/port/tvos_build.py`'s
   docstring (the device commands), this plan
 
-- [ ] **Step 1:** The full task check from clean tvOS trees in the
+- [x] **Step 1:** The full task check from clean tvOS trees in the
   checkout, and in `W` if the branch has commits; CI dispatched on
   `tvos/strict` if it has.
 - [ ] **Step 2:** If `tvos/strict` has commits: the laptop's list, as
@@ -585,7 +585,10 @@ including the two late HD uploads in Dam and the prompts left unconfirmed.
   should change no image, and Hip-Fire Arms owes the smoke benchmark and a
   profile, `main` before against the branch after, with
   `--env GE_SPAWNWEAPON=rcp90` so the routes hold an SMG at the hip; its
-  figures go in FORK-075.
+  figures go in FORK-075. Added 2026-12-11: the icon stage drawn off screen
+  behind a progress screen (FORK-019) is on the branch too, its benchmark
+  and load audit taken on the Mac; the gallery may change its weapon
+  icons, which the laptop reviews.
 - [ ] **Step 3:** On `main`, the task check again; the row says Done with
   verification 3's evidence and the hand-over to TV-005.
 
