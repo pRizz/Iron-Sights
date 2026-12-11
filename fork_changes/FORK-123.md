@@ -1576,7 +1576,16 @@ asks `portRemoteP1Taker` (`port/src/port_remote.c`) and moves a
 controller that arrives while the remote holds player 1 into slot 0
 through the intro claim's pass 0, the remote taking the first free slot;
 when player 1 is left empty the remote takes it back. An explicit `pad1=`
-pin keeps player 1. On the television: with the DualSense on at launch
+pin keeps player 1. The final review (Task 8) found two holes, fixed the
+same day: a remote press during the intro could still claim player 1
+back from the controller, so a controller taking player 1 now settles the
+intro's claim; and with two controllers the remote kept player 2, the
+second controller becoming player 3. `portRemoteP1Taker` became
+`portRemoteYieldTo`, by which an arriving controller swaps slots with the
+remote whenever the remote holds a lower one (closing both and reopening
+each in the other's slot), and `portRemoteP1Refill`, by which an empty
+player 1 goes to another controller before the remote; slots pinned with
+`padN=` keep their pads. On the television, before those fixes: with the DualSense on at launch
 it took player 1, with it turned off the remote took player 1 back, and
 woken again it took player 1 (`'DualSense Wireless Controller' takes
 player 1 (the Apple TV's remote yields it to a controller)`).

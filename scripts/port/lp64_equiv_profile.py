@@ -54,6 +54,8 @@ ALL_ON = {
     'knife_ads': 1, 'lean_tilt': 12, 'leaning': 1, 'ludicrous_sprint': 1, 'mission_hints': 1, 'noclip_view': 10,
     'objective_notifications': 1, 'projectile_arc': 1, 'reinforcements': 2, 'reload_speed': 2,
     'shiny_weapons': 1, 'shotgun_tracers': 1, 'show_aim_assist_cone': 1, 'show_debug_pos': 1, 'sprint': 1, 'sprint_fov': 3,
+    # Look and ADS Sensitivity (FORK-126) away from their defaults; no route aims down sights
+    'stick_scale_ads': 0.5, 'stick_scale_look': 0.8,
     'sprint_indicator': 1, 'text_antialiasing': 1, 'tone_adapt_speed': 200, 'tone_auto_exposure': 50,
     'tone_brightness': 120, 'tone_clarity': 50, 'tone_contrast': 150, 'tone_fade': 50, 'tone_glow': 50,
     'tone_grain': 50, 'tone_intensity': 100, 'tone_mapping': 1, 'tone_saturation': 150,

@@ -149,28 +149,34 @@ static void the_ring_moves_the_menu_pointer(void)
 static void a_controller_arriving_takes_player_1_from_the_remote(void)
 {
     // Act / Assert: the DualSense woke into player 2 while the remote held player 1
-    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_REMOTE, 1, 0, 0) == 1);
+    CHECK(portRemoteYieldTo(1, 0, 0) == 0);
+}
+
+static void a_second_controller_takes_player_2_from_the_remote(void)
+{
+    // Act / Assert: controller A is player 1, the remote player 2, B arrives as player 3
+    CHECK(portRemoteYieldTo(2, 0, 1) == 1);
 }
 
 static void the_remote_arriving_takes_nothing(void)
 {
     // Act / Assert
-    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_CONTROLLER, 1, 1, 1) == -1);
-    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_EMPTY, 0, 1, 0) == -1);
+    CHECK(portRemoteYieldTo(1, 1, 1) == -1);
 }
 
-static void a_controller_arriving_beside_another_takes_nothing(void)
+static void a_controller_already_ahead_of_the_remote_stays(void)
 {
-    // Act / Assert: player 1 is already a controller's
-    CHECK(portRemoteP1Taker(1, PORT_REMOTE_P1_CONTROLLER, 2, 0, 1) == -1);
+    // Act / Assert: no remote, or the remote already after the arrival
+    CHECK(portRemoteYieldTo(2, 0, -1) == -1);
+    CHECK(portRemoteYieldTo(0, 0, 1) == -1);
 }
 
-static void the_remote_takes_player_1_back_when_it_is_left_empty(void)
+static void an_empty_player_1_goes_to_a_controller_before_the_remote(void)
 {
-    // Act / Assert: the controller that held player 1 went away
-    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_EMPTY, -1, 0, 1) == 1);
-    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_EMPTY, -1, 0, -1) == -1);   /* no remote */
-    CHECK(portRemoteP1Taker(0, PORT_REMOTE_P1_CONTROLLER, -1, 0, 1) == -1); /* player 2 left */
+    // Act / Assert: player 1's controller went away
+    CHECK(portRemoteP1Refill(1, 2) == 1);   /* controller B, then the remote */
+    CHECK(portRemoteP1Refill(-1, 1) == 1);  /* the remote alone takes it back */
+    CHECK(portRemoteP1Refill(-1, -1) == -1);
 }
 
 static void remote_names_its_ring(void)
@@ -367,9 +373,10 @@ int main(int argc, char **argv)
     remote_names_its_controls();
     remote_names_its_ring();
     a_controller_arriving_takes_player_1_from_the_remote();
+    a_second_controller_takes_player_2_from_the_remote();
     the_remote_arriving_takes_nothing();
-    a_controller_arriving_beside_another_takes_nothing();
-    the_remote_takes_player_1_back_when_it_is_left_empty();
+    a_controller_already_ahead_of_the_remote_stays();
+    an_empty_player_1_goes_to_a_controller_before_the_remote();
     remote_menu_cancels_capture();
     remote_keys_map_to_the_remote();
     a_tap_lasts_two_slow_ticks();

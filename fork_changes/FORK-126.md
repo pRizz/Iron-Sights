@@ -101,3 +101,10 @@ midas.ini that already holds `stick_scale_ads=1.0` keeps it: the setting
 shipped the same day, to the owner's devices only, so no migration.
 `test_stick_scale.sh` tested the 0.6 default and the hand-edited values
 red at 1.0, then green.
+
+**The comparison profile (2026-12-10).** `lp64_equiv_profile.py`'s ALL_ON
+profile, which `test_lp64_equiv_cases.py` requires to name every fork key,
+lacked `stick_scale_look` and `stick_scale_ads`, so CI's harness job failed
+on `main` from 9ed98190 on. It now sets them to 0.8 and 0.5, away from
+their defaults; the profile's tests pass.
+
