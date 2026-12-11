@@ -1,5 +1,7 @@
 """Build what the tvOS app needs: SDL2 for tvOS with the scene patch, the app, and a run of it.
 
+The builder's guide is scripts/port/tvos.md (TV-005); this docstring is the commands' reference.
+
 TV-002 (scripts/port/apple_tv_tv_002.md, Task 1). SDL2 is macos_build.py's pin (2.32.10, the same
 archive and SHA-256; decision 3), built static for arm64 at cmake/tvos.cmake's deployment target.
 The tvOS 27 SDK shows a window only in a window scene, which SDL2 2.32.10 gives none, so the build

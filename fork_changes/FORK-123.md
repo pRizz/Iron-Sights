@@ -1840,6 +1840,23 @@ check of Task 1. Both runs' `macos-arm64-oldest` and the red run's
 `macos-arm64-tests` were cancelled after 15 minutes without a step, as
 on e9a1244e: no runner was given in time.
 
+TV-005 Task 4 (2026-12-11): `scripts/port/tvos.md` (new) is the
+builder's guide, in `macos.md`'s order: where it has run, what a builder
+needs (a Mac on Apple silicon with Xcode, an Apple account with a team in
+Xcode, the Apple TV paired and in Developer Mode, their own ROM), the
+build (`sdl`, the device video tree, `profile`, `app`), install and
+update (installing over keeps the saves; deleting the app deletes them;
+renewing the profile), where the data is (the caches folder and the
+preferences store, with what survives an update, a purge and a
+deletion), playing (the remote's layout, Menu and the Home screen, what
+tvOS hides, `low_res` 1080), the simulator and the device checks, the ROM
+(`rom_leak.py`), and what it lacks. It says only what a check ran: the
+free account's seven-day profiles and a `Release` build are named as
+untried. `README.md`'s Apple TV paragraph links the guide; its
+generated "Coming soon" badge and the release notes' button are left as
+they are for the owner to decide at TV-005's close.
+`tvos_build.py`'s docstring points to the guide.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1867,6 +1884,7 @@ on e9a1244e: no runner was given in time.
 `scripts/port/test_tvos_sign.py` (new), `scripts/port/test_tvos_menu_rows.py` (new),
 `scripts/port/apple_tv_tv_005.md` (new),
 `scripts/port/rom_leak.py` (new), `scripts/port/test_rom_leak.py` (new),
+`scripts/port/tvos.md` (new), `README.md`,
 `scripts/port/tvos_no_rom.py` (new), `scripts/port/test_tvos_no_rom.py` (new),
 `scripts/port/tvos_sim_testkit.py`,
 `scripts/port/tvos_device.py` (new),
