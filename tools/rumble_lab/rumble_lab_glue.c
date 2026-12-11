@@ -65,6 +65,14 @@ void portRumbleLabNotePulse(int row, int pulse, int32_t lenMs)
     rlUnlock();
 }
 
+void portRumbleLabNotePulseEnd(int row)
+{
+    const uint64_t now = rlNowUs();
+    rlLock();
+    portRumbleLabPulseEnd(row, now);
+    rlUnlock();
+}
+
 void portRumbleLabRequestReplay(void)
 {
     SDL_AtomicSet(&sReplay, 1);

@@ -251,3 +251,17 @@ static void test_pulse_length(void)
     EXPECT(portTrigClickPulseLength(&f, 1) == 40);
     EXPECT(portTrigClickPulseLength(&f, 2) == 120);
 }
+
+static void test_second_before_first_plays_both_in_time_order(void)
+{
+    // Arrange: pulse 2 set to start before pulse 1.
+    const PortReloadFeelFigures f = {520, 80, 160, 40, 0, 0, 8, 30, 1, 1};
+
+    // Act / Assert: the earlier plays first, each with its own length.
+    EXPECT(portTrigClickPulseAt(&f, 160) == 1);
+    EXPECT(portTrigClickPulseLength(&f, 1) == 40);
+    EXPECT(portTrigClickPulseAt(&f, 200) == 0);
+    EXPECT(portTrigClickPulseAt(&f, 520) == 2);
+    EXPECT(portTrigClickPulseLength(&f, 2) == 80);
+    EXPECT(portTrigClickPulseAt(&f, 600) == PORT_TRIG_CLICK_OVER);
+}

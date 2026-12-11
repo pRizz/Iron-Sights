@@ -181,12 +181,13 @@ const PortReloadFeelFigures *portReloadFeelFigures(void);
 #define PORT_TRIG_CLICK_OVER (-1)
 
 /* Which pulse plays `sinceMs` after the click: 1 or 2, 0 before or
- * between them, PORT_TRIG_CLICK_OVER once both have played. A second pulse
- * that starts inside the first takes over from its start. */
+ * between them, PORT_TRIG_CLICK_OVER once both have played. Pulses are
+ * numbered in time order (a pulse 2 set before pulse 1 plays first), and a
+ * second that starts inside the first takes over from its start. */
 int32_t portTrigClickPulseAt(const PortReloadFeelFigures *f, uint32_t sinceMs);
 int32_t portTrigClickPulse(uint32_t sinceMs);
 
-/* Pulse 1's or 2's length in ms. */
+/* The length in ms of the first (1) or second (2) pulse to play. */
 int32_t portTrigClickPulseLength(const PortReloadFeelFigures *f, int32_t pulse);
 
 /* Reload Feel's thud on a pad: a click was taken for it, the setting is

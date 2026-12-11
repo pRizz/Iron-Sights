@@ -287,6 +287,7 @@ int main(void)
     test_unequal_lengths();
     test_overlap_second_takes_over();
     test_pulse_length();
+    test_second_before_first_plays_both_in_time_order();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);

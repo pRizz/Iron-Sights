@@ -292,6 +292,13 @@ extern "C" int portRumbleLabUiEvent(const void *sdlEvent)
     return (is_keyboard(event->type) && io.WantCaptureKeyboard) || (is_mouse(event->type) && io.WantCaptureMouse);
 }
 
+extern "C" int portRumbleLabWantsInput(void)
+{
+    if (!sReady || !sShown) return 0;
+    const ImGuiIO &io = ImGui::GetIO();
+    return io.WantCaptureKeyboard || io.WantCaptureMouse;
+}
+
 extern "C" void portRumbleLabUiFrame(void *sdlWindow)
 {
     if (sFailed) return;

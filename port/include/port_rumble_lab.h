@@ -65,13 +65,15 @@ typedef struct
 } PortRumbleLabStrip;
 
 /* `frames` stereo frames mixed at `mixUs`, with `queuedFrames` still
- * waiting to play then. Placed in stream time: after the last chunk, or at
- * its own mix time after a gap. */
+ * waiting to play then. A chunk mixed within 2 ms of the last one (one
+ * burst) follows it; any other starts at its own mix time. */
 void portRumbleLabAudio(const int16_t *stereo, uint32_t frames, uint32_t rate,
                         uint64_t mixUs, uint32_t queuedFrames);
 void portRumbleLabClick(uint64_t us);  /* the game started the click's sound */
 void portRumbleLabPickup(uint64_t us); /* the pad code took the click; the first counts */
 void portRumbleLabPulse(int row, int pulse, uint64_t startUs, int32_t lenMs);
+/* `row`'s latest pulse stopped at `endUs`: its length becomes what played. */
+void portRumbleLabPulseEnd(int row, uint64_t endUs);
 /* 1 and the strip for the latest click, its sound moved later by the
  * queue at the click when `shiftByQueue`; 0 before any click. */
 int portRumbleLabStrip(PortRumbleLabStrip *out, int shiftByQueue);
@@ -85,6 +87,7 @@ void portRumbleLabNotePickup(void);
 /* Pulse `pulse` (1 or 2) of `row` (0 thud, 1 tick) as it starts; a row's
  * pulse already noted for this click is not noted again. */
 void portRumbleLabNotePulse(int row, int pulse, int32_t lenMs);
+void portRumbleLabNotePulseEnd(int row); /* the row's pulse stopped now */
 void portRumbleLabRequestReplay(void);
 int portRumbleLabTakeReplay(void);
 int portRumbleLabStripLocked(PortRumbleLabStrip *out, int shiftByQueue);
@@ -96,6 +99,9 @@ void portRumbleLabSetLocked(int field, int32_t value);
  * panel keeps the event from the game (typing in it, the pointer over it). */
 int portRumbleLabUiEvent(const void *sdlEvent);
 void portRumbleLabUiFrame(void *sdlWindow);
+/* 1 while the panel holds the keyboard (a field being typed in) or the
+ * pointer (over the panel): video.c then blanks the game's keys and mouse. */
+int portRumbleLabWantsInput(void);
 
 #ifdef __cplusplus
 }

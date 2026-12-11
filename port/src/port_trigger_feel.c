@@ -413,12 +413,25 @@ const PortReloadFeelFigures *portReloadFeelFigures(void)
 }
 #endif
 
+/* The two pulses in time order: a pulse 2 set to start before pulse 1
+ * plays first. */
+static void trigClickOrder(const PortReloadFeelFigures *f, int32_t start[2], int32_t len[2])
+{
+    const int32_t swap = f->secondMs < f->firstMs;
+    start[0] = swap ? f->secondMs : f->firstMs;
+    len[0] = swap ? f->secondLen : f->firstLen;
+    start[1] = swap ? f->firstMs : f->secondMs;
+    len[1] = swap ? f->firstLen : f->secondLen;
+}
+
 int32_t portTrigClickPulseAt(const PortReloadFeelFigures *f, uint32_t sinceMs)
 {
+    int32_t start[2], len[2];
     const int64_t t = sinceMs;
-    if (t >= f->secondMs)
-        return t < (int64_t) f->secondMs + f->secondLen ? 2 : PORT_TRIG_CLICK_OVER;
-    if (t >= f->firstMs && t < (int64_t) f->firstMs + f->firstLen) return 1;
+    trigClickOrder(f, start, len);
+    if (t >= start[1])
+        return t < (int64_t) start[1] + len[1] ? 2 : PORT_TRIG_CLICK_OVER;
+    if (t >= start[0] && t < (int64_t) start[0] + len[0]) return 1;
     return 0;
 }
 
@@ -429,7 +442,9 @@ int32_t portTrigClickPulse(uint32_t sinceMs)
 
 int32_t portTrigClickPulseLength(const PortReloadFeelFigures *f, int32_t pulse)
 {
-    return pulse == 2 ? f->secondLen : f->firstLen;
+    int32_t start[2], len[2];
+    trigClickOrder(f, start, len);
+    return pulse == 2 ? len[1] : len[0];
 }
 
 int32_t portTrigThudWanted(int32_t clicked, int32_t feelOn, int32_t rumbleFree,

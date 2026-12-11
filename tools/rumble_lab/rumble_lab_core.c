@@ -31,12 +31,19 @@ static const RumbleLabRange kRanges[PORT_RUMBLE_LAB_FIELDS] = {
 static PortReloadFeelFigures sLive;
 static int sLiveReady;
 
-/* The ring of per-millisecond peaks in stream time: a slot holds the
- * millisecond it was last written for, so a stale one reads as silence. */
+/* The ring of per-millisecond peaks in mix time, for the moments before a
+ * click: a slot holds the millisecond it was last written for, so a stale
+ * one reads as silence. A click copies its window out (sClickPeak), so the
+ * strip keeps its sound however long play goes on. */
 #define RL_RING_MS 2048
+/* Chunks mixed this close together are one burst, laid end to end. */
+#define RL_BURST_US 2000u
 static uint16_t sPeak[RL_RING_MS];
 static int64_t sPeakMs[RL_RING_MS];
 static uint64_t sStreamEndUs;
+static uint64_t sLastMixUs;
+static int sHaveMix;
+static uint16_t sClickPeak[PORT_RUMBLE_LAB_STRIP_MS];
 
 static int sHaveClick;
 static uint64_t sClickUs;
@@ -118,6 +125,9 @@ void portRumbleLabReset(void)
     memset(sPeak, 0, sizeof sPeak);
     for (int i = 0; i < RL_RING_MS; i++) sPeakMs[i] = -1;
     sStreamEndUs = 0;
+    sLastMixUs = 0;
+    sHaveMix = 0;
+    memset(sClickPeak, 0, sizeof sClickPeak);
     sHaveClick = 0;
     sQueuePending = 0;
     sQueueUsAtClick = 0;
@@ -130,7 +140,13 @@ void portRumbleLabAudio(const int16_t *stereo, uint32_t frames, uint32_t rate,
 {
     if (rate == 0) return;
     if (!sLiveReady) portRumbleLabReset();
-    const uint64_t startUs = mixUs > sStreamEndUs ? mixUs : sStreamEndUs;
+    /* A burst's chunks follow one another; any other chunk starts at its
+     * own mix time, so a queue filled once never pushes later sound late. */
+    const int burst = sHaveMix && mixUs >= sLastMixUs && mixUs - sLastMixUs < RL_BURST_US;
+    const uint64_t startUs = burst && sStreamEndUs > mixUs ? sStreamEndUs : mixUs;
+    const int64_t windowMs = (int64_t) (sClickUs / 1000u) - PORT_RUMBLE_LAB_STRIP_BEFORE_MS;
+    sHaveMix = 1;
+    sLastMixUs = mixUs;
     for (uint32_t i = 0; i < frames; i++)
     {
         const int64_t ms = (int64_t) ((startUs + (uint64_t) i * 1000000u / rate) / 1000u);
@@ -145,6 +161,9 @@ void portRumbleLabAudio(const int16_t *stereo, uint32_t frames, uint32_t rate,
             sPeak[slot] = 0;
         }
         if (level > sPeak[slot]) sPeak[slot] = (uint16_t) level;
+        if (sHaveClick && ms >= windowMs && ms < windowMs + PORT_RUMBLE_LAB_STRIP_MS &&
+            level > sClickPeak[ms - windowMs])
+            sClickPeak[ms - windowMs] = (uint16_t) level;
     }
     sStreamEndUs = startUs + (uint64_t) frames * 1000000u / rate;
     if (sQueuePending && mixUs >= sClickUs)
@@ -159,6 +178,14 @@ void portRumbleLabClick(uint64_t us)
     if (!sLiveReady) portRumbleLabReset();
     sHaveClick = 1;
     sClickUs = us;
+    const int64_t windowMs = (int64_t) (us / 1000u) - PORT_RUMBLE_LAB_STRIP_BEFORE_MS;
+    for (int32_t i = 0; i < PORT_RUMBLE_LAB_STRIP_MS; i++)
+    {
+        const int64_t ms = windowMs + i;
+        const int32_t slot = (int32_t) (((ms % RL_RING_MS) + RL_RING_MS) % RL_RING_MS);
+        sClickPeak[i] = i < PORT_RUMBLE_LAB_STRIP_BEFORE_MS && ms >= 0 && sPeakMs[slot] == ms
+            ? sPeak[slot] : 0;
+    }
     sQueuePending = 1;
     sQueueUsAtClick = 0;
     sPickupUs = -1;
@@ -183,13 +210,11 @@ void portRumbleLabPulse(int row, int pulse, uint64_t startUs, int32_t lenMs)
 int portRumbleLabStrip(PortRumbleLabStrip *out, int shiftByQueue)
 {
     if (!sHaveClick) return 0;
-    const int64_t clickMs = (int64_t) (sClickUs / 1000u);
-    const int64_t shiftMs = shiftByQueue ? sQueueUsAtClick / 1000 : 0;
+    const int32_t shiftMs = shiftByQueue ? sQueueUsAtClick / 1000 : 0;
     for (int32_t i = 0; i < PORT_RUMBLE_LAB_STRIP_MS; i++)
     {
-        const int64_t ms = clickMs - PORT_RUMBLE_LAB_STRIP_BEFORE_MS + i - shiftMs;
-        const int32_t slot = (int32_t) (((ms % RL_RING_MS) + RL_RING_MS) % RL_RING_MS);
-        out->peak[i] = ms >= 0 && sPeakMs[slot] == ms ? sPeak[slot] : 0;
+        const int32_t from = i - shiftMs;
+        out->peak[i] = from >= 0 && from < PORT_RUMBLE_LAB_STRIP_MS ? sClickPeak[from] : 0;
     }
     out->pickupMs = sPickupUs < 0 ? PORT_RUMBLE_LAB_NO_PICKUP
                                   : (int32_t) ((sPickupUs - (int64_t) sClickUs) / 1000);
@@ -197,4 +222,14 @@ int portRumbleLabStrip(PortRumbleLabStrip *out, int shiftByQueue)
     out->pulseCount = sPulseCount;
     memcpy(out->pulses, sPulses, sizeof sPulses);
     return 1;
+}
+
+void portRumbleLabPulseEnd(int row, uint64_t endUs)
+{
+    for (int32_t i = sPulseCount - 1; i >= 0; i--)
+    {
+        if (sPulses[i].row != row) continue;
+        sPulses[i].lenMs = (int32_t) (((int64_t) endUs - (int64_t) sClickUs) / 1000) - sPulses[i].startMs;
+        return;
+    }
 }

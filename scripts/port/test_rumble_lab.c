@@ -46,6 +46,18 @@ static int32_t loudestMs(const PortRumbleLabStrip *strip)
     return best;
 }
 
+/* The game's mixer: 368 frames at 22,050 Hz a field, one field every
+ * 1/60 s; a loud sample at `loudFrame` (or none when negative). */
+#define GAME_RATE 22050u
+#define GAME_CHUNK 368u
+static void feedGame(uint64_t mixUs, int32_t loudFrame, uint32_t queued)
+{
+    static int16_t buf[2 * GAME_CHUNK];
+    memset(buf, 0, sizeof buf);
+    if (loudFrame >= 0) buf[2 * loudFrame] = 20000;
+    portRumbleLabAudio(buf, GAME_CHUNK, GAME_RATE, mixUs, queued);
+}
+
 static void test_defaults_are_shipped(void)
 {
     // Arrange
@@ -167,6 +179,71 @@ static void test_queue_shift(void)
     EXPECT(shifted.queueMsAtClick == 10);
 }
 
+static void test_steady_chunks_after_a_burst_land_at_their_mix_time(void)
+{
+    // Arrange: a burst fills the queue, then one chunk a field.
+    PortRumbleLabStrip strip;
+    portRumbleLabReset();
+    for (int i = 0; i < 6; i++) feedGame(CLICK_US - 1000000u, -1, 0);
+    uint64_t at = CLICK_US - 1000000u;
+    while (at + 16667u < CLICK_US) { at += 16667u; feedGame(at, -1, 6u * GAME_CHUNK); }
+    portRumbleLabClick(CLICK_US);
+
+    // Act: the click's sound is mixed 5 ms after the click.
+    feedGame(CLICK_US + 5000u, 0, 6u * GAME_CHUNK);
+
+    // Assert
+    portRumbleLabStrip(&strip, 0);
+    EXPECT(loudestMs(&strip) == 5);
+}
+
+static void test_strip_keeps_the_sound_after_later_audio(void)
+{
+    // Arrange
+    PortRumbleLabStrip strip;
+    portRumbleLabReset();
+    portRumbleLabClick(CLICK_US);
+    feedGame(CLICK_US + 10000u, 0, 0);
+
+    // Act: three more seconds of play.
+    for (uint64_t at = CLICK_US + 26667u; at < CLICK_US + 3000000u; at += 16667u) feedGame(at, -1, 0);
+
+    // Assert
+    portRumbleLabStrip(&strip, 0);
+    EXPECT(loudestMs(&strip) == 10);
+}
+
+static void test_strip_keeps_the_sound_before_the_click(void)
+{
+    // Arrange: sound 20 ms before the click.
+    PortRumbleLabStrip strip;
+    portRumbleLabReset();
+    feedGame(CLICK_US - 20000u, 0, 0);
+
+    // Act
+    portRumbleLabClick(CLICK_US);
+
+    // Assert
+    portRumbleLabStrip(&strip, 0);
+    EXPECT(loudestMs(&strip) == -20);
+}
+
+static void test_pulse_end_sets_its_length(void)
+{
+    // Arrange
+    PortRumbleLabStrip strip;
+    portRumbleLabReset();
+    portRumbleLabClick(CLICK_US);
+    portRumbleLabPulse(1, 1, CLICK_US + 177000u, 80);
+
+    // Act: the tick stopped at the first poll after its window.
+    portRumbleLabPulseEnd(1, CLICK_US + 263000u);
+
+    // Assert
+    portRumbleLabStrip(&strip, 0);
+    EXPECT(strip.pulses[0].lenMs == 86);
+}
+
 static void test_pulses_relative_to_click(void)
 {
     // Arrange
@@ -241,6 +318,10 @@ int main(void)
     test_burst_continues_stream();
     test_gap_restarts_stream();
     test_queue_shift();
+    test_steady_chunks_after_a_burst_land_at_their_mix_time();
+    test_strip_keeps_the_sound_after_later_audio();
+    test_strip_keeps_the_sound_before_the_click();
+    test_pulse_end_sets_its_length();
     test_pulses_relative_to_click();
     test_pickup_keeps_first();
     test_new_click_restarts_strip();

@@ -49,9 +49,29 @@ typedef struct
     Uint32 thudAt;       /* when the pad's click came */
     int32_t thudding;    /* its pulses are still playing */
     int32_t thudsSent;   /* pulses already sent as a thud */
+#ifdef GE_RUMBLE_LAB
+    int32_t labTickPulse; /* FORK-129: the tick's pulse this poll, 0 between */
+    int32_t labTicked;    /* FORK-129: the trigger holds the tick */
+#endif
 } TrigSlot;
 
 static TrigSlot sSlots[PORT_TRIG_SDL_SLOTS];
+
+#ifdef GE_RUMBLE_LAB
+/* FORK-129: mark the tick on the lab's strip when the trigger is sent it,
+ * and end the mark when it is sent anything else. */
+static void trigLabNoteTick(TrigSlot *t, const PortTrigInput *in, const PortTrigOutput *out)
+{
+    if (!out->send || !in->dualsense) return;
+    const int32_t tick = t->labTickPulse > 0 && out->fx.mode == PORT_TRIG_FX_VIBRATION;
+    if (tick)
+        portRumbleLabNotePulse(1, t->labTickPulse,
+                               portTrigClickPulseLength(portReloadFeelFigures(), t->labTickPulse));
+    else if (t->labTicked)
+        portRumbleLabNotePulseEnd(1);
+    t->labTicked = tick;
+}
+#endif
 static int32_t sAtExitSet;
 
 static int32_t trigLogOn(void)
@@ -258,6 +278,9 @@ static int32_t trigReloadFeel(int32_t slot, TrigSlot *t, SDL_GameController *ctr
     if (!t->ticking) return 0;
     const int32_t pulse = portTrigClickPulse(now - t->tickAt);
     if (pulse == PORT_TRIG_CLICK_OVER) t->ticking = 0;
+#ifdef GE_RUMBLE_LAB
+    t->labTickPulse = pulse > 0 ? pulse : 0; /* FORK-129 */
+#endif
     return pulse > 0;
 }
 
@@ -286,15 +309,6 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     in.apple = in.hasFireAxis ? trigAppleStatus(slot, t->ctrlAxis)
                               : PORT_TRIG_APPLE_UNKNOWN;
     in.tick = trigReloadFeel(slot, t, ctrl, player, rumbleFree);
-#ifdef GE_RUMBLE_LAB
-    /* FORK-129: the tick as portTrigPadUpdate sends it in place of the pull. */
-    if (in.tick && in.dualsense && in.inPlay && in.hasFireAxis)
-    {
-        const int32_t pulse = portTrigClickPulse(SDL_GetTicks() - t->tickAt);
-        if (pulse > 0)
-            portRumbleLabNotePulse(1, pulse, portTrigClickPulseLength(portReloadFeelFigures(), pulse));
-    }
-#endif
 
     /* Fire moved to the other trigger (a style or binding change): free the
      * old one first, and send the new one its effect whatever it was. */
@@ -308,6 +322,9 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     const PortTrigOutput out = portTrigPadUpdate(&t->pad, &in,
                                                  &g_PortTrigSettings);
     t->fireDown = out.fireDown;
+#ifdef GE_RUMBLE_LAB
+    trigLabNoteTick(t, &in, &out); /* FORK-129 */
+#endif
     if (!out.send || !in.dualsense) return;
 
     const SDL_GameControllerAxis target = in.hasFireAxis ? t->ctrlAxis

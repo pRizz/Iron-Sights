@@ -48,7 +48,10 @@ takes a run with your controller.
 ## Controls
 
 The controller plays the game. The mouse and keyboard belong to the panel:
-typing in a field, or pointing at the panel, keeps the event from the game.
+while a field is being typed in, or the pointer is over the panel, the game
+sees no key and no mouse button (in menus too). In play, once the controller
+has claimed player 1, the lab's settings keep the keyboard and mouse from
+Bond altogether.
 
 | Control | What it does |
 |---|---|
@@ -68,15 +71,20 @@ log, so the figures you tried are kept even without Copy.
 The strip runs from 50 ms before the click to 700 ms after it. Zero is when
 the game started the click's sound (`GUN_RIFLECOCK_SFX`).
 
-- **Sound:** the loudest sample the mixer produced in each millisecond.
-  Each chunk is placed in stream time: after the chunk before it, or at its
-  own mix time after a gap. Turn the Music volume down so the click stands
-  alone.
+- **Sound:** the loudest sample the mixer produced in each millisecond,
+  at the time it was mixed. Chunks the game mixes together in one go are
+  laid end to end; every other chunk starts at its own mix time. Turn the
+  Music volume down so the click stands alone. The strip keeps the click's
+  sound until the next click.
 - **Pink line:** when the pad code took the click, the moment Reload Feel's
   times count from.
 - **Outlines:** the pulses the figures place, counted from the pink line.
 - **Filled bars:** the thuds (orange) and ticks (green) as they were sent.
-  A tick is sent only to a DualSense in play; a thud only with Rumble free.
+  A tick is sent only to a DualSense in play with Adaptive Triggers on, and
+  its bar ends when the trigger was sent something else; a thud is sent only
+  with Rumble free, and its bar is the length asked of the motors.
+- Pulse 2 set to start before pulse 1 simply plays first: the pulses play
+  in time order.
 - **Hover:** the millisecond under the pointer and the sound's peak there.
 
 What it cannot show: when the sound leaves the speakers. The mixer's time

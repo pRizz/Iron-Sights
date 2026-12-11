@@ -86,8 +86,9 @@ player's clicks are never felt later. `portTrigTickFx` is the tick, and
 the pad only; `portTrigThudWanted` decides the thud.
 [port_trigger_sdl.c](../port/src/port_trigger_sdl.c)'s `portTrigSdlFrame`
 takes both flags each poll (`trigReloadFeel`, `trigReloadThud`), times
-both pulses from the click with `portTrigClickPulseAt` (a second pulse
-that starts inside the first takes over from its start) and sends a thud
+both pulses from the click with `portTrigClickPulseAt` (the pulses play
+in time order, so a pulse 2 set before pulse 1 plays first, and a second
+pulse that starts inside the first takes over from its start) and sends a thud
 with the table's motors and that pulse's length as each pulse starts;
 `input_pc.c`
 records when the game's own rumble burst ends (`s_PadRumbleUntil`) and
@@ -102,7 +103,8 @@ play, a click taken once per player, cleared by a reset, dropped when no
 pad takes it, kept through the gun tick that noted it, a pull during the
 tick or a gun ready during it needing a new pull, no thud out of play,
 the two pulses' timing, the shipped table, unequal lengths, a second
-pulse overlapping the first, and each pulse's length; the last four were
+pulse overlapping the first, each pulse's length, and a pulse 2 set
+before pulse 1 playing first; the last five were
 added when the figures became one table for FORK-129, with the earlier
 tests unchanged)
 passed on 2026-12-11 at 64 bits on the Mac, and at 32 and 64 bits in the
