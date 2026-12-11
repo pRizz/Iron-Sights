@@ -2399,6 +2399,9 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "stick_scale=1.0\n");
     fprintf(f, "stick_scale_look=1.0\n"); /* FORK-126: Look Sensitivity */
     fprintf(f, "stick_scale_ads=0.6\n");  /* FORK-126: PORT_STICK_SCALE_ADS_DEFAULT */
+    fprintf(f, "adaptive_triggers=2\n"); /* FORK-127: Standard */
+    fprintf(f, "trigger_break=0\n");     /* FORK-127: Middle */
+    fprintf(f, "trigger_rattle=1\n");    /* FORK-127 */
     fprintf(f, "pads=4\n");
     fprintf(f, "rumble=1\n");
     fprintf(f, "rawinput=1\n");

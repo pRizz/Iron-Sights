@@ -277,3 +277,50 @@ void portInputTriggerTestAndExit(const char *arg)
     fflush(stdout);
     exit(0);
 }
+
+/* ---- settings ---------------------------------------------------------- */
+
+static int32_t trigClampInt(int32_t v, int32_t lo, int32_t hi)
+{
+    return v < lo ? lo : v > hi ? hi : v;
+}
+
+int32_t portTrigSdlOptionGet(const char *key, int32_t *out)
+{
+    if (SDL_strcmp(key, "adaptive_triggers") == 0)
+    {
+        *out = g_PortTrigSettings.level;
+        return 1;
+    }
+    if (SDL_strcmp(key, "trigger_break") == 0)
+    {
+        *out = g_PortTrigSettings.breakShift;
+        return 1;
+    }
+    if (SDL_strcmp(key, "trigger_rattle") == 0)
+    {
+        *out = g_PortTrigSettings.rattle;
+        return 1;
+    }
+    return 0;
+}
+
+int32_t portTrigSdlOptionSet(const char *key, int32_t value)
+{
+    if (SDL_strcmp(key, "adaptive_triggers") == 0)
+    {
+        g_PortTrigSettings.level = trigClampInt(value, 0, 3);
+        return 1;
+    }
+    if (SDL_strcmp(key, "trigger_break") == 0)
+    {
+        g_PortTrigSettings.breakShift = trigClampInt(value, -1, 1);
+        return 1;
+    }
+    if (SDL_strcmp(key, "trigger_rattle") == 0)
+    {
+        g_PortTrigSettings.rattle = value != 0;
+        return 1;
+    }
+    return 0;
+}

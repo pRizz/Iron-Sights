@@ -15,6 +15,11 @@
 /* The three settings (Iron Sights > Combat Feedback). */
 extern PortTrigSettings g_PortTrigSettings;
 
+/* The [input] keys adaptive_triggers, trigger_break and trigger_rattle:
+ * 1 when `key` is one of them. Set clamps to the rows' values. */
+int32_t portTrigSdlOptionGet(const char *key, int32_t *out);
+int32_t portTrigSdlOptionSet(const char *key, int32_t value);
+
 /* input_pc.c: the SDL controller axis (TRIGGERLEFT or TRIGGERRIGHT) and the
  * raw joystick axis that slot `slot`'s map binds to the N64 button `n64Mask`;
  * 0 when that button is not on a trigger. */

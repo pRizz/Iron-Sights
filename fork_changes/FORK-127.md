@@ -6,10 +6,9 @@ The design is [adaptive_triggers_design.md](../scripts/port/adaptive_triggers_de
 The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_plan.md).
 Built so far: the core module and its tests (Tasks 1 and 2), the game
 hooks that tell it each player's gun and fire button (Task 3), and the SDL
-path that sends the effects and moves the fire point (Task 4). Not yet
-tried on a DualSense; the settings rows and the Apple path are still to
-come, so for now the feature is on at Standard / Middle / rattle with no
-way to turn it off but `[input]` keys that do not exist yet.
+path that sends the effects and moves the fire point (Task 4), and the
+settings rows (Task 5). Not yet tried on a DualSense; the Apple path is
+still to come.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -86,6 +85,21 @@ own thread and drops what is queued when it shuts down.
 each class's Weapon effect, a rifle rattle and Off on R2 for 8 seconds
 each, printing R2's position ten times a second, then exits. CMake drops
 the file wherever it drops `input_pc.c` (headless and non-video trees).
+
+**Settings:** three rows on Iron Sights > Combat Feedback in both the
+Options folder (`port_sheet_rows_is_feedback` in `src/game/front.c`) and
+the watch (`sIsFeedback` in `port/src/port_watchpages.c`), after Whose
+Rounds, all in `[input]` and on that page's Reset This Page list
+(`sResetIsFeedback`): Adaptive Triggers (`adaptive_triggers`, 0 Off,
+1 Light, 2 Standard, 3 Heavy; default 2), Trigger Break Point
+(`trigger_break`, -1 Early, 0 Middle, 1 Late; default 0) and Automatic
+Rattle (`trigger_rattle`, default 1). `midas.ini` keeps them as numbers,
+as Explosive Rounds does. They are read and clamped by
+`portTrigSdlOptionGet` / `portTrigSdlOptionSet`, which `input_pc.c`'s
+option functions call, and take effect on the next poll. Help lines in
+`port/src/port_option_help.c`, the default ini in `video.c`, and
+`tools/midas_ini_help.txt` describe them; `lp64_equiv_profile.py`'s
+`all` profile sets them to Heavy, Late and On.
 
 Shared hooks in upstream files, each inside `#ifndef TARGET_N64`:
 `gunTickGameplay` in `src/game/gunfire.c` ends with

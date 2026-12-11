@@ -3941,6 +3941,7 @@ s32 portInputSetOption(const char *key, const char *value)
     if (SDL_strcmp(key, "stick_scale") == 0)        { s_OptStickScale = (float)SDL_atof(value); return 1; }
     if (SDL_strcmp(key, "stick_scale_look") == 0)   { s_OptStickScaleLook = (float)SDL_atof(value); return 1; }
     if (SDL_strcmp(key, "stick_scale_ads") == 0)    { s_OptStickScaleAds = (float)SDL_atof(value); return 1; }
+    if (portTrigSdlOptionSet(key, SDL_atoi(value))) return 1; /* FORK-127 */
     if (SDL_strcmp(key, "twin_stick") == 0)         { return 1; } /* retired, accepted and ignored */
     if (SDL_strcmp(key, "pads") == 0)               { s_OptPads = SDL_atoi(value); return 1; }
     if (SDL_strcmp(key, "rawinput") == 0)           { s_OptRawInput = SDL_atoi(value) != 0; return 1; }
@@ -7733,6 +7734,7 @@ s32 portInputOptionGet(const char *key, s32 *out)
     if (SDL_strcmp(key, "stick_scale") == 0)       { *out = (s32)(s_OptStickScale * 10.0f + 0.5f); return 1; }
     if (SDL_strcmp(key, "stick_scale_look") == 0)  { *out = (s32)(s_OptStickScaleLook * 10.0f + 0.5f); return 1; }
     if (SDL_strcmp(key, "stick_scale_ads") == 0)   { *out = (s32)(s_OptStickScaleAds * 10.0f + 0.5f); return 1; }
+    { int32_t trig; if (portTrigSdlOptionGet(key, &trig)) { *out = trig; return 1; } } /* FORK-127 */
     if (SDL_strcmp(key, "pads") == 0)              { *out = s_OptPads; return 1; }
     if (SDL_strcmp(key, "rumble") == 0)            { *out = s_OptRumble; return 1; }
     if (SDL_strcmp(key, "show_input") == 0)        { *out = s_OptShowInput; return 1; }
@@ -7773,6 +7775,7 @@ s32 portInputOptionSet(const char *key, s32 v)
     if (SDL_strcmp(key, "stick_scale") == 0)       { s_OptStickScale = (float) v / 10.0f; return 1; }
     if (SDL_strcmp(key, "stick_scale_look") == 0)  { s_OptStickScaleLook = (float) v / 10.0f; return 1; }
     if (SDL_strcmp(key, "stick_scale_ads") == 0)   { s_OptStickScaleAds = (float) v / 10.0f; return 1; }
+    if (portTrigSdlOptionSet(key, v)) return 1; /* FORK-127 */
     if (SDL_strcmp(key, "pads") == 0)              { s_OptPads = (v < 1) ? 1 : (v > 4) ? 4 : v; return 1; }
     if (SDL_strcmp(key, "rumble") == 0)            { s_OptRumble = v != 0; return 1; }
     if (SDL_strcmp(key, "show_input") == 0)        { s_OptShowInput = v != 0; return 1; }
