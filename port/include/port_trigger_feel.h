@@ -175,6 +175,7 @@ typedef struct
     int32_t thudOn, tickOn;
 } PortReloadFeelFigures;
 
+extern const PortReloadFeelFigures g_PortReloadFeelShipped;
 const PortReloadFeelFigures *portReloadFeelFigures(void);
 
 #define PORT_TRIG_CLICK_OVER (-1)
