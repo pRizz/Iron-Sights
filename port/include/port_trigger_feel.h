@@ -124,4 +124,25 @@ void portTrigPadForget(PortTrigPad *pad);
 PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
                                  const PortTrigSettings *s);
 
+/* Per-player notes from the game, read by the input code (players 0-3). */
+#define PORT_TRIG_PLAYERS 4
+
+/* Forget every player's notes. */
+void portTrigNotesReset(void);
+
+/* The gun that fires next for `player`, written once a gun tick. */
+void portTrigNoteGun(int32_t player, const PortTrigGun *gun);
+
+/* Which pad slot and N64 button fire for `player` in its control style
+ * (CONTROLLER_CONFIG_*): the player's own pad's Z, or A in 1.3 and 1.4
+ * (no trigger, so no effect); in 2.3 and 2.4 the second pad's Z, or, when
+ * the player's own right stick stands in for the second pad (`twinFed`),
+ * that pad's R. `secondSlot` is the second pad's slot, or -1. */
+void portTrigNoteFireStyle(int32_t player, int32_t controlType,
+                           int32_t twinFed, int32_t secondSlot);
+
+/* The player firing from pad `padSlot` with a trigger-capable button, with
+ * that button's N64 mask and the player's gun; -1 when none does. */
+int32_t portTrigSlotFire(int32_t padSlot, uint16_t *n64Mask, PortTrigGun *gun);
+
 #endif

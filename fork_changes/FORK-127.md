@@ -4,8 +4,9 @@
 on branch `claude/dualsense-trigger-feedback-1c9294`, not yet on `main`.
 The design is [adaptive_triggers_design.md](../scripts/port/adaptive_triggers_design.md).
 The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_plan.md).
-Built so far: the core module and its tests (Tasks 1 and 2). Nothing calls
-it yet, so the game behaves as before.
+Built so far: the core module and its tests (Tasks 1 and 2) and the game
+hooks that tell it each player's gun and fire button (Task 3). Nothing sends
+an effect yet, so the game plays as before.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -41,8 +42,29 @@ when the trigger is let back below the pull's start. A finger already past
 the break never fires a gun whose break it did not feel: after play
 resumes, after a reload or draw it was pulled through, or after a switch to
 a gun with another pull. A hold that broke a felt break stays down through
-the gun's slack between shots, so automatic fire continues. The rest of the planned
-sources are listed in the design.
+the gun's slack between shots, so automatic fire continues. It also keeps each player's notes:
+`portTrigNoteFireStyle` maps the control style to the pad slot and N64
+button that fire (Z on the player's own pad; none in 1.3 and 1.4, which
+fire with A; in 2.3 and 2.4 the second pad's Z, or the own pad's R when its
+right stick stands in for the second pad), and `portTrigSlotFire` answers,
+for a pad, which player fires from it and with which gun.
+[port_trigger_gun.c](../port/src/port_trigger_gun.c) reads the current
+player's hands once a gun tick: the hand that fires next, whether a pull
+would fire now (idle, a round in the magazine, controls not locked; with
+two guns, either), automatic fire from the second shot of a hold, or a
+dual-wield hold past the swap time, and the shots a second
+(`60 / (rate * portTickCadence)`; 8 for a held pair of guns that are not
+automatic, to be tuned).
+
+Shared hooks in upstream files, each inside `#ifndef TARGET_N64`:
+`gunTickGameplay` in `src/game/gunfire.c` ends with
+`portTrigGunTick(z_trigger_timer > DUAL_WIELD_TRIGGER_SWAP_TICKS)`;
+`src/game/bondview2.c` records the second pad's slot in
+`sPortTrigSecond` beside the twin-stick flags and calls
+`portTrigNoteFireStyle` just before `gunTickGameplay`. Both files are
+strict hand-gallery inputs, so the gallery is regenerated before this
+reaches `main`. The rest of the planned sources are listed in the
+design.
 
 **Validation:** `bash scripts/port/test_trigger_feel.sh` (ROM-free; run
 by the Windows release workflow) checks the classes, strengths, break

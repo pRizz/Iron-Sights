@@ -59,6 +59,7 @@
 #include "port_weapon_export.h"
 #include "port_wardrobe.h"
 #include "port_shiny.h"
+#include "port_trigger_gun.h"
 /* Reload Speed (FORK-071): Instant ends each reload state on the tick it
  * starts; a slow speed draws the pose between whole fields. */
 #define RELOAD_INSTANT() portReloadInstant()
@@ -5828,6 +5829,10 @@ void gunTickGameplay(s32 triggerOn)
             }
         }
     }
+#ifndef TARGET_N64
+    /* DualSense adaptive triggers (FORK-127): the gun that fires next */
+    portTrigGunTick(g_CurrentPlayer->z_trigger_timer > DUAL_WIELD_TRIGGER_SWAP_TICKS);
+#endif
 }
 
 

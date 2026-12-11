@@ -256,3 +256,79 @@ PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
     pad->haveSent = 1;
     return out;
 }
+
+typedef struct
+{
+    PortTrigGun gun;
+    int32_t slot; /* -1 when fire is not on a trigger-capable button */
+    uint16_t mask;
+} TrigPlayerNote;
+
+static TrigPlayerNote sNotes[PORT_TRIG_PLAYERS];
+
+static int32_t trigPlayerValid(int32_t player)
+{
+    return player >= 0 && player < PORT_TRIG_PLAYERS;
+}
+
+void portTrigNotesReset(void)
+{
+    for (int32_t p = 0; p < PORT_TRIG_PLAYERS; p++)
+    {
+        const TrigPlayerNote cleared = {{ITEM_UNARMED, 0, 0, 0}, -1, 0};
+        sNotes[p] = cleared;
+    }
+}
+
+void portTrigNoteGun(int32_t player, const PortTrigGun *gun)
+{
+    if (trigPlayerValid(player)) sNotes[player].gun = *gun;
+}
+
+void portTrigNoteFireStyle(int32_t player, int32_t controlType,
+                           int32_t twinFed, int32_t secondSlot)
+{
+    if (!trigPlayerValid(player)) return;
+    TrigPlayerNote *note = &sNotes[player];
+    note->slot = player;
+    note->mask = Z_TRIG;
+
+    switch (controlType)
+    {
+        case CONTROLLER_CONFIG_KISSY:
+        case CONTROLLER_CONFIG_GOODNIGHT:
+            note->slot = -1;
+            note->mask = 0;
+            break;
+        case CONTROLLER_CONFIG_DOMINO:
+        case CONTROLLER_CONFIG_GOODHEAD:
+            if (twinFed)
+            {
+                note->mask = R_TRIG;
+            }
+            else if (secondSlot >= 0 && secondSlot < PORT_TRIG_PLAYERS)
+            {
+                note->slot = secondSlot;
+            }
+            else
+            {
+                note->slot = -1;
+                note->mask = 0;
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+int32_t portTrigSlotFire(int32_t padSlot, uint16_t *n64Mask, PortTrigGun *gun)
+{
+    for (int32_t p = 0; p < PORT_TRIG_PLAYERS; p++)
+    {
+        if (sNotes[p].slot != padSlot || sNotes[p].mask == 0) continue;
+        *n64Mask = sNotes[p].mask;
+        *gun = sNotes[p].gun;
+        return p;
+    }
+    return -1;
+}
