@@ -374,7 +374,13 @@ one session, three repeats; `GE_PROFILE` is Windows-only, so no profile):
 Render ms before and after 1.92 and 1.91 (Cradle), 1.23 and 1.22 (Dam
 walk), 1.89 and 1.87 (Temple 4p) at the default preset, and 0.71 and
 0.71, 0.43 and 0.43, 0.63 and 0.63 at the matched one; average fps
-moved between -0% and +4%, inside the runs' own 2-12% range. A review of
+moved between -0% and +4%, inside the runs' own 2-12% range. The load
+audit (`late_load_audit.py`, every stage, hidden, before and after on
+the final build) found the same late events on every stage (1,542 on Dam
+both times), no shader compiled during play in either, and frames over
+budget 1 before (Statue) and 2 after (Dam, Silo), each about 4 ms of
+loading and within the runs' noise: the change adds no late load. The
+view is made at the stage's start, before the title. A review of
 the whole branch found the keyboard gap and the late-step race above;
 both were fixed before the Apple TV run.
 
