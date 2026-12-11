@@ -75,7 +75,14 @@ typedef struct
     int32_t canFire;
     int32_t autoFiring;
     int32_t shotsPerSecond;
+    int32_t loadout; /* changes when the guns in the player's hands change */
 } PortTrigGun;
+
+/* A dual-wield hold (`held`: the trigger held past the game's swap time):
+ * the two guns fire in turn, so the trigger rattles while either can fire or
+ * is firing (`anyFiring`). Guns with no automatic rate rattle at a fixed
+ * rate. */
+void portTrigApplyDualHold(PortTrigGun *gun, int32_t held, int32_t anyFiring);
 
 /* What Apple's trigger status says about the Weapon effect's break. */
 typedef enum
@@ -113,6 +120,7 @@ typedef struct
     int32_t armed;   /* released below the start zone since the last shot */
     int32_t down;
     int32_t downInSlack; /* pulled past the break with no break to feel */
+    int32_t loadout;     /* PortTrigGun.loadout at the last update */
 } PortTrigPad;
 
 /* Forget what the pad was sent, so the next update sends again (a pad that

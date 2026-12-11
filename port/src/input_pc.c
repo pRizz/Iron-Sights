@@ -2275,6 +2275,9 @@ static int inputEventWatch(void *userdata, SDL_Event *event)
 #endif
 #ifdef GE_TVOS
     case SDL_APP_WILLENTERBACKGROUND:
+        portTrigSdlAllOff(); /* FORK-127: no poll runs while away */
+        portTvosAppEvent(event->type);
+        break;
     case SDL_APP_DIDENTERBACKGROUND:
     case SDL_APP_WILLENTERFOREGROUND:
     case SDL_APP_DIDENTERFOREGROUND:

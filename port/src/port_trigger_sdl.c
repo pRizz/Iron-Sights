@@ -133,7 +133,9 @@ static PortTrigAppleStatus trigAppleStatus(int32_t slot,
     return PORT_TRIG_APPLE_UNKNOWN;
 }
 
-static void trigAtExit(void)
+/* Off to every pad holding an effect; 1 when one was sent. Each pad's state
+ * is forgotten, so its effect is sent again on the next poll. */
+static int32_t trigAllOff(void)
 {
     const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
     int32_t sent = 0;
@@ -145,8 +147,20 @@ static void trigAtExit(void)
             continue;
         sent |= trigSendSlot(slot, t->sentCtrl, t->sentAxis, &off);
         t->sentAxis = SDL_CONTROLLER_AXIS_INVALID;
+        portTrigPadForget(&t->pad);
+        t->fireDown = 0;
     }
-    if (sent) SDL_Delay(TRIG_QUIT_FLUSH_MS);
+    return sent;
+}
+
+static void trigAtExit(void)
+{
+    if (trigAllOff()) SDL_Delay(TRIG_QUIT_FLUSH_MS);
+}
+
+void portTrigSdlAllOff(void)
+{
+    trigAllOff();
 }
 
 /* Send `fx` to the trigger `axis`, remembering which trigger holds one. */
@@ -184,7 +198,7 @@ void portTrigSdlFrame(int32_t slot, SDL_GameController *ctrl,
     TrigSlot *t = &sSlots[slot];
     const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
     uint16_t mask = 0;
-    PortTrigGun gun = {0, 0, 0, 0};
+    PortTrigGun gun = {0, 0, 0, 0, 0};
     PortTrigInput in;
 
     const int32_t player = portTrigSlotFire(slot, &mask, &gun);

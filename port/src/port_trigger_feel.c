@@ -182,8 +182,19 @@ uint16_t portTrigZoneAxis(int32_t zone)
 
 void portTrigPadForget(PortTrigPad *pad)
 {
-    const PortTrigPad cleared = {{PORT_TRIG_FX_OFF, 0, 0, 0, 0}, 0, 0, 0, 0, 0};
+    const PortTrigPad cleared = {{PORT_TRIG_FX_OFF, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0};
     *pad = cleared;
+}
+
+/* A held dual-wield fire with guns that are not automatic: the game fires
+ * each as its recoil ends, about this often (tuned on the pad, FORK-127). */
+#define TRIG_DUAL_HOLD_HZ 8
+
+void portTrigApplyDualHold(PortTrigGun *gun, int32_t held, int32_t anyFiring)
+{
+    if (!held || !(gun->canFire || anyFiring)) return;
+    gun->autoFiring = 1;
+    if (gun->shotsPerSecond <= 0) gun->shotsPerSecond = TRIG_DUAL_HOLD_HZ;
 }
 
 static PortTrigFx trigWantedFx(const PortTrigInput *in, PortTrigClass c,
@@ -198,15 +209,29 @@ static PortTrigFx trigWantedFx(const PortTrigInput *in, PortTrigClass c,
 }
 
 /* A finger already past the break must not fire a gun whose break it never
- * felt: one pulled while the trigger was slack (a reload, a draw), or one
- * whose pull just changed (a switch). A hold that broke a felt break and
- * waits through the gun's slack between shots stays down. */
-static int32_t trigPullChanged(const PortTrigPad *pad, const PortTrigFx *fx)
+ * felt: one pulled while the trigger was slack (a reload, a draw), one whose
+ * pull just changed, or another gun in hand (a switch, even through slack).
+ * A hold that broke a felt break and waits through the same gun's slack
+ * between shots, or its reload, stays down. */
+static int32_t trigPullChanged(const PortTrigPad *pad, const PortTrigInput *in,
+                               const PortTrigFx *fx)
 {
+    if (pad->haveSent && in->gun.loadout != pad->loadout) return 1;
     if (fx->mode != PORT_TRIG_FX_WEAPON || !pad->haveSent) return 0;
     if (pad->lastSent.mode == PORT_TRIG_FX_OFF) return pad->downInSlack;
     if (pad->lastSent.mode == PORT_TRIG_FX_VIBRATION) return 0;
     return !portTrigFxEqual(&pad->lastSent, fx);
+}
+
+/* Apple's status, where the pad reports it, says exactly when the break
+ * gave; the position table is the fallback. A full pull always fires, so a
+ * status that never arrives cannot lock the gun. */
+static int32_t trigPastBreak(const PortTrigInput *in, const PortTrigFx *pull)
+{
+    if (in->apple == PORT_TRIG_APPLE_FIRED) return 1;
+    if (in->axis >= portTrigZoneAxis(TRIG_ZONES - 1)) return 1;
+    if (in->apple == PORT_TRIG_APPLE_NONE) return 0;
+    return in->axis >= portTrigZoneAxis(pull->end);
 }
 
 static int32_t trigLatchUpdate(PortTrigPad *pad, const PortTrigInput *in,
@@ -218,8 +243,7 @@ static int32_t trigLatchUpdate(PortTrigPad *pad, const PortTrigInput *in,
         pad->armed = 1;
         pad->downInSlack = 0;
     }
-    else if (pad->armed && (in->axis >= portTrigZoneAxis(pull->end) ||
-                            in->apple == PORT_TRIG_APPLE_FIRED))
+    else if (pad->armed && trigPastBreak(in, pull))
     {
         pad->down = 1;
         pad->armed = 0;
@@ -238,11 +262,15 @@ PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
     PortTrigOutput out;
 
     out.fx = trigWantedFx(in, c, s);
-    out.send = !pad->haveSent || !portTrigFxEqual(&pad->lastSent, &out.fx);
+    /* A first Off clears what an earlier run may have left on the pad, but
+     * with the feature off nothing is written: over Bluetooth SDL's first
+     * effect switches the pad into its enhanced reports. */
+    out.send = pad->haveSent ? !portTrigFxEqual(&pad->lastSent, &out.fx)
+                             : (s->level > 0 || out.fx.mode != PORT_TRIG_FX_OFF);
 
     const int32_t latched = in->dualsense && in->inPlay && in->hasFireAxis &&
                             pull.mode == PORT_TRIG_FX_WEAPON;
-    if (latched && (!pad->latched || trigPullChanged(pad, &out.fx)))
+    if (latched && (!pad->latched || trigPullChanged(pad, in, &out.fx)))
     {
         pad->down = 0;
         pad->armed = 0;
@@ -254,6 +282,7 @@ PortTrigOutput portTrigPadUpdate(PortTrigPad *pad, const PortTrigInput *in,
 
     pad->lastSent = out.fx;
     pad->haveSent = 1;
+    pad->loadout = in->gun.loadout;
     return out;
 }
 
@@ -275,7 +304,7 @@ void portTrigNotesReset(void)
 {
     for (int32_t p = 0; p < PORT_TRIG_PLAYERS; p++)
     {
-        const TrigPlayerNote cleared = {{ITEM_UNARMED, 0, 0, 0}, -1, 0};
+        const TrigPlayerNote cleared = {{ITEM_UNARMED, 0, 0, 0, 0}, -1, 0};
         sNotes[p] = cleared;
     }
 }

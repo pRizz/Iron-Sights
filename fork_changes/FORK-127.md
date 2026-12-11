@@ -7,8 +7,9 @@ The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_
 Built so far: the core module and its tests (Tasks 1 and 2), the game
 hooks that tell it each player's gun and fire button (Task 3), and the SDL
 path that sends the effects and moves the fire point (Task 4), and the
-settings rows (Task 5), and Apple's path on Apple TV (Task 6). Not yet
-tried on a DualSense, on any platform.
+settings rows (Task 5), and Apple's path on Apple TV (Task 6), with the
+fixes from the whole-branch review. Not yet tried on a DualSense, on any
+platform; tuning on the owner's pad (Task 7) is still to come.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -26,9 +27,10 @@ trigger bound to fire gets Sony's "adaptive trigger" effects:
   between a slow gun's shots, locked controls);
 - the effect cleared whenever play stops and on quit.
 
-Effects go through `SDL_GameControllerSendEffect` everywhere, plus Apple's
-`GCDualSenseAdaptiveTrigger` on macOS and Apple TV, whose status reports the
-break exactly (owner decision, 2026-12-11). Three rows on Iron Sights >
+Effects go through `SDL_GameControllerSendEffect`, and on Apple TV through
+Apple's `GCDualSenseAdaptiveTrigger`, whose status reports the break
+exactly (owner decision, 2026-12-11, for macOS and Apple TV; macOS waits on
+the test described below). Three rows on Iron Sights >
 Combat Feedback, defaulting to on: Adaptive Triggers, Trigger Break Point,
 Automatic Rattle. The browser build, Steam Input and Linux without hidraw
 access keep today's behaviour.
@@ -42,9 +44,19 @@ DualSense effect block (`portTrigEncodeDs5`), and each pad's state
 point. The fire point is a latch: it fires at the break and re-arms only
 when the trigger is let back below the pull's start. A finger already past
 the break never fires a gun whose break it did not feel: after play
-resumes, after a reload or draw it was pulled through, or after a switch to
-a gun with another pull. A hold that broke a felt break stays down through
-the gun's slack between shots, so automatic fire continues. It also keeps each player's notes:
+resumes, after a draw it was pulled through while slack, after a change
+of pull, or after any change of the guns in hand (`PortTrigGun.loadout`,
+right and left items), even one made while the trigger was slack. A hold
+that broke a felt break stays down through the same gun's slack between
+shots, and through its reload, so automatic fire continues as the game's
+own held trigger would. Where Apple's status is known it decides the
+break: `WeaponFired` fires, `WeaponReady` and `WeaponFiring` hold the shot
+even at the table's position, and a full pull fires whatever the status
+says, so a status that never arrives cannot lock the gun. The first Off a
+pad gets clears what an earlier run left on it, but with Adaptive Triggers
+Off nothing at all is written to the pad: SDL's first effect switches a
+Bluetooth DualSense into its enhanced reports, which with the feature on
+happens to every Bluetooth DualSense. It also keeps each player's notes:
 `portTrigNoteFireStyle` maps the control style to the pad slot and N64
 button that fire (Z on the player's own pad; none in 1.3 and 1.4, which
 fire with A; in 2.3 and 2.4 the second pad's Z, or the own pad's R when its
@@ -54,7 +66,9 @@ for a pad, which player fires from it and with which gun.
 player's hands once a gun tick: the hand that fires next, whether a pull
 would fire now (idle, a round in the magazine, controls not locked; with
 two guns, either), automatic fire from the second shot of a hold, or a
-dual-wield hold past the swap time, and the shots a second
+dual-wield hold past the swap time while either gun can fire or is firing
+(`portTrigApplyDualHold`; with both empty or reloading the trigger goes
+slack), and the shots a second
 (`60 / (rate * portTickCadence)`; 8 for a held pair of guns that are not
 automatic, to be tuned).
 
@@ -78,7 +92,12 @@ for the fire trigger, so the break replaces `trigger_threshold` there and
 nowhere else. A pad that opens is sent its effect afresh; one that closes
 is sent Off first; at exit an `atexit` handler sends Off to every trigger
 holding an effect and waits 50 ms, because SDL writes effects from its
-own thread and drops what is queued when it shuts down.
+own thread and drops what is queued when it shuts down. A crash, or an
+exit that skips `atexit`, leaves the last effect on the pad until the game
+next opens it or the pad is switched off. On Apple TV,
+`SDL_APP_WILLENTERBACKGROUND` (Home) sends Off to every pad through
+`portTrigSdlAllOff` in `input_pc.c`'s event loop, since no poll runs while
+the app is away; the effects return with the next poll.
 `GE_TRIGGER_LOG=1` logs each effect sent
 (`ge: trigger: slot N fx M start S end E str T hz H`).
 `GE_TRIGGERTEST=<SDL index>` (in `main.c` beside `GE_RUMBLETEST`) holds
@@ -135,6 +154,16 @@ design.
 
 **Validation:** `bash scripts/port/test_trigger_feel.sh` (ROM-free; run
 by the Windows release workflow) checks the classes, strengths, break
-shifts, rattle and the encoded bytes; on the Mac it runs the 64-bit half
-only. Still to come: the design lists the unit tests and the owner's
-hardware checks (DualSense on Windows, macOS and Apple TV).
+shifts, rattle and the encoded bytes (`test_trigger_feel.c`), each pad's
+effect, sends and fire-point latch (`test_trigger_feel_pad.c`), the
+per-player notes and control styles (`test_trigger_feel_notes.c`), and
+the review's cases (`test_trigger_feel_review.c`: a switch held through
+slack, a dual hold with nothing to fire, nothing written with the feature
+off, Apple's status holding the shot, a full pull firing without it). It
+passed on 2026-12-11 at 64 bits on the Mac and at 32 and 64 bits in the
+x86_64 container. The 64-bit gate (`lp64_diagnostics.py gate`, `narrowing
+--check`, `unprototyped --check`, `lp64_pointer_types.py check`) passed in
+the aarch64 GCC 13 container, and the Mac video, headless and Apple TV
+device trees build with no new warnings. Still to come: the owner's
+hardware checks (DualSense on Windows, macOS and Apple TV) and the hand
+gallery's regeneration on the Windows PC.

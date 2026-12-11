@@ -11,6 +11,7 @@ static PortTrigInput readyInput(int32_t item, int32_t axis)
     in.hasFireAxis = 1;
     in.gun.item = item;
     in.gun.canFire = 1;
+    in.gun.loadout = item;
     in.axis = axis;
     in.threshold = kThreshold;
     in.apple = PORT_TRIG_APPLE_UNKNOWN;

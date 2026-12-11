@@ -2,7 +2,7 @@
  * player, and the gun the player fires (FORK-127). */
 static PortTrigGun pistolGun(void)
 {
-    const PortTrigGun gun = {ITEM_WPPK, 1, 0, 0};
+    const PortTrigGun gun = {ITEM_WPPK, 1, 0, 0, ITEM_WPPK};
     return gun;
 }
 

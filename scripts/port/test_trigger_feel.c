@@ -222,6 +222,7 @@ static void test_zone_axis_monotonic(void)
 
 #include "test_trigger_feel_pad.c"
 #include "test_trigger_feel_notes.c"
+#include "test_trigger_feel_review.c"
 
 int main(void)
 {
@@ -257,6 +258,12 @@ int main(void)
     test_second_pad_style_maps_to_its_slot();
     test_twin_stick_fires_with_left_trigger_on_own_pad();
     test_two_one_fires_with_own_z();
+    test_switch_held_through_slack_needs_release();
+    test_dual_hold_without_a_gun_to_fire_is_slack();
+    test_dual_hold_rattles_while_a_gun_fires();
+    test_feature_off_writes_nothing_to_the_pad();
+    test_apple_ready_status_holds_the_shot();
+    test_full_pull_fires_when_apple_never_reports();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);

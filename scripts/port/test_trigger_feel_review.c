@@ -1,0 +1,95 @@
+/* Included by test_trigger_feel.c: cases the whole-branch review found
+ * (FORK-127). */
+
+static void test_switch_held_through_slack_needs_release(void)
+{
+    // Arrange: an automatic's break felt and broken, then a switch to a
+    // shotgun, which passes through slack while the finger stays down.
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_AK47, 0);
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.axis = 32767;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+    in.gun.canFire = 0;
+    in.gun.item = ITEM_SHOTGUN;
+    in.gun.loadout = ITEM_SHOTGUN;
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act
+    in.gun.canFire = 1;
+    const PortTrigOutput out = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert
+    EXPECT(out.fireDown == 0);
+}
+
+static void test_dual_hold_without_a_gun_to_fire_is_slack(void)
+{
+    // Arrange: both guns empty or reloading, trigger held.
+    PortTrigGun gun = {ITEM_WPPK, 0, 0, 0, ITEM_WPPK};
+
+    // Act
+    portTrigApplyDualHold(&gun, 1, 0);
+
+    // Assert
+    EXPECT(gun.autoFiring == 0);
+}
+
+static void test_dual_hold_rattles_while_a_gun_fires(void)
+{
+    // Arrange: one gun mid-shot, neither idle.
+    PortTrigGun gun = {ITEM_WPPK, 0, 0, 0, ITEM_WPPK};
+
+    // Act
+    portTrigApplyDualHold(&gun, 1, 1);
+
+    // Assert
+    EXPECT(gun.autoFiring == 1 && gun.shotsPerSecond > 0);
+}
+
+static void test_feature_off_writes_nothing_to_the_pad(void)
+{
+    // Arrange
+    const PortTrigSettings off = {0, 0, 1};
+    PortTrigPad pad = freshPad();
+    const PortTrigInput in = readyInput(ITEM_WPPK, 0);
+
+    // Act
+    const PortTrigOutput out = portTrigPadUpdate(&pad, &in, &off);
+
+    // Assert
+    EXPECT(out.fx.mode == PORT_TRIG_FX_OFF && out.send == 0);
+}
+
+static void test_apple_ready_status_holds_the_shot(void)
+{
+    // Arrange: Apple says the trigger is still in the resistance, though
+    // the axis has reached the table's break position.
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_WPPK, 0);
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act
+    in.axis = pistolBreakAxis();
+    in.apple = PORT_TRIG_APPLE_NONE;
+    const PortTrigOutput out = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert
+    EXPECT(out.fireDown == 0);
+}
+
+static void test_full_pull_fires_when_apple_never_reports(void)
+{
+    // Arrange: a status that never reaches Fired must not lock the gun.
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_WPPK, 0);
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act
+    in.axis = 32767;
+    in.apple = PORT_TRIG_APPLE_NONE;
+    const PortTrigOutput out = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert
+    EXPECT(out.fireDown == 1);
+}

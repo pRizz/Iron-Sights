@@ -43,6 +43,10 @@ int32_t portTrigSdlCtrlAxisDown(int32_t slot, SDL_GameControllerAxis axis,
 /* A pad opened in `slot`: send its effect again on the next poll. */
 void portTrigSdlForget(int32_t slot);
 
+/* Clear every pad's effect now: the app is leaving the screen and its polls
+ * stop (Apple TV's Home). Each is sent again on the next poll. */
+void portTrigSdlAllOff(void);
+
 /* Clear the effect on the pad in `slot` before it closes. */
 void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl);
 

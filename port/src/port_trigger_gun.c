@@ -13,14 +13,15 @@
 /* gunfire.c: a melee weapon, or a gun with a round in its magazine. */
 extern s32 gunCanUseWeapon(enum GUNHAND hand);
 
-/* A held dual-wield fire with guns that are not automatic: the game fires
- * each as its recoil ends, about this often (tuned on the pad, FORK-127). */
-#define TRIG_DUAL_HOLD_HZ 8
-
 static s32 trigHandCanFire(s32 hand)
 {
     return g_CurrentPlayer->hands[hand].weapon_action_state == GUN_ANIM_STATE_IDLE
         && gunCanUseWeapon((enum GUNHAND) hand);
+}
+
+static s32 trigHandFiring(s32 hand)
+{
+    return g_CurrentPlayer->hands[hand].weapon_action_state == GUN_ANIM_STATE_FIRE;
 }
 
 /* Shots a second at a held automatic gun's rate: the game fires every
@@ -60,11 +61,9 @@ void portTrigGunTick(int32_t dualHold)
     gun.autoFiring = held->weapon_action_state == GUN_ANIM_STATE_FIRE
         && held->weapon_hold_time != 0 && rate > 0 && held->field_88C >= rate;
     gun.shotsPerSecond = trigShotsPerSecond(gun.item);
-    if (dual && dualHold && g_CurrentPlayer->trigger_down)
-    {
-        gun.autoFiring = 1;
-        if (gun.shotsPerSecond <= 0) gun.shotsPerSecond = TRIG_DUAL_HOLD_HZ;
-    }
+    gun.loadout = right | (left << 8);
+    portTrigApplyDualHold(&gun, dual && dualHold && g_CurrentPlayer->trigger_down,
+                          trigHandFiring(GUNRIGHT) || trigHandFiring(GUNLEFT));
 
     portTrigNoteGun(get_cur_playernum(), &gun);
 }
