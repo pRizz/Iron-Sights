@@ -37,20 +37,16 @@ int portRemoteShape(unsigned vendor, int has_right_stick, int has_start);
  * 1 when the ring pushes it. In play the ring is the C buttons instead. */
 int portRemoteRingPointer(int up, int down, int left, int right, int *dx, int *dy);
 
-/* What player 1's slot holds, for portRemoteP1Taker. */
-#define PORT_REMOTE_P1_EMPTY 0
-#define PORT_REMOTE_P1_REMOTE 1
-#define PORT_REMOTE_P1_CONTROLLER 2
-
-/* On an Apple TV the remote is always connected first, so it holds player 1
+/* On an Apple TV the remote is always connected first, so it held player 1
  * and a controller woken later was player 2, which no menu answers (TV-004
- * Task 7, owner decision 2026-12-10). After a hotplug, the player slot whose
- * device should take player 1, or -1 to leave the slots: a controller
- * arriving (ADDED 1) in slot ARRIVED_SLOT, not the remote (ARRIVED_IS_REMOTE
- * 0), takes it from the remote (P1 PORT_REMOTE_P1_REMOTE); when a device
- * leaves (ADDED 0) player 1 empty, the remote in REMOTE_SLOT (-1 none) takes
- * it back. */
-int portRemoteP1Taker(int added, int p1, int arrived_slot, int arrived_is_remote, int remote_slot);
+ * Task 7, owner decision 2026-12-10). Controllers come before the remote:
+ * a controller arriving in ARRIVED_SLOT (not the remote, ARRIVED_IS_REMOTE
+ * 0) swaps with the remote when the remote holds a lower slot, REMOTE_SLOT
+ * (-1 none); the result is the slot the controller takes, or -1. */
+int portRemoteYieldTo(int arrived_slot, int arrived_is_remote, int remote_slot);
+/* When player 1 is left empty: the lowest other slot holding a controller
+ * (CONTROLLER_SLOT, -1 none) takes it, else the remote's; -1 for neither. */
+int portRemoteP1Refill(int controller_slot, int remote_slot);
 
 /* What the remote calls SDL button BUTTON ("Select", "Menu", "Play/Pause",
  * "Clickpad Up" and the ring's other three), or

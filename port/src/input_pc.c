@@ -2141,18 +2141,46 @@ static int inputFixedKeyDown(const SDL_KeyboardEvent *key)
 }
 
 #ifdef GE_TVOS
+/* The SDL device index of instance ID, or -1. */
+static int inputJoyIndexOf(SDL_JoystickID id)
+{
+    int jidx;
+
+    for (jidx = 0; jidx < SDL_NumJoysticks(); jidx++)
+    {
+        if (SDL_JoystickGetDeviceInstanceID(jidx) == id)
+        {
+            return jidx;
+        }
+    }
+    return -1;
+}
+
+/* Player 1 is a controller from here on: the intro's claim is settled, so
+ * a remote press while the intro plays cannot take player 1 back. */
+static void inputTvosControllerIsP1(void)
+{
+    s_P1Instance = s_PadInstance[0];
+    s_P1Device = 1;
+    s_P1Claimed = 1;
+    s_P1Pending = -1;
+}
+
 /**
- * TV-004 Task 7 (owner decision 2026-12-10): the Siri Remote, always
- * connected first, yields player 1 to a controller that arrives and takes it
- * back when player 1 is left empty (port_remote.h portRemoteP1Taker), through
- * the intro claim's pass 0. ARRIVED_SLOT: the slot a device just took, or -1
- * when one left. An explicit pad1= pin keeps player 1.
+ * TV-004 Task 7 (owner decision 2026-12-10), the final review's fixes: the
+ * Siri Remote, always connected first, comes after the controllers. A
+ * controller that arrives swaps slots with the remote when the remote holds
+ * a lower one (port_remote.h portRemoteYieldTo), so the first controller is
+ * player 1 and a second is player 2; when player 1 is left empty, another
+ * controller takes it, else the remote (portRemoteP1Refill). Slots pinned
+ * in midas.ini (padN=) keep their pads. ARRIVED_SLOT: the slot a device just
+ * took, or -1 when one left.
  */
 static void inputTvosPlayer1(int added, int arrived_slot)
 {
+    const int njoys = SDL_NumJoysticks();
     int remote_slot = -1;
-    int p1;
-    int taker;
+    int controller_slot = -1;
     int k;
 
     for (k = INPUT_MAX_PADS - 1; k >= 0; k--)
@@ -2161,22 +2189,60 @@ static void inputTvosPlayer1(int added, int arrived_slot)
         {
             remote_slot = k;
         }
+        else if (k > 0 && inputSlotBusy(k))
+        {
+            controller_slot = k;
+        }
     }
-    p1 = !inputSlotBusy(0) ? PORT_REMOTE_P1_EMPTY
-       : remote_slot == 0 ? PORT_REMOTE_P1_REMOTE : PORT_REMOTE_P1_CONTROLLER;
-    taker = portRemoteP1Taker(added, p1, arrived_slot, arrived_slot >= 0 && arrived_slot == remote_slot,
-                              remote_slot);
-    if (taker <= 0 || !inputSlotOpenToAuto(0, NULL, SDL_NumJoysticks()))
+    if (added)
+    {
+        const int to = portRemoteYieldTo(arrived_slot, arrived_slot >= 0 && arrived_slot == remote_slot, remote_slot);
+        int remote_jidx;
+        int arrived_jidx;
+
+        if (to < 0 || !inputSlotOpenToAuto(to, NULL, njoys) || !inputSlotOpenToAuto(arrived_slot, NULL, njoys))
+        {
+            return;
+        }
+        remote_jidx = inputJoyIndexOf(s_PadInstance[to]);
+        arrived_jidx = inputJoyIndexOf(s_PadInstance[arrived_slot]);
+        if (remote_jidx < 0 || arrived_jidx < 0)
+        {
+            return;
+        }
+        portConLogf("ge: input: '%s' takes player %d (the Apple TV's remote yields it to a controller)\n",
+                s_Pads[arrived_slot] != NULL ? SDL_GameControllerName(s_Pads[arrived_slot]) : "?", to + 1);
+        inputCloseController(to);
+        inputCloseController(arrived_slot);
+        inputOpenDevice(to, arrived_jidx);
+        inputOpenDevice(arrived_slot, remote_jidx);
+        if (to == 0)
+        {
+            inputTvosControllerIsP1();
+        }
+        inputLogSlots("ADDED");
+        return;
+    }
+    if (inputSlotBusy(0))
     {
         return;
     }
-    portConLogf("ge: input: '%s' takes player 1 (the Apple TV's remote %s)\n",
-            s_Pads[taker] != NULL ? SDL_GameControllerName(s_Pads[taker]) : "?",
-            added ? "yields it to a controller" : "takes it back");
-    s_P1Instance = s_PadInstance[taker];
+    k = portRemoteP1Refill(controller_slot, remote_slot);
+    if (k <= 0 || !inputSlotOpenToAuto(0, NULL, njoys))
+    {
+        return;
+    }
+    portConLogf("ge: input: '%s' takes player 1 (%s)\n",
+            s_Pads[k] != NULL ? SDL_GameControllerName(s_Pads[k]) : "?",
+            k == remote_slot ? "the Apple TV's remote takes it back" : "player 1's controller went away");
+    s_P1Instance = s_PadInstance[k];
     inputAssignSlotsEx(1);
     s_P1Device = 1;
-    inputLogSlots(added ? "ADDED" : "REMOVED");
+    if (k != remote_slot)
+    {
+        inputTvosControllerIsP1();
+    }
+    inputLogSlots("REMOVED");
 }
 #endif
 

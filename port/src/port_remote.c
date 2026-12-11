@@ -54,13 +54,18 @@ int portRemoteRingPointer(int up, int down, int left, int right, int *dx, int *d
     return *dx != 0 || *dy != 0;
 }
 
-int portRemoteP1Taker(int added, int p1, int arrived_slot, int arrived_is_remote, int remote_slot)
+int portRemoteYieldTo(int arrived_slot, int arrived_is_remote, int remote_slot)
 {
-    if (added)
+    return (!arrived_is_remote && remote_slot >= 0 && remote_slot < arrived_slot) ? remote_slot : -1;
+}
+
+int portRemoteP1Refill(int controller_slot, int remote_slot)
+{
+    if (controller_slot > 0)
     {
-        return (p1 == PORT_REMOTE_P1_REMOTE && arrived_slot > 0 && !arrived_is_remote) ? arrived_slot : -1;
+        return controller_slot;
     }
-    return (p1 == PORT_REMOTE_P1_EMPTY && remote_slot > 0) ? remote_slot : -1;
+    return remote_slot > 0 ? remote_slot : -1;
 }
 
 int portRemoteCaptureCancels(int is_remote, int button)
