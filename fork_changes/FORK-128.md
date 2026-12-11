@@ -26,11 +26,13 @@ dip, about 200 ms in. Pulses at the sound's own 125 ms spacing (80 ms
 each) felt like one rumble on the pad, so at the owner's request (2026-12-11,
 "ok if this does not line up perfectly with the sound") they are shorter
 and further apart, then placed by feel over several tries (both 50 ms
-later, the second 30 ms later, both 50 ms later again): 50 ms each, the
-first 100 ms after the click and the second 380 ms after it
-(`portTrigClickPulse`: 100-150 ms and 380-430 ms). Each pulse is:
+later, the second 30 ms later, both 50 ms later again, then both 30 ms
+later with the length back to 80 ms, since a 50 ms pulse sometimes felt
+short): 80 ms each, the first 130 ms after the click and the second
+410 ms after it (`portTrigClickPulse`: 130-210 ms and 410-490 ms). Each
+pulse is:
 
-- the player's own pad thuds through its rumble motors (50 ms, low motor
+- the player's own pad thuds through its rumble motors (80 ms, low motor
   0x9000, high 0x3000), only with Rumble on for that pad, only on a pad
   opened as an SDL game controller (a custom-mapped pad opened as a raw
   joystick, and a raphnet adapter's Rumble Pak, get none), not for player
@@ -40,7 +42,7 @@ first 100 ms after the click and the second 380 ms after it
   rumble burst is running, so a hit's rumble is never cut short (each
   pulse checks these again as it starts);
 - on a DualSense with Adaptive Triggers on, the trigger the player fires
-  with ticks: a 50 ms Vibration effect across the whole pull (zones 0-9,
+  with ticks: an 80 ms Vibration effect across the whole pull (zones 0-9,
   strength 8 at Standard, scaled by the Adaptive Triggers level, 30 Hz),
   after which the trigger's own effect returns. A reloading trigger is
   slack, so the tick is felt on its own. It needs play (no tick in a pause
@@ -102,5 +104,5 @@ Apple TV device tree build with no new warnings; `settings_placement.py`,
 came: the owner found one pulse on the Apple TV "just about right" on
 2026-12-11 and asked for one per snap; two pulses at the sound's spacing
 felt like one, so they were spread apart and moved at the owner's
-request to 100 ms and 380 ms after the click; that timing is still to be
-felt.
+request to 130 ms and 410 ms after the click, 80 ms each; that timing is
+still to be felt.
