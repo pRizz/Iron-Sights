@@ -50,9 +50,12 @@ no icon cache the in-process icon stage turns a `GE_STAGE` run into the
 title). Task 10's first two steps are done, and the laptop
 regenerated the gallery (no image changed) and landed `tvos/strict` on
 `main` (2026-12-09); its step 3, the Mac's check on `main`, passed the
-same day, so TV-003 is done. TV-004, on the owner's Apple TV, is next:
-its plan, [apple_tv_tv_004.md](../scripts/port/apple_tv_tv_004.md), was
-drafted on 2026-12-09 and waits for the owner's review.
+same day, so TV-003 is done. TV-004, on the owner's Apple TV
+([apple_tv_tv_004.md](../scripts/port/apple_tv_tv_004.md)), is done
+(2026-12-11): the laptop landed `tvos/strict` on `main` and the Mac's
+task check on `main` passed. TV-005, the builder's guide and CI, has its
+plan, [apple_tv_tv_005.md](../scripts/port/apple_tv_tv_005.md), drafted
+on 2026-12-11 with three decisions for the owner.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building
@@ -1731,6 +1734,36 @@ benchmark, tvos/strict lands on main (FORK-123)"), and `main` was
 fast-forwarded to it and pushed: that commit is the landing for Task 8
 step 3.
 
+TV-004 Task 8 step 3 (2026-12-11, the Mac): the full task check on
+`main` at d52bf4d8 (the landing cafb26bf and two later commits that touch
+no tvOS file), from clean tvOS trees and task-owned macOS trees under
+`build/mac-check`, every step passing. The four tvOS trees: `OK: 705
+weak references, 0 strong` headless and device, 702 both video trees;
+the simulator's and macOS's boots `OK: ran 600 frames`; the simulator's
+video smoke 20 `PASS` at 10,000 frames in 876 s (no run taken by the
+icon stage, as on `main` it now has the branch's skip) and macOS's 20
+`PASS` at 1,800 frames in 151 s; `test_macos_build.py`,
+`test_tvos_cmake.py` (11), `test_tvos_store.sh`,
+`test_remote_layout.sh` (both widths), `test_tvos_build.py`,
+`test_tvos_device.py` (22), `test_tvos_sign.py` (18),
+`test_tvos_device_storage.py`, `test_tvos_menu_rows.py` (5) and
+`test_audit_buffers.py` (29); the simulator run (the ROM read from
+`IronSights.app/Data/rom.z64`, the root in the app's
+`Library/Caches/Iron Sights/`, its 90 s screenshot at 3840 x 2160) and
+`check-storage` (`OK: restored 3 files`); the check app on the Apple TV
+for 60 s (`GL: renderer: Apple A15 GPU`, the intro's credits drawn in its
+screenshot) ending `uninstalled; no check app left`, `devicectl device
+info apps` then listing only the owner's copy; the simulator shut down
+as found. The 64-bit gate in the aarch64 container (398 and 442 files, 0
+failed; 0 narrowings and 3 unprototyped calls, all allowed), the 24
+truncating casts and 1,662 overlay sites all allowed or reviewed.
+`compare_win32.py` was left out, as at step 1: the landing holds
+deliberate Windows changes (the font download, Hip-Fire Arms on by
+default). CI on `main` passed every job at cafb26bf, the landing. TV-004
+is done; two things are still to see at the television, for the owner's
+next session there: two controllers at once, and a fresh install's icon
+stage silent until the title.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1756,6 +1789,7 @@ step 3.
 `scripts/port/tvos/profile/` (new: `Profile.xcodeproj`, `Profile/main.m`,
 `Profile/Info.plist`), `scripts/port/tvos_sign.py` (new),
 `scripts/port/test_tvos_sign.py` (new), `scripts/port/test_tvos_menu_rows.py` (new),
+`scripts/port/apple_tv_tv_005.md` (new),
 `scripts/port/tvos_device.py` (new),
 `scripts/port/test_tvos_device.py` (new),
 `scripts/port/tvos_device_storage.py` (new),

@@ -8,7 +8,8 @@
 **Status:** Drafted on 2026-12-09 from measurements on the owner's Mac
 and Apple TV at `main` 0d4940e; the four
 [decisions](#decisions-for-the-owner) accepted as recommended the same
-day; executed natively.
+day; executed natively. Done on 2026-12-11: landed through the laptop,
+and the task check passed on `main` at d52bf4d8.
 
 **Goal:** The game installs from the owner's Mac onto the owner's Apple
 TV, signed with the owner's team, and is played there to a mission with a
@@ -598,8 +599,10 @@ including the two late HD uploads in Dam and the prompts left unconfirmed.
   branch and fast-forwarded onto `main`: the landing commit is "TV-004
   Task 8: the laptop's gallery and Hip-Fire Arms' benchmark, tvos/strict
   lands on main (FORK-123)".
-- [ ] **Step 3:** On `main`, the task check again; the row says Done with
+- [x] **Step 3:** On `main`, the task check again; the row says Done with
   verification 3's evidence and the hand-over to TV-005.
+  *As done (2026-12-11):* every step passed at `main` d52bf4d8 (FORK-123,
+  "TV-004 Task 8 step 3"); CI on `main` green at cafb26bf.
 
 ## What this plan does not do
 
