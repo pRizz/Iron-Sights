@@ -157,7 +157,11 @@ stage loads, by the stage's count; at Original every figure is Rare's:
 - Three arrays are static and are now built for the largest level:
   `g_Props` (600 to 10,664 records), `g_HatSlots` (10 to 5,042) and
   `g_OnScreenPropList` (500 to 10,665 entries); a stage threads and uses only
-  its own share. The hit entry pool (FORK-081's `PORT_MODEL_HIT_ENTRIES`)
+  its own share. Since 2026-12-11 Reinforcements (FORK-081) add their own
+  share after this one (960 more props, 240 more hat slots and 960 more
+  on-screen entries for Relentless 10x, and the 510 run-time gun records), so its added guards are never short of a
+  gun or hat; `port_dead_bodies_game.c`'s size checks include it. The hit
+  entry pool (FORK-081's `PORT_MODEL_HIT_ENTRIES`)
   grows by 24 entries for each of the 1000 bodies a frame may draw, from
   6,360 to 30,360. With the feature's own tables the executable's
   zero-initialised data grows by 1.86 MB (25.68 to 27.63 MB in the link

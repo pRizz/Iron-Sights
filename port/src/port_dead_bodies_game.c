@@ -54,8 +54,9 @@ static f32 nearest[PORT_DEAD_BODIES_MOST];       /* reordered by the selection *
 static f32 nearestDist[PORT_DEAD_BODIES_MOST];
 static s16 nearestSlot[PORT_DEAD_BODIES_MOST];
 
-_Static_assert(MAX_PROPS == PORT_PROPS_STOCK + PORT_DEAD_BODIES_MOST_PROPS, "chrai.h's prop pool holds the largest level");
-_Static_assert(HAT_SLOTS_LEN == PORT_HAT_SLOTS_STOCK + PORT_DEAD_BODIES_MOST_SLOTS, "chrai.h's hat slots hold the largest level");
+/* Reinforcements (FORK-081) add their own share after this feature's. */
+_Static_assert(MAX_PROPS == PORT_PROPS_STOCK + PORT_DEAD_BODIES_MOST_PROPS + PORT_REINFORCEMENTS_MOST_PROPS, "chrai.h's prop pool holds the largest level");
+_Static_assert(HAT_SLOTS_LEN == PORT_HAT_SLOTS_STOCK + PORT_DEAD_BODIES_MOST_SLOTS + PORT_REINFORCEMENTS_MOST_HATS, "chrai.h's hat slots hold the largest level");
 _Static_assert(MAX_PROPS < 32767, "prop numbers are stored in 16 bits");
 _Static_assert(TABLE_SLOTS < 32767, "the ring stores slot numbers in 16 bits");
 

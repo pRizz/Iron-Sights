@@ -127,7 +127,7 @@ void reinit_between_menus(void)
     clock_time = 0.0f;
     g_RemoteMineOwnerTriggerFlag = 0;
 
-    for (i = 0; i < MAX_WEAPON_SLOTS; i++)
+    for (i = 0; i < WEAPON_SLOTS_LEN; i++)
     {
         g_WeaponSlots[i].prop = NULL;
     }

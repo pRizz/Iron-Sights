@@ -71,7 +71,7 @@ static void logStatus(void)
     s32 fading, drawn, shots;
     const s32 kept = portDeadBodiesAuditCounts(&fading, &drawn, &shots);
     fprintf(stderr, "[dead bodies] t=%d kept %d fading %d drawn %d; %d of %d chr slots free, %d of %d props free, stage bank %d bytes left, %d hits on kept bodies\n",
-        g_GlobalTimer, kept, fading, drawn, chrGetNumFree(), g_NumChrSlots, freeProps(), portDeadBodiesStageProps(),
+        g_GlobalTimer, kept, fading, drawn, chrGetNumFree(), g_NumChrSlots, freeProps(), portDeadBodiesStageProps() + portReinforcementsStageProps(),
         (s32)mempGetBankSizeLeft(MEMPOOL_STAGE), shots);
 }
 

@@ -105,7 +105,7 @@ u32 gasDoesDamageFlag;
 /**
  * Address 0x80071E80.
 */
-WeaponObjRecord g_WeaponSlots[MAX_WEAPON_SLOTS];
+WeaponObjRecord g_WeaponSlots[WEAPON_SLOTS_LEN];
 
 /**
  * Address 0x80072E70.

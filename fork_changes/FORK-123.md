@@ -1657,6 +1657,45 @@ the screen and was in the intro's credits at 60 s. The owner watched:
 no flicker, and presses during the stage did nothing; they heard Dam's
 music near the stage's end, now muted to the title (FORK-019).
 
+TV-004 Task 8 (2026-12-10 and 11), the close. The full task check, from
+TV-001's to TV-004's, ran on `main` at baa8deb8 and on `tvos/strict` at
+c9777a1c (macOS in task-owned trees under `build/mac-check`). On the branch
+every step passed: the four tvOS trees (`OK: 705 weak references, 0
+strong` headless and device, 702 both video trees), the simulator's and
+macOS's boots (`OK: ran 600 frames`), the simulator's video smoke at
+10,000 frames in 875 s, macOS's at 1,800 frames, the 64-bit gate in the
+aarch64 container, the tvOS, store, remote-layout, build, device and audit
+tests, the simulator run (its first try timed out on the screenshot, as
+another session's run had started on the same simulator; alone it passed,
+its 90 s picture Dam with the rifle and hand at the hip), the storage
+check, and a 60 s run of the check app on the Apple TV, uninstalled after.
+On `main` three steps failed, each understood: the headless trees' link
+(`portInputRemoteRingP1`, fixed in 66a2b12a; the branch's run, taken
+after, links) and the simulator's mission smoke (`icon stage took the
+run` in every mission: the skip, 76c7d24b, is on the branch only).
+`compare_win32.py` was left out: the range holds deliberate Windows
+changes. CI on `main` passed at baa8deb8 after two fixes: that link, and
+the comparison profile lacking Look and ADS Sensitivity (FORK-126).
+
+The final review (one fresh reviewer over c348d379..800dda48) found no
+critical fault and three important ones. Two are fixed: a remote press
+during the intro could claim player 1 back from a controller, and with
+two controllers the remote kept player 2 (Task 7's step 5 above). The
+third, Hip-Fire Arms on by default owing its benchmark, profile and gallery
+(FORK-075), is the laptop's. Its six minor findings are left as they are:
+the busy-server wait takes the first Retry-After of a round, a profile for
+another certificate is not refused, the check app's cleanup failing does
+not say the ROM may be left on the TV, a comment in `video.c` about the
+hidden Resolution row, a font failure on Windows reported only after the
+other fetches end, and Mouse Auto-Aim's row still shown on tvOS. At the
+television (2026-12-11), the build at d5410883, made fresh with `app
+--sdk appletvos` (`install` takes `build/tvos/app-device`, which a check
+of the check app does not remake; an earlier try ran the bundle from
+22:33 and tested nothing), logged the DualSense taking player 1 at launch
+and no intro claim when the owner pressed the remote's clickpad during
+the intro; the DualSense stayed player 1. Two controllers at once are not
+yet seen on the device.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),

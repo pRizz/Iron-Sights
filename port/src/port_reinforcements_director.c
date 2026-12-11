@@ -257,11 +257,18 @@ static SourceGear *nearestGear(coord3d *pos)
 
 static void giveGear(ChrRecord *chr, SourceGear *gear)
 {
-    PropRecord *right = NULL, *left = NULL;
+    PropRecord *right = NULL, *left = NULL, *hat = NULL;
     if (gear->modelR >= 0) right = chrGiveWeapon(chr, gear->modelR, gear->itemR, 0);
     if (gear->modelL >= 0) left = chrGiveWeapon(chr, gear->modelL, gear->itemL, 0x10000000);
     if (gear->dual && right && left) propweaponSetDual(left->weapon, right->weapon);
-    if (gear->hat >= 0) hatCreateForChr(chr, gear->hat, 0);
+    if (gear->hat >= 0) hat = hatCreateForChr(chr, gear->hat, 0);
+    if (logEnabled() && ((gear->modelR >= 0 && right == NULL) || (gear->modelL >= 0 && left == NULL)
+            || (gear->hat >= 0 && hat == NULL)))
+    {
+        fprintf(stderr, "[reinforcements] t=%d director guard refused:%s%s%s\n", g_GlobalTimer,
+            gear->modelR >= 0 && right == NULL ? " right gun" : "", gear->modelL >= 0 && left == NULL ? " left gun" : "",
+            gear->hat >= 0 && hat == NULL ? " hat" : "");
+    }
 }
 
 static void sendGuard(coord3d *bond)
@@ -322,12 +329,35 @@ static s32 hitEntriesFree(void)
     return count;
 }
 
+/* Run-time guns and hats in use: held, or lying on the floor. */
+static s32 gunsInUse(void)
+{
+    s32 i, count = 0;
+    for (i = 0; i < MAX_WEAPON_SLOTS; i++) count += g_WeaponSlots[i].prop != NULL;
+    return count;
+}
+
+static s32 hatsInUse(void)
+{
+    s32 i, count = 0;
+    for (i = 0; i < MAX_HAT_SLOTS; i++) count += g_HatSlots[i].prop != NULL;
+    return count;
+}
+
+static s32 propsFree(void)
+{
+    const PropRecord *prop;
+    s32 count = 0;
+    for (prop = g_FreeProps; prop != NULL && count < MAX_PROPS; prop = prop->prev) count++;
+    return count;
+}
+
 /* GE_REINFORCEMENTS_LOG: every 5 seconds, how many guards the director and
  * the level hold and what room is left. */
 static void logStatus(const PortReinforcementRules *rules, s32 living)
 {
     static s32 lastStatus = -1;
-    s32 i, alive = 0, onScreen = 0;
+    s32 i, alive = 0, onScreen = 0, unarmed = 0;
     if (lastStatus >= 0 && g_GlobalTimer >= lastStatus && g_GlobalTimer - lastStatus < 5 * PORT_REINFORCEMENTS_TICKS) return;
     lastStatus = g_GlobalTimer;
     for (i = 0; i < g_NumChrSlots; i++)
@@ -336,10 +366,13 @@ static void logStatus(const PortReinforcementRules *rules, s32 living)
         if (chr->model == NULL || chr->prop == NULL) continue;
         if (!chrIsDead(chr)) alive++;
         if (chr->prop->flags & PROPFLAG_ONSCREEN) onScreen++;
+        if (!chrIsDead(chr) && chrGetEquippedWeaponProp(chr, GUNRIGHT) == NULL && chrGetEquippedWeaponProp(chr, GUNLEFT) == NULL) unarmed++;
     }
-    fprintf(stderr, "[reinforcements] t=%d status: director %d of %d alive, chrs %d alive %d on screen, %d of %d slots free, %d of %d hit entries free, stage bank %d bytes left\n",
-        g_GlobalTimer, living, rules->directorCap, alive, onScreen, chrGetNumFree(), g_NumChrSlots,
+    fprintf(stderr, "[reinforcements] t=%d status: director %d of %d alive, chrs %d alive %d on screen %d unarmed, %d of %d slots free, %d of %d hit entries free, stage bank %d bytes left\n",
+        g_GlobalTimer, living, rules->directorCap, alive, onScreen, unarmed, chrGetNumFree(), g_NumChrSlots,
         hitEntriesFree(), PORT_MODEL_HIT_ENTRIES, (s32)mempGetBankSizeLeft(MEMPOOL_STAGE));
+    fprintf(stderr, "[reinforcements] t=%d pools: %d of %d run-time guns in use, %d of %d run-time hats in use, %d props free\n",
+        g_GlobalTimer, gunsInUse(), MAX_WEAPON_SLOTS, hatsInUse(), MAX_HAT_SLOTS, propsFree());
 }
 
 /* GE_REINFORCEMENTS_FORCE=1 (audits): the director sends without Bond being

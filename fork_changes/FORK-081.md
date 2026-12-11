@@ -44,9 +44,10 @@ many guards the level sends:
   do. Each keeps up to 3 living clones, the next at most every 4 seconds while
   it still hears gunfire, and a guard Bond has already seen may call one more
   while it is off screen (`PROPFLAG_ONSCREEN` clear), so the clone never pops
-  into view. The level gets 24 more character slots, 24 more animated and 48
-  more plain model slots, and the director below sends one guard every 10
-  seconds while fewer than 8 of its own are alive.
+  into view. The level gets 24 more character slots, 24 more animated and 72
+  more plain model slots, room in the run-time gun, hat and prop pools for
+  each added guard's gear (below), and the director below sends one guard
+  every 10 seconds while fewer than 8 of its own are alive.
 - **Relentless 2x**, **5x** and **10x** (3, 4, 5): Relentless's clone rules
   with the director's rate, its cap and the added slots multiplied
   (`portReinforcementsMultiple`):
@@ -58,7 +59,8 @@ many guards the level sends:
   | Relentless 5x | 4 | 2 s | 40 | 120 |
   | Relentless 10x | 5 | 1 s | 80 | 240 |
 
-  Animated model slots grow by the same count and plain ones by twice it. The
+  Animated model slots grow by the same count and plain ones by three times
+  it (twice before 2026-12-11), with the gear pools below. The
   per-slot side tables hold 512 (`PORT_REINFORCEMENTS_MAX_SLOTS`, 256 before).
   Since 2026-12-04 they hold 5,544: 512 (`PORT_REINFORCEMENTS_OWN_SLOTS`) and
   a slot for every body Visual Dead Bodies Kept (FORK-114) can keep, since a
@@ -73,6 +75,75 @@ before means what it did: a stored 1 now reads as Relentless
 (`portReinforcementsClamp`; the options list holds the values 0, 2, 3, 4, 5),
 values above 5 read as Relentless 10x, and a mission record made at More still
 names More on its card (`portReinforcementsRecordName`, FORK-098).
+
+**Guns and hats for every added guard (2026-12-11).** The owner found that
+past a certain number of guards, at Relentless 10x and perhaps the other
+levels, guards spawned without guns. A guard the level places carries guns
+and a hat from the setup file, but a clone (`TRYCloningChr` in `chrai.c`)
+or a director guard (`giveGear`) gets them from `chrGiveWeapon` and
+`hatCreateForChr`. Those take a record from Rare's run-time pools
+(`weaponCreate` and `hatCreate` in `propobj.c`): 30 gun records
+(`MAX_WEAPON_SLOTS`) and 10 hat records, sized for Rare's few clones. A
+record can be reused only once its gun or hat lies on the floor, never while
+a living guard holds it, so once 30 armed spawns were alive `weaponCreate`
+returned nothing and every later guard came unarmed (and, past the hat
+records, bareheaded), until guards died and dropped their guns. Each spawn
+also takes props for itself, its guns and its hat from Rare's 600, and plain
+model slots, which held two guns a slot but no hat.
+
+Each slot a level adds now brings its guard's share of every pool its gear
+comes from ([port_reinforcements_pools.h](../port/include/port_reinforcements_pools.h)):
+
+| Pool | Original | Relentless | 10x |
+| --- | --- | --- | --- |
+| Run-time gun records (`MAX_WEAPON_SLOTS`), 2 a slot | 30 | 78 | 510 |
+| Run-time hat records (`MAX_HAT_SLOTS`), 1 a slot | 10 | + 24 | + 240 |
+| Props in the free list, 4 a slot (the guard, two guns, a hat) | 600 | + 96 | + 960 |
+| Plain model slots, 3 a slot (two guns, a hat) | 30 spare | + 72 | + 720 |
+
+The arrays are static and built for 10x, as FORK-114's are for its largest
+level: `g_WeaponSlots` (30 to 510 records), and `g_HatSlots`, `g_Props`
+and `g_OnScreenPropList` 240, 960 and 960 records longer than FORK-114 left
+them. A stage searches only its own share of the records
+(`portReinforcementsWeaponSlots`, `portReinforcementsHatSlots`, latched with
+the level), so a mission at Original has exactly Rare's pools.
+`init_load_objpos_table` threads the prop free list before the level is
+read, so `portReinforcementsBeginStage` pushes the stage's added props (the
+records after FORK-114's share) onto it; it runs once a stage load, before
+the setup takes any. In the 32-bit link map the arrays grow by about 146 KB
+of zero-initialised data (gun records 64 KB, props 49 KB, hat records 30 KB,
+the on-screen list 4 KB), at every level including Original.
+`port_dead_bodies_game.c`'s size checks include the new share.
+
+`GE_REINFORCEMENTS_LOG=1` now also names the gear pools at stage start,
+prints `director guard refused:` with the gun or hat a director guard did
+not get, and adds to the 5-second status line the living characters without
+a gun (the level's own unarmed characters among them) and a `pools:` line
+(gun and hat records in use, props free).
+
+Checks: `test_reinforcements.c` covers the pools at each level (Rare's 30 at
+Original, the 10x arrays' sizes, two guns a director guard within the gun
+records); `test_ads.sh` passed at 32 and 64 bits, as did the 64-bit gate
+(three trees, `narrowing`, `unprototyped`, pointer types), the cast and
+overlay checks and Bright Builds; the hand gallery regenerated with no
+changed image cell. Dam's tunnel at 10x
+(isolated, silent copies of the 32-bit Windows executable,
+`GE_SPAWNXYZ=8194,-633,-1282`, `GE_CHEATS=invuln,guns`,
+`GE_REINFORCEMENTS_FORCE=1`, `GE_REINFORCEMENTS_EVERY=30`, 4,800 frames, Bond
+not firing): before the change the gun records were 30 of 30 in use by tick
+2100, 35 director guards were refused a right gun and 29 of 106 living
+characters had none; after it, 76 guards were sent, none was refused, none
+of 106 was unarmed, 70 of 510 gun records were in use and 1,418 of 1,557
+props free. Original on the same build logged 30 gun records and nothing
+added. Surface at 10x with Bond firing (`GE_AUTOFIRE=300`, 9,000 frames)
+held 80 of 80 with 81 sent, none refused and none unarmed. Facility and
+Archives at 10x (4,200 frames) sent 66 and 65 guards wearing hats, none
+refused, with 60 and 59 run-time hat records in use (Rare's pool held 10);
+the status line's unarmed count stayed at the levels' own unarmed
+characters (14 on Facility, 2 on Archives) from the first tick. The run
+folders were deleted. Not checked: play by the
+owner, clones at the cap (their gear takes the same records), and a 64-bit,
+Linux, macOS or browser build.
 
 **Bosses (FORK-119, 2026-12-05).** At 2x, 5x and 10x Jaws, Xenia, Baron
 Samedi and Cradle's Trevelyan get the level's multiple of their health and
@@ -186,7 +257,9 @@ subsection fits a setting about the guards). `GE_MENU=zguards` opens the folder
 page.
 
 **Shared hooks in upstream files** (all `#ifndef TARGET_N64`):
-`initguards.c` adds the stage's slots; `initunk_005520.c` and `model.c` grow the
+`initguards.c` adds the stage's slots; `chrai.h` sizes the gun, hat and prop
+arrays and searches the stage's share (`chrprop.c` and `initobjects.c` use
+the arrays' full lengths); `initunk_005520.c` and `model.c` grow the
 spare model slots and make the level-reset searches skip them; `chraction.c`
 marks placed guards at setup, swaps `chrSpawnAtCoord`'s free-slot test and lets
 `chrSpawnAtChr` clone a seen, off-screen guard during a Relentless clone, and
@@ -201,6 +274,7 @@ spawn); `front.c` adds the Enemies page and the difficulty-page row;
 null-list return.
 
 **Sources:** rules in [port_reinforcements.h](../port/include/port_reinforcements.h),
+the gear pools' sizes in [port_reinforcements_pools.h](../port/include/port_reinforcements_pools.h),
 setting in [port_reinforcements.c](../port/src/port_reinforcements.c), game hooks
 and the per-slot side table in
 [port_reinforcements_game.c](../port/src/port_reinforcements_game.c), the

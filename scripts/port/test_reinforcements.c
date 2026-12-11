@@ -71,18 +71,36 @@ static void testReinforcementsStage(void)
     assert(original.extraChrs == 0 && original.clonesPerGuard == 0 && !original.afterSeen);
     assert(portReinforcementsExtraModels(original.extraChrs) == 0);
     assert(portReinforcementsExtraAnimModels(original.extraChrs) == 0);
+    /* and Rare's run-time gear pools: 30 guns, no added hats or props */
+    assert(portReinforcementsWeaponSlotsFor(original.extraChrs) == 30);
+    assert(portReinforcementsHatSlotsFor(original.extraChrs) == 0 && portReinforcementsPropsFor(original.extraChrs) == 0);
 
-    /* Relentless adds slots, models for each guard and two guns, three
-     * clones a guard and a clone from a seen guard off screen. */
+    /* Relentless adds slots, models for each guard, two guns and a hat,
+     * three clones a guard and a clone from a seen guard off screen. */
     assert(relentless.extraChrs == 24);
     assert(portReinforcementsExtraAnimModels(relentless.extraChrs) == 24);
-    assert(portReinforcementsExtraModels(relentless.extraChrs) == 48);
+    assert(portReinforcementsExtraModels(relentless.extraChrs) == 72);
+    /* Each added guard's gear has room in the run-time pools: two gun
+     * records, a hat record, and props for it, its guns and its hat. Rare's
+     * 30 gun records alone left every spawn past them unarmed. */
+    assert(portReinforcementsWeaponSlotsFor(relentless.extraChrs) == 30 + 48);
+    assert(portReinforcementsHatSlotsFor(relentless.extraChrs) == 24);
+    assert(portReinforcementsPropsFor(relentless.extraChrs) == 96);
     assert(relentless.clonesPerGuard == 3 && relentless.cooldownTicks == 4 * 60 && relentless.afterSeen);
 
     /* The multiples scale the slots; the clone rule stays Relentless's. */
     assert(x2.extraChrs == 48 && x5.extraChrs == 120 && x10.extraChrs == 240);
     assert(x10.clonesPerGuard == 3 && x10.cooldownTicks == 4 * 60 && x10.afterSeen);
-    assert(portReinforcementsExtraAnimModels(x10.extraChrs) == 240 && portReinforcementsExtraModels(x10.extraChrs) == 480);
+    assert(portReinforcementsExtraAnimModels(x10.extraChrs) == 240 && portReinforcementsExtraModels(x10.extraChrs) == 720);
+    /* The gear pools' arrays hold the heaviest level (10x). */
+    assert(x10.extraChrs == PORT_REINFORCEMENTS_MOST_CHRS);
+    assert(portReinforcementsWeaponSlotsFor(x10.extraChrs) == PORT_WEAPON_SLOTS_STOCK + PORT_REINFORCEMENTS_MOST_GUNS);
+    assert(portReinforcementsHatSlotsFor(x10.extraChrs) == PORT_REINFORCEMENTS_MOST_HATS);
+    assert(portReinforcementsPropsFor(x10.extraChrs) == PORT_REINFORCEMENTS_MOST_PROPS);
+    /* The director's cap at every level is armed: its guards alone never
+     * hold more gun records than the level adds. */
+    assert(x10.directorCap * PORT_REINFORCEMENTS_GUNS_PER_CHR <= portReinforcementsWeaponSlotsFor(x10.extraChrs) - 30);
+    assert(relentless.directorCap * PORT_REINFORCEMENTS_GUNS_PER_CHR <= portReinforcementsWeaponSlotsFor(relentless.extraChrs) - 30);
     /* The side tables hold 10x's slots beside a level of 250 placed guards. */
     assert(250 + PORT_REINFORCEMENTS_UPSTREAM_SPARE_CHRS + x10.extraChrs <= PORT_REINFORCEMENTS_OWN_SLOTS); /* FORK-114 adds its bodies' slots to these */
 
