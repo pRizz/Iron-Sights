@@ -55,7 +55,8 @@ same day, so TV-003 is done. TV-004, on the owner's Apple TV
 (2026-12-11): the laptop landed `tvos/strict` on `main` and the Mac's
 task check on `main` passed. TV-005, the builder's guide and CI, has its
 plan, [apple_tv_tv_005.md](../scripts/port/apple_tv_tv_005.md), drafted
-on 2026-12-11 with three decisions for the owner.
+on 2026-12-11; its three decisions were accepted as recommended the same
+day.
 
 **Inherited behaviour:** Upstream Project Midas has no Apple TV build. The
 64-bit plan (FORK-089) named "the owner's Apple TV and self-building

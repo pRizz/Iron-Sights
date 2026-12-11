@@ -6,8 +6,8 @@
 > checkbox (`- [ ]`) syntax for tracking.
 
 **Status:** Drafted on 2026-12-11 from read-only measurements at `main`
-d52bf4d8, with three [decisions](#decisions-for-the-owner) waiting for
-the owner.
+d52bf4d8; its three [decisions](#decisions-for-the-owner) accepted by
+the owner as recommended the same day; executed natively.
 
 **Goal:** A builder who has only this repository, a Mac with Xcode and
 an Apple TV builds, installs and updates the game from a guide alone;
@@ -369,6 +369,8 @@ lines, and says only what a check has run:
 - Change any game code.
 
 ## Decisions for the owner
+
+Accepted by the owner on 2026-12-11: all three as recommended.
 
 1. **The simulator in CI.** *Recommended:* CI's macOS job builds the
    simulator app on every push, and, if the runner has a tvOS runtime
