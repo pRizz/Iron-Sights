@@ -1,8 +1,10 @@
 """A stand-in tvOS simulator for the harnesses' ROM-free tests (TV-001 Task 3).
 
 FakeSimulator puts a fake `xcrun` first on PATH and sets IRONSIGHTS_TVOS_SIMULATOR, so a harness
-starts its child through tvos_sim as it would in the simulator. The fake handles only `xcrun simctl
-spawn UDID CHILD`, as simctl does in the measurements (scripts/port/apple_tv_tv_001.md): it runs CHILD
+starts its child through tvos_sim as it would in the simulator. The fake records `simctl install`,
+`launch`, `terminate` and `uninstall` (TV-005 Task 2), a launch printing FAKE_LAUNCH_OUTPUT and
+exiting FAKE_LAUNCH_EXIT; it runs `xcrun simctl spawn UDID CHILD` as simctl does in the
+measurements (scripts/port/apple_tv_tv_001.md): it runs CHILD
 in a device data folder of its own, with only the SIMCTL_CHILD_ variables (unprefixed) and a PATH,
 passes an exit status through, and for a signal n prints simctl's line and exits 128 + n. Each spawn
 is recorded: its arguments, its working folder and the child's environment. tvos_sim's build platform
@@ -20,7 +22,17 @@ import tvos_sim
 UDID = 'FAKE-SIMULATOR-UDID'
 FAKE_XCRUN = '''\
 import json, os, subprocess, sys
+APP_VERBS = ('install', 'launch', 'terminate', 'uninstall')
 arguments = sys.argv[1:]
+if arguments[:1] == ['simctl'] and len(arguments) > 2 and arguments[1] in APP_VERBS:
+    with open(os.environ['FAKE_XCRUN_LOG'], 'a') as log:
+        log.write(json.dumps({'argv': arguments, 'cwd': os.getcwd(), 'env': {
+            key[len('SIMCTL_CHILD_'):]: value for key, value in os.environ.items()
+            if key.startswith('SIMCTL_CHILD_')}}) + '\\n')
+    if arguments[1] == 'launch':
+        sys.stdout.write(os.environ.get('FAKE_LAUNCH_OUTPUT', ''))
+        sys.exit(int(os.environ.get('FAKE_LAUNCH_EXIT', '0')))
+    sys.exit(0)
 if arguments[:2] != ['simctl', 'spawn'] or len(arguments) < 4:
     print(f'fake xcrun: unexpected arguments {arguments}', file=sys.stderr)
     sys.exit(99)

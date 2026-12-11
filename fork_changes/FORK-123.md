@@ -1792,6 +1792,28 @@ name failed, naming `pkg.zip!pkg/Data/game.bin` (the copy deleted after).
 favour of `diskutil image attach`; it still works, and is kept as the
 form CI's older macOS 26 runner is sure to have.
 
+TV-005 Task 2 (2026-12-11): `scripts/port/tvos_no_rom.py` (new) checks
+that the tvOS game with no ROM stops by name in the simulator, as
+`macos_no_rom.sh` does on the Mac: `GE_ROM` left out, `GE_NOINPUT=1`,
+`GE_NOMSGBOX=1` and crash reports sent nowhere. The headless build is
+copied into an empty folder first, since spawned in place it makes its
+`Data` folder beside the build (seen on the first try), and must exit 3
+logging `ge: romdata: NO ROM`; the app is installed, launched with
+`simctl launch --console-pty`, must log the line and end within 90 s,
+and is terminated and uninstalled after, a failure too. `simctl launch`
+returned 0 when the app had exited 3, so the app's status is not judged.
+It boots the simulator if it is off and shuts down one it booted. Both
+printed `OK: stopped without a ROM` in 13 s, the simulator left shut
+down. `tvos_sim_testkit.py`'s stand-in `xcrun` now records `simctl
+install`, `launch`, `terminate` and `uninstall`, a launch printing
+`FAKE_LAUNCH_OUTPUT` and exiting `FAKE_LAUNCH_EXIT`; `test_tvos_no_rom.py`
+(new, 6 cases) uses it, and its other users (`test_tvos_sim.py`,
+`test_lp64_boot.py`, `test_audit_buffers.py`, `test_lp64_equiv.py`,
+`test_lp64_equiv_pictures.py`) pass unchanged. The game's no-ROM
+message on tvOS tells the player to install again with
+`tvos_build.py run --rom`, which is the simulator's command; the device's
+is `install` (for the guide, Task 4).
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -1819,6 +1841,8 @@ form CI's older macOS 26 runner is sure to have.
 `scripts/port/test_tvos_sign.py` (new), `scripts/port/test_tvos_menu_rows.py` (new),
 `scripts/port/apple_tv_tv_005.md` (new),
 `scripts/port/rom_leak.py` (new), `scripts/port/test_rom_leak.py` (new),
+`scripts/port/tvos_no_rom.py` (new), `scripts/port/test_tvos_no_rom.py` (new),
+`scripts/port/tvos_sim_testkit.py`,
 `scripts/port/tvos_device.py` (new),
 `scripts/port/test_tvos_device.py` (new),
 `scripts/port/tvos_device_storage.py` (new),
