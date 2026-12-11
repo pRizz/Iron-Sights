@@ -33,8 +33,8 @@ static int32_t pistolStartAxis(void)
 
 static int32_t pistolBreakAxis(void)
 {
-    return portTrigZoneAxis(portTrigWeaponFx(PORT_TRIG_PISTOL,
-                                             &kStandardMiddle).end);
+    const PortTrigFx pull = portTrigWeaponFx(PORT_TRIG_PISTOL, &kStandardMiddle);
+    return portTrigFireAxis(&pull);
 }
 
 static void test_idle_when_not_in_play(void)

@@ -93,3 +93,19 @@ static void test_full_pull_fires_when_apple_never_reports(void)
     // Assert
     EXPECT(out.fireDown == 1);
 }
+
+static void test_hold_past_zone_edge_waits_for_the_click(void)
+{
+    // Arrange: over Bluetooth a pistol's resistance held R2 at 23386 with
+    // its break at zone 6 (21844) before the click came (2026-12-11).
+    PortTrigPad pad = freshPad();
+    PortTrigInput in = readyInput(ITEM_WPPK, 0);
+    portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Act
+    in.axis = 23386;
+    const PortTrigOutput out = portTrigPadUpdate(&pad, &in, &kStandardMiddle);
+
+    // Assert
+    EXPECT(out.fireDown == 0);
+}

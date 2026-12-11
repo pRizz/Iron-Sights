@@ -66,6 +66,10 @@ void portTrigEncodeDs5(const PortTrigFx *fx, uint8_t out[11]);
 /* The SDL trigger axis value (0-32767) at the start of a zone (0-9). */
 uint16_t portTrigZoneAxis(int32_t zone);
 
+/* The axis value at which a Weapon pull's shot is taken: a zone past its
+ * end, just after the click (measured, FORK-127). */
+uint16_t portTrigFireAxis(const PortTrigFx *pull);
+
 /* The gun that fires next for one player. canFire is whether a pull now
  * would fire; autoFiring is an automatic gun's held fire, or a dual-wield
  * hold firing both guns, and covers the waits between its shots. */

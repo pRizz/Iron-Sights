@@ -180,6 +180,15 @@ uint16_t portTrigZoneAxis(int32_t zone)
     return (uint16_t) (z * 32767 / (TRIG_ZONES - 1));
 }
 
+/* Measured on the owner's DualSense (2026-12-11, USB and Bluetooth): the
+ * click comes up to about two thirds of a zone past the end zone's axis
+ * value, and the trigger then falls freely, so the shot is taken a zone
+ * past the end and never before the click. */
+uint16_t portTrigFireAxis(const PortTrigFx *pull)
+{
+    return portTrigZoneAxis(pull->end + 1);
+}
+
 void portTrigPadForget(PortTrigPad *pad)
 {
     const PortTrigPad cleared = {{PORT_TRIG_FX_OFF, 0, 0, 0, 0}, 0, 0, 0, 0, 0, 0};
@@ -231,7 +240,7 @@ static int32_t trigPastBreak(const PortTrigInput *in, const PortTrigFx *pull)
     if (in->apple == PORT_TRIG_APPLE_FIRED) return 1;
     if (in->axis >= portTrigZoneAxis(TRIG_ZONES - 1)) return 1;
     if (in->apple == PORT_TRIG_APPLE_NONE) return 0;
-    return in->axis >= portTrigZoneAxis(pull->end);
+    return in->axis >= portTrigFireAxis(pull);
 }
 
 static int32_t trigLatchUpdate(PortTrigPad *pad, const PortTrigInput *in,
