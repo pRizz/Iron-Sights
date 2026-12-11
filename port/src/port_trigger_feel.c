@@ -1,0 +1,181 @@
+/* DualSense adaptive triggers (FORK-127): weapon classes, how the settings
+ * change each class's pull, and the controller's effect bytes. The byte
+ * layouts follow the community's published DualSense trigger effect notes
+ * (modes 0x05, 0x25 and 0x26); Task 7 of the plan confirms them on a pad. */
+#include <ultra64.h>
+#include <bondconstants.h>
+
+#include "port_trigger_feel.h"
+
+#define TRIG_ZONES 10
+#define TRIG_STRENGTH_MAX 8
+#define TRIG_RATTLE_STRENGTH 4
+#define TRIG_RATTLE_HZ_MIN 1
+#define TRIG_RATTLE_HZ_MAX 40
+/* A break's zones stay inside this range, so a shifted pull keeps some
+ * travel before the resistance and some after the break. */
+#define TRIG_ZONE_FIRST 2
+#define TRIG_ZONE_LAST 8
+
+#define DS5_MODE_OFF 0x05
+#define DS5_MODE_WEAPON 0x25
+#define DS5_MODE_VIBRATION 0x26
+
+typedef struct
+{
+    uint8_t start;
+    uint8_t end;
+    uint8_t strength;
+} TrigPull;
+
+/* Standard strength, Middle break. Indexed by PortTrigClass; FREE unused. */
+static const TrigPull kPulls[] = {
+    {0, 0, 0}, /* FREE */
+    {4, 6, 5}, /* PISTOL */
+    {4, 6, 6}, /* RIFLE */
+    {3, 6, 8}, /* SHOTGUN */
+    {3, 7, 8}, /* LAUNCHER */
+};
+
+PortTrigClass portTrigClassForItem(int32_t item)
+{
+    switch (item)
+    {
+        case ITEM_WPPK:
+        case ITEM_WPPKSIL:
+        case ITEM_TT33:
+        case ITEM_RUGER:
+        case ITEM_GOLDENGUN:
+        case ITEM_SILVERWPPK:
+        case ITEM_GOLDWPPK:
+        case ITEM_FLAREPISTOL:
+        case ITEM_TASER:
+        case ITEM_PITONGUN:
+            return PORT_TRIG_PISTOL;
+        case ITEM_SKORPION:
+        case ITEM_AK47:
+        case ITEM_UZI:
+        case ITEM_MP5K:
+        case ITEM_MP5KSIL:
+        case ITEM_SPECTRE:
+        case ITEM_M16:
+        case ITEM_FNP90:
+        case ITEM_SNIPERRIFLE:
+        case ITEM_LASER:
+        case ITEM_WATCHLASER:
+            return PORT_TRIG_RIFLE;
+        case ITEM_SHOTGUN:
+        case ITEM_AUTOSHOT:
+            return PORT_TRIG_SHOTGUN;
+        case ITEM_GRENADELAUNCH:
+        case ITEM_ROCKETLAUNCH:
+        case ITEM_TANKSHELLS:
+            return PORT_TRIG_LAUNCHER;
+        default:
+            return PORT_TRIG_FREE;
+    }
+}
+
+/* Light halves a Standard strength and Heavy adds half again, rounding up. */
+static uint8_t trigScaleStrength(int32_t strength, int32_t level)
+{
+    int32_t scaled = strength;
+    if (level == 1) scaled = (strength + 1) / 2;
+    if (level >= 3) scaled = (3 * strength + 1) / 2;
+    if (scaled > TRIG_STRENGTH_MAX) scaled = TRIG_STRENGTH_MAX;
+    if (scaled < 1) scaled = 1;
+    return (uint8_t) scaled;
+}
+
+static int32_t trigClampZone(int32_t zone, int32_t lo, int32_t hi)
+{
+    if (zone < lo) return lo;
+    if (zone > hi) return hi;
+    return zone;
+}
+
+static PortTrigFx trigOff(void)
+{
+    const PortTrigFx off = {PORT_TRIG_FX_OFF, 0, 0, 0, 0};
+    return off;
+}
+
+PortTrigFx portTrigWeaponFx(PortTrigClass c, const PortTrigSettings *s)
+{
+    if (c <= PORT_TRIG_FREE || c > PORT_TRIG_LAUNCHER || s->level <= 0)
+        return trigOff();
+
+    const TrigPull *pull = &kPulls[c];
+    const int32_t start = trigClampZone(pull->start + s->breakShift,
+                                        TRIG_ZONE_FIRST, TRIG_ZONE_LAST - 1);
+    const int32_t end = trigClampZone(pull->end + s->breakShift, start + 1,
+                                      TRIG_ZONE_LAST);
+    PortTrigFx fx = {PORT_TRIG_FX_WEAPON, (uint8_t) start, (uint8_t) end,
+                     trigScaleStrength(pull->strength, s->level), 0};
+    return fx;
+}
+
+PortTrigFx portTrigRattleFx(PortTrigClass c, const PortTrigSettings *s,
+                            int32_t shotsPerSecond)
+{
+    const PortTrigFx weapon = portTrigWeaponFx(c, s);
+    if (weapon.mode == PORT_TRIG_FX_OFF || !s->rattle) return weapon;
+
+    int32_t hz = shotsPerSecond;
+    if (hz < TRIG_RATTLE_HZ_MIN) hz = TRIG_RATTLE_HZ_MIN;
+    if (hz > TRIG_RATTLE_HZ_MAX) hz = TRIG_RATTLE_HZ_MAX;
+    PortTrigFx fx = {PORT_TRIG_FX_VIBRATION, weapon.end, TRIG_ZONES - 1,
+                     trigScaleStrength(TRIG_RATTLE_STRENGTH, s->level),
+                     (uint8_t) hz};
+    return fx;
+}
+
+int32_t portTrigFxEqual(const PortTrigFx *a, const PortTrigFx *b)
+{
+    if (a->mode != b->mode) return 0;
+    if (a->mode == PORT_TRIG_FX_OFF) return 1;
+    if (a->start != b->start || a->strength != b->strength) return 0;
+    if (a->mode == PORT_TRIG_FX_WEAPON) return a->end == b->end;
+    return a->frequency == b->frequency;
+}
+
+void portTrigEncodeDs5(const PortTrigFx *fx, uint8_t out[11])
+{
+    for (int i = 0; i < 11; i++) out[i] = 0;
+
+    if (fx->mode == PORT_TRIG_FX_WEAPON)
+    {
+        const uint16_t mask = (uint16_t) ((1u << fx->start) | (1u << fx->end));
+        out[0] = DS5_MODE_WEAPON;
+        out[1] = (uint8_t) mask;
+        out[2] = (uint8_t) (mask >> 8);
+        out[3] = (uint8_t) (fx->strength - 1);
+        return;
+    }
+    if (fx->mode == PORT_TRIG_FX_VIBRATION)
+    {
+        uint16_t mask = 0;
+        uint32_t amplitudes = 0;
+        for (uint32_t z = fx->start; z < TRIG_ZONES; z++)
+        {
+            mask |= (uint16_t) (1u << z);
+            amplitudes |= (uint32_t) ((fx->strength - 1) & 7) << (3 * z);
+        }
+        out[0] = DS5_MODE_VIBRATION;
+        out[1] = (uint8_t) mask;
+        out[2] = (uint8_t) (mask >> 8);
+        out[3] = (uint8_t) amplitudes;
+        out[4] = (uint8_t) (amplitudes >> 8);
+        out[5] = (uint8_t) (amplitudes >> 16);
+        out[6] = (uint8_t) (amplitudes >> 24);
+        out[9] = fx->frequency;
+        return;
+    }
+    out[0] = DS5_MODE_OFF;
+}
+
+uint16_t portTrigZoneAxis(int32_t zone)
+{
+    const int32_t z = trigClampZone(zone, 0, TRIG_ZONES - 1);
+    return (uint16_t) (z * 32767 / (TRIG_ZONES - 1));
+}

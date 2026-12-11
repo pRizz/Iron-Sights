@@ -108,6 +108,7 @@ jobs:
           bash scripts/port/test_mission_hints.sh
           bash scripts/port/test_ending_song.sh
           bash scripts/port/test_stick_scale.sh
+          bash scripts/port/test_trigger_feel.sh
           bash scripts/port/test_wardrobe.sh
           bash scripts/port/test_mission_cheats.sh
           bash scripts/port/test_mission_times.sh

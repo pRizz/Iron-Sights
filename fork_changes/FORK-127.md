@@ -1,9 +1,11 @@
 # FORK-127 — DualSense adaptive triggers
 
-**Status:** Designed on 2026-12-11 and approved by the owner; not built.
+**Status:** Designed on 2026-12-11 and approved by the owner; being built
+on branch `claude/dualsense-trigger-feedback-1c9294`, not yet on `main`.
 The design is [adaptive_triggers_design.md](../scripts/port/adaptive_triggers_design.md).
 The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_plan.md).
-No game code has changed yet.
+Built so far: the core module and its tests (Task 1). Nothing calls it yet,
+so the game behaves as before.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -28,8 +30,15 @@ Combat Feedback, defaulting to on: Adaptive Triggers, Trigger Break Point,
 Automatic Rattle. The browser build, Steam Input and Linux without hidraw
 access keep today's behaviour.
 
-**Sources:** the design document above. The planned sources are listed
-there.
+**Sources:** [port_trigger_feel.h](../port/include/port_trigger_feel.h)
+and [port_trigger_feel.c](../port/src/port_trigger_feel.c) hold the
+weapon classes (`portTrigClassForItem`), the settings' effect on each
+class's pull (`portTrigWeaponFx`, `portTrigRattleFx`) and the 11-byte
+DualSense effect block (`portTrigEncodeDs5`). The rest of the planned
+sources are listed in the design.
 
-**Validation:** none yet; the design lists the unit tests and the owner's
+**Validation:** `bash scripts/port/test_trigger_feel.sh` (ROM-free; run
+by the Windows release workflow) checks the classes, strengths, break
+shifts, rattle and the encoded bytes; on the Mac it runs the 64-bit half
+only. Still to come: the design lists the unit tests and the owner's
 hardware checks (DualSense on Windows, macOS and Apple TV).
