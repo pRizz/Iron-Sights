@@ -2,6 +2,7 @@
 
 **Status:** Designed on 2026-12-11 and approved by the owner; not built.
 The design is [adaptive_triggers_design.md](../scripts/port/adaptive_triggers_design.md).
+The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_plan.md).
 No game code has changed yet.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only

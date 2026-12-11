@@ -68,8 +68,9 @@ Off.
 
 - Input is SDL2 in `port/src/input_pc.c` (about 9,600 lines). R2 is the
   default fire binding (`PM_Z`); an axis bound to a button fires when its
-  pull passes `s_OptTrigThreshold` (`inputBindPressed`'s axis case near line
-  370, and the fixed-map path near line 8657). DualSense pads are known as
+  pull passes `s_OptTrigThreshold` (`inputEntryDown`'s axis case near line
+  379, and the fixed-map path near line 8657, both inside
+  `portInputPadMerge`). DualSense pads are known as
   `SDL_CONTROLLER_TYPE_PS5`.
 - SDL versions: Windows 2.30.11 (MinGW package), macOS and Apple TV 2.32.10
   (pinned in `scripts/port/macos_build.py`, built by `tvos_build.py` for
@@ -97,7 +98,15 @@ Off.
   (`get_ammo_in_hands_magazine`), and the stats' `AutomaticFiringRate`
   (frames between automatic shots, 0xFF when the gun is not automatic) in
   `src/game/gun.h`.
-- Objective-C already builds for Apple TV (`port/src/port_tvos*.m`).
+- Objective-C already builds for Apple TV (`port/src/port_tvos*.m`, which
+  weak-links GameController). The macOS build has no `.m` file and does not
+  link GameController.
+- SDL 2.32.10 on Apple TV cannot set trigger effects: its MFi driver owns
+  the DualSense there and its `IOS_JoystickSendEffect` returns
+  `SDL_Unsupported()` (`src/joystick/iphoneos/SDL_mfijoystick.m`). On macOS
+  SDL's HIDAPI driver owns the DualSense and `SendEffect` works; it switches
+  Bluetooth to enhanced reports itself. SDL's rumble reports never set the
+  trigger bits, so rumble leaves a trigger effect alone.
 
 ## Approaches
 
@@ -240,11 +249,7 @@ work as on the other rows.
 
 - The class for each `ITEM_*` and the effect numbers per class, tuned on
   the controller.
-- Whether SDL 2.32.10's Apple (MFi) driver already turns `SendEffect` into
-  `GCDualSenseAdaptiveTrigger` calls on Apple TV. Read its source first; if
-  it does, the Apple file only adds the `status` read and the pairing.
 - Whether Apple's framework and SDL's HIDAPI driver both writing to one
   DualSense on macOS undo each other's rumble, lights or trigger state.
   Spike this first; if they clash, macOS uses the SDL path and Apple's API
   is used on Apple TV only.
-- Whether SDL needs its enhanced Bluetooth reports switched on for effects.
