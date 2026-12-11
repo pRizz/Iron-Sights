@@ -25,9 +25,9 @@ energy shows one snap peaking about 73 ms in and a second, after a clear
 dip, about 200 ms in. Pulses at the sound's own 125 ms spacing (80 ms
 each) felt like one rumble on the pad, so at the owner's request (2026-12-11,
 "ok if this does not line up perfectly with the sound") they are shorter
-and further apart: the first starts with the click, the second 250 ms
-after it, 50 ms each (`portTrigClickPulse`: 0-50 ms and 250-300 ms). Each
-pulse is:
+and further apart, and the owner then asked for both 50 ms later: 50 ms
+each, the first 50 ms after the click and the second 300 ms after it
+(`portTrigClickPulse`: 50-100 ms and 300-350 ms). Each pulse is:
 
 - the player's own pad thuds through its rumble motors (50 ms, low motor
   0x9000, high 0x3000), only with Rumble on for that pad, only on a pad
@@ -100,5 +100,5 @@ Apple TV device tree build with no new warnings; `settings_placement.py`,
 `settings_reset.py`, `test_lp64_equiv*.py` and `test_ads.sh` pass. Still to
 came: the owner found one pulse on the Apple TV "just about right" on
 2026-12-11 and asked for one per snap; two pulses at the sound's spacing
-felt like one, so they were spread to 250 ms; that spacing is still to be
-felt.
+felt like one, so they were spread 250 ms apart and then both delayed by
+50 ms at the owner's request; that timing is still to be felt.

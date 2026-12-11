@@ -166,8 +166,8 @@ int32_t portTrigTakePadClick(int32_t player);
 #define PORT_TRIG_CLICK_PULSE_MS 50
 #define PORT_TRIG_CLICK_OVER (-1)
 
-/* Which pulse plays `sinceMs` after the click: 1 or 2, 0 between them,
- * PORT_TRIG_CLICK_OVER once both have played. */
+/* Which pulse plays `sinceMs` after the click: 1 or 2, 0 before or
+ * between them, PORT_TRIG_CLICK_OVER once both have played. */
 int32_t portTrigClickPulse(uint32_t sinceMs);
 
 /* Reload Feel's thud on a pad: a click was taken for it, the setting is

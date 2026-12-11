@@ -403,13 +403,16 @@ int32_t portTrigTakePadClick(int32_t player)
     return trigPlayerValid(player) && trigTake(&sNotes[player].padClick);
 }
 
-/* The second pulse's start after the first: the sound's snaps are 125 ms
- * apart at play speed (FORK-128), but pulses that close felt like one. */
-#define TRIG_CLICK_SECOND_MS 250
+/* The pulses' starts after the click: the sound's snaps are 125 ms apart
+ * at play speed (FORK-128), but pulses that close felt like one, and the
+ * owner found them better a little after the click (2026-12-11). */
+#define TRIG_CLICK_FIRST_MS 50
+#define TRIG_CLICK_SECOND_MS 300
 
 int32_t portTrigClickPulse(uint32_t sinceMs)
 {
-    if (sinceMs < PORT_TRIG_CLICK_PULSE_MS) return 1;
+    if (sinceMs < TRIG_CLICK_FIRST_MS) return 0;
+    if (sinceMs < TRIG_CLICK_FIRST_MS + PORT_TRIG_CLICK_PULSE_MS) return 1;
     if (sinceMs < TRIG_CLICK_SECOND_MS) return 0;
     if (sinceMs < TRIG_CLICK_SECOND_MS + PORT_TRIG_CLICK_PULSE_MS) return 2;
     return PORT_TRIG_CLICK_OVER;
