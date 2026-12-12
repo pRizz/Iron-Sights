@@ -282,7 +282,7 @@ class ContainerOptionTests(unittest.TestCase):
             (folder/'midas.ini').write_text('[display]\n')
             return 'timeout'
         for name, stand_in in (('find_rom', lambda: self.folder/'rom'), ('play', play),
-                               ('collect', lambda item, folder, budget_us: None)):
+                               ('collect', lambda item, folder, budget_us, long_us: None)):
             original = getattr(audit, name)
             setattr(audit, name, stand_in)
             self.addCleanup(setattr, audit, name, original)

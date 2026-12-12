@@ -20,6 +20,14 @@ Needs the ROM; see scripts/port/late_loads.md.
 compares two audits kept with --keep: each stage's late events by stage, kind
 and name, ticks and timings left out (LP64-006 Task 17), and exits 1 when a
 stage differs or is in one audit only. It runs no game.
+
+    python scripts/port/late_load_audit.py --bundle-id example.cold-1.iron-sights ...
+    python scripts/port/late_load_audit.py --forget-bundle-id example.cold-1.iron-sights
+
+On macOS, --bundle-id runs each stage's game from a stand-in bundle with that
+identifier, whose pipeline cache is the audit's own: an identifier never used
+is a new player's first launch, the same one again a later launch
+(late_load_pipelines.py). --forget-bundle-id deletes that cache and runs no game.
 """
 import argparse
 import datetime
@@ -36,6 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent/'bench'))
 
 import bench_metrics  # noqa: E402
 import bench_plan  # noqa: E402
+import late_load_pipelines as pipelines  # noqa: E402
 import late_load_report as report  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[2]
@@ -127,6 +136,8 @@ def run_env(item, rom, folder, options, platform=sys.platform):
                GE_LOADTOUR=f'{options.dwell},{options.settle}', GE_LATELOG=str(folder/'late.txt'),
                GE_BENCH=str(folder/'frames.csv'), GE_BENCH_END=str(options.max_ticks), SDL_AUDIODRIVER='dummy')
     env.update(container_env(folder, options, platform))
+    if options.bundle_id:
+        env['GE_DATA_ROOT'] = str(folder)  # a bundled game's root is else the player's folder under HOME
     env.update(window_env(options, platform))
     env.update(options.env)
     if options.learn_prefetch:
@@ -145,8 +156,11 @@ def play(item, rom, folder, options):
     if own_folders(options):
         for name in CONTAINER_FOLDERS:
             (folder/name).mkdir()
-    copy = folder/options.exe.name
-    shutil.copy2(options.snapshot/options.exe.name, copy)
+    if options.bundle_id:
+        copy = pipelines.make_bundle(options.snapshot/options.exe.name, folder, options.bundle_id)
+    else:
+        copy = folder/options.exe.name
+        shutil.copy2(options.snapshot/options.exe.name, copy)
     for dll in options.snapshot.glob('*.dll'):
         shutil.copy2(dll, folder/dll.name)
     ini = list(BASE_INI)+(['texture_pack=1'] if options.pack else ['texture_pack=0'])+list(options.ini)
@@ -166,10 +180,11 @@ def play(item, rom, folder, options):
         return 'timeout'
     finally:
         copy.unlink(missing_ok=True)  # audit executables never outlive their run
+        shutil.rmtree(folder/pipelines.BUNDLE_NAME, ignore_errors=True)
         shutil.rmtree(folder/'Data'/'TexturePacks', ignore_errors=True)
 
 
-def collect(item, folder, budget_us):
+def collect(item, folder, budget_us, long_us=report.LONG_FRAME_MS*1000):
     """The run's summary and its late events, or None when it left no logs."""
     try:
         loaded, events = report.parse_latelog((folder/'late.txt').read_text(encoding='utf-8'))
@@ -182,7 +197,7 @@ def collect(item, folder, budget_us):
         log(f'{item}: the stage never finished loading')
         return None
     stage, load_tick = stages[0]
-    summary = report.summarize_run(item, stage, frames, events, budget_us, load_tick)
+    summary = report.summarize_run(item, stage, frames, events, budget_us, load_tick, long_us)
     summary['events'] = [event for event in events if event.stage == stage]
     done = re.search(r'ge: loadtour: done, (\d+) of (\d+) rooms(.*)',
                      (folder/'stdout.txt').read_text(encoding='utf-8', errors='replace'))
@@ -234,6 +249,12 @@ def parse_options(argv):
     parser.add_argument('--settle', type=int, default=60, help='ticks after control before the tour')
     parser.add_argument('--max-ticks', type=int, default=30000, help='end a run here if the tour has not')
     parser.add_argument('--budget-ms', type=float, default=4.0, help='load work a frame after the load may do')
+    parser.add_argument('--long-ms', type=float, default=report.LONG_FRAME_MS,
+                        help='the renderer\'s time that makes a frame of play a long one in the report')
+    parser.add_argument('--bundle-id', help='macOS: run the game from a stand-in bundle with this identifier '
+                        '(example.<name>), whose pipeline cache is the audit\'s own: cold when never used')
+    parser.add_argument('--forget-bundle-id', metavar='ID', help='macOS: delete that identifier\'s pipeline cache; '
+                        'runs no game')
     parser.add_argument('--window', default='1280x720')
     parser.add_argument('--visible', action='store_true',
                         help='show the game\'s windows; by default they stay hidden (AGENTS.md)')
@@ -250,6 +271,15 @@ def parse_options(argv):
                         help='compare two kept audits\' late events by kind and name; runs no game')
     options = parser.parse_args(argv)
     if options.compare:
+        return options
+    for bundle_id in filter(None, (options.bundle_id, options.forget_bundle_id)):
+        try:
+            pipelines.check_id(bundle_id)
+        except ValueError as error:
+            raise SystemExit(f'late-load: {error}')
+        if sys.platform != 'darwin':
+            raise SystemExit('late-load: a bundle identifier is for a macOS audit')
+    if options.forget_bundle_id:
         return options
     options.exe = options.exe.resolve()
     if not options.exe.is_file():
@@ -294,10 +324,19 @@ def main(argv=None):
     options = parse_options(argv)
     if options.compare:
         return compare_audits(*options.compare)
+    if options.forget_bundle_id:
+        forgotten = pipelines.forget(options.forget_bundle_id, pipelines.user_cache_dir())
+        log(f'{options.forget_bundle_id}: {"pipeline cache deleted" if forgotten else "no pipeline cache"}')
+        return 0
     rom = find_rom()
     budget_us = int(options.budget_ms*1000)
+    cache = pipelines.cache_folder(options.bundle_id, pipelines.user_cache_dir()) if options.bundle_id else None
+    if cache:
+        log(f'{options.bundle_id}: pipeline cache {pipelines.cache_bytes(cache)} bytes before ({cache})')
     settings = ('HD texture pack' if options.pack else 'original textures')+''.join(
         f', {line}' for line in options.ini+[f'{k}={v}' for k, v in options.env.items()])
+    if cache:
+        settings += f', bundle {options.bundle_id} ({"warm" if pipelines.cache_bytes(cache) else "cold"} pipeline cache)'
     # One copy of the executable for the whole audit: a rebuild meanwhile must not change later stages.
     options.snapshot = options.out/'_exe'
     options.snapshot.mkdir(parents=True, exist_ok=True)
@@ -309,7 +348,7 @@ def main(argv=None):
         folder = options.out/item
         log(f'{item}: touring')
         code = play(item, rom, folder, options)
-        summary = collect(item, folder, budget_us)
+        summary = collect(item, folder, budget_us, int(options.long_ms*1000))
         if summary is None:
             summaries.append({**report.summarize_run(item, -1, [], [], budget_us), 'events': [], 'toured': False,
                               'rooms': 'no logs'})
@@ -323,7 +362,9 @@ def main(argv=None):
         learn(options)
     shaders = report.late_shaders(summaries)
     text = report.markdown(summaries, shaders, {'settings': settings, 'dwell': options.dwell,
-                                                'budget_ms': options.budget_ms})
+                                                'budget_ms': options.budget_ms, 'long_ms': options.long_ms})
+    if cache:
+        log(f'{options.bundle_id}: pipeline cache {pipelines.cache_bytes(cache)} bytes after')
     unfinished = [summary['name'] for summary in summaries if not summary['toured']]
     if unfinished:
         text += f"\nTours that did not finish (a level script ended the mission, or a crash): {', '.join(unfinished)}\n"

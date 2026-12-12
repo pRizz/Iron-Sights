@@ -64,6 +64,10 @@ struct ShaderProgram {
     GLuint fragment_shader;
     uint64_t shader_id0;
     uint32_t shader_id1;
+#if defined(__APPLE__) && !TARGET_OS_TV
+    /* FORK-131 (gfx_mac_pipelines.inl): the targets this program, and its twin, were last drawn ahead for */
+    uint32_t mac_pipe_keys[3] = { 0, 0, 0 };
+#endif
 };
 
 struct Framebuffer {
@@ -1775,6 +1779,9 @@ static void gfx_opengl_init_extensions(void) {
 }
 
 #include "gfx_gl_shadow.inl" /* FORK-088: GL state queries answered from memory */
+#if defined(__APPLE__) && !TARGET_OS_TV
+static void gl_mac_pipe_watch_install(void); /* FORK-131: gfx_mac_pipelines.inl */
+#endif
 #if defined(__APPLE__) && TARGET_OS_TV
 #include "gfx_gl_screen.inl" /* TV-002: the screen is SDL's framebuffer */
 #endif
@@ -1819,6 +1826,9 @@ static void gfx_opengl_init(void) {
     gl_screen_install(); /* below the shadow, so the shadow records 0 for the screen */
 #endif
     gfx_gl_shadow_install();
+#if defined(__APPLE__) && !TARGET_OS_TV
+    gl_mac_pipe_watch_install();
+#endif
 
     // check if we're using ES or core, which have more limited feature sets
     int val = 0;
@@ -3506,6 +3516,9 @@ static void gfx_opengl_resolve_n64_aa(int fb_dst, int fb_src) {
 #include "gfx_glass.inl" /* FORK-066: the Glass Reflections pass */
 #include "gfx_hdr.inl" /* FORK-082: HDR Output */
 #include "gfx_grade.inl" /* FORK-082: Tone Mapping */
+#if defined(__APPLE__) && !TARGET_OS_TV
+#include "gfx_mac_pipelines.inl" /* FORK-131: Metal pipelines built while loading */
+#endif
 
 struct GfxRenderingAPI gfx_opengl_api = { 
     gfx_opengl_get_name,

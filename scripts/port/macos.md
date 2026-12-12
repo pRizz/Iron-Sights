@@ -523,6 +523,26 @@ software; give that run `--timeout-scale 4`.
 - **The GL context** is 4.1 core, asked for first. The log's `GL: 30
   functions not exported by this context` counts entry points glad's
   loader asks for and Apple's core profile lacks; the renderer calls none.
+- **Pipelines are built while loading** (FORK-131,
+  `port/fast3d/gfx_mac_pipelines.inl`). Apple's OpenGL draws through
+  Metal and builds a Metal pipeline the first time a program draws with a
+  vertex layout and a blend state into a target of some format and sample
+  count: 5 to 40 ms inside that draw call, once, after which macOS keeps
+  it in a cache for the game's bundle identifier
+  (`$(getconf DARWIN_USER_CACHE_DIR)<identifier>/com.apple.metal`). A new
+  install, an update of the game or of macOS, and a change of
+  Anti-Aliasing or HDR Output start without them. Compiling the shaders
+  ahead (the prewarm) does not build them, so once the prewarm is done
+  and at each stage load the game draws one triangle with no area with
+  every program it holds, into the scene's target and into a small
+  target with the level cube's formats, with the layout and blending
+  each draws with in play, and one each with the Gun Glint's and Glass
+  Reflections' programs. On a cold cache that is about two seconds at
+  boot, before the title; on a warm one about 20 ms. `GE_PIPELINES_AHEAD=0` turns it off,
+  as does part 2 of `GE_LOAD_AHEAD`. [The late-load guide](late_loads.md#pipelines-on-macos)
+  has the cold-cache audit and what the warm-up leaves. The Apple TV
+  build does not have it (`!TARGET_OS_TV`): it has not been measured
+  there.
 - **Baked Lighting** sorts its triangles with a stable sort on macOS
   (`port/src/port_baked_sort.h`), because macOS's `qsort` orders equal
   keys otherwise than glibc's and the bake then differed from Linux's.
@@ -544,7 +564,13 @@ Windows executables and `GE_PROFILE` is Windows code: macOS has no
 "before" build, and FORK-093 holds its first baseline.
 `late_load_audit.py --exe build/mac/video/IronSights --no-pack --env
 GE_WINDOW_HIDDEN=1 --env SDL_MAC_BACKGROUND_APP=1 --keep --out
-build/mac/late-loads` audits the stages (under two minutes).
+build/mac/late-loads` audits the stages (under two minutes). That audit
+uses whatever Metal pipelines this Mac has already built for unbundled
+programs, so it shows a later launch. Add `--bundle-id
+example.cold-1.iron-sights` (any identifier under `example.` not used
+before) for a new player's first launch, and delete that identifier's
+cache afterwards with `--forget-bundle-id`
+([the late-load guide](late_loads.md#pipelines-on-macos)).
 
 ## Platform features
 

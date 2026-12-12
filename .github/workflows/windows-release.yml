@@ -192,6 +192,7 @@ jobs:
           python3 scripts/port/test_lp64_oracle.py
           python3 scripts/port/test_lp64_census.py
           python3 scripts/port/test_late_load_audit.py
+          python3 scripts/port/test_late_load_pipelines.py
           bash scripts/port/test_monitor_script.sh
           bash scripts/port/test_mema_order.sh
           python3 scripts/port/test_lp64_diagnostics.py
@@ -812,6 +813,7 @@ jobs:
           python3 scripts/port/test_macos_platform_cases.py
           python3 scripts/port/test_macos_platform_settings_cases.py
           python3 scripts/port/test_macos_platform_strict_cases.py
+          python3 scripts/port/test_late_load_pipelines.py
       # MAC-004: the release tree with SDL2 from its pinned source archive, the
       # bundle and disk image, and the package check without a ROM. The image is
       # kept as an unsigned workflow artifact for a week and never published.

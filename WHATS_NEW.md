@@ -14,6 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-12
 
 - Changed Glass Reflections, Tone Mapping and pistol arms to draw in less time, for faster frames ([FORK-130](fork_changes/FORK-130.md))
+- Fixed short stalls on a Mac the first time each kind of surface was drawn after installing or updating the game; that work is now done as the game starts, so the first start after an install or update takes two seconds longer ([FORK-131](fork_changes/FORK-131.md))
 
 ## 2026-12-11
 

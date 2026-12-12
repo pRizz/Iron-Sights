@@ -1712,6 +1712,12 @@ extern "C" const char* portRootPath(const char* name); /* main.c */
 extern "C" unsigned long long portProfNow(void);        /* pcsched.c */
 extern "C" int portLateLoadActive(void);                /* port_late_loads.c: the stage is in play */
 extern "C" int portLoadAheadPart(int part);             /* port_late_loads.c: GE_LOAD_AHEAD */
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#if !TARGET_OS_TV
+extern "C" void gfx_opengl_pipelines_ahead(bool level_cube, bool rooms_retained); /* FORK-131: gfx_mac_pipelines.inl */
+#endif
+#endif
 static std::vector<std::pair<uint64_t, uint32_t>> ge_prewarm_ids;
 static std::set<std::pair<uint64_t, uint32_t>> ge_prewarm_known;
 static size_t ge_prewarm_next;
@@ -9578,6 +9584,9 @@ extern "C" void gfx_run(Gfx* commands) {
     gfx_rapi->start_draw_to_framebuffer(game_renders_to_framebuffer ? game_framebuffer : 0,
                                         (float)gfx_current_dimensions.height / SCREEN_HEIGHT);
     gfx_shader_prewarm_step();
+#if defined(__APPLE__) && !TARGET_OS_TV
+    gfx_opengl_pipelines_ahead(gfx_room_cache == 2, gfx_room_cache == 2 && !roc_env_only); /* FORK-131: gfx_mac_pipelines.inl */
+#endif
     ge_texchurn_report();
     /* clear DEPTH here too: gfx_dp_fill_rectangle swallows the game's own
      * z-buffer clear rects on the assumption the frame clear handled depth

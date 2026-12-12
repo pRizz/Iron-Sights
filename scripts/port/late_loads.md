@@ -49,10 +49,19 @@ benchmark window has already loaded what it draws.
   the driver's background compiles and the level cube's first build (Richer
   Reflections, Glass Reflections) cost there, behind the load's black screen.
 
+- **Pipelines (macOS).** Apple's OpenGL builds a Metal pipeline at a
+  program's first draw, which the prewarm's compile does not reach. While a
+  stage loads, every combiner program is drawn once, one triangle no pixel
+  sees, into the scene's target, and its room-cache twin into a small target
+  with the level cube's formats
+  (`port/fast3d/gfx_mac_pipelines.inl`, FORK-131; "Pipelines on macOS"
+  below). `GE_PIPELINES_AHEAD=0` leaves them to their first draws.
+
 `GE_LOAD_AHEAD=0` turns all of this off and loads on first use as before, for
 before/after measurements of one executable. A mask keeps some parts: 1 HD
-prefetch, 2 prewarm at load and room-cache twins, 4 texture names ahead, 8
-warm-up frames and the loading finish (unset is 15, all of them).
+prefetch, 2 prewarm at load, room-cache twins and macOS pipelines, 4 texture
+names ahead, 8 warm-up frames and the loading finish (unset is 15, all of
+them).
 
 ## Seeing late loads
 
@@ -69,7 +78,11 @@ ge: late load: uploads 64.9 ms during play (stage 35, tick 303): fmt 2 siz 0 102
 (a combiner program, or `retained` for its room-cache twin) and `uploads` (a
 texture decoded and uploaded, with its GL name wait and any HD read). The
 hitch log (`GE_HITCHMS`) and the benchmark frame log (`GE_BENCH`) count the
-same events per frame.
+same events per frame. On macOS a run with `GE_LATELOG` also times every draw
+call, and one of 1 ms or more during play is an event of kind `pipelines`,
+naming its program (`twin` for a room-cache twin, `pass` and a number for one
+of the fork's own passes) and its target; it is in neither counter, and a run
+without `GE_LATELOG` times no draw.
 
 ## The audit
 
@@ -84,9 +97,14 @@ isolated copy of the game, unpaced, with the HD pack from
 room in turn and turns him a full circle, so each room comes into view.
 The report (`build_win/late-load-audit/<time>/report.md`) has a row per
 stage: the load, late events by kind, the worst frame of play that loaded
-something, the worst frame of play for any reason, and the frames whose
-load work reached `--budget-ms` (default 4). It also lists the costliest
-late events and every shader compiled during play.
+something, the worst frame of play for any reason, the frames whose
+load work reached `--budget-ms` (default 4), and the long frames: frames of
+play whose drawing took `--long-ms` (default 12) or more, whatever they
+loaded, with the ticks of the first twelve. It also lists the costliest
+late events and every shader compiled during play. A long frame with no late
+event at its tick is the driver's own first-use work or the machine's other
+work: two audits of one build tell which, since only the first recurs at the
+same ticks.
 
 - `--check` exits 1 when a frame of play loaded `--budget-ms` or more, or a
   shader compiled during play.
@@ -105,7 +123,62 @@ Shaders the report lists go into `tools/shaders_base.txt` (or rerun
 finishes the mission (Dam's bungee); the Rooms column says how far it got.
 Delete the audit folders when done (`build_win/late-load-audit`).
 
-`python scripts/port/test_late_load_audit.py` tests the report without a ROM.
+`python scripts/port/test_late_load_audit.py` and
+`python scripts/port/test_late_load_pipelines.py` test the report and the
+macOS audit's bundle without a ROM.
+
+### Pipelines on macOS
+
+Apple's OpenGL draws through Metal, and builds a Metal pipeline the first
+time a program draws with a vertex layout and a blend state into a target of
+some format and sample count: 5 to 40 ms inside that draw call on an M4 Max.
+macOS keeps what it built in a cache for each bundle identifier
+(`$(getconf DARWIN_USER_CACHE_DIR)<identifier>/com.apple.metal`; a program
+with no bundle shares `com.apple.metal` with every other one), so a machine
+that has run the game shows none of it. A new install, an update of the game
+or of macOS, and a target whose format a setting has just changed
+(Anti-Aliasing, HDR Output) start cold. The game draws its programs once
+while loading so that the builds happen there (FORK-131, "What the game does
+now" above); this is how to check that.
+
+```sh
+python3 scripts/port/late_load_audit.py --exe build/mac/video/IronSights --no-pack --keep \
+    --bundle-id example.cold-1.iron-sights --out build/mac/late-loads/cold
+```
+
+`--bundle-id` runs each stage's game from a stand-in bundle,
+`Audit.app`, whose `Info.plist` names that identifier (and `LSUIElement`,
+so it never has a Dock icon), with `GE_DATA_ROOT` the run's folder. An
+identifier never used before is a new player's first launch: the first stage
+starts with no pipeline built, and each later stage has what the earlier ones
+built, as a player going through the missions does. The same identifier
+again is a later launch. The audit prints the cache's size before and after,
+and the report's settings line says cold or warm. Only identifiers that start
+with `example.` are taken, so an audit can neither share nor delete the
+shipped game's cache. Delete an identifier's cache when done; it is not
+under `build/`:
+
+```sh
+python3 scripts/port/late_load_audit.py --forget-bundle-id example.cold-1.iron-sights
+```
+
+Read three things. The `Pipelines` column and the costliest events name every
+draw call of 1 ms or more during play: on a cold cache without the warm-up
+there are dozens, of 5 to 40 ms; on a warm one a few of 1 to 4 ms, which are
+ordinary large draws. The long frames show what a player would feel. And each
+run's `stdout.txt` has the warm-up's own cost, in a line such as `ge:
+pipelines: 178 drawn ahead of use in 1993.6 ms (scene 8051026, level
+cube)`: at boot, once the prewarm has compiled the programs, and again at a
+later load only if a target's formats or the programs have changed.
+`--env GE_PIPELINES_AHEAD=0` audits the build without the warm-up. Do not
+start other programs while a cold audit runs: launching one costs the game a
+frame of about 18 ms, which the report counts as a long frame.
+
+A program newly added to `tools/shaders_base.txt` is covered with no further
+work. A new pass with a program of its own that first draws during play (as
+the Gun Glint did, 8 to 10 ms when the gun first showed) is drawn ahead by
+adding its draw function to `gfx_opengl_pipelines_ahead`; the cold audit's
+`pass` lines name one that is not.
 
 ### In a Linux container (the 64-bit port)
 
@@ -182,3 +255,13 @@ exits 1 when any stage differs or is in one audit only.
   original game does.
 - Native textures are inflated from the ROM when a room or model first uses
   them (about 0.1 ms each) and uploaded at first draw.
+- On macOS, pipelines the warm-up does not draw ahead ("Pipelines on macOS"
+  above) are still built at their first draw on a cold cache: a program not
+  on the shader list (four-player Temple has one, 11.5 ms), the fork's
+  passes other than the Gun Glint and Glass Reflections if one first draws
+  in play (the 26-stage audit at default settings shows none), the two
+  passes of the decal clip that write no colour (the first bullet hole and
+  the first scorch mark, about 9 ms each: covering them would draw 59
+  programs a second time, some 0.6 s more on a first launch), and every
+  program after Anti-Aliasing, Classic Mode or HDR Output is changed
+  during play, until the next stage loads (FORK-131).

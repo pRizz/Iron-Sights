@@ -14,8 +14,12 @@ from typing import NamedTuple
 import bench_metrics
 
 FORMAT = '# ge-latelog 1'
-KINDS = ('rooms', 'models', 'tex', 'shaders', 'uploads', 'hd')
+KINDS = ('rooms', 'models', 'tex', 'shaders', 'uploads', 'hd', 'pipelines')
 TOP_EVENTS = 25
+# A frame of play whose drawing took this long is a long frame, whatever it loaded: the driver's own
+# first-use work (a Metal pipeline built at a program's first draw into a target) is in no late event.
+LONG_FRAME_MS = 12
+LONG_TICKS = 12
 # A duration inside an event's name: an upload names its GL name time and an HD lookup's ('name 12 us').
 NAME_TIMING = re.compile(r'\b\d+ us\b')
 
@@ -73,7 +77,7 @@ def split_load(frames, load_tick):
     return frames[:max(first, 1)], frames[max(first, 1):]
 
 
-def summarize_run(name, stage, frames, events, budget_us, load_tick=None):
+def summarize_run(name, stage, frames, events, budget_us, load_tick=None, long_us=LONG_FRAME_MS*1000):
     """One stage's findings: its load, its late frames and late events."""
     mine = stage_frames(frames, stage)
     late = [event for event in events if event.stage == stage]
@@ -85,6 +89,7 @@ def summarize_run(name, stage, frames, events, budget_us, load_tick=None):
         counts[1] += event.us
     worst = max(played, key=frame_load_us, default=None)
     over = [frame for frame in played if frame_load_us(frame) >= budget_us]
+    long_frames = [frame for frame in played if frame.run >= long_us]
     return {
         'name': name,
         'stage': stage,
@@ -98,6 +103,9 @@ def summarize_run(name, stage, frames, events, budget_us, load_tick=None):
         'worst_load_ms': frame_load_us(worst)/1000 if worst else 0.0,
         'worst_tick': worst.tick if worst else None,
         'frames_over_budget': len(over),
+        'long_frames': len(long_frames),
+        'long_ticks': [frame.tick for frame in long_frames[:LONG_TICKS]],
+        'long_ms': sum(frame.run for frame in long_frames)/1000,
         'top': sorted(late, key=lambda event: -event.us)[:TOP_EVENTS],
     }
 
@@ -135,22 +143,34 @@ def _kind_cell(summary, kind):
     return f"{value['count']} / {value['ms']:.1f}" if value['count'] else '-'
 
 
+def _long_cell(summary):
+    count = summary.get('long_frames', 0)
+    if not count:
+        return '-'
+    ticks = ', '.join(str(tick) for tick in summary['long_ticks'])
+    return f"{count} / {summary['long_ms']:.1f} (tick {ticks}{', ...' if count > len(summary['long_ticks']) else ''})"
+
+
 def markdown(summaries, shaders, options):
     """The report: a table per stage, the costliest late events, late shaders."""
     lines = ['# Late-load audit', '',
              f"Settings: {options['settings']}. Room tour {options['dwell']} ticks a room. A frame over budget "
              f"spent {options['budget_ms']:g} ms or more of timed load work after the stage's first frame. "
-             'Cells are count / ms.', '',
-             '| Stage | Rooms toured | Load ms | Late events | Late ms | Rooms | Models | Tex | Shaders | Uploads | HD reads | '
-             'Worst frame loading in play | Worst frame in play | Frames over budget |',
-             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|']
+             f"A long frame is a frame of play whose drawing took {options.get('long_ms', LONG_FRAME_MS):g} ms or "
+             'more, with the ticks of the first few. Cells are count / ms.', '',
+             '| Stage | Rooms toured | Load ms | Late events | Late ms | Rooms | Models | Tex | Shaders | Uploads | HD reads | Pipelines | '
+             'Worst frame loading in play | Worst frame in play | Frames over budget | Long frames |',
+             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---|']
     for summary in summaries:
         load = f"{summary['load_ms']:.0f}" if summary['load_ms'] is not None else '-'
         worst = (f"{summary['worst_frame_ms']:.1f} ms ({summary['worst_load_ms']:.1f} loading, tick "
                  f"{summary['worst_tick']})" if summary['worst_tick'] is not None else '-')
         cells = ' | '.join(_kind_cell(summary, kind) for kind in KINDS)
         lines.append(f"| {summary['name']} | {summary.get('rooms', '-')} | {load} | {summary['late_count']} | {summary['late_ms']:.1f} | {cells} | "
-                     f"{worst} | {summary.get('worst_any_ms', 0.0):.1f} ms | {summary['frames_over_budget']} |")
+                     f"{worst} | {summary.get('worst_any_ms', 0.0):.1f} ms | {summary['frames_over_budget']} | "
+                     f"{_long_cell(summary)} |")
+    lines += ['', f"Long frames in all: {sum(summary.get('long_frames', 0) for summary in summaries)}, "
+              f"{sum(summary.get('long_ms', 0.0) for summary in summaries):.0f} ms of drawing."]
     events = sorted((event for summary in summaries for event in summary['top']), key=lambda event: -event.us)
     names = {summary['stage']: summary['name'] for summary in summaries}
     lines += ['', '## Costliest late events', '', '| Stage | Tick | Kind | ms | What |', '|---|---:|---|---:|---|']

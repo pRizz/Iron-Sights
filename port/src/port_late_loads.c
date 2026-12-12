@@ -25,7 +25,9 @@
  *
  * Kinds are hitchlog.c's categories (rooms, models, tex, shaders, uploads)
  * plus detail-only kinds that do not add to those counters (hd: an HD image
- * read on the render thread, inside an upload).
+ * read on the render thread, inside an upload; pipelines: on macOS with
+ * GE_LATELOG, a draw call of 1 ms or more, which is a Metal pipeline built at
+ * a program's first draw, port/fast3d/gfx_mac_pipelines.inl).
  *
  * portLateLoadActive() tells the renderer whether the stage is in play, so a
  * texture it can read in the background then is not read on the spot.
@@ -144,8 +146,9 @@ int portLateLoadActive(void)
  * read when first drawn, in play too), the shader prewarm keeps its 3 ms a
  * frame during loads, GL texture names are made one at a time, and no
  * warm-up frames. A mask keeps some parts: 1 HD prefetch, 2 prewarm at load
- * (and room-cache twins), 4 texture names ahead, 8 warm-up frames and the
- * loading finish; unset is all of them (15).
+ * (and room-cache twins, and on macOS the pipelines drawn ahead), 4 texture
+ * names ahead, 8 warm-up frames and the loading finish; unset is all of
+ * them (15).
  */
 static int lateAheadMask(void)
 {
