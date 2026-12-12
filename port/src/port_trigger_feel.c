@@ -403,7 +403,7 @@ int32_t portTrigTakePadClick(int32_t player)
 }
 
 const PortReloadFeelFigures g_PortReloadFeelShipped = {
-    160, 80, 520, 80, 0x9000, 0x3000, 8, 30, 1, 1,
+    102, 80, 458, 80, 0x9000, 0x3000, 8, 30, 1, 1,
 };
 
 #ifndef GE_RUMBLE_LAB

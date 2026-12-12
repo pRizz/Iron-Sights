@@ -30,8 +30,10 @@ and further apart, then placed by feel over several tries (both 50 ms
 later, the second 30 ms later, both 50 ms later again, then both 30 ms
 later with the length back to 80 ms, since a 50 ms pulse sometimes felt
 short, then both 30 ms later again, then the second 20 ms later four
-times): 80 ms each, the first 160 ms after the click and the second
-520 ms after it (`portTrigClickPulse`: 160-240 ms and 520-600 ms). The
+times, to 160 ms and 520 ms), then both earlier by the owner in Rumble
+Lab (FORK-129) on the Mac, the same day: 80 ms each, the first 102 ms
+after the click and the second 458 ms after it
+(`portTrigClickPulse`: 102-182 ms and 458-538 ms). The
 figures are one table, `g_PortReloadFeelShipped` in
 [port_trigger_feel.c](../port/src/port_trigger_feel.c), read through
 `portReloadFeelFigures`: each pulse's start and length, the thud's motors,
@@ -159,7 +161,9 @@ pad: the owner found one pulse on the Apple TV "just about right" on
 2026-12-11 and asked for one per snap; two pulses at the sound's spacing
 felt like one, so they were spread apart and moved at the owner's
 request to 160 ms and 520 ms after the click, 80 ms each, which the owner
-confirmed "feels right" the same day. On the Mac, in Rumble Lab
+confirmed "feels right" the same day; after more play in Rumble Lab the
+owner asked for 102 ms and 458 ms (the lab's log ends with those, every
+other figure as shipped). On the Mac, in Rumble Lab
 (FORK-129) on 2026-12-11 with the DualSense: no thud was felt with the
 tick on, both with it off; after the fix both were felt with the tick on
 (the lab's log shows each effect at 175 ms and 533 ms carrying 80 ms of

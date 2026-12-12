@@ -187,22 +187,23 @@ static void test_no_thud_without_click_feel_or_free_motors(void)
 
 static void test_click_pulses_twice_with_a_clear_gap(void)
 {
-    // Act / Assert: two 80 ms pulses, 280 ms apart so they feel like two,
-    // the first 160 ms after the click (tuned with the owner, 2026-12-11).
+    // Act / Assert: two 80 ms pulses, 276 ms apart so they feel like two,
+    // the first 102 ms after the click (tuned by the owner in Rumble Lab,
+    // 2026-12-11).
     EXPECT(portTrigClickPulse(0) == 0);
-    EXPECT(portTrigClickPulse(159) == 0);
-    EXPECT(portTrigClickPulse(160) == 1);
-    EXPECT(portTrigClickPulse(239) == 1);
-    EXPECT(portTrigClickPulse(240) == 0);
-    EXPECT(portTrigClickPulse(519) == 0);
-    EXPECT(portTrigClickPulse(520) == 2);
-    EXPECT(portTrigClickPulse(599) == 2);
+    EXPECT(portTrigClickPulse(101) == 0);
+    EXPECT(portTrigClickPulse(102) == 1);
+    EXPECT(portTrigClickPulse(181) == 1);
+    EXPECT(portTrigClickPulse(182) == 0);
+    EXPECT(portTrigClickPulse(457) == 0);
+    EXPECT(portTrigClickPulse(458) == 2);
+    EXPECT(portTrigClickPulse(537) == 2);
 }
 
 static void test_click_pulses_end_after_the_second(void)
 {
     // Act / Assert
-    EXPECT(portTrigClickPulse(600) == PORT_TRIG_CLICK_OVER);
+    EXPECT(portTrigClickPulse(538) == PORT_TRIG_CLICK_OVER);
     EXPECT(portTrigClickPulse(5000) == PORT_TRIG_CLICK_OVER);
 }
 
@@ -212,8 +213,8 @@ static void test_shipped_figures(void)
     const PortReloadFeelFigures *f = portReloadFeelFigures();
 
     // Assert
-    EXPECT(f->firstMs == 160 && f->firstLen == 80);
-    EXPECT(f->secondMs == 520 && f->secondLen == 80);
+    EXPECT(f->firstMs == 102 && f->firstLen == 80);
+    EXPECT(f->secondMs == 458 && f->secondLen == 80);
     EXPECT(f->thudLow == 0x9000 && f->thudHigh == 0x3000);
     EXPECT(f->tickStrength == 8 && f->tickHz == 30);
     EXPECT(f->thudOn == 1 && f->tickOn == 1);

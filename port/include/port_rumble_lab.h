@@ -37,7 +37,7 @@ void portRumbleLabSet(int field, int32_t value); /* clamped to the range */
 const char *portRumbleLabName(int field);         /* as in the format line */
 int32_t portRumbleLabMin(int field);
 int32_t portRumbleLabMax(int field);
-/* "reload_feel first_ms=160 ...": every field, for the log and to copy. */
+/* "reload_feel first_ms=102 ...": every field, for the log and to copy. */
 int portRumbleLabFormat(char *out, size_t size);
 /* The shipped figures again and an empty timeline. */
 void portRumbleLabReset(void);

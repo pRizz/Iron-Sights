@@ -68,7 +68,7 @@ static void test_defaults_are_shipped(void)
 
     // Assert
     EXPECT(memcmp(f, &g_PortReloadFeelShipped, sizeof *f) == 0);
-    EXPECT(portRumbleLabGet(PORT_RUMBLE_LAB_FIRST_MS) == 160);
+    EXPECT(portRumbleLabGet(PORT_RUMBLE_LAB_FIRST_MS) == 102);
 }
 
 static void test_set_clamps(void)
@@ -108,7 +108,7 @@ static void test_format_line(void)
     portRumbleLabFormat(line, sizeof line);
 
     // Assert
-    EXPECT(strcmp(line, "reload_feel first_ms=160 first_len=80 second_ms=520 "
+    EXPECT(strcmp(line, "reload_feel first_ms=102 first_len=80 second_ms=458 "
                         "second_len=80 thud_low=36864 thud_high=12288 "
                         "tick_strength=8 tick_hz=30 thud=1 tick=1") == 0);
 }
