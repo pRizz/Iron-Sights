@@ -6,9 +6,12 @@
 
 #include "port_rumble_lab.h"
 
+extern void portConLogf(const char *fmt, ...); /* port_console.c */
+
 static SDL_mutex *sLock;
 static SDL_atomic_t sReplay;
 static int sNoted[2]; /* the last pulse noted for this click, per row */
+static uint64_t sClickAtUs; /* for the log's times */
 
 static void rlLock(void)
 {
@@ -44,7 +47,9 @@ void portRumbleLabNoteClick(void)
     rlLock();
     portRumbleLabClick(now);
     sNoted[0] = sNoted[1] = 0;
+    sClickAtUs = now;
     rlUnlock();
+    portConLogf("ge: rumble-lab: click\n");
 }
 
 void portRumbleLabNotePickup(void)
@@ -53,6 +58,7 @@ void portRumbleLabNotePickup(void)
     rlLock();
     portRumbleLabPickup(now);
     rlUnlock();
+    portConLogf("ge: rumble-lab: pickup +%d ms\n", (int) ((now - sClickAtUs) / 1000u));
 }
 
 void portRumbleLabNotePulse(int row, int pulse, int32_t lenMs)
@@ -63,6 +69,29 @@ void portRumbleLabNotePulse(int row, int pulse, int32_t lenMs)
     sNoted[row] = pulse;
     portRumbleLabPulse(row, pulse, now, lenMs);
     rlUnlock();
+    if (row == 1)
+        portConLogf("ge: rumble-lab: tick %d sent at +%d ms\n", pulse, (int) ((now - sClickAtUs) / 1000u));
+}
+
+void portRumbleLabLogThud(int slot, int pulse, int haveCtrl, int rumbleFree, int inPlay, int sdlResult)
+{
+    const uint64_t now = rlNowUs();
+    if (sdlResult == 1)
+    {
+        portConLogf("ge: rumble-lab: thud %d NOT sent at +%d ms (slot %d: controller=%d motors_free=%d in_play=%d)\n",
+                    pulse, (int) ((now - sClickAtUs) / 1000u), slot, haveCtrl, rumbleFree, inPlay);
+        return;
+    }
+    portConLogf("ge: rumble-lab: thud %d sent at +%d ms (slot %d), SDL answered %d%s%s\n",
+                pulse, (int) ((now - sClickAtUs) / 1000u), slot, sdlResult,
+                sdlResult < 0 ? ": " : "", sdlResult < 0 ? SDL_GetError() : "");
+}
+
+void portRumbleLabLogThudCarried(int leftMs)
+{
+    const uint64_t now = rlNowUs();
+    portConLogf("ge: rumble-lab: trigger effect at +%d ms carried the thud, %d ms left\n",
+                (int) ((now - sClickAtUs) / 1000u), leftMs);
 }
 
 void portRumbleLabNotePulseEnd(int row)

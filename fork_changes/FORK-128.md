@@ -59,6 +59,21 @@ them live to find new figures. Each pulse is:
   a pull made during a reload or a switch still needs a new pull through
   the break once the gun is ready, tick or no tick.
 
+Through SDL (the Mac, Windows, Linux), a trigger effect sent while a thud
+plays carries the thud. A DualSense report without the rumble bits stops
+the rumble, and the tick's effect goes out in the same poll as its thud,
+so on the owner's Mac on 2026-12-11 no thud was felt with the tick on and
+both were felt with it off. Sending the thud again after the effect did
+not help: SDL drops a rumble equal to the one playing, and merges a
+report into an unsent one with the same enable bits, so the thud still
+went out first. Now each effect report sent before the thud's end
+(`TrigSlot.thudUntil`) holds its motors, written as SDL 2.32's own rumble
+writes them (`HIDAPI_DriverPS5_UpdateEffects`): firmware 2.24 and later
+with the improved emulation bit at full strength, older firmware with the
+compatible bit at half, and audio haptics off in both. The Apple TV sends
+its effects through Apple's framework, where the thud was felt with the
+tick from the start.
+
 Because it follows the click, it follows Reload Speed (FORK-071) and the
 game's own rules for when the click plays (not for the gadgets whose cue
 the port plays instead, not in the intro camera, not while invincible).
@@ -89,8 +104,12 @@ takes both flags each poll (`trigReloadFeel`, `trigReloadThud`), times
 both pulses from the click with `portTrigClickPulseAt` (the pulses play
 in time order, so a pulse 2 set before pulse 1 plays first, and a second
 pulse that starts inside the first takes over from its start) and sends a thud
-with the table's motors and that pulse's length as each pulse starts;
-`input_pc.c`
+with the table's motors and that pulse's length as each pulse starts,
+noting its motors and end; `trigSend` adds them to any effect report
+until then (`portTrigThudLeftMs`, `portTrigDs5AddRumble` in
+`port_trigger_feel.c`, the pad's firmware from
+`SDL_GameControllerGetFirmwareVersion`, 2.24 assumed when SDL cannot
+say); `input_pc.c`
 records when the game's own rumble burst ends (`s_PadRumbleUntil`) and
 passes whether the pad's motors are free (`inputReloadRumbleFree`).
 `gunfire.c` is a strict hand-gallery input, so the gallery is regenerated
@@ -104,9 +123,13 @@ pad takes it, kept through the gun tick that noted it, a pull during the
 tick or a gun ready during it needing a new pull, no thud out of play,
 the two pulses' timing, the shipped table, unequal lengths, a second
 pulse overlapping the first, each pulse's length, and a pulse 2 set
-before pulse 1 playing first; the last five were
+before pulse 1 playing first; those five were
 added when the figures became one table for FORK-129, with the earlier
-tests unchanged)
+tests unchanged; then what is left of a thud, none once over or never
+sent, across the clock's wrap, and its motors in an effect report for
+both firmware forms, added on 2026-12-11 for the stopped thud, failing
+first, and passing with the rest at 32 and 64 bits in the x86_64
+container, with the aarch64 gate, the same day)
 passed on 2026-12-11 at 64 bits on the Mac, and at 32 and 64 bits in the
 x86_64 container; the aarch64 container's 64-bit gate (`lp64_diagnostics`
 gate, narrowing and unprototyped checks over `build/lp64/gate` and
@@ -119,5 +142,9 @@ pad: the owner found one pulse on the Apple TV "just about right" on
 2026-12-11 and asked for one per snap; two pulses at the sound's spacing
 felt like one, so they were spread apart and moved at the owner's
 request to 160 ms and 520 ms after the click, 80 ms each, which the owner
-confirmed "feels right" the same day. Not yet felt on the Mac or the
-Windows PC; the timing is the same code there.
+confirmed "feels right" the same day. On the Mac, in Rumble Lab
+(FORK-129) on 2026-12-11 with the DualSense: no thud was felt with the
+tick on, both with it off; after the fix both were felt with the tick on
+(the lab's log shows each effect at 175 ms and 533 ms carrying 80 ms of
+thud). The tick itself was not judged separately. Not yet felt on the
+Windows PC, which goes through the same SDL path.

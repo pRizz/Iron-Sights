@@ -19,7 +19,6 @@
 extern s32 portPlayerControlsLive(s32 p);
 extern s32 portInputWindowFocused(void);
 
-#define DS5_EFFECTS_SIZE 47
 #define DS5_ENABLE_RIGHT_TRIGGER 0x04
 #define DS5_ENABLE_LEFT_TRIGGER 0x08
 #define DS5_RIGHT_TRIGGER_OFFSET 10
@@ -47,6 +46,8 @@ typedef struct
     Uint32 tickAt;       /* Reload Feel: when the trigger's click came */
     int32_t ticking;     /* its pulses are still playing */
     Uint32 thudAt;       /* when the pad's click came */
+    Uint32 thudUntil;    /* when the last thud sent ends; a trigger report until then carries it */
+    Uint16 thudLow, thudHigh; /* its motors */
     int32_t thudding;    /* its pulses are still playing */
     int32_t thudsSent;   /* pulses already sent as a thud */
 #ifdef GE_RUMBLE_LAB
@@ -97,22 +98,47 @@ static int32_t trigIsDualSense(SDL_GameController *ctrl)
 #endif
 }
 
+/* The pad's firmware for the rumble's form; an SDL too old to say gets
+ * the current form (2.24, the firmware since 2021). */
+static Uint16 trigFirmware(SDL_GameController *ctrl)
+{
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+    const Uint16 firmware = SDL_GameControllerGetFirmwareVersion(ctrl);
+    return firmware != 0 ? firmware : 0x0224;
+#else
+    (void) ctrl;
+    return 0x0224;
+#endif
+}
+
+/* `maybeThud`, the slot when its thud may be playing, puts what is left of
+ * it in the report, since the report would otherwise stop it. */
 static int32_t trigSend(SDL_GameController *ctrl, SDL_GameControllerAxis axis,
-                        const PortTrigFx *fx)
+                        const PortTrigFx *fx, const TrigSlot *maybeThud)
 {
 #if SDL_VERSION_ATLEAST(2, 0, 16)
-    Uint8 report[DS5_EFFECTS_SIZE];
+    Uint8 report[PORT_TRIG_DS5_EFFECTS_SIZE];
     const int32_t right = axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT;
 
     SDL_zeroa(report);
     report[0] = right ? DS5_ENABLE_RIGHT_TRIGGER : DS5_ENABLE_LEFT_TRIGGER;
     portTrigEncodeDs5(fx, &report[right ? DS5_RIGHT_TRIGGER_OFFSET
                                         : DS5_LEFT_TRIGGER_OFFSET]);
+    if (maybeThud != NULL &&
+        portTrigThudLeftMs(SDL_GetTicks(), maybeThud->thudUntil) > 0)
+    {
+        portTrigDs5AddRumble(report, maybeThud->thudLow, maybeThud->thudHigh,
+                             trigFirmware(ctrl));
+#ifdef GE_RUMBLE_LAB
+        portRumbleLabLogThudCarried((int) portTrigThudLeftMs(SDL_GetTicks(), maybeThud->thudUntil)); /* FORK-129 */
+#endif
+    }
     return SDL_GameControllerSendEffect(ctrl, report, sizeof report) == 0;
 #else
     (void) ctrl;
     (void) axis;
     (void) fx;
+    (void) maybeThud;
     return 0;
 #endif
 }
@@ -145,8 +171,7 @@ static int32_t trigSendSlot(int32_t slot, SDL_GameController *ctrl,
         return 1;
     }
 #endif
-    (void) slot;
-    return trigSend(ctrl, axis, fx);
+    return trigSend(ctrl, axis, fx, &sSlots[slot]);
 }
 
 static PortTrigAppleStatus trigAppleStatus(int32_t slot,
@@ -251,12 +276,24 @@ static void trigReloadThud(int32_t slot, TrigSlot *t, SDL_GameController *ctrl,
     if (ctrl != NULL &&
         portTrigThudWanted(1, g_PortReloadFeel, rumbleFree, slotInPlay))
     {
+        t->thudLow = (Uint16) f->thudLow;
+        t->thudHigh = (Uint16) f->thudHigh;
+        t->thudUntil = now + (Uint32) portTrigClickPulseLength(f, pulse);
+#ifdef GE_RUMBLE_LAB
+        /* FORK-129: the lab logs SDL's answer beside the mark */
+        const int sent = SDL_GameControllerRumble(ctrl, (Uint16) f->thudLow, (Uint16) f->thudHigh,
+                                                  (Uint32) portTrigClickPulseLength(f, pulse));
+        portRumbleLabNotePulse(0, pulse, portTrigClickPulseLength(f, pulse));
+        portRumbleLabLogThud(slot, pulse, 1, rumbleFree, slotInPlay, sent);
+        return;
+#else
         SDL_GameControllerRumble(ctrl, (Uint16) f->thudLow, (Uint16) f->thudHigh,
                                  (Uint32) portTrigClickPulseLength(f, pulse));
-#ifdef GE_RUMBLE_LAB
-        portRumbleLabNotePulse(0, pulse, portTrigClickPulseLength(f, pulse)); /* FORK-129 */
 #endif
     }
+#ifdef GE_RUMBLE_LAB
+    portRumbleLabLogThud(slot, pulse, ctrl != NULL, rumbleFree, slotInPlay, 1); /* FORK-129: not sent */
+#endif
 }
 
 /* Reload Feel: the thud, and the tick on the trigger `player` fires from;
@@ -363,6 +400,7 @@ void portTrigSdlForget(int32_t slot)
     t->unsupported = 0;
     t->ticking = 0;
     t->thudding = 0;
+    t->thudUntil = 0;
 }
 
 void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl)
@@ -383,7 +421,7 @@ void portTrigSdlRelease(int32_t slot, SDL_GameController *ctrl)
 static void trigTestHold(SDL_GameController *ctrl, const char *name,
                          const PortTrigFx *fx)
 {
-    const int32_t sent = trigSend(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, fx);
+    const int32_t sent = trigSend(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, fx, NULL);
     printf("ge: triggertest: %s (mode %d start %d end %d str %d hz %d)%s\n",
            name, (int) fx->mode, fx->start, fx->end, fx->strength,
            fx->frequency, sent ? "" : " - SDL refused it");

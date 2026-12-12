@@ -187,6 +187,22 @@ const PortReloadFeelFigures *portReloadFeelFigures(void);
 int32_t portTrigClickPulseAt(const PortReloadFeelFigures *f, uint32_t sinceMs);
 int32_t portTrigClickPulse(uint32_t sinceMs);
 
+/* A DualSense report without the rumble bits stops the rumble, so a
+ * trigger effect sent while a thud plays (the tick goes out in the poll
+ * of its thud) stopped every thud (felt on the owner's Mac, 2026-12-11).
+ * What is left of the thud, `untilMs - nowMs` on SDL's wrapping clock, 0
+ * once over; while it lasts the trigger's own report carries it. */
+uint32_t portTrigThudLeftMs(uint32_t nowMs, uint32_t untilMs);
+
+/* The DualSense effects block SDL_GameControllerSendEffect takes. */
+#define PORT_TRIG_DS5_EFFECTS_SIZE 47
+/* Adds the motors to `report` as SDL 2.32's own rumble writes them
+ * (SDL_hidapi_ps5.c, HIDAPI_DriverPS5_UpdateEffects): firmware 2.24 and
+ * later at full strength, older firmware at half. `low` is the left
+ * motor, `high` the right. */
+void portTrigDs5AddRumble(uint8_t report[PORT_TRIG_DS5_EFFECTS_SIZE],
+                          uint16_t low, uint16_t high, uint16_t firmware);
+
 /* The length in ms of the first (1) or second (2) pulse to play. */
 int32_t portTrigClickPulseLength(const PortReloadFeelFigures *f, int32_t pulse);
 

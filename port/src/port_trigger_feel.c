@@ -447,6 +447,41 @@ int32_t portTrigClickPulseLength(const PortReloadFeelFigures *f, int32_t pulse)
     return pulse == 2 ? len[1] : len[0];
 }
 
+uint32_t portTrigThudLeftMs(uint32_t nowMs, uint32_t untilMs)
+{
+    const int32_t left = (int32_t) (untilMs - nowMs);
+    return left > 0 ? (uint32_t) left : 0;
+}
+
+#define DS5_BITS1_COMPAT_RUMBLE 0x01 /* before firmware 2.24 */
+#define DS5_BITS1_HAPTICS_OFF 0x02
+#define DS5_BITS3_IMPROVED_RUMBLE 0x04 /* firmware 2.24 and later */
+#define DS5_RUMBLE_RIGHT 2
+#define DS5_RUMBLE_LEFT 3
+#define DS5_ENABLE_BITS3 38
+#define DS5_FIRMWARE_IMPROVED_RUMBLE 0x0224
+
+void portTrigDs5AddRumble(uint8_t report[PORT_TRIG_DS5_EFFECTS_SIZE],
+                          uint16_t low, uint16_t high, uint16_t firmware)
+{
+    uint8_t left = (uint8_t) (low >> 8);
+    uint8_t right = (uint8_t) (high >> 8);
+
+    if (firmware < DS5_FIRMWARE_IMPROVED_RUMBLE)
+    {
+        report[0] |= DS5_BITS1_COMPAT_RUMBLE;
+        left >>= 1;
+        right >>= 1;
+    }
+    else
+    {
+        report[DS5_ENABLE_BITS3] |= DS5_BITS3_IMPROVED_RUMBLE;
+    }
+    report[0] |= DS5_BITS1_HAPTICS_OFF;
+    report[DS5_RUMBLE_LEFT] = left;
+    report[DS5_RUMBLE_RIGHT] = right;
+}
+
 int32_t portTrigThudWanted(int32_t clicked, int32_t feelOn, int32_t rumbleFree,
                            int32_t inPlay)
 {

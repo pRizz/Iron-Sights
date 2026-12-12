@@ -66,6 +66,12 @@ Bond altogether.
 Every change writes `ge: rumble-lab: set reload_feel first_ms=...` to the
 log, so the figures you tried are kept even without Copy.
 
+Each click is traced in the log too, for when a pulse is not felt:
+`click`, `pickup +N ms`, each thud `sent at +N ms` with SDL's answer (0
+is accepted) or `NOT sent` with what stopped it (`controller`,
+`motors_free` for the game's own rumble, `in_play`), each `tick N sent`,
+and each trigger effect that `carried the thud` while one played.
+
 ## The strip
 
 The strip runs from 50 ms before the click to 700 ms after it. Zero is when

@@ -288,6 +288,11 @@ int main(void)
     test_overlap_second_takes_over();
     test_pulse_length();
     test_second_before_first_plays_both_in_time_order();
+    test_thud_resent_for_what_is_left();
+    test_thud_over_is_not_resent();
+    test_thud_left_across_the_clock_wrap();
+    test_rumble_in_effect_new_firmware();
+    test_rumble_in_effect_old_firmware();
     if (sFailures != 0)
     {
         printf("test_trigger_feel: %d failure(s)\n", sFailures);

@@ -69,12 +69,18 @@ builds it. Hooks, each under `#ifdef GE_RUMBLE_LAB`:
 Replay in `portTrigGunTick`), `port/src/port_trigger_sdl.c` (the pickup,
 each thud as sent, each tick when the trigger is actually sent its
 vibration effect and its end when it is sent anything else, through two
-lab-only `TrigSlot` fields), `port/src/video.c` (the input blank),
+lab-only `TrigSlot` fields; and the log lines below), `port/src/video.c` (the input blank),
 `port/fast3d/gfx_sdl2.cpp` (events and the frame, beside Pose Lab's),
 and `CMakeLists.txt` (the option). The header is
 [port_rumble_lab.h](../port/include/port_rumble_lab.h). `gfx_sdl2.cpp` is a
 strict hand-gallery input, so the gallery is regenerated before this
 reaches `main`, with FORK-127's and FORK-128's.
+
+The lab's log (`game.log` in the run folder) traces each click:
+`ge: rumble-lab: click`, `pickup +N ms`, each thud `sent at +N ms` with
+SDL's answer or `NOT sent` with the three things that gate it (a
+controller, free motors, play), each `tick N sent`, and each trigger
+effect that `carried the thud` (FORK-128) with the milliseconds left.
 
 **Validation:** `bash scripts/port/test_rumble_lab.sh` (the lab core, ROM-free,
 named in `windows-release.yml`: shipped defaults, clamping, the copy line,
@@ -109,5 +115,12 @@ was sent (no pad in a hidden run). In the containers on 2026-12-11: the aarch64 
 `test_trigger_feel.sh` and `test_rumble_lab.sh` passed at 32 and 64 bits
 in the x86_64 container; `lp64_casts.py check` and
 `lp64_overlays.py check --no-defects` passed. The ordinary gate trees do
-not compile the lab's files; the harness compiles its core. Not yet run
-visibly or with a controller.
+not compile the lab's files; the harness compiles its core.
+
+The first visible runs with the owner's DualSense, on the Mac on
+2026-12-11, found no thud felt on a reload. The log lines above, added
+for it, showed every thud sent and accepted by SDL in the same poll as
+its tick; with Tick off in the panel the owner felt both, which led to
+FORK-128's fix (a trigger effect carrying the thud), after which the
+owner felt them with the tick on. The panel's other checks (typing into
+a field, the strip's bars) were not yet reported.

@@ -265,3 +265,58 @@ static void test_second_before_first_plays_both_in_time_order(void)
     EXPECT(portTrigClickPulseLength(&f, 2) == 80);
     EXPECT(portTrigClickPulseAt(&f, 600) == PORT_TRIG_CLICK_OVER);
 }
+
+static void test_thud_resent_for_what_is_left(void)
+{
+    // Act / Assert: a thud sent at 175 ms for 80 ms has 80 ms left at
+    // 175 and 1 ms at 254.
+    EXPECT(portTrigThudLeftMs(175, 255) == 80);
+    EXPECT(portTrigThudLeftMs(254, 255) == 1);
+}
+
+static void test_thud_over_is_not_resent(void)
+{
+    // Act / Assert: none at or after its end, and none when never sent.
+    EXPECT(portTrigThudLeftMs(255, 255) == 0);
+    EXPECT(portTrigThudLeftMs(400, 255) == 0);
+    EXPECT(portTrigThudLeftMs(400, 0) == 0);
+}
+
+static void test_thud_left_across_the_clock_wrap(void)
+{
+    // Act / Assert: SDL's millisecond clock wraps after 49 days.
+    EXPECT(portTrigThudLeftMs(0xFFFFFFF0u, 0x00000040u) == 0x50);
+}
+
+static void test_rumble_in_effect_new_firmware(void)
+{
+    // Arrange: a right-trigger effect report.
+    uint8_t report[PORT_TRIG_DS5_EFFECTS_SIZE] = {0};
+    report[0] = 0x04;
+
+    // Act: firmware 2.24 and later.
+    portTrigDs5AddRumble(report, 0x9000, 0x3000, 0x0224);
+
+    // Assert: as SDL 2.32's own rumble: improved emulation, haptics off,
+    // full strength, the trigger's bit kept.
+    EXPECT(report[0] == (0x04 | 0x02));
+    EXPECT(report[38] == 0x04);
+    EXPECT(report[3] == 0x90);
+    EXPECT(report[2] == 0x30);
+}
+
+static void test_rumble_in_effect_old_firmware(void)
+{
+    // Arrange
+    uint8_t report[PORT_TRIG_DS5_EFFECTS_SIZE] = {0};
+    report[0] = 0x08;
+
+    // Act: firmware before 2.24.
+    portTrigDs5AddRumble(report, 0x9000, 0x3000, 0x0223);
+
+    // Assert: the older emulation, at half strength as SDL sends it.
+    EXPECT(report[0] == (0x08 | 0x01 | 0x02));
+    EXPECT(report[38] == 0);
+    EXPECT(report[3] == 0x48);
+    EXPECT(report[2] == 0x18);
+}

@@ -88,6 +88,11 @@ void portRumbleLabNotePickup(void);
  * pulse already noted for this click is not noted again. */
 void portRumbleLabNotePulse(int row, int pulse, int32_t lenMs);
 void portRumbleLabNotePulseEnd(int row); /* the row's pulse stopped now */
+/* The log line for each thud pulse due: what gated it and, when it was
+ * sent, SDL_GameControllerRumble's answer (0 done, -1 refused). */
+void portRumbleLabLogThud(int slot, int pulse, int haveCtrl, int rumbleFree, int inPlay, int sdlResult);
+/* A trigger effect went out while a thud played, carrying its motors. */
+void portRumbleLabLogThudCarried(int leftMs);
 void portRumbleLabRequestReplay(void);
 int portRumbleLabTakeReplay(void);
 int portRumbleLabStripLocked(PortRumbleLabStrip *out, int shiftByQueue);
