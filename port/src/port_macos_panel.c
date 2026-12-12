@@ -124,6 +124,13 @@ static int messageIsThere(const struct PanelMessageRow *row)
     return encoding != NULL && encodingIs(encoding, row->types);
 }
 
+int portMacMessageIsThere(const char *className, const char *selector, int onClass, const char *types)
+{
+    const struct PanelMessageRow row = {className, selector, onClass, types};
+
+    return messageIsThere(&row);
+}
+
 int portMacPanelMissing(const char **className, const char **selector)
 {
     int missing = 0;

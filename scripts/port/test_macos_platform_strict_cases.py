@@ -1,6 +1,6 @@
 """ROM-free tests for macos_platform_strict_cases.py: how the weapon icon cases name the cache,
-judge a background preparation, the worker's kept log and the worker's sound, on fake text (no
-game is started)."""
+judge a background preparation, the worker's kept log and the worker's sound, and how the HDR
+Output case judges a log, on fake text (no game is started)."""
 import importlib.util
 from pathlib import Path
 import sys
@@ -127,6 +127,79 @@ class WorkerSoundProblems(unittest.TestCase):
 
         # Assert
         self.assertEqual(problems, ['the worker opened the sound driver(s) [], expected only dummy'])
+
+
+class HdrProblems(unittest.TestCase):
+    STARTED = ("HDR Output: the window's back buffer is float\n"
+               'HDR Output: screen headroom available, 1.20 times white now, 16.00 at most\n'
+               "HDR Output: the window's extended range is on\n")
+
+    def test_a_game_that_started_hdr_output_passes(self):
+        # Act
+        problems = cases.hdr_problems(self.STARTED)
+
+        # Assert
+        self.assertEqual(problems, [])
+
+    def test_a_screen_without_headroom_still_passes(self):
+        # Arrange: the case forces HDR Output on, whatever the host's screen can show.
+        log = self.STARTED.replace('available, 1.20 times white now, 16.00', 'none, 1.00 times white now, 1.00')
+
+        # Act
+        problems = cases.hdr_problems(log)
+
+        # Assert
+        self.assertEqual(problems, [])
+
+    def test_an_8_bit_back_buffer_fails(self):
+        # Arrange
+        log = self.STARTED.replace('is float', 'is not float')
+
+        # Act
+        problems = cases.hdr_problems(log)
+
+        # Assert
+        self.assertEqual(problems, ["no line: HDR Output: the window's back buffer is float"])
+
+    def test_a_view_never_asked_for_its_extended_range_fails(self):
+        # Arrange
+        log = self.STARTED.replace("HDR Output: the window's extended range is on\n", '')
+
+        # Act
+        problems = cases.hdr_problems(log)
+
+        # Assert
+        self.assertEqual(problems, ["no line: HDR Output: the window's extended range is on"])
+
+    def test_a_log_without_the_headroom_fails(self):
+        # Arrange
+        log = '\n'.join(line for line in self.STARTED.splitlines() if 'headroom' not in line)
+
+        # Act
+        problems = cases.hdr_problems(log)
+
+        # Assert
+        self.assertEqual(problems, ["no line giving the screen's headroom"])
+
+    def test_a_missing_appkit_message_fails(self):
+        # Arrange
+        said = 'HDR Output: unavailable, this system has no [NSScreen screen] as the game calls it'
+
+        # Act
+        problems = cases.hdr_problems(self.STARTED + said + '\n')
+
+        # Assert
+        self.assertEqual(problems, [f'the log says: {said}'])
+
+    def test_a_gl_state_mismatch_fails(self):
+        # Arrange
+        said = "ge: glshadow: MISMATCH for 0x0c22: the remembered value differs from the driver's"
+
+        # Act
+        problems = cases.hdr_problems(self.STARTED + said + '\n')
+
+        # Assert
+        self.assertEqual(problems, [f'the log says: {said}'])
 
 
 if __name__ == '__main__':

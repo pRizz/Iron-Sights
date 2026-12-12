@@ -23,6 +23,7 @@
 #include "port_headshots_menu.h"        /* FORK-083 */
 #include "port_mission_record_card.h"   /* FORK-098 */
 #include "port_options.h"
+#include "port_graphics_render.h" /* FORK-082: PORT_HDR_OUTPUT_AVAILABLE, for the Graphics rows */
 #include "port_playlog.h"               /* LP64-005 Task 8 */
 #include "port_briefing_span.h"         /* LP64-005 Task 8 */
 #endif
@@ -4950,10 +4951,15 @@ static const struct PortSheetRow port_sheet_rows_is_graphics[] = {
     { SHROW_OPT, "tone_grain" },
     { SHROW_OPT, "tone_auto_exposure" },
     { SHROW_OPT, "tone_adapt_speed" },
-#if defined(_WIN32) && !defined(GE_XBOX)
+#if PORT_HDR_OUTPUT_AVAILABLE
     { SHROW_OPT, "hdr_output" },
+#endif
+#if PORT_HDR_NITS_AVAILABLE
     { SHROW_OPT, "hdr_peak" },
     { SHROW_OPT, "hdr_paper_white" },
+#endif
+#if PORT_HDR_BRIGHTNESS_AVAILABLE
+    { SHROW_OPT, "hdr_brightness" },
 #endif
     { SHROW_OPT, "baked_lighting" },
     { SHROW_OPT, "baked_lighting_strength" },

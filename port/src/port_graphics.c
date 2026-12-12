@@ -10,6 +10,7 @@
 struct PortGraphicsRender g_PortGraphicsRender = {
     .tone_mapping = PORT_TONE_MAPPING_DEFAULT, .vibrance = PORT_VIBRANCE_DEFAULT,
     .hdr_output = PORT_HDR_OUTPUT_DEFAULT, .hdr_peak = PORT_HDR_PEAK_DEFAULT, .hdr_paper = PORT_HDR_PAPER_DEFAULT,
+    .hdr_brightness = PORT_HDR_BRIGHTNESS_DEFAULT,
     .compare = 0, .hdr_state = PORT_HDR_OFF, .hdr_display_peak = 0,
     .brightness = PORT_BRIGHTNESS_DEFAULT, .contrast = PORT_CONTRAST_DEFAULT, .intensity = PORT_INTENSITY_DEFAULT,
     .clarity = PORT_CLARITY_DEFAULT, .sharpen = PORT_SHARPEN_DEFAULT, .glow = PORT_GLOW_DEFAULT,
@@ -63,6 +64,7 @@ s32 portGraphicsOptionGet(const char *key, s32 *value)
     else if (strcmp(key, "hdr_output") == 0) *value = g_PortGraphicsRender.hdr_output;
     else if (strcmp(key, "hdr_peak") == 0) *value = g_PortGraphicsRender.hdr_peak;
     else if (strcmp(key, "hdr_paper_white") == 0) *value = g_PortGraphicsRender.hdr_paper;
+    else if (strcmp(key, "hdr_brightness") == 0) *value = g_PortGraphicsRender.hdr_brightness;
     else if (strcmp(key, "baked_lighting") == 0) *value = bakedOn;
     else if (strcmp(key, "baked_lighting_strength") == 0) *value = bakedStrength;
     else if (strcmp(key, "graphics_viewmodel") == 0) *value = viewmodelOn;
@@ -88,6 +90,7 @@ s32 portGraphicsOptionSet(const char *key, s32 value)
     else if (strcmp(key, "hdr_output") == 0) g_PortGraphicsRender.hdr_output = value != 0;
     else if (strcmp(key, "hdr_peak") == 0) g_PortGraphicsRender.hdr_peak = clampi(value, 400, 2000);
     else if (strcmp(key, "hdr_paper_white") == 0) g_PortGraphicsRender.hdr_paper = clampi(value, 80, 480);
+    else if (strcmp(key, "hdr_brightness") == 0) g_PortGraphicsRender.hdr_brightness = clampi(value, 0, 100);
     else if (strcmp(key, "baked_lighting") == 0) {
         bakedOn = value != 0;
         portBakedLightingChanged();
@@ -126,7 +129,12 @@ static const char *hdrNote(void)
 {
     switch (g_PortGraphicsRender.hdr_state) {
     case PORT_HDR_UNSUPPORTED: return " (unavailable here)";
+    case PORT_HDR_RESTART: return " (starts when the game is next launched)"; /* MAC-007 */
+#ifdef __APPLE__
+    case PORT_HDR_SDR_DISPLAY: return " (this display has no HDR headroom)"; /* MAC-007 */
+#else
     case PORT_HDR_SDR_DISPLAY: return " (turn on HDR in Windows display settings)";
+#endif
     default: return "";
     }
 }
@@ -152,9 +160,12 @@ static const struct { const char *key; const char *label; s32 step; const char *
     { "tone_auto_exposure", "Auto Exposure", 10, "%", NEEDS_TONE },
     { "tone_adapt_speed", "Adaptation Speed", 25, "%", NEEDS_TONE },
     { "baked_lighting_strength", "Lighting Strength", 25, "%", NEEDS_BAKE },
-#if defined(_WIN32) && !defined(GE_XBOX)
+#if PORT_HDR_NITS_AVAILABLE
     { "hdr_peak", "HDR Peak Brightness", 100, " nits", NEEDS_HDR },
     { "hdr_paper_white", "HDR Paper White", 20, " nits", NEEDS_HDR },
+#endif
+#if PORT_HDR_BRIGHTNESS_AVAILABLE
+    { "hdr_brightness", "HDR Brightness", 5, "%", NEEDS_HDR },
 #endif
 };
 #define HOT_SLIDERS ((s32) (sizeof(sHotSliders) / sizeof(sHotSliders[0])))
@@ -265,7 +276,8 @@ void portGraphicsTick(void)
         reported = state;
         return;
     }
-    if (state != reported && (state == PORT_HDR_UNSUPPORTED || state == PORT_HDR_SDR_DISPLAY)) {
+    if (state != reported
+        && (state == PORT_HDR_UNSUPPORTED || state == PORT_HDR_SDR_DISPLAY || state == PORT_HDR_RESTART)) {
         portConPrintf(1, "HDR Output%s\n", hdrNote());
     }
     reported = state;

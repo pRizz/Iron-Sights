@@ -520,6 +520,40 @@ software; give that run `--timeout-scale 4`.
   `defaults domains` listed no `IronSights` afterwards. Read that list
   before and after a pass (it only lists), and delete nothing in the
   real home on the game's behalf.
+- **HDR Output** (MAC-007, FORK-082; on `macos/strict` until the laptop lands
+  it). Graphics > HDR Output and F2 are there on a Mac; HDR Peak
+  Brightness and HDR Paper White are not, because macOS sets white by the
+  screen's brightness and gives the headroom above it. The Mac's own
+  slider, HDR Brightness (`hdr_brightness`, 0 to 100%, default 75), shares
+  that headroom: the pass at swap shows the whole frame the headroom to
+  the power of the share brighter, and the grade's peak is what is left
+  (`portMacEdrPictureScale` and `portMacEdrGradePeak`). The window reads
+  what it is given as extended sRGB, so the pass scales in that curve's
+  linear light, and at 0% copies the frame untouched. There is no second
+  presenter as on Windows: a game
+  launched with `hdr_output=1` asks SDL for a 16-bit float back buffer
+  (`SDL_GL_FLOATBUFFERS`), the last pass copies the frame into it, and the
+  system shows what is above 1 brighter than white while the layer behind
+  the view has `wantsExtendedDynamicRangeContent` on. Three things a
+  change here must keep, each measured on macOS 27.2:
+  - The view's own `wantsExtendedDynamicRangeOpenGLSurface` is read only
+    when its surface is first made. The layer's switch works in play, so
+    the game uses that (`port/src/port_macos_edr.c`, main thread).
+  - Apple's OpenGL shows a black window when a framebuffer other than the
+    window's is bound at the swap. HDR Output's pass binds the window's
+    and swaps from there (`gfx_hdr.inl`); the back buffer read back whole
+    while the screen was black, so only a visible run finds this.
+  - A float back buffer is not free of effect with HDR Output off: with
+    anti-aliasing off the game draws straight into the window, and
+    pictures then differed by up to 3 levels in 255. So only a game
+    launched with HDR Output on gets one, and turned on in play it says
+    it starts with the next launch.
+
+  The log has `HDR Output: the window's back buffer is float`, the
+  screen's headroom (`1.20 times white now, 16.00 at most` on the
+  built-in XDR display before it starts, 4.00 two seconds after at the
+  brightness it was measured at) and `the window's extended range is on`.
+  A hidden window never shows the brightness: that check is a person's.
 - **The GL context** is 4.1 core, asked for first. The log's `GL: 30
   functions not exported by this context` counts entry points glad's
   loader asks for and Apple's core profile lacks; the renderer calls none.
@@ -561,7 +595,17 @@ it) is the smoke benchmark; `--build retina=...@GE_HIDPI=1` and
 thread against it in one session. A hidden window on a Mac is faster than
 a shown one and noisier, so compare like with like. `stock.py` builds only
 Windows executables and `GE_PROFILE` is Windows code: macOS has no
-"before" build, and FORK-093 holds its first baseline.
+"before" build from the tool, and FORK-093 holds its first baseline. For
+a before and after, build the earlier commit into its own tree from a
+detached worktree (`git worktree add --detach build/mac/NAME-src
+COMMIT`, the configure line above with `-S` and `-B` under
+`build/mac/`) and give both executables to one session, as MAC-007 did;
+a hidden smoke session took about 8 s a run on an M4 Max (72 runs in 11
+minutes). Start no other program meanwhile: each launch of an AppKit
+program cost the running game one frame of about 18 ms. The first run
+after a change of render-target format (anti-aliasing level, HDR
+Output) also has frames of 12 to 55 ms that later runs do not, while
+macOS builds and stores its pipelines (FORK-082).
 `late_load_audit.py --exe build/mac/video/IronSights --no-pack --env
 GE_WINDOW_HIDDEN=1 --env SDL_MAC_BACKGROUND_APP=1 --keep --out
 build/mac/late-loads` audits the stages (under two minutes). That audit
@@ -700,18 +744,21 @@ for headless and not watched.
 | (l) | a `HOME` whose `Library` is a file: `could not make`, status 4, nothing made in `HOME` or the bundle | | `main` |
 | (m) | a `HOME` too long for the player's folder: `could not name`, status 4, nothing made in `HOME` or the bundle | | `main` |
 | (n) | a game started as the icon worker opens SDL's dummy sound driver, though the environment names the one that writes a file | ROM, video | `main` |
+| (o) | HDR Output saved on (MAC-007): a float back buffer, the window's extended range asked for, the screen's headroom read, and the remembered GL state the driver's | ROM, video | branch |
 
 A blank "Needs" runs with or without the ROM (the folder-making half
-alone without it). So the check runs 14 cases with the ROM (cases (h)
-to (j) and (n) are in `macos_platform_strict_cases.py`, which `main` has
-had since the branch landed on 2026-12-06; "branch" in the table is
-where a case was made), and 7 without it: (a) to (e), (l) and (m). CI's
+alone without it). So the check runs 15 cases with the ROM (cases (h)
+to (j), (n) and (o) are in `macos_platform_strict_cases.py`, which `main`
+has had since the branch landed on 2026-12-06; "branch" in the table is
+where a case was made, and (o) is on MAC-007's branch until that lands),
+and 7 without it: (a) to (e), (l) and (m). CI's
 `macos-arm64-tests` job runs the headless `--no-rom` check and the
 tool's unit tests (`test_macos_platform.py`,
 `test_macos_platform_cases.py`, `test_macos_platform_settings_cases.py`
 and `test_macos_platform_strict_cases.py`). `test_macos_host.sh` tests the C
-side without a game: the folders, the defaults, the panel's message
-table against AppKit, the key names and the Display Mode rule.
+side without a game: the folders, the defaults, the panel's and HDR
+Output's message tables against AppKit, the key names and the Display
+Mode rule.
 
 ### Test hooks
 
@@ -735,6 +782,11 @@ None is a setting or a `midas.ini` key.
 - `GE_FONTPACK_BASE_URL` and `GE_HDPACK_BASE_URL` point the downloads at
   a test server (`http_fixture.py`, on 127.0.0.1); no automated run
   fetches the real packs.
+- `GE_MAC_FLOAT_WINDOW=1` or `0` (macOS video builds, MAC-007) asks for
+  the float window or the 8-bit one whatever `hdr_output` is saved as,
+  for measuring the one against the other with one executable.
+  `GE_HDR_FORCE=1` (every build with HDR Output) runs HDR Output on a
+  screen that reports no headroom, as platform case (o) does.
 
 ### A visible check
 
@@ -1047,6 +1099,12 @@ release's notes have a macOS paragraph; the image's `START-HERE.txt` is
 
 ## What it lacks so far
 
+- HDR Output on `main`: MAC-007 is on its own branch until the laptop
+  regenerates the gallery with it. Not seen on any Mac but the one it was
+  made on (the built-in XDR display, macOS 27.2): an ordinary display,
+  an external HDR monitor, or macOS 14 to 26. On macOS 11 to 13 the
+  layer has no switch (`CALayer` gained it in 14), and the game says HDR
+  Output is unavailable.
 - On `main`: only strict-tier work made on `macos/strict` since the last
   landing. MAC-003's strict-tier half (the downloads' transport, the
   weapon icon worker, the call that opens a save panel, the four save

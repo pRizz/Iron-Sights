@@ -37,6 +37,7 @@
 #ifdef GE_UPDATER
 #include "port_update_ui.h"
 #endif
+#include "port_graphics_render.h" /* FORK-082: which builds have HDR Output's rows */
 
 /* strong on the owning side, weak no-op in libultra_shim.c */
 extern s32 portVideoOptionGet(const char *key, s32 *out);
@@ -321,10 +322,15 @@ static const struct PortOpt sOpts[] = {
     INTR  ("tone_grain", "[display]", "Film Grain\n", PORTOPT_CAT_DISPLAY, 0, 100, 5, "%"),
     INTR  ("tone_auto_exposure", "[display]", "Auto Exposure\n", PORTOPT_CAT_DISPLAY, 0, 100, 10, "%"),
     INTR  ("tone_adapt_speed", "[display]", "Adaptation Speed\n", PORTOPT_CAT_DISPLAY, 25, 400, 25, "%"),
-#if defined(_WIN32) && !defined(GE_XBOX)
+#if PORT_HDR_OUTPUT_AVAILABLE
     TOGGLE("hdr_output", "[display]", "HDR Output\n", PORTOPT_CAT_DISPLAY),
+#endif
+#if PORT_HDR_NITS_AVAILABLE
     INTR  ("hdr_peak", "[display]", "HDR Peak Brightness\n", PORTOPT_CAT_DISPLAY, 400, 2000, 100, " nits"),
     INTR  ("hdr_paper_white", "[display]", "HDR Paper White\n", PORTOPT_CAT_DISPLAY, 80, 480, 20, " nits"),
+#endif
+#if PORT_HDR_BRIGHTNESS_AVAILABLE
+    INTR  ("hdr_brightness", "[display]", "HDR Brightness\n", PORTOPT_CAT_DISPLAY, 0, 100, 5, "%"),
 #endif
     TOGGLE("baked_lighting", "[display]", "Baked Lighting\n", PORTOPT_CAT_DISPLAY),
     INTR  ("baked_lighting_strength", "[display]", "Lighting Strength\n", PORTOPT_CAT_DISPLAY, 25, 200, 25, "%"),

@@ -14,6 +14,10 @@
   them), Safari, Firefox and phones.
 - **HDR Output** was not seen on an HDR display: this machine's monitor
   reports Windows HDR off.
+- **macOS (2026-12-11, at the owner's request):** HDR Output on a Mac, made
+  and checked on the owner's Mac with its built-in XDR display. On
+  `macos/strict` since 2026-12-12, at the owner's word, and not on `main`:
+  its renderer files are strict tier. See **HDR Output on macOS** below.
 
 Inherited behaviour: the renderer replays the N64 display lists through
 OpenGL into an 8-bit target and presents with `SDL_GL_SwapWindow`. Room
@@ -185,8 +189,15 @@ one). All keys are `[display]`:
   - **Not in a Look:** HDR calibration and Baked Lighting.
 - **HDR Output** (`hdr_output`, default 0; **HDR Peak Brightness**
   `hdr_peak`, 400-2000 nits, default 1000; **HDR Paper White**
-  `hdr_paper_white`, 80-480 nits, default 200), Windows only (the rows and
-  keys are compiled out elsewhere and on the Xbox).
+  `hdr_paper_white`, 80-480 nits, default 200), on Windows; since
+  2026-12-11 HDR Output alone is also on macOS, by another route (**HDR
+  Output on macOS** below), and since 2026-12-12 with a slider of its own
+  there, **HDR Brightness** (`hdr_brightness`, 0-100%, default 75). The rows
+  and keys are compiled out elsewhere and
+  on the Xbox (`PORT_HDR_OUTPUT_AVAILABLE`, `PORT_HDR_NITS_AVAILABLE` and
+  `PORT_HDR_BRIGHTNESS_AVAILABLE` in
+  `port/include/port_graphics_render.h`, which replaced four copies of
+  `defined(_WIN32) && !defined(GE_XBOX)`).
   - **Display:** while the window's monitor is in Windows HDR mode (checked
     every 2 s through DXGI), a DXGI flip-model R16G16B16A16_FLOAT swap chain
     (scRGB) presents the window instead of GL (`gfx_hdr_dxgi.cpp`; d3d11 and
@@ -647,3 +658,383 @@ default and never ran it; bringing it up found four gaps:
 - **Not done:** Safari, Firefox, phones and tablets (the reason touch starts
   with both off); the WEB-006 block in `scripts/port/web_target_progress.md`
   records the browser evidence and next action.
+
+**HDR Output on macOS (MAC-007, 2026-12-11, at the owner's request).** The
+macOS plan had HDR as a non-goal; the owner asked for it on a Mac with an XDR
+display and accepted a plan for it the same day
+([the macOS plan](../scripts/port/macos_plan.md), MAC-007).
+
+- **For a player:** Graphics > HDR Output and F2 are on the Mac, in both
+  menus, default off. With it on, graded highlights show brighter than
+  white as far as the screen has headroom: always on an XDR display, and on
+  another as it is dimmed. HDR Peak Brightness and HDR Paper White stay
+  Windows' (macOS sets white by the screen's brightness and gives no nits;
+  a call made in drafting, the owner's to correct). The owner did correct
+  the half of it that left the Mac no slider: **HDR Brightness**, below,
+  since 2026-12-12. First turned on in
+  play it shows "HDR Output: On (starts when the game is next launched)";
+  a game launched with it on switches it off and on in play. On a screen
+  with no headroom it says "(this display has no HDR headroom)". Not on
+  Apple TV, and not in a comparison build.
+- **Route:** no second presenter. A game launched with `hdr_output=1` asks
+  SDL for a 16-bit float back buffer (`SDL_GL_FLOATBUFFERS`; the context
+  list is tried again without it if none comes). The renderer's float
+  targets and grade are the Windows ones. The pass at swap
+  (`gfx_hdr.inl`, under `__APPLE__`) copies the frame into the window's
+  back buffer as it is, upright and gamma-encoded, and has SDL swap. macOS
+  shows values above 1 brighter than white while the layer behind the
+  window's view has `wantsExtendedDynamicRangeContent` on
+  (`port/src/port_macos_edr.c`, sent from C through `objc_msgSend` on the
+  main thread, each message checked against the running system first).
+- **Peak:** the grade's peak is the screen's headroom now, less the part
+  HDR Brightness gives the whole picture (all of it at 0%)
+  (`NSScreen.maximumExtendedDynamicRangeColorComponentValue`), read by the
+  main thread once a pass of the event handling while HDR Output is on and
+  handed to the render thread through atomics. It follows the brightness
+  setting; at headroom 1 the shoulder ends at white. The display check is
+  the screen's potential headroom above 1, asked every 120 frames as the
+  Windows check is.
+- **Measured, and what each decided** (macOS 27.2.1, M4 Max, the built-in
+  XDR display, Homebrew SDL2 2.32.10, GL "4.1 Metal"; throwaway programs
+  and visible 10 s runs of Dam, not kept):
+  - `SDL_GL_FLOATBUFFERS` alone gives a float back buffer with 16 red
+    bits; 3.0 written reads back 3.0.
+  - NSView's `wantsExtendedDynamicRangeOpenGLSurface` works only when set
+    before the view's OpenGL surface is first made: set 1.5 s later the
+    screen's headroom stayed 1.20, also with the context updated, and
+    with its drawable cleared and set again. The layer's switch set at
+    1.5 s raised it to 4.00 within 1.5 s. So the game uses the layer's.
+  - Switching the layer's off did not lower the headroom while the window
+    stayed open (4.00 held for 7 s); it fell within a second of the
+    window closing. Nothing above white is drawn then.
+  - With HDR Output on, the first visible run showed a black window while
+    the back buffer, read back before the swap, held the frame. Apple's
+    OpenGL shows nothing when a framebuffer other than the window's is
+    bound at the swap, and the renderer's stays bound while HDR Output
+    runs. The pass now binds the window's, has SDL swap, and binds the
+    renderer's again. A hidden run cannot see this.
+  - Colours below white are read as the 8-bit window's are: screen
+    captures of the 8-bit window, the float window and the float window
+    with HDR Output on (Tone Mapping off, the same moment of Dam's
+    opening) averaged 46.7, 46.6 and 46.6 in blue, 38.7, 38.6, 38.6 in
+    green and 27.8 in red each. So the pass writes the frame unconverted.
+    A screen capture clips at white, so how bright a highlight looks is
+    for the owner's eyes.
+  - In the game's own window the headroom went from 1.20 to 3.18 in 1.1 s
+    and 4.00 in 2.1 s (the brightness the Mac was at; 16.00 at most).
+- **Why the float window is not every game's:** with the float buffer in
+  every game and HDR Output off, pictures were compared with the 8-bit
+  window's in lockstep (six cases, five screenshots each, the float
+  window twice as the control). At the capture settings and at the
+  player's defaults (Tone Mapping and Baked Lighting on) they matched
+  (30 of 30; 27 of 30 against a control of 28 of 30, steps of 1 and 2).
+  With anti-aliasing off (`msaa=1`, the benchmark's matched preset) none
+  of 30 matched, by up to 3 levels in 255, the control matching 30 of 30:
+  there the game draws straight into the window
+  (`game_renders_to_framebuffer` is false in `gfx_pc.cpp`). The likely
+  cause, not isolated, is that a float buffer keeps what an 8-bit one
+  rounds at each blend. The plan's rule for a changed picture was a float
+  buffer only for a game launched with HDR Output on. As built, a game
+  launched with it off matches the build before the change with
+  anti-aliasing off (30 of 30). A game launched with it on keeps its
+  float window when HDR Output is switched off in play, so with
+  anti-aliasing off its picture can differ by those few levels until the
+  next launch.
+- **Loading frames** (FORK-090) stay black with HDR Output on: the pass
+  does not draw over a frame `gfx_sdl2.cpp` has just blanked. By reading
+  alone, not run: the Windows presenter shows the float target whatever
+  was blanked, so such frames may be seen there with HDR Output on.
+- **Pictures by `GE_SHOT`** are read before the pass at swap, as on
+  Windows, so they hold the float frame cut at white.
+- **Test switches:** `GE_MAC_FLOAT_WINDOW=1` or `0` asks for the float or
+  the 8-bit window whatever is saved; `GE_HDR_FORCE=1` runs HDR Output on a
+  screen without headroom, as before.
+- **Deprecated ground:** all of this is Apple's OpenGL, deprecated since
+  macOS 10.14. The layer behind the view is a plain `CALayer` subclass
+  (`_NSOpenGLViewBackingLayer` on macOS 27.2), and `CALayer` has
+  `wantsExtendedDynamicRangeContent` only since macOS 14, so on macOS 11
+  to 13 HDR Output reads as unavailable (by the SDK's header; not run
+  there). The SDK marks that property deprecated since macOS 26 in favour
+  of `preferredDynamicRange`; it works on 27.2. If a later macOS drops it
+  or the float surface, the game logs which and HDR Output reads as
+  unavailable; `preferredDynamicRange` is then the next thing to try.
+- **Sources:** `port/fast3d/gfx_sdl2.cpp` (the float window, the six
+  presenter functions for macOS, the hand-over between threads),
+  `port/fast3d/gfx_hdr.inl` and `gfx_pc.cpp` (the pass and the peak, each
+  under `__APPLE__`), `port/fast3d/gfx_hdr_dxgi.cpp` (its stubs step
+  aside on a Mac), `port/src/port_macos_edr.c` and
+  `port/include/port_macos.h`, `port/include/port_graphics_render.h` (the
+  two macros and the `PORT_HDR_RESTART` state), `port/src/port_graphics.c`,
+  `port_options.c`, `port_watchpages.c`, `port_option_help.c` and
+  `src/game/front.c` (the rows, notes and help).
+- **Cost, HDR Output off** (hidden runs, 1920x1080, unpaced,
+  `bench.py run --smoke --hidden`, medians of three; "before" is commit
+  924e83e5 built into its own tree, since `stock.py` builds only Windows
+  programs; `GE_PROFILE` is Windows code, so there is no profile):
+
+  | Scenario | Preset | Before fps | After fps | Before render ms | After render ms |
+  |---|---|---:|---:|---:|---:|
+  | cradle-fight | default | 417 | 425 | 1.94 | 1.90 |
+  | dam-walk | default | 596 | 591 | 1.23 | 1.23 |
+  | temple-4p | default | 419 | 425 | 1.92 | 1.90 |
+  | cradle-fight | matched | 924 | 888 | 0.73 | 0.72 |
+  | dam-walk | matched | 1235 | 1236 | 0.44 | 0.43 |
+  | temple-4p | matched | 944 | 957 | 0.65 | 0.65 |
+
+  Each difference in fps is inside the runs' own range (up to 7% for
+  cradle-fight matched). A first session, with the executable from before
+  three small functions changed place in `gfx_sdl2.cpp`, gave the same:
+  422 to 424, 590 to 589 and 425 to 431 at default; 869 to 914, 1,231 to
+  1,291 and 976 to 996 matched.
+- **Cost, HDR Output on** (the same session kind, one executable, Tone
+  Mapping on in both; a temporary preset, not kept):
+
+  | Scenario | HDR off fps | HDR on fps | HDR off render ms | HDR on render ms | HDR off swap ms | HDR on swap ms |
+  |---|---:|---:|---:|---:|---:|---:|
+  | cradle-fight | 392 | 446 | 2.10 | 1.73 | 0.45 | 0.50 |
+  | dam-walk | 537 | 637 | 1.39 | 1.10 | 0.45 | 0.46 |
+  | temple-4p | 317 | 327 | 2.66 | 2.46 | 0.49 | 0.59 |
+
+  HDR Output on measured faster, by 3 to 19%, beyond the runs' range, in
+  two sessions. The cause was not isolated. It is not the float window:
+  the same runs with `GE_MAC_FLOAT_WINDOW=1` and HDR Output off gave 386,
+  523 and 313 fps. The draws are the same (240, 127 and 189 a frame). Two
+  things differ and either may be it: the grade's HDR branch leaves out
+  the filmic curve, and the anti-aliased frame is resolved into a texture
+  and copied, not blitted into the window. These are hidden windows, for
+  which the screen's headroom stayed 1.20: what the system spends showing
+  extended range is not in them, and no visible run was timed.
+- **Late loads** (`late_load_audit.py`, hidden, original textures, 26
+  stages): the build before, this build, and this build with
+  `hdr_output=1` logged the same late events in all 26 by kind and name.
+  HDR Output's program and float targets are made on the first frame of a
+  game launched with it on.
+- **A first-use stall the audit does not name, recorded as the feature's
+  price.** The first of three full audits with HDR Output on had one
+  frame of 45 to 55 ms in play in eight stages (Dam at tick 1,197, where
+  the intro ends), all in the renderer and none in the swap; the two
+  later ones and six repeats of Dam and Silo had none. It is macOS's own
+  pipeline cache: Apple's OpenGL builds a Metal pipeline the first time a
+  program draws into a target of a new format, and keeps it for later
+  launches (`com.apple.metal` under the user's cache folder was last
+  written during that first audit). The same holds without HDR Output: a
+  target never used on this Mac (8x anti-aliasing) gave frames of 12 to
+  21 ms on Dam's first run and none on its second, HDR Output off and on
+  alike, the cache growing on each first run. So a player meets these
+  frames once after first turning HDR Output on, as after first changing
+  anti-aliasing, and not again while macOS keeps its cache. The shader
+  prewarm compiles programs and draws nothing, so it does not reach
+  this; drawing each program into the frame's own format while loading
+  would, for every setting and not this one alone, and is not done.
+  The owner's first launch with HDR Output on (2026-12-12, visible,
+  system fullscreen at 3456x2168, 2x anti-aliasing) had four frames of 41
+  to 99 ms in the menus before play, 28 to 79 ms of each in the renderer;
+  the launch before it, HDR Output off in a 640x480 window, had one of
+  50 ms there. The next launch, HDR Output on at the same size, had none
+  over 50 ms in the menus, so the longer ones did not come back; play on
+  Dam began with one frame of 41 ms in the first and 32 ms in the next,
+  and then held 120 frames a second (worst frame 9.4 ms over 20 s).
+- **Switching in play** (the owner's F2 presses, same launch, visible):
+  the first switch off took one frame of 83 ms, 52 ms of it in the
+  renderer; each of the five switches after it, off or on, took one frame
+  of 25 to 26 ms, 18 to 23 ms in the renderer, or none the log names.
+  Each switch on read the screen's headroom as 4.00 times white at once,
+  the window having kept its extended range since launch.
+- **Checks (2026-12-11 and 12, on the owner's Mac, every game window
+  hidden unless said):**
+  - `test_macos_host.sh` (64-bit) with the new `test_macos_edr.c`: the
+    display rule, the peak, the message table with and without AppKit
+    loaded, a layer class with and without the switch, a missing window.
+    `test_ads.sh`'s Graphics page test gained the next-launch note.
+    `macos_harnesses.sh`: 62 passed, 2 skipped by name, 0 failed.
+  - `macos_platform.py check`: 15 of 15 cases, the new case (o) among
+    them (HDR Output saved on, `GE_HDR_FORCE=1`, `GE_GLSHADOW_CHECK=1`:
+    a float back buffer, the extended range asked for, the headroom read,
+    no refusal, no remembered GL state unlike the driver's), with seven
+    tests of its log reading in `test_macos_platform_strict_cases.py`.
+  - The 20 missions (`audit_buffers.py --mission-smoke --video`): 20 pass,
+    HDR Output off. With HDR Output and Tone Mapping on, six lockstep
+    cases (Dam, Facility, Runway, Statue, Cradle, Temple with four
+    players) passed with 0 mismatches of remembered GL state.
+  - Pictures with HDR Output off against the build before: 30 of 30
+    lockstep screenshots identical with anti-aliasing off, and 30 of 30
+    at the capture settings.
+  - Comparison builds (`GE_COMPARE`, which keep the 8-bit window and have
+    no HDR Output row) of this change and of the commit before:
+    `lp64_equiv.py run --video`, five sets, two repeats each, then
+    `compare`: simulation 38 of 38 streams identical, pictures 38 of 38,
+    sound 24 of 24. The aarch64 Linux run was not made again; the commit
+    before is what was last compared with it.
+  - The 64-bit gate in the aarch64 container (401 and 446 files compiled,
+    0 failed), `narrowing`, `unprototyped` and the pointer-type check
+    there; `lp64_casts.py check` and `lp64_overlays.py check --no-defects`
+    on the host; the settings placement and reset checks; the standards
+    checks.
+  - Seen in a visible window (10 s runs of Dam, announced): the picture
+    with HDR Output on, and the screen's headroom rising to 4.00.
+- **Above white on the screen, measured** (2026-12-12; `screencapture -H`
+  of a visible window, decoded to extended linear sRGB with 1.0 as white;
+  throwaway programs, not kept):
+  - The window reads float values as extended sRGB: 1.25, 1.5 and 1.75
+    written showed as 1.66, 2.53 and 3.63 times white, and 3.0 as the
+    headroom, 4.00. With neither the layer's switch nor the view's flag
+    the same 3.0 showed as 1.00. The switch and the flag showed alike.
+  - The grade encodes with a 2.2 power, above white as below it, so a
+    highlight shows up to 7% brighter than the grade's figure and the top
+    of the shoulder clips at the headroom. Left as it is.
+  - How much of the picture goes above white depends on the level. With
+    the owner's settings (Brightness 150, Contrast 90, Intensity 50, Glow
+    100, Auto Exposure 60) in a 640x480 window, the opening view of Dam
+    had 0.025% of the window above white with HDR Output on, the
+    brightest at 2.21, and was the same picture otherwise (99th
+    percentile 0.51, against 0.50 with it off). Surface's had 2.2% above
+    white, its 90th percentile at 0.90 against 0.72 and its 99th at 1.33
+    against 0.89.
+  - The owner, playing Dam in fullscreen and pressing F2, saw no
+    difference between on and off (2026-12-12). That is the grade, which
+    is the Windows one: it lifts only what is near white, and Dam's
+    opening has almost none. On Surface, looking at the snow, the owner
+    saw "a slight difference", and asked for a setting that lifts every
+    pixel, with a top end that is drastically brighter, for comparing.
+- **HDR Brightness (2026-12-12, at the owner's request; macOS only).**
+  A row under HDR Output in both menus, 0 to 100% in steps of 5, default
+  75, `hdr_brightness` in `[display]`; it changes as it is moved. Windows
+  has HDR Paper White for this and does not get the row.
+  - **What it is:** the share of the screen's HDR range the whole picture
+    takes; the rest stays as room for highlights. The owner chose a share
+    of the range over a fixed multiplier, and the whole frame (HUD, text
+    and menus too) over the 3D scene alone, which would have needed Tone
+    Mapping on, done nothing in menus and edited the grade Windows
+    shares.
+  - **Default 75%** (the owner's choice, 2026-12-12): built with 0, the
+    picture from before the setting, until the owner had tried it. They
+    played Surface in fullscreen at a headroom of 4.00, stepped the
+    slider in two stretches of play, stopped at 75% and asked for that
+    as the default. At a headroom of 4 it shows the picture 2.83 times
+    white and leaves highlights 1.41 times more. So HDR Output, turned
+    on, now brightens the whole picture on a Mac, as it does on Windows
+    through Paper White; 0% is the highlights-only picture MAC-007
+    first had. The log of that run had no error and no frame over 15 ms
+    in the stretches where the slider moved (fullscreen 3456x2168, 120
+    fps).
+  - **The sum:** with headroom `h` and the setting `t` from 0 to 1, the
+    frame is shown `h^t` times brighter and the grade's peak is
+    `h / h^t`. At 0% that is 1 and `h`; at 100%, `h` and 1 (the grade's
+    shoulder then ends at the picture's white); at 50% with a headroom of
+    4, the picture is 2 times white and highlights reach 2 times more.
+    `portMacEdrPictureScale` and `portMacEdrGradePeak` in
+    `port/src/port_macos_edr.c`, which ask AppKit nothing; a share
+    outside 0 to 100 is held to its ends, and a screen with no headroom,
+    or no number for one, scales nothing.
+  - **Where:** `gfx_sdl2.cpp` gives the renderer both figures from the
+    headroom it already keeps in an atomic (`gfx_sdl_mac_edr_peak`, which
+    `gfx_pc.cpp` already called, and `gfx_sdl_mac_edr_scale`). The pass
+    at swap (`gfx_hdr.inl`, the Mac shader) multiplies the frame by the
+    scale in linear light, decoding and encoding with the sRGB curve,
+    because that is how the window reads what it is given (measured,
+    above); at a scale of exactly 1 it copies the frame untouched. The
+    scale goes in the `uScale` uniform the Windows pass already had,
+    whose location is kept from link time. No GL query, no new program,
+    target or texture.
+  - **What a player gives up for it:** the brightness keys change the
+    game's picture less as the setting rises, and at 100% not at all,
+    since the picture is then at the panel's limit whatever the screen's
+    white is. White text and the menu folders are as bright as the rest.
+    With HDR Output off or not running the setting does nothing.
+  - **Input:** an ordinary option row, so keyboard, mouse and gamepad
+    change it as they do the other sliders; Home / End reach it and
+    Page Up / Page Down step it in play, with "(HDR Output is off)" in
+    the message when it is.
+  - **On the screen, measured** (visible 640x480 window, Surface's
+    opening view, the owner's settings, headroom 4.00, `screencapture
+    -H` as above; brightest channel as multiples of the screen's white):
+
+    | HDR Brightness | Median | 90th percentile | 99th | Brightest | Mean luminance | Above white |
+    |---|---:|---:|---:|---:|---:|---:|
+    | 0% | 0.316 | 0.898 | 1.327 | 1.878 | 0.345 | 2.2% |
+    | 50% | 0.630 | 1.791 | 2.526 | 3.232 | 0.687 | 21.1% |
+    | 100% | 1.261 | 3.082 | 3.671 | 4.010 | 1.313 | 58.0% |
+
+    The 0% row is the earlier Surface capture to the last digit. The
+    median, which the grade's shoulder does not reach, is 1.99 times
+    brighter at 50% and 3.99 times at 100%, for 2 and 4 by the sum, and
+    nothing passes the headroom. The HUD was not measured apart from the
+    picture: the pass scales the frame whole.
+  - **Checks (2026-12-12, hidden unless said):** `test_macos_edr.c`'s six
+    new cases (written first, and failing until the two functions
+    existed) and `test_graphics.c`'s default and clamp, in
+    `test_macos_host.sh` and the 62 harnesses of `macos_harnesses.sh`;
+    the settings placement and reset checks; `macos_platform.py check`,
+    15 of 15, with case (o) now at `hdr_brightness=50`, so the scaled
+    copy runs under `GE_GLSHADOW_CHECK=1`; Dam, Surface, Facility,
+    Frigate, Statue and Temple for two players in lockstep with HDR
+    Output on at 0% and at 50%, each with 0 GL state mismatches; and the
+    30 pictures kept from those runs at 0%, identical to the same runs
+    of the executable from before the setting.
+  - **Cost** (`bench.py run --hidden`, the three smoke scenarios, 1920x1080,
+    unpaced, medians of three; "before" is this branch's executable from
+    before the setting, run in turn with this one; hidden windows, whose
+    screen kept a headroom of 1.20, so 100% scaled by 1.2):
+
+    | Scenario | Settings | Before fps | After fps | Before render ms | After render ms |
+    |---|---|---:|---:|---:|---:|
+    | dam-walk | default (HDR Output off) | 584 | 568 | 1.26 | 1.28 |
+    | cradle-fight | default (HDR Output off) | 396 | 410 | 2.03 | 1.97 |
+    | temple-4p | default (HDR Output off) | 435 | 431 | 1.85 | 1.87 |
+    | dam-walk | matched | 1234 | 1197 | 0.46 | 0.46 |
+    | cradle-fight | matched | 858 | 872 | 0.79 | 0.76 |
+    | temple-4p | matched | 966 | 940 | 0.67 | 0.67 |
+    | dam-walk | HDR Output on, 0% | 727 | 758 | 0.84 | 0.82 |
+    | cradle-fight | HDR Output on, 0% | 483 | 498 | 1.47 | 1.45 |
+    | temple-4p | HDR Output on, 0% | 550 | 555 | 1.19 | 1.19 |
+    | dam-walk | HDR Output on, 100% | 815 | 821 | 0.81 | 0.80 |
+    | cradle-fight | HDR Output on, 100% | 529 | 528 | 1.40 | 1.42 |
+    | temple-4p | HDR Output on, 100% | 614 | 615 | 1.17 | 1.17 |
+
+    The executable from before ignores the key, so its two HDR rows are
+    the same settings: they differ by up to 12% between the two blocks of
+    runs, which is how far this session drifted, and only a row's own
+    pair compares. No pair differs by more than 4% in fps or 0.06 ms in
+    the renderer, in either direction, against run-to-run ranges of 1 to
+    13%; the scaled copy at 100% is within 1% and 0.02 ms of the plain
+    one. No cost measured. Visible runs, where the screen's headroom
+    rises to 4, were not timed.
+  - **Late loads:** `late_load_audit.py --no-pack --stage dam --stage
+    surface`, hidden, with `hdr_output=1` at 0% and at 50%: the same
+    1,542 and 431 late events by kind and name (`--compare`). The pass
+    uses the program HDR Output already compiled.
+  - **64-bit gate:** in the aarch64 container, `lp64_diagnostics.py gate`
+    (401 and 446 files compiled, 0 failed), `narrowing --check` (0) and
+    `unprototyped --check` (3, all allowed); on the host, `lp64_casts.py
+    check` (24, all allowed) and `lp64_overlays.py check --no-defects`
+    (0 defect lines).
+  - **What the kept pictures do not show:** `GE_SHOT` reads the frame
+    before the pass at swap, so the scale is never in them, and the
+    harness's pictures were the same with Tone Mapping off as on, so the
+    grade's peak is not in them either (not traced). They show that the
+    scene is drawn as before; the table above is the check of the rest.
+- **On `macos/strict`, over the pipeline warm-up (2026-12-12).** The
+  work was committed on its own branch and rebased onto `macos/strict`,
+  one commit over [FORK-131](FORK-131.md), with no conflict. The combined
+  tree was rebuilt and checked, hidden: `test_macos_host.sh`, the 62
+  harnesses, `macos_platform.py check` (15 of 15), the 64-bit gate (401
+  and 446 files, 0 failed; 0 narrowings; 3 unprototyped calls, 24 casts
+  and 1,662 overlay sites, all allowed or reviewed), and
+  `late_load_audit.py` on Dam, Surface and Silo with HDR Output off and
+  on: the same late events and no long frame either way. FORK-131 draws
+  each combiner program once while loading, again when a target's format
+  changes, which is the case the first-use stall above describes for the
+  float targets; it does not cover the grade or the pass at swap, and
+  these audits ran on a warm pipeline cache, so that stall with HDR
+  Output on was not measured again.
+- **Not done:** a resize, a move to a monitor without headroom; any Mac
+  or display but this one; macOS 11 to 26; HDR Brightness on a screen
+  whose headroom is not 4. The new row was not photographed in either
+  menu: `GE_MENU=zgraphics` opens Enemies, because `portMenuHarnessSheet`
+  in `src/game/front.c` tests `zg` for `zguards` first (so since
+  FORK-081; left as found). The row's text is in the executable and the
+  placement check passes. The review gallery is stale for the strict-tier files
+  (`hand_gallery.py verify` says so) until the laptop regenerates it, so
+  none of this is on `main`. The Windows program is untouched by reading
+  (every renderer edit is under `__APPLE__`, bar the stubs' `#elif`) and
+  was not built here.

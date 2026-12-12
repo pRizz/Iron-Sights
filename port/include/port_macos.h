@@ -246,6 +246,62 @@ int portMacSaveTransferProbeKind(const char *maybeValue);
  * which the toggle would bring onto the screen. It returns 1 when the
  * message was sent and 0 when it was not. */
 int portMacWindowToggleFullScreen(void *nsWindow);
+
+/* portMacMessageIsThere is the panels' check of one message, for the other
+ * files that send AppKit messages from C: 1 when className has selector (a
+ * class method when onClass) with the type encoding types, as
+ * port_macos_panel.c's table writes them. */
+int portMacMessageIsThere(const char *className, const char *selector, int onClass, const char *types);
+
+/* HDR Output on a Mac (MAC-007, FORK-082, port/src/port_macos_edr.c). The
+ * game's picture goes out through its window's own OpenGL surface, a float
+ * one; the system shows that surface's values above 1 as brighter than white
+ * only while the layer behind the window's content view asks for it, and
+ * only as far as the screen's headroom. White is the screen's own white at
+ * its brightness, so
+ * there are no nits to set: the headroom is how many times white the screen
+ * can show now, 1 when it has none.
+ *
+ * portMacEdrMissing counts the messages these calls send that this system
+ * lacks or types differently, and names the first; 0 on a system that has
+ * them all.
+ *
+ * portMacEdrSetWanted switches the request on or off for the layer behind
+ * nsWindow's content view, which is there once the view has its OpenGL
+ * surface. portMacEdrHeadroom reads the headroom of the screen nsWindow is
+ * on: current is what it shows now, which rises over a second or two after
+ * the request and follows the brightness setting, and potential is the most
+ * it could. Both return 1 when done and 0, changing nothing, off the main
+ * thread, for NULL, on a system missing a message, and for a view without
+ * its layer yet or a window on no screen (a hidden window has one all the
+ * same, on the Mac this was measured on). portMacEdrSetWanted returns -1,
+ * and will every time, when the layer has no such switch
+ * (portMacEdrLayerHasSwitch, 1 when the class of that name takes it).
+ * Switching the request off does not lower the screen's headroom while the
+ * window stays open (measured: 4.00 held for 7 s); nothing above white is
+ * drawn then, so nothing shows.
+ *
+ * portMacEdrDisplayReady is the rule for "this screen can show HDR Output":
+ * the window's back buffer is a float one and the screen's potential
+ * headroom is above 1. portMacEdrPeak is a headroom as the renderer uses
+ * it, never below 1 (white).
+ *
+ * HDR Brightness (hdr_brightness, 0 to 100) is the share of the headroom
+ * the whole picture takes: portMacEdrPictureScale is how many times
+ * brighter than white the frame is shown, the headroom to the power of the
+ * share, and portMacEdrGradePeak the room left above the picture for the
+ * grade's highlights, the headroom over that scale. At 0 they are 1 and
+ * the headroom, the picture from before the setting; at 100 the headroom
+ * and 1. A share outside the range is held to its ends. None of these
+ * asks AppKit anything. */
+int portMacEdrMissing(const char **className, const char **selector);
+int portMacEdrSetWanted(void *nsWindow, int wanted);
+int portMacEdrLayerHasSwitch(const char *layerClassName);
+int portMacEdrHeadroom(void *nsWindow, double *current, double *potential);
+int portMacEdrDisplayReady(int floatBackBuffer, double potential);
+double portMacEdrPeak(double current);
+double portMacEdrPictureScale(double current, int percent);
+double portMacEdrGradePeak(double current, int percent);
 #endif
 
 #ifdef __cplusplus

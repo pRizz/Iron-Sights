@@ -48,9 +48,15 @@ static const struct PortOptHelp sHelp[] = {
     { "tone_grain",         "With Tone Mapping: a subtle moving film grain." },
     { "tone_auto_exposure", "With Tone Mapping: darkens bright scenes (snow) like your eyes adjusting. Dark ones stay dark." },
     { "tone_adapt_speed",   "With Tone Mapping: how fast Auto Exposure adjusts. 100% is about half a second." },
+#ifdef __APPLE__
+    /* MAC-007: no system switch on a Mac; the headroom is the screen's, and grows as an ordinary one is dimmed */
+    { "hdr_output",         "Brighter highlights on an XDR display, or a dimmed one. First turned on, it starts at the next launch. Toggle: F2." },
+#else
     { "hdr_output",         "Brighter highlights on an HDR display (Windows HDR on). Best with Tone Mapping. Toggle: F2." },
+#endif
     { "hdr_peak",           "HDR Output: your display's brightest highlight. Match its rated peak." },
     { "hdr_paper_white",    "HDR Output: brightness of white (HUD, stock image). Windows' SDR default is 200." },
+    { "hdr_brightness",     "HDR Output: how much of the screen's HDR range the whole picture takes. 0% keeps white at the screen's white, for highlights only." },
     { "baked_lighting",     "Ray-traced shadowing and bounce light baked into each level as it loads. Toggle: F4." },
     { "baked_lighting_strength", "How strongly Baked Lighting changes the level's own lighting. 100% is the bake." },
     { "graphics_viewmodel", "Tone Mapping and Baked Lighting also reach your gun, hands and arms. Toggle: F7." },

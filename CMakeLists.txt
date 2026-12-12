@@ -725,11 +725,14 @@ endif()
 # names. Only that build has a window for a panel to open over, so no other
 # compiles the file, tvOS included (it has no AppKit). Under every warning,
 # like port_macos.c.
+# MAC-007: so are HDR Output's two calls (port_macos_edr.c, FORK-082).
 if(APPLE AND GE_VIDEO AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
-    set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_macos_panel.c APPEND PROPERTY
+    set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_macos_panel.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_macos_edr.c APPEND PROPERTY
         COMPILE_OPTIONS -Wall -Wextra -Werror)
 else()
-    list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_macos_panel.c)
+    list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_macos_panel.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_macos_edr.c)
 endif()
 
 # Testing convenience: every solo mission, bonus stage and difficulty

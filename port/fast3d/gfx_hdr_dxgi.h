@@ -1,4 +1,7 @@
-/* FORK-082: HDR Output's DXGI presenter (gfx_hdr_dxgi.cpp); stubs off Windows. */
+/* FORK-082: HDR Output's presenter: DXGI on Windows (gfx_hdr_dxgi.cpp), the
+ * window's own float back buffer on a Mac (MAC-007, gfx_sdl2.cpp, where
+ * target and shutdown switch the window's extended range and display gives
+ * the screen's headroom in place of nits); stubs elsewhere. */
 #ifndef GFX_HDR_DXGI_H
 #define GFX_HDR_DXGI_H
 

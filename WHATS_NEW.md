@@ -15,6 +15,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 - Changed Glass Reflections, Tone Mapping and pistol arms to draw in less time, for faster frames ([FORK-130](fork_changes/FORK-130.md))
 - Fixed short stalls on a Mac the first time each kind of surface was drawn after installing or updating the game; that work is now done as the game starts, so the first start after an install or update takes two seconds longer ([FORK-131](fork_changes/FORK-131.md))
+- Added HDR Output on Mac: a picture brighter than white on an XDR or dimmed display, from the launch after you turn it on; HDR Brightness sets how much of the screen's range it takes, 75% to start (Iron Sights > Graphics) ([FORK-082](fork_changes/FORK-082.md))
 
 ## 2026-12-11
 

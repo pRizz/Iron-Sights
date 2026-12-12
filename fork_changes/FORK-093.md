@@ -4791,3 +4791,41 @@ the next run on `main`. `publish` never needed it. The package is now run
 only on `macos-26` and the owner's Mac; macOS 11 to 25 are held by the
 compiler's availability errors and the packager's `minos` checks alone,
 as `macos.md` says.
+
+**MAC-007 (2026-12-11): HDR Output.** The plan listed HDR output as a
+non-goal; the owner asked for it on a Mac with an XDR display, and it is the
+plan's seventh milestone, added after the plan closed. What it does, what
+was measured for it and its checks are in [FORK-082](FORK-082.md), "HDR
+Output on macOS"; the guide's window section has the three things a later
+change must keep. What it means for this entry's rules:
+
+- **Files.** The AppKit calls are in a new macOS-only file,
+  `port/src/port_macos_edr.c` (`port/include/port_macos.h`; `-Wall -Wextra
+  -Werror`; `test_macos_edr.c` in `test_macos_host.sh`), with a table of
+  the messages it sends, checked before any is sent, as the panel file
+  has. `port_macos_panel.c` exports its check of one message
+  (`portMacMessageIsThere`) for it. No Objective-C is compiled.
+- **Edits under `port/fast3d/`** are inside `__APPLE__` (and not tvOS),
+  with one exception: in `gfx_hdr_dxgi.cpp` the line that opens the
+  presenter's stubs went from `#else` to `#elif !defined(__APPLE__) ||
+  TARGET_OS_TV`, because a Mac's presenter functions are in
+  `gfx_sdl2.cpp`, beside the window they act on. Windows compiles the
+  branch above it and every other platform the stubs, as before.
+- **Shared files outside the renderer:** the settings rows moved from four
+  copies of a Windows test to two macros in `port_graphics_render.h`, and
+  that header's HDR states gained `PORT_HDR_RESTART`, which only a Mac's
+  renderer sets. A Windows or Linux build has the rows and notes it had.
+  HDR Brightness (2026-12-12) added a third macro,
+  `PORT_HDR_BRIGHTNESS_AVAILABLE`, true only on macOS, and one field,
+  `hdr_brightness`, to the settings the renderer reads; every platform
+  reads and saves the key, and only a Mac has its row or uses it.
+- **Branch.** Made on `claude/hdr-mac-1693b0`, cut from `main` while
+  `macos/strict` stood 212 commits behind it. The owner had it committed
+  to `macos/strict` on 2026-12-12, once that branch had been brought up
+  to `main` for the pipeline warm-up (FORK-131), which it now sits on.
+  Its renderer files are strict tier and the gallery is pending on it
+  (`midas.galleryDefer`): it reaches `main` through the laptop's
+  regeneration, as the other strict-tier macOS work did.
+- **Platform check:** case (o), HDR Output saved on, with HDR Brightness
+  at 50% since 2026-12-12, in `macos_platform_strict_cases.py`; 15 cases
+  with the ROM.

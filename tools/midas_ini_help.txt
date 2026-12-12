@@ -544,15 +544,33 @@ padN_stickmode.
   tone_adapt_speed    | 100        | [display] 25-400 (%): how fast it
                       |            | adapts (100: ~0.4 s to brighter
                       |            | scenes, ~1.7 s to darker)
-  hdr_output          | 0          | [display] HDR Output (Windows). 1 = a
-                      |            | DXGI scRGB swap chain presents the
-                      |            | frame, with graded highlights above
-                      |            | paper white, while Windows has HDR on
-                      |            | for the monitor; toggle F2
-  hdr_peak            | 1000       | [display] 400-2000 nits: the display's
-                      |            | peak brightness for HDR Output
-  hdr_paper_white     | 200        | [display] 80-480 nits: the brightness
-                      |            | of white (HUD, stock image) in HDR
+  hdr_output          | 0          | [display] HDR Output (Windows, macOS).
+                      |            | 1 = graded highlights go above white;
+                      |            | toggle F2. Windows: a DXGI scRGB swap
+                      |            | chain presents the frame while Windows
+                      |            | has HDR on for the monitor. macOS 14
+                      |            | or later: the window's own float
+                      |            | surface shows them, as far as the
+                      |            | screen has headroom above white (an
+                      |            | XDR display, or one that is dimmed).
+                      |            | The window is made float only when
+                      |            | this is 1 at launch, so first turned
+                      |            | on in play it starts with the next
+                      |            | launch
+  hdr_peak            | 1000       | [display] Windows. 400-2000 nits: the
+                      |            | display's peak brightness for HDR
+                      |            | Output
+  hdr_paper_white     | 200        | [display] Windows. 80-480 nits: the
+                      |            | brightness of white (HUD, stock image)
+                      |            | in HDR. macOS sets both by the screen
+  hdr_brightness      | 75         | [display] macOS. 0-100%: the share of
+                      |            | the screen's HDR range the whole
+                      |            | picture takes with HDR Output on. 0
+                      |            | keeps white at the screen's white, so
+                      |            | only highlights go above it; 100
+                      |            | shows the whole picture as bright as
+                      |            | the screen allows and leaves the
+                      |            | highlights no room
   baked_lighting      | 1          | [display] Baked Lighting. 1 = ray-
                       |            | traced ambient occlusion and bounce
                       |            | light baked into the room vertex

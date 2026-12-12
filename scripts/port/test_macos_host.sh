@@ -15,6 +15,8 @@
 # from test_macos_panel.c (MAC-003 Task 7), port/src/port_macos_panel.c's
 # rule for a file panel's answer and that AppKit has every message the panel
 # code sends, with the types it was written for. No panel is opened. And,
+# built on its own from test_macos_edr.c (MAC-007), port/src/port_macos_edr.c's
+# two rules for HDR Output and the same check of the messages it sends. And,
 # built on their own from test_macos_keys.c and test_macos_display_mode.c
 # (MAC-003 Task 10), the ten Option and Command key names the game reads in
 # a midas.ini from Windows, Linux or a Mac (port/src/port_key_names.c since
@@ -87,6 +89,13 @@ for width in $widths; do
         -DGE_VIDEO=1 scripts/port/test_macos_panel.c port/src/port_macos_panel.c port/src/port_macos.c \
         -framework CoreGraphics -lobjc -o "$work/panel$width"
     "$work/panel$width"
+    # HDR Output's calls (MAC-007): the same check of its messages, and its
+    # two rules. No window is made.
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        -DGE_VIDEO=1 scripts/port/test_macos_edr.c port/src/port_macos_edr.c port/src/port_macos_panel.c \
+        port/src/port_macos.c -framework CoreGraphics -lobjc -o "$work/edr$width"
+    "$work/edr$width"
     # The tvOS form of the bundle's resources and the player's folder
     # (TV-003 Task 1): the same file, compiled as the tvOS trees compile it.
     # shellcheck disable=SC2046  # harness_flags prints separate flags

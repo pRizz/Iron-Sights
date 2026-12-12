@@ -2529,6 +2529,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "hdr_output=0\n");
     fprintf(f, "hdr_peak=1000\n");
     fprintf(f, "hdr_paper_white=200\n");
+    fprintf(f, "hdr_brightness=%d\n", PORT_HDR_BRIGHTNESS_DEFAULT);
     fprintf(f, "baked_lighting=%d\n", PORT_BAKED_LIGHTING_DEFAULT);
     fprintf(f, "baked_lighting_strength=100\n");
     fprintf(f, "graphics_viewmodel=1\n");

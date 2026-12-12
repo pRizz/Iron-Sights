@@ -26,6 +26,7 @@
 #include "port_enhanced_fonts.h"
 #include "port_download_page.h"   /* FORK-052, FORK-053 */
 #include "port_state.h"           /* FORK-014: PORT_STATE_AVAILABLE */
+#include "port_graphics_render.h" /* FORK-082: PORT_HDR_OUTPUT_AVAILABLE */
 #include "port_settings_reset.h"  /* FORK-103 */
 #include "port_whats_new.h"       /* FORK-117 */
 #ifdef GE_UPDATER
@@ -273,10 +274,15 @@ static const struct PortWatchRowDef sIsGraphics[] = {
     { PWROW_OPT,       "tone_grain",       NULL, 0, 0 },
     { PWROW_OPT,       "tone_auto_exposure", NULL, 0, 0 },
     { PWROW_OPT,       "tone_adapt_speed", NULL, 0, 0 },
-#if defined(_WIN32) && !defined(GE_XBOX)
+#if PORT_HDR_OUTPUT_AVAILABLE
     { PWROW_OPT,       "hdr_output",       NULL, 0, 0 },
+#endif
+#if PORT_HDR_NITS_AVAILABLE
     { PWROW_OPT,       "hdr_peak",         NULL, 0, 0 },
     { PWROW_OPT,       "hdr_paper_white",  NULL, 0, 0 },
+#endif
+#if PORT_HDR_BRIGHTNESS_AVAILABLE
+    { PWROW_OPT,       "hdr_brightness",   NULL, 0, 0 },
 #endif
     { PWROW_OPT,       "baked_lighting",   NULL, 0, 0 },
     { PWROW_OPT,       "baked_lighting_strength", NULL, 0, 0 },

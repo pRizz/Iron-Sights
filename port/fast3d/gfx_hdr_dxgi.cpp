@@ -15,6 +15,10 @@
 
 #include "gfx_hdr_dxgi.h"
 
+#ifdef __APPLE__
+#include <TargetConditionals.h> /* MAC-007: a Mac's presenter is its window (gfx_sdl2.cpp) */
+#endif
+
 #if defined(_WIN32) && !defined(GE_XBOX)
 
 #include <windows.h>
@@ -322,7 +326,7 @@ extern "C" bool gfx_hdr_dxgi_display(SDL_Window* window, float* peak_nits, float
     return hdr;
 }
 
-#else /* not Windows: no presenter */
+#elif !defined(__APPLE__) || TARGET_OS_TV /* not Windows or a Mac: no presenter */
 
 extern "C" bool gfx_hdr_dxgi_target(SDL_Window*, uint32_t, uint32_t, unsigned) { return false; }
 extern "C" bool gfx_hdr_dxgi_lock(void) { return false; }

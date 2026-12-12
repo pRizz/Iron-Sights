@@ -86,7 +86,7 @@ static const char *const sResetIsGraphics[] = {
     "graphics_look", "tone_mapping", "tone_brightness", "tone_contrast", "tone_intensity", "vibrance",
     "tone_clarity", "tone_sharpen", "tone_glow", "tone_saturation", "tone_temperature", "tone_split",
     "tone_split_colours", "tone_fade", "tone_vignette", "tone_grain", "tone_auto_exposure", "tone_adapt_speed",
-    "hdr_output", "hdr_peak", "hdr_paper_white", "baked_lighting", "baked_lighting_strength",
+    "hdr_output", "hdr_peak", "hdr_paper_white", "hdr_brightness", "baked_lighting", "baked_lighting_strength",
     "graphics_viewmodel",
 };
 /* mipmaps is on no page (it is one of Classic Mode's parts), so Video owns it */

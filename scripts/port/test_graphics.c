@@ -24,7 +24,8 @@ static void testGraphicsDefaults(void)
     static const struct { const char *key; s32 value; } defaults[] = {
         { "tone_mapping", PORT_TONE_MAPPING_DEFAULT }, { "vibrance", PORT_VIBRANCE_DEFAULT },
         { "hdr_output", PORT_HDR_OUTPUT_DEFAULT }, { "hdr_peak", PORT_HDR_PEAK_DEFAULT },
-        { "hdr_paper_white", PORT_HDR_PAPER_DEFAULT }, { "baked_lighting", PORT_BAKED_LIGHTING_DEFAULT },
+        { "hdr_paper_white", PORT_HDR_PAPER_DEFAULT }, { "hdr_brightness", PORT_HDR_BRIGHTNESS_DEFAULT },
+        { "baked_lighting", PORT_BAKED_LIGHTING_DEFAULT },
         { "baked_lighting_strength", PORT_BAKED_STRENGTH_DEFAULT },
         { "graphics_viewmodel", PORT_GRAPHICS_VIEWMODEL_DEFAULT },
         { "tone_brightness", PORT_BRIGHTNESS_DEFAULT }, { "tone_contrast", PORT_CONTRAST_DEFAULT },
@@ -67,6 +68,11 @@ static void testGraphicsClamps(void)
     assert(portJoyPortOptionSet("vibrance", 150) && portJoyPortOptionGet("vibrance", &v) && v == 100);
     assert(portJoyPortOptionSet("hdr_peak", 100) && portJoyPortOptionGet("hdr_peak", &v) && v == 400);
     assert(portJoyPortOptionSet("hdr_paper_white", 1000) && portJoyPortOptionGet("hdr_paper_white", &v) && v == 480);
+    /* HDR Brightness (macOS): a share of the screen's headroom, held to 0-100; three quarters by default */
+    assert(PORT_HDR_BRIGHTNESS_DEFAULT == 75);
+    assert(portJoyPortOptionSet("hdr_brightness", 150) && g_PortGraphicsRender.hdr_brightness == 100);
+    assert(portJoyPortOptionSet("hdr_brightness", -5) && portJoyPortOptionGet("hdr_brightness", &v) && v == 0);
+    assert(portJoyPortSetOption("hdr_brightness", "50") && g_PortGraphicsRender.hdr_brightness == 50);
     bakeChanges = 0;
     assert(portJoyPortOptionSet("baked_lighting_strength", 5));
     assert(portJoyPortOptionGet("baked_lighting_strength", &v) && v == 25 && bakeChanges == 1);
@@ -82,6 +88,7 @@ static void testGraphicsClamps(void)
     assert(portJoyPortOptionSet("tone_sharpen", PORT_SHARPEN_DEFAULT));
     assert(portJoyPortOptionSet("hdr_peak", PORT_HDR_PEAK_DEFAULT));
     assert(portJoyPortOptionSet("hdr_paper_white", PORT_HDR_PAPER_DEFAULT));
+    assert(portJoyPortOptionSet("hdr_brightness", PORT_HDR_BRIGHTNESS_DEFAULT));
     assert(portJoyPortOptionSet("baked_lighting_strength", PORT_BAKED_STRENGTH_DEFAULT));
 }
 
@@ -134,6 +141,13 @@ static void testGraphicsHotkeys(void)
     portGraphicsHotkey(PORT_GFX_KEY_HDR_OUTPUT);
     portGraphicsTick();
     portGraphicsHotkey(PORT_GFX_KEY_HDR_OUTPUT);
+    noclipPopups = 0;
+    portGraphicsTick();
+    portGraphicsTick();
+    assert(noclipPopups == 1);
+    /* A Mac's game launched with HDR Output off says once that it starts
+     * with the next launch (MAC-007). */
+    g_PortGraphicsRender.hdr_state = PORT_HDR_RESTART;
     noclipPopups = 0;
     portGraphicsTick();
     portGraphicsTick();

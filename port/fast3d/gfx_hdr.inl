@@ -13,9 +13,25 @@
  *
  * It runs only while the window's monitor is in Windows HDR mode (checked
  * every 2 s); otherwise, or when the presenter fails, the renderer keeps GL's
- * own window and reports why in g_PortGraphicsRender.hdr_state. */
+ * own window and reports why in g_PortGraphicsRender.hdr_state.
+ *
+ * On a Mac (MAC-007) there is no second presenter: the window's own back
+ * buffer is a float one (gfx_sdl2.cpp), the pass at swap copies the frame
+ * into it as it is, upright and still gamma-encoded, and SDL swaps, with
+ * the window's framebuffer bound. macOS
+ * shows what is above 1 brighter than white, up to the screen's headroom.
+ * In place of the two nits settings, HDR Brightness shares that headroom:
+ * the pass shows the whole frame a part of it brighter, and the grade's peak
+ * is the rest (gfx_sdl2.cpp, port_macos.h). It runs
+ * while the window's screen has headroom to give, in a game launched with
+ * HDR Output saved on: only that game's window has the float back buffer. */
 
 extern "C" SDL_Window* gfx_sdl_get_window(void);
+#if defined(__APPLE__) && !TARGET_OS_TV
+extern "C" bool gfx_sdl_mac_frame_hidden(void);      /* gfx_sdl2.cpp (MAC-007) */
+extern "C" bool gfx_sdl_mac_hdr_needs_restart(void); /* gfx_sdl2.cpp (MAC-007) */
+extern "C" float gfx_sdl_mac_edr_scale(void);        /* gfx_sdl2.cpp (MAC-007): HDR Brightness */
+#endif
 
 static bool gl_hdr_prog_failed = false; /* gl_hdr_on is declared in gfx_opengl.cpp */
 static GLuint gl_hdr_fbo = 0, gl_hdr_tex = 0, gl_hdr_out_fbo = 0, gl_hdr_out_tex = 0;
@@ -34,6 +50,23 @@ static bool gl_hdr_program(void) {
     char hdr[160];
     snprintf(hdr, sizeof(hdr), "#version %s\n", gl_glsl_version_str);
     const std::string vs = std::string(hdr) + "in vec2 aPos;\nvoid main() { gl_Position = vec4(aPos, 0.0, 1.0); }\n";
+#if defined(__APPLE__) && !TARGET_OS_TV
+    /* MAC-007: the window takes the frame as the SDR one goes to it, upright
+     * and gamma-encoded, so white and everything under it show as they do
+     * with HDR Output off. HDR Brightness shows it uScale times brighter: the
+     * window reads what it is given as extended sRGB (measured, FORK-082), so
+     * the scale is applied in that curve's linear light. At a scale of 1 the
+     * frame is copied untouched. */
+    const std::string fs = std::string(hdr) +
+        "uniform sampler2D uSrc;\nuniform float uScale;\nout vec4 outColor;\n"
+        "vec3 shown(vec3 v) { return mix(v / 12.92, pow((v + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), v)); }\n"
+        "vec3 written(vec3 l) { return mix(l * 12.92, 1.055 * pow(l, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), l)); }\n"
+        "void main() {\n"
+        "    vec3 v = max(texelFetch(uSrc, ivec2(gl_FragCoord.xy), 0).rgb, 0.0);\n"
+        "    if (uScale != 1.0) v = written(shown(v) * uScale);\n"
+        "    outColor = vec4(v, 1.0);\n"
+        "}\n";
+#else
     const std::string fs = std::string(hdr) +
         "uniform sampler2D uSrc;\nuniform float uScale;\nuniform int uH;\nout vec4 outColor;\n"
         "void main() {\n"
@@ -41,6 +74,7 @@ static bool gl_hdr_program(void) {
         "    vec3 v = texelFetch(uSrc, ivec2(p.x, uH - 1 - p.y), 0).rgb;\n"   /* D3D rows run top-down */
         "    outColor = vec4(pow(max(v, 0.0), vec3(2.2)) * uScale, 1.0);\n"
         "}\n";
+#endif
     gl_hdr_prog = vi_compile(vs.c_str(), fs.c_str());
     if (gl_hdr_prog == 0) {
         gl_hdr_prog_failed = true;
@@ -85,6 +119,12 @@ static bool gl_hdr_window_target(uint32_t w, uint32_t h) {
     glBindFramebuffer(GL_FRAMEBUFFER, gl_hdr_fbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gl_hdr_tex, 0);
     bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+#if defined(__APPLE__) && !TARGET_OS_TV
+    /* MAC-007: the frame goes out through the window's own back buffer, so
+     * there is no texture to share: this asks for the window's extended range */
+    (void)gl_hdr_out_tex;
+    ok = ok && gfx_hdr_dxgi_target(gfx_sdl_get_window(), w, h, 0);
+#else
     /* a fresh shared texture each size: the presenter registers it */
     if (gl_hdr_out_tex != 0) glDeleteTextures(1, &gl_hdr_out_tex);
     glGenTextures(1, &gl_hdr_out_tex);
@@ -93,6 +133,7 @@ static bool gl_hdr_window_target(uint32_t w, uint32_t h) {
         glBindFramebuffer(GL_FRAMEBUFFER, gl_hdr_out_fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, gl_hdr_out_tex, 0);
     }
+#endif
     glBindTexture(GL_TEXTURE_2D, (GLuint)had_tex);
     glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)had_fbo);
     gl_hdr_w = w;
@@ -108,6 +149,26 @@ static void gl_hdr_stop(void) {
     gl_hdr_w = gl_hdr_h = 0;
 }
 
+#if defined(__APPLE__) && !TARGET_OS_TV
+/* MAC-007: whether the window's back buffer took the float format it was
+ * asked for (gfx_sdl2.cpp). Asked of the driver once, the first time HDR
+ * Output is wanted, never again. */
+static bool gl_hdr_mac_window_is_float(void) {
+    static int is_float = -1;
+    if (is_float < 0) {
+        GLint had_fbo = 0, type = 0;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &had_fbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, GL_BACK_LEFT,
+                                              GL_FRAMEBUFFER_ATTACHMENT_COMPONENT_TYPE, &type);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)had_fbo);
+        is_float = type == GL_FLOAT;
+        sysLogPrintf(LOG_NOTE, "HDR Output: the window's back buffer is %s", is_float ? "float" : "not float");
+    }
+    return is_float != 0;
+}
+#endif
+
 /* update_framebuffer_parameters(0): start, resize or stop HDR Output for this frame */
 static void gl_hdr_sync(uint32_t w, uint32_t h) {
     const bool want = g_PortGraphicsRender.hdr_output && gfx_framebuffers_enabled && !gl_es;
@@ -117,19 +178,43 @@ static void gl_hdr_sync(uint32_t w, uint32_t h) {
         gl_hdr_check_frame = 0;
         return;
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    if (gfx_sdl_mac_hdr_needs_restart()) { /* MAC-007: the window is 8-bit, HDR Output being off at launch */
+        gl_hdr_stop();
+        g_PortGraphicsRender.hdr_state = PORT_HDR_RESTART;
+        return;
+    }
+#endif
     if (gfx_hdr_dxgi_failed() || gl_hdr_prog_failed) {
         gl_hdr_stop();
         g_PortGraphicsRender.hdr_state = PORT_HDR_UNSUPPORTED;
         return;
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    if (!gl_hdr_mac_window_is_float()) { /* MAC-007 */
+        gl_hdr_stop();
+        g_PortGraphicsRender.hdr_state = PORT_HDR_UNSUPPORTED;
+        return;
+    }
+#endif
     if (gl_hdr_check_frame == 0 || frame_count - gl_hdr_check_frame >= 120) {
         float peak = 0.0f, white = 0.0f;
         const bool was = gl_hdr_display;
         gl_hdr_display = gfx_hdr_dxgi_display(gfx_sdl_get_window(), &peak, &white);
+#if defined(__APPLE__) && !TARGET_OS_TV
+        g_PortGraphicsRender.hdr_display_peak = 0; /* MAC-007: unknown, as the field's contract says */
+#else
         g_PortGraphicsRender.hdr_display_peak = (int)peak;
+#endif
         if (gl_hdr_display != was || gl_hdr_check_frame == 0) {
+#if defined(__APPLE__) && !TARGET_OS_TV
+            /* MAC-007: no nits on a Mac; the presenter gives the headroom now and the most it could be */
+            sysLogPrintf(LOG_NOTE, "HDR Output: screen headroom %s, %.2f times white now, %.2f at most",
+                         gl_hdr_display ? "available" : "none", peak, white);
+#else
             sysLogPrintf(LOG_NOTE, "HDR Output: monitor HDR %s, peak %.0f nits, Windows SDR white %.0f nits",
                          gl_hdr_display ? "on" : "off", peak, white);
+#endif
         }
         gl_hdr_check_frame = frame_count ? frame_count : 1;
     }
@@ -170,6 +255,10 @@ extern "C" bool gfx_opengl_hdr_present(int vsync) {
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &vbo);
     glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &draw_fbo);
+#if defined(__APPLE__) && !TARGET_OS_TV
+    GLint read_fbo = 0; /* MAC-007: both bindings change for the swap below */
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &read_fbo);
+#endif
     glGetBooleanv(GL_COLOR_WRITEMASK, cmask);
     glActiveTexture(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex0);
@@ -179,14 +268,26 @@ extern "C" bool gfx_opengl_hdr_present(int vsync) {
     glDisable(GL_CULL_FACE);    /* the frame's last draw may have left either on: */
     glDisable(GL_STENCIL_TEST); /* culling dropped half the quad */
     glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+#if defined(__APPLE__) && !TARGET_OS_TV
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0); /* MAC-007: the window's own back buffer */
+#else
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gl_hdr_out_fbo);
+#endif
     glViewport(0, 0, (GLsizei)gl_hdr_w, (GLsizei)gl_hdr_h);
     glUseProgram(gl_hdr_prog);
     glBindVertexArray(gl_hdr_vao);
     glBindTexture(GL_TEXTURE_2D, gl_hdr_tex);
     glUniform1i(gl_hdr_u_src, 0);
+#if defined(__APPLE__) && !TARGET_OS_TV
+    glUniform1f(gl_hdr_u_scale, gfx_sdl_mac_edr_scale()); /* MAC-007: HDR Brightness */
+#else
     glUniform1f(gl_hdr_u_scale, (float)g_PortGraphicsRender.hdr_paper / 80.0f);
+#endif
     glUniform1i(gl_hdr_u_h, (GLint)gl_hdr_h);
+#if defined(__APPLE__) && !TARGET_OS_TV
+    /* MAC-007: a loading frame stays the black its back buffer was just cleared to (gfx_sdl2.cpp) */
+    if (!gfx_sdl_mac_frame_hidden())
+#endif
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glBindTexture(GL_TEXTURE_2D, (GLuint)tex0);
     glActiveTexture((GLenum)active);
@@ -201,9 +302,21 @@ extern "C" bool gfx_opengl_hdr_present(int vsync) {
     if (scissor) glEnable(GL_SCISSOR_TEST);
     if (cull) glEnable(GL_CULL_FACE);
     if (stencil) glEnable(GL_STENCIL_TEST);
+#if defined(__APPLE__) && !TARGET_OS_TV
+    /* MAC-007: the frame is in the window's back buffer and the presenter is
+     * SDL's swap. It is made from here because Apple's OpenGL shows a black
+     * window when any framebuffer but the window's is bound at the swap, and
+     * the renderer's own stays bound while HDR Output runs (measured on
+     * macOS 27.2: the back buffer read back whole, and the screen was black). */
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+#endif
     if (!gfx_hdr_dxgi_present(vsync)) {
         gl_hdr_stop();
         return false;
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)read_fbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)draw_fbo);
+#endif
     return true;
 }

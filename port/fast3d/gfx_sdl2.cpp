@@ -24,6 +24,8 @@
 #ifdef __APPLE__
 #include <SDL_syswm.h>
 #include "port_macos.h" /* MAC-003 Task 10: portMacWindowIsFullScreen */
+#include "gfx_hdr_dxgi.h"         /* MAC-007: HDR Output's presenter on a Mac is this window */
+#include "port_graphics_render.h" /* MAC-007: whether HDR Output is asked for */
 #endif
 
 #ifdef _WIN32
@@ -202,6 +204,129 @@ static int borderless_extra_height(void) {
  * says they may have changed, and after each change it makes itself, and
  * keeps them here for the render thread to read. */
 static SDL_atomic_t mac_drawable_w, mac_drawable_h, mac_window_x, mac_window_y;
+
+#if !TARGET_OS_TV
+/* MAC-007 (FORK-082): HDR Output on a Mac. There is no presenter as on
+ * Windows: the window's own back buffer is a float one (gfx_sdl_init), the
+ * renderer's last pass writes the frame into it with its values above white
+ * and has SDL swap (gfx_hdr.inl), and the system shows those values
+ * brighter than white while the layer behind the window's view asks for it,
+ * as far as the screen's headroom (port_macos.h, portMacEdr*). The request
+ * and the headroom are AppKit's, so the main thread's: the render thread
+ * posts what it wants here, and the main thread applies it and keeps the
+ * headroom here for the render thread, once a pass of
+ * gfx_sdl_handle_events.
+ *
+ * mac_float_window, mac_float_declined and mac_edr_messages are set in
+ * gfx_sdl_init, before the render thread starts, and not changed after. */
+static bool mac_float_window;
+static bool mac_float_declined; /* 8-bit because HDR Output was off at launch, not because none came */
+static bool mac_edr_messages;
+static SDL_atomic_t mac_edr_wanted;
+static SDL_atomic_t mac_edr_refused; /* the view's layer has no switch for it: never asked again */
+static SDL_atomic_t mac_edr_current_milli, mac_edr_potential_milli; /* headroom x 1000 */
+
+static void mac_edr_init(void) {
+    const char *maybe_class = nullptr, *maybe_selector = nullptr;
+    SDL_AtomicSet(&mac_edr_current_milli, 1000);
+    SDL_AtomicSet(&mac_edr_potential_milli, 1000);
+    mac_edr_messages = portMacEdrMissing(&maybe_class, &maybe_selector) == 0;
+    if (!mac_edr_messages) {
+        sysLogPrintf(LOG_WARNING, "HDR Output: unavailable, this system has no [%s %s] as the game calls it",
+                     maybe_class, maybe_selector);
+    }
+}
+
+/* main thread: the game's NSWindow, or NULL when HDR Output cannot use it */
+static void *mac_edr_window(void) {
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (!mac_float_window || !mac_edr_messages || !wnd || !SDL_GetWindowWMInfo(wnd, &info)) {
+        return NULL;
+    }
+    return (void *)info.info.cocoa.window;
+}
+
+/* main thread: the screen's headroom, kept for the render thread. Also once
+ * when the window is made, so that the renderer's first verdict is the
+ * screen's and not the 1.0 the values start at. */
+static void mac_edr_read_headroom(void *ns_window) {
+    double current = 1.0, potential = 1.0;
+    if (ns_window && portMacEdrHeadroom(ns_window, &current, &potential)) {
+        SDL_AtomicSet(&mac_edr_current_milli, (int)(current * 1000.0));
+        SDL_AtomicSet(&mac_edr_potential_milli, (int)(potential * 1000.0));
+    }
+}
+
+/* main thread, once a pass of gfx_sdl_handle_events */
+static void mac_edr_poll(void) {
+    static int applied = 0;
+    const int wanted = SDL_AtomicGet(&mac_edr_wanted);
+    if (!g_PortGraphicsRender.hdr_output && wanted == applied) {
+        return; /* HDR Output is off and the view knows it: nothing to ask */
+    }
+    void *const ns_window = mac_edr_window();
+    if (!ns_window) {
+        return;
+    }
+    if (wanted != applied && !SDL_AtomicGet(&mac_edr_refused)) {
+        const int done = portMacEdrSetWanted(ns_window, wanted);
+        if (done > 0) {
+            applied = wanted;
+            sysLogPrintf(LOG_NOTE, "HDR Output: the window's extended range is %s", wanted ? "on" : "off");
+        } else if (done < 0) {
+            SDL_AtomicSet(&mac_edr_refused, 1);
+            sysLogPrintf(LOG_WARNING, "HDR Output: unavailable, the window's layer has no switch for extended range");
+        }
+    }
+    mac_edr_read_headroom(ns_window);
+}
+
+/* HDR Brightness shares the screen's headroom between the whole picture and
+ * the highlights above it (port_macos.h). The grade's peak (gfx_pc.cpp): how
+ * many times the picture's white its highlights may reach: */
+extern "C" float gfx_sdl_mac_edr_peak(void) {
+    return (float)portMacEdrGradePeak(SDL_AtomicGet(&mac_edr_current_milli) / 1000.0,
+                                      g_PortGraphicsRender.hdr_brightness);
+}
+/* and how many times the screen's white the pass at swap shows the frame (gfx_hdr.inl): */
+extern "C" float gfx_sdl_mac_edr_scale(void) {
+    return (float)portMacEdrPictureScale(SDL_AtomicGet(&mac_edr_current_milli) / 1000.0,
+                                         g_PortGraphicsRender.hdr_brightness);
+}
+
+/* The six calls gfx_hdr.inl makes of a presenter (gfx_hdr_dxgi.h), on the
+ * render thread. "target" and "shutdown" post the view's request; the frame
+ * itself needs nothing from here. */
+extern "C" bool gfx_hdr_dxgi_target(SDL_Window *, uint32_t, uint32_t, unsigned) {
+    SDL_AtomicSet(&mac_edr_wanted, 1);
+    return true;
+}
+extern "C" bool gfx_hdr_dxgi_lock(void) { return true; }
+/* the present is SDL's swap, made by gfx_hdr.inl's pass with the window's framebuffer bound */
+extern "C" bool gfx_hdr_dxgi_present(int) {
+    SDL_GL_SwapWindow(wnd);
+    return true;
+}
+extern "C" void gfx_hdr_dxgi_shutdown(void) { SDL_AtomicSet(&mac_edr_wanted, 0); }
+extern "C" bool gfx_hdr_dxgi_failed(void) {
+    return !mac_float_window || !mac_edr_messages || SDL_AtomicGet(&mac_edr_refused);
+}
+/* macOS gives no nits: peak_nits carries the headroom now and white_nits the
+ * most the screen could give, for the log's line */
+extern "C" bool gfx_hdr_dxgi_display(SDL_Window *, float *peak_nits, float *white_nits) {
+    *peak_nits = SDL_AtomicGet(&mac_edr_current_milli) / 1000.0f;
+    *white_nits = SDL_AtomicGet(&mac_edr_potential_milli) / 1000.0f;
+    return portMacEdrDisplayReady(mac_float_window, *white_nits) != 0;
+}
+
+/* Two more things gfx_hdr.inl asks of the window on a Mac. HDR Output was
+ * off when the window was made, so it starts with the next launch: */
+extern "C" bool gfx_sdl_mac_hdr_needs_restart(void) { return mac_float_declined; }
+/* and this frame is a loading frame, shown black (gfx_sdl_swap_buffers_begin): */
+static bool mac_frame_hidden;
+extern "C" bool gfx_sdl_mac_frame_hidden(void) { return mac_frame_hidden; }
+#endif
 
 static void mac_read_window_metrics(void) {
     int w = 0, h = 0, x = 0, y = 0;
@@ -486,6 +611,9 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
     if (SDL_Init(SDL_INIT_VIDEO) != 0) {
         sysFatalError("Could not init SDL:\n%s", SDL_GetError());
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    mac_edr_init(); /* MAC-007 */
+#endif
 
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
@@ -639,6 +767,26 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
     ctx = NULL;
     u32 vmin = 0, vmaj = 0, vprof = SDL_GL_CONTEXT_PROFILE_COMPATIBILITY;
     const char *vprofstr = "";
+#if defined(__APPLE__) && !TARGET_OS_TV && !defined(GE_COMPARE)
+    /* MAC-007 (FORK-082): HDR Output on a Mac goes out through the window's
+     * own back buffer, which then has to hold values above white, and its
+     * format is fixed when the context is made: so a game launched with HDR
+     * Output saved on asks for a 16-bit float one, and the context list is
+     * tried once more without it if none comes. A game launched with it off
+     * keeps the 8-bit buffer, and HDR Output turned on in play then starts
+     * with the next launch: with anti-aliasing off the game draws straight
+     * into the window, and a float buffer there changed pictures by up to 3
+     * levels in 255 (FORK-082). GE_MAC_FLOAT_WINDOW=1 or 0 asks for the one
+     * or the other whatever is saved, for measuring. A comparison build
+     * keeps the buffer its pictures were recorded with. */
+    {
+        const char *asked = SDL_getenv("GE_MAC_FLOAT_WINDOW");
+        mac_float_window = asked ? SDL_atoi(asked) != 0 : g_PortGraphicsRender.hdr_output != 0;
+        mac_float_declined = !asked && !mac_float_window;
+    }
+mac_context_list:
+    SDL_GL_SetAttribute(SDL_GL_FLOATBUFFERS, mac_float_window ? 1 : 0);
+#endif
     for (u32 i = verstart; i < verend && !ctx; ++i) {
         vmaj = glver[i][0];
         vmin = glver[i][1];
@@ -673,11 +821,21 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
         }
     }
 
+#if defined(__APPLE__) && !TARGET_OS_TV && !defined(GE_COMPARE)
+    if (!ctx && mac_float_window) {
+        sysLogPrintf(LOG_WARNING, "SDL: no context with a float back buffer; trying without (HDR Output unavailable)");
+        mac_float_window = false;
+        goto mac_context_list;
+    }
+#endif
     if (!wnd || !ctx) {
         sysFatalError("Could not open SDL window with an OpenGL context of any supported version:\n%s", SDL_GetError());
     } else {
         sysLogPrintf(LOG_NOTE, "SDL: created GL%d.%d%s context", vmaj, vmin, vprofstr);
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    mac_edr_read_headroom(mac_edr_window()); /* MAC-007 */
+#endif
 
     /* seed the remembered geometry (the windowed values, even when we
      * started borderless) so an exit before any MOVED event still saves */
@@ -908,6 +1066,9 @@ static void gfx_sdl_handle_events(void) {
         SDL_AtomicUnlock(&title_post_lock);
         if (dirty) { SDL_SetWindowTitle(wnd, title); }
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    mac_edr_poll(); /* MAC-007: HDR Output's request and the screen's headroom */
+#endif
     while (SDL_PollEvent(&event)) {
 #ifdef GE_POSE_LAB
         portPoseLabUiEvent(&event);
@@ -1351,8 +1512,14 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
     const uint64_t t1 = SDL_GetPerformanceCounter();
     /* port_late_loads.c: a stage's first frames are drawn, then shown black */
+#if defined(__APPLE__) && !TARGET_OS_TV
+    mac_frame_hidden = false; /* MAC-007: HDR Output's pass must not draw over a blanked frame */
+#endif
     if (portLateLoadHideFrame()) {
         gfx_sdl_blank_back_buffer();
+#if defined(__APPLE__) && !TARGET_OS_TV
+        mac_frame_hidden = true;
+#endif
     }
 #ifdef GE_POSE_LAB
     portPoseLabUiFrame(wnd); /* after the capture above, so no picture holds the panel */

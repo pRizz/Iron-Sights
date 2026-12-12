@@ -8,6 +8,9 @@
  * - HDR Output (Windows): a DXGI scRGB swap chain presents the frame; graded
  *   highlights go above paper white up to the display's peak (gfx_hdr.inl,
  *   gfx_hdr_dxgi.cpp). Only while Windows has HDR on for that monitor.
+ *   On macOS (MAC-007) the window's own float back buffer carries them, up
+ *   to the screen's headroom above white (gfx_sdl2.cpp, port_macos_edr.c);
+ *   the two settings in nits are Windows' alone.
  * - Baked Lighting: ray-traced ambient occlusion and bounce light baked into
  *   the room vertex colours once per stage on worker threads
  *   (port_baked_light.c, port_baked_trace.c); with Gun and Hands, a probe at
@@ -63,6 +66,7 @@ enum {
 #define PORT_HDR_OUTPUT_DEFAULT 0
 #define PORT_HDR_PEAK_DEFAULT 1000
 #define PORT_HDR_PAPER_DEFAULT 200
+#define PORT_HDR_BRIGHTNESS_DEFAULT 75 /* macOS; the owner's choice after playing Surface, 2026-12-12 */
 #define PORT_BAKED_LIGHTING_DEFAULT PORT_GRAPHICS_ON_DEFAULT
 #define PORT_BAKED_STRENGTH_DEFAULT 100
 #define PORT_GRAPHICS_VIEWMODEL_DEFAULT 1

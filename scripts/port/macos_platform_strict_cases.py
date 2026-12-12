@@ -12,6 +12,11 @@ Case (n) is the worker's sound (FORK-019): the worker is a second game playing D
 first one's startup screens, and must open no sound device. It starts the game as the worker
 with SDL told to write its sound to a file (SDL's disk driver), so a game that opens what the
 environment names is caught by the file, and no run of the case can be heard.
+
+Case (o) is HDR Output (MAC-007, FORK-082): the window's back buffer is a float one, the game
+asks AppKit for the window's extended range and reads the screen's headroom, and the renderer's
+remembered GL state still matches the driver's with the pass at swap in each frame. The window is
+hidden, so nothing is shown brighter than white: that is the owner's to look at.
 """
 from pathlib import Path
 import os
@@ -25,7 +30,8 @@ from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_play_run  # noqa: E402  (beside this file)
-from macos_platform_cases import LAUNCH_LINE, ROOT, Watch, place_bundle, processes_of  # noqa: E402
+from macos_platform_cases import (LAUNCH_LINE, PLAYER_FOLDER, ROOT, Watch, place_bundle,  # noqa: E402
+                                  processes_of)
 
 if TYPE_CHECKING:
     from macos_platform import Context
@@ -42,6 +48,15 @@ POLL_SECONDS = 0.2
 WORKER_START_SECONDS = 60
 GONE_SECONDS = 1
 OPENED_DRIVER = re.compile(r"^ge: audio: opened the default device on driver '([^']*)'", re.MULTILINE)
+# HDR Brightness at half way, so the pass at swap runs its scaled copy (a hidden window's screen
+# keeps a little headroom, and the scale is that headroom to the power of the share).
+HDR_INI = 'hdr_output=1\nhdr_brightness=50\n'
+# What a game with HDR Output on logs (gfx_hdr.inl, gfx_sdl2.cpp), in the order it logs them.
+HDR_LINES = ("HDR Output: the window's back buffer is float",
+             "HDR Output: the window's extended range is on")
+HDR_HEADROOM = re.compile(r'^HDR Output: screen headroom (?:available|none), [0-9.]+ times white now,'
+                          r' [0-9.]+ at most$', re.MULTILINE)
+HDR_REFUSALS = ('HDR Output: unavailable', 'no context with a float back buffer', 'ge: glshadow: MISMATCH')
 
 
 def cache_version(header: str) -> int:
@@ -230,10 +245,40 @@ def case_worker_opens_no_sound_device(context: 'Context') -> list[str]:
     return context.checked(run) + worker_sound_problems(run.log, sound.exists())
 
 
+def hdr_problems(log: str) -> list[str]:
+    """What is wrong with the LOG of a game started with HDR Output on: it must say the window's
+    back buffer is float, that the window's extended range was turned on and what headroom the
+    screen has, and must not say HDR Output is unavailable or that the remembered GL state
+    differs from the driver's."""
+    problems = [f'no line: {line}' for line in HDR_LINES if line not in log]
+    if HDR_HEADROOM.search(log) is None:
+        problems.append('no line giving the screen\'s headroom')
+    problems += [f'the log says: {line}' for line in log.splitlines()
+                 if any(refusal in line for refusal in HDR_REFUSALS)]
+    return problems
+
+
+def case_hdr_output_starts(context: 'Context') -> list[str]:
+    """(o) The stand-in bundle with hdr_output=1 and hdr_brightness=50 in its midas.ini plays Dam
+    with HDR Output running: GE_HDR_FORCE=1 runs it whatever the host's screen can show, and GE_GLSHADOW_CHECK=1
+    compares the remembered GL state with the driver's at every query."""
+    program = place_bundle(context)
+    home = context.folder/'home o'
+    root = home/PLAYER_FOLDER
+    root.mkdir(parents=True)
+    (root/'midas.ini').write_text(lp64_play_run.WINDOWED_INI + HDR_INI, encoding='ascii')
+    try:
+        run = context.run(program, home, {'GE_HDR_FORCE': '1', 'GE_GLSHADOW_CHECK': '1'})
+    finally:
+        stop_all(program)
+    return context.checked(run) + hdr_problems(run.log)
+
+
 # Registered by macos_platform_cases.strict_cases: (name, title, function, without_rom).
 CASES = (
     ('h', 'icons prepared in the foreground', case_icons_prepared_in_foreground, False),
     ('i', 'icons prepared in the background', case_icons_in_background, False),
     ('j', 'the worker ends with its game', case_worker_ends_with_game, False),
     ('n', 'the icon worker opens no sound device', case_worker_opens_no_sound_device, False),
+    ('o', 'HDR Output starts', case_hdr_output_starts, False),
 )
