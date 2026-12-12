@@ -33,6 +33,7 @@
 #include "port_console.h" /* the tilde console: fixed keys feed it below */
 #include "port_input_prompt.h"
 #include "port_stick_scale.h" /* FORK-126: Look and ADS Sensitivity */
+#include "port_trigger_sdl.h" /* FORK-127: DualSense adaptive triggers */
 #ifdef GE_TVOS
 #include "port_remote.h" /* TV-003: the Siri Remote, told by its shape */
 #include "port_tvos_remote.h" /* TV-003: the remote's keys as a remote */
@@ -372,6 +373,11 @@ static int inputEntryDown(SDL_Joystick *joy, int idx, const PadMapEntry *e)
         return SDL_JoystickGetButton(joy, e->idx);
     case 'a':
         ax = inputMapAxis(idx, e->idx);   /* swap_sticks */
+        if (e->dir > 0)
+        {   /* FORK-127: a DualSense fire trigger fires at its break */
+            int32_t down;
+            if (portTrigSdlJoyAxisDown(idx, ax, &down)) return down;
+        }
         v = SDL_JoystickGetAxis(joy, ax);
         rest = inputAxisRest(idx, ax, v);
         if (rest <= -24000 && e->dir > 0)
@@ -621,6 +627,7 @@ static SDL_Joystick *s_Joys[INPUT_MAX_PADS]; /* raw fallback: DInput sticks
                                               * without a controller mapping */
 static int s_PadRaphnet[INPUT_MAX_PADS];     /* 0 = no, else RAW channel+1 */
 static int s_PadHasRumble[INPUT_MAX_PADS];
+static Uint32 s_PadRumbleUntil[INPUT_MAX_PADS]; /* the game's burst ends then, or 0 (Reload Feel) */
 /* Which physical device each slot holds, so hotplug only closes the slot whose
  * device vanished and other players keep their pads mid-match. Valid only while
  * the slot is occupied. */
@@ -1025,6 +1032,7 @@ static void inputOpenController(int cidx, int jidx)
     SDL_GameControllerSetPlayerIndex(s_Pads[cidx], cidx);
 #endif
     s_PadInstance[cidx] = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(s_Pads[cidx]));
+    portTrigSdlForget(cidx); /* FORK-127: send its trigger effect afresh */
     portConLogf("ge: input: controller '%s' -> player %d (rumble %d)\n",
             SDL_GameControllerName(s_Pads[cidx]), cidx + 1, s_PadHasRumble[cidx]);
 
@@ -1057,6 +1065,7 @@ static void inputCloseController(int cidx)
     if (s_Pads[cidx] != NULL)
     {
         portConLogf("ge: input: controller removed from player %d\n", cidx + 1);
+        portTrigSdlRelease(cidx, s_Pads[cidx]); /* FORK-127 */
         SDL_GameControllerClose(s_Pads[cidx]);
         s_Pads[cidx] = NULL;
         s_PadHasRumble[cidx] = 0;
@@ -2267,6 +2276,9 @@ static int inputEventWatch(void *userdata, SDL_Event *event)
 #endif
 #ifdef GE_TVOS
     case SDL_APP_WILLENTERBACKGROUND:
+        portTrigSdlAllOff(); /* FORK-127: no poll runs while away */
+        portTvosAppEvent(event->type);
+        break;
     case SDL_APP_DIDENTERBACKGROUND:
     case SDL_APP_WILLENTERFOREGROUND:
     case SDL_APP_DIDENTERFOREGROUND:
@@ -2463,6 +2475,14 @@ static void inputBackendHints(void)
     SDL_SetHint(SDL_HINT_JOYSTICK_WGI, s_OptWgi ? "1" : "0");
 #endif
     SDL_SetHint(SDL_HINT_XINPUT_ENABLED, s_OptXInput ? "1" : "0");
+#ifdef SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE
+    /* FORK-128: a DualSense paired by Bluetooth starts in its basic mode,
+     * where SDL says it has no rumble, and the game asks only once, at
+     * open; its full mode, asked for at connect, lets the game's rumble
+     * and Reload Feel's thud through. An environment
+     * SDL_JOYSTICK_HIDAPI_PS5_RUMBLE=0 still wins. */
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, "1");
+#endif
 }
 
 /* SDL_GameControllerAddMappingsFromFile decodes its path as UTF-8 but
@@ -3933,6 +3953,7 @@ s32 portInputSetOption(const char *key, const char *value)
     if (SDL_strcmp(key, "stick_scale") == 0)        { s_OptStickScale = (float)SDL_atof(value); return 1; }
     if (SDL_strcmp(key, "stick_scale_look") == 0)   { s_OptStickScaleLook = (float)SDL_atof(value); return 1; }
     if (SDL_strcmp(key, "stick_scale_ads") == 0)    { s_OptStickScaleAds = (float)SDL_atof(value); return 1; }
+    if (portTrigSdlOptionSet(key, SDL_atoi(value))) return 1; /* FORK-127 */
     if (SDL_strcmp(key, "twin_stick") == 0)         { return 1; } /* retired, accepted and ignored */
     if (SDL_strcmp(key, "pads") == 0)               { s_OptPads = SDL_atoi(value); return 1; }
     if (SDL_strcmp(key, "rawinput") == 0)           { s_OptRawInput = SDL_atoi(value) != 0; return 1; }
@@ -7725,6 +7746,7 @@ s32 portInputOptionGet(const char *key, s32 *out)
     if (SDL_strcmp(key, "stick_scale") == 0)       { *out = (s32)(s_OptStickScale * 10.0f + 0.5f); return 1; }
     if (SDL_strcmp(key, "stick_scale_look") == 0)  { *out = (s32)(s_OptStickScaleLook * 10.0f + 0.5f); return 1; }
     if (SDL_strcmp(key, "stick_scale_ads") == 0)   { *out = (s32)(s_OptStickScaleAds * 10.0f + 0.5f); return 1; }
+    { int32_t trig; if (portTrigSdlOptionGet(key, &trig)) { *out = trig; return 1; } } /* FORK-127 */
     if (SDL_strcmp(key, "pads") == 0)              { *out = s_OptPads; return 1; }
     if (SDL_strcmp(key, "rumble") == 0)            { *out = s_OptRumble; return 1; }
     if (SDL_strcmp(key, "show_input") == 0)        { *out = s_OptShowInput; return 1; }
@@ -7765,6 +7787,7 @@ s32 portInputOptionSet(const char *key, s32 v)
     if (SDL_strcmp(key, "stick_scale") == 0)       { s_OptStickScale = (float) v / 10.0f; return 1; }
     if (SDL_strcmp(key, "stick_scale_look") == 0)  { s_OptStickScaleLook = (float) v / 10.0f; return 1; }
     if (SDL_strcmp(key, "stick_scale_ads") == 0)   { s_OptStickScaleAds = (float) v / 10.0f; return 1; }
+    if (portTrigSdlOptionSet(key, v)) return 1; /* FORK-127 */
     if (SDL_strcmp(key, "pads") == 0)              { s_OptPads = (v < 1) ? 1 : (v > 4) ? 4 : v; return 1; }
     if (SDL_strcmp(key, "rumble") == 0)            { s_OptRumble = v != 0; return 1; }
     if (SDL_strcmp(key, "show_input") == 0)        { s_OptShowInput = v != 0; return 1; }
@@ -8091,6 +8114,85 @@ void portInputPollTick(void)
     inputP1DeviceSettingsCheck();   /* a different device is player 1: its own settings */
 }
 
+/* FORK-127: the fixed map's trigger test, at the break for a DualSense's
+ * fire trigger and at trigger_threshold otherwise */
+static int inputTrigCtrlDown(int idx, SDL_GameController *c, SDL_GameControllerAxis a)
+{
+    int32_t down;
+
+    if (portTrigSdlCtrlAxisDown(idx, a, &down))
+    {
+        return down;
+    }
+    return SDL_GameControllerGetAxis(c, a) > s_OptTrigThreshold;
+}
+
+/* FORK-127 (port_trigger_sdl.h): the trigger this slot's map binds to the
+ * N64 fire button - Z, or R in a twin-stick 2.x style */
+int32_t portInputTrigFireAxis(int32_t slot, uint16_t n64Mask,
+                              SDL_GameControllerAxis *ctrlAxis, int32_t *joyAxis)
+{
+    static const SDL_GameControllerAxis kTriggers[2] =
+        { SDL_CONTROLLER_AXIS_TRIGGERRIGHT, SDL_CONTROLLER_AXIS_TRIGGERLEFT };
+    const int row = (n64Mask == Z_TRIG) ? PM_Z : (n64Mask == R_TRIG) ? PM_R : -1;
+    SDL_GameController *c;
+    int t, a;
+
+    if (slot < 0 || slot >= INPUT_MAX_PADS || row < 0 || (c = s_Pads[slot]) == NULL)
+    {
+        return 0;
+    }
+    if (!s_PadMapCustom[slot] && !s_PadMapSeeded[slot])
+    {   /* the fixed map: RT is Z, LT is R */
+        *ctrlAxis = (row == PM_Z) ? SDL_CONTROLLER_AXIS_TRIGGERRIGHT : SDL_CONTROLLER_AXIS_TRIGGERLEFT;
+        *joyAxis = -1;
+        return 1;
+    }
+    for (t = 0; t < 2; t++)
+    {
+        const SDL_GameControllerButtonBind b = SDL_GameControllerGetBindForAxis(c, kTriggers[t]);
+
+        if (b.bindType != SDL_CONTROLLER_BINDTYPE_AXIS)
+        {
+            continue;
+        }
+        for (a = -1; a < PM_MAX_ALT; a++)
+        {
+            const PadMapEntry *e = (a < 0) ? &s_PadMap[slot][row] : &s_PadMapAlt[slot][row][a];
+
+            if (e->kind == 'a' && e->dir > 0 && inputMapAxis(slot, e->idx) == b.value.axis)
+            {
+                *ctrlAxis = kTriggers[t];
+                *joyAxis = b.value.axis;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* Reload Feel's thud may use pad `idx`'s motors: rumble is on for it, the
+ * pad has motors behind SDL (not a raphnet adapter's Rumble Pak), it is
+ * what player 1 holds, and the game's own burst is not running, so the
+ * thud never cuts it short. */
+static int inputReloadRumbleFree(s32 idx)
+{
+    if (!s_OptRumble || !s_PadRumbleOn[idx] || !s_PadHasRumble[idx] || s_PadRaphnet[idx] != 0)
+    {
+        return 0;
+    }
+    if (idx == 0 && s_OptP1View == 0 && s_OptP1ViewKbm)
+    {
+        return 0;
+    }
+    if (s_PadRumbleUntil[idx] != 0 && !SDL_TICKS_PASSED(SDL_GetTicks(), s_PadRumbleUntil[idx]))
+    {
+        return 0;
+    }
+    s_PadRumbleUntil[idx] = 0;
+    return 1;
+}
+
 void portInputPadMerge(s32 idx, OSContPad *pad)
 {
     SDL_GameController *ctrl;
@@ -8108,6 +8210,9 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
     {
         return;
     }
+    /* FORK-127: the DualSense trigger's effect and fire point for this poll,
+     * before any early return below, so leaving play always frees it */
+    portTrigSdlFrame(idx, s_Pads[idx], s_OptTrigThreshold, inputReloadRumbleFree(idx));
     {   /* A stall (window drag, Alt+Enter, GPU hitch) must not expire the twin
          * latches, since the tick that re-arms them never ran. A latch live at
          * the last merge ages at most 50 ms per merge, never beyond one fresh
@@ -8654,8 +8759,8 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
     if (SDL_GameControllerGetButton(ctrl, SDL_CONTROLLER_BUTTON_DPAD_LEFT))     buttons |= CONT_LEFT;
     if (SDL_GameControllerGetButton(ctrl, SDL_CONTROLLER_BUTTON_DPAD_RIGHT))    buttons |= CONT_RIGHT;
 
-    if (SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > s_OptTrigThreshold) buttons |= CONT_G; /* Z: fire */
-    if (SDL_GameControllerGetAxis(ctrl, SDL_CONTROLLER_AXIS_TRIGGERLEFT)  > s_OptTrigThreshold) buttons |= CONT_R; /* aim */
+    if (inputTrigCtrlDown(idx, ctrl, SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) buttons |= CONT_G; /* Z: fire */
+    if (inputTrigCtrlDown(idx, ctrl, SDL_CONTROLLER_AXIS_TRIGGERLEFT))  buttons |= CONT_R; /* aim */
 
     /* swap_sticks: the Move stick becomes the right one and the Look stick -
      * with the C emulation that rides on it - the left one */
@@ -9572,6 +9677,7 @@ void portInputRumble(s32 channel, s32 on)
     if (s_Pads[channel] != NULL)
     {
         SDL_GameControllerRumble(s_Pads[channel], on ? 0xC000 : 0, on ? 0xC000 : 0, on ? 500 : 0);
+        s_PadRumbleUntil[channel] = on ? (SDL_GetTicks() + 500) | 1u : 0;
     }
     else if (s_Joys[channel] != NULL)
     {

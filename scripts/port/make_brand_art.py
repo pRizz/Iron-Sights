@@ -21,7 +21,7 @@ gets a new output here, never a separately drawn image. Outputs:
     web/public/social-card.png      1200 x 630 link preview (Open Graph, Twitter)
     scripts/port/linux/steam-art/{cover,banner,hero,logo}.png  Steam library art
     .github/readme/*.svg            README download buttons, drawn by readme_buttons.py
-                                    (platform logos on GitHub green, Apple TV grey)
+                                    (platform logos on GitHub green)
     port/tvos/Assets.xcassets/      the Apple TV app's layered Home screen icon and Top
                                     Shelf images, drawn by tvos_brand_art.py; compiled
                                     into the app by tvos_build.py app (actool)

@@ -16,10 +16,8 @@ TV-005 is done (2026-12-11): the builder's guide,
 ([apple_tv_tv_005.md](apple_tv_tv_005.md)). **The Apple TV plan is
 done.** Left for the owner's next session at the television: two
 controllers at once, and a fresh install's icon stage silent until the
-title. Left for the owner to decide: whether the README's and the
-release notes' "Apple TV: coming soon" buttons (`readme_buttons.py`,
-`release_buttons.py`) change now that the guide exists, and whether the
-guide earns a What's New line. The
+title. The README's and the release notes' Apple TV buttons open the
+guide and name what a builder needs (FORK-124). The
 [milestone status](#milestone-status) table records what is built and
 verified.
 
@@ -428,9 +426,9 @@ say.
 - **TV-005:** the review of [its plan](apple_tv_tv_005.md) and its three
   decisions (the simulator in CI, what the ROM check covers, the second
   checkout's install): accepted as recommended on 2026-12-11. Done the
-  same day; nothing of it is left for the laptop. Still the owner's: the
-  README's and release notes' "Apple TV: coming soon" buttons, and a
-  What's New line for the guide.
+  same day; nothing of it is left for the laptop. The owner then had the
+  Apple TV buttons open the guide, flagging the developer account, and
+  gave the Apple TV a What's New line (2026-12-11).
 
 ## Milestone status
 

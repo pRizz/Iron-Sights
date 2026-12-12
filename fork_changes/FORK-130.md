@@ -470,6 +470,22 @@ are fork files.
   games, `room_cache=2` and Richer Reflections. The build was installed
   for the owner to play before it landed; what that play covered is not
   recorded here.
+- After `main` was merged in (`924e83e5`, which had added FORK-125 to
+  FORK-129; 2026-12-12), on the merged tree's Windows build: Dam, Cradle
+  and four-player Temple played once each with the old paths, with the
+  cube alone on its old path, with the new paths and with every check
+  mode. The frames repeat what was found before the merge (13 of 13
+  identical with the mip chains and the arm changed; Dam's frame 600
+  and 2 pixels of frame 1500 differ with the cube), the check modes
+  report no mismatch, and the old and new paths log the same late
+  loads. The 64-bit gate compiled all 401, 446 and 444 files of its
+  three trees, with `narrowing` (0), `unprototyped` (3, allowed) and the
+  pointer types (121, as pinned) passing; the gallery was regenerated
+  with 0 changed image cells; and the wardrobe, ADS, Pose Lab and
+  harness-width harnesses, the bench and marker tests, `lp64_casts.py`,
+  `lp64_overlays.py`, the settings checks and the Bright Builds checks
+  were run again and pass. The benchmark figures above were not taken
+  again on the merged tree.
 
 The run folders, the reference builds and the results files of every stage
 were deleted after the runs; these figures and the two pages are the

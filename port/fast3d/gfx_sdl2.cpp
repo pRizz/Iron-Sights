@@ -18,6 +18,9 @@
 #ifdef GE_POSE_LAB
 #include "port_pose_lab.h" /* FORK-113: the lab's panel; no other build compiles it */
 #endif
+#ifdef GE_RUMBLE_LAB
+#include "port_rumble_lab.h" /* FORK-129: the lab's panel; no other build compiles it */
+#endif
 #ifdef __APPLE__
 #include <SDL_syswm.h>
 #include "port_macos.h" /* MAC-003 Task 10: portMacWindowIsFullScreen */
@@ -909,6 +912,9 @@ static void gfx_sdl_handle_events(void) {
 #ifdef GE_POSE_LAB
         portPoseLabUiEvent(&event);
 #endif
+#ifdef GE_RUMBLE_LAB
+        if (portRumbleLabUiEvent(&event)) continue; /* FORK-129: typed in, or over, the panel */
+#endif
         SDL_AtomicAdd(&stat_events, 1);
         if (event.type == SDL_MOUSEMOTION) { SDL_AtomicAdd(&stat_mouse_events, 1); }
         switch (event.type) {
@@ -1350,6 +1356,9 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
 #ifdef GE_POSE_LAB
     portPoseLabUiFrame(wnd); /* after the capture above, so no picture holds the panel */
+#endif
+#ifdef GE_RUMBLE_LAB
+    portRumbleLabUiFrame(wnd); /* FORK-129 */
 #endif
 #if defined(__APPLE__) && TARGET_OS_TV
     gfx_opengl_screen_before_swap(); /* TV-002: SDL presents the bound renderbuffer */

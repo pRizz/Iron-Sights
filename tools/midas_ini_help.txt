@@ -61,6 +61,18 @@ Data/Devices/kbm.gedevice (see the last section).
   stick_scale_ads     | 0.6     | Look stick again while aiming, in ADS or
                       |         | the aim crosshair (ADS Sensitivity), on
                       |         | top of the zoom's own slowing
+  adaptive_triggers   | 2       | DualSense fire trigger: 0 off, 1 light,
+                      |         | 2 standard, 3 heavy. Each gun's trigger
+                      |         | resists, then breaks as the shot fires
+                      |         | (Adaptive Triggers). Needs SDL to reach
+                      |         | the pad: not with Steam Input or hidapi=0
+  trigger_break       | 0       | Where the break sits: -1 early, 0 middle,
+                      |         | 1 late (Trigger Break Point)
+  trigger_rattle      | 1       | Automatic fire rattles the trigger
+                      |         | (Automatic Rattle)
+  reload_feel         | 1       | A pulse through the pad, and a trigger
+                      |         | tick on a DualSense, as a gun is reloaded
+                      |         | or drawn (Reload Feel)
   pad1..pad4          | auto    | Controller for each N64 slot: auto (connect
                       |         | order), none (slot left free), or an SDL
                       |         | controller GUID (add #2, #3 to choose among

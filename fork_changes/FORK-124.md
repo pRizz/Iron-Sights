@@ -20,7 +20,7 @@ It shows six image buttons, three to a row, each 260 px wide:
 | Linux | `Iron-Sights-linux-x86_64.AppImage` | needs no 32-bit libraries, so it starts on a stock distribution |
 | Steam Deck | `Iron-Sights-steamdeck-i686.zip` | keeps suspend points; SteamOS carries the 32-bit libraries Steam needs |
 | Browser | `https://prizz.github.io/Iron-Sights/` | the GitHub Pages build (FORK-024) |
-| Apple TV | no link | greyed, "Coming soon" (FORK-123) |
+| Apple TV | [`scripts/port/tvos.md`](../scripts/port/tvos.md) | no download: the builder's guide, "Mac · Apple dev account" (FORK-123) |
 
 Each package link is `releases/latest/download/<file>`, which GitHub serves
 from the newest release while the file keeps its name. A centred "Other
@@ -29,15 +29,16 @@ Linux x86_64 tar.gz, both i686 Linux packages, Steam Deck 64-bit) and the
 release page. A sentence says every download needs the player's own ROM and
 points to the renamed "Install and play" section, which keeps the
 per-platform instructions, now starts with a "Windows:" label, and ends with
-an Apple TV line. That line says the tvOS build will be built by its owner on
+an Apple TV line. That line says the tvOS build is built by its owner on
 their own Mac and never downloaded, as the Apple TV plan decided (no App
-Store distribution, 2026-11-15), so the button is not a promise of a file.
+Store distribution, 2026-11-15), so the button opens the builder's guide,
+not a file.
 
 The buttons are SVG files in `.github/readme/` (`/docs/` is ignored: the
 docs live in the private repo), written by `scripts/port/readme_buttons.py`,
 which `scripts/port/make_brand_art.py` (FORK-059) calls. Each is a flat
-260 x 70 rounded rectangle in GitHub's button green `#1f883d` (Apple TV:
-grey `#6e7781`) holding the platform's logo in white, its name in Inter
+260 x 70 rounded rectangle in GitHub's button green `#1f883d` (a button
+marked unavailable is grey `#6e7781`; none is now) holding the platform's logo in white, its name in Inter
 SemiBold 22 px and a detail line in Inter Regular 12 px, both white (4.5:1
 and 4.6:1 contrast). The text is turned into outlines with fontTools, with
 Inter's GPOS kerning, because an SVG shown through `<img>` cannot load a
@@ -57,8 +58,8 @@ The logos are copied path for path from pinned, checksummed files:
 
 A 20 px cue on the right, inset 19 px like the logo on the left and
 centred, says what a button does: a download tray on Windows, macOS, Linux
-and Steam Deck, an arrow out of a box on Browser, which opens a page and
-downloads nothing, and none on Apple TV, which does nothing yet. Its thin
+and Steam Deck, an arrow out of a box on Browser and Apple TV, which open a page
+and download nothing. Its thin
 strokes keep it secondary to the logo and name. `readme_buttons.py` measures
 each text line, with kerning, and refuses to draw a button whose text comes
 within 8 px of the cue; the widest line, "Steam Deck", ends 27 px short of
@@ -87,12 +88,12 @@ a README download link names a file that `gh release create` in
 `windows-release.yml` does not upload, when an uploaded player package has no
 README link, when a button image is missing or not recorded in
 `brand-art.sha256`, when the trademark credit line is missing an owner, or
-when the Apple TV button sits inside a link. For the release notes it fails
+when the Apple TV button does not open the builder's guide. For the release notes it fails
 when a button names a file the release does not upload or one the README's
 buttons do not offer, when an image is not at the release's commit or not
 recorded in `brand-art.sha256`, when a download is not at the release's tag,
 when the newest-build disclosure, an owner's credit or the Apple TV button's
-lack of a link is missing, or when the workflow no longer puts the buttons at
+link to the guide at the release's commit is missing, or when the workflow no longer puts the buttons at
 the top of the notes. CI runs it through `test_steam_art.py`, which imports
 its test case, so the release workflow (a hand-gallery render input) needs
 no test step of its own, and `bright-builds-checks.yml` is managed upstream.
@@ -109,8 +110,9 @@ button links `releases/download/<tag>/<file>` and not `latest`, so an older
 release keeps offering its own build. The Browser button still opens the
 Pages site, which always runs the newest build; the owner kept it with a
 disclosure, so a line under the buttons says the download buttons fetch this
-build and the Browser button always plays the newest one. Apple TV stays as
-the grey Coming soon button with no link, at the owner's request. The notes
+build and the Browser button always plays the newest one. The Apple TV
+button opens the builder's guide at the release's commit
+(`github.com/<repo>/blob/<commit>/scripts/port/tvos.md`). The notes
 carry their own copy of the trademark credit line. The download buttons
 offer the same four files as the README's; the release's other packages stay
 under Assets, and the existing "Download and install" text is unchanged. The
@@ -162,3 +164,21 @@ only `test_two_installs_keep_two_entries_and_two_artwork_sets`, as before.
 The commit hook found the gallery stale from deferred inputs of `04cad2b4`
 (none of this change's files is an input), so it was regenerated with this
 worktree's own build: 108 cases and 38 icons verified, 0 changed image cells.
+
+**The Apple TV button opens the guide (owner decision, 2026-12-11).** With
+TV-005's builder's guide done (FORK-123), the Apple TV button is no longer a
+grey "Coming soon": it is green, carries the opens-a-page cue, and its
+detail line says what a builder needs, "Mac · Apple dev account" (140 of the
+147 px beside the cue; the owner asked that the button flag the developer
+account). In the README it links `scripts/port/tvos.md`, and in each
+release's notes the guide at that release's commit; its alt and hover text,
+and README's Apple TV paragraph, say it needs a Mac with Xcode and an Apple
+developer account (the owner's is in the paid program; a free account's
+seven-day signing is untried). `release_buttons.py` gained the `GUIDE`
+target. Validation: `readme_buttons.render` run on the Mac with fontTools
+4.69.1 and the pinned Inter and icons redrew the other five buttons byte
+for byte and only `appletv.svg` changed; its checksum line in
+`brand-art.sha256` was updated by hand rather than by `make_brand_art.py`,
+which would also redraw the Pillow outputs this Mac lacks the package for.
+`test_readme_downloads.py` (12 tests, the Apple TV ones rewritten) and
+`test_steam_art.py` (47) pass. The button was viewed rendered by Quick Look.

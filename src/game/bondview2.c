@@ -65,6 +65,7 @@
 #include "port_noclip.h"
 #include "port_sprint_feedback.h"
 #include "port_graphics.h" /* FORK-082 */
+#include "port_trigger_feel.h" /* FORK-127 */
 extern f32 g_bondviewSceneWideFactor;
 extern s32 portAdzyMode(void); /* video.c: midas.ini [display] adzy - used twice in solo_char_load */
 extern s32 portReturnStartThisTick(void); /* video.c: START came from Return alone; weak 0 headless */
@@ -6314,6 +6315,7 @@ extern s32 portJoyTwinStickCapable(s32 pad);
  * crouch / lean override below */
 static s32 sPortTwinMoveSecond;
 static s32 sPortTwinFed; /* this tick: the twin-stick hook fed the second pad at all */
+static s32 sPortTrigSecond = -1; /* this tick: the second pad's slot (FORK-127) */
 /* this tick a DIGITAL Move press (W/S, a D-pad) is walking forward or back.
  * The digital-move block switches canLookAhead off, and Look Ahead's arm keys
  * off that same flag - so it arms on this as it does on a full stick push. */
@@ -6852,6 +6854,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
 
                 sPortTwinMoveSecond = 0;
                 sPortTwinFed = 0;
+                sPortTrigSecond = -1;
                 if (!demo && second < 0
                     && portJoyTwinStickRead(get_cur_playernum(), &tx, &ty, portBondControlsLive(), lookOnPad1))
                 {
@@ -6867,6 +6870,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
                     {
                         second = get_cur_playernum() + getPlayerCount();
                     }
+                    sPortTrigSecond = second;
                     if (second >= MAXCONTROLLERS)
                     {
                         player_joyGetStickX = 0;
@@ -8163,6 +8167,10 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
         moveData.triggerOn = 0;
     }
 
+#ifndef TARGET_N64
+    /* DualSense adaptive triggers (FORK-127): the pad and button that fire */
+    portTrigNoteFireStyle(get_cur_playernum(), cur_player_get_control_type(), sPortTwinFed, sPortTrigSecond);
+#endif
     gunTickGameplay(moveData.triggerOn);
 
     if (bondviewGetVisibleToGuardsFlag()

@@ -9,8 +9,10 @@ The logos are copied path for path from pinned releases of two icon packs:
     Bootstrap Icons 1.13.2 (MIT)        Windows, the play button, the cues
 
 A smaller cue on the right says what a button does: a download tray on the
-buttons that fetch a file, an arrow out of a box on the browser button, which
-opens a page, and none on a button that does nothing yet.
+buttons that fetch a file, and an arrow out of a box on the buttons that open a
+page: the browser's, and Apple TV's, which opens the builder's guide (Apple TV
+has no download: a builder makes it on their own Mac). A button with
+available False is drawn grey, for a platform with nothing to open yet.
 
 The packs' licences cover their drawings only. The logos are trademarks of
 their owners; README.md credits each one under the buttons.
@@ -52,7 +54,7 @@ LOGOS = {
 }
 # The cue drawn on the right of each button, by file stem; a stem not listed has none.
 CUES = {"windows": "download", "macos": "download", "linux": "download", "steamdeck": "download",
-        "browser": "external"}
+        "browser": "external", "appletv": "external"}
 # File stem, platform, detail line, logo, available. README.md links each available button.
 BUTTONS = (
     ("windows", "Windows", "Windows 10/11 · ZIP", "windows", True),
@@ -60,7 +62,7 @@ BUTTONS = (
     ("linux", "Linux", "x86_64 · AppImage", "linux", True),
     ("steamdeck", "Steam Deck", "SteamOS · ZIP", "steamdeck", True),
     ("browser", "Browser", "Play now · No install", "play", True),
-    ("appletv", "Apple TV", "Coming soon", "appletv", False),
+    ("appletv", "Apple TV", "Mac · Apple dev account", "appletv", True),
 )
 WIDTH, HEIGHT, RADIUS = 260, 70, 12
 GREEN = "#1f883d"  # GitHub's primary button green; white text on it reaches 4.5:1

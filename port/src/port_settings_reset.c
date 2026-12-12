@@ -66,6 +66,8 @@ static const char *const sResetIsAim[] = {
 static const char *const sResetIsFeedback[] = {
     "hit_markers", "kill_markers", "hit_sounds", "damage_indicators", "debrief_hit_map", "tracer_strength",
     "shotgun_tracers", "decorative_pellets", "explosive_rounds", "explosive_rounds_guards",
+    "adaptive_triggers", "trigger_break", "trigger_rattle", /* FORK-127 */
+    "reload_feel",
 };
 static const char *const sResetIsEnemies[] = {
     "reinforcements", "headshots_only", "headshots_only_melee", "enemy_boxes", "enemy_xray",

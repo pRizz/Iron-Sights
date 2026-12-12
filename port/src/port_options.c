@@ -200,6 +200,12 @@ static const char *const sLeanTiltText[] = { "Off\n", "Subtle\n", "Strong\n" };
 /* Explosive Rounds (FORK-078): 0 Off, 1 Visual, 2 Explosive (port_explosive_rounds.h) */
 static const s32 sExplosiveRoundsVals[] = { 0, 1, 2 };
 static const char *const sExplosiveRoundsText[] = { "Off\n", "Visual\n", "Explosive\n" };
+/* Adaptive Triggers (FORK-127): adaptive_triggers 0 Off to 3 Heavy; trigger_break -1 Early,
+ * 0 Middle, 1 Late (port_trigger_feel.h) */
+static const s32 sAdaptiveTriggersVals[] = { 0, 1, 2, 3 };
+static const char *const sAdaptiveTriggersText[] = { "Off\n", "Light\n", "Standard\n", "Heavy\n" };
+static const s32 sTriggerBreakVals[] = { -1, 0, 1 };
+static const char *const sTriggerBreakText[] = { "Early\n", "Middle\n", "Late\n" };
 /* Whose Rounds (FORK-078): explosive_rounds_guards 0 or 1 */
 static const char *const sExplosiveRoundsGuardsText[] = { "Players\n", "Everyone\n" };
 /* Reinforcements (FORK-081): 0 Original, 2 Relentless, 3 to 5 its 2x, 5x and 10x. 1 was More,
@@ -513,6 +519,10 @@ static const struct PortOpt sOpts[] = {
      * On Iron Sights > Aiming and Movement, not upstream's controller page. */
     TENTHS("stick_scale_look",  "[input]", "Look Sensitivity\n", PORTOPT_CAT_CONTROLLER, 1, 20, 1),
     TENTHS("stick_scale_ads",   "[input]", "ADS Sensitivity\n",  PORTOPT_CAT_CONTROLLER, 1, 20, 1),
+    ENUMR ("adaptive_triggers", "[input]", "Adaptive Triggers\n", PORTOPT_CAT_CONTROLLER, sAdaptiveTriggersVals, sAdaptiveTriggersText, NULL), /* FORK-127 */
+    ENUMR ("trigger_break",     "[input]", "Trigger Break Point\n", PORTOPT_CAT_CONTROLLER, sTriggerBreakVals, sTriggerBreakText, NULL), /* FORK-127 */
+    TOGGLE("trigger_rattle",    "[input]", "Automatic Rattle\n",  PORTOPT_CAT_CONTROLLER), /* FORK-127 */
+    TOGGLE("reload_feel",       "[input]", "Reload Feel\n",       PORTOPT_CAT_CONTROLLER), /* Reload Feel */
     INTR  ("pads",              "[input]", "Controllers\n",    PORTOPT_CAT_CONTROLLER, 1, 4, 1, ""),
     TOGGLE("rumble",            "[input]", "Rumble\n",         PORTOPT_CAT_CONTROLLER),
     TOGGLE("detonate_use_reload","[input]", "Use+Rld Detonate\n", PORTOPT_CAT_CONTROLLER),

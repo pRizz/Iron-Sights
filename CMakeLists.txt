@@ -668,6 +668,7 @@ if(GE_HEADLESS)
         ${CMAKE_SOURCE_DIR}/port/src/audio_pc.c
         ${CMAKE_SOURCE_DIR}/port/src/video.c
         ${CMAKE_SOURCE_DIR}/port/src/input_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c
         ${CMAKE_SOURCE_DIR}/port/src/port_xwayland_pointer.c
         ${CMAKE_SOURCE_DIR}/port/src/raphnet.c)
     # port_baked_trace.c includes SDL.h for its bake thread; headless has no
@@ -760,6 +761,21 @@ if(GE_POSE_LAB)
     endif()
     add_compile_definitions(GE_POSE_LAB=1)
 endif()
+# FORK-129: Rumble Lab, a macOS development build for tuning Reload Feel
+# (FORK-128) live: an on-screen panel (Dear ImGui, tools/rumble_lab) changes
+# the figures and draws the mixed sound and the pulses sent on one strip. It
+# builds into its own tree (scripts/port/rumble_lab.py, rumble_lab.md).
+# Never a shipped build: the packaging tools refuse it.
+option(GE_RUMBLE_LAB "FORK-129 Rumble Lab: tune Reload Feel in a running game. Never a shipped build" OFF)
+if(GE_RUMBLE_LAB)
+    if(NOT GE_VIDEO OR NOT APPLE OR CMAKE_SYSTEM_NAME STREQUAL "tvOS")
+        message(FATAL_ERROR "GE_RUMBLE_LAB=ON needs a macOS GE_VIDEO=ON build")
+    endif()
+    if(GE_POSE_LAB)
+        message(FATAL_ERROR "GE_RUMBLE_LAB=ON and GE_POSE_LAB=ON share the panel's hooks: build one lab at a time")
+    endif()
+    add_compile_definitions(GE_RUMBLE_LAB=1)
+endif()
 option(GE_ROMDATA_FALLBACK "Keep compiled-in copies of the ROM-served asset classes (GE_ROMDATA=0 / missing-ROM fallback)" OFF)
 if(GE_ROMDATA_FALLBACK)
     set_source_files_properties(port/src/segments.c port/src/ramrom_data.c port/src/romdata.c port/src/animdata.c
@@ -822,6 +838,10 @@ if(GE_VIDEO)
     if(GE_POSE_LAB)
         include(tools/pose_lab/pose_lab.cmake) # FORK-113
         midas_pose_lab(FAST3D_SRC)
+    endif()
+    if(GE_RUMBLE_LAB)
+        include(tools/rumble_lab/rumble_lab.cmake) # FORK-129
+        midas_rumble_lab(FAST3D_SRC)
     endif()
     if(NOT EMSCRIPTEN AND NOT GE_XBOX)
         # FORK-053: player-installed HD texture packs (native only). Like the
@@ -926,10 +946,11 @@ if(GE_VIDEO)
 else()
     set(FAST3D_SRC)
     # video.c/input_pc.c/raphnet.c are GE_VIDEO-only; exclude them from the port glob,
-    # with input_pc.c's XWayland pointer reset.
+    # with input_pc.c's XWayland pointer reset and its DualSense trigger effects.
     list(REMOVE_ITEM PORT_SRC
         ${CMAKE_SOURCE_DIR}/port/src/video.c
         ${CMAKE_SOURCE_DIR}/port/src/input_pc.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c
         ${CMAKE_SOURCE_DIR}/port/src/port_xwayland_pointer.c
         ${CMAKE_SOURCE_DIR}/port/src/raphnet.c
         ${UPDATER_SRC})
@@ -967,11 +988,13 @@ if(CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND GE_VIDEO)
     configure_file(${CMAKE_SOURCE_DIR}/port/tvos/Info.plist.in ${GE_TVOS_INFO_PLIST} @ONLY)
     # TV-003 Task 3: the store keeps the saves in the app's defaults.
     # FORK-019: the weapon icon progress screen (port_tvos_progress.m).
+    # FORK-127: the DualSense's adaptive triggers, which SDL cannot set here.
     target_sources(ge PRIVATE ${CMAKE_SOURCE_DIR}/port/src/port_tvos.m
         ${CMAKE_SOURCE_DIR}/port/src/port_tvos_store.m ${CMAKE_SOURCE_DIR}/port/src/port_tvos_http.m
-        ${CMAKE_SOURCE_DIR}/port/src/port_tvos_progress.m)
+        ${CMAKE_SOURCE_DIR}/port/src/port_tvos_progress.m ${CMAKE_SOURCE_DIR}/port/src/port_trigger_feel_apple.m)
     set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_tvos.m ${CMAKE_SOURCE_DIR}/port/src/port_tvos_store.m
         ${CMAKE_SOURCE_DIR}/port/src/port_tvos_http.m ${CMAKE_SOURCE_DIR}/port/src/port_tvos_progress.m
+        ${CMAKE_SOURCE_DIR}/port/src/port_trigger_feel_apple.m
         APPEND PROPERTY COMPILE_OPTIONS -fobjc-arc -Wall -Wextra -Werror)
     target_link_options(ge PRIVATE "LINKER:-sectcreate,__TEXT,__info_plist,${GE_TVOS_INFO_PLIST}")
     set_property(TARGET ge APPEND PROPERTY LINK_DEPENDS ${GE_TVOS_INFO_PLIST})

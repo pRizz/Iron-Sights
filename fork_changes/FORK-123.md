@@ -1927,7 +1927,9 @@ simulator passed again in 43 s and left it shut down. README's Apple TV
 paragraph no longer says the work is unfinished; the "coming soon"
 buttons and a What's New line for the guide are listed in the Apple TV
 plan as the owner's to decide. Six minor findings were recorded, not
-fixed.
+fixed. The owner decided both the same day: the Apple TV buttons now open the
+guide and say a Mac and an Apple developer account are needed, and
+What's New has a line for the Apple TV (FORK-124).
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

@@ -1179,6 +1179,11 @@ int main(int argc, char **argv)
         extern void portInputRumbleTestAndExit(const char *arg);
         portInputRumbleTestAndExit(getenv("GE_RUMBLETEST"));
     }
+    if (getenv("GE_TRIGGERTEST") != NULL)
+    {   /* FORK-127: each DualSense trigger effect in turn on one pad */
+        extern void portInputTriggerTestAndExit(const char *arg);
+        portInputTriggerTestAndExit(getenv("GE_TRIGGERTEST"));
+    }
 #endif
 
 #ifdef _WIN32

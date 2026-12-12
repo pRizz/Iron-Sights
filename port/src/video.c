@@ -2004,6 +2004,9 @@ extern s32 portAdsMouseWheel(s32 notches);
 extern s32 portConIsOpen(void); /* port_console.c - the tilde console */
 extern int portIconStageBusy(void); /* weapon_cache.cpp, or port_icon_stubs.c (FORK-019) */
 extern s32 portInputP1KbmMuted(void); /* input_pc.c - p1_hybrid off, a pad owns player 1 */
+#ifdef GE_RUMBLE_LAB
+extern int portRumbleLabWantsInput(void); /* FORK-129: tools/rumble_lab/rumble_lab_ui.cpp */
+#endif
 
 /* the keyboard's Look keys, as a stick in N64 units. Zero unless the player
  * bound them - the mouse is the default way a keyboard looks around. */
@@ -2399,6 +2402,10 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "stick_scale=1.0\n");
     fprintf(f, "stick_scale_look=1.0\n"); /* FORK-126: Look Sensitivity */
     fprintf(f, "stick_scale_ads=0.6\n");  /* FORK-126: PORT_STICK_SCALE_ADS_DEFAULT */
+    fprintf(f, "adaptive_triggers=2\n"); /* FORK-127: Standard */
+    fprintf(f, "trigger_break=0\n");     /* FORK-127: Middle */
+    fprintf(f, "trigger_rattle=1\n");    /* FORK-127 */
+    fprintf(f, "reload_feel=1\n");       /* Reload Feel */
     fprintf(f, "pads=4\n");
     fprintf(f, "rumble=1\n");
     fprintf(f, "rawinput=1\n");
@@ -4730,7 +4737,11 @@ void videoGetPad(OSContPad *pad)
          * Port action (a graphics toggle, a suspend point) cannot spoil a
          * capture under the progress screen */
         if (portConIsOpen() || (portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive())
-            || s_BindCapArmed || portBindCooldownActive() || portIconStageBusy())
+            || s_BindCapArmed || portBindCooldownActive() || portIconStageBusy()
+#ifdef GE_RUMBLE_LAB
+            || portRumbleLabWantsInput() /* FORK-129: typed in, or over, the lab's panel */
+#endif
+            )
         {
             /* Armed, or just finished: the keyboard belongs to the capture.
              * videoBindCaptureScan has already seen the real keys, so the bind
@@ -4841,7 +4852,11 @@ void videoGetPad(OSContPad *pad)
 
         videoWheelDrain(); /* one EDGE per notch (helper above) */
         if (portConIsOpen() || (portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive())
-            || portIconStageBusy()) /* FORK-019: as the keys above */
+            || portIconStageBusy() /* FORK-019: as the keys above */
+#ifdef GE_RUMBLE_LAB
+            || portRumbleLabWantsInput() /* FORK-129 */
+#endif
+            )
         {
             /* the notch is drained (never banked) but nothing sees it: the
              * wheel levels are what videoCodeDown reads for the WHEEL bind
