@@ -2475,6 +2475,14 @@ static void inputBackendHints(void)
     SDL_SetHint(SDL_HINT_JOYSTICK_WGI, s_OptWgi ? "1" : "0");
 #endif
     SDL_SetHint(SDL_HINT_XINPUT_ENABLED, s_OptXInput ? "1" : "0");
+#ifdef SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE
+    /* FORK-128: a DualSense paired by Bluetooth starts in its basic mode,
+     * where SDL says it has no rumble, and the game asks only once, at
+     * open; its full mode, asked for at connect, lets the game's rumble
+     * and Reload Feel's thud through. An environment
+     * SDL_JOYSTICK_HIDAPI_PS5_RUMBLE=0 still wins. */
+    SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE, "1");
+#endif
 }
 
 /* SDL_GameControllerAddMappingsFromFile decodes its path as UTF-8 but

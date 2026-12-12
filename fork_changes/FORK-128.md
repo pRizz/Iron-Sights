@@ -74,6 +74,23 @@ compatible bit at half, and audio haptics off in both. The Apple TV sends
 its effects through Apple's framework, where the thud was felt with the
 tick from the start.
 
+A DualSense paired by Bluetooth starts in its basic mode, where SDL
+(2.30.11 on Windows, `SDL_hidapi_ps5.c`) reports no rumble and sends none
+until the pad is switched to its full mode. The game asks
+`SDL_GameControllerHasRumble` once, when it opens the pad
+(`s_PadHasRumble`), so on the owner's Windows PC over Bluetooth on
+2026-12-11 no thud was felt, though a trigger effect had since switched
+the pad (the same answer kept the game's own rumble off there, inherited).
+`inputBackendHints` in `input_pc.c` now sets
+`SDL_HINT_JOYSTICK_HIDAPI_PS5_RUMBLE`, so SDL asks for the full mode at
+connect and the pad opens with rumble. SDL's note on the hint: the full
+mode stays until the pad is switched off, and a program that reads the pad
+without SDL may misread it meanwhile; a trigger effect already switched a
+Bluetooth pad on its first send, so this extends it only to players with
+Adaptive Triggers off. An environment `SDL_JOYSTICK_HIDAPI_PS5_RUMBLE=0`
+still wins. A DualShock 4's hint (`..._PS4_RUMBLE`) is left unset: that
+pad was not tried.
+
 Because it follows the click, it follows Reload Speed (FORK-071) and the
 game's own rules for when the click plays (not for the gadgets whose cue
 the port plays instead, not in the intro camera, not while invincible).
@@ -146,5 +163,9 @@ confirmed "feels right" the same day. On the Mac, in Rumble Lab
 (FORK-129) on 2026-12-11 with the DualSense: no thud was felt with the
 tick on, both with it off; after the fix both were felt with the tick on
 (the lab's log shows each effect at 175 ms and 533 ms carrying 80 ms of
-thud). The tick itself was not judged separately. Not yet felt on the
-Windows PC, which goes through the same SDL path.
+thud). The tick itself was not judged separately. On the Windows PC,
+with this fix and Steam not running, the owner felt both thuds and the
+tick on a reload over USB (2026-12-11); over Bluetooth no thud was felt
+until the hint above, which is not yet tried on the pad (the game's log
+line `controller '...' -> player 1 (rumble N)` says 0 before it, 1 with
+it).

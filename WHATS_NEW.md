@@ -18,6 +18,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Added the Apple TV: build it on your own Mac and install it on your own Apple TV with your own ROM; it needs a Mac with Xcode and an Apple developer account, and the README's Apple TV button opens the guide ([FORK-123](fork_changes/FORK-123.md), [FORK-124](fork_changes/FORK-124.md))
 - Added Adaptive Triggers for the DualSense: each gun has its own trigger pull that breaks as the shot fires, single-shot guns fire once a pull, and automatic fire rattles (Iron Sights > Combat Feedback) ([FORK-127](fork_changes/FORK-127.md))
 - Added Reload Feel: the controller pulses as a gun is reloaded or drawn, and a DualSense's trigger ticks (Iron Sights > Combat Feedback) ([FORK-128](fork_changes/FORK-128.md))
+- Fixed a DualSense paired by Bluetooth not rumbling on Windows, for hits and Reload Feel alike ([FORK-128](fork_changes/FORK-128.md))
 
 ## 2026-12-10
 

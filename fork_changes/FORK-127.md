@@ -9,8 +9,10 @@ hooks that tell it each player's gun and fire button (Task 3), and the SDL
 path that sends the effects and moves the fire point (Task 4), and the
 settings rows (Task 5), and Apple's path on Apple TV (Task 6), with the
 fixes from the whole-branch review, and tuned with the owner on their
-DualSense on the Mac, over USB and Bluetooth (Task 7, 2026-12-11). Still
-to be tried on Windows and the Apple TV.
+DualSense on the Mac, over USB and Bluetooth (Task 7, 2026-12-11). On
+the Windows PC over USB, with Steam not running, the owner found the
+triggers and Reload Feel working (2026-12-11); Windows over Bluetooth and
+the Apple TV are still to be tried.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -191,5 +193,6 @@ zones stay linear. In play (Facility, the PP7, KF7 Soviet, a shotgun or
 launcher, a switch while held, pause, watch, death and quit) the owner
 found it "about right", except that a partial release and squeeze fired a
 pistol again with no resistance, fixed by the one-shot-a-pull rule above
-and confirmed by the owner. Still to come: the owner's checks on Windows
-and the Apple TV, and the hand gallery's regeneration on the Windows PC.
+and confirmed by the owner. On Windows over USB it works (the owner,
+2026-12-11). Still to come: Windows over Bluetooth, the Apple TV, and the
+hand gallery's regeneration on the Windows PC.
