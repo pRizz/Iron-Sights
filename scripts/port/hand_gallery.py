@@ -71,7 +71,7 @@ def input_path(name):
 # on a clone that sets midas.galleryDefer. A new file that draws hands, arms or
 # wardrobe belongs here.
 STRICT_FILES = (
-    'port/src/port_arm_mesh.c', 'port/src/port_native_arms.c',
+    'port/src/port_arm_mesh.c', 'port/src/port_native_arms.c', 'port/src/port_native_arm_memo.inl',
     'port/src/port_grip_mesh.c', 'port/src/port_wardrobe.c', 'port/src/port_grip_memo.c',
     'port/src/ads_hands.c', 'port/src/port_knife_ads.c',
     'port/src/port_graphics.c', 'port/src/port_shiny.c',

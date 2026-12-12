@@ -1,5 +1,5 @@
 """Render benchmark results as Markdown. Pure: results in, text out."""
-from bench_metrics import change
+from bench_metrics import change, gpu_sections
 
 # Repeats of one build and scenario draw the same frames; the render thread reads
 # the game tick a frame early or late at the window's edges, which moves the mean
@@ -69,6 +69,30 @@ def scenario_table(scenario, by_build, builds, base_label):
         lines.append(f"The repeats of {', '.join(uneven)} did not draw the same amount, so part of that "
                      'range is a difference in work.')
     lines.append('')
+    return lines+gpu_table(by_build, builds)
+
+
+def gpu_table(by_build, builds):
+    """GPU milliseconds a frame by render pass, for the builds a --gpu run timed."""
+    timed = [label for label in builds if label in by_build and 'gpu_ms' in by_build[label]]
+    if not timed:
+        return []
+    sections = [name for name in gpu_sections(by_build[timed[0]])
+                if any(by_build[label].get(f'gpu_{name}_ms', {'max': 0})['max'] >= 0.0005 for label in timed)]
+    lines = ['| Build | GPU ms | '+' | '.join(sections)+' | Frame ms |', '|---|'+'---:|'*(len(sections)+2)]
+    for label in timed:
+        summary = by_build[label]
+        cells = [f"{summary[f'gpu_{name}_ms']['median']:.3f}" if f'gpu_{name}_ms' in summary else ''
+                 for name in sections]
+        lines.append(f"| {label} | {summary['gpu_ms']['median']:.2f} | "+' | '.join(cells)
+                     +f" | {1000/summary['avg_fps']['median']:.2f} |")
+    lines += ['', 'GPU milliseconds a frame by render pass (timer queries); Frame ms is the average '
+              'present-to-present time of the same runs.']
+    dropped = [label for label in timed if by_build[label].get('gpu_dropped', {'max': 0})['max'] > 0]
+    if dropped:
+        lines.append(f"Frames of {', '.join(dropped)} ran out of timer queries: their split by pass is "
+                     'approximate, the total is not.')
+    lines.append('')
     return lines
 
 
@@ -100,7 +124,9 @@ def render(results, base_label):
              f"- Recorded: {results['created']}",
              f"- Machine: {host.get('cpu', 'unknown')}; {host.get('gpu', 'unknown')}; {host.get('os', 'unknown')}",
              f"- Window: {results['resolution']}, {window_state(results)}",
-             f"- Mode: fixed tick, unpaced; each run draws the same game ticks, one frame per tick",
+             f"- Mode: fixed tick, unpaced; each run draws the same game ticks, one frame per tick"
+             +('; GPU timed by pass, which costs frames' if results.get('gpu') else '')
+             +(f"; texture pack {results['pack']}" if results.get('pack') else ''),
              f"- Compared against: {base_label}"]
     lines += disturbance_lines(results.get('runs', []))
     lines += [f'- {note}' for note in results.get('notes', [])]+['']

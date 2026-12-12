@@ -71,7 +71,9 @@ adjust them like any other.
   pixel; replay mode 2 changed hundreds of thousands of level pixels). The
   render-side switch is `roc_env_only` in `gfx_pc.cpp`'s cache dispatch.
   Debug build cost: CPU 0.27-0.35 ms per cube on Facility and 0.58-0.90 ms on
-  Dam, GPU 0.06-0.18 ms (`GE_ENVCUBE_TIME=1`; `GE_ENVCUBE_DUMP=n` writes the
+  Dam, GPU 0.06-0.18 ms (`GE_ENVCUBE_TIME=1`, which is off in a run with
+  FORK-130's `GE_GPUPROF`, whose `envcube` pass is the same figure;
+  `GE_ENVCUBE_DUMP=n` writes the
   n-th atlas). Nothing limits the room count yet, so the cost grows as a
   level is explored. `map = 0` returns to the screen copy. Since FORK-066
   (2026-11-09) the cube is built at most once per frame and shared with Glass

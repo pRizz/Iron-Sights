@@ -11,6 +11,10 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-12
+
+- Changed Glass Reflections, Tone Mapping and pistol arms to draw in less time, for faster frames ([FORK-130](fork_changes/FORK-130.md))
+
 ## 2026-12-11
 
 - Fixed guards sent by Relentless and its 2x, 5x and 10x levels arriving without guns or hats once about 30 of them were alive ([FORK-081](fork_changes/FORK-081.md))

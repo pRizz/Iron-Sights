@@ -152,6 +152,22 @@ after such a change: it works every step out again and its
 `ge: grip memo:` lines must count no mismatch. `GE_GRIP_MEMO=0` turns the
 memo off.
 
+**The pistol arm in the memo** (FORK-130, 2026-12-11). The generated forearm
+of a native pistol hand (`portWardrobeRenderNode`, through `paNativeBuild`
+in `port_native_arm_memo.inl`) asks the same
+questions, of a fit that is worked out from the hand's own model each frame
+and comes out the same: `paMemoPoint` and `paMemoSurface` keep a point's
+place and its skin triangle in the same memo, one arm per wardrobe, hand
+and gun (the wrist seam's corners are asked directly: kept, they cost as
+much as worked out). The whole
+fit (`NativeArmPose`, zeroed before it is filled) is given to
+`portGripMemoUnder`, and any other fit bytes forget that arm's answers
+first, so the two stay functions of their key and the fit alone; the same
+rule as above holds for anything a change makes them read. The stock hand's
+list, the fit and the mesh itself are still made each frame.
+`GE_ARM_MEMO=0` asks them directly, as before; `GE_GRIP_MEMO=0` and
+`GE_GRIP_MEMO_CHECK=1` cover this arm too.
+
 The hip camera sees the support hand from above and beside the gun, where the
 ADS palm-up cradle floated beside some fore-ends and sank into others, so a
 per-gun hip fit (`sAdsHipGrips`, owner review 2026-11-11) adjusts only the
@@ -337,8 +353,10 @@ Both already run in the Windows release workflow without a ROM. Tests cover:
   radius independently of its centerline, across all 14 grip pairs and blends,
   including the rocket launcher's trigger grip and tube support.
 - The grip memo (`test_grip_memo.c`, run by `test_wardrobe.sh`): a value
-  only for its own arm, place and key bytes; and both arms built worked out,
-  kept and handed back are the same bytes (`test_wardrobe.c`).
+  only for its own arm, place and key bytes, and only under the state it was
+  kept under; and both grip arms and each hand's pistol arm built worked
+  out, kept and handed back are the same bytes (`test_wardrobe.c`,
+  `test_wardrobe_memo.c`).
 - Skin-only corrections and terminal material reset on generated arm meshes,
   plus geometry-only fade depth lists.
 - Native skin UV/RGB sampling, light scaling and unknown-material fallback;

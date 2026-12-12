@@ -77,6 +77,20 @@ play most frames are sub-ticks that skip the 60 Hz logic, so the in-game fps
 counter reads higher than these numbers. The suite measures cost per frame of
 full work; it is a comparison tool, not a prediction of the fps counter.
 
+Each run plays in a folder of its own with a copy of the executable, laid
+out as an install is: the shipped shader list (`Data/shaders_base.txt`)
+comes along from beside the executable, so the game compiles its shader
+programs while the stage loads, as a player's does. Until FORK-130's second
+stage a run had no list and compiled each program at its first draw, in
+play; 1% low and 99th percentile figures from before it carry those
+compiles and do not compare with later ones.
+
+The textures are the original ones unless the run names a pack:
+`--pack <folder>` hard-links a texture pack's files (the player's
+`build_win/Data/TexturePacks`) into every run's folder, copying and
+changing nothing. In such a session a preset with the line `texture_pack=0`
+measures the same builds without it. Stock ignores the pack.
+
 ## Scenarios, routes and presets
 
 `scripts/port/bench/scenarios.json` defines them.
@@ -84,6 +98,13 @@ full work; it is a comparison tool, not a prediction of the fps counter.
 - **Scenarios** are a mission, or a split-screen arena, with a route, a seed, a
   warm-up and a length in ticks. The missions were picked from a survey of all
   of them as the heaviest to draw (Cradle, Streets, Depot, Jungle) plus Dam.
+  Three more hold what those leave out (FORK-130): `cradle-rcp90` a long
+  automatic gun with its arms at the hip, and `depot-rockets` explosions,
+  smoke and scorch marks close to the camera. A scenario's `env` is `GE_`
+  variables for its runs alone, which is how those two hold their gun
+  (`GE_BENCH_WEAPON`). No scenario draws glass: the generated route passes
+  none in any of the twenty missions (FORK-130's survey), so Glass
+  Reflections is not yet measured.
   In the four-player scenario player 1 follows the route and the other three
   stand at their spawns, so all four views are drawn.
 - **Routes** are generated, not recorded: a route description (walk forward,
@@ -97,7 +118,12 @@ full work; it is a comparison tool, not a prediction of the fps counter.
   `scripts/port/bench/` and name it in the scenario as `route_file` in place
   of `route`. Results from different routes do not compare.
 - **Presets** are `midas.ini` lines added to the harness settings (window, no
-  vsync, no frame cap). `default` adds nothing, so each build runs as it ships.
+  vsync, no frame cap). `default` is the game as it ships. It still needs two
+  lines, `tone_mapping=1` and `baked_lighting=1`: a run sets `GE_WINDOW`,
+  and every run with that set starts with Tone Mapping and Baked Lighting
+  off unless its own `midas.ini` turns them on (FORK-082's capture defaults).
+  Until FORK-130 the preset was empty, so `default` figures recorded before
+  it were taken without those two and do not compare with later ones.
   `matched` sets the settings both builds share to stock's defaults and turns
   the fork's graphics features off, and Visual Dead Bodies Kept with them
   (100 by default on the desktop builds, FORK-114; a fight then draws bodies
@@ -253,8 +279,9 @@ stage hands Bond its own. `GE_SPAWNWEAPON` only drops props on the floor, and
 `GE_CHEATS=dualzmg` loses its guns to Dam's start, so neither does this.
 Check the gun in one kept run's `GE_SHOT` picture.
 A setting with no environment switch, such as Hip-Fire Arms, is compared
-through two presets that differ only in it, added to `scenarios.json` for the
-run and not committed.
+through two presets that differ only in it. Put them in a copy of
+`scenarios.json` under `build_win` and pass it with `--scenarios FILE`; the
+committed file stays as it is, since `--smoke` runs every preset in it.
 
 A change to the triangle path (`gfx_sp_tri1`), or to renderer state set
 between triangles, also gets one kept run with `--env GE_TRIHOIST_CHECK=1`
@@ -275,6 +302,35 @@ load time, must be the same in every run. Each run takes about three minutes,
 since the frames are held in real time. `GE_HWCAL=1` with `GE_DEMO=<name>`
 prints the whole record at every tick of an attract demo, for a comparison
 of every frame. Do not commit the preset: `--smoke` runs every preset.
+
+### Comparing pictures
+
+A change that should leave the picture alone is checked against the old
+path's pictures, not judged by eye. A bench run plays the same ticks every
+time, so two runs' frames can be compared byte for byte:
+
+```sh
+python scripts/port/bench/bench.py run --hidden --keep --repeats 2 --env GE_SHOT=300 --env GE_EXPOSURE_DT=0.016667 --build old=build_win/IronSights.exe@GE_GLASS_CUBE=0 --build new=build_win/IronSights.exe
+```
+
+`GE_SHOT=300` writes every 300th frame as `shot_NNNNN.bmp` in each kept run
+folder (6 MB each at 1920x1080, so delete the folders afterwards).
+`GE_EXPOSURE_DT` gives Auto Exposure a fixed step in place of the clock;
+without it no two runs' pictures match. Compare the two repeats of one build
+first: that is the floor. On 2026-12-11 Streets and four-player Temple gave
+identical frames run to run; Dam and Cradle did in most pairs, and one
+frame in thirteen differed by 1 pixel of 1 level (Dam) or up to 3 levels
+(Cradle) in the others. Then compare
+old with new, frame by frame. Name the switch that restores the old path
+after the `@`, so that one executable gives both.
+
+The switches the audit's refactors keep (FORK-130), each read once at start:
+
+| Switch | Old path | Check mode |
+| --- | --- | --- |
+| `GE_GLASS_CUBE=0` | the level cube is built when a glass span opens | `GE_GLASS_CUBE=check`: `ge: glasscube:` lines |
+| `GE_GRADE_MIPS=0` | Tone Mapping builds whole mip chains | the pictures |
+| `GE_ARM_MEMO=0` | the pistol arm works every point out every frame | `GE_GRIP_MEMO_CHECK=1`: `ge: grip memo:` lines |
 
 ## Profiling
 
@@ -332,6 +388,86 @@ own functions (`getParameter`, `bufferData`), which is exactly what shows a
 costly call across the JavaScript boundary. The files also open in Chrome's
 DevTools Performance panel.
 
+**The slowest frames.** `bench_profile.py --slow 0.01` adds a table for each
+run: what its slowest 1% of frames cost, function by function, against all
+of its frames, largest difference first, with the ticks those frames are at.
+It reads the slow frames from the run's `frames.csv` and charges samples to
+them by game tick. The render thread draws a tick behind the game, so each
+slow frame's tick is taken with the tick either side (`--slow-pad`, default
+1), which dilutes a lone slow frame by its two ordinary neighbours. A
+thousand samples a second puts only a few in a frame of a few milliseconds:
+take the run with `--env GE_PROFILE_HZ=4000`, read the sample count the
+table prints, and for a slow stretch (an explosion, a crowd) profile its
+ticks alone with `--first-tick` and `--last-tick`.
+
+## GPU time by pass
+
+The frame log and the samplers measure processor time. `--gpu` times the
+GPU's own work, split by the render pass that asked for it
+(`GE_GPUPROF=<file>`, [gfx_gpuprof.inl](../../port/fast3d/gfx_gpuprof.inl),
+FORK-130):
+
+```sh
+python scripts/port/bench/bench.py run --hidden --gpu --build fork=build_win/IronSights.exe --scenario cradle-fight --scenario depot-rockets
+```
+
+Each scenario's report gains a second table: GPU milliseconds a frame in
+all, then by pass, beside the frame's present-to-present time. The results
+file holds the same as `gpu_ms` and `gpu_<pass>_ms`.
+
+| Pass | What it times |
+|---|---|
+| scene | Everything drawn through the ordinary triangle path: props, characters, guns, effects, the HUD, and the rooms when `room_cache` is 0 (the PC default) |
+| rooms | Rooms drawn from GPU buffers (`room_cache=2`) |
+| clear, resolve, copy | Clearing a target, the multisample resolve that puts the picture on the window, and framebuffer copies |
+| envcube | The level's reflection cube for shiny guns, its room draws included |
+| env, glint, glass, bloom | Screen reflections, Gun Glint, Glass Reflections, Glow |
+| grade | Tone Mapping with its exposure reading |
+| xray | Enemy X-Ray |
+
+- **A timed run is not a scored run.** Between a frame's start and its end
+  one timer query is always open, changed at each pass, and read four frames
+  later. Reading a query is a question to the driver in a per-frame path,
+  which `AGENTS.md` forbids in play; it is allowed here because nothing but
+  a `--gpu` run does it. Compare frame rates only between runs that all
+  have `--gpu` or all lack it.
+- **The split follows the calls, the total does not depend on it.** State
+  set between two passes is charged to the earlier one. A frame has 512
+  queries; one that needs more keeps timing into the pass it was in, and
+  the report says so (`gpu_dropped`).
+- **The buffer swap is not in it.** The queries close at the frame's end,
+  before the swap. The window system's own presentation is the frame log's
+  `swap_ms`, processor side only.
+- **GPU time under the frame time does not mean the GPU is idle.** Unpaced,
+  a frame takes what the slowest of the game thread, the render thread and
+  the GPU needs. When GPU ms is close to the frame time the GPU bounds the
+  frame, and a cut in Render ms will not show in the frame rate.
+- Windows, Linux and macOS with desktop GL 3.3. Not the browser build:
+  WebGL's timer reads through other calls and only after the page has
+  yielded.
+- `GE_ENVCUBE_TIME=1`, the reflection cube's older timer, is off in a
+  `--gpu` run: timer queries cannot nest. The `envcube` pass is the same
+  figure.
+
+**Fill cost: the same run at several sizes.** Work per pixel grows with the
+window and work per draw does not, so the same scenario at three sizes
+separates them:
+
+```sh
+python scripts/port/bench/bench.py run --hidden --gpu --resolution 640x480 --build fork=build_win/IronSights.exe --scenario cradle-fight
+```
+
+Run it again at `1920x1080` and compare the GPU tables. A pass that costs
+nearly the same at both sizes is paying for something other than pixels
+(its own setup, target switches, a reading it takes every frame); one that
+grows with the size is fill. On Cradle, 640x480 against 1920x1080 hidden
+(FORK-130): `scene` 0.76 and 0.94 ms, `grade` 0.42 and 0.61, for 6.75 times
+the pixels.
+
+Windows does not make a window larger than the desktop at the size asked
+for: on the 1920x1080 laptop a `3840x2160` run gave the 1080 run's GPU
+figures. A size above the screen needs a larger display.
+
 ## Method notes
 
 - **Hidden by default, visible when the machine is free.** The owner uses
@@ -343,13 +479,26 @@ DevTools Performance panel.
   range is too wide to decide. A visible run, steadier and the only kind
   comparable with earlier visible figures, waits until the owner says the
   machine is free.
+- **Hidden, read the work figures, not the frame rate.** In FORK-130's 36
+  hidden smoke runs (2026-12-11) the buffer swap took 1.6 ms a frame with
+  the `matched` preset and 2.5 to 3.1 ms with `default`, nearly the same in
+  every scenario, and a frame lasted the swap plus about a quarter of a
+  millisecond. A hidden frame is bounded by presenting it, so its frame
+  rate hardly moves when the render thread's work does. Render ms, Game ms
+  and, with `--gpu`, GPU ms are what a hidden comparison can show.
 - **Keep the machine to itself.** Before each run the runner waits (up to 15
   minutes) for other game processes to exit: another session's audit, a gallery
   capture or the player's own game takes the GPU. A run one of them overlapped
   is repeated, up to three times; if it still overlapped, it is kept and the
   report says how many such runs there were. The report also gives processor
   use across the whole machine during the runs, which shows up a build or
-  another heavy job the process check cannot see.
+  another heavy job the process check cannot see. Each run's own share is
+  in the results file (`cpu_busy`): on the development laptop a quiet run
+  reads 17 to 20%, and in FORK-130's census runs above 26% stood apart
+  from their repeats (another session's audits were sharing the machine),
+  so a run above about a quarter is taken again or left out, and the
+  record says which. GPU time is disturbed the same way: another game on
+  the GPU added up to half to a pass's figure.
 - **Repeat and interleave.** Run-to-run variation of 5–15% is normal on a
   laptop. The runner alternates builds within each repeat and reports medians;
   the default is five repeats.
@@ -365,7 +514,11 @@ DevTools Performance panel.
 
 ## Checks
 
+`python scripts/port/perf_markers.py` checks that every `PERF(FORK-NNN)`
+marker in the sources names an entry that names its file (`list` prints
+them); `python scripts/port/test_perf_markers.py` tests it.
 `python scripts/port/test_bench_profile.py` tests the profilers' sample
-parsing, naming and tables. `python scripts/port/test_bench.py` tests the metrics, run planning (Windows, Linux
-and browser), route generation, host checks, report and stock patching without
-a ROM, a container or a game executable.
+parsing, naming and tables, and the slowest-frame attribution. `python scripts/port/test_bench.py` tests the metrics, the GPU log's reading
+and its table, run planning (Windows, Linux and browser), route generation,
+host checks, report and stock patching without a ROM, a container or a game
+executable.

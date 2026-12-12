@@ -196,6 +196,7 @@ static void gfx_opengl_env_begin(float mix, float gain, float back, float fov_y,
                                  int key, int source, float hue, float mirror) {
     gl_env_active = gl_env_built = false;
     if (gl_env_failed || mix <= 0.0f || current_framebuffer >= framebuffers.size()) return;
+    gl_gpuprof_mark(GPS_ENV); /* FORK-130 */
     const Framebuffer& fb = framebuffers[current_framebuffer];
     GLint tex, vao, vbo, read_fbo, draw_fbo;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
@@ -246,6 +247,7 @@ static void gfx_opengl_env_end(void) {
 
 /* the sphere map from the screen copy and the batch's authored texture (unit 0) */
 static void gl_env_build(void) {
+    gl_gpuprof_mark(GPS_ENV); /* FORK-130 */
     GLint viewport[4], active, tex0, prog, vao, vbo, draw_fbo;
     GLboolean blend = glIsEnabled(GL_BLEND), depth = glIsEnabled(GL_DEPTH_TEST), scissor = glIsEnabled(GL_SCISSOR_TEST);
     GLboolean cull = glIsEnabled(GL_CULL_FACE), stencil = glIsEnabled(GL_STENCIL_TEST), cmask[4];
@@ -358,6 +360,7 @@ static void gl_env_unbind(void) {
 /* prototype (gfx_envcube.inl): the level's cube, rendered into a 3x2 atlas of
  * size x size faces with one depth buffer, cleared to the sky colour */
 static void gfx_opengl_env_cube_begin(int size, float r, float g, float b) {
+    gl_gpuprof_hold(GPS_ENVCUBE); /* FORK-130: the cube's room draws are the cube's */
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &gl_cube_saved_fbo);
     gl_cube_saved_scissor = glIsEnabled(GL_SCISSOR_TEST);
     if (gl_cube_size != size) {
@@ -395,7 +398,8 @@ static void gfx_opengl_env_cube_begin(int size, float r, float g, float b) {
     }
     if (gl_cube_time < 0) {
         const char* e = getenv("GE_ENVCUBE_TIME");
-        gl_cube_time = e != NULL && e[0] == '1';
+        /* FORK-130: timer queries cannot nest, so GE_GPUPROF takes this one's place */
+        gl_cube_time = e != NULL && e[0] == '1' && gl_gpuprof_state <= 0;
     }
 #ifdef GL_TIME_ELAPSED
     if (gl_cube_time && glBeginQuery != NULL) {
@@ -472,4 +476,5 @@ static void gfx_opengl_env_cube_end(const char* dump) {
 #ifdef GL_TIME_ELAPSED
     if (gl_cube_time && glBeginQuery != NULL) glEndQuery(GL_TIME_ELAPSED);
 #endif
+    gl_gpuprof_release(); /* FORK-130 */
 }

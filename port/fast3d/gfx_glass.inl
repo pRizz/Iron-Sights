@@ -83,6 +83,7 @@ static bool gl_glass_program(void) {
 
 static void gfx_opengl_glass_draw(const float* buf, size_t vertex_count, bool cube, bool split) {
     if (vertex_count == 0) return;
+    gl_gpuprof_mark(GPS_GLASS); /* FORK-130 */
     GLint prog, vao, vbo, src_rgb, dst_rgb, src_a, dst_a, eq_rgb, eq_a, depth_func, active, tex2;
     GLboolean blend = glIsEnabled(GL_BLEND), depth_mask;
     glGetIntegerv(GL_CURRENT_PROGRAM, &prog);

@@ -21,7 +21,12 @@
 #include "port_grip_memo.h"
 #include "port_console.h"
 
-#define MEMO_SLOTS 8          /* both arms of four players */
+/* PERF(FORK-130): 8 until the pistol arms were kept too. Four players' two
+ * long-gun arms and two pistol arms each, and room for a change of gun. By
+ * its count of kept values a long-gun arm holds about 140 KB and a pistol
+ * arm about 20 KB (an estimate: about 70 bytes a value with its place and
+ * the allocator's header). */
+#define MEMO_SLOTS 24
 #define MEMO_MAX_ENTRIES 8192 /* a build asks for under 2,000 of a kind */
 #define MEMO_LOG_BUILDS 1200
 enum { MEMO_UNREAD = -1, MEMO_OFF, MEMO_ON, MEMO_CHECK };
@@ -31,6 +36,8 @@ typedef struct { MemoEntry *entries; s32 count, allocated, next; } MemoKind;
 struct PortGripMemo {
     s32 used, cuff, bond, left;
     u32 age;
+    u8 *state; /* PERF(FORK-130): portGripMemoUnder's bytes */
+    s32 stateSize;
     MemoKind kinds[PORT_GRIP_KINDS];
 };
 
@@ -60,14 +67,21 @@ static void memoCopy(void *to, const void *from, s32 size)
     for (i = 0; i < size/4; i++) x[i] = y[i];
 }
 
-static void memoForget(PortGripMemo *memo)
+static void memoForgetKinds(PortGripMemo *memo)
 {
     s32 kind, i;
     for (kind = 0; kind < PORT_GRIP_KINDS; kind++) {
         MemoKind *k = &memo->kinds[kind];
         for (i = 0; i < k->count; i++) free(k->entries[i].data);
         free(k->entries);
+        memset(k, 0, sizeof(*k));
     }
+}
+
+static void memoForget(PortGripMemo *memo)
+{
+    memoForgetKinds(memo);
+    free(memo->state);
     memset(memo, 0, sizeof(*memo));
 }
 
@@ -126,6 +140,17 @@ PortGripMemo *portGripMemoBegin(s32 cuff, s32 bond, s32 left)
     memo->age = ++sClock;
     for (kind = 0; kind < PORT_GRIP_KINDS; kind++) memo->kinds[kind].next = 0;
     return memo;
+}
+
+void portGripMemoUnder(PortGripMemo *memo, const void *state, s32 size)
+{
+    u8 *kept;
+    if (!memo || (memo->state && memo->stateSize == size && memoSame(memo->state, state, size))) return;
+    memoForgetKinds(memo);
+    kept = realloc(memo->state, size);
+    if (!kept) { free(memo->state); memo->state = NULL; memo->stateSize = 0; return; } /* forgets again next time */
+    memcpy(kept, state, size);
+    memo->state = kept; memo->stateSize = size;
 }
 
 s32 portGripMemoGet(PortGripMemo *memo, s32 kind, const void *key, s32 keySize, void *value, s32 capacity)

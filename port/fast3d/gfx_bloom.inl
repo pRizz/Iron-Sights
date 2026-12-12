@@ -132,6 +132,7 @@ static GLuint gl_bloom_target(void) {
 static void gfx_opengl_bloom_begin(void) {
     gl_bloom_capturing = false;
     if (gl_bloom_failed || current_framebuffer >= framebuffers.size()) return;
+    gl_gpuprof_mark(GPS_BLOOM); /* FORK-130 */
     const Framebuffer& fb = framebuffers[current_framebuffer];
     GLint tex, vao, vbo, rbo;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &tex);
@@ -202,6 +203,7 @@ static void gl_bloom_pass(GLuint fbo, uint32_t w, uint32_t h, int prog, GLuint s
 static void gfx_opengl_bloom_end(float threshold, float strength, float radius, int passes) {
     if (!gl_bloom_capturing) return;
     gl_bloom_capturing = false;
+    gl_gpuprof_mark(GPS_BLOOM); /* FORK-130 */
     if (!gl_bloom_drawn || strength <= 0.0f) return;
 
     GLint viewport[4], scissor_box[4], active, tex0, prog, vao, vbo, src_rgb, dst_rgb, src_a, dst_a, eq_rgb, eq_a;

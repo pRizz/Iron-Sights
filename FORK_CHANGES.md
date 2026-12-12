@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-130](fork_changes/FORK-130.md) — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and the first experiments
 - [FORK-126](fork_changes/FORK-126.md) — Look Sensitivity and ADS Sensitivity for the controller's Look stick
 - [FORK-125](fork_changes/FORK-125.md) — Hide Touch With Controller
 - [FORK-124](fork_changes/FORK-124.md) — README download buttons

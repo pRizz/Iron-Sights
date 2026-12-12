@@ -194,6 +194,20 @@ medians; 24 runs; processor time per frame in milliseconds):
   Windows: the unpaced browser run waits on the event loop twice a frame,
   about 4.8 ms each, and the window sizes differ.
 
+**Since FORK-130 (2026-12-11):** the `default` preset holds
+`tone_mapping=1` and `baked_lighting=1`. A run sets `GE_WINDOW`, which
+starts those two off (FORK-082's capture defaults), so from FORK-082 until
+then `default` measured the game without them; `default` figures from
+before and after that change do not compare. Scenarios can carry `GE_`
+variables of their own (`env`), `cradle-rcp90` and `depot-rockets` were
+added, `--scenarios FILE` reads a copy of `scenarios.json`, and `--gpu`
+adds GPU time by render pass. Each run's folder now gets the shipped
+shader list from beside the executable, as an install has it: until
+then a run compiled every shader program at its first draw, in play, so
+1% low and 99th percentile figures from before do not compare with
+later ones. `--pack FOLDER` links a texture pack into each run.
+FORK-130's census page has the first figures taken this way.
+
 **Not done yet:** a paced mode for frame-time consistency at a fixed rate,
 hand-played routes (a scenario takes one as `route_file`), Linux, and a guard
 against other programs in the browser runner. Only headless Chromium was

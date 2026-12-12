@@ -11,7 +11,10 @@ LINUX_GAME_PROCESSES = ('IronSights',)
 # What a run copies from beside the executable: Windows' SDL, a Linux package's bundled libraries.
 WINDOWS_SDL = 'SDL2.dll'
 LINUX_LIBRARIES = 'lib'
-RUN_SIBLINGS = (WINDOWS_SDL, LINUX_LIBRARIES)
+# The shader list an install ships (FORK-130): the game compiles it while loading. A run
+# without it compiles each program at its first draw, which a player's game does not.
+SHADER_LIST = 'Data/shaders_base.txt'
+RUN_SIBLINGS = (WINDOWS_SDL, LINUX_LIBRARIES, SHADER_LIST)
 WEB_FRAME_LOG = '/tmp/bench-frames.csv'
 WEB_ROUTE = '/tmp/bench-route.rec'
 # Harness settings every run uses, whatever the preset: a window, no vsync and
@@ -39,6 +42,9 @@ def load_config(text):
             raise ValueError(f'{name}: give either a stage or a multiplayer arena')
         if ('route' in scenario) == ('route_file' in scenario):
             raise ValueError(f'{name}: give either a route or a route_file')
+        for key, value in scenario.get('env', {}).items():
+            if not key.startswith('GE_') or not isinstance(value, str):
+                raise ValueError(f'{name}: env wants GE_ names with text values, got {key}')
         if 'route' in scenario:
             if scenario['route'] not in config['routes']:
                 raise ValueError(f"{name}: unknown route {scenario['route']}")
@@ -69,6 +75,7 @@ def common_env(scenario, rom, resolution):
         env.update(GE_MP=arena['arena'], GE_MPPLAYERS=str(arena['players']))
     if scenario.get('cheats'):
         env['GE_CHEATS'] = scenario['cheats']
+    env.update(scenario.get('env', {}))  # the scenario's own, e.g. GE_BENCH_WEAPON
     return env
 
 
@@ -219,9 +226,12 @@ def launch_plan(executable, folder, siblings, environ, env):
     SIBLINGS names the RUN_SIBLINGS present beside the executable. An .exe takes
     SDL2.dll along; any other executable is a Linux package's, which takes its
     lib folder and finds it first on LD_LIBRARY_PATH, as the package's AppRun
-    does. The environment is ENVIRON without its GE_ variables, then ENV.
+    does. Either takes the shipped shader list. The environment is ENVIRON
+    without its GE_ variables, then ENV.
     """
     copies = [(executable, folder/executable.name)]
+    if SHADER_LIST in siblings:
+        copies.append((executable.parent/SHADER_LIST, folder/SHADER_LIST))
     full_env = {key: value for key, value in environ.items() if not key.startswith('GE_')}
     full_env.update(env)
     if executable.suffix.lower() == '.exe':

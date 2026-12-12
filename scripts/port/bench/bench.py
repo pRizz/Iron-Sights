@@ -34,6 +34,7 @@ DISTURBED_RETRIES = 3
 SMOKE_SCENARIOS = ('cradle-fight', 'dam-walk', 'temple-4p')
 SMOKE_REPEATS = 3
 QUIET_WAIT_S = 900
+GPU_LOG = 'gpu.csv'
 WATCH_EVERY_S = 2.0
 # First match of each in the game's own logs describes the run's host and build.
 # (fact, line prefix, the part of the prefix the fact keeps): a Linux system line keeps its word.
@@ -139,12 +140,28 @@ def prepare_run(executable, folder, env, environ):
     """
     siblings = {name for name in bench_plan.RUN_SIBLINGS if (executable.parent/name).exists()}
     plan = bench_plan.launch_plan(executable, folder, siblings, environ, env)
+    folder.mkdir(parents=True, exist_ok=True)
     for source, destination in plan['copies']:
         if source.is_dir():
             shutil.copytree(source, destination, dirs_exist_ok=True)
         else:
+            destination.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, destination)
     return plan['copies'][0][1], plan['env']
+
+
+def link_pack(source, folder):
+    """--pack: the texture pack's files, hard-linked into the run's Data/TexturePacks (nothing
+    copied or changed), as late_load_audit.py does."""
+    for path in source.rglob('*'):
+        if not path.is_file():
+            continue
+        destination = folder/'Data'/'TexturePacks'/path.relative_to(source)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(path, destination)
+        except OSError:
+            shutil.copy2(path, destination)
 
 
 def launch(executable, folder, env, ini, visible):
@@ -220,13 +237,24 @@ def measure(build, scenario, preset_lines, folder, options):
     frame_log = folder/'frames.csv'
     env = bench_plan.run_env(scenario, options.rom, options.resolution, frame_log, write_route(scenario, folder))
     env.update(item.split('=', 1) for item in options.env or [])
+    gpu_log = folder/GPU_LOG
+    if options.gpu:
+        env['GE_GPUPROF'] = str(gpu_log)
     env.update(build['env'])
+    if options.pack:
+        link_pack(options.pack, folder)
     code, disturbed, maybe_busy = launch(build['path'], folder, env, bench_plan.ini_text(preset_lines),
                                          options.visible)
     if code != 0 or not frame_log.exists():
         raise RuntimeError(f'run failed (exit {code}); logs kept in {folder}')
     metrics = bench_metrics.run_metrics(frame_log.read_text(encoding='utf-8'),
                                         scenario['warmup_ticks'], bench_plan.end_tick(scenario))
+    if options.gpu:
+        if not gpu_log.exists():
+            raise RuntimeError(f'--gpu: the game wrote no GPU log (its GL has no timer queries, or the '
+                               f'build is from before FORK-130); logs kept in {folder}')
+        metrics.update(bench_metrics.gpu_metrics(gpu_log.read_text(encoding='utf-8'),
+                                                 scenario['warmup_ticks'], bench_plan.end_tick(scenario)))
     return {'metrics': metrics, 'disturbed': disturbed, 'cpu_busy': maybe_busy}, log_facts(folder)
 
 
@@ -302,6 +330,7 @@ def command_run(options, config):
             log(f"{preset} {number}/{len(order)} {name} {build['label']} #{repeat}: "
                 f"{metrics['avg_fps']:.0f} fps, 1% low {metrics['low_1pct_fps']:.0f}, "
                 f"render {metrics['render_ms']:.2f} ms, game {metrics['sim_ms']:.2f} ms"
+                +(f", GPU {metrics['gpu_ms']:.2f} ms" if 'gpu_ms' in metrics else '')
                 +(' (another game process ran alongside)' if run['disturbed'] else ''))
             if not options.keep:
                 shutil.rmtree(folder)
@@ -310,7 +339,8 @@ def command_run(options, config):
     results = {
         'schema': 1, 'created': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
         'host': dict(host, python=platform.python_version()), 'resolution': options.resolution,
-        'visible': options.visible, 'repeats': options.repeats,
+        'visible': options.visible, 'repeats': options.repeats, 'gpu': options.gpu,
+        'pack': options.pack.name if options.pack else None,
         'builds': [{key: str(value) for key, value in build.items()} for build in builds],
         'scenarios': {name: config['scenarios'][name] for name in scenarios},
         'presets': {name: config['presets'][name] for name in presets},
@@ -349,6 +379,12 @@ def main():
                      help='extra environment for the game, e.g. GE_PROFILE=profile.txt (repeatable)')
     run.add_argument('--preset', action='append', help='settings preset (repeatable; default: default)')
     run.add_argument('--repeats', type=int, default=5)
+    run.add_argument('--gpu', action='store_true',
+                     help='time the GPU by render pass (GE_GPUPROF); the timer costs frames, so compare '
+                          'frame rates only between runs that all have it or all lack it')
+    run.add_argument('--pack', type=Path, metavar='FOLDER',
+                     help='texture pack folder to link into each run (e.g. the player\'s '
+                          'build_win/Data/TexturePacks); without it runs draw the original textures')
     run.add_argument('--smoke', action='store_true',
                      help='the quick check for a render change: three scenarios, every preset, three repeats')
     run.add_argument('--hidden', dest='visible', action='store_false',
@@ -357,12 +393,18 @@ def main():
                                    'required off Windows, where the run folders go beside it')
     report.add_argument('results')
     report.add_argument('--out', help='write the Markdown here instead of printing it')
+    run.add_argument('--scenarios', metavar='FILE',
+                     help='read scenarios and presets from FILE in place of scenarios.json: a copy with '
+                          'a temporary preset or scenario, so the committed file stays as it is')
     for command in (run, report):
         command.add_argument('--base', help='label of the build to compare against (default: the first)')
     options = parser.parse_args()
-    config = bench_plan.load_config((HERE/'scenarios.json').read_text(encoding='utf-8'))
+    config = bench_plan.load_config(Path(options.scenarios or HERE/'scenarios.json').read_text(encoding='utf-8'))
     if options.command != 'report':
         options.rom = find_rom()
+        if options.pack and not options.pack.is_dir():
+            raise SystemExit(f'bench: --pack {options.pack} is not a folder')
+        options.pack = options.pack and options.pack.resolve()
     return {'run': command_run, 'report': command_report}[options.command](options, config)
 
 

@@ -92,8 +92,12 @@ Iron Sights at `d56205e` with the `matched` preset on Cradle unless noted):
 The profile reports and frame logs are local (`build_win/bench-results`,
 ignored by Git); these figures are the record.
 
-**Not done yet:** GPU time per render pass (the samplers see processor time
-only), a profile of the browser at default settings, and Linux. The sampler is
+**Since FORK-130 (2026-12-11):** GPU time per render pass is measured
+(`GE_GPUPROF`, `bench.py run --gpu`), on desktop GL, and `bench_profile.py
+--slow` attributes a run's slowest frames.
+
+**Not done yet:** GPU time per render pass in the browser (the samplers see
+processor time only), a profile of the browser at default settings, and Linux. The sampler is
 Windows only; elsewhere `portProfileWrite` is an empty function.
 
 **Shared hooks for later merges:** none in upstream files. `port_bench.c`

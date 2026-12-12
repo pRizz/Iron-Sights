@@ -2,7 +2,7 @@
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent/'bench'))
@@ -111,6 +111,65 @@ class MetricsTests(unittest.TestCase):
         self.assertNotIn('header', summary)
 
 
+GPU_LOG = ('# ge-gpuprof 1 lag=4 queries=512 unit=ns\n'
+           'frame,tick,stage,queries,dropped,scene,rooms,grade\n'
+           '0,5,90,2,0,9000000,0,0\n'      # the title stage
+           '1,299,33,3,0,9000000,0,0\n'    # before the window
+           '2,300,33,3,0,1000000,500000,250000\n'
+           '3,301,33,3,2,3000000,1500000,250000\n'
+           '4,302,33,3,0,9000000,0,0\n')   # after it
+
+
+class GpuMetricsTests(unittest.TestCase):
+    def test_gpu_time_is_the_mean_of_the_window_by_section(self):
+        # Act
+        result = metrics.gpu_metrics(GPU_LOG, 300, 302)
+
+        # Assert
+        self.assertEqual(result['gpu_frames'], 2)
+        self.assertAlmostEqual(result['gpu_scene_ms'], 2.0)
+        self.assertAlmostEqual(result['gpu_rooms_ms'], 1.0)
+        self.assertAlmostEqual(result['gpu_grade_ms'], 0.25)
+        self.assertAlmostEqual(result['gpu_ms'], 3.25)
+        self.assertEqual(result['gpu_dropped'], 2)
+
+    def test_sections_keep_the_files_order(self):
+        summary = metrics.summarize([metrics.gpu_metrics(GPU_LOG, 300, 302)])
+
+        self.assertEqual(metrics.gpu_sections(summary), ['scene', 'rooms', 'grade'])
+
+    def test_a_foreign_gpu_file_is_rejected(self):
+        with self.assertRaises(ValueError):
+            metrics.gpu_metrics(HEADER, 300, 302)
+        with self.assertRaises(ValueError):
+            metrics.gpu_metrics(GPU_LOG.replace('frame,tick', 'tick,frame'), 300, 302)
+
+    def test_a_gpu_log_without_the_window_is_an_error(self):
+        with self.assertRaises(ValueError):
+            metrics.gpu_metrics(GPU_LOG, 1000, 2000)
+
+    def test_a_figure_only_some_repeats_took_is_left_out_of_the_summary(self):
+        summary = metrics.summarize([{'avg_fps': 100.0, 'gpu_ms': 2.0}, {'avg_fps': 120.0}])
+
+        self.assertIn('avg_fps', summary)
+        self.assertNotIn('gpu_ms', summary)
+
+    def test_the_slowest_frames_come_slowest_first(self):
+        # Arrange: ticks 1 to 200, two long frames among them
+        intervals = [2000]*200
+        intervals[49], intervals[119] = 9000, 7000
+        _, frames = metrics.parse_log(log_text(intervals))
+
+        # Act
+        slow = metrics.slowest_frames(metrics.select_window(frames, 1, 201), 0.01)
+
+        # Assert
+        self.assertEqual([(frame.tick, frame.interval) for frame in slow], [(50, 9000), (120, 7000)])
+
+    def test_consecutive_ticks_join_into_ranges(self):
+        self.assertEqual(metrics.tick_ranges([7, 3, 4, 5, 9, 10, 4]), [(3, 5), (7, 7), (9, 10)])
+
+
 class PlanTests(unittest.TestCase):
     ROUTE = {'forward': 70, 'straight_ticks': 4, 'turn_ticks': 2, 'turn_degrees': [90, -30],
              'fire': {'from': 3, 'every': 4, 'hold': 2}}
@@ -148,6 +207,35 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(env['GE_BENCH_END'], '3900')
         self.assertEqual(env['GE_INPUTPLAY'], 'dam.rec')
         self.assertEqual(env['GE_CHEATS'], 'invuln')
+
+    def test_a_scenario_can_carry_its_own_environment(self):
+        # Arrange
+        text = self.CONFIG.replace('"cheats": "invuln",', '"cheats": "invuln", "env": {"GE_BENCH_WEAPON": "25"},')
+        scenario = plan.load_config(text)['scenarios']['dam']
+
+        # Act
+        env = plan.run_env(scenario, 'rom.z64', '1920x1080', 'frames.csv', 'dam.rec')
+
+        # Assert
+        self.assertEqual(env['GE_BENCH_WEAPON'], '25')
+        self.assertEqual(env['GE_CHEATS'], 'invuln')
+
+    def test_a_scenarios_environment_is_game_variables_with_text_values(self):
+        for bad in ('{"PATH": "x"}', '{"GE_BENCH_WEAPON": 25}'):
+            with self.assertRaises(ValueError):
+                plan.load_config(self.CONFIG.replace('"cheats": "invuln",', f'"env": {bad},'))
+
+    def test_the_committed_scenarios_load(self):
+        text = (Path(__file__).resolve().parent/'bench'/'scenarios.json').read_text(encoding='utf-8')
+
+        config = plan.load_config(text)
+
+        for name in bench.SMOKE_SCENARIOS:
+            self.assertIn(name, config['scenarios'])
+        # A run sets GE_WINDOW, which starts Tone Mapping and Baked Lighting off (FORK-082's capture
+        # defaults); the default preset turns them back on, so it measures the game as it ships.
+        self.assertEqual(config['presets']['default'], ['tone_mapping=1', 'baked_lighting=1'])
+        self.assertEqual(config['scenarios']['depot-rockets']['env'], {'GE_BENCH_WEAPON': '25'})
 
     def test_multiplayer_replays_player_one_and_leaves_the_scripted_drive_off(self):
         scenario = plan.load_config(self.CONFIG)['scenarios']['mp']
@@ -251,6 +339,18 @@ class LaunchTests(unittest.TestCase):
                        (self.GAME/'SDL2.dll', self.RUN/'SDL2.dll')],
             'env': {'PATH': '/bin', 'LD_LIBRARY_PATH': '/opt/lib', 'GE_ROM': 'rom.z64'}})
 
+    def test_a_run_takes_the_shader_list_and_links_a_pack(self):
+        # A game folder with its shipped shader list, and a pack: each lands where the game reads it
+        with tempfile.TemporaryDirectory() as temporary:
+            game, pack, folder = (Path(temporary)/name for name in ('game', 'pack', 'run'))
+            for path in (game/'IronSights.exe', game/'Data'/'shaders_base.txt', pack/'sub'/'one.png'):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(path.name.encode())
+            bench.prepare_run(game/'IronSights.exe', folder, {}, {})
+            bench.link_pack(pack, folder)
+            self.assertEqual((folder/'Data'/'shaders_base.txt').read_bytes(), b'shaders_base.txt')
+            self.assertEqual((folder/'Data'/'TexturePacks'/'sub'/'one.png').read_bytes(), b'one.png')
+
     def test_linux_run_copies_the_library_folder(self):
         # Arrange: a package's executable with its bundled libraries beside it
         with tempfile.TemporaryDirectory() as temporary:
@@ -320,7 +420,7 @@ class LaunchTests(unittest.TestCase):
 
     def test_a_mac_run_keeps_its_home_and_icon_cache_in_its_folder(self):
         # Act
-        env = plan.folder_env('darwin', Path('/runs/one run'))
+        env = plan.folder_env('darwin', PurePosixPath('/runs/one run'))  # a Mac's paths, on any host
 
         # Assert: never the player's Application Support, where a worker would write the cache
         self.assertEqual(env, {'HOME': '/runs/one run/home', 'GE_ICON_CACHE_DIR': '/runs/one run/icon cache'})
@@ -438,6 +538,40 @@ class ReportTests(unittest.TestCase):
         results = dict(self.results(self.summary(200.0, 195.0, 205.0)), target='browser', visible=False)
 
         self.assertIn('- Window: 1920x1080, headless browser', report.render(results, 'stock'))
+
+    def test_gpu_time_gets_its_own_table_by_pass(self):
+        # Arrange: the fork was timed, stock was not; the cube pass never ran
+        def timed(ms):
+            return {'median': ms, 'min': ms, 'max': ms}
+
+        fork = self.summary(200.0, 199.0, 201.0)
+        fork.update(gpu_ms=timed(1.5), gpu_scene_ms=timed(1.25), gpu_envcube_ms=timed(0.0),
+                    gpu_grade_ms=timed(0.25), gpu_dropped=timed(0))
+        results = dict(self.results(fork), gpu=True)
+
+        # Act
+        text = report.render(results, 'stock')
+
+        # Assert
+        self.assertIn('| Build | GPU ms | scene | grade | Frame ms |', text)
+        self.assertIn('| fork | 1.50 | 1.250 | 0.250 | 5.00 |', text)
+        self.assertNotIn('| stock | 1', text)
+        self.assertIn('GPU timed by pass', text)
+        self.assertNotIn('ran out of timer queries', text)
+
+    def test_frames_that_ran_out_of_queries_are_called_out(self):
+        fork = self.summary(200.0, 199.0, 201.0)
+        one = {'median': 1.0, 'min': 1.0, 'max': 1.0}
+        fork.update(gpu_ms=one, gpu_scene_ms=one, gpu_dropped={'median': 3, 'min': 0, 'max': 9})
+
+        text = report.render(self.results(fork), 'stock')
+
+        self.assertIn('Frames of fork ran out of timer queries', text)
+
+    def test_a_run_without_gpu_timing_has_no_gpu_table(self):
+        text = report.render(self.results(self.summary(200.0, 199.0, 201.0)), 'stock')
+
+        self.assertNotIn('GPU ms', text)
 
     def test_a_single_run_is_never_bold(self):
         other = dict(self.summary(200.0, 200.0, 200.0), runs=1)

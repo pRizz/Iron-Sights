@@ -440,6 +440,7 @@ static void paSurfaceApply(const NativeArmPose *pose,s32 index,const f32 *weight
 static void paNativeSurface(const coord3d *source,uintptr_t image,Vtx *vertex,f32 light,void *context)
 { f32 w[3]; paSurfaceApply(context,paSurfaceSelect(source,image,context,w),w,vertex,light); }
 
+#include "port_native_arm_memo.inl" /* PERF(FORK-130): the pistol arm's kept answers, paNativeBuild */
 /* The audit switches are fixed for the life of the process. Reading them once
  * matters: this runs for every hand node of every view each frame, and three
  * getenv calls a time were two thirds of its cost (FORK-088). */
@@ -480,6 +481,7 @@ s32 portWardrobeRenderNode(ModelRenderData *renderdata, ModelNode *node,
     if (minZ >= -150 || maxZ > 50 || paDecode(data, &matrix) <= 0) return FALSE;
     if (preserve && !paLayout(data,&layout)) return FALSE;
     if (preserve && !(stockHand=paStockHandList(data,&layout))) return FALSE;
+    memset(&pose,0,sizeof(pose)); /* PERF(FORK-130): its bytes are compared, the unused ones too */
     if (!paNativeFitWithLayout(data,minZ,paItem==ITEM_FIST ? 50 : 0,
         g_CurrentPlayer->bondtype,fileGetBondForCurrentFolder(),&pose,preserve ? &layout : NULL)) return FALSE;
     pose.stitch=TRUE;
@@ -498,9 +500,7 @@ s32 portWardrobeRenderNode(ModelRenderData *renderdata, ModelNode *node,
      * their replacement arm; retain the existing chopping/export lighting. */
     light = preserve ? 1 : 0.55f+(g_CurrentPlayer->tileColor.r+g_CurrentPlayer->tileColor.g
         +g_CurrentPlayer->tileColor.b)*(0.45f/(255.0f*3.0f));
-    if (!portArmMeshBuildJoinedSurface(&native, g_CurrentPlayer->bondtype, fileGetBondForCurrentFolder(),
-        PORT_ARM_FOREARM|(paHand == GUNLEFT ? PORT_ARM_WATCH : 0)|(preserve ? PORT_ARM_NATIVE_SKIN : 0),
-        paNativePoint, &pose, light, 255, pose.stitch ? paWristJoin : NULL,preserve ? paNativeSurface : NULL)) return FALSE;
+    if (!paNativeBuild(&native,&pose,preserve,light)) return FALSE; /* PERF(FORK-130): port_native_arm_memo.inl */
     gdl = renderdata->gdl;
     gDPPipeSync(gdl++);
     gSPMatrix(gdl++, matrix, G_MTX_MODELVIEW|G_MTX_LOAD|G_MTX_NOPUSH);

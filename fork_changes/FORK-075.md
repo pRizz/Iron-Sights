@@ -446,7 +446,8 @@ point's skin triangle and weights (`paSurfaceSelect`, split from
 `paNativeSurface`, whose arithmetic is unchanged). Only `adsGripPoint`,
 the step that puts a point where the gun is now, depends on the frame.
 [port_grip_memo.c](../port/src/port_grip_memo.c) keeps those four results
-per arm (cuff, Bond and side; eight arms, the one used longest ago making
+per arm (cuff, Bond and side; eight arms, 24 since FORK-130 keeps the
+pistol arms in it too, the one used longest ago making
 room) in the order a build asks for them, and hands one back only when the
 exact bytes of its input match the ones it was kept for. Anything else is
 worked out again and replaces it, which is what happens each frame to the
@@ -505,3 +506,12 @@ says on by default, off in the gallery and Pose Lab fixtures. The What's
 New line names the menu row, since an install from before wrote
 `hip_arms=0` and keeps it.
 
+**The pistol arm in the memo (FORK-130, 2026-12-11).** The native pistol
+hand's generated forearm (`portWardrobeRenderNode`) now keeps a point's
+place and a wrist point's skin triangle in this memo too, one arm per
+wardrobe, hand and gun, under the bytes of the arm's fit
+(`portGripMemoUnder`: any other fit forgets the arm's values first). Game
+ms fell 0.02 to 0.05 with a pistol held; `GE_ARM_MEMO=0` asks directly, as
+before, and `GE_GRIP_MEMO_CHECK=1` covers it.
+[FORK-130's experiments page](FORK-130/experiments-2026-12-11.md) has the
+measurements and the step that was tried and taken out.

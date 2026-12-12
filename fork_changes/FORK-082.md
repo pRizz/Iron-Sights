@@ -349,6 +349,19 @@ keyboard by default and bindable to a controller; browser touch has no way to
 press them and gets no overlay control. This is deliberate: they are a review
 aid, and every setting they flip is a menu row touch can reach.
 
+**Since FORK-130 (2026-12-11):** each of the grade's mip chains is built
+only as far as a shader reads it (`gl_grade_mips` in `gfx_grade.inl` sets
+`GL_TEXTURE_MAX_LEVEL` before `glGenerateMipmap`): the copy to level 5
+with Glow on and 2 without, or to the level Auto Exposure's meter reads
+when that is deeper; the glow target to level 4; the copy from before the
+gun to level 5. A shader that reads a deeper level raises the constants
+beside it. The pass's GPU time fell 14 to 18% (0.56 to 0.48 ms on Dam,
+1.41 to 1.16 with four views) and every compared frame was identical;
+`GE_GRADE_MIPS=0` builds whole chains as before. `GE_EXPOSURE_DT=<seconds>`
+gives Auto Exposure a fixed step so that two runs' pictures can be
+compared. [FORK-130's experiments page](FORK-130/experiments-2026-12-11.md)
+has the figures.
+
 **Sources:**
 - settings, hotkeys and tags: [header](../port/include/port_graphics.h),
   [renderer state](../port/include/port_graphics_render.h),

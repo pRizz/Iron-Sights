@@ -54,6 +54,7 @@ void load_object_fill_header(ModelFileHeader *header, u8 *name, u8 *dst, s32 siz
   assert(!strcmp((char *)name,"Csuit_lf_handZ")); header->RootNode=meshNodes; header->Switches=switches; ++loads; }
 static void identity(const coord3d *s, coord3d *d, s32 part, void *context) { *d=*s; }
 static void reset(void) { used=copies=0; }
+#include "test_wardrobe_memo.c" /* FORK-130: the pistol arm from the memo */
 static s32 surfaceCalls;
 static void testSurface(const coord3d *point,uintptr_t image,Vtx *vertex,f32 light,void *context)
 {
@@ -487,6 +488,7 @@ int main(void) {
         }
         assert(!memcmp(saved,mixed,sizeof(mixed)));
     }
+    testPistolArmMemo(&render,&nativeNode,output); /* FORK-130 */
     portWardrobeBegin(ITEM_AK47); assert(!portWardrobeRenderNode(&render,&nativeNode,&stockHand));
     portWardrobeBegin(ITEM_WPPK); nativeList[1].words.w1+=128;
     assert(!portWardrobeRenderNode(&render,&nativeNode,&stockHand));

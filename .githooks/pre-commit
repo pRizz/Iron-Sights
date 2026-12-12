@@ -11,4 +11,5 @@ if [ -z "$python" ]; then python=python3; fi
 "$python" scripts/port/settings_reset.py
 if [ -f scripts/port/whats_new.py ]; then "$python" scripts/port/whats_new.py; fi
 if [ -f scripts/port/fork_inventory.py ]; then "$python" scripts/port/fork_inventory.py; fi
+if [ -f scripts/port/perf_markers.py ]; then "$python" scripts/port/perf_markers.py; fi
 exec "$python" scripts/port/hand_gallery.py pre-commit

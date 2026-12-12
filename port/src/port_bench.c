@@ -182,6 +182,11 @@ void portBenchFrame(unsigned long long interval_us, unsigned long long run_us,
     if (benchEndReached(row->stage, row->tick))
     {
         benchWrite("end");
+        {
+            /* FORK-130: recorders that write once at the end (port_profile.c) */
+            extern void portProfileRunEndHooks(void);
+            portProfileRunEndHooks();
+        }
 #ifndef __EMSCRIPTEN__
         /* Leave here: the run is over, and no teardown is worth timing.
          * _Exit skips stdio, so write the profile (GE_PROFILE, port_profile.c)

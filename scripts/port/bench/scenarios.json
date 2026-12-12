@@ -51,6 +51,20 @@
       "cheats": "invuln",
       "route": "fight"
     },
+    "cradle-rcp90": {
+      "about": "Cradle with the RC-P90 held: a long gun and its arms at the hip, automatic fire.",
+      "stage": "cradle",
+      "cheats": "invuln",
+      "route": "fight",
+      "env": { "GE_BENCH_WEAPON": "14" }
+    },
+    "depot-rockets": {
+      "about": "Depot with the rocket launcher: explosions, smoke and scorch marks close to the camera.",
+      "stage": "depot",
+      "cheats": "invuln",
+      "route": "fight",
+      "env": { "GE_BENCH_WEAPON": "25" }
+    },
     "temple-4p": {
       "about": "Temple, four-player split screen: player 1 walks, looks around and fires; the others stand at their spawns.",
       "multiplayer": { "arena": "temple", "players": 4 },
@@ -58,7 +72,10 @@
     }
   },
   "presets": {
-    "default": [],
+    "default": [
+      "tone_mapping=1",
+      "baked_lighting=1"
+    ],
     "matched": [
       "msaa=1",
       "anisotropy=0",

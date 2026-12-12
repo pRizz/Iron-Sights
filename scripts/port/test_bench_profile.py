@@ -123,6 +123,53 @@ class NativeProfileTests(unittest.TestCase):
         self.assertAlmostEqual(polling['ms'], 0.0)
         self.assertNotIn('_joyPoll', polling['self'])
 
+    def test_chosen_ticks_cost_their_own_samples_over_their_own_frames(self):
+        # Arrange: the window's sampler period is 0.5 ms (2 wake-ups in 1 ms)
+        _, samples = native.parse_profile(PROFILE)
+
+        # Act: tick 301 alone, where thread 7 was sampled once, inside the driver
+        threads = native.aggregate(samples, namer(), 300, 302, {301, 9999})
+
+        # Assert: one sample of 0.5 ms over the one chosen tick in the window
+        game = threads[0]
+        self.assertAlmostEqual(game['ms'], 0.5)
+        self.assertAlmostEqual(game['self']['[driver.dll]'], 0.5)
+        self.assertNotIn('_lvlRender', game['self'])
+
+    def test_ticks_without_samples_give_no_threads(self):
+        _, samples = native.parse_profile(PROFILE)
+
+        self.assertEqual(native.aggregate(samples, namer(), 300, 3900, {2000}), [])
+
+    def test_slow_frames_are_charged_their_tick_and_its_neighbours(self):
+        # Arrange: ticks 300 to 499 at 2 ms, but for 350 (9 ms) and 351 (8 ms)
+        head = '# ge-bench 1 tickhz=0 render_thread=1\n'+','.join(native.bench_metrics.COLUMNS)+'\n'
+        rows = ''.join(f'{9000 if tick == 350 else 8000 if tick == 351 else 2000},0,0,0,0,0,0,0,33,{tick},0,0,0,0,0\n'
+                       for tick in range(300, 500))
+
+        # Act
+        slow, median_ms, ticks = native.slow_ticks(head+rows, 300, 500, 0.01, 1)
+
+        # Assert
+        self.assertEqual([frame.tick for frame in slow], [350, 351])
+        self.assertEqual(median_ms, 2.0)
+        self.assertEqual(ticks, {349, 350, 351, 352})
+
+    def test_the_slow_table_ranks_what_costs_more_in_slow_frames(self):
+        # Arrange
+        _, samples = native.parse_profile(PROFILE)
+        slow_threads = native.aggregate(samples, namer(), 300, 302, {301})
+        frame = native.bench_metrics.Frame(*([9000]+[0]*8+[301]+[0]*5))
+
+        # Act
+        lines = native.render_slow('fork', {'_lvlRender': 0.5, '_main': 0.5}, slow_threads, [frame], 2.0, {301},
+                                   0.01, 0, 5)
+
+        # Assert: the driver cost 0.5 ms in the slow frame and nothing on average
+        self.assertIn('| +0.500 | 0.000 | 0.500 | `[driver.dll]` |', lines)
+        self.assertTrue(lines[2].startswith('1 frames of 9.00 to 9.00 ms, against a median frame of 2.00 ms; '
+                                            'at ticks 301.'))
+
     def test_differences_are_ranked_by_size(self):
         lines = native.render_difference('stock', {'_a': 1.0, '_b': 0.2}, 'fork', {'_a': 1.1, '_b': 0.9, '_c': 0.3}, 2)
 

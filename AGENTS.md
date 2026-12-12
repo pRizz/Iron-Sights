@@ -189,6 +189,19 @@ known without measuring.
   state shadow (`port/fast3d/gfx_gl_shadow.inl`, FORK-088) answers the state
   queries it tracks from memory; a pass that needs another piece of state adds
   it there, and a run with `GE_GLSHADOW_CHECK=1` must report no mismatch.
+  The one exception is the GPU pass timer (`GE_GPUPROF`, `bench.py --gpu`,
+  FORK-130), which reads its timer queries each frame and so exists only in
+  a measuring run; a new pass names its section there (`gl_gpuprof_mark`).
+- A place where code is restructured for speed, in the original game's files
+  as much as the fork's, carries `/* PERF(FORK-NNN): what changed, why, and
+  the switch that restores the old path */` (owner decision, 2026-12-11), and
+  its entry names the file. It keeps the old path behind a harness switch and
+  a check mode that works both out and counts the differences, as
+  `GE_GLSHADOW_CHECK` does, and its pictures are compared with the old path's
+  ([the guide](scripts/port/benchmarks.md#comparing-pictures)). One that
+  changes a picture at all goes to the owner with a side-by-side before it
+  lands. `python scripts/port/perf_markers.py` checks the markers; the
+  pre-commit hook and CI run it.
 - Documentation, tooling and gameplay-only changes need none of this. See
   [the benchmark guide](scripts/port/benchmarks.md#smoke-check-for-a-render-change).
 

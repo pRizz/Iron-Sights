@@ -32,7 +32,39 @@
  *
  * The width is told by _WIN64, not IS_64_BIT, since stock trees lack
  * platform_info.h. At 32 bits a sample word is 32 bits, as it always was.
+ *
+ * End hooks (FORK-130), on every platform: a recorder that keeps its rows in
+ * memory (the GPU pass timer, port/fast3d/gfx_gpuprof.inl) registers a
+ * function with portProfileAtEnd, and port_bench.c runs them at the end of a
+ * benchmark, before it leaves the process without running exit handlers.
+ * They live here, not in port_bench.c, because that file names no symbol a
+ * stock comparison build lacks, and this file is always copied beside it.
  */
+#define PROFILE_END_HOOKS 4
+
+static void (*sEndHooks[PROFILE_END_HOOKS])(void);
+static int sEndHookCount;
+
+/** Run HOOK when a benchmark ends. More than PROFILE_END_HOOKS are not kept. */
+void portProfileAtEnd(void (*hook)(void))
+{
+    if (sEndHookCount < PROFILE_END_HOOKS)
+    {
+        sEndHooks[sEndHookCount++] = hook;
+    }
+}
+
+/** port_bench.c, once, when the measured run is over. */
+void portProfileRunEndHooks(void)
+{
+    int i;
+
+    for (i = 0; i < sEndHookCount; i++)
+    {
+        sEndHooks[i]();
+    }
+}
+
 #if defined(_WIN32)
 #include <windows.h>
 #include <tlhelp32.h>

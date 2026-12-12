@@ -331,14 +331,38 @@ static bool gl_grade_buffers(uint32_t w, uint32_t h, GLenum fmt) {
     return ok;
 }
 
+/* PERF(FORK-130): build a mip chain only as far as it is read. glGenerateMipmap
+ * made every level down to 1x1, eleven of a 1920x1080 copy, three chains for
+ * each player's view each frame, and the shaders read fixed levels: the scene
+ * copy's 0, 1, 2 and 5 (and the two around the exposure meter's), Glow's 1 to
+ * 4, the reading before the guns' 5. The census put the pass's cost in its GL
+ * steps, not its pixels. The levels still built hold what they held, so the
+ * picture is the same. GE_GRADE_MIPS=0 builds the whole chains, as before. */
+static bool gl_grade_mips_short(void) {
+    static int on = -1;
+    if (on < 0) {
+        const char* e = getenv("GE_GRADE_MIPS");
+        on = (e != NULL && e[0] == '0') ? 0 : 1;
+    }
+    return on != 0;
+}
+enum { GL_GRADE_AROUND_LEVEL = 5, GL_GRADE_CLARITY_LEVEL = 2, GL_GRADE_GLOW_LEVEL = 4 };
+
+/* the bound texture's mips, as far as `level` (which the caller reads) */
+static void gl_grade_mips(int level) {
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, gl_grade_mips_short() ? level : 1000);
+    glGenerateMipmap(GL_TEXTURE_2D);
+}
+
 /* copy the target, build its mips and (with Glow) the bright pass's; texture
- * unit 0 is active on entry and on return */
-static void gl_grade_prepare(GLuint draw_fbo, const Framebuffer& fb, bool glow) {
+ * unit 0 is active on entry and on return. meter_level is the deepest level
+ * of the copy Auto Exposure reads, or 0 */
+static void gl_grade_prepare(GLuint draw_fbo, const Framebuffer& fb, bool glow, int meter_level) {
     glBindFramebuffer(GL_READ_FRAMEBUFFER, draw_fbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gl_grade_copy_fbo);
     glBlitFramebuffer(0, 0, fb.width, fb.height, 0, 0, fb.width, fb.height, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D, gl_grade_copy);
-    glGenerateMipmap(GL_TEXTURE_2D);
+    gl_grade_mips(std::max(glow ? (int)GL_GRADE_AROUND_LEVEL : (int)GL_GRADE_CLARITY_LEVEL, meter_level));
     const bool before = gl_grade_before_ready;
     gl_grade_before_ready = false; /* one view's reading serves one grade */
     if (!glow) return;
@@ -354,7 +378,7 @@ static void gl_grade_prepare(GLuint draw_fbo, const Framebuffer& fb, bool glow) 
     glActiveTexture(GL_TEXTURE0);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     glBindTexture(GL_TEXTURE_2D, gl_grade_glow);
-    glGenerateMipmap(GL_TEXTURE_2D);
+    gl_grade_mips(GL_GRADE_GLOW_LEVEL);
 }
 
 static void gl_grade_uniforms(const struct GfxGradeParams* p, bool hdr, const Framebuffer& fb, GLint x0, GLint y0,
@@ -392,6 +416,7 @@ static void gl_grade_uniforms(const struct GfxGradeParams* p, bool hdr, const Fr
 static void gfx_opengl_grade(const struct GfxGradeParams* p) {
     if (gl_grade_failed || !gfx_framebuffers_enabled || current_framebuffer >= framebuffers.size()) return;
     if (!p->tonemap) return; /* HDR alone: the stock image already sits at paper white */
+    gl_gpuprof_mark(GPS_GRADE); /* FORK-130 */
     const Framebuffer& fb = framebuffers[current_framebuffer];
     const bool hdr = gl_target_is_float(current_framebuffer);
 
@@ -438,7 +463,9 @@ static void gfx_opengl_grade(const struct GfxGradeParams* p) {
         glDepthMask(GL_FALSE);
         glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
         glBindVertexArray(gl_grade_vao);
-        gl_grade_prepare((GLuint)draw_fbo, fb, p->glow > 0.0f);
+        const int meter_level = p->auto_exposure > 0.0f
+            ? (int)std::ceil(gl_exposure_lod((float)(x1 - x0), (float)(y1 - y0))) : 0;
+        gl_grade_prepare((GLuint)draw_fbo, fb, p->glow > 0.0f, meter_level);
         glBindTexture(GL_TEXTURE_2D, gl_grade_copy);
         const GLuint adapt = p->auto_exposure > 0.0f ? gl_exposure_update(fb, x0, y0, x1, y1, p->adapt_speed) : 0;
 
@@ -505,6 +532,7 @@ static void gfx_opengl_grade(const struct GfxGradeParams* p) {
 static void gfx_opengl_grade_surround(void) {
     gl_grade_before_ready = false;
     if (gl_grade_failed || gl_grade_prog == 0 || !gfx_framebuffers_enabled || current_framebuffer >= framebuffers.size()) return;
+    gl_gpuprof_mark(GPS_GRADE); /* FORK-130 */
     const Framebuffer& fb = framebuffers[current_framebuffer];
     const GLenum fmt = gl_target_is_float(current_framebuffer) ? GL_RGBA16F : GL_RGB8;
 
@@ -525,7 +553,7 @@ static void gfx_opengl_grade_surround(void) {
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, gl_grade_before_fbo);
         glBlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
         glBindTexture(GL_TEXTURE_2D, gl_grade_before);
-        glGenerateMipmap(GL_TEXTURE_2D);
+        gl_grade_mips(GL_GRADE_AROUND_LEVEL);
         gl_grade_before_ready = true;
     }
 

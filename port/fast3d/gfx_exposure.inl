@@ -114,6 +114,12 @@ static bool gl_exposure_setup(void) {
     return true;
 }
 
+/* the scene copy's mip level the meter reads for a view this size; a
+ * fraction, so the two levels around it (gfx_grade.inl builds no further) */
+static float gl_exposure_lod(float w, float h) {
+    return std::max(0.0f, std::log2(std::max(w, h) / (float)GL_EXP_METER));
+}
+
 /* meter the view (x0..x1, y0..y1 of fb) and adapt; returns the 1x1 texture
  * holding the adapted log2 luminance, or 0. Leaves units 0 and 2 changed:
  * the caller rebinds its own textures. */
@@ -128,6 +134,14 @@ static GLuint gl_exposure_update(const Framebuffer& fb, GLint x0, GLint y0, GLin
     const Uint64 now = SDL_GetPerformanceCounter();
     double dt = gl_exp_last[slot] ? (double)(now - gl_exp_last[slot]) / (double)SDL_GetPerformanceFrequency() : 1e9;
     gl_exp_last[slot] = now;
+    /* GE_EXPOSURE_DT=seconds: a fixed step in place of the clock, so that two
+     * runs' pictures can be compared (FORK-130) */
+    static double fixed_dt = -2.0;
+    if (fixed_dt == -2.0) {
+        const char* e = getenv("GE_EXPOSURE_DT");
+        fixed_dt = e != NULL ? atof(e) : -1.0;
+    }
+    if (fixed_dt > 0.0 && dt < 1e8) dt = fixed_dt;
     const bool reset = dt > 1.0;
     if (dt > 0.25) dt = 0.25;
 
@@ -138,7 +152,7 @@ static GLuint gl_exposure_update(const Framebuffer& fb, GLint x0, GLint y0, GLin
     glUniform1i(gl_exp_u_scene, 0);
     glUniform4f(gl_exp_u_rect, (float)x0 / (float)fb.width, (float)y0 / (float)fb.height, w / (float)fb.width,
                 h / (float)fb.height);
-    glUniform1f(gl_exp_u_lod, std::max(0.0f, std::log2(std::max(w, h) / (float)GL_EXP_METER)));
+    glUniform1f(gl_exp_u_lod, gl_exposure_lod(w, h));
     glDrawArrays(GL_TRIANGLES, 0, 3);
     glBindTexture(GL_TEXTURE_2D, gl_exp_meter_tex);
     glGenerateMipmap(GL_TEXTURE_2D);

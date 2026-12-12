@@ -42,6 +42,7 @@ static bool gl_xray_draw(const float buf_vbo[], size_t buf_vbo_len, size_t buf_v
     }
     if (buf_vbo_num_tris == 0) return true;
 
+    gl_gpuprof_mark(GPS_XRAY); /* FORK-130 */
     gl_xray_marks = true;
     glBufferData(GL_ARRAY_BUFFER, sizeof(float) * buf_vbo_len, buf_vbo, GL_STREAM_DRAW);
     glEnable(GL_STENCIL_TEST);

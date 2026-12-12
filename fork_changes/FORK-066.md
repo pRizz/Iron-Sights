@@ -66,6 +66,19 @@ toggle row, so keyboard, mouse, gamepad and touch adjust it like any other.
   (0) is unaffected. The cube costs 0.3-0.9 ms of CPU in a debug build on
   frames where glass or a shiny gun is drawn (FORK-058's measurement).
 
+**Since FORK-130 (2026-12-12):** the cube was built as a
+glass span opened, whether or not a triangle of the prop reached the
+screen, which cost 0.09 to 0.24 ms of Render ms on routes that showed no
+glass. With `room_cache = 0` a span now owes the cube and its first
+see-through triangle to survive clipping and culling builds it
+(`gfx_glass_cube_now` in `gfx_pc.cpp`). `GE_GLASS_CUBE=0` builds it at the
+opening as before and `GE_GLASS_CUBE=check` counts what waiting changed.
+A cube built later in the frame can hold a room one frame sooner than the
+old path's, so a pane's reflection differs in rare frames;
+[FORK-130's experiments page](FORK-130/experiments-2026-12-11.md) has the
+counts, the pictures compared and the measurements. The owner saw the
+changed frame beside the old one and kept the change (2026-12-12).
+
 **Sources:** [tags](../port/src/port_glass.c) with their
 [header](../port/include/port_glass.h), [prop hook](../src/game/propobj.c),
 [shard hook](../src/game/glass.c), [renderer](../port/fast3d/gfx_pc.cpp),

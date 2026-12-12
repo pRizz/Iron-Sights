@@ -1523,9 +1523,11 @@ static void gfx_opengl_set_use_alpha(bool use_alpha, bool modulate) {
  * hole cut them into bands and wedges that changed as the view moved. */
 extern float gfx_ge_dec_b, gfx_ge_dec_d;
 extern bool gfx_ge_dec_window;
+#include "gfx_gpuprof.inl" /* FORK-130: GE_GPUPROF, GPU time by pass */
 #include "gfx_xray.inl" /* FORK-110: Enemy X-Ray's two passes */
 static void gfx_opengl_draw_triangles(float buf_vbo[], size_t buf_vbo_len, size_t buf_vbo_num_tris) {
     // printf("flushing %d tris\n", buf_vbo_num_tris);
+    gl_gpuprof_mark(GPS_SCENE); /* FORK-130 */
     static int clip = -1;
     static float tol = 8.0f;
     if (clip < 0) {
@@ -1911,12 +1913,14 @@ static void gfx_opengl_on_resize(void) {
 static void gfx_opengl_start_frame(void) {
     frame_count++;
     gfx_gl_shadow_frame(); /* FORK-088 */
+    gl_gpuprof_start_frame(); /* FORK-130 */
     if (gl_spare_names.size() < kSpareNamesLoad && !portLateLoadActive() && portLoadAheadPart(4)) {
         gl_spare_names_fill(kSpareNamesLoad - gl_spare_names.size()); /* while loading only */
     }
 }
 
 static void gfx_opengl_end_frame(void) {
+    gl_gpuprof_end_frame(); /* FORK-130 */
     SDL_AtomicSet(&gl_stat_framebuffers, (int) framebuffers.size());
     SDL_AtomicSet(&gl_stat_programs, (int) shader_program_pool.size());
     if (!portLateLoadActive() && portLoadAheadPart(8)) {
@@ -2116,6 +2120,7 @@ bool gfx_opengl_start_draw_to_framebuffer(int fb_id, float noise_scale) {
 }
 
 void gfx_opengl_clear_framebuffer(bool clear_color, bool clear_depth) {
+    gl_gpuprof_mark(GPS_CLEAR); /* FORK-130 */
     glDisable(GL_SCISSOR_TEST);
     
     GLbitfield mask = 0;
@@ -2208,6 +2213,7 @@ void gfx_opengl_resolve_msaa_color_buffer(int fb_id_target, int fb_id_source) {
     if (!gfx_framebuffers_enabled) {
         return;
     }
+    gl_gpuprof_mark(GPS_RESOLVE); /* FORK-130 */
 
     Framebuffer& fb_dst = framebuffers[fb_id_target];
     Framebuffer& fb_src = framebuffers[fb_id_source];
@@ -2269,6 +2275,7 @@ void gfx_opengl_copy_framebuffer(int fb_dst, int fb_src, int left, int top, bool
         return;
     }
 
+    gl_gpuprof_mark(GPS_COPY); /* FORK-130 */
     const Framebuffer& src = framebuffers[fb_src];
     const Framebuffer& dst = framebuffers[fb_dst];
 
@@ -2852,6 +2859,7 @@ static void gl_ret_draw(int desc, const uint16_t* idx, uint32_t nidx, const floa
     if (desc < 0 || (size_t)desc >= gl_ret_descs.size() || !gl_ret_descs[desc].used) {
         return;
     }
+    gl_gpuprof_mark(GPS_ROOMS); /* FORK-130 */
     GlRetainedDesc& d = gl_ret_descs[desc];
     if (gl_current_prg != d.prg) {
         return; /* the caller loads the shader first (roc_apply_state) */
@@ -3339,6 +3347,7 @@ static void gfx_opengl_resolve_n64_aa(int fb_dst, int fb_src) {
         fb_dst < 0 || fb_dst >= (int)framebuffers.size()) {
         return;
     }
+    gl_gpuprof_mark(GPS_RESOLVE); /* FORK-130 */
     Framebuffer& src = framebuffers[fb_src];
     Framebuffer& dst = framebuffers[fb_dst];
     if (src.msaa_level <= 1 || !src.msaa_is_texture || !vi_init()) { /* attached, not merely allocated: the renderbuffer arm keeps the old texture */

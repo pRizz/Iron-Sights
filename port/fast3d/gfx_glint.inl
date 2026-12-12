@@ -49,6 +49,7 @@ static bool gl_glint_program(void) {
 
 static void gfx_opengl_glint_draw(const float* buf, size_t vertex_count) {
     if (vertex_count == 0) return;
+    gl_gpuprof_mark(GPS_GLINT); /* FORK-130 */
     GLint prog, vao, vbo, src_rgb, dst_rgb, src_a, dst_a, eq_rgb, eq_a, depth_func;
     GLboolean blend = glIsEnabled(GL_BLEND), depth_mask;
     glGetIntegerv(GL_CURRENT_PROGRAM, &prog);

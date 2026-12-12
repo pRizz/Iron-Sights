@@ -12,6 +12,8 @@ FORMAT = 'ge-bench 1'
 COLUMNS = ('interval', 'run', 'swap', 'lim', 'sim', 'audio', 'pacer', 'draws', 'stage', 'tick',
            'rooms', 'models', 'tex', 'shaders', 'uploads')
 EVENTS = COLUMNS[10:]
+GPU_FORMAT = 'ge-gpuprof 1'
+GPU_FIXED = ('frame', 'tick', 'stage', 'queries', 'dropped')
 TITLE_STAGE = 90
 # Frame-time budgets for 120, 60 and 30 frames a second, in microseconds.
 BUDGETS_US = (('over_8ms', 8334), ('over_16ms', 16667), ('over_33ms', 33334))
@@ -130,12 +132,74 @@ def run_metrics(text, first_tick, last_tick):
     return metrics
 
 
+def parse_gpu_log(text):
+    """Return (sections, rows) of a GE_GPUPROF file (port/fast3d/gfx_gpuprof.inl).
+
+    A row is a dict of the fixed columns and one nanosecond count a section.
+    """
+    lines = text.splitlines()
+    if len(lines) < 2 or not lines[0].startswith('# '+GPU_FORMAT):
+        raise ValueError('not a ge-gpuprof 1 file')
+    names = lines[1].split(',')
+    if tuple(names[:len(GPU_FIXED)]) != GPU_FIXED or len(names) == len(GPU_FIXED):
+        raise ValueError('unexpected GPU log columns: '+lines[1])
+    rows = []
+    for number, line in enumerate(lines[2:], start=3):
+        fields = line.split(',')
+        if len(fields) != len(names):
+            raise ValueError(f'line {number}: expected {len(names)} fields, found {len(fields)}')
+        rows.append(dict(zip(names, map(int, fields))))
+    return names[len(GPU_FIXED):], rows
+
+
+def gpu_metrics(text, first_tick, last_tick):
+    """GPU milliseconds a frame in the tick window: `gpu_ms` in all and `gpu_<section>_ms` each.
+
+    `gpu_dropped` counts the marks a frame had no query left for; above zero,
+    the sections' split is wrong for those frames and the total still holds.
+    """
+    sections, rows = parse_gpu_log(text)
+    window = [row for row in rows if row['stage'] != TITLE_STAGE and first_tick <= row['tick'] < last_tick]
+    if not window:
+        raise ValueError('the GPU log holds no frames of the measured window')
+    metrics = {f'gpu_{name}_ms': statistics.fmean(row[name] for row in window)/1e6 for name in sections}
+    metrics['gpu_ms'] = sum(metrics.values())
+    metrics['gpu_frames'] = len(window)
+    metrics['gpu_dropped'] = sum(row['dropped'] for row in window)
+    return metrics
+
+
+def gpu_sections(summary):
+    """Section names of a summary's GPU metrics, in the file's order."""
+    return [key[len('gpu_'):-len('_ms')] for key in summary
+            if key.startswith('gpu_') and key.endswith('_ms') and key != 'gpu_ms']
+
+
+def slowest_frames(window, fraction):
+    """The slowest `fraction` of a window's frames, slowest first (at least one)."""
+    count = max(1, math.ceil(fraction*len(window)))
+    return sorted(window, key=lambda frame: -frame.interval)[:count]
+
+
+def tick_ranges(ticks):
+    """Ascending (first, last) runs of consecutive ticks."""
+    ranges = []
+    for tick in sorted(set(ticks)):
+        if ranges and tick == ranges[-1][1]+1:
+            ranges[-1][1] = tick
+        else:
+            ranges.append([tick, tick])
+    return [tuple(pair) for pair in ranges]
+
+
 def summarize(runs):
     """Median, fastest and slowest of every numeric metric across repeats."""
     summary = {}
     for name, value in runs[0].items():
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             continue
+        if any(name not in run for run in runs):
+            continue  # a GPU figure only some of the repeats took
         values = [run[name] for run in runs]
         summary[name] = {'median': statistics.median(values), 'min': min(values), 'max': max(values)}
     summary['runs'] = len(runs)

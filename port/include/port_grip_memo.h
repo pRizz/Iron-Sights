@@ -12,8 +12,14 @@ typedef struct PortGripMemo PortGripMemo;
 enum { PORT_GRIP_PREP, PORT_GRIP_POINT, PORT_GRIP_JOIN, PORT_GRIP_SURFACE, PORT_GRIP_KINDS };
 
 /* The memo for one arm (cuff, Bond, side), its sequences restarted for a new
- * build; NULL when GE_GRIP_MEMO=0. */
+ * build; NULL when GE_GRIP_MEMO=0. The side is any number that tells the arm
+ * from the others kept: the grip gives 0 or 1, the pistol arm its hand and
+ * gun (port_native_arms.c). */
 PortGripMemo *portGripMemoBegin(s32 cuff, s32 bond, s32 left);
+/* PERF(FORK-130): what this arm's kept values were worked out under, beyond
+ * their keys (the pistol arm's fit). The same bytes as last time keep them;
+ * any other bytes forget them all first. */
+void portGripMemoUnder(PortGripMemo *memo, const void *state, s32 size);
 /* The value kept at this call's place in KIND's sequence, when it was kept
  * for exactly these key bytes: its size, copied to VALUE. -1 otherwise, and
  * always under GE_GRIP_MEMO_CHECK=1. Each call takes the next place. */

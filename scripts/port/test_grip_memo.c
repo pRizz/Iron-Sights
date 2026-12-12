@@ -92,6 +92,32 @@ static void test_each_arm_has_its_own_memo_and_the_oldest_makes_room(void)
     assert(keep(portGripMemoBegin(1, 2, 1), PORT_GRIP_POINT, 1, 0) == -1);
 }
 
+/* FORK-130: the pistol arm's fit */
+static void test_values_are_kept_only_under_the_same_state(void)
+{
+    s32 fit[4] = {1, 2, 3, 4}, other[4] = {1, 2, 3, 5};
+    PortGripMemo *memo;
+    portGripMemoReset(1);
+    memo = portGripMemoBegin(1, 2, 6);
+    portGripMemoUnder(memo, fit, sizeof(fit));
+    assert(keep(memo, PORT_GRIP_POINT, 1, 10) == -1 && keep(memo, PORT_GRIP_SURFACE, 1, 20) == -1);
+    memo = portGripMemoBegin(1, 2, 6);
+    portGripMemoUnder(memo, fit, sizeof(fit));
+    assert(keep(memo, PORT_GRIP_POINT, 1, 0) == 10 && keep(memo, PORT_GRIP_SURFACE, 1, 0) == 20);
+    memo = portGripMemoBegin(1, 2, 6);
+    portGripMemoUnder(memo, other, sizeof(other)); /* another gun's fit: the same keys mean other values */
+    assert(keep(memo, PORT_GRIP_POINT, 1, 11) == -1 && keep(memo, PORT_GRIP_SURFACE, 1, 21) == -1);
+    memo = portGripMemoBegin(1, 2, 6);
+    portGripMemoUnder(memo, other, sizeof(other));
+    assert(keep(memo, PORT_GRIP_POINT, 1, 0) == 11 && keep(memo, PORT_GRIP_SURFACE, 1, 0) == 21);
+    memo = portGripMemoBegin(1, 2, 6);
+    portGripMemoUnder(memo, other, sizeof(other) - sizeof(s32)); /* a shorter state is another state */
+    assert(keep(memo, PORT_GRIP_POINT, 1, 0) == -1);
+    portGripMemoUnder(NULL, fit, sizeof(fit)); /* off: nothing to do */
+    assert(keep(portGripMemoBegin(1, 2, 0), PORT_GRIP_POINT, 1, 30) == -1); /* an arm that never says: kept as before */
+    assert(keep(portGripMemoBegin(1, 2, 0), PORT_GRIP_POINT, 1, 0) == 30);
+}
+
 static void test_off_keeps_nothing(void)
 {
     s32 key = 1, value = 0;
@@ -122,6 +148,7 @@ int main(void)
     test_kinds_keep_their_own_sequences();
     test_an_empty_value_is_a_hit_and_a_large_one_grows_its_place();
     test_each_arm_has_its_own_memo_and_the_oldest_makes_room();
+    test_values_are_kept_only_under_the_same_state();
     test_off_keeps_nothing();
     test_the_check_works_everything_out_and_counts_differences();
     portGripMemoReset(1);

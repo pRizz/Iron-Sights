@@ -555,6 +555,9 @@ static std::vector<float> s_GlintBuf;
 static uint8_t s_GeGlass = 0;
 static gfx_shiny::Glass s_GeGlassLook;
 static bool s_GeGlassCube = false;
+/* PERF(FORK-130): this span's level cube is owed and not built yet; the first
+ * of its triangles to survive clipping and culling builds it (gfx_sp_tri1) */
+static bool s_GeGlassCubeDue = false;
 static float s_GeGlassLight[3] = { 0.0f, 1.0f, 0.0f };
 static std::vector<float> s_GlassBuf;
 /* This texture rect is an open-font glyph (FORK-050): the MSDF shader, no UV clamp. */
@@ -4224,12 +4227,145 @@ static bool gfx_glass_face_normal(const float* a, const float* b, const float* c
  * turns a world-fixed overhead light into camera space with the camera's
  * rotation, which GoldenEye keeps in the projection (C = R x Pp: R's columns
  * are C's first two columns over sx and sy, and minus its fourth) */
+/* PERF(FORK-130): GE_GLASS_CUBE=0 builds the cube when a span opens, as before
+ * FORK-130; GE_GLASS_CUBE=check counts what waiting changed (gfx_glass_cube_now).
+ * 0 = at the span's opening, 1 = when a triangle needs it, 2 = that and counting */
+static int gfx_glass_cube_mode(void) {
+    static int mode = -1;
+    if (mode < 0) {
+        const char* e = getenv("GE_GLASS_CUBE");
+        mode = e == NULL ? 1 : e[0] == '0' ? 0 : strcmp(e, "check") == 0 ? 2 : 1;
+    }
+    return mode;
+}
+
+/* what a cube built now would be made from (check mode only). Every change
+ * to the placed rooms, the view and the fog goes through roc_env_note, which
+ * counts in notes; the rest says what such a change came to: the rooms the
+ * cube would draw, and digests of their placements and of the view, fog,
+ * planes and sky. */
+struct GfxGlassCubeInputs {
+    uint32_t frame, gen, notes, rooms, places, look;
+    int pending;
+    bool view;
+};
+static uint32_t gfx_glass_cube_digest(uint32_t h, const void* data, size_t size) {
+    const uint8_t* b = (const uint8_t*)data;
+    for (size_t i = 0; i < size; i++) h = (h ^ b[i]) * 16777619u;
+    return h;
+}
+static GfxGlassCubeInputs gfx_glass_cube_inputs(void) {
+    GfxGlassCubeInputs in = { roc_env_frame_no, roc_env_gen, roc_env_rooms_drawn, 0, 2166136261u, 2166136261u,
+                              roc_env_pending_count, roc_env_view_valid };
+    for (int ri = 0; ri < ROC_MAX_ROOMS; ri++) { /* as roc_env_cube chooses them */
+        const RocRoom& r = roc_rooms[ri];
+        if (r.state != 2 || r.gpu_buffer < 0 || r.kind != 0 || roc_env_known[ri] != roc_env_gen) continue;
+        in.rooms++;
+        in.places = gfx_glass_cube_digest(in.places, &ri, sizeof(ri));
+        in.places = gfx_glass_cube_digest(in.places, roc_env_model[ri], sizeof(roc_env_model[ri]));
+    }
+    in.look = gfx_glass_cube_digest(in.look, roc_env_view, sizeof(roc_env_view));
+    in.look = gfx_glass_cube_digest(in.look, roc_env_fogp, sizeof(roc_env_fogp));
+    in.look = gfx_glass_cube_digest(in.look, roc_env_fog_rgb, sizeof(roc_env_fog_rgb));
+    in.look = gfx_glass_cube_digest(in.look, &roc_env_near, sizeof(roc_env_near));
+    in.look = gfx_glass_cube_digest(in.look, &roc_env_far, sizeof(roc_env_far));
+    in.look = gfx_glass_cube_digest(in.look, s_GeSkyRGB, 3);
+    return in;
+}
+static bool gfx_glass_cube_same(const GfxGlassCubeInputs& a, const GfxGlassCubeInputs& b) {
+    return a.frame == b.frame && a.gen == b.gen && a.notes == b.notes && a.pending == b.pending && a.view == b.view &&
+           a.rooms == b.rooms && a.places == b.places && a.look == b.look;
+}
+static GfxGlassCubeInputs s_GeGlassSpanInputs, s_GeGlassFirstInputs; /* at this span's opening; at the frame's first */
+
+static int gfx_glass_cube_size(void) {
+    return gfx_shiny::tuning().map > 0 ? gfx_shiny::tuning().map : 128;
+}
+
+/* PERF(FORK-130): the owed cube, at a glass span's first surviving triangle.
+ * Until FORK-130 every span built the cube as it opened, and the game opens
+ * one around each glass prop and windowed door it submits, in each of its
+ * passes, whether or not anything of it reaches the screen: the census found
+ * the cube built in all twenty missions on routes that drew no glass, at
+ * 0.07 to 0.19 ms of Render ms and 1 to 2.6 ms of the 99th percentile frame.
+ * Nothing between a span's opening and its triangles places a room, so the
+ * cube is the one the opening would have built; the check mode counts a span
+ * whose inputs moved (never, by that argument) and a cube built later in the
+ * frame than the frame's first span, with rooms placed in between. */
+static unsigned long long s_GeGlassCubeMissed; /* check mode: glass triangles drawn while the cube was owed */
+static void gfx_glass_cube_now(void) {
+    s_GeGlassCubeDue = false;
+    if (gfx_glass_cube_mode() == 2) {
+        /* later: built after rooms were placed since the frame's first span,
+         * where every span built it until FORK-130. Of those: seeded, the first
+         * span had rooms but no view yet and would have started a new reference
+         * space, forgetting every other room's place (roc_env_reseed), which
+         * this build did not need; rooms, the cube draws another number of rooms; look,
+         * another view, fog, planes or sky; places, the same rooms and look
+         * with a placement worked out again this frame. */
+        static unsigned long long built, moved, later, seeded, rooms, look, places;
+        const GfxGlassCubeInputs now = gfx_glass_cube_inputs();
+        const GfxGlassCubeInputs& first = s_GeGlassFirstInputs;
+        const bool cached = roc_env_cube_frame == roc_env_frame_no;
+        built += cached ? 0u : 1u;
+        moved += gfx_glass_cube_same(now, s_GeGlassSpanInputs) ? 0u : 1u;
+        if (!cached && !gfx_glass_cube_same(now, first)) {
+            later++;
+            if (now.view != first.view || now.gen != first.gen) seeded++;
+            else if (now.rooms != first.rooms) rooms++;
+            else if (now.look != first.look) look++;
+            else if (now.places != first.places) places++;
+        }
+        if (!cached && (built % 600u) == 1u) {
+            printf("ge: glasscube: %llu cubes built at a triangle, %llu with inputs moved since their span opened, "
+                   "%llu after rooms placed since the frame's first span (%llu seeded, %llu rooms, %llu look, "
+                   "%llu places), %llu glass triangles drawn without one\n",
+                   built, moved, later, seeded, rooms, look, places, s_GeGlassCubeMissed);
+            fflush(stdout);
+        }
+    }
+    s_GeGlassCube = roc_env_cube(gfx_glass_cube_size(), s_GeSkyRGB);
+}
+
+/* PERF(FORK-130): whether a triangle drawn now is see-through to gfx_sp_tri1
+ * (its use_alpha: the blender reads memory through 1 - alpha, or the mode is a
+ * texture edge's), from the same bits it reads. Only such a triangle of a pane
+ * or a windowed door reaches the glass pass; every shard does. */
+static inline bool gfx_glass_tri_needs_cube(void) {
+    return s_GeGlass == 3 ||
+           ((rdp.other_mode_l & (3 << 20)) == (G_BL_CLR_MEM << 20) && (rdp.other_mode_l & (3 << 16)) == (G_BL_1MA << 16)) ||
+           (rdp.other_mode_l & CVG_X_ALPHA) == CVG_X_ALPHA;
+}
+
 static void gfx_glass_span(uint8_t kind) {
     s_GeGlass = 0;
+    s_GeGlassCubeDue = false;
     if (kind == 0 || !gfx_rapi->glass_draw || !gfx_shiny::glass(kind, &s_GeGlassLook)) return;
     s_GeGlass = kind;
-    const int size = gfx_shiny::tuning().map > 0 ? gfx_shiny::tuning().map : 128;
-    s_GeGlassCube = s_GeGlassLook.strength > 0.0f && roc_env_cube(size, s_GeSkyRGB);
+    /* PERF(FORK-130): only where the rooms are captured and never replayed
+     * (room_cache = 0, the PC default): with room_cache = 2 a prop's list may be
+     * mid-capture or mid-walk at its first triangle, and the cube is built here */
+    if (s_GeGlassLook.strength > 0.0f && gfx_glass_cube_mode() != 0 && roc_env_only) {
+        s_GeGlassCube = false;
+        s_GeGlassCubeDue = true;
+        if (gfx_glass_cube_mode() == 2) {
+            static unsigned long long spans;
+            s_GeGlassSpanInputs = gfx_glass_cube_inputs();
+            /* the frame's first span that could have built one: with no room
+             * placed yet roc_env_cube declines and the next span asks again */
+            if (s_GeGlassFirstInputs.frame != roc_env_frame_no ||
+                (!s_GeGlassFirstInputs.view && s_GeGlassFirstInputs.pending == 0)) {
+                s_GeGlassFirstInputs = s_GeGlassSpanInputs;
+            }
+            if ((++spans % 20000u) == 0) {
+                printf("ge: glasscube: %llu glass spans opened, %llu glass triangles drawn without a cube\n", spans,
+                       s_GeGlassCubeMissed);
+                fflush(stdout);
+            }
+        }
+    } else {
+        s_GeGlassCube = s_GeGlassLook.strength > 0.0f && roc_env_cube(gfx_glass_cube_size(), s_GeSkyRGB);
+    }
     const float (*c)[4] = rsp.P_matrix;
     float col[3][3] = {};
     for (int j = 0; j < 2; j++) {
@@ -4394,6 +4530,12 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         }
     }
     ge_tris_drawn++;
+
+    /* PERF(FORK-130): a glass span's cube waits for a triangle of the glass
+     * that is drawn. Built before this triangle derives any state: the build
+     * ends by making the interpreter derive everything again, as it does at a
+     * span's opening */
+    if (s_GeGlassCubeDue && !roc_drop && gfx_glass_tri_needs_cube()) gfx_glass_cube_now();
 
     if (s_GeHwLoadFill) { /* GE HW pacing: this triangle's RDP fill at the console's 320x240 (the
        * emitted x carries the port's aspect pin: undone; the visible share of
@@ -5503,6 +5645,7 @@ ndcprobe_done:;
     float glass_n[3];
     if (s_GeGlass && (use_alpha || s_GeGlass == 3)) {
         glass_face = gfx_glass_face_normal(v_arr[0]->eye, v_arr[1]->eye, v_arr[2]->eye, glass_n);
+        if (glass_face && s_GeGlassCubeDue) s_GeGlassCubeMissed++; /* PERF(FORK-130): never, GE_GLASS_CUBE=check reports it */
         if (gfx_shiny::tuning().log) {
             static unsigned glass_tris;
             if ((glass_tris++ % 2000u) == 0) {
@@ -9227,6 +9370,7 @@ extern "C" void gfx_start_frame(void) {
     s_GeGlint = s_GeGlintBlock = false;
     s_GeGlintAds = 0.0f;
     s_GeGlass = 0; /* FORK-066 */
+    s_GeGlassCubeDue = false; /* PERF(FORK-130) */
     roc_env_frame_reset(); /* FORK-058 prototype */
     if (s_GeShinyBloom) { /* FORK-058: a span never closed: stop mirroring, draw no glow */
         gfx_rapi->bloom_end(1.0f, 0.0f, 0.0f, 1);
