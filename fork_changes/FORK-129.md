@@ -9,8 +9,9 @@ for now ("not apple tv"), Reload Feel only ("Just Reload Feel for now"),
 and approved the design
 ([rumble_lab_design.md](../scripts/port/rumble_lab_design.md)) and the
 plan ([rumble_lab_plan.md](../scripts/port/rumble_lab_plan.md)) the same
-day. Built on branch `claude/dualsense-trigger-feedback-1c9294`, not yet on
-`main`. Its hidden self-test passes; the owner has not yet used it.
+day. Built on branch `claude/dualsense-trigger-feedback-1c9294` and pushed
+to `main` at `f2b92132` on 2026-12-11. Its hidden self-test passes; the
+owner used it on the Mac the same day (see Validation).
 
 **Inherited behaviour:** upstream has no Reload Feel and no such tool.
 Reload Feel's figures were tuned by editing them in the source, building

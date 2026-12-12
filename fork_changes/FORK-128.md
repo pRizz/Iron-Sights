@@ -4,8 +4,8 @@
 tuning of [FORK-127](FORK-127.md), designed and approved the same day
 ([reload_feel_design.md](../scripts/port/reload_feel_design.md), plan
 [reload_feel_plan.md](../scripts/port/reload_feel_plan.md)). Built on
-FORK-127's branch `claude/dualsense-trigger-feedback-1c9294`, not yet on
-`main`; tuned on the owner's DualSense on the Apple TV, where the owner
+FORK-127's branch `claude/dualsense-trigger-feedback-1c9294` and pushed
+to `main` with it at `f2b92132` on 2026-12-11; tuned on the owner's DualSense on the Apple TV, where the owner
 confirmed the final timing on 2026-12-11.
 
 **Inherited behaviour:** Upstream rumbles a controller only when the game

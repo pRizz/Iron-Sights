@@ -1,7 +1,8 @@
 # FORK-127 — DualSense adaptive triggers
 
-**Status:** Designed on 2026-12-11 and approved by the owner; being built
-on branch `claude/dualsense-trigger-feedback-1c9294`, not yet on `main`.
+**Status:** Designed on 2026-12-11 and approved by the owner; built on
+branch `claude/dualsense-trigger-feedback-1c9294` and pushed to `main` at
+`f2b92132` on 2026-12-11, at the owner's request.
 The design is [adaptive_triggers_design.md](../scripts/port/adaptive_triggers_design.md).
 The build plan is [adaptive_triggers_plan.md](../scripts/port/adaptive_triggers_plan.md).
 Built so far: the core module and its tests (Tasks 1 and 2), the game
@@ -13,7 +14,8 @@ DualSense on the Mac, over USB and Bluetooth (Task 7, 2026-12-11). On
 the Windows PC over USB, with Steam not running, the owner found the
 triggers and Reload Feel working (2026-12-11); over Bluetooth there,
 reloads and hits rumbled once the pad opened in its full mode
-(FORK-128's hint). The Apple TV is still to be tried.
+(FORK-128's hint). On the Apple TV, from `main` at `f2b92132`, the owner
+found every check working (2026-12-11).
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -181,7 +183,8 @@ passed on 2026-12-11 at 64 bits on the Mac and at 32 and 64 bits in the
 x86_64 container. The 64-bit gate (`lp64_diagnostics.py gate`, `narrowing
 --check`, `unprototyped --check`, `lp64_pointer_types.py check`) passed in
 the aarch64 GCC 13 container, and the Mac video, headless and Apple TV
-device trees build with no new warnings. On the owner's DualSense on the Mac (2026-12-11), `GE_TRIGGERTEST`
+device trees build with no new warnings. On the owner's DualSense on the Mac
+(2026-12-11), `GE_TRIGGERTEST`
 over USB and over Bluetooth gave resistance and a click on every class
 at about the right distance and a buzzing rattle, the same over both.
 Its R2 log, sampled every 100 ms, held against the resistance from about
@@ -199,5 +202,7 @@ Bluetooth the rumble does with FORK-128's hint (the owner, 2026-12-11).
 The hand gallery was regenerated on the Windows PC on 2026-12-11 from this
 branch at `269fd733` (108 cells and 38 icons, two samples each in two
 passes): no image cell changed, only the manifest's input fingerprints,
-and `hand_gallery.py verify` and `test_hand_gallery.py` passed. Still to
-come: the Apple TV.
+and `hand_gallery.py verify` and `test_hand_gallery.py` passed. On the Apple TV,
+built from `main` at `f2b92132`, the owner found each gun's pull and break,
+one shot a pull, the automatic rattle, the reload's thuds and tick, and
+the plain trigger in a pause and the watch all working (2026-12-11).
