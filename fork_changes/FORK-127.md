@@ -194,5 +194,9 @@ launcher, a switch while held, pause, watch, death and quit) the owner
 found it "about right", except that a partial release and squeeze fired a
 pistol again with no resistance, fixed by the one-shot-a-pull rule above
 and confirmed by the owner. On Windows over USB it works (the owner,
-2026-12-11). Still to come: Windows over Bluetooth, the Apple TV, and the
-hand gallery's regeneration on the Windows PC.
+2026-12-11). The hand gallery was regenerated on the Windows PC on
+2026-12-11 from this branch at `269fd733` (108 cells and 38 icons, two
+samples each in two passes): no image cell changed, only the manifest's
+input fingerprints, and `hand_gallery.py verify` and
+`test_hand_gallery.py` passed. Still to come: Windows over Bluetooth and
+the Apple TV.
