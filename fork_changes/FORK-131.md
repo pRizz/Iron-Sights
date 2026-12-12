@@ -10,7 +10,7 @@ checked again (Validation, last item). `port/fast3d/` is strict tier, so
 the commit is on `macos/strict`, with that commit of `main` under it, and
 reaches `main` only through a hand gallery regenerated on a machine that
 can render: `hand_gallery.py verify` reports the gallery stale for strict
-inputs with this change in the tree. Not pushed when this was written.
+inputs with this change in the tree.
 The Apple TV build is left as it was (`!TARGET_OS_TV`): nothing was
 measured there.
 
@@ -213,12 +213,18 @@ Guides: [late loads](../scripts/port/late_loads.md#pipelines-on-macos),
 - `python3 scripts/port/test_late_load_audit.py` (30 tests) and
   `test_late_load_pipelines.py` (11 tests) pass; `fork_inventory.py`,
   `whats_new.py` and `bun scripts/bright-builds-check.ts all` pass.
-- Not run: the Linux gate in the container, `compare_win32.py`, a Windows
-  or browser build, and the Apple TV build. Every C and C++ edit outside
-  the new file is inside `#if defined(__APPLE__) && !TARGET_OS_TV`, except
-  two comments in `port/src/port_late_loads.c`, so those builds compile
-  what they compiled before; the checks are still owed before the change
-  lands. The hand gallery was not regenerated (see Status). Nothing was
+- The Linux gate, on the commit (`8c34e13d`) before it was pushed, in the
+  aarch64 container (GCC 13): `build/lp64/gate` 401 files and
+  `build/lp64/gate-video` 446 files compiled, 0 failed; `narrowing
+  --check`, `unprototyped --check` and `lp64_pointer_types.py check`
+  pass; on the host `lp64_casts.py check` and `lp64_overlays.py check
+  --no-defects` pass. The Mac's containers have no MinGW x64, so no
+  `gate-mingw` tree.
+- Not run: `compare_win32.py`, a Windows or browser build, and the Apple
+  TV build. Every C and C++ edit outside the new file is inside `#if
+  defined(__APPLE__) && !TARGET_OS_TV`, except two comments in
+  `port/src/port_late_loads.c`, so those builds compile what they compiled
+  before; `compare_win32.py` is still owed before the change lands. The hand gallery was not regenerated (see Status). Nothing was
   played by a person: the stalls and their absence are measured, not seen.
 - On `main` at `f70dbf8b` with the change reapplied: the build has no
   compiler warning; the gate (440 files, 0 failed), `narrowing --check`,
