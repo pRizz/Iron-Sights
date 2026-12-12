@@ -166,6 +166,6 @@ tick on, both with it off; after the fix both were felt with the tick on
 thud). The tick itself was not judged separately. On the Windows PC,
 with this fix and Steam not running, the owner felt both thuds and the
 tick on a reload over USB (2026-12-11); over Bluetooth no thud was felt
-until the hint above, which is not yet tried on the pad (the game's log
-line `controller '...' -> player 1 (rumble N)` says 0 before it, 1 with
-it).
+until the hint above (the game's log line `controller '...' -> player 1
+(rumble N)` says 0 before it, 1 with it); with it, the owner felt both a
+reload's thuds and a hit's rumble over Bluetooth on Windows (2026-12-11).

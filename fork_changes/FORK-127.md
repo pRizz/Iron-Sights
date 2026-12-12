@@ -11,8 +11,9 @@ settings rows (Task 5), and Apple's path on Apple TV (Task 6), with the
 fixes from the whole-branch review, and tuned with the owner on their
 DualSense on the Mac, over USB and Bluetooth (Task 7, 2026-12-11). On
 the Windows PC over USB, with Steam not running, the owner found the
-triggers and Reload Feel working (2026-12-11); Windows over Bluetooth and
-the Apple TV are still to be tried.
+triggers and Reload Feel working (2026-12-11); over Bluetooth there,
+reloads and hits rumbled once the pad opened in its full mode
+(FORK-128's hint). The Apple TV is still to be tried.
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -193,10 +194,10 @@ zones stay linear. In play (Facility, the PP7, KF7 Soviet, a shotgun or
 launcher, a switch while held, pause, watch, death and quit) the owner
 found it "about right", except that a partial release and squeeze fired a
 pistol again with no resistance, fixed by the one-shot-a-pull rule above
-and confirmed by the owner. On Windows over USB it works (the owner,
-2026-12-11). The hand gallery was regenerated on the Windows PC on
-2026-12-11 from this branch at `269fd733` (108 cells and 38 icons, two
-samples each in two passes): no image cell changed, only the manifest's
-input fingerprints, and `hand_gallery.py verify` and
-`test_hand_gallery.py` passed. Still to come: Windows over Bluetooth and
-the Apple TV.
+and confirmed by the owner. On Windows over USB it works, and over
+Bluetooth the rumble does with FORK-128's hint (the owner, 2026-12-11).
+The hand gallery was regenerated on the Windows PC on 2026-12-11 from this
+branch at `269fd733` (108 cells and 38 icons, two samples each in two
+passes): no image cell changed, only the manifest's input fingerprints,
+and `hand_gallery.py verify` and `test_hand_gallery.py` passed. Still to
+come: the Apple TV.
