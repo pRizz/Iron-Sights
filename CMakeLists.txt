@@ -1041,6 +1041,17 @@ if(WIN32)
     # -mwindows, which wants WinMain). The log goes to ge_direct.log instead
     # (main.c portDirectLaunchLog); redirected runs keep their output.
     target_link_options(ge PRIVATE -Wl,--subsystem,windows)
+    # FORK-132: every exit() goes through main.c's __wrap_exit, which joins the
+    # render thread before the C runtime's exit starts. Joined from inside
+    # exit(), as the atexit list did, the game could hang or crash on its way
+    # out (video.c, portRenderThreadStopBeforeExit). The definition and the
+    # flag go together: __wrap_exit calls __real_exit, a name only this flag
+    # gives a meaning. The console has no render thread to join.
+    if(NOT GE_XBOX)
+        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/main.c ${CMAKE_SOURCE_DIR}/port/src/video.c
+            APPEND PROPERTY COMPILE_DEFINITIONS PORT_WRAP_EXIT=1)
+        target_link_options(ge PRIVATE -Wl,--wrap=exit)
+    endif()
     # Include directories on the command line, not in @response files, which
     # CMake's Windows-GNU platform module turns on each time a language is
     # enabled (so this follows the last enable_language): lp64_diagnostics.py

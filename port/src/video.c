@@ -2849,7 +2849,7 @@ void portRequestQuit(void)
  * GE_WINDOW (capture/harness runs must never clobber the user's ini) and
  * GE_NOINISAVE=1. Registered with atexit() after gfx_init, so every normal
  * quit path (close box, quit key, SDL_QUIT) saves; crashes and the stall
- * watchdog's _exit do not.
+ * watchdog's exit (TerminateProcess on Windows, FORK-132) do not.
  */
 /**
  * In-place midas.ini rewrite of integer keys in one section: only the listed
@@ -5795,7 +5795,11 @@ s32 portRenderWaitCompletion(u32 ms)
 /* atexit: registered after videoSaveWindowIni so it runs before it, joining the
  * render thread before teardown. Never join ourselves: a render-side
  * sysFatalError is ge-render's own exit(1), and on Windows that wait never
- * returns and hangs the watchdog's _exit(3) and the close box. */
+ * returns and hangs the close box.
+ *
+ * On Windows the join has already happened by then (FORK-132,
+ * portRenderThreadStopBeforeExit below), and this finds no thread: inside
+ * exit() it is too late twice over. */
 static void portRenderThreadStop(void)
 {
     if (s_RtThread == NULL)
@@ -5827,6 +5831,35 @@ static void portRenderThreadStop(void)
     s_RtThread = NULL;
     s_RtActive = 0;
 }
+
+#ifdef PORT_WRAP_EXIT /* Windows: set with the link line's --wrap=exit (CMakeLists.txt) */
+/**
+ * FORK-132: join the render thread before exit() starts. main.c's
+ * __wrap_exit calls this ahead of the C runtime's exit on Windows.
+ *
+ * The join in the atexit list above came too late there, in two ways:
+ *  - exit() runs its handlers newest first, so the destructor of every C++
+ *    static first used after the render thread started (the HD pack's index,
+ *    built in that thread's first frames) ran before the join, under a frame
+ *    still reading it: an access violation on ge-render;
+ *  - the Windows C runtime holds its exit lock while the handlers run, and
+ *    atexit() takes the same lock. A frame that first used such a static
+ *    during the join waited for the lock the joining thread held, and the
+ *    game never left.
+ * Joined out here, the frame in flight finishes with every static alive and
+ * the lock free. The first caller joins; an exit() from the render thread
+ * itself returns at once, as above.
+ */
+void portRenderThreadStopBeforeExit(void)
+{
+    static SDL_atomic_t entered;
+
+    if (SDL_AtomicCAS(&entered, 0, 1))
+    {
+        portRenderThreadStop();
+    }
+}
+#endif
 
 #if defined(__APPLE__)
 /**
