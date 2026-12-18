@@ -1,11 +1,11 @@
 # FORK-132 — Windows: the render thread is joined before exit() starts
 
-**Status:** Proposed by a session on 2026-12-18, not asked for by the owner.
-A harness for another change, which starts the 32-bit Windows game hidden
-with a frame limit, found that the unmodified game often hung or crashed
-while exiting. Fixed on the branch `claude/nice-antonelli-4f9491`; not
-pushed. The number 131 is left for the ROM setup window, which holds it on
-its own branch.
+**Status:** Proposed by a session on 2026-12-18, not asked for by the owner,
+who accepted it that day; on `main` as `dc7480cc`. A harness for another
+change, which starts the 32-bit Windows game hidden with a frame limit,
+found that the unmodified game often hung or crashed while exiting. The
+number 131 is left for the ROM setup window, which holds it on its own
+branch.
 
 **Inherited behaviour:** With the render thread on (the default at any tick
 but 60), upstream joins it from an `atexit` handler
