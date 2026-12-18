@@ -27,7 +27,8 @@ enum romsource {
     ROMSRC_INI,       /* midas.ini [data] rom= */
     ROMSRC_DATADIR,   /* first valid file in ./Data */
     ROMSRC_LEGACY,    /* repo-root baserom.u.z64 (dev convenience) */
-    ROMSRC_BUNDLE     /* TV-003: first valid file in the tvOS app's own Data */
+    ROMSRC_BUNDLE,    /* TV-003: first valid file in the tvOS app's own Data */
+    ROMSRC_SETUP      /* FORK-131: a file given to the ROM setup window */
 };
 
 /* main(): find + load the ROM, parse its tables.

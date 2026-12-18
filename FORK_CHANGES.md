@@ -54,6 +54,7 @@ publication state.
 ## Inventory
 
 - [FORK-132](fork_changes/FORK-132.md) — Windows: the render thread is joined before exit() starts
+- [FORK-131](fork_changes/FORK-131.md) — ROM setup window: drop or choose the ROM when none is found
 - [FORK-130](fork_changes/FORK-130.md) — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and the first experiments
 - [FORK-129](fork_changes/FORK-129.md) — Rumble Lab
 - [FORK-128](fork_changes/FORK-128.md) — Reload Feel

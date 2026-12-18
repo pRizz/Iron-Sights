@@ -77,6 +77,9 @@
 #ifdef GE_TVOS
 #include "port_macos.h" /* TV-003: the app's flat bundle, which holds the ROM */
 #endif
+#ifdef GE_ROM_SETUP
+#include "port_rom_setup.h" /* FORK-131: the window that takes the player's ROM */
+#endif
 
 /* port_console.c: same output as the fprintf(stderr, ...) this replaced,
  * plus a silent copy in the tilde console ring (spec section 7). */
@@ -166,6 +169,7 @@ static const char *romdataSourceName(enum romsource s)
 #ifdef GE_TVOS
     case ROMSRC_BUNDLE:  return "the app's " ROMDATA_DATA_DIR " scan";
 #endif
+    case ROMSRC_SETUP:   return "the ROM setup window";
     default:             return "none";
     }
 }
@@ -1475,6 +1479,15 @@ static void romdataNoteRefusal(const char *path)
 
 const char *romdataPath(void) { return sRomPath; }
 
+#ifdef GE_ROM_SETUP
+/* FORK-131: the ROM setup window's offer of a file the player dropped or
+ * chose (port_rom_setup.h); held to the Data scan's header check. */
+static int romdataSetupOffer(const char *path)
+{
+    return romdataTryLoad(path, ROMSRC_SETUP, 1);
+}
+#endif
+
 #ifdef GE_TVOS
 /* TV-003: loads the first usable ROM in DATADIR, read as SOURCE; returns 1
  * when one loaded. The root's Data scan in romdataInit, left as it was so
@@ -1624,6 +1637,27 @@ s32 romdataInit(int argc, char **argv)
         char msg[1700];
         const char *dir = portRootPath(ROMDATA_DATA_DIR);
 
+#ifdef GE_ROM_SETUP
+        {
+            /* FORK-131: a window that takes the player's ROM, dropped or
+             * chosen, and copies it into Data; the ROM then plays from that
+             * copy's path, where the next start finds it. The message box
+             * below is for when no window can be shown. */
+            char kept[sizeof(sRomPath)];
+            const int setup = portRomSetupRun(dir, romdataSetupOffer, kept, sizeof(kept));
+
+            if (setup == PORT_ROM_SETUP_LOADED) {
+                if (kept[0] != '\0') {
+                    snprintf(sRomPath, sizeof(sRomPath), "%s", kept);
+                }
+                goto done;
+            }
+            if (setup == PORT_ROM_SETUP_QUIT) {
+                portConLogf("ge: romdata: the ROM setup window was closed with no ROM\n");
+                exit(3);
+            }
+        }
+#endif
 #if defined(GE_TVOS)
         /* TV-003: a tvOS app has no folder the player can put a file in and
          * no Finder: the ROM comes with the builder's own install. */

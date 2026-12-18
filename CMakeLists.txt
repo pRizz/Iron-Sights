@@ -892,6 +892,40 @@ if(GE_VIDEO)
         endif()
         list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_save_transfer>)
     endif()
+    # FORK-131: the ROM setup window (port_rom_setup.h), which takes a dropped
+    # or chosen ROM when romdataInit finds none: Windows and Linux desktop
+    # builds. A Mac keeps its message box until the window has been run on
+    # one. Its C++ builds without the game's include folders, as the save
+    # transfer's does, and uses that target's zenity / kdialog runner.
+    set(ROM_SETUP_C_SRC ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_logic.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_copy.c)
+    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT APPLE)
+        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c
+            APPEND PROPERTY COMPILE_DEFINITIONS GE_ROM_SETUP=1)
+        add_library(ge_rom_setup OBJECT port/src/port_rom_setup.cpp port/src/port_rom_setup_text.cpp
+            port/src/port_rom_setup_platform.cpp)
+        set_target_properties(ge_rom_setup PROPERTIES
+            INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/include")
+        if(WIN32)
+            if(SDL2_MINGW_ROOT)
+                target_include_directories(ge_rom_setup PRIVATE ${SDL2_MINGW_ROOT}/include/SDL2)
+            else()
+                target_include_directories(ge_rom_setup PRIVATE
+                    ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
+            endif()
+        elseif(SDL2_LINUX_ROOT)
+            target_include_directories(ge_rom_setup PRIVATE ${SDL2_LINUX_ROOT}/include/SDL2)
+        else()
+            target_include_directories(ge_rom_setup PRIVATE /usr/include/SDL2)
+        endif()
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GE_POINTER_BITS EQUAL 32)
+            # As ge_hd_textures: i686 stat fails on a file with a 64-bit inode number.
+            target_compile_definitions(ge_rom_setup PRIVATE _FILE_OFFSET_BITS=64 _TIME_BITS=64)
+        endif()
+        list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_rom_setup>)
+    else()
+        list(REMOVE_ITEM PORT_SRC ${ROM_SETUP_C_SRC})
+    endif()
     # The in-game updater (port_update.h, FORK-095 UPD-002): Windows and Linux
     # desktop builds only, never a comparison build. Its HTTPS bridge builds
     # without the game's include folders, as the transport it wraps does.
@@ -953,7 +987,10 @@ else()
         ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c
         ${CMAKE_SOURCE_DIR}/port/src/port_xwayland_pointer.c
         ${CMAKE_SOURCE_DIR}/port/src/raphnet.c
-        ${UPDATER_SRC})
+        ${UPDATER_SRC}
+        # FORK-131: no window to set a ROM up in
+        ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_logic.c
+        ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_copy.c)
 endif()
 
 add_executable(ge ${GAME_SRC} ${ENGINE_SRC} ${GU_SRC} ${PORT_SRC}

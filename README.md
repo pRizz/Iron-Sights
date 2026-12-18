@@ -72,8 +72,8 @@ The buttons under [Download](#download) fetch the newest build for each platform
 **Windows:**
 
 1. Download **Iron-Sights-windows-x86.zip** and **extract the entire ZIP** into a writable folder, such as Documents. Keep `SDL2.dll` beside the executable. GitHub's “Source code” archives are for building, not playing.
-2. Put your own **unmodified GoldenEye 007 USA ROM** (`.z64`, `.v64`, or `.n64`) in the extracted **Data** folder. Extract zipped ROMs first. No ROM is included or downloaded by the game.
-3. Double-click **IronSights.exe**. On first launch, the game prepares weapon icons from your ROM in the background (a few seconds) and caches them locally. No Python, compiler, administrator access or asset downloads are required; a mission started before they are ready shows weapon names.
+2. Double-click **IronSights.exe**. With no ROM yet, it opens a window that asks for one: drop your own **unmodified GoldenEye 007 USA ROM** (`.z64`, `.v64`, or `.n64`) on it, or choose the file there. The game copies it into the extracted **Data** folder and starts; you can also put the ROM in **Data** yourself. Extract zipped ROMs first. No ROM is included or downloaded by the game.
+3. On first launch, the game prepares weapon icons from your ROM in the background (a few seconds) and caches them locally. No Python, compiler, administrator access or asset downloads are required; a mission started before they are ready shows weapon names.
 
 Windows 10/11, an x86-compatible CPU and an OpenGL 3.3-capable graphics driver are required. The 32-bit build also runs on 64-bit Windows. These are continuously published development builds from successful pushes to `main`.
 
@@ -167,8 +167,8 @@ Claude was used in the making of this project. If you don't agree with this, ple
 
 ## Playing
 
-1. Put your GE (USA) cart image in the `Data` folder next to the executable. See `Data/README.txt` for the accepted formats and other ways to point the game at it.
-2. Run `IronSights.exe` (Windows) or `IronSights` (Linux).
+1. Run `IronSights.exe` (Windows) or `IronSights` (Linux).
+2. With no ROM yet, the game opens a window: drop your GE (USA) cart image on it or choose the file, and the game copies it into the `Data` folder next to the executable. You can also put it there yourself. See `Data/README.txt` for the accepted formats and other ways to point the game at it.
 
 Files next to the executable:
 
