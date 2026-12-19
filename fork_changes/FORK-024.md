@@ -592,3 +592,49 @@ controls to keep movement after a handled cancel and made the audit wait for
 each state. Remaining browser costs are the room audit's software
 rendering and the link; a faster room audit would need fewer room loads or a
 smaller viewport.
+
+**Headless core link repaired (2026-12-19).** `web_build.py core` had stopped
+linking: `wasm-ld` reported ten duplicate symbols (`portVideoKbdDigitalMove`,
+`portHudWideCfg`, `portHudWideAdopt`, `portInputLayoutInUse`,
+`portInputLayoutShown`, `portInputDeviceModeRaw`,
+`portVideoBindsResetDefaults`, `portInputPadResetDefaults`,
+`portPlayerCrosshairOwn` and `portPlayerCrosshairSet`). The core build
+compiles [the headless stubs](../port/src/headless_stubs.c), as every
+headless build does, and also compiled `port/web/headless.c`, a browser-only
+file from 2026-10-24 that gave the ROM smoke the same option and input
+adapters. Commit `9e5d38b4` (2026-10-30) added those ten to the shared stubs
+for the native headless build, and nothing built the core afterwards, so the
+link failed unseen from then on. Fix: `port/web/headless.c` is removed and
+[the Emscripten configuration](../cmake/emscripten.cmake) no longer adds it,
+so the core takes the adapters from the shared stubs as the native headless
+builds do. The eleventh function the file had, `portPlayerCrosshairColor`,
+comes from the weak default in `port/src/libultra_shim.c`, again as it does
+natively. The removed copies differed from the shared ones only in keeping
+the HUD width and each player's crosshair colour once set, in returning -1
+instead of 0 for a device's mode and in `"None"` without its line break; the
+smoke sets and shows none of these. The video build and the native builds
+never compiled the file. Validation (2026-12-19, local, on `0d22fee3` with
+this change): `web_build.py core` links, and its smoke with the private
+stock ROM reached Dam and the 360-frame limit (254 graphics tasks, exit 0);
+`web_build.py video` builds and passes its logo check; the 32-bit Windows
+build (`worktree_build.py`) builds; the 64-bit gate compiled 401 and 452
+files of `build/lp64/gate` and `gate-video` with none failing, its narrowing
+and unprototyped checks, `lp64_casts.py check`, `lp64_overlays.py check
+--no-defects` and `test_headless_configure.sh` pass. The two changed files
+are deferred-tier gallery inputs, so the review gallery was regenerated with
+the worktree's executable: zero changed image cells. Before the change the
+same core build failed with exactly those ten errors.
+
+No workflow builds `core`: the Pages workflow builds `video` and `files`,
+and the smoke needs a ROM, which CI never has. With the adapters in one file,
+CI's native headless links (the tests job's `build/lp64/diag` leg, the
+link-time trees and the macOS and tvOS headless builds) now catch a missing
+or doubled stub in shared code. What only a core build would catch is a
+fault in the headless configuration's browser-only parts: `port/web/state.c`,
+`runtime.c` and `logo.c` without video, a call from shared code under
+`GE_WEB` to a function only the video build's browser files define, and the
+core's link options. A clean local core build took 132 s at the default link
+optimization (eight jobs, Docker on Windows) and a relink at `--link-opt 0`
+24 s; for scale, the Pages workflow's video compile and link took 90 s on
+GitHub in November. A CI step for it was not added: that is the owner's
+choice.

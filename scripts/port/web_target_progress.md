@@ -95,6 +95,14 @@ resident-memory optimization require separate measured work.
   compiled all 259/259 selected units, with zero failures. Its current JSON
   records `root_cmake_build_returncode`; the old native-prefixed field belonged
   to the initial pre-platform survey and has been replaced.
+- 2026-12-19 core link repaired: `web_build.py core` had failed at link with
+  ten duplicate symbols since 2026-10-30, when `port/src/headless_stubs.c`
+  gained the option and input adapters that `port/web/headless.c` already
+  defined; no workflow builds `core`. The browser-only file is removed and
+  the core uses the shared stubs, as the native headless builds do. The core
+  links again and its private-ROM smoke reached Dam's 360-frame limit;
+  `web_build.py video`, the 32-bit Windows build and the 64-bit gate pass
+  (FORK-024 has the list and the CI finding).
 
 ## WEB-002 | 2026-10-24 | Playable prototype
 
