@@ -18,8 +18,9 @@ build got the same window that day ("macOS" below), on branch
 player. The owner then started it on the Mac with an empty folder, gave
 it the ROM through the window and reported "done looks good"; that run's
 log shows the ROM taken and copied and the game starting, and no open
-panel, so Choose File... is not known to have been tried by a person on a
-Mac either.
+panel. In a second run the same day, on the build `main` then had, the
+owner chose the ROM in the Mac's open panel, and the game started from it
+as well.
 
 **Inherited behaviour:** `romdataInit` (`port/src/romdata.c`) runs before
 the game has a window. With no usable ROM it shows SDL's message box, which
@@ -309,9 +310,17 @@ SDL 2.32.10), every run hidden:
   about 1,200 frames and closed, its render thread joined. That log has no
   `ge: mac panel:` line and no refusal, so the file was not chosen in the
   panel and no file was refused in that run.
-- Not checked on a Mac: the open panel from this window (Choose File...,
-  and that its Return does not open it again), a refused file on a
-  screen, a ROM in Desktop, Documents or Downloads (macOS may ask once
-  whether the game may read it), and the copy-failure box. Open Data
-  Folder logs nothing, so the log cannot say whether it was pressed. The
-  window itself is never fullscreen.
+- By the owner again, the same day, with the game built from `main` at
+  `bfb06edf` and a fresh empty root: the log has `ge: mac panel: rom panel
+  opening (pointer was shown)` and `rom panel closed: a file chosen`, once
+  each, then the ROM loaded as "(the ROM setup window)" and `kept as` its
+  copy. The panel opened once, so the key that chose the file did not
+  press Choose File... again. The game then made its fullscreen window at
+  the display's Retina pixels as before, played about 1,440 frames and
+  closed. The owner sent the log with no words of their own about this
+  run.
+- Not checked on a Mac: a refused file on a screen, Cancel in the open
+  panel, a ROM in Desktop, Documents or Downloads (macOS may ask once
+  whether the game may read it; the owner's ROM is in neither), and the
+  copy-failure box. Open Data Folder logs nothing, so the logs cannot say
+  whether it was pressed. The window itself is never fullscreen.
