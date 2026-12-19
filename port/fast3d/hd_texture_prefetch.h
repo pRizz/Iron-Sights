@@ -11,6 +11,7 @@
  * own background reads. */
 #include <cstdint>
 #include <map>
+#include <string>
 #include <vector>
 
 #include "hd_texture_pack.h"
@@ -34,6 +35,12 @@ bool own(int stage, const Entry &entry);
 enum class State { none, ready, pending };
 /* Render thread: the entry's image, moved into image when ready (once). */
 State find(const Entry &entry, Image &image);
+/* PERF(FORK-130), hd_texture_ahead.h: the name of an entry's image, one for
+ * each image file and cut of it, whichever native keys share it. */
+std::string name_of(const Entry &entry);
+/* Render thread, as a stage's load ends: one read image, handed over with
+ * its name; false when none is left. */
+bool take_ready(std::string &name, Image &image);
 }  // namespace prefetch
 }  // namespace hd_textures
 #endif

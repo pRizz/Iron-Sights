@@ -53,7 +53,7 @@ publication state.
 
 ## Inventory
 
-- [FORK-130](fork_changes/FORK-130.md) — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and the first experiments
+- [FORK-130](fork_changes/FORK-130.md) — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and two rounds of experiments
 - [FORK-129](fork_changes/FORK-129.md) — Rumble Lab
 - [FORK-128](fork_changes/FORK-128.md) — Reload Feel
 - [FORK-127](fork_changes/FORK-127.md) — DualSense adaptive triggers

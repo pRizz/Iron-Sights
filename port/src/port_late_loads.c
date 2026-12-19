@@ -34,6 +34,9 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "port_lp64.h" /* LP64-004: the pool reports' limit is a stage's */
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #define LATE_WARN_LINES 20
 #define LATE_HIDDEN_FRAMES 3
@@ -107,12 +110,56 @@ void portLateLoadStageReady(void)
 
 int portLoadAheadPart(int part);
 
+#ifdef _WIN32
+static DWORD WINAPI lateThreadProc(LPVOID unused)
+{
+    (void) unused;
+    return 0;
+}
+#endif
+
+/**
+ * PERF(FORK-130): a thread that does nothing, made in a stage's second
+ * hidden frame. On Windows with NVIDIA's driver the first thread a process
+ * makes once it is drawing stalls the next two presents for about 135 ms
+ * (100 and 35), whoever makes it and whatever it does: the HD pack's read
+ * workers at the first image read in play, the pack's folder listing, a
+ * weapon icon job. Measured on Dam with and without the pack, at frames 20,
+ * 150 and 300 of play. One made here costs nothing measurable, in the load
+ * or after, and no later thread stalls, in this stage or the next; one made
+ * before the stage's uploads (the first hidden frame) costs the 135 ms in
+ * the load, and one made at boot does not help. Why the driver does it is
+ * not known. GE_LOAD_THREAD=0 leaves the thread out, as does GE_LOAD_AHEAD
+ * without its warm-up frames.
+ */
+static void lateWarmThread(void)
+{
+#ifdef _WIN32
+    static int wanted = -1;
+    HANDLE thread;
+
+    if (wanted < 0)
+    {
+        const char *e = getenv("GE_LOAD_THREAD");
+        wanted = !(e != NULL && e[0] == '0');
+    }
+    if (wanted && (thread = CreateThread(NULL, 0, lateThreadProc, NULL, 0, NULL)) != NULL)
+    {
+        CloseHandle(thread);
+    }
+#endif
+}
+
 /** gfx_sdl2.cpp, render thread, before each swap: 1 to keep this frame
  * off the screen, one of the stage's first LATE_HIDDEN_FRAMES. */
 int portLateLoadHideFrame(void)
 {
     sLateThisHidden = sLateReady && !sLateActive && portLoadAheadPart(8) && sLateHidden < LATE_HIDDEN_FRAMES;
     sLateHidden += sLateThisHidden;
+    if (sLateThisHidden && sLateHidden == 2)
+    {
+        lateWarmThread(); /* PERF(FORK-130) */
+    }
     return sLateThisHidden;
 }
 
@@ -136,6 +183,13 @@ void portLateLoadFramePresented(void)
 int portLateLoadActive(void)
 {
     return sLateActive;
+}
+
+/** PERF(FORK-130), hd_texture_import.inl: the stage has loaded and its first
+ * frame has not been shown yet, so work done now is still the load. */
+int portLateLoadWarming(void)
+{
+    return sLateReady && !sLateActive;
 }
 
 /**
