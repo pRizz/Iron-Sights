@@ -611,7 +611,43 @@ static DWORD WINAPI portStallWatchdog(LPVOID param)
         crashPrintf("ge: STALL: frame counter frozen - exiting after dump\n");
         fflush(NULL);
         portCrashReportStall();
-        _exit(3);
+        /* FORK-132: not _exit(3). The Windows C runtime's _exit waits for the
+         * exit lock, which a main thread wedged inside exit() holds for good:
+         * the watchdog then printed the line above and the game stayed. */
+        TerminateProcess(GetCurrentProcess(), 3);
+        _exit(3); /* not reached unless the call above is refused */
+    }
+}
+
+/**
+ * FORK-132: every exit() in the game arrives here first (the link line's
+ * -Wl,--wrap=exit, CMakeLists.txt), so the render thread is joined before the
+ * C runtime starts its exit, never during it: video.c's
+ * portRenderThreadStopBeforeExit has the two faults of the later join.
+ * _exit, _Exit and a return from the unhandled-exception filter do not pass
+ * here, and need not: they run no exit handler and no destructor.
+ * PORT_WRAP_EXIT is set with the flag, so __real_exit always has its meaning.
+ */
+#ifdef PORT_WRAP_EXIT
+void __real_exit(int status) __attribute__((noreturn));
+void __wrap_exit(int status) __attribute__((noreturn));
+
+void __wrap_exit(int status)
+{
+#ifdef GE_VIDEO
+    extern void portRenderThreadStopBeforeExit(void);
+
+    portRenderThreadStopBeforeExit();
+#endif
+    __real_exit(status);
+}
+#endif
+
+/* GE_STALLTEST=exit: an exit handler that never returns (see main). */
+static void portStallTestExitHandler(void)
+{
+    for (;;) {
+        Sleep(1000);
     }
 }
 
@@ -1223,8 +1259,14 @@ int main(int argc, char **argv)
     /* GE_STALLTEST=1: park the main thread here forever so the stall
      * watchdog's boot-grace path + loader-lock-free module naming can be
      * exercised on demand (expect STALL samples naming ntdll/KERNELBASE
-     * and an exit 3 about 60 s in). Diagnostic only. */
-    if (getenv("GE_STALLTEST") != NULL) {
+     * and an exit 3 about 60 s in). Diagnostic only.
+     * GE_STALLTEST=exit (FORK-132) parks it inside exit() instead, in an exit
+     * handler, where it holds the C runtime's exit lock: expect the dump and
+     * an exit 3 a few seconds after the game is asked to leave (GE_FRAMES). */
+    if (getenv("GE_STALLTEST") != NULL && strcmp(getenv("GE_STALLTEST"), "exit") == 0) {
+        portConLogf("ge: GE_STALLTEST: exit() will park the main thread\n");
+        atexit(portStallTestExitHandler);
+    } else if (getenv("GE_STALLTEST") != NULL) {
         portConLogf("ge: GE_STALLTEST: parking the main thread\n");
         for (;;) {
             Sleep(1000);

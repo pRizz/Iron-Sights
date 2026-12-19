@@ -614,6 +614,26 @@ are not touched.
   that play covered is not recorded here. The page says which checks
   were run before the budget's drop was added and which after.
 
+- After `main` was merged in again (`841b013c`, which had added FORK-131
+  and FORK-132; 2026-12-18), on the merged tree's Windows build: Dam,
+  Streets and four-player Temple played once each with the old paths,
+  the new paths and every check mode. All 13 frames of each are
+  identical between the three; the check modes report no mismatch, no
+  adopted image different (50 and 75 read again) and no listing
+  different; no shader compiled in play. Six stages toured with the old
+  paths and the new (Dam, Bunker II, Archives, Control, Runway, Train):
+  the same late events, the worst frame of play 100.7 to 176.3 ms with
+  the old paths and 5.7 to 9.3 with the new, uploads in play 24.5 to
+  71.1 ms down to 5.1 to 10.1, loads 25 to 84 ms longer. The 64-bit gate
+  compiled all 401, 452 and 450 files of its three trees, with
+  `narrowing` (0), `unprototyped` (3, allowed) and the pointer types
+  (121, as pinned) passing; the gallery was regenerated with 0 changed
+  image cells; and the HD texture, wardrobe, ADS, ROM setup and
+  harness-width harnesses, the bench, marker, late-load and inventory
+  tests, `lp64_casts.py`, `lp64_overlays.py`, the settings checks and
+  the Bright Builds checks pass. The second round's full sets (54
+  benchmark runs, 26 stages) were not taken again on the merged tree.
+
 The run folders, the reference builds and the results files of every stage
 were deleted after the runs; these figures and the three pages are the
 record.

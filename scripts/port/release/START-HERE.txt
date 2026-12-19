@@ -2,10 +2,13 @@ IRON SIGHTS - WINDOWS
 
 1. Extract the entire ZIP into a folder you can write to, such as Documents.
    Do not run the executable from inside the ZIP. Keep SDL2.dll next to it.
-2. Put your own unmodified GoldenEye 007 USA cart image in the Data folder.
+2. Double-click IronSights.exe. With no ROM yet, it opens a window: drop
+   your own unmodified GoldenEye 007 USA cart image on it, or choose the
+   file there. The game copies it into its Data folder and starts. You can
+   also put the file in the Data folder yourself.
    Supported formats: .z64, .v64, .n64. Extract it first if it is zipped.
    No ROM is included or downloaded by this package.
-3. Double-click IronSights.exe. The first launch prepares weapon icons from
+3. The first launch prepares weapon icons from
    your ROM in the background (a few seconds); a mission started before they
    are ready shows weapon names.
    No Python, compiler, administrator access or internet connection is needed
