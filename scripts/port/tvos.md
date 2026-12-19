@@ -1,5 +1,22 @@
 # Iron Sights on your Apple TV
 
+> [!TIP]
+> **Build it with an AI agent.** This guide is a run of Terminal commands
+> and a few settings on your Mac and Apple TV. An AI coding agent (Claude
+> Code, Codex or one like them) can run the commands for you, check each
+> result, and tell you in plain words, one step at a time, the few things
+> only you can do: sign in to Xcode, pair your Apple TV, choose your ROM.
+> If you have never built software, do it this way. Open the agent on
+> your Mac and give it this:
+>
+> ```text
+> Help me build Iron Sights for my Apple TV and install it. If this
+> folder is not a copy of https://github.com/pRizz/Iron-Sights, clone it
+> first. Then read scripts/port/tvos.md and follow its section "With an
+> AI agent": do every step you can yourself, and walk me through the
+> steps that need me, one at a time.
+> ```
+
 Iron Sights builds as an Apple TV app on your own Mac, and you install it
 on your own Apple TV with your own ROM. There is no download and no App
 Store version: the app you build carries your ROM, so it is yours alone
@@ -10,6 +27,80 @@ decisions are in the Apple TV plan, its milestones'
 plans ([TV-001](apple_tv_tv_001.md), [TV-002](apple_tv_tv_002.md),
 [TV-003](apple_tv_tv_003.md), [TV-004](apple_tv_tv_004.md),
 [TV-005](apple_tv_tv_005.md)) and the inventory's FORK-123.
+
+## With an AI agent
+
+This section is for the agent. A builder working by hand goes straight to
+[What you need](#what-you-need).
+
+**The job** is three sections in order: [What you need](#what-you-need),
+[Build](#build), [Install and update](#install-and-update). It is done
+when the check under `install` lists `io.github.prizz.iron-sights` on
+the builder's Apple TV and the builder tells you the game has started
+there: a progress screen on its first start, then the game's title
+screens. The other sections are reference: read one when its subject
+comes up, and [When a command fails](#when-a-command-fails) whenever one
+does. The simulator and the device checks are development work that
+takes up to 40 minutes; run them only when the builder asks.
+
+In this guide "you" and "the builder" are the person you are helping.
+"The owner" is the project's owner, whose Mac and Apple TV its times and
+figures come from.
+
+**How to work:**
+
+- **Check before you ask.** "What you need" gives a command for each
+  requirement the Mac can answer for. Run them all first, then ask the
+  builder only for what is missing and for what has no command:
+  Developer Mode on the Apple TV, and the ROM's path.
+- **Run the commands yourself,** from the repository's root, one at a
+  time. Each section says what a command prints when it has worked: see
+  that before you run the next one.
+- **Build while the builder works.** The first three Build commands
+  (`sdl`, `cmake -S`, `cmake --build`) need only the Mac's tools, so run
+  them as soon as those are there, whatever the builder is still doing.
+- **Say what you are about to change, and go on when the builder
+  agrees.** `brew install` puts software on their Mac. `profile`
+  registers their Apple TV with their Apple developer team and makes a
+  profile there.
+- **Hand the builder one step at a time,** in plain words, with the exact
+  menu path, as if they had never opened Terminal. Wait until they say it
+  is done, then run that requirement's check again.
+- **Say how long a wait will be** before you start it: the Build section
+  gives each command's time, and Xcode itself is a large download.
+- **Keep the builder's answers for the whole job:** the ROM's path and
+  the Apple TV's UDID go into the commands wherever they say `ROM` and
+  `UDID`.
+
+**Whose step it is:**
+
+| Step | You, the agent | The builder |
+|---|---|---|
+| Xcode | check it; if it is missing, say so | install it from the App Store and open it once |
+| CMake and Ninja | check them; `brew install cmake ninja` | install Homebrew first if `brew` is missing (its installer asks for the Mac's password) |
+| Apple account | check for the signing identity | sign in to Xcode; make the identity there if there is none |
+| Apple TV | find its UDID in `devicectl list devices` | pair it with the Mac and turn on Developer Mode |
+| ROM | ask for its path and check its SHA-1 | supply their own ROM file |
+| Build | every command | answer macOS's keychain prompt if one appears |
+| Install | `install`, then the check that it is there | open Iron Sights on the Apple TV and say what they see |
+
+**The builder's alone:**
+
+- **The ROM.** Ask the builder where their ROM file is (dragging the
+  file onto a Terminal window types its path) and use it where it lies:
+  `install` is the one command that copies it, into the app it puts on
+  their Apple TV, so it is never copied or moved by hand. A builder
+  without a ROM has to supply their own before the job can go on; never
+  download one or look for one online.
+- **Passwords and codes.** The Apple account's sign-in, the Mac's
+  password, the pairing code the television shows and the keychain
+  prompt are typed by the builder into Apple's own windows. Tell them the
+  window is coming and wait. A command that starts with `sudo` asks for
+  the Mac's password in Terminal: give it to the builder to run in a
+  Terminal window of their own.
+- **The installed game.** Update it by running `install` over it, which
+  keeps the saves. Removing the app from the Apple TV deletes them, so
+  leave that to the builder.
 
 ## Where it has run
 
@@ -29,38 +120,94 @@ has run it.
 
 ## What you need
 
+Each requirement has a check: a command, and what it prints when the
+requirement is met.
+
+- **The source,** a copy of this repository on the Mac. In a copy,
+  `git remote -v` names `pRizz/Iron-Sights`; bring an older one up to
+  date with `git pull`. Without one, make it:
+
+  ```bash
+  git clone https://github.com/pRizz/Iron-Sights.git
+  ```
+
+  Every command in this guide runs from the folder the clone makes,
+  `Iron-Sights`: the repository's root. Git comes with Xcode; on a Mac
+  without it, `git` offers Apple's command line tools, which the builder
+  accepts.
 - **A Mac on Apple silicon with Xcode** (from the App Store; open it once
   so it installs its components), CMake 3.16 or later, Ninja and Python 3
-  (`brew install cmake ninja`). The tvOS SDK comes with Xcode; the
+  (`brew install cmake ninja`; Homebrew itself is from
+  [brew.sh](https://brew.sh)). The tvOS SDK comes with Xcode; the
   simulator's runtime is a separate download in Xcode's Settings >
   Components, needed only for the simulator.
+
+  ```bash
+  uname -m                                    # arm64
+  xcodebuild -version                         # 26.6, 27.2 and 27.3 have built it
+  xcrun --sdk appletvos --show-sdk-version    # the tvOS SDK's version
+  cmake --version                             # 3.16 or later
+  ninja --version
+  python3 --version
+  ```
+
+  If `xcodebuild` answers with an error about the command line tools,
+  Xcode is not installed, or is not the selected developer folder: after
+  installing it, `sudo xcode-select -s /Applications/Xcode.app` selects
+  it and asks for the Mac's password.
 - **An Apple account signed in to Xcode** (Xcode > Settings > Accounts)
   with a developer team. `profile` below has Xcode make a development
   profile with it: the owner's account is in the paid Apple Developer
   Program, whose profiles last a year. A free account's profiles last
-  seven days and have not been tried.
+  seven days and have not been tried. The tools sign with the account's
+  Apple Development identity, which must be in the login keychain before
+  `profile` runs:
+
+  ```bash
+  security find-identity -v -p codesigning | grep -c "Apple Development"    # 1
+  ```
+
+  With `0` there is no identity yet: in Xcode > Settings > Accounts,
+  choose the team, then Manage Certificates, and add an Apple Development
+  certificate. That path has not been walked for this guide, since the
+  owner's Mac already had its identity. More than one is not yet
+  supported ([What it lacks so far](#what-it-lacks-so-far)).
 - **Your Apple TV, paired with the Mac** and on the same network: on the
   Apple TV, Settings > Remotes and Devices > Remote App and Devices; on
-  the Mac, Xcode > Window > Devices and Simulators, where it appears to be
-  paired with the code the television shows. Developer Mode must be on
-  (tvOS asks once the Mac has paired; Settings > Privacy & Security >
-  Developer Mode). Find its identifier, the UDID, with:
+  the Mac, Xcode > Window > Devices and Simulators, where it appears,
+  to be paired by typing in the code the television shows. Developer
+  Mode must be on (tvOS asks once the Mac has paired; Settings > Privacy
+  & Security > Developer Mode); no command on the Mac shows it. Find its
+  identifier, the UDID, with:
 
   ```bash
   xcrun devicectl list devices
   ```
 
   The UDID is the Identifier column (without "(UDID)") of the row whose
-  Reality is `physical` and whose model is an Apple TV; a ready Apple TV
-  shows `connected`. The same list holds simulators and other devices.
+  last column (Fidelity; Reality in Xcode 27.2) is `physical` and whose
+  model is an Apple TV; a ready Apple TV's State is `connected`. A State
+  of `available (paired)` is an Apple TV the Mac knows but is not
+  connected to at that moment; the commands below have not been tried
+  from it, so if one gets no answer, wake the Apple TV with its remote
+  and list again. The same list holds simulators and other devices.
 
 - **Your own ROM** of GoldenEye 007: the US, European or Japanese release,
   as `.z64`, `.v64` or `.n64`. It stays on your Mac and goes only into
   the copy installed on your Apple TV. To check a `.z64` dump, compare
-  `shasum -a 1 "ROM"` with the first word of `ge007.u.sha1`,
-  `ge007.e.sha1` or `ge007.j.sha1` at the repository's root. A `.v64`
-  or `.n64` dump is the same game in another byte order, which the game
-  reads as it is, but its SHA-1 differs and cannot be checked this way.
+  its SHA-1 with the first word of `ge007.u.sha1`, `ge007.e.sha1` or
+  `ge007.j.sha1` at the repository's root:
+
+  ```bash
+  shasum -a 1 "ROM"
+  cut -d' ' -f1 ge007.u.sha1 ge007.e.sha1 ge007.j.sha1
+  ```
+
+  The first line's first word is the same as one of the three under it.
+  A `.z64` that matches none is not one of the three releases: say so
+  and ask for another dump. A `.v64` or `.n64` dump is the same game in
+  another byte order, which the game reads as it is, but its SHA-1
+  differs and cannot be checked this way: go on without the check.
 - **A controller or the Siri Remote.** A PS5 DualSense or another
   controller tvOS supports, paired in Settings > Remotes and Devices >
   Bluetooth, plays best; the remote plays every screen.
@@ -92,14 +239,25 @@ python3 scripts/port/tvos_build.py profile --device UDID
 python3 scripts/port/tvos_build.py app --sdk appletvos --device UDID
 ```
 
-The link ends with `OK: N weak references, 0 strong` (702 at the time of
-writing): the link check fails on any symbol tvOS 17 would lack. Three
+Run them one at a time. A command has worked when it exits with status 0
+and its output ends as this says:
+
+| Command | Its output ends with |
+|---|---|
+| `sdl` | the SDL2 folder's path, `.../build/tvos/deps/appletvos` |
+| `cmake -S` | `Build files have been written to: .../build/tvos/video-device` |
+| `cmake --build` | `OK: N weak references, 0 strong` |
+| `profile` | the profile's name, `tvOS` and `expires` with its date |
+| `app` | the app's path, `.../build/tvos/app-device/IronSights.app` |
+
+The link's `OK` line counted 702 weak references at the time of
+writing: the link check fails on any symbol tvOS 17 would lack. Three
 warnings before it are expected: a null character in a character literal
-in `port_mission_record_card.c`, and the linker's notes that
+in `port_mission_record_card.c`, far above the log's end, and the
+linker's notes that
 `-undefined dynamic_lookup` is deprecated on tvOS and that it reduced a
 section's alignment. Every check so far has used the
-`Debug` build type, and the frame times TV-004 measured are its. `app` writes
-`build/tvos/app-device/IronSights.app` and prints its path last. It
+`Debug` build type, and the frame times TV-004 measured are its. `app`
 refuses, with an error and no app, a bundle that holds a ROM-sized file or
 a ROM's SHA-1, and a profile that is expired, for another app or team, or
 (with `--device`) does not list your Apple TV; it prints nothing for
@@ -128,7 +286,9 @@ app is there:
 xcrun devicectl device info apps --device UDID | grep -i iron
 ```
 
-No output means the app is not installed.
+No output means the app is not installed. Then open Iron Sights from the
+Apple TV's Home screen: its first start makes the weapon icons behind a
+progress screen ([Playing](#playing)).
 
 `install` copies the app to `build/tvos/stage/`, puts your ROM in the
 copy at `Data/rom.z64`, signs the copy again, installs it on your Apple
@@ -139,16 +299,34 @@ Iron Sights.
 **To update,** pull, run the Build section's `sdl`, `cmake` and `app`
 lines again (`sdl` reuses what is current, and the configure line is
 quick), and run `install` again; `profile` is needed only when `app`
-says the profile has expired (below): installing over the app keeps your saves and
-settings. Every build reports version 1.0 (1), so the list above cannot
-tell one build from another; the game's About / Build Info shows the
-commit it was built from. **Do not delete the app from the Home screen** unless you mean
-to lose them: deleting an app on tvOS deletes its data.
+says the profile has expired
+([When a command fails](#when-a-command-fails)). Installing over the app
+keeps your saves and settings. Every build reports version 1.0 (1), so
+the list above cannot tell one build from another; the game's About /
+Build Info shows the commit it was built from. **Do not delete the app
+from the Home screen** unless you mean to lose them: deleting an app on
+tvOS deletes its data.
 
-**When the profile expires,** `app` says so, naming the profile; run
-`profile` again, then `app` and `install`. Each command that talks to the
-Apple TV gives up after a deadline, naming the call: if one does, wake
-the Apple TV with its remote and run it again.
+## When a command fails
+
+A `tvos_build.py` command that fails ends with a Python traceback whose
+last line is the message. Find it here, do what the row says, and run
+the same command again, once: a second failure of the same kind goes to
+the builder as it is.
+
+| The message has | What it means | What to do |
+|---|---|---|
+| `0 Apple Development identities in the keychain` | Xcode has made no signing identity | the builder makes one in Xcode ([What you need](#what-you-need)) |
+| `N Apple Development identities in the keychain`, N above 1 | the tools cannot choose among several | not yet supported ([What it lacks so far](#what-it-lacks-so-far)) |
+| `no tvOS profile signs io.github.prizz.iron-sights`, with each profile's reason | no profile yet, or it has expired, is for another app or team, or does not list this Apple TV | run `profile`, then `app` and `install` |
+| `devicectl ... no answer in N s` | the Apple TV is asleep or off the network | the builder wakes it with its remote and sees its Home screen |
+| `devicectl ... failed (N):` and devicectl's own last line | the call reached devicectl and was refused | see that `xcrun devicectl list devices` shows the Apple TV `connected`; its pairing is in [What you need](#what-you-need) |
+| `the staged copy ... could not be removed` | `install` could not delete its copy, which holds the ROM | delete the folder the message names, under `build/tvos/stage` |
+
+When `profile` fails inside `xcodebuild`, Xcode's own message is above
+the traceback; the account, the team and the Apple TV's registration it
+may name are the builder's to settle in Xcode. Give the builder any
+failure without a row here as it is, with its last lines.
 
 ## Where your data is
 
