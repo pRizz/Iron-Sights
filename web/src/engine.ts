@@ -6,6 +6,7 @@ import type { CreateGame, GameModule } from './runtime-types';
 import type { SaveStatus } from './sync-queue';
 import { acquireUserFilesLock, UserFilesInUse } from './user-lock';
 import { workProgress, type StartupProgress } from './startup-progress';
+import { advanceStartWait, START_WAIT } from './startup-wait';
 import { ensureBrowserSettings } from './browser-settings';
 import { OFFERED_LINK_MS, showLink } from './open-link';
 export { ensureBrowserSettings } from './browser-settings';
@@ -111,15 +112,19 @@ export function createEngine(pointerless: () => boolean = () => false) {
         await new Promise(requestAnimationFrame);
         await new Promise(requestAnimationFrame);
         game.callMain(['--rom-file', '/rom.z64']);
-        while (game._portWebGetGfxTasks() < 3) {
-            if (status().kind === 'error') throw new Error('Game initialization failed');
-            await new Promise(requestAnimationFrame);
-        }
+        // The startup screen stays until the game has drawn its first frames.
         // Without an icon cache the game first renders the weapon strip icons
-        // in a short hidden stage (it reports 'Preparing weapon icons'). It
-        // ends that stage itself within a minute; never wait much longer.
-        const iconsDeadline = performance.now() + 90_000;
-        while (game._portWebIconStageBusy() && performance.now() < iconsDeadline) {
+        // in a short hidden stage (it reports 'Preparing weapon icons', then
+        // 'Starting GoldenEye'); the screen then stays until the title has
+        // drawn its first frames instead (startup-wait.ts).
+        let wait = START_WAIT;
+        while (true) {
+            wait = advanceStartWait(wait, {
+                gfxTasks: game._portWebGetGfxTasks(),
+                iconStageBusy: game._portWebIconStageBusy() !== 0,
+                now: performance.now(),
+            });
+            if (wait.step === 'done') break;
             if (status().kind === 'error') throw new Error('Game initialization failed');
             await new Promise(requestAnimationFrame);
         }

@@ -43,9 +43,10 @@ function(midas_web_sources source_variable)
     list(APPEND sources ${CMAKE_SOURCE_DIR}/port/web/state.c)
     list(APPEND sources ${CMAKE_SOURCE_DIR}/port/web/runtime.c)
     list(APPEND sources ${CMAKE_SOURCE_DIR}/port/web/logo.c)
-    if(GE_HEADLESS)
-        list(APPEND sources ${CMAKE_SOURCE_DIR}/port/web/headless.c)
-    else()
+    # The headless core takes its option and input adapters from
+    # port/src/headless_stubs.c, as the native headless builds do; a second
+    # copy here once broke its link with duplicate symbols (FORK-024).
+    if(NOT GE_HEADLESS)
         list(REMOVE_ITEM sources ${CMAKE_SOURCE_DIR}/port/src/raphnet.c)
         list(APPEND sources ${CMAKE_SOURCE_DIR}/port/web/devices.c)
         list(APPEND sources ${CMAKE_SOURCE_DIR}/port/web/sampler.cpp)

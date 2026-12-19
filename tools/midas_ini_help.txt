@@ -61,11 +61,14 @@ Data/Devices/kbm.gedevice (see the last section).
   stick_scale_ads     | 0.6     | Look stick again while aiming, in ADS or
                       |         | the aim crosshair (ADS Sensitivity), on
                       |         | top of the zoom's own slowing
-  adaptive_triggers   | 2       | DualSense fire trigger: 0 off, 1 light,
+  adaptive_triggers   | 0       | DualSense fire trigger: 0 off, 1 light,
                       |         | 2 standard, 3 heavy. Each gun's trigger
                       |         | resists, then breaks as the shot fires
-                      |         | (Adaptive Triggers). Needs SDL to reach
-                      |         | the pad: not with Steam Input or hidapi=0
+                      |         | (Adaptive Triggers). May add input lag
+                      |         | and slow rapid fire: the shot waits for
+                      |         | the break, far down the pull. Needs SDL
+                      |         | to reach the pad: not with Steam Input
+                      |         | or hidapi=0
   trigger_break       | 0       | Where the break sits: -1 early, 0 middle,
                       |         | 1 late (Trigger Break Point)
   trigger_rattle      | 1       | Automatic fire rattles the trigger
@@ -544,11 +547,13 @@ padN_stickmode.
   tone_adapt_speed    | 100        | [display] 25-400 (%): how fast it
                       |            | adapts (100: ~0.4 s to brighter
                       |            | scenes, ~1.7 s to darker)
-  hdr_output          | 0          | [display] HDR Output (Windows). 1 = a
-                      |            | DXGI scRGB swap chain presents the
-                      |            | frame, with graded highlights above
-                      |            | paper white, while Windows has HDR on
-                      |            | for the monitor; toggle F2
+  hdr_output          | 1          | [display] HDR Output (Windows; the
+                      |            | other builds have none and start at
+                      |            | 0). 1 = a DXGI scRGB swap chain
+                      |            | presents the frame, with graded
+                      |            | highlights above paper white, while
+                      |            | Windows has HDR on for the monitor;
+                      |            | otherwise nothing changes. Toggle F2
   hdr_peak            | 1000       | [display] 400-2000 nits: the display's
                       |            | peak brightness for HDR Output
   hdr_paper_white     | 200        | [display] 80-480 nits: the brightness

@@ -919,6 +919,25 @@ browser's frame, or calls the swap from a second place, meets the check.
   the Linux, macOS and 64-bit Windows games, and the Windows benchmark
   (no code of the Windows game changed).
 
+  On the tree merged with `main` (five commits, among them the headless
+  core's link fix and the icon stage's start step; only the gallery
+  conflicted) before the push: the Windows game builds and the gallery
+  was regenerated with 0 changed image cells; `web_build.py video`
+  passed its check on the same 163 and 23 functions; a first start, Dam,
+  four-player Temple and Cradle played on the assembled site under the
+  recorder with 25,828 pauses on the same six stacks, each a run of
+  direct calls, Render ms 0.94, 1.49 and 1.43 and no model read over
+  3 ms; `launcher-game-audit`, `room-exit-audit`,
+  `control-transition-audit`, `touch-game-audit` and, with `main`'s fix,
+  `icon-stage-audit` (twice) pass; the 64-bit gate compiled 401, 452 and
+  450 files with 0 failed (`narrowing` 0, `unprototyped` 3 allowed, 121
+  pointer types as pinned); `lp64_casts.py`, `lp64_overlays.py`, the web
+  app's type check and 312 unit tests, `verify:site`, the marker,
+  inventory, What's New and Bright Builds checks pass. The timing and
+  picture sets were not taken again on the merged tree. Four-player
+  Temple drew 164 batches a frame in that one recorded run where the
+  sets before the merge read 165; that was not traced.
+
 The run folders, the reference builds and the results files of every stage
 were deleted after the runs; these figures and the five pages are the
 record.

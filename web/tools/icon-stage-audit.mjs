@@ -37,37 +37,64 @@ await page.addInitScript(() => {
 });
 const log = () => page.evaluate(() => globalThis.midasLines.join('\n'));
 
-// Starts the game and records every startup label shown until the startup ends.
+const STARTUP_LABELS = ['Preparing graphics', 'Preparing weapon icons', 'Starting GoldenEye'];
+
+// Starts the game and records every startup label shown until the startup ends,
+// each with the game's frame count as it appeared. Every change of the page's
+// status line is read: the start step lasts only until the game has drawn three
+// frames, which a timer that samples the page can miss.
 async function play(name) {
     await page.evaluate(() => {
-        globalThis.midasLabels = [];
+        globalThis.midasShown = [];
         const seen = () => {
-            const text = document.body.innerText.toUpperCase();  /* labels may be styled upper case */
-            for (const label of ['Preparing graphics', 'Preparing weapon icons', 'Starting GoldenEye'])
-                if (text.includes(label.toUpperCase()) && globalThis.midasLabels.at(-1) !== label)
-                    globalThis.midasLabels.push(label);
+            const line = document.querySelector('.startup-screen h1, .launch-bar strong');
+            const label = line?.textContent ?? '';
+            if (label === globalThis.midasShown.at(-1)?.label) return;
+            const frames = globalThis.midasAuditGame?._portWebGetGfxTasks() ?? 0;
+            globalThis.midasShown.push({ label, frames });
         };
-        globalThis.midasLabelTimer = setInterval(seen, 50);
+        seen();
+        globalThis.midasLabelWatch = new MutationObserver(seen);
+        globalThis.midasLabelWatch.observe(document.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+        });
     });
     const started = Date.now();
     await page.getByRole('button', { name: 'Play', exact: true }).click();
-    // Started: the boot decided about icons, no stage is running and the title is drawing.
+    // Started: the boot decided about icons, no stage is running, the title is
+    // drawing and the page has taken its startup label down.
     await page.waitForFunction(
-        () => {
+        (labels) => {
             const game = globalThis.midasAuditGame;
             const text = globalThis.midasLines.join('\n');
-            return game && game._portWebGetGfxTasks() > 60 && !game._portWebIconStageBusy()
-                && /in-process preparation (ready|failed)|reusing validated cache/.test(text);
+            return (
+                game &&
+                game._portWebGetGfxTasks() > 60 &&
+                !game._portWebIconStageBusy() &&
+                /in-process preparation (ready|failed)|reusing validated cache/.test(text) &&
+                !labels.includes(globalThis.midasShown.at(-1).label)
+            );
         },
-        undefined,
+        STARTUP_LABELS,
         { timeout: 180_000, polling: 100 },
     );
-    const labels = await page.evaluate(() => {
-        clearInterval(globalThis.midasLabelTimer);
-        return globalThis.midasLabels;
+    const shown = await page.evaluate(() => {
+        globalThis.midasLabelWatch.disconnect();
+        return globalThis.midasShown;
     });
     await page.screenshot({ path: resolve(output, name + '-started.png') });
-    return { labels, seconds: (Date.now() - started) / 1000 };
+    const labels = [];
+    for (const { label } of shown)
+        if (STARTUP_LABELS.includes(label) && labels.at(-1) !== label) labels.push(label);
+    // Game frames drawn while the last label shown was the start step.
+    const last = shown.findLastIndex(({ label }) => STARTUP_LABELS.includes(label));
+    const startFrames =
+        shown[last]?.label === 'Starting GoldenEye'
+            ? shown[last + 1].frames - shown[last].frames
+            : 0;
+    return { labels, startFrames, seconds: (Date.now() - started) / 1000 };
 }
 
 try {
@@ -80,22 +107,39 @@ try {
     const first = await play('first');
     const firstLog = await log();
     await writeFile(resolve(output, 'first-log.txt'), firstLog);
-    console.log(`First launch: ${first.seconds.toFixed(1)} s to frame 240; labels ${first.labels.join(' > ')}`);
-    assert.ok(firstLog.includes('ge: icons: preparing in process before the title'), 'The stage was not armed');
+    console.log(
+        `First launch: ${first.seconds.toFixed(1)} s to frame 240; labels ${first.labels.join(' > ')}`,
+    );
+    assert.ok(
+        firstLog.includes('ge: icons: preparing in process before the title'),
+        'The stage was not armed',
+    );
     const ready = firstLog.match(/in-process preparation ready after (\d+) ms/);
     assert.ok(ready, 'The in-process stage did not finish');
     console.log(`Icon stage: ${ready[1]} ms`);
     assert.deepEqual(
         first.labels.slice(-2),
         ['Preparing weapon icons', 'Starting GoldenEye'],
-        'The startup screen did not move from the icon step to the start: ' + first.labels.join(' > '),
+        'The startup screen did not move from the icon step to the start: ' +
+            first.labels.join(' > '),
     );
-    assert.ok(!first.labels.slice(0, -2).includes('Starting GoldenEye'), 'The startup track stepped back');
+    assert.ok(
+        !first.labels.slice(0, -2).includes('Starting GoldenEye'),
+        'The startup track stepped back',
+    );
+    console.log(`Start step after the icons: ${first.startFrames} game frames`);
+    assert.ok(
+        first.startFrames >= 3,
+        `The start step came down before the title had drawn three frames (${first.startFrames})`,
+    );
     const cache = await page.evaluate(() => {
         const fs = globalThis.midasAuditGame.FS;
         const folder = '/user/Data/Cache';
         return fs.analyzePath(folder).exists
-            ? fs.readdir(folder).filter((name) => name.endsWith('.cache')).map((name) => [name, fs.stat(folder + '/' + name).size])
+            ? fs
+                  .readdir(folder)
+                  .filter((name) => name.endsWith('.cache'))
+                  .map((name) => [name, fs.stat(folder + '/' + name).size])
             : [];
     });
     console.log('Cache files: ' + JSON.stringify(cache));
@@ -110,9 +154,17 @@ try {
     const second = await play('second');
     const secondLog = await log();
     await writeFile(resolve(output, 'second-log.txt'), secondLog);
-    console.log(`Reload: ${second.seconds.toFixed(1)} s to frame 240; labels ${second.labels.join(' > ')}`);
-    assert.ok(secondLog.includes('ge: icons: reusing validated cache'), 'The reload did not reuse the cache');
-    assert.ok(!second.labels.includes('Preparing weapon icons'), 'The reload prepared the icons again');
+    console.log(
+        `Reload: ${second.seconds.toFixed(1)} s to frame 240; labels ${second.labels.join(' > ')}`,
+    );
+    assert.ok(
+        secondLog.includes('ge: icons: reusing validated cache'),
+        'The reload did not reuse the cache',
+    );
+    assert.ok(
+        !second.labels.includes('Preparing weapon icons'),
+        'The reload prepared the icons again',
+    );
 
     await navigateToDam(page);
     await captureGameplay(page);
@@ -122,7 +174,10 @@ try {
     await page.screenshot({ path: resolve(output, 'dam-strip.png') });
     const damLog = await log();
     await writeFile(resolve(output, 'dam-log.txt'), damLog);
-    assert.ok(damLog.includes('ge: icons: the weapon strip uses icons from here on'), 'The mission did not take the icons');
+    assert.ok(
+        damLog.includes('ge: icons: the weapon strip uses icons from here on'),
+        'The mission did not take the icons',
+    );
     assert.deepEqual(errors, [], 'Page errors: ' + errors.join('; '));
     console.log('Icon stage audit passed');
 } finally {

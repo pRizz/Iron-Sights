@@ -95,6 +95,14 @@ resident-memory optimization require separate measured work.
   compiled all 259/259 selected units, with zero failures. Its current JSON
   records `root_cmake_build_returncode`; the old native-prefixed field belonged
   to the initial pre-platform survey and has been replaced.
+- 2026-12-19 core link repaired: `web_build.py core` had failed at link with
+  ten duplicate symbols since 2026-10-30, when `port/src/headless_stubs.c`
+  gained the option and input adapters that `port/web/headless.c` already
+  defined; no workflow builds `core`. The browser-only file is removed and
+  the core uses the shared stubs, as the native headless builds do. The core
+  links again and its private-ROM smoke reached Dam's 360-frame limit;
+  `web_build.py video`, the 32-bit Windows build and the 64-bit gate pass
+  (FORK-024 has the list and the CI finding).
 
 ## WEB-002 | 2026-10-24 | Playable prototype
 
@@ -774,6 +782,17 @@ TypeScript, site verification and the startup, launcher, room, storage,
 filesystem, touch and sampler audits. Next action: measure the step in Safari
 and Firefox and on a phone; if it is too slow there, consider spreading alpha
 recovery across frames.
+
+**Start step after the icons, 2026-12-19:** After the icon stage the page
+took its startup screen down in the frame the game reported Starting
+GoldenEye, so the step was never painted and the icon stage audit, which
+sampled the page every 50 ms, failed about half its runs. `engine.start()`
+now keeps that step up until the title has drawn three frames
+(`web/src/startup-wait.ts`), and the audit reads every change of the status
+line with the game's frame count. Evidence: the audit failed on the old page
+with 0 game frames under the step and passed ten runs in a row on the new
+one; 312 web tests, TypeScript, the startup UI audit and the actual-ROM
+startup audit pass (FORK-019).
 
 **First weapon strip hitch, 2026-11-07:** On mobile web, the first mission
 after the icons were prepared paused for a few hundred ms just as the strip
