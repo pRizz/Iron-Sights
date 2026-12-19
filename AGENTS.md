@@ -369,6 +369,20 @@ from there. A worktree's gallery run passes its own executable.
   [milestone progress](scripts/port/web_target_progress.md). Read both before
   resuming; update only the relevant stable milestone block with changes,
   verification evidence, blockers and the next action before handing off.
+- The browser build reaches every pause of the game by direct calls
+  (FORK-130): its link instruments for a pause only the functions that get
+  to one without a call through a pointer, which keeps the renderer's inner
+  loops uninstrumented. A new wait in code the browser build compiles
+  (`emscripten_sleep`, an `EM_ASYNC_JS` function, anything that pumps
+  events) must not sit under a callback, a function table or a `gfx_wapi`
+  or `gfx_rapi` entry; make the call direct, as `gfx_run`'s call of the swap
+  is. `scripts/port/web_asyncify.py`, run by every `web_build.py video`,
+  fails on a function that is called through a pointer and can reach a
+  pause until `scripts/port/web_asyncify_reviewed.txt` says where it can
+  wait and why none of those pauses. Never review a real pause away.
+  The shipped runtime is linked without Emscripten's assertions (owner
+  decision, 2026-12-19), so an abort in it says little:
+  `web_build.py video --assertions` is the build to reproduce one with.
 - The native 64-bit port (and the macOS and Apple TV builds that depend on it)
   follows the accepted [64-bit plan](scripts/port/native_64bit_plan.md). Read it
   before resuming, keep the 32-bit and web builds working, do not reopen its

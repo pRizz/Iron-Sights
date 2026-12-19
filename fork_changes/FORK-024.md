@@ -180,6 +180,17 @@ base as the initial correctness layout, and excludes native suspend snapshots
 from browser builds. Wasm section syntax, explicit C declarations and local
 alias spellings address the first survey failures. Browser arena allocation
 uses linear-memory allocation and scheduler waits yield through Asyncify.
+Since FORK-130's fourth round (2026-12-19) the link instruments for a
+pause only the functions that reach one by direct calls
+(`-sASYNCIFY_IGNORE_INDIRECT=1`; `-DGE_WEB_ASYNCIFY_INDIRECT=ON` or
+`web_build.py --asyncify-indirect` for the instrumentation before), and
+`scripts/port/web_asyncify.py` fails a build in which a function called
+through a pointer can reach a pause without a reviewed reason. The same
+round turned Emscripten's assertions off in the shipped runtime (owner
+decision, 2026-12-19; `-sASSERTIONS=0` with the `asyncify-asserts` check
+kept): `-DGE_WEB_ASSERTIONS=ON` or `web_build.py --assertions` links with
+them, to reproduce an abort that the shipped runtime reports only as a
+trap.
 The optimized core reaches Dam and its explicit frame limit. A temporary local
 browser harness renders Dam, measures keyboard/mouse control and sound, and
 recovers focus without stuck movement. It is not the persistent launcher.

@@ -657,6 +657,32 @@ WEB-006 compatibility and mission/effect coverage.
 
 ## WEB-006 | 2026-10-24 | Browser compatibility and polish
 
+**Pauses by direct calls (FORK-130), 2026-12-19:** the link instrumented
+1,842 of the runtime's 3,727 functions for Asyncify's pauses, the
+display-list interpreter among them, because it must assume a pause under
+any call through a pointer. The game pauses in six kinds of place, all
+reached from `main` by direct calls once the swap is called by name, so the
+link now says pointer calls never pause (`-sASYNCIFY_IGNORE_INDIRECT=1`; 167
+functions instrumented; `web_build.py video --asyncify-indirect` for the
+old link). Headless Chrome on ANGLE's Direct3D 11, four scenarios, 12
+sessions: Render ms -29 to -35% (Dam 1.39 to 0.99, four-player Temple 2.34
+to 1.53), Game ms -7 to -9%, loads 3 to 10% shorter, draws and pictures the
+same, the runtime 0.86 MB smaller. `scripts/port/web_asyncify.py` runs in
+every `web_build.py video` and fails when a function called through a
+pointer can reach a pause without a line in
+`scripts/port/web_asyncify_reviewed.txt`; 17,941 recorded pauses are on
+stacks of direct calls, and the launcher, room-exit, control and touch
+audits (with frame pacing) pass. Emscripten's assertions are off in the
+shipped runtime at the owner's word (2026-12-19), with the check that
+traps a pause through an uninstrumented function kept: Render ms -33 to
+-40% in all and loads 19 to 28% shorter; `web_build.py video --assertions`
+links with them, to reproduce an abort. Only this browser
+and machine were measured. `icon-stage-audit` misses the "Starting
+GoldenEye" label in about half its runs on the runtime before as well;
+that is not this change's. Next action: a play of the site in a real
+browser, a merge of `main` before landing, then the leads in
+`fork_changes/FORK-130/experiments-2026-12-19.md`.
+
 **Retained twins at startup (FORK-130), 2026-12-18:** the parallel shader
 batch built the interpreter's programs only, so the level reflection's cube
 compiled each program's retained twin in play at its first use: on Streets

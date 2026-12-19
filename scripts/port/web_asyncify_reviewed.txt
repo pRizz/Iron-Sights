@@ -1,0 +1,32 @@
+# Functions of the browser build that are called through a pointer and can
+# reach a pause by direct calls, each with the places it can wait and why
+# none of them pauses (FORK-130). scripts/port/web_asyncify.py checks every
+# browser build against this list and fails on a function that is not here
+# or whose waits have changed: a pause under a pointer call is not saved
+# (cmake/emscripten.cmake, -sASYNCIFY_IGNORE_INDIRECT=1). A pause that must
+# happen under such a function needs the call made direct instead.
+#
+# function | its waits, as the check prints them | why none of them pauses
+DISKAUDIO_CaptureFromDevice | DISKAUDIO_CaptureFromDevice | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+DISKAUDIO_WaitDevice | DISKAUDIO_WaitDevice | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+DUMMYAUDIO_CaptureFromDevice | DUMMYAUDIO_CaptureFromDevice | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+Emscripten_CreateCursor | SDL_AllocFormat > SDL_AtomicLock; SDL_FreeFormat > SDL_AtomicLock | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+Emscripten_CreateWindowFramebuffer | SDL_AllocFormat > SDL_AtomicLock; SDL_FreeFormat > SDL_AtomicLock | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+Emscripten_DestroyWindowFramebuffer | SDL_FreeFormat > SDL_AtomicLock | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+Emscripten_GLES_SwapWindow | Emscripten_GLES_SwapWindow | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+Emscripten_UpdateWindowFramebuffer | Emscripten_UpdateWindowFramebuffer | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+SDL_CaptureAudio | SDL_CaptureAudio | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+SDL_RunAudio | SDL_RunAudio | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+__scMain | __scMain > osRecvMesg; __scMain > osSendMesg; __scTaskComplete > osSendMesg; joyCheckStatus > osRecvMesg; joyPoll > osRecvMesg; joyPoll > osSendMesg | the port runs no game threads: osCreateThread keeps a thread's state and never calls its entry (libultra_shim.c)
+amMain | amMain > osRecvMesg; amMain > osSendMesg | the port runs no game threads: osCreateThread keeps a thread's state and never calls its entry (libultra_shim.c)
+gfx_sdl_handle_events() | gfx_sdl_handle_events() > SDL_AtomicLock | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+gfx_sdl_init(GfxWindowInitSettings const*) | SDL_AllocFormat > SDL_AtomicLock; SDL_FreeFormat > SDL_AtomicLock | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts
+paGripArm | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
+paGripSurface | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
+paMemoPoint | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
+paMemoSurface | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
+paNativePoint | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
+paNativeSurface | romCopy > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
+ramrom_replay_handler | SDL_AllocFormat > SDL_AtomicLock; SDL_FreeFormat > SDL_AtomicLock; romCopy > osRecvMesg | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts; osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
+record_player_input_as_packet | romWrite > osRecvMesg | osPiStartDma posts the reply before romCopy or romWrite receives it (libultra_shim.c), so the receive finds a message and never pumps
+trigAtExit | trigAtExit | SDL pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and gfx_sdl_init turns it off before SDL starts

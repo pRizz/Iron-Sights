@@ -22,6 +22,23 @@ def copy_runtime_notices(output):
     (output / 'runtime-notices.txt').write_text(text, encoding='utf-8')
 
 
+def check_pauses(options, output):
+    """FORK-130: no pause of the game may sit under a call through a pointer
+    (web_asyncify.py). The reviewed list is of the shipped runtime's
+    functions, the video build's release link, so the headless build and a
+    debugging link are not checked."""
+    if options.mode != 'video' or options.asyncify_indirect or options.link_opt != 2:
+        return
+    wat = output / 'ProjectMidas.wat'
+    run_logged(['/emsdk/upstream/bin/wasm-dis', str(output / 'ProjectMidas.wasm'), '-o', str(wat)],
+               output / 'asyncify-dis.log')
+    try:
+        run_logged(['python3', str(ROOT / 'scripts/port/web_asyncify.py'), 'check', str(wat),
+                    str(output / 'ProjectMidas.mjs')], output / 'asyncify.log')
+    finally:
+        wat.unlink()
+
+
 def inside(options):
     output = Path('/out')
     if options.mode == 'files':
@@ -36,12 +53,15 @@ def inside(options):
                 '-DCMAKE_BUILD_TYPE=Release', '-DGE_ROMDATA_FALLBACK=OFF',
                 '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',
                 '-DGE_WEB_LINK_OPT=' + str(options.link_opt),
+                '-DGE_WEB_ASYNCIFY_INDIRECT=' + ('ON' if options.asyncify_indirect else 'OFF'),
+                '-DGE_WEB_ASSERTIONS=' + ('ON' if options.assertions else 'OFF'),
                 '-DGE_VIDEO=' + ('ON' if video else 'OFF'),
                 '-DGE_HEADLESS=' + ('OFF' if video else 'ON')], output / 'configure.log')
     build_command = ['cmake', '--build', str(output), '--parallel', str(options.jobs)]
     if options.keep_going:
         build_command.extend(['--', '-k'])
     run_logged(build_command, output / 'build.log', timeout=900)
+    check_pauses(options, output)
     if video:
         shutil.copyfile(ROOT / 'scripts/port/web_probe/play.html', output / 'index.html')
         copy_runtime_notices(output)
@@ -87,6 +107,10 @@ def outside(options):
     command.extend([image, 'python3', 'scripts/port/web_build.py', options.mode,
                     '--inside', '--jobs', str(options.jobs), '--frames', str(options.frames),
                     '--link-opt', str(options.link_opt)])
+    if options.asyncify_indirect:
+        command.append('--asyncify-indirect')
+    if options.assertions:
+        command.append('--assertions')
     if options.smoke:
         command.extend(['--smoke', '--rom', '/rom.z64'])
     if options.keep_going:
@@ -110,6 +134,10 @@ def main():
     parser.add_argument('--jobs', type=int, default=8)
     parser.add_argument('--link-opt', type=int, choices=range(4), default=2,
                         help='Use 0 for fast runtime debugging; release defaults to 2')
+    parser.add_argument('--asyncify-indirect', action='store_true',
+                        help='Instrument every function for pauses, as before FORK-130 (the old path)')
+    parser.add_argument('--assertions', action='store_true',
+                        help="Link with Emscripten's assertions, as before FORK-130: the build to reproduce an abort with")
     parser.add_argument('--smoke', action='store_true')
     parser.add_argument('--keep-going', action='store_true', help='Collect independent Make build failures')
     parser.add_argument('--callback-types', action='store_true',

@@ -1,4 +1,4 @@
-# FORK-130 — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and three rounds of experiments
+# FORK-130 — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and four rounds of experiments
 
 **Status:** implemented on 2026-12-11 at the owner's request, as the first
 two stages of a rendering performance audit. Stage 1 is the instruments the
@@ -25,7 +25,15 @@ third round" below, with
 builds its retained twin programs at startup, and HD textures are sharp
 the first time they are drawn. The HD part changes pictures: the owner
 was sent the side-by-side, had the build installed to play, and said to
-land it with the HD change (2026-12-18). See Validation for what was and
+land it with the HD change (2026-12-18). A fourth round, on the
+browser's leads only at the owner's word (2026-12-19, "The fourth round"
+below, with [a page of its own](FORK-130/experiments-2026-12-19.md)), is
+the first to make a steady frame faster: the browser build instruments a
+tenth of the functions it did for its pauses, and its renderer takes 29
+to 35% less processor time; with Emscripten's assertions off as well, at
+the owner's word (2026-12-19), 33 to 40% less. The owner said to land
+it the same day; a preview of the site was served for a play, and
+whether it was played is not recorded. See Validation for what was and
 was not run.
 
 **Inherited behaviour:** upstream has no GPU timing. The fork's benchmark
@@ -466,6 +474,77 @@ batches read the same before and after on Windows and in the browser.
   change of program) were sized and not acted on; the visible-window
   measurement was not made, since it needs the machine free.
 
+**The fourth round**
+([experiments-2026-12-19.md](FORK-130/experiments-2026-12-19.md),
+2026-12-19). The owner asked for the browser's leads only.
+
+- **The finding:** the browser build pauses the game where it stands to
+  hand the page its event loop (Asyncify), and a function that can be on
+  the stack at a pause is instrumented for it. The linker assumed a pause
+  could sit under any call through a function pointer, so 1,842 of the
+  runtime's 3,727 functions were instrumented, the display-list
+  interpreter among them (`gfx_sp_tri1` tested the pause state in 946
+  places). The game pauses in six kinds of place, all near the top of its
+  loop.
+- **Pauses are reached by direct calls only** (FORK-024). The link says
+  a pointer call never pauses (`-sASYNCIFY_IGNORE_INDIRECT=1` in
+  [emscripten.cmake](../cmake/emscripten.cmake)), which leaves 167
+  functions instrumented. The two pauses that did sit under a pointer
+  call were the swap's: in the browser build `gfx_run` calls the swap by
+  name, its `gfx_wapi` entry is empty, SDL's own pauses are off and the
+  swap makes the same pause itself. Old path:
+  `web_build.py video --asyncify-indirect`
+  (`-DGE_WEB_ASYNCIFY_INDIRECT=ON`), a build option since the
+  instrumentation is made at link time.
+- **Figures,** headless Chrome 158 on ANGLE's Direct3D 11, 1280x960, four
+  scenarios, 12 sessions of 8 runs with 11 runs left out as disturbed:
+  Render ms 1.39 to 0.99 on Dam, 1.61 to 1.11 on Streets, 2.12 to 1.49 on
+  Cradle and 2.34 to 1.53 in four-player Temple (-29 to -35%); Game ms
+  -7 to -9%; the 1% low 6 to 11% higher; loads 3 to 10% shorter; draw
+  batches equal; `ProjectMidas.wasm` 5,031,060 to 4,173,911 bytes. The
+  new sources linked the old way read as the build before in every
+  figure. A profile has the interpreter at 1.67 ms a frame in Temple
+  where it was 2.83.
+- **Pictures:** the same. Streets' 13 frames are equal in four sessions;
+  the frames that differ on Dam, Cradle and Temple differ between two
+  sessions of one runtime as well (ten sessions of Dam: 11 frames equal
+  in all, two that vary in 6 to 84 pixels with either runtime).
+- **The check that keeps it true:** a pause under a pointer call is not
+  saved, and the game would resume in the wrong place.
+  [web_asyncify.py](../scripts/port/web_asyncify.py), run by every
+  `web_build.py video`, reads the linked runtime and fails when a
+  function in the function table can reach a pause by direct calls,
+  unless
+  [web_asyncify_reviewed.txt](../scripts/port/web_asyncify_reviewed.txt)
+  has it with the places it can wait and why none of them pauses (23
+  functions: SDL's own, two thread entries the port never runs, and
+  callbacks that read the ROM, whose reply is posted before it is
+  awaited). Its `stacks` mode checks recorded pauses the same way;
+  17,941 pauses of a first start, Dam and four-player Temple are on six
+  stacks of direct calls. `AGENTS.md` has the rule.
+- **Emscripten's assertions are off in the shipped runtime** (owner
+  decision, 2026-12-19, given the figures and the price).
+  `-sASSERTIONS=0` with the pause check kept (`asyncify-asserts`) takes
+  Render ms to -33 to -40% in all (Dam 0.93, Streets 1.04, Cradle 1.39,
+  Temple 1.41), shortens loads by 19 to 28% and leaves no model read
+  over 3 ms in play (56 in the 24 runs before): with them on, every
+  WebGL call went through a JavaScript wrapper that checked the pause
+  state. The price: an abort says less, and the runtime no longer
+  refuses a pause that arrives through a JavaScript import. Old path,
+  and the build to reproduce an abort with: `web_build.py video
+  --assertions` (`-DGE_WEB_ASSERTIONS=ON`). The runtime as built, played
+  against the old link on a shared machine: Render ms -36 to -42%, loads
+  -21 to -32%, draws equal, pictures the same.
+- **The browser runner** plays another runtime on one site
+  (`MIDAS_BENCH_RUNTIME`), records the stack at each pause
+  (`MIDAS_BENCH_YIELDS=1`), keeps captured frames on request
+  (`MIDAS_BENCH_KEEP_SHOTS=1`) and leaves `failure-log.txt` with the
+  page's errors when a run fails (FORK-085).
+- **Leads,** sized on the page and not acted on: the interpreter (1.7 to
+  1.9 ms a frame), calls out to the browser (0.7 to 0.8), the HUD's
+  rectangles (0.48 in a four-player match) and Baked Lighting's bake
+  (0.15).
+
 **Shared hooks for later merges:** in inherited
 [gfx_opengl.cpp](../port/fast3d/gfx_opengl.cpp): the include, a call in
 `gfx_opengl_start_frame` and one in `gfx_opengl_end_frame`, and one
@@ -535,6 +614,18 @@ textures as a multimap; in
 [hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp), `Remap::group`;
 in [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), `__EMSCRIPTEN__` beside
 tvOS at the capture's read.
+The fourth round's hooks, all under `__EMSCRIPTEN__` and marked
+`PERF(FORK-130)`: in inherited [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp),
+the declaration of `gfx_sdl_web_swap_buffers_begin` and its call in
+`gfx_run` in place of `gfx_wapi->swap_buffers_begin()`; in inherited
+[gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), `web_swap_yield`, the hint
+in `gfx_sdl_init`, the `emscripten_sleep(0)` after `SDL_GL_SwapWindow`,
+`gfx_sdl_web_swap_buffers_begin` and the empty `swap_buffers_begin`
+entry of `gfx_sdl`; in [emscripten.cmake](../cmake/emscripten.cmake),
+`GE_WEB_ASYNCIFY_INDIRECT`, `GE_WEB_ASSERTIONS` and their link options;
+in [web_build.py](../scripts/port/web_build.py), `check_pauses`,
+`--asyncify-indirect` and `--assertions`. An upstream change that adds a wait to the
+browser's frame, or calls the swap from a second place, meets the check.
 
 **Sources:** [gfx_gpuprof.inl](../port/fast3d/gfx_gpuprof.inl),
 [port_profile.c](../port/src/port_profile.c),
@@ -549,6 +640,13 @@ tvOS at the capture's read.
 [the experiments](FORK-130/experiments-2026-12-11.md),
 [the second round](FORK-130/experiments-2026-12-12.md),
 [the third round](FORK-130/experiments-2026-12-18.md),
+[the fourth round](FORK-130/experiments-2026-12-19.md),
+[emscripten.cmake](../cmake/emscripten.cmake),
+[web_asyncify.py](../scripts/port/web_asyncify.py),
+[web_asyncify_reviewed.txt](../scripts/port/web_asyncify_reviewed.txt),
+[test_web_asyncify.py](../scripts/port/test_web_asyncify.py),
+[web_build.py](../scripts/port/web_build.py),
+[gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp),
 [shader_parallel.inl](../port/web/shader_parallel.inl),
 [shader_prewarm.inl](../port/web/shader_prewarm.inl),
 [hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp),
@@ -777,8 +875,52 @@ tvOS at the capture's read.
   changed; neither changes the Windows game's code (its boot compiles one
   more program), and one run of Dam with the final build read the same.
 
+- The fourth round (2026-12-19, the sources on `67d0751a`, before the
+  merge of `main`;
+  headless Chrome 158 on ANGLE's Direct3D 11 at 1280x960; no Windows
+  figure, since the change is the browser build's). Twelve timing
+  sessions of four scenarios and two repeats over five runtimes (the
+  build before, the new sources linked the old way, the new link, and
+  two with assertions off), in one order and its reverse, then the new
+  and the old once more; 11 of 96 runs left out because the browser's own
+  waits read 5.2 to 6.9 ms in them where the rest read 4.7 to 4.8, with
+  the figures above. One profiled run of each of Cradle and Temple,
+  before and after. Pictures: four sessions of four scenarios and six
+  more of Dam, as the page has them. The recorder over a first start,
+  Dam and four-player Temple: 17,941 pauses on six stacks, each a run of
+  direct calls (`web_asyncify.py stacks`). `web_build.py video` ran the
+  check inside the build: 163 functions reach a pause by direct calls,
+  the same 163 the linker instrumented, 23 of them called through a
+  pointer and reviewed. A run with `SDL_EMSCRIPTEN_ASYNCIFY=0` shows no
+  pause at the swap. On the new runtime `launcher-game-audit`,
+  `room-exit-audit`, `control-transition-audit` and `touch-game-audit`
+  (frame pacing: 15 held frames, 15 waits) pass, and one scenario played
+  on the assembled site as it is served; `icon-stage-audit` passes in 3
+  runs of 9 and on the runtime before in 2 of 4, missing a label it
+  samples every 50 ms. After the owner's decision the final runtime was
+  built by the tool with its check, its pauses recorded again (17,923,
+  the same six stacks), the four audits run again (pass), and four
+  timing and four picture sessions played against the old link, with
+  two other sessions sharing the machine: the figures in the item
+  above. `test_web_asyncify.py`, `test_web_spike.py`, the
+  bench and marker tests, `perf_markers.py`, the inventory and What's New
+  checks, Prettier on the runner, the web app's type check and 307 unit
+  tests, `verify:site` and the Bright Builds checks pass. The two
+  renderer files changed only under `__EMSCRIPTEN__`: the Windows game
+  builds, the gallery was regenerated with 0 changed image cells, and
+  the 64-bit gate compiled 401, 452 and 450 files with 0 failed
+  (`narrowing` 0, `unprototyped` 3 allowed, 121 pointer types as pinned),
+  with `lp64_casts.py` and `lp64_overlays.py` (1,662 sites) passing. Not
+  run: a visible window, another GPU, driver or browser, a phone or
+  tablet, a play by the owner, the hitch and soak audits, the ROM-free
+  browser tests CI runs (launcher, room, startup, stage, touch, storage,
+  filesystem, sampler), the headless browser build's smoke (it did not
+  link at the round's starting commit; `6f70f70a` has since fixed it),
+  the Linux, macOS and 64-bit Windows games, and the Windows benchmark
+  (no code of the Windows game changed).
+
 The run folders, the reference builds and the results files of every stage
-were deleted after the runs; these figures and the four pages are the
+were deleted after the runs; these figures and the five pages are the
 record.
 
 **Input idioms:** no menu, prompt or setting was added.

@@ -37,6 +37,9 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 
 static SDL_Window* wnd;
+#ifdef __EMSCRIPTEN__
+static bool web_swap_yield = true; /* PERF(FORK-130): the pause after the swap; set in gfx_sdl_init */
+#endif
 static SDL_GLContext ctx;
 static SDL_Renderer* renderer;
 static int sdl_to_lus_table[512];
@@ -457,6 +460,18 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
 #if defined(__APPLE__) && TARGET_OS_TV && defined(GE_COMPARE)
     tvos_compare_w = set->width;
     tvos_compare_h = set->height;
+#endif
+
+#ifdef __EMSCRIPTEN__
+    /* PERF(FORK-130): the browser build hands the page its event loop after
+     * the swap by a direct call of its own (gfx_sdl_swap_buffers_begin), so
+     * SDL's own pauses are turned off: SDL reaches them through a function
+     * pointer, and the build's pause instrumentation covers direct calls only
+     * (cmake/emscripten.cmake; -DGE_WEB_ASYNCIFY_INDIRECT=ON instruments
+     * every function again). SDL_EMSCRIPTEN_ASYNCIFY=0, the audits' switch,
+     * still takes the pause after the swap away. */
+    web_swap_yield = SDL_GetHintBoolean(SDL_HINT_EMSCRIPTEN_ASYNCIFY, SDL_TRUE) == SDL_TRUE;
+    SDL_SetHintWithPriority(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0", SDL_HINT_OVERRIDE);
 #endif
 
 #ifdef SDL_HINT_VIDEO_HIGHDPI_DISABLED
@@ -1367,6 +1382,11 @@ static void gfx_sdl_swap_buffers_begin(void) {
 #endif
     if (!gfx_opengl_hdr_present(vsync_enabled)) { /* FORK-082: HDR Output presents through DXGI */
         SDL_GL_SwapWindow(wnd);
+#ifdef __EMSCRIPTEN__
+        /* PERF(FORK-130): the pause SDL made inside its swap, made here by a
+         * direct call (see gfx_sdl_init) */
+        if (web_swap_yield) emscripten_sleep(0);
+#endif
     }
     const uint64_t t2 = SDL_GetPerformanceCounter();
     stat_swap_us += (t2 - t1) * 1000000ull / qpc_freq;
@@ -1386,6 +1406,14 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
     gfx_sdl_update_title_stats();
 }
+
+#ifdef __EMSCRIPTEN__
+/* PERF(FORK-130): gfx_run's direct way in. The swap pauses for the page, and
+ * a pause must not be reached through a function pointer (gfx_wapi's). */
+extern "C" void gfx_sdl_web_swap_buffers_begin(void) {
+    gfx_sdl_swap_buffers_begin();
+}
+#endif
 
 static void gfx_sdl_swap_buffers_end(void) {
 
@@ -1518,7 +1546,11 @@ struct GfxWindowManagerAPI gfx_sdl = {
     gfx_sdl_get_centered_positions,
     gfx_sdl_handle_events,
     gfx_sdl_start_frame,
+#ifdef __EMSCRIPTEN__
+    NULL, /* PERF(FORK-130): the swap pauses, so the browser build reaches it by a direct call only */
+#else
     gfx_sdl_swap_buffers_begin,
+#endif
     gfx_sdl_swap_buffers_end,
     gfx_sdl_get_time,
     gfx_sdl_get_target_fps,

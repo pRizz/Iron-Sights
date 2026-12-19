@@ -11,6 +11,10 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-19
+
+- Changed the game in the browser to draw each frame in over a third less processor time, and to load a level about a fifth sooner ([FORK-130](fork_changes/FORK-130.md))
+
 ## 2026-12-18
 
 - Fixed freezes of about a tenth of a second in play with HD textures on, by doing more of their loading with the level; a level takes a moment longer to load ([FORK-130](fork_changes/FORK-130.md))

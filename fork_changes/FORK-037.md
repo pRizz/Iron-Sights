@@ -22,7 +22,10 @@ native, audio, focus and save events. The reports record build/browser/renderer,
 canvas, focus, trace loss, CPU samples and nearby thread activity, and reject
 software rendering as hardware evidence. This remains private tooling only.
 An audit-only `MIDAS_HITCH_SWAP_YIELD=0` option disables SDL's post-swap
-Asyncify yield to compare pacing on the same build. Reports include that option
+Asyncify yield to compare pacing on the same build (since FORK-130's fourth
+round, 2026-12-19, the pause after the swap is the renderer's own and SDL's
+is off; the option's `SDL_EMSCRIPTEN_ASYNCIFY=0` takes the renderer's away
+as it took SDL's). Reports include that option
 and the browser time origin for correlation with host counters. Headed gameplay
 capture retries a trusted pointer-lock gesture and logs failures; the focus
 probe also records pointer-lock errors. No shipped game setting changes.
