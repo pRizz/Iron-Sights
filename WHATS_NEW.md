@@ -15,6 +15,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 - Changed Adaptive Triggers to start Off in new installs: waiting for the trigger's break can delay rapid fire, and its help line now says so; turn it on in Iron Sights > Combat Feedback ([FORK-127](fork_changes/FORK-127.md))
 - Changed HDR Output to start on in new Windows installs: highlights are brighter while Windows has HDR on for the display, and nothing changes otherwise; others can turn it on in Iron Sights > Graphics ([FORK-082](fork_changes/FORK-082.md))
+- Changed the default controller layouts so L1 (LB) no longer switches Classic Mode on and off; bind it in Controls if you want it on a button ([FORK-133](fork_changes/FORK-133.md))
 
 ## 2026-12-18
 

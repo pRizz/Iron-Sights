@@ -3,6 +3,7 @@
 # the rule that tells the remote from other controllers, its controls' names
 # and the end of a bind capture on Menu, and the Apple Remote line of
 # tools/gamecontrollerdefault.txt, from scripts/port/test_remote_layout.c.
+# It also checks that no shipped layout binds Classic Mode (FORK-133).
 # ROM-free, at every width harness_widths.sh offers.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
