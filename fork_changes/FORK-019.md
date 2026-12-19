@@ -392,7 +392,49 @@ view is made at the stage's start, before the title. A review of
 the whole branch found the keyboard gap and the late-step race above;
 both were fixed before the Apple TV run.
 
+**The start step after the icons in the browser (2026-12-19).** The
+browser's first start showed **Preparing weapon icons** and then took its
+startup screen down without the last step. The game reports **Starting
+GoldenEye** as the stage ends (`portIconStageFrontTick`), in the step that
+also clears the stage, and `engine.start()` took the screen down on the
+first animation frame that found `_portWebIconStageBusy()` clear. In a
+measured run the label was in the page for 0.9 ms and no frame painted it;
+a start without the stage shows it for about 144 ms, until the game's third
+frame. It had been so since the stage's first commit.
+`web/tools/icon-stage-audit.mjs` read the page's text every 50 ms and
+asserted the step, so it passed only when a sample fell in that instant.
+FORK-130's rendering audit met it on 2026-12-19: 2 failures in 4 runs on
+the runtime of commit `67d0751a`, and 3 in 5 with a two-second wait added
+before the labels were read.
+The page now keeps the start step up after the stage until the title has
+drawn three frames, as a start without the stage waits for the game's
+first three. `web/src/startup-wait.ts` holds both waits as one step
+function (`advanceStartWait`: boot, icons, title, done), which
+`engine.start()` asks once an animation frame; the 90 s limit on a stage
+that never ends is unchanged. Three frames are about 50 ms at 60 frames a
+second, so the step is brief and gets no `WHATS_NEW.md` line. To show it
+for longer the game would have to report it when the last image is made,
+about 1.2 s before the stage's fade ends; that is a change to
+`weapon_cache.cpp` and was not made.
+The audit no longer samples. A `MutationObserver` reads every change of the
+page's status line (`.startup-screen h1`, or `.launch-bar strong` with the
+controls open) with the game's frame count, the wait for the start also
+waits for the label to come down, and a new check fails when the start step
+came down before the title had drawn three frames. `MIDAS_ANGLE` has no
+effect on this audit, which starts the browser with its default backend.
+Checks, in headless Chrome on the development laptop: against the page
+from before the fix the new audit read the three labels in order and failed
+on the new check ("0 game frames"); with the fix it passed ten runs in a
+row, each with 3 game frames under the start step and 11.7-12.4 s of icon
+stage. The startup UI audit, the actual-ROM startup audit (the room's
+first start, which plays the stage) and the actual-ROM launcher audit
+passed with the fix. The web unit tests
+(312, five new for the wait) and TypeScript pass, and Prettier passes on
+the four files changed (the audit did not before).
+
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
+[the browser's startup wait](../web/src/startup-wait.ts),
+[the browser audit](../web/tools/icon-stage-audit.mjs),
 [the worker's sound](../port/src/audio_pc.c),
 [format](../port/include/port_icon_cache_format.h),
 [capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),

@@ -757,6 +757,17 @@ filesystem, touch and sampler audits. Next action: measure the step in Safari
 and Firefox and on a phone; if it is too slow there, consider spreading alpha
 recovery across frames.
 
+**Start step after the icons, 2026-12-19:** After the icon stage the page
+took its startup screen down in the frame the game reported Starting
+GoldenEye, so the step was never painted and the icon stage audit, which
+sampled the page every 50 ms, failed about half its runs. `engine.start()`
+now keeps that step up until the title has drawn three frames
+(`web/src/startup-wait.ts`), and the audit reads every change of the status
+line with the game's frame count. Evidence: the audit failed on the old page
+with 0 game frames under the step and passed ten runs in a row on the new
+one; 312 web tests, TypeScript, the startup UI audit and the actual-ROM
+startup audit pass (FORK-019).
+
 **First weapon strip hitch, 2026-11-07:** On mobile web, the first mission
 after the icons were prepared paused for a few hundred ms just as the strip
 appeared: its two icon shaders were not in `tools/shaders_base.txt`, because
