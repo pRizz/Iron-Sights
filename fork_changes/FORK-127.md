@@ -15,7 +15,31 @@ the Windows PC over USB, with Steam not running, the owner found the
 triggers and Reload Feel working (2026-12-11); over Bluetooth there,
 reloads and hits rumbled once the pad opened in its full mode
 (FORK-128's hint). On the Apple TV, from `main` at `f2b92132`, the owner
-found every check working (2026-12-11).
+found every check working (2026-12-11). Adaptive Triggers starts Off
+since 2026-12-19 (see **Default: Off** below).
+
+**Default: Off (2026-12-19, owner decision).** The owner found that
+Adaptive Triggers seemed to add lag when firing rapidly on the DualSense.
+That follows from the design: the shot is taken one zone past the break
+(25,485 of 32,767, 78% of the pull, for a break at zone 6), where a plain
+trigger fires at `trigger_threshold` (10% of the pull), and a single-shot
+gun needs the trigger back below the pull's start before its next shot. So
+`adaptive_triggers` now defaults to 0 (Off) in every build
+(`g_PortTrigSettings` in `port_trigger_sdl.c`, the fresh `midas.ini` in
+`video.c`), and the row's help line warns that it "May add input lag and
+slow rapid fire" (`port_option_help.c`; `tools/midas_ini_help.txt` says
+the same). Trigger Break Point (Middle) and Automatic Rattle (On) keep
+their defaults for a player who turns the row on. Nothing about the
+effects themselves changed. A `midas.ini` that already holds
+`adaptive_triggers=2` keeps it: the game writes every setting whenever one
+is saved, so a saved default cannot be told from a choice, and no
+migration was added; Reset This Page on Combat Feedback, or the row
+itself, turns it off. With the row Off nothing is written to the pad, as
+before, so a Bluetooth DualSense is no longer switched into its enhanced
+reports by default. Not play-tested: the change is the two defaults and
+the text. `test_trigger_feel.sh` passed at 32 and 64 bits in the
+`goldeneye` image, and the settings placement and reset checks on the
+host (2026-12-19).
 
 **Inherited behaviour:** Upstream drives a controller's rumble motors only
 (`portInputRumble` in `port/src/input_pc.c`, `SDL_GameControllerRumble`).
@@ -39,8 +63,8 @@ Effects go through `SDL_GameControllerSendEffect`, and on Apple TV through
 Apple's `GCDualSenseAdaptiveTrigger`, whose status reports the break
 exactly (owner decision, 2026-12-11, for macOS and Apple TV; macOS waits on
 the test described below). Three rows on Iron Sights >
-Combat Feedback, defaulting to on: Adaptive Triggers, Trigger Break Point,
-Automatic Rattle. The browser build, Steam Input and Linux without hidraw
+Combat Feedback: Adaptive Triggers (Off by default since 2026-12-19; it
+was Standard), Trigger Break Point and Automatic Rattle. The browser build, Steam Input and Linux without hidraw
 access keep today's behaviour.
 
 **Sources:** [port_trigger_feel.h](../port/include/port_trigger_feel.h)
@@ -150,7 +174,8 @@ Options folder (`port_sheet_rows_is_feedback` in `src/game/front.c`) and
 the watch (`sIsFeedback` in `port/src/port_watchpages.c`), after Whose
 Rounds, all in `[input]` and on that page's Reset This Page list
 (`sResetIsFeedback`): Adaptive Triggers (`adaptive_triggers`, 0 Off,
-1 Light, 2 Standard, 3 Heavy; default 2), Trigger Break Point
+1 Light, 2 Standard, 3 Heavy; default 0 since 2026-12-19, 2 before),
+Trigger Break Point
 (`trigger_break`, -1 Early, 0 Middle, 1 Late; default 0, which the owner
 chose to keep on 2026-12-11 after the pad tuning) and Automatic
 Rattle (`trigger_rattle`, default 1). `midas.ini` keeps them as numbers,

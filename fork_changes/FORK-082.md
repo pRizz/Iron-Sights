@@ -24,10 +24,11 @@ light baking.
 **Defaults (2026-11-15, the owner's choice):**
 - **On by default:** the Windows, Linux and browser builds start with Tone
   Mapping and Baked Lighting on and the Vibrant Look (its values are the
-  slider defaults and the fresh midas.ini's), Gun and Hands on, HDR Output
-  off.
-- **HDR Output stays opt-in:** it only runs while Windows HDR is on, and its
-  presenter has not yet been seen on an HDR display.
+  slider defaults and the fresh midas.ini's), Gun and Hands on. HDR Output
+  started off, and has started on in the Windows builds since 2026-12-19.
+- **HDR Output was opt-in until 2026-12-19,** because it only runs while
+  Windows HDR is on and its presenter had not been seen on an HDR display.
+  See **HDR Output on by default** below.
 - **Touch devices in the browser** start with Tone Mapping and Baked
   Lighting off (`browserTouchGraphicsDefaults`): phones and tablets render at
   their full pixel density on weaker GPUs. One tablet has been measured
@@ -40,9 +41,79 @@ light baking.
 - **Capture runs:** every run with `GE_WINDOW` set (audits, the review gallery,
   weapon icon export) starts with both off (`portGraphicsCaptureDefaults`,
   called by `videoLoadConfig` before the ini is read), so captures stay
-  comparable with stock unless their own midas.ini turns them on.
+  comparable with stock unless their own midas.ini turns them on. Since
+  2026-12-19 it turns HDR Output off as well, so a capture on a desktop
+  with Windows HDR on does not draw into float targets.
 - **Existing midas.ini files keep their saved values.** Earlier in the day all
   of these defaulted to off.
+
+**HDR Output on by default (2026-12-19, the owner's request).** The owner
+asked for HDR on by default in every build. HDR Output exists only in the
+Windows builds (x86 and x64): the presenter is DXGI, and the rows are
+compiled out everywhere else. So `PORT_HDR_OUTPUT_DEFAULT`
+(`port/include/port_graphics.h`) is 1 under `_WIN32` without `GE_XBOX`,
+the condition that compiles the rows in, and 0 in every other build, and
+the fresh `midas.ini` (`port/src/video.c`) writes that figure.
+- **What a Windows player gets:** with Windows HDR on for the window's
+  monitor, the scRGB presenter and float targets run from the first frame.
+  With it off, nothing is drawn differently, and nothing is said at launch
+  (the 2026-11-28 rule below); the log keeps its `HDR Output: monitor HDR
+  ...` line. The monitor is checked every 120 frames, so turning Windows
+  HDR on during play starts HDR Output without a visit to the menu.
+- **macOS, Apple TV, Linux and the browser have no HDR output,** and the
+  default stays 0 there, where the key would only ever read "unavailable
+  here". Their plans leave HDR out (`macos_plan.md`, `apple_tv_plan.md`);
+  it would need a presenter of its own for Apple's extended range, which
+  is separate work. A build that gains one turns the default on in the
+  same macro.
+- **Existing midas.ini files keep `hdr_output=0`:** the game writes every
+  setting whenever one is saved, so a saved default cannot be told from a
+  choice, and no migration was added. The row, F2, or Reset This Page on
+  Graphics turns it on.
+- **Capture runs** (`GE_WINDOW`) now start with HDR Output off as well
+  (`portGraphicsCaptureDefaults`), so audits, benchmarks and the review
+  gallery draw the same on a desktop with Windows HDR on. A run's own
+  `midas.ini` can still turn it on.
+- **Cost, measured** (2026-12-19, hidden runs, this branch's build with
+  `hdr_output=0` against `=1` under the default preset, three repeats, on
+  the i7-10870H and RTX 3070 Laptop, whose monitor reports Windows HDR
+  off at a 270-nit peak):
+
+  | Scenario | fps, off | fps, on | 1% low, off | 1% low, on |
+  |---|---:|---:|---:|---:|
+  | cradle-fight | 293 | 289 | 156 | 155 |
+  | dam-walk | 314 | 315 | 158 | 164 |
+  | temple-4p | 261 | 260 | 179 | 182 |
+
+  Every difference is inside the runs' own range (1% to 15% of average
+  fps). One profiled run of each (cradle-fight, `bench_profile.py`) puts
+  0.011 ms a frame in `gfx_hdr_dxgi_display`, the monitor check: about
+  1.3 ms once every 120 frames, which is its price on a display without
+  HDR. The frame logs show no frame standing out at that interval (the
+  slowest residue of 120 is 0.16 to 0.37 ms above the median with it on,
+  0.22 to 0.42 ms with it off). `hdr_output=0` removes the check.
+- **The presenter, forced** (`GE_HDR_FORCE=1`, the same session): each run
+  logged `HDR Output: scRGB swap chain 1920x1080 (tearing allowed)` and
+  drew 425, 492 and 358 fps on the three scenarios, 38% to 56% above the
+  runs without it, with render and game time unchanged. A hidden window's
+  GL swap costs more than the DXGI present, so this shows only that the
+  float targets and the present are no dearer than GL's swap here; it is
+  not a measurement on an HDR display.
+- **Not done:** HDR Output on an HDR display. This entry still holds no
+  record of one, and this machine's monitor has Windows HDR off, so what
+  a player with Windows HDR on now gets by default has only been run
+  forced on an SDR monitor (2026-11-15, and hidden today).
+- **Checks (2026-12-19):** `test_ads.sh` (`test_graphics.c`: the default
+  by platform, capture runs turning HDR Output off and leaving it alone
+  without `GE_WINDOW`) passed at 32 and 64 bits in the `goldeneye` image.
+  The 64-bit gate (`lp64_diagnostics.py gate`, `narrowing --check`,
+  `unprototyped --check` over `gate`, `gate-video` and `gate-mingw`, and
+  `lp64_pointer_types.py check`) passed there, and `lp64_casts.py check`
+  and `lp64_overlays.py check --no-defects` on the host. The Windows
+  build was made with `worktree_build.py`. `port_graphics.c` is a strict
+  gallery input, so the review gallery was regenerated with that
+  executable: 0 of 108 image cells changed, only the manifest's input
+  fingerprints and the page.
 
 **Gameplay > Iron Sights > Graphics**, a new subsection in both the Options
 folder (`PORT_SHEET_IS_GRAPHICS`, `GE_MENU=zgraphics`) and the watch
@@ -183,7 +254,8 @@ one). All keys are `[display]`:
   - **Tone Mapping:** the Look row and midas.ini leave Tone Mapping alone; the
     Insert hotkey also turns it on.
   - **Not in a Look:** HDR calibration and Baked Lighting.
-- **HDR Output** (`hdr_output`, default 0; **HDR Peak Brightness**
+- **HDR Output** (`hdr_output`, default 1 in the Windows builds since
+  2026-12-19 and 0 before; 0 in every other build; **HDR Peak Brightness**
   `hdr_peak`, 400-2000 nits, default 1000; **HDR Paper White**
   `hdr_paper_white`, 80-480 nits, default 200), Windows only (the rows and
   keys are compiled out elsewhere and on the Xbox).

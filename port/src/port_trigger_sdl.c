@@ -29,7 +29,10 @@ extern s32 portInputWindowFocused(void);
 #define TRIG_TEST_HOLD_MS 8000
 #define TRIG_TEST_PRINT_MS 100
 
-PortTrigSettings g_PortTrigSettings = {2, 0, 1};
+/* Adaptive Triggers starts Off (owner decision, 2026-12-19): the break sits
+ * far down the pull, which slowed the owner's rapid fire. Trigger Break
+ * Point stays Middle and Automatic Rattle On for a player who turns it on. */
+PortTrigSettings g_PortTrigSettings = {0, 0, 1};
 int32_t g_PortReloadFeel = 1;
 
 

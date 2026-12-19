@@ -60,7 +60,15 @@ enum {
     PORT_LOOK_DARK,
     PORT_LOOK_COUNT
 };
+/* HDR Output starts on wherever it exists (owner decision, 2026-12-19): the
+ * Windows builds, whose rows these same conditions compile in. It runs only
+ * while Windows has HDR on for the monitor, and says nothing at launch when
+ * it cannot. A build that gains a presenter of its own turns it on here. */
+#if defined(_WIN32) && !defined(GE_XBOX)
+#define PORT_HDR_OUTPUT_DEFAULT 1
+#else
 #define PORT_HDR_OUTPUT_DEFAULT 0
+#endif
 #define PORT_HDR_PEAK_DEFAULT 1000
 #define PORT_HDR_PAPER_DEFAULT 200
 #define PORT_BAKED_LIGHTING_DEFAULT PORT_GRAPHICS_ON_DEFAULT

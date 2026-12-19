@@ -11,6 +11,11 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-19
+
+- Changed Adaptive Triggers to start Off in new installs: waiting for the trigger's break can delay rapid fire, and its help line now says so; turn it on in Iron Sights > Combat Feedback ([FORK-127](fork_changes/FORK-127.md))
+- Changed HDR Output to start on in new Windows installs: highlights are brighter while Windows has HDR on for the display, and nothing changes otherwise; others can turn it on in Iron Sights > Graphics ([FORK-082](fork_changes/FORK-082.md))
+
 ## 2026-12-18
 
 - Fixed freezes of about a tenth of a second in play with HD textures on, by doing more of their loading with the level; a level takes a moment longer to load ([FORK-130](fork_changes/FORK-130.md))
