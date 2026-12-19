@@ -2191,9 +2191,15 @@ static void gfx_release_cached_texture(const TextureCacheValue& texture) {
     }
 }
 
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+static void ge_hd_ahead_drop(); /* PERF(FORK-130), hd_texture_import.inl */
+#endif
 void gfx_texture_cache_clear() {
     portRoomCacheClear(); /* cached texture ids die with the cache (render thread: the tables are its) */
     gfx_flush();
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    ge_hd_ahead_drop();
+#endif
     for (const auto& entry : gfx_texture_cache.map) {
         gfx_release_cached_texture(entry.second);
     }

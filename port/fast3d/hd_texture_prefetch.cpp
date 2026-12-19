@@ -264,5 +264,24 @@ State find(const Entry &entry, Image &image) {
     }
     return s.pending.count(id) ? State::pending : State::none;
 }
+
+std::string name_of(const Entry &entry) {
+    const Id id = id_of(entry);
+    return id.file + '|' + std::to_string(id.header) + '|' + std::to_string(id.keep_rows) + '|'
+        + std::to_string(id.of_rows);
+}
+
+bool take_ready(std::string &name, Image &image) {
+    Shared &s = shared();
+    std::lock_guard<std::mutex> guard(s.lock);
+    const auto it = s.images.begin();
+    if (it == s.images.end()) return false;
+    const Id &id = it->first;
+    name = id.file + '|' + std::to_string(id.header) + '|' + std::to_string(id.keep_rows) + '|'
+        + std::to_string(id.of_rows);
+    image = std::move(it->second);
+    s.images.erase(it);
+    return true;
+}
 }  // namespace prefetch
 }  // namespace hd_textures

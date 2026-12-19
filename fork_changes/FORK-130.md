@@ -1,4 +1,4 @@
-# FORK-130 — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and the first experiments
+# FORK-130 — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and two rounds of experiments
 
 **Status:** implemented on 2026-12-11 at the owner's request, as the first
 two stages of a rendering performance audit. Stage 1 is the instruments the
@@ -14,7 +14,12 @@ tried the same day ("The first experiments" below, with
 picture as it was, and the third, the largest gain, changes it in rare
 frames; the owner saw the side-by-side and kept it (2026-12-12). The
 owner then had the build installed to play and said to land all three
-(2026-12-12). See Validation for what was and was not run.
+(2026-12-12). A second round followed the same day at the owner's word
+("The second round" below, with
+[a page of its own](FORK-130/experiments-2026-12-12.md)): it takes stalls
+out of play at the price of a longer load, and changes no picture. The
+owner had that build installed to play as well and said to land it
+(2026-12-18). See Validation for what was and was not run.
 
 **Inherited behaviour:** upstream has no GPU timing. The fork's benchmark
 suite (FORK-085) and samplers (FORK-087) measure processor time only, and
@@ -287,6 +292,59 @@ and 0.92 to 0.82 (Temple); GPU ms 1.13 to 1.09, 1.55 to 1.08, 1.80 to
 1.22, 1.74 to 1.38 and 1.90 to 1.63; draw batches equal. With all three
 switched off the final executable reads as the build from before.
 
+**The second round**
+([experiments-2026-12-12.md](FORK-130/experiments-2026-12-12.md),
+2026-12-12). Four more of the census's leads and one finding. None of it
+changes a steady frame: Render ms, Game ms, GPU ms and draw batches read
+the same before and after in six scenarios. It takes long frames out of
+play, and a stage's load grows by 38 ms in the median stage and 106 at
+most:
+
+- **A thread made in a stage's second hidden frame** (`GE_LOAD_THREAD=0`
+  leaves it out; Windows only; FORK-090's warm-up frames). The finding:
+  with NVIDIA's Windows driver the first thread a process makes once it is
+  drawing stalls the next two presents for about 135 ms, whoever makes it
+  and whatever it does, with or without the HD pack; one made in a hidden
+  frame after the load's uploads costs nothing measurable and no later
+  thread stalls. FORK-090 had this as a driver stall on newly uploaded
+  textures; the threads that met it were the HD pack's read workers,
+  started at the first image read in play. In a tour of all 26 stages, 17
+  had a frame of 100 to 155 ms before; after, every stage's worst frame
+  is 4.8 to 10.2 ms. Why the driver does it is not known, and it was seen
+  only with hidden windows, as every run here is.
+- **HD images uploaded with the load** (`GE_HD_AHEAD=0` for the old path,
+  `=check` to read each adopted image again and count differences;
+  FORK-053, FORK-090). Every image the prefetch has read gets its texture
+  and mip levels in the stage's first hidden frame, up to 96 MB, and a
+  texture's first whole draw adopts it; it was uploaded in the frame that
+  first drew it. Uploads during a tour's play, summed over 26 stages: 672
+  ms to 141. The slowest frame of a walk or fight: 55.8 to 8.4 ms (Dam),
+  19.3 to 10.5 (Streets), 18.2 to 9.5 (Jungle), 13.1 to 11.4 (Depot's
+  rockets); the 1% low frame rate 156 to 191, 145 to 193, 167 to 202 and
+  163 to 175. Price: the load (the upload line reads 30 to 230 ms a
+  stage) and 12 to 27 MB more private memory at the peak, with the
+  32-bit build's address space unchanged; textures no draw has asked for
+  are the first to go when the 128 MB HD budget is passed. Every compared
+  frame is identical and no adopted image differed.
+- **The pack folder listed on a thread of its own** (`GE_HD_SCAN=0`,
+  `=check`). The look for a changed pack, every 300 frames, took 0.85 to
+  1.5 ms of a frame on the render thread; the thread is started with the
+  pack. 104 listings made both ways, none different.
+- **The multiplayer shader** (`0000000001082108 10000000`) is the 90th
+  line of [shaders_base.txt](../tools/shaders_base.txt): every
+  multiplayer match compiled it in its first frames, 4.5 ms in
+  four-player Temple.
+- **Losers and leads set aside,** with their figures on the page: the room
+  cache on PC (`room_cache=2`) now lowers the frame rate 5 to 26% and
+  worsens the slowest frames, since it builds the level cube every frame,
+  so the default stays 0 and
+  [the settings help](../tools/midas_ini_help.txt), which said 2 and
+  "faster", was corrected; drawing each uploaded texture once during the
+  load changed nothing and was removed; the arm's built mesh kept between
+  frames was not attempted (at most 0.04 ms of the game thread, which
+  does not bound a Windows frame); the images the prefetch does not know
+  (4 to 44 a stage, read in the background) are still read in play.
+
 **Marking a performance refactor** (owner decision, 2026-12-11). A place
 where code is restructured for speed carries `/* PERF(FORK-NNN): what
 changed, why, and the switch that restores the old path */`, in the
@@ -302,8 +360,15 @@ the rule. The markers so far are in
 [port_native_arms.c](../port/src/port_native_arms.c) with
 [port_native_arm_memo.inl](../port/src/port_native_arm_memo.inl),
 [port_grip_memo.c](../port/src/port_grip_memo.c) and
-[port_grip_memo.h](../port/include/port_grip_memo.h) (the arm). None is
-in a file of the original game yet.
+[port_grip_memo.h](../port/include/port_grip_memo.h) (the arm), and, from
+the second round, [hd_texture_ahead.cpp](../port/fast3d/hd_texture_ahead.cpp),
+[hd_texture_ahead.h](../port/fast3d/hd_texture_ahead.h),
+[hd_texture_import.inl](../port/fast3d/hd_texture_import.inl),
+[hd_textures.cpp](../port/fast3d/hd_textures.cpp),
+[hd_textures.h](../port/fast3d/hd_textures.h),
+[hd_texture_prefetch.h](../port/fast3d/hd_texture_prefetch.h) and
+[port_late_loads.c](../port/src/port_late_loads.c). None is in a file of
+the original game yet.
 
 **Comparing pictures.** `GE_EXPOSURE_DT=<seconds>`
 ([gfx_exposure.inl](../port/fast3d/gfx_exposure.inl)) gives Auto Exposure
@@ -326,9 +391,10 @@ one test of a flag, and no query object is made. With it set, one
 `glGetQueryObjectui64v` for each query of the frame four frames back,
 which is the instrument.
 
-**Late loads:** none to audit. Without `GE_GPUPROF` the change makes no GL
-object and loads nothing. With it, 2,048 query objects are made at the
-first frame.
+**Late loads:** the instruments have none to audit: without `GE_GPUPROF`
+they make no GL object and load nothing, and with it 2,048 query objects
+are made at the first frame. The second round moves work from play to the
+load on purpose (above); its audit of all 26 stages logged nothing new.
 
 **Shared hooks for later merges:** in inherited
 [gfx_opengl.cpp](../port/fast3d/gfx_opengl.cpp): the include, a call in
@@ -357,6 +423,23 @@ because `port_native_arms.c` is at the length limit, and a strict-tier
 gallery input) and, in `portWardrobeRenderNode`, the zeroed fit and the
 call of `paNativeBuild` in place of `portArmMeshBuildJoinedSurface`. All
 are fork files.
+The second round's hooks, each marked `PERF(FORK-130)`: in
+[gfx_pc.cpp](../port/fast3d/gfx_pc.cpp), a declaration of
+`ge_hd_ahead_drop` and its call in `gfx_texture_cache_clear`; in
+[hd_texture_import.inl](../port/fast3d/hd_texture_import.inl),
+`ge_hd_upload_ahead`, `ge_hd_ahead_drop` and `ge_hd_adopt`, a `whole`
+argument and a `Found::ahead` case in `ge_hd_try_import`, and in
+`ge_hd_start_frame` the call and the budget's starting figure; in
+[hd_textures.cpp](../port/fast3d/hd_textures.cpp), the block after
+`note_used` in `lookup` and the `Scan` functions before `beginFrame`,
+which calls `scan_periodic` and `scan_start`; in
+[hd_texture_prefetch.cpp](../port/fast3d/hd_texture_prefetch.cpp),
+`name_of` and `take_ready`; in
+[port_late_loads.c](../port/src/port_late_loads.c), `portLateLoadWarming`,
+`lateWarmThread` and its call in `portLateLoadHideFrame`;
+`hd_texture_ahead.cpp` in the `ge_hd_textures` library's list in
+`CMakeLists.txt`. All are fork files; `boss.c` and the game's own files
+are not touched.
 
 **Sources:** [gfx_gpuprof.inl](../port/fast3d/gfx_gpuprof.inl),
 [port_profile.c](../port/src/port_profile.c),
@@ -369,6 +452,18 @@ are fork files.
 [scenarios.json](../scripts/port/bench/scenarios.json),
 [the census](FORK-130/census-2026-12-11.md),
 [the experiments](FORK-130/experiments-2026-12-11.md),
+[the second round](FORK-130/experiments-2026-12-12.md),
+[hd_texture_ahead.cpp](../port/fast3d/hd_texture_ahead.cpp),
+[hd_texture_ahead.h](../port/fast3d/hd_texture_ahead.h),
+[hd_texture_import.inl](../port/fast3d/hd_texture_import.inl),
+[hd_textures.cpp](../port/fast3d/hd_textures.cpp),
+[hd_textures.h](../port/fast3d/hd_textures.h),
+[hd_texture_prefetch.cpp](../port/fast3d/hd_texture_prefetch.cpp),
+[hd_texture_prefetch.h](../port/fast3d/hd_texture_prefetch.h),
+[port_late_loads.c](../port/src/port_late_loads.c),
+[test_hd_ahead.cpp](../scripts/port/test_hd_ahead.cpp),
+[shaders_base.txt](../tools/shaders_base.txt),
+[the late-load guide](../scripts/port/late_loads.md),
 [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp),
 [gfx_grade.inl](../port/fast3d/gfx_grade.inl),
 [gfx_exposure.inl](../port/fast3d/gfx_exposure.inl),
@@ -381,6 +476,7 @@ are fork files.
 [perf_markers.py](../scripts/port/perf_markers.py),
 [the arm contracts](../scripts/port/arm_rendering.md),
 `GE_GLASS_CUBE`, `GE_GRADE_MIPS`, `GE_ARM_MEMO`, `GE_EXPOSURE_DT`,
+`GE_HD_AHEAD`, `GE_HD_SCAN`, `GE_LOAD_THREAD`,
 `GE_GPUPROF` and `GE_GPUPROF_MAX` in
 [port_console_env.h](../port/src/port_console_env.h), and
 [the guide](../scripts/port/benchmarks.md#gpu-time-by-pass).
@@ -487,8 +583,59 @@ are fork files.
   were run again and pass. The benchmark figures above were not taken
   again on the merged tree.
 
+- The second round (2026-12-12, the worktree's sources on `f70dbf8b`,
+  before `main`'s FORK-131 and FORK-132 were merged in;
+  [the page](FORK-130/experiments-2026-12-12.md) has each figure).
+  Measured: 54 hidden runs in one session, three repeats of six scenarios
+  with the build from before, the final build with its switches off and
+  the final build, all quiet, draw batches equal, `off` reading as
+  `before`; 24 more for the room cache. Late loads: all 26 stages with
+  the pack, before against after, the same 16,973 events by kind and
+  name but a title screen model in two arenas. Check modes on eight
+  scenarios (`GE_HD_AHEAD=check`, `GE_HD_SCAN=check`,
+  `GE_GLSHADOW_CHECK=1`, `GE_TRIHOIST_CHECK=1`): no mismatch, no adopted
+  image different, no listing different. Pictures: 13 frames a run on
+  eight scenarios, old paths against new, identical, but for 4 pixels of
+  1 level in one Dam pair that three more pairs did not repeat. Memory:
+  12 to 27 MB more private bytes at the peak on Dam and Streets. A
+  profile of Streets each way shows no difference in a steady frame.
+  `test_hd_textures.sh` with the new
+  [test_hd_ahead.cpp](../scripts/port/test_hd_ahead.cpp), the wardrobe,
+  ADS and harness-width harnesses, the 64-bit gate (401, 447 and 445
+  files, 0 failed; `narrowing` 0, `unprototyped` 3 allowed, 121 pointer
+  types as pinned), `lp64_casts.py`, `lp64_overlays.py`, the bench,
+  marker, late-load and inventory tests, the settings checks and the
+  Bright Builds checks pass; the gallery was regenerated with 0 changed
+  image cells. Not run: a visible window (so whether a visible game has
+  the thread's stall is not known), another GPU or driver, the Linux,
+  macOS and 64-bit Windows games, the browser, a custom pack and the
+  Pose Lab harnesses (nothing of the arm changed). The build was
+  installed for the owner to play on 2026-12-18 before it landed; what
+  that play covered is not recorded here. The page says which checks
+  were run before the budget's drop was added and which after.
+
+- After `main` was merged in again (`841b013c`, which had added FORK-131
+  and FORK-132; 2026-12-18), on the merged tree's Windows build: Dam,
+  Streets and four-player Temple played once each with the old paths,
+  the new paths and every check mode. All 13 frames of each are
+  identical between the three; the check modes report no mismatch, no
+  adopted image different (50 and 75 read again) and no listing
+  different; no shader compiled in play. Six stages toured with the old
+  paths and the new (Dam, Bunker II, Archives, Control, Runway, Train):
+  the same late events, the worst frame of play 100.7 to 176.3 ms with
+  the old paths and 5.7 to 9.3 with the new, uploads in play 24.5 to
+  71.1 ms down to 5.1 to 10.1, loads 25 to 84 ms longer. The 64-bit gate
+  compiled all 401, 452 and 450 files of its three trees, with
+  `narrowing` (0), `unprototyped` (3, allowed) and the pointer types
+  (121, as pinned) passing; the gallery was regenerated with 0 changed
+  image cells; and the HD texture, wardrobe, ADS, ROM setup and
+  harness-width harnesses, the bench, marker, late-load and inventory
+  tests, `lp64_casts.py`, `lp64_overlays.py`, the settings checks and
+  the Bright Builds checks pass. The second round's full sets (54
+  benchmark runs, 26 stages) were not taken again on the merged tree.
+
 The run folders, the reference builds and the results files of every stage
-were deleted after the runs; these figures and the two pages are the
+were deleted after the runs; these figures and the three pages are the
 record.
 
 **Input idioms:** no menu, prompt or setting was added.

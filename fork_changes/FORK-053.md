@@ -405,3 +405,20 @@ from a missing sheet title, fixed by adding it to `port_sheet_title`;
 `test_hd_textures.sh`, `test_enhanced_fonts.sh` and `test_web_menu_pointer.sh`
 pass, and the hand gallery regenerated with zero changed image cells. Not run:
 pressing Open Folder (it would open a file manager on the desktop) and Linux.
+
+**Uploads with the load and the folder listing (FORK-130, 2026-12-12).**
+A prefetched image is uploaded to the GPU, with its mip levels, as its
+stage's load ends ([hd_texture_ahead.cpp](../port/fast3d/hd_texture_ahead.cpp),
+`ge_hd_upload_ahead` and `ge_hd_adopt` in `hd_texture_import.inl`), and its
+first whole draw takes that texture; it was uploaded in the frame that
+first drew it. `lookup` gained a `whole` argument and the answer
+`Found::ahead`. `GE_HD_AHEAD=0` restores first-draw uploads and
+`GE_HD_AHEAD=check` reads each adopted image again and counts differences
+(none in eight scenarios). The 128 MB budget counts the waiting textures
+and drops them before any that is drawn (`GE_HD_BUDGET_MB` sets another
+budget for a test). The periodic look for a changed pack lists the folder
+on a thread of its own, started with the pack (`GE_HD_SCAN=0` for the
+render thread, `=check` for both). Run only in the 32-bit Windows build
+with the download pack; a custom pack and a pack copied in during play
+were not. [FORK-130's page](FORK-130/experiments-2026-12-12.md) has the
+figures.
