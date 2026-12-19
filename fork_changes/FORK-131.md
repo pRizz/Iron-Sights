@@ -11,7 +11,12 @@ audited without a player (see Validation). The owner then tried the
 window in a copy of the Windows build with an empty `Data` folder and
 reported that dropping the ROM on it works; the file picker is not known
 to have been tried by a person, and the Linux build has only run its
-scripted window with no display.
+scripted window with no display. On 2026-12-18 the owner asked for "a
+similar drag and drop first time experience" on the Mac, and the macOS
+build got the same window that day ("macOS" below), on branch
+`claude/rom-drag-drop-onboarding-14fc83`; it is audited there without a
+player, and no person has yet seen it on a Mac's screen or dropped a file
+on it.
 
 **Inherited behaviour:** `romdataInit` (`port/src/romdata.c`) runs before
 the game has a window. With no usable ROM it shows SDL's message box, which
@@ -22,8 +27,8 @@ an archive) and given the Mac's box a Show in Finder button (FORK-093) and
 the Apple TV its own words (FORK-123), but it stayed a box that ends the
 game. A message box cannot take a dropped file.
 
-**Now:** on Windows and Linux, a video build that finds no ROM opens a
-small window instead, before the game's own. [The
+**Now:** on Windows, Linux and macOS, a video build that finds no ROM opens
+a small window instead, before the game's own. [The
 guide](../scripts/port/rom_setup.md) has the details. In short:
 
 - The window (720 x 470, times the display's scaling on Windows; "Iron
@@ -32,7 +37,8 @@ guide](../scripts/port/rom_setup.md) has the details. In short:
   It is drawn on the CPU with the game's own open fonts (FORK-051), which
   are compiled in, into an SDL window surface: no GL, and no ROM font.
 - A file dropped on it, or chosen in the system's picker (Windows' own;
-  zenity or kdialog on Linux through FORK-092's runner), is given to
+  zenity or kdialog on Linux through FORK-092's runner; AppKit's open panel
+  on a Mac), is given to
   `romdataTryLoad` with the `Data` scan's header check, as
   `ROMSRC_SETUP` ("the ROM setup window" in the log). A refused file leaves
   the window open and says which of five things it is: an archive (by its
@@ -58,12 +64,50 @@ automated run (`GE_FRAMES` or `GE_NOMSGBOX` set) gets neither, as before:
 the message is logged and the game exits 3. `GE_WINDOW_HIDDEN=1` makes the
 window without showing it.
 
-Not built: macOS keeps its box with Show in Finder, because the window
-could not be run on a Mac here and FORK-093's rules ask for that first; the
-Apple TV (no folder and no file manager), the browser (its own cart flow)
-and Xbox are unchanged. The CMake guard is `NOT EMSCRIPTEN AND NOT GE_XBOX
-AND NOT APPLE`, and the two C files are removed from those builds' and the
-headless build's sources.
+Not built: the Apple TV (no folder and no file manager), the browser (its
+own cart flow) and Xbox are unchanged. The CMake guard is `NOT EMSCRIPTEN
+AND NOT GE_XBOX AND NOT` tvOS, and the two C files are removed from those
+builds' and the headless build's sources.
+
+**macOS** (2026-12-18). The window was first left off the Mac because it
+could not be run on one that day, and FORK-093's rules ask for that first.
+It is the same window from the same files, with these differences:
+
+- The `Data` folder it copies into and names is the player's,
+  `~/Library/Application Support/Iron Sights/Data` (MAC-003), or the root a
+  bare executable or `GE_DATA_ROOT` gives. Open Data Folder shows it in
+  Finder.
+- Choose File... opens AppKit's `NSOpenPanel` through the save backup's
+  type-checked message table: `portMacChooseRom` in
+  [port_macos_panel.c](../port/src/port_macos_panel.c), beside
+  `portMacChooseFile`, which now shares one static `choose` with it. The
+  panel lists every file, because a ROM's .z64, .v64 or .n64 has no type
+  macOS knows, and is given no folder, so it opens where the player last
+  chose a file. Keys pressed in the panel are dropped from SDL's queue
+  afterwards: the Return that chose the file would press Choose File...
+  again. The save panels' behaviour is unchanged (`"json"` is still their
+  one type).
+- It is 720 x 470 points and asks for a Retina display's own pixels
+  (`SDL_WINDOW_ALLOW_HIGHDPI`), so its picture here is 1440 x 940 and its
+  text is sharp. It does not set `SDL_HINT_VIDEO_HIGHDPI_DISABLED` on a
+  Mac: that hint outlasts the window and would take the Retina pixels the
+  game's own window asks for by its flag (`video.c`).
+- Cmd+Q and the Dock's Quit close it, as Quit does (SDL's quit request).
+- When no window can be shown, the Mac's box with Show in Finder is what
+  the player gets, as before.
+
+`romdata.c` is not edited for this: its hook was already under
+`GE_ROM_SETUP`, which CMake now defines for a Mac too. Nothing under
+`port/fast3d/` is edited, so the change is outside the strict tier. Edits
+to shared files are inside `__APPLE__` or CMake's `APPLE` branch.
+[README.md](../README.md), the disk image's
+[START-HERE.txt](../scripts/port/macos/START-HERE.txt), the packages'
+`Data/README.txt`, [the macOS guide](../scripts/port/macos.md) and the
+window's guide now describe it.
+
+Not built for the Mac: a ROM dropped on the app's icon in the Dock or
+Finder. That needs document types in the signed package's `Info.plist`,
+and the owner was told it was left out.
 
 **Changes from what the owner was told before the build**, each for a
 reason found while building:
@@ -199,3 +243,59 @@ own `build_win`.
 - Not checked: Windows' file picker by a person, a file whose name is
   outside the system's code page, the copy-failure
   warning box, any Linux desktop, and the Steam Deck.
+
+For macOS, on 2026-12-18, on the branch's working tree (base `841b013c`),
+on the owner's Mac (Apple Silicon, macOS 27.2, a Retina display, Homebrew's
+SDL 2.32.10), every run hidden:
+
+- `build/mac/video` was configured from fresh (its cache named an SDK that
+  an Xcode update had removed) and built, and `build/mac/headless` built:
+  `OK: 702 weak references, 0 strong` and `705`. The gate compiled 445 and
+  404 files with 0 failed, and `narrowing --check` reports 33 narrowings in
+  19 files, all allowed, on both.
+- `python3 scripts/port/rom_setup_audit.py --rom ROM`, which now runs on a
+  Mac (each run's root, `HOME` and icon cache its own folder, a background
+  app): 32 checks, all pass, in about 4 seconds; three runs in a row
+  passed. The pictures are 1440 x 940 and one was looked at: the title,
+  the drop zone, a refusal's two lines, the three buttons with the focus
+  on Choose File... and the folder's path, all sharp. An offered ROM
+  loaded, was copied byte for byte, and the game then made its own window
+  and played its 90 frames (so SDL's video starts a second time on a
+  Mac); the next start found the copy with no window. The new case
+  `live-quit` starts the game with no script, sees the window wait, and
+  `SIGTERM` (SDL's quit request, as Cmd+Q sends) exits 3.
+- A fault in the audit, not the game, found on the way: its `copy-fails`
+  case took the copy's working name with an empty folder, and on macOS and
+  Linux `remove()` takes an empty folder away, so the copy went through.
+  The case now puts a file in that folder. It had never run off Windows
+  (the Linux run was the display-less one, which loads no ROM).
+- `bash scripts/port/test_rom_setup.sh` and `test_macos_host.sh` pass (the
+  panel's table still matches AppKit), and
+  `macos_platform.py check ... --rom ROM` passes its 14 cases in 93
+  seconds; case (e), the no-ROM message of an automated run, is unchanged.
+- The Linux gate in the aarch64 container: 401 and 451 files compiled, 0
+  failed; 0 narrowings; 3 unprototyped calls, all allowed; 121
+  pointer-only types as pinned. On the host, `lp64_casts.py check` (24,
+  all allowed), `lp64_overlays.py check --no-defects` (1,662 sites, all
+  reviewed) and `test_harness_widths.sh` pass.
+- The 32-bit Windows program, `compare_win32.py commits HEAD WORKTREE`:
+  `identical in loaded code and data; .buildid differs` (two builds of 65
+  seconds each in the `goldeneye` container).
+- `bash scripts/port/macos_harnesses.sh`: 63 passed, 2 skipped by name, 0
+  failed. `test_package_macos.py` passes its 70 tests with the new
+  START-HERE text. `test_distribution.py` passes 38 of its 40 with 1
+  skipped; the other compiles a test with `gcc -m32`, which this Mac's
+  compiler cannot do. `bright-builds-check.ts all`, `perf_markers.py`,
+  `whats_new.py` and `fork_inventory.py` pass.
+- `WHATS_NEW.md`: the day's line for this entry now names macOS beside
+  Windows and Linux, as one feature's commits in a day share a line.
+- The gallery is left pending in its deferred tier (this clone sets
+  `midas.galleryDefer`; `hand_gallery.py verify --allow-pending` passes):
+  the change touches `CMakeLists.txt` and files under `port/` that draw no
+  hand, arm or weapon, and none in the strict tier.
+- Not checked on a Mac: the window on a screen, a file dragged from
+  Finder, the open panel, Open Data Folder, the pointer over the game
+  afterwards, a ROM in Desktop, Documents or Downloads (macOS may ask once
+  whether the game may read it), the copy-failure box, and fullscreen.
+  FORK-093's rules ask for a person at each box or panel the game first
+  reaches on macOS, so this waits on the owner before it goes to `main`.

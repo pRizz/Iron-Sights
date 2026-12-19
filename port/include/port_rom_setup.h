@@ -1,5 +1,5 @@
 /* FORK-131: the ROM setup window. When romdataInit finds no usable ROM, a
- * Windows or Linux desktop build opens a small window, before the game's own,
+ * Windows, Linux or macOS desktop build opens a small window, before the game's own,
  * that takes a ROM dropped onto it or chosen in the system's file picker,
  * copies it into the game's Data folder and lets the boot continue. Other
  * builds, automated runs and a display that cannot show it keep the message

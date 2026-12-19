@@ -1,7 +1,8 @@
 /* FORK-131: the ROM setup window's dealings with the system: the file picker
  * (Windows' own; zenity or kdialog on Linux, through the save transfer's
- * runner) and the path the game's file functions take for a file the system
- * named. See port/include/port_rom_setup_platform.h. */
+ * runner; AppKit's NSOpenPanel on a Mac, through port_macos_panel.c) and the
+ * path the game's file functions take for a file the system named. See
+ * port/include/port_rom_setup_platform.h. */
 #include "port_rom_setup_platform.h"
 
 #include <cstdlib>
@@ -12,6 +13,9 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <SDL_syswm.h>
+#elif defined(__APPLE__)
+#include <SDL_syswm.h>
+#include "port_macos.h" /* portMacChooseRom */
 #else
 #include "../fast3d/posix_dialog.h"
 #endif
@@ -45,7 +49,7 @@ std::string narrow(const std::wstring &wide, UINT codePage, bool *maybeLost)
     if (maybeLost) *maybeLost = lost != FALSE;
     return bytes;
 }
-#else
+#elif !defined(__APPLE__)
 void pumpEvents(void) { SDL_PumpEvents(); }
 #endif
 
@@ -88,6 +92,20 @@ int rom_setup::chooseFile(SDL_Window *window, std::string &utf8)
         return 1;
     }
     return CommDlgExtendedError() ? -1 : 0;
+#elif defined(__APPLE__)
+    SDL_SysWMinfo native;
+    SDL_VERSION(&native.version);
+    void *maybeNsWindow = SDL_GetWindowWMInfo(window, &native) && native.subsystem == SDL_SYSWM_COCOA
+        ? static_cast<void *>(native.info.cocoa.window) : nullptr;
+    char chosen[4096];
+    /* no folder to start in: the panel opens where the player last chose a file */
+    const int result = portMacChooseRom("Choose your GoldenEye 007 ROM", nullptr, maybeNsWindow, chosen, sizeof(chosen));
+    /* A key pressed in the panel is not the window's: the Return that chose
+     * the file would press Choose File... again. */
+    SDL_PumpEvents();
+    SDL_FlushEvents(SDL_KEYDOWN, SDL_TEXTINPUT);
+    if (result > 0) utf8 = chosen;
+    return result;
 #else
     (void) window;
     const char *maybeHome = std::getenv("HOME");

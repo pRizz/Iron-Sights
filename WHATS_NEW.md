@@ -14,7 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-18
 
 - Fixed the game sometimes freezing or crashing instead of closing on Windows ([FORK-132](fork_changes/FORK-132.md))
-- Added a window on Windows and Linux that asks for your ROM when the game finds none: drop the file on it or choose it, and the game copies it into its Data folder and starts ([FORK-131](fork_changes/FORK-131.md))
+- Added a window on Windows, Linux and macOS that asks for your ROM when the game finds none: drop the file on it or choose it, and the game copies it into its Data folder and starts ([FORK-131](fork_changes/FORK-131.md))
 
 ## 2026-12-12
 

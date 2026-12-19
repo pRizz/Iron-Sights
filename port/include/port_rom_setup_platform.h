@@ -15,7 +15,8 @@ bool openablePath(const std::string &utf8, std::string &out);
 
 /* Asks for a ROM in the system's file picker, over WINDOW: 1 with the chosen
  * file's UTF-8 path, 0 when the player cancelled, -1 when no picker could be
- * opened. */
+ * opened (on a Mac, also when the panel's answer could not be used: the log
+ * says which). */
 int chooseFile(SDL_Window *window, std::string &utf8);
 
 }

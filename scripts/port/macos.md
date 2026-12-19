@@ -606,9 +606,14 @@ their bytes differ. It logs `ge: root: N default file(s) copied`, or
 <reason>`, and goes on. The icon worker, which has `GE_ICON_WORKER` set,
 copies nothing. That layout is what MAC-004's packager follows.
 
-**The messages.** With no ROM, the box names the root's `Data` folder by
+**The messages.** With no ROM, the game opens the ROM setup window
+(FORK-131, [its guide](rom_setup.md)), which takes a ROM dropped on it or
+chosen in the system's own panel and copies it into the root's `Data`
+folder. When that window cannot be shown, a box names the `Data` folder by
 its whole path and has two buttons, Show in Finder (the default) and
-Quit; either way the game then exits with status 3. A folder the game
+Quit; either way the game then exits with status 3. An automated run
+(`GE_FRAMES` or `GE_NOMSGBOX`) gets neither: the message is logged and the
+game exits with status 3. A folder the game
 cannot write to is named in its message and in the log line `ge:
 midas.ini: the game folder is not writable`. The other platforms'
 words, and their one-button box, are unchanged.

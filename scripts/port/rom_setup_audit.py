@@ -2,6 +2,7 @@
 
     python scripts/port/rom_setup_audit.py                 # this checkout's build_win game
     python scripts/port/rom_setup_audit.py --exe PATH --rom PATH --keep
+    python3 scripts/port/rom_setup_audit.py --rom PATH     # on a Mac: build/mac/video's game
 
 Each case starts an isolated copy of the game with an empty Data folder and a
 GE_ROMSETUP_SCRIPT (port/src/port_rom_setup.cpp) that gives the window files,
@@ -22,12 +23,19 @@ does, and post its window the messages Windows sends: a dropped file
 (WM_DROPFILES) and the close button. The drag itself and the system's file
 picker are not driven, and want a person.
 
-The pictures and logs go to build_win/rom-setup-audit and are removed at the
-end unless --keep. See scripts/port/rom_setup.md.
+On a Mac each run's root (GE_DATA_ROOT), HOME and icon cache are its own
+folder, so the player's are never read or written, and a hidden run stays
+out of the Dock. One more case there starts the game with no script and asks
+it to quit as the system does (SIGTERM, which SDL reads as the quit request
+Cmd+Q sends). No file is dropped on a Mac's window by the audit.
+
+The pictures and logs go to build_win/rom-setup-audit (build/mac/rom-setup-audit
+on a Mac) and are removed at the end unless --keep. See scripts/port/rom_setup.md.
 """
 import argparse
 import os
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -35,6 +43,9 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+MAC = sys.platform == 'darwin'
+DEFAULT_EXE = REPO/'build'/'mac'/'video'/'IronSights' if MAC else REPO/'build_win'/'IronSights.exe'
+DEFAULT_OUT = REPO/'build'/'mac'/'rom-setup-audit' if MAC else REPO/'build_win'/'rom-setup-audit'
 RUN_TIMEOUT_S = 180
 NO_ROM_EXIT = 3  # romdata.c's exit when no ROM was given
 ROM_NAME = 'My GoldenEye 007.z64'
@@ -72,6 +83,13 @@ def run_env(script, frames, visible, folder):
         env.pop(name, None)
     if VIDEO_DRIVER:
         env['SDL_VIDEODRIVER'] = VIDEO_DRIVER
+    if MAC:
+        # No run on a Mac reads or writes the player's folder (native_64bit_rules.md): the game's
+        # root, with its Data and midas.ini, is the run's own folder, and so is HOME.
+        env.update(HOME=str(folder/'home'), GE_DATA_ROOT=str(folder))
+        env.setdefault('SDL_VIDEODRIVER', 'cocoa')
+        if not visible:
+            env['SDL_MAC_BACKGROUND_APP'] = '1'  # a window never shown, and no Dock icon
     env.update(SDL_AUDIODRIVER='dummy', GE_NOINPUT='1', GE_NOINISAVE='1', GE_SEED='1', GE_FIXEDTICK='1',
                GE_NOSLEEP='1', GE_WINDOW='640x480', GE_ICON_CACHE_DIR=str(folder/'icons'), GE_NOMSGBOX='1')
     if script is not None:
@@ -89,6 +107,7 @@ def prepare(folder, options):
     (folder/'Data').mkdir(parents=True)
     (folder/'files').mkdir()
     (folder/'icons').mkdir()
+    (folder/'home').mkdir()
     shutil.copy2(options.exe, folder/options.exe.name)
     for dll in options.exe.parent.glob('*.dll'):
         shutil.copy2(dll, folder/dll.name)
@@ -327,6 +346,35 @@ def case_live_drop(folder, options, rom, checks):
     checks.lines(text, ['(the ROM setup window)', 'ge: rom setup: kept as'], 'the ROM loaded from the window and was kept')
 
 
+def case_live_quit(folder, options, checks):
+    log('the window as a player gets it on a Mac: it waits, and the system\'s request to quit closes it (no ROM)')
+    prepare(folder, options)
+    env = run_env(None, None, options.visible, folder)
+    del env['GE_NOMSGBOX']  # with it, as with GE_FRAMES, the game shows no window
+    out = folder/'stdout.txt'
+
+    def logged(want):
+        return out.is_file() and want in out.read_text(encoding='utf-8', errors='replace')
+
+    with open(out, 'a', encoding='utf-8') as sink:
+        process = subprocess.Popen([str(folder/options.exe.name)], cwd=folder, env=env, stdout=sink, stderr=subprocess.STDOUT)
+        deadline = time.monotonic()+LIVE_WAIT_S
+        while not logged('ge: rom setup: window open') and time.monotonic() < deadline and process.poll() is None:
+            time.sleep(0.05)
+        checks.expect(logged('ge: rom setup: window open'), 'the window opens with no script')
+        time.sleep(1.5)
+        checks.expect(process.poll() is None, 'it waits for the player')
+        process.send_signal(signal.SIGTERM)  # SDL reads it as the quit request Cmd+Q and the Dock's Quit send
+        try:
+            code = process.wait(timeout=LIVE_WAIT_S)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+            code = 'stopped'
+    checks.expect(code == NO_ROM_EXIT, f'the request to quit exits {NO_ROM_EXIT} (got {code})')
+    checks.expect(logged('the ROM setup window was closed with no ROM'), 'the log says the window was closed')
+
+
 def case_automated(folder, options, checks):
     log('an automated run gets no window (no ROM)')
     prepare(folder, options)
@@ -376,7 +424,10 @@ def case_copy_fails(folder, options, rom, checks):
     prepare(folder, options)
     given = folder/'files'/ROM_NAME
     shutil.copy2(rom, given)
-    (folder/'Data'/(ROM_NAME+'.part')).mkdir()  # the copy's working name is taken by a folder
+    # The copy's working name is taken by a folder, and one with a file in it: the copy clears its
+    # working name first, and where remove() takes an empty folder away (macOS, Linux) that would free it.
+    (folder/'Data'/(ROM_NAME+'.part')).mkdir()
+    (folder/'Data'/(ROM_NAME+'.part')/'in the way').write_bytes(b'')
     code, text = play(folder, options, [f'offer={given}'], FRAMES)
     checks.expect(code == 0, f'the game exits 0 (got {code})')
     checks.expect('could not copy the ROM into' in text, 'the failed copy is logged')
@@ -385,9 +436,9 @@ def case_copy_fails(folder, options, rom, checks):
 
 def parse_options(argv):
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
-    parser.add_argument('--exe', type=Path, default=REPO/'build_win'/'IronSights.exe', help='the game to run')
+    parser.add_argument('--exe', type=Path, default=DEFAULT_EXE, help='the game to run')
     parser.add_argument('--rom', help='a stock GoldenEye 007 (U) ROM, for the cases that load one')
-    parser.add_argument('--out', type=Path, default=REPO/'build_win'/'rom-setup-audit', help='the folder for the runs')
+    parser.add_argument('--out', type=Path, default=DEFAULT_OUT, help='the folder for the runs')
     parser.add_argument('--keep', action='store_true', help='keep the pictures and logs')
     parser.add_argument('--visible', action='store_true', help='show the window (the owner has freed the machine)')
     parser.add_argument('--video-driver', default='', help='SDL_VIDEODRIVER for the runs: dummy on a machine with '
@@ -410,6 +461,8 @@ def main(argv=None):
     if os.name == 'nt' and not VIDEO_DRIVER:
         cases[1:1] = [('live-window', case_live_window, False)]
         cases.append(('live-drop', case_live_drop, True))
+    if MAC and not VIDEO_DRIVER:
+        cases[1:1] = [('live-quit', case_live_quit, False)]
     skipped = []
     try:
         for name, run, needs_rom in cases:

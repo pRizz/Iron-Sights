@@ -341,6 +341,9 @@ int perform(Ui &ui, Act act, std::string path, PortRomSetupOffer offer, std::str
         if (chosen < 0) {
 #ifdef _WIN32
             say(ui, "Windows could not open its file picker.", "Drop the ROM file onto this window instead.", true);
+#elif defined(__APPLE__)
+            say(ui, "macOS could not open its file picker, or gave a file the game cannot use.",
+                "Drop the ROM file onto this window instead.", true);
 #else
             say(ui, "No file picker was found: install zenity or kdialog to choose a file.",
                 "Or drop the ROM file onto this window.", true);
@@ -432,7 +435,9 @@ bool envOn(const char *name)
 }
 
 /* Pixels a layout unit on the first display: Windows' scaling, where the game
- * is aware of each display's own (the hints below); 1 elsewhere. */
+ * is aware of each display's own (the hints below); 1 elsewhere. A Mac's
+ * window is sized in points, and a Retina display gives its surface more
+ * than a pixel a point (openWindow). */
 float displayScale(void)
 {
 #ifdef _WIN32
@@ -448,9 +453,16 @@ bool openWindow(Ui &ui)
     const int width = int(std::lround(PORT_ROM_SETUP_WIDTH * scale)), height = int(std::lround(PORT_ROM_SETUP_HEIGHT * scale));
     /* GE_WINDOW_HIDDEN: a task's run stays out of the owner's way, as the game's own window does */
     const Uint32 flags = envOn("GE_WINDOW_HIDDEN") ? SDL_WINDOW_HIDDEN : 0;
+    /* a Retina display's own pixels: the canvas below takes the surface's size, so the text is sharp */
+#ifdef __APPLE__
+    const Uint32 retina = SDL_WINDOW_ALLOW_HIGHDPI;
+#else
+    const Uint32 retina = 0;
+#endif
     int canvasW = width, canvasH = height;
 
-    ui.window = SDL_CreateWindow("Iron Sights - Add your ROM", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height, flags);
+    ui.window = SDL_CreateWindow("Iron Sights - Add your ROM", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height,
+        flags | retina);
     if (ui.window == nullptr) return false;
     if (SDL_Surface *maybeScreen = SDL_GetWindowSurface(ui.window)) {
         canvasW = maybeScreen->w;
@@ -539,8 +551,10 @@ extern "C" int portRomSetupRun(const char *dataDir, PortRomSetupOffer offer, cha
     }
     /* What gfx_sdl2.cpp's gfx_sdl_init sets before the game's own SDL_Init:
      * Windows takes a process's DPI awareness once, so the first start of
-     * SDL's video must ask for what the game will. */
-#ifdef SDL_HINT_VIDEO_HIGHDPI_DISABLED
+     * SDL's video must ask for what the game will. Not on a Mac, where the
+     * game asks for a Retina display's pixels by its window's flag (video.c)
+     * and this hint, which outlasts the window, would take them away. */
+#if defined(SDL_HINT_VIDEO_HIGHDPI_DISABLED) && !defined(__APPLE__)
     SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "1");
 #endif
 #if defined(_WIN32) && defined(SDL_HINT_WINDOWS_DPI_AWARENESS)

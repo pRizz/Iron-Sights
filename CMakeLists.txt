@@ -893,13 +893,14 @@ if(GE_VIDEO)
         list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_save_transfer>)
     endif()
     # FORK-131: the ROM setup window (port_rom_setup.h), which takes a dropped
-    # or chosen ROM when romdataInit finds none: Windows and Linux desktop
-    # builds. A Mac keeps its message box until the window has been run on
-    # one. Its C++ builds without the game's include folders, as the save
-    # transfer's does, and uses that target's zenity / kdialog runner.
+    # or chosen ROM when romdataInit finds none: Windows, Linux and macOS
+    # desktop builds (tvOS has no file to drop and no picker). Its C++ builds
+    # without the game's include folders, as the save transfer's does, and
+    # uses that target's zenity / kdialog runner on Linux and
+    # port_macos_panel.c's NSOpenPanel on a Mac.
     set(ROM_SETUP_C_SRC ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_logic.c
         ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_copy.c)
-    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT APPLE)
+    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c
             APPEND PROPERTY COMPILE_DEFINITIONS GE_ROM_SETUP=1)
         add_library(ge_rom_setup OBJECT port/src/port_rom_setup.cpp port/src/port_rom_setup_text.cpp
@@ -913,6 +914,8 @@ if(GE_VIDEO)
                 target_include_directories(ge_rom_setup PRIVATE
                     ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
             endif()
+        elseif(APPLE)
+            target_include_directories(ge_rom_setup PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
         elseif(SDL2_LINUX_ROOT)
             target_include_directories(ge_rom_setup PRIVATE ${SDL2_LINUX_ROOT}/include/SDL2)
         else()
