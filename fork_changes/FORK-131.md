@@ -317,8 +317,8 @@ SDL 2.32.10), every run hidden:
   copy. The panel opened once, so the key that chose the file did not
   press Choose File... again. The game then made its fullscreen window at
   the display's Retina pixels as before, played about 1,440 frames and
-  closed. The owner sent the log with no words of their own about this
-  run.
+  closed. Asked afterwards whether Choose File... had been tried on the
+  Mac's window, the owner answered "Yes, it worked".
 - Not checked on a Mac: a refused file on a screen, Cancel in the open
   panel, a ROM in Desktop, Documents or Downloads (macOS may ask once
   whether the game may read it; the owner's ROM is in neither), and the
