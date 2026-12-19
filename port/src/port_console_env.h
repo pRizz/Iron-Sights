@@ -122,6 +122,7 @@ static const char *const sPortConEnvNames[] = {
     "GE_HIDAPI",
     "GE_HD_AHEAD",
     "GE_HD_BUDGET_MB",
+    "GE_HD_LEARN",
     "GE_HD_SCAN",
     "GE_HITCHMS",
     "GE_HITMAP_LOG",

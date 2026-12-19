@@ -657,6 +657,28 @@ WEB-006 compatibility and mission/effect coverage.
 
 ## WEB-006 | 2026-10-24 | Browser compatibility and polish
 
+**Retained twins at startup (FORK-130), 2026-12-18:** the parallel shader
+batch built the interpreter's programs only, so the level reflection's cube
+compiled each program's retained twin in play at its first use: on Streets
+five compiles in the first seconds, 285 to 300 ms in all and 85 ms the
+longest. The batch now issues each finished program's twin into the same
+window of eight (`GE_WEB_TWINS=0` leaves them out). Headless Chrome on
+ANGLE's Direct3D 11, four scenarios, sessions in the order old, new, new,
+old: no shader compiles in play; the slowest frame's work 178 to 16-19 ms on
+Streets and 96 to 15 on Jungle; Render ms and Game ms unchanged but for the
+stalls' share; Depot's and Cradle's loads 80 to 100 ms shorter. Startup
+shader preparation is 207-256 ms where it was 120-128 with the browser's
+shader cache warm, and 2.1 s where it was 1.0 in a new profile.
+`0000000001080108 10000200` joined `tools/shaders_base.txt`: a new profile's
+first mission compiled it in play. The room cache was measured in the
+browser and loses on Streets and four-player Temple (+26% and +13% Render
+ms), so its default stays off. The runner keeps each run's game log and a
+hash of each `GE_SHOT` frame; a browser `GE_SHOT` frame was black until the
+capture read `GL_RGBA`. Only this browser and machine were measured. Next
+action: confirm the longer cold start is acceptable on a phone, where
+compiling is slower, and act on the profile's leads in
+`fork_changes/FORK-130/experiments-2026-12-18.md`.
+
 **Browser benchmark (FORK-085), 2026-11-15:** the benchmark suite now runs in
 the browser build (`bench_web.py plan`, `bun run audit:bench`,
 `bench_web.py collect`; see [the guide](benchmarks.md#the-browser-build)).

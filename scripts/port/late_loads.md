@@ -38,6 +38,22 @@ benchmark window has already loaded what it draws.
   seen to draw. `boss.c` waits for them at the end of the load. A download
   image not prefetched is read in the background during play and swapped in
   when ready.
+- **The install's own HD list** (FORK-130, `Data/hd_prefetch.txt`). A
+  download image still read during play is written there, a line for each
+  texture made of it (`<stage> <native key>`), and the stage's next load
+  reads it with the rest. Two kinds are met: an image from another
+  mission's folder that the shipped list does not name, and a second
+  texture of an image the load did read (the renderer keeps a texture for
+  each place and tile setup a native texture is loaded with, and the first
+  took the image). A worker thread writes the line. A stage stops learning
+  once one of its HD textures has been evicted or the cache cleared, since
+  a texture that asks again then is not one the load missed. The explosion's
+  28 fire and smoke images, which were in no folder's list because the pack
+  holds them only as remaps, now belong to the effects and load with every
+  stage. `GE_HD_LEARN=0` neither reads nor writes the list and makes one
+  texture of an image, as before; `GE_HD_LEARN=<file>` keeps it there, which
+  is how a benchmark or an audit, each run of which has a new `Data` folder,
+  plays a stage's second visit.
 - **HD uploads** (FORK-130). As the load ends, in the stage's first hidden
   frame, each prefetched image is given to the GPU with its mip levels
   (`port/fast3d/hd_texture_ahead.cpp`, up to 96 MB of textures). A texture
@@ -55,6 +71,9 @@ benchmark window has already loaded what it draws.
   title at boot included) loads, instead of 3 ms a frame during play; a
   combiner program made while loading builds its room-cache twin too. The
   list is `tools/shaders_base.txt` plus the install's own `Data/shaders.txt`.
+  The browser's startup batch builds each listed program's twin as well
+  (FORK-130, `GE_WEB_TWINS=0` to leave them out): the level reflection's
+  cube compiled them in play, 11 to 85 ms each.
 - **GL texture names** come 64 at a time and are stocked up while loading: a
   threaded driver answers `glGenTextures` only after its queue drains.
 - **Warm-up frames.** A stage's first three frames are drawn in full and

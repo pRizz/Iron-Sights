@@ -2481,8 +2481,27 @@ static GlRetainedProgram* gl_ret_program_get(struct ShaderProgram* prg) {
     return rp;
 }
 
-static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
-    struct CCFeatures cc = { 0 };
+/* PERF(FORK-130): the twin's build in two steps, as GlShaderBuild is for the
+ * interpreter's program. The browser's startup batch
+ * (port/web/shader_parallel.inl) issues a twin without asking the driver
+ * anything and finishes it once its link is reported done; the twins were
+ * left out of that batch, so the level reflection's first build compiled
+ * them in play (25 to 79 ms each in Chrome). gl_ret_program_build is the two
+ * steps one after the other, with the compile's status asked as before, and
+ * is all the desktop uses. GE_WEB_TWINS=0 leaves the twins out of the batch. */
+struct GlRetBuild {
+    struct ShaderProgram* prg = nullptr;
+    struct CCFeatures cc = {};
+    GLuint vertex_shader = 0, program = 0;
+    bool checked = false; /* the compile's status was asked for after the compile */
+};
+static GlRetainedProgram* gl_ret_program_finish(struct GlRetBuild* b);
+
+/* False when there is no twin to finish: gl_ret_programs[prg] then says so. */
+static bool gl_ret_program_issue(struct ShaderProgram* prg, struct GlRetBuild* b, bool check_compile) {
+    struct CCFeatures& cc = b->cc;
+    b->prg = prg;
+    b->checked = check_compile;
     gfx_cc_get_features(prg->shader_id0, prg->shader_id1, &cc);
 
 #ifdef __APPLE__
@@ -2498,7 +2517,7 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
     if (cc.opt_ge_sky_pixdiv) {
         GlRetainedProgram& none = gl_ret_programs[prg];
         none.program = 0;
-        return &none;
+        return false;
     }
 #endif
 
@@ -2635,7 +2654,10 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
     GLuint vertex_shader = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vertex_shader, 1, &src, &len);
     glCompileShader(vertex_shader);
-    glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
+    success = GL_TRUE;
+    if (check_compile) {
+        glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
+    }
     if (!success) {
         GLint max_length = 1024;
         char error_log[1024];
@@ -2644,13 +2666,30 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
         glDeleteShader(vertex_shader);
         GlRetainedProgram& bad = gl_ret_programs[prg];
         bad.program = 0; /* remembered: retained draws of this program are skipped */
-        return &bad;
+        return false;
     }
     GLuint program = glCreateProgram();
     glAttachShader(program, vertex_shader);
     glAttachShader(program, prg->fragment_shader);
     glLinkProgram(program);
+    b->vertex_shader = vertex_shader;
+    b->program = program;
+    return true;
+}
+
+static GlRetainedProgram* gl_ret_program_finish(struct GlRetBuild* b) {
+    struct ShaderProgram* prg = b->prg;
+    const struct CCFeatures& cc = b->cc;
+    const GLuint vertex_shader = b->vertex_shader, program = b->program;
+    GLint success;
     glGetProgramiv(program, GL_LINK_STATUS, &success);
+    if (!success && !b->checked) { /* a compile nobody asked about: its log, before the shader goes */
+        GLint max_length = 1024;
+        char error_log[1024];
+        error_log[0] = '\0';
+        glGetShaderInfoLog(vertex_shader, max_length, &max_length, &error_log[0]);
+        sysLogPrintf(LOG_ERROR, "The retained vertex shader of ID %llx, %x: %s", prg->shader_id0, prg->shader_id1, error_log);
+    }
     glDetachShader(program, vertex_shader);
     glDetachShader(program, prg->fragment_shader);
     glDeleteShader(vertex_shader);
@@ -2730,6 +2769,14 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
         glUseProgram(gl_current_prg->opengl_program_id);
     }
     return &rp;
+}
+
+static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
+    struct GlRetBuild b;
+    if (!gl_ret_program_issue(prg, &b, true)) {
+        return &gl_ret_programs[prg];
+    }
+    return gl_ret_program_finish(&b);
 }
 
 static int gfx_opengl_retained_create(uint32_t vertex_count) {

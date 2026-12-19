@@ -42,27 +42,38 @@ static uint64_t ge_hd_budget()
     return budget;
 }
 
+static bool ge_hd_stage_whole; /* a stage's load has ended in this run */
+
 /* PERF(FORK-130), hd_texture_ahead.h: every image the prefetch has read is
  * uploaded, with the mips an HD image minifies through, in the stage's
  * first hidden frame; it was uploaded in the frame that first drew it.
  * GE_HD_AHEAD=0 restores that. The list is kept inside the HD budget. */
 static void ge_hd_upload_ahead()
 {
-    if (!portLateLoadWarming() || hd_textures::ahead::mode() == hd_textures::ahead::kOff) return;
+    if (!portLateLoadWarming()) return;
+    /* The stage's textures are whole from here: what play reads from now on
+     * is what the load missed (hd_texture_prefetch.h, learn). */
+    ge_hd_node_lost = false;
+    ge_hd_stage_whole = true;
+    if (hd_textures::ahead::mode() == hd_textures::ahead::kOff) return;
     const unsigned long long t0 = portProfNow();
     const int mip = ge_mip_active;
     unsigned images = 0;
     std::string name;
     hd_textures::Image image;
+    unsigned copies = 1;
     while (hd_textures::ahead::bytes() < hd_textures::ahead::kBudget
-           && hd_textures::prefetch::take_ready(name, image)) {
-        const uint32_t texture = gfx_rapi->new_texture();
-        gfx_rapi->select_texture(0, texture, false);
-        gfx_rapi->upload_texture(image.rgba.data(), image.width, image.height);
-        ge_mip_active = 4; /* an HD image's sampler: builds the mip chain now */
-        gfx_rapi->set_sampler_parameters(0, false, 0, 0);
-        hd_textures::ahead::put(name, image, texture);
-        ++images;
+           && hd_textures::prefetch::take_ready(name, image, copies)) {
+        /* one texture for each native texture the stage draws the image under */
+        for (unsigned copy = 0; copy < copies; copy++) {
+            const uint32_t texture = gfx_rapi->new_texture();
+            gfx_rapi->select_texture(0, texture, false);
+            gfx_rapi->upload_texture(image.rgba.data(), image.width, image.height);
+            ge_mip_active = 4; /* an HD image's sampler: builds the mip chain now */
+            gfx_rapi->set_sampler_parameters(0, false, 0, 0);
+            hd_textures::ahead::put(name, image, texture);
+            ++images;
+        }
     }
     ge_mip_active = mip;
     if (!images) return;
@@ -77,6 +88,7 @@ static void ge_hd_upload_ahead()
  * draw adopted go with it. */
 static void ge_hd_ahead_drop()
 {
+    ge_hd_node_lost = true;
     for (const uint32_t texture : hd_textures::ahead::clear()) gfx_rapi->delete_texture(texture);
 }
 
@@ -217,6 +229,7 @@ static void ge_hd_start_frame()
             const uint64_t waiting = hd_textures::ahead::bytes();
             for (const uint32_t texture : hd_textures::ahead::drop(bytes - ge_hd_budget())) {
                 gfx_rapi->delete_texture(texture);
+                ge_hd_node_lost = true;
             }
             bytes -= waiting - hd_textures::ahead::bytes();
         }
@@ -227,10 +240,19 @@ static void ge_hd_start_frame()
             for (const auto *node : rendering_state.textures) if (node == &*victim) bound = true;
             if (bound) continue;
             bytes -= victim->second.hd_bytes;
+            ge_hd_node_lost = true;
             gfx_rapi->delete_texture(victim->second.texture_id);
             gfx_texture_cache.lru.erase(victim->second.lru_location);
             gfx_texture_cache.map.erase(victim);
             ++ge_texcache_gen;
+        }
+    }
+    {
+        static bool told = false;
+        const bool whole = ge_hd_stage_whole && !ge_hd_node_lost;
+        if (whole != told) {
+            hd_textures::prefetch::trust(whole);
+            told = whole;
         }
     }
 }

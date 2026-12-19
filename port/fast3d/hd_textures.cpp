@@ -370,7 +370,14 @@ bool downloaded(const std::filesystem::path &file) {
 }
 }  // namespace
 
-extern "C" void portTexturePackRoot(const char *root) { g_root = root ? root : ""; }
+extern "C" void portTexturePackRoot(const char *root) {
+    g_root = root ? root : "";
+    /* PERF(FORK-130): the install's own prefetch list, beside the pack folder as Data/shaders.txt is. */
+    std::filesystem::path folder(g_root);
+    if (!folder.has_filename()) folder = folder.parent_path(); /* a trailing separator: never inside the pack folder */
+    hd_textures::prefetch::learned_path(g_root.empty() ? std::string()
+                                        : (folder.parent_path() / "hd_prefetch.txt").string());
+}
 extern "C" int portTexturePackCustomCount(void) { return g_custom.load(); }
 extern "C" const char *portTexturePackFolder(void) {
     std::error_code error;
@@ -496,6 +503,10 @@ Found lookup(const Tile &tile, Image &image, uint32_t &request, bool maskWrapped
             std::fprintf(stderr, "hd: not prefetched %08X#%u#%u#%08X (group %u), read in the background\n",
                          key.texture, key.format, key.size, key.palette, unsigned(entry->group));
         }
+        /* PERF(FORK-130): the stage's next load reads it, or makes one more
+         * texture of it. Not an image still being read, nor one asked for
+         * cut down, which no texture made with the load can serve. */
+        if (whole && state == prefetch::State::none) hd_textures::prefetch::learn(key);
         return read_later(key, *entry, tile, request);
     }
     if (!usable(*entry, tile.width, tile.height, image)) return unusable(key, *entry);

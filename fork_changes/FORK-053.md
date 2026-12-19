@@ -422,3 +422,31 @@ render thread, `=check` for both). Run only in the 32-bit Windows build
 with the download pack; a custom pack and a pack copied in during play
 were not. [FORK-130's page](FORK-130/experiments-2026-12-12.md) has the
 figures.
+
+**The explosion's images and the install's own list (FORK-130,
+2026-12-18).** A remap in the scope gives its image the group of its
+`source` path where the image has none (`Remap::group` in
+[hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp)): the
+explosion's 28 fire and smoke images are in the scope only as the targets
+of remaps, had no group, and were read in the background at every stage's
+first explosion; they are effects now, read and uploaded with each stage.
+An image the load did not read is written, as `<stage> <native key>`, to
+`Data/hd_prefetch.txt` beside the pack folder and read with that stage's
+next load ([hd_texture_prefetch.cpp](../port/fast3d/hd_texture_prefetch.cpp),
+`learn`, `load_learned_file`, `trust`). The renderer keeps a texture for
+each place and tile setup a native texture is loaded with, so two cache
+entries can ask for one image; the first took the one texture made of it
+and the second read the file again. A line of the install's list
+therefore asks for one more texture of an image already wanted, up to
+four, and the load makes that many (`copies` in `take_ready`). Nothing is
+written once the budget or a cleared cache has taken an HD texture in the
+stage, for a cut-down request, or for a custom pack's image.
+`GE_HD_LEARN=0` reads and writes no list and makes one texture of an
+image; `GE_HD_LEARN=<file>` keeps the list there. The price is the load:
+29 to 56 ms and 8 to 9 MB of textures for the explosion in five measured
+scenarios, and up to 33 ms and 16 MB more for a stage's own lines
+(Streets). It buys no frame time; textures are HD at their first draw
+where they were drawn from the original image until a background read
+came in, which changes pictures.
+[FORK-130's page](FORK-130/experiments-2026-12-18.md) has the figures,
+the comparison and what was not run.

@@ -1,4 +1,4 @@
-# FORK-130 — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and two rounds of experiments
+# FORK-130 — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and three rounds of experiments
 
 **Status:** implemented on 2026-12-11 at the owner's request, as the first
 two stages of a rendering performance audit. Stage 1 is the instruments the
@@ -19,7 +19,14 @@ owner then had the build installed to play and said to land all three
 [a page of its own](FORK-130/experiments-2026-12-12.md)): it takes stalls
 out of play at the price of a longer load, and changes no picture. The
 owner had that build installed to play as well and said to land it
-(2026-12-18). See Validation for what was and was not run.
+(2026-12-18). A third round followed at the owner's word that day ("The
+third round" below, with
+[a page of its own](FORK-130/experiments-2026-12-18.md)): the browser
+builds its retained twin programs at startup, and HD textures are sharp
+the first time they are drawn. The HD part changes pictures: the owner
+was sent the side-by-side, had the build installed to play, and said to
+land it with the HD change (2026-12-18). See Validation for what was and
+was not run.
 
 **Inherited behaviour:** upstream has no GPU timing. The fork's benchmark
 suite (FORK-085) and samplers (FORK-087) measure processor time only, and
@@ -396,6 +403,69 @@ they make no GL object and load nothing, and with it 2,048 query objects
 are made at the first frame. The second round moves work from play to the
 load on purpose (above); its audit of all 26 stages logged nothing new.
 
+**The third round**
+([experiments-2026-12-18.md](FORK-130/experiments-2026-12-18.md),
+2026-12-18). The three leads the second round left: the browser's
+renderer cost, the HD images a load does not know, and a visible-window
+measurement. Again no steady frame changes; Render ms, Game ms and draw
+batches read the same before and after on Windows and in the browser.
+
+- **Browser: the retained twins join the startup batch**
+  (`GE_WEB_TWINS=0` leaves them out; FORK-025, FORK-090). The finding:
+  the browser's parallel shader batch built the interpreter's programs
+  only, so the level reflection's cube compiled each program's retained
+  twin at its first use, in play: five compiles on Streets (285 to 300 ms
+  in a minute, 85 ms the longest), two on Jungle, one on Depot. The batch
+  issues a finished program's twin into the same window of eight
+  (`gl_ret_program_build` split into `gl_ret_program_issue` and
+  `gl_ret_program_finish`). No shader compiles in play in four scenarios;
+  the slowest frame's work goes from 178 to 16-19 ms on Streets and 96 to
+  15 on Jungle; Depot's and Cradle's loads are 80 to 100 ms shorter,
+  since capturing their rooms built twins too. Price: startup shader
+  preparation 120-128 ms to 207-256 with the browser's shader cache warm,
+  and 1.0 s to 2.1 in a new profile. Captured frames show no
+  change: 47 of 52 are equal in two sessions each way, and the other five
+  differ between sessions of one path as well.
+- **The explosion's HD images belong to the effects** (no switch;
+  FORK-053). Its 28 fire and smoke images were in the pack's scope only
+  as the targets of remaps, so they had no group and every stage read
+  them in the background at its first explosion. A remap gives its image
+  the group of its `source` now. A stage's load is 29 to 56 ms longer and
+  makes 8 to 9 MB more textures in five scenarios.
+- **The install's own HD list** (`GE_HD_LEARN=0` for the old path, or a
+  file to keep the list in; `Data/hd_prefetch.txt`; FORK-053, FORK-090).
+  An image the load did not read is written there and read with the
+  stage's next load. Most were images the load had read: two cache
+  entries of the renderer with the same contents ask for one image, and
+  the second read it again; a line asks for one more texture of such an
+  image, up to four. Images read in play, 26 stages toured: 65, then 10
+  on a second visit; Streets' fight 16 to 0. Price: Streets' load 33 ms
+  and 16 MB of textures more, a tour's median stage 20 to 28 ms.
+- **These two change pictures and buy no frame time.** A texture is HD at
+  its first draw where it was drawn from the original image until a
+  background read came in. Against the build before, 9 and 10 of 13
+  frames differ on Depot's rockets (every explosion) and 4 and 7 on
+  Streets; Temple and Jungle are identical. The 1% low and the slowest
+  frame are within the runs' range in 54 runs. This is the owner's to
+  decide, with two frames side by side.
+- **One more shader:** `0000000001080108 10000200` is the 91st line of
+  [shaders_base.txt](../tools/shaders_base.txt); a new browser profile's
+  first mission compiled it in play (37 to 39 ms on Dam).
+- **The browser runner** keeps each run's game log and, with `GE_SHOT`, a
+  hash of each captured frame (FORK-085). A browser `GE_SHOT` frame was
+  black until now: the capture read `GL_RGB`, which WebGL refuses
+  (`gfx_sdl_maybe_screenshot` in
+  [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), browser build only).
+- **Losers and leads set aside,** with their figures on the page: the
+  room cache in the browser changes Render ms by -22% (Dam), -6%
+  (Cradle), +26% (Streets) and +13% (four-player Temple) and lengthens
+  loads by half, because its replay makes more calls into WebGL than the
+  interpreter it replaces and builds the level cube every frame, so the
+  default stays 0; the profile's other costs (the interpreter at 1.9 ms
+  of a 4.1 ms frame, the HUD's rectangles, the attribute calls at a
+  change of program) were sized and not acted on; the visible-window
+  measurement was not made, since it needs the machine free.
+
 **Shared hooks for later merges:** in inherited
 [gfx_opengl.cpp](../port/fast3d/gfx_opengl.cpp): the include, a call in
 `gfx_opengl_start_frame` and one in `gfx_opengl_end_frame`, and one
@@ -440,6 +510,31 @@ which calls `scan_periodic` and `scan_start`; in
 `hd_texture_ahead.cpp` in the `ge_hd_textures` library's list in
 `CMakeLists.txt`. All are fork files; `boss.c` and the game's own files
 are not touched.
+The third round's hooks, each marked `PERF(FORK-130)` but for the pack's
+group and the capture's format, which are fixes: in inherited
+[gfx_opengl.cpp](../port/fast3d/gfx_opengl.cpp), `GlRetBuild`,
+`gl_ret_program_issue` and `gl_ret_program_finish` in place of one
+`gl_ret_program_build`, which now calls them; in
+[shader_parallel.inl](../port/web/shader_parallel.inl) and
+[shader_parallel.h](../port/web/shader_parallel.h), `portWebTwinWanted`,
+`portWebTwinIssue`, `portWebTwinReady` and `portWebTwinFinish`; in
+[shader_prewarm.inl](../port/web/shader_prewarm.inl), the `twins` list in
+the batch's loop; in [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp),
+`ge_hd_node_lost` and its line in `gfx_release_cached_texture`; in
+[hd_texture_import.inl](../port/fast3d/hd_texture_import.inl),
+`ge_hd_stage_whole`, the `copies` loop in `ge_hd_upload_ahead`, the
+`ge_hd_node_lost` lines where a texture is dropped and the `trust` call
+that ends `ge_hd_start_frame`; in
+[hd_texture_prefetch.cpp](../port/fast3d/hd_texture_prefetch.cpp), the
+install's list (`load_learned_file`, `learn`, `trust`, the `copies`
+count in `rebuild`, `find` and `take_ready`); in
+[hd_textures.cpp](../port/fast3d/hd_textures.cpp), the list's path in
+`portTexturePackRoot` and the `learn` call in `lookup`; in
+[hd_texture_ahead.cpp](../port/fast3d/hd_texture_ahead.cpp), the waiting
+textures as a multimap; in
+[hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp), `Remap::group`;
+in [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), `__EMSCRIPTEN__` beside
+tvOS at the capture's read.
 
 **Sources:** [gfx_gpuprof.inl](../port/fast3d/gfx_gpuprof.inl),
 [port_profile.c](../port/src/port_profile.c),
@@ -453,6 +548,12 @@ are not touched.
 [the census](FORK-130/census-2026-12-11.md),
 [the experiments](FORK-130/experiments-2026-12-11.md),
 [the second round](FORK-130/experiments-2026-12-12.md),
+[the third round](FORK-130/experiments-2026-12-18.md),
+[shader_parallel.inl](../port/web/shader_parallel.inl),
+[shader_prewarm.inl](../port/web/shader_prewarm.inl),
+[hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp),
+[test_hd_prefetch.cpp](../scripts/port/test_hd_prefetch.cpp),
+[bench-audit.mjs](../web/tools/bench-audit.mjs),
 [hd_texture_ahead.cpp](../port/fast3d/hd_texture_ahead.cpp),
 [hd_texture_ahead.h](../port/fast3d/hd_texture_ahead.h),
 [hd_texture_import.inl](../port/fast3d/hd_texture_import.inl),
@@ -476,7 +577,8 @@ are not touched.
 [perf_markers.py](../scripts/port/perf_markers.py),
 [the arm contracts](../scripts/port/arm_rendering.md),
 `GE_GLASS_CUBE`, `GE_GRADE_MIPS`, `GE_ARM_MEMO`, `GE_EXPOSURE_DT`,
-`GE_HD_AHEAD`, `GE_HD_SCAN`, `GE_LOAD_THREAD`,
+`GE_HD_AHEAD`, `GE_HD_SCAN`, `GE_LOAD_THREAD`, `GE_HD_LEARN`,
+`GE_WEB_TWINS` (read in the browser build only),
 `GE_GPUPROF` and `GE_GPUPROF_MAX` in
 [port_console_env.h](../port/src/port_console_env.h), and
 [the guide](../scripts/port/benchmarks.md#gpu-time-by-pass).
@@ -634,8 +736,49 @@ are not touched.
   the Bright Builds checks pass. The second round's full sets (54
   benchmark runs, 26 stages) were not taken again on the merged tree.
 
+- The third round (2026-12-18, the final sources on `5d33d0fa`, hidden,
+  the HD pack, 1920x1080 on Windows; headless Chrome 158 on ANGLE's
+  Direct3D 11 at 1280x960 for the browser). Windows: 54 timing runs in one
+  session (six scenarios; the build before, the new build with
+  `GE_HD_LEARN=0`, and with a list), none disturbed: Render ms, Game ms
+  and draw batches equal, the 1% low and slowest frame within the runs'
+  range, loads 30 to 70 ms longer in five scenarios. Three tours of all
+  26 stages with `GE_HD_TRACE=1`: 65 images read in play before, 65 on a
+  first visit, 10 on a second; `--compare` finds a first visit's late
+  events the same but for one title glyph in the six multiplayer arenas,
+  which follows the two builds' different stamps. Pictures, 13 frames of
+  six scenarios against the build before: Temple and Jungle identical,
+  the others different in 1 to 10 frames, as the page's table has it; two
+  were looked at (an explosion and a wall, each from the original image
+  before and the HD image after) and sent to the owner. The check modes
+  on six scenarios: 325 adopted images read again, none different, 0
+  mismatches of GL state and of hoisted triangles, no listing different.
+  One Cradle frame varies from run to run in the build before as well.
+  Browser: four timing sessions (old, new, new, old) of four scenarios
+  and four picture sessions, with the figures above; a new profile's
+  first mission compiles nothing in play with the added shader line.
+  `test_hd_textures.sh` with the new
+  [test_hd_prefetch.cpp](../scripts/port/test_hd_prefetch.cpp) and
+  `test_harness_widths.sh` pass in the container; the 64-bit gate
+  compiled 401, 452 and 450 files with 0 failed (`narrowing` 0,
+  `unprototyped` 3 allowed, 121 pointer types as pinned);
+  `lp64_casts.py`, `lp64_overlays.py` (1,662 sites), the bench, marker,
+  late-load and inventory tests, the settings checks, Prettier on the
+  runner, the web app's 308 unit tests and the Bright Builds checks pass; the gallery was regenerated
+  with 0 changed image cells. Not run: a visible window, another GPU,
+  driver or browser, a phone or tablet, the Linux, macOS and 64-bit
+  Windows games, a custom pack, the wardrobe, ADS and Pose Lab harnesses
+  (nothing of the arms changed). The owner's play of the installed build
+  is known only from its log: one start and one load of Dam, which read
+  143 images with the load and wrote four lines for Dam to the main
+  folder's `Data/hd_prefetch.txt`; what the owner looked at is not
+  recorded, and the browser part cannot be played in that build. The timing and
+  picture sets were taken before the capture's read and the shader line
+  changed; neither changes the Windows game's code (its boot compiles one
+  more program), and one run of Dam with the final build read the same.
+
 The run folders, the reference builds and the results files of every stage
-were deleted after the runs; these figures and the three pages are the
+were deleted after the runs; these figures and the four pages are the
 record.
 
 **Input idioms:** no menu, prompt or setting was added.

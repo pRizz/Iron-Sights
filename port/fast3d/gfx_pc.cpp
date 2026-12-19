@@ -2178,8 +2178,14 @@ extern "C" void gfx_async_apply_pending(void) {
  * GE_FREE_TEXTURE_IDS_MAX: the growth soak (GE_SOAK) saw it grow with every
  * new peak of cache use, each parked id keeping its texture's storage. */
 #define GE_FREE_TEXTURE_IDS_MAX 128
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+static bool ge_hd_node_lost; /* PERF(FORK-130), hd_texture_import.inl: the stage stops learning what play reads */
+#endif
 static void gfx_release_cached_texture(const TextureCacheValue& texture) {
     if (texture.hd_bytes) {
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+        ge_hd_node_lost = true;
+#endif
         gfx_rapi->delete_texture(texture.texture_id);
         return;
     }

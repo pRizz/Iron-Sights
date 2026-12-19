@@ -147,6 +147,24 @@ the worst frame of play was 100 to 155 ms in 17 of them and is 4.8 to
 ms to 6,915 in all. [FORK-130's page](FORK-130/experiments-2026-12-12.md)
 has the tables and what was not run (a visible window, other drivers).
 
+**The browser's retained twins and the install's HD list (FORK-130,
+2026-12-18).** Two more kinds of first-use work moved into loading. The
+browser's startup batch built the interpreter's programs only, so the
+level reflection's first use of a program compiled its retained twin in
+play, 11 to 85 ms each (Streets: five, 285 to 300 ms in a minute); the
+batch builds each listed program's twin now (`GE_WEB_TWINS=0` for the old
+path), for a startup 0.1 s longer with a warm shader cache and 1.1 s with
+a cold one. HD images a stage's load did not read are recorded on first
+use in `Data/hd_prefetch.txt` and read with that stage's next load, as
+`Data/shaders.txt` does for shaders (`GE_HD_LEARN=0` for the old path);
+the explosion's images are read with every stage. Audited on all 26
+stages: images read in play 65 before, 65 on a first visit and 10 on a
+second; the same late events on a first visit; loads 28 and 20 ms longer
+in the median stage. `0000000001080108 10000200` is the 91st line of the
+shipped shader list: a new browser profile's first mission compiled it in
+play. [FORK-130's page](FORK-130/experiments-2026-12-18.md) has the
+tables.
+
 **Not covered:** the watch and pause menus (the tour does not open them), MP
 with more than two players, weapons other than those a stage starts with,
 explosions, non-default display modes. Custom HD packs keep their background

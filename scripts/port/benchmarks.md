@@ -232,6 +232,20 @@ settings and saves the game's frame log beside the plan. `collect` turns one or
 more such folders into the usual results file and report; give it a "before"
 and an "after" folder to compare two runtimes.
 
+Beside each run's frame log the tool keeps the game's own log (`<run>.log`,
+and `first-launch.log` for the first launch): the `ge: late load:` lines,
+which name work done in play, and the startup shader preparation time are
+there. A plan made with `--env GE_SHOT=300 --env GE_EXPOSURE_DT=0.016667`
+also gets `<run>.shots.json`, the SHA-256 of each captured frame; two
+folders whose files are equal drew the same pictures. Thirteen equal hashes
+in one file mean the capture failed, not that nothing moved.
+
+A switch between an old path and a new one goes in the plan (`--env`), so
+both sides are one runtime in two folders. The first launch plays before any
+plan entry; `MIDAS_BENCH_FIRST_ENV='{"GE_X":"0"}'` gives it variables too,
+which matters for a switch that changes startup. Each session is a new
+browser profile, so its first launch compiles every shader cold.
+
 Read browser results differently:
 
 - **Compare Render ms and Game ms, not fps.** The browser schedules frames

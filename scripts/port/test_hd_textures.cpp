@@ -219,6 +219,34 @@ static void resampling() {
     assert(resample(Image{}, 4, 4).rgba.empty());
 }
 
+// FORK-130: an image the scope names only as a remap's has no group from the
+// sources; the remap's "source" folder gives the native texture its group, so
+// a stage's prefetch reads it. The pack's own key keeps none: nothing draws it.
+static void remap_groups(const std::string &root) {
+    // Arrange: D is in the fixture's ZIP and in no source.
+    const std::string sources = R"({"textures": ["GOLDENEYE/Areas/A/GOLDENEYE#AAAA0001#3#1_all.png"]})";
+    const std::string remaps = R"({"remaps": [
+        {"pack_key": [3722248196, 0, 3, 1], "native_key": [305397770, 0, 3, 1],
+         "source": "GOLDENEYE/Areas/Mission 03 - Runway/GOLDENEYE#DDDD0004#3#1_all.png"},
+        {"pack_key": [3722248196, 0, 3, 1], "native_key": [305397771, 0, 3, 1]},
+        {"pack_key": [2863267841, 0, 3, 1], "native_key": [305397772, 0, 3, 1],
+         "source": "GOLDENEYE/Areas/Mission 03 - Runway/x.png"}]})";
+    Scope scope;
+    assert(parse_scope({sources}, {remaps}, scope));
+    Pack pack;
+    // Act
+    pack.index(root, scope, everything_downloaded);
+    // Assert
+    const Entry *named = pack.find(Key{0x1234000A, 0, 3, 1});
+    assert(named && named->group == 3);                       // from the remap's source
+    const Entry *bare = pack.find(Key{0x1234000B, 0, 3, 1});
+    assert(bare && bare->group == 0);                         // no source, no group, as before
+    const Entry *own = pack.find(Key{0xDDDD0004, 0, 3, 1});
+    assert(own && own->group == 0);                           // the pack's key itself is not prefetched
+    const Entry *listed = pack.find(Key{0x1234000C, 0, 3, 1});
+    assert(listed && listed->group == kGroupEffects);         // a listed image's own group wins
+}
+
 int main(int argc, char **argv) {
     assert(argc == 2);
     identity();
@@ -228,6 +256,7 @@ int main(int argc, char **argv) {
     names();
     pack(argv[1]);
     custom_packs(argv[1]);
+    remap_groups(argv[1]);
     std::printf("hd textures: ok\n");
     return 0;
 }

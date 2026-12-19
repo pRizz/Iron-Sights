@@ -1104,8 +1104,10 @@ static void gfx_sdl_maybe_screenshot(void) {
     uint8_t *px = (uint8_t *)SDL_calloc(1, padded * h);
     if (!px) return;
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
-#if defined(__APPLE__) && TARGET_OS_TV
-    { /* TV-002: OpenGL ES reads GL_RGBA; GL_RGB is not guaranteed */
+#if (defined(__APPLE__) && TARGET_OS_TV) || defined(__EMSCRIPTEN__)
+    { /* TV-002: OpenGL ES reads GL_RGBA; GL_RGB is not guaranteed. WebGL
+       * refuses GL_RGB outright (0x0502), and every browser GE_SHOT frame
+       * was black until FORK-130's third round read it this way. */
         uint8_t *rgba = (uint8_t *)SDL_malloc((size_t)w * h * 4);
         if (!rgba) { SDL_free(px); return; }
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);

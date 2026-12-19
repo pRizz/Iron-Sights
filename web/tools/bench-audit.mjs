@@ -8,6 +8,9 @@
 // MIDAS_BENCH_PROFILE=1 (Chromium) also records a CPU profile of each run, from
 // the moment the player has control to the end, as <run>.cpuprofile;
 // scripts/port/bench/bench_profile_web.py reads it.
+// Each run also leaves <run>.log, the game's own log with its `ge: late load:`
+// lines, and, when its env has GE_SHOT, <run>.shots.json: the SHA-256 of each
+// captured frame, for comparing a change's pictures with the old path's.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -99,7 +102,14 @@ const started = () =>
     });
 
 async function firstLaunch() {
-    current = { env: {}, ini: '[display]\nmaxfps=60\nmusic_volume=0\nsfx_volume=0\n', files: {} };
+    // MIDAS_BENCH_FIRST_ENV: a JSON object of GE_ variables for the first
+    // launch, whose log (first-launch.log) holds a new browser profile's
+    // cold shader preparation time.
+    current = {
+        env: JSON.parse(process.env.MIDAS_BENCH_FIRST_ENV ?? '{}'),
+        ini: '[display]\nmaxfps=60\nmusic_volume=0\nsfx_volume=0\n',
+        files: {},
+    };
     await page.goto(origin + '?controls');
     await page.locator('#rom-file').setInputFiles(resolve(rom));
     const play = page.getByRole('button', { name: 'Play GoldenEye' });
@@ -116,6 +126,7 @@ async function firstLaunch() {
     assert.ok(await keepRunning(60_000), 'The first launch never left its startup screen');
     assert.equal(await page.evaluate(() => benchAuditGame._portWebIconStageBusy()), 0);
     await page.waitForTimeout(3000); // the icon cache reaches IndexedDB
+    await writeFile(resolve(output, 'first-launch.log'), (await gameLog()).join('\n') + '\n');
 }
 
 const profiling = process.env.MIDAS_BENCH_PROFILE === '1';
@@ -164,6 +175,32 @@ async function measure(run) {
         run.frame_log,
     );
     await writeFile(resolve(output, run.log_name), frames);
+    // The game's own log, for its `ge: late load:` lines (FORK-130): what a
+    // slow frame of the run was doing.
+    await writeFile(resolve(output, run.log_name.replace(/\.csv$/, '.log')), log.join('\n') + '\n');
+    // GE_SHOT pictures, when the run's env asks for them: each one's SHA-256,
+    // so a change's pictures can be compared with the old path's. The
+    // pictures themselves are not kept.
+    const shots = await page.evaluate(async () => {
+        const fs = benchAuditGame.FS;
+        const found = {};
+        for (const name of fs
+            .readdir(fs.cwd())
+            .filter((entry) => /^shot_\d+\.bmp$/.test(entry))
+            .sort()) {
+            const digest = await crypto.subtle.digest('SHA-256', fs.readFile(name));
+            found[name] = Array.from(new Uint8Array(digest), (byte) =>
+                byte.toString(16).padStart(2, '0'),
+            ).join('');
+            fs.unlink(name);
+        }
+        return found;
+    });
+    if (Object.keys(shots).length)
+        await writeFile(
+            resolve(output, run.log_name.replace(/\.csv$/, '.shots.json')),
+            JSON.stringify(shots, null, 2) + '\n',
+        );
     return log;
 }
 

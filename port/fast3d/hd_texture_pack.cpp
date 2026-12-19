@@ -233,6 +233,11 @@ bool parse_scope(const std::vector<std::string> &sources, const std::vector<std:
                 if (!remap.keep_rows || remap.keep_rows > remap.of_rows) continue;
             }
             remap.masked = masked != o.end() && masked->second.is<bool>() && masked->second.get<bool>();
+            /* FORK-130: its folder, so the stage's prefetch reads it (hd_texture_prefetch.h). */
+            const auto source = o.find("source");
+            if (source != o.end() && source->second.is<std::string>()) {
+                remap.group = group_of_path(source->second.get<std::string>());
+            }
             scope.keys.insert(key);
             scope.remaps.emplace(key, remap);
         }
@@ -266,6 +271,10 @@ void Pack::add(const Key &key, const Entry &entry, const Scope &scope) {
         remapped.keep_rows = it->second.keep_rows;
         remapped.of_rows = it->second.of_rows;
         remapped.masked = it->second.masked;
+        /* FORK-130: an image that is in the scope only as a remap has no group
+         * of its own, and with none no stage's load read it: the explosion's
+         * fire and smoke frames were read at each stage's first explosion. */
+        if (!remapped.group) remapped.group = it->second.group;
         entries_.emplace(it->second.native, remapped);
     }
 }

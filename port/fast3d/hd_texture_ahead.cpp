@@ -15,7 +15,7 @@ struct Made {
     unsigned width = 0, height = 0;
     uint64_t digest = 0;
 };
-std::map<std::string, Made> g_made;
+std::multimap<std::string, Made> g_made; /* an image the stage makes two textures of is here twice */
 uint64_t g_bytes = 0;
 unsigned g_uploaded = 0, g_adopted = 0, g_cut = 0, g_unsuited = 0, g_dropped = 0, g_checked = 0, g_differed = 0;
 
@@ -54,7 +54,7 @@ void put(const std::string &name, const Image &image, uint32_t texture) {
     made.width = image.width;
     made.height = image.height;
     if (mode() == kCheck) made.digest = digest_of(image);
-    g_made[name] = made;
+    g_made.emplace(name, made);
     g_bytes += gl_bytes(image.width, image.height);
     ++g_uploaded;
 }
