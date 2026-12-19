@@ -15,8 +15,11 @@ scripted window with no display. On 2026-12-18 the owner asked for "a
 similar drag and drop first time experience" on the Mac, and the macOS
 build got the same window that day ("macOS" below), on branch
 `claude/rom-drag-drop-onboarding-14fc83`; it is audited there without a
-player, and no person has yet seen it on a Mac's screen or dropped a file
-on it.
+player. The owner then started it on the Mac with an empty folder, gave
+it the ROM through the window and reported "done looks good"; that run's
+log shows the ROM taken and copied and the game starting, and no open
+panel, so Choose File... is not known to have been tried by a person on a
+Mac either.
 
 **Inherited behaviour:** `romdataInit` (`port/src/romdata.c`) runs before
 the game has a window. With no usable ROM it shows SDL's message box, which
@@ -293,9 +296,22 @@ SDL 2.32.10), every run hidden:
   `midas.galleryDefer`; `hand_gallery.py verify --allow-pending` passes):
   the change touches `CMakeLists.txt` and files under `port/` that draw no
   hand, arm or weapon, and none in the strict tier.
-- Not checked on a Mac: the window on a screen, a file dragged from
-  Finder, the open panel, Open Data Folder, the pointer over the game
-  afterwards, a ROM in Desktop, Documents or Downloads (macOS may ask once
-  whether the game may read it), the copy-failure box, and fullscreen.
-  FORK-093's rules ask for a person at each box or panel the game first
-  reaches on macOS, so this waits on the owner before it goes to `main`.
+- By the owner, on the Mac, the same day: the game started by hand, shown,
+  with an empty root of its own (`GE_DATA_ROOT`), after a list of five
+  things to try (the window in front with the pointer shown, a refused
+  file, Choose File... and Cancel, Open Data Folder, the ROM dragged from
+  Finder). They reported "done looks good". The run's log has `ge: rom
+  setup: window open`, the ROM loaded from its place in another folder as
+  "(the ROM setup window)" and `kept as` its copy in the root's `Data`.
+  The game then made its own window in the system's fullscreen with a 3456
+  x 2168 drawable on the 1728 x 1117 display, so the game keeps its Retina
+  pixels after the setup window; it prepared its weapon icons, played
+  about 1,200 frames and closed, its render thread joined. That log has no
+  `ge: mac panel:` line and no refusal, so the file was not chosen in the
+  panel and no file was refused in that run.
+- Not checked on a Mac: the open panel from this window (Choose File...,
+  and that its Return does not open it again), a refused file on a
+  screen, a ROM in Desktop, Documents or Downloads (macOS may ask once
+  whether the game may read it), and the copy-failure box. Open Data
+  Folder logs nothing, so the log cannot say whether it was pressed. The
+  window itself is never fullscreen.
