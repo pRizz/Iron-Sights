@@ -368,6 +368,8 @@ The switches the audit's refactors keep (FORK-130), each read once at start:
 | `GE_GLASS_CUBE=0` | the level cube is built when a glass span opens | `GE_GLASS_CUBE=check`: `ge: glasscube:` lines |
 | `GE_GRADE_MIPS=0` | Tone Mapping builds whole mip chains | the pictures |
 | `GE_ARM_MEMO=0` | the pistol arm works every point out every frame | `GE_GRIP_MEMO_CHECK=1`: `ge: grip memo:` lines |
+| `GE_TEXT_RING=0` | every copy of an outlined glyph goes through `gfx_sp_tri1` | `GE_TEXT_RING=check`: `ge: textring:` lines |
+| `GE_WEB_BORDER=0` | the browser sends a program its border flags at every sampler change | `GE_WEB_BORDER=check`: `ge: webborder:` lines |
 
 ## Profiling
 

@@ -58,6 +58,7 @@ struct ShaderProgram {
     GLint three_point_filter_locations[2];
 #ifdef __EMSCRIPTEN__
     GLint web_border_locations[2];
+    GLfloat web_border_pushed[2][3]; /* PERF(FORK-130): what this program was last sent (port/web/sampler.cpp) */
 #endif
     /* GE retained geometry (below): the fragment shader object outlives the
      * link so the twin program can share it, plus the ids its features come from */
@@ -198,7 +199,7 @@ static void gfx_opengl_vertex_array_set_attribs(struct ShaderProgram* prg) {
 
 static void gfx_opengl_set_uniforms(struct ShaderProgram* prg) {
 #ifdef __EMSCRIPTEN__
-    portWebSamplerSync(prg->web_border_locations);
+    portWebSamplerSync(prg->opengl_program_id, prg->web_border_locations, prg->web_border_pushed);
 #endif
     if (prg->frame_count_location >= 0) {
         glUniform1i(prg->frame_count_location, frame_count);
@@ -979,7 +980,7 @@ static struct ShaderProgram* gfx_opengl_shader_build_finish(struct GlShaderBuild
     prg->three_point_filter_locations[0] = glGetUniformLocation(shader_program, "three_point_filter0");
     prg->three_point_filter_locations[1] = glGetUniformLocation(shader_program, "three_point_filter1");
 #ifdef __EMSCRIPTEN__
-    portWebSamplerFind(shader_program, prg->web_border_locations);
+    portWebSamplerFind(shader_program, prg->web_border_locations, prg->web_border_pushed);
 #endif
 
     gfx_opengl_load_shader(prg);
@@ -1276,7 +1277,10 @@ extern "C" bool gfx_opengl_web_sampler_flags_changed(int tile, bool linear_filte
 }
 
 extern "C" void gfx_opengl_web_sampler_sync(void) {
-    if (gl_current_prg && !gl_ret_active) portWebSamplerSync(gl_current_prg->web_border_locations);
+    if (gl_current_prg && !gl_ret_active) {
+        portWebSamplerSync(gl_current_prg->opengl_program_id, gl_current_prg->web_border_locations,
+                           gl_current_prg->web_border_pushed);
+    }
 }
 #endif
 
@@ -2402,6 +2406,7 @@ struct GlRetainedProgram {
     GLint frame_count_location, noise_scale_location, three_point_filter_locations[2];
 #ifdef __EMSCRIPTEN__
     GLint web_border_locations[2];
+    GLfloat web_border_pushed[2][3]; /* PERF(FORK-130): what this program was last sent (port/web/sampler.cpp) */
 #endif
     /* uniform value cache: a program object keeps its uniforms between binds,
      * so a retained draw uploads only what changed since this program's last
@@ -2762,7 +2767,7 @@ static GlRetainedProgram* gl_ret_program_finish(struct GlRetBuild* b) {
     rp.three_point_filter_locations[0] = glGetUniformLocation(program, "three_point_filter0");
     rp.three_point_filter_locations[1] = glGetUniformLocation(program, "three_point_filter1");
 #ifdef __EMSCRIPTEN__
-    portWebSamplerFind(program, rp.web_border_locations);
+    portWebSamplerFind(program, rp.web_border_locations, rp.web_border_pushed);
 #endif
     /* back to the interpreter's program: the caller expects it current */
     if (gl_current_prg != nullptr) {
@@ -2956,7 +2961,7 @@ static void gl_ret_draw(int desc, const uint16_t* idx, uint32_t nidx, const floa
     }
     gl_ret_active = true;
 #ifdef __EMSCRIPTEN__
-    portWebSamplerSync(rp->web_border_locations);
+    portWebSamplerSync(rp->program, rp->web_border_locations, rp->web_border_pushed);
 #endif
     if (gl_ret_vaos) {
         if (d.vao == 0) {

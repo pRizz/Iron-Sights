@@ -687,9 +687,19 @@ traps a pause through an uninstrumented function kept: Render ms -33 to
 links with them, to reproduce an abort. Only this browser
 and machine were measured. `icon-stage-audit` misses the "Starting
 GoldenEye" label in about half its runs on the runtime before as well;
-that is not this change's. Next action: a play of the site in a real
-browser, a merge of `main` before landing, then the leads in
-`fork_changes/FORK-130/experiments-2026-12-19.md`.
+that is not this change's.
+
+**Outlined text and border flags (FORK-130's fifth round), 2026-12-19:**
+an outlined glyph's ring of copies (32 at 1280x960) was 42 to 68% of the
+triangles drawn in a frame; the copies after the first are now written
+from the first's two triangles (`GE_TEXT_RING=0` for the old path, all
+builds), and a program is not sent border flags it already holds
+(`GE_WEB_BORDER=0`, browser only). Headless Chrome, 64 runs: Render ms -5
+to -8% single-player and -19% in four-player Temple, draws and pictures
+the same, both check modes 0 mismatches. Only this browser and machine
+were measured. Next action: a play of the site in a real browser, then
+the leads in
+`fork_changes/FORK-130/experiments-2026-12-19-b.md`.
 
 **Retained twins at startup (FORK-130), 2026-12-18:** the parallel shader
 batch built the interpreter's programs only, so the level reflection's cube

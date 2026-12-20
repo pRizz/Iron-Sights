@@ -15,7 +15,12 @@ change is needed. Previously a HUD glyph could leave `uWebBorder0` at
 making a single frame sample transparent black. The web-only hook in
 `port/fast3d/gfx_pc.cpp` flushes queued triangles before the uniform changes;
 `port/fast3d/gfx_opengl.cpp` and `port/web/sampler.*` own the sampler flag and
-uniform synchronization. No user setting or default changes. In a matched
+uniform synchronization. Since FORK-130's fifth round (2026-12-19) each
+program remembers the flags it was last sent and an equal value is not sent
+again (`web_border_pushed`; `GE_WEB_BORDER=0` sends every time as before,
+`GE_WEB_BORDER=check` reads the program's value back where a send is
+skipped). The fault above was a flag another draw had set in the same
+program, which the remembered value records, so such a draw still sends. No user setting or default changes. In a matched
 headed Chrome Dam cutscene, two one-frame reservoir drops in the baseline
 became zero with the fix while the location caption remained visible. A
 scripted early-gameplay firing capture removed the three large one-frame sky

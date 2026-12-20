@@ -1,4 +1,4 @@
-# FORK-130 — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and four rounds of experiments
+# FORK-130 — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and five rounds of experiments
 
 **Status:** implemented on 2026-12-11 at the owner's request, as the first
 two stages of a rendering performance audit. Stage 1 is the instruments the
@@ -33,8 +33,16 @@ tenth of the functions it did for its pauses, and its renderer takes 29
 to 35% less processor time; with Emscripten's assertions off as well, at
 the owner's word (2026-12-19), 33 to 40% less. The owner said to land
 it the same day; a preview of the site was served for a play, and
-whether it was played is not recorded. See Validation for what was and
-was not run.
+whether it was played is not recorded. A fifth round the same day ("The
+fifth round" below, with
+[a page of its own](FORK-130/experiments-2026-12-19-b.md)) found that
+outlined HUD text was 42 to 68% of the triangles drawn in a frame and
+writes an outline's copies from its first: the browser's renderer takes
+5 to 19% less processor time and the Windows game's 2 to 15%. The owner
+had the build installed to play and said to land it (2026-12-19); the
+installed game's log shows one start and one load of Dam, and what was
+looked at, there or in the browser preview, is not recorded. See
+Validation for what was and was not run.
 
 **Inherited behaviour:** upstream has no GPU timing. The fork's benchmark
 suite (FORK-085) and samplers (FORK-087) measure processor time only, and
@@ -545,6 +553,61 @@ batches read the same before and after on Windows and in the browser.
   rectangles (0.48 in a four-player match) and Baked Lighting's bake
   (0.15).
 
+**The fifth round**
+([experiments-2026-12-19-b.md](FORK-130/experiments-2026-12-19-b.md),
+2026-12-19). The owner asked for the browser leads the fourth left.
+
+- **The finding:** outlined HUD text (FORK-056) repeats each glyph round
+  a ring, 32 copies at 1280x960, 40 at 1080p and 72 at 2160p, and each
+  copy went through `gfx_sp_tri1` twice. A counting build put the copies
+  at 198 to 904 a frame in four scenarios (1,922 at most): 42 to 68% of
+  every triangle drawn. The fourth round's "HUD rectangles" were these.
+- **An outline's copies are written from the first**
+  ([gfx_pc.cpp](../port/fast3d/gfx_pc.cpp), `gfx_text_ring_*` and the
+  loop in `gfx_draw_rectangle`). The first copy goes through
+  `gfx_sp_tri1` as before; if that wrote exactly its two triangles to
+  the vertex buffer, each further copy is that block with its six
+  positions put in: the same floats, counters and buffer flushes.
+  Anything else and the glyph goes the long way. Old path:
+  `GE_TEXT_RING=0`. Check mode: `GE_TEXT_RING=check`, `ge: textring:`
+  lines. All builds.
+- **A program is not sent border flags it already holds** (browser,
+  FORK-024; [sampler.cpp](../port/web/sampler.cpp) and
+  `web_border_pushed` in
+  [gfx_opengl.cpp](../port/fast3d/gfx_opengl.cpp)). Both tiles' flags
+  went to the program at every sampler change and change of program.
+  Each program now remembers what it was last sent. Old path:
+  `GE_WEB_BORDER=0`. Check mode: `GE_WEB_BORDER=check` reads the
+  program's value back where a send is skipped, `ge: webborder:` lines.
+- **Browser figures,** headless Chrome 158 on ANGLE's Direct3D 11,
+  1280x960, eight sessions of eight runs, none left out. Render ms, the
+  runtime of `fcc9d3b7` against this round's: Dam 0.92 to 0.86 (-7%),
+  Streets 1.01 to 0.93 (-8%), Cradle 1.40 to 1.33 (-5%), four-player
+  Temple 1.43 to 1.16 (-19%). The outline alone: -2, -7, -3 and -15%;
+  the flags alone: -5, -3, -3 and -3% (beyond the runs' range on Dam
+  and Cradle). Game ms, draws (94, 133, 208, 165), loads and the 1% low
+  are the same. Profiles: the main thread 3.75 to 3.34 ms a frame in
+  Temple and 3.48 to 3.24 in Cradle, `gfx_sp_tri1` itself 0.642 to
+  0.328 and 0.669 to 0.581, `uniform3fv` 0.021-0.044 to 0.001-0.005.
+- **Windows figures,** the smoke benchmark, hidden, 1920x1080 with the
+  owner's HD pack, 36 runs: Render ms on the default preset Cradle 0.86
+  to 0.82 (-5%), Dam 0.52 to 0.51 (-2%), four-player Temple 0.82 to
+  0.71 (-14%); on the matched preset 0.83 to 0.80, 0.46 to 0.45 (both
+  within the runs' range) and 0.77 to 0.65 (-15%). The frame rate does
+  not move (the render thread does not limit it), nor do Game ms or
+  draws.
+- **Pictures:** the same. On Windows every compared frame of the old
+  path, the new and the check mode is equal but one Streets frame of one
+  run (5 pixels by 1 level, away from text), which eight further runs
+  did not show again. In the browser Streets is equal in every session
+  and the other three differ only as two runs of one path do (1 or 2
+  pixels by 1 level in Temple).
+- **Leads,** sized on the page and not acted on: the arm mesh in a
+  four-player match (0.2 ms a frame, under the arm contracts), a vertex
+  array object for each program (0.06 ms, every pass to go through),
+  `bufferData` (0.09 to 0.16) and what is left of the interpreter (1.1
+  to 1.6).
+
 **Shared hooks for later merges:** in inherited
 [gfx_opengl.cpp](../port/fast3d/gfx_opengl.cpp): the include, a call in
 `gfx_opengl_start_frame` and one in `gfx_opengl_end_frame`, and one
@@ -624,7 +687,19 @@ in `gfx_sdl_init`, the `emscripten_sleep(0)` after `SDL_GL_SwapWindow`,
 entry of `gfx_sdl`; in [emscripten.cmake](../cmake/emscripten.cmake),
 `GE_WEB_ASYNCIFY_INDIRECT`, `GE_WEB_ASSERTIONS` and their link options;
 in [web_build.py](../scripts/port/web_build.py), `check_pauses`,
-`--asyncify-indirect` and `--assertions`. An upstream change that adds a wait to the
+`--asyncify-indirect` and `--assertions`. The fifth round's, marked
+`PERF(FORK-130)`: in inherited [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp),
+`gfx_text_ring_mode`, `GfxTextRing`, `gfx_text_ring_keep`, `_copy`,
+`_write`, `_checked` and `_mark` before `gfx_draw_rectangle`, and its
+loop over the ring, which upstream writes as two `gfx_sp_tri1` calls a
+rectangle; in [gfx_opengl.cpp](../port/fast3d/gfx_opengl.cpp),
+`web_border_pushed` in `ShaderProgram` and in the retained program's
+record and the three arguments of `portWebSamplerSync` and
+`portWebSamplerFind` at their five calls, all under `__EMSCRIPTEN__`; in
+[sampler.cpp](../port/web/sampler.cpp), `samplerMode` and
+`samplerChecked`. A change to what `gfx_sp_tri1` writes first for a
+vertex (x, then y, turned over when the framebuffer is) makes the kept
+block fail its own check, and the outline then goes the long way. An upstream change that adds a wait to the
 browser's frame, or calls the swap from a second place, meets the check.
 
 **Sources:** [gfx_gpuprof.inl](../port/fast3d/gfx_gpuprof.inl),
@@ -641,6 +716,8 @@ browser's frame, or calls the swap from a second place, meets the check.
 [the second round](FORK-130/experiments-2026-12-12.md),
 [the third round](FORK-130/experiments-2026-12-18.md),
 [the fourth round](FORK-130/experiments-2026-12-19.md),
+[the fifth round](FORK-130/experiments-2026-12-19-b.md),
+[sampler.cpp](../port/web/sampler.cpp),
 [emscripten.cmake](../cmake/emscripten.cmake),
 [web_asyncify.py](../scripts/port/web_asyncify.py),
 [web_asyncify_reviewed.txt](../scripts/port/web_asyncify_reviewed.txt),
@@ -938,8 +1015,43 @@ browser's frame, or calls the swap from a second place, meets the check.
   Temple drew 164 batches a frame in that one recorded run where the
   sets before the merge read 165; that was not traced.
 
+- The fifth round (2026-12-19, the sources on `fcc9d3b7`). Browser:
+  eight timing sessions of four scenarios and two repeats (the runtime
+  before, each change alone, both; one order and its reverse), 64 runs,
+  none left out, no `ge: late load:` line in any; five picture sessions
+  with the check modes on in one, and four more of Temple with the
+  frames kept; one profiled session before and after. Windows, hidden:
+  the smoke benchmark against the game of `fcc9d3b7` (36 runs), one
+  profiled run of each on Temple and Streets, four scenarios at
+  1280x960 with the old path twice, the new path and the check mode,
+  and Streets four more times each way. Check modes: 5,600,000 outline
+  copies written both ways on Windows and as many in the browser, 0
+  mismatches; 3,200,000 skipped sends read back, 0 mismatches.
+  On the new runtime: `web_build.py video` passes its pause check (163
+  functions, 23 reviewed), `sampler-audit` (10 cases),
+  `launcher-game-audit` and `touch-game-audit` pass. `render-flash-audit`,
+  the real-ROM check for the fault the border flags fixed, fails 41
+  seconds in on the new runtime and the same way on the runtime of
+  `fcc9d3b7`: its click on Resume game is covered by the startup screen,
+  after the game has drawn 240 frames. That is the audit's own fault,
+  older than this round and not fixed here, so the flags' check mode and
+  the pictures stand in for it. The Windows game builds and the hand
+  gallery was regenerated with 0 changed image cells. The 64-bit gate
+  compiled 401, 452 and 450 files with 0 failed (`narrowing` 0,
+  `unprototyped` 3 allowed, 121 pointer types as pinned);
+  `lp64_casts.py`, `lp64_overlays.py`, `test_gl_queries.py`,
+  `test_hud.sh`, `test_open_fonts.sh`, `test_enhanced_fonts.sh`,
+  `test_web_spike.py`, `test_perf_markers.py` and the marker, inventory,
+  What's New and Bright Builds checks pass.
+  Not run: a visible window, another GPU, driver or browser, a phone or
+  tablet, a resolution other than those two (the outline has more
+  copies at a higher one), the Linux, macOS and 64-bit Windows games,
+  `room_cache=2`, the late-load audit (neither change adds or moves a
+  load) and a recorded play by the owner (one start and one load of Dam
+  in the installed game's log).
+
 The run folders, the reference builds and the results files of every stage
-were deleted after the runs; these figures and the five pages are the
+were deleted after the runs; these figures and the six pages are the
 record.
 
 **Input idioms:** no menu, prompt or setting was added.
