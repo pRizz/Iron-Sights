@@ -1049,6 +1049,14 @@ display and accepted a plan for it the same day
   A row under HDR Output in both menus, 0 to 100% in steps of 5, default
   75, `hdr_brightness` in `[display]`; it changes as it is moved. Windows
   has HDR Paper White for this and does not get the row.
+  - **The comparison profile (2026-12-20).** `lp64_equiv_profile.py`'s
+    `ALL_ON` must name every fork setting, and the key was not added to it
+    with the row: `test_lp64_equiv_cases.py` runs only in CI's tests job,
+    which the branch `macos/strict` never reached, so it failed on the
+    first push to `main` with this work and that push published no build.
+    The profile now sets `hdr_brightness` to 100. Only the macOS and Apple
+    TV presenters read the key, so the Linux comparison builds' pictures
+    cannot follow it; no comparison set was rerun.
   - **What it is:** the share of the screen's HDR range the whole picture
     takes; the rest stays as room for highlights. The owner chose a share
     of the range over a fixed multiplier, and the whole frame (HUD, text

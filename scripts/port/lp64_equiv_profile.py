@@ -49,6 +49,8 @@ ALL_ON = {
     # too (PROFILE_ENV).
     'font_style': 2,
     'glass_reflections': 1, 'graphics_look': 0, 'graphics_viewmodel': 1, 'gun_glint': 1,
+    # HDR Brightness (MAC-007, FORK-082) at its top; only the macOS and Apple TV presenters read it
+    'hdr_brightness': 100,
     'hdr_output': 1, 'hdr_paper_white': 200, 'hdr_peak': 1000, 'headshots_only': 1,
     'headshots_only_melee': 1, 'hip_arms': 1, 'hit_markers': 1, 'hit_sounds': 1, 'kill_markers': 1,
     'knife_ads': 1, 'lean_tilt': 12, 'leaning': 1, 'ludicrous_sprint': 1, 'mission_hints': 1, 'noclip_view': 10,
