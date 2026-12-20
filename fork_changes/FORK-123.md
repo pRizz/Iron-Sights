@@ -2145,9 +2145,9 @@ tree and both tvOS trees build. In the tvOS simulator the legal screen with
 Enhanced fonts has no stub under the digits of "(c) 1997". A simulator run
 with `GE_WEB_BORDER=check` logged no mismatch, but it drew only 7 pictures
 and never reached the 200,000 skipped sends at which the check reports its
-count, so that says little. Not measured on the merged tree: frame time on
-the Apple TV, and the menus on the Apple TV itself, which wait for the
-owner's look. One gallery regeneration on the laptop for `macos/strict` now
+count, so that says little. The owner then looked at the menus on their
+Apple TV with this build installed: the text is clean, no marks. Not
+measured on the merged tree: frame time on the Apple TV. One gallery regeneration on the laptop for `macos/strict` now
 lands this with the Mac and Apple TV HDR work.
 
 **Sources:** `port/src/port_tvos_hdr.m` (new, TV-006),

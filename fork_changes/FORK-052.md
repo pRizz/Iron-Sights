@@ -441,3 +441,24 @@ beside a served file, a failure and a cancel told while fetches that
 ignore cancel still hang); all pass, and three runs under ThreadSanitizer
 report nothing. Not yet run on Windows.
 
+**Seen, not explained: digits a pixel apart (2026-12-20).** With Enhanced
+fonts on the Apple TV at 3840 x 2160, the owner saw the 1 of "100%" in the
+options sheet sit lower than the 0 beside it. Measured in screenshots of
+three rows, to a fraction of a pixel: the 1's bottom edge is 1.1 to 1.2
+pixels below the 0's and its top 4.1 to 4.5 below; a 6 is 1.4 below a 0 at
+the bottom; a 7 and a 5 agree with each other. A row of the ROM's glyph is
+6.5 pixels there, so this is about a sixth of an original pixel. It is not
+in the tvOS code: the sheet draws at scale 1, and the masks come from
+`enhanced_font_masks.cpp`, which every build shares; it was not looked for
+on another platform. Part of it is the pack's art. Its Zurich Bold digits
+are drawn on two canvases (0, 1, 2, 4, 5, 7 and 8 on 64 x 128; 3, 6 and 9
+on 64 x 96), the ROM gives 1, 4, 5 and 7 a cell of 11 rows that starts a
+row below the 12-row cell of the others, and `prepare` fits each image to
+its own cell, so each digit has its own vertical scale: the fitted 0 is
+90.3 mask rows tall, the 1 86.2 and the 6 88.3, and the digits end 2 to 3
+mask rows below the capitals (H ends at 93.0 of 96, the digits at 95.1 to
+96.0). But the same masks, read with the game's own `prepare`, put the
+bottoms of the 0 and the 1 within 0.06 of a mask row of each other, where
+the screen shows 1.4, and the 6 within 0.1 of the 0, where the screen
+shows 1.6: about a pixel by which the 0 is drawn higher than its mask
+says. That part has no cause yet. Nothing was changed.
