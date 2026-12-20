@@ -15,6 +15,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 - Fixed bullet tracers at Tracer Strength above 100% turning into large flat orange sheets when they pass close to the camera, most often on Surface ([FORK-062](fork_changes/FORK-062.md))
 - Fixed Bond's wrist not matching his hand's colour during a karate chop: it now takes the room's light and tint as the hand does ([FORK-017](fork_changes/FORK-017.md))
+- Fixed Bond's hands and arms on rifles, SMGs and shotguns looking dim and ignoring the room: they now darken and tint with the gun, and match his hands on pistols ([FORK-017](fork_changes/FORK-017.md))
 
 ## 2026-12-19
 

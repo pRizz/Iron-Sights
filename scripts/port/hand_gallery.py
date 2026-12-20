@@ -74,7 +74,7 @@ STRICT_FILES = (
     'port/src/port_arm_mesh.c', 'port/src/port_native_arms.c', 'port/src/port_native_arm_memo.inl',
     'port/src/port_native_skin.inl', 'port/src/port_grip_mesh.c', 'port/src/port_wardrobe.c',
     'port/src/port_grip_memo.c', 'port/src/ads_hands.c', 'port/src/port_knife_ads.c',
-    'port/src/port_graphics.c', 'port/src/port_shiny.c',
+    'port/src/port_graphics.c', 'port/src/port_shiny.c', 'port/src/ads_arm_light.inl',
     'src/game/gunfire.c', 'src/game/model.c', 'src/game/bondview2.c',
     'port/src/port_weapon_images.c', 'port/src/port_hud_weapons.c',
     'port/src/joy_port.c',

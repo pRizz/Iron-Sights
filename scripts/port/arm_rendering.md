@@ -321,6 +321,12 @@ Only frame-owned generated wrist attributes change. The stock hand's vertex
 buffer, texture pixels, geometry and material commands remain immutable.
 Rifle wrists use this same mapping under their existing fade renderer, with
 the same scene lighting as the native grip hand and no additive brightness lift.
+That lighting is the held gun's (2026-12-20, FORK-017): `adsArmRoomMaterial`
+(`ads_arm_light.inl`, included by `ads_hands.c`) draws the long-gun arms 2-cycle at light 1
+(`ADS_ARM_LIGHT`) with the gun's type-3 fog blend towards `tileColor`'s
+tint by its alpha, so hand, arm and gun darken and tint together. Do not
+scale the arms by `tileColor`'s RGB: it is the floor's tint, not its
+brightness. `test_arm_room_light.c` checks the material.
 
 The first-person chop (2026-12-20, FORK-017) takes the same skin mapping and
 material as the pistols. Its forearm is a node of its own, apart from the
