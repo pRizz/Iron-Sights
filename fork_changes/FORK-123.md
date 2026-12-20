@@ -532,7 +532,9 @@ shadow records 0 for the screen. SDL presents whatever renderbuffer is
 bound, so `gfx_opengl_screen_before_swap()` binds SDL's colour
 renderbuffer again just before the swap. ES 3.0 has no
 `GL_CLAMP_TO_BORDER`, so the grown-glyph wrap is `GL_CLAMP_TO_EDGE` on
-tvOS, as in the browser, and the `GE_SHOT` screenshot reads `GL_RGBA` and
+tvOS, as in the browser (but without the browser's shader border until
+2026-12-19: "Stray pixels beside text" below), and the `GE_SHOT`
+screenshot reads `GL_RGBA` and
 packs it to RGB, the one format ES guarantees. The renderer's ES path
 (`gl_es`, read from the context: GLSL ES, no `noperspective` shading, no
 mip LOD bias) is the browser's, unchanged, but for precision: since Task 6
@@ -1969,6 +1971,134 @@ the builder, the pairing sentence, and saying before the account or the
 Mac is changed. `profile`, `app` and `install` were not run again for
 this change, and no agent other than Claude has been tried.
 
+Stray pixels beside text (2026-12-19). The owner saw, on the Apple TV with
+Fonts on Enhanced, a dark partial pixel under digits such as 0 and 9 on the
+mission debrief. A smooth-sampled glyph is drawn on a quad half a ROM texel
+larger than its texture on each side (`gfx_dp_texture_rectangle`,
+`GE_TX_BORDER`), which is right only where everything outside the texture is
+transparent. Desktop GL has `GL_CLAMP_TO_BORDER` for that, and the browser,
+which has not, clamps to the edge and fades the sample out past the texture in
+its fragment shader (`port/web/sampler.glsl`, FORK-024). TV-002 Task 4 gave
+tvOS the browser's clamp without its shader, so a glyph's outer row of texels
+was repeated across the grown part of the quad. Read with the game's own mask
+code, 23 of the Enhanced pack's 186 masks have ink on their bottom row, 89 on
+their left column, 13 on their right and 9 on their top; all ten Zurich Bold
+digits have partial ink (34 to 166 of 255) on the bottom row, which is the
+dot. The same path draws the Original fonts with 2D Filtering on and the
+fork-drawn HD glyphs (FORK-100), which were not captured.
+tvOS now samples the border in the shader as the browser does, but only in the
+programs that draw a grown glyph. `GE_SHADER_BORDER` (`port/web/sampler.h`) is
+defined for the browser and for tvOS, and every piece of the border that was
+compiled for the browser alone is compiled under it: the sampler source and
+its uniforms' locations and per-draw flags in `gfx_opengl.cpp`, and the
+per-draw restore in `gfx_pc.cpp` (FORK-024's hook). `port/web/sampler.cpp` is
+built for tvOS too, its WebGL-only functions under `__EMSCRIPTEN__`, and
+`midas_shader_border` (`cmake/shader_border.cmake`, new) writes the shader's
+header for both builds; the browser's lines in `cmake/emscripten.cmake` call
+it. `GE_BORDER_PROGRAMS`, defined for tvOS alone, adds the rest: a grown
+glyph's draw looks its program up with `SHADER_OPT_TEX_BORDER` (bit 16 of the
+options, `gfx_cc.h`; added at the lookup beside the clamp bits, so the mask
+that strips bits 16 to 27 from a combiner's options never meets it), a
+combiner keeps those programs in slots 16 to 31 of its table, and the
+generator gives the sampler source to such a program only. Every other
+program's fragment shader is the text it was before the change. The browser
+still gives the border to every program; its code is the same after
+preprocessing, and was not built here. No setting; input is unchanged.
+
+The grown glyphs' program, `0000000001081000 10010001`, is in
+`tools/shaders_base.txt` (92 programs now), so tvOS compiles it in the load
+with the rest. It is the only one the tvOS simulator recorded over the front
+end, Dam, the watch, the debrief with its closer look and four-player Temple,
+each with Original, Enhanced and Iron Sights fonts; another, if a screen not
+walked there has one, is compiled at its first draw and listed in that
+install's `Data/shaders.txt` from then on. A build without
+`GE_BORDER_PROGRAMS` passes over such a line when it reads the lists
+(`gfx_shader_prewarm_load`): there it would be a second copy of a plain
+program. `record_shaders.sh` merges, so a new recording keeps the line.
+
+`scripts/port/test_glyph_border.py` (new, 8 cases, in CI's tests job) holds
+it: the grown glyph's wrap may fall back to the edge only under
+`GE_SHADER_BORDER`, every piece of the shader border is under that guard, the
+guard is defined for the browser and tvOS, the border option shares its bit
+with no other, the shipped list holds a grown-glyph program, and a build
+without glyph programs skips them in the lists. Three cases failed before the
+first change, naming tvOS's bare `GL_CLAMP_TO_EDGE`, and two before the list
+and its skip were there.
+
+Seen before the change on a Mac: one macOS build with a scratch switch (since
+removed) for tvOS's wrap, at the Dam debrief at 1920 x 1080 with Enhanced
+fonts, drew a dark dot under the 8 and 0 of "80" that the border clamp does
+not; in the text lines above the hit map 20,060 pixels differed, every one
+darker with the edge wrap. In the tvOS simulator (OpenGL ES 3.0, Apple
+Software Renderer, 3840 x 2160) the legal screen with Enhanced fonts showed
+gray stubs under each digit of "(c) 1997" before the change and none after it:
+above the build lines 6,348 pixels differ, every one darker after it. On the
+Apple TV 4K itself, the check app at the Dam debrief (`GE_HITMAP_PROBE`, the
+owner's Enhanced pack pushed into the app's root, the app and its data removed
+afterwards) drew a dark dot under each 0 of "00:00" with the build from before
+the change and none with this one; in the text above the hit map 1,815 pixels
+differ and every one is lighter with the change. Neither log has a `ge: late
+load:` line. In the simulator the two pictures of the settled legal screen are
+the same, byte for byte, with the border in glyph programs only and with
+`GE_BORDER_PROGRAMS=0`, and a run with `GE_GLSHADOW_CHECK=1` reported no
+mismatch.
+
+Cost, measured on the Apple TV 4K (A15) with `tvos_device_bench.bench_run`,
+the bench's three scenarios, 3,600 frames a run, on the television's own
+screen; mean frame time, with the range of the runs. The Apple TV warms
+through a session, and the same build's Temple went from 21 to 23 ms in a
+first run after rest to 29 to 31 ms a few runs later, so only runs taken in
+alternation compare. The first version gave the border to every program, as
+the browser does, and that cost more than the runs' range (three runs each at
+`low_res=1080`, one at 4K):
+
+| Scenario | Before | Border in every program |
+|---|---|---|
+| `cradle-fight`, 1080 | 20.29 ms (20.13 to 20.54) | 20.96 ms (20.41 to 21.35) |
+| `dam-walk`, 1080 | 20.16 ms (19.67 to 20.64) | 21.55 ms (20.95 to 22.09) |
+| `temple-4p`, 1080 | 29.83 ms (29.53 to 30.08) | 31.68 ms (31.38 to 32.02) |
+| `dam-walk`, 4K | 67.35 ms | 73.21 ms |
+| `cradle-fight`, 4K | 65.27 ms | 69.20 ms |
+
+Temple's frames over 33.4 ms went from a median 290 of 3,600 to 783. Three
+variants of one install, in alternation on Temple at 1080, placed the cost:
+with the border's arithmetic left out of the shader but every per-draw call
+kept, 29.67 ms (29.29 to 30.02); with a test of the border's flags around the
+arithmetic, 31.44 ms (30.33 to 32.11); with the arithmetic on every sample,
+31.89 ms (31.50 to 32.24). So the cost is the arithmetic, which the 3-point
+filter (tvOS's default) runs four times a texture, and a run-time test does
+not remove it; that test was not kept. With the border in glyph programs only,
+alternating installs of the two apps on a warmed Apple TV, Temple at 1080 took
+29.65, 30.71 and 30.75 ms before the change and 30.93, 30.56 and 31.14 ms with
+it, inside the runs' range, and in another session `cradle-fight` took 20.21
+and 20.46 ms before and 19.15 and 20.79 ms with it, `dam-walk` 17.57 and 19.89
+ms before and 18.73 and 19.48 ms with it, and `dam-walk` at 4K 68.11 ms before
+and 69.00 ms with it; in that session `GE_BORDER_PROGRAMS=0` took Temple from
+28.57 to 30.80 ms and from 30.71 to 32.20 ms in the runs that followed each.
+`/* PERF(FORK-123) */` in `gfx_opengl.cpp` marks the generator's choice, and
+`GE_BORDER_PROGRAMS=0` gives the border to every program again. A screen of
+text itself costs more than before, as its glyphs now run the border's
+arithmetic: not measured on the Apple TV; in the simulator's software renderer
+the legal screen, about 350 glyph draws, went from a median 265 ms of GL time
+a frame to 389 ms. The browser pays for the border in every program still;
+whether glyph programs alone would help there was not measured.
+
+Not run: a `GE_PROFILE` run on the Apple TV (the device bench fetches none;
+the three variants above stand in for it), `late_load_audit.py` (the macOS and
+Windows builds compile none of this), the browser build and
+`compare_win32.py`. The 64-bit gate (401 and 452 files, 0 failed), narrowing,
+unprototyped and pointer types passed in the aarch64 container, and
+`lp64_casts.py check` and `lp64_overlays.py check --no-defects` on the host;
+`test_tvos_guards.py`, `test_tvos_cmake.py`, `test_tvos_build.py`,
+`test_tvos_sim.py`, `test_hand_gallery.py`, `test_bench.py`,
+`test_package_macos.py`, `test_late_load_audit.py`, `test_enhanced_fonts.sh`,
+`test_open_fonts.sh`, `test_harness_widths.sh`, `perf_markers.py`, the
+standards check and the browser's GPU test of the sampler
+(`web/tools/sampler-audit.mjs`, 10 cases, in headless Chrome) pass; the macOS
+video tree and both tvOS video trees build. The work is on the branch
+`claude/apple-tv-text-artifacts-96191a`: it changes strict-tier files, so the
+gallery is stale there until the laptop regenerates it.
+
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
@@ -2039,7 +2169,11 @@ tests `test_lp64_boot.py`, `test_audit_buffers.py`, `test_lp64_equiv.py`,
 (new), `scripts/port/apple_tv_tv_001.md` (new),
 `scripts/port/apple_tv_tv_002.md` (new), `AGENTS.md`,
 `scripts/port/apple_tv_handover.md` and `scripts/port/macos_plan.md`
-(link to it).
+(link to it); for the stray pixels beside text,
+`port/web/sampler.h`, `port/web/sampler.cpp`, `port/fast3d/gfx_opengl.cpp`,
+`port/fast3d/gfx_pc.cpp`, `port/fast3d/gfx_cc.h`, `port/fast3d/gfx_cc.cpp`,
+`tools/shaders_base.txt`, `cmake/shader_border.cmake` (new),
+`cmake/emscripten.cmake`, `scripts/port/test_glyph_border.py` (new).
 
 **Validation:** The plan's measurements were taken on scratch copies.
 From TV-001 Task 1, `python3 scripts/port/test_tvos_cmake.py`, from Task

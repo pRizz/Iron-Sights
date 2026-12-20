@@ -457,7 +457,9 @@ Three more causes of a black picture were found with a scratch tracer
 renderer binds its own, so `gfx_opengl_screen_before_swap()` binds SDL's
 colour renderbuffer (read once, as SDL leaves it bound) just before the
 swap; `GL_CLAMP_TO_BORDER` is not in ES 3.0, so the grown-glyph wrap is
-`GL_CLAMP_TO_EDGE` on tvOS as in the browser; and the screenshot reads
+`GL_CLAMP_TO_EDGE` on tvOS as in the browser (the browser's shader
+border, which that wrap needs, followed on 2026-12-19: FORK-123, "Stray
+pixels beside text"); and the screenshot reads
 `GL_RGBA` and packs it, as ES guarantees only that format. The renderer
 already reads `gl_es` from the context, so the browser's ES differences
 apply unchanged. Measured: at the default 3840 x 2160 drawable a title

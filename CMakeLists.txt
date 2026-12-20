@@ -99,6 +99,7 @@ set(CMAKE_C_STANDARD 11)
 
 # No warnings in the 32-bit and web builds; the 64-bit branch replaces this.
 set(GE_WARNING_OPTIONS -w)
+include(cmake/shader_border.cmake) # midas_shader_border: the browser and tvOS
 if(EMSCRIPTEN)
     include(cmake/emscripten.cmake)
 elseif(GE_POINTER_BITS EQUAL 64)
@@ -1039,6 +1040,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND GE_VIDEO)
         APPEND PROPERTY COMPILE_OPTIONS -fobjc-arc -Wall -Wextra -Werror)
     target_link_options(ge PRIVATE "LINKER:-sectcreate,__TEXT,__info_plist,${GE_TVOS_INFO_PLIST}")
     set_property(TARGET ge APPEND PROPERTY LINK_DEPENDS ${GE_TVOS_INFO_PLIST})
+    # FORK-123: OpenGL ES 3.0 has no border clamp, so tvOS samples a grown
+    # glyph's transparent border in the shader, as the browser does.
+    midas_shader_border(ge)
+    target_sources(ge PRIVATE ${CMAKE_SOURCE_DIR}/port/web/sampler.cpp)
 endif()
 if(EMSCRIPTEN)
     midas_web_target(ge)

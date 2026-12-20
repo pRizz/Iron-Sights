@@ -1,11 +1,17 @@
-/* WebGL sampler capabilities and per-draw transparent-border uniforms. */
+/* Per-draw transparent-border uniforms (GE_SHADER_BORDER, sampler.h: the
+ * browser and tvOS), and WebGL sampler capabilities (the browser alone). */
 #include "../fast3d/glad/glad.h"
+#ifdef __EMSCRIPTEN__
 #include <emscripten/html5.h>
 #include <unordered_set>
+#endif
+#include <stdlib.h>
 #include "sampler.h"
 
 static GLfloat borderFlags[2][3];
+#ifdef __EMSCRIPTEN__
 static std::unordered_set<GLuint> uploadedTextures;
+#endif
 
 void portWebSamplerFind(uint32_t program, int locations[2])
 {
@@ -32,6 +38,18 @@ bool portWebSamplerFlags(int tile, uint32_t cms, uint32_t cmt, bool linear)
     return changed;
 }
 
+#ifdef GE_BORDER_PROGRAMS
+bool portWebBorderPrograms(void)
+{
+    static const bool on = [] {
+        const char *maybe_off = getenv("GE_BORDER_PROGRAMS");
+        return !(maybe_off && maybe_off[0] == '0');
+    }();
+    return on;
+}
+#endif
+
+#ifdef __EMSCRIPTEN__
 uint32_t portWebMirrorClamp(void)
 {
     const auto context = emscripten_webgl_get_current_context();
@@ -43,3 +61,4 @@ uint32_t portWebMirrorClamp(void)
 void portWebTextureUploaded(uint32_t id) { if (id) uploadedTextures.insert(id); }
 void portWebTextureDeleted(uint32_t id) { uploadedTextures.erase(id); }
 bool portWebTextureHasPixels(uint32_t id) { return uploadedTextures.count(id) != 0; }
+#endif

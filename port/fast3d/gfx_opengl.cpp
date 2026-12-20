@@ -23,8 +23,8 @@
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #endif
-#ifdef __EMSCRIPTEN__
-#include "../web/sampler.h"
+#include "../web/sampler.h" /* GE_SHADER_BORDER: the browser and tvOS */
+#ifdef GE_SHADER_BORDER
 #include "web_sampler_shader.h"
 #endif
 
@@ -56,7 +56,7 @@ struct ShaderProgram {
     GLint pushed_frame_count = -1;
     GLfloat pushed_noise_scale = -1.0f;
     GLint three_point_filter_locations[2];
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     GLint web_border_locations[2];
 #endif
     /* GE retained geometry (below): the fragment shader object outlives the
@@ -197,7 +197,7 @@ static void gfx_opengl_vertex_array_set_attribs(struct ShaderProgram* prg) {
 }
 
 static void gfx_opengl_set_uniforms(struct ShaderProgram* prg) {
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     portWebSamplerSync(prg->web_border_locations);
 #endif
     if (prg->frame_count_location >= 0) {
@@ -400,7 +400,7 @@ static void gfx_opengl_shader_build_begin(struct GlShaderBuild* b, uint64_t shad
     gfx_cc_get_features(shader_id0, shader_id1, &cc_features);
 
     char vs_buf[2048];
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     char fs_buf[16384]; /* includes transparent-border sampling helpers */
 #else
     char fs_buf[8192];
@@ -555,14 +555,26 @@ static void gfx_opengl_shader_build_begin(struct GlShaderBuild* b, uint64_t shad
         append_line(fs_buf, &fs_len, "#define SAMPLE_TEX(tex, uv) texture2D(tex, uv)");
     }
 
-#ifdef __EMSCRIPTEN__
-    append_line(fs_buf, &fs_len, midasWebSamplerSource);
+#ifdef GE_SHADER_BORDER
+#ifdef GE_BORDER_PROGRAMS
+    /* PERF(FORK-123): only a program that draws a grown glyph samples the
+     * border (SHADER_OPT_TEX_BORDER); given to every program, its arithmetic
+     * on each sample cost the Apple TV up to 7 % of a frame.
+     * GE_BORDER_PROGRAMS=0 gives it to every program again. */
+    const bool shader_border = cc_features.opt_tex_border || !portWebBorderPrograms();
 #else
-    append_line(fs_buf, &fs_len, "#define BORDER_PARAM");
-    append_line(fs_buf, &fs_len, "#define BORDER_ARG");
-    append_line(fs_buf, &fs_len, "#define WEB_BORDER0");
-    append_line(fs_buf, &fs_len, "#define WEB_BORDER1");
+    const bool shader_border = true;
 #endif
+    if (shader_border) {
+        append_line(fs_buf, &fs_len, midasWebSamplerSource);
+    } else
+#endif
+    {
+        append_line(fs_buf, &fs_len, "#define BORDER_PARAM");
+        append_line(fs_buf, &fs_len, "#define BORDER_ARG");
+        append_line(fs_buf, &fs_len, "#define WEB_BORDER0");
+        append_line(fs_buf, &fs_len, "#define WEB_BORDER1");
+    }
     // Reference approach to color wrapping as per GLideN64
     // Return wrapped value of x in interval [low, high)
     append_line(fs_buf, &fs_len, "#define WRAP(x, low, high) mod((x)-(low), (high)-(low)) + (low)");
@@ -978,7 +990,7 @@ static struct ShaderProgram* gfx_opengl_shader_build_finish(struct GlShaderBuild
     prg->noise_scale_location = glGetUniformLocation(shader_program, "noise_scale");
     prg->three_point_filter_locations[0] = glGetUniformLocation(shader_program, "three_point_filter0");
     prg->three_point_filter_locations[1] = glGetUniformLocation(shader_program, "three_point_filter1");
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     portWebSamplerFind(shader_program, prg->web_border_locations);
 #endif
 
@@ -1245,10 +1257,12 @@ static uint32_t gfx_cm_to_opengl(uint32_t val) {
     switch (val) {
         case 0x10: /* GE_TX_BORDER (gfx_pc.cpp): a grown font glyph - outside the
                     * texture is GL's default border colour, transparent black */
-#ifdef __EMSCRIPTEN__
-            return GL_CLAMP_TO_EDGE; /* transparent border is sampled in GLSL */
-#elif defined(__APPLE__) && TARGET_OS_TV
-            return GL_CLAMP_TO_EDGE; /* TV-002: OpenGL ES 3.0 has no border clamp */
+#ifdef GE_SHADER_BORDER
+            /* WebGL 2 and tvOS's OpenGL ES 3.0 have no border clamp: the
+             * transparent border is sampled in GLSL (port/web/sampler.glsl).
+             * Never the edge without it: a glyph's outer texels would repeat
+             * past it (test_glyph_border.py) */
+            return GL_CLAMP_TO_EDGE;
 #else
             return GL_CLAMP_TO_BORDER;
 #endif
@@ -1270,7 +1284,7 @@ extern "C" int ge_mip_active;     /* gfx_pc: this sampler serves a G_TL_LOD draw
                                     * 3 = a weapon strip icon (FORK-011);
                                     * 4 = an HD pack image in a 3D draw (FORK-053) */
 
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
 extern "C" bool gfx_opengl_web_sampler_flags_changed(int tile, bool linear_filter, uint32_t cms, uint32_t cmt) {
     return portWebSamplerFlags(tile, cms, cmt, linear_filter && current_filter_mode == FILTER_LINEAR);
 }
@@ -1281,7 +1295,7 @@ extern "C" void gfx_opengl_web_sampler_sync(void) {
 #endif
 
 static void gfx_opengl_set_sampler_parameters(int tile, bool linear_filter, uint32_t cms, uint32_t cmt) {
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     gfx_opengl_web_sampler_flags_changed(tile, linear_filter, cms, cmt);
     gfx_opengl_web_sampler_sync();
 #endif
@@ -2400,7 +2414,7 @@ struct GlRetainedProgram {
     int num_attribs = 0;
     GLint u_mats, u_mats1, u_fixup, u_fogp, u_fogsel, u_fogrgb, u_decal, u_light, u_shade, u_kind, u_prim, u_env, u_lod;
     GLint frame_count_location, noise_scale_location, three_point_filter_locations[2];
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     GLint web_border_locations[2];
 #endif
     /* uniform value cache: a program object keeps its uniforms between binds,
@@ -2761,7 +2775,7 @@ static GlRetainedProgram* gl_ret_program_finish(struct GlRetBuild* b) {
     rp.noise_scale_location = glGetUniformLocation(program, "noise_scale");
     rp.three_point_filter_locations[0] = glGetUniformLocation(program, "three_point_filter0");
     rp.three_point_filter_locations[1] = glGetUniformLocation(program, "three_point_filter1");
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     portWebSamplerFind(program, rp.web_border_locations);
 #endif
     /* back to the interpreter's program: the caller expects it current */
@@ -2955,7 +2969,7 @@ static void gl_ret_draw(int desc, const uint16_t* idx, uint32_t nidx, const floa
         gl_ret_bound = rp;
     }
     gl_ret_active = true;
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     portWebSamplerSync(rp->web_border_locations);
 #endif
     if (gl_ret_vaos) {
