@@ -113,9 +113,8 @@ the fresh `midas.ini` (`port/src/video.c`) writes that figure.
     the ini help and [the guide](../scripts/port/tvos.md) say the same).
     The first wording, 167 characters, was installed and the owner saw
     it cut: the box's three small lines ended in "..." after "the Apple
-    TV's", its 141st character. This one is 127, so its last line has
-    room however the words wrap; the owner's look at it is still to
-    come. One other row's line is longer than what the box showed:
+    TV's", its 141st character. This one is 127, and installed the same
+    day the owner saw it whole, with no ellipsis. One other row's line is longer than what the box showed:
     Adaptive Triggers', 146 characters, which may be cut the same way
     and has not been checked. (An earlier note here gave 179 as the
     longest line the box holds; that was the source line's length, key
