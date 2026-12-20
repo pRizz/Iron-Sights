@@ -536,6 +536,8 @@ Gfx *portAdsGunPainterTag(Gfx *gdl, s32 on)
     return gdl;
 }
 
+#include "ads_arm_light.inl" /* FORK-017: adsArmRoomMaterial, ADS_ARM_LIGHT */
+
 static Gfx *adsDrawHands(Gfx *gdl, s32 item, const Mtxf *gun, s32 beforeGun)
 {
     coord3d trigger, support;
@@ -543,7 +545,6 @@ static Gfx *adsDrawHands(Gfx *gdl, s32 item, const Mtxf *gun, s32 beforeGun)
     Mtx *matrix;
     f32 blend = portAdsBlend();
     f32 alpha = portAdsHandAlpha(item);
-    f32 light;
     PortArmMesh native[2];
     AdsArmPose pose[2];
     Mtxf supportGun, settled;
@@ -564,8 +565,6 @@ static Gfx *adsDrawHands(Gfx *gdl, s32 item, const Mtxf *gun, s32 beforeGun)
     matrix_4x4_set_identity(&identity);
     matrix_scalar_multiply(1.0f/16.0f, identity.m[0]);
     matrix_4x4_f32_to_s32(identity.m, (s32 (*)[4])matrix);
-    light = 0.55f + (g_CurrentPlayer->tileColor.r + g_CurrentPlayer->tileColor.g
-        + g_CurrentPlayer->tileColor.b) * (0.45f/(255.0f*3.0f));
     hands = adsGripHands(item);
     supportGun = *gun;
     if (item == ITEM_ROCKETLAUNCH) {
@@ -583,7 +582,7 @@ static Gfx *adsDrawHands(Gfx *gdl, s32 item, const Mtxf *gun, s32 beforeGun)
             : adsNativePose(handGun, grip, i == 0, blend, adsArmScale(item), adsShoulderedGrip(item));
         if (i == 0 && hold < 1.0f) adsSupportLowered(&pose[i], hold);
         PORT_POSE_LAB_PROBE(i, &pose[i]); /* FORK-113: a lab probe takes the pose and skips to the next hand */
-        if (!adsNativeGrip(&native[built++], &pose[i], i == 0, hip ? 1.0f : blend, light)) return gdl;
+        if (!adsNativeGrip(&native[built++], &pose[i], i == 0, hip ? 1.0f : blend, ADS_ARM_LIGHT)) return gdl;
     }
     hands = built;
     if (!hands) return gdl;
@@ -604,13 +603,10 @@ static Gfx *adsDrawHands(Gfx *gdl, s32 item, const Mtxf *gun, s32 beforeGun)
         for (i = 0; i < hands; i++) gSPDisplayList(gdl++, osVirtualToPhysical(native[i].depth));
         gDPPipeSync(gdl++);
     }
-    gDPSetCycleType(gdl++, G_CYC_1CYCLE);
-    gDPSetTextureLOD(gdl++, G_TL_TILE);
-    gDPSetCombineMode(gdl++, G_CC_MODULATEIA, G_CC_MODULATEIA);
-    if (blend == 1) { gDPSetRenderMode(gdl++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2); }
-    else { gDPSetRenderMode(gdl++, G_RM_AA_ZB_XLU_INTER, G_RM_AA_ZB_XLU_INTER2); }
+    gdl = adsArmRoomMaterial(gdl, blend == 1, &g_CurrentPlayer->tileColor);
     for (i = 0; i < hands; i++) gSPDisplayList(gdl++, osVirtualToPhysical(native[i].color));
     gDPPipeSync(gdl++);
+    gDPSetCycleType(gdl++, G_CYC_1CYCLE);
     return gdl;
 }
 

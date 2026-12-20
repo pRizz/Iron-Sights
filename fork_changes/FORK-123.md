@@ -473,9 +473,9 @@ starts no icon worker (icons fall back to names, logged `ge: icons: no
 worker on tvOS`); `posix_dialog.cpp` starts no helper; `save_transfer.cpp`
 says save backup files cannot be chosen on Apple TV and, after an import,
 asks the player to reopen the app rather than restarting it. The four
-`port/fast3d/` files are on the strict branch `tvos/strict`, not on `main`,
-so `main` configures the tvOS video build but does not compile it until the
-branch lands. `scripts/port/test_tvos_guards.py` (new, in CI's tests job)
+`port/fast3d/` files were on the strict branch `tvos/strict`, not on `main`,
+so `main` configured the tvOS video build but did not compile it until the
+branch landed. `scripts/port/test_tvos_guards.py` (new, in CI's tests job)
 fails a file that names `TARGET_OS_TV` or `TARGET_OS_OSX` before including
 the header, or tests either with `#ifdef` or `defined()`;
 `test_tvos_cmake.py` now configures the video build against a stand-in
@@ -1951,8 +1951,9 @@ is its sixth Objective-C file; and `tvos_build.py device-bench` and
 slows by about 40% under them and two idle minutes restore it
 ([FORK-082](FORK-082.md)); [the guide](../scripts/port/tvos.md) says
 how to space runs.
-On `macos/strict` since 2026-12-20 and not on `main`: its renderer files
-are strict tier. HDR Output starts on in a new install since that day
+Made on `macos/strict` (2026-12-20), since its renderer files were strict
+tier; the gate was retired that day ([FORK-022](FORK-022.md)) and the
+branch merged with `main` to land there. HDR Output starts on in a new install since that day
 (the owner's word; [FORK-082](FORK-082.md), "HDR Output on by default"),
 and `device-bench` writes `hdr_output=0` unless `--ini` gives the key, so
 its baseline is still measured without it (a fourth new case in
@@ -2122,10 +2123,13 @@ unprototyped and pointer types passed in the aarch64 container, and
 `test_open_fonts.sh`, `test_harness_widths.sh`, `perf_markers.py`, the
 standards check and the browser's GPU test of the sampler
 (`web/tools/sampler-audit.mjs`, 10 cases, in headless Chrome) pass; the macOS
-video tree and both tvOS video trees build. The work is on `tvos/strict`
-(2026-12-19), not on `main`: it changes strict-tier files, so the gallery is
-stale there, and it reaches `main` through a laptop session that regenerates
-it ([the plan](../scripts/port/apple_tv_plan.md), the owner's list).
+video tree and both tvOS video trees build. The work was made on
+`tvos/strict` (2026-12-19), not on `main`: it changes what were strict-tier
+files, so the gallery was stale there and it waited for a laptop session
+to regenerate it ([the plan](../scripts/port/apple_tv_plan.md), the
+owner's list). That gate was retired on 2026-12-20
+([FORK-022](FORK-022.md)); the work goes to `main` inside `macos/strict`,
+below.
 
 Merged into `macos/strict` (2026-12-20, the owner's word), so that the
 Apple TV build with HDR Output has it too. The owner had seen the fault in

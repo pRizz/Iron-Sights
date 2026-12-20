@@ -126,6 +126,7 @@ static void normalAim(s32 held, s32 pressed, s32 toggle)
 #include "test_projectile_arc_thrown.c"
 #include "test_settle_ticks.c"
 #include "test_hand_layer.c"
+#include "test_arm_room_light.c" /* FORK-017 */
 #include "test_hip_arms.c"
 #include "test_dual_ads.c"
 
@@ -155,7 +156,7 @@ int main(void)
     testSettleTicks();
     testSprint(); testLudicrousSprint(); testSprintToggle(); testSprintFeedback();
     testDualAds(); /* FORK-108 */
-    testHandLayerEnd(); testHipArms(); testExplosiveRounds(); testReinforcements(); testHeadshotsOnly(); testAdsAimAssist(); testWallhack(); testDeadBodies(); /* FORK-075, FORK-078, FORK-081, FORK-083, FORK-109, FORK-110, FORK-114 */
+    testHandLayerEnd(); testArmRoomLight(); testHipArms(); testExplosiveRounds(); testReinforcements(); testHeadshotsOnly(); testAdsAimAssist(); testWallhack(); testDeadBodies(); /* FORK-075, FORK-078, FORK-081, FORK-083, FORK-109, FORK-110, FORK-114 */
     { /* The support palm faces up under the gun. The watch follows that
        * roll rather than being billboarded towards the camera. */
         Mtxf gun = {.m={{-1,0,0,0},{0,1,0,0},{0,0,-1,0},{0,-4,-42,1}}};

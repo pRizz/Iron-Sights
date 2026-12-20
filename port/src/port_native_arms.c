@@ -174,6 +174,9 @@ static s32 paLayout(const ModelRoData_DisplayListRecord *data,NativeArmLayout *l
 }
 
 typedef struct { Vtx v[3]; uintptr_t image; } NativeSkinTriangle;
+/* A pistol's native forearm has 16 triangles; the chop's whole forearm node
+ * has 72 (FORK-017). A node with more keeps the watch skin mapping. */
+#define PA_SKIN_TRIANGLES 128
 typedef struct {
     coord3d sourceMin, sourceMax, targetMin, targetMax;
     coord3d sourceElbowMin, sourceElbowMax, targetElbowMin, targetElbowMax;
@@ -181,8 +184,8 @@ typedef struct {
     s32 cuff,bond,ringCount,stitch;
     coord3d ring[32];
     f32 angles[32];
-    NativeSkinTriangle skin[64];
-    s32 skinCount;
+    s32 skinCount; /* before skin: the memo keeps the fit up to the triangles in use */
+    NativeSkinTriangle skin[PA_SKIN_TRIANGLES];
 } NativeArmPose;
 
 static s32 paNativeFitWithLayout(const ModelRoData_DisplayListRecord *data, f32 minZ, f32 wrist,
@@ -356,89 +359,7 @@ static void paNativePoint(const coord3d *source, coord3d *target, s32 part, void
 }
 
 
-/* Sample the native forearm's material mapping, never its deformed geometry.
- * The watch wrist keeps its fitted shape, while UVs and vertex shade agree
- * with the unchanged hand on the other side of their shared interface. */
-static void paSkinSetup(NativeArmPose *pose,const ModelRoData_DisplayListRecord *data,const NativeArmLayout *layout)
-{
-    const Vtx *cache[16]={0}; uintptr_t image=0; s32 i,j;
-    pose->skinCount=0;
-    for(i=0;i<4096;i++) {
-        const Gfx *cmd=data->Primary+i; u32 op=GFX_OP(cmd),w0=GFX_W0(cmd); uintptr_t w1=GFX_W1_ADDR(cmd);
-        if(op==(u8)G_ENDDL) return;
-        if(op==G_SETTIMG) image=w1;
-        else if(op==G_VTX) {
-            s32 n=(w0&65535)/sizeof(Vtx),first=(w0>>16)&15;
-            const Vtx *v=(const Vtx *)((uintptr_t)data->BaseAddr+(w1&0xffffff));
-            for(j=0;j<n;j++) cache[first+j]=v+j;
-        } else if(op==(u8)G_TRI1 || op==(u8)G_TRI4) for(j=0;j<(op==(u8)G_TRI4?4:1);j++) {
-            s32 a,b,c;
-            if(op==(u8)G_TRI1) {a=((w1>>16)&255)/10;b=((w1>>8)&255)/10;c=(w1&255)/10;}
-            else {a=(w1>>(j*8))&15;b=(w1>>(j*8+4))&15;c=(w0>>(j*4))&15;}
-            if(a==b || b==c || a==c || paKeepHand(cache[a],cache[b],cache[c],0,(void *)layout)) continue;
-            if(pose->skinCount==64) {pose->skinCount=0;return;}
-            NativeSkinTriangle *triangle=pose->skin+pose->skinCount++;
-            triangle->image=image; triangle->v[0]=*cache[a];triangle->v[1]=*cache[b];triangle->v[2]=*cache[c];
-        }
-    }
-    pose->skinCount=0;
-}
-
-static f32 paDot(const coord3d *a,const coord3d *b) {return a->x*b->x+a->y*b->y+a->z*b->z;}
-static coord3d paSubtract(coord3d a,coord3d b) {return (coord3d){a.x-b.x,a.y-b.y,a.z-b.z};}
-static f32 paSkinWeights(const NativeSkinTriangle *triangle,coord3d point,f32 *weights)
-{
-    coord3d v[3],ab,ac,ap; f32 best=1e30f; s32 i,k;
-    for(i=0;i<3;i++) for(k=0;k<3;k++) v[i].f[k]=triangle->v[i].v.ob[k];
-    ab=paSubtract(v[1],v[0]);ac=paSubtract(v[2],v[0]);ap=paSubtract(point,v[0]);
-    { f32 aa=paDot(&ab,&ab),cc=paDot(&ac,&ac),cross=paDot(&ab,&ac),d=aa*cc-cross*cross;
-      if(d>.0001f) {
-        f32 u=(cc*paDot(&ab,&ap)-cross*paDot(&ac,&ap))/d;
-        f32 w=(aa*paDot(&ac,&ap)-cross*paDot(&ab,&ap))/d;
-        if(u>=0 && w>=0 && u+w<=1) {
-            coord3d delta={ap.x-u*ab.x-w*ac.x,ap.y-u*ab.y-w*ac.y,ap.z-u*ab.z-w*ac.z};
-            best=paDot(&delta,&delta);weights[0]=1-u-w;weights[1]=u;weights[2]=w;
-        }
-      }
-    }
-    for(i=0;i<3;i++) {
-        s32 next=(i+1)%3; coord3d edge=paSubtract(v[next],v[i]),offset=paSubtract(point,v[i]),delta;
-        f32 length=paDot(&edge,&edge),t=length>0 ? paDot(&edge,&offset)/length : 0,distance;
-        if(t<0)t=0;if(t>1)t=1;
-        delta=(coord3d){offset.x-t*edge.x,offset.y-t*edge.y,offset.z-t*edge.z};distance=paDot(&delta,&delta);
-        if(distance<best) {best=distance;weights[0]=weights[1]=weights[2]=0;weights[i]=1-t;weights[next]=t;}
-    }
-    return best;
-}
-
-/* The nearest skin triangle (or -1) and its weights, kept by grips (FORK-075). */
-static s32 paSurfaceSelect(const coord3d *source,uintptr_t image,const NativeArmPose *pose,f32 *weights)
-{
-    NativeArmPose sample; coord3d point; f32 best=1e30f; s32 i,selected=-1;
-    if(!pose->skinCount) return -1;
-    sample=*pose;sample.extension=1;paNativePoint(source,&point,PORT_ARM_FOREARM,&sample);
-    for(i=0;i<pose->skinCount;i++) if(pose->skin[i].image==image) {
-        f32 candidate[3],distance=paSkinWeights(pose->skin+i,point,candidate);
-        if(distance<best) {best=distance;selected=i;memcpy(weights,candidate,3*sizeof(f32));}
-    }
-    return selected;
-}
-static void paSurfaceApply(const NativeArmPose *pose,s32 index,const f32 *weights,Vtx *vertex,f32 light)
-{
-    const NativeSkinTriangle *selected; s32 i,j;
-    if(index<0) return;
-    selected=pose->skin+index;
-    for(i=0;i<2;i++) {
-        f32 value=0;for(j=0;j<3;j++) value+=weights[j]*selected->v[j].v.tc[i];
-        vertex->v.tc[i]=(s16)value;
-    }
-    for(i=0;i<3;i++) {
-        f32 value=0;for(j=0;j<3;j++) value+=weights[j]*selected->v[j].v.cn[i];
-        value*=light;if(value<0)value=0;if(value>255)value=255;vertex->v.cn[i]=(u8)value;
-    }
-}
-static void paNativeSurface(const coord3d *source,uintptr_t image,Vtx *vertex,f32 light,void *context)
-{ f32 w[3]; paSurfaceApply(context,paSurfaceSelect(source,image,context,w),w,vertex,light); }
+#include "port_native_skin.inl" /* FORK-017: skin sampling, paSkinSetup to paNativeSurface */
 
 #include "port_native_arm_memo.inl" /* PERF(FORK-130): the pistol arm's kept answers, paNativeBuild */
 /* The audit switches are fixed for the life of the process. Reading them once
@@ -458,13 +379,19 @@ s32 portWardrobeRenderNode(ModelRenderData *renderdata, ModelNode *node,
 {
     ModelRoData_DisplayListRecord *data = &node->Data->DisplayList;
     f32 minZ = 32767, maxZ = -32768, light;
-    s32 i;
+    s32 i,triangles;
     uintptr_t matrix;
     NativeArmPose pose;
     Gfx *stockHand;
-    PortArmMesh native; NativeArmLayout layout;
+    PortArmMesh arm; NativeArmLayout layout;
     const char *stockAudit=paAuditEnv(PA_AUDIT_STOCK),*adsAudit=paAuditEnv(PA_AUDIT_ADS);
-    s32 preserve=paItem!=ITEM_FIST;
+    /* preserve: a pistol node also holds the palm, kept as the stock list.
+     * native: the forearm takes the native skin and room shading. The
+     * first-person chop's node is all forearm, its hand a node of its own,
+     * so it is replaced whole but shaded as the pistols are; otherwise its
+     * wrist kept one brightness while the hand followed the room (FORK-017).
+     * The unarmed icons keep their own lighting. */
+    s32 preserve=paItem!=ITEM_FIST,native=preserve || paFirstPerson;
     Gfx *gdl;
     if (!paItem || renderdata->unk18 || !(renderdata->flags&1) || !data->Primary
         || !data->Vertices || !data->numVertices || data->Secondary) return FALSE;
@@ -478,35 +405,39 @@ s32 portWardrobeRenderNode(ModelRenderData *renderdata, ModelNode *node,
     }
     /* Only proximal forearms extend behind -150. Distal hands/fingers and
      * weapon metal keep their native geometry, grip bones and animations. */
-    if (minZ >= -150 || maxZ > 50 || paDecode(data, &matrix) <= 0) return FALSE;
+    if (minZ >= -150 || maxZ > 50 || (triangles=paDecode(data, &matrix)) <= 0) return FALSE;
     if (preserve && !paLayout(data,&layout)) return FALSE;
     if (preserve && !(stockHand=paStockHandList(data,&layout))) return FALSE;
+    if (!preserve) { /* every triangle of the chop's node is forearm skin */
+        memset(&layout,0,sizeof(layout)); layout.cutoff=maxZ+1;
+    }
     memset(&pose,0,sizeof(pose)); /* PERF(FORK-130): its bytes are compared, the unused ones too */
     if (!paNativeFitWithLayout(data,minZ,paItem==ITEM_FIST ? 50 : 0,
         g_CurrentPlayer->bondtype,fileGetBondForCurrentFolder(),&pose,preserve ? &layout : NULL)) return FALSE;
     pose.stitch=TRUE;
-    if(preserve) paSkinSetup(&pose,data,&layout);
-    if (paAuditEnv(PA_AUDIT_ARM) && preserve) {
+    if(native) paSkinSetup(&pose,data,&layout);
+    if (paAuditEnv(PA_AUDIT_ARM) && native) {
         static u32 seen[32];
         s32 variant=portWardrobeVariant(g_CurrentPlayer->bondtype,fileGetBondForCurrentFolder());
         u32 flag=1u<<(variant*2+(paHand==GUNLEFT));
         if (!(seen[paItem]&flag)) {
             seen[paItem]|=flag;
-            portConLogf("ge: native-skin: item=%d wardrobe=%d left=%d hand_triangles=%d forearm_triangles=%d corners=%d cutoff=%.1f\n",
-                paItem,variant,paHand==GUNLEFT,layout.kept,layout.removed,layout.count,layout.cutoff);
+            portConLogf("ge: native-skin: item=%d wardrobe=%d left=%d hand_triangles=%d forearm_triangles=%d corners=%d cutoff=%.1f node_triangles=%d skin=%d type=%d\n",
+                paItem,variant,paHand==GUNLEFT,layout.kept,layout.removed,layout.count,layout.cutoff,triangles,pose.skinCount,data->ModelType);
         }
     }
-    /* Native pistol fingers use authored viewmodel lighting. Match that on
-     * their replacement arm; retain the existing chopping/export lighting. */
-    light = preserve ? 1 : 0.55f+(g_CurrentPlayer->tileColor.r+g_CurrentPlayer->tileColor.g
+    /* Native hands use authored viewmodel lighting and the room's shading
+     * (model type 3). Match that on their replacement arm; the unarmed
+     * icons retain their existing export lighting. */
+    light = native ? 1 : 0.55f+(g_CurrentPlayer->tileColor.r+g_CurrentPlayer->tileColor.g
         +g_CurrentPlayer->tileColor.b)*(0.45f/(255.0f*3.0f));
-    if (!paNativeBuild(&native,&pose,preserve,light)) return FALSE; /* PERF(FORK-130): port_native_arm_memo.inl */
+    if (!paNativeBuild(&arm,&pose,native,light)) return FALSE; /* PERF(FORK-130): port_native_arm_memo.inl */
     gdl = renderdata->gdl;
     gDPPipeSync(gdl++);
     gSPMatrix(gdl++, matrix, G_MTX_MODELVIEW|G_MTX_LOAD|G_MTX_NOPUSH);
     gSPClearGeometryMode(gdl++, G_CULL_BOTH|G_LIGHTING|G_TEXTURE_GEN|G_TEXTURE_GEN_LINEAR|G_FOG);
     gSPSetGeometryMode(gdl++, G_SHADE|G_SHADING_SMOOTH|(renderdata->zbufferenabled ? G_ZBUFFER : 0));
-    if(preserve) {
+    if(native) {
         renderdata->gdl=gdl;modelApplyRenderModeType3(renderdata,TRUE);gdl=renderdata->gdl;
         if(renderdata->zbufferenabled) {gDPSetRenderMode(gdl++,G_RM_FOG_PRIM_A|Z_UPD,G_RM_AA_ZB_OPA_SURF2);}
         else {gDPSetRenderMode(gdl++,G_RM_FOG_PRIM_A,G_RM_AA_OPA_SURF2);}
@@ -518,15 +449,15 @@ s32 portWardrobeRenderNode(ModelRenderData *renderdata, ModelNode *node,
         else { gDPSetRenderMode(gdl++, G_RM_AA_OPA_SURF,G_RM_AA_OPA_SURF2); }
     }
     gdl = portShinyGlintBlock(gdl, TRUE); /* FORK-058: the sleeve never takes a glint */
-    gSPDisplayList(gdl++, osVirtualToPhysical(native.color));
+    gSPDisplayList(gdl++, osVirtualToPhysical(arm.color));
     gdl = portShinyGlintBlock(gdl, FALSE);
-    if (preserve) {
+    if (native) {
         /* Render the hand last through model.c's unchanged native setup,
          * retaining authored mip sampling after the matched wrist draw. */
         gDPPipeSync(gdl++);
         gDPSetTextureLOD(gdl++,G_TL_LOD);
-        *nativeHand=*data; nativeHand->Primary=stockHand;
     }
+    if (preserve) { *nativeHand=*data; nativeHand->Primary=stockHand; }
     renderdata->gdl = gdl;
     return preserve ? PORT_WARDROBE_NATIVE_HAND : PORT_WARDROBE_DRAWN;
 }

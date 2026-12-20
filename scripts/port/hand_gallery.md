@@ -33,8 +33,9 @@ Run `review` for a change to the code that draws hands, arms, wardrobe or
 weapon icons, or any change meant to alter those pictures:
 
 - `port/src/port_arm_mesh.c`, `port_native_arms.c`, `port_native_arm_memo.inl`,
-  `port_grip_mesh.c`, `port_grip_memo.c`, `port_wardrobe.c`, `ads_hands.c`,
-  `port_knife_ads.c`, `port_shiny.c`
+  `port_native_skin.inl`, `port_grip_mesh.c`, `port_grip_memo.c`,
+  `port_wardrobe.c`, `ads_hands.c`, `ads_arm_light.inl`, `port_knife_ads.c`,
+  `port_graphics.c`, `port_shiny.c`
 - `src/game/gunfire.c`, `model.c` and `bondview2.c`, where they place or draw
   the first-person gun
 - the weapon icon files, `port/src/port_weapon_images.c` and

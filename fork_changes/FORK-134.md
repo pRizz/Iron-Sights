@@ -1,7 +1,7 @@
 # FORK-134 — macOS: Metal pipelines are built while loading, not at first draw
 
 Numbered FORK-131 on `macos/strict` until 2026-12-20, when `main` was merged
-in and its ROM setup window had that number; this entry, not yet on `main`,
+in and its ROM setup window had that number; this entry, not then on `main`,
 took the next one. Commits `8c34e13d` and `27847112` name it FORK-131.
 
 **Status:** measured and built on 2026-12-12 on an Apple M4 Max (macOS
@@ -10,11 +10,12 @@ The owner asked for it to be committed the same day. By then `main` was at
 `f70dbf8b`: the rendering audit (FORK-130, the number this entry first
 had) had landed and had changed the glint, glass and cube code this change
 calls. The change was reapplied there without a conflict, rebuilt and
-checked again (Validation, last item). `port/fast3d/` is strict tier, so
-the commit is on `macos/strict`, with that commit of `main` under it, and
-reaches `main` only through a hand gallery regenerated on a machine that
-can render: `hand_gallery.py verify` reports the gallery stale for strict
-inputs with this change in the tree.
+checked again (Validation, last item). `port/fast3d/` was strict tier, so
+the commit was made on `macos/strict`, with that commit of `main` under
+it, to reach `main` through a hand gallery regenerated on a machine that
+could render. That gate was retired on 2026-12-20
+([FORK-022](FORK-022.md)), and the branch was merged with `main` that day
+to land there.
 The Apple TV build is left as it was (`!TARGET_OS_TV`): nothing was
 measured there.
 

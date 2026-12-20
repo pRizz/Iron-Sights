@@ -15,13 +15,15 @@
 - **HDR Output** was not seen on an HDR display: this machine's monitor
   reports Windows HDR off.
 - **macOS (2026-12-11, at the owner's request):** HDR Output on a Mac, made
-  and checked on the owner's Mac with its built-in XDR display. On
-  `macos/strict` since 2026-12-12, at the owner's word, and not on `main`:
-  its renderer files are strict tier. See **HDR Output on macOS** below.
+  and checked on the owner's Mac with its built-in XDR display. Made on
+  `macos/strict` (2026-12-12, at the owner's word), since its renderer
+  files were strict tier. The gallery gate that kept it off `main` was retired on 2026-12-20
+  ([FORK-022](FORK-022.md)), and the branch was merged with `main` that day
+  to land there. See **HDR Output on macOS** below.
 - **Apple TV (2026-12-12, at the owner's request):** HDR Output on an
   Apple TV with tvOS 26 or later, made and checked on the owner's Apple TV
-  4K and Samsung television. On `macos/strict` since 2026-12-20, at the
-  owner's word, and not on `main`: its renderer files are strict tier. See
+  4K and Samsung television. Made on `macos/strict` (2026-12-20, at the
+  owner's word) and merged with `main` with the macOS work, above. See
   **HDR Output on Apple TV** below.
 
 Inherited behaviour: the renderer replays the N64 display lists through
@@ -1180,9 +1182,10 @@ display and accepted a plan for it the same day
   menu: `GE_MENU=zgraphics` opens Enemies, because `portMenuHarnessSheet`
   in `src/game/front.c` tests `zg` for `zguards` first (so since
   FORK-081; left as found). The row's text is in the executable and the
-  placement check passes. The review gallery is stale for the strict-tier files
-  (`hand_gallery.py verify` says so) until the laptop regenerates it, so
-  none of this is on `main`. The Windows program is untouched by reading
+  placement check passes. The review gallery was then stale for the
+  strict-tier files (`hand_gallery.py verify` said so), which kept this off
+  `main` until the gate was retired on 2026-12-20
+  ([FORK-022](FORK-022.md)). The Windows program is untouched by reading
   (every renderer edit is under `__APPLE__`, bar the stubs' `#elif`) and
   was not built here.
 

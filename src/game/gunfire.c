@@ -1888,6 +1888,15 @@ Gfx *sub_GAME_7F061E18(Gfx *gdl, BeamRecord *flash, s32 arg2)
             dist = flash->unk1c - startoffset;
         }
 
+#ifndef TARGET_N64
+        /* Tracer Strength: only the part of the streak in front of the camera
+         * is drawn, so each end can hold the on-screen width limits. */
+        if (tracerlooked && !portTracerClipToView(worldtoscreen->m, pos.f, flash->delta.f, &dist))
+        {
+            return gdl;
+        }
+#endif
+
         right.f[0] = (flash->delta.f[1] * (playerpos->f[2] - (pos.f[2] + (dist * flash->delta.f[2])))) - (flash->delta.f[2] * (playerpos->f[1] - (pos.f[1] + (dist * flash->delta.f[1]))));
         right.f[1] = (flash->delta.f[2] * (playerpos->f[0] - (pos.f[0] + (dist * flash->delta.f[0])))) - (flash->delta.f[0] * (playerpos->f[2] - (pos.f[2] + (dist * flash->delta.f[2]))));
         right.f[2] = (flash->delta.f[0] * (playerpos->f[1] - (pos.f[1] + (dist * flash->delta.f[1])))) - (flash->delta.f[1] * (playerpos->f[0] - (pos.f[0] + (dist * flash->delta.f[0]))));
@@ -2008,24 +2017,30 @@ Gfx *sub_GAME_7F061E18(Gfx *gdl, BeamRecord *flash, s32 arg2)
 
 #ifndef TARGET_N64
         if (tracerlooked)
-        {   /* Tracer Strength: hold a minimum on-screen width at each end, then a glow strip. */
+        {   /* Tracer Strength: hold each end between a minimum and a maximum on-screen width, then a glow strip. */
             const f32 tanhalf = portTracerTanHalfFov(getPlayer_c_perspfovy());
             coord3d tracerend;
+            f32 startdepth;
+            f32 enddepth;
             f32 startscale;
             f32 endscale;
 
             tracerend.f[0] = pos.f[0] + (flash->delta.f[0] * dist);
             tracerend.f[1] = pos.f[1] + (flash->delta.f[1] * dist);
             tracerend.f[2] = pos.f[2] + (flash->delta.f[2] * dist);
-            startscale = portTracerMinWidthScale(radius, portTracerViewDepth(worldtoscreen->m, pos.f), tanhalf, &tracerlook);
-            endscale = portTracerMinWidthScale(radius, portTracerViewDepth(worldtoscreen->m, tracerend.f), tanhalf, &tracerlook);
+            startdepth = portTracerViewDepth(worldtoscreen->m, pos.f);
+            enddepth = portTracerViewDepth(worldtoscreen->m, tracerend.f);
+            startscale = portTracerEndScale(radius, startdepth, tanhalf, &tracerlook);
+            endscale = portTracerEndScale(radius, enddepth, tanhalf, &tracerlook);
             portTracerShapeStrip(vtx, right.f, flareoffset.f, startscale, endscale);
 
             if (tracerlook.glowWidth > 0.0f)
             {
                 tracerglow = dynAllocateVertices(4);
                 portTracerGlowStrip(tracerglow, vtx, right.f, flareoffset.f, startscale, endscale,
-                                    tracerlook.glowWidth, tracerlook.glowAlpha);
+                                    portTracerGlowWiden(radius * startscale, startdepth, tanhalf, &tracerlook),
+                                    portTracerGlowWiden(radius * endscale, enddepth, tanhalf, &tracerlook),
+                                    tracerlook.glowAlpha);
             }
         }
 #endif

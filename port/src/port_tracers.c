@@ -13,9 +13,17 @@
  *   width     s                          (6 world units at 100%)
  *   length    1 + (s - 1) / 2, at most 2 (the streak is 20% of the path at 100%)
  *   minimum   (s - 1) * 1.5 px of a 1080-line screen, as a fraction of height
- *   glow      2.5 times the core, alpha 90 * (s - 1) up to 160 */
+ *   maximum   s * 20 px of a 1080-line screen
+ *   glow      2.5 times the core, alpha 90 * (s - 1) up to 160, at most 2.5
+ *             times the core's maximum
+ * The width is in the world, so the minimum keeps a far tracer visible and
+ * the maximum stops a near one covering the screen: the player's own tracer
+ * starts at the muzzle, about 20 units from the eye, and a guard's shot that
+ * misses may pass beside it. Without it, at 200% the glow there was wider than
+ * the screen is tall. */
 #define TRACER_LENGTH_MAX 2.0f
 #define TRACER_MIN_PX_PER_STEP 1.5f
+#define TRACER_MAX_PX_PER_STRENGTH 20.0f
 #define TRACER_REFERENCE_LINES 1080.0f
 #define TRACER_GLOW_WIDTH 2.5f
 #define TRACER_GLOW_ALPHA_PER_STEP 90.0f
@@ -42,7 +50,9 @@ void portTracerLookFor(s32 percent, PortTracerLook *out)
     out->width = 1.0f + extra;
     out->length = length > TRACER_LENGTH_MAX ? TRACER_LENGTH_MAX : length;
     out->minWidth = extra * TRACER_MIN_PX_PER_STEP / TRACER_REFERENCE_LINES;
+    out->maxWidth = extra > 0.0f ? (1.0f + extra) * TRACER_MAX_PX_PER_STRENGTH / TRACER_REFERENCE_LINES : 0.0f;
     out->glowWidth = extra > 0.0f ? TRACER_GLOW_WIDTH : 0.0f;
+    out->maxGlowWidth = out->maxWidth * out->glowWidth;
     out->glowAlpha = (u8) (alpha > TRACER_GLOW_ALPHA_MAX ? TRACER_GLOW_ALPHA_MAX : alpha);
     out->coreAlpha = 0xff;
 }
@@ -56,10 +66,64 @@ f32 portTracerMinWidthScale(f32 radius, f32 depth, f32 tanHalfFovY, const PortTr
     return minRadius / radius;
 }
 
+/* Half-width in model units that a full width of `fraction` of the screen's
+ * height has at `depth`: the screen spans 2 * depth * tan(fov / 2) vertically. */
+static f32 screenRadius(f32 fraction, f32 depth, f32 tanHalfFovY)
+{
+    return fraction * (depth > 0.0f ? depth : 0.0f) * tanHalfFovY * TRACER_MODEL_PER_WORLD;
+}
+
+f32 portTracerEndScale(f32 radius, f32 depth, f32 tanHalfFovY, const PortTracerLook *look)
+{
+    const f32 scale = portTracerMinWidthScale(radius, depth, tanHalfFovY, look);
+    const f32 maxRadius = screenRadius(look->maxWidth, depth, tanHalfFovY);
+
+    if (radius <= 0.0f || look->maxWidth <= 0.0f || radius * scale <= maxRadius) return scale;
+    return maxRadius / radius;
+}
+
+f32 portTracerGlowWiden(f32 coreRadius, f32 depth, f32 tanHalfFovY, const PortTracerLook *look)
+{
+    const f32 maxRadius = screenRadius(look->maxGlowWidth, depth, tanHalfFovY);
+
+    if (coreRadius <= 0.0f || look->maxGlowWidth <= 0.0f || coreRadius * look->glowWidth <= maxRadius) return look->glowWidth;
+    return maxRadius > coreRadius ? maxRadius / coreRadius : 1.0f;
+}
+
 f32 portTracerViewDepth(f32 view[4][4], const f32 point[3])
 {
     const f32 depth = -(point[0] * view[0][2] + point[1] * view[1][2] + point[2] * view[2][2] + view[3][2]);
     return depth > 0.0f ? depth : 0.0f;
+}
+
+s32 portTracerClipToView(f32 view[4][4], f32 start[3], const f32 delta[3], f32 *length)
+{
+    /* Depth is linear along the streak: depth(t) = startDepth + t * rate. */
+    const f32 startDepth = -(start[0] * view[0][2] + start[1] * view[1][2] + start[2] * view[2][2] + view[3][2]);
+    const f32 rate = -(delta[0] * view[0][2] + delta[1] * view[1][2] + delta[2] * view[2][2]);
+    f32 from = 0.0f;
+    f32 to = *length;
+    s32 i;
+
+    if (rate > 0.0f)
+    {   /* moving away: skip the part still too near */
+        const f32 enter = (PORT_TRACER_NEAR_DEPTH - startDepth) / rate;
+        if (enter > from) from = enter;
+    }
+    else if (rate < 0.0f)
+    {   /* coming towards the camera: stop before it is too near */
+        const f32 leave = (PORT_TRACER_NEAR_DEPTH - startDepth) / rate;
+        if (leave < to) to = leave;
+    }
+    else if (startDepth < PORT_TRACER_NEAR_DEPTH)
+    {
+        return FALSE;
+    }
+    if (to <= from) return FALSE;
+
+    for (i = 0; i < 3; i++) start[i] += delta[i] * from;
+    *length = to - from;
+    return TRUE;
 }
 
 f32 portTracerTanHalfFov(f32 fovyDegrees)
@@ -87,7 +151,7 @@ void portTracerShapeStrip(Vtx *vtx, const f32 right[3], const f32 flare[3], f32 
 }
 
 void portTracerGlowStrip(Vtx *glow, const Vtx *core, const f32 right[3], const f32 flare[3],
-                         f32 startScale, f32 endScale, f32 widen, u8 alpha)
+                         f32 startScale, f32 endScale, f32 startWiden, f32 endWiden, u8 alpha)
 {
     s32 i;
 
@@ -96,7 +160,7 @@ void portTracerGlowStrip(Vtx *glow, const Vtx *core, const f32 right[3], const f
         glow[i] = core[i];
         glow[i].v.cn[3] = (u8) ((core[i].v.cn[3] * alpha) / 255);
     }
-    portTracerShapeStrip(glow, right, flare, startScale * widen, endScale * widen);
+    portTracerShapeStrip(glow, right, flare, startScale * startWiden, endScale * endWiden);
 }
 
 void portPelletBeamInit(BeamRecord *beam, s32 item, const coord3d *start, const coord3d *end, f32 random01)
@@ -236,11 +300,15 @@ s32 portTracerLookKind(s32 item, s32 kind, PortTracerLook *out)
     {
         out->width *= PORT_ENEMY_PELLET_WIDTH;
         out->minWidth *= PORT_ENEMY_PELLET_WIDTH;
+        out->maxWidth *= PORT_ENEMY_PELLET_WIDTH;
+        out->maxGlowWidth *= PORT_ENEMY_PELLET_WIDTH;
         out->glowAlpha = (u8) (out->glowAlpha * PORT_ENEMY_PELLET_GLOW);
         if (kind == PORT_TRACER_KIND_DECORATIVE) out->coreAlpha = PORT_DECORATIVE_PELLET_ALPHA;
         return TRUE;
     }
     out->width *= PORT_PELLET_TRACER_SCALE;
+    out->maxWidth *= PORT_PELLET_TRACER_SCALE;
+    out->maxGlowWidth *= PORT_PELLET_TRACER_SCALE;
     out->glowAlpha = (u8) (out->glowAlpha * PORT_PELLET_TRACER_SCALE);
     return TRUE;
 }
