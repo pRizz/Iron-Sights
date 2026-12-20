@@ -2095,9 +2095,10 @@ unprototyped and pointer types passed in the aarch64 container, and
 `test_open_fonts.sh`, `test_harness_widths.sh`, `perf_markers.py`, the
 standards check and the browser's GPU test of the sampler
 (`web/tools/sampler-audit.mjs`, 10 cases, in headless Chrome) pass; the macOS
-video tree and both tvOS video trees build. The work is on the branch
-`claude/apple-tv-text-artifacts-96191a`: it changes strict-tier files, so the
-gallery is stale there until the laptop regenerates it.
+video tree and both tvOS video trees build. The work is on `tvos/strict`
+(2026-12-19), not on `main`: it changes strict-tier files, so the gallery is
+stale there, and it reaches `main` through a laptop session that regenerates
+it ([the plan](../scripts/port/apple_tv_plan.md), the owner's list).
 
 **Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
