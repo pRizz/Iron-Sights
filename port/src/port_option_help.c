@@ -50,8 +50,9 @@ static const struct PortOptHelp sHelp[] = {
     { "tone_adapt_speed",   "With Tone Mapping: how fast Auto Exposure adjusts. 100% is about half a second." },
 #ifdef GE_TVOS
     /* TV-006: the television changes mode for it, which tvOS allows with Match Dynamic Range on. On one left in
-     * SDR the picture is blown out and the game cannot tell, so the line says what to set (owner, 2026-12-20). */
-    { "hdr_output",         "Brighter highlights on an HDR television. If the picture looks blown out, turn on Match Dynamic Range or pick an HDR Format in the Apple TV's Video and Audio settings." },
+     * SDR the picture is blown out and the game cannot tell, so the line says what to set (owner, 2026-12-20).
+     * The box cut a 167-character line after its 141st on the owner's television: keep this one well under. */
+    { "hdr_output",         "Brighter highlights on an HDR television. Picture blown out? Turn on Match Dynamic Range or pick an HDR Format on the Apple TV." },
 #elif defined(__APPLE__)
     /* MAC-007: no system switch on a Mac; the headroom is the screen's, and grows as an ordinary one is dimmed */
     { "hdr_output",         "Brighter highlights on an XDR display, or a dimmed one. First turned on, it starts at the next launch. Toggle: F2." },

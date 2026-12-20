@@ -108,13 +108,18 @@ the fresh `midas.ini` (`port/src/video.c`) writes that figure.
   - **Kept on all the same (the owner's word, that day).** Starting the
     Apple TV with it off was written and tested, and the owner chose on,
     with the row's help line warning instead: "Brighter highlights on an
-    HDR television. If the picture looks blown out, turn on Match
-    Dynamic Range or pick an HDR Format in the Apple TV's Video and
-    Audio settings." (`port/src/port_option_help.c`; the ini help and
-    [the guide](../scripts/port/tvos.md) say the same). At 167
-    characters it is under the longest line the help box already holds
-    (179), but it has not been seen in the box on a television. The
-    default is `PORT_HDR_OUTPUT_DEFAULT` in
+    HDR television. Picture blown out? Turn on Match Dynamic Range or
+    pick an HDR Format on the Apple TV." (`port/src/port_option_help.c`;
+    the ini help and [the guide](../scripts/port/tvos.md) say the same).
+    The first wording, 167 characters, was installed and the owner saw
+    it cut: the box's three small lines ended in "..." after "the Apple
+    TV's", its 141st character. This one is 127, so its last line has
+    room however the words wrap; the owner's look at it is still to
+    come. One other row's line is longer than what the box showed:
+    Adaptive Triggers', 146 characters, which may be cut the same way
+    and has not been checked. (An earlier note here gave 179 as the
+    longest line the box holds; that was the source line's length, key
+    and all, not the text's.) The default is `PORT_HDR_OUTPUT_DEFAULT` in
     `port/include/port_graphics_render.h`, beside the rows, where
     `scripts/port/test_hdr_rows.c` now holds it for each Apple build.
     Telling an SDR television from an HDR one would need a probe of
