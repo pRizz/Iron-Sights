@@ -110,11 +110,14 @@ static void testTracerLooks(void)
     /* 100% is the native tracer: no widening, glow or minimum. */
     portTracerLookFor(100, &look);
     assert(look.width == 1.0f && look.length == 1.0f && look.minWidth == 0.0f && look.glowWidth == 0.0f);
+    assert(look.maxWidth == 0.0f && look.maxGlowWidth == 0.0f);
 
     /* 200%: twice as wide, a 1.5x streak, a 1.5 px (of 1080) minimum, a 2.5x glow. */
     portTracerLookFor(200, &look);
     assert(nearlyEqual(look.width, 2.0f) && nearlyEqual(look.length, 1.5f));
     assert(nearlyEqual(look.minWidth * 1080.0f, 1.5f) && look.glowWidth == 2.5f && look.glowAlpha == 90);
+    /* and at most 40 px (of 1080) on screen, its glow 100. */
+    assert(nearlyEqual(look.maxWidth * 1080.0f, 40.0f) && nearlyEqual(look.maxGlowWidth * 1080.0f, 100.0f));
 
     /* 400%: the streak and glow alpha stop at their caps. */
     portTracerLookFor(400, &look);
@@ -140,6 +143,71 @@ static void testTracerMinimumWidth(void)
     assert(kickAbs(portTracerMinWidthScale(60.0f, 10000.0f, tanhalf, &look) - 1.3365f) < 0.002f);
     portTracerLookFor(100, &look);
     assert(portTracerMinWidthScale(60.0f, 10000.0f, tanhalf, &look) == 1.0f);
+}
+
+static void testTracerClipToView(void)
+{
+    /* The camera at the origin looking down -z: depth is -z. */
+    f32 view[4][4] = { {1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1} };
+    const f32 towards[3] = { 0.0f, 0.0f, 1.0f };
+    const f32 away[3] = { 0.0f, 0.0f, -1.0f };
+    const f32 across[3] = { 1.0f, 0.0f, 0.0f };
+    f32 start[3];
+    f32 length;
+
+    /* A guard's shot from 1000 out that passes the camera stops 20 in front. */
+    start[0] = 5.0f; start[1] = 0.0f; start[2] = -1000.0f; length = 1500.0f;
+    assert(portTracerClipToView(view, start, towards, &length) && nearlyEqual(length, 980.0f) && start[2] == -1000.0f);
+    /* A shot from behind the camera starts 20 in front of it. */
+    start[2] = 300.0f; length = 1000.0f;
+    assert(portTracerClipToView(view, start, away, &length) && nearlyEqual(start[2], -20.0f) && nearlyEqual(length, 680.0f));
+    /* A streak wholly in front is untouched; one wholly too near or behind is not drawn. */
+    start[2] = -500.0f; length = 400.0f;
+    assert(portTracerClipToView(view, start, towards, &length) && nearlyEqual(length, 400.0f) && start[2] == -500.0f);
+    start[2] = -15.0f; length = 400.0f;
+    assert(!portTracerClipToView(view, start, towards, &length));
+    start[2] = 50.0f; length = 40.0f;
+    assert(!portTracerClipToView(view, start, away, &length));
+    start[2] = -10.0f; length = 400.0f;
+    assert(!portTracerClipToView(view, start, across, &length));
+    start[2] = -100.0f; length = 400.0f;
+    assert(portTracerClipToView(view, start, across, &length) && nearlyEqual(length, 400.0f));
+}
+
+static void testTracerMaximumWidth(void)
+{
+    PortTracerLook look;
+    const f32 tanhalf = portTracerTanHalfFov(60.0f);
+    /* half of 40/1080 of the screen's 2 * depth * tan height, in model units */
+    const f32 cap20 = 40.0f / 1080.0f * 20.0f * tanhalf * 10.0f;
+
+    /* At 200% a 12-unit strip (radius 60) is under 40 px from about 324
+     * units out, so mid-range and far tracers keep their width or minimum. */
+    portTracerLookFor(200, &look);
+    assert(portTracerEndScale(60.0f, 400.0f, tanhalf, &look) == 1.0f);
+    assert(kickAbs(portTracerEndScale(60.0f, 10000.0f, tanhalf, &look) - 1.3365f) < 0.002f);
+    /* At the muzzle, 20 units from the eye, it narrows to 40 px; it had been
+     * wider than half the screen. Behind the camera it closes to nothing. */
+    assert(kickAbs(portTracerEndScale(60.0f, 20.0f, tanhalf, &look) * 60.0f - cap20) < 0.01f);
+    assert(portTracerEndScale(60.0f, 0.0f, tanhalf, &look) == 0.0f);
+
+    /* The glow is 2.5 times the core until it reaches 100 px, then held
+     * there, and never narrower than the core. */
+    assert(portTracerGlowWiden(60.0f, 2000.0f, tanhalf, &look) == 2.5f);
+    assert(kickAbs(portTracerGlowWiden(cap20, 20.0f, tanhalf, &look) - 2.5f) < 0.001f);
+    assert(kickAbs(portTracerGlowWiden(60.0f, 200.0f, tanhalf, &look) * 60.0f
+        - 100.0f / 1080.0f * 200.0f * tanhalf * 10.0f) < 0.01f);
+    assert(portTracerGlowWiden(60.0f, 20.0f, tanhalf, &look) == 1.0f);
+
+    /* 100% is the native tracer, near or far. */
+    portTracerLookFor(100, &look);
+    assert(portTracerEndScale(30.0f, 20.0f, tanhalf, &look) == 1.0f);
+    assert(portTracerEndScale(30.0f, 10000.0f, tanhalf, &look) == 1.0f);
+
+    /* Shotgun pellets' maximum shrinks with their width. */
+    portTracerOptionSet("tracer_strength", 200);
+    assert(portTracerLook(ITEM_SHOTGUN, &look) && nearlyEqual(look.maxWidth * 1080.0f, 24.0f));
+    assert(portTracerLookKind(ITEM_SHOTGUN, PORT_TRACER_KIND_ENEMY, &look) && nearlyEqual(look.maxWidth * 1080.0f, 16.0f));
 }
 
 static void testTracerStrips(void)
@@ -168,7 +236,7 @@ static void testTracerStrips(void)
 
     /* The glow is wider and fainter, with the core's texture coordinates. */
     core[2].v.tc[0] = 77;
-    portTracerGlowStrip(glow, core, right, flare, 1.0f, 1.0f, 2.5f, 90);
+    portTracerGlowStrip(glow, core, right, flare, 1.0f, 1.0f, 2.5f, 2.5f, 90);
     assert(glow[0].v.ob[0] == 75 && glow[3].v.ob[0] >= -67 && glow[3].v.ob[0] <= -66);
     assert(glow[1].v.cn[3] == 90 && glow[2].v.tc[0] == 77);
 }
@@ -225,6 +293,8 @@ static void testTracers(void)
     testTracerOption();
     testTracerLooks();
     testTracerMinimumWidth();
+    testTracerMaximumWidth();
+    testTracerClipToView();
     testTracerStrips();
     testTracerLaserExemption();
     testPelletLook();
