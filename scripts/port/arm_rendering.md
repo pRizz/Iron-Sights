@@ -322,6 +322,17 @@ buffer, texture pixels, geometry and material commands remain immutable.
 Rifle wrists use this same mapping under their existing fade renderer, with
 the same scene lighting as the native grip hand and no additive brightness lift.
 
+The first-person chop (2026-12-20, FORK-017) takes the same skin mapping and
+material as the pistols. Its forearm is a node of its own, apart from the
+hand, so the generated arm replaces it whole; every one of its triangles is a
+skin source, and the arm draws with the hand's type-3 setup at light 1, so
+the room's fog blend (`tileColor`: tint and darkness) shades hand and wrist
+alike. Before, it drew 1-cycle without fog, lit by `0.55 + 0.45 x` the tile
+colour's mean and a warm lift: that colour is the floor's tint, not its
+brightness, so the wrist kept one shade while the hand followed the room.
+The offline unarmed icons keep that lighting (their cache is unchanged).
+`test_wardrobe.c` checks both.
+
 ## Regression checks
 
 Throwing-knife ADS keeps its original native hand geometry/materials and uses

@@ -15,7 +15,8 @@
  * (paWristJoin) are asked directly: kept, they cost what they cost worked
  * out (0.068 against 0.056 ms with four players), since most edges are
  * turned away at once. GE_ARM_MEMO=0 asks all three directly, as before;
- * GE_GRIP_MEMO=0 and GE_GRIP_MEMO_CHECK=1 act on this as they do on the grip. */
+ * GE_GRIP_MEMO=0 and GE_GRIP_MEMO_CHECK=1 act on this as they do on the grip.
+ * The fit is compared up to its skin triangles in use (FORK-017, 2026-12-20). */
 typedef struct { const NativeArmPose *pose; PortGripMemo *memo; } NativeMemo;
 static void paMemoPoint(const coord3d *source,coord3d *target,s32 part,void *context)
 {
@@ -52,7 +53,9 @@ static s32 paNativeBuild(PortArmMesh *native,const NativeArmPose *pose,s32 prese
     NativeMemo memo={pose,NULL};
     if (paMemoOn()) { /* this hand's arm with this gun, kept under this fit */
         memo.memo=portGripMemoBegin(cuff,bond,2|(paHand==GUNLEFT)|(paItem<<2));
-        portGripMemoUnder(memo.memo,pose,sizeof(*pose));
+        /* the fit's bytes up to its skin triangles in use: the rest are
+         * zero, and a chop's 128-triangle room doubled the whole compare */
+        portGripMemoUnder(memo.memo,pose,(s32)(offsetof(NativeArmPose,skin)+pose->skinCount*sizeof(NativeSkinTriangle)));
     }
     if (memo.memo) return portArmMeshBuildJoinedSurface(native,cuff,bond,parts,paMemoPoint,&memo,light,255,
         pose->stitch ? paMemoJoin : NULL,preserve ? paMemoSurface : NULL);

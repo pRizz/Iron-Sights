@@ -55,6 +55,7 @@ void load_object_fill_header(ModelFileHeader *header, u8 *name, u8 *dst, s32 siz
 static void identity(const coord3d *s, coord3d *d, s32 part, void *context) { *d=*s; }
 static void reset(void) { used=copies=0; }
 #include "test_wardrobe_memo.c" /* FORK-130: the pistol arm from the memo */
+#include "test_wardrobe_chop.c" /* FORK-017: the chop's room shading */
 static s32 surfaceCalls;
 static void testSurface(const coord3d *point,uintptr_t image,Vtx *vertex,f32 light,void *context)
 {
@@ -307,6 +308,7 @@ int main(void) {
         assert(copied[0][0].v.ob[2]==(items[i]==ITEM_FIST ? 50 : 0));
         portWardrobeEnd(); assert(!portWardrobeRenderNode(&render,&nativeNode,&stockHand));
     }
+    testChopShading(nativeVertices,&nativeNode,&render,output); /* FORK-017 */
     { /* Stitch a different native polygon outline without changing its hand,
        * adding skin patches or losing material/vertex-cache state. */
         Vtx ring[15]={0},saved[15];

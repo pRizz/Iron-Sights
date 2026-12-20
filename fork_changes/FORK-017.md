@@ -161,6 +161,74 @@ pool-overflow reports. Windows/Linux video and optimized Wasm builds passed.
 The review gallery regenerated 72 views and 35 icons, checked repeated samples
 and an independent second pass, and reported zero changed image cells.
 
+**Chop forearm shading** (2026-12-20, owner's report: during a karate chop
+the colours of the hand and the forearm sometimes did not match). The
+first-person chop's generated forearm now takes the pistols' skin and
+material: `portWardrobeRenderNode`
+([native arms](../port/src/port_native_arms.c)) separates `preserve` (a
+pistol node also holds the palm, kept as the stock list) from `native` (the
+arm takes the native skin and the room's shading), which the first-person
+chop now has too. The chop's hand is a node of its own and its forearm node
+is all forearm (72 triangles, model type 3), so the arm still replaces the
+whole node; every one of its triangles is a skin source for the UV/RGB
+sampling (the source limit rose from 64 to 128 triangles,
+`PA_SKIN_TRIANGLES`; pistols have 16), and the arm draws with the hand's
+type-3 setup at light 1, restoring the native mip LOD after it as the
+pistols do. Before, the chop arm drew 1-cycle without fog, at
+`0.55 + 0.45 x` the mean of `tileColor`'s RGB, with the warm skin lift.
+`tileColor` RGB is the floor tile's tint (its chroma, halved;
+`set_color_shading_from_tile`), not its brightness, and the room's
+darkness is its alpha, which the native hand takes through
+`G_RM_FOG_PRIM_A`; so the wrist kept one shade, about 55%, while the hand
+darkened and tinted with the room, matching only at one middling
+brightness. Measured on HUD-audit chop captures (`audit_hud.ps1 -Chop`,
+Tone Mapping and Baked Lighting off), hand against wrist skin: Bunker 1
+(62,39,37) against (83,71,57), the wrist pale and untinted beside the red
+hand; Dam (71,56,41) against (78,67,53); Jungle (70,56,40) against
+(78,67,53). After the change the Bunker 1 wrist takes the hand's red tint
+with no visible step, Jungle's rolled forearm continues the hand's tone,
+and on Surface the wrist's upper band matches the stock fist forearm's own
+values at the same pixels (85,72,55; the stock forearm brightens smoothly
+from the hand's 78). Two things remain there, both beside the snow cuff: a
+step of about 10% at the seam, and a darker band of sampled skin just above
+the cuff (55,43,31), which was there before the change too (57,45,34). The
+offline unarmed icons keep their tile-scaled 1-cycle lighting and warm
+lift, so the icon cache is unchanged. `GE_ARM_AUDIT`'s `native-skin` line
+now also gives the node's triangles, the skin sources and the model type,
+and covers the chop. `test_wardrobe.c` checks that the first-person chop
+draws fogged at light 1 in a dark room and the icon draws 1-cycle at the
+tile-scaled light. Wardrobe and ADS regressions pass at 32 and 64 bits; a
+Surface chop with `GE_GRIP_MEMO_CHECK=1` logged no memo mismatch, and the
+chop captures logged no new late load (the old 1-cycle chop shader no
+longer compiles there). The pose's skin count now precedes
+its triangles, and the pistol arm's memo compares the fit only up to the
+triangles in use, not the whole record (`port_native_arm_memo.inl`).
+Benchmark (`bench.py run --smoke --hidden`, before = the parent commit built
+with `stock.py`, three repeats; hidden runs): average fps before/after,
+default preset Cradle 328/326, Dam 348/345, four-player Temple 291/292;
+matched preset Cradle 400/399, Dam 466/471, Temple 413/410, all within the
+runs' own range. One figure is beyond it: four-player Temple's game thread,
+0.50 to 0.54 ms in the matched preset over six repeats (0.70 to 0.73 in the
+default preset, within its range). Its players are unarmed, and the
+profile puts the difference in `portWardrobeRenderNode`: `armCopyPart`
+with its skin-owner pass, `paMemoSurface` and `paSurfaceApply`, the same
+per-vertex skin work every pistol arm already does, about 0.01 ms a frame
+for each chop arm on screen. That is this fix's price; no setting turns the
+wardrobe arms off. With the whole record compared, the profile also showed
+`memoSame` at +0.009 ms; with the shorter compare it is gone from the
+differences, though the six-repeat game figure read 0.54 ms both times.
+Render ms and draws are unchanged. A
+four-player Temple run with `GE_GRIP_MEMO_CHECK=1` checked 4,031,440
+answers with no mismatch. The skin-sampling functions (`paSkinSetup` to
+`paNativeSurface`) moved unchanged into
+[port_native_skin.inl](../port/src/port_native_skin.inl), included where
+they stood, to keep `port_native_arms.c` under the line limit; the
+gallery's strict list names it. The chop check is
+[test_wardrobe_chop.c](../scripts/port/test_wardrobe_chop.c), included by
+`test_wardrobe.c`. The review gallery regenerated with no changed
+image cell: it draws no first-person chop, and its pistols and unarmed
+icons are unchanged.
+
 FORK-036 also registers the native arm/grip model cache owners with the saved
 world image. Those headers reference the restored high arena and must not
 remain attached to the pre-load world; fresh-process cross-mission restoration

@@ -146,8 +146,9 @@ geometry without changing positions, alpha, sleeves, cuffs, watch UVs or source
 pixels. Shared skin/clothing vertices are excluded from remapping. Rifle grip
 hands retain their native UV/RGB without the former additive skin lift; their
 wrists use the same original skin source and scene brightness. The earlier warm
-brightness correction remains only on native chopping/wardrobe icon forearms,
-whose rendering is unchanged (FORK-017/FORK-019).
+brightness correction remains only on the wardrobe icon forearms, whose
+rendering is unchanged (FORK-017/FORK-019); the first-person chop's forearm
+moved to the native skin source and room shading on 2026-12-20 (FORK-017).
 Skin-material regression fixtures cover mixed skin/clothing lists, watch
 exclusion, full/dim scene light, alpha preservation and terminal state reset.
 Filtered rifle-grip fixtures also check the selective correction and state
