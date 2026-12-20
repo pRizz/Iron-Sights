@@ -4,6 +4,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { launchAuditBrowser } from './browser-choice.mjs';
+import { closeControlsAndResume } from './audit-startup.mjs';
 import { installGameProbe, navigateToDam, captureGameplay } from './native-game-audit.mjs';
 
 const [
@@ -38,9 +39,7 @@ try {
         undefined,
         { timeout: 120000 },
     );
-    await page.locator('.controls-close').click();
-    if (await page.getByRole('button', { name: 'Resume game' }).isVisible())
-        await page.getByRole('button', { name: 'Resume game' }).click();
+    await closeControlsAndResume(page);
     await navigateToDam(page);
     await captureGameplay(page);
     await press('Enter');

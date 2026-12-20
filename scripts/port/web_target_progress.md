@@ -804,6 +804,18 @@ with 0 game frames under the step and passed ten runs in a row on the new
 one; 312 web tests, TypeScript, the startup UI audit and the actual-ROM
 startup audit pass (FORK-019).
 
+**Audits past the icon stage, 2026-12-19:** Five private actual-ROM audits
+(audio quality, audio transitions, hitches, mouse, Start) closed the
+controls at frame 240, which a new profile reaches in the middle of the
+icon stage; the page then showed Startup paused and its startup screen
+covered Resume game, so each timed out. They now share
+`web/tools/audit-startup.mjs`, which presses Resume startup and waits for
+the stage to end, and the shared Dam navigation no longer takes the stage's
+Dam for the mission. Evidence: all five failed before and passed twice in a
+row after, and each still fails on a fault put into the page; the crosshair
+and launcher audits passed unchanged; 312 web tests and TypeScript pass
+(FORK-019).
+
 **First weapon strip hitch, 2026-11-07:** On mobile web, the first mission
 after the icons were prepared paused for a few hundred ms just as the strip
 appeared: its two icon shaders were not in `tools/shaders_base.txt`, because

@@ -95,3 +95,10 @@ has no silent gaps; Edge's final run has two isolated 128-sample silent quanta
 pass in both browsers, including exactly silent paused output. TypeScript and 130 web unit tests
 pass; optimized Wasm and native Windows builds pass. Fresh independent gallery
 passes change no image cells. Private evidence is in `build/web-audio`.
+Startup repair (2026-12-19): the quality audit had stopped at startup since
+the browser's icon stage; FORK-019 has the cause and the shared start the
+audit now calls. On the runtime built from commit `12176e5b`, three
+headless Chrome runs passed: no gaps or jumps in 12 s of idle Dam (peak
+0.217 to 0.218), Watch peak 0.185 to 0.205, paused output exactly zero and
+0.211 to 0.224 after resuming. With the page's pause made to do nothing the
+audit failed on "Paused output was not silent".

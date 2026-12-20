@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { launchAuditBrowser } from './browser-choice.mjs';
+import { closeControlsAndResume } from './audit-startup.mjs';
 import { navigateToDam } from './native-game-audit.mjs';
 import { observeHitches } from './hitch-observer.mjs';
 import { audioDropouts } from './audio-quality.mjs';
@@ -121,10 +122,7 @@ try {
         undefined,
         { timeout: 120000 },
     );
-    if (await page.locator('.controls-close').count())
-        await page.locator('.controls-close').click();
-    if (await page.getByRole('button', { name: 'Resume game' }).isVisible())
-        await page.getByRole('button', { name: 'Resume game' }).click();
+    await closeControlsAndResume(page);
     await page.waitForFunction(() => globalThis.midasOutputNode, undefined, { timeout: 30000 });
     await page.evaluate(installRecorder, {
         source: await readFile(new URL('./audio-transition-worklet.js', import.meta.url), 'utf8'),

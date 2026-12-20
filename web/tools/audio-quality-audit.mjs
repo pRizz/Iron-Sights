@@ -4,14 +4,12 @@ import { resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { launchAuditBrowser } from './browser-choice.mjs';
+import { closeControlsAndResume } from './audit-startup.mjs';
 import { installGameProbe, navigateToDam, captureGameplay } from './native-game-audit.mjs';
 import { audioContinuity } from './audio-quality.mjs';
 
-const [
-    rom,
-    folder = '../build/web-audio/current',
-    origin = 'http://127.0.0.1:4177/Iron-Sights/',
-] = process.argv.slice(2);
+const [rom, folder = '../build/web-audio/current', origin = 'http://127.0.0.1:4177/Iron-Sights/'] =
+    process.argv.slice(2);
 if (!rom) throw new Error('Usage: audio-quality-audit.mjs private-rom private-output [origin]');
 const output = resolve(folder);
 await mkdir(output, { recursive: true });
@@ -34,10 +32,7 @@ try {
         undefined,
         { timeout: 120000 },
     );
-    if (await page.locator('.controls-close').count())
-        await page.locator('.controls-close').click();
-    if (await page.getByRole('button', { name: 'Resume game' }).isVisible())
-        await page.getByRole('button', { name: 'Resume game' }).click();
+    await closeControlsAndResume(page);
     await navigateToDam(page);
     await captureGameplay(page);
     await page.waitForTimeout(2000);

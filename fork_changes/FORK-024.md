@@ -654,3 +654,11 @@ optimization (eight jobs, Docker on Windows) and a relink at `--link-opt 0`
 24 s; for scale, the Pages workflow's video compile and link took 90 s on
 GitHub in November. A CI step for it was not added: that is the owner's
 choice.
+
+**Mouse and Start audits' startup (2026-12-19):** `mouse-input-audit.mjs`
+and `start-input-audit.mjs` had stopped at startup since the browser's icon
+stage; FORK-019 has the cause and the shared start they now call. On the
+runtime built from commit `12176e5b`, in headless Chrome, the mouse audit
+passed three runs (the known motion turned Bond 4.0 degrees with and
+without the 250 ms hitch, with raw capture requested) and the Start audit
+two. Each still fails when the page keeps that input from the game.

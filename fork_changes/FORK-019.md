@@ -432,9 +432,59 @@ passed with the fix. The web unit tests
 (312, five new for the wait) and TypeScript pass, and Prettier passes on
 the four files changed (the audit did not before).
 
+**Audits that close the controls during the stage (2026-12-19).** Several
+private actual-ROM audits under `web/tools/` are older than the stage. They
+open the page with `?controls`, press Play, wait for 240 drawn frames, close
+the controls and press Resume game. Every audit run has a new browser
+profile, so it plays the stage, and frame 240 arrives in the middle of it
+(10.7 s after Play in a measured run whose stage ended at 16.5 s). Closing
+the controls then pauses the page, which shows Startup paused with Resume
+startup, and the startup screen covers Resume game, so the click timed out
+after 30 s. The page works as designed and is unchanged. On the runtime
+built from commit `12176e5b`, in headless Chrome on the development laptop,
+`audio-quality-audit`, `audio-transition-audit`, `hitch-audit`,
+`mouse-input-audit` and `start-input-audit` each stopped there.
+`crosshair-size-audit` passed and needs no change: it waits for the game's
+`GE_MENU harness:` line, which came 31 s after Play, after the stage.
+`launcher-game-audit` passed three runs and is unchanged: its controls stay
+open, so nothing pauses, and the 5 s it spends typing console commands
+after frame 240 outlasted the stage, which ended 1.5 s into them in two
+measured runs.
+`web/tools/audit-startup.mjs` now holds the start those audits share.
+`closeControlsAndResume` closes the controls, presses Resume startup when
+the page offers it, waits for `.startup-screen` to come down, presses Resume
+game if it is shown, waits for `_portWebIconStageBusy()` to clear and, when
+the stage was playing at the call, for 240 more drawn frames, so that the
+title has drawn as many frames before the audit's first key as it had
+before the stage existed. The five audits call it in place of their own two
+clicks; their checks are unchanged. `navigateToDam` and `captureGameplay`
+in `native-game-audit.mjs`, which these audits share with the launcher,
+icon stage, strip hitch and room game audits, took stage 33 or live
+controls for Dam, and the stage reports both; they now also require the
+stage to be over.
+Checks, same browser and runtime: each of the five passed two runs in a
+row (FORK-026, FORK-041, FORK-037 and FORK-024 have their figures), and
+each still fails on a fault put into the page by a temporary copy of the
+audit: mouse motion kept from the game under pointer lock ("Mouse did not
+turn Bond"), Enter kept from it during play (the wait for the watch times
+out) or always ("Normal menus did not reach Dam"), a pause that no longer
+silences ("Paused output was not silent"), no AudioWorklet for the game
+("Unexpected browser audio output"), and a 300 ms stall in Dam, which the
+hitch audit's summary reported as one gap of 300 ms where the same run
+without it reported none. The launcher audit (twice), this entry's icon
+stage audit, the strip hitch audit and the room game audit pass with the
+shared changes. The web unit tests (312) and TypeScript pass, and Prettier
+passes on the seven files changed; `hitch-audit.mjs`,
+`audio-quality-audit.mjs` and `mouse-input-audit.mjs` did not pass it
+before and were formatted whole. `render-flash-audit.mjs` (FORK-042) stops
+at the same place at this commit and is not changed here; its repair is
+separate work and can use this helper.
+
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the browser's startup wait](../web/src/startup-wait.ts),
 [the browser audit](../web/tools/icon-stage-audit.mjs),
+[the audits' shared start](../web/tools/audit-startup.mjs) and
+[Dam navigation](../web/tools/native-game-audit.mjs),
 [the worker's sound](../port/src/audio_pc.c),
 [format](../port/include/port_icon_cache_format.h),
 [capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
