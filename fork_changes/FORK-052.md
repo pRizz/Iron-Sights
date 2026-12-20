@@ -475,7 +475,10 @@ bottoms of the 0 and the 1 within 0.06 of a mask row of each other.
   page opened directly: 0 of 8,294,400 pixels differ. The Files screen
   (but for its build time) and the Aiming and Movement page are the same
   before and after. The harness opens one screen a run, so the Files
-  screen followed by the options was not captured. Two cases in
+  screen followed by the options was not captured; the owner looked at
+  the build of commit 624dd900 on the Apple TV on 2026-12-20, asked to
+  reach the Graphics page through the Files screen, and said it "looks
+  great". Two cases in
   `test_enhanced_fonts.cpp` hold the rule, and `test_enhanced_fonts.sh`
   fails if `gfx_pc.cpp` reads the pending flag any other way.
 - **Cost** (`bench.py run --smoke --hidden` on the Mac, three runs each,
