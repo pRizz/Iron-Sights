@@ -239,12 +239,35 @@ there. A plan made with `--env GE_SHOT=300 --env GE_EXPOSURE_DT=0.016667`
 also gets `<run>.shots.json`, the SHA-256 of each captured frame; two
 folders whose files are equal drew the same pictures. Thirteen equal hashes
 in one file mean the capture failed, not that nothing moved.
+`MIDAS_BENCH_KEEP_SHOTS=1` also keeps the frames, as `<run>.shot_N.bmp`,
+for looking at one whose hash differs; they are the game's pictures and
+stay in the ignored build folder.
 
 A switch between an old path and a new one goes in the plan (`--env`), so
 both sides are one runtime in two folders. The first launch plays before any
 plan entry; `MIDAS_BENCH_FIRST_ENV='{"GE_X":"0"}'` gives it variables too,
 which matters for a switch that changes startup. Each session is a new
 browser profile, so its first launch compiles every shader cold.
+
+A switch that is a link option, and the build from before a change, are two
+runtimes. `MIDAS_BENCH_RUNTIME=<folder>` plays another one on the same
+site: the runner serves `ProjectMidas.mjs` and `ProjectMidas.wasm` from
+that folder and gives the launcher's manifest the new file's size and hash,
+so nothing is assembled twice. Keep a copy of the two files from before a
+change (`build/web/video`) and name the copy's folder.
+
+`MIDAS_BENCH_YIELDS=1` records the game's functions on the stack at each
+pause, each time the game hands the page its event loop, as
+`<run>.yields.json` (a stack and how often it was seen) and
+`first-launch.yields.json`. The build instruments for a pause only the
+functions that reach one by direct calls (FORK-130), and
+`python scripts/port/web_asyncify.py stacks RUNTIME.wat FOLDER/*.yields.json`
+fails when a recorded stack has a call through a pointer on it; `RUNTIME.wat`
+is `wasm-dis` of the runtime that was played. A recorded run is not a timed
+one: do not compare its figures.
+
+A run that fails leaves `failure-log.txt` in its folder, with the page's
+errors and their stacks.
 
 Read browser results differently:
 

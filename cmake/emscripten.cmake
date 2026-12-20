@@ -3,6 +3,26 @@ set(GE_WEB_LINK_OPT "2" CACHE STRING "Wasm link optimization: 0 for fast runtime
 if(NOT GE_WEB_LINK_OPT MATCHES "^[0-3]$")
     message(FATAL_ERROR "GE_WEB_LINK_OPT must be 0, 1, 2 or 3")
 endif()
+# PERF(FORK-130): the game pauses for the page (Asyncify) in a handful of
+# places, all reached from main by direct calls. By default the linker assumes
+# a pause can sit under any call through a function pointer and instruments
+# half the runtime for it (1,842 of 3,727 functions), the display-list
+# interpreter included. The build now says pointer calls never pause, which
+# leaves the functions that reach a pause by direct calls (167) and takes
+# 29 to 35% off the renderer's processor time. scripts/port/web_asyncify.py
+# checks the linked runtime, in every web_build.py video, for a function that
+# is called through a pointer and can reach a pause. ON here instruments as
+# before (web_build.py --asyncify-indirect).
+option(GE_WEB_ASYNCIFY_INDIRECT "Instrument every function for the browser's pauses, as before FORK-130" OFF)
+# PERF(FORK-130): Emscripten's assertions are off in the shipped runtime
+# (owner decision, 2026-12-19). On, every import, and so every WebGL call,
+# went through a JavaScript wrapper that checked the pause state: 4 to 5
+# points of the renderer's processor time and a fifth of a stage's load. The
+# check that traps a pause through an uninstrumented function is kept
+# (asyncify-asserts). The price is what an abort says: ON here, or
+# web_build.py --assertions, is the build to reproduce one with, and names
+# a failed check, a bad function pointer and a pause through an import.
+option(GE_WEB_ASSERTIONS "Link the browser runtime with Emscripten's assertions, as before FORK-130" OFF)
 add_compile_definitions(GE_WEB=1 strtol=ge_strtol)
 set_source_files_properties(src/str.c PROPERTIES
     COMPILE_DEFINITIONS "toupper=ge_n64_toupper;isdigit=ge_n64_isdigit;isalpha=ge_n64_isalpha;isspace=ge_n64_isspace")
@@ -70,11 +90,20 @@ function(midas_web_target target)
         -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=createMidas
         -sENVIRONMENT=web,node -sFORCE_FILESYSTEM=1
         -sEXPORTED_RUNTIME_METHODS=${runtime_methods}
-        -sINVOKE_RUN=0 -sEXIT_RUNTIME=1 -sASSERTIONS=1
+        -sINVOKE_RUN=0 -sEXIT_RUNTIME=1
         -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=1048576
         -sGLOBAL_BASE=268435456 -sSTACK_SIZE=16777216
         -sINITIAL_MEMORY=536870912 -sMAXIMUM_MEMORY=1073741824
         -sALLOW_MEMORY_GROWTH=1 -Wl,-Map=${CMAKE_BINARY_DIR}/ProjectMidas.map)
+    if(NOT GE_WEB_ASYNCIFY_INDIRECT)
+        target_link_options(${target} PRIVATE -sASYNCIFY_IGNORE_INDIRECT=1)
+    endif()
+    if(GE_WEB_ASSERTIONS)
+        target_link_options(${target} PRIVATE -sASSERTIONS=1)
+    else()
+        target_link_options(${target} PRIVATE -sASSERTIONS=0
+            -sBINARYEN_EXTRA_PASSES=--pass-arg=asyncify-asserts)
+    endif()
     if(GE_VIDEO)
         midas_shader_border(${target})
         target_compile_options(${target} PRIVATE --use-port=sdl2)

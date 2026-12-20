@@ -9577,6 +9577,9 @@ uint32_t num_dls = 0;
 extern "C" unsigned long long g_PortGfxRunT0Us = 0; /* hitchlog.c: this frame's gfx_run start (gfx_sdl2.cpp) */
 extern "C" unsigned gfx_opengl_poll_gl_error(void); /* gfx_opengl.cpp */
 
+#ifdef __EMSCRIPTEN__
+extern "C" void gfx_sdl_web_swap_buffers_begin(void); /* gfx_sdl2.cpp, PERF(FORK-130) */
+#endif
 extern "C" void gfx_run(Gfx* commands) {
     const std::chrono::steady_clock::time_point ge_run_t0 = std::chrono::steady_clock::now();
     g_PortGfxRunT0Us = portProfNow();
@@ -9667,7 +9670,15 @@ extern "C" void gfx_run(Gfx* commands) {
     }
 
     gfx_rapi->end_frame();
+#ifdef __EMSCRIPTEN__
+    /* PERF(FORK-130): the swap pauses for the page, and the browser build's
+     * pause instrumentation follows direct calls only, so this one is direct
+     * (gfx_sdl2.cpp; -DGE_WEB_ASYNCIFY_INDIRECT=ON instruments every
+     * function again, and this call is right in that build too). */
+    gfx_sdl_web_swap_buffers_begin();
+#else
     gfx_wapi->swap_buffers_begin();
+#endif
     { /* The upload path no longer asks glGetError per texture (gfx_opengl.cpp
        * upload_texture). Every ~2 s one check, right after the swap is queued (at the top of
        * a frame it waited a whole refresh, 8.3 ms measured; here the render

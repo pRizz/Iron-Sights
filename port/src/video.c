@@ -2402,7 +2402,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "stick_scale=1.0\n");
     fprintf(f, "stick_scale_look=1.0\n"); /* FORK-126: Look Sensitivity */
     fprintf(f, "stick_scale_ads=0.6\n");  /* FORK-126: PORT_STICK_SCALE_ADS_DEFAULT */
-    fprintf(f, "adaptive_triggers=2\n"); /* FORK-127: Standard */
+    fprintf(f, "adaptive_triggers=0\n"); /* FORK-127: Off */
     fprintf(f, "trigger_break=0\n");     /* FORK-127: Middle */
     fprintf(f, "trigger_rattle=1\n");    /* FORK-127 */
     fprintf(f, "reload_feel=1\n");       /* Reload Feel */
@@ -2526,7 +2526,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "tone_grain=0\n");
     fprintf(f, "tone_auto_exposure=%d\n", PORT_AUTO_EXPOSURE_DEFAULT);
     fprintf(f, "tone_adapt_speed=%d\n", PORT_ADAPT_SPEED_DEFAULT);
-    fprintf(f, "hdr_output=0\n");
+    fprintf(f, "hdr_output=%d\n", PORT_HDR_OUTPUT_DEFAULT);
     fprintf(f, "hdr_peak=1000\n");
     fprintf(f, "hdr_paper_white=200\n");
     fprintf(f, "baked_lighting=%d\n", PORT_BAKED_LIGHTING_DEFAULT);

@@ -48,6 +48,28 @@ static void readRemoteLine(const char *layouts)
     CHECK(sLine[0] != '\0');
 }
 
+/* FORK-133: no shipped layout binds Classic Mode to a button (it was the
+ * Standard layouts' left shoulder until 2026-12-19). */
+static void no_shipped_layout_binds_classic_mode(const char *layouts)
+{
+    FILE *file = fopen(layouts, "r");
+    char line[4096];
+    int layoutLines = 0;
+
+    CHECK(file != NULL);
+    while (fgets(line, sizeof(line), file) != NULL)
+    {
+        if (line[0] == '#' || strchr(line, '|') == NULL)
+        {
+            continue;
+        }
+        layoutLines++;
+        CHECK(strstr(line, "classic_toggle=") == NULL);
+    }
+    fclose(file);
+    CHECK(layoutLines >= 6); /* the three Standard and three Pro layouts at least */
+}
+
 /* 1 when the line's bindings hold exactly KEY=VALUE as one entry. */
 static int binds(const char *key, const char *value)
 {
@@ -362,6 +384,7 @@ int main(int argc, char **argv)
 {
     CHECK(argc == 2);
     readRemoteLine(argv[1]);
+    no_shipped_layout_binds_classic_mode(argv[1]);
     remote_term_matches_the_remote_only();
     the_line_carries_the_remote_term();
     play_pause_is_start();
