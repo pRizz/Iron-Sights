@@ -476,9 +476,10 @@ stage audit, the strip hitch audit and the room game audit pass with the
 shared changes. The web unit tests (312) and TypeScript pass, and Prettier
 passes on the seven files changed; `hitch-audit.mjs`,
 `audio-quality-audit.mjs` and `mouse-input-audit.mjs` did not pass it
-before and were formatted whole. `render-flash-audit.mjs` (FORK-042) stops
-at the same place at this commit and is not changed here; its repair is
-separate work and can use this helper.
+before and were formatted whole. `render-flash-audit.mjs` stopped at the
+same place and was repaired in its own change the same day (FORK-042); it
+calls the helper too, with `titleFrames: 0`, since its recorded input
+passes the title itself.
 
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
 [the browser's startup wait](../web/src/startup-wait.ts),

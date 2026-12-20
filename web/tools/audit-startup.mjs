@@ -19,10 +19,14 @@ export function iconStageBusy(page, game = 'midasAuditGame') {
 
 /**
  * Closes the controls and leaves the game running past its icon stage, with
- * `TITLE_FRAMES` drawn since that stage ended. Call it once the game draws.
+ * `titleFrames` drawn since that stage ended. Call it once the game draws.
  * `game` is the name of the global the audit's probe stores the game under.
+ * An audit whose game passes the title by itself gives `titleFrames: 0`.
  */
-export async function closeControlsAndResume(page, { game = 'midasAuditGame' } = {}) {
+export async function closeControlsAndResume(
+    page,
+    { game = 'midasAuditGame', titleFrames = TITLE_FRAMES } = {},
+) {
     const sawIconStage = await iconStageBusy(page, game);
     if (await page.locator('.controls-close').count())
         await page.locator('.controls-close').click();
@@ -37,12 +41,12 @@ export async function closeControlsAndResume(page, { game = 'midasAuditGame' } =
     await page.waitForFunction((name) => !globalThis[name]._portWebIconStageBusy(), game, {
         timeout: STARTUP_TIMEOUT_MS,
     });
-    if (!sawIconStage) return;
+    if (!sawIconStage || !titleFrames) return;
     // The frames the caller counted were the icon stage's; count the title's.
     const drawn = await page.evaluate((name) => globalThis[name]._portWebGetGfxTasks(), game);
     await page.waitForFunction(
         ({ name, frames }) => globalThis[name]._portWebGetGfxTasks() >= frames,
-        { name: game, frames: drawn + TITLE_FRAMES },
+        { name: game, frames: drawn + titleFrames },
         { timeout: STARTUP_TIMEOUT_MS },
     );
 }

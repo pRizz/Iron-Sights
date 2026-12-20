@@ -1035,7 +1035,9 @@ browser's frame, or calls the swap from a second place, meets the check.
   `fcc9d3b7`: its click on Resume game is covered by the startup screen,
   after the game has drawn 240 frames. That is the audit's own fault,
   older than this round and not fixed here, so the flags' check mode and
-  the pictures stand in for it. The Windows game builds and the hand
+  the pictures stand in for it. (Repaired later the same day, FORK-042,
+  the audit passed two runs on this round's runtime, the largest flash
+  44 cells against its limit of 100.) The Windows game builds and the hand
   gallery was regenerated with 0 changed image cells. The 64-bit gate
   compiled 401, 452 and 450 files with 0 failed (`narrowing` 0,
   `unprototyped` 3 allowed, 121 pointer types as pinned);

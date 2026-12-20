@@ -1161,6 +1161,18 @@ clamp and mipmap experiments were ruled out. Private evidence is under
 reviewed, with verdicts in FORK-042: none needs a change. Next action: confirm the fix
 by eye on the Pages build.
 
+**2026-12-19 flash audit repaired:** `render-flash-audit.mjs` had not got past
+startup since the icon stage of 2026-11-07: it closed the controls while that
+stage still ran, which pauses the start, and clicked a Resume game button the
+startup screen covers. It now presses the page's Resume startup and waits for
+the startup screen to come down. Its scenario also ran the PP7 dry after a
+minute and judged Bond's slaps, which today's window-filling picture measures
+at up to 161 cells against the limit of 100; it now fires with infinite ammo
+for the whole run and fails a run with too few flashes. Four runs in a row
+passed (largest 48 cells), and it failed with the casing fault put back (1,900
+cells). FORK-042 has the figures. The other audits with that start were
+repaired the same day ("Audits past the icon stage" in this block).
+
 **2026-10-25 mouse snap investigation:** The user reports intermittent jumps
 during normal keyboard/mouse play without a capture/focus transition. Measured
 40 browser movement counts turn Bond about 2.6 degrees both normally and across
