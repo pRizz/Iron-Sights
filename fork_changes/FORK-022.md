@@ -104,7 +104,16 @@ committed pictures and had the two branches it kept off `main` merged.
   pairs on the changes page. `review --ref 2ff319a6~1`, the commit before
   the last picture change, did not build with this Mac's current Xcode
   (`hd_textures.cpp:252`, an ambiguous `to_string`), which the tool now
-  reports with the log's path. Not run: the tool on Windows or Linux
+  reports with the log's path. *On the tree merged with `main`* (its
+  three commits of 2026-12-20; conflicts only in the retired gallery
+  files and `STRICT_FILES`): the Mac game and the Apple TV device game
+  build, the ten Apple TV tests, the 63 Mac harnesses, the Mac platform
+  check (16 cases, after its shader count was corrected,
+  [FORK-123](FORK-123.md)) and the 64-bit gate (401 and 452 files, 0
+  failed; 0 narrowings, 3 unprototyped calls, 24 casts, all allowed) pass,
+  and `stock.py --ref HEAD` compiled and linked the 32-bit Windows game in
+  the `goldeneye` container in 68 s with no warning in its log (a compile
+  only: nothing on a Mac runs it). Not run: the tool on Windows or Linux
   since the rework, and the Windows laptop's clone after it pulls.
 
 Added a local HTML review tool and generator absent from upstream. The matrix

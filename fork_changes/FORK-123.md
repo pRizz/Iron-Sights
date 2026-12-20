@@ -2151,8 +2151,21 @@ with `GE_WEB_BORDER=check` logged no mismatch, but it drew only 7 pictures
 and never reached the 200,000 skipped sends at which the check reports its
 count, so that says little. The owner then looked at the menus on their
 Apple TV with this build installed: the text is clean, no marks. Not
-measured on the merged tree: frame time on the Apple TV. One gallery regeneration on the laptop for `macos/strict` now
-lands this with the Mac and Apple TV HDR work.
+measured on the merged tree: frame time on the Apple TV. One gallery
+regeneration on the laptop for `macos/strict` was then to land this with
+the Mac and Apple TV HDR work; the gate was retired the same day instead
+([FORK-022](FORK-022.md)).
+
+The Mac platform check was not run after that merge, and it failed when it
+next was (2026-12-20, case (d): `no line: ge: shaders: 95 from
+shaders_base.txt`, the game having logged 94). The shared list holds this
+work's one border program (`0000000001081000 10010001`), which every build
+but tvOS skips in `gfx_shader_prewarm_load`, and the check counted every
+line. `base_shader_count` in
+[macos_platform_cases.py](../scripts/port/macos_platform_cases.py) now
+leaves out a line whose options have `SHADER_OPT_TEX_BORDER`; its new test
+failed before (2, expected 1) and the file's 56 tests and the check's 16
+cases pass. The game was right and is unchanged.
 
 **Sources:** `port/src/port_tvos_hdr.m` (new, TV-006),
 `port/include/port_tvos_hdr.h` (new, TV-006), `cmake/tvos.cmake` (new), `CMakeLists.txt`,

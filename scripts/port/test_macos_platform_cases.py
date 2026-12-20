@@ -192,6 +192,18 @@ class BaseShaderCount(unittest.TestCase):
         # Assert
         self.assertEqual(count, 3)
 
+    def test_an_apple_tv_border_program_is_not_one_a_mac_loads(self):
+        # Arrange: the second line's options have the grown-glyph border bit (FORK-123)
+        with tempfile.TemporaryDirectory(prefix='midas shaders ') as temporary:
+            shaders = Path(temporary)/'shaders_base.txt'
+            shaders.write_text('0000000001081000 10000001\n0000000001081000 10010001\n', encoding='ascii')
+
+            # Act
+            count = cases.base_shader_count(shaders)
+
+        # Assert
+        self.assertEqual(count, 1)
+
 
 DATA = '/Users/me/home e/Library/Application Support/Iron Sights/Data'
 

@@ -99,10 +99,15 @@ def shader_hitches(log: str) -> list[str]:
     return [] if launched < 0 else SHADER_HITCH.findall(log, launched)
 
 
+TEX_BORDER = 1 << 16  # SHADER_OPT_TEX_BORDER in port/fast3d/gfx_cc.h
+
+
 def base_shader_count(shaders: Path = ROOT/'tools/shaders_base.txt') -> int:
-    """How many shaders SHADERS, by default the package's list, carries (two hexadecimal fields a
-    line)."""
-    return len(shaders.read_text(encoding='ascii').split()) // 2
+    """How many shaders of SHADERS, by default the package's list, a Mac loads (two hexadecimal
+    fields a line). The Apple TV's grown-glyph programs (FORK-123) are in the shared list and
+    every other build skips them (`gfx_shader_prewarm_load`)."""
+    fields = shaders.read_text(encoding='ascii').split()
+    return sum(not int(options, 16) & TEX_BORDER for options in fields[1::2])
 
 
 def defaults_problems(log: str, copied: int, played: bool) -> list[str]:
