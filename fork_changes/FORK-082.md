@@ -114,9 +114,12 @@ the fresh `midas.ini` (`port/src/video.c`) writes that figure.
     The first wording, 167 characters, was installed and the owner saw
     it cut: the box's three small lines ended in "..." after "the Apple
     TV's", its 141st character. This one is 127, and installed the same
-    day the owner saw it whole, with no ellipsis. One other row's line is longer than what the box showed:
-    Adaptive Triggers', 146 characters, which may be cut the same way
-    and has not been checked. (An earlier note here gave 179 as the
+    day the owner saw it whole, with no ellipsis. One other row's line is
+    longer than what the box showed:
+    Adaptive Triggers', 146 characters. A screenshot of the owner's
+    Apple TV that day shows it whole on three small lines, so the
+    limit is what the words measure, not a count of characters.
+    (An earlier note here gave 179 as the
     longest line the box holds; that was the source line's length, key
     and all, not the text's.) The default is `PORT_HDR_OUTPUT_DEFAULT` in
     `port/include/port_graphics_render.h`, beside the rows, where
@@ -1196,7 +1199,8 @@ here uses Metal.
   for every Apple build but a comparison one;
   `scripts/port/test_hdr_rows.c`, compiled four ways by
   `test_macos_host.sh`, holds that). `hdr_output` was 0 by default until 2026-12-20 and is 1
-  since (**HDR Output on by default** above); `hdr_brightness` is 75. It switches in play, with no relaunch. A Siri
+  since (**HDR Output on by default** above); `hdr_brightness` is 75. It
+  switches in play, with no relaunch. A Siri
   Remote has no F2, so the rows are the way in; a keyboard paired with the
   Apple TV was not tried. The row's help says what to set on the Apple TV
   (`port/src/port_option_help.c`, `tools/midas_ini_help.txt`).
@@ -1424,7 +1428,8 @@ at `5604d1b9`, 21 commits, was merged over the Apple TV commit `76806b50`;
 - **What the merge had to settle.** `main` had made HDR Output start on in
   Windows and had written that the Mac and the Apple TV have none (see
   **HDR Output on by default** above, corrected there); their default stayed
-  0 in the merge and became 1 the same day, at the owner's word. The README's Graphics line, `tools/midas_ini_help.txt` and
+  0 in the merge and became 1 the same day, at the owner's word. The README's
+  Graphics line, `tools/midas_ini_help.txt` and
   [FORK-123](FORK-123.md) took both sides' text. `main`'s ROM setup window
   and this branch's pipeline warm-up had both taken FORK-131: the warm-up,
   not yet on `main`, is now [FORK-134](FORK-134.md), in its file, the

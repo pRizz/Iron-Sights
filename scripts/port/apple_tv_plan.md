@@ -477,6 +477,17 @@ after the probe on the Apple TV:
   Apple TV, at the owner's next session at the television: two
   controllers at once, and a fresh install's icon stage silent until the
   title.
+- **The glyph border's landing (FORK-123, "Stray pixels beside text"):**
+  a laptop session for `tvos/strict`, pushed on 2026-12-19 with `main`
+  merged in: `worktree_build.py`, `hand_gallery.py generate` and `verify`
+  (`port/fast3d/gfx_pc.cpp`, `gfx_opengl.cpp`, `gfx_cc.cpp` and `gfx_cc.h`
+  changed; no picture should change off tvOS), commit, fast-forward `main`,
+  push. The owner's own install on the Apple TV has the fix after the next
+  `tvos_build.py app` and `install` from a tree that holds it.
+  `macos/strict` holds it too since 2026-12-20 (merged there on the
+  owner's word, after they saw the fault in that build's menus), so the
+  laptop session for `macos/strict` lands it with the HDR work and this
+  one is then not needed.
 - **TV-005:** the review of [its plan](apple_tv_tv_005.md) and its three
   decisions (the simulator in CI, what the ROM check covers, the second
   checkout's install): accepted as recommended on 2026-12-11. Done the

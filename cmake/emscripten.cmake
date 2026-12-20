@@ -105,12 +105,7 @@ function(midas_web_target target)
             -sBINARYEN_EXTRA_PASSES=--pass-arg=asyncify-asserts)
     endif()
     if(GE_VIDEO)
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
-            ${CMAKE_SOURCE_DIR}/port/web/sampler.glsl)
-        file(READ ${CMAKE_SOURCE_DIR}/port/web/sampler.glsl MIDAS_WEB_SAMPLER_GLSL)
-        configure_file(${CMAKE_SOURCE_DIR}/port/web/sampler_shader.h.in
-            ${CMAKE_BINARY_DIR}/generated/web_sampler_shader.h @ONLY)
-        target_include_directories(${target} PRIVATE ${CMAKE_BINARY_DIR}/generated)
+        midas_shader_border(${target})
         target_compile_options(${target} PRIVATE --use-port=sdl2)
         target_link_options(${target} PRIVATE --use-port=sdl2 -lidbfs.js
             -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2

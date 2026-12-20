@@ -20,7 +20,15 @@ program remembers the flags it was last sent and an equal value is not sent
 again (`web_border_pushed`; `GE_WEB_BORDER=0` sends every time as before,
 `GE_WEB_BORDER=check` reads the program's value back where a send is
 skipped). The fault above was a flag another draw had set in the same
-program, which the remembered value records, so such a draw still sends. No user setting or default changes. In a matched
+program, which the remembered value records, so such a draw still sends.
+Since 2026-12-19 tvOS, whose OpenGL ES 3.0 has no
+border clamp either, compiles the same border and this hook under
+`GE_SHADER_BORDER` (`port/web/sampler.h`), and `cmake/shader_border.cmake`
+writes the shader's header for both builds (FORK-123, "Stray pixels beside
+text"). tvOS gives the border to its grown-glyph programs only
+(`GE_BORDER_PROGRAMS`), after it cost the Apple TV up to 7 % of a frame in
+every program; the browser gives it to every program still, and what that
+costs a browser frame has not been measured. No user setting or default changes. In a matched
 headed Chrome Dam cutscene, two one-frame reservoir drops in the baseline
 became zero with the fix while the location caption remained visible. A
 scripted early-gameplay firing capture removed the three large one-frame sky

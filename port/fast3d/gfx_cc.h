@@ -49,6 +49,11 @@ enum {
  * uint32). Placing the pixel-fog and far-clip opts at bits 16/17 made the mask
  * strip them from the shader key while the vertex emit still pushed the pixfog
  * floats, causing a stride mismatch and garbage rendering. */
+/* FORK-123: the program samples a grown glyph's transparent border in the
+ * shader (GE_BORDER_PROGRAMS builds only: tvOS). Bit 16 is safe for it alone:
+ * it is never in a combiner's options, which the mask above would strip, but
+ * is added where the program is looked up, as the clamp bits are. */
+#define SHADER_OPT_TEX_BORDER (1u << 16)
 #define SHADER_OPT_GE_FARCLIP (1u << 28) /* GE: fogless world draws clip at the projection far plane like the console - fragment discard where clip z > w */
 #define SHADER_OPT_GE_PIXFOG (1u << 29)  /* GE: PER-PIXEL fog for G_FOG world draws like the RDP - vertex fog interpolated across GE's huge terrain tris under a steep fog ramp mid-fogs whole slabs (e.g. the olive band in Jungle); fragment recomputes clamp(z/w*mul+off) */      /* GE: sky/water draws land in the N64's RGBA5551 framebuffer - truncate to 5 bits so the faint near-horizon cloud gradient collapses to sky colour as it does on hardware */
 #define SHADER_OPT_MSDF (1u << 31) /* FORK-050: texel 0 is an open-font MSDF; sample it plainly and turn the median into coverage */
@@ -80,6 +85,7 @@ struct CCFeatures {
     bool opt_ge_farclip;
     bool opt_ge_pixfog;
     bool opt_msdf;
+    bool opt_tex_border;
     bool opt_ge_sky_pixdiv;
     bool used_textures[2];
     bool clamp[2][2];

@@ -50,7 +50,8 @@ extern "C" float gfx_sdl_mac_edr_peak(void); /* gfx_sdl2.cpp (MAC-007, TV-006): 
 #endif
 #include "port_weapon_images.h"
 #include "port_icon_decode.h"
-#ifdef __EMSCRIPTEN__
+#include "../web/sampler.h" /* GE_SHADER_BORDER: the browser and tvOS */
+#ifdef GE_SHADER_BORDER
 extern "C" bool gfx_opengl_web_sampler_flags_changed(int tile, bool linear_filter, uint32_t cms, uint32_t cmt);
 extern "C" void gfx_opengl_web_sampler_sync(void);
 #endif
@@ -252,7 +253,11 @@ struct ColorCombiner {
     uint64_t shader_id0;
     uint32_t shader_id1;
     bool used_textures[2];
+#ifdef GE_BORDER_PROGRAMS
+    struct ShaderProgram* prg[32]; /* [16 + tm]: its grown-glyph programs (SHADER_OPT_TEX_BORDER) */
+#else
     struct ShaderProgram* prg[16];
+#endif
     uint8_t shader_input_mapping[2][7];
 };
 
@@ -1751,6 +1756,10 @@ static void gfx_shader_prewarm_load(void) {
         unsigned long long id0;
         unsigned id1;
         while (fscanf(f, "%llx %x", &id0, &id1) == 2) {
+#ifndef GE_BORDER_PROGRAMS
+            /* FORK-123: tvOS's grown-glyph programs; here each would be a second copy of a plain one */
+            if (id1 & SHADER_OPT_TEX_BORDER) continue;
+#endif
             const std::pair<uint64_t, uint32_t> id((uint64_t)id0, (uint32_t)id1);
             if (ge_prewarm_known.insert(id).second) {
                 ge_prewarm_ids.push_back(id);
@@ -4989,6 +4998,9 @@ ndcprobe_done:;
     comb = gfx_lookup_or_create_color_combiner(key);
 
     tm = 0;
+#ifdef GE_BORDER_PROGRAMS
+    bool tex_border = false; /* FORK-123: this draw is a grown glyph */
+#endif
 
     for (int i = 0; i < 2; i++) {
         // TODO: fix this; for now just ignore smaller mips
@@ -5140,6 +5152,9 @@ ndcprobe_done:;
                     cms = GE_TX_BORDER;
                     cmt = GE_TX_BORDER;
                     tm &= ~(3u << (2 * i));
+#ifdef GE_BORDER_PROGRAMS
+                    tex_border = true;
+#endif
                 }
             }
 
@@ -5266,10 +5281,18 @@ ndcprobe_done:;
         }
     }
 
-    prg = comb->prg[tm];
+#ifdef GE_BORDER_PROGRAMS
+    /* FORK-123: a grown glyph draws with a program of its own, the only kind
+     * that samples the transparent border in the shader */
+    const uint32_t prg_slot = tm | (tex_border ? 16u : 0u);
+    const uint32_t prg_opts = (tm * SHADER_OPT_TEXEL0_CLAMP_S) | (tex_border ? SHADER_OPT_TEX_BORDER : 0u);
+#else
+    const uint32_t prg_slot = tm;
+    const uint32_t prg_opts = tm * SHADER_OPT_TEXEL0_CLAMP_S;
+#endif
+    prg = comb->prg[prg_slot];
     if (prg == NULL) {
-        comb->prg[tm] = prg =
-            gfx_lookup_or_create_shader_program(comb->shader_id0, comb->shader_id1 | (tm * SHADER_OPT_TEXEL0_CLAMP_S));
+        comb->prg[prg_slot] = prg = gfx_lookup_or_create_shader_program(comb->shader_id0, comb->shader_id1 | prg_opts);
     }
     if (prg != rendering_state.shader_program) {
         gfx_flush();
@@ -5382,7 +5405,7 @@ ndcprobe_done:;
         gfx_tri_hoist_checked(same, rdp.textures_changed[0] || rdp.textures_changed[1], is_rect, ts_applied);
     }
     } /* ts_recompute */
-#ifdef __EMSCRIPTEN__
+#ifdef GE_SHADER_BORDER
     /* A cached texture can skip set_sampler_parameters after a caption changed
      * the global border uniform. Restore this draw's flags even when its GL
      * texture object already has the requested wrap/filter parameters. */
