@@ -1,4 +1,6 @@
-Put your own stock GoldenEye 007 USA ROM in this folder.
+Put your own stock GoldenEye 007 USA ROM in this folder, or start the game
+without one: on Windows, Linux and macOS it opens a window that takes the
+ROM, dropped on it or chosen, and copies it here.
 Supported byte orders: .z64, .v64, .n64; the filename does not matter.
 Extract archives first. Other regions, modified ROMs and bad dumps are rejected.
 You can also drag a ROM onto IronSights.exe or set [data] rom= in midas.ini.

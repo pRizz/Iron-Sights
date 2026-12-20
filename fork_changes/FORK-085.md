@@ -208,6 +208,20 @@ then a run compiled every shader program at its first draw, in play, so
 later ones. `--pack FOLDER` links a texture pack into each run.
 FORK-130's census page has the first figures taken this way.
 
+**The browser runner's records (FORK-130, 2026-12-18).**
+`web/tools/bench-audit.mjs` saves each run's game log as `<run>.log`
+beside its frame log, and the first launch's as `first-launch.log`: the
+`ge: late load:` lines and the startup shader preparation time are only
+there. When a run's environment has `GE_SHOT` it writes
+`<run>.shots.json`, the SHA-256 of each captured frame, and removes the
+frames; two folders' files compare a runtime's pictures with another's.
+Until this round a browser `GE_SHOT` frame was black: the capture read
+`GL_RGB`, which WebGL refuses, and reads `GL_RGBA` there now
+(`gfx_sdl_maybe_screenshot`). `MIDAS_BENCH_FIRST_ENV`, a JSON object,
+gives the first launch `GE_` variables, since it plays before any plan
+entry: a switch that changes startup must be set there too to time a cold
+start both ways.
+
 **Not done yet:** a paced mode for frame-time consistency at a fixed rate,
 hand-played routes (a scenario takes one as `route_file`), Linux, and a guard
 against other programs in the browser runner. Only headless Chromium was

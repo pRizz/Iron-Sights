@@ -558,7 +558,7 @@ software; give that run `--timeout-scale 4`.
 - **The GL context** is 4.1 core, asked for first. The log's `GL: 30
   functions not exported by this context` counts entry points glad's
   loader asks for and Apple's core profile lacks; the renderer calls none.
-- **Pipelines are built while loading** (FORK-131,
+- **Pipelines are built while loading** (FORK-134,
   `port/fast3d/gfx_mac_pipelines.inl`). Apple's OpenGL draws through
   Metal and builds a Metal pipeline the first time a program draws with a
   vertex layout and a blend state into a target of some format and sample
@@ -677,9 +677,14 @@ their bytes differ. It logs `ge: root: N default file(s) copied`, or
 <reason>`, and goes on. The icon worker, which has `GE_ICON_WORKER` set,
 copies nothing. That layout is what MAC-004's packager follows.
 
-**The messages.** With no ROM, the box names the root's `Data` folder by
+**The messages.** With no ROM, the game opens the ROM setup window
+(FORK-131, [its guide](rom_setup.md)), which takes a ROM dropped on it or
+chosen in the system's own panel and copies it into the root's `Data`
+folder. When that window cannot be shown, a box names the `Data` folder by
 its whole path and has two buttons, Show in Finder (the default) and
-Quit; either way the game then exits with status 3. A folder the game
+Quit; either way the game then exits with status 3. An automated run
+(`GE_FRAMES` or `GE_NOMSGBOX`) gets neither: the message is logged and the
+game exits with status 3. A folder the game
 cannot write to is named in its message and in the log line `ge:
 midas.ini: the game folder is not writable`. The other platforms'
 words, and their one-button box, are unchanged.

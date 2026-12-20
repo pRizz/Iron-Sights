@@ -15,10 +15,26 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 - Added HDR Output on Apple TV (tvOS 26 or later): a picture brighter than white on an HDR television; turn on Match Dynamic Range in the Apple TV's Video and Audio settings first (Iron Sights > Graphics) ([FORK-082](fork_changes/FORK-082.md), [FORK-123](fork_changes/FORK-123.md))
 
+## 2026-12-19
+
+- Changed the game in the browser to draw each frame in over a third less processor time, and to load a level about a fifth sooner ([FORK-130](fork_changes/FORK-130.md))
+- Changed Adaptive Triggers to start Off in new installs: waiting for the trigger's break can delay rapid fire, and its help line now says so; turn it on in Iron Sights > Combat Feedback ([FORK-127](fork_changes/FORK-127.md))
+- Changed HDR Output to start on in new Windows installs: highlights are brighter while Windows has HDR on for the display, and nothing changes otherwise; others can turn it on in Iron Sights > Graphics ([FORK-082](fork_changes/FORK-082.md))
+- Changed the default controller layouts so L1 (LB) no longer switches Classic Mode on and off; bind it in Controls if you want it on a button ([FORK-133](fork_changes/FORK-133.md))
+- Changed outlined HUD text to draw in less processor time, for faster frames, most of all in four-player matches and in the browser ([FORK-130](fork_changes/FORK-130.md))
+
+## 2026-12-18
+
+- Fixed freezes of about a tenth of a second in play with HD textures on, by doing more of their loading with the level; a level takes a moment longer to load ([FORK-130](fork_changes/FORK-130.md))
+- Fixed the game sometimes freezing or crashing instead of closing on Windows ([FORK-132](fork_changes/FORK-132.md))
+- Added a window on Windows, Linux and macOS that asks for your ROM when the game finds none: drop the file on it or choose it, and the game copies it into its Data folder and starts ([FORK-131](fork_changes/FORK-131.md))
+- Fixed freezes in a mission's first seconds in the browser, by preparing more shaders at startup; the first start takes about a second longer ([FORK-130](fork_changes/FORK-130.md))
+- Changed HD textures and explosions to show sharp the first time they are seen; a level takes a moment longer to load ([FORK-130](fork_changes/FORK-130.md))
+
 ## 2026-12-12
 
 - Changed Glass Reflections, Tone Mapping and pistol arms to draw in less time, for faster frames ([FORK-130](fork_changes/FORK-130.md))
-- Fixed short stalls on a Mac the first time each kind of surface was drawn after installing or updating the game; that work is now done as the game starts, so the first start after an install or update takes two seconds longer ([FORK-131](fork_changes/FORK-131.md))
+- Fixed short stalls on a Mac the first time each kind of surface was drawn after installing or updating the game; that work is now done as the game starts, so the first start after an install or update takes two seconds longer ([FORK-134](fork_changes/FORK-134.md))
 - Added HDR Output on Mac: a picture brighter than white on an XDR or dimmed display, from the launch after you turn it on; HDR Brightness sets how much of the screen's range it takes, 75% to start (Iron Sights > Graphics) ([FORK-082](fork_changes/FORK-082.md))
 
 ## 2026-12-11

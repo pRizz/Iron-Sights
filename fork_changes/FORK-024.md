@@ -15,7 +15,12 @@ change is needed. Previously a HUD glyph could leave `uWebBorder0` at
 making a single frame sample transparent black. The web-only hook in
 `port/fast3d/gfx_pc.cpp` flushes queued triangles before the uniform changes;
 `port/fast3d/gfx_opengl.cpp` and `port/web/sampler.*` own the sampler flag and
-uniform synchronization. No user setting or default changes. In a matched
+uniform synchronization. Since FORK-130's fifth round (2026-12-19) each
+program remembers the flags it was last sent and an equal value is not sent
+again (`web_border_pushed`; `GE_WEB_BORDER=0` sends every time as before,
+`GE_WEB_BORDER=check` reads the program's value back where a send is
+skipped). The fault above was a flag another draw had set in the same
+program, which the remembered value records, so such a draw still sends. No user setting or default changes. In a matched
 headed Chrome Dam cutscene, two one-frame reservoir drops in the baseline
 became zero with the fix while the location caption remained visible. A
 scripted early-gameplay firing capture removed the three large one-frame sky
@@ -180,6 +185,17 @@ base as the initial correctness layout, and excludes native suspend snapshots
 from browser builds. Wasm section syntax, explicit C declarations and local
 alias spellings address the first survey failures. Browser arena allocation
 uses linear-memory allocation and scheduler waits yield through Asyncify.
+Since FORK-130's fourth round (2026-12-19) the link instruments for a
+pause only the functions that reach one by direct calls
+(`-sASYNCIFY_IGNORE_INDIRECT=1`; `-DGE_WEB_ASYNCIFY_INDIRECT=ON` or
+`web_build.py --asyncify-indirect` for the instrumentation before), and
+`scripts/port/web_asyncify.py` fails a build in which a function called
+through a pointer can reach a pause without a reviewed reason. The same
+round turned Emscripten's assertions off in the shipped runtime (owner
+decision, 2026-12-19; `-sASSERTIONS=0` with the `asyncify-asserts` check
+kept): `-DGE_WEB_ASSERTIONS=ON` or `web_build.py --assertions` links with
+them, to reproduce an abort that the shipped runtime reports only as a
+trap.
 The optimized core reaches Dam and its explicit frame limit. A temporary local
 browser harness renders Dam, measures keyboard/mouse control and sound, and
 recovers focus without stuck movement. It is not the persistent launcher.
@@ -592,3 +608,57 @@ controls to keep movement after a handled cancel and made the audit wait for
 each state. Remaining browser costs are the room audit's software
 rendering and the link; a faster room audit would need fewer room loads or a
 smaller viewport.
+
+**Headless core link repaired (2026-12-19).** `web_build.py core` had stopped
+linking: `wasm-ld` reported ten duplicate symbols (`portVideoKbdDigitalMove`,
+`portHudWideCfg`, `portHudWideAdopt`, `portInputLayoutInUse`,
+`portInputLayoutShown`, `portInputDeviceModeRaw`,
+`portVideoBindsResetDefaults`, `portInputPadResetDefaults`,
+`portPlayerCrosshairOwn` and `portPlayerCrosshairSet`). The core build
+compiles [the headless stubs](../port/src/headless_stubs.c), as every
+headless build does, and also compiled `port/web/headless.c`, a browser-only
+file from 2026-10-24 that gave the ROM smoke the same option and input
+adapters. Commit `9e5d38b4` (2026-10-30) added those ten to the shared stubs
+for the native headless build, and nothing built the core afterwards, so the
+link failed unseen from then on. Fix: `port/web/headless.c` is removed and
+[the Emscripten configuration](../cmake/emscripten.cmake) no longer adds it,
+so the core takes the adapters from the shared stubs as the native headless
+builds do. The eleventh function the file had, `portPlayerCrosshairColor`,
+comes from the weak default in `port/src/libultra_shim.c`, again as it does
+natively. The removed copies differed from the shared ones only in keeping
+the HUD width and each player's crosshair colour once set, in returning -1
+instead of 0 for a device's mode and in `"None"` without its line break; the
+smoke sets and shows none of these. The video build and the native builds
+never compiled the file. Validation (2026-12-19, local, on `0d22fee3` with
+this change): `web_build.py core` links, and its smoke with the private
+stock ROM reached Dam and the 360-frame limit (254 graphics tasks, exit 0);
+`web_build.py video` builds and passes its logo check; the 32-bit Windows
+build (`worktree_build.py`) builds; the 64-bit gate compiled 401 and 452
+files of `build/lp64/gate` and `gate-video` with none failing, its narrowing
+and unprototyped checks, `lp64_casts.py check`, `lp64_overlays.py check
+--no-defects` and `test_headless_configure.sh` pass. The two changed files
+are deferred-tier gallery inputs, so the review gallery was regenerated with
+the worktree's executable: zero changed image cells. Before the change the
+same core build failed with exactly those ten errors.
+
+No workflow builds `core`: the Pages workflow builds `video` and `files`,
+and the smoke needs a ROM, which CI never has. With the adapters in one file,
+CI's native headless links (the tests job's `build/lp64/diag` leg, the
+link-time trees and the macOS and tvOS headless builds) now catch a missing
+or doubled stub in shared code. What only a core build would catch is a
+fault in the headless configuration's browser-only parts: `port/web/state.c`,
+`runtime.c` and `logo.c` without video, a call from shared code under
+`GE_WEB` to a function only the video build's browser files define, and the
+core's link options. A clean local core build took 132 s at the default link
+optimization (eight jobs, Docker on Windows) and a relink at `--link-opt 0`
+24 s; for scale, the Pages workflow's video compile and link took 90 s on
+GitHub in November. A CI step for it was not added: that is the owner's
+choice.
+
+**Mouse and Start audits' startup (2026-12-19):** `mouse-input-audit.mjs`
+and `start-input-audit.mjs` had stopped at startup since the browser's icon
+stage; FORK-019 has the cause and the shared start they now call. On the
+runtime built from commit `12176e5b`, in headless Chrome, the mouse audit
+passed three runs (the known motion turned Bond 4.0 degrees with and
+without the 250 ms hitch, with raw capture requested) and the Start audit
+two. Each still fails when the page keeps that input from the game.

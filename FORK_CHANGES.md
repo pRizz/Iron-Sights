@@ -53,8 +53,11 @@ publication state.
 
 ## Inventory
 
-- [FORK-131](fork_changes/FORK-131.md) — macOS: Metal pipelines are built while loading, not at first draw
-- [FORK-130](fork_changes/FORK-130.md) — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and the first experiments
+- [FORK-134](fork_changes/FORK-134.md) — macOS: Metal pipelines are built while loading, not at first draw
+- [FORK-133](fork_changes/FORK-133.md) — Standard controller layouts: L1 no longer toggles Classic Mode
+- [FORK-132](fork_changes/FORK-132.md) — Windows: the render thread is joined before exit() starts
+- [FORK-131](fork_changes/FORK-131.md) — ROM setup window: drop or choose the ROM when none is found
+- [FORK-130](fork_changes/FORK-130.md) — Rendering audit: GPU time by pass, slowest-frame attribution, the baseline census and five rounds of experiments
 - [FORK-129](fork_changes/FORK-129.md) — Rumble Lab
 - [FORK-128](fork_changes/FORK-128.md) — Reload Feel
 - [FORK-127](fork_changes/FORK-127.md) — DualSense adaptive triggers

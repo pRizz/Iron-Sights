@@ -119,23 +119,51 @@ a no-pixel draw with each prewarmed program changed the driver stall below.
   (bit 1) removes the HD reads, the prewarm at load (bit 2) the shader
   compiles, the names (bit 4) the name waits.
 
-**Known remaining first-use costs:** With the HD pack, a frame that first draws several newly
-uploaded large textures can wait 100-250 ms in the NVIDIA driver with nothing
-timed: on Dam when the gun first shows after the intro (tick 545, 185 ms), and
-in about half the audited stages where the tour jumps into a large new area.
-With original textures it did not show, nor on Runway and Frigate with only
-the prefetch off (`GE_LOAD_AHEAD=14`), where the same places stalled about as
-long decoding instead (Runway 156 ms). Ruled out: the uploads (a `glFinish`
-after each took at most 3.5 ms), address space (a large-address-aware copy
-stalls the same), program first draws, the level cube's storage, and building
-the level cube during the warm-up frames. Suspected, not confirmed without GPU
-tools: the driver making the new textures resident on their first draw; the
-next thing to try is uploading and drawing each prefetched image while the
-stage loads. Also remaining: the room cache's capture and level-cube draws of
-a room seen for the first time (about 17 ms of Runway's shutter frame, the
-same with original textures), prefetched images' GL uploads (1-13 ms for the
-largest), and models read from the ROM when first spawned (1-3 ms each, as
-the original game does).
+**Known remaining first-use costs:** the room cache's capture and
+level-cube draws of a room seen for the first time (about 17 ms of Runway's
+shutter frame, the same with original textures), the uploads of images the
+prefetch does not know, and models read from the ROM when first spawned
+(1-3 ms each, as the original game does).
+
+**The 100-250 ms stall, found and removed (FORK-130, 2026-12-12).** This
+entry recorded, with the HD pack, a frame that waited 100-250 ms in the
+NVIDIA driver with nothing timed: on Dam when the gun first shows after the
+intro (tick 545, 185 ms), and in about half the audited stages where the
+tour jumps into a large new area. The uploads, address space, program first
+draws and the level cube were ruled out, and the driver making new textures
+resident was suspected. It was none of those. With NVIDIA's Windows driver
+the first thread a process makes once it is drawing stalls the next two
+presents for about 135 ms, and the thread here was the HD read workers',
+started at the first image read in play; a thread that does nothing stalls
+the same with original textures. One made in a stage's second hidden
+warm-up frame costs nothing measurable and no later thread stalls
+(`lateWarmThread` in [port_late_loads.c](../port/src/port_late_loads.c),
+`GE_LOAD_THREAD=0` to leave it out). The same round uploads each
+prefetched image, with its mip levels, in the first hidden frame
+(`GE_HD_AHEAD=0` for the old path), which takes the prefetched images' GL
+uploads (1-13 ms for the largest) out of play. Audited on all 26 stages:
+the worst frame of play was 100 to 155 ms in 17 of them and is 4.8 to
+10.2 ms in every one; uploads during play 672 ms to 141; the loads 5,906
+ms to 6,915 in all. [FORK-130's page](FORK-130/experiments-2026-12-12.md)
+has the tables and what was not run (a visible window, other drivers).
+
+**The browser's retained twins and the install's HD list (FORK-130,
+2026-12-18).** Two more kinds of first-use work moved into loading. The
+browser's startup batch built the interpreter's programs only, so the
+level reflection's first use of a program compiled its retained twin in
+play, 11 to 85 ms each (Streets: five, 285 to 300 ms in a minute); the
+batch builds each listed program's twin now (`GE_WEB_TWINS=0` for the old
+path), for a startup 0.1 s longer with a warm shader cache and 1.1 s with
+a cold one. HD images a stage's load did not read are recorded on first
+use in `Data/hd_prefetch.txt` and read with that stage's next load, as
+`Data/shaders.txt` does for shaders (`GE_HD_LEARN=0` for the old path);
+the explosion's images are read with every stage. Audited on all 26
+stages: images read in play 65 before, 65 on a first visit and 10 on a
+second; the same late events on a first visit; loads 28 and 20 ms longer
+in the median stage. `0000000001080108 10000200` is the 91st line of the
+shipped shader list: a new browser profile's first mission compiled it in
+play. [FORK-130's page](FORK-130/experiments-2026-12-18.md) has the
+tables.
 
 **Not covered:** the watch and pause menus (the tour does not open them), MP
 with more than two players, weapons other than those a stage starts with,

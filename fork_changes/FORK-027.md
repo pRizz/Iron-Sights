@@ -17,7 +17,8 @@ access to renderer/audio static state without exposing engine internals through
 new public APIs. Their narrow include sites are intentional shared-file hooks.
 The browser's parallel shader batch follows the same pattern:
 `port/web/shader_parallel.inl` is included at the end of `gfx_opengl.cpp`
-(FORK-025) and reuses that file's split shader build/finish steps.
+(FORK-025) and reuses that file's split shader build/finish steps. Since FORK-130's third round it reuses the retained twin's split
+steps as well (`gl_ret_program_issue`, `gl_ret_program_finish`).
 The native audio-reset hook stays beside upstream pacing state; small metrics
 hooks remain at validation, command execution and first nonzero output.
 The common CMake port-source glob picks up the sight module automatically.

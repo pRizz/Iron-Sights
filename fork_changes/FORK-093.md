@@ -4822,7 +4822,7 @@ change must keep. What it means for this entry's rules:
 - **Branch.** Made on `claude/hdr-mac-1693b0`, cut from `main` while
   `macos/strict` stood 212 commits behind it. The owner had it committed
   to `macos/strict` on 2026-12-12, once that branch had been brought up
-  to `main` for the pipeline warm-up (FORK-131), which it now sits on.
+  to `main` for the pipeline warm-up (FORK-134), which it now sits on.
   Its renderer files are strict tier and the gallery is pending on it
   (`midas.galleryDefer`): it reaches `main` through the laptop's
   regeneration, as the other strict-tier macOS work did.

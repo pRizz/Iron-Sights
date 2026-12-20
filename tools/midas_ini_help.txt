@@ -61,11 +61,14 @@ Data/Devices/kbm.gedevice (see the last section).
   stick_scale_ads     | 0.6     | Look stick again while aiming, in ADS or
                       |         | the aim crosshair (ADS Sensitivity), on
                       |         | top of the zoom's own slowing
-  adaptive_triggers   | 2       | DualSense fire trigger: 0 off, 1 light,
+  adaptive_triggers   | 0       | DualSense fire trigger: 0 off, 1 light,
                       |         | 2 standard, 3 heavy. Each gun's trigger
                       |         | resists, then breaks as the shot fires
-                      |         | (Adaptive Triggers). Needs SDL to reach
-                      |         | the pad: not with Steam Input or hidapi=0
+                      |         | (Adaptive Triggers). May add input lag
+                      |         | and slow rapid fire: the shot waits for
+                      |         | the break, far down the pull. Needs SDL
+                      |         | to reach the pad: not with Steam Input
+                      |         | or hidapi=0
   trigger_break       | 0       | Where the break sits: -1 early, 0 middle,
                       |         | 1 late (Trigger Break Point)
   trigger_rattle      | 1       | Automatic fire rattles the trigger
@@ -180,9 +183,9 @@ padN_stickmode.
   classic_hitches     | 1          | video filter and N64 AA (the VI edge
   classic_composite   | 1          | blend; off = plain MSAA edges, the
   classic_n64aa       | 1          | other parts stay)
-  room_cache          | 2          | 2 = keep room geometry on the GPU
-                      |            | (faster), 0 = classic path. Forced off
-                      |            | with maxfps=-1
+  room_cache          | 0          | 0 = classic path. 2 = keep room geometry
+                      |            | on the GPU (the Xbox build's way; slower
+                      |            | on PC). Forced off with maxfps=-1
   tri_hoist           | 1          | Renderer speed-up. 0 for testing only
   shadow_alpha        | 65         | Shadow strength, % of the N64 value
                       |            | (0 to 200; 100 = original)
@@ -544,12 +547,14 @@ padN_stickmode.
   tone_adapt_speed    | 100        | [display] 25-400 (%): how fast it
                       |            | adapts (100: ~0.4 s to brighter
                       |            | scenes, ~1.7 s to darker)
-  hdr_output          | 0          | [display] HDR Output (Windows, macOS,
-                      |            | Apple TV).
+  hdr_output          | 1          | [display] HDR Output (Windows, macOS,
+                      |            | Apple TV; it starts at 1 on Windows
+                      |            | and at 0 on the others).
                       |            | 1 = graded highlights go above white;
                       |            | toggle F2. Windows: a DXGI scRGB swap
                       |            | chain presents the frame while Windows
-                      |            | has HDR on for the monitor. macOS 14
+                      |            | has HDR on for the monitor; otherwise
+                      |            | nothing changes. macOS 14
                       |            | or later: the window's own float
                       |            | surface shows them, as far as the
                       |            | screen has headroom above white (an

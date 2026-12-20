@@ -11,11 +11,14 @@ bool beginFrame();
  * artist's multi-megapixel masters, so they are read on worker threads and
  * reduced to at most kMaxScale times native (the HD tier; there is no 4K):
  * later, under request, while the original draws. */
-enum class Found { none, now, later };
+enum class Found { none, now, later, ahead };
 constexpr unsigned kMaxScale = 8;
 /* maskWrapped: the tile draws at its wrap mask's size (the renderer rebuilds
- * it there), and only images made for that (Remap::masked) apply. */
-Found lookup(const Tile &tile, Image &image, uint32_t &request, bool maskWrapped = false);
+ * it there), and only images made for that (Remap::masked) apply.
+ * whole (PERF(FORK-130), hd_texture_ahead.h): the tile takes the image as it
+ * is, not cut down, so a texture uploaded with the load serves: ahead, with
+ * its GL texture in request and the image's size, without pixels, in image. */
+Found lookup(const Tile &tile, Image &image, uint32_t &request, bool maskWrapped = false, bool whole = false);
 /* Render thread: one finished custom image, checked and reduced; false when
  * none is waiting. An unusable image never arrives (the original stays), and
  * nothing requested before the pack changed arrives after it. */

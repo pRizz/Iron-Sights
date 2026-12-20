@@ -58,6 +58,7 @@ struct ShaderProgram {
     GLint three_point_filter_locations[2];
 #ifdef __EMSCRIPTEN__
     GLint web_border_locations[2];
+    GLfloat web_border_pushed[2][3]; /* PERF(FORK-130): what this program was last sent (port/web/sampler.cpp) */
 #endif
     /* GE retained geometry (below): the fragment shader object outlives the
      * link so the twin program can share it, plus the ids its features come from */
@@ -65,7 +66,7 @@ struct ShaderProgram {
     uint64_t shader_id0;
     uint32_t shader_id1;
 #if defined(__APPLE__) && !TARGET_OS_TV
-    /* FORK-131 (gfx_mac_pipelines.inl): the targets this program, and its twin, were last drawn ahead for */
+    /* FORK-134 (gfx_mac_pipelines.inl): the targets this program, and its twin, were last drawn ahead for */
     uint32_t mac_pipe_keys[3] = { 0, 0, 0 };
 #endif
 };
@@ -202,7 +203,7 @@ static void gfx_opengl_vertex_array_set_attribs(struct ShaderProgram* prg) {
 
 static void gfx_opengl_set_uniforms(struct ShaderProgram* prg) {
 #ifdef __EMSCRIPTEN__
-    portWebSamplerSync(prg->web_border_locations);
+    portWebSamplerSync(prg->opengl_program_id, prg->web_border_locations, prg->web_border_pushed);
 #endif
     if (prg->frame_count_location >= 0) {
         glUniform1i(prg->frame_count_location, frame_count);
@@ -983,7 +984,7 @@ static struct ShaderProgram* gfx_opengl_shader_build_finish(struct GlShaderBuild
     prg->three_point_filter_locations[0] = glGetUniformLocation(shader_program, "three_point_filter0");
     prg->three_point_filter_locations[1] = glGetUniformLocation(shader_program, "three_point_filter1");
 #ifdef __EMSCRIPTEN__
-    portWebSamplerFind(shader_program, prg->web_border_locations);
+    portWebSamplerFind(shader_program, prg->web_border_locations, prg->web_border_pushed);
 #endif
 
     gfx_opengl_load_shader(prg);
@@ -1280,7 +1281,10 @@ extern "C" bool gfx_opengl_web_sampler_flags_changed(int tile, bool linear_filte
 }
 
 extern "C" void gfx_opengl_web_sampler_sync(void) {
-    if (gl_current_prg && !gl_ret_active) portWebSamplerSync(gl_current_prg->web_border_locations);
+    if (gl_current_prg && !gl_ret_active) {
+        portWebSamplerSync(gl_current_prg->opengl_program_id, gl_current_prg->web_border_locations,
+                           gl_current_prg->web_border_pushed);
+    }
 }
 #endif
 
@@ -1780,7 +1784,7 @@ static void gfx_opengl_init_extensions(void) {
 
 #include "gfx_gl_shadow.inl" /* FORK-088: GL state queries answered from memory */
 #if defined(__APPLE__) && !TARGET_OS_TV
-static void gl_mac_pipe_watch_install(void); /* FORK-131: gfx_mac_pipelines.inl */
+static void gl_mac_pipe_watch_install(void); /* FORK-134: gfx_mac_pipelines.inl */
 #endif
 #if defined(__APPLE__) && TARGET_OS_TV
 #include "gfx_gl_screen.inl" /* TV-002: the screen is SDL's framebuffer */
@@ -2412,6 +2416,7 @@ struct GlRetainedProgram {
     GLint frame_count_location, noise_scale_location, three_point_filter_locations[2];
 #ifdef __EMSCRIPTEN__
     GLint web_border_locations[2];
+    GLfloat web_border_pushed[2][3]; /* PERF(FORK-130): what this program was last sent (port/web/sampler.cpp) */
 #endif
     /* uniform value cache: a program object keeps its uniforms between binds,
      * so a retained draw uploads only what changed since this program's last
@@ -2491,8 +2496,27 @@ static GlRetainedProgram* gl_ret_program_get(struct ShaderProgram* prg) {
     return rp;
 }
 
-static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
-    struct CCFeatures cc = { 0 };
+/* PERF(FORK-130): the twin's build in two steps, as GlShaderBuild is for the
+ * interpreter's program. The browser's startup batch
+ * (port/web/shader_parallel.inl) issues a twin without asking the driver
+ * anything and finishes it once its link is reported done; the twins were
+ * left out of that batch, so the level reflection's first build compiled
+ * them in play (25 to 79 ms each in Chrome). gl_ret_program_build is the two
+ * steps one after the other, with the compile's status asked as before, and
+ * is all the desktop uses. GE_WEB_TWINS=0 leaves the twins out of the batch. */
+struct GlRetBuild {
+    struct ShaderProgram* prg = nullptr;
+    struct CCFeatures cc = {};
+    GLuint vertex_shader = 0, program = 0;
+    bool checked = false; /* the compile's status was asked for after the compile */
+};
+static GlRetainedProgram* gl_ret_program_finish(struct GlRetBuild* b);
+
+/* False when there is no twin to finish: gl_ret_programs[prg] then says so. */
+static bool gl_ret_program_issue(struct ShaderProgram* prg, struct GlRetBuild* b, bool check_compile) {
+    struct CCFeatures& cc = b->cc;
+    b->prg = prg;
+    b->checked = check_compile;
     gfx_cc_get_features(prg->shader_id0, prg->shader_id1, &cc);
 
 #ifdef __APPLE__
@@ -2508,7 +2532,7 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
     if (cc.opt_ge_sky_pixdiv) {
         GlRetainedProgram& none = gl_ret_programs[prg];
         none.program = 0;
-        return &none;
+        return false;
     }
 #endif
 
@@ -2645,7 +2669,10 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
     GLuint vertex_shader = glCreateShader(GL_VERTEX_SHADER);
     glShaderSource(vertex_shader, 1, &src, &len);
     glCompileShader(vertex_shader);
-    glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
+    success = GL_TRUE;
+    if (check_compile) {
+        glGetShaderiv(vertex_shader, GL_COMPILE_STATUS, &success);
+    }
     if (!success) {
         GLint max_length = 1024;
         char error_log[1024];
@@ -2654,13 +2681,30 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
         glDeleteShader(vertex_shader);
         GlRetainedProgram& bad = gl_ret_programs[prg];
         bad.program = 0; /* remembered: retained draws of this program are skipped */
-        return &bad;
+        return false;
     }
     GLuint program = glCreateProgram();
     glAttachShader(program, vertex_shader);
     glAttachShader(program, prg->fragment_shader);
     glLinkProgram(program);
+    b->vertex_shader = vertex_shader;
+    b->program = program;
+    return true;
+}
+
+static GlRetainedProgram* gl_ret_program_finish(struct GlRetBuild* b) {
+    struct ShaderProgram* prg = b->prg;
+    const struct CCFeatures& cc = b->cc;
+    const GLuint vertex_shader = b->vertex_shader, program = b->program;
+    GLint success;
     glGetProgramiv(program, GL_LINK_STATUS, &success);
+    if (!success && !b->checked) { /* a compile nobody asked about: its log, before the shader goes */
+        GLint max_length = 1024;
+        char error_log[1024];
+        error_log[0] = '\0';
+        glGetShaderInfoLog(vertex_shader, max_length, &max_length, &error_log[0]);
+        sysLogPrintf(LOG_ERROR, "The retained vertex shader of ID %llx, %x: %s", prg->shader_id0, prg->shader_id1, error_log);
+    }
     glDetachShader(program, vertex_shader);
     glDetachShader(program, prg->fragment_shader);
     glDeleteShader(vertex_shader);
@@ -2733,13 +2777,21 @@ static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
     rp.three_point_filter_locations[0] = glGetUniformLocation(program, "three_point_filter0");
     rp.three_point_filter_locations[1] = glGetUniformLocation(program, "three_point_filter1");
 #ifdef __EMSCRIPTEN__
-    portWebSamplerFind(program, rp.web_border_locations);
+    portWebSamplerFind(program, rp.web_border_locations, rp.web_border_pushed);
 #endif
     /* back to the interpreter's program: the caller expects it current */
     if (gl_current_prg != nullptr) {
         glUseProgram(gl_current_prg->opengl_program_id);
     }
     return &rp;
+}
+
+static GlRetainedProgram* gl_ret_program_build(struct ShaderProgram* prg) {
+    struct GlRetBuild b;
+    if (!gl_ret_program_issue(prg, &b, true)) {
+        return &gl_ret_programs[prg];
+    }
+    return gl_ret_program_finish(&b);
 }
 
 static int gfx_opengl_retained_create(uint32_t vertex_count) {
@@ -2919,7 +2971,7 @@ static void gl_ret_draw(int desc, const uint16_t* idx, uint32_t nidx, const floa
     }
     gl_ret_active = true;
 #ifdef __EMSCRIPTEN__
-    portWebSamplerSync(rp->web_border_locations);
+    portWebSamplerSync(rp->program, rp->web_border_locations, rp->web_border_pushed);
 #endif
     if (gl_ret_vaos) {
         if (d.vao == 0) {
@@ -3517,7 +3569,7 @@ static void gfx_opengl_resolve_n64_aa(int fb_dst, int fb_src) {
 #include "gfx_hdr.inl" /* FORK-082: HDR Output */
 #include "gfx_grade.inl" /* FORK-082: Tone Mapping */
 #if defined(__APPLE__) && !TARGET_OS_TV
-#include "gfx_mac_pipelines.inl" /* FORK-131: Metal pipelines built while loading */
+#include "gfx_mac_pipelines.inl" /* FORK-134: Metal pipelines built while loading */
 #endif
 
 struct GfxRenderingAPI gfx_opengl_api = { 

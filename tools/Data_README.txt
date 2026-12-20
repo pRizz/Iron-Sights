@@ -53,3 +53,13 @@ Shader lists
 The game compiles the shaders in both lists while the menus are up, so
 gameplay does not pause the first time it draws something new. Deleting
 either file is safe; shaders.txt fills again as you play.
+
+HD texture list
+---------------
+
+  hd_prefetch.txt   written by the game: HD textures this install read
+                    during play, by level
+
+With HD textures on, a level's load reads the textures listed for it, so
+they are sharp the first time they are seen. Deleting the file is safe; it
+fills again as you play.

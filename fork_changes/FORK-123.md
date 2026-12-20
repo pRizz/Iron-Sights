@@ -1952,6 +1952,44 @@ how to space runs.
 On `macos/strict` since 2026-12-20 and not on `main`: its renderer files
 are strict tier.
 
+The guide for an AI agent (2026-12-19, owner's request): `tvos.md` now
+opens with a tip that recommends building with an AI coding agent,
+most of all for a builder who has never built software, and gives a
+prompt to paste into one. A new section, "With an AI agent", tells the
+agent the job (What you need, Build, Install and update, in order) and
+when it is done (the app listed on the Apple TV and the builder saying
+the game started), how to work (check before asking, run the commands
+itself, hand the builder one step at a time, build while the builder
+works, say before `brew install` and `profile` change something of
+theirs), a table of whose step each is, and what is the builder's alone:
+the ROM (asked for, used where it lies, never downloaded), passwords and
+codes (a `sudo` command goes to the builder's own Terminal), and removing
+the installed game. "What you need" gained a check for each requirement
+the Mac can answer for (the source and its clone, `uname -m`,
+`xcodebuild -version`, the tvOS SDK, CMake, Ninja, Python, the count of
+Apple Development identities and how to make one in Xcode, which has not
+been walked) and what to do with a ROM whose SHA-1 matches no release.
+"Build" gained a table of what each command's output ends with, and a new
+section, "When a command fails", lists the tools' messages (`tvos_sign.py`'s
+identity count and `no tvOS profile signs`, `tvos_device.py`'s `no answer
+in N s` and `failed (N)`, `remove_staged`'s staged copy) with what each
+means and what to do, one retry, and takes over the expired-profile and
+deadline paragraph from "Install and update". No command changed.
+A fresh agent, given the guide alone and told to stop before `profile`
+(no ROM, no account, nothing installed), ran every check and the first
+three Build commands in this worktree with Xcode 27.3: `sdl` 18 s, the
+configure 1 s, the build 6 s, `OK: 702 weak references, 0 strong` and the
+three expected warnings, each ending as the new table says. It found
+that Xcode 27.3's device list heads the column Fidelity, not Reality,
+and showed the owner's paired Apple TV as `available (paired)`, not
+`connected`; the guide now names both, and says that the commands have
+not been tried from that state. Its other gaps were answered in the
+guide: the requirements with no check (Developer Mode, the ROM's path),
+building before the builder's steps are done, telling the owner from
+the builder, the pairing sentence, and saying before the account or the
+Mac is changed. `profile`, `app` and `install` were not run again for
+this change, and no agent other than Claude has been tried.
+
 **Sources:** `port/src/port_tvos_hdr.m` (new, TV-006),
 `port/include/port_tvos_hdr.h` (new, TV-006), `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

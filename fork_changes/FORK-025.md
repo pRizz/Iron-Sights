@@ -52,7 +52,17 @@ the window removes those. Without the extension, the previous sequential path
 remains. To allow this, `gfx_opengl_create_and_load_new_shader` in
 `port/fast3d/gfx_opengl.cpp` is split into `gfx_opengl_shader_build_begin`
 (sources, compile, attach, link) and `gfx_opengl_shader_build_finish` (status
-checks, attribute/uniform lookups, load). Desktop calls both back to back. The
+checks, attribute/uniform lookups, load). Desktop calls both back to back.
+Since FORK-130's third round (2026-12-18) the batch also builds each
+listed program's retained twin, the program the level reflection's cube
+draws a captured room with: `gl_ret_program_build` is split the same way
+(`gl_ret_program_issue`, `gl_ret_program_finish`), a finished program's
+twin is issued into the same window of eight, and none is made for a sky
+or water program, whose twin WebGL refuses to link. They were compiled in
+play at the cube's first use of each, 11 to 85 ms a time. Startup shader
+preparation went from 120-128 ms to 207-256 with the browser's shader
+cache warm and from 1.0 s to 2.1 in a new profile; `GE_WEB_TWINS=0`
+leaves them out. The
 only desktop difference is that the compile-status checks now run after
 `glLinkProgram` instead of after each compile, with the same fatal error
 report. Shader sources, the program pool, rendering and desktop prewarm

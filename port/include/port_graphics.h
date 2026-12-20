@@ -65,7 +65,17 @@ enum {
     PORT_LOOK_DARK,
     PORT_LOOK_COUNT
 };
+/* HDR Output starts on wherever it exists (owner decision, 2026-12-19): the
+ * Windows builds, whose rows these same conditions compile in. It runs only
+ * while Windows has HDR on for the monitor, and says nothing at launch when
+ * it cannot. A build that gains a presenter of its own turns it on here.
+ * The Mac and the Apple TV have theirs on macos/strict and start at 0 until
+ * the owner says the decision covers them (asked 2026-12-20; FORK-082). */
+#if defined(_WIN32) && !defined(GE_XBOX)
+#define PORT_HDR_OUTPUT_DEFAULT 1
+#else
 #define PORT_HDR_OUTPUT_DEFAULT 0
+#endif
 #define PORT_HDR_PEAK_DEFAULT 1000
 #define PORT_HDR_PAPER_DEFAULT 200
 #define PORT_HDR_BRIGHTNESS_DEFAULT 75 /* macOS; the owner's choice after playing Surface, 2026-12-12 */

@@ -12,6 +12,18 @@ python3 scripts/port/make_hd_texture_fixture.py "$work/pack"
     scripts/port/test_hd_textures.cpp port/fast3d/hd_texture_pack.cpp port/fast3d/hd_texture_format.cpp \
     port/fast3d/png_decode.cpp "$work/puff.o" -o "$work/test"
 "$work/test" "$work/pack"
+# The list of textures uploaded with a stage's load (FORK-130).
+"${CXX:-g++}" -std=c++20 -Wall -Wextra -Werror -I. -Iport/fast3d \
+    scripts/port/test_hd_ahead.cpp port/fast3d/hd_texture_ahead.cpp port/fast3d/hd_texture_pack.cpp \
+    port/fast3d/hd_texture_format.cpp port/fast3d/png_decode.cpp "$work/puff.o" -o "$work/test_ahead"
+"$work/test_ahead"
+# The install's own prefetch list (FORK-130): its lines, and a learned image
+# read with its stage's next load.
+mkdir -p "$work/learned"
+"${CXX:-g++}" -std=c++20 -Wall -Wextra -Werror -pthread -I. -Iport/fast3d \
+    scripts/port/test_hd_prefetch.cpp port/fast3d/hd_texture_prefetch.cpp port/fast3d/hd_texture_pack.cpp \
+    port/fast3d/hd_texture_format.cpp port/fast3d/png_decode.cpp "$work/puff.o" -o "$work/test_prefetch"
+env -u GE_HD_LEARN "$work/test_prefetch" "$work/pack" "$work/learned"
 # The download engine with a fake transport (no network).
 "${CXX:-g++}" -std=c++20 -Wall -Wextra -Werror -I. -Iport/fast3d \
     scripts/port/test_hd_download.cpp port/fast3d/hd_download_engine.cpp -o "$work/test_download"

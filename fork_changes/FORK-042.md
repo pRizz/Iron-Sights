@@ -21,6 +21,43 @@ the last 180 frames when a player presses F8, which is how the glitch was first
 captured; `MIDAS_FLASH_TRACE_DRAWS=1` adds vertex data for draws reaching the camera
 plane. Frames stay in ignored local directories.
 
+**Audit repair (2026-12-19).** The audit had not got past startup since the
+in-process icon stage (FORK-019, 2026-11-07), five days after it was written.
+Each run starts a new browser profile, so each run plays that stage behind
+the startup screen. The audit waited for 240 drawn frames, which the stage
+reaches with about nine seconds of it left, closed the controls, which pauses
+the game, and clicked Resume game. A page paused while it is still starting
+shows Startup paused with its own Resume startup button, and the startup
+screen covers Resume game, so the click timed out after 30 s. That is the
+page as designed, not a page fault, and the page from before the start step
+change of the same day (`ca1a7625`) does the same. The audit now closes the
+controls, presses the button the page offers (Resume startup while the
+startup screen is up, Resume game after it), waits for the startup screen to
+come down, and judges no frame while `_portWebIconStageBusy()`: the stage
+plays Dam with live controls too, which is what the audit waits for. The
+start is `closeControlsAndResume` in `web/tools/audit-startup.mjs`, which
+the other audits with this start share (FORK-019); this audit asks it for no
+title frames, since its recorded taps pass the title themselves.
+
+Past startup the audit failed its own check on the unchanged runtime: 25
+flashes of 100 cells or more in 7,278 frames, the largest 161. None was stray
+geometry. The PP7 is empty after about 105 shots, a minute into the 150 s,
+and from then each scripted trigger tap is a slap: Bond's bare hand crossing
+the picture differs from both neighbouring frames. The runtime of commit
+`a64b3c53`, built again and run with its own audit, slaps from the same
+moment, and there the hand measured at most 60 cells and the pistol's flashes
+36. Its picture was 853x480 and checked at 59 frames a second; today's fills
+the 1280x800 window and is checked at 48, and the hand covers more cells and
+moves further between two frames. Which change since accounts for how much
+was not isolated. The largest harmless flash was a slap all along, and the
+threshold of 100 no longer cleared it. The scenario now runs with
+`GE_CHEATS=invuln,guns` (all guns and infinite ammo), so every tap fires the
+PP7 to the end: about 200 shots and casings in place of 105, the largest
+harmless flash 48 cells, the threshold still 100. A new check fails a run
+with fewer than 100 flashes of any size, so a run whose firing stopped cannot
+pass by seeing nothing. `MIDAS_ANGLE` has no effect on this audit, which
+starts the browser with its default backend.
+
 This fix did not need depth clamp or mipmap changes: experiments with both left the
 polygons.
 
@@ -73,3 +110,18 @@ captures showed the same polygons before the fix; a by-ear-and-eye check on the
 deployed build has not been done. Edge and Firefox were not rerun for this fix.
 Web unit tests, TypeScript, native buffer, upstream-merge and HUD checks pass, and
 two-pass gallery regeneration changes zero image cells.
+The repaired audit, in headless Chrome on the development laptop against the
+runtime of commit `fcc9d3b7`: four runs in a row passed, each 6,978 to 7,010
+frames with 502 to 517 flashes, the largest 44, 48, 45 and 44 cells. With
+`frac * 0.0f` put back in the two ejection lines and the runtime rebuilt, it
+failed with 6 flashes of at least 100 cells in 6,877 frames, the largest
+1,900, and the saved frame shows the yellow polygon. With the trigger taps
+ended at tick 2,000 it failed on the new check with 43 flashes. A replay with
+no taps at all never reaches Dam (the taps also pass the title after the icon
+stage) and times out. The other browser audits that closed the controls at
+240 frames and clicked Resume game stopped at the same place and were
+repaired the same day (FORK-019).
+With the shared start, against the runtime of commit `12176e5b`, two runs
+in a row passed: 7,052 and 6,642 frames with 488 and 469 flashes, the
+largest 44 cells both times. The two failing cases above were not run
+again; the scenario and its checks are as they were in those runs.

@@ -7,6 +7,8 @@
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <chrono>
+#include <cstring>
 #include <deque>
 #include <mutex>
 #include <new>
@@ -17,6 +19,7 @@
 #include <vector>
 
 #include "hd_download_engine.h"
+#include "hd_texture_ahead.h"
 #include "hd_texture_prefetch.h"
 #include "port_hd_download.h"
 #include "port_hd_textures.h"
@@ -238,11 +241,11 @@ const hd_textures::Scope &scope(bool close) {
  * being added, replaced, removed or edited - loose PNGs of a pack being made
  * included - without reading any of them. The directory entries carry these
  * from the listing itself, so a pack of a few thousand files costs a few ms. */
-std::string signature() {
+std::string signature(const std::string &root) {
     std::string out;
     std::error_code error;
     const auto options = std::filesystem::directory_options::skip_permission_denied;
-    for (auto it = std::filesystem::recursive_directory_iterator(g_root, options, error);
+    for (auto it = std::filesystem::recursive_directory_iterator(root, options, error);
          !error && it != std::filesystem::recursive_directory_iterator(); it.increment(error)) {
         std::error_code e;
         out += it->path().generic_string();
@@ -253,6 +256,104 @@ std::string signature() {
         out += '\n';
     }
     return out;
+}
+
+/* PERF(FORK-130): the look for a changed pack, every kCheckFrames, lists the
+ * folder on a thread of its own, and the render thread only collects the
+ * listing a frame or more later. Listing it on the render thread cost a few
+ * ms of one frame in 300 during play (FORK-130's census, section 5).
+ * GE_HD_SCAN=0 lists on the render thread as before; GE_HD_SCAN=check lists
+ * both ways and counts the listings that differ ("hd: scan:" lines). */
+struct Scan {
+    std::mutex lock;
+    std::condition_variable wake;
+    std::string root, result, result_root;
+    bool wanted = false, started = false;
+    std::atomic<bool> ready{false};
+};
+/* Never destroyed, as the workers. */
+Scan &scan() {
+    static Scan *s = new Scan;
+    return *s;
+}
+enum { kScanOnRenderThread, kScanOwnThread, kScanCheck };
+int scan_mode() {
+    static int mode = -1;
+    if (mode < 0) {
+        const char *e = std::getenv("GE_HD_SCAN");
+        mode = !e ? kScanOwnThread : !std::strcmp(e, "0") ? kScanOnRenderThread
+            : !std::strcmp(e, "check") ? kScanCheck : kScanOwnThread;
+    }
+    return mode;
+}
+void scan_work() {
+    Scan &s = scan();
+    for (;;) {
+        std::string root;
+        {
+            std::unique_lock<std::mutex> guard(s.lock);
+            s.wake.wait(guard, [&] { return s.wanted; });
+            s.wanted = false;
+            root = s.root;
+        }
+        std::string listing = signature(root);
+        std::lock_guard<std::mutex> guard(s.lock);
+        s.result = std::move(listing);
+        s.result_root = std::move(root);
+        s.ready.store(true);
+    }
+}
+/* Render thread, when the pack is switched on: the thread is made then, not
+ * at the first look, which falls in play (port_late_loads.c says what a
+ * process's first new thread can cost there). */
+void scan_start() {
+    Scan &s = scan();
+    std::lock_guard<std::mutex> guard(s.lock);
+    if (!s.started) {
+        s.started = true;
+        std::thread(scan_work).detach();
+    }
+}
+/* Render thread: ask for a listing of root. */
+void scan_request(const std::string &root) {
+    scan_start();
+    Scan &s = scan();
+    std::lock_guard<std::mutex> guard(s.lock);
+    s.root = root;
+    s.wanted = true;
+    s.wake.notify_one();
+}
+/* Render thread: a finished listing of root, once; one flag read when none is. */
+bool scan_collect(const std::string &root, std::string &listing) {
+    Scan &s = scan();
+    if (!s.ready.load()) return false;
+    std::lock_guard<std::mutex> guard(s.lock);
+    s.ready.store(false);
+    if (s.result_root != root) return false;
+    listing = std::move(s.result);
+    return true;
+}
+/* The periodic look, when the pack is on and nothing was switched: true with
+ * the listing to compare, false when there is none this frame. */
+bool scan_periodic(std::string &now) {
+    const bool due = ++g_frames % kCheckFrames == 0;
+    if (g_root.empty() || scan_mode() == kScanOnRenderThread) {
+        if (!due) return false;
+        now = g_root.empty() ? std::string() : signature(g_root);
+        return true;
+    }
+    if (due) scan_request(g_root);
+    if (!scan_collect(g_root, now)) return false;
+    if (scan_mode() == kScanCheck) {
+        static unsigned listed = 0, differed = 0;
+        const auto begun = std::chrono::steady_clock::now();
+        ++listed;
+        if (signature(g_root) != now) ++differed;
+        const auto took = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - begun);
+        std::fprintf(stderr, "hd: scan: %u listings made off the render thread, %u differed from one made on it "
+                     "(%lld us)\n", listed, differed, (long long) took.count());
+    }
+    return true;
 }
 
 /* The files the HD Textures page downloads: the checked release ZIP and the
@@ -269,7 +370,14 @@ bool downloaded(const std::filesystem::path &file) {
 }
 }  // namespace
 
-extern "C" void portTexturePackRoot(const char *root) { g_root = root ? root : ""; }
+extern "C" void portTexturePackRoot(const char *root) {
+    g_root = root ? root : "";
+    /* PERF(FORK-130): the install's own prefetch list, beside the pack folder as Data/shaders.txt is. */
+    std::filesystem::path folder(g_root);
+    if (!folder.has_filename()) folder = folder.parent_path(); /* a trailing separator: never inside the pack folder */
+    hd_textures::prefetch::learned_path(g_root.empty() ? std::string()
+                                        : (folder.parent_path() / "hd_prefetch.txt").string());
+}
 extern "C" int portTexturePackCustomCount(void) { return g_custom.load(); }
 extern "C" const char *portTexturePackFolder(void) {
     std::error_code error;
@@ -289,9 +397,14 @@ namespace hd_textures {
 bool beginFrame() {
     const int mode = g_requested.load(), close = g_close_requested.load();
     const bool changed = mode != g_current || (mode && close != g_close_current);
-    if (!changed && (!mode || ++g_frames % kCheckFrames != 0)) return false;
-    std::string now = mode && !g_root.empty() ? signature() : std::string();
-    if (!changed && now == g_signature) return false;
+    std::string now;
+    if (changed) {
+        scan().ready.store(false); /* a listing from before the switch is not wanted */
+        if (mode && !g_root.empty()) now = signature(g_root);
+        if (mode && scan_mode() != 0) scan_start();
+    } else if (!mode || !scan_periodic(now) || now == g_signature) { /* PERF(FORK-130) */
+        return false;
+    }
     g_current = mode;
     g_close_current = close;
     g_signature = now;
@@ -345,7 +458,7 @@ bool ammo_icon(int slot, unsigned tile_width, unsigned tile_height, Image &image
     return true;
 }
 
-Found lookup(const Tile &tile, Image &image, uint32_t &request, bool maskWrapped) {
+Found lookup(const Tile &tile, Image &image, uint32_t &request, bool maskWrapped, bool whole) {
     if (!g_current || !g_pack.size()) return Found::none;
     Key key;
     if (!identify(tile, key)) return Found::none;
@@ -370,6 +483,14 @@ Found lookup(const Tile &tile, Image &image, uint32_t &request, bool maskWrapped
      * while it still loads; in play, read in the background like a custom
      * image rather than stall the frame (late_loads.md). */
     note_used(key, *entry);
+    if (ahead::bytes()) { /* PERF(FORK-130): uploaded with the load */
+        const std::string name = prefetch::name_of(*entry);
+        const int taken = whole ? ahead::take(name, *entry, tile.width, tile.height, request, image.width, image.height)
+                                : 0;
+        if (taken > 0) return Found::ahead;
+        if (taken < 0) return unusable(key, *entry);
+        if (!whole && ahead::listed(name)) ahead::note_cut(name); /* read again below, as one not prefetched */
+    }
     Image prefetched;
     const prefetch::State state = prefetch::find(*entry, prefetched);
     if (state == prefetch::State::ready) {
@@ -382,6 +503,10 @@ Found lookup(const Tile &tile, Image &image, uint32_t &request, bool maskWrapped
             std::fprintf(stderr, "hd: not prefetched %08X#%u#%u#%08X (group %u), read in the background\n",
                          key.texture, key.format, key.size, key.palette, unsigned(entry->group));
         }
+        /* PERF(FORK-130): the stage's next load reads it, or makes one more
+         * texture of it. Not an image still being read, nor one asked for
+         * cut down, which no texture made with the load can serve. */
+        if (whole && state == prefetch::State::none) hd_textures::prefetch::learn(key);
         return read_later(key, *entry, tile, request);
     }
     if (!usable(*entry, tile.width, tile.height, image)) return unusable(key, *entry);

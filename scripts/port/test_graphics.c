@@ -41,20 +41,34 @@ static void testGraphicsDefaults(void)
         v = -1;
         assert(portJoyPortOptionGet(defaults[i].key, &v) && v == defaults[i].value);
     }
-    /* on by default on the desktop builds, with the Vibrant Look; HDR Output stays opt-in */
-    assert(PORT_TONE_MAPPING_DEFAULT == 1 && PORT_BAKED_LIGHTING_DEFAULT == 1 && PORT_HDR_OUTPUT_DEFAULT == 0);
+    /* on by default on the desktop builds, with the Vibrant Look; HDR Output
+     * is on by default where it exists, the Windows builds */
+    assert(PORT_TONE_MAPPING_DEFAULT == 1 && PORT_BAKED_LIGHTING_DEFAULT == 1);
+#if defined(_WIN32) && !defined(GE_XBOX)
+    assert(PORT_HDR_OUTPUT_DEFAULT == 1);
+#else
+    assert(PORT_HDR_OUTPUT_DEFAULT == 0);
+#endif
     assert(portGraphicsLook() == PORT_LOOK_VIBRANT);
     assert(portOptIsToggle(portOptFind("tone_mapping")) && portOptIsToggle(portOptFind("baked_lighting")));
     assert(portOptIsRanged(portOptFind("vibrance")) && portOptIsRanged(portOptFind("baked_lighting_strength")));
     assert(portOptIsRanged(portOptFind("tone_brightness")) && portOptIsRanged(portOptFind("tone_glow")));
-    /* capture runs (GE_WINDOW) start with Tone Mapping and Baked Lighting off */
+    /* capture runs (GE_WINDOW) start with Tone Mapping, Baked Lighting and
+     * HDR Output off, whatever the build's defaults */
     {
         extern int setenv(const char *, const char *, int);
         extern int unsetenv(const char *);
+        const s32 hdrWas = g_PortGraphicsRender.hdr_output;
+        g_PortGraphicsRender.hdr_output = 1;
         setenv("GE_WINDOW", "960x540", 1);
         portGraphicsCaptureDefaults();
         assert(!g_PortGraphicsRender.tone_mapping && !portBakedLightingOn());
+        assert(!g_PortGraphicsRender.hdr_output);
         unsetenv("GE_WINDOW");
+        g_PortGraphicsRender.hdr_output = 1;
+        portGraphicsCaptureDefaults(); /* no GE_WINDOW: HDR Output is left alone */
+        assert(g_PortGraphicsRender.hdr_output == 1);
+        g_PortGraphicsRender.hdr_output = hdrWas;
         assert(portJoyPortOptionSet("tone_mapping", PORT_TONE_MAPPING_DEFAULT));
         assert(portJoyPortOptionSet("baked_lighting", PORT_BAKED_LIGHTING_DEFAULT));
         portGraphicsCaptureDefaults(); /* no GE_WINDOW: nothing changes */
@@ -131,6 +145,7 @@ static void testGraphicsHotkeys(void)
     /* HDR Output's state from the renderer. These are the harness's first
      * ticks, so they stand for a launch with HDR Output saved on: that first
      * verdict goes only to the log, never on screen. */
+    assert(portJoyPortOptionSet("hdr_output", 0)); /* off first, whatever the build's default */
     portGraphicsHotkey(PORT_GFX_KEY_HDR_OUTPUT);
     g_PortGraphicsRender.hdr_state = PORT_HDR_SDR_DISPLAY;
     noclipPopups = 0;

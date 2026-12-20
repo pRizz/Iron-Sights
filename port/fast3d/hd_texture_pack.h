@@ -27,6 +27,7 @@ struct Remap {
     Key native;
     unsigned keep_rows = 0, of_rows = 0;
     bool masked = false;
+    uint8_t group = 0;  /* from the remap's "source" path, for an image the scope's sources do not list */
 };
 
 /* Which pack textures may replace native ones, and the native palette

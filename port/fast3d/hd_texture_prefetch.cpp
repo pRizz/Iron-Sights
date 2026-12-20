@@ -5,7 +5,10 @@
 #include <chrono>
 #include <condition_variable>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
 #include <deque>
+#include <fstream>
 #include <map>
 #include <mutex>
 #include <new>
@@ -13,6 +16,8 @@
 #include <string>
 #include <thread>
 #include <tuple>
+#include <utility>
+#include <vector>
 
 #include "third_party/picojson/picojson.h"
 
@@ -50,9 +55,18 @@ struct Shared {
     std::condition_variable wake, idle;
     std::map<Key, Entry> downloads;      /* the download's entries, by native key */
     std::map<int, std::vector<Key>> learned; /* hd_stage_prefetch.json: other folders' keys a stage draws */
+    std::string learned_file;            /* PERF(FORK-130): the install's own list, added to learned */
+    bool learned_file_read = false;
+    std::map<int, std::vector<Key>> install;       /* its lines: a key once for each texture a stage makes of it */
+    std::map<std::pair<int, Key>, unsigned> lines; /* how many of each */
+    size_t line_count = 0;
+    std::set<std::pair<int, Key>> missed;          /* written since the stage's request */
+    bool trusted = false;                          /* no HD texture of the stage's has been lost */
+    std::vector<std::string> notes;      /* lines for a worker to append to it */
     uint32_t generation = 0;
     int stage = -1;                      /* the stage last requested */
     std::set<Id> wanted;                 /* its images */
+    std::map<Id, unsigned> copies;       /* PERF(FORK-130): those it makes several textures of */
     std::map<Id, Image> images;          /* read */
     std::map<Id, uint32_t> pending;      /* queued or being read, by generation */
     std::deque<Job> jobs;
@@ -97,7 +111,18 @@ void work() {
         Job job;
         {
             std::unique_lock<std::mutex> guard(s.lock);
-            s.wake.wait(guard, [&] { return !s.jobs.empty(); });
+            s.wake.wait(guard, [&] { return !s.jobs.empty() || !s.notes.empty(); });
+            if (!s.notes.empty()) { /* PERF(FORK-130): the install's own list, written here and not in a frame */
+                const std::vector<std::string> notes = std::move(s.notes);
+                const std::string path = s.learned_file;
+                s.notes.clear();
+                guard.unlock();
+                if (FILE *out = path.empty() ? nullptr : std::fopen(path.c_str(), "a")) {
+                    for (const std::string &line : notes) std::fputs(line.c_str(), out);
+                    std::fclose(out);
+                }
+                continue;
+            }
             job = std::move(s.jobs.front());
             s.jobs.pop_front();
             if (job.generation != s.generation || !s.wanted.count(job.id)) {
@@ -130,8 +155,34 @@ bool parse_key(const std::string &text, Key &key) {
     return true;
 }
 
+/* The most lines of the install's own list that are read or kept in a run:
+ * every stage's late images in the download pack are a few hundred. */
+constexpr size_t kLearnedMost = 4096;
+const unsigned kCopiesMost = 4; /* textures made with the load for one image */
+
+/* PERF(FORK-130): the install's own list, once its path is known. */
+void load_learned_file(Shared &s) {
+    if (s.learned_file_read || s.learned_file.empty()) return;
+    s.learned_file_read = true;
+    std::ifstream in(s.learned_file);
+    std::string line;
+    s.install.clear();
+    s.lines.clear();
+    s.line_count = 0;
+    while (s.line_count < kLearnedMost && std::getline(in, line)) {
+        int stage = 0;
+        Key key;
+        if (!parse_learned_line(line, stage, key) || s.lines[{stage, key}] >= kCopiesMost) continue;
+        ++s.lines[{stage, key}];
+        s.install[stage].push_back(key);
+        ++s.line_count;
+    }
+    if (s.line_count) std::fprintf(stderr, "hd: prefetch: %zu textures learned on this install\n", s.line_count);
+}
+
 void load_learned(Shared &s) {
     static bool loaded = false;
+    load_learned_file(s);
     if (loaded) return;
     loaded = true;
     picojson::value doc;
@@ -161,20 +212,43 @@ void rebuild(Shared &s) {
     load_learned(s);
     const std::vector<uint8_t> groups = groups_for_stage(s.stage);
     s.wanted.clear();
+    s.copies.clear();
+    s.missed.clear();
     std::map<Id, const Entry *> need;
+    /* PERF(FORK-130): how many textures the stage is known to make of each
+     * image. One for an image its folders or the shipped list name, however
+     * many of its keys they hold (the explosion's images are in the effects
+     * and on Jungle's shipped list, and are drawn once). The install's list
+     * adds one for each of its lines after the one that made the image
+     * wanted: it holds a key once for each time play asked for a texture
+     * the load had not made, and the renderer keeps a texture for each place
+     * and tile setup a native texture is loaded with. The second used to
+     * find the image handed over to the first and read it again in play: 16
+     * of them on Streets. */
+    std::map<Id, unsigned> uses;
     const auto want = [&](const Entry &entry) {
         const Id id = id_of(entry);
         s.wanted.insert(id);
         if (!s.images.count(id) && !s.pending.count(id)) need.emplace(id, &entry);
     };
     for (const auto &item : s.downloads) {
-        if (std::find(groups.begin(), groups.end(), item.second.group) != groups.end()) want(item.second);
+        if (std::find(groups.begin(), groups.end(), item.second.group) == groups.end()) continue;
+        want(item.second);
+        uses.emplace(id_of(item.second), 1);
     }
-    const auto learned = s.learned.find(s.stage);
-    if (learned != s.learned.end()) {
-        for (const Key &key : learned->second) {
-            if (const Entry *entry = download_for(s, key)) want(*entry);
+    for (const auto *list : {&s.learned, &s.install}) {
+        const auto keys = list->find(s.stage);
+        if (keys == list->end()) continue;
+        for (const Key &key : keys->second) {
+            const Entry *entry = download_for(s, key);
+            if (!entry) continue;
+            want(*entry);
+            if (!uses.emplace(id_of(*entry), 1).second && list == &s.install) ++uses[id_of(*entry)];
         }
+    }
+    /* GE_HD_LEARN=0 (no list kept) is the old path: one texture of an image. */
+    for (const auto &item : uses) {
+        if (item.second > 1 && !s.learned_file.empty()) s.copies[item.first] = std::min(item.second, kCopiesMost);
     }
     for (auto it = s.images.begin(); it != s.images.end();) {
         it = s.wanted.count(it->first) ? std::next(it) : s.images.erase(it);
@@ -244,6 +318,63 @@ int stage() {
     return s.stage;
 }
 
+std::string learned_line(int stage, const Key &key) {
+    char text[64];
+    std::snprintf(text, sizeof(text), "%d %08X#%u#%u#%08X\n", stage, unsigned(key.texture), unsigned(key.format),
+                  unsigned(key.size), unsigned(key.palette));
+    return text;
+}
+
+bool parse_learned_line(const std::string &line, int &stage, Key &key) {
+    const size_t space = line.find(' ');
+    if (space == std::string::npos || space == 0 || space > 3) return false;
+    for (size_t i = 0; i < space; i++) {
+        if (line[i] < '0' || line[i] > '9') return false;
+    }
+    stage = std::atoi(line.c_str());
+    return parse_key(line.substr(space + 1), key);
+}
+
+void learned_path(const std::string &path) {
+    static const char *const env = std::getenv("GE_HD_LEARN");
+    Shared &s = shared();
+    std::lock_guard<std::mutex> guard(s.lock);
+    const std::string use = env == nullptr ? path : !std::strcmp(env, "0") ? std::string() : std::string(env);
+    if (use == s.learned_file) return;
+    s.learned_file = use;
+    s.learned_file_read = false;
+}
+
+bool learn(const Key &key) {
+    Shared &s = shared();
+    std::lock_guard<std::mutex> guard(s.lock);
+    /* Only while every HD texture the stage was given is still held: after
+     * the HD budget, the cache's cap or a cleared cache has taken one, a
+     * texture asking again is not one the load missed. One line for a key in
+     * a visit to a stage, and no more of a key than the textures a load
+     * makes of one image. */
+    if (s.learned_file.empty() || s.stage < 0 || !s.trusted || s.line_count >= kLearnedMost) return false;
+    if (!s.missed.emplace(s.stage, key).second) return false;
+    unsigned &lines = s.lines[{s.stage, key}];
+    if (lines >= kCopiesMost) return false;
+    ++lines;
+    ++s.line_count;
+    s.install[s.stage].push_back(key);
+    s.notes.push_back(learned_line(s.stage, key));
+    if (!s.workers) { /* a stage with nothing to prefetch has started none */
+        std::thread(work).detach();
+        s.workers++;
+    }
+    s.wake.notify_one();
+    return true;
+}
+
+void trust(bool whole) {
+    Shared &s = shared();
+    std::lock_guard<std::mutex> guard(s.lock);
+    s.trusted = whole;
+}
+
 bool own(int stage, const Entry &entry) {
     const std::vector<uint8_t> groups = groups_for_stage(stage);
     return std::find(groups.begin(), groups.end(), entry.group) != groups.end();
@@ -256,13 +387,42 @@ State find(const Entry &entry, Image &image) {
     const auto it = s.images.find(id);
     if (it != s.images.end()) {
         /* Handed over, not copied (a 1024 px image is 4 MB): the GL texture
-         * keeps it from here. Another key for the same image, or the image
-         * again after the HD budget evicted it, is read in the background. */
+         * keeps it from here. The image again after the HD budget evicted it
+         * is read in the background. PERF(FORK-130): one the stage makes
+         * several textures of is copied for all but the last. */
+        const auto more = s.copies.find(id);
+        if (more != s.copies.end() && more->second > 1) {
+            --more->second;
+            image = it->second;
+            return State::ready;
+        }
         image = std::move(it->second);
         s.images.erase(it);
         return State::ready;
     }
     return s.pending.count(id) ? State::pending : State::none;
+}
+
+std::string name_of(const Entry &entry) {
+    const Id id = id_of(entry);
+    return id.file + '|' + std::to_string(id.header) + '|' + std::to_string(id.keep_rows) + '|'
+        + std::to_string(id.of_rows);
+}
+
+bool take_ready(std::string &name, Image &image, unsigned &copies) {
+    Shared &s = shared();
+    std::lock_guard<std::mutex> guard(s.lock);
+    const auto it = s.images.begin();
+    if (it == s.images.end()) return false;
+    const Id &id = it->first;
+    name = id.file + '|' + std::to_string(id.header) + '|' + std::to_string(id.keep_rows) + '|'
+        + std::to_string(id.of_rows);
+    const auto more = s.copies.find(id);
+    copies = more == s.copies.end() ? 1 : more->second;
+    if (more != s.copies.end()) s.copies.erase(more);
+    image = std::move(it->second);
+    s.images.erase(it);
+    return true;
 }
 }  // namespace prefetch
 }  // namespace hd_textures

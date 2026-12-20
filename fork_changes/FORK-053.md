@@ -405,3 +405,48 @@ from a missing sheet title, fixed by adding it to `port_sheet_title`;
 `test_hd_textures.sh`, `test_enhanced_fonts.sh` and `test_web_menu_pointer.sh`
 pass, and the hand gallery regenerated with zero changed image cells. Not run:
 pressing Open Folder (it would open a file manager on the desktop) and Linux.
+
+**Uploads with the load and the folder listing (FORK-130, 2026-12-12).**
+A prefetched image is uploaded to the GPU, with its mip levels, as its
+stage's load ends ([hd_texture_ahead.cpp](../port/fast3d/hd_texture_ahead.cpp),
+`ge_hd_upload_ahead` and `ge_hd_adopt` in `hd_texture_import.inl`), and its
+first whole draw takes that texture; it was uploaded in the frame that
+first drew it. `lookup` gained a `whole` argument and the answer
+`Found::ahead`. `GE_HD_AHEAD=0` restores first-draw uploads and
+`GE_HD_AHEAD=check` reads each adopted image again and counts differences
+(none in eight scenarios). The 128 MB budget counts the waiting textures
+and drops them before any that is drawn (`GE_HD_BUDGET_MB` sets another
+budget for a test). The periodic look for a changed pack lists the folder
+on a thread of its own, started with the pack (`GE_HD_SCAN=0` for the
+render thread, `=check` for both). Run only in the 32-bit Windows build
+with the download pack; a custom pack and a pack copied in during play
+were not. [FORK-130's page](FORK-130/experiments-2026-12-12.md) has the
+figures.
+
+**The explosion's images and the install's own list (FORK-130,
+2026-12-18).** A remap in the scope gives its image the group of its
+`source` path where the image has none (`Remap::group` in
+[hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp)): the
+explosion's 28 fire and smoke images are in the scope only as the targets
+of remaps, had no group, and were read in the background at every stage's
+first explosion; they are effects now, read and uploaded with each stage.
+An image the load did not read is written, as `<stage> <native key>`, to
+`Data/hd_prefetch.txt` beside the pack folder and read with that stage's
+next load ([hd_texture_prefetch.cpp](../port/fast3d/hd_texture_prefetch.cpp),
+`learn`, `load_learned_file`, `trust`). The renderer keeps a texture for
+each place and tile setup a native texture is loaded with, so two cache
+entries can ask for one image; the first took the one texture made of it
+and the second read the file again. A line of the install's list
+therefore asks for one more texture of an image already wanted, up to
+four, and the load makes that many (`copies` in `take_ready`). Nothing is
+written once the budget or a cleared cache has taken an HD texture in the
+stage, for a cut-down request, or for a custom pack's image.
+`GE_HD_LEARN=0` reads and writes no list and makes one texture of an
+image; `GE_HD_LEARN=<file>` keeps the list there. The price is the load:
+29 to 56 ms and 8 to 9 MB of textures for the explosion in five measured
+scenarios, and up to 33 ms and 16 MB more for a stage's own lines
+(Streets). It buys no frame time; textures are HD at their first draw
+where they were drawn from the original image until a background read
+came in, which changes pictures.
+[FORK-130's page](FORK-130/experiments-2026-12-18.md) has the figures,
+the comparison and what was not run.

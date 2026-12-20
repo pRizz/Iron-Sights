@@ -22,7 +22,10 @@ native, audio, focus and save events. The reports record build/browser/renderer,
 canvas, focus, trace loss, CPU samples and nearby thread activity, and reject
 software rendering as hardware evidence. This remains private tooling only.
 An audit-only `MIDAS_HITCH_SWAP_YIELD=0` option disables SDL's post-swap
-Asyncify yield to compare pacing on the same build. Reports include that option
+Asyncify yield to compare pacing on the same build (since FORK-130's fourth
+round, 2026-12-19, the pause after the swap is the renderer's own and SDL's
+is off; the option's `SDL_EMSCRIPTEN_ASYNCIFY=0` takes the renderer's away
+as it took SDL's). Reports include that option
 and the browser time origin for correlation with host counters. Headed gameplay
 capture retries a trusted pointer-lock gesture and logs failures; the focus
 probe also records pointer-lock errors. No shipped game setting changes.
@@ -120,3 +123,17 @@ runs had 23–25 Chrome processes and about 1 GB more median available RAM.
 Closing extra Chrome windows is a reversible mitigation lead, not a validated
 root-cause fix; longer play and, if needed, a synchronized recurrence are
 still required. The new private evidence remains ignored by Git.
+Startup repair (2026-12-19): the runner had stopped at startup since the
+browser's icon stage; FORK-019 has the cause and the shared start the
+runner now calls, and the runner's file was formatted whole with Prettier.
+Two default headless Chrome runs on the runtime built from commit
+`12176e5b` completed: 60 s of menu with no gap of 100 ms (worst 53 and
+47 ms) and 122 s of scripted play with none either. The mission ended
+early in both, as the README says it can: in the first the game released
+the mouse 28 s into the scripted play and loaded Bond's body model, as
+when he dies, so only 35 s and 28 s of the two play phases were in Dam
+(`damSamples` 142 and 113, four a second). A run with
+`MIDAS_HITCH_INVULN=1` and a 60 s play phase stayed in Dam throughout (251
+samples in 63 s). A temporary copy with a 300 ms main-thread stall in its
+second pass reported one gap of 300 ms in Dam; the same short run without
+it reported none.

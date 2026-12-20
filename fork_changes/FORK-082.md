@@ -33,10 +33,11 @@ light baking.
 **Defaults (2026-11-15, the owner's choice):**
 - **On by default:** the Windows, Linux and browser builds start with Tone
   Mapping and Baked Lighting on and the Vibrant Look (its values are the
-  slider defaults and the fresh midas.ini's), Gun and Hands on, HDR Output
-  off.
-- **HDR Output stays opt-in:** it only runs while Windows HDR is on, and its
-  presenter has not yet been seen on an HDR display.
+  slider defaults and the fresh midas.ini's), Gun and Hands on. HDR Output
+  started off, and has started on in the Windows builds since 2026-12-19.
+- **HDR Output was opt-in until 2026-12-19,** because it only runs while
+  Windows HDR is on and its presenter had not been seen on an HDR display.
+  See **HDR Output on by default** below.
 - **Touch devices in the browser** start with Tone Mapping and Baked
   Lighting off (`browserTouchGraphicsDefaults`): phones and tablets render at
   their full pixel density on weaker GPUs. One tablet has been measured
@@ -49,9 +50,84 @@ light baking.
 - **Capture runs:** every run with `GE_WINDOW` set (audits, the review gallery,
   weapon icon export) starts with both off (`portGraphicsCaptureDefaults`,
   called by `videoLoadConfig` before the ini is read), so captures stay
-  comparable with stock unless their own midas.ini turns them on.
+  comparable with stock unless their own midas.ini turns them on. Since
+  2026-12-19 it turns HDR Output off as well, so a capture on a desktop
+  with Windows HDR on does not draw into float targets.
 - **Existing midas.ini files keep their saved values.** Earlier in the day all
   of these defaulted to off.
+
+**HDR Output on by default (2026-12-19, the owner's request).** The owner
+asked for HDR on by default in every build. HDR Output exists only in the
+Windows builds (x86 and x64): the presenter is DXGI, and the rows are
+compiled out everywhere else. So `PORT_HDR_OUTPUT_DEFAULT`
+(`port/include/port_graphics.h`) is 1 under `_WIN32` without `GE_XBOX`,
+the condition that compiles the rows in, and 0 in every other build, and
+the fresh `midas.ini` (`port/src/video.c`) writes that figure.
+- **What a Windows player gets:** with Windows HDR on for the window's
+  monitor, the scRGB presenter and float targets run from the first frame.
+  With it off, nothing is drawn differently, and nothing is said at launch
+  (the 2026-11-28 rule below); the log keeps its `HDR Output: monitor HDR
+  ...` line. The monitor is checked every 120 frames, so turning Windows
+  HDR on during play starts HDR Output without a visit to the menu.
+- **Linux and the browser have no HDR output,** and the default stays 0
+  there, where the key would only ever read "unavailable here". A build
+  that gains a presenter turns the default on in the same macro.
+- **macOS and Apple TV were written here as having none,** which was true
+  of `main` that day. Both have a presenter on `macos/strict` (**HDR
+  Output on macOS** and **HDR Output on Apple TV** below), made before
+  this request reached that branch, and both still start at 0 there after
+  `main` was merged in on 2026-12-20. Whether the request covers them is
+  the owner's to say, asked that day: on a Mac the setting makes the
+  window a float one at launch, and on an Apple TV it changes the
+  television's mode and costs about 8 ms a frame in the heaviest scene.
+- **Existing midas.ini files keep `hdr_output=0`:** the game writes every
+  setting whenever one is saved, so a saved default cannot be told from a
+  choice, and no migration was added. The row, F2, or Reset This Page on
+  Graphics turns it on.
+- **Capture runs** (`GE_WINDOW`) now start with HDR Output off as well
+  (`portGraphicsCaptureDefaults`), so audits, benchmarks and the review
+  gallery draw the same on a desktop with Windows HDR on. A run's own
+  `midas.ini` can still turn it on.
+- **Cost, measured** (2026-12-19, hidden runs, this branch's build with
+  `hdr_output=0` against `=1` under the default preset, three repeats, on
+  the i7-10870H and RTX 3070 Laptop, whose monitor reports Windows HDR
+  off at a 270-nit peak):
+
+  | Scenario | fps, off | fps, on | 1% low, off | 1% low, on |
+  |---|---:|---:|---:|---:|
+  | cradle-fight | 293 | 289 | 156 | 155 |
+  | dam-walk | 314 | 315 | 158 | 164 |
+  | temple-4p | 261 | 260 | 179 | 182 |
+
+  Every difference is inside the runs' own range (1% to 15% of average
+  fps). One profiled run of each (cradle-fight, `bench_profile.py`) puts
+  0.011 ms a frame in `gfx_hdr_dxgi_display`, the monitor check: about
+  1.3 ms once every 120 frames, which is its price on a display without
+  HDR. The frame logs show no frame standing out at that interval (the
+  slowest residue of 120 is 0.16 to 0.37 ms above the median with it on,
+  0.22 to 0.42 ms with it off). `hdr_output=0` removes the check.
+- **The presenter, forced** (`GE_HDR_FORCE=1`, the same session): each run
+  logged `HDR Output: scRGB swap chain 1920x1080 (tearing allowed)` and
+  drew 425, 492 and 358 fps on the three scenarios, 38% to 56% above the
+  runs without it, with render and game time unchanged. A hidden window's
+  GL swap costs more than the DXGI present, so this shows only that the
+  float targets and the present are no dearer than GL's swap here; it is
+  not a measurement on an HDR display.
+- **Not done:** HDR Output on an HDR display. This entry still holds no
+  record of one, and this machine's monitor has Windows HDR off, so what
+  a player with Windows HDR on now gets by default has only been run
+  forced on an SDR monitor (2026-11-15, and hidden today).
+- **Checks (2026-12-19):** `test_ads.sh` (`test_graphics.c`: the default
+  by platform, capture runs turning HDR Output off and leaving it alone
+  without `GE_WINDOW`) passed at 32 and 64 bits in the `goldeneye` image.
+  The 64-bit gate (`lp64_diagnostics.py gate`, `narrowing --check`,
+  `unprototyped --check` over `gate`, `gate-video` and `gate-mingw`, and
+  `lp64_pointer_types.py check`) passed there, and `lp64_casts.py check`
+  and `lp64_overlays.py check --no-defects` on the host. The Windows
+  build was made with `worktree_build.py`. `port_graphics.c` is a strict
+  gallery input, so the review gallery was regenerated with that
+  executable: 0 of 108 image cells changed, only the manifest's input
+  fingerprints and the page.
 
 **Gameplay > Iron Sights > Graphics**, a new subsection in both the Options
 folder (`PORT_SHEET_IS_GRAPHICS`, `GE_MENU=zgraphics`) and the watch
@@ -192,7 +268,8 @@ one). All keys are `[display]`:
   - **Tone Mapping:** the Look row and midas.ini leave Tone Mapping alone; the
     Insert hotkey also turns it on.
   - **Not in a Look:** HDR calibration and Baked Lighting.
-- **HDR Output** (`hdr_output`, default 0; **HDR Peak Brightness**
+- **HDR Output** (`hdr_output`, default 1 in the Windows builds since
+  2026-12-19 and 0 before; 0 in every other build; **HDR Peak Brightness**
   `hdr_peak`, 400-2000 nits, default 1000; **HDR Paper White**
   `hdr_paper_white`, 80-480 nits, default 200), on Windows; since
   2026-12-11 HDR Output alone is also on macOS, by another route (**HDR
@@ -1021,13 +1098,13 @@ display and accepted a plan for it the same day
     scene is drawn as before; the table above is the check of the rest.
 - **On `macos/strict`, over the pipeline warm-up (2026-12-12).** The
   work was committed on its own branch and rebased onto `macos/strict`,
-  one commit over [FORK-131](FORK-131.md), with no conflict. The combined
+  one commit over [FORK-134](FORK-134.md), with no conflict. The combined
   tree was rebuilt and checked, hidden: `test_macos_host.sh`, the 62
   harnesses, `macos_platform.py check` (15 of 15), the 64-bit gate (401
   and 446 files, 0 failed; 0 narrowings; 3 unprototyped calls, 24 casts
   and 1,662 overlay sites, all allowed or reviewed), and
   `late_load_audit.py` on Dam, Surface and Silo with HDR Output off and
-  on: the same late events and no long frame either way. FORK-131 draws
+  on: the same late events and no long frame either way. FORK-134 draws
   each combiner program once while loading, again when a target's format
   changes, which is the case the first-use stall above describes for the
   float targets; it does not cover the grade or the pass at swap, and
@@ -1276,3 +1353,81 @@ here uses Metal.
   the game installed on their Apple TV 4K (the build of 2026-12-12, the
   same HDR code) and said it looks good. They chose to leave the frame
   cost as it is for now.
+
+**`main` merged into `macos/strict` (2026-12-20, at the owner's request).**
+The owner asked for `main`'s performance commits (the rendering audit's
+later rounds, [FORK-130](FORK-130.md)) and for these checks again. `main`
+at `5604d1b9`, 21 commits, was merged over the Apple TV commit `76806b50`;
+"before" below is `76806b50` and "after" the merge.
+- **What the merge had to settle.** `main` had made HDR Output start on in
+  Windows and had written that the Mac and the Apple TV have none (see
+  **HDR Output on by default** above, corrected there); their default stays
+  0. The README's Graphics line, `tools/midas_ini_help.txt` and
+  [FORK-123](FORK-123.md) took both sides' text. `main`'s ROM setup window
+  and this branch's pipeline warm-up had both taken FORK-131: the warm-up,
+  not yet on `main`, is now [FORK-134](FORK-134.md), in its file, the
+  comments that name it and its What's New line.
+- **Checks on the merged tree:** the Mac video tree (configured fresh for
+  the Xcode 27.3 SDK) and the tvOS device tree build; `test_macos_host.sh`,
+  the four tvOS tests and the settings, marker, inventory and What's New
+  checks pass; `macos_harnesses.sh` 63 passed, 2 skipped by name;
+  `macos_platform.py check` 15 of 15; the 64-bit gate in the aarch64
+  container 401 and 452 files, 0 failed, 0 narrowings, 3 unprototyped
+  calls allowed, 121 pointer-only types as pinned; `lp64_casts.py check`
+  24 allowed; `lp64_overlays.py check --no-defects` passes. The three
+  smoke scenarios with `GE_GLSHADOW_CHECK=1`, HDR Output off and on: 0
+  mismatches in all six runs.
+- **Frame rate on the Mac** (`bench.py run --smoke --hidden`, M4 Max,
+  1920x1080, unpaced, medians of three, hidden windows with a headroom of
+  1.20; "HDR Output on" is a temporary preset, the default one with
+  `hdr_output=1` and `hdr_brightness=75`; the Apple TV's runs below were
+  going on through `devicectl` at the time):
+
+  | Scenario | Settings | Before fps | After fps | Before render ms | After render ms |
+  |---|---|---:|---:|---:|---:|
+  | cradle-fight | default (HDR Output off) | 531 | 535 | 1.47 | 1.46 |
+  | dam-walk | default (HDR Output off) | 583 | 585 | 1.29 | 1.31 |
+  | temple-4p | default (HDR Output off) | 408 | 421 | 2.03 | 1.94 |
+  | cradle-fight | matched | 948 | 965 | 0.71 | 0.70 |
+  | dam-walk | matched | 1318 | 1351 | 0.43 | 0.42 |
+  | temple-4p | matched | 1033 | 1133 | 0.64 | 0.56 |
+  | cradle-fight | HDR Output on | 629 | 591 | 1.19 | 1.23 |
+  | dam-walk | HDR Output on | 685 | 711 | 1.04 | 1.01 |
+  | temple-4p | HDR Output on | 427 | 429 | 1.90 | 1.85 |
+
+  The runs' own range was 0 to 11%. Four players on Temple gained beyond
+  it: 10% under the matched settings (render 13% less) and 3% under the
+  default ones, which is the audit's outlined-text work. `cradle-fight`
+  with HDR Output on read 6% slower in this set and did not repeat: five
+  runs each gave 616 and 623 fps (and 528 and 540 with it off). Nothing
+  else moved beyond the range. HDR Output on stays the faster setting
+  here, as measured on 2026-12-11.
+- **Late loads on the Mac** (`late_load_audit.py`, hidden, Dam, Surface
+  and Silo, each build with `hdr_output=0` and `=1`): `--compare` finds
+  the same late events by kind and name before and after, and with HDR
+  Output off and on (1,542, 431 and 742 events), and no long frame in any
+  of the twelve runs.
+- **Frame time on the Apple TV** (the owner's Apple TV 4K, tvOS 27.2.1,
+  `low_res=1080`, `tone_mapping=1`, one run a case in the order shown,
+  each after an install of its check app and 150 idle seconds, the two
+  builds in turn; ms a frame, median / mean / 99th percentile):
+
+  | Scenario | HDR Output | Before | After |
+  |---|---|---:|---:|
+  | temple-4p, first round | off | 18.95 / 19.00 / 23.34 | 19.28 / 19.39 / 23.62 |
+  | temple-4p, first round | on | 27.06 / 27.04 / 31.18 | 27.44 / 27.37 / 31.74 |
+  | temple-4p, second round | off | 19.97 / 19.99 / 24.26 | 19.86 / 19.95 / 24.37 |
+  | temple-4p, second round | on | 27.95 / 27.93 / 32.58 | 27.81 / 27.76 / 32.34 |
+  | dam-walk | off | 16.70 / 17.00 / 19.54 | 16.69 / 17.01 / 19.52 |
+  | dam-walk | on | 17.01 / 19.79 / 33.63 | 17.02 / 19.70 / 33.58 |
+
+  The merge changes nothing here beyond the runs' spread: the two builds
+  are within 0.4 ms of each other in every pair, and the second round ran
+  up to 1 ms slower than the first in both. `main`'s speed-ups are in
+  processor time, and these scenes wait on the Apple TV's graphics at
+  1080 lines. HDR Output's price is as before: about 8 ms a frame with
+  four players on Temple (19.0 to 20.0 off, 27.0 to 27.9 on). This is
+  also the first rested figure for `dam-walk` with it on: the median
+  frame stays at 17.0 ms, but the mean is 19.7 to 19.8 ms and the 99th
+  percentile 33.6, so some frames take two refreshes; about 51 frames a
+  second against 59 with it off.

@@ -37,7 +37,8 @@ Off.
   fire rattles. Owner decision.
 - Windows, Linux, macOS and Apple TV, by USB and by Bluetooth, where SDL
   talks to the DualSense directly.
-- The settings default to On. Owner decision.
+- The settings default to On. Owner decision. (Since 2026-12-19 Adaptive
+  Triggers itself defaults to Off, also the owner's decision: FORK-127.)
 
 ## Non-goals
 
@@ -215,7 +216,7 @@ call; the On defaults are the owner's):
 
 | Row (ini key) | Values | Default |
 |---|---|---|
-| Adaptive Triggers (`adaptive_triggers`) | Off, Light, Standard, Heavy (scales every class's strength) | Standard |
+| Adaptive Triggers (`adaptive_triggers`) | Off, Light, Standard, Heavy (scales every class's strength) | Standard (Off since 2026-12-19) |
 | Trigger Break Point (`trigger_break`) | Early, Middle, Late (shifts every class's break) | Middle |
 | Automatic Rattle (`trigger_rattle`) | Off, On | On |
 

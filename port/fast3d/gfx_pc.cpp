@@ -1724,7 +1724,7 @@ extern "C" int portLoadAheadPart(int part);             /* port_late_loads.c: GE
 #ifdef __APPLE__
 #include <TargetConditionals.h>
 #if !TARGET_OS_TV
-extern "C" void gfx_opengl_pipelines_ahead(bool level_cube, bool rooms_retained); /* FORK-131: gfx_mac_pipelines.inl */
+extern "C" void gfx_opengl_pipelines_ahead(bool level_cube, bool rooms_retained); /* FORK-134: gfx_mac_pipelines.inl */
 #endif
 #endif
 static std::vector<std::pair<uint64_t, uint32_t>> ge_prewarm_ids;
@@ -2193,8 +2193,14 @@ extern "C" void gfx_async_apply_pending(void) {
  * GE_FREE_TEXTURE_IDS_MAX: the growth soak (GE_SOAK) saw it grow with every
  * new peak of cache use, each parked id keeping its texture's storage. */
 #define GE_FREE_TEXTURE_IDS_MAX 128
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+static bool ge_hd_node_lost; /* PERF(FORK-130), hd_texture_import.inl: the stage stops learning what play reads */
+#endif
 static void gfx_release_cached_texture(const TextureCacheValue& texture) {
     if (texture.hd_bytes) {
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+        ge_hd_node_lost = true;
+#endif
         gfx_rapi->delete_texture(texture.texture_id);
         return;
     }
@@ -2206,9 +2212,15 @@ static void gfx_release_cached_texture(const TextureCacheValue& texture) {
     }
 }
 
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+static void ge_hd_ahead_drop(); /* PERF(FORK-130), hd_texture_import.inl */
+#endif
 void gfx_texture_cache_clear() {
     portRoomCacheClear(); /* cached texture ids die with the cache (render thread: the tables are its) */
     gfx_flush();
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    ge_hd_ahead_drop();
+#endif
     for (const auto& entry : gfx_texture_cache.map) {
         gfx_release_cached_texture(entry.second);
     }
@@ -6851,6 +6863,129 @@ static void gfx_hud_clear_begin(uint32_t slot) {
     s_GeHudClearDrop = PORT_HUD_CLEAR_DROP / HALF_SCREEN_HEIGHT * (s_GeHudScale ? 0.5f : 1.0f);
 }
 
+/* PERF(FORK-130): an outlined glyph is one rectangle drawn again at every
+ * step round a ring (32 copies at 1280x960, 72 at 2160p), and each copy went
+ * through gfx_sp_tri1 twice; in play those copies were 42 to 68% of every
+ * triangle drawn. The copies differ only in where they are, so the first
+ * copy's two triangles are kept as written to the vertex buffer and each
+ * further copy is that block with its six positions put in. GE_TEXT_RING=0
+ * sends every copy through gfx_sp_tri1 as before; GE_TEXT_RING=check does
+ * that too and counts the copies whose floats the short way would have
+ * written differently. 0 = as before, 1 = copies, 2 = as before and counted */
+static int gfx_text_ring_mode(void) {
+    static int mode = -1;
+    if (mode < 0) {
+        const char* e = getenv("GE_TEXT_RING");
+        mode = e == NULL ? 1 : e[0] == '0' ? 0 : strcmp(e, "check") == 0 ? 2 : 1;
+    }
+    return mode;
+}
+
+/* the first copy's two triangles, as gfx_sp_tri1 left them in buf_vbo */
+struct GfxTextRing {
+    float tri[2][3 * 32];
+    size_t nf;   /* floats a triangle; 0 while there is nothing to copy */
+    bool flip_y;
+};
+
+/* what buf_vbo held before a copy's two triangles, to tell what they added */
+struct GfxTextRingMark {
+    size_t len, tris, glint, glass;
+};
+
+static GfxTextRingMark gfx_text_ring_mark(void) {
+    return { buf_vbo_len, buf_vbo_num_tris, s_GlintBuf.size(), s_GlassBuf.size() };
+}
+
+/* one copy's two triangles from the kept block: ul ll ur, then ll lr ur, as
+ * gfx_draw_rectangle asks gfx_sp_tri1 for them */
+static void gfx_text_ring_write(const GfxTextRing& ring, const struct LoadedVertex* const corner[6], int t, float* dst) {
+    const size_t stride = ring.nf / 3;
+    memcpy(dst, ring.tri[t], ring.nf * sizeof(float));
+    for (int i = 0; i < 3; i++) {
+        dst[i * stride] = corner[t * 3 + i]->x;
+        dst[i * stride + 1] = ring.flip_y ? -corner[t * 3 + i]->y : corner[t * 3 + i]->y;
+    }
+}
+
+/* Keeps the first copy if gfx_sp_tri1 wrote exactly its two triangles, one
+ * after the other, to buf_vbo and nowhere else: `before` and `mid` are the
+ * marks from before the first and the second. Anything else (a triangle kept
+ * for the sorted translucent pass, a full buffer, a room being recorded, a
+ * glint or glass corner) leaves nf at 0 and the glyph goes the long way. */
+static void gfx_text_ring_keep(GfxTextRing& ring, const GfxTextRingMark& before, const GfxTextRingMark& mid,
+                               const struct LoadedVertex* const corner[6]) {
+    ring.nf = 0;
+    if (roc_capturing != nullptr || buf_vbo_len <= mid.len || buf_vbo_num_tris != mid.tris + 1 || mid.tris < 1) {
+        return;
+    }
+    const size_t nf = buf_vbo_len - mid.len;
+    const bool appended = mid.tris == before.tris + 1 && mid.len == before.len + nf;
+    const bool flushed_first = mid.tris == 1 && mid.len == nf;
+    if (nf % 3 != 0 || nf < 3 * 4 || nf > 3 * 32 || (!appended && !flushed_first)) {
+        return;
+    }
+    const size_t glint = appended ? before.glint : 0, glass = appended ? before.glass : 0;
+    if (s_GlintBuf.size() != glint || s_GlassBuf.size() != glass) {
+        return;
+    }
+    GfxTextRing kept;
+    kept.nf = nf;
+    kept.flip_y = gfx_rapi->get_clip_parameters().invert_y;
+    memcpy(kept.tri[0], buf_vbo + mid.len - nf, nf * sizeof(float));
+    memcpy(kept.tri[1], buf_vbo + mid.len, nf * sizeof(float));
+    float again[3 * 32];
+    for (int t = 0; t < 2; t++) {
+        gfx_text_ring_write(kept, corner, t, again);
+        if (memcmp(again, kept.tri[t], nf * sizeof(float)) != 0) {
+            return; /* the positions are not where this expects them */
+        }
+    }
+    ring = kept;
+}
+
+static void gfx_text_ring_copy(const GfxTextRing& ring, const struct LoadedVertex* const corner[6]) {
+    for (int t = 0; t < 2; t++) {
+        gfx_text_ring_write(ring, corner, t, buf_vbo + buf_vbo_len);
+        buf_vbo_len += ring.nf;
+        ge_flush_origin = 1u;
+        roc_stat_tri_origin[1]++;
+        ge_tris_submitted++;
+        ge_tris_drawn++;
+        if (++buf_vbo_num_tris == MAX_BUFFERED) {
+            gfx_flush();
+        }
+    }
+}
+
+/* GE_TEXT_RING=check: a copy gfx_sp_tri1 has just written, against the
+ * floats the short way would have written. One line every 200,000 copies,
+ * and the first 20 that differ. */
+static void gfx_text_ring_checked(const GfxTextRing& ring, const GfxTextRingMark& before,
+                                  const struct LoadedVertex* const corner[6]) {
+    static unsigned long long checked, differ, apart;
+    if (buf_vbo_num_tris != before.tris + 2 || buf_vbo_len != before.len + 2 * ring.nf) {
+        apart++; /* the buffer filled and was drawn between the two: nothing to hold them against */
+        return;
+    }
+    float want[3 * 32];
+    bool same = true;
+    for (int t = 0; t < 2; t++) {
+        gfx_text_ring_write(ring, corner, t, want);
+        same = same && memcmp(want, buf_vbo + before.len + t * ring.nf, ring.nf * sizeof(float)) == 0;
+    }
+    checked++;
+    if (!same && ++differ <= 20) {
+        printf("ge: textring: MISMATCH: an outline copy's triangles differ from the kept block with its positions\n");
+        fflush(stdout);
+    }
+    if ((checked % 200000ull) == 0) {
+        printf("ge: textring: %llu outline copies written both ways, %llu mismatches, %llu not compared\n", checked,
+               differ, apart);
+        fflush(stdout);
+    }
+}
+
 static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry) {
     uint32_t saved_other_mode_h = rdp.other_mode_h;
     uint32_t cycle_type = (rdp.other_mode_h & (3U << G_MDSFT_CYCLETYPE));
@@ -6953,13 +7088,30 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
     rsp.geometry_mode = 0;
 
     s_DrawingRect = true;
+    /* PERF(FORK-130): the ring's copies after the first are written from the
+     * first (gfx_text_ring_mode; GE_TEXT_RING=0 for the path as it was) */
+    const int ring_mode = ring_n > 1 ? gfx_text_ring_mode() : 0;
+    const struct LoadedVertex* const ring_corner[6] = { ul, ll, ur, ll, lr, ur };
+    GfxTextRing ring_kept;
+    ring_kept.nf = 0;
     for (int k = 0; k < ring_n; k++) {
         ul->x = ll->x = ulxf + ring[0][k];
         lr->x = ur->x = lrxf + ring[0][k];
         ul->y = ur->y = ulyf + ring[1][k];
         ll->y = lr->y = lryf + ring[1][k];
+        if (ring_mode == 1 && ring_kept.nf != 0) {
+            gfx_text_ring_copy(ring_kept, ring_corner);
+            continue;
+        }
+        const GfxTextRingMark before = ring_mode != 0 ? gfx_text_ring_mark() : GfxTextRingMark{};
         gfx_sp_tri1(MAX_VERTICES + 0, MAX_VERTICES + 1, MAX_VERTICES + 3, true);
+        const GfxTextRingMark mid = ring_mode != 0 ? gfx_text_ring_mark() : GfxTextRingMark{};
         gfx_sp_tri1(MAX_VERTICES + 1, MAX_VERTICES + 2, MAX_VERTICES + 3, true);
+        if (ring_mode != 0 && k == 0) {
+            gfx_text_ring_keep(ring_kept, before, mid, ring_corner);
+        } else if (ring_mode == 2 && ring_kept.nf != 0) {
+            gfx_text_ring_checked(ring_kept, before, ring_corner);
+        }
     }
     s_DrawingRect = false;
 
@@ -9557,6 +9709,9 @@ uint32_t num_dls = 0;
 extern "C" unsigned long long g_PortGfxRunT0Us = 0; /* hitchlog.c: this frame's gfx_run start (gfx_sdl2.cpp) */
 extern "C" unsigned gfx_opengl_poll_gl_error(void); /* gfx_opengl.cpp */
 
+#ifdef __EMSCRIPTEN__
+extern "C" void gfx_sdl_web_swap_buffers_begin(void); /* gfx_sdl2.cpp, PERF(FORK-130) */
+#endif
 extern "C" void gfx_run(Gfx* commands) {
     const std::chrono::steady_clock::time_point ge_run_t0 = std::chrono::steady_clock::now();
     g_PortGfxRunT0Us = portProfNow();
@@ -9594,7 +9749,7 @@ extern "C" void gfx_run(Gfx* commands) {
                                         (float)gfx_current_dimensions.height / SCREEN_HEIGHT);
     gfx_shader_prewarm_step();
 #if defined(__APPLE__) && !TARGET_OS_TV
-    gfx_opengl_pipelines_ahead(gfx_room_cache == 2, gfx_room_cache == 2 && !roc_env_only); /* FORK-131: gfx_mac_pipelines.inl */
+    gfx_opengl_pipelines_ahead(gfx_room_cache == 2, gfx_room_cache == 2 && !roc_env_only); /* FORK-134: gfx_mac_pipelines.inl */
 #endif
     ge_texchurn_report();
     /* clear DEPTH here too: gfx_dp_fill_rectangle swallows the game's own
@@ -9650,7 +9805,15 @@ extern "C" void gfx_run(Gfx* commands) {
     }
 
     gfx_rapi->end_frame();
+#ifdef __EMSCRIPTEN__
+    /* PERF(FORK-130): the swap pauses for the page, and the browser build's
+     * pause instrumentation follows direct calls only, so this one is direct
+     * (gfx_sdl2.cpp; -DGE_WEB_ASYNCIFY_INDIRECT=ON instruments every
+     * function again, and this call is right in that build too). */
+    gfx_sdl_web_swap_buffers_begin();
+#else
     gfx_wapi->swap_buffers_begin();
+#endif
     { /* The upload path no longer asks glGetError per texture (gfx_opengl.cpp
        * upload_texture). Every ~2 s one check, right after the swap is queued (at the top of
        * a frame it waited a whole refresh, 8.3 ms measured; here the render

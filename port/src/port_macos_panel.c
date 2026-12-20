@@ -263,18 +263,21 @@ static id stringOf(const char *maybeText)
     return ((id (*)(id, SEL, const char *)) objc_msgSend)(classOf(MSG_STRING), selectorOf(MSG_STRING), maybeText);
 }
 
-static void panelSetUp(id panel, int exporting, const char *message, const char *folder, const char *name)
+/* maybeExtension limits the panel to files of that kind ("json"); NULL lists
+ * every file. */
+static void panelSetUp(id panel, int exporting, const char *maybeExtension, const char *message, const char *folder,
+                       const char *name)
 {
     id text = stringOf(message);
     id suggested = stringOf(name);
-    id json = objectFor(MSG_JSON_TYPE, stringOf("json"));
+    id type = (maybeExtension != NULL) ? objectFor(MSG_JSON_TYPE, stringOf(maybeExtension)) : nil;
 
     /* Each setter is passed over when its value could not be made: a panel
      * without its message is still a panel, and nil is not every setter's
      * to take. */
-    if (json != nil)
+    if (type != nil)
     {
-        setObject(panel, MSG_SET_TYPES, objectFor(MSG_ARRAY, json));
+        setObject(panel, MSG_SET_TYPES, objectFor(MSG_ARRAY, type));
     }
     if (text != nil)
     {
@@ -321,10 +324,11 @@ static void windowTakeKeysBack(id maybeWindow)
     ((void (*)(id, SEL)) objc_msgSend)(maybeWindow, selectorOf(MSG_WINDOW_MAKE_KEY));
 }
 
-int portMacChooseFile(int exporting, const char *message, const char *folder, const char *name, void *nsWindow,
-                      char *out, size_t size)
+/* The panel itself, for portMacChooseFile and portMacChooseRom: kind is the
+ * log's name for it. */
+static int choose(const char *kind, int exporting, const char *maybeExtension, const char *message, const char *folder,
+                  const char *name, void *nsWindow, char *out, size_t size)
 {
-    const char *kind = exporting ? "export" : "import";
     const char *maybeClass = NULL;
     const char *maybeSelector = NULL;
     void *pool;
@@ -354,7 +358,7 @@ int portMacChooseFile(int exporting, const char *message, const char *folder, co
         const char *maybePath;
         int wasHidden;
 
-        panelSetUp(panel, exporting, message, folder, name);
+        panelSetUp(panel, exporting, maybeExtension, message, folder, name);
         /* The game's loop, which sets the pointer's hide count each poll,
          * waits in the panel: show the pointer now, as the window's loss of
          * the keys will (input_pc.c's watch), whichever comes first. The
@@ -376,6 +380,19 @@ int portMacChooseFile(int exporting, const char *message, const char *folder, co
     }
     objc_autoreleasePoolPop(pool);
     return result;
+}
+
+int portMacChooseFile(int exporting, const char *message, const char *folder, const char *name, void *nsWindow,
+                      char *out, size_t size)
+{
+    return choose(exporting ? "export" : "import", exporting, "json", message, folder, name, nsWindow, out, size);
+}
+
+int portMacChooseRom(const char *message, const char *folder, void *nsWindow, char *out, size_t size)
+{
+    /* every file: a ROM's .z64, .v64 or .n64 has no type the system knows,
+     * and the window says why it refuses a file that is not one */
+    return choose("rom", 0, NULL, message, folder, NULL, nsWindow, out, size);
 }
 
 int portMacWindowToggleFullScreen(void *nsWindow)

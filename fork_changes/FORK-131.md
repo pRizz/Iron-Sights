@@ -1,253 +1,326 @@
-# FORK-131 — macOS: Metal pipelines are built while loading, not at first draw
+# FORK-131 — ROM setup window: drop or choose the ROM when none is found
 
-**Status:** measured and built on 2026-12-12 on an Apple M4 Max (macOS
-27.2.1), from `main` at `924e83e5`; the figures below are that state's.
-The owner asked for it to be committed the same day. By then `main` was at
-`f70dbf8b`: the rendering audit (FORK-130, the number this entry first
-had) had landed and had changed the glint, glass and cube code this change
-calls. The change was reapplied there without a conflict, rebuilt and
-checked again (Validation, last item). `port/fast3d/` is strict tier, so
-the commit is on `macos/strict`, with that commit of `main` under it, and
-reaches `main` only through a hand gallery regenerated on a machine that
-can render: `hand_gallery.py verify` reports the gallery stale for strict
-inputs with this change in the tree.
-The Apple TV build is left as it was (`!TARGET_OS_TV`): nothing was
-measured there.
+**Status:** asked for by the owner on 2026-12-18. They called the no-ROM
+error box "inconvenient" and asked whether the game could instead open "a
+basic modal UI where the user can select their rom or drag and drop their
+rom into it, which copies the rom into the right place and then continues
+running the game"; offered a choice between buttons on the message box and
+a window, they answered "Build the window". Built on branch
+`claude/iron-sights-rom-modal-c6bf6a` the same day. The Windows build is
+audited without a player (see Validation). The owner then tried the
+window in a copy of the Windows build with an empty `Data` folder and
+reported that dropping the ROM on it works; the file picker is not known
+to have been tried by a person, and the Linux build has only run its
+scripted window with no display. On 2026-12-18 the owner asked for "a
+similar drag and drop first time experience" on the Mac, and the macOS
+build got the same window that day ("macOS" below), on branch
+`claude/rom-drag-drop-onboarding-14fc83`; it is audited there without a
+player. The owner then started it on the Mac with an empty folder, gave
+it the ROM through the window and reported "done looks good"; that run's
+log shows the ROM taken and copied and the game starting, and no open
+panel. In a second run the same day, on the build `main` then had, the
+owner chose the ROM in the Mac's open panel, and the game started from it
+as well.
 
-**Inherited behaviour:** upstream has no macOS build. The fork's (FORK-093)
-draws with OpenGL 4.1 core, which Apple implements over Metal. A GL program
-has no Metal pipeline until it first draws, and the pipeline is for that
-program with one vertex layout, one blend state and colour mask, and one
-target's formats and sample count. Apple's driver builds it inside the draw
-call, 5 to 41 ms each on this Mac, and macOS then keeps it in a cache for
-the game's bundle identifier
-(`$(getconf DARWIN_USER_CACHE_DIR)<identifier>/com.apple.metal`), so only
-the first launch after an install, an update of the game or of macOS, or a
-change of Anti-Aliasing, Classic Mode or HDR Output pays. The shader prewarm (FORK-057)
-and the load-before-play work (FORK-090) compile every listed program while
-loading but draw nothing with most of them, so on such a launch each
-program's first draw was a stall in play, and the late-load audit could not
-name it: no timed load event covers a draw call.
+**Inherited behaviour:** `romdataInit` (`port/src/romdata.c`) runs before
+the game has a window. With no usable ROM it shows SDL's message box, which
+names the `Data` folder, and exits with code 3. The player has to find that
+folder, copy the ROM there and start the game again. The fork had already
+made the message say why a file was refused (a wrong cart, a ROM still in
+an archive) and given the Mac's box a Show in Finder button (FORK-093) and
+the Apple TV its own words (FORK-123), but it stayed a box that ends the
+game. A message box cannot take a dropped file.
 
-**What a first launch cost.** A cold cache without touching the player's
-files: the audit runs the game from a stand-in bundle whose `Info.plist`
-names an identifier never used before (`late_load_audit.py --bundle-id
-example.NAME`), which gets a cache folder of its own; the same identifier
-again is a later launch, and `--forget-bundle-id` deletes only that folder.
-The identifiers used here were `example.pipe-*.iron-sights`; all were
-deleted afterwards. All runs: default settings, original textures
-(`--no-pack`), 1280x720, hidden window (`GE_WINDOW_HIDDEN=1`,
-`SDL_MAC_BACKGROUND_APP=1`), the room tour of all 26 stages, each stage its
-own launch sharing the one cache, so the first stage (Dam) starts with
-nothing built and each later stage has what the earlier ones built, as a
-player going through the missions does. "Before" is the same executable
-with `GE_PIPELINES_AHEAD=0`. A long frame is a frame of play whose drawing
-took 12 ms or more.
+**Now:** on Windows, Linux and macOS, a video build that finds no ROM opens
+a small window instead, before the game's own. [The
+guide](../scripts/port/rom_setup.md) has the details. In short:
 
-| Run | Draw calls of 1 ms+ in play | of 5 ms+ | of 12 ms+ | Long frames | holding a pipeline build | Stage loads, 26 | Warm-up at boot |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Before, cold | 47 / 684 ms | 42 | 26 | 38 / 790 ms | 34 / 738 ms | 1,335 ms | - |
-| Before, warm | 3 / 7 ms | 0 | 0 | 1 / 12 ms | 0 | 814 ms | - |
-| After, cold | 1 / 2 ms | 0 | 0 | 1 / 13 ms | 0 | 761 ms | 2,073 ms |
-| After, warm | 2 / 3 ms | 0 | 0 | 2 / 27 ms | 0 | 748 ms | 29 ms |
+- The window (720 x 470, times the display's scaling on Windows; "Iron
+  Sights - Add your ROM") has a drop zone, two status lines, the buttons
+  Choose File..., Open Data Folder and Quit, and the `Data` folder's path.
+  It is drawn on the CPU with the game's own open fonts (FORK-051), which
+  are compiled in, into an SDL window surface: no GL, and no ROM font.
+- A file dropped on it, or chosen in the system's picker (Windows' own;
+  zenity or kdialog on Linux through FORK-092's runner; AppKit's open panel
+  on a Mac), is given to
+  `romdataTryLoad` with the `Data` scan's header check, as
+  `ROMSRC_SETUP` ("the ROM setup window" in the log). A refused file leaves
+  the window open and says which of five things it is: an archive (by its
+  first bytes: zip, 7z, rar, gzip), an N64 ROM that is not the stock (U)
+  cart, not an N64 ROM, a folder, or a file that cannot be opened.
+- An accepted ROM is copied into `Data` under its own name, written as
+  `name.part` and renamed when whole. A file already there is never
+  replaced: the copy takes `name (2).ext`, up to `(99)`. A file already in
+  `Data` is used where it is. The game then plays from the copy's path and
+  goes on starting; the next start finds the copy by the `Data` scan.
+- When the copy fails, a warning box says so and the game plays from where
+  the file is for that run, and asks again at the next start.
+- Quit, Esc and the window's close button exit with code 3, as the box did.
+- On Windows a file's name comes from SDL in UTF-8 and the game opens files
+  by their names in the system's code page, so a name with characters
+  outside it is opened by its short name, where the drive keeps one;
+  otherwise the window asks for the file to be renamed.
 
-Before, cold: 36 of the 47 draws were combiner programs into the scene, 10
-were room-cache twins into the level cube and 1 was the Gun Glint's pass (8
-ms when the gun first showed). The worst frames were 46 to 57 ms (Dam, Silo,
-Bunker 2, Archives), where several programs first drew in one frame. Dam's
-load was 368 ms against 40 ms warm: the warm-up frames (FORK-090) already
-drew, and so built, what the opening view uses.
+The old message box is still there, and is what a player gets when no
+window can be shown: SDL's video cannot start, its driver is `dummy` or
+`offscreen`, the fonts cannot be read or the window cannot be made. An
+automated run (`GE_FRAMES` or `GE_NOMSGBOX` set) gets neither, as before:
+the message is logged and the game exits 3. `GE_WINDOW_HIDDEN=1` makes the
+window without showing it.
 
-The long frames left after the change are not pipeline builds. None holds a
-draw call of 5 ms or more, and each of the three spent four fifths of its
-time in the buffer swap (12 to 15 ms; the Mac was in use, its load average
-about 7). Another session measured on this Mac the same day, and the long
-frames follow it. The same pair of audits half an hour earlier, while that
-session ran games of its own (six at once at times), counted 7 and 9 long
-frames, some of 100 ms, 15 of the 16 in the swap, with the same 1 and 2
-draw calls of 1 ms or more. The "before" rows were taken while it launched
-small programs, each of which costs a running game a frame of about 18 ms:
-the 4 long frames of "before, cold" that hold no pipeline build may be
-those. An earlier "before, warm" run counted 56. On a machine in use the
-count of long frames is not a measure; the draw calls of 1 ms or more,
-which the log attributes, are.
+Not built: the Apple TV (no folder and no file manager), the browser (its
+own cart flow) and Xbox are unchanged. The CMake guard is `NOT EMSCRIPTEN
+AND NOT GE_XBOX AND NOT` tvOS, and the two C files are removed from those
+builds' and the headless build's sources.
 
-In combat (the benchmark's Streets firefight as the first stage on a cold
-cache, same method): 25 draw calls of 1 ms or more in play, 318 ms, and 10
-long frames before; 2 draw calls, 18 ms, and 1 long frame after (see "What
-it leaves").
+**macOS** (2026-12-18). The window was first left off the Mac because it
+could not be run on one that day, and FORK-093's rules ask for that first.
+It is the same window from the same files, with these differences:
 
-**Now:** on macOS, once the shader prewarm has compiled its programs and
-whenever a stage loads (the title at boot included), the renderer draws
-with every combiner program it holds, once: one triangle whose three
-corners are one point, which no pixel sees, with the program's own vertex
-layout and the blend state its options give it (blending on for a program
-with the alpha option, as `gfx_pc.cpp` sets it), into the scene's target.
-When the room cache is on, as it is at the default settings for the level
-cube (Richer Reflections), each program's room-cache twin is drawn the same
-way into a 4x4 target with the level cube's formats (RGBA8 and 24-bit
-depth; the cube itself is first made when a gun or a pane of glass first
-shows, which on Streets is in play), and into the scene when rooms are
-drawn from the cache (`[display] room_cache=2`). The Gun Glint (FORK-058)
-and Glass Reflections (FORK-066) passes are drawn through their own draw
-functions with three zero vertices. A program is drawn again only when the
-scene's target changes its colour format, sample count or depth buffer, or
-a new program or twin appears; with nothing changed the call returns after
-five comparisons, and during play it returns at once.
+- The `Data` folder it copies into and names is the player's,
+  `~/Library/Application Support/Iron Sights/Data` (MAC-003), or the root a
+  bare executable or `GE_DATA_ROOT` gives. Open Data Folder shows it in
+  Finder.
+- Choose File... opens AppKit's `NSOpenPanel` through the save backup's
+  type-checked message table: `portMacChooseRom` in
+  [port_macos_panel.c](../port/src/port_macos_panel.c), beside
+  `portMacChooseFile`, which now shares one static `choose` with it. The
+  panel lists every file, because a ROM's .z64, .v64 or .n64 has no type
+  macOS knows, and is given no folder, so it opens where the player last
+  chose a file. Keys pressed in the panel are dropped from SDL's queue
+  afterwards: the Return that chose the file would press Choose File...
+  again. The save panels' behaviour is unchanged (`"json"` is still their
+  one type).
+- It is 720 x 470 points and asks for a Retina display's own pixels
+  (`SDL_WINDOW_ALLOW_HIGHDPI`), so its picture here is 1440 x 940 and its
+  text is sharp. It does not set `SDL_HINT_VIDEO_HIGHDPI_DISABLED` on a
+  Mac: that hint outlasts the window and would take the Retina pixels the
+  game's own window asks for by its flag (`video.c`).
+- Cmd+Q and the Dock's Quit close it, as Quit does (SDL's quit request).
+- When no window can be shown, the Mac's box with Show in Finder is what
+  the player gets, as before.
 
-- **Cost.** On a cold cache the walk makes its 178 draws (89 programs, 87
-  twins and the 2 passes) in 2.0 to 2.4 s (six launches), at boot,
-  before the title. On a warm cache it takes 29 ms a launch (26 launches,
-  30.4 ms at most). Dam's load on a first launch fell from 368 ms to 45
-  ms, since the boot has built what its warm-up frames draw. A first
-  launch therefore loads about 1.9 s longer and plays without the 0.7 s
-  of stalls; it builds every listed program's pipeline, where play built
-  only those the toured stages used.
-- **Settings.** None in the menus. `GE_PIPELINES_AHEAD=0` leaves every
-  pipeline to its first draw, as before; `GE_LOAD_AHEAD` without part 2
-  (the prewarm's part) does the same.
-- **What it covers.** Per program: its vertex layout, blending on or off by
-  its alpha option with the renderer's one blend function, the scene's
-  target as the current Anti-Aliasing, Classic Mode and HDR Output
-  settings make it, and the level cube's formats. Depth and stencil state are not part of
-  a pipeline here: the cold audit shows no build for them.
-- **What it leaves.** (1) The decal clip's two passes that write no colour
-  (FORK-077): the first bullet hole and the first scorch mark on a cold
-  cache each cost one draw of about 9 ms (8.6 and 9.7 ms in the Streets
-  firefight). Covering them would mean drawing all 59 blending programs on
-  the list a second time with colour writes off, some 0.6 s more on a
-  first launch, for two programs. (2) A program the shader list does not
-  have is compiled and first drawn in play, as before: the four-player
-  Temple benchmark shows one (`0000000001082108 10000000`, 11.5 ms).
-  Adding it to `tools/shaders_base.txt` would cover it on every platform.
-  (3) The fork's other passes with programs of their own (bloom, Enemy
-  X-Ray, exposure, Tone Mapping, HDR Output) are not drawn ahead. The
-  26-stage audit at default settings shows no first draw of theirs in
-  play; with a setting that turns one on, a cold audit would name it as
-  `pass <GL name>`, and its draw function is then added to the walk as
-  the glint's was. (4) A change of Anti-Aliasing, Classic
-  Mode or HDR Output during play: programs draw into the new
-  target cold until the next stage loads, when the walk runs again.
-- **Seeing it.** With `GE_LATELOG` set (the audit sets it), `glDrawArrays`
-  and `glDrawElements` are timed during play and one of 1 ms or more is a
-  late event of the new kind `pipelines`, naming the program (`<id0>
-  <id1>`, `twin ...` or `pass <GL name>`), the target and whether it
-  blended; `ge: late load:` lines print the costly ones. Without
-  `GE_LATELOG` no draw is timed and glad's two entries are untouched. The
-  walk prints `ge: pipelines: 178 drawn ahead of use in 2194.9 ms (scene
-  8051026, level cube)`. The audit's report gained a Pipelines column, a
-  Long frames column (`--long-ms`, default 12) and their total.
-- **Render performance.** The change adds one call a frame, which during
-  play returns on a flag. Smoke benchmark (`bench.py run --smoke --hidden`:
-  hidden runs, three repeats, each figure their median) of a build of
-  `924e83e5` (`git archive` into its own tree, configured as
-  `build/mac/video` is) against this one, in one session:
+`romdata.c` is not edited for this: its hook was already under
+`GE_ROM_SETUP`, which CMake now defines for a Mac too. Nothing under
+`port/fast3d/` is edited, so the change is outside the strict tier. Edits
+to shared files are inside `__APPLE__` or CMake's `APPLE` branch.
+[README.md](../README.md), the disk image's
+[START-HERE.txt](../scripts/port/macos/START-HERE.txt), the packages'
+`Data/README.txt`, [the macOS guide](../scripts/port/macos.md) and the
+window's guide now describe it.
 
-  | Scenario, preset | Average fps, before | after | Render ms, before | after | Range of the runs' fps, before, after |
-  |---|---:|---:|---:|---:|---|
-  | cradle-fight, default | 430 | 426 | 1.93 | 1.95 | 1%, 3% |
-  | dam-walk, default | 599 | 599 | 1.24 | 1.25 | 3%, 2% |
-  | temple-4p, default | 431 | 432 | 1.92 | 1.92 | 6%, 2% |
-  | cradle-fight, matched | 953 | 948 | 0.72 | 0.73 | 1%, 2% |
-  | dam-walk, matched | 1,345 | 1,348 | 0.43 | 0.44 | 2%, 2% |
-  | temple-4p, matched | 1,049 | 1,044 | 0.64 | 0.65 | 2%, 1% |
+Not built for the Mac: a ROM dropped on the app's icon in the Dock or
+Finder. That needs document types in the signed package's `Info.plist`,
+and the owner was told it was left out.
 
-  Every average is inside the runs' range. The report flagged one cell as
-  beyond it, Cradle's Render ms at the default preset (+0.02 ms, 1%). Two
-  more sessions followed (ranges up to 19%); the other session's games ran
-  between about 10:50 and 11:10, over the first two sessions and part of
-  the third.
-  With the builds in the other order Render ms differed by -0.01 to +0.07
-  ms. With one executable, the warm-up on against `GE_PIPELINES_AHEAD=0`,
-  it differed by 0.00 to +0.06 ms and the report flagged no Render cell.
-  No cost shows apart from the noise. The benchmark's games are unbundled
-  and found their pipelines cached, so the walk cost each about 30 ms at
-  boot, outside the timed frames. No profile was taken: `GE_PROFILE` is
-  Windows code and `stock.py` builds Windows executables (FORK-093).
-- **Pictures.** No change. `GE_SHOT=120` pictures of three benchmark
-  scenarios (dam-walk, streets-fight, temple-4p: fixed tick, replayed
-  route, 640x480, hidden), from the build of `924e83e5` twice and from
-  this build on a cold cache and on a warm one, 97 pictures a run: the
-  earlier build's two runs are the same byte for byte, and this build's
-  are the same as them in 96. The 97th is the legal screen, which differs
-  in 390 pixels: the "Built at" time each build prints there. The walk's
-  triangles have no area, so they write no pixel.
+**Changes from what the owner was told before the build**, each for a
+reason found while building:
 
-**Sources:** `port/fast3d/gfx_mac_pipelines.inl` (new: the walk and the
-watch; included by `gfx_opengl.cpp` under `__APPLE__ && !TARGET_OS_TV`).
-Hooks in shared files, each inside that same condition:
-`port/fast3d/gfx_opengl.cpp` (`mac_pipe_keys` in `struct ShaderProgram`,
-the include after `gfx_grade.inl`, and `gl_mac_pipe_watch_install()` in
-`gfx_opengl_init` after the state shadow's install, so the watch wraps the
-shadow's entries); `port/fast3d/gfx_pc.cpp` (`gfx_run` calls
-`gfx_opengl_pipelines_ahead` right after `gfx_shader_prewarm_step()`).
-`port/src/port_late_loads.c` (comments: the new kind). The walk asks the
-driver for the state it puts back (`glGet*`), which is allowed where it
-runs: never during play, and only when something has changed. Tooling:
-`scripts/port/late_load_pipelines.py` (the stand-in bundle and its cache),
-`scripts/port/late_load_audit.py` (`--bundle-id`, `--forget-bundle-id`,
-`--long-ms`), `scripts/port/late_load_report.py` (the `pipelines` kind,
-long frames), `scripts/port/test_late_load_pipelines.py` (new, run by CI's
-Linux tests and `macos-arm64-tests`), `scripts/port/test_late_load_audit.py`.
-Guides: [late loads](../scripts/port/late_loads.md#pipelines-on-macos),
-[macOS](../scripts/port/macos.md#what-is-different-in-the-window).
+- **No gamepad in the window** (the reply had said A would open the picker
+  and B quit). The window runs before the game has read its settings, and
+  the game chooses SDL's controller backends from those settings before it
+  starts them (`inputBackendHints`, `port/src/input_pc.c`); starting them
+  unprepared can hang under Steam's overlay. A file picker cannot be worked
+  with a pad either. This input is deliberately unsupported: keyboard,
+  mouse and a touch screen's taps work every control, and a player with
+  only a pad still reads the `Data` folder's path and can put the ROM there
+  as before.
+- **No `[data] rom=` written to `midas.ini` when the copy fails.**
+  `midas.ini` is in the same folder as `Data`, so a `Data` that cannot be
+  written means an ini that cannot be either. The ROM plays from where it
+  is for that run instead.
+- **No macOS**, as above.
+- A zipped ROM is refused with advice to extract it; reading one from the
+  archive, raised as a possible extra, was not built.
 
-**Validation:** on the Mac above, 2026-12-12, every game window hidden.
+**Sources:** the feature is in files of its own:
+[port_rom_setup.h](../port/include/port_rom_setup.h) (the interface and the
+layout), [port_rom_setup_logic.c](../port/src/port_rom_setup_logic.c) (pure
+logic: what a file is, the words, names, layout, focus),
+[port_rom_setup_copy.c](../port/src/port_rom_setup_copy.c) (the copy),
+[port_rom_setup_text.cpp](../port/src/port_rom_setup_text.cpp) (the open
+fonts' MSDF atlases drawn into pixels),
+[port_rom_setup_platform.cpp](../port/src/port_rom_setup_platform.cpp) with
+[its header](../port/include/port_rom_setup_platform.h) (the picker and
+Windows file names) and
+[port_rom_setup.cpp](../port/src/port_rom_setup.cpp) (the window, its
+events and the audit's script). `CMakeLists.txt` builds the three C++ files
+as the object library `ge_rom_setup` beside `ge_save_transfer`.
 
-- `build/mac/video` (`-DGE_POINTER_BITS=64 -DGE_VIDEO=ON`, Debug) builds
-  with no compiler warning and `OK: 702 weak references, 0 strong`.
-  `lp64_diagnostics.py gate build/mac/video`: `440 files compiled, 0
-  failed`; `narrowing --check`: `OK: 33 narrowings in 19 files, all
-  allowed`.
-- The cold and warm audits and the combat runs above. Three more cold
-  audits of earlier states of the change agree: 1, 2 and 4 draw calls of
-  1 ms or more in play (1.1, 2.7 and 16.5 ms in all; one of 11.5 ms in
-  Complex that no other run shows), against 47.
-- `GE_GLSHADOW_CHECK=1` (FORK-088) over a cold and a warm audit of the 26
-  stages and the Streets firefight: every `ge: glshadow:` line reports `0
-  mismatches`. No run of the finished build logged a `GL error` line. (An
-  earlier state disabled 18 vertex attributes where a 4.1 context has 16,
-  and logged `GL error 0x0501`; that is how it was found.)
-- `audit_buffers.py --mission-smoke build/mac/video/IronSights --video
-  --frames 1800 --jobs 4`: 20 `PASS`.
-- `python3 scripts/port/test_late_load_audit.py` (30 tests) and
-  `test_late_load_pipelines.py` (11 tests) pass; `fork_inventory.py`,
-  `whats_new.py` and `bun scripts/bright-builds-check.ts all` pass.
-- The Linux gate, on the commit (`8c34e13d`) before it was pushed, in the
-  aarch64 container (GCC 13): `build/lp64/gate` 401 files and
-  `build/lp64/gate-video` 446 files compiled, 0 failed; `narrowing
-  --check`, `unprototyped --check` and `lp64_pointer_types.py check`
-  pass; on the host `lp64_casts.py check` and `lp64_overlays.py check
-  --no-defects` pass. The Mac's containers have no MinGW x64, so no
-  `gate-mingw` tree.
-- Not run: `compare_win32.py`, a Windows or browser build, and the Apple
-  TV build. Every C and C++ edit outside the new file is inside `#if
-  defined(__APPLE__) && !TARGET_OS_TV`, except two comments in
-  `port/src/port_late_loads.c`, so those builds compile what they compiled
-  before; `compare_win32.py` is still owed before the change lands. The hand gallery was not regenerated (see Status). Nothing was
-  played by a person: the stalls and their absence are measured, not seen.
-- On `main` at `f70dbf8b` with the change reapplied: the build has no
-  compiler warning; the gate (440 files, 0 failed), `narrowing --check`,
-  both unit test files, the repository checks and FORK-130's
-  `perf_markers.py` pass; the mission smoke gives 20 `PASS`. Cold audits of
-  the 26 stages: without the warm-up 41 draw calls of 1 ms or more in
-  play, 666 ms (27 of them of 12 ms or more), and 33 long frames; with it
-  2 draw calls, 3 ms, and no long frame, the walk taking 2,059 ms. A cold
-  and a warm audit with `GE_GLSHADOW_CHECK=1`: `0 mismatches` on all 102
-  lines and no `GL error` line. The pictures and the smoke benchmark were
-  not taken again on this state. Under FORK-130's `GE_GPUPROF` the walk's
-  glint and glass draws are charged to those sections of the load frame
-  they run in.
-- Not explained: each of the two cold audits run with
-  `GE_GLSHADOW_CHECK=1`, one on each state, shows one draw call of 10 to
-  11.5 ms in play, of a listed blending program into the scene (Complex,
-  tick 498; Aztec, tick 466). None of the five cold audits without the
-  check shows a draw call of 5 ms or more.
-- A setting that changes the scene's target: Dam and Facility with
-  `--ini msaa=8` (this context gives 4 samples), each run on its own cold
-  cache. Without the warm-up 25 draw calls of 1 ms or more in play, 316
-  ms, and 21 long frames; with it none of either, and a walk of 2,020 ms
-  at boot (`scene 8051046`, where the default settings' is `8051026`).
-- Not measured: a Retina window (the audits run at one pixel a point,
-  which does not change a target's formats), HDR Output, Classic Mode,
-  an HD texture pack, and Apple hardware other than this Mac.
+Hooks in upstream-owned files, for later merges:
+
+- `port/src/romdata.c`: an include and the static `romdataSetupOffer`,
+  both under `GE_ROM_SETUP`; a block at the top of the no-ROM branch that
+  calls `portRomSetupRun` and, on a loaded ROM, sets `sRomPath` and jumps
+  to the existing `done:` label; one `case` in `romdataSourceName`. The
+  message box below it is unedited.
+- `port/include/romdata.h`: `ROMSRC_SETUP` at the end of `enum romsource`.
+
+The window starts SDL's video subsystem for itself and stops it again, so
+`gfx_sdl2.cpp`'s start finds SDL as before; nothing under `port/fast3d/`
+is edited. It sets the two hints `gfx_sdl_init` sets
+(`SDL_HINT_VIDEO_HIGHDPI_DISABLED`, `SDL_HINT_WINDOWS_DPI_AWARENESS`)
+because Windows takes a process's DPI awareness once. It waits inside a
+`PortModalScope` (FORK-020), so the stall watchdog does not read the wait
+as a hung game. `README.md`, the Windows package's `START-HERE.txt` and the
+packages' `Data/README.txt` (`scripts/port/release/`) now describe the
+window.
+
+It is boot-time work only: nothing is drawn or computed in a frame of play
+and nothing loads later than before, so the render benchmark and the
+late-load audit do not apply.
+
+**Validation:**
+
+All on 2026-12-18, on the branch's working tree (base `f70dbf8b`), the
+Windows game a 32-bit build made by `worktree_build.py` in the worktree's
+own `build_win`.
+
+- `bash scripts/port/test_rom_setup.sh` (new, ROM-free, no display; named
+  in `windows-release.yml`'s harness step): the logic and the copy, with
+  `-Wall -Wextra -Werror`, pass at 32 and 64 bits in the `goldeneye`
+  container. `test_harness_widths.sh` passes with it, and `test_romconv.sh`
+  (the one harness that compiles `romdata.c`) passes at both widths.
+- `python scripts/port/rom_setup_audit.py --rom ROM` (new; hidden, silent,
+  isolated folders under `build_win/rom-setup-audit`, removed at the end):
+  41 checks, all pass, in 12 seconds. Three runs in a row passed before the
+  last two cases were added. It checks that the window opens and draws
+  (900 x 588 here, a display at 125%); that each of the five refusals is
+  logged with its own words and changes the picture; that Enter, Tab and a
+  click reach Choose File..., Open Data Folder and Quit; that nothing
+  reaches `Data` from a refused file; that a `GE_NOMSGBOX` run opens no
+  window, logs the old message and exits 3; that an offered ROM loads, is
+  copied byte for byte and is found by the next start's `Data` scan with no
+  window; that a byte-swapped `.v64` is taken and its copy named
+  `swapped (2).v64` beside an untouched file of that name; and that a copy
+  that cannot be made is logged, leaves nothing in `Data` and the game
+  still plays its frames and exits 0.
+- The audit's script puts its files, keys and clicks in SDL's event queue,
+  so they take the window's own event path. Two cases on Windows use no
+  script at all: they start the game as a player does, find its window,
+  confirm Windows has it down for dropped files (`WS_EX_ACCEPTFILES`) and
+  that a hidden run's window is not shown, and post it `WM_DROPFILES` and
+  `WM_CLOSE`. A dropped zip is refused and the window waits; the close
+  button exits 3; a dropped ROM is copied into `Data` byte for byte, the
+  window closes and the game is still running three seconds later.
+- A bug the audit found and the code no longer has: the event's file name
+  was read in the same expression that filled it, and the 32-bit build
+  evaluated the read first, so every offered file arrived with an empty
+  name. The fill is now its own statement.
+- **A fault in the game that is not this change's, found on the way.** The
+  audit's games at first ran with the render thread on, and now and then a
+  90-frame run hung in `exit` (the main thread in an SDL exit handler,
+  called from `portPumpEvents` at the frame limit, until the stall
+  watchdog's dump) or ended with code 0xC0000005. The game from `main`
+  before this change does the same under the audit's settings: of 14
+  starts with a 90-frame limit, 1 hung and 1 crashed; of 8 with a
+  1,500-frame limit, 6 hung. This build, of 12 with a 1,500-frame limit: 5
+  hung and 6 crashed. With `render_thread=0` in the run's
+  `midas.ini`, as the hand gallery's fixture has, 12 starts of 12 exited 0,
+  and the audit sets it. The fault was then found and fixed on its own, the
+  same day, as [FORK-132](FORK-132.md) (the render thread is joined before
+  `exit` starts); that entry has the cause and its counts. The audit keeps
+  `render_thread=0`, as FORK-132 leaves the harnesses that set it.
+- With FORK-132 merged in from `main` (`5e8116d5`), the game was built
+  again and the audit run again with the ROM: all 41 checks pass.
+- The 64-bit gate in the `goldeneye` container: `lp64_diagnostics.py gate`
+  compiled 401, 451 and 449 files in the headless, video and MinGW x64
+  trees with 0 failed; `narrowing --check`, `unprototyped --check` (3
+  calls, all allowed, as before) and `lp64_pointer_types.py check` pass.
+  On the host, `lp64_casts.py check` (24, all allowed) and
+  `lp64_overlays.py check --no-defects` (1,662 sites, all reviewed) pass.
+- Linux: the 64-bit video tree built and linked the whole game in the
+  container, and `rom_setup_audit.py --video-driver dummy` ran its scripted
+  cases there (15 checks, all pass): the window drew at 720 x 470 with the
+  same text, and the refusals, keys and the click behaved as on Windows.
+  The container has no display, so on Linux nothing has been seen on a
+  screen, no file has been dropped by a desktop, and zenity and kdialog
+  have not been opened from this window. The i686 Linux build was not
+  built.
+- `hand_gallery.py generate` with the worktree's game, before and again
+  after FORK-132 was merged in: 0 changed image cells both times; `verify`
+  passes. `bright-builds-check.ts all`,
+  `settings_placement.py`, `settings_reset.py`, `perf_markers.py`,
+  `whats_new.py` and `fork_inventory.py` pass.
+- By the owner, on Windows: a ROM dragged onto the window was taken and
+  the game started, as they reported.
+- Not checked: Windows' file picker by a person, a file whose name is
+  outside the system's code page, the copy-failure
+  warning box, any Linux desktop, and the Steam Deck.
+
+For macOS, on 2026-12-18, on the branch's working tree (base `841b013c`),
+on the owner's Mac (Apple Silicon, macOS 27.2, a Retina display, Homebrew's
+SDL 2.32.10), every run hidden:
+
+- `build/mac/video` was configured from fresh (its cache named an SDK that
+  an Xcode update had removed) and built, and `build/mac/headless` built:
+  `OK: 702 weak references, 0 strong` and `705`. The gate compiled 445 and
+  404 files with 0 failed, and `narrowing --check` reports 33 narrowings in
+  19 files, all allowed, on both.
+- `python3 scripts/port/rom_setup_audit.py --rom ROM`, which now runs on a
+  Mac (each run's root, `HOME` and icon cache its own folder, a background
+  app): 32 checks, all pass, in about 4 seconds; three runs in a row
+  passed. The pictures are 1440 x 940 and one was looked at: the title,
+  the drop zone, a refusal's two lines, the three buttons with the focus
+  on Choose File... and the folder's path, all sharp. An offered ROM
+  loaded, was copied byte for byte, and the game then made its own window
+  and played its 90 frames (so SDL's video starts a second time on a
+  Mac); the next start found the copy with no window. The new case
+  `live-quit` starts the game with no script, sees the window wait, and
+  `SIGTERM` (SDL's quit request, as Cmd+Q sends) exits 3.
+- A fault in the audit, not the game, found on the way: its `copy-fails`
+  case took the copy's working name with an empty folder, and on macOS and
+  Linux `remove()` takes an empty folder away, so the copy went through.
+  The case now puts a file in that folder. It had never run off Windows
+  (the Linux run was the display-less one, which loads no ROM).
+- `bash scripts/port/test_rom_setup.sh` and `test_macos_host.sh` pass (the
+  panel's table still matches AppKit), and
+  `macos_platform.py check ... --rom ROM` passes its 14 cases in 93
+  seconds; case (e), the no-ROM message of an automated run, is unchanged.
+- The Linux gate in the aarch64 container: 401 and 451 files compiled, 0
+  failed; 0 narrowings; 3 unprototyped calls, all allowed; 121
+  pointer-only types as pinned. On the host, `lp64_casts.py check` (24,
+  all allowed), `lp64_overlays.py check --no-defects` (1,662 sites, all
+  reviewed) and `test_harness_widths.sh` pass.
+- The 32-bit Windows program, `compare_win32.py commits HEAD WORKTREE`:
+  `identical in loaded code and data; .buildid differs` (two builds of 65
+  seconds each in the `goldeneye` container).
+- `bash scripts/port/macos_harnesses.sh`: 63 passed, 2 skipped by name, 0
+  failed. `test_package_macos.py` passes its 70 tests with the new
+  START-HERE text. `test_distribution.py` passes 38 of its 40 with 1
+  skipped; the other compiles a test with `gcc -m32`, which this Mac's
+  compiler cannot do. `bright-builds-check.ts all`, `perf_markers.py`,
+  `whats_new.py` and `fork_inventory.py` pass.
+- `WHATS_NEW.md`: the day's line for this entry now names macOS beside
+  Windows and Linux, as one feature's commits in a day share a line.
+- The gallery is left pending in its deferred tier (this clone sets
+  `midas.galleryDefer`; `hand_gallery.py verify --allow-pending` passes):
+  the change touches `CMakeLists.txt` and files under `port/` that draw no
+  hand, arm or weapon, and none in the strict tier.
+- By the owner, on the Mac, the same day: the game started by hand, shown,
+  with an empty root of its own (`GE_DATA_ROOT`), after a list of five
+  things to try (the window in front with the pointer shown, a refused
+  file, Choose File... and Cancel, Open Data Folder, the ROM dragged from
+  Finder). They reported "done looks good". The run's log has `ge: rom
+  setup: window open`, the ROM loaded from its place in another folder as
+  "(the ROM setup window)" and `kept as` its copy in the root's `Data`.
+  The game then made its own window in the system's fullscreen with a 3456
+  x 2168 drawable on the 1728 x 1117 display, so the game keeps its Retina
+  pixels after the setup window; it prepared its weapon icons, played
+  about 1,200 frames and closed, its render thread joined. That log has no
+  `ge: mac panel:` line and no refusal, so the file was not chosen in the
+  panel and no file was refused in that run.
+- By the owner again, the same day, with the game built from `main` at
+  `bfb06edf` and a fresh empty root: the log has `ge: mac panel: rom panel
+  opening (pointer was shown)` and `rom panel closed: a file chosen`, once
+  each, then the ROM loaded as "(the ROM setup window)" and `kept as` its
+  copy. The panel opened once, so the key that chose the file did not
+  press Choose File... again. The game then made its fullscreen window at
+  the display's Retina pixels as before, played about 1,440 frames and
+  closed. Asked afterwards whether Choose File... had been tried on the
+  Mac's window, the owner answered "Yes, it worked".
+- Not checked on a Mac: a refused file on a screen, Cancel in the open
+  panel, a ROM in Desktop, Documents or Downloads (macOS may ask once
+  whether the game may read it; the owner's ROM is in neither), and the
+  copy-failure box. Open Data Folder logs nothing, so the logs cannot say
+  whether it was pressed. The window itself is never fullscreen.

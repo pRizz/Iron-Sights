@@ -8,13 +8,16 @@ application; nothing else needs installing.
 Install: drag Iron Sights onto Applications, then open it there. It also
 runs from this disk image.
 
-The ROM: no ROM or extracted game data is included. Put your own stock USA
-ROM in the Data folder of your player's folder:
+The ROM: no ROM or extracted game data is included. With no ROM yet, the
+game opens a window that asks for your own stock USA ROM: drop the file on
+it, or press Choose File..., and the game copies it into the Data folder of
+your player's folder and starts:
 
     ~/Library/Application Support/Iron Sights/Data
 
-In Finder choose Go > Go to Folder and paste that line. The game makes the
-folder the first time it opens, and its no-ROM message names it. Settings
+You can also put the ROM there yourself: press Open Data Folder in that
+window, or in Finder choose Go > Go to Folder and paste that line. The game
+makes the folder the first time it opens. Settings
 (midas.ini), saves and logs live in that folder too, never inside the
 application, so replacing or deleting the application keeps them. If the
 game cannot make or name that folder it says so and quits, rather than

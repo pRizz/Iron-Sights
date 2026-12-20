@@ -95,6 +95,14 @@ resident-memory optimization require separate measured work.
   compiled all 259/259 selected units, with zero failures. Its current JSON
   records `root_cmake_build_returncode`; the old native-prefixed field belonged
   to the initial pre-platform survey and has been replaced.
+- 2026-12-19 core link repaired: `web_build.py core` had failed at link with
+  ten duplicate symbols since 2026-10-30, when `port/src/headless_stubs.c`
+  gained the option and input adapters that `port/web/headless.c` already
+  defined; no workflow builds `core`. The browser-only file is removed and
+  the core uses the shared stubs, as the native headless builds do. The core
+  links again and its private-ROM smoke reached Dam's 360-frame limit;
+  `web_build.py video`, the 32-bit Windows build and the 64-bit gate pass
+  (FORK-024 has the list and the CI finding).
 
 ## WEB-002 | 2026-10-24 | Playable prototype
 
@@ -657,6 +665,64 @@ WEB-006 compatibility and mission/effect coverage.
 
 ## WEB-006 | 2026-10-24 | Browser compatibility and polish
 
+**Pauses by direct calls (FORK-130), 2026-12-19:** the link instrumented
+1,842 of the runtime's 3,727 functions for Asyncify's pauses, the
+display-list interpreter among them, because it must assume a pause under
+any call through a pointer. The game pauses in six kinds of place, all
+reached from `main` by direct calls once the swap is called by name, so the
+link now says pointer calls never pause (`-sASYNCIFY_IGNORE_INDIRECT=1`; 167
+functions instrumented; `web_build.py video --asyncify-indirect` for the
+old link). Headless Chrome on ANGLE's Direct3D 11, four scenarios, 12
+sessions: Render ms -29 to -35% (Dam 1.39 to 0.99, four-player Temple 2.34
+to 1.53), Game ms -7 to -9%, loads 3 to 10% shorter, draws and pictures the
+same, the runtime 0.86 MB smaller. `scripts/port/web_asyncify.py` runs in
+every `web_build.py video` and fails when a function called through a
+pointer can reach a pause without a line in
+`scripts/port/web_asyncify_reviewed.txt`; 17,941 recorded pauses are on
+stacks of direct calls, and the launcher, room-exit, control and touch
+audits (with frame pacing) pass. Emscripten's assertions are off in the
+shipped runtime at the owner's word (2026-12-19), with the check that
+traps a pause through an uninstrumented function kept: Render ms -33 to
+-40% in all and loads 19 to 28% shorter; `web_build.py video --assertions`
+links with them, to reproduce an abort. Only this browser
+and machine were measured. `icon-stage-audit` misses the "Starting
+GoldenEye" label in about half its runs on the runtime before as well;
+that is not this change's.
+
+**Outlined text and border flags (FORK-130's fifth round), 2026-12-19:**
+an outlined glyph's ring of copies (32 at 1280x960) was 42 to 68% of the
+triangles drawn in a frame; the copies after the first are now written
+from the first's two triangles (`GE_TEXT_RING=0` for the old path, all
+builds), and a program is not sent border flags it already holds
+(`GE_WEB_BORDER=0`, browser only). Headless Chrome, 64 runs: Render ms -5
+to -8% single-player and -19% in four-player Temple, draws and pictures
+the same, both check modes 0 mismatches. Only this browser and machine
+were measured. Next action: a play of the site in a real browser, then
+the leads in
+`fork_changes/FORK-130/experiments-2026-12-19-b.md`.
+
+**Retained twins at startup (FORK-130), 2026-12-18:** the parallel shader
+batch built the interpreter's programs only, so the level reflection's cube
+compiled each program's retained twin in play at its first use: on Streets
+five compiles in the first seconds, 285 to 300 ms in all and 85 ms the
+longest. The batch now issues each finished program's twin into the same
+window of eight (`GE_WEB_TWINS=0` leaves them out). Headless Chrome on
+ANGLE's Direct3D 11, four scenarios, sessions in the order old, new, new,
+old: no shader compiles in play; the slowest frame's work 178 to 16-19 ms on
+Streets and 96 to 15 on Jungle; Render ms and Game ms unchanged but for the
+stalls' share; Depot's and Cradle's loads 80 to 100 ms shorter. Startup
+shader preparation is 207-256 ms where it was 120-128 with the browser's
+shader cache warm, and 2.1 s where it was 1.0 in a new profile.
+`0000000001080108 10000200` joined `tools/shaders_base.txt`: a new profile's
+first mission compiled it in play. The room cache was measured in the
+browser and loses on Streets and four-player Temple (+26% and +13% Render
+ms), so its default stays off. The runner keeps each run's game log and a
+hash of each `GE_SHOT` frame; a browser `GE_SHOT` frame was black until the
+capture read `GL_RGBA`. Only this browser and machine were measured. Next
+action: confirm the longer cold start is acceptable on a phone, where
+compiling is slower, and act on the profile's leads in
+`fork_changes/FORK-130/experiments-2026-12-18.md`.
+
 **Browser benchmark (FORK-085), 2026-11-15:** the benchmark suite now runs in
 the browser build (`bench_web.py plan`, `bun run audit:bench`,
 `bench_web.py collect`; see [the guide](benchmarks.md#the-browser-build)).
@@ -726,6 +792,29 @@ TypeScript, site verification and the startup, launcher, room, storage,
 filesystem, touch and sampler audits. Next action: measure the step in Safari
 and Firefox and on a phone; if it is too slow there, consider spreading alpha
 recovery across frames.
+
+**Start step after the icons, 2026-12-19:** After the icon stage the page
+took its startup screen down in the frame the game reported Starting
+GoldenEye, so the step was never painted and the icon stage audit, which
+sampled the page every 50 ms, failed about half its runs. `engine.start()`
+now keeps that step up until the title has drawn three frames
+(`web/src/startup-wait.ts`), and the audit reads every change of the status
+line with the game's frame count. Evidence: the audit failed on the old page
+with 0 game frames under the step and passed ten runs in a row on the new
+one; 312 web tests, TypeScript, the startup UI audit and the actual-ROM
+startup audit pass (FORK-019).
+
+**Audits past the icon stage, 2026-12-19:** Five private actual-ROM audits
+(audio quality, audio transitions, hitches, mouse, Start) closed the
+controls at frame 240, which a new profile reaches in the middle of the
+icon stage; the page then showed Startup paused and its startup screen
+covered Resume game, so each timed out. They now share
+`web/tools/audit-startup.mjs`, which presses Resume startup and waits for
+the stage to end, and the shared Dam navigation no longer takes the stage's
+Dam for the mission. Evidence: all five failed before and passed twice in a
+row after, and each still fails on a fault put into the page; the crosshair
+and launcher audits passed unchanged; 312 web tests and TypeScript pass
+(FORK-019).
 
 **First weapon strip hitch, 2026-11-07:** On mobile web, the first mission
 after the icons were prepared paused for a few hundred ms just as the strip
@@ -1071,6 +1160,18 @@ clamp and mipmap experiments were ruled out. Private evidence is under
 `build/web-render-flash`. The 21 other Clang uninitialized-variable warnings were then
 reviewed, with verdicts in FORK-042: none needs a change. Next action: confirm the fix
 by eye on the Pages build.
+
+**2026-12-19 flash audit repaired:** `render-flash-audit.mjs` had not got past
+startup since the icon stage of 2026-11-07: it closed the controls while that
+stage still ran, which pauses the start, and clicked a Resume game button the
+startup screen covers. It now presses the page's Resume startup and waits for
+the startup screen to come down. Its scenario also ran the PP7 dry after a
+minute and judged Bond's slaps, which today's window-filling picture measures
+at up to 161 cells against the limit of 100; it now fires with infinite ammo
+for the whole run and fails a run with too few flashes. Four runs in a row
+passed (largest 48 cells), and it failed with the casing fault put back (1,900
+cells). FORK-042 has the figures. The other audits with that start were
+repaired the same day ("Audits past the icon stage" in this block).
 
 **2026-10-25 mouse snap investigation:** The user reports intermittent jumps
 during normal keyboard/mouse play without a capture/focus transition. Measured

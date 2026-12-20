@@ -11,12 +11,15 @@
 #endif
 static void portWebPrepareShadersParallel(unsigned total) {
     std::vector<size_t> waiting;
+    std::vector<size_t> twins; /* PERF(FORK-130): each finished program's retained twin, in the same window */
+    const bool want_twins = portWebTwinWanted();
+    unsigned twins_done = 0;
     unsigned long long issue_us = 0;
     unsigned long long slowest_us = 0;
     unsigned done = 0;
     for (;;) {
         const unsigned long long issue_t0 = portProfNow();
-        while (waiting.size() < MIDAS_WEB_SHADER_WINDOW && ge_prewarm_next < ge_prewarm_ids.size()) {
+        while (waiting.size() + twins.size() < MIDAS_WEB_SHADER_WINDOW && ge_prewarm_next < ge_prewarm_ids.size()) {
             const auto id = ge_prewarm_ids[ge_prewarm_next++];
             if (gfx_rapi->lookup_shader(id.first, id.second) == NULL) {
                 waiting.push_back(portWebShaderBatchIssue(id.first, id.second));
@@ -25,7 +28,7 @@ static void portWebPrepareShadersParallel(unsigned total) {
             }
         }
         issue_us += portProfNow() - issue_t0;
-        if (waiting.empty()) {
+        if (waiting.empty() && twins.empty()) {
             break;
         }
         portWebStartupProgress("Preparing graphics", done, total);
@@ -41,14 +44,27 @@ static void portWebPrepareShadersParallel(unsigned total) {
             gfx_rapi->unload_shader(rendering_state.shader_program);
             rendering_state.shader_program = portWebShaderBatchFinish(waiting[i]);
             ge_state_serial++;
+            if (want_twins) {
+                const size_t twin = portWebTwinIssue(rendering_state.shader_program);
+                if (twin != SIZE_MAX) twins.push_back(twin);
+            }
             waiting.erase(waiting.begin() + (std::ptrdiff_t)i);
             done++;
+        }
+        for (size_t i = 0; i < twins.size() && portProfNow() - slice_t0 < 8000;) {
+            if (!portWebTwinReady(twins[i])) {
+                i++;
+                continue;
+            }
+            portWebTwinFinish(twins[i]);
+            twins.erase(twins.begin() + (std::ptrdiff_t)i);
+            twins_done++;
         }
         slowest_us = std::max(slowest_us, portProfNow() - slice_t0);
     }
     portWebStartupProgress("Preparing graphics", done, total);
-    printf("ge: web: shader batch window %u; issuing %llu ms; longest finish slice %llu ms\n",
-           (unsigned)MIDAS_WEB_SHADER_WINDOW, issue_us / 1000, slowest_us / 1000);
+    printf("ge: web: shader batch window %u; issuing %llu ms; longest finish slice %llu ms; %u retained twins\n",
+           (unsigned)MIDAS_WEB_SHADER_WINDOW, issue_us / 1000, slowest_us / 1000, twins_done);
     portWebShaderBatchClear();
 }
 

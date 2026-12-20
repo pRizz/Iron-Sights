@@ -82,3 +82,13 @@ click closed the old context and started a new running one; output peaked at
 0.24 and 0.18 afterward (0.19 before), with no underruns. The check simulated
 hiding in-page; it could not reproduce the iOS delay itself, so the fix awaits a
 physical iPhone/iPad play-test.
+
+**Transition audit startup (2026-12-19):** The transition audit had stopped
+at startup since the browser's icon stage; FORK-019 has the cause and the
+shared start the audit now calls. Two headless Chrome runs on the runtime
+built from commit `12176e5b` passed, each recording about a minute from the
+title through Dam's start: zero replays and zero hard gaps, no fault from
+the 60 and 150 ms stalls, and a faded 405 and 395 ms gap from the 600 ms
+stall. With AudioWorklet hidden from the game but not declared to the
+audit, it failed on "Unexpected browser audio output", with replays in its
+report.

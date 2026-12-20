@@ -8,6 +8,15 @@
 // MIDAS_BENCH_PROFILE=1 (Chromium) also records a CPU profile of each run, from
 // the moment the player has control to the end, as <run>.cpuprofile;
 // scripts/port/bench/bench_profile_web.py reads it.
+// Each run also leaves <run>.log, the game's own log with its `ge: late load:`
+// lines, and, when its env has GE_SHOT, <run>.shots.json: the SHA-256 of each
+// captured frame, for comparing a change's pictures with the old path's.
+// MIDAS_BENCH_RUNTIME=<folder> plays that folder's ProjectMidas.mjs and .wasm
+// in place of the served site's, so runtimes linked with different options
+// are compared in one site without assembling it again.
+// MIDAS_BENCH_YIELDS=1 records the game's functions on the stack each time it
+// hands the browser its event loop, as <run>.yields.json (stack: times); the
+// pause instrumentation's review reads them (scripts/port/web_asyncify.py).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -22,6 +31,28 @@ const plan = JSON.parse(await readFile(resolve(output, 'plan.json'), 'utf8'));
 const RUN_TIMEOUT_MS = 10 * 60_000;
 const DONE = 'ge: bench: wrote';
 
+// MIDAS_BENCH_YIELDS: at each new pause, the names of the game's functions on
+// the stack, innermost first.
+const recordYields = process.env.MIDAS_BENCH_YIELDS === '1';
+const YIELD_ENTRY = 'handleSleep(startAsync) {';
+const YIELD_RECORD = `
+    if (Asyncify.state === Asyncify.State.Normal) {
+      Error.stackTraceLimit = 400;
+      const names = [];
+      for (const line of new Error().stack.split('\\n')) {
+        const found = /wasm/.test(line) && /at (?:.*\\.wasm\\.)?(.+?) \\(/.exec(line);
+        if (found) names.push(found[1]);
+      }
+      const seen = (globalThis.benchAuditYields ??= {});
+      const key = names.join(' < ');
+      seen[key] = (seen[key] || 0) + 1;
+    }`;
+const saveYields = async (name) => {
+    if (!recordYields) return;
+    const seen = await page.evaluate(() => globalThis.benchAuditYields ?? {});
+    await writeFile(resolve(output, name), JSON.stringify(seen, null, 2) + '\n');
+};
+
 // What the next game launch takes; the route below reads it at each page load.
 let current = { env: {}, ini: null, files: {} };
 const { browser, kind } = await launchAuditBrowser({
@@ -29,19 +60,41 @@ const { browser, kind } = await launchAuditBrowser({
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 960 } });
 const pageErrors = [];
-page.on('pageerror', (error) => pageErrors.push(String(error)));
+page.on('pageerror', (error) => pageErrors.push(error.stack ?? String(error)));
 let wasmDigest = '';
+const runtimeFolder = process.env.MIDAS_BENCH_RUNTIME
+    ? resolve(process.env.MIDAS_BENCH_RUNTIME)
+    : null;
+if (runtimeFolder) {
+    // The launcher checks the download against the site's manifest: give it
+    // the played runtime's size and hash.
+    const wasm = await readFile(resolve(runtimeFolder, 'ProjectMidas.wasm'));
+    await page.route('**/runtime-manifest.json', async (route) => {
+        const response = await route.fetch();
+        const manifest = await response.json();
+        manifest.wasmBytes = wasm.length;
+        manifest.wasmSHA256 = createHash('sha256').update(wasm).digest('hex');
+        await route.fulfill({ response, body: JSON.stringify(manifest) });
+    });
+}
 await page.route('**/runtime/*/ProjectMidas.wasm', async (route) => {
     const response = await route.fetch();
-    wasmDigest ||= createHash('sha256')
-        .update(await response.body())
-        .digest('hex');
-    await route.fulfill({ response });
+    const body = runtimeFolder
+        ? await readFile(resolve(runtimeFolder, 'ProjectMidas.wasm'))
+        : await response.body();
+    wasmDigest ||= createHash('sha256').update(body).digest('hex');
+    await route.fulfill({ response, body });
 });
 await page.route('**/runtime/*/ProjectMidas.mjs', async (route) => {
     const response = await route.fetch();
-    const source = await response.text();
+    let source = runtimeFolder
+        ? await readFile(resolve(runtimeFolder, 'ProjectMidas.mjs'), 'utf8')
+        : await response.text();
     assert.ok(source.includes('export default createMidas;'));
+    if (recordYields) {
+        assert.ok(source.includes(YIELD_ENTRY), 'The runtime has no pause entry to record');
+        source = source.replace(YIELD_ENTRY, YIELD_ENTRY + YIELD_RECORD);
+    }
     await route.fulfill({
         response,
         body: source.replace(
@@ -99,7 +152,14 @@ const started = () =>
     });
 
 async function firstLaunch() {
-    current = { env: {}, ini: '[display]\nmaxfps=60\nmusic_volume=0\nsfx_volume=0\n', files: {} };
+    // MIDAS_BENCH_FIRST_ENV: a JSON object of GE_ variables for the first
+    // launch, whose log (first-launch.log) holds a new browser profile's
+    // cold shader preparation time.
+    current = {
+        env: JSON.parse(process.env.MIDAS_BENCH_FIRST_ENV ?? '{}'),
+        ini: '[display]\nmaxfps=60\nmusic_volume=0\nsfx_volume=0\n',
+        files: {},
+    };
     await page.goto(origin + '?controls');
     await page.locator('#rom-file').setInputFiles(resolve(rom));
     const play = page.getByRole('button', { name: 'Play GoldenEye' });
@@ -116,6 +176,8 @@ async function firstLaunch() {
     assert.ok(await keepRunning(60_000), 'The first launch never left its startup screen');
     assert.equal(await page.evaluate(() => benchAuditGame._portWebIconStageBusy()), 0);
     await page.waitForTimeout(3000); // the icon cache reaches IndexedDB
+    await writeFile(resolve(output, 'first-launch.log'), (await gameLog()).join('\n') + '\n');
+    await saveYields('first-launch.yields.json');
 }
 
 const profiling = process.env.MIDAS_BENCH_PROFILE === '1';
@@ -164,6 +226,50 @@ async function measure(run) {
         run.frame_log,
     );
     await writeFile(resolve(output, run.log_name), frames);
+    // The game's own log, for its `ge: late load:` lines (FORK-130): what a
+    // slow frame of the run was doing.
+    await writeFile(resolve(output, run.log_name.replace(/\.csv$/, '.log')), log.join('\n') + '\n');
+    await saveYields(run.log_name.replace(/\.csv$/, '.yields.json'));
+    // GE_SHOT pictures, when the run's env asks for them: each one's SHA-256,
+    // so a change's pictures can be compared with the old path's. The
+    // pictures themselves are kept only with MIDAS_BENCH_KEEP_SHOTS=1, as
+    // <run>.shot_N.bmp, for looking at a frame whose hash differs. They are
+    // the game's pictures: they stay in the ignored build folder.
+    const kept = {};
+    const shots = await page.evaluate(async (keep) => {
+        const fs = benchAuditGame.FS;
+        const found = {};
+        const pictures = {};
+        for (const name of fs
+            .readdir(fs.cwd())
+            .filter((entry) => /^shot_\d+\.bmp$/.test(entry))
+            .sort()) {
+            const digest = await crypto.subtle.digest('SHA-256', fs.readFile(name));
+            found[name] = Array.from(new Uint8Array(digest), (byte) =>
+                byte.toString(16).padStart(2, '0'),
+            ).join('');
+            if (keep) {
+                const bytes = fs.readFile(name);
+                let text = '';
+                for (let at = 0; at < bytes.length; at += 0x8000)
+                    text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+                pictures[name] = btoa(text);
+            }
+            fs.unlink(name);
+        }
+        return { found, pictures };
+    }, process.env.MIDAS_BENCH_KEEP_SHOTS === '1');
+    Object.assign(kept, shots.pictures);
+    for (const [name, text] of Object.entries(kept))
+        await writeFile(
+            resolve(output, run.log_name.replace(/\.csv$/, '.' + name)),
+            Buffer.from(text, 'base64'),
+        );
+    if (Object.keys(shots.found).length)
+        await writeFile(
+            resolve(output, run.log_name.replace(/\.csv$/, '.shots.json')),
+            JSON.stringify(shots.found, null, 2) + '\n',
+        );
     return log;
 }
 
@@ -210,9 +316,11 @@ try {
 } catch (error) {
     failure = error;
     await page.screenshot({ path: resolve(output, 'failure.png') }).catch(() => {});
+    await saveYields('failure.yields.json').catch(() => {});
     await writeFile(
         resolve(output, 'failure-log.txt'),
-        (await gameLog().catch(() => lastLog)).join('\n'),
+        (await gameLog().catch(() => lastLog)).join('\n') +
+            pageErrors.map((error) => '\npage error: ' + error).join(''),
     );
 } finally {
     await browser.close();

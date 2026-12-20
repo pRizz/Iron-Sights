@@ -7,6 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { expect } from '@playwright/test';
 import { launchAuditBrowser } from './browser-choice.mjs';
+import { closeControlsAndResume } from './audit-startup.mjs';
 
 const [
     rom,
@@ -24,9 +25,14 @@ const NEWLINE = String.fromCharCode(10);
 
 // Where the original report was captured: a pistol held at a fence in Dam.
 const FIRING_SPAWN = '12922,58,1944,123.6';
-// A flash this large only came from casings stuck at the camera. Muzzle flashes
-// reached 70 cells on the web and 98 on native in the same scenario.
+// A flash this large only came from casings stuck at the camera. The pistol's
+// own flashes reach 48 cells. The PP7 is empty after about 105 shots, a minute
+// in, and Bond then slaps: his hand crossing the picture measured 60 cells on
+// the runtime this audit was written on and 161 on the window-filling picture of
+// December 2026, so the scenario keeps him armed (guns below).
 const FLASH_FAILURE_CELLS = 100;
+// A run that fires for all its time sees several hundred small flashes.
+const FIRING_MINIMUM_FLASHES = 100;
 
 // GE_INPUTPLAY records: Z taps with pauses that let the gun reload.
 function firingInput() {
@@ -325,8 +331,10 @@ async function playManualSession(page) {
 }
 
 async function runFiringScenario(page) {
+    // The icon stage plays Dam with live controls too; its frames are not judged.
     await page.waitForFunction(
         () =>
+            !globalThis.midasAuditGame._portWebIconStageBusy() &&
             globalThis.midasAuditGame._portWebGetStage() === 33 &&
             globalThis.midasAuditGame._portWebControlsLive(),
         undefined,
@@ -360,6 +368,10 @@ async function runFiringScenario(page) {
     console.log(JSON.stringify({ frames: result.frames, flashes: live.length, largest }));
     assert.ok(result.frames > 1000, 'Too few frames were checked to judge this run');
     assert.ok(
+        live.length >= FIRING_MINIMUM_FLASHES,
+        `Only ${live.length} flashes of any size: the firing input did not play`,
+    );
+    assert.ok(
         largest < FLASH_FAILURE_CELLS,
         `A ${largest}-cell flash appeared; inspect saved frames`,
     );
@@ -371,7 +383,8 @@ const firing = {
     GE_STAGE: 'dam',
     GE_DIFF: '0',
     GE_STAGE_AFTER: '120',
-    GE_CHEATS: 'invuln',
+    // guns: all guns and infinite ammo, so every tap fires the PP7 to the end.
+    GE_CHEATS: 'invuln,guns',
     GE_SEED: '1',
     GE_NOINPUT: '1',
     GE_SKIPINTRO: '1',
@@ -425,10 +438,8 @@ try {
         undefined,
         { timeout: 120000 },
     );
-    if (await page.locator('.controls-close').count())
-        await page.locator('.controls-close').click();
-    if (await page.getByRole('button', { name: 'Resume game' }).isVisible())
-        await page.getByRole('button', { name: 'Resume game' }).click();
+    // The recorded taps pass the title themselves, so no title frames are waited for.
+    await closeControlsAndResume(page, { titleFrames: 0 });
     if (manual) await playManualSession(page);
     else await runFiringScenario(page);
 } catch (error) {

@@ -65,3 +65,13 @@ White pixel counts rose about 3% (Original) and under 1% (others). Captures of
 ammo 800 and live FPS counts matched, and the owner play-tested and approved
 it. Private captures were kept in ignored `build_win/digits-*` until the
 2026-11-14 build-folder cleanup (FORK-001) removed them.
+
+**The ring's cost (FORK-130, 2026-12-19).** The copies were 42 to 68% of
+the triangles drawn in a frame of play (32 a glyph at 1280x960, 72 at
+2160p), each through `gfx_sp_tri1` twice. `gfx_draw_rectangle` now sends
+the first copy that way and writes the rest from its two triangles with
+their positions put in: the same floats to the vertex buffer, so the
+same picture (5,600,000 copies compared both ways, 0 different).
+`GE_TEXT_RING=0` restores the path as it was and `GE_TEXT_RING=check`
+compares the two; the figures are in
+[FORK-130](FORK-130.md).

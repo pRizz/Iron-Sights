@@ -392,7 +392,100 @@ view is made at the stage's start, before the title. A review of
 the whole branch found the keyboard gap and the late-step race above;
 both were fixed before the Apple TV run.
 
+**The start step after the icons in the browser (2026-12-19).** The
+browser's first start showed **Preparing weapon icons** and then took its
+startup screen down without the last step. The game reports **Starting
+GoldenEye** as the stage ends (`portIconStageFrontTick`), in the step that
+also clears the stage, and `engine.start()` took the screen down on the
+first animation frame that found `_portWebIconStageBusy()` clear. In a
+measured run the label was in the page for 0.9 ms and no frame painted it;
+a start without the stage shows it for about 144 ms, until the game's third
+frame. It had been so since the stage's first commit.
+`web/tools/icon-stage-audit.mjs` read the page's text every 50 ms and
+asserted the step, so it passed only when a sample fell in that instant.
+FORK-130's rendering audit met it on 2026-12-19: 2 failures in 4 runs on
+the runtime of commit `67d0751a`, and 3 in 5 with a two-second wait added
+before the labels were read.
+The page now keeps the start step up after the stage until the title has
+drawn three frames, as a start without the stage waits for the game's
+first three. `web/src/startup-wait.ts` holds both waits as one step
+function (`advanceStartWait`: boot, icons, title, done), which
+`engine.start()` asks once an animation frame; the 90 s limit on a stage
+that never ends is unchanged. Three frames are about 50 ms at 60 frames a
+second, so the step is brief and gets no `WHATS_NEW.md` line. To show it
+for longer the game would have to report it when the last image is made,
+about 1.2 s before the stage's fade ends; that is a change to
+`weapon_cache.cpp` and was not made.
+The audit no longer samples. A `MutationObserver` reads every change of the
+page's status line (`.startup-screen h1`, or `.launch-bar strong` with the
+controls open) with the game's frame count, the wait for the start also
+waits for the label to come down, and a new check fails when the start step
+came down before the title had drawn three frames. `MIDAS_ANGLE` has no
+effect on this audit, which starts the browser with its default backend.
+Checks, in headless Chrome on the development laptop: against the page
+from before the fix the new audit read the three labels in order and failed
+on the new check ("0 game frames"); with the fix it passed ten runs in a
+row, each with 3 game frames under the start step and 11.7-12.4 s of icon
+stage. The startup UI audit, the actual-ROM startup audit (the room's
+first start, which plays the stage) and the actual-ROM launcher audit
+passed with the fix. The web unit tests
+(312, five new for the wait) and TypeScript pass, and Prettier passes on
+the four files changed (the audit did not before).
+
+**Audits that close the controls during the stage (2026-12-19).** Several
+private actual-ROM audits under `web/tools/` are older than the stage. They
+open the page with `?controls`, press Play, wait for 240 drawn frames, close
+the controls and press Resume game. Every audit run has a new browser
+profile, so it plays the stage, and frame 240 arrives in the middle of it
+(10.7 s after Play in a measured run whose stage ended at 16.5 s). Closing
+the controls then pauses the page, which shows Startup paused with Resume
+startup, and the startup screen covers Resume game, so the click timed out
+after 30 s. The page works as designed and is unchanged. On the runtime
+built from commit `12176e5b`, in headless Chrome on the development laptop,
+`audio-quality-audit`, `audio-transition-audit`, `hitch-audit`,
+`mouse-input-audit` and `start-input-audit` each stopped there.
+`crosshair-size-audit` passed and needs no change: it waits for the game's
+`GE_MENU harness:` line, which came 31 s after Play, after the stage.
+`launcher-game-audit` passed three runs and is unchanged: its controls stay
+open, so nothing pauses, and the 5 s it spends typing console commands
+after frame 240 outlasted the stage, which ended 1.5 s into them in two
+measured runs.
+`web/tools/audit-startup.mjs` now holds the start those audits share.
+`closeControlsAndResume` closes the controls, presses Resume startup when
+the page offers it, waits for `.startup-screen` to come down, presses Resume
+game if it is shown, waits for `_portWebIconStageBusy()` to clear and, when
+the stage was playing at the call, for 240 more drawn frames, so that the
+title has drawn as many frames before the audit's first key as it had
+before the stage existed. The five audits call it in place of their own two
+clicks; their checks are unchanged. `navigateToDam` and `captureGameplay`
+in `native-game-audit.mjs`, which these audits share with the launcher,
+icon stage, strip hitch and room game audits, took stage 33 or live
+controls for Dam, and the stage reports both; they now also require the
+stage to be over.
+Checks, same browser and runtime: each of the five passed two runs in a
+row (FORK-026, FORK-041, FORK-037 and FORK-024 have their figures), and
+each still fails on a fault put into the page by a temporary copy of the
+audit: mouse motion kept from the game under pointer lock ("Mouse did not
+turn Bond"), Enter kept from it during play (the wait for the watch times
+out) or always ("Normal menus did not reach Dam"), a pause that no longer
+silences ("Paused output was not silent"), no AudioWorklet for the game
+("Unexpected browser audio output"), and a 300 ms stall in Dam, which the
+hitch audit's summary reported as one gap of 300 ms where the same run
+without it reported none. The launcher audit (twice), this entry's icon
+stage audit, the strip hitch audit and the room game audit pass with the
+shared changes. The web unit tests (312) and TypeScript pass, and Prettier
+passes on the seven files changed; `hitch-audit.mjs`,
+`audio-quality-audit.mjs` and `mouse-input-audit.mjs` did not pass it
+before and were formatted whole. `render-flash-audit.mjs` stopped at the
+same place and was repaired in its own change the same day (FORK-042); it
+calls the helper too, with `titleFrames: 0`, since its recorded input
+passes the title itself.
+
 **Sources:** [cache](../port/fast3d/weapon_cache.cpp), [worker](../port/fast3d/weapon_worker.cpp),
+[the browser's startup wait](../web/src/startup-wait.ts),
+[the browser audit](../web/tools/icon-stage-audit.mjs),
+[the audits' shared start](../web/tools/audit-startup.mjs) and
+[Dam navigation](../web/tools/native-game-audit.mjs),
 [the worker's sound](../port/src/audio_pc.c),
 [format](../port/include/port_icon_cache_format.h),
 [capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),

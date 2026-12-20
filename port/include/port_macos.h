@@ -208,6 +208,10 @@ int portMacPointerIsHidden(void);
  * afterwards if AppKit has not already given them to it. A panel is on the screen whatever hides the
  * game's window, so no automated run may reach this.
  *
+ * portMacChooseRom (FORK-131) is the same NSOpenPanel listing every file,
+ * for the ROM setup window, whose NSWindow nsWindow is: a ROM's .z64, .v64
+ * or .n64 has no type the system knows. Its answers are portMacChooseFile's.
+ *
  * portMacPanelResult is its rule for the answer, with no AppKit in it:
  * response is what runModal returned (1 is OK) and maybePath the chosen
  * file's path. portMacPanelResultText gives the log's words for that
@@ -229,6 +233,7 @@ int portMacPointerIsHidden(void);
  * anything else and for NULL. */
 int portMacChooseFile(int exporting, const char *message, const char *folder, const char *name, void *nsWindow,
                       char *out, size_t size);
+int portMacChooseRom(const char *message, const char *folder, void *nsWindow, char *out, size_t size);
 int portMacPanelResult(long response, const char *maybePath, char *out, size_t size);
 const char *portMacPanelResultText(int result, const char *maybePath);
 int portMacPanelMissing(const char **className, const char **selector);
