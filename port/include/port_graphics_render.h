@@ -6,17 +6,19 @@
 #include <stdint.h>
 
 /* Which builds have HDR Output, for the settings' rows in both menus:
- * Windows, through its DXGI presenter, and macOS (MAC-007), through its
- * window's float back buffer. A macOS comparison build keeps the 8-bit
- * buffer its pictures were recorded with, so it has none. The two settings
- * in nits are Windows' alone: macOS sets white by the screen's brightness
- * and gives the headroom above it. HDR Brightness is macOS' alone: the share
- * of that headroom the whole picture takes, where Windows has Paper White. */
+ * Windows, through its DXGI presenter, macOS (MAC-007), through its
+ * window's float back buffer, and tvOS (TV-006), through a layer over SDL's
+ * view. A macOS or tvOS comparison build keeps the 8-bit buffer its
+ * pictures were recorded with, so it has none. The two settings in nits are
+ * Windows' alone: macOS sets white by the screen's brightness and gives the
+ * headroom above it, and tvOS gives neither. HDR Brightness is macOS' and
+ * tvOS': the share of that headroom (on tvOS a fixed one) the whole picture
+ * takes, where Windows has Paper White. */
 #if defined(_WIN32) && !defined(GE_XBOX)
 #define PORT_HDR_OUTPUT_AVAILABLE 1
 #define PORT_HDR_NITS_AVAILABLE 1
 #define PORT_HDR_BRIGHTNESS_AVAILABLE 0
-#elif defined(__APPLE__) && !defined(GE_TVOS) && !defined(GE_COMPARE)
+#elif defined(__APPLE__) && !defined(GE_COMPARE)
 #define PORT_HDR_OUTPUT_AVAILABLE 1
 #define PORT_HDR_NITS_AVAILABLE 0
 #define PORT_HDR_BRIGHTNESS_AVAILABLE 1
@@ -31,7 +33,7 @@ enum {
     PORT_HDR_OFF,
     PORT_HDR_ACTIVE,
     PORT_HDR_UNSUPPORTED, /* no presenter on this platform, or it failed */
-    PORT_HDR_SDR_DISPLAY, /* Windows has HDR off for the window's monitor; on a Mac, its screen has no headroom */
+    PORT_HDR_SDR_DISPLAY, /* Windows has HDR off for the window's monitor; a Mac's screen has no headroom; an Apple TV's television has no HDR */
     PORT_HDR_RESTART      /* macOS: the window was made with HDR Output off, so it starts with the next launch */
 };
 
@@ -43,7 +45,7 @@ struct PortGraphicsRender {
     int32_t hdr_output;
     int32_t hdr_peak;   /* nits */
     int32_t hdr_paper;  /* nits */
-    int32_t hdr_brightness; /* percent: macOS, the share of the screen's headroom the whole picture takes */
+    int32_t hdr_brightness; /* percent: macOS and tvOS, the share of the screen's headroom the whole picture takes */
     int32_t compare;    /* split the view: left stock, right graded */
     int32_t hdr_state;  /* written by the renderer */
     int32_t hdr_display_peak; /* nits, written by the renderer (0 = unknown) */

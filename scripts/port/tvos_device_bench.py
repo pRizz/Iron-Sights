@@ -53,10 +53,12 @@ def push_text(device: str, bundle_id: str, folder: Path, name: str, text: str) -
     tvos_device.copy_to(device, bundle_id, path, f"{CACHES_ROOT}/{name}")
 
 
-def bench_run(device: str, bundle_id: str, folder: Path, scenario: dict, lowres: int, env: dict) -> dict:
-    """One measured run of SCENARIO at LOWRES; bench_metrics.run_metrics of its frame log."""
+def bench_run(device: str, bundle_id: str, folder: Path, scenario: dict, lowres: int, env: dict,
+              settings=()) -> dict:
+    """One measured run of SCENARIO at LOWRES, with SETTINGS ([display] lines such as hdr_output=1)
+    after it in midas.ini; bench_metrics.run_metrics of its frame log."""
     push_text(device, bundle_id, folder, "route.rec", bench_plan.route_text(scenario))
-    push_text(device, bundle_id, folder, "midas.ini", bench_plan.ini_text([f"low_res={lowres}"]))
+    push_text(device, bundle_id, folder, "midas.ini", bench_plan.ini_text([f"low_res={lowres}", *settings]))
     push_text(device, bundle_id, folder, "bench.csv", "")   # a run that writes none fails to parse
     run = bench_plan.run_env(scenario, "", "", "bench.csv", "route.rec")
     for name in NOT_ON_DEVICE:
@@ -74,14 +76,16 @@ def frame_line(metrics: dict, value=lambda number: number) -> str:
 
 
 def bench(device: str, bundle_id: str, folder: Path, lowres: int, repeats: int = 3,
-          scenarios=SMOKE_SCENARIOS, env=None) -> dict:
-    """Each of SCENARIOS REPEATS times at LOWRES; bench_metrics.summarize of each one's runs."""
+          scenarios=SMOKE_SCENARIOS, env=None, settings=()) -> dict:
+    """Each of SCENARIOS REPEATS times at LOWRES with SETTINGS (bench_run); bench_metrics.summarize
+    of each one's runs."""
     config = bench_plan.load_config(SCENARIOS.read_text(encoding="utf-8"))
     summaries = {}
     for name in scenarios:
         runs = []
         for repeat in range(repeats):
-            runs.append(bench_run(device, bundle_id, folder, config["scenarios"][name], lowres, env or {}))
+            runs.append(bench_run(device, bundle_id, folder, config["scenarios"][name], lowres, env or {},
+                                  settings))
             print(f"{name} low_res={lowres} run {repeat + 1}: {frame_line(runs[-1])}", flush=True)
         summaries[name] = bench_metrics.summarize(runs)
         print(f"{name} low_res={lowres}, the median of {repeats}: "
@@ -90,9 +94,12 @@ def bench(device: str, bundle_id: str, folder: Path, lowres: int, repeats: int =
 
 
 def smoke(device: str, bundle_id: str, folder: Path, env: dict, missions=MISSIONS,
-          frames: int = MISSION_FRAMES) -> list:
-    """Each of MISSIONS for FRAMES frames; a (stage, passed, reason) for each."""
+          frames: int = MISSION_FRAMES, settings=()) -> list:
+    """Each of MISSIONS for FRAMES frames, with SETTINGS ([display] lines such as hdr_output=1) as
+    the game's midas.ini when there are any; a (stage, passed, reason) for each."""
     results, started = [], time.monotonic()
+    if settings:   # the missions run with GE_NOINISAVE, so the file stays as pushed
+        push_text(device, bundle_id, folder, "midas.ini", "\n".join(("[display]", *settings)) + "\n")
     for stage in missions:
         log, console = f"{stage}.log", folder / f"{stage}.console.log"
         child = {**tvos_sim.CHILD_DEFAULTS, **env, "GE_TVOS_LOG": log, "GE_STAGE": stage, "GE_STAGE_AFTER": "1",

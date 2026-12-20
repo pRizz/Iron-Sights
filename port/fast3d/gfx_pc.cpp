@@ -46,7 +46,7 @@
 #include "port_graphics_render.h" /* FORK-082: Tone Mapping, HDR Output, Gun and Hands */
 #ifdef __APPLE__
 #include <TargetConditionals.h>
-extern "C" float gfx_sdl_mac_edr_peak(void); /* gfx_sdl2.cpp (MAC-007): HDR Output's peak on a Mac */
+extern "C" float gfx_sdl_mac_edr_peak(void); /* gfx_sdl2.cpp (MAC-007, TV-006): HDR Output's peak on a Mac or an Apple TV */
 #endif
 #include "port_weapon_images.h"
 #include "port_icon_decode.h"
@@ -1087,8 +1087,9 @@ static void gfx_grade_now(void) {
     p.clarity = (float) g.clarity / 100.0f;
     p.sharpen = (float) g.sharpen / 100.0f;
     p.glow = (float) g.glow / 100.0f;
-#if defined(__APPLE__) && !TARGET_OS_TV
-    p.peak = gfx_sdl_mac_edr_peak(); /* MAC-007: the screen's headroom above white; macOS has no nits to set */
+#ifdef __APPLE__
+    /* MAC-007: the screen's headroom above white, macOS having no nits to set; TV-006: a fixed one on an Apple TV */
+    p.peak = gfx_sdl_mac_edr_peak();
 #else
     p.peak = (float) g.hdr_peak / (float) (g.hdr_paper > 0 ? g.hdr_paper : 200);
 #endif

@@ -326,7 +326,7 @@ extern "C" bool gfx_hdr_dxgi_display(SDL_Window* window, float* peak_nits, float
     return hdr;
 }
 
-#elif !defined(__APPLE__) || TARGET_OS_TV /* not Windows or a Mac: no presenter */
+#elif !defined(__APPLE__) /* not Windows, a Mac or an Apple TV (gfx_sdl2.cpp has theirs): no presenter */
 
 extern "C" bool gfx_hdr_dxgi_target(SDL_Window*, uint32_t, uint32_t, unsigned) { return false; }
 extern "C" bool gfx_hdr_dxgi_lock(void) { return false; }

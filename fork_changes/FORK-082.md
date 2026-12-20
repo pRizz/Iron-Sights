@@ -18,6 +18,11 @@
   and checked on the owner's Mac with its built-in XDR display. On
   `macos/strict` since 2026-12-12, at the owner's word, and not on `main`:
   its renderer files are strict tier. See **HDR Output on macOS** below.
+- **Apple TV (2026-12-12, at the owner's request):** HDR Output on an
+  Apple TV with tvOS 26 or later, made and checked on the owner's Apple TV
+  4K and Samsung television. On `macos/strict` since 2026-12-20, at the
+  owner's word, and not on `main`: its renderer files are strict tier. See
+  **HDR Output on Apple TV** below.
 
 Inherited behaviour: the renderer replays the N64 display lists through
 OpenGL into an 8-bit target and presents with `SDL_GL_SwapWindow`. Room
@@ -192,8 +197,9 @@ one). All keys are `[display]`:
   `hdr_paper_white`, 80-480 nits, default 200), on Windows; since
   2026-12-11 HDR Output alone is also on macOS, by another route (**HDR
   Output on macOS** below), and since 2026-12-12 with a slider of its own
-  there, **HDR Brightness** (`hdr_brightness`, 0-100%, default 75). The rows
-  and keys are compiled out elsewhere and
+  there, **HDR Brightness** (`hdr_brightness`, 0-100%, default 75); since
+  2026-12-12 both of those are on the Apple TV too (**HDR Output on Apple
+  TV** below). The rows and keys are compiled out elsewhere and
   on the Xbox (`PORT_HDR_OUTPUT_AVAILABLE`, `PORT_HDR_NITS_AVAILABLE` and
   `PORT_HDR_BRIGHTNESS_AVAILABLE` in
   `port/include/port_graphics_render.h`, which replaced four copies of
@@ -1038,3 +1044,235 @@ display and accepted a plan for it the same day
   none of this is on `main`. The Windows program is untouched by reading
   (every renderer edit is under `__APPLE__`, bar the stubs' `#elif`) and
   was not built here.
+
+**HDR Output on Apple TV (TV-006, 2026-12-12, at the owner's request).** The
+owner asked for HDR Output on the other platforms and chose the Apple TV
+first. The [Apple TV plan](../scripts/port/apple_tv_plan.md) had HDR as a
+non-goal; the owner lifted it for this (its decisions 8 and 9 are theirs,
+of the same day). The plan's non-goal "a Metal renderer" stands: nothing
+here uses Metal.
+
+- **What a player gets:** Gameplay > Iron Sights > Graphics > HDR Output
+  and HDR Brightness, in both menus, on tvOS 26 or later
+  (`PORT_HDR_OUTPUT_AVAILABLE` and `PORT_HDR_BRIGHTNESS_AVAILABLE` are 1
+  for every Apple build but a comparison one;
+  `scripts/port/test_hdr_rows.c`, compiled four ways by
+  `test_macos_host.sh`, holds that). `hdr_output` stays 0 by default and
+  `hdr_brightness` 75. It switches in play, with no relaunch. A Siri
+  Remote has no F2, so the rows are the way in; a keyboard paired with the
+  Apple TV was not tried. The row's help says what to set on the Apple TV
+  (`port/src/port_option_help.c`, `tools/midas_ini_help.txt`).
+- **Why it is not the Mac's route.** SDL's framebuffer on tvOS is EAGL's,
+  which has only 8-bit formats, so no back buffer can carry what is above
+  white. With HDR Output on, the renderer uses its float targets as on
+  Windows and the Mac (`gl_hdr_sync` now lets OpenGL ES through on tvOS),
+  and the pass at the swap draws the frame, with the Mac's shader (HDR
+  Brightness' scale in the sRGB curve's linear light; `precision highp`
+  for ES), into one of two half-float IOSurfaces, in turn. OpenGL ES takes
+  each as a texture's storage (`-[EAGLContext texImageIOSurface:...]`,
+  `GL_RGBA16F`), with a framebuffer of its own (`gl_hdr_tv_fbo`). A plain
+  `CALayer` over SDL's view, flipped (OpenGL's first row is the picture's
+  last) and marked `preferredDynamicRange` high with a `contentsHeadroom`
+  of 4, is given the surface just drawn as its `contents`, after a
+  `glFlush`, in a transaction of the render thread's own. The surfaces
+  are marked extended sRGB, the frame's own encoding.
+- **SDL still swaps.** Its framebuffer is cleared to black under the
+  layer each frame (`glClearBufferfv`, which leaves the clear colour) and
+  swapped, because that swap is what waits for the screen: without the
+  clear the game ran 78 to 90 frames a second on the 60 Hz television
+  (measured, Surface), which the layer would show unevenly; with it, 60,
+  the wait in the swap (about 11.5 ms of a 16.7 ms frame) where the
+  8-bit path has it in its drawing.
+- **The television's mode (decision 8).** A television stays in an SDR
+  mode unless the Apple TV's Format is an HDR one. With HDR Output on,
+  the game asks for an HDR10 mode at the screen's rate as a video player
+  does (`AVDisplayManager.preferredDisplayCriteria`, a 3840 x 2160 HEVC
+  format description with BT.2020 primaries and the PQ curve), and gives
+  the mode back when HDR Output is turned off. tvOS grants it when Match
+  Dynamic Range is on (Settings > Video and Audio > Match Content), and
+  the screen is black for about 2 s at each change. With Match Content
+  off and an SDR Format the request is ignored (measured with the probe)
+  and what is above white can only clip; tvOS gives the game no way to
+  tell (below), so the help line says what to set and the log says which
+  way Match Content is.
+- **How bright (decision 9).** tvOS does not say how far above white the
+  television goes: `UIScreen.currentEDRHeadroom` read 1.2 falling to 1.0
+  and `potentialEDRHeadroom` 1.0, in SDR and in the HDR mode alike,
+  while the owner saw steps to 6 times white. The headroom is a fixed 4
+  (`PORT_TVOS_HDR_HEADROOM`), which HDR Brightness shares as on a Mac: at
+  75% the whole picture is 2.83 times white and the grade's highlights
+  reach 1.41 times above that. `hdr_display_peak` stays 0, unknown.
+- **When it does not run.** tvOS before 26 (no `preferredDynamicRange`):
+  "HDR Output (unavailable here)". An Apple TV or television that cannot
+  play HDR video (`AVPlayer.eligibleForHDRPlayback`, asked every 120
+  frames as the other presenters ask their display): "HDR Output (this
+  television has no HDR)". OpenGL ES refusing a surface as a target:
+  unavailable, and not tried again that run. A comparison build keeps the
+  8-bit path and has no rows. None of the three was met on the owner's
+  set-up, so they rest on reading, not on a run.
+- **The probe first (2026-12-12).** A throwaway SDL2 and OpenGL ES 3
+  program, signed and installed as the check app, never committed, on the
+  owner's Apple TV 4K (third generation, tvOS 27.2.1, 3840 x 2160 at
+  60 Hz) and Samsung television. It found: `GL_EXT_color_buffer_half_float`
+  present; a half-float IOSurface bound with `texImageIOSurface` is a
+  complete framebuffer, with no GL error; a plain layer given the surface
+  and a float `CAMetalLayer` fed by a blit both show it, so Metal is not
+  needed; `CAMetalLayer`'s own extended-range switch is not on tvOS; with
+  Match Dynamic Range on and the mode asked for, **the owner saw the
+  strips brighter than white in both routes, "all seven or nearly" of the
+  seven steps from 1.5 to 6 times white**; with it off, nothing changed
+  mode. Under a load that left the GPU about a frame behind, 15
+  screenshots over the two routes showed no frame before it was finished
+  (a test pattern cleared red first), with `glFlush` alone. The first
+  design, a Metal layer fed by a copy, was dropped for the plain layer.
+- **In the game, on the Apple TV** (the check app, 45 to 60 s on Surface,
+  Tone Mapping on, `GE_GLSHADOW_CHECK=1`):
+  - HDR Output on: the log has "this Apple TV and its television can
+    show HDR; highlights are taken to reach 4.00 times white" and "ge:
+    tvos: HDR Output on: the television is asked for an HDR mode; Match
+    Content is on"; 60 frames a second; 0 state mismatches in 418,078
+    queries, 18 asked of the driver in all, none more in play; the
+    device's screenshot, which is SDR, shows the picture whole and
+    upright through the layer, its snow clipped as a 2.83 times picture
+    must be there.
+  - HDR Output off, the same build: 60 frames a second, the 8-bit path.
+    Late loads and long frames are alike both ways (2 and 3 late loads,
+    the same hand model and 8 x 7 upload; the level's first frame 435
+    and 437 ms).
+  - Switched in play by `GE_HDR_FLIP=600` (new, an audit switch beside
+    `GE_HDR_FORCE`: HDR Output is held off for every second 600 frames),
+    three times each way: the layer goes and comes, the television is
+    given its mode back and asked again, 60 frames a second in both
+    states, 0 mismatches, and the 8-bit picture afterwards is the
+    ordinary one. Each switch has one frame of 350 to 390 ms (off: in
+    the drawing, the targets and their pipelines being remade for the
+    other format; on: 290 to 330 ms of it in the swap) and a second of
+    about 80 ms after a switch off. They fall inside the television's
+    2 s of black.
+- **Memory:** the two surfaces are 3840 x 2160 at 8 bytes a pixel, 66 MB
+  each, beside the float targets HDR Output has everywhere. They are
+  freed when HDR Output is turned off.
+- **A fault in MAC-007's commit, fixed here.** `gfx_hdr.inl` tested
+  `TARGET_OS_TV` without including `<TargetConditionals.h>`, which
+  `test_tvos_guards.py` fails (it did at `6e516dfe`, where the Mac's 62
+  harnesses, which do not run that test, passed). It compiled as meant,
+  because `gfx_opengl.cpp` includes the header before this file. The
+  file now includes it itself.
+- **Sources:** `port/src/port_tvos_hdr.m` and
+  `port/include/port_tvos_hdr.h` (new: the surfaces, the layer, the mode;
+  Objective-C, not strict tier), `port/src/port_edr_math.c` (new: HDR
+  Brightness' three sums, moved word for word out of
+  `port_macos_edr.c` so that tvOS compiles them without AppKit's calls),
+  `port/fast3d/gfx_hdr.inl`, `gfx_sdl2.cpp`, `gfx_pc.cpp` and
+  `gfx_hdr_dxgi.cpp` (strict tier; every edit under `TARGET_OS_TV` or
+  `__APPLE__`, bar `GE_HDR_FLIP` and the stubs' `#elif`),
+  `port/include/port_graphics_render.h`, `port/src/port_graphics.c` and
+  `port_option_help.c`, `CMakeLists.txt` (the two files, and IOSurface,
+  AVKit and CoreMedia for tvOS), `scripts/port/tvos_build.py` and
+  `tvos_device_bench.py` (`device-bench` and `device-smoke` take `--ini
+  K=V`, a `[display]` line for the run's midas.ini; 3 new cases in
+  `test_tvos_device_bench.py`, 10 in all).
+- **The simulator has none.** Its SDK declares no `texImageIOSurface`
+  (the device's does), so `port_tvos_hdr.m` compiles the call out under
+  `TARGET_OS_SIMULATOR` and says the system cannot: with `hdr_output=1`
+  saved, the simulator app played its 900 frames on the 8-bit path with
+  no error. CI builds the simulator trees, which is how this was found:
+  the first build of one here failed on that call.
+- **Checks on the Mac (2026-12-12, hidden):** the tvOS video trees for
+  the device and the simulator and a headless simulator tree build;
+  `test_tvos_guards.py`, `test_tvos_menu_rows.py`, `test_tvos_cmake.py`,
+  `test_tvos_build.py` and `test_tvos_device_bench.py` pass;
+  `test_macos_host.sh` (with the moved sums and the four row cases) and
+  the 62 Mac harnesses pass; the Mac game rebuilt and
+  `macos_platform.py check` is 15 of 15; settings placement and reset,
+  `perf_markers.py` and the standards check pass; the 64-bit gate in the
+  aarch64 container (401 and 446 files, 0 failed; 0 narrowings; 3
+  unprototyped calls, 24 casts and 1,662 overlay sites, all allowed or
+  reviewed). The Mac's smoke benchmark, the commit before against this
+  tree (`bench.py run --smoke --hidden`, three runs each): average
+  frames a second differ by -2% to +2% over the six cases, inside the
+  runs' own 1 to 6%; the Mac's and Windows' only new per-frame work is
+  `GE_HDR_FLIP`'s test of a cached number, so no profile was taken.
+- **The 20 missions on the Apple TV with HDR Output on (2026-12-12):**
+  `device-smoke --ini tone_mapping=1 --ini hdr_output=1`, 20 of 20 pass
+  in 1,705 s.
+- **Frame time on the Apple TV, and HDR Output's price there
+  (2026-12-12).** `device-bench` at 1080 lines (tvOS's default) and at
+  4K, Tone Mapping on, 3,600 frames a run, median ms a frame. The first
+  set ran one after another, each scenario three times (4K once): the
+  commit before, this tree with HDR Output off, then on.
+
+  | Scenario | 1080 before | 1080 off | 1080 on | 4K off | 4K on |
+  |---|---:|---:|---:|---:|---:|
+  | `cradle-fight` | 16.76 | 16.81 | 17.04 | 66.87 | 73.51 |
+  | `dam-walk` | 16.71 | 16.73 | 23.18 | 66.82 | 77.06 |
+  | `temple-4p` | 20.72 | 22.57 | 37.59 | 113.53 | 133.98 |
+
+  That set alone misleads: the Apple TV slows under benchmarks run one
+  after another, whatever is being measured, and HDR Output ran last.
+  Four more sets of `temple-4p` at 1080 (one run a case) show both
+  effects:
+  - **The Apple TV slows by about 40% when runs follow each other, and
+    two minutes idle restore it.** With HDR Output off and never on in
+    the set: the commit before 21.9 ms, this tree 26.9, the commit
+    before 29.1, this tree 30.2, in that order with a minute between.
+    Alternated with HDR-on runs, HDR Output off went 22.5, 31.4, 31.5,
+    31.8. After two idle minutes it took 22.5 and 21.8 again. Heat is
+    the likely cause (the box has no fan), but the system's thermal
+    state read "serious" through seven such runs and never changed, so
+    that is not shown.
+  - **HDR Output costs about 9 ms a frame in this scene, warm or
+    rested.** Alternated without a pause: off 31.4, 31.5, 31.8; on 39.8,
+    40.1, 40.5. Each after two idle minutes: off 22.5 and 21.8; on 30.8.
+  - **HDR Output off is unchanged from the commit before.** The two
+    alternated, each run after two and a half idle minutes: the commit
+    before 22.1, 21.3 and 21.0 ms; this tree 21.4, 21.2 and 21.0 (99th
+    percentile 25.7 to 27.6 and 25.5 to 26.4). Rested runs repeat within
+    about 1 ms, which the runs one after another never did.
+  - **Where it goes (2026-12-19, the tree reconfigured for Xcode's tvOS
+    27.3 SDK).** `temple-4p` at 1080, one run a case, each after two and
+    a half idle minutes, mean ms a frame; the steps were left out by
+    switches in the tree only for these runs. HDR Output off 19.8 and
+    20.5 (first and last of eleven); on 27.6 and 28.2, so about 8 ms.
+    On, without the last pass's draw: 22.9. Without the layer's update:
+    24.9. Without SDL's clear and swap: 26.2 (and 26.2 again in a second
+    set). The three savings (5.0, 3.0, 1.7) come to more than the 8, so
+    they overlap: a surface that is never drawn is likely cheaper for
+    tvOS to show as well. Read together, the last pass, tvOS's showing
+    of a 4K float layer and the second swap cost 2 to 3 ms each.
+  - **The last pass's sums are not the cost.** A plain copy in its place:
+    27.0 ms. The same sum with one `pow` (above the sRGB curve's toe,
+    scaling in linear light is a line): 27.8. With none: 27.5. So the
+    pass costs what moving a 4K half-float picture once more costs.
+  - **The television's HDR mode costs nothing.** HDR Output off with the
+    television asked for its HDR mode, rested: 20.5 ms, the same as off.
+    (The fetched log does not carry the line that says the television was
+    asked; the code is the one whose line was seen on 2026-12-12.)
+  - **Telling the driver the old frames are not needed did nothing.**
+    `glInvalidateFramebuffer` on the surface before the last pass, on
+    the window target after it, and on both: 28.1, 28.3, 28.3 and 28.3
+    against 28.1 for the tree as it is, in one set of seven.
+  - **The price as it stands:** with HDR Output on, a level that had room
+    to spare still holds 60 frames a second (Surface; `cradle-fight`
+    17.0 ms), `dam-walk` fell from 60 to about 43 in the long set (warm;
+    not measured rested), and four players on Temple from 50 frames a
+    second to 36 (2026-12-19) or from 44 to 32 (2026-12-12), rested. HDR
+    Output is off by default. At 4K the game is far under 60 either way.
+  - **What could lessen it, none tried:** pacing the frames by the
+    screen's own tick in place of SDL's second swap (about 2 ms);
+    surfaces of 1080 or 1440 lines while Low Res is on, which softens the
+    HUD and menus that are drawn at 4K today; a 10-bit surface in the
+    television's own encoding (PQ, BT.2020), which tvOS might show
+    without a conversion of its own, if OpenGL ES will draw into one;
+    HDR Brightness as a blend over the window target, which would spare
+    the pass but can only scale the encoded values, so it changes the
+    picture's contrast. No profile was taken: the device has no GPU pass
+    timer (Apple's OpenGL ES has no timer queries), and the game's own
+    sections cannot see tvOS's drawing.
+  - **For the next device benchmark:** leave two idle minutes before
+    each run, and alternate the builds being compared. Runs one after
+    another measure the order they ran in.
+- **The owner's look (2026-12-20):** the owner turned HDR Output on in
+  the game installed on their Apple TV 4K (the build of 2026-12-12, the
+  same HDR code) and said it looks good. They chose to leave the frame
+  cost as it is for now.

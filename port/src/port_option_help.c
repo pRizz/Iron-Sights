@@ -48,7 +48,10 @@ static const struct PortOptHelp sHelp[] = {
     { "tone_grain",         "With Tone Mapping: a subtle moving film grain." },
     { "tone_auto_exposure", "With Tone Mapping: darkens bright scenes (snow) like your eyes adjusting. Dark ones stay dark." },
     { "tone_adapt_speed",   "With Tone Mapping: how fast Auto Exposure adjusts. 100% is about half a second." },
-#ifdef __APPLE__
+#ifdef GE_TVOS
+    /* TV-006: the television changes mode for it, which tvOS allows with Match Dynamic Range on */
+    { "hdr_output",         "Brighter highlights on an HDR television. In the Apple TV's Video and Audio settings, turn on Match Dynamic Range or pick an HDR Format." },
+#elif defined(__APPLE__)
     /* MAC-007: no system switch on a Mac; the headroom is the screen's, and grows as an ordinary one is dimmed */
     { "hdr_output",         "Brighter highlights on an XDR display, or a dimmed one. First turned on, it starts at the next launch. Toggle: F2." },
 #else

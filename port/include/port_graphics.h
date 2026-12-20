@@ -10,7 +10,9 @@
  *   gfx_hdr_dxgi.cpp). Only while Windows has HDR on for that monitor.
  *   On macOS (MAC-007) the window's own float back buffer carries them, up
  *   to the screen's headroom above white (gfx_sdl2.cpp, port_macos_edr.c);
- *   the two settings in nits are Windows' alone.
+ *   on an Apple TV (TV-006) a layer over the picture shows them, to a
+ *   fixed headroom (port_tvos_hdr.h). The two settings in nits are
+ *   Windows' alone; HDR Brightness (port_edr_math.c) is the other two's.
  * - Baked Lighting: ray-traced ambient occlusion and bounce light baked into
  *   the room vertex colours once per stage on worker threads
  *   (port_baked_light.c, port_baked_trace.c); with Gun and Hands, a probe at

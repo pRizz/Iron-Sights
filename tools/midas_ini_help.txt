@@ -544,7 +544,8 @@ padN_stickmode.
   tone_adapt_speed    | 100        | [display] 25-400 (%): how fast it
                       |            | adapts (100: ~0.4 s to brighter
                       |            | scenes, ~1.7 s to darker)
-  hdr_output          | 0          | [display] HDR Output (Windows, macOS).
+  hdr_output          | 0          | [display] HDR Output (Windows, macOS,
+                      |            | Apple TV).
                       |            | 1 = graded highlights go above white;
                       |            | toggle F2. Windows: a DXGI scRGB swap
                       |            | chain presents the frame while Windows
@@ -556,15 +557,23 @@ padN_stickmode.
                       |            | The window is made float only when
                       |            | this is 1 at launch, so first turned
                       |            | on in play it starts with the next
-                      |            | launch
+                      |            | launch. Apple TV, tvOS 26 or later: a
+                      |            | layer over the picture shows them and
+                      |            | the television is asked for an HDR
+                      |            | mode, which tvOS grants with Match
+                      |            | Dynamic Range on (or set an HDR
+                      |            | Format); highlights are taken to
+                      |            | reach 4 times white
   hdr_peak            | 1000       | [display] Windows. 400-2000 nits: the
                       |            | display's peak brightness for HDR
                       |            | Output
   hdr_paper_white     | 200        | [display] Windows. 80-480 nits: the
                       |            | brightness of white (HUD, stock image)
                       |            | in HDR. macOS sets both by the screen
-  hdr_brightness      | 75         | [display] macOS. 0-100%: the share of
-                      |            | the screen's HDR range the whole
+  hdr_brightness      | 75         | [display] macOS, Apple TV. 0-100%:
+                      |            | the share of the screen's HDR range
+                      |            | (on an Apple TV, of 4 times white) the
+                      |            | whole
                       |            | picture takes with HDR Output on. 0
                       |            | keeps white at the screen's white, so
                       |            | only highlights go above it; 100

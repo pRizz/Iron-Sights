@@ -326,6 +326,78 @@ extern "C" bool gfx_sdl_mac_hdr_needs_restart(void) { return mac_float_declined;
 /* and this frame is a loading frame, shown black (gfx_sdl_swap_buffers_begin): */
 static bool mac_frame_hidden;
 extern "C" bool gfx_sdl_mac_frame_hidden(void) { return mac_frame_hidden; }
+#else
+/* TV-006 (FORK-082): HDR Output on an Apple TV. SDL's framebuffer there is
+ * 8-bit, so the renderer's last pass draws the frame into one of two
+ * half-float surfaces, in turn, and a layer over SDL's view shows the one
+ * just drawn (port_tvos_hdr.h, gfx_hdr.inl). The layer and the television's
+ * mode are UIKit's, so the main thread's: the render thread posts what it
+ * wants here and the main thread applies it, once a pass of
+ * gfx_sdl_handle_events. tvOS gives no headroom, so HDR Brightness shares a
+ * fixed one. */
+#include "port_tvos_hdr.h"
+static SDL_atomic_t tv_hdr_wanted;
+static bool tv_hdr_no_surfaces; /* the render thread's: none could be made, so none is asked for again */
+static int tv_hdr_turn;         /* the render thread's: the surface this frame is drawn into */
+
+/* main thread, once a pass of gfx_sdl_handle_events */
+static void tv_hdr_poll(void) {
+    static int applied = 0;
+    const int wanted = SDL_AtomicGet(&tv_hdr_wanted);
+    SDL_SysWMinfo info;
+    SDL_VERSION(&info.version);
+    if (wanted == applied || !wnd || !SDL_GetWindowWMInfo(wnd, &info)) {
+        return;
+    }
+    portTvosHdrPoll((void *)info.info.uikit.window, wanted);
+    applied = wanted;
+}
+
+/* The grade's peak and the pass's scale, as on a Mac, of the fixed headroom: */
+extern "C" float gfx_sdl_mac_edr_peak(void) {
+    return (float)portMacEdrGradePeak(PORT_TVOS_HDR_HEADROOM, g_PortGraphicsRender.hdr_brightness);
+}
+extern "C" float gfx_sdl_mac_edr_scale(void) {
+    return (float)portMacEdrPictureScale(PORT_TVOS_HDR_HEADROOM, g_PortGraphicsRender.hdr_brightness);
+}
+
+/* The six calls gfx_hdr.inl makes of a presenter (gfx_hdr_dxgi.h), on the
+ * render thread, and the surface whose turn it is. */
+extern "C" bool gfx_hdr_dxgi_target(SDL_Window *, uint32_t w, uint32_t h, unsigned) {
+    tv_hdr_no_surfaces = portTvosHdrMakeSurfaces((int)w, (int)h) == 0;
+    if (tv_hdr_no_surfaces) {
+        return false;
+    }
+    SDL_AtomicSet(&tv_hdr_wanted, 1);
+    return true;
+}
+extern "C" bool gfx_hdr_dxgi_lock(void) { return true; }
+extern "C" int gfx_sdl_tv_hdr_turn(void) { return tv_hdr_turn; }
+extern "C" bool gfx_hdr_dxgi_present(int) {
+    portTvosHdrShow(tv_hdr_turn);
+    tv_hdr_turn = (tv_hdr_turn + 1) % PORT_TVOS_HDR_SURFACES;
+    SDL_GL_SwapWindow(wnd); /* shows nothing new, the layer being over it: it paces the frames (measured) */
+    return true;
+}
+extern "C" void gfx_hdr_dxgi_shutdown(void) {
+    SDL_AtomicSet(&tv_hdr_wanted, 0);
+    portTvosHdrDropSurfaces();
+}
+extern "C" bool gfx_hdr_dxgi_failed(void) {
+#ifdef GE_COMPARE
+    return true; /* a comparison build's pictures are the 8-bit ones */
+#else
+    return tv_hdr_no_surfaces || portTvosHdrSystemOk() == 0;
+#endif
+}
+/* tvOS gives no nits and no headroom: both carry the fixed headroom, for the log's line */
+extern "C" bool gfx_hdr_dxgi_display(SDL_Window *, float *peak_nits, float *white_nits) {
+    *peak_nits = *white_nits = (float)PORT_TVOS_HDR_HEADROOM;
+    return portTvosHdrDisplayOk() != 0;
+}
+/* this frame is a loading frame, shown black (gfx_sdl_swap_buffers_begin): */
+static bool mac_frame_hidden;
+extern "C" bool gfx_sdl_mac_frame_hidden(void) { return mac_frame_hidden; }
 #endif
 
 static void mac_read_window_metrics(void) {
@@ -1068,6 +1140,8 @@ static void gfx_sdl_handle_events(void) {
     }
 #if defined(__APPLE__) && !TARGET_OS_TV
     mac_edr_poll(); /* MAC-007: HDR Output's request and the screen's headroom */
+#elif defined(__APPLE__)
+    tv_hdr_poll(); /* TV-006: HDR Output's layer and the television's mode */
 #endif
     while (SDL_PollEvent(&event)) {
 #ifdef GE_POSE_LAB
@@ -1512,12 +1586,12 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
     const uint64_t t1 = SDL_GetPerformanceCounter();
     /* port_late_loads.c: a stage's first frames are drawn, then shown black */
-#if defined(__APPLE__) && !TARGET_OS_TV
-    mac_frame_hidden = false; /* MAC-007: HDR Output's pass must not draw over a blanked frame */
+#ifdef __APPLE__
+    mac_frame_hidden = false; /* MAC-007, TV-006: HDR Output's pass must not show a blanked frame */
 #endif
     if (portLateLoadHideFrame()) {
         gfx_sdl_blank_back_buffer();
-#if defined(__APPLE__) && !TARGET_OS_TV
+#ifdef __APPLE__
         mac_frame_hidden = true;
 #endif
     }

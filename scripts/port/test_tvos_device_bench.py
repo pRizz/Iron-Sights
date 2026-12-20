@@ -75,6 +75,17 @@ class DeviceBench(unittest.TestCase):
         self.assertIn(("copy_from", CHECK, f"{tvos_device_bench.CACHES_ROOT}/bench.csv"), fake.calls)
         self.assertEqual(result["dam-walk"]["frame_ms_p50"]["median"], 16.0)
 
+    def test_device_bench_adds_its_settings_to_midas_ini(self):
+        # Arrange
+        fake = FakeDevice({"bench.csv": lambda env: bench_log()})
+        # Act
+        run_with(fake, lambda folder: tvos_device_bench.bench(
+            DEVICE, CHECK, folder, lowres=1080, repeats=1, scenarios=("dam-walk",), env={},
+            settings=("hdr_output=1",)))
+        # Assert: after the resolution, in the same [display] section
+        pushed = {call[2]: call[3] for call in fake.calls if call[0] == "copy_to"}
+        self.assertTrue(pushed[f"{tvos_device_bench.CACHES_ROOT}/midas.ini"].endswith("low_res=1080\nhdr_output=1\n"))
+
     def test_device_bench_hides_the_remote(self):
         # Arrange
         fake = FakeDevice({"bench.csv": lambda env: bench_log()})
@@ -104,10 +115,11 @@ def mission_console(frames):
 
 
 class DeviceSmoke(unittest.TestCase):
-    def smoke(self, console, log=lambda env: "ge: store: restored 0, pushed 0, 0 bytes\n"):
+    def smoke(self, console, log=lambda env: "ge: store: restored 0, pushed 0, 0 bytes\n", settings=()):
         self.fake = FakeDevice({"console": console, "dam.log": log})
         self.fake.files.update({f"{stage}.log": log for stage in tvos_device_bench.MISSIONS})
-        return run_with(self.fake, lambda folder: tvos_device_bench.smoke(DEVICE, CHECK, folder, env={}))
+        return run_with(self.fake, lambda folder: tvos_device_bench.smoke(
+            DEVICE, CHECK, folder, env={}, settings=settings))
 
     def test_device_smoke_runs_each_mission(self):
         # Act
@@ -120,6 +132,19 @@ class DeviceSmoke(unittest.TestCase):
         self.assertEqual(env["GE_TVOS_LOG"], "dam.log")
         self.assertEqual(len(results), 20)
         self.assertTrue(all(passed for _, passed, _ in results))
+
+    def test_device_smoke_pushes_its_settings_once(self):
+        # Act
+        self.smoke(mission_console(tvos_device_bench.MISSION_FRAMES), settings=("hdr_output=1",))
+        # Assert
+        pushed = [call[3] for call in self.fake.calls if call[0] == "copy_to"]
+        self.assertEqual(pushed, ["[display]\nhdr_output=1\n"])
+
+    def test_device_smoke_pushes_no_settings_file_unasked(self):
+        # Act
+        self.smoke(mission_console(tvos_device_bench.MISSION_FRAMES))
+        # Assert
+        self.assertEqual([call for call in self.fake.calls if call[0] == "copy_to"], [])
 
     def test_device_smoke_fails_a_run_the_icon_stage_took(self):
         # Act

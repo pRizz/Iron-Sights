@@ -52,8 +52,8 @@ uninstalls it (decision 2). The rest take the check app only, installed for the 
 uninstalled with its data, after a failure too (check_app); its log (GE_TVOS_LOG) and console go to
 build/tvos/device-run. `device-run` pushes each --push file into the game's root, launches it with
 the variables, screenshots it after --seconds and fetches each --fetch file. Task 6:
-    python3 scripts/port/tvos_build.py device-bench --rom ROM --device UDID [--lowres 0|1080]
-    python3 scripts/port/tvos_build.py device-smoke --rom ROM --device UDID
+    python3 scripts/port/tvos_build.py device-bench --rom ROM --device UDID [--lowres 0|1080] [--ini K=V ...]
+    python3 scripts/port/tvos_build.py device-smoke --rom ROM --device UDID [--ini K=V ...]
 measure frame time and play the 20 missions there (tvos_device_bench.py).
 """
 import argparse
@@ -577,6 +577,7 @@ def main(argv=None) -> int:
         tv.add_argument("--app", type=Path, default=CHECK_APP / "IronSights.app")
         tv.add_argument("--lowres", type=int, choices=(0, 1080), default=0, help="device-bench's 3D height")
         tv.add_argument("--repeats", type=int, default=3, help="device-bench's runs of each scenario")
+        tv.add_argument("--ini", action="append", default=[], metavar="K=V", help="a [display] line for midas.ini")
     args = parser.parse_args(argv)
     if args.command == "app":
         device = args.sdk == "appletvos"
@@ -597,10 +598,11 @@ def main(argv=None) -> int:
                    push=[path.resolve(strict=True) for path in args.push])
     elif args.command == "device-bench":
         on_apple_tv(args.app.resolve(), args.rom.resolve(strict=True), args.device, lambda bundle_id, where:
-                    tvos_device_bench.bench(args.device, bundle_id, where, args.lowres, args.repeats, env=DEVICE_ENV))
+                    tvos_device_bench.bench(args.device, bundle_id, where, args.lowres, args.repeats, env=DEVICE_ENV,
+                                            settings=args.ini))
     elif args.command == "device-smoke":
         results = on_apple_tv(args.app.resolve(), args.rom.resolve(strict=True), args.device, lambda bundle_id, where:
-                              tvos_device_bench.smoke(args.device, bundle_id, where, DEVICE_ENV))
+                              tvos_device_bench.smoke(args.device, bundle_id, where, DEVICE_ENV, settings=args.ini))
         return 0 if all(passed for _, passed, _ in results) else 1
     elif args.command == "check-storage":
         on_tv = is_apple_tv(args.device)

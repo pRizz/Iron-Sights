@@ -16,7 +16,8 @@
 # rule for a file panel's answer and that AppKit has every message the panel
 # code sends, with the types it was written for. No panel is opened. And,
 # built on its own from test_macos_edr.c (MAC-007), port/src/port_macos_edr.c's
-# two rules for HDR Output and the same check of the messages it sends. And,
+# two rules for HDR Output, the same check of the messages it sends, and HDR
+# Brightness' sums (port/src/port_edr_math.c, shared with tvOS since TV-006). And,
 # built on their own from test_macos_keys.c and test_macos_display_mode.c
 # (MAC-003 Task 10), the ten Option and Command key names the game reads in
 # a midas.ini from Windows, Linux or a Mac (port/src/port_key_names.c since
@@ -93,7 +94,8 @@ for width in $widths; do
     # two rules. No window is made.
     # shellcheck disable=SC2046  # harness_flags prints separate flags
     "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
-        -DGE_VIDEO=1 scripts/port/test_macos_edr.c port/src/port_macos_edr.c port/src/port_macos_panel.c \
+        -DGE_VIDEO=1 scripts/port/test_macos_edr.c port/src/port_macos_edr.c port/src/port_edr_math.c \
+        port/src/port_macos_panel.c \
         port/src/port_macos.c -framework CoreGraphics -lobjc -o "$work/edr$width"
     "$work/edr$width"
     # The tvOS form of the bundle's resources and the player's folder
@@ -103,5 +105,18 @@ for width in $widths; do
         -DGE_TVOS=1 scripts/port/test_tvos_root.c port/src/port_macos_data.c \
         -framework CoreFoundation -o "$work/tvosroot$width"
     "$work/tvosroot$width"
+    # Which Apple builds show the HDR rows (MAC-007, TV-006): the Mac and the
+    # Apple TV show HDR Output and HDR Brightness, never the rows in nits;
+    # a comparison build of either shows none. Compiled only.
+    for rows in "1 0 1" "1 0 1 -DGE_TVOS=1" "0 0 0 -DGE_COMPARE=1" "0 0 0 -DGE_TVOS=1 -DGE_COMPARE=1"; do
+        # shellcheck disable=SC2086  # $rows is three numbers and the build's flags
+        set -- $rows
+        expect_output=$1 expect_nits=$2 expect_brightness=$3
+        shift 3
+        # shellcheck disable=SC2046  # harness_flags prints separate flags
+        "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include -fsyntax-only \
+            -DEXPECT_OUTPUT="$expect_output" -DEXPECT_NITS="$expect_nits" -DEXPECT_BRIGHTNESS="$expect_brightness" \
+            "$@" scripts/port/test_hdr_rows.c
+    done
     echo "test_macos_host: PASS ($width-bit)"
 done

@@ -102,33 +102,8 @@ int portMacEdrDisplayReady(int floatBackBuffer, double potential)
     return floatBackBuffer && potential > 1.0;
 }
 
-double portMacEdrPeak(double current)
-{
-    /* written so that a NaN, which compares false, also gives 1 */
-    return (current > 1.0) ? current : 1.0;
-}
-
-double portMacEdrPictureScale(double current, int percent)
-{
-    const double headroom = portMacEdrPeak(current);
-
-    /* the ends without pow, so 0% is exactly the picture from before */
-    if (percent <= 0)
-    {
-        return 1.0;
-    }
-    if (percent >= 100)
-    {
-        return headroom;
-    }
-    /* the builtin: <math.h> in the game's build is the N64 one, which declares no pow here */
-    return __builtin_pow(headroom, percent / 100.0);
-}
-
-double portMacEdrGradePeak(double current, int percent)
-{
-    return portMacEdrPeak(current) / portMacEdrPictureScale(current, percent);
-}
+/* portMacEdrPeak, portMacEdrPictureScale and portMacEdrGradePeak, which ask
+ * AppKit nothing, are in port_edr_math.c, shared with the Apple TV (TV-006). */
 
 /* The checks every call here shares: AppKit's thread, its messages and a
  * window. */

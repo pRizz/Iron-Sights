@@ -293,7 +293,8 @@ int portMacMessageIsThere(const char *className, const char *selector, int onCla
  * grade's highlights, the headroom over that scale. At 0 they are 1 and
  * the headroom, the picture from before the setting; at 100 the headroom
  * and 1. A share outside the range is held to its ends. None of these
- * asks AppKit anything. */
+ * asks AppKit anything: the three are in port_edr_math.c, which the tvOS
+ * build compiles too (TV-006), giving them its fixed headroom. */
 int portMacEdrMissing(const char **className, const char **selector);
 int portMacEdrSetWanted(void *nsWindow, int wanted);
 int portMacEdrLayerHasSwitch(const char *layerClassName);

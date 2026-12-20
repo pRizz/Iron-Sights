@@ -527,7 +527,8 @@ software; give that run `--timeout-scale 4`.
   slider, HDR Brightness (`hdr_brightness`, 0 to 100%, default 75), shares
   that headroom: the pass at swap shows the whole frame the headroom to
   the power of the share brighter, and the grade's peak is what is left
-  (`portMacEdrPictureScale` and `portMacEdrGradePeak`). The window reads
+  (`portMacEdrPictureScale` and `portMacEdrGradePeak`, in
+  `port/src/port_edr_math.c` since the Apple TV shares them). The window reads
   what it is given as extended sRGB, so the pass scales in that curve's
   linear light, and at 0% copies the frame untouched. There is no second
   presenter as on Windows: a game

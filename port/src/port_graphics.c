@@ -130,7 +130,9 @@ static const char *hdrNote(void)
     switch (g_PortGraphicsRender.hdr_state) {
     case PORT_HDR_UNSUPPORTED: return " (unavailable here)";
     case PORT_HDR_RESTART: return " (starts when the game is next launched)"; /* MAC-007 */
-#ifdef __APPLE__
+#ifdef GE_TVOS
+    case PORT_HDR_SDR_DISPLAY: return " (this television has no HDR)"; /* TV-006 */
+#elif defined(__APPLE__)
     case PORT_HDR_SDR_DISPLAY: return " (this display has no HDR headroom)"; /* MAC-007 */
 #else
     case PORT_HDR_SDR_DISPLAY: return " (turn on HDR in Windows display settings)";

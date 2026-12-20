@@ -1931,7 +1931,29 @@ fixed. The owner decided both the same day: the Apple TV buttons now open the
 guide and say a Mac and an Apple developer account are needed, and
 What's New has a line for the Apple TV (FORK-124).
 
-**Sources:** `cmake/tvos.cmake` (new), `CMakeLists.txt`,
+TV-006 (2026-12-12, at the owner's request, after the plan was done):
+HDR Output on the Apple TV. The plan's non-goal "HDR" was lifted by the
+owner for it, and its decisions 8 (the game asks the television for an
+HDR mode) and 9 (highlights are taken to reach a fixed 4 times white)
+are the owner's of that day. What it is, why it is not the Mac's route,
+the probe on the Apple TV and every measurement are in
+[FORK-082](FORK-082.md) under "HDR Output on Apple TV". For this entry:
+the tvOS build now shows the Graphics rows HDR Output and HDR Brightness
+(tvOS 26 or later; before that the row says it is unavailable); the app
+links IOSurface, AVKit and CoreMedia as well; `port/src/port_tvos_hdr.m`
+is its sixth Objective-C file; and `tvos_build.py device-bench` and
+`device-smoke` take `--ini K=V`, a `[display]` line for the run's
+`midas.ini`, which is how both ran with HDR Output on
+(`tvos_device_bench.py`; 3 new cases in `test_tvos_device_bench.py`).
+`device-bench` runs one after another measure their order: the Apple TV
+slows by about 40% under them and two idle minutes restore it
+([FORK-082](FORK-082.md)); [the guide](../scripts/port/tvos.md) says
+how to space runs.
+On `macos/strict` since 2026-12-20 and not on `main`: its renderer files
+are strict tier.
+
+**Sources:** `port/src/port_tvos_hdr.m` (new, TV-006),
+`port/include/port_tvos_hdr.h` (new, TV-006), `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),
 `.github/workflows/windows-release.yml` (its tests job),

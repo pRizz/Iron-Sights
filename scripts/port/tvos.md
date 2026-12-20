@@ -186,6 +186,22 @@ Saves stay on this Apple TV: they are not synced through iCloud.
   (`[display] low_res = 1080`, tvOS's default), since 4K could not keep 60
   frames a second on the Apple TV 4K; the menus stay sharp. The key can
   be changed in `midas.ini`; the Resolution row is not shown on tvOS.
+- **HDR Output** (TV-006, FORK-082; tvOS 26 or later, and not yet on
+  `main`): Gameplay > Iron Sights > Graphics > HDR Output shows the
+  picture brighter than white on an HDR television, and HDR Brightness
+  below it sets how much of that range the whole picture takes (75% to
+  start; 0% leaves white where it was and lifts highlights only). The
+  game asks the television for its HDR mode while HDR Output is on, so
+  the screen goes black for about two seconds when it is turned on or
+  off. For that, turn on **Match Dynamic Range** on the Apple TV
+  (Settings > Video and Audio > Match Content), or set its Format to an
+  HDR one. With neither, the television stays in SDR and the picture
+  only clips; the game cannot tell, so it does not warn. tvOS does not
+  say how bright the television can go, so highlights are taken to reach
+  4 times white. It is best with Tone Mapping on. It costs frames: a
+  light level holds 60 a second, Dam fell to about 43 and four players
+  on Temple from 50 to 36 (FORK-082 has the runs and where the time
+  goes).
 - **Not on tvOS:** Display Mode, Resolution, Mute in Background, Mouse
   Auto-Aim, the Custom Texture Packs page, What's New's full list, Exit
   Game and crash reporting, which tvOS cannot honour or the Apple TV has
@@ -229,6 +245,14 @@ python3 scripts/port/tvos_build.py device-smoke --rom "ROM" --device UDID
 python3 scripts/port/tvos_build.py check-storage --rom "ROM" --device UDID
 ```
 
+`device-bench` and `device-smoke` take `--ini K=V`, a `[display]` line
+for the run's `midas.ini` (`--ini hdr_output=1`). What ran before a
+`device-bench` run changes it: the Apple TV slows by about 40% when
+heavy runs follow each other (one scene took 21.9 ms, then 26.9, 29.1
+and 30.2 over four runs of two builds) and two idle minutes restore it
+(FORK-082). Leave two idle minutes before each run and alternate the
+builds being compared.
+
 The full task check, from the simulator's trees to the Apple TV, is in
 [TV-004's plan](apple_tv_tv_004.md) ("Task check"); it takes about 40
 minutes, most of it the simulator's mission smoke.
@@ -258,6 +282,11 @@ anything made from one (`CONTRIBUTING.md`).
 - Two controllers at once have not been seen on the device.
 - The DualSense's touchpad, light bar and adaptive triggers are unused.
 - No `Release` build has been measured; every check used `Debug`.
+- HDR Output has run on one Apple TV and one television. Leaving for the
+  Home screen and coming back with it on, a television without HDR, Dolby
+  Vision and tvOS 26 itself have not been tried. Its cost in frames has
+  not been reduced: the last pass, tvOS's showing of the 4K float layer
+  and the second swap share it (FORK-082).
 - The app's version is always 1.0 (1), whatever the build.
 - The tools sign with the login keychain's one Apple Development
   identity; with several there is no way to choose.
