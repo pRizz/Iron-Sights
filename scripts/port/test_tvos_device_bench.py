@@ -86,6 +86,16 @@ class DeviceBench(unittest.TestCase):
         pushed = {call[2]: call[3] for call in fake.calls if call[0] == "copy_to"}
         self.assertTrue(pushed[f"{tvos_device_bench.CACHES_ROOT}/midas.ini"].endswith("low_res=1080\nhdr_output=1\n"))
 
+    def test_device_bench_starts_with_hdr_output_off(self):
+        # Arrange
+        fake = FakeDevice({"bench.csv": lambda env: bench_log()})
+        # Act
+        run_with(fake, lambda folder: tvos_device_bench.bench(
+            DEVICE, CHECK, folder, lowres=1080, repeats=1, scenarios=("dam-walk",), env={}))
+        # Assert: the game's own default is on, and a run without it is the baseline
+        pushed = {call[2]: call[3] for call in fake.calls if call[0] == "copy_to"}
+        self.assertTrue(pushed[f"{tvos_device_bench.CACHES_ROOT}/midas.ini"].endswith("low_res=1080\nhdr_output=0\n"))
+
     def test_device_bench_hides_the_remote(self):
         # Arrange
         fake = FakeDevice({"bench.csv": lambda env: bench_log()})

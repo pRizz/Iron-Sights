@@ -13,7 +13,8 @@ The days before 2026-12-05 were written on that day from the commit history.
 
 ## 2026-12-20
 
-- Added HDR Output on Apple TV (tvOS 26 or later): a picture brighter than white on an HDR television; turn on Match Dynamic Range in the Apple TV's Video and Audio settings first (Iron Sights > Graphics) ([FORK-082](fork_changes/FORK-082.md), [FORK-123](fork_changes/FORK-123.md))
+- Added HDR Output on Apple TV (tvOS 26 or later), on to start: a picture brighter than white on an HDR television; turn on Match Dynamic Range in the Apple TV's Video and Audio settings first (Iron Sights > Graphics) ([FORK-082](fork_changes/FORK-082.md), [FORK-123](fork_changes/FORK-123.md))
+- Changed HDR Output to start on in new Mac installs: highlights are brighter on an XDR display or a dimmed one, and nothing changes otherwise; others can turn it on in Iron Sights > Graphics ([FORK-082](fork_changes/FORK-082.md))
 
 ## 2026-12-19
 

@@ -34,7 +34,8 @@ light baking.
 - **On by default:** the Windows, Linux and browser builds start with Tone
   Mapping and Baked Lighting on and the Vibrant Look (its values are the
   slider defaults and the fresh midas.ini's), Gun and Hands on. HDR Output
-  started off, and has started on in the Windows builds since 2026-12-19.
+  started off, and has started on in the Windows builds since 2026-12-19
+  and in the Mac and Apple TV builds since 2026-12-20.
 - **HDR Output was opt-in until 2026-12-19,** because it only runs while
   Windows HDR is on and its presenter had not been seen on an HDR display.
   See **HDR Output on by default** below.
@@ -75,11 +76,49 @@ the fresh `midas.ini` (`port/src/video.c`) writes that figure.
 - **macOS and Apple TV were written here as having none,** which was true
   of `main` that day. Both have a presenter on `macos/strict` (**HDR
   Output on macOS** and **HDR Output on Apple TV** below), made before
-  this request reached that branch, and both still start at 0 there after
-  `main` was merged in on 2026-12-20. Whether the request covers them is
-  the owner's to say, asked that day: on a Mac the setting makes the
-  window a float one at launch, and on an Apple TV it changes the
-  television's mode and costs about 8 ms a frame in the heaviest scene.
+  this request reached that branch.
+- **On in the Mac and Apple TV builds too (2026-12-20, the owner's
+  word).** Asked whether the request covers them, with the Mac alone
+  recommended, the owner said both. `PORT_HDR_OUTPUT_DEFAULT` is now
+  `PORT_HDR_OUTPUT_AVAILABLE`: 1 in the Windows builds and in every Mac
+  and Apple TV build but a comparison one, 0 elsewhere.
+  - **What a Mac player gets:** a new install launches with the float
+    window, and highlights go above white wherever the screen has
+    headroom, which an XDR display always has and another gains as it is
+    dimmed. On a screen with none the grade stays at white. A float
+    window with anti-aliasing off differs from the 8-bit one by up to 3
+    levels in 255 (**HDR Output on macOS** below), which every new
+    install now has. The smoke benchmark measured HDR Output on as the
+    faster setting on this Mac.
+  - **What an Apple TV player gets:** on tvOS 26 or later with an HDR
+    television, a new install asks the television for its HDR mode at
+    launch (about two seconds of black with Match Dynamic Range on) and
+    pays HDR Output's price, about 8 ms a frame in the heaviest scene.
+    tvOS before 26, the simulator and a television without HDR stay as
+    they were.
+  - **Not tried, and the risk in this default:** an Apple TV with Match
+    Dynamic Range off and an SDR Format. tvOS then leaves the television
+    in SDR and the game cannot tell, so it still shows its HDR layer.
+    What that looks like has not been seen; with HDR Brightness at 75%
+    the whole picture is scaled up, so it may clip. The owner's look at
+    it is asked for before this reaches `main`.
+  - **Capture and benchmark runs are as before:** every harness that
+    sets `GE_WINDOW` starts with HDR Output off (above), which is all of
+    them on a Mac (`bench.py`, `late_load_audit.py`, the play harness,
+    the platform check). `device-bench` on the Apple TV has no
+    `GE_WINDOW`, so it now writes `hdr_output=0` unless `--ini` gives
+    the key (`tvos_device_bench.py`, a new case in
+    `test_tvos_device_bench.py`): its baseline stays the one measured.
+    `device-smoke` plays the missions with what a player gets.
+  - **Checks (2026-12-20):** `test_graphics.c`'s default failed first
+    and passes (`test_ads.sh`); `macos_harnesses.sh` 63 passed, 2 skipped
+    by name; the platform check has a new case, (p), a game with no HDR
+    setting saved and without `GE_WINDOW`, which failed while it ran as a
+    capture run and passes as a player's launch (16 of 16; its log has
+    the float back buffer, the headroom and the extended range); the
+    check app on the owner's Apple TV with no HDR setting saved logged
+    `HDR Output on: the television is asked for an HDR mode; Match
+    Content is on`.
 - **Existing midas.ini files keep `hdr_output=0`:** the game writes every
   setting whenever one is saved, so a saved default cannot be told from a
   choice, and no migration was added. The row, F2, or Reset This Page on
@@ -269,7 +308,8 @@ one). All keys are `[display]`:
     Insert hotkey also turns it on.
   - **Not in a Look:** HDR calibration and Baked Lighting.
 - **HDR Output** (`hdr_output`, default 1 in the Windows builds since
-  2026-12-19 and 0 before; 0 in every other build; **HDR Peak Brightness**
+  2026-12-19 and in the Mac and Apple TV builds since 2026-12-20, 0
+  before and in every other build; **HDR Peak Brightness**
   `hdr_peak`, 400-2000 nits, default 1000; **HDR Paper White**
   `hdr_paper_white`, 80-480 nits, default 200), on Windows; since
   2026-12-11 HDR Output alone is also on macOS, by another route (**HDR
@@ -1134,8 +1174,8 @@ here uses Metal.
   (`PORT_HDR_OUTPUT_AVAILABLE` and `PORT_HDR_BRIGHTNESS_AVAILABLE` are 1
   for every Apple build but a comparison one;
   `scripts/port/test_hdr_rows.c`, compiled four ways by
-  `test_macos_host.sh`, holds that). `hdr_output` stays 0 by default and
-  `hdr_brightness` 75. It switches in play, with no relaunch. A Siri
+  `test_macos_host.sh`, holds that). `hdr_output` was 0 by default until 2026-12-20 and is 1
+  since (**HDR Output on by default** above); `hdr_brightness` is 75. It switches in play, with no relaunch. A Siri
   Remote has no F2, so the rows are the way in; a keyboard paired with the
   Apple TV was not tried. The row's help says what to set on the Apple TV
   (`port/src/port_option_help.c`, `tools/midas_ini_help.txt`).
@@ -1334,7 +1374,8 @@ here uses Metal.
     17.0 ms), `dam-walk` fell from 60 to about 43 in the long set (warm;
     not measured rested), and four players on Temple from 50 frames a
     second to 36 (2026-12-19) or from 44 to 32 (2026-12-12), rested. HDR
-    Output is off by default. At 4K the game is far under 60 either way.
+    Output was off by default then and is on since 2026-12-20. At 4K the
+    game is far under 60 either way.
   - **What could lessen it, none tried:** pacing the frames by the
     screen's own tick in place of SDL's second swap (about 2 ms);
     surfaces of 1080 or 1440 lines while Low Res is on, which softens the
@@ -1361,8 +1402,8 @@ at `5604d1b9`, 21 commits, was merged over the Apple TV commit `76806b50`;
 "before" below is `76806b50` and "after" the merge.
 - **What the merge had to settle.** `main` had made HDR Output start on in
   Windows and had written that the Mac and the Apple TV have none (see
-  **HDR Output on by default** above, corrected there); their default stays
-  0. The README's Graphics line, `tools/midas_ini_help.txt` and
+  **HDR Output on by default** above, corrected there); their default stayed
+  0 in the merge and became 1 the same day, at the owner's word. The README's Graphics line, `tools/midas_ini_help.txt` and
   [FORK-123](FORK-123.md) took both sides' text. `main`'s ROM setup window
   and this branch's pipeline warm-up had both taken FORK-131: the warm-up,
   not yet on `main`, is now [FORK-134](FORK-134.md), in its file, the

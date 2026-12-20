@@ -548,8 +548,8 @@ padN_stickmode.
                       |            | adapts (100: ~0.4 s to brighter
                       |            | scenes, ~1.7 s to darker)
   hdr_output          | 1          | [display] HDR Output (Windows, macOS,
-                      |            | Apple TV; it starts at 1 on Windows
-                      |            | and at 0 on the others).
+                      |            | Apple TV; the other builds have none
+                      |            | and start at 0).
                       |            | 1 = graded highlights go above white;
                       |            | toggle F2. Windows: a DXGI scRGB swap
                       |            | chain presents the frame while Windows

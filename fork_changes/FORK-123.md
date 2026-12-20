@@ -1950,7 +1950,11 @@ slows by about 40% under them and two idle minutes restore it
 ([FORK-082](FORK-082.md)); [the guide](../scripts/port/tvos.md) says
 how to space runs.
 On `macos/strict` since 2026-12-20 and not on `main`: its renderer files
-are strict tier.
+are strict tier. HDR Output starts on in a new install since that day
+(the owner's word; [FORK-082](FORK-082.md), "HDR Output on by default"),
+and `device-bench` writes `hdr_output=0` unless `--ini` gives the key, so
+its baseline is still measured without it (a fourth new case in
+`test_tvos_device_bench.py`).
 
 The guide for an AI agent (2026-12-19, owner's request): `tvos.md` now
 opens with a tip that recommends building with an AI coding agent,

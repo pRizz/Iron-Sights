@@ -16,7 +16,8 @@ environment names is caught by the file, and no run of the case can be heard.
 Case (o) is HDR Output (MAC-007, FORK-082): the window's back buffer is a float one, the game
 asks AppKit for the window's extended range and reads the screen's headroom, and the renderer's
 remembered GL state still matches the driver's with the pass at swap in each frame. The window is
-hidden, so nothing is shown brighter than white: that is the owner's to look at.
+hidden, so nothing is shown brighter than white: that is the owner's to look at. Case (p) is the
+same game with no HDR setting saved: HDR Output starts on in a new install (FORK-082, 2026-12-20).
 """
 from pathlib import Path
 import os
@@ -258,20 +259,33 @@ def hdr_problems(log: str) -> list[str]:
     return problems
 
 
-def case_hdr_output_starts(context: 'Context') -> list[str]:
-    """(o) The stand-in bundle with hdr_output=1 and hdr_brightness=50 in its midas.ini plays Dam
-    with HDR Output running: GE_HDR_FORCE=1 runs it whatever the host's screen can show, and GE_GLSHADOW_CHECK=1
-    compares the remembered GL state with the driver's at every query."""
+def hdr_run_problems(context: 'Context', home_name: str, hdr_ini: str, without: tuple[str, ...] = ()) -> list[str]:
+    """The stand-in bundle plays Dam from HOME_NAME with HDR_INI after the windowed settings in its
+    midas.ini and without the variables in WITHOUT, and must run HDR Output: GE_HDR_FORCE=1 runs it
+    whatever the host's screen can show, and GE_GLSHADOW_CHECK=1 compares the remembered GL state with
+    the driver's at every query."""
     program = place_bundle(context)
-    home = context.folder/'home o'
+    home = context.folder/home_name
     root = home/PLAYER_FOLDER
     root.mkdir(parents=True)
-    (root/'midas.ini').write_text(lp64_play_run.WINDOWED_INI + HDR_INI, encoding='ascii')
+    (root/'midas.ini').write_text(lp64_play_run.WINDOWED_INI + hdr_ini, encoding='ascii')
     try:
-        run = context.run(program, home, {'GE_HDR_FORCE': '1', 'GE_GLSHADOW_CHECK': '1'})
+        run = context.run(program, home, {'GE_HDR_FORCE': '1', 'GE_GLSHADOW_CHECK': '1'}, without)
     finally:
         stop_all(program)
     return context.checked(run) + hdr_problems(run.log)
+
+
+def case_hdr_output_starts(context: 'Context') -> list[str]:
+    """(o) With hdr_output=1 and hdr_brightness=50 saved, the game runs HDR Output."""
+    return hdr_run_problems(context, 'home o', HDR_INI)
+
+
+def case_hdr_output_starts_by_default(context: 'Context') -> list[str]:
+    """(p) With no HDR setting saved, as in a new install, the game runs HDR Output. It runs without
+    GE_WINDOW, as a player's game does: that variable marks a capture run, which starts with HDR Output
+    off whatever the default (portGraphicsCaptureDefaults)."""
+    return hdr_run_problems(context, 'home p', '', without=('GE_WINDOW',))
 
 
 # Registered by macos_platform_cases.strict_cases: (name, title, function, without_rom).
@@ -281,4 +295,5 @@ CASES = (
     ('j', 'the worker ends with its game', case_worker_ends_with_game, False),
     ('n', 'the icon worker opens no sound device', case_worker_opens_no_sound_device, False),
     ('o', 'HDR Output starts', case_hdr_output_starts, False),
+    ('p', 'HDR Output starts by default', case_hdr_output_starts_by_default, False),
 )

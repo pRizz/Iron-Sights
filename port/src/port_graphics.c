@@ -107,7 +107,7 @@ void portGraphicsCaptureDefaults(void)
     extern char *getenv(const char *);
     if (getenv("GE_WINDOW") == NULL) return;
     g_PortGraphicsRender.tone_mapping = 0;
-    g_PortGraphicsRender.hdr_output = 0; /* on by default on Windows: float targets on an HDR desktop */
+    g_PortGraphicsRender.hdr_output = 0; /* on by default where it exists: float targets, and on a Mac a float window */
     bakedOn = 0;
 }
 

@@ -368,13 +368,15 @@ Saves stay on this Apple TV: they are not synced through iCloud.
   `main`): Gameplay > Iron Sights > Graphics > HDR Output shows the
   picture brighter than white on an HDR television, and HDR Brightness
   below it sets how much of that range the whole picture takes (75% to
-  start; 0% leaves white where it was and lifts highlights only). The
+  start; 0% leaves white where it was and lifts highlights only). A new
+  install starts with HDR Output on (2026-12-20). The
   game asks the television for its HDR mode while HDR Output is on, so
   the screen goes black for about two seconds when it is turned on or
   off. For that, turn on **Match Dynamic Range** on the Apple TV
   (Settings > Video and Audio > Match Content), or set its Format to an
   HDR one. With neither, the television stays in SDR and the picture
-  only clips; the game cannot tell, so it does not warn. tvOS does not
+  only clips; the game cannot tell, so it does not warn, and that case
+  has not been looked at: turn HDR Output off there. tvOS does not
   say how bright the television can go, so highlights are taken to reach
   4 times white. It is best with Tone Mapping on. It costs frames: a
   light level holds 60 a second, Dam falls from 59 to about 51 and four
@@ -424,7 +426,9 @@ python3 scripts/port/tvos_build.py check-storage --rom "ROM" --device UDID
 ```
 
 `device-bench` and `device-smoke` take `--ini K=V`, a `[display]` line
-for the run's `midas.ini` (`--ini hdr_output=1`). What ran before a
+for the run's `midas.ini` (`--ini hdr_output=1`). `device-bench` runs
+with HDR Output off unless that key is given; `device-smoke` runs with
+what a new install has, HDR Output on. What ran before a
 `device-bench` run changes it: the Apple TV slows by about 40% when
 heavy runs follow each other (one scene took 21.9 ms, then 26.9, 29.1
 and 30.2 over four runs of two builds) and two idle minutes restore it

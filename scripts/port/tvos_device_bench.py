@@ -56,9 +56,12 @@ def push_text(device: str, bundle_id: str, folder: Path, name: str, text: str) -
 def bench_run(device: str, bundle_id: str, folder: Path, scenario: dict, lowres: int, env: dict,
               settings=()) -> dict:
     """One measured run of SCENARIO at LOWRES, with SETTINGS ([display] lines such as hdr_output=1)
-    after it in midas.ini; bench_metrics.run_metrics of its frame log."""
+    after it in midas.ini; bench_metrics.run_metrics of its frame log. HDR Output, on by default in
+    the game (FORK-082), is off unless SETTINGS says: the baseline does not wait on the television."""
+    baseline = [] if any(line.startswith("hdr_output=") for line in settings) else ["hdr_output=0"]
     push_text(device, bundle_id, folder, "route.rec", bench_plan.route_text(scenario))
-    push_text(device, bundle_id, folder, "midas.ini", bench_plan.ini_text([f"low_res={lowres}", *settings]))
+    push_text(device, bundle_id, folder, "midas.ini",
+              bench_plan.ini_text([f"low_res={lowres}", *baseline, *settings]))
     push_text(device, bundle_id, folder, "bench.csv", "")   # a run that writes none fails to parse
     run = bench_plan.run_env(scenario, "", "", "bench.csv", "route.rec")
     for name in NOT_ON_DEVICE:

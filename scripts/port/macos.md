@@ -521,7 +521,8 @@ software; give that run `--timeout-scale 4`.
   before and after a pass (it only lists), and delete nothing in the
   real home on the game's behalf.
 - **HDR Output** (MAC-007, FORK-082; on `macos/strict` until the laptop lands
-  it). Graphics > HDR Output and F2 are there on a Mac; HDR Peak
+  it). Graphics > HDR Output and F2 are there on a Mac, and a new install
+  starts with it on (2026-12-20); HDR Peak
   Brightness and HDR Paper White are not, because macOS sets white by the
   screen's brightness and gives the headroom above it. The Mac's own
   slider, HDR Brightness (`hdr_brightness`, 0 to 100%, default 75), shares
@@ -751,12 +752,13 @@ for headless and not watched.
 | (m) | a `HOME` too long for the player's folder: `could not name`, status 4, nothing made in `HOME` or the bundle | | `main` |
 | (n) | a game started as the icon worker opens SDL's dummy sound driver, though the environment names the one that writes a file | ROM, video | `main` |
 | (o) | HDR Output saved on (MAC-007): a float back buffer, the window's extended range asked for, the screen's headroom read, and the remembered GL state the driver's | ROM, video | branch |
+| (p) | no HDR setting saved, as in a new install: HDR Output runs all the same, checked as in (o) | ROM, video | branch |
 
 A blank "Needs" runs with or without the ROM (the folder-making half
-alone without it). So the check runs 15 cases with the ROM (cases (h)
-to (j), (n) and (o) are in `macos_platform_strict_cases.py`, which `main`
+alone without it). So the check runs 16 cases with the ROM (cases (h)
+to (j), (n), (o) and (p) are in `macos_platform_strict_cases.py`, which `main`
 has had since the branch landed on 2026-12-06; "branch" in the table is
-where a case was made, and (o) is on MAC-007's branch until that lands),
+where a case was made, and (o) and (p) are on MAC-007's branch until that lands),
 and 7 without it: (a) to (e), (l) and (m). CI's
 `macos-arm64-tests` job runs the headless `--no-rom` check and the
 tool's unit tests (`test_macos_platform.py`,
