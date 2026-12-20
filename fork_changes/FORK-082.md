@@ -96,12 +96,29 @@ the fresh `midas.ini` (`port/src/video.c`) writes that figure.
     pays HDR Output's price, about 8 ms a frame in the heaviest scene.
     tvOS before 26, the simulator and a television without HDR stay as
     they were.
-  - **Not tried, and the risk in this default:** an Apple TV with Match
-    Dynamic Range off and an SDR Format. tvOS then leaves the television
-    in SDR and the game cannot tell, so it still shows its HDR layer.
-    What that looks like has not been seen; with HDR Brightness at 75%
-    the whole picture is scaled up, so it may clip. The owner's look at
-    it is asked for before this reaches `main`.
+  - **The risk in this default, seen by the owner (2026-12-20):** an
+    Apple TV with Match Dynamic Range off and an SDR Format. tvOS then
+    leaves the television in SDR and the game cannot tell, so it still
+    shows its HDR layer, scaled up by HDR Brightness. The owner set
+    their Apple TV that way and the picture was blown out. With the
+    Format back to an HDR one it looked right. With Match Content then
+    turned on as well they saw nothing change when HDR Output was
+    enabled, which is as expected if that means the television did not
+    change mode: it was in HDR already (the reading here, not asked).
+  - **Kept on all the same (the owner's word, that day).** Starting the
+    Apple TV with it off was written and tested, and the owner chose on,
+    with the row's help line warning instead: "Brighter highlights on an
+    HDR television. If the picture looks blown out, turn on Match
+    Dynamic Range or pick an HDR Format in the Apple TV's Video and
+    Audio settings." (`port/src/port_option_help.c`; the ini help and
+    [the guide](../scripts/port/tvos.md) say the same). At 167
+    characters it is under the longest line the help box already holds
+    (179), but it has not been seen in the box on a television. The
+    default is `PORT_HDR_OUTPUT_DEFAULT` in
+    `port/include/port_graphics_render.h`, beside the rows, where
+    `scripts/port/test_hdr_rows.c` now holds it for each Apple build.
+    Telling an SDR television from an HDR one would need a probe of
+    what tvOS reports in each state; none was made.
   - **Capture and benchmark runs are as before:** every harness that
     sets `GE_WINDOW` starts with HDR Output off (above), which is all of
     them on a Mac (`bench.py`, `late_load_audit.py`, the play harness,

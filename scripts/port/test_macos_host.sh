@@ -107,16 +107,17 @@ for width in $widths; do
     "$work/tvosroot$width"
     # Which Apple builds show the HDR rows (MAC-007, TV-006): the Mac and the
     # Apple TV show HDR Output and HDR Brightness, never the rows in nits;
-    # a comparison build of either shows none. Compiled only.
-    for rows in "1 0 1" "1 0 1 -DGE_TVOS=1" "0 0 0 -DGE_COMPARE=1" "0 0 0 -DGE_TVOS=1 -DGE_COMPARE=1"; do
-        # shellcheck disable=SC2086  # $rows is three numbers and the build's flags
+    # a comparison build of either shows none. The fourth figure is HDR
+    # Output in a new install: on wherever its row is. Compiled only.
+    for rows in "1 0 1 1" "1 0 1 1 -DGE_TVOS=1" "0 0 0 0 -DGE_COMPARE=1" "0 0 0 0 -DGE_TVOS=1 -DGE_COMPARE=1"; do
+        # shellcheck disable=SC2086  # $rows is four numbers and the build's flags
         set -- $rows
-        expect_output=$1 expect_nits=$2 expect_brightness=$3
-        shift 3
+        expect_output=$1 expect_nits=$2 expect_brightness=$3 expect_default=$4
+        shift 4
         # shellcheck disable=SC2046  # harness_flags prints separate flags
         "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include -fsyntax-only \
             -DEXPECT_OUTPUT="$expect_output" -DEXPECT_NITS="$expect_nits" -DEXPECT_BRIGHTNESS="$expect_brightness" \
-            "$@" scripts/port/test_hdr_rows.c
+            -DEXPECT_DEFAULT="$expect_default" "$@" scripts/port/test_hdr_rows.c
     done
     echo "test_macos_host: PASS ($width-bit)"
 done

@@ -568,7 +568,10 @@ padN_stickmode.
                       |            | mode, which tvOS grants with Match
                       |            | Dynamic Range on (or set an HDR
                       |            | Format); highlights are taken to
-                      |            | reach 4 times white
+                      |            | reach 4 times white. With neither set
+                      |            | the television stays in SDR and the
+                      |            | picture is blown out: set one, or use
+                      |            | 0
   hdr_peak            | 1000       | [display] Windows. 400-2000 nits: the
                       |            | display's peak brightness for HDR
                       |            | Output

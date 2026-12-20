@@ -28,6 +28,16 @@
 #define PORT_HDR_BRIGHTNESS_AVAILABLE 0
 #endif
 
+/* HDR Output starts on wherever it exists (owner decision, 2026-12-19, and
+ * for the Mac and the Apple TV 2026-12-20). On Windows and a Mac it runs
+ * only while the screen can show it, and says nothing at launch when it
+ * cannot. An Apple TV cannot tell: tvOS does not say whether the television
+ * took its HDR mode, and on one left in SDR (Match Dynamic Range off, an SDR
+ * Format) the picture is blown out. The owner saw that on 2026-12-20 and
+ * kept it on, with the row's help line saying what to set (FORK-082). A
+ * build that gains a presenter of its own starts on with it. */
+#define PORT_HDR_OUTPUT_DEFAULT PORT_HDR_OUTPUT_AVAILABLE
+
 /* HDR Output's state as the renderer last saw it (hdr_state) */
 enum {
     PORT_HDR_OFF,

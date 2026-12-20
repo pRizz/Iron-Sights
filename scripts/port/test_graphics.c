@@ -43,7 +43,8 @@ static void testGraphicsDefaults(void)
     }
     /* on by default on the desktop builds, with the Vibrant Look; HDR Output
      * is on by default where it exists: the Windows builds, and a Mac or an
-     * Apple TV that is not a comparison build */
+     * Apple TV that is not a comparison build (test_hdr_rows.c holds each
+     * Apple build's) */
     assert(PORT_TONE_MAPPING_DEFAULT == 1 && PORT_BAKED_LIGHTING_DEFAULT == 1);
 #if (defined(_WIN32) && !defined(GE_XBOX)) || (defined(__APPLE__) && !defined(GE_COMPARE))
     assert(PORT_HDR_OUTPUT_DEFAULT == 1);

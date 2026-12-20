@@ -375,8 +375,9 @@ Saves stay on this Apple TV: they are not synced through iCloud.
   off. For that, turn on **Match Dynamic Range** on the Apple TV
   (Settings > Video and Audio > Match Content), or set its Format to an
   HDR one. With neither, the television stays in SDR and the picture
-  only clips; the game cannot tell, so it does not warn, and that case
-  has not been looked at: turn HDR Output off there. tvOS does not
+  is blown out (the owner saw it on 2026-12-20); the game cannot tell,
+  so the row's help line says what to set. The owner kept the default
+  on all the same. tvOS does not
   say how bright the television can go, so highlights are taken to reach
   4 times white. It is best with Tone Mapping on. It costs frames: a
   light level holds 60 a second, Dam falls from 59 to about 51 and four

@@ -1954,7 +1954,9 @@ are strict tier. HDR Output starts on in a new install since that day
 (the owner's word; [FORK-082](FORK-082.md), "HDR Output on by default"),
 and `device-bench` writes `hdr_output=0` unless `--ini` gives the key, so
 its baseline is still measured without it (a fourth new case in
-`test_tvos_device_bench.py`).
+`test_tvos_device_bench.py`). The row's help line on tvOS says what to
+set when the picture looks blown out, which the owner saw with Match
+Dynamic Range off and an SDR Format.
 
 The guide for an AI agent (2026-12-19, owner's request): `tvos.md` now
 opens with a tip that recommends building with an AI coding agent,

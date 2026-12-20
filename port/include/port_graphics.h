@@ -65,13 +65,7 @@ enum {
     PORT_LOOK_DARK,
     PORT_LOOK_COUNT
 };
-/* HDR Output starts on wherever it exists (owner decision, 2026-12-19, and
- * for the Mac and the Apple TV 2026-12-20): the builds whose rows
- * PORT_HDR_OUTPUT_AVAILABLE compiles in. It runs only while the screen can
- * show it (Windows HDR on for the monitor; headroom above white on a Mac; an
- * HDR television on an Apple TV), and says nothing at launch when it
- * cannot. A build that gains a presenter of its own starts on with it. */
-#define PORT_HDR_OUTPUT_DEFAULT PORT_HDR_OUTPUT_AVAILABLE
+/* PORT_HDR_OUTPUT_DEFAULT is in port_graphics_render.h, beside the rows. */
 #define PORT_HDR_PEAK_DEFAULT 1000
 #define PORT_HDR_PAPER_DEFAULT 200
 #define PORT_HDR_BRIGHTNESS_DEFAULT 75 /* macOS; the owner's choice after playing Surface, 2026-12-12 */
