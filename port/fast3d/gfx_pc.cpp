@@ -60,6 +60,7 @@ extern "C" void gfx_opengl_web_sampler_sync(void);
 #endif
 #include "port_gfxwords.h" /* GFX_W0, GFX_OP, GFX_W1_DATA (LP64-003); on a blank line, as above */
 #include "port_icon_cache.h"
+#include "rect_fractions.h" /* FORK-052: a rect's corner fractions are its own */
 static const uint8_t *gfx_weapon_image(int item) { return portIconPixels(item); }
 /* FORK-019: the in-process icon stage's render size, the worker's window */
 #define GE_ICON_STAGE_WIDTH 2048u
@@ -7540,8 +7541,7 @@ static void gfx_ge_draw_rect_pinned(int32_t ulx, int32_t uly, int32_t lrx, int32
 
 static void gfx_dp_texture_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry, uint8_t tile, int16_t uls,
                                      int16_t ult, int16_t dsdx, int16_t dtdy, bool flip) {
-    bool precise = s_GeRectFracPending; /* one-shot: this rect only */
-    s_GeRectFracPending = false;
+    bool precise = rect_fractions::take(s_GeRectFrac, s_GeRectFracPending); /* one-shot: this rect only */
 
     /* GE: zero-extent texrects occur (text path with bailed textures); the
      * N64 RDP draws nothing for them, but the math below divides by the
@@ -7829,8 +7829,7 @@ static void gfx_dp_image_rectangle(int32_t tile, int32_t w, int32_t h,
 }
 
 static void gfx_dp_fill_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lry) {
-    const bool precise = s_GeRectFracPending; /* one-shot: this rect only (G_NOOP tag 0x59) */
-    s_GeRectFracPending = false;
+    const bool precise = rect_fractions::take(s_GeRectFrac, s_GeRectFracPending); /* one-shot: this rect only (G_NOOP tag 0x59) */
     { /* GE bring-up (GE_DUMP_BOND): the sky-wedge fill hunt */
         static int logged = -1;
         if (logged < 0) logged = getenv("GE_DUMP_BOND") != NULL ? 0 : 999;

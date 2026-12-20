@@ -441,24 +441,52 @@ beside a served file, a failure and a cancel told while fetches that
 ignore cancel still hang); all pass, and three runs under ThreadSanitizer
 report nothing. Not yet run on Windows.
 
-**Seen, not explained: digits a pixel apart (2026-12-20).** With Enhanced
-fonts on the Apple TV at 3840 x 2160, the owner saw the 1 of "100%" in the
-options sheet sit lower than the 0 beside it. Measured in screenshots of
-three rows, to a fraction of a pixel: the 1's bottom edge is 1.1 to 1.2
-pixels below the 0's and its top 4.1 to 4.5 below; a 6 is 1.4 below a 0 at
-the bottom; a 7 and a 5 agree with each other. A row of the ROM's glyph is
-6.5 pixels there, so this is about a sixth of an original pixel. It is not
-in the tvOS code: the sheet draws at scale 1, and the masks come from
-`enhanced_font_masks.cpp`, which every build shares; it was not looked for
-on another platform. Part of it is the pack's art. Its Zurich Bold digits
-are drawn on two canvases (0, 1, 2, 4, 5, 7 and 8 on 64 x 128; 3, 6 and 9
-on 64 x 96), the ROM gives 1, 4, 5 and 7 a cell of 11 rows that starts a
-row below the 12-row cell of the others, and `prepare` fits each image to
-its own cell, so each digit has its own vertical scale: the fitted 0 is
-90.3 mask rows tall, the 1 86.2 and the 6 88.3, and the digits end 2 to 3
-mask rows below the capitals (H ends at 93.0 of 96, the digits at 95.1 to
-96.0). But the same masks, read with the game's own `prepare`, put the
-bottoms of the 0 and the 1 within 0.06 of a mask row of each other, where
-the screen shows 1.4, and the 6 within 0.1 of the 0, where the screen
-shows 1.6: about a pixel by which the 0 is drawn higher than its mask
-says. That part has no cause yet. Nothing was changed.
+**Digits a pixel apart: one rect's fractions moved the next (2026-12-20).**
+With Enhanced fonts on the Apple TV at 3840 x 2160, the owner saw the 1 of
+"100%" in the options sheet sit lower than the 0 beside it. Measured in
+screenshots of three rows, to a fraction of a pixel: the 1's bottom edge
+was 1.1 to 1.2 pixels below the 0's, a 6 was 1.4 below a 0, and a 7 and a
+5 agreed with each other. The cause was in the renderer, on every
+platform, and not in the pack's art: the game's own `prepare` puts the
+bottoms of the 0 and the 1 within 0.06 of a mask row of each other.
+
+- **Cause.** Scaled text sends each glyph's rect its sub-quarter corner
+  fractions (G_NOOP tag 0x59, `portRectPreciseTag`), which `gfx_pc.cpp`
+  keeps in `s_GeRectFrac` for that one rect. A mask whose ink passes its
+  glyph's width makes its rect precise with no tag (the quad growth
+  above), and such a rect was then drawn with the fractions the last
+  scaled glyph had left. The Zurich Bold 1 and 6 have such masks; the 0, 5
+  and 7 do not. The Files screen's button labels are scaled, and they
+  leave (0.797, 0.594, 0.594, 0.406) of a U10.2 unit: in every screen
+  opened after it those glyphs sat 0.97 of a pixel low and 1.3 right at
+  2160 lines, until other scaled text was drawn.
+- **Fix.** `rect_fractions::take`
+  ([rect_fractions.h](../port/fast3d/rect_fractions.h)) starts both rect
+  paths (`gfx_dp_texture_rectangle`, `gfx_dp_fill_rectangle`): a rect with
+  no tag clears the fractions, so they are the tagged rect's alone.
+- **Validation** (Mac build, hidden, 3840 x 2160, the Graphics page with
+  the Apple TV game's settings and HD pack). Opened directly, with no
+  scaled text drawn first, the page had the digits level (the 1's bottom
+  at 948.1, the 0's at 947.9). Started with the Files screen's fractions
+  in place, through a switch that was removed again, the build before the
+  fix drew the 1 from 878.5 to 948.9 and the 6 from 745.6 to 818.2, where
+  the Apple TV had them at 878.6 to 948.9 and 745.7 to 818.2, with the 0,
+  5 and 7 unmoved. With the fix the same start gives the picture of the
+  page opened directly: 0 of 8,294,400 pixels differ. The Files screen
+  (but for its build time) and the Aiming and Movement page are the same
+  before and after. The harness opens one screen a run, so the Files
+  screen followed by the options was not captured. Two cases in
+  `test_enhanced_fonts.cpp` hold the rule, and `test_enhanced_fonts.sh`
+  fails if `gfx_pc.cpp` reads the pending flag any other way.
+- **Cost** (`bench.py run --smoke --hidden` on the Mac, three runs each,
+  commit 624b4308 in its own tree against the fix): cradle-fight 957 and
+  955 frames a second, dam-walk 1318 and 1358, temple-4p 1140 and 1159,
+  each inside the runs' own range of 1 to 6 %. No profile: `GE_PROFILE`
+  is Windows code.
+- **Still the pack's art.** Its Zurich Bold digits are drawn on two
+  canvases (0, 1, 2, 4, 5, 7 and 8 on 64 x 128; 3, 6 and 9 on 64 x 96),
+  the ROM gives 1, 4, 5 and 7 a cell of 11 rows that starts a row below
+  the 12-row cell of the others, and `prepare` fits each image to its own
+  cell. So each digit has its own vertical scale: the fitted 0 is 90.3
+  mask rows tall, the 1 86.2 and the 6 88.3, and the 0 stands about 4
+  pixels taller than the 1 at 2160 lines. That is unchanged.

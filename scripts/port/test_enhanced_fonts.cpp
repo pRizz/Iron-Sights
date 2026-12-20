@@ -12,6 +12,7 @@
 
 #include "../../port/fast3d/enhanced_fonts.h"
 #include "../../port/fast3d/png_decode.h"
+#include "../../port/fast3d/rect_fractions.h"
 
 using namespace enhanced_font_masks;
 
@@ -198,6 +199,35 @@ void test_draw_extent() {
     assert(enhanced_fonts::draw_extent(inside, 8, 1024, 0) == 8);
 }
 
+/* A mask wider than its glyph's cell makes its rect precise without a tag: the
+ * rect before it, a scaled glyph on the Files screen say, must not move it. */
+void test_untagged_rect_has_no_fractions() {
+    // Arrange
+    float fractions[4] = {0.797f, 0.594f, 0.594f, 0.406f};
+    bool pending = true;
+    const bool tagged = rect_fractions::take(fractions, pending);
+
+    // Act
+    const bool next = rect_fractions::take(fractions, pending);
+
+    // Assert
+    assert(tagged && !next && !pending);
+    for (const float fraction : fractions) assert(fraction == 0.0f);
+}
+
+void test_tagged_rect_keeps_its_fractions() {
+    // Arrange
+    float fractions[4] = {0.25f, 0.5f, 0.75f, 0.125f};
+    bool pending = true;
+
+    // Act
+    const bool tagged = rect_fractions::take(fractions, pending);
+
+    // Assert
+    assert(tagged && !pending);
+    assert(fractions[0] == 0.25f && fractions[1] == 0.5f && fractions[2] == 0.75f && fractions[3] == 0.125f);
+}
+
 void test_loader_refuses_wrong_files() {
     size_t count = 0;
     const PackFile *files = pack_files(count);
@@ -228,6 +258,8 @@ int main() {
     test_resize();
     test_trim();
     test_draw_extent();
+    test_untagged_rect_has_no_fractions();
+    test_tagged_rect_keeps_its_fractions();
     test_loader_refuses_wrong_files();
     std::printf("enhanced fonts: ok\n");
     return 0;
