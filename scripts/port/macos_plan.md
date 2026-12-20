@@ -85,7 +85,10 @@ These would make the project a failure even if a Mac build runs:
 
 ## Constraints
 
-- **Strict tier.** Every file under `port/fast3d/` and the 16 files of
+- **Strict tier (superseded on 2026-12-20:** the owner retired the gallery
+  gate and its strict-tier branches, so macOS work is committed on `main`
+  from the Mac; FORK-022. The rule as it stood:**)** Every file under
+  `port/fast3d/` and the 16 files of
   `STRICT_FILES` (`scripts/port/hand_gallery.py`) needs a fresh, reviewed
   gallery. The Mac's clone has `midas.galleryDefer` set, so it may commit
   such a change on a branch other than `main`; the branch reaches `main`
@@ -274,6 +277,10 @@ last place on a handful of inputs that no comparison case reaches
 2026-11-27; this is not reopened.
 
 ### Landing
+
+**Superseded on 2026-12-20.** With the gallery gate retired (FORK-022),
+every change lands on `main` from the Mac and `macos/strict` is no longer
+used. What follows is the decision as it stood.
 
 Changes outside the strict tier land on `main` from the Mac. Strict-tier
 changes are committed on one branch, `macos/strict`, pushed to `origin`

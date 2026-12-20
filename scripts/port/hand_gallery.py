@@ -1,5 +1,12 @@
 #!/usr/bin/env python3
-"""Generate/verify the versioned hand review matrix. No Python packages required."""
+"""Render the hand, arm and weapon review gallery, and compare two of them.
+
+    python scripts/port/hand_gallery.py review [--ref COMMIT]     # before and after, then the changes
+    python scripts/port/hand_gallery.py generate [--executable EXE] [--out DIR]
+    python scripts/port/hand_gallery.py compare BEFORE AFTER [--expect-none]
+
+Everything lands in build/hand-gallery, which Git ignores: the pictures are rendered from the
+builder's own ROM and stay local. See scripts/port/hand_gallery.md. No Python packages required."""
 import argparse
 import concurrent.futures
 import hashlib
@@ -16,9 +23,10 @@ import tempfile
 import time
 import zlib
 
-from pe_machine import gallery_capture_build  # refuses a 64-bit Windows exe (WIN64-003)
+from pe_machine import AMD64, pe_machine  # the before build matches the after game's width
 ROOT = Path(__file__).resolve().parents[2]
-OUTPUT = Path('review/hand-gallery')
+# Where the tool writes its galleries, capture logs and before build. Git ignores build/*.
+HOME = Path('build/hand-gallery')
 RECIPE = dict(version=1, width=960, height=540, seed=1, tick_hz=60, fov=90,
               background='#30343c', samples_per_case=2, independent_passes=2,
               stock_reference='Original models in the same fork camera/ADS pose; upstream has no ADS.')
@@ -53,87 +61,6 @@ def digest(data):
 
 def git(*args, root=ROOT):
     return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.PIPE)
-
-
-def input_path(name):
-    suffix = Path(name).suffix
-    return ((name.startswith(('src/', 'include/', 'port/', 'cmake/')) and
-             (suffix in ('.c', '.cpp', '.h', '.inl', '.cmake', '.glsl', '.json') or name.endswith('.h.in'))) or
-            name in ('CMakeLists.txt', 'CMakePresets.json',
-                     'assets/oddtextures.c', 'assets/rarewarelogo.c', 'assets/font_dl.c',
-                     '.github/workflows/windows-release.yml',
-                     'scripts/port/ci_dependencies.py', 'scripts/port/hand_gallery.py',
-                     'scripts/port/hand_gallery_template.html'))
-
-
-# Rendering inputs whose changes must come with a fresh gallery. Every other
-# input is deferred: a commit touching only those may leave the gallery pending
-# on a clone that sets midas.galleryDefer. A new file that draws hands, arms or
-# wardrobe belongs here.
-STRICT_FILES = (
-    'port/src/port_arm_mesh.c', 'port/src/port_native_arms.c', 'port/src/port_native_arm_memo.inl',
-    'port/src/port_grip_mesh.c', 'port/src/port_wardrobe.c', 'port/src/port_grip_memo.c',
-    'port/src/ads_hands.c', 'port/src/port_knife_ads.c',
-    'port/src/port_graphics.c', 'port/src/port_shiny.c',
-    'src/game/gunfire.c', 'src/game/model.c', 'src/game/bondview2.c',
-    'port/src/port_weapon_images.c', 'port/src/port_hud_weapons.c',
-    'port/src/joy_port.c',
-    'scripts/port/hand_gallery.py', 'scripts/port/hand_gallery_template.html',
-)
-STRICT_PREFIXES = ('port/fast3d/',)
-
-
-def strict_path(name):
-    return input_path(name) and (name in STRICT_FILES or name.startswith(STRICT_PREFIXES))
-
-
-def blob_contents(entries, root):
-    """Read an index snapshot in one Git process, including Windows CRLF blobs."""
-    if not entries:
-        return {}
-    payload = b''.join(blob.encode()+b'\n' for blob in entries.values())
-    result = subprocess.run(['git', '-C', str(root), 'cat-file', '--batch'], input=payload,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True).stdout
-    at, output = 0, {}
-    for name in entries:
-        end = result.index(b'\n', at)
-        header = result[at:end].split()
-        if len(header) != 3 or header[1] != b'blob':
-            raise ValueError('Missing staged blob: '+name)
-        size = int(header[2]);at = end+1
-        output[name] = result[at:at+size];at += size+1
-    return output
-
-
-def source_fingerprint(root=ROOT, staged=False, strict=False):
-    entries = {}
-    for record in git('ls-files', '--stage', '-z', root=root).split(b'\0'):
-        if not record:
-            continue
-        info, raw_name = record.split(b'\t', 1)
-        mode, blob, stage = info.decode().split()
-        name = raw_name.decode('utf-8')
-        if strict_path(name) if strict else input_path(name):
-            if stage != '0':
-                raise ValueError('Resolve merge conflicts before rendering: ' + name)
-            entries[name] = blob
-    if staged:
-        for name, raw in blob_contents(entries, root).items():
-            raw = raw.replace(b'\r\n', b'\n')
-            entries[name] = hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
-    else:
-        names = git('ls-files', '--others', '--exclude-standard', '-z', root=root)
-        for raw_name in names.split(b'\0'):
-            if raw_name and (strict_path if strict else input_path)(raw_name.decode('utf-8')):
-                entries[raw_name.decode('utf-8')] = ''
-        for name in list(entries):
-            path = root / name
-            if not path.is_file():
-                del entries[name]
-                continue
-            raw = path.read_bytes().replace(b'\r\n', b'\n')
-            entries[name] = hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
-    return digest(json.dumps(entries, sort_keys=True, separators=(',', ':')).encode())
 
 
 def cases():
@@ -223,7 +150,13 @@ def asset(path, width, height, channels, raw, root):
                 sha256=digest(data), pixels_sha256=digest(raw))
 
 
-def run_game(exe, rom, directory, cache, name, gallery=False):
+def hidden_window_variables(platform=sys.platform):
+    """What keeps a capture's window off the screen. A Mac's game makes its window and never shows
+    it, and stays a background app. Windows hides it through the process's start-up flags instead."""
+    return {'GE_WINDOW_HIDDEN': '1', 'SDL_MAC_BACKGROUND_APP': '1'} if platform == 'darwin' else {}
+
+
+def run_game(exe, rom, directory, cache, name, gallery=False, hidden=False):
     env = {k: v for k, v in os.environ.items() if not k.startswith('GE_')}
     env.update(GE_ROM=str(rom), GE_WINDOW='960x540', GE_NOINPUT='1', GE_SEED='1',
                GE_STAGE='runway', GE_STAGE_AFTER='1', GE_SKIPINTRO='1',
@@ -238,6 +171,8 @@ def run_game(exe, rom, directory, cache, name, gallery=False):
         env.update(GE_HAND_GALLERY='1', GE_FIXEDTICK='1', GE_NOSLEEP='1')
     else:
         env['GE_ICON_CACHE_FORCE'] = '1'
+    if hidden:
+        env.update(hidden_window_variables())
     flags = subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0
     startup = None
     if os.name == 'nt':
@@ -312,14 +247,15 @@ def capture_pass(log, directory):
     return {case['id']: captured[case['id'], 1] for case in cases()}
 
 
-def cache_icons(path, root):
+def cache_icons(path, root, source=ROOT):
+    """The icon cache at PATH as PNGs under ROOT; SOURCE is the checkout its game was built from."""
     data = path.read_bytes()
     if data[:8] != b'MIDASICO' or len(data) < 32:
         raise ValueError('Invalid icon cache')
     version, rom, width, height, count, crc = struct.unpack_from('<6I', data, 8)
     if (width, height, count) != (512, 160, len(ICON_NAMES)) or crc != zlib.crc32(data[32:]):
         raise ValueError('Invalid icon cache dimensions/checksum')
-    expected = int(re.search(r'PORT_ICON_CACHE_VERSION\s+(\d+)', (ROOT/'port/include/port_icon_cache_format.h').read_text())[1])
+    expected = int(re.search(r'PORT_ICON_CACHE_VERSION\s+(\d+)', (source/'port/include/port_icon_cache_format.h').read_text())[1])
     if version != expected:
         raise ValueError('Icon cache version is stale')
     result, at = [], 32
@@ -345,64 +281,17 @@ def page(manifest):
     return template.replace('@@MANIFEST@@', payload)
 
 
-def freshness(manifest, root=ROOT, staged=False):
-    """'stale' if a strict input changed, 'pending' if only deferred ones did, else 'fresh'."""
-    if manifest.get('strict_inputs_sha256') != source_fingerprint(root, staged, strict=True):
-        return 'stale'
-    return 'fresh' if manifest.get('inputs_sha256') == source_fingerprint(root, staged) else 'pending'
+CHANGES_PAGE = 'changes.html'
 
 
-def defer_enabled(root=ROOT):
-    """Whether this clone lets the gallery stay pending (git config midas.galleryDefer)."""
-    result = subprocess.run(['git', '-C', str(root), 'config', '--local', '--get', '--bool', 'midas.galleryDefer'],
-                            capture_output=True, text=True)
-    if result.returncode not in (0, 1):
-        raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
-    return result.returncode == 0 and result.stdout.strip() == 'true'
-
-
-def head_ref(root=ROOT):
-    """The full ref HEAD is attached to (refs/heads/...), or None on a detached HEAD."""
-    result = subprocess.run(['git', '-C', str(root), 'symbolic-ref', '--quiet', 'HEAD'],
-                            capture_output=True, text=True)
-    if result.returncode not in (0, 1):
-        raise subprocess.CalledProcessError(result.returncode, result.args, result.stdout, result.stderr)
-    return result.stdout.strip() if result.returncode == 0 else None
-
-
-def is_main_ref(ref):
-    """Whether a full ref is main. Case-folded: refs/heads/Main is main on a case-insensitive volume."""
-    return ref.casefold() == 'refs/heads/main'
-
-
-def verify(root=ROOT, staged=False, allow_pending=False, allow_stale=False):
-    """Check the gallery; allow_stale accepts a strict mismatch but still runs every other check."""
-    indexed = {}
-    if staged:
-        entries = {}
-        for record in git('ls-files', '--stage', '-z', '--', OUTPUT.as_posix(), root=root).split(b'\0'):
-            if record:
-                info, name = record.split(b'\t', 1)
-                mode, blob, stage = info.decode().split()
-                if stage != '0':
-                    raise ValueError('Unmerged gallery files')
-                entries[name.decode('utf-8')] = blob
-        indexed = blob_contents(entries, root)
+def check_gallery(directory):
+    """A generated gallery's manifest, after checking its coverage, pictures and page against it."""
+    directory = Path(directory)
     def read(name):
-        path = (OUTPUT/name).as_posix()
-        if staged:
-            if path not in indexed:
-                raise ValueError('Missing staged gallery file: '+path)
-            return indexed[path]
-        return (root/path).read_bytes()
+        return (directory/name).read_bytes()
     manifest = json.loads(read('manifest.json'))
-    if manifest.get('schema') != 2 or manifest.get('recipe') != RECIPE:
-        raise ValueError('Gallery recipe or manifest schema changed; regenerate references')
-    state = freshness(manifest, root, staged)
-    if state == 'stale' and not allow_stale:
-        raise ValueError('Gallery is stale for strict rendering inputs; regenerate references')
-    if state == 'pending' and not allow_pending:
-        raise ValueError('Gallery is stale for these rendering inputs; regenerate references')
+    if manifest.get('schema') != 3 or manifest.get('recipe') != RECIPE:
+        raise ValueError(f"{directory} was made by another version of this tool; generate it again")
     if not manifest.get('repeat_verified') or not manifest.get('independent_pass_verified'):
         raise ValueError('Unverified render determinism')
     if [{k: row[k] for k in case} for row, case in zip(manifest['cases'], cases())] != cases() or len(manifest['cases']) != CASES:
@@ -428,16 +317,68 @@ def verify(root=ROOT, staged=False, allow_pending=False, allow_stale=False):
         expected_files.add(name)
     if read('index.html').decode('utf-8') != page(manifest):
         raise ValueError('Generated HTML does not match template/manifest')
-    if staged:
-        found = {p[len(OUTPUT.as_posix())+1:] for p in indexed}
-    else:
-        found = {p.relative_to(root/OUTPUT).as_posix() for p in (root/OUTPUT).rglob('*') if p.is_file()}
+    # compare writes its changes page into the after gallery.
+    found = {p.relative_to(directory).as_posix() for p in directory.rglob('*') if p.is_file()} - {CHANGES_PAGE}
     if found != expected_files:
         raise ValueError('Unexpected/missing gallery files: '+str(sorted(found ^ expected_files)))
     return manifest
 
 
+CHANGES_STYLE = ('body{margin:24px;background:#16181d;color:#e8eaf0;font:15px system-ui,sans-serif}'
+                 'section{margin:0 0 32px}h2{font-size:15px;font-weight:600}'
+                 '.pair{display:flex;gap:12px;flex-wrap:wrap}figure{margin:0;flex:1 1 420px}'
+                 'img{display:block;max-width:100%;background:#30343c}figcaption{color:#9aa0ae;margin-top:4px}')
+
+
+def picture_link(target, folder):
+    """How a page in FOLDER names the picture TARGET: relative, or a file URL across drives."""
+    try:
+        return Path(os.path.relpath(target, folder)).as_posix()
+    except ValueError:
+        return Path(target).resolve().as_uri()
+
+
+def changes_page(before, after, changed, total):
+    sections = ''.join(
+        f'<section><h2>{html.escape(name)}</h2><div class="pair">'
+        f'<figure><img src="{html.escape(picture_link(before/name, after))}" alt="Before"><figcaption>Before</figcaption></figure>'
+        f'<figure><img src="{html.escape(name)}" alt="After"><figcaption>After</figcaption></figure>'
+        '</div></section>\n' for name in changed)
+    summary = f'{len(changed)} of {total} cells changed.' if changed else f'No cell changed ({total} compared).'
+    return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><title>Hand gallery changes</title>'
+            f'<style>{CHANGES_STYLE}</style></head><body>\n<h1>Hand gallery changes</h1>\n<p>{summary}</p>\n'
+            f'{sections}</body></html>\n')
+
+
+def compare(before, after):
+    """The cells whose pixels differ between two galleries from one renderer, in the matrix's order.
+    Writes AFTER/changes.html, each changed cell before and after."""
+    before, after = Path(before), Path(after)
+    old, new = check_gallery(before), check_gallery(after)
+    if old['renderer'] != new['renderer']:
+        raise ValueError(f"The galleries come from different renderers ({old['renderer'].get('renderer')} and "
+                         f"{new['renderer'].get('renderer')}). Two machines' pictures differ a little in every "
+                         'cell, so compare two galleries made on one machine')
+    was = {row['file']: row['pixels_sha256'] for row in old['cases']+old['icons']}
+    now = {row['file']: row['pixels_sha256'] for row in new['cases']+new['icons']}
+    changed = [name for name in now if was[name] != now[name]]
+    (after/CHANGES_PAGE).write_text(changes_page(before, after, changed, len(now)), encoding='utf-8', newline='\n')
+    print(f'Changed cells: {len(changed)} of {len(now)}', flush=True)
+    for name in changed:
+        print('  '+name)
+    print('Changes page: '+str(after/CHANGES_PAGE), flush=True)
+    return changed
+
+
+def default_tree(root):
+    """The video build tree and game name `generate` builds and captures when given no executable."""
+    if os.name == 'nt':
+        return root/'build_win', 'IronSights.exe'
+    return root/('build/mac/video' if sys.platform == 'darwin' else 'build_pc_video'), 'IronSights'
+
+
 def build(root, work):
+    tree, game = default_tree(root)
     if os.name == 'nt':
         player = str((root/'build_win/IronSights.exe').resolve()).replace("'", "''")
         check = subprocess.run(['powershell', '-NoProfile', '-Command',
@@ -453,22 +394,44 @@ def build(root, work):
         command = ['docker', 'run', '--rm', '-v', str(root.as_posix())+':/home/dev/project',
                    '-w', '/home/dev/project', 'goldeneye', 'cmake', '--build', 'build_win', '-j8']
     else:
-        command = ['cmake', '--build', 'build_pc_video', '-j8']
+        command = ['cmake', '--build', str(tree), '-j8']
     if not isinstance(command, list) or not command or not all(isinstance(x, str) for x in command):
         raise ValueError('midas.galleryBuild must be a JSON argv array')
     print('Building current rendering inputs...', flush=True)
     with (work/'build.log').open('wb') as log:
         subprocess.run(command, cwd=root, stdout=log, stderr=log, check=True, timeout=1200)
-    return root/('build_win/IronSights.exe' if os.name == 'nt' else 'build_pc_video/IronSights')
+    return tree/game
 
 
-def generate(root=ROOT, executable=None):
-    fingerprint, strict_fingerprint = source_fingerprint(root), source_fingerprint(root, strict=True)
-    rom = root/'baserom.u.z64'
+def rom_path(root):
+    """The builder's own ROM: the file GE_ROM names, else baserom.u.z64 in the repository root."""
+    named = os.environ.get('GE_ROM')
+    rom = Path(named) if named else root/'baserom.u.z64'
     if not rom.is_file():
-        raise ValueError('Rendering needs your own baserom.u.z64 in the repository root')
-    (root/'build_win').mkdir(exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix='hand-gallery-', dir=root/'build_win'))
+        raise ValueError('Rendering needs your own ROM: set GE_ROM to it, or put baserom.u.z64 in the repository root')
+    return rom
+
+
+def destination_for(root, out):
+    """Where `generate` writes: OUT, else the ignored build/hand-gallery/current."""
+    return Path(out) if out else root/HOME/'current'
+
+
+def replaceable(destination):
+    """Raises unless DESTINATION is absent, empty or an earlier gallery: generate replaces it whole."""
+    if destination.is_dir() and any(destination.iterdir()) and not (destination/'manifest.json').is_file():
+        raise ValueError(f'{destination} is not a gallery; it has not been replaced')
+
+
+def generate(root=ROOT, executable=None, out=None, source=None):
+    """Renders the gallery with EXECUTABLE (default: this checkout's video build, rebuilt first) into
+    OUT and returns that folder. SOURCE is the checkout an executable from another commit was built
+    from (default: this one)."""
+    rom = rom_path(root)
+    destination = destination_for(root, out).resolve()
+    replaceable(destination)
+    (root/HOME).mkdir(parents=True, exist_ok=True)
+    work = Path(tempfile.mkdtemp(prefix='work-', dir=root/HOME))
     print('Local capture logs: '+str(work), flush=True)
     exe = Path(executable).resolve(strict=True) if executable else build(root, work)
     # The icon run and both render passes are independent game processes, so
@@ -485,15 +448,15 @@ def generate(root=ROOT, executable=None):
     output = work/'published'
     output.mkdir()
     try:
-        print(f'Regenerating all {ICON_COUNT} native icons and capturing {CASES} cases (two samples each) '
+        print(f'Rendering all {ICON_COUNT} native icons and capturing {CASES} cases (two samples each) '
               'in two independent passes, side by side...', flush=True)
         with concurrent.futures.ThreadPoolExecutor(max_workers=len(games)) as pool:
-            runs = {name: pool.submit(run_game, game/exe.name, rom, game, work/('cache-'+name), name, name != 'icons')
+            runs = {name: pool.submit(run_game, game/exe.name, rom, game, work/('cache-'+name), name, name != 'icons', True)
                     for name, game in games.items()}
             log = runs['pass-1'].result()
             log2 = runs['pass-2'].result()
             runs['icons'].result()
-        icons = cache_icons(next((work/'cache-icons').glob('*.cache')), output)
+        icons = cache_icons(next((work/'cache-icons').glob('*.cache')), output, Path(source) if source else root)
         first = capture_pass(log, games['pass-1'])
         second = capture_pass(log2, games['pass-2'])
         for case in cases():
@@ -508,120 +471,129 @@ def generate(root=ROOT, executable=None):
                 renderer[match[1].lower()] = match[2].strip()
         if set(renderer) != {'version', 'vendor', 'renderer'}:
             raise ValueError('Renderer identity missing from capture logs')
-        manifest = dict(schema=2, recipe=RECIPE, inputs_sha256=fingerprint,
-                        strict_inputs_sha256=strict_fingerprint,
-                        rom_sha256=digest(rom.read_bytes()), renderer=renderer,
+        manifest = dict(schema=3, recipe=RECIPE, rom_sha256=digest(rom.read_bytes()), renderer=renderer,
                         repeat_verified=True, independent_pass_verified=True, cases=rows, icons=icons)
-        if (source_fingerprint(root), source_fingerprint(root, strict=True)) != (fingerprint, strict_fingerprint):
-            raise ValueError('Rendering inputs changed during capture; rerun generation')
         (output/'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True)+'\n', encoding='utf-8', newline='\n')
         (output/'index.html').write_text(page(manifest), encoding='utf-8', newline='\n')
-        destination = root/OUTPUT
-        before = json.loads((destination/'manifest.json').read_text()) if (destination/'manifest.json').exists() else {}
-        old = {row['file']: row['pixels_sha256'] for row in before.get('cases', [])+before.get('icons', [])}
-        changed = [row['file'] for row in rows+icons if old.get(row['file']) != row['pixels_sha256']]
-        # Publish only after both complete passes and icon repeat checks succeed.
-        destination.mkdir(parents=True, exist_ok=True)
-        expected = {p.relative_to(output) for p in output.rglob('*') if p.is_file()}
-        for relative in expected:
-            path = destination/relative
-            path.parent.mkdir(parents=True, exist_ok=True)
-            data = (output/relative).read_bytes()
-            if not path.exists() or path.read_bytes() != data:
-                path.write_bytes(data)
-        for path in destination.rglob('*'):
-            if path.is_file() and path.relative_to(destination) not in expected:
-                raise ValueError('Unexpected gallery file; remove deliberately: '+str(path))
-        verify(root)
-        print(f'Gallery ready: {destination / "index.html"}\nChanged image cells: {len(changed)}', flush=True)
-        for name in changed:
-            print('  '+name)
+        check_gallery(output)
+        # Publish only after both complete passes and the icon repeat checks succeed.
+        if destination.exists():
+            shutil.rmtree(destination)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(output), str(destination))
     finally:
         for game in games.values():
             (game/exe.name).unlink(missing_ok=True)
+    # The raw captures are hundreds of megabytes; a failed run keeps them for its logs.
+    shutil.rmtree(work)
+    print(f'Gallery ready: {destination / "index.html"}', flush=True)
+    return destination
 
 
-def install_hook(root=ROOT, defer=False):
+def tree_options(cache):
+    """The CMake arguments that give another tree the generator, build type and GE_ options of the
+    tree whose CMakeCache.txt text is CACHE. Compilers, SDKs and library paths are left for CMake
+    to find again, and its internal entries are not options."""
+    generator, options = [], []
+    for line in cache.splitlines():
+        match = re.match(r'([A-Za-z0-9_]+):([A-Z]+)=(.*)', line)
+        if not match:
+            continue
+        key, kind, value = match.groups()
+        if key == 'CMAKE_GENERATOR':
+            generator = ['-G', value]
+        elif kind in ('BOOL', 'STRING') and (key == 'CMAKE_BUILD_TYPE' or key.startswith('GE_')):
+            options.append(f'-D{key}={value}')
+    return generator + options
+
+
+def before_build(root, commit, after_exe):
+    """(executable, source folder) of COMMIT built in its own tree, as AFTER_EXE's tree is built.
+    Windows builds it with the benchmark suite's stock.py, in the project's container."""
+    sys.path.insert(0, str(root/'scripts/port/bench'))
+    import stock
+    if os.name == 'nt':
+        arch = 'x64' if pe_machine(after_exe) == AMD64 else 'x86'
+        subprocess.run([sys.executable, str(root/'scripts/port/bench/stock.py'), '--ref', commit,
+                        '--name', 'gallery-before', '--arch', arch], cwd=root, check=True, timeout=3600)
+        tree = root/'build_win/bench-gallery-before'
+        return tree/'build'/after_exe.name, tree/'src'
+    work = root/HOME/'before-build'
+    source, tree, marker = work/'src', work/'build', work/'src'/stock.REF_MARKER
+    if not marker.is_file() or marker.read_text(encoding='utf-8').strip() != commit:
+        shutil.rmtree(work, ignore_errors=True)
+        work.mkdir(parents=True)
+        stock.export_source(commit, source)
+        stock.copy_ignored_assets(source)
+    options = tree_options((after_exe.parent/'CMakeCache.txt').read_text(encoding='utf-8'))
+    try:
+        with (work/'build.log').open('wb') as log:
+            subprocess.run(['cmake', '-S', str(source), '-B', str(tree), *options], stdout=log, stderr=log,
+                           check=True, timeout=900)
+            subprocess.run(['cmake', '--build', str(tree), '-j8'], stdout=log, stderr=log, check=True, timeout=3600)
+    except subprocess.CalledProcessError as error:
+        raise ValueError(f"{commit[:9]} does not build here; see {work/'build.log'}. Build it another way and "
+                         'use generate --executable and compare') from error
+    return tree/after_exe.name, source
+
+
+def review(root=ROOT, ref='HEAD', executable=None):
+    """Renders the gallery from REF and from this checkout as it stands, on this machine, and
+    returns the cells that changed. With the default REF that is what uncommitted work changes."""
+    commit = git('rev-parse', '--verify', ref+'^{commit}', root=root).decode().strip()
+    home = root/HOME
+    home.mkdir(parents=True, exist_ok=True)
+    after_exe = Path(executable).resolve(strict=True) if executable else build(root, home)
+    print(f'Building {commit[:9]} for the before pictures...', flush=True)
+    before_exe, source = before_build(root, commit, after_exe)
+    before = generate(root, before_exe, home/'before', source)
+    after = generate(root, after_exe, home/'after')
+    return compare(before, after)
+
+
+def install_hook(root=ROOT):
     result = subprocess.run(['git', '-C', str(root), 'config', '--get', 'core.hooksPath'], capture_output=True, text=True)
     if result.returncode == 0 and result.stdout.strip() != '.githooks':
-        raise ValueError('Existing core.hooksPath is configured; integrate the gallery hook there instead of replacing it')
+        raise ValueError('Existing core.hooksPath is configured; integrate the repository hooks there instead of replacing it')
     native = root/'.git/hooks/pre-commit'
     if result.returncode and native.exists():
         raise ValueError('An existing pre-commit hook needs integration; it has not been overwritten')
+    # The hooks read their Python from this setting; its name dates from the gallery gate.
     subprocess.run(['git', '-C', str(root), 'config', 'midas.galleryPython', sys.executable], check=True)
     subprocess.run(['git', '-C', str(root), 'config', 'core.hooksPath', '.githooks'], check=True)
-    if defer:
-        subprocess.run(['git', '-C', str(root), 'config', 'midas.galleryDefer', 'true'], check=True)
-    print('Installed gallery pre-commit hook for this clone.')
-
-
-def stale_but_intact(root):
-    """Whether the staged gallery is stale for strict inputs and passes every other check."""
-    try:
-        manifest = verify(root, True, allow_pending=True, allow_stale=True)
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
-        print('Gallery check on this branch: '+str(error), flush=True)
-        return False
-    return freshness(manifest, root, True) == 'stale'
-
-
-def pre_commit(root=ROOT):
-    if source_fingerprint(root) != source_fingerprint(root, True):
-        raise ValueError('Rendering inputs have unstaged changes. Stage those inputs first; the hook will not capture a different working tree than the commit.')
-    defer = defer_enabled(root)
-    try:
-        manifest = verify(root, True, allow_pending=defer)
-        if freshness(manifest, root, True) == 'pending':
-            print('Hand gallery is pending: strict inputs fresh, deferred inputs changed since the last render.')
-        else:
-            print('Hand gallery is fresh and verified for staged rendering inputs.')
-        return
-    except (ValueError, OSError, subprocess.CalledProcessError) as error:
-        print('Gallery check: '+str(error), flush=True)
-    ref = head_ref(root) if defer else None
-    if ref is not None and not is_main_ref(ref) and stale_but_intact(root):
-        branch = ref.removeprefix('refs/heads/')
-        print(f'Hand gallery is STALE on branch {branch}: strict inputs changed. '
-              'Regenerate on a machine that can render before this reaches main.')
-        return
-    try:
-        verify(root, allow_pending=defer)
-    except (ValueError, OSError, subprocess.CalledProcessError):
-        try:
-            generate(root)
-        except (ValueError, OSError, subprocess.SubprocessError) as error:
-            if defer:
-                raise
-            raise ValueError(f'{error}. If this machine cannot render, set midas.galleryDefer '
-                             '(see scripts/port/hand_gallery.md).') from error
-    raise ValueError('Fresh gallery is in review/hand-gallery. Review the images, stage that directory, and commit again. Nothing was automatically staged.')
+    print('Installed the repository hooks for this clone.')
 
 
 def main(argv=None, root=ROOT):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=('generate', 'verify', 'install-hook', 'pre-commit'))
-    parser.add_argument('--allow-pending', action='store_true', help='Accept a gallery whose only stale inputs are deferred')
-    parser.add_argument('--defer', action='store_true', help='With install-hook: also set midas.galleryDefer for this clone')
-    parser.add_argument('--index', action='store_true', help='Verify the staged gallery and staged inputs')
-    parser.add_argument('--executable', type=Path, help='Use an already built isolated executable; never rebuild the player binary')
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('command', choices=('generate', 'compare', 'review', 'install-hook', 'pre-commit'))
+    parser.add_argument('galleries', nargs='*', type=Path, help='compare: the BEFORE and AFTER gallery folders')
+    parser.add_argument('--executable', type=Path, help='generate, review: an already built game to capture; nothing is rebuilt')
+    parser.add_argument('--out', type=Path, help='generate: the folder to write (default: build/hand-gallery/current)')
+    parser.add_argument('--ref', default='HEAD', help='review: the commit the before pictures are built from (default: HEAD)')
+    parser.add_argument('--expect-none', action='store_true', help='compare, review: exit 1 when any cell changed')
     args = parser.parse_args(argv)
+    if args.command == 'pre-commit':
+        # The gate's hook ended with this call. A clone's worktrees share one checkout's hook file
+        # (core.hooksPath), so a hook from before the gate was retired can still run against this tool.
+        print('Hand gallery: nothing gates a commit since 2026-12-20 (scripts/port/hand_gallery.md).')
+        return 0
+    if len(args.galleries) != (2 if args.command == 'compare' else 0):
+        parser.error('compare takes the BEFORE and AFTER gallery folders; no other command takes folders')
     try:
+        changed = []
         if args.command == 'generate':
-            generate(root, executable=args.executable and gallery_capture_build(args.executable))
-        elif args.command == 'verify':
-            manifest = verify(root, args.index, args.allow_pending)
-            if freshness(manifest, root, args.index) == 'pending':
-                print('Gallery pending: strict inputs fresh; deferred inputs changed since the last render.')
-                return 0
-            print(f'Gallery verified: {CASES} matrix cells, {ICON_COUNT} icons, input/pixel/file hashes and generated HTML.')
-        elif args.command == 'install-hook':
-            install_hook(root, args.defer)
+            generate(root, args.executable, args.out)
+        elif args.command == 'compare':
+            changed = compare(*args.galleries)
+        elif args.command == 'review':
+            changed = review(root, args.ref, args.executable)
         else:
-            pre_commit(root)
+            install_hook(root)
     except (ValueError, OSError, KeyError, IndexError, StopIteration, subprocess.SubprocessError) as error:
         print('Hand gallery: '+str(error), file=sys.stderr)
         return 1
-    return 0
+    return 1 if args.expect_none and changed else 0
 
 
 if __name__ == '__main__':

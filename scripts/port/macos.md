@@ -17,10 +17,10 @@ builds'.
 
 **What MAC-002 added: the game in a
 window,** with picture, sound, keyboard, mouse and gamepad through SDL2
-and Apple's OpenGL 4.1. Its files under `port/fast3d/` reach `main` only
-through the owner's Windows laptop, which regenerates the hand gallery;
-the laptop landed them on 2026-12-05, and a Mac rebuilt and checked
-`main` the same day.
+and Apple's OpenGL 4.1. Its files under `port/fast3d/` reached `main`
+through the owner's Windows laptop, which regenerated the hand gallery
+(the gate of the time, retired on 2026-12-20; FORK-022): the laptop landed
+them on 2026-12-05, and a Mac rebuilt and checked `main` the same day.
 ["The game in a window"](#the-game-in-a-window) below is how it is built
 and checked.
 
@@ -218,17 +218,14 @@ build never fuses, so every host now agrees on all of them.
 ## The game in a window
 
 MAC-002 adds the window, picture, sound and input: SDL2 and Apple's OpenGL
-4.1 core profile, the renderer the other builds use. **Strict-tier macOS
-work is made on the branch `macos/strict` and reaches `main` when the
-owner's Windows laptop regenerates the hand gallery and lands it.**
-MAC-002's half landed on 2026-12-05, so `main` holds what the branch held
-then (the Mac rebuilt and checked `main` that day); work
-made on the branch since is only there. Build and check the window in the
-branch's working tree:
+4.1 core profile, the renderer the other builds use. **macOS work is
+committed to `main` from the Mac, like any other** (owner decision,
+2026-12-20). Until then every edit under `port/fast3d/` was made on the
+branch `macos/strict` and reached `main` when the owner's Windows laptop
+regenerated the hand gallery; that gate is retired (FORK-022). Build and
+check the window in any checkout:
 
 ```bash
-git worktree add ../Iron-Sights-macos-strict macos/strict   # once
-cd ../Iron-Sights-macos-strict
 ROM="/path/to/the/US/rom.z64"
 
 cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug \
@@ -245,13 +242,12 @@ holding `include/SDL2` and `lib/libSDL2.dylib`: Homebrew's `/opt/homebrew`
 by default (`brew install sdl2`), or `-DSDL2_MACOS_ROOT=<prefix>`. The
 link names that one library; macOS has no `libGL`.
 
-**What goes where.** Everything under `port/fast3d/` and the files of
-`STRICT_FILES` (`scripts/port/hand_gallery.py`) is committed only on
-`macos/strict`, which is pushed, kept current by merging `main` into it,
-and never rebased or merged into `main` from a Mac. Everything else is
-committed on `main`. The Mac's clone needs `midas.galleryDefer` set
-(`python3 scripts/port/hand_gallery.py install-hook --defer`) for its hook
-to pass a strict commit on the branch. An edit under `port/fast3d/` is
+**What goes where.** Everything is committed on `main`. The Mac's clone
+installs the repository's hooks with `python3 scripts/port/hand_gallery.py
+install-hook`; its old `midas.galleryDefer` setting is no longer read. A
+change to the hand, arm, wardrobe or weapon icon code gets the hand
+gallery's before-and-after review on the Mac itself
+([the guide](hand_gallery.md)). An edit under `port/fast3d/` is
 inside `#ifdef __APPLE__` unless the inventory says why not (one is not:
 the screenshot's rows, FORK-093).
 
@@ -520,8 +516,7 @@ software; give that run `--timeout-scale 4`.
   `defaults domains` listed no `IronSights` afterwards. Read that list
   before and after a pass (it only lists), and delete nothing in the
   real home on the game's behalf.
-- **HDR Output** (MAC-007, FORK-082; on `macos/strict` until the laptop lands
-  it). Graphics > HDR Output and F2 are there on a Mac, and a new install
+- **HDR Output** (MAC-007, FORK-082). Graphics > HDR Output and F2 are there on a Mac, and a new install
   starts with it on (2026-12-20); HDR Peak
   Brightness and HDR Paper White are not, because macOS sets white by the
   screen's brightness and gives the headroom above it. The Mac's own
@@ -636,8 +631,8 @@ with its cases (a) to (g) and (k) to (m). Made on `macos/strict` and on
 `weapon_cache.cpp`), the call that opens a panel and the four recorded
 save transfer defects (`save_transfer.cpp`, `posix_dialog.cpp` and `.h`),
 About's platform line (`about.cpp`), the follow of the green button
-(`gfx_sdl2.cpp`), and cases (h) to (j). Strict-tier work made after that
-landing is on the branch alone: build the branch's tree to check it.
+(`gfx_sdl2.cpp`), and cases (h) to (j). The branch was retired on
+2026-12-20 with the gallery gate; what it still held then went to `main`.
 
 ### The game's root
 
@@ -1107,23 +1102,12 @@ release's notes have a macOS paragraph; the image's `START-HERE.txt` is
 
 ## What it lacks so far
 
-- HDR Output on `main`: MAC-007 is on its own branch until the laptop
-  regenerates the gallery with it. Not seen on any Mac but the one it was
+- HDR Output has not been seen on any Mac but the one it was
   made on (the built-in XDR display, macOS 27.2): an ordinary display,
   an external HDR monitor, or macOS 14 to 26. On macOS 11 to 13 the
   layer has no switch (`CALayer` gained it in 14), and the game says HDR
   Output is unavailable.
-- On `main`: only strict-tier work made on `macos/strict` since the last
-  landing. MAC-003's strict-tier half (the downloads' transport, the
-  weapon icon worker, the call that opens a save panel, the four save
-  transfer defects' fixes, About's platform line and the follow of the
-  green button, "Platform features" above) landed from the laptop on
-  2026-12-06, and a Mac rebuilt and checked `main` with it that day.
-  One commit has been made on the branch since (2026-12-07): the weapon
-  icon worker's log, `last-preparation.log`, kept beside the cache on
-  Linux and macOS as it is on Windows (FORK-019); with it the platform
-  check's case (h) requires that log. A headless build compiles nothing
-  under `port/fast3d/`.
+- A headless build compiles nothing under `port/fast3d/`.
 - With Exclusive chosen as the Display Mode, the game does not follow the
   green button's fullscreen, by design (the follow would call it
   exclusive).

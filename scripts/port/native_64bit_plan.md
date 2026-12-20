@@ -360,6 +360,12 @@ What that machine can and cannot do:
 
 ### Gallery rule: two tiers
 
+**Superseded on 2026-12-20.** The owner retired the gallery gate that day:
+no fingerprint, no tiers, no `midas.galleryDefer` and no strict-tier
+branches; the committed pictures were removed and the gallery became a
+before-and-after tool run on the machine in use (FORK-022,
+[the guide](hand_gallery.md)). What follows is the rule as it stood.
+
 The owner chose on 2026-11-15 to loosen the gallery requirement to two tiers.
 This changes the gallery contract for the whole repository, not only for this
 project, and was built in LP64-001 Task 1.
@@ -509,7 +515,8 @@ Owner's decisions:
 - Widen pointers rather than keep 32-bit addresses.
 - Write our own rather than start from upstream's pull request.
 - The work runs on the owner's Mac, with the ROM in that checkout (2026-11-15).
-- The gallery requirement loosens to two tiers (2026-11-15).
+- The gallery requirement loosens to two tiers (2026-11-15; retired with
+  the gate on 2026-12-20, FORK-022).
 - LP64-003 (2026-11-16, all nine recommendations of
   [its plan](native_64bit_lp64_003.md)): its done condition as sharpened under
   "Milestones"; a guard stops a 64-bit build at each asset class without a

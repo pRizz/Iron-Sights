@@ -26,8 +26,8 @@
 </section>
 <section id="hands"><h2>Wardrobe hand icons</h2><p>The six wardrobe-specific karate-chop icons use the same native renderer and cache as the game. The base unarmed icon is included for comparison.</p><div id="hand-icons" class="icon-grid"></div></section>
 <section id="icons"><h2>Other weapon icons</h2><p>All remaining generated weapon and gadget icons, shown at their original transparent aspect ratio.</p><div id="other-icons" class="icon-grid"></div></section>
-<details id="provenance"><summary>Render provenance &amp; regeneration</summary><pre id="provenance-data"></pre><p>Regenerate with <code>python scripts/port/hand_gallery.py generate</code>. Verify without a ROM with <code>python scripts/port/hand_gallery.py verify</code>. Source inputs and image pixels are hashed; no wall-clock timestamps or local user paths are embedded.</p></details>
-<footer>Local ROM-derived review renders. The gallery exception covers these rendered references only; ROMs, extracted textures/models and binary caches are not included.</footer>
+<details id="provenance"><summary>Render provenance &amp; regeneration</summary><pre id="provenance-data"></pre><p>Made by <code>python scripts/port/hand_gallery.py generate</code>. <code>compare</code> lists the cells that differ between two galleries made on one machine, and <code>review</code> renders both. Image pixels are hashed; no wall-clock timestamps or local user paths are embedded.</p></details>
+<footer>Local review renders, made from the builder's own ROM. They stay out of Git, as ROMs, extracted textures/models and binary caches do.</footer>
 </main>
 <dialog id="dialog"><div class="dialog-head"><strong id="view-title"></strong><button id="peer" type="button">Switch stock / fork</button><label>Zoom<input id="zoom" type="range" min="50" max="300" value="100" step="25"></label><button id="close" type="button">Close</button></div><div id="viewer" class="checker"><img id="view-image" alt=""></div><p id="view-meta"></p></dialog>
 <script id="gallery-data" type="application/json">@@MANIFEST@@</script>
@@ -57,7 +57,7 @@ $('close').addEventListener('click',()=>$('dialog').close());$('zoom').addEventL
 $('peer').addEventListener('click',()=>{const other=data.cases.find(r=>r.wardrobe===selected.wardrobe&&r.weapon===selected.weapon&&r.mode===selected.mode&&r.variant!==selected.variant);if(other)openImage(other);});
 $('dialog').addEventListener('click',e=>{if(e.target===$('dialog'))$('dialog').close();});
 document.addEventListener('keydown',e=>{if($('dialog').open&&(e.key==='ArrowLeft'||e.key==='ArrowRight'))$('peer').click();});
-$('provenance-data').textContent=JSON.stringify({render_inputs_sha256:data.inputs_sha256,recipe:data.recipe,renderer:data.renderer,repeat_verified:data.repeat_verified,independent_pass_verified:data.independent_pass_verified,rom_sha256:data.rom_sha256},null,2);
+$('provenance-data').textContent=JSON.stringify({recipe:data.recipe,renderer:data.renderer,repeat_verified:data.repeat_verified,independent_pass_verified:data.independent_pass_verified,rom_sha256:data.rom_sha256},null,2);
 render();
 </script>
 </html>

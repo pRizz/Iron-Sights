@@ -89,7 +89,8 @@ its [header](../port/fast3d/gfx_shiny.h), [setting](../port/src/video.c),
 [options](../port/src/port_options.c), [frontend row](../src/game/front.c),
 [watch row](../port/src/port_watchpages.c), [help](../port/src/port_option_help.c),
 [ini reference](../tools/midas_ini_help.txt) and the
-[review gallery](../review/hand-gallery/index.html).
+[review gallery](../scripts/port/hand_gallery.md) (its pictures are made
+locally since 2026-12-20, FORK-022).
 
 **Checks:** The Windows build (isolated `build_win/hd-prototype`) compiles and
 links with no new warnings. Captures in isolated folders (`GE_SPAWNXYZ`,

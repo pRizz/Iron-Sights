@@ -55,13 +55,12 @@ and the packager's list, in the same change. A child process the game
 starts is hidden and kept out of the Dock (`SDL_MAC_BACKGROUND_APP=1` in
 its environment, honoured through `portMacStayOutOfDock`) before it is
 first run; the platform check's `lsappinfo` watch, which fails a run
-listed as a Foreground app, stays on for every video case. A workflow
-line that runs a file only `macos/strict` has stays on the branch until
-the branch lands; `test_harness_widths.sh` fails on a workflow line that
-names a `scripts/port/` path the tree lacks. A commit for `main` made from
-the branch's working tree takes only that tree's uncommitted hunks of a
-file, never the file's whole copy, which carries the branch's own lines
-with it.
+listed as a Foreground app, stays on for every video case.
+`test_harness_widths.sh` fails on a workflow line that names a
+`scripts/port/` path the tree lacks. (Until 2026-12-20 strict-tier macOS
+work lived on the branch `macos/strict`, with rules here for committing
+from its working tree; the branch is retired with the gallery gate,
+FORK-022.)
 
 The package (MAC-004, "The package" in [the macOS guide](macos.md)) is
 made only from a release tree, which lives in `build/mac/release` with
@@ -85,11 +84,10 @@ one.
 ## The macOS window
 
 The macOS window (MAC-002, [the macOS guide](macos.md#the-game-in-a-window)):
-strict-tier macOS work is on the branch `macos/strict` until the owner's
-laptop lands it (MAC-002's half landed on 2026-12-05 and MAC-003's on
-2026-12-06), so work made since the last landing builds only in that
-branch's working tree (`git worktree add ../Iron-Sights-macos-strict
-macos/strict`). The check there adds, to the headless lines above, `cmake
+macOS work is committed to `main` like any other (owner decision,
+2026-12-20: the hand gallery gate that kept edits under `port/fast3d/` on
+the branch `macos/strict` until the owner's laptop regenerated the gallery
+is retired, FORK-022). The check adds, to the headless lines above, `cmake
 -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug
 -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON &&
 cmake --build build/mac/video`, the gate and `narrowing --check` over
@@ -105,9 +103,7 @@ real Cocoa window that is created and never shown) and
 and a run that shows a window on the owner's screen is announced first.
 A run with `GE_WINDOW` set keeps one pixel a point (no Retina), so its
 pictures and digests compare with Linux's; `GE_HIDPI=1` or `0`
-overrides for a measuring run. Strict-tier macOS work is committed on
-`macos/strict` only, which is merged with `main`, never rebased and
-never merged into `main` from a Mac; every edit under `port/fast3d/` is
+overrides for a measuring run. Every macOS edit under `port/fast3d/` is
 inside `#ifdef __APPLE__`, or FORK-093 says why not. A change to the
 window's code runs once under Xcode's Main Thread Checker with
 `GE_WINDOW_EXERCISE` (the guide has the line): window queries stay on

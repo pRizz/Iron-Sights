@@ -219,8 +219,9 @@ Give an agent the file and ask it to apply it. It should:
    `scripts/port/test_hip_arms.c` lock, and the prose in `arm_rendering.md`
    that names the old ones.
 5. Run `bash scripts/port/test_ads.sh` and `bash scripts/port/test_wardrobe.sh`,
-   regenerate and review the hand gallery, and record the change in
-   `FORK_CHANGES.md` under the feature it refines.
+   run `python scripts/port/hand_gallery.py review` and look at the cells it
+   lists, and record the change in `FORK_CHANGES.md` under the feature it
+   refines.
 
 ## Checking the lab itself
 
@@ -267,8 +268,9 @@ arrows it gives) at both pointer widths, and
   draw before the swap, and the picture's name) and `port/fast3d/gfx_pc.cpp`
   (where the gun pass lands in the window, and the picture's move to the
   right in `gfx_start_frame`, which uses the pillarbox's own offset and
-  present rectangle at the picture's full width). These are strict-tier gallery
-  inputs: a change to them needs a regenerated gallery.
+  present rectangle at the picture's full width). A change to them that
+  could move the gun, hands or arms in an ordinary build gets the hand
+  gallery's before-and-after review.
 - `tools/pose_lab/` holds the lab: `pose_lab.c` (the gun list, the figures
   and the store), `pose_lab_file.cpp` (export and load), `pose_lab_ui.cpp`
   (the panel), `ads_hands_lab.h` (the part of `ads_hands.c` only the lab

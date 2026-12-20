@@ -95,7 +95,10 @@ These would make the project a failure even if the game runs:
 
 ## Constraints
 
-- **Strict tier.** Every file under `port/fast3d/` and the 16 files of
+- **Strict tier (superseded on 2026-12-20:** the owner retired the gallery
+  gate and its strict-tier branches, so Apple TV work is committed on
+  `main` from the Mac; FORK-022. The rule as it stood:**)** Every file under
+  `port/fast3d/` and the 16 files of
   `STRICT_FILES` (`scripts/port/hand_gallery.py`) needs a fresh, reviewed
   gallery; the Mac commits such a change on a branch (`midas.galleryDefer`),
   and the owner's Windows laptop regenerates the gallery and lands it, as
@@ -487,7 +490,9 @@ after the probe on the Apple TV:
   `macos/strict` holds it too since 2026-12-20 (merged there on the
   owner's word, after they saw the fault in that build's menus), so the
   laptop session for `macos/strict` lands it with the HDR work and this
-  one is then not needed.
+  one is then not needed. Neither laptop session is needed since
+  2026-12-20: the gallery gate is retired (FORK-022), and both branches
+  go to `main` from the Mac.
 - **TV-005:** the review of [its plan](apple_tv_tv_005.md) and its three
   decisions (the simulator in CI, what the ROM check covers, the second
   checkout's install): accepted as recommended on 2026-12-11. Done the

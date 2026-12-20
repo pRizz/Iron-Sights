@@ -1,4 +1,4 @@
-"""ROM-free tests of pe_machine.py: a PE executable's machine, and the gallery's capture-build check."""
+"""ROM-free tests of pe_machine.py: a PE executable's machine."""
 from pathlib import Path
 import sys
 import tempfile
@@ -30,24 +30,6 @@ class Machine(unittest.TestCase):
             self.assertEqual(pe_machine.pe_machine(x86), pe_machine.I386)
             self.assertEqual(pe_machine.pe_machine(x64), pe_machine.AMD64)
             self.assertIsNone(pe_machine.pe_machine(elf))
-
-
-class GalleryCaptureBuild(unittest.TestCase):
-    def test_a_64_bit_windows_exe_is_refused_by_name(self):
-        with tempfile.TemporaryDirectory() as folder:
-            exe = Path(folder)/'IronSights.exe'
-            exe.write_bytes(pe_bytes(pe_machine.AMD64))
-            with self.assertRaisesRegex(ValueError, '64-bit Windows build'):
-                pe_machine.gallery_capture_build(exe)
-
-    def test_a_32_bit_windows_exe_and_a_linux_build_are_accepted(self):
-        with tempfile.TemporaryDirectory() as folder:
-            exe = Path(folder)/'IronSights.exe'
-            exe.write_bytes(pe_bytes(pe_machine.I386))
-            elf = Path(folder)/'IronSights'
-            elf.write_bytes(b'\x7fELF' + bytes(60))
-            self.assertEqual(pe_machine.gallery_capture_build(exe), exe.resolve())
-            self.assertEqual(pe_machine.gallery_capture_build(elf), elf.resolve())
 
 
 if __name__ == '__main__':

@@ -644,7 +644,7 @@ sudo apt install libsdl2-2.0-0:i386 libgl1:i386
 
 Every repository change must update the [fork change inventory](FORK_CHANGES.md); see [AGENTS.md](AGENTS.md).
 
-For hands, arms and weapon rendering, open the [visual review gallery](review/hand-gallery/index.html) locally in a browser. It compares PP7, AK47/KF7 and Klobb in regular, ADS and Hip-Fire Arms poses across six wardrobes, plus all generated weapon icons. See [generation and pre-commit setup](scripts/port/hand_gallery.md).
+For hands, arms and weapon rendering, `python scripts/port/hand_gallery.py review` renders a visual review gallery from your own ROM before and after a change and shows the pictures that differ. It compares PP7, AK47/KF7 and Klobb in regular, ADS and Hip-Fire Arms poses across six wardrobes, plus all generated weapon icons. See [the gallery guide](scripts/port/hand_gallery.md).
 
 If a gun, hand or arm sits wrong, or you have a better pose, use [Pose Lab](scripts/port/pose_lab.md). It is a development build of the game that shows one gun on a still scene and lets you move its hands and its aiming pose with the mouse while the game draws them. It runs on Windows with the `goldeneye` Docker image and your own ROM:
 
@@ -681,4 +681,4 @@ Iron Sights builds on [Project Midas](https://github.com/murkantor/Project-Midas
 - The 1964 emulator and its GE/Perfect Dark mouse injector
 - [pj64raphnetraw](https://github.com/raphnet/pj64raphnetraw) by Raphael Assenat ([raphnet-tech](https://www.raphnet-tech.com)), the reference for the raphnet adapter protocol
 
-GE is owned by Rare, Nintendo and the Bond rights holders. No ROM or extracted game assets are distributed. The review gallery contains rendered gameplay-model references; the underlying artwork belongs to its rights holders.
+GE is owned by Rare, Nintendo and the Bond rights holders. No ROM, extracted game assets or pictures rendered from them are distributed.

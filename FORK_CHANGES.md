@@ -165,7 +165,7 @@ publication state.
 - [FORK-025](fork_changes/FORK-025.md) — Immersive browser room
 - [FORK-024](fork_changes/FORK-024.md) — Browser target plan and portability groundwork
 - [FORK-023](fork_changes/FORK-023.md) — Bright Builds standards adoption and Bun checks
-- [FORK-022](fork_changes/FORK-022.md) — Versioned hand and weapon review gallery
+- [FORK-022](fork_changes/FORK-022.md) — Hand and weapon review gallery
 - [FORK-021](fork_changes/FORK-021.md) — Enhanced community font textures (removed)
 - [FORK-020](fork_changes/FORK-020.md) — Embedded build identity and About links
 - [FORK-019](fork_changes/FORK-019.md) — Native first-launch weapon image cache

@@ -1,4 +1,4 @@
-"""ROM-free tests for gallery pixels, completeness, provenance and commit safety."""
+"""ROM-free tests for gallery pixels, completeness and the before-and-after comparison."""
 import contextlib
 import importlib.util
 import io
@@ -10,103 +10,46 @@ import subprocess
 import tempfile
 import unittest
 from unittest import mock
-import zlib
 
 spec = importlib.util.spec_from_file_location('gallery', Path(__file__).with_name('hand_gallery.py'))
 gallery = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gallery)
+
+PLAIN = b'\x30\x34\x3c'
+OTHER = b'\x40\x44\x4c'
 
 
 def command(root, *args):
     return subprocess.check_output(['git', '-C', str(root), *args], stderr=subprocess.PIPE)
 
 
-def fixture(root):
+def repository(root):
     command(root, 'init', '--initial-branch=main')
-    (root/'src').mkdir()
-    (root/'src/example.c').write_bytes(b'int image = 1;\n')
-    (root/'port/fast3d').mkdir(parents=True)
-    (root/'port/fast3d/example.cpp').write_bytes(b'int renderer = 1;\n')
-    command(root, 'add', 'src/example.c', 'port/fast3d/example.cpp')
 
 
-def references(root):
-    directory = root/gallery.OUTPUT
+def references(directory, changed=(), renderer='Synthetic test'):
+    """A whole synthetic gallery in DIRECTORY; the cells named in CHANGED get another colour."""
     rows = []
-    raw = b'\x30\x34\x3c' * (960*540)
     for case in gallery.cases():
-        rows.append(dict(case, **gallery.asset(case['file'], 960, 540, 3, raw, directory)))
+        colour = OTHER if case['file'] in changed else PLAIN
+        rows.append(dict(case, **gallery.asset(case['file'], 960, 540, 3, colour*(960*540), directory)))
     icons = []
     for slot, name in enumerate(gallery.ICON_NAMES):
         if slot and name:
             icons.append(dict(id=slot, name=name, **gallery.asset(
                 f'images/icons/{slot:02d}-{name}.png', 512, 160, 4, b'\x11\x22\x33\xff'*(512*160), directory)))
-    manifest = dict(schema=2, recipe=gallery.RECIPE, inputs_sha256=gallery.source_fingerprint(root),
-                    strict_inputs_sha256=gallery.source_fingerprint(root, strict=True),
-                    rom_sha256='fixture', renderer={'renderer': 'Synthetic test'},
+    manifest = dict(schema=3, recipe=gallery.RECIPE, rom_sha256='fixture', renderer={'renderer': renderer},
                     repeat_verified=True, independent_pass_verified=True, cases=rows, icons=icons)
     (directory/'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True)+'\n')
     (directory/'index.html').write_text(gallery.page(manifest), encoding='utf-8', newline='\n')
     return manifest
 
 
-def staged_references(root):
-    fixture(root)
-    manifest = references(root)
-    command(root, 'add', 'review/hand-gallery')
-    return manifest
-
-
-def change_and_stage(root, name, text):
-    (root/name).write_text(text)
-    command(root, 'add', name)
-
-
-def switch_branch(root, name):
-    """Point HEAD at a branch; works before the first commit, as in the fixture."""
-    command(root, 'symbolic-ref', 'HEAD', 'refs/heads/'+name)
-
-
-def commit_index(root):
-    """A commit of the index, made without running any commit hook; returns its ID."""
-    tree = command(root, 'write-tree').decode().strip()
-    identity = ('-c', 'user.name=Gallery test', '-c', 'user.email=gallery@example.invalid')
-    return command(root, *identity, 'commit-tree', tree, '-m', 'fixture').decode().strip()
-
-
-def detach(root):
-    """Detach HEAD at a commit of the index, without running any commit hook."""
-    command(root, 'update-ref', '--no-deref', 'HEAD', commit_index(root))
-
-
-def strict_change_with_defer(root):
-    """A deferring clone with a staged strict-tier change over a fresh gallery."""
-    staged_references(root)
-    change_and_stage(root, 'port/fast3d/example.cpp', 'int renderer = 2;\n')
-    command(root, 'config', 'midas.galleryDefer', 'true')
-
-
-STALE_ON_WORK = ('Hand gallery is STALE on branch work: strict inputs changed. '
-                 'Regenerate on a machine that can render before this reaches main.')
-
-
-def run_hook(root):
-    """Run pre_commit with generation failing as on a clone without a ROM; returns (error, stdout)."""
-    output = io.StringIO()
-    error = None
-    with contextlib.redirect_stdout(output), mock.patch.object(gallery, 'generate', side_effect=OSError('no ROM')):
-        try:
-            gallery.pre_commit(root)
-        except (ValueError, OSError) as raised:
-            error = raised
-    return error, output.getvalue()
-
-
 def run_main(root, *args):
-    """Run the CLI against a temporary repository; returns (exit code, stdout)."""
+    """Run the CLI against a temporary folder; returns (exit code, stdout)."""
     output = io.StringIO()
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(io.StringIO()):
-        code = gallery.main(list(args), root)
+        code = gallery.main([str(arg) for arg in args], root)
     return code, output.getvalue()
 
 
@@ -130,16 +73,6 @@ class Gallery(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Player executable is running'):
                     gallery.build(root, root)
                 self.assertEqual(process_check.call_count, 1)
-
-    def test_build_templates_and_live_asset_objects_are_render_inputs(self):
-        # Arrange
-        paths = ['CMakePresets.json', 'port/web/sampler.glsl', 'port/web/sampler_shader.h.in',
-                 'assets/oddtextures.c', 'assets/rarewarelogo.c', 'assets/font_dl.c']
-        # Act / Assert
-        for path in paths:
-            self.assertTrue(gallery.input_path(path), path)
-        self.assertFalse(gallery.input_path('web/README.md'))
-        self.assertFalse(gallery.input_path('build/web/ProjectMidas.wasm'))
 
     def test_matrix_coordinates(self):
         rows = gallery.cases()
@@ -182,208 +115,6 @@ class Gallery(unittest.TestCase):
                 path.write_bytes(header+pixels)
                 self.assertEqual(gallery.bmp_pixels(path), top*(height-1)+bottom)
 
-    def test_fingerprint_and_partial_staging(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            fixture(root)
-            initial = gallery.source_fingerprint(root)
-            self.assertEqual(initial, gallery.source_fingerprint(root, True))
-            (root/'src/example.c').write_bytes(b'int image = 1;\r\n')
-            self.assertEqual(initial, gallery.source_fingerprint(root))
-            (root/'notes.md').write_text('Documentation does not affect rendered pixels.')
-            self.assertEqual(initial, gallery.source_fingerprint(root))
-            (root/'src/example.c').write_bytes(b'int image = 2;\n')
-            self.assertNotEqual(initial, gallery.source_fingerprint(root))
-            with mock.patch.object(gallery, 'generate') as generate:
-                with self.assertRaisesRegex(ValueError, 'unstaged'):
-                    gallery.pre_commit(root)
-                generate.assert_not_called()
-
-    def test_manifest_integrity_and_hook_review(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            fixture(root)
-            references(root)
-            command(root, 'add', 'review/hand-gallery')
-            gallery.verify(root)
-            gallery.verify(root, True)
-            with mock.patch.object(gallery, 'generate') as generate:
-                gallery.pre_commit(root)
-                generate.assert_not_called()
-            original_index = command(root, 'show', ':review/hand-gallery/manifest.json')
-            (root/'src/example.c').write_text('int image = 3;\n')
-            command(root, 'add', 'src/example.c')
-            with mock.patch.object(gallery, 'generate', side_effect=lambda r: references(r)) as generate:
-                with self.assertRaisesRegex(ValueError, 'Nothing was automatically staged'):
-                    gallery.pre_commit(root)
-                generate.assert_called_once()
-            self.assertEqual(command(root, 'show', ':review/hand-gallery/manifest.json'), original_index)
-            command(root, 'add', 'review/hand-gallery')
-            gallery.verify(root, True)
-            path = root/gallery.OUTPUT/gallery.cases()[0]['file']
-            path.write_bytes(path.read_bytes()[:-1])
-            with self.assertRaises(ValueError):
-                gallery.verify(root)
-
-    def test_strict_tier_membership(self):
-        # Arrange / Act / Assert
-        for name in gallery.STRICT_FILES:
-            self.assertTrue(gallery.input_path(name), name)
-            self.assertTrue(gallery.strict_path(name), name)
-            self.assertTrue((gallery.ROOT/name).is_file(), name)
-        self.assertTrue(gallery.strict_path('port/fast3d/gfx_pc.cpp'))
-        for name in ('src/game/front.c', 'port/src/romdata.c', 'CMakeLists.txt',
-                     '.github/workflows/windows-release.yml', 'notes.md'):
-            self.assertFalse(gallery.strict_path(name), name)
-
-    def test_strict_fingerprint_ignores_deferred_files(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            fixture(root)
-            strict = gallery.source_fingerprint(root, strict=True)
-            full = gallery.source_fingerprint(root)
-            # Act
-            (root/'src/example.c').write_bytes(b'int image = 2;\n')
-            # Assert
-            self.assertEqual(strict, gallery.source_fingerprint(root, strict=True))
-            self.assertNotEqual(full, gallery.source_fingerprint(root))
-
-    def test_deferred_change_is_pending(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            manifest = staged_references(root)
-            change_and_stage(root, 'src/example.c', 'int image = 3;\n')
-            # Act / Assert
-            self.assertEqual(gallery.freshness(manifest, root, True), 'pending')
-            with self.assertRaisesRegex(ValueError, 'stale'):
-                gallery.verify(root, True)
-            gallery.verify(root, True, allow_pending=True)
-
-    def test_strict_change_is_stale_even_when_pending_allowed(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            manifest = staged_references(root)
-            change_and_stage(root, 'port/fast3d/example.cpp', 'int renderer = 2;\n')
-            # Act / Assert
-            self.assertEqual(gallery.freshness(manifest, root, True), 'stale')
-            with self.assertRaisesRegex(ValueError, 'strict'):
-                gallery.verify(root, True, allow_pending=True)
-
-    def test_hook_without_the_clone_setting_tries_to_generate(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            staged_references(root)
-            change_and_stage(root, 'src/example.c', 'int image = 3;\n')
-            self.assertFalse(gallery.defer_enabled(root))
-            with mock.patch.object(gallery, 'generate', side_effect=OSError('no ROM')) as generate:
-                # Act / Assert
-                with self.assertRaisesRegex(ValueError, 'midas.galleryDefer'):
-                    gallery.pre_commit(root)
-                generate.assert_called_once()
-
-    def test_hook_with_the_clone_setting_passes_pending(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            staged_references(root)
-            change_and_stage(root, 'src/example.c', 'int image = 3;\n')
-            command(root, 'config', 'midas.galleryDefer', 'true')
-            self.assertTrue(gallery.defer_enabled(root))
-            with mock.patch.object(gallery, 'generate') as generate:
-                # Act
-                gallery.pre_commit(root)
-                # Assert
-                generate.assert_not_called()
-
-    def test_defer_setting_outside_the_clone_is_ignored(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)/'repo'
-            root.mkdir()
-            fixture(root)
-            global_config = Path(folder)/'global.gitconfig'
-            global_config.write_text('[midas]\n\tgalleryDefer = true\n')
-            with mock.patch.dict(os.environ, GIT_CONFIG_GLOBAL=str(global_config)):
-                # Act / Assert
-                self.assertFalse(gallery.defer_enabled(root))
-
-    def test_cli_verify_allow_pending_accepts_pending(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            staged_references(root)
-            change_and_stage(root, 'src/example.c', 'int image = 3;\n')
-            # Act
-            code, output = run_main(root, 'verify', '--allow-pending')
-            # Assert
-            self.assertEqual(code, 0)
-            self.assertIn('Gallery pending: strict inputs fresh; deferred inputs changed since the last render.', output)
-
-    def test_cli_verify_allow_pending_rejects_strict_stale(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            staged_references(root)
-            change_and_stage(root, 'port/fast3d/example.cpp', 'int renderer = 2;\n')
-            # Act
-            code, output = run_main(root, 'verify', '--allow-pending')
-            # Assert
-            self.assertEqual(code, 1)
-            self.assertNotIn('Gallery pending', output)
-
-    def test_cli_plain_verify_rejects_pending(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            staged_references(root)
-            change_and_stage(root, 'src/example.c', 'int image = 3;\n')
-            # Act
-            code, output = run_main(root, 'verify')
-            # Assert
-            self.assertEqual(code, 1)
-            self.assertNotIn('Gallery pending', output)
-
-    def test_install_hook_defer_sets_the_local_setting(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)/'repo'
-            root.mkdir()
-            fixture(root)
-            with no_global_git_config(folder):
-                # Act
-                gallery.install_hook(root, defer=True)
-                # Assert
-                self.assertEqual(command(root, 'config', '--local', 'midas.galleryDefer').strip(), b'true')
-
-    def test_install_hook_without_defer_leaves_the_setting_unset(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)/'repo'
-            root.mkdir()
-            fixture(root)
-            with no_global_git_config(folder):
-                # Act
-                gallery.install_hook(root)
-                # Assert
-                self.assertFalse(gallery.defer_enabled(root))
-                self.assertEqual(command(root, 'config', '--local', 'core.hooksPath').strip(), b'.githooks')
-
-    def test_schema_1_manifest_must_be_regenerated(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            manifest = staged_references(root)
-            manifest.update(schema=1)
-            del manifest['strict_inputs_sha256']
-            (root/gallery.OUTPUT/'manifest.json').write_text(json.dumps(manifest))
-            # Act / Assert
-            with self.assertRaisesRegex(ValueError, 'regenerate'):
-                gallery.verify(root)
-
     def test_repeat_capture_rejects_missing_and_changing_pixels(self):
         with mock.patch.object(gallery, 'bmp_pixels', return_value=b'fixed'):
             log = ''
@@ -401,129 +132,212 @@ class Gallery(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'Non-deterministic'):
                     gallery.capture_pass(log, Path('.'))
 
-    def test_deferring_clone_commits_strict_change_on_a_branch(self):
+    def test_a_whole_gallery_passes_its_check(self):
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
-            root = Path(folder)
-            strict_change_with_defer(root)
-            switch_branch(root, 'work')
-            self.assertEqual(gallery.head_ref(root), 'refs/heads/work')
+            directory = Path(folder)
+            manifest = references(directory)
             # Act
-            error, output = run_hook(root)
+            checked = gallery.check_gallery(directory)
             # Assert
-            self.assertIsNone(error)
-            self.assertIn(STALE_ON_WORK, output)
+            self.assertEqual(checked, manifest)
 
-    def test_deferring_clone_refuses_strict_change_on_main(self):
+    def test_check_rejects_a_damaged_image(self):
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
-            root = Path(folder)
-            strict_change_with_defer(root)
-            self.assertEqual(gallery.head_ref(root), 'refs/heads/main')
-            # Act
-            error, output = run_hook(root)
-            # Assert
-            self.assertIsInstance(error, OSError)
-            self.assertNotIn('STALE on branch', output)
-
-    def test_deferring_clone_refuses_strict_change_on_detached_head(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            strict_change_with_defer(root)
-            detach(root)
-            self.assertIsNone(gallery.head_ref(root))
-            # Act
-            error, output = run_hook(root)
-            # Assert
-            self.assertIsInstance(error, OSError)
-            self.assertNotIn('STALE on branch', output)
-
-    def test_rendering_clone_on_a_branch_still_tries_to_generate(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            staged_references(root)
-            change_and_stage(root, 'port/fast3d/example.cpp', 'int renderer = 2;\n')
-            switch_branch(root, 'work')
-            self.assertFalse(gallery.defer_enabled(root))
-            with mock.patch.object(gallery, 'generate', side_effect=OSError('no ROM')) as generate:
-                # Act / Assert
-                with self.assertRaisesRegex(ValueError, 'midas.galleryDefer'):
-                    gallery.pre_commit(root)
-                generate.assert_called_once()
-
-    def test_branch_exception_still_rejects_a_corrupted_image(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange
-            root = Path(folder)
-            strict_change_with_defer(root)
-            switch_branch(root, 'work')
-            path = root/gallery.OUTPUT/gallery.cases()[0]['file']
+            directory = Path(folder)
+            references(directory)
+            path = directory/gallery.cases()[0]['file']
             path.write_bytes(path.read_bytes()[:-1])
-            command(root, 'add', 'review/hand-gallery')
-            # Act
-            error, output = run_hook(root)
-            # Assert
-            self.assertIsNotNone(error)
-            self.assertIn('Gallery check on this branch: Truncated PNG', output)
-            self.assertNotIn('STALE on branch', output)
+            # Act / Assert
+            with self.assertRaisesRegex(ValueError, 'Truncated PNG'):
+                gallery.check_gallery(directory)
 
-    def test_deferring_clone_refuses_strict_change_on_main_beside_a_main_tag(self):
+    def test_check_rejects_a_gallery_of_the_retired_gate(self):
         with tempfile.TemporaryDirectory() as folder:
-            # Arrange: with a tag named main, `symbolic-ref --short` prints heads/main.
-            root = Path(folder)
-            strict_change_with_defer(root)
-            commit = commit_index(root)
-            command(root, 'update-ref', 'refs/heads/main', commit)
-            command(root, 'tag', 'main', commit)
-            # Act
-            error, output = run_hook(root)
-            # Assert
-            self.assertIsInstance(error, OSError)
-            self.assertNotIn('STALE on branch', output)
+            # Arrange: schema 2 carried the source fingerprints the gate compared.
+            directory = Path(folder)
+            manifest = references(directory)
+            manifest.update(schema=2, inputs_sha256='old', strict_inputs_sha256='old')
+            (directory/'manifest.json').write_text(json.dumps(manifest))
+            # Act / Assert
+            with self.assertRaisesRegex(ValueError, 'generate it again'):
+                gallery.check_gallery(directory)
 
-    def test_deferring_clone_refuses_strict_change_on_a_differently_cased_main(self):
-        with tempfile.TemporaryDirectory() as folder:
-            # Arrange: refs/heads/Main is the main ref on a case-insensitive volume.
-            root = Path(folder)
-            strict_change_with_defer(root)
-            switch_branch(root, 'Main')
-            # Act
-            error, output = run_hook(root)
-            # Assert
-            self.assertIsInstance(error, OSError)
-            self.assertNotIn('STALE on branch', output)
-
-    def test_branches_that_only_contain_main_are_ordinary(self):
-        for name in ('feature/main', 'maintenance'):
-            with self.subTest(branch=name), tempfile.TemporaryDirectory() as folder:
-                # Arrange
-                root = Path(folder)
-                strict_change_with_defer(root)
-                switch_branch(root, name)
-                # Act
-                error, output = run_hook(root)
-                # Assert
-                self.assertIsNone(error)
-                self.assertIn(f'Hand gallery is STALE on branch {name}: strict inputs changed.', output)
-
-    def test_cli_verify_rejects_strict_stale_on_a_branch(self):
+    def test_compare_of_equal_galleries_finds_no_change(self):
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
-            root = Path(folder)
-            strict_change_with_defer(root)
-            switch_branch(root, 'work')
+            before, after = Path(folder)/'before', Path(folder)/'after'
+            references(before)
+            references(after)
             # Act
-            code, output = run_main(root, 'verify', '--allow-pending')
+            changed = gallery.compare(before, after)
+            # Assert
+            self.assertEqual(changed, [])
+            self.assertIn('No cell changed', (after/'changes.html').read_text(encoding='utf-8'))
+
+    def test_compare_names_the_changed_cells_and_shows_both_pictures(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            before, after = Path(folder)/'before', Path(folder)/'after'
+            cell = gallery.cases()[5]['file']
+            references(before)
+            references(after, changed=(cell,))
+            # Act
+            changed = gallery.compare(before, after)
+            # Assert
+            self.assertEqual(changed, [cell])
+            page = (after/'changes.html').read_text(encoding='utf-8')
+            self.assertIn(f'src="../before/{cell}"', page)
+            self.assertIn(f'src="{cell}"', page)
+
+    def test_compare_leaves_the_after_gallery_whole(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange: the changes page is written into the after gallery.
+            before, after = Path(folder)/'before', Path(folder)/'after'
+            references(before)
+            references(after)
+            gallery.compare(before, after)
+            # Act / Assert: a second comparison still accepts it
+            self.assertEqual(gallery.compare(before, after), [])
+
+    def test_compare_refuses_a_gallery_with_a_missing_cell(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            before, after = Path(folder)/'before', Path(folder)/'after'
+            references(before)
+            references(after)
+            (after/gallery.cases()[0]['file']).unlink()
+            # Act / Assert
+            with self.assertRaises((ValueError, OSError)):
+                gallery.compare(before, after)
+
+    def test_compare_refuses_galleries_from_two_renderers(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange: two machines' pictures differ in every cell, so the count would mean nothing.
+            before, after = Path(folder)/'before', Path(folder)/'after'
+            references(before, renderer='NVIDIA')
+            references(after, renderer='Apple')
+            # Act / Assert
+            with self.assertRaisesRegex(ValueError, 'different renderers'):
+                gallery.compare(before, after)
+
+    def test_cli_compare_reports_a_change_and_exits_0(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            before, after = Path(folder)/'before', Path(folder)/'after'
+            cell = gallery.cases()[0]['file']
+            references(before)
+            references(after, changed=(cell,))
+            # Act
+            code, output = run_main(Path(folder), 'compare', before, after)
+            # Assert
+            self.assertEqual(code, 0)
+            self.assertIn('Changed cells: 1 of 146', output)
+            self.assertIn(cell, output)
+
+    def test_cli_compare_expect_none_exits_1_on_a_change(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            before, after = Path(folder)/'before', Path(folder)/'after'
+            references(before)
+            references(after, changed=(gallery.cases()[0]['file'],))
+            # Act
+            code, _ = run_main(Path(folder), 'compare', before, after, '--expect-none')
             # Assert
             self.assertEqual(code, 1)
-            self.assertNotIn('STALE on branch', output)
+
+    def test_cli_compare_expect_none_exits_0_without_a_change(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            before, after = Path(folder)/'before', Path(folder)/'after'
+            references(before)
+            references(after)
+            # Act
+            code, output = run_main(Path(folder), 'compare', before, after, '--expect-none')
+            # Assert
+            self.assertEqual(code, 0)
+            self.assertIn('Changed cells: 0 of 146', output)
+
+    def test_generate_writes_to_the_ignored_folder_unless_told_where(self):
+        # Arrange
+        root = Path('/repo')
+        # Act / Assert
+        self.assertEqual(gallery.destination_for(root, None), root/'build/hand-gallery/current')
+        self.assertEqual(gallery.destination_for(root, Path('/elsewhere/mine')), Path('/elsewhere/mine'))
+
+    def test_generate_replaces_only_a_gallery_or_an_empty_folder(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            earlier, empty, other = Path(folder)/'earlier', Path(folder)/'empty', Path(folder)/'other'
+            for directory in (earlier, empty, other):
+                directory.mkdir()
+            (earlier/'manifest.json').write_text('{}')
+            (other/'notes.txt').write_text('mine')
+            # Act / Assert
+            gallery.replaceable(earlier)
+            gallery.replaceable(empty)
+            gallery.replaceable(Path(folder)/'absent')
+            with self.assertRaisesRegex(ValueError, 'not a gallery'):
+                gallery.replaceable(other)
+
+    def test_rom_comes_from_ge_rom_before_the_repository_root(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            root = Path(folder)
+            named, inside = root/'mine.z64', root/'baserom.u.z64'
+            named.write_bytes(b'a')
+            inside.write_bytes(b'b')
+            # Act / Assert
+            with mock.patch.dict(os.environ, GE_ROM=str(named)):
+                self.assertEqual(gallery.rom_path(root), named)
+            with mock.patch.dict(os.environ):
+                os.environ.pop('GE_ROM', None)
+                self.assertEqual(gallery.rom_path(root), inside)
+                inside.unlink()
+                with self.assertRaisesRegex(ValueError, 'GE_ROM'):
+                    gallery.rom_path(root)
+
+    def test_capture_window_is_hidden_on_a_mac_only(self):
+        # Arrange / Act / Assert: Windows hides it through the process's start-up flags.
+        self.assertEqual(gallery.hidden_window_variables('darwin'),
+                         {'GE_WINDOW_HIDDEN': '1', 'SDL_MAC_BACKGROUND_APP': '1'})
+        self.assertEqual(gallery.hidden_window_variables('win32'), {})
+        self.assertEqual(gallery.hidden_window_variables('linux'), {})
+
+    def test_before_build_takes_the_after_trees_generator_and_options(self):
+        # Arrange
+        cache = ('# comment\nCMAKE_BUILD_TYPE:STRING=Debug\nGE_VIDEO:BOOL=ON\nGE_POINTER_BITS:STRING=64\n'
+                 'GE_MACOS_TARGET_APPLIED:INTERNAL=11.0\nCMAKE_GENERATOR:INTERNAL=Ninja\n'
+                 'CMAKE_C_COMPILER:FILEPATH=/usr/bin/cc\nSDL2_DIR:PATH=/opt/sdl\n')
+        # Act
+        options = gallery.tree_options(cache)
+        # Assert: internal entries and the machine's own paths are left for CMake to find again
+        self.assertEqual(options, ['-G', 'Ninja', '-DCMAKE_BUILD_TYPE=Debug', '-DGE_VIDEO=ON', '-DGE_POINTER_BITS=64'])
+
+    def test_an_older_hooks_pre_commit_call_passes_and_checks_nothing(self):
+        # Arrange: worktrees share one checkout's hook file, which may still be the gate's
+        # Act
+        code = gallery.main(['pre-commit'], root=Path('missing-so-nothing-is-read'))
+        # Assert
+        self.assertEqual(code, 0)
+
+    def test_install_hook_points_the_clone_at_the_repositorys_hooks(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            root = Path(folder)/'repo'
+            root.mkdir()
+            repository(root)
+            with no_global_git_config(folder):
+                # Act
+                gallery.install_hook(root)
+                # Assert
+                self.assertEqual(command(root, 'config', '--local', 'core.hooksPath').strip(), b'.githooks')
 
     def test_installer_keeps_existing_hooks(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            fixture(root)
+            repository(root)
             hook = root/'.git/hooks/pre-commit'
             hook.write_text('#!/bin/sh\nexit 0\n')
             with self.assertRaisesRegex(ValueError, 'existing pre-commit'):

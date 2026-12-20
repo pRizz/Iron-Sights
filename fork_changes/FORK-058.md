@@ -241,7 +241,8 @@ the [wardrobe test stub](../scripts/port/test_wardrobe.c),
 [setting](../port/src/video.c), [options](../port/src/port_options.c),
 [frontend row](../src/game/front.c), [watch row](../port/src/port_watchpages.c),
 [help](../port/src/port_option_help.c), [ini reference](../tools/midas_ini_help.txt),
-the [review gallery](../review/hand-gallery/index.html) and the [build](../CMakeLists.txt).
+the [review gallery](../scripts/port/hand_gallery.md) (its pictures are made
+locally since 2026-12-20, FORK-022) and the [build](../CMakeLists.txt).
 **Checks:** The Windows build compiles and links with no new warnings. A local
 capture script (not in the repository) ran the ADS audit (`GE_ADS_AUDIT=18`
 to `21`, with transitions) for each gun in isolated folders and measured the

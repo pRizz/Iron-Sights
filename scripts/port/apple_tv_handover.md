@@ -55,7 +55,7 @@ on macOS, and everything about tvOS itself is a question for that plan.
   already uses, over Metal; the macOS plan's recorded fallback, not
   measured on tvOS) or a Metal backend (new renderer code). The answer
   decides how much of `port/fast3d/` the tvOS build shares, and every
-  change there is strict-tier (`hand_gallery.py`'s `STRICT_FILES`).
+  change there is strict-tier (`hand_gallery.py`'s `STRICT_FILES`, a list retired with the gallery gate on 2026-12-20).
 - **A file system the player can reach.** On macOS the player drops the
   ROM into `~/Library/Application Support/Iron Sights/Data`, which the
   no-ROM box names (`port/src/main.c`). A tvOS app has its own container

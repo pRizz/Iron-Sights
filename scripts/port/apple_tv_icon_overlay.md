@@ -92,7 +92,8 @@ to an ordinary frame's pictures.
 - Load before play: the view is made at the stage's start, before the title;
   `late_load_audit.py` before and after for the stage the change touches.
 - The gallery: a strict-tier change, committed on the branch with
-  `midas.galleryDefer` set, as AGENTS.md allows.
+  `midas.galleryDefer` set, as AGENTS.md allows. (That gate was retired on
+  2026-12-20, FORK-022; a renderer change needs no gallery now.)
 - The Apple TV: the check app (never the owner's), installed fresh so it has
   no icon cache, run with no harness variables while the owner watches; the
   owner confirms no flicker and the progress screen. How and when to run it

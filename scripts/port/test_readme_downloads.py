@@ -8,7 +8,7 @@ README, and that the button images exist and come from make_brand_art.py.
 It checks release_buttons.py the same way: the buttons at the top of each
 release's notes name files that release uploads, at its own tag and commit.
 Standard library only. CI runs it through test_steam_art.py, which imports
-its test case, so the release workflow (a gallery render input) needs no step.
+its test case, so the release workflow needs no step.
 """
 from pathlib import Path
 import re

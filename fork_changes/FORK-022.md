@@ -1,6 +1,111 @@
-# FORK-022 — Versioned hand and weapon review gallery
+# FORK-022 — Hand and weapon review gallery
 
-**Status:** Implemented.
+**Status:** Implemented as a before-and-after tool. Its commit gate and its
+committed pictures were retired on 2026-12-20 (owner decision; "Retired as
+a gate", below, has the reasons and what replaced them). Text below that
+describes the fingerprint, the tiers, the hook, `verify` or the versioned
+`review/hand-gallery` is the record of how the gate stood until then.
+
+**Retired as a gate (2026-12-20).** The owner asked whether the gallery was
+still worth what it cost, and on the answer retired the gate, removed the
+committed pictures and had the two branches it kept off `main` merged.
+
+- *What the record showed.* Of 290 commits on `main` that touched
+  `review/hand-gallery` (2026-10-24 to 2026-12-19, about a quarter of
+  `main`'s commits in that time), 13 changed a picture, the last on
+  2026-12-04 (Pose Lab, FORK-113), all of them deliberate hand, arm, icon
+  or gun-metal work. The other 277 only refreshed the manifest's
+  fingerprint. Nothing in the inventory, the guides or the commit messages
+  records an unintended change it caught. It was stale most often for
+  `port/fast3d/`, which it cannot show: it draws three guns on a plain
+  scene with the HUD off, so text, menus and HDR never appear. The ten
+  renderer files changed for the Mac's and the Apple TV's HDR and text
+  fixes (FORK-082, FORK-123, FORK-052) altered none of its 146 pictures.
+- *What it cost.* A change to a strict-tier file made on a machine that
+  could not reproduce the committed pictures waited on a branch for the
+  owner's Windows laptop: `macos/strict` held 16 commits, `tvos/strict`
+  among them, when the gate was retired, and each merge to keep such a
+  branch current met conflicts.
+- *One machine's pictures are not another's.* Rendered on the Mac
+  (`build/mac/video/IronSights`, 13 s, repeat and second-pass checks
+  passing, two runs identical), all 108 views and 38 icons differed by
+  hash from the committed ones (NVIDIA RTX 3070, 32-bit exe): 0.26 to
+  0.73 % of a view's pixels, 0.029 % of them by more than 2 steps of 255
+  and about 5 pixels a view by more than 8; 0.19 to 7.7 % of an icon's,
+  the rocket launcher's 196 pixels by more than 8 (unexplained). The Mac
+  at the committed gallery's own commit and at the branch tip gave the
+  same pictures, 0 of 146 changed, so the difference is the machine.
+- *What replaced it.* `python scripts/port/hand_gallery.py review` builds
+  a commit (default `HEAD`) in its own tree, renders the gallery from it
+  and from the working tree on the machine in use, and writes the changed
+  cells, each before beside after, to
+  `build/hand-gallery/after/changes.html`. AGENTS.md ("Hand and arm
+  picture review") asks for it on a change to the hand, arm, wardrobe or
+  weapon icon code, or one meant to alter those pictures; the guide lists
+  the files. It is a rule and not a hook: a hook has no ROM or build to
+  render with. A change to `port/fast3d/` or another rendering file needs
+  no gallery.
+- *The tool now.* Commands `generate [--executable EXE] [--out DIR]`
+  (default `build/hand-gallery/current`), `compare BEFORE AFTER
+  [--expect-none]` (exact; refuses two galleries from different
+  renderers; `--expect-none` exits 1 on a change), `review [--ref REF]
+  [--expect-none] [--executable EXE]` and `install-hook` (no `--defer`).
+  `pre-commit` is kept as a command that checks nothing and exits 0: this
+  clone's worktrees share the main checkout's hook file through an
+  absolute `core.hooksPath`, so the older hook there still called it, and
+  the first commit of this change was refused until it was kept.
+  The manifest is schema 3: recipe, renderer, ROM hash and image hashes,
+  without `inputs_sha256` and `strict_inputs_sha256`; a schema 2 gallery
+  is refused. The before build is `scripts/port/bench/stock.py --ref` on
+  Windows (`build_win/bench-gallery-before`, at the game's own width) and,
+  on a Mac or Linux, `git archive` of the commit into
+  `build/hand-gallery/before-build`, configured with the generator, build
+  type and `GE_` options read from the checkout's own `CMakeCache.txt`;
+  a commit that does not build is reported with its log's path. The ROM is
+  `GE_ROM` or `baserom.u.z64`. A Mac's default game is
+  `build/mac/video/IronSights`, and its capture windows are hidden
+  (`GE_WINDOW_HIDDEN=1`, `SDL_MAC_BACKGROUND_APP=1`), as Windows' already
+  were; Linux's are still shown. Work folders are under the ignored
+  `build/hand-gallery` and a finished run deletes its own.
+- *Removed.* From `hand_gallery.py`: `source_fingerprint`, `input_path`,
+  `STRICT_FILES`, `STRICT_PREFIXES`, `strict_path`, `blob_contents`,
+  `freshness`, `defer_enabled`, `head_ref`, `is_main_ref`, the repository
+  `verify`, `stale_but_intact`, `pre_commit` and the flags
+  `--allow-pending`, `--index` and `--defer`. From
+  `scripts/port/pe_machine.py`: `gallery_capture_build`, which refused a
+  64-bit Windows exe because the committed pictures were the 32-bit
+  build's. The gallery call at the end of `.githooks/pre-commit`; CI's
+  `hand_gallery.py verify --allow-pending`
+  (`.github/workflows/windows-release.yml`); `review/hand-gallery` (148
+  files) and its `.gitignore` exception; the exception for those pictures
+  in AGENTS.md and CONTRIBUTING.md, and the README's link to them. The
+  local Git setting `midas.galleryDefer` is no longer read;
+  `midas.galleryPython` still names the hooks' interpreter.
+- *Superseded decisions.* "Gallery rule: two tiers" in
+  `scripts/port/native_64bit_plan.md` and the strict-tier branch rules of
+  `macos_plan.md`, `apple_tv_plan.md`, `macos.md` and
+  `native_64bit_rules.md` each carry a dated note; milestone logs and
+  earlier inventory text that mention the gate stay as history.
+- *Checks.* `test_hand_gallery.py` was rewritten first: 23 tests (24
+  with the kept `pre-commit` command's), 16 of
+  them failing against the old tool, all passing against the new
+  (`check_gallery`, `compare` with equal, changed, missing and
+  other-renderer galleries, `--expect-none`'s exit codes, the destination
+  and ROM rules, the hidden-window variables, the options read from a
+  cache, and the kept matrix, PNG, BMP, repeat-capture and installer
+  cases). `test_pe_machine.py`, `test_lp64_equiv_pictures.py` (which
+  borrows the capture mode) and `test_pose_lab.py` pass. On the Mac,
+  hidden: `review --ref HEAD --expect-none` on the tree with only this
+  change reported `Changed cells: 0 of 146` in 37 s (the before build
+  included); with a throwaway edit to the generated arm's back cap
+  (`port_arm_mesh.c`, 1.08 to 1.40, reverted) it reported 18 of 146 and
+  exited 1, naming the AK47's ADS and Hip-Fire Arms fork cells and the
+  Klobb's ADS fork cells in the six wardrobes, with 18 before-and-after
+  pairs on the changes page. `review --ref 2ff319a6~1`, the commit before
+  the last picture change, did not build with this Mac's current Xcode
+  (`hd_textures.cpp:252`, an ambiguous `to_string`), which the tool now
+  reports with the log's path. Not run: the tool on Windows or Linux
+  since the rework, and the Windows laptop's clone after it pulls.
 
 Added a local HTML review tool and generator absent from upstream. The matrix
 has 108 views: PP7, AK47/KF7 and Klobb; regular, settled ADS and regular with
@@ -28,6 +133,8 @@ changed no image).
 The generator rebuilds current sources, uses isolated settings and caches, then
 requires exact repeated samples and a second independent full-matrix process pass
 before publishing. Icon preparation retains its own repeated-pixel check.
+
+*The gate, as it stood until 2026-12-20 (history from here to Sources).*
 The input fingerprint also covers CMake presets, generated-header templates
 under the source roots and the three always-linked asset C objects, including
 the texture bank; Clang/WebGL work made those dependencies explicit. It still
@@ -135,13 +242,13 @@ and geometry/material regressions (FORK-004/FORK-017), not automatic visual appr
 **Sources:** [generator](../scripts/port/hand_gallery.py),
 [template](../scripts/port/hand_gallery_template.html),
 [guide](../scripts/port/hand_gallery.md), [tests](../scripts/port/test_hand_gallery.py),
-[hook](../.githooks/pre-commit), [gallery](../review/hand-gallery/index.html),
 [capture driver](../port/src/joy_port.c), [fixed gun pose](../src/game/gunfire.c),
 [stock arm control](../port/src/port_native_arms.c),
 [rifle control](../port/src/ads_hands.c), [clock](../port/src/port_arm_mesh.c),
 [backdrop](../port/fast3d/gfx_pc.cpp),
-[CI](../.github/workflows/windows-release.yml).
-**Validation:** Seven ROM-free gallery tests passed, covering coverage/index
+[CI](../.github/workflows/windows-release.yml) (the tool's tests),
+[before build](../scripts/port/bench/stock.py).
+**Validation (as first built, with the gate):** Seven ROM-free gallery tests passed, covering coverage/index
 mapping, BMP/PNG pixels and checksums, repeated-capture rejection, normalized
 source fingerprints, staged freshness, partial staging and custom-hook safety.
 Windows MinGW and Linux video builds, wardrobe and ADS regressions passed.

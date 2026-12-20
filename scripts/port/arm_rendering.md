@@ -391,9 +391,10 @@ pose looks natural. Review actual ROM renders after material, fit or pose edits:
 ADS audit is active. It is not a player setting. Compare palm/finger shape and
 material appearance against this reference, then examine cuffs, exposed skin,
 left watch and intermediate poses separately. Keep useful local captures/logs;
-audit executables are removed automatically. The versioned
-[review gallery](hand_gallery.md) is the explicit exception for generated review
-PNGs; other captures, extracted models/textures and caches remain out of Git.
+audit executables are removed automatically. The
+[review gallery](hand_gallery.md) renders its pictures locally, before and
+after a change; they, other captures, extracted models/textures and caches
+remain out of Git.
 Optional audit flags treat empty environment values as disabled so consecutive
 stock/wardrobe/dual runs cannot inherit a mode solely from an empty variable.
 
@@ -403,7 +404,7 @@ gallery's still scene and takes the figures a panel is trying, through the
 same lookups and the same renderer as play. It changes no contract here: an
 ordinary build compiles none of it, the native pistol hand has no figure in
 it, and a figure it exports is applied to the tables by hand, with these
-contracts, the tests above and a regenerated gallery. For it, the gallery's
+contracts, the tests above and the gallery's before-and-after review. For it, the gallery's
 still pose now follows the ADS blend part way up, as play does (pitch, roll
 and origin by the blend); at 0 and 1, where the gallery captures, it is the
 pose it was. Its orbit camera is a transform put before the projection that

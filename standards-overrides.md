@@ -29,13 +29,15 @@ checker unchanged.
 
 Standard: `standards/core/verification.md`.
 
-The existing pre-commit hook owns the Bun standards checks, the ROM-free
-Iron Sights settings placement check and staged gallery freshness. Manual runs for installation, debugging and review are permitted;
-the hook may rerun them when committing without another confirmation. The
-gallery hook regenerates only when rendering inputs change, stops for review
-and staging, and rejects partially staged render inputs. Rules/docs maintenance
-does not require rendering or unrelated gameplay tests. Rendering changes still
-follow `scripts/port/arm_rendering.md` and `scripts/port/hand_gallery.md`.
+The existing pre-commit hook owns the Bun standards checks and the ROM-free
+Iron Sights checks (settings placement and reset, What's New, the fork
+inventory, PERF markers). Manual runs for installation, debugging and review
+are permitted; the hook may rerun them when committing without another
+confirmation. The hook no longer checks or regenerates the hand gallery
+(owner decision, 2026-12-20). Rules/docs maintenance does not require
+rendering or unrelated gameplay tests. Hand, arm, wardrobe and weapon icon
+changes still follow `scripts/port/arm_rendering.md` and the before-and-after
+review in `scripts/port/hand_gallery.md`.
 
 Markdown installation preserves legacy user-authored regions. The scoped
 formatter and preservation-check contract is documented in

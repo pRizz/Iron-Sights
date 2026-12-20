@@ -65,10 +65,9 @@ for their lines.
 - Record implementation and workflow changes, rather than each local build,
   capture, or regeneration run. Keep ROM-derived images, packs, models and other
   generated game data out of Git, as required by CONTRIBUTING.md and .gitignore;
-  document their generator and regeneration instructions instead. The user has
-  explicitly authorized the rendered HTML/PNG reference gallery under
-  `review/hand-gallery`; this exception excludes ROMs, extracted models/textures,
-  raw capture files, executable copies and binary caches.
+  document their generator and regeneration instructions instead. There is no
+  exception: the rendered review gallery that was once committed under
+  `review/hand-gallery` is made locally now (owner decision, 2026-12-20).
 
 Before handing off work or preparing a commit/PR, compare the changes with the
 inventory and ensure every changed area is covered. Updating the inventory is
@@ -132,36 +131,36 @@ only skin-owned attributes, preserving clothing/watch mapping and geometry.
 Run the ROM-free wardrobe and ADS regressions for these changes. When the local
 ROM is available, compare native pistols with the stock audit reference and
 review intermediate ADS poses, both hands and affected wardrobes. Generated
-reference images stay local unless published by the versioned review-gallery
-generator. Deliberate contract changes must
+reference images stay local. Deliberate contract changes must
 update the guide, regression checks and fork inventory together.
 
-## Render review gallery
+## Hand and arm picture review
 
-Keep `review/hand-gallery` fresh for changes to rendering inputs. Use
-`python scripts/port/hand_gallery.py generate`, review changed images, and stage
-the gallery alongside its source changes. `verify` checks freshness and image
-integrity without a ROM. Install the clone's pre-commit hook with `install-hook`;
-the hook never stages files automatically and rejects partially staged render
-inputs. See `scripts/port/hand_gallery.md` for the capture and hook workflow.
+A change to the code that draws the first-person hands, arms, wardrobe or
+weapon icons, or any change meant to alter those pictures, is reviewed by
+rendering the gallery before and after it on the machine in use (owner
+decision, 2026-12-20). `python scripts/port/hand_gallery.py review` builds the
+last commit in its own tree, renders 108 views and 38 icons from it and from
+the working tree, and writes the cells that changed, each before and after,
+to `build/hand-gallery/after/changes.html`. Look at every changed cell: one
+the change was not meant to alter is a regression. Put the number of changed
+cells, and which, in the change's `FORK_CHANGES.md` entry.
+[The guide](scripts/port/hand_gallery.md) lists the files this covers and the
+tool's other commands.
 
-The inputs are in two tiers. A change to a strict-tier file (`STRICT_FILES` in
-the tool: the hand, arm and wardrobe code, the game files the arm contracts
-name, `port/fast3d/`, the weapon icon files, the capture path and the tool
-itself) still needs a fresh, reviewed gallery. A change only to other rendering
-inputs may leave the gallery pending. Pending is opt-in per clone through the
-local Git setting `midas.galleryDefer` (`install-hook --defer` sets it); a clone
-that can render leaves it off, so its hook regenerates on any staleness. CI
-runs `verify --allow-pending`. A new file that draws hands, arms or wardrobe
-must be added to `STRICT_FILES` in the same change.
-
-A clone with `midas.galleryDefer` set may also commit a strict-tier change on a
-branch other than `main` (owner decision, 2026-11-16): its hook still checks
-the staged gallery's images and HTML, then passes and prints that the gallery
-is stale on that branch. On `main`, on a detached HEAD, or without the setting,
-the hook is unchanged, and `verify` and CI still fail on a strict mismatch, so
-such a branch reaches `main` only through a regeneration on a machine that can
-render.
+- The pictures stay local, in the ignored `build/hand-gallery`. Never commit
+  them: they are rendered from the builder's ROM, and one machine's differ
+  from another's in every cell (a Mac's and an NVIDIA laptop's by a step or
+  two of 255), so `compare` refuses two galleries from different renderers.
+- Nothing gates a commit on the gallery. The fingerprint, its strict and
+  deferred tiers, `midas.galleryDefer`, the strict-tier branches and CI's
+  `verify` were retired on 2026-12-20: of 290 commits that refreshed the
+  gallery, 13 changed a picture, all on purpose, and no record shows it
+  catching a regression (FORK-022). A change to `port/fast3d/` or another
+  rendering file needs no gallery; its own checks and the render performance
+  rules below still apply.
+- The gallery shows three guns on a plain scene with the HUD off. It cannot
+  show text, menus, HDR or a level's lighting; check those in the game.
 
 ## Render performance
 
@@ -297,7 +296,7 @@ finishes. The audit's logs and captures follow the cleanup rule below.
 Clean up temporary generated files before pushing. Before each push, delete
 what the task generated outside Git and no longer needs: its audit, capture
 and repro folders under `build_win` (logs, screenshots, frame dumps, copied
-executables), hand-gallery capture folders (`build_win/hand-gallery-*`),
+executables), hand-gallery folders (`build/hand-gallery`),
 temporary isolated build or runtime directories, and scratch scripts. Delete
 them outright: the Recycle Bin shares the drive and frees nothing. Keep the
 main executable and the files beside it (DLLs, `.map`, link outputs,
@@ -316,7 +315,7 @@ runtime directory when a build or audit could collide with a running instance
 (for example `build_win/hd-prototype`). Keep the main executable, settings,
 saves, logs and crash output untouched. Do not stop a user's game to make a
 build succeed. Audit only task-owned processes and remove only their temporary
-executable copies after they exit. This also applies to gallery regeneration;
+executable copies after they exit. This also applies to a gallery run;
 pass its isolated executable rather than rebuilding an active player binary.
 
 Keep the game's windows out of the owner's way (owner decision, 2026-12-11).
@@ -324,7 +323,8 @@ The owner often uses the machine while a session's audits, captures and
 benchmarks run, and a window that opens over their work interrupts them.
 Start the game hidden wherever the tool allows: `bench.py run --hidden`,
 `audit_buffers.py` and `late_load_audit.py` without `--visible`, the hand
-gallery and Pose Lab captures (hidden already), and `GE_WINDOW_HIDDEN=1` for
+gallery and Pose Lab captures (hidden already; the gallery's on Windows and
+a Mac, not yet on Linux), and `GE_WINDOW_HIDDEN=1` for
 a run started by hand (the game makes its window and never shows it; on
 Windows it still draws and its `GE_SHOT` pictures are whole). A new harness that starts the
 game hides its window by default and offers a visible mode, as
@@ -354,7 +354,7 @@ from there. A worktree's gallery run passes its own executable.
   hooks and overlapping upstream behavior in `FORK_CHANGES.md` for later merges.
 - When starting a job that should take more than a few minutes (a build,
   a play or comparison set, a mission smoke, a benchmark, a gallery
-  regeneration, a CI wait), tell the owner roughly how long it should take
+  review, a CI wait), tell the owner roughly how long it should take
   and what the estimate rests on: the frames it plays (60 a second, divided
   among the jobs run at once), an earlier run of the same job, or the
   timings recorded in the inventory. Say so when an estimate turns out
@@ -391,15 +391,13 @@ from there. A worktree's gallery run passes its own executable.
   the development and release builds, the package check and the known limits.
 - The native macOS build (Apple Silicon, MAC-001 to MAC-006) follows the
   accepted [macOS plan](scripts/port/macos_plan.md). Read it before resuming,
-  do not reopen its recorded decisions or the 64-bit plan's, keep every edit
-  under `port/fast3d/` on its strict-tier branch, and update its milestone
-  status table before handing off.
+  do not reopen its recorded decisions or the 64-bit plan's, and update its
+  milestone status table before handing off.
 - The Apple TV build (TV-001 to TV-005) follows the accepted
   [Apple TV plan](scripts/port/apple_tv_plan.md). Read it before resuming,
-  do not reopen its recorded decisions or the 64-bit and macOS plans', keep
-  every strict-tier edit on its strict-tier branch, never let a ROM reach
-  anything but the builder's own install, and update its milestone status
-  table before handing off.
+  do not reopen its recorded decisions or the 64-bit and macOS plans', never
+  let a ROM reach anything but the builder's own install, and update its
+  milestone status table before handing off.
 - The native Windows x64 build (WIN64-001 to WIN64-004) follows the accepted
   [Windows x64 plan](scripts/port/windows_x64_plan.md). Read it before
   resuming, do not reopen its recorded decisions or the 64-bit plan's, keep
@@ -517,8 +515,8 @@ from there. A worktree's gallery run passes its own executable.
 - This is a C/C++ CMake game port. Bun runs development standards checks and the
   browser tooling subpackage under `web/`. Use `bun install --frozen-lockfile`
   inside `web/` for its tests/audit tooling; the repository root has no Bun package.
-- `.githooks/pre-commit` runs `bun scripts/bright-builds-check.ts all`, the settings placement and reset checks, the `WHATS_NEW.md` check, the fork inventory check (`scripts/port/fork_inventory.py`), then staged gallery verification. `.githooks/commit-msg` asks a commit that changes game files for its `WHATS_NEW.md` line or `Changelog: none`. Manual runs for installation, debugging or review are allowed; a commit hook rerun needs no separate confirmation.
-- Source changes use the relevant `scripts/port/test_*.sh` checks. Wardrobe/render changes require the arm contracts and gallery workflow above. Documentation/rules-only changes need no game rebuild or render regeneration.
+- `.githooks/pre-commit` runs `bun scripts/bright-builds-check.ts all`, the settings placement and reset checks, the `WHATS_NEW.md` check, the fork inventory check (`scripts/port/fork_inventory.py`) and the PERF marker check (`scripts/port/perf_markers.py`). `.githooks/commit-msg` asks a commit that changes game files for its `WHATS_NEW.md` line or `Changelog: none`. Manual runs for installation, debugging or review are allowed; a commit hook rerun needs no separate confirmation.
+- Source changes use the relevant `scripts/port/test_*.sh` checks. Hand, arm, wardrobe and weapon icon changes require the arm contracts and the picture review above. Documentation/rules-only changes need no game rebuild or render.
 - A new `scripts/port/test_*.sh` that compiles code under `src/` or `port/` sources `harness_widths.sh` and runs at every width it offers, and every new harness is named in a workflow on a line without `--web` (or run by a harness that is); otherwise it goes on `HARNESS_WIDTH_EXEMPT` or `HARNESS_WORKFLOW_EXEMPT` in `scripts/port/test_harness_widths.sh` with its reason. `test_harness_widths.sh` fails, naming the harness, when neither holds, and when a list entry names no harness or gives no reason.
 - Sound volume is not linear in loudness: the mixer squares each voice's volume (`src/libultrare/audio/env.c`), so two partial voices do not add up to one full voice. Verify audible changes by recording them, not by arithmetic: `GE_AUDIO_CAPTURE=<path.wav>` records the mixed output, and `scripts/port/audit_hit_sound.ps1` is a worked capture-and-measure audit.
 - Performance work is measured, not estimated: `python scripts/port/bench/bench.py run` times fixed work across builds, including stock 1.0.2b from `scripts/port/bench/stock.py`. Build the commit from before a change with `stock.py --ref <commit> --name before`, measure before and after together in one session, hidden (`--hidden`) unless the owner has freed the machine for a visible run, and treat a difference inside the runs' own range as noise. Say in the entry whether the figures are hidden or visible runs: only figures of the same kind compare. See [the benchmark guide](scripts/port/benchmarks.md).
