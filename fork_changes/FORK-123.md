@@ -2167,7 +2167,75 @@ leaves out a line whose options have `SHADER_OPT_TEX_BORDER`; its new test
 failed before (2, expected 1) and the file's 56 tests and the check's 16
 cases pass. The game was right and is unchanged.
 
-**Sources:** `port/src/port_tvos_hdr.m` (new, TV-006),
+The daily update (2026-12-21, at the owner's request, outside the plan's
+milestones): `scripts/port/tvos_update.py` keeps a builder's Apple TV at
+`main`'s tip. The owner asked for a job that installs the latest build
+every day at 04:00 and does nothing when the Apple TV already has it,
+and chose `main`'s tip over the newest CI release, so a commit CI has
+not passed can reach the Apple TV. `run` asks the remote for the tip
+(`git ls-remote`, four tries, since a Mac that has just woken may have
+no network yet); when that is the commit it last installed and the app
+is still on the Apple TV it does nothing; otherwise it moves its own
+checkout to the tip, runs the guide's Build commands there and then
+`tvos_build.py install`, and records the commit. `schedule` writes and
+loads a launchd agent that runs it daily under `caffeinate`;
+`unschedule` and `status` are its other commands.
+
+- Its checkout is a linked worktree beside the main checkout
+  (`Iron-Sights-tv-update`), never a builder's working tree, and a run
+  refuses one with local changes. Its fetch moves the shared
+  `origin/main`.
+- The record is the checkout's `build/tvos/update/installed.json`. The
+  Apple TV cannot say which build it has, every build being 1.0 (1), so
+  a build installed by hand stays until `main` next moves.
+- launchd and not cron: a cron job has no login keychain for `codesign`
+  and skips a time the Mac slept through, and the owner's MacBook sleeps
+  when idle; launchd runs the missed job at the next wake. The agent
+  holds the paths of the ROM, the checkout and the tools' folders, since
+  launchd gives a job none of the shell's `PATH`.
+- A run skips, exiting 0 with a line in its log, when the remote or the
+  Apple TV does not answer, and when Iron Sights is running on an Apple
+  TV that is awake. A failed step exits 1 with the end of the build's
+  log and posts a notification.
+- `tvos_device.py` gained `info`, `running` and `screen_on`. Measured on
+  the owner's Apple TV 4K (tvOS 27.2.1): `devicectl device info
+  displays` gives `backlightState` `activeOn` when the owner had it
+  awake and `off` after the owner slept it, its one display saying `off`
+  both times; `info processes` lists Iron Sights whether it is in front,
+  in the background or on a sleeping Apple TV, so the process list alone
+  cannot tell a game in play. The job therefore counts the game as in
+  use only when `backlightState` is not `off`.
+- An install wakes the sleeping Apple TV. The owner saw the television
+  come on, at the Home screen, around the two installs below, and it
+  stayed on; the Apple TV went on reporting `off` through it, so
+  `screen_on` is false there. Which part of the install wakes it was not
+  separated. The queries alone (`displays`, `processes`, `apps`, 90 s
+  of them) were sent with the television already on, so they showed only
+  that the reading stays `off`; the three sent right after the owner
+  slept it drew no report of a wake. The Mac cannot sleep it again:
+  `devicectl` has no command for it, and the owner's Shortcut "Sleep
+  Apple TV", run with `shortcuts run`, ends `This action cannot be run
+  because a required app is missing`. It sleeps by tvOS's own Sleep
+  After. Not done: sleeping it from the Mac by another route.
+- Not timed as a render change: no game file changed.
+
+Seen on the owner's Mac and Apple TV (2026-12-21): the first `run`, with
+the Apple TV asleep and Iron Sights left open on it, made the checkout,
+built `main` ff7de604 (731 build steps, 38 s with ccache warm from the
+other trees; build 1136, not dirty) and installed it, the stage left
+empty; a second `run` printed `up to date: ff7de604f is on the Apple TV`
+in 2 s and ran no build; with the record deleted, the same job started
+by launchd from a temporary agent (bootstrapped, kickstarted, booted
+out) signed and installed again and exited 0, so `codesign`, the
+remote and `devicectl` work from an agent. Not seen: a run at 04:00
+itself, a run the Mac slept through, a first build without ccache, and
+a skip for a game in play.
+
+**Sources:** `scripts/port/tvos_update.py` (new),
+`scripts/port/test_tvos_update.py` (new, 19 cases, in CI's tests job),
+`scripts/port/tvos_device.py`, `scripts/port/test_tvos_device.py` (3 new
+cases, 25), `scripts/port/tvos.md` ("Updating every day"),
+`port/src/port_tvos_hdr.m` (new, TV-006),
 `port/include/port_tvos_hdr.h` (new, TV-006), `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`
 (new), `scripts/port/test_tvos_sim.py` (new),

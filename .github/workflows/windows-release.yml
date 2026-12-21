@@ -155,6 +155,7 @@ jobs:
           python3 scripts/port/test_tvos_device.py
           python3 scripts/port/test_tvos_device_storage.py
           python3 scripts/port/test_tvos_device_bench.py
+          python3 scripts/port/test_tvos_update.py
           python3 scripts/port/test_tvos_guards.py
           python3 scripts/port/test_glyph_border.py
           python3 scripts/port/test_tvos_menu_rows.py

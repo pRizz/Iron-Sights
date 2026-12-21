@@ -1,10 +1,10 @@
 """The owner's Apple TV through `xcrun devicectl` (TV-004 Task 2, scripts/port/apple_tv_tv_004.md).
 
 Install, launch with variables and a console, copy files to and from an app's data container,
-take a screenshot, uninstall, and list what is installed. Every call has a deadline and fails
-with DeviceError naming the call and the device, so a sleeping television or a lost network
-never holds a run open (global "Bounded Waits"). devicectl cannot press the remote: input on
-the device is the owner's.
+take a screenshot, uninstall, and list what is installed, what runs and whether the screen is
+on. Every call has a deadline and fails with DeviceError naming the call and the device, so a
+sleeping television or a lost network never holds a run open (global "Bounded Waits"). devicectl
+cannot press the remote: input on the device is the owner's.
 """
 import json
 import os
@@ -27,6 +27,7 @@ CACHES_ROOT = "Library/Caches/Iron Sights"
 
 LAUNCH_FAILED = "The application failed to launch"
 ASLEEP = "System is asleep"
+SCREEN_OFF = "off"
 
 
 class DeviceError(RuntimeError):
@@ -79,13 +80,31 @@ def remove_check_app(device: str, bundle_id: str) -> None:
         raise DeviceError(f"{bundle_id} is still installed on {device}, with its ROM: uninstall it")
 
 
+def info(device: str, what: str) -> dict:
+    """The result of `devicectl device info WHAT` on DEVICE."""
+    with tempfile.TemporaryDirectory() as folder:
+        output = Path(folder) / f"{what}.json"
+        devicectl("device", "info", what, "--device", device, "--json-output", output, "--quiet")
+        return json.loads(output.read_text(encoding="utf-8"))["result"]
+
+
 def installed(device: str) -> set:
     """The bundle identifiers of the removable apps installed on DEVICE."""
-    with tempfile.TemporaryDirectory() as folder:
-        output = Path(folder) / "apps.json"
-        devicectl("device", "info", "apps", "--device", device, "--json-output", output, "--quiet")
-        apps = json.loads(output.read_text(encoding="utf-8"))["result"]["apps"]
-    return {app["bundleIdentifier"] for app in apps}
+    return {app["bundleIdentifier"] for app in info(device, "apps")["apps"]}
+
+
+def running(device: str) -> list:
+    """The executables of DEVICE's processes, as file URLs. An app left in the background, and
+    one on a sleeping Apple TV, is still listed."""
+    return [process.get("executable", "") for process in info(device, "processes")["runningProcesses"]]
+
+
+def screen_on(device: str) -> bool:
+    """Whether DEVICE was woken by its user. The owner's Apple TV 4K reported backlightState
+    "activeOn" awake and "off" asleep (tvOS 27.2.1, 2026-12-21); its one display, TVOut, said
+    "off" both times. After an install woke it, it still said "off" with its Home screen showing,
+    so False does not mean the television is dark."""
+    return info(device, "displays").get("backlightState") != SCREEN_OFF
 
 
 def copy_from(device: str, bundle_id: str, source: str, destination: Path) -> None:

@@ -37,15 +37,23 @@ class FakeDevicectl:
     """A stand-in for subprocess.run and Popen: records each command and its DEVICECTL_CHILD_
     variables, writes `info apps` JSON listing what is installed, and keeps installs."""
 
-    def __init__(self, installed=(), running=False):
+    def __init__(self, installed=(), running=False, processes=(), backlight="activeOn"):
         self.commands, self.children, self.installed = [], [], set(installed)
         self.running = running   # the app runs until SIGINT, rather than ending at once
+        self.processes, self.backlight = processes, backlight
 
     def run(self, args, **kwargs):
         args = [str(arg) for arg in args]
         self.commands.append(args)
         if "info" in args and "apps" in args:
             Path(args[args.index("--json-output") + 1]).write_text(apps_json(*sorted(self.installed)))
+        elif "info" in args and "processes" in args:
+            Path(args[args.index("--json-output") + 1]).write_text(json.dumps({"result": {
+                "runningProcesses": [{"executable": path, "processIdentifier": 1} for path in self.processes]}}))
+        elif "info" in args and "displays" in args:
+            # The owner's Apple TV 4K, 2026-12-21: its one display says "off" awake and asleep.
+            Path(args[args.index("--json-output") + 1]).write_text(json.dumps({"result": {
+                "backlightState": self.backlight, "displays": [{"name": "TVOut", "backlightState": "off"}]}}))
         elif "install" in args:
             info = plistlib.loads((Path(args[-1]) / "Info.plist").read_bytes())
             self.installed.add(info["CFBundleIdentifier"])
@@ -105,6 +113,34 @@ class Devicectl(unittest.TestCase):
         self.assertIn("launch", command)
         self.assertNotIn("--terminate-existing", command)
         self.assertNotIn("--console", command)
+
+    def test_running_lists_the_executables(self):
+        # Arrange
+        game = "file:///private/var/containers/Bundle/Application/C899/IronSights.app/IronSights"
+        fake = FakeDevicectl(processes=("file:///sbin/launchd", game))
+        with mock.patch.object(tvos_device.subprocess, "run", fake.run):
+            # Act
+            executables = tvos_device.running(DEVICE)
+        # Assert
+        self.assertEqual(executables, ["file:///sbin/launchd", game])
+
+    def test_screen_is_on_while_awake(self):
+        # Arrange
+        fake = FakeDevicectl(backlight="activeOn")
+        with mock.patch.object(tvos_device.subprocess, "run", fake.run):
+            # Act
+            awake = tvos_device.screen_on(DEVICE)
+        # Assert
+        self.assertTrue(awake)
+
+    def test_screen_is_off_while_asleep(self):
+        # Arrange
+        fake = FakeDevicectl(backlight="off")
+        with mock.patch.object(tvos_device.subprocess, "run", fake.run):
+            # Act
+            awake = tvos_device.screen_on(DEVICE)
+        # Assert
+        self.assertFalse(awake)
 
     def asleep_launch(self, folder, before_end):
         """Launches through a devicectl that refuses at once, as on an Apple TV that is asleep."""

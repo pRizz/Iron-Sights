@@ -62,7 +62,9 @@ figures come from.
 - **Say what you are about to change, and go on when the builder
   agrees.** `brew install` puts software on their Mac. `profile`
   registers their Apple TV with their Apple developer team and makes a
-  profile there.
+  profile there. `tvos_update.py schedule` leaves a job on their Mac that
+  builds and installs every day: set it up only when the builder asks for
+  it.
 - **Hand the builder one step at a time,** in plain words, with the exact
   menu path, as if they had never opened Terminal. Wait until they say it
   is done, then run that requirement's check again.
@@ -306,6 +308,68 @@ the list above cannot tell one build from another; the game's About /
 Build Info shows the commit it was built from. **Do not delete the app
 from the Home screen** unless you mean to lose them: deleting an app on
 tvOS deletes its data.
+
+### Updating every day
+
+`tvos_update.py` keeps the Apple TV at `main`'s tip without anyone at the
+Mac. It is optional, and it follows `main` as it is pushed, whatever CI
+says of a commit.
+
+```bash
+# Every day at 04:00; --at HH:MM for another time.
+python3 scripts/port/tvos_update.py schedule --rom "ROM" --device UDID
+# The schedule, what it last installed, and main's tip.
+python3 scripts/port/tvos_update.py status
+# One run now.
+python3 scripts/port/tvos_update.py run --rom "ROM" --device UDID
+python3 scripts/port/tvos_update.py unschedule
+```
+
+`schedule` ends `scheduled io.github.prizz.iron-sights.tvos-update daily
+at 04:00` with the paths below. It needs the Build section to have worked
+once on this Mac (the tools, the signing identity and the profile), and
+it asks nothing of the Apple TV.
+
+Each run asks GitHub for `main`'s tip. When that is the commit it last
+installed and the app is still on the Apple TV, it does nothing.
+Otherwise it builds that commit and runs `install`, which keeps the saves.
+
+- **Its own checkout.** It builds in a linked worktree beside the
+  repository, `REPOSITORY-tv-update` (`--checkout` for another place),
+  which `schedule` or the first `run` makes; a first build there compiles
+  everything. Your own checkout, its branch and its build trees are not
+  touched, except that the fetch moves your `origin/main`. Leave the
+  update's checkout alone: a run refuses one with local changes.
+- **What it has installed** is that checkout's
+  `build/tvos/update/installed.json`. The Apple TV cannot say, every
+  build being 1.0 (1), so a build you install by hand stays until `main`
+  next moves and is then replaced.
+- **launchd, not cron.** The job is the agent
+  `~/Library/LaunchAgents/io.github.prizz.iron-sights.tvos-update.plist`.
+  A cron job could not sign the app, having no login keychain, and would
+  miss a day the Mac slept through; launchd runs a missed job when the
+  Mac next wakes, and the job holds the Mac awake until it ends. It runs
+  only while you are logged in.
+- **A run that skips** writes why and tries again the next day: GitHub or
+  the Apple TV did not answer (the Mac away from home, say), or Iron
+  Sights is open on an Apple TV that is awake, since an install ends the
+  game. A sleeping Apple TV is updated, with the game left open or not.
+- **An install wakes a sleeping Apple TV,** to its Home screen, and with
+  it a television that follows the Apple TV; the queries before it do
+  not. It sleeps again by its own Settings > General > Sleep After. The
+  Mac cannot put it back to sleep: `devicectl` has no command for that,
+  and a Shortcut's Sleep Apple TV action does not run on macOS ("a
+  required app is missing"). So on a night when `main` has moved, the
+  television may come on at the job's time.
+- **A run that fails** (the build, the signing, the install, a profile
+  that has expired) posts a notification on the Mac and leaves the Apple
+  TV as it was. `~/Library/Logs/Iron Sights/tvos-update.log` has a line
+  or two for each run, and the checkout's
+  `build/tvos/update/last-build.log` the last build's output.
+- **The job runs the checkout's copy** of `tvos_update.py`, the one from
+  the commit it last built, so a change to the tool takes effect a run
+  later. After moving the ROM, the repository or the tools, run
+  `schedule` again: the agent holds their paths.
 
 ## When a command fails
 
