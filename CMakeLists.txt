@@ -547,7 +547,8 @@ set(UPDATER_SRC ${CMAKE_SOURCE_DIR}/port/src/port_update.c ${CMAKE_SOURCE_DIR}/p
 # rcheevos files they need (port/third_party/rcheevos/VENDORED.md). The
 # GE_VIDEO block below keeps them only where GE_RETROACHIEVEMENTS builds them.
 set(RA_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_core.c
-    ${CMAKE_SOURCE_DIR}/port/src/port_ra_login.c)
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_login.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_memory.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_memmap_us.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c)
 # port_ra_study.c is never one of the game's own files: a study build
 # compiles it apart, as rcheevos is compiled.
 list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_study.c)
@@ -1023,7 +1024,7 @@ if(GE_VIDEO)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c ${CMAKE_SOURCE_DIR}/src/boss.c
             ${CMAKE_SOURCE_DIR}/port/src/port_console.c
             APPEND PROPERTY COMPILE_DEFINITIONS GE_RETROACHIEVEMENTS=1)
-        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
+        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
             APPEND PROPERTY INCLUDE_DIRECTORIES ${RCHEEVOS_DIR}/include)
         if(GE_RA_TEST)
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
@@ -1047,6 +1048,7 @@ if(GE_VIDEO)
         if(GE_RA_STUDY)
             # Compiled as rcheevos is, whose internal records it reads.
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
+                ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
                 APPEND PROPERTY COMPILE_DEFINITIONS GE_RA_STUDY=1)
             add_library(ge_ra_study OBJECT port/src/port_ra_study.c)
             set_target_properties(ge_ra_study PROPERTIES

@@ -1,10 +1,11 @@
 /* RetroAchievements: the game's side of rcheevos' rc_client (port_ra.h,
  * FORK-136, scripts/port/retro_achievements_plan.md).
  *
- * RA-001, the skeleton: the client is made when a login is stored or a
- * player logs in, signs in with the token, loads the game by the ROM's hash
- * and logs what the server answers. It reads no game memory yet (RA-002), so
- * every achievement that reads memory is Unsupported and none can unlock.
+ * The client is made when a login is stored or a player logs in, signs in
+ * with the token, loads the game by the ROM's hash and logs what the server
+ * answers (RA-001). It answers the set's reads from the memory map
+ * (port_ra_memory.h, RA-002); what it cannot answer, port_ra_report.c keeps
+ * for `ra report`.
  *
  * Rules this file keeps:
  * - Casual mode only. Hardcore is turned off as the client is made and
@@ -24,6 +25,8 @@
 #include "port_buildinfo.h"
 #include "port_http_async.h"
 #include "port_ra.h"
+#include "port_ra_memory.h"
+#include "port_ra_report.h"
 
 /* port_console.h's, declared here rather than included: that header brings
  * in the game's, and the ROM-free harness (scripts/port/test_ra_client.sh)
@@ -128,62 +131,45 @@ static void raTestTypePassword(const char *pending_user)
 }
 #endif
 
-/* ---- what the set read and got no answer to ------------------------------- */
+#ifdef GE_RA_STUDY
+/* A study build's report run (scripts/port/ra_coverage.py): with
+ * GE_RA_STUDY_REPORT=1 the client starts though the run is hidden and
+ * frame-limited, logs in with the stored login, writes `ra report`'s file a
+ * second after the game loads and logs that it has. It is the one deliberate
+ * exception to "a harness run never reaches RetroAchievements": the owner
+ * runs it, or has said a session may, to measure the memory map against the
+ * real set. Only a study build has it, and no release is one. */
+#define RA_STUDY_FRAMES 60
 
-/* RA-002's study: each address the loaded set read that this build could not
- * answer, with the sizes asked for. rcheevos reads every address once as it
- * loads a set and never again once a read fails, so this costs play nothing.
- * `ra report` writes the list to a file on the player's machine; it names
- * what RetroAchievements' set reads, so it is never logged or sent. */
-#define RA_MAX_UNANSWERED 4096
+static int sStudyFrames; /* frames since the game loaded; -1 once the report is written */
 
-typedef struct RaUnanswered {
-    uint32_t address; /* RetroAchievements' address: the console's RAM from 0 */
-    uint8_t sizes;    /* bit n-1 set: a read of n bytes (1 to 8) */
-} RaUnanswered;
-
-static RaUnanswered sUnanswered[RA_MAX_UNANSWERED];
-static int sUnansweredCount;
-static int sUnansweredLost; /* reads the table had no room for */
-
-static void raNoteUnanswered(uint32_t address, uint32_t num_bytes)
+static int raStudyRun(void)
 {
-    const uint8_t bit = (uint8_t) (1u << ((num_bytes >= 1 && num_bytes <= 8 ? num_bytes : 8) - 1));
-    int low = 0, high = sUnansweredCount;
+    const char *value = getenv("GE_RA_STUDY_REPORT");
 
-    while (low < high) { /* the first entry not below address */
-        const int mid = (low + high) / 2;
-
-        if (sUnanswered[mid].address < address) {
-            low = mid + 1;
-        } else {
-            high = mid;
-        }
-    }
-    if (low < sUnansweredCount && sUnanswered[low].address == address) {
-        sUnanswered[low].sizes |= bit;
-        return;
-    }
-    if (sUnansweredCount == RA_MAX_UNANSWERED) {
-        sUnansweredLost++;
-        return;
-    }
-    memmove(&sUnanswered[low + 1], &sUnanswered[low], (size_t) (sUnansweredCount - low) * sizeof(sUnanswered[0]));
-    sUnanswered[low].address = address;
-    sUnanswered[low].sizes = bit;
-    sUnansweredCount++;
+    return value != NULL && value[0] == '1';
 }
+
+static void raConsoleReport(void);
+extern void portRaStudyPeek(void); /* port_ra_study.c */
+#endif
+
+static const PortRaMap *sMap; /* NULL until the client is made, and when the map is malformed */
 
 /* ---- rc_client's callbacks ------------------------------------------------ */
 
-/* RA-001 reads no game memory: a read that returns 0 bytes marks the address
- * invalid, so rcheevos disables each achievement that uses it rather than
- * evaluate it on made-up values. RA-002 answers reads from the memory map. */
+/* A read is answered from the memory map (port_ra_memory.h) or not at
+ * all. A read that returns 0 bytes marks a fixed address invalid, so
+ * rcheevos disables each achievement that uses it rather than evaluate it
+ * on made-up values; one made through a pointer the set followed it takes
+ * as 0 and tries again next frame. */
 static uint32_t RC_CCONV raReadMemory(uint32_t address, uint8_t *buffer, uint32_t num_bytes, rc_client_t *client)
 {
-    (void) buffer;
     (void) client;
-    raNoteUnanswered(address, num_bytes);
+    if (sMap != NULL && portRaRead(sMap, address, buffer, num_bytes) == num_bytes) {
+        return num_bytes;
+    }
+    portRaReportNote(address, num_bytes);
     return 0;
 }
 
@@ -289,6 +275,11 @@ static int raEnsureClient(void)
         portConLogf("ge: ra: no HTTPS transport on this machine (libcurl was not found)\n");
         return 0;
     }
+    sMap = portRaMemmap();
+    if (sMap != NULL && portRaMapCheck(sMap) != NULL) {
+        portConLogf("ge: ra: the memory map is not used: %s\n", portRaMapCheck(sMap));
+        sMap = NULL;
+    }
     sClient = rc_client_create(raReadMemory, raServerCall);
     if (sClient == NULL) {
         portConLogf("ge: ra: the client could not be made\n");
@@ -344,8 +335,7 @@ static void raLoadGame(void)
         return;
     }
     sGameLoaded = 0;
-    sUnansweredCount = 0;
-    sUnansweredLost = 0;
+    portRaReportReset();
     rc_client_begin_load_game(sClient, sRomHash, raLoadDone, NULL);
 }
 
@@ -395,6 +385,12 @@ static void raStartOnce(void)
         sPlayers = 1; /* a test drives the game against its own stand-in server */
     }
 #endif
+#ifdef GE_RA_STUDY
+    if (raStudyRun()) {
+        sPlayers = 1;
+        portConLogf("ge: ra: STUDY RUN: this hidden run logs in to write its report\n");
+    }
+#endif
     if (!sPlayers || !portRaLoginLoad(&login)) {
         return;
     }
@@ -417,6 +413,11 @@ void portRaRomLoaded(const unsigned char *rom, unsigned int size)
         wanted = 1;
     }
 #endif
+#ifdef GE_RA_STUDY
+    if (raStudyRun()) {
+        wanted = 1;
+    }
+#endif
     /* a harness run never reaches RetroAchievements, so it skips the hash */
     if (rom == NULL || size == 0 || !wanted) {
         return;
@@ -434,6 +435,9 @@ void portRaFrame(int fields)
     int i;
 
     raStartOnce();
+#ifdef GE_RA_STUDY
+    portRaStudyPeek();
+#endif
 #ifdef GE_RA_TEST
     raTestTypePassword(sPendingUser);
 #endif
@@ -441,6 +445,13 @@ void portRaFrame(int fields)
         return;
     }
     portHttpAsyncPump();
+#ifdef GE_RA_STUDY
+    if (sGameLoaded && sStudyFrames >= 0 && raStudyRun() && ++sStudyFrames == RA_STUDY_FRAMES) {
+        raConsoleReport();
+        portConLogf("ge: ra: study report written\n");
+        sStudyFrames = -1;
+    }
+#endif
     if (fields <= 0) {
         rc_client_idle(sClient);
         return;
@@ -498,73 +509,14 @@ static void raConsoleStatus(void)
     }
 }
 
-/* `ra report`: the loaded set's achievements, each with whether this build
- * can evaluate it, and every address read without an answer. */
+/* `ra report` (port_ra_report.c). */
 static void raConsoleReport(void)
 {
-    const rc_client_game_t *game = sGameLoaded ? rc_client_get_game_info(sClient) : NULL;
-    rc_client_achievement_list_t *list;
-    rc_client_user_game_summary_t summary;
-    const char *path;
-    FILE *f;
-    uint32_t b, a;
-    int i, n;
-
-    if (game == NULL) {
+    if (!sGameLoaded) {
         portConPrintf(0, "ra: no game loaded, so nothing to report\n");
         return;
     }
-    path = portRaReportPath();
-    f = fopen(path, "wb");
-    if (f == NULL) {
-        portConPrintf(0, "ra: the report could not be written\n");
-        return;
-    }
-    memset(&summary, 0, sizeof(summary));
-    rc_client_get_user_game_summary(sClient, &summary);
-    fprintf(f, "# RetroAchievements coverage of this build. Local only: it lists what\n");
-    fprintf(f, "# RetroAchievements' set reads, so do not commit, post or share it.\n");
-    fprintf(f, "client: %s\n", sUserAgent);
-    fprintf(f, "game: %u \"%s\" hash %s\n", game->id, game->title, sRomHash);
-    fprintf(f, "achievements: %u, unsupported: %u\n", summary.num_core_achievements, summary.num_unsupported_achievements);
-    fprintf(f, "\n[achievements]  id, points, supported or unsupported, title\n");
-    list = rc_client_create_achievement_list(sClient, RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE,
-                                             RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
-    for (b = 0; list != NULL && b < list->num_buckets; b++) {
-        for (a = 0; a < list->buckets[b].num_achievements; a++) {
-            const rc_client_achievement_t *item = list->buckets[b].achievements[a];
-
-            fprintf(f, "%u, %u, %s, %s\n", item->id, item->points,
-                    item->state == RC_CLIENT_ACHIEVEMENT_STATE_DISABLED ? "unsupported" : "supported", item->title);
-        }
-    }
-    if (list != NULL) {
-        rc_client_destroy_achievement_list(list);
-    }
-    fprintf(f, "\n[unanswered reads]  %d addresses%s\n", sUnansweredCount, sUnansweredLost > 0 ? " (more were not kept)" : "");
-    fprintf(f, "# RetroAchievements' address, then for each size read: bytes -> the N64 address read\n");
-    for (i = 0; i < sUnansweredCount; i++) {
-        fprintf(f, "0x%06x", (unsigned) sUnanswered[i].address);
-        for (n = 1; n <= 8; n++) {
-            if (sUnanswered[i].sizes & (1u << (n - 1))) {
-                fprintf(f, "  %d -> 0x%08x", n, portRaN64Address(sUnanswered[i].address, (unsigned) n));
-            }
-        }
-        fprintf(f, "\n");
-    }
-#ifdef GE_RA_STUDY
-    {   /* a study build adds every reference, its size and chain, and each achievement's (port_ra_study.c) */
-        extern void portRaStudyWrite(FILE *file, rc_client_t *client);
-        portRaStudyWrite(f, sClient);
-    }
-#endif
-    if (fclose(f) != 0) {
-        portConPrintf(0, "ra: the report could not be written\n");
-        return;
-    }
-    portConPrintf(0, "ra: %u achievements, %u unsupported, %d addresses read without an answer\n",
-                  summary.num_core_achievements, summary.num_unsupported_achievements, sUnansweredCount);
-    portConPrintf(0, "ra: written to %s (keep it on this machine)\n", path);
+    portRaReportWrite(sClient, sUserAgent, sRomHash);
 }
 
 void portRaConsole(const char *maybe_verb, const char *maybe_arg)

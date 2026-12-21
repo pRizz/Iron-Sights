@@ -1,4 +1,4 @@
-# FORK-136 — RetroAchievements: client skeleton behind a build switch (off in releases)
+# FORK-136 — RetroAchievements: client and memory map behind a build switch (off in releases)
 
 **Status:** in progress, and in no release. The owner accepted
 [the plan](../scripts/port/retro_achievements_plan.md) on 2026-12-20, after
@@ -60,9 +60,65 @@ RetroAchievements. Neither had the fork.
   hash is taken when `romdata.c` accepts the image, before any of it is
   converted in place: 23 ms on this laptop, at boot, and only in a run that
   can use it.
-- **It reads no game memory.** Every read fails, so rcheevos disables each
-  achievement that reads memory and reports it as unsupported. None of a
-  real set can unlock in this milestone; the memory map is RA-002.
+- **It answers the set's reads from a memory map** (RA-002). A set reads
+  the console's memory by address, and this port has none: its variables
+  are the host's and little-endian, its records are where the host put
+  them and its pointers are the host's. `port/src/port_ra_memory.c` (pure:
+  no game, no rcheevos) turns a read into bytes through a map of regions
+  in address order, each a list of fields: values in the host's byte
+  order, given most significant byte first as the console holds them; one
+  member of every record of an array, as a column with a step; a host
+  pointer, read as the N64 address of the record it points at (null is 0);
+  and a word worked out from a record the host packs differently. A read
+  is answered whole or not at all, and a byte the map lacks is never made
+  up. `portRaMapCheck` refuses a map out of order, overlapping or with a
+  bad row, and the client then answers nothing.
+- **The US game's map** is `port/src/port_ra_memmap_us.c`: 22 rows of the
+  game's data and bss, `g_Props`, `g_playerPlayerData`, and three records
+  the set reaches through a pointer. Each row is an N64 address and the
+  decomp's name for what is there. The sources carry the address in a
+  comment for about half of them; the rest were worked out from each
+  file's declaration order and the link order (`ld/game.data.ld.inc`,
+  `ld/game.bss.ld.inc`) and, for data, checked against the initial values
+  in the ROM's decompressed data, which also showed `propobj.c`'s first
+  five address comments to be 8 too high. A compile probe confirmed every
+  member's offset at 32 bits, and the map asserts them there, so a member
+  that moves fails the build. Members are named (`offsetof`), so a 64-bit
+  build, whose records are laid out differently, answers the same.
+  - A record on the heap gets a **stand-in address** in the expansion
+    memory, which this game never uses: `g_CurrentPlayer` reads as
+    `0x80400000`, `g_ChrSlots` as `0x80410000` and the tile under the
+    player's prop as `0x80440000`, and a read there is answered from the
+    record's members. A pointer into `g_Props` reads as the console's own
+    address, since that array is where and how the console has it (its
+    first 600 records; the port's is longer).
+  - **The console's own low memory is answered from the player's ROM**
+    (decision of this milestone): the code the ROM starts with, which the
+    console copies to `0x80000400` and never changes (the game's data
+    begins where it ends, `0x80020D90`: the ROM's compressed data starts
+    at that offset), and the four exception vectors, each the same four
+    instructions found in that code, with zeros between as nothing writes
+    there. A set reads these when it follows a pointer that is null, and an
+    emulator answers with what is there; answering the same keeps a
+    condition from seeing a value the set's author never saw.
+  - **Not covered:** an address in the console's heap that the set reads
+    directly (26 of the set's 91 fixed addresses), since the host's heap
+    is laid out differently, and `ptr_alarm_sfx`, a pointer to a sound
+    record with no N64 address, of which the set reads one byte.
+  - rcheevos disables an achievement for the session when a read of one
+    of its fixed addresses fails, but takes a failed read through a
+    pointer as 0 and tries again next frame (`rc_client_peek`). So every
+    fixed address in the map is answered always, and a guard slot past
+    the level's count, which on the console holds whatever follows the
+    array, reads as 0 here.
+- **Coverage of the real set** (GoldenEye 007, the owner's report run,
+  2026-12-20): **123 of 141 achievements supported**, up from none; 18 are
+  not, 17 for a heap address and 1 for the alarm pointer alone (120 of the
+  1,920 points listed). The 21 achievements the client lists beyond the
+  141 are all supported. Supported means answered, not proved: 3 read a
+  fixed `g_Props` slot and 10 a guard slot by its index, which hold the
+  same thing as on the console only while the fork's settings spawn
+  nothing extra, and no achievement has been earned in play yet.
 - **Each tick** `src/boss.c` calls `portRaFrame(g_ClockTimer)` after
   `lvlTick()`: the set's logic runs once for each 60 Hz field the tick
   covered (at most 12), and the client only idles while the simulation is
@@ -126,6 +182,23 @@ RetroAchievements. Neither had the fork.
   `GE_BENCH`, `GE_INPUTPLAY`, `GE_SHOT` and the other harness variables
   listed in `port_ra_core.c`) never hashes the ROM, makes the client or
   sends anything, and `ra` says so.
+- **The one exception is a study build's report run** (owner decision,
+  2026-12-20, who allowed a session to run it): with
+  `GE_RA_STUDY_REPORT=1` a study build starts the client in a hidden run,
+  logs in with the stored login, writes `ra report`'s file a second after
+  the set loads and logs `ge: ra: study report written`.
+  `python scripts/port/ra_coverage.py --exe <study build>` runs it in a
+  temporary folder, hidden and silent, with a copy of the owner's login
+  file that it never reads or prints and deletes with the folder, and
+  keeps the report in the checkout's ignored `build_win/ra-study`. It
+  takes well under a minute. It shows the owner as playing on
+  RetroAchievements for that long, and cannot unlock anything it would not
+  in play.
+- **`GE_RA_STUDY_PEEK="<address>:<bytes>,..."`** makes a study build log
+  once a second what the map answers for each of RetroAchievements'
+  addresses listed. It needs no login and reaches nothing, so it works in
+  any hidden run; it is how a row is checked against the game in a known
+  state.
 - **The switches.** `GE_RETROACHIEVEMENTS` (default `OFF`) is refused for a
   browser, Xbox, Apple, comparison or lab tree. `GE_RA_TEST` (default `OFF`,
   needs the first) lets a build send its requests to `GE_RA_TEST_HOST` when
@@ -147,10 +220,13 @@ as in no release yet).
 
 **Sources:** [the plan](../scripts/port/retro_achievements_plan.md);
 `port/src/port_ra_client.c`, `port_ra_core.c`, `port_ra_login.c`,
+`port_ra_memory.c`, `port_ra_memmap_us.c`, `port_ra_report.c`,
+`port_ra_study.c`,
 `port_ra_rcheevos_prefix.h`, `port_http_async.cpp`;
-`port/include/port_ra.h`, `port_ra_core.h`, `port_http_async.h`;
-`port/third_party/rcheevos`; `scripts/port/test_ra_client.{sh,c}`,
-`ra_stub_server.py`; `AGENTS.md` (the line under Repo-Local Guidance that
+`port/include/port_ra.h`, `port_ra_core.h`, `port_ra_memory.h`,
+`port_ra_report.h`, `port_http_async.h`; `port/third_party/rcheevos`;
+`scripts/port/test_ra_client.{sh,c}`, `test_ra_memory.{sh,c}`,
+`ra_stub_server.py`, `ra_coverage.py`; `AGENTS.md` (the line under Repo-Local Guidance that
 names the plan and its rules).
 
 **Validation (RA-001, 2026-12-20):**
@@ -228,11 +304,76 @@ names the plan and its rules).
   refactor, which the transport harness covers. No late-load audit: the
   one new piece of load-time work (the hash) is at boot and in no shipped
   build.
-- **Not done, not verified:** no request has been sent to RetroAchievements
-  itself; the first is the owner's own login, in RA-002. A Linux game was
-  not linked or run with the switch on (its client, transport and 64-bit
-  compile were checked as above), and neither was a Windows x64 one. The
-  password line was not typed by hand in a window, only through the
-  console's key functions in the run above. Not read: RetroAchievements' forum
+**Validation (RA-002, 2026-12-20):**
+
+- `bash scripts/port/test_ra_memory.sh` passes at 32 and 64 bits in the
+  goldeneye image and runs in the Windows release workflow's tests step:
+  the view over a made-up map, with `-Wall -Wextra -Werror`. It holds the
+  console's byte order behind RetroAchievements' addresses (a word as it
+  is, a half at the other half's address, a byte with its low two bits
+  turned over), bytes, floats, a column, a region answered by bytes, live
+  values, pointers read as their record's N64 address at either pointer
+  size (null, a 24-bit read, a pointer inside a record or outside the
+  region, fewer records than before), a record answered by its members
+  where the host put them, a worked-out word, that a read is never
+  answered in part, and seven malformed maps refused.
+- `test_ra_client.sh` now gives the client a one-word map and an
+  achievement that reads it: supported, listed with its real size, and not
+  among the unanswered reads, beside the two that still are.
+- The owner's login in the installed game, then
+  `python scripts/port/ra_coverage.py --exe build_win/IronSights.exe` on a
+  32-bit Windows study build: once before the map (141
+  achievements, all unsupported, 100 addresses unanswered) and twice with
+  it (18 unsupported, 37 unanswered: the 27 the map leaves out and 10 guard
+  slots the title screen does not have). Each run logged in by the stored
+  token as `IronSights/1132-gc9cbf4692 (Windows) rcheevos/12.5`, loaded
+  game 10073 by the ROM's hash and left no folder behind.
+- A hidden Dam run of that build with `GE_RA_STUDY_PEEK` over 25
+  addresses and no login: the menu, mission and difficulty words changed
+  as the level loaded; `g_CurrentPlayer` and `g_ChrSlots` read as their
+  stand-in addresses; the player's health read `0x3F800000`; the player's
+  prop read `0x8006D240`, slot 266 of `g_Props` exactly; guards 0 and 1
+  read their own numbers; the tile's word read an id and a room; address
+  8 read `0x03400008`, the vector's jump; and a heap address was not
+  answered.
+- `python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe`
+  on a build with all three switches passes both its runs with a third
+  made-up achievement, which reads the low byte of the game's chosen
+  difficulty through the map: the game unlocked it and told the stand-in
+  server, beside the one that needs no memory, while the one that reads a
+  heap address stayed unsupported. Its first form never unlocked: rcheevos
+  holds back a condition that is already true as a set loads until it has
+  been false once, so the achievement counts five frames instead.
+- The report writer and the table of unanswered reads moved from
+  `port_ra_client.c` to `port_ra_report.c`, and the peek to the study
+  file, when the client passed the standards check's length for a file;
+  the harnesses, the report run and the stand-in server run above were
+  repeated after the move.
+- The Windows game builds with the switch, the study switch and the test
+  switch on with no warning.
+- The 64-bit gate in the goldeneye image: CI's three trees compiled 403,
+  454 and 452 files with none failed, `narrowing --check` (0),
+  `unprototyped --check` (3, all allowed) and `lp64_pointer_types.py
+  check` (121, as pinned) pass; two more trees with the switch and the
+  study switch on, Linux and MinGW x64, compiled 487 and 485 files with
+  none failed and no narrowing, the map among them, whose assertions on
+  the console's sizes hold at 64 bits. `lp64_casts.py check` (24) and
+  `lp64_overlays.py check --no-defects` (1,663 sites) pass on the host.
+- `bun scripts/bright-builds-check.ts all` (0 findings),
+  `test_harness_widths.sh`, `settings_placement.py`, `perf_markers.py`,
+  `test_worktree_build.py`, the inventory and What's New checks.
+- No benchmark, gallery or late-load audit: nothing drawn changed, the
+  map reads memory and loads nothing, and no shipped build compiles it.
+  What `rc_client_do_frame` costs a frame with the real set's reads is
+  RA-003's to measure, when a player's build first runs it every frame.
+- **Not done, not verified:** no achievement has been earned in play, so
+  nothing yet shows a supported achievement unlocking when it should and
+  only then; that is RA-003's play-test. Whether each variable holds what
+  the console's does under the fork's own features (aiming down sights
+  moves the gun, extra props change `g_Props`' slots) is unproved. The map
+  was run on the 32-bit Windows build only; a 64-bit build compiles it in
+  the gate and nothing more. A Linux game was not linked or run with the
+  switch on, and neither was a Windows x64 one. The password line was not
+  typed by hand by a session, only by the owner. Not read: RetroAchievements' forum
   announcement and the set's page (a bot check refused both), so the set's
   size in the plan (141 achievements) rests on a search snippet.

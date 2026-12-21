@@ -7,9 +7,12 @@ Runs a game built with -DGE_RETROACHIEVEMENTS=ON -DGE_RA_TEST=ON
 (`worktree_build.py --define GE_RETROACHIEVEMENTS=ON --define GE_RA_TEST=ON`)
 in its own folder, hidden and silent, with a made-up login stored and
 GE_RA_TEST_HOST naming this script's server on 127.0.0.1. The server answers
-what rcheevos asks with a made-up set of two achievements: one reads memory,
-one is true on its third frame. The game runs twice in one folder. First
-with no login stored: `ra login` is given to the console and a made-up
+what rcheevos asks with a made-up set of three achievements: one reads an
+address in the console's heap, which no build answers; one is true on its
+third frame; and one reads the game's own memory through the memory map
+(the low byte of the chosen difficulty, 0xFF until a mission is chosen, for
+five frames: rcheevos holds back a condition that is true as the set loads).
+The game runs twice in one folder. First with no login stored: `ra login` is given to the console and a made-up
 password typed through the console's own keys, which must reach the server
 and nothing else (no log, no file), and leave the name and token stored.
 Then again, to log in by that stored token. Each run passes when the game
@@ -47,10 +50,12 @@ GAME_SET = {
         'AchievementSetId': 4243, 'GameId': 4242, 'Title': None, 'Type': 'core',
         'ImageIconUrl': 'http://127.0.0.1/Images/000001.png', 'Leaderboards': [],
         'Achievements': [
-            {'ID': 7001, 'Title': 'Reads Memory', 'Description': 'd', 'Flags': 3, 'Points': 5,
-             'MemAddr': '0xH0001=3', 'Author': 'a', 'BadgeName': '00001', 'Created': 1, 'Modified': 1},
+            {'ID': 7001, 'Title': 'Reads The Heap', 'Description': 'd', 'Flags': 3, 'Points': 5,
+             'MemAddr': '0xH300000=3', 'Author': 'a', 'BadgeName': '00001', 'Created': 1, 'Modified': 1},
             {'ID': 7002, 'Title': 'Third Frame', 'Description': 'd', 'Flags': 3, 'Points': 2,
-             'MemAddr': '1=1.3.', 'Author': 'a', 'BadgeName': '00002', 'Created': 1, 'Modified': 1}]}]}
+             'MemAddr': '1=1.3.', 'Author': 'a', 'BadgeName': '00002', 'Created': 1, 'Modified': 1},
+            {'ID': 7003, 'Title': 'From The Map', 'Description': 'd', 'Flags': 3, 'Points': 1,
+             'MemAddr': '0xH02a8fc=255.5.', 'Author': 'a', 'BadgeName': '00003', 'Created': 1, 'Modified': 1}]}]}
 
 
 def answer(form):
@@ -95,7 +100,8 @@ def problems(requests, log, by_password, token=TOKEN, password=PASSWORD):
     agents = sorted({agent for _form, agent in requests})
     if len(agents) != 1 or not AGENT.match(agents[0]):
         found.append(f'requests did not share one well-formed User-Agent: {agents}')
-    for line in ('2 achievements, 0 unlocked, 1 unsupported', 'ge: ra: unlocked: Third Frame (2 points)'):
+    for line in ('3 achievements, 0 unlocked, 1 unsupported', 'ge: ra: unlocked: Third Frame (2 points)',
+                 'ge: ra: unlocked: From The Map (1 points)'):
         if line not in log:
             found.append(f'the log lacks "{line}"')
     for name, secret in (('token', token), ('password', password)):

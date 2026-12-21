@@ -8,6 +8,7 @@
  *   test_ra_client token DIR         start again in that DIR: log in by token
  *   test_ra_client harness DIR       a harness run reaches nothing
  *   test_ra_client down DIR          a stored login and no connection
+ *   test_ra_client study DIR         a study build's report run
  */
 #include <stdarg.h>
 #include <stdio.h>
@@ -16,6 +17,7 @@
 
 #include "port_http_async.h"
 #include "port_ra.h"
+#include "port_ra_memory.h"
 
 #define CHECK(cond)                                                              \
     do {                                                                         \
@@ -31,6 +33,18 @@
 /* ---- what the client calls in the game ------------------------------------ */
 
 static char sLog[32768];
+
+/* This harness's memory map (the game's is port_ra_memmap_us.c): one word,
+ * at the console's 0x80000020. */
+static uint32_t sMapped = 7;
+static const PortRaField sMappedField[] = { { 0, 1, 0, 4, PORT_RA_VALUE, 0, &sMapped, 0, 0, NULL } };
+static const PortRaRegion sMappedRegion[] = { { "harness", 0x80000020u, 4, 0, 0, NULL, NULL, sMappedField, 1 } };
+static const PortRaMap sMappedMap = { sMappedRegion, 1 };
+
+const PortRaMap *portRaMemmap(void)
+{
+    return &sMappedMap;
+}
 static const char *sRoot = "";
 
 static void logAppend(const char *fmt, va_list args)
@@ -109,7 +123,10 @@ static const char *const sSetJson =
     "\"MemAddr\":\"1=1.3.\",\"Author\":\"a\",\"BadgeName\":\"00002\",\"Created\":1,\"Modified\":1},"
     /* reads through a pointer: a 32-bit value at 0x10, then a byte 4 past where it points */
     "{\"ID\":7003,\"Title\":\"Through A Pointer\",\"Description\":\"d\",\"Flags\":3,\"Points\":1,"
-    "\"MemAddr\":\"I:0xX0010_0xH0004=1\",\"Author\":\"a\",\"BadgeName\":\"00003\",\"Created\":1,\"Modified\":1}"
+    "\"MemAddr\":\"I:0xX0010_0xH0004=1\",\"Author\":\"a\",\"BadgeName\":\"00003\",\"Created\":1,\"Modified\":1},"
+    /* reads a byte this harness's memory map has (sMapped's low byte), so it is supported */
+    "{\"ID\":7004,\"Title\":\"In The Map\",\"Description\":\"d\",\"Flags\":3,\"Points\":1,"
+    "\"MemAddr\":\"0xH0020=9\",\"Author\":\"a\",\"BadgeName\":\"00004\",\"Created\":1,\"Modified\":1}"
     "],\"Leaderboards\":[]}]}";
 
 int portHttpAsyncAvailable(void)
@@ -256,7 +273,7 @@ static void checkSession(void)
     CHECK(strstr(sRequests[0].agent, ") rcheevos/") != NULL);
     CHECK(strstr(sLog, "ge: ra: ROM hash ") != NULL);
     CHECK(strstr(sLog, "casual mode") != NULL);
-    CHECK(strstr(sLog, "game \"Harness Game\" (id 4242): 3 achievements, 0 unlocked, 2 unsupported") != NULL);
+    CHECK(strstr(sLog, "game \"Harness Game\" (id 4242): 4 achievements, 0 unlocked, 2 unsupported") != NULL);
     CHECK(strstr(sLog, "ge: ra: unlocked: Third Frame (2 points)") != NULL);
     CHECK(strstr(sLog, "Reads Memory") == NULL); /* never unlocked on memory it cannot read */
     CHECK(strstr(sLog, TEST_PASSWORD) == NULL);
@@ -302,9 +319,9 @@ static void casePassword(void)
     /* the study's report: the achievement that could not be evaluated, and the read behind it */
     sLog[0] = '\0';
     portRaConsole("report", NULL);
-    CHECK(strstr(sLog, "3 achievements, 2 unsupported, ") != NULL);
+    CHECK(strstr(sLog, "4 achievements, 2 unsupported, ") != NULL);
     readFile("Data/RetroAchievements/coverage.txt", text, sizeof(text));
-    CHECK(strstr(text, "achievements: 3, unsupported: 2\n") != NULL);
+    CHECK(strstr(text, "achievements: 4, unsupported: 2\n") != NULL);
     CHECK(strstr(text, "7003, 1, unsupported, Through A Pointer\n") != NULL);
     CHECK(strstr(text, "0x000010  1 -> 0x80000013\n") != NULL);
     /* a study build's part: each reference with its real size, the chain, and who reads what */
@@ -313,6 +330,9 @@ static void casePassword(void)
     CHECK(strstr(text, "M0 = D1:32 read-at 0x4 -> 8\n") != NULL);
     CHECK(strstr(text, "7001: D0\n") != NULL && strstr(text, "7002:\n") != NULL);
     CHECK(strstr(text, "7003: D1 M0\n") != NULL);
+    /* the byte the map has is answered, so its achievement is supported and its address is not listed */
+    CHECK(strstr(text, "7004, 1, supported, In The Map\n") != NULL && strstr(text, "7004: D2\n") != NULL);
+    CHECK(strstr(text, " 0x000020 8 0x80000023\n") != NULL && strstr(text, "0x000020  1 -> ") == NULL);
     CHECK(strstr(text, "7001, 5, unsupported, Reads Memory\n") != NULL);
     CHECK(strstr(text, "7002, 2, supported, Third Frame\n") != NULL);
     CHECK(strstr(text, "0x000001  1 -> 0x80000002\n") != NULL);
@@ -357,6 +377,31 @@ static void caseHarness(void)
     CHECK(sRequestCount == 0 && sSecretFn == NULL);
     CHECK(strstr(sLog, "ROM hash") == NULL);
     CHECK(strstr(sLog, "off in this run") != NULL);
+}
+
+/* GE_RA_STUDY_REPORT=1 in a hidden, frame-limited run: the one run of that
+ * kind that logs in, to write its report. Without the variable the same run
+ * reaches nothing (caseHarness). */
+static void caseStudy(void)
+{
+    PortRaLogin login;
+    char text[2048];
+
+    memset(&login, 0, sizeof(login));
+    snprintf(login.username, sizeof(login.username), "tester");
+    snprintf(login.token, sizeof(login.token), TEST_TOKEN);
+    CHECK(portRaLoginSave(&login));
+    setenv("GE_FRAMES", "600", 1);
+    setenv("GE_WINDOW_HIDDEN", "1", 1);
+    setenv("GE_RA_STUDY_REPORT", "1", 1);
+    portRaRomLoaded(sRom, sizeof(sRom));
+    frames(40);
+    CHECK(strstr(sLog, "STUDY RUN") != NULL && strstr(sLog, "study report written") == NULL);
+    frames(60);
+    CHECK(strstr(sLog, "ge: ra: study report written") != NULL);
+    readFile("Data/RetroAchievements/coverage.txt", text, sizeof(text));
+    CHECK(strstr(text, "achievements: 4, unsupported: 2\n") != NULL && strstr(text, "7003: D1 M0\n") != NULL);
+    CHECK(strstr(sLog, TEST_TOKEN) == NULL && strstr(sLog, "0x000010") == NULL);
 }
 
 static void caseDown(void)
@@ -453,11 +498,14 @@ int main(int argc, char **argv)
     } else if (argc > 2 && strcmp(mode, "harness") == 0) {
         sRoot = argv[2];
         caseHarness();
+    } else if (argc > 2 && strcmp(mode, "study") == 0) {
+        sRoot = argv[2];
+        caseStudy();
     } else if (argc > 2 && strcmp(mode, "down") == 0) {
         sRoot = argv[2];
         caseDown();
     } else {
-        fprintf(stderr, "usage: test_ra_client core | password DIR | token DIR | harness DIR | down DIR\n");
+        fprintf(stderr, "usage: test_ra_client core | password DIR | token DIR | harness DIR | down DIR | study DIR\n");
         return 2;
     }
     if (getenv("TEST_RA_DUMP") != NULL) {

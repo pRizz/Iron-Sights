@@ -15,13 +15,17 @@
  * It writes addresses, sizes and chains: where the set looks, never what it
  * compares or counts. The file it writes to stays on the player's machine. */
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "rc_client_internal.h"
 #include "rcheevos/rc_internal.h"
 
 #include "port_ra_core.h"
+#include "port_ra_memory.h"
 
 void portRaStudyWrite(FILE *f, rc_client_t *client);
+void portRaStudyPeek(void);
+extern void portConLogf(const char *fmt, ...); /* port_console.h's; see port_ra_client.c */
 
 static const char *studySize(uint8_t size)
 {
@@ -234,5 +238,34 @@ void portRaStudyWrite(FILE *f, rc_client_t *client)
         for (a = 0; a < subset->public_.num_achievements; a++) {
             studyAchievement(f, all, &subset->achievements[a]);
         }
+    }
+}
+
+/* GE_RA_STUDY_PEEK="<address>:<bytes>,..." (RetroAchievements' addresses, in
+ * hex) logs once a second what the memory map answers for each, in any run
+ * of a study build: it needs no login and reaches nothing. It is how a row
+ * of the map is checked against the game in a known state. */
+void portRaStudyPeek(void)
+{
+    static int sFrame;
+    const char *list = getenv("GE_RA_STUDY_PEEK");
+    const PortRaMap *map = portRaMemmap();
+
+    if (list == NULL || list[0] == '\0' || ++sFrame % 60 != 0) {
+        return;
+    }
+    while (*list != '\0') {
+        char *end = NULL;
+        const uint32_t address = (uint32_t) strtoul(list, &end, 16);
+        const uint32_t bytes = *end == ':' ? (uint32_t) strtoul(end + 1, &end, 10) : 1;
+        uint8_t buffer[4] = { 0, 0, 0, 0 };
+
+        if (bytes >= 1 && bytes <= 4 && portRaMapCheck(map) == NULL && portRaRead(map, address, buffer, bytes) == bytes) {
+            portConLogf("ge: ra: peek %d 0x%06x %u = 0x%02x%02x%02x%02x\n", sFrame, (unsigned) address, (unsigned) bytes,
+                        buffer[3], buffer[2], buffer[1], buffer[0]);
+        } else {
+            portConLogf("ge: ra: peek %d 0x%06x %u = not answered\n", sFrame, (unsigned) address, (unsigned) bytes);
+        }
+        list = *end == ',' ? end + 1 : "";
     }
 }

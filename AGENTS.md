@@ -496,8 +496,10 @@ from there. A worktree's gallery run passes its own executable.
   `midas.ini`. Never copy RetroAchievements' trigger logic or code-note text
   into the repository, a test or a committed report; a read of an address the
   memory map does not cover fails and is never answered with zeros. Never
-  start the client in a harness run or a comparison build. Update its
-  milestone status table before handing off.
+  start the client in a harness run or a comparison build; the one exception
+  is a study build's report run (`scripts/port/ra_coverage.py`), which logs
+  in with the owner's stored login and so is run only by the owner or with
+  the owner's say. Update its milestone status table before handing off.
 - Fonts, sharp text rendering and other original game assets follow the
   accepted [open assets plan](scripts/port/open_assets_plan.md). Read it before
   resuming, keep its provenance rules (drawn from scratch, MIT, no ROM-derived

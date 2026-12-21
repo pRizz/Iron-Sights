@@ -27,8 +27,8 @@ cat > "$work/gen/port_buildinfo.h" <<'HEADER'
 HEADER
 widths=$(harness_widths)
 for width in $widths; do
-    rm -rf "$work/obj" "$work/run" "$work/harness" "$work/down"
-    mkdir -p "$work/obj" "$work/run" "$work/harness" "$work/down"
+    rm -rf "$work/obj" "$work/run" "$work/harness" "$work/down" "$work/study"
+    mkdir -p "$work/obj" "$work/run" "$work/harness" "$work/down" "$work/study"
     objects=()
     for source in $rc_src; do
         object="$work/obj/$(basename "$source" .c).o"
@@ -49,9 +49,11 @@ for width in $widths; do
         -c port/src/port_ra_study.c -o "$work/obj/port_ra_study.o"
     "${CC:-gcc}" $(harness_flags "$width") -DGE_RA_STUDY=1 \
         -std=gnu11 -Wall -Wextra -Werror -Iport/include -I"$rc/include" -I"$work/gen" \
-        scripts/port/test_ra_client.c port/src/port_ra_client.c port/src/port_ra_core.c \
+        scripts/port/test_ra_client.c port/src/port_ra_client.c port/src/port_ra_core.c port/src/port_ra_memory.c \
+        port/src/port_ra_report.c \
         "$work/obj/port_ra_login.o" "$work/obj/port_ra_study.o" "${objects[@]}" -lm -o "$work/test_ra_client"
-    for run in "core" "password $work/run" "token $work/run" "harness $work/harness" "down $work/down"; do
+    for run in "core" "password $work/run" "token $work/run" "harness $work/harness" "down $work/down" \
+        "study $work/study"; do
         # shellcheck disable=SC2086
         if ! "$work/test_ra_client" $run > "$work/log.txt" 2>&1; then
             cat "$work/log.txt"
