@@ -139,7 +139,7 @@ with ROM-free tests; the shell around them is thin.
 | Memory view | `port/src/port_ra_memory.c`, `port/include/port_ra_memory.h` | Pure. An RA address is found in a sorted table of ranges and answered from host bytes by the rule in the table above. An unmapped byte fails the read, so rcheevos marks the achievements that use it Unsupported. |
 | Memory map | `port/src/port_ra_memmap_us.c` | Data only: rows of N64 address, host symbol or record field, and width. A field is named (`offsetof`, `sizeof`), so the 64-bit builds work; on a 32-bit build a static assertion holds each field's offset to its N64 offset. A heap record the set reaches through a pointer gets a stand-in N64 address in RAM the game never uses, returned when the pointer global is read. Bitfields are repacked to the N64 compiler's bit order. |
 | Client | `port/src/port_ra_client.c`, `port/include/port_ra.h` | `rc_client`'s life, login by token, the game loaded by the ROM's RA hash (the MD5 of the image in z64 order, taken by `portRaRomLoaded` as `romdata.c` accepts the image, before any of it is converted in place), the event handler and `portRaFrame`, which idles the client when given no fields. Every `rc_client` call is on the game thread. The client is made only when a login is stored or the player logs in. |
-| Console login (until RA-004) | `ra` in the tilde console (`port/src/port_console.c`) | `ra login <username>` asks for the password on a line the console never draws, prints, logs or keeps in its history (`portConAskSecret`); `ra logout`; `ra status`. Keyboard only, which is why the switch stays off in releases until RA-004 gives every input a way. The console cannot type a backtick or a tilde (they close it) or a line over 120 characters. |
+| Console login (until RA-004) | `ra` in the tilde console (`port/src/port_console.c`) | `ra login <username>` asks for the password on a line the console never draws, prints, logs or keeps in its history (`portConAskSecret`); `ra logout`; `ra status`; `ra report` (RA-002) writes what the loaded set read and got no answer to. Keyboard only, which is why the switch stays off in releases until RA-004 gives every input a way. The console cannot type a backtick or a tilde (they close it) or a line over 120 characters. |
 | HTTP | `port/fast3d/enhanced_fonts_http.cpp` gains a request with a POST body and a User-Agent; new `port/src/port_http_async.cpp` | The transports are GET-only today, and nothing hands a body back to a callback. One shared helper: a worker thread a request, and a pump the game loop calls directly that hands finished requests to their callbacks. The browser build's pause rule will need the same shape. Existing callers do not change. |
 | Fair play | `port/src/port_ra_fairplay.c` | Pure: from the settings and switches to "active" or the reason for the pause. While paused the client is in spectator mode, which raises events and sends nothing. |
 | Login store | `port/src/port_ra_login.c` | `Data/RetroAchievements/login.ini` under `portRootPath()`: the username and token. Outside `midas.ini`, so Reset Settings never touches it. |
@@ -195,10 +195,12 @@ fails, so an achievement that reads memory is Unsupported and none of a
 real set can unlock.
 
 **RA-002 - Memory study (gate).** The memory view and a first map from the
-decomp's address comments. `scripts/port/ra_coverage.py` runs the game
-hidden with the owner's stored login and reports the achievements supported
-and unsupported and every address the map does not cover; the report stays
-local. Addresses for the symbols without a comment come from an N64 build's
+decomp's address comments. The owner logs in and types `ra report` in the
+console, which writes the achievements supported and unsupported and every
+address the map does not cover to `Data/RetroAchievements/coverage.txt`;
+the report stays local. (First planned as `scripts/port/ra_coverage.py`
+running the game hidden with the stored login; a console command needs no
+exception to the rule that a hidden run never starts the client.) Addresses for the symbols without a comment come from an N64 build's
 map (this tree's, if it builds, or the public decomp's). **Stop and show the
 owner the coverage**: the owner decides whether partial coverage ships.
 
@@ -239,7 +241,7 @@ login file joins `port_tvos_store.m`'s list, and it has no keyboard row).
   runs a `GE_RA_TEST` build against its own server on 127.0.0.1 with a
   synthetic set, expecting a `ge: ra: unlocked` log line. From RA-002 the
   set is keyed to state the run can reach (the stage, Bond's health).
-- Against RA itself, run by the owner: `ra_coverage.py`, then a play-test of
+- Against RA itself, run by the owner: `ra report`, then a play-test of
   a few achievements in `build_win/IronSights.exe`
   (`worktree_build.py --install`) before a push that changes what a player
   meets.
@@ -255,7 +257,7 @@ login file joins `port_tvos_store.m`'s list, and it has no keyboard row).
 |---|---|---|
 | RA-000 | Done (2026-12-20) | This plan, its `AGENTS.md` line and FORK-136. Documentation only: no game code, build or render. The facts under "Why, and on what terms" were read from RA's docs page on 2026-12-20; the forum announcement and the set's page were not read (a bot check refused them). The repository facts under "The main work" were read from the sources named there. |
 | RA-001 | Done (2026-12-20) | Built only with `-DGE_RETROACHIEVEMENTS=ON`, which no release configures. rcheevos 12.5.0 vendored; the request transport and pump; the rules, login store and client; `ra login`, `ra logout` and `ra status` in the tilde console, the password on a line the console never shows or keeps. Reads no memory, so nothing of a real set can unlock. Checked by `test_ra_client.sh` (32 and 64 bits), `test_http_transport.sh`, `ra_stub_server.py` against a 32-bit Windows test build (password login, then token login), and the 64-bit gate with two extra trees that have the switch on. No request has gone to RA itself. Differences from this plan as first written: the login is the console's, not a screen's (RA-004 has the screen); `portRaFrame(0)` idles in place of a separate `portRaIdle`; and three pieces were added (the rcheevos prefix header, `GE_RA_TEST`, `worktree_build.py --define`). FORK-136 has the figures. Next: RA-002, which starts with the owner's own login in a build with the switch on. |
-| RA-002 | Not started | |
+| RA-002 | In progress | `ra report` and the address rule (`portRaN64Address`) are built and tested (2026-12-20). **Waiting on the owner:** log in once in a build with the switch on (`ra login <username>` in the tilde console), then `ra report`. The memory view and the map are written from that file's addresses, since mapping the decomp's 1,200 commented symbols blind would cover much the set never reads. |
 | RA-003 | Not started | |
 | RA-004 | Not started | |
 | RA-005 | Not started | |

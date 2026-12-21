@@ -39,6 +39,10 @@ void portRaConsole(const char *maybe_verb, const char *maybe_arg);
 int portRaLoginLoad(PortRaLogin *out);        /* 1 when a valid login is stored */
 int portRaLoginSave(const PortRaLogin *login); /* 1 when written */
 void portRaLoginForget(void);                  /* deletes the file */
+/* The path of the file `ra report` writes, beside the login file (its folder
+ * is made): what the loaded set read and got no answer to. It lists what
+ * RetroAchievements' set reads, so it stays on the player's machine. */
+const char *portRaReportPath(void);
 
 #ifdef __cplusplus
 }

@@ -37,10 +37,15 @@ for width in $widths; do
             -c "$source" -o "$object"
         objects+=("$object")
     done
+    # Large-file stat for the login store alone, as CMake gives it in a 32-bit
+    # Linux build. The client is compiled as rcheevos is: its records hold a
+    # time_t, so the two must agree on that type's size.
     "${CC:-gcc}" $(harness_flags "$width") -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 \
+        -std=gnu11 -Wall -Wextra -Werror -Iport/include -c port/src/port_ra_login.c -o "$work/obj/port_ra_login.o"
+    "${CC:-gcc}" $(harness_flags "$width") \
         -std=gnu11 -Wall -Wextra -Werror -Iport/include -I"$rc/include" -I"$work/gen" \
-        scripts/port/test_ra_client.c port/src/port_ra_client.c port/src/port_ra_core.c port/src/port_ra_login.c \
-        "${objects[@]}" -lm -o "$work/test_ra_client"
+        scripts/port/test_ra_client.c port/src/port_ra_client.c port/src/port_ra_core.c \
+        "$work/obj/port_ra_login.o" "${objects[@]}" -lm -o "$work/test_ra_client"
     for run in "core" "password $work/run" "token $work/run" "harness $work/harness" "down $work/down"; do
         # shellcheck disable=SC2086
         if ! "$work/test_ra_client" $run > "$work/log.txt" 2>&1; then

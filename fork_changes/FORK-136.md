@@ -4,7 +4,8 @@
 [the plan](../scripts/port/retro_achievements_plan.md) on 2026-12-20, after
 a player asked for RetroAchievements in
 [issue 19](https://github.com/pRizz/Iron-Sights/issues/19). RA-000 (the
-plan) and RA-001 (the client skeleton) are done. The code is built only with
+plan) and RA-001 (the client skeleton) are done, and RA-002 (the memory
+study) has its first piece, `ra report`. The code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
 later milestone updates this entry and the plan's status table.
@@ -94,6 +95,18 @@ RetroAchievements. Neither had the fork.
   and the console cannot type a backtick or a tilde (they close it) or a
   line over 120 characters. That is why the switch stays off in releases:
   RA-004's account page gives every input a way.
+- **`ra report`** (RA-002's first piece) writes
+  `Data/RetroAchievements/coverage.txt` beside the login file: the loaded
+  set's achievements, each marked supported or unsupported by this build,
+  and every address the set read that got no answer, with the sizes asked
+  for and the N64 address each stands for (`portRaN64Address`: the same
+  offset for a 32-bit read, bit 1 flipped for a 16-bit one, bits 0 and 1
+  for an 8-bit one). rcheevos reads every address once as it loads a set
+  and never again once a read fails, so keeping the list (at most 4,096
+  addresses, 32 KB) costs play nothing. The file names what
+  RetroAchievements' set reads, so it stays on the player's machine: it is
+  never logged or sent, and its first lines say not to commit or share it.
+  The memory map is written from it.
 - **A run that is not a player's** (any of `GE_FRAMES`, `GE_WINDOW_HIDDEN`,
   `GE_BENCH`, `GE_INPUTPLAY`, `GE_SHOT` and the other harness variables
   listed in `port_ra_core.c`) never hashes the ROM, makes the client or
@@ -139,8 +152,14 @@ names the plan and its rules).
   request; an achievement that reads no memory unlocking on its third
   frame while one that reads memory is unsupported and never unlocks; no
   leaderboard entry; neither the password nor the token in the log; logout
-  deleting the file; a harness run sending nothing; and a stored login
-  kept when no server answers.
+  deleting the file; a harness run sending nothing; a stored login kept
+  when no server answers; and `ra report`'s file (the unsupported
+  achievement, the read behind it as `0x000001  1 -> 0x80000002`, no token)
+  with none of it in the log. Writing the report's check showed the
+  harness compiling the client with a 64-bit `time_t` at 32 bits while
+  rcheevos had the default: rc_client's records hold a `time_t`, so a field
+  after it read wrong. The harness now gives the large-file flags to the
+  login store alone, as `CMakeLists.txt` does.
 - `python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe`,
   on a worktree build with both switches: the 32-bit Windows game, hidden
   and silent, twice in one folder against the script's server on

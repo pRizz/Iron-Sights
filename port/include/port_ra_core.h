@@ -52,6 +52,14 @@ size_t portRaLoginFormat(const PortRaLogin *login, char *out, size_t size);
  * RetroAchievements. get is getenv, or a test's stand-in. */
 int portRaRunIsPlayers(const char *(*get)(const char *name));
 
+/* The N64 address of what a read of bytes bytes at RetroAchievements'
+ * address reads. RetroAchievements sees the console's RAM from 0, as
+ * little-endian 32-bit words of the big-endian original: a 32-bit read is at
+ * the same offset, a 16-bit one at the offset with bit 1 flipped, an 8-bit
+ * one with bits 0 and 1 flipped. Any other size is given the address of its
+ * first byte's word. */
+unsigned int portRaN64Address(unsigned int ra_address, unsigned int bytes);
+
 #ifdef __cplusplus
 }
 #endif

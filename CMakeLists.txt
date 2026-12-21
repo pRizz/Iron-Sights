@@ -1025,6 +1025,8 @@ if(GE_VIDEO)
         endif()
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GE_POINTER_BITS EQUAL 32)
             # As ge_hd_textures: i686 stat and fopen fail on a 64-bit inode number.
+            # The login store alone: rc_client's records hold a time_t, so
+            # port_ra_client.c is compiled as ge_rcheevos is.
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_login.c
                 APPEND PROPERTY COMPILE_DEFINITIONS _FILE_OFFSET_BITS=64 _TIME_BITS=64)
         endif()

@@ -17,6 +17,25 @@ extern const char *portRootPath(const char *name);
 
 #define RA_LOGIN_DIR "Data/RetroAchievements"
 #define RA_LOGIN_FILE RA_LOGIN_DIR "/login.ini"
+#define RA_REPORT_FILE RA_LOGIN_DIR "/coverage.txt"
+
+/* Each call fails harmlessly when the folder is there. */
+static void raMakeDir(void)
+{
+#ifdef _WIN32
+    _mkdir(portRootPath("Data"));
+    _mkdir(portRootPath(RA_LOGIN_DIR));
+#else
+    mkdir(portRootPath("Data"), 0755);
+    mkdir(portRootPath(RA_LOGIN_DIR), 0700);
+#endif
+}
+
+const char *portRaReportPath(void)
+{
+    raMakeDir();
+    return portRootPath(RA_REPORT_FILE);
+}
 
 int portRaLoginLoad(PortRaLogin *out)
 {
@@ -51,14 +70,7 @@ int portRaLoginSave(const PortRaLogin *login)
     if (n == 0) {
         return 0;
     }
-    /* each fails harmlessly when the folder is there */
-#ifdef _WIN32
-    _mkdir(portRootPath("Data"));
-    _mkdir(portRootPath(RA_LOGIN_DIR));
-#else
-    mkdir(portRootPath("Data"), 0755);
-    mkdir(portRootPath(RA_LOGIN_DIR), 0700);
-#endif
+    raMakeDir();
     f = fopen(portRootPath(RA_LOGIN_FILE), "wb");
     if (f == NULL) {
         memset(text, 0, sizeof(text));

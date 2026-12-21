@@ -295,6 +295,17 @@ static void casePassword(void)
     sLog[0] = '\0';
     portRaConsole(NULL, NULL);
     CHECK(strstr(sLog, "logged in as tester, casual mode") != NULL);
+
+    /* the study's report: the achievement that could not be evaluated, and the read behind it */
+    sLog[0] = '\0';
+    portRaConsole("report", NULL);
+    CHECK(strstr(sLog, "2 achievements, 1 unsupported, 1 addresses read without an answer") != NULL);
+    readFile("Data/RetroAchievements/coverage.txt", text, sizeof(text));
+    CHECK(strstr(text, "achievements: 2, unsupported: 1\n") != NULL);
+    CHECK(strstr(text, "7001, 5, unsupported, Reads Memory\n") != NULL);
+    CHECK(strstr(text, "7002, 2, supported, Third Frame\n") != NULL);
+    CHECK(strstr(text, "0x000001  1 -> 0x80000002\n") != NULL);
+    CHECK(strstr(text, TEST_TOKEN) == NULL && strstr(sLog, "0x000001") == NULL);
 }
 
 static void caseToken(void)
@@ -315,6 +326,9 @@ static void caseToken(void)
     sLog[0] = '\0';
     portRaConsole("status", NULL);
     CHECK(strstr(sLog, "not logged in") != NULL);
+    sLog[0] = '\0';
+    portRaConsole("report", NULL);
+    CHECK(strstr(sLog, "no game loaded") != NULL);
 }
 
 static void caseHarness(void)
@@ -403,6 +417,10 @@ static void caseCore(void)
     CHECK(!portRaLoginParse(NULL, &parsed) && !portRaLoginParse("", &parsed));
     login.token[0] = '\0';
     CHECK(portRaLoginFormat(&login, text, sizeof(text)) == 0);
+
+    CHECK(portRaN64Address(0x000001, 1) == 0x80000002u && portRaN64Address(0x000003, 1) == 0x80000000u);
+    CHECK(portRaN64Address(0x048364, 4) == 0x80048364u && portRaN64Address(0x048364, 2) == 0x80048366u);
+    CHECK(portRaN64Address(0x048366, 2) == 0x80048364u && portRaN64Address(0x048365, 3) == 0x80048364u);
 
     CHECK(portRaRunIsPlayers(envNone));
     CHECK(!portRaRunIsPlayers(envBench));

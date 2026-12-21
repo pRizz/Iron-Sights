@@ -416,7 +416,7 @@ static void conCmdHelp(void)
     conPrintLn(0, "  list [text]           the cl_ settings matching key or label");
     conPrintLn(0, "  harness [text]        the GE_* diagnostic env knobs");
 #ifdef GE_RETROACHIEVEMENTS
-    conPrintLn(0, "  ra [login <user>|logout]  RetroAchievements: status, log in, log out");
+    conPrintLn(0, "  ra [login <user>|logout|report]  RetroAchievements: status, log in or out, coverage");
 #endif
     conPrintLn(0, "  clear                 empty the scrollback");
     conPrintLn(0, "  help                  this");

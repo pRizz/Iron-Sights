@@ -210,3 +210,19 @@ int portRaRunIsPlayers(const char *(*get)(const char *name))
     }
     return 1;
 }
+
+unsigned int portRaN64Address(unsigned int ra_address, unsigned int bytes)
+{
+    const unsigned int base = 0x80000000u;
+
+    switch (bytes) {
+    case 1:
+        return base | (ra_address ^ 3u);
+    case 2:
+        return base | (ra_address ^ 2u);
+    case 4:
+        return base | ra_address;
+    default:
+        return base | (ra_address & ~3u);
+    }
+}
