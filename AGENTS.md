@@ -164,20 +164,40 @@ tool's other commands.
 
 ## Render performance
 
-A change that adds or alters something drawn or computed every frame gets a
-smoke benchmark and a profile before it is committed: a render pass or
-post-process, a shader, first-person or HUD drawing, an effect, a per-frame
-mesh or texture build, or renderer state handling. The weapon glint looked
-free and cost more than half of a browser frame (FORK-087); nobody could have
-known without measuring.
+A change that can alter what every frame costs gets a smoke benchmark and a
+profile before it is committed (owner decision, 2026-12-20; the rule had
+covered everything drawn or computed every frame). That is a change that adds
+or alters a render pass or post-process, a shader, a mesh or texture built or
+uploaded every frame, or code that every draw or every triangle goes through
+(the triangle path, the draw and flush paths, renderer state handling). The
+weapon glint looked free and cost more than half of a browser frame
+(FORK-087); nobody could have known without measuring.
 
+- A mark or HUD element drawn from a fixed number of triangles through an
+  existing path (a reticle, an indicator, a panel, text) needs no benchmark.
+  Its `FORK_CHANGES.md` entry gives how its triangles and draw calls changed
+  and, when they rose, what that comes to at the inventory's per-triangle
+  figure (FORK-111), with the setting that turns it off. When unsure which
+  kind a change is, measure it.
 - Build the commit from before the change (`stock.py --ref <commit> --name
   before`) and run `bench.py run --smoke --hidden` with both builds in one
   session, on a machine as quiet as the owner's use allows (a visible run
   only when the owner frees it, under "Local build artifacts").
   Take one profiled run of each (`--env GE_PROFILE=profile.txt --keep`) and
-  read `bench_profile.py`'s differences table. For a change the browser build
-  compiles, also check its Render ms with the browser runner.
+  read `bench_profile.py`'s differences table.
+- The runs must draw the change. When no smoke route exercises it, measure
+  with it on: an `--env` switch, a weapon (`GE_BENCH_WEAPON`), or two presets
+  that differ only in its setting ([the guide](scripts/port/benchmarks.md#smoke-check-for-a-render-change)).
+  When it cannot be put in a route at all, run no benchmark for it: the entry
+  says it was not timed and why, and gives its triangle and draw-call change.
+  A run that never draws the change is not its measurement; do not record one
+  as if it were. Three ten-minute sessions for the red reticle, on routes
+  that never draw it, showed only that the rest of the frame was untouched
+  (FORK-010).
+- Check the browser runner's Render ms as well only for a change the browser
+  build compiles that adds or alters a shader, a render pass or GL state
+  handling, where WebGL differs most from desktop GL. Other changes need no
+  browser run.
 - Put the before and after figures in the change's `FORK_CHANGES.md` entry. A
   cost beyond the runs' own range is either fixed or stated there as the
   feature's price, with the setting that turns it off.
@@ -201,7 +221,9 @@ known without measuring.
   changes a picture at all goes to the owner with a side-by-side before it
   lands. `python scripts/port/perf_markers.py` checks the markers; the
   pre-commit hook and CI run it.
-- Documentation, tooling and gameplay-only changes need none of this. See
+- Documentation, tooling and gameplay-only changes need none of this. The
+  driver-query and `PERF` rules above hold for every change, benchmarked or
+  not. See
   [the benchmark guide](scripts/port/benchmarks.md#smoke-check-for-a-render-change).
 
 ## Load before play

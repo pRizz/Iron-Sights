@@ -288,8 +288,12 @@ Read browser results differently:
 
 ## Smoke check for a render change
 
-`AGENTS.md` asks for this before committing anything drawn or computed every
-frame. It takes about ten minutes:
+`AGENTS.md` asks for this before committing a change that can alter what
+every frame costs: a render pass or post-process, a shader, a mesh or texture
+built or uploaded every frame, or code every draw or triangle goes through
+(owner decision, 2026-12-20). A mark or HUD element of a fixed number of
+triangles records its triangle and draw-call change in its inventory entry
+instead. It takes about ten minutes:
 
 ```sh
 python scripts/port/bench/stock.py --ref HEAD --name before
@@ -319,6 +323,20 @@ A setting with no environment switch, such as Hip-Fire Arms, is compared
 through two presets that differ only in it. Put them in a copy of
 `scenarios.json` under `build_win` and pass it with `--scenarios FILE`; the
 committed file stays as it is, since `--smoke` runs every preset in it.
+
+The runs must draw what changed. Before recording figures, check that a
+route exercises the change: a kept run's `GE_SHOT` picture shows it, or its
+function is in the profile. When none does, switch it on as above (an
+`--env` switch, a weapon, two presets) and say in the entry which was used.
+When it cannot be put in a route, such as a menu cursor or a reticle that
+needs the aim held, run no benchmark for it and say so in the entry, with
+its triangle and draw-call change. The smoke routes hold no aim and have
+Always Crosshair off, so they draw neither the red reticle nor the small
+cross; a preset with `always_crosshair=1` draws the cross every frame.
+
+The browser runner ([above](#the-browser-build)) is part of this check only
+for a change the browser build compiles that adds or alters a shader, a
+render pass or GL state handling.
 
 A change to the triangle path (`gfx_sp_tri1`), or to renderer state set
 between triangles, also gets one kept run with `--env GE_TRIHOIST_CHECK=1`

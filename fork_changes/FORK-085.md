@@ -94,7 +94,9 @@ change as real only when it exceeds the runs' own slowest-to-fastest range.
   tests step.
 - **Smoke check and switches** (added with FORK-088): `bench.py run --smoke`
   is three scenarios, every preset and three repeats, the check `AGENTS.md`
-  now asks of any change to what is drawn or computed every frame. A build
+  asked of any change to what is drawn or computed every frame until
+  2026-12-20, and since then of the changes named under "The rule's scope"
+  below. A build
   can carry environment of its own (`label=path@NAME=VALUE,...`), so one
   executable can be measured against itself with a switch flipped, and
   `bench_web.py plan --env` does the same for a browser session.
@@ -250,6 +252,38 @@ Arms' cost (FORK-075), which the routes' pistol never shows; checked with
 kept runs' `GE_SHOT` pictures (the ZMG in hand at frames 1,500 and 3,000,
 the fight route's reloads in its ammo count). `port_console_env.h` lists
 it; the guide's smoke section says when to use it.
+
+**The rule's scope (owner decision, 2026-12-20).** `AGENTS.md`'s Render
+performance rule had asked for the smoke benchmark, a profile and a browser
+Render ms check for anything drawn or computed every frame. The owner
+narrowed it three ways after the red reticle's changes (FORK-010): three
+hidden before-and-after sessions of about ten minutes each, and a browser
+check that would have taken two builds and four passes, on routes that hold
+no aim and have Always Crosshair off, so that none of them drew the
+reticle or the cross and every run could only show the rest of the frame
+unchanged.
+
+- The benchmark is for a change that can alter what every frame costs: a
+  render pass or post-process, a shader, a mesh or texture built or uploaded
+  every frame, or code every draw or triangle goes through. A mark or HUD
+  element of a fixed number of triangles through an existing path records
+  its triangle and draw-call change in its entry instead, priced at
+  FORK-111's per-triangle figure when the count rises.
+- The runs must draw the change: an `--env` switch, a weapon or a pair of
+  presets puts it on screen, and a change that cannot be put in a route is
+  recorded as not timed, with its reason. A run that never draws the change
+  is not recorded as its measurement.
+- The browser runner's Render ms is checked only for a shader, a render
+  pass or GL state handling that the browser build compiles.
+
+The rules against asking the GL driver a question in a per-frame path, the
+`PERF` markers and load before play are unchanged and cover every change.
+A periodic full run on `main` as a backstop was offered and not taken.
+No count was made of how many of the recorded benchmarks had found a cost,
+as there was for the gallery (FORK-022); 31 of the 134 entries name a
+smoke benchmark or a Render ms figure.
+[The guide](../scripts/port/benchmarks.md#smoke-check-for-a-render-change)
+says the same and how to check that a route draws the change.
 
 **Hidden by default (owner decision, 2026-12-11).** The owner uses the
 laptop while sessions measure, and visible runs kept opening windows over
