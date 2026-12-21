@@ -96,6 +96,7 @@ BUNDLE_FILES = ("IronSights", "gamecontrollerdb.txt", "gamecontrollerdefault.txt
                 "Data/shaders_base.txt")
 ASSETS = ROOT / "port/tvos/Assets.xcassets"
 APP_ICON = "App Icon & Top Shelf Image"
+BUILD_INFO = "generated/build-info.json"   # written by every build (scripts/port/build_info.py)
 BUNDLE_ID_VARIABLE = "GE_TVOS_BUNDLE_ID"
 RUN = ROOT / "build/tvos/run"
 # TV-003 Task 2: the copy of the app that carries the ROM for one install, removed after it.
@@ -288,6 +289,14 @@ def on_term(signum, frame) -> None:
     raise SystemExit(128 + signum)
 
 
+def build_version(tree: Path):
+    """TREE's build number (build_info.py's commit count, About's) for the app's CFBundleVersion, so
+    devicectl tells builds apart (tvos_update.py); None without one, as in a shallow clone (0)."""
+    path = tree / BUILD_INFO
+    number = json.loads(path.read_text(encoding="utf-8")).get("build_number", 0) if path.is_file() else 0
+    return str(number) if number > 0 else None
+
+
 def actool_args(compiled: Path, partial: Path, sdk: str, target: str) -> list:
     """actool's command for the catalog: Assets.car into COMPILED, its Info.plist keys to PARTIAL."""
     return ["xcrun", "actool", "--compile", compiled, "--platform", sdk, "--minimum-deployment-target",
@@ -312,6 +321,7 @@ def app(tree: Path, sdk: str, maybe_bundle_id, output: Path, check: bool = False
     partial.unlink()
     bundle_id = maybe_bundle_id or os.environ.get(BUNDLE_ID_VARIABLE) or info["CFBundleIdentifier"]
     info["CFBundleIdentifier"] = tvos_sign.check_id(bundle_id) if check else bundle_id
+    info["CFBundleVersion"] = build_version(tree) or info.get("CFBundleVersion", "1")
     (bundle / "Info.plist").write_bytes(plistlib.dumps(info))
     refuse_rom(bundle)
     if sdk == "appletvos":

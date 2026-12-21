@@ -29,7 +29,7 @@ CHECK = OWNER + ".check"
 def apps_json(*bundle_ids):
     """`devicectl device info apps --json-output` text listing BUNDLE_IDS."""
     return json.dumps({"info": {"outcome": "success"}, "result": {
-        "apps": [{"bundleIdentifier": bundle_id, "name": "Iron Sights", "removable": True}
+        "apps": [{"bundleIdentifier": bundle_id, "bundleVersion": "1137", "name": "Iron Sights", "removable": True}
                  for bundle_id in bundle_ids], "deviceIdentifier": DEVICE}})
 
 
@@ -113,6 +113,15 @@ class Devicectl(unittest.TestCase):
         self.assertIn("launch", command)
         self.assertNotIn("--terminate-existing", command)
         self.assertNotIn("--console", command)
+
+    def test_the_installed_build_is_the_apps_bundle_version(self):
+        # Arrange
+        fake = FakeDevicectl(installed=(OWNER,))
+        with mock.patch.object(tvos_device.subprocess, "run", fake.run):
+            # Act
+            builds = (tvos_device.build_of(DEVICE, OWNER), tvos_device.build_of(DEVICE, CHECK))
+        # Assert
+        self.assertEqual(builds, ("1137", None))
 
     def test_running_lists_the_executables(self):
         # Arrange

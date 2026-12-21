@@ -2174,20 +2174,41 @@ every day at 04:00 and does nothing when the Apple TV already has it,
 and chose `main`'s tip over the newest CI release, so a commit CI has
 not passed can reach the Apple TV. `run` asks the remote for the tip
 (`git ls-remote`, four tries, since a Mac that has just woken may have
-no network yet); when that is the commit it last installed and the app
-is still on the Apple TV it does nothing; otherwise it moves its own
-checkout to the tip, runs the guide's Build commands there and then
-`tvos_build.py install`, and records the commit. `schedule` writes and
-loads a launchd agent that runs it daily under `caffeinate`;
-`unschedule` and `status` are its other commands.
+no network yet); when that is the commit it last installed and the
+Apple TV still reports that build it does nothing; otherwise it moves
+its own checkout to the tip, runs the guide's Build commands there and
+then `tvos_build.py install`, checks that the Apple TV reports the new
+build, and records the commit and the build. `schedule` writes and
+loads a launchd agent that runs it under `caffeinate` at `--at` (04:00
+unless given), every day or on `--days` (`mon,fri`), by the Mac's clock
+and time zone; `unschedule` and `status` are its other commands. The
+owner then asked for 09:00 on Mondays and Fridays, which is what their
+Mac runs (`--at 09:00 --days mon,fri`, one `StartCalendarInterval` time
+for each weekday).
+
+The app's build number, added with it at the owner's question: until
+now every build's `CFBundleVersion` was 1, so the Apple TV could not
+say which it had (the guide's "What it lacks" said so, TV-005).
+`tvos_build.py app` now sets it to the tree's build number, the commit
+count `build_info.py` writes to `generated/build-info.json` and About /
+Build Info shows, and leaves 1 for a tree without one (a shallow clone
+counts 0). `CFBundleShortVersionString` stays 1.0; a commit cannot go
+in either, tvOS taking only dotted integers. `devicectl device info
+apps` gives it as `bundleVersion` (`tvos_device.build_of`). The count
+is not the commit: a branch as many commits long, or the tip's tree
+with changes, carries the same number, so the job tests its record and
+the number together.
 
 - Its checkout is a linked worktree beside the main checkout
   (`Iron-Sights-tv-update`), never a builder's working tree, and a run
   refuses one with local changes. Its fetch moves the shared
   `origin/main`.
-- The record is the checkout's `build/tvos/update/installed.json`. The
-  Apple TV cannot say which build it has, every build being 1.0 (1), so
-  a build installed by hand stays until `main` next moves.
+- The record is the checkout's `build/tvos/update/installed.json`: the
+  commit, its build number, the Apple TV and the time. A run is up to
+  date when the record's commit is the tip and the Apple TV reports the
+  record's build, so a build installed by hand with another number is
+  replaced at the next run; a record from before the number was kept
+  counts as out of date once.
 - launchd and not cron: a cron job has no login keychain for `codesign`
   and skips a time the Mac slept through, and the owner's MacBook sleeps
   when idle; launchd runs the missed job at the next wake. The agent
@@ -2231,10 +2252,18 @@ remote and `devicectl` work from an agent. Not seen: a run at 04:00
 itself, a run the Mac slept through, a first build without ccache, and
 a skip for a game in play.
 
+With the build number (2026-12-21): the Apple TV reported build 1 for
+the app the job had installed; the same tree's app made again by the
+changed `app` (`CFBundleVersion` 1137, its signature verifying) and
+installed by hand, it reported 1137, and `devicectl device info apps`
+lists `1.0` and `1137`.
+
 **Sources:** `scripts/port/tvos_update.py` (new),
-`scripts/port/test_tvos_update.py` (new, 19 cases, in CI's tests job),
-`scripts/port/tvos_device.py`, `scripts/port/test_tvos_device.py` (3 new
-cases, 25), `scripts/port/tvos.md` ("Updating every day"),
+`scripts/port/test_tvos_update.py` (new, 25 cases, in CI's tests job),
+`scripts/port/tvos_device.py`, `scripts/port/test_tvos_device.py` (4 new
+cases, 26), `scripts/port/tvos_build.py` (`build_version`),
+`scripts/port/test_tvos_build.py` (2 new cases, 42),
+`scripts/port/tvos.md` ("Updating on a schedule"),
 `port/src/port_tvos_hdr.m` (new, TV-006),
 `port/include/port_tvos_hdr.h` (new, TV-006), `cmake/tvos.cmake` (new), `CMakeLists.txt`,
 `scripts/port/test_tvos_cmake.py` (new), `scripts/port/tvos_sim.py`

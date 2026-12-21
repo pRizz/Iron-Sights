@@ -63,8 +63,8 @@ figures come from.
   agrees.** `brew install` puts software on their Mac. `profile`
   registers their Apple TV with their Apple developer team and makes a
   profile there. `tvos_update.py schedule` leaves a job on their Mac that
-  builds and installs every day: set it up only when the builder asks for
-  it.
+  builds and installs on a schedule: set it up only when the builder asks
+  for it.
 - **Hand the builder one step at a time,** in plain words, with the exact
   menu path, as if they had never opened Terminal. Wait until they say it
   is done, then run that requirement's check again.
@@ -303,20 +303,21 @@ lines again (`sdl` reuses what is current, and the configure line is
 quick), and run `install` again; `profile` is needed only when `app`
 says the profile has expired
 ([When a command fails](#when-a-command-fails)). Installing over the app
-keeps your saves and settings. Every build reports version 1.0 (1), so
-the list above cannot tell one build from another; the game's About /
-Build Info shows the commit it was built from. **Do not delete the app
+keeps your saves and settings. The app's build is the game's build
+number, the one About / Build Info shows with the commit: the list above
+gives it after the version, as in `1.0` and `1137`. **Do not delete the app
 from the Home screen** unless you mean to lose them: deleting an app on
 tvOS deletes its data.
 
-### Updating every day
+### Updating on a schedule
 
 `tvos_update.py` keeps the Apple TV at `main`'s tip without anyone at the
 Mac. It is optional, and it follows `main` as it is pushed, whatever CI
 says of a commit.
 
 ```bash
-# Every day at 04:00; --at HH:MM for another time.
+# Every day at 04:00. --at HH:MM is another time, by the Mac's clock and
+# time zone; --days mon,fri is those days only.
 python3 scripts/port/tvos_update.py schedule --rom "ROM" --device UDID
 # The schedule, what it last installed, and main's tip.
 python3 scripts/port/tvos_update.py status
@@ -326,13 +327,15 @@ python3 scripts/port/tvos_update.py unschedule
 ```
 
 `schedule` ends `scheduled io.github.prizz.iron-sights.tvos-update daily
-at 04:00` with the paths below. It needs the Build section to have worked
+at 04:00` (or `mon, fri at 09:00`) with the paths below. Run it again to
+change the time or the days. It needs the Build section to have worked
 once on this Mac (the tools, the signing identity and the profile), and
 it asks nothing of the Apple TV.
 
 Each run asks GitHub for `main`'s tip. When that is the commit it last
-installed and the app is still on the Apple TV, it does nothing.
-Otherwise it builds that commit and runs `install`, which keeps the saves.
+installed and the Apple TV still reports that build, it does nothing.
+Otherwise it builds that commit, runs `install`, which keeps the saves,
+and checks that the Apple TV then reports the new build.
 
 - **Its own checkout.** It builds in a linked worktree beside the
   repository, `REPOSITORY-tv-update` (`--checkout` for another place),
@@ -341,16 +344,18 @@ Otherwise it builds that commit and runs `install`, which keeps the saves.
   touched, except that the fetch moves your `origin/main`. Leave the
   update's checkout alone: a run refuses one with local changes.
 - **What it has installed** is that checkout's
-  `build/tvos/update/installed.json`. The Apple TV cannot say, every
-  build being 1.0 (1), so a build you install by hand stays until `main`
-  next moves and is then replaced.
+  `build/tvos/update/installed.json`, the commit and its build number.
+  A build you install by hand reports another number, so the next run
+  replaces it with `main`'s tip. One with the same number (a branch as
+  many commits long, or the tip's tree with changes) stays until `main`
+  next moves.
 - **launchd, not cron.** The job is the agent
   `~/Library/LaunchAgents/io.github.prizz.iron-sights.tvos-update.plist`.
   A cron job could not sign the app, having no login keychain, and would
-  miss a day the Mac slept through; launchd runs a missed job when the
+  miss a time the Mac slept through; launchd runs a missed job when the
   Mac next wakes, and the job holds the Mac awake until it ends. It runs
   only while you are logged in.
-- **A run that skips** writes why and tries again the next day: GitHub or
+- **A run that skips** writes why and tries again at its next time: GitHub or
   the Apple TV did not answer (the Mac away from home, say), or Iron
   Sights is open on an Apple TV that is awake, since an install ends the
   game. A sleeping Apple TV is updated, with the game left open or not.
@@ -367,8 +372,8 @@ Otherwise it builds that commit and runs `install`, which keeps the saves.
   or two for each run, and the checkout's
   `build/tvos/update/last-build.log` the last build's output.
 - **The job runs the checkout's copy** of `tvos_update.py`, the one from
-  the commit it last built, so a change to the tool takes effect a run
-  later. After moving the ROM, the repository or the tools, run
+  the commit it last built, so a change to the tool takes effect an
+  install later. After moving the ROM, the repository or the tools, run
   `schedule` again: the agent holds their paths.
 
 ## When a command fails
@@ -534,6 +539,8 @@ anything made from one (`CONTRIBUTING.md`).
   Vision and tvOS 26 itself have not been tried. Its cost in frames has
   not been reduced: the last pass, tvOS's showing of the 4K float layer
   and the second swap share it (FORK-082).
-- The app's version is always 1.0 (1), whatever the build.
+- The app's build number is a count of commits. A branch's build, or
+  one from a tree with uncommitted changes, can carry the number of a
+  build of `main`; About / Build Info tells them apart.
 - The tools sign with the login keychain's one Apple Development
   identity; with several there is no way to choose.

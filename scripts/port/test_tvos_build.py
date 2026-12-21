@@ -5,6 +5,7 @@ import contextlib
 import hashlib
 import importlib.util
 import io
+import json
 from pathlib import Path
 import plistlib
 import signal
@@ -235,6 +236,7 @@ def write_tree(folder, extra=None):
     (tree / "tvos/Info.plist").write_bytes(plistlib.dumps(
         {"CFBundleIdentifier": "io.github.prizz.iron-sights", "CFBundleExecutable": "IronSights"}))
     for name, data in (extra or {}).items():
+        (tree / name).parent.mkdir(parents=True, exist_ok=True)
         (tree / name).write_bytes(data)
     return tree
 
@@ -287,6 +289,26 @@ class App(unittest.TestCase):
             # Assert
             self.assertEqual((info["CFBundleIdentifier"], info["CFBundleExecutable"], "TVTopShelfImage" in info),
                              ("org.example.sights", "IronSights", True))
+
+    def test_the_app_carries_the_trees_build_number(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            extra = {"generated/build-info.json": json.dumps({"build_number": 1137}).encode()}
+            # Act
+            app, _ = self.make(folder, extra)
+            info = plistlib.loads((app / "Info.plist").read_bytes())
+            # Assert
+            self.assertEqual(info["CFBundleVersion"], "1137")
+
+    def test_a_tree_without_a_build_number_keeps_version_1(self):
+        # Arrange: a shallow clone counts 0 commits
+        with tempfile.TemporaryDirectory() as folder:
+            extra = {"generated/build-info.json": json.dumps({"build_number": 0}).encode()}
+            # Act
+            app, _ = self.make(folder, extra)
+            info = plistlib.loads((app / "Info.plist").read_bytes())
+            # Assert
+            self.assertEqual(info["CFBundleVersion"], "1")
 
     def test_a_rom_sized_file_is_refused(self):
         # Arrange

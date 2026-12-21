@@ -1,6 +1,8 @@
 """Tests for tvos_update.py, the Apple TV's daily update (FORK-123, "The daily update")."""
 import importlib.util
+import json
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -21,6 +23,7 @@ tvos_update = load("tvos_update")
 tvos_device = tvos_update.tvos_device
 DEVICE = "00008110-0019259021D9A01E"
 OLD, TIP = "a" * 40, "b" * 40
+OLD_BUILD, BUILD = "1136", "1137"
 GAME = "file:///private/var/containers/Bundle/Application/C899/IronSights.app/IronSights"
 
 
@@ -28,16 +31,21 @@ class World:
     """A checkout, a ROM, the remote's tip and an Apple TV, with every step that would leave this
     process recorded in `steps` instead of run."""
 
-    def __init__(self, folder, recorded=None, on_tv=True, awake=False, game_open=False, answers=True,
-                 failing=None):
+    def __init__(self, folder, recorded=None, tv_build=None, awake=False, game_open=False, answers=True,
+                 failing=None, install_takes=True):
         self.checkout = Path(folder) / "checkout"
-        self.checkout.mkdir()
+        info = self.checkout / tvos_update.TREE / "generated/build-info.json"
+        info.parent.mkdir(parents=True)
+        info.write_text(json.dumps({"build_number": int(BUILD)}))   # what a build of TIP writes
         self.rom = Path(folder) / "rom.z64"
         self.rom.write_text("rom")
-        self.on_tv, self.awake, self.game_open, self.answers = on_tv, awake, game_open, answers
+        builds = {OLD: OLD_BUILD, TIP: BUILD}
+        # The Apple TV has what was recorded unless the test says otherwise ("" for no app).
+        self.tv_build = {None: builds.get(recorded), "": None}.get(tv_build, tv_build)
+        self.awake, self.game_open, self.answers, self.install_takes = awake, game_open, answers, install_takes
         self.failing, self.steps, self.changes = failing, [], ""
         if recorded is not None:
-            tvos_update.write_record(self.checkout, recorded, DEVICE)
+            tvos_update.write_record(self.checkout, recorded, builds[recorded], DEVICE)
 
     def ask(self, answer):
         if not self.answers:
@@ -54,13 +62,14 @@ class World:
         if step[0] == self.failing:
             raise tvos_update.Failure(f"{step[0]} failed (1)")
         self.steps.append(step[0])
+        if step[0] == "install" and self.install_takes:
+            self.tv_build = BUILD
 
     def update(self):
         with mock.patch.object(tvos_update, "remote_tip", lambda folder: TIP), \
              mock.patch.object(tvos_update, "git", self.git), \
              mock.patch.object(tvos_update, "run_step", self.run_step), \
-             mock.patch.object(tvos_device, "installed",
-                               lambda device: self.ask({tvos_update.OWNER_ID} if self.on_tv else set())), \
+             mock.patch.object(tvos_device, "build_of", lambda device, bundle_id: self.ask(self.tv_build)), \
              mock.patch.object(tvos_device, "screen_on", lambda device: self.ask(self.awake)), \
              mock.patch.object(tvos_device, "running",
                                lambda device: self.ask([GAME] if self.game_open else [])):
@@ -88,7 +97,8 @@ class Update(unittest.TestCase):
             done = world.update()
             record = tvos_update.read_record(world.checkout)
         # Assert
-        self.assertEqual((done.startswith("installed"), world.steps, record["commit"]), (True, INSTALLED, TIP))
+        self.assertEqual((done.startswith("installed"), world.steps, record["commit"], record["build"]),
+                         (True, INSTALLED, TIP, BUILD))
 
     def test_installs_with_no_record(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -102,11 +112,44 @@ class Update(unittest.TestCase):
     def test_installs_again_when_the_app_is_gone_from_the_apple_tv(self):
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
-            world = World(folder, recorded=TIP, on_tv=False)
+            world = World(folder, recorded=TIP, tv_build="")
             # Act
             world.update()
         # Assert
         self.assertEqual(world.steps, INSTALLED)
+
+    def test_replaces_a_build_installed_by_hand(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange: the record says the tip, the Apple TV reports another build
+            world = World(folder, recorded=TIP, tv_build="1120")
+            # Act
+            world.update()
+        # Assert
+        self.assertEqual(world.steps, INSTALLED)
+
+    def test_installs_again_from_a_record_without_a_build(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange: a record written before the app carried its build number
+            world = World(folder, recorded=TIP)
+            record = dict(tvos_update.read_record(world.checkout))
+            del record["build"]
+            (world.checkout / tvos_update.STATE / "installed.json").write_text(json.dumps(record))
+            # Act
+            world.update()
+        # Assert
+        self.assertEqual(world.steps, INSTALLED)
+
+    def test_fails_when_the_apple_tv_reports_another_build_after_the_install(self):
+        with tempfile.TemporaryDirectory() as folder:
+            # Arrange
+            world = World(folder, recorded=OLD, install_takes=False)
+            # Act
+            with self.assertRaises(tvos_update.Failure) as failure:
+                world.update()
+            record = tvos_update.read_record(world.checkout)
+        # Assert
+        self.assertIn(f"reports build {OLD_BUILD} after an install of build {BUILD}", str(failure.exception))
+        self.assertEqual(record["commit"], OLD)
 
     def test_skips_a_game_open_on_an_awake_apple_tv(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -182,7 +225,7 @@ class Update(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
             world = World(folder)
-            world.checkout.rmdir()
+            shutil.rmtree(world.checkout)
             # Act
             with mock.patch.object(tvos_update, "git", world.git):
                 tvos_update.sync(Path(folder), world.checkout, TIP)
@@ -226,6 +269,23 @@ class Schedule(unittest.TestCase):
         self.assertEqual(agent["ProgramArguments"],
                          ["/usr/bin/caffeinate", "-i", "/opt/bin/python3", str(checkout / tvos_update.SCRIPT), "run",
                           "--rom", "/roms/ge.z64", "--device", DEVICE, "--checkout", str(checkout)])
+
+    def test_days_give_one_time_for_each_weekday(self):
+        # Arrange
+        days = tvos_update.parse_days("Fri, mon")
+        # Act
+        agent = tvos_update.agent(Path("/roms/ge.z64"), DEVICE, Path("/c"), (9, 0), "/usr/bin", "/usr/bin/python3", days)
+        # Assert: launchd counts Sunday as 0
+        self.assertEqual(agent["StartCalendarInterval"],
+                         [{"Weekday": 1, "Hour": 9, "Minute": 0}, {"Weekday": 5, "Hour": 9, "Minute": 0}])
+
+    def test_a_day_that_is_no_day_is_refused(self):
+        with self.assertRaises(tvos_update.argparse.ArgumentTypeError):
+            tvos_update.parse_days("mon,someday")
+
+    def test_the_schedule_reads_in_words(self):
+        self.assertEqual((tvos_update.when_text((9, 0), (1, 5)), tvos_update.when_text((4, 0), ())),
+                         ("mon, fri at 09:00", "daily at 04:00"))
 
     def test_the_job_path_holds_each_tool_once(self):
         # Arrange

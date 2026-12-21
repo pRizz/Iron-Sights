@@ -93,6 +93,12 @@ def installed(device: str) -> set:
     return {app["bundleIdentifier"] for app in info(device, "apps")["apps"]}
 
 
+def build_of(device: str, bundle_id: str):
+    """BUNDLE_ID's CFBundleVersion on DEVICE, or None when it is not installed."""
+    return next((app.get("bundleVersion") for app in info(device, "apps")["apps"]
+                 if app["bundleIdentifier"] == bundle_id), None)
+
+
 def running(device: str) -> list:
     """The executables of DEVICE's processes, as file URLs. An app left in the background, and
     one on a sleeping Apple TV, is still listed."""

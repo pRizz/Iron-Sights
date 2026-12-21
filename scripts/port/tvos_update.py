@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
-"""Keep the builder's Apple TV at `main`'s tip (FORK-123, "The daily update"; scripts/port/tvos.md).
+"""Keep a builder's Apple TV at `main`'s tip (FORK-123, "The daily update"; tvos.md, "Updating on a schedule").
 
     python3 scripts/port/tvos_update.py run --rom ROM --device UDID [--checkout DIR]
     python3 scripts/port/tvos_update.py schedule --rom ROM --device UDID [--checkout DIR] [--at HH:MM]
+                                                 [--days mon,fri]
     python3 scripts/port/tvos_update.py unschedule
     python3 scripts/port/tvos_update.py status [--checkout DIR]
 
-`run` asks the remote for `main`'s tip. When that commit is the one it last installed and the app
-is still on the Apple TV, it does nothing. Otherwise it moves its own checkout (a linked worktree
+`run` asks the remote for `main`'s tip. When that commit is the one it last installed and the
+Apple TV still reports that build, it does nothing. Otherwise it moves its own checkout (a linked worktree
 beside the repository, never the builder's working tree) to the tip, builds the app there with
 tvos_build.py and installs it over the earlier copy, whose saves stay. It skips, to try at its
 next run, when the remote or the Apple TV does not answer, and when Iron Sights is running on an
 Apple TV that is awake: an install ends the game. An install wakes a sleeping Apple TV, and
 nothing on the Mac can sleep it again (tvos.md). A failed build or install exits 1 and posts a
-notification. The record of what was installed is the checkout's build/tvos/update/installed.json:
-every build reports version 1.0 (1), so the Apple TV cannot say which it has.
+notification. The record of what was installed is the checkout's build/tvos/update/installed.json,
+with the commit and its build number. The Apple TV reports the build number of the app it has
+(its CFBundleVersion, stamped by tvos_build.py's `app`), so a build installed by hand is seen and
+replaced; the number alone is not the test, since a branch can reach the same commit count.
 
-`schedule` writes a launchd agent that runs `run` from the checkout's own copy of this file each
-day (04:00 unless --at), under `caffeinate` so the Mac stays awake for it. launchd, not cron: a
+`schedule` writes a launchd agent that runs `run` from the checkout's own copy of this file at
+--at (04:00 unless given), on --days or every day, in the Mac's time zone, under `caffeinate` so
+the Mac stays awake for it. launchd, not cron: a
 cron job has no login keychain to sign with, and launchd runs a job the Mac slept through when it
 next wakes. The job's lines go to ~/Library/Logs/Iron Sights/tvos-update.log and a build's output
 to the checkout's build/tvos/update/last-build.log.
@@ -105,11 +109,11 @@ def read_record(checkout: Path):
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
-def write_record(checkout: Path, commit: str, device: str) -> None:
-    """Record that COMMIT is now on DEVICE."""
+def write_record(checkout: Path, commit: str, build: str, device: str) -> None:
+    """Record that COMMIT, whose app reports BUILD, is now on DEVICE."""
     folder = checkout / STATE
     folder.mkdir(parents=True, exist_ok=True)
-    record = {"commit": commit, "device": device,
+    record = {"commit": commit, "build": build, "device": device,
               "installed": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
     (folder / "installed.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
@@ -124,12 +128,21 @@ def bundle_id() -> str:
     return os.environ.get(BUNDLE_ID_VARIABLE) or OWNER_ID
 
 
-def still_installed(device: str) -> bool:
-    """Whether the app is on DEVICE; Skip when it does not answer, the record being current."""
+def still_has(device: str, record: dict) -> bool:
+    """Whether DEVICE still reports the build in RECORD, rather than no app or one installed by
+    hand since; Skip when it does not answer, the record being current."""
+    if "build" not in record:   # a record from before the app carried its build number
+        return False
     try:
-        return bundle_id() in tvos_device.installed(device)
+        return tvos_device.build_of(device, bundle_id()) == record["build"]
     except tvos_device.DeviceError as error:
         raise Skip(f"up to date by the record; the Apple TV was not asked ({error})") from error
+
+
+def built(checkout: Path) -> str:
+    """The build number the app just made in CHECKOUT carries (tvos_build.py's build_version)."""
+    info = json.loads((checkout / TREE / "generated/build-info.json").read_text(encoding="utf-8"))
+    return str(info["build_number"])
 
 
 def refuse_in_use(device: str) -> None:
@@ -196,8 +209,9 @@ def update(rom: Path, device: str, checkout: Path, repo: Path = ROOT) -> str:
     if not rom.is_file():
         raise Failure(f"no ROM at {rom}")
     tip = remote_tip(checkout if checkout.exists() else repo)
-    if is_current(tip, read_record(checkout) if checkout.exists() else None, device) and still_installed(device):
-        return f"up to date: {tip[:9]} is on the Apple TV"
+    record = read_record(checkout) if checkout.exists() else None
+    if is_current(tip, record, device) and still_has(device, record):
+        return f"up to date: {tip[:9]} (build {record['build']}) is on the Apple TV"
     refuse_in_use(device)
     sync(repo, checkout, tip)
     log = checkout / STATE / "last-build.log"
@@ -207,8 +221,15 @@ def update(rom: Path, device: str, checkout: Path, repo: Path = ROOT) -> str:
         run_step(checkout, step, log)
     refuse_in_use(device)   # again: the build took minutes
     run_step(checkout, install_step(rom, device), log)
-    write_record(checkout, tip, device)
-    return f"installed {tip[:9]} on {device}"
+    build = built(checkout)
+    try:
+        reported = tvos_device.build_of(device, bundle_id())
+    except tvos_device.DeviceError as error:
+        raise Failure(f"the install ended well, but the Apple TV did not say what it has ({error})") from error
+    if reported != build:
+        raise Failure(f"the Apple TV reports build {reported} after an install of build {build}")
+    write_record(checkout, tip, build, device)
+    return f"installed {tip[:9]} (build {build}) on {device}"
 
 
 def notify(message: str) -> None:
@@ -252,6 +273,22 @@ def parse_time(text: str) -> tuple:
     return int(hour), int(minute)
 
 
+DAYS = ("sun", "mon", "tue", "wed", "thu", "fri", "sat")   # launchd's Weekday: 0 is Sunday
+
+
+def parse_days(text: str) -> tuple:
+    """Day names, comma-separated (mon,fri), as launchd's weekday numbers, in order."""
+    names = [name.strip().lower()[:3] for name in text.split(",")]
+    if not all(name in DAYS for name in names):
+        raise argparse.ArgumentTypeError(f"{text!r} is not a list of days such as mon,fri")
+    return tuple(sorted({DAYS.index(name) for name in names}))
+
+
+def when_text(at: tuple, days: tuple) -> str:
+    """AT and DAYS in words, for the schedule's and the status's line."""
+    return f"{'daily' if not days else ', '.join(DAYS[day] for day in days)} at {at[0]:02d}:{at[1]:02d}"
+
+
 def job_path(which=shutil.which) -> str:
     """A PATH for the job, which launchd starts with none of the shell's: where each tool is now."""
     folders = []
@@ -263,15 +300,17 @@ def job_path(which=shutil.which) -> str:
     return os.pathsep.join(dict.fromkeys([*folders, *SYSTEM_PATH]))
 
 
-def agent(rom: Path, device: str, checkout: Path, at: tuple, path: str, python: str) -> dict:
-    """The launchd agent that runs CHECKOUT's own copy of this file each day at AT."""
+def agent(rom: Path, device: str, checkout: Path, at: tuple, path: str, python: str, days: tuple = ()) -> dict:
+    """The launchd agent that runs CHECKOUT's own copy of this file at AT, the Mac's local time,
+    on each of DAYS or every day."""
+    time_of_day = {"Hour": at[0], "Minute": at[1]}
     environment = {"PATH": path}
     if os.environ.get(BUNDLE_ID_VARIABLE):
         environment[BUNDLE_ID_VARIABLE] = os.environ[BUNDLE_ID_VARIABLE]
     return {"Label": LABEL,
             "ProgramArguments": ["/usr/bin/caffeinate", "-i", python, str(checkout / SCRIPT), "run",
                                  "--rom", str(rom), "--device", device, "--checkout", str(checkout)],
-            "StartCalendarInterval": {"Hour": at[0], "Minute": at[1]},
+            "StartCalendarInterval": [{"Weekday": day, **time_of_day} for day in days] or time_of_day,
             "WorkingDirectory": str(checkout),
             "EnvironmentVariables": environment,
             "StandardOutPath": str(LOG), "StandardErrorPath": str(LOG)}
@@ -297,7 +336,7 @@ def unload() -> bool:
     return True
 
 
-def schedule(rom: Path, device: str, checkout: Path, at: tuple) -> int:
+def schedule(rom: Path, device: str, checkout: Path, at: tuple, days: tuple = ()) -> int:
     """Make the checkout when it is missing, write the agent and load it."""
     rom, checkout = rom.resolve(), checkout.resolve()
     if not rom.is_file():
@@ -310,11 +349,11 @@ def schedule(rom: Path, device: str, checkout: Path, at: tuple) -> int:
     LOG.parent.mkdir(parents=True, exist_ok=True)
     AGENT.parent.mkdir(parents=True, exist_ok=True)
     unload()
-    AGENT.write_bytes(plistlib.dumps(agent(rom, device, checkout, at, job_path(), python)))
+    AGENT.write_bytes(plistlib.dumps(agent(rom, device, checkout, at, job_path(), python, days)))
     result = launchctl("bootstrap", domain(), str(AGENT))
     if result.returncode != 0:
         raise Failure(f"launchctl bootstrap failed: {result.stderr.strip()}")
-    print(f"scheduled {LABEL} daily at {at[0]:02d}:{at[1]:02d}\n  agent    {AGENT}\n  checkout {checkout}\n"
+    print(f"scheduled {LABEL} {when_text(at, days)}\n  agent    {AGENT}\n  checkout {checkout}\n"
           f"  log      {LOG}")
     return 0
 
@@ -331,14 +370,17 @@ def status(checkout: Path) -> int:
     """Print the schedule, the record and the remote's tip."""
     if AGENT.is_file():
         when = plistlib.loads(AGENT.read_bytes())["StartCalendarInterval"]
+        times = when if isinstance(when, list) else [when]
+        days = tuple(time["Weekday"] for time in times if "Weekday" in time)
         loaded = launchctl("print", f"{domain()}/{LABEL}").returncode == 0
-        print(f"scheduled daily at {when['Hour']:02d}:{when['Minute']:02d} ({'loaded' if loaded else 'NOT loaded'})")
+        print(f"scheduled {when_text((times[0]['Hour'], times[0]['Minute']), days)} "
+              f"({'loaded' if loaded else 'NOT loaded'})")
     else:
         print("not scheduled")
     record = read_record(checkout) if checkout.exists() else None
     print(f"checkout  {checkout}{'' if checkout.exists() else ' (not made yet)'}")
-    print(f"installed {record['commit'][:9]} on {record['device']} at {record['installed']}" if record
-          else "installed nothing yet")
+    print(f"installed {record['commit'][:9]} (build {record.get('build', '?')}) on {record['device']} "
+          f"at {record['installed']}" if record else "installed nothing yet")
     try:
         print(f"{REMOTE}/{BRANCH} {remote_tip(checkout if checkout.exists() else ROOT)[:9]}")
     except Skip as skip:
@@ -351,13 +393,15 @@ def main(argv=None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
     commands = {name: sub.add_parser(name, help=what) for name, what in (
         ("run", "update the Apple TV now if main has moved"),
-        ("schedule", "run `run` every day from a launchd agent"))}
+        ("schedule", "run `run` on a schedule from a launchd agent"))}
     for command in commands.values():
         command.add_argument("--rom", type=Path, required=True)
         command.add_argument("--device", required=True, help="the Apple TV's UDID")
         command.add_argument("--checkout", type=Path, help="default: beside the repository, named -tv-update")
     commands["schedule"].add_argument("--at", type=parse_time, default=(4, 0), metavar="HH:MM",
-                                      help="default: 04:00")
+                                      help="the Mac's local time; default: 04:00")
+    commands["schedule"].add_argument("--days", type=parse_days, default=(), metavar="mon,fri",
+                                      help="default: every day")
     sub.add_parser("unschedule", help="remove the launchd agent")
     sub.add_parser("status", help="the schedule, what is installed and main's tip").add_argument(
         "--checkout", type=Path)
@@ -369,7 +413,7 @@ def main(argv=None) -> int:
         if arguments.command == "run":
             return run(arguments.rom, arguments.device, checkout)
         if arguments.command == "schedule":
-            return schedule(arguments.rom, arguments.device, checkout, arguments.at)
+            return schedule(arguments.rom, arguments.device, checkout, arguments.at, arguments.days)
         return status(checkout)
     except Failure as failure:
         print(f"tvos_update.py: {failure}", file=sys.stderr)
