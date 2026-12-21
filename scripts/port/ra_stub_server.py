@@ -90,11 +90,14 @@ def problems(requests, log, by_password, token=TOKEN, password=PASSWORD):
         found.append('the typed password did not reach the server as it was typed')
     if not by_password and ('p' in login or login.get('t') != token):
         found.append('the stored login was not sent as its token')
-    for api in ('startsession', 'awardachievement'):
-        if api in by_api and by_api[api].get('h') != '0':
-            found.append(f'{api} was not sent in casual mode (h={by_api[api].get("h")})')
-    if by_api.get('awardachievement', {}).get('a') not in (None, '7002'):
-        found.append('an achievement other than the one that reads no memory was awarded')
+    # The two awards are sent as they happen and answered in either order, so every one is read.
+    awards = [form for form, _agent in requests if form.get('r') == 'awardachievement']
+    for form in [by_api.get('startsession', {'h': '0'})] + awards:
+        if form.get('h') != '0':
+            found.append(f'{form.get("r")} was not sent in casual mode (h={form.get("h")})')
+    if sorted(form.get('a') for form in awards) not in ([], ['7002', '7003']):
+        found.append('the awards sent were not the two the build can answer, once each: '
+                     f'{sorted(str(form.get("a")) for form in awards)}')
     if 'submitlbentry' in by_api:
         found.append('a leaderboard entry was sent')
     agents = sorted({agent for _form, agent in requests})

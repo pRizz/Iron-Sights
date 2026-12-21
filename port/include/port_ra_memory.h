@@ -20,7 +20,9 @@
 enum {
     PORT_RA_VALUE,   /* integers or floats, held in the host's byte order */
     PORT_RA_POINTER, /* host pointers to a record of another region: read as that record's N64 address */
-    PORT_RA_WORD     /* one 32-bit word worked out from the record, for a layout the host packs differently */
+    /* One 32-bit word worked out from the record, for a layout the host packs differently; in fixed
+     * storage, from the object the field names (host), for a host value with no N64 form of its own. */
+    PORT_RA_WORD
 };
 
 /* What a byte of a record's field reads as while the record is not there:
@@ -49,7 +51,7 @@ typedef struct PortRaField {
     const void *host;     /* element 0, in a region without locate */
     uint32_t host_offset; /* element 0 from its host record's start, in a region with locate */
     uint32_t host_step;   /* host bytes from one element to the next; 0 means width */
-    uint32_t (*word)(const void *record); /* PORT_RA_WORD */
+    uint32_t (*word)(const void *record); /* PORT_RA_WORD: given the record, or host in fixed storage */
 } PortRaField;
 
 typedef struct PortRaRegion {

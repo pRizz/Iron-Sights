@@ -56,6 +56,14 @@ static uint32_t thingWord(const void *record)
     return (thing->packed << 8) | (thing->packed >> 24);
 }
 
+/* A host pointer with no N64 form: a word that says only whether it is set. */
+static const void *sSwitch;
+
+static uint32_t switchWord(const void *record)
+{
+    return *(const void *const *) record != NULL ? 0x802F0000u : 0;
+}
+
 static int codeByte(uint32_t offset, uint8_t *out)
 {
     if (offset >= 8) {
@@ -73,6 +81,7 @@ static const PortRaField sFixed[] = {
     { 0x0C, 1, 0, 4, PORT_RA_VALUE, 0, &sFloat, 0, 0, NULL },
     { 0x10, 1, 0, 4, PORT_RA_POINTER, REGION_THINGS, &sThingPointer, 0, sizeof(void *), NULL },
     { 0x14, 1, 0, 4, PORT_RA_POINTER, REGION_ONE, &sOne, 0, sizeof(void *), NULL },
+    { 0x18, 1, 0, 4, PORT_RA_WORD, 0, &sSwitch, 0, 0, switchWord },
     { 0x20, 3, 0x10, 4, PORT_RA_VALUE, 0, &sPairs[0].value, 0, sizeof(sPairs[0]), NULL }, /* a column */
 };
 static const PortRaField sThing[] = {
@@ -119,7 +128,7 @@ static const PortRaField sMoverFields[] = {
 
 static const PortRaRegion sRegions[] = {
     [REGION_CODE] = { .name = "code", .n64 = 0x80000400u, .size = 0x100, .byte = codeByte },
-    [REGION_FIXED] = { .name = "fixed", .n64 = FIXED, .size = 0x100, .fields = sFixed, .num_fields = 7 },
+    [REGION_FIXED] = { .name = "fixed", .n64 = FIXED, .size = 0x100, .fields = sFixed, .num_fields = 8 },
     [REGION_THINGS] = { .name = "things", .n64 = 0x80400000u, .size = 4 * 0x10, .stride = 0x10,
                         .host_stride = sizeof(Thing), .locate = locateThings, .fields = sThing, .num_fields = 4 },
     [REGION_ONE] = { .name = "one", .n64 = 0x80500000u, .size = 0x10, .locate = locateOne, .fields = sThing,
@@ -166,6 +175,11 @@ static void values(void)
     sWord = 0xCAFE0001u; /* live, not copied */
     CHECK(read(0x001000, 4) == 0xCAFE0001u);
     sWord = 0x11223344u;
+    /* a word worked out from fixed storage: given the object its field names */
+    CHECK(read(0x001018, 4) == 0);
+    sSwitch = &sWord;
+    CHECK(read(0x001018, 4) == 0x802F0000u && read(0x00101A, 1) == 0x2F && read(0x00101A, 2) == 0x802F);
+    sSwitch = NULL;
     /* a region answered by bytes */
     CHECK(portRaN64Byte(&sMap, 0x80000402u, &byte) && byte == 0xC2);
     CHECK(read(0x000400, 4) == 0xC0C1C2C3 && read(0x000408, 1) == -1);
@@ -289,7 +303,7 @@ static void malformed(void)
     static const uint32_t unordered[] = { 0x030, 0x000, 0x100 };
     static const uint32_t past[] = { 0x000, 0x030, 0x1D0 };
     PortRaRegion regions[REGION_COUNT];
-    PortRaField fields[7];
+    PortRaField fields[8];
     PortRaMap map = { regions, REGION_COUNT };
 
     CHECK(portRaMapCheck(&sMap) == NULL);
@@ -315,6 +329,9 @@ static void malformed(void)
     fields[0].host = NULL;
     CHECK(portRaMapCheck(&map) != NULL);
     fields[0].host = &sWord;
+    fields[6].word = NULL; /* a worked-out word with nothing to work it out */
+    CHECK(portRaMapCheck(&map) != NULL);
+    fields[6].word = switchWord;
     CHECK(portRaMapCheck(&map) == NULL);
     /* a record with places: in order, inside the region, with a size and a way to say which place */
     regions[REGION_MOVER].places = unordered;

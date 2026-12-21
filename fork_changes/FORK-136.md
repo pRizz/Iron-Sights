@@ -5,7 +5,7 @@
 a player asked for RetroAchievements in
 [issue 19](https://github.com/pRizz/Iron-Sights/issues/19). RA-000 (the
 plan) and RA-001 (the client skeleton) are done, and RA-002 (the memory
-study) has reached its gate: the map answers 137 of the real set's 141
+study) has reached its gate: the map answers 138 of the real set's 141
 achievements. The code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
@@ -170,9 +170,25 @@ RetroAchievements. Neither had the fork.
     whether any condition takes 0 for a meaning of its own is for
     RA-003's play-test to show. `PORT_RA_ABSENT_FAILS` in that one line
     restores the failed read.
-  - **Not covered:** that stack byte, any other address in the console's
-    heap, and `ptr_alarm_sfx`, a pointer to a sound record with no N64
-    address, of which the set reads one byte.
+  - **The alarm sound's pointer** (2026-12-21). `ptr_alarm_sfx`
+    (`0x80030AC4`; the sources' comment is 8 bytes out, as `gasLeakSource`
+    after it is 12 bytes) points at the record of the sound that plays the
+    alarm, which has no N64 address here, and the set reads one byte of
+    it. The owner had a session read the set's note for it in the owner's
+    browser: the value tells whether the alarm is sounding, and on the
+    console that byte of the pointer is `0x2F` while it is. That agrees
+    with where the console's permanent memory ends (`0x802F6000`), where
+    its sounds' records are. So the pointer reads as a stand-in,
+    `0x802F0000`, while the game's own pointer is set, and as 0 while it
+    is not: a word worked out from fixed storage, which the view now
+    allows. Which record of that 64K the console uses is not known, so
+    only the pointer's top half is the console's.
+  - **Not covered:** the stack byte and any other address in the
+    console's heap. The set's note for the stack byte, read the same way,
+    says only that it is above 0 in play and at times 0 there too, and
+    warns against using it; the sources do not say what the game keeps
+    at that depth of the stack, and how the three achievements that read
+    it compare it was not read. Answering it would be making a value up.
   - rcheevos disables an achievement for the session when a read of one
     of its fixed addresses fails, but takes a failed read through a
     pointer as 0 and tries again next frame (`rc_client_peek`). So every
@@ -184,8 +200,8 @@ RetroAchievements. Neither had the fork.
   not, 17 for a heap address and 1 for the alarm pointer alone (120 of the
   1,920 points listed). With the console's level memory in the map and
   its records reading 0 outside their level (report run, 2026-12-21) it
-  is **137 of 141**: 14 more, and the 4 left read the stack byte (3, one
-  of them the alarm pointer too) or the alarm pointer alone (1). The 21 achievements the client
+  was **137 of 141**: 14 more. With the alarm sound's pointer (the same
+  day) it is **138 of 141**, and the 3 left read the stack byte. The 21 achievements the client
   lists beyond the 141 are all supported. Supported means answered, not proved: 3 read a
   fixed `g_Props` slot and 10 a guard slot by its index, which hold the
   same thing as on the console only while the fork's settings spawn
@@ -553,3 +569,46 @@ level's record to read 0 in other levels, and `RA_OTHER_LEVEL` became
   with this answer, so they stand for the committed build.
 - **Not done, not verified:** as above. No run played a level through to
   see one of these 14 unlock or stay locked.
+
+**Validation (RA-002, the alarm sound's pointer, 2026-12-21):**
+
+- The two notes were read in the owner's Chrome, with the owner's say,
+  on RetroAchievements' code notes page for the game; only their meaning
+  is recorded here, in this entry's words. The achievements' own pages
+  show no logic to the owner's account, and none was read.
+- `test_ra_memory.sh` passes at 32 and 64 bits with a word worked out
+  from fixed storage (0 while its host pointer is null, a stand-in
+  address while it is set, read whole, as a half and as the one byte the
+  set reads) and a worked-out word with no function refused.
+  `test_ra_client.sh` passes at both widths.
+- A hidden Surface run of a 32-bit Windows study build with
+  `GE_RA_STUDY_PEEK` and a temporary hook (not committed) that set the
+  alarm off after 40 seconds and switched it off after 60: the byte read
+  0, then `0x2F` and the word `0x802F0000` from the next second until the
+  alarm was switched off, then 0 again.
+- `ra_coverage.py` on the build of this change (as
+  `IronSights/1135-ged1ff9ef3 (Windows) rcheevos/12.5`): **141
+  achievements, 3 unsupported**, with 11 addresses unanswered: the stack
+  byte and 10 guard slots the title screen does not have.
+- **A fault in `ra_stub_server.py`, fixed here.** Its check read only the
+  first award the server received and required it to be the achievement
+  that reads no memory. Since the map's achievement was added the game
+  sends two awards, whose requests arrive in either order, so the run
+  failed whenever the other came first; it had passed each time until
+  now. It reads every award: both in casual mode, and exactly the two the
+  build can answer. Three runs in a row pass.
+- The Windows game builds with all three switches with no warning.
+- The 64-bit gate in the goldeneye image, as before: 403, 454 and 452
+  files with none failed, `narrowing --check` (0), `unprototyped --check`
+  (3, all allowed), `lp64_pointer_types.py check` (121); the two trees
+  with the switches on, 487 and 485 files with none failed and no
+  narrowing. `lp64_casts.py check` (24), `lp64_overlays.py check
+  --no-defects` (1,668 sites), `test_lp64_overlays.py`,
+  `test_harness_widths.sh`, `bun scripts/bright-builds-check.ts all` (0
+  findings), the inventory and What's New checks pass.
+- CI on the commit before this one (`ed1ff9ef`) passed every job, the
+  macOS one included, which settles that commit's clang fix.
+- **Not done, not verified:** as above. The alarm's on value rests on
+  the set's note and on where the console's permanent memory ends, not
+  on a console's memory; a condition that wants another byte of that
+  pointer would see the stand-in's.

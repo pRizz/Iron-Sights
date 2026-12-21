@@ -102,7 +102,7 @@ static int elementByte(const PortRaMap *map, const PortRaField *field, const uin
         }
         break;
     case PORT_RA_WORD:
-        word = field->word(record);
+        word = field->word(record != NULL ? (const void *) record : field->host);
         break;
     default:
         return 0;
@@ -238,8 +238,8 @@ static const char *fieldCheck(const PortRaMap *map, const PortRaRegion *region, 
     if (field->kind == PORT_RA_POINTER && map->regions[field->target].num_places != 0) {
         return "a pointer field points into a record with places";
     }
-    if (field->kind == PORT_RA_WORD && (field->word == NULL || region->locate == NULL)) {
-        return "a worked-out word has no function or no record";
+    if (field->kind == PORT_RA_WORD && field->word == NULL) {
+        return "a worked-out word has no function";
     }
     if (field->kind > PORT_RA_WORD || (region->locate == NULL && field->host == NULL)) {
         return "a field has an unknown kind or no host storage";

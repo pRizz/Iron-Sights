@@ -108,6 +108,12 @@ enum {
 #define N64_PLAYER 0x80400000u     /* stand-in: the record g_CurrentPlayer points at */
 #define N64_CHRS 0x80410000u       /* stand-in: g_ChrSlots' records */
 #define N64_TILE 0x80440000u       /* stand-in: the tile the player's prop stands on */
+/* Stand-in: the sound that plays the alarm. The console keeps its sounds'
+ * records in its permanent memory, which ends at 0x802F6000; the owner's
+ * reading of the set's note puts the alarm's in the 64K that starts here.
+ * Which record it is there is not known, so the pointer reads as this
+ * address while the alarm sounds and as 0 while it does not. */
+#define N64_SOUNDS 0x802F0000u
 #define ROM_CODE 0x1000u           /* where that code is in the ROM */
 #define N64_PROP_SIZE 0x34u
 #define N64_CHR_SIZE 0x1DCu
@@ -396,6 +402,15 @@ LEVEL_OBJECT(raControlGun6, LEVELID_CONTROL, 69, PROPDEF_AUTOGUN, CONTROL_GUN_6)
 LEVEL_OBJECT(raControlGun7, LEVELID_CONTROL, 70, PROPDEF_AUTOGUN, CONTROL_GUN_7)
 LEVEL_OBJECT(raBunker2Door, LEVELID_BUNKER2, 77, PROPDEF_DOOR, BUNKER2_DOOR)
 
+/* ptr_alarm_sfx as the console's word: the game's pointer to the sound that
+ * plays the alarm, set while the alarm sounds and cleared by the sound
+ * library when the sound ends. The host's record has no N64 address. */
+static uint32_t raAlarmSoundWord(const void *record)
+{
+    (void) record;
+    return ptr_alarm_sfx != NULL ? N64_SOUNDS : 0;
+}
+
 /* ---- the rows ---------------------------------------------------------------- */
 
 static const PortRaField sData[] = {
@@ -409,6 +424,7 @@ static const PortRaField sData[] = {
     ONE(N64_DATA, 0x8002A9A8u, slider_007_mode_damage),
     ONE(N64_DATA, 0x8002A9ACu, slider_007_mode_accuracy),
     POINTER(N64_DATA, 0x8002CC64u, g_ChrSlots, REGION_CHRS),
+    { 0x80030AC4u - N64_DATA, 1, 0, 4, PORT_RA_WORD, 0, &ptr_alarm_sfx, 0, 0, raAlarmSoundWord },
     ONE(N64_DATA, 0x80030AF0u, clock_time),
     ONE(N64_DATA, 0x80036448u, g_PlayerIsInTank),
     ONE(N64_DATA, 0x800364B4u, g_PlayerInvincible),
