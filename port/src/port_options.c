@@ -196,6 +196,9 @@ static const char *const sReticleShadingText[] = { "Off\n", "Original\n" };
 /* Ammo Pickups (FORK-135): a multiplier of each pickup, a divisor as -2 or -4, 0 = None (port_ammo_pickups.h) */
 static const s32 sAmmoPickupsVals[] = { 0, -4, -2, 1, 2, 5 };
 static const char *const sAmmoPickupsText[] = { "None\n", "1/4x\n", "1/2x\n", "Original\n", "2x\n", "5x\n" };
+/* Knockback (FORK-137): how far a hit pushes, 1/2x as -2, 0 = None (port_knockback.h) */
+static const s32 sKnockbackVals[] = { 0, -2, 1, 2, 3, 5 };
+static const char *const sKnockbackText[] = { "None\n", "1/2x\n", "Original\n", "2x\n", "3x\n", "5x\n" };
 /* Number Format (FORK-100): the ammo counters' digit groups (port_number_format.h) */
 static const s32 sNumberFormatVals[] = { 0, 1, 2, 3, 4, 5 };
 static const char *const sNumberFormatText[] = { "System\n", "1,000\n", "1.000\n", "1 000\n", "1'000\n", "1000\n" };
@@ -496,6 +499,7 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("reload_speed",       "[display]", "Reload Speed\n",       PORTOPT_CAT_GAMEPLAY, sReloadSpeedVals, sReloadSpeedText, NULL), /* FORK-071 */
     ENUMR ("ammo_capacity",      "[display]", "Ammo Capacity\n",      PORTOPT_CAT_GAMEPLAY, sAmmoCapacityVals, sAmmoCapacityText, NULL), /* FORK-099 */
     ENUMR ("ammo_pickups",       "[display]", "Ammo Pickups\n",       PORTOPT_CAT_GAMEPLAY, sAmmoPickupsVals, sAmmoPickupsText, NULL), /* FORK-135 */
+    ENUMR ("knockback",          "[display]", "Knockback\n",          PORTOPT_CAT_GAMEPLAY, sKnockbackVals, sKnockbackText, NULL), /* FORK-137 */
     ENUMR ("number_format",      "[display]", "Number Format\n",      PORTOPT_CAT_GAMEPLAY, sNumberFormatVals, sNumberFormatText, NULL), /* FORK-100 */
     TOGGLE("leaning",            "[display]", "Leaning\n",            PORTOPT_CAT_GAMEPLAY), /* FORK-073 */
     ENUMR ("lean_tilt",          "[display]", "Lean Tilt\n",          PORTOPT_CAT_GAMEPLAY, sLeanTiltVals, sLeanTiltText, NULL), /* FORK-073 */

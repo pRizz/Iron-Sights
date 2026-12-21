@@ -2507,6 +2507,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "reload_speed=1\n"); /* PORT_RELOAD_SPEED_DEFAULT (FORK-071) */
     fprintf(f, "ammo_capacity=1\n"); /* PORT_AMMO_CAPACITY_DEFAULT (FORK-099) */
     fprintf(f, "ammo_pickups=1\n");  /* PORT_AMMO_PICKUPS_DEFAULT (FORK-135) */
+    fprintf(f, "knockback=1\n");     /* PORT_KNOCKBACK_DEFAULT (FORK-137) */
     fprintf(f, "number_format=0\n"); /* PORT_NUMBER_FORMAT_DEFAULT (FORK-100) */
     fprintf(f, "leaning=1\n");      /* PORT_LEANING_DEFAULT (FORK-073) */
     fprintf(f, "lean_tilt=0\n");    /* PORT_LEAN_TILT_DEFAULT (FORK-073) */

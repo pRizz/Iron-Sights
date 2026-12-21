@@ -60,8 +60,8 @@ static const char *const sResetMpOpts[] = {
 static const char *const sResetIsAim[] = {
     "aim_mode", "dual_ads", "knife_ads", "hip_arms", "ads_spread", "weapon_kick", "ads_recoil",
     "stick_scale_look", "stick_scale_ads", "ads_aim_assist",
-    "show_aim_assist_cone", "reload_speed", "ammo_capacity", "ammo_pickups", "leaning", "lean_tilt",
-    "allow_noclip", "noclip_view",
+    "show_aim_assist_cone", "reload_speed", "ammo_capacity", "ammo_pickups", "knockback", "leaning",
+    "lean_tilt", "allow_noclip", "noclip_view",
     "sprint", "ludicrous_sprint", "sprint_fov", "touch_double_tap_fire",
 };
 static const char *const sResetIsFeedback[] = {

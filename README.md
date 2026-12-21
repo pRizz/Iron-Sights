@@ -290,6 +290,14 @@ saved for your next pickup of that ammo, so single grenades and rockets still
 come, only less often. **Original** is the default. Your starting weapons,
 gadgets, mission items and demo playback keep their original amounts.
 
+**Knockback**, below that, changes how far a hit pushes you. Every hit that
+takes health or armor shoves you away from it for about half a second, a
+bullet as hard as a rocket. **None** removes the push, **1/2x** halves it, and
+**2x**, **3x** and **5x** push you that many times as far in the same half
+second. Walls stop the push, but ledges don't, so a high setting can knock you
+off a walkway. **Original** is the default, and demo playback keeps the
+original push.
+
 **Leaning**, on by default, lets you lean with **Z** (left) and **C** (right),
 rebindable as **Lean Left** and **Lean Right** in Controls. It is the game's
 own lean, the sidestep you could already do by strafing while aiming with the

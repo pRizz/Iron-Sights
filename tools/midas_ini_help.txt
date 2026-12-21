@@ -778,6 +778,14 @@ padN_stickmode.
                       |            | and demo playback keep the original
                       |            | amounts. Iron Sights > Aiming and
                       |            | Movement
+  knockback           | 1          | How far a hit pushes you: 1 = original,
+                      |            | 2, 3 or 5 = that many times as far (any
+                      |            | whole number up to 10 works), -2 = half
+                      |            | as far (lower reads as -2), 0 = no push.
+                      |            | The push lasts the same time at any
+                      |            | setting; walls stop it, ledges do not.
+                      |            | Demo playback keeps the original push.
+                      |            | Iron Sights > Aiming and Movement
   number_format       | 0          | How the ammo counters group digits:
                       |            | 0 = the system's region, 1 = 1,000,
                       |            | 2 = 1.000, 3 = 1 000 (a thin gap),

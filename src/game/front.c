@@ -4978,6 +4978,7 @@ static const struct PortSheetRow port_sheet_rows_is_aim[] = {
     { SHROW_OPT, "reload_speed" },            /* FORK-071 */
     { SHROW_OPT, "ammo_capacity" },           /* FORK-099: how much ammo you carry */
     { SHROW_OPT, "ammo_pickups" },            /* FORK-135: how much ammo each pickup gives */
+    { SHROW_OPT, "knockback" },               /* FORK-137: how far a hit pushes you */
     { SHROW_OPT, "leaning" },                 /* FORK-073: Lean Left / Right controls */
     { SHROW_OPT, "lean_tilt" },               /* FORK-073: camera roll with the lean */
     { SHROW_OPT, "allow_noclip" },            /* FORK-072: the Noclip bind flies */

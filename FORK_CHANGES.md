@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-137](fork_changes/FORK-137.md) — Knockback: none, less or more push when Bond is hit
 - [FORK-136](fork_changes/FORK-136.md) — RetroAchievements: accepted plan (no game code yet)
 - [FORK-135](fork_changes/FORK-135.md) — Ammo Pickups: none, less or more ammo from each pickup
 - [FORK-134](fork_changes/FORK-134.md) — macOS: Metal pipelines are built while loading, not at first draw

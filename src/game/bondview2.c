@@ -66,6 +66,7 @@
 #include "port_sprint_feedback.h"
 #include "port_graphics.h" /* FORK-082 */
 #include "port_trigger_feel.h" /* FORK-127 */
+#include "port_knockback.h" /* FORK-137 */
 extern f32 g_bondviewSceneWideFactor;
 extern s32 portAdzyMode(void); /* video.c: midas.ini [display] adzy - used twice in solo_char_load */
 extern s32 portReturnStartThisTick(void); /* video.c: START came from Return alone; weak 0 headless */
@@ -9793,6 +9794,11 @@ void MoveBond(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
             g_CurrentPlayer->speedforwards += shotboost_forward;
             g_CurrentPlayer->speedsideways += shotboost_sideways;
 
+#ifndef TARGET_N64
+#define PORT_SHOT_DECAY (0.06666667f * portKnockbackDecay()) /* Knockback (FORK-137): the same time at any strength */
+#else
+#define PORT_SHOT_DECAY 0.06666667f
+#endif
             // 3: x,y,z components of bondshotspeed
             for (i=0; i<3; i++)
             {
@@ -9801,7 +9807,7 @@ void MoveBond(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
                     if (g_CurrentPlayer->bondshotspeed.f[i] > 0.0f)
                     {
                         g_CurrentPlayer->bondshotspeed.f[i] -=
-                            ((0.06666667f * g_GlobalTimerDelta * g_CurrentPlayer->bondshotspeed.f[i]) / shotboost_norm);
+                            ((PORT_SHOT_DECAY * g_GlobalTimerDelta * g_CurrentPlayer->bondshotspeed.f[i]) / shotboost_norm);
 
                         if (g_CurrentPlayer->bondshotspeed.f[i] < 0.0f)
                         {
@@ -9811,7 +9817,7 @@ void MoveBond(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
                     else if (g_CurrentPlayer->bondshotspeed.f[i] < 0.0f)
                     {
                         g_CurrentPlayer->bondshotspeed.f[i] -=
-                            ((0.06666667f * g_GlobalTimerDelta * g_CurrentPlayer->bondshotspeed.f[i]) / shotboost_norm);
+                            ((PORT_SHOT_DECAY * g_GlobalTimerDelta * g_CurrentPlayer->bondshotspeed.f[i]) / shotboost_norm);
 
                         if (g_CurrentPlayer->bondshotspeed.f[i] > 0.0f)
                         {
@@ -9820,6 +9826,7 @@ void MoveBond(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
                     }
                 }
             }
+#undef PORT_SHOT_DECAY
         }
     }
 
@@ -13586,8 +13593,15 @@ void record_damage_kills(f32 damage_amount, f32 vectorx, f32 vectorz, s32 player
 #endif
                 if (g_CurrentPlayer->damageshowtime < ZERO_7F08991C)
                 {
+#ifndef TARGET_N64
+                    const f32 push = 2.0f * portKnockbackScale(); /* Knockback (FORK-137) */
+
+                    g_CurrentPlayer->bondshotspeed.x = g_CurrentPlayer->bondshotspeed.x + push * vectorx;
+                    g_CurrentPlayer->bondshotspeed.z = g_CurrentPlayer->bondshotspeed.z + push * vectorz;
+#else
                     g_CurrentPlayer->bondshotspeed.x = g_CurrentPlayer->bondshotspeed.x + 2.0f * vectorx;
                     g_CurrentPlayer->bondshotspeed.z = g_CurrentPlayer->bondshotspeed.z + 2.0f * vectorz;
+#endif
                 }
 
                 g_CurrentPlayer->damageshowtime = ZERO_7F08991C;

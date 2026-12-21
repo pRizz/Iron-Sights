@@ -26,6 +26,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Added Visual Reticle Shading to HUD Additions, on to start: the red reticle and crosshair are lit from above like the original cursor, bright on top and dark below ([FORK-010](fork_changes/FORK-010.md))
 - Fixed the red reticle's lines drawing darker where they cross its circle ([FORK-010](fork_changes/FORK-010.md))
 - Added 1/4x and 1/2x to Ammo Capacity (Iron Sights > Aiming and Movement), so you can carry less ammo than the original game allows ([FORK-099](fork_changes/FORK-099.md))
+- Added Knockback (Iron Sights > Aiming and Movement): hits can push you not at all, half as far, or 2x, 3x or 5x as far ([FORK-137](fork_changes/FORK-137.md))
 
 ## 2026-12-19
 
