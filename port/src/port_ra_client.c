@@ -552,6 +552,12 @@ static void raConsoleReport(void)
         }
         fprintf(f, "\n");
     }
+#ifdef GE_RA_STUDY
+    {   /* a study build adds every reference, its size and chain, and each achievement's (port_ra_study.c) */
+        extern void portRaStudyWrite(FILE *file, rc_client_t *client);
+        portRaStudyWrite(f, sClient);
+    }
+#endif
     if (fclose(f) != 0) {
         portConPrintf(0, "ra: the report could not be written\n");
         return;

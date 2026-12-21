@@ -53,7 +53,7 @@ INSTALLED = ('IronSights.exe', 'ProjectMidas.map', 'SDL2.dll', 'gamecontrollerdb
              'gamecontrollerdefault.txt', 'midas_ini_help.txt', 'Data/shaders_base.txt')
 GAME = 'IronSights.exe'
 # Switches --define may turn on; each is OFF in a build that does not name it.
-OPTIONAL = ('GE_RETROACHIEVEMENTS', 'GE_RA_TEST')
+OPTIONAL = ('GE_RETROACHIEVEMENTS', 'GE_RA_TEST', 'GE_RA_STUDY')
 
 
 def git(root, *args):

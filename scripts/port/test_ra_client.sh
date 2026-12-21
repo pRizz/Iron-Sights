@@ -42,10 +42,15 @@ for width in $widths; do
     # time_t, so the two must agree on that type's size.
     "${CC:-gcc}" $(harness_flags "$width") -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 \
         -std=gnu11 -Wall -Wextra -Werror -Iport/include -c port/src/port_ra_login.c -o "$work/obj/port_ra_login.o"
-    "${CC:-gcc}" $(harness_flags "$width") \
+    # The study file (GE_RA_STUDY) reads rcheevos' internal records, so it
+    # is compiled as rcheevos is; this harness is its only compile in CI.
+    "${CC:-gcc}" $(harness_flags "$width") -std=gnu99 -Wall -Wextra -Werror -DRC_HASH_NO_DISC -DRC_HASH_NO_ZIP \
+        -DRC_HASH_NO_ENCRYPTED -Iport/include -I"$rc/include" -I"$rc/src" \
+        -c port/src/port_ra_study.c -o "$work/obj/port_ra_study.o"
+    "${CC:-gcc}" $(harness_flags "$width") -DGE_RA_STUDY=1 \
         -std=gnu11 -Wall -Wextra -Werror -Iport/include -I"$rc/include" -I"$work/gen" \
         scripts/port/test_ra_client.c port/src/port_ra_client.c port/src/port_ra_core.c \
-        "$work/obj/port_ra_login.o" "${objects[@]}" -lm -o "$work/test_ra_client"
+        "$work/obj/port_ra_login.o" "$work/obj/port_ra_study.o" "${objects[@]}" -lm -o "$work/test_ra_client"
     for run in "core" "password $work/run" "token $work/run" "harness $work/harness" "down $work/down"; do
         # shellcheck disable=SC2086
         if ! "$work/test_ra_client" $run > "$work/log.txt" 2>&1; then

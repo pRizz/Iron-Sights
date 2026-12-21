@@ -107,6 +107,21 @@ RetroAchievements. Neither had the fork.
   RetroAchievements' set reads, so it stays on the player's machine: it is
   never logged or sent, and its first lines say not to commit or share it.
   The memory map is written from it.
+- **A study build** (`-DGE_RA_STUDY=ON`, default `OFF`, in no release)
+  adds to that file what the list above cannot show. The owner's first
+  report (2026-12-20, the real set: 141 achievements, all unsupported, 100
+  addresses) showed why: rcheevos checks each address with a one-byte read
+  as it loads a set, so the list has no real sizes, and a read through a
+  pointer shows only as an offset from zero, with nothing to say which
+  achievements wait on which address. `port/src/port_ra_study.c` writes
+  every reference the set shares with its size and N64 address, each
+  worked-out reference with its parent, operator and modifier (a pointer
+  chain), and for each achievement the references its logic reads through
+  any chain. It writes where the set looks, never what it compares or
+  counts. It is the one file that reads rcheevos' internal records (the
+  headers in its `src` folder), so it is compiled as rcheevos is, apart
+  from the game's files, and the client never depends on those records: an
+  rcheevos update that changes them fails only this file.
 - **A run that is not a player's** (any of `GE_FRAMES`, `GE_WINDOW_HIDDEN`,
   `GE_BENCH`, `GE_INPUTPLAY`, `GE_SHOT` and the other harness variables
   listed in `port_ra_core.c`) never hashes the ROM, makes the client or
@@ -159,7 +174,11 @@ names the plan and its rules).
   harness compiling the client with a 64-bit `time_t` at 32 bits while
   rcheevos had the default: rc_client's records hold a `time_t`, so a field
   after it read wrong. The harness now gives the large-file flags to the
-  login store alone, as `CMakeLists.txt` does.
+  login store alone, as `CMakeLists.txt` does. The harness compiles the
+  study file too (its only compile in CI) and holds, for a made-up
+  achievement that reads a byte through a 32-bit pointer, the pointer's
+  line (`0x000010 32 0x80000010`), the chain (`M0 = D1:32 read-at 0x4 ->
+  8`) and each achievement's references (`7003: D1 M0`).
 - `python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe`,
   on a worktree build with both switches: the 32-bit Windows game, hidden
   and silent, twice in one folder against the script's server on

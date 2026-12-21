@@ -548,6 +548,9 @@ set(UPDATER_SRC ${CMAKE_SOURCE_DIR}/port/src/port_update.c ${CMAKE_SOURCE_DIR}/p
 # GE_VIDEO block below keeps them only where GE_RETROACHIEVEMENTS builds them.
 set(RA_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_core.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_login.c)
+# port_ra_study.c is never one of the game's own files: a study build
+# compiles it apart, as rcheevos is compiled.
+list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_study.c)
 set(RCHEEVOS_DIR ${CMAKE_SOURCE_DIR}/port/third_party/rcheevos)
 set(RCHEEVOS_SRC ${RCHEEVOS_DIR}/src/rc_client.c ${RCHEEVOS_DIR}/src/rc_compat.c ${RCHEEVOS_DIR}/src/rc_util.c
     ${RCHEEVOS_DIR}/src/rc_version.c
@@ -1004,8 +1007,11 @@ if(GE_VIDEO)
     # on 127.0.0.1 (scripts/port/ra_stub_server.py); no release configures it.
     option(GE_RETROACHIEVEMENTS "RetroAchievements client (FORK-136): casual mode, off in releases until RA-005" OFF)
     option(GE_RA_TEST "RetroAchievements test build: honour GE_RA_TEST_HOST (never shipped)" OFF)
-    if(GE_RA_TEST AND NOT GE_RETROACHIEVEMENTS)
-        message(FATAL_ERROR "GE_RA_TEST=ON needs GE_RETROACHIEVEMENTS=ON")
+    # GE_RA_STUDY=ON adds to `ra report` what the set reads, from rcheevos'
+    # internal records (port_ra_study.c, RA-002); no release configures it.
+    option(GE_RA_STUDY "RetroAchievements study build: ra report lists every reference (never shipped)" OFF)
+    if((GE_RA_TEST OR GE_RA_STUDY) AND NOT GE_RETROACHIEVEMENTS)
+        message(FATAL_ERROR "GE_RA_TEST=ON and GE_RA_STUDY=ON need GE_RETROACHIEVEMENTS=ON")
     endif()
     if(GE_RETROACHIEVEMENTS AND (EMSCRIPTEN OR GE_XBOX OR APPLE OR GE_COMPARE OR GE_POSE_LAB OR GE_RUMBLE_LAB))
         message(FATAL_ERROR "GE_RETROACHIEVEMENTS=ON is for Windows and Linux desktop builds, never a comparison build or a lab")
@@ -1038,6 +1044,17 @@ if(GE_VIDEO)
         # Its character tests and clock, kept apart from the game's own
         # (the header says why); the vendored files stay unmodified.
         target_compile_options(ge_rcheevos PRIVATE -include ${CMAKE_SOURCE_DIR}/port/src/port_ra_rcheevos_prefix.h)
+        if(GE_RA_STUDY)
+            # Compiled as rcheevos is, whose internal records it reads.
+            set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
+                APPEND PROPERTY COMPILE_DEFINITIONS GE_RA_STUDY=1)
+            add_library(ge_ra_study OBJECT port/src/port_ra_study.c)
+            set_target_properties(ge_ra_study PROPERTIES
+                INCLUDE_DIRECTORIES "${RCHEEVOS_DIR}/include;${RCHEEVOS_DIR}/src;${CMAKE_SOURCE_DIR}/port/include"
+                COMPILE_DEFINITIONS "RC_HASH_NO_DISC;RC_HASH_NO_ZIP;RC_HASH_NO_ENCRYPTED"
+                C_STANDARD 99)
+            list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_ra_study>)
+        endif()
         add_library(ge_http_async OBJECT port/src/port_http_async.cpp)
         set_target_properties(ge_http_async PROPERTIES INCLUDE_DIRECTORIES "")
         list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_rcheevos> $<TARGET_OBJECTS:ge_http_async>)

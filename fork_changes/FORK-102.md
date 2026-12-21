@@ -33,7 +33,8 @@ builds one `build_win` and has no worktree workflow.
   `assets/` files, since `GE_ROMDATA_FALLBACK` is off.
 - `--define NAME=VALUE` (2026-12-20, for FORK-136) turns on a switch the
   main tree does not carry, for a build that tries a feature no release has
-  yet: `GE_RETROACHIEVEMENTS` and `GE_RA_TEST`, the tool's `OPTIONAL` list.
+  yet: `GE_RETROACHIEVEMENTS`, `GE_RA_TEST` and `GE_RA_STUDY`, the tool's
+  `OPTIONAL` list.
   Each of those is `OFF` in a build that does not name it, so the next plain
   build configures the tree back and a tree never keeps one by accident. Any
   other name is refused, and so is `--define` in the main checkout. After

@@ -106,7 +106,10 @@ static const char *const sSetJson =
     "\"MemAddr\":\"0xH0001=3\",\"Author\":\"a\",\"BadgeName\":\"00001\",\"Created\":1,\"Modified\":1},"
     /* reads nothing: true on the third frame */
     "{\"ID\":7002,\"Title\":\"Third Frame\",\"Description\":\"d\",\"Flags\":3,\"Points\":2,"
-    "\"MemAddr\":\"1=1.3.\",\"Author\":\"a\",\"BadgeName\":\"00002\",\"Created\":1,\"Modified\":1}"
+    "\"MemAddr\":\"1=1.3.\",\"Author\":\"a\",\"BadgeName\":\"00002\",\"Created\":1,\"Modified\":1},"
+    /* reads through a pointer: a 32-bit value at 0x10, then a byte 4 past where it points */
+    "{\"ID\":7003,\"Title\":\"Through A Pointer\",\"Description\":\"d\",\"Flags\":3,\"Points\":1,"
+    "\"MemAddr\":\"I:0xX0010_0xH0004=1\",\"Author\":\"a\",\"BadgeName\":\"00003\",\"Created\":1,\"Modified\":1}"
     "],\"Leaderboards\":[]}]}";
 
 int portHttpAsyncAvailable(void)
@@ -253,7 +256,7 @@ static void checkSession(void)
     CHECK(strstr(sRequests[0].agent, ") rcheevos/") != NULL);
     CHECK(strstr(sLog, "ge: ra: ROM hash ") != NULL);
     CHECK(strstr(sLog, "casual mode") != NULL);
-    CHECK(strstr(sLog, "game \"Harness Game\" (id 4242): 2 achievements, 0 unlocked, 1 unsupported") != NULL);
+    CHECK(strstr(sLog, "game \"Harness Game\" (id 4242): 3 achievements, 0 unlocked, 2 unsupported") != NULL);
     CHECK(strstr(sLog, "ge: ra: unlocked: Third Frame (2 points)") != NULL);
     CHECK(strstr(sLog, "Reads Memory") == NULL); /* never unlocked on memory it cannot read */
     CHECK(strstr(sLog, TEST_PASSWORD) == NULL);
@@ -299,9 +302,17 @@ static void casePassword(void)
     /* the study's report: the achievement that could not be evaluated, and the read behind it */
     sLog[0] = '\0';
     portRaConsole("report", NULL);
-    CHECK(strstr(sLog, "2 achievements, 1 unsupported, 1 addresses read without an answer") != NULL);
+    CHECK(strstr(sLog, "3 achievements, 2 unsupported, ") != NULL);
     readFile("Data/RetroAchievements/coverage.txt", text, sizeof(text));
-    CHECK(strstr(text, "achievements: 2, unsupported: 1\n") != NULL);
+    CHECK(strstr(text, "achievements: 3, unsupported: 2\n") != NULL);
+    CHECK(strstr(text, "7003, 1, unsupported, Through A Pointer\n") != NULL);
+    CHECK(strstr(text, "0x000010  1 -> 0x80000013\n") != NULL);
+    /* a study build's part: each reference with its real size, the chain, and who reads what */
+    CHECK(strstr(text, " 0x000001 8 0x80000002\n") != NULL);
+    CHECK(strstr(text, " 0x000010 32 0x80000010\n") != NULL);
+    CHECK(strstr(text, "M0 = D1:32 read-at 0x4 -> 8\n") != NULL);
+    CHECK(strstr(text, "7001: D0\n") != NULL && strstr(text, "7002:\n") != NULL);
+    CHECK(strstr(text, "7003: D1 M0\n") != NULL);
     CHECK(strstr(text, "7001, 5, unsupported, Reads Memory\n") != NULL);
     CHECK(strstr(text, "7002, 2, supported, Third Frame\n") != NULL);
     CHECK(strstr(text, "0x000001  1 -> 0x80000002\n") != NULL);

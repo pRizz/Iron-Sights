@@ -49,7 +49,8 @@ class OptionTests(unittest.TestCase):
         plain = wb.with_defines(options, [])
         asked = wb.with_defines(options, ['GE_RETROACHIEVEMENTS=ON'])
         self.assertEqual([plain[name] for name in wb.OPTIONAL], ['OFF'] * len(wb.OPTIONAL))
-        self.assertEqual((asked['GE_RETROACHIEVEMENTS'], asked['GE_RA_TEST']), ('ON', 'OFF'))
+        self.assertEqual((asked['GE_RETROACHIEVEMENTS'], asked['GE_RA_TEST'], asked['GE_RA_STUDY']),
+                         ('ON', 'OFF', 'OFF'))
         self.assertEqual({key: asked[key] for key in options}, options)
         # the build after one that named a switch configures again, back to OFF
         self.assertTrue(wb.needs_configure(plain, dict(asked)))
