@@ -2491,6 +2491,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "reticle_weight=%d\n", portReticleWeight());   /* FORK-010 */
     fprintf(f, "reticle_inner_ends=%d\n", portReticleEnd(0));
     fprintf(f, "reticle_outer_ends=%d\n", portReticleEnd(1));
+    fprintf(f, "reticle_shading=%d\n", portReticleShading());
     fprintf(f, "projectile_arc=0\n"); /* PORT_PROJECTILE_ARC_DEFAULT (FORK-069) */
     fprintf(f, "arc_crosshair=0\n");  /* PORT_ARC_CROSSHAIR_DEFAULT (FORK-069) */
     fprintf(f, "mission_timer=%d\n", s_CfgMissionTimer);

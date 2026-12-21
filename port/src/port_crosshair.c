@@ -13,6 +13,7 @@ static s32 sCrosshairAds = 0;
 static s32 sReticleEnds[2] = { PORT_RETICLE_INNER_DEFAULT, PORT_RETICLE_OUTER_DEFAULT };
 static s32 sReticleWeight = PORT_RETICLE_WEIGHT_DEFAULT;
 static s32 sCrosshairWeight = PORT_CROSSHAIR_WEIGHT_DEFAULT;
+static s32 sReticleShading = PORT_RETICLE_SHADING_DEFAULT;
 
 s32 portCrosshairAds(void)
 {
@@ -76,9 +77,21 @@ f32 portCrosshairWeightUnits(void)
     return (f32)sCrosshairWeight / 100.0f;
 }
 
-f32 portReticleEndsCode(void)
+s32 portReticleShading(void)
 {
-    return (f32)(sReticleEnds[0] + 3 * sReticleEnds[1]);
+    return sReticleShading;
+}
+
+void portReticleShadingSet(s32 style)
+{
+    if (style < PORT_RETICLE_SHADING_OFF || style > PORT_RETICLE_SHADING_ORIGINAL)
+        style = PORT_RETICLE_SHADING_DEFAULT;
+    sReticleShading = style;
+}
+
+f32 portReticleDrawCode(s32 ring)
+{
+    return (f32)((ring ? sReticleEnds[0] + 3 * sReticleEnds[1] : 0) + 9 * sReticleShading);
 }
 
 f32 portReticleWeightUnits(void)
@@ -92,6 +105,7 @@ s32 portReticleOptionGet(const char *key, s32 *value)
     if (strcmp(key, "always_crosshair_weight") == 0) { *value = portCrosshairWeight(); return 1; }
     if (strcmp(key, "reticle_inner_ends") == 0) { *value = portReticleEnd(0); return 1; }
     if (strcmp(key, "reticle_outer_ends") == 0) { *value = portReticleEnd(1); return 1; }
+    if (strcmp(key, "reticle_shading") == 0) { *value = portReticleShading(); return 1; }
     return 0;
 }
 
@@ -101,6 +115,7 @@ s32 portReticleOptionSet(const char *key, s32 value)
     if (strcmp(key, "always_crosshair_weight") == 0) { portCrosshairWeightSet(value); return 1; }
     if (strcmp(key, "reticle_inner_ends") == 0) { portReticleEndSet(0, value); return 1; }
     if (strcmp(key, "reticle_outer_ends") == 0) { portReticleEndSet(1, value); return 1; }
+    if (strcmp(key, "reticle_shading") == 0) { portReticleShadingSet(value); return 1; }
     return 0;
 }
 

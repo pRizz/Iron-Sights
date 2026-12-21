@@ -189,6 +189,9 @@ static const char *const sReticleWeightText[] = { "Fine\n", "Light\n", "Medium\n
 /* Visual Reticle Inner Ends, Outer Ends (FORK-010): port_crosshair.h's PORT_RETICLE_END_* */
 static const s32 sReticleEndVals[] = { 0, 1, 2 };
 static const char *const sReticleEndText[] = { "Flat\n", "Round\n", "Pointed\n" };
+/* Visual Reticle Shading (FORK-010): port_crosshair.h's PORT_RETICLE_SHADING_* */
+static const s32 sReticleShadingVals[] = { 0, 1 };
+static const char *const sReticleShadingText[] = { "Off\n", "Original\n" };
 /* Number Format (FORK-100): the ammo counters' digit groups (port_number_format.h) */
 static const s32 sNumberFormatVals[] = { 0, 1, 2, 3, 4, 5 };
 static const char *const sNumberFormatText[] = { "System\n", "1,000\n", "1.000\n", "1 000\n", "1'000\n", "1000\n" };
@@ -402,6 +405,7 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("reticle_weight",     "[display]", "Visual Reticle Weight\n",     PORTOPT_CAT_GAMEPLAY, sReticleWeightVals, sReticleWeightText, NULL), /* FORK-010 */
     ENUMR ("reticle_inner_ends", "[display]", "Visual Reticle Inner Ends\n", PORTOPT_CAT_GAMEPLAY, sReticleEndVals, sReticleEndText, NULL), /* FORK-010 */
     ENUMR ("reticle_outer_ends", "[display]", "Visual Reticle Outer Ends\n", PORTOPT_CAT_GAMEPLAY, sReticleEndVals, sReticleEndText, NULL), /* FORK-010 */
+    ENUMR ("reticle_shading",    "[display]", "Visual Reticle Shading\n",    PORTOPT_CAT_GAMEPLAY, sReticleShadingVals, sReticleShadingText, NULL), /* FORK-010 */
     TOGGLE("hit_markers",        "[display]", "Hit Markers\n",        PORTOPT_CAT_GAMEPLAY),
     TOGGLE("kill_markers",       "[display]", "Kill Markers\n",       PORTOPT_CAT_GAMEPLAY), /* FORK-106 */
     TOGGLE("hit_sounds",         "[display]", "Hit Sounds\n",         PORTOPT_CAT_GAMEPLAY),

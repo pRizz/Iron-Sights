@@ -394,8 +394,8 @@ static Gfx *phHitMarker(Gfx *g, f32 x, f32 y, u32 color)
 Gfx *portHudReticle(Gfx *g, f32 x, f32 y, f32 scaleX, f32 scaleY, u32 color, s32 ring)
 {
     if (scaleX <= 0 || scaleY <= 0) return g;
-    return phVector(g, ring ? 2 : 1, x, y, scaleX, scaleY, ring ? portReticleEndsCode() : 0, /* the ring's arm */
-                    ring ? portReticleWeightUnits() : portCrosshairWeightUnits(), color);   /* ends, weights */
+    return phVector(g, ring ? 2 : 1, x, y, scaleX, scaleY, portReticleDrawCode(ring), /* arm ends, shading */
+                    ring ? portReticleWeightUnits() : portCrosshairWeightUnits(), color);   /* and the weights */
 }
 
 /* The small cross with its arms in dashes marching outward by `phase`

@@ -119,13 +119,15 @@ them, and the cursor on the page is the reticle, so a change shows at once.
 Reset This Page and Reset Settings restore them
 (`port/src/port_settings_reset.c`).
 
-`portHudReticle` puts the settings in the ring command's two floats that
-the cross leaves at zero: the inner style plus three times the outer one,
-then the weight in native pixels ([port_hud.c](../port/src/port_hud.c),
+`portHudReticle` puts the settings in the command's two spare floats: for
+the ring the inner style plus three times the outer one, for the ring and
+the cross nine more while Visual Reticle Shading (below) is on, then the
+weight in native pixels ([port_hud.c](../port/src/port_hud.c),
 state in [port_crosshair.c](../port/src/port_crosshair.c)), so the render
 thread reads them from the display list and nothing is shared between
-threads. The cross's command carries its weight in the second float and no
-ends. A command with no weight draws the ring at 1.00 and the cross at 0.30.
+threads. The cross's command carries the shading's nine and its weight,
+and no ends. A command with no weight draws the ring at 1.00 and the cross
+at 0.30.
 The
 `arm` lambda in `gfx_ge_vector_overlay`
 ([gfx_pc.cpp](../port/fast3d/gfx_pc.cpp)) draws one arm: three feathered
@@ -134,10 +136,11 @@ bands along it, then each end. A flat end is the feathered edge the shared
 round end is a half disc of 4 to 12 segments (one for every 2 raster pixels
 of its edge) and a point tapers over three stroke widths; both lie inside
 the arm's length, so no style reaches further out or nearer the centre than
-a flat end. At 1920x1080, size 1 and Medium or Bold the ring is 476 triangles with
-the defaults, 480 with flat ends as before, 472 with both ends pointed and
-528 with both ends round. The weight changes the count only through a round
-end's segments: 624 at Extra Heavy with both ends round.
+a flat end. Until the shading below, at 1920x1080, size 1 and Medium or
+Bold the ring was 476 triangles with the defaults, 480 with flat ends as
+before the settings, 472 with both ends pointed and 528 with both ends
+round, and 624 at Extra Heavy with both ends round; the counts now are in
+the shading's paragraph.
 
 **The default red (2026-12-20).** While Crosshair Color is not set, the
 reticle, the cursors and the crosshairs are drawn in `FF0000`
@@ -164,9 +167,78 @@ draws the sight in play at alpha 110 of 255 where the menu cursor has 220;
 the fork draws both at 220 (`port/src/port_sight.c`). A set Crosshair Color
 is unaffected.
 
-Not changed: where an arm crosses the circle the two translucent strokes
-overlap and draw darker, which the heavier stroke makes easier to see. The
-Always Crosshair Size preview draws the cross, not the ring.
+The Always Crosshair Size preview draws the cross, not the ring.
+
+**Gameplay > Iron Sights > HUD Additions > Visual Reticle Shading** (owner
+request, 2026-12-20) is Off or Original, and Original is the default. The
+owner asked for a reticle that, drawn large, keeps what the 32-pixel image
+has: light upper edges and dark lower ones. Original lights each stroke of
+the ring target and of the small cross from 60 degrees up on the right,
+where the image's light is. Across a stroke, the edge that faces the light
+is the reticle's colour, the far edge is that colour darkened by up to a
+third (0.33 times how squarely the stroke's side faces the light, so a
+horizontal line's lower edge is 0.71 of it, the image's `B6`, and a
+vertical line's left edge 0.83, near its `CB`), and the two blend over the
+middle half of the stroke, as the image's two rows of texels do when it is
+enlarged. The lit edge also takes a pink glint, white mixed in by up to a
+half times the fourth power of that facing: strongest on the circle's upper
+right outside and lower left inside, as in the image, weak on the vertical
+lines. Along an arm the glint grows toward the upper right by 0.7 of itself
+from the centre to the arm's far end, which gives the horizontal lines the
+image's highlight that grows to the right. A set Crosshair Color is shaded
+by the same factors. Off draws one flat colour, as before.
+
+A stroke narrower than 4 raster pixels cannot show two edges. Its shading
+fades out from 4 pixels to 2, where the whole stroke is the image's average
+(0.906 of the colour with 0.08 white, `E71414` for the default red), so a
+thin reticle is one even colour and a little darker than with the shading
+off. That is the case in Classic Mode and at Fine below 3840x2160, and
+nearly so at Medium in the menus at 1920x1080 (2.2 pixels); Medium in play
+there is 3 pixels and half shaded, and in the menus at 3840x2160 it is 5
+pixels and fully shaded.
+
+The owner chose this from 4K captures of three treatments at Medium, Bold
+and Heavy beside the flat reticle: a smooth gradient across the stroke,
+this one, and a hard split between the two tones. The owner also decided
+that it is a setting which starts on, that the small cross is shaded with
+the reticle, and that the reticle in play keeps its alpha of 220 (captures
+at the original's 110 were much fainter over Dam). The default picture at
+3840x2160 is the capture the owner approved, pixel for pixel; at Bold and
+Heavy it differs from that prototype in the arms' points, which the
+prototype shortened and the change does not.
+
+With it, each arm leaves out the ring's stroke where the two cross (the
+`arm` lambda's `ring_at`), shading on or off: the arm and the ring are
+translucent, and the overlap had drawn darker, which the heavier stroke
+made easy to see. The arm runs a tenth of a raster pixel into the ring's
+solid stroke, under the ring's soft edge. Stopping it half a soft edge
+short, as the first build the owner played did, left pixels at the join
+that only that edge covered: the owner saw a dim spot between line and
+circle come and go as the reticle moved. With the shading off, captures of
+the frontend cursor at six positions each at 1920x1080 (Bold) and 1600x900
+(Medium) show every arm at 0.99 or more of a stroke's coverage along its
+whole length, where that build fell to 0.38; a pixel under the soft edge is
+now a little more opaque than the stroke instead (green 4 of 255 where the
+stroke's is 27, over the folder's paper). An outer point starts no nearer
+the centre than the ring's outer edge, which shortens it at Heavy and
+Extra Heavy.
+
+`[display] reticle_shading` holds 0 (off) or 1 (original); a missing key or
+another value is the default. Both menus have the row after Visual Reticle
+Outer Ends; the watch labels it Reticle Shading. It steps as any other row
+does, so every input changes it, and the cursor on the page shows it. The
+dashed impact cross, the hit marker, the sprint chevrons and the damage arc
+are not shaded.
+
+In `gfx_ge_vector_overlay` ([gfx_pc.cpp](../port/fast3d/gfx_pc.cpp)) the
+shading is each vertex's colour (`shade`, through `paint`), so it adds no
+draw call, texture or shader. A shaded stroke has five bands across it
+where a flat one has three, the two flat tones each side of the blend. At
+1920x1080 and size 1 in play, the ring with the default ends is 828
+triangles shaded and 500 with the shading off or the stroke under 2 pixels
+(it was 476 before: each arm is now two pieces); with both ends round 856
+and 552, and 952 and 648 at Extra Heavy. The cross is 120 triangles shaded
+and 72 otherwise.
 
 **Checks:** `test_hud.sh` at 32 and 64 bits covers the three keys' defaults,
 that one row leaves the others alone, an unnameable end style falling back
@@ -184,6 +256,16 @@ fits an oversize window to the display. The six weight steps set from
 `midas.ini`, and 140 read as Heavy, were captured at 1920x1080. The
 always-on crosshair in Dam was captured at the six weights at 3840x2160 and
 1920x1080.
+
+For Visual Reticle Shading, `test_hud.sh` at 32 and 64 bits also covers the
+key's default, an unnameable value falling back to it, and the nine in the
+ring's and the cross's command words, on and off; `test_ads.sh` and
+`test_upstream_merge.sh` pass, as do `settings_placement.py` and
+`settings_reset.py`. Hidden captures reviewed: the frontend cursor at
+3840x2160 at Medium, Bold and Heavy, with the shading off, at Heavy with
+round inner and pointed outer ends and at Extra Heavy with both pointed; at
+1920x1080 at Medium and Bold and in Classic Mode; the cross in Dam at both
+sizes; the reticle in play at 3840x2160; and the row in both menus.
 
 **Cost (2026-12-20, hidden runs, 1920x1080, this laptop).** The smoke
 benchmark of the commit before (`stock.py --ref HEAD`) against the change
@@ -203,3 +285,24 @@ defaults and 144 more, about 0.02 ms a frame, at Extra Heavy with both ends
 round. The cross's weight changes the width of its strokes, not their
 count. The browser runner's Render ms was not checked: the owner chose to skip it
 for this change (2026-12-20), since its routes draw neither mark either.
+
+**Cost of Visual Reticle Shading (2026-12-20, hidden runs, 1920x1080, this
+laptop).** The smoke benchmark of the commit before against the change,
+three repeats, Render ms before and after: default preset, Cradle 0.81 and
+0.81, Dam 0.50 and 0.50, four-player Temple 0.70 and 0.71; matched preset,
+0.79 and 0.79, 0.44 and 0.44, 0.64 and 0.65. Those routes draw neither
+mark. A third preset for this change, the default one with Always Crosshair
+on at Bold, draws the cross every frame, fully shaded: 0.82 and 0.84, 0.50
+and 0.52, 0.69 and 0.71, so 0.02 ms a frame at a figure printed to 0.01.
+Average frame rates moved by 1% or less against run-to-run ranges of 0 to
+4%, and draw calls are unchanged. One profiled Dam run of each with that
+preset: `gfx_ge_vector_overlay` is 0.018 ms a frame inclusive before and
+0.023 after, the cross's 72 triangles becoming 120; the largest differences
+above it are the system libraries and the render thread's loop at 0.03 to
+0.06 ms in 2 to 6, one run's noise. No route draws the ring, so its price
+is not timed: its 476 triangles became 828 with the defaults, which at the
+overlay's 155 to 250 ns a triangle (FORK-111's figure and this profile's)
+is 0.05 to 0.09 ms a frame more while the reticle or a cursor shows, about
+a tenth of this laptop's Render ms in play. Visual Reticle Shading at Off
+draws 500, the arms' two pieces being the 24 over 476. The browser runner's
+Render ms was not checked.

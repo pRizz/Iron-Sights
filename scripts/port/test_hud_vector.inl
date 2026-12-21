@@ -54,12 +54,16 @@ static void testHudRingEndWords(void)
     assert(list[0].words.w0 == (((uintptr_t) 0x4e << 24) | 2));
     bits[0] = (u32) list[3].words.w0; bits[1] = (u32) list[3].words.w1;
     memcpy(ends, bits, sizeof(ends));
-    assert(ends[0] == 7.0f && ends[1] == 1.5f);
+    assert(ends[0] == 16.0f && ends[1] == 1.5f);   /* round inside, pointed outside, shaded: 1 + 3*2 + 9 */
     assert(list[3].words.w0 == bits[0] && list[3].words.w1 == bits[1]);   /* whole words at 64 bits */
     assert(list[4].words.w0 == (((uintptr_t) 0x4e << 24) | 1));
     bits[0] = (u32) list[7].words.w0; bits[1] = (u32) list[7].words.w1;
     memcpy(ends, bits, sizeof(ends));
-    assert(ends[0] == 0.0f && ends[1] == 0.5f);
+    assert(ends[0] == 9.0f && ends[1] == 0.5f);    /* the cross has no end styles; its shading is the nine */
+    /* Visual Reticle Shading off: the nine is gone from both */
+    assert(portHudOptionSet("reticle_shading", PORT_RETICLE_SHADING_OFF) && portReticleDrawCode(TRUE) == 7.0f);
+    assert(portReticleDrawCode(FALSE) == 0.0f);
+    assert(portHudOptionSet("reticle_shading", 7) && portReticleShading() == PORT_RETICLE_SHADING_DEFAULT);
 }
 
 /* Visual Reticle Inner Ends, Outer Ends (FORK-010): pointed by the centre and
@@ -83,6 +87,7 @@ static void testHudReticleEnds(void)
     assert(PORT_CROSSHAIR_WEIGHT_DEFAULT == 67);
     assert(portHudOptionSet("always_crosshair_weight", 45) && portCrosshairWeight() == 50);
     assert(portReticleWeight() == 150);
+    assert(portHudOptionGet("reticle_shading", &value) && value == PORT_RETICLE_SHADING_ORIGINAL);
     testHudRingEndWords();
     assert(portHudOptionSet("reticle_weight", PORT_RETICLE_WEIGHT_DEFAULT));
     assert(portHudOptionSet("always_crosshair_weight", PORT_CROSSHAIR_WEIGHT_DEFAULT));

@@ -242,6 +242,7 @@ static const struct PortWatchRowDef sIsHud[] = {
     { PWROW_OPT,       "reticle_weight", "Reticle Weight\n", 0, 0 },
     { PWROW_OPT,       "reticle_inner_ends", "Reticle Inner Ends\n", 0, 0 },
     { PWROW_OPT,       "reticle_outer_ends", "Reticle Outer Ends\n", 0, 0 },
+    { PWROW_OPT,       "reticle_shading", "Reticle Shading\n", 0, 0 },
     { PWROW_OPT,       "sprint_indicator", NULL, 0, 0 },
     { PWROW_OPT,       "weapon_hud",       NULL, 0, 0 },
     { PWROW_OPT,       "weapon_hud_icons", NULL, 0, 0 },

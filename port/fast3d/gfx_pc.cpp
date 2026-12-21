@@ -7194,6 +7194,35 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
     const float half_width = std::max(1.0f, (shape == 3 ? 0.50f : shape == 1 || shape == 2 ? set_weight : 0.30f) * scale * marker_size) * 0.5f;
     const float feather = 0.7f;
     const RGBA color = {(uint8_t)(rgba >> 24), (uint8_t)(rgba >> 16), (uint8_t)(rgba >> 8), (uint8_t)rgba};
+    /* Visual Reticle Shading (FORK-010): the ring target and the small cross lit from above and a
+     * little to the right, as the original cursor image is drawn. A stroke's lit edge is its colour
+     * with a pink glint and its far edge is darker; `start` carries the choice as nine, over the
+     * ring's arm ends. A stroke under 4 raster pixels cannot show two edges, so it fades to that
+     * image's average red, which it is by 2. */
+    const int vector_code = shape == 1 || shape == 2 ? std::clamp((int)start, 0, 17) : 0;
+    const bool shading = vector_code >= 9;
+    const float shade_full = shading ? std::clamp(half_width - 1.0f, 0.0f, 1.0f) : 0.0f;
+    const bool shaded = shade_full > 0;
+    /* The two edges blend over the middle half of the stroke, as the image's two rows of texels
+     * do when it is enlarged. */
+    const float shade_blend = std::max(half_width * 0.5f, 0.35f);
+    RGBA paint = color;
+    /* `lit` is 1 at the lit edge and 0 at the far one, `facing` how squarely the stroke's side
+     * faces the light, `glint` the highlight's strength there. */
+    auto shade = [&](float lit, float facing, float glint) {
+        const float mul = 1.0f - 0.33f * facing * (1.0f - lit);
+        const float white = std::clamp(0.5f * facing*facing*facing*facing * glint * lit, 0.0f, 1.0f);
+        auto channel = [&](uint8_t c) {
+            const float full = c * mul + (255.0f - c * mul) * white;
+            const float average = c * 0.906f + (255.0f - c * 0.906f) * 0.08f;
+            return (uint8_t)std::lround(average + (full - average) * shade_full);
+        };
+        paint = {channel(color.r), channel(color.g), channel(color.b), color.a};
+    };
+    auto shade_lit = [&](float lit_side, float across) {
+        return std::clamp(0.5f + 0.5f * lit_side * across / shade_blend, 0.0f, 1.0f);
+    };
+    if (shading) shade(0, 0, 0);
     auto vertex_at = [&](int index, float px, float py, float alpha) {
         auto &vertex = rsp.loaded_vertices[MAX_VERTICES+index];
         vertex = {};
@@ -7201,7 +7230,7 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
         vertex.y = 1.0f - (py / scale) / HALF_SCREEN_HEIGHT;
         vertex.z = -1.0f;
         vertex.w = 1.0f;
-        vertex.color = color;
+        vertex.color = paint;
         vertex.color.a = (uint8_t)(color.a * alpha);
     };
     auto quad = [&]() {
@@ -7229,7 +7258,10 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
         const float radius_x = rx*scale_x, radius_y = ry*scale;
         const float span = angle1-angle0;
         const int steps = std::clamp((int)std::ceil(std::abs(span)*std::max(radius_x,radius_y)/4), closed ? 24 : 4, 256);
-        const float radial[] = {-half_width-feather, -half_width, half_width, half_width+feather};
+        const float radial4[6] = {-half_width-feather, -half_width, half_width, half_width+feather, 0, 0};
+        const float radial6[6] = {-half_width-feather, -half_width, -shade_blend, shade_blend, half_width, half_width+feather};
+        const float *radial = shaded ? radial6 : radial4;
+        const int stations = shaded ? 6 : 4;
         const float cap = feather / std::max(radius_x, radius_y);
         const int count = steps + (closed ? 0 : 2);
         auto sample = [&](int n, int r, int vertex) {
@@ -7238,39 +7270,66 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
             const float ct = std::cos(t), st = std::sin(t);
             float nx = ct/radius_x, ny = st/radius_y;
             const float norm = std::hypot(nx, ny); nx /= norm; ny /= norm;
+            if (shaded) {
+                const float toward = nx*0.5f - ny*0.866f; /* the light is 60 degrees up on the right */
+                shade(shade_lit(toward >= 0 ? 1.0f : -1.0f, radial[r]), std::abs(toward), 1.0f);
+            }
             vertex_at(vertex, x*scale_x+ct*radius_x+nx*radial[r], y*scale+st*radius_y+ny*radial[r],
-                      r == 0 || r == 3 || (!closed && (n == 0 || n == count)) ? 0 : 1);
+                      r == 0 || r == stations-1 || (!closed && (n == 0 || n == count)) ? 0 : 1);
         };
-        for (int n = 0; n < count; n++) for (int r = 0; r < 3; r++) {
+        for (int n = 0; n < count; n++) for (int r = 0; r < stations-1; r++) {
             sample(n,r,0); sample(n+1,r,1); sample(n+1,r+1,2); sample(n,r+1,3); quad();
         }
     };
     /* One of the ring target's four arms, from its end by the centre gap to its end past the ring
      * (FORK-010). Each end is flat (0), round (1) or pointed (2). A round end's half disc and a
-     * point's taper lie inside the arm's length, so the arm reaches no further than a flat one. */
-    auto arm = [&](float x0, float y0, float x1, float y1, int cap0, int cap1) {
+     * point's taper lie inside the arm's length, so the arm reaches no further than a flat one.
+     * `ring_at` is where the ring crosses it, in raster pixels from its first end: the arm leaves
+     * the ring's stroke out, so nothing there is drawn twice and seen darker. It runs a tenth of
+     * a pixel into the stroke's solid part, under the ring's soft edge: stopping short of that
+     * edge left pixels there that only the edge covered, a dim spot that came and went as the
+     * reticle moved. Zero is no ring. */
+    auto arm = [&](float x0, float y0, float x1, float y1, int cap0, int cap1, float ring_at) {
         x0 *= scale_x; x1 *= scale_x; y0 *= scale; y1 *= scale;
         const float length = std::hypot(x1-x0, y1-y0);
         if (length < 0.001f) return;
         const float dx = (x1-x0)/length, dy = (y1-y0)/length;
         const float h = half_width, f = feather;
+        /* Which side of the arm faces the light, and how squarely; the glint grows toward it. */
+        const float toward = -dy*0.5f - dx*0.866f, lit_side = toward >= 0 ? 1.0f : -1.0f;
+        const float reach_x = (shape == 2 ? 14.5f : 7.0f) * size_x * scale_x, reach_y = (shape == 2 ? 14.5f : 7.0f) * size_y * scale;
         auto pt = [&](int index, float along, float across, float alpha) {
-            vertex_at(index, x0+dx*along-dy*across, y0+dy*along+dx*across, alpha);
+            const float px = x0+dx*along-dy*across, py = y0+dy*along+dx*across;
+            if (shaded) shade(shade_lit(lit_side, across), std::abs(toward),
+                              std::max(0.0f, 1.0f + 0.7f * ((px - x*scale_x) / reach_x - (py - y*scale) / reach_y)));
+            vertex_at(index, px, py, alpha);
         };
         auto tri = [&]() { gfx_sp_tri1(MAX_VERTICES, MAX_VERTICES+1, MAX_VERTICES+2, true); };
-        /* A point tapers over three stroke widths, and both ends together over no more than the arm. */
-        const float taper = std::min(6.0f*h, length*0.4f);
+        const bool holed = ring_at > 0;
+        const float hole0 = ring_at - h + 0.1f, hole1 = ring_at + h - 0.1f;
+        /* A point tapers over three stroke widths, and both ends together over no more than the arm;
+         * an outer point starts no nearer the centre than the ring's outer edge. */
+        const float taper0 = std::min(6.0f*h, length*0.4f);
+        const float taper1 = holed ? std::min(taper0, std::max(0.0f, length - hole1)) : taper0;
         const float round = std::min(h, length*0.4f);
-        const float a0 = cap0 == 1 ? round : cap0 == 2 ? taper : 0.0f;
-        const float a1 = length - (cap1 == 1 ? round : cap1 == 2 ? taper : 0.0f);
-        const float across[4] = {-h-f, -h, h, h+f};
-        const float edge[4] = {0, 1, 1, 0};
-        for (int v = 0; v < 3; v++) {
-            pt(0, a0, across[v], edge[v]); pt(1, a1, across[v], edge[v]);
-            pt(2, a1, across[v+1], edge[v+1]); pt(3, a0, across[v+1], edge[v+1]); quad();
-        }
+        const float a0 = cap0 == 1 ? round : cap0 == 2 ? taper0 : 0.0f;
+        const float a1 = length - (cap1 == 1 ? round : cap1 == 2 ? taper1 : 0.0f);
+        const float across4[6] = {-h-f, -h, h, h+f, 0, 0}, across6[6] = {-h-f, -h, -shade_blend, shade_blend, h, h+f};
+        const float edge4[6] = {0, 1, 1, 0, 0, 0}, edge6[6] = {0, 1, 1, 1, 1, 0};
+        const float *across = shaded ? across6 : across4, *edge = shaded ? edge6 : edge4;
+        const int stations = shaded ? 6 : 4;
+        auto body = [&](float from, float to) {
+            if (to - from < 0.01f) return;
+            for (int v = 0; v < stations-1; v++) {
+                pt(0, from, across[v], edge[v]); pt(1, to, across[v], edge[v]);
+                pt(2, to, across[v+1], edge[v+1]); pt(3, from, across[v+1], edge[v+1]); quad();
+            }
+        };
+        if (holed) { body(a0, std::min(hole0, a1)); body(std::max(hole1, a0), a1); }
+        else body(a0, a1);
         for (int end = 0; end < 2; end++) {
             const float s = end == 0 ? -1.0f : 1.0f, base = end == 0 ? a0 : a1;
+            const float taper = end == 0 ? taper0 : taper1;
             const int cap = end == 0 ? cap0 : cap1;
             if (cap == 1) {
                 /* A half disc: a segment every 2 raster pixels of its edge, 4 to 12 of them. */
@@ -7285,12 +7344,14 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
             } else if (cap == 2) {
                 const float tip = base + s*taper;
                 const float miter = std::min(f*std::hypot(h, taper)/h, 4.0f*f);
-                pt(0, base, -h, 1); pt(1, base, h, 1); pt(2, tip, 0, 1); tri();
+                for (int v = 1; v < stations-2; v++) {
+                    pt(0, base, across[v], 1); pt(1, base, across[v+1], 1); pt(2, tip, 0, 1); tri();
+                }
                 for (float side : {-1.0f, 1.0f}) {
                     pt(0, base, side*h, 1); pt(1, tip, 0, 1); pt(2, tip+s*miter, 0, 0); pt(3, base, side*(h+f), 0); quad();
                 }
             } else {
-                for (int v = 0; v < 3; v++) {
+                for (int v = 0; v < stations-1; v++) {
                     pt(0, base, across[v], edge[v]); pt(1, base+s*f, across[v], 0);
                     pt(2, base+s*f, across[v+1], 0); pt(3, base, across[v+1], edge[v+1]); quad();
                 }
@@ -7302,12 +7363,17 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
     } else if (shape == 1 || shape == 2) {
         const float extent = shape == 2 ? 14.5f : 7.0f;
         /* The ring target's arms end as Visual Reticle Inner Ends and Outer Ends say: `start` is
-         * the inner style plus three times the outer one. */
-        const int ends = std::clamp((int)start, 0, 8), inner = ends % 3, outer = ends / 3;
+         * the inner style plus three times the outer one, under the shading's nine. */
+        const int ends = vector_code % 9, inner = ends % 3, outer = ends / 3;
         for (int sign : {-1,1}) {
             if (shape == 2) {
-                arm(x+sign*1.75f*size_x, y, x+sign*extent*size_x, y, inner, outer);
-                arm(x, y+sign*1.75f*size_y, x, y+sign*extent*size_y, inner, outer);
+                arm(x+sign*1.75f*size_x, y, x+sign*extent*size_x, y, inner, outer, 7.75f*size_x*scale_x);
+                arm(x, y+sign*1.75f*size_y, x, y+sign*extent*size_y, inner, outer, 7.75f*size_y*scale);
+                continue;
+            }
+            if (shaded) { /* the cross's arms through `arm`, which shades; flat ends are a line's */
+                arm(x+sign*1.75f*size_x, y, x+sign*extent*size_x, y, 0, 0, 0);
+                arm(x, y+sign*1.75f*size_y, x, y+sign*extent*size_y, 0, 0, 0);
                 continue;
             }
             line(x+sign*1.75f*size_x, y, x+sign*extent*size_x, y);

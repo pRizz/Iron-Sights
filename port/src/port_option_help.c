@@ -120,6 +120,7 @@ static const struct PortOptHelp sHelp[] = {
     { "reticle_weight",     "How thick the red reticle's lines are. This cursor is that reticle." },
     { "reticle_inner_ends", "How the red reticle's four lines end at the centre. This cursor is that reticle." },
     { "reticle_outer_ends", "How the red reticle's four lines end outside the circle. This cursor is that reticle." },
+    { "reticle_shading",    "Original lights the reticle's and crosshair's lines from above, as the original cursor is drawn. Off is one flat colour." },
     { "crosshair_color",    "Colour of both crosshairs." },
     { "ammo_on_screen",     "Shows your ammo count." },
     { "mission_timer",      "Shows elapsed mission time." },

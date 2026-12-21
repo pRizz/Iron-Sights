@@ -228,6 +228,12 @@ padN_stickmode.
   reticle_outer_ends  | 0          | Visual Reticle Outer Ends: the same for the
                       |            | ends outside the circle. 0 = flat,
                       |            | 1 = round, 2 = pointed.
+  reticle_shading     | 1          | Visual Reticle Shading: 1 = original, the
+                      |            | red reticle's and the crosshair's lines
+                      |            | lit from above as the original cursor is
+                      |            | drawn (bright upper edge, dark lower
+                      |            | edge); 0 = off, one flat colour. Lines
+                      |            | under 4 screen pixels wide show no edges.
   ads_crosshair       | 0          | 1 = keep the always-on crosshair, at the
                       |            | gun's aim point, while aiming down the
                       |            | sights (not the scoped sniper view), to

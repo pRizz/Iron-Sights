@@ -35,9 +35,19 @@ void portReticleWeightSet(s32 hundredths);
 s32 portCrosshairWeight(void);
 void portCrosshairWeightSet(s32 hundredths);
 f32 portCrosshairWeightUnits(void);
-/* What the ring's draw command carries: the inner style plus three times the
- * outer one, and the stroke in native pixels. */
-f32 portReticleEndsCode(void);
+/* [display] reticle_shading (FORK-010): Visual Reticle Shading. Original lights
+ * the reticle's and the small cross's lines from above, as the original cursor
+ * image is drawn; Off leaves each one flat colour. A value midas.ini cannot
+ * name is the default. */
+#define PORT_RETICLE_SHADING_OFF 0
+#define PORT_RETICLE_SHADING_ORIGINAL 1
+#define PORT_RETICLE_SHADING_DEFAULT PORT_RETICLE_SHADING_ORIGINAL
+s32 portReticleShading(void);
+void portReticleShadingSet(s32 style);
+/* What a draw command carries: for the ring the inner style plus three times
+ * the outer one, for it and the small cross nine more while the shading is on,
+ * and the stroke in native pixels. */
+f32 portReticleDrawCode(s32 ring);
 f32 portReticleWeightUnits(void);
 /* These keys for port_hud.c's option bridge; each returns 1 when the key is one of them. */
 s32 portReticleOptionGet(const char *key, s32 *value);

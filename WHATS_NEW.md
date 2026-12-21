@@ -23,6 +23,8 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Added Visual Reticle Weight, Visual Reticle Inner Ends and Visual Reticle Outer Ends to HUD Additions: how thick the red reticle's lines are, and flat, round or pointed ends for them ([FORK-010](fork_changes/FORK-010.md))
 - Changed the always-on and ADS crosshair to thicker lines, and added Always Crosshair Weight to HUD Additions to set them; Fine is the old look ([FORK-010](fork_changes/FORK-010.md))
 - Changed the red of the reticle, the menu cursor and the crosshairs to the original cursor's pure red ([FORK-010](fork_changes/FORK-010.md))
+- Added Visual Reticle Shading to HUD Additions, on to start: the red reticle and crosshair are lit from above like the original cursor, bright on top and dark below ([FORK-010](fork_changes/FORK-010.md))
+- Fixed the red reticle's lines drawing darker where they cross its circle ([FORK-010](fork_changes/FORK-010.md))
 
 ## 2026-12-19
 
