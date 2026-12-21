@@ -80,13 +80,40 @@ of scope" call now notes that the owner lifted it for this plan.
   0` on `thread ... (main)`, and the walk symbolizes with `addr2line` to
   `portCrashTestMode` (the call is a tail jump, so the test's own function
   has no frame), `main` and the CRT start-up, where before it printed
-  none. `--test-crash-reporting` still prints its WRITE and frames. A
-  named non-main thread was not exercised. The crash
-  itself is not yet understood. Sentry's dumps place the game's main
+  none. `--test-crash-reporting` still prints its WRITE and frames. The
+  crash itself is not yet understood. Sentry's dumps place the game's main
   thread in `portRenderWaitCompletion`, not in the fault. The reporter's
   build, with every Iron Sights setting on, the HD download and
   `GE_HDR_FORCE=1`, played Dam without a fault on the owner's RTX 3070
   laptop.
+- *The caller in the Sentry report* (2026-12-20, issue 29). The fix
+  above reached only the player's own `crash.log`: Sentry's handler walks
+  the stack itself, and the player's four reports from builds with it
+  (to 2026-12-18) still gave the crashed thread no frame and no name. The
+  latest says the menu was `MENU_RUN_STAGE` with stage -1 (a mission
+  starting), the render thread was waiting in the NVIDIA OpenGL driver's
+  `SwapBuffers` and the main thread in SDL's window procedure. Now the
+  report's `on_crash` hook (`crashContext`, reporting_win.c), which runs
+  on the crashing thread, adds to the report's extra data: `thread` (the
+  dumps' thread line, `portCrashThreadLabel`), `code`, `access` (such as
+  `EXECUTE of 0x0`) and `frames`, up to 12 frames as `module+0xoffset`
+  from `portCrashFrameText` (main.c, declared in `port_crash.h`). At 64
+  bits that is the dumps' unwind walk; at 32 bits it is the faulting
+  address and, when that is 0, the return address at the top of the stack,
+  since Sentry follows the 32-bit frame chain (that stack read has its
+  line in `lp64_overlays_reviewed.txt`). An `IronSights.exe` offset
+  resolves with `addr2line` against that build's exe at its ImageBase
+  plus the offset (`objdump -p` gives it: 0x140000000 at 64 bits and
+  0x10000000 at 32 in the trees tested). CI also uploads that exe's
+  symbols to Sentry.
+  `--test-crash-null-call-thread` makes the same crash on a thread named
+  `ge-test-crash`. `test_sentry_windows.py` runs both null-call modes and
+  checks the extra data. On both widths' builds of the change it passed
+  every case. Its x64 reports gave `thread N (main)` and
+  `thread N (not main, ge-test-crash)`, `EXECUTE of 0x0`, and frames that
+  `addr2line` resolved to `portCrashTestMode`'s call line, `main` and the
+  CRT start-up, or to `testCrashThread`. The 32-bit reports gave the same
+  thread lines and the same caller lines.
 - *Profiler.* At 64 bits `port_profile.c` compiles a stand-in that says
   `GE_PROFILE` is not available yet (WIN64-003); it tests `_WIN64`, since
   `bench/stock.py` compiles the file into stock trees.

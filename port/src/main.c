@@ -158,7 +158,8 @@ static const char *portAccessKind(ULONG_PTR kind)
     return kind == 0 ? "READ" : kind == 8 ? "EXECUTE" : "WRITE";
 }
 
-static const char *portCrashThreadLabel(void)
+/* Also named in each Sentry report (port_crash.h). */
+const char *portCrashThreadLabel(void)
 {
     static char label[96];
     const DWORD id = GetCurrentThreadId();
@@ -221,6 +222,36 @@ static int portUnwindStack(const CONTEXT *start, PortWinAddr *frames, int max)
     return n;
 }
 #endif
+
+/* For the Sentry report (port/crash/reporting_win.c): up to MAX frames of
+ * CONTEXT as "module+0xoffset", which the release's symbols resolve. The
+ * Sentry handler walks the stack itself and, for issue #29's call through a
+ * null pointer, found no frame at all. At 64 bits this is the unwind walk
+ * above; at 32 bits the faulting address and, when it is 0, the caller's
+ * return address at the top of the stack (Sentry follows the frame chain
+ * there). */
+int portCrashFrameText(const CONTEXT *context, char (*text)[PORT_CRASH_FRAME_TEXT], int max)
+{
+    PortWinAddr frames[16];
+    int n, i;
+
+    if (max > 16) max = 16;
+#ifdef _WIN64
+    n = portUnwindStack(context, frames, max);
+#else
+    n = 0;
+    if (max > 0) frames[n++] = PORT_WIN_PC(context);
+    if (max > 1 && frames[0] == 0 && portPtrReadable((void *) (uintptr_t) PORT_WIN_SP(context), sizeof(PortWinAddr))) {
+        frames[n++] = *(const PortWinAddr *) (uintptr_t) PORT_WIN_SP(context);
+    }
+#endif
+    for (i = 0; i < n; i++) {
+        PortWinAddr off;
+        const char *mod = portModuleFor(frames[i], &off);
+        snprintf(text[i], PORT_CRASH_FRAME_TEXT, "%s+0x" PORT_WIN_HEX_FMT, mod, off);
+    }
+    return n;
+}
 
 static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
 {

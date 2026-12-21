@@ -49,6 +49,21 @@ def pe_architecture(executable):
     return {0x14C: ("x86", "i686"), 0x8664: ("x86_64", "x86_64")}[machine]
 
 
+def check_fault(event, name, executable):
+    """The game's own description of a call through a null pointer (issue #29): Sentry's walk
+    gave its thread no frame, so the report carries the caller and the thread itself."""
+    extra = event["extra"]
+    assert extra["code"] == "0xc0000005", (name, extra)
+    assert extra["access"].endswith(" of 0x0"), (name, extra)
+    frames = extra["frames"]
+    assert frames[0] == "?+0x0" and frames[1].startswith("IronSights.exe+0x"), (name, frames)
+    if pe_architecture(executable)[1] == "x86_64":
+        assert extra["access"].startswith("EXECUTE"), (name, extra)
+        assert len(frames) >= 3, (name, frames)  # the unwind walk goes on past the caller
+    expected = "not main, ge-test-crash)" if name == "null-call-thread" else "(main)"
+    assert extra["thread"].startswith("thread ") and extra["thread"].endswith(expected), (name, extra)
+
+
 def check(package, build, output):
     if os.name != "nt":
         raise RuntimeError("Run this integration suite on Windows")
@@ -63,7 +78,8 @@ def check(package, build, output):
     thread.start()
     cases = []
     try:
-        for name in ("enabled", "optout", "missing-sdk", "override-off", "healthy", "toggle-off", "readonly-toggle-off", "watchdog"):
+        for name in ("enabled", "optout", "missing-sdk", "override-off", "healthy", "toggle-off", "readonly-toggle-off", "watchdog",
+                     "null-call", "null-call-thread"):
             directory = output / name
             directory.mkdir(exist_ok=True)
             if package:
@@ -89,18 +105,22 @@ def check(package, build, output):
                 arguments = ["--test-crash-reporting-optout"]
             if name == "watchdog":
                 arguments = ["--test-stall-reporting"]
+            if name.startswith("null-call"):
+                arguments = ["--test-crash-" + name]
             overrides = {"GE_CRASH_REPORTING": "0"} if name == "override-off" else {}
             code = run(exe, directory, server, arguments, overrides)
-            if name == "enabled":
+            if name in ("enabled", "null-call", "null-call-thread"):
                 deadline = time.monotonic() + 5
                 while len(server.envelopes) == before and time.monotonic() < deadline:
                     time.sleep(0.05)
             count = len(server.envelopes) - before
-            assert count == (1 if name in ("enabled", "watchdog") else 0), (name, count)
+            assert count == (1 if name in ("enabled", "watchdog", "null-call", "null-call-thread") else 0), (name, count)
             if name == "watchdog":
                 event = json.loads(server.envelopes[-1].split(b"\n")[2])
                 assert event["logger"] == "watchdog" and event["level"] == "error"
-            if arguments[0].startswith("--test-crash-reporting"):
+            if name.startswith("null-call"):
+                check_fault(json.loads(server.envelopes[-1].split(b"\n")[2]), name, exe)
+            if arguments[0].startswith("--test-crash-"):
                 assert code != 0, (name, code)
                 assert (directory / "Data/Logs/crash.log").is_file(), name
             else:

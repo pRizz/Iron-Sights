@@ -58,6 +58,7 @@ static void clearDatabase(const wchar_t *directory)
     X(sentry_init) X(sentry_close) X(sentry_user_consent_give) X(sentry_user_consent_revoke) \
     X(sentry_set_tag) \
     X(sentry_value_new_object) X(sentry_value_new_int32) X(sentry_value_set_by_key) \
+    X(sentry_value_new_string) X(sentry_value_new_list) X(sentry_value_append) \
     X(sentry_value_new_message_event) X(sentry_capture_event) X(sentry_flush)
 #define DECLARE(name) static __typeof__(&name) p_##name;
 SENTRY_FUNCTIONS(DECLARE)
@@ -82,16 +83,43 @@ static int loadSdk(void)
     return 1;
 }
 
+/* The faulting thread, the exception and the frames the game's own unwinder
+ * finds. Sentry's walk left issue #29's call through a null pointer with no
+ * frame and no thread name; these name its caller. */
+static void addFault(sentry_value_t details, const EXCEPTION_POINTERS *exception)
+{
+    const EXCEPTION_RECORD *record = exception->ExceptionRecord;
+    char frames[12][PORT_CRASH_FRAME_TEXT], text[64];
+    sentry_value_t list = p_sentry_value_new_list();
+    int n = portCrashFrameText(exception->ContextRecord, frames, 12);
+
+    p_sentry_value_set_by_key(details, "thread", p_sentry_value_new_string(portCrashThreadLabel()));
+    snprintf(text, sizeof(text), "0x%08lx", (unsigned long)record->ExceptionCode);
+    p_sentry_value_set_by_key(details, "code", p_sentry_value_new_string(text));
+    if (record->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && record->NumberParameters >= 2) {
+        const ULONG_PTR kind = record->ExceptionInformation[0];
+        snprintf(text, sizeof(text), "%s of 0x%llx",
+            kind == 0 ? "READ" : kind == 8 ? "EXECUTE" : "WRITE",
+            (unsigned long long)record->ExceptionInformation[1]);
+        p_sentry_value_set_by_key(details, "access", p_sentry_value_new_string(text));
+    }
+    for (int i = 0; i < n; i++) p_sentry_value_append(list, p_sentry_value_new_string(frames[i]));
+    p_sentry_value_set_by_key(details, "frames", list);
+}
+
 static sentry_value_t crashContext(const sentry_ucontext_t *context,
     sentry_value_t event, sentry_hint_t *hint, void *data)
 {
     extern int current_menu, g_MainStageNum;
     extern unsigned int g_PortFramesPumped;
-    (void)context; (void)hint; (void)data;
+    (void)hint; (void)data;
     sentry_value_t details = p_sentry_value_new_object();
     p_sentry_value_set_by_key(details, "stage", p_sentry_value_new_int32(g_MainStageNum));
     p_sentry_value_set_by_key(details, "menu", p_sentry_value_new_int32(current_menu));
     p_sentry_value_set_by_key(details, "frame", p_sentry_value_new_int32(g_PortFramesPumped));
+    if (context && context->exception_ptrs.ExceptionRecord && context->exception_ptrs.ContextRecord) {
+        addFault(details, &context->exception_ptrs);
+    }
     p_sentry_value_set_by_key(event, "extra", details);
     return event;
 }
@@ -255,6 +283,20 @@ __attribute__((noinline)) static void testCrashNullCall(void (*volatile function
     function();
 }
 
+/* --test-crash-null-call-thread: the same crash on a named thread that is
+ * not main, as issue #29's was, so the report's thread line is checked. */
+static DWORD WINAPI testCrashThread(void *unused)
+{
+    typedef HRESULT (WINAPI *SetDescriptionFn)(HANDLE thread, PCWSTR description);
+    HMODULE kernel = GetModuleHandleA("kernel32.dll");
+    SetDescriptionFn set_description = kernel
+        ? (SetDescriptionFn)(void *)GetProcAddress(kernel, "SetThreadDescription") : NULL;
+    (void)unused;
+    if (set_description) set_description(GetCurrentThread(), L"ge-test-crash");
+    testCrashNullCall(NULL);
+    return 0;
+}
+
 int portCrashTestMode(int argc, char **argv)
 {
     for (int i = 1; i < argc; i++) {
@@ -268,12 +310,17 @@ int portCrashTestMode(int argc, char **argv)
             SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
             testCrashFault((volatile int *)(uintptr_t)1);
         }
-        if (!strcmp(argv[i], "--test-crash-null-call")) {
+        if (!strcmp(argv[i], "--test-crash-null-call") || !strcmp(argv[i], "--test-crash-null-call-thread")) {
             /* A call through a null pointer (issue #29's crash): the dumps
-             * must still name this line as the caller (testCrashNullCall's
-             * call is a tail jump, so its own frame does not appear). */
+             * and the report must still name this line as the caller
+             * (testCrashNullCall's call is a tail jump, so its own frame
+             * does not appear). */
             portConLogf("ge: intentional null-call crash test active=%d\n", sActive);
             SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
+            if (!strcmp(argv[i], "--test-crash-null-call-thread")) {
+                HANDLE thread = CreateThread(NULL, 0, testCrashThread, NULL, 0, NULL);
+                if (thread) WaitForSingleObject(thread, INFINITE);
+            }
             testCrashNullCall(NULL);
         }
         if (!strcmp(argv[i], "--check-crash-reporting")) {
