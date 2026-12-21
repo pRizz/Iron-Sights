@@ -19,6 +19,10 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Fixed bullet tracers at Tracer Strength above 100% turning into large flat orange sheets when they pass close to the camera, most often on Surface ([FORK-062](fork_changes/FORK-062.md))
 - Fixed Bond's wrist not matching his hand's colour during a karate chop: it now takes the room's light and tint as the hand does ([FORK-017](fork_changes/FORK-017.md))
 - Fixed Bond's hands and arms on rifles, SMGs and shotguns looking dim and ignoring the room: they now darken and tint with the gun, and match his hands on pistols ([FORK-017](fork_changes/FORK-017.md))
+- Changed the red reticle and the menu cursor: thicker lines, pointed at the centre ([FORK-010](fork_changes/FORK-010.md))
+- Added Visual Reticle Weight, Visual Reticle Inner Ends and Visual Reticle Outer Ends to HUD Additions: how thick the red reticle's lines are, and flat, round or pointed ends for them ([FORK-010](fork_changes/FORK-010.md))
+- Changed the always-on and ADS crosshair to thicker lines, and added Always Crosshair Weight to HUD Additions to set them; Fine is the old look ([FORK-010](fork_changes/FORK-010.md))
+- Changed the red of the reticle, the menu cursor and the crosshairs to the original cursor's pure red ([FORK-010](fork_changes/FORK-010.md))
 
 ## 2026-12-19
 

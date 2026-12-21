@@ -2486,7 +2486,11 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "shadow_alpha=%d\n", s_CfgShadowAlpha);
     fprintf(f, "always_crosshair=%d\n", s_CfgAlwaysCrosshair);
     fprintf(f, "always_crosshair_size=%d\n", portCrosshairSize());
+    fprintf(f, "always_crosshair_weight=%d\n", portCrosshairWeight());   /* FORK-010 */
     fprintf(f, "ads_crosshair=%d\n", portCrosshairAds());
+    fprintf(f, "reticle_weight=%d\n", portReticleWeight());   /* FORK-010 */
+    fprintf(f, "reticle_inner_ends=%d\n", portReticleEnd(0));
+    fprintf(f, "reticle_outer_ends=%d\n", portReticleEnd(1));
     fprintf(f, "projectile_arc=0\n"); /* PORT_PROJECTILE_ARC_DEFAULT (FORK-069) */
     fprintf(f, "arc_crosshair=0\n");  /* PORT_ARC_CROSSHAIR_DEFAULT (FORK-069) */
     fprintf(f, "mission_timer=%d\n", s_CfgMissionTimer);

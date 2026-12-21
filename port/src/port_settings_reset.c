@@ -74,7 +74,8 @@ static const char *const sResetIsEnemies[] = {
     "dead_bodies_kept", "dead_bodies_shootable",
 };
 static const char *const sResetIsHud[] = {
-    "always_crosshair_size", "ads_crosshair", "projectile_arc", "arc_crosshair", "sprint_indicator",
+    "always_crosshair_size", "always_crosshair_weight", "ads_crosshair", "projectile_arc", "arc_crosshair",
+    "reticle_weight", "reticle_inner_ends", "reticle_outer_ends", "sprint_indicator",
     "weapon_hud", "weapon_hud_icons", "always_health", "number_format", "objective_notifications",
     "mission_hints", "touch_controls_opacity", "touch_hide_with_controller",
 };

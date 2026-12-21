@@ -33,6 +33,63 @@ static void testHudVectorWholeWords(void)
     }
 }
 
+/* The ring target's command carries its arms' two end styles and its weight
+ * (FORK-010) where the dashed cross carries a march phase: the inner style plus
+ * three times the outer one, then the stroke weight. The cross carries no ends
+ * and its own weight. Called with the inner ends round (1), the outer ends
+ * pointed (2), the ring's weight at 150 and the cross's at 50. */
+static void testHudRingEndWords(void)
+{
+    /* Arrange */
+    Gfx list[8];
+    f32 ends[2];
+    u32 bits[2];
+    Gfx *end;
+    memset(list, 0xa5, sizeof(list));
+    /* Act: the ring, then the plain cross after it */
+    end = portHudReticle(list, 1.0f, 2.0f, 1.0f, 1.0f, 0xff3a32dcu, TRUE);
+    end = portHudReticle(end, 1.0f, 2.0f, 1.0f, 1.0f, 0xff3a32dcu, FALSE);
+    /* Assert: shape 2 with its ends and weight in the third float pair; shape 1 with its weight */
+    assert(end == list + 8);
+    assert(list[0].words.w0 == (((uintptr_t) 0x4e << 24) | 2));
+    bits[0] = (u32) list[3].words.w0; bits[1] = (u32) list[3].words.w1;
+    memcpy(ends, bits, sizeof(ends));
+    assert(ends[0] == 7.0f && ends[1] == 1.5f);
+    assert(list[3].words.w0 == bits[0] && list[3].words.w1 == bits[1]);   /* whole words at 64 bits */
+    assert(list[4].words.w0 == (((uintptr_t) 0x4e << 24) | 1));
+    bits[0] = (u32) list[7].words.w0; bits[1] = (u32) list[7].words.w1;
+    memcpy(ends, bits, sizeof(ends));
+    assert(ends[0] == 0.0f && ends[1] == 0.5f);
+}
+
+/* Visual Reticle Inner Ends, Outer Ends (FORK-010): pointed by the centre and
+ * flat outside by default; a style midas.ini cannot name is the default. */
+static void testHudReticleEnds(void)
+{
+    s32 value = -1;
+    assert(portHudOptionGet("reticle_inner_ends", &value) && value == PORT_RETICLE_END_POINTED);
+    assert(portHudOptionGet("reticle_outer_ends", &value) && value == PORT_RETICLE_END_FLAT);
+    assert(portHudOptionSet("reticle_inner_ends", PORT_RETICLE_END_ROUND) && portReticleEnd(0) == PORT_RETICLE_END_ROUND);
+    assert(portHudOptionSet("reticle_outer_ends", PORT_RETICLE_END_POINTED) && portReticleEnd(1) == PORT_RETICLE_END_POINTED);
+    assert(portReticleEnd(0) == PORT_RETICLE_END_ROUND);   /* one row leaves the other alone */
+    /* Visual Reticle Weight: Medium by default; a value between two steps takes the nearer */
+    assert(portHudOptionGet("reticle_weight", &value) && value == PORT_RETICLE_WEIGHT_DEFAULT);
+    assert(portHudOptionSet("reticle_weight", 60) && portReticleWeight() == 67);
+    assert(portHudOptionSet("reticle_weight", -5) && portReticleWeight() == 30);
+    assert(portHudOptionSet("reticle_weight", 999) && portReticleWeight() == 200);
+    assert(portHudOptionSet("reticle_weight", 150) && portReticleWeightUnits() == 1.5f);
+    /* Always Crosshair Weight: its own value in the same steps, Medium by default */
+    assert(portHudOptionGet("always_crosshair_weight", &value) && value == PORT_CROSSHAIR_WEIGHT_DEFAULT);
+    assert(PORT_CROSSHAIR_WEIGHT_DEFAULT == 67);
+    assert(portHudOptionSet("always_crosshair_weight", 45) && portCrosshairWeight() == 50);
+    assert(portReticleWeight() == 150);
+    testHudRingEndWords();
+    assert(portHudOptionSet("reticle_weight", PORT_RETICLE_WEIGHT_DEFAULT));
+    assert(portHudOptionSet("always_crosshair_weight", PORT_CROSSHAIR_WEIGHT_DEFAULT));
+    assert(portHudOptionSet("reticle_inner_ends", 3) && portReticleEnd(0) == PORT_RETICLE_INNER_DEFAULT);
+    assert(portHudOptionSet("reticle_outer_ends", -1) && portReticleEnd(1) == PORT_RETICLE_OUTER_DEFAULT);
+}
+
 #if IS_64_BIT
 /* phHitMarker exists only at 64 bits; the 32-bit build writes the command inline. */
 static void testHitMarkerWholeWords(void)

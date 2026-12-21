@@ -12,6 +12,37 @@
 s32 portCrosshairAds(void);
 void portCrosshairAdsSet(s32 on);
 
+/* [display] reticle_inner_ends, reticle_outer_ends (FORK-010): how each of the
+ * red reticle's four arms ends by the centre gap and past the ring. The menu
+ * and watch cursors are the same reticle. */
+#define PORT_RETICLE_END_FLAT 0
+#define PORT_RETICLE_END_ROUND 1
+#define PORT_RETICLE_END_POINTED 2
+#define PORT_RETICLE_INNER_DEFAULT PORT_RETICLE_END_POINTED
+#define PORT_RETICLE_OUTER_DEFAULT PORT_RETICLE_END_FLAT
+s32 portReticleEnd(s32 outer);
+void portReticleEndSet(s32 outer, s32 style);
+/* [display] reticle_weight (FORK-010): that reticle's stroke in hundredths of a
+ * native pixel, one of PORT_RETICLE_WEIGHTS; any other value is the nearest. */
+#define PORT_RETICLE_WEIGHTS { 30, 50, 67, 100, 150, 200 }
+#define PORT_RETICLE_WEIGHT_DEFAULT 67
+s32 portReticleWeight(void);
+void portReticleWeightSet(s32 hundredths);
+/* [display] always_crosshair_weight (FORK-010): the same steps for the small
+ * cross of Always Crosshair and ADS Crosshair. Medium by default; 30 (Fine) is
+ * the weight it had before the setting. */
+#define PORT_CROSSHAIR_WEIGHT_DEFAULT 67
+s32 portCrosshairWeight(void);
+void portCrosshairWeightSet(s32 hundredths);
+f32 portCrosshairWeightUnits(void);
+/* What the ring's draw command carries: the inner style plus three times the
+ * outer one, and the stroke in native pixels. */
+f32 portReticleEndsCode(void);
+f32 portReticleWeightUnits(void);
+/* These keys for port_hud.c's option bridge; each returns 1 when the key is one of them. */
+s32 portReticleOptionGet(const char *key, s32 *value);
+s32 portReticleOptionSet(const char *key, s32 value);
+
 s32 portCrosshairSize(void);
 void portCrosshairSizeSet(s32 percent);
 f32 portCrosshairSizeScale(s32 highHud);

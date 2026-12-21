@@ -182,6 +182,13 @@ static const char *const sReloadSpeedText[] = { "1/8x\n", "1/4x\n", "1/3x\n", "1
 /* Ammo Capacity (FORK-099): a multiplier of every weapon ammo cap, 0 = Unlimited (port_ammo_capacity.h) */
 static const s32 sAmmoCapacityVals[] = { 1, 2, 5, 0 };
 static const char *const sAmmoCapacityText[] = { "Original\n", "2x\n", "5x\n", "Unlimited\n" };
+/* Visual Reticle Weight (FORK-010): port_crosshair.h's PORT_RETICLE_WEIGHTS, named so that
+ * no one reads a percentage two ways */
+static const s32 sReticleWeightVals[] = { 30, 50, 67, 100, 150, 200 };
+static const char *const sReticleWeightText[] = { "Fine\n", "Light\n", "Medium\n", "Bold\n", "Heavy\n", "Extra Heavy\n" };
+/* Visual Reticle Inner Ends, Outer Ends (FORK-010): port_crosshair.h's PORT_RETICLE_END_* */
+static const s32 sReticleEndVals[] = { 0, 1, 2 };
+static const char *const sReticleEndText[] = { "Flat\n", "Round\n", "Pointed\n" };
 /* Number Format (FORK-100): the ammo counters' digit groups (port_number_format.h) */
 static const s32 sNumberFormatVals[] = { 0, 1, 2, 3, 4, 5 };
 static const char *const sNumberFormatText[] = { "System\n", "1,000\n", "1.000\n", "1 000\n", "1'000\n", "1000\n" };
@@ -388,9 +395,13 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("always_crosshair",   "[display]", "Always Crosshair\n",   PORTOPT_CAT_GAMEPLAY),
     INTR("always_crosshair_size", "[display]", "Always Crosshair Size\n", PORTOPT_CAT_GAMEPLAY,
          PORT_CROSSHAIR_SIZE_MIN, PORT_CROSSHAIR_SIZE_MAX, PORT_CROSSHAIR_SIZE_STEP, "%"),
+    ENUMR ("always_crosshair_weight", "[display]", "Always Crosshair Weight\n", PORTOPT_CAT_GAMEPLAY, sReticleWeightVals, sReticleWeightText, NULL), /* FORK-010 */
     TOGGLE("ads_crosshair",      "[display]", "ADS Crosshair\n",      PORTOPT_CAT_GAMEPLAY), /* FORK-060 */
     TOGGLE("projectile_arc",     "[display]", "Projectile Arc\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-069 */
     TOGGLE("arc_crosshair",      "[display]", "Arc Impact Crosshair\n", PORTOPT_CAT_GAMEPLAY), /* FORK-069 */
+    ENUMR ("reticle_weight",     "[display]", "Visual Reticle Weight\n",     PORTOPT_CAT_GAMEPLAY, sReticleWeightVals, sReticleWeightText, NULL), /* FORK-010 */
+    ENUMR ("reticle_inner_ends", "[display]", "Visual Reticle Inner Ends\n", PORTOPT_CAT_GAMEPLAY, sReticleEndVals, sReticleEndText, NULL), /* FORK-010 */
+    ENUMR ("reticle_outer_ends", "[display]", "Visual Reticle Outer Ends\n", PORTOPT_CAT_GAMEPLAY, sReticleEndVals, sReticleEndText, NULL), /* FORK-010 */
     TOGGLE("hit_markers",        "[display]", "Hit Markers\n",        PORTOPT_CAT_GAMEPLAY),
     TOGGLE("kill_markers",       "[display]", "Kill Markers\n",       PORTOPT_CAT_GAMEPLAY), /* FORK-106 */
     TOGGLE("hit_sounds",         "[display]", "Hit Sounds\n",         PORTOPT_CAT_GAMEPLAY),

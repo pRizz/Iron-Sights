@@ -234,9 +234,14 @@ static const struct PortWatchRowDef sIsEnemies[] = {
 };
 static const struct PortWatchRowDef sIsHud[] = {
     { PWROW_OPT,       "always_crosshair_size", NULL, 0, 0 },
+    { PWROW_OPT,       "always_crosshair_weight", "Crosshair Weight\n", 0, 0 },   /* FORK-010 */
     { PWROW_OPT,       "ads_crosshair",    NULL, 0, 0 },
     { PWROW_OPT,       "projectile_arc",   NULL, 0, 0 },
     { PWROW_OPT,       "arc_crosshair",    NULL, 0, 0 },
+    /* FORK-010: the folder's "Visual Reticle Inner Ends" would run into its value here */
+    { PWROW_OPT,       "reticle_weight", "Reticle Weight\n", 0, 0 },
+    { PWROW_OPT,       "reticle_inner_ends", "Reticle Inner Ends\n", 0, 0 },
+    { PWROW_OPT,       "reticle_outer_ends", "Reticle Outer Ends\n", 0, 0 },
     { PWROW_OPT,       "sprint_indicator", NULL, 0, 0 },
     { PWROW_OPT,       "weapon_hud",       NULL, 0, 0 },
     { PWROW_OPT,       "weapon_hud_icons", NULL, 0, 0 },

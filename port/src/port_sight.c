@@ -48,10 +48,10 @@ static void portDrawTarget(Gfx **gdl, s32 ring, f32 scopeBlend, const f32 *at)
         : (portHudScaleActive() ? 0.5f : 1.0f)) * (at != NULL ? at[3] : 1.0f);
     if (at != NULL && at[2] >= 0.0f)
         g = portHudReticleDashed(g, x, y, scaleX * hudScale, hudScale,
-            ((u32)(color < 0 ? 0xff3a32 : color) << 8) | (alpha * 2 / 3), at[2]);
+            ((u32)(color < 0 ? PORT_HUD_RETICLE_RED : color) << 8) | (alpha * 2 / 3), at[2]);
     else
         g = portHudReticle(g, x, y, scaleX * hudScale, hudScale,
-            ((u32)(color < 0 ? 0xff3a32 : color) << 8) | alpha, ring);
+            ((u32)(color < 0 ? PORT_HUD_RETICLE_RED : color) << 8) | alpha, ring);
     if (reach > 1.001f) PORT_HUD_ANCHOR_OFF(g);
     *gdl = g;
 }

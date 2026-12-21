@@ -7187,7 +7187,11 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
     const float scale_x = std::max(0.01f, std::abs(gfx_adjust_x_for_aspect_ratio(1)-gfx_adjust_x_for_aspect_ratio(0))
                                   * (float)gfx_current_dimensions.width / SCREEN_WIDTH);
     const float marker_size = shape == 1 || shape == 2 || shape == 8 || shape == 9 ? size_y : 1.0f;
-    const float half_width = std::max(1.0f, (shape == 3 ? 0.50f : 0.30f) * scale * marker_size) * 0.5f;
+    /* The ring target's stroke is Visual Reticle Weight and the small cross's is Always Crosshair
+     * Weight (FORK-010), in native units in `end`; a command without one draws the ring at one and
+     * the cross at 0.30, the other shapes' weight, which is a hairline on a large screen. */
+    const float set_weight = (shape == 1 || shape == 2) && end > 0 ? std::clamp(end, 0.1f, 3.0f) : shape == 2 ? 1.00f : 0.30f;
+    const float half_width = std::max(1.0f, (shape == 3 ? 0.50f : shape == 1 || shape == 2 ? set_weight : 0.30f) * scale * marker_size) * 0.5f;
     const float feather = 0.7f;
     const RGBA color = {(uint8_t)(rgba >> 24), (uint8_t)(rgba >> 16), (uint8_t)(rgba >> 8), (uint8_t)rgba};
     auto vertex_at = [&](int index, float px, float py, float alpha) {
@@ -7241,11 +7245,71 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
             sample(n,r,0); sample(n+1,r,1); sample(n+1,r+1,2); sample(n,r+1,3); quad();
         }
     };
+    /* One of the ring target's four arms, from its end by the centre gap to its end past the ring
+     * (FORK-010). Each end is flat (0), round (1) or pointed (2). A round end's half disc and a
+     * point's taper lie inside the arm's length, so the arm reaches no further than a flat one. */
+    auto arm = [&](float x0, float y0, float x1, float y1, int cap0, int cap1) {
+        x0 *= scale_x; x1 *= scale_x; y0 *= scale; y1 *= scale;
+        const float length = std::hypot(x1-x0, y1-y0);
+        if (length < 0.001f) return;
+        const float dx = (x1-x0)/length, dy = (y1-y0)/length;
+        const float h = half_width, f = feather;
+        auto pt = [&](int index, float along, float across, float alpha) {
+            vertex_at(index, x0+dx*along-dy*across, y0+dy*along+dx*across, alpha);
+        };
+        auto tri = [&]() { gfx_sp_tri1(MAX_VERTICES, MAX_VERTICES+1, MAX_VERTICES+2, true); };
+        /* A point tapers over three stroke widths, and both ends together over no more than the arm. */
+        const float taper = std::min(6.0f*h, length*0.4f);
+        const float round = std::min(h, length*0.4f);
+        const float a0 = cap0 == 1 ? round : cap0 == 2 ? taper : 0.0f;
+        const float a1 = length - (cap1 == 1 ? round : cap1 == 2 ? taper : 0.0f);
+        const float across[4] = {-h-f, -h, h, h+f};
+        const float edge[4] = {0, 1, 1, 0};
+        for (int v = 0; v < 3; v++) {
+            pt(0, a0, across[v], edge[v]); pt(1, a1, across[v], edge[v]);
+            pt(2, a1, across[v+1], edge[v+1]); pt(3, a0, across[v+1], edge[v+1]); quad();
+        }
+        for (int end = 0; end < 2; end++) {
+            const float s = end == 0 ? -1.0f : 1.0f, base = end == 0 ? a0 : a1;
+            const int cap = end == 0 ? cap0 : cap1;
+            if (cap == 1) {
+                /* A half disc: a segment every 2 raster pixels of its edge, 4 to 12 of them. */
+                const int n = std::clamp((int)std::ceil(1.5708f*h), 4, 12);
+                for (int i = 0; i < n; i++) {
+                    const float t0 = -1.57079632679f + 3.14159265359f*i/n, t1 = -1.57079632679f + 3.14159265359f*(i+1)/n;
+                    const float c0 = std::cos(t0), s0 = std::sin(t0), c1 = std::cos(t1), s1 = std::sin(t1);
+                    pt(0, base, 0, 1); pt(1, base+s*h*c0, h*s0, 1); pt(2, base+s*h*c1, h*s1, 1); tri();
+                    pt(0, base+s*h*c0, h*s0, 1); pt(1, base+s*h*c1, h*s1, 1);
+                    pt(2, base+s*(h+f)*c1, (h+f)*s1, 0); pt(3, base+s*(h+f)*c0, (h+f)*s0, 0); quad();
+                }
+            } else if (cap == 2) {
+                const float tip = base + s*taper;
+                const float miter = std::min(f*std::hypot(h, taper)/h, 4.0f*f);
+                pt(0, base, -h, 1); pt(1, base, h, 1); pt(2, tip, 0, 1); tri();
+                for (float side : {-1.0f, 1.0f}) {
+                    pt(0, base, side*h, 1); pt(1, tip, 0, 1); pt(2, tip+s*miter, 0, 0); pt(3, base, side*(h+f), 0); quad();
+                }
+            } else {
+                for (int v = 0; v < 3; v++) {
+                    pt(0, base, across[v], edge[v]); pt(1, base+s*f, across[v], 0);
+                    pt(2, base+s*f, across[v+1], 0); pt(3, base, across[v+1], edge[v+1]); quad();
+                }
+            }
+        }
+    };
     if (shape == 0) {
         for (int sx : {-1,1}) for (int sy : {-1,1}) line(x+sx*5, y+sy*5, x+sx*8.5f, y+sy*8.5f);
     } else if (shape == 1 || shape == 2) {
         const float extent = shape == 2 ? 14.5f : 7.0f;
+        /* The ring target's arms end as Visual Reticle Inner Ends and Outer Ends say: `start` is
+         * the inner style plus three times the outer one. */
+        const int ends = std::clamp((int)start, 0, 8), inner = ends % 3, outer = ends / 3;
         for (int sign : {-1,1}) {
+            if (shape == 2) {
+                arm(x+sign*1.75f*size_x, y, x+sign*extent*size_x, y, inner, outer);
+                arm(x, y+sign*1.75f*size_y, x, y+sign*extent*size_y, inner, outer);
+                continue;
+            }
             line(x+sign*1.75f*size_x, y, x+sign*extent*size_x, y);
             line(x, y+sign*1.75f*size_y, x, y+sign*extent*size_y);
         }

@@ -55,6 +55,10 @@ ALL_ON = {
     'headshots_only_melee': 1, 'hip_arms': 1, 'hit_markers': 1, 'hit_sounds': 1, 'kill_markers': 1,
     'knife_ads': 1, 'lean_tilt': 12, 'leaning': 1, 'ludicrous_sprint': 1, 'mission_hints': 1, 'noclip_view': 10,
     'objective_notifications': 1, 'projectile_arc': 1, 'reinforcements': 2, 'reload_speed': 2,
+    # Round (1) at both ends: neither is a default, and it is the most triangles (FORK-010);
+    # Extra Heavy (200) is the heaviest stroke
+    'reticle_inner_ends': 1, 'reticle_outer_ends': 1, 'reticle_weight': 200,
+    'always_crosshair_weight': 200,
     'shiny_weapons': 1, 'shotgun_tracers': 1, 'show_aim_assist_cone': 1, 'show_debug_pos': 1, 'sprint': 1, 'sprint_fov': 3,
     # Look and ADS Sensitivity (FORK-126) away from their defaults; no route aims down sights
     'stick_scale_ads': 0.5, 'stick_scale_look': 0.8,

@@ -211,6 +211,23 @@ padN_stickmode.
   always_crosshair_size | 100      | Size in percent, 10-200 (menu steps of 5).
                       |            | 100 preserves the original size. Live slider
                       |            | and preview in Iron Sights > HUD Additions.
+  always_crosshair_weight | 67     | Always Crosshair Weight: how thick the
+                      |            | crosshair's lines are, always-on or ADS,
+                      |            | in the steps of reticle_weight below.
+                      |            | 30 is the original thickness.
+  reticle_weight      | 67         | Visual Reticle Weight: how thick the red
+                      |            | reticle's lines are, in hundredths of an
+                      |            | N64 pixel. 30 = fine, 50 = light,
+                      |            | 67 = medium, 100 = bold, 150 = heavy,
+                      |            | 200 = extra heavy; another value takes the
+                      |            | nearest of these.
+  reticle_inner_ends  | 2          | Visual Reticle Inner Ends: how the red
+                      |            | reticle's four lines end by the centre gap.
+                      |            | 0 = flat, 1 = round, 2 = pointed. The menu
+                      |            | and watch cursors are the same reticle.
+  reticle_outer_ends  | 0          | Visual Reticle Outer Ends: the same for the
+                      |            | ends outside the circle. 0 = flat,
+                      |            | 1 = round, 2 = pointed.
   ads_crosshair       | 0          | 1 = keep the always-on crosshair, at the
                       |            | gun's aim point, while aiming down the
                       |            | sights (not the scoped sniper view), to

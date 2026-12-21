@@ -196,7 +196,7 @@ void portDisplayCrosshairImage(Gfx **gdlptr, f32 *position, f32 *size, s32 twidt
     const s32 color = portCrosshairColor();
     (void)twidth; (void)theight; (void)mipmapped_texture;
     *gdlptr = portHudReticle(*gdlptr, position[0], position[1], size[0]/16.0f, size[1]/16.0f,
-        ((u32)(color < 0 ? 0xff3a32 : color) << 8) | (alpha & 0xff), TRUE);
+        ((u32)(color < 0 ? PORT_HUD_RETICLE_RED : color) << 8) | (alpha & 0xff), TRUE);
 }
 #endif
 

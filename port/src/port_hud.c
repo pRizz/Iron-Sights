@@ -69,6 +69,7 @@ s32 portHudOptionGet(const char *key, s32 *value)
     s32 i;
     if (strcmp(key, "always_crosshair_size") == 0) { *value = portCrosshairSize(); return 1; }
     if (strcmp(key, "ads_crosshair") == 0) { *value = portCrosshairAds(); return 1; }
+    if (portReticleOptionGet(key, value)) return 1;
     for (i = 0; i < HUD_OPTIONS; i++) if (strcmp(key, phKeys[i]) == 0) { *value = phOptions[i]; return 1; }
     return 0;
 }
@@ -78,6 +79,7 @@ s32 portHudOptionSet(const char *key, s32 value)
     s32 i, p;
     if (strcmp(key, "always_crosshair_size") == 0) { portCrosshairSizeSet(value); return 1; }
     if (strcmp(key, "ads_crosshair") == 0) { portCrosshairAdsSet(value); return 1; }
+    if (portReticleOptionSet(key, value)) return 1;
     for (i = 0; i < HUD_OPTIONS; i++) if (strcmp(key, phKeys[i]) == 0) {
         phOptions[i] = value != 0;
         for (p = 0; p < 4; p++) {
@@ -392,7 +394,8 @@ static Gfx *phHitMarker(Gfx *g, f32 x, f32 y, u32 color)
 Gfx *portHudReticle(Gfx *g, f32 x, f32 y, f32 scaleX, f32 scaleY, u32 color, s32 ring)
 {
     if (scaleX <= 0 || scaleY <= 0) return g;
-    return phVector(g, ring ? 2 : 1, x, y, scaleX, scaleY, 0, 0, color);
+    return phVector(g, ring ? 2 : 1, x, y, scaleX, scaleY, ring ? portReticleEndsCode() : 0, /* the ring's arm */
+                    ring ? portReticleWeightUnits() : portCrosshairWeightUnits(), color);   /* ends, weights */
 }
 
 /* The small cross with its arms in dashes marching outward by `phase`

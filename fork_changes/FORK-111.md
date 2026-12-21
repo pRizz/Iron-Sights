@@ -50,7 +50,7 @@ fortieth of the cost.
 | Caller | Shape | Triangles | When |
 |---|---|---:|---|
 | Always-on crosshair and aiming reticle (`portHudReticle` from `port_sight.c` and `bondwalk2.c`; FORK-010, FORK-060) | 1, the cross | 72 | every frame it shows |
-| The ring target (`portHudReticle`, `ring`) | 2 | 480 | while it shows |
+| The ring target (`portHudReticle`, `ring`) | 2 | 476; 472 to 624 by its arms' ends and weight (FORK-010) | while it shows |
 | Dashed reticle for an impact out of sight (`portHudReticleDashed`, FORK-069) | 8 | 18 a dash | while the arc shows |
 | Hit and kill marker (`G_HITMARKER_EXT`) | 0 | 72 | a fraction of a second after a hit |
 | Directional damage arc (`phVector` in `portHudDraw`) | 3 | 180 | after damage, up to four |

@@ -369,6 +369,7 @@ int main(void)
     assert(portHudOptionSet("ads_crosshair", 7) && portCrosshairAds() == 1);
     assert(portHudOptionGet("ads_crosshair", &value) && value == 1);
     assert(portHudOptionSet("ads_crosshair", 0) && portCrosshairAds() == 0);
+    testHudReticleEnds();   /* FORK-010 */
     {   /* changing presentation does not depend on stage state; a mission
          * start latches a cache prepared in the background meanwhile */
         const s32 latches = iconLatches;

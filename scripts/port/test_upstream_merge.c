@@ -113,7 +113,7 @@ static void sightChecks(void)
     scopeBlend = 0.5f;
     portHudGunSight(&gdl);
     assert(calls == 3 && !ringDrawn && drawnX == 360.0f && drawnY == 130.0f);
-    assert(drawnColor == 0xff3a3237); /* scope colour and squared fade */
+    assert(drawnColor == 0xff000037); /* scope colour and squared fade */
     player.mpmenuon = 1; portHudGunSight(&gdl); assert(calls == 3);
     player.mpmenuon = 0; player.bonddead = 1;
     portHudGunSight(&gdl); assert(calls == 3);
@@ -177,7 +177,7 @@ static void crosshairSizingChecks(void)
     assert(ringDrawn && drawnScaleY == 1);
     scopeBlend = 1;
     portHudGunSight(&gdl);
-    assert(!ringDrawn && drawnScaleY == 1 && drawnColor == 0xff3a32dc);
+    assert(!ringDrawn && drawnScaleY == 1 && drawnColor == 0xff0000dc);
     assert(portCrosshairSizeFromFraction(-1) == 10);
     assert(portCrosshairSizeFromFraction(1) == 200);
     assert(portCrosshairSizeFromFraction(0.5f) == 105);
