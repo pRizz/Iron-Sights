@@ -5,7 +5,7 @@
 a player asked for RetroAchievements in
 [issue 19](https://github.com/pRizz/Iron-Sights/issues/19). RA-000 (the
 plan) and RA-001 (the client skeleton) are done, RA-002 (the memory
-study) has reached its gate, the map answering 138 of the real set's 141
+study) has reached its gate, the map answering all 141 of the real set's
 achievements, and RA-003 (play: the fair-play pause, Suspend Points,
 pop-ups, the sound and rich presence) is built and checked by harness
 and stand-in server, with the owner's play-test of a few achievements
@@ -152,9 +152,9 @@ RetroAchievements. Neither had the fork.
     The 26th, `0x803AE8B2`, is a byte of the console's main thread stack
     (`sp_main`, `0x803AB950` to `0x803B3950`, `0x509E` below its top; the
     stacks' sizes in the sources end exactly at the frame buffers,
-    `0x803B5000`). The port's main thread has the host's stack, and the
-    sources do not say what the game keeps at that depth, so it is not
-    covered.
+    `0x803B5000`). The port's main thread has the host's stack; "the main
+    thread's stack byte" below says what the console keeps there and what
+    the map answers.
   - **In another level** the console holds something else at those 25
     addresses: that level's room memory or files. The port cannot know
     what, and rcheevos gives up on an achievement for the session at the
@@ -163,9 +163,9 @@ RetroAchievements. Neither had the fork.
     achievements that read only these rows unsupported. So a member of
     such a record **reads 0 while its level is not loaded** (owner
     decision, 2026-12-21; `RA_OTHER_LEVEL` in the map is
-    `PORT_RA_ABSENT_ZERO`). It is the one exception to the rule that a
-    read the map cannot answer is never answered with zeros, and
-    `AGENTS.md` names it. A byte no member covers still fails, and so
+    `PORT_RA_ABSENT_ZERO`). It is the first of two exceptions to the rule
+    that a read the map cannot answer is never answered with zeros, and
+    `AGENTS.md` names both. A byte no member covers still fails, and so
     does one that falls, where two places of the player's record overlap,
     on a part of the present record the map has no member for; with the
     game's `-ma` table no address of the set falls on such a part in any
@@ -186,12 +186,45 @@ RetroAchievements. Neither had the fork.
     is not: a word worked out from fixed storage, which the view now
     allows. Which record of that 64K the console uses is not known, so
     only the pointer's top half is the console's.
-  - **Not covered:** the stack byte and any other address in the
-    console's heap. The set's note for the stack byte, read the same way,
-    says only that it is above 0 in play and at times 0 there too, and
-    warns against using it; the sources do not say what the game keeps
-    at that depth of the stack, and how the three achievements that read
-    it compare it was not read. Answering it would be making a value up.
+  - **The main thread's stack byte** (2026-12-21). The set's note for
+    `0x803AE8B2`, read the same way as the alarm's, says only that it is
+    above 0 in play and at times 0 there too, and warns against using it.
+    The ROM's own code says why. The library starts a thread 16 bytes
+    under the address it is given, which is 8 under the stack's top, so
+    the byte is `0x5086` below the main thread's first frame. The frames
+    that reach that deep are the texture decoders': `texLoad`'s is `0xFF8`
+    bytes (its 4,000-byte buffer), and under it `texInflateZlib`,
+    `texInflateNonZlib` and `texInflateHuffman` hold `0x2BA8`, `0x30A8`
+    and `0x3078` each (the sizes their first instructions take from the
+    stack pointer, at `0x7F0CBC18`, `0x7F0C6658`, `0x7F0C7DFC` and
+    `0x7F0C91D0`). So the byte is whatever a decode left in one of their
+    tables. Where `texLoad` runs from the draw path, `0x438` deep, the
+    byte is in entry 553 of the Huffman decoder's frequency table, which
+    that decoder writes only for an image with a colour table of more
+    than 553 colours (it has one entry for each value a channel can
+    take, 256 at most, or for each colour of the table, 2,047 at most);
+    where it runs from deeper, as under a level's own loads, the byte
+    falls in another part of a table. It is no state of the game, and
+    the port cannot work it out: the value depends on how deep the
+    console's stack was at each decode and on which texture came last,
+    and the port decodes at other times (FORK-090).
+
+    So the map answers it with a value that stands for it (owner
+    decision, 2026-12-21, the second exception `AGENTS.md` names): **0
+    until a level has been loaded, then 1** (`raMainStackByte`, a region
+    of one byte; the bytes beside it are not answered). It does not go
+    back to 0 when the player leaves the level, as the console's does
+    not. Three limits. The console's byte is at times 0 in play, which
+    this is not. The level is noticed when the byte is read, so a session
+    that starts reading on the title screen after a level was played
+    reads 0 until the next level. And the walk of the ROM's calls that
+    found those frames follows no call through a pointer, so that nothing
+    else reaches that depth is likely, not proved; no console or emulator
+    was watched. How the three achievements use the byte was looked at
+    once, in a local study build with temporary code that was not
+    committed, and is not recorded here.
+  - **Not covered:** any other address in the console's heap or its
+    stacks.
   - rcheevos disables an achievement for the session when a read of one
     of its fixed addresses fails, but takes a failed read through a
     pointer as 0 and tries again next frame (`rc_client_peek`). So every
@@ -204,7 +237,8 @@ RetroAchievements. Neither had the fork.
   1,920 points listed). With the console's level memory in the map and
   its records reading 0 outside their level (report run, 2026-12-21) it
   was **137 of 141**: 14 more. With the alarm sound's pointer (the same
-  day) it is **138 of 141**, and the 3 left read the stack byte. The 21 achievements the client
+  day) it was **138 of 141**, and with the main thread's stack byte (the
+  same day) it is **141 of 141**. The 21 achievements the client
   lists beyond the 141 are all supported. Supported means answered, not proved: 3 read a
   fixed `g_Props` slot and 10 a guard slot by its index, which hold the
   same thing as on the console only while the fork's settings spawn
@@ -875,3 +909,44 @@ level's record to read 0 in other levels, and `RA_OTHER_LEVEL` became
     real set has a script; what it reads, and so whether the line it
     gives is right, is not known: the study report lists achievements'
     references, not the script's, and no run looked at the line.
+
+**Validation (RA-002, the main thread's stack byte, 2026-12-21):** the
+owner asked for research into the last 3 achievements and then allowed
+the answer.
+
+- The research read the ROM's code with scratch scripts (not committed):
+  each function's first instructions for the size of its frame, and a
+  walk of direct calls from `mainproc` (`0x7000089C`) for the routes to
+  `texLoad`. The route from the draw path is `mainproc`, `bossEntry`,
+  `bossMainloop` and six frames under it to `texLoad` at `0x438`,
+  `texInflateNonZlib` at `0x1430` and `texInflateHuffman` at `0x44D8`,
+  whose frame puts the byte `0x24CA` above its stack pointer, in the
+  frequency table that starts at `0x2078`.
+- Two hidden runs of a 32-bit Windows study build with
+  `GE_RA_STUDY_PEEK`: on the title screen the byte read 0 each second; in
+  a run that jumps to Dam it read 0 while the title was up and 1 from the
+  first second in the level on. The bytes on either side were not
+  answered in both.
+- `ra_coverage.py` on a build of this change, with RA-003's commit under
+  it (as `IronSights/1140-g27996a411 (Windows) rcheevos/12.5`): **141
+  achievements, 0 unsupported**, with 10 addresses unanswered, the guard
+  slots the title screen does not have. A build from before RA-003's
+  commit gave the same.
+- `test_ra_memory.sh`, `test_ra_client.sh` and `test_ra_play.sh` pass at
+  32 and 64 bits and `ra_stub_server.py` passes. The Windows game builds
+  with all three switches with no warning.
+- The 64-bit gate in the goldeneye image, before RA-003's commit was
+  under this one: 403, 454 and 452 files with none failed, `narrowing
+  --check` (0), `unprototyped --check` (3, all allowed),
+  `lp64_pointer_types.py check` (121). The two trees with the switches
+  on, which alone compile the map, with RA-003's commit under this one:
+  491 and 489 files with none failed and no narrowing.
+  `lp64_casts.py check` (24), `lp64_overlays.py check --no-defects`
+  (1,668 sites), `test_lp64_overlays.py`, `test_harness_widths.sh`, `bun
+  scripts/bright-builds-check.ts all` (0 findings), the inventory and
+  What's New checks pass.
+- **Not done, not verified:** the byte staying 1 after a return to the
+  menus rests on reading the code, since no hidden run leaves a level.
+  No console or emulator was watched, so what the byte holds there at
+  each moment is worked out, not seen. No achievement has been earned in
+  play; the three that read this byte are for RA-003's play-test.

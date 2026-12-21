@@ -9,7 +9,7 @@
  * data (scripts/port/retro_achievements_plan.md, RA-002). Nothing here says
  * what a set compares or counts, and no text of RetroAchievements' is here.
  *
- * Three things the port cannot hold where the console does:
+ * Four things the port cannot hold where the console does:
  *  - A record on the heap (the player, the guards) is wherever the host put
  *    it. Each gets a stand-in address in the expansion memory, which this
  *    game never uses: the pointer to it reads as that address, and a read
@@ -28,7 +28,12 @@
  *    other level the console holds something else at those addresses, which
  *    this port cannot know: RA_OTHER_LEVEL says what they read as there.
  *    Any other address in that memory is not covered: the read fails and
- *    rcheevos marks the achievements that need it unsupported. */
+ *    rcheevos marks the achievements that need it unsupported.
+ *  - The console's threads have their stacks in its memory, and a set may
+ *    read a byte of one. What is there is whatever the last function to
+ *    reach that depth left, which is no state of the game. One such byte is
+ *    answered, with a value that stands for it ("the console's main thread
+ *    stack" below). */
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -79,6 +84,7 @@ enum {
     REGION_CONTROL_GUN_6,
     REGION_CONTROL_GUN_7,
     REGION_BUNKER2_DOOR,
+    REGION_MAIN_STACK,
     REGION_PLAYER,
     REGION_CHRS,
     REGION_TILE
@@ -86,12 +92,12 @@ enum {
 
 /* What a record of one level reads as in another level, where the console
  * holds whatever that level put there: 0 for its members (owner decision,
- * 2026-12-21). It is the one place the map answers with a value the game
- * does not hold. rcheevos gives up on an achievement for the session at the
- * first read of a fixed address that fails, and the first such read is on
- * the title screen, so a read that failed there would leave every
- * achievement that reads these rows unsupported. PORT_RA_ABSENT_FAILS
- * restores that. */
+ * 2026-12-21). It is one of the two places the map answers with a value the
+ * game does not hold; the main thread's stack byte is the other. rcheevos
+ * gives up on an achievement for the session at the first read of a fixed
+ * address that fails, and the first such read is on the title screen, so a
+ * read that failed there would leave every achievement that reads these
+ * rows unsupported. PORT_RA_ABSENT_FAILS restores that. */
 #define RA_OTHER_LEVEL PORT_RA_ABSENT_ZERO
 
 #define N64_CODE 0x80000400u       /* where the console puts the start of the ROM's code */
@@ -411,6 +417,39 @@ static uint32_t raAlarmSoundWord(const void *record)
     return ptr_alarm_sfx != NULL ? N64_SOUNDS : 0;
 }
 
+/* ---- the console's main thread stack ------------------------------------------ */
+
+/* One byte of the console's main thread stack (sp_main, 0x803AB950 to
+ * 0x803B3950), 0x5086 bytes below the thread's first frame. The frames that
+ * reach that deep are the texture decoders' (texLoad's is 0xFF8 bytes, and
+ * the three decoders under it hold 0x2BA8 to 0x30A8 each, by the ROM's own
+ * code), so what the console holds there is what a decode left in one of
+ * their tables: on the route from the draw path an entry the Huffman
+ * decoder writes only for an image of more than 553 colours, on a deeper
+ * route, which a level's loads take, another part of a table. The port
+ * cannot work that value out: it depends on how deep the console's stack
+ * was at each decode and on which texture came last, and the port decodes
+ * at other times.
+ *
+ * So the byte is answered with a value that stands for it (owner decision,
+ * 2026-12-21): 0 until a level has been loaded, then 1. It is the second
+ * place the map answers with a value the game does not hold. The level is
+ * noticed when the byte is read, so a session that starts reading on the
+ * title screen, after a level was played, reads 0 until the next level. */
+#define N64_MAIN_STACK_BYTE 0x803AE8B2u
+
+static int raMainStackByte(uint32_t offset, uint8_t *out)
+{
+    static uint8_t sLevelLoaded;
+
+    (void) offset;
+    if (bossGetStageNum() != LEVELID_TITLE) {
+        sLevelLoaded = 1;
+    }
+    *out = sLevelLoaded;
+    return 1;
+}
+
 /* ---- the rows ---------------------------------------------------------------- */
 
 static const PortRaField sData[] = {
@@ -536,6 +575,8 @@ static PortRaRegion sRegions[] = {
     [REGION_CONTROL_GUN_6] = CONTROL_GUN(6),
     [REGION_CONTROL_GUN_7] = CONTROL_GUN(7),
     [REGION_BUNKER2_DOOR] = OBJECT_REGION("Bunker 2, a door", N64_SETUP_BUNKER2, BUNKER2_DOOR, 0x100, raBunker2Door, sDoor),
+    [REGION_MAIN_STACK] = { .name = "the main thread's stack, one byte", .n64 = N64_MAIN_STACK_BYTE, .size = 1,
+                            .byte = raMainStackByte },
     [REGION_PLAYER] = { .name = "the player (stand-in)", .n64 = N64_PLAYER, .size = N64_PLAYER_SIZE, .locate = raPlayer,
                         .fields = sPlayer, .num_fields = COUNT(sPlayer) },
     [REGION_CHRS] = { .name = "g_ChrSlots (stand-in)", .n64 = N64_CHRS, .size = N64_CHRS_MOST * N64_CHR_SIZE,
