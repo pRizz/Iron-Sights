@@ -28,6 +28,7 @@ static const struct PortOptHelp sHelp[] = {
     { "show_aim_assist_cone", "Draws ADS Aim Assist's reach: a ring for its cone, green when it would take someone, a dot on them." },
     { "reload_speed",       "Reloads from 1/8 speed to 10x faster; Instant refills with no reload at all." },
     { "ammo_capacity",      "Carry 2x or 5x the ammo of every gun and explosive, or no limit. Not in demos." },
+    { "ammo_pickups",       "Ammo boxes and guns you pick up give none, 1/4, 1/2, 2x or 5x the ammo. Not in demos." },
     { "number_format",      "How ammo counts group digits. System follows your region; over 7,000 reads 7k+." },
     { "fog",                "The level's distance fog. Off clears the haze; the view distance stays the same." },
     { "tone_mapping",       "Regrades the 3D view for richer colour and highlights; HUD stays stock. Toggle: F3." },

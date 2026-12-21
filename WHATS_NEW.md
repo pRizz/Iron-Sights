@@ -67,6 +67,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-08
 
 - Added Hide Touch With Controller (Iron Sights > HUD Additions, browser): pressing a controller button hides the touch controls; tap the screen to bring them back ([FORK-125](fork_changes/FORK-125.md))
+- Added Ammo Pickups (Iron Sights > Aiming and Movement): ammo boxes, crates and dropped guns can give no ammo, 1/4, 1/2, 2x or 5x as much ([FORK-135](fork_changes/FORK-135.md))
 
 ## 2026-12-07
 

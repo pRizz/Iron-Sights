@@ -69,6 +69,7 @@
 #include "port_hostptr.h"  /* PORT_WORD_IS_HOST (LP64-003) */
 #include "port_gfxwords.h" /* GFX_W1_DATA (LP64-003) */
 #include "port_dead_bodies.h" /* Visual Dead Bodies Kept (FORK-114) */
+#include "port_ammo_pickups.h" /* Ammo Pickups (FORK-135) */
 extern s32 g_PortFadeDbg;  /* the fade diagnostic (cl_fadedbg), defined beside posIsOnScreen */
 static void portFadeNote(PropRecord *prop, s32 state, s32 alpha, f32 foga);
 #endif
@@ -11428,6 +11429,13 @@ TICKOP propPickupByPlayer(PropRecord *prop, bool showstring)
             crate = (struct AmmoCrateRecord *)prop->obj;
 
             amount = get_ammo_in_magazine(crate);
+#ifndef TARGET_N64
+            amount = portAmmoPickupsScale(crate->ammoType, amount); /* Ammo Pickups (FORK-135) */
+            if (amount <= 0)
+            {
+                set_sound_effect_for_ammo_collection(crate->ammoType); /* taken, but empty */
+            }
+#endif
             add_ammo_to_inventory(crate->ammoType, amount, 1, showstring);
 
             op = TICKOP_FREE;
@@ -11460,6 +11468,9 @@ TICKOP propPickupByPlayer(PropRecord *prop, bool showstring)
                     ammoquantity *= g_SoloAmmoMultiplier;
                 }
 
+#ifndef TARGET_N64
+                ammoquantity = portAmmoPickupsScale(ammotype, ammoquantity); /* Ammo Pickups (FORK-135) */
+#endif
                 add_ammo_to_inventory(ammotype, ammoquantity, 0, showstring);
             }
 
@@ -11555,6 +11566,9 @@ TICKOP propPickupByPlayer(PropRecord *prop, bool showstring)
             {
                 s32 pickupqty = ammo_collected_from_weapon(wep);
 
+#ifndef TARGET_N64
+                pickupqty = portAmmoPickupsScale(ammo_type, pickupqty); /* Ammo Pickups (FORK-135) */
+#endif
                 if (pickupqty > 0)
                 {
                     if (check_cur_player_ammo_amount_in_inventory(ammo_type) < get_max_ammo_for_type(ammo_type))

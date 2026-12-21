@@ -763,6 +763,19 @@ padN_stickmode.
                       |            | too; gadgets and demo playback keep the
                       |            | original caps. Iron Sights > Aiming and
                       |            | Movement
+  ammo_pickups        | 1          | How much ammo each pickup gives (ammo
+                      |            | boxes, crates, guns on the floor):
+                      |            | 1 = original, 2 or 5 = that many times
+                      |            | as much (any whole number up to 10
+                      |            | works), -2 or -4 = a half or a quarter
+                      |            | (-3 = a third; lower reads as -4),
+                      |            | 0 = none. On top of the difficulty's
+                      |            | own bonus; explosives scale too, and a
+                      |            | half or quarter is saved up to the next
+                      |            | pickup. Gadgets, the starting loadout
+                      |            | and demo playback keep the original
+                      |            | amounts. Iron Sights > Aiming and
+                      |            | Movement
   number_format       | 0          | How the ammo counters group digits:
                       |            | 0 = the system's region, 1 = 1,000,
                       |            | 2 = 1.000, 3 = 1 000 (a thin gap),

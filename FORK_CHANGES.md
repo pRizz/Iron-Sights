@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-135](fork_changes/FORK-135.md) — Ammo Pickups: none, less or more ammo from each pickup
 - [FORK-134](fork_changes/FORK-134.md) — macOS: Metal pipelines are built while loading, not at first draw
 - [FORK-133](fork_changes/FORK-133.md) — Standard controller layouts: L1 no longer toggles Classic Mode
 - [FORK-132](fork_changes/FORK-132.md) — Windows: the render thread is joined before exit() starts

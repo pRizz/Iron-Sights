@@ -277,6 +277,17 @@ explosives included, and **Unlimited** lifts the caps so you always pick up
 everything. **Original** is the default. Gadgets and mission items keep their
 counts, and demo playback keeps the original caps.
 
+**Ammo Pickups**, below that, changes how much ammo each pickup gives: ammo
+boxes, ammo crates and guns on the floor, including the guns enemies drop.
+**None** gives no ammo at all, so a run lasts only as long as the ammo you
+start with; **1/4x** and **1/2x** give less, and **2x** and **5x** give more,
+explosives included. It works on top of the difficulty's own bonus (Agent
+already gives twice the original, Secret Agent one and a half times). At
+**1/2x** and **1/4x** the part of a pickup that does not make a whole round is
+saved for your next pickup of that ammo, so single grenades and rockets still
+come, only less often. **Original** is the default. Your starting weapons,
+gadgets, mission items and demo playback keep their original amounts.
+
 **Leaning**, on by default, lets you lean with **Z** (left) and **C** (right),
 rebindable as **Lean Left** and **Lean Right** in Controls. It is the game's
 own lean, the sidestep you could already do by strafing while aiming with the

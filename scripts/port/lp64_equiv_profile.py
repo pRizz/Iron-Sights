@@ -39,7 +39,8 @@ ALL_ON = {
     'enemy_boxes': 1, 'enemy_xray': 1,
     # Unlimited (0) is Ammo Capacity's strongest choice; Number Format's period (2) groups unlike
     # the C locale's System default, so the counters' text differs from the default profile's.
-    'ammo_capacity': 0, 'number_format': 2,
+    # 5x is Ammo Pickups' largest choice.
+    'ammo_capacity': 0, 'ammo_pickups': 5, 'number_format': 2,
     'always_crosshair_size': 150, 'always_health': 1, 'arc_crosshair': 1, 'baked_lighting': 1,
     'baked_lighting_strength': 150, 'close_hd_matches': 1, 'damage_indicators': 1, 'debrief_hit_map': 1,
     'decorative_pellets': 1, 'dual_ads': 1, 'explosive_rounds': 2, 'explosive_rounds_guards': 1, 'fog': 1,
