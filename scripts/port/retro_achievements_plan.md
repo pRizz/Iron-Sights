@@ -1,0 +1,250 @@
+# RetroAchievements plan
+
+Iron Sights will let a player log in to RetroAchievements (RA) once and earn
+the existing GoldenEye 007 set's achievements while playing, in casual mode.
+A player asked for it in
+[issue 19](https://github.com/pRizz/Iron-Sights/issues/19) after RA opened
+to recompilations and decompilation ports. The owner accepted this plan on
+2026-12-20 with the two decisions below. Acceptance is not evidence that any
+milestone works; the [milestone status](#milestone-status) records what has
+been built and verified.
+
+## Why, and on what terms
+
+RA's page for ports
+(<https://docs.retroachievements.org/general/recomps-and-decomps>, read
+2026-12-20) allows a decompilation port to use an existing set with no
+approval, on these terms:
+
+- **Casual mode only.** `rc_client_set_hardcore_enabled(client, 0)` right
+  after `rc_client_create`, and never 1. No hardcore unlocks and no
+  leaderboard entries. RA says hardcore for ports has no date and may never
+  come.
+- **The original game's set as it is.** A port gets no set of its own.
+- **One stable, unique User-Agent on every request**, in the form
+  `ClientName/1.0.0 (OSName) key/value`: no `/` in the client name, a
+  numeric version that only grows (a `-g<commit>` suffix is allowed), the
+  parentheses for the operating system only. An HTTP library's default
+  string, or another client's, is refused. An unregistered string shows an
+  "Unknown Emulator" warning achievement until RAdmin is sent the string by
+  on-site message.
+- **Store the username and the login token, never the password.**
+- **Never hardcode a game id, and never re-implement or hardcode trigger
+  logic.** The game is identified by the RA hash of the player's ROM, and
+  the server's set is evaluated by rcheevos.
+- **A decompilation answers the set's reads of console RAM addresses from
+  its native variables**, in the `read_memory` callback.
+- Port-specific achievement faults go to this project's issue tracker, not
+  to RA tickets.
+
+## The main work
+
+The set's logic reads N64 RAM by address. This port has no N64 RAM image:
+
+- Globals are host globals in the executable's own sections.
+- The heap is a 64 MB host arena (`portGetMempArena`, `port/src/pcsched.c`;
+  banks carved in `src/memp.c`), and game pointers are host pointers.
+- Data is little-endian. ROM data is swapped to host order as it loads.
+- No file maps a symbol to its N64 address. About 1,200 comments in `src/`
+  do (`//D:8004xxxx`, `//CODE.bss:800xxxxx`), for example `g_CurrentPlayer`
+  at `0x8007A0B0` (`src/game/player.c`) and `g_CheatActivated` at
+  `0x800696A0` (`src/game/front.c`). Many symbols have none.
+- On the 32-bit builds a record's field offsets match the ROM's (`struct
+  player`, `src/game/bondview.h`, is 0x2A80 bytes on the US build). On the
+  64-bit builds every pointer and display list command grows, so they do
+  not.
+
+RA sees N64 RAM as emulators hold it: 32-bit words in the host's byte order
+(rcheevos issue 302; N64Recomp's `recomp.h` holds it the same way). For an
+RA address A:
+
+| The set reads | True N64 address |
+|---|---|
+| 8 bits, a bit or a nibble at A | `0x80000000 \| (A ^ 3)` |
+| 16 bits at an even A | `0x80000000 \| (A ^ 2)` |
+| 32 bits or a float at A | `0x80000000 \| A` |
+
+rcheevos' N64 map is three regions of System RAM, RA addresses
+`0x000000-0x7FFFFF` for real addresses from `0x80000000`.
+
+How much of the set can be answered is not known until the addresses it
+reads are seen, so RA-002 is a study that stops for the owner's decision
+before any menu or pop-up is built. The set had 141 achievements when this
+was written (a search snippet, not the game page, which sits behind a bot
+check).
+
+## Owner's decisions (2026-12-20)
+
+1. **Fair play: block cheat-like features only.** Achievements stay active
+   with ADS, sprint, leaning, Suspend Points and the original game's cheat
+   menu, as on an emulator in casual mode. They pause, with a notice that
+   says why, while any of these is on: No Clip (`allow_noclip`), Unlock All
+   (`unlock_all`), Enemy Boxes and Enemy X-Ray (`enemy_boxes`,
+   `enemy_xray`), Explosive Rounds (`explosive_rounds`), Ludicrous Sprint
+   (`ludicrous_sprint`), or a debug switch that changes play (`GE_CHEATS`,
+   `GE_INVIS`, `GE_SPAWNXYZ`, `GE_SPAWNWEAPON`, `GE_GOTO`, `GE_SEED`,
+   `GE_NOAIGOV`, `GE_FORCEROOM`, `GE_ALLROOMS` and their like). RA-003 fixes
+   the exact list in one function.
+2. **Desktop first.** Windows x86 and x64, Linux and Steam Deck. The
+   browser, macOS and Apple TV are later milestones.
+
+## Goals
+
+- Log in once inside the game. Later starts log in with the stored token.
+- The set is the server's, evaluated by rcheevos' `rc_client`. Nothing about
+  an achievement is compiled into the game.
+- An achievement the port cannot answer shows as Unsupported and never
+  unlocks by mistake: a read of an address the map does not cover fails, and
+  is never answered with zeros.
+- Pop-ups for an unlock, progress, a challenge, the login summary,
+  completion, a server error and a fair-play pause, over menus and play.
+- A page listing the achievements with their state.
+- Every new screen and row works with keyboard, mouse and gamepad (and
+  browser touch when the browser milestone comes).
+- Nothing reaches the network until the player logs in.
+
+## Non-goals
+
+- Hardcore mode, leaderboards and anything RA reserves for hardcore.
+- A set of this port's own, or achievements for fork features.
+- Offline unlocks kept across restarts. rcheevos retries a failed unlock
+  while the game runs; one still pending at exit is lost.
+
+## Anti-goals
+
+- Never store, log or send anywhere but RA the player's password. Never
+  write the token to a log, a crash report, a save export or `midas.ini`.
+- Never copy RA's trigger logic or code-note text into the repository, a
+  test or a committed report. The memory map names decomp symbols.
+- Never start the client in a harness run (`GE_BENCH*`, `GE_INPUTPLAY`,
+  `GE_FRAMES`, the audits), a comparison build (`GE_COMPARE`), Pose Lab or
+  an oracle build.
+- Never enable hardcore, and never offer the option.
+- Never fetch, decode or upload anything during play that could have been
+  done while loading.
+
+## Design
+
+New fork files, flat under `port/src` and `port/include` as the rest of the
+fork is, with small hooks in upstream-owned files. Rules are pure functions
+with ROM-free tests; the shell around them is thin.
+
+| Piece | Files | Notes |
+|---|---|---|
+| rcheevos, a pinned release from its `master` branch (MIT) | `port/third_party/rcheevos/` and its `VENDORED.md` | Vendored by hand, as puff and picojson are. A directory exception in `.bright-builds-rules-checks.tsv`; its licence in `tools/THIRD_PARTY_NOTICES.txt` and the packagers' lists (`package_windows.py`, `package_linux.py`). Disc, zip and encrypted hashing compiled out. |
+| Build switch | `GE_RETROACHIEVEMENTS` in `CMakeLists.txt` | Off in the release packages until RA-005: every push to `main` is a release that players' games install. |
+| Memory view | `port/src/port_ra_memory.c`, `port/include/port_ra_memory.h` | Pure. An RA address is found in a sorted table of ranges and answered from host bytes by the rule in the table above. An unmapped byte fails the read, so rcheevos marks the achievements that use it Unsupported. |
+| Memory map | `port/src/port_ra_memmap_us.c` | Data only: rows of N64 address, host symbol or record field, and width. A field is named (`offsetof`, `sizeof`), so the 64-bit builds work; on a 32-bit build a static assertion holds each field's offset to its N64 offset. A heap record the set reaches through a pointer gets a stand-in N64 address in RAM the game never uses, returned when the pointer global is read. Bitfields are repacked to the N64 compiler's bit order. |
+| Client | `port/src/port_ra_client.c`, `port/include/port_ra.h` | `rc_client`'s life, login by token, the game loaded by the ROM's RA hash (the MD5 of the image in z64 order, over `romdataRom()`), the event handler, `portRaFrame` and `portRaIdle`. Every `rc_client` call is on the game thread. |
+| HTTP | `port/fast3d/enhanced_fonts_http.cpp` gains a request with a POST body and a User-Agent; new `port/src/port_http_async.cpp` | The transports are GET-only today, and nothing hands a body back to a callback. One shared helper: a worker thread a request, and a pump the game loop calls directly that hands finished requests to their callbacks. The browser build's pause rule will need the same shape. Existing callers do not change. |
+| Fair play | `port/src/port_ra_fairplay.c` | Pure: from the settings and switches to "active" or the reason for the pause. While paused the client is in spectator mode, which raises events and sends nothing. |
+| Login store | `port/src/port_ra_login.c` | `Data/RetroAchievements/login.ini` under `portRootPath()`: the username and token. Outside `midas.ini`, so Reset Settings never touches it. |
+| Pop-ups | `port/src/port_ra_toast.c` | Drawn where `portStateRender` is called (`src/boss.c`), the last thing on every screen, with `portHudPanel` and `portHudLabel` (`port/src/port_hud.c`). The sound is one of the ROM's, through `sndPlaySfx`: the port has no path for a sound that is not from the ROM. |
+| Pages | `port/src/port_ra_pages.c` | A new Iron Sights subsection, **Achievements**, in the Options folder and the watch: the account (log in, log out), pop-ups, sound and the list. Rows follow the trace of a recent setting (Ammo Pickups, FORK-135): `port_options.c`, `front.c`, `port_watchpages.c`, `port_option_help.c`, `tools/midas_ini_help.txt`, `port_settings_reset.c`, `settings_placement.py`. |
+| Password entry | the on-screen keyboard in `src/game/front.c` (`portOskOpen`) | It holds 21 characters of A-Z, 0-9 and four marks, unmasked. A password needs a masked mode, more length and every printable ASCII character, by keyboard, gamepad and, later, touch. |
+
+Hooks:
+
+- `src/boss.c`, after `lvlTick()`: `portRaFrame(g_ClockTimer)` runs
+  `rc_client_do_frame` once for each 60 Hz field the tick covered, so a
+  trigger that counts frames keeps an emulator's timing at any tick rate.
+  While the simulation is held it calls `rc_client_idle`.
+- `src/boss.c`, beside `portStateRender`: the pop-ups.
+- `port/src/port_state.c`: a Suspend Point that is loaded restores the
+  triggers' state when the point holds it, and resets it otherwise
+  (`rc_client_deserialize_progress_sized`).
+
+## Constraints
+
+- **Load before play.** Login, the set and the badges are fetched at boot or
+  from the menu, on worker threads. A badge that is not ready is left out of
+  its pop-up. `late_load_audit.py` must show no new late load.
+- **Per-frame cost.** `rc_client_do_frame` is game-thread work, not
+  drawing; RA-003 times it once in a profiled smoke run and records the
+  figure. A pop-up is a fixed number of triangles through an existing path:
+  its entry gives the triangles and draw calls, and it needs no benchmark.
+- **64-bit builds.** rcheevos and the new files compile at
+  `GE_POINTER_BITS=64` with no new warning class. The memory map never
+  reads a record through another type without its reviewed line.
+- **Settings placement, reset and input idioms** as `AGENTS.md` has them.
+- **Privacy.** A request carries the player's RA username and token, which
+  they gave for this, and nothing else of theirs.
+- **Browser pause rule** (later milestone). `rc_client`'s `server_call` is
+  called through a pointer, so it only starts a request and returns; the
+  pump hands the answer back from a direct call.
+
+## Milestones
+
+Each lands on `main` with its checks, its inventory entry and this file's
+status table brought up to date.
+
+**RA-000 - Plan.** This file, its line in `AGENTS.md` and the inventory
+entry (FORK-136).
+
+**RA-001 - Client skeleton.** rcheevos vendored; the build switch; the POST
+request and the async pump; the login store; a masked, keyboard-only login;
+hardcore off; the User-Agent; the game loaded by its hash; the session
+logged. Tests against a stub server.
+
+**RA-002 - Memory study (gate).** The memory view and a first map from the
+decomp's address comments. `scripts/port/ra_coverage.py` runs the game
+hidden with the owner's stored login and reports the achievements supported
+and unsupported and every address the map does not cover; the report stays
+local. Addresses for the symbols without a comment come from an N64 build's
+map (this tree's, if it builds, or the public decomp's). **Stop and show the
+owner the coverage**: the owner decides whether partial coverage ships.
+
+**RA-003 - Play.** The frame cadence, the fair-play pause, Suspend Points,
+pop-ups and sound, rich presence.
+
+**RA-004 - Menus.** The Achievements subsection, the account page with the
+extended on-screen keyboard on every input, the achievement list, and
+badges, fetched and cached while loading.
+
+**RA-005 - Release.** The owner sends the User-Agent to RAdmin; licences in
+the packages; `README.md` and `START-HERE.txt`; the switch on in CI; the
+`WHATS_NEW.md` line; an answer on the issue.
+
+**Later.** The browser build (first check that the page may call RA's
+server from another origin; `web_asyncify.py`), macOS, and Apple TV (the
+login file joins `port_tvos_store.m`'s list, and it has no keyboard row).
+
+## The owner's part
+
+- An RA account, and logging in inside the game. A session never types the
+  owner's password.
+- Reading the set's code notes on RA's site when a symbol needs naming.
+- The message to RAdmin with the final User-Agent (RA-005).
+
+## Verification
+
+- ROM-free, at every width `harness_widths.sh` offers and named in a
+  workflow: `test_ra_memory.sh` (8-, 16- and 32-bit reads, stand-in
+  pointers, a failed read for an unmapped byte) and `test_ra_client.sh`
+  (`rc_client` against a fake server in the same process: login by token, a
+  synthetic set, an unlock event, hardcore never on, one User-Agent on every
+  request), with the fair-play and login-store rules.
+- With the ROM, hidden and silent: the game against
+  `scripts/port/ra_stub_server.py` on 127.0.0.1 with a synthetic set keyed
+  to state the run can reach (the stage, Bond's health), expecting a
+  `ge: ra: unlocked` log line.
+- Against RA itself, run by the owner: `ra_coverage.py`, then a play-test of
+  a few achievements in `build_win/IronSights.exe`
+  (`worktree_build.py --install`) before a push that changes what a player
+  meets.
+- The standing checks: `bun scripts/bright-builds-check.ts all`, settings
+  placement and reset, the inventory and What's New checks, and the 64-bit
+  gate (`lp64_diagnostics.py gate`, `narrowing --check`,
+  `unprototyped --check`, `lp64_casts.py check`,
+  `lp64_overlays.py check --no-defects`).
+
+## Milestone status
+
+| Milestone | Status | Notes |
+|---|---|---|
+| RA-000 | Done (2026-12-20) | This plan, its `AGENTS.md` line and FORK-136. Documentation only: no game code, build or render. The facts under "Why, and on what terms" were read from RA's docs page on 2026-12-20; the forum announcement and the set's page were not read (a bot check refused them). The repository facts under "The main work" were read from the sources named there. |
+| RA-001 | Not started | |
+| RA-002 | Not started | |
+| RA-003 | Not started | |
+| RA-004 | Not started | |
+| RA-005 | Not started | |

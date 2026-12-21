@@ -488,6 +488,16 @@ from there. A worktree's gallery run passes its own executable.
   resuming, do not reopen its recorded decisions, never let it update a local,
   dirty or comparison build, and update its milestone status table before
   handing off.
+- RetroAchievements support (RA-000 to RA-005, FORK-136) follows the accepted
+  [RetroAchievements plan](scripts/port/retro_achievements_plan.md). Read it
+  before resuming and do not reopen its recorded decisions. Casual mode only:
+  never enable hardcore or offer it. Never type, store or log a player's
+  password, and never write the login token to a log, a crash report or
+  `midas.ini`. Never copy RetroAchievements' trigger logic or code-note text
+  into the repository, a test or a committed report; a read of an address the
+  memory map does not cover fails and is never answered with zeros. Never
+  start the client in a harness run or a comparison build. Update its
+  milestone status table before handing off.
 - Fonts, sharp text rendering and other original game assets follow the
   accepted [open assets plan](scripts/port/open_assets_plan.md). Read it before
   resuming, keep its provenance rules (drawn from scratch, MIT, no ROM-derived
