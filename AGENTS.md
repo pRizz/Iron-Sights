@@ -495,7 +495,11 @@ from there. A worktree's gallery run passes its own executable.
   password, and never write the login token to a log, a crash report or
   `midas.ini`. Never copy RetroAchievements' trigger logic or code-note text
   into the repository, a test or a committed report; a read of an address the
-  memory map does not cover fails and is never answered with zeros. Never
+  memory map does not cover fails and is never answered with zeros. The one
+  exception (owner decision, 2026-12-21) is a row of the console's level
+  memory, a record that only one level has or the player's record where
+  another level puts it: its members read 0 while that level is not loaded
+  (`RA_OTHER_LEVEL` in `port/src/port_ra_memmap_us.c`). Never
   start the client in a harness run or a comparison build; the one exception
   is a study build's report run (`scripts/port/ra_coverage.py`), which logs
   in with the owner's stored login and so is run only by the owner or with

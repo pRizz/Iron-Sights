@@ -5,7 +5,8 @@
 a player asked for RetroAchievements in
 [issue 19](https://github.com/pRizz/Iron-Sights/issues/19). RA-000 (the
 plan) and RA-001 (the client skeleton) are done, and RA-002 (the memory
-study) has its first piece, `ra report`. The code is built only with
+study) has reached its gate: the map answers 137 of the real set's 141
+achievements. The code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
 later milestone updates this entry and the plan's status table.
@@ -155,17 +156,20 @@ RetroAchievements. Neither had the fork.
     addresses: that level's room memory or files. The port cannot know
     what, and rcheevos gives up on an achievement for the session at the
     first failed read of one of its fixed addresses, which comes on the
-    title screen. So the map's `RA_OTHER_LEVEL` decides whether these rows
-    are of any use. As committed it is `PORT_RA_ABSENT_FAILS`: the read
-    fails, as the rule in `AGENTS.md` says (never answered with zeros),
-    and the 14 achievements that read only these addresses stay
-    unsupported. The view also has `PORT_RA_ABSENT_ZERO`: a member of a
-    record that is not there reads 0, while a byte no member covers still
-    fails, and so does one that falls, where two places of the player's
-    record overlap, on a part of the present record the map has no member
-    for. With the game's `-ma` table no address of the set falls on such a
-    part in any level. **Changing that line is the owner's decision**; it
-    changes the rule for these addresses.
+    title screen, so a read that failed there would leave the 14
+    achievements that read only these rows unsupported. So a member of
+    such a record **reads 0 while its level is not loaded** (owner
+    decision, 2026-12-21; `RA_OTHER_LEVEL` in the map is
+    `PORT_RA_ABSENT_ZERO`). It is the one exception to the rule that a
+    read the map cannot answer is never answered with zeros, and
+    `AGENTS.md` names it. A byte no member covers still fails, and so
+    does one that falls, where two places of the player's record overlap,
+    on a part of the present record the map has no member for; with the
+    game's `-ma` table no address of the set falls on such a part in any
+    level. What the set compares these members with was not read, so
+    whether any condition takes 0 for a meaning of its own is for
+    RA-003's play-test to show. `PORT_RA_ABSENT_FAILS` in that one line
+    restores the failed read.
   - **Not covered:** that stack byte, any other address in the console's
     heap, and `ptr_alarm_sfx`, a pointer to a sound record with no N64
     address, of which the set reads one byte.
@@ -178,12 +182,10 @@ RetroAchievements. Neither had the fork.
 - **Coverage of the real set** (GoldenEye 007, the owner's report run,
   2026-12-20): **123 of 141 achievements supported**, up from none; 18 are
   not, 17 for a heap address and 1 for the alarm pointer alone (120 of the
-  1,920 points listed). The heap study leaves that figure as it is, since
-  a level's record is not answered in another level. With
-  `RA_OTHER_LEVEL` changed to `PORT_RA_ABSENT_ZERO` in a local build
-  (report run, 2026-12-21, not committed) it is **137 of 141**: 14 more,
-  and the 4 left read the stack byte (3, one of them the alarm pointer
-  too) or the alarm pointer alone (1). The 21 achievements the client
+  1,920 points listed). With the console's level memory in the map and
+  its records reading 0 outside their level (report run, 2026-12-21) it
+  is **137 of 141**: 14 more, and the 4 left read the stack byte (3, one
+  of them the alarm pointer too) or the alarm pointer alone (1). The 21 achievements the client
   lists beyond the 141 are all supported. Supported means answered, not proved: 3 read a
   fixed `g_Props` slot and 10 a guard slot by its index, which hold the
   same thing as on the console only while the fork's settings spawn
@@ -519,3 +521,35 @@ names the plan and its rules).
   were read in their starting state only (no drone gun was destroyed and
   no door opened in a run). The 64-bit builds compile the new rows and
   nothing more.
+
+**Validation (RA-002, the 0 answer, 2026-12-21):** the owner allowed a
+level's record to read 0 in other levels, and `RA_OTHER_LEVEL` became
+`PORT_RA_ABSENT_ZERO`.
+
+- `ra_coverage.py` on a 32-bit Windows build of this change (as
+  `IronSights/1134-gba50ec85d (Windows) rcheevos/12.5`): **141
+  achievements, 4 unsupported**, with 12 addresses unanswered: the stack
+  byte, the alarm pointer's byte and 10 guard slots the title screen does
+  not have.
+- `ra_stub_server.py` on a build with all three switches passes both its
+  runs; the Windows game builds with them with no warning.
+- `test_ra_memory.sh` and `test_ra_client.sh` pass at 32 and 64 bits (the
+  view and its harness are unchanged from the study's commit).
+- The 64-bit gate in the goldeneye image, as before: 403, 454 and 452
+  files with none failed, `narrowing --check` (0), `unprototyped --check`
+  (3, all allowed), `lp64_pointer_types.py check` (121); the two trees
+  with the switches on, 487 and 485 files with none failed and no
+  narrowing. `lp64_casts.py check` (24), `lp64_overlays.py check
+  --no-defects` (1,668 sites), `bun scripts/bright-builds-check.ts all`
+  (0 findings), the inventory and What's New checks pass.
+- **A fault from the study's commit, fixed here.** CI's macOS test job
+  failed on it: `test_ra_memory.c` gave four of its regions their members
+  by position, which stopped short of the members that commit added;
+  GCC accepts that under `-Wextra` for an array filled by index and
+  clang does not. They name their members now, as the map's and the
+  client harness's regions already did. No clang is on this machine, so
+  the fix is checked by CI's run of this commit.
+- The live values of the study's validation above were read from a build
+  with this answer, so they stand for the committed build.
+- **Not done, not verified:** as above. No run played a level through to
+  see one of these 14 unlock or stay locked.

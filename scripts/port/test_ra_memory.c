@@ -118,10 +118,12 @@ static const PortRaField sMoverFields[] = {
 };
 
 static const PortRaRegion sRegions[] = {
-    [REGION_CODE] = { "code", 0x80000400u, 0x100, 0, 0, NULL, codeByte, NULL, 0 },
-    [REGION_FIXED] = { "fixed", FIXED, 0x100, 0, 0, NULL, NULL, sFixed, 7 },
-    [REGION_THINGS] = { "things", 0x80400000u, 4 * 0x10, 0x10, sizeof(Thing), locateThings, NULL, sThing, 4 },
-    [REGION_ONE] = { "one", 0x80500000u, 0x10, 0, 0, locateOne, NULL, sThing, 4 },
+    [REGION_CODE] = { .name = "code", .n64 = 0x80000400u, .size = 0x100, .byte = codeByte },
+    [REGION_FIXED] = { .name = "fixed", .n64 = FIXED, .size = 0x100, .fields = sFixed, .num_fields = 7 },
+    [REGION_THINGS] = { .name = "things", .n64 = 0x80400000u, .size = 4 * 0x10, .stride = 0x10,
+                        .host_stride = sizeof(Thing), .locate = locateThings, .fields = sThing, .num_fields = 4 },
+    [REGION_ONE] = { .name = "one", .n64 = 0x80500000u, .size = 0x10, .locate = locateOne, .fields = sThing,
+                     .num_fields = 4 },
     [REGION_MOVER] = { .name = "mover", .n64 = MOVER, .size = 0x200, .stride = 0x40, .locate = locateMover,
                        .fields = sMoverFields, .num_fields = 2, .places = sMoverPlaces, .num_places = 3,
                        .placed = moverPlaced, .absent = PORT_RA_ABSENT_ZERO },

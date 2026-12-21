@@ -85,12 +85,14 @@ enum {
 };
 
 /* What a record of one level reads as in another level, where the console
- * holds whatever that level put there: not answered, which keeps the
- * achievements that read it unsupported (rcheevos gives up on an
- * achievement at the first read of a fixed address that fails, and the
- * first such read is on the title screen). PORT_RA_ABSENT_ZERO would have
- * them read 0 there; that is the owner's to decide (FORK-136). */
-#define RA_OTHER_LEVEL PORT_RA_ABSENT_FAILS
+ * holds whatever that level put there: 0 for its members (owner decision,
+ * 2026-12-21). It is the one place the map answers with a value the game
+ * does not hold. rcheevos gives up on an achievement for the session at the
+ * first read of a fixed address that fails, and the first such read is on
+ * the title screen, so a read that failed there would leave every
+ * achievement that reads these rows unsupported. PORT_RA_ABSENT_FAILS
+ * restores that. */
+#define RA_OTHER_LEVEL PORT_RA_ABSENT_ZERO
 
 #define N64_CODE 0x80000400u       /* where the console puts the start of the ROM's code */
 #define N64_DATA 0x80020D90u       /* the game's data; its bss follows */
