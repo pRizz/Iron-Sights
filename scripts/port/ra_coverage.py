@@ -1,7 +1,9 @@
 """RetroAchievements coverage against the real set (FORK-136, RA-002;
-scripts/port/retro_achievements_plan.md).
+scripts/port/retro_achievements_plan.md), and what the set's logic costs a
+frame (RA-003).
 
     python scripts/port/ra_coverage.py --exe build_win/IronSights.exe
+    python scripts/port/ra_coverage.py --exe build_win/IronSights.exe --stage 33 --frames 3600
 
 Runs a study build (`worktree_build.py --define GE_RETROACHIEVEMENTS=ON
 --define GE_RA_STUDY=ON`) once, hidden and silent, in its own folder, with
@@ -9,6 +11,12 @@ GE_RA_STUDY_REPORT=1: the game logs in to RetroAchievements with the
 owner's stored login, loads the set for its ROM, writes `ra report`'s file
 and is stopped. The file is copied to --out (default: build_win/ra-study in
 this checkout, which Git ignores) and the run's folder is deleted.
+
+The run loads the set in rcheevos' spectator mode: it starts no session on
+RetroAchievements and can send no unlock, whatever the set's logic meets.
+With --stage the game goes straight into that mission (GE_STAGE's number),
+and --frames is how many frames the set's logic runs before the report is
+written; the run then prints what rc_client_do_frame cost a frame.
 
 This is the one hidden run that reaches RetroAchievements, and it uses the
 owner's account: run it only as the owner, or when the owner has said a
@@ -34,7 +42,9 @@ LOGIN = Path('Data')/'RetroAchievements'/'login.ini'
 REPORT = Path('Data')/'RetroAchievements'/'coverage.txt'
 WRITTEN = 'ge: ra: study report written'
 SHOWN = ('ge: ra: STUDY RUN', 'ge: ra: client ready', 'ge: ra: login failed',
-         'ge: ra: game "', 'ge: ra: the game was not loaded', 'ge: ra: no HTTPS', WRITTEN)
+         'ge: ra: game "', 'ge: ra: the game was not loaded', 'ge: ra: no HTTPS',
+         "ge: ra: study: the set's logic", 'ge: ra: met, not sent', 'ge: ra: unlocked',
+         'ge: ra: server warning', 'ge: ra: rich presence', 'ge: ra: achievements paused', WRITTEN)
 
 
 def main_build(repo=REPO):
@@ -48,8 +58,9 @@ def summary(report_text):
     return [line for line in report_text.splitlines() if line.startswith(('client:', 'game:', 'achievements:'))]
 
 
-def run(exe, rom, login, folder, seconds, visible):
-    """Run a copy of EXE in FOLDER until its report is written or SECONDS pass; returns its log."""
+def run(exe, rom, login, folder, seconds, visible, stage=None, frames=None):
+    """Run a copy of EXE in FOLDER until its report is written or SECONDS pass; returns its log.
+    STAGE starts that mission (GE_STAGE) and FRAMES is how long the set's logic runs first."""
     copy = folder/exe.name
     shutil.copy2(exe, copy)
     for dll in exe.parent.glob('*.dll'):
@@ -60,6 +71,10 @@ def run(exe, rom, login, folder, seconds, visible):
     env = dict(os.environ)
     env.update(GE_ROM=str(rom), GE_RA_STUDY_REPORT='1', GE_NOMSGBOX='1', GE_NOUPDATE='1', GE_NOINPUT='1',
                GE_FRAMES='2000000000', SDL_AUDIODRIVER='dummy')
+    if stage is not None:
+        env['GE_STAGE'] = str(stage)
+    if frames is not None:
+        env['GE_RA_STUDY_FRAMES'] = str(frames)
     if not visible:
         env['GE_WINDOW_HIDDEN'] = '1'
     log = folder/'log.txt'
@@ -88,6 +103,9 @@ def main():
     parser.add_argument('--out', type=Path, default=REPO/'build_win'/'ra-study',
                         help='where the report is kept (default: build_win/ra-study, ignored by Git)')
     parser.add_argument('--seconds', type=float, default=120.0, help='the longest the game runs (default 120)')
+    parser.add_argument('--stage', type=int, help="a mission to play the frames in, by GE_STAGE's number (33 is Dam)")
+    parser.add_argument('--frames', type=int,
+                        help="frames of the set's logic before the report is written (default 60)")
     parser.add_argument('--visible', action='store_true', help='show the game window (hidden by default)')
     args = parser.parse_args()
     exe = args.exe.resolve()
@@ -98,7 +116,7 @@ def main():
     rom = ra_stub_server.find_rom()
     folder = Path(tempfile.mkdtemp(prefix='midas-ra-coverage-'))
     try:
-        log = run(exe, rom, args.login, folder, args.seconds, args.visible)
+        log = run(exe, rom, args.login, folder, args.seconds, args.visible, args.stage, args.frames)
         for line in log.splitlines():
             if line.startswith(SHOWN):
                 print('   ', line)

@@ -1,12 +1,15 @@
-# FORK-136 — RetroAchievements: client and memory map behind a build switch (off in releases)
+# FORK-136 — RetroAchievements: client, memory map and play behind a build switch (off in releases)
 
 **Status:** in progress, and in no release. The owner accepted
 [the plan](../scripts/port/retro_achievements_plan.md) on 2026-12-20, after
 a player asked for RetroAchievements in
 [issue 19](https://github.com/pRizz/Iron-Sights/issues/19). RA-000 (the
-plan) and RA-001 (the client skeleton) are done, and RA-002 (the memory
-study) has reached its gate: the map answers 138 of the real set's 141
-achievements. The code is built only with
+plan) and RA-001 (the client skeleton) are done, RA-002 (the memory
+study) has reached its gate, the map answering 138 of the real set's 141
+achievements, and RA-003 (play: the fair-play pause, Suspend Points,
+pop-ups, the sound and rich presence) is built and checked by harness
+and stand-in server, with the owner's play-test of a few achievements
+still to come. The code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
 later milestone updates this entry and the plan's status table.
@@ -209,8 +212,8 @@ RetroAchievements. Neither had the fork.
 - **Each tick** `src/boss.c` calls `portRaFrame(g_ClockTimer)` after
   `lvlTick()`: the set's logic runs once for each 60 Hz field the tick
   covered (at most 12), and the client only idles while the simulation is
-  held. With no client the call is one test. It draws nothing and asks the
-  GL driver nothing.
+  held or achievements are paused (RA-003, below). With no client the
+  call is one test. It draws nothing and asks the GL driver nothing.
 - **Requests** go through a new request form of the shared transports
   ([FORK-052](FORK-052.md): a POST body, the caller's User-Agent, any status
   with its body) and `port/src/port_http_async.cpp`: a worker thread a
@@ -279,9 +282,15 @@ RetroAchievements. Neither had the fork.
   temporary folder, hidden and silent, with a copy of the owner's login
   file that it never reads or prints and deletes with the folder, and
   keeps the report in the checkout's ignored `build_win/ra-study`. It
-  takes well under a minute. It shows the owner as playing on
-  RetroAchievements for that long, and cannot unlock anything it would not
-  in play.
+  takes well under a minute. Since RA-003 the run loads the set in
+  rcheevos' spectator mode, set before the set is asked for: rcheevos
+  then starts no session and sends no ping, so the run no longer shows
+  the owner as playing, and it can send no unlock whatever its frames
+  meet (`ge: ra: met, not sent: <title>`). That is what lets it be run
+  into a mission to time the set's logic: `--stage N` (`GE_STAGE`) and
+  `--frames N` (`GE_RA_STUDY_FRAMES`, 60 by default) choose where and for
+  how long, and the run logs `ge: ra: study: the set's logic: <frames>,
+  mean, most`. It logs in and fetches the set, and nothing more.
 - **`GE_RA_STUDY_PEEK="<address>:<bytes>,..."`** makes a study build log
   once a second what the map answers for each of RetroAchievements'
   addresses listed. It needs no login and reaches nothing, so it works in
@@ -295,8 +304,153 @@ RetroAchievements. Neither had the fork.
   refuse a tree that has it. `worktree_build.py --define` builds a worktree
   with either ([FORK-102](FORK-102.md)).
 
+**Play (RA-003), in a build with the switch on:**
+
+- **Fair play** (`port/src/port_ra_fairplay.c`, pure) is the one list of
+  what pauses achievements. They stay active with ADS, sprint, leaning,
+  Suspend Points and the original game's cheat menu, and pause while any
+  of these is on, the first giving the reason shown: a debug switch that
+  changes play, Allow Noclip, Unlock All (the setting, or `GE_UNLOCKALL`
+  over it), Enemy Boxes, Enemy X-Ray, Explosive Rounds, Ludicrous Sprint.
+  Decisions made here, for the owner to confirm:
+  - Explosive Rounds pauses only at Explosive. Its Visual value draws the
+    blast and hurts nothing, so it does not pause.
+  - The debug switches are 33, each of which changes what happens in a
+    mission or starts one another way than through the menus:
+    `GE_CHEATS`, `GE_INVIS`, `GE_SPAWNXYZ`, `GE_SPAWNWEAPON`,
+    `GE_SPAWNLOOK`, `GE_GOTO`, `GE_SEED`, `GE_NOAIGOV`, `GE_FORCEROOM`,
+    `GE_ALLROOMS`, `GE_NOVISCRIPT`, `GE_STAGE`, `GE_STAGE_AFTER`,
+    `GE_DIFF`, `GE_MENU`, `GE_MP`, `GE_KILLBOND`, `GE_PLAYKILL`,
+    `GE_FIXEDTICK`, `GE_TICKMAXSTEP`, `GE_NOTICKCARRY`, `GE_AGRATE`,
+    `GE_AIMLAG`, `GE_AIMISO`, `GE_ANIM_ZERO`, `GE_OBJTEST`,
+    `GE_BENCH_WEAPON`, `GE_LOADTOUR`, `GE_REINFORCEMENTS_EVERY`,
+    `GE_REINFORCEMENTS_FORCE`, `GE_UNWEDGE_OFF`, `GE_UNWEDGE_OLDB` and
+    `GE_WALLFIX_OFF`. A switch that only draws, logs, measures or picks a
+    renderer path is not on the list, and neither is `GE_TICKHZ` (the
+    tick rate is a setting, and the set's logic runs once a 60 Hz field
+    at any rate) or `GE_CONCMD` (the stand-in run's login uses it). The
+    harness variables are `port_ra_core.c`'s list as before: with one of
+    those there is no client at all.
+  - A new fork setting or switch that changes play is added to this list
+    with its menu name; nothing checks that yet.
+- **What a pause is** (`port/src/port_ra_play.c`). The plan had the
+  client in rcheevos' spectator mode with the set's logic still running.
+  That would mark an achievement met during a pause as earned for the
+  rest of the session without sending it, so it could not be earned
+  again until the game was restarted. So while paused the client is in
+  spectator mode, which sends nothing, **and the set's logic is not run
+  at all** (the client only idles): nothing can be earned, counted or
+  used up. When the pause ends spectator mode is lifted and the set's
+  progress is reset (`rc_client_reset`): every achievement must see its
+  conditions false before it can be earned, as after a load, and counts
+  start again. The log says `ge: ra: achievements paused: <reason>` and
+  `ge: ra: achievements active again; the set's progress starts afresh`,
+  and `ra status` in the console says which holds and why.
+  - A setting can be turned off and play goes on. A debug switch holds
+    for the whole run, so with one the client is put in spectator mode
+    before the set is asked for; rcheevos then keeps the mode for the
+    game, starts no session and sends no ping.
+  - The fair-play look is five setting reads and one test a tick, and the
+    environment is read once.
+- **Suspend Points.** Saving a point writes the set's progress beside it,
+  in `<the point's file>.ra` (`portRaStateSaved`, called from
+  `stateWrite` in `port/src/port_state.c`): rcheevos' own format with its
+  own checksum, a few kilobytes, with no login in it. A point saved with
+  no set loaded removes an older side file, so its load cannot find
+  another point's progress. Loading a point (`portRaStateLoaded`, from
+  `stateApply`) restores that progress, and resets the set's progress
+  when the point has none or the file is not this set's or is damaged,
+  so a count made after the save never carries into the state before
+  it. The log says `ge: ra: suspend point loaded: the set's progress was
+  restored` or `reset`. The 64-bit builds have no Suspend Points and so
+  no hook. A slot's `.bak` copy of its earlier point, which the game
+  never loads, has no progress of its own: a player who puts one back by
+  hand gets the later point's progress with it.
+- **Pop-ups** (`port/src/port_ra_toast.c`, pure: what is on screen at a
+  given millisecond; `port/src/port_ra_game.c` draws it). Top right,
+  under the Suspend Points notice's row, 190 units wide or the view's
+  width less 16, drawn where `portStateRender` is and so over every
+  screen:
+  - one **pop-up** at a time from a queue of 8, each for its kind's time
+    with a 0.2 s fade in and 0.4 s out: ACHIEVEMENT UNLOCKED (title,
+    "N points - description", 5 s), RETROACHIEVEMENTS (the game and
+    "name: N of M earned[, K not supported]" as the set loads, 5 s; a
+    red one for a failed login, a refused request, a lost connection or
+    the server's own notice, 6 s), GAME COMPLETED (8 s), ACHIEVEMENTS
+    PAUSED (the reason and "Turn it off to earn achievements." or, for a
+    switch, "Start the game without it to earn achievements.", 6 s;
+    said again as each mission starts while the pause lasts),
+    ACHIEVEMENTS ACTIVE (3 s), and NOT AWARDED (a study run, which can
+    send nothing). The same pop-up is not queued twice; a full queue
+    gives up its oldest waiting pop-up that is not an unlock or
+    completion, and drops the new one only when all that wait are.
+  - the **progress line**, "12/20  title", for the one achievement
+    rcheevos reports progress for, until rcheevos hides it;
+  - the **challenges**, up to four titles under CHALLENGE, each until its
+    challenge ends. Both are cleared when the set's progress is reset or
+    replaced, and rcheevos says afresh what is under way.
+  - Text is the set's, as printable ASCII (`portRaToastAscii`:
+    typographic quotes, dashes and the ellipsis written plainly, any
+    other character as `?`), cut to the panel's width by `portHudLabel`.
+    There are no badges: RA-004 fetches them.
+  - **The server's own notices.** The server puts its warnings in a set
+    as achievements numbered from 101,000,001, which rcheevos raises as
+    earned and never sends. With the real set every session gets
+    "Warning: Unknown Emulator" until RetroAchievements has this
+    client's User-Agent on its list (RA-005). They are shown as a red
+    RETROACHIEVEMENTS notice with no sound and logged as `ge: ra: server
+    warning: <title>`, never as an unlock.
+  - **Triangles and draw calls** (not benchmarked: a fixed number of
+    triangles through an existing path). Nothing is drawn, and the hook
+    is one test, unless something is on screen. A pop-up is two fill
+    rectangles (`portHudPanel`) and two or three lines of text
+    (`portHudLabel`, the game's text path: a textured rectangle a
+    character); the progress line two rectangles and one line; the
+    challenges two rectangles and up to five lines. A pop-up with its
+    three lines full is about 110 characters, so about 224 triangles;
+    at FORK-111's 155 ns a triangle that is about 35 microseconds a
+    frame for the seconds it shows, and the most all three can come to
+    together, about 330 characters, is near 0.1 ms. No setting turns
+    them off yet (RA-004's page has the pop-up and sound rows); logging
+    out, or a build without the switch, draws none.
+  - **Input:** a pop-up is a notice. It takes no input, holds none and
+    stops nothing, on any of the four inputs.
+- **The sound** is one of the ROM's, the lift's bell
+  (`TRAIN_SLIDE_DOOR_SLIDE_SFX`, through `sndPlaySfx` as the lifts ring
+  it), for an unlock and for completion. It rings as the pop-up comes up
+  and not as the achievement is earned (`portRaPlayView`,
+  `portRaToastRings`): a mission's end can earn several in one frame,
+  and a capture of two earned together had both bells in one moment, so
+  each rings with its own pop-up, 5 s apart, and one that waits behind
+  another notice rings when its turn comes. A notice has no sound.
+  Measured, not heard: in a capture of the stand-in run
+  (`GE_AUDIO_CAPTURE`), compared sample for sample with a paused run's,
+  whose mix is the same until the bell, one bell is about 1.2 s long
+  with its loudest tenth of a second at an RMS of 1,780 of 32,768, under
+  the boot music's 4,500 beside it; the two together had been 3,570.
+- **Rich presence** is rcheevos' own: it evaluates the set's script from
+  the memory map and sends the line with its ping (first 30 s after the
+  set loads, then every two minutes, and none while no frame has run).
+  The game adds only two things: `ge: ra: rich presence: the set has a
+  script` or `none` as the set loads, and the line itself in `ra
+  status`. The line is not logged.
+- **What the set's logic costs** is counted by the client itself (the
+  host clock around each tick's frames) and given by `ra status` and by
+  a study run's log line. With the real set, all 141 achievements active
+  (a study run applies no unlocks), hidden, on the 32-bit Windows build
+  on this laptop: **84 microseconds a 60 Hz frame in a mission** (Dam,
+  1,847 frames: mean 83.6, most 343; Control, 1,846 frames: mean 86.3,
+  most 452) and 81 on the title screen (58 frames, most 176). That is
+  0.5% of a 16.7 ms frame, on the game thread; a player who has earned
+  some has fewer active and pays less. The plan asked for a profiled
+  smoke run; this is the client's own count instead, since a smoke
+  route is a harness run and a harness run never has a client.
+
 **Hooks in files other work shares:** `src/boss.c` (four lines after
-`lvlTick()`, under `GE_RETROACHIEVEMENTS`), `port/src/romdata.c` (four lines
+`lvlTick()`, and six beside `portStateRender` for the pop-ups, under
+`GE_RETROACHIEVEMENTS`), `port/src/port_state.c` (the set's progress
+beside a Suspend Point: six lines in `stateWrite` and eight in
+`stateApply`, under the same), `port/src/romdata.c` (four lines
 where the image is accepted, under the same), `port/src/port_console.c` and
 `port_console.h` (the secret line, compiled always and unused without the
 switch; the `ra` command and its help line under the switch),
@@ -309,11 +463,15 @@ as in no release yet).
 **Sources:** [the plan](../scripts/port/retro_achievements_plan.md);
 `port/src/port_ra_client.c`, `port_ra_core.c`, `port_ra_login.c`,
 `port_ra_memory.c`, `port_ra_memmap_us.c`, `port_ra_report.c`,
-`port_ra_study.c`,
+`port_ra_study.c`, `port_ra_fairplay.c`, `port_ra_toast.c`,
+`port_ra_play.c`, `port_ra_game.c`,
 `port_ra_rcheevos_prefix.h`, `port_http_async.cpp`;
 `port/include/port_ra.h`, `port_ra_core.h`, `port_ra_memory.h`,
-`port_ra_report.h`, `port_http_async.h`; `port/third_party/rcheevos`;
-`scripts/port/test_ra_client.{sh,c}`, `test_ra_memory.{sh,c}`,
+`port_ra_report.h`, `port_ra_fairplay.h`, `port_ra_toast.h`,
+`port_ra_play.h`, `port_ra_game.h`, `port_http_async.h`;
+`port/third_party/rcheevos`;
+`scripts/port/test_ra_client.{sh,c,h}`, `test_ra_client_play.c`,
+`test_ra_play.{sh,c}`, `test_ra_memory.{sh,c}`,
 `ra_stub_server.py`, `ra_coverage.py`; `AGENTS.md` (the line under Repo-Local Guidance that
 names the plan and its rules).
 
@@ -612,3 +770,108 @@ level's record to read 0 in other levels, and `RA_OTHER_LEVEL` became
   the set's note and on where the console's permanent memory ends, not
   on a console's memory; a condition that wants another byte of that
   pointer would see the stand-in's.
+
+**Validation (RA-003, 2026-12-21):**
+
+- `bash scripts/port/test_ra_play.sh`, new, passes at 32 and 64 bits in
+  the goldeneye image and is in the Windows release workflow's tests
+  step. It compiles the two pure files with `-Wall -Wextra -Werror` and
+  holds: every fair-play reason, their order, Explosive Rounds' two
+  values, each name and notice, the switch list's first and last; text
+  made printable ASCII; the queue on a made-up clock that wraps during
+  the case (one at a time, each kind's time, the fades, a pop-up
+  beginning once, which kinds ring, no duplicate, what a full queue
+  gives up); the progress line and the challenges.
+- `bash scripts/port/test_ra_client.sh` passes at 32 and 64 bits with
+  three more cases beside rcheevos and the stand-in server
+  (`test_ra_client_play.c`). **Play:** the login summary; the server's
+  notice shown as one, with no unlock, sound or request; `ra status`
+  (active, the presence line the made-up script gives, the cost line); a
+  challenge shown and hidden; a pause by Enemy X-Ray during which 30
+  frames with every condition true earn nothing and send nothing, the
+  reason changing to Allow Noclip, the notice said again at a mission's
+  start and not in the menus; the pause's end, after which what was
+  already true earns nothing until it has been false; an unlock with one
+  award in casual mode (`h=0`), its pop-up's two lines, and the bell
+  ringing when the pop-up comes up and not before; a Suspend Point
+  saved at a count of 4 of 10 and loaded at 7, which goes on from 4; a
+  point with no side file and a damaged side file, each resetting the
+  count; completion with its pop-up and bell; logout clearing the
+  pop-ups, and a save after it removing the side file. **A debug
+  switch** (`GE_INVIS`): no `startsession`, the notice naming the
+  switch, nothing earned or sent with every condition met. **The study
+  run:** no `startsession`, `met, not sent`, no award, no bell, and its
+  cost line.
+- `python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe`
+  on a 32-bit Windows build with all three switches passes its four
+  runs, hidden and silent, as `IronSights/1135-ged1ff9ef3 (Windows)
+  rcheevos/12.5`: the password and token runs as before, with each
+  unlock's pop-up queued, and the token run going on to the first ping, which
+  carries the made-up script's rich presence line; a run with Enemy
+  X-Ray on in its `midas.ini` (3 requests, `achievements paused: Enemy
+  X-Ray`, no award); and a run with `GE_INVIS=1` (`login2` and
+  `achievementsets` only, rcheevos' `spectating`, `achievements paused:
+  GE_INVIS`). `--env NAME=VALUE` is new, and a run's pictures and sound
+  capture are kept in a folder of its name under `--keep`. Pictures from
+  one such run (1920x1081, deleted since) showed the login summary and
+  an unlock's pop-up top right inside the 4:3 band; the text sizes were
+  raised a little afterwards and not pictured again.
+- The sound capture above was of that script's runs.
+- This change was then put on top of the alarm pointer's commit, and
+  the three harnesses, the Windows build (no warning), the stand-in
+  run's four runs and the cast and overlay checks passed again on the
+  two together. The gate's trees were not compiled again: the two
+  changes share no source file.
+- The real set's cost: `python scripts/port/ra_coverage.py` with the
+  owner's stored login, hidden, in spectator mode, three runs (title
+  screen; `--stage 33 --frames 3600`; `--stage 23 --frames 3600`), the
+  figures above. A fourth on the final build (`--stage 33 --frames
+  1800`: 947 frames, mean 85.1, most 293) reported 141 achievements, 4
+  unsupported (that build was from before the alarm pointer's row
+  above, which makes it 3), `rich presence: the set has a script`, and
+  `server warning: Warning: Unknown Emulator` where the earlier runs
+  had logged it as met and not sent.
+- The Windows game builds with the three switches with no warning. A
+  build without the switch compiles none of the new files; the hooks
+  are under `GE_RETROACHIEVEMENTS`.
+- The 64-bit gate in the goldeneye image (6 min 44 s for five trees):
+  CI's three trees compiled 403, 454 and 452 files with none failed,
+  `narrowing --check` (0), `unprototyped --check` (3, all allowed) and
+  `lp64_pointer_types.py check` (121, as pinned); the two trees with the
+  switch and the study switch on, Linux and MinGW x64, compiled 491 and
+  489 files with none failed, no narrowing and no unprototyped call in
+  the new files. `lp64_casts.py check` (24) and `lp64_overlays.py check
+  --no-defects` (1,668 sites: the new files add none) with
+  `test_lp64_overlays.py` (88 tests) pass on the host with the new
+  files tracked.
+- `bun scripts/bright-builds-check.ts all` (0 findings),
+  `test_harness_widths.sh`, the settings placement and reset checks
+  (no setting is added), the PERF marker, inventory and What's New
+  checks.
+- No benchmark (the reasons are with the triangle figures above), no
+  gallery, and no late-load audit: the audit's runs are harness runs,
+  which never have a client, so it cannot show a pop-up or ring the
+  bell. Both use what is already loaded: the game's own text path and
+  fonts, and a sound from the bank the lifts use. The one new file work
+  is a Suspend Point's side file, read and written as the point is.
+- **Not done, not verified:**
+  - **No achievement has been earned in play.** Nothing here has been
+    played against RetroAchievements beyond the hidden spectator runs
+    above, which send no unlock: the owner's play-test of a few
+    achievements is what RA-003 still waits on, and it is where a wrong
+    row of the map, a pop-up that reads badly on a real screen or a
+    bell that is too quiet or too loud would show.
+  - Suspend Points with a set loaded are held by the harness only; no
+    point was saved or loaded in the game with a client running (the
+    Suspend Point audit is a harness run).
+  - The pop-ups were pictured once, at one window size, on the title
+    screen: not in a mission, in split screen, at 4:3 or with the Steam
+    Deck's or a small window's view, and the progress line and the
+    challenges have not been pictured at all.
+  - The bell was measured, not heard, and only over the boot music.
+  - The 64-bit builds compile the new files and nothing more; no Linux
+    game was linked or run with the switch on.
+  - Rich presence was seen working with the made-up script only. The
+    real set has a script; what it reads, and so whether the line it
+    gives is right, is not known: the study report lists achievements'
+    references, not the script's, and no run looked at the line.

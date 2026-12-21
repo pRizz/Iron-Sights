@@ -869,6 +869,12 @@ void bossMainloop(void)
                                * until opened or while fonts are unloaded. */
                                 extern Gfx *portConRender(Gfx *gdl);
                                 gdl = portStateRender(gdl);
+#ifdef GE_RETROACHIEVEMENTS
+                                {   /* FORK-136: the achievement pop-ups, under the console alone */
+                                    extern Gfx *portRaToastRender(Gfx *gdl);
+                                    gdl = portRaToastRender(gdl);
+                                }
+#endif
                                 gdl = portConRender(gdl);
                             }
 #endif

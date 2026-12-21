@@ -9,35 +9,25 @@
  *   test_ra_client harness DIR       a harness run reaches nothing
  *   test_ra_client down DIR          a stored login and no connection
  *   test_ra_client study DIR         a study build's report run
+ *   test_ra_client play DIR          RA-003: the pause, the pop-ups, a Suspend Point (test_ra_client_play.c)
+ *   test_ra_client switch DIR        RA-003: a run with a debug switch that changes play
  */
 #include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
 
-#include "port_http_async.h"
-#include "port_ra.h"
 #include "port_ra_memory.h"
-
-#define CHECK(cond)                                                              \
-    do {                                                                         \
-        if (!(cond)) {                                                           \
-            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
-            exit(1);                                                             \
-        }                                                                        \
-    } while (0)
-
-#define TEST_PASSWORD "hunter2-not-a-real-password"
-#define TEST_TOKEN "TOKENabc123XYZ"
+#include "test_ra_client.h"
 
 /* ---- what the client calls in the game ------------------------------------ */
 
-static char sLog[32768];
+char gTestLog[32768];
+#define sLog gTestLog
 
 /* This harness's memory map (the game's is port_ra_memmap_us.c): one word,
  * at the console's 0x80000020. */
-static uint32_t sMapped = 7;
-static const PortRaField sMappedField[] = { { 0, 1, 0, 4, PORT_RA_VALUE, 0, &sMapped, 0, 0, NULL } };
+uint32_t gTestMapped = 7;
+static const PortRaField sMappedField[] = {
+    { .offset = 0, .count = 1, .step = 0, .width = 4, .kind = PORT_RA_VALUE, .host = &gTestMapped },
+};
 static const PortRaRegion sMappedRegion[] = {
     { .name = "harness", .n64 = 0x80000020u, .size = 4, .fields = sMappedField, .num_fields = 1 },
 };
@@ -93,21 +83,39 @@ const char *portRootPath(const char *name)
     return path;
 }
 
+/* The game's side of play (port_ra_game.h), as a test sets it. */
+PortRaFairInput gTestFair;
+int gTestStage = -1;
+int gTestSounds;
+unsigned long long gTestMicros = 1000000ull;
+
+void portRaGameFairInput(PortRaFairInput *out)
+{
+    *out = gTestFair;
+}
+
+unsigned long long portRaGameMicros(void)
+{
+    return gTestMicros;
+}
+
+int portRaGameStage(void)
+{
+    return gTestStage;
+}
+
+void portRaGameSound(int toast_kind)
+{
+    (void) toast_kind;
+    gTestSounds++;
+}
+
 /* ---- the stand-in server (port_http_async.h's functions) ------------------- */
 
-#define MAX_REQUESTS 64
-
-typedef struct Request {
-    char api[32];         /* the r= value */
-    char agent[200];
-    char post[512];
-    PortHttpDone done;
-    void *user;
-    int handed;
-} Request;
-
-static Request sRequests[MAX_REQUESTS];
-static int sRequestCount;
+Request gTestRequests[MAX_REQUESTS];
+int gTestRequestCount;
+#define sRequests gTestRequests
+#define sRequestCount gTestRequestCount
 static int sServerDown; /* answer nothing: no connection */
 
 static const char *const sSetJson =
@@ -130,6 +138,7 @@ static const char *const sSetJson =
     "{\"ID\":7004,\"Title\":\"In The Map\",\"Description\":\"d\",\"Flags\":3,\"Points\":1,"
     "\"MemAddr\":\"0xH0020=9\",\"Author\":\"a\",\"BadgeName\":\"00004\",\"Created\":1,\"Modified\":1}"
     "],\"Leaderboards\":[]}]}";
+const char *gTestSetJson;
 
 int portHttpAsyncAvailable(void)
 {
@@ -205,10 +214,16 @@ void portHttpAsyncPump(void)
                        "\"Error\":\"Invalid User/Password combination. Please try again\"}";
             }
         } else if (strcmp(request->api, "achievementsets") == 0) {
-            body = sSetJson;
+            body = gTestSetJson != NULL ? gTestSetJson : sSetJson;
         } else if (strcmp(request->api, "awardachievement") == 0) {
-            body = "{\"Success\":true,\"Score\":100,\"SoftcoreScore\":27,\"AchievementID\":7002,"
-                   "\"AchievementsRemaining\":1}";
+            static char award[160];
+            const char *a = strstr(request->post, "a=");
+
+            /* the play case's last achievement (7103) leaves none */
+            snprintf(award, sizeof(award), "{\"Success\":true,\"Score\":100,\"SoftcoreScore\":27,"
+                     "\"AchievementID\":%d,\"AchievementsRemaining\":%d}", a != NULL ? atoi(a + 2) : 0,
+                     a != NULL && atoi(a + 2) == 7103 ? 0 : 1);
+            body = award;
         }
         answer.answered = 1;
         answer.status = 200;
@@ -219,7 +234,7 @@ void portHttpAsyncPump(void)
     }
 }
 
-static const Request *findRequest(const char *api)
+const Request *testFindRequest(const char *api)
 {
     int i;
 
@@ -231,18 +246,34 @@ static const Request *findRequest(const char *api)
     return NULL;
 }
 
+int testCountRequests(const char *api)
+{
+    int i, n = 0;
+
+    for (i = 0; i < sRequestCount; i++) {
+        n += strcmp(sRequests[i].api, api) == 0;
+    }
+    return n;
+}
+
+#define findRequest testFindRequest
+#define frames testFrames
+#define readFile testReadFile
+
+
 /* ---- the cases ------------------------------------------------------------- */
 
-static void frames(int n)
+void testFrames(int n)
 {
     int i;
 
     for (i = 0; i < n; i++) {
+        gTestMicros += 16667ull;
         portRaFrame(1);
     }
 }
 
-static void readFile(const char *name, char *out, size_t size)
+void testReadFile(const char *name, char *out, size_t size)
 {
     FILE *f = fopen(portRootPath(name), "rb");
     size_t n = 0;
@@ -282,7 +313,17 @@ static void checkSession(void)
     CHECK(strstr(sLog, TEST_TOKEN) == NULL);
 }
 
-static unsigned char sRom[4096] = {0x80, 0x37, 0x12, 0x40};
+unsigned char gTestRom[4096] = {0x80, 0x37, 0x12, 0x40};
+#define sRom gTestRom
+void testSaveLogin(void)
+{
+    PortRaLogin login;
+
+    memset(&login, 0, sizeof(login));
+    snprintf(login.username, sizeof(login.username), "tester");
+    snprintf(login.token, sizeof(login.token), TEST_TOKEN);
+    CHECK(portRaLoginSave(&login));
+}
 
 static void casePassword(void)
 {
@@ -366,12 +407,7 @@ static void caseToken(void)
 
 static void caseHarness(void)
 {
-    PortRaLogin login;
-
-    memset(&login, 0, sizeof(login));
-    snprintf(login.username, sizeof(login.username), "tester");
-    snprintf(login.token, sizeof(login.token), TEST_TOKEN);
-    CHECK(portRaLoginSave(&login));
+    testSaveLogin();
     setenv("GE_FRAMES", "600", 1);
     portRaRomLoaded(sRom, sizeof(sRom));
     frames(10);
@@ -386,13 +422,9 @@ static void caseHarness(void)
  * reaches nothing (caseHarness). */
 static void caseStudy(void)
 {
-    PortRaLogin login;
     char text[2048];
 
-    memset(&login, 0, sizeof(login));
-    snprintf(login.username, sizeof(login.username), "tester");
-    snprintf(login.token, sizeof(login.token), TEST_TOKEN);
-    CHECK(portRaLoginSave(&login));
+    testSaveLogin();
     setenv("GE_FRAMES", "600", 1);
     setenv("GE_WINDOW_HIDDEN", "1", 1);
     setenv("GE_RA_STUDY_REPORT", "1", 1);
@@ -401,6 +433,22 @@ static void caseStudy(void)
     CHECK(strstr(sLog, "STUDY RUN") != NULL && strstr(sLog, "study report written") == NULL);
     frames(60);
     CHECK(strstr(sLog, "ge: ra: study report written") != NULL);
+    /* it loads the set in spectator mode: no session, and what its logic meets is never sent */
+    CHECK(findRequest("achievementsets") != NULL && findRequest("startsession") == NULL);
+    CHECK(strstr(sLog, "ge: ra: met, not sent: Third Frame") != NULL && strstr(sLog, "ge: ra: unlocked") == NULL);
+    {
+        PortRaToastView view;
+        int i, met = 0;
+
+        for (i = 0; i < 2 * PORT_RA_TOAST_QUEUE; i++) { /* every pop-up comes up; none of them rings */
+            portRaPlayView((unsigned) (gTestMicros / 1000ull), &view);
+            met |= view.popup && view.kind == PORT_RA_TOAST_NOT_AWARDED;
+            gTestMicros += 10000000ull;
+        }
+        CHECK(met);
+    }
+    CHECK(findRequest("awardachievement") == NULL && gTestSounds == 0);
+    CHECK(strstr(sLog, "ge: ra: study: the set's logic: ") != NULL && strstr(sLog, " frames, mean ") != NULL);
     readFile("Data/RetroAchievements/coverage.txt", text, sizeof(text));
     CHECK(strstr(text, "achievements: 4, unsupported: 2\n") != NULL && strstr(text, "7003: D1 M0\n") != NULL);
     CHECK(strstr(sLog, TEST_TOKEN) == NULL && strstr(sLog, "0x000010") == NULL);
@@ -408,13 +456,9 @@ static void caseStudy(void)
 
 static void caseDown(void)
 {
-    PortRaLogin login;
     char text[2048];
 
-    memset(&login, 0, sizeof(login));
-    snprintf(login.username, sizeof(login.username), "tester");
-    snprintf(login.token, sizeof(login.token), TEST_TOKEN);
-    CHECK(portRaLoginSave(&login));
+    testSaveLogin();
     sServerDown = 1;
     portRaRomLoaded(sRom, sizeof(sRom));
     frames(10);
@@ -506,8 +550,15 @@ int main(int argc, char **argv)
     } else if (argc > 2 && strcmp(mode, "down") == 0) {
         sRoot = argv[2];
         caseDown();
+    } else if (argc > 2 && strcmp(mode, "play") == 0) {
+        sRoot = argv[2];
+        casePlay();
+    } else if (argc > 2 && strcmp(mode, "switch") == 0) {
+        sRoot = argv[2];
+        caseSwitch();
     } else {
-        fprintf(stderr, "usage: test_ra_client core | password DIR | token DIR | harness DIR | down DIR | study DIR\n");
+        fprintf(stderr, "usage: test_ra_client core | password DIR | token DIR | harness DIR | down DIR | study DIR"
+                        " | play DIR | switch DIR\n");
         return 2;
     }
     if (getenv("TEST_RA_DUMP") != NULL) {

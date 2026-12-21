@@ -1,5 +1,5 @@
 """RetroAchievements end to end, against a stand-in server on this machine
-(FORK-136, RA-001; scripts/port/retro_achievements_plan.md).
+(FORK-136, RA-001 to RA-003; scripts/port/retro_achievements_plan.md).
 
     python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe
 
@@ -17,7 +17,15 @@ password typed through the console's own keys, which must reach the server
 and nothing else (no log, no file), and leave the name and token stored.
 Then again, to log in by that stored token. Each run passes when the game
 loads the set, unlocks the second achievement and tells the server, in
-casual mode and under one User-Agent, with the token in no log.
+casual mode and under one User-Agent, with the token in no log, and queues
+the unlock's pop-up. The token run goes on until the game's first ping,
+half a minute after the set loads, which must carry the rich presence line
+the made-up set's script gives.
+
+Two more runs hold the fair-play pause (RA-003). One has Enemy X-Ray on in
+its midas.ini: the session starts, the game says achievements are paused
+and why, and nothing unlocks or is sent. One has the debug switch GE_INVIS
+set: the set loads without a session, and nothing unlocks or is sent.
 
 Nothing here reaches RetroAchievements, and the set is nothing like a real
 one. A release build ignores GE_RA_TEST_HOST: only a GE_RA_TEST build reads
@@ -42,10 +50,13 @@ REPO = Path(__file__).resolve().parents[2]
 USER = 'tester'
 TOKEN = 'StubTokenNotARealOne0123'
 PASSWORD = 'Stub-pass.word_not!real?9'
+PRESENCE = 'In the stub game'
+PAUSED = 'ge: ra: achievements paused'
 AGENT = re.compile(r'^IronSights/\d+(-g[0-9a-f]+)? \((Windows|Linux)\) rcheevos/\d+\.\d+')
 GAME_SET = {
     'Success': True, 'GameId': 4242, 'Title': 'Stub Game', 'ConsoleId': 2,
-    'ImageIconUrl': 'http://127.0.0.1/Images/000001.png', 'RichPresenceGameId': 4242, 'RichPresencePatch': '',
+    'ImageIconUrl': 'http://127.0.0.1/Images/000001.png', 'RichPresenceGameId': 4242,
+    'RichPresencePatch': 'Display:\nIn the stub game\n',
     'Sets': [{
         'AchievementSetId': 4243, 'GameId': 4242, 'Title': None, 'Type': 'core',
         'ImageIconUrl': 'http://127.0.0.1/Images/000001.png', 'Leaderboards': [],
@@ -104,12 +115,42 @@ def problems(requests, log, by_password, token=TOKEN, password=PASSWORD):
     if len(agents) != 1 or not AGENT.match(agents[0]):
         found.append(f'requests did not share one well-formed User-Agent: {agents}')
     for line in ('3 achievements, 0 unlocked, 1 unsupported', 'ge: ra: unlocked: Third Frame (2 points)',
-                 'ge: ra: unlocked: From The Map (1 points)'):
+                 'ge: ra: unlocked: From The Map (1 points)', 'ge: ra: pop-up: unlock: Third Frame',
+                 'ge: ra: pop-up: unlock: From The Map', 'ge: ra: rich presence: the set has a script'):
         if line not in log:
             found.append(f'the log lacks "{line}"')
+    if 'ge: ra: achievements paused' in log:
+        found.append('achievements were paused in a run with nothing to pause them')
+    if not by_password and by_api.get('ping', {}).get('m') != PRESENCE:
+        found.append(f'no ping carried the rich presence line (m={by_api.get("ping", {}).get("m")!r})')
     for name, secret in (('token', token), ('password', password)):
         if secret in log:
             found.append(f'the {name} is in the log')
+    return found
+
+
+def problems_paused(requests, log, reason, session, token=TOKEN):
+    """What is wrong with a run that fair play pauses for REASON: REQUESTS and LOG as for
+    problems(), SESSION whether the run should have started a session (a setting's pause
+    does; a debug switch loads the set in spectator mode and starts none)."""
+    found = []
+    apis = [form.get('r', '') for form, _agent in requests]
+    if 'TEST BUILD: requests go to http://127.0.0.1:' not in log:
+        return ['the game was not built with -DGE_RETROACHIEVEMENTS=ON -DGE_RA_TEST=ON, or never started its client']
+    for api in ('login2', 'achievementsets'):
+        if api not in apis:
+            found.append(f'no {api} request reached the server')
+    if session != ('startsession' in apis):
+        found.append('a session was not started' if session else 'a session was started')
+    if 'awardachievement' in apis:
+        found.append('an achievement was awarded while achievements were paused')
+    if f'ge: ra: achievements paused: {reason}' not in log:
+        found.append(f'the log lacks "ge: ra: achievements paused: {reason}"')
+    for line in ('ge: ra: unlocked:', 'ge: ra: met, not sent:', 'ge: ra: pop-up: unlock:'):
+        if line in log:
+            found.append(f'the log has "{line}" in a paused run')
+    if token in log:
+        found.append('the token is in the log')
     return found
 
 
@@ -153,27 +194,35 @@ def find_rom():
     raise SystemExit('ra-stub: no ROM; set GE_ROM or put baserom.u.z64 in the repository root')
 
 
-def run_game(exe, rom, folder, host, seconds, visible, by_password, done):
-    """Run a copy of EXE in FOLDER until DONE() or SECONDS pass; returns what it logged."""
+def run_game(exe, rom, folder, host, seconds, visible, how, done, ini=b'', switches=None, extra=None):
+    """Run a copy of EXE in FOLDER until DONE(the log so far) or SECONDS pass; returns what it
+    logged. HOW names the run ('password' types the login, the others use the stored token),
+    INI is its midas.ini, SWITCHES more of its environment and EXTRA the caller's own additions
+    (--env). Pictures and sound the run wrote in FOLDER (GE_SHOT; GE_AUDIO_CAPTURE given a bare
+    file name ending .wav) are moved to a folder of its name."""
     copy = folder/exe.name
     shutil.copy2(exe, copy)
     for dll in exe.parent.glob('*.dll'):
         shutil.copy2(dll, folder/dll.name)
-    (folder/'midas.ini').write_bytes(b'')
+    (folder/'midas.ini').write_bytes(ini)
     env = dict(os.environ)
     env.update(GE_ROM=str(rom), GE_RA_TEST_HOST=host, GE_NOMSGBOX='1', GE_NOUPDATE='1', GE_NOINPUT='1',
                GE_FRAMES='2000000000', SDL_AUDIODRIVER='dummy')
-    if by_password:
+    if how == 'password':
         env.update(GE_CONSOLE='1', GE_CONCMD=f'ra login {USER}', MIDAS_RA_TEST_PASSWORD=PASSWORD)
+    env.update(switches or {})
+    env.update(extra or {})
     if not visible:
         env['GE_WINDOW_HIDDEN'] = '1'
-    log = folder/('password.txt' if by_password else 'token.txt')
+    log = folder/f'{how}.txt'
     try:
         with open(log, 'w', encoding='utf-8') as out:
             process = subprocess.Popen([str(copy)], cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT)
             try:
                 deadline = time.monotonic()+seconds
-                while time.monotonic() < deadline and process.poll() is None and not done():
+                while time.monotonic() < deadline and process.poll() is None:
+                    if done(log.read_text(encoding='utf-8', errors='replace')):
+                        break
                     time.sleep(0.25)
                 time.sleep(1.0)  # let the last answer reach the game and its log
             finally:
@@ -181,6 +230,9 @@ def run_game(exe, rom, folder, host, seconds, visible, by_password, done):
                 process.wait()
     finally:
         copy.unlink(missing_ok=True)  # an audit's executable never outlives its run
+    for shot in sorted(folder.glob('shot_*.bmp'))+sorted(folder.glob('*.wav')):
+        (folder/how).mkdir(exist_ok=True)
+        shot.replace(folder/how/shot.name)
     return log.read_text(encoding='utf-8', errors='replace')
 
 
@@ -209,33 +261,59 @@ def main():
     parser.add_argument('--seconds', type=float, default=90.0, help='the longest the game runs (default 90)')
     parser.add_argument('--visible', action='store_true', help='show the game window (hidden by default)')
     parser.add_argument('--keep', action='store_true', help='keep the run folder, for its log')
+    parser.add_argument('--env', action='append', default=[], metavar='NAME=VALUE',
+                        help="more of each run's environment, for a look by eye: with --keep, GE_SHOT=120 "
+                             "leaves every 120th frame's picture in a folder for each run")
     args = parser.parse_args()
     exe = args.exe.resolve()
     if not exe.is_file():
         parser.error(f'no such executable: {exe}')
+    if any('=' not in item for item in args.env):
+        parser.error('--env takes NAME=VALUE')
+    extra = dict(item.split('=', 1) for item in args.env)
     rom = find_rom()
     server = start_server()
     host = f'http://127.0.0.1:{server.server_address[1]}'
     folder = Path(tempfile.mkdtemp(prefix='midas-ra-stub-'))
     try:
-        def awarded():
+        def asked(api, times=1):
             with server.lock:
-                return any(form.get('r') == 'awardachievement' for form, _agent in server.requests)
+                return sum(form.get('r') == api for form, _agent in server.requests) >= times
 
+        def paused_a_while():
+            """A run's end: a few seconds past the pause, for an unlock that should not come."""
+            began = []
+
+            def done(log):
+                if PAUSED in log and not began:
+                    began.append(time.monotonic())
+                return bool(began) and time.monotonic()-began[0] > 5.0
+            return done
+
+        runs = (
+            ('password', lambda _log: asked('awardachievement', 2), {}, lambda requests, log:
+             problems(requests, log, True)+leaked(folder)),
+            # the first ping comes half a minute after the set loads
+            ('token', lambda _log: asked('awardachievement', 2) and asked('ping'), {}, lambda requests, log:
+             problems(requests, log, False)+leaked(folder)),
+            ('setting', paused_a_while(), {'ini': b'[display]\nenemy_xray=1\n'}, lambda requests, log:
+             problems_paused(requests, log, 'Enemy X-Ray', True)+leaked(folder)),
+            ('switch', paused_a_while(), {'switches': {'GE_INVIS': '1'}}, lambda requests, log:
+             problems_paused(requests, log, 'GE_INVIS', False)+leaked(folder)),
+        )
         found = []
-        for by_password in (True, False):
+        for how, done, more, check in runs:
             with server.lock:
                 server.requests.clear()
-            log = run_game(exe, rom, folder, host, args.seconds, args.visible, by_password, awarded)
+            log = run_game(exe, rom, folder, host, args.seconds, args.visible, how, done, extra=extra, **more)
             with server.lock:
                 requests = list(server.requests)
-            how = 'password' if by_password else 'token'
-            print(f'ra-stub: {how} login: {len(requests)} requests:',
+            print(f'ra-stub: {how} run: {len(requests)} requests:',
                   ' '.join(form.get('r', '?') for form, _agent in requests))
             for line in log.splitlines():
                 if line.startswith(('ge: ra:', 'ra:')):
                     print('   ', line)
-            found += [f'{how} login: {line}' for line in problems(requests, log, by_password)+leaked(folder)]
+            found += [f'{how} run: {line}' for line in check(requests, log)]
             if found:
                 break
         for line in found:

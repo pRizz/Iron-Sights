@@ -1,0 +1,60 @@
+/* What scripts/port/test_ra_client.c shares with its second file,
+ * test_ra_client_play.c (RA-003's cases): the stand-in server, the log, and
+ * the game's side of play as the test sets it. */
+#ifndef TEST_RA_CLIENT_H
+#define TEST_RA_CLIENT_H
+
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "port_http_async.h"
+#include "port_ra.h"
+#include "port_ra_fairplay.h"
+#include "port_ra_game.h"
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
+            exit(1);                                                             \
+        }                                                                        \
+    } while (0)
+
+#define TEST_PASSWORD "hunter2-not-a-real-password"
+#define TEST_TOKEN "TOKENabc123XYZ"
+#define MAX_REQUESTS 64
+
+typedef struct Request {
+    char api[32];         /* the r= value */
+    char agent[200];
+    char post[512];
+    PortHttpDone done;
+    void *user;
+    int handed;
+} Request;
+
+extern char gTestLog[32768];         /* everything the client logged or printed */
+extern uint32_t gTestMapped;         /* the one word of the harness's memory map, at the console's 0x80000020 */
+extern const char *gTestSetJson;     /* what the stand-in server answers `achievementsets` with */
+extern Request gTestRequests[MAX_REQUESTS];
+extern int gTestRequestCount;
+/* the game's side of play (port_ra_game.h), as the test sets it */
+extern PortRaFairInput gTestFair;
+extern int gTestStage;
+extern int gTestSounds;              /* unlock and completion sounds played */
+extern unsigned long long gTestMicros;
+
+void testFrames(int n);              /* n ticks of one field each, 1/60 s apart on the test's clock */
+const Request *testFindRequest(const char *api);
+int testCountRequests(const char *api);
+void testReadFile(const char *name, char *out, size_t size); /* under the run's folder */
+void testSaveLogin(void);            /* stores the tester's login, as a past run would have */
+extern unsigned char gTestRom[4096];
+
+/* test_ra_client_play.c */
+void casePlay(void);
+void caseSwitch(void);
+
+#endif

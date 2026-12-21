@@ -5,7 +5,8 @@
  * with the token, loads the game by the ROM's hash and logs what the server
  * answers (RA-001). It answers the set's reads from the memory map
  * (port_ra_memory.h, RA-002); what it cannot answer, port_ra_report.c keeps
- * for `ra report`.
+ * for `ra report`. Once a set is loaded, port_ra_play.c has each tick, the
+ * fair-play pause, the pop-ups and a Suspend Point's progress (RA-003).
  *
  * Rules this file keeps:
  * - Casual mode only. Hardcore is turned off as the client is made and
@@ -26,7 +27,9 @@
 #include "port_http_async.h"
 #include "port_ra.h"
 #include "port_ra_memory.h"
+#include "port_ra_play.h"
 #include "port_ra_report.h"
+#include "port_ra_toast.h"
 
 /* port_console.h's, declared here rather than included: that header brings
  * in the game's, and the ROM-free harness (scripts/port/test_ra_client.sh)
@@ -49,11 +52,6 @@ extern void portConAskSecret(PortConSecretFn fn, void *user);
 #else
 #define RA_OS "Unknown"
 #endif
-
-/* The most 60 Hz fields one tick runs the set's logic for. A tick that
- * covered more (a stall, a stage load) did not show the set those frames
- * either on a console; rcheevos is given a bounded catch-up. */
-#define RA_MAX_FIELDS 12
 
 static rc_client_t *sClient;
 static char sUserAgent[PORT_RA_USER_AGENT_MAX];
@@ -135,13 +133,24 @@ static void raTestTypePassword(const char *pending_user)
 /* A study build's report run (scripts/port/ra_coverage.py): with
  * GE_RA_STUDY_REPORT=1 the client starts though the run is hidden and
  * frame-limited, logs in with the stored login, writes `ra report`'s file a
- * second after the game loads and logs that it has. It is the one deliberate
- * exception to "a harness run never reaches RetroAchievements": the owner
- * runs it, or has said a session may, to measure the memory map against the
- * real set. Only a study build has it, and no release is one. */
+ * second after the game loads (or GE_RA_STUDY_FRAMES frames after, to time
+ * the set's logic in a mission) and logs that it has. It is the one
+ * deliberate exception to "a harness run never reaches RetroAchievements":
+ * the owner runs it, or has said a session may, to measure the memory map
+ * against the real set. It loads the set in rcheevos' spectator mode
+ * (portRaPlayBeforeLoad), so it starts no session and can send no unlock.
+ * Only a study build has it, and no release is one. */
 #define RA_STUDY_FRAMES 60
 
 static int sStudyFrames; /* frames since the game loaded; -1 once the report is written */
+
+static int raStudyFrames(void)
+{
+    const char *value = getenv("GE_RA_STUDY_FRAMES");
+    const int frames = value != NULL ? atoi(value) : 0;
+
+    return frames > 0 ? frames : RA_STUDY_FRAMES;
+}
 
 static int raStudyRun(void)
 {
@@ -232,10 +241,15 @@ static void RC_CCONV raLogMessage(const char *message, const rc_client_t *client
 
 static void RC_CCONV raEvent(const rc_client_event_t *event, rc_client_t *client)
 {
-    (void) client;
     switch (event->type) {
     case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED:
-        portConLogf("ge: ra: unlocked: %s (%u points)\n", event->achievement->title, event->achievement->points);
+        if (event->achievement->id >= PORT_RA_WARNING_ID) {
+            portConLogf("ge: ra: server warning: %s\n", event->achievement->title);
+            break;
+        }
+        portConLogf("ge: ra: %s: %s (%u points)\n",
+                    rc_client_get_spectator_mode_enabled(client) ? "met, not sent" : "unlocked",
+                    event->achievement->title, event->achievement->points);
         break;
     case RC_CLIENT_EVENT_GAME_COMPLETED:
         portConLogf("ge: ra: every achievement of the game is earned\n");
@@ -255,8 +269,9 @@ static void RC_CCONV raEvent(const rc_client_event_t *event, rc_client_t *client
         rc_client_set_hardcore_enabled(sClient, 0);
         break;
     default:
-        break; /* indicators, trackers and leaderboards: RA-003 */
+        break; /* the indicators are port_ra_play.c's; casual mode has no leaderboards */
     }
+    portRaPlayEvent(event, client);
 }
 
 /* ---- the client's life ---------------------------------------------------- */
@@ -326,6 +341,7 @@ static void RC_CCONV raLoadDone(int result, const char *error_message, rc_client
     if (rc_client_get_hardcore_enabled(client)) {
         rc_client_set_hardcore_enabled(client, 0);
     }
+    portRaPlayGameLoaded(client);
 }
 
 static void raLoadGame(void)
@@ -336,6 +352,11 @@ static void raLoadGame(void)
     }
     sGameLoaded = 0;
     portRaReportReset();
+#ifdef GE_RA_STUDY
+    portRaPlayBeforeLoad(sClient, raStudyRun());
+#else
+    portRaPlayBeforeLoad(sClient, 0);
+#endif
     rc_client_begin_load_game(sClient, sRomHash, raLoadDone, NULL);
 }
 
@@ -348,6 +369,7 @@ static void RC_CCONV raLoginDone(int result, const char *error_message, rc_clien
     if (result != RC_OK) {
         sLoggedIn = 0;
         portConLogf("ge: ra: login failed: %s\n", error_message != NULL ? error_message : rc_error_str(result));
+        portRaToastPush(PORT_RA_TOAST_ERROR, "Login failed", error_message != NULL ? error_message : rc_error_str(result));
         if (result == RC_INVALID_CREDENTIALS || result == RC_EXPIRED_TOKEN) {
             portConLogf("ge: ra: log in again: open the console and type  ra login <username>\n");
         }
@@ -430,9 +452,14 @@ void portRaRomLoaded(const unsigned char *rom, unsigned int size)
     portConLogf("ge: ra: ROM hash %s (%ld ms)\n", sRomHash, (long) ((clock() - began) * 1000 / CLOCKS_PER_SEC));
 }
 
+rc_client_t *portRaClientWithGame(void)
+{
+    return sGameLoaded ? sClient : NULL;
+}
+
 void portRaFrame(int fields)
 {
-    int i;
+    int study = 0;
 
     raStartOnce();
 #ifdef GE_RA_STUDY
@@ -446,22 +473,23 @@ void portRaFrame(int fields)
     }
     portHttpAsyncPump();
 #ifdef GE_RA_STUDY
-    if (sGameLoaded && sStudyFrames >= 0 && raStudyRun() && ++sStudyFrames == RA_STUDY_FRAMES) {
+    study = raStudyRun();
+    if (sGameLoaded && sStudyFrames >= 0 && study && ++sStudyFrames == raStudyFrames()) {
+        char cost[128];
+
         raConsoleReport();
+        if (portRaPlayCost(cost, sizeof(cost))) {
+            portConLogf("ge: ra: study: the set's logic: %s\n", cost);
+        }
         portConLogf("ge: ra: study report written\n");
         sStudyFrames = -1;
     }
 #endif
-    if (fields <= 0) {
-        rc_client_idle(sClient);
+    if (!sGameLoaded) {
+        rc_client_idle(sClient); /* a login or a load is out: only its answer is waited for */
         return;
     }
-    if (fields > RA_MAX_FIELDS) {
-        fields = RA_MAX_FIELDS;
-    }
-    for (i = 0; i < fields; i++) {
-        rc_client_do_frame(sClient);
-    }
+    portRaPlayFrames(sClient, fields, study);
 }
 
 /* ---- the console's `ra` command ------------------------------------------- */
@@ -504,6 +532,7 @@ static void raConsoleStatus(void)
         portConPrintf(0, "ra: %s: %u achievements, %u unlocked, %u unsupported by this build\n",
                       game != NULL ? game->title : "?", summary.num_core_achievements,
                       summary.num_unlocked_achievements, summary.num_unsupported_achievements);
+        portRaPlayStatus(sClient);
     } else {
         portConPrintf(0, "ra: no game loaded%s\n", portHttpAsyncPending() > 0 ? " yet (a request is out)" : "");
     }
@@ -551,6 +580,7 @@ void portRaConsole(const char *maybe_verb, const char *maybe_arg)
         }
         sLoggedIn = 0;
         sGameLoaded = 0;
+        portRaPlayReset();
         portRaLoginForget();
         portConPrintf(0, "ra: logged out; the stored login is deleted\n");
         return;

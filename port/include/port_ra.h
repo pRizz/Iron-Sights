@@ -28,9 +28,18 @@ void portRaRomLoaded(const unsigned char *rom, unsigned int size);
  * g_ClockTimer; 0 while the simulation is held, when the client only idles). */
 void portRaFrame(int fields);
 
+/* port_state.c: a Suspend Point was written to state_path, or loaded from
+ * it. The loaded set's progress (hit counts, what each achievement has seen)
+ * is kept beside the point in "<state_path>.ra" and put back on its load; a
+ * point without one resets the progress, so nothing counted before the load
+ * carries into the state it restores (port_ra_play.c). */
+void portRaStateSaved(const char *state_path);
+void portRaStateLoaded(const char *state_path);
+
 /* port_console.c: the console's `ra` command. `ra` or `ra status` says where
- * the client stands, `ra login <username>` asks for the password in secret,
- * `ra logout` forgets the login. */
+ * the client stands (and, with a set loaded, whether achievements are active
+ * or paused for fair play), `ra login <username>` asks for the password in
+ * secret, `ra logout` forgets the login. */
 void portRaConsole(const char *maybe_verb, const char *maybe_arg);
 
 /* The login file, Data/RetroAchievements/login.ini under the game's root

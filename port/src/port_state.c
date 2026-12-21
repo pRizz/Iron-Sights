@@ -323,6 +323,12 @@ static int stateWrite(s32 slot)
 #ifdef GE_VIDEO
     stateAuditProbe(slot,0);
 #endif
+#ifdef GE_RETROACHIEVEMENTS
+    {   /* FORK-136: the achievement set's progress goes beside the point */
+        extern void portRaStateSaved(const char *state_path);
+        portRaStateSaved(path);
+    }
+#endif
     /* Capturing the automatic safety image must not announce a manual save. */
     if (slot!=PORT_STATE_UNDO) stateNotify(slot,0,h.stage);
     return 1;
@@ -387,6 +393,14 @@ static void stateApply(StateImage *image)
 #endif
     portStatePresentationReset();
     stateRestoreComplete(image->h.stage);
+#ifdef GE_RETROACHIEVEMENTS
+    {   /* FORK-136: the set's progress as the point had it, or afresh when it had none */
+        extern void portRaStateLoaded(const char *state_path);
+        char path[2048];
+        statePath(path, sizeof(path), image->h.folder, stateSourceSlot, "");
+        portRaStateLoaded(path);
+    }
+#endif
     stateFree(image);
 }
 
