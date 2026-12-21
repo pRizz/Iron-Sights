@@ -28,14 +28,16 @@ Capacity in both menus, offers None, 1/4x, 1/2x, Original, 2x and 5x:
   gives on 00 Agent.
 - A multiplier (2x, 5x; midas.ini accepts any whole number up to 10)
   multiplies every weapon ammo pickup, explosives included.
-- A divisor (1/2x as -2, 1/4x as -4; midas.ini also accepts -3, a third,
-  and reads anything lower as -4) divides, and carries the share below one
-  round to that ammo type's next pickup, per player: at 1/2x two 5-shell
+- A divisor (1/2x as -2, 1/4x as -4) divides, and carries the share below
+  one round to that ammo type's next pickup, per player: at 1/2x two 5-shell
   boxes give 2 and then 3, and single grenades, mines and rockets come every
   second pickup instead of being rounded away. The carries are cleared when
   the setting changes, so they always count in the current divisor's parts;
   they are not cleared between missions, which can move a single round to
-  the first pickup of the next one. -1 reads as Original.
+  the first pickup of the next one. In midas.ini -1 reads as Original, -3
+  as -2 and anything lower than -4 as -4, so the menu can always name the
+  value (since 2026-12-20; before, -3 was kept as a third, which the menu
+  showed as a bare -3).
 - None (`ammo_pickups=0`) gives no ammo from pickups. A gun on the floor
   still goes into the inventory, empty, as a gun flagged with no ammo
   always has; an ammo box is still taken, with its pickup sound and no
@@ -87,7 +89,7 @@ are tracked as sub-issues 21 to 28 of issue 16; lower Ammo Capacity choices
 **Validation:** `test_ammo_pickups.c` passes at 32 and 64 bits inside the
 `test_ads.c` binary, run in the goldeneye container: the default and menu
 entry, midas.ini clamping, each multiplier and None on guns and explosives,
-the carry under 1/2x, 1/4x and 1/3x, per-player carries and their clearing
+the carry under 1/2x and 1/4x (and the rule's -3 divisor), per-player carries and their clearing
 when the setting changes, gadgets, mission items and empty pickups
 unchanged, demos unchanged, and each menu choice. `test_ads.sh` and
 `test_states.sh` (which compiles `joy_port.c`) pass at both widths. A

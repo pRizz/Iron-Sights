@@ -89,7 +89,7 @@ publication state.
 - [FORK-102](fork_changes/FORK-102.md) — Worktree builds: one build tree a checkout, installed into the main one
 - [FORK-101](fork_changes/FORK-101.md) — Near Depth: Dam's under-the-truck intro keeps the truck whole
 - [FORK-100](fork_changes/FORK-100.md) — Number Format: grouped ammo counters, 7k+ and the Infinite Ammo sign
-- [FORK-099](fork_changes/FORK-099.md) — Ammo Capacity: carry more of every weapon's ammo
+- [FORK-099](fork_changes/FORK-099.md) — Ammo Capacity: carry more or less of every weapon's ammo
 - [FORK-098](fork_changes/FORK-098.md) — Mission records: record cards, debrief note and implied-completion times
 - [FORK-097](fork_changes/FORK-097.md) — Browser CI: Playwright install during the SDK build
 - [FORK-096](fork_changes/FORK-096.md) — CI tests in three parallel legs

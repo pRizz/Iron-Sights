@@ -53,7 +53,7 @@ static void testAmmoPickups(void)
     s32 setting = -9;
 
     /* The setting: Original by default, on the Gameplay options, None as 0,
-     * and any midas.ini number kept to -4..10. */
+     * and any midas.ini number kept to the values the menu can name. */
     assert(opt >= 0 && portOptCategoryOf(opt) == PORTOPT_CAT_GAMEPLAY);
     assert(portOptValueCount(opt) == 6);
     assert(portJoyPortOptionGet("ammo_pickups", &setting) && setting == PORT_AMMO_PICKUPS_DEFAULT);
@@ -65,6 +65,8 @@ static void testAmmoPickups(void)
     assert(portJoyPortOptionGet("ammo_pickups", &setting) && setting == PORT_AMMO_PICKUPS_MIN);
     assert(portJoyPortSetOption("ammo_pickups", "-1"));
     assert(portJoyPortOptionGet("ammo_pickups", &setting) && setting == PORT_AMMO_PICKUPS_DEFAULT);
+    assert(portJoyPortSetOption("ammo_pickups", "-3"));
+    assert(portJoyPortOptionGet("ammo_pickups", &setting) && setting == -2);
     assert(portJoyPortSetOption("ammo_pickups", "0"));
     assert(portJoyPortOptionGet("ammo_pickups", &setting) && setting == PORT_AMMO_PICKUPS_NONE);
 

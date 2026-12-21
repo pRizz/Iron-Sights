@@ -12,7 +12,10 @@
  * Max Ammo and Infinite Ammo cheats is the same one.
  *
  * A multiplier scales every weapon ammo type alike (AMMO_9MM through
- * AMMO_GGUN, explosives included); Unlimited raises each to
+ * AMMO_GGUN, explosives included); a divisor (-2 for 1/2x, -4 for 1/4x)
+ * divides each, rounding down but never below one, so a type the player
+ * could carry stays one the player can carry (3 rockets become 1 at both);
+ * Unlimited raises each to
  * PORT_AMMO_CAPACITY_UNLIMITED_MAX, which no level holds. Gadgets and mission
  * items (darts and later, the watch laser, the tank) keep theirs. Demo
  * playback keeps the original caps, since its recorded input expects the
@@ -26,14 +29,19 @@
 #define PORT_AMMO_CAPACITY_UNLIMITED 0 /* midas.ini ammo_capacity=0 */
 #define PORT_AMMO_CAPACITY_DEFAULT 1   /* the original caps */
 #define PORT_AMMO_CAPACITY_MAX 10
+#define PORT_AMMO_CAPACITY_MIN -4      /* the smallest divisor, 1/4x */
 #define PORT_AMMO_CAPACITY_UNLIMITED_MAX 1000000
 
-/* The stored setting for any midas.ini or menu value: 0 (Unlimited) or a
- * multiplier from 1 to PORT_AMMO_CAPACITY_MAX. */
+/* The stored setting for any midas.ini or menu value: 0 (Unlimited), a
+ * divisor the menu lists (-2 or PORT_AMMO_CAPACITY_MIN), or a multiplier
+ * from 1 to PORT_AMMO_CAPACITY_MAX. -1 reads as the original, -3 as 1/2x and
+ * anything lower than -4 as 1/4x, so the menu can always name the value. */
 static inline s32 portAmmoCapacityClamp(s32 value)
 {
-    if (value < PORT_AMMO_CAPACITY_UNLIMITED) return PORT_AMMO_CAPACITY_DEFAULT;
-    return value > PORT_AMMO_CAPACITY_MAX ? PORT_AMMO_CAPACITY_MAX : value;
+    if (value > PORT_AMMO_CAPACITY_MAX) return PORT_AMMO_CAPACITY_MAX;
+    if (value < PORT_AMMO_CAPACITY_MIN) return PORT_AMMO_CAPACITY_MIN;
+    if (value == -1) return PORT_AMMO_CAPACITY_DEFAULT;
+    return value == -3 ? -2 : value;
 }
 
 /* Whether the setting reaches ammo type `type`: the weapon ammo of solo and
@@ -51,6 +59,7 @@ static inline s32 portAmmoCapacityMaxFor(s32 setting, s32 demo, s32 type, s32 or
         return original;
     }
     if (setting == PORT_AMMO_CAPACITY_UNLIMITED) return PORT_AMMO_CAPACITY_UNLIMITED_MAX;
+    if (setting < 0) return original / -setting > 1 ? original / -setting : 1;
     return original * setting;
 }
 

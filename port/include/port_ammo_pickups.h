@@ -30,12 +30,15 @@
 #define PORT_AMMO_PICKUPS_PLAYERS 4
 
 /* The stored setting for any midas.ini or menu value: 0 (None), a divisor
- * from -2 to -4, or a multiplier from 1 to 10. -1 reads as the original. */
+ * the menu lists (-2 or -4), or a multiplier from 1 to 10. -1 reads as the
+ * original, -3 as 1/2x and anything lower than -4 as 1/4x, so the menu can
+ * always name the value. */
 static inline s32 portAmmoPickupsClamp(s32 value)
 {
     if (value > PORT_AMMO_PICKUPS_MAX) return PORT_AMMO_PICKUPS_MAX;
     if (value < PORT_AMMO_PICKUPS_MIN) return PORT_AMMO_PICKUPS_MIN;
-    return value == -1 ? PORT_AMMO_PICKUPS_DEFAULT : value;
+    if (value == -1) return PORT_AMMO_PICKUPS_DEFAULT;
+    return value == -3 ? -2 : value;
 }
 
 /* Whether the setting reaches ammo type `type`: weapon ammo, not gadgets or

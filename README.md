@@ -269,12 +269,14 @@ slower, **2x**, **3x**, **5x** or **10x** play it that many times faster, and
 until your spare ammo runs out. **Original** is the default. Guards, weapon switches and
 demo playback keep the original speed.
 
-**Ammo Capacity**, below it, raises how much ammo you can carry. The original
+**Ammo Capacity**, below it, changes how much ammo you can carry. The original
 caps are per ammo type (800 9 mm rounds, 400 rifle rounds, 100 shotgun shells,
 12 grenades, 10 of each mine, 3 rockets and so on), and a full player leaves
-guns and ammo boxes on the floor. **2x** and **5x** multiply every type alike,
-explosives included, and **Unlimited** lifts the caps so you always pick up
-everything. **Original** is the default. Gadgets and mission items keep their
+guns and ammo boxes on the floor. **1/4x** and **1/2x** lower every cap, never
+below one (3 rockets become 1), for a run where you can never stock up;
+**2x** and **5x** multiply every type alike, explosives included, and
+**Unlimited** lifts the caps so you always pick up everything. **Original** is
+the default. Gadgets and mission items keep their
 counts, and demo playback keeps the original caps.
 
 **Ammo Pickups**, below that, changes how much ammo each pickup gives: ammo

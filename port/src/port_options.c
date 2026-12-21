@@ -179,9 +179,10 @@ static const char *const sSprintFovText[] = { "Off\n", "Normal\n", "Wider\n", "C
 static const s32 sReloadSpeedVals[] = { -8, -4, -3, -2, 1, 2, 3, 5, 10, 0 };
 static const char *const sReloadSpeedText[] = { "1/8x\n", "1/4x\n", "1/3x\n", "1/2x\n", "Original\n",
                                                  "2x\n", "3x\n", "5x\n", "10x\n", "Instant\n" };
-/* Ammo Capacity (FORK-099): a multiplier of every weapon ammo cap, 0 = Unlimited (port_ammo_capacity.h) */
-static const s32 sAmmoCapacityVals[] = { 1, 2, 5, 0 };
-static const char *const sAmmoCapacityText[] = { "Original\n", "2x\n", "5x\n", "Unlimited\n" };
+/* Ammo Capacity (FORK-099): a multiplier of every weapon ammo cap, a divisor as -2 or -4,
+ * 0 = Unlimited (port_ammo_capacity.h) */
+static const s32 sAmmoCapacityVals[] = { -4, -2, 1, 2, 5, 0 };
+static const char *const sAmmoCapacityText[] = { "1/4x\n", "1/2x\n", "Original\n", "2x\n", "5x\n", "Unlimited\n" };
 /* Visual Reticle Weight (FORK-010): port_crosshair.h's PORT_RETICLE_WEIGHTS, named so that
  * no one reads a percentage two ways */
 static const s32 sReticleWeightVals[] = { 30, 50, 67, 100, 150, 200 };
