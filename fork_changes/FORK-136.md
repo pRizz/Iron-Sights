@@ -101,10 +101,74 @@ RetroAchievements. Neither had the fork.
     there. A set reads these when it follows a pointer that is null, and an
     emulator answers with what is there; answering the same keeps a
     condition from seeing a value the set's author never saw.
-  - **Not covered:** an address in the console's heap that the set reads
-    directly (26 of the set's 91 fixed addresses), since the host's heap
-    is laid out differently, and `ptr_alarm_sfx`, a pointer to a sound
-    record with no N64 address, of which the set reads one byte.
+  - **The console's level memory** (the heap study, 2026-12-21). The set
+    reads 26 fixed addresses in the console's heap. The console starts
+    each level's memory where its bss ends, `0x8008E360` (the ROM's first
+    instructions clear `0x31080` bytes from `0x8005D2E0`), and fills it in
+    one order with sizes the level's settings and files give, so what a
+    level allocates as it loads is at one address for the whole level.
+    The port lays its own level memory out differently (larger buffers,
+    files read another way), so the map works the console's addresses
+    out: room memory (the level's `-ma` setting in KB,
+    `memallocstringtable` in `src/boss.c`), the first player's record
+    (`0x2A80`), display lists (2 x `-mgfx` KB), vertices (2 x `-mvtx` KB),
+    textures (`-mt` KB), the image table (`0x2400`), two fonts (`0x24B0`,
+    `0x3540`), the background file's header (up to its second room's
+    point table, rounded up to 16 bytes; the port does not allocate it),
+    the stan file, the vertex store (`0x81B0`; `0x41A0` in Streets and
+    Depot), three lookup tables (`0x400`, one by the level's rooms,
+    `0x2000`), then the object file. 25 of the 26 addresses are:
+    - **15 members of the first player's record**, at `0x8008E360` plus
+      the level's `-ma` KB: `crouchpos`, `bondarmour`,
+      `field_488.collision_position` (x and z), `hands[0].weaponnum`,
+      `hands[0].weapon_ammo_in_magazine`, `ammoheldarr[28]`, `bondmesscnt`
+      and `equipcuritem`, each at the address one level's `-ma` gives
+      (Facility 160, Silo 150, Surface 2 350, Statue 220, Streets 290,
+      Depot 300, Jungle 200, Control 200, Caverns 250, Cradle 250). The
+      map has the record as one region from `0x8008E360` with a place for
+      each distinct `-ma` of the game's table, counted from the table on
+      first use; the place in use is the loaded level's
+      (`tokenFind(1, "-ma")`, the setting the level load itself reads),
+      and the record is `g_playerPointers[0]`. The stand-in address stays
+      for reads through `g_CurrentPlayer`.
+    - **10 members of records in four levels' object files**, at the
+      address the console loads the file at plus the record's offset in
+      it. Each is a region of its own, found by stepping through
+      `g_CurrentSetup.propDefs` to the object's number while that level
+      is loaded, and refused when the object there is of another kind
+      (and, on a 32-bit build, at another offset in the file):
+
+      | Level | stan file | background header | room table | object file at | records read |
+      |---|---|---|---|---|---|
+      | Silo | `0x14630` | `0x1E90` | `0x160` | `0x801BFFA0` | object 127, a door: `openPosition` |
+      | Streets | `0xA070` | `0x13E0` | `0xE0` | `0x801C3AA0` | object 116, a vehicle: `flags` |
+      | Control | `0x120A0` | `0x2CA0` | `0x170` | `0x801CDC30` | objects 62, 64 and 66 to 70, drone guns: `flags` |
+      | Bunker 2 | `0xB0A0` | `0x1860` | `0x120` | `0x801D57A0` | object 77, a door: `openedTime` |
+
+    The 26th, `0x803AE8B2`, is a byte of the console's main thread stack
+    (`sp_main`, `0x803AB950` to `0x803B3950`, `0x509E` below its top; the
+    stacks' sizes in the sources end exactly at the frame buffers,
+    `0x803B5000`). The port's main thread has the host's stack, and the
+    sources do not say what the game keeps at that depth, so it is not
+    covered.
+  - **In another level** the console holds something else at those 25
+    addresses: that level's room memory or files. The port cannot know
+    what, and rcheevos gives up on an achievement for the session at the
+    first failed read of one of its fixed addresses, which comes on the
+    title screen. So the map's `RA_OTHER_LEVEL` decides whether these rows
+    are of any use. As committed it is `PORT_RA_ABSENT_FAILS`: the read
+    fails, as the rule in `AGENTS.md` says (never answered with zeros),
+    and the 14 achievements that read only these addresses stay
+    unsupported. The view also has `PORT_RA_ABSENT_ZERO`: a member of a
+    record that is not there reads 0, while a byte no member covers still
+    fails, and so does one that falls, where two places of the player's
+    record overlap, on a part of the present record the map has no member
+    for. With the game's `-ma` table no address of the set falls on such a
+    part in any level. **Changing that line is the owner's decision**; it
+    changes the rule for these addresses.
+  - **Not covered:** that stack byte, any other address in the console's
+    heap, and `ptr_alarm_sfx`, a pointer to a sound record with no N64
+    address, of which the set reads one byte.
   - rcheevos disables an achievement for the session when a read of one
     of its fixed addresses fails, but takes a failed read through a
     pointer as 0 and tries again next frame (`rc_client_peek`). So every
@@ -114,8 +178,13 @@ RetroAchievements. Neither had the fork.
 - **Coverage of the real set** (GoldenEye 007, the owner's report run,
   2026-12-20): **123 of 141 achievements supported**, up from none; 18 are
   not, 17 for a heap address and 1 for the alarm pointer alone (120 of the
-  1,920 points listed). The 21 achievements the client lists beyond the
-  141 are all supported. Supported means answered, not proved: 3 read a
+  1,920 points listed). The heap study leaves that figure as it is, since
+  a level's record is not answered in another level. With
+  `RA_OTHER_LEVEL` changed to `PORT_RA_ABSENT_ZERO` in a local build
+  (report run, 2026-12-21, not committed) it is **137 of 141**: 14 more,
+  and the 4 left read the stack byte (3, one of them the alarm pointer
+  too) or the alarm pointer alone (1). The 21 achievements the client
+  lists beyond the 141 are all supported. Supported means answered, not proved: 3 read a
   fixed `g_Props` slot and 10 a guard slot by its index, which hold the
   same thing as on the console only while the fork's settings spawn
   nothing extra, and no achievement has been earned in play yet.
@@ -172,8 +241,9 @@ RetroAchievements. Neither had the fork.
   achievements wait on which address. `port/src/port_ra_study.c` writes
   every reference the set shares with its size and N64 address, each
   worked-out reference with its parent, operator and modifier (a pointer
-  chain), and for each achievement the references its logic reads through
-  any chain. It writes where the set looks, never what it compares or
+  chain), for each achievement the references its logic reads through
+  any chain, and each achievement's description as the site shows it,
+  which names its level. It writes where the set looks, never what it compares or
   counts. It is the one file that reads rcheevos' internal records (the
   headers in its `src` folder), so it is compiled as rcheevos is, apart
   from the game's files, and the client never depends on those records: an
@@ -377,3 +447,75 @@ names the plan and its rules).
   typed by hand by a session, only by the owner. Not read: RetroAchievements' forum
   announcement and the set's page (a bot check refused both), so the set's
   size in the plan (141 achievements) rests on a search snippet.
+
+**Validation (RA-002, the heap study, 2026-12-21):**
+
+- **How the layout was found.** The sources give the order and most of
+  the sizes (`src/boss.c`, `src/memp.c`, `src/game/lvl.c` and the loaders
+  they call). The sizes that come from a level's files were read from
+  hidden runs of 20 levels of a 32-bit build with a temporary log of every
+  level-memory allocation (removed again; nothing of it is committed),
+  and the background header's from `load_bg_file`.
+- **How it was checked.** The start of the level memory is what the ROM's
+  first instructions clear to. In Control seven of the set's addresses,
+  `0xD8` or `0xE8` apart, fall at offset 8 of seven drone gun records with
+  no figure left to choose: the sum of the sizes above, which the
+  background header's formula completes to the byte. Silo's, Streets' and
+  Bunker 2's one address each falls on the start of a member of a door or
+  vehicle record by the same sum. Each of the 15 player addresses, less
+  one level's `-ma`, falls on a member of the player's record. That is
+  agreement of independent figures, not a console's memory dump: no
+  emulator was run.
+- **Live values**, hidden runs of a 32-bit Windows study build with
+  `GE_RA_STUDY_PEEK` and no login, twelve levels at once, with
+  `PORT_RA_ABSENT_ZERO` set locally so that every address could be read in
+  every level: each level answered its own addresses and 0 for the
+  others', and none was refused. Statue's magazine read 7 (the PP7's),
+  Depot's weapon number 4, Caverns' magazine `0x20` and its current item
+  2, Cradle's and Caverns' crouch position 2, Surface 2's position word
+  `0xC625CB24` (a float), Control's drone guns `0x00000004` (flags, top
+  byte 0 until one is destroyed), Streets' vehicle `0x00000101`, and both
+  doors 0 while shut. `g_CurrentPlayer` still read its stand-in address.
+- `test_ra_memory.sh` passes at 32 and 64 bits with the new cases: a
+  record with three places (answered at the place in use, absent at the
+  others, a byte past the record), two places that overlap (a member's
+  address at one answered as the member that lies there at the other, and
+  refused where the map has none), a record of one level, an array past
+  its count, absent as a failed read and as 0, and seven more malformed
+  maps refused. `test_ra_client.sh` passes at both widths.
+- `ra_coverage.py` on the build as committed: 141 achievements, 18
+  unsupported, as before. On the local build with the 0 answer: 141
+  achievements, 4 unsupported.
+- The Windows game builds with the switch and the study switch on with no
+  warning.
+- **A fault from the commit before this one, fixed here.** The first
+  RA-002 commit failed CI's harness job: `lp64_overlays.py check` lists
+  the files Git tracks, the new `port_ra_memory.c` and
+  `port_ra_memmap_us.c` were not yet tracked when it was run, and so its
+  "1,663 sites, all reviewed" above did not include their four sites.
+  Those and this change's one now have their lines in
+  `scripts/port/lp64_overlays_reviewed.txt` and the pinned counts in
+  `test_lp64_overlays.py` are 1,034 record and 298 stored;
+  `lp64_overlays.py check --no-defects` (1,668 sites),
+  `test_lp64_overlays.py` (88 tests) and `test_lp64_overlays_check.py`
+  (29) pass on the host with the files tracked.
+- `python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe`
+  on a build with all three switches passes both its runs as before.
+- The 64-bit gate in the goldeneye image: CI's three trees compiled 403,
+  454 and 452 files with none failed, `narrowing --check` (0),
+  `unprototyped --check` (3, all allowed) and `lp64_pointer_types.py
+  check` (121, as pinned) pass; the two trees with the switch and the
+  study switch on, Linux and MinGW x64, compiled 487 and 485 files with
+  none failed and no narrowing.
+- `bun scripts/bright-builds-check.ts all` (0 findings),
+  `test_harness_widths.sh`, `lp64_casts.py check` (24), the inventory and
+  What's New checks.
+- No benchmark, gallery or late-load audit, for the reasons above: no
+  shipped build compiles any of it.
+- **Not done, not verified:** as above, and further: nothing compares
+  these addresses with a console or an emulator running the game, so a
+  wrong sum would show only as an achievement that never unlocks, or
+  unlocks wrongly, in RA-003's play-test. The four levels' object records
+  were read in their starting state only (no drone gun was destroyed and
+  no door opened in a run). The 64-bit builds compile the new rows and
+  nothing more.

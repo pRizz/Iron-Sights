@@ -9,7 +9,9 @@
  * knows nothing of the game: port_ra_memmap_us.c is the game's map.
  *
  * A byte the map does not cover is not answered. Nothing here makes up a
- * value, and no read is ever answered in part. */
+ * value, and no read is ever answered in part. The one thing a map may ask
+ * for is that a record which is not in memory now reads as zeros (absent,
+ * below); that is the map's decision and its to justify. */
 #ifndef PORT_RA_MEMORY_H
 #define PORT_RA_MEMORY_H
 
@@ -19,6 +21,20 @@ enum {
     PORT_RA_VALUE,   /* integers or floats, held in the host's byte order */
     PORT_RA_POINTER, /* host pointers to a record of another region: read as that record's N64 address */
     PORT_RA_WORD     /* one 32-bit word worked out from the record, for a layout the host packs differently */
+};
+
+/* What a byte of a record's field reads as while the record is not there:
+ * locate gives none, the array has fewer records, or the record is at
+ * another of its places. rcheevos stops evaluating an achievement for the
+ * session the first time a read of one of its fixed addresses fails, so an
+ * address that holds a known record in one level only has to be answered in
+ * every other, where the console holds whatever that level left there. */
+enum {
+    PORT_RA_ABSENT_FAILS, /* the read fails: the default, and right for a record reached through a pointer */
+    /* The field's bytes read 0. A byte no field covers still fails, and so does one that falls, where two
+     * places of a record overlap, on a part of the record that is there which the map has no field for:
+     * the console holds a real value there, and this file does not make one up. */
+    PORT_RA_ABSENT_ZERO
 };
 
 /* A run of equal elements. Its elements may be spaced apart (step), which
@@ -50,6 +66,15 @@ typedef struct PortRaRegion {
     int (*byte)(uint32_t offset, uint8_t *out);
     const PortRaField *fields;
     uint32_t num_fields;
+    /* A record that is at one place in the region in one state of the game
+     * and at another in the next, as the player's record follows each
+     * level's own room memory: the N64 offsets it can be at, ascending, and
+     * which holds it now (an index, or -1 for none). The record is stride
+     * bytes and there is one of it. Without places a record is at offset 0. */
+    const uint32_t *places;
+    uint32_t num_places;
+    int (*placed)(void);
+    uint8_t absent; /* PORT_RA_ABSENT_* */
 } PortRaRegion;
 
 typedef struct PortRaMap {
@@ -62,7 +87,8 @@ const char *portRaMapCheck(const PortRaMap *map);
 
 /* The byte the console holds at an N64 address (0x80000000 and up). Returns
  * 1 with the byte, or 0 when the map does not cover it, the record it is in
- * does not exist now, or a pointer there points at nothing the map knows. */
+ * does not exist now (unless its region reads absent records as zeros), or
+ * a pointer there points at nothing the map knows. */
 int portRaN64Byte(const PortRaMap *map, uint32_t n64, uint8_t *out);
 
 /* A read as rcheevos makes it: bytes from RetroAchievements' address on,

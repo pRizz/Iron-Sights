@@ -239,6 +239,14 @@ void portRaStudyWrite(FILE *f, rc_client_t *client)
             studyAchievement(f, all, &subset->achievements[a]);
         }
     }
+    fprintf(f, "\n[descriptions]  id: what the player is told to do, which names the level a reference is for\n");
+    for (subset = game->subsets; subset != NULL; subset = subset->next) {
+        for (a = 0; a < subset->public_.num_achievements; a++) {
+            const rc_client_achievement_t *item = &subset->achievements[a].public_;
+
+            fprintf(f, "%u: %s\n", item->id, item->description != NULL ? item->description : "");
+        }
+    }
 }
 
 /* GE_RA_STUDY_PEEK="<address>:<bytes>,..." (RetroAchievements' addresses, in

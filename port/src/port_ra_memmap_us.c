@@ -19,10 +19,19 @@
  *    vectors and the code the ROM starts with. A set reaches it when it
  *    follows a pointer that is null, and the console answers with what is
  *    there, so this map does too, from the player's ROM.
- *  - An address in the console's heap that a set reads directly has no
- *    counterpart here and is not covered: the read fails and rcheevos
- *    marks the achievements that need it unsupported. */
+ *  - The console's level memory starts where its bss ends and each level
+ *    fills it in the same order, so a record there is at one address for
+ *    the whole of a level, and a set may read it by that address. Two
+ *    kinds are placed here as the console places them: the first player's
+ *    record, which follows the level's own room memory, and records of four
+ *    levels' object files ("the console's level memory" below). In any
+ *    other level the console holds something else at those addresses, which
+ *    this port cannot know: RA_OTHER_LEVEL says what they read as there.
+ *    Any other address in that memory is not covered: the read fails and
+ *    rcheevos marks the achievements that need it unsupported. */
 #include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 #include <ultra64.h>
 #include <bondconstants.h>
 #include <bondtypes.h>
@@ -38,6 +47,9 @@
 #include "game/options.h"
 #include "game/player.h"
 #include "game/propobj.h"
+#include "game/loadobjectmodel.h"
+#include "boss.h"
+#include "token.h"
 #include "port_ra_memory.h"
 #include "romdata.h"
 
@@ -45,6 +57,7 @@
 extern struct VideoSettings_s g_ViDataArray[];
 extern s32 g_BgStack[];
 extern s16 word_CODE_bss_8007A0F2;
+extern struct memallocstring memallocstringtable[];
 
 /* The regions, in address order: a pointer row names its target by these. */
 enum {
@@ -55,10 +68,29 @@ enum {
     REGION_BSS,
     REGION_PLAYER_DATA,
     REGION_BSS_END,
+    REGION_LEVEL_PLAYER,
+    REGION_STREETS_JEEP,
+    REGION_SILO_DOOR,
+    REGION_CONTROL_GUN_1,
+    REGION_CONTROL_GUN_2,
+    REGION_CONTROL_GUN_3,
+    REGION_CONTROL_GUN_4,
+    REGION_CONTROL_GUN_5,
+    REGION_CONTROL_GUN_6,
+    REGION_CONTROL_GUN_7,
+    REGION_BUNKER2_DOOR,
     REGION_PLAYER,
     REGION_CHRS,
     REGION_TILE
 };
+
+/* What a record of one level reads as in another level, where the console
+ * holds whatever that level put there: not answered, which keeps the
+ * achievements that read it unsupported (rcheevos gives up on an
+ * achievement at the first read of a fixed address that fails, and the
+ * first such read is on the title screen). PORT_RA_ABSENT_ZERO would have
+ * them read 0 there; that is the owner's to decide (FORK-136). */
+#define RA_OTHER_LEVEL PORT_RA_ABSENT_FAILS
 
 #define N64_CODE 0x80000400u       /* where the console puts the start of the ROM's code */
 #define N64_DATA 0x80020D90u       /* the game's data; its bss follows */
@@ -66,6 +98,11 @@ enum {
 #define N64_PROPS_END 0x80071618u  /* 600 records of 0x34 bytes */
 #define N64_PLAYER_DATA 0x80079EF0u /* g_playerPlayerData */
 #define N64_BSS_END 0x8007A0B0u    /* g_CurrentPlayer and what follows it in bss */
+/* Where the console's bss ends and its level memory starts: the ROM's first
+ * instructions clear 0x31080 bytes from 0x8005D2E0. */
+#define N64_LEVEL_MEMORY 0x8008E360u
+#define N64_PLAYER_SIZE 0x2A80u
+#define N64_ROOM_MEMORY_MOST (400u * 1024u) /* the largest "-ma" of the game's table, in bytes */
 #define N64_PLAYER 0x80400000u     /* stand-in: the record g_CurrentPlayer points at */
 #define N64_CHRS 0x80410000u       /* stand-in: g_ChrSlots' records */
 #define N64_TILE 0x80440000u       /* stand-in: the tile the player's prop stands on */
@@ -111,7 +148,21 @@ _Static_assert(sizeof(ChrRecord) == N64_CHR_SIZE && offsetof(ChrRecord, damage) 
 _Static_assert(offsetof(struct VideoSettings_s, usezbuf) == 0x24 && sizeof(struct VideoSettings_s) == 0x2C &&
                sizeof(s_room_info) == 0x50 && offsetof(s_room_info, portal_visit_count) == 0x3,
                "a video or room record no longer has the console's layout");
+_Static_assert(sizeof(struct player) == N64_PLAYER_SIZE && offsetof(struct player, field_488.collision_position) == 0x48C &&
+               offsetof(struct player, hands[0].weaponnum) == 0x870 &&
+               offsetof(struct player, hands[0].weapon_ammo_in_magazine) == 0x89C &&
+               offsetof(struct player, ammoheldarr) == 0x1130 && offsetof(struct player, bondmesscnt) == 0x11DC &&
+               offsetof(struct player, equipcuritem) == 0x11F0, "struct player no longer has the console's layout");
+_Static_assert(offsetof(ObjectRecord, flags) == 0x08 && sizeof(AutogunRecord) == 0xD8 && sizeof(VehichleRecord) == 0xB0 &&
+               sizeof(DoorRecord) == 0x100 && offsetof(DoorRecord, openPosition) == 0xB4 &&
+               offsetof(DoorRecord, openedTime) == 0xEC, "an object record no longer has the console's layout");
 #endif
+_Static_assert(sizeof(((struct player *) 0)->hands[0].weaponnum) == 4 &&
+               sizeof(((struct player *) 0)->hands[0].weapon_ammo_in_magazine) == 4 &&
+               sizeof(((struct player *) 0)->ammoheldarr) == 30 * 4 && sizeof(((struct player *) 0)->bondmesscnt) == 4 &&
+               sizeof(((struct player *) 0)->equipcuritem) == 4 && sizeof(((ObjectRecord *) 0)->flags) == 4 &&
+               sizeof(((DoorRecord *) 0)->openPosition) == 4 && sizeof(((DoorRecord *) 0)->openedTime) == 4,
+               "a member the map reads as 4 bytes is not");
 
 /* ---- the console's own memory, from the ROM -------------------------------- */
 
@@ -203,6 +254,146 @@ static uint32_t raTileWord(const void *record)
     return ((uint32_t) tile->id << 8) | (uint32_t) tile->room;
 }
 
+/* ---- the console's level memory ---------------------------------------------- */
+
+/* The console starts each level's memory at N64_LEVEL_MEMORY and fills it in
+ * one order, with sizes the level's own settings and files give, so what a
+ * level allocates while it loads is at the same address every time. The
+ * port's is laid out its own way (its buffers are larger and its files are
+ * read differently), so the console's addresses are worked out here instead:
+ *
+ *   room memory        the level's "-ma" setting, in KB (memallocstringtable)
+ *   the first player   0x2A80
+ *   display lists      2 x "-mgfx" KB, then vertices, 2 x "-mvtx" KB
+ *   textures           "-mt" KB
+ *   image table, fonts 0x2400, 0x24B0, 0x3540
+ *   background header  the background file up to its second room's points, to 16 bytes
+ *   the stan file
+ *   vertex store       0x81B0 (0x41A0 in Streets and Depot)
+ *   lookup tables      0x400, a table by the level's room count, 0x2000
+ *   the object file    whose records are its objects, in the file's order
+ *
+ * FORK-136 has the sums for the four levels below and how they were checked. */
+
+/* Each "-ma" the game's table has, as the offset its room memory puts the
+ * first player's record at, ascending. Filled from the table on first use. */
+#define RA_PLACES_MOST 48
+static uint32_t sPlayerPlaces[RA_PLACES_MOST];
+static uint32_t sNumPlayerPlaces;
+
+static uint32_t raRoomMemoryPlaces(void)
+{
+    uint32_t count = 0;
+    uint32_t i;
+    uint32_t at;
+
+    for (i = 0; memallocstringtable[i].id != 0; i++) {
+        const char *setting = strstr((const char *) memallocstringtable[i].string, "-ma");
+        const uint32_t bytes = setting != NULL ? (uint32_t) strtol(setting + 3, NULL, 0) * 1024u : 0;
+
+        for (at = 0; at < count && sPlayerPlaces[at] < bytes; at++) {
+        }
+        if (setting == NULL || (at < count && sPlayerPlaces[at] == bytes)) {
+            continue;
+        }
+        if (count == RA_PLACES_MOST) {
+            return 0; /* a table this one cannot hold: the map's check then refuses the region */
+        }
+        memmove(&sPlayerPlaces[at + 1], &sPlayerPlaces[at], (count - at) * sizeof(sPlayerPlaces[0]));
+        sPlayerPlaces[at] = bytes;
+        count++;
+    }
+    return count;
+}
+
+/* The first player's record, which the console allocates straight after the
+ * level's room memory: in a level, on the title screen and in the menus. */
+static const void *raFirstPlayer(uint32_t *count)
+{
+    *count = 1;
+    return g_playerPointers[0];
+}
+
+/* Which place that is now: the room memory of the level that is loaded, as
+ * the level load read it from the same setting. */
+static int raFirstPlayerPlace(void)
+{
+    const char *setting = tokenFind(1, "-ma");
+    uint32_t bytes;
+    uint32_t i;
+
+    if (setting == NULL) {
+        return -1;
+    }
+    bytes = (uint32_t) strtol(setting, NULL, 0) * 1024u;
+    for (i = 0; i < sNumPlayerPlaces; i++) {
+        if (sPlayerPlaces[i] == bytes) {
+            return (int) i;
+        }
+    }
+    return -1;
+}
+
+/* Object number index of the level's object file, while that level is
+ * loaded and the object there is of the kind expected; else NULL. */
+static const void *raLevelObject(s32 level, s32 index, s32 type, uint32_t file_offset)
+{
+    PropDefHeaderRecord *object = g_CurrentSetup.propDefs;
+    s32 i;
+
+    if (object == NULL || bossGetStageNum() != level) {
+        return NULL;
+    }
+    for (i = 0; i < index && object->type != PROPDEF_END; i++) {
+        object = (PropDefHeaderRecord *) (((u32 *) object) + sizepropdef(object));
+    }
+    if (object->type != type) {
+        return NULL;
+    }
+#if !IS_64_BIT
+    /* a 32-bit build keeps the file as the console has it: another ROM's file would have the object elsewhere */
+    if ((uint32_t) ((const u8 *) object - (const u8 *) g_ptrStageSetupFile) != file_offset) {
+        return NULL;
+    }
+#else
+    (void) file_offset;
+#endif
+    return object;
+}
+
+/* A record of a level's object file: the address the console loads the file
+ * at, the record's offset in it, and which object of the file it is. */
+#define LEVEL_OBJECT(function, level, index, type, file_offset) \
+    static const void *function(uint32_t *count) \
+    { \
+        *count = 1; \
+        return raLevelObject((level), (index), (type), (file_offset)); \
+    }
+#define N64_SETUP_SILO 0x801BFFA0u
+#define N64_SETUP_STREETS 0x801C3AA0u
+#define N64_SETUP_CONTROL 0x801CDC30u
+#define N64_SETUP_BUNKER2 0x801D57A0u
+#define STREETS_JEEP 0x7698u
+#define SILO_DOOR 0xB51Cu
+#define CONTROL_GUN_1 0x6DB8u
+#define CONTROL_GUN_2 0x6EA0u
+#define CONTROL_GUN_3 0x6F88u
+#define CONTROL_GUN_4 0x7060u
+#define CONTROL_GUN_5 0x7138u
+#define CONTROL_GUN_6 0x7210u
+#define CONTROL_GUN_7 0x72E8u
+#define BUNKER2_DOOR 0x573Cu
+LEVEL_OBJECT(raStreetsJeep, LEVELID_STREETS, 116, PROPDEF_VEHICHLE, STREETS_JEEP)
+LEVEL_OBJECT(raSiloDoor, LEVELID_SILO, 127, PROPDEF_DOOR, SILO_DOOR)
+LEVEL_OBJECT(raControlGun1, LEVELID_CONTROL, 62, PROPDEF_AUTOGUN, CONTROL_GUN_1)
+LEVEL_OBJECT(raControlGun2, LEVELID_CONTROL, 64, PROPDEF_AUTOGUN, CONTROL_GUN_2)
+LEVEL_OBJECT(raControlGun3, LEVELID_CONTROL, 66, PROPDEF_AUTOGUN, CONTROL_GUN_3)
+LEVEL_OBJECT(raControlGun4, LEVELID_CONTROL, 67, PROPDEF_AUTOGUN, CONTROL_GUN_4)
+LEVEL_OBJECT(raControlGun5, LEVELID_CONTROL, 68, PROPDEF_AUTOGUN, CONTROL_GUN_5)
+LEVEL_OBJECT(raControlGun6, LEVELID_CONTROL, 69, PROPDEF_AUTOGUN, CONTROL_GUN_6)
+LEVEL_OBJECT(raControlGun7, LEVELID_CONTROL, 70, PROPDEF_AUTOGUN, CONTROL_GUN_7)
+LEVEL_OBJECT(raBunker2Door, LEVELID_BUNKER2, 77, PROPDEF_DOOR, BUNKER2_DOOR)
+
 /* ---- the rows ---------------------------------------------------------------- */
 
 static const PortRaField sData[] = {
@@ -260,9 +451,26 @@ static const PortRaField sPlayer[] = {
     MEMBER(struct player, 0x00D8, bonddead, 1, 4),
     MEMBER(struct player, 0x00DC, bondhealth, 1, 4),
     MEMBER(struct player, 0x00E0, bondarmour, 1, 4),
+    MEMBER(struct player, 0x048C, field_488.collision_position, 3, 4),
+    MEMBER(struct player, 0x0870, hands[0].weaponnum, 1, 4),
+    MEMBER(struct player, 0x089C, hands[0].weapon_ammo_in_magazine, 1, 4),
     MEMBER(struct player, 0x08EC, hands[0].field_8EC, 16, 4),
     MEMBER(struct player, 0x1128, gunsightmode, 1, 4),
+    MEMBER(struct player, 0x1130, ammoheldarr, 30, 4),
+    MEMBER(struct player, 0x11DC, bondmesscnt, 1, 4),
+    MEMBER(struct player, 0x11F0, equipcuritem, 1, 4),
     MEMBER(struct player, 0x1278, swayoffset0, 1, 4),
+};
+
+/* An object of a level's file: a drone gun's or a vehicle's record starts as any object's does. */
+static const PortRaField sObject[] = {
+    MEMBER(ObjectRecord, 0x08, flags, 1, 4),
+};
+
+static const PortRaField sDoor[] = {
+    MEMBER(ObjectRecord, 0x08, flags, 1, 4),
+    MEMBER(DoorRecord, 0xB4, openPosition, 1, 4),
+    MEMBER(DoorRecord, 0xEC, openedTime, 1, 4),
 };
 
 static const PortRaField sChr[] = {
@@ -274,25 +482,65 @@ static const PortRaField sTile[] = {
     { 0, 1, 0, 4, PORT_RA_WORD, 0, NULL, 0, 0, raTileWord },
 };
 
-static const PortRaRegion sRegions[] = {
-    [REGION_VECTORS] = { "exception vectors", 0x80000000u, 0x200, 0, 0, NULL, raVectorByte, NULL, 0 },
-    [REGION_CODE] = { "boot and library code", N64_CODE, N64_DATA - N64_CODE, 0, 0, NULL, raCodeByte, NULL, 0 },
-    [REGION_DATA] = { "data and bss", N64_DATA, N64_PROPS - N64_DATA, 0, 0, NULL, NULL, sData, COUNT(sData) },
-    [REGION_PROPS] = { "g_Props", N64_PROPS, N64_PROPS_END - N64_PROPS, N64_PROP_SIZE, sizeof(PropRecord), raProps, NULL,
-                       sProp, COUNT(sProp) },
-    [REGION_BSS] = { "bss", N64_PROPS_END, N64_PLAYER_DATA - N64_PROPS_END, 0, 0, NULL, NULL, sBss, COUNT(sBss) },
-    [REGION_PLAYER_DATA] = { "g_playerPlayerData", N64_PLAYER_DATA, N64_BSS_END - N64_PLAYER_DATA, 0x70,
-                             sizeof(struct player_data), raPlayerData, NULL, sPlayerData, COUNT(sPlayerData) },
-    [REGION_BSS_END] = { "bss", N64_BSS_END, 0x44, 0, 0, NULL, NULL, sBssEnd, COUNT(sBssEnd) },
-    [REGION_PLAYER] = { "the player (stand-in)", N64_PLAYER, 0x2A80, 0, 0, raPlayer, NULL, sPlayer, COUNT(sPlayer) },
-    [REGION_CHRS] = { "g_ChrSlots (stand-in)", N64_CHRS, N64_CHRS_MOST * N64_CHR_SIZE, N64_CHR_SIZE, sizeof(ChrRecord),
-                      raChrs, NULL, sChr, COUNT(sChr) },
-    [REGION_TILE] = { "the player's tile (stand-in)", N64_TILE, 8, 0, 0, raTile, NULL, sTile, COUNT(sTile) },
+#define OBJECT_REGION(label, setup, file_offset, bytes, function, rows) \
+    { .name = (label), .n64 = (setup) + (file_offset), .size = (bytes), .locate = (function), .fields = (rows), \
+      .num_fields = COUNT(rows), .absent = RA_OTHER_LEVEL }
+
+#define CONTROL_GUN(n) \
+    OBJECT_REGION("Control, drone gun " #n, N64_SETUP_CONTROL, CONTROL_GUN_##n, 0xD8, raControlGun##n, sObject)
+
+/* Not const: the first player's places are counted from the game's table on first use. */
+static PortRaRegion sRegions[] = {
+    [REGION_VECTORS] = { .name = "exception vectors", .n64 = 0x80000000u, .size = 0x200, .byte = raVectorByte },
+    [REGION_CODE] = { .name = "boot and library code", .n64 = N64_CODE, .size = N64_DATA - N64_CODE, .byte = raCodeByte },
+    [REGION_DATA] = { .name = "data and bss", .n64 = N64_DATA, .size = N64_PROPS - N64_DATA, .fields = sData,
+                      .num_fields = COUNT(sData) },
+    [REGION_PROPS] = { .name = "g_Props", .n64 = N64_PROPS, .size = N64_PROPS_END - N64_PROPS, .stride = N64_PROP_SIZE,
+                       .host_stride = sizeof(PropRecord), .locate = raProps, .fields = sProp, .num_fields = COUNT(sProp) },
+    [REGION_BSS] = { .name = "bss", .n64 = N64_PROPS_END, .size = N64_PLAYER_DATA - N64_PROPS_END, .fields = sBss,
+                     .num_fields = COUNT(sBss) },
+    [REGION_PLAYER_DATA] = { .name = "g_playerPlayerData", .n64 = N64_PLAYER_DATA, .size = N64_BSS_END - N64_PLAYER_DATA,
+                             .stride = 0x70, .host_stride = sizeof(struct player_data), .locate = raPlayerData,
+                             .fields = sPlayerData, .num_fields = COUNT(sPlayerData) },
+    [REGION_BSS_END] = { .name = "bss", .n64 = N64_BSS_END, .size = 0x44, .fields = sBssEnd, .num_fields = COUNT(sBssEnd) },
+    [REGION_LEVEL_PLAYER] = { .name = "the first player, where the level puts it", .n64 = N64_LEVEL_MEMORY,
+                              .size = N64_ROOM_MEMORY_MOST + N64_PLAYER_SIZE, .stride = N64_PLAYER_SIZE,
+                              .locate = raFirstPlayer, .fields = sPlayer, .num_fields = COUNT(sPlayer),
+                              .places = sPlayerPlaces, .num_places = 1, .placed = raFirstPlayerPlace,
+                              .absent = RA_OTHER_LEVEL },
+    [REGION_STREETS_JEEP] = OBJECT_REGION("Streets, a jeep", N64_SETUP_STREETS, STREETS_JEEP, 0xB0, raStreetsJeep, sObject),
+    [REGION_SILO_DOOR] = OBJECT_REGION("Silo, a door", N64_SETUP_SILO, SILO_DOOR, 0x100, raSiloDoor, sDoor),
+    [REGION_CONTROL_GUN_1] = CONTROL_GUN(1),
+    [REGION_CONTROL_GUN_2] = CONTROL_GUN(2),
+    [REGION_CONTROL_GUN_3] = CONTROL_GUN(3),
+    [REGION_CONTROL_GUN_4] = CONTROL_GUN(4),
+    [REGION_CONTROL_GUN_5] = CONTROL_GUN(5),
+    [REGION_CONTROL_GUN_6] = CONTROL_GUN(6),
+    [REGION_CONTROL_GUN_7] = CONTROL_GUN(7),
+    [REGION_BUNKER2_DOOR] = OBJECT_REGION("Bunker 2, a door", N64_SETUP_BUNKER2, BUNKER2_DOOR, 0x100, raBunker2Door, sDoor),
+    [REGION_PLAYER] = { .name = "the player (stand-in)", .n64 = N64_PLAYER, .size = N64_PLAYER_SIZE, .locate = raPlayer,
+                        .fields = sPlayer, .num_fields = COUNT(sPlayer) },
+    [REGION_CHRS] = { .name = "g_ChrSlots (stand-in)", .n64 = N64_CHRS, .size = N64_CHRS_MOST * N64_CHR_SIZE,
+                      .stride = N64_CHR_SIZE, .host_stride = sizeof(ChrRecord), .locate = raChrs, .fields = sChr,
+                      .num_fields = COUNT(sChr) },
+    [REGION_TILE] = { .name = "the player's tile (stand-in)", .n64 = N64_TILE, .size = 8, .locate = raTile, .fields = sTile,
+                      .num_fields = COUNT(sTile) },
 };
 
 static const PortRaMap sMap = { sRegions, COUNT(sRegions) };
 
 const PortRaMap *portRaMemmap(void)
 {
+    static int sPlaced;
+
+    if (!sPlaced) {
+        sPlaced = 1;
+        sNumPlayerPlaces = raRoomMemoryPlaces();
+        sRegions[REGION_LEVEL_PLAYER].num_places = sNumPlayerPlaces;
+        if (sNumPlayerPlaces == 0) { /* no table, or one too long: refused by the check */
+            sRegions[REGION_LEVEL_PLAYER].places = NULL;
+            sRegions[REGION_LEVEL_PLAYER].num_places = 1;
+        }
+    }
     return &sMap;
 }

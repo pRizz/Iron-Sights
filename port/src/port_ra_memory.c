@@ -111,13 +111,61 @@ static int elementByte(const PortRaMap *map, const PortRaField *field, const uin
     return 1;
 }
 
+/* The field of a region that covers a byte of its record, or NULL. */
+static const PortRaField *fieldAt(const PortRaRegion *region, uint32_t offset, long *element, uint32_t *byte)
+{
+    uint32_t i;
+
+    for (i = 0; i < region->num_fields; i++) {
+        *element = fieldElement(&region->fields[i], offset, byte);
+        if (*element >= 0) {
+            return &region->fields[i];
+        }
+    }
+    return NULL;
+}
+
+/* Whether a byte of the region, counted from the region's start, is a byte
+ * of a field wherever the record is: under any of its places, in any record
+ * of an array. */
+static int fieldSomewhere(const PortRaRegion *region, uint32_t offset)
+{
+    long element;
+    uint32_t byte;
+    uint32_t i;
+
+    if (region->num_places == 0) {
+        return fieldAt(region, region->stride != 0 ? offset % region->stride : offset, &element, &byte) != NULL;
+    }
+    for (i = 0; i < region->num_places; i++) {
+        if (offset >= region->places[i] && offset - region->places[i] < region->stride &&
+            fieldAt(region, offset - region->places[i], &element, &byte) != NULL) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* A byte whose record is not there now. */
+static int absentByte(const PortRaRegion *region, uint32_t offset, uint8_t *out)
+{
+    if (region->absent != PORT_RA_ABSENT_ZERO || !fieldSomewhere(region, offset)) {
+        return 0;
+    }
+    *out = 0;
+    return 1;
+}
+
 int portRaN64Byte(const PortRaMap *map, uint32_t n64, uint8_t *out)
 {
     const PortRaRegion *region = regionAt(map, n64);
+    const PortRaField *field;
     const uint8_t *record = NULL;
+    const uint8_t *host;
     uint32_t offset;
     uint32_t count = 1;
-    uint32_t i;
+    uint32_t byte = 0;
+    long element = -1;
 
     if (region == NULL) {
         return 0;
@@ -129,29 +177,30 @@ int portRaN64Byte(const PortRaMap *map, uint32_t n64, uint8_t *out)
     if (region->locate != NULL) {
         record = (const uint8_t *) region->locate(&count);
         if (record == NULL) {
-            return 0;
+            return absentByte(region, offset, out);
         }
-        if (region->stride != 0) {
+        if (region->num_places != 0) {
+            const int place = region->placed();
+
+            if (place < 0 || (uint32_t) place >= region->num_places || offset < region->places[place] ||
+                offset - region->places[place] >= region->stride) {
+                return absentByte(region, offset, out);
+            }
+            offset -= region->places[place];
+        } else if (region->stride != 0) {
             if (offset / region->stride >= count) {
-                return 0;
+                return absentByte(region, offset, out);
             }
             record += (size_t) (offset / region->stride) * region->host_stride;
             offset %= region->stride;
         }
     }
-    for (i = 0; i < region->num_fields; i++) {
-        const PortRaField *field = &region->fields[i];
-        uint32_t byte = 0;
-        const long element = fieldElement(field, offset, &byte);
-        const uint8_t *host;
-
-        if (element < 0) {
-            continue;
-        }
-        host = record != NULL ? record + field->host_offset : (const uint8_t *) field->host;
-        return elementByte(map, field, record, host + (size_t) element * fieldHostStep(field), byte, out);
+    field = fieldAt(region, offset, &element, &byte);
+    if (field == NULL) {
+        return 0;
     }
-    return 0;
+    host = record != NULL ? record + field->host_offset : (const uint8_t *) field->host;
+    return elementByte(map, field, record, host + (size_t) element * fieldHostStep(field), byte, out);
 }
 
 uint32_t portRaRead(const PortRaMap *map, uint32_t ra_address, uint8_t *buffer, uint32_t bytes)
@@ -186,11 +235,33 @@ static const char *fieldCheck(const PortRaMap *map, const PortRaRegion *region, 
     if (field->kind == PORT_RA_POINTER && (field->target >= map->num_regions || fieldHostStep(field) < sizeof(void *))) {
         return "a pointer field names no region, or its host elements are smaller than a pointer";
     }
+    if (field->kind == PORT_RA_POINTER && map->regions[field->target].num_places != 0) {
+        return "a pointer field points into a record with places";
+    }
     if (field->kind == PORT_RA_WORD && (field->word == NULL || region->locate == NULL)) {
         return "a worked-out word has no function or no record";
     }
     if (field->kind > PORT_RA_WORD || (region->locate == NULL && field->host == NULL)) {
         return "a field has an unknown kind or no host storage";
+    }
+    return NULL;
+}
+
+/* A record with places. Two places may overlap: an address that is a
+ * member of the record at one place is then, at the other, a byte of the
+ * record that is there, and is answered only if the map has that member. */
+static const char *placesCheck(const PortRaRegion *region)
+{
+    uint32_t i;
+
+    if (region->locate == NULL || region->placed == NULL || region->places == NULL || region->stride == 0) {
+        return "a record with places has no locate, no placed, no list or no size";
+    }
+    for (i = 0; i < region->num_places; i++) {
+        if (region->places[i] > region->size || region->stride > region->size - region->places[i] ||
+            (i > 0 && region->places[i] <= region->places[i - 1])) {
+            return "a record's places are out of order or run past its region";
+        }
     }
     return NULL;
 }
@@ -206,8 +277,17 @@ static const char *regionCheck(const PortRaMap *map, const PortRaRegion *region)
     if (region->byte != NULL) {
         return region->num_fields == 0 ? NULL : "a region answered by bytes has fields";
     }
-    if (region->stride != 0 && (region->locate == NULL || region->host_stride == 0)) {
+    if (region->num_places != 0) {
+        const char *wrong = placesCheck(region);
+
+        if (wrong != NULL) {
+            return wrong;
+        }
+    } else if (region->stride != 0 && (region->locate == NULL || region->host_stride == 0)) {
         return "a region of records has no locate or no host stride";
+    }
+    if (region->absent > PORT_RA_ABSENT_ZERO || (region->absent != PORT_RA_ABSENT_FAILS && region->locate == NULL)) {
+        return "a region has an unknown answer for an absent record, or one for storage that is always there";
     }
     for (i = 0; i < region->num_fields; i++) {
         const char *wrong = fieldCheck(map, region, &region->fields[i]);

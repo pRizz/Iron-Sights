@@ -38,7 +38,9 @@ static char sLog[32768];
  * at the console's 0x80000020. */
 static uint32_t sMapped = 7;
 static const PortRaField sMappedField[] = { { 0, 1, 0, 4, PORT_RA_VALUE, 0, &sMapped, 0, 0, NULL } };
-static const PortRaRegion sMappedRegion[] = { { "harness", 0x80000020u, 4, 0, 0, NULL, NULL, sMappedField, 1 } };
+static const PortRaRegion sMappedRegion[] = {
+    { .name = "harness", .n64 = 0x80000020u, .size = 4, .fields = sMappedField, .num_fields = 1 },
+};
 static const PortRaMap sMappedMap = { sMappedRegion, 1 };
 
 const PortRaMap *portRaMemmap(void)

@@ -25,7 +25,7 @@ typedef struct Thing { /* a record the host lays out its own way */
     uint32_t packed; /* low 24 bits an id, top 8 a room, as the host packs a tile */
 } Thing;
 
-enum { REGION_CODE, REGION_FIXED, REGION_THINGS, REGION_ONE };
+enum { REGION_CODE, REGION_FIXED, REGION_THINGS, REGION_ONE, REGION_MOVER, REGION_LEVEL, REGION_COUNT };
 
 static uint32_t sWord = 0x11223344u;
 static uint16_t sHalf = 0xA1B2u;
@@ -81,13 +81,54 @@ static const PortRaField sThing[] = {
     { 0x08, 1, 0, 4, PORT_RA_POINTER, REGION_THINGS, NULL, offsetof(Thing, next), sizeof(void *), NULL },
     { 0x0C, 1, 0, 4, PORT_RA_WORD, 0, NULL, 0, 0, thingWord },
 };
+/* A record that is at a different place from one level to the next, and
+ * one that is there in one level only. */
+typedef struct Mover {
+    uint16_t ammo;
+    uint32_t health;
+} Mover;
+static Mover sMover = { 0x0A0B, 0x01020304u };
+static const Mover *sMoverNow = &sMover;
+static int sMoverPlace = 1;
+static const Mover *sLevelNow;
+
+static const void *locateMover(uint32_t *count)
+{
+    *count = 1;
+    return sMoverNow;
+}
+
+static int moverPlaced(void)
+{
+    return sMoverPlace;
+}
+
+static const void *locateLevel(uint32_t *count)
+{
+    *count = 1;
+    return sLevelNow;
+}
+
+#define MOVER 0x80600000u
+#define LEVEL 0x80700000u
+static const uint32_t sMoverPlaces[] = { 0x000, 0x030, 0x100 }; /* the first two overlap */
+static const PortRaField sMoverFields[] = {
+    { 0x10, 1, 0, 4, PORT_RA_VALUE, 0, NULL, offsetof(Mover, health), 0, NULL },
+    { 0x24, 1, 0, 2, PORT_RA_VALUE, 0, NULL, offsetof(Mover, ammo), 0, NULL },
+};
+
 static const PortRaRegion sRegions[] = {
     [REGION_CODE] = { "code", 0x80000400u, 0x100, 0, 0, NULL, codeByte, NULL, 0 },
     [REGION_FIXED] = { "fixed", FIXED, 0x100, 0, 0, NULL, NULL, sFixed, 7 },
     [REGION_THINGS] = { "things", 0x80400000u, 4 * 0x10, 0x10, sizeof(Thing), locateThings, NULL, sThing, 4 },
     [REGION_ONE] = { "one", 0x80500000u, 0x10, 0, 0, locateOne, NULL, sThing, 4 },
+    [REGION_MOVER] = { .name = "mover", .n64 = MOVER, .size = 0x200, .stride = 0x40, .locate = locateMover,
+                       .fields = sMoverFields, .num_fields = 2, .places = sMoverPlaces, .num_places = 3,
+                       .placed = moverPlaced, .absent = PORT_RA_ABSENT_ZERO },
+    [REGION_LEVEL] = { .name = "level", .n64 = LEVEL, .size = 0x40, .locate = locateLevel, .fields = sMoverFields,
+                       .num_fields = 2, .absent = PORT_RA_ABSENT_ZERO },
 };
-static const PortRaMap sMap = { sRegions, 4 };
+static const PortRaMap sMap = { sRegions, REGION_COUNT };
 
 /* A read of bytes at RetroAchievements' address, as rcheevos puts the bytes together; -1 when not answered. */
 static long long read(uint32_t address, uint32_t bytes)
@@ -173,11 +214,81 @@ static void pointers(void)
     CHECK(read(0x001014, 4) == 0x80500000u && read(0x500000, 2) == 0x0102 && read(0x50000C, 1) == 0x21);
 }
 
+/* A record that is not there now. rcheevos gives up on an achievement the
+ * first time one of its fixed addresses is not answered, so a map may have
+ * such a record's fields read 0; what no field covers is never answered. */
+static void absent(void)
+{
+    static const uint32_t clashing[] = { 0x000, 0x014, 0x100 };
+    PortRaRegion regions[REGION_COUNT];
+    PortRaMap map = { regions, REGION_COUNT };
+    uint8_t byte = 0xEE;
+
+    /* the record at its second place: its members there, by RetroAchievements' addresses */
+    sMoverPlace = 1;
+    CHECK(read(0x600040, 4) == 0x01020304 && read(0x600056, 2) == 0x0A0B && read(0x600043, 1) == 0x01);
+    /* the same members where the record is in another level read 0, whole or by the byte */
+    CHECK(read(0x600010, 4) == 0 && read(0x600026, 2) == 0 && read(0x600110, 4) == 0 && read(0x600111, 1) == 0);
+    /* what is a member under no place is not answered, in the record or out of it */
+    CHECK(read(0x600014, 4) == -1 && read(0x600044, 4) == -1 && read(0x600180, 4) == -1);
+    sMoverPlace = 0;
+    CHECK(read(0x600010, 4) == 0x01020304 && read(0x600040, 4) == 0 && read(0x600026, 2) == 0x0A0B);
+    sMoverPlace = 2;
+    CHECK(read(0x600110, 4) == 0x01020304 && read(0x600010, 4) == 0 && read(0x600126, 2) == 0x0A0B);
+    /* at no place, at one past the list, or not in memory: every member reads 0 */
+    sMoverPlace = -1;
+    CHECK(read(0x600010, 4) == 0 && read(0x600040, 4) == 0 && read(0x600110, 4) == 0 && read(0x600014, 4) == -1);
+    sMoverPlace = 3;
+    CHECK(read(0x600040, 4) == 0 && read(0x600110, 4) == 0);
+    sMoverPlace = 1;
+    sMoverNow = NULL;
+    CHECK(read(0x600040, 4) == 0 && read(0x600056, 2) == 0 && read(0x600044, 4) == -1);
+    sMoverNow = &sMover;
+    /* a record that one level has and the others do not */
+    sLevelNow = NULL;
+    CHECK(read(0x700010, 4) == 0 && read(0x700026, 2) == 0 && read(0x700000, 4) == -1);
+    sLevelNow = &sMover;
+    CHECK(read(0x700010, 4) == 0x01020304 && read(0x700026, 2) == 0x0A0B && read(0x700000, 4) == -1);
+    sLevelNow = NULL;
+    /* without the map's say, an absent record is not answered: one of an array, a moved one, a missing one */
+    memcpy(regions, sRegions, sizeof(regions));
+    regions[REGION_MOVER].absent = PORT_RA_ABSENT_FAILS;
+    regions[REGION_LEVEL].absent = PORT_RA_ABSENT_FAILS;
+    CHECK(portRaMapCheck(&map) == NULL);
+    CHECK(portRaN64Byte(&map, MOVER + 0x40, &byte) == 1 && byte == 0x01);
+    CHECK(portRaN64Byte(&map, MOVER + 0x10, &byte) == 0 && portRaN64Byte(&map, LEVEL + 0x10, &byte) == 0);
+    /* where two places overlap, a member's address at one is a byte of the record at the other: answered as
+     * that record's member if the map has it there, and not at all if it has not, since the console holds a
+     * real value there. At 0x14 apart, health at the second place lies over the first's ammo and two bytes
+     * the map has nothing for. */
+    regions[REGION_MOVER].absent = PORT_RA_ABSENT_ZERO;
+    regions[REGION_MOVER].places = clashing;
+    CHECK(portRaMapCheck(&map) == NULL);
+    sMoverPlace = 0;
+    CHECK(portRaN64Byte(&map, MOVER + 0x24, &byte) == 1 && byte == 0x0A && portRaN64Byte(&map, MOVER + 0x25, &byte) == 1 &&
+          byte == 0x0B);
+    CHECK(portRaN64Byte(&map, MOVER + 0x26, &byte) == 0 && portRaN64Byte(&map, MOVER + 0x27, &byte) == 0);
+    sMoverPlace = 1;
+    CHECK(portRaN64Byte(&map, MOVER + 0x24, &byte) == 1 && byte == 0x01 && portRaN64Byte(&map, MOVER + 0x27, &byte) == 1 &&
+          byte == 0x04);
+    CHECK(portRaN64Byte(&map, MOVER + 0x10, &byte) == 1 && byte == 0); /* the first place's health: before the record */
+    regions[REGION_MOVER].places = sMoverPlaces;
+    /* and with it, a record past an array's count reads 0 where it has members */
+    regions[REGION_THINGS].absent = PORT_RA_ABSENT_ZERO;
+    sThingCount = 1;
+    byte = 0xEE;
+    CHECK(portRaN64Byte(&map, 0x80400012u, &byte) == 1 && byte == 0);
+    CHECK(portRaN64Byte(&map, 0x80400010u, &byte) == 0); /* no member there */
+    sThingCount = 3;
+}
+
 static void malformed(void)
 {
-    PortRaRegion regions[4];
+    static const uint32_t unordered[] = { 0x030, 0x000, 0x100 };
+    static const uint32_t past[] = { 0x000, 0x030, 0x1D0 };
+    PortRaRegion regions[REGION_COUNT];
     PortRaField fields[7];
-    PortRaMap map = { regions, 4 };
+    PortRaMap map = { regions, REGION_COUNT };
 
     CHECK(portRaMapCheck(&sMap) == NULL);
     memcpy(regions, sRegions, sizeof(regions));
@@ -203,6 +314,29 @@ static void malformed(void)
     CHECK(portRaMapCheck(&map) != NULL);
     fields[0].host = &sWord;
     CHECK(portRaMapCheck(&map) == NULL);
+    /* a record with places: in order, inside the region, with a size and a way to say which place */
+    regions[REGION_MOVER].places = unordered;
+    CHECK(portRaMapCheck(&map) != NULL);
+    regions[REGION_MOVER].places = past;
+    CHECK(portRaMapCheck(&map) != NULL);
+    regions[REGION_MOVER].places = sMoverPlaces;
+    regions[REGION_MOVER].stride = 0;
+    CHECK(portRaMapCheck(&map) != NULL);
+    regions[REGION_MOVER].stride = 0x40;
+    regions[REGION_MOVER].placed = NULL;
+    CHECK(portRaMapCheck(&map) != NULL);
+    regions[REGION_MOVER].placed = moverPlaced;
+    CHECK(portRaMapCheck(&map) == NULL);
+    /* a pointer may not point into a record with places; an absent answer needs a record that can be absent */
+    fields[4].target = REGION_MOVER;
+    CHECK(portRaMapCheck(&map) != NULL);
+    fields[4].target = REGION_THINGS;
+    regions[REGION_FIXED].absent = PORT_RA_ABSENT_ZERO;
+    CHECK(portRaMapCheck(&map) != NULL);
+    regions[REGION_FIXED].absent = 2;
+    CHECK(portRaMapCheck(&map) != NULL);
+    regions[REGION_FIXED].absent = PORT_RA_ABSENT_FAILS;
+    CHECK(portRaMapCheck(&map) == NULL);
 }
 
 int main(void)
@@ -210,6 +344,7 @@ int main(void)
     values();
     unanswered();
     pointers();
+    absent();
     malformed();
     if (sFailures != 0) {
         fprintf(stderr, "test_ra_memory: %d checks failed\n", sFailures);
