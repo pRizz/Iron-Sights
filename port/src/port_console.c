@@ -415,6 +415,9 @@ static void conCmdHelp(void)
     conPrintLn(0, "console commands:");
     conPrintLn(0, "  list [text]           the cl_ settings matching key or label");
     conPrintLn(0, "  harness [text]        the GE_* diagnostic env knobs");
+#ifdef GE_RETROACHIEVEMENTS
+    conPrintLn(0, "  ra [login <user>|logout]  RetroAchievements: status, log in, log out");
+#endif
     conPrintLn(0, "  clear                 empty the scrollback");
     conPrintLn(0, "  help                  this");
     conPrintLn(0, "keys: PgUp/PgDn/Home/End scroll, Up/Down recall");
@@ -796,6 +799,13 @@ static void conExecute(char *line)
         }
         conCmdClient(cmd + 3, arg1 != NULL ? value : NULL);
     }
+#ifdef GE_RETROACHIEVEMENTS
+    else if (conStrEqI(cmd, "ra"))
+    {   /* FORK-136: the RetroAchievements client's commands (port_ra.h) */
+        extern void portRaConsole(const char *maybe_verb, const char *maybe_arg);
+        portRaConsole(arg1, arg2);
+    }
+#endif
     else if (conStrEqI(cmd, "clear"))
     {
         if (conLockTry())
@@ -844,6 +854,41 @@ s32 portConIsOpen(void)
     return conOpen;
 }
 
+/* A line typed in secret (port_console.h). */
+static PortConSecretFn conSecretFn;
+static void *conSecretUser;
+
+/* Ends the secret line, handing fn the text (NULL when cancelled), and wipes
+ * the input row whatever happened. */
+static void conSecretFinish(const char *maybe_text)
+{
+    const PortConSecretFn fn = conSecretFn;
+    void *user = conSecretUser;
+
+    conSecretFn = NULL;
+    conSecretUser = NULL;
+    if (fn != NULL)
+    {
+        fn(maybe_text, user);
+    }
+    memset(conInput, 0, sizeof(conInput));
+    conInputCol = 0;
+    conHistoryPos = -1;
+}
+
+void portConAskSecret(PortConSecretFn fn, void *user)
+{
+    if (conSecretFn != NULL)
+    {
+        conSecretFinish(NULL); /* one at a time: the earlier one is cancelled */
+    }
+    memset(conInput, 0, sizeof(conInput));
+    conInputCol = 0;
+    conHistoryPos = -1;
+    conSecretFn = fn;
+    conSecretUser = user;
+}
+
 void portConToggle(void)
 {
     if (!conInited)
@@ -859,6 +904,10 @@ void portConToggle(void)
     }
     else
     {
+        if (conSecretFn != NULL)
+        {
+            conSecretFinish(NULL);
+        }
         conScroll(-CON_ROWS); /* back to the tail */
     }
 }
@@ -905,6 +954,25 @@ void portConKey(s32 key)
     if (!conOpen)
     {
         return;
+    }
+
+    if (conSecretFn != NULL)
+    {   /* a secret line: no history to recall, and nothing printed or kept */
+        if (key == PORTCON_KEY_UP || key == PORTCON_KEY_DOWN)
+        {
+            return;
+        }
+        if (key == PORTCON_KEY_ESCAPE)
+        {
+            conSecretFinish(NULL);
+            return;
+        }
+        if (key == PORTCON_KEY_ENTER)
+        {
+            conSecretFinish(conInput);
+            conScroll(-CON_ROWS);
+            return;
+        }
     }
 
     switch (key)
@@ -1290,7 +1358,19 @@ Gfx *portConRender(Gfx *gdl)
             }
         }
 
-        if (conScrollOfs > 0)
+        if (conSecretFn != NULL)
+        {   /* a secret line: one asterisk a character */
+            s32 n = snprintf(prompt, sizeof(prompt), "password > ");
+            s32 k;
+
+            for (k = 0; k < conInputCol && n < (s32) sizeof(prompt) - 2; k++)
+            {
+                prompt[n++] = '*';
+            }
+            prompt[n++] = '_';
+            prompt[n] = '\0';
+        }
+        else if (conScrollOfs > 0)
         {
             snprintf(prompt, sizeof(prompt), "[-%d] > %s_", conScrollOfs, conInput);
         }

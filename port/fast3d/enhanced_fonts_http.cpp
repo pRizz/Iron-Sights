@@ -25,6 +25,8 @@ namespace enhanced_fonts_download {
 namespace {
 
 constexpr size_t kMaxBody = 1u << 20;
+/* A Request's answer (FORK-136); unused where no request transport exists. */
+[[maybe_unused]] constexpr size_t kMaxAnswer = 8u << 20;
 
 #if (defined(_WIN32) && !defined(GE_XBOX)) || (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
 /* Answers worth asking again after a wait: rate limited, or the server or its
@@ -61,7 +63,12 @@ const char *winhttp_reason(DWORD error) {
     }
 }
 
-bool winhttp_get(const std::string &url, const Sink &sink, Failure &failure, const std::atomic<bool> &cancel) {
+/* maybe_request: a Request's verb, User-Agent and form data (FORK-136), or
+ * null for the plain GET the downloads send. maybe_status: where a Request's
+ * caller takes the server's status, so any status is an answer; null fails
+ * every status but 200, as the downloads expect. */
+bool winhttp_call(const std::string &url, const Request *maybe_request, long *maybe_status, const Sink &sink,
+                  Failure &failure, const std::atomic<bool> &cancel) {
     const std::wstring wide(url.begin(), url.end());  /* the URLs are ASCII */
     wchar_t host[256] = {0}, path[2048] = {0};
     URL_COMPONENTS parts = {};
@@ -75,22 +82,42 @@ bool winhttp_get(const std::string &url, const Sink &sink, Failure &failure, con
         return false;
     }
     Handle session, connection, request;
-    session.h = WinHttpOpen(L"IronSights", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    std::wstring agent = L"IronSights", headers;
+    const bool post = maybe_request != nullptr && maybe_request->post;
+    if (maybe_request != nullptr && !maybe_request->user_agent.empty()) {
+        agent.assign(maybe_request->user_agent.begin(), maybe_request->user_agent.end());  /* ASCII */
+    }
+    if (post) {
+        const std::string type = maybe_request->content_type.empty() ? "application/x-www-form-urlencoded"
+                                                                     : maybe_request->content_type;
+        headers = L"Content-Type: " + std::wstring(type.begin(), type.end()) + L"\r\n";
+    }
+    session.h = WinHttpOpen(agent.c_str(), WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (session.h) WinHttpSetTimeouts(session.h, 10000, 10000, 15000, 15000);
     if (session.h) connection.h = WinHttpConnect(session.h, host, parts.nPort, 0);
     if (connection.h) {
-        request.h = WinHttpOpenRequest(connection.h, L"GET", path, nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES,
+        request.h = WinHttpOpenRequest(connection.h, post ? L"POST" : L"GET", path, nullptr, WINHTTP_NO_REFERER,
+                                       WINHTTP_DEFAULT_ACCEPT_TYPES,
                                        parts.nScheme == INTERNET_SCHEME_HTTPS ? WINHTTP_FLAG_SECURE : 0);
     }
-    if (!request.h || !WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0)
-        || !WinHttpReceiveResponse(request.h, nullptr)) {
+    bool sent = false;
+    if (request.h && post) {
+        const std::string &body = maybe_request->body;
+        sent = WinHttpSendRequest(request.h, headers.c_str(), DWORD(-1), const_cast<char *>(body.data()), DWORD(body.size()),
+                                  DWORD(body.size()), 0);
+    } else if (request.h) {
+        sent = WinHttpSendRequest(request.h, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0);
+    }
+    if (!sent || !WinHttpReceiveResponse(request.h, nullptr)) {
         failure.reason = winhttp_reason(GetLastError());
         return false;
     }
     DWORD status = 0, size = sizeof(status);
     WinHttpQueryHeaders(request.h, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                         &status, &size, WINHTTP_NO_HEADER_INDEX);
-    if (status != 200) {
+    if (maybe_status != nullptr) {
+        *maybe_status = long(status);
+    } else if (status != 200) {
         /* Retry-After as text (the numeric query refuses it): seconds; a date
          * form reads as none */
         wchar_t text[32] = {0};
@@ -120,6 +147,22 @@ bool winhttp_get(const std::string &url, const Sink &sink, Failure &failure, con
     }
 }
 
+bool winhttp_get(const std::string &url, const Sink &sink, Failure &failure, const std::atomic<bool> &cancel) {
+    return winhttp_call(url, nullptr, nullptr, sink, failure, cancel);
+}
+
+bool winhttp_request(const Request &request, Response &response, Failure &failure, const std::atomic<bool> &cancel) {
+    response = Response();
+    bool too_large = false;
+    const bool ok = winhttp_call(request.url, &request, &response.status, [&](const uint8_t *data, size_t size) {
+        if (response.body.size() + size > kMaxAnswer) return !(too_large = true);
+        response.body.insert(response.body.end(), data, data + size);
+        return true;
+    }, failure, cancel);
+    if (too_large) failure.reason = "Answer too large";
+    return ok && !too_large;
+}
+
 bool winhttp_fetch(const std::string &url, std::vector<uint8_t> &out, Failure &failure, const std::atomic<bool> &cancel) {
     out.clear();
     bool too_large = false;
@@ -142,6 +185,10 @@ struct Curl {
     int (*perform)(void *) = nullptr;
     int (*getinfo)(void *, int, ...) = nullptr;
     void (*cleanup)(void *) = nullptr;
+    /* a Request's Content-Type header (FORK-136); a libcurl without them
+     * sends its own default, the form type */
+    void *(*slist_append)(void *, const char *) = nullptr;
+    void (*slist_free_all)(void *) = nullptr;
 };
 enum {
     kOptWriteData = 10001, kOptUrl = 10002, kOptUserAgent = 10018, kOptTimeout = 13, kOptNoProgress = 43,
@@ -150,6 +197,7 @@ enum {
     kOptLowSpeedLimit = 19, kOptLowSpeedTime = 20, kGlobalDefault = 3 /* CURL_GLOBAL_SSL | CURL_GLOBAL_WIN32 */,
     kInfoRetryAfter = 0x600000 + 57,  /* CURLINFO_RETRY_AFTER, libcurl 7.66 on; older ones refuse it */
     kErrResolve = 6, kErrConnect = 7, kErrTimeout = 28, kErrSsl = 35, kErrPeerCert = 60,
+    kOptPostFields = 10015, kOptPostFieldSize = 60, kOptHttpHeader = 10023,  /* a Request's POST (FORK-136) */
 };
 
 /* Loaded once, thread-safely: the Enhanced fonts fetch on several threads at
@@ -172,6 +220,8 @@ const Curl *load_curl() {
             curl.perform = reinterpret_cast<int (*)(void *)>(dlsym(lib, "curl_easy_perform"));
             curl.getinfo = reinterpret_cast<int (*)(void *, int, ...)>(dlsym(lib, "curl_easy_getinfo"));
             curl.cleanup = reinterpret_cast<void (*)(void *)>(dlsym(lib, "curl_easy_cleanup"));
+            curl.slist_append = reinterpret_cast<void *(*)(void *, const char *)>(dlsym(lib, "curl_slist_append"));
+            curl.slist_free_all = reinterpret_cast<void (*)(void *)>(dlsym(lib, "curl_slist_free_all"));
             const auto global_init = reinterpret_cast<int (*)(long)>(dlsym(lib, "curl_global_init"));
             if (global_init == nullptr || global_init(kGlobalDefault) != 0) curl = Curl();
         }
@@ -200,8 +250,10 @@ int curl_progress(void *user, long long, long long, long long, long long) {
     return static_cast<Receiver *>(user)->cancel->load() ? 1 : 0;
 }
 
-/* stream: no overall time limit, only a stall limit, for one large file. */
-bool curl_get(const std::string &url, const Sink &sink_fn, Failure &failure, const std::atomic<bool> &cancel, bool stream) {
+/* stream: no overall time limit, only a stall limit, for one large file.
+ * maybe_request and maybe_status: as winhttp_call's. */
+bool curl_call(const std::string &url, const Request *maybe_request, long *maybe_status, const Sink &sink_fn,
+               Failure &failure, const std::atomic<bool> &cancel, bool stream) {
     const Curl *curl = load_curl();
     void *easy = curl ? curl->init() : nullptr;
     if (easy == nullptr) {
@@ -210,7 +262,17 @@ bool curl_get(const std::string &url, const Sink &sink_fn, Failure &failure, con
     }
     Receiver sink{&sink_fn, &cancel, false};
     curl->setopt(easy, kOptUrl, url.c_str());
-    curl->setopt(easy, kOptUserAgent, "IronSights");
+    const bool own_agent = maybe_request != nullptr && !maybe_request->user_agent.empty();
+    curl->setopt(easy, kOptUserAgent, own_agent ? maybe_request->user_agent.c_str() : "IronSights");
+    void *headers = nullptr;
+    if (maybe_request != nullptr && maybe_request->post) {
+        curl->setopt(easy, kOptPostFields, maybe_request->body.c_str());
+        curl->setopt(easy, kOptPostFieldSize, long(maybe_request->body.size()));
+        if (!maybe_request->content_type.empty() && curl->slist_append && curl->slist_free_all) {
+            headers = curl->slist_append(nullptr, ("Content-Type: " + maybe_request->content_type).c_str());
+            if (headers != nullptr) curl->setopt(easy, kOptHttpHeader, headers);
+        }
+    }
     curl->setopt(easy, kOptFollow, 1L);
     curl->setopt(easy, kOptNoSignal, 1L);
     curl->setopt(easy, kOptConnectTimeout, 10L);
@@ -231,7 +293,9 @@ bool curl_get(const std::string &url, const Sink &sink_fn, Failure &failure, con
     curl->getinfo(easy, kInfoResponseCode, &status);
     if (curl->getinfo(easy, kInfoRetryAfter, &retry_after) != 0) retry_after = 0;
     curl->cleanup(easy);
-    if (code == 0 && status == 200) return true;
+    if (headers != nullptr) curl->slist_free_all(headers);
+    if (maybe_status != nullptr) *maybe_status = status;
+    if (code == 0 && (status == 200 || maybe_status != nullptr)) return true;
     if (sink.stopped) failure.reason = "File too large";
     else if (code == kErrResolve || code == kErrConnect) failure.reason = "No connection";
     else if (code == kErrTimeout) failure.reason = "Timed out";
@@ -239,6 +303,21 @@ bool curl_get(const std::string &url, const Sink &sink_fn, Failure &failure, con
     else if (code == 0) status_failure(status, long(retry_after), failure);
     else failure.reason = "Download failed";
     return false;
+}
+
+bool curl_get(const std::string &url, const Sink &sink_fn, Failure &failure, const std::atomic<bool> &cancel, bool stream) {
+    return curl_call(url, nullptr, nullptr, sink_fn, failure, cancel, stream);
+}
+
+bool curl_request(const Request &request, Response &response, Failure &failure, const std::atomic<bool> &cancel) {
+    response = Response();
+    const bool ok = curl_call(request.url, &request, &response.status, [&](const uint8_t *data, size_t size) {
+        if (response.body.size() + size > kMaxAnswer) return false;
+        response.body.insert(response.body.end(), data, data + size);
+        return true;
+    }, failure, cancel, false);
+    if (!ok && failure.reason == "File too large") failure.reason = "Answer too large";
+    return ok;
 }
 
 bool curl_fetch(const std::string &url, std::vector<uint8_t> &out, Failure &failure, const std::atomic<bool> &cancel) {
@@ -304,6 +383,19 @@ Transport platform_transport() {
     return curl_fetch;
 #else
     return Transport();
+#endif
+}
+
+RequestTransport platform_request_transport() {
+#if defined(_WIN32) && !defined(GE_XBOX)
+    return winhttp_request;
+#elif defined(__APPLE__) && TARGET_OS_TV
+    return RequestTransport();
+#elif (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
+    if (load_curl() == nullptr) return RequestTransport();
+    return curl_request;
+#else
+    return RequestTransport();
 #endif
 }
 

@@ -87,6 +87,30 @@ void common_checks(const std::string &kind, const std::string &base, Get get) {
           kind + " /busy fails with retry_after 7", described(busy));
 }
 
+/* The request transport (FORK-136): any method's answer with its status,
+ * under the caller's User-Agent. */
+struct Answer {
+    bool ok = false;
+    efd::Failure failure;
+    long status = 0;
+    std::string body;
+};
+
+Answer ask(const efd::RequestTransport &transport, const efd::Request &request) {
+    Answer answer;
+    efd::Response response;
+    std::atomic<bool> cancel{false};
+    answer.ok = transport(request, response, answer.failure, cancel);
+    answer.status = response.status;
+    answer.body.assign(response.body.begin(), response.body.end());
+    return answer;
+}
+
+std::string described(const Answer &answer) {
+    return std::string(answer.ok ? "answered" : "failed") + " (status " + std::to_string(answer.status) +
+           ", reason \"" + answer.failure.reason + "\", body \"" + answer.body.substr(0, 120) + "\")";
+}
+
 /* Starts CALL (which takes the cancel flag) on a thread, sets the flag after
  * a moment and requires the call to end within kCancelLimit. A call that
  * never ends stops the whole test: the thread cannot be joined. */
@@ -105,6 +129,58 @@ void cancel_check(const std::string &name, Call call) {
     const bool ok = done.get();
     const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - set);
     check(!ok, name, "succeeded after " + std::to_string(took.count()) + " ms");
+}
+
+void request_checks(const efd::RequestTransport &transport, const std::string &base, const std::string &closed) {
+    const std::string agent = "IronSights/1 (Harness) test/1.0";
+    const std::string form = "r=echo&u=tester&n=1%202";
+    efd::Request post;
+    post.url = base + "/echo";
+    post.user_agent = agent;
+    post.post = true;
+    post.body = form;
+    post.content_type = "application/x-www-form-urlencoded";
+    const Answer posted = ask(transport, post);
+    check(posted.ok && posted.status == 200 &&
+              posted.body == "POST\n" + agent + "\napplication/x-www-form-urlencoded\n" + form,
+          "request POST /echo carries the method, agent, type and body", described(posted));
+
+    efd::Request empty = post;
+    empty.body.clear();
+    const Answer bare = ask(transport, empty);
+    check(bare.ok && bare.status == 200 && bare.body == "POST\n" + agent + "\napplication/x-www-form-urlencoded\n",
+          "request POST /echo with no body is still a POST", described(bare));
+
+    efd::Request get;
+    get.url = base + "/echo";
+    get.user_agent = agent;
+    const Answer got = ask(transport, get);
+    check(got.ok && got.status == 200 && got.body == "GET\n" + agent + "\n\n", "request GET /echo carries the agent",
+          described(got));
+
+    efd::Request refused = post;
+    refused.url = base + "/refused";
+    const Answer denied = ask(transport, refused);
+    check(denied.ok && denied.status == 401 && denied.body == "{\"Success\":false}",
+          "request POST /refused answers with status 401 and its body", described(denied));
+
+    get.url = base + "/missing";
+    const Answer missing = ask(transport, get);
+    check(missing.ok && missing.status == 404, "request GET /missing answers with status 404", described(missing));
+
+    get.url = closed;
+    const Answer none = ask(transport, get);
+    check(!none.ok && none.failure.reason == "No connection", "request to a closed port fails with No connection",
+          described(none));
+
+    cancel_check("request /slow ends within 2 s of the cancel", [&](const std::atomic<bool> &cancel) {
+        efd::Request slow;
+        slow.url = base + "/slow";
+        slow.user_agent = agent;
+        efd::Response response;
+        efd::Failure failure;
+        return transport(slow, response, failure, cancel);
+    });
 }
 
 /* A port on 127.0.0.1 that nothing listens on: bound, read and closed. */
@@ -146,13 +222,15 @@ int main(int argc, char **argv) {
     const std::string base = argv[1];
     const efd::Transport transport = efd::platform_transport();
     const efd::StreamTransport streamer = efd::platform_stream_transport();
-    if (!transport || !streamer) {
+    const efd::RequestTransport requester = efd::platform_request_transport();
+    if (!transport || !streamer || !requester) {
 #if defined(__APPLE__)
-        check(false, "macOS has both transports", "a transport is empty");
+        check(false, "macOS has every transport", "a transport is empty");
 #else
-        check(!transport && !streamer && !host_has_libcurl(), "no libcurl here, and both transports are empty",
+        check(!transport && !streamer && !requester && !host_has_libcurl(),
+              "no libcurl here, and every transport is empty",
               "only one transport is empty, or libcurl loads and a transport is empty anyway");
-        if (failures == 0) std::printf("test_http_transport: this host has no libcurl; required both transports empty\n");
+        if (failures == 0) std::printf("test_http_transport: this host has no libcurl; required every transport empty\n");
 #endif
         return failures == 0 ? 0 : 1;
     }
@@ -185,5 +263,6 @@ int main(int argc, char **argv) {
     const Result refused_stream = stream(streamer, closed);
     check(!refused_stream.ok && refused_stream.failure.reason == "No connection",
           "stream to a closed port fails with No connection", described(refused_stream));
+    request_checks(requester, base, closed);
     return failures == 0 ? 0 : 1;
 }

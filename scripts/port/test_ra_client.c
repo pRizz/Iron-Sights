@@ -1,0 +1,439 @@
+/* RetroAchievements client harness (FORK-136, RA-001): port_ra_core.c's rules,
+ * and port_ra_client.c with rcheevos against a stand-in server in this
+ * process. No ROM and no network: the "server" below answers the requests
+ * rc_client makes, with a made-up set that is nothing like a real one.
+ *
+ *   test_ra_client core              the pure rules
+ *   test_ra_client password DIR      log in by password in an empty DIR
+ *   test_ra_client token DIR         start again in that DIR: log in by token
+ *   test_ra_client harness DIR       a harness run reaches nothing
+ *   test_ra_client down DIR          a stored login and no connection
+ */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "port_http_async.h"
+#include "port_ra.h"
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);      \
+            exit(1);                                                             \
+        }                                                                        \
+    } while (0)
+
+#define TEST_PASSWORD "hunter2-not-a-real-password"
+#define TEST_TOKEN "TOKENabc123XYZ"
+
+/* ---- what the client calls in the game ------------------------------------ */
+
+static char sLog[32768];
+static const char *sRoot = "";
+
+static void logAppend(const char *fmt, va_list args)
+{
+    const size_t used = strlen(sLog);
+
+    vsnprintf(sLog + used, sizeof(sLog) - used, fmt, args);
+}
+
+void portConLogf(const char *fmt, ...)
+{
+    va_list args;
+
+    va_start(args, fmt);
+    logAppend(fmt, args);
+    va_end(args);
+}
+
+void portConPrintf(int showmsg, const char *fmt, ...)
+{
+    va_list args;
+
+    (void) showmsg;
+    va_start(args, fmt);
+    logAppend(fmt, args);
+    va_end(args);
+}
+
+typedef void (*PortConSecretFn)(const char *maybe_text, void *user);
+static PortConSecretFn sSecretFn;
+static void *sSecretUser;
+
+void portConAskSecret(PortConSecretFn fn, void *user)
+{
+    sSecretFn = fn;
+    sSecretUser = user;
+}
+
+const char *portRootPath(const char *name)
+{
+    static char path[1200];
+
+    snprintf(path, sizeof(path), "%s/%s", sRoot, name);
+    return path;
+}
+
+/* ---- the stand-in server (port_http_async.h's functions) ------------------- */
+
+#define MAX_REQUESTS 64
+
+typedef struct Request {
+    char api[32];         /* the r= value */
+    char agent[200];
+    char post[512];
+    PortHttpDone done;
+    void *user;
+    int handed;
+} Request;
+
+static Request sRequests[MAX_REQUESTS];
+static int sRequestCount;
+static int sServerDown; /* answer nothing: no connection */
+
+static const char *const sSetJson =
+    "{\"Success\":true,\"GameId\":4242,\"Title\":\"Harness Game\",\"ConsoleId\":2,"
+    "\"ImageIconUrl\":\"http://127.0.0.1/Images/000001.png\","
+    "\"RichPresenceGameId\":4242,\"RichPresencePatch\":\"\",\"Sets\":[{"
+    "\"AchievementSetId\":4243,\"GameId\":4242,\"Title\":null,\"Type\":\"core\","
+    "\"ImageIconUrl\":\"http://127.0.0.1/Images/000001.png\","
+    "\"Achievements\":["
+    /* reads memory: unsupported until the memory map exists (RA-002) */
+    "{\"ID\":7001,\"Title\":\"Reads Memory\",\"Description\":\"d\",\"Flags\":3,\"Points\":5,"
+    "\"MemAddr\":\"0xH0001=3\",\"Author\":\"a\",\"BadgeName\":\"00001\",\"Created\":1,\"Modified\":1},"
+    /* reads nothing: true on the third frame */
+    "{\"ID\":7002,\"Title\":\"Third Frame\",\"Description\":\"d\",\"Flags\":3,\"Points\":2,"
+    "\"MemAddr\":\"1=1.3.\",\"Author\":\"a\",\"BadgeName\":\"00002\",\"Created\":1,\"Modified\":1}"
+    "],\"Leaderboards\":[]}]}";
+
+int portHttpAsyncAvailable(void)
+{
+    return 1;
+}
+
+int portHttpAsyncPending(void)
+{
+    int i, n = 0;
+
+    for (i = 0; i < sRequestCount; i++) {
+        n += !sRequests[i].handed;
+    }
+    return n;
+}
+
+void portHttpAsyncStart(const char *url, const char *maybe_post, const char *maybe_content_type, const char *user_agent,
+                        PortHttpDone done, void *user)
+{
+    Request *request;
+    const char *r;
+
+    (void) maybe_content_type;
+    CHECK(sRequestCount < MAX_REQUESTS);
+    CHECK(url != NULL && user_agent != NULL);
+    request = &sRequests[sRequestCount++];
+    memset(request, 0, sizeof(*request));
+    snprintf(request->agent, sizeof(request->agent), "%s", user_agent);
+    snprintf(request->post, sizeof(request->post), "%s", maybe_post != NULL ? maybe_post : url);
+    r = strstr(request->post, "r=");
+    if (r != NULL) {
+        size_t n = strcspn(r + 2, "&");
+
+        if (n >= sizeof(request->api)) {
+            n = sizeof(request->api) - 1;
+        }
+        memcpy(request->api, r + 2, n);
+    }
+    request->done = done;
+    request->user = user;
+}
+
+void portHttpAsyncPump(void)
+{
+    int i;
+
+    /* a function may start another request: sRequestCount can grow here */
+    for (i = 0; i < sRequestCount; i++) {
+        Request *request = &sRequests[i];
+        PortHttpAnswer answer;
+        const char *body = "{\"Success\":true}";
+
+        if (request->handed) {
+            continue;
+        }
+        request->handed = 1;
+        memset(&answer, 0, sizeof(answer));
+        if (sServerDown) {
+            answer.body = "";
+            answer.reason = "No connection";
+            request->done(&answer, request->user);
+            continue;
+        }
+        if (strcmp(request->api, "login2") == 0) {
+            const int byPassword = strstr(request->post, "p=" TEST_PASSWORD) != NULL;
+            const int byToken = strstr(request->post, "t=" TEST_TOKEN) != NULL;
+
+            if (strstr(request->post, "u=tester") != NULL && (byPassword || byToken)) {
+                body = "{\"Success\":true,\"User\":\"tester\",\"Token\":\"" TEST_TOKEN "\",\"Score\":100,"
+                       "\"SoftcoreScore\":25,\"Messages\":0}";
+            } else {
+                body = "{\"Success\":false,\"Status\":401,\"Code\":\"invalid_credentials\","
+                       "\"Error\":\"Invalid User/Password combination. Please try again\"}";
+            }
+        } else if (strcmp(request->api, "achievementsets") == 0) {
+            body = sSetJson;
+        } else if (strcmp(request->api, "awardachievement") == 0) {
+            body = "{\"Success\":true,\"Score\":100,\"SoftcoreScore\":27,\"AchievementID\":7002,"
+                   "\"AchievementsRemaining\":1}";
+        }
+        answer.answered = 1;
+        answer.status = 200;
+        answer.body = body;
+        answer.body_size = strlen(body);
+        answer.reason = "";
+        request->done(&answer, request->user);
+    }
+}
+
+static const Request *findRequest(const char *api)
+{
+    int i;
+
+    for (i = 0; i < sRequestCount; i++) {
+        if (strcmp(sRequests[i].api, api) == 0) {
+            return &sRequests[i];
+        }
+    }
+    return NULL;
+}
+
+/* ---- the cases ------------------------------------------------------------- */
+
+static void frames(int n)
+{
+    int i;
+
+    for (i = 0; i < n; i++) {
+        portRaFrame(1);
+    }
+}
+
+static void readFile(const char *name, char *out, size_t size)
+{
+    FILE *f = fopen(portRootPath(name), "rb");
+    size_t n = 0;
+
+    if (f != NULL) {
+        n = fread(out, 1, size - 1, f);
+        fclose(f);
+    }
+    out[n] = '\0';
+}
+
+/* What every case with a session must hold: casual mode on the wire, one
+ * User-Agent in RetroAchievements' form, and no secret in the log. */
+static void checkSession(void)
+{
+    const Request *start = findRequest("startsession");
+    const Request *sets = findRequest("achievementsets");
+    const Request *award = findRequest("awardachievement");
+    int i;
+
+    CHECK(sets != NULL && start != NULL && award != NULL);
+    CHECK(strstr(start->post, "h=0") != NULL && strstr(start->post, "h=1") == NULL);
+    CHECK(strstr(award->post, "a=7002") != NULL);
+    CHECK(strstr(award->post, "h=0") != NULL && strstr(award->post, "h=1") == NULL);
+    CHECK(findRequest("submitlbentry") == NULL);
+    for (i = 0; i < sRequestCount; i++) {
+        CHECK(strcmp(sRequests[i].agent, sRequests[0].agent) == 0);
+    }
+    CHECK(strncmp(sRequests[0].agent, "IronSights/934-gabc1234 (", 25) == 0);
+    CHECK(strstr(sRequests[0].agent, ") rcheevos/") != NULL);
+    CHECK(strstr(sLog, "ge: ra: ROM hash ") != NULL);
+    CHECK(strstr(sLog, "casual mode") != NULL);
+    CHECK(strstr(sLog, "game \"Harness Game\" (id 4242): 2 achievements, 0 unlocked, 1 unsupported") != NULL);
+    CHECK(strstr(sLog, "ge: ra: unlocked: Third Frame (2 points)") != NULL);
+    CHECK(strstr(sLog, "Reads Memory") == NULL); /* never unlocked on memory it cannot read */
+    CHECK(strstr(sLog, TEST_PASSWORD) == NULL);
+    CHECK(strstr(sLog, TEST_TOKEN) == NULL);
+}
+
+static unsigned char sRom[4096] = {0x80, 0x37, 0x12, 0x40};
+
+static void casePassword(void)
+{
+    char text[2048];
+
+    portRaRomLoaded(sRom, sizeof(sRom));
+    frames(3);
+    CHECK(sRequestCount == 0); /* no login stored: nothing is sent */
+
+    portRaConsole("login", "has space");
+    CHECK(sSecretFn == NULL && sRequestCount == 0);
+    portRaConsole("login", "tester");
+    CHECK(sSecretFn != NULL && sRequestCount == 0);
+    sSecretFn(NULL, sSecretUser); /* Esc */
+    CHECK(sRequestCount == 0 && strstr(sLog, "login cancelled") != NULL);
+
+    portRaConsole("login", "tester");
+    sSecretFn("wrong", sSecretUser);
+    frames(2);
+    CHECK(strstr(sLog, "login failed") != NULL);
+    readFile("Data/RetroAchievements/login.ini", text, sizeof(text));
+    CHECK(text[0] == '\0'); /* nothing stored for a refused login */
+
+    portRaConsole("login", "tester");
+    sSecretFn(TEST_PASSWORD, sSecretUser);
+    frames(10);
+    checkSession();
+    readFile("Data/RetroAchievements/login.ini", text, sizeof(text));
+    CHECK(strstr(text, "username=tester\n") != NULL && strstr(text, "token=" TEST_TOKEN "\n") != NULL);
+    CHECK(strstr(text, TEST_PASSWORD) == NULL && strstr(text, "password") == NULL);
+
+    sLog[0] = '\0';
+    portRaConsole(NULL, NULL);
+    CHECK(strstr(sLog, "logged in as tester, casual mode") != NULL);
+}
+
+static void caseToken(void)
+{
+    char text[2048];
+
+    portRaRomLoaded(sRom, sizeof(sRom));
+    frames(10);
+    CHECK(findRequest("login2") != NULL && strstr(findRequest("login2")->post, "p=") == NULL);
+    checkSession();
+
+    /* a held simulation only idles; nothing new unlocks */
+    portRaFrame(0);
+
+    portRaConsole("logout", NULL);
+    readFile("Data/RetroAchievements/login.ini", text, sizeof(text));
+    CHECK(text[0] == '\0');
+    sLog[0] = '\0';
+    portRaConsole("status", NULL);
+    CHECK(strstr(sLog, "not logged in") != NULL);
+}
+
+static void caseHarness(void)
+{
+    PortRaLogin login;
+
+    memset(&login, 0, sizeof(login));
+    snprintf(login.username, sizeof(login.username), "tester");
+    snprintf(login.token, sizeof(login.token), TEST_TOKEN);
+    CHECK(portRaLoginSave(&login));
+    setenv("GE_FRAMES", "600", 1);
+    portRaRomLoaded(sRom, sizeof(sRom));
+    frames(10);
+    portRaConsole("login", "tester");
+    CHECK(sRequestCount == 0 && sSecretFn == NULL);
+    CHECK(strstr(sLog, "ROM hash") == NULL);
+    CHECK(strstr(sLog, "off in this run") != NULL);
+}
+
+static void caseDown(void)
+{
+    PortRaLogin login;
+    char text[2048];
+
+    memset(&login, 0, sizeof(login));
+    snprintf(login.username, sizeof(login.username), "tester");
+    snprintf(login.token, sizeof(login.token), TEST_TOKEN);
+    CHECK(portRaLoginSave(&login));
+    sServerDown = 1;
+    portRaRomLoaded(sRom, sizeof(sRom));
+    frames(10);
+    CHECK(findRequest("login2") != NULL);
+    CHECK(strstr(sLog, "login failed") != NULL);
+    CHECK(findRequest("achievementsets") == NULL);
+    /* a login that could not be checked is kept for the next start */
+    readFile("Data/RetroAchievements/login.ini", text, sizeof(text));
+    CHECK(strstr(text, "token=" TEST_TOKEN "\n") != NULL);
+    CHECK(strstr(sLog, TEST_TOKEN) == NULL);
+}
+
+static const char *envNone(const char *name)
+{
+    (void) name;
+    return NULL;
+}
+
+static const char *envBench(const char *name)
+{
+    return strcmp(name, "GE_BENCH") == 0 ? "1" : NULL;
+}
+
+static void caseCore(void)
+{
+    char agent[PORT_RA_USER_AGENT_MAX], text[512], small[8];
+    PortRaLogin login, parsed;
+
+    CHECK(portRaUserAgent(agent, sizeof(agent), 934, "9016d9a6f", "Windows", "rcheevos/12.5"));
+    CHECK(strcmp(agent, "IronSights/934-g9016d9a6f (Windows) rcheevos/12.5") == 0);
+    CHECK(portRaUserAgent(agent, sizeof(agent), 934, NULL, "Linux", NULL));
+    CHECK(strcmp(agent, "IronSights/934 (Linux)") == 0);
+    CHECK(!portRaUserAgent(agent, sizeof(agent), 934, "abc", "Win(dows)", NULL) && agent[0] == '\0');
+    CHECK(!portRaUserAgent(agent, sizeof(agent), 934, "a/b", "Linux", NULL));
+    CHECK(!portRaUserAgent(agent, sizeof(agent), 934, "a b", "Linux", NULL));
+    CHECK(!portRaUserAgent(agent, sizeof(agent), -1, NULL, "Linux", NULL));
+    CHECK(!portRaUserAgent(small, sizeof(small), 934, NULL, "Linux", NULL) && small[0] == '\0');
+    CHECK(!portRaUserAgent(agent, sizeof(agent), 934, NULL, "Linux", "bad\nclause"));
+
+    CHECK(portRaUsernameValid("tester") && portRaUsernameValid("A_b-9"));
+    CHECK(!portRaUsernameValid("") && !portRaUsernameValid(NULL) && !portRaUsernameValid("two words"));
+    CHECK(!portRaUsernameValid("a=b") && !portRaUsernameValid("a#b") && !portRaUsernameValid("line\n"));
+    CHECK(!portRaUsernameValid("0123456789012345678901234567890123456789012345678901234567890123"));
+    CHECK(portRaTokenValid(TEST_TOKEN) && !portRaTokenValid("") && !portRaTokenValid("a b"));
+
+    memset(&login, 0, sizeof(login));
+    snprintf(login.username, sizeof(login.username), "tester");
+    snprintf(login.token, sizeof(login.token), TEST_TOKEN);
+    CHECK(portRaLoginFormat(&login, text, sizeof(text)) == strlen(text) && text[0] == '#');
+    CHECK(portRaLoginParse(text, &parsed));
+    CHECK(strcmp(parsed.username, "tester") == 0 && strcmp(parsed.token, TEST_TOKEN) == 0);
+    CHECK(portRaLoginFormat(&login, small, sizeof(small)) == 0 && small[0] == '\0');
+    CHECK(portRaLoginParse("token=" TEST_TOKEN "\r\nusername=tester  \r\nother=1\r\n", &parsed));
+    CHECK(strcmp(parsed.username, "tester") == 0);
+    CHECK(!portRaLoginParse("username=tester\n", &parsed) && parsed.username[0] == '\0');
+    CHECK(!portRaLoginParse("username=tester\ntoken=a b\n", &parsed));
+    CHECK(!portRaLoginParse("#username=tester\n#token=x\n", &parsed));
+    CHECK(!portRaLoginParse(NULL, &parsed) && !portRaLoginParse("", &parsed));
+    login.token[0] = '\0';
+    CHECK(portRaLoginFormat(&login, text, sizeof(text)) == 0);
+
+    CHECK(portRaRunIsPlayers(envNone));
+    CHECK(!portRaRunIsPlayers(envBench));
+    CHECK(!portRaRunIsPlayers(NULL));
+}
+
+int main(int argc, char **argv)
+{
+    const char *mode = argc > 1 ? argv[1] : "";
+
+    if (strcmp(mode, "core") == 0) {
+        caseCore();
+    } else if (argc > 2 && strcmp(mode, "password") == 0) {
+        sRoot = argv[2];
+        casePassword();
+    } else if (argc > 2 && strcmp(mode, "token") == 0) {
+        sRoot = argv[2];
+        caseToken();
+    } else if (argc > 2 && strcmp(mode, "harness") == 0) {
+        sRoot = argv[2];
+        caseHarness();
+    } else if (argc > 2 && strcmp(mode, "down") == 0) {
+        sRoot = argv[2];
+        caseDown();
+    } else {
+        fprintf(stderr, "usage: test_ra_client core | password DIR | token DIR | harness DIR | down DIR\n");
+        return 2;
+    }
+    if (getenv("TEST_RA_DUMP") != NULL) {
+        fputs(sLog, stdout); /* what the client logged, for a look by eye */
+    }
+    printf("test_ra_client %s: ok\n", mode);
+    return 0;
+}

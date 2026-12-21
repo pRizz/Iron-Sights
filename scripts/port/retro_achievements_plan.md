@@ -132,10 +132,14 @@ with ROM-free tests; the shell around them is thin.
 | Piece | Files | Notes |
 |---|---|---|
 | rcheevos, a pinned release from its `master` branch (MIT) | `port/third_party/rcheevos/` and its `VENDORED.md` | Vendored by hand, as puff and picojson are. A directory exception in `.bright-builds-rules-checks.tsv`; its licence in `tools/THIRD_PARTY_NOTICES.txt` and the packagers' lists (`package_windows.py`, `package_linux.py`). Disc, zip and encrypted hashing compiled out. |
-| Build switch | `GE_RETROACHIEVEMENTS` in `CMakeLists.txt` | Off in the release packages until RA-005: every push to `main` is a release that players' games install. |
+| Build switch | `GE_RETROACHIEVEMENTS` in `CMakeLists.txt` | Off in the release packages until RA-005: every push to `main` is a release that players' games install. Refused for a browser, Xbox, Apple, comparison or lab tree. `worktree_build.py --define GE_RETROACHIEVEMENTS=ON` builds a worktree with it. |
+| rcheevos' prefix | `port/src/port_ra_rcheevos_prefix.h` | Read ahead of every rcheevos file (`-include`), so the vendored files stay unmodified: its `isalpha`, `isdigit` and `isspace` are the C locale's and never the game's own (`src/str.c`), and on Windows its clock is `QueryPerformanceCounter`, not `clock_gettime` from a library the game does not link. |
+| Test switch | `GE_RA_TEST` in `CMakeLists.txt`; `scripts/port/ra_stub_server.py` | A test build sends its requests to `GE_RA_TEST_HOST` when that is an address on 127.0.0.1, starts the client in a hidden run, and types `MIDAS_RA_TEST_PASSWORD` through the console's keys when `ra login` is waiting, so the stand-in run covers the password line. No release is configured with it and both packagers refuse a tree that is. |
+| Rules | `port/src/port_ra_core.c`, `port/include/port_ra_core.h` | Pure: the User-Agent's form, a valid username and token, the login file's text, and whether a run is a player's (none of the harness variables set). |
 | Memory view | `port/src/port_ra_memory.c`, `port/include/port_ra_memory.h` | Pure. An RA address is found in a sorted table of ranges and answered from host bytes by the rule in the table above. An unmapped byte fails the read, so rcheevos marks the achievements that use it Unsupported. |
 | Memory map | `port/src/port_ra_memmap_us.c` | Data only: rows of N64 address, host symbol or record field, and width. A field is named (`offsetof`, `sizeof`), so the 64-bit builds work; on a 32-bit build a static assertion holds each field's offset to its N64 offset. A heap record the set reaches through a pointer gets a stand-in N64 address in RAM the game never uses, returned when the pointer global is read. Bitfields are repacked to the N64 compiler's bit order. |
-| Client | `port/src/port_ra_client.c`, `port/include/port_ra.h` | `rc_client`'s life, login by token, the game loaded by the ROM's RA hash (the MD5 of the image in z64 order, over `romdataRom()`), the event handler, `portRaFrame` and `portRaIdle`. Every `rc_client` call is on the game thread. |
+| Client | `port/src/port_ra_client.c`, `port/include/port_ra.h` | `rc_client`'s life, login by token, the game loaded by the ROM's RA hash (the MD5 of the image in z64 order, taken by `portRaRomLoaded` as `romdata.c` accepts the image, before any of it is converted in place), the event handler and `portRaFrame`, which idles the client when given no fields. Every `rc_client` call is on the game thread. The client is made only when a login is stored or the player logs in. |
+| Console login (until RA-004) | `ra` in the tilde console (`port/src/port_console.c`) | `ra login <username>` asks for the password on a line the console never draws, prints, logs or keeps in its history (`portConAskSecret`); `ra logout`; `ra status`. Keyboard only, which is why the switch stays off in releases until RA-004 gives every input a way. The console cannot type a backtick or a tilde (they close it) or a line over 120 characters. |
 | HTTP | `port/fast3d/enhanced_fonts_http.cpp` gains a request with a POST body and a User-Agent; new `port/src/port_http_async.cpp` | The transports are GET-only today, and nothing hands a body back to a callback. One shared helper: a worker thread a request, and a pump the game loop calls directly that hands finished requests to their callbacks. The browser build's pause rule will need the same shape. Existing callers do not change. |
 | Fair play | `port/src/port_ra_fairplay.c` | Pure: from the settings and switches to "active" or the reason for the pause. While paused the client is in spectator mode, which raises events and sends nothing. |
 | Login store | `port/src/port_ra_login.c` | `Data/RetroAchievements/login.ini` under `portRootPath()`: the username and token. Outside `midas.ini`, so Reset Settings never touches it. |
@@ -149,6 +153,8 @@ Hooks:
   `rc_client_do_frame` once for each 60 Hz field the tick covered, so a
   trigger that counts frames keeps an emulator's timing at any tick rate.
   While the simulation is held it calls `rc_client_idle`.
+- `port/src/romdata.c`, where the image is accepted: `portRaRomLoaded`.
+- `port/src/port_console.c`: the `ra` command and the secret line.
 - `src/boss.c`, beside `portStateRender`: the pop-ups.
 - `port/src/port_state.c`: a Suspend Point that is loaded restores the
   triggers' state when the point holds it, and resets it otherwise
@@ -184,7 +190,9 @@ entry (FORK-136).
 **RA-001 - Client skeleton.** rcheevos vendored; the build switch; the POST
 request and the async pump; the login store; a masked, keyboard-only login;
 hardcore off; the User-Agent; the game loaded by its hash; the session
-logged. Tests against a stub server.
+logged. Tests against a stub server. It reads no game memory: every read
+fails, so an achievement that reads memory is Unsupported and none of a
+real set can unlock.
 
 **RA-002 - Memory study (gate).** The memory view and a first map from the
 decomp's address comments. `scripts/port/ra_coverage.py` runs the game
@@ -221,13 +229,16 @@ login file joins `port_tvos_store.m`'s list, and it has no keyboard row).
 - ROM-free, at every width `harness_widths.sh` offers and named in a
   workflow: `test_ra_memory.sh` (8-, 16- and 32-bit reads, stand-in
   pointers, a failed read for an unmapped byte) and `test_ra_client.sh`
-  (`rc_client` against a fake server in the same process: login by token, a
-  synthetic set, an unlock event, hardcore never on, one User-Agent on every
-  request), with the fair-play and login-store rules.
-- With the ROM, hidden and silent: the game against
-  `scripts/port/ra_stub_server.py` on 127.0.0.1 with a synthetic set keyed
-  to state the run can reach (the stage, Bond's health), expecting a
-  `ge: ra: unlocked` log line.
+  (`rc_client` against a fake server in the same process: login by password
+  and by token, a synthetic set, an unlock event, hardcore never on, one
+  User-Agent on every request, no secret in the log, nothing sent in a
+  harness run), with the fair-play and login-store rules.
+  `test_http_transport.sh` covers the request transport (a POST's body,
+  type and agent, an error status with its body, a cancel).
+- With the ROM, hidden and silent: `scripts/port/ra_stub_server.py --exe`
+  runs a `GE_RA_TEST` build against its own server on 127.0.0.1 with a
+  synthetic set, expecting a `ge: ra: unlocked` log line. From RA-002 the
+  set is keyed to state the run can reach (the stage, Bond's health).
 - Against RA itself, run by the owner: `ra_coverage.py`, then a play-test of
   a few achievements in `build_win/IronSights.exe`
   (`worktree_build.py --install`) before a push that changes what a player
@@ -243,7 +254,7 @@ login file joins `port_tvos_store.m`'s list, and it has no keyboard row).
 | Milestone | Status | Notes |
 |---|---|---|
 | RA-000 | Done (2026-12-20) | This plan, its `AGENTS.md` line and FORK-136. Documentation only: no game code, build or render. The facts under "Why, and on what terms" were read from RA's docs page on 2026-12-20; the forum announcement and the set's page were not read (a bot check refused them). The repository facts under "The main work" were read from the sources named there. |
-| RA-001 | Not started | |
+| RA-001 | Done (2026-12-20) | Built only with `-DGE_RETROACHIEVEMENTS=ON`, which no release configures. rcheevos 12.5.0 vendored; the request transport and pump; the rules, login store and client; `ra login`, `ra logout` and `ra status` in the tilde console, the password on a line the console never shows or keeps. Reads no memory, so nothing of a real set can unlock. Checked by `test_ra_client.sh` (32 and 64 bits), `test_http_transport.sh`, `ra_stub_server.py` against a 32-bit Windows test build (password login, then token login), and the 64-bit gate with two extra trees that have the switch on. No request has gone to RA itself. Differences from this plan as first written: the login is the console's, not a screen's (RA-004 has the screen); `portRaFrame(0)` idles in place of a separate `portRaIdle`; and three pieces were added (the rcheevos prefix header, `GE_RA_TEST`, `worktree_build.py --define`). FORK-136 has the figures. Next: RA-002, which starts with the owner's own login in a build with the switch on. |
 | RA-002 | Not started | |
 | RA-003 | Not started | |
 | RA-004 | Not started | |

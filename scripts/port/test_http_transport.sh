@@ -2,7 +2,7 @@
 # ROM-free test of the HTTPS transports (port/fast3d/enhanced_fonts_http.cpp:
 # libcurl on Linux and macOS) against http_fixture.py on 127.0.0.1, at every
 # width the host offers (FORK-052, FORK-053, FORK-093). Asks no other host.
-# A Linux host whose libcurl the width cannot load must have both transports
+# A Linux host whose libcurl the width cannot load must have every transport
 # empty, and the driver says so; on macOS an empty transport fails.
 set -euo pipefail
 cd "$(dirname "$0")/../.."

@@ -9,6 +9,7 @@ session's branch made weapon switches and fire delays vanish in play.
 
     python scripts/port/worktree_build.py              # build build_win here
     python scripts/port/worktree_build.py --install    # and install it
+    python scripts/port/worktree_build.py --define GE_RETROACHIEVEMENTS=ON
 
 A worktree's tree is configured with the main tree's CMake options (build
 type, toolchain, GE_*, SDL2 root, Sentry), so both build the same game; a
@@ -16,6 +17,12 @@ path inside the main `build_win` (the Sentry headers) is read through a
 read-only mount. The container's Git cannot open a linked worktree, so the
 host reads the commit, branch, build number and dirty flag and passes them to
 build_info.py (MIDAS_HOST_*), and About / Build Info names the real commit.
+
+--define NAME=VALUE (repeatable) turns on one of the switches the main tree
+does not carry, for a build that tries a feature no release has yet
+(RetroAchievements, FORK-136). Those switches (OPTIONAL) go back to OFF in
+the next build that does not name them, so a tree never keeps one by
+accident, and --install then says which the installed game was built with.
 
 A tree last built from another checkout, or from an unrecorded one, is built
 with --clean-first; `midas-build-source.txt` in the tree records the checkout.
@@ -45,6 +52,8 @@ MIRRORED = ('CMAKE_BUILD_TYPE', 'CMAKE_TOOLCHAIN_FILE', 'CMAKE_C_FLAGS', 'CMAKE_
 INSTALLED = ('IronSights.exe', 'ProjectMidas.map', 'SDL2.dll', 'gamecontrollerdb.txt',
              'gamecontrollerdefault.txt', 'midas_ini_help.txt', 'Data/shaders_base.txt')
 GAME = 'IronSights.exe'
+# Switches --define may turn on; each is OFF in a build that does not name it.
+OPTIONAL = ('GE_RETROACHIEVEMENTS', 'GE_RA_TEST')
 
 
 def git(root, *args):
@@ -79,6 +88,19 @@ def mirrored_options(main_cache):
             value = MAIN_MOUNT + value[len(CONTAINER_BUILD):]
         options[key] = value
     return options
+
+
+def with_defines(options, defines):
+    """OPTIONS with every OPTIONAL switch set: to its --define value, else OFF. A --define of
+    anything else is refused (ValueError)."""
+    result = dict(options)
+    result.update({name: 'OFF' for name in OPTIONAL})
+    for define in defines:
+        name, separator, value = define.partition('=')
+        if name not in OPTIONAL or not separator or not value:
+            raise ValueError(f'--define takes NAME=VALUE for one of {", ".join(OPTIONAL)}: {define}')
+        result[name] = value
+    return result
 
 
 def needs_configure(options, tree_cache):
@@ -121,6 +143,9 @@ def docker_args(root, main_build, identity, command):
 
 def install_plan(source, destination):
     """The INSTALLED files that SOURCE has and DESTINATION lacks or holds otherwise."""
+    # filecmp remembers a verdict by each file's size and time: a file replaced by one of the
+    # same size within the clock's step would keep its old one.
+    filecmp.clear_cache()
     return [name for name in INSTALLED if (source/name).is_file()
             and not ((destination/name).is_file() and filecmp.cmp(source/name, destination/name, shallow=False))]
 
@@ -144,7 +169,7 @@ def install(source, destination, names):
         print('installed', target)
 
 
-def build(root, main):
+def build(root, main, defines=()):
     tree = root/'build_win'
     if tree.is_dir() and not any(tree.iterdir()):
         tree.rmdir()  # an old bind-mount point, which the container cannot write
@@ -158,13 +183,17 @@ def build(root, main):
         if not main_cache.is_file():
             print('no main build tree to take options from:', main_cache, file=sys.stderr)
             return 1
-        options = mirrored_options(parse_cache(main_cache.read_text(encoding='utf-8')))
+        options = with_defines(mirrored_options(parse_cache(main_cache.read_text(encoding='utf-8'))), defines)
+    elif defines:
+        print('--define is for a linked worktree: configure the main tree with cmake itself', file=sys.stderr)
+        return 1
     configure = root != main and needs_configure(options, tree_cache)
     recorded = marker.read_text(encoding='utf-8').strip() if marker.is_file() else None
     clean = needs_clean(tree_cache is not None, recorded, root)
     identity = host_identity(root)
     print(f'building {identity["MIDAS_HOST_COMMIT"][:9]}'
           f'{" (dirty)" if identity["MIDAS_HOST_DIRTY"] == "1" else ""} in {tree}'
+          f'{"".join(f"; {name}={options[name]}" for name in OPTIONAL if options.get(name, "OFF") != "OFF")}'
           f'{"; configuring" if configure else ""}{"; from clean, the tree was built from " + (recorded or "an unrecorded checkout") if clean else ""}')
     tree.mkdir(exist_ok=True)
     if marker.is_file():
@@ -185,11 +214,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--install', action='store_true',
                         help="copy the game into the main checkout's build_win (not while it runs)")
+    parser.add_argument('--define', action='append', default=[], metavar='NAME=VALUE',
+                        help='turn on a switch the main tree does not carry: ' + ', '.join(OPTIONAL))
     args = parser.parse_args()
+    try:
+        with_defines({}, args.define)
+    except ValueError as error:
+        parser.error(str(error))
     main = main_checkout(ROOT).resolve()
     if args.install and os.name != 'nt':
         parser.error('--install installs the Windows game and runs on Windows only')
-    if build(ROOT, main) != 0:
+    if build(ROOT, main, args.define) != 0:
         return 1
     if not args.install:
         return 0
@@ -203,6 +238,8 @@ def main():
         return 1
     names = install_plan(ROOT/'build_win', destination)
     install(ROOT/'build_win', destination, names)
+    if args.define:
+        print('the installed game was built with', ' '.join(args.define))
     if not names:
         print('the installed game already matches this build')
     return 0

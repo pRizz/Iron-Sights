@@ -213,6 +213,21 @@ class Distribution(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"Rumble Lab build"):
                 linux_packager.refuse_comparison_build(build)
 
+    def test_packagers_refuse_a_retroachievements_test_tree(self):
+        # Arrange
+        with tempfile.TemporaryDirectory() as folder:
+            build=Path(folder)
+            (build/"CMakeCache.txt").write_text("GE_RETROACHIEVEMENTS:BOOL=ON\nGE_RA_TEST:BOOL=ON\nGE_VIDEO:BOOL=ON\n")
+            # Act, Assert
+            with self.assertRaisesRegex(ValueError,"RetroAchievements test build"):
+                packager.refuse_comparison_build(build)
+            with self.assertRaisesRegex(ValueError,"RetroAchievements test build"):
+                linux_packager.refuse_comparison_build(build)
+            # the client itself is not refused: RA-005 turns it on in releases
+            (build/"CMakeCache.txt").write_text("GE_RETROACHIEVEMENTS:BOOL=ON\nGE_RA_TEST:BOOL=OFF\n")
+            packager.refuse_comparison_build(build)
+            linux_packager.refuse_comparison_build(build)
+
     def test_packagers_accept_a_tree_without_the_comparison_option(self):
         # Arrange
         with tempfile.TemporaryDirectory() as folder:

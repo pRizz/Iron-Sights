@@ -1,0 +1,82 @@
+/* RetroAchievements: the login file (port_ra.h, FORK-136). It holds the
+ * username and the token the server gave for it, in
+ * Data/RetroAchievements/login.ini under the game's root. The password is
+ * never written anywhere. Nothing here logs the file's contents. */
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#ifdef _WIN32
+#include <direct.h>
+#else
+#include <unistd.h>
+#endif
+
+#include "port_ra.h"
+
+extern const char *portRootPath(const char *name);
+
+#define RA_LOGIN_DIR "Data/RetroAchievements"
+#define RA_LOGIN_FILE RA_LOGIN_DIR "/login.ini"
+
+int portRaLoginLoad(PortRaLogin *out)
+{
+    char text[1024];
+    size_t n;
+    FILE *f = fopen(portRootPath(RA_LOGIN_FILE), "rb");
+
+    if (out != NULL) {
+        memset(out, 0, sizeof(*out));
+    }
+    if (f == NULL || out == NULL) {
+        if (f != NULL) {
+            fclose(f);
+        }
+        return 0;
+    }
+    n = fread(text, 1, sizeof(text) - 1, f);
+    fclose(f);
+    text[n] = '\0';
+    n = (size_t) portRaLoginParse(text, out);
+    memset(text, 0, sizeof(text));
+    return (int) n;
+}
+
+int portRaLoginSave(const PortRaLogin *login)
+{
+    char text[1024];
+    const size_t n = portRaLoginFormat(login, text, sizeof(text));
+    FILE *f;
+    int ok;
+
+    if (n == 0) {
+        return 0;
+    }
+    /* each fails harmlessly when the folder is there */
+#ifdef _WIN32
+    _mkdir(portRootPath("Data"));
+    _mkdir(portRootPath(RA_LOGIN_DIR));
+#else
+    mkdir(portRootPath("Data"), 0755);
+    mkdir(portRootPath(RA_LOGIN_DIR), 0700);
+#endif
+    f = fopen(portRootPath(RA_LOGIN_FILE), "wb");
+    if (f == NULL) {
+        memset(text, 0, sizeof(text));
+        return 0;
+    }
+    ok = fwrite(text, 1, n, f) == n;
+    ok = (fclose(f) == 0) && ok;
+    memset(text, 0, sizeof(text));
+#ifndef _WIN32
+    chmod(portRootPath(RA_LOGIN_FILE), 0600); /* the player's alone */
+#endif
+    if (!ok) {
+        remove(portRootPath(RA_LOGIN_FILE));
+    }
+    return ok;
+}
+
+void portRaLoginForget(void)
+{
+    remove(portRootPath(RA_LOGIN_FILE));
+}

@@ -37,6 +37,9 @@ license, reproduced here as its terms require.
   Dear ImGui 1.93.1, unmodified      MIT         Pose Lab builds only
     (tools/pose_lab/third_party/                 (-DGE_POSE_LAB=ON), never
     imgui)                                       shipped
+  rcheevos 12.5.0, unmodified        MIT         RetroAchievements builds only
+    (port/third_party/rcheevos)                    (-DGE_RETROACHIEVEMENTS=ON),
+                                                 not yet in a release
 
 Iron Sights open assets
 -----------------------
@@ -348,6 +351,37 @@ a developer's test build that no release ships.
 MIT License
 
 Copyright (c) 1999-2022, Arm Limited.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+rcheevos
+--------
+port/third_party/rcheevos holds the include and src folders of rcheevos
+12.5.0 (https://github.com/RetroAchievements/rcheevos, tag v12.5.0, commit
+1433173220a7eaede6a9ed7a18e94117be1821e0), unmodified. It evaluates
+RetroAchievements sets and talks to RetroAchievements' server. It is compiled
+only in builds configured with -DGE_RETROACHIEVEMENTS=ON.
+
+MIT License
+
+Copyright (c) 2018 RetroAchievements.org
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

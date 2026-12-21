@@ -14,6 +14,9 @@ FILE, a line each, so a caller can show what was asked for, or that nothing was.
   /busy     503 with Retry-After: 7
   /big      200 with BIG_SIZE bytes
   /slow     200 with a body that never ends, a little at a time, until the client goes
+  /echo     200 with what was asked, a line each: the method, the User-Agent, the Content-Type,
+            then the request's body (GET or POST; FORK-136's request transport)
+  /refused  POST only: 401 with REFUSED_BODY, an answer whose body matters though its status is an error
   anything else: 404
 
 It runs until it is killed; SIGTERM and SIGINT stop it, and with it every /slow answer.
@@ -28,6 +31,7 @@ import sys
 import threading
 
 OK_BODY = b'Iron Sights fixture body\n'
+REFUSED_BODY = b'{"Success":false}'
 BIG_SIZE = 2 << 20
 SLOW_CHUNK = b'.' * 64
 SLOW_INTERVAL_SECONDS = 0.05
@@ -53,9 +57,25 @@ class Handler(BaseHTTPRequestHandler):
             self.answer(200, {}, bytes(range(256)) * (BIG_SIZE // 256))
         elif self.path == '/slow':
             self.slow()
+        elif self.path == '/echo':
+            self.echo(b'')
         else:
             status, headers = ROUTES.get(self.path, (404, {}))
             self.answer(status, headers, b'')
+
+    def do_POST(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler's name)
+        self.record()
+        body = self.rfile.read(int(self.headers.get('Content-Length') or 0))
+        if self.path == '/echo':
+            self.echo(body)
+        elif self.path == '/refused':
+            self.answer(401, {}, REFUSED_BODY)
+        else:
+            self.answer(404, {}, b'')
+
+    def echo(self, body: bytes) -> None:
+        lines = [self.command, self.headers.get('User-Agent', ''), self.headers.get('Content-Type', '')]
+        self.answer(200, {}, '\n'.join(lines).encode('utf-8') + b'\n' + body)
 
     def answer(self, status: int, headers: dict[str, str], body: bytes) -> None:
         self.send_response(status)

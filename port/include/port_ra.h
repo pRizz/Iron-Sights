@@ -1,0 +1,47 @@
+#ifndef PORT_RA_H
+#define PORT_RA_H
+
+/* RetroAchievements (FORK-136, scripts/port/retro_achievements_plan.md): the
+ * game's side of rcheevos' rc_client. Casual mode only: hardcore is turned off
+ * when the client is made and is never turned on. Built only with
+ * -DGE_RETROACHIEVEMENTS=ON; the hooks below are compiled out otherwise.
+ *
+ * Nothing reaches the network until a player has logged in, and never in a
+ * harness, benchmark, audit or recorded-input run (portRaRunIsPlayers,
+ * port_ra_core.h). Every function here is the game thread's. Plain C types
+ * only. */
+
+#include "port_ra_core.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* romdata.c, as soon as the ROM is accepted and before the game converts any
+ * of it in place: takes the image's RetroAchievements hash (rcheevos'
+ * rc_hash for the Nintendo 64, the MD5 of the image in z64 order). */
+void portRaRomLoaded(const unsigned char *rom, unsigned int size);
+
+/* boss.c's main loop, once a tick, after lvlTick: hands finished requests
+ * back, starts the client on the first call when a login is stored, and
+ * runs the set's logic once for each 60 Hz field the tick covered (fields is
+ * g_ClockTimer; 0 while the simulation is held, when the client only idles). */
+void portRaFrame(int fields);
+
+/* port_console.c: the console's `ra` command. `ra` or `ra status` says where
+ * the client stands, `ra login <username>` asks for the password in secret,
+ * `ra logout` forgets the login. */
+void portRaConsole(const char *maybe_verb, const char *maybe_arg);
+
+/* The login file, Data/RetroAchievements/login.ini under the game's root
+ * (port_ra_login.c): the username and token, never the password, and never
+ * in midas.ini, so Reset Settings cannot reach it. */
+int portRaLoginLoad(PortRaLogin *out);        /* 1 when a valid login is stored */
+int portRaLoginSave(const PortRaLogin *login); /* 1 when written */
+void portRaLoginForget(void);                  /* deletes the file */
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif

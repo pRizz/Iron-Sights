@@ -31,6 +31,14 @@ builds one `build_win` and has no worktree workflow.
   mount at `/home/dev/main-build`. It reconfigures only when those values
   differ. The worktree needs none of the main checkout's ROM-derived
   `assets/` files, since `GE_ROMDATA_FALLBACK` is off.
+- `--define NAME=VALUE` (2026-12-20, for FORK-136) turns on a switch the
+  main tree does not carry, for a build that tries a feature no release has
+  yet: `GE_RETROACHIEVEMENTS` and `GE_RA_TEST`, the tool's `OPTIONAL` list.
+  Each of those is `OFF` in a build that does not name it, so the next plain
+  build configures the tree back and a tree never keeps one by accident. Any
+  other name is refused, and so is `--define` in the main checkout. After
+  `--install` the tool says which switches the installed game was built
+  with.
 - `midas-build-source.txt` in a tree records the checkout that last built it.
   A tree last built from another checkout, or with no record (a failed build
   removes it), is built with `--clean-first`.
@@ -51,6 +59,16 @@ builds one `build_win` and has no worktree workflow.
 - `AGENTS.md` (Local build artifacts) forbids building a worktree's sources in
   the main `build_win` and names the script; the README's build section points
   worktree users at it.
+
+**Validation (2026-12-20, `--define`):** `test_worktree_build.py` has 8
+tests; the new one holds the optional switches off unless named, the other
+options unchanged, a reconfigure after a build that named one, and the
+refusals. Writing it showed the install-plan test failing about one run in
+five on this machine, with and without the change: `filecmp` remembers a
+verdict by a file's size and time, and the test replaces a file with one of
+the same size within the clock's step. `install_plan` now clears that cache
+first; twelve runs in a row passed. A worktree build with both switches
+configured, built from clean and linked.
 
 **Validation:** `python scripts/port/test_worktree_build.py` (7 tests: option
 mirroring, configure and clean decisions, the container line, a real linked

@@ -322,6 +322,19 @@ busy**; a 64-bit Linux build through `libcurl-gnutls.so.4` installed 186
 files in 6.3 s after one 429 naming 5 seconds and gave up after five
 requests and 30 s when every answer was 429.
 
+The same file has a third transport since 2026-12-20, for RetroAchievements
+([FORK-136](FORK-136.md)): `platform_request_transport()` sends a `Request`
+(a URL, the caller's User-Agent and, for a POST, a body and its content
+type) and returns the `Response`, any status with its body up to 8 MiB,
+since that server's refusals carry their reason in the body. WinHTTP and
+libcurl only; it is empty on Apple TV and in the browser. The GET transports
+call the same two functions as before (`winhttp_call`, `curl_call`) with no
+request, and answer as they did: `test_http_transport.sh` passes its
+earlier checks and seven new ones for a request (a POST's method, agent,
+type and body, a POST with no body, a GET's agent, a 401 and a 404 with
+their status, a closed port, a cancel) against `http_fixture.py`'s new
+`/echo` and `/refused`.
+
 **FONT-4 (2026-11-06).** The browser downloads the Enhanced fonts too: the
 Enhanced Fonts page under System, its watch page and the Options folder's
 **Get Enhanced Fonts** row now appear in the browser as on Windows and Linux.

@@ -44,6 +44,19 @@ class OptionTests(unittest.TestCase):
         self.assertFalse(wb.needs_configure(options, dict(options, CMAKE_C_COMPILER='x')))
         self.assertTrue(wb.needs_configure(options, dict(options, MIDAS_SENTRY_INCLUDE_DIR='')))
 
+    def test_an_optional_switch_is_off_unless_this_build_names_it(self):
+        options = wb.mirrored_options(wb.parse_cache(MAIN_CACHE))
+        plain = wb.with_defines(options, [])
+        asked = wb.with_defines(options, ['GE_RETROACHIEVEMENTS=ON'])
+        self.assertEqual([plain[name] for name in wb.OPTIONAL], ['OFF'] * len(wb.OPTIONAL))
+        self.assertEqual((asked['GE_RETROACHIEVEMENTS'], asked['GE_RA_TEST']), ('ON', 'OFF'))
+        self.assertEqual({key: asked[key] for key in options}, options)
+        # the build after one that named a switch configures again, back to OFF
+        self.assertTrue(wb.needs_configure(plain, dict(asked)))
+        for bad in ('GE_VIDEO=OFF', 'GE_RETROACHIEVEMENTS', 'GE_RETROACHIEVEMENTS='):
+            with self.assertRaises(ValueError):
+                wb.with_defines(options, [bad])
+
     def test_a_tree_built_from_another_or_an_unrecorded_checkout_is_built_from_clean(self):
         root = Path('C:/repo/.claude/worktrees/a')
         self.assertFalse(wb.needs_clean(False, None, root))

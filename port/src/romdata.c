@@ -725,6 +725,12 @@ static int romdataTryLoad(const char *path, enum romsource source, int strict)
     portLp64CheckRegion("ROM image", sRom, sRomSize);
     sRomFingerprint = crc32;
     sRomSource = source;
+#ifdef GE_RETROACHIEVEMENTS
+    {   /* FORK-136: the image's RetroAchievements hash, before any of it is converted in place */
+        extern void portRaRomLoaded(const unsigned char *rom, unsigned int size);
+        portRaRomLoaded(sRom, sRomSize);
+    }
+#endif
     snprintf(sRomPath, sizeof(sRomPath), "%s", path);
 
     /* always-on: which candidate won and what it was */

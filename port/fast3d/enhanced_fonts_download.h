@@ -145,5 +145,29 @@ using StreamTransport =
 /* The streaming form of platform_transport(); empty where there is none. */
 StreamTransport platform_stream_transport();
 
+/* One request whose answer the caller reads itself (RetroAchievements,
+ * FORK-136): a GET, or a POST when post is set, sent with the caller's own
+ * User-Agent. */
+struct Request {
+    std::string url;
+    std::string user_agent;    /* empty: the transports' own "IronSights" */
+    bool post = false;
+    std::string body;          /* POST: the form data */
+    std::string content_type;  /* POST: empty means application/x-www-form-urlencoded */
+};
+/* The server's answer, whatever its status. */
+struct Response {
+    long status = 0;
+    std::vector<uint8_t> body;
+};
+/* Sends request and fills response with the server's status and body (up to
+ * 8 MiB); true once a server answered, even with an error status. False, with
+ * a Failure, when none did. It should give up soon after cancel is set. */
+using RequestTransport = std::function<bool(const Request &request, Response &response, Failure &failure,
+                                            const std::atomic<bool> &cancel)>;
+/* This platform's RequestTransport; empty where there is none (Apple TV and
+ * the browser have no request form yet). */
+RequestTransport platform_request_transport();
+
 }  // namespace enhanced_fonts_download
 #endif

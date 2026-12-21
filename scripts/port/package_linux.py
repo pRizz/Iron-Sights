@@ -215,8 +215,9 @@ def refuse_unshippable_build(build, arch):
 
 
 def refuse_comparison_build(build):
-    """Raise when `build` was configured with -DGE_COMPARE=ON, -DGE_POSE_LAB=ON or
-    -DGE_RUMBLE_LAB=ON: comparison builds and the labs are never shipped."""
+    """Raise when `build` was configured with -DGE_COMPARE=ON, -DGE_POSE_LAB=ON,
+    -DGE_RUMBLE_LAB=ON or -DGE_RA_TEST=ON: comparison builds, the labs and a build that can
+    send its RetroAchievements requests to a stand-in server are never shipped."""
     cache = build / "CMakeCache.txt"
     if not cache.is_file():
         return
@@ -228,6 +229,8 @@ def refuse_comparison_build(build):
             raise ValueError(f"{build} is a Pose Lab build (GE_POSE_LAB=ON, FORK-113): it is never shipped")
         if name.split(":")[0] == "GE_RUMBLE_LAB" and value.strip().upper() in ("ON", "TRUE", "YES", "Y", "1"):
             raise ValueError(f"{build} is a Rumble Lab build (GE_RUMBLE_LAB=ON, FORK-129): it is never shipped")
+        if name.split(":")[0] == "GE_RA_TEST" and value.strip().upper() in ("ON", "TRUE", "YES", "Y", "1"):
+            raise ValueError(f"{build} is a RetroAchievements test build (GE_RA_TEST=ON, FORK-136): it is never shipped")
 
 
 def package(build, output, arch="i686"):

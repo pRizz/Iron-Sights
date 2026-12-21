@@ -543,6 +543,24 @@ set(UPDATER_SRC ${CMAKE_SOURCE_DIR}/port/src/port_update.c ${CMAKE_SOURCE_DIR}/p
     ${CMAKE_SOURCE_DIR}/port/src/port_update_archive.c ${CMAKE_SOURCE_DIR}/port/src/port_update_files.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_sha256.c ${CMAKE_SOURCE_DIR}/port/src/port_update_startup.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_swap.c ${CMAKE_SOURCE_DIR}/port/src/port_update_ui.c)
+# RetroAchievements (port_ra.h, FORK-136): the client's C files and the
+# rcheevos files they need (port/third_party/rcheevos/VENDORED.md). The
+# GE_VIDEO block below keeps them only where GE_RETROACHIEVEMENTS builds them.
+set(RA_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_core.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_login.c)
+set(RCHEEVOS_DIR ${CMAKE_SOURCE_DIR}/port/third_party/rcheevos)
+set(RCHEEVOS_SRC ${RCHEEVOS_DIR}/src/rc_client.c ${RCHEEVOS_DIR}/src/rc_compat.c ${RCHEEVOS_DIR}/src/rc_util.c
+    ${RCHEEVOS_DIR}/src/rc_version.c
+    ${RCHEEVOS_DIR}/src/rapi/rc_api_common.c ${RCHEEVOS_DIR}/src/rapi/rc_api_info.c
+    ${RCHEEVOS_DIR}/src/rapi/rc_api_runtime.c ${RCHEEVOS_DIR}/src/rapi/rc_api_user.c
+    ${RCHEEVOS_DIR}/src/rcheevos/alloc.c ${RCHEEVOS_DIR}/src/rcheevos/condition.c
+    ${RCHEEVOS_DIR}/src/rcheevos/condset.c ${RCHEEVOS_DIR}/src/rcheevos/consoleinfo.c
+    ${RCHEEVOS_DIR}/src/rcheevos/format.c ${RCHEEVOS_DIR}/src/rcheevos/lboard.c
+    ${RCHEEVOS_DIR}/src/rcheevos/memref.c ${RCHEEVOS_DIR}/src/rcheevos/operand.c
+    ${RCHEEVOS_DIR}/src/rcheevos/rc_validate.c ${RCHEEVOS_DIR}/src/rcheevos/richpresence.c
+    ${RCHEEVOS_DIR}/src/rcheevos/runtime.c ${RCHEEVOS_DIR}/src/rcheevos/runtime_progress.c
+    ${RCHEEVOS_DIR}/src/rcheevos/trigger.c ${RCHEEVOS_DIR}/src/rcheevos/value.c
+    ${RCHEEVOS_DIR}/src/rhash/md5.c ${RCHEEVOS_DIR}/src/rhash/hash.c ${RCHEEVOS_DIR}/src/rhash/hash_rom.c)
 # The models' list store (port_gdl_store.h, LP64-006 Task 11b) is the 64-bit
 # build's alone: a 32-bit build converts as it always has (objecthandler_2.c).
 if(NOT GE_POINTER_BITS EQUAL 64)
@@ -977,6 +995,53 @@ if(GE_VIDEO)
     else()
         list(REMOVE_ITEM PORT_SRC ${UPDATER_SRC})
     endif()
+    # RetroAchievements (port_ra.h, FORK-136; scripts/port/retro_achievements_plan.md):
+    # off unless asked for, and off in every release until the plan's RA-005.
+    # Windows and Linux desktop builds only (the plan's "desktop first"),
+    # never a comparison build or a lab. rcheevos and the request pump build
+    # without the game's include folders, which shadow the C library's.
+    # GE_RA_TEST=ON lets a test build send its requests to a stand-in server
+    # on 127.0.0.1 (scripts/port/ra_stub_server.py); no release configures it.
+    option(GE_RETROACHIEVEMENTS "RetroAchievements client (FORK-136): casual mode, off in releases until RA-005" OFF)
+    option(GE_RA_TEST "RetroAchievements test build: honour GE_RA_TEST_HOST (never shipped)" OFF)
+    if(GE_RA_TEST AND NOT GE_RETROACHIEVEMENTS)
+        message(FATAL_ERROR "GE_RA_TEST=ON needs GE_RETROACHIEVEMENTS=ON")
+    endif()
+    if(GE_RETROACHIEVEMENTS AND (EMSCRIPTEN OR GE_XBOX OR APPLE OR GE_COMPARE OR GE_POSE_LAB OR GE_RUMBLE_LAB))
+        message(FATAL_ERROR "GE_RETROACHIEVEMENTS=ON is for Windows and Linux desktop builds, never a comparison build or a lab")
+    endif()
+    if(GE_RETROACHIEVEMENTS)
+        # Only the files with its hooks need to know it is there: the ROM's
+        # hash (romdata.c), the per-tick call (boss.c) and the console's
+        # `ra` command (port_console.c).
+        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c ${CMAKE_SOURCE_DIR}/src/boss.c
+            ${CMAKE_SOURCE_DIR}/port/src/port_console.c
+            APPEND PROPERTY COMPILE_DEFINITIONS GE_RETROACHIEVEMENTS=1)
+        set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
+            APPEND PROPERTY INCLUDE_DIRECTORIES ${RCHEEVOS_DIR}/include)
+        if(GE_RA_TEST)
+            set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
+                APPEND PROPERTY COMPILE_DEFINITIONS GE_RA_TEST=1)
+        endif()
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GE_POINTER_BITS EQUAL 32)
+            # As ge_hd_textures: i686 stat and fopen fail on a 64-bit inode number.
+            set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_login.c
+                APPEND PROPERTY COMPILE_DEFINITIONS _FILE_OFFSET_BITS=64 _TIME_BITS=64)
+        endif()
+        add_library(ge_rcheevos OBJECT ${RCHEEVOS_SRC})
+        set_target_properties(ge_rcheevos PROPERTIES
+            INCLUDE_DIRECTORIES "${RCHEEVOS_DIR}/include;${RCHEEVOS_DIR}/src"
+            COMPILE_DEFINITIONS "RC_HASH_NO_DISC;RC_HASH_NO_ZIP;RC_HASH_NO_ENCRYPTED"
+            C_STANDARD 99)
+        # Its character tests and clock, kept apart from the game's own
+        # (the header says why); the vendored files stay unmodified.
+        target_compile_options(ge_rcheevos PRIVATE -include ${CMAKE_SOURCE_DIR}/port/src/port_ra_rcheevos_prefix.h)
+        add_library(ge_http_async OBJECT port/src/port_http_async.cpp)
+        set_target_properties(ge_http_async PROPERTIES INCLUDE_DIRECTORIES "")
+        list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_rcheevos> $<TARGET_OBJECTS:ge_http_async>)
+    else()
+        list(REMOVE_ITEM PORT_SRC ${RA_SRC})
+    endif()
     add_compile_definitions(GE_VIDEO=1)
     # The picture digest (port_gfx_digest.h, LP64-006 Task 7) wraps the
     # renderer only in a comparison build; no shipped build compiles it.
@@ -996,6 +1061,7 @@ if(GE_VIDEO)
     endif()
 else()
     set(FAST3D_SRC)
+    list(REMOVE_ITEM PORT_SRC ${RA_SRC})   # FORK-136: RetroAchievements needs a video build
     # video.c/input_pc.c/raphnet.c are GE_VIDEO-only; exclude them from the port glob,
     # with input_pc.c's XWayland pointer reset and its DualSense trigger effects.
     list(REMOVE_ITEM PORT_SRC

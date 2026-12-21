@@ -789,6 +789,12 @@ void bossMainloop(void)
 #else
                             lvlTick();
 #endif
+#ifdef GE_RETROACHIEVEMENTS
+                            {   /* FORK-136: the set's logic, once for each field the tick covered */
+                                extern void portRaFrame(int fields);
+                                portRaFrame(g_ClockTimer);
+                            }
+#endif
 
                             shuffle_player_ids();
 
