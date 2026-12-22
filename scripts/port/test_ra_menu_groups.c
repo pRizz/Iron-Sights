@@ -44,6 +44,14 @@ static int rowIs(const PortRaPagesIndex *index, int group, const char *row, cons
     return strcmp(text, note) == 0;
 }
 
+static int earnedIs(unsigned earned, unsigned total, const char *text)
+{
+    char out[48];
+
+    portRaPagesEarned(out, sizeof(out), earned, total);
+    return strcmp(out, text) == 0;
+}
+
 static int lineIs(const PortRaPagesLine *line, int kind, const char *text)
 {
     char expected[PORT_RA_PAGES_TEXT + 2];
@@ -114,9 +122,9 @@ void caseGroups(void)
     CHECK(index.total[dam] == 2 && index.earned[dam] == 1 && index.total[surface1] == 1 && index.total[surface2] == 1);
     CHECK(index.total[PORT_RA_GROUP_EARNED] == 2 && index.total[PORT_RA_GROUP_CHALLENGES] == 1);
     CHECK(index.total[PORT_RA_GROUP_ALMOST] == 0 && index.total[egyptian] == 0 && index.total[PORT_RA_GROUP_UNSUPPORTED] == 0);
-    CHECK(rowIs(&index, dam, "Dam, 1 of 2", "1 of 2 earned."));
-    CHECK(rowIs(&index, surface2, "Surface 2, 1 of 1", "1 of 1 earned."));
-    CHECK(rowIs(&index, PORT_RA_GROUP_GENERAL, "General, 0 of 1", "0 of 1 earned."));
+    CHECK(rowIs(&index, dam, "Dam, 1 of 2", "1 of 2 earned (50.0%)."));
+    CHECK(rowIs(&index, surface2, "Surface 2, 1 of 1", "1 of 1 earned (100.0%)."));
+    CHECK(rowIs(&index, PORT_RA_GROUP_GENERAL, "General, 0 of 1", "0 of 1 earned (0.0%)."));
     CHECK(rowIs(&index, PORT_RA_GROUP_EARNED, "Earned (2)", "2 earned."));
     CHECK(rowIs(&index, PORT_RA_GROUP_CHALLENGES, "Challenges Under Way (1)", "1 under way."));
     CHECK(rowIs(&index, PORT_RA_GROUP_ALMOST, "Almost There (0)", "0 almost there."));
@@ -144,6 +152,20 @@ void caseGroups(void)
     portRaPagesItem(&list, &item, 1);
     CHECK(list.count == 12 && lines[9].kind == PORT_RA_LINE_BLANK && lineIs(&lines[10], PORT_RA_LINE_TITLE, "Last (5)"));
     CHECK(lines[11].kind == PORT_RA_LINE_BLANK && portRaPagesScreens(&list) == 3);
+    /* the share earned, to one decimal: 100.0 only for every one, 0.0 only for none, and none of none */
+    CHECK(earnedIs(12, 141, "12 of 141 earned (8.5%)") && earnedIs(2, 7, "2 of 7 earned (28.6%)"));
+    CHECK(earnedIs(1, 3, "1 of 3 earned (33.3%)") && earnedIs(2, 3, "2 of 3 earned (66.7%)"));
+    CHECK(earnedIs(0, 141, "0 of 141 earned (0.0%)") && earnedIs(141, 141, "141 of 141 earned (100.0%)"));
+    CHECK(earnedIs(1999, 2000, "1999 of 2000 earned (99.9%)") && earnedIs(1, 5000, "1 of 5000 earned (0.1%)"));
+    CHECK(earnedIs(0, 0, "0 of 0 earned") && earnedIs(9, 7, "9 of 7 earned (100.0%)"));
+    /* the totals are one line while they fit the list's, and a sentence each when they do not */
+    portRaPagesBegin(&list, lines, 16, 44, 13);
+    portRaPagesTotals(&list, 12, 141, 60, 990);
+    CHECK(list.count == 1 && lineIs(&lines[0], PORT_RA_LINE_NOTE, "12 of 141 earned (8.5%), 60 of 990 points."));
+    portRaPagesTotals(&list, 100, 141, 600, 990);
+    CHECK(list.count == 3 && lineIs(&lines[1], PORT_RA_LINE_NOTE, "100 of 141 earned (70.9%)."));
+    CHECK(lineIs(&lines[2], PORT_RA_LINE_NOTE, "600 of 990 points."));
+    portRaPagesBegin(&list, lines, 16, 30, 5);
     /* no more rows than a screen has, and one at least */
     portRaPagesEntryRows(&list, 99);
     CHECK(list.entry == 5);

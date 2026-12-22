@@ -232,7 +232,7 @@ static void caseAccount(void)
     CHECK(used == 6);
     CHECK(lineIs(&lines[0], PORT_RA_LINE_NOTE, "Logged in as"));
     CHECK(lineIs(&lines[1], PORT_RA_LINE_NOTE, "ABCDEFGHIJKLMNOPQRST."));
-    CHECK(lineIs(&lines[2], PORT_RA_LINE_NOTE, "141 of 141 earned."));
+    CHECK(lineIs(&lines[2], PORT_RA_LINE_NOTE, "141 of 141 earned (100.0%)."));
     CHECK(lineIs(&lines[3], PORT_RA_LINE_NOTE, "141 cannot be earned here."));
     CHECK(lineIs(&lines[4], PORT_RA_LINE_NOTE, "Paused:"));
     CHECK(lineIs(&lines[5], PORT_RA_LINE_NOTE, "GE_REINFORCEMENTS_EVERY."));
@@ -274,7 +274,7 @@ static void caseAccount(void)
     CHECK(portRaPagesAccount(&view, PORT_RA_PAGES_SHEET_WIDTH, lines) == 4);
     CHECK(lineIs(&lines[0], PORT_RA_LINE_NOTE, "Logged in as tester."));
     CHECK(lineIs(&lines[1], PORT_RA_LINE_NOTE, "Harness Game"));
-    CHECK(lineIs(&lines[2], PORT_RA_LINE_NOTE, "2 of 4 earned, 3 of 9 points."));
+    CHECK(lineIs(&lines[2], PORT_RA_LINE_NOTE, "2 of 4 earned (50.0%), 3 of 9 points."));
     CHECK(lineIs(&lines[3], PORT_RA_LINE_NOTE, "Achievements are active, in casual mode."));
     view.unsupported = 1;
     view.maybe_paused = "Enemy X-Ray";

@@ -113,9 +113,15 @@ int portRaPagesGroupHolds(int group, const PortRaPagesItem *item);
 void portRaPagesIndexAdd(PortRaPagesIndex *index, const PortRaPagesItem *item);
 /* A group's name, its page's title: "Dam", "Earned". "" for no group. */
 const char *portRaPagesGroupName(int group);
+/* "12 of 141 earned (8.5%)": the count with its share to one decimal, which
+ * is 100.0 only for every one and 0.0 only for none; of none, no share. */
+void portRaPagesEarned(char *out, int size, unsigned earned, unsigned total);
+/* The set's totals as a note, "12 of 141 earned (8.5%), 60 of 990 points.",
+ * or a sentence each on two lines when that is longer than the list's line. */
+void portRaPagesTotals(PortRaPagesList *list, unsigned earned, unsigned total, unsigned points, unsigned points_total);
 /* Its row in the index, "Dam, 2 of 7" or "Earned (3)", which ends in a line
  * feed as a menu's row does, and the sentence its page starts with,
- * "2 of 7 earned.", which does not. */
+ * "2 of 7 earned (28.6%).", which does not. */
 void portRaPagesGroupRow(char *out, int size, const PortRaPagesIndex *index, int group);
 void portRaPagesGroupNote(char *out, int size, const PortRaPagesIndex *index, int group);
 

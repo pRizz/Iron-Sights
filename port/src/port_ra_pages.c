@@ -257,12 +257,50 @@ void portRaPagesGroupRow(char *out, int size, const PortRaPagesIndex *index, int
     }
 }
 
+void portRaPagesEarned(char *out, int size, unsigned earned, unsigned total)
+{
+    unsigned tenths;
+
+    if (total == 0u) { /* no share of none */
+        snprintf(out, (size_t) size, "%u of %u earned", earned, total);
+        return;
+    }
+    tenths = earned >= total ? 1000u : (earned * 1000u + total / 2u) / total;
+    if (earned < total && tenths >= 1000u) {
+        tenths = 999u; /* 100.0% is every one, and nothing short of it */
+    }
+    if (earned > 0u && tenths == 0u) {
+        tenths = 1u; /* and 0.0% is none */
+    }
+    snprintf(out, (size_t) size, "%u of %u earned (%u.%u%%)", earned, total, tenths / 10u, tenths % 10u);
+}
+
+void portRaPagesTotals(PortRaPagesList *list, unsigned earned, unsigned total, unsigned points, unsigned points_total)
+{
+    char share[40];
+    char text[PORT_RA_PAGES_TEXT * 2];
+
+    portRaPagesEarned(share, sizeof(share), earned, total);
+    snprintf(text, sizeof(text), "%s, %u of %u points.", share, points, points_total);
+    if ((int) strlen(text) <= list->width) {
+        portRaPagesNote(list, text);
+        return;
+    }
+    snprintf(text, sizeof(text), "%s.", share); /* too long for a line: a sentence each */
+    portRaPagesNote(list, text);
+    snprintf(text, sizeof(text), "%u of %u points.", points, points_total);
+    portRaPagesNote(list, text);
+}
+
 void portRaPagesGroupNote(char *out, int size, const PortRaPagesIndex *index, int group)
 {
     const unsigned total = (group >= 0 && group < PORT_RA_GROUPS) ? index->total[group] : 0u;
 
     if (group >= 0 && group < PORT_RA_GROUPS && groupCounts(group)) {
-        snprintf(out, (size_t) size, "%u of %u earned.", (unsigned) index->earned[group], total);
+        char share[40];
+
+        portRaPagesEarned(share, sizeof(share), (unsigned) index->earned[group], total);
+        snprintf(out, (size_t) size, "%s.", share);
     } else {
         snprintf(out, (size_t) size, "%u %s.", total,
                  group == PORT_RA_GROUP_EARNED       ? "earned"
@@ -321,7 +359,10 @@ int portRaPagesAccount(const PortRaAccountView *view, int width, PortRaPagesLine
         } else if (width < PORT_RA_PAGES_SHEET_WIDTH) {
             /* the watch's lines are short: said so that the longest name, count and
              * reason still end within the page's rows */
-            snprintf(text, sizeof(text), "%u of %u earned.", view->earned, view->total);
+            char share[40];
+
+            portRaPagesEarned(share, sizeof(share), view->earned, view->total);
+            snprintf(text, sizeof(text), "%s.", share);
             portRaPagesNote(&list, text);
             if (view->unsupported > 0) {
                 snprintf(text, sizeof(text), "%u cannot be earned here.", view->unsupported);
@@ -335,9 +376,7 @@ int portRaPagesAccount(const PortRaAccountView *view, int width, PortRaPagesLine
             }
         } else {
             portRaPagesNote(&list, orEmpty(view->game));
-            snprintf(text, sizeof(text), "%u of %u earned, %u of %u points.", view->earned, view->total, view->points,
-                     view->points_total);
-            portRaPagesNote(&list, text);
+            portRaPagesTotals(&list, view->earned, view->total, view->points, view->points_total);
             if (view->unsupported > 0) {
                 snprintf(text, sizeof(text), "%u cannot be earned in this build.", view->unsupported);
                 portRaPagesNote(&list, text);

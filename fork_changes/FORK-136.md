@@ -795,8 +795,19 @@ RetroAchievements. Neither had the fork.
     character (the name keyboard still refuses `|`, `<` and a leading
     `#`), Enter is OK and Esc is BACK.
 - **The Achievement List in the Options folder** is an index: a line
-  with the totals ("12 of 141 earned, 60 of 990 points."), then a row for
-  each group that holds an achievement, which opens that group's page.
+  with the totals ("12 of 141 earned (8.5%), 60 of 990 points."), then a
+  row for each group that holds an achievement, which opens that group's
+  page.
+  - **The share earned** follows each "x of n earned", to one decimal
+    (the owner's request, 2026-12-22; `portRaPagesEarned`, whole-number
+    arithmetic): on the index's totals, on a mission's or General's page
+    and on the Account page in both menus. It is 100.0% only when every
+    one is earned and 0.0% only when none is, and a count of none has no
+    share. Totals longer than the folder's line of 44 characters are a
+    sentence each on two lines (`portRaPagesTotals`). The index's rows
+    ("Dam, 2 of 7"), the first line of the watch's list ("This mission:
+    1 of 3 earned.", which would run past the watch's 29 characters) and
+    the login's pop-up have none.
   - **The groups**, in the index's order (`PORT_RA_GROUP_...`,
     `port_ra_pages.c`, pure): Earned ("Earned (12)"); Challenges Under
     Way and Almost There, rcheevos' own two groups of those still to
@@ -807,7 +818,7 @@ RetroAchievements. Neither had the fork.
     and Cannot Be Earned Here, those this build cannot work out. A group
     with nothing in it has no row, so the index is two screens at most.
   - **A group's page** is titled with the group's name and starts with a
-    line of its count ("2 of 7 earned."), then its achievements, those
+    line of its count ("2 of 7 earned (28.6%)."), then its achievements, those
     still to earn first and the earned after: each one's title and
     points, its description under it, and its badge beside them, 36 units
     a side, which is two of the folder's rows (`PORT_SHEET_RA_BADGE`;
@@ -1865,3 +1876,27 @@ challenge cards open at once; and the real set's rich presence line.
   and Previous in a long group); the real set's division among the
   missions and how long General is; an earned entry's look; and the
   real badges at 36 units.
+
+**Validation (RA-004, the share earned, 2026-12-22):**
+
+- `test_ra_menu.sh` and `test_ra_client.sh`, 32 and 64 bits: the share
+  for 12 of 141, 2 of 7, a third and two thirds, none, every one, one
+  short of 2,000 (99.9, not 100.0), one of 5,000 (0.1, not 0.0), none of
+  none and more than every one; the totals on one line and, when longer
+  than the line, on two; the Account page's lines at both widths (the
+  watch's longest, "141 of 141 earned (100.0%).", still one line of its
+  six rows); and the index's and a group's lines through a login and an
+  unlock.
+- Pictures, hidden, of the test build against the stand-in server: the
+  index, the General page and the folder's Account page each show the
+  share, the `%` and the brackets drawn by the folder's font. The
+  watch's Account page was not pictured this time (the run did not open
+  the watch); its line is the harness's.
+- The 64-bit gate over the two trees that compile these files (the
+  switch and the study switch on, Linux and MinGW x64): 499 and 497
+  files, none failed, no narrowing, and no unprototyped call but the two
+  every video tree has. CI's three trees compile neither file and were
+  not built again. `lp64_casts.py check`, `lp64_overlays.py check
+  --no-defects`, the clang syntax check of the changed files and
+  `bun scripts/bright-builds-check.ts all` pass; the Windows build has
+  no warning with the switch on and with the test switch too.

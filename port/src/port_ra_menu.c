@@ -233,9 +233,8 @@ static void sheetBuild(void)
     }
     memset(&summary, 0, sizeof(summary));
     rc_client_get_user_game_summary(state.client, &summary);
-    snprintf(text, sizeof(text), "%u of %u earned, %u of %u points.", summary.num_unlocked_achievements,
-             summary.num_core_achievements, summary.points_unlocked, summary.points_core);
-    portRaPagesNote(&sIndexNote, text);
+    portRaPagesTotals(&sIndexNote, summary.num_unlocked_achievements, summary.num_core_achievements,
+                      summary.points_unlocked, summary.points_core);
     for (pass = 0; pass < 3; pass++) { /* count, then the open group's to earn, then its earned */
         if (pass == 1) {
             if (sGroup < 0 || sGroup >= PORT_RA_GROUPS) {

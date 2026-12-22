@@ -197,7 +197,7 @@ void caseMenu(void)
     CHECK(portRaMenuLogin("tester", TEST_PASSWORD));
     testFrames(10);
     CHECK(accountIs(0, "Logged in as tester.") && accountIs(1, "Harness Game"));
-    CHECK(accountIs(2, "1 of 5 earned, 5 of 21 points."));
+    CHECK(accountIs(2, "1 of 5 earned (20.0%), 5 of 21 points."));
     CHECK(accountIs(3, "Achievements are active, in casual mode.") && accountIs(4, ""));
     CHECK(strcmp(portRaAccountPage.action_label(0), "Change Player\n") == 0);
     CHECK(portRaAccountPage.has_files() && portRaMenuLoggedIn());
@@ -217,7 +217,7 @@ void caseMenu(void)
     /* the list's index: the count, and a row for each group that holds an achievement */
     CHECK(portRaMenuListSerial() != serial);
     serial = portRaMenuListSerial();
-    CHECK(indexIs("1 of 5 earned, 5 of 21 points."));
+    CHECK(indexIs("1 of 5 earned (20.0%), 5 of 21 points."));
     CHECK(portRaMenuGroupCount() == 4 && portRaMenuGroupAt(0) == PORT_RA_GROUP_EARNED && portRaMenuGroupAt(1) == dam);
     CHECK(portRaMenuGroupAt(2) == depot && portRaMenuGroupAt(3) == PORT_RA_GROUP_GENERAL && portRaMenuGroupAt(4) == -1);
     CHECK(groupIs(PORT_RA_GROUP_EARNED, "Earned (1)") && groupIs(dam, "Dam, 1 of 3"));
@@ -228,7 +228,7 @@ void caseMenu(void)
     portRaMenuGroupOpen(dam);
     CHECK(strcmp(portRaMenuGroupTitle(), "Dam\n") == 0 && portRaMenuListSerial() != serial);
     serial = portRaMenuListSerial();
-    CHECK(listLine("1 of 3 earned.") == 0 && portRaMenuListLineKind(0) == PORT_RA_LINE_NOTE);
+    CHECK(listLine("1 of 3 earned (33.3%).") == 0 && portRaMenuListLineKind(0) == PORT_RA_LINE_NOTE);
     collector = listLine("Dam Collector (2)");
     sharer = listLine("Shares A Picture (3)");
     runner = listLine("Dam Runner (5)");
@@ -297,9 +297,9 @@ void caseMenu(void)
     CHECK(!portRaToastHolds(7201) && !portRaBadgeDue(portRaBadgeSlot(7201), PORT_RA_LEVEL_DAM)); /* its pop-up is over */
     gTestMapped = 9;
     testFrames(2);
-    CHECK(portRaMenuListSerial() != serial && indexIs("2 of 5 earned, 15 of 21 points."));
+    CHECK(portRaMenuListSerial() != serial && indexIs("2 of 5 earned (40.0%), 15 of 21 points."));
     CHECK(groupIs(PORT_RA_GROUP_EARNED, "Earned (2)") && groupIs(depot, "Depot, 1 of 1") && portRaMenuGroupCount() == 4);
-    CHECK(listLine("1 of 3 earned.") == 0 && listLine("Dam Collector (2)") == collector); /* the open page stays Dam's */
+    CHECK(listLine("1 of 3 earned (33.3%).") == 0 && listLine("Dam Collector (2)") == collector); /* the open page stays Dam's */
     portRaMenuGroupOpen(PORT_RA_GROUP_EARNED);
     CHECK(strcmp(portRaMenuGroupTitle(), "Earned\n") == 0 && listLine("2 earned.") == 0);
     CHECK(listLine("Depot Ghost (10)") > 0 && listLine("Leave Depot unseen") == listLine("Depot Ghost (10)") + 1);
