@@ -289,6 +289,11 @@ static const s32 sUpdateModeVals[] = { 0, 1, 2 };
 static const char *const sUpdateModeText[] = { "Off\n", "Notify\n", "Automatic\n" };
 static const char *const sUpdateModeIni[]  = { "off", "notify", "automatic" };
 #endif
+#ifdef GE_RETROACHIEVEMENTS
+/* FORK-136 RA-004: Achievement Pop-ups (port_ra_toast.h PORT_RA_POPUPS_...) */
+static const s32 sRaPopupsVals[] = { 0, 1, 2 };
+static const char *const sRaPopupsText[] = { "Off\n", "Unlocks Only\n", "All\n" };
+#endif
 
 #define TOGGLE(key, sec, label, cat)                 { key, sec, label, cat, KIND_TOGGLE, 0, 1, 1, "", 0, NULL, NULL, NULL }
 /* a toggle with its own words for off / on (valueText[0], [1]); still a toggle, so on still reads red */
@@ -591,6 +596,12 @@ static const struct PortOpt sOpts[] = {
 #ifdef GE_UPDATER
     /* FORK-095: whether the game checks GitHub for builds (Iron Sights > System > Updates) */
     ENUMR ("mode", "[updates]", "Updates\n", PORTOPT_CAT_GAMEPLAY, sUpdateModeVals, sUpdateModeText, sUpdateModeIni),
+#endif
+#ifdef GE_RETROACHIEVEMENTS
+    /* FORK-136 RA-004: Iron Sights > Achievements (port_ra_game.c holds them) */
+    ENUMR ("achievement_popups", "[display]", "Achievement Pop-ups\n", PORTOPT_CAT_GAMEPLAY, sRaPopupsVals, sRaPopupsText, NULL),
+    TOGGLE("achievement_marks",  "[display]", "Challenge Marks\n",     PORTOPT_CAT_GAMEPLAY),
+    TOGGLE("achievement_sound",  "[display]", "Unlock Sound\n",        PORTOPT_CAT_GAMEPLAY),
 #endif
 };
 

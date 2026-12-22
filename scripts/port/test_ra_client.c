@@ -11,6 +11,7 @@
  *   test_ra_client study DIR         a study build's report run
  *   test_ra_client play DIR          RA-003: the pause, the pop-ups, a Suspend Point (test_ra_client_play.c)
  *   test_ra_client switch DIR        RA-003: a run with a debug switch that changes play
+ *   test_ra_client menu DIR          RA-004: the menus' pages, a login from them, the badges (test_ra_client_menu.c)
  */
 #include <stdarg.h>
 
@@ -245,6 +246,10 @@ void portHttpAsyncPump(void)
         if (sServerDown) {
             answer.body = "";
             answer.reason = "No connection";
+            request->done(&answer, request->user);
+            continue;
+        }
+        if (testBadgeAnswer(request, &answer)) {
             request->done(&answer, request->user);
             continue;
         }
@@ -605,9 +610,12 @@ int main(int argc, char **argv)
     } else if (argc > 2 && strcmp(mode, "missions") == 0) {
         sRoot = argv[2];
         caseMissions();
+    } else if (argc > 2 && strcmp(mode, "menu") == 0) {
+        sRoot = argv[2];
+        caseMenu();
     } else {
         fprintf(stderr, "usage: test_ra_client core | password DIR | token DIR | harness DIR | down DIR | study DIR"
-                        " | play DIR | switch DIR | missions DIR\n");
+                        " | play DIR | switch DIR | missions DIR | menu DIR\n");
         return 2;
     }
     if (getenv("TEST_RA_DUMP") != NULL) {

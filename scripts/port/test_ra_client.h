@@ -1,6 +1,7 @@
-/* What scripts/port/test_ra_client.c shares with its second file,
- * test_ra_client_play.c (RA-003's cases): the stand-in server, the log, and
- * the game's side of play as the test sets it. */
+/* What scripts/port/test_ra_client.c shares with its other files,
+ * test_ra_client_play.c (RA-003's cases) and test_ra_client_menu.c
+ * (RA-004's): the stand-in server, the log, and the game's side of play as
+ * the test sets it. */
 #ifndef TEST_RA_CLIENT_H
 #define TEST_RA_CLIENT_H
 
@@ -62,5 +63,10 @@ extern unsigned char gTestRom[4096];
 void casePlay(void);
 void caseSwitch(void);
 void caseMissions(void);
+
+/* test_ra_client_menu.c */
+void caseMenu(void);
+/* The stand-in server's answer to a request for a badge; 0 for any other request. */
+int testBadgeAnswer(const Request *request, PortHttpAnswer *answer);
 
 #endif

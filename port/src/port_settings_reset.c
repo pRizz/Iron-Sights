@@ -91,6 +91,10 @@ static const char *const sResetIsGraphics[] = {
     "hdr_output", "hdr_peak", "hdr_paper_white", "hdr_brightness", "baked_lighting", "baked_lighting_strength",
     "graphics_viewmodel",
 };
+/* FORK-136: a build without RetroAchievements has none of these, and no row for the section */
+static const char *const sResetIsAchievements[] = {
+    "achievement_popups", "achievement_marks", "achievement_sound",
+};
 /* mipmaps is on no page (it is one of Classic Mode's parts), so Video owns it */
 static const char *const sResetVideo[] = {
     "fullscreen", "vsync", "widescreen", "n64_aa", "hfov_wide", "weapon_fov", "low_res", "filtering",
@@ -136,6 +140,7 @@ static const struct PortResetDef sSections[PORT_RESET_COUNT] = {
     [PORT_RESET_IS_HUD]      = { "HUD Additions\n",            "@reset_is_hud",      RESET_KEYS(sResetIsHud) },
     [PORT_RESET_IS_SYSTEM]   = { "System\n",                   "@reset_is_system",   RESET_KEYS(sResetIsSystem) },
     [PORT_RESET_IS_GRAPHICS] = { "Graphics\n",                 "@reset_is_graphics", RESET_KEYS(sResetIsGraphics) },
+    [PORT_RESET_IS_ACHIEVEMENTS] = { "Achievements\n",         "@reset_is_achievements", RESET_KEYS(sResetIsAchievements) },
     [PORT_RESET_VIDEO]       = { "Video\n",                    "@reset_video",       RESET_KEYS(sResetVideo) },
     [PORT_RESET_CLASSIC]     = { "Classic\n",                  "@reset_classic",     RESET_KEYS(sResetClassic) },
     [PORT_RESET_AUDIO]       = { "Audio\n",                    "@reset_audio",       RESET_KEYS(sResetAudio) },
@@ -267,7 +272,7 @@ static void listGather(struct ResetList *l, s32 section, s32 dev)
     }
     if (section == PORT_RESET_IRONSIGHTS)
     {
-        for (i = PORT_RESET_IS_AIM; i <= PORT_RESET_IS_GRAPHICS; i++)
+        for (i = PORT_RESET_IS_AIM; i <= PORT_RESET_IS_ACHIEVEMENTS; i++)
         {
             listAddSection(l, i, dev);
         }

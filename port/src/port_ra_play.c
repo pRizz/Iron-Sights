@@ -184,7 +184,7 @@ static void raChallengeBegan(const rc_client_achievement_t *achievement)
         return;
     }
     sExplained[sExplainedCount++] = achievement->id;
-    portRaToastPush(PORT_RA_TOAST_CHALLENGE, achievement->title, achievement->description);
+    portRaToastPushFor(PORT_RA_TOAST_CHALLENGE, achievement->title, achievement->description, achievement->id);
 }
 
 /* A mission starts: every challenge under way that has not been explained
@@ -237,11 +237,12 @@ void portRaPlayEvent(const rc_client_event_t *event, rc_client_t *client)
         }
         if (rc_client_get_spectator_mode_enabled(client)) {
             /* only a run that can send nothing gets here: a pause runs no logic */
-            portRaToastPush(PORT_RA_TOAST_NOT_AWARDED, event->achievement->title, "Nothing is sent in this run.");
+            portRaToastPushFor(PORT_RA_TOAST_NOT_AWARDED, event->achievement->title, "Nothing is sent in this run.",
+                               event->achievement->id);
             break;
         }
         snprintf(text, sizeof(text), "%u points - %s", event->achievement->points, event->achievement->description);
-        if (portRaToastPush(PORT_RA_TOAST_UNLOCK, event->achievement->title, text)) {
+        if (portRaToastPushFor(PORT_RA_TOAST_UNLOCK, event->achievement->title, text, event->achievement->id)) {
             portConLogf("ge: ra: pop-up: unlock: %s\n", event->achievement->title);
         }
         break;
@@ -357,6 +358,11 @@ int portRaPlayCost(char *out, size_t size)
     snprintf(out, size, "%llu frames, mean %.1f us, most %u us in a tick's frame", sCostFrames,
              (double) sCostMicros / (double) sCostFrames, sCostMost);
     return 1;
+}
+
+const char *portRaPlayPaused(void)
+{
+    return sReason > PORT_RA_FAIR_ACTIVE ? portRaFairName(sReason, raSwitch()) : NULL;
 }
 
 void portRaPlayStatus(rc_client_t *client)

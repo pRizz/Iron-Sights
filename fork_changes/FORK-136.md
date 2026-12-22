@@ -1,4 +1,4 @@
-# FORK-136 — RetroAchievements: client, memory map and play behind a build switch (off in releases)
+# FORK-136 — RetroAchievements: client, memory map, play and menus behind a build switch (off in releases)
 
 **Status:** in progress, and in no release. The owner accepted
 [the plan](../scripts/port/retro_achievements_plan.md) on 2026-12-20, after
@@ -9,7 +9,11 @@ study) has reached its gate, the map answering all 141 of the real set's
 achievements, and RA-003 (play: the fair-play pause, Suspend Points,
 pop-ups, the sound and rich presence) is done: built, checked by
 harness and stand-in server, and played by the owner, who earned
-achievements on Dam and Runway and marked it done on 2026-12-21. The
+achievements on Dam and Runway and marked it done on 2026-12-21. RA-004
+(the menus: the Achievements subsection, the account page and its
+keyboard, the achievement list and the badges) is built and checked by
+harness, stand-in server and hidden captures (2026-12-22), and waits for
+the owner's play-test before it is called done. The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
@@ -267,15 +271,17 @@ RetroAchievements. Neither had the fork.
   `midas.ini`, so Reset Settings never touches it. The password is
   handed to rcheevos and wiped; it is never stored or logged. The token is
   never logged, and neither is a request's URL or form, which hold it.
-- **Logging in, until RA-004,** is the tilde console's `ra` command
+- **Logging in, until RA-004,** (the Account page has it since, on every
+  input; the console's command stays) is the tilde console's `ra` command
   (`port/src/port_console.c`): `ra login <username>` then asks for the
   password on a line the console draws as stars and never prints, logs or
   keeps in its history (`portConAskSecret`, new; Esc or closing the console
   cancels); `ra logout` forgets the login; `ra` or `ra status` says where
   things stand. **Input deliberately unsupported:** this is keyboard only,
   and the console cannot type a backtick or a tilde (they close it) or a
-  line over 120 characters. That is why the switch stays off in releases:
-  RA-004's account page gives every input a way.
+  line over 120 characters. That is why the switch stayed off in releases
+  until RA-004's account page gave every input a way; RA-005 turns it
+  on.
 - **`ra report`** (RA-002's first piece) writes
   `Data/RetroAchievements/coverage.txt` beside the login file: the loaded
   set's achievements, each marked supported or unsupported by this build,
@@ -516,8 +522,8 @@ RetroAchievements. Neither had the fork.
       one with no mark, and the log has `ge: ra: challenge began:`
       (with "(not shown: its description names another mission or
       difficulty)") and `challenge lost:`.
-    Neither pop-up has a sound. Other clients show the achievement's
-    badge instead; badges are RA-004's.
+    Neither pop-up has a sound. Since RA-004 both show the
+    achievement's badge, as an unlock's pop-up and a card do.
   - **A challenge is shown only in its own mission** (owner request,
     2026-12-21; `port/src/port_ra_levels.c`, pure). rcheevos reports a
     challenge as under way while every condition holds but the ones
@@ -609,7 +615,9 @@ RetroAchievements. Neither had the fork.
     typographic quotes, dashes and the ellipsis written plainly, any
     other character as `?`); a title, and a description's fourth line,
     is cut to the panel's width by `portHudLabel`.
-    There are no badges: RA-004 fetches them.
+    A pop-up or a card for an achievement has its badge at its left,
+    the text starting beside it (RA-004, below); one whose badge is not
+    ready has its text from the left edge, as before.
   - **The server's own notices.** The server puts its warnings in a set
     as achievements numbered from 101,000,001, which rcheevos raises as
     earned and never sends. With the real set every session gets
@@ -633,9 +641,9 @@ RetroAchievements. Neither had the fork.
     35. A challenge open as a card costs what a pop-up does, for the
     10 to 20 s it is open: four full cards and a full pop-up, the most
     there can be, would be about 0.42 ms a frame, and the real set's
-    one Depot card about 0.05. No setting turns them off yet (RA-004's
-    page has the pop-up and sound rows); logging out, or a build
-    without the switch, draws none.
+    one Depot card about 0.05. Achievement Pop-ups at Off and Challenge
+    Marks at Off (RA-004's page, below) draw none; so does logging out,
+    or a build without the switch.
   - **Input:** a pop-up is a notice. It takes no input, holds none and
     stops nothing, on any of the four inputs. The challenges' cards
     have the one control above.
@@ -708,6 +716,199 @@ RetroAchievements. Neither had the fork.
   smoke run; this is the client's own count instead, since a smoke
   route is a harness run and a harness run never has a client.
 
+**Menus (RA-004), in a build with the switch on:**
+
+- **The Achievements subsection** is Gameplay > Iron Sights > Achievements
+  in the Options folder (`src/game/front.c`) and on the watch
+  (`port/src/port_watchpages.c`): Account, Achievement List, and three
+  settings, each in `[display]` of `midas.ini` and read by
+  `port_ra_game.c`. A build without the switch has none of the rows, the
+  pages or the keys.
+  - **Achievement Pop-ups** (`achievement_popups`, default 2 All): Unlocks
+    Only (1) leaves out the login summary, the challenges' two pop-ups and
+    the progress line; Off (0) shows none, a server error and the
+    fair-play notice included, which the Account page still says.
+  - **Challenge Marks** (`achievement_marks`, default on): the marks for
+    challenges under way and the cards they open into. Off, the
+    Achievement Challenges control opens nothing.
+  - **Unlock Sound** (`achievement_sound`, default on): the chime. It
+    rings with the pop-ups off too: an unlock then holds its place in the
+    queue for 1.2 s, unseen, so several earned together still ring one
+    after another.
+  - The page ends with Reset This Page, and System > Reset Settings has
+    its section (`PORT_RESET_IS_ACHIEVEMENTS`,
+    `port/src/port_settings_reset.c`; `scripts/port/settings_reset.py`
+    knows the page). The login is not a setting and no reset touches it.
+    The three keys are left out of the comparison builds' all-settings
+    profile (`scripts/port/lp64_equiv_profile.py`): such a build never
+    compiles the rows.
+- **The Account page** says where things stand, in up to seven lines
+  (`portRaPagesAccount`, `port/src/port_ra_pages.c`, pure): not logged in
+  and why to, the last login's failure in the server's words, logging in,
+  or who is logged in, the game, how many are earned and their points, how
+  many this build cannot earn, and whether achievements are active (in
+  casual mode) or paused for fair play and by what. It never offers
+  another mode. A run that has no client (a harness run) and a machine
+  without libcurl say so.
+  - **In the Options folder** it has two buttons. **Log In** (Change
+    Player while logged in) opens the keyboard below for the username,
+    which starts as the stored one and is refused, with the keyboard up
+    again, unless it can be a username; then for the password, masked;
+    then sends the login (`portRaMenuLogin`, `port/src/port_ra_menu.c`).
+    The keyboard's field and the folder's copy are wiped as the request
+    goes, and BACK at either step sends nothing. The button is dimmed
+    while a request is out or the run cannot log in. **Log Out** asks
+    Yes or No, forgets the stored login and is dimmed while logged out.
+  - **On the watch** it shows the same state in shorter words (the
+    watch's lines are 29 characters: the longest username, count and
+    reason still end within its seven rows) and has **Log Out**, pressed
+    twice (it reads Confirm Log Out after the first press, as the
+    downloads' Remove does). The watch has no keyboard, so it does not
+    log in: logged out, it says to log in from the main menu's options.
+    *For the owner to confirm at the play-test.*
+  - The tilde console's `ra login`, `ra logout` and `ra status` stay, now
+    in `port/src/port_ra_console.c` (moved out of the client, which
+    passed the standards' length).
+- **The keyboard** is the folder's own on-screen keyboard
+  (`portOskOpen`), which held 21 characters of A-Z, 0-9, space and three
+  marks, unmasked, in the small font. A login opens its extended form
+  (`portOskOpenExt`, under the switch; the name keyboard is unchanged):
+  - a field of up to 127 characters, shown from its end when it is longer
+    than the field;
+  - a fifth wide button, **SYM**, between CAPS and BACK, that changes the
+    letters for the 32 marks (`portRaPagesKey`), so every printable ASCII
+    character is on a key, with CAPS giving a letter's small form;
+  - **the keys in the frontend font**, since a password's letters differ
+    by case, which the small font cannot show, and its `@` is not legible
+    there. The panel is four rows of 15 units for the name keyboard's 11.
+  - **a masked field** for the password: a star for each character. The
+    one last picked from the grid shows plain for a second, so a player
+    with a pad can see what was picked; a character typed on a real
+    keyboard is never shown.
+  - **a key's name in the title's place** while the selector is on one of
+    four keys the game's fonts draw like another: DOUBLE QUOTE (drawn as
+    an apostrophe), APOSTROPHE, BACKTICK and BACKSLASH (drawn as a
+    cross). The Enhanced fonts were not looked at.
+  - With a real keyboard, TYPE WITH KEYBOARD takes any printable
+    character (the name keyboard still refuses `|`, `<` and a leading
+    `#`), Enter is OK and Esc is BACK.
+- **The Achievement List in the Options folder** is every achievement of
+  the set under rcheevos' own headings (Locked, Unlocked, Unsupported
+  and the rest, as it groups them), after a line with the totals: each
+  one's title and points, its description under it, and its badge beside
+  the title. An earned one takes its title's line alone, drawn dim; one
+  not yet earned has its badge drawn dark. Thirteen rows a screen, turned
+  with the folder's Next and Previous tabs; an entry that fits a screen
+  is never split over two, and a heading is on its first entry's screen.
+  The page is laid out again when the client's state changes (a login, a
+  load, an unlock), not while it is drawn. The real set's 141 would
+  come to about 35 screens with none earned (an estimate from its
+  lines; the real set has not been listed here), and the folder holds
+  1,024 rows under the switch for it (`PORT_SHEET_ROWS_MAX`, 80
+  otherwise). Logged out, it says to log in on the Account page.
+- **The Achievement List on the watch** is the mission being played:
+  the achievements whose description names it (`port_ra_levels.c`), or,
+  outside a solo mission, those that name none; those still to earn
+  first, with their descriptions, then the earned on a line each. Seven
+  rows a screen with Next (which says "1 of 3") and Previous, and no
+  badges: the watch's rows are text. It says "Every achievement is
+  listed in the main menu's options." *For the owner to confirm at the
+  play-test: the whole set on the watch would be far more screens than
+  the folder's 35 or so, at seven rows of 29 characters.*
+- **Badges** are RetroAchievements' own pictures, one for each
+  achievement, shown in an unlock's pop-up, a challenge's pop-up and
+  card, and beside each title of the folder's list.
+  - **Fetched and kept** by `port/src/port_ra_badges.c`: when a set has
+    loaded, each achievement's badge is looked for in
+    `Data/RetroAchievements/Badges/<name>.png`, and one not there is
+    asked for at the address the set gives for it
+    (`rc_client_achievement_get_image_url`), four requests at a time
+    through `port_http_async`, with the client's own User-Agent. An
+    address is used only over https (a test build also takes its test
+    host), a name only of letters, digits, `_` and `-`
+    (`port/src/port_ra_badge_rules.c`, pure), and a file only when it
+    decodes: what is not a picture, or is over 256 KB, is not kept. One
+    that fails is asked for twice a run and then left out, as text
+    alone. The log says `ge: ra: badges: N to make ready` and `N of M
+    ready`, and names one that could not be fetched or decoded.
+  - **Only the earned picture is fetched**: an achievement not yet
+    earned shows the same picture drawn dark (88 of 255), in the list
+    only. RetroAchievements' own locked picture, a grey one, would be a
+    second request and a second file for each.
+  - **Decoded** by the fonts' PNG decoder (`port/fast3d/png_decode.cpp`),
+    asked through a new entry, `png_decode::rgba_any`, for the forms a
+    badge may come in: 8-bit RGB and RGBA as before, and now 8-bit grey,
+    grey with alpha, and a palette of 1, 2, 4 or 8 bits with its
+    transparency. The fonts' and textures' own entry (`rgba`) takes what
+    it did. 16-bit samples and interlaced files are refused, and so is a
+    header that claims more than 1,024 a side, before any room is made
+    for it (`port/src/port_ra_badge_png.cpp`). The picture is sampled to
+    64 by 64 RGBA16 (`portRaBadgeTexels`). **Not verified:** which of
+    those forms RetroAchievements' own badges come in; no request has
+    gone to it from this work.
+  - **Load before play.** Reading a file, decoding and storing a picture
+    happen only in the menus (at most eight a tick) and in a stage's
+    hidden warm-up frames, never in play: a badge that arrives while a
+    mission is played waits for the next load, and its pop-up shows text
+    alone until then. In a stage's warm-up frames each badge the mission
+    can show is drawn once, clear and two units square
+    (`portRaBadgesWarm`, `port/src/port_ra_badge_draw.c`), so the
+    renderer takes its texture then: the badges of achievements not yet
+    earned whose description names that mission or none, and of any
+    pop-up still up or waiting (`portRaToastHolds`), since three earned
+    at a mission's end are 21 s of pop-ups and the next mission can load
+    under them. In play only a badge drawn in those frames is shown.
+  - **Drawn** as two textured rectangles: a 64 by 64 RGBA16 picture is
+    8 KB and one load of the console's texture memory holds 4 KB, which
+    the renderer keeps to, so each badge is kept as two images of 64 by
+    32, its lower half and its upper. As one image it drew its lower
+    half twice, which the first capture with a picture that is not the
+    same in both halves showed.
+  - **Triangles and draw calls** (not benchmarked: a fixed number of
+    triangles through an existing path, `texSelect` and
+    `display_image_at_position`). A badge on screen is 4 triangles and 2
+    draw calls, and nothing is drawn while none is shown. A pop-up or a
+    card adds one badge to its own count above; four cards and a pop-up,
+    the most play can show, add 20 triangles and 10 draw calls, about 3
+    microseconds at FORK-111's 155 ns a triangle. A screen of the
+    folder's list has at most six. The warm-up frames draw each due
+    badge once (at most 64 a frame, 192 over the three). Achievement
+    Pop-ups at Off and Challenge Marks at Off draw none in play; the
+    list has no setting, and draws none unless it is open.
+  - **Memory:** 8,224 bytes a badge in the game's high memory, a block of
+    32 at a time (263,168 bytes), never given back: 1.3 MB for the real
+    set's 141, and room for 256. The renderer holds each as two textures
+    of 64 by 32 once drawn.
+- **Input:**
+  - *The Achievements page, the Account page and the list in the
+    Options folder* are sheets like the folder's others. Keyboard and
+    gamepad: the stick, the D-pad or the arrow keys move the crosshair, A
+    or Enter presses the row, button or tab under it, left and right
+    change a setting, and B or Esc goes back a screen and then out. The
+    list's screens turn with the folder's Next tab, pointed at and
+    pressed (the crosshair stays on it, so each further press turns
+    another), and back with Previous or B. Mouse: the crosshair and a
+    click. The Yes/No of Log Out takes each as the downloads' Remove
+    does.
+  - *The keyboard:* the stick or the D-pad moves the selector and A
+    picks a key, B is BACK; a mouse click picks a key; a real keyboard
+    types after TYPE WITH KEYBOARD. Every printable character is on a
+    key, so no login needs a real keyboard.
+  - *The watch's pages:* the watch's own up, down, Select and Back;
+    Log Out is pressed twice.
+  - **Browser touch: deliberately unsupported.** The browser build
+    cannot be built with achievements (`CMakeLists.txt` refuses it), so
+    none of these screens exists there. When it can, the keyboard's SYM
+    and masked field need `web/src/touch-text.tsx`'s field, which edits
+    the name keyboard only (`portOskWebAppend` still refuses `|` and
+    `<`), and the list needs nothing more than the folder's pages have.
+  - **Not tried on a controller or by hand:** every picture below came
+    from a hidden run that put the page or the keyboard up by a harness
+    switch. Moving the selector, picking keys, the masked field's second
+    of plain text, the Yes/No and the watch's two presses are held by
+    reading the code and by the harnesses' cases, and are the owner's
+    play-test.
+
 **Hooks in files other work shares:** `src/boss.c` (four lines after
 `lvlTick()`, and six beside `portStateRender` for the pop-ups, under
 `GE_RETROACHIEVEMENTS`), `port/src/port_mission_clock.c` (the edge the
@@ -733,21 +934,54 @@ switch; the `ra` command and its help line under the switch),
 request transport), `CMakeLists.txt`, `.gitignore` (`port/third_party` is
 tracked), `.bright-builds-rules-checks.tsv` (the vendored folder's length
 exception) and `tools/THIRD_PARTY_NOTICES.txt` (rcheevos' licence, marked
-as in no release yet).
+as in no release yet). RA-004 added: `src/game/front.c` (about 390 lines
+under the switch: three sheet kinds with their rows, titles, page labels
+and harness letters `GE_MENU=zy`, `zn` and `zl`; the login's two steps;
+the keyboard's extended form; the list's badges and inks; `GE_OSK=user`,
+`password` or `symbols` over the Account page for a picture. Compiled
+without the switch: the three kinds' names in the sheet enum, the
+keyboard's font macros, which now ask `PORT_OSK_SMALL`, the same test as
+before while no login keyboard is up, and one change to every download
+page, the blank row above the buttons, now left out of a page that has
+no button, which only the Achievement List is), `port/src/port_watchpages.c`
+and `port_watchpages.h` (three pages after What's New, their rows,
+labels and actions under the switch; **the page numbers after What's
+New moved up by three in every build**, since the enum names them
+always, which `GE_WATCHPAGE`'s Control tab numbers do not use),
+`port/src/port_options.c`, `port_option_help.c`,
+`port_settings_reset.c` and `port_settings_reset.h` (the three rows,
+their help and their reset section, under the switch),
+`port/src/joy_port.c` (thirteen lines under the switch: the three
+settings are read, set and loaded from `midas.ini` through
+`portRaOptionGet` and `portRaOptionSet` in `port_ra_game.c`),
+`tools/midas_ini_help.txt`, `scripts/port/settings_reset.py`,
+`scripts/port/lp64_equiv_profile.py`, `port/fast3d/png_decode.cpp` and
+`png_decode.h` (`rgba_any`, compiled always and called only by the
+badges; `rgba` decodes what it did), `port/src/port_ra_client.c` (the
+`ra` command's body moved out to `port_ra_console.c`; `port_console.c`
+calls it as before), `scripts/port/lp64_overlays_reviewed.txt` (the keyboard's wide buttons'
+text, a line whose site changed) and `CMakeLists.txt` (the new files,
+the switch for `front.c` and `port_options.c`, and the badge's PNG
+bridge as an object library beside the renderer).
 
 **Sources:** [the plan](../scripts/port/retro_achievements_plan.md);
 `port/src/port_ra_client.c`, `port_ra_core.c`, `port_ra_login.c`,
 `port_ra_memory.c`, `port_ra_memmap_us.c`, `port_ra_report.c`,
 `port_ra_study.c`, `port_ra_fairplay.c`, `port_ra_toast.c`,
 `port_ra_levels.c`, `port_ra_play.c`, `port_ra_game.c`,
-`port_ra_rcheevos_prefix.h`, `port_http_async.cpp`;
+`port_ra_rcheevos_prefix.h`, `port_http_async.cpp`, and for the menus
+`port_ra_pages.c`, `port_ra_menu.c`, `port_ra_console.c`,
+`port_ra_badges.c`, `port_ra_badge_rules.c`, `port_ra_badge_png.cpp`,
+`port_ra_badge_draw.c`;
 `port/include/port_ra.h`, `port_ra_core.h`, `port_ra_memory.h`,
 `port_ra_report.h`, `port_ra_fairplay.h`, `port_ra_toast.h`,
 `port_ra_levels.h`, `port_ra_play.h`, `port_ra_game.h`,
-`port_http_async.h`;
+`port_http_async.h`, `port_ra_pages.h`, `port_ra_menu.h`,
+`port_ra_client.h`, `port_ra_badges.h`;
 `port/third_party/rcheevos`;
 `scripts/port/test_ra_client.{sh,c,h}`, `test_ra_client_play.c`,
-`test_ra_play.{sh,c}`, `test_ra_memory.{sh,c}`,
+`test_ra_play.{sh,c}`, `test_ra_memory.{sh,c}`, `test_ra_menu.{sh,c}`,
+`test_ra_client_menu.c`,
 `test_remote_layout.c` (the Standard layouts' binding),
 `ra_stub_server.py`, `ra_coverage.py`; `AGENTS.md` (the line under Repo-Local Guidance that
 names the plan and its rules).
@@ -1410,3 +1644,118 @@ Suspend Points with a set loaded, held by the harness only; the
 Achievement Challenges control on a controller (the left shoulder's
 press, the button's name beside the marks, the Controls row); several
 challenge cards open at once; and the real set's rich presence line.
+
+**Validation (RA-004, 2026-12-22):**
+
+- `bash scripts/port/test_ra_menu.sh` (new, ROM-free, 32 and 64 bits,
+  named in `windows-release.yml`): the list's lines (headings, titles
+  with points, wrapped descriptions, an earned entry's one line, an
+  entry never split over two screens, a list cut at its capacity); the
+  account's lines for each state at the folder's width and the watch's,
+  the longest username, count and reason included; every printable
+  character reached by a key and the four keys' names; the masked field;
+  what each setting shows, rings and holds; a badge's name and address
+  rules and its sampling; and the PNG bridge on pictures the test builds
+  itself (RGBA, a palette with transparency, a 1-bit palette, grey, grey
+  with alpha; refused: cut short, empty, not a PNG, 16-bit, interlaced,
+  too few rows, 1,025 wide and a header claiming a billion wide).
+- `bash scripts/port/test_ra_client.sh`, 32 and 64 bits, gained a menu
+  case (`test_ra_client_menu.c`) against the fake server in the same
+  process: a refused username, a failed login in the server's words, one
+  request at a time, a login that stores the token and never the
+  password, the pause's reason on the page; the list's lines, kinds and
+  serial through a login and an unlock (laid out once, not at every
+  look); the watch's list by mission and its Next and Previous; log out.
+  Badges: none asked for or stored while a mission is played, each
+  asked for once and a missing one twice, every request over https with
+  the client's User-Agent, two achievements sharing one picture fetched
+  once, one that is not a picture not kept, and which badges a mission's
+  load makes ready, a waiting pop-up's included.
+- `test_ra_play.sh`, `test_ra_memory.sh` and `test_harness_widths.sh`
+  pass at 32 and 64 bits; `test_http_transport.sh` at 64 (the image has
+  no 32-bit libcurl, as before); `test_enhanced_fonts.sh`,
+  `test_hd_textures.sh` and `test_open_fonts.sh`, the decoder's other
+  users, pass.
+- `python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe`
+  (a `GE_RA_TEST` build, hidden and silent): PASS over its four runs.
+  The stand-in server now serves badges: a square with a clear corner,
+  a 32 by 32 four-colour palette picture, a grey gradient, one that is
+  text and one that is missing. The first run asks for each good one
+  once, the bad one once and the missing one twice, logs `badge 00003
+  could not be decoded` and `badges: 3 of 5 ready`; the later runs ask
+  only for the two that failed, the three good ones being read from
+  the folder.
+- **Pictures, hidden, of the test build against the stand-in server**
+  (each page put up by a harness switch, which pauses achievements, so
+  the Account page reads "Paused for fair play: GE_MENU"): the
+  Achievements page in the folder and on the watch; the Iron Sights
+  page with its new row in both; Reset Settings with its Achievements
+  line; the Account page logged in and logged out, in both; the
+  keyboard over the Account page for the username, for the password
+  (stars) and on the marks, with KEY: DOUBLE QUOTE in the title; the
+  list's two screens with badges, and logged out; the watch's list.
+  In a run that reached Dam by recorded Start presses, with no debug
+  switch and so not paused: an unlock's pop-up with its badge at the
+  title screen, the same pop-up still up in Dam's opening with its
+  badge, CHALLENGE STARTED with its badge, and the challenge's card,
+  opened by a recorded press of the Achievement Challenges control,
+  with its badge.
+- **What the pictures found, fixed before this commit:** a badge stored
+  as one 64 by 64 image drew its lower half twice (two halves now); a
+  pop-up carried from the menus into a mission lost its badge (a
+  waiting pop-up's badge is made ready in the load now); the watch's
+  Account page ran past its seven rows (the shorter wording); and the
+  login keyboard in the small font showed no case and no legible `@`
+  (the frontend font, and the four keys' names).
+- **Late loads.** In the run that reached Dam unpaused, `GE_LATELOG`
+  has two uploads of 64 by 32 (a badge's halves, 13 microseconds each)
+  at the title screen, when the first pop-up drew its badge, and none
+  in Dam: the three badges shown there were taken in its load. The same
+  run logged out has the same warning line as logged in (a model of the
+  menus, not this work). `python scripts/port/late_load_audit.py --stage
+  dam --stage runway --no-pack`, hidden, of a build with the switch and
+  one without from the same sources: `--compare` reports the same 1,545
+  and 383 late events by kind and name, and no shader compiled in play.
+  **The audit cannot show a badge**: its runs are harness runs, in which
+  the client is never started, so it holds only that a build with the
+  switch loads nothing more in play; the badges' own evidence is the
+  unpaced run above and the harness's due list. An audit of the build
+  from before this change was not run.
+- **Not benchmarked** (a fixed number of triangles through an existing
+  path, and nothing drawn while no badge is shown; the figures are
+  under Badges above). No gallery: no hand, arm, wardrobe or weapon
+  icon code changed.
+- **The 64-bit gate** in the goldeneye image (GCC 13), about 25 minutes
+  for five trees with the harnesses sharing the machine:
+  `lp64_diagnostics.py gate` over CI's three trees compiled 403, 454
+  and 452 files with none failed; `narrowing --check` (0),
+  `unprototyped --check` (3 calls, all allowed) and
+  `lp64_pointer_types.py check` (121, as pinned) pass. Two more trees
+  with `GE_RETROACHIEVEMENTS` and `GE_RA_STUDY` on, Linux and MinGW x64,
+  compiled 499 and 497 files with none failed and no narrowing, and
+  their only unprototyped calls are the two allowed ones every video
+  tree has. `lp64_casts.py check` (24, all allowed) passes on the host.
+  `lp64_overlays.py check --no-defects` found two sites: a cast in
+  `port_ra_badge_draw.c`, removed, and the keyboard's wide buttons'
+  text, whose reviewed line changed with its site; it passes at 1,668
+  sites, all reviewed, and `test_lp64_overlays.py` at its pinned counts.
+- **Builds** (Windows, 32-bit, from this worktree): with the switch off
+  (no warning), with the switch on (no warning; the build left for the
+  owner's play-test) and with the test switch too (no warning). In a
+  harness run the build with the switch on shows the Account page as
+  "RetroAchievements is off in this run." with both buttons dim.
+- `bun scripts/bright-builds-check.ts all` (0 findings),
+  `settings_placement.py`, `settings_reset.py`, `perf_markers.py`,
+  `test_lp64_equiv.py` (in the image), the inventory and What's New
+  checks pass.
+- **Not verified, for the owner's play-test:** the menus by hand, on a
+  keyboard, a mouse and a controller (moving through the keyboard,
+  CAPS and SYM, the second of plain text in the masked field, a typed
+  password, BACK at each step, a refused username, the Yes/No of Log
+  Out, the watch's two presses, the list's Next and Previous); a login
+  to RetroAchievements itself from the page, since a session never
+  types the owner's password; the real set's list and its real badges,
+  since no request went to RetroAchievements from this work, so the
+  forms its PNGs come in are not known; the Enhanced fonts on these
+  pages; and a controller's press of the Achievement Challenges
+  control, left from RA-003.

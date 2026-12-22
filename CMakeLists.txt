@@ -551,7 +551,10 @@ set(RA_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/por
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_memmap_us.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_fairplay.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_toast.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_levels.c
-    ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_game.c)
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_game.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_console.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_pages.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_menu.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badges.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_badge_draw.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badge_rules.c)
 # port_ra_study.c is never one of the game's own files: a study build
 # compiles it apart, as rcheevos is compiled.
 list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_study.c)
@@ -1027,18 +1030,30 @@ if(GE_VIDEO)
         # of the set's progress (port_state.c), and the Achievement
         # Challenges control: its action (joy_port.c), its name on a
         # controller (input_pc.c) and its Controls row (port_watchpages.c).
+        # RA-004: the Achievements pages in the Options folder (front.c) and
+        # on the watch (port_watchpages.c), and their three settings' rows
+        # (port_options.c).
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c ${CMAKE_SOURCE_DIR}/src/boss.c
             ${CMAKE_SOURCE_DIR}/port/src/port_console.c ${CMAKE_SOURCE_DIR}/port/src/port_state.c
             ${CMAKE_SOURCE_DIR}/port/src/joy_port.c ${CMAKE_SOURCE_DIR}/port/src/input_pc.c
             ${CMAKE_SOURCE_DIR}/port/src/port_watchpages.c
+            ${CMAKE_SOURCE_DIR}/src/game/front.c ${CMAKE_SOURCE_DIR}/port/src/port_options.c
             APPEND PROPERTY COMPILE_DEFINITIONS GE_RETROACHIEVEMENTS=1)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c
+            ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_console.c
+            ${CMAKE_SOURCE_DIR}/port/src/port_ra_menu.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badges.c
             APPEND PROPERTY INCLUDE_DIRECTORIES ${RCHEEVOS_DIR}/include)
         if(GE_RA_TEST)
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
+                ${CMAKE_SOURCE_DIR}/port/src/port_ra_badges.c
                 APPEND PROPERTY COMPILE_DEFINITIONS GE_RA_TEST=1)
         endif()
+        # RA-004: a badge's PNG to its texels, through the fonts' decoder
+        # (png_decode.h); no game headers, as ge_open_fonts.
+        add_library(ge_ra_badge_png OBJECT port/src/port_ra_badge_png.cpp)
+        set_target_properties(ge_ra_badge_png PROPERTIES
+            INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/fast3d;${CMAKE_SOURCE_DIR}/port/include")
+        list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_ra_badge_png>)
         if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND GE_POINTER_BITS EQUAL 32)
             # As ge_hd_textures: i686 stat and fopen fail on a 64-bit inode number.
             # The login store alone: rc_client's records hold a time_t, so

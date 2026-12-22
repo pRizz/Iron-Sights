@@ -97,6 +97,10 @@
 #include "port_fog.h"
 #include "port_debug_pos.h" /* FORK-084 */
 #include "port_skip_intro.h" /* FORK-121 */
+#ifdef GE_RETROACHIEVEMENTS
+s32 portRaOptionGet(const char *key, s32 *value); /* port_ra_game.c (FORK-136): the Achievements page's settings */
+s32 portRaOptionSet(const char *key, s32 value);
+#endif
 #include "port_graphics.h" /* FORK-082 */
 #include "port_explosive_rounds.h"
 #include "port_reinforcements.h"
@@ -427,6 +431,9 @@ s32 portJoyPortSetOption(const char *key, const char *value)
     if (portFogOptionSet(key, atoi(value))) return 1;
     if (portDebugPosOptionSet(key, atoi(value))) return 1; /* FORK-084 */
     if (portSkipIntroOptionSet(key, atoi(value))) return 1; /* FORK-121 */
+#ifdef GE_RETROACHIEVEMENTS
+    if (portRaOptionSet(key, atoi(value))) return 1; /* FORK-136 */
+#endif
     if (portGraphicsOptionSet(key, atoi(value))) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionSet(key, atoi(value))) return 1;
     if (portReinforcementsOptionSet(key, atoi(value))) return 1;
@@ -608,6 +615,9 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
     if (portFogOptionGet(key, out)) return 1;
     if (portDebugPosOptionGet(key, out)) return 1; /* FORK-084 */
     if (portSkipIntroOptionGet(key, out)) return 1; /* FORK-121 */
+#ifdef GE_RETROACHIEVEMENTS
+    if (portRaOptionGet(key, out)) return 1; /* FORK-136 */
+#endif
     if (portGraphicsOptionGet(key, out)) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionGet(key, out)) return 1;
     if (portReinforcementsOptionGet(key, out)) return 1;
@@ -675,6 +685,9 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
     if (portFogOptionSet(key, v)) return 1;
     if (portDebugPosOptionSet(key, v)) return 1; /* FORK-084 */
     if (portSkipIntroOptionSet(key, v)) return 1; /* FORK-121 */
+#ifdef GE_RETROACHIEVEMENTS
+    if (portRaOptionSet(key, v)) return 1; /* FORK-136 */
+#endif
     if (portGraphicsOptionSet(key, v)) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionSet(key, v)) return 1;
     if (portReinforcementsOptionSet(key, v)) return 1;

@@ -521,6 +521,20 @@ padN_stickmode.
                       |            | The idle loop from the file select
                       |            | still plays every screen. Read at the
                       |            | start (Iron Sights > System)
+  achievement_popups  | 2          | [display] Achievement Pop-ups
+                      |            | (FORK-136), only in a build with
+                      |            | RetroAchievements: 2 = all, 1 = unlocks
+                      |            | only (no login summary, challenge
+                      |            | pop-ups or progress line), 0 = off.
+                      |            | Iron Sights > Achievements
+  achievement_marks   | 1          | [display] Challenge Marks (FORK-136):
+                      |            | 1 = the marks for challenges under way
+                      |            | and the cards they open into, 0 = none.
+                      |            | Iron Sights > Achievements
+  achievement_sound   | 1          | [display] Unlock Sound (FORK-136): 1 =
+                      |            | the chime as an achievement is earned,
+                      |            | with the pop-ups off too; 0 = silent.
+                      |            | Iron Sights > Achievements
   graphics_look       | 2          | [display] Look (FORK-082): a preset of
                       |            | the grading sliders below. 0 Custom,
                       |            | 1 Natural, 2 Vibrant, 3 Cinematic,

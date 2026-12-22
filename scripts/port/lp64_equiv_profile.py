@@ -19,6 +19,9 @@ EXCLUDED = {
     'crash_reporting': 'it would call the network',
     'texture_pack': 'no pack is in the containers, and packs are ROM-derived',
     'mode': 'the updater (FORK-095) is never in a comparison build, and it would call the network',
+    'achievement_popups': 'RetroAchievements (FORK-136) is never in a comparison build: the row is not compiled',
+    'achievement_marks': 'RetroAchievements (FORK-136) is never in a comparison build: the row is not compiled',
+    'achievement_sound': 'RetroAchievements (FORK-136) is never in a comparison build: the row is not compiled',
     'dead_bodies_kept': 'it grows the stage pools and keeps dead characters in them (FORK-114), so '
                         'the sim streams and the pool budgets would no longer be those of the game; '
                         'WINDOWED_INI holds it at Original in both profiles',

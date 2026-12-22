@@ -58,8 +58,13 @@ enum PortWatchPage {
     PORTWATCH_IS_UPDATES,       /* FORK-095: Updates, under System; empty where the updater
                                  * is not built */
     PORTWATCH_IS_RESET,         /* FORK-103: Reset Settings, under System */
-    PORTWATCH_IS_WHATSNEW,      /* FORK-117: What's New, under System. Last of the Iron
-                                 * Sights pages: the Control tab's numbers moved up one */
+    PORTWATCH_IS_WHATSNEW,      /* FORK-117: What's New, under System: the Control tab's
+                                 * numbers moved up one */
+    PORTWATCH_IS_ACHIEVEMENTS,  /* FORK-136 (RA-004): Achievements, its Account and its
+                                 * list. Empty where RetroAchievements is not built; the
+                                 * Control tab's numbers moved up three */
+    PORTWATCH_IS_RA_ACCOUNT,
+    PORTWATCH_IS_RA_LIST,
     PORTWATCH_CONTROLLER,       /* the Control Options tab */
     PORTWATCH_CONTROLLER_MORE,  /* the device's own page: mouse and keyboard, or controller */
     PORTWATCH_CTLGENERAL,       /* general control options */

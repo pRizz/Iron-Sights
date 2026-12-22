@@ -32,6 +32,50 @@ extern s32 portInputDeviceBindText(s32 device, const char *name, char *buf, s32 
 extern s32 portVideoIniGetKey(const char *key, char *buf, s32 size); /* video.c: a key's binding as text */
 
 Gfx *portRaToastRender(Gfx *g); /* src/boss.c's hook */
+/* port_ra_badge_draw.c: a badge's picture, and which may be drawn in play */
+Gfx *portRaBadgeDraw(Gfx *g, s32 slot, f32 x, f32 y, f32 size, u32 alpha, s32 dim);
+s32 portRaBadgeForPlay(unsigned achievement);
+Gfx *portRaBadgesWarm(Gfx *g);
+
+/* ---- the Achievements page's settings (RA-004) ------------------------------- */
+
+static s32 sPopups = PORT_RA_POPUPS_ALL; /* achievement_popups */
+static s32 sMarks = 1;                   /* achievement_marks */
+static s32 sSound = 1;                   /* achievement_sound */
+
+static s32 *raSetting(const char *key)
+{
+    return strcmp(key, "achievement_popups") == 0 ? &sPopups
+         : strcmp(key, "achievement_marks") == 0 ? &sMarks
+         : strcmp(key, "achievement_sound") == 0 ? &sSound : NULL;
+}
+
+s32 portRaOptionGet(const char *key, s32 *value)
+{
+    const s32 *setting = raSetting(key);
+
+    if (setting == NULL) {
+        return FALSE;
+    }
+    *value = *setting;
+    return TRUE;
+}
+
+s32 portRaOptionSet(const char *key, s32 value)
+{
+    s32 *setting = raSetting(key);
+
+    if (setting == NULL) {
+        return FALSE;
+    }
+    if (setting == &sPopups) {
+        *setting = value < PORT_RA_POPUPS_OFF ? PORT_RA_POPUPS_OFF : value > PORT_RA_POPUPS_ALL ? PORT_RA_POPUPS_ALL : value;
+    } else {
+        *setting = value != 0;
+    }
+    portRaToastSettings((int) sPopups, (int) sMarks);
+    return TRUE;
+}
 
 /* ---- what port_ra_play.c asks ------------------------------------------------ */
 
@@ -118,7 +162,7 @@ int portRaGameChallengesPressed(void)
 
 void portRaGameSound(int toast_kind)
 {
-    if (g_musicSfxBufferPtr == NULL) {
+    if (g_musicSfxBufferPtr == NULL || !sSound) {
         return;
     }
     if (toast_kind == PORT_RA_TOAST_UNLOCK || toast_kind == PORT_RA_TOAST_COMPLETE) {
@@ -218,6 +262,7 @@ static const u32 sAccent[PORT_RA_TOAST_KINDS] = {
 #define RA_TEXT_Y 25
 #define RA_TEXT_PITCH 10
 #define RA_MEASURED 60 /* portHudLabelSize measures 62 characters at most */
+#define RA_BADGE 20    /* a badge's side in a card: the heading's and the title's two lines */
 
 /* A card laid out for the panel's room: its title's size and its
  * description's lines. Worked out when the text or the room changes, not
@@ -287,19 +332,25 @@ static void raLayOut(RaLaid *laid, const char *title, const char *text, s32 room
 /* One card: the heading, the title and the description on its lines.
  * Returns its height through height. */
 static Gfx *raCard(Gfx *g, RaLaid *laid, const char *label, const char *title, const char *text, s32 x, s32 y,
-                   s32 width, u32 accent, u32 alpha, s32 *height)
+                   s32 width, u32 accent, u32 alpha, s32 *height, unsigned achievement)
 {
+    /* the achievement's badge, when it is ready, at the card's left: the text starts beside it */
+    const s32 badge = portRaBadgeForPlay(achievement);
+    const s32 left = x + 7 + (badge >= 0 ? RA_BADGE + 5 : 0);
+    const s32 room = x + width - 5 - left;
     s32 i;
 
-    raLayOut(laid, title, text, width - 12);
+    raLayOut(laid, title, text, room);
     *height = laid->lines > 0 ? RA_TEXT_Y + RA_TEXT_PITCH * laid->lines + 2 : RA_TEXT_Y;
     g = portHudPanel(g, x, y, width, *height, RA_PANEL | alpha * 230 / 255);
     g = portHudPanel(g, x, y, 2, *height, accent | alpha);
-    g = portHudLabel(g, label, x + 7, y + 3, RA_LABEL_SCALE, accent | alpha, width - 12);
-    g = portHudLabel(g, title, x + 7, y + RA_TITLE_Y, laid->title_scale, RA_TEXT | alpha, width - 12);
+    if (badge >= 0) {
+        g = portRaBadgeDraw(g, badge, (f32) (x + 6), (f32) (y + 3), (f32) RA_BADGE, alpha, 0);
+    }
+    g = portHudLabel(g, label, left, y + 3, RA_LABEL_SCALE, accent | alpha, room);
+    g = portHudLabel(g, title, left, y + RA_TITLE_Y, laid->title_scale, RA_TEXT | alpha, room);
     for (i = 0; i < laid->lines; i++) {
-        g = portHudLabel(g, laid->line[i], x + 7, y + RA_TEXT_Y + RA_TEXT_PITCH * i, RA_TEXT_SCALE, RA_DIM | alpha,
-                         width - 12);
+        g = portHudLabel(g, laid->line[i], left, y + RA_TEXT_Y + RA_TEXT_PITCH * i, RA_TEXT_SCALE, RA_DIM | alpha, room);
     }
     return g;
 }
@@ -380,7 +431,7 @@ static Gfx *raChallenges(Gfx *g, const PortRaToastView *view, s32 x, s32 *y, s32
                 snprintf(label, sizeof(label), "CHALLENGE");
             }
             g = raCard(g, &sCardLaid[i], label, view->challenge[i], view->challenge_text[i], x, *y, width, RA_CHALLENGE,
-                       0xff, &height);
+                       0xff, &height, view->challenge_id[i]);
             *y += height + 3;
         }
         return g;
@@ -420,6 +471,7 @@ Gfx *portRaToastRender(Gfx *g)
     /* taken every frame, so a menu frame (no HUD) never reuses a mission's */
     const s32 reserved = portHudTakeTopWideReserved();
 
+    g = portRaBadgesWarm(g);
     if (!portRaToastAny()) {
         return g;
     }
@@ -437,7 +489,8 @@ Gfx *portRaToastRender(Gfx *g)
     if (view.popup && view.alpha > 0) {
         s32 height;
 
-        g = raCard(g, &sLaid, view.label, view.title, view.text, x, y, width, sAccent[view.kind], view.alpha, &height);
+        g = raCard(g, &sLaid, view.label, view.title, view.text, x, y, width, sAccent[view.kind], view.alpha, &height,
+                   view.achievement);
         y += height + 3;
     }
     if (view.progress) {

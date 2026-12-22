@@ -47,6 +47,10 @@ void portRaPlayEvent(const rc_client_event_t *event, rc_client_t *client);
  * report run: it is never paused, since it can send nothing. */
 void portRaPlayFrames(rc_client_t *client, int fields, int study);
 
+/* Why achievements are paused for fair play, as `ra status` says it, or
+ * NULL while they are active. */
+const char *portRaPlayPaused(void);
+
 /* `ra status`: whether achievements are active or paused and why, what the
  * set's logic has cost, and the rich presence line. */
 void portRaPlayStatus(rc_client_t *client);

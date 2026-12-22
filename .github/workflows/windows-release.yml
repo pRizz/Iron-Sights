@@ -90,6 +90,7 @@ jobs:
           bash scripts/port/test_ra_client.sh
           bash scripts/port/test_ra_memory.sh
           bash scripts/port/test_ra_play.sh
+          bash scripts/port/test_ra_menu.sh
           MIDAS_SAVE_TEST_I686=1 bash scripts/port/test_save_transfer.sh
           bash scripts/port/test_upstream_merge.sh
           python3 scripts/port/test_native_tool_launchers.py

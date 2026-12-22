@@ -28,6 +28,7 @@ enum PortResetSection {
     PORT_RESET_IS_HUD,
     PORT_RESET_IS_SYSTEM,
     PORT_RESET_IS_GRAPHICS,
+    PORT_RESET_IS_ACHIEVEMENTS, /* FORK-136: only a build with RetroAchievements has its settings and its row */
     PORT_RESET_VIDEO,
     PORT_RESET_CLASSIC,
     PORT_RESET_AUDIO,

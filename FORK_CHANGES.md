@@ -54,7 +54,7 @@ publication state.
 ## Inventory
 
 - [FORK-137](fork_changes/FORK-137.md) — Knockback: none, less or more push when Bond is hit
-- [FORK-136](fork_changes/FORK-136.md) — RetroAchievements: client, memory map and play behind a build switch (off in releases)
+- [FORK-136](fork_changes/FORK-136.md) — RetroAchievements: client, memory map, play and menus behind a build switch (off in releases)
 - [FORK-135](fork_changes/FORK-135.md) — Ammo Pickups: none, less or more ammo from each pickup
 - [FORK-134](fork_changes/FORK-134.md) — macOS: Metal pipelines are built while loading, not at first draw
 - [FORK-133](fork_changes/FORK-133.md) — Standard controller layouts: L1 no longer toggles Classic Mode

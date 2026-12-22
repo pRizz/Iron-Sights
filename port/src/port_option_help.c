@@ -228,6 +228,12 @@ static const struct PortOptHelp sHelp[] = {
     { "@hd_textures_remove", "Deletes the downloaded HD texture files. Asks first." },
     { "@updates_action",    "Checks GitHub now, cancels, or installs the build found and restarts. Saves stay." },
     { "@whatsnew_open",     "Opens every change, with a link to each one's notes, on GitHub in your web browser." },
+    /* FORK-136: Iron Sights > Achievements, in a build with RetroAchievements */
+    { "achievement_popups", "Pop-ups for achievements. Unlocks Only leaves out the login summary and challenges." },
+    { "achievement_marks",  "The marks for challenges under way, and the cards they open into." },
+    { "achievement_sound",  "The chime as an achievement is earned. It rings with the pop-ups off too." },
+    { "@ra_login",          "Type your RetroAchievements username, then your password. Only a login token is kept." },
+    { "@ra_logout",         "Logs out and deletes the stored login. Asks first." },
 
     /* CLASSIC: what Classic Mode forces while it is on */
     { "classic_res",        "Classic Mode renders 3D at the N64's 240 lines." },
@@ -274,6 +280,9 @@ static const struct PortOptHelp sHelp[] = {
     { "@page_is_system",    "Build info, updates, fonts, reflections, fog, crash reports and debug position." },
     { "@page_is_updates",   "Whether Iron Sights checks GitHub for new builds, at most twice a day." },
     { "@page_is_whatsnew",  "What changed in Iron Sights, newest first; changes since your last build lead." },
+    { "@page_is_achievements", "RetroAchievements: your account, the achievement list, pop-ups and sound." },
+    { "@page_is_ra_account", "Log in to RetroAchievements or out of it, and see how much of the game is earned." },
+    { "@page_is_ra_list",   "Every achievement of the game: those to earn with what they ask, then the earned." },
 #ifdef __EMSCRIPTEN__ /* FORK-082: no HDR Output in the browser, which keeps F11 */
     { "@page_is_graphics",  "Tone mapping and baked lighting. F8 compares; Home/End, PgUp/PgDn tune sliders in play." },
 #else
@@ -303,6 +312,7 @@ static const struct PortOptHelp sHelp[] = {
     { "@reset_is_hud",      "HUD Additions back to its defaults." },
     { "@reset_is_system",   "System back to its defaults: fonts, reflections, fog, texture pack. Crash reports stay." },
     { "@reset_is_graphics", "Graphics back to its defaults: the Vibrant Look and Tone Mapping." },
+    { "@reset_is_achievements", "Achievements' pop-ups, marks and sound back to on. Your login stays." },
     { "@reset_video",       "Video back to its defaults, Classic Mode off. The window size stays." },
     { "@reset_classic",     "Which parts Classic Mode applies, back to all of them." },
     { "@reset_audio",       "Volumes and sound options back to their defaults." },

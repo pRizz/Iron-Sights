@@ -10,6 +10,8 @@
 
 typedef struct Toast {
     int kind;
+    int unseen;      /* pop-ups are off: it takes its turn only to ring */
+    unsigned achievement;
     unsigned millis; /* how long it stays: its kind's time, longer for long text */
     char title[PORT_RA_TOAST_TITLE];
     char text[PORT_RA_TOAST_TEXT];
@@ -38,6 +40,8 @@ static unsigned sMarksMs;  /* when they last changed, on the view's clock */
 static int sCards;         /* the challenges are open as cards since sCardsMs */
 static int sCardsToggle;   /* the control was pressed since the last view */
 static unsigned sCardsMs;
+static int sPopups = PORT_RA_POPUPS_ALL; /* the Achievements page's settings */
+static int sMarks = 1;
 
 static const char *const sLabels[PORT_RA_TOAST_KINDS] = {
     "ACHIEVEMENT UNLOCKED", "NOT AWARDED",         "RETROACHIEVEMENTS", "GAME COMPLETED",
@@ -238,7 +242,31 @@ static void removeAt(int index)
     sCount--;
 }
 
+void portRaToastSettings(int popups, int marks)
+{
+    sPopups = popups < PORT_RA_POPUPS_OFF ? PORT_RA_POPUPS_OFF : popups > PORT_RA_POPUPS_ALL ? PORT_RA_POPUPS_ALL : popups;
+    if ((marks != 0) != sMarks) {
+        sMarks = marks != 0;
+        sMarksWake = 1;
+    }
+}
+
+/* 1 when the Achievement Pop-ups setting shows a pop-up of this kind. */
+static int popupShown(int kind)
+{
+    if (sPopups == PORT_RA_POPUPS_ALL) {
+        return 1;
+    }
+    return sPopups == PORT_RA_POPUPS_UNLOCKS && kind != PORT_RA_TOAST_LOGIN && kind != PORT_RA_TOAST_CHALLENGE &&
+           kind != PORT_RA_TOAST_CHALLENGE_ENDED;
+}
+
 int portRaToastPush(int kind, const char *title, const char *maybe_text)
+{
+    return portRaToastPushFor(kind, title, maybe_text, 0u);
+}
+
+int portRaToastPushFor(int kind, const char *title, const char *maybe_text, unsigned achievement)
 {
     Toast toast;
     int i;
@@ -246,8 +274,13 @@ int portRaToastPush(int kind, const char *title, const char *maybe_text)
     if (kind < 0 || kind >= PORT_RA_TOAST_KINDS) {
         return 0;
     }
+    if (!popupShown(kind) && !portRaToastRings(kind)) {
+        return 0;
+    }
     memset(&toast, 0, sizeof(toast));
     toast.kind = kind;
+    toast.achievement = achievement;
+    toast.unseen = !popupShown(kind);
     toast.millis = portRaToastTime(kind, portRaToastAscii(toast.title, sizeof(toast.title), title) +
                                              portRaToastAscii(toast.text, sizeof(toast.text), maybe_text));
     for (i = 0; i < sCount; i++) {
@@ -263,8 +296,23 @@ int portRaToastPush(int kind, const char *title, const char *maybe_text)
         }
         removeAt(i);
     }
+    if (toast.unseen) {
+        toast.millis = PORT_RA_TOAST_UNSEEN_MS;
+    }
     sQueue[sCount++] = toast;
     return 1;
+}
+
+int portRaToastHolds(unsigned achievement)
+{
+    int i;
+
+    for (i = 0; achievement != 0u && i < sCount; i++) {
+        if (sQueue[i].achievement == achievement) {
+            return 1;
+        }
+    }
+    return 0;
 }
 
 void portRaToastProgress(const char *title, const char *measured)
@@ -353,7 +401,7 @@ int portRaToastAny(void)
     for (i = 0; i < sChallengeCount && !challengeShown(&sChallenges[i]); i++) {
     }
     /* a press with nothing to open is forgotten by the view, which this lets run */
-    return sCount > 0 || sProgress || i < sChallengeCount || sCardsToggle;
+    return sCount > 0 || (sProgress && sPopups == PORT_RA_POPUPS_ALL) || (sMarks && i < sChallengeCount) || sCardsToggle;
 }
 
 /* The marks' opacity this long after they last changed. */
@@ -404,8 +452,9 @@ void portRaToastView(unsigned now_ms, PortRaToastView *out)
             out->began = 1;
         }
         elapsed = now_ms - sStartMs;
-        out->popup = 1;
+        out->popup = !sQueue[0].unseen;
         out->kind = sQueue[0].kind;
+        out->achievement = sQueue[0].achievement;
         out->label = sLabels[sQueue[0].kind];
         out->title = sQueue[0].title;
         out->text = sQueue[0].text;
@@ -416,8 +465,8 @@ void portRaToastView(unsigned now_ms, PortRaToastView *out)
             out->alpha = (total - elapsed) * 255u / FADE_OUT_MS;
         }
     }
-    out->progress = sProgress;
-    if (sProgress) {
+    out->progress = sProgress && sPopups == PORT_RA_POPUPS_ALL;
+    if (out->progress) {
         out->progress_title = sProgressTitle;
         out->progress_text = sProgressText;
     }
@@ -425,7 +474,8 @@ void portRaToastView(unsigned now_ms, PortRaToastView *out)
         size_t characters = 0;
 
         for (i = 0; i < sChallengeCount; i++) {
-            if (out->challenges < PORT_RA_TOAST_CHALLENGES && challengeShown(&sChallenges[i])) {
+            if (sMarks && out->challenges < PORT_RA_TOAST_CHALLENGES && challengeShown(&sChallenges[i])) {
+                out->challenge_id[out->challenges] = sChallenges[i].id;
                 out->challenge[out->challenges] = sChallenges[i].title;
                 out->challenge_text[out->challenges] = sChallenges[i].text;
                 out->challenges++;

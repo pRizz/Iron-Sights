@@ -53,9 +53,10 @@ enum {
 /* What to draw now. The strings are this file's and last until the next call
  * of any function here. */
 typedef struct PortRaToastView {
-    int popup;              /* 1 while a pop-up is shown */
+    int popup;              /* 1 while a pop-up is shown; 0 for one that only rings (pop-ups are off) */
     int began;              /* 1 on the one call that brings this pop-up up: its sound rings now */
     int kind;               /* PORT_RA_TOAST_... */
+    unsigned achievement;   /* the achievement it is about, for its badge; 0 for none */
     const char *label;      /* the kind's heading, "ACHIEVEMENT UNLOCKED" */
     const char *title;
     const char *text;       /* "" when the pop-up has two lines */
@@ -68,7 +69,20 @@ typedef struct PortRaToastView {
     unsigned marks_alpha;   /* the marks' opacity, 255 down to PORT_RA_TOAST_MARKS_DIM when left alone */
     const char *challenge[PORT_RA_TOAST_CHALLENGES];
     const char *challenge_text[PORT_RA_TOAST_CHALLENGES]; /* the description, "" for none */
+    unsigned challenge_id[PORT_RA_TOAST_CHALLENGES];      /* the achievement, for its badge */
 } PortRaToastView;
+
+/* The Achievements page's settings (RA-004). Achievement Pop-ups: All shows
+ * everything; Unlocks Only leaves out the login summary, the challenges'
+ * pop-ups and the progress line, keeping an unlock, completion, an error
+ * and the fair-play pause; Off shows none. Challenge Marks off hides the
+ * marks and their cards. A pop-up that rings (portRaToastRings) still takes
+ * its turn while pop-ups are off, unseen and for
+ * PORT_RA_TOAST_UNSEEN_MS, so unlocks earned together still ring one after
+ * another; the Unlock Sound setting is the game's (portRaGameSound). */
+enum { PORT_RA_POPUPS_OFF, PORT_RA_POPUPS_UNLOCKS, PORT_RA_POPUPS_ALL };
+#define PORT_RA_TOAST_UNSEEN_MS 1200u
+void portRaToastSettings(int popups, int marks);
 
 /* Forgets everything: at logout, and before another game's set. */
 void portRaToastReset(void);
@@ -78,6 +92,11 @@ void portRaToastReset(void);
  * queue gives up its oldest waiting pop-up that is not an unlock, and drops
  * the new one only when every waiting one is an unlock. */
 int portRaToastPush(int kind, const char *title, const char *maybe_text);
+/* The same for a pop-up about one achievement, whose badge is drawn in it. */
+int portRaToastPushFor(int kind, const char *title, const char *maybe_text, unsigned achievement);
+/* 1 while a pop-up for achievement is up or waiting its turn: a mission's
+ * load makes its badge ready too, since the pop-up outlasts the load. */
+int portRaToastHolds(unsigned achievement);
 
 /* The progress line: shown, or updated, for one achievement; and hidden. */
 void portRaToastProgress(const char *title, const char *measured);

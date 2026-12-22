@@ -1,5 +1,5 @@
 """RetroAchievements end to end, against a stand-in server on this machine
-(FORK-136, RA-001 to RA-003; scripts/port/retro_achievements_plan.md).
+(FORK-136, RA-001 to RA-004; scripts/port/retro_achievements_plan.md).
 
     python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe
 
@@ -27,6 +27,14 @@ its midas.ini: the session starts, the game says achievements are paused
 and why, and nothing unlocks or is sent. One has the debug switch GE_INVIS
 set: the set loads without a session, and nothing unlocks or is sent.
 
+Each achievement's badge is at this server too (RA-004): three stand-in
+pictures made here (plain colours as 8-bit RGBA, a palette and grey), one
+answer that is no picture and one that is not found. The first run must
+fetch each once, the missing one twice, under the same User-Agent, keep the
+three pictures under Data/RetroAchievements/Badges and say 3 of 5 are
+ready; every later run must find those three in the folder and ask for
+none of them again.
+
 Nothing here reaches RetroAchievements, and the set is nothing like a real
 one. A release build ignores GE_RA_TEST_HOST: only a GE_RA_TEST build reads
 it, and only for an address on 127.0.0.1. Needs the ROM (GE_ROM, or
@@ -39,12 +47,14 @@ import os
 from pathlib import Path
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 from urllib.parse import parse_qs, urlsplit
+import zlib
 
 REPO = Path(__file__).resolve().parents[2]
 USER = 'tester'
@@ -80,15 +90,46 @@ GAME_SET = {
              'Modified': 1}]}]}
 
 
-def answer(form):
-    """The stand-in server's answer to one request's form fields."""
+def png(colour_type, rows, palette=None):
+    """A stand-in PNG of 8-bit samples: ROWS of bytes, each row its pixels' samples."""
+    def chunk(name, data):
+        return struct.pack('>I', len(data))+name+data+struct.pack('>I', zlib.crc32(name+data))
+    width = len(rows[0])//{0: 1, 2: 3, 3: 1, 6: 4}[colour_type]
+    data = b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR', struct.pack('>IIBBBBB', width, len(rows), 8, colour_type, 0, 0, 0))
+    if palette:
+        data += chunk(b'PLTE', palette)
+    return data+chunk(b'IDAT', zlib.compress(b''.join(b'\x00'+row for row in rows)))+chunk(b'IEND', b'')
+
+
+def badge_answer(name):
+    """What the stand-in server sends for badge NAME: (status, bytes)."""
+    if name == '00001':  # RGBA: a red square with a clear corner
+        return 200, png(6, [b''.join(bytes((200, 40, 40, 0 if x < 16 and y < 16 else 255)) for x in range(64))
+                            for y in range(64)])
+    if name == '00002':  # a palette of four colours, a quarter each: red and green above blue and yellow
+        return 200, png(3, [bytes((x//16)+2*(y//16) for x in range(32)) for y in range(32)],
+                        bytes((220, 40, 40, 30, 160, 60, 40, 80, 220, 240, 220, 40)))
+    if name == '00003':
+        return 200, b'this is not a picture'
+    if name == '00004':  # grey, dark at the top left and light at the bottom right: the challenge's
+        return 200, png(0, [bytes(2*x+2*y for x in range(64)) for y in range(64)])
+    return 404, b'not found'
+
+
+def answer(form, host=''):
+    """The stand-in server's answer to one request's form fields. HOST is this server's
+    address, where the set says each badge is."""
     api = form.get('r', '')
     if api == 'login2':
         if form.get('u') == USER and (form.get('t') == TOKEN or form.get('p') == PASSWORD):
             return {'Success': True, 'User': USER, 'Token': TOKEN, 'Score': 100, 'SoftcoreScore': 25, 'Messages': 0}
         return {'Success': False, 'Status': 401, 'Code': 'invalid_credentials', 'Error': 'Invalid credentials'}
     if api == 'achievementsets':
-        return GAME_SET
+        game = json.loads(json.dumps(GAME_SET))
+        for achievement in game['Sets'][0]['Achievements']:
+            achievement['BadgeURL'] = f'{host}/Badge/{achievement["BadgeName"]}.png'
+            achievement['BadgeLockedURL'] = f'{host}/Badge/{achievement["BadgeName"]}_lock.png'
+        return game
     if api == 'awardachievement':
         return {'Success': True, 'Score': 100, 'SoftcoreScore': 27, 'AchievementID': int(form.get('a', '0')),
                 'AchievementsRemaining': 1}
@@ -104,6 +145,7 @@ def problems(requests, log, by_password, token=TOKEN, password=PASSWORD):
         by_api.setdefault(form.get('r', ''), form)
     if 'TEST BUILD: requests go to http://127.0.0.1:' not in log:
         return ['the game was not built with -DGE_RETROACHIEVEMENTS=ON -DGE_RA_TEST=ON, or never started its client']
+    found += problems_badges(requests, log, by_password)
     for api in ('login2', 'achievementsets', 'startsession', 'awardachievement'):
         if api not in by_api:
             found.append(f'no {api} request reached the server')
@@ -142,6 +184,33 @@ def problems(requests, log, by_password, token=TOKEN, password=PASSWORD):
     return found
 
 
+def problems_badges(requests, log, first):
+    """What is wrong with a run's badges (RA-004): FIRST is the run that finds no badge in the
+    folder and fetches them all; a later run asks again only for the two that came to nothing."""
+    found = []
+    asked = sorted(form.get('badge') for form, _agent in requests if form.get('r') == 'badge')
+    # the one that is no picture is asked for once; the one not found is asked for again
+    failing = ['00003.png', '00005.png', '00005.png']
+    expected = sorted(['00001.png', '00002.png', '00004.png']+failing) if first else failing
+    if asked != expected:
+        found.append(f'the badges asked for were {asked}, not {expected}')
+    for line in ('ge: ra: badges: 5 to make ready', 'ge: ra: badge 00003 could not be decoded',
+                 'ge: ra: badges: 3 of 5 ready'):
+        if line not in log:
+            found.append(f'the log lacks "{line}"')
+    return found
+
+
+def badge_files(folder):
+    """What is wrong with the run folder's kept badges: the three pictures, as they were sent."""
+    kept = folder/'Data'/'RetroAchievements'/'Badges'
+    names = sorted(path.name for path in kept.glob('*')) if kept.is_dir() else []
+    if names != ['00001.png', '00002.png', '00004.png']:
+        return [f'the badges kept are {names}, not the three pictures']
+    return [f'{name} was not kept as it was sent' for name in names
+            if (kept/name).read_bytes() != badge_answer(name[:-4])[1]]
+
+
 def problems_paused(requests, log, reason, session, token=TOKEN):
     """What is wrong with a run that fair play pauses for REASON: REQUESTS and LOG as for
     problems(), SESSION whether the run should have started a session (a setting's pause
@@ -173,13 +242,27 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(body)
 
     def do_GET(self):
-        self._answer(urlsplit(self.path).query)
+        path = urlsplit(self.path).path
+        if path.startswith('/Badge/'):
+            self._badge(path[len('/Badge/'):])
+        else:
+            self._answer(urlsplit(self.path).query)
+
+    def _badge(self, name):
+        with self.server.lock:
+            self.server.requests.append(({'r': 'badge', 'badge': name}, self.headers.get('User-Agent', '')))
+        status, data = badge_answer(name[:-4] if name.endswith('.png') else '')
+        self.send_response(status)
+        self.send_header('Content-Type', 'image/png' if status == 200 else 'text/plain')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def _answer(self, query):
         form = {key: values[0] for key, values in parse_qs(query).items()}
         with self.server.lock:
             self.server.requests.append((form, self.headers.get('User-Agent', '')))
-        data = json.dumps(answer(form)).encode('utf-8')
+        data = json.dumps(answer(form, f'http://127.0.0.1:{self.server.server_address[1]}')).encode('utf-8')
         self.send_response(200)
         self.send_header('Content-Type', 'application/json')
         self.send_header('Content-Length', str(len(data)))
@@ -305,10 +388,10 @@ def main():
 
         runs = (
             ('password', lambda _log: asked('awardachievement', 2), {}, lambda requests, log:
-             problems(requests, log, True)+leaked(folder)),
+             problems(requests, log, True)+leaked(folder)+badge_files(folder)),
             # the first ping comes half a minute after the set loads
             ('token', lambda _log: asked('awardachievement', 2) and asked('ping'), {}, lambda requests, log:
-             problems(requests, log, False)+leaked(folder)),
+             problems(requests, log, False)+leaked(folder)+badge_files(folder)),
             ('setting', paused_a_while(), {'ini': b'[display]\nenemy_xray=1\n'}, lambda requests, log:
              problems_paused(requests, log, 'Enemy X-Ray', True)+leaked(folder)),
             ('switch', paused_a_while(), {'switches': {'GE_INVIS': '1'}}, lambda requests, log:

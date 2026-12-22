@@ -35,6 +35,7 @@ SECTION_PAGES = {
     'sResetIsHud': (['port_sheet_rows_is_hud'], ['sIsHud']),
     'sResetIsSystem': (['port_sheet_rows_is_system'], ['sIsSystem']),
     'sResetIsGraphics': (['port_sheet_rows_is_graphics'], ['sIsGraphics']),
+    'sResetIsAchievements': (['port_sheet_rows_is_achievements'], ['sIsAchievements']),
     'sResetVideo': (['port_sheet_rows_video'], ['sVideo']),
     'sResetClassic': (['port_sheet_rows_classic'], []),
     'sResetAudio': (['port_sheet_rows_audio'], ['sAudio']),

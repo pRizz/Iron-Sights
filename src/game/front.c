@@ -14,6 +14,10 @@
 #include "port_download_page.h"    /* FORK-052, FORK-053 */
 #include "port_settings_reset.h"   /* FORK-103 */
 #include "port_whats_new.h"        /* FORK-117 */
+#ifdef GE_RETROACHIEVEMENTS
+#include "port_ra_menu.h"          /* FORK-136 RA-004: the Achievements pages */
+#include "port_ra_pages.h"
+#endif
 #include "port_whats_new_ui.h"
 #include "port_skip_intro.h"       /* FORK-121 */
 #ifdef GE_UPDATER
@@ -4203,7 +4207,11 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
        PORT_SHEET_IS_RESET,
        /* WHAT'S NEW (FORK-117): WHATS_NEW.md's lines, the unread ones first; opened
         * from System, or from the file-select notice, which it goes back to */
-       PORT_SHEET_IS_WHATSNEW, PORT_SHEET_COUNT };
+       PORT_SHEET_IS_WHATSNEW,
+       /* ACHIEVEMENTS (FORK-136, RA-004): the RetroAchievements account, the
+        * achievement list, and the pop-up and sound settings. Only a build with
+        * GE_RETROACHIEVEMENTS has a row that opens them. */
+       PORT_SHEET_IS_ACHIEVEMENTS, PORT_SHEET_IS_RA_ACCOUNT, PORT_SHEET_IS_RA_LIST, PORT_SHEET_COUNT };
 /* The Options folder's rows, top to bottom, at the Files menu's own row
  * coordinates (y 0xDC, pitch 0x20). Each is a submenu:
  *
@@ -4237,7 +4245,8 @@ static const char *const port_sheet_title[PORT_SHEET_COUNT] = { "GAMEPLAY\n", "C
         "ENHANCED FONTS\n", "HD TEXTURES\n", "CUSTOM TEXTURE PACKS\n", "GRAPHICS\n",
         "UPDATES\n",   /* FORK-095 */
         "RESET SETTINGS\n",   /* FORK-103 */
-        "WHAT'S NEW\n" };   /* FORK-117 */
+        "WHAT'S NEW\n",   /* FORK-117 */
+        "ACHIEVEMENTS\n", "ACCOUNT\n", "ACHIEVEMENT LIST\n" };   /* FORK-136 */
 static s32 port_options_row_highlighted = -1; /* row under the cursor, -1 = on a tab */
 /* The folder's hubs: GAMEPLAY and AUDIO VISUAL reuse this folder screen to list
  * their pages, numbered; -1 means the folder's own three rows. A page's
@@ -4295,6 +4304,11 @@ s32 portMenuHarnessSheet(char first, char second)
 #endif
                         : (second == 'r') ? PORT_SHEET_IS_RESET       /* GE_MENU=zreset (FORK-103) */
                         : (second == 'w') ? PORT_SHEET_IS_WHATSNEW    /* GE_MENU=zwhatsnew (FORK-117) */
+#ifdef GE_RETROACHIEVEMENTS
+                        : (second == 'y') ? PORT_SHEET_IS_ACHIEVEMENTS   /* GE_MENU=zy (FORK-136) */
+                        : (second == 'n') ? PORT_SHEET_IS_RA_ACCOUNT     /* GE_MENU=zn: the account */
+                        : (second == 'l') ? PORT_SHEET_IS_RA_LIST        /* GE_MENU=zl: the list */
+#endif
                         : PORT_SHEET_IRONSIGHTS;
     }
     else if (first == 'd') port_sheet_kind = PORT_SHEET_DISPLAY;
@@ -4604,6 +4618,10 @@ Gfx *constructor_menu1B_portoptions(Gfx *DL)
 #define PORT_SHEET_ROW_PITCH  0x14  /* Rare's cheat page */
 #define PORT_SHEET_PAGE_ROWS  13    /* Rare's cheat page shows twelve; VIDEO needs thirteen */
 _Static_assert(PORT_WHATS_NEW_SHEET_ROWS == PORT_SHEET_PAGE_ROWS, "What's New lays its lines out in pages of this many rows (FORK-117)");
+#ifdef GE_RETROACHIEVEMENTS
+_Static_assert(PORT_RA_PAGES_SHEET_ROWS == PORT_SHEET_PAGE_ROWS, "the achievement list keeps an entry on one page of this many rows (FORK-136)");
+#define PORT_SHEET_RA_BADGE 16   /* a badge's side beside its title: a row is 20 apart */
+#endif
 /* Two-column sheets (Gameplay Options) have no APPLY row and no heading,
  * so each column also uses the heading's and APPLY's lines: 14 rows. */
 #define PORT_SHEET_TWOCOL_ROWS 14
@@ -4612,7 +4630,11 @@ _Static_assert(PORT_WHATS_NEW_SHEET_ROWS == PORT_SHEET_PAGE_ROWS, "What's New la
 #define PORT_SHEET_SLOTS      14    /* slots 0..12 are rows, 13 is APPLY */
 #define PORT_SHEET_LAST_Y     (PORT_SHEET_ROW_Y0 + 12 * PORT_SHEET_ROW_PITCH)   /* 293: Rare's last line; no row goes lower */
 #define PORT_SHEET_LIST_LINES 13    /* a drop-down list's window: the slot lines from the first row to y 293 */
+#ifdef GE_RETROACHIEVEMENTS
+#define PORT_SHEET_ROWS_MAX   1024  /* FORK-136: the achievement list is a line a row (port_ra_menu.c lays out 960) */
+#else
 #define PORT_SHEET_ROWS_MAX   80  /* the CONTROL page carries the whole bind list */
+#endif
 #define PORT_SHEET_LIST_MAX   32    /* a row with more values than this steps instead of listing (mouse sensitivity: 100) */
 #define PORT_SHEET_LIST_PAD   4
 #define PORT_SHEET_COL_PENDING 0xA00000FF /* a picked-but-not-applied value, and APPLY while one waits */
@@ -4929,7 +4951,21 @@ static const struct PortSheetRow port_sheet_rows_ironsights[] = {
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_HUD },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_SYSTEM },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_GRAPHICS },   /* FORK-082 */
+#ifdef GE_RETROACHIEVEMENTS
+    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_ACHIEVEMENTS },   /* FORK-136 */
+#endif
 };
+#ifdef GE_RETROACHIEVEMENTS
+/* ACHIEVEMENTS (FORK-136, RA-004): the two pages, then what is shown and
+ * heard as achievements are earned */
+static const struct PortSheetRow port_sheet_rows_is_achievements[] = {
+    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_RA_ACCOUNT },
+    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_RA_LIST },
+    { SHROW_OPT, "achievement_popups" },
+    { SHROW_OPT, "achievement_marks" },
+    { SHROW_OPT, "achievement_sound" },
+};
+#endif
 /* FORK-082: Tone Mapping, HDR Output (Windows), Baked Lighting, and whether
  * they reach the first-person gun and hands (port_graphics.h) */
 static const struct PortSheetRow port_sheet_rows_is_graphics[] = {
@@ -5100,6 +5136,10 @@ static const struct PortDownloadPage *portSheetDownloadPage(s32 kind)
     return (kind == PORT_SHEET_IS_FONTS) ? &portEnhancedFontsPage
          : (kind == PORT_SHEET_IS_HDTEX) ? &portHdTexturesPage
          : (kind == PORT_SHEET_IS_WHATSNEW) ? &portWhatsNewPage   /* FORK-117: text, and Full List on GitHub */
+#ifdef GE_RETROACHIEVEMENTS
+         : (kind == PORT_SHEET_IS_RA_ACCOUNT) ? &portRaAccountPage   /* FORK-136: the state, Log In, Log Out */
+         : (kind == PORT_SHEET_IS_RA_LIST) ? &portRaListPage         /* FORK-136: text only */
+#endif
 #ifdef GE_UPDATER
          : (kind == PORT_SHEET_IS_UPDATES) ? &portUpdatesPage   /* FORK-095 */
 #endif
@@ -5173,6 +5213,9 @@ static const char *portSheetPageLabel(s32 kind)
         case PORT_SHEET_IS_UPDATES:  return "Updates\n";    /* FORK-095 */
         case PORT_SHEET_IS_RESET:    return "Reset Settings\n";   /* FORK-103 */
         case PORT_SHEET_IS_WHATSNEW: return "What's New\n";       /* FORK-117 */
+        case PORT_SHEET_IS_ACHIEVEMENTS: return "Achievements\n";  /* FORK-136 */
+        case PORT_SHEET_IS_RA_ACCOUNT:   return "Account\n";
+        case PORT_SHEET_IS_RA_LIST:      return "Achievement List\n";
         case PORT_SHEET_GRAPHICS: return "Graphics\n";
         case PORT_SHEET_MOUSEKB:    return "Mouse and Keyboard\n";
         case PORT_SHEET_PAD:        return "Controller\n";
@@ -5241,6 +5284,9 @@ static const char *port_sheet_row_label[PORT_SHEET_ROWS_MAX]; /* this sheet's ow
 static s32 port_sheet_has_apply;                     /* DISPLAY: the pinned APPLY CHANGES slot */
 static s32 port_sheet_page;                          /* 0-based */
 static s32 port_sheet_pages;
+#ifdef GE_RETROACHIEVEMENTS
+static unsigned port_ra_list_serial;                 /* FORK-136: the achievement list's layout the rows were built for */
+#endif
 static s32 port_sheet_highlighted = -1;              /* the SLOT under the cursor, -1 = none */
 static s32 port_sheet_opt_fullscreen = -1;           /* the display-mode row's option index */
 static s32 portSheetResLocked(void);   /* below: the Resolution lock as the sheet shows the mode */
@@ -5583,6 +5629,7 @@ static s32 portSheetResetSection(s32 kind)
         case PORT_SHEET_IS_HUD:      return PORT_RESET_IS_HUD;
         case PORT_SHEET_IS_SYSTEM:   return PORT_RESET_IS_SYSTEM;
         case PORT_SHEET_IS_GRAPHICS: return PORT_RESET_IS_GRAPHICS;
+        case PORT_SHEET_IS_ACHIEVEMENTS: return PORT_RESET_IS_ACHIEVEMENTS;   /* FORK-136 */
         case PORT_SHEET_VIDEO:       return PORT_RESET_VIDEO;
         case PORT_SHEET_CLASSIC:     return PORT_RESET_CLASSIC;
         case PORT_SHEET_AUDIO:       return PORT_RESET_AUDIO;
@@ -5615,6 +5662,12 @@ static void portSheetAddResetRows(s32 kind)
     {
         for (k = 0; k < PORT_RESET_COUNT; k++)
         {
+#ifndef GE_RETROACHIEVEMENTS
+            if (k == PORT_RESET_IS_ACHIEVEMENTS)
+            {   /* FORK-136: this build has no Achievements page */
+                continue;
+            }
+#endif
             portSheetPushReset(k);
         }
         return;
@@ -5656,6 +5709,13 @@ static void portSheetBuild(s32 kind)
     if (kind == PORT_SHEET_IS_GRAPHICS) { src = port_sheet_rows_is_graphics; n = sizeof(port_sheet_rows_is_graphics) / sizeof(port_sheet_rows_is_graphics[0]); }
 #ifdef GE_UPDATER
     if (kind == PORT_SHEET_IS_UPDATES)  { src = port_sheet_rows_is_updates;  n = sizeof(port_sheet_rows_is_updates)  / sizeof(port_sheet_rows_is_updates[0]);  }
+#endif
+#ifdef GE_RETROACHIEVEMENTS
+    if (kind == PORT_SHEET_IS_ACHIEVEMENTS) { src = port_sheet_rows_is_achievements; n = sizeof(port_sheet_rows_is_achievements) / sizeof(port_sheet_rows_is_achievements[0]); }
+    if (kind == PORT_SHEET_IS_RA_LIST)
+    {   /* FORK-136: these rows are this layout of the list; a later one builds them again */
+        port_ra_list_serial = portRaMenuListSerial();
+    }
 #endif
     port_sheet_twocol_split = PORT_SHEET_TWOCOL_ROWS;
     for (i = 0; i < n && port_sheet_rows < PORT_SHEET_ROWS_MAX; i++)
@@ -5765,7 +5825,7 @@ static void portSheetBuild(s32 kind)
             port_sheet_row_bind[port_sheet_rows] = k;
             port_sheet_rows++;
         }
-        if (port_sheet_rows < PORT_SHEET_ROWS_MAX)
+        if (port_sheet_rows < PORT_SHEET_ROWS_MAX && (dl->action_label(0) != NULL || dl->action_label(1) != NULL))
         {   /* a blank line, so the buttons stand apart from the text */
             port_sheet_row_kind[port_sheet_rows] = SHROW_INFO;
             port_sheet_row_opt[port_sheet_rows] = -1;
@@ -6839,6 +6899,13 @@ static s32 portSheetRowDisabled(s32 row)
         return 0;
     }
     kind = port_sheet_row_kind[row];
+#ifdef GE_RETROACHIEVEMENTS
+    if (kind == SHROW_DLACT && port_sheet_kind == PORT_SHEET_IS_RA_ACCOUNT)
+    {   /* FORK-136: Log In while a request is out or the run cannot reach
+         * RetroAchievements, and Log Out with nobody logged in */
+        return (port_sheet_row_bind[row] == 0) ? !portRaMenuCanLogin() : !portRaMenuLoggedIn();
+    }
+#endif
     if (kind == SHROW_CTRLSTYLE && !portBindModeIsN64(port_sheet_bind_dev))
     {
         return 1;
@@ -7193,18 +7260,24 @@ static s32 portOskSmallFont(void)
     return v;
 #endif
 }
-#define PORT_OSK_CHARS (portOskSmallFont() ? ptrFontBankGothicChars : ptrFontZurichBoldChars)
-#define PORT_OSK_FONT  (portOskSmallFont() ? ptrFontBankGothic : ptrFontZurichBold)
+/* FORK-136: a login's keyboard (port_osk_ext, below) draws its keys in the
+ * frontend font whatever GE_OSKFONT says: a password's letters differ by
+ * case, which the small font cannot show, and its @ is not legible there. */
+static s32 port_osk_open;
+static s32 port_osk_ext;
+#define PORT_OSK_SMALL (portOskSmallFont() && !(port_osk_open && port_osk_ext))
+#define PORT_OSK_CHARS (PORT_OSK_SMALL ? ptrFontBankGothicChars : ptrFontZurichBoldChars)
+#define PORT_OSK_FONT  (PORT_OSK_SMALL ? ptrFontBankGothic : ptrFontZurichBold)
 /* The cell is 20 wide in both fonts, so the name field (always drawn in the
  * frontend font) has room for twelve of the widest glyph. Only the width is
  * shared; the small font keeps its shorter cells so the panel fits a
  * split-screen viewport. */
 #define PORT_OSK_CELL_W 20
-#define PORT_OSK_CELL_H (portOskSmallFont() ? 11 : 15)
+#define PORT_OSK_CELL_H (PORT_OSK_SMALL ? 11 : 15)
 /* the head holds the title and the name field, and the FIELD IS ALWAYS THE
  * FRONTEND FONT, so there has to be room for that font even when the grid
  * is drawn in the small one */
-#define PORT_OSK_HEAD   (portOskSmallFont() ? 32 : 36)
+#define PORT_OSK_HEAD   (PORT_OSK_SMALL ? 32 : 36)
 #define PORT_OSK_PAD    8   /* panel edge to the first cell */
 #define PORT_OSK_COL_CAPS     0xA00000A0  /* caps is on */
 #define PORT_OSK_COL_CAPS_HOT 0xD00000E0  /* ...and pointed at */
@@ -7330,8 +7403,66 @@ static s32 port_osk_typing;          /* a real keyboard owns it */
 static f32 port_osk_cursor_h;        /* the cursor at the last tick: hover picks only on MOTION */
 static f32 port_osk_cursor_v;
 static s32 port_osk_done;            /* 1 = OK, -1 = cancelled, 0 = still going */
-static char port_osk_text[PORT_OSK_MAXLEN];
+/* FORK-136 RA-004: a RetroAchievements login is typed here too. A password
+ * needs what a name does not: more length, every printable ASCII character
+ * and a field that does not show it. So the keyboard has an extended form
+ * (portOskOpenExt): the wide row gains SYM, which changes the letters for
+ * the marks (port_ra_pages.h's keys), a real keyboard may type any printable
+ * character, and a masked field shows a star for each character, the one
+ * last picked from the grid plain for a second. The name keyboard is as it
+ * was. */
+#ifdef GE_RETROACHIEVEMENTS
+#define PORT_OSK_BUFLEN   128
+#else
+#define PORT_OSK_BUFLEN   PORT_OSK_MAXLEN
+#endif
+static char port_osk_text[PORT_OSK_BUFLEN];
 static char port_osk_title[32];
+static s32 port_osk_limit = PORT_OSK_MAXLEN;   /* this use's field: characters and the terminator */
+static s32 port_osk_ext;             /* 0 the name keyboard, 1 extended, 2 extended and masked */
+static s32 port_osk_sym;             /* extended: the marks' layer is up */
+static f32 port_osk_reveal;          /* masked: seconds the last character still shows plain */
+
+static s32 portOskWideCount(void)
+{
+    return port_osk_ext ? 5 : 4;
+}
+
+/* where wide button b starts, and how many columns it covers */
+static s32 portOskWideCol(s32 b)
+{
+    return port_osk_ext ? b * 2 : port_osk_wide_col[b];
+}
+
+static s32 portOskWideSpan(s32 b)
+{
+    return port_osk_ext ? 2 : port_osk_wide_span[b];
+}
+
+/* what wide button b does: 0 DEL, 1 CAPS, 2 SYM, 3 BACK, 4 OK */
+static s32 portOskWideAct(s32 b)
+{
+    return (port_osk_ext || b < 2) ? b : b + 1;
+}
+
+static const char *portOskWideText(s32 b)
+{
+    static const char *const ext[5] = { "DEL\n", "CAPS\n", "SYM\n", "BACK\n", "OK\n" };
+
+    return port_osk_ext ? ext[b] : port_osk_wide_text[b];
+}
+
+/* the character a cell types, 0 for an empty cell of the marks' layer */
+static char portOskKey(s32 row, s32 col)
+{
+#ifdef GE_RETROACHIEVEMENTS
+    if (port_osk_ext)
+    {
+        return portRaPagesKey(port_osk_sym, row, col);
+    }
+#endif
+    return port_osk_keys[row][col];
+}
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
 static s32 port_osk_web_finish;      /* the phone keyboard's Done (1) / Cancel (-1), for the next tick */
 #endif
@@ -7373,6 +7504,10 @@ static void portOskOpen(const char *title, const char *start)
     port_osk_row = 1;
     port_osk_col = 0;
     port_osk_caps = 1;
+    port_osk_limit = PORT_OSK_MAXLEN;
+    port_osk_ext = 0;
+    port_osk_sym = 0;
+    port_osk_reveal = 0.0f;
     port_osk_stick_dir = 0;
     port_osk_stick_wait = 0.0f;
     port_osk_cursor_h = cursor_h_pos;
@@ -7385,8 +7520,23 @@ static void portOskOpen(const char *title, const char *start)
     }
 #endif
     snprintf(port_osk_title, sizeof(port_osk_title), "%s", (title != NULL) ? title : "NAME");
-    snprintf(port_osk_text, sizeof(port_osk_text), "%s", (start != NULL) ? start : "");
+    snprintf(port_osk_text, PORT_OSK_MAXLEN, "%s", (start != NULL) ? start : "");
 }
+
+#ifdef GE_RETROACHIEVEMENTS
+/** FORK-136: the extended keyboard, for a field of limit - 1 characters. */
+static void portOskOpenExt(const char *title, const char *start, s32 limit, s32 masked)
+{
+    char seed[PORT_OSK_BUFLEN];
+
+    snprintf(seed, sizeof(seed), "%s", (start != NULL) ? start : "");
+    portOskOpen(title, NULL);
+    port_osk_ext = masked ? 2 : 1;
+    port_osk_limit = (limit > PORT_OSK_BUFLEN) ? PORT_OSK_BUFLEN : limit;
+    snprintf(port_osk_text, (size_t) port_osk_limit, "%s", seed);
+    memset(seed, 0, sizeof(seed));
+}
+#endif
 
 /** PD's rule: OK is refused on nothing, or on nothing but spaces. */
 static s32 portOskTextUsable(void)
@@ -7407,7 +7557,7 @@ static void portOskAppend(char c)
 {
     const s32 n = (s32) strlen(port_osk_text);
 
-    if (n < PORT_OSK_MAXLEN - 1)
+    if (n < port_osk_limit - 1)
     {
         port_osk_text[n] = c;
         port_osk_text[n + 1] = '\0';
@@ -7424,14 +7574,14 @@ static void portOskBackspace(void)
     }
 }
 
-/** The wide button under a column, 0..3. */
+/** The wide button under a column, 0..3 (0..4 on the extended keyboard). */
 static s32 portOskWideAt(s32 col)
 {
     s32 i;
 
-    for (i = 3; i >= 0; i--)
+    for (i = portOskWideCount() - 1; i >= 0; i--)
     {
-        if (col >= port_osk_wide_col[i])
+        if (col >= portOskWideCol(i))
         {
             return i;
         }
@@ -7444,8 +7594,12 @@ static void portOskPress(void)
 {
     if (port_osk_row < PORT_OSK_CHARROWS)
     {
-        char c = port_osk_keys[port_osk_row][port_osk_col];
+        char c = portOskKey(port_osk_row, port_osk_col);
 
+        if (c == '\0')
+        {   /* an empty cell of the marks' layer */
+            return;
+        }
         /* The small font has only one case, so the name field is drawn in the frontend font
          * and CAPS gets a lit background, keeping the case always visible. */
         if (!port_osk_caps && c >= 'A' && c <= 'Z')
@@ -7453,6 +7607,7 @@ static void portOskPress(void)
             c = (char) (c - 'A' + 'a');
         }
         portOskAppend(c);
+        port_osk_reveal = 1.0f;
         sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
         return;
     }
@@ -7470,10 +7625,11 @@ static void portOskPress(void)
         sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, DOOR_METAL_CLOSE2_SFX, NULL);
         return;
     }
-    switch (portOskWideAt(port_osk_col))
+    switch (portOskWideAct(portOskWideAt(port_osk_col)))
     {
     case 0:
         portOskBackspace();
+        port_osk_reveal = 0.0f;
         sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
         break;
     case 1:
@@ -7481,6 +7637,10 @@ static void portOskPress(void)
         sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
         break;
     case 2:
+        port_osk_sym = !port_osk_sym;
+        sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
+        break;
+    case 3:
         port_osk_done = -1;
         sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, GUN_M60AMMGUN_3_SFX, NULL);
         break;
@@ -7502,8 +7662,8 @@ static void portOskCellBox(s32 row, s32 col, s32 *x0, s32 *y0, s32 *w)
     if (row == PORT_OSK_ROW_WIDE)
     {
         const s32 b = portOskWideAt(col);
-        col = port_osk_wide_col[b];
-        span = port_osk_wide_span[b];
+        col = portOskWideCol(b);
+        span = portOskWideSpan(b);
     }
     else if (row == PORT_OSK_ROW_TYPE)
     {
@@ -7531,6 +7691,10 @@ static s32 portOskTick(void)
     if (!port_osk_open)
     {
         return 0;
+    }
+    if (port_osk_reveal > 0.0f)
+    {
+        port_osk_reveal -= (f32) g_GlobalTimerDelta / 60.0f;
     }
 
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
@@ -7562,9 +7726,10 @@ static s32 portOskTick(void)
         /* not '|' (the layout file's separator, the save refuses it),
          * '<' (PORT_OSK_MORE's mark) or a leading '#' (a comment line to the
          * loader) - the grid cannot type them either */
-        if (c != 0 && c != '|' && c != '<' && !(c == '#' && port_osk_text[0] == '\0'))
-        {
+        if (c != 0 && (port_osk_ext || (c != '|' && c != '<' && !(c == '#' && port_osk_text[0] == '\0'))))
+        {   /* FORK-136: a login's field takes every printable character */
             portOskAppend(c);
+            port_osk_reveal = 0.0f;   /* a typed character is never shown in a masked field */
         }
         if (key == PORTTEXT_BACKSPACE)
         {
@@ -7620,7 +7785,7 @@ static s32 portOskTick(void)
                  * button, and the snap below took it straight back */
                 const s32 b = portOskWideAt(port_osk_col);
 
-                port_osk_col = port_osk_wide_col[b] + port_osk_wide_span[b];
+                port_osk_col = portOskWideCol(b) + portOskWideSpan(b);
             }
             else
             {
@@ -7638,7 +7803,7 @@ static s32 portOskTick(void)
     if (port_osk_col >= PORT_OSK_COLS) port_osk_col = 0;
     if (port_osk_row == PORT_OSK_ROW_WIDE)
     {   /* PD's rule: land on a button START, whichever way we came */
-        port_osk_col = port_osk_wide_col[portOskWideAt(port_osk_col)];
+        port_osk_col = portOskWideCol(portOskWideAt(port_osk_col));
     }
     else if (port_osk_row == PORT_OSK_ROW_TYPE)
     {
@@ -7684,7 +7849,7 @@ static s32 portOskTick(void)
                     && mgy >= (f32) y0 && mgy < (f32) (y0 + PORT_OSK_CELL_H))
                 {
                     port_osk_row = r;
-                    port_osk_col = (r == PORT_OSK_ROW_WIDE) ? port_osk_wide_col[portOskWideAt(c)]
+                    port_osk_col = (r == PORT_OSK_ROW_WIDE) ? portOskWideCol(portOskWideAt(c))
                                  : (r == PORT_OSK_ROW_TYPE) ? 0 : c;
                     if (clicked)
                     {
@@ -7740,9 +7905,30 @@ static Gfx *portOskDraw(Gfx *DL)
      * collided when the name sat beside a title of any length */
     x = PORT_OSK_X0;
     y = PORT_OSK_Y0 - PORT_OSK_HEAD + 3;
+#ifdef GE_RETROACHIEVEMENTS
+    if (port_osk_ext)
+    {   /* FORK-136: the title in the small font, which its length needs, and
+         * in its place the name of a key the game's fonts draw like another
+         * while the selector is on one */
+        const char *name = (port_osk_row < PORT_OSK_CHARROWS)
+                               ? portRaPagesKeyName(portOskKey(port_osk_row, port_osk_col)) : NULL;
+        char head[40];
+
+        if (name != NULL)
+        {
+            snprintf(head, sizeof(head), "KEY: %s\n", name);
+        }
+        else
+        {
+            snprintf(head, sizeof(head), "%s", port_osk_title);
+        }
+        DL = frontPrintText(DL, &x, &y, head, ptrFontBankGothicChars, ptrFontBankGothic, 0xFF, viGetX(), viGetY(), 0, 0);
+    }
+    else
+#endif
     DL = frontPrintText(DL, &x, &y, port_osk_title, PORT_OSK_CHARS, PORT_OSK_FONT, 0xFF, viGetX(), viGetY(), 0, 0);
     {
-        char field[PORT_OSK_MAXLEN + 8];   /* the name, the caret, the marker, the newline */
+        char field[PORT_OSK_BUFLEN + 8];   /* the name, the caret, the marker, the newline */
         const s32 fy = PORT_OSK_Y0 - (PORT_OSK_HEAD / 2) + 1;
 
         /* Always the frontend font, so the name reads back with its real
@@ -7751,10 +7937,21 @@ static Gfx *portOskDraw(Gfx *DL)
          * before trimming so it never pushes the caret out. */
         {
             const s32 room = PORT_OSK_COLS * PORT_OSK_CELL_W - 8;
-            char raw[PORT_OSK_MAXLEN + 3];
+            char raw[PORT_OSK_BUFLEN + 3];
             char *shown = raw;
             s32 fh, fw;
 
+#ifdef GE_RETROACHIEVEMENTS
+            if (port_osk_ext == 2)
+            {   /* FORK-136: a password is never drawn */
+                char stars[PORT_OSK_BUFLEN];
+
+                portRaPagesMasked(stars, sizeof(stars), port_osk_text, port_osk_reveal > 0.0f);
+                sprintf(raw, "%s_\n", stars);
+                memset(stars, 0, sizeof(stars));
+            }
+            else
+#endif
             sprintf(raw, "%s_\n", port_osk_text);   /* _ is the caret */
             textMeasure(&fh, &fw, shown, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
             if (fw <= room)
@@ -7793,11 +7990,11 @@ static Gfx *portOskDraw(Gfx *DL)
 
             if (r == PORT_OSK_ROW_WIDE)
             {
-                if (c != port_osk_wide_col[portOskWideAt(c)])
+                if (c != portOskWideCol(portOskWideAt(c)))
                 {
                     continue;   /* a wide button is drawn once, at its start */
                 }
-                text = (char *) port_osk_wide_text[portOskWideAt(c)];
+                text = (char *) portOskWideText(portOskWideAt(c));
             }
             else if (r == PORT_OSK_ROW_TYPE)
             {
@@ -7809,7 +8006,11 @@ static Gfx *portOskDraw(Gfx *DL)
             }
             else
             {
-                label[0] = port_osk_keys[r][c];
+                label[0] = portOskKey(r, c);
+                if (label[0] == '\0')
+                {   /* an empty cell: only the cursor's band shows there */
+                    label[0] = ' ';
+                }
                 if (!port_osk_caps && label[0] >= 'A' && label[0] <= 'Z')
                 {
                     label[0] = (char) (label[0] - 'A' + 'a');
@@ -7821,7 +8022,9 @@ static Gfx *portOskDraw(Gfx *DL)
             {   /* CAPS (lit red) and TYPE WITH KEYBOARD stay lit while on,
                  * since in the small font the letters can't show the case; a
                  * brighter shade marks the cell also under the cursor. */
-                const s32 caps_lit = (r == PORT_OSK_ROW_WIDE && portOskWideAt(c) == 1 && port_osk_caps);
+                const s32 caps_lit = (r == PORT_OSK_ROW_WIDE
+                                      && ((portOskWideAct(portOskWideAt(c)) == 1 && port_osk_caps)
+                                          || (portOskWideAct(portOskWideAt(c)) == 2 && port_osk_sym)));
                 const s32 type_lit = (r == PORT_OSK_ROW_TYPE && port_osk_typing);
                 /* the flag is separate from the colour ON PURPOSE: a colour with the
                  * red byte set does not fit in an s32 as a positive number, so a
@@ -8116,6 +8319,59 @@ static s32 port_sheet_bwait;
 static s32 port_sheet_bunbound;     /* ...and the hold unbound, so no back */
 static s32 port_sheet_bwait_live;   /* the previous tick reached the B check */
 
+#ifdef GE_RETROACHIEVEMENTS
+/* FORK-136 RA-004: the Account page's Log In. The extended keyboard takes
+ * the username (started with the stored login's), then the password in a
+ * masked field, and the two go to the client. The password is in the
+ * keyboard's field only until it is handed on: the field is wiped then, and
+ * when either keyboard is left. Nothing here logs or keeps it. */
+static s32 port_ra_login_step;                 /* 0 none; 1 the username's keyboard is up; 2 the password's */
+static char port_ra_login_user[PORT_OSK_MAXLEN];
+
+static void portSheetRaLoginBegin(void)
+{
+    if (!portRaMenuCanLogin())
+    {   /* a request is out, or this run or machine cannot reach RetroAchievements: the page says which */
+        return;
+    }
+    port_ra_login_step = 1;
+    portOskOpenExt("RETROACHIEVEMENTS USERNAME", portRaMenuStoredUser(), PORT_OSK_MAXLEN, FALSE);
+}
+
+/* A login's keyboard has closed. */
+static void portSheetRaLoginOsk(s32 wasTyping)
+{
+    const s32 step = port_ra_login_step;
+
+    port_ra_login_step = 0;
+    if (port_osk_done > 0 && step == 1)
+    {
+        if (!portRaMenuUsernameValid(port_osk_text))
+        {
+            portOskOpenExt("NOT A USERNAME - TRY AGAIN", port_osk_text, PORT_OSK_MAXLEN, FALSE);
+            port_ra_login_step = 1;
+        }
+        else
+        {
+            snprintf(port_ra_login_user, sizeof(port_ra_login_user), "%s", port_osk_text);
+            portOskOpenExt("RETROACHIEVEMENTS PASSWORD", NULL, PORT_OSK_BUFLEN, TRUE);
+            port_ra_login_step = 2;
+        }
+        if (wasTyping)
+        {   /* a real keyboard that typed the name goes on to type the password */
+            port_osk_typing = TRUE;
+            portTextInputStart();
+        }
+        return;
+    }
+    if (port_osk_done > 0 && step == 2)
+    {
+        portRaMenuLogin(port_ra_login_user, port_osk_text);
+    }
+    memset(port_osk_text, 0, sizeof(port_osk_text));
+}
+#endif
+
 void init_menu1C_portsheet(void)
 {
     port_sheet_bwait = FALSE;
@@ -8159,6 +8415,24 @@ void init_menu1C_portsheet(void)
                 port_osk_caps = FALSE;   /* GE_OSK=lower: open with caps off */
             }
         }
+#ifdef GE_RETROACHIEVEMENTS
+        if (e != NULL && e[0] != '0' && port_sheet_kind == PORT_SHEET_IS_RA_ACCOUNT)
+        {   /* FORK-136: GE_OSK=user, password or symbols opens a login's
+             * keyboard over the Account page for a picture, with GE_OSKTEXT
+             * in its field. Nothing typed there is sent unless OK is pressed. */
+            const char *seed = getenv("GE_OSKTEXT");
+
+            port_ra_login_step = (e[0] == 'p') ? 2 : 1;
+            portOskOpenExt((e[0] == 'p') ? "RETROACHIEVEMENTS PASSWORD" : "RETROACHIEVEMENTS USERNAME",
+                           (seed != NULL) ? seed : "", (e[0] == 'p') ? PORT_OSK_BUFLEN : PORT_OSK_MAXLEN, e[0] == 'p');
+            if (e[0] == 's')
+            {   /* the marks' layer, the selector on the double quote, whose name the title then shows */
+                port_osk_sym = 1;
+                port_osk_row = 0;
+                port_osk_col = 1;
+            }
+        }
+#endif
     }
     load_walletbond();
 }
@@ -8295,6 +8569,9 @@ static const char *portSheetHelpKey(s32 row)
                 case PORT_SHEET_IS_UPDATES:  return "@page_is_updates";   /* FORK-095 */
                 case PORT_SHEET_IS_RESET:    return "@page_is_reset";     /* FORK-103 */
                 case PORT_SHEET_IS_WHATSNEW: return "@page_is_whatsnew";  /* FORK-117 */
+                case PORT_SHEET_IS_ACHIEVEMENTS: return "@page_is_achievements";   /* FORK-136 */
+                case PORT_SHEET_IS_RA_ACCOUNT:   return "@page_is_ra_account";
+                case PORT_SHEET_IS_RA_LIST:      return "@page_is_ra_list";
             }
             break;
     }
@@ -8542,6 +8819,15 @@ void interface_menu1C_portsheet(void)
 
     portSheetListAnimTick();
     portSheetHelpTick();
+#ifdef GE_RETROACHIEVEMENTS
+    if (port_sheet_kind == PORT_SHEET_IS_RA_LIST && portRaMenuListSerial() != port_ra_list_serial)
+    {   /* FORK-136: the list changed under the page (a login's set arrived): its rows again, on the same screen */
+        const s32 page = port_sheet_page;
+
+        portSheetBuild(port_sheet_kind);
+        port_sheet_page = (page < port_sheet_pages) ? page : port_sheet_pages - 1;
+    }
+#endif
     press = joyGetButtonsPressedThisFrame(PLAYER_1, START_BUTTON|Z_TRIG|A_BUTTON);
     wheel = portMouseWheelSteps();
     portSheetDpadStep(&dpx, &dpy);   /* every tick, before any early return: it tracks the press edge */
@@ -8780,6 +9066,13 @@ void interface_menu1C_portsheet(void)
 
         if (portOskTick())
         {
+#ifdef GE_RETROACHIEVEMENTS
+            if (port_ra_login_step != 0)
+            {   /* FORK-136: a login's field is never a layout's name */
+                portSheetRaLoginOsk(wasTyping);
+            }
+            else
+#endif
             if (port_osk_done > 0 && !portInputLayoutSaveCurrent(PORT_SHEET_LAYOUT_DEV, port_osk_text))
             {   /* The save refused the name (or failed): keep the keyboard open
                  * with it, and keep SDL text input running so a typing physical
@@ -9248,6 +9541,13 @@ void interface_menu1C_portsheet(void)
 
                 if (port_sheet_row_bind[row] == 0)
                 {
+#ifdef GE_RETROACHIEVEMENTS
+                    if (port_sheet_kind == PORT_SHEET_IS_RA_ACCOUNT)
+                    {   /* FORK-136: Log In is typed on the keyboard */
+                        portSheetRaLoginBegin();
+                    }
+                    else
+#endif
                     dl->primary_action();
                 }
                 else if (dl->has_files())
@@ -9619,6 +9919,20 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
             {   /* FORK-117: a change's rows in the lighter ink, the headings and dates in full */
                 lcolour = (label[0] == '-' || label[0] == ' ') ? PORT_SHEET_COL_NOTE : lcolour;
             }
+#ifdef GE_RETROACHIEVEMENTS
+            else if (port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_ACCOUNT)
+            {   /* FORK-136: the account's state in full ink, what follows it lighter */
+                lcolour = (port_sheet_row_bind[row] > 0) ? PORT_SHEET_COL_NOTE : lcolour;
+            }
+            else if (port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_LIST)
+            {   /* FORK-136: headings and titles in full ink, descriptions lighter, an earned one's title dim */
+                const s32 line = portRaMenuListLineKind(port_sheet_row_bind[row]);
+
+                lcolour = (line == PORT_RA_LINE_TEXT || line == PORT_RA_LINE_NOTE) ? PORT_SHEET_COL_NOTE
+                        : (line != PORT_RA_LINE_HEADING && portRaMenuListLineEarned(port_sheet_row_bind[row]))
+                        ? PORT_SHEET_COL_DIM : lcolour;
+            }
+#endif
             else if (port_sheet_row_kind[row] == SHROW_INFO && portSheetDownloadPage(port_sheet_kind) != NULL
                      && portSheetDownloadPage(port_sheet_kind)->info_line(port_sheet_row_bind[row] + 1) != NULL)
             {   /* FORK-052: a download page's description in a lighter ink than
@@ -9671,6 +9985,26 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
         textMeasure(&th, &tw, label, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
         x = portSheetSlotLabelX(slot);
         y = portSheetSlotY(slot);
+#ifdef GE_RETROACHIEVEMENTS
+        if (row >= 0 && port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_LIST)
+        {   /* FORK-136: an entry's lines start a badge's width in, and its
+             * title has the badge beside it when the picture is ready (dark
+             * until the achievement is earned) */
+            extern Gfx *portRaBadgeDraw(Gfx *g, s32 slot, f32 x, f32 y, f32 size, u32 alpha, s32 dim);
+            const s32 line = portRaMenuListLineKind(port_sheet_row_bind[row]);
+
+            if (line == PORT_RA_LINE_TITLE && portRaMenuListLineBadge(port_sheet_row_bind[row]) >= 0)
+            {
+                DL = portRaBadgeDraw(DL, portRaMenuListLineBadge(port_sheet_row_bind[row]), (f32) x, (f32) (y - 1),
+                                     (f32) PORT_SHEET_RA_BADGE, 0xFF, !portRaMenuListLineEarned(port_sheet_row_bind[row]));
+                DL = microcode_constructor(DL);
+            }
+            if (line == PORT_RA_LINE_TITLE || line == PORT_RA_LINE_MORE || line == PORT_RA_LINE_TEXT)
+            {
+                x += PORT_SHEET_RA_BADGE + 4;
+            }
+        }
+#endif
         if (row >= 0 && port_sheet_row_kind[row] == SHROW_DLACT)
         {   /* FORK-052: a download page's actions drawn as rounded buttons,
              * filled with the highlight under the cursor. The button's left

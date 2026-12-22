@@ -29,6 +29,10 @@
 #include "port_graphics_render.h" /* FORK-082: PORT_HDR_OUTPUT_AVAILABLE */
 #include "port_settings_reset.h"  /* FORK-103 */
 #include "port_whats_new.h"       /* FORK-117 */
+#ifdef GE_RETROACHIEVEMENTS
+#include "port_ra_menu.h"         /* FORK-136 RA-004 */
+#include "port_ra_pages.h"
+#endif
 #ifdef GE_UPDATER
 #include "port_update_ui.h"       /* FORK-095 */
 #endif
@@ -170,6 +174,9 @@ static const struct PortWatchRowDef sIronSights[] = {
     { PWROW_SUBSCREEN, NULL, "HUD Additions\n",       PORTWATCH_IS_HUD,      0 },
     { PWROW_SUBSCREEN, NULL, "System\n",              PORTWATCH_IS_SYSTEM,   0 },
     { PWROW_SUBSCREEN, NULL, "Graphics\n",            PORTWATCH_IS_GRAPHICS, 0 },
+#ifdef GE_RETROACHIEVEMENTS
+    { PWROW_SUBSCREEN, NULL, "Achievements\n",        PORTWATCH_IS_ACHIEVEMENTS, 0 },   /* FORK-136 */
+#endif
     { PWROW_ACTION,    NULL, "Suspend Points\n", 100, 0 },
     PWROW_RESET(PORT_RESET_IRONSIGHTS),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
@@ -421,6 +428,54 @@ static const struct PortWatchRowDef sIsWhatsNew[] = {
 };
 _Static_assert(sizeof(sIsWhatsNew) / sizeof(sIsWhatsNew[0]) == PORT_WHATS_NEW_WATCH_ROWS + PW_WHATSNEW_BUTTONS + 1,
                "the What's New page has a hint row for each line of a screen");
+#ifdef GE_RETROACHIEVEMENTS
+/* ACHIEVEMENTS (FORK-136, RA-004): the folder's page. The watch has no
+ * on-screen keyboard, so its Account page shows the state and logs out
+ * (asked twice) and sends a logged-out player to the main menu's Options to
+ * log in. Its list is the mission's own achievements, a screen at a time
+ * (port_ra_menu.c). */
+#define PWHINT_RA_ACCOUNT 6000
+#define PWHINT_RA_LIST 7000
+#define PWACT_RA_LOGOUT 118
+#define PWACT_RA_LIST_NEXT 119
+#define PWACT_RA_LIST_BACK 120
+static const struct PortWatchRowDef sIsAchievements[] = {
+    { PWROW_SUBSCREEN, NULL, "Account\n",          PORTWATCH_IS_RA_ACCOUNT, 0 },
+    { PWROW_SUBSCREEN, NULL, "Achievement List\n", PORTWATCH_IS_RA_LIST,    0 },
+    { PWROW_OPT,       "achievement_popups", NULL, 0, 0 },
+    { PWROW_OPT,       "achievement_marks",  NULL, 0, 0 },
+    { PWROW_OPT,       "achievement_sound",  NULL, 0, 0 },
+    PWROW_RESET(PORT_RESET_IS_ACHIEVEMENTS),
+    { PWROW_BACK,      NULL, "Back\n", 0, 0 },
+};
+static const struct PortWatchRowDef sIsRaAccount[] = {
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_ACCOUNT + 0, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_ACCOUNT + 1, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_ACCOUNT + 2, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_ACCOUNT + 3, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_ACCOUNT + 4, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_ACCOUNT + 5, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_ACCOUNT + 6, 0 },
+    { PWROW_ACTION, NULL, NULL, PWACT_RA_LOGOUT, 0 },
+    { PWROW_BACK,   NULL, "Back\n", 0, 0 },
+};
+_Static_assert(sizeof(sIsRaAccount) / sizeof(sIsRaAccount[0]) == PORT_RA_PAGES_ACCOUNT_ROWS + 2,
+               "the Account page has a hint row for each line of its text");
+static const struct PortWatchRowDef sIsRaList[] = {
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_LIST + 0, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_LIST + 1, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_LIST + 2, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_LIST + 3, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_LIST + 4, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_LIST + 5, 0 },
+    { PWROW_HINT,   NULL, NULL, PWHINT_RA_LIST + 6, 0 },
+    { PWROW_ACTION, NULL, NULL, PWACT_RA_LIST_NEXT, 0 },
+    { PWROW_ACTION, NULL, NULL, PWACT_RA_LIST_BACK, 0 },
+    { PWROW_BACK,   NULL, "Back\n", 0, 0 },
+};
+_Static_assert(sizeof(sIsRaList) / sizeof(sIsRaList[0]) == PORT_RA_PAGES_WATCH_ROWS + 3,
+               "the Achievement List has a hint row for each line of a screen");
+#endif
 /* RESET SETTINGS (FORK-103): the folder's page, section by section */
 static const struct PortWatchRowDef sIsReset[] = {
     PWROW_RESET(PORT_RESET_ALL),
@@ -435,6 +490,9 @@ static const struct PortWatchRowDef sIsReset[] = {
     PWROW_RESET(PORT_RESET_IS_HUD),
     PWROW_RESET(PORT_RESET_IS_SYSTEM),
     PWROW_RESET(PORT_RESET_IS_GRAPHICS),
+#ifdef GE_RETROACHIEVEMENTS
+    PWROW_RESET(PORT_RESET_IS_ACHIEVEMENTS),   /* FORK-136 */
+#endif
     PWROW_RESET(PORT_RESET_VIDEO),
     PWROW_RESET(PORT_RESET_CLASSIC),
     PWROW_RESET(PORT_RESET_AUDIO),
@@ -1104,6 +1162,11 @@ static const struct PortWatchPageDef {
 #endif
     [PORTWATCH_IS_RESET]    = PWPAGE(sIsReset),     /* FORK-103 */
     [PORTWATCH_IS_WHATSNEW] = PWPAGE(sIsWhatsNew),  /* FORK-117 */
+#ifdef GE_RETROACHIEVEMENTS
+    [PORTWATCH_IS_ACHIEVEMENTS] = PWPAGE(sIsAchievements),   /* FORK-136 */
+    [PORTWATCH_IS_RA_ACCOUNT]   = PWPAGE(sIsRaAccount),
+    [PORTWATCH_IS_RA_LIST]      = PWPAGE(sIsRaList),
+#endif
     /* PORTWATCH_CONTROLLER, _MORE and _BINDS are dynamic (dynBuild): { NULL, 0 } */
     /* PORTWATCH_CTLGENERAL too (the raphnet's gadget switch) */
 #undef PWPAGE
@@ -1380,6 +1443,24 @@ static const char *rowLabelShared(s32 page, s32 row)
     {
         return d->label;
     }
+#ifdef GE_RETROACHIEVEMENTS
+    if (d->kind == PWROW_HINT && d->arg >= PWHINT_RA_LIST)
+    {   /* FORK-136 */
+        return portRaMenuWatchListLine(d->arg - PWHINT_RA_LIST);
+    }
+    if (d->kind == PWROW_HINT && d->arg >= PWHINT_RA_ACCOUNT)
+    {
+        return portRaMenuWatchAccountLine(d->arg - PWHINT_RA_ACCOUNT);
+    }
+    if (d->kind == PWROW_ACTION && d->arg == PWACT_RA_LOGOUT)
+    {
+        return !portRaMenuLoggedIn() ? "\n" : sDlRemoveArmed ? "Confirm Log Out\n" : "Log Out\n";
+    }
+    if (d->kind == PWROW_ACTION && (d->arg == PWACT_RA_LIST_NEXT || d->arg == PWACT_RA_LIST_BACK))
+    {
+        return portRaMenuWatchListLabel(d->arg == PWACT_RA_LIST_BACK);
+    }
+#endif
     if (d->kind == PWROW_HINT && d->arg >= PWHINT_WHATSNEW)
     {   /* FORK-117 */
         return portWhatsNewWatchLine(d->arg - PWHINT_WHATSNEW);
@@ -1497,6 +1578,12 @@ void portWatchPageEntered(s32 page)
             portWhatsNewWatchRewind();
             portWhatsNewOpened();
         }
+#ifdef GE_RETROACHIEVEMENTS
+        if (page == PORTWATCH_IS_RA_LIST && sLastEntered != page)
+        {   /* FORK-136: the list starts at its first screen */
+            portRaMenuWatchListRewind();
+        }
+#endif
         sLastEntered = page;
     }
     if (page != sSetResetPage)
@@ -1567,6 +1654,18 @@ s32 portWatchRowSubdued(s32 page, s32 row)
     const struct PortWatchRowDef *d = rowDef(page, row);
     s32 n;
 
+#ifdef GE_RETROACHIEVEMENTS
+    if (d != NULL && d->kind == PWROW_HINT && d->arg >= PWHINT_RA_LIST)
+    {   /* FORK-136: an achievement's description is dimmer than its title */
+        const s32 kind = portRaMenuWatchListLineKind(d->arg - PWHINT_RA_LIST);
+
+        return kind == PORT_RA_LINE_TEXT || kind == PORT_RA_LINE_NOTE;
+    }
+    if (d != NULL && d->kind == PWROW_HINT && d->arg >= PWHINT_RA_ACCOUNT)
+    {   /* and the Account page's first line stands out from the rest */
+        return d->arg != PWHINT_RA_ACCOUNT;
+    }
+#endif
     if (d != NULL && d->kind == PWROW_HINT && d->arg >= PWHINT_WHATSNEW)
     {   /* FORK-117: a change's rows are dimmer than the headings and dates */
         const char *line = portWhatsNewWatchLine(d->arg - PWHINT_WHATSNEW);
@@ -1594,7 +1693,11 @@ s32 portWatchParentPage(s32 page)
         case PORTWATCH_IS_SYSTEM:
         case PORTWATCH_IS_ENEMIES:
         case PORTWATCH_IS_GRAPHICS:
+        case PORTWATCH_IS_ACHIEVEMENTS:   /* FORK-136 */
             return PORTWATCH_IRONSIGHTS;
+        case PORTWATCH_IS_RA_ACCOUNT:
+        case PORTWATCH_IS_RA_LIST:
+            return PORTWATCH_IS_ACHIEVEMENTS;
         case PORTWATCH_IS_FONTS:
         case PORTWATCH_IS_HDTEX:
         case PORTWATCH_IS_CUSTOMTEX:
@@ -2317,6 +2420,24 @@ s32 portWatchRowAction(s32 page, s32 row)
         resetRowPress(page, row, d->arg - PWACT_RESET);   /* FORK-103 */
         return 1;
     }
+#ifdef GE_RETROACHIEVEMENTS
+    if (d->arg == PWACT_RA_LIST_NEXT || d->arg == PWACT_RA_LIST_BACK) {   /* FORK-136 */
+        sDlRemoveArmed = 0;
+        portRaMenuWatchListTurn(d->arg == PWACT_RA_LIST_BACK);
+        return 1;
+    }
+    if (d->arg == PWACT_RA_LOGOUT) {   /* asked twice, as Remove is */
+        if (!portRaMenuLoggedIn()) {
+            sDlRemoveArmed = 0;
+        } else if (!sDlRemoveArmed) {
+            sDlRemoveArmed = 1;
+        } else {
+            sDlRemoveArmed = 0;
+            portRaMenuLogout();
+        }
+        return 1;
+    }
+#endif
     if (d->arg == PWACT_WHATSNEW) {   /* FORK-117: the next screen of lines */
         sDlRemoveArmed = 0;
         portWhatsNewWatchAction();

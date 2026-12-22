@@ -1,0 +1,63 @@
+/* RetroAchievements menus: the Account and Achievement List pages as the
+ * Options folder (src/game/front.c) and the watch (port_watchpages.c) ask
+ * for them (FORK-136, RA-004). port_ra_menu.c fills port_ra_pages.h's lines
+ * from rc_client; both menus draw the lines and press the buttons.
+ *
+ * The folder's two pages are download pages (port_download_page.h): rows of
+ * text, then buttons. The Account page's first button logs in, which the
+ * folder does with its on-screen keyboard (portRaMenuLogin); its second
+ * logs out, after the folder's Yes/No. The watch has no keyboard, so its
+ * Account page shows the state and logs out only.
+ *
+ * Plain C types only. Game thread only. */
+#ifndef PORT_RA_MENU_H
+#define PORT_RA_MENU_H
+
+#include "port_download_page.h"
+
+extern const struct PortDownloadPage portRaAccountPage; /* the folder's Account page */
+extern const struct PortDownloadPage portRaListPage;    /* the folder's Achievement List: text only */
+
+/* ---- the folder's login ---------------------------------------------------- */
+
+/* 1 when a login can be typed now: the run is a player's, the machine can
+ * send a request and none is out. */
+int portRaMenuCanLogin(void);
+/* The stored login's username, to start the keyboard's field with; "" for
+ * none. The token is not kept by this call. */
+const char *portRaMenuStoredUser(void);
+/* 1 when name can be a RetroAchievements username. */
+int portRaMenuUsernameValid(const char *name);
+/* Sends the login. The caller wipes its copy of the password when this
+ * returns. 1 when the request went out. */
+int portRaMenuLogin(const char *username, const char *password);
+
+/* ---- the folder's list ------------------------------------------------------ */
+
+/* Grows when the list's lines change (a login, a load, an unlock), so the
+ * folder builds its rows again. */
+unsigned portRaMenuListSerial(void);
+/* Line i of the folder's list: its kind (PORT_RA_LINE_...), whether its
+ * achievement is earned, and, for a title, the picture slot of its badge
+ * (port_ra_badges.h) or -1 for none ready. Past the last: BLANK, 0, -1. */
+int portRaMenuListLineKind(int i);
+int portRaMenuListLineEarned(int i);
+int portRaMenuListLineBadge(int i);
+
+/* ---- the watch -------------------------------------------------------------- */
+
+/* The Account page: PORT_RA_PAGES_ACCOUNT_ROWS rows of text and Log Out. */
+const char *portRaMenuWatchAccountLine(int row);
+int portRaMenuLoggedIn(void);
+void portRaMenuLogout(void);
+/* The Achievement List: the achievements of the mission being played, those
+ * still to earn first, PORT_RA_PAGES_WATCH_ROWS rows a screen, with a
+ * button to the next screen and one to the one before. Rewind when the page
+ * is opened. */
+const char *portRaMenuWatchListLine(int row);
+int portRaMenuWatchListLineKind(int row);
+const char *portRaMenuWatchListLabel(int back);
+void portRaMenuWatchListTurn(int back);
+void portRaMenuWatchListRewind(void);
+
+#endif

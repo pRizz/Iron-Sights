@@ -26,6 +26,8 @@
 #include "port_buildinfo.h"
 #include "port_http_async.h"
 #include "port_ra.h"
+#include "port_ra_badges.h"
+#include "port_ra_client.h"
 #include "port_ra_memory.h"
 #include "port_ra_play.h"
 #include "port_ra_report.h"
@@ -36,8 +38,6 @@
  * compiles this file without them. s32 is int. */
 extern void portConLogf(const char *fmt, ...);
 extern void portConPrintf(int showmsg, const char *fmt, ...);
-typedef void (*PortConSecretFn)(const char *maybe_text, void *user);
-extern void portConAskSecret(PortConSecretFn fn, void *user);
 
 #include "rc_client.h"
 #include "rc_consoles.h"
@@ -60,7 +60,9 @@ static int sStarted;        /* the first frame's start has run */
 static int sPlayers;        /* this run is a player's (portRaRunIsPlayers) */
 static int sLoggedIn;
 static int sGameLoaded;
-static char sPendingUser[PORT_RA_USERNAME_MAX]; /* `ra login`: the name the password is for */
+static int sBusy;           /* PORT_RA_BUSY_...: the login or the load that is out */
+static char sError[96];     /* what the last login or load came to, for the account page */
+static unsigned sGeneration; /* grows when the account or an achievement's state changes */
 
 /* ---- small helpers -------------------------------------------------------- */
 
@@ -78,19 +80,6 @@ static size_t raLen(const char *text)
         n++;
     }
     return n;
-}
-
-static int raEqI(const char *a, const char *b)
-{
-    for (; *a != '\0' && *b != '\0'; a++, b++) {
-        const char ca = (*a >= 'A' && *a <= 'Z') ? (char) (*a + 32) : *a;
-        const char cb = (*b >= 'A' && *b <= 'Z') ? (char) (*b + 32) : *b;
-
-        if (ca != cb) {
-            return 0;
-        }
-    }
-    return *a == *b;
 }
 
 #ifdef GE_RA_TEST
@@ -159,7 +148,6 @@ static int raStudyRun(void)
     return value != NULL && value[0] == '1';
 }
 
-static void raConsoleReport(void);
 extern void portRaStudyPeek(void); /* port_ra_study.c */
 #endif
 
@@ -247,6 +235,7 @@ static void RC_CCONV raEvent(const rc_client_event_t *event, rc_client_t *client
             portConLogf("ge: ra: server warning: %s\n", event->achievement->title);
             break;
         }
+        sGeneration++;
         portConLogf("ge: ra: %s: %s (%u points)\n",
                     rc_client_get_spectator_mode_enabled(client) ? "met, not sent" : "unlocked",
                     event->achievement->title, event->achievement->points);
@@ -327,8 +316,11 @@ static void RC_CCONV raLoadDone(int result, const char *error_message, rc_client
     rc_client_user_game_summary_t summary;
 
     (void) userdata;
+    sBusy = PORT_RA_BUSY_NO;
+    sGeneration++;
     if (result != RC_OK) {
-        portConLogf("ge: ra: the game was not loaded: %s\n", error_message != NULL ? error_message : rc_error_str(result));
+        snprintf(sError, sizeof(sError), "%s", error_message != NULL ? error_message : rc_error_str(result));
+        portConLogf("ge: ra: the game was not loaded: %s\n", sError);
         return;
     }
     sGameLoaded = 1;
@@ -342,6 +334,12 @@ static void RC_CCONV raLoadDone(int result, const char *error_message, rc_client
         rc_client_set_hardcore_enabled(client, 0);
     }
     portRaPlayGameLoaded(client);
+#ifdef GE_RA_STUDY
+    if (raStudyRun()) {
+        return; /* a report run reads what it did before there were badges */
+    }
+#endif
+    portRaBadgesGameLoaded(client, sUserAgent);
 }
 
 static void raLoadGame(void)
@@ -351,6 +349,7 @@ static void raLoadGame(void)
         return;
     }
     sGameLoaded = 0;
+    sBusy = PORT_RA_BUSY_LOAD;
     portRaReportReset();
 #ifdef GE_RA_STUDY
     portRaPlayBeforeLoad(sClient, raStudyRun());
@@ -366,12 +365,15 @@ static void RC_CCONV raLoginDone(int result, const char *error_message, rc_clien
     PortRaLogin login;
 
     (void) userdata;
+    sBusy = PORT_RA_BUSY_NO;
+    sGeneration++;
     if (result != RC_OK) {
         sLoggedIn = 0;
-        portConLogf("ge: ra: login failed: %s\n", error_message != NULL ? error_message : rc_error_str(result));
-        portRaToastPush(PORT_RA_TOAST_ERROR, "Login failed", error_message != NULL ? error_message : rc_error_str(result));
+        snprintf(sError, sizeof(sError), "%s", error_message != NULL ? error_message : rc_error_str(result));
+        portConLogf("ge: ra: login failed: %s\n", sError);
+        portRaToastPush(PORT_RA_TOAST_ERROR, "Login failed", sError);
         if (result == RC_INVALID_CREDENTIALS || result == RC_EXPIRED_TOKEN) {
-            portConLogf("ge: ra: log in again: open the console and type  ra login <username>\n");
+            portConLogf("ge: ra: log in again: Options, Gameplay, Iron Sights, Achievements, Account\n");
         }
         return;
     }
@@ -417,6 +419,7 @@ static void raStartOnce(void)
         return;
     }
     if (raEnsureClient()) {
+        sBusy = PORT_RA_BUSY_LOGIN;
         rc_client_begin_login_with_token(sClient, login.username, login.token, raLoginDone, NULL);
     }
     memset(&login, 0, sizeof(login));
@@ -466,18 +469,19 @@ void portRaFrame(int fields)
     portRaStudyPeek();
 #endif
 #ifdef GE_RA_TEST
-    raTestTypePassword(sPendingUser);
+    raTestTypePassword(portRaConsolePendingUser());
 #endif
     if (sClient == NULL) {
         return;
     }
     portHttpAsyncPump();
+    portRaBadgesFrame();
 #ifdef GE_RA_STUDY
     study = raStudyRun();
     if (sGameLoaded && sStudyFrames >= 0 && study && ++sStudyFrames == raStudyFrames()) {
         char cost[128];
 
-        raConsoleReport();
+        portRaClientReport();
         if (portRaPlayCost(cost, sizeof(cost))) {
             portConLogf("ge: ra: study: the set's logic: %s\n", cost);
         }
@@ -492,106 +496,63 @@ void portRaFrame(int fields)
     portRaPlayFrames(sClient, fields, study);
 }
 
-/* ---- the console's `ra` command ------------------------------------------- */
+/* ---- what the console and the menus ask (port_ra_client.h) ---------------- */
 
-/* The password typed in secret for sPendingUser (port_console.h). It is
- * handed to rcheevos, which copies it into the request, and the console
- * wipes its own copy when this returns. */
-static void raPasswordTyped(const char *maybe_text, void *user)
+void portRaClientState(PortRaClientState *out)
 {
-    (void) user;
-    if (maybe_text == NULL || maybe_text[0] == '\0') {
-        portConPrintf(0, "ra: login cancelled\n");
-    } else if (raEnsureClient()) {
-        portConPrintf(0, "ra: logging in as %s...\n", sPendingUser);
-        rc_client_begin_login_with_password(sClient, sPendingUser, maybe_text, raLoginDone, NULL);
-    }
-    memset(sPendingUser, 0, sizeof(sPendingUser));
+    raStartOnce();
+    memset(out, 0, sizeof(*out));
+    out->client = sClient;
+    out->players = sPlayers;
+    out->transport = portHttpAsyncAvailable();
+    out->logged_in = sLoggedIn;
+    out->game_loaded = sGameLoaded;
+    out->busy = sBusy;
+    out->error = sError;
+    out->generation = sGeneration;
+    out->user_agent = sUserAgent;
+    out->rom_hash = sRomHash;
 }
 
-static void raConsoleStatus(void)
+int portRaClientReady(void)
 {
-    const rc_client_user_t *user = sClient != NULL ? rc_client_get_user_info(sClient) : NULL;
-
-    if (!sPlayers) {
-        portConPrintf(0, "ra: off in this run (a harness or recorded-input run never reaches RetroAchievements)\n");
-        return;
-    }
-    if (user == NULL || !sLoggedIn) {
-        portConPrintf(0, "ra: not logged in%s - type  ra login <username>\n",
-                      portHttpAsyncPending() > 0 ? " (a request is out)" : "");
-        return;
-    }
-    portConPrintf(0, "ra: logged in as %s, casual mode (hardcore is not available to ports)\n", user->display_name);
-    if (sGameLoaded) {
-        const rc_client_game_t *game = rc_client_get_game_info(sClient);
-        rc_client_user_game_summary_t summary;
-
-        memset(&summary, 0, sizeof(summary));
-        rc_client_get_user_game_summary(sClient, &summary);
-        portConPrintf(0, "ra: %s: %u achievements, %u unlocked, %u unsupported by this build\n",
-                      game != NULL ? game->title : "?", summary.num_core_achievements,
-                      summary.num_unlocked_achievements, summary.num_unsupported_achievements);
-        portRaPlayStatus(sClient);
-    } else {
-        portConPrintf(0, "ra: no game loaded%s\n", portHttpAsyncPending() > 0 ? " yet (a request is out)" : "");
-    }
+    raStartOnce();
+    return sPlayers && raEnsureClient();
 }
 
-/* `ra report` (port_ra_report.c). */
-static void raConsoleReport(void)
+void portRaClientLogout(void)
+{
+    if (sClient != NULL) {
+        rc_client_logout(sClient);
+    }
+    sLoggedIn = sGameLoaded = 0;
+    sBusy = PORT_RA_BUSY_NO;
+    sError[0] = '\0';
+    sGeneration++;
+    portRaPlayReset();
+    portRaLoginForget();
+}
+
+int portRaClientLogin(const char *username, const char *password)
+{
+    if (!portRaClientReady() || sBusy != PORT_RA_BUSY_NO) {
+        return 0;
+    }
+    if (sLoggedIn) {
+        portRaClientLogout();
+    }
+    sBusy = PORT_RA_BUSY_LOGIN;
+    sError[0] = '\0';
+    sGeneration++;
+    rc_client_begin_login_with_password(sClient, username, password, raLoginDone, NULL);
+    return 1;
+}
+
+void portRaClientReport(void)
 {
     if (!sGameLoaded) {
         portConPrintf(0, "ra: no game loaded, so nothing to report\n");
         return;
     }
     portRaReportWrite(sClient, sUserAgent, sRomHash);
-}
-
-void portRaConsole(const char *maybe_verb, const char *maybe_arg)
-{
-    raStartOnce();
-    if (maybe_verb == NULL || raEqI(maybe_verb, "status")) {
-        raConsoleStatus();
-        return;
-    }
-    if (raEqI(maybe_verb, "login")) {
-        if (!sPlayers) {
-            raConsoleStatus();
-            return;
-        }
-        if (maybe_arg == NULL || !portRaUsernameValid(maybe_arg)) {
-            portConPrintf(0, "ra: usage: ra login <username>\n");
-            return;
-        }
-        if (!raEnsureClient()) {
-            portConPrintf(0, "ra: the client could not start (see the log)\n");
-            return;
-        }
-        snprintf(sPendingUser, sizeof(sPendingUser), "%s", maybe_arg);
-        portConPrintf(0, "ra: type the RetroAchievements password for %s and press Enter (Esc cancels).\n", sPendingUser);
-        portConPrintf(0, "ra: it is sent to RetroAchievements once and never stored; only a login token is kept.\n");
-        portConAskSecret(raPasswordTyped, NULL);
-        return;
-    }
-    if (raEqI(maybe_verb, "logout")) {
-        if (sClient != NULL) {
-            rc_client_logout(sClient);
-        }
-        sLoggedIn = 0;
-        sGameLoaded = 0;
-        portRaPlayReset();
-        portRaLoginForget();
-        portConPrintf(0, "ra: logged out; the stored login is deleted\n");
-        return;
-    }
-    if (raEqI(maybe_verb, "report")) {
-        raConsoleReport();
-        return;
-    }
-    if (raEqI(maybe_verb, "sound") || raEqI(maybe_verb, "music")) {
-        (raEqI(maybe_verb, "sound") ? portRaPlaySoundCommand : portRaPlayMusicCommand)(maybe_arg);
-        return;
-    }
-    portConPrintf(0, "ra: commands: ra status, login <username>, logout, report, sound [number], music [number]\n");
 }
