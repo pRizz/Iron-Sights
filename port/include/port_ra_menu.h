@@ -16,7 +16,7 @@
 #include "port_download_page.h"
 
 extern const struct PortDownloadPage portRaAccountPage; /* the folder's Account page */
-extern const struct PortDownloadPage portRaListPage;    /* the folder's Achievement List: text only */
+extern const struct PortDownloadPage portRaListPage;    /* the folder's Achievement List: the index's sentence */
 
 /* ---- the folder's login ---------------------------------------------------- */
 
@@ -34,10 +34,23 @@ int portRaMenuLogin(const char *username, const char *password);
 
 /* ---- the folder's list ------------------------------------------------------ */
 
-/* Grows when the list's lines change (a login, a load, an unlock), so the
- * folder builds its rows again. */
+/* The Achievement List is an index, portRaListPage's sentence and a row for
+ * each group that holds an achievement (port_ra_pages.h); a row opens
+ * portRaGroupPage, that group's achievements, those still to earn first. */
+extern const struct PortDownloadPage portRaGroupPage;
+
+/* Grows when the index or the open group's page changes (a login, a load,
+ * an unlock, another group opened), so the folder builds its rows again. */
 unsigned portRaMenuListSerial(void);
-/* Line i of the folder's list: its kind (PORT_RA_LINE_...), whether its
+/* The index's rows: how many, the group (PORT_RA_GROUP_...) row i opens, or
+ * -1 past the last, and a group's row, "Dam, 2 of 7". */
+int portRaMenuGroupCount(void);
+int portRaMenuGroupAt(int i);
+const char *portRaMenuGroupLabel(int group);
+/* Makes group the one portRaGroupPage shows, and its page's title. */
+void portRaMenuGroupOpen(int group);
+const char *portRaMenuGroupTitle(void);
+/* Line i of the open group's page: its kind (PORT_RA_LINE_...), whether its
  * achievement is earned, and, for a title, the picture slot of its badge
  * (port_ra_badges.h) or -1 for none ready. Past the last: BLANK, 0, -1. */
 int portRaMenuListLineKind(int i);

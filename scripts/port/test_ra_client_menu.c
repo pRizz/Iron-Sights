@@ -111,19 +111,36 @@ static int badgeRequests(const char *maybe_name)
 
 /* ---- the folder's list ------------------------------------------------------ */
 
-/* The list's line that is text, or -1. */
+/* The line of the open group's page that is text, or -1. */
 static int listLine(const char *text)
 {
     char expected[PORT_RA_PAGES_TEXT + 2];
     int i;
 
     snprintf(expected, sizeof(expected), "%s\n", text);
-    for (i = 0; portRaListPage.info_line(i) != NULL; i++) {
-        if (strcmp(portRaListPage.info_line(i), expected) == 0) {
+    for (i = 0; portRaGroupPage.info_line(i) != NULL; i++) {
+        if (strcmp(portRaGroupPage.info_line(i), expected) == 0) {
             return i;
         }
     }
     return -1;
+}
+
+/* 1 when the index's only sentence is text. */
+static int indexIs(const char *text)
+{
+    char expected[PORT_RA_PAGES_TEXT + 2];
+
+    snprintf(expected, sizeof(expected), "%s\n", text);
+    return strcmp(portRaListPage.info_line(0), expected) == 0 && portRaListPage.info_line(1) == NULL;
+}
+
+static int groupIs(int group, const char *row)
+{
+    char expected[PORT_RA_PAGES_TEXT + 2];
+
+    snprintf(expected, sizeof(expected), "%s\n", row);
+    return strcmp(portRaMenuGroupLabel(group), expected) == 0;
 }
 
 static int accountIs(int row, const char *text)
@@ -139,7 +156,8 @@ void caseMenu(void)
     PortRaToastView view;
     char text[2048];
     unsigned serial;
-    int i, runner, sharer, ghost, met;
+    const int dam = PORT_RA_GROUP_MISSION + PORT_RA_LEVEL_DAM, depot = PORT_RA_GROUP_MISSION + PORT_RA_LEVEL_DEPOT;
+    int i, runner, sharer, collector, met;
 
     gTestSetJson = sMenuSetJson;
     portRaRomLoaded(gTestRom, sizeof(gTestRom));
@@ -154,7 +172,10 @@ void caseMenu(void)
     CHECK(!portRaAccountPage.has_files() && !portRaMenuLoggedIn() && portRaMenuCanLogin());
     CHECK(portRaMenuStoredUser()[0] == '\0');
     CHECK(listLine("Log in on the Account page to see the") == 0 && portRaListPage.action_label(0) == NULL);
+    CHECK(strcmp(portRaListPage.info_line(0), "Log in on the Account page to see the\n") == 0);
+    CHECK(portRaMenuGroupCount() == 0 && portRaMenuGroupAt(0) == -1);
     CHECK(portRaListPage.action_label(1) == NULL && !portRaListPage.has_files());
+    CHECK(portRaGroupPage.action_label(0) == NULL && !portRaGroupPage.has_files());
     CHECK(strcmp(portRaMenuWatchAccountLine(0), "Not logged in.\n") == 0);
     CHECK(strstr(portRaMenuWatchAccountLine(1), "main menu") != NULL);
     CHECK(strcmp(portRaMenuWatchListLine(0), "Log in from the main menu's\n") == 0);
@@ -193,22 +214,33 @@ void caseMenu(void)
     testFrames(1);
     CHECK(accountIs(3, "Achievements are active, in casual mode."));
 
-    /* the list: the count, then every achievement under rcheevos' headings; an earned one is its title */
+    /* the list's index: the count, and a row for each group that holds an achievement */
     CHECK(portRaMenuListSerial() != serial);
     serial = portRaMenuListSerial();
-    CHECK(listLine("1 of 5 earned, 5 of 21 points.") == 0);
-    runner = listLine("Dam Runner (5)");
-    ghost = listLine("Depot Ghost (10)");
+    CHECK(indexIs("1 of 5 earned, 5 of 21 points."));
+    CHECK(portRaMenuGroupCount() == 4 && portRaMenuGroupAt(0) == PORT_RA_GROUP_EARNED && portRaMenuGroupAt(1) == dam);
+    CHECK(portRaMenuGroupAt(2) == depot && portRaMenuGroupAt(3) == PORT_RA_GROUP_GENERAL && portRaMenuGroupAt(4) == -1);
+    CHECK(groupIs(PORT_RA_GROUP_EARNED, "Earned (1)") && groupIs(dam, "Dam, 1 of 3"));
+    CHECK(groupIs(depot, "Depot, 0 of 1") && groupIs(PORT_RA_GROUP_GENERAL, "General, 0 of 1"));
+    CHECK(strcmp(portRaMenuGroupLabel(-1), "\n") == 0 && strcmp(portRaMenuGroupLabel(PORT_RA_GROUPS), "\n") == 0);
+    CHECK(portRaGroupPage.info_line(0) == NULL); /* no group is open yet */
+    /* a group's page: those to earn with what they ask, then the earned, each two rows at least */
+    portRaMenuGroupOpen(dam);
+    CHECK(strcmp(portRaMenuGroupTitle(), "Dam\n") == 0 && portRaMenuListSerial() != serial);
+    serial = portRaMenuListSerial();
+    CHECK(listLine("1 of 3 earned.") == 0 && portRaMenuListLineKind(0) == PORT_RA_LINE_NOTE);
+    collector = listLine("Dam Collector (2)");
     sharer = listLine("Shares A Picture (3)");
-    CHECK(runner > 0 && ghost > 0 && sharer > 0 && listLine("Anywhere (1)") > 0 && listLine("Dam Collector (2)") > 0);
+    runner = listLine("Dam Runner (5)");
+    CHECK(collector == 1 && sharer >= collector + 2 && runner >= sharer + 2);
+    CHECK(listLine("Collect in Dam") == collector + 1 && portRaMenuListLineKind(collector + 1) == PORT_RA_LINE_TEXT);
     CHECK(portRaMenuListLineKind(runner) == PORT_RA_LINE_TITLE && portRaMenuListLineEarned(runner));
-    CHECK(portRaMenuListLineKind(ghost) == PORT_RA_LINE_TITLE && !portRaMenuListLineEarned(ghost));
-    CHECK(listLine("Leave Depot unseen") == ghost + 1 && portRaMenuListLineKind(ghost + 1) == PORT_RA_LINE_TEXT);
-    CHECK(listLine("Finish Dam quickly") == -1);
-    for (i = 0, met = 0; portRaListPage.info_line(i) != NULL; i++) {
-        met += portRaMenuListLineKind(i) == PORT_RA_LINE_HEADING;
+    CHECK(listLine("Finish Dam quickly") == runner + 1 && portRaMenuListLineEarned(runner + 1));
+    CHECK(portRaMenuListLineKind(collector) == PORT_RA_LINE_TITLE && !portRaMenuListLineEarned(collector));
+    CHECK(listLine("Depot Ghost (10)") == -1 && listLine("Anywhere (1)") == -1);
+    for (i = 0; portRaGroupPage.info_line(i) != NULL; i++) {
     }
-    CHECK(met >= 2 && portRaMenuListLineKind(i) == PORT_RA_LINE_BLANK && portRaMenuListLineBadge(i) == -1);
+    CHECK(i >= 7 && portRaMenuListLineKind(i) == PORT_RA_LINE_BLANK && portRaMenuListLineBadge(i) == -1);
 
     /* badges. In play nothing is looked for or asked for; a badge with no picture is left out */
     CHECK(badgeRequests(NULL) == 0 && portRaBadgeSlot(7201) == -1 && portRaMenuListLineBadge(runner) == -1);
@@ -247,7 +279,7 @@ void caseMenu(void)
         CHECK(strstr(gTestRequests[i].post, "/Badge/") == NULL || strncmp(gTestRequests[i].post, "https://", 8) == 0);
     }
     CHECK(portRaMenuListLineBadge(runner) == portRaBadgeSlot(7201) && portRaMenuListLineBadge(sharer) >= 0);
-    CHECK(portRaMenuListLineBadge(listLine("Anywhere (1)")) == -1 && portRaMenuListLineBadge(0) == -1);
+    CHECK(portRaMenuListLineBadge(collector) == -1 && portRaMenuListLineBadge(0) == -1); /* 00004 is not there */
     /* what a mission's load warms: the badges that can come up there, and an earned one's
      * only while its pop-up is still up or waiting */
     CHECK(portRaToastHolds(7201) && portRaBadgeDue(portRaBadgeSlot(7201), PORT_RA_LEVEL_DEPOT));
@@ -265,8 +297,16 @@ void caseMenu(void)
     CHECK(!portRaToastHolds(7201) && !portRaBadgeDue(portRaBadgeSlot(7201), PORT_RA_LEVEL_DAM)); /* its pop-up is over */
     gTestMapped = 9;
     testFrames(2);
-    CHECK(portRaMenuListSerial() != serial && listLine("2 of 5 earned, 15 of 21 points.") == 0);
-    CHECK(portRaMenuListLineEarned(listLine("Depot Ghost (10)")) && listLine("Leave Depot unseen") == -1);
+    CHECK(portRaMenuListSerial() != serial && indexIs("2 of 5 earned, 15 of 21 points."));
+    CHECK(groupIs(PORT_RA_GROUP_EARNED, "Earned (2)") && groupIs(depot, "Depot, 1 of 1") && portRaMenuGroupCount() == 4);
+    CHECK(listLine("1 of 3 earned.") == 0 && listLine("Dam Collector (2)") == collector); /* the open page stays Dam's */
+    portRaMenuGroupOpen(PORT_RA_GROUP_EARNED);
+    CHECK(strcmp(portRaMenuGroupTitle(), "Earned\n") == 0 && listLine("2 earned.") == 0);
+    CHECK(listLine("Depot Ghost (10)") > 0 && listLine("Leave Depot unseen") == listLine("Depot Ghost (10)") + 1);
+    CHECK(listLine("Dam Runner (5)") > 0 && listLine("Dam Collector (2)") == -1);
+    portRaMenuGroupOpen(PORT_RA_GROUPS); /* no such group: no page */
+    CHECK(portRaGroupPage.info_line(0) == NULL && strcmp(portRaMenuGroupTitle(), "Achievement List\n") == 0);
+    portRaMenuGroupOpen(depot);
     /* earned, and its pop-up still up or waiting: a mission that loads now warms its badge too */
     CHECK(portRaToastHolds(7202) && portRaBadgeDue(portRaBadgeSlot(7202), PORT_RA_LEVEL_DAM));
     portRaToastReset();
@@ -303,7 +343,7 @@ void caseMenu(void)
     /* Log Out: the login file goes, and the pages say so */
     portRaAccountPage.remove();
     CHECK(accountIs(0, "Not logged in.") && !portRaAccountPage.has_files());
-    CHECK(listLine("Log in on the Account page to see the") == 0);
+    CHECK(listLine("Log in on the Account page to see the") == 0 && portRaMenuGroupCount() == 0);
     CHECK(strcmp(portRaMenuWatchListLine(0), "Log in from the main menu's\n") == 0);
     testReadFile("Data/RetroAchievements/login.ini", text, sizeof(text));
     CHECK(text[0] == '\0' && portRaMenuStoredUser()[0] == '\0');

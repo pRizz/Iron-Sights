@@ -12,7 +12,8 @@
 #include "port_ra_pages.h"
 #include "port_ra_play.h"
 
-#define SHEET_LINES 960 /* the folder's list: 141 achievements take about 450 */
+#define SHEET_LINES 960 /* a group's page: all 141 achievements, earned, take about 500 */
+#define INDEX_LINES 4   /* the index's sentence */
 #define WATCH_LINES 280 /* the watch's: one mission's */
 
 /* ---- the account ------------------------------------------------------------ */
@@ -148,7 +149,14 @@ int portRaMenuLogin(const char *username, const char *password)
 /* ---- the lists -------------------------------------------------------------- */
 
 static PortRaPagesLine sSheetLines[SHEET_LINES];
-static PortRaPagesList sSheet;
+static PortRaPagesList sSheet;     /* the open group's page */
+static PortRaPagesLine sIndexLines[INDEX_LINES];
+static PortRaPagesList sIndexNote; /* the index's sentence above its rows */
+static PortRaPagesIndex sIndex;
+static int sShown[PORT_RA_GROUPS]; /* the groups the index lists, in its order */
+static int sShownCount;
+static int sGroup = -1;            /* the group whose page is open; -1 before any */
+static int sSheetGroup = -1;       /* the group the page was laid out for */
 static unsigned sSheetSerial;      /* grows each time the folder's list is laid out */
 static unsigned sSheetGeneration;  /* the client's generation it was laid out for */
 static int sSheetBuilt;
@@ -174,18 +182,23 @@ static const char *listUnready(const PortRaClientState *state)
     return state->game_loaded ? NULL : "The achievements were not loaded.";
 }
 
-static void itemOf(PortRaPagesItem *item, const rc_client_achievement_t *achievement)
+static void itemOf(PortRaPagesItem *item, const rc_client_achievement_t *achievement, unsigned bucket)
 {
+    memset(item, 0, sizeof(*item));
     item->id = achievement->id;
     item->title = achievement->title;
     item->description = achievement->description;
     item->maybe_measured = achievement->measured_progress;
     item->points = achievement->points;
     item->earned = achievement->unlocked != RC_CLIENT_ACHIEVEMENT_UNLOCKED_NONE;
+    item->challenge = bucket == RC_CLIENT_ACHIEVEMENT_BUCKET_ACTIVE_CHALLENGE;
+    item->almost = bucket == RC_CLIENT_ACHIEVEMENT_BUCKET_ALMOST_THERE;
+    item->unsupported = bucket == RC_CLIENT_ACHIEVEMENT_BUCKET_UNSUPPORTED;
 }
 
-/* The folder's list: every achievement under rcheevos' own headings (Locked,
- * Unlocked and the rest), an earned one on a line of its own. */
+/* The folder's list: the index's counts, and the open group's page with
+ * those still to earn first. Laid out when the set changes or another
+ * group is opened, never while it is drawn. */
 static void sheetBuild(void)
 {
     PortRaClientState state;
@@ -193,48 +206,115 @@ static void sheetBuild(void)
     rc_client_user_game_summary_t summary;
     char text[96];
     unsigned b, a;
+    int pass, group;
 
     portRaClientState(&state);
-    if (sSheetBuilt && sSheetGeneration == state.generation) {
+    if (sSheetBuilt && sSheetGeneration == state.generation && sSheetGroup == sGroup) {
         return;
     }
     sSheetBuilt = 1;
     sSheetGeneration = state.generation;
+    sSheetGroup = sGroup;
     sSheetSerial++;
+    sShownCount = 0;
+    memset(&sIndex, 0, sizeof(sIndex));
+    portRaPagesBegin(&sIndexNote, sIndexLines, INDEX_LINES, PORT_RA_PAGES_SHEET_WIDTH, PORT_RA_PAGES_SHEET_ROWS);
     portRaPagesBegin(&sSheet, sSheetLines, SHEET_LINES, PORT_RA_PAGES_LIST_WIDTH, PORT_RA_PAGES_SHEET_ROWS);
-    if (listUnready(&state) != NULL) {
-        portRaPagesNote(&sSheet, listUnready(&state));
+    portRaPagesEntryRows(&sSheet, PORT_RA_PAGES_LIST_ENTRY);
+    list = listUnready(&state) != NULL ? NULL
+                                       : rc_client_create_achievement_list(state.client, RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE,
+                                                                           RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
+    if (list == NULL) {
+        const char *why = listUnready(&state) != NULL ? listUnready(&state) : "The achievements were not loaded.";
+
+        portRaPagesNote(&sIndexNote, why);
+        portRaPagesNote(&sSheet, why);
         return;
     }
     memset(&summary, 0, sizeof(summary));
     rc_client_get_user_game_summary(state.client, &summary);
     snprintf(text, sizeof(text), "%u of %u earned, %u of %u points.", summary.num_unlocked_achievements,
              summary.num_core_achievements, summary.points_unlocked, summary.points_core);
-    portRaPagesNote(&sSheet, text);
-    list = rc_client_create_achievement_list(state.client, RC_CLIENT_ACHIEVEMENT_CATEGORY_CORE,
-                                             RC_CLIENT_ACHIEVEMENT_LIST_GROUPING_LOCK_STATE);
-    if (list == NULL) {
-        return;
-    }
-    for (b = 0; b < list->num_buckets; b++) {
-        portRaPagesHeading(&sSheet, list->buckets[b].label);
-        for (a = 0; a < list->buckets[b].num_achievements; a++) {
-            PortRaPagesItem item;
-
-            if (list->buckets[b].achievements[a]->id >= PORT_RA_WARNING_ID) {
-                continue; /* the server's own notices are not achievements */
+    portRaPagesNote(&sIndexNote, text);
+    for (pass = 0; pass < 3; pass++) { /* count, then the open group's to earn, then its earned */
+        if (pass == 1) {
+            if (sGroup < 0 || sGroup >= PORT_RA_GROUPS) {
+                break;
             }
-            itemOf(&item, list->buckets[b].achievements[a]);
-            portRaPagesItem(&sSheet, &item, 1);
+            portRaPagesGroupNote(text, sizeof(text), &sIndex, sGroup);
+            portRaPagesNote(&sSheet, text);
+        }
+        for (b = 0; b < list->num_buckets; b++) {
+            for (a = 0; a < list->buckets[b].num_achievements; a++) {
+                PortRaPagesItem item;
+
+                if (list->buckets[b].achievements[a]->id >= PORT_RA_WARNING_ID) {
+                    continue; /* the server's own notices are not achievements */
+                }
+                itemOf(&item, list->buckets[b].achievements[a], list->buckets[b].bucket_type);
+                if (pass == 0) {
+                    portRaPagesIndexAdd(&sIndex, &item);
+                } else if ((pass == 2) == (item.earned != 0) && portRaPagesGroupHolds(sGroup, &item)) {
+                    portRaPagesItem(&sSheet, &item, 0);
+                }
+            }
         }
     }
     rc_client_destroy_achievement_list(list);
+    for (group = 0; group < PORT_RA_GROUPS; group++) {
+        if (sIndex.total[group] != 0) {
+            sShown[sShownCount++] = group;
+        }
+    }
 }
 
 unsigned portRaMenuListSerial(void)
 {
     sheetBuild();
     return sSheetSerial;
+}
+
+static const char *sheetIndexLine(int i)
+{
+    sheetBuild();
+    return (i >= 0 && i < sIndexNote.count) ? sIndexNote.lines[i].text : NULL;
+}
+
+int portRaMenuGroupCount(void)
+{
+    sheetBuild();
+    return sShownCount;
+}
+
+int portRaMenuGroupAt(int i)
+{
+    sheetBuild();
+    return (i >= 0 && i < sShownCount) ? sShown[i] : -1;
+}
+
+const char *portRaMenuGroupLabel(int group)
+{
+    static char label[PORT_RA_GROUPS][48];
+
+    if (group < 0 || group >= PORT_RA_GROUPS) {
+        return "\n";
+    }
+    sheetBuild();
+    portRaPagesGroupRow(label[group], sizeof(label[group]), &sIndex, group);
+    return label[group];
+}
+
+void portRaMenuGroupOpen(int group)
+{
+    sGroup = (group >= 0 && group < PORT_RA_GROUPS) ? group : -1;
+}
+
+const char *portRaMenuGroupTitle(void)
+{
+    static char title[48];
+
+    snprintf(title, sizeof(title), "%s\n", sGroup >= 0 ? portRaPagesGroupName(sGroup) : "Achievement List");
+    return title;
 }
 
 static const char *sheetListLine(int i)
@@ -270,6 +350,10 @@ static int noFiles(void)
 }
 
 const struct PortDownloadPage portRaListPage = {
+    sheetIndexLine, noAction, nothing, noFiles, nothing, NULL, NULL, NULL,
+};
+
+const struct PortDownloadPage portRaGroupPage = {
     sheetListLine, noAction, nothing, noFiles, nothing, NULL, NULL, NULL,
 };
 
@@ -318,7 +402,7 @@ static void watchBuild(void)
                 if (achievement->id >= PORT_RA_WARNING_ID || (level >= 0 ? (named & (1u << level)) == 0 : named != 0)) {
                     continue;
                 }
-                itemOf(&item, achievement);
+                itemOf(&item, achievement, list->buckets[b].bucket_type);
                 if (pass == 0) {
                     total++;
                     earned += item.earned != 0;

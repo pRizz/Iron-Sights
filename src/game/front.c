@@ -4211,7 +4211,11 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
        /* ACHIEVEMENTS (FORK-136, RA-004): the RetroAchievements account, the
         * achievement list, and the pop-up and sound settings. Only a build with
         * GE_RETROACHIEVEMENTS has a row that opens them. */
-       PORT_SHEET_IS_ACHIEVEMENTS, PORT_SHEET_IS_RA_ACCOUNT, PORT_SHEET_IS_RA_LIST, PORT_SHEET_COUNT };
+       PORT_SHEET_IS_ACHIEVEMENTS, PORT_SHEET_IS_RA_ACCOUNT, PORT_SHEET_IS_RA_LIST,
+       /* one group of the list (a mission's achievements, the earned): the
+        * list is an index whose rows open it. A row's page number is
+        * PORT_SHEET_COUNT plus the group, which portRaMenuGroupOpen takes. */
+       PORT_SHEET_IS_RA_GROUP, PORT_SHEET_COUNT };
 /* The Options folder's rows, top to bottom, at the Files menu's own row
  * coordinates (y 0xDC, pitch 0x20). Each is a submenu:
  *
@@ -4246,7 +4250,7 @@ static const char *const port_sheet_title[PORT_SHEET_COUNT] = { "GAMEPLAY\n", "C
         "UPDATES\n",   /* FORK-095 */
         "RESET SETTINGS\n",   /* FORK-103 */
         "WHAT'S NEW\n",   /* FORK-117 */
-        "ACHIEVEMENTS\n", "ACCOUNT\n", "ACHIEVEMENT LIST\n" };   /* FORK-136 */
+        "ACHIEVEMENTS\n", "ACCOUNT\n", "ACHIEVEMENT LIST\n", "ACHIEVEMENTS\n" };   /* FORK-136; a group's is its name */
 static s32 port_options_row_highlighted = -1; /* row under the cursor, -1 = on a tab */
 /* The folder's hubs: GAMEPLAY and AUDIO VISUAL reuse this folder screen to list
  * their pages, numbered; -1 means the folder's own three rows. A page's
@@ -4307,7 +4311,8 @@ s32 portMenuHarnessSheet(char first, char second)
 #ifdef GE_RETROACHIEVEMENTS
                         : (second == 'y') ? PORT_SHEET_IS_ACHIEVEMENTS   /* GE_MENU=zy (FORK-136) */
                         : (second == 'n') ? PORT_SHEET_IS_RA_ACCOUNT     /* GE_MENU=zn: the account */
-                        : (second == 'l') ? PORT_SHEET_IS_RA_LIST        /* GE_MENU=zl: the list */
+                        : (second == 'l') ? PORT_SHEET_IS_RA_LIST        /* GE_MENU=zl: the list's index */
+                        : (second == 'k') ? PORT_SHEET_IS_RA_GROUP       /* GE_MENU=zk: the group GE_RAGROUP numbers */
 #endif
                         : PORT_SHEET_IRONSIGHTS;
     }
@@ -4620,7 +4625,7 @@ Gfx *constructor_menu1B_portoptions(Gfx *DL)
 _Static_assert(PORT_WHATS_NEW_SHEET_ROWS == PORT_SHEET_PAGE_ROWS, "What's New lays its lines out in pages of this many rows (FORK-117)");
 #ifdef GE_RETROACHIEVEMENTS
 _Static_assert(PORT_RA_PAGES_SHEET_ROWS == PORT_SHEET_PAGE_ROWS, "the achievement list keeps an entry on one page of this many rows (FORK-136)");
-#define PORT_SHEET_RA_BADGE 16   /* a badge's side beside its title: a row is 20 apart */
+#define PORT_SHEET_RA_BADGE 36   /* a badge's side beside its entry: two rows, which are 20 apart */
 #endif
 /* Two-column sheets (Gameplay Options) have no APPLY row and no heading,
  * so each column also uses the heading's and APPLY's lines: 14 rows. */
@@ -5138,7 +5143,8 @@ static const struct PortDownloadPage *portSheetDownloadPage(s32 kind)
          : (kind == PORT_SHEET_IS_WHATSNEW) ? &portWhatsNewPage   /* FORK-117: text, and Full List on GitHub */
 #ifdef GE_RETROACHIEVEMENTS
          : (kind == PORT_SHEET_IS_RA_ACCOUNT) ? &portRaAccountPage   /* FORK-136: the state, Log In, Log Out */
-         : (kind == PORT_SHEET_IS_RA_LIST) ? &portRaListPage         /* FORK-136: text only */
+         : (kind == PORT_SHEET_IS_RA_LIST) ? &portRaListPage         /* FORK-136: the index's sentence */
+         : (kind == PORT_SHEET_IS_RA_GROUP) ? &portRaGroupPage       /* FORK-136: a group's achievements, text only */
 #endif
 #ifdef GE_UPDATER
          : (kind == PORT_SHEET_IS_UPDATES) ? &portUpdatesPage   /* FORK-095 */
@@ -5192,6 +5198,12 @@ static s32 portOptionsRowKind(s32 r)
 /** A picker row's text: the page's name in the sheets' lowercase. */
 static const char *portSheetPageLabel(s32 kind)
 {
+#ifdef GE_RETROACHIEVEMENTS
+    if (kind >= PORT_SHEET_COUNT)
+    {   /* FORK-136: a row of the achievement list's index, "Dam, 2 of 7" */
+        return portRaMenuGroupLabel(kind - PORT_SHEET_COUNT);
+    }
+#endif
     switch (kind)
     {
         case PORT_SHEET_GENERAL:  return "General Settings\n";
@@ -5712,8 +5724,17 @@ static void portSheetBuild(s32 kind)
 #endif
 #ifdef GE_RETROACHIEVEMENTS
     if (kind == PORT_SHEET_IS_ACHIEVEMENTS) { src = port_sheet_rows_is_achievements; n = sizeof(port_sheet_rows_is_achievements) / sizeof(port_sheet_rows_is_achievements[0]); }
-    if (kind == PORT_SHEET_IS_RA_LIST)
+    if (kind == PORT_SHEET_IS_RA_LIST || kind == PORT_SHEET_IS_RA_GROUP)
     {   /* FORK-136: these rows are this layout of the list; a later one builds them again */
+#ifndef TARGET_N64
+        extern char *getenv(const char *);
+        const char *e = getenv("GE_RAGROUP");
+
+        if (kind == PORT_SHEET_IS_RA_GROUP && port_sheet_depth == 0 && e != NULL && e[0] >= '0' && e[0] <= '9')
+        {   /* GE_MENU=zk GE_RAGROUP=n: group n's page, for a picture. Never set in midas.ini. */
+            portRaMenuGroupOpen((e[1] >= '0' && e[1] <= '9') ? (e[0] - '0') * 10 + (e[1] - '0') : e[0] - '0');
+        }
+#endif
         port_ra_list_serial = portRaMenuListSerial();
     }
 #endif
@@ -5851,6 +5872,20 @@ static void portSheetBuild(s32 kind)
             port_sheet_rows++;
         }
     }
+#ifdef GE_RETROACHIEVEMENTS
+    if (kind == PORT_SHEET_IS_RA_LIST)
+    {   /* FORK-136: under the index's sentence, a row for each group that holds an achievement */
+        s32 k;
+
+        for (k = 0; k < portRaMenuGroupCount() && port_sheet_rows < PORT_SHEET_ROWS_MAX; k++)
+        {
+            port_sheet_row_kind[port_sheet_rows] = SHROW_GOSHEET;
+            port_sheet_row_opt[port_sheet_rows] = -1;
+            port_sheet_row_bind[port_sheet_rows] = PORT_SHEET_COUNT + portRaMenuGroupAt(k);
+            port_sheet_rows++;
+        }
+    }
+#endif
     if (kind == PORT_SHEET_DISPLAY || kind == PORT_SHEET_GAMEPLAY)
     {   /* a picker: just its pages */
         const s32 *pages = (kind == PORT_SHEET_DISPLAY) ? port_sheet_display_pages : port_sheet_gameplay_pages;
@@ -8239,6 +8274,20 @@ static const char *portSheetTitle(void)
         sprintf(text, "P%d REBIND\n", (s32) (port_sheet_player + 1));
         return text;
     }
+#ifdef GE_RETROACHIEVEMENTS
+    if (port_sheet_kind == PORT_SHEET_IS_RA_GROUP)
+    {   /* FORK-136: the group's name, in the titles' capitals */
+        const char *name = portRaMenuGroupTitle();
+        s32 i;
+
+        for (i = 0; name[i] != '\0' && i < (s32) sizeof(text) - 1; i++)
+        {
+            text[i] = (name[i] >= 'a' && name[i] <= 'z') ? (char) (name[i] - 'a' + 'A') : name[i];
+        }
+        text[i] = '\0';
+        return text;
+    }
+#endif
     return port_sheet_title[port_sheet_kind];
 }
 
@@ -8545,6 +8594,12 @@ static const char *portSheetHelpKey(s32 row)
             break;
         case SHROW_BIND:         return "@bind";
         case SHROW_GOSHEET:
+#ifdef GE_RETROACHIEVEMENTS
+            if (port_sheet_row_bind[row] >= PORT_SHEET_COUNT)
+            {   /* FORK-136: a group of the achievement list */
+                return "@ra_group";
+            }
+#endif
             switch (port_sheet_row_bind[row])
             {
                 case PORT_SHEET_MOUSEKB:    return "@page_mousekb";
@@ -8572,6 +8627,7 @@ static const char *portSheetHelpKey(s32 row)
                 case PORT_SHEET_IS_ACHIEVEMENTS: return "@page_is_achievements";   /* FORK-136 */
                 case PORT_SHEET_IS_RA_ACCOUNT:   return "@page_is_ra_account";
                 case PORT_SHEET_IS_RA_LIST:      return "@page_is_ra_list";
+                case PORT_SHEET_IS_RA_GROUP:     return "@ra_group";
             }
             break;
     }
@@ -8820,7 +8876,8 @@ void interface_menu1C_portsheet(void)
     portSheetListAnimTick();
     portSheetHelpTick();
 #ifdef GE_RETROACHIEVEMENTS
-    if (port_sheet_kind == PORT_SHEET_IS_RA_LIST && portRaMenuListSerial() != port_ra_list_serial)
+    if ((port_sheet_kind == PORT_SHEET_IS_RA_LIST || port_sheet_kind == PORT_SHEET_IS_RA_GROUP)
+        && portRaMenuListSerial() != port_ra_list_serial)
     {   /* FORK-136: the list changed under the page (a login's set arrived): its rows again, on the same screen */
         const s32 page = port_sheet_page;
 
@@ -9556,6 +9613,13 @@ void interface_menu1C_portsheet(void)
                     portDlgOpen(dl->remove_prompt, "Yes\n", "No\n", 0);
                 }
             }
+#ifdef GE_RETROACHIEVEMENTS
+            else if (port_sheet_row_kind[row] == SHROW_GOSHEET && port_sheet_row_bind[row] >= PORT_SHEET_COUNT)
+            {   /* FORK-136: a row of the achievement list's index opens its group's page */
+                portRaMenuGroupOpen(port_sheet_row_bind[row] - PORT_SHEET_COUNT);
+                portSheetOpen(PORT_SHEET_IS_RA_GROUP);
+            }
+#endif
             else if (port_sheet_row_kind[row] == SHROW_GOSHEET)
             {
                 portSheetOpen(port_sheet_row_bind[row]);
@@ -9925,7 +9989,11 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
                 lcolour = (port_sheet_row_bind[row] > 0) ? PORT_SHEET_COL_NOTE : lcolour;
             }
             else if (port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_LIST)
-            {   /* FORK-136: headings and titles in full ink, descriptions lighter, an earned one's title dim */
+            {   /* FORK-136: the index's sentence in the lighter ink, its rows in full */
+                lcolour = PORT_SHEET_COL_NOTE;
+            }
+            else if (port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_GROUP)
+            {   /* FORK-136: titles in full ink, descriptions lighter, an earned one's title dim */
                 const s32 line = portRaMenuListLineKind(port_sheet_row_bind[row]);
 
                 lcolour = (line == PORT_RA_LINE_TEXT || line == PORT_RA_LINE_NOTE) ? PORT_SHEET_COL_NOTE
@@ -9986,10 +10054,10 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
         x = portSheetSlotLabelX(slot);
         y = portSheetSlotY(slot);
 #ifdef GE_RETROACHIEVEMENTS
-        if (row >= 0 && port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_LIST)
+        if (row >= 0 && port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_GROUP)
         {   /* FORK-136: an entry's lines start a badge's width in, and its
-             * title has the badge beside it when the picture is ready (dark
-             * until the achievement is earned) */
+             * title has the badge beside it, two rows high, when the picture
+             * is ready (dark until the achievement is earned) */
             extern Gfx *portRaBadgeDraw(Gfx *g, s32 slot, f32 x, f32 y, f32 size, u32 alpha, s32 dim);
             const s32 line = portRaMenuListLineKind(port_sheet_row_bind[row]);
 
@@ -9999,7 +10067,7 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
                                      (f32) PORT_SHEET_RA_BADGE, 0xFF, !portRaMenuListLineEarned(port_sheet_row_bind[row]));
                 DL = microcode_constructor(DL);
             }
-            if (line == PORT_RA_LINE_TITLE || line == PORT_RA_LINE_MORE || line == PORT_RA_LINE_TEXT)
+            if (line != PORT_RA_LINE_NOTE)
             {
                 x += PORT_SHEET_RA_BADGE + 4;
             }

@@ -104,6 +104,11 @@ void portRaPagesBegin(PortRaPagesList *list, PortRaPagesLine *lines, int capacit
     list->rows = rows < 1 ? 1 : rows;
 }
 
+void portRaPagesEntryRows(PortRaPagesList *list, int rows)
+{
+    list->entry = rows < 1 ? 1 : rows > list->rows ? list->rows : rows;
+}
+
 void portRaPagesHeading(PortRaPagesList *list, const char *text)
 {
     portRaToastAscii(list->heading, sizeof(list->heading), text);
@@ -139,7 +144,7 @@ void portRaPagesItem(PortRaPagesList *list, const PortRaPagesItem *item, int bri
     char text[PORT_RA_TOAST_TEXT];
     char measured[24];
     const int with_text = !(brief && item->earned);
-    int needed;
+    int lines, needed;
 
     portRaToastAscii(name, sizeof(name), item->title);
     portRaToastAscii(text, sizeof(text), with_text ? item->description : "");
@@ -149,7 +154,8 @@ void portRaPagesItem(PortRaPagesList *list, const PortRaPagesItem *item, int bri
     } else {
         snprintf(title, sizeof(title), "%s (%u)", name, item->points);
     }
-    needed = wrapCount(title, list->width) + wrapCount(text, list->width);
+    lines = wrapCount(title, list->width) + wrapCount(text, list->width);
+    needed = lines < list->entry ? list->entry : lines;
     if (list->heading[0] != '\0') {
         /* a blank line above a heading that does not start a screen */
         const int gap = list->count % list->rows != 0;
@@ -164,6 +170,9 @@ void portRaPagesItem(PortRaPagesList *list, const PortRaPagesItem *item, int bri
     }
     listWrap(list, PORT_RA_LINE_TITLE, PORT_RA_LINE_MORE, title, item->id, item->earned);
     listWrap(list, PORT_RA_LINE_TEXT, PORT_RA_LINE_TEXT, text, 0u, item->earned);
+    for (; lines < list->entry; lines++) {
+        listPush(list, PORT_RA_LINE_BLANK, "", 0, 0u, 0);
+    }
 }
 
 void portRaPagesNote(PortRaPagesList *list, const char *text)
@@ -178,6 +187,89 @@ void portRaPagesNote(PortRaPagesList *list, const char *text)
 int portRaPagesScreens(const PortRaPagesList *list)
 {
     return list->count == 0 ? 1 : (list->count + list->rows - 1) / list->rows;
+}
+
+/* ---- the list's groups ------------------------------------------------------ */
+
+typedef char GroupsAreNumbered[(PORT_RA_GROUP_GENERAL == PORT_RA_GROUP_MISSION + PORT_RA_LEVELS) ? 1 : -1];
+
+int portRaPagesGroupHolds(int group, const PortRaPagesItem *item)
+{
+    if (group == PORT_RA_GROUP_EARNED) {
+        return item->earned != 0;
+    }
+    if (group == PORT_RA_GROUP_CHALLENGES) {
+        return item->challenge && !item->earned;
+    }
+    if (group == PORT_RA_GROUP_ALMOST) {
+        return item->almost && !item->earned;
+    }
+    if (group == PORT_RA_GROUP_UNSUPPORTED) {
+        return item->unsupported && !item->earned;
+    }
+    if (group == PORT_RA_GROUP_GENERAL) {
+        return portRaLevelsNamed(item->description) == 0;
+    }
+    if (group >= PORT_RA_GROUP_MISSION && group < PORT_RA_GROUP_GENERAL) {
+        return (portRaLevelsNamed(item->description) & (1u << (group - PORT_RA_GROUP_MISSION))) != 0;
+    }
+    return 0;
+}
+
+void portRaPagesIndexAdd(PortRaPagesIndex *index, const PortRaPagesItem *item)
+{
+    int group;
+
+    for (group = 0; group < PORT_RA_GROUPS; group++) {
+        if (portRaPagesGroupHolds(group, item)) {
+            index->total[group]++;
+            index->earned[group] = (unsigned short) (index->earned[group] + (item->earned != 0));
+        }
+    }
+}
+
+/* 1 for a group that mixes the earned with those to earn: its row and its
+ * page say how many of its achievements are earned. */
+static int groupCounts(int group)
+{
+    return group >= PORT_RA_GROUP_MISSION && group <= PORT_RA_GROUP_GENERAL;
+}
+
+const char *portRaPagesGroupName(int group)
+{
+    return group == PORT_RA_GROUP_EARNED        ? "Earned"
+           : group == PORT_RA_GROUP_CHALLENGES  ? "Challenges Under Way"
+           : group == PORT_RA_GROUP_ALMOST      ? "Almost There"
+           : group == PORT_RA_GROUP_GENERAL     ? "General"
+           : group == PORT_RA_GROUP_UNSUPPORTED ? "Cannot Be Earned Here"
+                                                : portRaLevelName(group - PORT_RA_GROUP_MISSION);
+}
+
+void portRaPagesGroupRow(char *out, int size, const PortRaPagesIndex *index, int group)
+{
+    if (group < 0 || group >= PORT_RA_GROUPS) {
+        snprintf(out, (size_t) size, "\n");
+    } else if (groupCounts(group)) {
+        snprintf(out, (size_t) size, "%s, %u of %u\n", portRaPagesGroupName(group), (unsigned) index->earned[group],
+                 (unsigned) index->total[group]);
+    } else {
+        snprintf(out, (size_t) size, "%s (%u)\n", portRaPagesGroupName(group), (unsigned) index->total[group]);
+    }
+}
+
+void portRaPagesGroupNote(char *out, int size, const PortRaPagesIndex *index, int group)
+{
+    const unsigned total = (group >= 0 && group < PORT_RA_GROUPS) ? index->total[group] : 0u;
+
+    if (group >= 0 && group < PORT_RA_GROUPS && groupCounts(group)) {
+        snprintf(out, (size_t) size, "%u of %u earned.", (unsigned) index->earned[group], total);
+    } else {
+        snprintf(out, (size_t) size, "%u %s.", total,
+                 group == PORT_RA_GROUP_EARNED       ? "earned"
+                 : group == PORT_RA_GROUP_CHALLENGES ? "under way"
+                 : group == PORT_RA_GROUP_ALMOST     ? "almost there"
+                                                     : "cannot be earned in this build");
+    }
 }
 
 /* ---- the account ------------------------------------------------------------ */

@@ -35,6 +35,7 @@ static PortRaPagesItem item(unsigned id, const char *title, const char *descript
 {
     PortRaPagesItem made;
 
+    memset(&made, 0, sizeof(made));
     made.id = id;
     made.title = title;
     made.description = description;
@@ -584,9 +585,12 @@ static void caseSettings(void)
     CHECK(!portRaToastHolds(71u) && !portRaToastHolds(72u));
 }
 
+void caseGroups(void); /* test_ra_menu_groups.c */
+
 int main(void)
 {
     caseList();
+    caseGroups();
     caseAccount();
     caseKeyboard();
     caseMasked();

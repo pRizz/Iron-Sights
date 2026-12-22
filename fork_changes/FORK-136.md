@@ -13,7 +13,9 @@ achievements on Dam and Runway and marked it done on 2026-12-21. RA-004
 (the menus: the Achievements subsection, the account page and its
 keyboard, the achievement list and the badges) is built and checked by
 harness, stand-in server and hidden captures (2026-12-22), and waits for
-the owner's play-test before it is called done. The
+the owner's play-test before it is called done; after the owner's first
+look the same day, its Achievement List became an index of groups, each
+on a page of its own, with badges two rows high. The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
@@ -792,20 +794,46 @@ RetroAchievements. Neither had the fork.
   - With a real keyboard, TYPE WITH KEYBOARD takes any printable
     character (the name keyboard still refuses `|`, `<` and a leading
     `#`), Enter is OK and Esc is BACK.
-- **The Achievement List in the Options folder** is every achievement of
-  the set under rcheevos' own headings (Locked, Unlocked, Unsupported
-  and the rest, as it groups them), after a line with the totals: each
-  one's title and points, its description under it, and its badge beside
-  the title. An earned one takes its title's line alone, drawn dim; one
-  not yet earned has its badge drawn dark. Thirteen rows a screen, turned
-  with the folder's Next and Previous tabs; an entry that fits a screen
-  is never split over two, and a heading is on its first entry's screen.
-  The page is laid out again when the client's state changes (a login, a
-  load, an unlock), not while it is drawn. The real set's 141 would
-  come to about 35 screens with none earned (an estimate from its
-  lines; the real set has not been listed here), and the folder holds
-  1,024 rows under the switch for it (`PORT_SHEET_ROWS_MAX`, 80
-  otherwise). Logged out, it says to log in on the Account page.
+- **The Achievement List in the Options folder** is an index: a line
+  with the totals ("12 of 141 earned, 60 of 990 points."), then a row for
+  each group that holds an achievement, which opens that group's page.
+  - **The groups**, in the index's order (`PORT_RA_GROUP_...`,
+    `port_ra_pages.c`, pure): Earned ("Earned (12)"); Challenges Under
+    Way and Almost There, rcheevos' own two groups of those still to
+    earn; one for each of the twenty missions whose name a description
+    holds ("Dam, 2 of 7", the count its earned; `port_ra_levels.c`, the
+    reading the watch's list and the challenge cards use, so one that
+    names two missions is under both); General, those that name none;
+    and Cannot Be Earned Here, those this build cannot work out. A group
+    with nothing in it has no row, so the index is two screens at most.
+  - **A group's page** is titled with the group's name and starts with a
+    line of its count ("2 of 7 earned."), then its achievements, those
+    still to earn first and the earned after: each one's title and
+    points, its description under it, and its badge beside them, 36 units
+    a side, which is two of the folder's rows (`PORT_SHEET_RA_BADGE`;
+    78 pixels at 720p for a picture of 64). Every entry takes two rows
+    at least, so an earned one shows its description too, with its title
+    drawn dim; one not yet earned has its badge drawn dark. The text is
+    37 characters a line beside the badge. Thirteen rows a screen, four
+    to six entries, turned with the folder's Next and Previous tabs; an
+    entry that fits a screen is never split over two.
+  - The index and the open page are laid out again when the client's
+    state changes (a login, a load, an unlock) or another group is
+    opened, not while they are drawn. Logged out, the index says to log
+    in on the Account page and has no rows.
+  - **This replaced the list as first built** (commit `145df7b3`, the
+    same day): every achievement on one run of screens under rcheevos'
+    headings, the earned last and on a line each, with a badge of 16
+    units. The owner's first look (2026-12-22) found only locked ones:
+    with the real set the earned sat about 35 screens of Next away. The
+    owner asked for a page for each kind and larger badges, and chose
+    the two-row badge over a three-row one (56 units, which would
+    stretch a 64-pixel picture 1.9 to 2.8 times). How the real set
+    divides among the missions is not known here: it has not been
+    listed from this work, and an achievement whose wording names no
+    mission is under General. The folder still holds 1,024 rows under
+    the switch (`PORT_SHEET_ROWS_MAX`, 80 otherwise), which a page of
+    every achievement earned would need about 450 of.
 - **The Achievement List on the watch** is the mission being played:
   the achievements whose description names it (`port_ra_levels.c`), or,
   outside a solo mission, those that name none; those still to earn
@@ -813,11 +841,14 @@ RetroAchievements. Neither had the fork.
   rows a screen with Next (which says "1 of 3") and Previous, and no
   badges: the watch's rows are text. It says "Every achievement is
   listed in the main menu's options." The whole set on the watch would
-  be far more screens than the folder's 35 or so, at seven rows of 29
-  characters; the owner confirmed the mission's list on 2026-12-22.
+  be far more screens than the 35 or so the folder's single list came
+  to, at seven rows of 29 characters; the owner confirmed the mission's
+  list on 2026-12-22, and it was left as it is when the folder's list
+  was divided into groups.
 - **Badges** are RetroAchievements' own pictures, one for each
   achievement, shown in an unlock's pop-up, a challenge's pop-up and
-  card, and beside each title of the folder's list.
+  card (20 units a side), and beside each entry of a group's page in
+  the folder's list (36 units).
   - **Fetched and kept** by `port/src/port_ra_badges.c`: when a set has
     loaded, each achievement's badge is looked for in
     `Data/RetroAchievements/Badges/<name>.png`, and one not there is
@@ -871,8 +902,11 @@ RetroAchievements. Neither had the fork.
     draw calls, and nothing is drawn while none is shown. A pop-up or a
     card adds one badge to its own count above; four cards and a pop-up,
     the most play can show, add 20 triangles and 10 draw calls, about 3
-    microseconds at FORK-111's 155 ns a triangle. A screen of the
-    folder's list has at most six. The warm-up frames draw each due
+    microseconds at FORK-111's 155 ns a triangle. A screen of a group's
+    page in the folder's list has at most six, 24 triangles and 12 draw
+    calls, as the single list's screen had; each covers five times the
+    area it did at 16 units (36 by 36 against 16 by 16), in a menu,
+    where nothing else is drawn but the folder. The warm-up frames draw each due
     badge once (at most 64 a frame, 192 over the three). Achievement
     Pop-ups at Off and Challenge Marks at Off draw none in play; the
     list has no setting, and draws none unless it is open.
@@ -885,9 +919,11 @@ RetroAchievements. Neither had the fork.
     Options folder* are sheets like the folder's others. Keyboard and
     gamepad: the stick, the D-pad or the arrow keys move the crosshair, A
     or Enter presses the row, button or tab under it, left and right
-    change a setting, and B or Esc goes back a screen and then out. The
-    list's screens turn with the folder's Next tab, pointed at and
-    pressed (the crosshair stays on it, so each further press turns
+    change a setting, and B or Esc goes back a screen and then out. A
+    row of the list's index is pressed like any row that opens a page,
+    and B, Esc or Previous on a group's first screen goes back to the
+    index. A page's screens turn with the folder's Next tab, pointed at
+    and pressed (the crosshair stays on it, so each further press turns
     another), and back with Previous or B. Mouse: the crosshair and a
     click. The Yes/No of Log Out takes each as the downloads' Remove
     does.
@@ -937,15 +973,18 @@ request transport), `CMakeLists.txt`, `.gitignore` (`port/third_party` is
 tracked), `.bright-builds-rules-checks.tsv` (the vendored folder's length
 exception) and `tools/THIRD_PARTY_NOTICES.txt` (rcheevos' licence, marked
 as in no release yet). RA-004 added: `src/game/front.c` (about 390 lines
-under the switch: three sheet kinds with their rows, titles, page labels
-and harness letters `GE_MENU=zy`, `zn` and `zl`; the login's two steps;
+under the switch: four sheet kinds with their rows, titles, page labels
+and harness letters `GE_MENU=zy`, `zn`, `zl` and, for the group
+`GE_RAGROUP` numbers, `zk`; the index's rows, which are page rows
+numbered past the last page (`PORT_SHEET_COUNT` plus the group), and
+their press, label and help line; the login's two steps;
 the keyboard's extended form; the list's badges and inks; `GE_OSK=user`,
 `password` or `symbols` over the Account page for a picture. Compiled
-without the switch: the three kinds' names in the sheet enum, the
+without the switch: the four kinds' names in the sheet enum, the
 keyboard's font macros, which now ask `PORT_OSK_SMALL`, the same test as
 before while no login keyboard is up, and one change to every download
 page, the blank row above the buttons, now left out of a page that has
-no button, which only the Achievement List is), `port/src/port_watchpages.c`
+no button, which only the Achievement List's two are), `port/src/port_watchpages.c`
 and `port_watchpages.h` (three pages after What's New, their rows,
 labels and actions under the switch; **the page numbers after What's
 New moved up by three in every build**, since the enum names them
@@ -1761,3 +1800,68 @@ challenge cards open at once; and the real set's rich presence line.
   forms its PNGs come in are not known; the Enhanced fonts on these
   pages; and a controller's press of the Achievement Challenges
   control, left from RA-003.
+
+**Validation (RA-004, the list's groups and two-row badges, 2026-12-22):**
+
+- `bash scripts/port/test_ra_menu.sh`, 32 and 64 bits, gained
+  `scripts/port/test_ra_menu_groups.c` (a file of its own:
+  `test_ra_menu.c` is near the length limit): the groups' numbers and
+  names; which groups hold an achievement (the mission its description
+  names, two missions for the name two share, General for none or for
+  no description, the three state groups only while it is not earned);
+  the index's counts and each row and page sentence; an entry of two
+  rows at least (a title alone is followed by a blank row, an earned one
+  keeps its description) that never starts on a screen's last row; and
+  the entry's rows held between one and a screen.
+- `bash scripts/port/test_ra_client.sh`, 32 and 64 bits: the menu case
+  now reads the index (no rows logged out; after a login the totals
+  line and four rows, Earned, Dam, Depot and General, with their
+  counts), opens Dam (its count, those to earn before the earned, an
+  earned one with its description, nothing of another mission), sees
+  the serial change when a group is opened and at an unlock, the
+  index's counts move at the unlock while the open page stays Dam's,
+  the Earned page hold both earned, and a group number out of range
+  show no page. Its badge and watch checks are as before.
+- `test_ra_play.sh`, `test_ra_memory.sh` and `test_harness_widths.sh`
+  pass at both widths. The two harnesses' sources, `port_ra_pages.c`,
+  `port_ra_levels.c` and `port_ra_menu.c` pass a clang syntax check
+  with `-Wall -Wextra -Werror` (emcc 6.0.13), for CI's macOS job.
+- `python scripts/port/ra_stub_server.py --exe build_win/IronSights.exe`
+  (a `GE_RA_TEST` build, hidden and silent): PASS over its four runs.
+- **Pictures, hidden, of the test build against the stand-in server**
+  at 1280 by 720 (`GE_MENU=zl`, and `GE_MENU=zk` with `GE_RAGROUP`):
+  the index logged in (the totals line in the lighter ink, then Dam,
+  Depot, General and Cannot Be Earned Here with their counts) and
+  logged out (the sentence, no rows); the pages of Dam, Depot, General
+  and Cannot Be Earned Here, each under its name with its count, the
+  badges two rows high beside title and description, a five-line
+  description running on under its badge, an entry whose badge did not
+  decode indented the same with no picture. **No picture has an earned
+  entry**: a page put up by a harness switch pauses achievements and
+  starts no session, so the stand-in server's unlocks never arrive; the
+  earned entries' order and lines are held by the harness, and their
+  dim title and bright badge are drawn by the code the single list
+  used, which its pictures showed.
+- **Not benchmarked and no late-load audit:** the badges are the same
+  textures, made ready at the same times, drawn through the same path
+  and no more of them on a screen (figures under Badges above); nothing
+  is read, decoded or uploaded that was not before. No gallery: no
+  hand, arm, wardrobe or weapon icon code changed.
+- **The 64-bit gate** in the goldeneye image, over five trees: CI's
+  three compiled 403, 454 and 452 files with none failed; `narrowing --check` (0),
+  `unprototyped --check` (3, all allowed) and `lp64_pointer_types.py
+  check` (121) pass; the two trees with `GE_RETROACHIEVEMENTS` and
+  `GE_RA_STUDY` on compiled 499 and 497 with none failed and no
+  narrowing. `lp64_casts.py check` (24, all allowed),
+  `lp64_overlays.py check --no-defects` and `test_lp64_overlays.py`
+  pass on the host.
+- **Builds** (Windows, 32-bit, from this worktree): no warning with the
+  switch off, on, or on with the test switch.
+  `bun scripts/bright-builds-check.ts all` (0 findings),
+  `settings_placement.py`, `settings_reset.py`, `perf_markers.py` and
+  the inventory and What's New checks pass.
+- **Not verified, for the owner's play-test:** the index and a group's
+  page by hand on any input (a row's press, B back to the index, Next
+  and Previous in a long group); the real set's division among the
+  missions and how long General is; an earned entry's look; and the
+  real badges at 36 units.

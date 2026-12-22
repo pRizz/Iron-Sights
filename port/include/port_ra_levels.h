@@ -50,6 +50,9 @@ enum {
  * 2 follows. */
 unsigned portRaLevelsNamed(const char *maybe_text);
 
+/* A mission's name for a list ("Dam", "Surface 1"); "" for no mission. */
+const char *portRaLevelName(int level);
+
 /* 1 when a challenge whose description names `named` is shown in mission
  * level (PORT_RA_LEVEL_..., or -1 outside a mission and in one of no solo
  * mission): one that names no mission is shown everywhere, and one that

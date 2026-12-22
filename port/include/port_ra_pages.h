@@ -13,12 +13,15 @@
 #ifndef PORT_RA_PAGES_H
 #define PORT_RA_PAGES_H
 
+#include "port_ra_levels.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #define PORT_RA_PAGES_SHEET_WIDTH 44 /* characters a line in the Options folder */
-#define PORT_RA_PAGES_LIST_WIDTH 40  /* the folder's list: its entries start a badge's width in */
+#define PORT_RA_PAGES_LIST_WIDTH 37  /* the folder's list: its entries start a badge's width in */
+#define PORT_RA_PAGES_LIST_ENTRY 2   /* and take two rows at least, the badge's height */
 #define PORT_RA_PAGES_WATCH_WIDTH 29 /* and on the watch face */
 #define PORT_RA_PAGES_SHEET_ROWS 13  /* rows a sheet shows at once (front.c checks it) */
 #define PORT_RA_PAGES_WATCH_ROWS 7   /* rows of text a watch page shows above its buttons */
@@ -50,6 +53,7 @@ typedef struct PortRaPagesList {
     int width; /* characters a line */
     int rows;  /* lines a screen: an entry that fits one is never split over two */
     int cut;   /* 1 when the lines ran out and entries were left off */
+    int entry; /* rows an entry takes at least (portRaPagesEntryRows) */
     char heading[PORT_RA_PAGES_TEXT]; /* waiting to go above the next entry */
 } PortRaPagesList;
 
@@ -60,10 +64,16 @@ typedef struct PortRaPagesItem {
     const char *maybe_measured; /* "12/20", or NULL or "" for none */
     unsigned points;
     int earned;
+    int challenge;   /* its challenge is under way */
+    int almost;      /* rcheevos counts it as almost there */
+    int unsupported; /* this build cannot earn it */
 } PortRaPagesItem;
 
 /* Starts a list in lines. */
 void portRaPagesBegin(PortRaPagesList *list, PortRaPagesLine *lines, int capacity, int width, int rows);
+/* Every entry that follows takes rows lines at least, blank ones after its
+ * text: the folder draws a badge two rows high beside it. */
+void portRaPagesEntryRows(PortRaPagesList *list, int rows);
 /* The entries that follow are under this heading. It is written with the
  * first of them, on that entry's screen, and not at all when none follows. */
 void portRaPagesHeading(PortRaPagesList *list, const char *text);
@@ -75,6 +85,39 @@ void portRaPagesItem(PortRaPagesList *list, const PortRaPagesItem *item, int bri
 void portRaPagesNote(PortRaPagesList *list, const char *text);
 /* How many screens the list takes. */
 int portRaPagesScreens(const PortRaPagesList *list);
+
+/* ---- the list's groups ----------------------------------------------------- */
+
+/* The folder's Achievement List is an index of groups, each a page of its
+ * own, so no page is long: the earned, the challenges under way, those
+ * almost there, one group a mission (the achievements whose description
+ * names it, port_ra_levels.h; one that names two is in both), General for
+ * those that name none, and those this build cannot earn. A group's number
+ * is fixed, so a page stays its group's while the set changes under it. */
+#define PORT_RA_GROUP_EARNED 0
+#define PORT_RA_GROUP_CHALLENGES 1
+#define PORT_RA_GROUP_ALMOST 2
+#define PORT_RA_GROUP_MISSION 3 /* + PORT_RA_LEVEL_... */
+#define PORT_RA_GROUP_GENERAL 23
+#define PORT_RA_GROUP_UNSUPPORTED 24
+#define PORT_RA_GROUPS 25
+
+typedef struct PortRaPagesIndex {
+    unsigned short total[PORT_RA_GROUPS];
+    unsigned short earned[PORT_RA_GROUPS];
+} PortRaPagesIndex;
+
+/* 1 when item is listed in group. */
+int portRaPagesGroupHolds(int group, const PortRaPagesItem *item);
+/* Counts item into every group that holds it. Start from a zeroed index. */
+void portRaPagesIndexAdd(PortRaPagesIndex *index, const PortRaPagesItem *item);
+/* A group's name, its page's title: "Dam", "Earned". "" for no group. */
+const char *portRaPagesGroupName(int group);
+/* Its row in the index, "Dam, 2 of 7" or "Earned (3)", which ends in a line
+ * feed as a menu's row does, and the sentence its page starts with,
+ * "2 of 7 earned.", which does not. */
+void portRaPagesGroupRow(char *out, int size, const PortRaPagesIndex *index, int group);
+void portRaPagesGroupNote(char *out, int size, const PortRaPagesIndex *index, int group);
 
 /* ---- the account ----------------------------------------------------------- */
 

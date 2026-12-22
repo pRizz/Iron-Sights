@@ -103,6 +103,16 @@ unsigned portRaLevelsNamed(const char *maybe_text)
     return named;
 }
 
+const char *portRaLevelName(int level)
+{
+    static const char *const names[PORT_RA_LEVELS] = {
+        "Dam",    "Facility", "Runway",   "Surface 1", "Bunker 1", "Silo",   "Frigate", "Surface 2", "Bunker 2", "Statue",
+        "Archives", "Streets", "Depot",   "Train",     "Jungle",   "Control", "Caverns", "Cradle",    "Aztec",    "Egyptian",
+    };
+
+    return (level >= 0 && level < PORT_RA_LEVELS) ? names[level] : "";
+}
+
 int portRaLevelShows(unsigned named, int level)
 {
     if (named == 0) {

@@ -19,7 +19,8 @@ widths=$(harness_widths)
 for width in $widths; do
     read -r -a flags <<<"$(harness_flags "$width")"
     objects=()
-    for source in scripts/port/test_ra_menu.c port/src/port_ra_pages.c port/src/port_ra_toast.c \
+    for source in scripts/port/test_ra_menu.c scripts/port/test_ra_menu_groups.c port/src/port_ra_pages.c \
+        port/src/port_ra_toast.c \
         port/src/port_ra_levels.c port/src/port_ra_badge_rules.c; do
         object="$work/$(basename "$source" .c).o"
         "${CC:-gcc}" "${flags[@]}" -std=gnu11 -Wall -Wextra -Werror -Iport/include -c "$source" -o "$object"
