@@ -7,9 +7,10 @@ a player asked for RetroAchievements in
 plan) and RA-001 (the client skeleton) are done, RA-002 (the memory
 study) has reached its gate, the map answering all 141 of the real set's
 achievements, and RA-003 (play: the fair-play pause, Suspend Points,
-pop-ups, the sound and rich presence) is built and checked by harness
-and stand-in server, with the owner's play-test of a few achievements
-still to come. The code is built only with
+pop-ups, the sound and rich presence) is done: built, checked by
+harness and stand-in server, and played by the owner, who earned
+achievements on Dam and Runway and marked it done on 2026-12-21. The
+code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
 later milestone updates this entry and the plan's status table.
@@ -1400,3 +1401,12 @@ the health and armour gauges do.
   `test_hud.sh`, `test_ads.sh` and `test_harness_widths.sh` pass at
   32 and 64 bits; the cast, overlay, standards, settings, inventory
   and What's New checks pass.
+
+**RA-003 done (2026-12-21):** on the owner's word, after the four
+play-tests above. In a build with the switch on the owner earned
+achievements on Dam and on Runway, the latter on Secret Agent, and
+none unlocked wrongly. Left unverified, for RA-004 or the next play:
+Suspend Points with a set loaded, held by the harness only; the
+Achievement Challenges control on a controller (the left shoulder's
+press, the button's name beside the marks, the Controls row); several
+challenge cards open at once; and the real set's rich presence line.
