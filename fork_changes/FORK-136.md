@@ -765,7 +765,7 @@ RetroAchievements. Neither had the fork.
     twice (it reads Confirm Log Out after the first press, as the
     downloads' Remove does). The watch has no keyboard, so it does not
     log in: logged out, it says to log in from the main menu's options.
-    *For the owner to confirm at the play-test.*
+    The owner confirmed this on 2026-12-22.
   - The tilde console's `ra login`, `ra logout` and `ra status` stay, now
     in `port/src/port_ra_console.c` (moved out of the client, which
     passed the standards' length).
@@ -812,9 +812,9 @@ RetroAchievements. Neither had the fork.
   first, with their descriptions, then the earned on a line each. Seven
   rows a screen with Next (which says "1 of 3") and Previous, and no
   badges: the watch's rows are text. It says "Every achievement is
-  listed in the main menu's options." *For the owner to confirm at the
-  play-test: the whole set on the watch would be far more screens than
-  the folder's 35 or so, at seven rows of 29 characters.*
+  listed in the main menu's options." The whole set on the watch would
+  be far more screens than the folder's 35 or so, at seven rows of 29
+  characters; the owner confirmed the mission's list on 2026-12-22.
 - **Badges** are RetroAchievements' own pictures, one for each
   achievement, shown in an unlock's pop-up, a challenge's pop-up and
   card, and beside each title of the folder's list.
@@ -834,7 +834,8 @@ RetroAchievements. Neither had the fork.
   - **Only the earned picture is fetched**: an achievement not yet
     earned shows the same picture drawn dark (88 of 255), in the list
     only. RetroAchievements' own locked picture, a grey one, would be a
-    second request and a second file for each.
+    second request and a second file for each. The owner confirmed this
+    on 2026-12-22.
   - **Decoded** by the fonts' PNG decoder (`port/fast3d/png_decode.cpp`),
     asked through a new entry, `png_decode::rgba_any`, for the forms a
     badge may come in: 8-bit RGB and RGBA as before, and now 8-bit grey,
@@ -896,7 +897,8 @@ RetroAchievements. Neither had the fork.
     key, so no login needs a real keyboard.
   - *The watch's pages:* the watch's own up, down, Select and Back;
     Log Out is pressed twice.
-  - **Browser touch: deliberately unsupported.** The browser build
+  - **Browser touch: deliberately unsupported** (owner confirmed,
+    2026-12-22). The browser build
     cannot be built with achievements (`CMakeLists.txt` refuses it), so
     none of these screens exists there. When it can, the keyboard's SYM
     and masked field need `web/src/touch-text.tsx`'s field, which edits
