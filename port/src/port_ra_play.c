@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "port_ra_levels.h"
 #include "port_ra_play.h"
 #include "port_ra_toast.h"
 
@@ -32,8 +33,43 @@ static int sReason = -1;        /* the fair-play answer last acted on; -1 before
 static const char *sSwitch;     /* the debug switch that pauses this run, or NULL */
 static int sSwitchLooked;
 static int sStage = -1;         /* the mission at the last look, to say again at a level's start */
+static int sLevel = -1;         /* and as port_ra_levels.h numbers it, -1 for none */
+static int sDifficulty = -1;    /* and its difficulty, -1 for none */
 static unsigned long long sCostFrames, sCostMicros;
 static unsigned sCostMost;      /* the most one tick's frames cost, a frame */
+/* The challenges explained since the set loaded, and those said to be lost
+ * since the mission began. A challenge is explained once a session and not
+ * once a mission: a mission is often tried several times, and the same
+ * explanation at each start would be noise.
+ *
+ * The real set has a challenge that is under way in every mission, since
+ * its conditions for the level and the difficulty are in what earns it.
+ * So a challenge is shown, explained and said lost only in a mission its
+ * description names, at the difficulty it names
+ * (port_ra_levels.h); one that names neither is shown everywhere. */
+#define RA_EXPLAINED 32
+static uint32_t sExplained[RA_EXPLAINED];
+static int sExplainedCount;
+static uint32_t sLostSaid[RA_EXPLAINED];
+static int sLostSaidCount;
+/* 1 while this file resets or replaces the set's progress: rcheevos then ends
+ * every challenge under way, and none of them was lost by the player. */
+static int sProgressReplaced;
+
+/* 1 when this achievement's challenge is shown in the mission being played. */
+static int raShownHere(const rc_client_achievement_t *achievement)
+{
+    return portRaWhereShows(portRaWhereNamed(achievement->description), sLevel, sDifficulty);
+}
+
+static int raListed(const uint32_t *list, int count, uint32_t id)
+{
+    int i;
+
+    for (i = 0; i < count && list[i] != id; i++) {
+    }
+    return i < count;
+}
 
 static const char *raPlayGetenv(const char *name)
 {
@@ -81,7 +117,9 @@ static void raFairChanged(rc_client_t *client, int reason)
         return; /* the first look, and nothing to lift */
     }
     rc_client_set_spectator_mode_enabled(client, 0);
+    sProgressReplaced = 1;
     rc_client_reset(client);
+    sProgressReplaced = 0;
     portRaToastIndicatorsClear();
     portConLogf("ge: ra: achievements active again; the set's progress starts afresh\n");
     portRaToastPush(PORT_RA_TOAST_RESUMED, "Achievements are active again", NULL);
@@ -114,7 +152,8 @@ void portRaPlayGameLoaded(rc_client_t *client)
     portRaToastPush(PORT_RA_TOAST_LOGIN, game != NULL ? game->title : "RetroAchievements", text);
     portConLogf("ge: ra: rich presence: %s\n", rc_client_has_rich_presence(client) ? "the set has a script" : "none");
     sReason = -1;
-    sStage = -1;
+    sStage = sLevel = sDifficulty = -1;
+    sExplainedCount = sLostSaidCount = 0;
     sCostFrames = sCostMicros = 0;
     sCostMost = 0;
 }
@@ -123,10 +162,67 @@ void portRaPlayReset(void)
 {
     portRaToastReset();
     sReason = -1;
-    sStage = -1;
+    sStage = sLevel = sDifficulty = -1;
+    sExplainedCount = sLostSaidCount = 0;
 }
 
 /* ---- events ---------------------------------------------------------------- */
+
+/* A challenge under way is a small mark with no text, and stays for as long
+ * as the achievement can still be earned in this attempt: for a whole
+ * mission, often. So the first time one is under way in a mission it is
+ * shown in, a pop-up says what it is, with the achievement's own
+ * description. One that begins outside such a mission, in the menus or in
+ * another mission or at another difficulty, is explained as its mission
+ * starts (raMissionBegan). */
+static void raChallengeBegan(const rc_client_achievement_t *achievement)
+{
+    if (sStage < 0 || !raShownHere(achievement)) {
+        return;
+    }
+    if (sExplainedCount == RA_EXPLAINED || raListed(sExplained, sExplainedCount, achievement->id)) {
+        return;
+    }
+    sExplained[sExplainedCount++] = achievement->id;
+    portRaToastPush(PORT_RA_TOAST_CHALLENGE, achievement->title, achievement->description);
+}
+
+/* A mission starts: every challenge under way that has not been explained
+ * is, and what was said lost in the last mission is forgotten. */
+static void raMissionBegan(rc_client_t *client)
+{
+    unsigned id;
+    int i;
+
+    sLostSaidCount = 0;
+    for (i = 0; portRaToastChallengeAt(i, &id, NULL, NULL); i++) {
+        const rc_client_achievement_t *achievement = rc_client_get_achievement_info(client, id);
+
+        if (achievement != NULL) {
+            raChallengeBegan(achievement);
+        }
+    }
+}
+
+/* A mark that goes says nothing of why, so a challenge lost in a mission is
+ * said, once a mission: not one that was earned (its unlock says so), not
+ * one that ends because this file reset or replaced the set's progress, not
+ * one that ends as the mission does, and not one that had no mark here. */
+static void raChallengeEnded(const rc_client_achievement_t *achievement)
+{
+    if (sProgressReplaced || sStage < 0 || achievement->state != RC_CLIENT_ACHIEVEMENT_STATE_ACTIVE) {
+        return;
+    }
+    if (!raShownHere(achievement)) {
+        return;
+    }
+    if (sLostSaidCount == RA_EXPLAINED || raListed(sLostSaid, sLostSaidCount, achievement->id)) {
+        return;
+    }
+    sLostSaid[sLostSaidCount++] = achievement->id;
+    portConLogf("ge: ra: challenge lost: %s\n", achievement->title);
+    portRaToastPush(PORT_RA_TOAST_CHALLENGE_ENDED, achievement->title, "It cannot be earned in this attempt now.");
+}
 
 void portRaPlayEvent(const rc_client_event_t *event, rc_client_t *client)
 {
@@ -150,10 +246,16 @@ void portRaPlayEvent(const rc_client_event_t *event, rc_client_t *client)
         }
         break;
     case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_SHOW:
-        portRaToastChallenge(event->achievement->id, event->achievement->title, 1);
+        portRaToastChallenge(event->achievement->id, event->achievement->title, event->achievement->description,
+                             portRaWhereNamed(event->achievement->description), 1);
+        portConLogf("ge: ra: challenge began: %s%s\n", event->achievement->title,
+                    raShownHere(event->achievement) ? ""
+                                                    : " (not shown: its description names another mission or difficulty)");
+        raChallengeBegan(event->achievement);
         break;
     case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_HIDE:
-        portRaToastChallenge(event->achievement->id, event->achievement->title, 0);
+        raChallengeEnded(event->achievement);
+        portRaToastChallenge(event->achievement->id, event->achievement->title, NULL, portRaWhereNamed(NULL), 0);
         break;
     case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_SHOW:
     case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_UPDATE:
@@ -212,9 +314,17 @@ void portRaPlayFrames(rc_client_t *client, int fields, int study)
     stage = portRaGameStage();
     if (stage != sStage) {
         sStage = stage;
+        sLevel = stage >= 0 ? portRaGameLevel() : -1;
+        sDifficulty = stage >= 0 ? portRaGameDifficulty() : -1;
+        portRaToastMission(sLevel, sDifficulty);
+        raMissionBegan(client);
         if (reason != PORT_RA_FAIR_ACTIVE && stage >= 0) {
             raPausedNotice(reason); /* said again as each mission starts */
         }
+    }
+    /* taken every tick, so a press outside a mission is not kept for one */
+    if (portRaGameChallengesPressed() && stage >= 0) {
+        portRaToastCardsToggle();
     }
     if (reason != PORT_RA_FAIR_ACTIVE || fields <= 0) {
         rc_client_idle(client);
@@ -268,6 +378,62 @@ void portRaPlayStatus(rc_client_t *client)
 
         portRaToastAscii(plain, sizeof(plain), line);
         portConPrintf(0, "ra: presence: %s\n", plain);
+    }
+    {
+        const char *title;
+        int i, shown;
+
+        for (i = 0; portRaToastChallengeAt(i, NULL, &title, &shown); i++) {
+            portConPrintf(0, "ra: challenge under way: %s%s\n", title,
+                          shown ? "" : " (for another mission or difficulty: not shown here)");
+        }
+    }
+}
+
+void portRaPlaySoundCommand(const char *maybe_arg)
+{
+    char *end = NULL;
+    long number = -1;
+
+    if (maybe_arg != NULL) {
+        number = strtol(maybe_arg, &end, 10);
+        if (end == maybe_arg || *end != '\0' || number < 0 || number >= portRaGameSoundCount()) {
+            portConPrintf(0, "ra: usage: ra sound [0 to %d]; with no number, the unlock's sound\n",
+                          portRaGameSoundCount() - 1);
+            return;
+        }
+    }
+    if (!portRaGameSoundPreview((int) number)) {
+        portConPrintf(0, "ra: no sound is loaded yet\n");
+    } else if (number < 0) {
+        portConPrintf(0, "ra: the unlock's sound\n");
+    } else {
+        portConPrintf(0, "ra: sound %ld (ra sound stops it and plays the unlock's)\n", number);
+    }
+}
+
+void portRaPlayMusicCommand(const char *maybe_arg)
+{
+    char *end = NULL;
+    long number = 0;
+    int how;
+
+    if (maybe_arg != NULL) {
+        number = strtol(maybe_arg, &end, 10);
+        if (end == maybe_arg || *end != '\0' || number < 0 || number >= portRaGameMusicCount()) {
+            portConPrintf(0, "ra: usage: ra music [1 to %d]; with no number, or 0, it stops\n", portRaGameMusicCount() - 1);
+            return;
+        }
+    }
+    how = portRaGameMusicPreview((int) number);
+    if (number == 0) {
+        portConPrintf(0, "ra: music preview stopped\n");
+    } else if (how == PORT_RA_MUSIC_OVER) {
+        portConPrintf(0, "ra: music %ld, over what is playing (ra music stops it)\n", number);
+    } else if (how == PORT_RA_MUSIC_INSTEAD) {
+        portConPrintf(0, "ra: music %ld is too long to play over a level's music: it replaced what was playing\n", number);
+    } else {
+        portConPrintf(0, "ra: music %ld cannot be played (no such track, or no sound is loaded)\n", number);
     }
 }
 
@@ -344,6 +510,7 @@ void portRaStateLoaded(const char *state_path)
     }
     /* rcheevos says afresh what is under way as it takes the progress in */
     portRaToastIndicatorsClear();
+    sProgressReplaced = 1;
     if (size > 0) {
         restored = rc_client_deserialize_progress_sized(client, buffer, size) == RC_OK;
     }
@@ -351,6 +518,7 @@ void portRaStateLoaded(const char *state_path)
         /* no progress with this point, or not this set's: every achievement starts afresh */
         rc_client_deserialize_progress_sized(client, NULL, 0);
     }
+    sProgressReplaced = 0;
     free(buffer);
     portConLogf("ge: ra: suspend point loaded: the set's progress was %s\n", restored ? "restored" : "reset");
 }

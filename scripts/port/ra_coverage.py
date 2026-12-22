@@ -16,7 +16,9 @@ The run loads the set in rcheevos' spectator mode: it starts no session on
 RetroAchievements and can send no unlock, whatever the set's logic meets.
 With --stage the game goes straight into that mission (GE_STAGE's number),
 and --frames is how many frames the set's logic runs before the report is
-written; the run then prints what rc_client_do_frame cost a frame.
+written; the run then prints what rc_client_do_frame cost a frame. --shots
+keeps pictures of the run, and GE_JOYPORT_AUTO in the environment presses a
+control in it (`achievement_challenges:1500` at the 1500th pad read).
 
 This is the one hidden run that reaches RetroAchievements, and it uses the
 owner's account: run it only as the owner, or when the owner has said a
@@ -43,8 +45,9 @@ REPORT = Path('Data')/'RetroAchievements'/'coverage.txt'
 WRITTEN = 'ge: ra: study report written'
 SHOWN = ('ge: ra: STUDY RUN', 'ge: ra: client ready', 'ge: ra: login failed',
          'ge: ra: game "', 'ge: ra: the game was not loaded', 'ge: ra: no HTTPS',
-         "ge: ra: study: the set's logic", 'ge: ra: met, not sent', 'ge: ra: unlocked',
-         'ge: ra: server warning', 'ge: ra: rich presence', 'ge: ra: achievements paused', WRITTEN)
+         "ge: ra: study: the set's logic", 'ge: ra: study: records', 'ge: ra: met, not sent', 'ge: ra: unlocked',
+         'ge: ra: server warning', 'ge: ra: rich presence', 'ge: ra: achievements paused', 'ge: ra: challenge',
+         WRITTEN)
 
 
 def main_build(repo=REPO):
@@ -58,9 +61,10 @@ def summary(report_text):
     return [line for line in report_text.splitlines() if line.startswith(('client:', 'game:', 'achievements:'))]
 
 
-def run(exe, rom, login, folder, seconds, visible, stage=None, frames=None):
+def run(exe, rom, login, folder, seconds, visible, stage=None, frames=None, shots=None):
     """Run a copy of EXE in FOLDER until its report is written or SECONDS pass; returns its log.
-    STAGE starts that mission (GE_STAGE) and FRAMES is how long the set's logic runs first."""
+    STAGE starts that mission (GE_STAGE) and FRAMES is how long the set's logic runs first.
+    SHOTS leaves every SHOTS-th frame's picture in FOLDER (GE_SHOT)."""
     copy = folder/exe.name
     shutil.copy2(exe, copy)
     for dll in exe.parent.glob('*.dll'):
@@ -75,6 +79,8 @@ def run(exe, rom, login, folder, seconds, visible, stage=None, frames=None):
         env['GE_STAGE'] = str(stage)
     if frames is not None:
         env['GE_RA_STUDY_FRAMES'] = str(frames)
+    if shots is not None:
+        env['GE_SHOT'] = str(shots)
     if not visible:
         env['GE_WINDOW_HIDDEN'] = '1'
     log = folder/'log.txt'
@@ -106,6 +112,9 @@ def main():
     parser.add_argument('--stage', type=int, help="a mission to play the frames in, by GE_STAGE's number (33 is Dam)")
     parser.add_argument('--frames', type=int,
                         help="frames of the set's logic before the report is written (default 60)")
+    parser.add_argument('--shots', type=int, metavar='N',
+                        help="keep every Nth frame's picture in OUT/shots, to see the pop-ups and challenge "
+                             "marks the real set gives; they show the set's text, so they stay local too")
     parser.add_argument('--visible', action='store_true', help='show the game window (hidden by default)')
     args = parser.parse_args()
     exe = args.exe.resolve()
@@ -116,7 +125,14 @@ def main():
     rom = ra_stub_server.find_rom()
     folder = Path(tempfile.mkdtemp(prefix='midas-ra-coverage-'))
     try:
-        log = run(exe, rom, args.login, folder, args.seconds, args.visible, args.stage, args.frames)
+        log = run(exe, rom, args.login, folder, args.seconds, args.visible, args.stage, args.frames, args.shots)
+        if args.shots is not None:
+            shots = args.out/'shots'
+            shutil.rmtree(shots, ignore_errors=True)  # the last run's
+            shots.mkdir(parents=True)
+            for shot in sorted(folder.glob('shot_*.bmp')):
+                shutil.move(str(shot), str(shots/shot.name))
+            print('ra-coverage: pictures kept in', shots, '(local only)')
         for line in log.splitlines():
             if line.startswith(SHOWN):
                 print('   ', line)

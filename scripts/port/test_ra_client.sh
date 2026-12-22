@@ -29,8 +29,10 @@ cat > "$work/gen/port_buildinfo.h" <<'HEADER'
 HEADER
 widths=$(harness_widths)
 for width in $widths; do
-    rm -rf "$work/obj" "$work/run" "$work/harness" "$work/down" "$work/study" "$work/play" "$work/switch"
-    mkdir -p "$work/obj" "$work/run" "$work/harness" "$work/down" "$work/study" "$work/play" "$work/switch"
+    rm -rf "$work/obj" "$work/run" "$work/harness" "$work/down" "$work/study" "$work/play" "$work/switch" \
+        "$work/missions"
+    mkdir -p "$work/obj" "$work/run" "$work/harness" "$work/down" "$work/study" "$work/play" "$work/switch" \
+        "$work/missions"
     objects=()
     for source in $rc_src; do
         object="$work/obj/$(basename "$source" .c).o"
@@ -54,9 +56,10 @@ for width in $widths; do
         -Iscripts/port scripts/port/test_ra_client.c scripts/port/test_ra_client_play.c \
         port/src/port_ra_client.c port/src/port_ra_core.c port/src/port_ra_memory.c \
         port/src/port_ra_report.c port/src/port_ra_play.c port/src/port_ra_fairplay.c port/src/port_ra_toast.c \
+        port/src/port_ra_levels.c \
         "$work/obj/port_ra_login.o" "$work/obj/port_ra_study.o" "${objects[@]}" -lm -o "$work/test_ra_client"
     for run in "core" "password $work/run" "token $work/run" "harness $work/harness" "down $work/down" \
-        "study $work/study" "play $work/play" "switch $work/switch"; do
+        "study $work/study" "play $work/play" "switch $work/switch" "missions $work/missions"; do
         # shellcheck disable=SC2086
         if ! "$work/test_ra_client" $run > "$work/log.txt" 2>&1; then
             cat "$work/log.txt"

@@ -51,6 +51,14 @@ void portRaPlayFrames(rc_client_t *client, int fields, int study);
  * set's logic has cost, and the rich presence line. */
 void portRaPlayStatus(rc_client_t *client);
 
+/* The console's `ra sound [number]`: plays the unlock's sound, or the ROM's
+ * sound of that number, so one can be chosen by ear. It needs no login. */
+void portRaPlaySoundCommand(const char *maybe_arg);
+
+/* The console's `ra music [number]`: plays one of the ROM's music tracks, to
+ * choose a cue by ear; no number, or 0, stops it. It needs no login. */
+void portRaPlayMusicCommand(const char *maybe_arg);
+
 /* "N frames, mean M us, most K us in a tick's frame": what rc_client_do_frame
  * has cost since the set loaded. Returns 0, and "", before any frame. */
 int portRaPlayCost(char *out, size_t size);

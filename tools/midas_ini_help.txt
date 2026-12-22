@@ -1035,6 +1035,10 @@ Port actions (extra actions beyond the N64 pad)
   graphics_slider_down | PageDown     | Lower the picked slider one step
   graphics_look_next | Insert         | The next Look (turns Tone Mapping
                    |                  | on; saved)
+  achievement_challenges | H          | Only in a build with
+                   |                  | RetroAchievements: open the
+                   |                  | challenges under way into cards, and
+                   |                  | close them; Standard pad layouts: L1
   sprint_toggle    |                  | Press to sprint until you stop moving,
                    |                  | press again, aim or crouch (needs
                    |                  | sprint=1); pad layouts: L stick click

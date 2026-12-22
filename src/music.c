@@ -1527,6 +1527,28 @@ void musicTrack3FadeIn(f32 fadeTime, u16 volume)
 
 #ifndef TARGET_N64
 /**
+ * FORK-136: whether a track has data and player 1, 2 or 3's sequence buffer
+ * holds it, as musicTrackNPlay sizes what it copies there. Those functions
+ * do not check: the game only ever gives each player the tracks made for
+ * it. The console's `ra music` (port/src/port_ra_game.c) asks before it
+ * plays a track the game never put on that player.
+ */
+s32 portMusicTrackFits(s32 player, s32 track)
+{
+    static const u32 sizes[3] = { TRACK_1_DATA_SEQ_SIZE_BYTES, TRACK_2_DATA_SEQ_SIZE_BYTES, TRACK_3_DATA_SEQ_SIZE_BYTES };
+
+    if (player < 1 || player > 3 || track < 1 || track >= NUM_MUSIC_TRACKS || g_musicDataTable == NULL)
+    {
+        return 0;
+    }
+    if ((void *) g_musicDataTable->seqArray[track].address < (void *) ROM_MUSIC_START_OFFSET)
+    {
+        return 0;
+    }
+    return ALIGN16_a(g_musicTrackLength[track]) + ALIGN16_a(NUM_MUSIC_TRACKS) <= sizes[player - 1];
+}
+
+/**
  * PC: hard-stop every music sequence player and drain it to AL_STOPPED,
  * regardless of the music state machine. Called at mission load (mp_music.c
  * sub_GAME_7F0C11FC) and stage unload (lv.c lvlUnloadStageTextData, i.e. every

@@ -107,19 +107,87 @@ void casePlay(void)
     CHECK(strstr(gTestLog, "ra: achievements are active\n") != NULL);
     CHECK(strstr(gTestLog, "ra: presence: Low is 7\n") != NULL);
     CHECK(strstr(gTestLog, "ra: the set's logic: ") != NULL && strstr(gTestLog, " frames, mean ") != NULL);
-    drainPopups();
+    CHECK(strstr(gTestLog, "ra: challenge under way: The Challenge\n") != NULL);
+    CHECK(!showUntil(PORT_RA_TOAST_CHALLENGE, &view)); /* outside a mission a challenge is not explained */
 
-    /* a challenge under way has its line until it ends */
+    /* a challenge under way has its mark until it ends; outside a mission its end is not said either */
     portRaPlayView(nowMs(), &view);
     CHECK(view.challenges == 1 && strcmp(view.challenge[0], "The Challenge") == 0);
     setByte(3, 1);
     testFrames(1);
     portRaPlayView(nowMs(), &view);
-    CHECK(view.challenges == 0);
+    CHECK(view.challenges == 0 && !view.popup);
     setByte(3, 0);
     testFrames(1);
     portRaPlayView(nowMs(), &view);
-    CHECK(view.challenges == 1);
+    CHECK(view.challenges == 1 && !view.popup);
+    /* as a mission starts, what is under way is explained: the achievement's own title and description, no sound */
+    gTestStage = 33;
+    testFrames(1);
+    CHECK(showUntil(PORT_RA_TOAST_CHALLENGE, &view) && strcmp(view.label, "CHALLENGE STARTED") == 0);
+    CHECK(strcmp(view.title, "The Challenge") == 0 && strcmp(view.text, "Third byte") == 0 && gTestSounds == 0);
+    drainPopups();
+    /* lost in the mission: its mark goes and a notice says so */
+    gTestLog[0] = '\0';
+    setByte(3, 1);
+    testFrames(1);
+    CHECK(strstr(gTestLog, "ge: ra: challenge lost: The Challenge\n") != NULL);
+    CHECK(showUntil(PORT_RA_TOAST_CHALLENGE_ENDED, &view) && strcmp(view.label, "CHALLENGE ENDED") == 0);
+    CHECK(strcmp(view.title, "The Challenge") == 0 && view.challenges == 0 && gTestSounds == 0);
+    drainPopups();
+    /* it begins again and is lost again in the same mission: neither is said twice */
+    setByte(3, 0);
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 1 && !view.popup);
+    setByte(3, 1);
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 0 && !view.popup);
+    setByte(3, 0);
+    testFrames(1);
+    /* the mission ends with it under way: no notice */
+    gTestStage = -1;
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 1 && !view.popup);
+    /* the next mission: it has its mark and is not explained again this session, and its loss is said again */
+    gTestStage = 34;
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 1 && !view.popup);
+    setByte(3, 1);
+    testFrames(1);
+    CHECK(showUntil(PORT_RA_TOAST_CHALLENGE_ENDED, &view) && strcmp(view.title, "The Challenge") == 0);
+    CHECK(strcmp(view.text, "It cannot be earned in this attempt now.") == 0);
+    drainPopups();
+    setByte(3, 0);
+    testFrames(1);
+    gTestStage = -1;
+    testFrames(1);
+
+    /* `ra sound`: the unlock's sound, or one of the ROM's by its number, to choose one by ear */
+    gTestLog[0] = '\0';
+    portRaConsole("sound", NULL);
+    CHECK(gTestPreview == -1 && strstr(gTestLog, "ra: the unlock's sound\n") != NULL);
+    portRaConsole("sound", "229");
+    CHECK(gTestPreview == 229 && strstr(gTestLog, "ra: sound 229 ") != NULL);
+    portRaConsole("sound", "256");
+    portRaConsole("sound", "-3");
+    portRaConsole("sound", "12x");
+    CHECK(gTestPreview == 229 && strstr(gTestLog, "ra: usage: ra sound [0 to 255]") != NULL && gTestSounds == 0);
+    /* `ra music`: one of the ROM's music tracks, over the level's music when it is short enough */
+    portRaConsole("music", "54");
+    CHECK(gTestMusic == 54 && strstr(gTestLog, "ra: music 54, over what is playing") != NULL);
+    portRaConsole("music", "2");
+    CHECK(gTestMusic == 2 && strstr(gTestLog, "ra: music 2 is too long to play over a level's music") != NULL);
+    portRaConsole("music", "62");
+    CHECK(gTestMusic == 62 && strstr(gTestLog, "ra: music 62 cannot be played") != NULL);
+    portRaConsole("music", "63");
+    portRaConsole("music", "x");
+    CHECK(gTestMusic == 62 && strstr(gTestLog, "ra: usage: ra music [1 to 62]") != NULL);
+    portRaConsole("music", NULL);
+    CHECK(gTestMusic == 0 && strstr(gTestLog, "ra: music preview stopped\n") != NULL);
 
     /* ---- the pause: a cheat-like setting is turned on ---- */
     gTestLog[0] = '\0';
@@ -177,7 +245,7 @@ void casePlay(void)
     testFrames(2);
     CHECK(strstr(gTestLog, "ge: ra: unlocked: Low Is Five (5 points)\n") != NULL);
     CHECK(strstr(gTestLog, "ge: ra: pop-up: unlock: Low Is Five\n") != NULL);
-    /* the bell rings as the pop-up comes up, not as the achievement is earned */
+    /* the sound plays as the pop-up comes up, not as the achievement is earned */
     CHECK(testCountRequests("awardachievement") == 1 && gTestSounds == 0);
     CHECK(strstr(testFindRequest("awardachievement")->post, "a=7101") != NULL);
     CHECK(strstr(testFindRequest("awardachievement")->post, "h=0") != NULL);
@@ -230,11 +298,14 @@ void casePlay(void)
     drainPopups();
     CHECK(gTestSounds == 2);
 
-    /* the last one, and completion */
+    /* the last one, and completion; in a mission, a challenge that ends by being earned is not said lost */
+    gTestStage = 33;
     testFrames(1); /* after a reset an achievement sees its conditions false first */
     setByte(2, 1);
     testFrames(2);
     CHECK(strstr(gTestLog, "ge: ra: unlocked: The Challenge (25 points)\n") != NULL && gTestSounds == 2);
+    CHECK(strstr(gTestLog, "challenge lost") == NULL);
+    gTestStage = -1;
     CHECK(testCountRequests("awardachievement") == 3 && testFindRequest("submitlbentry") == NULL);
     CHECK(showUntil(PORT_RA_TOAST_UNLOCK, &view) && strcmp(view.title, "The Challenge") == 0 && gTestSounds == 3);
     testFrames(2); /* the server's answer: none are left */
@@ -284,5 +355,129 @@ void caseSwitch(void)
     gTestLog[0] = '\0';
     portRaConsole("status", NULL);
     CHECK(strstr(gTestLog, "ra: achievements are paused: GE_INVIS\n") != NULL);
+    CHECK(strstr(gTestLog, TEST_TOKEN) == NULL);
+}
+
+/* A set with a challenge whose description names a mission and a difficulty
+ * and one whose description names neither. Both are under way while the top
+ * byte is 0. */
+static const char *const sMissionSetJson =
+    "{\"Success\":true,\"GameId\":4242,\"Title\":\"Play Game\",\"ConsoleId\":2,"
+    "\"ImageIconUrl\":\"http://127.0.0.1/Images/000001.png\","
+    "\"RichPresenceGameId\":4242,\"RichPresencePatch\":\"Display:\\nPlaying\\n\","
+    "\"Sets\":[{"
+    "\"AchievementSetId\":4243,\"GameId\":4242,\"Title\":null,\"Type\":\"core\","
+    "\"ImageIconUrl\":\"http://127.0.0.1/Images/000001.png\","
+    "\"Achievements\":["
+    "{\"ID\":7201,\"Title\":\"Quick Depot\",\"Description\":\"Finish Depot on 00 Agent in time\",\"Flags\":3,"
+    "\"Points\":5,\"MemAddr\":\"0xH0023=0_T:0xH0022=1\",\"Author\":\"a\",\"BadgeName\":\"00001\","
+    "\"Created\":1,\"Modified\":1},"
+    "{\"ID\":7202,\"Title\":\"Anywhere\",\"Description\":\"Hurt no one\",\"Flags\":3,\"Points\":5,"
+    "\"MemAddr\":\"0xH0023=0_T:0xH0022=2\",\"Author\":\"a\",\"BadgeName\":\"00002\","
+    "\"Created\":1,\"Modified\":1}"
+    "],\"Leaderboards\":[]}]}";
+
+/* A challenge is shown, explained and said lost only in a mission its
+ * description names, at the difficulty it names, and the
+ * Achievement Challenges control opens the marks into cards. The made-up
+ * missions are Dam (stage 33, level 0) and Depot (stage 30, level 12), as
+ * port_ra_game.c would give them; the difficulty is 00 Agent but where a
+ * step says otherwise. */
+void caseMissions(void)
+{
+    PortRaToastView view;
+
+    gTestSetJson = sMissionSetJson;
+    gTestMapped = 0;
+    testSaveLogin();
+    portRaRomLoaded(gTestRom, sizeof(gTestRom));
+    testFrames(10);
+    CHECK(strstr(gTestLog, "ge: ra: challenge began: Anywhere\n") != NULL);
+    CHECK(strstr(gTestLog, "ge: ra: challenge began: Quick Depot (not shown: its description names another mission or "
+                           "difficulty)\n") != NULL);
+    drainPopups();
+    /* in the menus only the one that names no mission has a mark */
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 1 && strcmp(view.challenge[0], "Anywhere") == 0);
+
+    /* Dam: the Depot challenge is under way and is neither shown nor explained */
+    gTestStage = 33;
+    gTestLevel = 0;
+    testFrames(1);
+    CHECK(showUntil(PORT_RA_TOAST_CHALLENGE, &view) && strcmp(view.title, "Anywhere") == 0);
+    gTestMicros += (unsigned long long) portRaToastMillis(PORT_RA_TOAST_CHALLENGE) * 1000ull;
+    portRaPlayView(nowMs(), &view);
+    CHECK(!view.popup && view.challenges == 1 && strcmp(view.challenge[0], "Anywhere") == 0);
+    gTestLog[0] = '\0';
+    portRaConsole("status", NULL);
+    CHECK(strstr(gTestLog, "ra: challenge under way: Anywhere\n") != NULL);
+    CHECK(strstr(gTestLog, "ra: challenge under way: Quick Depot (for another mission or difficulty: not shown here)\n") !=
+          NULL);
+    /* the control opens the mark into a card with the description, and closes it */
+    gTestPressed = 1;
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.cards && view.challenges == 1 && strcmp(view.challenge_text[0], "Hurt no one") == 0);
+    gTestPressed = 1;
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(!view.cards && view.challenges == 1);
+    /* both are lost on Dam: only the one shown there is said lost */
+    gTestLog[0] = '\0';
+    setByte(3, 1);
+    testFrames(1);
+    CHECK(strstr(gTestLog, "ge: ra: challenge lost: Anywhere\n") != NULL);
+    CHECK(strstr(gTestLog, "challenge lost: Quick Depot") == NULL);
+    CHECK(showUntil(PORT_RA_TOAST_CHALLENGE_ENDED, &view) && strcmp(view.title, "Anywhere") == 0);
+    drainPopups();
+    setByte(3, 0);
+    testFrames(1);
+    drainPopups();
+
+    /* a press in the menus opens nothing, and is not kept for the next mission */
+    gTestStage = -1;
+    gTestLevel = -1;
+    testFrames(1);
+    gTestPressed = 1;
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(!view.cards);
+
+    /* Depot on Agent: its challenge asks for 00 Agent, so it is neither shown nor explained there */
+    gTestStage = 30;
+    gTestLevel = 12;
+    gTestDifficulty = 0;
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(!view.popup && view.challenges == 1 && strcmp(view.challenge[0], "Anywhere") == 0);
+    gTestStage = -1;
+    gTestLevel = -1;
+    testFrames(1);
+
+    /* Depot on 00 Agent: its challenge has its mark and is explained as the mission starts, once */
+    gTestStage = 30;
+    gTestLevel = 12;
+    gTestDifficulty = 2;
+    testFrames(1);
+    CHECK(showUntil(PORT_RA_TOAST_CHALLENGE, &view) && strcmp(view.title, "Quick Depot") == 0);
+    CHECK(strcmp(view.text, "Finish Depot on 00 Agent in time") == 0);
+    gTestMicros += (unsigned long long) portRaToastMillis(PORT_RA_TOAST_CHALLENGE) * 1000ull;
+    portRaPlayView(nowMs(), &view);
+    CHECK(!view.popup && !view.cards && view.challenges == 2);
+    gTestPressed = 1;
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.cards && view.challenges == 2 && strcmp(view.challenge[0], "Quick Depot") == 0);
+    CHECK(strcmp(view.challenge_text[0], "Finish Depot on 00 Agent in time") == 0);
+    /* lost on Depot: said */
+    gTestLog[0] = '\0';
+    setByte(3, 1);
+    testFrames(1);
+    CHECK(strstr(gTestLog, "ge: ra: challenge lost: Quick Depot\n") != NULL);
+    portRaPlayView(nowMs(), &view);
+    CHECK(!view.cards && view.challenges == 0); /* with no challenge left the cards are gone */
+    gTestStage = -1;
+    gTestLevel = -1;
+    testFrames(1);
     CHECK(strstr(gTestLog, TEST_TOKEN) == NULL);
 }

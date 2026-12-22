@@ -259,6 +259,20 @@ void portRaStudyPeek(void)
     const char *list = getenv("GE_RA_STUDY_PEEK");
     const PortRaMap *map = portRaMemmap();
 
+    if (sFrame == 0) {
+        /* GE_RA_STUDY_ABSENT=<0 to 255>: a record of another level, which reads as zeros, reads as
+         * this byte instead for the run. Run a mission both ways: an achievement whose state differs
+         * rests on that answer, and one whose state is the same does not. Looked at before the
+         * first frame of the set's logic. */
+        const char *absent = getenv("GE_RA_STUDY_ABSENT");
+
+        if (absent != NULL && absent[0] != '\0') {
+            const uint8_t value = (uint8_t) strtoul(absent, NULL, 0);
+
+            portRaStudyAbsentByte(value);
+            portConLogf("ge: ra: study: records of another level read as 0x%02x\n", (unsigned) value);
+        }
+    }
     if (list == NULL || list[0] == '\0' || ++sFrame % 60 != 0) {
         return;
     }

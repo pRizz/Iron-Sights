@@ -14,7 +14,8 @@ trap 'rm -rf "$work"' EXIT
 widths=$(harness_widths)
 for width in $widths; do
     "${CC:-gcc}" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
-        scripts/port/test_ra_play.c port/src/port_ra_fairplay.c port/src/port_ra_toast.c -o "$work/test_ra_play"
+        scripts/port/test_ra_play.c port/src/port_ra_fairplay.c port/src/port_ra_toast.c \
+        port/src/port_ra_levels.c -o "$work/test_ra_play"
     "$work/test_ra_play"
     echo "test_ra_play: PASS ($width-bit)"
 done

@@ -330,6 +330,14 @@ RetroAchievements. Neither had the fork.
   addresses listed. It needs no login and reaches nothing, so it works in
   any hidden run; it is how a row is checked against the game in a known
   state.
+- **`GE_RA_STUDY_ABSENT=<0 to 255>`** makes a study build answer a record
+  of another level, which reads as zeros (`RA_OTHER_LEVEL`), with that
+  byte instead for the run (`portRaStudyAbsentByte` in
+  `port/src/port_ra_memory.c`, compiled only with `GE_RA_STUDY`). The
+  console holds something else at those addresses, which this port
+  cannot know; a mission run both ways shows whether an achievement's
+  state rests on the zeros. The report run's log names each challenge
+  that begins or is lost, and `ra_coverage.py` shows those lines.
 - **The switches.** `GE_RETROACHIEVEMENTS` (default `OFF`) is refused for a
   browser, Xbox, Apple, comparison or lab tree. `GE_RA_TEST` (default `OFF`,
   needs the first) lets a build send its requests to `GE_RA_TEST_HOST` when
@@ -402,12 +410,32 @@ RetroAchievements. Neither had the fork.
   hand gets the later point's progress with it.
 - **Pop-ups** (`port/src/port_ra_toast.c`, pure: what is on screen at a
   given millisecond; `port/src/port_ra_game.c` draws it). Top right,
-  under the Suspend Points notice's row, 190 units wide or the view's
+  under the Suspend Points notice's row, 210 units wide or the view's
   width less 16, drawn where `portStateRender` is and so over every
-  screen:
+  screen. They start 24 units under the view's top, or 3 under the
+  subtitle bar, an objective card or the NOCLIP label when one of those
+  reaches lower that frame (`portRaToastTop`; the edge is
+  `portHudTakeTopWideReserved` in `port/src/port_mission_clock.c`,
+  [FORK-015](FORK-015.md)'s corner layout), so they move down for as
+  long as one shows and never cover it. At first they sat at the fixed
+  height, which an objective card (30 units tall, the view's width less
+  48) and the subtitle bar also use: the owner's first play-test had a
+  challenge on screen through all of Dam, where each objective's card
+  would have drawn under it. They use the same font as the objective
+  card (the Gothic bank through `portHudLabel`, so the Text Style
+  applies) at sizes near the card's 0.8 and 0.75: the heading at 0.5,
+  the title at 0.75 and the text at 0.6, not in the card's small
+  capitals. They were 0.4, 0.56 and 0.42 in a box 190 units wide until
+  the owner found all of it too small to read in play (2026-12-21). A
+  title too long for the box is drawn smaller, down to 0.56, before it
+  is cut: 18 of the real set's titles are over 38 characters and the
+  longest is 55. The Suspend Points menu, while open, is still drawn
+  under them.
   - one **pop-up** at a time from a queue of 8, each for its kind's time
     with a 0.2 s fade in and 0.4 s out: ACHIEVEMENT UNLOCKED (title,
-    "N points - description", 5 s), RETROACHIEVEMENTS (the game and
+    "N points - description", 7 s), CHALLENGE STARTED (the achievement's
+    title and description, 7 s) and CHALLENGE ENDED (3 s), both below,
+    RETROACHIEVEMENTS (the game and
     "name: N of M earned[, K not supported]" as the set loads, 5 s; a
     red one for a failed login, a refused request, a lost connection or
     the server's own notice, 6 s), GAME COMPLETED (8 s), ACHIEVEMENTS
@@ -418,14 +446,168 @@ RetroAchievements. Neither had the fork.
     send nothing). The same pop-up is not queued twice; a full queue
     gives up its oldest waiting pop-up that is not an unlock or
     completion, and drops the new one only when all that wait are.
+  - **Long text gets the time to read it** (`portRaToastTime`): a
+    pop-up with more than 60 characters of title and text stays 60 ms
+    longer for each character past 60, up to twice its kind's time. An
+    unlock with the real set's longest description, 108 characters,
+    stays about 11 s.
+  - **A pop-up's time is time it was drawn.** The draw hook's clock
+    (`portRaToastDrawnMs`) adds the host clock's step each frame, a
+    quarter of a second at most, so a level load or a stall takes
+    nothing from a pop-up. A mission's last achievements are earned as
+    it ends, and on the host's clock their 5 s ran partly behind the
+    load: the owner could not read the pop-up that Dam's end brought.
+    An unlock's time went from 5 s to 7 s with this.
+  - **A description is kept whole and drawn on up to four lines**,
+    split between words (`portRaToastWrap`, pure, with the game's
+    measure, `portHudLabelSize`), and the panel grows a line at a time,
+    from 25 units with no text to 67 with four lines. A line holds about
+    50 characters. The first pop-ups kept 95 characters of a
+    description and drew one line of about 45, then two: the owner could
+    not read a challenge's 107. The layout (the lines and the title's
+    size) is worked out when a pop-up comes up, or the box's width
+    changes, and kept (`raLayOut` in `port_ra_game.c`), so a pop-up that
+    stays measures no text.
   - the **progress line**, "12/20  title", for the one achievement
     rcheevos reports progress for, until rcheevos hides it;
-  - the **challenges**, up to four titles under CHALLENGE, each until its
-    challenge ends. Both are cleared when the set's progress is reset or
-    replaced, and rcheevos says afresh what is under way.
+  - the **challenges**: a small orange mark for each, up to four in a
+    row above the pop-up, 7 units square in one dark panel 11 tall, with
+    no text but the name of the control that opens them, each until its
+    challenge ends. The name is drawn at 0.7 on the marks' centre line.
+    They were 5 units and 0.45, the name sitting high, until the owner
+    found the letter small and out of line (2026-12-21). The name has
+    the same room on each side, about 4 units of panel between its
+    letters and the panel's edge and between them and the first mark
+    (`RA_MARK_LEAD`, `RA_MARK_GAP`): the gap to the mark had been a
+    unit narrower than the margin, which the owner saw. **Left alone
+    they dim** (owner request, the same day): whole for 3 s after a
+    challenge shown here begins or ends, a mission starts or the cards
+    close, then over 1 s to 25% opacity, panel, name and marks alike,
+    where they stay (`marksAlpha` in `port_ra_toast.c`; the times and
+    the 25% are the health and armour gauges', [FORK-013](FORK-013.md)).
+    A challenge of another mission beginning or ending does not wake
+    them. They and the progress line are cleared when the
+    set's progress is reset or replaced, and rcheevos says afresh what
+    is under way. A challenge is an achievement rcheevos reports as
+    still open in this attempt, so it can stay for a whole mission. At
+    first each was a line of text in a box, CHALLENGE and the title: in
+    the owner's first play-test "From Russia With Love" stayed up
+    through Dam and said nothing of what it was, and after an
+    explanation was added the box was still in the way of play. So the
+    text is in two pop-ups, the cards below and the console
+    (`port_ra_play.c`):
+    - CHALLENGE STARTED gives the title and the achievement's own
+      description the first time the challenge is under way in a
+      mission it is shown in, **once a session** for each achievement
+      (`raChallengeBegan`, up to 32). One that begins in the menus or
+      in another mission is explained as its mission starts
+      (`raMissionBegan`). It is not once a mission: a mission is often
+      tried several times, and the same explanation at each start would
+      be noise.
+    - CHALLENGE ENDED gives the title and "It cannot be earned in this
+      attempt now." when a challenge is lost in a mission, once a
+      mission for each (`raChallengeEnded`). Not when it is earned (its
+      unlock says so), not when this file reset or replaced the set's
+      progress (a pause's end, a Suspend Point), not when it ends as
+      the mission does, and not when it had no mark there.
+    - `ra status` lists each as `ra: challenge under way: <title>`,
+      with "(for another mission or difficulty: not shown here)" for
+      one with no mark, and the log has `ge: ra: challenge began:`
+      (with "(not shown: its description names another mission or
+      difficulty)") and `challenge lost:`.
+    Neither pop-up has a sound. Other clients show the achievement's
+    badge instead; badges are RA-004's.
+  - **A challenge is shown only in its own mission** (owner request,
+    2026-12-21; `port/src/port_ra_levels.c`, pure). rcheevos reports a
+    challenge as under way while every condition holds but the ones
+    that earn it, and the real set has one, for Depot, whose level is
+    asked only by those: it is under way in every mission (the study
+    below), and the owner did not want Depot's challenge on Dam. The
+    set's logic is not ours to change and is not copied here, so the
+    rule reads the achievement's description, which rcheevos gives at
+    run time: 161 of the real set's 162 name exactly one mission in
+    the game's own words, and one names none. A challenge's mark, its
+    cards and its two pop-ups are shown only while the mission being
+    played is one its description names (`portRaLevelsNamed`: a whole
+    word with its capital among the twenty solo missions' names, so
+    "Train" and never "train" or "Trains"; "Surface" and "Bunker" name
+    both of their missions unless I, II, 1 or 2 follows, as thirteen of
+    the set's do). One that names none is shown everywhere.
+    `portRaGameLevel` in `port_ra_game.c` gives the mission from the
+    game's level number; a multiplayer level is none. The rule decides
+    what is drawn and said and nothing else: every challenge is still
+    under way for rcheevos, an unlock is shown wherever it is earned,
+    and up to 16 are kept so those of other missions do not use up the
+    four marks. **Its limit:** it matches words. A description that
+    used a mission's name, capital and all, for something else would
+    hide its challenge in other missions; none of the real set's does.
+  - **And only at its own difficulty** (owner request
+    after the third play-test: Depot's challenge, whose description
+    says 00 Agent, showed in Depot on Agent). The same file reads the
+    difficulty a description names (`portRaDifficultyNamed`: "00
+    Agent", "Secret Agent", "007", or "Agent" alone, whole words as the
+    game writes them). Of the real set's 162 descriptions 56 name
+    Agent, 42 00 Agent, 27 Secret Agent, 20 007 and 17 none; none
+    names two, and none says "or higher". A challenge is shown at the
+    difficulty named and at no other (`portRaDifficultyShows`;
+    `portRaGameDifficulty` gives the game's own number). **Why not
+    harder ones too:** the set earns an achievement only at its own
+    difficulty. The owner finished Runway on Secret Agent (2026-12-21)
+    and was given Secret Agent's achievement and not Agent's, and
+    accepted that. Until then the rule had shown a challenge at every
+    harder difficulty as well, since a description does not say and the
+    set's logic is not read for this. It rests on that one mission: a
+    challenge the set would earn at a harder difficulty is not shown
+    there, though it is still earned.
+  - **Achievement Challenges** (owner request, 2026-12-21) is a control
+    that opens the marks into cards and closes them: one card for each
+    challenge shown, laid out as a pop-up is, with CHALLENGE, the title
+    and the description on up to four lines. They close on a second
+    press, after 10 s (longer for long descriptions, up to 20 s,
+    `PORT_RA_TOAST_CARDS_MS`), or when no challenge is left to show.
+    Pop-ups queue under them as under the marks.
+    - **The action** is `achievement_challenges`, the last of the
+      port's actions (`PORTACT_RA_CHALLENGES` in `port/src/joy_port.c`,
+      its controller name in `port/src/input_pc.c`), with the row
+      **Achievement Challenges** at the end of every device's Controls
+      list in both menus (`sBindsAllExtra` in
+      `port/src/port_watchpages.c`). All three are compiled only with
+      `GE_RETROACHIEVEMENTS`, so a build without it has 44 actions as
+      before and no row.
+    - **Defaults:** H on the keyboard, free on the shipped layout, and
+      the left shoulder (L1 / LB / L) on the three Standard controller
+      layouts of `tools/gamecontrollerdefault.txt`, which bound nothing
+      in play there since [FORK-133](FORK-133.md). It is still the
+      watch's previous page and, for a pad switched to N64 mode, the
+      N64's L. The Pro layouts and the N64 pads' use that button for
+      something else and bind nothing to this. A build without
+      achievements passes over the key in the file (one test in
+      `inputLoadLayouts`), so the left shoulder does nothing in play
+      there, as before. A pad whose bindings were saved to `midas.ini`
+      keeps them: there the row is bound once in Controls.
+    - **The control's name** is drawn in orange beside the marks, and
+      the first card's heading is "CHALLENGE (H to close)": the key's
+      name while the keyboard is in use and the pad's own name for its
+      button while player 1's pad is (`portInputP1PromptDevice`, the
+      mission hints' rule; `raChallengesControl`, asked twice a second,
+      not each frame). With nothing bound on the device in use there
+      is no name, and the marks are as before.
+    - **It acts only in a mission** (`portRaPlayFrames` takes the press
+      every tick and drops one made in the menus), and only while a
+      challenge is shown; a press with none opens nothing later.
+    - **Inputs.** Keyboard: H, or any key or mouse button bound on the
+      row. Controller: the left shoulder on a Standard layout, any
+      button bound on the row otherwise, an N64 pad included. Browser
+      touch: none, deliberately, since the browser build cannot be
+      built with achievements (`CMakeLists.txt` refuses it); if that
+      changes it needs an overlay control. The cards hold no input and
+      stop nothing, and what they say is also in CHALLENGE STARTED and
+      `ra status`, so a device with nothing bound loses no information
+      it cannot get.
   - Text is the set's, as printable ASCII (`portRaToastAscii`:
     typographic quotes, dashes and the ellipsis written plainly, any
-    other character as `?`), cut to the panel's width by `portHudLabel`.
+    other character as `?`); a title, and a description's fourth line,
+    is cut to the panel's width by `portHudLabel`.
     There are no badges: RA-004 fetches them.
   - **The server's own notices.** The server puts its warnings in a set
     as achievements numbered from 101,000,001, which rcheevos raises as
@@ -437,31 +619,76 @@ RetroAchievements. Neither had the fork.
   - **Triangles and draw calls** (not benchmarked: a fixed number of
     triangles through an existing path). Nothing is drawn, and the hook
     is one test, unless something is on screen. A pop-up is two fill
-    rectangles (`portHudPanel`) and two or three lines of text
+    rectangles (`portHudPanel`) and two to six lines of text
     (`portHudLabel`, the game's text path: a textured rectangle a
     character); the progress line two rectangles and one line; the
-    challenges two rectangles and up to five lines. A pop-up with its
-    three lines full is about 110 characters, so about 224 triangles;
-    at FORK-111's 155 ns a triangle that is about 35 microseconds a
-    frame for the seconds it shows, and the most all three can come to
-    together, about 330 characters, is near 0.1 ms. No setting turns
-    them off yet (RA-004's page has the pop-up and sound rows); logging
-    out, or a build without the switch, draws none.
+    challenges' marks one rectangle, one for each mark and the
+    control's name (a character or two, up to 23). A pop-up with every
+    line full is about 270 characters, so about 544 triangles; at
+    FORK-111's 155 ns a triangle that is about 84 microseconds a frame
+    for the seconds it shows. The real set's longest, about 150
+    characters, is about 47. With the progress line and four marks the
+    most is near 0.1 ms. The first pop-ups, two lines of 45, were about
+    35. A challenge open as a card costs what a pop-up does, for the
+    10 to 20 s it is open: four full cards and a full pop-up, the most
+    there can be, would be about 0.42 ms a frame, and the real set's
+    one Depot card about 0.05. No setting turns them off yet (RA-004's
+    page has the pop-up and sound rows); logging out, or a build
+    without the switch, draws none.
   - **Input:** a pop-up is a notice. It takes no input, holds none and
-    stops nothing, on any of the four inputs.
-- **The sound** is one of the ROM's, the lift's bell
-  (`TRAIN_SLIDE_DOOR_SLIDE_SFX`, through `sndPlaySfx` as the lifts ring
-  it), for an unlock and for completion. It rings as the pop-up comes up
-  and not as the achievement is earned (`portRaPlayView`,
+    stops nothing, on any of the four inputs. The challenges' cards
+    have the one control above.
+- **The sound** is one of the ROM's, the chime of a key being picked up
+  (`KEYCARD_SFX`, `RA_UNLOCK_SFX` in `port_ra_game.c`, through
+  `sndPlaySfx` as a pickup plays it), for an unlock and for completion.
+  It was the lift's bell (`TRAIN_SLIDE_DOOR_SLIDE_SFX`) until the owner
+  heard it in play and asked for the chime (2026-12-21). The game plays
+  the same chime for a key and for any pickup with no sound of its own,
+  so an achievement earned by picking something up plays it twice, once
+  for the pickup and once as its pop-up comes up. It plays as the pop-up
+  comes up and not as the achievement is earned (`portRaPlayView`,
   `portRaToastRings`): a mission's end can earn several in one frame,
-  and a capture of two earned together had both bells in one moment, so
-  each rings with its own pop-up, 5 s apart, and one that waits behind
-  another notice rings when its turn comes. A notice has no sound.
-  Measured, not heard: in a capture of the stand-in run
-  (`GE_AUDIO_CAPTURE`), compared sample for sample with a paused run's,
-  whose mix is the same until the bell, one bell is about 1.2 s long
-  with its loudest tenth of a second at an RMS of 1,780 of 32,768, under
-  the boot music's 4,500 beside it; the two together had been 3,570.
+  and a capture of two earned together had both of the bells in one
+  moment, so each sounds with its own pop-up, 7 s apart, and one that
+  waits behind another notice sounds when its turn comes. A notice has
+  no sound. Measured, not heard: in captures of a hidden run
+  (`GE_AUDIO_CAPTURE`, `ra sound` given at the first frame), each
+  compared sample for sample with a run that plays nothing, the chime
+  is about 0.3 s long and the bell about 1.2 s, and their loudest fifth
+  of a second has an RMS of 2,150 and 1,900 of 32,768.
+- **`ra sound [number]`** in the console plays the unlock's sound, or
+  the ROM's sound of that number (0 to 255, the numbers of `SFX_ID` in
+  `src/bondconstants.h`), so the owner can choose one by ear without
+  waiting for an unlock (`portRaPlaySoundCommand` in `port_ra_play.c`,
+  `portRaGameSoundPreview` in `port_ra_game.c`). It needs no login and
+  starts no client. Some of the ROM's sounds loop, so each use stops the
+  sound the one before started. Keyboard only, as the console is.
+- **`ra music [number]`** plays one of the ROM's music tracks (1 to 62,
+  the numbers of `MUSIC_TRACKS` in `src/bondconstants.h`), so the owner
+  can hear whether a short cue would suit an unlock in place of the
+  chime; no number, or 0, stops it (`portRaPlayMusicCommand`,
+  `portRaGameMusicPreview`). The game has three music players, and in a
+  mission all three are the level's: its music, its background track,
+  and a small one for the watch, the alarm track and the death sting.
+  A track that fits the small player's buffer plays there, over what is
+  playing, as a cue for an unlock would; a longer one takes the main
+  player and replaces the music until the game next starts some. The
+  game's own `musicTrackNPlay` does not check a track against its
+  player's buffer, since it only gives each player the tracks made for
+  it, so `portMusicTrackFits` in `src/music.c` does (the buffers are
+  6,344, 2,000 and 4,000 bytes). A track is a note sequence played from
+  its start: a part from the middle of one cannot be played. **No cue
+  is used for an unlock.** The owner tried the tracks (2026-12-21) and
+  none suited, the guitar slide included, so the chime stays and a
+  music cue is deferred. The owner's idea for later is a few notes of
+  the Bond music as a strum or chime; no track is that, so it would be
+  a short sequence of its own played on the ROM's instruments, and it
+  would share the small player with the mission's own music code.
+- **`GE_CONCMD_FRAME=<n>`** puts a hidden run's `GE_CONCMD` off until n
+  frames have been rendered (`conEnvHarness` in
+  `port/src/port_console.c`): a command given at the first frame runs
+  before the title's music starts, which a capture of `ra music` could
+  not be compared with.
 - **Rich presence** is rcheevos' own: it evaluates the set's script from
   the memory map and sends the line with its ping (first 30 s after the
   set loads, then every two minutes, and none while no frame has run).
@@ -482,7 +709,20 @@ RetroAchievements. Neither had the fork.
 
 **Hooks in files other work shares:** `src/boss.c` (four lines after
 `lvlTick()`, and six beside `portStateRender` for the pop-ups, under
-`GE_RETROACHIEVEMENTS`), `port/src/port_state.c` (the set's progress
+`GE_RETROACHIEVEMENTS`), `port/src/port_mission_clock.c` (the edge the
+pop-ups start below, compiled always: one assignment a HUD frame),
+`src/music.c` and `music.h` (`portMusicTrackFits`, compiled always and
+called only by `ra music`),
+`port/src/joy_port.c`, `port/src/input_pc.c` and
+`port/src/port_watchpages.c` (the Achievement Challenges action, its
+controller name and its Controls row, each under the switch; and one
+test in `input_pc.c`'s layout reader, compiled without the switch, that
+passes over the action's key), `tools/gamecontrollerdefault.txt`
+(upstream's file: `achievement_challenges=leftshoulder` on the three
+Standard lines, and its header says so),
+`port/src/port_mission_hints.c`'s rule for which device's names to
+show, used and not changed,
+`port/src/port_state.c` (the set's progress
 beside a Suspend Point: six lines in `stateWrite` and eight in
 `stateApply`, under the same), `port/src/romdata.c` (four lines
 where the image is accepted, under the same), `port/src/port_console.c` and
@@ -498,14 +738,16 @@ as in no release yet).
 `port/src/port_ra_client.c`, `port_ra_core.c`, `port_ra_login.c`,
 `port_ra_memory.c`, `port_ra_memmap_us.c`, `port_ra_report.c`,
 `port_ra_study.c`, `port_ra_fairplay.c`, `port_ra_toast.c`,
-`port_ra_play.c`, `port_ra_game.c`,
+`port_ra_levels.c`, `port_ra_play.c`, `port_ra_game.c`,
 `port_ra_rcheevos_prefix.h`, `port_http_async.cpp`;
 `port/include/port_ra.h`, `port_ra_core.h`, `port_ra_memory.h`,
 `port_ra_report.h`, `port_ra_fairplay.h`, `port_ra_toast.h`,
-`port_ra_play.h`, `port_ra_game.h`, `port_http_async.h`;
+`port_ra_levels.h`, `port_ra_play.h`, `port_ra_game.h`,
+`port_http_async.h`;
 `port/third_party/rcheevos`;
 `scripts/port/test_ra_client.{sh,c,h}`, `test_ra_client_play.c`,
 `test_ra_play.{sh,c}`, `test_ra_memory.{sh,c}`,
+`test_remote_layout.c` (the Standard layouts' binding),
 `ra_stub_server.py`, `ra_coverage.py`; `AGENTS.md` (the line under Repo-Local Guidance that
 names the plan and its rules).
 
@@ -950,3 +1192,211 @@ the answer.
   No console or emulator was watched, so what the byte holds there at
   each moment is worked out, not seen. No achievement has been earned in
   play; the three that read this byte are for RA-003's play-test.
+
+**Validation (RA-003, the pop-ups' place, 2026-12-21):** after the
+owner's first play-test (Dam; a pop-up was seen, and a challenge's box
+stayed up for the mission).
+
+- `test_ra_play.sh` holds `portRaToastTop` (the row under the notice
+  with nothing above, and 3 under an edge that reaches lower) and passes
+  at 32 and 64 bits with `test_ra_client.sh`; `test_hud.sh` passes.
+- The Windows game builds with the switch with no warning and was
+  installed for the owner's play-test.
+- **Not pictured:** no hidden run can put an objective card or a
+  subtitle bar under a pop-up (a harness run has no client, and a run
+  with `GE_STAGE` is paused and starts in the mission's opening shot,
+  where the HUD is off), so this rests on the rule's harness and on the
+  owner's look at it in play.
+
+**Validation (RA-003, reading the pop-ups, 2026-12-21):** after the
+owner's second look (the challenge's box explained nothing, and the
+pop-up at Dam's end went before it could be read).
+
+- `test_ra_play.sh` holds the new kind (its heading, 7 s, no bell), an
+  unlock's 7 s through the queue's times, and the drawn clock (a frame's
+  step, a stall counted as a quarter second, a host clock that goes
+  back), and passes at 32 and 64 bits. `test_ra_client.sh` passes at
+  both with the play case holding that a challenge is explained as it
+  begins, not again when it ends and begins in the same mission, and
+  again in the next, with the achievement's title and description and
+  no bell.
+- `ra_stub_server.py` passes its four runs on a 32-bit Windows build
+  with all three switches, its first achievement now having a
+  description of 70 characters. A picture from the token run (1920x1081,
+  deleted since) shows the unlock's pop-up with that description on two
+  lines, split between words, inside a taller panel.
+- The Windows game builds with the switch with no warning and was
+  installed for the owner's play-test.
+- **Not done, not verified:** the challenge's pop-up and a pop-up over a
+  mission's end were not pictured or seen in play; whether 7 s is
+  enough, and whether the explanation reads well with the real set's
+  descriptions, is for the owner's look. The 64-bit gate was not run
+  again for these two changes until the commit that carries them.
+
+**Validation (RA-003, the unlock's sound, 2026-12-21):** the owner did
+not like the bell and asked for a key's pickup chime.
+
+- `test_ra_client.sh` passes at 32 and 64 bits with the play case
+  holding `ra sound`: no number asks for the unlock's sound, a number
+  for that sound, and a number past the last, a negative one or one
+  with letters after it prints the usage line and plays nothing.
+  `test_ra_play.sh` passes at both.
+- Three hidden runs of the Windows game with the switch (no login, no
+  client; `GE_CONCMD` with `ra sound`, `ra sound 229` and `ra sound 7`),
+  each captured and compared with a run that plays nothing: `ra sound`
+  and `ra sound 229` differ from it in the same two fifths of a second
+  by the same amount, so the unlock's sound is the chime, and `ra sound
+  7` is the bell, about 1.2 s.
+- The Windows game builds with the switch with no warning and was
+  installed for the owner's play-test.
+- **Not verified:** the chime was measured, not heard, and not yet
+  heard by the owner as an unlock's sound; stopping a looping sound with
+  a second `ra sound` was not tried on one.
+
+**Validation (RA-003, the owner's second play-test, 2026-12-21):** the
+owner liked the chime, could not read a challenge's text, saw a Depot
+challenge start on Dam, found the challenge's box in the way of play and
+all the pop-ups' text too small, and asked about a Bond music cue.
+
+- **The Depot challenge on Dam is the set's, as far as a study run can
+  tell.** Hidden report runs into Dam with the opening shot skipped
+  (`GE_SKIPINTRO=1`, 3,600 frames, about 1,845 of the set's): `ge: ra:
+  challenge began: From Russia With Love` at 00 Agent and at Agent
+  alike, and at 00 Agent with other-level records read as 0, 1 and 255
+  (`GE_RA_STUDY_ABSENT`). So it rests neither on the difficulty nor on
+  the zeros: what the achievement asks of the level, the difficulty and
+  the weapon must be in the conditions that earn it, which rcheevos
+  does not count towards a challenge being under way. It did not begin
+  in the 650 frames of a run left in the opening shot. Not shown:
+  whether another client starts it on Dam too, which only that client
+  can say; a wrong row elsewhere in the map is not ruled out.
+- `test_ra_play.sh` holds the new kind, the reading time (60 ms a
+  character past 60, to twice the kind's time), a description kept to
+  255 characters, a long pop-up staying its longer time, the wrap (whole
+  words to a line, the last line taking the rest, a word too wide, text
+  that cannot be measured) and the challenge lookup, and passes at 32
+  and 64 bits. `test_ra_client.sh` passes at both with the play case
+  holding: no explanation outside a mission; one as a mission starts;
+  the loss said once a mission and not for an earned challenge; no
+  second explanation in the next mission; `ra status` naming what is
+  under way; `ra music` with a short track, a long one, one with no
+  data and bad arguments. `test_ra_memory.sh` passes at both.
+- `ra_stub_server.py` passes its four runs on a 32-bit Windows build
+  with all three switches; its set gained a challenge that is always
+  under way and a description of 152 characters. Pictures of the token
+  run every 250 frames (1920x1081, deleted since) show the login
+  pop-up, the long unlock on four lines in a box 210 units wide, a
+  short unlock, and one orange mark above them and alone afterwards.
+- `ra music` in two hidden captured runs of that build, the command
+  given 300 frames in (`GE_CONCMD_FRAME`), each compared with a run
+  that plays nothing: track 54 differed from 5.0 s to 7.8 s and not
+  after, so it played over the title's music and left it as it was;
+  track 44 from 5.2 s to the capture's end at 9.0 s. Longer captures
+  (20 s) did not line up with the silent run from before the command
+  on, so the other tracks' lengths were not measured.
+- The standards check has no finding and the cast and overlay checks
+  pass. The Windows game builds with the switch with no warning and was
+  installed for the owner's play-test.
+- **Not done, not verified:** the challenge's two pop-ups and a pop-up
+  under an objective card were not pictured or seen in play (a hidden
+  mission run is paused, and the report runs were not pictured);
+  `ra music` was not tried in a mission, nor a long track taking the
+  main player; no music cue is used for an unlock; the 64-bit gate was
+  not run for these changes until the commit that carries them.
+
+**Validation (RA-003, the owner's third play-test, 2026-12-21):** the
+owner kept the chime, found no music track right for an unlock, still
+did not want Depot's challenge shown on Dam, and asked for a control
+that opens the marks, named on screen for keyboard and controller, with
+L1 as its likely default.
+
+- `test_ra_play.sh` passes at 32 and 64 bits with two new cases: the
+  missions a description names (a whole word with its capital, the
+  shared names with and without a number, none) and where each is
+  shown; and the challenges by mission, the cards opening on a press,
+  closing on a second, after 10 s and after 20 s for long text, a press
+  with nothing to show, and challenges of other missions not using up
+  the four marks.
+- `test_ra_client.sh` passes at both with a new case, `missions`, on a
+  made-up set of two challenges, one naming Depot: only the other has
+  a mark in the menus and in Dam; Depot's is neither explained nor said
+  lost there; `ra status` lists it as for another mission; a press
+  opens the card with the description and a second closes it; a press
+  in the menus is not kept; in Depot its challenge is explained, marked,
+  opened and said lost.
+- `test_remote_layout.sh` passes at both with the three Standard
+  layouts binding the left shoulder to the action and no other layout
+  binding it.
+- `ra_stub_server.py` passes its four runs on a 32-bit Windows build
+  with the switch and `GE_RA_TEST`; its set gained a challenge whose
+  description names Depot, which the runs must log as not shown.
+- **The real set**, hidden report runs of a study build with
+  `GE_SKIPINTRO=1` at 00 Agent, pictured every 120 frames
+  (`ra_coverage.py --shots`, new; the pictures show the set's text and
+  were deleted). In Depot: `challenge began: From Russia With Love`,
+  its CHALLENGE STARTED pop-up on three lines, the mark with "H"
+  beside it, and after a press of the action (`GE_JOYPORT_AUTO`) the
+  card headed "CHALLENGE (H to close)". In Dam: `challenge began: From
+  Russia With Love (not shown: its description names another
+  mission)`, and no mark, pop-up or card in any picture, the press
+  included.
+- A hidden start of the Windows game with the switch logs no complaint
+  from the input tables' order check. It builds with no warning and was
+  installed for the owner's play-test.
+- **Not done, not verified:** no controller was used, so the left
+  shoulder's press, the button's name beside the marks and the Controls
+  row were not seen; nothing was built without the switch after the
+  change to `input_pc.c`'s layout reader until the 64-bit gate, which
+  was held, with the commit, until the owner has tried these; several
+  cards at once were not pictured.
+
+**Validation (RA-003, the owner's fourth play-test, 2026-12-21):** the
+owner found the marks and the control better, saw Depot's 00 Agent
+challenge in Depot on Agent, found the control's letter small and out of
+line with the mark, and asked for the marks to dim when left alone, as
+the health and armour gauges do.
+
+- `test_ra_play.sh` passes at 32 and 64 bits with two more cases: the
+  difficulty a description names and where each is shown; and the
+  marks' opacity, whole for 3 s, dimmed by 4 s, woken by a mark coming
+  or going, by a mission's start and by the cards, and not by a
+  challenge that has no mark here.
+- `test_ra_client.sh` passes at both; its `missions` case's Depot
+  challenge now names 00 Agent and is neither shown nor explained in
+  Depot on Agent, then explained in Depot on 00 Agent.
+- **The real set**, hidden report runs of a study build in Depot with
+  `GE_SKIPINTRO=1`, pictured (deleted since). On Agent (`GE_DIFF=0`):
+  `challenge began: From Russia With Love (not shown: its description
+  names another mission or difficulty)` and no mark. On 00 Agent
+  (`GE_DIFF=2`), a picture every 60 frames: the mark with "H" beside
+  it, the letter's middle on the square's, whole in the first seven
+  pictures after it came and at a quarter of that from the tenth on.
+- The Windows game builds with the switch with no warning and was
+  installed for the owner's play-test.
+- **The mark's spacing** (the owner, later that day: the letter had
+  less room on the mark's side than on its others). Measured in a
+  hidden stand-in run's picture at 1920x1081, keyboard, the default
+  Text Style: the "H" had 13 pixels of panel to its left, 9 to the
+  mark, 11 above and 13 under; with the gap a unit wider it has 13,
+  12, 11 and 13. The mark keeps 11 to its right and 7 above and under.
+  Another Text Style or a controller's button name was not measured.
+- **Not done, not verified:** as the third play-test's list; and Secret
+  Agent and 007 mode were not run, nor a description that names Agent.
+  Whether the set earns an easier difficulty's achievement at a harder
+  one was not known then: the study report leaves out what the set
+  compares, by its own rule, so only play could say.
+- **The owner's play** settled it the same day: Runway finished on
+  Secret Agent earned Secret Agent's achievement only. The rule became
+  the named difficulty alone; `test_ra_play.sh` and `test_ra_client.sh`
+  pass at 32 and 64 bits with their cases changed to it.
+- **Before the push** (the play-tests' changes together): the 64-bit
+  gate passes on CI's three trees (0 failed; narrowings, unprototyped
+  calls and pointer-only types as pinned) and on two trees with
+  `GE_RETROACHIEVEMENTS` and `GE_RA_STUDY` on. The second pair found
+  one unprototyped call, `strncmp` in the new `port_ra_levels.c` (the
+  game's `include/string.h` declares none); the file has its own
+  `startsWith` now. `test_ra_play.sh`, `test_ra_client.sh`,
+  `test_ra_memory.sh`, `test_states.sh`, `test_remote_layout.sh`,
+  `test_hud.sh`, `test_ads.sh` and `test_harness_widths.sh` pass at
+  32 and 64 bits; the cast, overlay, standards, settings, inventory
+  and What's New checks pass.

@@ -67,6 +67,12 @@ draws over another:
   frame and inside the safe area (`conNoticeOrigin`, `port_console.c`); they
   used to draw on the counter and the clock. `port_hud.c` records the objective
   card's bottom (`portHudObjectiveCardBottom`) for this.
+- **The top right:** `portHudTakeTopWideReserved` gives the lowest edge of
+  what reached the view's right side at the top that frame (the subtitle bar
+  and the objective card, which span the width, and the NOCLIP label), read
+  and cleared like the edge above. The RetroAchievements pop-ups
+  ([FORK-136](FORK-136.md), in no release yet) start below it; nothing else
+  reads it.
 - **Checked, already separate:** mission hints (mid-left), the NOCLIP label,
   the stock countdown and weapon strip (bottom centre), ammo, gadget names and
   pickup messages (bottom corners, existing clearances) and the weapon cards.

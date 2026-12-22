@@ -589,5 +589,9 @@ void portRaConsole(const char *maybe_verb, const char *maybe_arg)
         raConsoleReport();
         return;
     }
-    portConPrintf(0, "ra: commands: ra status, ra login <username>, ra logout, ra report\n");
+    if (raEqI(maybe_verb, "sound") || raEqI(maybe_verb, "music")) {
+        (raEqI(maybe_verb, "sound") ? portRaPlaySoundCommand : portRaPlayMusicCommand)(maybe_arg);
+        return;
+    }
+    portConPrintf(0, "ra: commands: ra status, login <username>, logout, report, sound [number], music [number]\n");
 }

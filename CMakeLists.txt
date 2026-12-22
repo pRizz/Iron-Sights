@@ -550,6 +550,7 @@ set(RA_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/por
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_login.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_memory.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_memmap_us.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_fairplay.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_toast.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_levels.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_game.c)
 # port_ra_study.c is never one of the game's own files: a study build
 # compiles it apart, as rcheevos is compiled.
@@ -1022,10 +1023,14 @@ if(GE_VIDEO)
     if(GE_RETROACHIEVEMENTS)
         # Only the files with its hooks need to know it is there: the ROM's
         # hash (romdata.c), the per-tick call and the pop-ups (boss.c), the
-        # console's `ra` command (port_console.c) and a Suspend Point's copy
-        # of the set's progress (port_state.c).
+        # console's `ra` command (port_console.c), a Suspend Point's copy
+        # of the set's progress (port_state.c), and the Achievement
+        # Challenges control: its action (joy_port.c), its name on a
+        # controller (input_pc.c) and its Controls row (port_watchpages.c).
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c ${CMAKE_SOURCE_DIR}/src/boss.c
             ${CMAKE_SOURCE_DIR}/port/src/port_console.c ${CMAKE_SOURCE_DIR}/port/src/port_state.c
+            ${CMAKE_SOURCE_DIR}/port/src/joy_port.c ${CMAKE_SOURCE_DIR}/port/src/input_pc.c
+            ${CMAKE_SOURCE_DIR}/port/src/port_watchpages.c
             APPEND PROPERTY COMPILE_DEFINITIONS GE_RETROACHIEVEMENTS=1)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
             ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c
@@ -1052,7 +1057,7 @@ if(GE_VIDEO)
         if(GE_RA_STUDY)
             # Compiled as rcheevos is, whose internal records it reads.
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c
-                ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
+                ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_memory.c
                 APPEND PROPERTY COMPILE_DEFINITIONS GE_RA_STUDY=1)
             add_library(ge_ra_study OBJECT port/src/port_ra_study.c)
             set_target_properties(ge_ra_study PROPERTIES

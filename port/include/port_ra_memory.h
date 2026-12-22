@@ -101,4 +101,8 @@ uint32_t portRaRead(const PortRaMap *map, uint32_t ra_address, uint8_t *buffer, 
 /* The game's map (port_ra_memmap_us.c; a harness gives its own). */
 const PortRaMap *portRaMemmap(void);
 
+/* Only in a study build (GE_RA_STUDY): what a record that is not there reads
+ * as, in place of zeros, for one run (port_ra_study.c's GE_RA_STUDY_ABSENT). */
+void portRaStudyAbsentByte(uint8_t value);
+
 #endif

@@ -26,6 +26,13 @@ about moving gadget cycling to L1 and chose only to remove the binding.
 controls is easy to press by accident, and the owner did not want it on
 by default.
 
+**Since 2026-12-21** the three Standard lines end with
+`achievement_challenges=leftshoulder` ([FORK-136](FORK-136.md)): in a
+build with RetroAchievements, which no release is yet, the left
+shoulder opens the achievement challenges under way into cards. Every
+other build passes over that key, and there the left shoulder still
+does nothing in play.
+
 **Who gets it:** a pad on a built-in layout is seeded from the file each
 run (`inputDefaultTokensForSlot` in `port/src/input_pc.c`), so it loses
 the binding with the new build. A pad whose bindings were written to

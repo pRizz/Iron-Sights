@@ -70,6 +70,40 @@ static void no_shipped_layout_binds_classic_mode(const char *layouts)
     CHECK(layoutLines >= 6); /* the three Standard and three Pro layouts at least */
 }
 
+/* FORK-136: the three Standard layouts put Achievement Challenges on the
+ * left shoulder, which does nothing else in play there, and no other layout
+ * binds it. */
+static void standard_layouts_bind_achievement_challenges(const char *layouts)
+{
+    FILE *file = fopen(layouts, "r");
+    char line[4096];
+    int standard = 0;
+
+    CHECK(file != NULL);
+    while (fgets(line, sizeof(line), file) != NULL)
+    {
+        const char *bar = strchr(line, '|');
+        const int isStandard = bar != NULL && bar - line >= 9 && strncmp(bar - 9, "Standard ", 9) == 0;
+
+        if (line[0] == '#' || bar == NULL)
+        {
+            continue;
+        }
+        if (isStandard)
+        {
+            standard++;
+            CHECK(strstr(line, "; achievement_challenges=leftshoulder") != NULL);
+            CHECK(strstr(line, "prev_weapon=leftshoulder") == NULL); /* nothing else in play is on it */
+        }
+        else
+        {
+            CHECK(strstr(line, "achievement_challenges=") == NULL);
+        }
+    }
+    fclose(file);
+    CHECK(standard == 3);
+}
+
 /* 1 when the line's bindings hold exactly KEY=VALUE as one entry. */
 static int binds(const char *key, const char *value)
 {
@@ -385,6 +419,7 @@ int main(int argc, char **argv)
     CHECK(argc == 2);
     readRemoteLine(argv[1]);
     no_shipped_layout_binds_classic_mode(argv[1]);
+    standard_layouts_bind_achievement_challenges(argv[1]);
     remote_term_matches_the_remote_only();
     the_line_carries_the_remote_term();
     play_pause_is_start();

@@ -63,10 +63,21 @@ GAME_SET = {
         'Achievements': [
             {'ID': 7001, 'Title': 'Reads The Heap', 'Description': 'd', 'Flags': 3, 'Points': 5,
              'MemAddr': '0xH300000=3', 'Author': 'a', 'BadgeName': '00001', 'Created': 1, 'Modified': 1},
-            {'ID': 7002, 'Title': 'Third Frame', 'Description': 'd', 'Flags': 3, 'Points': 2,
+            # a description long enough for the pop-up's four lines, as some of the real set's are
+            {'ID': 7002, 'Title': 'Third Frame', 'Flags': 3, 'Points': 2,
+             'Description': 'Play until the third frame of the game has gone by, however long that takes: '
+                            'a description long enough to need three or four lines of the pop-up it is shown in',
              'MemAddr': '1=1.3.', 'Author': 'a', 'BadgeName': '00002', 'Created': 1, 'Modified': 1},
-            {'ID': 7003, 'Title': 'From The Map', 'Description': 'd', 'Flags': 3, 'Points': 1,
-             'MemAddr': '0xH02a8fc=255.5.', 'Author': 'a', 'BadgeName': '00003', 'Created': 1, 'Modified': 1}]}]}
+            {'ID': 7003, 'Title': 'From The Map', 'Description': 'Read the map', 'Flags': 3, 'Points': 1,
+             'MemAddr': '0xH02a8fc=255.5.', 'Author': 'a', 'BadgeName': '00003', 'Created': 1, 'Modified': 1},
+            # a challenge that is under way from the first frame and is never earned: its mark shows
+            {'ID': 7004, 'Title': 'Under Way', 'Description': 'A challenge that never ends', 'Flags': 3, 'Points': 1,
+             'MemAddr': '1=1_T:0=1', 'Author': 'a', 'BadgeName': '00004', 'Created': 1, 'Modified': 1},
+            # the same, with a description that names a mission: it is under way everywhere and
+            # has its mark only in Depot
+            {'ID': 7005, 'Title': 'Depot Only', 'Description': 'Leave Depot without a scratch', 'Flags': 3,
+             'Points': 1, 'MemAddr': '1=1_T:0=1', 'Author': 'a', 'BadgeName': '00005', 'Created': 1,
+             'Modified': 1}]}]}
 
 
 def answer(form):
@@ -114,7 +125,9 @@ def problems(requests, log, by_password, token=TOKEN, password=PASSWORD):
     agents = sorted({agent for _form, agent in requests})
     if len(agents) != 1 or not AGENT.match(agents[0]):
         found.append(f'requests did not share one well-formed User-Agent: {agents}')
-    for line in ('3 achievements, 0 unlocked, 1 unsupported', 'ge: ra: unlocked: Third Frame (2 points)',
+    for line in ('5 achievements, 0 unlocked, 1 unsupported', 'ge: ra: unlocked: Third Frame (2 points)',
+                 'ge: ra: challenge began: Under Way\n',
+                 'ge: ra: challenge began: Depot Only (not shown: its description names another mission or difficulty)',
                  'ge: ra: unlocked: From The Map (1 points)', 'ge: ra: pop-up: unlock: Third Frame',
                  'ge: ra: pop-up: unlock: From The Map', 'ge: ra: rich presence: the set has a script'):
         if line not in log:

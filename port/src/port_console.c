@@ -416,7 +416,7 @@ static void conCmdHelp(void)
     conPrintLn(0, "  list [text]           the cl_ settings matching key or label");
     conPrintLn(0, "  harness [text]        the GE_* diagnostic env knobs");
 #ifdef GE_RETROACHIEVEMENTS
-    conPrintLn(0, "  ra [login <user>|logout|report]  RetroAchievements: status, log in or out, coverage");
+    conPrintLn(0, "  ra [login <user>|logout|report|sound [n]|music [n]]  RetroAchievements: status, log in or out, coverage, try a sound");
 #endif
     conPrintLn(0, "  clear                 empty the scrollback");
     conPrintLn(0, "  help                  this");
@@ -1160,17 +1160,25 @@ static Gfx *conDrawRow(Gfx *gdl, s32 x, s32 y, const char *text, u32 colour)
 
 /**
  * At the first rendered frame, GE_CONSOLE=1 opens the console and
- * GE_CONCMD="<line>[;<line>...]" runs those lines once. These are for automated
- * testing and screenshots without a keyboard, and are environment variables
- * only, never midas.ini keys.
+ * GE_CONCMD="<line>[;<line>...]" runs those lines once. GE_CONCMD_FRAME=<n>
+ * puts both off until n frames have been rendered, for a command that needs
+ * the game further on (a sound over a level's music, FORK-136). These are for
+ * automated testing and screenshots without a keyboard, and are environment
+ * variables only, never midas.ini keys.
  */
 static void conEnvHarness(void)
 {
     static s32 done;
+    static s32 frames;
     const char *cmds;
     const char *e;
 
     if (done)
+    {
+        return;
+    }
+    e = getenv("GE_CONCMD_FRAME");
+    if (e != NULL && frames++ < atoi(e))
     {
         return;
     }

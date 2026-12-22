@@ -171,8 +171,13 @@ enum
      * joy_port's, checked at init),
      * +20 classic_toggle (Classic Mode bindable on a pad, as Tab is on the keyboard),
      * +21 aim_down_sights (held, separate from R's red-target Aim); +26/+27 watch_up/watch_down, +28 noclip, +29/+30 noclip_up/noclip_down (FORK-072), +31/+32 lean_left/lean_right (FORK-073), +33 sprint_toggle (FORK-006),
-     * +34..+38 the Graphics toggles and compare, +39..+42 its slider keys, +43 the next Look (FORK-082) */
+     * +34..+38 the Graphics toggles and compare, +39..+42 its slider keys, +43 the next Look (FORK-082),
+     * +44 achievement_challenges, in a build with achievements only (FORK-136) */
+#ifdef GE_RETROACHIEVEMENTS
+    PM_PORT_LAST = PM_PORT_FIRST + 44,
+#else
     PM_PORT_LAST = PM_PORT_FIRST + 43,
+#endif
     PM_COUNT
 };
 #define PM_PORT_COUNT (PM_PORT_LAST - PM_PORT_FIRST + 1)
@@ -203,6 +208,9 @@ static const char *sPadMapNames[PM_COUNT] =
     "graphics_compare",
     "graphics_slider_next", "graphics_slider_prev", "graphics_slider_up", "graphics_slider_down",
     "graphics_look_next",
+#ifdef GE_RETROACHIEVEMENTS
+    "achievement_challenges",
+#endif
 };
 /* The raw (unmapped DInput) fallback layout of portInputPadMerge expressed as
  * map tokens, so the launcher, first-rebind seed and bind rows can describe it.
@@ -3158,6 +3166,12 @@ static void inputLoadLayoutFile(const char *path, int isUser)
             *eq++ = '\0';
             kv = inputTrim(kv);
             eq = inputTrim(eq);
+#ifndef GE_RETROACHIEVEMENTS
+            if (SDL_strcmp(kv, "achievement_challenges") == 0)
+            {   /* FORK-136: the Standard layouts bind an action only a build with achievements has */
+                continue;
+            }
+#endif
             for (i = 0; i < PM_COUNT; i++)
             {
                 if (SDL_strcmp(kv, sPadMapNames[i]) == 0)

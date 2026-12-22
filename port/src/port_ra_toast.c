@@ -6,16 +6,20 @@
 
 #define FADE_IN_MS 200u
 #define FADE_OUT_MS 400u
+#define DRAWN_STEP_MAX_MS 250u
 
 typedef struct Toast {
     int kind;
+    unsigned millis; /* how long it stays: its kind's time, longer for long text */
     char title[PORT_RA_TOAST_TITLE];
     char text[PORT_RA_TOAST_TEXT];
 } Toast;
 
 typedef struct Challenge {
     unsigned id;
+    PortRaWhere named; /* the missions and the difficulty its description names */
     char title[PORT_RA_TOAST_TITLE];
+    char text[PORT_RA_TOAST_TEXT];
 } Challenge;
 
 static Toast sQueue[PORT_RA_TOAST_QUEUE]; /* sQueue[0] is the one shown */
@@ -25,24 +29,110 @@ static unsigned sStartMs;
 static int sProgress;
 static char sProgressTitle[PORT_RA_TOAST_TITLE];
 static char sProgressText[PORT_RA_TOAST_TEXT];
-static Challenge sChallenges[PORT_RA_TOAST_CHALLENGES];
+static Challenge sChallenges[PORT_RA_TOAST_CHALLENGES_KEPT];
 static int sChallengeCount;
+static int sLevel = -1;    /* the mission being played, PORT_RA_LEVEL_... */
+static int sDifficulty = -1; /* and its difficulty, PORT_RA_DIFFICULTY_... */
+static int sMarksWake = 1; /* the marks changed since the last view: they are whole again */
+static unsigned sMarksMs;  /* when they last changed, on the view's clock */
+static int sCards;         /* the challenges are open as cards since sCardsMs */
+static int sCardsToggle;   /* the control was pressed since the last view */
+static unsigned sCardsMs;
 
 static const char *const sLabels[PORT_RA_TOAST_KINDS] = {
     "ACHIEVEMENT UNLOCKED", "NOT AWARDED",         "RETROACHIEVEMENTS", "GAME COMPLETED",
-    "RETROACHIEVEMENTS",    "ACHIEVEMENTS PAUSED", "ACHIEVEMENTS ACTIVE",
+    "RETROACHIEVEMENTS",    "ACHIEVEMENTS PAUSED", "ACHIEVEMENTS ACTIVE", "CHALLENGE STARTED",
+    "CHALLENGE ENDED",
 };
 
-static const unsigned sMillis[PORT_RA_TOAST_KINDS] = { 5000u, 5000u, 5000u, 8000u, 6000u, 6000u, 3000u };
+/* An unlock and a challenge have a description to read: seven seconds. */
+static const unsigned sMillis[PORT_RA_TOAST_KINDS] = { 7000u, 5000u, 5000u, 8000u, 6000u, 6000u, 3000u, 7000u, 3000u };
+#define READ_FREE_CHARACTERS 60u
+#define READ_MS_A_CHARACTER 60u
 
 const char *portRaToastLabel(int kind)
 {
     return (kind >= 0 && kind < PORT_RA_TOAST_KINDS) ? sLabels[kind] : "";
 }
 
+unsigned portRaToastDrawnMs(unsigned host_ms)
+{
+    static unsigned drawn, last;
+    static int begun;
+    unsigned step = begun ? host_ms - last : 0u;
+
+    if (step > DRAWN_STEP_MAX_MS) {
+        step = DRAWN_STEP_MAX_MS;
+    }
+    begun = 1;
+    last = host_ms;
+    drawn += step;
+    return drawn;
+}
+
+int portRaToastTop(int view_top, int reserved_bottom)
+{
+    const int top = view_top + 24;
+
+    return reserved_bottom + 3 > top ? reserved_bottom + 3 : top;
+}
+
 unsigned portRaToastMillis(int kind)
 {
     return (kind >= 0 && kind < PORT_RA_TOAST_KINDS) ? sMillis[kind] : 0u;
+}
+
+unsigned portRaToastTime(int kind, size_t characters)
+{
+    const unsigned base = portRaToastMillis(kind);
+    unsigned more;
+
+    if (characters <= READ_FREE_CHARACTERS) {
+        return base;
+    }
+    more = (unsigned) (characters - READ_FREE_CHARACTERS) * READ_MS_A_CHARACTER;
+    return more > base ? base * 2u : base + more;
+}
+
+int portRaToastWrap(const char *text, int width, PortRaToastMeasure measure, void *context, PortRaToastLine *lines,
+                    int most)
+{
+    const char *at = text;
+    int count = 0;
+
+    if (text == NULL || measure == NULL || lines == NULL) {
+        return 0;
+    }
+    while (*at == ' ') {
+        at++;
+    }
+    while (*at != '\0' && count < most) {
+        size_t best = 0, end = 0;
+
+        while (count < most - 1) { /* the last line takes the rest unmeasured */
+            int wide;
+
+            for (end++; at[end] != '\0' && at[end] != ' '; end++) {
+            }
+            wide = measure(at, end, context);
+            if (wide <= 0 || wide > width) {
+                break;
+            }
+            best = end;
+            if (at[end] == '\0') {
+                break;
+            }
+        }
+        if (best == 0) {
+            best = strlen(at);
+        }
+        lines[count].start = at;
+        lines[count].length = best;
+        count++;
+        for (at += best; *at == ' '; at++) {
+        }
+    }
+    return count;
 }
 
 /* One character of UTF-8 text as ASCII: returns how many bytes of text it
@@ -127,6 +217,9 @@ void portRaToastReset(void)
     sStarted = 0;
     sProgress = 0;
     sChallengeCount = 0;
+    sLevel = sDifficulty = -1;
+    sCards = sCardsToggle = 0;
+    sMarksWake = 1;
 }
 
 static int holdsItsPlace(int kind)
@@ -155,8 +248,8 @@ int portRaToastPush(int kind, const char *title, const char *maybe_text)
     }
     memset(&toast, 0, sizeof(toast));
     toast.kind = kind;
-    portRaToastAscii(toast.title, sizeof(toast.title), title);
-    portRaToastAscii(toast.text, sizeof(toast.text), maybe_text);
+    toast.millis = portRaToastTime(kind, portRaToastAscii(toast.title, sizeof(toast.title), title) +
+                                             portRaToastAscii(toast.text, sizeof(toast.text), maybe_text));
     for (i = 0; i < sCount; i++) {
         if (sQueue[i].kind == kind && strcmp(sQueue[i].title, toast.title) == 0) {
             return 0; /* already waiting */
@@ -186,7 +279,24 @@ void portRaToastProgressHide(void)
     sProgress = 0;
 }
 
-void portRaToastChallenge(unsigned id, const char *title, int on)
+static int challengeShown(const Challenge *challenge)
+{
+    return portRaWhereShows(challenge->named, sLevel, sDifficulty);
+}
+
+void portRaToastMission(int level, int difficulty)
+{
+    sLevel = level;
+    sDifficulty = difficulty;
+    sMarksWake = 1;
+}
+
+void portRaToastCardsToggle(void)
+{
+    sCardsToggle = 1;
+}
+
+void portRaToastChallenge(unsigned id, const char *title, const char *maybe_text, PortRaWhere named, int on)
 {
     int i;
 
@@ -194,19 +304,40 @@ void portRaToastChallenge(unsigned id, const char *title, int on)
     }
     if (!on) {
         if (i < sChallengeCount) {
+            sMarksWake |= challengeShown(&sChallenges[i]); /* a mark goes */
             memmove(&sChallenges[i], &sChallenges[i + 1], (size_t) (sChallengeCount - i - 1) * sizeof(sChallenges[0]));
             sChallengeCount--;
         }
         return;
     }
     if (i == sChallengeCount) {
-        if (sChallengeCount == PORT_RA_TOAST_CHALLENGES) {
-            return; /* a fifth is under way all the same; it has no line */
+        if (sChallengeCount == PORT_RA_TOAST_CHALLENGES_KEPT) {
+            return; /* it is under way all the same; it has no mark */
         }
         sChallengeCount++;
+        sMarksWake |= portRaWhereShows(named, sLevel, sDifficulty); /* a mark comes */
     }
     sChallenges[i].id = id;
+    sChallenges[i].named = named;
     portRaToastAscii(sChallenges[i].title, sizeof(sChallenges[i].title), title);
+    portRaToastAscii(sChallenges[i].text, sizeof(sChallenges[i].text), maybe_text);
+}
+
+int portRaToastChallengeAt(int index, unsigned *id, const char **title, int *shown)
+{
+    if (index < 0 || index >= sChallengeCount) {
+        return 0;
+    }
+    if (id != NULL) {
+        *id = sChallenges[index].id;
+    }
+    if (title != NULL) {
+        *title = sChallenges[index].title;
+    }
+    if (shown != NULL) {
+        *shown = challengeShown(&sChallenges[index]);
+    }
+    return 1;
 }
 
 void portRaToastIndicatorsClear(void)
@@ -217,7 +348,38 @@ void portRaToastIndicatorsClear(void)
 
 int portRaToastAny(void)
 {
-    return sCount > 0 || sProgress || sChallengeCount > 0;
+    int i;
+
+    for (i = 0; i < sChallengeCount && !challengeShown(&sChallenges[i]); i++) {
+    }
+    /* a press with nothing to open is forgotten by the view, which this lets run */
+    return sCount > 0 || sProgress || i < sChallengeCount || sCardsToggle;
+}
+
+/* The marks' opacity this long after they last changed. */
+static unsigned marksAlpha(unsigned quiet_ms)
+{
+    unsigned faded;
+
+    if (quiet_ms <= PORT_RA_TOAST_MARKS_QUIET_MS) {
+        return 255u;
+    }
+    faded = quiet_ms - PORT_RA_TOAST_MARKS_QUIET_MS;
+    if (faded >= PORT_RA_TOAST_MARKS_FADE_MS) {
+        return PORT_RA_TOAST_MARKS_DIM;
+    }
+    return 255u - (255u - PORT_RA_TOAST_MARKS_DIM) * faded / PORT_RA_TOAST_MARKS_FADE_MS;
+}
+
+/* How long open cards stay: as a pop-up's time, by what there is to read. */
+static unsigned cardsTime(size_t characters)
+{
+    size_t more = characters > READ_FREE_CHARACTERS ? (characters - READ_FREE_CHARACTERS) * READ_MS_A_CHARACTER : 0;
+
+    if (more > PORT_RA_TOAST_CARDS_MS) {
+        more = PORT_RA_TOAST_CARDS_MS;
+    }
+    return PORT_RA_TOAST_CARDS_MS + (unsigned) more;
 }
 
 void portRaToastView(unsigned now_ms, PortRaToastView *out)
@@ -229,12 +391,12 @@ void portRaToastView(unsigned now_ms, PortRaToastView *out)
     }
     memset(out, 0, sizeof(*out));
     out->label = out->title = out->text = out->progress_title = out->progress_text = "";
-    if (sCount > 0 && sStarted && now_ms - sStartMs >= sMillis[sQueue[0].kind]) {
+    if (sCount > 0 && sStarted && now_ms - sStartMs >= sQueue[0].millis) {
         removeAt(0);
         sStarted = 0;
     }
     if (sCount > 0) {
-        unsigned elapsed, total = sMillis[sQueue[0].kind];
+        unsigned elapsed, total = sQueue[0].millis;
 
         if (!sStarted) {
             sStarted = 1;
@@ -259,8 +421,30 @@ void portRaToastView(unsigned now_ms, PortRaToastView *out)
         out->progress_title = sProgressTitle;
         out->progress_text = sProgressText;
     }
-    out->challenges = sChallengeCount;
-    for (i = 0; i < sChallengeCount; i++) {
-        out->challenge[i] = sChallenges[i].title;
+    {
+        size_t characters = 0;
+
+        for (i = 0; i < sChallengeCount; i++) {
+            if (out->challenges < PORT_RA_TOAST_CHALLENGES && challengeShown(&sChallenges[i])) {
+                out->challenge[out->challenges] = sChallenges[i].title;
+                out->challenge_text[out->challenges] = sChallenges[i].text;
+                out->challenges++;
+                characters += strlen(sChallenges[i].title) + strlen(sChallenges[i].text);
+            }
+        }
+        if (sCardsToggle) {
+            sCardsToggle = 0;
+            sCards = !sCards;
+            sCardsMs = now_ms;
+        }
+        if (sCards && (out->challenges == 0 || now_ms - sCardsMs >= cardsTime(characters))) {
+            sCards = 0; /* nothing left to show, or they have had their time */
+        }
+        if (sCards || sMarksWake) {
+            sMarksWake = 0;
+            sMarksMs = now_ms; /* open cards keep the marks whole for when they close */
+        }
+        out->cards = sCards;
+        out->marks_alpha = marksAlpha(now_ms - sMarksMs);
     }
 }

@@ -43,6 +43,11 @@ Gfx *portHudDrawFpsCounter(Gfx *gdl);
 /* The lowest edge of this frame's top-left text, in screen units; 0 once read
  * or when no gameplay HUD drew. The console's notices start below it. */
 s32 portHudTakeTopReserved(void);
+/* The lowest edge of what reached the view's right side at the top this
+ * frame (the subtitle bar, the objective card, the NOCLIP label), in the
+ * same units; 0 once read or when no gameplay HUD drew. Whatever draws at
+ * the top right starts below it. */
+s32 portHudTakeTopWideReserved(void);
 /* The safe-area inset in HUD units for the current frame (0 natively). */
 void portHudSafeArea(s32 *dx, s32 *dy);
 #endif

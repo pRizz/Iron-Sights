@@ -146,13 +146,28 @@ static int fieldSomewhere(const PortRaRegion *region, uint32_t offset)
     return 0;
 }
 
+/* A record that is not there reads as zeros. A study build can ask what
+ * another answer would do to the set (GE_RA_STUDY_ABSENT, port_ra_study.c):
+ * the console holds something else there, and that is how to tell whether an
+ * achievement's state rests on the zeros. No other build has the switch. */
+#ifdef GE_RA_STUDY
+static uint8_t sAbsentByte;
+
+void portRaStudyAbsentByte(uint8_t value)
+{
+    sAbsentByte = value;
+}
+#else
+#define sAbsentByte 0
+#endif
+
 /* A byte whose record is not there now. */
 static int absentByte(const PortRaRegion *region, uint32_t offset, uint8_t *out)
 {
     if (region->absent != PORT_RA_ABSENT_ZERO || !fieldSomewhere(region, offset)) {
         return 0;
     }
-    *out = 0;
+    *out = sAbsentByte;
     return 1;
 }
 

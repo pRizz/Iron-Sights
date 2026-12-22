@@ -86,7 +86,12 @@ const char *portRootPath(const char *name)
 /* The game's side of play (port_ra_game.h), as a test sets it. */
 PortRaFairInput gTestFair;
 int gTestStage = -1;
+int gTestLevel = -1;
+int gTestDifficulty = 2;
+int gTestPressed;
 int gTestSounds;
+int gTestPreview = -2;
+int gTestMusic = -2;
 unsigned long long gTestMicros = 1000000ull;
 
 void portRaGameFairInput(PortRaFairInput *out)
@@ -104,10 +109,51 @@ int portRaGameStage(void)
     return gTestStage;
 }
 
+int portRaGameLevel(void)
+{
+    return gTestLevel;
+}
+
+int portRaGameDifficulty(void)
+{
+    return gTestDifficulty;
+}
+
+int portRaGameChallengesPressed(void)
+{
+    const int pressed = gTestPressed;
+
+    gTestPressed = 0;
+    return pressed;
+}
+
 void portRaGameSound(int toast_kind)
 {
     (void) toast_kind;
     gTestSounds++;
+}
+
+int portRaGameSoundCount(void)
+{
+    return 256;
+}
+
+int portRaGameSoundPreview(int number)
+{
+    gTestPreview = number;
+    return number < 256;
+}
+
+int portRaGameMusicCount(void)
+{
+    return 63;
+}
+
+/* as the game: tracks under 30 are too long for the small player, and 62 has no data */
+int portRaGameMusicPreview(int number)
+{
+    gTestMusic = number;
+    return number <= 0 || number == 62 ? PORT_RA_MUSIC_NONE : number < 30 ? PORT_RA_MUSIC_INSTEAD : PORT_RA_MUSIC_OVER;
 }
 
 /* ---- the stand-in server (port_http_async.h's functions) ------------------- */
@@ -556,9 +602,12 @@ int main(int argc, char **argv)
     } else if (argc > 2 && strcmp(mode, "switch") == 0) {
         sRoot = argv[2];
         caseSwitch();
+    } else if (argc > 2 && strcmp(mode, "missions") == 0) {
+        sRoot = argv[2];
+        caseMissions();
     } else {
         fprintf(stderr, "usage: test_ra_client core | password DIR | token DIR | harness DIR | down DIR | study DIR"
-                        " | play DIR | switch DIR\n");
+                        " | play DIR | switch DIR | missions DIR\n");
         return 2;
     }
     if (getenv("TEST_RA_DUMP") != NULL) {

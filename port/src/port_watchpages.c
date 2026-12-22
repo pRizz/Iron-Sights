@@ -737,6 +737,10 @@ static const struct PortBindDef sBindsAllExtra[] = {
     { "Graphics Slider Up\n",   "graphics_slider_up",     "graphics_slider_up" },    /* Page Up */
     { "Graphics Slider Down\n", "graphics_slider_down",   "graphics_slider_down" },  /* Page Down */
     { "Next Graphics Look\n",   "graphics_look_next",     "graphics_look_next" },    /* Insert */
+#ifdef GE_RETROACHIEVEMENTS
+    /* FORK-136: opens the challenges under way into cards; keyboard H, the Standard layouts' left shoulder */
+    { "Achievement Challenges\n", "achievement_challenges", "achievement_challenges" },
+#endif
 };
 #define PORTBIND_ALL_EXTRA ((s32) (sizeof(sBindsAllExtra) / sizeof(sBindsAllExtra[0])))
 

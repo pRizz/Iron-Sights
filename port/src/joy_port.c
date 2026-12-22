@@ -187,6 +187,13 @@ enum {
     PORTACT_GRAPHICS_SLIDER_UP,
     PORTACT_GRAPHICS_SLIDER_DOWN,
     PORTACT_GRAPHICS_LOOK_NEXT,
+#ifdef GE_RETROACHIEVEMENTS
+    /* FORK-136: opens the achievement challenges under way into cards and
+     * closes them (port_ra_game.c takes it). Only a build with achievements
+     * has it. It is the last, so every action before it keeps its number in
+     * every build. */
+    PORTACT_RA_CHALLENGES,
+#endif
     PORTACT_COUNT
 };
 
@@ -276,6 +283,10 @@ static const struct {
     [PORTACT_GRAPHICS_SLIDER_DOWN]      = { "graphics_slider_down",      "PageDown", 1 },
     /* the next Look; Insert, like the four above, only acts in the console otherwise */
     [PORTACT_GRAPHICS_LOOK_NEXT]        = { "graphics_look_next",        "Insert",   1 },
+#ifdef GE_RETROACHIEVEMENTS
+    /* H is free on the shipped layout */
+    [PORTACT_RA_CHALLENGES]             = { "achievement_challenges",    "H",        1 },
+#endif
 };
 
 /* [input] detonate_use_reload (default ON): with remote mines in the right
@@ -1638,6 +1649,14 @@ f32 portJoyPortLevel(s32 act)
 /** video.c: which bind index is the mouse unlock key. */
 s32 portJoyPortActMouseUnlock(void) { return PORTACT_MOUSE_UNLOCK; }
 s32 portJoyPortActClassicToggle(void) { return PORTACT_CLASSIC_TOGGLE; }
+
+#ifdef GE_RETROACHIEVEMENTS
+/** FORK-136: a press of Achievement Challenges, the key's or player 1's pad's, taken. */
+s32 portJoyPortRaChallengesPressed(void)
+{
+    return portJoyPortTake(0, PORTACT_RA_CHALLENGES);
+}
+#endif
 
 /** A PAD's classic_toggle press (input_pc.c padN_classic_toggle), taken. The
  * keyboard's Tab never reaches this latch: video.c zeroes it and keeps its own

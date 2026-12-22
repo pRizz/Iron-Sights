@@ -343,6 +343,7 @@ static s32 debugRowCount(void)
 }
 
 static s32 topReserved;
+static s32 topWideReserved; /* the lowest edge of what reaches the view's right side */
 
 static void reserveTop(s32 bottom)
 {
@@ -363,6 +364,12 @@ Gfx *portHudDrawFpsCounter(Gfx *gdl)
         if (rows > 0) reserveTop(portHudDebugRowsTop() + (rows - 1) * 0xf + 0xb);
         reserveTop(objectiveSubtitleBottom);
         reserveTop(objectiveCardBottom);
+        /* The subtitle bar and the objective card span the width, and the
+         * NOCLIP label sits at the top right: what is drawn there starts
+         * below them (the achievement pop-ups, FORK-136). */
+        topWideReserved = noclipLabelBottom();
+        if (objectiveSubtitleBottom > topWideReserved) topWideReserved = objectiveSubtitleBottom;
+        if (objectiveCardBottom > topWideReserved) topWideReserved = objectiveCardBottom;
     }
     if (fps.bottom == 0) return gdl;
     {
@@ -384,6 +391,13 @@ s32 portHudTakeTopReserved(void)
 {
     const s32 bottom = topReserved;
     topReserved = 0;
+    return bottom;
+}
+
+s32 portHudTakeTopWideReserved(void)
+{
+    const s32 bottom = topWideReserved;
+    topWideReserved = 0;
     return bottom;
 }
 
