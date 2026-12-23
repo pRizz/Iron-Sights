@@ -4786,7 +4786,8 @@ on GitHub's `macos-15` image (MAC-006 Task 0) is gone from
 `.github/workflows/windows-release.yml`. GitHub seldom gave it a runner:
 on 2026-12-11 it was cancelled after about 15 minutes without a step in
 every run, and since the workflow's runs on a branch queue one behind
-another (`concurrency`, no cancelling), the run waiting for it held back
+another (`concurrency`, no cancelling; they no longer do,
+[FORK-139](FORK-139.md)), the run waiting for it held back
 the next run on `main`. `publish` never needed it. The package is now run
 only on `macos-26` and the owner's Mac; macOS 11 to 25 are held by the
 compiler's availability errors and the packager's `minos` checks alone,

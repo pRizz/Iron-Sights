@@ -14,9 +14,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: false
+# No group for the whole run (FORK-139): each job below has its own, so a newer
+# push cancels the older run's builds and tests at once instead of waiting
+# behind them, and publish, in a group that is never cancelled, finishes a
+# release it has begun. An older run whose jobs were cancelled publishes
+# nothing; the newer run's release covers its commits. Re-run a failed job
+# only on the newest run: a re-run enters these groups as the newest job and
+# cancels the same job of any run after it.
 
 env:
   SEGMENT_DOWNLOAD_TIMEOUT_MINS: 2
@@ -30,6 +34,9 @@ jobs:
   tests:
     name: tests (${{ matrix.part }})
     runs-on: ubuntu-24.04
+    concurrency:
+      group: native-${{ github.ref }}-tests-${{ matrix.part }}
+      cancel-in-progress: true
     strategy:
       fail-fast: false
       matrix:
@@ -113,6 +120,7 @@ jobs:
           python3 scripts/port/fork_inventory.py
           python3 scripts/port/test_perf_markers.py
           python3 scripts/port/perf_markers.py
+          python3 scripts/port/test_ci_retry_unclaimed.py
           bash scripts/port/test_mission_hints.sh
           bash scripts/port/test_ending_song.sh
           bash scripts/port/test_stick_scale.sh
@@ -248,6 +256,9 @@ jobs:
   sentry-sdk:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: windows-2022
+    concurrency:
+      group: native-${{ github.ref }}-sentry-sdk
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -305,6 +316,9 @@ jobs:
     # Publishing is restricted to main; compilation itself needs no ROM or secrets.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    concurrency:
+      group: native-${{ github.ref }}-windows
+      cancel-in-progress: true
     permissions:
       contents: read
     steps:
@@ -421,6 +435,9 @@ jobs:
     # Publishing is restricted to main; compilation itself needs no ROM or secrets.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    concurrency:
+      group: native-${{ github.ref }}-windows-x64
+      cancel-in-progress: true
     permissions:
       contents: read
     steps:
@@ -532,6 +549,9 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    concurrency:
+      group: native-${{ github.ref }}-linux
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -615,6 +635,9 @@ jobs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    concurrency:
+      group: native-${{ github.ref }}-linux-x86_64
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -695,6 +718,9 @@ jobs:
   sentry-smoke:
     needs: windows
     runs-on: windows-2022
+    concurrency:
+      group: native-${{ github.ref }}-sentry-smoke
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -716,6 +742,9 @@ jobs:
   sentry-smoke-x64:
     needs: windows-x64
     runs-on: windows-2022
+    concurrency:
+      group: native-${{ github.ref }}-sentry-smoke-x64
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
@@ -737,10 +766,16 @@ jobs:
   # The macOS game on Apple clang, headless (MAC-001) and with its window
   # (MAC-002: SDL2 and Apple's OpenGL), without a ROM (FORK-093;
   # scripts/port/macos.md). The video tree is only built and checked: the
-  # runner has no ROM and no display. publish does not need this job: a red
-  # macOS job is visible on the run and holds back no release.
+  # runner has no ROM and no display. publish needs this job (MAC-006 Task 5,
+  # decision 4: every release carries every platform). GitHub gives the job up
+  # after 15 minutes when no macOS arm64 runner takes it, and the release is
+  # then skipped; .github/workflows/retry-unclaimed-jobs.yml runs it again
+  # (FORK-139).
   macos-arm64-tests:
     runs-on: macos-26
+    concurrency:
+      group: native-${{ github.ref }}-macos-arm64-tests
+      cancel-in-progress: true
     # 45 before MAC-006 Task 4; signing and notarizing on main add up to 70
     # (two 30-minute submissions) and two more checks.
     timeout-minutes: 120
@@ -1000,6 +1035,11 @@ jobs:
     needs: [tests, windows, sentry-smoke, windows-x64, sentry-smoke-x64, linux, linux-x86_64, macos-arm64-tests]
     runs-on: ubuntu-24.04
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    # Never cancelled (FORK-139): a release that has begun is finished, and the
+    # next run's publish waits for it.
+    concurrency:
+      group: native-publish
+      cancel-in-progress: false
     permissions:
       contents: write
       id-token: write

@@ -1,0 +1,55 @@
+name: Retry jobs no runner took
+
+# GitHub gives a job up after 15 minutes when no hosted runner takes it, which
+# the release workflow's macOS arm64 job meets when Apple runners are short;
+# the run then publishes nothing (FORK-139). When a release run ends red, this
+# re-runs its failed jobs if that is the only thing that went wrong, up to
+# three times, and never for a run a newer push has superseded.
+# scripts/port/ci_retry_unclaimed.py has the rules.
+
+on:
+  workflow_run:
+    workflows: ["Native builds and provenance"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: The workflow run to look at
+        required: true
+        type: string
+      dry_run:
+        description: Say what would be done and re-run nothing
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# One at a time for each run: this job waits through its own re-runs, so a
+# second start for the same run queues behind it and then finds nothing to do.
+concurrency:
+  group: retry-unclaimed-${{ github.event.workflow_run.id || inputs.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+    steps:
+      # The default branch's copy of the script, never a pull request's.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/port/ci_retry_unclaimed.py
+          sparse-checkout-cone-mode: false
+      - name: Re-run the jobs no runner took
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run && '--dry-run' || '' }}
+        run: python3 scripts/port/ci_retry_unclaimed.py --repo "$GITHUB_REPOSITORY" --run "$RUN_ID" $DRY_RUN

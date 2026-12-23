@@ -41,6 +41,9 @@ LTO trees and Docker layer caching for the Linux images (off the critical
 path), merging the narrowing and unprototyped passes (changes how two
 exact-match allowlist checks compile), and `cancel-in-progress` (could cancel
 a publish). `web-pages.yml` (6 to 9 minutes a push) is untouched.
+Cancelling was done on 2026-12-23 in another form ([FORK-139](FORK-139.md)):
+each job has its own group, and `publish`, in one that is never cancelled,
+cannot be cut short.
 
 **Validation:** the workflow parses with the three legs and their `if:`
 conditions; `test_harness_widths.sh`, `test_lp64_overlays_check.py`,

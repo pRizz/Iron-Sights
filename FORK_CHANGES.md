@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-139](fork_changes/FORK-139.md) — CI: a newer push cancels the older run's jobs, and a job no runner took is retried
 - [FORK-138](fork_changes/FORK-138.md) — The system's hand pointer over a row that opens the web browser
 - [FORK-137](fork_changes/FORK-137.md) — Knockback: none, less or more push when Bond is hit
 - [FORK-136](fork_changes/FORK-136.md) — RetroAchievements: client, memory map, play and menus behind a build switch (off in releases)

@@ -387,6 +387,16 @@ from there. A worktree's gallery run passes its own executable.
   one or an external requirement makes it necessary, such as an upstream
   contribution or branch protection. Preserve unrelated work and never bypass
   protections or force-push to satisfy this preference.
+- CI on `main` (FORK-139): a push starts a release run of about 20 minutes,
+  16 of them the macOS job, and a browser run of about 9. A newer push
+  cancels the older run's builds and tests, so the older run ends
+  "cancelled" and publishes nothing: watch the newest run, and report a
+  commit's CI from the run that contains it. A publish or a Pages deploy
+  that has begun is never cancelled. When no runner takes a job (the macOS
+  arm64 job above all; GitHub gives up after 15 minutes),
+  `retry-unclaimed-jobs.yml` runs it again, up to three times. Re-run by
+  hand only after that, and only on the newest run: a re-run of an older
+  run cancels the newer run's jobs.
 - Web target work follows the accepted [plan](scripts/port/web_target_plan.md) and
   [milestone progress](scripts/port/web_target_progress.md). Read both before
   resuming; update only the relevant stable milestone block with changes,
