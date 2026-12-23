@@ -128,6 +128,7 @@ enum {
 /* Rows. V: values at an address. A: an array's member, one per record. */
 #define VALUE(base, address, object, elements) \
     { (address) - (base), (elements), 0, sizeof((object)[0]), PORT_RA_VALUE, 0, (object), 0, 0, NULL }
+#undef ONE /* include/CPPLib.h's ONE(), which bondconstants.h brings in and nothing here uses */
 #define ONE(base, address, object) \
     { (address) - (base), 1, 0, sizeof(object), PORT_RA_VALUE, 0, &(object), 0, 0, NULL }
 #define COLUMN(base, address, array, member, elements, n64_step) \

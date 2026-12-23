@@ -20,9 +20,12 @@ rows high and the share earned beside each count, and the Achievements
 page gained a row that opens the game's page on the site. On 2026-12-23
 the owner put three milestones before the release: RA-X64 (the 64-bit
 Windows and Linux builds run and compared), RA-MAC (macOS) and RA-TV
-(Apple TV); none is started, and nor is RA-005 (the release). The
-browser build has no achievements for now ("The other platforms"
-below). The
+(Apple TV). RA-X64 is done (2026-12-23, "Validation (RA-X64)" below):
+the 64-bit map answers as the 32-bit one does in the same game state,
+and it leaves the owner a decision on the fair-play list and one on an
+unlock lost at exit. RA-MAC and RA-TV are not started, and nor is
+RA-005 (the release). The browser build has no achievements for now
+("The other platforms" below). The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
@@ -254,9 +257,12 @@ RetroAchievements. Neither had the fork.
   day) it was **138 of 141**, and with the main thread's stack byte (the
   same day) it is **141 of 141**. The 21 achievements the client
   lists beyond the 141 are all supported. Supported means answered, not proved: 3 read a
-  fixed `g_Props` slot and 10 a guard slot by its index, which hold the
-  same thing as on the console only while the fork's settings spawn
-  nothing extra, and no achievement has been earned in play yet.
+  fixed `g_Props` slot and 2 more read guard slots by their index (10
+  references; this line said "10 a guard slot" until RA-X64 counted
+  them), which hold the same thing as on the console only while the
+  fork's settings spawn nothing extra. Reinforcements above Original
+  moves the props' numbers ("Validation (RA-X64)" below). No achievement
+  had been earned in play when this was written.
 - **Each tick** `src/boss.c` calls `portRaFrame(g_ClockTimer)` after
   `lvlTick()`: the set's logic runs once for each 60 Hz field the tick
   covered (at most 12), and the client only idles while the simulation is
@@ -2169,7 +2175,8 @@ render changed. What each build had on that day, from reading the code:
 - **Windows x64 and Linux** compile with the switch on (the 64-bit gate's
   two extra trees) and have never been run with it. The map answers by
   member name, so its answers should be the 32-bit build's, and nothing
-  has compared them. That is RA-X64.
+  has compared them. That is RA-X64, done the same day: "Validation
+  (RA-X64)" below.
 - **macOS** uses Linux's request code (`port/fast3d/enhanced_fonts_http.cpp`
   loads the system's libcurl), POST included. `CMakeLists.txt` refuses the
   switch for an Apple tree, and the login file has no place there yet.
@@ -2190,3 +2197,240 @@ render changed. What each build had on that day, from reading the code:
   the User-Agent RA knows a client by was not tested. Nothing was built.
 - The build also has an Xbox switch (`GE_XBOX`). The owner named no
   milestone for it, and the achievements switch goes on refusing it.
+
+**Validation (RA-X64, 2026-12-23): the 64-bit Windows and Linux builds
+run.** Until this the switch had only been compiled at 64 bits. Built at
+`b2b98af9` (build 1164) with the one change below. Every game run was
+hidden and silent (`GE_WINDOW_HIDDEN=1`, `SDL_AUDIODRIVER=dummy`); the
+coverage reports stayed local.
+
+- **Builds.** Windows x64 (`build_win64`, MinGW) and Linux x86_64 (the
+  goldeneye image, GCC 13) build with `GE_RETROACHIEVEMENTS`,
+  `GE_RA_STUDY` and `GE_RA_TEST` on. Each gave one warning in the
+  feature's code, which the 32-bit build never shows because its
+  warnings are off: `port/src/port_ra_memmap_us.c` defined `ONE` over
+  `include/CPPLib.h`'s `ONE()`, which `bondconstants.h` brings in. The
+  map now drops the header's macro first (`#undef ONE`), which nothing
+  in that file used. That is the one code change of this milestone, and the
+  rebuilt Linux tree compiles the file with no warning. The Linux x86_64
+  game also builds with the switch and the test switch in the pinned
+  release image (Ubuntu 22.04, GCC 11.4: `linux_build.py --arch x86_64`,
+  then the two switches), with no warning in the feature's code.
+- **The study report on the real set** (`ra_coverage.py`, the owner's
+  stored login, spectator mode, nothing sent): Windows x64 at the title
+  reports **141 achievements, 0 unsupported**, as
+  `IronSights/1164-gb2b98af9c (Windows) rcheevos/12.5`, game 10073; the
+  logic cost a mean 125.9 us a frame, 252 us at most, over 58 frames.
+  The 32-bit build's report from the same commit is the same file byte
+  for byte (107.0 us, 239 us). With Dam loaded (`--stage 33 --frames
+  3600`) the x64 build again reports 141 and 0 unsupported; over 1,851
+  frames the logic took a mean 148.8 us and 2,390 us at most, measured
+  while other runs shared the machine, so no figure to set beside the
+  32-bit build's 84 us. That run logged the server's "Unknown Emulator"
+  warning, as the 32-bit build does until RetroAchievements knows the
+  client. The Linux x86_64 game, run in the container on the offscreen
+  video driver with the login file mounted read-only, logged in by its
+  token over HTTPS and reports the same 141 and 0 unsupported; its
+  report differs from Windows' only in the `client:` line, which says
+  `(Linux)`. The task named no report run on Linux; it is the same
+  read-only run on a third build.
+- **What the map answers, 64-bit against 32-bit.** A scratch runner (not
+  committed) gives `GE_RA_STUDY_PEEK` the same addresses on both builds
+  and compares each second's answers. The addresses cover every region
+  of the map: the vectors, code, data, `g_Props` (15 slots), bss, the
+  player data, the first player's record at each level's address, the
+  four levels' own records, the stack byte, the three stand-ins (player,
+  guards, tile) and three addresses outside the map. The cases are the
+  20 missions for 3,000 frames each on the equivalence runner's generated
+  route with invincibility on, Dam, Silo, Streets, Control, Bunker 2 and
+  Surface again without it so that the guards hurt Bond, and the title.
+  - *First pass, the ordinary builds* (`GE_FIXEDTICK=1`, 577 addresses,
+    54 runs, all exit 0): 743,176 answers a width; **0 differ in 26
+    cases, 63 in Jungle.** A 32-bit video build has no simulation trace
+    (the play harness is compiled only into comparison builds), so this
+    pass could not show that the two games were in the same state.
+  - *Second pass, comparison builds.* `CMakeLists.txt` refuses the
+    switch with `GE_COMPARE`; two temporary trees were configured with
+    that refusal lifted locally (not committed, and removed) so that
+    both widths run in lockstep and write `GE_SIMTRACE`. 599 addresses,
+    54 runs, all exit 0, 771,512 answers a width. **In 26 of the 27
+    cases the two simulation traces are identical (2,997 lines; the
+    title 898) and none of the answers differs.** Jungle's traces part
+    at tick 7 (7 rooms drawn against 10), and 64 answers differ at 13
+    addresses: six rooms' visit counts, four props' first words, one
+    prop's list pointer, one counter in the player data and one guard's
+    damage. That is the game playing Jungle differently at 32 bits, the
+    special-portal walk [FORK-089](FORK-089.md) records
+    ([LP64-006](FORK-089/LP64-006.md)), not the map: with
+    `scripts/port/lp64_patches/portal-end-32bit.patch` on the temporary
+    32-bit tree, Jungle's traces are identical too and **0 of its
+    29,351 answers differ.**
+  - By region, the second pass (answers a width over the 27 cases, and
+    how many addresses were not zero in some run, so the agreement is
+    not of zeros alone):
+
+    | Region | Addresses | Answers | Not zero | Differ |
+    |---|---|---|---|---|
+    | Vectors | 6 | 7,728 | 4 | 0 |
+    | Code | 4 | 5,152 | 3 | 0 |
+    | Data | 63 | 81,144 | 27 | 46, all Jungle |
+    | `g_Props` | 166 | 213,808 | 126 | 12, all Jungle |
+    | Bss | 18 | 23,184 | 4 | 0 |
+    | Player data | 36 | 46,368 | 4 | 3, all Jungle |
+    | The player's record at a level's address | 112 | 144,256 | 68 | 0 |
+    | Streets' jeep | 1 | 1,288 | 1 | 0 |
+    | Silo's door | 4 | 5,152 | 1 | 0 |
+    | Bunker 2's door | 4 | 5,152 | 2 | 0 |
+    | Control's guns | 14 | 18,032 | 7 | 0 |
+    | The stack byte | 1 | 1,288 | 1 | 0 |
+    | Stand-in: player | 62 | 79,856 | 35 | 0 |
+    | Stand-in: guards | 103 | 132,664 | 85 | 3, all Jungle |
+    | Stand-in: tile | 2 | 2,576 | 1 | 0 |
+    | Outside the map | 3 | 3,864 | never answered | 0 |
+
+  - `raLevelObject` skips its file-offset check at 64 bits, where the
+    setup is a converted copy. Each of the four levels' records answers
+    in its own level with the 32-bit build's value, not zero (Silo's
+    door, Streets' jeep, Bunker 2's door, seven of Control's guns), and
+    0 in the other 19 levels and at the title, at both widths. So the
+    64-bit build finds the same records without the check. The stack
+    byte reads 0 at the title and 1 in every level at both widths.
+  - A first trial that ran the 64-bit build in lockstep and the 32-bit
+    one free showed 32 differences on Dam (a prop's list pointer and
+    the message counter). They were the stepping: with both builds
+    stepped alike there are none.
+  - **Not covered:** no alarm sounded in any run, so the alarm pointer
+    was compared only as 0; two more members of Silo's and Bunker 2's
+    doors read 0 throughout; a run is 50 seconds of a generated route,
+    one player, sampled once a second; and no achievement has been
+    earned on a 64-bit build.
+- **Linux.** In the goldeneye image `test_ra_memory.sh`,
+  `test_ra_client.sh`, `test_ra_play.sh` and `test_ra_menu.sh` pass at 32
+  and 64 bits, and `test_http_transport.sh` passes.
+  `scripts/port/ra_stub_server.py` against the x86_64 game on
+  127.0.0.1 passes all four of its runs (the password typed and carried
+  in a POST body, the token with pings and rich presence, the Enemy
+  X-Ray pause, the `GE_INVIS` switch), with a User-Agent that says
+  `(Linux)`: the first use of Linux's request code for a POST. That run
+  is plain http; HTTPS on Linux was used by the report run above.
+  The release-image build passes the same four runs when run in the
+  development image; the release image is for building and cannot open
+  a window (it has no EGL library), so the game does not start there.
+  **Not run on Linux:** anything on a real display or GPU
+  (the container has the offscreen driver only), play, a Steam Deck, a
+  login typed by hand, the 32-bit Linux game with the switch (one
+  attempt was misconfigured and was not pursued), aarch64, and the
+  package check with the switch on.
+- **An award request that fails** (the 32-bit Windows test build against
+  the stand-in server, made to fail `awardachievement`; no fix built, as
+  asked). rcheevos sends again at once, then after 1, 2, 4, 8, 16 and 32
+  seconds, and goes on while the game runs.
+  - *The server answers 503 for 40 seconds:* attempts at 1.4, 1.5, 2.5,
+    4.5, 8.5, 16.5 and 32.6 s fail and the one at 64.6 s is accepted.
+    The player sees the unlock pop-up at once, as earned (the runs were
+    silent, so the sound was not checked); after the second failure the
+    red-titled notice "No connection / An unlock is waiting and will be
+    sent again."; then nothing until
+    "Connected again / Every waiting unlock has been sent." The log has
+    `an unlock could not be sent; it will be sent again` and `every
+    waiting unlock has been sent`.
+  - *The connection is closed for 20 seconds:* the same, accepted at
+    32.5 s on the seventh attempt.
+  - *The server never accepts, and the game is closed after 50
+    seconds:* nothing in the run folder holds the waiting unlock, and
+    the next run sends it only after the achievement is earned again.
+    **An unlock still waiting when the game closes is lost.** The pop-up
+    has already told the player it was earned, and the game says nothing
+    on the way out. Whether to keep waiting unlocks across runs, or to
+    say so at exit, is the owner's.
+  - A player back online waits for the next attempt before "Connected
+    again" shows: up to 32 seconds at the end of the first run.
+- **The achievements that read a prop or guard slot by its number are
+  5, not 13.** The report's lines give 2 `g_Props` slots read by 3
+  achievements (Aztec's "Well, Here's To Us" 49052 and "The Glass Door
+  Trick" 49053, Surface 2's "Hatching A Plan" 48993) and 10 references
+  to guard slots that belong to 2 more (Frigate's "The Negotiator"
+  48991, six slots; Train's "Xenia Onabottom" 49010, two). The "3 and
+  10" recorded under RA-002 counted achievements and then references;
+  the text above is corrected. What moves those slots, from runs of the
+  64-bit comparison build on those four levels with one setting changed
+  at a time against Original (`dead_bodies_kept=0`, the rest default),
+  the second set with `GE_DEAD_BODIES_KILL=120` killing the nearest
+  guard every two seconds:
+  - **Reinforcements at 2 or 5 renumbers the level's own props from the
+    first second.** Aztec's and Surface 2's slots hold another prop or
+    none, so those three achievements read something else for the whole
+    mission. The cause is in `port/src/port_reinforcements_game.c`:
+    `addStageProps` puts the stage's added props on the head of the free
+    list, so the setup's props are taken from the added block first and
+    not from slot 0. Adding them at the list's tail would keep the
+    console's numbers; it is not changed here, because it alters what a
+    Reinforcements stage's records hold (suspend images, the
+    equivalence runner's `all` cases) and the owner's decision below may
+    make it unnecessary. The guard slots Frigate and Train read are the
+    same at load at every setting tried. In play, on Train with kills,
+    21 of the 51 guard slots looked at held a different guard at some
+    time, as spawned guards took freed slots.
+  - **Visual Dead Bodies Kept at 1 (the default) or 4** leaves every
+    slot read by number as at Original, at load and through these runs.
+    It adds guard slots, which answer 0 where Original gives no answer,
+    and a kept body goes on holding its slot, so a guard spawned later
+    takes another: on Frigate a spawned guard took slot 47 where
+    Original gave it slot 0, whose number read in that second as a
+    freed slot's does.
+  - **Explosive Rounds at Visual** leaves the slots read by number as at
+    Original; 2 to 5 of the 66 slots looked at held something else at
+    some time on three of the four levels, each blast and its smoke
+    taking free props.
+  - **Unlimited Explosions** (upstream's setting, on by default: 100
+    explosions at once for the console's 6) can hold more props at once.
+    Read from the code, not run.
+  - Ammo, tracers and the other drawn-only settings take no props or
+    guard slots.
+  - **The fair-play list** (`port/src/port_ra_fairplay.c`) has none of
+    these: of Reinforcements it lists only the debug switches
+    `GE_REINFORCEMENTS_EVERY` and `GE_REINFORCEMENTS_FORCE`, and of
+    Explosive Rounds only Explosive. The list is unchanged. **For the
+    owner:** whether Reinforcements above Original pauses achievements
+    (it changes the difficulty as well as the numbering), or its props
+    are renumbered as above and it stays; and whether Visual Dead Bodies
+    Kept, Explosive Rounds at Visual and Unlimited Explosions, which
+    left the five achievements' slots alone in these runs but change
+    which slot a later guard or prop takes, are left as they are.
+- **The 64-bit gate and checks for the one-line change:** in the
+  goldeneye image CI's three trees compiled 405, 456 and 454 files with
+  none failed, no narrowing, the 3 allowed unprototyped calls and 121
+  pointer-only types; the two trees with the switch and the study switch
+  on compiled 502 and 500 with none failed, no narrowing and only the
+  two allowed unprototyped calls. `lp64_casts.py check` (24 allowed),
+  `lp64_overlays.py check --no-defects` and `test_lp64_overlays.py`
+  pass, and the four RA harnesses pass at both widths with the change.
+  The Windows x64 tree was not rebuilt after the change; the gate's
+  MinGW x64 tree with the switch compiles the file.
+- **For the owner's play-test** (each by what the player does; no one
+  has earned one of these kinds of row in play):
+  - A record only one level has: Silo, open the silo roof in the room
+    opposite the entrance of section 4-K2 on Secret Agent (48987);
+    Streets, destroy the jeeps blocking the exit with the tank on 00
+    Agent (49006); Control, destroy 5 drone guns without losing 2 pips
+    of health on 00 Agent (49032); Bunker 2, complete objectives A, B
+    and C before letting Natalya out on Secret Agent (48996).
+  - The alarm pointer: Surface, set off the alarm and then complete the
+    mission on Secret Agent (48969).
+  - The stack byte: Dam without an alarm on Secret Agent (48960, which
+    reads the alarm pointer too); Dam, install the modem having killed
+    one enemy on 00 Agent (48961); Facility without killing a scientist
+    on Secret Agent (48963). One as the first level of a session and one
+    after a return to the menu.
+  - The five that read a slot by number, above, once with those
+    settings at Original and once with the owner's usual settings.
+  - Recorded earlier as not verified: Suspend Points with a set loaded
+    (32-bit Windows; the 64-bit builds have no Suspend Points), the
+    login keyboard and the pages on a controller, the watch's pages,
+    the Achievement Challenges control on a controller, several
+    challenge marks at once. New here: an unlock with the network off,
+    then on again; and one left waiting at exit.
+- **Removed afterwards:** `build_win64`, the temporary comparison trees,
+  the Linux trees and the run folders. The worktree's own `build_win`
+  had the study and test switches on for the comparison and the award
+  runs, was put back to the switch alone and was not installed anywhere.
