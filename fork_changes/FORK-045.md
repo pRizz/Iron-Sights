@@ -11,7 +11,7 @@ zoom: ADS zoom made it look larger on screen without changing it. Upstream's
 shot ray never uses them, so in ADS the sights jumped off a target the shots
 still hit.
 
-**Gameplay > Iron Sights > Aiming and Movement** now has **ADS Bullet Spread** and
+**Iron Sights > Aiming and Movement** now has **ADS Bullet Spread** and
 **Visual ADS Kick**, each the percentage of the native value kept while aiming down
 sights, 0 to 100 in steps of 10, both defaulting to 50 (`[display] ads_spread`
 and `ads_recoil`; 100 is the original).

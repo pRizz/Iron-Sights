@@ -4,7 +4,7 @@
 
 From 2026-10-23 the fork embedded 186 eight-times-resolution Bank Gothic and
 Zurich Bold glyph masks from Carnivorous's GoldenEye/GoldFinger texture pack
-(Graslu's GEPDTexturePacks, CC0, `ca06e063`). A default-on **Gameplay > Iron
+(Graslu's GEPDTexturePacks, CC0, `ca06e063`). A default-on **Iron
 Sights > System > Enhanced Fonts** setting (`[display] enhanced_fonts=1`) swapped
 them in for matching original glyph textures by content fingerprint, grew glyph
 quads to show ink past the native advance, and kept them smooth-sampled

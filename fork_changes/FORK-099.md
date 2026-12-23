@@ -15,7 +15,7 @@ of throwing knives, 3 rockets; gadgets and mission items have their own.
 leaves a gun of that ammo or an ammo box on the floor (`propobj.c`). The Max
 Ammo and Infinite Ammo cheats fill to the cap.
 
-**Gameplay > Iron Sights > Aiming and Movement > Ammo Capacity**
+**Iron Sights > Aiming and Movement > Ammo Capacity**
 (`[display] ammo_capacity`, default 1 = Original), right after Reload Speed,
 offers 1/4x, 1/2x, Original, 2x, 5x and Unlimited:
 

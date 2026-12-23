@@ -63,7 +63,7 @@ void write_source(const std::string &directory) {
            "GhostlyDark), release v2025-12-30, downloaded at the player's request from\n"
            "https://github.com/GhostlyDark/GoldenEye-007-HD. It is not part of Iron\n"
            "Sights and is not covered by its license; the artwork belongs to its\n"
-           "authors. Remove it from Gameplay > Iron Sights > System > HD Textures.\n";
+           "authors. Remove it from Iron Sights > System > HD Textures.\n";
 }
 
 /* The worker's whole job; it owns no state but g_download's atomics until it

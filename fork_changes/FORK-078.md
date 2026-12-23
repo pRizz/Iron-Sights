@@ -17,7 +17,7 @@ makes a puff where it lands (`chraction.c`). Explosions take one of 6 slots
 (100 with Unlimited Explosions), and every type but 1 and 16 starts the
 screen shake.
 
-**Gameplay > Iron Sights > Combat Feedback > Explosive Rounds**
+**Iron Sights > Combat Feedback > Explosive Rounds**
 (`[display] explosive_rounds`, default 0 = Off) adds a small blast where each
 bullet lands:
 

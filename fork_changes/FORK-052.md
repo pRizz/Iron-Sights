@@ -24,7 +24,7 @@ whole pixels. Captures at 1080p measured it: in the footer text only 21% of
 inked pixels were partial-coverage edges with 3-point or with anisotropy off,
 against 64% with linear and anisotropy.
 
-**Gameplay > Iron Sights > System > Text Antialiasing** (`[display]
+**Iron Sights > System > Text Antialiasing** (`[display]
 text_antialiasing`, default 1, applies live; in the Options folder and the
 watch, after the Enhanced Fonts row) now makes an Enhanced mask minify through
 a trilinear mip chain whatever the texture filter; magnification keeps the
@@ -88,7 +88,7 @@ fix, and every glyph ends on 845-846 after it. Sources:
 [audit fixture](../port/src/port_hud_audit.inl), [HUD audit](../scripts/port/audit_hud.ps1).
 
 [`scripts/port/font_styles_plan.md`](../scripts/port/font_styles_plan.md)
-proposes one **Gameplay > Iron Sights > System > Fonts** setting choosing
+proposes one **Iron Sights > System > Fonts** setting choosing
 Original (ROM), Enhanced (the community GEPD masks removed in FORK-021) or
 Iron Sights (the open title font, and the open body font since OPEN-5,
 FORK-051), replacing the Sharp Fonts row.
@@ -103,7 +103,7 @@ FORK-051 glyph registry, milestones FONT-1 to FONT-5 and the accepted
 decisions.
 `AGENTS.md` points to it.
 
-**FONT-1 (2026-11-05).** **Gameplay > Iron Sights > System > Fonts**
+**FONT-1 (2026-11-05).** **Iron Sights > System > Fonts**
 (`[display] font_style`: 0 Original, 1 Enhanced, 2 Iron Sights; default 0)
 replaces the Sharp Fonts toggle in the Options folder and the watch. Iron
 Sights draws Bank Gothic text with the open title font (FORK-051); Original
@@ -182,7 +182,7 @@ original letter shapes and places; without them it matches Original. A
 1280x960 difficulty-screen capture shows Zurich Bold text replaced. Not yet
 run: the Linux and browser builds, and captures beyond 720p and 960p.
 
-**FONT-3 (2026-11-05).** **Gameplay > Iron Sights > System > Enhanced Fonts**
+**FONT-3 (2026-11-05).** **Iron Sights > System > Enhanced Fonts**
 opens a page in the Options folder and the watch. It says who made the fonts,
 their license, that Iron Sights does not include them, and the download's
 size and source (186 files, 250 KB, GitHub Graslu/GEPDTexturePacks), then

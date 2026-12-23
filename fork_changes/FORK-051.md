@@ -18,7 +18,7 @@ renderer, vendored fonts and tests are unchanged. Checks: the Windows build;
 a 1600x900 System page with `font_style=2` reads Original, and with the
 override draws the open fonts.
 
-With **Gameplay > Iron Sights > System > Fonts** set to **Iron Sights**
+With **Iron Sights > System > Fonts** set to **Iron Sights**
 (`[display] font_style=2`; Original by default) in the Options folder or the
 watch, every Bank Gothic glyph (the HUD, watch, mission hints, timers, weapon strip,
 titles) is drawn from the open title font and every Zurich Bold glyph

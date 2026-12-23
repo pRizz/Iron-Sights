@@ -250,7 +250,7 @@ It
 calls the options table's `portOptStep`, so it saves `midas.ini` like any row.
 Every supported input reaches it: browser touch sends cursor motion and A, which
 is all it needs, so it has no native touch context. It was also the only row of a
-new **Gameplay > Iron Sights > Enemies** subsection (FORK-083 added Headshots
+new **Iron Sights > Enemies** subsection (FORK-083 added Headshots
 Only and Headshots Melee after it), in both the Options folder
 and the watch, between Combat Feedback and HUD Additions (no existing
 subsection fits a setting about the guards). `GE_MENU=zguards` opens the folder

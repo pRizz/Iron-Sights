@@ -257,8 +257,10 @@ textures in one 350 ms frame because the pack was read on first draw
 ## Iron Sights settings
 
 Settings this fork adds live on the Iron Sights page, not on upstream's pages.
-In both the Options folder (`src/game/front.c`) and the watch
-(`port/src/port_watchpages.c`), Gameplay > Iron Sights opens the subsections
+In the Options folder (`src/game/front.c`) Iron Sights is the fourth row of
+the folder's own list (owner decision, 2026-12-23; it had been Gameplay's
+fourth page), and on the watch (`port/src/port_watchpages.c`), whose face has
+no free slot, it is Gameplay > Iron Sights. In both it opens the subsections
 Aiming and Movement, Combat Feedback, Enemies, HUD Additions, System and Graphics. Put a new fork
 setting in the subsection that fits its topic in both menus, or add a
 subsection when none fits. Fork-owned rows and actions (About / Build Info,
@@ -267,9 +269,9 @@ Suspend Points) belong there too.
 - A fork change to an upstream setting leaves that setting where upstream put
   it; describe the fork behavior in its help text and the inventory.
 - Achievements (FORK-136) is the one fork page outside Iron Sights (owner
-  decision, 2026-12-23): the fourth row of the Options folder's own list,
-  above the Get rows, and the last page of Gameplay on the watch, whose face
-  has no free slot. Its
+  decision, 2026-12-23): the row after Iron Sights in the Options folder's
+  own list, above the Get rows, and the last page of Gameplay on the watch.
+  Its
   tables keep the `_is_` and `sIs` names the placement check goes by. A
   second such page needs the owner's say.
 - Keep midas.ini key names and sections stable when moving rows, so existing
@@ -281,7 +283,9 @@ Suspend Points) belong there too.
   baseline; the pre-commit hook runs it. Refresh that list only when
   `FORK_CHANGES.md` deliberately advances the baseline.
 - Update help lines (`port/src/port_option_help.c`), `tools/midas_ini_help.txt`
-  and any docs or audits that name the setting's menu path.
+  and any docs or audits that name the setting's menu path. Write a path from
+  Iron Sights on (Iron Sights > System > Fog), which is true in both menus;
+  name Options or the watch's Gameplay before it only where one menu is meant.
 - Reset Settings (FORK-103) is the one fork row on upstream's pages (owner
   decision, 2026-11-29): every settings page in both menus ends with Reset
   This Page, and System > Reset Settings resets everything or one page. A

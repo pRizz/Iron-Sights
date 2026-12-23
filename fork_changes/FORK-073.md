@@ -15,7 +15,7 @@ the strafe input in red-reticle aim mode (the port's Move input and the
 keyboard's A / D on an N64 slot) and the N64 C buttons set them, so in ADS or
 at the hip the Move keys strafe and there was no way to lean.
 
-**Gameplay > Iron Sights > Aiming and Movement > Leaning** (`[display]
+**Iron Sights > Aiming and Movement > Leaning** (`[display]
 leaning`, default 1) lets two new held controls set them too, in any stance:
 **Lean Left** (`[input] lean_left`, keyboard default Z) and **Lean Right**
 (`lean_right`, C), rebindable in Controls on the watch and in the Options

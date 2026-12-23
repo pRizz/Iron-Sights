@@ -11,7 +11,7 @@ Data/Devices/kbm.gedevice (see the last section).
  - Edit the files by hand only while the game is closed.
  - Deleting midas.ini restores the default settings (the game writes a new
    one). Your binds are kept.
- - In the menus, Gameplay > Iron Sights > System > Reset Settings puts every
+ - In the menus, Iron Sights > System > Reset Settings puts every
    setting, or one page's, back to its default without deleting the file, and
    each settings page ends with Reset This Page. Binds, layouts, the window
    size and position, crash_reporting, [updates] mode, pads and the keys that

@@ -434,7 +434,7 @@ Saves stay on this Apple TV: they are not synced through iCloud.
   frames a second on the Apple TV 4K; the menus stay sharp. The key can
   be changed in `midas.ini`; the Resolution row is not shown on tvOS.
 - **HDR Output** (TV-006, FORK-082; tvOS 26 or later, and not yet on
-  `main`): Gameplay > Iron Sights > Graphics > HDR Output shows the
+  `main`): Iron Sights > Graphics > HDR Output shows the
   picture brighter than white on an HDR television, and HDR Brightness
   below it sets how much of that range the whole picture takes (75% to
   start; 0% leaves white where it was and lifts highlights only). A new

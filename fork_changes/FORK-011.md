@@ -2,7 +2,7 @@
 
 **Status:** Implemented.
 
-Added **Gameplay > Iron Sights > HUD Additions > Weapon Strip Style: Text /
+Added **Iron Sights > HUD Additions > Weapon Strip Style: Text /
 Icons** (`weapon_hud_icons`; Icons by default since 2026-11-07, FORK-019),
 with Text as the default. Icon mode now uses 35 full-color, transparent
 512 x 160 renders of actual weapon models, retaining original materials and

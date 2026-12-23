@@ -8,7 +8,7 @@ removed.
 
 From 2026-10-29 the native Windows/Linux OpenGL builds could replace campaign
 environment textures from a compressed `Data/TexturePacks/hd.istex` (or `4k.istex`)
-sidecar, selected by **Gameplay > Iron Sights > System > Texture Pack**
+sidecar, selected by **Iron Sights > System > Texture Pack**
 (`[display] texture_pack`, HD by default). The trusted-main `hd-artwork` CI job
 converted a pinned subset of intermissionfb's GoldenEye 007 HD v2025.12.30
 release (plus three textures from a pinned artist revision) into that format,

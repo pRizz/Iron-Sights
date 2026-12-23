@@ -4,7 +4,7 @@
 hits sound as they do up close. The web target was not built or tested with
 it.
 
-Added **Gameplay > Iron Sights > Combat Feedback > Hit Sounds**, on by
+Added **Iron Sights > Combat Feedback > Hit Sounds**, on by
 default, next to Hit Markers. Upstream
 plays `HIT_BULLET_FLESH_SFX` at a struck guard's position (`gunfire.c`), with the
 shared distance fade from `sub_GAME_7F0539E4`: full volume within 200 units,

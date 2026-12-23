@@ -20,7 +20,7 @@ player puts there, such as the artist repository's own ZIP (asked for in
 [issue #6](https://github.com/pRizz/Iron-Sights/issues/6#issuecomment-6671173971))
 or a pack of their own being made.
 
-**Gameplay > Iron Sights > System > Texture Pack** (`[display] texture_pack`:
+**Iron Sights > System > Texture Pack** (`[display] texture_pack`:
 0 Original, 1 HD; default 1; there is no 4K choice), in the Options folder and
 the watch, below the Enhanced Fonts row, followed by an **HD Textures** page.
 With HD, the game looks in `Data/TexturePacks` under the
@@ -94,7 +94,7 @@ FORK-033's ini values `hd`, `4k` and `2` read as HD.
   loads (FORK-090), so its reviewed look shows from the first frame without
   an immediate read in play. This matches the Original/HD choice: there is
   still no 4K tier.
-- **Custom Texture Packs page (2026-11-06).** Gameplay > Iron Sights >
+- **Custom Texture Packs page (2026-11-06).** Iron Sights >
   System > **Custom Texture Packs**, after HD Textures in the Options folder
   and on the watch (native builds only, like HD Textures), explains in seven
   short lines where a player's own pack goes, what counts as one, that it wins
@@ -184,7 +184,7 @@ FORK-033's ini values `hd`, `4k` and `2` read as HD.
     `build_win/hd-alias/review` until the 2026-11-14 build-folder cleanup
     (FORK-001) removed it.
   - *Close HD Matches.* Those 17 are in `hd_level_close_aliases.json` and
-    apply while **Gameplay > Iron Sights > System > Close HD Matches**
+    apply while **Iron Sights > System > Close HD Matches**
     (`[display] close_hd_matches`, default 1, after Texture Pack in the
     Options folder and on the watch; native builds only, like Texture Pack)
     is on, so they show by default and a player can keep those originals.

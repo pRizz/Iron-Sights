@@ -255,7 +255,7 @@ As built in UPD-003 (`port/include/port_update_ui.h`, `port/src/port_update_ui.c
   stamp: "Build 452 is out - System > Updates". It shows in Automatic too
   when a found build was not installed (skipped or failed), never in Off,
   and never in a mission.
-- **Menu.** Gameplay > Iron Sights > System > **Updates**, in both the
+- **Menu.** Iron Sights > System > **Updates**, in both the
   Options folder (`src/game/front.c`) and the watch
   (`port/src/port_watchpages.c`), drawn from one `PortDownloadPage`
   (`portUpdatesPage`):
@@ -396,7 +396,7 @@ help text and settings placement, all checked with every input.
 **UPD-004 - Release and hand-over.** The real release cycle on every flavor,
 `START-HERE.txt` and `DATA-README.txt` updated ("This build checks GitHub
 for new builds at most twice a day and updates itself; turn it off in
-Options > Gameplay > Iron Sights > System > Updates"), and [releases.md](releases.md) updated.
+Options > Iron Sights > System > Updates"), and [releases.md](releases.md) updated.
 
 ## Later (not planned here)
 

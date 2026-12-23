@@ -9,7 +9,7 @@ an automated run.
 
 **Setting removed the same day.** The first version (commit `87b88531`) had
 its own row, **Relentless Bosses** (`[display] relentless_bosses`, default 1,
-on), under Gameplay > Iron Sights > Enemies in both menus, and CI tagged a
+on), under Iron Sights > Enemies in both menus, and CI tagged a
 build from it (`build-528.1-87b8853179ba`), so that build shows the row. The
 owner then asked for the row to go and for the bosses to follow the
 Relentless level always. The row, its key, its help, its reset entry and its

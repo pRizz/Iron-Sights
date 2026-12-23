@@ -4238,27 +4238,32 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
 /* The Options folder's rows, top to bottom, at the Files menu's own row
  * coordinates (y 0xDC, pitch 0x20). Each is a submenu:
  *
- *   DISPLAY  -> VIDEO, AUDIO, CLASSIC
- *   GAMEPLAY -> GENERAL SETTINGS, HUD, PORT OPTIONS, IRON SIGHTS
- *   CONTROL  -> PLAYER n -> MOUSE AND KEYBOARD or CONTROLLER (whichever the
- *               device is), GENERAL CONTROL OPTIONS
+ *   GAMEPLAY    -> GENERAL SETTINGS, HUD, PORT OPTIONS
+ *   CONTROL     -> PLAYER n -> MOUSE AND KEYBOARD or CONTROLLER (whichever
+ *                  the device is), GENERAL CONTROL OPTIONS
+ *   DISPLAY     -> VIDEO, AUDIO, CLASSIC
+ *   IRON SIGHTS -> the settings this fork adds, in six subsections. It was
+ *                  GAMEPLAY's fourth page until 2026-12-23 (owner decision,
+ *                  FORK-044): with Graphics and System on it, it had
+ *                  outgrown that name. The watch still has it there.
  *
  * and, while the Enhanced fonts or the HD textures can be downloaded and are
  * not installed, GET ENHANCED FONTS -> the ENHANCED FONTS page and GET HD
  * TEXTURES -> the HD TEXTURES page (portOptionsExtraRows). A build with
- * RetroAchievements has ACHIEVEMENTS -> its page as the fourth row, above
- * those two (FORK-136; owner decision, 2026-12-23: the one fork page at the
- * folder's top level, moved up from GAMEPLAY > IRON SIGHTS).
+ * RetroAchievements has ACHIEVEMENTS -> its page after IRON SIGHTS, above
+ * those two (FORK-136; owner decision, 2026-12-23: moved up from GAMEPLAY >
+ * IRON SIGHTS).
  */
-#define PORT_OPTIONS_ROWS 3
+#define PORT_OPTIONS_ROWS 4
 #define PORT_OPTIONS_EXTRA_MAX 3   /* the rows portOptionsExtraRows can add */
 #define PORT_OPTIONS_ROW_PITCH 0x20
-/* A hub with more pages starts higher, so its last row sits where the
- * folder's third does rather than on the picture's bottom edge. */
-#define PORT_OPTIONS_ROW_Y0    (0xDC - (portOptionsRowCount() > PORT_OPTIONS_ROWS \
-                                ? (portOptionsRowCount() - PORT_OPTIONS_ROWS) * PORT_OPTIONS_ROW_PITCH : 0))
+/* A list of more than three rows starts higher, so its last row sits where
+ * the Files menu's third does rather than on the picture's bottom edge. */
+#define PORT_OPTIONS_Y0_ROWS 3
+#define PORT_OPTIONS_ROW_Y0    (0xDC - (portOptionsRowCount() > PORT_OPTIONS_Y0_ROWS \
+                                ? (portOptionsRowCount() - PORT_OPTIONS_Y0_ROWS) * PORT_OPTIONS_ROW_PITCH : 0))
 static const s32 port_options_row_kind[PORT_OPTIONS_ROWS] = {
-    PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY,
+    PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_IRONSIGHTS,
 };
 /* Rare's Files menu rows are ALL CAPS ("SELECT MISSION"), so are these */
 /* the DISPLAY sheet is titled AUDIO VISUAL */
@@ -4987,8 +4992,8 @@ static const struct PortSheetRow port_sheet_rows_ironsights[] = {
 };
 #ifdef GE_RETROACHIEVEMENTS
 /* ACHIEVEMENTS (FORK-136, RA-004): the two pages, then what is shown and
- * heard as achievements are earned. The Options folder's fourth row opens
- * it (portOptionsExtraRows), not the Iron Sights page. */
+ * heard as achievements are earned. The Options folder's row after IRON
+ * SIGHTS opens it (portOptionsExtraRows), not the Iron Sights page. */
 static const struct PortSheetRow port_sheet_rows_is_achievements[] = {
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_RA_ACCOUNT },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_RA_LIST },
@@ -5140,12 +5145,11 @@ static const struct PortSheetRow port_sheet_rows_is_updates[] = {
  * Mouse and Keyboard or Controller page. */
 /* THE TWO PICKERS: each folder row that is a submenu, and its pages top to
  * bottom. A SHROW_GOSHEET row carries the page it opens in port_sheet_row_bind. */
-static const s32 port_sheet_gameplay_pages[] = { PORT_SHEET_GENERAL, PORT_SHEET_HUD, PORT_SHEET_PORTOPTS,
-                                                 PORT_SHEET_IRONSIGHTS };
+static const s32 port_sheet_gameplay_pages[] = { PORT_SHEET_GENERAL, PORT_SHEET_HUD, PORT_SHEET_PORTOPTS };
 static const s32 port_sheet_display_pages[] = { PORT_SHEET_VIDEO, PORT_SHEET_AUDIO, PORT_SHEET_CLASSIC };
 
 /* GET ENHANCED FONTS (FORK-052) and GET HD TEXTURES (FORK-053): folder rows
- * after the three, each opening its download page, while this build can
+ * after the four, each opening its download page, while this build can
  * download the files and they are not all installed. ACHIEVEMENTS (FORK-136)
  * comes before them in a build that has it, so its row keeps its place and
  * number as the other two come and go. Fills pages; returns how many. */

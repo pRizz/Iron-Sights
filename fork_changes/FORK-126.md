@@ -14,7 +14,7 @@ help line said it multiplied the Move stick only, which was wrong. The mouse
 already had a speed of its own for aiming (`mouse_sens_aim`, Aim
 Sensitivity); the controller had none.
 
-**Now:** two rows on **Gameplay > Iron Sights > Aiming and Movement**, in
+**Now:** two rows on **Iron Sights > Aiming and Movement**, in
 the Options folder and the watch, after Visual ADS Kick:
 - **Look Sensitivity** (`[input] stick_scale_look`, 0.1 to 2.0 in tenths,
   default 1.0) multiplies the Look stick only.

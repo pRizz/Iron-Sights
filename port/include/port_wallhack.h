@@ -1,5 +1,5 @@
 /* Wallhack (FORK-110): two cheats that show enemies through cover. Both are
- * off by default, on Gameplay > Iron Sights > Enemies, and drawn only: they
+ * off by default, on Iron Sights > Enemies, and drawn only: they
  * change nothing a guard or a round does.
  *
  * Who is marked: a character holding a weapon who is not dying or dead, as

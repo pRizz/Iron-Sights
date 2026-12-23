@@ -137,7 +137,7 @@ has begun. The total size is not shown because no file the check reads
 gives it. After an install in the front end the game restarts; one that
 finishes in a mission waits for the next start. In Notify (and in Automatic
 when a found build was not installed) the file select's build stamp gains
-"Build N is out - System > Updates". Gameplay > Iron Sights > System >
+"Build N is out - System > Updates". Iron Sights > System >
 **Updates** in the Options folder and on the watch (`PORT_SHEET_IS_UPDATES`,
 `PORTWATCH_IS_UPDATES`, `GE_MENU=zupdates`) shows the mode row, six lines on
 what the modes do, a status line ("Up to date (build N).", "Build N is
@@ -358,7 +358,7 @@ build-463.1 update themselves and where to turn it off, instead of only
 
 Player documents: the Windows `START-HERE.txt` has a new UPDATING section
 (the twice-a-day check and self-update, the skip, Off and Notify in
-Options > Gameplay > Iron Sights > System > Updates or `[updates]
+Options > Iron Sights > System > Updates or `[updates]
 mode=off`, what an update replaces and keeps, `NAME.edited`, unwritable
 folders, the automatic rollback and renaming `NAME.old` back by hand, and
 updating by hand); both Linux `START-HERE` files gain the same as an

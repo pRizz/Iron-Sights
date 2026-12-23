@@ -33,7 +33,7 @@ Downloads folder, macOS asks once whether Iron Sights may read it.
 
 Crash reports are on: if the game crashes, it sends a technical report
 (no ROM, save or minidump) to the project's Sentry. Turn it off in
-Gameplay > Iron Sights > System > Crash Reporting.
+Iron Sights > System > Crash Reporting.
 
 Not in this build: updates (it never checks for or installs a new build;
 replace the application to update, and your player's folder is kept) and

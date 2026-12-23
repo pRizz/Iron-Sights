@@ -16,7 +16,7 @@ melee or thrown-knife kill, a tank run-over and a guard shooting a guard have
 not been played, and the owner has not play-tested it. The browser target was
 not built or tested with it.
 
-Adds default-on **Gameplay > Iron Sights > Combat Feedback > Debrief Hit Map**
+Adds default-on **Iron Sights > Combat Feedback > Debrief Hit Map**
 (`[display] debrief_hit_map=1`) to the Options folder and the watch. Upstream's
 solo debrief (`constructor_menu0D_missioncomplete`) only counts head, body,
 limb and other hits. The fork now also records where each of the player's

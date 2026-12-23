@@ -373,7 +373,7 @@ static void RC_CCONV raLoginDone(int result, const char *error_message, rc_clien
         portConLogf("ge: ra: login failed: %s\n", sError);
         portRaToastPush(PORT_RA_TOAST_ERROR, "Login failed", sError);
         if (result == RC_INVALID_CREDENTIALS || result == RC_EXPIRED_TOKEN) {
-            portConLogf("ge: ra: log in again: Options, Gameplay, Iron Sights, Achievements, Account\n");
+            portConLogf("ge: ra: log in again: Options, Achievements, Account\n");
         }
         return;
     }

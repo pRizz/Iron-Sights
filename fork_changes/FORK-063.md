@@ -19,7 +19,7 @@ in `chraiCheckUseHeldItem` (`chrprop.c`). Each pellet's hit calls
 shot (`chrlvFireWeaponRelated` in `chraction.c`), and its tracer list leaves
 shotguns out too.
 
-**Gameplay > Iron Sights > Combat Feedback > Shotgun Tracers**
+**Iron Sights > Combat Feedback > Shotgun Tracers**
 (`[display] shotgun_tracers`: 0 Off, 1 On; default 1), after Tracer Strength
 in the Options folder and on the watch. When on, each pellet of a player's
 blast draws its own tracer from the drawn muzzle to that pellet's hit. In

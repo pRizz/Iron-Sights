@@ -2,7 +2,7 @@
 
 **Status:** Implemented.
 
-Added **Gameplay > Iron Sights > HUD Additions > Health Display: Automatic / Always**, defaulting to
+Added **Iron Sights > HUD Additions > Health Display: Automatic / Always**, defaulting to
 **Always** (`[display] always_health=1`) on all platforms. Both the shared
 in-memory default and first-run INI writer use Always; existing saved choices
 remain authoritative. This restores the original fork default and supersedes

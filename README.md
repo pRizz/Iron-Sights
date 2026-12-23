@@ -95,7 +95,7 @@ a year; a free account's seven-day signing has not been tried. How to build,
 install and update it is in [the Apple TV guide](scripts/port/tvos.md), and the
 work behind it in [the Apple TV plan](scripts/port/apple_tv_plan.md).
 
-For the embedded build time, commit and clickable source/build/release links, open **Options > Gameplay > Iron Sights > System > About / Build Info**; the watch has the same entry. Windows links are blue and underlined and open in your default browser. Local or modified builds are labeled accordingly. The release page supplies signed provenance, hashes and build-input details; see [verification and maintainer instructions](scripts/port/releases.md).
+For the embedded build time, commit and clickable source/build/release links, open **Options > Iron Sights > System > About / Build Info**; the watch has the same entry under Gameplay > Iron Sights. Windows links are blue and underlined and open in your default browser. Local or modified builds are labeled accordingly. The release page supplies signed provenance, hashes and build-input details; see [verification and maintainer instructions](scripts/port/releases.md).
 
 To update, replace the supplied program files while keeping **Data** and **midas.ini**. Normal campaign saves and profiles are separate from executable-specific suspend points.
 
@@ -120,9 +120,9 @@ controller**, with blue A, green B and red Start in a vertical column (Start on
 top, A on the bottom), beside gray Z on the right.
 Hold/drag Z to shoot and turn; the gray rectangular **R** toggles ADS, and the weapon icon switches
 weapons. You can also tap a free screen area, then touch it again and hold to fire while
-that finger keeps aiming (**Double-Tap Fire** under Gameplay > Iron Sights > Aiming and Movement,
+that finger keeps aiming (**Double-Tap Fire** under Iron Sights > Aiming and Movement,
 on by default; a single tap never fires). The controls rest at half strength while you play and
-brighten to 80% under your finger (**Touch Controls Opacity** under Gameplay > Iron Sights > HUD
+brighten to 80% under your finger (**Touch Controls Opacity** under Iron Sights > HUD
 Additions: 25-100%). Pressing a button on a connected controller hides the touch controls;
 tap the screen to bring them back (**Hide Touch With Controller**, same page, on by
 default). Start opens the watch; A/B navigate its menus. Choose **Modern actions** in
@@ -139,6 +139,8 @@ Successful `main` builds deploy automatically to GitHub Pages. See [compatibilit
 
 ## What's different in this fork?
 
+The settings this fork adds are on the **Iron Sights** page: **Options > Iron Sights** on the main menu, and **Gameplay > Iron Sights** on the watch during a mission. Where this page says Iron Sights > System, start from there.
+
 - **Aim down sights (ADS):** right-click ADS by default, individual sight alignment for 20 supported firearms, a sight picture for the taser (prongs either side of the aim point) and the watch laser (watch face just below it), and half-speed movement while aiming. Added hands and forearms support guns that originally lacked them. Rifle ADS arms, native pistol forearms and the karate-chop arm match the mission's watch-arm wardrobe with original fabric/skin textures and rolled or long sleeves. Unarmed HUD icons match that outfit too. The original red reticle mode remains selectable.
 - **Sniper scope and wheel zoom:** aim through a centered scope, turn the whole view with the mouse, and adjust magnification with the mouse wheel.
 - **Shift to sprint:** hold Left Shift to sprint; a gameplay setting can restore the original slow-walk behavior.
@@ -146,16 +148,16 @@ Successful `main` builds deploy automatically to GitHub Pages. See [compatibilit
 - **Objective notifications:** named alerts show when mission objectives are completed or failed.
 - **Weapon inventory HUD:** a compact strip highlights your selected weapon, supports text or rendered model icons, and fades while idle.
 - **Always-visible health and armor:** persistent gauges become thinner and dimmer between hits; the original temporary display is also available.
-- **Fonts (Original by default):** **Gameplay > Iron Sights > System > Fonts** chooses **Original** or **Enhanced**. Our own MIT-licensed fonts (a squared title font and a grotesque body font, drawn as sharp distance fields) are in the code but hidden for now, because they still have deficiencies; see the [open assets plan](scripts/port/open_assets_plan.md). **Enhanced** draws both fonts from Carnivorous's CC0 GEPD redraw, which Iron Sights does not bundle: **Gameplay > Iron Sights > System > Enhanced Fonts** (also **Get Enhanced Fonts** in the Options folder until they are installed) downloads its 186 font images (250 KB) from GitHub when you choose Download there, in the browser version too, or you can copy them into `Data/FontPacks/gepd/` yourself (for example with `python scripts/port/enhanced_fonts_pack.py install --dest Data/FontPacks/gepd`). **Text Antialiasing** (on by default, beside Fonts) keeps small Enhanced text smooth with any Texture Filter. See the [font styles plan](scripts/port/font_styles_plan.md).
-- **HD textures (Windows and Linux):** Iron Sights includes no texture pack. **Get HD Textures** in the Options folder (also **Gameplay > Iron Sights > System > HD Textures**) downloads intermissionfb's [GoldenEye 007 HD](https://github.com/GhostlyDark/GoldenEye-007-HD) pack, 150 MB, from its makers' GitHub when you choose Download; or put its PNG version's ZIP (`...-gliden64-png-hd.zip`), or the extracted folder, in `Data/TexturePacks` yourself. **Texture Pack** set to **HD** (the default) draws its campaign environment textures, the gunbarrel intro, sky clouds, explosions, smoke and bullet-impact effects, and the HUD's ammo icons. Any other GLideN64 PNG pack in that folder is a custom pack, used for every texture it names and ahead of the download: for example the artist repository's own ZIP (**Code > Download ZIP**, with more textures than the release) or a pack you are making, whose saved PNGs show up within seconds. **Gameplay > Iron Sights > System > Custom Texture Packs** explains this in the game, shows how many custom textures were found, and opens the folder. A custom pack's images load in the background and are reduced to HD size (at most 8x the original), so very large art appears a moment after a level starts. **Close HD Matches** (on by default, beside Texture Pack) also gives HD art to 17 textures whose colours only roughly match the pack's; turn it off to keep those originals. The first-person weapon and hands always keep their original look.
-- **Fog (on by default):** **Gameplay > Iron Sights > System > Fog** turns the levels' distance fog off. How far you can see and how far guards see you stay the same.
-- **Debug Position (off by default):** **Gameplay > Iron Sights > System > Debug Position** shows your room, x/y/z position, heading and pitch across the top of the view, and turns on or off while you play. The `GE_DEBUGPOS` environment variable still overrides it (`0` hides it, anything else shows it).
-- **Skip Intro (off by default):** **Gameplay > Iron Sights > System > Skip Intro** starts the game at the file select: the legal screen is shown, then the logos, the gun barrel and the GoldenEye logo are left out, and a press ends the legal screen early. Left idle, the file select still plays the whole intro and the demos.
-- **Graphics (on by default on Windows, Linux and desktop browsers, with the Vibrant Look):** **Gameplay > Iron Sights > Graphics** adds **Tone Mapping** (the 3D view regraded for richer colour and contrast without darkening it, with **Brightness**, **Contrast**, **Intensity**, **Vibrance**, **Clarity**, **Sharpen**, **Glow**, **Saturation**, **Temperature**, **Split Tone**, **Fade**, **Vignette**, **Film Grain**, **Auto Exposure** (eye adaptation: bright snow and walls are brought down, dark levels stay dark) and **Adaptation Speed** sliders, and **Looks** that set them all at once: Natural, Vibrant, Cinematic, Noir, Muted, Cold War, Warm Retro and Dark; the HUD keeps its colours), **Baked Lighting** (ray-traced shadowing in corners and under objects, with a touch of colour from nearby surfaces, baked into each level as it loads), **HDR Output** (Windows, while Windows HDR is on: graded highlights brighter than white, with **HDR Peak Brightness** and **HDR Paper White**; on a Mac, as far as the screen has headroom above white, which an XDR display always has and another gains as it is dimmed, starting with the launch after it is first turned on, with **HDR Brightness** for how much of that range the whole picture takes; on an Apple TV with tvOS 26 or later, on an HDR television, which changes to its HDR mode while it is on, with **HDR Brightness** too) and **Gun and Hands** (whether these also reach your gun, hands and arms). Tone Mapping and Baked Lighting start on, and so does HDR Output on Windows, a Mac and an Apple TV, which changes nothing on a screen that cannot show HDR; turn Tone Mapping off for the original look. In the browser they start off on phones and tablets: an older iPad could not draw its full landscape picture 60 times a second with Tone Mapping on. If you turn it on there and the picture becomes slow, the page says so once. See [Graphics hotkeys](#graphics-hotkeys).
+- **Fonts (Original by default):** **Iron Sights > System > Fonts** chooses **Original** or **Enhanced**. Our own MIT-licensed fonts (a squared title font and a grotesque body font, drawn as sharp distance fields) are in the code but hidden for now, because they still have deficiencies; see the [open assets plan](scripts/port/open_assets_plan.md). **Enhanced** draws both fonts from Carnivorous's CC0 GEPD redraw, which Iron Sights does not bundle: **Iron Sights > System > Enhanced Fonts** (also **Get Enhanced Fonts** in the Options folder until they are installed) downloads its 186 font images (250 KB) from GitHub when you choose Download there, in the browser version too, or you can copy them into `Data/FontPacks/gepd/` yourself (for example with `python scripts/port/enhanced_fonts_pack.py install --dest Data/FontPacks/gepd`). **Text Antialiasing** (on by default, beside Fonts) keeps small Enhanced text smooth with any Texture Filter. See the [font styles plan](scripts/port/font_styles_plan.md).
+- **HD textures (Windows and Linux):** Iron Sights includes no texture pack. **Get HD Textures** in the Options folder (also **Iron Sights > System > HD Textures**) downloads intermissionfb's [GoldenEye 007 HD](https://github.com/GhostlyDark/GoldenEye-007-HD) pack, 150 MB, from its makers' GitHub when you choose Download; or put its PNG version's ZIP (`...-gliden64-png-hd.zip`), or the extracted folder, in `Data/TexturePacks` yourself. **Texture Pack** set to **HD** (the default) draws its campaign environment textures, the gunbarrel intro, sky clouds, explosions, smoke and bullet-impact effects, and the HUD's ammo icons. Any other GLideN64 PNG pack in that folder is a custom pack, used for every texture it names and ahead of the download: for example the artist repository's own ZIP (**Code > Download ZIP**, with more textures than the release) or a pack you are making, whose saved PNGs show up within seconds. **Iron Sights > System > Custom Texture Packs** explains this in the game, shows how many custom textures were found, and opens the folder. A custom pack's images load in the background and are reduced to HD size (at most 8x the original), so very large art appears a moment after a level starts. **Close HD Matches** (on by default, beside Texture Pack) also gives HD art to 17 textures whose colours only roughly match the pack's; turn it off to keep those originals. The first-person weapon and hands always keep their original look.
+- **Fog (on by default):** **Iron Sights > System > Fog** turns the levels' distance fog off. How far you can see and how far guards see you stay the same.
+- **Debug Position (off by default):** **Iron Sights > System > Debug Position** shows your room, x/y/z position, heading and pitch across the top of the view, and turns on or off while you play. The `GE_DEBUGPOS` environment variable still overrides it (`0` hides it, anything else shows it).
+- **Skip Intro (off by default):** **Iron Sights > System > Skip Intro** starts the game at the file select: the legal screen is shown, then the logos, the gun barrel and the GoldenEye logo are left out, and a press ends the legal screen early. Left idle, the file select still plays the whole intro and the demos.
+- **Graphics (on by default on Windows, Linux and desktop browsers, with the Vibrant Look):** **Iron Sights > Graphics** adds **Tone Mapping** (the 3D view regraded for richer colour and contrast without darkening it, with **Brightness**, **Contrast**, **Intensity**, **Vibrance**, **Clarity**, **Sharpen**, **Glow**, **Saturation**, **Temperature**, **Split Tone**, **Fade**, **Vignette**, **Film Grain**, **Auto Exposure** (eye adaptation: bright snow and walls are brought down, dark levels stay dark) and **Adaptation Speed** sliders, and **Looks** that set them all at once: Natural, Vibrant, Cinematic, Noir, Muted, Cold War, Warm Retro and Dark; the HUD keeps its colours), **Baked Lighting** (ray-traced shadowing in corners and under objects, with a touch of colour from nearby surfaces, baked into each level as it loads), **HDR Output** (Windows, while Windows HDR is on: graded highlights brighter than white, with **HDR Peak Brightness** and **HDR Paper White**; on a Mac, as far as the screen has headroom above white, which an XDR display always has and another gains as it is dimmed, starting with the launch after it is first turned on, with **HDR Brightness** for how much of that range the whole picture takes; on an Apple TV with tvOS 26 or later, on an HDR television, which changes to its HDR mode while it is on, with **HDR Brightness** too) and **Gun and Hands** (whether these also reach your gun, hands and arms). Tone Mapping and Baked Lighting start on, and so does HDR Output on Windows, a Mac and an Apple TV, which changes nothing on a screen that cannot show HDR; turn Tone Mapping off for the original look. In the browser they start off on phones and tablets: an older iPad could not draw its full landscape picture 60 times a second with Tone Mapping on. If you turn it on there and the picture becomes slow, the page says so once. See [Graphics hotkeys](#graphics-hotkeys).
 - **Suspend points:** four manual slots, quicksave/quickload, and undo-load for solo missions (Windows and the i686 Linux and Steam Deck builds; 64-bit builds have none).
 - **Reinforcements (Original by default):** each mission's difficulty page sets how many extra guards come after you: **Original**, **Relentless**, or **Relentless 2x**, **5x** or **10x**, through clones of guards who hear you and fresh guards sent from out of sight once you are spotted. See [Reinforcements](#reinforcements).
 - **Headshots Only (off by default):** a second row on each mission's difficulty page makes only your head hits hurt guards. Runs completed this way get their own best-times column. See [Headshots Only](#headshots-only).
-- **Visual Dead Bodies Kept (100 by default, Original in the browser):** solo missions keep dead guards where they fall instead of fading them out. **Gameplay > Iron Sights > Enemies** sets how many, **100**, **500**, **1000** or **5000 (unstable)**, or **Original** for none, with **Dead Bodies Shootable** (on by default) for whether they take your shots. See [Dead bodies](#dead-bodies).
+- **Visual Dead Bodies Kept (100 by default, Original in the browser):** solo missions keep dead guards where they fall instead of fading them out. **Iron Sights > Enemies** sets how many, **100**, **500**, **1000** or **5000 (unstable)**, or **Original** for none, with **Dead Bodies Shootable** (on by default) for whether they take your shots. See [Dead bodies](#dead-bodies).
 
 See [Playing](#playing) below for controls and settings.
 
@@ -187,12 +189,12 @@ Files next to the executable:
 | `gamecontrolleruser.txt` | Your saved controller layouts. |
 | `Data/Logs/ge_direct.log` | The run log on Windows (the game opens no console window). |
 | `Data/Logs/crash.log` | Written if the game crashes. |
-| `Data/CrashReports` | Windows/Linux crash-report queue under the writable data root. Reporting defaults ON; opt out in Gameplay > Iron Sights > System or `[diagnostics] crash_reporting=0` in `midas.ini`. [Payload and privacy details](scripts/port/crash_reporting.md). |
+| `Data/CrashReports` | Windows/Linux crash-report queue under the writable data root. Reporting defaults ON; opt out in Iron Sights > System or `[diagnostics] crash_reporting=0` in `midas.ini`. [Payload and privacy details](scripts/port/crash_reporting.md). |
 | `Mods/` | Reserved for modded carts. This build loads the stock cart only. |
 
 An older `ge.ini` is renamed to `midas.ini` automatically on first run.
 
-**Mouse Right** aims down the sights by default. Change **Gameplay > Iron Sights > Aiming and
+**Mouse Right** aims down the sights by default. Change **Iron Sights > Aiming and
 Movement > Aim Mode** to **Red Reticle** for the original aiming mode. The
 existing **Aim Control** setting selects hold or toggle for either mode.
 Hold **Mouse Right** for ADS with the default Hold setting. The separate
@@ -201,12 +203,12 @@ keyboard/controller layouts; the former middle-mouse default is removed from
 older saved keyboard bindings once, preserving other custom keys.
 You can walk and strafe at half speed while aiming down sights.
 Desktop missions briefly show the current gadget/ADS bindings when control
-begins. **Gameplay > Iron Sights > HUD Additions > Mission Start Hints** turns them off manually;
+begins. **Iron Sights > HUD Additions > Mission Start Hints** turns them off manually;
 after three complete displays they turn off automatically. Re-enabling resets
 the count for subsequent missions.
 ADS adds basic low-poly hands and forearms to the 13 firearms that lack them,
 including the KF7 Soviet. Pistols retain their original hands.
-**Gameplay > Iron Sights > Aiming and Movement > Hip-Fire Arms** (off by
+**Iron Sights > Aiming and Movement > Hip-Fire Arms** (off by
 default) keeps those hands and forearms on at the hip too, held the way they
 are in ADS and moving with the gun. Taking up a second gun of the same kind
 keeps the right hand on its gun while the left arm slides down out of view,
@@ -226,7 +228,7 @@ Custom crosshair colors still apply. Directional damage indicators use smooth cu
 Hold **Left Shift** while moving to sprint at 1.5 times normal speed. On a
 controller, click the **left stick** to sprint until you stop moving, click again,
 aim or crouch; the right stick click crouches.
-**Gameplay > Iron Sights > Aiming and Movement > Sprint** is on by default; turn it off to
+**Iron Sights > Aiming and Movement > Sprint** is on by default; turn it off to
 restore Shift-to-walk at half speed. The **Walk / Sprint** and **Sprint (Toggle)**
 controls can be rebound.
 Aiming and crouching prevent the sprint boost; ADS keeps its half-speed movement.
@@ -235,7 +237,7 @@ While you sprint, the view widens slightly
 by default). **HUD Additions > Sprint Indicator**, off by default, also fades in
 small chevrons at the bottom of the screen.
 
-ADS steadies your aim. **Gameplay > Iron Sights > Aiming and Movement > ADS Bullet Spread**
+ADS steadies your aim. **Iron Sights > Aiming and Movement > ADS Bullet Spread**
 sets how much of a weapon's bullet spread remains while aiming down sights, and
 **Visual ADS Kick** sets how much of the gun's drawn kick remains. Both run from
 **None** through 10% to 90% up to **Original** and default to 50%. Shotguns keep
@@ -319,7 +321,7 @@ drop onto the floor below you; with no floor there, you go back to where you
 last flew over one. It is off in demo playback, in the tank and after death,
 and each mission starts on foot. Browser touch has no Noclip button yet.
 
-Iron Sights adds these HUD and feedback options under **Gameplay > Iron Sights >
+Iron Sights adds these HUD and feedback options under **Iron Sights >
 Combat Feedback** and **HUD Additions**. Mission Timer is the original setting on
 **Gameplay > HUD**, extended by Iron Sights:
 
@@ -357,7 +359,7 @@ copy runs at you while the original holds its post. **Reinforcements** sets how
 many guards the level sends after you. It sits on each mission's difficulty page,
 below the best times (point at it and confirm with A, Enter, a click or a tap to
 step to the next level; a level above Original shows in red), and under
-**Gameplay > Iron Sights > Enemies**:
+**Iron Sights > Enemies**:
 
 - **Original** (the default): the original game's rule, unchanged.
 - **Relentless:** any placed soldier can call clones, not just those few guards,
@@ -422,7 +424,7 @@ record card. More has no best times of its own.
 **Headshots Only** turns a solo mission into a test of aim: only your shots to
 a guard's head do any damage. It sits on each mission's difficulty page, on the
 Reinforcements line at the left (point at it and confirm with A, Enter, a click
-or a tap to switch it; **ON** shows in red), and under **Gameplay > Iron Sights >
+or a tap to switch it; **ON** shows in red), and under **Iron Sights >
 Enemies**.
 
 - A bullet or thrown knife that hits anywhere else makes the guard flinch and
@@ -449,7 +451,7 @@ backups); erasing or copying a folder erases or copies them too.
 
 ### Wallhack
 
-Two cheats under **Gameplay > Iron Sights > Enemies** show enemies through
+Two cheats under **Iron Sights > Enemies** show enemies through
 cover. Both are off by default and only draw: guards behave as they always do.
 They mark armed enemies, and in multiplayer every other player.
 
@@ -465,7 +467,7 @@ They mark armed enemies, and in multiplayer every other player.
 ### Dead bodies
 
 The original game fades a dead guard out a second and a half after they fall.
-**Gameplay > Iron Sights > Enemies > Visual Dead Bodies Kept** leaves them
+**Iron Sights > Enemies > Visual Dead Bodies Kept** leaves them
 where they fell in solo missions:
 
 - **100**, the default, **500**, **1000** and **5000 (unstable)** keep that

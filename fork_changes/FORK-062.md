@@ -13,7 +13,7 @@ shot's path (`unk24`, capped at 3000), crossing the whole path in about five
 fields. Its width is fixed in the world, so long shots thin to under a pixel,
 and short shots that hit the floor ahead show for only one to three frames.
 
-**Gameplay > Iron Sights > Combat Feedback > Tracer Strength**
+**Iron Sights > Combat Feedback > Tracer Strength**
 (`[display] tracer_strength`: 100 to 400 percent in steps of 50; default 200),
 after Debrief Hit Map in the Options folder and on the watch. 100% draws the
 native strip untouched. Above it, with s = percent / 100, `portTracerLookFor`

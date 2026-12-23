@@ -15,7 +15,7 @@ only the native ±0.3-unit jitter (`WEAPONSTATBITFLAG_00000020`/`40` in
 and shotguns entered `RECOIL1` after each shot, but as a soft sine-eased rise.
 ADS used the same animation, scaled by FORK-045's Visual ADS Kick.
 
-**Gameplay > Iron Sights > Aiming and Movement > Visual Weapon Kick**
+**Iron Sights > Aiming and Movement > Visual Weapon Kick**
 (`[display] weapon_kick`: 0 Original, 1 Enhanced, 2 Ludicrous, 3 Cartoon;
 default 1), between ADS Bullet Spread and Visual ADS Kick
 in the Options folder and on the watch (the row was labelled Weapon Kick and

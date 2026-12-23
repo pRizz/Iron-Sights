@@ -3,7 +3,7 @@
  * A "Headshots Only:" row on the Reinforcements line, from the page's left
  * margin: pointing at it highlights it like a difficulty, and the confirm
  * press (A, Start or Z on a pad, Enter, a mouse click or a tap) flips it. It
- * writes the same midas.ini key as Gameplay > Iron Sights > Enemies.
+ * writes the same midas.ini key as Iron Sights > Enemies.
  *
  * The crosshair-and-head mark, in the stock checkmark's red, heads the
  * Headshots Only best-times column (port_mission_times.c) and the debrief's

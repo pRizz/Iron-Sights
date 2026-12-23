@@ -2,7 +2,7 @@
 
 **Status:** Implemented.
 
-Added **Gameplay > Iron Sights > Aiming and Movement > Sprint**, on by default. Holding the
+Added **Iron Sights > Aiming and Movement > Sprint**, on by default. Holding the
 rebindable **Walk / Sprint** action (Left Shift by default) boosts movement to
 1.5 times normal speed. Aiming and crouching prevent the sprint boost. Turning
 the setting off restores the original half-speed Shift-to-walk behavior; aim
@@ -50,7 +50,7 @@ this change keeps its saved `padN_*` map, so its stick clicks stay as saved; a
 pad on a shipped layout with no saved map picks up the new defaults.
 
 **Sprint feedback:** two settings show a sprint while the boost applies (held
-Walk / Sprint or the toggle latch). **Gameplay > Iron Sights > Aiming and
+Walk / Sprint or the toggle latch). **Iron Sights > Aiming and
 Movement > Sprint FOV** (`[display] sprint_fov`) widens the gameplay field of
 view: 0 Off, 1 Normal (8%, the default), 2 Wider (16%) or 3 Crazy Wide (30%);
 an out-of-range value clamps, and the widened target is capped at 150 degrees

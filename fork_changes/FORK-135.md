@@ -19,7 +19,7 @@ Agent, 1 on 00 Agent and 007), truncated to whole rounds; the boxes and guns
 apply it only to amounts above 1, the crates to every slot. Ammo Capacity
 (FORK-099) then limits what the player can hold.
 
-**Now:** **Gameplay > Iron Sights > Aiming and Movement > Ammo Pickups**
+**Now:** **Iron Sights > Aiming and Movement > Ammo Pickups**
 (`[display] ammo_pickups`, default 1 = Original), right after Ammo
 Capacity in both menus, offers None, 1/4x, 1/2x, Original, 2x and 5x:
 

@@ -13,7 +13,7 @@ inside that room's portal box on screen and fog does not hide them
 (`posIsOnScreen`, `propobj.c`); otherwise they have a position and no posed
 figure.
 
-**Now:** two toggles on **Gameplay > Iron Sights > Enemies**, in the folder
+**Now:** two toggles on **Iron Sights > Enemies**, in the folder
 and the watch, both off by default, both in that page's reset list, both
 drawn only (nothing a guard or a round does changes):
 

@@ -3,7 +3,7 @@
  * mission without visiting the options. Pointing at it highlights it like a
  * difficulty; the confirm press (A, Start or Z on a pad, Enter, a mouse click
  * or a tap) moves it to the next level, Original after Relentless 10x. It writes
- * the same midas.ini key as Gameplay > Iron Sights > Enemies. */
+ * the same midas.ini key as Iron Sights > Enemies. */
 #include <stdio.h>
 #include <ultra64.h>
 #include <bondconstants.h>

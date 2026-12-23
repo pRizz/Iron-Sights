@@ -13,7 +13,7 @@ reserve with `"%d\n"` (`gunDrawHudInteger`, `gunfire.c`), so 4000 reads
 digits. The Infinite Ammo cheat refills the reserve to its cap every frame
 (`lv.c`) and the counter shows that number.
 
-**Gameplay > Iron Sights > HUD Additions > Number Format**
+**Iron Sights > HUD Additions > Number Format**
 (`[display] number_format`, default 0 = System) offers System, 1,000, 1.000,
 1 000, 1'000 and 1000:
 

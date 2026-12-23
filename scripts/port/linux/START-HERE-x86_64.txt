@@ -31,7 +31,7 @@ Steam and run the script again. Data and midas.ini stay beside the game. See
 STEAM-DECK.txt in that ZIP. This packages the same x86_64 binary and has not
 yet been tested on a Steam Deck device.
 
-Crash reporting is ON by default. Disable it in Gameplay > Iron Sights >
+Crash reporting is ON by default. Disable it in Iron Sights >
 System > Crash Reporting or set crash_reporting=0 under [diagnostics] in
 midas.ini before launching.
 Reports contain technical stack/system data, paths (possibly account names)
@@ -60,7 +60,7 @@ updates itself. When one is out, the legal screen shows it downloading, the
 game replaces its own files (an AppImage replaces itself) and restarts into
 the new build; Esc, a click or any controller button skips that launch's
 update. Turn it off, or down to Notify, in
-Options > Gameplay > Iron Sights > System > Updates, or set mode=off under
+Options > Iron Sights > System > Updates, or set mode=off under
 [updates] in midas.ini. The check sends no player data. An update replaces
 only the package's own files and never Data or midas.ini; a supplied file you
 edited is kept as NAME.edited. The game folder (or the AppImage's folder)

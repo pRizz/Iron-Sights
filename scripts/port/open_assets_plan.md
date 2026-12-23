@@ -128,7 +128,7 @@ swaps only what the rectangle samples:
 5. **Fallback.** Unregistered glyphs, Japanese text, a missing atlas or the
    setting turned off use today's path unchanged. The N64 build is untouched.
 
-A new **Gameplay > Iron Sights > System** setting (working name Sharp Fonts,
+A new **Iron Sights > System** setting (working name Sharp Fonts,
 `[display] sharp_fonts`) switches between our fonts and the ROM's in both the
 Options folder and the watch. It was to default to off until both fonts
 existed and the owner had play-tested them (decision 4); with both done, the

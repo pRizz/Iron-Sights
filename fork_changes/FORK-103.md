@@ -47,7 +47,7 @@ watch had no settings reset, and nothing reset a single page. Three faults:
   captured default of one row.
 - Options folder (`src/game/front.c`): `SHROW_RESETPAGE` rows. Every settings
   page ends with **Reset This Page** (the Iron Sights page with **Reset All
-  Iron Sights**); Gameplay > Iron Sights > System gains **Reset Settings**
+  Iron Sights**); Iron Sights > System gains **Reset Settings**
   (`PORT_SHEET_IS_RESET`, `GE_MENU=zreset`), listing All Settings and every
   section by its page's name. A press opens the folder's Yes/No question,
   starting on No: "Reset Video?" once, "Reset All Settings?" and then "Are

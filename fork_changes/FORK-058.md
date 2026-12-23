@@ -18,7 +18,7 @@ fast3d computes reflection texture coordinates per vertex (`G_TEXTURE_GEN`).
 The draw multiplies an I4 64x64 (Magnum, Silver PP7) or CI8 32x32 (Golden Gun,
 Gold PP7) reflection by the lighting, through a two-mip trilinear blend.
 
-**Gameplay > Iron Sights > System > Richer Reflections** (`[display]
+**Iron Sights > System > Richer Reflections** (`[display]
 shiny_weapons`: 0 Off, 1 On; default 1) and **Gun Glint** (`[display]
 gun_glint`, default 1), after Text Antialiasing in the Options folder and the
 watch. With Richer Reflections on, the Golden Gun's and Gold PP7's reflection

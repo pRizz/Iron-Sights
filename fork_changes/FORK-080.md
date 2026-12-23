@@ -9,7 +9,7 @@ control's transparency was fixed in its colours in `web/src/touch.css`
 (backgrounds 38-85%, borders 40-63%) and its labels and icons were fully
 opaque. Upstream has no browser target.
 
-**Gameplay > Iron Sights > HUD Additions > Touch Controls Opacity**
+**Iron Sights > HUD Additions > Touch Controls Opacity**
 (`[display] touch_controls_opacity`, 25 / 35 / 50 / 75 / 100, default 50):
 - **At rest** during gameplay every touch button and the move stick show at
   the chosen percent of their designed look (labels and icons included, via

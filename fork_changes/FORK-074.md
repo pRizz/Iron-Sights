@@ -11,7 +11,7 @@ character / prop distance fade (`g_NearFogValuesP`) and the fog radius guards
 see within (`g_ScaledFarFogIntensity`, `chraction.c`). Its `GE_NOFOG`
 diagnostic already loaded a fogged level as fogless.
 
-**Gameplay > Iron Sights > System > Fog** (`[display] fog`, default 1) turns
+**Iron Sights > System > Fog** (`[display] fog`, default 1) turns
 it off: with Fog off the load takes that fogless path (no fog colour, sky fog
 or distance fade). The z range and `g_ScaledFarFogIntensity` are derived
 before it, so how far you can see and how far guards see you stay the same;

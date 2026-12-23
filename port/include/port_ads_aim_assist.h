@@ -1,7 +1,7 @@
 /* ADS Aim Assist (FORK-109): raising the sights turns the view towards a
  * nearby enemy, and the stronger levels keep following them while aiming.
  *
- * Off by default ([display] ads_aim_assist, Gameplay > Iron Sights > Aiming
+ * Off by default ([display] ads_aim_assist, Iron Sights > Aiming
  * and Movement). The inherited Auto-Aim swings the gun and its crosshair away
  * from the view centre and leaves the camera alone; ADS pins the sights to the
  * centre, so bondview2.c switches Auto-Aim off there. This assist turns the

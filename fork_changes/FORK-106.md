@@ -4,7 +4,7 @@
 play-tested the Windows build and accepted the look. See Validation for what
 was and was not run.
 
-**Behaviour:** **Gameplay > Iron Sights > Combat Feedback > Kill Markers**, on
+**Behaviour:** **Iron Sights > Combat Feedback > Kill Markers**, on
 by default, is the row under Hit Markers in the Options folder and the watch
 (`[display] kill_markers`). With it and Hit Markers (FORK-007) on, a hit that
 leaves its target dead draws the hit marker in red (`0xf5222d`) instead of

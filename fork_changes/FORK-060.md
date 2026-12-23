@@ -7,7 +7,7 @@ and play-tested; it led to the crosshair calibration of FORK-003's ADS poses.
 Inherited behaviour: Always Crosshair (`[display] always_crosshair`, upstream)
 draws a small cross at the gun's aim point while not aiming, and the fork's
 ADS (`port/src/port_sight.c`) hides every target while the gun is raised to
-the sights. **Gameplay > Iron Sights > HUD Additions > ADS Crosshair**
+the sights. **Iron Sights > HUD Additions > ADS Crosshair**
 (`[display] ads_crosshair`: 0 Off, 1 On; default 0), after Always Crosshair
 Size in the Options folder and on the watch, keeps that cross, at the aim
 point and at Always Crosshair Size, in ADS, so the sights can be checked

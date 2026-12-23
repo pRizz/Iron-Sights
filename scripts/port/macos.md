@@ -897,7 +897,7 @@ prompts belongs to the owner's list in the plan (Task 8, Step 3).
 ### Crash reporting
 
 MAC-005 ([its plan](macos_mac_005.md)) reports crashes as Windows and Linux
-do, with Gameplay > Iron Sights > System > Crash Reporting on by default.
+do, with Iron Sights > System > Crash Reporting on by default.
 [The crash reporting guide](crash_reporting.md#macos-builds)
 covers what is sent, where the queue is and the environments. The release
 tree has the SDK: `macos_build.py` builds the pinned sentry-native with

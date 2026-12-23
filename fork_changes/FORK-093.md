@@ -4103,7 +4103,7 @@ reporting is on by default on macOS too, and keep the updater sentence
 to Windows and Linux. `README.md` gains a **macOS (Apple Silicon)** line
 after Linux. The image's `scripts/port/macos/START-HERE.txt` now says
 macOS 11 or newer, signed and notarized (an ad hoc copy still needs Open
-Anyway once), and crash reports on, with Gameplay > Iron Sights > System
+Anyway once), and crash reports on, with Iron Sights > System
 > Crash Reporting to turn them off; updates and suspend points are still
 absent. `crash_reporting.md`'s macOS section says the build is released.
 `test_distribution.py` gains `test_publish_job_releases_macos` (the

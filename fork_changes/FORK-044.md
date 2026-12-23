@@ -3,9 +3,10 @@
 **Status:** Implemented; part of the Windows build the user play-tested for FORK-043.
 
 Upstream's settings pages held fork settings mixed in with upstream's. Every
-setting this fork adds now lives under **Gameplay > Iron Sights**, in five
+setting this fork adds now lives on the **Iron Sights** page, in five
 subsections (four until Enemies arrived with FORK-081), in both the Options
-folder and the watch:
+folder and the watch. The page was Gameplay's fourth page in both until
+2026-12-23, when the folder's moved to the Options screen itself (below):
 
 | Subsection | Settings |
 | --- | --- |
@@ -64,12 +65,61 @@ repository itself; the committed pre-change layout produced 55 errors.
 
 **One page outside Iron Sights (2026-12-23, owner decision):** the
 Achievements page ([FORK-136](FORK-136.md)), built as a seventh
-subsection, is opened from the fourth row of the Options folder's own
-list, above the Get rows, and, on the watch, from the last row of
-Gameplay. `AGENTS.md` names it as
+subsection, is opened from the row after Iron Sights in the Options
+folder's own list, above the Get rows, and, on the watch, from the last
+row of Gameplay. `AGENTS.md` names it as
 the one fork page outside Iron Sights. The placement check is unchanged:
 it goes by a table's name, and the page's tables keep theirs
 (`port_sheet_rows_is_achievements`, `sIsAchievements`), so its three keys
 are still held to both menus and off upstream's pages. Reset All Iron
 Sights is the six subsections again ([FORK-103](FORK-103.md)); it had
 taken the achievement settings with it while the page was a subsection.
+
+**Iron Sights on the Options screen (2026-12-23, owner decision):** in the
+Options folder the page is no longer Gameplay's fourth page: it is the
+fourth row of the folder's own list, after Gameplay, Control and Audio
+Visual (`port_options_row_kind`, `src/game/front.c`). With Graphics and
+System on it, it had outgrown the name it sat under, and most of the
+fork's settings were three presses deep. Gameplay keeps General Settings,
+HUD and Port Options. A build with RetroAchievements has Achievements
+after it, and the Get Enhanced Fonts and Get HD Textures rows still end
+the list while they show: six rows at most in a release, seven with
+Achievements. The list starts one row higher for each row over three, as
+it did (`PORT_OPTIONS_Y0_ROWS`).
+
+- **The watch is unchanged:** Gameplay > Iron Sights. Its face has nine
+  slots, all used, and a tenth row would make it scroll. So the two menus
+  reach the page differently, and texts name a setting from Iron Sights
+  on (Iron Sights > System > Fog), which is true in both. 126 mentions of
+  "Gameplay > Iron Sights" in the README, the notes shipped with each
+  release, the guides, code comments and the inventory were rewritten that
+  way ("Options > Iron Sights" where they had started from Options); 14
+  stay as they were: the watch's own path (Suspend Points), the two
+  messages shown during play, where the watch is the menu at hand (the
+  noclip console line and the browser's slow-picture notice), and two
+  statements of history. Earlier lines of `WHATS_NEW.md` are not
+  rewritten.
+- **Texts in the game:** the HD Textures page's licence note says Iron
+  Sights > System > HD Textures. The watch's logged-out Account page and
+  the log line beside it said "Options, Gameplay, Iron Sights,
+  Achievements", wrong since the Achievements page moved; they say
+  "Options, Achievements".
+- No setting, key or `midas.ini` section changed, and the placement and
+  reset checks are unchanged: they go by a table's name.
+
+Validation of the move: hidden pictures show the folder's list in a
+build without RetroAchievements (Gameplay, Control, Audio Visual, Iron
+Sights, Get Enhanced Fonts, Get HD Textures: six rows, its longest) and
+in the test build with it (seven rows, Achievements fifth), every row on
+the page and the first clear of the heading; Gameplay with its three
+pages; and the Iron Sights page as before. The placement and reset checks
+and their tests pass; `test_ra_menu.sh` (its case for the watch's
+logged-out Account page now expects the shorter line), `test_ra_client.sh`
+and `test_ra_play.sh` pass; the stand-in server check passes. The 64-bit
+gate passes on CI's three trees (404, 455 and 453 files, none failed, no
+narrowing, 3 allowed unprototyped calls, 121 pointer-only types) and on
+the two trees with `GE_RETROACHIEVEMENTS` and `GE_RA_STUDY` on (501 and
+499, none failed). The Windows build has no warning with the
+RetroAchievements switch off, on, and on with the test switch. The row
+was not pressed in a run, and the browser build was not built or run for
+it: its folder draws the same list from the same code.

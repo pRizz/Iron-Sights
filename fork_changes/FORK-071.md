@@ -16,7 +16,7 @@ fields, about 0.93 s, and the gun cannot fire until RAISE ends. Each state's
 pose is computed from its field timer (`field_890`), which advances by
 `g_ClockTimer` per tick.
 
-**Gameplay > Iron Sights > Aiming and Movement > Reload Speed**
+**Iron Sights > Aiming and Movement > Reload Speed**
 (`[display] reload_speed`, default 1 = Original) offers, slowest first,
 1/8x, 1/4x, 1/3x, 1/2x, Original, 2x, 3x, 5x, 10x and Instant:
 

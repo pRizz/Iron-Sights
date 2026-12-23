@@ -1139,11 +1139,11 @@ jobs:
 
           Verify with `gh attestation verify Iron-Sights-windows-x86.zip -R {m['repository']}`. Build metadata, input fingerprints, checksums and the provenance bundle are preserved below. The ROM is not included.
 
-          Windows and Linux builds from build-463.1 on check GitHub at most twice a day and update themselves at launch, keeping Data and midas.ini; turn this off, or down to Notify, in Gameplay > Iron Sights > System > Updates. To update by hand, preserve Data and midas.ini. Suspend points require their original executable; campaign saves are separate.
+          Windows and Linux builds from build-463.1 on check GitHub at most twice a day and update themselves at launch, keeping Data and midas.ini; turn this off, or down to Notify, in Iron Sights > System > Updates. To update by hand, preserve Data and midas.ini. Suspend points require their original executable; campaign saves are separate.
 
-          Fonts: Gameplay > Iron Sights > System > Fonts chooses Original (the default) or Enhanced; our own Iron Sights font is hidden for now while its deficiencies are fixed. Enhanced is Carnivorous's CC0 redraw from GitHub (Graslu/GEPDTexturePacks), which these downloads do not include: the game fetches its 186 files (250 KB) only when you choose Download on the Enhanced Fonts page or Get Enhanced Fonts in Options, and Remove there deletes them.
+          Fonts: Iron Sights > System > Fonts chooses Original (the default) or Enhanced; our own Iron Sights font is hidden for now while its deficiencies are fixed. Enhanced is Carnivorous's CC0 redraw from GitHub (Graslu/GEPDTexturePacks), which these downloads do not include: the game fetches its 186 files (250 KB) only when you choose Download on the Enhanced Fonts page or Get Enhanced Fonts in Options, and Remove there deletes them.
 
-          Windows, Linux and macOS crash reporting is ON by default. Turn it off in Gameplay > Iron Sights > System > Crash Reporting or set `[diagnostics] crash_reporting=0` in midas.ini. Reports contain technical diagnostics; no minidumps, ROMs or saves are attached. See scripts/port/crash_reporting.md for payload and privacy details.
+          Windows, Linux and macOS crash reporting is ON by default. Turn it off in Iron Sights > System > Crash Reporting or set `[diagnostics] crash_reporting=0` in midas.ini. Reports contain technical diagnostics; no minidumps, ROMs or saves are attached. See scripts/port/crash_reporting.md for payload and privacy details.
           '''
           buttons=Path('buttons.md').read_text(encoding='utf-8')
           news=Path('whats-new.md').read_text()

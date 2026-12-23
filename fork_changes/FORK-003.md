@@ -2,7 +2,7 @@
 
 **Status:** Implemented.
 
-Throwing knives now also support single-hand ADS. **Gameplay > Iron Sights > Aiming and Movement
+Throwing knives now also support single-hand ADS. **Iron Sights > Aiming and Movement
 > Knife ADS** selects **Butt Centered** (default, `[display] knife_ads=0`) or
 **Tip Centered** (`knife_ads=1`) in the frontend and watch. The simple style
 retains the stock blade grip/orientation and depth, translating the handle butt
@@ -143,7 +143,7 @@ the changed views were reviewed. The optimized Wasm build and its logo-payload
 audit pass.
 
 Added aim-down-sights for 21 supported firearms with individual weapon poses
-and sight alignment. Right mouse defaults to ADS; **Gameplay > Iron Sights > Aiming and Movement
+and sight alignment. Right mouse defaults to ADS; **Iron Sights > Aiming and Movement
 > Aim Mode** can restore the red reticle. The existing hold/toggle aim setting
 applies to either mode, with Hold as the default. The separate hold-to-ADS
 action is now unbound by default on desktop and web, replacing its middle-mouse

@@ -138,7 +138,7 @@ write it. In the browser the file is in the persisted set and save backups
   the badge says the same. The mission grid keeps the footer.
 - The debrief: the mark and **HEADSHOTS ONLY** in the dossier's emphasis red
   after **STATISTICS** when the mission just played ran the mode.
-- **Gameplay > Iron Sights > Enemies** (both the Options folder and the watch):
+- **Iron Sights > Enemies** (both the Options folder and the watch):
   **Headshots Only** and **Headshots Melee** after Reinforcements.
 
 **Shared hooks in upstream files** (all `#ifndef TARGET_N64`): `chraction.c`

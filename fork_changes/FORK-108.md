@@ -10,7 +10,7 @@ inherited red reticle mode: the view stays still, the aim input moves the
 reticle across it, both guns swing after it and the player stands planted. The
 dedicated ADS control did nothing.
 
-**Now:** with **Gameplay > Iron Sights > Aiming and Movement > Dual Wield
+**Now:** with **Iron Sights > Aiming and Movement > Dual Wield
 ADS** on (`[display] dual_ads=1`, the default, in the folder and the watch), a
 pair whose right-hand weapon supports ADS singly (the pistols to the watch
 laser, the grenade and rocket launchers, throwing knives and the taser) aims

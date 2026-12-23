@@ -723,8 +723,9 @@ RetroAchievements. Neither had the fork.
 
 **Menus (RA-004), in a build with the switch on:**
 
-- **The Achievements page** is the fourth row of the Options folder's own
-  list, after Gameplay, Control and Audio Visual and above Get Enhanced
+- **The Achievements page** is the fifth row of the Options folder's own
+  list, after Gameplay, Control, Audio Visual and Iron Sights (which moved
+  there the same day, [FORK-044](FORK-044.md)) and above Get Enhanced
   Fonts and Get HD Textures while those show (`portOptionsExtraRows`,
   `src/game/front.c`), and Gameplay > Achievements on the watch
   (`sGameplay`, `port/src/port_watchpages.c`): Account, Achievement List,
@@ -2143,3 +2144,13 @@ failed, no narrowing, only the two allowed unprototyped calls);
 `lp64_casts.py check`, `lp64_overlays.py check --no-defects` and
 `test_lp64_overlays.py` pass. The Windows build has no warning with the
 switch off, on, and on with the test switch.
+
+**After Iron Sights moved too (2026-12-23, [FORK-044](FORK-044.md)):**
+the folder's list is Gameplay, Control, Audio Visual, Iron Sights,
+Achievements, then the two Get rows; a hidden picture of the test build
+shows all seven on the page. The watch's logged-out Account page and the
+log line for a refused login said "Options, Gameplay, Iron Sights,
+Achievements", which the move of the Achievements page had made wrong:
+they say "Options, Achievements" (`port/src/port_ra_pages.c`,
+`port/src/port_ra_client.c`), and `scripts/port/test_ra_menu.c` expects
+the page's longest form to take six of its seven lines.

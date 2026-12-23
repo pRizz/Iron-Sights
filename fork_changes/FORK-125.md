@@ -12,7 +12,7 @@ even while a controller drove the game; the only way to remove it was the
 page's "On-screen touch controls" checkbox, behind F2 on the launcher page,
 which also changes touch mode's menus and picture density.
 
-**Now:** **Gameplay > Iron Sights > HUD Additions > Hide Touch With
+**Now:** **Iron Sights > HUD Additions > Hide Touch With
 Controller** (`[display] touch_hide_with_controller`, On/Off, default On,
 browser only):
 - A button press or stick push (past half way) on player 1's controller

@@ -19,7 +19,7 @@ drives room registration, the rooms drawn and room objectives. The game's
 own debug "collisions" switch (`obj_collision_flag`) only drops object,
 door and character collision; walls stay.
 
-**Gameplay > Iron Sights > Aiming and Movement > Allow Noclip**
+**Iron Sights > Aiming and Movement > Allow Noclip**
 (`[display] allow_noclip`, default 0) lets the new **Noclip** control
 (`[input] noclip`, keyboard default N, pads unbound, rebindable in Controls
 on the watch and in the Options folder) toggle flight for the player whose

@@ -997,7 +997,7 @@ name. Anything other than what an item says is worth a note with its log.
    again, a picture gone black, or a step that did something else.
 3. **The Enhanced font and the HD textures** (about 4 minutes, plus the
    downloads). **These two download from the real hosts: only you start
-   them.** In Gameplay > Iron Sights > System, open Enhanced Fonts and
+   them.** In Iron Sights > System, open Enhanced Fonts and
    press Download (the page is the consent: it names the pack, its size
    and its source); then open HD Textures and press Download. Each shows
    its progress on its page while the game goes on, and then shows (the
@@ -1014,7 +1014,7 @@ name. Anything other than what an item says is worth a note with its log.
    the next mission on; About / Build Info then says the icons were
    prepared from the ROM. While they are prepared there is no second
    icon in the Dock. Report a second Dock icon, or icons that never come.
-5. **About / Build Info** (about 1 minute). In Gameplay > Iron Sights >
+5. **About / Build Info** (about 1 minute). In Iron Sights >
    System, open About / Build Info: `Platform: macOS aarch64` is on the
    line under `Builder:`, and nothing else in the box moved. The pointer
    is drawn over the box and hidden again after Escape. Each link opens

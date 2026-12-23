@@ -2050,7 +2050,7 @@ change the accepted feature behavior.
 ## WEB-011 | 2026-10-25 | Touch controls
 
 **Hide Touch With Controller, 2026-12-08:** Issue 11 asked for the touch
-controls to go away while a controller is used. Gameplay > Iron Sights > HUD
+controls to go away while a controller is used. Iron Sights > HUD
 Additions > Hide Touch With Controller (`[display]
 touch_hide_with_controller`, default on): a press on player 1's controller
 hides every touch control, and the first tap on the screen, a key press or
@@ -2099,7 +2099,7 @@ this build. Next action: after Pages publication, try the published site on
 the iPad once, and a phone when one is at hand.
 
 **Touch Controls Opacity, 2026-11-14:** The owner asked for a setting to fade
-the floating controls: Gameplay > Iron Sights > HUD Additions > Touch Controls
+the floating controls: Iron Sights > HUD Additions > Touch Controls
 Opacity (`[display] touch_controls_opacity`, 25/35/50/75/100, default 50).
 During gameplay the buttons and stick rest at that strength; the one under a
 finger shows at 80% or the setting, whichever is more; menus and the watch keep
@@ -2116,7 +2116,7 @@ or the 80% touched strength if needed.
 on mobile, on by default. A quick still tap on the look area, then a second
 touch within 300 ms and 48 CSS pixels, holds Fire until that finger lifts
 and keeps aiming as it drags; a single tap never fires. The browser-only
-toggle is Gameplay > Iron Sights > Aiming and Movement > Double-Tap Fire
+toggle is Iron Sights > Aiming and Movement > Double-Tap Fire
 (`[display] touch_double_tap_fire`). Sources: `touch-double-tap.ts`,
 `touch-controls.tsx`, `port/web/touch.c` and the gated rows (FORK-079).
 Verification: 6 new unit tests, TypeScript, the Chrome touch fixture audit

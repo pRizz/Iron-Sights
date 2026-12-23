@@ -14,7 +14,7 @@ reflects the level. Glass props are `PROPDEF_GLASS` (Archives' office windows,
 Facility's lab glassware) and `PROPDEF_TINTED_GLASS` (Facility and Control
 windows); windowed doors (`DOORFLAG_WINDOWED`) carry glass too.
 
-**Gameplay > Iron Sights > System > Glass Reflections** (`[display]
+**Iron Sights > System > Glass Reflections** (`[display]
 glass_reflections`: 0 Off, 1 On; default 1), after Gun Glint in the Options
 folder and the watch. On, glass props and window doors (their blended,
 see-through triangles only, so a door's frame keeps its look) and every broken

@@ -2,7 +2,7 @@
  * player's head hits hurt guards.
  *
  * Off by default. Set on each mission's difficulty page (a row beside
- * Reinforcements) or under Gameplay > Iron Sights > Enemies. The setting is
+ * Reinforcements) or under Iron Sights > Enemies. The setting is
  * read when a solo stage loads, so a change made mid-mission applies from
  * the next one and a run is either all Headshots Only or not at all.
  *

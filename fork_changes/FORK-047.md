@@ -7,8 +7,8 @@ fixes the right-edge smear described below.
 
 Commit `5a3b7c0` embedded intermissionfb's HD ammo art from the GoldenEye 007 HD
 release (v2025.12.30, `UI/Ammo`) in every target. It replaced the HUD's
-ammo-type icons beside the ammo counters, switched by a default-on **Gameplay >
-Iron Sights > System > HD HUD Icons** setting (`[display] hd_hud_icons`),
+ammo-type icons beside the ammo counters, switched by a default-on **Iron Sights >
+System > HD HUD Icons** setting (`[display] hd_hud_icons`),
 requested in issue #6. The source repository has no license. Asked to add one
 ([GhostlyDark/GoldenEye-007-HD#3](https://github.com/GhostlyDark/GoldenEye-007-HD/issues/3)),
 its maintainer replied on 2026-11-05 that integrating the textures directly in a

@@ -15,7 +15,7 @@ is. Since FORK-003, ADS pins the sights to the view centre, so
 player gets no Auto-Aim at all unless `mouse_auto_aim` is on. Aiming down
 sights therefore had no assist of any kind.
 
-**Now:** **Gameplay > Iron Sights > Aiming and Movement > ADS Aim Assist**
+**Now:** **Iron Sights > Aiming and Movement > ADS Aim Assist**
 (`[display] ads_aim_assist`, 0 to 4, default 0 = Off), in the Options folder
 and on the watch, with a help line and a place in that page's reset list
 (FORK-103). It turns the camera, not the gun: each tick it adds degrees of

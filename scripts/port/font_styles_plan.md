@@ -53,7 +53,7 @@ has been built and verified.
 
 ## The setting
 
-**Gameplay > Iron Sights > System > Fonts**, in the Options folder and the
+**Iron Sights > System > Fonts**, in the Options folder and the
 watch, replaces the Sharp Fonts row (FORK-051):
 
 | Choice | Bank Gothic (HUD, watch, titles) | Zurich Bold (briefings, folders) |

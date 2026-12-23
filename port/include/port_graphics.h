@@ -1,4 +1,4 @@
-/* Graphics (FORK-082): Gameplay > Iron Sights > Graphics.
+/* Graphics (FORK-082): Iron Sights > Graphics.
  *
  * - Tone Mapping: the level, characters and (with Gun and Hands) the
  *   first-person viewmodel are re-graded after they draw - adaptive sharpening,

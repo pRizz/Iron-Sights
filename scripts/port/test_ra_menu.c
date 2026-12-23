@@ -218,8 +218,9 @@ static void caseAccount(void)
 
     /* and with the longest things it can be asked to say, every line of it is there */
     view.maybe_error = "Invalid User/Password combination. Please try again";
-    CHECK(portRaPagesAccount(&view, PORT_RA_PAGES_WATCH_WIDTH, lines) == PORT_RA_PAGES_ACCOUNT_ROWS);
-    CHECK(lineIs(&lines[PORT_RA_PAGES_ACCOUNT_ROWS - 1], PORT_RA_LINE_NOTE, "Sights, Achievements."));
+    used = portRaPagesAccount(&view, PORT_RA_PAGES_WATCH_WIDTH, lines);
+    CHECK(used == 6 && used <= PORT_RA_PAGES_ACCOUNT_ROWS);
+    CHECK(lineIs(&lines[used - 1], PORT_RA_LINE_NOTE, "Options, Achievements."));
     view.maybe_error = NULL;
     view.state = PORT_RA_ACCOUNT_READY;
     view.user = "ABCDEFGHIJKLMNOPQRST"; /* twenty characters, the longest a username is */

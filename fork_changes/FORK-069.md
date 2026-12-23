@@ -37,7 +37,7 @@ bounces, rolls to a stop and explodes when its fuse runs out: 240 fields
 (`THROWN_ITEM_TIMER_DEFAULT`, US) less the fields the trigger was held, so
 holding the trigger cooks it.
 
-**Gameplay > Iron Sights > HUD Additions > Arc Impact Crosshair**
+**Iron Sights > HUD Additions > Arc Impact Crosshair**
 (`[display] arc_crosshair`: 0 Off, 1 On; default 0, 2026-11-10, owner's
 request; it shipped on by default in `efa5f7a` and the owner turned the
 default off the same day), after Projectile Arc in the Options folder and on the watch; a
@@ -95,7 +95,7 @@ came out NaN (the launch log showed NaN positions); `port_projectile_arc.c`
 now declares `expf` itself, and the arc files compile with no implicit
 declarations under `-Werror=implicit-function-declaration`.
 
-**Gameplay > Iron Sights > HUD Additions > Projectile Arc**
+**Iron Sights > HUD Additions > Projectile Arc**
 (`[display] projectile_arc`: 0 Off, 1 On; default 0), after ADS Crosshair in
 the Options folder and on the watch. A plain toggle, so every supported input
 handles it like the rows around it. One setting for every player; each

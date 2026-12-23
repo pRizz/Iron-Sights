@@ -194,7 +194,7 @@ the fresh `midas.ini` (`port/src/video.c`) writes that figure.
   executable: 0 of 108 image cells changed, only the manifest's input
   fingerprints and the page.
 
-**Gameplay > Iron Sights > Graphics**, a new subsection in both the Options
+**Iron Sights > Graphics**, a new subsection in both the Options
 folder (`PORT_SHEET_IS_GRAPHICS`, `GE_MENU=zgraphics`) and the watch
 (`PORTWATCH_IS_GRAPHICS`, appended after the System pages so earlier watch
 page numbers stay put; the Control tab's `GE_WATCHPAGE` numbers move up by
@@ -1204,7 +1204,7 @@ non-goal; the owner lifted it for this (its decisions 8 and 9 are theirs,
 of the same day). The plan's non-goal "a Metal renderer" stands: nothing
 here uses Metal.
 
-- **What a player gets:** Gameplay > Iron Sights > Graphics > HDR Output
+- **What a player gets:** Iron Sights > Graphics > HDR Output
   and HDR Brightness, in both menus, on tvOS 26 or later
   (`PORT_HDR_OUTPUT_AVAILABLE` and `PORT_HDR_BRIGHTNESS_AVAILABLE` are 1
   for every Apple build but a comparison one;

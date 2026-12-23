@@ -40,7 +40,7 @@ aiming: they fade in with the ADS blend (alpha `blend*255`) and their elbows
 rise 18 units as they do, so at the hip (blend 0) nothing draws. Players asked
 to keep those arms on all the time.
 
-**Gameplay > Iron Sights > Aiming and Movement > Hip-Fire Arms** (`[display]
+**Iron Sights > Aiming and Movement > Hip-Fire Arms** (`[display]
 hip_arms`, default 1 since 2026-12-10, 0 before) keeps them at the hip,
 opaque. The arm keeps its settled
 ADS shape relative to the gun: `adsSettledGun` rebuilds the settled ADS gun

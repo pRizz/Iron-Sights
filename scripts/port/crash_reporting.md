@@ -2,7 +2,7 @@
 
 Windows and Linux player releases, and the unreleased macOS build, report crashes to
 the `iron-sights` project in the Bright Builds Sentry organization. Reporting defaults to **ON**. Disable it in
-**Gameplay > Iron Sights > System > Crash Reporting**, or edit the executable's `midas.ini` before
+**Iron Sights > System > Crash Reporting**, or edit the executable's `midas.ini` before
 starting:
 
 ```ini

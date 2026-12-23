@@ -367,7 +367,7 @@ int portRaPagesAccount(const PortRaAccountView *view, int width, PortRaPagesLine
         portRaPagesNote(&list, view->has_keyboard
                                    ? "Log in with your RetroAchievements account to earn achievements as you play. "
                                      "The password is sent once and never kept."
-                                   : "Log in from the main menu: Options, Gameplay, Iron Sights, Achievements.");
+                                   : "Log in from the main menu: Options, Achievements.");
         break;
     case PORT_RA_ACCOUNT_LOGGING_IN:
         portRaPagesNote(&list, "Logging in...");

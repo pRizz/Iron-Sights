@@ -9,7 +9,7 @@ Inherited behaviour: upstream has no browser target. Before this entry the
 fork's touch overlay (FORK-028) fired only from the Fire / Z buttons; a tap
 on the free look area did nothing in gameplay.
 
-**Gameplay > Iron Sights > Aiming and Movement > Double-Tap Fire**
+**Iron Sights > Aiming and Movement > Double-Tap Fire**
 (`[display] touch_double_tap_fire`, default 1 = on) adds a fire gesture to
 the look area in both touch layouts:
 

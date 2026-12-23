@@ -66,7 +66,7 @@ logo are not played. Off, the default, is the inherited launch.
   intro cameras are another thing and already end at a button.
 
 **Setting:** `[display] skip_intro`, default 0 (`PORT_SKIP_INTRO_DEFAULT`),
-a toggle named **Skip Intro** under Gameplay > Iron Sights > System in the
+a toggle named **Skip Intro** under Iron Sights > System in the
 Options folder (`port_sheet_rows_is_system`, `src/game/front.c`) and on the
 watch (`sIsSystem`, `port/src/port_watchpages.c`), after Debug Position.
 Reset This Page and Reset Settings put it back (`sResetIsSystem`,

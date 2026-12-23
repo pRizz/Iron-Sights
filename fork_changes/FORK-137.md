@@ -23,7 +23,7 @@ altogether (the game's damage cooldown, noted on
 [issue 24](https://github.com/pRizz/Iron-Sights/issues/24)), so pushes do
 not stack there. The view does not move.
 
-**Now:** **Gameplay > Iron Sights > Aiming and Movement > Knockback**
+**Now:** **Iron Sights > Aiming and Movement > Knockback**
 (`[display] knockback`, default 1 = Original), right after Ammo Pickups in
 both menus, offers None, 1/2x, Original, 2x, 3x and 5x:
 

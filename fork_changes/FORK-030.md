@@ -133,6 +133,6 @@ sentence (`.github/workflows/windows-release.yml`), both Linux
 `START-HERE` notes (`scripts/port/linux/START-HERE.txt`,
 `START-HERE-x86_64.txt`), the legacy `scripts/port/package_release.ps1` and
 the Windows console line at start-up (`port/crash/reporting_win.c`). They now
-say Gameplay > Iron Sights > System > Crash Reporting (the console line:
-Iron Sights > System > Crash Reporting), as the Windows and macOS notes
-already did. The change is to strings only; no test checks them.
+say Iron Sights > System > Crash Reporting, as the console line and the
+Windows and macOS notes already did (they said Gameplay > Iron Sights
+until the folder's page moved on 2026-12-23, FORK-044). The change is to strings only; no test checks them.

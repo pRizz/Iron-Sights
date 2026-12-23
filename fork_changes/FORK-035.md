@@ -8,7 +8,7 @@ actual control-unlock predicate, pauses while the watch, menus, console or
 cutscenes take control, and hides with the HUD or on death. Mission starts and
 restarts rearm it; generic HUD/inventory resets do not. Suspend-point restores
 dismiss it. Multiplayer, browser, Xbox and headless targets omit the overlay.
-**Gameplay > Iron Sights > HUD Additions > Mission Start Hints** is available in the desktop folder
+**Iron Sights > HUD Additions > Mission Start Hints** is available in the desktop folder
 and watch menus. It defaults on (`[display] mission_hints=1`) with a saved
 completed-display count (`mission_hints_shown=0`). After three complete windows
 that actually rendered a hint, the setting automatically turns off. Shortened

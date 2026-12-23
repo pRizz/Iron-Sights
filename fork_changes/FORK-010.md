@@ -2,7 +2,7 @@
 
 **Status:** Implemented.
 
-**Gameplay > Iron Sights > HUD Additions > Always Crosshair Size** adjusts the
+**Iron Sights > HUD Additions > Always Crosshair Size** adjusts the
 always-on target from 10%
 to 200% in five-point steps; 100% preserves the existing default. The watch's
 Iron Sights page exposes the same explicit label, clarifying that other sights are unaffected;
@@ -80,7 +80,7 @@ the hit marker, the sprint chevrons and the damage arc keep their weights:
 `half_width` in `gfx_ge_vector_overlay` picks the weight by shape. The cross
 (shape 1) has its own setting, below.
 
-**Gameplay > Iron Sights > HUD Additions > Visual Reticle Weight** (owner
+**Iron Sights > HUD Additions > Visual Reticle Weight** (owner
 request, 2026-12-20) makes that weight a setting, in the six steps of the
 captures: Fine (0.30, the weight before), Light (0.50), Medium (0.67, the
 default), Bold (1.00), Heavy (1.50) and Extra Heavy (2.00). The steps are
@@ -89,7 +89,7 @@ reticle_weight` holds the step in hundredths of a native pixel (30, 50, 67,
 100, 150, 200); a missing key is 67 and any other value takes the nearest
 step. The watch labels the row Reticle Weight.
 
-**Gameplay > Iron Sights > HUD Additions > Always Crosshair Weight** (owner
+**Iron Sights > HUD Additions > Always Crosshair Weight** (owner
 request, 2026-12-20) gives the small cross of Always Crosshair and ADS
 Crosshair the same six steps, after Always Crosshair Size in both menus (the
 watch labels it Crosshair Weight). Its default is Medium (0.67), the owner's
@@ -103,7 +103,7 @@ Crosshair Size, and the size row's preview draws at the chosen weight. The
 dashed Arc Impact Crosshair does not follow it. `[display]
 always_crosshair_weight` holds the step as `reticle_weight` does.
 
-**Gameplay > Iron Sights > HUD Additions > Visual Reticle Inner Ends** and
+**Iron Sights > HUD Additions > Visual Reticle Inner Ends** and
 **Visual Reticle Outer Ends** (owner request, 2026-12-20) choose how each of
 the ring's four arms ends by the centre gap and outside the circle: Flat,
 Round or Pointed. The defaults are Pointed inner ends and Flat outer ends,
@@ -169,7 +169,7 @@ is unaffected.
 
 The Always Crosshair Size preview draws the cross, not the ring.
 
-**Gameplay > Iron Sights > HUD Additions > Visual Reticle Shading** (owner
+**Iron Sights > HUD Additions > Visual Reticle Shading** (owner
 request, 2026-12-20) is Off or Original, and Original is the default. The
 owner asked for a reticle that, drawn large, keeps what the 32-pixel image
 has: light upper edges and dark lower ones. Original lights each stroke of

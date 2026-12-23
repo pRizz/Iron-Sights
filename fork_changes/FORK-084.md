@@ -14,7 +14,7 @@ compass prefix from the heading (`H`) so a spot can be copied into
 `GE_SPAWNXYZ`, and `GE_DEBUGPOS=1` set the flag once as each stage loaded
 (`portDebugPosApply`, `lv.c`), so it only took effect at launch.
 
-**What it does:** **Gameplay > Iron Sights > System > Debug Position**
+**What it does:** **Iron Sights > System > Debug Position**
 (`[display] show_debug_pos`, default 0) shows or hides the readout from the
 next frame, in a running mission too. The row is in the System subsection
 of both the Options folder and the watch, and the console's `cl_debugpos`

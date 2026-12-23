@@ -30,7 +30,7 @@ level has a character slot for each placed guard and 10 more, 600 props, 10
 run-time hat slots, and a blood stain store of 1000 vertices in 40 batches;
 all of them are sized when the stage loads.
 
-**Now:** two settings on **Gameplay > Iron Sights > Enemies**, in the folder
+**Now:** two settings on **Iron Sights > Enemies**, in the folder
 and the watch, both in that page's reset list:
 
 - **Visual Dead Bodies Kept** (`[display] dead_bodies_kept`, 0 to 4, default

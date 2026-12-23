@@ -18,7 +18,7 @@ Mouse: left click fires, right click aims down sights, Shift sprints.
 With the sniper in ADS, the mouse wheel adjusts zoom.
 
 Build details and blue, underlined links are available under:
-Options > Gameplay > Iron Sights > System > About / Build Info
+Options > Iron Sights > System > About / Build Info
 The same entry is available on the watch's Iron Sights > System page.
 
 UPDATING
@@ -27,7 +27,7 @@ itself: when one is out, the legal screen shows it downloading, the game
 replaces its own files and restarts into the new build. Esc, a click or any
 controller button skips that launch's update. Turn it off, or down to Notify
 (a line on the file-select screen only), in
-Options > Gameplay > Iron Sights > System > Updates, or in midas.ini:
+Options > Iron Sights > System > Updates, or in midas.ini:
 [updates] mode=off. The check sends no player data.
 An update replaces only the files this ZIP supplied. Your Data folder and
 midas.ini, which hold your ROM, saves, packs and settings, stay as they are;
@@ -44,7 +44,7 @@ Normal campaign saves and profiles remain separate.
 
 HD TEXTURES (OPTIONAL)
 Iron Sights does not include any HD textures. Get HD Textures in Options (or
-Gameplay > Iron Sights > System > HD Textures) downloads intermissionfb's
+Iron Sights > System > HD Textures) downloads intermissionfb's
 GoldenEye 007 HD pack, 150 MB, from its makers' GitHub when you choose
 Download, into Data/TexturePacks; Remove there deletes it. You can also
 download its PNG version (the ...-gliden64-png-hd.zip file) yourself from
