@@ -90,6 +90,24 @@ check).
    Rounds pauses at Explosive and not at Visual, which only draws.
 2. **Desktop first.** Windows x86 and x64, Linux and Steam Deck. The
    browser, macOS and Apple TV are later milestones.
+   **Changed by the owner on 2026-12-23:** macOS and Apple TV come before
+   the release, not after it, and so does a run of the 64-bit Windows and
+   Linux builds, which had only been compiled with the switch on. They are
+   the milestones RA-X64, RA-MAC and RA-TV, and RA-005 follows them. The
+   browser build is not supported for now (decision 3).
+3. **No achievements in the browser build, for now** (2026-12-23). A page
+   on another site cannot read RetroAchievements' answers: a session sent
+   `dorequest.php` one request that needs no login, with another site's
+   origin, and the answer came without the header a browser needs to hand
+   it to the page (`Access-Control-Allow-Origin`), while the pre-check a
+   browser sends first (`OPTIONS`) was refused with 422. That was one
+   probe from one machine. The ways through are RetroAchievements
+   allowing the game's site, which is theirs to grant, or a relay of the
+   fork's own, which would carry every player's login token and is
+   refused here. A browser may also not let a page set the User-Agent
+   that RA knows a client by. The owner may reopen this; nothing is built
+   for it until then, and the build switch goes on refusing a browser
+   tree.
 
 ## Goals
 
@@ -193,7 +211,8 @@ Hooks:
 - **Settings placement, reset and input idioms** as `AGENTS.md` has them.
 - **Privacy.** A request carries the player's RA username and token, which
   they gave for this, and nothing else of theirs.
-- **Browser pause rule** (later milestone). `rc_client`'s `server_call` is
+- **Browser pause rule** (not supported for now, decision 3; kept for the
+  day it is). `rc_client`'s `server_call` is
   called through a pointer, so it only starts a request and returns; the
   pump hands the answer back from a direct call.
 
@@ -231,13 +250,43 @@ pop-ups and sound, rich presence.
 extended on-screen keyboard on every input, the achievement list, and
 badges, fetched and cached while loading.
 
-**RA-005 - Release.** The owner sends the User-Agent to RAdmin; licences in
-the packages; `README.md` and `START-HERE.txt`; the switch on in CI; the
-`WHATS_NEW.md` line; an answer on the issue.
+The next three come before the release (owner decision, 2026-12-23). Each
+is named for its platform, so that RA-005 stays the release's name where
+`AGENTS.md`, `CMakeLists.txt` and the sources already use it.
 
-**Later.** The browser build (first check that the page may call RA's
-server from another origin; `web_asyncify.py`), macOS, and Apple TV (the
-login file joins `port_tvos_store.m`'s list, and it has no keyboard row).
+**RA-X64 - 64-bit Windows and Linux.** Both have only been compiled with
+the switch on. The Windows x64 game is built and run: the study report
+reads the real set, and what the memory map answers is compared with the
+32-bit build's in the same states of the same levels, over addresses of
+every region of the map. The Linux game is built with the switch on and
+its harnesses and the stand-in server run pass there, which is the first
+use of its request code for a POST. It also leaves the owner a play-test
+list of the rows no one has earned in play, and says which fork settings
+move the prop and guard slots that 13 achievements read by number.
+
+**RA-MAC - macOS.** The request code is Linux's, POST included, and the
+map is the 64-bit one RA-X64 checks. The build switch stops refusing a
+macOS tree; the login file gets its place in the Mac's data folder
+(`port/src/port_macos_data.c`); CI's macOS job compiles it and runs the
+harnesses; the game is run on a Mac, logged in and played by the owner.
+
+**RA-TV - Apple TV.** Its request code (`port/src/port_tvos_http.m`) only
+downloads and sends a fixed User-Agent: it gains a POST and the client's
+User-Agent. The login file joins `port_tvos_store.m`'s list. The login
+keyboard and the pages are driven by a remote and a controller; a row
+that opens a browser has nothing to open there. The build switch stops
+refusing a tvOS tree. It reaches only the builder's own install, as every
+Apple TV build does.
+
+**RA-005 - Release.** The owner sends the User-Agent to RAdmin; licences in
+the packages; `README.md` and `START-HERE.txt`; the switch on in CI for
+each platform whose milestone above is done; the `WHATS_NEW.md` line; an
+answer on the issue.
+
+**Not planned.** The browser build (decision 3). Should it be reopened:
+RetroAchievements' word that the game's site may call its server comes
+first, then requests through the pump (`web_asyncify.py`), a place for
+the login in the browser's storage, and a login by touch.
 
 ## The owner's part
 
@@ -253,6 +302,9 @@ login file joins `port_tvos_store.m`'s list, and it has no keyboard row).
   decision, 2026-12-21). The other 25 of the set's 26 fixed heap
   addresses are named (the heap study, 2026-12-21).
 - The message to RAdmin with the final User-Agent (RA-005).
+- A Mac and an Apple TV for RA-MAC and RA-TV: the runs, the login and the
+  play-test there. A session on the Windows machine can only have those
+  builds compiled by CI.
 
 ## Verification
 
@@ -300,4 +352,7 @@ login file joins `port_tvos_store.m`'s list, and it has no keyboard row).
 | RA-002 | Done to its gate (2026-12-21); RA-003 is done, below | The memory view (`port_ra_memory.c`), the US map (`port_ra_memmap_us.c`), `ra report`, the study build (`GE_RA_STUDY`: every reference with its size and chain, each achievement's references and description, the report run and `GE_RA_STUDY_PEEK`) and `ra_coverage.py` are built and tested. **Coverage of the real set: 141 of 141 achievements supported.** The set shares 91 fixed addresses and 35 worked-out references: 64 fixed addresses are in the game's data and bss and all are in the map but one byte of the alarm sound's pointer; its pointer chains start at `g_CurrentPlayer` and `g_ChrSlots` and are in the map (123 of 141, 2026-12-20). **The heap study (owner's choice at the gate):** the console's level memory is worked out from where its bss ends and each level's own sizes, and 25 of the set's 26 fixed heap addresses are rows of the map: 15 members of the first player's record at the address each level's room memory gives, and 10 members of object records in Silo, Streets, Control and Bunker 2. **Owner decision, 2026-12-21:** such a record's members read 0 while its level is not loaded, the one exception to the rule against answering zeros, which brought 14 more (137). **The two notes (read in the owner's browser with the owner's say, 2026-12-21):** the alarm pointer's byte tells whether the alarm is sounding, so `ptr_alarm_sfx` now reads as a stand-in address in the console's sound memory while it is set, which brought 1 more (138). The 3 left read a byte of the console's main thread stack, which its note says is above 0 in play, at times 0 there too, and not to be relied on. **The stack byte (owner's request and decision, 2026-12-21):** it is `0x5086` below the main thread's first frame, where only the texture decoders' frames reach by the ROM's own code, so the console holds there what a decode left in one of their tables and no state of the game; the port cannot work that out, and the map answers 0 until a level has been loaded and 1 after, the second exception to the rule against made-up answers, which brought the last 3 (141). Decisions made here, for the owner to confirm: the console's low memory is answered from the ROM; heap records reached by pointer have stand-in addresses in the expansion memory; a guard slot past the level's count is not answered (rcheevos takes it as 0). Supported means answered: no achievement has been earned in play, nothing was compared with a console or an emulator, what the set compares the 0 answer with was not read, the stack byte's answer is never 0 in play as the console's at times is, 13 of the supported ones read a prop or guard slot by number, which the fork's extra spawns can move, and the map has run on the 32-bit Windows build only. RA-003's play-test is where a wrong row would show. |
 | RA-003 | Done (2026-12-21, on the owner's word after four play-tests) | The fair-play list (`port_ra_fairplay.c`: the six settings and 33 debug switches; Explosive Rounds pauses at Explosive, not at Visual), the pause, Suspend Points (the set's progress beside a point, in `<its file>.ra`, restored on a load or reset when the point has none), the pop-ups (`port_ra_toast.c`, drawn by `port_ra_game.c`: unlock, login summary, completion, errors, the pause and its end, the progress line, the challenges, and since the owner's play-tests: pop-ups placed under what spans the top of the screen, text near the objective card's size, a whole description on up to four lines with the time to read it, 7 s of drawn time for an unlock, each challenge a small mark with no text, explained once a session as it starts and said once a mission when it is lost; a challenge shown only in a mission its description names, at the difficulty it names and no other, since the real set's Depot challenge is under way in every mission at every difficulty and the set earns an achievement only at its own difficulty; a control, Achievement Challenges, H and the Standard layouts' left shoulder, that opens the marks into cards and is named beside them; and marks that dim to 25% when left alone for 3 s, as the health and armour gauges do), a key's pickup chime for an unlock and completion (the lift's bell at first; `ra sound [number]` and `ra music [number]` in the console play any of the ROM's sounds and music tracks to choose by; a music cue for an unlock is deferred: the owner found no track that suits), and rich presence, which rcheevos evaluates and sends with its ping. **Differences from this plan as written, for the owner to confirm:** while paused the set's logic is not run at all and the set's progress is reset when the pause ends, since rcheevos' spectator mode alone marks what is met as earned for the session; a debug switch and the study report run set spectator mode before the set loads, so neither starts a session (the report run no longer shows the owner as playing, and can be run into a mission); the sound plays as each pop-up comes up, not as the achievement is earned; the server's own notices ("Unknown Emulator" until RA-005 registers the User-Agent) are shown as notices, never as unlocks; and the cost is the client's own count, not a profiled smoke run: **84 microseconds a 60 Hz frame** with the real set's 141 achievements active, in Dam and Control, hidden, on the 32-bit Windows build (0.5% of a frame). Checked by `test_ra_play.sh` (new) and `test_ra_client.sh` at 32 and 64 bits, `ra_stub_server.py` (four runs: password, token with the presence line in its ping, a paused setting, a debug switch), a sound capture of the bell, and the 64-bit gate with two trees that have the switch on. **Played:** the owner earned achievements on Dam and on Runway (Secret Agent) in a build with the switch on, and marked the milestone done; none unlocked wrongly. **Not verified:** Suspend Points with a set loaded are held by the harness only; the Achievement Challenges control was not tried on a controller; several challenge cards at once were not pictured; the real set's rich presence line was not looked at. No pop-up or sound setting yet (RA-004's page). Next: RA-004. |
 | RA-004 | Done (2026-12-23, on the owner's word after play-testing the installed builds) | The Achievements subsection in both menus (Account, Achievement List, Achievement Pop-ups, Challenge Marks, Unlock Sound, Reset This Page), the account page, the login keyboard on keyboard, mouse and gamepad, the list, and badges fetched and kept when a set loads and made ready in the menus and each stage's load. **After the owner's first look (2026-12-22):** the folder's list, one run of about 35 screens with the earned last, became an index of groups, each on a page of its own (Earned, Challenges Under Way, Almost There, a mission each, General, Cannot Be Earned Here), with badges two rows high (36 units, the owner's choice over three rows). **Confirmed by the owner (2026-12-22):** the watch's list is the mission being played and its Account page does not log in (no keyboard there); an achievement not yet earned shows its own badge drawn dark, not RetroAchievements' grey one; browser touch is unsupported, since the browser build cannot have achievements yet. **The owner's play-tests (2026-12-22 and 23):** the first found only locked achievements in the list, which led to the groups, the two-row badges and the share earned; the last tried View on RetroAchievements, which opened the browser at the game's page, and the owner marked the milestone done. **Not verified by this work** (the owner did not say which of these were tried): the keyboard and the pages on a controller, the watch's pages by hand, and RetroAchievements' own badge files, since no request went to it from a session; every picture here is from a hidden run that put the page up by a switch. Checked by `test_ra_menu.sh` (new) and `test_ra_client.sh` at 32 and 64 bits, by `ra_stub_server.py --exe` with stand-in badges, and by hidden captures; FORK-136 has the figures. |
-| RA-005 | Not started | |
+| RA-X64 | Not started | Added 2026-12-23 with RA-MAC and RA-TV, before RA-005 (owner decision). |
+| RA-MAC | Not started | |
+| RA-TV | Not started | |
+| RA-005 | Not started | Follows RA-X64, RA-MAC and RA-TV. The browser build is not supported for now (decision 3, 2026-12-23). |

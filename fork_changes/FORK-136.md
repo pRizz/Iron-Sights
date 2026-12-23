@@ -17,8 +17,12 @@ and marked done by the owner on 2026-12-23 after play-testing the
 installed builds. After the owner's first look its Achievement List
 became an index of groups, each on a page of its own, with badges two
 rows high and the share earned beside each count, and the Achievements
-page gained a row that opens the game's page on the site. RA-005 (the
-release) is not started. The
+page gained a row that opens the game's page on the site. On 2026-12-23
+the owner put three milestones before the release: RA-X64 (the 64-bit
+Windows and Linux builds run and compared), RA-MAC (macOS) and RA-TV
+(Apple TV); none is started, and nor is RA-005 (the release). The
+browser build has no achievements for now ("The other platforms"
+below). The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
@@ -2154,3 +2158,35 @@ Achievements", which the move of the Achievements page had made wrong:
 they say "Options, Achievements" (`port/src/port_ra_pages.c`,
 `port/src/port_ra_client.c`), and `scripts/port/test_ra_menu.c` expects
 the page's longest form to take six of its seven lines.
+
+**The other platforms (owner decision, 2026-12-23).** The plan had the
+desktop builds first and macOS, Apple TV and the browser after the
+release. The owner moved macOS and Apple TV before it and added a run of
+the 64-bit desktop builds; the plan's decisions 2 and 3, its milestones
+and its status table say so. Documentation only: no game code, build or
+render changed. What each build had on that day, from reading the code:
+
+- **Windows x64 and Linux** compile with the switch on (the 64-bit gate's
+  two extra trees) and have never been run with it. The map answers by
+  member name, so its answers should be the 32-bit build's, and nothing
+  has compared them. That is RA-X64.
+- **macOS** uses Linux's request code (`port/fast3d/enhanced_fonts_http.cpp`
+  loads the system's libcurl), POST included. `CMakeLists.txt` refuses the
+  switch for an Apple tree, and the login file has no place there yet.
+  That is RA-MAC.
+- **Apple TV** has its own request code (`port/src/port_tvos_http.m`),
+  which only downloads and sends a fixed User-Agent, and its store
+  (`port/src/port_tvos_store.m`) does not list the login file. That is
+  RA-TV.
+- **The browser build is not supported for now.** A page on another site
+  cannot read RetroAchievements' answers. One probe from the owner's
+  machine, a `gameid` request to `dorequest.php` that needs no login,
+  sent with another site's `Origin`: the answer came (200, JSON) with no
+  `Access-Control-Allow-Origin`, and an `OPTIONS` pre-check was refused
+  with 422. So a browser would send the request and keep the answer from
+  the game. RetroAchievements allowing the game's site would lift that
+  and is theirs to grant; a relay of the fork's own would carry every
+  player's login token and is refused. Whether a browser lets a page set
+  the User-Agent RA knows a client by was not tested. Nothing was built.
+- The build also has an Xbox switch (`GE_XBOX`). The owner named no
+  milestone for it, and the achievements switch goes on refusing it.

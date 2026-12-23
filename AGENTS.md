@@ -508,9 +508,12 @@ from there. A worktree's gallery run passes its own executable.
   resuming, do not reopen its recorded decisions, never let it update a local,
   dirty or comparison build, and update its milestone status table before
   handing off.
-- RetroAchievements support (RA-000 to RA-005, FORK-136) follows the accepted
+- RetroAchievements support (RA-000 to RA-005, with RA-X64, RA-MAC and RA-TV
+  before RA-005; FORK-136) follows the accepted
   [RetroAchievements plan](scripts/port/retro_achievements_plan.md). Read it
-  before resuming and do not reopen its recorded decisions. Casual mode only:
+  before resuming and do not reopen its recorded decisions; the browser
+  build has no achievements for now (owner decision, 2026-12-23). Casual
+  mode only:
   never enable hardcore or offer it. Never type, store or log a player's
   password, and never write the login token to a log, a crash report or
   `midas.ini`. Never copy RetroAchievements' trigger logic or code-note text
