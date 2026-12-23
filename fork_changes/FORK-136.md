@@ -1982,3 +1982,19 @@ tried, so they stay recorded as not verified by this work: the
 keyboard and the pages on a controller, the watch's pages by hand, an
 earned entry's look, how the real set divides among the missions, and
 the real badges' files.
+
+**An unlock's pop-up is green (2026-12-23, the owner's request):** the
+strip on its left and its heading are `b8de86`, the green the login
+summary and "active again" already had (the Suspend Points notice's).
+It was gold, `f5c842`, which the owner found too near the amber of the
+fair-play pause (`ffb347`). The pop-up for the whole set completed
+keeps the gold; the other kinds are unchanged (`sAccent`,
+`port/src/port_ra_game.c`). A colour of an existing panel: no triangle
+or draw call changed, and nothing was timed. Checked by a hidden run of
+the test build against the stand-in server, whose pictures show the
+login summary and an unlock with the same green strip and heading; the
+stand-in server check passes over its four runs, and the Windows build
+has no warning with the test switch. The 64-bit gate over the two trees
+that compile the file (the switch and the study switch on) compiled 500
+and 498 files with none failed and no narrowing. The owner saw the
+picture and said to commit it.

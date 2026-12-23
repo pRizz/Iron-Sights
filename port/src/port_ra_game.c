@@ -240,10 +240,10 @@ int portRaGameMusicPreview(int number)
 
 /* The strip and heading colour of each kind of pop-up. */
 static const u32 sAccent[PORT_RA_TOAST_KINDS] = {
-    0xf5c84200u,  /* unlock: gold */
+    0xb8de8600u,  /* unlock: the same green; it was gold (f5c842), which the owner found too near the pause's amber */
     0x9aa3ab00u,  /* not awarded: grey */
     0xb8de8600u,  /* login: the Suspend Points notice's green */
-    0xf5c84200u,  /* completed */
+    0xf5c84200u,  /* completed: gold */
     0xff6b5a00u,  /* error: red */
     0xffb34700u,  /* paused: amber */
     0xb8de8600u,  /* active again */
