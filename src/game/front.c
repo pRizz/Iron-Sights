@@ -4625,7 +4625,12 @@ Gfx *constructor_menu1B_portoptions(Gfx *DL)
 _Static_assert(PORT_WHATS_NEW_SHEET_ROWS == PORT_SHEET_PAGE_ROWS, "What's New lays its lines out in pages of this many rows (FORK-117)");
 #ifdef GE_RETROACHIEVEMENTS
 _Static_assert(PORT_RA_PAGES_SHEET_ROWS == PORT_SHEET_PAGE_ROWS, "the achievement list keeps an entry on one page of this many rows (FORK-136)");
-#define PORT_SHEET_RA_BADGE 36   /* a badge's side beside its entry: two rows, which are 20 apart */
+/* A badge's side beside its entry, and where the entry's text starts. An
+ * entry is two rows at least and rows are 20 apart, so a badge of 32 leaves
+ * 8 between it and the next entry's: at 36 they were 4 apart, which the
+ * owner saw as touching. */
+#define PORT_SHEET_RA_BADGE 32
+#define PORT_SHEET_RA_INDENT 40
 #endif
 /* Two-column sheets (Gameplay Options) have no APPLY row and no heading,
  * so each column also uses the heading's and APPLY's lines: 14 rows. */
@@ -10082,13 +10087,13 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
 
             if (line == PORT_RA_LINE_TITLE && portRaMenuListLineBadge(port_sheet_row_bind[row]) >= 0)
             {
-                DL = portRaBadgeDraw(DL, portRaMenuListLineBadge(port_sheet_row_bind[row]), (f32) x, (f32) (y - 1),
+                DL = portRaBadgeDraw(DL, portRaMenuListLineBadge(port_sheet_row_bind[row]), (f32) x, (f32) (y + 1),
                                      (f32) PORT_SHEET_RA_BADGE, 0xFF, !portRaMenuListLineEarned(port_sheet_row_bind[row]));
                 DL = microcode_constructor(DL);
             }
             if (line != PORT_RA_LINE_NOTE)
             {
-                x += PORT_SHEET_RA_BADGE + 4;
+                x += PORT_SHEET_RA_INDENT;
             }
         }
 #endif

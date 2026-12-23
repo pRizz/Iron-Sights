@@ -853,9 +853,13 @@ RetroAchievements. Neither had the fork.
   - **A group's page** is titled with the group's name and starts with a
     line of its count ("2 of 7 earned (28.6%)."), then its achievements, those
     still to earn first and the earned after: each one's title and
-    points, its description under it, and its badge beside them, 36 units
-    a side, which is two of the folder's rows (`PORT_SHEET_RA_BADGE`;
-    78 pixels at 720p for a picture of 64). Every entry takes two rows
+    points, its description under it, and its badge beside them, 32 units
+    a side and centred on the entry's first two rows
+    (`PORT_SHEET_RA_BADGE`; 69 pixels at 720p for a picture of 64), with
+    the text 40 units in (`PORT_SHEET_RA_INDENT`). Rows are 20 apart, so
+    two short entries' badges are 8 apart; at 36 units, the size first
+    built, they were 4 apart, which the owner saw as touching
+    (2026-12-23). Every entry takes two rows
     at least, so an earned one shows its description too, with its title
     drawn dim; one not yet earned has its badge drawn dark. The text is
     37 characters a line beside the badge. Thirteen rows a screen, four
@@ -892,7 +896,7 @@ RetroAchievements. Neither had the fork.
 - **Badges** are RetroAchievements' own pictures, one for each
   achievement, shown in an unlock's pop-up, a challenge's pop-up and
   card (20 units a side), and beside each entry of a group's page in
-  the folder's list (36 units).
+  the folder's list (32 units).
   - **Fetched and kept** by `port/src/port_ra_badges.c`: when a set has
     loaded, each achievement's badge is looked for in
     `Data/RetroAchievements/Badges/<name>.png`, and one not there is
@@ -948,8 +952,8 @@ RetroAchievements. Neither had the fork.
     the most play can show, add 20 triangles and 10 draw calls, about 3
     microseconds at FORK-111's 155 ns a triangle. A screen of a group's
     page in the folder's list has at most six, 24 triangles and 12 draw
-    calls, as the single list's screen had; each covers five times the
-    area it did at 16 units (36 by 36 against 16 by 16), in a menu,
+    calls, as the single list's screen had; each covers four times the
+    area it did at 16 units (32 by 32 against 16 by 16), in a menu,
     where nothing else is drawn but the folder. The warm-up frames draw each due
     badge once (at most 64 a frame, 192 over the three). Achievement
     Pop-ups at Off and Challenge Marks at Off draw none in play; the
@@ -1997,4 +2001,18 @@ stand-in server check passes over its four runs, and the Windows build
 has no warning with the test switch. The 64-bit gate over the two trees
 that compile the file (the switch and the study switch on) compiled 500
 and 498 files with none failed and no narrowing. The owner saw the
+picture and said to commit it.
+
+**The list's badges stand apart (2026-12-23, the owner's request):** a
+badge beside an entry is 32 units, not 36, and is centred on the
+entry's two rows, so the badges of two short entries have 8 units
+between them where they had 4; the text stays where it was
+(`PORT_SHEET_RA_BADGE`, `PORT_SHEET_RA_INDENT`, `src/game/front.c`). A
+gap that is not a whole row would need the folder's rows placed
+unevenly, and a blank row between entries would cost a third of a
+screen's entries. Checked by a hidden picture of the test build against
+the stand-in server, a page of five entries of two rows each: every
+badge clear of the next, level with its title and description. The
+same triangles and draw calls, over a smaller area; nothing timed. The
+Windows build has no warning with the test switch. The owner saw the
 picture and said to commit it.
