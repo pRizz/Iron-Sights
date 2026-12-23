@@ -723,8 +723,8 @@ RetroAchievements. Neither had the fork.
 
 **Menus (RA-004), in a build with the switch on:**
 
-- **The Achievements page** is the last row of the Options folder's own
-  list, after Gameplay, Control and Audio Visual and after Get Enhanced
+- **The Achievements page** is the fourth row of the Options folder's own
+  list, after Gameplay, Control and Audio Visual and above Get Enhanced
   Fonts and Get HD Textures while those show (`portOptionsExtraRows`,
   `src/game/front.c`), and Gameplay > Achievements on the watch
   (`sGameplay`, `port/src/port_watchpages.c`): Account, Achievement List,
@@ -733,9 +733,12 @@ RetroAchievements. Neither had the fork.
   pages or the keys.
   - **Moved on 2026-12-23 (owner decision).** It was built as a seventh
     subsection of Gameplay > Iron Sights in both menus; the owner asked
-    for it at the Options screen's top level, as the last item. It is the
-    one fork page there (`AGENTS.md`, "Iron Sights settings"). The watch's
-    face has nine slots, all used, and a tenth row would make it scroll,
+    for it at the Options screen's top level, first as the last item and
+    then, the same day, above the two Get rows: those come and go with
+    what is installed, so above them its row keeps its place and its
+    number. It is the one fork page there (`AGENTS.md`, "Iron Sights
+    settings"). The watch's face has nine slots, all used, and a tenth
+    row would make it scroll,
     so the watch has the page one level down, as the last page of
     Gameplay, which is two levels higher than it was. The page's tables
     keep their names (`port_sheet_rows_is_achievements`,
@@ -2123,10 +2126,11 @@ asked for the system's hand pointer over every such row, which is
 
 **The move to the Options folder's top level (2026-12-23):** hidden
 pictures of the test build against the stand-in server show the folder's
-list with ACHIEVEMENTS as its sixth and last row, in a run folder with
-neither the Enhanced fonts nor the HD textures installed, so both of
+list with ACHIEVEMENTS as its fourth row, above GET ENHANCED FONTS and
+GET HD TEXTURES, in a run folder with neither installed, so both of
 their rows show too and the list is at its longest; all six rows are on
-the page, the last clear of its bottom edge. The Iron Sights page shows
+the page, the last clear of its bottom edge. (A first build had it as
+the sixth and last row, pictured the same way.) The Iron Sights page shows
 its six subsections and Reset All Iron Sights, without Achievements.
 `settings_placement.py`, `settings_reset.py` and their two tests pass.
 The row was not pressed in a run, and the watch's Gameplay page was not

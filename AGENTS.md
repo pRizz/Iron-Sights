@@ -267,8 +267,9 @@ Suspend Points) belong there too.
 - A fork change to an upstream setting leaves that setting where upstream put
   it; describe the fork behavior in its help text and the inventory.
 - Achievements (FORK-136) is the one fork page outside Iron Sights (owner
-  decision, 2026-12-23): the last row of the Options folder's own list, and
-  the last page of Gameplay on the watch, whose face has no free slot. Its
+  decision, 2026-12-23): the fourth row of the Options folder's own list,
+  above the Get rows, and the last page of Gameplay on the watch, whose face
+  has no free slot. Its
   tables keep the `_is_` and `sIs` names the placement check goes by. A
   second such page needs the owner's say.
 - Keep midas.ini key names and sections stable when moving rows, so existing

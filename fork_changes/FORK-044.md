@@ -64,8 +64,9 @@ repository itself; the committed pre-change layout produced 55 errors.
 
 **One page outside Iron Sights (2026-12-23, owner decision):** the
 Achievements page ([FORK-136](FORK-136.md)), built as a seventh
-subsection, is opened from the last row of the Options folder's own list
-and, on the watch, from the last row of Gameplay. `AGENTS.md` names it as
+subsection, is opened from the fourth row of the Options folder's own
+list, above the Get rows, and, on the watch, from the last row of
+Gameplay. `AGENTS.md` names it as
 the one fork page outside Iron Sights. The placement check is unchanged:
 it goes by a table's name, and the page's tables keep theirs
 (`port_sheet_rows_is_achievements`, `sIsAchievements`), so its three keys
