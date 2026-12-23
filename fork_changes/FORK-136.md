@@ -11,11 +11,14 @@ pop-ups, the sound and rich presence) is done: built, checked by
 harness and stand-in server, and played by the owner, who earned
 achievements on Dam and Runway and marked it done on 2026-12-21. RA-004
 (the menus: the Achievements subsection, the account page and its
-keyboard, the achievement list and the badges) is built and checked by
-harness, stand-in server and hidden captures (2026-12-22), and waits for
-the owner's play-test before it is called done; after the owner's first
-look the same day, its Achievement List became an index of groups, each
-on a page of its own, with badges two rows high. The
+keyboard, the achievement list and the badges) is done: built and
+checked by harness, stand-in server and hidden captures (2026-12-22),
+and marked done by the owner on 2026-12-23 after play-testing the
+installed builds. After the owner's first look its Achievement List
+became an index of groups, each on a page of its own, with badges two
+rows high and the share earned beside each count, and the Achievements
+page gained a row that opens the game's page on the site. RA-005 (the
+release) is not started. The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
@@ -1968,3 +1971,14 @@ challenge cards open at once; and the real set's rich presence line.
   no warning with the switch off, on, or on with the test switch.
 - Not benchmarked and no late-load audit: a row of text, and nothing
   loaded or drawn that was not before.
+
+**RA-004 marked done (2026-12-23):** on the owner's word, after the
+play-tests of the builds installed as the main game on 2026-12-22 and
+23. What the owner reported: only locked achievements in the first
+list (hence the groups, the larger badges and the share earned), and
+View on RetroAchievements opening Chrome at the right page. The owner
+did not say which of the items listed above as not verified were
+tried, so they stay recorded as not verified by this work: the
+keyboard and the pages on a controller, the watch's pages by hand, an
+earned entry's look, how the real set divides among the missions, and
+the real badges' files.
