@@ -117,6 +117,9 @@ const char *portRaPagesGroupName(int group);
  * signed in to the site sees what they have earned: 1, or 0 with out empty
  * for no game (id 0) or too little room. Never a name or a token. */
 int portRaPagesGameUrl(char *out, int size, unsigned game_id);
+/* The address of one achievement's page there, the same way: 1, or 0 with
+ * out empty for no achievement (id 0) or too little room. */
+int portRaPagesAchievementUrl(char *out, int size, unsigned achievement_id);
 /* "12 of 141 earned (8.5%)": the count with its share to one decimal, which
  * is 100.0 only for every one and 0.0 only for none; of none, no share. */
 void portRaPagesEarned(char *out, int size, unsigned earned, unsigned total);

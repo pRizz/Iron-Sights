@@ -12,6 +12,15 @@
 
 extern void portConLogf(const char *fmt, ...); /* port_console.h, which brings in the game's headers */
 
+int portRaSiteCanOpen(void)
+{
+#if defined(GE_VIDEO) && !defined(GE_TVOS)
+    return 1;
+#else
+    return 0;
+#endif
+}
+
 int portRaSiteOpen(const char *url)
 {
     static const char site[] = "https://retroachievements.org/";

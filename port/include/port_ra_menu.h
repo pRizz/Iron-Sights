@@ -46,8 +46,10 @@ const char *portRaMenuSiteLabel(void);
 int portRaMenuSiteOpen(void);
 void portRaMenuSiteReset(void);
 /* port_ra_site.c: asks the system's browser for a page of RetroAchievements'
- * site and nothing else; 1 when it was asked. */
+ * site and nothing else; 1 when it was asked. portRaSiteCanOpen is 1 in a
+ * build that has a browser to ask (not an Apple TV, not one with no window). */
 int portRaSiteOpen(const char *url);
+int portRaSiteCanOpen(void);
 
 /* ---- the folder's list ------------------------------------------------------ */
 
@@ -73,6 +75,14 @@ const char *portRaMenuGroupTitle(void);
 int portRaMenuListLineKind(int i);
 int portRaMenuListLineEarned(int i);
 int portRaMenuListLineBadge(int i);
+/* A title of the open group's page is a link where a browser can be asked:
+ * 1 when line i is one, the press, which asks for that achievement's page
+ * on the site (PORT_RA_SITE_...), and what the line under the cursor says
+ * in place of its title after a press on it, or NULL for its title. Asking
+ * that of another line forgets the press, as laying the page out again does. */
+int portRaMenuListLineLink(int i);
+int portRaMenuListLineOpen(int i);
+const char *portRaMenuListLineSays(int i);
 
 /* ---- the watch -------------------------------------------------------------- */
 

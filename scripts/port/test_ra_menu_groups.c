@@ -161,6 +161,13 @@ void caseGroups(void)
         CHECK(strcmp(url, "https://retroachievements.org/game/4294967295") == 0);
         CHECK(!portRaPagesGameUrl(url, sizeof(url), 0u) && url[0] == '\0');
         CHECK(!portRaPagesGameUrl(url, 47, 7u) && url[0] == '\0' && portRaPagesGameUrl(url, 48, 7u));
+        /* and one achievement's page, the same way */
+        CHECK(portRaPagesAchievementUrl(url, sizeof(url), 7201u));
+        CHECK(strcmp(url, "https://retroachievements.org/achievement/7201") == 0);
+        CHECK(portRaPagesAchievementUrl(url, sizeof(url), 4294967295u));
+        CHECK(strcmp(url, "https://retroachievements.org/achievement/4294967295") == 0);
+        CHECK(!portRaPagesAchievementUrl(url, sizeof(url), 0u) && url[0] == '\0');
+        CHECK(!portRaPagesAchievementUrl(url, 55, 7u) && url[0] == '\0' && portRaPagesAchievementUrl(url, 56, 7u));
     }
     /* the share earned, to one decimal: 100.0 only for every one, 0.0 only for none, and none of none */
     CHECK(earnedIs(12, 141, "12 of 141 earned (8.5%)") && earnedIs(2, 7, "2 of 7 earned (28.6%)"));

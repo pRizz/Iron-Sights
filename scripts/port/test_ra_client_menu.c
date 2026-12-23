@@ -147,6 +147,12 @@ static int groupIs(int group, const char *row)
 static char sSiteAsked[96];
 static int sSiteAsks;
 static int sSiteComes = 1;
+static int sSiteCan = 1;
+
+int portRaSiteCanOpen(void)
+{
+    return sSiteCan;
+}
 
 int portRaSiteOpen(const char *url)
 {
@@ -169,7 +175,7 @@ void caseMenu(void)
     char text[2048];
     unsigned serial;
     const int dam = PORT_RA_GROUP_MISSION + PORT_RA_LEVEL_DAM, depot = PORT_RA_GROUP_MISSION + PORT_RA_LEVEL_DEPOT;
-    int i, runner, sharer, collector, met;
+    int i, runner, sharer, collector, met, asks;
 
     gTestSetJson = sMenuSetJson;
     portRaRomLoaded(gTestRom, sizeof(gTestRom));
@@ -272,6 +278,29 @@ void caseMenu(void)
     for (i = 0; portRaGroupPage.info_line(i) != NULL; i++) {
     }
     CHECK(i >= 7 && portRaMenuListLineKind(i) == PORT_RA_LINE_BLANK && portRaMenuListLineBadge(i) == -1);
+    /* a title is a link where a browser can be asked. A press asks for that achievement's page
+     * by its number, with no name and no token; the title under the cursor then says what came
+     * of it, until the cursor is on another title */
+    asks = sSiteAsks;
+    sSiteComes = 1;
+    CHECK(portRaMenuListLineLink(runner) && portRaMenuListLineLink(collector) && portRaMenuListLineLink(sharer));
+    CHECK(!portRaMenuListLineLink(0) && !portRaMenuListLineLink(runner + 1) && !portRaMenuListLineLink(-1));
+    CHECK(!portRaMenuListLineLink(i) && portRaMenuListLineSays(runner) == NULL);
+    CHECK(portRaMenuListLineOpen(runner + 1) == PORT_RA_SITE_NOT && portRaMenuListLineOpen(0) == PORT_RA_SITE_NOT);
+    CHECK(sSiteAsks == asks);
+    CHECK(portRaMenuListLineOpen(runner) == PORT_RA_SITE_OPENED && sSiteAsks == asks + 1);
+    CHECK(strcmp(sSiteAsked, "https://retroachievements.org/achievement/7201") == 0);
+    CHECK(strstr(sSiteAsked, TEST_TOKEN) == NULL && strstr(sSiteAsked, "tester") == NULL);
+    CHECK(portRaMenuListLineSays(runner) != NULL && strcmp(portRaMenuListLineSays(runner), "Opened in your browser\n") == 0);
+    CHECK(portRaMenuListLineSays(collector) == NULL && portRaMenuListLineSays(runner) == NULL);
+    sSiteComes = 0;
+    CHECK(portRaMenuListLineOpen(collector) == PORT_RA_SITE_FAILED && sSiteAsks == asks + 2);
+    CHECK(portRaMenuListLineSays(collector) != NULL
+          && strcmp(portRaMenuListLineSays(collector), "No browser could be opened\n") == 0);
+    sSiteComes = 1;
+    sSiteCan = 0; /* an Apple TV, or a build with no window: no title is a link, and a press asks for nothing */
+    CHECK(!portRaMenuListLineLink(runner) && portRaMenuListLineOpen(runner) == PORT_RA_SITE_NOT && sSiteAsks == asks + 2);
+    sSiteCan = 1;
 
     /* badges. In play nothing is looked for or asked for; a badge with no picture is left out */
     CHECK(badgeRequests(NULL) == 0 && portRaBadgeSlot(7201) == -1 && portRaMenuListLineBadge(runner) == -1);
@@ -331,8 +360,10 @@ void caseMenu(void)
     CHECK(portRaMenuListSerial() != serial && indexIs("2 of 5 earned (40.0%), 15 of 21 points."));
     CHECK(groupIs(PORT_RA_GROUP_EARNED, "Earned (2)") && groupIs(depot, "Depot, 1 of 1") && portRaMenuGroupCount() == 4);
     CHECK(listLine("1 of 3 earned (33.3%).") == 0 && listLine("Dam Collector (2)") == collector); /* the open page stays Dam's */
+    CHECK(portRaMenuListLineOpen(collector) == PORT_RA_SITE_OPENED && portRaMenuListLineSays(collector) != NULL);
     portRaMenuGroupOpen(PORT_RA_GROUP_EARNED);
     CHECK(strcmp(portRaMenuGroupTitle(), "Earned\n") == 0 && listLine("2 earned.") == 0);
+    CHECK(portRaMenuListLineSays(collector) == NULL); /* another page's lines: the press is forgotten */
     CHECK(listLine("Depot Ghost (10)") > 0 && listLine("Leave Depot unseen") == listLine("Depot Ghost (10)") + 1);
     CHECK(listLine("Dam Runner (5)") > 0 && listLine("Dam Collector (2)") == -1);
     portRaMenuGroupOpen(PORT_RA_GROUPS); /* no such group: no page */

@@ -285,6 +285,7 @@ static const struct PortOptHelp sHelp[] = {
     { "@page_is_ra_list",   "The game's achievements by mission, with those earned and those under way." },
     { "@ra_site",           "Opens this game's page on retroachievements.org in your browser. Signed in there, it shows what you have earned." },
     { "@ra_group",          "This group's achievements: those to earn with what they ask, then the earned." },
+    { "@ra_item",           "Opens this achievement's page on retroachievements.org in your browser." },
 #ifdef __EMSCRIPTEN__ /* FORK-082: no HDR Output in the browser, which keeps F11 */
     { "@page_is_graphics",  "Tone mapping and baked lighting. F8 compares; Home/End, PgUp/PgDn tune sliders in play." },
 #else

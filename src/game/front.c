@@ -5600,6 +5600,26 @@ static const char *portSheetFitText(const char *text, s32 maxw)
 
 /** Build the sheet's row list from its key table; unknown keys are skipped (and named on stderr). */
 static s32 port_sheet_row_bind[PORT_SHEET_ROWS_MAX]; /* SHROW_BIND: index into the shared list */
+#ifdef GE_RETROACHIEVEMENTS
+/* FORK-136: the line of the open group's page that a row shows, or -1 for a
+ * row that shows none. A text row's is its number. A title that opens its
+ * achievement's page on the site is an About row numbered from
+ * PORT_SHEET_RA_ITEM, so it takes the cursor and a press as About does. */
+#define PORT_SHEET_RA_ITEM 2
+static s32 portSheetRaLine(s32 row)
+{
+    if (row < 0 || port_sheet_kind != PORT_SHEET_IS_RA_GROUP)
+    {
+        return -1;
+    }
+    if (port_sheet_row_kind[row] == SHROW_INFO)
+    {
+        return port_sheet_row_bind[row];
+    }
+    return (port_sheet_row_kind[row] == SHROW_ABOUT && port_sheet_row_bind[row] >= PORT_SHEET_RA_ITEM)
+         ? port_sheet_row_bind[row] - PORT_SHEET_RA_ITEM : -1;
+}
+#endif
 
 static void portSheetBuild(s32 kind);
 static void portSheetClassicPreset(void);
@@ -5856,6 +5876,13 @@ static void portSheetBuild(s32 kind)
             port_sheet_row_kind[port_sheet_rows] = SHROW_INFO;
             port_sheet_row_opt[port_sheet_rows] = -1;
             port_sheet_row_bind[port_sheet_rows] = k;
+#ifdef GE_RETROACHIEVEMENTS
+            if (kind == PORT_SHEET_IS_RA_GROUP && portRaMenuListLineLink(k))
+            {   /* FORK-136: an achievement's title opens its page on the site (portSheetRaLine) */
+                port_sheet_row_kind[port_sheet_rows] = SHROW_ABOUT;
+                port_sheet_row_bind[port_sheet_rows] = PORT_SHEET_RA_ITEM + k;
+            }
+#endif
             port_sheet_rows++;
         }
         if (port_sheet_rows < PORT_SHEET_ROWS_MAX && (dl->action_label(0) != NULL || dl->action_label(1) != NULL))
@@ -7194,6 +7221,16 @@ static const char *portSheetLabel(s32 row)
     if (port_sheet_row_kind[row] == SHROW_XHAIR) return "Crosshair Colour\n";
     if (port_sheet_row_kind[row] == SHROW_RES) return "Resolution\n";
 #ifdef GE_RETROACHIEVEMENTS
+    if (port_sheet_row_kind[row] == SHROW_ABOUT && portSheetRaLine(row) >= 0)
+    {   /* FORK-136: an achievement's title, which opens its page on the site.
+         * Under the cursor, one that was pressed says what came of it. */
+        const char *line = portRaGroupPage.info_line(portSheetRaLine(row));
+        const char *says = (port_sheet_highlighted >= 0 && portSheetSlotRow(port_sheet_highlighted) == row
+                            && !tab_prev_highlight && !tab_next_highlight && !tab_start_highlight)
+                         ? portRaMenuListLineSays(portSheetRaLine(row)) : NULL;
+
+        return says != NULL ? says : line != NULL ? line : "\n";
+    }
     if (port_sheet_row_kind[row] == SHROW_ABOUT && port_sheet_row_bind[row] == 1)
     {   /* FORK-136: View on RetroAchievements, which says what came of a press */
         return portRaMenuSiteLabel();
@@ -8589,7 +8626,14 @@ static const char *portSheetHelpKey(s32 row)
     {
         case SHROW_OPT:          return portOptKey(port_sheet_row_opt[row]);
         case SHROW_RES:          return "@resolution";
-        case SHROW_ABOUT:        return port_sheet_row_bind[row] == 1 ? "@ra_site" : "@about";   /* FORK-136 */
+        case SHROW_ABOUT:
+#ifdef GE_RETROACHIEVEMENTS
+            if (portSheetRaLine(row) >= 0)
+            {   /* FORK-136: an achievement's title */
+                return "@ra_item";
+            }
+#endif
+            return port_sheet_row_bind[row] == 1 ? "@ra_site" : "@about";   /* FORK-136 */
         case SHROW_XHAIR:        return "crosshair_color";
         case SHROW_BINDDEV:      return "@input_device";
         case SHROW_GOBINDS:      return "@rebind";
@@ -9606,6 +9650,10 @@ void interface_menu1C_portsheet(void)
                 portDlgOpen("Reset All Binds?\n", "Yes\n", "No\n", 0);
             }
 #ifdef GE_RETROACHIEVEMENTS
+            else if (port_sheet_row_kind[row] == SHROW_ABOUT && portSheetRaLine(row) >= 0)
+            {   /* FORK-136: this achievement's page on the site */
+                portRaMenuListLineOpen(portSheetRaLine(row));
+            }
             else if (port_sheet_row_kind[row] == SHROW_ABOUT && port_sheet_row_bind[row] == 1)
             {   /* FORK-136: the game's page on RetroAchievements' site, in the system's browser */
                 portRaMenuSiteOpen();
@@ -10016,12 +10064,12 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
             {   /* FORK-136: the index's sentence in the lighter ink, its rows in full */
                 lcolour = PORT_SHEET_COL_NOTE;
             }
-            else if (port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_GROUP)
+            else if (portSheetRaLine(row) >= 0 || (port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_GROUP))
             {   /* FORK-136: titles in full ink, descriptions lighter, an earned one's title dim */
-                const s32 line = portRaMenuListLineKind(port_sheet_row_bind[row]);
+                const s32 line = portRaMenuListLineKind(portSheetRaLine(row));
 
                 lcolour = (line == PORT_RA_LINE_TEXT || line == PORT_RA_LINE_NOTE) ? PORT_SHEET_COL_NOTE
-                        : (line != PORT_RA_LINE_HEADING && portRaMenuListLineEarned(port_sheet_row_bind[row]))
+                        : (line != PORT_RA_LINE_HEADING && portRaMenuListLineEarned(portSheetRaLine(row)))
                         ? PORT_SHEET_COL_DIM : lcolour;
             }
 #endif
@@ -10078,17 +10126,18 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
         x = portSheetSlotLabelX(slot);
         y = portSheetSlotY(slot);
 #ifdef GE_RETROACHIEVEMENTS
-        if (row >= 0 && port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_GROUP)
+        if (row >= 0 && (portSheetRaLine(row) >= 0 || (port_sheet_row_kind[row] == SHROW_INFO && port_sheet_kind == PORT_SHEET_IS_RA_GROUP)))
         {   /* FORK-136: an entry's lines start a badge's width in, and its
              * title has the badge beside it, two rows high, when the picture
              * is ready (dark until the achievement is earned) */
             extern Gfx *portRaBadgeDraw(Gfx *g, s32 slot, f32 x, f32 y, f32 size, u32 alpha, s32 dim);
-            const s32 line = portRaMenuListLineKind(port_sheet_row_bind[row]);
+            const s32 at = portSheetRaLine(row);
+            const s32 line = portRaMenuListLineKind(at);
 
-            if (line == PORT_RA_LINE_TITLE && portRaMenuListLineBadge(port_sheet_row_bind[row]) >= 0)
+            if (line == PORT_RA_LINE_TITLE && portRaMenuListLineBadge(at) >= 0)
             {
-                DL = portRaBadgeDraw(DL, portRaMenuListLineBadge(port_sheet_row_bind[row]), (f32) x, (f32) (y + 1),
-                                     (f32) PORT_SHEET_RA_BADGE, 0xFF, !portRaMenuListLineEarned(port_sheet_row_bind[row]));
+                DL = portRaBadgeDraw(DL, portRaMenuListLineBadge(at), (f32) x, (f32) (y + 1),
+                                     (f32) PORT_SHEET_RA_BADGE, 0xFF, !portRaMenuListLineEarned(at));
                 DL = microcode_constructor(DL);
             }
             if (line != PORT_RA_LINE_NOTE)

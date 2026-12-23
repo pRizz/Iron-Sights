@@ -824,6 +824,42 @@ RetroAchievements. Neither had the fork.
     browser build cannot have achievements yet. On a Steam Deck in
     Gaming Mode whether a browser comes is SDL's and Steam's to say, and
     was not tried.
+- **An achievement's title opens its page on the site** (the owner's
+  request, 2026-12-23). On a group's page in the Options folder each
+  achievement's title takes the cursor, where its lines were text only;
+  a press asks the system's browser for
+  `https://retroachievements.org/achievement/` and the achievement's
+  number, which the loaded set gives, with no username and no token.
+  That page is public, and shows a player signed in to the site whether
+  they have earned it.
+  - Under the cursor, a title that was pressed reads "Opened in your
+    browser" or "No browser could be opened" in place of its words;
+    moving the cursor to another title, or the page being laid out
+    again, puts the title back. The help line is "Opens this
+    achievement's page on retroachievements.org in your browser."
+  - **Inputs:** a title is an ordinary row of the folder. The keyboard's
+    and the controller's up and down move from title to title, passing
+    the description lines, and Enter or A presses; the mouse presses the
+    title's words, not its badge or its description. The page's Next,
+    Previous and Back are as before.
+  - **Platforms:** as the row above: where no browser can be asked (an
+    Apple TV, a build with no window; `portRaSiteCanOpen`) the titles
+    stay text and nothing can be pressed.
+  - **The watch's list is not linked**, deliberately for now: its rows
+    are the watch's fixed text rows, which take no cursor, and it is
+    read in a mission, where a browser coming up over the game is least
+    wanted. The watch's Achievements page keeps View on
+    RetroAchievements.
+  - `port_ra_pages.c` makes the address (`portRaPagesAchievementUrl`,
+    pure) and `port_ra_menu.c` says which lines are links, takes the
+    press and keeps what came of it (`portRaMenuListLineLink`, `...Open`,
+    `...Says`); the same `port_ra_site.c` asks the browser. In
+    `src/game/front.c` such a title is an About row numbered from 2
+    (`PORT_SHEET_RA_ITEM`; `portSheetRaLine` gives its line), so it
+    takes the cursor and a press as About does, and the page's inks and
+    badges ask `portSheetRaLine` where they asked for a text row.
+  - No triangle or draw call is added: the row under the cursor has the
+    folder's usual highlight bar. Nothing was timed.
   - **Input:** a row pressed like About / Build Info in the folder (A,
     Enter or a click) and like What's New's Full List on GitHub on the
     watch (Select). Nothing else to adjust, scroll or cancel.
@@ -1026,7 +1062,9 @@ and harness letters `GE_MENU=zy`, `zn`, `zl` and, for the group
 `GE_RAGROUP` numbers, `zk`; the index's rows, which are page rows
 numbered past the last page (`PORT_SHEET_COUNT` plus the group), and
 their press, label and help line; the View on RetroAchievements row,
-an About row numbered 1, with its label, help line and press, and, in
+an About row numbered 1, with its label, help line and press; an
+achievement's title that opens its page, an About row numbered from 2
+(`portSheetRaLine`); and, in
 every build, a row table's number now carried to an About row that has
 one; the login's two steps;
 the keyboard's extended form; the list's badges and inks; `GE_OSK=user`,
@@ -2016,3 +2054,45 @@ badge clear of the next, level with its title and description. The
 same triangles and draw calls, over a smaller area; nothing timed. The
 Windows build has no warning with the test switch. The owner saw the
 picture and said to commit it.
+
+**Validation (an achievement's title opens its page, 2026-12-23):**
+
+- `bash scripts/port/test_ra_menu.sh` passes at 32 and 64 bits with the
+  achievement's address: its form, the largest number, none for
+  achievement 0 and none for too little room.
+- `bash scripts/port/test_ra_client.sh` passes at 32 and 64 bits, with
+  a stand-in for the browser: on a group's page the titles are links
+  and no other line is; a press asks for
+  `https://retroachievements.org/achievement/7201` with no name and no
+  token in it, and a press on another line asks for nothing; the title
+  under the cursor says "Opened in your browser" or "No browser could
+  be opened", and says its own words again once the cursor has been on
+  another title or another page is laid out; where no browser can be
+  asked no title is a link. `test_ra_play.sh` and
+  `test_harness_widths.sh` pass.
+- The changed files pass the clang syntax check with `-Wall -Wextra
+  -Werror` (emsdk 6.0.13).
+- A hidden picture of the test build against the stand-in server, the
+  General page with the cursor parked on the first title
+  (`GE_CURSOR=150,80`): the title has the folder's highlight bar and
+  the help line reads "Opens this achievement's page on
+  retroachievements.org in your browser." The page is otherwise as it
+  was. `scripts/port/ra_stub_server.py` passes over its four runs.
+- **Not pressed in a run:** a press opens a browser on the owner's
+  desktop, so the press itself, the words the title then shows, and
+  moving between titles with a keyboard and a controller are the
+  owner's to try. Whether RetroAchievements serves an achievement's
+  page at this address could not be read from here: the site answers
+  an automated request with its bot check (HTTP 403), which a browser
+  passes. It is the first thing a press shows.
+- The 64-bit gate in the goldeneye image: CI's three trees compiled 403,
+  454 and 452 files with none failed, no narrowing, the 3 allowed
+  unprototyped calls and 121 pointer-only types; the two trees with the
+  switch and the study switch on compiled 500 and 498 with none failed,
+  no narrowing and only the two allowed unprototyped calls.
+  `lp64_casts.py check` (24 allowed), `lp64_overlays.py check
+  --no-defects` and `test_lp64_overlays.py` pass: the title's words
+  after a press come through the folder's label lookup, so no cast was
+  added.
+- The Windows build has no warning with the switch off, on, and on with
+  the test switch.

@@ -193,6 +193,8 @@ static int sSheetGroup = -1;       /* the group the page was laid out for */
 static unsigned sSheetSerial;      /* grows each time the folder's list is laid out */
 static unsigned sSheetGeneration;  /* the client's generation it was laid out for */
 static int sSheetBuilt;
+static int sLinkLine = -1;         /* the title last pressed, and what came of it */
+static int sLinkCame = PORT_RA_SITE_NOT;
 
 static PortRaPagesLine sWatchLines[WATCH_LINES];
 static PortRaPagesList sWatch;
@@ -249,6 +251,8 @@ static void sheetBuild(void)
     sSheetGeneration = state.generation;
     sSheetGroup = sGroup;
     sSheetSerial++;
+    sLinkLine = -1; /* the lines are other lines now */
+    sLinkCame = PORT_RA_SITE_NOT;
     sShownCount = 0;
     memset(&sIndex, 0, sizeof(sIndex));
     portRaPagesBegin(&sIndexNote, sIndexLines, INDEX_LINES, PORT_RA_PAGES_SHEET_WIDTH, PORT_RA_PAGES_SHEET_ROWS);
@@ -368,6 +372,36 @@ int portRaMenuListLineEarned(int i)
 int portRaMenuListLineBadge(int i)
 {
     return (i >= 0 && i < sSheet.count && sSheet.lines[i].id != 0) ? portRaBadgeSlot(sSheet.lines[i].id) : -1;
+}
+
+int portRaMenuListLineLink(int i)
+{
+    return i >= 0 && i < sSheet.count && sSheet.lines[i].kind == PORT_RA_LINE_TITLE && sSheet.lines[i].id != 0
+           && sSheet.lines[i].id < PORT_RA_WARNING_ID && portRaSiteCanOpen();
+}
+
+int portRaMenuListLineOpen(int i)
+{
+    char url[64];
+
+    if (!portRaMenuListLineLink(i) || !portRaPagesAchievementUrl(url, (int) sizeof(url), sSheet.lines[i].id)) {
+        return PORT_RA_SITE_NOT;
+    }
+    sLinkLine = i;
+    sLinkCame = portRaSiteOpen(url) ? PORT_RA_SITE_OPENED : PORT_RA_SITE_FAILED;
+    return sLinkCame;
+}
+
+const char *portRaMenuListLineSays(int i)
+{
+    if (i != sLinkLine) { /* the cursor is on another title: the press is forgotten */
+        sLinkLine = -1;
+        sLinkCame = PORT_RA_SITE_NOT;
+        return NULL;
+    }
+    return sLinkCame == PORT_RA_SITE_OPENED   ? "Opened in your browser\n"
+           : sLinkCame == PORT_RA_SITE_FAILED ? "No browser could be opened\n"
+                                              : NULL;
 }
 
 static const char *noAction(int action)
