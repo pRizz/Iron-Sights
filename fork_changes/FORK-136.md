@@ -2433,4 +2433,5 @@ coverage reports stayed local.
 - **Removed afterwards:** `build_win64`, the temporary comparison trees,
   the Linux trees and the run folders. The worktree's own `build_win`
   had the study and test switches on for the comparison and the award
-  runs, was put back to the switch alone and was not installed anywhere.
+  runs; `worktree_build.py` then rebuilt it with the main tree's options
+  (the switch off), and it was not installed anywhere.
