@@ -163,6 +163,46 @@ void portTracerGlowStrip(Vtx *glow, const Vtx *core, const f32 right[3], const f
     portTracerShapeStrip(glow, right, flare, startScale * startWiden, endScale * endWiden);
 }
 
+/* The model matrix for one end: the native one (the camera's, with ten model
+ * units to a world unit and its origin at `origin`) with the origin's camera
+ * position and the homogeneous element multiplied by 1 / scale. Returns the
+ * factor for the end's corners. */
+static f32 endMatrix(f32 view[4][4], const f32 origin[3], f32 scale, f32 out[4][4])
+{
+    f32 at[3];
+    f32 weight = scale > 0.0f ? 1.0f / scale : 1.0f;
+    s32 i, j;
+
+    for (j = 0; j < 3; j++)
+    {
+        f32 size;
+
+        at[j] = origin[0] * view[0][j] + origin[1] * view[1][j] + origin[2] * view[2][j] + view[3][j];
+        size = at[j] < 0.0f ? -at[j] : at[j];
+        /* the weight is an element too, hence at least 1 */
+        if (size < 1.0f) size = 1.0f;
+        if (weight * size > PORT_TRACER_MATRIX_LIMIT) weight = PORT_TRACER_MATRIX_LIMIT / size;
+    }
+
+    for (i = 0; i < 3; i++)
+    {
+        for (j = 0; j < 3; j++) out[i][j] = view[i][j] / TRACER_MODEL_PER_WORLD;
+        out[i][3] = 0.0f;
+        out[3][i] = at[i] * weight;
+    }
+    out[3][3] = weight;
+    return scale > 0.0f ? scale * weight : 0.0f;
+}
+
+s32 portTracerEndMatrices(f32 view[4][4], const f32 start[3], const f32 end[3],
+                          f32 *startScale, f32 *endScale, f32 startOut[4][4], f32 endOut[4][4])
+{
+    if (*startScale == 1.0f && *endScale == 1.0f) return FALSE;
+    *startScale = endMatrix(view, start, *startScale, startOut);
+    *endScale = endMatrix(view, end, *endScale, endOut);
+    return TRUE;
+}
+
 void portPelletBeamInit(BeamRecord *beam, s32 item, const coord3d *start, const coord3d *end, f32 random01)
 {
     f32 dx = end->x - start->x;

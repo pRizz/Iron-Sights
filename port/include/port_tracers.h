@@ -72,12 +72,32 @@ f32 portTracerViewDepth(f32 view[4][4], const f32 point[3]);
 s32 portTracerClipToView(f32 view[4][4], f32 start[3], const f32 delta[3], f32 *length);
 f32 portTracerTanHalfFov(f32 fovyDegrees);
 /* Rewrite the four strip vertices' positions with per-end width scales, using
- * the native layout (0/1 at the start, 2/3 at the end at 0.9 width). */
+ * the native layout (0/1 at the start, 2/3 at the end at 0.9 width). `flare`
+ * is the end's offset from the start, or NULL when the end's corners are
+ * loaded under a matrix of their own (portTracerEndMatrices). */
 void portTracerShapeStrip(Vtx *vtx, const f32 right[3], const f32 flare[3], f32 startScale, f32 endScale);
 /* Fill `glow` from the core strip `core`: same texture coordinates, each end
  * `startWiden` or `endWiden` times as wide, at `alpha`. */
 void portTracerGlowStrip(Vtx *glow, const Vtx *core, const f32 right[3], const f32 flare[3],
                          f32 startScale, f32 endScale, f32 startWiden, f32 endWiden, u8 alpha);
+/* Largest element the weighted end matrices may hold: they are stored as
+ * s15.16 fixed point, which wraps at 32768. */
+#define PORT_TRACER_MATRIX_LIMIT 30000.0f
+/* A strip whose ends are scaled apart is a trapezoid in the world, and a
+ * texture drawn over a trapezoid's two triangles bends along the edge they
+ * share. So such a strip gets a model matrix for each end, with its origin at
+ * that end (`start` and `end`, world units, under the world-to-camera matrix
+ * `view`) and every element of the camera position multiplied by the end's
+ * weight, 1 / scale: the corner stays at the same place and depth on screen,
+ * and the texture is weighted across the strip as it would be on a strip of
+ * one width whose end stood that much farther away or nearer.
+ * FALSE when both scales are 1: the strip needs nothing. Otherwise fills both
+ * matrices and replaces each scale with the factor for that end's corners
+ * (scale * weight: 1, or less where the weight was held to keep the matrix
+ * within PORT_TRACER_MATRIX_LIMIT). The corners are then offsets from their
+ * own end: shape the strip with a zero `flare`. */
+s32 portTracerEndMatrices(f32 view[4][4], const f32 start[3], const f32 end[3],
+                          f32 *startScale, f32 *endScale, f32 startOut[4][4], f32 endOut[4][4]);
 
 /* Shotgun Tracers' pellet beam, set up and timed like the native bullet
  * tracer (CapBeamLengthAndDecideIfRendered, gunAdvanceBeamTimer) but with

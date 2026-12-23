@@ -1817,6 +1817,7 @@ Gfx *sub_GAME_7F061E18(Gfx *gdl, BeamRecord *flash, s32 arg2)
     PortTracerLook tracerlook;
     s32 tracerlooked = FALSE;
     Vtx *tracerglow = NULL;
+    Mtx *tracerendmtx = NULL;
 #endif
 
     if (flash->unk00 >= 0)
@@ -2019,11 +2020,15 @@ Gfx *sub_GAME_7F061E18(Gfx *gdl, BeamRecord *flash, s32 arg2)
         if (tracerlooked)
         {   /* Tracer Strength: hold each end between a minimum and a maximum on-screen width, then a glow strip. */
             const f32 tanhalf = portTracerTanHalfFov(getPlayer_c_perspfovy());
+            const f32 *stripflare = flareoffset.f;
             coord3d tracerend;
+            Mtxf endmtxf;
             f32 startdepth;
             f32 enddepth;
             f32 startscale;
             f32 endscale;
+            f32 startwiden;
+            f32 endwiden;
 
             tracerend.f[0] = pos.f[0] + (flash->delta.f[0] * dist);
             tracerend.f[1] = pos.f[1] + (flash->delta.f[1] * dist);
@@ -2032,15 +2037,23 @@ Gfx *sub_GAME_7F061E18(Gfx *gdl, BeamRecord *flash, s32 arg2)
             enddepth = portTracerViewDepth(worldtoscreen->m, tracerend.f);
             startscale = portTracerEndScale(radius, startdepth, tanhalf, &tracerlook);
             endscale = portTracerEndScale(radius, enddepth, tanhalf, &tracerlook);
-            portTracerShapeStrip(vtx, right.f, flareoffset.f, startscale, endscale);
+            startwiden = portTracerGlowWiden(radius * startscale, startdepth, tanhalf, &tracerlook);
+            endwiden = portTracerGlowWiden(radius * endscale, enddepth, tanhalf, &tracerlook);
+            /* Ends scaled apart: a matrix for each, so the texture does not bend where the two triangles meet. */
+            if (portTracerEndMatrices(worldtoscreen->m, pos.f, tracerend.f, &startscale, &endscale, mtxf.m, endmtxf.m))
+            {
+                tracerendmtx = dynAllocateMatrix();
+                matrix_4x4_f32_to_s32(mtxf.m, mtx->m);
+                matrix_4x4_f32_to_s32(endmtxf.m, tracerendmtx->m);
+                stripflare = NULL; /* each end's corners are offsets from that end */
+            }
+            portTracerShapeStrip(vtx, right.f, stripflare, startscale, endscale);
 
             if (tracerlook.glowWidth > 0.0f)
             {
                 tracerglow = dynAllocateVertices(4);
-                portTracerGlowStrip(tracerglow, vtx, right.f, flareoffset.f, startscale, endscale,
-                                    portTracerGlowWiden(radius * startscale, startdepth, tanhalf, &tracerlook),
-                                    portTracerGlowWiden(radius * endscale, enddepth, tanhalf, &tracerlook),
-                                    tracerlook.glowAlpha);
+                portTracerGlowStrip(tracerglow, vtx, right.f, stripflare, startscale, endscale,
+                                    startwiden, endwiden, tracerlook.glowAlpha);
             }
         }
 #endif
@@ -2120,6 +2133,25 @@ Gfx *sub_GAME_7F061E18(Gfx *gdl, BeamRecord *flash, s32 arg2)
             texSelect(&gdl, image, 4, arg2, 2);
 
 #ifndef TARGET_N64
+            if (tracerendmtx != NULL)
+            {   /* Tracer Strength: the start's corners are loaded under the start's
+                 * matrix (above) and the end's under the end's; the glow is in
+                 * slots 0 to 3, the core over it in 4 to 7. */
+                if (tracerglow != NULL)
+                {
+                    gSPVertex(gdl++, osVirtualToPhysical(tracerglow), 2, 0);
+                }
+                gSPVertex(gdl++, osVirtualToPhysical(vtx), 2, 4);
+                gSPMatrix(gdl++, osVirtualToPhysical(tracerendmtx), G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
+                if (tracerglow != NULL)
+                {
+                    gSPVertex(gdl++, osVirtualToPhysical(tracerglow + 2), 2, 2);
+                    gSP4Triangles(gdl++, 0, 2, 3, 0, 3, 1, 0, 0, 0, 0, 0, 0);
+                }
+                gSPVertex(gdl++, osVirtualToPhysical(vtx + 2), 2, 6);
+                gSP4Triangles(gdl++, 4, 6, 7, 4, 7, 5, 0, 0, 0, 0, 0, 0);
+                return gdl;
+            }
             if (tracerglow != NULL)
             {   /* Tracer Strength: the soft glow first, the core over it. */
                 gSPVertex(gdl++, osVirtualToPhysical(tracerglow), 4, 0);

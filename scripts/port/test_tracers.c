@@ -239,6 +239,90 @@ static void testTracerStrips(void)
     portTracerGlowStrip(glow, core, right, flare, 1.0f, 1.0f, 2.5f, 2.5f, 90);
     assert(glow[0].v.ob[0] == 75 && glow[3].v.ob[0] >= -67 && glow[3].v.ob[0] <= -66);
     assert(glow[1].v.cn[3] == 90 && glow[2].v.tc[0] == 77);
+
+    /* Without a flare the far corners are offsets from their own end. */
+    portTracerShapeStrip(core, right, NULL, 1.0f, 1.0f);
+    assert(core[0].v.ob[0] == 30 && core[2].v.ob[1] == 0 && (core[3].v.ob[0] == -26 || core[3].v.ob[0] == -27));
+}
+
+/* Where a corner at `ob` (model units) is in the camera's space under one end's matrix. */
+static void tracerCornerAt(f32 m[4][4], f32 ob, f32 out[3])
+{
+    s32 j;
+    for (j = 0; j < 3; j++) out[j] = (ob * m[0][j] + m[3][j]) / m[3][3];
+}
+
+static void testTracerEndMatrices(void)
+{
+    /* The camera at the origin looking down -z. */
+    f32 view[4][4] = { {1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1} };
+    const f32 guard[3] = { 0.0f, 0.0f, -1000.0f };
+    const f32 beside[3] = { 5.0f, 0.0f, -20.0f };
+    const f32 farBeside[3] = { 3000.0f, 0.0f, -20.0f };
+    const f32 tanhalf = portTracerTanHalfFov(60.0f);
+    static const s32 strengths[] = { 150, 200, 400 };
+    PortTracerLook look;
+    f32 a[4][4], b[4][4], at[3];
+    f32 startScale, endScale, depth;
+    u32 k;
+
+    /* Ends at their own width need nothing, and nothing is written. */
+    startScale = endScale = 1.0f;
+    a[3][3] = 77.0f;
+    assert(!portTracerEndMatrices(view, guard, beside, &startScale, &endScale, a, b));
+    assert(a[3][3] == 77.0f && startScale == 1.0f && endScale == 1.0f);
+
+    /* A guard's shot whose near end is held to a 14th of its width: the far
+     * end keeps the native matrix, and the near one stands 14 times as far
+     * along its line of sight with its corners at their full offset. */
+    endScale = 1.0f / 14.0f;
+    assert(portTracerEndMatrices(view, guard, beside, &startScale, &endScale, a, b));
+    assert(startScale == 1.0f && kickAbs(endScale - 1.0f) < 0.0001f);
+    assert(a[0][0] == 0.1f && a[1][1] == 0.1f && a[0][3] == 0.0f && a[3][2] == -1000.0f && a[3][3] == 1.0f);
+    assert(kickAbs(b[3][0] - 70.0f) < 0.001f && kickAbs(b[3][2] + 280.0f) < 0.001f && kickAbs(b[3][3] - 14.0f) < 0.0001f);
+    assert(b[2][2] == 0.1f && b[1][3] == 0.0f);
+    /* Its corner is where the narrowed strip's was: 60 model units / 14 beside the end, at the end's depth. */
+    tracerCornerAt(b, 60.0f * endScale, at);
+    assert(kickAbs(at[0] - (5.0f + 6.0f / 14.0f)) < 0.0001f && at[1] == 0.0f && kickAbs(at[2] + 20.0f) < 0.0001f);
+
+    /* An end widened to its minimum stands nearer. */
+    startScale = 2.0f;
+    endScale = 1.0f;
+    assert(portTracerEndMatrices(view, guard, beside, &startScale, &endScale, a, b));
+    assert(startScale == 1.0f && a[3][3] == 0.5f && a[3][2] == -500.0f && b[3][3] == 1.0f);
+
+    /* The weight stops where the matrix would leave its fixed-point range;
+     * the corners take up the rest, so the end stays where it was. */
+    startScale = 1.0f;
+    endScale = 1.0f / 14.0f;
+    assert(portTracerEndMatrices(view, guard, farBeside, &startScale, &endScale, a, b));
+    assert(kickAbs(b[3][3] - 10.0f) < 0.0001f && kickAbs(b[3][0] - PORT_TRACER_MATRIX_LIMIT) < 0.01f);
+    assert(kickAbs(endScale - 10.0f / 14.0f) < 0.0001f);
+    tracerCornerAt(b, 60.0f * endScale, at);
+    assert(kickAbs(at[0] - (3000.0f + 6.0f / 14.0f)) < 0.001f && kickAbs(at[2] + 20.0f) < 0.0001f);
+
+    /* The glow is drawn under its core's matrices, so it must be the same
+     * share of the core at every depth: its limit is the core's times its
+     * width. A look that breaks this needs matrices for the glow. */
+    for (k = 0; k < sizeof(strengths) / sizeof(strengths[0]); k++)
+    {
+        portTracerLookFor(strengths[k], &look);
+        for (depth = 20.0f; depth < 30000.0f; depth *= 1.3f)
+        {
+            const f32 radius = 30.0f * look.width;
+            const f32 core = radius * portTracerEndScale(radius, depth, tanhalf, &look);
+            assert(kickAbs(portTracerGlowWiden(core, depth, tanhalf, &look) / look.glowWidth - 1.0f) < 0.001f);
+        }
+    }
+    portTracerOptionSet("tracer_strength", 200);
+    assert(portTracerLookKind(ITEM_SHOTGUN, PORT_TRACER_KIND_ENEMY, &look));
+    for (depth = 20.0f; depth < 30000.0f; depth *= 1.3f)
+    {
+        const f32 radius = 30.0f * look.width;
+        const f32 core = radius * portTracerEndScale(radius, depth, tanhalf, &look);
+        assert(kickAbs(portTracerGlowWiden(core, depth, tanhalf, &look) / look.glowWidth - 1.0f) < 0.001f);
+    }
+    portTracerOptionSet("tracer_strength", PORT_TRACER_STRENGTH_DEFAULT);
 }
 
 static void testTracerLaserExemption(void)
@@ -296,6 +380,7 @@ static void testTracers(void)
     testTracerMaximumWidth();
     testTracerClipToView();
     testTracerStrips();
+    testTracerEndMatrices();
     testTracerLaserExemption();
     testPelletLook();
     testEnemyPelletLook();

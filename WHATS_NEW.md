@@ -11,6 +11,10 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-23
+
+- Fixed bullet tracers that pass close to you looking bent and broken up at Tracer Strength above 100% ([FORK-062](fork_changes/FORK-062.md))
+
 ## 2026-12-20
 
 - Added HDR Output on Apple TV (tvOS 26 or later), on to start: a picture brighter than white on an HDR television; turn on Match Dynamic Range in the Apple TV's Video and Audio settings first (Iron Sights > Graphics) ([FORK-082](fork_changes/FORK-082.md), [FORK-123](fork_changes/FORK-123.md))

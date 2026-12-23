@@ -1,8 +1,9 @@
 # FORK-062 — Tracer Strength: wider, longer, glowing bullet tracers
 
 **Status:** Implemented on 2026-11-08 and built for Windows; a scripted Dam
-capture confirmed the look at 100/200/400%. Awaits the owner's play-test.
-Linux and browser builds not run locally.
+capture confirmed the look at 100/200/400%. The texture fix of 2026-12-22
+(below) is built for Windows; the owner play-tested it and approved it on
+2026-12-23. Linux and browser builds not run locally.
 
 Inherited behaviour: every bullet tracer (the player's, guards',
 multiplayer characters' and autoguns') is one camera-facing strip drawn by
@@ -65,12 +66,84 @@ both; profiled at 4,000 samples a second, no tracer function appears in
 either build and no function differs by more than 0.035 ms a frame. The
 change adds two depth tests and a few multiplies per tracer.
 
+**Texture across a narrowed tracer (2026-12-22).** The owner found guards'
+tracers no longer smooth and a little distorted. The width limits above make
+a strip's two ends different widths in the world: a guard's shot that ends
+20 units from the camera is 12 units wide at its far end and under 1 at its
+near one. That strip is a trapezoid drawn as two triangles, and a texture is
+laid over each triangle on its own, so the tracer's bright middle ran
+straight to the edge the triangles share and bent there: a hard diagonal
+line along the tracer, with the glow's bend beside the core's. The texture
+was also spread evenly along the strip in the world, so on screen most of
+its length fell in the short far part and the long near part showed only
+its faint tail. The minimum width had made the same shape since 2026-11-08,
+but only where a tracer is a pixel or two wide.
+
+A strip whose ends are scaled apart now gets a model matrix for each end
+(`portTracerEndMatrices`). An end's matrix has its origin at that end, and
+the origin's camera position and the matrix's homogeneous element are
+multiplied by the end's weight, 1 / its scale; the end's corners are then
+its full, unscaled offsets. Every corner lands at the same place and depth
+on screen as before, so the width limits, the cut at 20 units and the depth
+test are unchanged, but the renderer weights the texture across the strip
+as it would on a strip of one width whose end stood that much farther away
+(or nearer, for an end widened to the minimum). The texture is straight
+again and spread evenly along the line. The corners also keep their whole
+`s16` offsets: a narrowed end's had been as small as four model units,
+where truncating to whole units changes the width. A strip with both scales
+at 1, which is every mid-range tracer and all of 100%, is built and drawn
+exactly as before.
+
+- The weight is held where an element of the matrix would pass 30,000
+  (`PORT_TRACER_MATRIX_LIMIT`; the matrix is `s15.16` fixed point), and the
+  corners take up the rest, so an end far to the side of the camera keeps
+  its place and gives up only some of the correction.
+- The glow is drawn under its core's two matrices. That is right because
+  its limit is the core's times its width, so it is the same share of the
+  core at every depth; `test_tracers.c` fails if a look breaks that.
+- The translucent sorter (`gfx_dxlu_vertex_dist`) works out a triangle's
+  distance from its clip position, which now holds the weight. A narrowed
+  end therefore sorts as if it stood where its width would be natural
+  (about 280 units out at a 60 degree field of view) instead of where it
+  is. A tracer's near part can so be drawn before translucent glass or
+  smoke that is behind it and within that distance, and be tinted by it
+  for the few frames it lasts. The captures had no such scene, so this is
+  not checked; recorded as a known limit.
+- Triangles are unchanged (two a strip, four with the glow), and a matrix
+  load does not end a batch (`gfx_sp_matrix`). A strip with an end held to
+  a limit takes one more matrix from the frame's pool and loads its
+  vertices in four commands instead of two. Not benchmarked: a fixed number
+  of triangles through the existing path.
+
+Checked by `test_tracers.c` (the two matrices for a narrowed end, a widened
+one and one held at the limit, each corner's place, the untouched case, the
+flare-less strip and the glow's share), which passes at 32 and 64 bits in
+`test_ads.sh`, and by two hidden Windows captures of the build before and
+after: Surface at 200% with Relentless 5x forced, Bond invincible and
+standing still, 1280x720, `GE_SEED=1`, `GE_FIXEDTICK=1`, every third of
+4,200 frames. The runs matched frame for frame: 1,066 of 1,396 pictures
+were identical and 330 differed, of which the seven that differed most
+were looked at side by side. Before, a guard's tracer passing the camera
+showed the diagonal line and a faint, broken near part; after, each is one
+even line from the guard to the edge of the screen, and nothing else in
+those pictures changed. A second pair with the RC-P90 fired by the harness showed
+the player's own tracer change the same way, from a short streak bright
+only at its far end to an even line from the muzzle. Neither log had a
+`ge: late load:` line or an error. The pictures were deleted afterwards.
+The 64-bit gate, `narrowing --check`, `unprototyped --check` and the
+pointer-type check passed over `build/lp64/gate` and `build/lp64/gate-video`
+in the x86_64 container, as did `lp64_casts.py check` and
+`lp64_overlays.py check --no-defects` on the host.
+
 - **Hook.** `sub_GAME_7F061E18` scales `radius` and `dist` after the per-item
   radius, cuts the streak to the part in front of the camera (returning
   without drawing when none is), rewrites the four strip vertices with `portTracerShapeStrip` (the
   native layout times per-end scales, truncated to s16 as natively) and emits
-  the glow strip before the core. The Moonraker laser and watch laser return
-  no look and keep their beams.
+  the glow strip before the core. For a strip with an end scaled it rewrites
+  the function's matrix, takes a second one, and loads the start's corners
+  under the first and the end's under the second (glow in vertex slots 0 to
+  3, core in 4 to 7) before returning. The Moonraker laser and watch laser
+  return no look and keep their beams.
 - **Drawing only.** `CapBeamLengthAndDecideIfRendered` and
   `gunAdvanceBeamTimer` are untouched, so tracer timing, its draws from
   `randomGetNext`, hits and demos are unchanged. The lifetime is therefore the
