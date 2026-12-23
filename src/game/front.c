@@ -24,6 +24,7 @@
 #include "port_update_ui.h"         /* FORK-095 */
 #endif
 #include "port_link_pointer.h"      /* FORK-138: the system's hand pointer over a link */
+#include "port_menu_rows.h"         /* FORK-140: the cursor picks the nearest row */
 #include "port_reinforcements_menu.h"   /* FORK-081 */
 #include "port_headshots_menu.h"        /* FORK-083 */
 #include "port_mission_record_card.h"   /* FORK-098 */
@@ -4506,19 +4507,13 @@ void interface_menu1B_portoptions(void)
         }
     }
     else
-    {   /* one cursor band per row, each starting where the row's highlight
-         * box does (y - 2), so the band and the box are the same shape. Above
-         * the first row still means the first, as the Files menu has it. */
-        s32 r;
-
-        port_options_row_highlighted = 0;
-        for (r = 1; r < portOptionsRowCount(); r++)
-        {
-            if ((f32) (PORT_OPTIONS_ROW_Y0 + r * PORT_OPTIONS_ROW_PITCH - 2) <= cursor_v_pos)
-            {
-                port_options_row_highlighted = r;
-            }
-        }
+    {   /* one cursor band per row, the row nearest the cursor (FORK-140): a
+         * band takes half of the space above its row's highlight box (y - 2,
+         * 16 tall) and half of the space below, where it used to start at the
+         * box's top and take all of the space below. Above the first row
+         * still means the first, as the Files menu has it. */
+        port_options_row_highlighted = portMenuRowNearest((s32) cursor_v_pos, PORT_OPTIONS_ROW_Y0 - 2, 16,
+                                                          PORT_OPTIONS_ROW_PITCH, portOptionsRowCount());
         if (joyGetButtonsPressedThisFrame(PLAYER_1, START_BUTTON|Z_TRIG|A_BUTTON))
         {
             const s32 kind = portOptionsRowKind(port_options_row_highlighted);
@@ -5476,12 +5471,19 @@ static s32 portSheetPageCap(void)
     return port_sheet_twocol ? 2 * PORT_SHEET_TWOCOL_ROWS : PORT_SHEET_PAGE_ROWS;
 }
 
+/** the top of a slot's cursor band (FORK-140): half of the space between two
+ *  lines above the slot's text, 0xE tall, where it used to be one above it */
+static s32 portSheetSlotBandTop(s32 slot)
+{
+    return portMenuRowBandTop(portSheetSlotY(slot), 0xE, portSheetPitch());
+}
+
 /** 1 = the cursor at (cx, cy) is in this slot's band - and, in two columns, its column */
 static s32 portSheetSlotHit(s32 slot, s32 cx, s32 cy)
 {
-    const s32 sy = portSheetSlotY(slot);
+    const s32 sy = portSheetSlotBandTop(slot);
 
-    if (cy < sy - 1 || cy >= sy - 1 + portSheetPitch())
+    if (cy < sy || cy >= sy + portSheetPitch())
     {
         return FALSE;
     }
@@ -9515,7 +9517,7 @@ void interface_menu1C_portsheet(void)
         }
         if (best >= 0)
         {
-            cursor_v_pos = (f32) (portSheetSlotY(best) - 1 + portSheetPitch() / 2);
+            cursor_v_pos = (f32) (portSheetSlotBandTop(best) + portSheetPitch() / 2);
             if (cursor_h_pos > TABS_LEFT_EDGE)
             {   /* the tabs are the whole right-hand column: off them, onto the value */
                 cursor_h_pos = (f32) portSheetValueX();
@@ -9572,7 +9574,7 @@ void interface_menu1C_portsheet(void)
         }
     }
     else
-    {   /* the slot whose band (its line, one above to the next line) holds the cursor */
+    {   /* the slot whose band holds the cursor: the line nearest to it (FORK-140) */
         for (slot = 0; slot < portSheetSlotCount(); slot++)
         {
             if (!portSheetSlotInert(slot) && portSheetSlotHit(slot, (s32) cursor_h_pos, (s32) cursor_v_pos))
