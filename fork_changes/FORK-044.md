@@ -123,3 +123,8 @@ the two trees with `GE_RETROACHIEVEMENTS` and `GE_RA_STUDY` on (501 and
 RetroAchievements switch off, on, and on with the test switch. The row
 was not pressed in a run, and the browser build was not built or run for
 it: its folder draws the same list from the same code.
+
+**The owner's look (2026-12-23):** the owner had the build of this change
+and of Achievements' move installed as the main game exe, said the new
+Options screen looks good and asked for both to be pushed. Which rows
+the owner pressed, and whether on the watch, was not said.
