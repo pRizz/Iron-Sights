@@ -228,7 +228,7 @@ static const struct PortOptHelp sHelp[] = {
     { "@hd_textures_remove", "Deletes the downloaded HD texture files. Asks first." },
     { "@updates_action",    "Checks GitHub now, cancels, or installs the build found and restarts. Saves stay." },
     { "@whatsnew_open",     "Opens every change, with a link to each one's notes, on GitHub in your web browser." },
-    /* FORK-136: Iron Sights > Achievements, in a build with RetroAchievements */
+    /* FORK-136: Options > Achievements, in a build with RetroAchievements */
     { "achievement_popups", "Pop-ups for achievements. Unlocks Only leaves out the login summary and challenges." },
     { "achievement_marks",  "The marks for challenges under way, and the cards they open into." },
     { "achievement_sound",  "The chime as an achievement is earned. It rings with the pop-ups off too." },

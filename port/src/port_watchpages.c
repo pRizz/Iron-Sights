@@ -111,6 +111,11 @@ static const struct PortWatchRowDef sGameplay[] = {
     { PWROW_SUBSCREEN, NULL, "HUD\n",              PORTWATCH_HUD,         0 },
     { PWROW_SUBSCREEN, NULL, "Port Options\n",     PORTWATCH_PORTOPTS,    0 },
     { PWROW_SUBSCREEN, NULL, "Iron Sights\n",      PORTWATCH_IRONSIGHTS,  0 },
+#ifdef GE_RETROACHIEVEMENTS
+    /* FORK-136 (owner decision, 2026-12-23): the folder has it at its top
+     * level; the face's nine slots are full, so the watch has it here */
+    { PWROW_SUBSCREEN, NULL, "Achievements\n",     PORTWATCH_IS_ACHIEVEMENTS, 0 },
+#endif
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 static const struct PortWatchRowDef sDisplay[] = {
@@ -174,9 +179,6 @@ static const struct PortWatchRowDef sIronSights[] = {
     { PWROW_SUBSCREEN, NULL, "HUD Additions\n",       PORTWATCH_IS_HUD,      0 },
     { PWROW_SUBSCREEN, NULL, "System\n",              PORTWATCH_IS_SYSTEM,   0 },
     { PWROW_SUBSCREEN, NULL, "Graphics\n",            PORTWATCH_IS_GRAPHICS, 0 },
-#ifdef GE_RETROACHIEVEMENTS
-    { PWROW_SUBSCREEN, NULL, "Achievements\n",        PORTWATCH_IS_ACHIEVEMENTS, 0 },   /* FORK-136 */
-#endif
     { PWROW_ACTION,    NULL, "Suspend Points\n", 100, 0 },
     PWROW_RESET(PORT_RESET_IRONSIGHTS),   /* FORK-103 */
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
@@ -1698,6 +1700,7 @@ s32 portWatchParentPage(s32 page)
         case PORTWATCH_HUD:
         case PORTWATCH_PORTOPTS:
         case PORTWATCH_IRONSIGHTS:
+        case PORTWATCH_IS_ACHIEVEMENTS:   /* FORK-136: Gameplay's last page */
             return PORTWATCH_GAMEPLAY;
         case PORTWATCH_IS_AIM:
         case PORTWATCH_IS_FEEDBACK:
@@ -1705,7 +1708,6 @@ s32 portWatchParentPage(s32 page)
         case PORTWATCH_IS_SYSTEM:
         case PORTWATCH_IS_ENEMIES:
         case PORTWATCH_IS_GRAPHICS:
-        case PORTWATCH_IS_ACHIEVEMENTS:   /* FORK-136 */
             return PORTWATCH_IRONSIGHTS;
         case PORTWATCH_IS_RA_ACCOUNT:
         case PORTWATCH_IS_RA_LIST:

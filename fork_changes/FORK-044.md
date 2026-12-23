@@ -61,3 +61,14 @@ menu paths.
 option parsing, a clean layout, a setting missing from one menu, a fork setting
 on an upstream page, an upstream setting on an Iron Sights page, and the
 repository itself; the committed pre-change layout produced 55 errors.
+
+**One page outside Iron Sights (2026-12-23, owner decision):** the
+Achievements page ([FORK-136](FORK-136.md)), built as a seventh
+subsection, is opened from the last row of the Options folder's own list
+and, on the watch, from the last row of Gameplay. `AGENTS.md` names it as
+the one fork page outside Iron Sights. The placement check is unchanged:
+it goes by a table's name, and the page's tables keep theirs
+(`port_sheet_rows_is_achievements`, `sIsAchievements`), so its three keys
+are still held to both menus and off upstream's pages. Reset All Iron
+Sights is the six subsections again ([FORK-103](FORK-103.md)); it had
+taken the achievement settings with it while the page was a subsection.

@@ -526,15 +526,15 @@ padN_stickmode.
                       |            | RetroAchievements: 2 = all, 1 = unlocks
                       |            | only (no login summary, challenge
                       |            | pop-ups or progress line), 0 = off.
-                      |            | Iron Sights > Achievements
+                      |            | Options > Achievements
   achievement_marks   | 1          | [display] Challenge Marks (FORK-136):
                       |            | 1 = the marks for challenges under way
                       |            | and the cards they open into, 0 = none.
-                      |            | Iron Sights > Achievements
+                      |            | Options > Achievements
   achievement_sound   | 1          | [display] Unlock Sound (FORK-136): 1 =
                       |            | the chime as an achievement is earned,
                       |            | with the pop-ups off too; 0 = silent.
-                      |            | Iron Sights > Achievements
+                      |            | Options > Achievements
   graphics_look       | 2          | [display] Look (FORK-082): a preset of
                       |            | the grading sliders below. 0 Custom,
                       |            | 1 Natural, 2 Vibrant, 3 Cinematic,

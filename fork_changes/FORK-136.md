@@ -723,12 +723,25 @@ RetroAchievements. Neither had the fork.
 
 **Menus (RA-004), in a build with the switch on:**
 
-- **The Achievements subsection** is Gameplay > Iron Sights > Achievements
-  in the Options folder (`src/game/front.c`) and on the watch
-  (`port/src/port_watchpages.c`): Account, Achievement List, and three
-  settings, each in `[display]` of `midas.ini` and read by
+- **The Achievements page** is the last row of the Options folder's own
+  list, after Gameplay, Control and Audio Visual and after Get Enhanced
+  Fonts and Get HD Textures while those show (`portOptionsExtraRows`,
+  `src/game/front.c`), and Gameplay > Achievements on the watch
+  (`sGameplay`, `port/src/port_watchpages.c`): Account, Achievement List,
+  and three settings, each in `[display]` of `midas.ini` and read by
   `port_ra_game.c`. A build without the switch has none of the rows, the
   pages or the keys.
+  - **Moved on 2026-12-23 (owner decision).** It was built as a seventh
+    subsection of Gameplay > Iron Sights in both menus; the owner asked
+    for it at the Options screen's top level, as the last item. It is the
+    one fork page there (`AGENTS.md`, "Iron Sights settings"). The watch's
+    face has nine slots, all used, and a tenth row would make it scroll,
+    so the watch has the page one level down, as the last page of
+    Gameplay, which is two levels higher than it was. The page's tables
+    keep their names (`port_sheet_rows_is_achievements`,
+    `sIsAchievements`), which is how
+    `scripts/port/settings_placement.py` knows its keys are the fork's;
+    the keys and their `midas.ini` section are unchanged.
   - **Achievement Pop-ups** (`achievement_popups`, default 2 All): Unlocks
     Only (1) leaves out the login summary, the challenges' two pop-ups and
     the progress line; Off (0) shows none, a server error and the
@@ -743,7 +756,10 @@ RetroAchievements. Neither had the fork.
   - The page ends with Reset This Page, and System > Reset Settings has
     its section (`PORT_RESET_IS_ACHIEVEMENTS`,
     `port/src/port_settings_reset.c`; `scripts/port/settings_reset.py`
-    knows the page). The login is not a setting and no reset touches it.
+    knows the page). Reset All Iron Sights is that page's six subsections
+    and, since the move, no longer takes these three settings with it;
+    Reset Everything still does. The login is not a setting and no reset
+    touches it.
     The three keys are left out of the comparison builds' all-settings
     profile (`scripts/port/lp64_equiv_profile.py`): such a build never
     compiles the rows.
@@ -2104,3 +2120,22 @@ RetroAchievements' site. That settles what could not be read from here,
 that the site serves a page at `/achievement/<number>`. The owner then
 asked for the system's hand pointer over every such row, which is
 [FORK-138](FORK-138.md).
+
+**The move to the Options folder's top level (2026-12-23):** hidden
+pictures of the test build against the stand-in server show the folder's
+list with ACHIEVEMENTS as its sixth and last row, in a run folder with
+neither the Enhanced fonts nor the HD textures installed, so both of
+their rows show too and the list is at its longest; all six rows are on
+the page, the last clear of its bottom edge. The Iron Sights page shows
+its six subsections and Reset All Iron Sights, without Achievements.
+`settings_placement.py`, `settings_reset.py` and their two tests pass.
+The row was not pressed in a run, and the watch's Gameplay page was not
+pictured: three earlier hidden runs could not open the watch.
+The stand-in server check passes. The 64-bit gate passes on CI's three
+trees (404, 455 and 453 files, none failed, no narrowing, 3 allowed
+unprototyped calls, 121 pointer-only types) and on the two trees with
+`GE_RETROACHIEVEMENTS` and `GE_RA_STUDY` on (501 and 499 files, none
+failed, no narrowing, only the two allowed unprototyped calls);
+`lp64_casts.py check`, `lp64_overlays.py check --no-defects` and
+`test_lp64_overlays.py` pass. The Windows build has no warning with the
+switch off, on, and on with the test switch.

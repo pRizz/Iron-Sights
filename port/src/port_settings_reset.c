@@ -272,7 +272,8 @@ static void listGather(struct ResetList *l, s32 section, s32 dev)
     }
     if (section == PORT_RESET_IRONSIGHTS)
     {
-        for (i = PORT_RESET_IS_AIM; i <= PORT_RESET_IS_ACHIEVEMENTS; i++)
+        /* its six subsections; Achievements (FORK-136) is not one of them */
+        for (i = PORT_RESET_IS_AIM; i <= PORT_RESET_IS_GRAPHICS; i++)
         {
             listAddSection(l, i, dev);
         }

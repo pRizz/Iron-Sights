@@ -4245,9 +4245,13 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
  *
  * and, while the Enhanced fonts or the HD textures can be downloaded and are
  * not installed, GET ENHANCED FONTS -> the ENHANCED FONTS page and GET HD
- * TEXTURES -> the HD TEXTURES page (portOptionsExtraRows).
+ * TEXTURES -> the HD TEXTURES page (portOptionsExtraRows). A build with
+ * RetroAchievements ends the list with ACHIEVEMENTS -> its page (FORK-136;
+ * owner decision, 2026-12-23: the one fork page at the folder's top level,
+ * moved up from GAMEPLAY > IRON SIGHTS).
  */
 #define PORT_OPTIONS_ROWS 3
+#define PORT_OPTIONS_EXTRA_MAX 3   /* the rows portOptionsExtraRows can add */
 #define PORT_OPTIONS_ROW_PITCH 0x20
 /* A hub with more pages starts higher, so its last row sits where the
  * folder's third does rather than on the picture's bottom edge. */
@@ -4980,13 +4984,11 @@ static const struct PortSheetRow port_sheet_rows_ironsights[] = {
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_HUD },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_SYSTEM },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_GRAPHICS },   /* FORK-082 */
-#ifdef GE_RETROACHIEVEMENTS
-    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_ACHIEVEMENTS },   /* FORK-136 */
-#endif
 };
 #ifdef GE_RETROACHIEVEMENTS
 /* ACHIEVEMENTS (FORK-136, RA-004): the two pages, then what is shown and
- * heard as achievements are earned */
+ * heard as achievements are earned. The Options folder's last row opens it
+ * (portOptionsExtraRows), not the Iron Sights page. */
 static const struct PortSheetRow port_sheet_rows_is_achievements[] = {
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_RA_ACCOUNT },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_RA_LIST },
@@ -5144,9 +5146,10 @@ static const s32 port_sheet_display_pages[] = { PORT_SHEET_VIDEO, PORT_SHEET_AUD
 
 /* GET ENHANCED FONTS (FORK-052) and GET HD TEXTURES (FORK-053): folder rows
  * after the three, each opening its download page, while this build can
- * download the files and they are not all installed. Fills pages; returns
- * how many. */
-static s32 portOptionsExtraRows(s32 pages[2])
+ * download the files and they are not all installed. ACHIEVEMENTS (FORK-136)
+ * is the list's last row in a build that has it. Fills pages; returns how
+ * many. */
+static s32 portOptionsExtraRows(s32 pages[PORT_OPTIONS_EXTRA_MAX])
 {
     const int fonts = portEnhancedFontsState();
     s32 n = 0;
@@ -5160,6 +5163,9 @@ static s32 portOptionsExtraRows(s32 pages[2])
     {
         pages[n++] = PORT_SHEET_IS_HDTEX;
     }
+#endif
+#ifdef GE_RETROACHIEVEMENTS
+    pages[n++] = PORT_SHEET_IS_ACHIEVEMENTS;
 #endif
     return n;
 }
@@ -5196,7 +5202,7 @@ static s32 portOptionsRowCount(void)
         return (s32) (sizeof(port_sheet_display_pages) / sizeof(port_sheet_display_pages[0]));
     }
     {
-        s32 pages[2];
+        s32 pages[PORT_OPTIONS_EXTRA_MAX];
 
         return PORT_OPTIONS_ROWS + portOptionsExtraRows(pages);
     }
@@ -5217,7 +5223,7 @@ static s32 portOptionsRowKind(s32 r)
         return port_options_row_kind[r];
     }
     {
-        s32 pages[2];
+        s32 pages[PORT_OPTIONS_EXTRA_MAX];
         const s32 n = portOptionsExtraRows(pages);
 
         return (r - PORT_OPTIONS_ROWS < n) ? pages[r - PORT_OPTIONS_ROWS] : PORT_SHEET_IS_FONTS;

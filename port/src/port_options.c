@@ -598,7 +598,7 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("mode", "[updates]", "Updates\n", PORTOPT_CAT_GAMEPLAY, sUpdateModeVals, sUpdateModeText, sUpdateModeIni),
 #endif
 #ifdef GE_RETROACHIEVEMENTS
-    /* FORK-136 RA-004: Iron Sights > Achievements (port_ra_game.c holds them) */
+    /* FORK-136 RA-004: Options > Achievements (port_ra_game.c holds them) */
     ENUMR ("achievement_popups", "[display]", "Achievement Pop-ups\n", PORTOPT_CAT_GAMEPLAY, sRaPopupsVals, sRaPopupsText, NULL),
     TOGGLE("achievement_marks",  "[display]", "Challenge Marks\n",     PORTOPT_CAT_GAMEPLAY),
     TOGGLE("achievement_sound",  "[display]", "Unlock Sound\n",        PORTOPT_CAT_GAMEPLAY),
