@@ -1185,6 +1185,7 @@ extern s32 portMouseAimPressed(void);   /* video.c: the right-click (aim-bound m
 s32 g_portWatchInvTextWidth = 100;   /* inventory list width measured by the draw */
 static f32 sPortWatchMouseX = 160.0f, sPortWatchMouseY = 120.0f;
 static s32 sPortWatchCursorShown;    /* crosshair visible: set by mouse activity, cleared by pad/keyboard input */
+static s32 sPortWatchOverLink;       /* FORK-138: the pointer is on a row that opens the system's browser, this tick */
 static s32 sPortWatchArmed;          /* first tick of this pause done (cursor centred) */
 static s32 sPortWatchAteClick;       /* this frame's click consumed: skip the Z|A toggle once */
 static s32 sPortWatchDrag;           /* 0 none, 1 music bar, 2 fx bar */
@@ -1359,6 +1360,7 @@ void portWatchMouseTick(void)
     s32 hittab;   /* tab under the crosshair INCLUDING the current one (g_portWatchHoverTab skips it) */
     f32 l, t, r, b;
 
+    sPortWatchOverLink = 0;   /* FORK-138: said again below, each tick the pointer is on such a row */
     if (!portMouseWatchPos(&mx, &my, &moved))
     {
         return;
@@ -1887,6 +1889,11 @@ void portWatchMouseTick(void)
             if (row >= 0 && mx >= (f32) (XOFFSET_1 - 8) && mx <= (f32) PORT_WATCH_ROW_RIGHT)
             {
                 sPortWatchIndexByMouse = 1;   /* whatever sets the index in here, the pointer did it */
+                {   /* FORK-138: the system's hand pointer stands in for the crosshair on such a row */
+                    extern s32 portWatchRowOpensBrowser(s32 page, s32 row);
+
+                    sPortWatchOverLink = row >= 2 && portWatchRowOpensBrowser(g_portWatchPage, row - 2);
+                }
                 /* A page longer than its window keeps hover every tick, since
                  * the wheel scrolled the view and hover picks the row under the
                  * pointer. On a page that fits the wheel moves the highlight,
@@ -2238,6 +2245,14 @@ Gfx *portWatchMouseDraw(Gfx *gdl)
     if (!sPortWatchCursorShown && !portWatchDbg())
     {
         return gdl; /* no mouse activity yet, or the pad/keyboard took over */
+    }
+    {   /* FORK-138: over a link the system's hand pointer is up, where the crosshair would be */
+        extern int portInputLinkPointer(int over);
+
+        if (portInputLinkPointer(sPortWatchCursorShown && sPortWatchOverLink))
+        {
+            return gdl;
+        }
     }
     { /* Draw the main-menu crosshair sprite (frontDrawCursor) at the same size
        * and alpha. Call microcode_constructor first, because the page's last 3D

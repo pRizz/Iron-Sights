@@ -2096,3 +2096,11 @@ picture and said to commit it.
   added.
 - The Windows build has no warning with the switch off, on, and on with
   the test switch.
+
+**Tried by the owner (2026-12-23, achievement links):** on the installed
+build of `0460bc5f` the owner pressed achievements' titles and reported
+that the links work: the browser opened each achievement's page on
+RetroAchievements' site. That settles what could not be read from here,
+that the site serves a page at `/achievement/<number>`. The owner then
+asked for the system's hand pointer over every such row, which is
+[FORK-138](FORK-138.md).

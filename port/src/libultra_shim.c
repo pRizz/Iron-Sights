@@ -578,6 +578,13 @@ __attribute__((weak)) s32 portMouseMenuPos(f32 *gx, f32 *gy, f32 left, f32 top, 
     return 0;
 }
 
+/* FORK-138: input_pc.c's, where there is a window; here the reticle is always drawn */
+__attribute__((weak)) int portInputLinkPointer(int over)
+{
+    (void) over;
+    return 0;
+}
+
 __attribute__((weak)) s32 portVideoLookDigital(s32 *x, s32 *y)
 {
     if (x != NULL) *x = 0;

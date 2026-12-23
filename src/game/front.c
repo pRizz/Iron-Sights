@@ -23,6 +23,7 @@
 #ifdef GE_UPDATER
 #include "port_update_ui.h"         /* FORK-095 */
 #endif
+#include "port_link_pointer.h"      /* FORK-138: the system's hand pointer over a link */
 #include "port_reinforcements_menu.h"   /* FORK-081 */
 #include "port_headshots_menu.h"        /* FORK-083 */
 #include "port_mission_record_card.h"   /* FORK-098 */
@@ -323,6 +324,12 @@ s32 g_AppendCheatMultiPlayer = FALSE;
 
 f32 cursor_h_pos = 220.0;
 f32 cursor_v_pos = 165.0;
+#ifndef TARGET_N64
+/* FORK-138: the cursor is on a row whose press opens the system's web
+ * browser. The menu that knows says so each frame, before frontDrawCursor,
+ * which shows the system's hand pointer there in the reticle's place. */
+static s32 port_front_over_link = FALSE;
+#endif
 
 #ifdef GE_VIDEO
 /* While the mouse owns the cursor (it placed it more recently than the stick),
@@ -1517,6 +1524,18 @@ Gfx *frontDrawCursor(Gfx *DL)
     /* WIDESCREEN: no explicit clear here, because the scene-wide flag
      * self-expires (video.c) and frontend frames fall back to 4:3 on their own.
      * Clearing it here used to break the wide-rendered watch (pause) frames. */
+
+#ifndef TARGET_N64
+    {   /* FORK-138: over a link the system's hand pointer is up, where the reticle would be */
+        const s32 hand = portInputLinkPointer(port_front_over_link);
+
+        port_front_over_link = FALSE;
+        if (hand)
+        {
+            return DL;
+        }
+    }
+#endif
 
     option = folder_selection_screen_option_icon;
     if (option == 0) {
@@ -8739,6 +8758,49 @@ static const char *portSheetHelpText(void)
     return portOptHelp(portSheetHelpKey(row));
 }
 
+/** FORK-138: 1 when the cursor is on a row whose press opens the system's
+ * web browser, so the system's hand pointer stands in for the reticle
+ * (port_link_pointer.h): the row under the cursor, never while a keyboard, a
+ * question, a list or a capture has the screen, and never a greyed row. */
+static s32 portSheetOverLink(void)
+{
+    s32 row;
+
+    if (port_osk_open || portDlgIsOpen() || portBindCaptureActive() || port_sheet_list_row >= 0
+        || port_sheet_edit_row >= 0 || port_sheet_highlighted < 0 || tab_prev_highlight || tab_next_highlight
+        || tab_start_highlight)
+    {
+        return FALSE;
+    }
+    row = portSheetSlotRow(port_sheet_highlighted);
+    if (row < 0 || portSheetRowDisabled(row))
+    {
+        return FALSE;
+    }
+    if (port_sheet_row_kind[row] == SHROW_DLACT && port_sheet_row_bind[row] == 0)
+    {   /* a page's first button */
+#ifndef GE_TVOS
+        if (port_sheet_kind == PORT_SHEET_IS_WHATSNEW)
+        {   /* FORK-117: Full list on GitHub */
+            return TRUE;
+        }
+#endif
+#ifdef GE_UPDATER
+        if (port_sheet_kind == PORT_SHEET_IS_UPDATES)
+        {   /* FORK-095: Open Release Page, when that is what the button is */
+            return portUpdatesActionOpensBrowser(0);
+        }
+#endif
+    }
+#ifdef GE_RETROACHIEVEMENTS
+    if (port_sheet_row_kind[row] == SHROW_ABOUT)
+    {   /* FORK-136: an achievement's title, and View on RetroAchievements with a set loaded */
+        return portSheetRaLine(row) >= 0 || (port_sheet_row_bind[row] == 1 && portRaMenuSiteIsLink());
+    }
+#endif
+    return FALSE;
+}
+
 /** The box's switch-on, in 60 Hz fields like the list's; it restarts each time the box appears. */
 static void portSheetHelpTick(void)
 {
@@ -10264,6 +10326,7 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
     {   /* Hide the crosshair over the keyboard while it is pinned, since a
          * parked crosshair looks like a second selection; it comes back while a
          * real keyboard types, when the mouse can still point at cells. */
+        port_front_over_link = portSheetOverLink();   /* FORK-138 */
         DL = frontDrawCursor(DL);
     }
     return DL;

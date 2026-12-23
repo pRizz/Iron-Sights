@@ -14,6 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-23
 
 - Fixed bullet tracers that pass close to you looking bent and broken up at Tracer Strength above 100% ([FORK-062](fork_changes/FORK-062.md))
+- Changed the menu cursor to your system's hand pointer over rows that open your web browser ([FORK-138](fork_changes/FORK-138.md))
 
 ## 2026-12-20
 

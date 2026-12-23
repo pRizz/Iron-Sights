@@ -151,6 +151,14 @@ int portRaMenuSiteOpen(void)
     return sSite;
 }
 
+int portRaMenuSiteIsLink(void)
+{
+    PortRaClientState state;
+
+    portRaClientState(&state);
+    return state.players && state.game_loaded && portRaSiteCanOpen();
+}
+
 void portRaMenuSiteReset(void)
 {
     sSite = PORT_RA_SITE_NOT;

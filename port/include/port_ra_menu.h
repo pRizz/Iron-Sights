@@ -44,6 +44,9 @@ int portRaMenuLogin(const char *username, const char *password);
 #define PORT_RA_SITE_NO_GAME 3 /* no set is loaded, so there is no page to name */
 const char *portRaMenuSiteLabel(void);
 int portRaMenuSiteOpen(void);
+/* 1 when a press would ask the browser: a set is loaded and there is a
+ * browser to ask. The menus show the system's hand pointer there (FORK-138). */
+int portRaMenuSiteIsLink(void);
 void portRaMenuSiteReset(void);
 /* port_ra_site.c: asks the system's browser for a page of RetroAchievements'
  * site and nothing else; 1 when it was asked. portRaSiteCanOpen is 1 in a

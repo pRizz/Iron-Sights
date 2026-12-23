@@ -2418,6 +2418,31 @@ void portBindResetDefaults(s32 dev)
     }
 }
 
+/** FORK-138: 1 when a press on the row opens the system's web browser;
+ * options.c shows the system's hand pointer there (port_link_pointer.h). */
+s32 portWatchRowOpensBrowser(s32 page, s32 row)
+{
+    const struct PortWatchRowDef *d = rowDef(page, row);
+
+    if (d == NULL || d->kind != PWROW_ACTION)
+    {
+        return 0;
+    }
+#ifdef GE_RETROACHIEVEMENTS
+    if (d->arg == PWACT_RA_SITE)
+    {   /* FORK-136: View on RetroAchievements, with a set loaded */
+        return portRaMenuSiteIsLink();
+    }
+#endif
+#ifdef GE_UPDATER
+    if (d->arg == PWACT_UPDATES)
+    {   /* FORK-095: Open Release Page, when that is what the button is */
+        return portUpdatesActionOpensBrowser(1);
+    }
+#endif
+    return d->arg == PWACT_WHATSNEW_OPEN;   /* FORK-117: Full list on GitHub */
+}
+
 /** A press on a PWROW_ACTION row (options.c portWatchActivateRow). 1 = handled. */
 s32 portWatchRowAction(s32 page, s32 row)
 {

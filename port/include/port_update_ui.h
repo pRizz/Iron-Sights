@@ -35,5 +35,8 @@ const char *portUpdateNotifyLine(void);
  * which runs in a mission and so never installs: its first button. */
 const char *portUpdatesWatchActionLabel(void);
 void portUpdatesWatchAction(void);
+/* 1 when the page's first button is Open Release Page, which opens the
+ * system's browser: in the watch, or in the Options folder (FORK-138). */
+int portUpdatesActionOpensBrowser(int watch);
 
 #endif

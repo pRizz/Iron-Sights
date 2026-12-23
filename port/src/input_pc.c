@@ -33,6 +33,7 @@
 #include "port_console.h" /* the tilde console: fixed keys feed it below */
 #include "port_input_prompt.h"
 #include "port_stick_scale.h" /* FORK-126: Look and ADS Sensitivity */
+#include "port_link_pointer.h" /* FORK-138: the system's hand pointer over a link */
 #include "port_trigger_sdl.h" /* FORK-127: DualSense adaptive triggers */
 #ifdef GE_TVOS
 #include "port_remote.h" /* TV-003: the Siri Remote, told by its shape */
@@ -9042,6 +9043,52 @@ static void portMouseApplyCapture(int on)
 #endif
 }
 
+/* FORK-138: the system's hand pointer over a link (port_link_pointer.h). The
+ * menus say each frame whether their cursor is on something that opens the
+ * system's browser; each poll puts the hand up, or the arrow back, before the
+ * pointer is shown or hidden. A free pointer is read into the menus' cursor
+ * every poll, so a hand shown then stands exactly where the reticle would
+ * be; the menu leaves the reticle out while it is up. */
+static int s_LinkOver;      /* the menus' last word */
+static Uint32 s_LinkOverAt; /* when they gave it */
+static int s_LinkHand;      /* the hand is up in the reticle's place */
+
+int portInputLinkPointer(int over)
+{
+    s_LinkOver = over != 0;
+    s_LinkOverAt = SDL_GetTicks();
+    return s_LinkOver && s_LinkHand;
+}
+
+static void inputLinkPointerPoll(void)
+{
+#if !defined(__EMSCRIPTEN__) && !defined(GE_TVOS)
+    extern SDL_Window *gfx_sdl_get_window(void);
+    static SDL_Cursor *hand;
+    static int asked;
+    SDL_Window *window = gfx_sdl_get_window();
+    const Uint32 flags = (window != NULL) ? SDL_GetWindowFlags(window) : 0;
+    int want = portLinkPointerWanted(s_OptMouse, s_MouseLocked, (flags & SDL_WINDOW_INPUT_FOCUS) != 0,
+                                     (flags & SDL_WINDOW_MOUSE_FOCUS) != 0, s_LinkOver, SDL_GetTicks(), s_LinkOverAt);
+
+    if (want && !asked)
+    {   /* made once, the first time it is wanted; a system with none keeps the reticle */
+        asked = 1;
+        hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_HAND);
+        if (hand == NULL)
+        {
+            portConLogf("ge: input: no hand pointer here (%s); links keep the reticle\n", SDL_GetError());
+        }
+    }
+    want = want && hand != NULL;
+    if (want != s_LinkHand)
+    {
+        SDL_SetCursor(want ? hand : SDL_GetDefaultCursor());
+        s_LinkHand = want;
+    }
+#endif
+}
+
 void portInputMouseUpdate(void)
 {
     /* read ONCE per poll: the latch is one-shot, so testing it separately in
@@ -9066,7 +9113,10 @@ void portInputMouseUpdate(void)
 
     { /* per-poll re-assert: the arrow stays hidden over the window for the
        * life of the mouse feature (and returns if it is turned off) */
-        int wantshow = s_OptMouse ? SDL_DISABLE : SDL_ENABLE;
+        int wantshow;
+
+        inputLinkPointerPoll(); /* FORK-138: over a link the hand is shown, where the reticle would be */
+        wantshow = (s_OptMouse && !s_LinkHand) ? SDL_DISABLE : SDL_ENABLE;
         if (SDL_ShowCursor(SDL_QUERY) != wantshow)
         {
             SDL_ShowCursor(wantshow);
@@ -9271,7 +9321,7 @@ void portInputMouseUpdate(void)
     s_MouseAccDY += dy;
     s_MouseMovedAcc |= s_MouseMoved;
 #if defined(__APPLE__)
-    inputMacPointerUpdate(1, s_MouseLocked);
+    inputMacPointerUpdate(!s_LinkHand, s_MouseLocked); /* FORK-138: the hand over a link is not hidden */
 #endif
 
     { /* GE_FAKEMOUSE=dx,dy,after[,until]: inject a constant relative motion of

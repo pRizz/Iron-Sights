@@ -459,6 +459,11 @@ static int noFiles(void)
     return 0;
 }
 
+int portUpdatesActionOpensBrowser(int watch)
+{
+    return firstAction(watch) == ACT_PAGE;
+}
+
 const char *portUpdatesWatchActionLabel(void)
 {
     return actionText(firstAction(1));
