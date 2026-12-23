@@ -123,6 +123,39 @@ const struct PortDownloadPage portRaAccountPage = {
     portRaMenuLogout, "Log out of RetroAchievements?\n", "@ra_login", "@ra_logout",
 };
 
+/* ---- the site ----------------------------------------------------------------- */
+
+static int sSite = PORT_RA_SITE_NOT;
+
+const char *portRaMenuSiteLabel(void)
+{
+    return sSite == PORT_RA_SITE_OPENED    ? "Opened in your browser\n"
+           : sSite == PORT_RA_SITE_FAILED  ? "No browser could be opened\n"
+           : sSite == PORT_RA_SITE_NO_GAME ? "Log in to see the game's page\n"
+                                           : "View on RetroAchievements\n";
+}
+
+int portRaMenuSiteOpen(void)
+{
+    PortRaClientState state;
+    const rc_client_game_t *game;
+    char url[64];
+
+    portRaClientState(&state);
+    game = (state.players && state.game_loaded) ? rc_client_get_game_info(state.client) : NULL;
+    if (game == NULL || !portRaPagesGameUrl(url, (int) sizeof(url), game->id)) {
+        sSite = PORT_RA_SITE_NO_GAME;
+    } else {
+        sSite = portRaSiteOpen(url) ? PORT_RA_SITE_OPENED : PORT_RA_SITE_FAILED;
+    }
+    return sSite;
+}
+
+void portRaMenuSiteReset(void)
+{
+    sSite = PORT_RA_SITE_NOT;
+}
+
 const char *portRaMenuStoredUser(void)
 {
     static char name[PORT_RA_USERNAME_MAX];

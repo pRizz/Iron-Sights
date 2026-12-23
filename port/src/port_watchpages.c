@@ -439,12 +439,16 @@ _Static_assert(sizeof(sIsWhatsNew) / sizeof(sIsWhatsNew[0]) == PORT_WHATS_NEW_WA
 #define PWACT_RA_LOGOUT 118
 #define PWACT_RA_LIST_NEXT 119
 #define PWACT_RA_LIST_BACK 120
+#define PWACT_RA_SITE 121 /* View on RetroAchievements: the game's page, in the system's browser */
 static const struct PortWatchRowDef sIsAchievements[] = {
     { PWROW_SUBSCREEN, NULL, "Account\n",          PORTWATCH_IS_RA_ACCOUNT, 0 },
     { PWROW_SUBSCREEN, NULL, "Achievement List\n", PORTWATCH_IS_RA_LIST,    0 },
     { PWROW_OPT,       "achievement_popups", NULL, 0, 0 },
     { PWROW_OPT,       "achievement_marks",  NULL, 0, 0 },
     { PWROW_OPT,       "achievement_sound",  NULL, 0, 0 },
+#ifndef GE_TVOS
+    { PWROW_ACTION,    NULL, NULL, PWACT_RA_SITE, 0 },
+#endif
     PWROW_RESET(PORT_RESET_IS_ACHIEVEMENTS),
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
@@ -1456,6 +1460,10 @@ static const char *rowLabelShared(s32 page, s32 row)
     {
         return !portRaMenuLoggedIn() ? "\n" : sDlRemoveArmed ? "Confirm Log Out\n" : "Log Out\n";
     }
+    if (d->kind == PWROW_ACTION && d->arg == PWACT_RA_SITE)
+    {
+        return portRaMenuSiteLabel();
+    }
     if (d->kind == PWROW_ACTION && (d->arg == PWACT_RA_LIST_NEXT || d->arg == PWACT_RA_LIST_BACK))
     {
         return portRaMenuWatchListLabel(d->arg == PWACT_RA_LIST_BACK);
@@ -1582,6 +1590,10 @@ void portWatchPageEntered(s32 page)
         if (page == PORTWATCH_IS_RA_LIST && sLastEntered != page)
         {   /* FORK-136: the list starts at its first screen */
             portRaMenuWatchListRewind();
+        }
+        if (page == PORTWATCH_IS_ACHIEVEMENTS && sLastEntered != page)
+        {   /* and View on RetroAchievements at its first words */
+            portRaMenuSiteReset();
         }
 #endif
         sLastEntered = page;
@@ -2421,6 +2433,11 @@ s32 portWatchRowAction(s32 page, s32 row)
         return 1;
     }
 #ifdef GE_RETROACHIEVEMENTS
+    if (d->arg == PWACT_RA_SITE) {   /* FORK-136: the game's page on RetroAchievements' site */
+        sDlRemoveArmed = 0;
+        portRaMenuSiteOpen();
+        return 1;
+    }
     if (d->arg == PWACT_RA_LIST_NEXT || d->arg == PWACT_RA_LIST_BACK) {   /* FORK-136 */
         sDlRemoveArmed = 0;
         portRaMenuWatchListTurn(d->arg == PWACT_RA_LIST_BACK);

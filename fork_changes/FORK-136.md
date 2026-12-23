@@ -794,6 +794,36 @@ RetroAchievements. Neither had the fork.
   - With a real keyboard, TYPE WITH KEYBOARD takes any printable
     character (the name keyboard still refuses `|`, `<` and a leading
     `#`), Enter is OK and Esc is BACK.
+- **View on RetroAchievements** (the owner's request, 2026-12-22) is a
+  row of the Achievements page in both menus, above Reset This Page. A
+  press asks the system's browser (`SDL_OpenURL`) for the loaded game's
+  page on RetroAchievements' site, `https://retroachievements.org/game/`
+  and the game's number, which the loaded set gives
+  (`rc_client_get_game_info`); no number is written in the game, as the
+  plan requires. The address holds nothing else: no username and no
+  token. That page is public, and shows what a player has earned when
+  they are signed in to the site in that browser; the site's page for
+  one player's unlocks in a game (`/user/<name>/game/<id>/compare`)
+  needs that sign-in as well, so it would show nothing more and would
+  put the name in an address.
+  - The row then says what came of the press: "Opened in your browser",
+    "No browser could be opened", or, with no set loaded (logged out, or
+    still loading), "Log in to see the game's page", when no browser is
+    asked. Opening the page again puts "View on RetroAchievements" back.
+  - `port/src/port_ra_pages.c` makes the address (pure),
+    `port_ra_menu.c` the row's words and its press, and
+    `port/src/port_ra_site.c` (new, the client's only file that includes
+    SDL) asks the browser, and refuses any address that is not a page of
+    that site. A successful press logs `ge: ra: opened <address>`.
+  - **Platforms:** Windows, Linux and macOS, wherever SDL can ask a
+    browser. An Apple TV build has no such row (`GE_TVOS`), as What's
+    New's link has none there; a build with no window opens nothing; the
+    browser build cannot have achievements yet. On a Steam Deck in
+    Gaming Mode whether a browser comes is SDL's and Steam's to say, and
+    was not tried.
+  - **Input:** a row pressed like About / Build Info in the folder (A,
+    Enter or a click) and like What's New's Full List on GitHub on the
+    watch (Select). Nothing else to adjust, scroll or cancel.
 - **The Achievement List in the Options folder** is an index: a line
   with the totals ("12 of 141 earned (8.5%), 60 of 990 points."), then a
   row for each group that holds an achievement, which opens that group's
@@ -988,7 +1018,10 @@ under the switch: four sheet kinds with their rows, titles, page labels
 and harness letters `GE_MENU=zy`, `zn`, `zl` and, for the group
 `GE_RAGROUP` numbers, `zk`; the index's rows, which are page rows
 numbered past the last page (`PORT_SHEET_COUNT` plus the group), and
-their press, label and help line; the login's two steps;
+their press, label and help line; the View on RetroAchievements row,
+an About row numbered 1, with its label, help line and press, and, in
+every build, a row table's number now carried to an About row that has
+one; the login's two steps;
 the keyboard's extended form; the list's badges and inks; `GE_OSK=user`,
 `password` or `symbols` over the Account page for a picture. Compiled
 without the switch: the four kinds' names in the sheet enum, the
@@ -1900,3 +1933,36 @@ challenge cards open at once; and the real set's rich presence line.
   --no-defects`, the clang syntax check of the changed files and
   `bun scripts/bright-builds-check.ts all` pass; the Windows build has
   no warning with the switch on and with the test switch too.
+
+**Validation (RA-004, View on RetroAchievements, 2026-12-22):**
+
+- `test_ra_menu.sh`, 32 and 64 bits: the address for a game's number,
+  the largest number included, none for number 0 and none for too
+  little room. `test_ra_client.sh`, 32 and 64 bits, with a stand-in for
+  the browser: logged out, a press asks no browser and the row says to
+  log in; with the set loaded, one press asks for
+  `https://retroachievements.org/game/4242` (the harness's made-up
+  game), with no name and no token in it, and the row says it opened;
+  a browser that does not come is said so; opening the page puts the
+  first words back. `test_ra_play.sh` and `test_harness_widths.sh`
+  pass; the changed files and `port_ra_site.c` pass the clang syntax
+  check.
+- A picture, hidden, of the test build's Achievements page in the
+  folder: the row above Reset This Page, with its help line under the
+  crosshair. **The watch's row was not pictured**: three hidden runs did
+  not get the watch open. **No press was made in the game**, since a
+  press opens a browser on the owner's desktop; that a browser comes,
+  and that the page is the game's, are the owner's to try.
+- `ra_stub_server.py` against the test build: PASS over its four runs.
+- The 64-bit gate over five trees: CI's three compiled 403, 454 and 452
+  files, none failed, with `narrowing --check` (0), `unprototyped
+  --check` (3, all allowed) and `lp64_pointer_types.py check` (121)
+  passing; the two with the switch and the study switch on compiled 500
+  and 498 (one more, the new file), none failed, no narrowing, and no
+  unprototyped call but the two every video tree has. `lp64_casts.py
+  check`, `lp64_overlays.py check --no-defects`, `test_lp64_overlays.py`,
+  `settings_placement.py`, `settings_reset.py`, `perf_markers.py` and
+  `bun scripts/bright-builds-check.ts all` pass. The Windows build has
+  no warning with the switch off, on, or on with the test switch.
+- Not benchmarked and no late-load audit: a row of text, and nothing
+  loaded or drawn that was not before.

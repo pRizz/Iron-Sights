@@ -554,7 +554,8 @@ set(RA_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/por
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_game.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_console.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_pages.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_menu.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badges.c
-    ${CMAKE_SOURCE_DIR}/port/src/port_ra_badge_draw.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badge_rules.c)
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_badge_draw.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badge_rules.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_site.c)
 # port_ra_study.c is never one of the game's own files: a study build
 # compiles it apart, as rcheevos is compiled.
 list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_study.c)

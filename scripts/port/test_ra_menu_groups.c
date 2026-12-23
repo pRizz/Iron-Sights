@@ -152,6 +152,16 @@ void caseGroups(void)
     portRaPagesItem(&list, &item, 1);
     CHECK(list.count == 12 && lines[9].kind == PORT_RA_LINE_BLANK && lineIs(&lines[10], PORT_RA_LINE_TITLE, "Last (5)"));
     CHECK(lines[11].kind == PORT_RA_LINE_BLANK && portRaPagesScreens(&list) == 3);
+    /* the game's page on the site: its number and nothing else; none for no game or too little room */
+    {
+        char url[64];
+
+        CHECK(portRaPagesGameUrl(url, sizeof(url), 4242u) && strcmp(url, "https://retroachievements.org/game/4242") == 0);
+        CHECK(portRaPagesGameUrl(url, sizeof(url), 4294967295u));
+        CHECK(strcmp(url, "https://retroachievements.org/game/4294967295") == 0);
+        CHECK(!portRaPagesGameUrl(url, sizeof(url), 0u) && url[0] == '\0');
+        CHECK(!portRaPagesGameUrl(url, 47, 7u) && url[0] == '\0' && portRaPagesGameUrl(url, 48, 7u));
+    }
     /* the share earned, to one decimal: 100.0 only for every one, 0.0 only for none, and none of none */
     CHECK(earnedIs(12, 141, "12 of 141 earned (8.5%)") && earnedIs(2, 7, "2 of 7 earned (28.6%)"));
     CHECK(earnedIs(1, 3, "1 of 3 earned (33.3%)") && earnedIs(2, 3, "2 of 3 earned (66.7%)"));

@@ -4969,6 +4969,11 @@ static const struct PortSheetRow port_sheet_rows_is_achievements[] = {
     { SHROW_OPT, "achievement_popups" },
     { SHROW_OPT, "achievement_marks" },
     { SHROW_OPT, "achievement_sound" },
+#ifndef GE_TVOS
+    /* an About row numbered 1: the game's page on RetroAchievements' site,
+     * in the system's browser (port_ra_menu.h). An Apple TV has none. */
+    { SHROW_ABOUT, NULL, "View on RetroAchievements\n", 1 },
+#endif
 };
 #endif
 /* FORK-082: Tone Mapping, HDR Output (Windows), Baked Lighting, and whether
@@ -5723,7 +5728,7 @@ static void portSheetBuild(s32 kind)
     if (kind == PORT_SHEET_IS_UPDATES)  { src = port_sheet_rows_is_updates;  n = sizeof(port_sheet_rows_is_updates)  / sizeof(port_sheet_rows_is_updates[0]);  }
 #endif
 #ifdef GE_RETROACHIEVEMENTS
-    if (kind == PORT_SHEET_IS_ACHIEVEMENTS) { src = port_sheet_rows_is_achievements; n = sizeof(port_sheet_rows_is_achievements) / sizeof(port_sheet_rows_is_achievements[0]); }
+    if (kind == PORT_SHEET_IS_ACHIEVEMENTS) { src = port_sheet_rows_is_achievements; n = sizeof(port_sheet_rows_is_achievements) / sizeof(port_sheet_rows_is_achievements[0]); portRaMenuSiteReset(); }
     if (kind == PORT_SHEET_IS_RA_LIST || kind == PORT_SHEET_IS_RA_GROUP)
     {   /* FORK-136: these rows are this layout of the list; a later one builds them again */
 #ifndef TARGET_N64
@@ -5807,7 +5812,9 @@ static void portSheetBuild(s32 kind)
         port_sheet_row_kind[port_sheet_rows] = src[i].kind;
         port_sheet_row_opt[port_sheet_rows] = opt;
         port_sheet_row_label[port_sheet_rows] = src[i].label;
-        port_sheet_row_bind[port_sheet_rows] = (src[i].kind == SHROW_GOSHEET) ? src[i].page : -1;
+        port_sheet_row_bind[port_sheet_rows] = (src[i].kind == SHROW_GOSHEET) ? src[i].page
+                                             : (src[i].kind == SHROW_ABOUT && src[i].page == 1) ? 1   /* FORK-136: View on RetroAchievements */
+                                             : -1;
         port_sheet_rows++;
     }
     if (kind == PORT_SHEET_CONTROL)
@@ -7181,6 +7188,12 @@ static const char *portSheetLabel(s32 row)
     if (port_sheet_row_kind[row] == SHROW_BIND) return portBindLabel(port_sheet_bind_dev, port_sheet_row_bind[row]);
     if (port_sheet_row_kind[row] == SHROW_XHAIR) return "Crosshair Colour\n";
     if (port_sheet_row_kind[row] == SHROW_RES) return "Resolution\n";
+#ifdef GE_RETROACHIEVEMENTS
+    if (port_sheet_row_kind[row] == SHROW_ABOUT && port_sheet_row_bind[row] == 1)
+    {   /* FORK-136: View on RetroAchievements, which says what came of a press */
+        return portRaMenuSiteLabel();
+    }
+#endif
     if ((port_sheet_row_kind[row] == SHROW_OPT || port_sheet_row_kind[row] == SHROW_ABOUT)
         && port_sheet_row_label[row] != NULL) return port_sheet_row_label[row];
     return portOptLabel(port_sheet_row_opt[row]);
@@ -8571,7 +8584,7 @@ static const char *portSheetHelpKey(s32 row)
     {
         case SHROW_OPT:          return portOptKey(port_sheet_row_opt[row]);
         case SHROW_RES:          return "@resolution";
-        case SHROW_ABOUT:        return "@about";
+        case SHROW_ABOUT:        return port_sheet_row_bind[row] == 1 ? "@ra_site" : "@about";   /* FORK-136 */
         case SHROW_XHAIR:        return "crosshair_color";
         case SHROW_BINDDEV:      return "@input_device";
         case SHROW_GOBINDS:      return "@rebind";
@@ -9587,6 +9600,12 @@ void interface_menu1C_portsheet(void)
                 port_sheet_reset_open = TRUE;
                 portDlgOpen("Reset All Binds?\n", "Yes\n", "No\n", 0);
             }
+#ifdef GE_RETROACHIEVEMENTS
+            else if (port_sheet_row_kind[row] == SHROW_ABOUT && port_sheet_row_bind[row] == 1)
+            {   /* FORK-136: the game's page on RetroAchievements' site, in the system's browser */
+                portRaMenuSiteOpen();
+            }
+#endif
             else if (port_sheet_row_kind[row] == SHROW_ABOUT)
             {
                 extern void portAboutOpen(void);

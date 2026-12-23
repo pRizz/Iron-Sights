@@ -257,6 +257,18 @@ void portRaPagesGroupRow(char *out, int size, const PortRaPagesIndex *index, int
     }
 }
 
+int portRaPagesGameUrl(char *out, int size, unsigned game_id)
+{
+    if (size > 0) {
+        out[0] = '\0';
+    }
+    if (game_id == 0u || size < 48) { /* the address and ten digits fit in 48 */
+        return 0;
+    }
+    snprintf(out, (size_t) size, "https://retroachievements.org/game/%u", game_id);
+    return 1;
+}
+
 void portRaPagesEarned(char *out, int size, unsigned earned, unsigned total)
 {
     unsigned tenths;

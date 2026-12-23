@@ -32,6 +32,23 @@ int portRaMenuUsernameValid(const char *name);
  * returns. 1 when the request went out. */
 int portRaMenuLogin(const char *username, const char *password);
 
+/* ---- the site ----------------------------------------------------------------- */
+
+/* The Achievements page's View on RetroAchievements row, in both menus: its
+ * words, which say after a press what came of it (PORT_RA_SITE_...), the
+ * press, which asks the system's browser for the loaded game's page, and
+ * the page's opening, which puts the first words back. */
+#define PORT_RA_SITE_NOT 0     /* not pressed yet */
+#define PORT_RA_SITE_OPENED 1  /* the system's browser was asked for the page */
+#define PORT_RA_SITE_FAILED 2  /* nothing could open it */
+#define PORT_RA_SITE_NO_GAME 3 /* no set is loaded, so there is no page to name */
+const char *portRaMenuSiteLabel(void);
+int portRaMenuSiteOpen(void);
+void portRaMenuSiteReset(void);
+/* port_ra_site.c: asks the system's browser for a page of RetroAchievements'
+ * site and nothing else; 1 when it was asked. */
+int portRaSiteOpen(const char *url);
+
 /* ---- the folder's list ------------------------------------------------------ */
 
 /* The Achievement List is an index, portRaListPage's sentence and a row for

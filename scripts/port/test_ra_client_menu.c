@@ -143,6 +143,18 @@ static int groupIs(int group, const char *row)
     return strcmp(portRaMenuGroupLabel(group), expected) == 0;
 }
 
+/* The system's browser, for this harness: what it was asked for, and whether it comes. */
+static char sSiteAsked[96];
+static int sSiteAsks;
+static int sSiteComes = 1;
+
+int portRaSiteOpen(const char *url)
+{
+    snprintf(sSiteAsked, sizeof(sSiteAsked), "%s", url);
+    sSiteAsks++;
+    return sSiteComes;
+}
+
 static int accountIs(int row, const char *text)
 {
     char expected[PORT_RA_PAGES_TEXT + 2];
@@ -174,6 +186,12 @@ void caseMenu(void)
     CHECK(listLine("Log in on the Account page to see the") == 0 && portRaListPage.action_label(0) == NULL);
     CHECK(strcmp(portRaListPage.info_line(0), "Log in on the Account page to see the\n") == 0);
     CHECK(portRaMenuGroupCount() == 0 && portRaMenuGroupAt(0) == -1);
+    /* View on RetroAchievements, logged out: there is no game to name, and no browser is asked */
+    CHECK(strcmp(portRaMenuSiteLabel(), "View on RetroAchievements\n") == 0);
+    CHECK(portRaMenuSiteOpen() == PORT_RA_SITE_NO_GAME && sSiteAsks == 0);
+    CHECK(strcmp(portRaMenuSiteLabel(), "Log in to see the game's page\n") == 0);
+    portRaMenuSiteReset();
+    CHECK(strcmp(portRaMenuSiteLabel(), "View on RetroAchievements\n") == 0);
     CHECK(portRaListPage.action_label(1) == NULL && !portRaListPage.has_files());
     CHECK(portRaGroupPage.action_label(0) == NULL && !portRaGroupPage.has_files());
     CHECK(strcmp(portRaMenuWatchAccountLine(0), "Not logged in.\n") == 0);
@@ -213,6 +231,19 @@ void caseMenu(void)
     gTestFair.allow_noclip = 0;
     testFrames(1);
     CHECK(accountIs(3, "Achievements are active, in casual mode."));
+
+    /* View on RetroAchievements, with the set loaded: the game's page by its number, with no
+     * name and no token in it, and the row says what came of the press */
+    CHECK(portRaMenuSiteOpen() == PORT_RA_SITE_OPENED && sSiteAsks == 1);
+    CHECK(strcmp(sSiteAsked, "https://retroachievements.org/game/4242") == 0);
+    CHECK(strstr(sSiteAsked, TEST_TOKEN) == NULL && strstr(sSiteAsked, "tester") == NULL);
+    CHECK(strcmp(portRaMenuSiteLabel(), "Opened in your browser\n") == 0);
+    sSiteComes = 0;
+    CHECK(portRaMenuSiteOpen() == PORT_RA_SITE_FAILED && sSiteAsks == 2);
+    CHECK(strcmp(portRaMenuSiteLabel(), "No browser could be opened\n") == 0);
+    sSiteComes = 1;
+    portRaMenuSiteReset();
+    CHECK(strcmp(portRaMenuSiteLabel(), "View on RetroAchievements\n") == 0);
 
     /* the list's index: the count, and a row for each group that holds an achievement */
     CHECK(portRaMenuListSerial() != serial);
