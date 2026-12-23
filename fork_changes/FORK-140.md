@@ -1,8 +1,9 @@
 # FORK-140 — Menu rows: the cursor picks the nearest row
 
-**Status:** written on 2026-12-23 at the owner's request, who found that a
-cursor a little above a row of the Options screen picked the row before it.
-Windows build and hidden pictures; see Validation.
+**Status:** on `main` since 2026-12-23, at the owner's request, who found
+that a cursor a little above a row of the Options screen picked the row
+before it. The owner tried the installed build and approved it; see
+Validation.
 
 **Inherited behaviour:** in Project Midas's Options folder (`front.c`) a
 row's cursor band starts at the row's own top and runs to the next row's
@@ -74,8 +75,12 @@ uses it, and the step's cursor height. The rule is in the fork's own
   allowed unprototyped calls); `lp64_casts.py check` and
   `lp64_overlays.py check --no-defects` pass, and `test_harness_widths.sh`
   finds the new harness in the workflow.
-- **Not verified:** no row was pointed at by hand, so how it feels with a
-  mouse, a controller's stick and a touch is the owner's to try. The
-  browser build was not built or run for it: it compiles the same rule.
+- **The owner's try (2026-12-23):** the owner had the build of `78227aa0`
+  installed as the main game exe, said it "feels much better" and asked
+  for the push. Which menus and which inputs the owner tried was not
+  said.
+- **Not verified:** a controller's stick and a touch were not tried by
+  this work. The browser build was not built or run for it: it compiles
+  the same rule.
   The two-column pages and a page with its lines drawn closer were not
   pictured; the harness covers their band heights.

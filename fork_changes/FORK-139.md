@@ -2,9 +2,8 @@
 
 **Status:** on `main` since 2026-12-23 (`48c104c3`), at the owner's
 request after a day of quick pushes. The cancelling was seen on `main`
-with the two pushes that followed (see Validation). The retry's rules are
-tested and the workflow ran on `main` as a dry run; it has not yet met a
-real shortage there.
+with the two pushes that followed, and the retry met its first real
+shortage the same evening (see Validation).
 
 **Inherited behaviour:** upstream has no release workflow. The fork's
 `Native builds and provenance` and `Browser build and Pages` workflows each
@@ -96,7 +95,13 @@ waits for a macOS runner and re-runs.
   as a dry run on the run of `1cd4fcad`, it read that run's jobs and
   annotations with the workflow's own token and answered "a newer commit
   is on the branch", which it gives only after finding the unclaimed job.
-- **Not tried:** the re-run call itself with the workflow's own token
-  (`actions: write`); GitHub's documentation does not state the
-  permission. If it is refused, the retry job fails visibly and nothing
-  else changes. A real shortage on the newest run will be its first use.
+- **The retry's first real use (2026-12-23, the run of `d1bb7805`):** no
+  macOS runner took the job, and GitHub gave it up after 15 minutes
+  (21:17 to 21:32 UTC), every other job having passed. The retry workflow
+  started 4 seconds after the run ended red and re-ran the job with the
+  workflow's own token, which settles that `actions: write` is enough.
+  The second attempt went the same way (to 21:47) and was re-run again.
+  A run's end after a re-run does start the workflow once more; that
+  start waited behind the first in their group, as intended. The third
+  attempt was still waiting for a runner when the next push superseded
+  the run, so this use did not end in a release of its own.
