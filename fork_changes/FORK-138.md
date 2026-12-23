@@ -3,8 +3,10 @@
 **Status:** implemented on 2026-12-23 at the owner's request, after
 [FORK-136](FORK-136.md)'s links to RetroAchievements' site. Built for
 Windows. Its rule is checked by a harness; the pointer itself can be seen
-only in a window that has the keys, so it waits for the owner's look.
-Linux and macOS take the same path and were not run.
+only in a window that has the keys, so no session saw it. The owner had
+the build of `22c3d411` installed as the main game and, asked whether the
+hand looked right, said to push it. Linux and macOS take the same path
+and were not run.
 
 **Inherited behaviour:** upstream's menus draw the game's own red reticle
 (`frontDrawCursor`, and the watch's quarter-size copy of it) wherever the
@@ -115,6 +117,10 @@ over a link, stands exactly where it would be drawn
   --no-defects` and `test_lp64_overlays.py` pass.
 - The Windows build has no warning with `GE_RETROACHIEVEMENTS` off, on,
   and on with the test switch.
-- **Not seen from here:** the hand itself, on any row, in either menu. A
-  game picture does not hold the system's pointer, and it comes up only
-  in a window that has the keys.
+- **Not seen from a session:** the hand itself, on any row, in either
+  menu. A game picture does not hold the system's pointer, and it comes
+  up only in a window that has the keys.
+- **The owner's look (2026-12-23):** on the installed Windows build of
+  `22c3d411` the owner approved the push when asked whether the hand
+  looked right. Which rows and which of the two menus were tried was not
+  said.
