@@ -1950,9 +1950,11 @@ challenge cards open at once; and the real set's rich presence line.
 - A picture, hidden, of the test build's Achievements page in the
   folder: the row above Reset This Page, with its help line under the
   crosshair. **The watch's row was not pictured**: three hidden runs did
-  not get the watch open. **No press was made in the game**, since a
-  press opens a browser on the owner's desktop; that a browser comes,
-  and that the page is the game's, are the owner's to try.
+  not get the watch open. **No press was made in the game** by this
+  work, since a press opens a browser on the owner's desktop.
+- **Tried by the owner (2026-12-23)**, Windows, the installed build of
+  commit `7cd04f61`: the row opened Chrome at the right page. The
+  watch's row, Linux, macOS and a Steam Deck have not been tried.
 - `ra_stub_server.py` against the test build: PASS over its four runs.
 - The 64-bit gate over five trees: CI's three compiled 403, 454 and 452
   files, none failed, with `narrowing --check` (0), `unprototyped
