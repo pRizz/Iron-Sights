@@ -1,9 +1,10 @@
 # FORK-139 — CI: a newer push cancels the older run's jobs, and a job no runner took is retried
 
-**Status:** written on 2026-12-23 at the owner's request, after a day of
-quick pushes. The retry's rules are tested and were tried, without
-re-running anything, on two real runs. Neither the cancelling nor a real
-retry had been seen on `main` when this was written (see Validation).
+**Status:** on `main` since 2026-12-23 (`48c104c3`), at the owner's
+request after a day of quick pushes. The cancelling was seen on `main`
+with the two pushes that followed (see Validation). The retry's rules are
+tested and the workflow ran on `main` as a dry run; it has not yet met a
+real shortage there.
 
 **Inherited behaviour:** upstream has no release workflow. The fork's
 `Native builds and provenance` and `Browser build and Pages` workflows each
@@ -83,9 +84,19 @@ waits for a macOS runner and re-runs.
 - GitHub concluded both attempts of `22c3d411`'s run that no macOS
   runner took as "failure", the job itself as "cancelled": the retry
   workflow starts on a run that ended "failure".
-- **Not yet seen on `main`:** a newer push cancelling an older run's
-  jobs, and the retry workflow started by a run's end.
+- **Cancelling, on `main`:** `48c104c3` was pushed, and `f885ee3e`
+  about four minutes later, while the first run's harness leg was running
+  and its macOS job waited for a runner. Within 45 seconds both were
+  cancelled, the first run's `publish` was skipped and the run ended
+  "cancelled"; its browser build was cancelled and its deploy skipped;
+  the second push's runs started at once. The nine jobs of the first run
+  that had finished were left as they were.
+- **The retry workflow, on `main`:** the cancelled run's end started it,
+  and it was skipped, as a run that ended "cancelled" is. Started by hand
+  as a dry run on the run of `1cd4fcad`, it read that run's jobs and
+  annotations with the workflow's own token and answered "a newer commit
+  is on the branch", which it gives only after finding the unclaimed job.
 - **Not tried:** the re-run call itself with the workflow's own token
   (`actions: write`); GitHub's documentation does not state the
   permission. If it is refused, the retry job fails visibly and nothing
-  else changes.
+  else changes. A real shortage on the newest run will be its first use.
