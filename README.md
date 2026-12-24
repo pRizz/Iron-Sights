@@ -163,6 +163,20 @@ See [Playing](#playing) below for controls and settings.
 
 The underlying port is a work in progress built from the N64 decompilation. It runs on Windows and Linux and reads its game data from your own copy of the US cart.
 
+## Download counts
+
+<!-- Drawn every night by scripts/port/download_stats.py on the download-stats branch (FORK-145). -->
+<p align="center">
+  <a href="https://github.com/pRizz/Iron-Sights/tree/download-stats"><img src="https://raw.githubusercontent.com/pRizz/Iron-Sights/download-stats/downloads.svg" width="880" alt="Chart of Iron Sights downloads over time: the total, and Windows, Linux, Steam Deck and macOS, counted every night"></a>
+</p>
+
+How many times the game's packages have been fetched from this repository's releases, all
+builds together, as GitHub counts them: a new player, the game updating itself and a mirror
+all count the same, and the browser version is not a download. GitHub keeps only running
+totals, so a job writes them down every night; the days before it began are an estimate that
+places each build's downloads on the day the build came out. Click the chart for
+[the figures as tables](https://github.com/pRizz/Iron-Sights/tree/download-stats), file by file.
+
 ## AI Disclaimer
 
 Claude was used in the making of this project. If you don't agree with this, please do not download either the executables or the source.

@@ -1,0 +1,77 @@
+name: Download counts
+
+# GitHub counts each download of a release's files and keeps only the running
+# total. This writes the totals down every night, so that the days can be told
+# apart, and redraws the chart the README shows (FORK-145). The figures and
+# the chart live on their own branch: a commit to main every night would
+# start a release run and sit in front of every push.
+# scripts/port/download_stats.py has the rules; releases.md has the guide.
+
+on:
+  schedule:
+    # 07:23 UTC, off the hour: GitHub starts scheduled runs late when many
+    # are due at once. The count is recorded under the UTC day it ran on.
+    - cron: "23 7 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time: two runs would both commit on top of the same branch head.
+concurrency:
+  group: download-stats
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  STATS_BRANCH: download-stats
+
+jobs:
+  count:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      # The default branch's copy of the scripts; the token is kept out of
+      # the checkout and given only to the step that pushes.
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/port/download_stats.py
+            scripts/port/download_stats_chart.py
+          sparse-checkout-cone-mode: false
+      - name: Get the counts branch
+        run: |
+          remote="https://github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$remote" "$STATS_BRANCH" >/dev/null; then
+            git clone --quiet --depth 1 --branch "$STATS_BRANCH" "$remote" "$RUNNER_TEMP/stats"
+          else
+            echo "No $STATS_BRANCH branch yet: this run starts it."
+            git init --quiet --initial-branch "$STATS_BRANCH" "$RUNNER_TEMP/stats"
+          fi
+      - name: Count the downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/port/download_stats.py update --data "$RUNNER_TEMP/stats" --repo "$GITHUB_REPOSITORY" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Commit the night's count
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}/stats
+        run: |
+          git add --all
+          if git diff --cached --quiet; then
+            echo "Nothing changed since the last count."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit --quiet --message "Download counts, $(date --utc +%F)"
+          basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 --wrap=0)
+          echo "::add-mask::$basic"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" \
+              push --quiet "https://github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${STATS_BRANCH}"

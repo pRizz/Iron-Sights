@@ -415,6 +415,13 @@ from there. A worktree's gallery run passes its own executable.
   `retry-unclaimed-jobs.yml` runs it again, up to three times. Re-run by
   hand only after that, and only on the newest run: a re-run of an older
   run cancels the newer run's jobs.
+- The `download-stats` branch (FORK-145) belongs to the nightly
+  `download-stats.yml` job, which writes each release file's download
+  count and the README's chart there. Never edit, rebase, merge or delete
+  it by hand, and never treat it as a stale branch: its history is the
+  only record of each night's count. Change the chart or the counting in
+  `scripts/port/download_stats.py` and `download_stats_chart.py` on
+  `main`; the next run redraws from the stored figures.
 - Web target work follows the accepted [plan](scripts/port/web_target_plan.md) and
   [milestone progress](scripts/port/web_target_progress.md). Read both before
   resuming; update only the relevant stable milestone block with changes,

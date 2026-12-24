@@ -188,6 +188,54 @@ only for its own attestation. `VERIFY.txt` describes checking the expected
 repository, commit, workflow and branch. Provenance identifies the workflow
 that produced the bytes; it is not an Authenticode signature or a security audit.
 
+## Download counts
+
+GitHub counts each download of a release's files and gives the running total
+through its public API (`download_count` on each asset of
+`GET /repos/{owner}/{repo}/releases`). It keeps no history, so
+`.github/workflows/download-stats.yml` writes the totals down every night at
+07:23 UTC and redraws the chart in the README (FORK-145). It runs
+`python3 scripts/port/download_stats.py update --data DIR`, where `DIR` is a
+checkout of the `download-stats` branch, and commits what changed there. The
+branch holds only what the job writes, and a person never edits it:
+
+- `ledger.json`: the highest count seen for each file of each release, a line
+  a release. Totals are sums over the ledger, so they only ever rise: a
+  deleted release, or a file uploaded again under the same name, keeps the
+  count it was last seen with.
+- `history.jsonl`: a line a day with the total for each file name, every file
+  included. `"source": "counted"` is a night the job ran.
+  `"source": "release-date"` is the estimate the first run wrote for the days
+  before it: each release's downloads, placed on the day it was published.
+  The estimate is never redrawn from later counts.
+- `downloads.svg`: the chart, from `download_stats_chart.py`. It counts game
+  packages only (the `.zip`, `.AppImage`, `.tar.gz` and `.dmg` files), by
+  platform; checksums, build records and provenance are left out of it.
+- `README.md`: the same figures as tables, file by file.
+
+A count is one fetch of a file. The in-game updater fetches the same packages
+(see [In-game updates](#in-game-updates)), so a player who updates is counted
+again, and mirrors and bots are counted too. The browser build is not a
+download and has no count.
+
+To count by hand, or to see the chart before a change to it lands:
+
+```sh
+python scripts/port/download_stats.py update --data /tmp/stats   # a fresh folder makes its own estimate
+python scripts/port/download_stats.py render --data /tmp/stats   # redraw after editing the chart
+gh workflow run download-stats.yml -R pRizz/Iron-Sights --ref main
+```
+
+Without a token GitHub allows 60 requests an hour, and a count takes one for
+every 100 releases; `GH_TOKEN` or `GITHUB_TOKEN` lifts that. A new platform's
+package needs a row in `PLATFORMS` (`download_stats.py`), added at the end so
+the existing lines keep their colours; `test_download_stats.py` fails until
+every package the release uploads has one. A night the job misses leaves no
+line for that day and the chart's lines run straight across it; the next
+night's total is still right, since GitHub's counts are running totals.
+A release GitHub no longer lists, for whatever reason, keeps its last count
+in the ledger.
+
 ## Local preparation and About
 
 `scripts/port/build_info.py` stamps UTC time, build count, full commit, branch,
