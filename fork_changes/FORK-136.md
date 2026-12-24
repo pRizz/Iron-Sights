@@ -26,8 +26,9 @@ On its evidence the owner put Reinforcements above Original on the
 fair-play list the same day, and decided that an unlock lost at exit
 stays as it is. RA-MAC is built and checked on the Mac (2026-12-23,
 "macOS (RA-MAC)" below), with the owner's login and play-test there
-open. RA-TV is not started, and nor is RA-005 (the release). The browser build has no achievements for now
-("The other platforms" below). The
+open. RA-TV is not started, and nor is RA-005 (the release). The
+browser build has no achievements for now ("The other platforms"
+below). The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
@@ -2527,7 +2528,8 @@ run was hidden, silent and kept to a folder of its own.
   game's root is `~/Library/Application Support/Iron Sights`
   (`portInitRootDir`); the file is no default the package carries, so
   `portMacSeedDefaults` has nothing to add. A one-off run (a scratch
-  script, not committed) put the test build in a stand-in bundle
+  script, removed afterwards and not committed, so this result is not
+  one a reader can run again) put the test build in a stand-in bundle
   (`macos_platform_cases.make_bundle`) with a home of its own and
   logged in against the stand-in server: the root was that home's
   `Library/Application Support/Iron Sights`, the login file was there
@@ -2538,17 +2540,25 @@ run was hidden, silent and kept to a folder of its own.
   `scripts/port/ra_coverage.py` started the game with
   `GE_WINDOW_HIDDEN=1` alone. On a Mac each run now also gets
   `SDL_VIDEODRIVER=cocoa`, `SDL_MAC_BACKGROUND_APP=1` and a `HOME` and
-  `GE_ICON_CACHE_DIR` inside its run folder (`run_environment`), and
-  `--env` may not name those five (`refused_env`). Off Windows the two
-  login runs check that the login file is mode 600 in a folder of mode
-  700 (`login_private`). The tool's pattern for a well-formed
+  `GE_ICON_CACHE_DIR` inside its run folder (`run_environment`), set
+  last so that nothing given to the run overrides them, and `--env` may
+  not name those five (`refused_env`). On every host a run is given no
+  `GE_DATA_ROOT`, inherited or by `--env` (`launch_environment`): an
+  absolute one takes the game's root from the run folder, where the
+  tools' checks read and where a Mac's run must stay. The review of
+  this change found that gap; a rerun of the five runs with a decoy
+  `GE_DATA_ROOT` inherited passed and left the decoy empty. Off Windows
+  the two login runs check that the login file is mode 600 in a folder
+  of mode 700 (`login_private`); that check has run on the Mac only,
+  not yet on Linux. The tool's pattern for a well-formed
   User-Agent takes `(macOS)`: the first Mac run passed every check but
   that one. `ra_coverage.py` keeps a Mac's report in
   `build/mac/ra-study` and has no default `--login` there, since a
   bundled game's login is in the player's folder, which no automated
   run reads: it takes the file of the development tree the owner
-  logged in from. Other hosts' runs are as they were.
-  `scripts/port/test_ra_stub_server.py` (new, 23 tests, no ROM) holds
+  logged in from. Apart from the mode check, the dropped
+  `GE_DATA_ROOT` and the wider pattern, other hosts' runs are as they
+  were. `scripts/port/test_ra_stub_server.py` (new, 30 tests, no ROM) holds
   these and is named in the workflow's test list.
 - **CI.** The `macos-arm64-tests` job configures its video tree with
   `-DGE_RETROACHIEVEMENTS=ON`, so Apple clang compiles the client and
@@ -2585,12 +2595,15 @@ run was hidden, silent and kept to a folder of its own.
     `~/Library/Application Support/Iron Sights` and the icon cache
     beside it was the same after the runs as before them.
 - **The Linux gate, for the build edit.** In the aarch64 container (GCC
-  13.3): the headless and video trees and a third with the switch and
-  the study switch compiled 405, 456 and 502 files with none failed,
-  with no narrowing, the 3 allowed unprototyped calls and the 24
-  allowed truncating casts; `lp64_overlays.py check --no-defects`
-  passes. No C or C++ file changed, so `compare_win32.py` was not owed
-  and was not run.
+  13.3), in three temporary trees under the worktree's `build/lp64`,
+  removed afterwards: the headless and video trees and a third with the
+  switch and the study switch compiled 405, 456 and 502 files with none
+  failed, with no narrowing, the 3 allowed unprototyped calls and the
+  24 allowed truncating casts; `lp64_overlays.py check --no-defects`
+  passes. `compare_win32.py`, which the rules ask of an edit to a
+  shared file, was not run: the edit is a comment and a condition that
+  reads the same for a Windows tree (`APPLE` was false there and the
+  system's name is not `tvOS`), and no C or C++ file changed.
 - **Not run, and why.** The late-load audit: a harness run never starts
   the client, and nothing loads at a different time on a Mac. A
   benchmark and the hand gallery: no drawing or per-frame code changed.
@@ -2606,8 +2619,9 @@ run was hidden, silent and kept to a folder of its own.
   window and in fullscreen; a controller; and a real bundle with the
   switch on, which no release tree has until RA-005. The 64-bit map was
   compared on Windows x64 and read on Linux x86_64 (RA-X64); on arm64 it
-  has been compiled and has answered the stand-in set's one address,
-  nothing more.
+  has been compiled and has met the stand-in set's two addresses,
+  answering the one in the map and refusing the one in the heap as
+  every build does, nothing more.
 - **The owner's list on the Mac.** From a development tree, whose root
   is its own folder and not the player's: log in from Options,
   Achievements with the on-screen keyboard; earn one achievement on

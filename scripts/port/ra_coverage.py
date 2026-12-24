@@ -100,7 +100,7 @@ def run(exe, rom, login, folder, seconds, visible, stage=None, frames=None, shot
         env['GE_RA_STUDY_FRAMES'] = str(frames)
     if shots is not None:
         env['GE_SHOT'] = str(shots)
-    env.update(ra_stub_server.run_environment(folder, visible))
+    env = ra_stub_server.launch_environment(env, folder, visible)
     log = folder/'log.txt'
     try:
         with open(log, 'w', encoding='utf-8') as out:

@@ -45,7 +45,9 @@ baserom.u.z64 in the repository root or the main checkout's).
 On a Mac (RA-MAC) the game is a development tree's
 (`--exe build/mac/ra-test/IronSights`), and each run also stays out of the
 Dock and has a home and a weapon icon cache inside its own folder
-(run_environment), so nothing in the real home is read or written. Off
+(run_environment), set last so that --env cannot undo them. No run on any
+host is given a GE_DATA_ROOT, which would take the game's root from the run
+folder (launch_environment). Off
 Windows the two login runs also check that the login file is its owner's
 alone (login_private). scripts/port/test_ra_stub_server.py tests both.
 """
@@ -322,9 +324,23 @@ def run_environment(folder, visible, platform=sys.platform):
     return env
 
 
+# An absolute GE_DATA_ROOT takes the game's root (port/src/main.c) from the run folder, where
+# every check here reads and where a Mac's run must stay: no run is given one, on any host.
+ROOT_ENV = 'GE_DATA_ROOT'
+
+
 def refused_env(extra, platform=sys.platform):
-    """The names in EXTRA, a run's --env, that PLATFORM's runs set themselves."""
-    return sorted(name for name in extra if name in REFUSED_ENV) if platform == 'darwin' else []
+    """The names in EXTRA, a run's --env, that a run on PLATFORM sets or clears itself."""
+    own = REFUSED_ENV if platform == 'darwin' else ()
+    return sorted(name for name in extra if name in own or name == ROOT_ENV)
+
+
+def launch_environment(env, folder, visible, platform=sys.platform):
+    """The environment a run of the game in FOLDER starts with: ENV without GE_DATA_ROOT, then
+    run_environment's set, last, so that nothing a caller or the shell gave overrides it."""
+    launched = {name: value for name, value in env.items() if name != ROOT_ENV}
+    launched.update(run_environment(folder, visible, platform))
+    return launched
 
 
 def login_private(folder, platform=sys.platform):
@@ -361,7 +377,7 @@ def run_game(exe, rom, folder, host, seconds, visible, how, done, ini=b'', switc
         env.update(GE_CONSOLE='1', GE_CONCMD=f'ra login {USER}', MIDAS_RA_TEST_PASSWORD=PASSWORD)
     env.update(switches or {})
     env.update(extra or {})
-    env.update(run_environment(folder, visible))
+    env = launch_environment(env, folder, visible)
     log = folder/f'{how}.txt'
     try:
         with open(log, 'w', encoding='utf-8') as out:
@@ -420,7 +436,7 @@ def main():
         parser.error('--env takes NAME=VALUE')
     extra = dict(item.split('=', 1) for item in args.env)
     if refused_env(extra):
-        parser.error(f"--env cannot set {', '.join(refused_env(extra))}: a run on a Mac sets them itself")
+        parser.error(f"--env cannot set {', '.join(refused_env(extra))}: each run sets or clears it itself")
     rom = find_rom()
     server = start_server()
     host = f'http://127.0.0.1:{server.server_address[1]}'

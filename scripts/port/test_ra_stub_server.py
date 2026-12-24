@@ -75,7 +75,58 @@ class RunEnvironmentTests(FolderCase):
         self.assertEqual(list(self.folder.iterdir()), [])
 
 
+class LaunchEnvironmentTests(FolderCase):
+    def test_an_inherited_data_root_is_dropped_on_a_mac(self):
+        # Arrange (an absolute GE_DATA_ROOT takes the game's root from the run folder: main.c)
+        inherited = {'GE_DATA_ROOT': '/somewhere/real', 'GE_ROM': '/a/rom'}
+        # Act
+        env = stub.launch_environment(inherited, self.folder, False, 'darwin')
+        # Assert
+        self.assertNotIn('GE_DATA_ROOT', env)
+
+    def test_an_inherited_data_root_is_dropped_on_linux(self):
+        # Act
+        env = stub.launch_environment({'GE_DATA_ROOT': '/somewhere/real'}, self.folder, False, 'linux')
+        # Assert
+        self.assertEqual(env, {'GE_WINDOW_HIDDEN': '1'})
+
+    def test_what_a_mac_run_sets_wins_over_what_it_was_given(self):
+        # Arrange
+        given = {'HOME': '/Users/someone', 'GE_ICON_CACHE_DIR': '/Users/someone/cache', 'SDL_MAC_BACKGROUND_APP': '0'}
+        # Act
+        env = stub.launch_environment(given, self.folder, False, 'darwin')
+        # Assert
+        self.assertEqual((env['HOME'], env['GE_ICON_CACHE_DIR'], env['SDL_MAC_BACKGROUND_APP']),
+                         (str(self.folder/'home'), str(self.folder/'icons'), '1'))
+
+    def test_the_rest_of_what_it_was_given_is_kept(self):
+        # Act
+        env = stub.launch_environment({'GE_ROM': '/a/rom', 'GE_SHOT': '120'}, self.folder, True, 'win32')
+        # Assert
+        self.assertEqual(env, {'GE_ROM': '/a/rom', 'GE_SHOT': '120'})
+
+    def test_the_environment_it_was_given_is_not_changed(self):
+        # Arrange
+        given = {'GE_DATA_ROOT': '/somewhere/real'}
+        # Act
+        stub.launch_environment(given, self.folder, False, 'darwin')
+        # Assert
+        self.assertEqual(given, {'GE_DATA_ROOT': '/somewhere/real'})
+
+
+    def test_a_mac_refuses_from_env_every_name_its_runs_set(self):
+        # Arrange
+        asked = dict.fromkeys(stub.run_environment(self.folder, False, 'darwin'), 'x')
+        # Act / Assert
+        self.assertEqual(stub.refused_env(asked, 'darwin'), sorted(asked))
+
+
 class RefusedEnvTests(unittest.TestCase):
+    def test_every_host_refuses_a_data_root(self):
+        for platform in ('darwin', 'linux', 'win32'):
+            self.assertEqual(stub.refused_env({'GE_DATA_ROOT': '/x', 'GE_SHOT': '1'}, platform), ['GE_DATA_ROOT'])
+
+
     def test_a_mac_refuses_the_variables_that_hide_and_place_a_run(self):
         # Arrange
         asked = {'GE_SHOT': '120', 'HOME': '/elsewhere', 'GE_WINDOW_HIDDEN': '0'}
