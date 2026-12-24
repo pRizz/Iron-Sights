@@ -28,8 +28,10 @@ stays as it is. RA-MAC was built and checked on the Mac on 2026-12-23
 ("macOS (RA-MAC)" below) and marked done by the owner on 2026-12-24,
 after two sessions there in which the login, three unlocks, the
 restart by the token, View on RetroAchievements and the logout worked.
-RA-TV is not started, and nor is RA-005 (the release). The browser
-build has no achievements for now ("The other platforms" below). The
+RA-TV was designed with the owner on 2026-12-24 (the plan's "RA-TV -
+Apple TV") and is not built; RA-005 (the release) is not started. The
+browser build has no achievements for now ("The other platforms"
+below). The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each

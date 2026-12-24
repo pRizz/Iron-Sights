@@ -302,6 +302,46 @@ that opens a browser has nothing to open there. The build switch stops
 refusing a tvOS tree. It reaches only the builder's own install, as every
 Apple TV build does.
 
+Designed with the owner on 2026-12-24, from a reading of the code at
+`main` 94e21165. One way was sensible: fill the Apple TV's gaps behind
+the interfaces the other builds use. The system's keyboard was refused
+(the game takes the remote's presses, the note at `PORT_OSK_ROWS`), and
+so were a paired keyboard's typing and paste.
+
+- **Requests.** `port_tvos_http.m` gains a request form beside its
+  download: a GET or a POST with the caller's User-Agent and content
+  type, the server's status, the body of an answer of any status, and a
+  30 s limit on the whole request as libcurl's has. The download keeps
+  dropping an error page. `platform_request_transport`
+  (`port/fast3d/enhanced_fonts_http.cpp`) returns it on tvOS.
+- **The login file** `Data/RetroAchievements/login.ini` joins the
+  store's list whether or not the client is built, so a build without
+  the switch keeps a stored login. It is written back with mode 600 in
+  a folder of mode 700, stored as soon as it is saved, and taken out of
+  the store as soon as a logout removes it, so that a game ended just
+  after a logout does not come back logged in.
+- **Badge pictures** stay in the caches folder and are fetched again
+  after tvOS empties it: the set's 161 are 1.03 MB on the Mac, the store
+  holds 400 KB and tvOS ends an app at 1 MB of preferences.
+- **The client** names its system `tvOS`, and on tvOS alone is given a
+  clock of real time: rcheevos falls back to `clock()`, the processor's
+  time, for an Apple target that is not a Mac, which would slow its
+  pings and timers.
+- **Rows.** View on RetroAchievements is already left out of both menus
+  on tvOS. The login keyboard's symbols and masked field have never
+  been compiled there; they are walked with the remote and a controller.
+- **Builds.** The switch takes a tvOS tree with picture; CI's two tvOS
+  video trees get it, with no tree added. `ra_stub_server.py` runs the
+  game in the tvOS simulator.
+- **The scheduled update** (`tvos_update.py`) builds without the switch
+  until the owner marks RA-TV done, and with it from then on (owner
+  decision, 2026-12-24): it reaches only the owner's Apple TV. Until
+  then a scheduled run replaces a hand-installed build that has the
+  client; the stored login stays.
+- **The owner's part,** on the Apple TV, each install asked for first
+  since it wakes the television: a login with the remote, an
+  achievement earned, a relaunch that logs in by the token, a logout.
+
 **RA-005 - Release.** The owner sends the User-Agent to RAdmin; licences in
 the packages; `README.md` and `START-HERE.txt`; the switch on in CI for
 each platform whose milestone above is done; the `WHATS_NEW.md` line; an
@@ -380,5 +420,5 @@ the login in the browser's storage, and a login by touch.
 | RA-004 | Done (2026-12-23, on the owner's word after play-testing the installed builds) | The Achievements subsection in both menus (Account, Achievement List, Achievement Pop-ups, Challenge Marks, Unlock Sound, Reset This Page), the account page, the login keyboard on keyboard, mouse and gamepad, the list, and badges fetched and kept when a set loads and made ready in the menus and each stage's load. **After the owner's first look (2026-12-22):** the folder's list, one run of about 35 screens with the earned last, became an index of groups, each on a page of its own (Earned, Challenges Under Way, Almost There, a mission each, General, Cannot Be Earned Here), with badges two rows high (36 units, the owner's choice over three rows). **Confirmed by the owner (2026-12-22):** the watch's list is the mission being played and its Account page does not log in (no keyboard there); an achievement not yet earned shows its own badge drawn dark, not RetroAchievements' grey one; browser touch is unsupported, since the browser build cannot have achievements yet. **The owner's play-tests (2026-12-22 and 23):** the first found only locked achievements in the list, which led to the groups, the two-row badges and the share earned; the last tried View on RetroAchievements, which opened the browser at the game's page, and the owner marked the milestone done. **Not verified by this work** (the owner did not say which of these were tried): the keyboard and the pages on a controller, the watch's pages by hand, and RetroAchievements' own badge files, since no request went to it from a session; every picture here is from a hidden run that put the page up by a switch. Checked by `test_ra_menu.sh` (new) and `test_ra_client.sh` at 32 and 64 bits, by `ra_stub_server.py --exe` with stand-in badges, and by hidden captures; FORK-136 has the figures. |
 | RA-X64 | Done (2026-12-23) | Added 2026-12-23 with RA-MAC and RA-TV, before RA-005 (owner decision). Windows x64 and Linux x86_64 build and run with the switch. The study report reads the real set on both: 141 achievements, 0 unsupported, the same report as the 32-bit build's. The map's answers were compared with the 32-bit build's over 599 addresses of every region in 27 cases (the 20 missions, six again without invincibility, the title): in 26 the two simulation traces are identical and none of 771,512 answers differs; Jungle differs because the 32-bit game plays it differently (FORK-089's special-portal walk), and with that one recorded patch on a temporary 32-bit build its traces match and none of its 29,351 answers differs. Linux: the four harnesses pass at both widths and the stand-in server check passes, the first POST by Linux's request code. One fault fixed: a macro redefinition warning in `port_ra_memmap_us.c`. **Left to the owner:** (1) the fair-play list: Reinforcements above Original renumbers a level's props, which 3 achievements read by number, and it, Visual Dead Bodies Kept, Explosive Rounds at Visual and Unlimited Explosions change which slot a later guard or prop takes; none was on the list (the slot-number achievements are 5, not 13). **Decided the same day: Reinforcements above Original pauses achievements** (decision 1, added); the other three stay off the list. (2) An unlock still waiting when the game closes is lost; while the game runs it is sent again until accepted. **Decided the same day: it stays as it is**, with nothing kept across runs. (3) The play-test list in FORK-136. Not covered: the alarm pointer while an alarm sounds, a real display on Linux, play on either 64-bit build. |
 | RA-MAC | Done (2026-12-24) | Built and checked on the Mac on 2026-12-23, and marked done by the owner after two sessions of play there. On an Apple M4 Max, macOS 27.2.1, Apple clang 21.0.0. The build switch takes a macOS tree and refuses an Apple TV one (two configure tests). No file under `src/` or `port/` changed: the client compiles on the Mac with no warning in its code, the gate compiles the switch-on tree's 498 files with none failed, and the narrowing check finds nothing new. `ra_stub_server.py` against a Mac test build passes its five runs in 54 s (the password in a POST body, the token with its ping, the two setting pauses, the debug switch) as `IronSights/1175-g522945285 (macOS) rcheevos/12.5`: the first POST by the Mac's libcurl. A run from a stand-in bundle with a home of its own left the login in that home's `Library/Application Support/Iron Sights`, mode 600 in a folder of mode 700, and the password nowhere. The 20-mission smoke passes on the switch-on tree, and no run touched the real player's folder or icon cache. The two ROM tools follow the Mac's run rules and give no run a `GE_DATA_ROOT` (`test_ra_stub_server.py`; a fresh review of the change found that gap, closed before the push), and CI's macOS video tree has the switch on. The bundle run was a one-off script, since removed. **Not covered by any run:** HTTPS to RetroAchievements through the Mac's libcurl (the stand-in server is plain http), the real set on a Mac, a login typed by hand, play, View on RetroAchievements and the pointer after it, and a real bundle with the switch on (no release tree has it). Those are the owner's part; FORK-136 has the list. **The owner's two sessions (2026-12-24):** the login by password succeeded over HTTPS against the real server, the set read as 141 achievements with 0 unsupported, the 161 badges were made ready, and three achievements earned on Dam (Secret Agent) were awarded and acknowledged, with no late-load line during the mission; the next start logged in by the token, View on RetroAchievements opened two pages (the first for one 310 ms frame in the menus), and the logout removed the login file. The owner reported that typing and paste both worked in the login keyboard (FORK-142). Not reported when the owner marked it done: the pointer after the browser and a windowed run. The study report was not run: the two sessions printed its expected figures, and it needs a stored login. |
-| RA-TV | Not started | |
+| RA-TV | Designed (2026-12-24); not built | The design is in "RA-TV - Apple TV" above, approved by the owner that day. |
 | RA-005 | Not started | Follows RA-X64, RA-MAC and RA-TV. The browser build is not supported for now (decision 3, 2026-12-23). |
