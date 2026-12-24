@@ -897,7 +897,10 @@ jobs:
       # a change that breaks them fails here. SDL2 for tvOS is the macOS
       # build's pinned archive (restored above) with the scene patch, built by
       # tvos_build.py for each SDK; its prefixes are cached by what they are
-      # built from. Nothing runs in a simulator (TV-005).
+      # built from. Nothing runs in a simulator (TV-005). Both carry the
+      # RetroAchievements client (RA-TV, FORK-136), so that Apple clang
+      # compiles it for tvOS and its link is checked; no tvOS tree is
+      # uploaded, and the releases stay without it until RA-005.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: restore-tvos-sdl
         with:
@@ -910,9 +913,9 @@ jobs:
         run: |
           python3 scripts/port/tvos_build.py sdl --sdk appletvsimulator
           python3 scripts/port/tvos_build.py sdl --sdk appletvos
-          cmake -S . -B build/tvos/video -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON
+          cmake -S . -B build/tvos/video -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON
           cmake --build build/tvos/video
-          cmake -S . -B build/tvos/video-device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON
+          cmake -S . -B build/tvos/video-device -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/tvos.cmake -DGE_TVOS_SDK=appletvos -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON
           cmake --build build/tvos/video-device
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.restore-tvos-sdl.outputs.cache-hit != 'true'

@@ -2346,3 +2346,18 @@ From TV-001 Task 1, `python3 scripts/port/test_tvos_cmake.py`, from Task
 2 `python3 scripts/port/test_tvos_sim.py`, and each task's check as the
 paragraphs above record them; `fork_inventory.py`
 and the relative links were checked.
+
+**For the achievements client (RA-TV, 2026-12-24,
+[FORK-136](FORK-136.md)).** Two of this entry's pieces grew. The
+request code has a second entry beside the download,
+`portTvosHttpRequest` (`port/src/port_tvos_http.m`): a GET or a POST
+with the caller's User-Agent and content type that hands back the
+status and keeps an error answer's body; `portTvosHttpGet` is
+unchanged, and `test_tvos_http.sh` has 12 cases for the new entry
+beside the download's 8. The store's set has one private file,
+`Data/RetroAchievements/login.ini` (`kPrivateFiles` in
+`port/src/port_tvos_store.m`), written back with mode 600 into a
+folder of mode 700; `test_tvos_store.sh` now compiles
+`port/src/port_ra_login.c` with the store for its seven cases. The
+achievements' badge pictures stay in the caches folder only, as the
+packs do. FORK-136's "Apple TV (RA-TV)" has the checks.

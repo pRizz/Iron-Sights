@@ -417,6 +417,28 @@ menu, and the icons are made again at the next start.
 
 Saves stay on this Apple TV: they are not synced through iCloud.
 
+### Achievements
+
+A build made with `-DGE_RETROACHIEVEMENTS=ON` has RetroAchievements
+(FORK-136, RA-TV); no build has it by default, and the scheduled update
+below installs one without it until the owner marks RA-TV done. Add the
+switch to the `cmake -S` line under "Build". Log in from Options >
+Achievements with the remote on the on-screen keyboard: the name, then
+the password, which is sent once and never kept.
+
+The login is a token in `Data/RetroAchievements/login.ini`. It is kept
+in the system's preferences with the saves, readable by the game alone,
+so it survives tvOS emptying the caches; logging out removes it from
+both places at once. The achievements' badge pictures stay in the
+folder only and are fetched again when they are gone. There is no View
+on RetroAchievements row: an Apple TV has no browser.
+
+`python3 scripts/port/tvos_sim.py run -- python3
+scripts/port/ra_stub_server.py --exe build/tvos/ra-test/IronSights`
+runs a test build (`-DGE_RA_TEST=ON` as well) against a stand-in server
+in the simulator, with your ROM in `GE_ROM`; it takes about six
+minutes.
+
 ## Playing
 
 - **A controller** plays as on other platforms, and takes player 1 from

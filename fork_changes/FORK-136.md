@@ -29,7 +29,9 @@ stays as it is. RA-MAC was built and checked on the Mac on 2026-12-23
 after two sessions there in which the login, three unlocks, the
 restart by the token, View on RetroAchievements and the logout worked.
 RA-TV was designed with the owner on 2026-12-24 (the plan's "RA-TV -
-Apple TV") and is not built; RA-005 (the release) is not started. The
+Apple TV") and built and checked in the tvOS simulator the same day
+("Apple TV (RA-TV)" below); the owner's login and play on the Apple TV
+are open. RA-005 (the release) is not started. The
 browser build has no achievements for now ("The other platforms"
 below). The
 code is built only with
@@ -2760,3 +2762,158 @@ makes a mission harder never pauses.
   `lp64_overlays.py check --no-defects` pass. Not run: a mission with a
   held setting raised and put back, and a Suspend Point saved in one,
   since a run that starts a mission without the menus has no client.
+
+**Apple TV (RA-TV): built and checked in the tvOS simulator
+(2026-12-24); the owner's login and play on the Apple TV are open.**
+Designed with the owner that day (the plan's "RA-TV - Apple TV"): the
+TV's gaps are filled behind the interfaces the other platforms use, and
+nothing of the client is written twice. On an Apple M4 Max, macOS
+27.2.1, with the tvOS 27.2 simulator (Apple TV 4K, fourth generation).
+No run touched the owner's Apple TV.
+
+- **Requests.** The TV's request code only downloaded: a GET with a
+  fixed `IronSights` User-Agent that threw an error answer's body away.
+  `port/src/port_tvos_http.m` gains `portTvosHttpRequest`
+  (`port/include/port_tvos_http.h`): a GET or a POST with the caller's
+  User-Agent and content type, the answer's status handed back, and an
+  error answer's body kept, since the client reads what the server
+  says in a 401 or a 404. One request has 30 seconds in all and 30
+  without a byte. `portTvosHttpGet`, the download, behaves as before;
+  the two share `runTask` and `newCall`. In
+  `port/fast3d/enhanced_fonts_http.cpp` the tvOS branch of
+  `platform_request_transport` returns `tvos_request`, which calls it,
+  so `portHttpAsync` and the client above it are the code every other
+  platform runs.
+- **The login survives a purge; a logout does not come back.** tvOS
+  may empty the game's folder, and only the store in the app's
+  preferences survives that (FORK-123). `Data/RetroAchievements/login.ini`
+  joins the store's set as its one private file
+  (`kPrivateFiles` in `port/src/port_tvos_store.m`): written back
+  with mode 600 into a folder of mode 700, never as an ordinary file.
+  The store looks every two seconds and writes back what is missing
+  at the next start, so `port/src/port_ra_login.c` tells it at once,
+  under `GE_TVOS`: after a login is saved, and before and after a
+  logout removes the file. Without the first a game closed within two
+  seconds of a login would lose it at the next purge; without the
+  others one closed just after a logout would start logged in again.
+  A login the full store cannot take is said in the log and stays in
+  the folder. The badge pictures are not stored: they stay in the
+  folder and are fetched again after a purge (the owner's design
+  decision; 141 of them would not fit the store's 400 KB beside the
+  saves).
+- **The client names tvOS and keeps real time.** `RA_OS` in
+  `port/src/port_ra_client.c` is `tvOS` under `GE_TVOS`, so the
+  User-Agent reads `IronSights/<build> (tvOS) rcheevos/12.5`. rcheevos
+  picks its clock by a preprocessor test that finds no
+  `CLOCK_MONOTONIC` for a tvOS target (checked by preprocessing
+  `rc_client.c` for both tvOS SDKs) and falls back to `clock()`, which
+  counts processor time: its pings and retries would then come late on
+  an idle game. On tvOS only, the client is given `portRaRealMs`
+  (`clock_gettime(CLOCK_MONOTONIC)`) through
+  `rc_client_set_get_time_millisecs_function`. Other platforms keep
+  rcheevos' own clock.
+- **The build switch** takes an Apple TV tree (`CMakeLists.txt`); it
+  still refuses a browser, Xbox, comparison or lab build.
+  `scripts/port/test_tvos_cmake.py` holds both by configuring.
+- **The stand-in server's runs in the simulator.**
+  `scripts/port/ra_stub_server.py` under `tvos_sim.py run` starts each
+  run's copy of the game in the simulator (`tvos_sim.launch`), with
+  the run's variables as `simctl` passes them and the ROM the host
+  named, and ends it there. A simulator run's requests must name tvOS
+  (`agent_problems`). A login run now ends when its badges are ready
+  (`badges_settled`) and a paused run waits 30 seconds for an unlock
+  that should not come (`pause_wait`; 5 on a host): the simulator
+  draws about a frame a second, so the awards came before the badges
+  and five seconds were five frames. The game there reaches the
+  server over plain HTTP on `127.0.0.1` with no allowance in the app:
+  App Transport Security does not cover an address given as numbers.
+- **CI.** The two tvOS picture trees of the `macos-arm64-tests` job
+  are configured with `-DGE_RETROACHIEVEMENTS=ON`, so Apple clang
+  compiles the client for the simulator and the Apple TV and each
+  link is checked, with no tree added. Nothing of a tvOS tree is
+  uploaded. The job has not run with this change as this is written.
+- **Checked on the Mac and in the simulator.**
+  - `test_tvos_http.sh`: the download's 8 cases and 12 new ones for
+    the request form (a POST's agent, type and body; an empty POST; a
+    GET with the caller's agent; no agent; a 401, a 404 and a 503 as
+    answers with their bodies; a closed port; a cancel; a sink that
+    refuses). Each was seen to fail first, and two faults put in by
+    hand (the caller's type overwritten; error bodies dropped) each
+    failed their cases.
+  - `test_tvos_store.sh` compiles the real `port_ra_login.c` with the
+    store: a login restored private, stored at once when saved, gone
+    for good after a logout, gone after a logout that follows a purge,
+    back after a purge, a badge not stored, and a full store's
+    refusal. Three faults put in by hand each failed their cases.
+  - `test_ra_client.sh` links a second time with `-DGE_TVOS=1`: the
+    agent names tvOS, and `portRaRealMs` follows the wall clock, not
+    processor time (`scripts/port/test_ra_client_tvos.c`, new).
+    `test_http_transport.sh`, `test_tvos_cmake.py` (14) and
+    `test_ra_stub_server.py` (46, no ROM) pass.
+  - Three tvOS trees with the switch, each built from clean in about
+    8 seconds with no warning in a changed file: the simulator's, the
+    Apple TV's, and a simulator test tree. Each link check: 702 weak
+    references, 0 strong.
+  - `tvos_sim.py run -- ra_stub_server.py --exe
+    build/tvos/ra-test/IronSights`: all eleven runs pass in 379 s as
+    `IronSights/1191-g2e668c3c9 (tvOS) rcheevos/12.5`: the password in
+    a POST body, the token with its ping, and the nine pauses. This is
+    the first POST from the TV's request code against a server.
+  - In the simulator's app, made from the test tree and installed with
+    the ROM, against the stand-in server (a scratch script, removed
+    afterwards, so not a run a reader can repeat as it stands). The
+    game's root was the app's `Library/Caches/Iron Sights`. A login by
+    password left `login.ini` with mode 600 in a folder of mode 700
+    and three badges beside it. The first ping came 31.4 s after the
+    session began, where rcheevos asks 30: the real clock is in use.
+    With `Library/Caches` emptied while the app was not running, the
+    next start logged `ge: store: restored 3, pushed 0, 2266 bytes`,
+    logged in by the token with no password asked for, fetched every
+    badge again and left the login file private again. After `ra
+    logout` and the app ended 0.2 s after the file went, the next
+    start made no request in 75 s and had no login file. With a
+    session up, 120 s behind another app and back: no request while
+    away, one ping 2.4 s after the return and nothing else in the
+    minute after. No token and no password in any log. The app was
+    uninstalled and the staged copy with the ROM removed.
+  - `tvos_no_rom.py` on a headless tree and on the app made from the
+    switch-on tree: both stop by name without a ROM. `rom_leak.py
+    scan`: no ROM in the app.
+- **The login keyboard and the remote.** On tvOS the keyboard has five
+  rows, with no TYPE WITH KEYBOARD row (FORK-123, TV-003), and
+  [FORK-142](FORK-142.md)'s typing never starts there. The remote
+  drives it as a controller does: the touch surface is the stick,
+  Select is A and Menu is B. It was not walked with the simulator's
+  remote: a press there needs the Simulator's window in front of the
+  owner's work, and the simulator tree drew 21 game frames in 32 s
+  and never left the legal screen. The same walk was run hidden on
+  the Mac build instead, with replayed pad input of the remote's
+  shape (`GE_INPUTPLAY`, `GE_MENU=zn`, `GE_OSK=user` and `password`):
+  two letters, CAPS off and a small letter, SYM and a mark, DEL, the
+  masked field, B out of the keyboard and B out of the page, each
+  seen in a picture. The five rows and the help lines were checked by
+  reading: on tvOS the Achievements page has no View on
+  RetroAchievements row, no achievement's title is a link
+  (`portRaSiteCanOpen` is 0), and the two login rows' help names no
+  key. The real remote on the keyboard is on the owner's list.
+- **Not run, and why.** HTTPS to the real server from tvOS: no
+  automated run logs in there, so the owner's login is its first use.
+  A purge by tvOS itself: the check emptied the folder by hand. The
+  remote's own presses on the login keyboard, as above. The Apple TV
+  itself: every run was the simulator's, and an install wakes the
+  television, so it waits for the owner's say. No benchmark and no
+  late-load audit: a harness run never starts the client, the client
+  draws nothing new on tvOS, and its request thread is the one every
+  platform has.
+- **The scheduled update job (owner decision, 2026-12-24).**
+  `scripts/port/tvos_update.py` installs `main`'s tip on the owner's
+  Apple TV on Mondays and Fridays without the switch. It gets the
+  switch when the owner marks RA-TV done. Until then a scheduled run
+  replaces a hand-installed build that has the client with one that
+  has not; the stored login stays in the app's preferences and is
+  used again by the next build that has it.
+- **The owner's list, on the Apple TV:** log in with the remote on the
+  login keyboard (the name, then the masked password); the badges in
+  the Achievement List; one achievement earned on Dam, with its
+  pop-up and sound; the game closed and opened again, logged in by
+  the token; the Home screen mid-mission and back; and a logout.
