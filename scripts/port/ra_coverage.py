@@ -26,6 +26,13 @@ session may. It needs the login the owner made in the game (`ra login`),
 which it copies into the run's folder as bytes, never reads or prints, and
 deletes with the folder. The report lists what RetroAchievements' set
 reads: it stays on this machine and is never committed.
+
+On a Mac (RA-MAC) --login has no default and names the login file of the
+development tree the owner logged in from
+(build/mac/<tree>/Data/RetroAchievements/login.ini): a bundled game keeps
+its login in the player's folder, which no automated run reads. The report
+goes to build/mac/ra-study, and the run is hidden, out of the Dock and kept
+to its own folder as the stand-in server's are.
 """
 import argparse
 import os
@@ -56,6 +63,18 @@ def main_build(repo=REPO):
     return main/'build_win'
 
 
+def default_out(platform=sys.platform):
+    """Where the report is kept: a Mac's run output lives under build/mac, never build_win."""
+    return REPO/'build'/'mac'/'ra-study' if platform == 'darwin' else REPO/'build_win'/'ra-study'
+
+
+def default_login(platform=sys.platform):
+    """The login a run copies when --login names none. A Mac has no such default: a bundled
+    game keeps its login in the player's folder, which no automated run reads, so --login names
+    a development tree's own (build/mac/<tree>/Data/RetroAchievements/login.ini)."""
+    return None if platform == 'darwin' else main_build()/LOGIN
+
+
 def summary(report_text):
     """The report's lines that carry no reference: the client, the game and the counts."""
     return [line for line in report_text.splitlines() if line.startswith(('client:', 'game:', 'achievements:'))]
@@ -81,8 +100,7 @@ def run(exe, rom, login, folder, seconds, visible, stage=None, frames=None, shot
         env['GE_RA_STUDY_FRAMES'] = str(frames)
     if shots is not None:
         env['GE_SHOT'] = str(shots)
-    if not visible:
-        env['GE_WINDOW_HIDDEN'] = '1'
+    env.update(ra_stub_server.run_environment(folder, visible))
     log = folder/'log.txt'
     try:
         with open(log, 'w', encoding='utf-8') as out:
@@ -104,10 +122,12 @@ def run(exe, rom, login, folder, seconds, visible, stage=None, frames=None, shot
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--exe', type=Path, required=True, help='a game built with GE_RA_STUDY=ON')
-    parser.add_argument('--login', type=Path, default=main_build()/LOGIN,
-                        help="the owner's login file (default: the main checkout's build_win)")
-    parser.add_argument('--out', type=Path, default=REPO/'build_win'/'ra-study',
-                        help='where the report is kept (default: build_win/ra-study, ignored by Git)')
+    parser.add_argument('--login', type=Path, default=default_login(),
+                        help="the owner's login file (default: the main checkout's build_win; a Mac has no "
+                             "default and takes a development tree's own)")
+    parser.add_argument('--out', type=Path, default=default_out(),
+                        help='where the report is kept (default: build_win/ra-study, or build/mac/ra-study on '
+                             'a Mac; ignored by Git)')
     parser.add_argument('--seconds', type=float, default=120.0, help='the longest the game runs (default 120)')
     parser.add_argument('--stage', type=int, help="a mission to play the frames in, by GE_STAGE's number (33 is Dam)")
     parser.add_argument('--frames', type=int,
@@ -120,6 +140,9 @@ def main():
     exe = args.exe.resolve()
     if not exe.is_file():
         parser.error(f'no such executable: {exe}')
+    if args.login is None:
+        parser.error("on a Mac --login names the login file of the tree the owner logged in from: "
+                     "build/mac/<tree>/Data/RetroAchievements/login.ini")
     if not args.login.is_file():
         parser.error(f'no stored login at {args.login}: log in once in the game (ra login <username>)')
     rom = ra_stub_server.find_rom()

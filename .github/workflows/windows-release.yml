@@ -151,6 +151,7 @@ jobs:
           python3 scripts/port/test_sentry_tools.py
           python3 scripts/port/test_test_sentry_macos.py
           python3 scripts/port/test_download_retry.py
+          python3 scripts/port/test_ra_stub_server.py
           python3 scripts/port/test_bench.py
           python3 scripts/port/test_ci_dependencies.py
           python3 scripts/port/test_hand_gallery.py

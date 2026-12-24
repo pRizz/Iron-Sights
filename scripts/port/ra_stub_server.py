@@ -41,6 +41,13 @@ Nothing here reaches RetroAchievements, and the set is nothing like a real
 one. A release build ignores GE_RA_TEST_HOST: only a GE_RA_TEST build reads
 it, and only for an address on 127.0.0.1. Needs the ROM (GE_ROM, or
 baserom.u.z64 in the repository root or the main checkout's).
+
+On a Mac (RA-MAC) the game is a development tree's
+(`--exe build/mac/ra-test/IronSights`), and each run also stays out of the
+Dock and has a home and a weapon icon cache inside its own folder
+(run_environment), so nothing in the real home is read or written. Off
+Windows the two login runs also check that the login file is its owner's
+alone (login_private). scripts/port/test_ra_stub_server.py tests both.
 """
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -292,6 +299,50 @@ def find_rom():
     raise SystemExit('ra-stub: no ROM; set GE_ROM or put baserom.u.z64 in the repository root')
 
 
+# What a Mac's --env may not name (the macOS rules in native_64bit_rules.md): run_environment sets
+# them, so that a run is hidden, out of the Dock and kept to its own folder.
+REFUSED_ENV = ('SDL_VIDEODRIVER', 'GE_WINDOW_HIDDEN', 'SDL_MAC_BACKGROUND_APP', 'HOME', 'GE_ICON_CACHE_DIR')
+
+
+def run_environment(folder, visible, platform=sys.platform):
+    """What a run of the game in FOLDER adds to its environment on PLATFORM. Everywhere a run that
+    is not VISIBLE makes its window and never shows it. On a Mac (RA-MAC) it also stays out of the
+    Dock, and every run, visible or not, has a home and a weapon icon cache made inside FOLDER:
+    no automated run on a Mac reads or writes the player's folder or the icon cache in the real
+    home. The runs of one folder share them, as they share its login file."""
+    env = {} if visible else {'GE_WINDOW_HIDDEN': '1'}
+    if platform != 'darwin':
+        return env
+    home, icons = folder/'home', folder/'icons'
+    home.mkdir(exist_ok=True)
+    icons.mkdir(exist_ok=True)
+    env.update(SDL_VIDEODRIVER='cocoa', HOME=str(home), GE_ICON_CACHE_DIR=str(icons))
+    if not visible:
+        env['SDL_MAC_BACKGROUND_APP'] = '1'
+    return env
+
+
+def refused_env(extra, platform=sys.platform):
+    """The names in EXTRA, a run's --env, that PLATFORM's runs set themselves."""
+    return sorted(name for name in extra if name in REFUSED_ENV) if platform == 'darwin' else []
+
+
+def login_private(folder, platform=sys.platform):
+    """What is wrong with who may read the login file a run left in FOLDER: off Windows the file
+    is its owner's alone (0600) in a folder that is (0700), as port_ra_login.c makes them."""
+    login = folder/'Data'/'RetroAchievements'/'login.ini'
+    if platform == 'win32' or not login.is_file():
+        return []
+    found = []
+    mode = login.stat().st_mode & 0o777
+    if mode != 0o600:
+        found.append(f'the login file can be read by others (mode {mode:o}, not 600)')
+    mode = login.parent.stat().st_mode & 0o777
+    if mode != 0o700:
+        found.append(f"the login file's folder can be listed by others (mode {mode:o}, not 700)")
+    return found
+
+
 def run_game(exe, rom, folder, host, seconds, visible, how, done, ini=b'', switches=None, extra=None):
     """Run a copy of EXE in FOLDER until DONE(the log so far) or SECONDS pass; returns what it
     logged. HOW names the run ('password' types the login, the others use the stored token),
@@ -310,8 +361,7 @@ def run_game(exe, rom, folder, host, seconds, visible, how, done, ini=b'', switc
         env.update(GE_CONSOLE='1', GE_CONCMD=f'ra login {USER}', MIDAS_RA_TEST_PASSWORD=PASSWORD)
     env.update(switches or {})
     env.update(extra or {})
-    if not visible:
-        env['GE_WINDOW_HIDDEN'] = '1'
+    env.update(run_environment(folder, visible))
     log = folder/f'{how}.txt'
     try:
         with open(log, 'w', encoding='utf-8') as out:
@@ -369,6 +419,8 @@ def main():
     if any('=' not in item for item in args.env):
         parser.error('--env takes NAME=VALUE')
     extra = dict(item.split('=', 1) for item in args.env)
+    if refused_env(extra):
+        parser.error(f"--env cannot set {', '.join(refused_env(extra))}: a run on a Mac sets them itself")
     rom = find_rom()
     server = start_server()
     host = f'http://127.0.0.1:{server.server_address[1]}'
@@ -390,10 +442,10 @@ def main():
 
         runs = (
             ('password', lambda _log: asked('awardachievement', 2), {}, lambda requests, log:
-             problems(requests, log, True)+leaked(folder)+badge_files(folder)),
+             problems(requests, log, True)+leaked(folder)+login_private(folder)+badge_files(folder)),
             # the first ping comes half a minute after the set loads
             ('token', lambda _log: asked('awardachievement', 2) and asked('ping'), {}, lambda requests, log:
-             problems(requests, log, False)+leaked(folder)+badge_files(folder)),
+             problems(requests, log, False)+leaked(folder)+login_private(folder)+badge_files(folder)),
             ('setting', paused_a_while(), {'ini': b'[display]\nenemy_xray=1\n'}, lambda requests, log:
              problems_paused(requests, log, 'Enemy X-Ray', True)+leaked(folder)),
             ('reinforcements', paused_a_while(), {'ini': b'[display]\nreinforcements=2\n'}, lambda requests, log:
