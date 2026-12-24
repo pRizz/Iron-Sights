@@ -25,8 +25,10 @@ the 64-bit map answers as the 32-bit one does in the same game state.
 On its evidence the owner put Reinforcements above Original on the
 fair-play list the same day, and decided that an unlock lost at exit
 stays as it is. RA-MAC is built and checked on the Mac (2026-12-23,
-"macOS (RA-MAC)" below), with the owner's login and play-test there
-open. RA-TV is not started, and nor is RA-005 (the release). The
+"macOS (RA-MAC)" below); in the owner's two sessions there
+(2026-12-24) the login, three unlocks, the restart by the token, View
+on RetroAchievements and the logout worked, and the owner's word on
+what was seen is open. RA-TV is not started, and nor is RA-005 (the release). The
 browser build has no achievements for now ("The other platforms"
 below). The
 code is built only with
@@ -2516,7 +2518,8 @@ file of unlocks the game sends later. Nothing was built, and the game
 says nothing at exit. Documentation only.
 
 **macOS (RA-MAC, 2026-12-23): built and checked on the Mac; the owner's
-login and play-test are open.** Designed with the owner that day: Mac
+two sessions went through the play-test list (2026-12-24), and the
+owner's word on what was seen is open.** Designed with the owner on 2026-12-23: Mac
 first and Apple TV after it, nothing new written for the Mac, and CI's
 existing video tree given the switch. On an Apple M4 Max, macOS 27.2.1,
 Apple clang 21.0.0, from a worktree's own `build/mac` trees. Every game
@@ -2641,6 +2644,53 @@ run was hidden, silent and kept to a folder of its own.
   say, `ra_coverage.py --exe build/mac/ra-test/IronSights --login
   build/mac/video/Data/RetroAchievements/login.ini`, which should
   report 141 achievements and 0 unsupported.
+- **The owner's two sessions on the Mac (2026-12-24).** From
+  `build/mac/video`, fullscreen, with a keyboard, a mouse and a
+  DualSense, in a build of the code with [FORK-142](FORK-142.md)'s
+  keyboard. Read from what the game printed, which the owner passed
+  on: the last 1,000 of the first session's 1,045 lines and all of the
+  second's.
+  - **Login by password** (first session) succeeded against the real
+    server, as `(macOS) rcheevos/12.5`: the first HTTPS request to
+    RetroAchievements by the Mac's libcurl. The output has the user's
+    name and the words "with password", and neither the password nor
+    the token.
+  - **The set.** The game was identified and the set read: 141
+    achievements, 3 unlocked earlier, 0 unsupported by this build, with
+    its rich presence script. All 161 badge pictures were made ready.
+  - **Three unlocks.** Dam on Secret Agent, completed in 109 s. Two
+    challenges began, and at the mission's end three achievements were
+    awarded; the server acknowledged each. The output has a pop-up line
+    for each, and no hitch line at the unlocks. Each acknowledgement
+    gave the new score as 18, after 13 at the login and three unlocks
+    of 5 points; the second session's login gave 28 and 6 unlocked, so
+    the server had counted all three.
+  - **No late load during the mission.** Every `ge: late load:` line
+    read was in the menus (stage 90), ten of the first session's before
+    the client had started; they were not compared with an earlier
+    build. The second session, whose client started at boot, has 25 ms
+    hitch lines through the intro; so has the first, 38 of them before
+    its client started.
+  - **The login file** was there after the first session with mode 600,
+    in a folder of mode 700, with 161 files in `Badges`. A session
+    checked that it exists and its mode, never its contents.
+  - **Login by the token** (second session): the client started at
+    boot, logged in "with token" and read the set again.
+  - **View on RetroAchievements**, twice, in fullscreen: an
+    achievement's page and the game's page, each logged as opened. The
+    first cost one frame of 310 ms in the menus, 286 ms of it inside
+    `SDL_OpenURL` (`port/src/port_ra_site.c`), and the sound queue ran
+    dry once with a gap of 294 ms between pumps; the second cost a
+    frame of 39 ms. Not changed: it happens as the player leaves for
+    the browser.
+  - **Logout.** The client logged the user out and unloaded the game,
+    and `login.ini` was gone afterwards; the badge pictures stay.
+  - **Not in the output, and the owner's to say:** whether the name and
+    the password were typed or pasted, what was seen on screen, the
+    pointer over the game after the browser, and View on
+    RetroAchievements in a window. The study report was not run; it
+    needs a stored login, which the logout removed, and both sessions
+    printed the figures it was expected to give (141, 0 unsupported).
 - **For RA-TV.** `RA_OS` is `macOS` under `__APPLE__`, so an Apple TV
   build would name the wrong system to RetroAchievements until it has
   a name of its own, and the stand-in tool's pattern refuses `(tvOS)`
