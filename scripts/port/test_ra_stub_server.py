@@ -1,13 +1,17 @@
 """ROM-free tests for what ra_stub_server.py and ra_coverage.py give a run of
 the game (FORK-136, RA-MAC): a Mac's run is hidden, out of the Dock and kept
 to its own folder, the login file is its owner's alone, and each host has its
-own place for the report. No game or server is started."""
+own place for the report; and (RA-TV) under tvos_sim.py the game is started
+in the tvOS simulator and must name tvOS. No game or server is started: a
+shell script stands in for the game where one is run."""
 import importlib.util
 import os
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 
@@ -18,6 +22,10 @@ def load(name):
     spec.loader.exec_module(module)
     return module
 
+
+sys.path.insert(0, str(HERE))
+import tvos_sim  # noqa: E402
+import tvos_sim_testkit  # noqa: E402
 
 stub = load('ra_stub_server')
 coverage = load('ra_coverage')
@@ -194,6 +202,129 @@ class UserAgentTests(unittest.TestCase):
 
     def test_a_system_the_client_is_not_built_for_is_not_well_formed(self):
         self.assertIsNone(stub.AGENT.match('IronSights/1169 (iOS) rcheevos/12.5'))
+
+
+# What a stand-in for the game prints: the variables a run is given, and where it started.
+STAND_IN = """#!/bin/sh
+echo "host=$GE_RA_TEST_HOST rom=$GE_ROM"
+echo "driver=${SDL_VIDEODRIVER-unset} hidden=${GE_WINDOW_HIDDEN-unset} dock=${SDL_MAC_BACKGROUND_APP-unset}"
+echo "password=${MIDAS_RA_TEST_PASSWORD-unset}"
+"""
+
+
+class RunGameTests(FolderCase):
+    def setUp(self):
+        super().setUp()
+        self.exe = self.folder/'build'/'IronSights'
+        self.exe.parent.mkdir()
+        self.exe.write_text(STAND_IN)
+        self.exe.chmod(0o755)
+        self.run_folder = self.folder/'run'
+        self.run_folder.mkdir()
+
+    def run_game(self, how='token'):
+        return stub.run_game(self.exe, Path('/no/such/rom.z64'), self.run_folder, 'http://127.0.0.1:9', 5.0, False,
+                             how, lambda log: 'password=' in log)
+
+    def test_a_host_run_starts_the_game_itself(self):
+        # Arrange / Act
+        with mock.patch.dict(os.environ, {tvos_sim.VARIABLE: ''}):
+            log = self.run_game()
+        # Assert
+        self.assertIn('host=http://127.0.0.1:9 rom=/no/such/rom.z64', log)
+        self.assertIn('hidden=1', log)
+
+    def test_a_simulator_run_starts_the_game_through_simctl(self):
+        # Arrange
+        with tvos_sim_testkit.FakeSimulator() as simulator, mock.patch.object(tvos_sim, 'end'):
+            # Act
+            log = self.run_game()
+            spawns = simulator.spawns()
+        # Assert
+        self.assertEqual(len(spawns), 1)
+        self.assertEqual(spawns[0]['argv'][:3], ['simctl', 'spawn', tvos_sim_testkit.UDID])
+        self.assertEqual(Path(spawns[0]['argv'][3]), (self.run_folder/'IronSights').resolve())
+        self.assertIn('host=http://127.0.0.1:9 rom=/no/such/rom.z64', log)
+
+    def test_a_simulator_run_is_given_none_of_the_macs_window_variables(self):
+        # Arrange / Act (the simulator has UIKit alone: tvos_sim leaves the host's display out)
+        with tvos_sim_testkit.FakeSimulator(), mock.patch.object(tvos_sim, 'end'):
+            log = self.run_game()
+        # Assert
+        self.assertIn('driver=unset hidden=unset dock=unset', log)
+
+    def test_a_simulator_run_is_given_the_rom_the_host_named(self):
+        # Arrange (tvos_sim passes on what a harness changed; a GE_ROM the host already had is unchanged)
+        with tvos_sim_testkit.FakeSimulator(), mock.patch.object(tvos_sim, 'end'), \
+                mock.patch.dict(os.environ, {'GE_ROM': '/no/such/rom.z64'}):
+            # Act
+            log = self.run_game()
+        # Assert
+        self.assertIn('rom=/no/such/rom.z64', log)
+
+    def test_a_simulator_run_is_given_the_password_to_type(self):
+        # Arrange / Act
+        with tvos_sim_testkit.FakeSimulator(), mock.patch.object(tvos_sim, 'end'):
+            log = self.run_game('password')
+        # Assert
+        self.assertIn(f'password={stub.PASSWORD}', log)
+
+    def test_a_simulator_run_ends_the_game_it_left(self):
+        # Arrange (simctl's child can outlive a killed simctl: tvos_sim.end is what ends it)
+        with tvos_sim_testkit.FakeSimulator(), mock.patch.object(tvos_sim, 'end') as end:
+            # Act
+            self.run_game()
+        # Assert
+        end.assert_called_once_with(self.run_folder/'IronSights')
+
+    def test_a_simulator_run_that_fails_to_start_still_ends_the_game(self):
+        # Arrange
+        with tvos_sim_testkit.FakeSimulator(), mock.patch.object(tvos_sim, 'end') as end, \
+                mock.patch.object(stub.subprocess, 'Popen', side_effect=OSError('no simctl')):
+            # Act
+            with self.assertRaises(OSError):
+                self.run_game()
+        # Assert
+        end.assert_called_once_with(self.run_folder/'IronSights')
+
+
+class RunEndTests(unittest.TestCase):
+    def test_a_login_run_is_not_over_until_its_badges_are_ready(self):
+        # The simulator draws about a frame a second, so the awards can come before the badges do.
+        self.assertFalse(stub.badges_settled('ge: ra: badges: 5 to make ready\n'))
+        self.assertTrue(stub.badges_settled('ge: ra: badges: 5 to make ready\nge: ra: badges: 3 of 5 ready\n'))
+
+    def test_a_paused_run_on_a_host_waits_five_seconds_for_an_unlock(self):
+        with mock.patch.dict(os.environ, {tvos_sim.VARIABLE: ''}):
+            self.assertEqual(stub.pause_wait(), 5.0)
+
+    def test_a_paused_run_in_the_simulator_waits_longer(self):
+        # Five seconds there are five frames: too few to say that no unlock was coming.
+        with tvos_sim_testkit.FakeSimulator():
+            self.assertEqual(stub.pause_wait(), 30.0)
+
+
+class AgentProblemTests(unittest.TestCase):
+    MAC = 'IronSights/1169-g3463c687b (macOS) rcheevos/12.5'
+    TV = 'IronSights/1169-g3463c687b (tvOS) rcheevos/12.5'
+
+    def test_one_well_formed_agent_is_no_problem(self):
+        self.assertEqual(stub.agent_problems([self.MAC], simulated=False), [])
+
+    def test_two_agents_are_a_problem(self):
+        self.assertTrue(stub.agent_problems([self.MAC, self.TV], simulated=False))
+
+    def test_a_malformed_agent_is_a_problem(self):
+        self.assertTrue(stub.agent_problems(['IronSights'], simulated=False))
+
+    def test_a_simulator_run_that_names_tvos_is_no_problem(self):
+        self.assertEqual(stub.agent_problems([self.TV], simulated=True), [])
+
+    def test_a_simulator_run_that_names_a_mac_is_a_problem(self):
+        # An Apple TV build has __APPLE__ too, which alone would say macOS.
+        found = stub.agent_problems([self.MAC], simulated=True)
+        self.assertEqual(len(found), 1)
+        self.assertIn('tvOS', found[0])
 
 
 class CoverageDefaultTests(unittest.TestCase):

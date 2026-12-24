@@ -52,6 +52,18 @@ host is given a GE_DATA_ROOT, which would take the game's root from the run
 folder (launch_environment). Off
 Windows the two login runs also check that the login file is its owner's
 alone (login_private). scripts/port/test_ra_stub_server.py tests both.
+
+For an Apple TV build (RA-TV) run it under the simulator helper, with a tvOS
+simulator tree's game:
+
+    python3 scripts/port/tvos_sim.py run -- python3 scripts/port/ra_stub_server.py \
+        --exe build/tvos/ra-test/IronSights
+
+Each run's copy is then started in the simulator (tvos_sim.launch), its
+root still the run folder, and its requests must name tvOS (agent_problems).
+The simulator shares the Mac's loopback address, and App Transport Security
+does not cover an address given as numbers, so the game reaches the server
+here over plain HTTP as a host's run does.
 """
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -68,6 +80,8 @@ import threading
 import time
 from urllib.parse import parse_qs, urlsplit
 import zlib
+
+import tvos_sim
 
 REPO = Path(__file__).resolve().parents[2]
 USER = 'tester'
@@ -149,6 +163,17 @@ def answer(form, host=''):
     return {'Success': True}
 
 
+def agent_problems(agents, simulated):
+    """What is wrong with AGENTS, the User-Agents a run's requests carried: they share one, in
+    RetroAchievements' form, and a run in the tvOS simulator (SIMULATED) names tvOS, which an Apple
+    TV build must say though it is an Apple build as a Mac's is (RA-TV)."""
+    if len(agents) != 1 or not AGENT.match(agents[0]):
+        return [f'requests did not share one well-formed User-Agent: {agents}']
+    if simulated and '(tvOS)' not in agents[0]:
+        return [f'a run in the tvOS simulator did not name tvOS in its User-Agent: {agents[0]}']
+    return []
+
+
 def problems(requests, log, by_password, token=TOKEN, password=PASSWORD):
     """What is wrong with a run: REQUESTS as (form, user agent) in order, LOG the game's output,
     BY_PASSWORD whether the run logged in by the typed password or by the stored token."""
@@ -177,9 +202,7 @@ def problems(requests, log, by_password, token=TOKEN, password=PASSWORD):
                      f'{sorted(str(form.get("a")) for form in awards)}')
     if 'submitlbentry' in by_api:
         found.append('a leaderboard entry was sent')
-    agents = sorted({agent for _form, agent in requests})
-    if len(agents) != 1 or not AGENT.match(agents[0]):
-        found.append(f'requests did not share one well-formed User-Agent: {agents}')
+    found += agent_problems(sorted({agent for _form, agent in requests}), bool(tvos_sim.where()))
     for line in ('5 achievements, 0 unlocked, 1 unsupported', 'ge: ra: unlocked: Third Frame (2 points)',
                  'ge: ra: challenge began: Under Way\n',
                  'ge: ra: challenge began: Depot Only (not shown: its description names another mission or difficulty)',
@@ -212,6 +235,19 @@ def problems_badges(requests, log, first):
         if line not in log:
             found.append(f'the log lacks "{line}"')
     return found
+
+
+def badges_settled(log):
+    """Whether a login run's LOG shows its badges made ready: the awards can come first where frames
+    are slow (the tvOS simulator draws about one a second), and a run ended then has fetched few."""
+    return 'ge: ra: badges: 3 of 5 ready' in log
+
+
+def pause_wait():
+    """How many seconds a paused run goes on past the pause, for an unlock that should not come:
+    five on a host, where they are 300 frames, and thirty in the tvOS simulator, where five would
+    be about five frames."""
+    return 30.0 if tvos_sim.where() else 5.0
 
 
 def badge_files(folder):
@@ -379,11 +415,19 @@ def run_game(exe, rom, folder, host, seconds, visible, how, done, ini=b'', switc
         env.update(GE_CONSOLE='1', GE_CONCMD=f'ra login {USER}', MIDAS_RA_TEST_PASSWORD=PASSWORD)
     env.update(switches or {})
     env.update(extra or {})
-    env = launch_environment(env, folder, visible)
+    # Under tvos_sim.py (RA-TV) the copy runs in the tvOS simulator: started by simctl, given its
+    # variables as simctl passes them and none of the Mac's window ones. Its root is still FOLDER,
+    # the copy's own, so every check reads the same files.
+    env = tvos_sim.environment(launch_environment(env, folder, visible), folder)
+    if tvos_sim.where():
+        # tvos_sim passes on what a harness set or changed; a GE_ROM the shell already named is
+        # neither, and the game still needs it.
+        env[tvos_sim.CHILD_PREFIX+'GE_ROM'] = str(rom)
     log = folder/f'{how}.txt'
     try:
         with open(log, 'w', encoding='utf-8') as out:
-            process = subprocess.Popen([str(copy)], cwd=folder, env=env, stdout=out, stderr=subprocess.STDOUT)
+            process = subprocess.Popen(tvos_sim.launch(copy), cwd=folder, env=env, stdout=out,
+                                       stderr=subprocess.STDOUT)
             try:
                 deadline = time.monotonic()+seconds
                 while time.monotonic() < deadline and process.poll() is None:
@@ -395,6 +439,7 @@ def run_game(exe, rom, folder, host, seconds, visible, how, done, ini=b'', switc
                 process.kill()  # this run's own process
                 process.wait()
     finally:
+        tvos_sim.end(copy)  # in the simulator the game can outlive the simctl that started it
         copy.unlink(missing_ok=True)  # an audit's executable never outlives its run
     for shot in sorted(folder.glob('shot_*.bmp'))+sorted(folder.glob('*.wav')):
         (folder/how).mkdir(exist_ok=True)
@@ -449,20 +494,21 @@ def main():
                 return sum(form.get('r') == api for form, _agent in server.requests) >= times
 
         def paused_a_while():
-            """A run's end: a few seconds past the pause, for an unlock that should not come."""
+            """A run's end: a while past the pause (pause_wait), for an unlock that should not come."""
             began = []
 
             def done(log):
                 if PAUSED in log and not began:
                     began.append(time.monotonic())
-                return bool(began) and time.monotonic()-began[0] > 5.0
+                return bool(began) and time.monotonic()-began[0] > pause_wait()
             return done
 
         runs = (
-            ('password', lambda _log: asked('awardachievement', 2), {}, lambda requests, log:
+            ('password', lambda log: asked('awardachievement', 2) and badges_settled(log), {}, lambda requests, log:
              problems(requests, log, True)+leaked(folder)+login_private(folder)+badge_files(folder)),
             # the first ping comes half a minute after the set loads
-            ('token', lambda _log: asked('awardachievement', 2) and asked('ping'), {}, lambda requests, log:
+            ('token', lambda log: asked('awardachievement', 2) and asked('ping') and badges_settled(log), {},
+             lambda requests, log:
              problems(requests, log, False)+leaked(folder)+login_private(folder)+badge_files(folder)),
             ('setting', paused_a_while(), {'ini': b'[display]\nenemy_xray=1\n'}, lambda requests, log:
              problems_paused(requests, log, 'Enemy X-Ray', True)+leaked(folder)),
