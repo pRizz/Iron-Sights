@@ -1,11 +1,11 @@
 # FORK-145 — Download counts: a nightly job writes down each release file's downloads and draws the README's chart
 
-**Status:** written on 2026-12-24 at the owner's request, to see how many
-times the project's files are downloaded and to make the figures public.
-The workflow's first run on GitHub follows the commit that adds it: a
-manually started run needs the workflow file on `main` first. Everything
-under Validation was run on the owner's Windows machine against the live
-API.
+**Status:** on `main` since 2026-12-24 (`f2cce5d3`), at the owner's
+request, to see how many times the project's files are downloaded and to
+make the figures public. The workflow's first run, started by hand after
+the push, made the `download-stats` branch, and the README on GitHub shows
+the chart. The nightly schedule had not yet fired when this was written;
+its first run is due at 07:23 UTC on 2026-12-25.
 
 **Inherited behaviour:** upstream has no releases workflow and no download
 figures. The fork publishes a release for every push to `main` (638
@@ -99,3 +99,12 @@ palette's four colours passed the chart skill's validator in both modes
 against a target of 8); three are under 3:1 against the light surface,
 which the labels at each line's end answer. `test_readme_downloads.py`
 still passes with the new README image.
+
+On GitHub, the first run (run 51643801637, started with `gh workflow run`)
+passed every step in under a minute: it found no branch, started one, and
+pushed commit `5e6362c41` by `github-actions[bot]` holding the four files
+and nothing else. `raw.githubusercontent.com` then served `downloads.svg`
+as `image/svg+xml`, 8,530 bytes, reading 11,583, and the README page on
+github.com showed it under Download counts (880 by 440 as drawn, dark).
+The push itself started the release, browser and standards runs for
+`main` and none for the new branch.
