@@ -113,7 +113,7 @@ static void caseFairPlay(void)
     sSet[0] = sSet[1] = NULL;
 
     /* the notice names the setting as the menus do, and says what lifts it */
-    for (reason = PORT_RA_FAIR_NOCLIP; reason <= PORT_RA_FAIR_LUDICROUS_SPRINT; reason++) {
+    for (reason = PORT_RA_FAIR_UNLOCK_ALL; reason <= PORT_RA_FAIR_LUDICROUS_SPRINT; reason++) {
         CHECK(portRaFairNotice(reason, NULL, title, sizeof(title), text, sizeof(text)));
         CHECK(strstr(title, portRaFairName(reason, NULL)) == title && strstr(title, " is on") != NULL);
         CHECK(strcmp(text, "Turn it off to earn achievements.") == 0);

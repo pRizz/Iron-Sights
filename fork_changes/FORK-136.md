@@ -419,7 +419,9 @@ RetroAchievements. Neither had the fork.
   start again. The log says `ge: ra: achievements paused: <reason>` and
   `ge: ra: achievements active again; the set's progress starts afresh`,
   and `ra status` in the console says which holds and why.
-  - A setting can be turned off and play goes on. A debug switch holds
+  - A setting can be turned off and play goes on, except the four that hold
+    for the mission (Reinforcements, Allow Noclip and the two ammo
+    settings, below). A debug switch holds
     for the whole run, so with one the client is put in spectator mode
     before the set is asked for; rcheevos then keeps the mode for the
     game, starts no session and sends no ping.
@@ -2671,8 +2673,12 @@ makes a mission harder never pauses.
 - **Left active, on the same discussion:** Knockback, Indestructible Props,
   Headshots Only, Projectile Arc and ADS Bullet Spread, whose default is
   half the original spread, so that pausing on it would pause nearly
-  everyone. Allow Noclip still lifts at once: whether it should hold for
-  the mission as well was put to the owner and not decided.
+  everyone.
+- **Allow Noclip ([FORK-072](FORK-072.md)) holds for the mission too**
+  (owner decision, the same day): it had lifted at once, so a player could
+  fly past half a level, turn it off and go on earning. It is held by the
+  setting, whether or not the player flew, and its notice now says "Turn
+  it off and start a mission to earn achievements."
 - **A check for new settings:** `scripts/port/ra_fairplay_reviewed.txt` has
   a decision and a reason for each setting this fork adds.
   `scripts/port/ra_fairplay.py` (the pre-commit hook and CI) fails when a
@@ -2684,13 +2690,13 @@ makes a mission harder never pauses.
   (`scripts/port/test_ra_hold.c`); it, `test_ra_client.sh`,
   `test_ra_menu.sh`, `test_ra_memory.sh` and `test_states.sh` pass at 32
   and 64 bits, and `test_ra_fairplay.py` passes. `ra_stub_server.py` has a
-  run for each of the four settings: against the 32-bit Windows test
-  build each pauses under its own name with nothing awarded, and all nine
+  run for each of the four settings and for Allow Noclip: against the 32-bit Windows test
+  build each pauses under its own name with nothing awarded, and all ten
   runs pass. Hidden pictures show the four notices whole inside the
   pop-up. The executable's state layout holds `port_ra_hold.c`'s memory.
   The 64-bit gate compiled CI's three trees (406, 457 and 455 files) and
   a video tree with the switch on (503) with none failed, no narrowing
   and the 3 allowed unprototyped calls; `lp64_casts.py check` and
-  `lp64_overlays.py check --no-defects` pass. Not run: a mission with an
-  ammo setting raised and put back, and a Suspend Point saved in one,
+  `lp64_overlays.py check --no-defects` pass. Not run: a mission with a
+  held setting raised and put back, and a Suspend Point saved in one,
   since a run that starts a mission without the menus has no client.

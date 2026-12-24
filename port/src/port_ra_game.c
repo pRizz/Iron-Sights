@@ -108,8 +108,8 @@ void portRaGameFairInput(PortRaFairInput *out)
     out->fast_reload = portRaFairRaised(raOption("reload_speed", &rows[6]), 1);    /* 0 is Instant */
     out->ammo_capacity = portRaFairRaised(raOption("ammo_capacity", &rows[7]), 1); /* 0 is Unlimited */
     out->ammo_pickups = portRaFairRaised(raOption("ammo_pickups", &rows[8]), 0);   /* 0 is None */
-    /* the ammo is still carried once the setting is put back: the mission stays paused */
-    portRaHoldAmmo(portRaGameStage(), &out->ammo_capacity, &out->ammo_pickups);
+    /* what these gave is kept once the setting is put back: the mission stays paused */
+    portRaHoldMission(portRaGameStage(), &out->allow_noclip, &out->ammo_capacity, &out->ammo_pickups);
 }
 
 unsigned long long portRaGameMicros(void)

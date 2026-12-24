@@ -1,6 +1,6 @@
 /* RetroAchievements fair play (FORK-136): the settings that pause above
- * Original, and the hold that keeps the two ammo settings' pause for the
- * mission (port_ra_hold.c). Part of test_ra_play.sh. */
+ * Original, and the hold that keeps Allow Noclip's and the two ammo settings'
+ * pause for the mission (port_ra_hold.c). Part of test_ra_play.sh. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -65,10 +65,31 @@ static void caseFairRaised(void)
     }
 }
 
+static int heldAll(int stage, int noclip, int capacity, int pickups)
+{
+    portRaHoldMission(stage, &noclip, &capacity, &pickups);
+    return noclip * 4 + capacity * 2 + pickups;
+}
+
 static int held(int stage, int capacity, int pickups)
 {
-    portRaHoldAmmo(stage, &capacity, &pickups);
-    return capacity * 2 + pickups;
+    return heldAll(stage, 0, capacity, pickups);
+}
+
+static void caseHoldNoclip(void)
+{
+    char title[PORT_RA_TOAST_TITLE], text[PORT_RA_TOAST_TEXT];
+
+    /* on in the menus and turned off there: nothing is held */
+    CHECK(heldAll(-1, 1, 0, 0) == 4 && heldAll(-1, 0, 0, 0) == 0 && heldAll(33, 0, 0, 0) == 0);
+    /* on for one tick of a mission, it holds to the end, by itself; any value that is not 0 is on */
+    CHECK(heldAll(33, 2, 0, 0) == 4 && heldAll(33, 0, 0, 0) == 4);
+    CHECK(heldAll(33, 0, 0, 1) == 5 && heldAll(33, 0, 0, 0) == 5);
+    /* the next mission starts afresh */
+    CHECK(heldAll(34, 0, 0, 0) == 0 && heldAll(-1, 0, 0, 0) == 0);
+    CHECK(portRaFairNotice(PORT_RA_FAIR_NOCLIP, NULL, title, sizeof(title), text, sizeof(text)));
+    CHECK(strcmp(title, "Allow Noclip is on") == 0);
+    CHECK(strcmp(text, "Turn it off and start a mission to earn achievements.") == 0);
 }
 
 static void caseHold(void)
@@ -99,4 +120,5 @@ void testRaHold(void)
 {
     caseFairRaised();
     caseHold();
+    caseHoldNoclip();
 }

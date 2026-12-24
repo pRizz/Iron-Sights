@@ -22,11 +22,11 @@ the unlock's pop-up. The token run goes on until the game's first ping,
 half a minute after the set loads, which must carry the rich presence line
 the made-up set's script gives.
 
-Seven more runs hold the fair-play pause (RA-003). One has Enemy X-Ray on in
+Eight more runs hold the fair-play pause (RA-003). One has Enemy X-Ray on in
 its midas.ini: the session starts, the game says achievements are paused
 and why, and nothing unlocks or is sent. One has Reinforcements at
 Relentless there, which pauses the same way under its own name (owner
-decision, 2026-12-23). Four have ADS Aim Assist at Aimbot, Reload Speed at
+decision, 2026-12-23). Five have Allow Noclip on, ADS Aim Assist at Aimbot, Reload Speed at
 Instant, Ammo Capacity at Unlimited and Ammo Pickups at 5x, which pause so
 too (the same day). One has the debug switch GE_INVIS set: the set loads
 without a session, and nothing unlocks or is sent.
@@ -470,6 +470,7 @@ def main():
              problems_paused(requests, log, 'Reinforcements', True)+leaked(folder)),
             *((how, paused_a_while(), {'ini': f'[display]\n{key}={value}\n'.encode()}, lambda requests, log, name=name:
                problems_paused(requests, log, name, True)+leaked(folder)) for how, key, value, name in (
+                   ('noclip', 'allow_noclip', 1, 'Allow Noclip'),
                    ('aimbot', 'ads_aim_assist', 4, 'ADS Aim Assist'), ('reload', 'reload_speed', 0, 'Reload Speed'),
                    ('capacity', 'ammo_capacity', 0, 'Ammo Capacity'), ('pickups', 'ammo_pickups', 5, 'Ammo Pickups'))),
             ('switch', paused_a_while(), {'switches': {'GE_INVIS': '1'}}, lambda requests, log:

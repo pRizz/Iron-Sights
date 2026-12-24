@@ -1,9 +1,10 @@
-/* RetroAchievements fair play: the ammo settings hold for the mission
- * (FORK-136; owner decision, 2026-12-23).
+/* RetroAchievements fair play: the settings whose pause holds for the
+ * mission (FORK-136; owner decisions, 2026-12-23).
  *
- * Ammo taken with Ammo Capacity or Ammo Pickups above Original is still
- * carried after the setting is put back, so a mission played with either
- * raised at any time stays paused until the next one. Pure: no game. */
+ * What Allow Noclip, Ammo Capacity and Ammo Pickups give is kept once the
+ * setting is put back: the ground flown over, the ammo carried. So a mission
+ * played with one of them on, or above Original, at any time stays paused
+ * until the next one. Pure: no game. */
 #ifndef PORT_RA_HOLD_H
 #define PORT_RA_HOLD_H
 
@@ -12,9 +13,9 @@ extern "C" {
 #endif
 
 /* One look, once a tick. STAGE is the mission in play, or -1 in the menus,
- * where nothing is held. Each flag is 1 while its setting is above Original,
- * and comes back 1 also when it was so earlier in this mission. */
-void portRaHoldAmmo(int stage, int *capacity, int *pickups);
+ * where nothing is held. Each flag is not 0 while its setting pauses, and
+ * comes back 1 also when it did earlier in this mission. */
+void portRaHoldMission(int stage, int *noclip, int *capacity, int *pickups);
 
 #ifdef __cplusplus
 }

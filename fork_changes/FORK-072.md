@@ -160,3 +160,7 @@ only rooms near the camera removed it. With the range check, the same runs at
 Far and Maximum draw cleanly and the dive over Dam still shows the cliffs.
 The hand gallery was regenerated for the `bg.c` and
 `bgfog.c` input changes with no changed image cells.
+
+**RetroAchievements (2026-12-23, [FORK-136](FORK-136.md)).** In a build with
+RetroAchievements, achievements pause while Allow Noclip is on, and until the
+next mission once it has been on in one, since the ground flown over is kept.

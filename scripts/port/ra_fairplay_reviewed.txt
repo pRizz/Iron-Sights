@@ -11,7 +11,7 @@
 # neither line of that settles. "pauses" also needs the setting in
 # portRaGameFairInput (port/src/port_ra_game.c) and port_ra_fairplay.c.
 
-pauses allow_noclip: flies through walls
+pauses allow_noclip: flies through walls; held for the mission
 pauses unlock_all: every mission, difficulty and cheat without earning it (upstream's setting)
 pauses enemy_boxes enemy_xray: guards seen through walls
 pauses explosive_rounds: at Explosive only; Visual just draws

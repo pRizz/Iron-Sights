@@ -126,6 +126,10 @@ int portRaFairNotice(int reason, const char *maybe_switch, char *title, size_t t
         /* the setting takes effect from the next mission, so turning it off is not enough */
         n = snprintf(title, title_size, "%s is on", name);
         m = snprintf(text, text_size, "Set it to Original and start a mission to earn achievements.");
+    } else if (reason == PORT_RA_FAIR_NOCLIP) {
+        /* held for the mission: turning it off is not enough */
+        n = snprintf(title, title_size, "%s is on", name);
+        m = snprintf(text, text_size, "Turn it off and start a mission to earn achievements.");
     } else if (reason == PORT_RA_FAIR_AMMO_CAPACITY || reason == PORT_RA_FAIR_AMMO_PICKUPS) {
         /* held for the mission: the setting may be back at Original already, so no "is" */
         n = snprintf(title, title_size, "%s above Original", name);

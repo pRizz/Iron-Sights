@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # RetroAchievements fair play and pop-ups (FORK-136, RA-003) at each pointer
 # width: port_ra_fairplay.c (what pauses achievements, the debug switches,
-# the notice's text), port_ra_hold.c (the ammo settings' hold) and
+# the notice's text), port_ra_hold.c (the pauses that hold) and
 # port_ra_toast.c (the pop-ups' queue and timing on a made-up clock, the
 # progress line, the challenges, text as the game's fonts draw it), from
 # scripts/port/test_ra_play.c and test_ra_hold.c. No ROM, no game and no

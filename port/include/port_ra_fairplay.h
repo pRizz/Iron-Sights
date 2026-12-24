@@ -23,7 +23,7 @@ extern "C" {
 
 /* The settings that pause achievements, as the game holds them now. */
 typedef struct PortRaFairInput {
-    int allow_noclip;     /* Allow Noclip: the Noclip bind flies through walls */
+    int allow_noclip;     /* Allow Noclip: the Noclip bind flies through walls; now or earlier in this mission */
     int unlock_all;       /* Unlock All: every mission, difficulty and cheat without earning it */
     int enemy_boxes;      /* Enemy Boxes: a box around each guard, through walls */
     int enemy_xray;       /* Enemy X-Ray: guards drawn through walls */
@@ -68,8 +68,8 @@ const char *portRaFairDebugSwitch(const char *(*get)(const char *name));
  * have, and a mission loaded with it numbers its props differently, which
  * achievements that read a prop by its number would misread. ADS Aim Assist
  * pauses at Aimbot, and Reload Speed, Ammo Capacity and Ammo Pickups above
- * Original (owner decision, 2026-12-23); the two ammo settings hold for the
- * mission (port_ra_hold.h). */
+ * Original (owner decision, 2026-12-23). Allow Noclip and the two ammo
+ * settings hold for the mission (port_ra_hold.h). */
 int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch);
 
 /* 1 when a setting kept as a multiplier is above Original: 2 and up, and 0
@@ -82,7 +82,7 @@ int portRaFairRaised(int value, int zero_is_most);
 const char *portRaFairName(int reason, const char *maybe_switch);
 
 /* The notice's two lines for a reason: what happened, and what lifts it.
- * Reinforcements and the two ammo settings have their own second line, since
+ * Allow Noclip, Reinforcements and the two ammo settings have their own second line, since
  * putting them back is not enough before the next mission.
  * Returns 0, with both empty, for PORT_RA_FAIR_ACTIVE or a reason out of
  * range, or when a line does not fit. */
