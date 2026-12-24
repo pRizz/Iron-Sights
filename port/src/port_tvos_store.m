@@ -468,6 +468,31 @@ void portTvosStoreFlush(void)
     }
 }
 
+void portTvosStoreForget(const char *relative)
+{
+    if (sLock == nil || relative == NULL)
+    {
+        return;
+    }
+    @synchronized(sLock)
+    {
+        NSString *name = @(relative);
+
+        if (name == nil || !isPrivate(name))
+        {
+            return;
+        }
+        /* Under the lock, so a scan cannot write the file back from the
+         * stored copy, or store the file again, between the two. */
+        [[NSFileManager defaultManager] removeItemAtPath:[sRoot stringByAppendingString:name] error:nil];
+        [defaults() removeObjectForKey:[kPrefix stringByAppendingString:name]];
+        [sPushed removeObjectForKey:name];
+        [sRefused removeObjectForKey:name];
+        [sMissing removeObjectForKey:name];
+        [sSeen removeObjectForKey:name];
+    }
+}
+
 void portTvosStoreForeground(void)
 {
     if (sLock == nil || !purgeAt("resume"))

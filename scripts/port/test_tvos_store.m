@@ -2,20 +2,19 @@
  * port/src/port_tvos_store.m, compiled for macOS against Foundation, keeps
  * the files a player must not lose in a defaults suite, since tvOS may empty
  * the app's Library/Caches. Each case uses its own root folder and its own
- * suite, removed at the end. Run by scripts/port/test_tvos_store.sh. */
-#import <Foundation/Foundation.h>
-
+ * suite, removed at the end. Run by scripts/port/test_tvos_store.sh. The
+ * achievements login's cases are in test_tvos_store_login.m; the helpers
+ * here are theirs too (test_tvos_store.h). */
 #include <stdarg.h>
-#include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 
-#include "port_ra.h"
 #include "port_tvos_store.h"
+#include "test_tvos_store.h"
 
-static char sLog[8192];
+char sLog[8192];
+NSString *sRoot;
+NSString *sSuite;
 
 /* The game's console (port_console.c); here it keeps the lines for the cases. */
 void portConLogf(const char *fmt, ...)
@@ -28,25 +27,12 @@ void portConLogf(const char *fmt, ...)
     va_end(args);
 }
 
-#define CHECK(cond) \
-    do \
-    { \
-        if (!(cond)) \
-        { \
-            fprintf(stderr, "test_tvos_store: FAILED %s:%d: %s\nlog:\n%s", __FILE__, __LINE__, #cond, sLog); \
-            exit(1); \
-        } \
-    } while (0)
-
-static NSString *sRoot;
-static NSString *sSuite;
-
-static NSUserDefaults *suite(void)
+NSUserDefaults *suite(void)
 {
     return [[NSUserDefaults alloc] initWithSuiteName:sSuite];
 }
 
-static void begin(const char *name)
+void begin(const char *name)
 {
     char folder[] = "/tmp/midas-tvos-store.XXXXXX";
 
@@ -58,18 +44,18 @@ static void begin(const char *name)
     portTvosStoreUseSuite(sSuite.UTF8String);
 }
 
-static void end(void)
+void end(void)
 {
     [suite() removePersistentDomainForName:sSuite];
     [[NSFileManager defaultManager] removeItemAtPath:sRoot error:nil];
 }
 
-static NSString *path(NSString *relative)
+NSString *path(NSString *relative)
 {
     return [sRoot stringByAppendingString:relative];
 }
 
-static void writeData(NSString *relative, NSData *data)
+void writeData(NSString *relative, NSData *data)
 {
     NSString *full = path(relative);
 
@@ -78,13 +64,13 @@ static void writeData(NSString *relative, NSData *data)
     CHECK([data writeToFile:full atomically:NO]);
 }
 
-static void writeFile(NSString *relative, NSString *text)
+void writeFile(NSString *relative, NSString *text)
 {
     writeData(relative, [text dataUsingEncoding:NSUTF8StringEncoding]);
 }
 
 /* KB bytes that do not compress, so their stored size is known. */
-static NSData *noise(NSUInteger kb)
+NSData *noise(NSUInteger kb)
 {
     NSMutableData *data = [NSMutableData dataWithLength:kb * 1024];
 
@@ -92,7 +78,7 @@ static NSData *noise(NSUInteger kb)
     return data;
 }
 
-static NSString *readFile(NSString *relative)
+NSString *readFile(NSString *relative)
 {
     NSData *data = [NSData dataWithContentsOfFile:path(relative)];
 
@@ -100,7 +86,7 @@ static NSString *readFile(NSString *relative)
 }
 
 /* The store keeps each file LZFSE-compressed. */
-static void store(NSString *relative, NSString *text)
+void store(NSString *relative, NSString *text)
 {
     NSData *data = [[text dataUsingEncoding:NSUTF8StringEncoding]
         compressedDataUsingAlgorithm:NSDataCompressionAlgorithmLZFSE error:nil];
@@ -108,14 +94,14 @@ static void store(NSString *relative, NSString *text)
     [suite() setObject:data forKey:[@"store/" stringByAppendingString:relative]];
 }
 
-static NSData *storedData(NSString *relative)
+NSData *storedData(NSString *relative)
 {
     NSData *data = [suite() dataForKey:[@"store/" stringByAppendingString:relative]];
 
     return [data decompressedDataUsingAlgorithm:NSDataCompressionAlgorithmLZFSE error:nil];
 }
 
-static NSString *stored(NSString *relative)
+NSString *stored(NSString *relative)
 {
     NSData *data = storedData(relative);
 
@@ -422,175 +408,6 @@ static void foreground_without_purge_keeps_files(void)
     end();
 }
 
-/* RA-TV (FORK-136): the RetroAchievements login file. */
-#define LOGIN @"Data/RetroAchievements/login.ini"
-
-/* port_ra_login.c's root, as port_macos_data.c gives an Apple TV build's. */
-const char *portRootPath(const char *name)
-{
-    static char full[4][1024];
-    static int next;
-    char *out = full[next++ & 3];
-
-    snprintf(out, sizeof(full[0]), "%s%s", sRoot.UTF8String, name);
-    return out;
-}
-
-static int mode(NSString *relative)
-{
-    struct stat info;
-
-    return stat(path(relative).fileSystemRepresentation, &info) == 0 ? (int) (info.st_mode & 0777) : -1;
-}
-
-static PortRaLogin aLogin(void)
-{
-    PortRaLogin login;
-
-    memset(&login, 0, sizeof(login));
-    snprintf(login.username, sizeof(login.username), "tester");
-    snprintf(login.token, sizeof(login.token), "notARealToken0123");
-    return login;
-}
-
-static void emptyTheRoot(void)
-{
-    for (NSString *name in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:sRoot error:nil])
-    {
-        CHECK([[NSFileManager defaultManager] removeItemAtPath:path(name) error:nil]);
-    }
-}
-
-static void login_is_restored_private(void)
-{
-    // Arrange: a stored login and an empty root, as after a purge
-    begin("login-restore");
-    store(LOGIN, @"login");
-
-    // Act
-    portTvosStoreRestore(sRoot.UTF8String);
-
-    // Assert: the file is the player's alone, as port_ra_login.c writes it
-    CHECK([readFile(LOGIN) isEqualToString:@"login"]);
-    CHECK(mode(LOGIN) == 0600);
-    CHECK(mode(@"Data/RetroAchievements") == 0700);
-    end();
-}
-
-static void a_saved_login_is_stored_at_once(void)
-{
-    // Arrange
-    begin("login-save");
-    portTvosStoreRestore(sRoot.UTF8String);
-    PortRaLogin login = aLogin();
-
-    // Act: no scan follows; a game ended now must still have it
-    CHECK(portRaLoginSave(&login) == 1);
-
-    // Assert
-    CHECK(stored(LOGIN) != nil);
-    CHECK([stored(LOGIN) isEqualToString:readFile(LOGIN)]);
-    end();
-}
-
-static void a_logout_leaves_nothing_to_restore(void)
-{
-    // Arrange
-    begin("login-forget");
-    portTvosStoreRestore(sRoot.UTF8String);
-    PortRaLogin login = aLogin();
-    CHECK(portRaLoginSave(&login) == 1);
-
-    // Act: a logout, and the game started again with no scan between
-    portRaLoginForget();
-    portTvosStoreRestore(sRoot.UTF8String);
-
-    // Assert
-    CHECK(stored(LOGIN) == nil);
-    CHECK(readFile(LOGIN) == nil);
-    CHECK(portRaLoginLoad(&login) == 0);
-    end();
-}
-
-static void a_logout_just_after_a_purge_is_not_undone(void)
-{
-    // Arrange: tvOS empties the root, and the player logs out before a scan
-    begin("login-forget-purge");
-    writeFile(@"Data/Saves/eeprom.bin", @"saved game");
-    portTvosStoreRestore(sRoot.UTF8String);
-    PortRaLogin login = aLogin();
-    CHECK(portRaLoginSave(&login) == 1);
-    emptyTheRoot();
-
-    // Act
-    portRaLoginForget();
-
-    // Assert: the save is back; the login is in neither place
-    CHECK([readFile(@"Data/Saves/eeprom.bin") isEqualToString:@"saved game"]);
-    CHECK(readFile(LOGIN) == nil);
-    CHECK(stored(LOGIN) == nil);
-    end();
-}
-
-static void a_purge_brings_the_login_back(void)
-{
-    // Arrange: a purge is not a logout
-    begin("login-purge");
-    portTvosStoreRestore(sRoot.UTF8String);
-    PortRaLogin login = aLogin();
-    PortRaLogin back;
-    CHECK(portRaLoginSave(&login) == 1);
-    emptyTheRoot();
-
-    // Act
-    portTvosStoreScanOnce();
-
-    // Assert
-    CHECK(portRaLoginLoad(&back) == 1);
-    CHECK(strcmp(back.username, "tester") == 0 && strcmp(back.token, "notARealToken0123") == 0);
-    CHECK(mode(LOGIN) == 0600);
-    end();
-}
-
-static void a_badge_is_not_stored(void)
-{
-    // Arrange: 161 of them are 1 MB; the game fetches them again
-    begin("login-badge");
-    writeData(@"Data/RetroAchievements/Badges/1.png", noise(4));
-    portTvosStoreRestore(sRoot.UTF8String);
-
-    // Act
-    portTvosStoreScanOnce();
-    portTvosStoreScanOnce();
-    portTvosStoreFlush();
-
-    // Assert
-    CHECK(storedData(@"Data/RetroAchievements/Badges/1.png") == nil);
-    CHECK([suite() dictionaryRepresentation][@"store/Data/RetroAchievements/Badges/1.png"] == nil);
-    end();
-}
-
-static void a_full_store_refuses_the_login_and_says_so(void)
-{
-    // Arrange: a save that leaves under 12 KB of the 400
-    begin("login-full");
-    NSData *save = noise(390);
-    writeData(@"Data/Saves/eeprom.bin", save);
-    portTvosStoreRestore(sRoot.UTF8String);
-    CHECK([storedData(@"Data/Saves/eeprom.bin") isEqualToData:save]);
-
-    // Act
-    writeData(LOGIN, noise(12));
-    portTvosStoreFlush();
-
-    // Assert: said once, nothing pushed out for it, and the file still there
-    CHECK(storedData(LOGIN) == nil);
-    CHECK([storedData(@"Data/Saves/eeprom.bin") isEqualToData:save]);
-    CHECK(strstr(sLog, "ge: store: full: Data/RetroAchievements/login.ini") != NULL);
-    CHECK([NSData dataWithContentsOfFile:path(LOGIN)].length == 12 * 1024);
-    end();
-}
-
 int main(void)
 {
     @autoreleasepool
@@ -611,13 +428,7 @@ int main(void)
         purge_on_resume_restores();
         purge_at_start_restores();
         foreground_without_purge_keeps_files();
-        login_is_restored_private();
-        a_saved_login_is_stored_at_once();
-        a_logout_leaves_nothing_to_restore();
-        a_logout_just_after_a_purge_is_not_undone();
-        a_purge_brings_the_login_back();
-        a_badge_is_not_stored();
-        a_full_store_refuses_the_login_and_says_so();
+        tvosStoreLoginCases();
     }
     puts("test_tvos_store: PASS");
     return 0;

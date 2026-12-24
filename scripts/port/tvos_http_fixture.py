@@ -14,6 +14,9 @@ import time
 
 OK_BODY = bytes(i % 251 for i in range(3000))
 DENIED_BODY = b'{"Success":false,"Error":"Invalid"}'
+# A 401 that asks for a login, as a server may: NSURLSession's own handling of the challenge
+# must still hand the request form the status and the body.
+CHALLENGE = (('WWW-Authenticate', 'Basic realm="fixture"'),)
 BIG_SIZE = 2 << 20
 
 
@@ -41,7 +44,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             said = f"type={self.headers.get('Content-Type', '')}\nlength={len(body)}\n".encode('utf-8')
             self.answer(200, self.agent_line() + said + body)
         elif self.path == '/denied':
-            self.answer(401, DENIED_BODY)
+            self.answer(401, DENIED_BODY, CHALLENGE)
         else:
             self.answer(404)
 
@@ -51,7 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif self.path == '/echo':
             self.answer(200, self.agent_line())
         elif self.path == '/denied':
-            self.answer(401, DENIED_BODY)
+            self.answer(401, DENIED_BODY, CHALLENGE)
         elif self.path == '/redirect':
             self.answer(302, headers=(('Location', '/ok'),))
         elif self.path == '/busy':

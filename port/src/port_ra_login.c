@@ -102,13 +102,14 @@ void portRaLoginForget(void)
 #ifdef GE_TVOS
     /* RA-TV: the store writes a missing file back at the next start, so the
      * stored copy goes now, or a game ended just after a logout would come
-     * back logged in. The flush before the removal settles a purge the
-     * store has not seen yet; without it the one after would take the
-     * missing file for the purge's and write it back. */
+     * back logged in. The flush settles a purge the store has not seen
+     * yet, writing the saves back; the store then forgets the login by
+     * name, whatever its books say, with the file removed under its lock
+     * so that no scan can put either copy back. */
     portTvosStoreFlush();
 #endif
     remove(portRootPath(RA_LOGIN_FILE));
 #ifdef GE_TVOS
-    portTvosStoreFlush();
+    portTvosStoreForget(RA_LOGIN_FILE);
 #endif
 }

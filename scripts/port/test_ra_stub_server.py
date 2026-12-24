@@ -212,6 +212,7 @@ echo "password=${MIDAS_RA_TEST_PASSWORD-unset}"
 """
 
 
+@unittest.skipUnless(os.name == 'posix', 'the stand-in game is a shell script')
 class RunGameTests(FolderCase):
     def setUp(self):
         super().setUp()

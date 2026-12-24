@@ -35,8 +35,16 @@ void portTvosStoreStart(const char *root);
 void portTvosStoreScanOnce(void);
 
 /* Stores every changed file and mirrors every removal now, without waiting
- * for two scans; from any thread (the scene leaving the foreground, exit). */
+ * for two scans; from any thread (the scene leaving the foreground, exit,
+ * and the game's own thread when a login is saved or forgotten). */
 void portTvosStoreFlush(void);
+
+/* Removes a private file (the achievements login) from the root and from
+ * the store now, whatever the store's books say of it, so that neither a
+ * scan nor the next start can write it back: a logout is not a removal to
+ * mirror in time, and a copy the full store never took is in no book.
+ * Nothing for any other file, or before the store has started. */
+void portTvosStoreForget(const char *relative);
 
 /* For a check (TV-004 Task 5): with GE_TVOS_PURGE=resume, removes the
  * stored files and the restore's marker from the root, as tvOS emptying

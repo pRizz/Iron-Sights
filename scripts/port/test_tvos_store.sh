@@ -17,7 +17,7 @@ fi
 work=$(mktemp -d /tmp/midas-tvos-store-build.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 clang -std=gnu11 -fobjc-arc -Wall -Wextra -Werror -DGE_TVOS=1 -Iport/include \
-    scripts/port/test_tvos_store.m port/src/port_tvos_store.m \
+    scripts/port/test_tvos_store.m scripts/port/test_tvos_store_login.m port/src/port_tvos_store.m \
     port/src/port_ra_login.c port/src/port_ra_core.c \
     -framework Foundation -o "$work/store"
 "$work/store"
