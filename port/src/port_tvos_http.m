@@ -1,4 +1,5 @@
-/* HTTPS downloads on tvOS through NSURLSession (TV-003 Task 9): see
+/* HTTPS downloads on tvOS through NSURLSession (TV-003 Task 9), and one
+ * request whose answer the caller reads (RA-TV, FORK-136): see
  * port/include/port_tvos_http.h. */
 #import <Foundation/Foundation.h>
 
@@ -7,7 +8,8 @@
 
 #include "port_tvos_http.h"
 
-/* One download: the session's delegate, called on its own serial queue. */
+/* One download or request: the session's delegate, called on its own serial
+ * queue. */
 @interface PortTvosHttpGet : NSObject <NSURLSessionDataDelegate>
 @end
 
@@ -19,6 +21,7 @@
     long status;          /* 0 until an answer came */
     long retryAfter;      /* the answer's Retry-After in seconds, -1 none */
     BOOL refused;         /* the sink said stop */
+    BOOL keepErrorBody;   /* a request: the body of an answer of any status goes to the sink */
     NSError *error;
 }
 
@@ -31,7 +34,7 @@
     (void) task;
     NSHTTPURLResponse *http = [response isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse *) response : nil;
     status = http != nil ? (long) http.statusCode : -1;
-    if (status == 200) {
+    if (status == 200 || (keepErrorBody && status > 0)) {
         completionHandler(NSURLSessionResponseAllow);
         return;
     }
@@ -98,6 +101,44 @@ static const char *errorReason(NSError *error)
     }
 }
 
+/* Runs REQUEST on a session of its own, with AGENT as its User-Agent, and
+ * waits for it to end, asking CANCELLED ten times a second. LIMIT, when above
+ * zero, is the seconds the whole request may take. Returns whether CANCELLED
+ * stopped it. */
+static BOOL runTask(PortTvosHttpGet *get, NSURLRequest *request, NSString *agent, NSTimeInterval limit,
+                    int (*cancelled)(void *ctx), void *ctx)
+{
+    NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+    config.timeoutIntervalForRequest = 30;   /* 30 s with no data gives up, as libcurl's stall limit */
+    if (limit > 0) config.timeoutIntervalForResource = limit;
+    config.HTTPAdditionalHeaders = @{ @"User-Agent" : agent };
+    NSOperationQueue *queue = [NSOperationQueue new];
+    queue.maxConcurrentOperationCount = 1;
+    NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:get delegateQueue:queue];
+    NSURLSessionDataTask *task = [session dataTaskWithRequest:request];
+    BOOL userCancelled = NO;
+
+    [task resume];
+    while (dispatch_semaphore_wait(get->done, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC)) != 0) {
+        if (!userCancelled && cancelled != NULL && cancelled(ctx)) {
+            userCancelled = YES;
+            [task cancel];
+        }
+    }
+    [session invalidateAndCancel];
+    return userCancelled;
+}
+
+static PortTvosHttpGet *newCall(int (*sink)(void *ctx, const unsigned char *data, size_t size), void *ctx)
+{
+    PortTvosHttpGet *get = [PortTvosHttpGet new];
+    get->sink = sink;
+    get->ctx = ctx;
+    get->done = dispatch_semaphore_create(0);
+    get->retryAfter = -1;
+    return get;
+}
+
 int portTvosHttpGet(const char *url, int (*sink)(void *ctx, const unsigned char *data, size_t size),
                     int (*cancelled)(void *ctx), void *ctx, char *reason, size_t reason_size, int *retry_after)
 {
@@ -107,29 +148,8 @@ int portTvosHttpGet(const char *url, int (*sink)(void *ctx, const unsigned char 
             setReason(reason, reason_size, "Download failed");
             return 0;
         }
-        PortTvosHttpGet *get = [PortTvosHttpGet new];
-        get->sink = sink;
-        get->ctx = ctx;
-        get->done = dispatch_semaphore_create(0);
-        get->retryAfter = -1;
-
-        NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
-        config.timeoutIntervalForRequest = 30;   /* 30 s with no data gives up, as libcurl's stall limit */
-        config.HTTPAdditionalHeaders = @{ @"User-Agent" : @"IronSights" };
-        NSOperationQueue *queue = [NSOperationQueue new];
-        queue.maxConcurrentOperationCount = 1;
-        NSURLSession *session = [NSURLSession sessionWithConfiguration:config delegate:get delegateQueue:queue];
-        NSURLSessionDataTask *task = [session dataTaskWithURL:address];
-        BOOL userCancelled = NO;
-
-        [task resume];
-        while (dispatch_semaphore_wait(get->done, dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC)) != 0) {
-            if (!userCancelled && cancelled != NULL && cancelled(ctx)) {
-                userCancelled = YES;
-                [task cancel];
-            }
-        }
-        [session invalidateAndCancel];
+        PortTvosHttpGet *get = newCall(sink, ctx);
+        const BOOL userCancelled = runTask(get, [NSURLRequest requestWithURL:address], @"IronSights", 0, cancelled, ctx);
 
         if (get->refused) {
             setReason(reason, reason_size, "File too large");
@@ -154,5 +174,52 @@ int portTvosHttpGet(const char *url, int (*sink)(void *ctx, const unsigned char 
             return 0;
         }
         return get->status == 200;
+    }
+}
+
+int portTvosHttpRequest(const char *url, const char *user_agent, int post, const char *body, size_t body_size,
+                        const char *content_type,
+                        int (*sink)(void *ctx, const unsigned char *data, size_t size),
+                        int (*cancelled)(void *ctx), void *ctx, long *status, char *reason, size_t reason_size)
+{
+    @autoreleasepool {
+        NSURL *address = url != NULL ? [NSURL URLWithString:[NSString stringWithUTF8String:url]] : nil;
+        if (status != NULL) *status = 0;
+        if (address == nil || sink == NULL) {
+            setReason(reason, reason_size, "Download failed");
+            return 0;
+        }
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:address];
+        if (post) {
+            const BOOL typed = content_type != NULL && content_type[0] != '\0';
+            request.HTTPMethod = @"POST";
+            request.HTTPBody = body != NULL ? [NSData dataWithBytes:body length:body_size] : [NSData data];
+            [request setValue:typed ? [NSString stringWithUTF8String:content_type] : @"application/x-www-form-urlencoded"
+                forHTTPHeaderField:@"Content-Type"];
+        }
+        NSString *agent = (user_agent != NULL && user_agent[0] != '\0') ? [NSString stringWithUTF8String:user_agent] : nil;
+        PortTvosHttpGet *get = newCall(sink, ctx);
+        get->keepErrorBody = YES;
+        /* 30 s for the whole request, as libcurl's limit for one (kOptTimeout) */
+        const BOOL userCancelled = runTask(get, request, agent != nil ? agent : @"IronSights", 30, cancelled, ctx);
+
+        if (status != NULL && get->status > 0) *status = get->status;
+        if (get->refused) {
+            setReason(reason, reason_size, "Answer too large");
+            return 0;
+        }
+        if (userCancelled) {
+            setReason(reason, reason_size, "Cancelled");
+            return 0;
+        }
+        if (get->error != nil) {
+            setReason(reason, reason_size, errorReason(get->error));
+            return 0;
+        }
+        if (get->status <= 0) {
+            setReason(reason, reason_size, "Download failed");
+            return 0;
+        }
+        return 1;
     }
 }

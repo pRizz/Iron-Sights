@@ -3,13 +3,17 @@
 
 Serves the answers port/src/port_tvos_http.m must tell apart, on 127.0.0.1
 and a port the system picks, which it writes to the file named by its one
-argument once it is listening. Standard library only.
+argument once it is listening. /echo and /denied are the request form's
+(RA-TV): /echo says back the User-Agent and, to a POST, the Content-Type,
+the body's length and the body; /denied is an error answer with a body.
+Standard library only.
 """
 import http.server
 import sys
 import time
 
 OK_BODY = bytes(i % 251 for i in range(3000))
+DENIED_BODY = b'{"Success":false,"Error":"Invalid"}'
 BIG_SIZE = 2 << 20
 
 
@@ -28,9 +32,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass   # the client stopped reading, as /big's test expects
 
+    def agent_line(self):
+        return f"agent={self.headers.get('User-Agent', '')}\n".encode('utf-8')
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get('Content-Length', '0')))
+        if self.path == '/echo':
+            said = f"type={self.headers.get('Content-Type', '')}\nlength={len(body)}\n".encode('utf-8')
+            self.answer(200, self.agent_line() + said + body)
+        elif self.path == '/denied':
+            self.answer(401, DENIED_BODY)
+        else:
+            self.answer(404)
+
     def do_GET(self):
         if self.path == '/ok':
             self.answer(200, OK_BODY)
+        elif self.path == '/echo':
+            self.answer(200, self.agent_line())
+        elif self.path == '/denied':
+            self.answer(401, DENIED_BODY)
         elif self.path == '/redirect':
             self.answer(302, headers=(('Location', '/ok'),))
         elif self.path == '/busy':
