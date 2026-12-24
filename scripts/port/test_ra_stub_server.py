@@ -128,6 +128,20 @@ class LoginPrivateTests(FolderCase):
         self.assertEqual(stub.login_private(self.folder, 'darwin'), [])
 
 
+class UserAgentTests(unittest.TestCase):
+    def test_a_macs_user_agent_is_well_formed(self):
+        self.assertTrue(stub.AGENT.match('IronSights/1169-g3463c687b (macOS) rcheevos/12.5'))
+
+    def test_a_windows_user_agent_is_well_formed(self):
+        self.assertTrue(stub.AGENT.match('IronSights/1164-gb2b98af9c (Windows) rcheevos/12.5'))
+
+    def test_a_linux_user_agent_is_well_formed(self):
+        self.assertTrue(stub.AGENT.match('IronSights/1164 (Linux) rcheevos/12.5'))
+
+    def test_a_system_the_client_is_not_built_for_is_not_well_formed(self):
+        self.assertIsNone(stub.AGENT.match('IronSights/1169 (tvOS) rcheevos/12.5'))
+
+
 class CoverageDefaultTests(unittest.TestCase):
     def test_a_mac_keeps_its_report_under_build_mac(self):
         self.assertEqual(coverage.default_out('darwin'), coverage.REPO/'build'/'mac'/'ra-study')
