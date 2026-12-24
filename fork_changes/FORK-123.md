@@ -2357,7 +2357,11 @@ unchanged, and `test_tvos_http.sh` has 12 cases for the new entry
 beside the download's 8. The store's set has one private file,
 `Data/RetroAchievements/login.ini` (`kPrivateFiles` in
 `port/src/port_tvos_store.m`), written back with mode 600 into a
-folder of mode 700; `test_tvos_store.sh` now compiles
-`port/src/port_ra_login.c` with the store for its seven cases. The
+folder of mode 700, and one more entry, `portTvosStoreForget`, which
+removes a private file and its stored copy at once under the store's
+lock (a logout; never a save). `test_tvos_store.sh` now compiles
+`port/src/port_ra_login.c` with the store for the login's eleven
+cases, which are in `scripts/port/test_tvos_store_login.m` with the
+shared helpers in `test_tvos_store.h`. The
 achievements' badge pictures stay in the caches folder only, as the
 packs do. FORK-136's "Apple TV (RA-TV)" has the checks.

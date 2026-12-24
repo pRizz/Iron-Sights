@@ -2792,15 +2792,20 @@ No run touched the owner's Apple TV.
   with mode 600 into a folder of mode 700, never as an ordinary file.
   The store looks every two seconds and writes back what is missing
   at the next start, so `port/src/port_ra_login.c` tells it at once,
-  under `GE_TVOS`: after a login is saved, and before and after a
-  logout removes the file. Without the first a game closed within two
-  seconds of a login would lose it at the next purge; without the
-  others one closed just after a logout would start logged in again.
-  A login the full store cannot take is said in the log and stays in
+  under `GE_TVOS`. After a login is saved it has the store take it
+  (`portTvosStoreFlush`): a game closed within two seconds of a login
+  would otherwise lose it at the next purge. A logout has the store
+  settle a purge it has not seen yet, and then forget the login by
+  name (`portTvosStoreForget`): the file and its stored copy are
+  removed under the store's lock, whatever the store's books say of
+  them, so that neither a scan nor the next start writes it back and
+  a game closed just after a logout does not start logged in again.
+  Only a private file can be forgotten this way; a save never is. A
+  login the full store cannot take is said in the log and stays in
   the folder. The badge pictures are not stored: they stay in the
   folder and are fetched again after a purge (the owner's design
-  decision; 141 of them would not fit the store's 400 KB beside the
-  saves).
+  decision; the set's 161, 1.03 MB on the Mac, would not fit the
+  store's 400 KB beside the saves).
 - **The client names tvOS and keeps real time.** `RA_OS` in
   `port/src/port_ra_client.c` is `tvOS` under `GE_TVOS`, so the
   User-Agent reads `IronSights/<build> (tvOS) rcheevos/12.5`. rcheevos
@@ -2841,10 +2846,16 @@ No run touched the owner's Apple TV.
     hand (the caller's type overwritten; error bodies dropped) each
     failed their cases.
   - `test_tvos_store.sh` compiles the real `port_ra_login.c` with the
-    store: a login restored private, stored at once when saved, gone
-    for good after a logout, gone after a logout that follows a purge,
-    back after a purge, a badge not stored, and a full store's
-    refusal. Three faults put in by hand each failed their cases.
+    store; the login's eleven cases are in
+    `scripts/port/test_tvos_store_login.m` (new), with the helpers
+    both test files use in `test_tvos_store.h`: a login restored
+    private, stored at once when saved, gone for good after a logout
+    (in the run that saved it, in a later run, after a purge, and
+    when the full store had refused it while an older copy was
+    stored), the forgetting itself (a copy a purge's recovery put
+    back; a save is left alone), back after a purge, a badge not
+    stored, and a full store's refusal. Five faults put in by hand
+    each failed their cases.
   - `test_ra_client.sh` links a second time with `-DGE_TVOS=1`: the
     agent names tvOS, and `portRaRealMs` follows the wall clock, not
     processor time (`scripts/port/test_ra_client_tvos.c`, new).
@@ -2865,7 +2876,7 @@ No run touched the owner's Apple TV.
     game's root was the app's `Library/Caches/Iron Sights`. A login by
     password left `login.ini` with mode 600 in a folder of mode 700
     and three badges beside it. The first ping came 31.4 s after the
-    session began, where rcheevos asks 30: the real clock is in use.
+    session began, where rcheevos asks 30.
     With `Library/Caches` emptied while the app was not running, the
     next start logged `ge: store: restored 3, pushed 0, 2266 bytes`,
     logged in by the token with no password asked for, fetched every
@@ -2874,11 +2885,53 @@ No run touched the owner's Apple TV.
     start made no request in 75 s and had no login file. With a
     session up, 120 s behind another app and back: no request while
     away, one ping 2.4 s after the return and nothing else in the
-    minute after. No token and no password in any log. The app was
-    uninstalled and the staged copy with the ROM removed.
+    minute after. That ping is what shows the real clock in use: the
+    app did no work while away, so a clock of processor time would
+    have let two more minutes pass before it. No token and no
+    password in any log. The app was uninstalled and the staged copy
+    with the ROM removed. The login, purge and logout parts were run
+    again after the review's fix, below, and passed.
   - `tvos_no_rom.py` on a headless tree and on the app made from the
     switch-on tree: both stop by name without a ROM. `rom_leak.py
     scan`: no ROM in the app.
+  - The rest of the Mac's set, at the last commit before the review:
+    `macos_harnesses.sh` 70 passed, 2 skipped by name, none failed,
+    and again after the review's fix; `lp64_diagnostics.py gate` on
+    the Mac's headless tree (412 files) and its video tree (502),
+    none failed; narrowing 33 in 19 files, casts 24 in 11 files, all
+    allowed; `lp64_overlays.py check --no-defects`, the PERF markers
+    and both settings checks pass. In the aarch64 container (GCC
+    13.3.0): the gate over `gate` (409 files), `gate-video` (460) and
+    a third tree made for this change with
+    `-DGE_RETROACHIEVEMENTS=ON` (506), none failed, no narrowing and
+    3 calls without a prototype, all allowed. That third tree is the
+    one that compiles the shared edits off Apple: `portRaRealMs` is
+    built on every platform but Windows and called only on tvOS. The
+    container's gate was not run again after the review's fix, whose
+    code is all under `GE_TVOS` or in the tvOS store.
+  - In the simulator, on a headless tvOS tree, which has none of the
+    client's code: `lp64_boot.py --expect-run --frames 600` in 11 s,
+    and the 20-mission smoke at 1,800 frames, 20 passed in 152 s. They
+    show only that the tvOS build still boots and plays; the smoke at
+    10,000 frames was not run, and neither was run on the tree with
+    the switch, which draws about a frame a second in the simulator.
+- **The review (2026-12-24).** One fresh reviewer read the whole
+  change. It found no fault in the five things the plan asked it to
+  look at (an error answer with a body, an exit just after a logout, a
+  purge while running, a full store, a long spell in the background),
+  and one hole by reading: a logout went by the store's own record of
+  what it had stored, so a login the full store had refused, with an
+  older copy still stored, would have come back at the next start. A
+  case showed it (`a_logout_forgets_a_login_the_full_store_refused`
+  restored the older login) and `portTvosStoreForget` closed it.
+  Also from it: the request fixture's 401 now carries a login
+  challenge, and the request form still hands back its status and
+  body, as the real server's first use will need; and the stand-in
+  tool's cases that start a shell script are skipped off POSIX. Left
+  as they are: the request form's 30-second limit has no test, a
+  full store's refusal is not checked to be said only once, and a
+  URL that is not UTF-8 would raise in `port_tvos_http.m`, which no
+  caller can send today.
 - **The login keyboard and the remote.** On tvOS the keyboard has five
   rows, with no TYPE WITH KEYBOARD row (FORK-123, TV-003), and
   [FORK-142](FORK-142.md)'s typing never starts there. The remote
@@ -2891,7 +2944,12 @@ No run touched the owner's Apple TV.
   shape (`GE_INPUTPLAY`, `GE_MENU=zn`, `GE_OSK=user` and `password`):
   two letters, CAPS off and a small letter, SYM and a mark, DEL, the
   masked field, B out of the keyboard and B out of the page, each
-  seen in a picture. The five rows and the help lines were checked by
+  seen in a picture. Two pictures were then taken of the tvOS tree
+  itself in the simulator, with no press (`GE_MENU=zn`, `GE_OSK`,
+  `GE_OSKTEXT`, `GE_SHOT`; the page came up after about 100 seconds):
+  the password keyboard over the Account page, its field masked, and
+  the marks' layer, each with the five rows DEL, CAPS, SYM, BACK and
+  OK and no TYPE WITH KEYBOARD row. The help lines were checked by
   reading: on tvOS the Achievements page has no View on
   RetroAchievements row, no achievement's title is a link
   (`portRaSiteCanOpen` is 0), and the two login rows' help names no
@@ -2901,10 +2959,15 @@ No run touched the owner's Apple TV.
   A purge by tvOS itself: the check emptied the folder by hand. The
   remote's own presses on the login keyboard, as above. The Apple TV
   itself: every run was the simulator's, and an install wakes the
-  television, so it waits for the owner's say. No benchmark and no
-  late-load audit: a harness run never starts the client, the client
-  draws nothing new on tvOS, and its request thread is the one every
-  platform has.
+  television, so it waits for the owner's say. No benchmark, no hand
+  gallery and no late-load audit: a harness run never starts the
+  client, no drawing code changed, the client draws nothing new on
+  tvOS, and its request thread is the one every platform has.
+  `compare_win32.py`: there is no Windows here, and every shared edit
+  is inside a tvOS guard or, for `portRaRealMs`, not compiled on
+  Windows at all. The stand-in server's runs on a host were not
+  repeated with the ROM after its end conditions changed; its tests
+  cover the host's path.
 - **The scheduled update job (owner decision, 2026-12-24).**
   `scripts/port/tvos_update.py` installs `main`'s tip on the owner's
   Apple TV on Mondays and Fridays without the switch. It gets the
