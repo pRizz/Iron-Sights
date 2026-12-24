@@ -6,8 +6,10 @@
  * player must not lose are mirrored into the app's defaults, one value each
  * under the key "store/<path relative to the root>": midas.ini,
  * gamecontrolleruser.txt, Data/Saves/<file>, Data/Devices/<x>.gedevice,
- * Data/Profiles/<x>.geprofile and .gestats, Data/MatchSettings/<x>.gemp and
- * Data/WeaponSets/<x>.gewset. Each value is the file compressed with LZFSE;
+ * Data/Profiles/<x>.geprofile and .gestats, Data/MatchSettings/<x>.gemp,
+ * Data/WeaponSets/<x>.gewset and Data/RetroAchievements/login.ini (RA-TV,
+ * FORK-136: written back with mode 600 in a folder of mode 700; the badge
+ * pictures beside it are not stored). Each value is the file compressed with LZFSE;
  * the values together stay under STORE_LIMIT (400 KB), below the 512 KB at
  * which tvOS warns (it ends the app at 1 MB; NSUserDefaults.h). The records
  * (missionstats.ini, reinforcementrecords.ini, headshots.ini,

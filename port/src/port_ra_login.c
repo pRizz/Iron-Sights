@@ -12,6 +12,9 @@
 #endif
 
 #include "port_ra.h"
+#ifdef GE_TVOS
+#include "port_tvos_store.h"
+#endif
 
 extern const char *portRootPath(const char *name);
 
@@ -85,10 +88,27 @@ int portRaLoginSave(const PortRaLogin *login)
     if (!ok) {
         remove(portRootPath(RA_LOGIN_FILE));
     }
+#ifdef GE_TVOS
+    /* RA-TV: tvOS may empty the root, so the store keeps a copy
+     * (port_tvos_store.m). Stored now, not at its next scan: a game ended
+     * within those seconds would have lost the login to a purge. */
+    portTvosStoreFlush();
+#endif
     return ok;
 }
 
 void portRaLoginForget(void)
 {
+#ifdef GE_TVOS
+    /* RA-TV: the store writes a missing file back at the next start, so the
+     * stored copy goes now, or a game ended just after a logout would come
+     * back logged in. The flush before the removal settles a purge the
+     * store has not seen yet; without it the one after would take the
+     * missing file for the purge's and write it back. */
+    portTvosStoreFlush();
+#endif
     remove(portRootPath(RA_LOGIN_FILE));
+#ifdef GE_TVOS
+    portTvosStoreFlush();
+#endif
 }

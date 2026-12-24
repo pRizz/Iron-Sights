@@ -37,6 +37,12 @@ static const struct
     { @"Data/WeaponSets", @"gewset" },
 };
 static NSString *const kRootFiles[] = { @"midas.ini", @"gamecontrolleruser.txt" };
+/* Files of the set that are the player's alone: written back with mode 600
+ * in a folder of mode 700. The RetroAchievements login (RA-TV, FORK-136;
+ * port_ra_login.c) is in every Apple TV build's set, so one built without
+ * the client keeps a stored login. The badge pictures beside it are not
+ * stored: the game fetches them again. */
+static NSString *const kPrivateFiles[] = { @"Data/RetroAchievements/login.ini" };
 /* Statistics and records: kept while there is room, after everything else. */
 static NSString *const kRecords[] = {
     @"Data/Saves/missionstats.ini",
@@ -74,6 +80,20 @@ void portTvosStoreUseSuite(const char *name)
     sDefaults = name != NULL ? [[NSUserDefaults alloc] initWithSuiteName:@(name)] : nil;
 }
 
+static BOOL isPrivate(NSString *relative)
+{
+    size_t i;
+
+    for (i = 0; i < sizeof(kPrivateFiles) / sizeof(kPrivateFiles[0]); i++)
+    {
+        if ([relative isEqualToString:kPrivateFiles[i]])
+        {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 static BOOL inSet(NSString *relative)
 {
     size_t i;
@@ -81,6 +101,10 @@ static BOOL inSet(NSString *relative)
     if ([relative containsString:@".."] || [relative hasPrefix:@"/"])
     {
         return NO;
+    }
+    if (isPrivate(relative))
+    {
+        return YES;
     }
     for (i = 0; i < sizeof(kRootFiles) / sizeof(kRootFiles[0]); i++)
     {
@@ -152,6 +176,14 @@ static NSDictionary<NSString *, NSString *> *filesOnDisk(void)
         if (sig != nil)
         {
             files[kRootFiles[i]] = sig;
+        }
+    }
+    for (i = 0; i < sizeof(kPrivateFiles) / sizeof(kPrivateFiles[0]); i++)
+    {
+        NSString *sig = signature(kPrivateFiles[i]);
+        if (sig != nil)
+        {
+            files[kPrivateFiles[i]] = sig;
         }
     }
     for (i = 0; i < sizeof(kFolders) / sizeof(kFolders[0]); i++)
@@ -245,6 +277,20 @@ static void mirrorRemovals(NSDictionary<NSString *, NSString *> *files, int scan
     }
 }
 
+/* Writes DATA to FULL, a file of the player's alone, in a folder that is. */
+static BOOL writePrivate(NSData *data, NSString *full)
+{
+    NSFileManager *manager = [NSFileManager defaultManager];
+    NSString *folder = full.stringByDeletingLastPathComponent;
+
+    [manager createDirectoryAtPath:folder.stringByDeletingLastPathComponent withIntermediateDirectories:YES
+                        attributes:nil error:nil];
+    [manager createDirectoryAtPath:folder withIntermediateDirectories:NO
+                        attributes:@{ NSFilePosixPermissions : @0700 } error:nil];
+    [manager setAttributes:@{ NSFilePosixPermissions : @0700 } ofItemAtPath:folder error:nil];
+    return [manager createFileAtPath:full contents:data attributes:@{ NSFilePosixPermissions : @0600 }];
+}
+
 /* Writes each stored file missing from the root; returns how many. */
 static int restoreMissing(void)
 {
@@ -260,9 +306,12 @@ static int restoreMissing(void)
         {
             continue;
         }
-        [manager createDirectoryAtPath:full.stringByDeletingLastPathComponent withIntermediateDirectories:YES
-                            attributes:nil error:nil];
-        if ([data writeToFile:full atomically:YES])
+        if (!isPrivate(relative))
+        {
+            [manager createDirectoryAtPath:full.stringByDeletingLastPathComponent withIntermediateDirectories:YES
+                                attributes:nil error:nil];
+        }
+        if (isPrivate(relative) ? writePrivate(data, full) : [data writeToFile:full atomically:YES])
         {
             restored++;
         }
