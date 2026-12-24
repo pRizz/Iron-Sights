@@ -1008,8 +1008,9 @@ if(GE_VIDEO)
     endif()
     # RetroAchievements (port_ra.h, FORK-136; scripts/port/retro_achievements_plan.md):
     # off unless asked for, and off in every release until the plan's RA-005.
-    # Windows and Linux desktop builds only (the plan's "desktop first"),
-    # never a comparison build or a lab. rcheevos and the request pump build
+    # Windows, Linux and macOS desktop builds (the plan's "desktop first",
+    # and RA-MAC), never an Apple TV build until RA-TV gives its request
+    # code a POST, a comparison build or a lab. rcheevos and the request pump build
     # without the game's include folders, which shadow the C library's.
     # GE_RA_TEST=ON lets a test build send its requests to a stand-in server
     # on 127.0.0.1 (scripts/port/ra_stub_server.py); no release configures it.
@@ -1021,8 +1022,8 @@ if(GE_VIDEO)
     if((GE_RA_TEST OR GE_RA_STUDY) AND NOT GE_RETROACHIEVEMENTS)
         message(FATAL_ERROR "GE_RA_TEST=ON and GE_RA_STUDY=ON need GE_RETROACHIEVEMENTS=ON")
     endif()
-    if(GE_RETROACHIEVEMENTS AND (EMSCRIPTEN OR GE_XBOX OR APPLE OR GE_COMPARE OR GE_POSE_LAB OR GE_RUMBLE_LAB))
-        message(FATAL_ERROR "GE_RETROACHIEVEMENTS=ON is for Windows and Linux desktop builds, never a comparison build or a lab")
+    if(GE_RETROACHIEVEMENTS AND (EMSCRIPTEN OR GE_XBOX OR CMAKE_SYSTEM_NAME STREQUAL "tvOS" OR GE_COMPARE OR GE_POSE_LAB OR GE_RUMBLE_LAB))
+        message(FATAL_ERROR "GE_RETROACHIEVEMENTS=ON is for Windows, Linux and macOS desktop builds, never an Apple TV build (RA-TV), a comparison build or a lab")
     endif()
     if(GE_RETROACHIEVEMENTS)
         # Only the files with its hooks need to know it is there: the ROM's

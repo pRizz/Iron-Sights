@@ -200,6 +200,22 @@ class TvosToolchain(unittest.TestCase):
         self.assertIn("-mmacosx-version-min=11.0", flags)
         self.assertEqual(game_file(folder), "IronSights")
 
+    def test_a_macos_video_tree_takes_retroachievements(self):
+        # Arrange / Act (RA-MAC: the client is built for a Mac)
+        done = configure(self.folder, "-DCMAKE_BUILD_TYPE=Debug", "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON",
+                         "-DGE_RETROACHIEVEMENTS=ON")
+        # Assert
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_tvos_video_tree_refuses_retroachievements(self):
+        # Arrange / Act (the Apple TV's request code cannot POST until RA-TV)
+        done = configure(self.folder, f"-DCMAKE_TOOLCHAIN_FILE={TOOLCHAIN}", "-DCMAKE_BUILD_TYPE=Debug",
+                         "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", f"-DSDL2_TVOS_ROOT={self.fake_sdl()}",
+                         "-DGE_RETROACHIEVEMENTS=ON")
+        # Assert
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("never an Apple TV build", " ".join(done.stderr.split()))
+
 
 if __name__ == "__main__":
     unittest.main()
