@@ -38,6 +38,7 @@ active always_crosshair_size always_crosshair_weight ads_crosshair reticle_weigh
 active always_health number_format objective_notifications sprint_indicator weapon_hud weapon_hud_icons: drawn only
 active hit_markers hit_sounds kill_markers damage_indicators debrief_hit_map: drawn or heard only
 active tracer_strength shotgun_tracers decorative_pellets weapon_kick ads_recoil: drawn only
+active snow_impacts: drawn only; the dust burst it replaces on snow does no damage
 active shiny_weapons gun_glint glass_reflections fog texture_pack close_hd_matches font_style text_antialiasing: drawn only
 active baked_lighting baked_lighting_strength graphics_look graphics_viewmodel vibrance hdr_output hdr_brightness hdr_paper_white hdr_peak: drawn only
 active tone_mapping tone_adapt_speed tone_auto_exposure tone_brightness tone_clarity tone_contrast tone_fade tone_glow tone_grain: drawn only

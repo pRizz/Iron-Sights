@@ -215,6 +215,16 @@ The setting is wired as Explosive Rounds' is: `port/src/joy_port.c`,
   `narrowing --check`, `unprototyped --check` and `lp64_pointer_types.py
   check` pass. Not run again: the benchmark and its profiles and the
   late-load audit.
+- **Achievements (2026-12-24).** The setting is `active` in
+  `scripts/port/ra_fairplay_reviewed.txt` (FORK-136): it only draws, and
+  the burst it replaces on snow (explosion type 1) has no damage and no
+  damage range. The first push (`7b152cdd`) lacked that line and CI's
+  harness job failed at `ra_fairplay.py`; the hook that would have
+  caught it runs from the main checkout, which was behind `main`. With
+  the line, `ra_fairplay.py` and `test_ra_fairplay.py` pass, as do the
+  harnesses that job had not reached and that build files this entry
+  touches (`test_states`, `test_start_input`, `test_osk_typing`,
+  `test_abi_probe`, `test_lp64_address`).
 - **Fog (2026-12-20).** The unit harness passes at both widths with
   `portSnowFog`'s test (no fog, half, full and past full). Hidden PP7 shots
   on Surface 2 from one spot: at 471 units the puff is a soft grey a little
