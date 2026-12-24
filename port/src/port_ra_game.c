@@ -22,6 +22,7 @@
 #include "port_ra_game.h"
 #include "port_ra_levels.h"
 #include "port_ra_toast.h"
+#include "port_reinforcements.h"
 
 extern s32 portOptFind(const char *key); /* port_options.c */
 extern s32 portOptGet(s32 i);
@@ -98,6 +99,9 @@ void portRaGameFairInput(PortRaFairInput *out)
     out->enemy_xray = raOption("enemy_xray", &rows[2]);
     out->explosive_rounds = raOption("explosive_rounds", &rows[3]);
     out->ludicrous_sprint = raOption("ludicrous_sprint", &rows[4]);
+    /* the setting changes from the next mission: a mission loaded above Original stays so */
+    out->reinforcements = portReinforcementsSetting() != PORT_REINFORCEMENTS_ORIGINAL
+                          || portReinforcementsStageLevelNow() != PORT_REINFORCEMENTS_ORIGINAL;
 }
 
 unsigned long long portRaGameMicros(void)

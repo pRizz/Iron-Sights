@@ -37,7 +37,7 @@ static const char *envSet(const char *name)
     return NULL;
 }
 
-static int reasonOf(int noclip, int unlock, int boxes, int xray, int rounds, int sprint)
+static int reasonOfAll(int noclip, int unlock, int boxes, int xray, int rounds, int sprint, int reinforcements)
 {
     PortRaFairInput input;
 
@@ -48,7 +48,13 @@ static int reasonOf(int noclip, int unlock, int boxes, int xray, int rounds, int
     input.enemy_xray = xray;
     input.explosive_rounds = rounds;
     input.ludicrous_sprint = sprint;
+    input.reinforcements = reinforcements;
     return portRaFairPlay(&input, NULL);
+}
+
+static int reasonOf(int noclip, int unlock, int boxes, int xray, int rounds, int sprint)
+{
+    return reasonOfAll(noclip, unlock, boxes, xray, rounds, sprint, 0);
 }
 
 static void caseFairPlay(void)
@@ -78,6 +84,10 @@ static void caseFairPlay(void)
     CHECK(reasonOf(0, 0, 0, 1, 0, 0) == PORT_RA_FAIR_ENEMY_XRAY);
     CHECK(reasonOf(0, 0, 0, 0, 2, 0) == PORT_RA_FAIR_EXPLOSIVE_ROUNDS);
     CHECK(reasonOf(0, 0, 0, 0, 0, 1) == PORT_RA_FAIR_LUDICROUS_SPRINT);
+    /* Reinforcements above Original (owner decision, 2026-12-23), named last */
+    CHECK(reasonOfAll(0, 0, 0, 0, 0, 0, 1) == PORT_RA_FAIR_REINFORCEMENTS);
+    CHECK(reasonOfAll(0, 0, 0, 0, 1, 0, 1) == PORT_RA_FAIR_REINFORCEMENTS);
+    CHECK(reasonOfAll(0, 0, 0, 0, 0, 1, 1) == PORT_RA_FAIR_LUDICROUS_SPRINT);
     /* Explosive Rounds at Visual only draws */
     CHECK(reasonOf(0, 0, 0, 0, 1, 0) == PORT_RA_FAIR_ACTIVE);
     /* with several on, the first in the list is the one named, and lifting it names the next */
@@ -107,6 +117,10 @@ static void caseFairPlay(void)
         CHECK(strstr(title, portRaFairName(reason, NULL)) == title && strstr(title, " is on") != NULL);
         CHECK(strcmp(text, "Turn it off to earn achievements.") == 0);
     }
+    /* Reinforcements changes from the next mission, and its notice says so */
+    CHECK(portRaFairNotice(PORT_RA_FAIR_REINFORCEMENTS, NULL, title, sizeof(title), text, sizeof(text)));
+    CHECK(strcmp(title, "Reinforcements is on") == 0);
+    CHECK(strstr(text, "Original") != NULL && strstr(text, "start a mission") != NULL);
     CHECK(strcmp(portRaFairName(PORT_RA_FAIR_NOCLIP, NULL), "Allow Noclip") == 0);
     CHECK(strcmp(portRaFairName(PORT_RA_FAIR_ENEMY_XRAY, NULL), "Enemy X-Ray") == 0);
     CHECK(portRaFairNotice(PORT_RA_FAIR_DEBUG_SWITCH, "GE_INVIS", title, sizeof(title), text, sizeof(text)));

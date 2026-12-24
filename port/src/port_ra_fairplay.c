@@ -26,7 +26,8 @@ static const char *const sDebugSwitches[] = {
 
 /* The settings' names as the menus show them, by reason. */
 static const char *const sNames[PORT_RA_FAIR_REASONS] = {
-    "", "Allow Noclip", "Unlock All", "Enemy Boxes", "Enemy X-Ray", "Explosive Rounds", "Ludicrous Sprint", "",
+    "", "Allow Noclip", "Unlock All", "Enemy Boxes", "Enemy X-Ray", "Explosive Rounds", "Ludicrous Sprint",
+    "Reinforcements", "",
 };
 
 const char *portRaFairDebugSwitch(const char *(*get)(const char *name))
@@ -70,6 +71,9 @@ int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch)
     if (input->ludicrous_sprint != 0) {
         return PORT_RA_FAIR_LUDICROUS_SPRINT;
     }
+    if (input->reinforcements != 0) {
+        return PORT_RA_FAIR_REINFORCEMENTS;
+    }
     return PORT_RA_FAIR_ACTIVE;
 }
 
@@ -101,6 +105,10 @@ int portRaFairNotice(int reason, const char *maybe_switch, char *title, size_t t
     if (reason == PORT_RA_FAIR_DEBUG_SWITCH) {
         n = snprintf(title, title_size, "%s is set", name);
         m = snprintf(text, text_size, "Start the game without it to earn achievements.");
+    } else if (reason == PORT_RA_FAIR_REINFORCEMENTS) {
+        /* the setting takes effect from the next mission, so turning it off is not enough */
+        n = snprintf(title, title_size, "%s is on", name);
+        m = snprintf(text, text_size, "Set it to Original and start a mission to earn achievements.");
     } else {
         n = snprintf(title, title_size, "%s is on", name);
         m = snprintf(text, text_size, "Turn it off to earn achievements.");

@@ -21,9 +21,10 @@ page gained a row that opens the game's page on the site. On 2026-12-23
 the owner put three milestones before the release: RA-X64 (the 64-bit
 Windows and Linux builds run and compared), RA-MAC (macOS) and RA-TV
 (Apple TV). RA-X64 is done (2026-12-23, "Validation (RA-X64)" below):
-the 64-bit map answers as the 32-bit one does in the same game state,
-and it leaves the owner a decision on the fair-play list and one on an
-unlock lost at exit. RA-MAC and RA-TV are not started, and nor is
+the 64-bit map answers as the 32-bit one does in the same game state.
+On its evidence the owner put Reinforcements above Original on the
+fair-play list the same day; an unlock lost at exit is still the owner's
+to decide. RA-MAC and RA-TV are not started, and nor is
 RA-005 (the release). The browser build has no achievements for now
 ("The other platforms" below). The
 code is built only with
@@ -51,7 +52,8 @@ RetroAchievements. Neither had the fork.
   never unlocks by mistake.
 - The owner's two decisions: achievements pause only while a cheat-like
   feature is on (No Clip, Unlock All, Enemy Boxes, Enemy X-Ray, Explosive
-  Rounds, Ludicrous Sprint, a debug switch that changes play) and stay
+  Rounds, Ludicrous Sprint, a debug switch that changes play; and, since
+  2026-12-23, Reinforcements above Original) and stay
   active with ADS, sprint, leaning, Suspend Points and the original cheat
   menu; and desktop builds (Windows x86 and x64, Linux, Steam Deck) come
   first, with the browser, macOS and Apple TV later.
@@ -375,7 +377,9 @@ RetroAchievements. Neither had the fork.
   Suspend Points and the original game's cheat menu, and pause while any
   of these is on, the first giving the reason shown: a debug switch that
   changes play, Allow Noclip, Unlock All (the setting, or `GE_UNLOCKALL`
-  over it), Enemy Boxes, Enemy X-Ray, Explosive Rounds, Ludicrous Sprint.
+  over it), Enemy Boxes, Enemy X-Ray, Explosive Rounds, Ludicrous Sprint,
+  Reinforcements (above Original, as set or in the mission as it was
+  loaded; added 2026-12-23, below).
   Decisions made here, for the owner to confirm:
   - Explosive Rounds pauses only at Explosive. Its Visual value draws the
     blast and hurts nothing, so it does not pause.
@@ -2435,3 +2439,56 @@ coverage reports stayed local.
   had the study and test switches on for the comparison and the award
   runs; `worktree_build.py` then rebuilt it with the main tree's options
   (the switch off), and it was not installed anywhere.
+
+**Reinforcements pauses achievements (owner decision, 2026-12-23).**
+RA-X64 found that a mission loaded with Reinforcements above Original
+numbers its own props differently, so the three achievements that read a
+prop by its number read another prop, and that the setting was not on
+the fair-play list. Asked whether it should pause achievements or have
+its props renumbered, the owner chose the pause. Reinforcements
+([FORK-081](FORK-081.md)) itself is unchanged.
+
+- `portRaFairPlay` (`port/src/port_ra_fairplay.c`,
+  `port/include/port_ra_fairplay.h`) has a seventh setting and reason,
+  named last: `PORT_RA_FAIR_REINFORCEMENTS`. `portRaGameFairInput`
+  (`port/src/port_ra_game.c`) sets it while the setting is above
+  Original or the mission in play was loaded above Original
+  (`portReinforcementsStageLevelNow`). The setting changes from the next
+  mission, so a mission loaded with it stays paused after the setting
+  is put back, and one loaded at Original pauses as soon as the setting
+  is raised, as the other settings do.
+- The notice is "Reinforcements is on" with its own second line, "Set
+  it to Original and start a mission to earn achievements.", since
+  turning it off does not lift the pause at once. As with the others it
+  shows when the pause begins and again as each mission starts.
+- Visual Dead Bodies Kept, Explosive Rounds at Visual and Unlimited
+  Explosions stay off the list: they left the five slot-number
+  achievements' slots alone in RA-X64's runs.
+- The play-test list changes with this: the Aztec and Surface 2
+  achievements that read a prop by number need trying only with
+  Reinforcements at Original, and a new line asks for a mission at
+  Relentless (the notice at its start, no unlock), then Original set
+  from the watch (still paused), then the next mission (active again).
+- **Validation:** `test_ra_play.sh` has the new reason (alone, with
+  Explosive Rounds at Visual, behind Ludicrous Sprint, and its notice's
+  two lines) and passes with `test_ra_client.sh`, `test_ra_memory.sh`
+  and `test_ra_menu.sh` at 32 and 64 bits; `test_harness_widths.sh`
+  passes. `scripts/port/ra_stub_server.py` has a fifth run, with
+  `reinforcements=2` in its `midas.ini`: against the 32-bit Windows test
+  build, hidden and silent, the session starts, the log says
+  `achievements paused: Reinforcements`, nothing is awarded, and all
+  five runs pass. A hidden picture of that run shows the pop-up
+  "Achievements paused / Reinforcements is on" with the second line
+  wrapped onto two lines inside it. The 64-bit gate in the goldeneye
+  image: CI's three trees compiled 405, 456 and 454 files with none
+  failed, no narrowing, the 3 allowed unprototyped calls and 121
+  pointer-only types; the two trees with the switch and the study
+  switch on compiled 502 and 500 with none failed, no narrowing and
+  only the two allowed unprototyped calls. `lp64_casts.py check`,
+  `lp64_overlays.py check --no-defects` and `test_lp64_overlays.py`
+  pass.
+- **Not run:** a mission loaded above Original with the setting then
+  put back, the one case only the latched level catches: a run that
+  starts a mission without the menus is a debug switch's pause or a
+  harness run with no client, so it is the owner's to play. No 64-bit
+  build was run with this change; the gate compiles it.

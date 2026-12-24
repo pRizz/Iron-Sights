@@ -424,3 +424,14 @@ afterwards.
   screen; clones at the new levels (their rules are Relentless's); the
   difficulty line in the Enhanced and Iron Sights text styles (its size is
   measured, not captured); a soak longer than 150 seconds.
+
+**RetroAchievements (2026-12-23, [FORK-136](FORK-136.md)).** In a build
+with RetroAchievements, achievements pause while this setting is above
+Original, or the mission in play was loaded above Original (owner
+decision). Nothing here changed. What led to it, recorded there:
+`addStageProps` puts a stage's added props on the head of the free list,
+so the setup's own props are taken from the added block first and get
+other slot numbers than at Original, where the console's numbers hold.
+Adding them at the list's tail would keep those numbers; it was not
+done, since the pause makes it unnecessary and it would change what a
+Reinforcements stage's records hold.
