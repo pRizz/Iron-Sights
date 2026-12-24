@@ -71,6 +71,7 @@
 #include "port_dead_bodies.h" /* Visual Dead Bodies Kept (FORK-114) */
 #include "port_ammo_pickups.h" /* Ammo Pickups (FORK-135) */
 #include "port_indestructible_props.h" /* Indestructible Props (FORK-141) */
+#include "port_damage_cooldown.h" /* Damage Cooldown (FORK-143) */
 extern s32 g_PortFadeDbg;  /* the fade diagnostic (cl_fadedbg), defined beside posIsOnScreen */
 static void portFadeNote(PropRecord *prop, s32 state, s32 alpha, f32 foga);
 #endif
@@ -7002,7 +7003,11 @@ s32 objTick(struct PropRecord *prop)
 						beam_xdiff = sp110.f[0] - sp12C.f[0];
 						beam_ydiff = sp110.f[1] - sp12C.f[1];
 						beam_collisionTile = sp110.f[2] - sp12C.f[2];
+#ifndef TARGET_N64
+						if ((temp_f20_4 <= (((beam_xdiff * beam_xdiff) + (beam_ydiff * beam_ydiff)) + (beam_collisionTile * beam_collisionTile))) && !portDamageCooldownRunning(get_cur_playernum(), (s32) g_CurrentPlayer->damageshowtime))
+#else
 						if ((temp_f20_4 <= (((beam_xdiff * beam_xdiff) + (beam_ydiff * beam_ydiff)) + (beam_collisionTile * beam_collisionTile))) && (bondviewGetIfCurrentPlayerDamageShowTime() == 0))
+#endif
 						{
 							temp_f0_35 = sqrtf(temp_f20_4);
 #ifndef TARGET_N64

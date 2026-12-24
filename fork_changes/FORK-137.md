@@ -19,9 +19,8 @@ tick, in units of a full run, with no clamp, and takes 0.06666667 a tick off
 its length until it is gone: about 30 ticks, half a second. The tank zeroes
 it on the way in or out. The push is added only when no damage flash is
 showing; in solo play damage that arrives during the flash is ignored
-altogether (the game's damage cooldown, noted on
-[issue 24](https://github.com/pRizz/Iron-Sights/issues/24)), so pushes do
-not stack there. The view does not move.
+altogether (the game's damage cooldown, which [FORK-143](FORK-143.md) can
+change), so pushes do not stack there, nor do they with that cooldown off. The view does not move.
 
 **Now:** **Iron Sights > Challenges > Knockback**
 (`[display] knockback`, default 1 = Original), right after Ammo Pickups in

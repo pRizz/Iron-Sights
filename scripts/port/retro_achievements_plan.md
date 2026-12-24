@@ -96,7 +96,8 @@ check).
    easier than the original beyond those allowed pauses too: ADS Aim Assist
    (`ads_aim_assist`) at Aimbot, and Reload Speed (`reload_speed`), Ammo
    Capacity (`ammo_capacity`) and Ammo Pickups (`ammo_pickups`) above
-   Original; Allow Noclip and the two ammo settings until the next mission
+   Original, as does Damage Cooldown (FORK-143); Allow Noclip, the two
+   ammo settings and Damage Cooldown until the next mission
    (`port/src/port_ra_hold.c`). One that makes it harder never pauses.
    `scripts/port/ra_fairplay_reviewed.txt` has the decision for every
    setting, and `ra_fairplay.py` fails on a new one without it.

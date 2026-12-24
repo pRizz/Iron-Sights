@@ -70,7 +70,7 @@ static const char *const sResetIsFeedback[] = {
     "reload_feel",
 };
 static const char *const sResetIsChallenges[] = {
-    "ammo_capacity", "ammo_pickups", "knockback", "indestructible_props",
+    "ammo_capacity", "ammo_pickups", "knockback", "damage_cooldown", "indestructible_props",
 };
 static const char *const sResetIsEnemies[] = {
     "reinforcements", "headshots_only", "headshots_only_melee", "enemy_boxes", "enemy_xray",

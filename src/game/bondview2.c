@@ -67,6 +67,7 @@
 #include "port_graphics.h" /* FORK-082 */
 #include "port_trigger_feel.h" /* FORK-127 */
 #include "port_knockback.h" /* FORK-137 */
+#include "port_damage_cooldown.h" /* FORK-143 */
 extern f32 g_bondviewSceneWideFactor;
 extern s32 portAdzyMode(void); /* video.c: midas.ini [display] adzy - used twice in solo_char_load */
 extern s32 portReturnStartThisTick(void); /* video.c: START came from Return alone; weak 0 headless */
@@ -9438,6 +9439,21 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
 }
 
 
+#ifndef TARGET_N64
+/* Damage Cooldown (FORK-143): steps the current player's own timer as the
+ * tick below steps damageshowtime, whose length at this health it passes. */
+static void portDamageCooldownPlayerTick(void)
+{
+    const s32 health = (s32)(currentPlayerGetHealth() * 8.0f);
+    const struct DamageType *type = &g_DamageTypes[(health >= 8) ? 7 : ((health < 0) ? 0 : health)];
+    const s32 length = ((s32) type->field_0x8 > (s32) type->flashEndFrame) ? (s32) type->field_0x8 : (s32) type->flashEndFrame;
+
+    portDamageCooldownTick(get_cur_playernum(), g_CurrentPlayer->bonddead ? -1 : length,
+        (g_CurrentPlayer->watch_animation_state == WATCH_ANIMATION_0x0) ? g_ClockTimer : speedgraphframes);
+}
+#endif
+
+
 /**
  * Perfect Dark playerTickDamageAndHealth
  *
@@ -9447,6 +9463,10 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
 */
 void bondviewPlayerTickDamageAndHealth(void)
 {
+#ifndef TARGET_N64
+    portDamageCooldownPlayerTick();
+#endif
+
     // update damage showtime
     if (g_CurrentPlayer->damageshowtime >= 0)
     {
@@ -13469,7 +13489,12 @@ void record_damage_kills(f32 damage_amount, f32 vectorx, f32 vectorz, s32 player
         }
 
         if (g_CurrentPlayer->cheatBondInvincible == FALSE && g_CurrentPlayer->bonddead == FALSE && g_PlayerInvincible == FALSE &&
+#ifndef TARGET_N64
+            /* Damage Cooldown (FORK-143): at Original, the test below */
+            !portDamageCooldownBlocks(get_cur_playernum(), getPlayerCount(), (s32) g_CurrentPlayer->damageshowtime))
+#else
             (g_CurrentPlayer->damageshowtime < 0 || (getPlayerCount() >= 2 && g_CurrentPlayer->damageshowtime == 0)))
+#endif
         {
             if (g_CurrentPlayer->watch_animation_state != WATCH_ANIMATION_0x5 && g_CurrentPlayer->watch_animation_state != WATCH_ANIMATION_0xc)
             {
@@ -13604,10 +13629,14 @@ void record_damage_kills(f32 damage_amount, f32 vectorx, f32 vectorz, s32 player
 #endif
                 }
 
+#ifndef TARGET_N64
+                portDamageCooldownHit(get_cur_playernum());
+                if (g_CurrentPlayer->damageshowtime < 0) /* a flash that is running keeps its length (FORK-143) */
+#endif
                 g_CurrentPlayer->damageshowtime = ZERO_7F08991C;
 #ifndef TARGET_N64
-                if (portArmorHud())
-                {   /* Armor Pickup HUD: a hit during a pickup's display must not blink it */
+                if (portArmorHud() || portDamageCooldownChanged())
+                {   /* Armor Pickup HUD: a hit during a pickup's display must not blink it, nor quick hits (FORK-143) */
                     portHealthShowRestart();
                 }
                 else

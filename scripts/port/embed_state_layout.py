@@ -23,9 +23,10 @@ PORT = {'n64_random.c', 'segments.c', 'animdata.c', 'romdata.c', 'audio_stubs.c'
         # FORK-114: which character slots are kept bodies, and their order. The
         # world image holds those characters, so it must hold this with them.
         'port_dead_bodies_game.c',
-        # FORK-136: whether this mission was played with Allow Noclip on or ammo
-        # above Original. The world image holds that ammo and where Bond flew to,
-        # so achievements stay paused with it.
+        # FORK-136: whether this mission was played with Allow Noclip on, or with
+        # ammo or the damage cooldown above Original. The world image holds that
+        # ammo, Bond's health and where he flew to, so achievements stay paused
+        # with it.
         'port_ra_hold.c'}
 # Converted model headers/texture pointers in the arm modules reference the
 # snapshotted high arena. Restoring its bytes must also restore those owners.

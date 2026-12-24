@@ -1,6 +1,6 @@
 /* RetroAchievements fair play (FORK-136): the settings that pause above
- * Original, and the hold that keeps Allow Noclip's and the two ammo settings'
- * pause for the mission (port_ra_hold.c). Part of test_ra_play.sh. */
+ * Original, and the hold that keeps Allow Noclip's, the two ammo settings'
+ * and Damage Cooldown's pause for the mission (port_ra_hold.c). Part of test_ra_play.sh. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +19,7 @@ void testRaHold(void);
         }                                                                        \
     } while (0)
 
-/* The four settings added on 2026-12-23 (owner decision), after Reinforcements. */
+/* The settings added on 2026-12-23 (owner decisions), after Reinforcements. */
 static void caseFairRaised(void)
 {
     static const struct {
@@ -33,6 +33,8 @@ static void caseFairRaised(void)
           "Set it to Original and start a mission to earn achievements." },
         { PORT_RA_FAIR_AMMO_PICKUPS, "Ammo Pickups above Original",
           "Set it to Original and start a mission to earn achievements." },
+        { PORT_RA_FAIR_DAMAGE_COOLDOWN, "Damage Cooldown above Original",
+          "Set it to Original and start a mission to earn achievements." },
     };
     PortRaFairInput input;
     char title[PORT_RA_TOAST_TITLE], text[PORT_RA_TOAST_TEXT];
@@ -41,6 +43,7 @@ static void caseFairRaised(void)
     /* the first on the list is named, and lifting it names the next */
     memset(&input, 0, sizeof(input));
     input.reinforcements = input.aimbot = input.fast_reload = input.ammo_capacity = input.ammo_pickups = 1;
+    input.damage_cooldown = 1;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_REINFORCEMENTS);
     input.reinforcements = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_AIMBOT);
@@ -51,9 +54,11 @@ static void caseFairRaised(void)
     input.ammo_capacity = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_AMMO_PICKUPS);
     input.ammo_pickups = 0;
+    CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_DAMAGE_COOLDOWN);
+    input.damage_cooldown = 0;
     CHECK(portRaFairPlay(&input, NULL) == PORT_RA_FAIR_ACTIVE);
 
-    /* above Original is 2 and up; 0 is Unlimited and Instant, but Ammo Pickups' None; less never pauses */
+    /* above Original is 2 and up; 0 is Unlimited and Instant, but Ammo Pickups' and Damage Cooldown's None; less never pauses */
     CHECK(portRaFairRaised(2, 0) && portRaFairRaised(10, 0) && portRaFairRaised(2, 1) && portRaFairRaised(0, 1));
     CHECK(!portRaFairRaised(0, 0) && !portRaFairRaised(1, 0) && !portRaFairRaised(1, 1));
     CHECK(!portRaFairRaised(-2, 0) && !portRaFairRaised(-8, 1));
@@ -65,15 +70,28 @@ static void caseFairRaised(void)
     }
 }
 
+static int heldFour(int stage, int noclip, int capacity, int pickups, int cooldown)
+{
+    portRaHoldMission(stage, &noclip, &capacity, &pickups, &cooldown);
+    return cooldown * 8 + noclip * 4 + capacity * 2 + pickups;
+}
+
 static int heldAll(int stage, int noclip, int capacity, int pickups)
 {
-    portRaHoldMission(stage, &noclip, &capacity, &pickups);
-    return noclip * 4 + capacity * 2 + pickups;
+    return heldFour(stage, noclip, capacity, pickups, 0);
 }
 
 static int held(int stage, int capacity, int pickups)
 {
     return heldAll(stage, 0, capacity, pickups);
+}
+
+static void caseHoldCooldown(void)
+{
+    CHECK(heldFour(-1, 0, 0, 0, 1) == 8 && heldFour(33, 0, 0, 0, 0) == 0);
+    CHECK(heldFour(33, 0, 0, 0, 1) == 8 && heldFour(33, 0, 0, 0, 0) == 8);
+    CHECK(heldFour(33, 0, 1, 0, 0) == 10 && heldFour(33, 0, 0, 0, 0) == 10);
+    CHECK(heldFour(34, 0, 0, 0, 0) == 0 && heldFour(-1, 0, 0, 0, 0) == 0);
 }
 
 static void caseHoldNoclip(void)
@@ -121,4 +139,5 @@ void testRaHold(void)
     caseFairRaised();
     caseHold();
     caseHoldNoclip();
+    caseHoldCooldown();
 }

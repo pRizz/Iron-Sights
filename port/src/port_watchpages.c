@@ -233,6 +233,7 @@ static const struct PortWatchRowDef sIsChallenges[] = {
     { PWROW_OPT,       "ammo_capacity",    NULL, 0, 0 },   /* FORK-099 */
     { PWROW_OPT,       "ammo_pickups",     NULL, 0, 0 },   /* FORK-135 */
     { PWROW_OPT,       "knockback",        NULL, 0, 0 },   /* FORK-137 */
+    { PWROW_OPT,       "damage_cooldown",  NULL, 0, 0 },   /* FORK-143 */
     { PWROW_OPT,       "indestructible_props", "Indestructible\n", 0, 0 },   /* FORK-141: the whole name runs into Crates and Barrels */
     PWROW_RESET(PORT_RESET_IS_CHALLENGES),
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },

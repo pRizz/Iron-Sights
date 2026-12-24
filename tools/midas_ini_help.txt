@@ -799,6 +799,16 @@ padN_stickmode.
                       |            | setting; walls stop it, ledges do not.
                       |            | Demo playback keeps the original push.
                       |            | Iron Sights > Challenges
+  damage_cooldown     | 1          | How long a hit protects you from the
+                      |            | next: 1 = original (half a second at high
+                      |            | health, a second at the lowest), 2 or 3
+                      |            | = that many times as long (any whole
+                      |            | number up to 10 works), -2 = half as long
+                      |            | (lower reads as -2), 0 = none, so every
+                      |            | hit counts. The damage flash, and the
+                      |            | time you cannot fire after a hit, stay as
+                      |            | they were. Demo playback keeps the
+                      |            | original. Iron Sights > Challenges
   indestructible_props | 0         | Props shots and explosions cannot
                       |            | break: 0 = off, 1 = crates and barrels
                       |            | (crates, crate stacks, oil drums, bins,

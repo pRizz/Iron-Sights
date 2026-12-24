@@ -419,10 +419,9 @@ RetroAchievements. Neither had the fork.
   start again. The log says `ge: ra: achievements paused: <reason>` and
   `ge: ra: achievements active again; the set's progress starts afresh`,
   and `ra status` in the console says which holds and why.
-  - A setting can be turned off and play goes on, except the four that hold
-    for the mission (Reinforcements, Allow Noclip and the two ammo
-    settings, below). A debug switch holds
-    for the whole run, so with one the client is put in spectator mode
+  - A setting can be turned off and play goes on, except the five that hold
+    for the mission (Reinforcements, Allow Noclip, the two ammo settings
+    and Damage Cooldown, below). A debug switch holds for the whole run, so with one the client is put in spectator mode
     before the set is asked for; rcheevos then keeps the mode for the
     game, starts no session and sends no ping.
   - The fair-play look is a dozen setting reads and one test a tick, and the
@@ -2683,6 +2682,9 @@ makes a mission harder never pauses.
   fly past half a level, turn it off and go on earning. It is held by the
   setting, whether or not the player flew, and its notice now says "Turn
   it off and start a mission to earn achievements."
+- **Damage Cooldown ([FORK-143](FORK-143.md))** joined them later the same
+  day (owner decision): above Original it pauses, and holds for the mission
+  too, since the health not lost is kept.
 - **A check for new settings:** `scripts/port/ra_fairplay_reviewed.txt` has
   a decision and a reason for each setting this fork adds.
   `scripts/port/ra_fairplay.py` (the pre-commit hook and CI) fails when a

@@ -20,6 +20,7 @@ pauses reinforcements: above Original; guards the mission does not have, and its
 pauses ads_aim_assist: at Aimbot only, which locks onto anyone on screen; the original has auto-aim too
 pauses reload_speed: 2x and faster, and Instant
 pauses ammo_capacity ammo_pickups: above Original, held for the mission; less ammo is harder
+pauses damage_cooldown: above Original, held for the mission; a shorter one is harder
 
 active aim_mode dual_ads knife_ads hip_arms: aiming down sights is allowed
 active ads_spread: easier, but part of ADS, and its default is half the original spread

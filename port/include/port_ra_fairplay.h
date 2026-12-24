@@ -34,6 +34,7 @@ typedef struct PortRaFairInput {
     int fast_reload;      /* Reload Speed: 2x and faster, and Instant */
     int ammo_capacity;    /* Ammo Capacity: above Original, now or earlier in this mission */
     int ammo_pickups;     /* Ammo Pickups: above Original, now or earlier in this mission */
+    int damage_cooldown;  /* Damage Cooldown: above Original, now or earlier in this mission */
 } PortRaFairInput;
 
 enum {
@@ -49,6 +50,7 @@ enum {
     PORT_RA_FAIR_RELOAD_SPEED,
     PORT_RA_FAIR_AMMO_CAPACITY,
     PORT_RA_FAIR_AMMO_PICKUPS,
+    PORT_RA_FAIR_DAMAGE_COOLDOWN,
     PORT_RA_FAIR_DEBUG_SWITCH, /* a GE_ variable that changes play is set for this run */
     PORT_RA_FAIR_REASONS
 };
@@ -67,14 +69,15 @@ const char *portRaFairDebugSwitch(const char *(*get)(const char *name));
  * Original (owner decision, 2026-12-23): it sends guards the mission does not
  * have, and a mission loaded with it numbers its props differently, which
  * achievements that read a prop by its number would misread. ADS Aim Assist
- * pauses at Aimbot, and Reload Speed, Ammo Capacity and Ammo Pickups above
- * Original (owner decision, 2026-12-23). Allow Noclip and the two ammo
- * settings hold for the mission (port_ra_hold.h). */
+ * pauses at Aimbot, and Reload Speed, Ammo Capacity, Ammo Pickups and Damage
+ * Cooldown above Original (owner decisions, 2026-12-23). Allow Noclip, the two
+ * ammo settings and Damage Cooldown hold for the mission (port_ra_hold.h). */
 int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch);
 
 /* 1 when a setting kept as a multiplier is above Original: 2 and up, and 0
  * where ZERO_IS_MOST says that it stands for Unlimited or Instant. Ammo
- * Pickups' 0 is None. 1 is Original and a negative value is a divisor. */
+ * Pickups' and Damage
+ * Cooldown's 0 is None. 1 is Original and a negative value is a divisor. */
 int portRaFairRaised(int value, int zero_is_most);
 
 /* The setting's name as the menus show it ("Enemy X-Ray"), the switch's own
@@ -82,8 +85,9 @@ int portRaFairRaised(int value, int zero_is_most);
 const char *portRaFairName(int reason, const char *maybe_switch);
 
 /* The notice's two lines for a reason: what happened, and what lifts it.
- * Allow Noclip, Reinforcements and the two ammo settings have their own second line, since
- * putting them back is not enough before the next mission.
+ * Allow Noclip, Reinforcements, the two ammo settings and Damage Cooldown
+ * have their own second line, since putting them back is not enough before
+ * the next mission.
  * Returns 0, with both empty, for PORT_RA_FAIR_ACTIVE or a reason out of
  * range, or when a line does not fit. */
 int portRaFairNotice(int reason, const char *maybe_switch, char *title, size_t title_size, char *text,

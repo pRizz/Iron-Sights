@@ -41,6 +41,7 @@
 #include "port_reinforcements.h"
 #include "port_dead_bodies.h"
 #include "port_headshots_only.h"
+#include "port_damage_cooldown.h" /* FORK-143 */
 #endif
 
 #ifndef TARGET_N64
@@ -6662,7 +6663,11 @@ void chrlvUpdateShotbondsum(ChrRecord *self, s32 *arg1, s32 *arg2, ITEM_IDS item
     *arg1 = phi_v1;
     *arg2 = 0;
 
+#ifndef TARGET_N64
+    if (!portDamageCooldownRunning(get_cur_playernum(), (s32) g_CurrentPlayer->damageshowtime) && (phi_v1 != 0)) /* FORK-143 */
+#else
     if ((bondviewGetIfCurrentPlayerDamageShowTime() == 0) && (phi_v1 != 0))
+#endif
     {
         temp_f0_3 = sqrtf(dxdydz_square);
 

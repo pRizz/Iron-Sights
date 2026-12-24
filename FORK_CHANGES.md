@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-143](fork_changes/FORK-143.md) — Damage Cooldown: how long a hit protects you from the next
 - [FORK-142](fork_changes/FORK-142.md) — On-screen keyboard: a real keyboard types straight away, and paste
 - [FORK-141](fork_changes/FORK-141.md) — Indestructible Props: crates, barrels and clutter that shots and explosions cannot break
 - [FORK-140](fork_changes/FORK-140.md) — Menu rows: the cursor picks the nearest row

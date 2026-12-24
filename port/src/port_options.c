@@ -199,6 +199,9 @@ static const char *const sAmmoPickupsText[] = { "None\n", "1/4x\n", "1/2x\n", "O
 /* Knockback (FORK-137): how far a hit pushes, 1/2x as -2, 0 = None (port_knockback.h) */
 static const s32 sKnockbackVals[] = { 0, -2, 1, 2, 3, 5 };
 static const char *const sKnockbackText[] = { "None\n", "1/2x\n", "Original\n", "2x\n", "3x\n", "5x\n" };
+/* Damage Cooldown (FORK-143): how long a hit protects from the next, 1/2x as -2, 0 = None (port_damage_cooldown.h) */
+static const s32 sDamageCooldownVals[] = { 0, -2, 1, 2, 3 };
+static const char *const sDamageCooldownText[] = { "None\n", "1/2x\n", "Original\n", "2x\n", "3x\n" };
 /* Indestructible Props (FORK-141): which props shots and explosions cannot break
  * (port_indestructible_props.h) */
 static const s32 sIndestructiblePropsVals[] = { 0, 1, 2 };
@@ -509,6 +512,7 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("ammo_capacity",      "[display]", "Ammo Capacity\n",      PORTOPT_CAT_GAMEPLAY, sAmmoCapacityVals, sAmmoCapacityText, NULL), /* FORK-099 */
     ENUMR ("ammo_pickups",       "[display]", "Ammo Pickups\n",       PORTOPT_CAT_GAMEPLAY, sAmmoPickupsVals, sAmmoPickupsText, NULL), /* FORK-135 */
     ENUMR ("knockback",          "[display]", "Knockback\n",          PORTOPT_CAT_GAMEPLAY, sKnockbackVals, sKnockbackText, NULL), /* FORK-137 */
+    ENUMR ("damage_cooldown",    "[display]", "Damage Cooldown\n",    PORTOPT_CAT_GAMEPLAY, sDamageCooldownVals, sDamageCooldownText, NULL), /* FORK-143 */
     ENUMR ("indestructible_props", "[display]", "Indestructible Props\n", PORTOPT_CAT_GAMEPLAY, sIndestructiblePropsVals, sIndestructiblePropsText, NULL), /* FORK-141 */
     ENUMR ("number_format",      "[display]", "Number Format\n",      PORTOPT_CAT_GAMEPLAY, sNumberFormatVals, sNumberFormatText, NULL), /* FORK-100 */
     TOGGLE("leaning",            "[display]", "Leaning\n",            PORTOPT_CAT_GAMEPLAY), /* FORK-073 */

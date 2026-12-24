@@ -5081,6 +5081,7 @@ static const struct PortSheetRow port_sheet_rows_is_challenges[] = {
     { SHROW_OPT, "ammo_capacity" },           /* FORK-099: how much ammo you carry */
     { SHROW_OPT, "ammo_pickups" },            /* FORK-135: how much ammo each pickup gives */
     { SHROW_OPT, "knockback" },               /* FORK-137: how far a hit pushes you */
+    { SHROW_OPT, "damage_cooldown" },         /* FORK-143: how long a hit protects you from the next */
     { SHROW_OPT, "indestructible_props" },    /* FORK-141: crates and clutter that do not break */
 };
 /* ENEMIES (FORK-081): the guards' side. Reinforcements and Headshots Only

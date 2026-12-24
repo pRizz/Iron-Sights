@@ -7,6 +7,9 @@
 #include "bondview.h"
 #include "lv.h"
 #include "propobj.h"
+#ifndef TARGET_N64
+#include "port_damage_cooldown.h" /* FORK-143 */
+#endif
 
 struct player *g_playerPointers[4];
 struct player_data g_playerPlayerData[4];
@@ -192,6 +195,9 @@ void initBONDdataforPlayer(s32 player_num)
     g_playerPointers[player_num]->apparentarmour = 0.0f;
     g_playerPointers[player_num]->damageshowtime = -1;
     g_playerPointers[player_num]->healthshowtime = -1;
+#ifndef TARGET_N64
+    portDamageCooldownReset(player_num); /* FORK-143 */
+#endif
     g_playerPointers[player_num]->docentreupdown = FALSE;
     g_playerPointers[player_num]->lastupdown60 = 0;
     g_playerPointers[player_num]->prevupdown = 0;

@@ -27,7 +27,8 @@ static const char *const sDebugSwitches[] = {
 /* The settings' names as the menus show them, by reason. */
 static const char *const sNames[PORT_RA_FAIR_REASONS] = {
     "", "Allow Noclip", "Unlock All", "Enemy Boxes", "Enemy X-Ray", "Explosive Rounds", "Ludicrous Sprint",
-    "Reinforcements", "ADS Aim Assist", "Reload Speed", "Ammo Capacity", "Ammo Pickups", "",
+    "Reinforcements", "ADS Aim Assist", "Reload Speed", "Ammo Capacity", "Ammo Pickups",
+    "Damage Cooldown", "",
 };
 
 const char *portRaFairDebugSwitch(const char *(*get)(const char *name))
@@ -91,6 +92,9 @@ int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch)
     if (input->ammo_pickups != 0) {
         return PORT_RA_FAIR_AMMO_PICKUPS;
     }
+    if (input->damage_cooldown != 0) {
+        return PORT_RA_FAIR_DAMAGE_COOLDOWN;
+    }
     return PORT_RA_FAIR_ACTIVE;
 }
 
@@ -130,7 +134,8 @@ int portRaFairNotice(int reason, const char *maybe_switch, char *title, size_t t
         /* held for the mission: turning it off is not enough */
         n = snprintf(title, title_size, "%s is on", name);
         m = snprintf(text, text_size, "Turn it off and start a mission to earn achievements.");
-    } else if (reason == PORT_RA_FAIR_AMMO_CAPACITY || reason == PORT_RA_FAIR_AMMO_PICKUPS) {
+    } else if (reason == PORT_RA_FAIR_AMMO_CAPACITY || reason == PORT_RA_FAIR_AMMO_PICKUPS
+               || reason == PORT_RA_FAIR_DAMAGE_COOLDOWN) {
         /* held for the mission: the setting may be back at Original already, so no "is" */
         n = snprintf(title, title_size, "%s above Original", name);
         m = snprintf(text, text_size, "Set it to Original and start a mission to earn achievements.");

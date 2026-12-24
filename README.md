@@ -357,6 +357,14 @@ second. Walls stop the push, but ledges don't, so a high setting can knock you
 off a walkway. **Original** is the default, and demo playback keeps the
 original push.
 
+**Damage Cooldown** changes how long a hit protects you from the next one. In
+the original game a hit makes you immune for about half a second, and for up
+to a second when your health is low. **2x** and **3x** make that longer,
+**1/2x** halves it, and with **None** every hit counts, so a group of guards
+can kill you in moments. The damage flash, and the moment after a hit when you
+can't fire, stay as they were. **Original** is the default, and demo playback
+keeps the original.
+
 **Indestructible Props** keeps props whole: shots and explosions, yours and
 the guards', no longer break them. **Crates and Barrels** covers wooden,
 metal, cardboard and ammo crates, crate stacks, oil drums, bins and fuel

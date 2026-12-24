@@ -93,7 +93,7 @@ static s32 raOption(const char *key, s32 *row)
 
 void portRaGameFairInput(PortRaFairInput *out)
 {
-    static s32 rows[9] = { -2, -2, -2, -2, -2, -2, -2, -2, -2 };
+    static s32 rows[10] = { -2, -2, -2, -2, -2, -2, -2, -2, -2, -2 };
 
     out->allow_noclip = raOption("allow_noclip", &rows[0]);
     out->unlock_all = portUnlockAll();
@@ -108,8 +108,10 @@ void portRaGameFairInput(PortRaFairInput *out)
     out->fast_reload = portRaFairRaised(raOption("reload_speed", &rows[6]), 1);    /* 0 is Instant */
     out->ammo_capacity = portRaFairRaised(raOption("ammo_capacity", &rows[7]), 1); /* 0 is Unlimited */
     out->ammo_pickups = portRaFairRaised(raOption("ammo_pickups", &rows[8]), 0);   /* 0 is None */
+    out->damage_cooldown = portRaFairRaised(raOption("damage_cooldown", &rows[9]), 0); /* 0 is None */
     /* what these gave is kept once the setting is put back: the mission stays paused */
-    portRaHoldMission(portRaGameStage(), &out->allow_noclip, &out->ammo_capacity, &out->ammo_pickups);
+    portRaHoldMission(portRaGameStage(), &out->allow_noclip, &out->ammo_capacity, &out->ammo_pickups,
+                      &out->damage_cooldown);
 }
 
 unsigned long long portRaGameMicros(void)
