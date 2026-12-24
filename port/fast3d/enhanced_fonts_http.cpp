@@ -369,6 +369,26 @@ bool tvos_fetch(const std::string &url, std::vector<uint8_t> &out, Failure &fail
         return true;
     }, failure, cancel);
 }
+
+/* RA-TV (FORK-136): the RetroAchievements client's requests, as
+ * curl_request's for the other Apple build. */
+bool tvos_request(const Request &request, Response &response, Failure &failure, const std::atomic<bool> &cancel) {
+    response = Response();
+    const Sink sink = [&](const uint8_t *data, size_t size) {
+        if (response.body.size() + size > kMaxAnswer) return false;
+        response.body.insert(response.body.end(), data, data + size);
+        return true;
+    };
+    TvosCall call{&sink, &cancel};
+    char reason[64] = "";
+    if (portTvosHttpRequest(request.url.c_str(), request.user_agent.c_str(), request.post ? 1 : 0,
+                            request.body.data(), request.body.size(), request.content_type.c_str(), tvos_sink,
+                            tvos_cancelled, &call, &response.status, reason, sizeof reason)) {
+        return true;
+    }
+    failure.reason = reason;
+    return false;
+}
 #endif
 
 }  // namespace
@@ -390,7 +410,7 @@ RequestTransport platform_request_transport() {
 #if defined(_WIN32) && !defined(GE_XBOX)
     return winhttp_request;
 #elif defined(__APPLE__) && TARGET_OS_TV
-    return RequestTransport();
+    return tvos_request;
 #elif (defined(__linux__) && !defined(__EMSCRIPTEN__)) || defined(__APPLE__)
     if (load_curl() == nullptr) return RequestTransport();
     return curl_request;

@@ -165,8 +165,8 @@ struct Response {
  * a Failure, when none did. It should give up soon after cancel is set. */
 using RequestTransport = std::function<bool(const Request &request, Response &response, Failure &failure,
                                             const std::atomic<bool> &cancel)>;
-/* This platform's RequestTransport; empty where there is none (Apple TV and
- * the browser have no request form yet). */
+/* This platform's RequestTransport; empty where there is none (the browser
+ * has no request form yet). */
 RequestTransport platform_request_transport();
 
 }  // namespace enhanced_fonts_download
