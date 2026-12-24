@@ -24,8 +24,9 @@ Windows and Linux builds run and compared), RA-MAC (macOS) and RA-TV
 the 64-bit map answers as the 32-bit one does in the same game state.
 On its evidence the owner put Reinforcements above Original on the
 fair-play list the same day, and decided that an unlock lost at exit
-stays as it is. RA-MAC and RA-TV are not started, and nor is
-RA-005 (the release). The browser build has no achievements for now
+stays as it is. RA-MAC is built and checked on the Mac (2026-12-23,
+"macOS (RA-MAC)" below), with the owner's login and play-test there
+open. RA-TV is not started, and nor is RA-005 (the release). The browser build has no achievements for now
 ("The other platforms" below). The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
@@ -2184,7 +2185,8 @@ render changed. What each build had on that day, from reading the code:
 - **macOS** uses Linux's request code (`port/fast3d/enhanced_fonts_http.cpp`
   loads the system's libcurl), POST included. `CMakeLists.txt` refuses the
   switch for an Apple tree, and the login file has no place there yet.
-  That is RA-MAC.
+  That is RA-MAC, built and checked the same day: "macOS (RA-MAC)"
+  below, which found the login file needed no place made for it.
 - **Apple TV** has its own request code (`port/src/port_tvos_http.m`),
   which only downloads and sends a fixed User-Agent, and its store
   (`port/src/port_tvos_store.m`) does not list the login file. That is
@@ -2503,3 +2505,119 @@ recommendation, which the owner took, gave two reasons: it takes an
 outage that lasts until the player quits, and keeping it would mean a
 file of unlocks the game sends later. Nothing was built, and the game
 says nothing at exit. Documentation only.
+
+**macOS (RA-MAC, 2026-12-23): built and checked on the Mac; the owner's
+login and play-test are open.** Designed with the owner that day: Mac
+first and Apple TV after it, nothing new written for the Mac, and CI's
+existing video tree given the switch. On an Apple M4 Max, macOS 27.2.1,
+Apple clang 21.0.0, from a worktree's own `build/mac` trees. Every game
+run was hidden, silent and kept to a folder of its own.
+
+- **What changed.** `CMakeLists.txt` refused the switch for every Apple
+  tree; it now refuses an Apple TV tree (`CMAKE_SYSTEM_NAME` `tvOS`) and
+  takes a macOS one, and `scripts/port/test_tvos_cmake.py` holds both by
+  configuring. No file under `src/` or `port/` changed: the request code
+  (`port/fast3d/enhanced_fonts_http.cpp`, the system's libcurl), the
+  map, the pages, the login keyboard and the name the client gives the
+  system (`RA_OS` in `port/src/port_ra_client.c`, already `macOS`) were
+  there.
+- **The login file needed no place made for it.** The plan had named
+  `port/src/port_macos_data.c`. The game makes `Data/RetroAchievements`
+  under its root itself (`port/src/port_ra_login.c`), and a bundled
+  game's root is `~/Library/Application Support/Iron Sights`
+  (`portInitRootDir`); the file is no default the package carries, so
+  `portMacSeedDefaults` has nothing to add. A one-off run (a scratch
+  script, not committed) put the test build in a stand-in bundle
+  (`macos_platform_cases.make_bundle`) with a home of its own and
+  logged in against the stand-in server: the root was that home's
+  `Library/Application Support/Iron Sights`, the login file was there
+  with mode 600 in a folder of mode 700, three badges were kept beside
+  it, nothing was written beside the executable, and the password was
+  in no file of the run.
+- **The two ROM tools on a Mac.** `scripts/port/ra_stub_server.py` and
+  `scripts/port/ra_coverage.py` started the game with
+  `GE_WINDOW_HIDDEN=1` alone. On a Mac each run now also gets
+  `SDL_VIDEODRIVER=cocoa`, `SDL_MAC_BACKGROUND_APP=1` and a `HOME` and
+  `GE_ICON_CACHE_DIR` inside its run folder (`run_environment`), and
+  `--env` may not name those five (`refused_env`). Off Windows the two
+  login runs check that the login file is mode 600 in a folder of mode
+  700 (`login_private`). The tool's pattern for a well-formed
+  User-Agent takes `(macOS)`: the first Mac run passed every check but
+  that one. `ra_coverage.py` keeps a Mac's report in
+  `build/mac/ra-study` and has no default `--login` there, since a
+  bundled game's login is in the player's folder, which no automated
+  run reads: it takes the file of the development tree the owner
+  logged in from. Other hosts' runs are as they were.
+  `scripts/port/test_ra_stub_server.py` (new, 23 tests, no ROM) holds
+  these and is named in the workflow's test list.
+- **CI.** The `macos-arm64-tests` job configures its video tree with
+  `-DGE_RETROACHIEVEMENTS=ON`, so Apple clang compiles the client and
+  the gate and the narrowing check read it, with no tree added. The
+  release tree (`macos_build.py`) is built without it until RA-005, so
+  CI builds both. `scripts/port/test_package_macos.py` holds the Mac
+  packager's refusal of a `GE_RA_TEST` tree, which it shares with
+  Linux's (`refuse_comparison_build`). The job has not run with this
+  change as this is written.
+- **Checked on the Mac.**
+  - Three trees, each built in under ten seconds: headless, video with
+    the switch, and one with the switch, `GE_RA_TEST` and
+    `GE_RA_STUDY`. No warning in the client's or rcheevos' files; the
+    link check reports 702 weak references and 0 strong.
+  - `lp64_diagnostics.py gate`: 408, 497 and 498 files compiled, none
+    failed. `narrowing --check`: 33 narrowings in 19 files, all
+    allowed, as before. `lp64_boot.py --expect-run` ran 600 frames
+    headless. `test_macos_host.sh` passes.
+  - `macos_harnesses.sh`: 69 passed, 2 skipped by name, 0 failed, among
+    them `test_ra_client.sh`, `test_ra_memory.sh`, `test_ra_play.sh`,
+    `test_ra_menu.sh` and `test_http_transport.sh`.
+  - `ra_stub_server.py --exe build/mac/ra-test/IronSights`: all five
+    runs pass in 53 s, as
+    `IronSights/1169-g3463c687b (macOS) rcheevos/12.5` on every
+    request. The password run sent 11 requests (the login with the
+    typed password in its POST body, the set, the session, the badges,
+    two awards), the token run 9 with its ping, the Enemy X-Ray and
+    Reinforcements runs 6 each with no award, and the `GE_INVIS` run 5
+    with no session. That is the first POST by the Mac's request code.
+  - The 20-mission smoke on the switch-on tree
+    (`audit_buffers.py --mission-smoke`, 1,800 frames each, hidden): 20
+    `PASS` in 152 s, with no `ge: late load:` line.
+  - The newest modification time under the real
+    `~/Library/Application Support/Iron Sights` and the icon cache
+    beside it was the same after the runs as before them.
+- **The Linux gate, for the build edit.** In the aarch64 container (GCC
+  13.3): the headless and video trees and a third with the switch and
+  the study switch compiled 405, 456 and 502 files with none failed,
+  with no narrowing, the 3 allowed unprototyped calls and the 24
+  allowed truncating casts; `lp64_overlays.py check --no-defects`
+  passes. No C or C++ file changed, so `compare_win32.py` was not owed
+  and was not run.
+- **Not run, and why.** The late-load audit: a harness run never starts
+  the client, and nothing loads at a different time on a Mac. A
+  benchmark and the hand gallery: no drawing or per-frame code changed.
+  The study report against the real set: it uses the owner's login,
+  which this Mac does not have until the owner logs in, and needs the
+  owner's say.
+- **Not covered by any run:** HTTPS to RetroAchievements through the
+  Mac's libcurl (the stand-in server is plain http; the Mac's font
+  downloads use the same code over HTTPS); the real set on a Mac; a
+  login typed by hand on the on-screen keyboard; play, and an
+  achievement earned; View on RetroAchievements, which leaves the game
+  for the browser, and the pointer over the game afterwards, in a
+  window and in fullscreen; a controller; and a real bundle with the
+  switch on, which no release tree has until RA-005. The 64-bit map was
+  compared on Windows x64 and read on Linux x86_64 (RA-X64); on arm64 it
+  has been compiled and has answered the stand-in set's one address,
+  nothing more.
+- **The owner's list on the Mac.** From a development tree, whose root
+  is its own folder and not the player's: log in from Options,
+  Achievements with the on-screen keyboard; earn one achievement on
+  Dam; quit, start again and be logged in by the token; open View on
+  RetroAchievements in a window and in fullscreen and see the pointer
+  hidden over the game on coming back; log out. Then, with the owner's
+  say, `ra_coverage.py --exe build/mac/ra-test/IronSights --login
+  build/mac/video/Data/RetroAchievements/login.ini`, which should
+  report 141 achievements and 0 unsupported.
+- **For RA-TV.** `RA_OS` is `macOS` under `__APPLE__`, so an Apple TV
+  build would name the wrong system to RetroAchievements until it has
+  a name of its own, and the stand-in tool's pattern refuses `(tvOS)`
+  until then (a test holds that).

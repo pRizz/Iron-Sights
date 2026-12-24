@@ -808,6 +808,46 @@ appears ("What a visible pass leaves in the real home" above). The
 checks with a mouse in hand that no script can make are the owner's list
 in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
 
+### RetroAchievements
+
+A macOS tree takes `-DGE_RETROACHIEVEMENTS=ON` (RA-MAC, FORK-136;
+[the plan](retro_achievements_plan.md)); an Apple TV tree is refused
+until RA-TV. CI's video tree is configured with it, and the release tree
+is not until RA-005. Nothing is written for the Mac: requests go through
+the system's libcurl, as the font downloads do, and the login file is
+`Data/RetroAchievements/login.ini` under the game's root, the owner's
+alone to read. For a bundled game that root is the player's folder; for a
+development tree run by hand it is the tree's own folder, so a login made
+there stays out of the player's folder.
+
+```bash
+# The client, and a test and study build for the two tools.
+cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+    -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON \
+    -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build/mac/video
+cmake -S . -B build/mac/ra-test -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+    -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON \
+    -DGE_RA_TEST=ON -DGE_RA_STUDY=ON
+cmake --build build/mac/ra-test
+
+# Five hidden runs against a stand-in server on this machine (about a minute).
+GE_ROM="$ROM" python3 scripts/port/ra_stub_server.py --exe build/mac/ra-test/IronSights
+```
+
+Expected: `ra-stub: PASS`. Each run is hidden, out of the Dock and has a
+home and an icon cache inside its own folder. The report against the real
+set uses the owner's login and is run only by the owner or with the
+owner's say; on a Mac it takes that login by name, from the tree the
+owner logged in from:
+
+```bash
+GE_ROM="$ROM" python3 scripts/port/ra_coverage.py --exe build/mac/ra-test/IronSights \
+    --login build/mac/video/Data/RetroAchievements/login.ini
+```
+
+Its report stays in `build/mac/ra-study` and is never committed.
+
 ## The package
 
 MAC-004 ([its plan](macos_mac_004.md)) makes `Iron Sights.app` and a disk
