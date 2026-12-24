@@ -88,3 +88,8 @@ change needs no benchmark; it shipped with FORK-100's, which covers the
 same builds. Not checked in this work: picking up
 past the original caps, carrying dozens of mines (the level's limit on placed
 objects), the Max Ammo cheat at each setting, and multiplayer.
+
+**RetroAchievements (2026-12-23, [FORK-136](FORK-136.md)).** In a build with
+RetroAchievements, achievements pause while this setting is above Original,
+and until the next mission once it has been so in one, since the ammo is still
+carried.

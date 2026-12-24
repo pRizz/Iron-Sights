@@ -100,3 +100,8 @@ narrowing, unprototyped, pointer types) and the casts and overlays
 checks passed on 2026-12-09 and again on 2026-12-20 on top of
 that day's main. The owner play-tested the Windows build.
 Not checked: multiplayer and the browser build.
+
+**RetroAchievements (2026-12-23, [FORK-136](FORK-136.md)).** In a build with
+RetroAchievements, achievements pause while this setting is above Original,
+and until the next mission once it has been so in one, since the ammo is still
+carried.

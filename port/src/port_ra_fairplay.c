@@ -27,7 +27,7 @@ static const char *const sDebugSwitches[] = {
 /* The settings' names as the menus show them, by reason. */
 static const char *const sNames[PORT_RA_FAIR_REASONS] = {
     "", "Allow Noclip", "Unlock All", "Enemy Boxes", "Enemy X-Ray", "Explosive Rounds", "Ludicrous Sprint",
-    "Reinforcements", "",
+    "Reinforcements", "ADS Aim Assist", "Reload Speed", "Ammo Capacity", "Ammo Pickups", "",
 };
 
 const char *portRaFairDebugSwitch(const char *(*get)(const char *name))
@@ -43,6 +43,11 @@ const char *portRaFairDebugSwitch(const char *(*get)(const char *name))
         }
     }
     return NULL;
+}
+
+int portRaFairRaised(int value, int zero_is_most)
+{
+    return value > 1 || (value == 0 && zero_is_most);
 }
 
 int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch)
@@ -73,6 +78,18 @@ int portRaFairPlay(const PortRaFairInput *input, const char *maybe_switch)
     }
     if (input->reinforcements != 0) {
         return PORT_RA_FAIR_REINFORCEMENTS;
+    }
+    if (input->aimbot != 0) {
+        return PORT_RA_FAIR_AIMBOT;
+    }
+    if (input->fast_reload != 0) {
+        return PORT_RA_FAIR_RELOAD_SPEED;
+    }
+    if (input->ammo_capacity != 0) {
+        return PORT_RA_FAIR_AMMO_CAPACITY;
+    }
+    if (input->ammo_pickups != 0) {
+        return PORT_RA_FAIR_AMMO_PICKUPS;
     }
     return PORT_RA_FAIR_ACTIVE;
 }
@@ -109,6 +126,16 @@ int portRaFairNotice(int reason, const char *maybe_switch, char *title, size_t t
         /* the setting takes effect from the next mission, so turning it off is not enough */
         n = snprintf(title, title_size, "%s is on", name);
         m = snprintf(text, text_size, "Set it to Original and start a mission to earn achievements.");
+    } else if (reason == PORT_RA_FAIR_AMMO_CAPACITY || reason == PORT_RA_FAIR_AMMO_PICKUPS) {
+        /* held for the mission: the setting may be back at Original already, so no "is" */
+        n = snprintf(title, title_size, "%s above Original", name);
+        m = snprintf(text, text_size, "Set it to Original and start a mission to earn achievements.");
+    } else if (reason == PORT_RA_FAIR_RELOAD_SPEED) {
+        n = snprintf(title, title_size, "%s above Original", name);
+        m = snprintf(text, text_size, "Set it to Original or slower to earn achievements.");
+    } else if (reason == PORT_RA_FAIR_AIMBOT) {
+        n = snprintf(title, title_size, "%s at Aimbot", name);
+        m = snprintf(text, text_size, "Set it to Heavy or lower to earn achievements.");
     } else {
         n = snprintf(title, title_size, "%s is on", name);
         m = snprintf(text, text_size, "Turn it off to earn achievements.");

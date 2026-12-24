@@ -100,9 +100,9 @@ after Knockback), the folder's and the watch's Challenges rows, with help in
 writer (`video.c`) and README.md's new Challenges section.
 `lp64_equiv_profile.py`'s `all` profile sets `indestructible_props=2`.
 
-**Achievements (FORK-136):** the fair-play list is unchanged, so neither this
-setting nor the other three on the page pauses achievements. **For the
-owner:** whether any of them should.
+**Achievements ([FORK-136](FORK-136.md)):** this setting and Knockback leave
+them active; Ammo Capacity and Ammo Pickups pause them above Original (owner
+decision, 2026-12-23).
 
 **Input:** an ordinary option row on a page opened by an ordinary subsection
 row, adjusted and opened as the others are with keyboard, mouse, gamepad and

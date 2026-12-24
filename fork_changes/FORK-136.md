@@ -381,7 +381,9 @@ RetroAchievements. Neither had the fork.
   changes play, Allow Noclip, Unlock All (the setting, or `GE_UNLOCKALL`
   over it), Enemy Boxes, Enemy X-Ray, Explosive Rounds, Ludicrous Sprint,
   Reinforcements (above Original, as set or in the mission as it was
-  loaded; added 2026-12-23, below).
+  loaded; added 2026-12-23, below), ADS Aim Assist at Aimbot, and Reload
+  Speed, Ammo Capacity and Ammo Pickups above Original (the same day,
+  below).
   Decisions made here, for the owner to confirm:
   - Explosive Rounds pauses only at Explosive. Its Visual value draws the
     blast and hurts nothing, so it does not pause.
@@ -402,7 +404,8 @@ RetroAchievements. Neither had the fork.
     harness variables are `port_ra_core.c`'s list as before: with one of
     those there is no client at all.
   - A new fork setting or switch that changes play is added to this list
-    with its menu name; nothing checks that yet.
+    with its menu name; `scripts/port/ra_fairplay.py` checks that each
+    setting has a decision (2026-12-23, below).
 - **What a pause is** (`port/src/port_ra_play.c`). The plan had the
   client in rcheevos' spectator mode with the set's logic still running.
   That would mark an achievement met during a pause as earned for the
@@ -420,7 +423,7 @@ RetroAchievements. Neither had the fork.
     for the whole run, so with one the client is put in spectator mode
     before the set is asked for; rcheevos then keeps the mode for the
     game, starts no session and sends no ping.
-  - The fair-play look is five setting reads and one test a tick, and the
+  - The fair-play look is a dozen setting reads and one test a tick, and the
     environment is read once.
 - **Suspend Points.** Saving a point writes the set's progress beside it,
   in `<the point's file>.ra` (`portRaStateSaved`, called from
@@ -2637,3 +2640,57 @@ run was hidden, silent and kept to a folder of its own.
   build would name the wrong system to RetroAchievements until it has
   a name of its own, and the stand-in tool's pattern refuses `(tvOS)`
   until then (a test holds that).
+
+**Four more settings pause achievements (owner decision, 2026-12-23).**
+The Challenges page ([FORK-141](FORK-141.md)) raised which of the fork's
+settings should pause. The owner's rule had been that a setting pauses
+when it plays the game for the player; it now also covers one that makes a
+mission easier than the original beyond what was already allowed (ADS,
+sprint, leaning, Suspend Points, the original's cheats). A setting that
+makes a mission harder never pauses.
+
+- **ADS Aim Assist** ([FORK-109](FORK-109.md)) pauses at Aimbot, which
+  locks onto anyone on screen; Light to Heavy do not.
+- **Reload Speed** ([FORK-071](FORK-071.md)) pauses at 2x and faster and at
+  Instant; slower reloads do not.
+- **Ammo Capacity** ([FORK-099](FORK-099.md)) pauses at 2x, 5x and
+  Unlimited, and **Ammo Pickups** ([FORK-135](FORK-135.md)) at 2x and 5x;
+  less ammo, None included, does not.
+- **The two ammo settings hold for the mission**
+  (`port/src/port_ra_hold.c`, `port/include/port_ra_hold.h`): ammo taken at
+  5x is still carried once the setting is put back, so a mission played
+  with either raised at any time stays paused until the next one. Only a
+  running client looks, so a mission in which the setting was raised and
+  put back before the player logged in is not held. The file's
+  memory goes with a Suspend Point (`embed_state_layout.py`), as the ammo
+  does, so a point saved with 5x ammo loads paused. ADS Aim Assist and
+  Reload Speed lift as soon as they are turned down.
+- **Notices:** "ADS Aim Assist at Aimbot", "Reload Speed above Original",
+  "Ammo Capacity above Original" and "Ammo Pickups above Original", each
+  with a second line that says what lifts it.
+- **Left active, on the same discussion:** Knockback, Indestructible Props,
+  Headshots Only, Projectile Arc and ADS Bullet Spread, whose default is
+  half the original spread, so that pausing on it would pause nearly
+  everyone. Allow Noclip still lifts at once: whether it should hold for
+  the mission as well was put to the owner and not decided.
+- **A check for new settings:** `scripts/port/ra_fairplay_reviewed.txt` has
+  a decision and a reason for each setting this fork adds.
+  `scripts/port/ra_fairplay.py` (the pre-commit hook and CI) fails when a
+  new one has none, when a line names no setting, and when the settings
+  marked "pauses" are not the ones `portRaGameFairInput` reads. Nothing
+  checked this before, which is how these were missed.
+- **Validation:** `test_ra_play.sh` has the new reasons, their
+  order and notices, which values count as above Original, and the hold
+  (`scripts/port/test_ra_hold.c`); it, `test_ra_client.sh`,
+  `test_ra_menu.sh`, `test_ra_memory.sh` and `test_states.sh` pass at 32
+  and 64 bits, and `test_ra_fairplay.py` passes. `ra_stub_server.py` has a
+  run for each of the four settings: against the 32-bit Windows test
+  build each pauses under its own name with nothing awarded, and all nine
+  runs pass. Hidden pictures show the four notices whole inside the
+  pop-up. The executable's state layout holds `port_ra_hold.c`'s memory.
+  The 64-bit gate compiled CI's three trees (406, 457 and 455 files) and
+  a video tree with the switch on (503) with none failed, no narrowing
+  and the 3 allowed unprototyped calls; `lp64_casts.py check` and
+  `lp64_overlays.py check --no-defects` pass. Not run: a mission with an
+  ammo setting raised and put back, and a Suspend Point saved in one,
+  since a run that starts a mission without the menus has no client.

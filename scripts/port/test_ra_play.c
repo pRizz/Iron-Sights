@@ -1,4 +1,4 @@
-/* RetroAchievements fair play and pop-ups (FORK-136, RA-003): the two pure
+/* RetroAchievements fair play and pop-ups (FORK-136, RA-003): the pure
  * pieces, port_ra_fairplay.c and port_ra_toast.c, with no game, no rcheevos
  * and a made-up clock. scripts/port/test_ra_client.sh covers what
  * port_ra_play.c does with them beside rcheevos. */
@@ -9,6 +9,7 @@
 #include "port_ra_fairplay.h"
 #include "port_ra_levels.h"
 #include "port_ra_toast.h"
+void testRaHold(void); /* test_ra_hold.c */
 
 /* A description that names no mission and no difficulty. */
 static const PortRaWhere sAnywhere = { 0, -1 };
@@ -613,6 +614,7 @@ static void caseChallengeCards(void)
 int main(void)
 {
     caseFairPlay();
+    testRaHold();
     caseAscii();
     caseQueue();
     caseWrap();

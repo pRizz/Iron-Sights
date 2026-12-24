@@ -104,3 +104,6 @@ gallery was regenerated for the `gunfire.c` input change with no changed
 image cells (only its input hashes moved), and `hand_gallery.py verify`
 passes. Not yet checked in game: how each speed looks and sounds, dual-wield, the rocket
 launcher and shotguns at Instant, and raised tick rates.
+
+**RetroAchievements (2026-12-23, [FORK-136](FORK-136.md)).** In a build with
+RetroAchievements, achievements pause while reloads are faster than Original.

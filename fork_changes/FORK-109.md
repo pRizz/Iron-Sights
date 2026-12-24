@@ -370,3 +370,6 @@ settings, where the overlay is off.
 - Not run: the Linux and macOS builds; the browser build in a browser; Heavy
   in the game (its rules are covered by the harness); two guns in the game;
   a moving target; a controller, touch or multiplayer session.
+
+**RetroAchievements (2026-12-23, [FORK-136](FORK-136.md)).** In a build with
+RetroAchievements, achievements pause while this setting is at Aimbot.

@@ -550,7 +550,7 @@ set(RA_SRC ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c ${CMAKE_SOURCE_DIR}/por
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_login.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_memory.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_memmap_us.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_report.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_fairplay.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_toast.c
-    ${CMAKE_SOURCE_DIR}/port/src/port_ra_levels.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_ra_levels.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_hold.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_play.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_game.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_console.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_pages.c
     ${CMAKE_SOURCE_DIR}/port/src/port_ra_menu.c ${CMAKE_SOURCE_DIR}/port/src/port_ra_badges.c

@@ -17,9 +17,11 @@
 #include "fr.h"
 #include "music.h"
 #include "snd.h"
+#include "port_ads_aim_assist.h"
 #include "port_hud.h"
 #include "port_mission_clock.h"
 #include "port_ra_game.h"
+#include "port_ra_hold.h"
 #include "port_ra_levels.h"
 #include "port_ra_toast.h"
 #include "port_reinforcements.h"
@@ -91,7 +93,7 @@ static s32 raOption(const char *key, s32 *row)
 
 void portRaGameFairInput(PortRaFairInput *out)
 {
-    static s32 rows[5] = { -2, -2, -2, -2, -2 };
+    static s32 rows[9] = { -2, -2, -2, -2, -2, -2, -2, -2, -2 };
 
     out->allow_noclip = raOption("allow_noclip", &rows[0]);
     out->unlock_all = portUnlockAll();
@@ -102,6 +104,12 @@ void portRaGameFairInput(PortRaFairInput *out)
     /* the setting changes from the next mission: a mission loaded above Original stays so */
     out->reinforcements = portReinforcementsSetting() != PORT_REINFORCEMENTS_ORIGINAL
                           || portReinforcementsStageLevelNow() != PORT_REINFORCEMENTS_ORIGINAL;
+    out->aimbot = raOption("ads_aim_assist", &rows[5]) == PORT_AIM_ASSIST_AIMBOT;
+    out->fast_reload = portRaFairRaised(raOption("reload_speed", &rows[6]), 1);    /* 0 is Instant */
+    out->ammo_capacity = portRaFairRaised(raOption("ammo_capacity", &rows[7]), 1); /* 0 is Unlimited */
+    out->ammo_pickups = portRaFairRaised(raOption("ammo_pickups", &rows[8]), 0);   /* 0 is None */
+    /* the ammo is still carried once the setting is put back: the mission stays paused */
+    portRaHoldAmmo(portRaGameStage(), &out->ammo_capacity, &out->ammo_pickups);
 }
 
 unsigned long long portRaGameMicros(void)

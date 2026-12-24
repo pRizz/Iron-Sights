@@ -1,0 +1,45 @@
+# Whether each Iron Sights setting pauses achievements (FORK-136), checked by
+# scripts/port/ra_fairplay.py. A new setting fails that check until it is here.
+#
+#   pauses KEY [KEY ...]: why
+#   active KEY [KEY ...]: why
+#
+# The owner's rule: a setting pauses when it plays the game for the player,
+# or makes a mission easier than the original beyond what was allowed on
+# 2026-12-20 (ADS, sprint, leaning, Suspend Points, the original cheats). One
+# that makes a mission harder never pauses. Ask the owner about a setting
+# neither line of that settles. "pauses" also needs the setting in
+# portRaGameFairInput (port/src/port_ra_game.c) and port_ra_fairplay.c.
+
+pauses allow_noclip: flies through walls
+pauses unlock_all: every mission, difficulty and cheat without earning it (upstream's setting)
+pauses enemy_boxes enemy_xray: guards seen through walls
+pauses explosive_rounds: at Explosive only; Visual just draws
+pauses ludicrous_sprint: five times the speed
+pauses reinforcements: above Original; guards the mission does not have, and its props are numbered differently
+pauses ads_aim_assist: at Aimbot only, which locks onto anyone on screen; the original has auto-aim too
+pauses reload_speed: 2x and faster, and Instant
+pauses ammo_capacity ammo_pickups: above Original, held for the mission; less ammo is harder
+
+active aim_mode dual_ads knife_ads hip_arms: aiming down sights is allowed
+active ads_spread: easier, but part of ADS, and its default is half the original spread
+active sprint leaning lean_tilt sprint_fov: allowed
+active knockback: None helps a little, and more is harder
+active indestructible_props: lasting cover, but no exploding barrels
+active headshots_only headshots_only_melee: harder
+active dead_bodies_kept dead_bodies_shootable: solo pictures; left the slots achievements read alone in RA-X64's runs
+active explosive_rounds_guards: does nothing without Explosive Rounds, which pauses by itself
+active noclip_view: does nothing without Allow Noclip, which pauses by itself
+active stick_scale_ads stick_scale_look touch_double_tap_fire touch_hide_with_controller touch_controls_opacity: controls
+active adaptive_triggers trigger_break trigger_rattle reload_feel: what the pad feels like
+active projectile_arc arc_crosshair show_aim_assist_cone mission_hints show_debug_pos: information, nothing done for the player
+active always_crosshair_size always_crosshair_weight ads_crosshair reticle_weight reticle_inner_ends reticle_outer_ends reticle_shading: drawn only
+active always_health number_format objective_notifications sprint_indicator weapon_hud weapon_hud_icons: drawn only
+active hit_markers hit_sounds kill_markers damage_indicators debrief_hit_map: drawn or heard only
+active tracer_strength shotgun_tracers decorative_pellets weapon_kick ads_recoil: drawn only
+active shiny_weapons gun_glint glass_reflections fog texture_pack close_hd_matches font_style text_antialiasing: drawn only
+active baked_lighting baked_lighting_strength graphics_look graphics_viewmodel vibrance hdr_output hdr_brightness hdr_paper_white hdr_peak: drawn only
+active tone_mapping tone_adapt_speed tone_auto_exposure tone_brightness tone_clarity tone_contrast tone_fade tone_glow tone_grain: drawn only
+active tone_intensity tone_saturation tone_sharpen tone_split tone_split_colours tone_temperature tone_vignette: drawn only
+active achievement_marks achievement_popups achievement_sound: how achievements are shown
+active crash_reporting mode skip_intro: outside a mission (mode is Updates)

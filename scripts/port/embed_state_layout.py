@@ -22,7 +22,10 @@ PORT = {'n64_random.c', 'segments.c', 'animdata.c', 'romdata.c', 'audio_stubs.c'
         'port_bullet_rooms.c',  # FORK-068: rooms sharing each wall hole's surface
         # FORK-114: which character slots are kept bodies, and their order. The
         # world image holds those characters, so it must hold this with them.
-        'port_dead_bodies_game.c'}
+        'port_dead_bodies_game.c',
+        # FORK-136: whether this mission was played with ammo above Original. The
+        # world image holds that ammo, so achievements stay paused with it.
+        'port_ra_hold.c'}
 # Converted model headers/texture pointers in the arm modules reference the
 # snapshotted high arena. Restoring its bytes must also restore those owners.
 WORLD_SYMBOLS = {'port_textures.c': {

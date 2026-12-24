@@ -92,6 +92,14 @@ check).
    above Original pauses too, as set or in a mission loaded with it. It
    sends guards the mission does not have, and such a mission numbers its
    props differently, which three achievements read by number.
+   **Added 2026-12-23, after FORK-141:** a setting that makes a mission
+   easier than the original beyond those allowed pauses too: ADS Aim Assist
+   (`ads_aim_assist`) at Aimbot, and Reload Speed (`reload_speed`), Ammo
+   Capacity (`ammo_capacity`) and Ammo Pickups (`ammo_pickups`) above
+   Original, the two ammo settings until the next mission
+   (`port/src/port_ra_hold.c`). One that makes it harder never pauses.
+   `scripts/port/ra_fairplay_reviewed.txt` has the decision for every
+   setting, and `ra_fairplay.py` fails on a new one without it.
 2. **Desktop first.** Windows x86 and x64, Linux and Steam Deck. The
    browser, macOS and Apple TV are later milestones.
    **Changed by the owner on 2026-12-23:** macOS and Apple TV come before
