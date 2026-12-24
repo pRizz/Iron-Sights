@@ -2556,6 +2556,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "decorative_pellets=%d\n", PORT_DECORATIVE_PELLETS_DEFAULT);
     fprintf(f, "explosive_rounds=0\n");        /* PORT_EXPLOSIVE_ROUNDS_DEFAULT (FORK-078) */
     fprintf(f, "explosive_rounds_guards=1\n"); /* PORT_EXPLOSIVE_ROUNDS_GUARDS_DEFAULT (FORK-078) */
+    fprintf(f, "snow_impacts=1\n");            /* PORT_SNOW_IMPACTS_DEFAULT (FORK-144) */
     fprintf(f, "reinforcements=0\n");          /* PORT_REINFORCEMENTS_DEFAULT (FORK-081) */
     fprintf(f, "headshots_only=0\n");          /* PORT_HEADSHOTS_ONLY_DEFAULT (FORK-083) */
     fprintf(f, "headshots_only_melee=1\n");    /* PORT_HEADSHOTS_ONLY_MELEE_DEFAULT (FORK-083) */

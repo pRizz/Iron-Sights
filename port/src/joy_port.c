@@ -105,6 +105,7 @@ s32 portRaOptionSet(const char *key, s32 value);
 #endif
 #include "port_graphics.h" /* FORK-082 */
 #include "port_explosive_rounds.h"
+#include "port_snow_impacts.h"
 #include "port_reinforcements.h"
 #include "port_headshots_only.h"
 #include "port_dead_bodies.h"
@@ -440,6 +441,7 @@ s32 portJoyPortSetOption(const char *key, const char *value)
 #endif
     if (portGraphicsOptionSet(key, atoi(value))) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionSet(key, atoi(value))) return 1;
+    if (portSnowImpactsOptionSet(key, atoi(value))) return 1; /* FORK-144 */
     if (portReinforcementsOptionSet(key, atoi(value))) return 1;
     if (portHeadshotsOnlyOptionSet(key, atoi(value))) return 1;
     if (portDeadBodiesOptionSet(key, atoi(value))) return 1;
@@ -626,6 +628,7 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
 #endif
     if (portGraphicsOptionGet(key, out)) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionGet(key, out)) return 1;
+    if (portSnowImpactsOptionGet(key, out)) return 1; /* FORK-144 */
     if (portReinforcementsOptionGet(key, out)) return 1;
     if (portHeadshotsOnlyOptionGet(key, out)) return 1;
     if (portDeadBodiesOptionGet(key, out)) return 1;
@@ -698,6 +701,7 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
 #endif
     if (portGraphicsOptionSet(key, v)) return 1; /* FORK-082 */
     if (portExplosiveRoundsOptionSet(key, v)) return 1;
+    if (portSnowImpactsOptionSet(key, v)) return 1; /* FORK-144 */
     if (portReinforcementsOptionSet(key, v)) return 1;
     if (portHeadshotsOnlyOptionSet(key, v)) return 1;
     if (portDeadBodiesOptionSet(key, v)) return 1;

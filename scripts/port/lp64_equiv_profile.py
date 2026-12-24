@@ -65,7 +65,7 @@ ALL_ON = {
     # Extra Heavy (200) is the heaviest stroke
     'reticle_inner_ends': 1, 'reticle_outer_ends': 1, 'reticle_weight': 200,
     'always_crosshair_weight': 200, 'reticle_shading': 1,
-    'shiny_weapons': 1, 'shotgun_tracers': 1, 'show_aim_assist_cone': 1, 'show_debug_pos': 1, 'sprint': 1, 'sprint_fov': 3,
+    'shiny_weapons': 1, 'shotgun_tracers': 1, 'snow_impacts': 1, 'show_aim_assist_cone': 1, 'show_debug_pos': 1, 'sprint': 1, 'sprint_fov': 3,
     # Look and ADS Sensitivity (FORK-126) away from their defaults; no route aims down sights
     'stick_scale_ads': 0.5, 'stick_scale_look': 0.8,
     # Adaptive Triggers (FORK-127) at Heavy and Late; no container has a DualSense

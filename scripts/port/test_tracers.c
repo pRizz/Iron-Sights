@@ -397,3 +397,5 @@ static void testTracers(void)
 #include "test_headshots_only.c"
 /* Visual Dead Bodies Kept (FORK-114), another Enemies setting. */
 #include "test_dead_bodies.c"
+/* Visual Snow Impacts (FORK-144), the other Combat Feedback setting on bullet impacts. */
+#include "test_snow_impacts.c"

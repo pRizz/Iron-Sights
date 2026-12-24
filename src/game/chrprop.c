@@ -41,6 +41,7 @@
 #include "port_tracers.h"
 #include "port_bullet_rooms.h"
 #include "port_explosive_rounds.h"
+#include "port_snow_impacts.h"
 #endif
 
 
@@ -1261,6 +1262,9 @@ void chraiDefaultWeaponFireHandler(s32 hand)
                     portBulletImpactNoteWall(&bghit.hitpos, &bghit.normal); /* FORK-068 */
 #endif
                     explosionCreateBulletImpact(&visiblehitpos, &bghit.normal, impact_sounds->thing2[pad], bestroom, 0, -1, 0);
+#ifndef TARGET_N64
+                    portSnowImpactHole(bghit.texturenum); /* Visual Snow Impacts (FORK-144) */
+#endif
                 }
 
                 if (check_if_imageID_is_light(bghit.texturenum))
@@ -1302,6 +1306,13 @@ void chraiDefaultWeaponFireHandler(s32 hand)
                  * byte read took hitSound. The stock table's two fields
                  * agree on water and snow for every texture, so only a
                  * modded table can tell them apart. */
+#ifndef TARGET_N64
+                if (gotbghit && portSnowImpactPuff(&bghit, finalpos))
+                {
+                    /* Visual Snow Impacts (FORK-144): a snow puff in place of the dust */
+                }
+                else
+#endif
                 if ((besttexture >= 0) &&
                     (g_Textures[besttexture].hitTexture != 5) && (g_Textures[besttexture].hitTexture != 6))
                 {
@@ -1319,6 +1330,9 @@ void chraiDefaultWeaponFireHandler(s32 hand)
 
             if (createSpark)
             {
+#ifndef TARGET_N64
+                if (!(gotbghit && portSnowImpactNoSpark(bghit.texturenum))) /* Visual Snow Impacts (FORK-144) */
+#endif
                 bullet_spark_create(finalpos, 1, 26.0f, bestroom);
 #ifndef TARGET_N64
                 if (gotbghit)

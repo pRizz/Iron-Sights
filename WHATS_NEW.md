@@ -14,6 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-24
 
 - Added Damage Cooldown (Iron Sights > Challenges): how long a hit protects you from the next one, from none at all to three times as long ([FORK-143](fork_changes/FORK-143.md))
+- Added Visual Snow Impacts: your bullets kick up a puff of snow and leave a smaller hole in Surface's snow ([FORK-144](fork_changes/FORK-144.md))
 
 ## 2026-12-23
 

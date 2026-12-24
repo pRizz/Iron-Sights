@@ -65,6 +65,7 @@
 #include "port_playlog.h" /* LP64-005 Task 8 */
 #include "port_simtrace.h" /* LP64-006 Task 3 */
 #include "port_lp64.h" /* LP64-005 Task 13: portLp64PoolPeaks */
+#include "port_snow_impacts.h" /* Visual Snow Impacts (FORK-144) */
 #endif
 
 // bss
@@ -1324,6 +1325,7 @@ Gfx* lvlRender(Gfx* DL)
             DL = explosionRenderFlyingParticles(DL);
 
 #ifndef TARGET_N64
+            DL = portSnowImpactsDraw(DL); /* Visual Snow Impacts (FORK-144) */
             portCheatTick(); /* GE_CHEATS one-shot, player context live here */
             portDualZmgTick();
             { extern void portBenchWeaponTick(void); portBenchWeaponTick(); } /* GE_BENCH_WEAPON (port_bench_weapon.c) */
@@ -1991,6 +1993,9 @@ void lvlTick(void)
         update_bullet_casings();
         update_broken_windows();
         explosionUpdateFlyingParticles();
+#ifndef TARGET_N64
+        portSnowImpactsTick(); /* Visual Snow Impacts (FORK-144) */
+#endif
         chrpropTick();
         reset_all_music_slots();
         langTick();

@@ -435,6 +435,7 @@ static const struct PortOpt sOpts[] = {
     TOGGLE("decorative_pellets", "[display]", "Decorative Pellets\n", PORTOPT_CAT_GAMEPLAY), /* FORK-063 */
     ENUMR ("explosive_rounds",   "[display]", "Explosive Rounds\n",   PORTOPT_CAT_GAMEPLAY, sExplosiveRoundsVals, sExplosiveRoundsText, NULL), /* FORK-078 */
     TOGGLET("explosive_rounds_guards", "[display]", "Whose Rounds\n",         PORTOPT_CAT_GAMEPLAY, sExplosiveRoundsGuardsText), /* FORK-078 */
+    TOGGLE("snow_impacts",       "[display]", "Visual Snow Impacts\n", PORTOPT_CAT_GAMEPLAY), /* FORK-144 */
     ENUMR ("reinforcements",     "[display]", "Reinforcements\n",     PORTOPT_CAT_GAMEPLAY, sReinforcementsVals, sReinforcementsText, NULL), /* FORK-081 */
     TOGGLE("headshots_only",     "[display]", "Headshots Only\n",     PORTOPT_CAT_GAMEPLAY), /* FORK-083 */
     TOGGLET("headshots_only_melee", "[display]", "Headshots Melee\n", PORTOPT_CAT_GAMEPLAY, sHeadshotsMeleeText), /* FORK-083 */

@@ -2,6 +2,9 @@
 #include <memp.h>
 #include "initexplosioncasing.h"
 #include "explosion.h"
+#ifndef TARGET_N64
+#include "port_snow_impacts.h"
+#endif
 
 #ifndef DEBUG
     #ifdef TARGET_N64
@@ -21,6 +24,7 @@ void alloc_explosion_smoke_casing_scorch_impact_buffers(void)
     {
         extern s32 g_PortExplosionPastSix;   /* explosion.c's once-per-stage log */
         g_PortExplosionPastSix = 0;
+        portSnowImpactsReset(); /* Visual Snow Impacts (FORK-144): no puffs from the last stage */
     }
 #endif
     g_NumSmokeEntries = 0;

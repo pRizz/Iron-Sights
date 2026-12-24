@@ -221,6 +221,7 @@ static const struct PortWatchRowDef sIsFeedback[] = {
     { PWROW_OPT,       "decorative_pellets", NULL, 0, 0 },
     { PWROW_OPT,       "explosive_rounds", NULL, 0, 0 },
     { PWROW_OPT,       "explosive_rounds_guards", NULL, 0, 0 },
+    { PWROW_OPT,       "snow_impacts",     NULL, 0, 0 }, /* FORK-144 */
     { PWROW_OPT,       "adaptive_triggers", NULL, 0, 0 },   /* FORK-127 */
     { PWROW_OPT,       "trigger_break",    NULL, 0, 0 },
     { PWROW_OPT,       "trigger_rattle",   NULL, 0, 0 },

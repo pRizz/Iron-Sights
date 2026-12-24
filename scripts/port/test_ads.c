@@ -155,7 +155,7 @@ int main(void)
     testProjectileArcThrown();
     testSettleTicks();
     testSprint(); testLudicrousSprint(); testSprintToggle(); testSprintFeedback();
-    testDualAds(); /* FORK-108 */
+    testDualAds(); testSnowImpacts(); /* FORK-108, FORK-144 */
     testHandLayerEnd(); testArmRoomLight(); testHipArms(); testExplosiveRounds(); testReinforcements(); testHeadshotsOnly(); testAdsAimAssist(); testWallhack(); testDeadBodies(); /* FORK-075, FORK-078, FORK-081, FORK-083, FORK-109, FORK-110, FORK-114 */
     { /* The support palm faces up under the gun. The watch follows that
        * roll rather than being billboarded towards the camera. */

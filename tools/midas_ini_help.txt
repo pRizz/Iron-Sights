@@ -324,6 +324,13 @@ padN_stickmode.
   explosive_rounds_guards | 1      | With explosive_rounds on: 1 = everyone's
                       |            | bullets explode, guards' too; 0 = players'
                       |            | only. Iron Sights > Combat Feedback
+  snow_impacts        | 1          | Visual Snow Impacts. 1 = your bullet that
+                      |            | lands in snow kicks up a small puff that
+                      |            | drifts back down and fades, in the shade
+                      |            | of the snow it hit, and leaves a hole
+                      |            | half the size. 0 = the original hole and
+                      |            | no puff. Drawing only.
+                      |            | Iron Sights > Combat Feedback
   reinforcements      | 0          | How many extra guards a mission sends:
                       |            | 0 = Original (Rare's clone guards only,
                       |            | one each). 2 = Relentless: any placed
