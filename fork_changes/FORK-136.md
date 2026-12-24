@@ -23,8 +23,8 @@ Windows and Linux builds run and compared), RA-MAC (macOS) and RA-TV
 (Apple TV). RA-X64 is done (2026-12-23, "Validation (RA-X64)" below):
 the 64-bit map answers as the 32-bit one does in the same game state.
 On its evidence the owner put Reinforcements above Original on the
-fair-play list the same day; an unlock lost at exit is still the owner's
-to decide. RA-MAC and RA-TV are not started, and nor is
+fair-play list the same day, and decided that an unlock lost at exit
+stays as it is. RA-MAC and RA-TV are not started, and nor is
 RA-005 (the release). The browser build has no achievements for now
 ("The other platforms" below). The
 code is built only with
@@ -2346,7 +2346,8 @@ coverage reports stayed local.
     **An unlock still waiting when the game closes is lost.** The pop-up
     has already told the player it was earned, and the game says nothing
     on the way out. Whether to keep waiting unlocks across runs, or to
-    say so at exit, is the owner's.
+    say so at exit, was the owner's: it stays as it is (decision,
+    2026-12-23, below).
   - A player back online waits for the next attempt before "Connected
     again" shows: up to 32 seconds at the end of the first run.
 - **The achievements that read a prop or guard slot by its number are
@@ -2492,3 +2493,13 @@ its props renumbered, the owner chose the pause. Reinforcements
   starts a mission without the menus is a debug switch's pause or a
   harness run with no client, so it is the owner's to play. No 64-bit
   build was run with this change; the gate compiles it.
+
+**An unlock lost at exit stays as it is (owner decision, 2026-12-23).**
+RA-X64 showed that an unlock whose request keeps failing is sent again
+for as long as the game runs and is lost if the game closes first, so
+the achievement must be earned again. Asked whether to keep such an
+unlock for the next run, the owner chose to leave it. The session's
+recommendation, which the owner took, gave two reasons: it takes an
+outage that lasts until the player quits, and keeping it would mean a
+file of unlocks the game sends later. Nothing was built, and the game
+says nothing at exit. Documentation only.
