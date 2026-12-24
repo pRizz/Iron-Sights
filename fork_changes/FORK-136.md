@@ -2568,12 +2568,14 @@ run was hidden, silent and kept to a folder of its own.
   packager's refusal of a `GE_RA_TEST` tree, which it shares with
   Linux's (`refuse_comparison_build`). The job has not run with this
   change as this is written.
-- **Checked on the Mac.**
+- **Checked on the Mac.** The figures are from the runs made after the
+  change was rebased onto `main`'s FORK-141 commit, at `52294528`; the
+  same checks had passed before it.
   - Three trees, each built in under ten seconds: headless, video with
     the switch, and one with the switch, `GE_RA_TEST` and
     `GE_RA_STUDY`. No warning in the client's or rcheevos' files; the
     link check reports 702 weak references and 0 strong.
-  - `lp64_diagnostics.py gate`: 408, 497 and 498 files compiled, none
+  - `lp64_diagnostics.py gate`: 409, 498 and 499 files compiled, none
     failed. `narrowing --check`: 33 narrowings in 19 files, all
     allowed, as before. `lp64_boot.py --expect-run` ran 600 frames
     headless. `test_macos_host.sh` passes.
@@ -2581,8 +2583,8 @@ run was hidden, silent and kept to a folder of its own.
     them `test_ra_client.sh`, `test_ra_memory.sh`, `test_ra_play.sh`,
     `test_ra_menu.sh` and `test_http_transport.sh`.
   - `ra_stub_server.py --exe build/mac/ra-test/IronSights`: all five
-    runs pass in 53 s, as
-    `IronSights/1169-g3463c687b (macOS) rcheevos/12.5` on every
+    runs pass in 54 s, as
+    `IronSights/1175-g522945285 (macOS) rcheevos/12.5` on every
     request. The password run sent 11 requests (the login with the
     typed password in its POST body, the set, the session, the badges,
     two awards), the token run 9 with its ping, the Enemy X-Ray and
