@@ -24,13 +24,12 @@ Windows and Linux builds run and compared), RA-MAC (macOS) and RA-TV
 the 64-bit map answers as the 32-bit one does in the same game state.
 On its evidence the owner put Reinforcements above Original on the
 fair-play list the same day, and decided that an unlock lost at exit
-stays as it is. RA-MAC is built and checked on the Mac (2026-12-23,
-"macOS (RA-MAC)" below); in the owner's two sessions there
-(2026-12-24) the login, three unlocks, the restart by the token, View
-on RetroAchievements and the logout worked, and the owner's word on
-what was seen is open. RA-TV is not started, and nor is RA-005 (the release). The
-browser build has no achievements for now ("The other platforms"
-below). The
+stays as it is. RA-MAC was built and checked on the Mac on 2026-12-23
+("macOS (RA-MAC)" below) and marked done by the owner on 2026-12-24,
+after two sessions there in which the login, three unlocks, the
+restart by the token, View on RetroAchievements and the logout worked.
+RA-TV is not started, and nor is RA-005 (the release). The browser
+build has no achievements for now ("The other platforms" below). The
 code is built only with
 `-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
 nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
@@ -2518,9 +2517,9 @@ outage that lasts until the player quits, and keeping it would mean a
 file of unlocks the game sends later. Nothing was built, and the game
 says nothing at exit. Documentation only.
 
-**macOS (RA-MAC, 2026-12-23): built and checked on the Mac; the owner's
-two sessions went through the play-test list (2026-12-24), and the
-owner's word on what was seen is open.** Designed with the owner on 2026-12-23: Mac
+**macOS (RA-MAC): built and checked on the Mac (2026-12-23), and marked
+done by the owner after two sessions of play (2026-12-24).** Designed
+with the owner on 2026-12-23: Mac
 first and Apple TV after it, nothing new written for the Mac, and CI's
 existing video tree given the switch. On an Apple M4 Max, macOS 27.2.1,
 Apple clang 21.0.0, from a worktree's own `build/mac` trees. Every game
@@ -2688,12 +2687,12 @@ run was hidden, silent and kept to a folder of its own.
     and `login.ini` was gone afterwards; the badge pictures stay.
   - **The owner's word (2026-12-24):** typing and paste both worked in
     the login keyboard ([FORK-142](FORK-142.md)).
-  - **Not in the output, and not yet reported:** what was seen on
-    screen at the unlocks, the pointer over the game after the browser,
-    and View on RetroAchievements in a window. The study report was not
-    run; it needs a stored login, which the logout removed, and both
-    sessions printed the figures it was expected to give (141, 0
-    unsupported).
+  - **Marked done by the owner (2026-12-24)** with these not reported,
+    none of them in the output: what was seen on screen at the unlocks,
+    the pointer over the game after the browser, and View on
+    RetroAchievements in a window. The study report was not run; it
+    needs a stored login, which the logout removed, and both sessions
+    printed the figures it was expected to give (141, 0 unsupported).
 - **For RA-TV.** `RA_OS` is `macOS` under `__APPLE__`, so an Apple TV
   build would name the wrong system to RetroAchievements until it has
   a name of its own, and the stand-in tool's pattern refuses `(tvOS)`
