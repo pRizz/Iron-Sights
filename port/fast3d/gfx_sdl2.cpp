@@ -1,5 +1,6 @@
 #include "port_icon_cache.h"
 #include "port_hidpi.h" /* portBmpPackRows: a screenshot's rows at any width */
+#include "port_osk_typing.h" /* FORK-142: the paste key */
 #include <stdio.h>
 #include <SDL.h>
 #include <unistd.h>
@@ -1123,11 +1124,10 @@ extern "C" void portTextInputPushChar(char c);
 extern "C" void portTextInputPushKey(int which);
 extern "C" int  portTextInputActive(void);
 extern "C" void portTextInputPaste(void); /* FORK-142 */
-/* the modifier a paste is pressed with: Command on a Mac, Control elsewhere */
 #ifdef __APPLE__
-#define PORTTEXT_PASTE_MOD KMOD_GUI
+#define PORTTEXT_APPLE 1 /* a paste is pressed with Command (portOskPasteKey) */
 #else
-#define PORTTEXT_PASTE_MOD KMOD_CTRL
+#define PORTTEXT_APPLE 0
 #endif
 extern "C" void portVideoHoldOverKey(int sc); /* video.c - keep a key blanked until let go */
 #define PORTTEXT_BACKSPACE 1
@@ -1202,12 +1202,14 @@ static void gfx_sdl_handle_events(void) {
                         case SDLK_RETURN:
                         case SDLK_KP_ENTER:  portTextInputPushKey(PORTTEXT_ACCEPT); break;
                         case SDLK_ESCAPE:    portTextInputPushKey(PORTTEXT_CANCEL); break;
-                        case SDLK_v: /* FORK-142: paste, once a press */
-                            if (!event.key.repeat && (event.key.keysym.mod & PORTTEXT_PASTE_MOD)) {
+                        default: /* FORK-142: the paste key */
+                            if (portOskPasteKey(event.key.keysym.sym == SDLK_v, event.key.repeat != 0,
+                                                (event.key.keysym.mod & KMOD_CTRL) != 0,
+                                                (event.key.keysym.mod & KMOD_ALT) != 0,
+                                                (event.key.keysym.mod & KMOD_GUI) != 0, PORTTEXT_APPLE)) {
                                 portTextInputPaste();
                             }
                             break;
-                        default: break;
                     }
                 }
                 break;

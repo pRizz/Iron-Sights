@@ -8,6 +8,7 @@
 #include "port_mission_cheats.h"
 #include "port_mission_times.h"
 #include "port_startup.h"
+#include "port_osk_typing.h"      /* FORK-142 */
 #include "port_hitmap.h"
 #include "port_enhanced_fonts.h"
 #include "port_hd_download.h"      /* FORK-053 */
@@ -7534,6 +7535,7 @@ static s32 port_osk_open;
 static s32 port_osk_row;
 static s32 port_osk_col;
 static s32 port_osk_caps = 1;
+static s32 port_osk_caps_real = -1;  /* FORK-142: the real keyboard's Shift and Caps Lock at the last typing tick, -1 none */
 static s32 port_osk_typing;          /* a real keyboard owns it */
 static f32 port_osk_cursor_h;        /* the cursor at the last tick: hover picks only on MOTION */
 static f32 port_osk_cursor_v;
@@ -7639,6 +7641,7 @@ static void portOskOpen(const char *title, const char *start)
     port_osk_row = 1;
     port_osk_col = 0;
     port_osk_caps = 1;
+    port_osk_caps_real = -1;
     port_osk_limit = PORT_OSK_MAXLEN;
     port_osk_ext = 0;
     port_osk_sym = 0;
@@ -7755,8 +7758,16 @@ static void portOskPress(void)
         {
             c = (char) (c - 'A' + 'a');
         }
-        portOskAppend(c);
-        port_osk_reveal = 1.0f;
+        {   /* FORK-142: shown plain for its second only if it went in; a
+             * pick on a full field shows nothing of what is there */
+            const s32 before = (s32) strlen(port_osk_text);
+
+            portOskAppend(c);
+            if ((s32) strlen(port_osk_text) > before)
+            {
+                port_osk_reveal = 1.0f;
+            }
+        }
         sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
         return;
     }
@@ -7867,7 +7878,9 @@ static s32 portOskTick(void)
 
     if (port_osk_typing)
     {   /* a real keyboard owns the text; the grid still shows where it is */
-        port_osk_caps = portVideoCapsState();
+        const s32 real = portVideoCapsState();
+        s32 typed = 0;
+
         /* FORK-142: everything typed since the last tick, oldest first, so a
          * paste lands at once; nothing after the key that closes it */
         while (port_osk_done == 0)
@@ -7880,13 +7893,16 @@ static s32 portOskTick(void)
             {
                 break;
             }
-            /* not '|' (the layout file's separator, the save refuses it),
-             * '<' (PORT_OSK_MORE's mark) or a leading '#' (a comment line to the
-             * loader) - the grid cannot type them either */
-            if (c != 0 && (port_osk_ext || (c != '|' && c != '<' && !(c == '#' && port_osk_text[0] == '\0'))))
-            {   /* FORK-136: a login's field takes every printable character */
+            typed = 1;
+            /* nothing a real key does shows a masked character: not a typed
+             * or pasted one, nor the one a Backspace uncovers while the
+             * grid's last pick still shows */
+            port_osk_reveal = 0.0f;
+            /* a name's three marks are refused, a login's field takes every
+             * printable character (portOskTypedCharTaken; FORK-136) */
+            if (portOskTypedCharTaken(c, port_osk_ext, port_osk_text[0] == '\0'))
+            {
                 portOskAppend(c);
-                port_osk_reveal = 0.0f;   /* a typed character is never shown in a masked field */
             }
             if (key == PORTTEXT_BACKSPACE)
             {
@@ -7901,6 +7917,14 @@ static s32 portOskTick(void)
                 port_osk_done = -1;
             }
         }
+        /* the CAPS button stays the grid's until the real keys have
+         * something to say (portOskCapsFollow) */
+        port_osk_caps = portOskCapsFollow(port_osk_caps, real, port_osk_caps_real, typed);
+        port_osk_caps_real = real;
+    }
+    else
+    {
+        port_osk_caps_real = -1;
     }
 
     {   /* D-pad and C buttons step once per press; the stick repeats while

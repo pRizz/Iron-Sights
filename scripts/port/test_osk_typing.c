@@ -40,22 +40,128 @@ s32 portConIsOpen(void)
 
 static void aKeyOrMousePressStartsTyping(void)
 {
-    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_KBM, 0) == 1);
+    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_KBM, 0, 0) == 1);
 }
 
 static void aControllerKeepsTheGrid(void)
 {
-    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_PAD, 0) == 0);
+    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_PAD, 0, 0) == 0);
 }
 
 static void aTouchTapKeepsTheGrid(void)
 {
-    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_KBM, 1) == 0);
+    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_KBM, 1, 0) == 0);
 }
 
 static void noInputYetKeepsTheGrid(void)
 {
-    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_NONE, 0) == 0);
+    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_NONE, 0, 0) == 0);
+}
+
+static void aHostThatRaisesItsOwnKeyboardKeepsTheGrid(void)
+{
+    /* a Steam Deck: starting to type opens Steam's keyboard over the game */
+    assert(portOskTypesAtOpen(PORT_PROMPT_INPUT_KBM, 0, 1) == 0);
+}
+
+/* ---- which typed characters a field takes ---- */
+
+static void aNameRefusesItsThreeMarks(void)
+{
+    assert(portOskTypedCharTaken('|', 0, 0) == 0);
+    assert(portOskTypedCharTaken('<', 0, 0) == 0);
+    assert(portOskTypedCharTaken('#', 0, 1) == 0); /* leading: a comment line to the loader */
+    assert(portOskTypedCharTaken('#', 0, 0) == 1);
+    assert(portOskTypedCharTaken('a', 0, 1) == 1);
+}
+
+static void aLoginFieldTakesEveryCharacter(void)
+{
+    assert(portOskTypedCharTaken('|', 1, 0) == 1);
+    assert(portOskTypedCharTaken('<', 1, 0) == 1);
+    assert(portOskTypedCharTaken('#', 1, 1) == 1);
+}
+
+static void noCharacterIsNotTaken(void)
+{
+    assert(portOskTypedCharTaken('\0', 1, 0) == 0);
+}
+
+/* ---- the CAPS light and the real keyboard ---- */
+
+static void theCapsButtonHoldsWhileTheRealKeysRest(void)
+{
+    /* typing is on for a mouse player, who never touches Shift: CAPS is theirs */
+    assert(portOskCapsFollow(1, 0, 0, 0) == 1);
+    assert(portOskCapsFollow(0, 0, 0, 0) == 0);
+}
+
+static void shiftOrCapsLockMovingSetsIt(void)
+{
+    assert(portOskCapsFollow(0, 1, 0, 0) == 1);
+    assert(portOskCapsFollow(1, 0, 1, 0) == 0);
+}
+
+static void aTypedCharacterShowsTheRealState(void)
+{
+    assert(portOskCapsFollow(1, 0, 0, 1) == 0);
+    assert(portOskCapsFollow(0, 1, 1, 1) == 1);
+}
+
+static void theFirstLookOnlyRemembers(void)
+{
+    /* -1 = not looked at since typing started: nothing has moved yet */
+    assert(portOskCapsFollow(1, 0, -1, 0) == 1);
+}
+
+/* ---- the grave key, which opens the console ---- */
+
+static void theGraveKeyIsTextWhileTyping(void)
+{
+    /* a password with a backtick or a tilde must not open the console over itself */
+    assert(portOskGraveIsText(1, 0) == 1);
+}
+
+static void theGraveKeyStillClosesAnOpenConsole(void)
+{
+    assert(portOskGraveIsText(1, 1) == 0);
+}
+
+static void theGraveKeyIsTheConsolesOtherwise(void)
+{
+    assert(portOskGraveIsText(0, 0) == 0);
+}
+
+/* ---- the paste key ---- */
+
+static void controlVPastesOffAMac(void)
+{
+    /* keyIsV, repeat, ctrl, alt, gui, apple */
+    assert(portOskPasteKey(1, 0, 1, 0, 0, 0) == 1);
+    assert(portOskPasteKey(1, 0, 0, 0, 1, 0) == 0);
+}
+
+static void commandVPastesOnAMac(void)
+{
+    assert(portOskPasteKey(1, 0, 0, 0, 1, 1) == 1);
+    assert(portOskPasteKey(1, 0, 1, 0, 0, 1) == 0);
+}
+
+static void aHeldPasteKeyPastesOnce(void)
+{
+    assert(portOskPasteKey(1, 1, 1, 0, 0, 0) == 0);
+}
+
+static void controlAltVIsACharacterNotAPaste(void)
+{
+    /* Windows reads Control+Alt as AltGr: on some layouts that V types a mark */
+    assert(portOskPasteKey(1, 0, 1, 1, 0, 0) == 0);
+    assert(portOskPasteKey(1, 0, 0, 1, 1, 1) == 0);
+}
+
+static void anotherKeyIsNotAPaste(void)
+{
+    assert(portOskPasteKey(0, 0, 1, 0, 0, 0) == 0);
 }
 
 /* ---- what a paste types ---- */
@@ -179,10 +285,11 @@ static void aPasteWhileNotTypingIsNothing(void)
 
     /* Act */
     portTextInputPaste();
+
+    /* Assert: nothing queued, looked at before a start would empty the queue */
+    assert(s_TextCount == 0);
     startTyping();
     drain(got, sizeof(got));
-
-    /* Assert */
     assert(got[0] == '\0');
     portTextInputStop();
 }
@@ -229,6 +336,22 @@ int main(void)
     aControllerKeepsTheGrid();
     aTouchTapKeepsTheGrid();
     noInputYetKeepsTheGrid();
+    aHostThatRaisesItsOwnKeyboardKeepsTheGrid();
+    aNameRefusesItsThreeMarks();
+    aLoginFieldTakesEveryCharacter();
+    noCharacterIsNotTaken();
+    theCapsButtonHoldsWhileTheRealKeysRest();
+    shiftOrCapsLockMovingSetsIt();
+    aTypedCharacterShowsTheRealState();
+    theFirstLookOnlyRemembers();
+    theGraveKeyIsTextWhileTyping();
+    theGraveKeyStillClosesAnOpenConsole();
+    theGraveKeyIsTheConsolesOtherwise();
+    controlVPastesOffAMac();
+    commandVPastesOnAMac();
+    aHeldPasteKeyPastesOnce();
+    controlAltVIsACharacterNotAPaste();
+    anotherKeyIsNotAPaste();
     aPasteKeepsPrintableAscii();
     aPasteStopsAtALineBreak();
     aPasteDropsWhatTheFontsCannotDraw();

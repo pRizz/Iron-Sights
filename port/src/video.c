@@ -2639,7 +2639,7 @@ static void portTextQueuePush(s32 v)
 /** Zero memory that may have held a password; never optimised away. */
 static void portTextWipe(void *memory, size_t size)
 {
-    volatile unsigned char *p = (volatile unsigned char *) memory;
+    volatile unsigned char *p = memory;
 
     while (size-- > 0)
     {

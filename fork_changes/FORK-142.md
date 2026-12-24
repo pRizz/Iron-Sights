@@ -4,9 +4,12 @@
 logging in to RetroAchievements on a Mac ([FORK-136](FORK-136.md)), with the
 owner's choice of when typing starts (by key or mouse, over always on a
 desktop) and approval of paste. Built and checked on the Mac and in the
-aarch64 Linux container. Not tried with real key presses in a window by the
-session that wrote it: the owner's login is its first use. Windows and the
-browser build were not built locally.
+aarch64 and i686 Linux containers. A fresh review of the first commit
+found seven faults, five of them older behaviour that typing by default
+made everyone's; they are fixed and marked "from the review" below. Not
+tried with real key presses in a window by the session that wrote it: the
+owner's login is its first use. Windows and the browser build were not
+built locally.
 
 **Inherited behaviour:** upstream has no on-screen keyboard. The fork's one
 keyboard (`portOskOpen` in `src/game/front.c`) is opened by all twelve
@@ -24,6 +27,11 @@ keys typed, and nothing read the clipboard.
   keep of player 1's last device (`s_P1LastInput`, FORK-035), with one
   addition: whether that press was a touch tap, which SDL gives as a mouse
   press (`s_P1LastPressTouch`).
+- **Not on a Steam Deck** (from the review): SDL answers the start of
+  typing there by opening Steam's keyboard over the game, and a Deck's
+  screen and trackpads may arrive as a mouse. Where the `SteamDeck`
+  variable is 1 the keyboard opens on its grid, as before, and the TYPE
+  row raises Steam's keyboard when the player asks.
 - **The grid, as before,** when the last press was a controller's, a touch
   tap or the Apple TV remote's. An Apple TV build never starts typing by
   itself, whatever is paired: typing there raises the system's keyboard,
@@ -33,15 +41,36 @@ keys typed, and nothing read the clipboard.
   still clicks its cells, as before; only the keys stop walking it. A player
   with a keyboard alone can therefore no longer walk the grid once it has
   opened, and types instead: Return is OK, Escape is BACK, Backspace
-  deletes.
+  deletes. A device that sends keys without being a keyboard to type on
+  (an arcade encoder, a key-mapping tool) is in the same place with no
+  letters to type: it needs a mouse or a controller to reach the grid.
+  The review proposed that an arrow key switch typing off; it is not
+  built, since it would also catch a typist's arrow pressed by habit, and
+  is the owner's to decide.
+- **The CAPS button stays the grid's** (from the review). With typing on,
+  each tick had set it from the real Shift and Caps Lock, so a mouse
+  player's picks came out in small letters and the button did nothing.
+  Now the real keys set it only when Shift or Caps Lock moves or a
+  character is typed (`portOskCapsFollow`), which still lights CAPS for
+  Caps Lock over a masked field.
+- **The grave key is text while typing** (from the review,
+  `portOskGraveIsText`). It opened the tilde console over the keyboard on
+  every layout but those where it types a letter or digit, so a password
+  with a backtick or a tilde opened the console and the rest of it was
+  typed there in plain sight and kept in its history. An open console
+  still closes on the key.
 - **Paste:** Command+V on a Mac and Control+V elsewhere, while typing is
-  on, by the key the layout calls V (`gfx_sdl2.cpp`, once a press). The
+  on, by the key the layout calls V (`portOskPasteKey`, once a press, and
+  not with Alt held, which with Control is AltGr to Windows). The
   clipboard's first line goes in as if typed (`portTextInputPaste`,
   `portOskPasteFilter`): printable ASCII only, and each character then
   meets the field's own rules, its length and, in a name, the refusal of
   `|`, `<` and a leading `#`. Nothing after a line break is taken, since a
   copied line often ends in one.
-- **A pasted password** is never shown, as a typed one is not. The
+- **A pasted password** is never shown, as a typed one is not. Nothing a
+  real key does shows a masked character (from the review: a typed
+  Backspace within a second of a grid pick uncovered the character before
+  it, and a pick on a full field showed the last one). The
   clipboard is read only on the player's paste key and never logged; the
   game's copy of it is zeroed, and so is the queue of typed characters when
   typing stops (`portTextWipe`).
@@ -69,34 +98,55 @@ audit was run.
 `port/src/video.c` (the queue and the paste), `port/fast3d/gfx_sdl2.cpp`
 (the paste key), `src/game/front.c` (`portOskOpen`, `portOskTick`),
 [`scripts/port/test_osk_typing.c`](../scripts/port/test_osk_typing.c) and
-its `.sh`, named in CI's harness list.
+its `.sh`, named in CI's harness list. `port/src/input_pc.c` also has the
+grave key's rule and the Steam Deck's.
 
 **Validation:**
 
 - `scripts/port/test_osk_typing.sh` (new, ROM-free, includes `video.c`):
-  the start rule for a key or mouse press, a controller, a touch tap and no
-  input yet; the paste filter (printable ASCII, the first line, what the
+  the start rule for a key or mouse press, a controller, a touch tap, no
+  input yet and a Steam Deck; which characters a name and a login field
+  take; the CAPS rule; the grave key's rule; the paste key (each
+  platform's modifier, a repeat, Alt held, another key); the paste filter (printable ASCII, the first line, what the
   fonts cannot draw, the field's size, an empty or missing clipboard); and
   `video.c`'s paste into the queue (in order with the key pressed after it,
   a 127-character paste whole, nothing while not typing or while the
   console is open, the queue zeroed on stop). The paste cases run on SDL's
   dummy video driver, whose clipboard is SDL's own memory, so the clipboard
   of whoever runs it is never read or written. It failed before the code
-  existed, and fails again with the queue at 32 entries or without the
-  wipe. It passes on the Mac (Apple clang) and in the aarch64 container
-  (GCC 13.3), 64-bit; its 32-bit half runs in CI.
+  existed, and fails again with the queue at 32 entries, without the
+  queue's wipe, or with a paste taken while not typing (the review found
+  that last case could not fail as first written). It passes on the Mac
+  (Apple clang) and in the aarch64 container (GCC 13.3) at 64 bits, and at
+  32 and 64 bits in the i686 video image with its own SDL2. CI's runner
+  has no 32-bit SDL2 and skips the 32-bit half by name, as it does
+  `test_start_input`'s.
+- Not covered by it: `portOskOpen` and `portOskTick` themselves
+  (`front.c` is in no harness), the pump's call of the paste key, the
+  last-press bookkeeping in `input_pc.c`, and the wipes of the clipboard's
+  copy. Those are a few lines each that call the tested rules, read by
+  the author and the reviewer.
 - On the Mac: the headless, video and RetroAchievements test trees build
   with no warning in the changed files; all 70 harnesses pass (2 skipped
   by name); `lp64_diagnostics.py gate` compiles 409, 499 and 500 files
   with none failed, and the narrowing check passes; the stand-in
-  RetroAchievements server's runs pass on the rebuilt game.
+  RetroAchievements server's runs pass on the rebuilt game. These are
+  the runs made after the review's fixes and the rebase onto `main`.
 - In the aarch64 container: the gate compiles the headless and video
   trees' 406 and 457 files with none failed, with no narrowing, the 3
   allowed unprototyped calls and the 24 allowed truncating casts, and
-  `lp64_overlays.py check --no-defects` passes.
+  `lp64_overlays.py check --no-defects` passes (1,668 sites; it had
+  refused that cast).
 - Not checked: the keyboard in a window with real key presses (it needs
   the owner's screen; the start at open and the paste key are wired by
   hand to the tested parts), whether Command+V on a Mac also sends a `v`
   as text (SDL is expected to send none with Command held), Windows, a
   Steam Deck, and the browser build, whose compiler is not on this Mac;
   CI builds those.
+- Known and left: on a layout whose V key is not a Latin letter
+  (Cyrillic, Greek) the paste key is not found, and such a keyboard types
+  no ASCII either; a player who switched typing off gets it back on the
+  next keyboard that opens (a login's password after its username, a
+  refused name); a clipboard that begins with a line break pastes
+  nothing, and a trailing space is kept; whether reading the clipboard
+  can stall under X11 when its owner does not answer was not measured.

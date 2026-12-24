@@ -1204,7 +1204,11 @@ static int s_P1LastPressTouch = 0;
 /** 1 = an on-screen keyboard that opens now starts with the real keyboard typing (port_osk_typing.h). */
 s32 portInputP1TypesAtOpen(void)
 {
-    return portOskTypesAtOpen(s_P1LastInput, s_P1LastPressTouch);
+    /* SDL answers the start of typing on a Steam Deck by opening Steam's
+     * keyboard, and it knows a Deck by this variable */
+    const char *deck = SDL_getenv("SteamDeck");
+
+    return portOskTypesAtOpen(s_P1LastInput, s_P1LastPressTouch, deck != NULL && deck[0] == '1');
 }
 
 static int inputSlotStickMoved(int slot)
@@ -2081,7 +2085,10 @@ static int inputFixedKeyDown(const SDL_KeyboardEvent *key)
                 sConSwallowKey = 0;
                 return 1;
             }
-            if (typesChar && portTextInputActive())
+            /* FORK-142: on every layout, not only those: a login's
+             * backtick or tilde is text, and the console must not open over
+             * a password being typed (portOskGraveIsText) */
+            if (portOskGraveIsText(portTextInputActive(), portConIsOpen()))
             {
                 sConSwallowAny = 0;
                 return 0;
