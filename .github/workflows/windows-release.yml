@@ -826,9 +826,12 @@ jobs:
       - name: Build the video game and check its link
         # SDL2 from Homebrew's prefix (SDL2_MACOS_ROOT); the link names that
         # one library, and the link check fails on a strong undefined symbol.
+        # With the RetroAchievements client (RA-MAC, FORK-136), so that Apple
+        # clang compiles it and the gate below reads it. The release tree
+        # further down is built without it until RA-005, so CI builds both.
         timeout-minutes: 20
         run: |
-          cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DSDL2_MACOS_ROOT="$(brew --prefix)" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_MACOS_ROOT="$(brew --prefix)" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/mac/video
       - name: Run the 64-bit compile gate and the narrowing check
         timeout-minutes: 15

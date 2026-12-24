@@ -445,6 +445,15 @@ class Refusals(unittest.TestCase):
             # Act and assert
             self.assertIn(kind, self.refusal(cache))
 
+    def test_a_retroachievements_test_build_is_refused(self):
+        # Arrange (RA-MAC: a Mac tree may now have the switch; one that can send its requests to a
+        # stand-in server is never shipped, as on Windows and Linux)
+        cache = "GE_RETROACHIEVEMENTS:BOOL=ON\nGE_RA_TEST:BOOL=ON\nGE_VIDEO:BOOL=ON\n"
+        # Act
+        refusal = self.refusal(cache)
+        # Assert
+        self.assertIn("RetroAchievements test build", refusal)
+
 
 class Image(unittest.TestCase):
     def test_the_image_is_written_by_hdiutil_create_from_a_folder(self):
