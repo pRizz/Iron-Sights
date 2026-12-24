@@ -17,6 +17,8 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Changed the menu cursor to your system's hand pointer over rows that open your web browser ([FORK-138](fork_changes/FORK-138.md))
 - Changed Iron Sights to open from the Options screen itself instead of from Gameplay; the watch still has it under Gameplay ([FORK-044](fork_changes/FORK-044.md))
 - Changed menu rows to pick the one nearest the cursor, so pointing just above a row no longer picks the row before it ([FORK-140](fork_changes/FORK-140.md))
+- Added Indestructible Props (Iron Sights > Challenges): shots and explosions no longer break crates and barrels, or all clutter; anything a mission needs still breaks ([FORK-141](fork_changes/FORK-141.md))
+- Changed where Ammo Capacity, Ammo Pickups and Knockback are: they moved from Aiming and Movement to the new Iron Sights > Challenges page ([FORK-099](fork_changes/FORK-099.md), [FORK-135](fork_changes/FORK-135.md), [FORK-137](fork_changes/FORK-137.md), [FORK-141](fork_changes/FORK-141.md))
 
 ## 2026-12-20
 

@@ -15,8 +15,8 @@ of throwing knives, 3 rockets; gadgets and mission items have their own.
 leaves a gun of that ammo or an ammo box on the floor (`propobj.c`). The Max
 Ammo and Infinite Ammo cheats fill to the cap.
 
-**Iron Sights > Aiming and Movement > Ammo Capacity**
-(`[display] ammo_capacity`, default 1 = Original), right after Reload Speed,
+**Iron Sights > Challenges > Ammo Capacity**
+(`[display] ammo_capacity`, default 1 = Original), the page's first row,
 offers 1/4x, 1/2x, Original, 2x, 5x and Unlimited:
 
 - A multiplier scales every weapon ammo type alike, `AMMO_9MM` through
@@ -60,8 +60,12 @@ writer (`video.c`) and README.md. `lp64_equiv_profile.py`'s `all` profile
 sets `ammo_capacity=0` (Unlimited, the strongest choice).
 
 **Placement:** the first proposal was a new Iron Sights subsection, Weapons
-and Ammo; Aiming and Movement already holds Reload Speed, the other setting
-about the player's guns, so Ammo Capacity sits beside it in both menus.
+and Ammo; Aiming and Movement held Reload Speed, the other setting about
+the player's guns, so Ammo Capacity sat beside it in both menus. On
+2026-12-23 it moved, with Ammo Pickups (FORK-135) and Knockback
+(FORK-137), to the new Challenges subsection that Indestructible Props
+(FORK-141) opened for issue 16's settings; its key and section are
+unchanged.
 
 **Input:** an ordinary option row, adjusted as Reload Speed is.
 

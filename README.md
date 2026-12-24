@@ -271,35 +271,6 @@ slower, **2x**, **3x**, **5x** or **10x** play it that many times faster, and
 until your spare ammo runs out. **Original** is the default. Guards, weapon switches and
 demo playback keep the original speed.
 
-**Ammo Capacity**, below it, changes how much ammo you can carry. The original
-caps are per ammo type (800 9 mm rounds, 400 rifle rounds, 100 shotgun shells,
-12 grenades, 10 of each mine, 3 rockets and so on), and a full player leaves
-guns and ammo boxes on the floor. **1/4x** and **1/2x** lower every cap, never
-below one (3 rockets become 1), for a run where you can never stock up;
-**2x** and **5x** multiply every type alike, explosives included, and
-**Unlimited** lifts the caps so you always pick up everything. **Original** is
-the default. Gadgets and mission items keep their
-counts, and demo playback keeps the original caps.
-
-**Ammo Pickups**, below that, changes how much ammo each pickup gives: ammo
-boxes, ammo crates and guns on the floor, including the guns enemies drop.
-**None** gives no ammo at all, so a run lasts only as long as the ammo you
-start with; **1/4x** and **1/2x** give less, and **2x** and **5x** give more,
-explosives included. It works on top of the difficulty's own bonus (Agent
-already gives twice the original, Secret Agent one and a half times). At
-**1/2x** and **1/4x** the part of a pickup that does not make a whole round is
-saved for your next pickup of that ammo, so single grenades and rockets still
-come, only less often. **Original** is the default. Your starting weapons,
-gadgets, mission items and demo playback keep their original amounts.
-
-**Knockback**, below that, changes how far a hit pushes you. Every hit that
-takes health or armor shoves you away from it for about half a second, a
-bullet as hard as a rocket. **None** removes the push, **1/2x** halves it, and
-**2x**, **3x** and **5x** push you that many times as far in the same half
-second. Walls stop the push, but ledges don't, so a high setting can knock you
-off a walkway. **Original** is the default, and demo playback keeps the
-original push.
-
 **Leaning**, on by default, lets you lean with **Z** (left) and **C** (right),
 rebindable as **Lean Left** and **Lean Right** in Controls. It is the game's
 own lean, the sidestep you could already do by strafing while aiming with the
@@ -350,6 +321,51 @@ reserve shows an infinity sign.
 **Health Display** defaults to **Always** on all platforms, keeping slimmer health and armor arcs visible during gameplay. Damage or a health/armor change restores full opacity at 75% of the original thickness; after three quiet seconds, they smoothly fade to 25% opacity and 20% thickness. Select **Automatic** for the original temporary gauges, or set `[display] always_health=0` in `midas.ini`. Existing saved preferences are preserved.
 
 These displays hide during menus, cutscenes, and death. Each setting can be changed independently.
+
+### Challenges
+
+**Iron Sights > Challenges** makes a mission harder or easier
+in ways the difficulty does not. Each setting starts at the original game's
+behaviour.
+
+**Ammo Capacity** changes how much ammo you can carry. The original
+caps are per ammo type (800 9 mm rounds, 400 rifle rounds, 100 shotgun shells,
+12 grenades, 10 of each mine, 3 rockets and so on), and a full player leaves
+guns and ammo boxes on the floor. **1/4x** and **1/2x** lower every cap, never
+below one (3 rockets become 1), for a run where you can never stock up;
+**2x** and **5x** multiply every type alike, explosives included, and
+**Unlimited** lifts the caps so you always pick up everything. **Original** is
+the default. Gadgets and mission items keep their
+counts, and demo playback keeps the original caps.
+
+**Ammo Pickups** changes how much ammo each pickup gives: ammo
+boxes, ammo crates and guns on the floor, including the guns enemies drop.
+**None** gives no ammo at all, so a run lasts only as long as the ammo you
+start with; **1/4x** and **1/2x** give less, and **2x** and **5x** give more,
+explosives included. It works on top of the difficulty's own bonus (Agent
+already gives twice the original, Secret Agent one and a half times). At
+**1/2x** and **1/4x** the part of a pickup that does not make a whole round is
+saved for your next pickup of that ammo, so single grenades and rockets still
+come, only less often. **Original** is the default. Your starting weapons,
+gadgets, mission items and demo playback keep their original amounts.
+
+**Knockback** changes how far a hit pushes you. Every hit that
+takes health or armor shoves you away from it for about half a second, a
+bullet as hard as a rocket. **None** removes the push, **1/2x** halves it, and
+**2x**, **3x** and **5x** push you that many times as far in the same half
+second. Walls stop the push, but ledges don't, so a high setting can knock you
+off a walkway. **Original** is the default, and demo playback keeps the
+original push.
+
+**Indestructible Props** keeps props whole: shots and explosions, yours and
+the guards', no longer break them. **Crates and Barrels** covers wooden,
+metal, cardboard and ammo crates, crate stacks, oil drums, bins and fuel
+cans, so a barrel no longer explodes; **All Clutter** adds furniture, plants
+and trees, desk things, computers, consoles and monitors. **Off** is the
+default. Anything a mission needs still breaks: an objective or a level
+script's object, a prop holding an item, glass, doors, cameras, alarms,
+drone guns, vehicles, mines and barricades, and whatever the tank hits.
+Demo playback keeps the original behaviour.
 
 ### Reinforcements
 

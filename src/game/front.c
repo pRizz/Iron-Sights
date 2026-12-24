@@ -4216,6 +4216,7 @@ enum { PORT_SHEET_GAMEPLAY, PORT_SHEET_CONTROL, PORT_SHEET_DISPLAY, PORT_SHEET_C
         * the Iron Sights page (scripts/port/test_settings_placement.py) */
        PORT_SHEET_IRONSIGHTS, PORT_SHEET_IS_AIM, PORT_SHEET_IS_FEEDBACK, PORT_SHEET_IS_HUD,
        PORT_SHEET_IS_SYSTEM, PORT_SHEET_IS_ENEMIES,   /* Enemies: FORK-081 */
+       PORT_SHEET_IS_CHALLENGES,                      /* Challenges: FORK-141 */
        /* ENHANCED FONTS (FORK-052) and HD TEXTURES (FORK-053): downloads the
         * player starts, opened from System (port_download_page.h) */
        PORT_SHEET_IS_FONTS, PORT_SHEET_IS_HDTEX, PORT_SHEET_IS_CUSTOMTEX,
@@ -4268,18 +4269,20 @@ static const s32 port_options_row_kind[PORT_OPTIONS_ROWS] = {
 };
 /* Rare's Files menu rows are ALL CAPS ("SELECT MISSION"), so are these */
 /* the DISPLAY sheet is titled AUDIO VISUAL */
-static const char *const port_sheet_title[PORT_SHEET_COUNT] = { "GAMEPLAY\n", "CONTROL\n", "AUDIO VISUAL\n",
+static const char *const port_sheet_title[] = { "GAMEPLAY\n", "CONTROL\n", "AUDIO VISUAL\n",
         "CREDITS\n", "PLAYER\n", "REBIND\n", "VIDEO\n", "AUDIO\n", "GRAPHICS\n",
         "GENERAL SETTINGS\n", "HUD\n",
         "MOUSE AND KEYBOARD\n", "CONTROLLER\n", "GENERAL CONTROL OPTIONS\n", "PORT OPTIONS\n",
         "GAMEPLAY OPTIONS\n", "CLASSIC\n",   /* GAMEPLAY OPTIONS is not drawn: the two-column sheet has no heading */
         "IRON SIGHTS\n", "AIMING AND MOVEMENT\n", "COMBAT FEEDBACK\n", "HUD ADDITIONS\n", "SYSTEM\n",
         "ENEMIES\n",   /* FORK-081 */
+        "CHALLENGES\n",   /* FORK-141 */
         "ENHANCED FONTS\n", "HD TEXTURES\n", "CUSTOM TEXTURE PACKS\n", "GRAPHICS\n",
         "UPDATES\n",   /* FORK-095 */
         "RESET SETTINGS\n",   /* FORK-103 */
         "WHAT'S NEW\n",   /* FORK-117 */
         "ACHIEVEMENTS\n", "ACCOUNT\n", "ACHIEVEMENT LIST\n", "ACHIEVEMENTS\n" };   /* FORK-136; a group's is its name */
+_Static_assert(sizeof(port_sheet_title) / sizeof(port_sheet_title[0]) == PORT_SHEET_COUNT, "a title for every sheet kind, in the enum's order");
 static s32 port_options_row_highlighted = -1; /* row under the cursor, -1 = on a tab */
 /* The folder's hubs: GAMEPLAY and AUDIO VISUAL reuse this folder screen to list
  * their pages, numbered; -1 means the folder's own three rows. A page's
@@ -4327,6 +4330,7 @@ s32 portMenuHarnessSheet(char first, char second)
          * subsection ('i' is the mission grid) */
         port_sheet_kind = (second == 'a') ? PORT_SHEET_IS_AIM : (second == 'f') ? PORT_SHEET_IS_FEEDBACK
                         : (second == 'g') ? PORT_SHEET_IS_ENEMIES   /* GE_MENU=zguards (FORK-081) */
+                        : (second == 'x') ? PORT_SHEET_IS_CHALLENGES   /* GE_MENU=zx (FORK-141) */
                         : (second == 'h') ? PORT_SHEET_IS_HUD : (second == 's') ? PORT_SHEET_IS_SYSTEM
                         : (second == 'e') ? PORT_SHEET_IS_FONTS   /* GE_MENU=zenhanced */
                         : (second == 't') ? PORT_SHEET_IS_HDTEX   /* GE_MENU=ztextures */
@@ -4981,6 +4985,7 @@ static const struct PortSheetRow port_sheet_rows_ironsights[] = {
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_AIM },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_FEEDBACK },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_ENEMIES },   /* FORK-081 */
+    { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_CHALLENGES },   /* FORK-141 */
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_HUD },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_SYSTEM },
     { SHROW_GOSHEET, NULL, NULL, PORT_SHEET_IS_GRAPHICS },   /* FORK-082 */
@@ -5048,9 +5053,6 @@ static const struct PortSheetRow port_sheet_rows_is_aim[] = {
     { SHROW_OPT, "ads_aim_assist" },          /* FORK-109: raising the sights turns to an enemy */
     { SHROW_OPT, "show_aim_assist_cone" },    /* FORK-109: draws that assist's cone and target */
     { SHROW_OPT, "reload_speed" },            /* FORK-071 */
-    { SHROW_OPT, "ammo_capacity" },           /* FORK-099: how much ammo you carry */
-    { SHROW_OPT, "ammo_pickups" },            /* FORK-135: how much ammo each pickup gives */
-    { SHROW_OPT, "knockback" },               /* FORK-137: how far a hit pushes you */
     { SHROW_OPT, "leaning" },                 /* FORK-073: Lean Left / Right controls */
     { SHROW_OPT, "lean_tilt" },               /* FORK-073: camera roll with the lean */
     { SHROW_OPT, "allow_noclip" },            /* FORK-072: the Noclip bind flies */
@@ -5070,6 +5072,15 @@ static const struct PortSheetRow port_sheet_rows_is_feedback[] = {
     { SHROW_OPT, "explosive_rounds" }, { SHROW_OPT, "explosive_rounds_guards" }, /* FORK-078 */
     { SHROW_OPT, "adaptive_triggers" }, { SHROW_OPT, "trigger_break" }, /* FORK-127 */
     { SHROW_OPT, "trigger_rattle" }, { SHROW_OPT, "reload_feel" },
+};
+/* CHALLENGES (FORK-141): settings that make a mission harder or easier in
+ * ways the difficulty does not: issue 16's suggestions. Ammo Capacity, Ammo
+ * Pickups and Knockback moved here from Aiming and Movement, keys unchanged. */
+static const struct PortSheetRow port_sheet_rows_is_challenges[] = {
+    { SHROW_OPT, "ammo_capacity" },           /* FORK-099: how much ammo you carry */
+    { SHROW_OPT, "ammo_pickups" },            /* FORK-135: how much ammo each pickup gives */
+    { SHROW_OPT, "knockback" },               /* FORK-137: how far a hit pushes you */
+    { SHROW_OPT, "indestructible_props" },    /* FORK-141: crates and clutter that do not break */
 };
 /* ENEMIES (FORK-081): the guards' side. Reinforcements and Headshots Only
  * (FORK-083) are also on each mission's difficulty page
@@ -5250,6 +5261,7 @@ static const char *portSheetPageLabel(s32 kind)
         case PORT_SHEET_IS_AIM:      return "Aiming and Movement\n";
         case PORT_SHEET_IS_FEEDBACK: return "Combat Feedback\n";
         case PORT_SHEET_IS_ENEMIES:  return "Enemies\n";
+        case PORT_SHEET_IS_CHALLENGES: return "Challenges\n";   /* FORK-141 */
         case PORT_SHEET_IS_HUD:      return "HUD Additions\n";
         case PORT_SHEET_IS_SYSTEM:   return "System\n";
         case PORT_SHEET_IS_FONTS:    return "Enhanced Fonts\n";
@@ -5699,6 +5711,7 @@ static s32 portSheetResetSection(s32 kind)
         case PORT_SHEET_IS_AIM:      return PORT_RESET_IS_AIM;
         case PORT_SHEET_IS_FEEDBACK: return PORT_RESET_IS_FEEDBACK;
         case PORT_SHEET_IS_ENEMIES:  return PORT_RESET_IS_ENEMIES;
+        case PORT_SHEET_IS_CHALLENGES: return PORT_RESET_IS_CHALLENGES;
         case PORT_SHEET_IS_HUD:      return PORT_RESET_IS_HUD;
         case PORT_SHEET_IS_SYSTEM:   return PORT_RESET_IS_SYSTEM;
         case PORT_SHEET_IS_GRAPHICS: return PORT_RESET_IS_GRAPHICS;
@@ -5777,6 +5790,7 @@ static void portSheetBuild(s32 kind)
     if (kind == PORT_SHEET_IS_AIM)      { src = port_sheet_rows_is_aim;      n = sizeof(port_sheet_rows_is_aim)      / sizeof(port_sheet_rows_is_aim[0]);      }
     if (kind == PORT_SHEET_IS_FEEDBACK) { src = port_sheet_rows_is_feedback; n = sizeof(port_sheet_rows_is_feedback) / sizeof(port_sheet_rows_is_feedback[0]); }
     if (kind == PORT_SHEET_IS_ENEMIES)  { src = port_sheet_rows_is_enemies;  n = sizeof(port_sheet_rows_is_enemies)  / sizeof(port_sheet_rows_is_enemies[0]);  }
+    if (kind == PORT_SHEET_IS_CHALLENGES) { src = port_sheet_rows_is_challenges; n = sizeof(port_sheet_rows_is_challenges) / sizeof(port_sheet_rows_is_challenges[0]); }
     if (kind == PORT_SHEET_IS_HUD)      { src = port_sheet_rows_is_hud;      n = sizeof(port_sheet_rows_is_hud)      / sizeof(port_sheet_rows_is_hud[0]);      }
     if (kind == PORT_SHEET_IS_SYSTEM)   { src = port_sheet_rows_is_system;   n = sizeof(port_sheet_rows_is_system)   / sizeof(port_sheet_rows_is_system[0]);   }
     if (kind == PORT_SHEET_IS_GRAPHICS) { src = port_sheet_rows_is_graphics; n = sizeof(port_sheet_rows_is_graphics) / sizeof(port_sheet_rows_is_graphics[0]); }
@@ -8708,6 +8722,7 @@ static const char *portSheetHelpKey(s32 row)
                 case PORT_SHEET_IS_AIM:      return "@page_is_aim";
                 case PORT_SHEET_IS_FEEDBACK: return "@page_is_feedback";
                 case PORT_SHEET_IS_ENEMIES:  return "@page_is_enemies";
+                case PORT_SHEET_IS_CHALLENGES: return "@page_is_challenges";   /* FORK-141 */
                 case PORT_SHEET_IS_HUD:      return "@page_is_hud";
                 case PORT_SHEET_IS_SYSTEM:   return "@page_is_system";
                 case PORT_SHEET_IS_FONTS:    return "@page_is_fonts";

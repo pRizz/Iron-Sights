@@ -91,6 +91,7 @@
 #include "port_ammo_capacity.h"
 #include "port_ammo_pickups.h"
 #include "port_knockback.h"
+#include "port_indestructible_props.h"
 #include "port_number_format.h"
 #include "port_noclip.h"
 #include "port_lean.h"
@@ -425,6 +426,7 @@ s32 portJoyPortSetOption(const char *key, const char *value)
     if (portAmmoCapacityOptionSet(key, atoi(value))) return 1; /* FORK-099 */
     if (portAmmoPickupsOptionSet(key, atoi(value))) return 1; /* FORK-135 */
     if (portKnockbackOptionSet(key, atoi(value))) return 1; /* FORK-137 */
+    if (portIndestructiblePropsOptionSet(key, atoi(value))) return 1; /* FORK-141 */
     if (portNumberFormatOptionSet(key, atoi(value))) return 1; /* FORK-100 */
     if (portNoclipOptionSet(key, atoi(value))) return 1;
     if (portLeanOptionSet(key, atoi(value))) return 1;
@@ -609,6 +611,7 @@ s32 portJoyPortOptionGet(const char *key, s32 *out)
     if (portAmmoCapacityOptionGet(key, out)) return 1; /* FORK-099 */
     if (portAmmoPickupsOptionGet(key, out)) return 1; /* FORK-135 */
     if (portKnockbackOptionGet(key, out)) return 1; /* FORK-137 */
+    if (portIndestructiblePropsOptionGet(key, out)) return 1; /* FORK-141 */
     if (portNumberFormatOptionGet(key, out)) return 1; /* FORK-100 */
     if (portNoclipOptionGet(key, out)) return 1;
     if (portLeanOptionGet(key, out)) return 1;
@@ -679,6 +682,7 @@ s32 portJoyPortOptionSet(const char *key, s32 v)
     if (portAmmoCapacityOptionSet(key, v)) return 1; /* FORK-099 */
     if (portAmmoPickupsOptionSet(key, v)) return 1; /* FORK-135 */
     if (portKnockbackOptionSet(key, v)) return 1; /* FORK-137 */
+    if (portIndestructiblePropsOptionSet(key, v)) return 1; /* FORK-141 */
     if (portNumberFormatOptionSet(key, v)) return 1; /* FORK-100 */
     if (portNoclipOptionSet(key, v)) return 1;
     if (portLeanOptionSet(key, v)) return 1;

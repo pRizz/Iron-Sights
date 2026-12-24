@@ -23,7 +23,7 @@ altogether (the game's damage cooldown, noted on
 [issue 24](https://github.com/pRizz/Iron-Sights/issues/24)), so pushes do
 not stack there. The view does not move.
 
-**Now:** **Iron Sights > Aiming and Movement > Knockback**
+**Now:** **Iron Sights > Challenges > Knockback**
 (`[display] knockback`, default 1 = Original), right after Ammo Pickups in
 both menus, offers None, 1/2x, Original, 2x, 3x and 5x:
 
@@ -60,8 +60,10 @@ page's Reset This Page list (`port_settings_reset.c`), with help in
 writer (`video.c`) and README.md. `lp64_equiv_profile.py`'s `all` profile
 sets `knockback=5` (the largest choice).
 
-**Placement:** Aiming and Movement, since it moves the player, beside the
-other issue 16 settings (Ammo Capacity, Ammo Pickups).
+**Placement:** first Aiming and Movement, since it moves the player, beside
+the other issue 16 settings (Ammo Capacity, Ammo Pickups); on 2026-12-23
+all three moved to the new Challenges subsection (FORK-141), key
+unchanged.
 
 **Input:** an ordinary option row, adjusted as Ammo Pickups is.
 

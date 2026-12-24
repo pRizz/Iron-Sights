@@ -778,7 +778,7 @@ padN_stickmode.
                       |            | lower as -4), 0 = unlimited. Explosives
                       |            | scale too; gadgets and demo playback
                       |            | keep the original caps. Iron Sights >
-                      |            | Aiming and Movement
+                      |            | Challenges
   ammo_pickups        | 1          | How much ammo each pickup gives (ammo
                       |            | boxes, crates, guns on the floor):
                       |            | 1 = original, 2 or 5 = that many times
@@ -790,8 +790,7 @@ padN_stickmode.
                       |            | half or quarter is saved up to the next
                       |            | pickup. Gadgets, the starting loadout
                       |            | and demo playback keep the original
-                      |            | amounts. Iron Sights > Aiming and
-                      |            | Movement
+                      |            | amounts. Iron Sights > Challenges
   knockback           | 1          | How far a hit pushes you: 1 = original,
                       |            | 2, 3 or 5 = that many times as far (any
                       |            | whole number up to 10 works), -2 = half
@@ -799,7 +798,17 @@ padN_stickmode.
                       |            | The push lasts the same time at any
                       |            | setting; walls stop it, ledges do not.
                       |            | Demo playback keeps the original push.
-                      |            | Iron Sights > Aiming and Movement
+                      |            | Iron Sights > Challenges
+  indestructible_props | 0         | Props shots and explosions cannot
+                      |            | break: 0 = off, 1 = crates and barrels
+                      |            | (crates, crate stacks, oil drums, bins,
+                      |            | fuel cans), 2 = all clutter (also
+                      |            | furniture, plants, desk things,
+                      |            | computers, consoles, monitors). An
+                      |            | objective or script object, a prop
+                      |            | holding an item, and anything the tank
+                      |            | hits still break, as does everything in
+                      |            | demo playback. Iron Sights > Challenges
   number_format       | 0          | How the ammo counters group digits:
                       |            | 0 = the system's region, 1 = 1,000,
                       |            | 2 = 1.000, 3 = 1 000 (a thin gap),

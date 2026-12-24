@@ -70,6 +70,7 @@
 #include "port_gfxwords.h" /* GFX_W1_DATA (LP64-003) */
 #include "port_dead_bodies.h" /* Visual Dead Bodies Kept (FORK-114) */
 #include "port_ammo_pickups.h" /* Ammo Pickups (FORK-135) */
+#include "port_indestructible_props.h" /* Indestructible Props (FORK-141) */
 extern s32 g_PortFadeDbg;  /* the fade diagnostic (cl_fadedbg), defined beside posIsOnScreen */
 static void portFadeNote(PropRecord *prop, s32 state, s32 alpha, f32 foga);
 #endif
@@ -9965,6 +9966,15 @@ void objApplyDamage(ObjectRecord *obj, f32 damage, coord3d *pos, ITEM_IDS itemnu
     PropRecord *nextchild;
     ObjectRecord tmpobj;
     
+#ifndef TARGET_N64
+    /* Indestructible Props (FORK-141): the damage does nothing to a crate,
+     * barrel or piece of clutter the setting covers, the owner included */
+    if (portIndestructibleProp(obj, itemnum))
+    {
+        return;
+    }
+#endif
+
     /**
      * Set the OWNER field (bits 17-18) to the player index; clear-then-set, equivalent to obj->owner = playernum.
      * Used to record which player is responsible for the damage.

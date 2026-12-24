@@ -21,10 +21,11 @@ enum PortResetSection {
     PORT_RESET_HUD,
     PORT_RESET_PORTOPTS,
     PORT_RESET_MPOPTS,
-    PORT_RESET_IRONSIGHTS,    /* the six Iron Sights subsections together */
+    PORT_RESET_IRONSIGHTS,    /* the seven Iron Sights subsections together */
     PORT_RESET_IS_AIM,
     PORT_RESET_IS_FEEDBACK,
     PORT_RESET_IS_ENEMIES,
+    PORT_RESET_IS_CHALLENGES, /* FORK-141 */
     PORT_RESET_IS_HUD,
     PORT_RESET_IS_SYSTEM,
     PORT_RESET_IS_GRAPHICS,

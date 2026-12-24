@@ -60,8 +60,7 @@ static const char *const sResetMpOpts[] = {
 static const char *const sResetIsAim[] = {
     "aim_mode", "dual_ads", "knife_ads", "hip_arms", "ads_spread", "weapon_kick", "ads_recoil",
     "stick_scale_look", "stick_scale_ads", "ads_aim_assist",
-    "show_aim_assist_cone", "reload_speed", "ammo_capacity", "ammo_pickups", "knockback", "leaning",
-    "lean_tilt", "allow_noclip", "noclip_view",
+    "show_aim_assist_cone", "reload_speed", "leaning", "lean_tilt", "allow_noclip", "noclip_view",
     "sprint", "ludicrous_sprint", "sprint_fov", "touch_double_tap_fire",
 };
 static const char *const sResetIsFeedback[] = {
@@ -69,6 +68,9 @@ static const char *const sResetIsFeedback[] = {
     "shotgun_tracers", "decorative_pellets", "explosive_rounds", "explosive_rounds_guards",
     "adaptive_triggers", "trigger_break", "trigger_rattle", /* FORK-127 */
     "reload_feel",
+};
+static const char *const sResetIsChallenges[] = {
+    "ammo_capacity", "ammo_pickups", "knockback", "indestructible_props",
 };
 static const char *const sResetIsEnemies[] = {
     "reinforcements", "headshots_only", "headshots_only_melee", "enemy_boxes", "enemy_xray",
@@ -137,6 +139,7 @@ static const struct PortResetDef sSections[PORT_RESET_COUNT] = {
     [PORT_RESET_IS_AIM]      = { "Aiming and Movement\n",      "@reset_is_aim",      RESET_KEYS(sResetIsAim) },
     [PORT_RESET_IS_FEEDBACK] = { "Combat Feedback\n",          "@reset_is_feedback", RESET_KEYS(sResetIsFeedback) },
     [PORT_RESET_IS_ENEMIES]  = { "Enemies\n",                  "@reset_is_enemies",  RESET_KEYS(sResetIsEnemies) },
+    [PORT_RESET_IS_CHALLENGES] = { "Challenges\n",             "@reset_is_challenges", RESET_KEYS(sResetIsChallenges) },
     [PORT_RESET_IS_HUD]      = { "HUD Additions\n",            "@reset_is_hud",      RESET_KEYS(sResetIsHud) },
     [PORT_RESET_IS_SYSTEM]   = { "System\n",                   "@reset_is_system",   RESET_KEYS(sResetIsSystem) },
     [PORT_RESET_IS_GRAPHICS] = { "Graphics\n",                 "@reset_is_graphics", RESET_KEYS(sResetIsGraphics) },
@@ -272,7 +275,7 @@ static void listGather(struct ResetList *l, s32 section, s32 dev)
     }
     if (section == PORT_RESET_IRONSIGHTS)
     {
-        /* its six subsections; Achievements (FORK-136) is not one of them */
+        /* its seven subsections; Achievements (FORK-136) is not one of them */
         for (i = PORT_RESET_IS_AIM; i <= PORT_RESET_IS_GRAPHICS; i++)
         {
             listAddSection(l, i, dev);

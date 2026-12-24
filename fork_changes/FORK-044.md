@@ -13,6 +13,7 @@ folder and the watch. The page was Gameplay's fourth page in both until
 | Aiming and Movement | Aim Mode, Dual Wield ADS (FORK-108), Knife ADS, Hip-Fire Arms (FORK-075), ADS Bullet Spread (FORK-045), Visual Weapon Kick (FORK-061), Visual ADS Kick (FORK-045), ADS Aim Assist and Debug Aim Assist Cone (FORK-109), Reload Speed (FORK-071), Leaning and Lean Tilt (FORK-073), Allow Noclip and Noclip View Distance (FORK-072), Sprint, Ludicrous Sprint, Sprint FOV (FORK-006) |
 | Combat Feedback | Hit Markers, Kill Markers (FORK-106), Hit Sounds, Damage Direction, Tracer Strength (FORK-062), Shotgun Tracers and Decorative Pellets (FORK-063) |
 | Enemies | Reinforcements (FORK-081), also on each mission's difficulty page; Headshots Only and Headshots Melee (FORK-083); Enemy Boxes and Enemy X-Ray (FORK-110) |
+| Challenges | Ammo Capacity (FORK-099), Ammo Pickups (FORK-135), Knockback (FORK-137), Indestructible Props (FORK-141); the first three moved from Aiming and Movement when the page was added (FORK-141) |
 | HUD Additions | Always Crosshair Size, Projectile Arc and Arc Impact Crosshair (FORK-069), Sprint Indicator (FORK-006), Weapon Strip, Weapon Strip Style, Health Display, Objective Alerts, Mission Start Hints (desktop) |
 | System | About / Build Info, Fonts (FORK-051, FORK-052), Fog (FORK-074), Crash Reporting (Windows/Linux), Debug Position (FORK-084) |
 
@@ -72,7 +73,7 @@ the one fork page outside Iron Sights. The placement check is unchanged:
 it goes by a table's name, and the page's tables keep theirs
 (`port_sheet_rows_is_achievements`, `sIsAchievements`), so its three keys
 are still held to both menus and off upstream's pages. Reset All Iron
-Sights is the six subsections again ([FORK-103](FORK-103.md)); it had
+Sights is the other subsections again ([FORK-103](FORK-103.md)); it had
 taken the achievement settings with it while the page was a subsection.
 
 **Iron Sights on the Options screen (2026-12-23, owner decision):** in the

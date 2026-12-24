@@ -32,6 +32,7 @@ SECTION_PAGES = {
     'sResetIsAim': (['port_sheet_rows_is_aim'], ['sIsAim']),
     'sResetIsFeedback': (['port_sheet_rows_is_feedback'], ['sIsFeedback']),
     'sResetIsEnemies': (['port_sheet_rows_is_enemies'], ['sIsEnemies']),
+    'sResetIsChallenges': (['port_sheet_rows_is_challenges'], ['sIsChallenges']),
     'sResetIsHud': (['port_sheet_rows_is_hud'], ['sIsHud']),
     'sResetIsSystem': (['port_sheet_rows_is_system'], ['sIsSystem']),
     'sResetIsGraphics': (['port_sheet_rows_is_graphics'], ['sIsGraphics']),

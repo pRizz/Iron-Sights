@@ -176,6 +176,7 @@ static const struct PortWatchRowDef sIronSights[] = {
     { PWROW_SUBSCREEN, NULL, "Aiming and Movement\n", PORTWATCH_IS_AIM,      0 },
     { PWROW_SUBSCREEN, NULL, "Combat Feedback\n",     PORTWATCH_IS_FEEDBACK, 0 },
     { PWROW_SUBSCREEN, NULL, "Enemies\n",             PORTWATCH_IS_ENEMIES,  0 },   /* FORK-081 */
+    { PWROW_SUBSCREEN, NULL, "Challenges\n",          PORTWATCH_IS_CHALLENGES, 0 }, /* FORK-141 */
     { PWROW_SUBSCREEN, NULL, "HUD Additions\n",       PORTWATCH_IS_HUD,      0 },
     { PWROW_SUBSCREEN, NULL, "System\n",              PORTWATCH_IS_SYSTEM,   0 },
     { PWROW_SUBSCREEN, NULL, "Graphics\n",            PORTWATCH_IS_GRAPHICS, 0 },
@@ -196,9 +197,6 @@ static const struct PortWatchRowDef sIsAim[] = {
     { PWROW_OPT,       "ads_aim_assist",   NULL, 0, 0 },   /* FORK-109 */
     { PWROW_OPT,       "show_aim_assist_cone", NULL, 0, 0 }, /* FORK-109 */
     { PWROW_OPT,       "reload_speed",     NULL, 0, 0 },
-    { PWROW_OPT,       "ammo_capacity",    NULL, 0, 0 },   /* FORK-099 */
-    { PWROW_OPT,       "ammo_pickups",     NULL, 0, 0 },   /* FORK-135 */
-    { PWROW_OPT,       "knockback",        NULL, 0, 0 },   /* FORK-137 */
     { PWROW_OPT,       "leaning",          NULL, 0, 0 },
     { PWROW_OPT,       "lean_tilt",        NULL, 0, 0 },
     { PWROW_OPT,       "allow_noclip",     NULL, 0, 0 },
@@ -228,6 +226,15 @@ static const struct PortWatchRowDef sIsFeedback[] = {
     { PWROW_OPT,       "trigger_rattle",   NULL, 0, 0 },
     { PWROW_OPT,       "reload_feel",      NULL, 0, 0 },
     PWROW_RESET(PORT_RESET_IS_FEEDBACK),   /* FORK-103 */
+    { PWROW_BACK,      NULL, "Back\n", 0, 0 },
+};
+/* CHALLENGES (FORK-141): front.c port_sheet_rows_is_challenges. */
+static const struct PortWatchRowDef sIsChallenges[] = {
+    { PWROW_OPT,       "ammo_capacity",    NULL, 0, 0 },   /* FORK-099 */
+    { PWROW_OPT,       "ammo_pickups",     NULL, 0, 0 },   /* FORK-135 */
+    { PWROW_OPT,       "knockback",        NULL, 0, 0 },   /* FORK-137 */
+    { PWROW_OPT,       "indestructible_props", "Indestructible\n", 0, 0 },   /* FORK-141: the whole name runs into Crates and Barrels */
+    PWROW_RESET(PORT_RESET_IS_CHALLENGES),
     { PWROW_BACK,      NULL, "Back\n", 0, 0 },
 };
 /* ENEMIES (FORK-081): Reinforcements and Headshots Only (FORK-083) are also on
@@ -493,6 +500,7 @@ static const struct PortWatchRowDef sIsReset[] = {
     PWROW_RESET(PORT_RESET_IS_AIM),
     PWROW_RESET(PORT_RESET_IS_FEEDBACK),
     PWROW_RESET(PORT_RESET_IS_ENEMIES),
+    PWROW_RESET(PORT_RESET_IS_CHALLENGES),
     PWROW_RESET(PORT_RESET_IS_HUD),
     PWROW_RESET(PORT_RESET_IS_SYSTEM),
     PWROW_RESET(PORT_RESET_IS_GRAPHICS),
@@ -1159,6 +1167,7 @@ static const struct PortWatchPageDef {
     [PORTWATCH_IS_HUD]      = PWPAGE(sIsHud),
     [PORTWATCH_IS_SYSTEM]   = PWPAGE(sIsSystem),
     [PORTWATCH_IS_ENEMIES]  = PWPAGE(sIsEnemies),
+    [PORTWATCH_IS_CHALLENGES] = PWPAGE(sIsChallenges),   /* FORK-141 */
     [PORTWATCH_IS_FONTS]    = PWPAGE(sIsFonts),
     [PORTWATCH_IS_HDTEX]    = PWPAGE(sIsHdTex),
     [PORTWATCH_IS_CUSTOMTEX] = PWPAGE(sIsCustomTex),
@@ -1707,6 +1716,7 @@ s32 portWatchParentPage(s32 page)
         case PORTWATCH_IS_HUD:
         case PORTWATCH_IS_SYSTEM:
         case PORTWATCH_IS_ENEMIES:
+        case PORTWATCH_IS_CHALLENGES:
         case PORTWATCH_IS_GRAPHICS:
             return PORTWATCH_IRONSIGHTS;
         case PORTWATCH_IS_RA_ACCOUNT:

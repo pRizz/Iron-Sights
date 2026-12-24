@@ -21,7 +21,8 @@
  *   Game Options tab   GENERAL (the face: volume bars, Rare's general
  *                                 settings + screen, the two pickers)
  *                        GAMEPLAY -> GENSETTINGS / HUD / PORTOPTS / IRONSIGHTS
- *                                    IRONSIGHTS -> IS_AIM / IS_FEEDBACK / IS_HUD / IS_SYSTEM /
+ *                                    IRONSIGHTS -> IS_AIM / IS_FEEDBACK / IS_ENEMIES /
+ *                                                  IS_CHALLENGES / IS_HUD / IS_SYSTEM /
  *                                                  IS_GRAPHICS
  *                        DISPLAY  -> VIDEO / AUDIO / GRAPHICS
  *   Control tab        CONTROLLER (input device, then three submenus)
@@ -43,7 +44,7 @@ enum PortWatchPage {
     PORTWATCH_AUDIO,
     PORTWATCH_GRAPHICS,
     PORTWATCH_GENSETTINGS,      /* the port's General Settings (Rare's four are on the face) */
-    PORTWATCH_IRONSIGHTS,       /* picker: the settings Iron Sights adds, in six subsections */
+    PORTWATCH_IRONSIGHTS,       /* picker: the settings Iron Sights adds, in seven subsections */
     PORTWATCH_IS_AIM,
     PORTWATCH_IS_FEEDBACK,
     PORTWATCH_IS_HUD,
@@ -65,6 +66,8 @@ enum PortWatchPage {
                                  * Control tab's numbers moved up three */
     PORTWATCH_IS_RA_ACCOUNT,
     PORTWATCH_IS_RA_LIST,
+    PORTWATCH_IS_CHALLENGES,    /* FORK-141: Challenges; last of these, so the numbers before
+                                 * it (capture recipes) stay put, the Control tab's up one */
     PORTWATCH_CONTROLLER,       /* the Control Options tab */
     PORTWATCH_CONTROLLER_MORE,  /* the device's own page: mouse and keyboard, or controller */
     PORTWATCH_CTLGENERAL,       /* general control options */

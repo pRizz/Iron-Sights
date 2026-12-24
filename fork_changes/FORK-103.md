@@ -24,8 +24,8 @@ watch had no settings reset, and nothing reset a single page. Three faults:
 
 - `port/src/port_settings_reset.c` (`port/include/port_settings_reset.h`)
   holds one section a menu page: General Settings, HUD, Port Options,
-  Multiplayer Options, the six Iron Sights subsections (and Iron Sights,
-  all six), Video, Classic, Audio, Mouse and Keyboard, Controller and General
+  Multiplayer Options, the seven Iron Sights subsections (and Iron Sights,
+  all seven), Video, Classic, Audio, Mouse and Keyboard, Controller and General
   Control Options, each the list of keys its page shows in both menus, and
   All (every table row and the crosshair colour). `portSettingsReset`
   sets each key to its captured default through `portOptSetValueQuiet`,
@@ -57,7 +57,7 @@ watch had no settings reset, and nothing reset a single page. Three faults:
   `@reset_*` per section (`port_option_help.c`).
 - Watch (`port_watchpages.c`): the same rows, `PWROW_ACTION` with arg
   `PWACT_RESET` (200) plus the section, on General Settings, HUD, Port
-  Options, Video, Audio, Iron Sights and its six subsections, both Control
+  Options, Video, Audio, Iron Sights and its seven subsections, both Control
   device pages and General Control Options; System gains **Reset Settings**
   (`PORTWATCH_IS_RESET`, appended after Updates, so the Control tab's
   `GE_WATCHPAGE` numbers move up one). The watch has no Multiplayer or

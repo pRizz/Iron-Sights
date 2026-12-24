@@ -19,9 +19,10 @@ Agent, 1 on 00 Agent and 007), truncated to whole rounds; the boxes and guns
 apply it only to amounts above 1, the crates to every slot. Ammo Capacity
 (FORK-099) then limits what the player can hold.
 
-**Now:** **Iron Sights > Aiming and Movement > Ammo Pickups**
+**Now:** **Iron Sights > Challenges > Ammo Pickups**
 (`[display] ammo_pickups`, default 1 = Original), right after Ammo
-Capacity in both menus, offers None, 1/4x, 1/2x, Original, 2x and 5x:
+Capacity in both menus (on Aiming and Movement until FORK-141 opened
+Challenges; key unchanged), offers None, 1/4x, 1/2x, Original, 2x and 5x:
 
 - The setting scales the amount after the difficulty bonus, at the three
   pickup sites, so it stacks with it: 1/2x on Agent gives what Original
@@ -67,7 +68,7 @@ also plays the box's pickup sound when the result is nothing, since
 `add_ammo_to_inventory` plays it only for a positive amount. The functions
 that compute the inherited amounts are unchanged. The option registers
 through `joy_port.c`'s option dispatch, `port_options.c` (ENUM after Ammo
-Capacity), the folder's Aiming and Movement rows (`front.c`) and the
+Capacity), the folder's Challenges rows (`front.c`) and the
 watch's (`port_watchpages.c`), the page's Reset This Page list
 (`port_settings_reset.c`), with help in `port_option_help.c`,
 `tools/midas_ini_help.txt`, the default `midas.ini` writer (`video.c`) and

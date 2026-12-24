@@ -261,7 +261,7 @@ In the Options folder (`src/game/front.c`) Iron Sights is the fourth row of
 the folder's own list (owner decision, 2026-12-23; it had been Gameplay's
 fourth page), and on the watch (`port/src/port_watchpages.c`), whose face has
 no free slot, it is Gameplay > Iron Sights. In both it opens the subsections
-Aiming and Movement, Combat Feedback, Enemies, HUD Additions, System and Graphics. Put a new fork
+Aiming and Movement, Combat Feedback, Enemies, Challenges, HUD Additions, System and Graphics. Put a new fork
 setting in the subsection that fits its topic in both menus, or add a
 subsection when none fits. Fork-owned rows and actions (About / Build Info,
 Suspend Points) belong there too.

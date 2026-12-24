@@ -150,7 +150,7 @@ int main(void)
     testAdsAccuracy();
     testGunKick();
     testTracers();
-    testReloadSpeed(); testAmmoCapacity(); testAmmoPickups(); testKnockback(); testNumberFormat(); testNoclip(); testLean(); testFog(); testGraphics(); testDebugPos(); testSkipIntro(); /* FORK-071 to FORK-074, FORK-082, FORK-084, FORK-099, FORK-100, FORK-121, FORK-135, FORK-137 */
+    testReloadSpeed(); testAmmoCapacity(); testAmmoPickups(); testKnockback(); testIndestructibleProps(); testNumberFormat(); testNoclip(); testLean(); testFog(); testGraphics(); testDebugPos(); testSkipIntro(); /* FORK-071 to FORK-074, FORK-082, FORK-084, FORK-099, FORK-100, FORK-121, FORK-135, FORK-137, FORK-141 */
     testProjectileArc();
     testProjectileArcThrown();
     testSettleTicks();
