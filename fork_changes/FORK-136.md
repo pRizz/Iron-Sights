@@ -423,7 +423,8 @@ RetroAchievements. Neither had the fork.
   and `ra status` in the console says which holds and why.
   - A setting can be turned off and play goes on, except the five that hold
     for the mission (Reinforcements, Allow Noclip, the two ammo settings
-    and Damage Cooldown, below). A debug switch holds for the whole run, so with one the client is put in spectator mode
+    and Damage Cooldown, below). A debug switch holds for the whole run, so
+    with one the client is put in spectator mode
     before the set is asked for; rcheevos then keeps the mode for the
     game, starts no session and sends no ping.
   - The fair-play look is a dozen setting reads and one test a tick, and the
@@ -2685,12 +2686,14 @@ run was hidden, silent and kept to a folder of its own.
     the browser.
   - **Logout.** The client logged the user out and unloaded the game,
     and `login.ini` was gone afterwards; the badge pictures stay.
-  - **Not in the output, and the owner's to say:** whether the name and
-    the password were typed or pasted, what was seen on screen, the
-    pointer over the game after the browser, and View on
-    RetroAchievements in a window. The study report was not run; it
-    needs a stored login, which the logout removed, and both sessions
-    printed the figures it was expected to give (141, 0 unsupported).
+  - **The owner's word (2026-12-24):** typing and paste both worked in
+    the login keyboard ([FORK-142](FORK-142.md)).
+  - **Not in the output, and not yet reported:** what was seen on
+    screen at the unlocks, the pointer over the game after the browser,
+    and View on RetroAchievements in a window. The study report was not
+    run; it needs a stored login, which the logout removed, and both
+    sessions printed the figures it was expected to give (141, 0
+    unsupported).
 - **For RA-TV.** `RA_OS` is `macOS` under `__APPLE__`, so an Apple TV
   build would name the wrong system to RetroAchievements until it has
   a name of its own, and the stand-in tool's pattern refuses `(tvOS)`

@@ -6,10 +6,12 @@ owner's choice of when typing starts (by key or mouse, over always on a
 desktop) and approval of paste. Built and checked on the Mac and in the
 aarch64 and i686 Linux containers. A fresh review of the first commit
 found seven faults, five of them older behaviour that typing by default
-made everyone's; they are fixed and marked "from the review" below. Not
-tried with real key presses in a window by the session that wrote it: the
-owner's login is its first use. Windows and the browser build were not
-built locally.
+made everyone's; they are fixed and marked "from the review" below. The
+session that wrote it could not press real keys in a window; its first
+use was the owner's RetroAchievements login on the Mac (2026-12-24),
+where the owner reported that typing and paste both worked. Windows and
+the browser build were not built locally; CI's release and browser runs
+at 171397da built them and passed.
 
 **Inherited behaviour:** upstream has no on-screen keyboard. The fork's one
 keyboard (`portOskOpen` in `src/game/front.c`) is opened by all twelve
@@ -137,12 +139,13 @@ grave key's rule and the Steam Deck's.
   allowed unprototyped calls and the 24 allowed truncating casts, and
   `lp64_overlays.py check --no-defects` passes (1,668 sites; it had
   refused that cast).
-- Not checked: the keyboard in a window with real key presses (it needs
-  the owner's screen; the start at open and the paste key are wired by
-  hand to the tested parts), whether Command+V on a Mac also sends a `v`
-  as text (SDL is expected to send none with Command held), Windows, a
-  Steam Deck, and the browser build, whose compiler is not on this Mac;
-  CI builds those.
+- The owner's login on the Mac (2026-12-24, fullscreen, the name and
+  the masked password): typing and paste both worked, in the owner's
+  words. Nothing more was reported, a `v` typed by Command+V included
+  (SDL is expected to send none with Command held).
+- Not checked by a person: Windows, a Steam Deck and the browser build.
+  CI's release and browser runs at 171397da built the Windows and
+  browser games and passed, the browser's touch audits among them.
 - Known and left: on a layout whose V key is not a Latin letter
   (Cyrillic, Greek) the paste key is not found, and such a keyboard types
   no ASCII either; a player who switched typing off gets it back on the
