@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-142](fork_changes/FORK-142.md) — On-screen keyboard: a real keyboard types straight away, and paste
 - [FORK-141](fork_changes/FORK-141.md) — Indestructible Props: crates, barrels and clutter that shots and explosions cannot break
 - [FORK-140](fork_changes/FORK-140.md) — Menu rows: the cursor picks the nearest row
 - [FORK-139](fork_changes/FORK-139.md) — CI: a newer push cancels the older run's jobs, and a job no runner took is retried

@@ -1122,6 +1122,13 @@ static void gfx_sdl_get_dimensions(uint32_t* width, uint32_t* height, int32_t* p
 extern "C" void portTextInputPushChar(char c);
 extern "C" void portTextInputPushKey(int which);
 extern "C" int  portTextInputActive(void);
+extern "C" void portTextInputPaste(void); /* FORK-142 */
+/* the modifier a paste is pressed with: Command on a Mac, Control elsewhere */
+#ifdef __APPLE__
+#define PORTTEXT_PASTE_MOD KMOD_GUI
+#else
+#define PORTTEXT_PASTE_MOD KMOD_CTRL
+#endif
 extern "C" void portVideoHoldOverKey(int sc); /* video.c - keep a key blanked until let go */
 #define PORTTEXT_BACKSPACE 1
 #define PORTTEXT_ACCEPT    2
@@ -1195,6 +1202,11 @@ static void gfx_sdl_handle_events(void) {
                         case SDLK_RETURN:
                         case SDLK_KP_ENTER:  portTextInputPushKey(PORTTEXT_ACCEPT); break;
                         case SDLK_ESCAPE:    portTextInputPushKey(PORTTEXT_CANCEL); break;
+                        case SDLK_v: /* FORK-142: paste, once a press */
+                            if (!event.key.repeat && (event.key.keysym.mod & PORTTEXT_PASTE_MOD)) {
+                                portTextInputPaste();
+                            }
+                            break;
                         default: break;
                     }
                 }

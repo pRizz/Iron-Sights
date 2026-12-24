@@ -18,6 +18,7 @@
 #endif
 #include "port_graphics.h"   /* FORK-082: the Graphics defaults in the fresh midas.ini */
 #include "port_crosshair.h"
+#include "port_osk_typing.h" /* FORK-142: what a paste types */
 #include "port_enhanced_fonts.h"
 #include "port_hd_textures.h" /* FORK-053: player-installed HD texture packs */
 #include "port_hd_download.h"  /* FORK-053: their download */
@@ -2613,8 +2614,10 @@ static void videoWriteDefaultIni(void)
  *
  * Input is an ordered queue, not one char and one key, because rollover, a
  * frame hitch or an IME commit can deliver several in one pump and a char then
- * Backspace must apply in order. The OSK takes one entry per tick. */
-#define PORT_TEXT_QUEUE 32
+ * Backspace must apply in order. The OSK takes them oldest first. It holds
+ * a paste as well (portTextInputPaste, FORK-142), so it is longer than the
+ * longest field the keyboard has, a login's 127 characters. */
+#define PORT_TEXT_QUEUE 160
 static s32  s_TextQueue[PORT_TEXT_QUEUE]; /* > 0 a character, < 0 -PORTTEXT_* */
 static s32  s_TextHead, s_TextCount;
 static s32  s_TextActive;
@@ -2630,6 +2633,17 @@ static void portTextQueuePush(s32 v)
     {
         s_TextQueue[(s_TextHead + s_TextCount) % PORT_TEXT_QUEUE] = v;
         s_TextCount++;
+    }
+}
+
+/** Zero memory that may have held a password; never optimised away. */
+static void portTextWipe(void *memory, size_t size)
+{
+    volatile unsigned char *p = (volatile unsigned char *) memory;
+
+    while (size-- > 0)
+    {
+        *p++ = 0;
     }
 }
 
@@ -2701,6 +2715,8 @@ void portTextInputStop(void)
     s_TextActive = 0;
     s_TextCount = 0;
     s_TextStartAny = 0;
+    /* what was typed or pasted and not read may be a password (FORK-142) */
+    portTextWipe(s_TextQueue, sizeof(s_TextQueue));
     if (!portConIsOpen())
     {   /* one SDL text session for both - the open console's prompt
          * still needs it */
@@ -2745,6 +2761,41 @@ void portTextInputPushKey(s32 which)
     {
         portTextQueuePush(-which);
     }
+}
+
+/**
+ * The paste key while typing (Cmd+V on a Mac, Ctrl+V elsewhere; the event
+ * pump, FORK-142): the clipboard's first line goes in as if typed, so the
+ * keyboard's rules for a typed character apply to each of its characters.
+ * The clipboard is read only here, on the player's own key, is never
+ * logged, and this copy of it is wiped. The browser's clipboard is not
+ * SDL's to read and an Apple TV has none, so there it is nothing.
+ */
+void portTextInputPaste(void)
+{
+#if !defined(__EMSCRIPTEN__) && !defined(GE_TVOS) && !defined(GE_XBOX)
+    char line[PORT_TEXT_QUEUE];
+    char *clip;
+    s32 i, n;
+
+    if (!s_TextActive || portConIsOpen())
+    {
+        return;
+    }
+    clip = SDL_GetClipboardText();
+    if (clip == NULL)
+    {
+        return;
+    }
+    n = portOskPasteFilter(clip, line, (int) sizeof(line));
+    for (i = 0; i < n; i++)
+    {
+        portTextQueuePush((s32) (unsigned char) line[i]);
+    }
+    portTextWipe(clip, SDL_strlen(clip));
+    SDL_free(clip);
+    portTextWipe(line, sizeof(line));
+#endif
 }
 
 /**

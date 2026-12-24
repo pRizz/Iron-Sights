@@ -837,7 +837,9 @@ RetroAchievements. Neither had the fork.
     cross). The Enhanced fonts were not looked at.
   - With a real keyboard, TYPE WITH KEYBOARD takes any printable
     character (the name keyboard still refuses `|`, `<` and a leading
-    `#`), Enter is OK and Esc is BACK.
+    `#`), Enter is OK and Esc is BACK. Since [FORK-142](FORK-142.md)
+    typing starts by itself when the keyboard was opened with a key or a
+    mouse click, and a paste is taken.
 - **View on RetroAchievements** (the owner's request, 2026-12-22) is a
   row of the Achievements page in both menus, above Reset This Page. A
   press asks the system's browser (`SDL_OpenURL`) for the loaded game's
@@ -1054,7 +1056,9 @@ RetroAchievements. Neither had the fork.
     does.
   - *The keyboard:* the stick or the D-pad moves the selector and A
     picks a key, B is BACK; a mouse click picks a key; a real keyboard
-    types after TYPE WITH KEYBOARD. Every printable character is on a
+    types, by itself when the keyboard was opened with a key or a click
+    and otherwise after TYPE WITH KEYBOARD, and pastes
+    ([FORK-142](FORK-142.md)). Every printable character is on a
     key, so no login needs a real keyboard.
   - *The watch's pages:* the watch's own up, down, Select and Back;
     Log Out is pressed twice.

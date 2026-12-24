@@ -32,6 +32,7 @@
 #include <SDL.h>
 #include "port_console.h" /* the tilde console: fixed keys feed it below */
 #include "port_input_prompt.h"
+#include "port_osk_typing.h" /* FORK-142 */
 #include "port_stick_scale.h" /* FORK-126: Look and ADS Sensitivity */
 #include "port_link_pointer.h" /* FORK-138: the system's hand pointer over a link */
 #include "port_trigger_sdl.h" /* FORK-127: DualSense adaptive triggers */
@@ -1196,6 +1197,15 @@ s32 portInputP1KbmMuted(void)
 
 /* Which of player 1's devices pressed last (port_input_prompt.h). */
 static int s_P1LastInput = PORT_PROMPT_INPUT_NONE;
+/* FORK-142: that press, when it was the keyboard and mouse's, was a touch
+ * tap, which SDL gives as a mouse press */
+static int s_P1LastPressTouch = 0;
+
+/** 1 = an on-screen keyboard that opens now starts with the real keyboard typing (port_osk_typing.h). */
+s32 portInputP1TypesAtOpen(void)
+{
+    return portOskTypesAtOpen(s_P1LastInput, s_P1LastPressTouch);
+}
 
 static int inputSlotStickMoved(int slot)
 {
@@ -2332,6 +2342,7 @@ static int inputEventWatch(void *userdata, SDL_Event *event)
          * the pointer (portInputMouseUpdate). Whichever device pressed last. */
         s_ClickIsTouch = (event->button.which == SDL_TOUCH_MOUSEID);
         s_P1LastInput = PORT_PROMPT_INPUT_KBM;
+        s_P1LastPressTouch = s_ClickIsTouch;
         break;
     case SDL_WINDOWEVENT:
         if (event->window.event == SDL_WINDOWEVENT_FOCUS_GAINED || event->window.event == SDL_WINDOWEVENT_FOCUS_LOST)
@@ -2368,6 +2379,7 @@ static int inputEventWatch(void *userdata, SDL_Event *event)
         }
 #endif
         s_P1LastInput = PORT_PROMPT_INPUT_KBM;
+        s_P1LastPressTouch = 0;
         inputFixedKeyDown(&event->key);
         break;
 #ifdef GE_TVOS

@@ -7656,6 +7656,20 @@ static void portOskOpen(const char *title, const char *start)
 #endif
     snprintf(port_osk_title, sizeof(port_osk_title), "%s", (title != NULL) ? title : "NAME");
     snprintf(port_osk_text, PORT_OSK_MAXLEN, "%s", (start != NULL) ? start : "");
+#if defined(GE_VIDEO) && !defined(GE_TVOS)
+    {   /* FORK-142: a player whose last press was a key or a mouse button
+         * types straight away; a controller or a touch tap starts on the
+         * grid. Not on an Apple TV, where typing raises the system's keyboard
+         * (the note at PORT_OSK_ROWS). */
+        extern s32 portInputP1TypesAtOpen(void);
+
+        if (portInputP1TypesAtOpen())
+        {
+            port_osk_typing = TRUE;
+            portTextInputStart();
+        }
+    }
+#endif
 }
 
 #ifdef GE_RETROACHIEVEMENTS
@@ -7853,30 +7867,39 @@ static s32 portOskTick(void)
 
     if (port_osk_typing)
     {   /* a real keyboard owns the text; the grid still shows where it is */
-        char c = 0;
-        s32 key = 0;
-
         port_osk_caps = portVideoCapsState();
-        portTextInputPoll(&c, &key);
-        /* not '|' (the layout file's separator, the save refuses it),
-         * '<' (PORT_OSK_MORE's mark) or a leading '#' (a comment line to the
-         * loader) - the grid cannot type them either */
-        if (c != 0 && (port_osk_ext || (c != '|' && c != '<' && !(c == '#' && port_osk_text[0] == '\0'))))
-        {   /* FORK-136: a login's field takes every printable character */
-            portOskAppend(c);
-            port_osk_reveal = 0.0f;   /* a typed character is never shown in a masked field */
-        }
-        if (key == PORTTEXT_BACKSPACE)
+        /* FORK-142: everything typed since the last tick, oldest first, so a
+         * paste lands at once; nothing after the key that closes it */
+        while (port_osk_done == 0)
         {
-            portOskBackspace();
-        }
-        else if (key == PORTTEXT_ACCEPT && portOskTextUsable())
-        {
-            port_osk_done = 1;
-        }
-        else if (key == PORTTEXT_CANCEL)
-        {
-            port_osk_done = -1;
+            char c = 0;
+            s32 key = 0;
+
+            portTextInputPoll(&c, &key);
+            if (c == 0 && key == 0)
+            {
+                break;
+            }
+            /* not '|' (the layout file's separator, the save refuses it),
+             * '<' (PORT_OSK_MORE's mark) or a leading '#' (a comment line to the
+             * loader) - the grid cannot type them either */
+            if (c != 0 && (port_osk_ext || (c != '|' && c != '<' && !(c == '#' && port_osk_text[0] == '\0'))))
+            {   /* FORK-136: a login's field takes every printable character */
+                portOskAppend(c);
+                port_osk_reveal = 0.0f;   /* a typed character is never shown in a masked field */
+            }
+            if (key == PORTTEXT_BACKSPACE)
+            {
+                portOskBackspace();
+            }
+            else if (key == PORTTEXT_ACCEPT && portOskTextUsable())
+            {
+                port_osk_done = 1;
+            }
+            else if (key == PORTTEXT_CANCEL)
+            {
+                port_osk_done = -1;
+            }
         }
     }
 
