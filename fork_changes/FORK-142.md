@@ -45,8 +45,8 @@ keys typed, and nothing read the clipboard.
   (an arcade encoder, a key-mapping tool) is in the same place with no
   letters to type: it needs a mouse or a controller to reach the grid.
   The review proposed that an arrow key switch typing off; it is not
-  built, since it would also catch a typist's arrow pressed by habit, and
-  is the owner's to decide.
+  built, since it would also catch a typist's arrow pressed by habit
+  (owner decision, 2026-12-24: left as it is).
 - **The CAPS button stays the grid's** (from the review). With typing on,
   each tick had set it from the real Shift and Caps Lock, so a mouse
   player's picks came out in small letters and the button did nothing.
