@@ -9,7 +9,8 @@
 # test_ra_client_menu.c (RA-004), the Account and Achievement List pages
 # filled from rcheevos for the Options folder and the watch, a login from
 # the menu, and the badges: fetched once, kept as files, decoded only at a
-# load. No ROM and no network.
+# load. No ROM and no network. The client is linked once more as an Apple TV
+# build compiles it (GE_TVOS, RA-TV) for the name it gives its system.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 source scripts/port/harness_widths.sh
@@ -57,7 +58,7 @@ for width in $widths; do
     "${CC:-gcc}" $(harness_flags "$width") -DGE_RA_STUDY=1 \
         -std=gnu11 -Wall -Wextra -Werror -Iport/include -I"$rc/include" -I"$work/gen" \
         -Iscripts/port scripts/port/test_ra_client.c scripts/port/test_ra_client_play.c \
-        scripts/port/test_ra_client_menu.c \
+        scripts/port/test_ra_client_menu.c scripts/port/test_ra_client_tvos.c \
         port/src/port_ra_client.c port/src/port_ra_core.c port/src/port_ra_memory.c \
         port/src/port_ra_report.c port/src/port_ra_play.c port/src/port_ra_fairplay.c port/src/port_ra_toast.c \
         port/src/port_ra_levels.c port/src/port_ra_console.c port/src/port_ra_menu.c port/src/port_ra_badges.c \
@@ -72,5 +73,27 @@ for width in $widths; do
             exit 1
         fi
     done
+    # RA-TV: port_ra_client.c as an Apple TV build compiles it. Not on
+    # Windows, whose builds have no portRaRealMs.
+    case "$(uname -s)" in
+        MINGW* | MSYS* | CYGWIN*) ;;
+        *)
+            mkdir -p "$work/tvos"
+            "${CC:-gcc}" $(harness_flags "$width") -DGE_RA_STUDY=1 -DGE_TVOS=1 \
+                -std=gnu11 -Wall -Wextra -Werror -Iport/include -I"$rc/include" -I"$work/gen" \
+                -Iscripts/port scripts/port/test_ra_client.c scripts/port/test_ra_client_play.c \
+                scripts/port/test_ra_client_menu.c scripts/port/test_ra_client_tvos.c \
+                port/src/port_ra_client.c port/src/port_ra_core.c port/src/port_ra_memory.c \
+                port/src/port_ra_report.c port/src/port_ra_play.c port/src/port_ra_fairplay.c port/src/port_ra_toast.c \
+                port/src/port_ra_levels.c port/src/port_ra_console.c port/src/port_ra_menu.c port/src/port_ra_badges.c \
+                port/src/port_ra_pages.c port/src/port_ra_badge_rules.c \
+                "$work/obj/port_ra_login.o" "$work/obj/port_ra_study.o" "${objects[@]}" -lm -o "$work/test_ra_client_tvos"
+            if ! "$work/test_ra_client_tvos" password "$work/tvos" > "$work/log.txt" 2>&1; then
+                cat "$work/log.txt"
+                exit 1
+            fi
+            rm -rf "$work/tvos"
+            ;;
+    esac
     echo "test_ra_client: PASS (${width}-bit)"
 done

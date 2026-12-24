@@ -189,8 +189,11 @@ class UserAgentTests(unittest.TestCase):
     def test_a_linux_user_agent_is_well_formed(self):
         self.assertTrue(stub.AGENT.match('IronSights/1164 (Linux) rcheevos/12.5'))
 
+    def test_an_apple_tv_agent_is_well_formed(self):
+        self.assertTrue(stub.AGENT.match('IronSights/1169-g90b1ba932 (tvOS) rcheevos/12.5'))
+
     def test_a_system_the_client_is_not_built_for_is_not_well_formed(self):
-        self.assertIsNone(stub.AGENT.match('IronSights/1169 (tvOS) rcheevos/12.5'))
+        self.assertIsNone(stub.AGENT.match('IronSights/1169 (iOS) rcheevos/12.5'))
 
 
 class CoverageDefaultTests(unittest.TestCase):

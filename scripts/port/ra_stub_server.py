@@ -75,7 +75,7 @@ TOKEN = 'StubTokenNotARealOne0123'
 PASSWORD = 'Stub-pass.word_not!real?9'
 PRESENCE = 'In the stub game'
 PAUSED = 'ge: ra: achievements paused'
-AGENT = re.compile(r'^IronSights/\d+(-g[0-9a-f]+)? \((Windows|Linux|macOS)\) rcheevos/\d+\.\d+')
+AGENT = re.compile(r'^IronSights/\d+(-g[0-9a-f]+)? \((Windows|Linux|macOS|tvOS)\) rcheevos/\d+\.\d+')
 GAME_SET = {
     'Success': True, 'GameId': 4242, 'Title': 'Stub Game', 'ConsoleId': 2,
     'ImageIconUrl': 'http://127.0.0.1/Images/000001.png', 'RichPresenceGameId': 4242,

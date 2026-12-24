@@ -355,6 +355,7 @@ static void checkSession(void)
     }
     CHECK(strncmp(sRequests[0].agent, "IronSights/934-gabc1234 (", 25) == 0);
     CHECK(strstr(sRequests[0].agent, ") rcheevos/") != NULL);
+    testTvosAgent(sRequests[0].agent);
     CHECK(strstr(sLog, "ge: ra: ROM hash ") != NULL);
     CHECK(strstr(sLog, "casual mode") != NULL);
     CHECK(strstr(sLog, "game \"Harness Game\" (id 4242): 4 achievements, 0 unlocked, 2 unsupported") != NULL);
@@ -538,6 +539,7 @@ static void caseCore(void)
     char agent[PORT_RA_USER_AGENT_MAX], text[512], small[8];
     PortRaLogin login, parsed;
 
+    testRealMsFollowsTheWallClock();
     CHECK(portRaUserAgent(agent, sizeof(agent), 934, "9016d9a6f", "Windows", "rcheevos/12.5"));
     CHECK(strcmp(agent, "IronSights/934-g9016d9a6f (Windows) rcheevos/12.5") == 0);
     CHECK(portRaUserAgent(agent, sizeof(agent), 934, NULL, "Linux", NULL));

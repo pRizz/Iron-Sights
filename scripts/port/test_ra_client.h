@@ -52,6 +52,10 @@ extern int gTestMusic;               /* the last track `ra music` asked for; -2 
 extern int gTestSounds;              /* unlock and completion sounds played */
 extern unsigned long long gTestMicros;
 
+/* test_ra_client_tvos.c (RA-TV): what an Apple TV build's client does differently */
+void testRealMsFollowsTheWallClock(void);
+void testTvosAgent(const char *agent); /* checks nothing unless compiled as tvOS is (GE_TVOS) */
+
 void testFrames(int n);              /* n ticks of one field each, 1/60 s apart on the test's clock */
 const Request *testFindRequest(const char *api);
 int testCountRequests(const char *api);

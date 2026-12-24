@@ -45,12 +45,34 @@ extern void portConPrintf(int showmsg, const char *fmt, ...);
 
 #if defined(_WIN32)
 #define RA_OS "Windows"
+#elif defined(GE_TVOS) /* RA-TV: before __APPLE__, which an Apple TV build has too */
+#define RA_OS "tvOS"
 #elif defined(__APPLE__)
 #define RA_OS "macOS"
 #elif defined(__linux__)
 #define RA_OS "Linux"
 #else
 #define RA_OS "Unknown"
+#endif
+
+#ifndef _WIN32
+unsigned long long portRaRealMs(void)
+{
+    struct timespec now;
+
+    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0) {
+        return 0;
+    }
+    return (unsigned long long) now.tv_sec * 1000 + (unsigned long long) now.tv_nsec / 1000000;
+}
+#endif
+
+#ifdef GE_TVOS
+static rc_clock_t RC_CCONV raRealClock(const rc_client_t *client)
+{
+    (void) client;
+    return (rc_clock_t) portRaRealMs();
+}
 #endif
 
 static rc_client_t *sClient;
@@ -292,6 +314,13 @@ static int raEnsureClient(void)
     /* Casual mode only (RetroAchievements' terms for a port): rc_client
      * starts in hardcore, so this comes before anything else. */
     rc_client_set_hardcore_enabled(sClient, 0);
+#ifdef GE_TVOS
+    /* RA-TV: rcheevos' own clock on tvOS is clock(), the processor's time
+     * (rc_client.c undefines CLOCK_MONOTONIC for an Apple target that is not
+     * a Mac), which runs slow by however idle the game is and would stretch
+     * its pings and retries. The Mac's is CLOCK_MONOTONIC, as this is. */
+    rc_client_set_get_time_millisecs_function(sClient, raRealClock);
+#endif
     rc_client_enable_logging(sClient, RC_CLIENT_LOG_LEVEL_INFO, raLogMessage);
     rc_client_set_event_handler(sClient, raEvent);
 

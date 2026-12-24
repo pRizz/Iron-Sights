@@ -22,6 +22,15 @@ typedef struct PortRaClientState {
     const char *rom_hash;
 } PortRaClientState;
 
+#ifndef _WIN32
+/* Milliseconds of real time from a fixed start, which only rise and go on
+ * while the game waits or sleeps (CLOCK_MONOTONIC); 0 if the system has no
+ * such clock. RA-TV: an Apple TV build gives it to rcheevos, whose own
+ * clock for an Apple target that is not a Mac is clock(), the processor's
+ * time. The other builds do not call it. */
+unsigned long long portRaRealMs(void);
+#endif
+
 /* Where the client stands. The first call decides whose run this is and
  * signs in with a stored login, as the first frame does. */
 void portRaClientState(PortRaClientState *out);
