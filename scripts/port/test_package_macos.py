@@ -97,7 +97,8 @@ class BundleSources(unittest.TestCase):
             "Resources/gamecontrollerdb.txt", "Resources/gamecontrollerdefault.txt",
             "Resources/midas_ini_help.txt", "Resources/Data/shaders_base.txt", "Resources/LICENSE.txt",
             "Resources/SDL2-LICENSE.txt", "Resources/Save-Transfer-LICENSE.txt",
-            "Resources/Open-Assets-LICENSE.txt", "Resources/build-info.json", "Resources/build-inputs.json",
+            "Resources/Open-Assets-LICENSE.txt", "Resources/rcheevos-LICENSE.txt",
+            "Resources/build-info.json", "Resources/build-inputs.json",
             "Frameworks/libsentry.dylib", "MacOS/sentry-crash", "Resources/Sentry-LICENSE.txt",
             "Resources/sentry-build.json", "_CodeSignature/CodeResources"]))
 
@@ -445,14 +446,18 @@ class Refusals(unittest.TestCase):
             # Act and assert
             self.assertIn(kind, self.refusal(cache))
 
-    def test_a_retroachievements_test_build_is_refused(self):
-        # Arrange (RA-MAC: a Mac tree may now have the switch; one that can send its requests to a
-        # stand-in server is never shipped, as on Windows and Linux)
-        cache = "GE_RETROACHIEVEMENTS:BOOL=ON\nGE_RA_TEST:BOOL=ON\nGE_VIDEO:BOOL=ON\n"
-        # Act
-        refusal = self.refusal(cache)
-        # Assert
-        self.assertIn("RetroAchievements test build", refusal)
+    def test_a_retroachievements_test_or_study_build_is_refused(self):
+        # Arrange (RA-MAC: a Mac tree may have the switch; one that can send its requests to a
+        # stand-in server, or whose report lists what a set reads (RA-005), is never shipped)
+        for option, kind in (("GE_RA_TEST", "test build"), ("GE_RA_STUDY", "study build")):
+            cache = f"GE_RETROACHIEVEMENTS:BOOL=ON\n{option}:BOOL=ON\nGE_VIDEO:BOOL=ON\n"
+            # Act and assert
+            self.assertIn("RetroAchievements " + kind, self.refusal(cache))
+
+    def test_the_bundle_carries_rcheevos_notice(self):
+        # Act and assert (RA-005: the client library's MIT notice, whatever the tree's switch)
+        notice = checks.bundle_sources(Path("/tree"))["Resources/rcheevos-LICENSE.txt"]
+        self.assertIn("RetroAchievements.org", notice.read_text(encoding="utf-8"))
 
 
 class Image(unittest.TestCase):

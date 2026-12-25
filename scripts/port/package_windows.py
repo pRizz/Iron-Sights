@@ -35,8 +35,9 @@ FILES = {"IronSights.exe": "IronSights.exe", "SDL2.dll": "SDL2.dll",
 
 def refuse_comparison_build(build):
     """Raise when `build` was configured with -DGE_COMPARE=ON, -DGE_POSE_LAB=ON,
-    -DGE_RUMBLE_LAB=ON or -DGE_RA_TEST=ON: comparison builds, the labs and a build that can
-    send its RetroAchievements requests to a stand-in server are never shipped."""
+    -DGE_RUMBLE_LAB=ON, -DGE_RA_TEST=ON or -DGE_RA_STUDY=ON: comparison builds, the labs, a build
+    that can send its RetroAchievements requests to a stand-in server and one whose report lists
+    what a set reads are never shipped."""
     cache = build/"CMakeCache.txt"
     if not cache.is_file():
         return
@@ -50,6 +51,8 @@ def refuse_comparison_build(build):
             raise ValueError(f"{build} is a Rumble Lab build (GE_RUMBLE_LAB=ON, FORK-129): it is never shipped")
         if name.split(":")[0] == "GE_RA_TEST" and value.strip().upper() in ("ON", "TRUE", "YES", "Y", "1"):
             raise ValueError(f"{build} is a RetroAchievements test build (GE_RA_TEST=ON, FORK-136): it is never shipped")
+        if name.split(":")[0] == "GE_RA_STUDY" and value.strip().upper() in ("ON", "TRUE", "YES", "Y", "1"):
+            raise ValueError(f"{build} is a RetroAchievements study build (GE_RA_STUDY=ON, FORK-136): it is never shipped")
 
 
 def refuse_wrong_machine(build, target):
@@ -82,6 +85,10 @@ def package(build, output, root=ROOT, sdl_license=None, arch="x86"):
     inputs["SDL2-LICENSE.txt"] = sdl_license.read_bytes()
     inputs["Save-Transfer-LICENSE.txt"] = (root/"port/fast3d/third_party/save-backup-LICENSE.txt").read_bytes()
     inputs["Open-Assets-LICENSE.txt"] = (root/"port/fast3d/open_assets/LICENSE").read_bytes()
+    # rcheevos, the RetroAchievements client library (MIT, FORK-136). In every package, whether or
+    # not its build has the client: an MIT notice goes with each copy, and a list that followed
+    # the build's switch could leave it out of one that has it.
+    inputs["rcheevos-LICENSE.txt"] = (root/"port/third_party/rcheevos/LICENSE").read_bytes()
     inputs[package_identity.SUMS] = package_identity.sums(inputs).encode("ascii")
     path = output/target.zip
     with zipfile.ZipFile(path,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as archive:

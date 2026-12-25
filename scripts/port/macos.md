@@ -897,8 +897,9 @@ the pinned SDL2, which the game finds through `@executable_path` and no
 with `Sentry-LICENSE.txt` and `sentry-build.json` in `Resources`; in
 `Resources`, the four default files the game reads
 (`gamecontrollerdb.txt`, `gamecontrollerdefault.txt`,
-`midas_ini_help.txt`, `Data/shaders_base.txt`), the three notices
-(`LICENSE.txt`, `Save-Transfer-LICENSE.txt`, `Open-Assets-LICENSE.txt`),
+`midas_ini_help.txt`, `Data/shaders_base.txt`), the four notices
+(`LICENSE.txt`, `Save-Transfer-LICENSE.txt`, `Open-Assets-LICENSE.txt`,
+`rcheevos-LICENSE.txt`),
 `SDL2-LICENSE.txt`, `IronSights.icns`, `build-info.json` and
 `build-inputs.json`; and `_CodeSignature/CodeResources`. The identifier is
 `io.github.prizz.iron-sights`; the version macOS shows is the build

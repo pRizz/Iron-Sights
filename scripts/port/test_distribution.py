@@ -132,6 +132,10 @@ class Distribution(unittest.TestCase):
                 self.assertIn(b"Iron Sights assets contributors",archive.read("Open-Assets-LICENSE.txt"))
                 self.assertIn(b"Copyright 2011-2014 Kazuho Oku",archive.read("Save-Transfer-LICENSE.txt"))
                 self.assertIn(b"Copyright (C) 2017 okdshin",archive.read("Save-Transfer-LICENSE.txt"))
+                # RA-005: rcheevos' MIT notice goes in every package (FORK-136)
+                self.assertIn(b"MIT License",archive.read("rcheevos-LICENSE.txt"))
+                self.assertIn(b"RetroAchievements.org",archive.read("rcheevos-LICENSE.txt"))
+                self.assertEqual(archive.read("rcheevos-LICENSE.txt"),(ROOT/"port/third_party/rcheevos/LICENSE").read_bytes())
                 self.assertFalse(any(n.startswith("Data/TexturePacks/") for n in names))
                 self.assertFalse(any(n.startswith("Data/FontPacks/") for n in names))
                 self.assertFalse(any(n.endswith((".z64",".bin",".geprofile")) for n in names))
@@ -223,8 +227,14 @@ class Distribution(unittest.TestCase):
                 packager.refuse_comparison_build(build)
             with self.assertRaisesRegex(ValueError,"RetroAchievements test build"):
                 linux_packager.refuse_comparison_build(build)
+            # a study build, whose report lists what a set reads, is refused too
+            (build/"CMakeCache.txt").write_text("GE_RETROACHIEVEMENTS:BOOL=ON\nGE_RA_STUDY:BOOL=ON\nGE_VIDEO:BOOL=ON\n")
+            with self.assertRaisesRegex(ValueError,"RetroAchievements study build"):
+                packager.refuse_comparison_build(build)
+            with self.assertRaisesRegex(ValueError,"RetroAchievements study build"):
+                linux_packager.refuse_comparison_build(build)
             # the client itself is not refused: RA-005 turns it on in releases
-            (build/"CMakeCache.txt").write_text("GE_RETROACHIEVEMENTS:BOOL=ON\nGE_RA_TEST:BOOL=OFF\n")
+            (build/"CMakeCache.txt").write_text("GE_RETROACHIEVEMENTS:BOOL=ON\nGE_RA_TEST:BOOL=OFF\nGE_RA_STUDY:BOOL=OFF\n")
             packager.refuse_comparison_build(build)
             linux_packager.refuse_comparison_build(build)
 

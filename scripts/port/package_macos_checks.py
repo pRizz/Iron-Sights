@@ -41,7 +41,9 @@ DEFAULT_FILES = (("tools/gamecontrollerdb.txt", "gamecontrollerdb.txt"),
 # The notices, as the Linux packages name them: the repository's file and its name in Resources.
 NOTICES = (("LICENSE", "LICENSE.txt"),
            ("port/fast3d/third_party/save-backup-LICENSE.txt", "Save-Transfer-LICENSE.txt"),
-           ("port/fast3d/open_assets/LICENSE", "Open-Assets-LICENSE.txt"))
+           ("port/fast3d/open_assets/LICENSE", "Open-Assets-LICENSE.txt"),
+           # rcheevos (MIT, FORK-136), in every package: package_windows.py says why
+           ("port/third_party/rcheevos/LICENSE", "rcheevos-LICENSE.txt"))
 ICON = ("port/mac/IronSights.icns", "IronSights.icns")
 VOLUME_NAME = "Iron Sights"
 IMAGE_NAME = "Iron-Sights-macos-arm64.dmg"

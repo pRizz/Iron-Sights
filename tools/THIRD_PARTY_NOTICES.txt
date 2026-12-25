@@ -377,7 +377,9 @@ port/third_party/rcheevos holds the include and src folders of rcheevos
 12.5.0 (https://github.com/RetroAchievements/rcheevos, tag v12.5.0, commit
 1433173220a7eaede6a9ed7a18e94117be1821e0), unmodified. It evaluates
 RetroAchievements sets and talks to RetroAchievements' server. It is compiled
-only in builds configured with -DGE_RETROACHIEVEMENTS=ON.
+only in builds configured with -DGE_RETROACHIEVEMENTS=ON. Its license, below,
+is port/third_party/rcheevos/LICENSE (rcheevos-LICENSE.txt in player
+packages).
 
 MIT License
 

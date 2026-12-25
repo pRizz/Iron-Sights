@@ -3005,3 +3005,47 @@ No run touched the owner's Apple TV.
   session was seen by this work: not the request lines, the store's
   lines, the pop-up or its sound. Still not run: a purge by tvOS
   itself, and a mission of the switch-on build under a harness.
+
+**The release (RA-005): preparation (2026-12-24).** Commits that change
+nothing a player meets, ahead of the one that turns the switch on in the
+release builds. That commit waits for the owner's word.
+
+- **Licences.** rcheevos' MIT notice was in
+  `tools/THIRD_PARTY_NOTICES.txt` only, and no player package carries
+  that file: each holds the notices its packager lists by name
+  (`LICENSE.txt`, `SDL2-LICENSE.txt`, `Sentry-LICENSE.txt`,
+  `Save-Transfer-LICENSE.txt`, `Open-Assets-LICENSE.txt`). A package
+  built with the switch on would have carried the library without its
+  notice. The vendored `port/third_party/rcheevos/LICENSE` now goes in
+  every Windows, Linux and macOS package as `rcheevos-LICENSE.txt`
+  (`package_windows.py`, `package_linux.py`, and `NOTICES` in
+  `package_macos_checks.py`, which is also the list the bundle's file
+  check holds a package to). It is there whether or not the tree has
+  the switch: the Mac's check knows a bundle's files without its tree,
+  and a list that followed the switch could leave the notice out of a
+  package that has the library. So until the switch is on, the packages
+  carry the notice of a library they do not hold.
+- **A study tree is refused.** The three packagers refused a test tree
+  (`GE_RA_TEST=ON`) and took a study tree (`GE_RA_STUDY=ON`), whose
+  `ra report` lists what a set reads. With the client about to be in
+  releases, `refuse_comparison_build` in `package_windows.py` and
+  `package_linux.py` (which `package_macos.py` uses) refuses it too.
+- **The Apple TV's app** carries no notice of any library
+  (`BUNDLE_FILES`, `scripts/port/tvos_build.py`) and is unchanged: it
+  is built by its owner for that owner's television and handed to no
+  one, so there is no copy for a notice to go with.
+- **Found, and left to the owner:** each package's `LICENSE.txt` sends
+  the reader to `THIRD_PARTY_NOTICES.txt` for the bundled code's
+  licences, and no package has that file (the browser site does). The
+  renderer's MIT notice (Fast3D) is among those only it holds.
+- **Checks:** `test_distribution.py` (the Windows zip holds
+  `rcheevos-LICENSE.txt`, byte for byte the vendored file; a study tree
+  is refused by the Windows and Linux packagers; a tree with the client
+  alone is taken) and `test_package_macos.py` (the bundle's list has
+  the notice; a study tree is refused), both seen to fail before the
+  change. In the goldeneye container `test_package_macos.py` passes its
+  72 cases and `test_distribution.py` all but
+  `test_every_ci_build_folder_is_ignored_by_git`, which needs a Git that
+  can open a linked worktree; on the Windows host that case passes and
+  the cases that need Linux's tools do not run. No package was built by
+  these checks: CI's packaging jobs are the first to.
