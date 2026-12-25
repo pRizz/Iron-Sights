@@ -30,8 +30,9 @@ after two sessions there in which the login, three unlocks, the
 restart by the token, View on RetroAchievements and the logout worked.
 RA-TV was designed with the owner on 2026-12-24 (the plan's "RA-TV -
 Apple TV") and built and checked in the tvOS simulator the same day
-("Apple TV (RA-TV)" below); the owner's login and play on the Apple TV
-are open. RA-005 (the release) is not started. The
+("Apple TV (RA-TV)" below); the owner then played it on the Apple TV
+and reported that every step of the list worked. It is not yet marked
+done. RA-005 (the release) is not started. The
 browser build has no achievements for now ("The other platforms"
 below). The
 code is built only with
@@ -2763,8 +2764,9 @@ makes a mission harder never pauses.
   held setting raised and put back, and a Suspend Point saved in one,
   since a run that starts a mission without the menus has no client.
 
-**Apple TV (RA-TV): built and checked in the tvOS simulator
-(2026-12-24); the owner's login and play on the Apple TV are open.**
+**Apple TV (RA-TV): built and checked in the tvOS simulator, and
+played by the owner on the Apple TV (2026-12-24); not yet marked
+done.**
 Designed with the owner that day (the plan's "RA-TV - Apple TV"): the
 TV's gaps are filled behind the interfaces the other platforms use, and
 nothing of the client is written twice. On an Apple M4 Max, macOS
@@ -2836,7 +2838,8 @@ No run touched the owner's Apple TV.
   are configured with `-DGE_RETROACHIEVEMENTS=ON`, so Apple clang
   compiles the client for the simulator and the Apple TV and each
   link is checked, with no tree added. Nothing of a tvOS tree is
-  uploaded. The job has not run with this change as this is written.
+  uploaded. The job ran with this change at 98139b1a and passed, as
+  did the rest of that release run and the browser run.
 - **Checked on the Mac and in the simulator.**
   - `test_tvos_http.sh`: the download's 8 cases and 12 new ones for
     the request form (a POST's agent, type and body; an empty POST; a
@@ -2980,3 +2983,15 @@ No run touched the owner's Apple TV.
   the Achievement List; one achievement earned on Dam, with its
   pop-up and sound; the game closed and opened again, logged in by
   the token; the Home screen mid-mission and back; and a logout.
+- **The owner's play on the Apple TV (2026-12-24).** The device tree
+  (`build/tvos/video-device`, the switch on, both test switches off,
+  702 weak references and none strong) was built at 98139b1a, signed
+  and installed with the owner's say on an Apple TV 4K (3rd
+  generation) as build 1199, over the earlier app. The owner went
+  through the list above and reported that all of it worked: this was
+  the first HTTPS login to the real server from tvOS and the first
+  use of the login keyboard with the real remote. It is the owner's
+  report. No log was read from the television, so nothing of this
+  session was seen by this work: not the request lines, the store's
+  lines, the pop-up or its sound. Still not run: a purge by tvOS
+  itself, and a mission of the switch-on build under a harness.
