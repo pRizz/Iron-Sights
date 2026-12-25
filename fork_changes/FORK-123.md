@@ -2364,4 +2364,9 @@ lock (a logout; never a save). `test_tvos_store.sh` now compiles
 cases, which are in `scripts/port/test_tvos_store_login.m` with the
 shared helpers in `test_tvos_store.h`. The
 achievements' badge pictures stay in the caches folder only, as the
-packs do. FORK-136's "Apple TV (RA-TV)" has the checks.
+packs do. FORK-136's "Apple TV (RA-TV)" has the checks. The daily
+update's configure line has `-DGE_RETROACHIEVEMENTS=ON` since the
+owner marked RA-TV done on 2026-12-24 (`build_steps` in
+`scripts/port/tvos_update.py`; `test_tvos_update.py` has 26 cases
+with the one that pins it), so the job's installs on the owner's
+Apple TV have the client from the second install after that change.

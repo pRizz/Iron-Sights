@@ -420,8 +420,10 @@ Saves stay on this Apple TV: they are not synced through iCloud.
 ### Achievements
 
 A build made with `-DGE_RETROACHIEVEMENTS=ON` has RetroAchievements
-(FORK-136, RA-TV); no build has it by default, and the scheduled update
-below installs one without it until the owner marks RA-TV done. Add the
+(FORK-136, RA-TV); no build has it by default. The scheduled update
+above installs one with it (since 2026-12-24, when the owner marked
+RA-TV done), from the second install after that change, since the job
+runs the copy of the tool it last built. For a build by hand, add the
 switch to the `cmake -S` line under "Build". Log in from Options >
 Achievements with the remote on the on-screen keyboard: the name, then
 the password, which is sent once and never kept.

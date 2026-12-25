@@ -246,6 +246,13 @@ class Steps(unittest.TestCase):
         self.assertIn("build failed (3)", str(failure.exception))
         self.assertIn("ninja: build stopped", str(failure.exception))
 
+    def test_the_build_has_achievements_and_no_test_switch(self):
+        # Act
+        configure = dict(tvos_update.build_steps("DEVICE"))["configure"]
+        # Assert
+        self.assertIn("-DGE_RETROACHIEVEMENTS=ON", configure)
+        self.assertEqual([], [word for word in configure if "GE_RA_" in word])
+
     def test_a_silent_remote_is_a_skip(self):
         # Arrange
         def refuse(folder, *arguments, **kwargs):

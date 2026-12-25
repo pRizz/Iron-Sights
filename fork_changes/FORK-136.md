@@ -30,9 +30,9 @@ after two sessions there in which the login, three unlocks, the
 restart by the token, View on RetroAchievements and the logout worked.
 RA-TV was designed with the owner on 2026-12-24 (the plan's "RA-TV -
 Apple TV") and built and checked in the tvOS simulator the same day
-("Apple TV (RA-TV)" below); the owner then played it on the Apple TV
-and reported that every step of the list worked. It is not yet marked
-done. RA-005 (the release) is not started. The
+("Apple TV (RA-TV)" below); the owner then played it on the Apple TV,
+reported that every step of the list worked, and marked it done that
+day. RA-005 (the release) is not started. The
 browser build has no achievements for now ("The other platforms"
 below). The
 code is built only with
@@ -2764,9 +2764,9 @@ makes a mission harder never pauses.
   held setting raised and put back, and a Suspend Point saved in one,
   since a run that starts a mission without the menus has no client.
 
-**Apple TV (RA-TV): built and checked in the tvOS simulator, and
-played by the owner on the Apple TV (2026-12-24); not yet marked
-done.**
+**Apple TV (RA-TV): done (2026-12-24). Built and checked in the tvOS
+simulator, played by the owner on the Apple TV and marked done by the
+owner that day.**
 Designed with the owner that day (the plan's "RA-TV - Apple TV"): the
 TV's gaps are filled behind the interfaces the other platforms use, and
 nothing of the client is written twice. On an Apple M4 Max, macOS
@@ -2973,11 +2973,21 @@ No run touched the owner's Apple TV.
   cover the host's path.
 - **The scheduled update job (owner decision, 2026-12-24).**
   `scripts/port/tvos_update.py` installs `main`'s tip on the owner's
-  Apple TV on Mondays and Fridays without the switch. It gets the
-  switch when the owner marks RA-TV done. Until then a scheduled run
-  replaces a hand-installed build that has the client with one that
-  has not; the stored login stays in the app's preferences and is
-  used again by the next build that has it.
+  Apple TV on Mondays and Fridays. It was to get the switch when the
+  owner marked RA-TV done, and has it since that day: its configure
+  line carries `-DGE_RETROACHIEVEMENTS=ON` and neither test switch
+  (`test_the_build_has_achievements_and_no_test_switch` in
+  `test_tvos_update.py`, seen to fail first; 26 cases pass). It
+  reaches only the owner's Apple TV, and no release has the switch
+  before RA-005. The job runs its checkout's copy of the tool, the
+  one from the commit it last built, so the change takes effect one
+  install later: the first scheduled run after this commit still
+  builds without the switch and replaces the hand-installed build
+  with one that has no client, and the run after it, at the next new
+  tip, builds with it. The stored login stays in the app's
+  preferences throughout and is used again by the next build that
+  has the client. No scheduled run with the switch has happened as
+  this is written.
 - **The owner's list, on the Apple TV:** log in with the remote on the
   login keyboard (the name, then the masked password); the badges in
   the Achievement List; one achievement earned on Dam, with its
