@@ -22,6 +22,8 @@ README = ROOT / "README.md"
 WORKFLOW = ROOT / ".github/workflows/windows-release.yml"
 CHECKSUMS = HERE / "brand-art.sha256"
 LATEST = "https://github.com/pRizz/Iron-Sights/releases/latest/download/"
+# Released for the game's own updater to fetch, so the README offers players no link to them.
+UPDATER_ONLY = {"Iron-Sights-macos-arm64-update.tar.gz"}
 
 
 def readme():
@@ -60,7 +62,12 @@ class ReadmeDownloads(unittest.TestCase):
     def test_every_player_package_is_offered(self):
         released = player_packages(released_files(WORKFLOW.read_text(encoding="utf-8")))
         self.assertGreater(len(released), 0)
-        self.assertEqual(released - linked_files(readme()), set(), "README does not offer these packages")
+        self.assertEqual(released - UPDATER_ONLY - linked_files(readme()), set(),
+                         "README does not offer these packages")
+
+    def test_updater_only_files_are_still_released(self):
+        released = released_files(WORKFLOW.read_text(encoding="utf-8"))
+        self.assertEqual(UPDATER_ONLY - released, set(), "an exempt file is no longer released")
 
     def test_buttons_exist_and_come_from_the_generator(self):
         recorded = {line.split("  ", 1)[1] for line in CHECKSUMS.read_text(encoding="utf-8").splitlines()}

@@ -169,13 +169,19 @@ Task 11, `publish` also needs that job: it downloads the artifact, checks
 `SHA256SUMS-linux-x86_64.txt` with `sha256sum -c`, asserts that
 `linux-x86_64-build-info.json` names the release's commit, `ci` and not
 `dirty`, attests the three x86_64 packages beside the Windows and i686 ones,
-and attaches the three packages, the sums file and the two JSON files. A
-release then holds seventeen assets: the Windows ZIP, `SHA256SUMS.txt`,
+and attaches the three packages, the sums file and the two JSON files. That
+made seventeen assets: the Windows ZIP, `SHA256SUMS.txt`,
 `build-info.json`, `build-inputs.json` and `build-provenance.sigstore.json`;
 the three i686 packages, `SHA256SUMS-linux.txt`, `linux-build-info.json` and
 `linux-build-inputs.json`; and the three x86_64 packages,
 `SHA256SUMS-linux-x86_64.txt`, `linux-x86_64-build-info.json` and
-`linux-x86_64-build-inputs.json`. `test_distribution.py`'s
+`linux-x86_64-build-inputs.json`. The native Windows x64 and macOS files came
+later: a release now holds 26 assets, these seventeen, the four of Windows x64
+and the five of macOS (the disk image,
+`Iron-Sights-macos-arm64-update.tar.gz`, `SHA256SUMS-macos-arm64.txt`, which
+lists both, and `macos-arm64-build-info.json` and
+`macos-arm64-build-inputs.json`; [the macOS guide](macos.md#making-a-release)).
+`test_distribution.py`'s
 `test_publish_job_releases_every_linux_target` holds the job to that list
 for every target `package_linux.py` knows. Verify a 64-bit package with
 `gh attestation verify Iron-Sights-linux-x86_64.tar.gz -R pRizz/Iron-Sights`
@@ -215,8 +221,10 @@ branch holds only what the job writes, and a person never edits it:
 
 A count is one fetch of a file. The in-game updater fetches the same packages
 (see [In-game updates](#in-game-updates)), so a player who updates is counted
-again, and mirrors and bots are counted too. The browser build is not a
-download and has no count.
+again, and mirrors and bots are counted too. The Mac's update archive,
+`Iron-Sights-macos-arm64-update.tar.gz`, is counted with the Mac's downloads,
+as every platform's updater fetches are counted, though no Mac build fetches
+it yet. The browser build is not a download and has no count.
 
 To count by hand, or to see the chart before a change to it lands:
 

@@ -496,7 +496,7 @@ a keychain identity.
 now also writes `Iron-Sights-macos-arm64-update.tar.gz`, the same finished
 app as the disk image holds, in a form the game's own gzip and tar readers
 take; `SHA256SUMS-macos-arm64.txt` lists both. No Mac build reads it yet
-and CI does not release it yet. The form is fixed in
+and CI did not release it until Task 6 (below). The form is fixed in
 [`package_macos_archive.py`](../scripts/port/package_macos_archive.py): one
 top folder, `Iron Sights.app`; an entry for each folder and then the files,
 each sorted; modes 755 or 644; owner, group and time 0 with empty names; a
@@ -529,3 +529,32 @@ OK (5 checks)`; `rom_leak.py scan` found no ROM in its 21 files. An archive
 of an app changed after signing was refused by `codesign`, and asking for a
 ticket and Gatekeeper's acceptance of the ad hoc one was refused by both.
 The notarized path was not run here, so CI is the first to run it.
+
+**UPD-005 Task 6: CI releases the Mac update archive (2026-12-26).**
+[`windows-release.yml`](../.github/workflows/windows-release.yml) now handles
+`Iron-Sights-macos-arm64-update.tar.gz` wherever it handled the disk image as
+a release file. In `macos-arm64-tests`, both ROM scans (the ad hoc package
+and the player one) read it, so a ROM in it holds back the upload, and both
+artifact lists upload it: `publish` checks `SHA256SUMS-macos-arm64.txt`,
+which lists it, with `sha256sum -c`, and would fail on a missing file.
+`publish` attests it, so an updater or a player can verify it as any other
+package, and releases it, which makes a release 26 files. The notes' macOS
+paragraph ends: "`Iron-Sights-macos-arm64-update.tar.gz` is the same app for
+the game's own updater, which no Mac build has yet: download the disk
+image." The README links no copy of it and the notes have no button for it:
+[`test_readme_downloads.py`](../scripts/port/test_readme_downloads.py), which
+required every released package to be offered in the README, now exempts it
+by name and fails if it stops being released. `download_stats.py` is
+unchanged and counts it as a macOS download. Tests first:
+`test_distribution.py`'s two publish tests failed (25 files, the archive not
+attested) before the workflow changed. After it, on the Mac,
+`test_download_stats.py` (31), `test_readme_downloads.py` (13),
+`test_steam_art.py` (48), `test_package_macos.py` (72),
+`test_package_macos_archive.py` (20) and `test_package_macos_identity.py` (3)
+pass; `test_distribution.py`'s 45 have only the Mac's `-m32` compile error
+(one skipped). `actionlint` reports the same four shellcheck notes, on other
+jobs' steps, as before the change. The existing `build/mac/release` tree
+packaged ad hoc: the five files of the player artifact's list passed
+`shasum -a 256 -c` for both sums, the ROM scan line's files gave no ROM, and
+the notes script ran on stand-in build records. No release run has happened
+yet: the download, the attestation and the 26 files are still to be seen.

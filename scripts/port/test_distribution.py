@@ -462,8 +462,8 @@ class Distribution(unittest.TestCase):
         # Assert
         self.assertIn("linux-x86_64",needs)
         self.assertEqual(missing,[])
-        self.assertEqual(len(released),25)
-        self.assertEqual(len(set(released)),25)
+        self.assertEqual(len(released),26)
+        self.assertEqual(len(set(released)),26)
 
     def test_publish_job_releases_macos(self):
         # Arrange: the release carries, attests and checks the notarized macOS image (MAC-006 Task 5).
@@ -475,11 +475,13 @@ class Distribution(unittest.TestCase):
         before_release=job.split("gh release create")[0]
         # Act
         files=["dist/Iron-Sights-macos-arm64.dmg","dist/SHA256SUMS-macos-arm64.txt",
-               "dist/macos-arm64-build-info.json","dist/macos-arm64-build-inputs.json"]
+               "dist/macos-arm64-build-info.json","dist/macos-arm64-build-inputs.json",
+               "dist/Iron-Sights-macos-arm64-update.tar.gz"]
         # Assert
         self.assertIn("macos-arm64-tests",needs)
         self.assertIn("name: macos-arm64-player-package",job)
         self.assertIn("dist/Iron-Sights-macos-arm64.dmg",attested)
+        self.assertIn("dist/Iron-Sights-macos-arm64-update.tar.gz",attested)
         self.assertEqual([name for name in files if name not in released],[])
         self.assertIn("sha256sum -c SHA256SUMS-macos-arm64.txt",job)
         self.assertIn("macos-arm64-build-info.json",before_release)

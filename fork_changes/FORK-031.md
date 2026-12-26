@@ -374,6 +374,8 @@ is not a way to play the 64-bit build. FORK-089's closing-wave note has the
 checks.
 MAC-006 Task 5 (2026-12-07): the same `publish` job also waits for
 `macos-arm64-tests` and releases the signed macOS image with its sums,
-build info and inputs, so a release holds 25 files and
-`test_distribution.py`'s Linux publish test counts them; the Linux steps
+build info and inputs, so a release then held 25 files; the Linux steps
 are unchanged. FORK-093 has the details.
+UPD-005 Task 6 (2026-12-26): `publish` also releases the Mac's update
+archive, so a release holds 26 files and `test_distribution.py`'s Linux
+publish test counts them. FORK-095 has the details.

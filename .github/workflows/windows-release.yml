@@ -967,12 +967,13 @@ jobs:
         # TV-005 Task 3 (its decision 2): a ROM in a player package fails here,
         # before the upload, and so holds back publish (scripts/port/rom_leak.py).
         timeout-minutes: 10
-        run: python3 scripts/port/rom_leak.py scan build/mac/dist/Iron-Sights-macos-arm64.dmg build/mac/dist/SHA256SUMS-macos-arm64.txt build/mac/dist/macos-arm64-build-info.json build/mac/dist/macos-arm64-build-inputs.json
+        run: python3 scripts/port/rom_leak.py scan build/mac/dist/Iron-Sights-macos-arm64.dmg build/mac/dist/Iron-Sights-macos-arm64-update.tar.gz build/mac/dist/SHA256SUMS-macos-arm64.txt build/mac/dist/macos-arm64-build-info.json build/mac/dist/macos-arm64-build-inputs.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: macos-arm64-package-unsigned
           path: |
             build/mac/dist/Iron-Sights-macos-arm64.dmg
+            build/mac/dist/Iron-Sights-macos-arm64-update.tar.gz
             build/mac/dist/SHA256SUMS-macos-arm64.txt
             build/mac/dist/macos-arm64-build-info.json
             build/mac/dist/macos-arm64-build-inputs.json
@@ -1027,13 +1028,14 @@ jobs:
         # before the upload, and so holds back publish (scripts/port/rom_leak.py).
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         timeout-minutes: 10
-        run: python3 scripts/port/rom_leak.py scan build/mac/player/Iron-Sights-macos-arm64.dmg build/mac/player/SHA256SUMS-macos-arm64.txt build/mac/player/macos-arm64-build-info.json build/mac/player/macos-arm64-build-inputs.json
+        run: python3 scripts/port/rom_leak.py scan build/mac/player/Iron-Sights-macos-arm64.dmg build/mac/player/Iron-Sights-macos-arm64-update.tar.gz build/mac/player/SHA256SUMS-macos-arm64.txt build/mac/player/macos-arm64-build-info.json build/mac/player/macos-arm64-build-inputs.json
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           name: macos-arm64-player-package
           path: |
             build/mac/player/Iron-Sights-macos-arm64.dmg
+            build/mac/player/Iron-Sights-macos-arm64-update.tar.gz
             build/mac/player/SHA256SUMS-macos-arm64.txt
             build/mac/player/macos-arm64-build-info.json
             build/mac/player/macos-arm64-build-inputs.json
@@ -1101,6 +1103,7 @@ jobs:
             dist/Iron-Sights-linux-x86_64.AppImage
             dist/Iron-Sights-steamdeck-x86_64.zip
             dist/Iron-Sights-macos-arm64.dmg
+            dist/Iron-Sights-macos-arm64-update.tar.gz
       - name: Preserve provenance and publish versioned release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -1143,7 +1146,7 @@ jobs:
 
           64-bit Linux: **Iron-Sights-linux-x86_64.tar.gz** and **Iron-Sights-linux-x86_64.AppImage** are a native 64-bit build for x86_64 Linux with glibc 2.35+ and OpenGL 3.3 drivers; no 32-bit libraries are needed, and the C++ runtime comes from your distribution. **Iron-Sights-steamdeck-x86_64.zip** packages the same 64-bit game for the Deck; it has not been run on a Steam Deck. Known issue: under WSL with NVIDIA's driver, quitting the 64-bit game ends in a crash inside the driver (exit status 139). WSL is not a way to play the 64-bit build: mouse-look cannot be played under WSLg, and there the game reaches the graphics card only with `GALLIUM_DRIVER=d3d12` (and, beside an Intel chip, `MESA_D3D12_DEFAULT_ADAPTER_NAME=NVIDIA`); without them it draws with Mesa's software renderer. Suspend points are unavailable in 64-bit builds (campaign saves work), so the i686 downloads remain for suspend points and 32-bit systems. The i686 Linux downloads take the C++ runtime from the system, not from bundled copies (not yet confirmed on a system with Mesa 25). See START-HERE.txt in each package.
 
-          macOS (Apple Silicon): download **Iron-Sights-macos-arm64.dmg**, open it, drag Iron Sights onto Applications and open it there. It needs macOS 11 or later on a Mac with Apple Silicon (M1 or newer); Intel Macs are not supported. The app and the disk image are signed with a Developer ID and notarized by Apple. Put your own stock USA ROM in `~/Library/Application Support/Iron Sights/Data`; the game makes that folder and names it if no ROM is there. It has been run on macOS 15 and 27; macOS 11 to 14 are supported but untested. The Mac build does not update itself: download each new build and replace the app, and your folder is kept. It has no suspend points (campaign saves work). See START-HERE.txt in the disk image.
+          macOS (Apple Silicon): download **Iron-Sights-macos-arm64.dmg**, open it, drag Iron Sights onto Applications and open it there. It needs macOS 11 or later on a Mac with Apple Silicon (M1 or newer); Intel Macs are not supported. The app and the disk image are signed with a Developer ID and notarized by Apple. Put your own stock USA ROM in `~/Library/Application Support/Iron Sights/Data`; the game makes that folder and names it if no ROM is there. It has been run on macOS 15 and 27; macOS 11 to 14 are supported but untested. The Mac build does not update itself: download each new build and replace the app, and your folder is kept. It has no suspend points (campaign saves work). See START-HERE.txt in the disk image. `Iron-Sights-macos-arm64-update.tar.gz` is the same app for the game's own updater, which no Mac build has yet: download the disk image.
 
           This is a continuously published development build. Weapon icons are prepared locally on first launch; no Python or asset downloads are required.
 
@@ -1165,7 +1168,7 @@ jobs:
           every=f"{os.environ['GITHUB_SERVER_URL']}/{m['repository']}/blob/{m['commit']}/WHATS_NEW.md"
           Path('notes.md').write_text(f"{buttons}\n{news}\nEvery day's changes: [WHATS_NEW.md]({every})\n\n## Download and install\n\n{text}", encoding='utf-8')
           PY
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json dist/Iron-Sights-macos-arm64.dmg dist/SHA256SUMS-macos-arm64.txt dist/macos-arm64-build-info.json dist/macos-arm64-build-inputs.json
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Native build ${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT} (${GITHUB_SHA:0:9})" --notes-file notes.md dist/Iron-Sights-windows-x86.zip dist/SHA256SUMS.txt dist/build-info.json dist/build-inputs.json dist/Iron-Sights-windows-x64.zip dist/SHA256SUMS-windows-x64.txt dist/windows-x64-build-info.json dist/windows-x64-build-inputs.json dist/build-provenance.sigstore.json dist/Iron-Sights-linux-i686.tar.gz dist/Iron-Sights-linux-i686.AppImage dist/Iron-Sights-steamdeck-i686.zip dist/SHA256SUMS-linux.txt dist/linux-build-info.json dist/linux-build-inputs.json dist/Iron-Sights-linux-x86_64.tar.gz dist/Iron-Sights-linux-x86_64.AppImage dist/Iron-Sights-steamdeck-x86_64.zip dist/SHA256SUMS-linux-x86_64.txt dist/linux-x86_64-build-info.json dist/linux-x86_64-build-inputs.json dist/Iron-Sights-macos-arm64.dmg dist/Iron-Sights-macos-arm64-update.tar.gz dist/SHA256SUMS-macos-arm64.txt dist/macos-arm64-build-info.json dist/macos-arm64-build-inputs.json
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
           echo "## Native downloads" >> "$GITHUB_STEP_SUMMARY"
           echo "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/$tag" >> "$GITHUB_STEP_SUMMARY"

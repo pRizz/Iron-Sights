@@ -1068,16 +1068,19 @@ imports the certificate into a temporary keychain with
 into `build/mac/player`, checks that package without a ROM and runs the
 crash cases on it, removes the keychain and key with
 `macos_ci_keychain.sh cleanup` in an `always()` step, and keeps the
-notarized image as `macos-arm64-player-package`. Pull requests and forks
-never see the secrets and keep only the ad hoc package.
+notarized image and the update archive as `macos-arm64-player-package`.
+Both packagings' images and archives are scanned for a ROM. Pull requests
+and forks never see the secrets and keep only the ad hoc package.
 
 The `publish` job (Task 5) then waits for `macos-arm64-tests` as for
-every other package, checks the image's sums and that its build info
-names the release's commit, `ci` true, `dirty` false and `aarch64`,
-attests the image with the other packages, and releases
-`Iron-Sights-macos-arm64.dmg`, `SHA256SUMS-macos-arm64.txt`,
-`macos-arm64-build-info.json` and `macos-arm64-build-inputs.json`.
-`build-596.1-6df976a9405b` was the first release to carry them. The
+every other package, checks the sums of the image and the update archive
+and that the build info names the release's commit, `ci` true, `dirty`
+false and `aarch64`, attests both with the other packages, and releases
+`Iron-Sights-macos-arm64.dmg`, `Iron-Sights-macos-arm64-update.tar.gz`,
+`SHA256SUMS-macos-arm64.txt`, `macos-arm64-build-info.json` and
+`macos-arm64-build-inputs.json`, five of the release's 26 files.
+`build-596.1-6df976a9405b` was the first release to carry a Mac package;
+the archive joined it with UPD-005. The
 release's notes have a macOS paragraph; the image's `START-HERE.txt` is
 `scripts/port/macos/START-HERE.txt`.
 

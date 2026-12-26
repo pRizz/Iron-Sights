@@ -49,6 +49,9 @@ class Platforms(unittest.TestCase):
         self.assertEqual(stats.platform_of("Iron-Sights-steamdeck-i686.zip"), "steamdeck")
         self.assertEqual(stats.platform_of("Iron-Sights-macos-arm64.dmg"), "macos")
 
+    def test_the_macs_update_archive_counts_as_a_mac_download(self):
+        self.assertEqual(stats.platform_of("Iron-Sights-macos-arm64-update.tar.gz"), "macos")
+
     def test_checksums_and_build_records_are_not_packages(self):
         for name in ("SHA256SUMS-linux.txt", "windows-x64-build-info.json", "linux-build-inputs.json",
                      "build-provenance.sigstore.json", "SHA256SUMS-macos-arm64.txt"):
