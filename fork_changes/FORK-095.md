@@ -435,3 +435,29 @@ as it counts every other platform's updater fetches. It lists what it
 needs from the owner: leave for four notary submissions, leave to put the
 probe in `/Applications` and `~/Applications` while measuring, and the
 five minutes.
+
+**UPD-005 Task 1: the probe (2026-12-26).**
+[`update_probe.py`](../scripts/port/update_probe.py) builds, starts, reads
+and cleans up after a small app,
+[`macos/update_probe.c`](../scripts/port/macos/update_probe.c), that does
+to its own bundle what the Mac's updater would have to. It is never the
+game: `Iron Sights Update Probe.app`, with its own identifier and its own
+folder in Application Support, and no game file changed. The probe takes
+its commands from `command.txt` and answers in `report.txt`. It removes
+`command.txt` before running it, so a swapped-in copy does not repeat the
+swap, and leaves the lines after a `start` for the copy it starts. A swap
+whose second rename fails is undone, which is a line of its own
+(`verb=restore`). The runner starts it only through Launch Services, in the
+background (`open -g -n -W`), with a deadline. `clean` finds copies by name
+and by the executable inside them, since a swap keeps the old bundle under
+another name; it keeps the two builds and says so. Validation, on macOS
+27.2.1 (Apple Silicon) with ad hoc signatures only:
+[`test_update_probe.py`](../scripts/port/test_update_probe.py) (12 tests,
+also in CI's `tests` job); `build`; `run launched`, which reported
+`version=1 ... verb=launched result=ok`; `clean --check` after `clean`; and
+each command but `dock` run once in scratch copies under `build/`, with the
+front app unchanged. `dock` was not run, since it shows an icon: only its
+argument check and its AppKit messages' types were. Nothing was notarized,
+signed with an identity or written to an Applications folder, and nothing
+here measures the guard on installed apps; the `--notarize` path has not
+been run.
