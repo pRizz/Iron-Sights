@@ -49,7 +49,8 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from macos_build import deployment_target  # noqa: E402  (beside this file)
-from package_linux import TRUE, UNSHIPPABLE_OPTIONS, cache_options, refuse_comparison_build  # noqa: E402
+from package_linux import (TRUE, UNSHIPPABLE_OPTIONS, cache_options, option_is_on,  # noqa: E402
+                           refuse_comparison_build)
 import package_identity  # noqa: E402  (beside this file)
 import package_macos_checks as checks  # noqa: E402
 import notarize_macos  # noqa: E402  (beside this file)
@@ -59,6 +60,8 @@ STEP_SECONDS = 300
 IMAGE_SECONDS = 600
 BUILD_INFO_NAME = "macos-arm64-build-info.json"
 IDENTITY_LINE = re.compile(r'^\s*\d+\) ([0-9A-F]{40}) "(.+)"$', re.MULTILINE)
+# Words only the updater's code holds (port_update_ui.c), so a game with them has the updater.
+UPDATER_MARK = b"; this copy cannot update itself"
 KINDS = (("Developer ID Application:", "developer-id"), ("Apple Development:", "development"))
 
 
@@ -164,13 +167,19 @@ def refuse_unshippable_tree(build: Path, target: str) -> Path:
 
 
 def refuse_updater_tree(build: Path) -> None:
-    """Raise when BUILD has the in-game updater, or takes a test's releases (UPD-006). The command
-    line asks this, not make_bundle, which the updater's end-to-end run calls for a test build."""
+    """Raise when BUILD has the in-game updater, or takes a test's releases (UPD-006), by its cache
+    or by the game itself, which a cache changed since does not describe. The command line asks
+    this, not make_bundle, which the updater's end-to-end run calls for a test build."""
     options = cache_options(build)
-    if options.get("GE_UPDATE_TEST", "OFF").upper() in TRUE:
-        raise ValueError(f"{build} is an updater test build (GE_UPDATE_TEST=ON): it is never shipped")
-    if options.get("GE_MAC_UPDATER", "OFF").upper() in TRUE:
-        raise ValueError(f"{build} is a build with the in-game updater (GE_MAC_UPDATER=ON):"
+    if option_is_on(options, "GE_UPDATE_TEST"):
+        raise ValueError(f"{build} is an updater test build (GE_UPDATE_TEST={options['GE_UPDATE_TEST']}):"
+                         " it is never shipped")
+    if option_is_on(options, "GE_MAC_UPDATER"):
+        raise ValueError(f"{build} is a build with the in-game updater (GE_MAC_UPDATER={options['GE_MAC_UPDATER']}):"
+                         " it is not shipped before UPD-008")
+    game = build / checks.EXECUTABLE
+    if game.is_file() and UPDATER_MARK in game.read_bytes():
+        raise ValueError(f"{game} holds the in-game updater, whatever the tree's cache says:"
                          " it is not shipped before UPD-008")
 
 

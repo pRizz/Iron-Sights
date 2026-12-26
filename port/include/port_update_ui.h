@@ -20,6 +20,14 @@ void portUpdateOptionsLoad(void);
  * install in the front end. */
 void portUpdateFrame(void);
 
+#ifdef __APPLE__
+/* boss.c, between two stages and before NEXT becomes the current one, on the
+ * game thread. Unless NEXT is the title, the worker may no longer swap the app;
+ * a swap already begun is waited for (10 seconds at most) and restarts the game
+ * from here when it installed. */
+void portUpdateLeaveStage(int next);
+#endif
+
 /* front.c's legal screen, each frame: 1 while the launch's Automatic run
  * holds the screen. pressed is player 1's buttons this frame (Esc, a click
  * and every pad button arrive as one), which skips it unless the install

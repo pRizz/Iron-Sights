@@ -49,6 +49,7 @@ static int sLaunch, sLaunchForce;
  * worker can run. */
 #ifdef __APPLE__
 #define NOTE_ROOT (sReady ? sRoot : portRootPath(""))
+static _Thread_local int tOnWorker;  /* set while verifyApp notes */
 #else
 #define NOTE_ROOT portRootPath("")
 #endif
@@ -72,6 +73,9 @@ void portUpdateAppNote(const char *fmt, ...)
         !portUpdateMakeParents(path)) {
         return;
     }
+#ifdef __APPLE__
+    if (!tOnWorker)  /* the game thread's alone: two at once could lose the old log */
+#endif
     if (stat(path, &st) == 0 && st.st_size > LOG_LIMIT) {
         portUpdateReplace(path, old);
     }
@@ -126,8 +130,10 @@ static int verifyApp(const char *app, char *reason, size_t reasonsize)
     clock_gettime(CLOCK_MONOTONIC, &from);
     meets = portMacCodeMeets(app, NULL, reason, reasonsize);
     clock_gettime(CLOCK_MONOTONIC, &to);
+    tOnWorker = 1;
     portUpdateAppNote("signature check: %ld ms",
                       (long) ((to.tv_sec - from.tv_sec) * 1000 + (to.tv_nsec - from.tv_nsec) / 1000000));
+    tOnWorker = 0;
     return meets;
 }
 #endif

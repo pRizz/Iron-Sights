@@ -1263,25 +1263,49 @@ headless or comparison build compiles no updater file, as before.
   data root, not from `portRootPath`'s one buffer.
 - The restart is the updater's own `execv` of the executable at its path,
   which holds the new build after a swap in place.
-- An install is offered when the copy is eligible, its app and the app's
-  folder can be written (`portMacAppReplaceable`), and `state.txt`'s `no_swap`
-  does not name it. Permissions are asked once a run; `no_swap` is compared at
-  every look, so a refusal by the system shows at once. A Mac makes no
-  `.update-write-test`, here or in the run.
-- `may_swap` answers whether the game was in the front end at its last frame,
-  which the game thread records for the worker. While a mission loads no frame
-  passes, so for that moment the answer is still the menu's; a swap then would
-  be reported as an install that starts next time.
+- An install is offered when the copy is eligible and nothing says it cannot
+  replace itself. The three reasons, in the order they are asked: `its folder
+  cannot be written` (`portMacAppReplaceable`), `the app is on another disk
+  than its data` (`portMacSameDisk`, against `Data/Updates/`) and `the system
+  refused an earlier swap` (`state.txt`'s `no_swap` names it). The first two
+  are asked once a run, the mark at every look. The page then shows
+  "(read-only)", and a launch's install becomes a check, with one note: `this
+  copy cannot replace itself: <reason>`. `--update-now` still tries a marked
+  copy. A swap that succeeds clears the mark; short of moving the app, that is
+  the only way it is cleared. A Mac makes no `.update-write-test`, here or in
+  the run.
+- No swap happens once a mission is loading. The worker and the game move one
+  shared state, each by compare-and-swap: the worker from "front end" to
+  "swapping", or it is refused and the build waits for the next launch; the
+  game, leaving the title, from "front end" to "away". When the game finds a
+  swap begun it waits for it, at most 10 seconds, and collects the run while
+  the title is still the current stage, so an install restarts the game
+  before the load. Past the deadline it notes `the swap did not finish in
+  time` and the mission loads; only then can a swap end under a mission, which
+  is reported as an install that starts next time.
+- *A shared hook in an upstream file:* `bossMainloop` in
+  [`src/boss.c`](../src/boss.c) calls `portUpdateLeaveStage` just before the
+  next stage becomes the current one, under `GE_UPDATER` and `__APPLE__`. An
+  upstream merge must keep it before that assignment.
+
+The handshake's states and the install rule are pure functions, in
+[`port_update_gate.c`](../port/src/port_update_gate.c), which every build with
+the updater compiles and only a Mac calls.
 
 The tools: `macos_build.py --define NAME=VALUE` (repeatable) adds to the
 game's configure line and is listed under `defines` in `macos-build.json`.
 `package_macos.py`'s command refuses a tree with `GE_MAC_UPDATER=ON` until
-UPD-008 and one with `GE_UPDATE_TEST=ON` always; `make_bundle` and the signing
-functions do not, for the end-to-end run. Its refusals and a failure to make
+UPD-008 and one with `GE_UPDATE_TEST=ON` always, any value CMake does not take
+for false counting as on, and then a game that holds words only the updater's
+code has, whatever the cache says; `make_bundle` and the signing functions ask
+neither, for the end-to-end run. Its refusals and a failure to make
 the update archive are now messages, as is an image missing beside its sums.
 Case (g) of `macos_platform.py` reads the CMake cache beside the executable
 and expects, from a tree with the updater, one `ge: update:` line ending
-`this copy cannot update itself`. Tests are in
+`this copy cannot update itself`. That line is what the case proves of the
+updater: `GE_FRAMES` stops any launch's check, and the updater is not pointed
+at the case's local server, whose silence speaks for the two packs only. Tests
+are in
 [`test_package_macos_updater.py`](../scripts/port/test_package_macos_updater.py),
 which CI runs.
 
@@ -1296,11 +1320,29 @@ Checks, on the Mac: debug video trees with the option on (and
 hold no `portUpdate` symbol, and the default video tree's compile commands are
 the same as before. The platform check passes on all three (16, 16 and 7
 cases). The updater tree logged `ge: update: a local build never updates; this
-copy cannot update itself` and asked the local server for nothing.
+copy cannot update itself`.
 `test_update.sh`, `test_macos_host.sh`, `test_harness_widths.sh`, the
 packager's, builder's and platform cases' tests and the settings checks pass.
-What Windows and Linux compile of the two shared files is unchanged once the
-`__APPLE__` parts are removed (compared as text). Not yet measured: an install
-in a real Mac game, and so the restart, the signature check's time, `may_swap`
-and the read-only page there (the end-to-end run is next); a Windows or Linux
-build with these edits; and the 64-bit gate, which is run before the push.
+`port_update_startup.c`, `port_update_ui.c` and `boss.c` preprocess to the
+same text as before Task 5 for 64-bit and 32-bit Linux and 32-bit Windows
+(MinGW). Not yet measured: an install in a real Mac game, and so the restart,
+the signature check's time, the wait in `boss.c` and the read-only page there
+(the end-to-end run is next); a Windows or Linux build with these edits; and
+the 64-bit gate, which is run before the push.
+
+*What Task 5's review found.* In the first version (82d5117d) the worker read a
+flag set at the last title frame. It stayed set while a mission loaded, so a
+swap could land there and leave the mission running from the kept app; asking
+again would only have narrowed that, hence the handshake. A launch's install
+did not ask whether the app could be replaced, and so would have downloaded
+the whole app at every due check only to fail. An app on another disk than its
+data was offered an install that could not succeed. The packager took only
+`ON` and its like for on, while CMake takes `2` as well, and never looked at
+the game. Smaller: `has_updater` now follows CMake's condition (video, no
+`GE_COMPARE`), and the worker's note no longer rotates `log.txt`, which two
+threads could have done at once. `test_update_gate.c` asks every state with
+every event, both orders of the race and all sixteen answers of the install
+rule; each rule, removed, fails a test. The compare-and-swap loop, the wait
+and the launch's choice around them have no test of their own yet. On the Mac
+used, `/usr/bin` reports the same disk number as the player's folders, so the
+disk test's refused case is `/dev`.

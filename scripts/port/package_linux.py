@@ -28,6 +28,8 @@ STEAM_ART = tuple(ROOT / "scripts/port/linux/steam-art" / name for name in ("cov
 # A library resolved from one of these folders is 32-bit; an x86_64 package never loads one.
 FOREIGN_LIBDIR = re.compile(r"/(i386[^/]*|lib32)/")
 TRUE = ("ON", "TRUE", "YES", "Y", "1")
+# What CMake's if() takes for false, with anything ending -NOTFOUND.
+FALSE = ("", "0", "OFF", "NO", "FALSE", "N", "IGNORE", "NOTFOUND")
 # Cache options a shipped build must not have on, with what such a build is.
 # A system GL driver built with a newer GCC loads into the game's process and needs the system's newer
 # C++ runtime (Mesa 25.2's libLLVM needs GLIBCXX_3.4.32); a bundled older copy loaded first breaks it.
@@ -170,6 +172,13 @@ def cache_options(build):
         if separator and not line.startswith(("#", "//")):
             options[name.split(":")[0]] = value.strip()
     return options
+
+
+def option_is_on(options, name):
+    """Whether CMake's if(NAME) holds for NAME in cache_options' OPTIONS: any value but a false
+    constant is on, `2` as well as `ON`; an absent option is off."""
+    value = options.get(name, "").upper()
+    return value not in FALSE and not value.endswith("-NOTFOUND")
 
 
 def has_symbol(path, name):

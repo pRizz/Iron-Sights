@@ -20,6 +20,9 @@
 #include "port_update.h"
 #include "port_update_app.h"
 #include "port_update_files.h"
+#ifdef __APPLE__
+#include "port_update_gate.h"
+#endif
 #include "port_update_ui.h"
 
 extern s32 portIniWriteStrs(const char *section, const char *const *keys, const char *const *vals, s32 n);
@@ -28,6 +31,10 @@ extern s32 portInputP1PromptDevice(void);
 /* A launch run that the legal screen has not held by then (a harness that
  * boots straight into a stage) no longer waits for it. */
 #define LAUNCH_HOLD_FRAMES 600
+#ifdef __APPLE__
+/* How long a mission's load waits for a swap, which is two renames. */
+#define SWAP_WAIT_MS 10000
+#endif
 
 /* ---- the option ----------------------------------------------------------- */
 
@@ -76,7 +83,7 @@ static struct {
     SDL_atomic_t kbytes;  /* package KB received */
     SDL_atomic_t cancel;
 #ifdef __APPLE__
-    SDL_atomic_t frontEnd;  /* inFrontEnd() as of the last frame, for the worker */
+    SDL_atomic_t gate;    /* enum PortUpdateGate: the worker's swap or a mission's load */
 #endif
     struct PortUpdateEnv env;
     int kind, force, launch, result;
@@ -85,6 +92,9 @@ static struct {
 
 static struct PortUpdateState sState;
 static int sStarted, sEligible = -1, sWritable = -1;
+#ifdef __APPLE__
+static int sSameDisk = -1;
+#endif
 static long sPendingBuild;     /* installed while in a mission: used at the next start */
 static long sFrames, sHeldAt;  /* frames seen, and the last the legal screen held */
 
@@ -103,11 +113,24 @@ static int cancelled(void *user)
 }
 
 #ifdef __APPLE__
-/* A Mac's swap moves the running app itself, so never under a mission. */
+/* Moves the gate by EVENT, in one step for both threads; returns the state it
+ * was in. */
+static int gate(int event)
+{
+    int was;
+
+    do {
+        was = SDL_AtomicGet(&sRun.gate);
+    } while (!SDL_AtomicCAS(&sRun.gate, was, portUpdateGateNext(was, event)));
+    return was;
+}
+
+/* A Mac's swap moves the running app itself, so never under a mission. Once
+ * granted, no mission loads until the run is collected. */
 static int maySwap(void *user)
 {
     (void) user;
-    return SDL_AtomicGet(&sRun.frontEnd) != 0;
+    return gate(PORT_UPDATE_GATE_ASK) == PORT_UPDATE_GATE_FRONT;
 }
 #endif
 
@@ -144,23 +167,64 @@ static int eligible(void)
     return sEligible;
 }
 
+#ifdef __APPLE__
+/* The app is on the disk of Data/Updates/, where it is swapped from. */
+static int onDataDisk(const struct PortUpdateEnv *env)
+{
+    struct PortUpdatePaths paths;
+
+    if (!portUpdatePaths(env, &paths)) {
+        return 0;
+    }
+    portUpdateMakeParents(paths.state);  /* or, where it cannot be made, the root says */
+    return portMacSameDisk(env->bundle, portUpdateExists(paths.dir) ? paths.dir : env->root);
+}
+
+/* enum PortUpdateReplace. The app is asked about, never written to; the system
+ * is asked once a run. A mark (no_swap) may be set by any run, so it is
+ * compared each time. */
+static int replaceRule(void)
+{
+    const struct PortUpdateEnv *env = portUpdateAppEnv();
+
+    if (!eligible() || env->bundle == NULL) {
+        return PORT_UPDATE_REPLACE_INELIGIBLE;
+    }
+    if (sWritable < 0) {
+        sWritable = portMacAppReplaceable(env->bundle);
+        sSameDisk = onDataDisk(env);
+    }
+    return portUpdateReplaceRule(1, sWritable, sSameDisk, SDL_strcmp(sState.no_swap, env->bundle) == 0);
+}
+
+/* 1 when the launch's install may install; else it only checks, and says why. */
+static int launchInstalls(int force)
+{
+    const int rule = replaceRule();
+    const char *reason = portUpdateReplaceReason(rule);
+
+    if (portUpdateLaunchMayInstall(rule, force)) {
+        return 1;
+    }
+    if (reason != NULL) {
+        portUpdateAppNote("this copy cannot replace itself: %s", reason);
+    }
+    return 0;
+}
+#endif
+
 /* The program folder takes new files (an AppImage is replaced beside
- * $APPIMAGE, which the swap checks itself). A Mac's app is asked about, never
- * written to, and one the system refused to swap (no_swap, which a run may set
- * at any time, so it is not cached) cannot be replaced. */
+ * $APPIMAGE, which the swap checks itself). */
 static int canInstall(void)
 {
+#ifdef __APPLE__
+    return replaceRule() == PORT_UPDATE_REPLACE_OK;
+#else
     const struct PortUpdateEnv *env = portUpdateAppEnv();
 
     if (!eligible()) {
         return 0;
     }
-#ifdef __APPLE__
-    if (sWritable < 0) {
-        sWritable = env->bundle != NULL && portMacAppReplaceable(env->bundle);
-    }
-    return sWritable && SDL_strcmp(sState.no_swap, env->bundle) != 0;
-#else
     if (sWritable < 0) {
         sWritable = env->appimage != NULL || portUpdateFolderWritable(env->exe_dir);
     }
@@ -239,6 +303,9 @@ static void collect(void)
                       sRun.msg);
     readState();
     sRun.launch = 0;
+#ifdef __APPLE__
+    gate(PORT_UPDATE_GATE_COLLECT);
+#endif
     SDL_AtomicSet(&sRun.done, 0);
     SDL_AtomicSet(&sRun.busy, 0);
     if (result != PORT_UPDATE_INSTALLED) {
@@ -253,11 +320,32 @@ static void collect(void)
     portUpdateAppNote("build %ld is installed; it starts next time", sPendingBuild);
 }
 
+#ifdef __APPLE__
+void portUpdateLeaveStage(int next)
+{
+    const Uint32 from = SDL_GetTicks();
+
+    if (next == LEVELID_TITLE || gate(PORT_UPDATE_GATE_LEAVE) != PORT_UPDATE_GATE_SWAPPING) {
+        return;
+    }
+    while (!SDL_AtomicGet(&sRun.done)) {
+        if (SDL_GetTicks() - from >= SWAP_WAIT_MS) {
+            portUpdateAppNote("the swap did not finish in time");
+            return;
+        }
+        SDL_Delay(1);
+    }
+    collect();  /* still the title here, so an install restarts the game */
+}
+#endif
+
 void portUpdateFrame(void)
 {
     sFrames++;
 #ifdef __APPLE__
-    SDL_AtomicSet(&sRun.frontEnd, inFrontEnd());
+    if (inFrontEnd()) {
+        gate(PORT_UPDATE_GATE_TITLE_FRAME);
+    }
 #endif
     if (!sStarted) {
         int force, launch;
@@ -272,8 +360,14 @@ void portUpdateFrame(void)
         env = portUpdateAppEnv();
         if (launch != PORT_UPDATE_LAUNCH_NONE && env != NULL &&
             (force || portUpdateCheckDue(env->now, sState.last_check))) {
+#ifdef __APPLE__
+            const int install = launch == PORT_UPDATE_LAUNCH_INSTALL && launchInstalls(force);
+
+            start(install ? RUN_INSTALL : RUN_CHECK, force, install, 1);
+#else
             start(launch == PORT_UPDATE_LAUNCH_INSTALL ? RUN_INSTALL : RUN_CHECK, force,
                   launch == PORT_UPDATE_LAUNCH_INSTALL, 1);
+#endif
         }
     }
     if (sRun.launch && sHeldAt == 0 && sFrames > LAUNCH_HOLD_FRAMES) {

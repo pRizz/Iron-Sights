@@ -877,7 +877,9 @@ game that is not arm64 alone, a `build-info.json` that does not name
 that file records (Homebrew's is refused), or a `minos` other than the
 deployment target. The command also refuses a tree with the in-game
 updater (`GE_MAC_UPDATER=ON`), until UPD-008, and an updater test build
-(`GE_UPDATE_TEST=ON`), always. It then checks the bundle, writes the update archive
+(`GE_UPDATE_TEST=ON`), always; any value CMake does not take for false counts
+as on, and a game that holds the updater's code is refused whatever the cache
+says. It then checks the bundle, writes the update archive
 and the image, checks the image attached read-only and the archive
 against the app on it, and prints the image's path; a problem is
 printed as `package_macos: ...` and it exits 1. The check prints a line a

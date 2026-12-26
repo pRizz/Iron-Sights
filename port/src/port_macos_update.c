@@ -166,3 +166,11 @@ int portMacAppReplaceable(const char *app)
      * must be writable too. */
     return access(parent, W_OK | X_OK) == 0 && access(app, W_OK) == 0;
 }
+
+int portMacSameDisk(const char *a, const char *b)
+{
+    struct stat first;
+    struct stat second;
+
+    return stat(a, &first) == 0 && stat(b, &second) == 0 && first.st_dev == second.st_dev;
+}

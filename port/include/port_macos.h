@@ -165,11 +165,15 @@ const char *portMacIniDisplayModeWritten(const char *section, const char *const 
  *
  * portMacAppReplaceable: 1 when app's folder and app itself both take a
  * rename by this user, by their permissions. Writes nothing. A refusal the
- * system makes for another reason is only met by the rename itself. */
+ * system makes for another reason is only met by the rename itself.
+ *
+ * portMacSameDisk: 1 when both paths exist and are on one disk (st_dev), as
+ * a rename between them needs; links are followed. */
 size_t portMacBundlePath(char *out, size_t size);
 size_t portMacBundlePathOf(const char *exePath, char *out, size_t size);
 int portMacCodeMeets(const char *app, const char *maybe_reference, char *reason, size_t reasonsize);
 int portMacAppReplaceable(const char *app);
+int portMacSameDisk(const char *a, const char *b);
 
 #ifdef GE_VIDEO
 /* The system pointer over the game's window (MAC-002). SDL hides it by

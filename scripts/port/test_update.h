@@ -95,4 +95,7 @@ int journalHas(const struct Case *c, const char *text);
 /* test_update_bundle_recover.c: its rollback and confirmation, and two copies. */
 void runBundleRecoverTests(const char *fixture);
 
+/* test_update_gate.c: the Mac's handshake and what it may replace. */
+void runGateTests(void);
+
 #endif

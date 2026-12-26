@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_play_run  # noqa: E402  (beside this file)
-from package_linux import TRUE, cache_options  # noqa: E402  (beside this file)
+from package_linux import cache_options, option_is_on  # noqa: E402  (beside this file)
 
 if TYPE_CHECKING:
     from macos_platform import Context
@@ -408,8 +408,11 @@ def case_unwritable_folder(context: 'Context') -> list[str]:
 
 def has_updater(executable: Path) -> bool:
     """Whether EXECUTABLE is in a build tree with the in-game updater, by the CMake cache beside
-    it. A packaged game has none beside it, and package_macos.py refuses a tree with the updater."""
-    return cache_options(executable.parent).get('GE_MAC_UPDATER', 'OFF').upper() in TRUE
+    it and CMakeLists.txt's rule (GE_MAC_UPDATER_BUILT). A packaged game has no cache beside it,
+    and package_macos.py refuses a tree with the updater."""
+    options = cache_options(executable.parent)
+    return (option_is_on(options, 'GE_MAC_UPDATER') and option_is_on(options, 'GE_VIDEO')
+            and not option_is_on(options, 'GE_COMPARE'))
 
 
 def download_problems(log: str, requests: list[str], updater: bool = False) -> list[str]:
@@ -464,8 +467,9 @@ def case_nothing_downloads_unasked(context: 'Context') -> list[str]:
     """(g) The stand-in bundle with automatic updates in its midas.ini and both packs' addresses
     naming the local fixture asks the fixture for nothing, since no pack is fetched before the
     player consents (this midas.ini records no consent). Automatic updates ask nothing either: a
-    default tree has no updater and logs no line of it, and one with it (GE_MAC_UPDATER) logs only
-    that this copy cannot update itself."""
+    default tree has no updater and logs no line of it. One with it (GE_MAC_UPDATER) logs only that
+    this copy cannot update itself; that line is the evidence there, since GE_FRAMES stops every
+    launch's check and the updater is not pointed at the fixture."""
     program = place_bundle(context)
     home = context.folder/'home g'
     root = home/PLAYER_FOLDER

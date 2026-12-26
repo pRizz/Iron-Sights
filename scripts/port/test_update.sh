@@ -20,6 +20,7 @@ for width in $widths; do
         -std=gnu11 -Wall -Wextra -Werror -Iport/include -Iport/src \
         scripts/port/test_update.c scripts/port/test_update_bundle.c \
         scripts/port/test_update_bundle_swap.c scripts/port/test_update_bundle_recover.c \
+        scripts/port/test_update_gate.c port/src/port_update_gate.c \
         port/src/port_update.c \
         port/src/port_update_core.c port/src/port_update_archive.c port/src/port_update_files.c \
         port/src/port_update_sha256.c port/src/port_update_bundle.c \

@@ -45,6 +45,9 @@
 #include <stdlib.h>
 #include "port_dyn.h" /* FORK-146: portDynRoom */
 #include "port_lp64_budget.h" /* LP64-006 Task 11: portLp64StageBudget */
+#if defined(GE_UPDATER) && defined(__APPLE__)
+#include "port_update_ui.h" /* FORK-095: portUpdateLeaveStage */
+#endif
 #endif
 
 #ifndef TARGET_N64
@@ -968,6 +971,9 @@ void bossMainloop(void)
         if(1);
 #endif
 
+#if defined(GE_UPDATER) && defined(__APPLE__)
+        portUpdateLeaveStage(g_MainStageNum); /* FORK-095: no swap of the app under a mission */
+#endif
         g_StageNum = g_MainStageNum;
         g_MainStageNum = LEVELID_NONE;
     }

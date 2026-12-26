@@ -1,0 +1,46 @@
+/* The Mac updater's two rules (port_update_gate.h): the handshake between the
+ * worker's swap and a mission's load, and what may be replaced. */
+#include <stddef.h>
+
+#include "port_update_gate.h"
+
+int portUpdateGateNext(int state, int event)
+{
+    const int swapping = state == PORT_UPDATE_GATE_SWAPPING || state == PORT_UPDATE_GATE_SWAPPING_AWAY;
+
+    switch (event) {
+    case PORT_UPDATE_GATE_TITLE_FRAME:
+        return swapping ? PORT_UPDATE_GATE_SWAPPING : PORT_UPDATE_GATE_FRONT;
+    case PORT_UPDATE_GATE_ASK:
+        return state == PORT_UPDATE_GATE_FRONT ? PORT_UPDATE_GATE_SWAPPING : state;
+    case PORT_UPDATE_GATE_LEAVE:
+        return swapping ? PORT_UPDATE_GATE_SWAPPING_AWAY : PORT_UPDATE_GATE_AWAY;
+    case PORT_UPDATE_GATE_COLLECT:
+        /* back to what the game last said */
+        return state == PORT_UPDATE_GATE_SWAPPING ? PORT_UPDATE_GATE_FRONT :
+               state == PORT_UPDATE_GATE_SWAPPING_AWAY ? PORT_UPDATE_GATE_AWAY : state;
+    default:
+        return state;
+    }
+}
+
+int portUpdateReplaceRule(int eligible, int replaceable, int sameDisk, int marked)
+{
+    return !eligible ? PORT_UPDATE_REPLACE_INELIGIBLE : !replaceable ? PORT_UPDATE_REPLACE_LOCKED :
+           !sameDisk ? PORT_UPDATE_REPLACE_OTHER_DISK : marked ? PORT_UPDATE_REPLACE_MARKED : PORT_UPDATE_REPLACE_OK;
+}
+
+const char *portUpdateReplaceReason(int rule)
+{
+    switch (rule) {
+    case PORT_UPDATE_REPLACE_LOCKED:     return "its folder cannot be written";
+    case PORT_UPDATE_REPLACE_OTHER_DISK: return "the app is on another disk than its data";
+    case PORT_UPDATE_REPLACE_MARKED:     return "the system refused an earlier swap";
+    default:                             return NULL;
+    }
+}
+
+int portUpdateLaunchMayInstall(int rule, int force)
+{
+    return rule == PORT_UPDATE_REPLACE_OK || (rule == PORT_UPDATE_REPLACE_MARKED && force);
+}
