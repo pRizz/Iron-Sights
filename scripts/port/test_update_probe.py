@@ -1,4 +1,5 @@
-"""Tests for the update probe's runner (UPD-005 Task 1): its texts, command lines and cleaning.
+"""Tests for the update probe's runner (UPD-005 Tasks 1 and 2): its texts, command lines, cleaning
+and how a case reads what it measured. The cases themselves need a Mac and a notarized probe.
 
 They start nothing and need no Mac, so CI's tests job runs them on Linux.
 """
@@ -13,6 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_macos_checks as checks  # noqa: E402  (beside this file)
 import update_probe as probe  # noqa: E402
+import update_probe_reading as reading  # noqa: E402
 
 LINE = "version=1 pid=77 self=/A p/P.app verb=swap-bundle result=errno:13:EACCES ms=2\n"
 
@@ -189,6 +191,91 @@ class Cleaning(unittest.TestCase):
         self.assertEqual(statuses, [0, 1])
 
 
+APP_INFO = '''"Iron Sights Update Probe" ASN:0x0-0x5a15a1:
+    bundleID="io.github.prizz.iron-sights.update-probe"
+    bundle path="/w/a b/P.app"
+    executable path="/w/a b/P.app/Contents/MacOS/UpdateProbe"
+    pid = 77 token=[sess=100002 pid=77 uid:501] type="Foreground" flavor=3 Version="2" fileType="APPL"
+'''
+
+
+class Reading(unittest.TestCase):
+    def lines(self) -> list:
+        return probe.parse_report(LINE)
+
+    def test_an_answer_is_the_result_and_its_time(self):
+        # Act and assert
+        self.assertEqual(probe.answer(self.lines(), "swap-bundle"), ("errno:13:EACCES", "2"))
+
+    def test_a_command_with_no_line_has_no_answer(self):
+        # Act and assert
+        self.assertEqual(probe.answer(self.lines(), "verify"), probe.NO_ANSWER)
+
+    def test_another_versions_line_is_not_the_answer(self):
+        # Act and assert
+        self.assertEqual(probe.answer(self.lines(), "swap-bundle", version="2"), probe.NO_ANSWER)
+
+    def test_silence_is_neither_accepted_nor_refused(self):
+        # Act and assert
+        self.assertEqual((probe.accepted(probe.NO_ANSWER), probe.refused(probe.NO_ANSWER)), (False, False))
+
+    def test_a_status_is_a_refusal(self):
+        # Act and assert
+        self.assertTrue(probe.refused(reading.Answer("status:-67054", "9")))
+
+    def test_launch_services_record_is_read(self):
+        # Act and assert
+        self.assertEqual(probe.app_info(APP_INFO), probe.Seen("77", "/w/a b/P.app", "Foreground", "2"))
+
+    def test_an_app_launch_services_does_not_know_is_nothing(self):
+        # Act and assert
+        self.assertIsNone(probe.app_info(""))
+
+
+class Tables(unittest.TestCase):
+    def rows(self) -> list:
+        return [probe.Row("one", "ok", "-", "ok", True), probe.Row("two", "no answer", "-", "ok", False),
+                probe.Row("three", "status:1", "-", "recorded", None)]
+
+    def test_only_a_row_against_the_design_is_a_problem(self):
+        # Act
+        problems = probe.disagreements(self.rows())
+
+        # Assert
+        self.assertEqual(problems, ["two: the design expects ok; the probe: no answer; the system: -"])
+
+    def test_a_table_says_how_each_row_stands(self):
+        # Act
+        endings = [line.split(" | ")[-1] for line in probe.table(self.rows()).splitlines()[2:]]
+
+        # Assert
+        self.assertEqual(endings, ["yes |", "NO |", "recorded |"])
+
+
+class ReadOnly(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.folder = Path(temporary.name) / "locked"
+        self.folder.mkdir(mode=0o755)
+
+    def mode(self) -> int:
+        return self.folder.stat().st_mode & 0o777
+
+    def test_the_folder_refuses_writes_meanwhile(self):
+        # Act and assert
+        with probe.read_only(self.folder):
+            self.assertEqual(self.mode(), 0o555)
+
+    def test_the_mode_comes_back_when_the_case_fails(self):
+        # Act
+        with self.assertRaises(probe.ProbeFailed), probe.read_only(self.folder):
+            raise probe.ProbeFailed("the case failed")
+
+        # Assert
+        self.assertEqual(self.mode(), 0o755)
+
+
 class Leave(unittest.TestCase):
     def test_a_case_that_writes_to_applications_needs_the_owners_leave(self):
         # Arrange
@@ -203,9 +290,25 @@ class Leave(unittest.TestCase):
         # Assert
         measure.assert_not_called()
 
-    def test_launched_needs_no_leave(self):
+    def test_a_session_case_needs_no_leave(self):
         # Act and assert
-        self.assertFalse(probe.CASES["launched"].applications)
+        for name in ("launched", "home", "unwritable", "verify", "moved-start"):
+            self.assertFalse(probe.CASES[name].applications)
+
+    def test_what_the_probe_said_is_shown_when_a_case_breaks_off(self):
+        # Arrange
+        measure = mock.Mock(side_effect=probe.ProbeFailed("it had not exited"))
+        folders, shown = probe.Folders(Path("/build"), Path("/work")), io.StringIO()
+        self.enterContext(mock.patch.object(probe, "SUPPORT", Path("/no such folder")))
+        self.enterContext(mock.patch.object(probe, "report_text", return_value=LINE))
+
+        # Act
+        with mock.patch.dict(probe.CASES, {"breaks": probe.Case(measure, applications=False)}):
+            with contextlib.redirect_stdout(shown), self.assertRaises(probe.ProbeFailed):
+                probe.run_case("breaks", folders, applications=False)
+
+        # Assert
+        self.assertEqual(shown.getvalue(), LINE)
 
 
 if __name__ == "__main__":

@@ -6,32 +6,45 @@ in Application Support; nothing here reads, moves or writes an installed Iron Si
 player's folder.
 
     python3 scripts/port/update_probe.py build [--identity NAME [--notarize --keychain-profile NAME]]
-    python3 scripts/port/update_probe.py run launched [--applications]
+    python3 scripts/port/update_probe.py run CASE [--applications]
     python3 scripts/port/update_probe.py report
     python3 scripts/port/update_probe.py clean [--all] [--check]
 
 build writes v1 and v2 of the probe under --output (build/mac/update-probe), signed ad hoc with no
 identity. run lays a case out under --work (its work folder), leaves the probe its commands in
 command.txt, starts it through Launch Services in the background and prints what it wrote to
-report.txt; it fails when that is not what the case expects. A case that writes to an Applications
+report.txt; it fails when that is not what the case expects. The cases: launched (the plumbing), home
+(the bundle swapped), unwritable (both swaps in a folder that refuses writes), verify (the signature
+check on seven copies and on the game's size) and moved-start (a moved app started both ways; it
+shows a Dock icon twice). Measure with the notarized builds: an ad hoc one is not what a player has.
+verify also needs the game's app, packaged ad hoc and never started:
+
+    python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/update-probe/game
+
+A case that writes to an Applications
 folder is refused without --applications, which says that the owner's leave was given. report prints
 the last run's lines. clean removes every copy, image and folder of the probe but the two builds,
 which later cases use; --all removes those too. --check removes nothing and fails while anything the
 same clean would remove is left.
 """
 import argparse
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 import plistlib
 import re
 import shutil
+import stat
 import subprocess
 import sys
+import time
 from typing import Callable, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from macos_build import deployment_target  # noqa: E402  (beside this file)
 import notarize_macos  # noqa: E402
 import package_macos  # noqa: E402
+from update_probe_reading import (NO_ANSWER, Row, Seen, accepted, answer, app_info,  # noqa: E402
+                                  disagreements, read_only, refused, table)
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "scripts/port/macos/update_probe.c"
@@ -48,6 +61,8 @@ RUN_SECONDS = 60
 # The bundle path may hold spaces, so self= runs to " verb=".
 REPORT_LINE = re.compile(r"version=(?P<version>\d+) pid=(?P<pid>\d+) self=(?P<self>.*) verb=(?P<verb>\S+)"
                          r" result=(?P<result>\S+) ms=(?P<ms>\d+)")
+DOCK_SECONDS = 8
+GAME_CHECKS = 5
 
 
 class ProbeFailed(Exception):
@@ -170,12 +185,196 @@ def start(app: Path, commands: list[tuple]) -> list[dict]:
     return parse_report(report_text()[before:])
 
 
+def concluded(rows: list[Row]) -> list[str]:
+    """Print a case's table and return its problems."""
+    print(table(rows))
+    return disagreements(rows)
+
+
+def short(text: str, folders: Folders) -> str:
+    """TEXT with the probe's paths from its own folders on, as a table has room for."""
+    for folder in (folders.work, folders.build):
+        text = text.replace(f"{folder}/", "")
+    return text
+
+
+SOUND = "codesign: accepted; spctl: accepted, notarized"
+
+
+def system_verdict(app: Path) -> str:
+    """What codesign and Gatekeeper say of APP; SOUND when both take it."""
+    seal = package_macos.checks.output("codesign", "--verify", "--deep", "--strict", app)
+    gate = package_macos.checks.output("spctl", "-a", "-t", "exec", "-vv", app)
+    words = {"codesign": "accepted", "spctl": "accepted, notarized"}
+    if seal.returncode != 0:
+        words["codesign"] = f"exit {seal.returncode}, {' / '.join(seal.stderr.strip().splitlines())}"
+    if notarize_macos.spctl_problems(gate.returncode, gate.stdout + gate.stderr, app):
+        words["spctl"] = f"exit {gate.returncode}, {' / '.join((gate.stdout + gate.stderr).strip().splitlines())}"
+    return "; ".join(f"{tool}: {said}" for tool, said in words.items()).replace(f"{app}: ", "")
+
+
+def empty_place(folders: Folders, folder: str) -> Path:
+    """Where a bundle is to be moved in the work folder's FOLDER, with nothing there."""
+    app = folders.work / folder / BUNDLE_NAME
+    if app.exists():
+        shutil.rmtree(app)
+    app.parent.mkdir(parents=True, exist_ok=True)
+    return app
+
+
+def opened_again(app: Path, folders: Folders, expected: bool) -> Row:
+    """Open APP once more: which version answers from its path. EXPECTED: the design counts on 2."""
+    try:
+        lines = start(app, [])
+    except ProbeFailed as error:
+        found, right = str(error), False
+    else:
+        found = "; ".join(f"version={line['version']} self={line['self']}" for line in lines) or NO_ANSWER.result
+        right = [(line["version"], line["self"]) for line in lines] == [("2", str(app))]
+    return Row("the app opened again", short(found, folders), "-", "version 2 at the same path",
+               right if expected else None)
+
+
 def launched(folders: Folders) -> list[str]:
     """The plumbing: v1 starts through Launch Services from its own path and reports."""
     app = lay_out(1, folders, "launched")
     found = [(line["version"], line["self"], line["verb"], line["result"]) for line in start(app, [])]
     expected = [("1", str(app), "launched", "ok")]
     return [] if found == expected else [f"the report holds {found}, not {expected}"]
+
+
+def home(folders: Folders) -> list[str]:
+    """v1 swaps its whole bundle for v2 in a folder the player can write to."""
+    app, staged = lay_out(1, folders, "home"), lay_out(2, folders, "home/staged")
+    kept = empty_place(folders, "home/kept")
+    said = answer(start(app, [("swap-bundle", staged, kept)]), "swap-bundle")
+    now, before = system_verdict(app), system_verdict(kept)
+    return concluded([
+        Row("swap-bundle, then the app at v1's path", said.result, now, f"ok; {SOUND}",
+            accepted(said) and now == SOUND),
+        Row("the bundle it kept (v1)", "-", before, SOUND, before == SOUND),
+        opened_again(app, folders, expected=True),
+    ])
+
+
+def owner(path: Path) -> str:
+    return f"{path.owner()}:{path.group()} {stat.S_IMODE(path.stat().st_mode):o}"
+
+
+def unwritable(folders: Folders) -> list[str]:
+    """Both swaps by a v1 whose folder refuses writes and whose own bundle is the player's."""
+    app, staged = lay_out(1, folders, "unwritable/locked"), lay_out(2, folders, "unwritable/staged")
+    kept = empty_place(folders, "unwritable/kept")
+    kept_contents = empty_place(folders, "unwritable/kept-contents") / "Contents"
+    kept_contents.parent.mkdir()
+    with read_only(app.parent):
+        owners = f"folder {owner(app.parent)}; app {owner(app)}"
+        bundle = answer(start(app, [("swap-bundle", staged, kept)]), "swap-bundle")
+        after_bundle = system_verdict(app)
+        contents = answer(start(app, [("swap-contents", staged, kept_contents)]), "swap-contents")
+        after_contents = system_verdict(app)
+        again = opened_again(app, folders, expected=False)
+    return concluded([
+        Row("who owns the folder and the app", "-", owners, "-", None),
+        Row("swap-bundle", bundle.result, after_bundle, "errno:13:EACCES", bundle.result == "errno:13:EACCES"),
+        Row("swap-contents", contents.result, after_contents, "open: is it a way in?",
+            False if contents == NO_ANSWER else None),
+        again,
+    ])
+
+
+def append_to_marker(app: Path) -> None:
+    with (app / "Contents/Resources/marker.txt").open("a") as marker:
+        marker.write("changed\n")
+
+
+def sign_again(app: Path, maybe_identity: package_macos.Identity | None) -> None:
+    """Replace APP's signature, with no timestamp asked of Apple's server."""
+    args = package_macos.codesign_args(app, maybe_identity, IDENTIFIER)
+    package_macos.run(*("--timestamp=none" if arg == "--timestamp" else arg for arg in args))
+
+
+def sign_for_development(app: Path) -> None:
+    listing = package_macos.checks.output("security", "find-identity", "-v", "-p", "codesigning").stdout
+    sign_again(app, package_macos.resolve_identity("Apple Development:", listing, development=True))
+
+
+# What is done to each copy of v2 before v1 checks it; only the first is to be accepted.
+COPIES: dict[str, Callable[[Path], object]] = {
+    "as built": lambda app: None,
+    "marker.txt changed": append_to_marker,
+    "a file added in Contents/Resources": lambda app: (app / "Contents/Resources/added.txt").write_text("added\n"),
+    "marker.txt removed": lambda app: (app / "Contents/Resources/marker.txt").unlink(),
+    "a file added in the bundle's root": lambda app: (app / "added.txt").write_text("added\n"),
+    "signed again ad hoc": lambda app: sign_again(app, None),
+    "signed again with the Apple Development identity": sign_for_development,
+}
+
+
+def verify(folders: Folders) -> list[str]:
+    """v1 checks seven copies of v2 against its own requirement, then the game's seal for the time."""
+    game = folders.build / "game" / package_macos.checks.BUNDLE_NAME
+    if not game.is_dir():
+        raise ProbeFailed(f"{game} is not there: package the game there first, as this file's opening says")
+    app = lay_out(1, folders, "verify/checker")
+    rows = []
+    for number, (name, alter) in enumerate(COPIES.items()):
+        copy = lay_out(2, folders, f"verify/{number}")
+        alter(copy)
+        said = answer(start(app, [("verify", copy)]), "verify")
+        right = accepted(said) if number == 0 else refused(said)
+        rows.append(Row(name, f"{said.result}, {said.ms} ms", system_verdict(copy),
+                        "ok" if number == 0 else "a refusal", right))
+    # a start for each: the game's check runs once in a process
+    for number in range(GAME_CHECKS):
+        said = answer(start(app, [("verify", game, "any")]), "verify")
+        rows.append(Row(f"the game's app, seal alone, {number + 1}", f"{said.result}, {said.ms} ms", "-", "ok",
+                        accepted(said)))
+    return concluded(rows)
+
+
+def watch(first: Future) -> list[Seen]:
+    """Each different record Launch Services held of a probe, until FIRST is done and none runs."""
+    seen = []
+    deadline = time.monotonic() + RUN_SECONDS
+    while time.monotonic() < deadline:
+        ended = first.done()  # asked before the processes: the copy it started is then among them
+        pids = package_macos.checks.output("pgrep", "-x", EXECUTABLE).stdout.split()
+        records = [app_info(package_macos.checks.output("lsappinfo", "info", "-app", pid).stdout) for pid in pids]
+        seen += [record for record in records if record is not None and record not in seen]
+        if ended and not pids:
+            return seen
+        time.sleep(0.05)
+    raise ProbeFailed(f"a probe still ran after {RUN_SECONDS} s; Launch Services held {seen}")
+
+
+def start_moved(how: str, folders: Folders) -> Row:
+    """v1 places v2 in another folder and starts it HOW; v2 shows in the Dock for a while."""
+    app = lay_out(1, folders, f"moved-start/{how}/from")
+    staged = lay_out(2, folders, f"moved-start/{how}/staged")
+    moved = empty_place(folders, f"moved-start/{how}/to")
+    before = len(report_text())
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(start, app, [("place", staged, moved), ("start", how, moved), ("dock", DOCK_SECONDS)])
+        seen = watch(first)
+        first.result()
+    lines = parse_report(report_text()[before:])
+    said = "; ".join(f"version={line['version']} pid={line['pid']} {line['verb']} {line['result']}" for line in lines)
+    held = ", then ".join(f"pid {record.pid} {record.type} version {record.version} at {record.bundle}"
+                          for record in seen)
+    # "ok" to start says only that execv or open did not fail: the copy itself has to answer
+    answered = accepted(answer(lines, "dock", version="2"))
+    in_dock = [record.bundle for record in seen if record.type == "Foreground"]
+    return Row(f"place, start {how}, dock {DOCK_SECONDS}", said or NO_ANSWER.result,
+               short(held, folders) or "Launch Services held no record",
+               "version 2 answers, and its Dock icon is the app at the new place",
+               answered and in_dock == [str(moved)])
+
+
+def moved_start(folders: Folders) -> list[str]:
+    """How a moved app is started so that the Dock and the system know it by its new place."""
+    print(f"a Dock icon named {NAME} shows for {DOCK_SECONDS} s, twice", file=sys.stderr)
+    return concluded([start_moved(how, folders) for how in ("exec", "open")])
 
 
 class Case(NamedTuple):
@@ -185,7 +384,13 @@ class Case(NamedTuple):
     applications: bool
 
 
-CASES = {"launched": Case(launched, applications=False)}
+CASES = {
+    "launched": Case(launched, applications=False),
+    "home": Case(home, applications=False),
+    "unwritable": Case(unwritable, applications=False),
+    "verify": Case(verify, applications=False),
+    "moved-start": Case(moved_start, applications=False),
+}
 
 
 def run_case(name: str, folders: Folders, applications: bool) -> list[str]:
@@ -196,9 +401,10 @@ def run_case(name: str, folders: Folders, applications: bool) -> list[str]:
         raise ProbeFailed(f"{name} writes to an Applications folder: give --applications, which says"
                           " that the owner's leave was given")
     (SUPPORT / "report.txt").unlink(missing_ok=True)
-    problems = case.measure(folders)
-    print(report_text(), end="")
-    return problems
+    try:
+        return case.measure(folders)
+    finally:
+        print(report_text(), end="")
 
 
 def renamed_copies(folder: Path) -> list[Path]:
