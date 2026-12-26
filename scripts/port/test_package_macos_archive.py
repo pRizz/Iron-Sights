@@ -347,7 +347,7 @@ class ReleaseFiles(unittest.TestCase):
 
     def test_the_names_are_the_ones_the_flavor_updates_from(self):
         # Act
-        names = package_identity.PENDING[checks.FLAVOR]
+        names = package_identity.FLAVORS[checks.FLAVOR]
 
         # Assert
         self.assertEqual((checks.ARCHIVE_NAME, checks.SUMS_NAME, packager.BUILD_INFO_NAME), names)

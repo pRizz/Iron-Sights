@@ -213,7 +213,8 @@ static int unpack(struct Stage *stage, const char *path, char *msg, size_t msgsi
     char err[160] = "";
     int ok = file != NULL;
 
-    if (ok && stage->flavor->kind == PORT_UPDATE_KIND_TARGZ) {
+    if (ok && (stage->flavor->kind == PORT_UPDATE_KIND_TARGZ ||
+               stage->flavor->kind == PORT_UPDATE_KIND_BUNDLE)) {
         ok = portUpdateGunzip(file, size, &tar, &tarSize, err, sizeof(err));
         entries = tar;
         size = tarSize;
@@ -265,7 +266,12 @@ static const struct PortUpdateFlavor *installedFlavor(const struct PortUpdateEnv
     char *text;
     const struct PortUpdateFlavor *flavor;
 
-    if (!portUpdateJoin(path, sizeof(path), env->exe_dir, "package.txt")) {
+    /* A bundle's package.txt is inside its signature, not beside the executable. */
+    if (env->bundle != NULL) {
+        if (snprintf(path, sizeof(path), "%s/Contents/Resources/package.txt", env->bundle) >= (int) sizeof(path)) {
+            return NULL;
+        }
+    } else if (!portUpdateJoin(path, sizeof(path), env->exe_dir, "package.txt")) {
         return NULL;
     }
     text = portUpdateReadFile(path, 4096, &size);
@@ -398,6 +404,10 @@ static int eligible(struct Run *run, char *msg, size_t msgsize)
         say(msg, msgsize, "an AppImage build without $APPIMAGE", NULL);
         return 0;
     }
+    if (run->flavor->kind == PORT_UPDATE_KIND_BUNDLE && (env->bundle == NULL || env->verify == NULL)) {
+        say(msg, msgsize, env->bundle == NULL ? "this copy has no package.txt" : "no signature check", NULL);
+        return 0;
+    }
     return 1;
 }
 
@@ -442,6 +452,11 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
         snprintf(number, sizeof(number), "%ld", run.release.build);
         say(msg, msgsize, "a newer build is available", number);
         return finish(&run, PORT_UPDATE_AVAILABLE, msg);
+    }
+    /* Ahead of the writable probe below, which would write inside the app. */
+    if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE) {
+        say(msg, msgsize, "not built yet", NULL);
+        return finish(&run, PORT_UPDATE_FAILED, msg);
     }
     target = run.flavor->kind == PORT_UPDATE_KIND_APPIMAGE ? env->appimage : env->exe_dir;
     if (run.flavor->kind != PORT_UPDATE_KIND_APPIMAGE && !portUpdateFolderWritable(target)) {

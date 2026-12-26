@@ -580,6 +580,8 @@ class PackageIdentity(unittest.TestCase):
             names=linux_packager.output_names(target)
             for kind,flavor in linux_packager.flavors(target).items():
                 expected[flavor]=(names[kind],names["sums"],names["build_info"])
+        expected["macos-arm64-app"]=("Iron-Sights-macos-arm64-update.tar.gz","SHA256SUMS-macos-arm64.txt",
+                                     "macos-arm64-build-info.json")
         # Act, Assert
         self.assertEqual(expected,identity.FLAVORS)
 
@@ -605,8 +607,8 @@ class PackageIdentity(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"unknown flavor"):
             identity.read_flavor(b"schema=1\nflavor=linux-arm-tar\n")
 
-    def test_a_pending_flavor_has_its_package_text(self):
-        self.assertEqual(identity.read_flavor(identity.text("macos-arm64-app")),"macos-arm64-app")
+    def test_every_flavor_has_left_the_pending_table(self):
+        self.assertEqual(identity.PENDING,{})
 
     def test_no_flavor_is_both_pending_and_known(self):
         self.assertEqual(set(identity.PENDING)&set(identity.FLAVORS),set())

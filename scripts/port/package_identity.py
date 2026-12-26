@@ -26,13 +26,12 @@ FLAVORS = {
                               "linux-x86_64-build-info.json"),
     "steamdeck-x86_64": ("Iron-Sights-steamdeck-x86_64.zip", "SHA256SUMS-linux-x86_64.txt",
                          "linux-x86_64-build-info.json"),
-}
-# Flavors a packager writes before the game can read them, in FLAVORS' form. The C table has no
-# row for them yet; a flavor moves to FLAVORS when it gets one.
-PENDING = {
     "macos-arm64-app": ("Iron-Sights-macos-arm64-update.tar.gz", "SHA256SUMS-macos-arm64.txt",
                         "macos-arm64-build-info.json"),
 }
+# Flavors a packager writes before the game can read them, in FLAVORS' form. The C table has no
+# row for them yet; a flavor moves to FLAVORS when it gets one.
+PENDING = {}
 
 
 def text(flavor):

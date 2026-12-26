@@ -8,26 +8,14 @@
 #include <string.h>
 #include <sys/stat.h>
 
-#include "port_update.h"
-#include "port_update_files.h"
+#include "test_update.h"
 
-/* Room for a fixture folder and any name below it. */
-#define TEST_PATH (PORT_UPDATE_PATH * 2)
-
-static const char *sFixture;
-static int sFailures, sHttpFails, sHttpCorrupt, sHttpCalls;
-
-#define CHECK(cond)                                                                   \
-    do {                                                                              \
-        if (!(cond)) {                                                                \
-            fprintf(stderr, "test_update: %s:%d: CHECK(%s)\n", __FILE__, __LINE__, #cond); \
-            sFailures++;                                                              \
-        }                                                                             \
-    } while (0)
+const char *sFixture;
+int sFailures, sHttpFails, sHttpCorrupt, sHttpCalls;
 
 /* ---- the fake transport ------------------------------------------------- */
 
-static int fakeHttp(const char *url, int stream, PortUpdateSink sink, void *user, char *reason, size_t size)
+int fakeHttp(const char *url, int stream, PortUpdateSink sink, void *user, char *reason, size_t size)
 {
     const char *prefix = "https://example.test/", *rest, *slash, *file;
     char release[64], path[PORT_UPDATE_PATH];
@@ -71,13 +59,7 @@ static int fakeHttp(const char *url, int stream, PortUpdateSink sink, void *user
 
 /* ---- helpers ------------------------------------------------------------ */
 
-struct Case {
-    char dir[PORT_UPDATE_PATH], exe[TEST_PATH], downloads[256], appimage[TEST_PATH];
-    struct PortUpdateEnv env;
-    char msg[256];
-};
-
-static void setUp(struct Case *c, const char *install, const char *release)
+void setUp(struct Case *c, const char *install, const char *release)
 {
     memset(c, 0, sizeof(*c));
     snprintf(c->dir, sizeof(c->dir), "%s/%s/", sFixture, install);
@@ -98,8 +80,7 @@ static void useRelease(struct Case *c, const char *release)
     snprintf(c->downloads, sizeof(c->downloads), "https://example.test/%s/releases", release);
 }
 
-/* 1 when DIR/NAME holds exactly TEXT. */
-static int holds(const struct Case *c, const char *name, const char *text)
+int holds(const struct Case *c, const char *name, const char *text)
 {
     char path[TEST_PATH];
     size_t size;
@@ -116,7 +97,7 @@ static int holds(const struct Case *c, const char *name, const char *text)
     return same;
 }
 
-static int has(const struct Case *c, const char *name)
+int has(const struct Case *c, const char *name)
 {
     char path[TEST_PATH];
 
@@ -124,7 +105,7 @@ static int has(const struct Case *c, const char *name)
     return portUpdateExists(path);
 }
 
-static int run(struct Case *c, int force)
+int run(struct Case *c, int force)
 {
     const int result = portUpdateRun(&c->env, force, c->msg, sizeof(c->msg));
 
@@ -289,7 +270,7 @@ static int macEntry(void *user, const char *name, const unsigned char *data, siz
 }
 
 /* The Mac's update archive, as package_macos.py writes it (UPD-005): the
- * game has no Mac flavor yet, so only its readers are tried. */
+ * readers alone (test_update_bundle.c has the flavor's own tests). */
 static void testMacArchiveIsReadable(void)
 {
     struct MacArchive seen = { 0, 0, 0, 0, 0 };
@@ -582,6 +563,7 @@ int main(int argc, char **argv)
     testCancelMovesNothing();
     testTarballInstall();
     testAppImageInstall();
+    runBundleTests(sFixture);
     if (sFailures != 0) {
         fprintf(stderr, "test_update: %d check(s) failed\n", sFailures);
         return 1;

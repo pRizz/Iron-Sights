@@ -47,6 +47,8 @@ static const struct PortUpdateFlavor kFlavors[] = {
       "linux-x86_64-build-info.json", PORT_UPDATE_KIND_APPIMAGE, "" },
     { "steamdeck-x86_64", "Iron-Sights-steamdeck-x86_64.zip", "SHA256SUMS-linux-x86_64.txt",
       "linux-x86_64-build-info.json", PORT_UPDATE_KIND_ZIP, "Iron-Sights-steamdeck-x86_64" },
+    { "macos-arm64-app", "Iron-Sights-macos-arm64-update.tar.gz", "SHA256SUMS-macos-arm64.txt",
+      "macos-arm64-build-info.json", PORT_UPDATE_KIND_BUNDLE, "Iron Sights.app" },
 };
 
 const struct PortUpdateFlavor *portUpdateFlavorAt(size_t index)

@@ -79,7 +79,8 @@ def write(path, data):
 
 
 def release(root, name, build=NEW_BUILD, ci=True, windows=None, tarball=None, appimage=b"new appimage"):
-    """One release folder: the Windows x86 zip, the x86_64 tarball and AppImage, their sums and build info."""
+    """One release folder: the Windows x86 zip, the x86_64 tarball and AppImage and the Mac's update
+    archive, their sums and build info."""
     folder = root / name
     windows = windows if windows is not None else zip_bytes(files_of("new", "windows-x86-zip",
                                                                      {"new-only.txt": b"added"}))
@@ -92,9 +93,13 @@ def release(root, name, build=NEW_BUILD, ci=True, windows=None, tarball=None, ap
     write(folder / "SHA256SUMS.txt", f"{sha(windows)}  Iron-Sights-windows-x86.zip\n".encode())
     write(folder / "SHA256SUMS-linux-x86_64.txt", (f"{sha(tarball)}  Iron-Sights-linux-x86_64.tar.gz\n"
                                                    f"{sha(appimage)}  Iron-Sights-linux-x86_64.AppImage\n").encode())
+    asset, mac_sums, mac_info = package_identity.FLAVORS[package_macos_checks.FLAVOR]
+    mac = package_macos_checks.update_archive_bytes(mac_app("new"))
+    write(folder / asset, mac)
+    write(folder / mac_sums, f"{sha(mac)}  {asset}\n".encode())
     info = dict(schema=1, build_number=build, ci=ci, dirty=False,
                 release_url=f"https://example.test/{name}/releases/tag/{TAG}")
-    for build_info in ("build-info.json", "linux-x86_64-build-info.json"):
+    for build_info in ("build-info.json", "linux-x86_64-build-info.json", mac_info):
         write(folder / build_info, (json.dumps(info, indent=2) + "\n").encode())
 
 
@@ -111,15 +116,30 @@ def install(root, name, flavor):
         write(folder / "Iron-Sights.AppImage", b"old appimage")
 
 
-def mac_app():
-    """A small Mac app's files, as package_macos_checks.update_archive_bytes takes them: the game
-    and its library are executable, and the shader list is in Contents/Resources/Data."""
-    return {"Contents/Info.plist": (b"new plist", False), "Contents/MacOS/IronSights": (b"new game", True),
-            "Contents/Frameworks/libSDL2-2.0.0.dylib": (b"new library", True),
+def mac_app(version):
+    """A small Mac app's files of VERSION, as package_macos_checks.update_archive_bytes takes them:
+    the game and its library are executable, and the shader list is in Contents/Resources/Data."""
+    def file(what, executable=False):
+        return f"{version} {what}".encode(), executable
+    return {"Contents/Info.plist": file("plist"), "Contents/MacOS/IronSights": file("game", True),
+            "Contents/Frameworks/libSDL2-2.0.0.dylib": file("library", True),
             f"Contents/{package_macos_checks.PACKAGE_TXT}":
                 (package_identity.text(package_macos_checks.FLAVOR), False),
-            "Contents/Resources/Data/shaders_base.txt": (b"new shaders", False),
-            "Contents/_CodeSignature/CodeResources": (b"new seal", False)}
+            "Contents/Resources/Data/shaders_base.txt": file("shaders"),
+            "Contents/_CodeSignature/CodeResources": file("seal")}
+
+
+def mac_install(root, name):
+    """The install "mac NAME": the old app under Apps/ and, apart from it, the data root with player data. Both
+    paths have a space, as the real ones do."""
+    folder = root / f"mac {name}"
+    for path, (data, executable) in mac_app("old").items():
+        target = folder / "Apps/Iron Sights.app" / path
+        write(target, data)
+        target.chmod(0o755 if executable else 0o644)
+    data_root = folder / "Application Support/Iron Sights"
+    write(data_root / "midas.ini", b"[updates]\nmode=automatic\n")
+    write(data_root / "Data/Saves/eeprom.bin", b"player save")
 
 
 def make(root):
@@ -140,7 +160,9 @@ def make(root):
         install(root, name, "windows-x86-zip")
     install(root, "tar-install", "linux-x86_64-tar")
     install(root, "appimage-install", "linux-x86_64-appimage")
-    write(root / "mac-app.tar.gz", package_macos_checks.update_archive_bytes(mac_app()))
+    for name in ("found", "nobundle", "noverify", "appimage", "notbuilt"):
+        mac_install(root, name)
+    write(root / "mac-app.tar.gz", package_macos_checks.update_archive_bytes(mac_app("new")))
     write(root / "flavors.txt", "".join(f"{name} {asset} {sums} {info}\n" for name, (asset, sums, info)
                                         in sorted(package_identity.FLAVORS.items())).encode())
 

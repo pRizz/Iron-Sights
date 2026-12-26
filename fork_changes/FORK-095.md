@@ -484,7 +484,7 @@ signing, so the code signature seals it, and
 it and names one whose bytes differ. The flavor is in a `PENDING` table of
 [`package_identity.py`](../scripts/port/package_identity.py), not in
 `FLAVORS`, which a test holds equal to the game's C table; the game has no
-row for the Mac yet. The archive the flavor names is not made yet. No game
+row for the Mac yet (UPD-006 Task 1, below, has since added it). The archive the flavor names is not made yet. No game
 code changed. The new Mac tests are in
 [`test_package_macos_identity.py`](../scripts/port/test_package_macos_identity.py),
 also run by CI's `tests` job, since `test_package_macos.py` was one line
@@ -1030,3 +1030,26 @@ overtaken figures are corrected when the plan is approved.
 build 793.1 was published from it: the first release whose macOS job ran
 the check that the sums file lists the update archive, on a notarized
 package.
+
+*UPD-006 Task 1.* The package kind `PORT_UPDATE_KIND_BUNDLE` and the flavor
+`macos-arm64-app` now exist: the flavor has its row in the game's table
+([`port_update_core.c`](../port/src/port_update_core.c)) and in `FLAVORS`,
+and `PENDING` is empty. `struct PortUpdateEnv`
+([`port_update.h`](../port/include/port_update.h)) has `bundle`, `verify`
+and `may_swap`; nothing in the game fills them yet, and `may_swap` is not
+asked. With `bundle` set, `package.txt` is read from the app's
+`Contents/Resources`; a bundle flavor without `bundle` is "this copy has no
+package.txt" and without `verify` "no signature check". A check reports a
+newer build, but an install fails with "not built yet" before it downloads
+the package or writes in the app: no Mac copy can update itself. The
+harness's shared declarations are in
+[`test_update.h`](../scripts/port/test_update.h), the bundle's tests in
+[`test_update_bundle.c`](../scripts/port/test_update_bundle.c), and
+[`update_fixture.py`](../scripts/port/update_fixture.py) gives every release
+the Mac's archive, sums and build info and makes Mac installs whose app and
+data root both have a space in their paths. On the Mac: `test_update.sh`
+passes (64-bit only here), as do `test_package_macos_archive.py` (26),
+`test_package_macos.py` (72) and `test_package_macos_identity.py` (3);
+`test_distribution.py` runs 45 with one skip and one error,
+`test_runtime_inline_model_texels`, which needs `gcc -m32`. Not run: a GCC,
+32-bit or Windows build.

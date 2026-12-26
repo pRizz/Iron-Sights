@@ -45,7 +45,9 @@ int portUpdateModeFromIni(const char *ini);
  * the clock went back. */
 int portUpdateCheckDue(long long now, long long last);
 
-enum PortUpdateKind { PORT_UPDATE_KIND_ZIP, PORT_UPDATE_KIND_TARGZ, PORT_UPDATE_KIND_APPIMAGE };
+/* BUNDLE: the Mac's whole app, a tarball holding one .app. */
+enum PortUpdateKind { PORT_UPDATE_KIND_ZIP, PORT_UPDATE_KIND_TARGZ, PORT_UPDATE_KIND_APPIMAGE,
+                      PORT_UPDATE_KIND_BUNDLE };
 
 /* A package flavor and the release assets it updates from (the same table as
  * scripts/port/package_identity.py's FLAVORS; test_update checks both). */
@@ -144,10 +146,13 @@ PortUpdateHttp portUpdatePlatformHttp(void);
 
 /* ---- files: port_update.c ------------------------------------------------ */
 
-/* Where an install lives and what it is. Paths end in a separator. */
+/* 1 when the app at APP may replace this install; else 0 and a short REASON. */
+typedef int (*PortUpdateVerify)(const char *app, char *reason, size_t reasonsize);
+
+/* Where an install lives and what it is. Folder paths end in a separator. */
 struct PortUpdateEnv {
     const char *root;           /* the data root: midas.ini and Data/ */
-    const char *exe_dir;        /* package.txt and the program files */
+    const char *exe_dir;        /* the program files, and package.txt outside a bundle */
     const char *exe_path;       /* the running executable */
     const char *appimage;       /* $APPIMAGE for an AppImage, else NULL */
     long build;                 /* this build's number */
@@ -163,6 +168,10 @@ struct PortUpdateEnv {
     void (*progress)(void *user, int phase, long build, long long bytes);
     int (*cancelled)(void *user);
     void *user;
+    /* The Mac's bundle kind; NULL, or unused, elsewhere. */
+    const char *bundle;            /* the running app, "/x/Iron Sights.app"; NULL outside a bundle */
+    PortUpdateVerify verify;       /* NULL where the platform has none */
+    int (*may_swap)(void *user);   /* NULL: always; asked before a bundle's swap */
 };
 
 enum PortUpdatePhase { PORT_UPDATE_PHASE_CHECKING, PORT_UPDATE_PHASE_DOWNLOADING, PORT_UPDATE_PHASE_INSTALLING };
