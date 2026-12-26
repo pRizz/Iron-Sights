@@ -3196,7 +3196,8 @@ One commit does it:
   the User-Agent (`IronSights/<build>-g<commit> (<OS>) rcheevos/12.5`,
   the OS one of `Windows`, `Linux`, `macOS`, `tvOS`): until they list
   the client, a session may open with their "Unknown Emulator" notice,
-  and casual unlocks are still awarded. The answer on issue 19.
+  and casual unlocks are still awarded. The answer on issue 19. Both
+  were done later that day ("Validation (RA-005)" below).
 
 **Validation (RA-005): the release with achievements (2026-12-26).** The
 switch-on commit is `ecbf40e3`. Two documentation pushes by another
@@ -3245,5 +3246,11 @@ number 1206).
   word, from the draft the owner had read: the release, the login, casual
   mode only, the settings that pause, no achievements in the browser
   build, and the "Unknown Emulator" notice.
-- **Left to the owner:** the message to RAdmin, which this work did not
-  send.
+- **The message to RAdmin** was sent by the owner the same day, as an
+  on-site direct message, the one channel RetroAchievements' page for
+  ports names: the client name `IronSights`, the User-Agent's form with
+  its four operating systems, and the repository's address. This work
+  drafted it and did not send it. No reply had come as this was
+  written, so a session may still open with the "Unknown Emulator"
+  notice until RetroAchievements lists the client; nothing in the game
+  changes when they do.
