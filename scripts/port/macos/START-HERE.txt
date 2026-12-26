@@ -62,3 +62,7 @@ progress first to keep it. ROMs, textures and suspend points are not
 transferred.
 
 Verify the disk image with SHA256SUMS-macos-arm64.txt, published beside it.
+It also lists a file only the game's updater uses, so put it in one folder
+with the disk image and, in Terminal in that folder, run:
+
+    shasum -a 256 -c --ignore-missing SHA256SUMS-macos-arm64.txt

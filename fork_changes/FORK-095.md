@@ -558,3 +558,8 @@ packaged ad hoc: the five files of the player artifact's list passed
 `shasum -a 256 -c` for both sums, the ROM scan line's files gave no ROM, and
 the notes script ran on stand-in build records. No release run has happened
 yet: the download, the attestation and the 26 files are still to be seen.
+The disk image's
+[`START-HERE.txt`](../scripts/port/macos/START-HERE.txt) now gives the check
+as `shasum -a 256 -c --ignore-missing`: the sums file lists the archive too,
+so a plain `shasum -c` beside the disk image alone would report a missing
+file and exit non-zero. The plan's status table now has UPD-005 in progress.
