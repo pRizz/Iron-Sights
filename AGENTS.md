@@ -518,7 +518,8 @@ from there. A worktree's gallery run passes its own executable.
     and `lp64_overlays.py check --no-defects`;
     [The 64-bit diagnostics gate](scripts/port/native_64bit_rules.md#the-64-bit-diagnostics-gate)
     has the lines.
-- The in-game updater (UPD-001 to UPD-004) follows the accepted
+- The in-game updater (UPD-001 to UPD-004, and UPD-005 to UPD-008 for
+  macOS) follows the accepted
   [in-game update plan](scripts/port/self_update_plan.md). Read it before
   resuming, do not reopen its recorded decisions, never let it update a local,
   dirty or comparison build, and update its milestone status table before

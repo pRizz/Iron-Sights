@@ -26,7 +26,8 @@ no manifest signing yet. Automatic is the default with no consent screen,
 because the player already downloaded the game from GitHub; System > Updates
 turns checks off. The held launch allows 5 s for the check and gives up on a
 download after 15 s without progress. `AGENTS.md`'s Repo-Local Guidance
-points to the plan.
+points to the plan. The Mac's updater was planned on 2026-12-26 as UPD-005
+to UPD-008 (below); nothing of it is measured or built.
 
 **What it is.** [The in-game update plan](../scripts/port/self_update_plan.md)
 proposes an **Updates: Off / Notify / Automatic** setting under Iron Sights >
@@ -37,8 +38,9 @@ files, with a rename-first swap and a journal, and restart with the same
 arguments through FORK-034's restart helper. `Data/`, `midas.ini` and the ROM
 stay untouched. A new build that fails to reach the legal screen puts the old
 files back by itself. Local, dirty and comparison builds never update. The web
-build and macOS are out of scope. The plan has four milestones (UPD-001 to
-UPD-004) and a status table.
+build is out of scope, and macOS was until 2026-12-26. The plan has four
+milestones for Windows and Linux (UPD-001 to UPD-004), four for macOS
+(UPD-005 to UPD-008, planned and not started) and a status table.
 
 **UPD-001: package identity.** Every player package now has `package.txt`
 beside its executable (`schema=1`, `flavor=`, one of `windows-x86-zip`,
@@ -374,3 +376,41 @@ the container's git refuses the mounted checkout's owner (`git
 check-ignore` exits 128 with git's safe-directory message; no
 `.gitignore` changed); on Windows `test_steam_art.py` and one
 `test_distribution.py` test fail on path handling with or without them.
+
+**macOS planned (2026-12-26).** The owner asked for the updater on the Mac
+on 2026-12-25, and the plan gained a section for it,
+[macOS (UPD-005 to UPD-008)](../scripts/port/self_update_plan.md#macos-upd-005-to-upd-008),
+on 2026-12-26. Documentation only: no source, packager or workflow file
+changed, nothing is measured or built, and a Mac build still does not
+update itself. The owner's three decisions, numbered on from the plan's
+five: the Mac behaves as the other desktops do, with the game's own
+Updates page, modes and launch indicator, not Sparkle (6); CI publishes
+the notarized app as a `.tar.gz` beside the disk image and the game
+installs from that, never mounting the image (7); and an app that cannot
+replace itself (run from the disk image, or in a folder the player cannot
+write to) offers to move to `/Applications` or `~/Applications`, only when
+a newer build is waiting (8). The section's calls in drafting, which the
+owner accepted: the whole app is swapped and the previous one kept under
+`Data/Updates/`; the per-file `SHA256SUMS.txt`, which cannot be complete
+inside a signed app, gives way to a check of Apple's signature against
+the running app's own identifier and Team ID; "not now" is asked once; no
+administrator's password is ever asked for. The owner approved the
+section on 2026-12-26 ("Approve it"), with six calls made while writing
+it, which the hand-over listed: the file's
+name (`Iron-Sights-macos-arm64-update.tar.gz`), a CMake option that keeps
+the Mac's updater out of release builds until UPD-008, no notarization
+check in the game, the move as the one write outside the install and
+`Data/Updates/`, what the copy a move leaves behind does when it is opened
+again, and the measurements being made on one macOS (27.2) with a refused
+swap failing safe on the others. The last two answer a reviewer's reading
+of the section as a builder, which also found that the built
+`portUpdateConfirm` does not check which copy it confirms; the section
+makes that a requirement of the Mac's journal. UPD-005 measures four things
+before anything is built on
+them: macOS's guard on changes to an installed app, an install in a folder
+the player cannot write to, how a moved app is started, and the signature
+check from C. The plan's Non-goals and Later lines about macOS point to the
+section, the status table has four rows marked Not started, and
+`AGENTS.md`'s pointer names the new milestones. Validation:
+`fork_inventory.py` and `whats_new.py`; no build, harness or game run was
+needed or made.

@@ -91,7 +91,10 @@ No new release asset is needed to find an update.
 - The web build updates when the page reloads. A "new version, reload" banner
   is a later item.
 - macOS has no shipped build yet (MAC-004 to MAC-006). Its updater waits for a
-  signed, notarized `.app`.
+  signed, notarized `.app`. *That build has shipped since 2026-12-07, and
+  the Mac's updater is planned as UPD-005 to UPD-008,
+  [below](#macos-upd-005-to-upd-008). It was a non-goal of UPD-001 to
+  UPD-004 only.*
 - No delta or partial updates. The whole package is downloaded.
 - No release notes fetched by the updater. A **What's new** row that opened
   the release page was built in UPD-003 and removed after it, since the
@@ -398,12 +401,364 @@ help text and settings placement, all checked with every input.
 for new builds at most twice a day and updates itself; turn it off in
 Options > Iron Sights > System > Updates"), and [releases.md](releases.md) updated.
 
+## macOS (UPD-005 to UPD-008)
+
+The owner asked for the updater on the Mac on 2026-12-25, settled the
+design below on 2026-12-26 and approved this section the same day
+("Approve it"). Acceptance is not evidence that any of it works;
+the [milestone status](#milestone-status) records what has been built and
+verified. Everything above holds on the Mac unless this section says
+otherwise: decisions 1 to 5, the goals and anti-goals, the `[updates] mode`
+key, the Updates page, the launch indicator and the file-select line.
+
+### Why
+
+Since MAC-006 every release carries a Developer ID signed, notarized
+`Iron-Sights-macos-arm64.dmg` ([the macOS plan](macos_plan.md)). It is the
+one desktop package that does not update itself: MAC-006's decision 5 left
+the updater out, and the release notes tell a Mac player to download each
+build and replace the app. The reason for the updater is the same as on the
+other desktops: few players do that, so most play old builds.
+
+### What already fits
+
+- Every release has `macos-arm64-build-info.json` and
+  `SHA256SUMS-macos-arm64.txt`, so the check needs no new release file.
+- A bundled game keeps its data in `~/Library/Application Support/Iron
+  Sights`, outside the app, so `Data/Updates/` has a home and a new app
+  finds the ROM, saves and settings where they were.
+- The download transport works on the Mac: the Enhanced font and HD texture
+  downloads load the system's libcurl (MAC-003).
+- The game already restarts itself in place on the Mac: the save import's
+  restart (`port/fast3d/save_transfer.cpp`) names the executable through
+  `portMacExecutablePath` and calls `execv`.
+- The bundle is about 15 plain files and no links
+  (`package_macos_checks.bundle_sources`), so the updater's tar reader can
+  unpack it.
+- CI notarizes and staples the app itself before it makes the disk image.
+
+### What does not fit
+
+- The release is a disk image, and the updater reads zip and tar.gz.
+- The swap is file by file and leaves `NAME.old` and `NAME.edited` beside
+  the program files. Inside a signed app that breaks the seal while the
+  swap runs and after it.
+- `SHA256SUMS.txt`, the list of files the updater may replace, cannot be
+  complete inside a signed app: signing rewrites the executable and writes
+  `_CodeSignature/CodeResources` after any such list is sealed, and
+  stapling adds `Contents/CodeResources` after that.
+- An app run from the disk image, or from a download that Finder never
+  moved, runs from a read-only path. An app in `/Applications` on an
+  account that is not an administrator's sits in a folder the player
+  cannot write to.
+- The bundle has no `package.txt`, and CMake builds the updater only where
+  `NOT APPLE` holds (`CMakeLists.txt`, the `GE_UPDATER` block).
+
+### Owner's decisions (2026-12-26)
+
+6. **The Mac behaves as the other desktops do.** The same Updates page,
+   the same three modes with Automatic as the default, the same launch
+   indicator and file-select line, drawn by the game and worked by every
+   input. Not Sparkle and its window ("Let's go with identical").
+7. **A second release file carries the app.** CI publishes the notarized,
+   stapled app as a `.tar.gz` beside the disk image, and the game installs
+   from that. The game does not mount the disk image ("Let's go with the
+   tar.gz release file").
+8. **An app that cannot replace itself offers to move, when an update is
+   waiting.** The offer is made where the game would otherwise install,
+   never at a launch with no newer build ("Let's offer it when an update
+   is waiting").
+
+### Approaches
+
+| Approach | Cost | Verdict |
+|---|---|---|
+| Sparkle | A bundled Objective-C framework with helper programs to sign and notarize; a second feed, throttle and window beside the game's own; an ed25519 key in CI (decision 3) and a download address taken from a feed (an anti-goal); its window takes no gamepad, and no rollback after a failed start. | Rejected by decision 6. |
+| The game mounts the `.dmg` (`hdiutil` as a helper) | No new release file. Helper processes with their own time limits, a volume left mounted when the game dies or the player skips, no ROM-free harness without a real image; the packager's own notes record `hdiutil` hanging. | Rejected by decision 7. |
+| The app as a `.tar.gz`, unpacked by the game, swapped whole | One more release file. The Linux tarball's path with a different last step; fixtures test it without a Mac. | **Chosen** (decision 7). |
+| The file-by-file swap, as Windows | `.old` and `.edited` files inside a sealed app, and a broken seal between renames. | Rejected in drafting. |
+| Reading the disk image's format in the game | A UDIF and HFS+ reader. | Rejected in drafting. |
+
+### Calls made in drafting
+
+The owner saw these on 2026-12-26 and accepted them ("Nothing's missing");
+each can still be corrected.
+
+- **The whole app is swapped**, as an AppImage is one file. The previous
+  app is kept under `Data/Updates/`, not beside the new one, so
+  `/Applications` never shows two copies; the three-start rollback
+  restores it from there.
+- **An update must carry the owner's signature.** In place of the per-file
+  list, the game checks Apple's code signature on the staged app: valid,
+  with no file outside the seal, and signed as the running app is (the
+  same identifier and Team ID). This is decision 3's hardening on the Mac,
+  with no new key: Apple's seal lists every file's hash.
+- **Where a moved app goes:** `/Applications` when the player can write to
+  it, otherwise `~/Applications`, which the game makes when it is missing.
+  Player data does not move.
+- **"Not now" is asked once.** After it, a launch never stops for the
+  offer again; the file-select line and the page's button stay. Builds
+  come out several times a day, so asking for each would be asking at
+  nearly every check.
+- **Notify and Off.** Notify never holds the launch, so it gets the line
+  and the button only. Off gets nothing.
+- **An account that is not an administrator's:** UPD-005 measures whether
+  the game can update such an install in place. If it can, those players
+  update with no question. If it cannot, they get the move offer and a
+  line saying to delete the old copy, which the game cannot remove.
+- **The disk image stays mounted** after a move, for the player to eject.
+- **No administrator's password**, ever. A copy that can neither update
+  nor move shows "Build N is out (read-only)." and Open Release Page, as
+  on the other platforms.
+
+Made while writing this section. The owner saw these six with the section
+and approved it on 2026-12-26 ("Approve it"); each can still be corrected:
+
+- The release file is `Iron-Sights-macos-arm64-update.tar.gz`. The name
+  says what it is for, so a player choosing a download takes the disk
+  image.
+- A release build does not compile the Mac's updater until UPD-008 turns
+  it on (a CMake option, off by default). The row's default is Automatic
+  and `midas.ini` keeps what it is given, so a build that shipped with the
+  Mac's updater present but off would leave `mode=off` in players' files.
+- The game does not check notarization itself. CI publishes only a
+  notarized, stapled app (MAC-006), and the signature check holds the
+  update to the owner's Team ID.
+- The move is the one write outside the install's program files and
+  `Data/Updates/` (an anti-goal above). It happens only after the player
+  says yes to the offer, and only to one of the two folders named.
+- **The copy left behind by a move.** It stays where it was (the disk
+  image, a folder the player cannot write to), and a player may open it
+  again. Every copy shares one `Data/Updates/`, so: the journal's
+  confirmation and its count of starts act only for the copy the journal
+  placed; a copy is never replaced by one that is not newer; and when the
+  old copy finds a newer build it asks the same question, since "not now"
+  was not its answer. Yes then installs the newest build over the copy in
+  Applications by the ordinary swap, or just starts that copy when it
+  already is that build. "Not now" is the player's answer, kept in the
+  shared state file, whichever copy asked.
+- **The measurements are made on one macOS.** The owner's Mac runs 27.2;
+  the download supports 11 and later, and the guard on app bundles exists
+  from 13 and has changed between versions. As the release notes already
+  say of 11 to 14, the others are supported and not run. What covers them
+  is the updater's own rule: a swap the system refuses leaves the install
+  as it was, is written to the update log, and marks that copy as one that
+  cannot update itself, so it shows "Build N is out (read-only)." and Open
+  Release Page and does not try again at each check. A second Mac or a
+  virtual machine on an older macOS would turn this into a measurement;
+  that is the owner's to offer.
+
+### Design
+
+**The release file.** `package_macos.py` writes
+`Iron-Sights-macos-arm64-update.tar.gz` from the same signed bundle the
+disk image holds, after the app's notarization and stapling: one top
+folder, `Iron Sights.app/`, entries in a fixed order with fixed owners and
+times, the executables' mode bits kept, and no extended-attribute or
+AppleDouble entries. It is listed in `SHA256SUMS-macos-arm64.txt` beside the
+image. The package check unpacks it with the format's plain rules and runs
+`codesign --verify --deep --strict`, `stapler validate` and `spctl` on what
+comes out, and holds its file list to the image's bundle. CI releases,
+attests and leak-scans it with the other Mac files (26 release files, up
+from 25).
+
+**Finding the install's package.** `Contents/Resources/package.txt`, with
+`flavor=macos-arm64-app`, written before the bundle is signed. There is no
+`SHA256SUMS.txt` in the bundle; the seal stands in for it. `FLAVORS` and
+the C table gain the flavor, with a new kind, `PORT_UPDATE_KIND_BUNDLE`,
+and `Iron Sights.app` as the folder inside the archive. A game that is not
+in a bundle (a build tree, the platform check's stand-in) has no
+`package.txt` and says "This copy cannot update itself", as now.
+
+**Checking.** As on the other desktops: the build-info file through
+`releases/latest/download/`, the tag from its `release_url`, the throttle
+and the state file. Nothing changes.
+
+**Downloading and installing.**
+
+1. Download the `.tar.gz` and the sums file to `Data/Updates/<tag>/` and
+   check the package's hash.
+2. Unpack into `Data/Updates/<tag>/staged/Iron Sights.app` with the tar
+   reader, under the rules it has: no absolute path, no `..`, no link. The
+   player-data rule (`portUpdatePackagePath`) is applied to paths inside
+   `Contents/`, where `Resources/Data/shaders_base.txt` is a program file.
+3. Check the staged app's signature (the call above). A failure leaves the
+   install untouched and counts as a failed check.
+4. Write the journal, then rename the installed app into `Data/Updates/`
+   and the staged app into its place. Two renames, undone from the journal
+   when the second fails. `/Applications` and the player's Library are on
+   one volume on a stock Mac; where they are not (an app on another disk),
+   the game copies and checks in place of renaming.
+5. Restart with the original arguments, as the save import does.
+
+The app's folder must be writable for step 4; when it is not, see "An app
+that cannot replace itself".
+
+**Confirming the new build.** As above: an unfinished journal is undone at
+the next start, a finished one counts starts, the legal screen confirms
+and deletes the previous app, and a third start without that puts the
+previous app back and records the bad build. On the Mac the journal names
+the app it placed, and only that app counts a start or confirms: as built,
+`portUpdateConfirm` and the count take any copy that reads the journal for
+the new build, which a second copy sharing `Data/Updates/` would be.
+
+**An app that cannot replace itself.** The game finds this out as it does
+now (`canInstall` in `port_update_ui.c`), with the Mac's rule: the app's
+own folder cannot take the swap. Then, when a check has found a newer
+build:
+
+- *Automatic, at a held launch.* In place of installing, the indicator
+  asks, once:
+
+  ```
+  Build 452 is out, but this copy
+  cannot update itself.
+  Enter: move to Applications
+         and update
+  Esc:   not now
+  ```
+
+  A controller is named its own two buttons. Yes downloads, stages and
+  checks the new build as above, places it at the destination, and starts
+  it there; the app the player ran is not copied. No is recorded in
+  `Data/Updates/state.txt`, and no later launch asks.
+- *The Updates page.* The first button is **Move and Update** where it
+  would be Open Release Page, in every mode but Off, whatever was answered
+  at launch. The watch, open in a mission, never moves or installs.
+- *The file-select line* is unchanged: "Build 452 is out - System >
+  Updates".
+- *The destination.* `/Applications` when writable, else `~/Applications`.
+  An `Iron Sights.app` already there is replaced only when its signature
+  is the owner's, and by the same swap; anything else of that name is left
+  alone and the next folder is tried. With no folder left the page shows
+  "Build 452 is out (read-only)." and Open Release Page. A copy there
+  that already is the build found, or a newer one, is started as it is.
+- *Afterwards.* The game runs from the new place and updates itself from
+  then on. The page's status line says where it now is. The rollback
+  treats the moved app like any installed build: a third failed start
+  removes it and records the build as bad, and the player's old copy is
+  where it was.
+
+**Where the code goes.** The bundle kind's staging, swap, undo and
+recovery are plain C over files in `port_update.c` and `port_update_swap.c`
+and are compiled by the ROM-free harness on every platform, with the
+signature check passed in as the transport is. What only a Mac has sits
+under `__APPLE__` beside the Mac's other code (`port/src/port_macos*.c`):
+the signature check through the Security framework's C interface, the
+bundle's path, the destination folders and the start of a moved app. CMake
+builds the updater for macOS desktop video builds as for Windows and Linux,
+never for tvOS (the Apple TV has no in-game updater), a comparison build or
+a headless one. No file under `port/fast3d/` changes.
+
+### To be measured first (UPD-005)
+
+Each is measured on the owner's Mac with two bundles signed with the
+Developer ID, before the design above is built on it. A result that breaks
+the design returns to the owner.
+
+- **macOS's guard on app bundles.** Since macOS 13 the system watches
+  changes to an installed app by another program. Does a notarized app
+  that renames its own bundle out of `/Applications`, and a new one in,
+  run without a prompt or a refusal? The same for an app that Finder
+  copied from a quarantined disk image.
+- **An install the player cannot rename.** With the app in a folder that
+  refuses writes, can the game swap the app's `Contents` instead? The
+  folder is simulated without a second account; who owns an app that such
+  a player dragged into `/Applications` needs a real standard account, or
+  the measurement is skipped and those players get the move offer.
+- **Starting a moved app.** After `execv` into an app at a new path, do
+  the Dock and the system know the app by its new place, or must the game
+  start it through Launch Services and exit?
+- **The signature check from C.** That the Security framework's calls
+  accept the released app, refuse one with a changed, added or removed
+  file, and refuse one signed by another identity; and what they cost in
+  time on the 7.6 MB bundle.
+
+### Verification
+
+- `test_update.sh` gains the bundle kind: staging from a tar fixture, a
+  refused signature, the two renames and their undo on an injected
+  failure, recovery, the three-start restore, the destination rule and the
+  once-only "not now". It runs at every width on every platform.
+- `update_e2e.py` gains a Mac case: a `GE_UPDATE_TEST` build packaged
+  twice and signed with the Mac's development identity, served on
+  127.0.0.1. Build 100 updates itself to 200 in a folder it can write to;
+  from a read-only disk image it offers the move and installs 200 into a
+  folder a test build is given (`GE_UPDATE_TEST_APPS`), never the real
+  `/Applications`. Hidden windows.
+- `update_cycle.py` gains `macos-arm64-app` in Automatic and Notify: the
+  app from release N's disk image, in a folder of its own with
+  `GE_DATA_ROOT` set, updates to N+1 with the ROM, saves and settings
+  unchanged.
+- The owner's list, about 15 minutes: a release downloaded in a browser,
+  dragged to `/Applications`, updating itself; the same release run from
+  its disk image, offering the move, moving and updating; "not now", and
+  the page's button afterwards; each with a controller and with the
+  keyboard.
+- The package check, the 64-bit gate, the platform check and the crash
+  cases as for any Mac change. No benchmark (nothing new per frame); the
+  late-load audit once, as UPD-003 ran it.
+
+### Milestones
+
+Each gets its own task plan before it starts.
+
+**UPD-005 - The measurements and the release file.** The four measurements
+above, recorded in FORK-095. `package.txt` in the bundle, the flavor in
+`package_identity.py`, the `.tar.gz` from the packager with its checks, and
+CI's release of it. Changes no game code. Done when a release carries the
+file and the measurements say the design stands, or the owner has settled
+what they changed.
+
+**UPD-006 - The Mac's swap.** The bundle kind, the signature check, the
+swap, restart, recovery and rollback, behind the CMake option; the harness
+and the e2e's in-place case. Done when a test build updates itself on the
+Mac and every check above that does not need the offer passes.
+
+**UPD-007 - The move offer.** The launch's question, **Move and Update**,
+the destination rule, the once-only "not now", the start of the moved app,
+and what UPD-005 decided for an account that is not an administrator's.
+Checked with every input the Mac has: keyboard, mouse and controller, each
+able to give both answers. Done when the e2e's disk-image case passes.
+
+**UPD-008 - Release and hand-over.** The option on for release builds; the
+real release cycle; the owner's list; the release notes, README, the disk
+image's `START-HERE.txt`, the row's help text, [releases.md](releases.md)
+and [the macOS guide](macos.md) say that the Mac updates itself; a
+`WHATS_NEW.md` line. Done when a Mac that installed release N plays N+1
+without the player downloading it.
+
+Mac builds released before UPD-008 have no updater. Every Mac player
+downloads one more build by hand.
+
+### Needed from the owner
+
+- **For UPD-005, if wanted:** a standard account on the Mac, to see who
+  owns an app such a player installs. No session creates one. And, if
+  there is one, a second Mac or a virtual machine on macOS 13 to 15 for
+  the guard's measurement.
+- **For UPD-008:** the owner's list above.
+
+### Left to the builder
+
+- The tar's exact form, and the Security framework calls used.
+- The journal's lines for a bundle, and where under `Data/Updates/` the
+  previous app is kept.
+- How the mouse gives both answers on the launch screen, and the wording
+  of each new line at the watch's width.
+- How the chart of downloads (FORK-145) counts the new file: it ends in
+  `.tar.gz`, so `download_stats.py` takes it for a package as it stands.
+- Whether `update_cycle.py` takes release N's app from the disk image or
+  from the `.tar.gz`.
+
 ## Later (not planned here)
 
 - An ed25519-signed manifest, with the public key in the game (decision 3's
   hardening).
 - A "new version, reload" banner in the web build.
-- macOS, after MAC-006, through Sparkle or a bundle swap.
+- macOS, after MAC-006, through Sparkle or a bundle swap. *Planned on
+  2026-12-26 as UPD-005 to UPD-008, [above](#macos-upd-005-to-upd-008): a
+  bundle swap by this updater, not Sparkle.*
 - A **Roll back to previous build** row.
 
 Release notes in the game were on this list until 2026-12-05. They are now
@@ -419,3 +774,7 @@ each build. It is outside UPD-001 to UPD-004, whose status below is unchanged.
 | UPD-002 | Done (2026-11-28) | On `main` as 87c8d4a, with fixes a63b6fe and db85471 after CI caught a file missing from CMake's updater list, a buffer GCC 13 flagged, and two undeclared wide-string calls in the MinGW tree. Every CI job passed on db85471 (`test_update.sh` at both widths, the three gate trees, the narrowing and prototype checks, the macOS job, the packaged Windows and Linux builds), and release `build-457.1-db85471e61ea` is the first with the updater, off by default. The updater (FORK-095) with no screens yet: it runs only with `[updates] mode=automatic` or `--update-now`, and the default is `off` until UPD-003. No strict-tier file changed (libcurl already followed redirects). Locally: `test_update.sh` passes at 64 bits (x86_64 release image) and 32 bits (`midas-lp64-i686-video`); `update_e2e.py` passes all eleven checks on a 32-bit Windows `GE_UPDATE_TEST` build; `build_win`, `build_win64` and the test tree build and link; `lp64_diagnostics.py gate` compiles a 64-bit Linux video tree, 402 files with 0 failures; narrowing finds none; `unprototyped --check` passes; `lp64_casts.py` and `lp64_overlays.py check --no-defects` pass; `test_linux_launcher.py` passes. A MinGW x64 gate tree in this container lacked SDL headers for 11 renderer and input files (none of them the updater's), so CI's tree is the check there. A 64-bit Linux video link and the Linux packages are first built by CI. |
 | UPD-003 | Done (2026-11-28) | On `main` as 334e1d1, with 8441b97 after CI's `tests` job found the new `mode` key missing from the comparison's `all` profile. Every CI job passed on 8441b97, and release `build-463.1-8441b979f9fa` is the first with the screens and Automatic as the default. The Updates page in both menus, the legal-screen indicator with its skip, the file-select notice, the launch's run on a worker thread from the first frame, and Automatic as the default (FORK-095). Deviations from the design above: no total size in the indicator (nothing the check reads gives it), the folder's install shows its progress on the page's status line rather than the legal screen, the watch never installs (it is open in a mission), and the status line leaves out a failure's reason. Locally: `test_update.sh` passes at both widths with check-only and cancel cases; `update_e2e.py` passes 18 checks (Automatic held the legal screen, installed, restarted and confirmed; Notify found the build and installed nothing); captures of the legal-screen indicator and the folder's Updates page were reviewed; the watch's page was not captured, and Skip, Cancel, Install and What's New were not pressed in a run. `build_win`, `build_win64` and the test tree build; the 64-bit gate compiles 403 files with 0 failures; Dam's late loads match the build before. |
 | UPD-004 | Done (2026-11-28) | `scripts/port/update_cycle.py` runs the real release cycle on all eight flavors in Automatic and Notify (FORK-095). The first run, from `build-463.1-8441b979f9fa` (build 708) to `build-467.1-323fb8bf21ae` (build 712), passed 14 of 16 cases: the i686 tarball and Steam Deck ZIP installed but lost the player's edited file, because a 32-bit Linux `stat` fails on 64-bit inode numbers and the updater took every installed file for missing (no `.old` copies, so no rollback, on such a disk). 11cc113 builds `port_update_files.c` and `port_update_startup.c` with `_FILE_OFFSET_BITS=64` in a 32-bit Linux build; every CI job passed, and from its release, `build-469.1-11cc113e0332` (build 714), to `build-471.1-46159797d7e3` (build 716) all 16 cases passed (132 checks). `START-HERE.txt` (Windows and both Linux), the Steam Deck notes, `DATA-README.txt`, CI's release notes and [releases.md](releases.md#in-game-updates) describe the updates. 0cb97d1's `publish` job was refused with HTTP 403 twice and published no release; the cause was not found. |
+| UPD-005 | Not started | Planned on 2026-12-26 with UPD-006 to UPD-008 ([macOS](#macos-upd-005-to-upd-008)); nothing is measured or built. |
+| UPD-006 | Not started | Waits for UPD-005's measurements. |
+| UPD-007 | Not started | Waits for UPD-006. |
+| UPD-008 | Not started | Waits for UPD-007; turns the Mac's updater on in release builds. |
