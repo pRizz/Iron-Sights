@@ -278,7 +278,8 @@ and ask; do not measure the guard with an ad hoc probe.
 - Modify: `scripts/port/package_macos_checks.py:66-77` (`bundle_sources`),
   `:219` (`bundle_problems`)
 - Modify: `scripts/port/package_macos.py:175-205` (`make_bundle`)
-- Test: `scripts/port/test_distribution.py` (beside the test at `:588`),
+- Test: `scripts/port/test_distribution.py` (beside the test that refuses
+  `identity.text("macos-app")`),
   `scripts/port/test_package_macos.py`
 
 **Interfaces:**
@@ -437,7 +438,8 @@ def test_the_sums_file_lists_the_image_and_the_archive(self):
   notes at `:1143`, `gh release create` at `:1165`)
 - Modify: `scripts/port/releases.md` ("In-game updates", "Download
   counts"), `scripts/port/macos.md` ("Making a release")
-- Test: `scripts/port/test_distribution.py:440-475`,
+- Test: `scripts/port/test_distribution.py` (`test_publish_job_releases_macos`
+  and the release count in the test above it),
   `scripts/port/test_download_stats.py`
 
 **Interfaces:**
@@ -446,7 +448,7 @@ def test_the_sums_file_lists_the_image_and_the_archive(self):
 - [ ] **Step 1: Change the tests first.** In
   `test_publish_job_releases_macos`, `files` gains
   `"dist/Iron-Sights-macos-arm64-update.tar.gz"` and the test asserts it
-  is attested; the release count at `:453-454` becomes 26. In
+  is attested; the release count (`len(released)`, 25 today) becomes 26. In
   `test_download_stats.py`:
 
 ```python
