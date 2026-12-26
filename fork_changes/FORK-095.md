@@ -560,8 +560,8 @@ pass; `test_distribution.py`'s 45 have only the Mac's `-m32` compile error
 jobs' steps, as before the change. The existing `build/mac/release` tree
 packaged ad hoc: the five files of the player artifact's list passed
 `shasum -a 256 -c` for both sums, the ROM scan line's files gave no ROM, and
-the notes script ran on stand-in build records. No release run has happened
-yet: the download, the attestation and the 26 files are still to be seen.
+the notes script ran on stand-in build records. No release run had happened
+when this was written ("the first release with the archive", below).
 The disk image's
 [`START-HERE.txt`](../scripts/port/macos/START-HERE.txt) now gives the check
 as `shasum -a 256 -c --ignore-missing`: the sums file lists the archive too,
@@ -714,3 +714,14 @@ from an app already in the Dock, and putting back what either swap kept.
 Validation: `test_update_probe.py` (38 tests); the four cases, each through
 `update_probe.py run`, exit 0; `clean` and `clean --check`, exit 0. The
 notarized `v1` and `v2` are kept for Task 3. No game file changed.
+
+**UPD-005: the first release with the archive (2026-12-26).** The push of
+Tasks 1, 4, 5 and 6 (commit `3c87eade`) gave release build 787.1
+(`build-787.1-3c87eade904a`). Every job of its run passed, the macOS job
+among them, which signs with the Developer ID, notarizes the app, makes the
+archive from the stapled app and checks it against that app with
+`stapler validate` and Gatekeeper's assessment: the first run of that path,
+since it was not run on the Mac. The release holds 26 files;
+`Iron-Sights-macos-arm64-update.tar.gz` is 3,739,253 bytes beside a disk
+image of 3,794,211. Read from the release's file list alone: no file was
+downloaded, and `gh attestation verify` on the archive is left to Task 7.
