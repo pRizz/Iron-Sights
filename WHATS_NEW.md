@@ -14,6 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-26
 
 - Added RetroAchievements (Options > Achievements): log in to earn the GoldenEye 007 set's achievements as you play, in casual mode; not in the browser build ([FORK-136](fork_changes/FORK-136.md))
+- Fixed Indestructible Props: a crate that holds a gun or ammo now stays whole and keeps it, and the two consoles in front of Aztec's vents break again with All Clutter, so the level can be finished ([FORK-141](fork_changes/FORK-141.md))
 
 ## 2026-12-24
 

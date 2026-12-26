@@ -821,11 +821,13 @@ padN_stickmode.
                       |            | (crates, crate stacks, oil drums, bins,
                       |            | fuel cans), 2 = all clutter (also
                       |            | furniture, plants, desk things,
-                      |            | computers, consoles, monitors). An
+                      |            | computers, consoles, monitors). A crate
+                      |            | keeps the gun or ammo in it. An
                       |            | objective or script object, a prop
-                      |            | holding an item, and anything the tank
-                      |            | hits still break, as does everything in
-                      |            | demo playback. Iron Sights > Challenges
+                      |            | holding a key, a prop that blocks the
+                      |            | only way on, and anything the tank hits
+                      |            | still break, as does everything in demo
+                      |            | playback. Iron Sights > Challenges
   number_format       | 0          | How the ammo counters group digits:
                       |            | 0 = the system's region, 1 = 1,000,
                       |            | 2 = 1.000, 3 = 1 000 (a thin gap),

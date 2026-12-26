@@ -31,7 +31,7 @@ static const struct PortOptHelp sHelp[] = {
     { "ammo_pickups",       "Ammo boxes and guns you pick up give none, 1/4, 1/2, 2x or 5x the ammo. Not in demos." },
     { "knockback",          "How far a hit pushes you. High settings can push you off ledges. Not in demos." },
     { "damage_cooldown",    "How long a hit protects you from the next. With None, every hit counts. Not in demos." },
-    { "indestructible_props", "Shots and blasts cannot break crates and barrels, or all clutter. Mission objects still break." },
+    { "indestructible_props", "Shots and blasts cannot break crates and barrels, or all clutter. A crate keeps what is in it. Mission objects still break." },
     { "number_format",      "How ammo counts group digits. System follows your region; over 7,000 reads 7k+." },
     { "fog",                "The level's distance fog. Off clears the haze; the view distance stays the same." },
     { "tone_mapping",       "Regrades the 3D view for richer colour and highlights; HUD stays stock. Toggle: F3." },

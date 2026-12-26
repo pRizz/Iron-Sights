@@ -385,10 +385,12 @@ the guards', no longer break them. **Crates and Barrels** covers wooden,
 metal, cardboard and ammo crates, crate stacks, oil drums, bins and fuel
 cans, so a barrel no longer explodes; **All Clutter** adds furniture, plants
 and trees, desk things, computers, consoles and monitors. **Off** is the
-default. Anything a mission needs still breaks: an objective or a level
-script's object, a prop holding an item, glass, doors, cameras, alarms,
-drone guns, vehicles, mines and barricades, and whatever the tank hits.
-Demo playback keeps the original behaviour.
+default. A crate that holds a gun or ammo stays whole too, and keeps it.
+Anything a mission needs still breaks: an objective or a level script's
+object, a prop holding a key, a prop that blocks the only way on (the two
+consoles in front of Aztec's vents), glass, doors, cameras, alarms, drone
+guns, vehicles, mines and barricades, and whatever the tank hits. Demo
+playback keeps the original behaviour.
 
 ### Reinforcements
 

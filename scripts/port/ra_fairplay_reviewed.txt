@@ -26,7 +26,7 @@ active aim_mode dual_ads knife_ads hip_arms: aiming down sights is allowed
 active ads_spread: easier, but part of ADS, and its default is half the original spread
 active sprint leaning lean_tilt sprint_fov: allowed
 active knockback: None helps a little, and more is harder
-active indestructible_props: lasting cover, but no exploding barrels
+active indestructible_props: lasting cover, but no exploding barrels and no guns from crates
 active headshots_only headshots_only_melee: harder
 active dead_bodies_kept dead_bodies_shootable: solo pictures; left the slots achievements read alone in RA-X64's runs
 active explosive_rounds_guards: does nothing without Explosive Rounds, which pauses by itself

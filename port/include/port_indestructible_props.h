@@ -15,7 +15,9 @@
  *   - a setup tag points at it: objectives and level scripts reach objects
  *     only through tags, so every object a mission checks or a script
  *     destroys stays as it was;
- *   - it holds another object, which would otherwise be stuck in it;
+ *   - it holds a key or an object a tag points at, which the mission needs
+ *     and which would otherwise be stuck in it;
+ *   - it stands in the only way through a level (the route blockers below);
  *   - the tank hits it (its crush and its shells are ITEM_TANKSHELLS), so
  *     nothing can block the tank;
  *   - it is not a standard prop or a monitor: glass, doors, drone guns,
@@ -23,7 +25,12 @@
  *     original behaviour, as do mines, barricades and hatch bolts (models no
  *     list names);
  *   - a demo is playing, since its recorded input expects the original
- *     world. */
+ *     world.
+ *
+ * A covered prop that holds a gun, ammo or another prop keeps it: the item is
+ * never released (owner decision, 2026-12-26; such a crate had stayed
+ * breakable, which read as the setting not working on Facility's and
+ * Caverns' crates, issue 16). */
 #ifndef PORT_INDESTRUCTIBLE_PROPS_H
 #define PORT_INDESTRUCTIBLE_PROPS_H
 
@@ -93,11 +100,35 @@ static inline s32 portIndestructiblePropsModelLevel(s32 model)
     }
 }
 
+/* Route blockers: props that no tag names and that stand in the only way
+ * through a level, so breaking them is part of the mission. They always
+ * break. A level's setup gives each object its pad; the pair names one prop.
+ *
+ *   Aztec  the two consoles in front of the vents of the room under the
+ *          shuttle's engines, the only way on from there (issue 16) */
+static inline s32 portIndestructiblePropsRouteBlocker(s32 stage, s32 pad)
+{
+    switch (stage)
+    {
+        case LEVELID_AZTEC:
+            return pad == 10030 || pad == 10031;
+        default:
+            return FALSE;
+    }
+}
+
+/* Whether what a prop holds keeps it breakable: a key, or an object a tag
+ * points at. Guns, ammo and other props it holds stay in it. */
+static inline s32 portIndestructiblePropsHeldNeeded(s32 type, s32 tagged)
+{
+    return tagged || type == PROPDEF_KEY;
+}
+
 /* Whether objApplyDamage ignores damage to an object: its setup type and
- * model, whether a tag points at it and whether it holds another object, and
- * the item doing the damage. */
+ * model, whether a tag points at it, whether it holds something the mission
+ * needs, whether it is a route blocker, and the item doing the damage. */
 static inline s32 portIndestructiblePropsFor(s32 setting, s32 demo, s32 type, s32 model,
-                                             s32 tagged, s32 holds, s32 item)
+                                             s32 tagged, s32 holdsNeeded, s32 blocker, s32 item)
 {
     s32 level;
 
@@ -107,7 +138,7 @@ static inline s32 portIndestructiblePropsFor(s32 setting, s32 demo, s32 type, s3
     {
         return FALSE;
     }
-    if (tagged || holds || item == ITEM_TANKSHELLS) return FALSE;
+    if (tagged || holdsNeeded || blocker || item == ITEM_TANKSHELLS) return FALSE;
     level = portIndestructiblePropsModelLevel(model);
     return level != PORT_INDESTRUCTIBLE_PROPS_OFF && level <= setting;
 }
