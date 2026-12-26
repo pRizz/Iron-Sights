@@ -35,8 +35,9 @@ MESSAGE = re.compile(r"msgID=[\d.]+")
 AGAINST = re.compile(r"authValue=[013]\b|denied|prompting", re.IGNORECASE)
 # A denial names the process it refused. Spotlight's and Siri's own, on a file of the probe's, are not its.
 DENIED = re.compile(rf"\b{core.EXECUTABLE}\(\d+\) deny")
-# syspolicyd asks this at every launch of the probe, one outside the Applications folders and with no swap
-# too (measured): whether the app is a developer tool. It asks the player nothing and refuses nothing.
+# syspolicyd's query whether the app is a developer tool. It was seen at 12 of the 14 launches in Task 3's
+# log, one outside the Applications folders and with no swap among them, so it is not about the swap. The two
+# without it came straight after another launch from the same path.
 LAUNCH_QUERY = re.compile(r"service=kTCCServiceDeveloperTool, preflight=yes")
 
 
@@ -142,21 +143,24 @@ def system_account(last: str, since: str = "") -> tuple[Account, Account]:
 
 
 def tcc_row(account: Account) -> Row:
-    """The privacy system's ACCOUNT as a case's row: an empty log says nothing, and so is no pass."""
+    """The privacy system's ACCOUNT as a case's row. A log with no entry about the probe, however many
+    others it holds, says nothing of the swap, and so is no pass."""
     launches = {message for entry in account.about if LAUNCH_QUERY.search(entry) for message in MESSAGE.findall(entry)}
     against = [entry for entry in account.about
                if AGAINST.search(entry) and not launches.intersection(MESSAGE.findall(entry))]
     return Row("the system's log (TCC)", "-",
                f"{account.total} entries, {len(account.about)} about the probe: {len(launches)} launch queries"
                f" (DeveloperTool, preflight), {len(against)} refusals or questions besides",
-               "no refusal and no question", account.total > 0 and not against)
+               "no refusal and no question", bool(account.about) and not against)
 
 
 def sandbox_row(account: Account) -> Row:
-    """The kernel's ACCOUNT as a case's row; a launch leaves entries, so none at all is no pass."""
+    """The kernel's ACCOUNT as a case's row. 12 of the 14 launches in Task 3's log left entries, each of
+    this case's among them, so a log with none says nothing, and is no pass."""
     denials = [entry for entry in account.about if DENIED.search(entry)]
-    return Row("the system's log (Sandbox)", "-", f"{account.total} entries about the probe, {len(denials)} denials to it",
-               "no denial", account.total > 0 and not denials)
+    return Row("the system's log (Sandbox)", "-",
+               f"{account.total} entries about the probe, {len(denials)} denials to it", "no denial",
+               account.total > 0 and not denials)
 
 
 def quarantine_value(now: int) -> str:

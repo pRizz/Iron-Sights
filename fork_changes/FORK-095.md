@@ -456,9 +456,9 @@ background (`open -g -n -W`), with a deadline, and refuses a case that
 writes to an Applications folder without `--applications`, which says that
 the owner's leave was given (Task 3's `applications` needs it). `clean`
 finds copies by name and by the executable inside them, since a swap keeps
-the old bundle under another name, and empty folders in its own work folder. It keeps the
-two builds and says so; `clean --all` removes them too, and `--check` fails
-while anything in the same scope is left. Validation, on macOS
+the old bundle under another name, and empty folders in its own work folder.
+It keeps the two builds and says so; `clean --all` removes them too, and
+`--check` fails while anything in the same scope is left. Validation, on macOS
 27.2.1 (Apple Silicon) with ad hoc signatures only:
 [`test_update_probe.py`](../scripts/port/test_update_probe.py) (20 tests,
 also in CI's `tests` job); `build`; `run launched`, which reported
@@ -742,18 +742,18 @@ start of the case, and "Sandbox" the kernel's Sandbox entries that name the
 probe.
 
 **The pass rule was changed after the first run.** The case was to pass with
-no refusal in the TCC log. The first run, in `/Applications`, swapped (`ok`,
-1 ms) but found two `authValue=0` answers and so failed, before
-`~/Applications` was tried. Both were to
-`service=kTCCServiceDeveloperTool, preflight=yes`, asked by `syspolicyd`, one
-as each version started. A control, `run launched`, with no swap and outside
-the Applications folders, logged the same query and the same answer: it
-belongs to a launch. The check now exempts that one query, and counts it;
-any other refusal or question still fails. The Sandbox row was added at the
-same time. Its rule was narrowed later, after the owner's steps: it now
-counts denials to the probe alone, since the log also holds denials to
-Spotlight's and Siri's processes for reading the probe's files. No denial
-to the probe is in any of the logs kept.
+no refusal in the TCC log. The first run, in `/Applications`, swapped (`ok`, 1
+ms) but found two `authValue=0` answers and so failed, before `~/Applications`
+was tried. Both were to `service=kTCCServiceDeveloperTool, preflight=yes`,
+asked by `syspolicyd`, one as each version started. A control, `run launched`,
+with no swap and outside the Applications folders, logged the same query and
+the same answer: it is not about the swap. The check now exempts that one
+query, and counts it; any other refusal or question still fails, and so, since
+the review, does a log with no entry about the probe (each run below had 14).
+The Sandbox row was added at the same time. Its rule was narrowed later, after
+the owner's steps: it now counts denials to the probe alone, since the log
+also holds denials to Spotlight's and Siri's processes for reading the probe's
+files. No denial to the probe is in any of the logs kept.
 
 **`applications`: the second run, in both folders.** The shell copied the
 app in (`ditto`), so it was not quarantined.
@@ -769,28 +769,41 @@ app in (`ditto`), so it was not quarantined.
 | the app opened again | `version=2 self=~/Applications/Iron Sights Update Probe.app` (the full path, shortened here) | - | version 2 at the same path | yes |
 | the system's logs | - | TCC: 70 entries, 14 about the probe: 2 launch queries, 0 refusals or questions besides; Sandbox: 4 entries, 0 denials | no refusal and no question, by the changed rule | yes |
 
-At every launch, the control's too, the kernel logged two lines that name
-the guard's service; this is the first, and the second says "package
-exception":
+At 12 of the 14 launches of the probe in the kept log (14:20 to 14:28, the
+owner's two among them), the kernel logged two lines that name the guard's
+service. Every launch of `applications`, the control and the owner's two
+opens have them. This is the first, and the second says "package exception":
 
 ```
 kernel: (Sandbox) registered kTCCServiceSystemPolicyAppBundles exception for Iron Sights Update Probe.app, team-id=2QYZ88DN8A
 ```
 
-Its words suggest that an app may change apps of its own team. That is a
-reading of the line: a swap by, or for, an app of another team was not run.
+The two launches without them, pid 52815 (14:21:37.015) and pid 52819
+(14:21:37.188), also have no `syspolicyd` evaluation and no TCC query. They
+were the second and third starts in the rerun of `unwritable`, from the path
+that pid 52802 had started from at 14:21:36.851; the third was version 2,
+after the contents swap. That the system does not look again at a path it
+has just seen is a reading, not a measurement.
+
+The line's words suggest that an app may change apps of its own team. That
+is a reading too: a swap by, or for, an app of another team was not run.
 
 **`quarantine-image`: a copy Finder made from a quarantined image.** The
 image held v1 and a link to `/Applications`, was neither signed nor
-notarized, and carried `0083;6b3021d5;Safari;`. The owner opened it, dragged
-the probe to Applications and opened the probe there twice. The rows say
-which facts are the owner's; the session read the rest afterwards and did
-not open the probe itself.
+notarized, and carried `0083;6b3021d5;Safari;`. The owner was given written
+steps: open the image, drag the probe to Applications, eject the image, open
+the probe from Applications and click Open, and open it a second time. The
+owner did not describe the first three. What was read agrees with them: the
+log has the system checking the image at 14:26:07 and its volume unmounted
+at 14:26:19, both opens ran from `/Applications`, and the v1 that the swap
+kept carries the image's quarantine time and agent. The rows say which facts
+are the owner's; the session read the rest afterwards and did not open the
+probe itself.
 
 | What was done | The probe | The system's tools | The design expects | As expected |
 |---|---|---|---|---|
 | the first open, from Applications | `version=1 self=/Applications/Iron Sights Update Probe.app verb=swap-bundle result=ok ms=1` | the owner reported one question (below); `syspolicyd`: one `Prompt shown` at 14:26:46, `Marked application as user approved: 1` at 14:27:05 | Gatekeeper asks once; the swap is ok | yes |
-| the second open | `version=2 self=/Applications/Iron Sights Update Probe.app verb=launched result=ok` | the owner reported "then nothing"; no `Prompt shown` for this launch, at 14:27:20 | version 2 at the same path, with no question | yes |
+| the second open | `version=2 self=/Applications/Iron Sights Update Probe.app verb=launched result=ok` | the owner reported "then nothing"; no `Prompt shown` for this launch, at 14:27:20 | version 2 at the same path, with no question | yes, for a v2 that had already run at this path (14:20:38 and 14:21:24, in `applications`) |
 | the installed app afterwards (v2) | - | `com.apple.quarantine`: none; codesign: accepted; spctl: accepted, notarized | both accept | yes |
 | the v1 the swap kept | - | `com.apple.quarantine`: `01c3;6b3021d5;Safari;`; codesign: accepted; spctl: accepted, notarized | - | recorded |
 | the system's logs over both opens | - | TCC: the 2 launch queries alone; Sandbox: 0 denials to the probe | no refusal and no question | yes |
@@ -804,14 +817,17 @@ Asked what macOS asked at the first and the second open, the owner said:
 > Safari created this file today at 2:21 PM. Apple checked it for malicious
 > software and none was detected.
 
-Its buttons are Cancel and Open. Safari is named because the image's quarantine
-value names it.
+Its buttons are Cancel and Open. That Safari is named because the image's
+quarantine value names it is an inference.
 
-This answers the design's question for this Mac: the swap of an app that
-Finder copied from a quarantined image was not refused, and the one question
-was Gatekeeper's about opening it, answered before the swap ran. Both times
-the app ran from `/Applications` and not from a translocated path, so the
-swap was aimed at the installed app. The new version carried no quarantine
+This answers the design's question for the swap itself, on this Mac: the swap
+of a quarantined app from a disk image was not refused, and the one question
+reported was Gatekeeper's about opening it, answered before the swap ran. Its
+main limits are an administrator's account, an unsigned image, and a v2 that
+carried no quarantine mark and had already run on this Mac, at that same path.
+So it does not show that a version new to the Mac opens with no question. Both
+times the app ran from `/Applications` and not from a translocated path, so
+the swap was aimed at the installed app. The new version carried no quarantine
 mark, since the staged v2 had none; the kept v1 took its own along.
 
 **Not measured in Task 3.**
@@ -823,6 +839,8 @@ mark, since the staged v2 had none; the kept v1 took its own along.
   really downloaded: the mark was set by the tool.
 - A staged version that carries a quarantine mark, and a v2 never run on
   this Mac before: `applications` had already started this one.
+- The quarantine value of the owner's installed copy before its swap: it was
+  never read. Only the kept v1's was, afterwards.
 - An app run from the image itself, or from a translocated path.
 - `swap-contents`, a rollback, and `execv` into the new version, in an
   Applications folder.
@@ -837,7 +855,7 @@ first written, the two launch queries.
 
 Validation: `test_update_probe.py` (37 tests; one moved) and
 [`test_update_probe_installed.py`](../scripts/port/test_update_probe_installed.py)
-(36 tests, also in CI's `tests` job); `launched`, `home` and `unwritable`
+(37 tests, also in CI's `tests` job); `launched`, `home` and `unwritable`
 run again after the shared code moved, exit 0 (`verify` and `moved-start`
 were not); `clean` and `clean --check`, exit 0, with no probe left in either
 Applications folder. The notarized `v1` and `v2` are kept. No game file

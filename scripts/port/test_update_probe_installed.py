@@ -289,6 +289,10 @@ class Account(unittest.TestCase):
         # Act and assert
         self.assertIs(installed.tcc_row(installed.account_of(HEAD)).agrees, False)
 
+    def test_a_log_with_nothing_about_the_probe_is_not_a_pass(self):
+        # Act and assert
+        self.assertIs(installed.tcc_row(installed.Account(70, [])).agrees, False)
+
     def test_a_refusal_or_a_question_is_not_a_pass(self):
         # Act and assert
         for value in ("authValue=0", "authValue=1", "AUTHREQ_PROMPTING"):
