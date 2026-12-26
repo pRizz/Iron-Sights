@@ -414,3 +414,24 @@ section, the status table has four rows marked Not started, and
 `AGENTS.md`'s pointer names the new milestones. Validation:
 `fork_inventory.py` and `whats_new.py`; no build, harness or game run was
 needed or made.
+
+**UPD-005's task plan (2026-12-26).**
+[The plan](../scripts/port/self_update_upd_005.md) was written the day the
+owner approved the macOS section, and the owner has not yet reviewed it.
+Documentation only. Seven tasks: a probe app (`Iron Sights Update
+Probe.app`, never the game) that swaps its own bundle, swaps its contents,
+checks a signature and starts a moved copy, with a Python runner; the
+measurements a session can make with it; the guard on installed apps,
+which needs the owner at the Mac for about five minutes; `package.txt` in
+the bundle; `Iron-Sights-macos-arm64-update.tar.gz` from the packager,
+with its checks and a harness case that reads it with the game's own tar
+reader; CI's release of it (26 files); and the close. Two things it
+settles that the section left open: the Mac's flavor is kept in a
+`PENDING` table of `package_identity.py`, not in `FLAVORS`, until UPD-006
+gives the game its row, because `test_update.c` holds `FLAVORS` and the C
+table equal and UPD-005 changes no game code; and `download_stats.py` is
+left as it is, so the chart counts the archive with the Mac's downloads,
+as it counts every other platform's updater fetches. It lists what it
+needs from the owner: leave for four notary submissions, leave to put the
+probe in `/Applications` and `~/Applications` while measuring, and the
+five minutes.
