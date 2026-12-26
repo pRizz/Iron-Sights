@@ -990,3 +990,43 @@ Iron-Sights-macos-arm64-update.tar.gz`. A notarized package's run is CI's
 macOS job. The rest is records: the limits above, the status row, the
 Mac in [`releases.md`](../scripts/port/releases.md), and a note in the task
 plan. No game file changed.
+
+**UPD-006: planned (2026-12-26), not built.**
+[Its task plan](../scripts/port/self_update_upd_006.md) waits for the
+owner's approval. It was written from a reading of the updater's code
+against the design, which found that the code as built does not fit a whole
+app in these ways: between the design's two renames no app is at the
+install's path, so a process killed there could not be undone; every delete
+handles a file or an empty folder, never a kept or staged app; the
+writability probe would write `.update-write-test` inside the signed app, in
+`Contents/MacOS`; recovery takes no lock, and every Mac copy shares one
+`Data/Updates/`; the journal's `placed` line must equal the executable's
+path and the kept copy's place is derived, not recorded; `package.txt` is
+looked for beside the executable; and an install that ends during a mission
+swaps under the running game. The plan's seven tasks answer each, and it
+departs from the design in six places, listed at its top for the owner: an
+exchange (`renamex_np`, `RENAME_SWAP`) tried before the two renames; no copy
+for an app on another disk; no swap during a mission; the updater's own
+`execv` restart; a kept app named `previous`; and the player-data rule
+applied under `Contents/Resources/`. None of that is measured or built.
+
+*The nine questions above, as the plan settles them.* 1: UPD-006's own
+end-to-end run is the restart's measurement, hidden, with one visible run
+if the owner gives leave. 2, 3, 4: UPD-007's plan; the probe's two
+notarized builds are kept for it. 5: the owner, asked on 2026-12-26 whether
+anything besides Gatekeeper's one question appeared during the five steps
+with the probe (a notification, a second dialog, a question about the
+image), answered "Nothing else appeared"; that is the swap in
+`/Applications` from the quarantined image, watched. The session's own runs
+at 14:20 to 14:22 remain read from the logs. 6: the check runs once an
+install on files just written, so a cold disk is not its case; the
+end-to-end run logs its time. 7: the run signs with the Apple Development
+identity on the owner's Mac, and first measures whether one such build
+meets another's requirement. 8: an app the player cannot rename is one
+that cannot replace itself, the same line as a read-only folder. 9: the
+overtaken figures are corrected when the plan is approved.
+
+*CI for the close.* The push that closed UPD-005 (8c7ef6cd) passed, and
+build 793.1 was published from it: the first release whose macOS job ran
+the check that the sums file lists the update archive, on a notarized
+package.
