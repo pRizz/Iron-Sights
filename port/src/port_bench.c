@@ -190,10 +190,12 @@ void portBenchFrame(unsigned long long interval_us, unsigned long long run_us,
 #ifndef __EMSCRIPTEN__
         /* Leave here: the run is over, and no teardown is worth timing.
          * _Exit skips stdio, so write the profile (GE_PROFILE, port_profile.c)
-         * and flush every log first. */
+         * and the pool peaks, and flush every log first. */
         {
             extern void portProfileWrite(void);
+            extern void portPoolPeaks(void); /* port_pools.h (FORK-146) */
             portProfileWrite();
+            portPoolPeaks();
         }
         fflush(NULL);
         _Exit(0);

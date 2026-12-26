@@ -10,6 +10,7 @@
 #include <stdio.h> /* GE_ROOM_AUDIT dyn-pool watch (see bg.c) */
 #include <string.h> /* strlen */
 #include "port_dyn.h"
+#include "port_pools.h" /* FORK-146: portPoolsGameFrame */
 #include "port_lp64.h" /* LP64-004: portLp64PoolFatal */
 #include "port_lp64_budget.h" /* LP64-006 Task 11: portLp64StageBudget */
 #include "port_poison.h"
@@ -278,6 +279,7 @@ void portDynAuditFrameEnd(Gfx *gdlEnd)
         told = TRUE;
     }
 
+    portPoolsGameFrame(); /* FORK-146: the game's own tables */
     if (!portRoomAuditEnabled() || g_GfxBuffers[0] == NULL) {
         return;
     }

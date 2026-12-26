@@ -24,6 +24,11 @@ void portPoolSynthParamTake(void)
     portPoolUse("synthesizer parameters", s_ParamsInUse * s_ParamBytes, s_ParamRecords * s_ParamBytes);
 }
 
+void portPoolSynthParamRefused(void)
+{
+    portPoolExhausted("synthesizer parameters", s_ParamBytes);
+}
+
 void portPoolSynthParamGive(void)
 {
     if (s_ParamsInUse > 0)

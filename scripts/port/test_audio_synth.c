@@ -46,6 +46,7 @@ void portPoolUse(const char *pool, u32 used, u32 size) { (void)pool; (void)used;
 void portPoolSynthParams(u32 records, u32 recordBytes) { (void)records; (void)recordBytes; }
 void portPoolSynthParamTake(void) {}
 void portPoolSynthParamGive(void) {}
+void portPoolSynthParamRefused(void) {}
 #if IS_64_BIT
 /* At 32 bits port_lp64.h, which synthInternals.h now includes, makes this a macro. */
 void portLp64PoolFatal(const char *pool, u32 request)

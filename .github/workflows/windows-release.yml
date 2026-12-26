@@ -218,6 +218,7 @@ jobs:
           python3 scripts/port/test_lp64_oracle.py
           python3 scripts/port/test_lp64_census.py
           python3 scripts/port/test_late_load_audit.py
+          python3 scripts/port/test_pool_stress.py
           python3 scripts/port/test_late_load_pipelines.py
           bash scripts/port/test_monitor_script.sh
           bash scripts/port/test_mema_order.sh

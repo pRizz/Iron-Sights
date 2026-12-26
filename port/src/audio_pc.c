@@ -50,6 +50,7 @@
 #include "port_audio_bounds.h"
 #include "port_audio_capture.h"
 #include "port_audio_lock.h"
+#include "port_pools.h" /* FORK-146: portPoolUse */
 
 /* SDL.h declares it on Linux but not under MinGW, and the game's <string.h>
  * clashes with MinGW's own declarations there (WIN64-001). */
@@ -416,6 +417,18 @@ static void portAcmdEnvMixer(u32 flags, void *stateAddr)
     st->volwet = volwet;
 }
 
+/* One mixer frame's commands. audi.c's RSP budget is 3000 of them; times 4
+ * for the GE_SNDSCALE pools (portAudioPump says why). */
+#define AUDIO_COMMANDS (3072 * 4)
+
+/* How many a frame wrote, for the pool report (FORK-146). Nothing bounds the
+ * writers inside alAudioFrame, so this is what shows how near they come. */
+static void noteAudioCommands(s32 count)
+{
+    if (count > 0) portPoolUse("audio commands", (u32) count * (u32) sizeof(Acmd), AUDIO_COMMANDS * (u32) sizeof(Acmd));
+    if (count > AUDIO_COMMANDS) portPoolExhausted("audio commands", (u32) (count - AUDIO_COMMANDS) * (u32) sizeof(Acmd));
+}
+
 /* bring-up (GE_DUMP_BOND): pre-validate every RAM address in the list;
  * returns 0 and photographs the neighbourhood on the first insane one.
  * Legit RAM lives >= 0x01000000 (exe image 0x10......, memp 0x2F......). */
@@ -423,7 +436,7 @@ static s32 portAcmdValidate(Acmd *list, s32 count)
 {
     s32 c;
     PortAudioBuffers buffers = {s_BufIn, s_BufOut, s_BufCount, s_MixMainR, s_MixAuxL, s_MixAuxR};
-    if (!list || count < 0 || count > 3072 * 4) return 0;
+    if (!list || count < 0 || count > AUDIO_COMMANDS) return 0;
 
     for (c = 0; c < count; c++) {
         u32 w0 = (u32) list[c].words.w0; /* the opcode word's data is 32 bits */
@@ -1129,7 +1142,7 @@ static void portAudioTrim(u32 q)
  * music exporter runs before the game loop, with no gameplay/SFX clients. */
 s32 portAudioRenderOffline(s16 *output, s32 samples)
 {
-    static Acmd commands[3072 * 4];
+    static Acmd commands[AUDIO_COMMANDS];
     s32 count = 0;
     u32 skipped = s_StatSkipped;
 
@@ -1173,6 +1186,7 @@ static void portAudioPumpLocked(Acmd *cmdList, s16 *frameBuf, s32 fields)
 
         s_Owed--;
         alAudioFrame(cmdList, &cmdLen, frameBuf, (s32)samples);
+        noteAudioCommands(cmdLen);
         if (cmdLen > 0) {
             portAcmdRun(cmdList, cmdLen);
         }
@@ -1195,7 +1209,7 @@ void portAudioPump(void)
      * overflowed into frameBuf - the stable float-bits-as-pointer
      * crashes). Margin on top of the N64 budget, x4 for the GE_SNDSCALE
      * pools (music.c: up to 4x the voices -> up to 4x the per-frame Acmds). */
-    static Acmd cmdList[3072 * 4];
+    static Acmd cmdList[AUDIO_COMMANDS];
     static s16 frameBuf[PORT_MAX_FRAME_SAMPLES * 2];
     static s32 s_InPump;
     s32 guard;
@@ -1308,6 +1322,7 @@ void portAudioPump(void)
         }
 
         alAudioFrame(cmdList, &cmdLen, frameBuf, (s32)samples);
+        noteAudioCommands(cmdLen);
         if (cmdLen <= 0) {
             break; /* no clients / nothing to render */
         }

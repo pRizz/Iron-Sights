@@ -140,6 +140,7 @@ static void addStageProps(void)
     const s32 first = portDeadBodiesStageProps();
     s32 i;
     for (i = first + portReinforcementsStageProps() - 1; i >= first; i--) chrpropFree(&g_Props[i]);
+    { extern s32 g_PortPropsInUse; g_PortPropsInUse += portReinforcementsStageProps(); } /* FORK-146: none was in use */
 }
 
 s32 portReinforcementsBeginStage(s32 placedGuards)

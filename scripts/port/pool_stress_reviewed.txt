@@ -1,0 +1,4 @@
+# Pools that may pass 75% of their size in the stress test (pool_stress.py,
+# FORK-146), each with the share it may reach and why that is safe:
+#
+#   POOL PERCENT%: why

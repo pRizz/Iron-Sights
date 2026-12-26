@@ -52,6 +52,7 @@ void init_load_objpos_table(void)
     g_FreeProps = g_Props;
 
 #ifndef TARGET_N64
+    { extern s32 g_PortPropsInUse; g_PortPropsInUse = 0; } /* FORK-146 */
     /* Visual Dead Bodies Kept (FORK-114): the stage's share of the pool, 600
      * at Original. The last one ends the list here: Rare left its link as the
      * stage before had it. */

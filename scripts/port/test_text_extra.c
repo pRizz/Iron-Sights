@@ -30,6 +30,13 @@ s16 viGetX(void) { return 640; }
 s16 viGetY(void) { return 480; }
 struct jpncharpixels *langGetJpnCharPixels(s32 codepoint) { (void) codepoint; return NULL; }
 uintptr_t osVirtualToPhysical(void *address) { return (uintptr_t) address; }
+/* port_dyn.c (FORK-146): this test's list has room for all it draws. */
+Gfx *portDynRoom(Gfx *gdl, const char *step)
+{
+    (void)step;
+    return gdl;
+}
+
 Gfx *portRectPreciseTag(Gfx *gdl, f32 ulx, f32 uly, f32 lrx, f32 lry, s32 iulx, s32 iuly, s32 ilrx, s32 ilry)
 {
     (void) ulx; (void) uly; (void) lrx; (void) lry; (void) iulx; (void) iuly; (void) ilrx; (void) ilry;

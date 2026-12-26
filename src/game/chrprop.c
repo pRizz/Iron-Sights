@@ -38,6 +38,7 @@
 #include "stan.h"
 #include "tex.h"
 #ifndef TARGET_N64
+#include "port_pools.h" /* FORK-146: portPoolExhausted */
 #include "port_dyn.h" /* FORK-146: portDynPropRoom */
 #include "port_tracers.h"
 #include "port_bullet_rooms.h"
@@ -186,6 +187,9 @@ stagesetup                        *g_ptrStageSetupFile;
 PropRecord *g_ActivePropsTail = 0;
 PropRecord *g_ActivePropsHead = 0;
 PropRecord *g_FreeProps = 0;
+#ifndef TARGET_N64
+s32 g_PortPropsInUse = 0; /* FORK-146: for the pool report (port_pools_game.c) */
+#endif
 
 f32 difficulty = 1.0;
 struct coord2d g_DefaultAutoAimCoord = { 0 };
@@ -294,6 +298,9 @@ PropRecord* chrpropAllocate(void)
     {
         prop = g_FreeProps;
         g_FreeProps = prop->prev;
+#ifndef TARGET_N64
+        g_PortPropsInUse++;
+#endif
 
         prop->prev = NULL;
         prop->next = NULL;
@@ -306,6 +313,9 @@ PropRecord* chrpropAllocate(void)
         prop->rooms[0] = 0xFF;
         return prop;
     }
+#ifndef TARGET_N64
+    portPoolExhausted("props", sizeof(PropRecord));
+#endif
 
     return NULL;
 }
@@ -317,6 +327,9 @@ void chrpropFree(PropRecord *prop)
     prop->next = 0x0;
     prop->stan = 0x0;
     g_FreeProps = prop;
+#ifndef TARGET_N64
+    g_PortPropsInUse--;
+#endif
 }
 
 

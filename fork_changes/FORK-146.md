@@ -79,6 +79,19 @@ No setting. Harness switches: `GE_DYN_FIRST=KB` makes each half start
 smaller, so that ordinary play grows it, and `GE_DYN_MAX_BLOCKS=N` lowers
 the ceiling.
 
+**The stress test.** [`pool_stress.py`](../scripts/port/pool_stress.py)
+([guide](../scripts/port/pool_stress.md)) plays every level and arena with
+the settings that add the most guards, effects and drawing, ranks the pools
+by their fullest moment, and fails when one passes 75% of its size, turns a
+request away, a drawn thing passes its allowance, or a run crashes. It needs
+the ROM and is run by hand; CI runs its tests
+([test_pool_stress.py](../scripts/port/test_pool_stress.py)). For it the
+report gained four pools that had not been measured: `props`, `characters`
+and `visible rooms` ([port_pools_game.c](../port/src/port_pools_game.c)) and
+`audio commands`, whose writers nothing bounds. A full prop or synthesizer
+parameter pool, which the original leaves unsaid, is now logged. A benchmark
+run (`GE_BENCH_END`) prints the peaks before it leaves.
+
 **Sources:** [port_dyn.c](../port/src/port_dyn.c),
 [port_dyn.h](../port/include/port_dyn.h),
 [port_pools.c](../port/src/port_pools.c),
@@ -114,7 +127,24 @@ in `port/crash` and `port/src/main.c`; hooks in `src/game/dyn.c`,
   limits at the ceiling and the vertex pool, and `test_lp64_address.sh` the
   report, at 32 and 64 bits.
 
-**Cost:** no triangle and no draw call. The smoke benchmark (hidden runs, i7-10870H
+- The stress test, all 20 missions three ways and six arenas (66 runs, ten
+  minutes), 32 bits: no failure. Fullest: the held gun's memory 65%
+  (19,536 of 30,000 bytes), synthesizer parameters 61% (Cradle, fighting),
+  room memory 57% (Aztec), props 42%, audio commands 13%, and 2 of the 15
+  blocks each frame pool may add. The largest draw step was 10,640 of
+  32,768 bytes (Depot). At 64 bits, the same 66 runs: no failure;
+  synthesizer parameters 69% (Egyptian), room memory 64% (Silo), the held
+  gun 47%, audio commands 14%, 2 blocks. The synthesizer figure moves
+  between runs (61% and 55% on Cradle), since the mixer follows the clock,
+  so of these pools it is the likeliest to pass 75% by chance.
+- The stress test under `GE_DYN_FIRST=60 GE_DYN_MAX_BLOCKS=0` on Archives
+  fails, as it should. It also showed what the tours above did not: at the
+  ceiling a fight that needs vertices for something that must be drawn stops
+  with the named error `Frame data buffer exhausted`. A real level gets there
+  only with under 4 MB of its 64 MB bank left; the fullest left 57 MB.
+
+**Cost:** no triangle and no draw call. The counts added for the stress test
+are read every 15th frame and were not timed. The smoke benchmark (hidden runs, i7-10870H
 and RTX 3070 laptop, 1920x1080, against the commit before growth, three
 repeats) gave these median frame times in ms, before and after:
 

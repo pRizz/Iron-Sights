@@ -34,7 +34,8 @@ extern "C" {
  * Logs: ge: lp64: pool "POOL" exhausted (request N bytes), then returns, for
  * a pool whose failure the game survives as it does at 32 bits. At most eight
  * lines a pool a stage. POOL is one of "music heap", "room memory",
- * "graphics buffer" and "texture pool".
+ * "graphics buffer", "vertex pool", "texture pool", "synthesizer parameters",
+ * "props" and "audio commands".
  */
 void portPoolExhausted(const char *pool, u32 request);
 
@@ -52,8 +53,9 @@ void portPoolStageBegin(void);
  * (front.c) and "synthesizer parameters" (synthesizer.c), and since Task 11b
  * "high arena" (pcsched.c: portAllocHigh's 64 MB, which only grows, so its
  * use at a print is all it holds since the game started), and since FORK-146
- * "largest draw step" (port_dyn.c), an allowance and not a pool. The first call
- * registers portPoolPeaks to run at exit.
+ * "largest draw step" (port_dyn.c), an allowance and not a pool, "audio
+ * commands" (audio_pc.c) and the game's tables "props", "characters" and
+ * "visible rooms" (port_pools_game.c). The first call registers portPoolPeaks to run at exit.
  */
 void portPoolUse(const char *pool, u32 used, u32 size);
 
@@ -95,10 +97,16 @@ void portPoolRoomGive(uintptr_t addr, u32 bytes);
  * portPoolSynthParams: the pool of RECORDS records of RECORD_BYTES each is
  * made, all free (alSynNew). portPoolSynthParamTake: a record left the free
  * list (__allocParam). portPoolSynthParamGive: one came back (__freeParam).
+ * portPoolSynthParamRefused: the list was empty, and a sound change is lost.
  */
 void portPoolSynthParams(u32 records, u32 recordBytes);
 void portPoolSynthParamTake(void);
 void portPoolSynthParamGive(void);
+void portPoolSynthParamRefused(void);
+
+/** A frame ends (dyn.c): tells portPoolUse of the game's own tables, a few
+ * times a second. */
+void portPoolsGameFrame(void);
 
 /** The longest line portPoolText writes, its end included. */
 #define PORT_POOL_TEXT 128

@@ -85,7 +85,7 @@ void portPoolStageBegin(void)
 
 /* ==== the pool peaks =================================================== */
 
-/* Fifteen names report (port_pools.h); a name past the table's end is
+/* Nineteen names report (port_pools.h); a name past the table's end is
  * logged at each use rather than not at all. */
 #define MAX_PEAKS 24
 
