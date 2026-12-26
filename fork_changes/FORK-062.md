@@ -155,8 +155,15 @@ bad frames.
   TMEM, so a word of its tile's address stands for 16 bytes; at 8, the small
   level was read from the middle of the large one, at half its row length,
   which gives the repeated slanted segments. It now takes 16 for a 32-bit
-  tile and 8 for every other size, as before. The address is inherited from
-  upstream; upstream's build was not run to see the fault there.
+  tile and 8 for every other size, as before.
+- The fault is inherited: the unmodified 1.0.2b breaks a guard's tracer on
+  Surface the same way. Upstream's 1.1.0 (`9930e8cc`) hides it by another
+  route, clearing the detail mode in `texSelect`
+  (`src/game/othermodemicrocode.c`), and keeps the wrong address
+  (`port/fast3d/gfx_texture.inl`). There its tracers drew clean unfixed, and
+  the address fix changed no picture on 14 levels beyond what two runs of one
+  build differ by. A merge of 1.1.0 can take the clearing and keep this fix;
+  a tracer then never draws in the detail mode described next.
 - The detail mode is left as the game leaves it. With its level read
   correctly such a tracer has a slightly softer white core than one drawn
   without the mode, and the rest is the same; clearing it would change what
