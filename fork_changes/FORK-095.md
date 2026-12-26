@@ -448,11 +448,15 @@ its commands from `command.txt` and answers in `report.txt`. It removes
 swap, and leaves the lines after a `start` for the copy it starts. A swap
 whose second rename fails is undone, which is a line of its own
 (`verb=restore`). The runner starts it only through Launch Services, in the
-background (`open -g -n -W`), with a deadline. `clean` finds copies by name
-and by the executable inside them, since a swap keeps the old bundle under
-another name; it keeps the two builds and says so. Validation, on macOS
+background (`open -g -n -W`), with a deadline, and refuses a case that
+writes to an Applications folder without `--applications`, which says that
+the owner's leave was given (no case needs it yet). `clean` finds copies by
+name and by the executable inside them, since a swap keeps the old bundle
+under another name, and empty folders in its own work folder. It keeps the
+two builds and says so; `clean --all` removes them too, and `--check` fails
+while anything in the same scope is left. Validation, on macOS
 27.2.1 (Apple Silicon) with ad hoc signatures only:
-[`test_update_probe.py`](../scripts/port/test_update_probe.py) (12 tests,
+[`test_update_probe.py`](../scripts/port/test_update_probe.py) (20 tests,
 also in CI's `tests` job); `build`; `run launched`, which reported
 `version=1 ... verb=launched result=ok`; `clean --check` after `clean`; and
 each command but `dock` run once in scratch copies under `build/`, with the

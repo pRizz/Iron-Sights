@@ -6,16 +6,18 @@ in Application Support; nothing here reads, moves or writes an installed Iron Si
 player's folder.
 
     python3 scripts/port/update_probe.py build [--identity NAME [--notarize --keychain-profile NAME]]
-    python3 scripts/port/update_probe.py run launched
+    python3 scripts/port/update_probe.py run launched [--applications]
     python3 scripts/port/update_probe.py report
-    python3 scripts/port/update_probe.py clean [--check]
+    python3 scripts/port/update_probe.py clean [--all] [--check]
 
 build writes v1 and v2 of the probe under --output (build/mac/update-probe), signed ad hoc with no
 identity. run lays a case out under --work (its work folder), leaves the probe its commands in
 command.txt, starts it through Launch Services in the background and prints what it wrote to
-report.txt; it fails when that is not what the case expects. report prints the last run's lines.
-clean removes every copy, image and folder of the probe but the two builds, which later cases use;
-clean --check removes nothing and fails while any of those is left.
+report.txt; it fails when that is not what the case expects. A case that writes to an Applications
+folder is refused without --applications, which says that the owner's leave was given. report prints
+the last run's lines. clean removes every copy, image and folder of the probe but the two builds,
+which later cases use; --all removes those too. --check removes nothing and fails while anything the
+same clean would remove is left.
 """
 import argparse
 from pathlib import Path
@@ -24,7 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from macos_build import deployment_target  # noqa: E402  (beside this file)
@@ -176,58 +178,95 @@ def launched(folders: Folders) -> list[str]:
     return [] if found == expected else [f"the report holds {found}, not {expected}"]
 
 
-# Each case lays its folders out, starts the probe and returns what went against expectation.
-CASES = {"launched": launched}
+class Case(NamedTuple):
+    """A case: it lays its folders out, starts the probe and returns what went against expectation.
+    One that writes to an Applications folder says so."""
+    measure: Callable[[Folders], list[str]]
+    applications: bool
 
 
-def run_case(name: str, folders: Folders) -> list[str]:
-    """Run one case on a fresh report, print the report, and return the case's problems."""
+CASES = {"launched": Case(launched, applications=False)}
+
+
+def run_case(name: str, folders: Folders, applications: bool) -> list[str]:
+    """Run one case on a fresh report, print the report, and return the case's problems. A case that
+    writes to an Applications folder is refused, before anything starts, without APPLICATIONS."""
+    case = CASES[name]
+    if case.applications and not applications:
+        raise ProbeFailed(f"{name} writes to an Applications folder: give --applications, which says"
+                          " that the owner's leave was given")
     (SUPPORT / "report.txt").unlink(missing_ok=True)
-    problems = CASES[name](folders)
+    problems = case.measure(folders)
     print(report_text(), end="")
     return problems
 
 
-def places(folders: Folders) -> list[Path]:
-    """Everywhere a case may leave something of the probe's: the table clean and its check share.
-    The two builds are not in it. A swap keeps the old bundle, or its Contents, under another name,
-    so a copy is also found by the folder that holds its MacOS/UpdateProbe."""
+def renamed_copies(folder: Path) -> list[Path]:
+    """The probe's bundles under FOLDER that a swap or a move gave another name, and the Contents a
+    contents swap kept, found by their executable."""
+    copies = set()
+    for executable in folder.rglob(f"MacOS/{EXECUTABLE}"):
+        if BUNDLE_NAME in executable.parts:
+            continue
+        contents = executable.parents[1]
+        in_bundle = contents.name == "Contents" and contents.parent != folder
+        copies.add(contents.parent if in_bundle else contents)
+    return sorted(copies)
+
+
+def empty_folders(folders: Folders) -> list[Path]:
+    """The empty folders in the work folder: a case's, or a bundle's whose Contents were moved out.
+    Only in a work folder inside the build folder, where every folder is this tool's."""
+    if not folders.work.is_relative_to(folders.build):
+        return []
+    return sorted(path for path in folders.work.rglob("*")
+                  if path.is_dir() and not path.is_symlink() and not any(path.iterdir()))
+
+
+def places(folders: Folders, builds: bool) -> list[Path]:
+    """Everywhere something of the probe's may be: the one table clean and its check share. The two
+    builds are in it only with BUILDS, since a notarized one costs a submission to make again."""
     return [
         *sorted(folders.work.rglob(BUNDLE_NAME)),
-        *sorted(found.parents[1] for found in folders.work.rglob(f"MacOS/{EXECUTABLE}")
-                if BUNDLE_NAME not in found.parts),
+        *renamed_copies(folders.work),
+        *empty_folders(folders),
         folders.build / IMAGE_NAME,
         SUPPORT,
+        *(folders.build / f"v{version}" / BUNDLE_NAME for version in VERSIONS if builds),
     ]
 
 
-def left(folders: Folders) -> list[Path]:
-    """The places that hold something now."""
-    return [path for path in places(folders) if path.exists()]
+def left(folders: Folders, builds: bool = False) -> list[Path]:
+    """The places that hold something now, each once."""
+    return [path for path in dict.fromkeys(places(folders, builds)) if path.exists()]
 
 
-def clean(folders: Folders) -> list[Path]:
-    """Remove what is left in every place; return what that was."""
-    removed = left(folders)
-    for path in removed:
-        if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path)
-        else:
-            path.unlink()
+def clean(folders: Folders, builds: bool = False) -> list[Path]:
+    """Remove what is left in every place; return what that was. It looks again after each pass,
+    since a folder can be empty only once what it held is gone."""
+    removed = []
+    while found := left(folders, builds):
+        for path in found:
+            if not path.exists():
+                continue  # it was inside one already removed
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+            removed.append(path)
     return removed
 
 
-def clean_main(folders: Folders, check: bool) -> int:
-    """clean, or with CHECK only its check; 1 while anything is left."""
-    for path in [] if check else clean(folders):
+def clean_main(folders: Folders, check: bool, builds: bool) -> int:
+    """clean, or with CHECK only its check; 1 while anything in its scope is left."""
+    for path in [] if check else clean(folders, builds):
         print(f"removed {path}")
-    remaining = left(folders)
+    remaining = left(folders, builds)
     for path in remaining:
         print(f"update_probe: left: {path}", file=sys.stderr)
-    for version in VERSIONS:
-        app = folders.build / f"v{version}" / BUNDLE_NAME
-        if app.exists():
-            print(f"kept, a build and not a case's copy: {app}")
+    for path in left(folders, builds=True):
+        if path not in remaining:
+            print(f"kept, a build (clean --all removes it): {path}")
     return 1 if remaining else 0
 
 
@@ -245,8 +284,11 @@ def parser() -> argparse.ArgumentParser:
     builder.set_defaults(development=False)
     runner = verbs.add_parser("run", help="run one case")
     runner.add_argument("case", choices=sorted(CASES))
+    runner.add_argument("--applications", action="store_true",
+                        help="the owner's leave was given for a case that writes to an Applications folder")
     cleaner = verbs.add_parser("clean", help="remove the cases' copies, the image and the probe's folder")
     cleaner.add_argument("--check", action="store_true", help="remove nothing; fail while any of them is left")
+    cleaner.add_argument("--all", action="store_true", help="the two builds too")
     for verb in (runner, cleaner):
         verb.add_argument("--build", type=Path, default=OUTPUT, help="the folder build wrote")
         verb.add_argument("--work", type=Path, default=OUTPUT / "work", help="the cases' folder")
@@ -263,12 +305,12 @@ def main(argv=None) -> int:
         print(report_text(), end="")
         return 0
     if args.verb == "clean":
-        return clean_main(Folders(args.build.resolve(), args.work.resolve()), args.check)
+        return clean_main(Folders(args.build.resolve(), args.work.resolve()), args.check, args.all)
     try:
         if args.verb == "build":
             build(args.output.resolve(), *package_macos.signing_options(args))
             return 0
-        problems = run_case(args.case, Folders(args.build.resolve(), args.work.resolve()))
+        problems = run_case(args.case, Folders(args.build.resolve(), args.work.resolve()), args.applications)
     except (ProbeFailed, ValueError) as error:
         problems = [str(error)]
     for problem in problems:
