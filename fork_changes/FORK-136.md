@@ -37,7 +37,8 @@ Apple TV") and built and checked in the tvOS simulator the same day
 ("Apple TV (RA-TV)" below); the owner then played it on the Apple TV,
 reported that every step of the list worked, and marked it done that
 day. RA-005 (the release) turned the switch on in the five release
-trees on 2026-12-26. The
+trees on 2026-12-26 and is done: native build 784.1 is the first with
+the client ("Validation (RA-005)" at the end). The
 browser build has no achievements for now ("The other platforms"
 below). The
 code is built only with
@@ -3196,3 +3197,49 @@ One commit does it:
   the OS one of `Windows`, `Linux`, `macOS`, `tvOS`): until they list
   the client, a session may open with their "Unknown Emulator" notice,
   and casual unlocks are still awarded. The answer on issue 19.
+
+**Validation (RA-005): the release with achievements (2026-12-26).** The
+switch-on commit is `ecbf40e3`. Two documentation pushes by another
+session followed it within two minutes and cancelled its CI run, so the
+release that first has the client is the one built from `969b393c`, which
+contains it: native build 784.1 (`build-784.1-969b393ce1b0`, build
+number 1206).
+
+- **Before the commit,** with the entry's and the plan's last edits in:
+  the worktree's pre-commit hook (no finding), `lp64_casts.py check` and
+  `lp64_overlays.py check --no-defects` on the host; in the goldeneye
+  container the four `test_ra_*.sh` harnesses and
+  `test_http_transport.sh` at 32 and 64 bits, `test_ra_fairplay.py`,
+  `test_ra_stub_server.py` and the build and packaging tools' tests; and
+  the 64-bit gate over CI's three trees (409, 460 and 458 files, none
+  failed, no narrowing, 3 unprototyped calls allowed, 121 pointer-only
+  types as pinned) and over two trees with the client (506 and 504
+  files, none failed, no narrowing). `test_distribution.py` fails one
+  case on Windows, which needs Linux's tools, and
+  `test_fork_inventory.py` and `test_distribution.py` fail five in the
+  container, whose Git cannot open a linked worktree; each of those
+  passes on the other host.
+- **CI** (run 51979602649): every job passed, the macOS job on its first
+  runner, and `publish` ran. The browser run passed too. This is the
+  first build of the macOS package, and of any release tree by CI, with
+  the client.
+- **The published files,** downloaded, checked against their
+  `SHA256SUMS` files, read and deleted: the two Windows zips, the two
+  Linux archives, the two Steam Deck zips and the Mac's disk image.
+  Each holds `rcheevos-LICENSE.txt`, byte for byte the vendored file
+  (in the Mac's app, under `Contents/Resources`), each `START-HERE.txt`
+  has its RetroAchievements section, and each game holds the client's
+  strings (the User-Agent's `rcheevos/` and the server's name). The
+  Linux and Steam Deck packages carry `lib/libcurl.so.4`. The Windows
+  games are 42,036,375 bytes (x86) and 45,102,927 (x64). The two
+  AppImages were not opened; they are made from the folders the
+  archives are. The release's notes quote the `WHATS_NEW.md` line.
+- **Not run,** as before the switch: no published package was started.
+  A login from a package, HTTPS through a Linux package's libcurl, an
+  achievement on a 64-bit Windows or Linux game, the Mac package with
+  the client, any Linux package on a real display or a Steam Deck, and
+  the update from a game without the client to one with it are all
+  still unseen. The first player's or the owner's session with a
+  downloaded build is the first of each.
+- **Left to the owner:** the message to RAdmin and the answer on issue
+  19; neither was sent or posted by this work.
