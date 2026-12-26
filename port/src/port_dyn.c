@@ -4,7 +4,7 @@
 #include "port_dyn.h"
 #include "port_poison.h"
 
-extern u8 *g_VtxBuffers[3], *g_GfxMemPos;
+extern u8 *g_GfxBuffers[3], *g_VtxBuffers[3], *g_GfxMemPos;
 extern u8 g_GfxActiveBufferIndex;
 extern void sysFatalError(const char *format, ...);
 
@@ -12,6 +12,22 @@ s32 portDynVertexCapacity(s32 inheritedBytes, s32 players)
 {
     const s32 minimum = PORT_DYN_VERTEX_MIN_PER_PLAYER * players;
     return inheritedBytes < minimum ? minimum : inheritedBytes;
+}
+
+s32 portDynGfxCapacity(s32 inheritedBytes)
+{
+    const s32 minimum = PORT_DYN_GFX_MIN_COMMANDS * (s32)sizeof(Gfx);
+    return inheritedBytes < minimum ? minimum : inheritedBytes;
+}
+
+/* FORK-146: FALSE when drawing one more character or object could leave too
+ * little of either pool for the rest of the frame. */
+s32 portDynPropFits(const Gfx *gdl, s32 withalpha)
+{
+    const s32 gfxRoom = (withalpha ? PORT_DYN_ALPHA_GFX_ROOM : PORT_DYN_PROP_GFX_ROOM) * (s32)sizeof(Gfx);
+    const s32 vtxRoom = withalpha ? PORT_DYN_ALPHA_VTX_ROOM : PORT_DYN_PROP_VTX_ROOM;
+    return g_GfxBuffers[g_GfxActiveBufferIndex + 1] - (const u8 *)gdl >= gfxRoom
+        && g_VtxBuffers[g_GfxActiveBufferIndex + 1] - g_GfxMemPos >= vtxRoom;
 }
 
 void *portDynAllocate(s32 count, u32 elementBytes, u32 alignment)

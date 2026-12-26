@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-146](fork_changes/FORK-146.md) — Frame command buffer sized for extra guards, and never overrun
 - [FORK-145](fork_changes/FORK-145.md) — Download counts: a nightly job writes down each release file's downloads and draws the README's chart
 - [FORK-144](fork_changes/FORK-144.md) — Snow puffs and a smaller hole where bullets hit snow (Visual Snow Impacts)
 - [FORK-143](fork_changes/FORK-143.md) — Damage Cooldown: how long a hit protects you from the next

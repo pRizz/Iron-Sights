@@ -48,6 +48,29 @@ int main(void)
     dynSwapBuffers(); assert(g_GfxMemPos == storage + 64);
     assert(dynAllocate(64) == storage + 64); rejected(1, 1);
     for (s32 i = 128; i < 256; i++) assert(storage[i] == 0xa5);
+
+    /* Graphics buffer (FORK-146): at least 65,536 commands a half, larger sizes kept. */
+    assert(portDynGfxCapacity(143360) == 65536 * (s32)sizeof(Gfx));
+    assert(portDynGfxCapacity(4 * 1024 * 1024) == 4 * 1024 * 1024);
+
+    /* A prop is left out once either pool is down to its room; the translucent pass runs longer. */
+    const s32 gfxBytes = 32768 * (s32)sizeof(Gfx), vtxBytes = 256 * 1024;
+    u8 *gfx = malloc(gfxBytes), *vtx = malloc(vtxBytes);
+    assert(gfx && vtx);
+    g_GfxActiveBufferIndex = 0; g_GfxBuffers[1] = gfx + gfxBytes; g_VtxBuffers[1] = vtx + vtxBytes;
+    const Gfx *end = (const Gfx *)g_GfxBuffers[1];
+    g_GfxMemPos = vtx;
+    assert(portDynPropFits(end - PORT_DYN_PROP_GFX_ROOM, 0));
+    assert(!portDynPropFits(end - PORT_DYN_PROP_GFX_ROOM + 1, 0));
+    assert(portDynPropFits(end - PORT_DYN_PROP_GFX_ROOM + 1, 1));
+    assert(portDynPropFits(end - PORT_DYN_ALPHA_GFX_ROOM, 1));
+    assert(!portDynPropFits(end - PORT_DYN_ALPHA_GFX_ROOM + 1, 1));
+    assert(!portDynPropFits(end + 1, 0)); /* already past the end */
+    g_GfxMemPos = g_VtxBuffers[1] - PORT_DYN_PROP_VTX_ROOM + 1;
+    assert(!portDynPropFits((const Gfx *)gfx, 0)); assert(portDynPropFits((const Gfx *)gfx, 1));
+    g_GfxMemPos = g_VtxBuffers[1] - PORT_DYN_ALPHA_VTX_ROOM + 1;
+    assert(!portDynPropFits((const Gfx *)gfx, 1));
+    free(gfx); free(vtx);
     puts("Native frame allocation checks passed");
     return 0;
 }

@@ -91,7 +91,8 @@ of scope" call now notes that the owner lifted it for this plan.
   the stack itself, and the player's four reports from builds with it
   (to 2026-12-18) still gave the crashed thread no frame and no name. The
   latest says the menu was `MENU_RUN_STAGE` with stage -1 (a mission
-  starting), the render thread was waiting in the NVIDIA OpenGL driver's
+  starting or running: the stage reported is the pending one, -1 in
+  ordinary play, which this entry first misread as a start), the render thread was waiting in the NVIDIA OpenGL driver's
   `SwapBuffers` and the main thread in SDL's window procedure. Now the
   report's `on_crash` hook (`crashContext`, reporting_win.c), which runs
   on the crashing thread, adds to the report's extra data: `thread` (the

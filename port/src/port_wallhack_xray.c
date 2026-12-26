@@ -24,10 +24,10 @@
 #include "game/dyn.h"
 #include "game/model.h"
 #include "game/objecthandler.h"
+#include "port_dyn.h"
 #include "port_wallhack.h"
 
 #define XRAY_MAX_FIGURES 32
-#define XRAY_GFX_ROOM 1024 /* display list commands a figure must have room for, or it is left out */
 
 struct XrayFigure
 {
@@ -69,7 +69,7 @@ static Gfx *xrayDrawFigures(Gfx *gdl, u32 pass)
     {
         ModelRenderData data = xrayFigures[i].data;
 
-        if (dynGetFreeGfx2(gdl) < XRAY_GFX_ROOM) break;
+        if (!portDynPropFits(gdl, 0)) break; /* FORK-146: or it is left out */
         data.gdl = gdl;
         drawjointlist(&data, xrayFigures[i].list);
         gdl = data.gdl;

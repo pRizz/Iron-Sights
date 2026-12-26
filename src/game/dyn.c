@@ -87,6 +87,8 @@ void dynInitMemory(void) {
 #endif
 
 #ifndef TARGET_N64
+    g_GfxSizesByPlayerCount[getPlayerCount() - 1] = portDynGfxCapacity(
+        g_GfxSizesByPlayerCount[getPlayerCount() - 1]); /* FORK-146 */
     /* Visual Dead Bodies Kept (FORK-114): this is the first of the stage's
      * pools to be sized, so the stage's level is read here. Each buffer gets
      * room for the kept bodies drawn in one frame; nothing at Original. */
@@ -262,6 +264,13 @@ void portDynAuditFrameEnd(Gfx *gdlEnd)
                     (u32)(g_GfxBuffers[g_GfxActiveBufferIndex + 1] - g_GfxBuffers[g_GfxActiveBufferIndex]));
     portLp64PoolUse("vertex pool", (u32)(g_GfxMemPos - g_VtxBuffers[g_GfxActiveBufferIndex]),
                     (u32)(g_VtxBuffers[g_GfxActiveBufferIndex + 1] - g_VtxBuffers[g_GfxActiveBufferIndex]));
+#else
+    if ((u8 *)gdlEnd > g_GfxBuffers[g_GfxActiveBufferIndex + 1]) {
+        static s32 told; /* FORK-146: a crash log then names the cause */
+        if (!told) fprintf(stderr, "ge: graphics buffer overrun by %d bytes\n",
+                           (s32)((u8 *)gdlEnd - g_GfxBuffers[g_GfxActiveBufferIndex + 1]));
+        told = TRUE;
+    }
 #endif
 
     if (!portRoomAuditEnabled() || g_GfxBuffers[0] == NULL) {

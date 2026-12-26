@@ -294,9 +294,10 @@ the owner says the machine is free; the guide's method note and smoke
 command say the same. Hidden runs were measured slower and noisier (about
 30 %), so a hidden figure is compared only with hidden ones from the same
 session, and an entry says which kind it gives. `GE_WINDOW_HIDDEN=1`,
-added for macOS (MAC-002), also hides a Windows run that is started by
-hand: a 400-frame run with it drew the legal screen whole in its
-`GE_SHOT` picture. `late_load_audit.py` was the one tool that could not
+added for macOS (MAC-002), was said here to hide a Windows run started by
+hand as well, but the code honoured it only on a Mac and the windows showed.
+Since 2026-12-26 `gfx_sdl2.cpp` honours it on Windows too: a 900-frame Dam
+run with it never had a visible window, and its `GE_SHOT` picture was whole. `late_load_audit.py` was the one tool that could not
 hide its windows; it now does by default (FORK-090).
 
 **Sources:** [port_bench.c](../port/src/port_bench.c),

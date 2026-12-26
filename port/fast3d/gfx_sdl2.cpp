@@ -984,6 +984,9 @@ mac_context_list:
                      SDL_GetWindowDisplayIndex(wnd));
     }
     mac_read_window_metrics();
+#elif defined(_WIN32)
+    /* a tool's run stays out of the owner's way here too; a hidden window still draws */
+    if (!SDL_getenv("GE_WEAPON_ICON_EXPORT") && !SDL_getenv("GE_WINDOW_HIDDEN")) SDL_ShowWindow(wnd);
 #else
     if (!SDL_getenv("GE_WEAPON_ICON_EXPORT")) SDL_ShowWindow(wnd);
 #endif
