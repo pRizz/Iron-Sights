@@ -587,7 +587,7 @@ against the design. A command the probe left without an answer is a failure,
 and `start`'s `ok` alone does not count: the started copy has to answer.
 What reads the answers is in
 [`update_probe_reading.py`](../scripts/port/update_probe_reading.py), which
-needs no Mac; its tests are in `test_update_probe.py` (32 tests now). In the
+needs no Mac; its tests are in `test_update_probe.py` (38 tests now). In the
 tables, `codesign` is `codesign --verify --deep --strict`, `spctl` is
 `spctl -a -t exec -vv`, and paths are given from the case's work folder.
 
@@ -599,25 +599,32 @@ tables, `codesign` is `codesign --verify --deep --strict`, `spctl` is
 | the bundle it kept (v1) | - | codesign: accepted; spctl: accepted, notarized | both accept | yes |
 | the app opened again | `version=2 self=home/Iron Sights Update Probe.app` | - | version 2 at the same path | yes |
 
-The running app can move its own bundle away and the new one in. The kept
-app is still sound, so it can be put back by a rollback.
+The running app can move its own bundle away and the new one in. The app it
+kept still has a sound seal. Putting that app back, as a rollback would, was
+not run.
 
 **`unwritable`: the same in a folder with `chmod 555`.** The folder's mode
-was put back afterwards (755).
+was put back afterwards (755). The case was run twice, with the same answers
+both times.
 
 | What was done | The probe | The system's tools | The design expects | As expected |
 |---|---|---|---|---|
 | who owns the folder and the app | - | folder: the user, 555; app: the user, 755 | - | recorded |
 | `swap-bundle` | `result=errno:13:EACCES ms=0` | codesign: accepted; spctl: accepted, notarized | `errno:13:EACCES` | yes |
 | `swap-contents` | `result=ok ms=1` | codesign: accepted; spctl: accepted, notarized | open: is it a way in? | recorded |
-| the app opened again | `version=2 self=unwritable/locked/Iron Sights Update Probe.app` | - | version 2 at the same path | recorded |
+| the app opened again | `version=2 self=unwritable/locked/Iron Sights Update Probe.app` | - | version 2 at the same path | yes |
 
-A refused bundle swap leaves the install as it was. Swapping `Contents` is
-a way in for an install whose folder the player cannot write to, as long as
-the player owns the app itself. The folder here was the user's own with its
-write bit off, standing in for one that belongs to an administrator. Who
-owns an app that a standard account installs is not measured, and an app
-that belongs to somebody else would refuse this swap too.
+A refused bundle swap leaves the install as it was. Swapping `Contents`
+worked in a folder that refuses writes, and the app then started as version
+2, so it is a possible way in for an install whose folder the player cannot
+write to. The folder and the app were both the user's own here: the folder
+had its write bit off, standing in for one that belongs to an administrator,
+and the app's own folder could be written to. From file permissions, that
+write access to the bundle's folder is what the contents swap needs, so an
+app without it should refuse this swap too; that is expected, not measured.
+Who owns an app that a standard account installs, and whether that account
+can write to it, is not measured either. Nor is a rollback: the `Contents`
+that the swap kept was neither checked nor put back.
 
 **`verify`: v1 checks copies of v2 against its own designated requirement,
 then the game's app.**
@@ -634,28 +641,43 @@ then the game's app.**
 | the game's app, `verify any`, five starts | ok each time: 30, 27, 29, 28 and 37 ms | - | ok | yes |
 
 The check from C accepts the sound copy alone. The two re-signed copies
-have a valid seal (`codesign` accepts them), so the requirement is what
-refuses them. The Apple Development signature carries the same identifier
-and the same Team ID as the Developer ID one, so a check of those two
-alone would have taken it. The probe's designated requirement also names the
-Developer ID certificate's own field, and that refused it. UPD-006 should
-therefore check against the running app's designated requirement, as the
-probe does, and not compare the two names itself. The game's app was
-`build/mac/release` packaged ad hoc for this (21 files, 9,514,949 bytes)
-and never started. Its check was of the seal alone, with the files just
-written, so a Developer ID signed game's check against its requirement and
-one from a cold disk are not timed. At about 30 ms the check needs no
-progress display.
+have a valid seal (`codesign` accepts them), and `-67050` is "code failed to
+satisfy specified code requirement(s)": the requirement refused them.
+
+The identifier and the Team ID alone would not have refused the development
+copy. On one signed again the same way, `codesign -dvv` gives:
+
+```
+Identifier=io.github.prizz.iron-sights.update-probe
+TeamIdentifier=2QYZ88DN8A
+```
+
+which are the release build's own. `codesign --verify --deep --strict -R=`
+accepted that copy (exit 0) against a requirement of that identifier, an
+Apple certificate and that team (`certificate leaf[subject.OU]`), and
+refused it (exit 3) against v1's designated requirement, which v1 itself
+passes. The designated requirement also asks for two Developer ID
+certificate fields, one on the intermediate and one on the leaf. What this
+means for the design is under "Not as the design expects".
+
+The game's app was `build/mac/release` packaged ad hoc for this (21 files,
+9,514,949 bytes) and never started. Its 27 to 37 ms are for the seal alone,
+of an ad hoc app, with files just written. The check of a Developer ID
+signed game against its requirement, and any check from a cold disk, are not
+timed, so these figures do not settle whether the check needs to show
+progress.
 
 **`moved-start`: v1 places v2 in another folder and starts it there.** The
-second column gives the report's lines, the third what `lsappinfo` held
-while the icon showed (`Foreground` is an app with a Dock icon). Each way
-was run once.
+second column gives the report's lines, the third the runner's own line:
+each different record that `lsappinfo` held of a running probe, read about
+every 0.05 s (`Foreground` is an app with a Dock icon). The case passes on
+the `Foreground` record alone; it does not judge an earlier one. No record
+of v1 was read in either run. Each way was run once.
 
 | What was done | The probe | The system's tools | The design expects | As expected |
 |---|---|---|---|---|
-| `place`, `start exec`, `dock 8` | v1 pid 12775 place ok, start ok; v2 pid 12775 dock ok | pid 12775, UIElement and then Foreground, version 2, `moved-start/exec/to/Iron Sights Update Probe.app` | version 2 answers, known by its new place | yes |
-| `place`, `start open`, `dock 8` | v1 pid 13056 place ok, start ok (109 ms); v2 pid 13064 dock ok | pid 13064, UIElement and then Foreground, version 2, `moved-start/open/to/Iron Sights Update Probe.app` | version 2 answers, known by its new place | yes |
+| `place`, `start exec`, `dock 8` | v1 pid 12775 place ok, start ok; v2 pid 12775 dock ok | `pid 12775 UIElement version 2 at moved-start/exec/to/Iron Sights Update Probe.app, then pid 12775 Foreground version 2 at moved-start/exec/to/Iron Sights Update Probe.app` | version 2 answers, known by its new place | yes |
+| `place`, `start open`, `dock 8` | v1 pid 13056 place ok, start ok (109 ms); v2 pid 13064 dock ok | `pid 13064 UIElement version 2 at moved-start/open/to/Iron Sights Update Probe.app, then pid 13064 Foreground version 2 at moved-start/open/to/Iron Sights Update Probe.app` | version 2 answers, known by its new place | yes |
 
 Both ways, Launch Services knew the app by its new path and version;
 `execv` kept the process and `open` made a new one. For an app like the
@@ -666,11 +688,29 @@ new path after `execv` is not measured. Until it is, starting the moved
 app through Launch Services and exiting is the way these figures support
 for the game.
 
-**Not as the design expects.** Nothing: every row with an expectation met
-it. Two things the design leaves open come out of the tables: the Team ID
-alone does not tell a release from a development build, and `execv` from an
-app already in the Dock is still to be measured.
+**Not as the design expects.** One result, for the owner before Task 3 or
+anything else is built on the design.
 
-Validation: `test_update_probe.py` (32 tests); the four cases, each through
+- *What the design says.* An update must be "signed as the running app is
+  (the same identifier and Team ID)"
+  ([the plan](../scripts/port/self_update_plan.md), lines 493 to 495), and
+  the game does not check notarization because "the signature check holds
+  the update to the owner's Team ID" (lines 525 to 527).
+- *What was measured.* That check, as worded, is not enough. A copy signed
+  with the Mac's Apple Development identity has the same identifier and the
+  same Team ID, and a requirement of those two accepted it. Gatekeeper
+  rejects that copy (`spctl`), and the running app's designated requirement
+  refused it (`status:-67050`).
+- *What it would mean.* An updater that compared the two names would install
+  a development-signed build, which is not a release and not notarized.
+- *Proposed, for the owner to decide.* UPD-006 checks the staged app against
+  the running app's designated requirement, as the probe does, in place of
+  comparing the identifier and Team ID. The design's text is unchanged until
+  the owner says so.
+
+Every other row with an expectation met it. Still to be measured: `execv`
+from an app already in the Dock, and putting back what either swap kept.
+
+Validation: `test_update_probe.py` (38 tests); the four cases, each through
 `update_probe.py run`, exit 0; `clean` and `clean --check`, exit 0. The
 notarized `v1` and `v2` are kept for Task 3. No game file changed.

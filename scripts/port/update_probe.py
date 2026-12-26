@@ -222,17 +222,17 @@ def empty_place(folders: Folders, folder: str) -> Path:
     return app
 
 
-def opened_again(app: Path, folders: Folders, expected: bool) -> Row:
-    """Open APP once more: which version answers from its path. EXPECTED: the design counts on 2."""
+def opened_again(app: Path, folders: Folders, version: str) -> Row:
+    """Open APP once more: VERSION has to answer from its path. Silence, or an app that does not
+    start, is a failure even where the design leaves the swap's own answer open."""
     try:
         lines = start(app, [])
     except ProbeFailed as error:
         found, right = str(error), False
     else:
         found = "; ".join(f"version={line['version']} self={line['self']}" for line in lines) or NO_ANSWER.result
-        right = [(line["version"], line["self"]) for line in lines] == [("2", str(app))]
-    return Row("the app opened again", short(found, folders), "-", "version 2 at the same path",
-               right if expected else None)
+        right = [(line["version"], line["self"]) for line in lines] == [(version, str(app))]
+    return Row("the app opened again", short(found, folders), "-", f"version {version} at the same path", right)
 
 
 def launched(folders: Folders) -> list[str]:
@@ -253,7 +253,7 @@ def home(folders: Folders) -> list[str]:
         Row("swap-bundle, then the app at v1's path", said.result, now, f"ok; {SOUND}",
             accepted(said) and now == SOUND),
         Row("the bundle it kept (v1)", "-", before, SOUND, before == SOUND),
-        opened_again(app, folders, expected=True),
+        opened_again(app, folders, "2"),
     ])
 
 
@@ -273,7 +273,8 @@ def unwritable(folders: Folders) -> list[str]:
         after_bundle = system_verdict(app)
         contents = answer(start(app, [("swap-contents", staged, kept_contents)]), "swap-contents")
         after_contents = system_verdict(app)
-        again = opened_again(app, folders, expected=False)
+        # a contents swap that was refused has to leave v1 there
+        again = opened_again(app, folders, "2" if accepted(contents) else "1")
     return concluded([
         Row("who owns the folder and the app", "-", owners, "-", None),
         Row("swap-bundle", bundle.result, after_bundle, "errno:13:EACCES", bundle.result == "errno:13:EACCES"),

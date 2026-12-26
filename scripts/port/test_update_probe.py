@@ -232,6 +232,42 @@ class Reading(unittest.TestCase):
         self.assertIsNone(probe.app_info(""))
 
 
+class OpenedAgain(unittest.TestCase):
+    APP = Path("/work/locked/P.app")
+
+    def agrees(self, version: str, **started) -> bool | None:
+        """Whether the row for APP, opened when VERSION is expected, agrees; STARTED is what start does."""
+        with mock.patch.object(probe, "start", **started):
+            return probe.opened_again(self.APP, probe.Folders(Path("/build"), Path("/work")), version).agrees
+
+    def line(self, version: str, path: str = "/work/locked/P.app") -> list:
+        return [{"version": version, "self": path, "verb": "launched", "result": "ok"}]
+
+    def test_silence_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees("2", return_value=[]), False)
+
+    def test_an_app_that_does_not_start_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees("2", side_effect=probe.ProbeFailed("it had not exited")), False)
+
+    def test_the_old_version_after_a_swap_that_worked_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees("2", return_value=self.line("1")), False)
+
+    def test_another_path_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees("2", return_value=self.line("2", "/work/kept/P.app")), False)
+
+    def test_the_expected_version_at_the_path_agrees(self):
+        # Act and assert
+        self.assertIs(self.agrees("2", return_value=self.line("2")), True)
+
+    def test_after_a_refused_swap_the_old_version_agrees(self):
+        # Act and assert
+        self.assertIs(self.agrees("1", return_value=self.line("1")), True)
+
+
 class Tables(unittest.TestCase):
     def rows(self) -> list:
         return [probe.Row("one", "ok", "-", "ok", True), probe.Row("two", "no answer", "-", "ok", False),
