@@ -92,6 +92,18 @@ and `visible rooms` ([port_pools_game.c](../port/src/port_pools_game.c)) and
 parameter pool, which the original leaves unsaid, is now logged. A benchmark
 run (`GE_BENCH_END`) prints the peaks before it leaves.
 
+**New settings join it.**
+[`pool_stress_settings.txt`](../scripts/port/pool_stress_settings.txt) says
+of each setting this fork adds whether the stress test plays with it, and
+why. [`pool_stress_settings.py`](../scripts/port/pool_stress_settings.py)
+([its tests](../scripts/port/test_pool_stress_settings.py)), run by the
+pre-commit hook and CI, fails when a setting has no line, when a line names
+none, and when the list and the test's own `STRESS` differ. Going through
+all 105 added nine to the test: instant reloads, unlimited ammo, the health
+display, weapon icons, hip-fire arms, hit sounds, shootable bodies, the hit
+map and the projectile arc, for which the fight with bodies holds a grenade
+launcher; and Debug Aim Assist Cone with the ADS Aim Assist it needs.
+
 **Sources:** [port_dyn.c](../port/src/port_dyn.c),
 [port_dyn.h](../port/include/port_dyn.h),
 [port_pools.c](../port/src/port_pools.c),
@@ -137,6 +149,12 @@ in `port/crash` and `port/src/main.c`; hooks in `src/game/dyn.c`,
   gun 47%, audio commands 14%, 2 blocks. The synthesizer figure moves
   between runs (61% and 55% on Cradle), since the mixer follows the clock,
   so of these pools it is the likeliest to pass 75% by chance.
+- The stress test with the longer list, 66 runs at each width: no failure.
+  At 32 bits the held gun 65%, room memory and synthesizer parameters 57%,
+  props 41%; at 64 bits room memory 64%, synthesizer parameters 60%. The
+  largest draw step was 35% of its allowance (Depot), and 2 blocks were
+  added. Pictures from Archives and Control show the arc, the cone, the
+  boxes and the HUD lines being drawn.
 - The stress test under `GE_DYN_FIRST=60 GE_DYN_MAX_BLOCKS=0` on Archives
   fails, as it should. It also showed what the tours above did not: at the
   ceiling a fight that needs vertices for something that must be drawn stops

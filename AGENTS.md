@@ -302,6 +302,18 @@ Suspend Points) belong there too.
   Ask the owner when that does not settle it.
   `python scripts/port/ra_fairplay.py`, run by the pre-commit hook and CI,
   fails until the line is there.
+- Every setting this fork adds has a line in
+  `scripts/port/pool_stress_settings.txt` saying whether the
+  [pool stress test](scripts/port/pool_stress.md) (FORK-146) plays with it,
+  and why (owner decision, 2026-12-26). It does when the setting adds
+  guards, effects, things the game's own code draws, sounds, or something
+  kept in the game's memory; its heaviest value then goes in `STRESS` in
+  `scripts/port/pool_stress.py`, and the stress test is run on the machine
+  with the ROM before the push (`python scripts/port/pool_stress.py`, ten
+  minutes, or the levels it affects). Look at a run's picture
+  (`--keep --env GE_SHOT=1500`) to see that the setting is really drawn.
+  `python scripts/port/pool_stress_settings.py`, run by the pre-commit hook
+  and CI, fails until the line is there.
 
 ## Input idioms
 
@@ -601,7 +613,7 @@ from there. A worktree's gallery run passes its own executable.
 - This is a C/C++ CMake game port. Bun runs development standards checks and the
   browser tooling subpackage under `web/`. Use `bun install --frozen-lockfile`
   inside `web/` for its tests/audit tooling; the repository root has no Bun package.
-- `.githooks/pre-commit` runs `bun scripts/bright-builds-check.ts all`, the settings placement and reset checks, the achievements fair-play check (`scripts/port/ra_fairplay.py`), the `WHATS_NEW.md` check, the fork inventory check (`scripts/port/fork_inventory.py`) and the PERF marker check (`scripts/port/perf_markers.py`). `.githooks/commit-msg` asks a commit that changes game files for its `WHATS_NEW.md` line or `Changelog: none`. Manual runs for installation, debugging or review are allowed; a commit hook rerun needs no separate confirmation.
+- `.githooks/pre-commit` runs `bun scripts/bright-builds-check.ts all`, the settings placement and reset checks, the achievements fair-play check (`scripts/port/ra_fairplay.py`), the pool stress settings check (`scripts/port/pool_stress_settings.py`), the `WHATS_NEW.md` check, the fork inventory check (`scripts/port/fork_inventory.py`) and the PERF marker check (`scripts/port/perf_markers.py`). `.githooks/commit-msg` asks a commit that changes game files for its `WHATS_NEW.md` line or `Changelog: none`. Manual runs for installation, debugging or review are allowed; a commit hook rerun needs no separate confirmation.
 - Source changes use the relevant `scripts/port/test_*.sh` checks. Hand, arm, wardrobe and weapon icon changes require the arm contracts and the picture review above. Documentation/rules-only changes need no game rebuild or render.
 - A new `scripts/port/test_*.sh` that compiles code under `src/` or `port/` sources `harness_widths.sh` and runs at every width it offers, and every new harness is named in a workflow on a line without `--web` (or run by a harness that is); otherwise it goes on `HARNESS_WIDTH_EXEMPT` or `HARNESS_WORKFLOW_EXEMPT` in `scripts/port/test_harness_widths.sh` with its reason. `test_harness_widths.sh` fails, naming the harness, when neither holds, and when a list entry names no harness or gives no reason.
 - Sound volume is not linear in loudness: the mixer squares each voice's volume (`src/libultrare/audio/env.c`), so two partial voices do not add up to one full voice. Verify audible changes by recording them, not by arithmetic: `GE_AUDIO_CAPTURE=<path.wav>` records the mixed output, and `scripts/port/audit_hit_sound.ps1` is a worked capture-and-measure audit.

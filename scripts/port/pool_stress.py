@@ -38,7 +38,8 @@ MAX_BLOCKS = 15   # PORT_DYN_MAX_BLOCKS (port_dyn.h): a frame pool's half may ad
 FIGHT_TICKS = 5400  # 90 seconds of the game
 RUN_TIMEOUT_S = 240
 
-# The settings that put more on screen or in memory, at their heaviest. A new one belongs here.
+# The settings that put more on screen or in memory, at their heaviest. pool_stress_settings.txt
+# decides which are here, and pool_stress_settings.py fails when the two differ.
 STRESS = {
     'reinforcements': 5,         # up to 80 guards alive and 240 extra slots
     'enemy_xray': 1, 'enemy_boxes': 1,  # each guard drawn twice more, and a box
@@ -46,10 +47,15 @@ STRESS = {
     'mp_unlimited_explosions': 1,
     'shotgun_tracers': 1, 'decorative_pellets': 1, 'tracer_strength': 400, 'snow_impacts': 1,
     'glass_reflections': 1, 'mission_hints': 1, 'weapon_hud': 1, 'objective_notifications': 1,
+    'weapon_hud_icons': 1, 'always_health': 1, 'debrief_hit_map': 1,
     'hit_markers': 1, 'kill_markers': 1, 'damage_indicators': 1, 'show_debug_pos': 1,
+    'show_aim_assist_cone': 1, 'ads_aim_assist': 3,  # the cone is drawn only with the assist on
+    'hit_sounds': 1, 'projectile_arc': 1, 'hip_arms': 1,
+    'reload_speed': 0, 'ammo_capacity': 0,  # instant, unlimited: the gun hardly stops
+    'dead_bodies_shootable': 1,
     'dead_bodies_kept': 0,       # Original gives the shared pools the least room; `bodies` keeps 500
 }
-WEAPON = '14'  # the RC-P90
+WEAPONS = {'fight': '14', 'bodies': '24'}  # the RC-P90; the grenade launcher, whose arc is drawn
 
 
 @dataclasses.dataclass(frozen=True)
@@ -175,7 +181,7 @@ def run_env(case, rom, options):
     if case.way == 'tour':
         env.update(GE_LOADTOUR='24,60')
     else:  # Bond stands and fires, so the guards come to him and die in view
-        env.update(GE_DRIVE='3', GE_BENCH_WEAPON=WEAPON, GE_BENCH_END=str(FIGHT_TICKS))
+        env.update(GE_DRIVE='3', GE_BENCH_WEAPON=WEAPONS[case.way], GE_BENCH_END=str(FIGHT_TICKS))
     return env
 
 

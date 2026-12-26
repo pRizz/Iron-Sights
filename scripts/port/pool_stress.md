@@ -27,15 +27,23 @@ A level is played three ways, an arena once with four players:
 
 - **tour**: Bond visits every room, which loads and draws the whole level.
 - **fight**: he stands and fires for 90 seconds, so the guards come to him.
-- **bodies**: the same fight with 500 dead bodies kept. Kept bodies make some
-  pools larger, so the other two keep none.
+- **bodies**: a fight with 500 dead bodies kept and the grenade launcher in
+  hand, whose arc is drawn. Kept bodies make some pools larger, so the other
+  two keep none.
 - **versus**: four players wander and fire for 90 seconds.
 
 The settings are the script's `STRESS` list: 10x Reinforcements, Enemy X-Ray
 and boxes, explosive rounds for everyone, unlimited explosions, and the extra
-effects and HUD lines. Add a new setting there when it puts more on the screen
-or in memory. A name the game does not know fails the tests, so a renamed
-setting cannot drop out unseen.
+effects and HUD lines.
+
+[`pool_stress_settings.txt`](pool_stress_settings.txt) decides, for every
+setting this fork adds, whether it belongs there, and why.
+[`pool_stress_settings.py`](pool_stress_settings.py), run by the pre-commit
+hook and CI, fails when a new setting has no line, when a line names a setting
+that is gone, and when the list and `STRESS` differ. Being on the list does
+not prove a setting is drawn: some need another setting or a certain weapon.
+Look at a picture from a run (`--keep --env GE_SHOT=1500` leaves
+`shot_01500.bmp` and later ones in each run's folder).
 
 ## What fails
 

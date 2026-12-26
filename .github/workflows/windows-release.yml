@@ -117,6 +117,8 @@ jobs:
           python3 scripts/port/settings_reset.py
           python3 scripts/port/test_ra_fairplay.py
           python3 scripts/port/ra_fairplay.py
+          python3 scripts/port/test_pool_stress_settings.py
+          python3 scripts/port/pool_stress_settings.py
           python3 scripts/port/test_whats_new.py
           python3 scripts/port/whats_new.py
           python3 scripts/port/test_fork_inventory.py

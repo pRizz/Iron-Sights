@@ -1,0 +1,48 @@
+# Whether the pool stress test (pool_stress.py, FORK-146) plays with each Iron
+# Sights setting, checked by scripts/port/pool_stress_settings.py. A new
+# setting fails that check until it is here.
+#
+#   stress KEY [KEY ...]: why
+#   none KEY [KEY ...]: why
+#
+# "stress": it adds guards, effects, things drawn by the game's own code,
+# sounds, or something kept in the game's memory. It also goes in STRESS in
+# pool_stress.py at its heaviest value. "none": it changes how something is
+# drawn or felt, not how much, or a run never meets it.
+
+stress reinforcements: up to 80 guards alive, and character, prop and gun slots for them
+stress enemy_xray enemy_boxes: each guard drawn twice more, and a box
+stress explosive_rounds explosive_rounds_guards unlimited_explosions mp_unlimited_explosions: an explosion a bullet, with no limit on how many burn at once
+stress shotgun_tracers decorative_pellets tracer_strength: more and larger tracers
+stress snow_impacts: a puff for each bullet in snow
+stress glass_reflections: panes and shards drawn again
+stress mission_hints weapon_hud weapon_hud_icons objective_notifications always_health show_debug_pos: more on the HUD
+stress hit_markers kill_markers damage_indicators: marks for each hit
+stress hit_sounds: a full-volume sound for each hit at any distance
+stress show_aim_assist_cone ads_aim_assist: rings, labels and a box over the view, drawn only with the assist on
+stress projectile_arc: up to 160 dashes, a ring and a burst; the bodies runs hold a grenade launcher for it
+stress reload_speed ammo_capacity: instant reloads from endless ammo keep the gun firing
+stress hip_arms: the generated arms are built and drawn at the hip too
+stress dead_bodies_kept: Original in most runs, which gives shared pools the least room; 500 in the bodies runs
+stress dead_bodies_shootable: kept bodies take impacts, puffs and blood
+stress debrief_hit_map: figures and a dot a hit, after a mission
+
+none aim_mode dual_ads knife_ads ads_spread ads_recoil weapon_kick knockback: where the gun and the view point
+none sprint ludicrous_sprint sprint_fov leaning lean_tilt allow_noclip noclip_view: how Bond moves
+none sprint_indicator: a few triangles, and only while sprinting
+none ads_crosshair always_crosshair_size always_crosshair_weight arc_crosshair: one small mark
+none reticle_weight reticle_inner_ends reticle_outer_ends reticle_shading: the look of the reticle, which is drawn anyway
+none ammo_pickups: how much a pickup gives, not how many there are
+none damage_cooldown headshots_only headshots_only_melee: who is hurt; Reinforcements sets how many guards are alive
+none indestructible_props: fewer explosions
+none stick_scale_ads stick_scale_look touch_double_tap_fire touch_hide_with_controller touch_controls_opacity: controls
+none adaptive_triggers trigger_break trigger_rattle reload_feel: what the pad feels like
+none number_format: a few more characters, and text asks for room a line at a time
+none font_style text_antialiasing: the renderer swaps the glyph images; the game draws the same characters
+none texture_pack close_hd_matches: the images are the renderer's, outside the game's pools
+none baked_lighting baked_lighting_strength graphics_look graphics_viewmodel vibrance shiny_weapons gun_glint fog: colours and shading, with the renderer's own memory
+none hdr_output hdr_brightness hdr_paper_white hdr_peak: the renderer's output
+none tone_mapping tone_adapt_speed tone_auto_exposure tone_brightness tone_clarity tone_contrast tone_fade tone_glow tone_grain: a pass over the finished picture
+none tone_intensity tone_saturation tone_sharpen tone_split tone_split_colours tone_temperature tone_vignette: a pass over the finished picture
+none achievement_marks achievement_popups achievement_sound: the client never starts in a harness run
+none crash_reporting mode skip_intro: outside a mission (mode is Updates)
