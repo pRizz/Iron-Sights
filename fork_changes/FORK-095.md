@@ -991,9 +991,9 @@ macOS job. The rest is records: the limits above, the status row, the
 Mac in [`releases.md`](../scripts/port/releases.md), and a note in the task
 plan. No game file changed.
 
-**UPD-006: planned (2026-12-26), not built.**
-[Its task plan](../scripts/port/self_update_upd_006.md) waits for the
-owner's approval. It was written from a reading of the updater's code
+**UPD-006: planned (2026-12-26), being built.**
+[Its task plan](../scripts/port/self_update_upd_006.md) was approved by the
+owner on 2026-12-26, with its six departures from the design. It was written from a reading of the updater's code
 against the design, which found that the code as built does not fit a whole
 app in these ways: between the design's two renames no app is at the
 install's path, so a process killed there could not be undone; every delete
