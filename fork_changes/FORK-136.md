@@ -3241,5 +3241,9 @@ number 1206).
   the update from a game without the client to one with it are all
   still unseen. The first player's or the owner's session with a
   downloaded build is the first of each.
-- **Left to the owner:** the message to RAdmin and the answer on issue
-  19; neither was sent or posted by this work.
+- **The answer on issue 19** was posted the same day, on the owner's
+  word, from the draft the owner had read: the release, the login, casual
+  mode only, the settings that pause, no achievements in the browser
+  build, and the "Unknown Emulator" notice.
+- **Left to the owner:** the message to RAdmin, which this work did not
+  send.
