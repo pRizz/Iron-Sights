@@ -7,7 +7,14 @@ show the objective letter, name and updated status, with completion/failure
 colors. Disabling the setting restores the original messages. Notifications
 reset with mission state and do not run as multiplayer objective alerts.
 When every difficulty-active prerequisite is complete, a separate queued alert
-says **All main objectives complete** and prompts **Finish the mission**.
+says **All main objectives complete** and, on its second line, names what is
+left: **To finish:** and the exit objective's own name, as the briefing gives
+it (Dam's "bungee jump from platform", Runway's "escape in plane", Bunker 2's
+"escape with Natalya"). The line is **Finish the mission** where the stage has
+no exit objective (Bunker 1, Frigate, Statue, Control) or its last objective
+is a casualty safeguard (Facility, Silo, Caverns); Streets names its pursuit.
+Until 2026-12-26 the line was "Finish the mission" on every stage (owner
+decision that day, with the hold below).
 The progress check excludes listed final actions (including Dam's
 bungee jump and Depot's train) and the casualty safeguards in Facility, Silo,
 Streets and Caverns; Streets' pursuit objective is also an exit action. Any
@@ -15,6 +22,30 @@ failed objective suppresses the cue. Missions with no earlier prerequisite do
 not show it at mission start. This is guidance only: the inherited objective
 rules still decide mission success, and Objective Alerts still control whether
 the cue appears. If progress becomes invalid, a queued cue is removed.
+An exit objective that asks for more than reaching the exit holds the cue
+(owner report, 2026-12-26). Bunker 2's and Archives' "Escape with Natalya"
+pair the exit room with a stage flag: Bunker 2's is set once Natalya's cell
+door has been opened and she starts to follow (`ai_12` in
+`assets/obseg/setup/UsetupsevbZ.c`), and Archives' is set while she follows
+and cleared when a shot scares her off (`chrAI_7` in `UsetuparchZ.c`). Both
+stages' exit scripts end the mission on reaching the exit whatever the flag
+says, so with every other objective done and Natalya still in her cell the
+cue told the player to finish a mission that then failed. The rule reads the
+stage's own objective records, with no table of stages: an exit objective
+that has an enter-room record and a complete-condition flag waits for the
+flag (`portExitStepUnmet`). One with a flag and no room is left alone, since
+there the flag is the exit itself, and a prerequisite's flags are judged by
+its status as before. On Bunker 2 the cue now appears when the last other
+objective completes if Natalya is already out, or when her door is opened if
+she was left for last. On Archives it is withdrawn while she has run off and
+shown again when she rejoins. A listing of all 20 solo setups' objective
+records found these two exit objectives only; the other stages' exit scripts
+were not each read for a requirement that only the script knows.
+The cue draws through the alert panel's existing text path, with no new draw
+call. Its second line is at most 24 glyphs longer than "Finish the mission"
+(Cradle's "settle the score with Trevelyan"), 48 triangles, about 7
+microseconds a frame at FORK-111's 155 ns a triangle for the 3.5 seconds the
+cue shows; Objective Alerts turns it off.
 The description is normalized to lowercase only in its display copy: Bank
 Gothic renders these as uniform small capitals, avoiding the taller initial
 capital in sentence-case objective names. Original localized strings and queue
@@ -86,6 +117,21 @@ main-objective progress cases for final actions, casualty failures, difficulty
 filtering and once-per-completion/reset behavior in `scripts/port/test_hud.sh`.
 The suite also covers wrapped Bunker/Facility objective text, preserved label
 spacing and the summary cue queueing behind a pending objective alert.
+The cue's cases are in `scripts/port/test_hud_objective_cue.inl`, whose
+fixture objectives are runs of setup records (start, conditions, end) walked
+with a stubbed `sizepropdef`: an exit room with an unset flag holds the cue
+on Bunker 2 and Archives, setting the flag shows it with "To finish: Escape
+with Natalya", clearing it withdraws it, a flag with no room and a room with
+no flag hold nothing, and the second line names Streets' pursuit and falls
+back to "Finish the mission" on Facility, Frigate and an unnamed objective.
+`test_hud.sh` passes at 32 and 64 bits in the `goldeneye` container with
+them, and the walk's two record casts have their lines in
+`lp64_overlays_reviewed.txt` (`lp64_overlays.py check --no-defects`: 1670
+sites, all reviewed). The 64-bit compile gate passes over `build/lp64/gate`
+and `gate-video` (411 and 465 files compiled, none failed), with the
+narrowing, unprototyped and pointer-type checks. The owner approved the
+installed build on 2026-12-26; no capture of the cue in a live mission was
+taken.
 It checks every echo-table text ID against the English text bank, confirms that
 the cause-giving failures stay unlisted, and tests hold/release. Release drops
 an echo with a matching alert, shows it without one or with a different outcome,

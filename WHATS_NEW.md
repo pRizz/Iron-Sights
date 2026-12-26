@@ -17,6 +17,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Fixed Indestructible Props: a crate that holds a gun or ammo now stays whole and keeps it, and the two consoles in front of Aztec's vents break again with All Clutter, so the level can be finished ([FORK-141](fork_changes/FORK-141.md))
 - Fixed a crash with many guards in view, which Reinforcements together with Enemy X-Ray could cause on some levels ([FORK-146](fork_changes/FORK-146.md))
 - Fixed guards' bullet tracers breaking up into blotchy orange strips for seconds at a time on Surface ([FORK-062](fork_changes/FORK-062.md))
+- Fixed the All Main Objectives Complete alert on Bunker 2 and Archives showing before Natalya can leave with you, and changed its second line to name what is left, such as To Finish: Escape With Natalya ([FORK-008](fork_changes/FORK-008.md))
 
 ## 2026-12-24
 

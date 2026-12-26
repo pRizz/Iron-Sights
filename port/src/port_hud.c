@@ -219,7 +219,7 @@ void portHudObjectiveProgress(s32 stage, s32 difficulty, s32 count,
     if (h->mainObjectivesNotified || !phOptions[2] || getPlayerCount() != 1) return;
     /* Queue after pending alerts, so the objective that completed the set is
      * announced before this summary. */
-    if (portHudObjective(-1, 0, OBJECTIVESTATUS_COMPLETE, "Finish the mission"))
+    if (portHudObjective(-1, 0, OBJECTIVESTATUS_COMPLETE, portMainObjectivesNextStep(stage, difficulty, count, objectives)))
         h->mainObjectivesNotified = 1;
 }
 
