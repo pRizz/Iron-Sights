@@ -67,10 +67,11 @@ def lay_out(work, exe, rom, mode):
     return install, release
 
 
-def serve(release, slow):
+def serve(release, slow, maybe_requests=None):
     """Serves RELEASE so that DOWNLOADS/latest/download/X and DOWNLOADS/download/TAG/X are its files.
 
-    With slow, the package goes out in pieces over that many seconds."""
+    With slow, the package goes out in pieces over that many seconds. The path of each request
+    answered is added to the list MAYBE_REQUESTS, when one is given."""
     import functools
     import http.server
 
@@ -88,6 +89,10 @@ def serve(release, slow):
                 outputfile.write(data[at:at + step])
                 outputfile.flush()
                 time.sleep(slow / pieces)
+
+        def log_request(self, *args):
+            if maybe_requests is not None:
+                maybe_requests.append(self.path)
 
         def log_message(self, *args):
             pass

@@ -1358,7 +1358,11 @@ commands. The option stays `OFF`.
 First the identity was measured: two small apps with different code, signed
 with the Apple Development identity, have the same designated requirement
 (the identifier, Apple's anchor and the certificate, not the code's hash),
-and `codesign --verify -R` with the first's accepts the second.
+and `codesign --verify -R` with the first's accepts the second. That first
+measurement used the packager's `--timestamp`, so each of the two throwaway
+apps asked Apple's timestamp server to date its signature; such a request
+carries a hash of the signature. Repeated with `--timestamp=none`, it gave
+the same result, and the tool signs without a timestamp.
 
 The tool makes apps A and B from a `GE_MAC_UPDATER=ON`, `GE_UPDATE_TEST=ON`
 release tree with the packager's `make_bundle`, then signs each again with
@@ -1366,27 +1370,37 @@ that identity. It does not pass the identity to `make_bundle`, whose
 signature asks Apple's server for a timestamp: here it is
 `--timestamp=none`. B has one more resource and is served on 127.0.0.1 as
 build 200; A runs as build 100 from a folder with a space, with its own
-`HOME` and data root. Both full runs of the seven cases passed all 136
-checks, in about 2 min 30 s each. Every run that ends by itself also checks
-that the app at the path verifies, the app's folder holds it alone, the
-player's file is unchanged, nothing is in the home's own data folder, no
-Dock listing was sampled and the game ended at its frame limit.
+`HOME` and data root. The last full run of the seven cases passed all 139
+checks in 2 min 30 s; the first version of the tool passed its 136 twice.
+Every run that ends by itself also checks that the app at the path verifies,
+the app's folder holds it alone, the player's file is unchanged, nothing is
+in the home's own data folder, and the game ended with status 0 after logging
+that it reached its frame limit. The runs of 15 seconds and more also check
+that they were never listed in the Dock while sampled. `rollback`'s killed
+install and its three one-frame starts are too short to sample: the tool
+prints that it skips the check there, as it does with `--visible`.
 
-- `automatic` (14 checks): A installed B, restarted and confirmed; the app
+- `automatic` (15 checks): A installed B, restarted and confirmed; the app
   is byte for byte B, and the kept app, the staged app and the journal are
-  gone.
-- `notify` (13): build 200 was found and nothing moved.
-- `rollback` (44, over five runs): the install's process was killed as its
+  gone. After the restart the process first started, by the same number, ran
+  the program inside the app at the install's path.
+- `notify` (14): build 200 was found and nothing moved; the server was never
+  asked for the archive.
+- `rollback` (41, over five runs): the install's process was killed as its
   restart replaced the program. The journal shows the one-step exchange, not
   the two renames, and the kept app was whole. Two starts of one frame were
   counted, the third put A back byte for byte and named build 200 bad, and a
   fourth with `--update-now` said `skipping the rolled-back build: 200`.
-- `refused` (12): B signed ad hoc was refused with status -67050.
-- `changed` (12): B with a notice altered after signing was refused with
-  -67054. In both, A is byte for byte as it was, unmarked and not restarted.
-- `read-only` (13): the log gives `its folder cannot be written`, the launch
-  only checked, and the state has no `no_swap`.
-- `mission` (28): with Dam loaded before the worker asked, `build 200 waits
+- `refused` (13): B signed ad hoc, which itself verifies, was refused with
+  status -67050 (the requirement is not met).
+- `changed` (13): B with a notice altered after signing was refused with
+  -67054 (a sealed resource differs). Each case accepts its own status only.
+  In both the archive was downloaded, and A is byte for byte as it was,
+  unmarked and not restarted.
+- `read-only` (14): the log gives `its folder cannot be written`, the launch
+  only checked, the server was asked for the build info and the sums at most
+  and never the archive, and the state has no `no_swap`.
+- `mission` (29): with Dam loaded before the worker asked, `build 200 waits
   for the next launch`, A unchanged and `last_check` put back. With a swap
   granted and held for 8 seconds, the start of Dam waited 3.8 seconds in
   `portUpdateLeaveStage`, and the game restarted into B before Dam loaded.
@@ -1403,13 +1417,14 @@ For `mission`, a `GE_UPDATE_TEST` build on a Mac reads
 `GE_UPDATE_TEST_LEAVE_MS` (`portUpdateTestHold` in `port_update_startup.c`),
 each a wait that notes its place was reached. `CMakeLists.txt` now defines
 `GE_UPDATE_TEST` for `port_update_ui.c` too. Any other build compiles none
-of it, and the default video tree still has no `portUpdate` symbol.
+of it, and the default video tree still has no `portUpdate` symbol. The note
+never rotates `log.txt`, which is the game thread's to do.
 
 Also changed: `option_is_on` in `package_linux.py` takes `notfound` in small
 letters for on, as CMake does (measured with `cmake -P`); `package_macos.py`
 refuses a game it cannot read with a message instead of a traceback; and the
 comment on the mission's wait says all that it covers.
-[`test_update_e2e_macos.py`](../scripts/port/test_update_e2e_macos.py), 40
+[`test_update_e2e_macos.py`](../scripts/port/test_update_e2e_macos.py), 55
 tests of the tool's own parts that sign and start nothing, runs in CI's tests
 job; the tool itself is in no workflow.
 
@@ -1419,3 +1434,11 @@ a Developer ID or notarized app; a standard account, another Mac or another
 macOS version; an app on another disk or a swap the system refuses; the
 10 second deadline of the mission's wait running out; and a mission started
 by a player's own input.
+
+*What Task 6's review found.* No defect in the updater. In the tool's first
+version (083c9274) `refused` and `changed` accepted any status and never
+asked whether the ad hoc app was sound, the frame limit was judged by the
+exit status alone, and the Dock check could pass with nothing sampled. The
+tool now also refuses a ROM or a build inside the folder it empties, and ends
+with a message, without a certificate's name or hash, when a tool it runs
+fails or hangs. Each new check has a test in which it fails.

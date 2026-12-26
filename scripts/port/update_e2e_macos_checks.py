@@ -8,7 +8,9 @@ import re
 
 import lp64_play_run
 import macos_platform
-from package_macos_archive import BUNDLE_NAME
+from package_macos import BUILD_INFO_NAME
+from package_macos_archive import ARCHIVE_NAME, BUNDLE_NAME
+from package_macos_checks import SUMS_NAME
 from update_e2e import TAG
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,6 +21,9 @@ PLAYER_FILE, PLAYER_BYTES = "Data/Saves/updater-check.txt", b"player data"
 MARKER = "made-by-update_e2e_macos.txt"
 SIGNATURE_TIME = re.compile(r"signature check: (\d+) ms")
 OLD_BUILD = 100
+# Why the system refuses an app: a sound one of another signer does not meet the requirement
+# (errSecCSReqFailed), and one altered after signing is not what was sealed (errSecCSBadResource).
+OTHER_SIGNER, ALTERED = -67050, -67054
 
 LOOKING = "looking for a build to install at launch"
 RESTARTING = "restarting into the installed build"
@@ -69,6 +74,14 @@ def work_problem(work: Path) -> str | None:
     return None
 
 
+def inputs_problem(work: Path, rom: Path, build: Path) -> str | None:
+    """Why ROM or BUILD, resolved like WORK, may not be used, or None: WORK is emptied first."""
+    for option, path in (("--rom", rom), ("--build", build)):
+        if path.is_relative_to(work):
+            return f"{option} is inside {work}, which this tool empties"
+    return None
+
+
 def environment(inherited: dict, layout: Layout, rom: Path, downloads: str, frames: int, visible: bool = False,
                 extra: dict | None = None) -> dict:
     """A run's environment: INHERITED without its game variables, a hidden window unless VISIBLE, folders
@@ -104,7 +117,10 @@ class Evidence:
     new: dict
     lines: list = field(default_factory=list)
     status: int | None = 0
-    dock_problems: tuple = ()
+    frame_limit: bool = False  # the game's own last words: it reached GE_FRAMES
+    maybe_dock_problems: tuple | None = ()  # None: too short to be sampled, or shown on purpose
+    maybe_running: str | None = None  # the program of the process first started, after its restart
+    requests: tuple = ()  # the paths the local server was asked for
     app: dict = field(default_factory=dict)
     beside: tuple = ()
     updates: tuple = ()
@@ -117,6 +133,11 @@ class Evidence:
     @property
     def log(self) -> str:
         return "\n".join(text for _, text in self.lines)
+
+    @property
+    def fetched(self) -> set:
+        """The names of the release's files the game asked for."""
+        return {path.rsplit("/", 1)[-1] for path in self.requests}
 
 
 def in_order(log: str, *texts: str) -> bool:
@@ -140,10 +161,12 @@ def seconds_between(lines: list, first: str, second: str) -> float | None:
 
 
 def clean_ends(evidence: Evidence) -> dict:
-    """What every run that ends by itself must show, whatever the case."""
+    """What every run that ends by itself must show, whatever the case. The Dock is left out of a run
+    that could not be sampled."""
+    dock = evidence.maybe_dock_problems
     return {
-        "the game ended at its frame limit": evidence.status == 0,
-        "the run stayed out of the Dock": not evidence.dock_problems,
+        "the game said it reached its frame limit, and ended well": evidence.frame_limit and evidence.status == 0,
+        **({} if dock is None else {"the run stayed out of the Dock": not dock}),
         "the app's folder holds the app alone": evidence.beside == (BUNDLE_NAME,),
         "player data is untouched": evidence.maybe_player == PLAYER_BYTES,
         "nothing was made in the home's own data folder": not evidence.home_used,
@@ -166,7 +189,15 @@ def leftovers(updates: tuple) -> list:
             if name.startswith(("build-", "discard-")) or name in ("journal.txt", "cleanup.txt")]
 
 
-def installed_results(evidence: Evidence) -> dict:
+def only_checked(evidence: Evidence) -> dict:
+    """What the server saw of a run that looks for a build and must not download it."""
+    return {
+        "the server was asked for the build info and the sums at most, never the archive":
+            BUILD_INFO_NAME in evidence.fetched and evidence.fetched <= {BUILD_INFO_NAME, SUMS_NAME},
+    }
+
+
+def installed_results(evidence: Evidence, program: Path) -> dict:
     """What a swap, the restart and the confirmation leave, however the run came to them."""
     log = evidence.log
     return {
@@ -174,6 +205,8 @@ def installed_results(evidence: Evidence) -> dict:
         "the check, the restart, the first start and the confirmation came in that order":
             in_order(log, "signature check:", f"installed (installed: {TAG})", RESTARTING, FIRST_START, CONFIRMED),
         "it restarted once": log.count(RESTARTING) == 1,
+        "after the restart the process first started, by the same number, runs the program in the app at its path":
+            evidence.maybe_running == str(program),
         "the new build's marker file is in the app": NEW_FILE in evidence.app,
         "the app at its path is byte for byte the new one": bool(evidence.new) and evidence.app == evidence.new,
         "the kept app, the staged app and the journal are gone": not leftovers(evidence.updates),
@@ -181,8 +214,9 @@ def installed_results(evidence: Evidence) -> dict:
     }
 
 
-def automatic_results(evidence: Evidence) -> dict:
-    return {"the launch's run started on the first frame": LOOKING in evidence.log, **installed_results(evidence)}
+def automatic_results(evidence: Evidence, program: Path) -> dict:
+    return {"the launch's run started on the first frame": LOOKING in evidence.log,
+            **installed_results(evidence, program)}
 
 
 def notify_results(evidence: Evidence) -> dict:
@@ -192,14 +226,18 @@ def notify_results(evidence: Evidence) -> dict:
         "the state names the new build and its tag":
             all(text in evidence.state for text in ("newest=200\n", f"newest_tag={TAG}\n", "outcome=5\n")),
         "no new app was checked": "signature check:" not in evidence.log,
+        **only_checked(evidence),
         **nothing_installed(evidence),
     }
 
 
-def refused_results(evidence: Evidence) -> dict:
+def refused_results(evidence: Evidence, status: int) -> dict:
+    """A new app refused with STATUS and no other: OTHER_SIGNER or ALTERED."""
     return {
+        "the archive was downloaded": ARCHIVE_NAME in evidence.fetched,
         "the signature check was timed, once": len(SIGNATURE_TIME.findall(evidence.log)) == 1,
-        "the new app's signature was refused": in_order(evidence.log, "signature check:", f"failed ({REFUSED} status "),
+        f"the new app's signature was refused with status {status}":
+            in_order(evidence.log, "signature check:", f"failed ({REFUSED} status {status})"),
         "the copy is not marked as one the system will not swap": "no_swap=/" not in evidence.state,
         **nothing_installed(evidence),
     }
@@ -213,6 +251,7 @@ def read_only_results(evidence: Evidence) -> dict:
                                                    "available (a newer build is available: 200)"),
         "no install was tried": LOOKING not in evidence.log and "signature check:" not in evidence.log,
         "the state names no no_swap": "no_swap=/" not in evidence.state,
+        **only_checked(evidence),
         **nothing_installed(evidence),
     }
 
@@ -272,7 +311,7 @@ def away_results(evidence: Evidence, output: str) -> dict:
     }
 
 
-def held_results(evidence: Evidence, output: str) -> dict:
+def held_results(evidence: Evidence, output: str, program: Path) -> dict:
     """The mission case's second part: a mission starts while a granted swap is held."""
     return {
         "Dam was not loaded before the restart, and was after it":
@@ -281,5 +320,5 @@ def held_results(evidence: Evidence, output: str) -> dict:
             in_order(evidence.log, SWAP_HELD, MISSION_WAITS, f"installed (installed: {TAG})", RESTARTING),
         "the swap ended within the wait": "did not finish in time" not in evidence.log
                                           and "starts next time" not in evidence.log,
-        **installed_results(evidence),
+        **installed_results(evidence, program),
     }

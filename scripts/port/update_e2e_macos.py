@@ -48,7 +48,8 @@ import update_e2e_macos_checks as checks  # noqa: E402
 
 CODESIGN_SECONDS = 120
 POLL_SECONDS, WATCH_SECONDS, ORPHAN_SECONDS = 0.01, 0.25, 15
-FRAMES = 900  # 15 s, for each of the two processes of a run that restarts
+FRAMES = 900  # 15 s, before a restart and again after it
+WATCHED_FRAMES = 60  # a shorter run may end between two samples of the Dock's list
 INFO_NAME = package_macos.BUILD_INFO_NAME
 
 
@@ -120,6 +121,12 @@ def processes(folder: Path) -> dict:
     return checks.processes_under(folder, listing)
 
 
+def program_of(number: int) -> str:
+    """The path of the program process NUMBER runs now, or "" when there is none."""
+    return subprocess.run(["ps", "-ww", "-o", "comm=", "-p", str(number)], capture_output=True, text=True,
+                          timeout=10).stdout.strip()
+
+
 class LogTail:
     """The updater's lines as they are added to its log, each with the time it was first seen."""
 
@@ -144,7 +151,7 @@ class Run:
     def __init__(self, args, work: Path, identity: package_macos.Identity):
         self.args, self.work, self.identity = args, work, identity
         self.layout = checks.Layout(work)
-        self.results, self.output, self.count = [], "", 0
+        self.results, self.output, self.count, self.requests = [], "", 0, []
 
     def make_apps(self) -> None:
         apps = {}
@@ -161,6 +168,8 @@ class Run:
         ad_hoc = self.work / "app b ad hoc" / archive.BUNDLE_NAME
         archive.write_bundle(self.new, ad_hoc)
         sign_app(ad_hoc, None)
+        if not verifies(ad_hoc):
+            raise Stop("the app signed ad hoc does not verify, so its refusal would show nothing")
         notice = "Contents/Resources/LICENSE.txt"
         changed = dict(self.new)
         changed[notice] = (changed[notice][0] + b"altered after signing\n", False)
@@ -188,6 +197,7 @@ class Run:
         env = checks.environment(dict(os.environ), layout, self.args.rom, downloads, frames, self.args.visible, extra)
         command = checks.command(layout, *arguments)
         self.count += 1
+        self.requests.clear()
         output = self.work / f"output-{self.count:02}.log"
         tail = LogTail(layout.updates / "log.txt")
         watch = macos_platform_cases.Watch(layout.app / checks.PROGRAM, not self.args.visible)
@@ -198,8 +208,9 @@ class Run:
         ended = threading.Event()
         watcher = threading.Thread(target=self.sample, args=(watch, ended), daemon=True)
         watcher.start()
+        maybe_running = None
         try:
-            self.follow(game, tail, deadline, kill_at_restart)
+            maybe_running = self.follow(game, tail, deadline, kill_at_restart)
         finally:
             if game.poll() is None:
                 print(f"killing the game this tool started (process {game.pid}): it did not end in time")
@@ -212,8 +223,21 @@ class Run:
         self.output = output.read_text(encoding="utf-8", errors="replace")
         for _, line in tail.lines:
             print(f"    {line}")
-        played = macos_platform.FRAME_LIMIT_LINE in self.output and frames > 60
-        return self.evidence(tail.lines, game.returncode, tuple(watch.problems(played)))
+        return self.evidence(
+            lines=tail.lines, status=game.returncode, frame_limit=macos_platform.FRAME_LIMIT_LINE in self.output,
+            maybe_dock_problems=self.dock_problems(watch, frames, kill_at_restart), maybe_running=maybe_running,
+            requests=tuple(self.requests))
+
+    def dock_problems(self, watch, frames: int, killed: bool) -> tuple | None:
+        """What the watch says; None, and a line that says so, for a run it cannot speak for: one shown
+        on purpose, or over so soon that it may never have been listed. A listing in the Dock always counts."""
+        if not self.args.visible:
+            seen_long_enough = frames >= WATCHED_FRAMES and not killed
+            problems = tuple(watch.problems(seen_long_enough))
+            if problems or seen_long_enough:
+                return problems
+        print(f"SKIP the Dock is not checked: the run was {'shown' if self.args.visible else 'too short to sample'}")
+        return None
 
     @staticmethod
     def sample(watch, ended: threading.Event) -> None:
@@ -221,10 +245,11 @@ class Run:
             watch.sample()
 
     @staticmethod
-    def follow(game, tail: LogTail, deadline: float, kill_at_restart: bool) -> None:
+    def follow(game, tail: LogTail, deadline: float, kill_at_restart: bool) -> str | None:
         """Read the log until GAME ends or the DEADLINE passes; with KILL_AT_RESTART, kill the game as
-        the kernel says it has replaced its program."""
-        maybe_queue = None
+        the kernel says it has replaced its program. Returns the program GAME's process ran when the
+        new build had counted its first start, or None."""
+        maybe_queue = maybe_running = None
         if kill_at_restart:
             maybe_queue = select.kqueue()
             maybe_queue.control([select.kevent(game.pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD,
@@ -236,8 +261,11 @@ class Run:
                 game.kill()
                 game.wait()
             tail.read()
+            if maybe_running is None and any(checks.FIRST_START in line for _, line in tail.lines):
+                maybe_running = program_of(game.pid)
         if maybe_queue is not None:
             maybe_queue.close()
+        return maybe_running
 
     def end_children(self) -> None:
         """Wait for what the game started (its icon worker), and kill what stays."""
@@ -248,12 +276,13 @@ class Run:
             print(f"killing a process the game left (process {number})")
             os.kill(number, 9)
 
-    def evidence(self, lines: list, status: int | None, dock_problems: tuple) -> checks.Evidence:
+    def evidence(self, **run) -> checks.Evidence:
+        """What is on disk now, with what play saw of the RUN."""
         layout = self.layout
         state, journal = layout.updates / "state.txt", layout.updates / "journal.txt"
         player = layout.data / checks.PLAYER_FILE
         return checks.Evidence(
-            old=self.old, new=self.new, lines=lines, status=status, dock_problems=dock_problems,
+            old=self.old, new=self.new, **run,
             app=archive.bundle_files(layout.app) if layout.app.is_dir() else {},
             beside=tuple(sorted(path.name for path in layout.app.parent.iterdir())),
             updates=tuple(sorted(path.name for path in layout.updates.iterdir())) if layout.updates.is_dir() else (),
@@ -288,16 +317,19 @@ class Run:
         self.times(case, evidence)
 
     def automatic(self, downloads: str) -> None:
-        self.one_run("automatic", downloads, "automatic", checks.automatic_results)
+        self.one_run("automatic", downloads, "automatic",
+                     lambda evidence: checks.automatic_results(evidence, self.layout.app / checks.PROGRAM))
 
     def notify(self, downloads: str) -> None:
         self.one_run("notify", downloads, "notify", checks.notify_results)
 
     def refused(self, downloads: str) -> None:
-        self.one_run("refused", downloads, "automatic", checks.refused_results)
+        self.one_run("refused", downloads, "automatic",
+                     lambda evidence: checks.refused_results(evidence, checks.OTHER_SIGNER))
 
     def changed(self, downloads: str) -> None:
-        self.one_run("changed", downloads, "automatic", checks.refused_results)
+        self.one_run("changed", downloads, "automatic",
+                     lambda evidence: checks.refused_results(evidence, checks.ALTERED))
 
     def read_only(self, downloads: str) -> None:
         self.lay_out("automatic")
@@ -334,7 +366,8 @@ class Run:
             "GE_STAGE": "dam", "GE_STAGE_AFTER": "240", "GE_UPDATE_TEST_SWAP_MS": "8000",
             "GE_UPDATE_TEST_LEAVE_MS": "0"})
         part = "mission, during the swap"
-        self.judge(part, {**checks.held_results(evidence, self.output), **checks.clean_ends(evidence)})
+        self.judge(part, {**checks.held_results(evidence, self.output, self.layout.app / checks.PROGRAM),
+                          **checks.clean_ends(evidence)})
         self.times(part, evidence)
         seconds = checks.seconds_between(evidence.lines, checks.MISSION_WAITS, checks.RESTARTING)
         if seconds is not None:
@@ -350,7 +383,7 @@ def run_case(run: Run, name: str) -> None:
     release, case = CASES[name]
     folder, began = run.releases[release], time.monotonic()
     print(f"--- {name}", flush=True)
-    server, downloads = update_e2e.serve(folder, 0)
+    server, downloads = update_e2e.serve(folder, 0, run.requests)
     try:
         shutil.copyfile(folder / "build-info.json", folder / INFO_NAME)
         case(run, downloads)
@@ -360,20 +393,30 @@ def run_case(run: Run, name: str) -> None:
     print(f"time {name}: {time.monotonic() - began:.0f} s in all", flush=True)
 
 
+def find_identity(wanted: str) -> package_macos.Identity:
+    """The Apple Development identity WANTED names. The packager's own refusals can hold a certificate's
+    hash or what was asked for, so they are not repeated."""
+    listing = package.output("security", "find-identity", "-v", "-p", "codesigning").stdout
+    try:
+        identity = package_macos.resolve_identity(wanted, listing, development=True)
+    except ValueError:
+        raise Stop("--identity does not name exactly one Apple Development identity in the keychain") from None
+    if identity.kind != "development":
+        raise Stop("this run signs with an Apple Development identity only")
+    return identity
+
+
 def prepare(args) -> Run:
     """The checks before anything is written, the emptied work folder, and the two apps."""
     work = args.work.resolve()
-    problem = checks.work_problem(work)
+    problem = checks.work_problem(work) or checks.inputs_problem(work, args.rom, args.build)
     if problem is not None:
         raise Stop(problem)
     others = {number: program for number, program in processes(checks.ROOT / "build").items()
               if Path(program).name == package.EXECUTABLE}
     if others:
         raise Stop(f"a game runs from this checkout's build folders: {others}")
-    listing = package.output("security", "find-identity", "-v", "-p", "codesigning").stdout
-    identity = package_macos.resolve_identity(args.identity, listing, development=True)
-    if identity.kind != "development":
-        raise Stop("this run signs with an Apple Development identity only")
+    identity = find_identity(args.identity)
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
@@ -402,7 +445,13 @@ def main(argv=None) -> int:
         print(f"time apps: made, signed and packed in {time.monotonic() - began:.0f} s", flush=True)
         for name in args.case or CASES:
             run_case(run, name)
-    except (Stop, ValueError) as problem:
+    except subprocess.SubprocessError as problem:  # its own words hold the whole command line
+        tool = Path(str(problem.cmd[0])).name
+        how = "did not end in time" if isinstance(problem, subprocess.TimeoutExpired) else \
+            f"failed with status {problem.returncode}"
+        print(f"update_e2e_macos: {tool} {how}", file=sys.stderr)
+        return 1
+    except (Stop, ValueError, OSError) as problem:
         print(f"update_e2e_macos: {problem}", file=sys.stderr)
         return 1
     failed = [f"{part}: {name}" for part, name, passed in run.results if not passed]

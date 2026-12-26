@@ -159,7 +159,8 @@ static void testOverrides(void)
 #if defined(GE_UPDATE_TEST) && defined(__APPLE__)
 /* Notes that this point was reached and waits there for the milliseconds NAME
  * gives, when it is set, so that update_e2e_macos.py can put a mission's load
- * before or during a swap (port_update_ui.c calls it). */
+ * before or during a swap (port_update_ui.c calls it, on the worker's thread and
+ * on the game's, so its note never rotates the log). */
 void portUpdateTestHold(const char *name);
 void portUpdateTestHold(const char *name)
 {
@@ -168,7 +169,9 @@ void portUpdateTestHold(const char *name)
     const struct timespec wait = { ms / 1000, (ms % 1000) * 1000000 };
 
     if (value != NULL) {
+        tOnWorker = 1;
         portUpdateAppNote("test: %s=%ld", name, ms);
+        tOnWorker = 0;
         nanosleep(&wait, NULL);
     }
 }

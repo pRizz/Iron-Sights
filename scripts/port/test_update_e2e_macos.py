@@ -3,13 +3,17 @@
 They sign nothing and start no game, so CI's tests job runs them on Linux too: where the run's files are,
 the environment and command line the game gets, and the verdicts on what a run left.
 """
+import contextlib
 from dataclasses import replace
+import io
 import json
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest import mock
+import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_macos  # noqa: E402  (beside this file)
@@ -33,13 +37,23 @@ def lines(*texts: str) -> list:
 INSTALL = ("looking for a build to install at launch", "signature check: 10 ms", f"installed (installed: {checks.TAG})",
            "restarting into the installed build", "start 1 of build 200 after its install",
            "build 200 reached the legal screen; the previous build's files are removed")
+PROGRAM = LAYOUT.app / checks.PROGRAM
+CHECKED = (f"/releases/latest/download/{package_macos.BUILD_INFO_NAME}",
+           f"/releases/download/{checks.TAG}/{package.SUMS_NAME}")
+FETCHED = (*CHECKED, f"/releases/download/{checks.TAG}/{archive.ARCHIVE_NAME}")
 INSTALLED = checks.Evidence(old=OLD, new=NEW, lines=lines(*INSTALL), app=NEW, beside=(archive.BUNDLE_NAME,),
                             updates=("lock", "log.txt", "state.txt"),
                             state=f"outcome=4\nresult=installed: {checks.TAG}\n",
-                            maybe_player=checks.PLAYER_BYTES, verifies=True)
+                            maybe_player=checks.PLAYER_BYTES, verifies=True, frame_limit=True,
+                            maybe_running=str(PROGRAM), requests=FETCHED)
 EXCHANGED = "planned\nexchange /a b\nkeep /c d\ninstalled \n"
 REFUSAL = replace(INSTALLED, app=OLD, state="outcome=3\n", lines=lines(
     INSTALL[0], INSTALL[1], "failed (the new app's signature was refused: status -67050)"))
+ALTERED = replace(REFUSAL, lines=lines(
+    INSTALL[0], INSTALL[1], "failed (the new app's signature was refused: status -67054)"))
+READ_ONLY = replace(REFUSAL, requests=CHECKED, lines=lines(
+    "this copy cannot replace itself: its folder cannot be written", "checking for a newer build at launch",
+    "available (a newer build is available: 200)"))
 
 
 def failures(results: dict) -> list:
@@ -84,6 +98,100 @@ class Places(unittest.TestCase):
         # Assert
         self.assertIn("did not make", before)
         self.assertIsNone(after)
+
+
+    def test_a_rom_or_a_build_the_tool_would_delete_is_refused(self):
+        work, other = LAYOUT.work, BUILD / "mac/update-test"
+        self.assertIn("--rom", checks.inputs_problem(work, work / "run dir/a rom.z64", other))
+        self.assertIn("--build", checks.inputs_problem(work, Path("/roms/a rom.z64"), work))
+        self.assertIsNone(checks.inputs_problem(work, Path("/roms/a rom.z64"), other))
+
+
+class Failures(unittest.TestCase):
+    def ends(self, failure: Exception) -> str:
+        """What main prints when FAILURE stops the preparation; it must return 1."""
+        errors = io.StringIO()
+        with mock.patch.object(sys, "platform", "darwin"), mock.patch.object(tool, "prepare", side_effect=failure), \
+                contextlib.redirect_stderr(errors):
+            self.assertEqual(tool.main(["--build", str(checks.ROOT), "--rom", __file__]), 1)
+        return errors.getvalue()
+
+    def test_a_failed_or_hung_tool_is_named_without_its_arguments(self):
+        for failure, how in ((subprocess.CalledProcessError(3, ["/usr/bin/strip", "secret"]), "failed with status 3"),
+                             (subprocess.TimeoutExpired(["strip", "secret"], 120), "did not end in time")):
+            with self.subTest(how):
+                self.assertEqual(self.ends(failure), f"update_e2e_macos: strip {how}\n")
+
+    def test_an_identity_refused_by_the_packager_is_not_repeated(self):
+        # Arrange: one of neither kind, whose refusal names its hash
+        listing = subprocess.CompletedProcess([], 0, f'  1) {"B" * 40} "Someone Else"\n', "")
+
+        # Act
+        with mock.patch.object(package, "output", return_value=listing), self.assertRaises(tool.Stop) as caught:
+            tool.find_identity("Someone Else")
+
+        # Assert
+        self.assertNotIn("B" * 40, str(caught.exception))
+        self.assertNotIn("Someone", str(caught.exception))
+
+    def test_an_ad_hoc_app_that_does_not_verify_stops_the_run(self):
+        # Arrange
+        run = tool.Run(None, Path("/work"), IDENTITY)
+        run.args = mock.Mock()
+        files = mock.patch.multiple(archive, bundle_files=mock.Mock(return_value=NEW), write_bundle=mock.Mock())
+
+        # Act
+        with files, mock.patch.object(tool, "errors_to", return_value=contextlib.nullcontext()), \
+                mock.patch.object(package_macos, "make_bundle", return_value=mock.MagicMock()), \
+                mock.patch.object(tool, "sign_app"), mock.patch.object(tool, "write_release") as release, \
+                mock.patch.object(tool, "verifies", side_effect=[True, True, False]), \
+                self.assertRaises(tool.Stop) as caught:
+            run.make_apps()
+
+        # Assert
+        self.assertIn("ad hoc does not verify", str(caught.exception))
+        release.assert_not_called()
+
+
+class Server(unittest.TestCase):
+    def test_each_request_is_recorded_by_its_path(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            # Arrange
+            requests = []
+            server, downloads = tool.update_e2e.serve(Path(temporary), 0, requests)
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+            # Act
+            with opener.open(f"{downloads}/latest/download/build-info.json", timeout=10) as answer:
+                answer.read()
+            server.shutdown()
+            server.server_close()
+
+        # Assert
+        self.assertEqual(requests, ["/releases/latest/download/build-info.json"])
+
+
+class Dock(unittest.TestCase):
+    def problems(self, frames: int, visible: bool = False, listed: tuple = ()) -> tuple | None:
+        run = tool.Run(mock.Mock(visible=visible), Path("/work"), IDENTITY)
+        watch = tool.macos_platform_cases.Watch(Path("/x"), not visible, types=set(listed))
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            problems = run.dock_problems(watch, frames, False)
+        self.assertEqual("SKIP" in printed.getvalue(), problems is None)
+        return problems
+
+    def test_a_long_run_never_listed_is_a_problem(self):
+        self.assertEqual(len(self.problems(900)), 1)
+
+    def test_a_long_run_listed_in_the_background_is_none(self):
+        self.assertEqual(self.problems(900, listed=("UIElement",)), ())
+
+    def test_a_short_or_visible_run_is_skipped(self):
+        self.assertIsNone(self.problems(1))
+        self.assertIsNone(self.problems(900, visible=True))
+
+    def test_a_short_run_listed_in_the_dock_still_fails(self):
+        self.assertEqual(len(self.problems(1, listed=(tool.macos_platform_cases.FOREGROUND,))), 1)
 
 
 class Starting(unittest.TestCase):
@@ -228,26 +336,29 @@ class Verdicts(unittest.TestCase):
             self.assertTrue(any(name in found for found in failed), (name, failed))
 
     def test_an_install_that_went_right_passes(self):
-        self.assert_only({**checks.automatic_results(INSTALLED), **checks.clean_ends(INSTALLED)})
+        self.assert_only({**checks.automatic_results(INSTALLED, PROGRAM), **checks.clean_ends(INSTALLED)})
 
     def test_a_run_that_left_nothing_passes_no_verdict(self):
         nothing = checks.Evidence(old={}, new={}, status=None)
-        for verdict in (checks.automatic_results, checks.notify_results, checks.refused_results,
+        for verdict in (lambda left: checks.automatic_results(left, PROGRAM), checks.notify_results,
+                        lambda left: checks.refused_results(left, checks.OTHER_SIGNER),
                         checks.read_only_results, checks.rolled_back_results, checks.skipped_results):
-            with self.subTest(verdict.__name__):
+            with self.subTest(verdict):
                 self.assertIn(False, verdict(nothing).values())
 
     def test_a_confirmation_missing_from_the_log_fails(self):
-        self.assert_only(checks.automatic_results(replace(INSTALLED, lines=INSTALLED.lines[:-1])), "in that order")
+        self.assert_only(checks.automatic_results(replace(INSTALLED, lines=INSTALLED.lines[:-1]), PROGRAM),
+                         "in that order")
 
     def test_a_second_restart_fails(self):
         again = lines(*INSTALL, INSTALL[3])
-        self.assert_only(checks.automatic_results(replace(INSTALLED, lines=again)), "restarted once")
+        self.assert_only(checks.automatic_results(replace(INSTALLED, lines=again), PROGRAM), "restarted once")
 
     def test_what_an_install_leaves_behind_fails(self):
         for name in (checks.TAG, "journal.txt", "discard-1", "cleanup.txt"):
             with self.subTest(name):
-                self.assert_only(checks.automatic_results(replace(INSTALLED, updates=("lock", name))), "are gone")
+                self.assert_only(checks.automatic_results(replace(INSTALLED, updates=("lock", name)), PROGRAM),
+                                 "are gone")
 
     def test_a_file_beside_the_app_fails(self):
         beside = replace(INSTALLED, beside=("Iron Sights.app", "x.old"))
@@ -257,38 +368,67 @@ class Verdicts(unittest.TestCase):
         self.assert_only(checks.clean_ends(replace(INSTALLED, maybe_player=b"")), "player data")
 
     def test_a_dock_icon_fails(self):
-        self.assert_only(checks.clean_ends(replace(INSTALLED, dock_problems=("listed",))), "out of the Dock")
+        self.assert_only(checks.clean_ends(replace(INSTALLED, maybe_dock_problems=("listed",))), "out of the Dock")
 
     def test_a_refusal_passes(self):
-        self.assert_only({**checks.refused_results(REFUSAL), **checks.clean_ends(REFUSAL)})
+        self.assert_only({**checks.refused_results(REFUSAL, checks.OTHER_SIGNER), **checks.clean_ends(REFUSAL)})
 
     def test_a_refusal_after_which_the_app_differs_fails(self):
-        self.assert_only(checks.refused_results(replace(REFUSAL, app=NEW)), "byte for byte the old one")
+        self.assert_only(checks.refused_results(replace(REFUSAL, app=NEW), checks.OTHER_SIGNER),
+                         "byte for byte the old one")
 
     def test_a_copy_marked_by_a_refusal_fails(self):
         marked = replace(REFUSAL, state="no_swap=/x/Iron Sights.app\n")
-        self.assert_only(checks.refused_results(marked), "not marked")
+        self.assert_only(checks.refused_results(marked, checks.OTHER_SIGNER), "not marked")
 
     def test_a_failure_of_another_kind_is_no_refusal(self):
         other = replace(REFUSAL, lines=lines(INSTALL[0], INSTALL[1], "failed (cannot unpack)"))
-        self.assert_only(checks.refused_results(other), "was refused")
+        self.assert_only(checks.refused_results(other, checks.OTHER_SIGNER), "was refused")
+
+    def test_each_refusal_needs_its_own_status(self):
+        for evidence, status, other in ((REFUSAL, checks.OTHER_SIGNER, checks.ALTERED),
+                                        (ALTERED, checks.ALTERED, checks.OTHER_SIGNER)):
+            with self.subTest(status):
+                self.assert_only(checks.refused_results(evidence, status))
+                self.assert_only(checks.refused_results(evidence, other), f"refused with status {other}")
+
+    def test_a_refusal_of_an_archive_never_fetched_fails(self):
+        self.assert_only(checks.refused_results(replace(REFUSAL, requests=CHECKED), checks.OTHER_SIGNER),
+                         "archive was downloaded")
+
+    def test_a_clean_end_before_the_frame_limit_fails(self):
+        self.assert_only(checks.clean_ends(replace(INSTALLED, frame_limit=False)), "frame limit")
+        self.assert_only(checks.clean_ends(replace(INSTALLED, status=1)), "frame limit")
+
+    def test_a_run_that_could_not_be_sampled_makes_no_claim_of_the_dock(self):
+        results = checks.clean_ends(replace(INSTALLED, maybe_dock_problems=None))
+        self.assertFalse([name for name in results if "Dock" in name])
+
+    def test_another_program_or_none_after_the_restart_fails(self):
+        for running in (None, "", "/x/previous/Contents/MacOS/IronSights"):
+            with self.subTest(running):
+                self.assert_only(checks.automatic_results(replace(INSTALLED, maybe_running=running), PROGRAM),
+                                 "the process first started")
 
     def test_a_check_passes_notify_and_an_install_does_not(self):
-        found = replace(REFUSAL, state=f"newest=200\nnewest_tag={checks.TAG}\noutcome=5\n", lines=lines(
+        state = f"newest=200\nnewest_tag={checks.TAG}\noutcome=5\n"
+        found = replace(REFUSAL, requests=CHECKED, state=state, lines=lines(
             "checking for a newer build at launch", "available (a newer build is available: 200)"))
         self.assert_only(checks.notify_results(found))
+        self.assert_only(checks.notify_results(replace(found, requests=FETCHED)), "never the archive")
         self.assertIn(False, checks.notify_results(INSTALLED).values())
 
     def test_a_read_only_copy_that_only_checks_passes(self):
-        found = replace(REFUSAL, lines=lines(
-            "this copy cannot replace itself: its folder cannot be written", "checking for a newer build at launch",
-            "available (a newer build is available: 200)"))
-        self.assert_only(checks.read_only_results(found))
+        self.assert_only(checks.read_only_results(READ_ONLY))
+
+    def test_a_read_only_copy_that_fetched_the_archive_or_nothing_fails(self):
+        for requests in (FETCHED, ()):
+            with self.subTest(requests):
+                self.assert_only(checks.read_only_results(replace(READ_ONLY, requests=requests)),
+                                 "never the archive")
 
     def test_a_read_only_copy_the_swap_marked_fails(self):
-        marked = replace(REFUSAL, state="no_swap=/x\n", lines=lines(
-            "this copy cannot replace itself: its folder cannot be written", "checking for a newer build at launch",
-            "available (a newer build is available: 200)"))
+        marked = replace(READ_ONLY, state="no_swap=/x\n")
         self.assert_only(checks.read_only_results(marked), "no no_swap")
 
     def test_the_rollbacks_starts_pass(self):
@@ -323,9 +463,9 @@ class Verdicts(unittest.TestCase):
         held = ("test: GE_UPDATE_TEST_SWAP_MS=8000", "test: GE_UPDATE_TEST_LEAVE_MS=0")
         output = f"{INSTALL[3]}\n{checks.DAM_LOADED}\n"
         waited = replace(INSTALLED, lines=lines(*INSTALL[:2], *held, *INSTALL[2:]))
-        self.assert_only(checks.held_results(waited, output))
-        self.assert_only(checks.held_results(waited, checks.DAM_LOADED + output), "Dam was not loaded")
-        self.assert_only(checks.held_results(INSTALLED, output), "and waited")
+        self.assert_only(checks.held_results(waited, output, PROGRAM))
+        self.assert_only(checks.held_results(waited, checks.DAM_LOADED + output, PROGRAM), "Dam was not loaded")
+        self.assert_only(checks.held_results(INSTALLED, output, PROGRAM), "and waited")
 
     def test_the_time_between_two_lines_is_the_later_ones(self):
         self.assertEqual(checks.seconds_between(INSTALLED.lines, checks.RESTARTING, checks.CONFIRMED), 2.0)
