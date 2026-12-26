@@ -855,7 +855,7 @@ image from the release tree ("Build and check" above), and checks them as
 a player gets them. Three commands, after `macos_build.py`:
 
 ```bash
-# The bundle and the image (about 10 s). Prints the image's path.
+# The bundle, the update archive and the image (about 10 s). Prints the image's path.
 python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/dist
 
 # The package as a player gets it (about 6 min, hidden).
@@ -872,18 +872,20 @@ is not a release tree: a test or comparison build, one without video, a
 game that is not arm64 alone, a `build-info.json` that does not name
 `aarch64`, a tree without `macos-build.json`, an SDL2 other than the one
 that file records (Homebrew's is refused), or a `minos` other than the
-deployment target. It then checks the bundle, writes the image, checks
-the image attached read-only, and prints the image's path; a problem is
+deployment target. It then checks the bundle, writes the update archive
+and the image, checks the image attached read-only and the archive
+against the app on it, and prints the image's path; a problem is
 printed as `package_macos: ...` and it exits 1. The check prints a line a
 step and ends `package_macos: OK (6 checks)` with the ROM, `OK (5
-checks)` without: the image's structure; the platform cases run on the
-app inside the attached image (those that only read); the 20 missions
-from the image, with the ROM; the platform cases on a copy of the app;
-and the real home, which must hold no trace of the identifier afterwards.
+checks)` without: the image's structure and the update archive beside it;
+the platform cases run on the app inside the attached image (those that
+only read); the 20 missions from the image, with the ROM; the platform
+cases on a copy of the app; and the real home, which must hold no trace of the identifier afterwards.
 
 `build/mac/dist` then holds `Iron-Sights-macos-arm64.dmg`,
-`SHA256SUMS-macos-arm64.txt`, `macos-arm64-build-info.json` and
-`macos-arm64-build-inputs.json` (the release tree's record, the bundled
+`Iron-Sights-macos-arm64-update.tar.gz` (the same app, for the in-game
+updater), `SHA256SUMS-macos-arm64.txt` (which lists those two),
+`macos-arm64-build-info.json` and `macos-arm64-build-inputs.json` (the release tree's record, the bundled
 library's hash before it was rewritten, the signature and the image's
 form).
 
@@ -920,6 +922,20 @@ the app, a link to `/Applications` and `START-HERE.txt`, and nothing
 else: no background and no arranged window. On macOS 27 `hdiutil create`,
 `attach` and `detach` print a notice that they are deprecated in favour of
 `diskutil image`; they still work.
+
+**The update archive** (UPD-005) is the finished app again, as the
+`.tar.gz` the in-game updater's readers take; no Mac build reads it yet.
+Its form is fixed in `package_macos_archive.py`: one top folder, `Iron
+Sights.app`, its folders and then its files in sorted order, modes 755 or
+644, no owner and no time, so the same app gives the same bytes. The
+packager makes it after the app is signed (and, with `--notarize`,
+stapled) and before the image, and refuses an app that holds a link, a
+`.DS_Store` or a `._` file. The check wants it beside the image, reads it
+without `tar`, compares its files, bytes and executable bits with the app
+on the image, and runs `codesign --verify --deep --strict` on the unpacked
+copy; when `macos-arm64-build-inputs.json` says the package was notarized,
+`stapler validate` and `spctl` as well. `test_update.sh` holds the game's
+own readers to the form.
 
 **Signing for players** (MAC-006): `--identity` and `--notarize` sign
 with the Developer ID and notarize; "Making a release" below has them,
@@ -1036,8 +1052,8 @@ every signature, and the image signed by the same team; an ad hoc file
 inside a team-signed bundle is refused by name. `macos-arm64-build-inputs.json`
 records the kind, the Team ID and the certificate's SHA-1, and whether
 it was notarized. `--notarize` (with a Developer ID identity) notarizes
-and staples the app, makes the image from the stapled app, then signs,
-notarizes and staples the image before writing its sums, through
+and staples the app, makes the update archive and then the image from the
+stapled app, then signs, notarizes and staples the image before writing its sums, through
 `notarize_macos.py`, which takes `--keychain-profile NAME` on the Mac or
 `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER_ID` and `MACOS_NOTARY_KEY_PATH`
 in CI, never prints them, waits up to 30 minutes a submission, prints

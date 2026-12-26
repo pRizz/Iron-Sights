@@ -26,6 +26,9 @@ made from the stapled app, then signed, notarized and stapled, before its sums a
 Then (Task 5) it writes Iron-Sights-macos-arm64.dmg, holding the app, a link to /Applications and
 START-HERE.txt, with SHA256SUMS-macos-arm64.txt, macos-arm64-build-info.json and
 macos-arm64-build-inputs.json beside it, checks the image attached read-only, and prints its path.
+Before the image, from the same finished app, it writes Iron-Sights-macos-arm64-update.tar.gz for
+the in-game updater (UPD-005 Task 5, package_macos_archive.py); the sums list both, and the check
+holds the archive to the image's app.
 
     python3 scripts/port/package_macos.py check IMAGE --rom ROM --work FOLDER   (--no-rom for CI)
 
@@ -54,7 +57,6 @@ STEP_SECONDS = 300
 # hdiutil create of a 7.6 MB bundle takes about 4 s; past this it has hung.
 IMAGE_SECONDS = 600
 BUILD_INFO_NAME = "macos-arm64-build-info.json"
-BUILD_INPUTS_NAME = "macos-arm64-build-inputs.json"
 IDENTITY_LINE = re.compile(r'^\s*\d+\) ([0-9A-F]{40}) "(.+)"$', re.MULTILINE)
 KINDS = (("Developer ID Application:", "developer-id"), ("Apple Development:", "development"))
 
@@ -230,10 +232,19 @@ class NotarizationFailed(Exception):
     """Apple's notary service, stapler or Gatekeeper refused a submission; holds their problems."""
 
 
-def make_image(app: Path, output: Path, maybe_identity: Identity | None = None, maybe_notarize=None) -> Path:
+def make_update_archive(app: Path, output: Path) -> Path:
+    """Write OUTPUT's update archive of the finished bundle APP and return its path. Raises
+    ValueError for a link in the bundle, or a file macOS left there."""
+    archive = output / checks.ARCHIVE_NAME
+    archive.write_bytes(checks.update_archive_bytes(checks.bundle_files(app)))
+    return archive
+
+
+def make_image(app: Path, output: Path, maybe_identity: Identity | None = None, maybe_notarize=None,
+               also_listed: tuple = ()) -> Path:
     """Write OUTPUT's image of APP, beside the link to /Applications and the note, signed by
-    MAYBE_IDENTITY when given and notarized by MAYBE_NOTARIZE(path, kind) when given, with its sums
-    and records; return the image's path."""
+    MAYBE_IDENTITY when given and notarized by MAYBE_NOTARIZE(path, kind) when given, with its
+    records and the sums of it and of the files ALSO_LISTED; return the image's path."""
     staging = output / "image staging"
     if staging.exists():
         shutil.rmtree(staging)
@@ -255,8 +266,8 @@ def make_image(app: Path, output: Path, maybe_identity: Identity | None = None, 
             raise NotarizationFailed(problems)
     copy(app / "Contents/Resources/build-info.json", output / BUILD_INFO_NAME)
     inputs = dict(image_inputs(app, maybe_identity), notarized=maybe_notarize is not None)
-    (output / BUILD_INPUTS_NAME).write_text(json.dumps(inputs, indent=2) + "\n")
-    (output / checks.SUMS_NAME).write_text(sums_text([image]))
+    (output / checks.BUILD_INPUTS_NAME).write_text(json.dumps(inputs, indent=2) + "\n")
+    (output / checks.SUMS_NAME).write_text(sums_text([image, *also_listed]))
     return image
 
 
@@ -327,7 +338,8 @@ def main(argv=None) -> int:
         problems = maybe_notarize(app, "app")
     if not problems:
         try:
-            image = make_image(app, output, maybe_identity, maybe_notarize)
+            archive = make_update_archive(app, output)
+            image = make_image(app, output, maybe_identity, maybe_notarize, also_listed=(archive,))
         except NotarizationFailed as failure:
             problems = list(failure.args[0])
     if not problems:

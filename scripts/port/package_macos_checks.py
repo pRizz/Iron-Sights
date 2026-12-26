@@ -9,6 +9,8 @@ secure timestamp, the image signed by the same team. Since MAC-005
 (scripts/port/macos_mac_005.md, Task 3) it also holds the crash reporter: the SDK in Frameworks
 and its helper beside the game, four Mach-O files in all, none keeping a debug map. The parsing
 functions take the tools' text, so the tests need no Mac; bundle_problems() runs the tools.
+Since UPD-005 (scripts/port/self_update_upd_005.md, Task 5) the update archive beside the image
+must hold the image's app and nothing else; its form is package_macos_archive.py's.
 """
 import hashlib
 import json
@@ -16,15 +18,18 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import package_identity  # noqa: E402  (beside this file)
+import notarize_macos  # noqa: E402  (beside this file)
+import package_identity  # noqa: E402
+from package_macos_archive import (ARCHIVE_NAME, BUNDLE_NAME, bundle_files, content_problems,  # noqa: E402
+                                   read_update_archive, update_archive_bytes, write_bundle)
 
 ROOT = Path(__file__).resolve().parents[2]
 IDENTIFIER = "io.github.prizz.iron-sights"
-BUNDLE_NAME = "Iron Sights.app"
 EXECUTABLE = "IronSights"
 LIBRARY = "libSDL2-2.0.0.dylib"
 INSTALL_NAME = f"@executable_path/../Frameworks/{LIBRARY}"
@@ -54,6 +59,7 @@ ICON = ("port/mac/IronSights.icns", "IronSights.icns")
 VOLUME_NAME = "Iron Sights"
 IMAGE_NAME = "Iron-Sights-macos-arm64.dmg"
 SUMS_NAME = "SHA256SUMS-macos-arm64.txt"
+BUILD_INPUTS_NAME = "macos-arm64-build-inputs.json"
 NOTE_SOURCE, NOTE_NAME = "scripts/port/macos/START-HERE.txt", "START-HERE.txt"
 # What the image holds at its root: the app, a link to /Applications to drag it onto, the note.
 IMAGE_ENTRIES = {BUNDLE_NAME: None, "Applications": "/Applications", NOTE_NAME: None}
@@ -317,10 +323,53 @@ def detach(mount: Path) -> list:
     return [f"the image is still attached at {mount}: detach it with hdiutil detach -force"]
 
 
+def archive_problems(archive: Path, app: Path, work: Path, notarized: bool) -> list:
+    """Everything wrong with the update archive ARCHIVE of the bundle APP: it must hold APP's files,
+    bytes and executable bits, and what it unpacks to, under WORK, must keep APP's seal and, when
+    NOTARIZED, its ticket and Gatekeeper's acceptance. The unpacked copy is always removed."""
+    try:
+        files = read_update_archive(archive.read_bytes())
+        problems = content_problems(files, bundle_files(app))
+    except ValueError as error:
+        return [str(error)]
+    if problems:
+        return problems
+    folder = work / "update archive"
+    if folder.exists():
+        shutil.rmtree(folder)
+    unpacked = folder / BUNDLE_NAME
+    try:
+        write_bundle(files, unpacked)
+        verify = output("codesign", "--verify", "--deep", "--strict", unpacked)
+        if verify.returncode != 0:
+            problems.append(f"codesign --verify --deep --strict: {verify.stderr.strip()}")
+        if notarized:
+            ticket = output(*notarize_macos.validate_args(unpacked))
+            if ticket.returncode != 0:
+                problems.append(f"stapler validate: {(ticket.stdout + ticket.stderr).strip()}")
+            verdict = output(*notarize_macos.spctl_args(unpacked, "app"))
+            problems += notarize_macos.spctl_problems(verdict.returncode, verdict.stdout + verdict.stderr, unpacked)
+    finally:
+        shutil.rmtree(folder)
+    return problems
+
+
+def archive_beside_problems(image: Path, app: Path, work: Path) -> list:
+    """What is wrong with the update archive beside IMAGE, whose app is APP. The build inputs beside
+    it say whether the package was notarized."""
+    archive, inputs = image.with_name(ARCHIVE_NAME), image.with_name(BUILD_INPUTS_NAME)
+    missing = [f"no {path.name} beside the image" for path in (archive, inputs) if not path.is_file()]
+    if missing:
+        return missing
+    notarized = json.loads(inputs.read_text())["notarized"]
+    return [f"{ARCHIVE_NAME}: {problem}" for problem in archive_problems(archive, app, work, notarized)]
+
+
 def image_problems(image: Path, work: Path, target: str) -> list:
     """Everything wrong with the disk image IMAGE for TARGET: it must verify, attach read-only,
-    hold IMAGE_ENTRIES, and its app must pass bundle_problems where it is, on the image. It is
-    attached under WORK, unlisted, and detached in every case."""
+    hold IMAGE_ENTRIES, its app must pass bundle_problems where it is, on the image, and the update
+    archive beside it must hold that app. It is attached under WORK, unlisted, and detached in
+    every case."""
     verify = output("hdiutil", "verify", image)
     if verify.returncode != 0:
         return [f"hdiutil verify: {verify.stderr.strip() or verify.stdout.strip()}"]
@@ -338,6 +387,7 @@ def image_problems(image: Path, work: Path, target: str) -> list:
                 image_display = output("codesign", "-dv", image).stderr
                 problems += [f"the image: {problem}"
                              for problem in signature_problems(image_display, None, maybe_team, runtime=False)]
+            problems += archive_beside_problems(image, mount / BUNDLE_NAME, work)
         note = mount / NOTE_NAME
         if note.is_file() and note.read_bytes() != (ROOT / NOTE_SOURCE).read_bytes():
             problems.append(f"{NOTE_NAME} differs from {NOTE_SOURCE}")

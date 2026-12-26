@@ -23,6 +23,7 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_identity  # noqa: E402
+import package_macos_checks  # noqa: E402  (its archive functions need no Mac)
 
 INSTALLED_BUILD = 100
 NEW_BUILD = 200
@@ -110,6 +111,17 @@ def install(root, name, flavor):
         write(folder / "Iron-Sights.AppImage", b"old appimage")
 
 
+def mac_app():
+    """A small Mac app's files, as package_macos_checks.update_archive_bytes takes them: the game
+    and its library are executable, and the shader list is in Contents/Resources/Data."""
+    return {"Contents/Info.plist": (b"new plist", False), "Contents/MacOS/IronSights": (b"new game", True),
+            "Contents/Frameworks/libSDL2-2.0.0.dylib": (b"new library", True),
+            f"Contents/{package_macos_checks.PACKAGE_TXT}":
+                (package_identity.text(package_macos_checks.FLAVOR), False),
+            "Contents/Resources/Data/shaders_base.txt": (b"new shaders", False),
+            "Contents/_CodeSignature/CodeResources": (b"new seal", False)}
+
+
 def make(root):
     root = Path(root)
     release(root, "good")
@@ -128,6 +140,7 @@ def make(root):
         install(root, name, "windows-x86-zip")
     install(root, "tar-install", "linux-x86_64-tar")
     install(root, "appimage-install", "linux-x86_64-appimage")
+    write(root / "mac-app.tar.gz", package_macos_checks.update_archive_bytes(mac_app()))
     write(root / "flavors.txt", "".join(f"{name} {asset} {sums} {info}\n" for name, (asset, sums, info)
                                         in sorted(package_identity.FLAVORS.items())).encode())
 

@@ -491,3 +491,41 @@ passed on the bundle, which held 21 files and listed `package.txt` in its
 sealed resources, and a copy with one byte added to that file was refused by
 both `bundle_problems` and `codesign`. Nothing was notarized or signed with
 a keychain identity.
+
+**UPD-005 Task 5: the Mac update archive (2026-12-26).** The Mac packager
+now also writes `Iron-Sights-macos-arm64-update.tar.gz`, the same finished
+app as the disk image holds, in a form the game's own gzip and tar readers
+take; `SHA256SUMS-macos-arm64.txt` lists both. No Mac build reads it yet
+and CI does not release it yet. The form is fixed in
+[`package_macos_archive.py`](../scripts/port/package_macos_archive.py): one
+top folder, `Iron Sights.app`; an entry for each folder and then the files,
+each sorted; modes 755 or 644; owner, group and time 0 with empty names; a
+pax header only for a name past 100 bytes; gzip level 9 with no time or
+name. The same app therefore gives the same bytes (with the same zlib), and no
+entry names the user who built it.
+[`package_macos.py`](../scripts/port/package_macos.py) makes it after the
+app is signed and, in CI, stapled, and before the image; it refuses an app
+that holds a link, a special file, a `.DS_Store` or a `._` file.
+`archive_problems` in
+[`package_macos_checks.py`](../scripts/port/package_macos_checks.py), run by
+the packager and by its `check`, reads the archive without `tar`, refuses a
+link, a name outside the app, a `..` and a `._` file, compares files, bytes
+and executable bits with the app on the image, and runs `codesign --verify
+--deep --strict` on the unpacked copy, with `stapler validate` and `spctl`
+too when the build inputs say the package was notarized. A missing archive
+fails the check. `update_fixture.py` writes a small archive with the same
+function, and `testMacArchiveIsReadable` in
+[`test_update.c`](../scripts/port/test_update.c) reads it with the game's
+unchanged readers: six files, all inside the app, two of them executable. No
+game code changed. Validation on the Mac:
+[`test_package_macos_archive.py`](../scripts/port/test_package_macos_archive.py)
+(20 tests, also in CI's `tests` job), `test_package_macos.py` (72) and
+`test_package_macos_identity.py` (3) pass; `test_update.sh` passes at 64
+bits, the one width this Mac offers. The existing `build/mac/release` tree
+packaged ad hoc: an archive of 3,738,575 bytes with 21 files, beside an
+image of 3,785,058; both sums pass `shasum -a 256 -c`; a second archive of
+the same bundle had the same bytes; the no-ROM `check` gave `package_macos:
+OK (5 checks)`; `rom_leak.py scan` found no ROM in its 21 files. An archive
+of an app changed after signing was refused by `codesign`, and asking for a
+ticket and Gatekeeper's acceptance of the ad hoc one was refused by both.
+The notarized path was not run here, so CI is the first to run it.

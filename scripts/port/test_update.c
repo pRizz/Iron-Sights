@@ -263,6 +263,57 @@ static void testArchivesRefuseGarbage(void)
     CHECK(count == 0);
 }
 
+struct MacArchive {
+    int files, executables, outside, refused, wrongBit;
+};
+
+static int macEntry(void *user, const char *name, const unsigned char *data, size_t size, int executable)
+{
+    static const char top[] = "Iron Sights.app/";
+    struct MacArchive *seen = user;
+    const char *path;
+
+    (void) data;
+    (void) size;
+    seen->files++;
+    seen->executables += executable != 0;
+    if (strncmp(name, top, strlen(top)) != 0) {
+        seen->outside++;
+        return 1;
+    }
+    path = name + strlen(top);
+    seen->refused += !portUpdatePackagePath(path);
+    seen->wrongBit += (executable != 0) != (strcmp(path, "Contents/MacOS/IronSights") == 0 ||
+                                            strcmp(path, "Contents/Frameworks/libSDL2-2.0.0.dylib") == 0);
+    return 1;
+}
+
+/* The Mac's update archive, as package_macos.py writes it (UPD-005): the
+ * game has no Mac flavor yet, so only its readers are tried. */
+static void testMacArchiveIsReadable(void)
+{
+    struct MacArchive seen = { 0, 0, 0, 0, 0 };
+    char path[TEST_PATH], err[160] = "";
+    unsigned char *packed, *tar = NULL;
+    size_t size, tarSize = 0;
+
+    snprintf(path, sizeof(path), "%s/mac-app.tar.gz", sFixture);
+    packed = (unsigned char *) portUpdateReadFile(path, 1u << 20, &size);
+    CHECK(packed != NULL);
+    if (packed == NULL) {
+        return;
+    }
+    CHECK(portUpdateGunzip(packed, size, &tar, &tarSize, err, sizeof(err)));
+    CHECK(tar != NULL && portUpdateTarEach(tar, tarSize, macEntry, &seen, err, sizeof(err)));
+    if (err[0] != '\0') {
+        fprintf(stderr, "test_update: %s: %s\n", path, err);
+    }
+    CHECK(seen.files == 6 && seen.executables == 2);
+    CHECK(seen.outside == 0 && seen.refused == 0 && seen.wrongBit == 0);
+    free(tar);
+    free(packed);
+}
+
 /* ---- installs ------------------------------------------------------------ */
 
 static void testZipInstallAndConfirm(void)
@@ -520,6 +571,7 @@ int main(int argc, char **argv)
     testCore();
     testFlavorsMatchThePackagers();
     testArchivesRefuseGarbage();
+    testMacArchiveIsReadable();
     testZipInstallAndConfirm();
     testThrottle();
     testRollbackAfterThreeStarts();
