@@ -19,10 +19,11 @@ for width in $widths; do
     "${CC:-gcc}" $(harness_flags "$width") -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 \
         -std=gnu11 -Wall -Wextra -Werror -Iport/include -Iport/src \
         scripts/port/test_update.c scripts/port/test_update_bundle.c \
-        scripts/port/test_update_bundle_swap.c port/src/port_update.c \
+        scripts/port/test_update_bundle_swap.c scripts/port/test_update_bundle_recover.c \
+        port/src/port_update.c \
         port/src/port_update_core.c port/src/port_update_archive.c port/src/port_update_files.c \
         port/src/port_update_sha256.c port/src/port_update_bundle.c \
-        port/src/port_update_bundle_swap.c \
+        port/src/port_update_bundle_swap.c port/src/port_update_bundle_plan.c \
         port/src/port_update_swap.c "$work/puff.o" -o "$work/test_update"
     if ! "$work/test_update" "$work/fixture" > "$work/log.txt" 2>&1; then
         cat "$work/log.txt"

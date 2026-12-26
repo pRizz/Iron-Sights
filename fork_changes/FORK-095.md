@@ -1093,27 +1093,34 @@ no Windows build of it has been made.
 
 *UPD-006 Task 3.* An install of the bundle kind now swaps the app, and the
 swap can be undone, recovered, confirmed and rolled back. "Not built yet" is
-gone, but no Mac build has the updater, so no copy can use it. The new file
-is
-[`port_update_bundle_swap.c`](../port/src/port_update_bundle_swap.c);
-`port_update_swap.c` hands it any bundle's journal. The staged app and the
-installed one are exchanged in one step (`renamex_np`, `RENAME_SWAP`), so
-that there is always an app at the install's path, and the old one is then
-renamed to `Data/Updates/<tag>/previous`. Where the system refuses the
-exchange, two renames do it: the old app to `previous`, the new one to the
-install's path. Nothing is ever deleted at that path or beside it.
+gone, but no Mac build has the updater, so no copy can use it. The new files
+are [`port_update_bundle_swap.c`](../port/src/port_update_bundle_swap.c),
+the moves, and
+[`port_update_bundle_plan.c`](../port/src/port_update_bundle_plan.c), the
+journal's lines; `port_update_swap.c` hands them any bundle's journal. The
+staged app and the installed one are exchanged in one step (`renamex_np`,
+`RENAME_SWAP`), so that there is always an app at the install's path, and
+the old one is then renamed to `Data/Updates/<tag>/previous`. Where the
+system refuses the exchange, two renames do it: the old app to `previous`,
+the new one to the install's path. Nothing is ever deleted at that path or
+beside it.
 
 The journal is written whole before anything moves: `tag=`, `build=`,
 `app=` (the install's path), `staged=`, `previous=` (the kept app),
 `old_id=` and `new_id=` (the two apps' inode numbers) and `planned`, one a
-line; then `exchange P`, `keep S`, `move-old P` or `move-new S`, each before
-its move; then `installed`. An undo goes by the inode numbers, which a
+line, and is read back: a path it does not give back as it was (a line break,
+a blank at its end) stops the install with "cannot write the journal". Then
+come `exchange P`, `keep S`, `move-old P` or `move-new S`, each before its
+move, and `installed`. A rollback adds `rolling-back P` before its first
+move, and `installed` again if the system refused it with nothing moved. An
+undo goes by the inode numbers, which a
 rename keeps, and not by the last line, so it knows an exchange that was
 made and not journalled, and can itself be cut short at any step. The device
 number is left out, as a restart of the Mac can change it. If the numbers no
 longer fit (a restored disk), the app at the path stays, and a kept app goes
 back when there is none. An app at the path that is neither of the two is
-the player's own and is never replaced.
+the player's own and is never replaced. With no old app left and nothing at
+the path, the new app goes there.
 
 What each refusal does. A move refused for another disk ends the run with
 "the app is on another disk than its data"; any other with "the system
@@ -1123,14 +1130,19 @@ staged. `may_swap` answering no gives "build N waits for the next launch",
 with `last_check` put back so that the next launch does not wait. While
 another copy's install waits for its confirmation, an install fails with
 "build N is not confirmed yet: PATH": the journal has room for one, and
-writing over it would take that copy's rollback away. The refusal ends when
-that copy confirms, or when its app or its kept app is gone. An install also
-first undoes one that another copy's dead process left; its own copy's
-waits for its next start. An undo that fails keeps the journal and both apps
-and is tried again at the next start.
+writing over it would take that copy's rollback away. The refusal comes
+before the download, and ends when that copy confirms, or when its kept app
+is gone or the app at its path is no longer the one placed there. An install
+also first undoes the install, or completes the rollback, that another
+copy's dead process left, and then does not take a build so rolled back; its
+own copy's waits for its next start. A copy's own unconfirmed install keeps
+its journal until a newer build's swap writes over it. An undo that fails
+keeps the journal and both apps and is tried again at the next start.
 
 Only the copy whose path the journal names counts starts, confirms and
-rolls back. Confirmation removes the journal first and the kept app after
+begins a rollback. One that has begun is completed by whichever copy next
+takes the lock, since between its two renames there is no app at the path to
+start. Confirmation removes the journal first and the kept app after
 it. A folder to delete is renamed to `Data/Updates/discard-N` and removed
 there with `portUpdateRemoveTree`; what cannot go is retried from
 `cleanup.txt`, where a Mac copy drops a line outside `Data/Updates/`. An
@@ -1147,7 +1159,9 @@ Checks: `test_update.sh` passes on the Mac (64-bit; every swap test once
 with the exchange and once with it refused) and under GCC in the containers,
 aarch64 (64-bit) and x86 (32- and 64-bit), which have no exchange and run
 the two renames only. The tests stop the swap after each of its steps, and
-the undo after each of its own, and find the old app whole each time. A
+the undo and the rollback after each of their own, and find the old app
+whole each time; a rollback is completed there by a second copy, at its
+start and at its install. A
 death is simulated by returning at once; no process was killed.
 `test_package_macos_archive.py` passes (26); `test_distribution.py` runs 45
 with one skip and one error, `test_runtime_inline_model_texels`, which needs
@@ -1155,3 +1169,23 @@ with one skip and one error, `test_runtime_inline_model_texels`, which needs
 `renamex_np` in an Applications folder, a loss of power (the journal is
 synced with `fsync`, which on a Mac does not empty the disk's own cache),
 and any run on Windows.
+
+*What Task 3's review found.* The first version (03bc06c6) moved the apps of
+a rollback while the journal still read `installed`. Killed between the two
+renames, it left no app at the path; every other copy took the journal for a
+finished install of someone else's, and the next install by one of them
+called it void and deleted the kept app. Its test missed that by recovering
+as the copy at the path, which could not have been started. The rollback's
+journal line, its completion by any copy and tests from a second copy are
+the fix. Two cases the code handled had no test and now have one: a swap
+refused after its first move, and a rollback while another process holds the
+lock. Six smaller ones were fixed or tested in the same round: an undo that
+could delete the only app left; a copy's own journal ended before the newer
+build was even staged (its count of starts was also carried over to that
+build); a copy blocked by an install whose app had since been replaced; the
+refusal that came after the download; the read-back; and a death between the
+journal's removal and the kept app's in a confirmation, which leaves the new
+app in place and an orphan that a later install removes. The recovery's
+tests are in
+[`test_update_bundle_recover.c`](../scripts/port/test_update_bundle_recover.c).
+Each rule was broken on purpose and failed the harness.

@@ -20,9 +20,10 @@ int portUpdateBundleStage(const struct PortUpdateEnv *env, const struct PortUpda
 
 /* ---- port_update_bundle_swap.c: swap, undo, recovery, confirmation ------- */
 
-/* Before anything is staged, with the update lock held: undoes an install a
- * dead process left unfinished, and refuses with MSG while the journal still
- * serves another copy. BUILD is the one about to be installed. */
+/* Before anything is downloaded, with the update lock held: undoes the install,
+ * or completes the rollback, that another copy's dead process left, and refuses
+ * with MSG while the journal still serves another copy. BUILD is the one about
+ * to be installed; a rollback may have made it state.txt's bad_build. */
 int portUpdateBundleReady(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, long build,
                           char *msg, size_t msgsize);
 /* Puts the app at STAGED where env->bundle is and keeps the old one at
@@ -48,7 +49,8 @@ extern int portUpdateBundleFailWith;
 /* The steps portUpdateBundleDieAfter names. "TOLD" is the journal's line
  * written and its move not made; the step after it is the move made and the
  * next line not written. A swap takes 1 to 5, or 1, 2 and 6 to 9 when the
- * exchange is refused. An undo or a rollback takes the last five. */
+ * exchange is refused. The rest are an undo's, a
+ * rollback's and a confirmation's. */
 enum PortUpdateBundleStep {
     PORT_UPDATE_STEP_PLANNED = 1,
     PORT_UPDATE_STEP_EXCHANGE_TOLD,
@@ -59,11 +61,14 @@ enum PortUpdateBundleStep {
     PORT_UPDATE_STEP_OLD_MOVED,
     PORT_UPDATE_STEP_MOVE_NEW_TOLD,
     PORT_UPDATE_STEP_NEW_MOVED,
+    PORT_UPDATE_STEP_ROLLBACK_TOLD,
     PORT_UPDATE_STEP_UNDO_EXCHANGED,
     PORT_UPDATE_STEP_UNDO_GATHERED,   /* the old app from staged/ to previous */
     PORT_UPDATE_STEP_UNDO_NEW_ASIDE,
     PORT_UPDATE_STEP_UNDO_OLD_BACK,
+    PORT_UPDATE_STEP_ROLLBACK_RECORDED,  /* bad_build written, nothing removed */
     PORT_UPDATE_STEP_UNDO_SWEPT,      /* the release's folder removed, the journal not */
+    PORT_UPDATE_STEP_CONFIRM_ENDED,   /* the journal removed, the kept app not */
     PORT_UPDATE_STEPS
 };
 

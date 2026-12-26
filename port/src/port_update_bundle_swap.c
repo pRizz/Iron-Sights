@@ -1,25 +1,16 @@
 /* The in-game updater's swap of the Mac's whole app, its undo, recovery,
- * rollback and confirmation (port_update_bundle.h, FORK-095 UPD-006).
- *
- * Data/Updates/journal.txt is written before anything moves:
- *
- *   tag=T  build=N    the release, one key a line, as every line here
- *   app=P             the install's path
- *   staged=S          the new app, <tag>/staged/NAME.app
- *   previous=K        where the old app is kept, <tag>/previous
- *   old_id=I new_id=J the inode numbers of the old app and the new one
- *   planned           the lines above are whole; moves may follow
- *   exchange P        about to exchange S and P (the system may refuse)
- *   keep S            about to rename S, now the old app, to K
- *   move-old P        about to rename P to K
- *   move-new S        about to rename S to P
- *   installed         every step finished
+ * rollback and confirmation (port_update_bundle.h, FORK-095 UPD-006). The
+ * journal's lines are in port_update_bundle_plan.h: P is the install's path, S
+ * the staged app and K where the old app is kept.
  *
  * Undoing does not count the lines. A rename keeps a folder's inode number, so
  * the numbers say which app is at P, K and S whichever move was the last, and
- * they do so again when an undo is itself cut short. The device number is left
- * out: it can change at a restart of the Mac, and a rename stays on one disk.
- * An app at P that is neither the old nor the new one is the player's and stays.
+ * they do so again when an undo is itself cut short. An app at P that is neither
+ * the old nor the new one is the player's and stays.
+ *
+ * A rollback is an undo of a finished install, and is journalled before its
+ * first move: between its two renames there is no app at P to start, so any
+ * other copy must be able to tell that it is to be completed.
  *
  * Nothing is deleted at P or beside it. What has to go is first renamed to
  * Data/Updates/discard-N, a name nothing else ever uses, so that a line of
@@ -35,6 +26,7 @@
 #endif
 
 #include "port_update_bundle.h"
+#include "port_update_bundle_plan.h"
 
 int portUpdateBundleNoExchange, portUpdateBundleDieAfter, portUpdateBundleFailWith;
 
@@ -122,14 +114,6 @@ static int exchangeApps(const char *a, const char *b)
     return 0;
 }
 
-/* The inode number of what is at PATH; 0 for nothing. */
-static unsigned long long idOf(const char *path)
-{
-    struct stat st;
-
-    return lstat(path, &st) == 0 ? (unsigned long long) st.st_ino : 0;
-}
-
 /* Takes the file or folder at PATH, below Data/Updates/, out of the way and
  * deletes it, now or at a later start. 1 when nothing is at PATH. */
 static int discardTree(const struct PortUpdatePaths *paths, const char *path)
@@ -137,7 +121,7 @@ static int discardTree(const struct PortUpdatePaths *paths, const char *path)
     char trash[PORT_UPDATE_PATH + 32];
     int number = 0;
 
-    if (idOf(path) == 0) {
+    if (portUpdateIdOf(path) == 0) {
         return 1;
     }
     if (!portUpdateStartsWith(path, paths->dir)) {
@@ -145,7 +129,7 @@ static int discardTree(const struct PortUpdatePaths *paths, const char *path)
     }
     do {
         snprintf(trash, sizeof(trash), "%sdiscard-%d", paths->dir, ++number);
-    } while (idOf(trash) != 0);
+    } while (portUpdateIdOf(trash) != 0);
     if (!portUpdateRename(path, trash)) {
         return portUpdateRemoveTree(paths->dir, path);
     }
@@ -160,103 +144,25 @@ static int discardTree(const struct PortUpdatePaths *paths, const char *path)
     return 1;
 }
 
-/* ---- the plan, as the journal keeps it -------------------------------------- */
+/* ---- undoing --------------------------------------------------------------- */
 
-struct Plan {
-    long build;
-    char dir[PORT_UPDATE_PATH];       /* the release's folder, no separator at its end */
-    char app[PORT_UPDATE_PATH];       /* P */
-    char staged[PORT_UPDATE_PATH];    /* S */
-    char previous[PORT_UPDATE_PATH];  /* K */
-    unsigned long long oldId, newId;
-    int tagged;     /* dir is known */
-    int whole;      /* all of it is, so moves may have been made */
-    int installed;  /* and all of them were */
-};
-
-/* Fills PLAN's places from TAG and the staged app's NAME. Data/Updates/ is this
- * process's, so nothing a journal says leads outside it. */
-static int placePlan(struct Plan *plan, const struct PortUpdatePaths *paths, const char *tag, const char *name)
-{
-    return portUpdateJoin(plan->dir, sizeof(plan->dir), paths->dir, tag) &&
-           portUpdateJoin(plan->previous, sizeof(plan->previous), plan->dir, "/previous") &&
-           snprintf(plan->staged, sizeof(plan->staged), "%s/staged/%s", plan->dir, name) <
-               (int) sizeof(plan->staged) &&
-           portUpdatePathSafe(plan->staged + strlen(paths->dir));
-}
-
-static int readId(const char *text, const char *key, unsigned long long *id)
-{
-    char value[32];
-
-    *id = portUpdateKeyValue(text, key, value, sizeof(value)) ? strtoull(value, NULL, 10) : 0;
-    return *id != 0;
-}
-
-/* 0 when there is no journal. */
-static int readPlan(const struct PortUpdatePaths *paths, struct Plan *plan)
-{
-    static const char end[] = "\ninstalled\n";
-    char tag[64], number[32], staged[PORT_UPDATE_PATH];
-    const char *name;
-    size_t size;
-    char *text = portUpdateReadFile(paths->journal, 1u << 20, &size);
-
-    memset(plan, 0, sizeof(*plan));
-    if (text == NULL) {
-        return 0;
-    }
-    plan->build = portUpdateKeyValue(text, "build", number, sizeof(number)) ? strtol(number, NULL, 10) : 0;
-    plan->tagged = portUpdateKeyValue(text, "tag", tag, sizeof(tag)) && portUpdateTagValid(tag) &&
-                   placePlan(plan, paths, tag, "x");
-    plan->whole = plan->tagged && strstr(text, "\nplanned\n") != NULL &&
-                  portUpdateKeyValue(text, "app", plan->app, sizeof(plan->app)) &&
-                  portUpdateKeyValue(text, "staged", staged, sizeof(staged)) &&
-                  (name = strrchr(staged, '/')) != NULL && placePlan(plan, paths, tag, name + 1) &&
-                  readId(text, "old_id", &plan->oldId) && readId(text, "new_id", &plan->newId);
-    plan->installed = plan->whole && size >= sizeof(end) - 1 && strcmp(text + size - (sizeof(end) - 1), end) == 0;
-    free(text);
-    return 1;
-}
-
-static int writePlan(const struct PortUpdatePaths *paths, const struct Plan *plan, const char *tag)
-{
-    char header[PORT_UPDATE_PATH * 3 + 256];
-    const int n = snprintf(header, sizeof(header),
-                           "tag=%s\nbuild=%ld\napp=%s\nstaged=%s\nprevious=%s\nold_id=%llu\nnew_id=%llu\nplanned", tag,
-                           plan->build, plan->app, plan->staged, plan->previous, plan->oldId, plan->newId);
-
-    /* A line break in the path would make two lines of one. */
-    return plan->app[strcspn(plan->app, "\r\n")] == '\0' && n > 0 && (size_t) n < sizeof(header) &&
-           portUpdateMakeParents(paths->journal) && portUpdateJournalOpen(paths->journal, header);
-}
-
-/* 1 when the journal is gone. */
-static int endPlan(const struct PortUpdatePaths *paths)
-{
-    portUpdateRemove(paths->attempts);
-    return portUpdateRemove(paths->journal);
-}
-
-static int placedHere(const struct PortUpdateEnv *env, const struct Plan *plan)
+static int placedHere(const struct PortUpdateEnv *env, const struct PortUpdatePlan *plan)
 {
     return env->bundle != NULL && strcmp(env->bundle, plan->app) == 0;
 }
 
-/* ---- undoing --------------------------------------------------------------- */
-
 enum Undo {
     UNDO_FAILED,   /* errno says why; nothing is lost and it can be tried again */
-    UNDO_NONE,     /* P is not the update's, or the old app is gone: P stays as it is */
+    UNDO_NONE,     /* P holds the player's own app, or the old one is gone: no old app at P */
     UNDO_WAS_OLD,  /* the old app was at P already */
     UNDO_MOVED     /* it is there again */
 };
 
 /* Puts the old app back at P. Each move leaves a state this function knows. */
-static int putOldBack(const struct PortUpdatePaths *paths, const struct Plan *plan)
+static int putOldBack(const struct PortUpdatePaths *paths, const struct PortUpdatePlan *plan)
 {
-    const unsigned long long there = idOf(plan->app), kept = idOf(plan->previous);
-    const int inStaged = idOf(plan->staged) == plan->oldId;
+    const unsigned long long there = portUpdateIdOf(plan->app), kept = portUpdateIdOf(plan->previous);
+    const int inStaged = portUpdateIdOf(plan->staged) == plan->oldId;
 
     if (there == plan->oldId) {
         return UNDO_WAS_OLD;
@@ -267,7 +173,10 @@ static int putOldBack(const struct PortUpdatePaths *paths, const struct Plan *pl
     /* With nothing at P, the app at K is the old one whatever its number: a
      * player's disk restored from a backup has numbered it anew. */
     if (!inStaged && kept != plan->oldId && (there != 0 || kept == 0)) {
-        return UNDO_NONE;
+        /* No old app is left. With nothing at P either, the new one goes there:
+         * the release's folder is about to be removed with it. */
+        return there == 0 && portUpdateIdOf(plan->staged) != 0 && !moveApp(plan->staged, plan->app) ?
+               UNDO_FAILED : UNDO_NONE;
     }
     if (there != 0 && exchangeApps(inStaged ? plan->staged : plan->previous, plan->app)) {
         return diesAfter(PORT_UPDATE_STEP_UNDO_EXCHANGED) ? UNDO_FAILED : UNDO_MOVED;
@@ -291,8 +200,10 @@ static int putOldBack(const struct PortUpdatePaths *paths, const struct Plan *pl
     return diesAfter(PORT_UPDATE_STEP_UNDO_OLD_BACK) ? UNDO_FAILED : UNDO_MOVED;
 }
 
-/* Undoes an unfinished install, with the lock held, and says so. */
-static int undoUnfinished(const struct PortUpdatePaths *paths, const struct Plan *plan, char *msg, size_t msgsize)
+/* Undoes an unfinished install, with the lock held, and says so. The journal is
+ * gone afterwards unless this has to be tried again. */
+static int undoUnfinished(const struct PortUpdatePaths *paths, const struct PortUpdatePlan *plan, char *msg,
+                          size_t msgsize)
 {
     int undo = UNDO_WAS_OLD;
 
@@ -310,13 +221,60 @@ static int undoUnfinished(const struct PortUpdatePaths *paths, const struct Plan
     if (diesAfter(PORT_UPDATE_STEP_UNDO_SWEPT)) {
         return UNDO_FAILED;
     }
-    if (!endPlan(paths)) {
+    if (!portUpdatePlanEnd(paths)) {
         snprintf(msg, msgsize, "cannot remove %s", paths->journal);
-        return UNDO_FAILED;
+        return undo;
     }
     snprintf(msg, msgsize, undo == UNDO_NONE ?
              "dropped an interrupted install of build %ld: another app is in its place, or the old one is gone" :
              "undid an interrupted install of build %ld", plan->build);
+    return undo;
+}
+
+/* Completes a journalled rollback, whoever began it, with the lock held, and says
+ * so. The journal is as undoUnfinished leaves it. */
+static int finishRollBack(const struct PortUpdatePaths *paths, const struct PortUpdatePlan *plan, char *msg,
+                          size_t msgsize)
+{
+    struct PortUpdateState state;
+    char folder[PORT_UPDATE_PATH];
+    const int undo = putOldBack(paths, plan);
+
+    if (undo == UNDO_FAILED) {
+        snprintf(msg, msgsize, "cannot roll back build %ld: %s", plan->build, strerror(errno));
+        /* Refused before anything moved: the install stands as it did, and its
+         * app may still reach the legal screen and confirm it. */
+        if (portUpdateIdOf(plan->app) == plan->newId && portUpdateIdOf(plan->previous) == plan->oldId) {
+            if (portUpdateJoin(folder, sizeof(folder), plan->dir, "/staged")) {
+                portUpdateRemoveDir(folder);  /* empty, made for the new app */
+            }
+            portUpdatePlanAdd(paths, "installed", "");
+        }
+        return UNDO_FAILED;
+    }
+    if (undo == UNDO_NONE) {
+        snprintf(msg, msgsize, "build %ld is not rolled back: another app is in its place, or the old one is gone",
+                 plan->build);
+    } else {
+        portUpdateStateRead(paths->state, &state);
+        state.bad_build = plan->build;
+        snprintf(state.result, sizeof(state.result), "rolled back build %ld", plan->build);
+        if (!portUpdateStateWrite(paths->state, &state)) {
+            snprintf(msg, msgsize, "cannot record the rollback of build %ld in %s", plan->build, paths->state);
+            return undo;  /* the journal stays, so that the next start records it */
+        }
+        if (diesAfter(PORT_UPDATE_STEP_ROLLBACK_RECORDED)) {
+            return UNDO_FAILED;
+        }
+        snprintf(msg, msgsize, "rolled back build %ld: it never reached the legal screen", plan->build);
+    }
+    discardTree(paths, plan->dir);
+    if (diesAfter(PORT_UPDATE_STEP_UNDO_SWEPT)) {
+        return UNDO_FAILED;
+    }
+    if (!portUpdatePlanEnd(paths)) {
+        snprintf(msg, msgsize, "cannot remove %s", paths->journal);
+    }
     return undo;
 }
 
@@ -343,7 +301,7 @@ static int tellAndMove(const char *word, const char *from, const char *to, int t
 
 /* Puts S at P and the old app at K: by an exchange, during which there is
  * always an app at P, or by two renames where the system refuses that. */
-static int makeMoves(const struct Plan *plan)
+static int makeMoves(const struct PortUpdatePlan *plan)
 {
     int moves = tell("exchange", plan->app, PORT_UPDATE_STEP_EXCHANGE_TOLD);
 
@@ -378,8 +336,8 @@ static void markNoSwap(const struct PortUpdatePaths *paths, const char *path)
 }
 
 /* The swap stopped: puts everything back and says why. */
-static int failMoves(const struct PortUpdatePaths *paths, const struct Plan *plan, int moves, int error, char *msg,
-                     size_t msgsize)
+static int failMoves(const struct PortUpdatePaths *paths, const struct PortUpdatePlan *plan, int moves, int error,
+                     char *msg, size_t msgsize)
 {
     char undone[256];
 
@@ -427,7 +385,7 @@ int portUpdateSwapBundle(const struct PortUpdateEnv *env, const struct PortUpdat
                          char *msg, size_t msgsize)
 {
     struct PortUpdateState state;
-    struct Plan plan;
+    struct PortUpdatePlan plan;
     const char *name = strrchr(staged, '/');
     char stagedDir[PORT_UPDATE_PATH];
     int moves;
@@ -435,10 +393,10 @@ int portUpdateSwapBundle(const struct PortUpdateEnv *env, const struct PortUpdat
     memset(&plan, 0, sizeof(plan));
     plan.build = build;
     plan.tagged = plan.whole = 1;
-    if (name == NULL || !placePlan(&plan, paths, tag, name + 1) || strcmp(plan.staged, staged) != 0 ||
+    if (name == NULL || !portUpdatePlanPlace(&plan, paths, tag, name + 1) || strcmp(plan.staged, staged) != 0 ||
         !portUpdateJoin(plan.app, sizeof(plan.app), env->bundle, "") ||
         !portUpdateJoin(stagedDir, sizeof(stagedDir), tagdir, "staged") ||
-        (plan.oldId = idOf(plan.app)) == 0 || (plan.newId = idOf(plan.staged)) == 0) {
+        (plan.oldId = portUpdateIdOf(plan.app)) == 0 || (plan.newId = portUpdateIdOf(plan.staged)) == 0) {
         snprintf(msg, msgsize, "cannot replace %s", env->bundle);
         portUpdateRemoveTree(paths->dir, tagdir);
         return 0;
@@ -448,7 +406,7 @@ int portUpdateSwapBundle(const struct PortUpdateEnv *env, const struct PortUpdat
         portUpdateRemoveTree(paths->dir, stagedDir);
         return 0;
     }
-    moves = !writePlan(paths, &plan, tag) ? MOVES_NO_JOURNAL :
+    moves = !portUpdatePlanWrite(paths, &plan, tag) ? MOVES_NO_JOURNAL :
             diesAfter(PORT_UPDATE_STEP_PLANNED) ? MOVES_DIED : makeMoves(&plan);
     if (moves == MOVES_DIED) {
         portUpdateJournalClose();  /* as the process's end would */
@@ -459,9 +417,10 @@ int portUpdateSwapBundle(const struct PortUpdateEnv *env, const struct PortUpdat
         return failMoves(paths, &plan, moves, errno, msg, msgsize);
     }
     portUpdateRemoveDir(stagedDir);
-    if (!portUpdateJournalLine("installed", "") || !portUpdateJournalClose()) {
+    if (!portUpdateJournalLine("installed", "")) {
         return failMoves(paths, &plan, MOVES_NO_JOURNAL, 0, msg, msgsize);
     }
+    portUpdateJournalClose();  /* the line is written, so nothing may be undone from here */
     sweepOthers(paths, tag);
     portUpdateStateRead(paths->state, &state);
     if (strcmp(state.no_swap, env->bundle) == 0) {
@@ -474,9 +433,9 @@ int portUpdateSwapBundle(const struct PortUpdateEnv *env, const struct PortUpdat
 int portUpdateBundleReady(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, long build,
                           char *msg, size_t msgsize)
 {
-    struct Plan plan;
+    struct PortUpdatePlan plan;
 
-    if (!readPlan(paths, &plan)) {
+    if (!portUpdatePlanRead(paths, &plan)) {
         return 1;
     }
     if (!plan.installed) {
@@ -484,20 +443,24 @@ int portUpdateBundleReady(const struct PortUpdateEnv *env, const struct PortUpda
          * left for its next start: undoing it now would delete the app this
          * process runs from. */
         if (placedHere(env, &plan)) {
-            snprintf(msg, msgsize, "an interrupted install of build %ld is undone at the next start", plan.build);
+            snprintf(msg, msgsize, plan.rollingBack ? "the rollback of build %ld is completed at the next start" :
+                     "an interrupted install of build %ld is undone at the next start", plan.build);
             return 0;
         }
-        return undoUnfinished(paths, &plan, msg, msgsize) != UNDO_FAILED;
+        if (plan.rollingBack) {
+            finishRollBack(paths, &plan, msg, msgsize);
+        } else {
+            undoUnfinished(paths, &plan, msg, msgsize);
+        }
+        return !portUpdateExists(paths->journal);
     }
     /* The journal has room for one install. Another copy's waits for that copy
      * to confirm it, or it could no longer be rolled back; it is void when its
-     * app or the kept one is gone. This copy's own gives way to a newer build. */
-    if (idOf(plan.app) != 0 && idOf(plan.previous) != 0 && (!placedHere(env, &plan) || plan.build == build)) {
+     * app or the kept one is gone. This copy's own gives way to a newer build.
+     * Either stays until the swap writes its own over it. */
+    if (portUpdateIdOf(plan.app) == plan.newId && portUpdateIdOf(plan.previous) != 0 &&
+        (!placedHere(env, &plan) || plan.build == build)) {
         snprintf(msg, msgsize, "build %ld is not confirmed yet: %s", plan.build, plan.app);
-        return 0;
-    }
-    if (!endPlan(paths)) {
-        snprintf(msg, msgsize, "cannot remove %s", paths->journal);
         return 0;
     }
     return 1;
@@ -527,38 +490,22 @@ int portUpdateBundleJournal(const struct PortUpdateEnv *env, const struct PortUp
 static int rollBackApp(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, char *msg,
                        size_t msgsize)
 {
-    struct PortUpdateState state;
-    struct Plan plan;
-    int undo;
+    struct PortUpdatePlan plan;
+    int undo = UNDO_FAILED;
 
     if (!portUpdateLock(paths->lock)) {
         snprintf(msg, msgsize, "another copy is updating: the build is rolled back at a later start");
         return 0;
     }
     /* Read again: another process of this copy may have confirmed it. */
-    if (!readPlan(paths, &plan) || !plan.installed || !placedHere(env, &plan)) {
+    if (!portUpdatePlanRead(paths, &plan) || !plan.installed || !placedHere(env, &plan)) {
         portUpdateUnlock();
         return 0;
     }
-    undo = putOldBack(paths, &plan);
-    if (undo == UNDO_FAILED) {
-        snprintf(msg, msgsize, "cannot roll back build %ld: %s", plan.build, strerror(errno));
-        portUpdateUnlock();
-        return 0;
-    }
-    if (undo == UNDO_NONE) {
-        snprintf(msg, msgsize, "build %ld is not rolled back: another app is in its place, or the old one is gone",
-                 plan.build);
-    } else {
-        portUpdateStateRead(paths->state, &state);
-        state.bad_build = plan.build;
-        snprintf(state.result, sizeof(state.result), "rolled back build %ld", plan.build);
-        portUpdateStateWrite(paths->state, &state);
-        snprintf(msg, msgsize, "rolled back build %ld: it never reached the legal screen", plan.build);
-    }
-    discardTree(paths, plan.dir);
-    if (!diesAfter(PORT_UPDATE_STEP_UNDO_SWEPT)) {
-        endPlan(paths);
+    if (!portUpdatePlanAdd(paths, "rolling-back", plan.app)) {
+        snprintf(msg, msgsize, "cannot roll back build %ld: cannot write %s", plan.build, paths->journal);
+    } else if (!diesAfter(PORT_UPDATE_STEP_ROLLBACK_TOLD)) {
+        undo = finishRollBack(paths, &plan, msg, msgsize);
     }
     portUpdateUnlock();
     return undo == UNDO_MOVED;
@@ -567,13 +514,13 @@ static int rollBackApp(const struct PortUpdateEnv *env, const struct PortUpdateP
 int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, char *msg,
                             size_t msgsize)
 {
-    struct Plan plan;
+    struct PortUpdatePlan plan;
     char text[24];  /* a 64-bit long and a line break */
     size_t size;
     char *count;
     long attempts;
 
-    if (!readPlan(paths, &plan)) {
+    if (!portUpdatePlanRead(paths, &plan)) {
         return 0;
     }
     if (!plan.installed) {
@@ -584,8 +531,9 @@ int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUp
         if (!portUpdateLock(paths->lock)) {
             return 0;
         }
-        if (readPlan(paths, &plan) && !plan.installed) {
-            undo = undoUnfinished(paths, &plan, msg, msgsize);
+        if (portUpdatePlanRead(paths, &plan) && !plan.installed) {
+            undo = plan.rollingBack ? finishRollBack(paths, &plan, msg, msgsize) :
+                   undoUnfinished(paths, &plan, msg, msgsize);
         }
         portUpdateUnlock();
         if (!plan.installed) {
@@ -609,11 +557,14 @@ int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUp
 
 long portUpdateBundleConfirm(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths)
 {
-    struct Plan plan;
+    struct PortUpdatePlan plan;
 
     /* The journal goes first: a kept app half deleted must never be one that a
      * rollback would still put back. */
-    if (!readPlan(paths, &plan) || !plan.installed || !placedHere(env, &plan) || !endPlan(paths)) {
+    if (!portUpdatePlanRead(paths, &plan) || !plan.installed || !placedHere(env, &plan) || !portUpdatePlanEnd(paths)) {
+        return 0;
+    }
+    if (diesAfter(PORT_UPDATE_STEP_CONFIRM_ENDED)) {
         return 0;
     }
     discardTree(paths, plan.previous);

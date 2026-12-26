@@ -249,6 +249,12 @@ int portUpdateJournalOpen(const char *path, const char *header)
     return portUpdateJournalLine(header, "");
 }
 
+int portUpdateJournalReopen(const char *path)
+{
+    sJournal = fopen(path, "ab");
+    return sJournal != NULL;
+}
+
 int portUpdateJournalLine(const char *word, const char *path)
 {
     if (sJournal == NULL) {

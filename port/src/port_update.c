@@ -420,8 +420,7 @@ static int installBundle(struct Run *run, char *msg, size_t msgsize)
     if (tar == NULL) {
         say(msg, msgsize, "cannot unpack", err);
     } else {
-        ok = portUpdateBundleReady(env, &run->paths, run->release.build, msg, msgsize) &&
-             portUpdateBundleStage(env, &run->paths, run->flavor, tar, size, run->tagDir, app, sizeof(app), msg,
+        ok = portUpdateBundleStage(env, &run->paths, run->flavor, tar, size, run->tagDir, app, sizeof(app), msg,
                                    msgsize);
     }
     free(tar);
@@ -446,6 +445,29 @@ static int installBundle(struct Run *run, char *msg, size_t msgsize)
     portUpdateStateRead(run->paths.state, &written);
     snprintf(run->state.no_swap, sizeof(run->state.no_swap), "%s", written.no_swap);
     return ok ? PORT_UPDATE_INSTALLED : PORT_UPDATE_FAILED;
+}
+
+/* Clears the way for a bundle's install before its download: 1, or 0 with the
+ * run's RESULT. */
+static int bundleMayInstall(struct Run *run, int *result, char *msg, size_t msgsize)
+{
+    struct PortUpdateState now;
+    char number[24];
+
+    *result = PORT_UPDATE_FAILED;
+    if (!portUpdateBundleReady(run->env, &run->paths, run->release.build, msg, msgsize)) {
+        return 0;
+    }
+    /* It may just have completed another copy's rollback of this very build. */
+    portUpdateStateRead(run->paths.state, &now);
+    run->state.bad_build = now.bad_build;
+    if (run->release.build != now.bad_build) {
+        return 1;
+    }
+    *result = PORT_UPDATE_UP_TO_DATE;
+    snprintf(number, sizeof(number), "%ld", now.bad_build);
+    say(msg, msgsize, "skipping the rolled-back build", number);
+    return 0;
 }
 
 /* The reasons a copy can never update itself; fills run's flavor and paths. */
@@ -484,7 +506,7 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
 {
     struct Run run;
     const char *target;
-    int ok, found;
+    int ok, found, result;
 
     memset(&run, 0, sizeof(run));
     run.env = env;
@@ -532,6 +554,9 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
     if (cancelled(env)) {
         say(msg, msgsize, "cancelled before the download", NULL);
         return finish(&run, PORT_UPDATE_CANCELLED, msg);
+    }
+    if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE && !bundleMayInstall(&run, &result, msg, msgsize)) {
+        return finish(&run, result, msg);
     }
     {
         char url[PORT_UPDATE_PATH];

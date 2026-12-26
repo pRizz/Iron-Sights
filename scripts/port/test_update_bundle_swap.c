@@ -1,6 +1,6 @@
-/* The Mac's whole app swapped, undone, confirmed and rolled back (FORK-095
- * UPD-006, port_update_bundle_swap.c), against update_fixture.py's "mac swap N"
- * installs. Every test runs with the system's exchange, where there is one,
+/* The Mac's whole app swapped, and a swap undone (FORK-095 UPD-006,
+ * port_update_bundle_swap.c), against update_fixture.py's "mac swap N" installs;
+ * test_update_bundle_recover.c has what follows a finished one. Every test runs with the system's exchange, where there is one,
  * and with it refused, which leaves the two renames. Run by test_update.sh. */
 #include <errno.h>
 #include <stdio.h>
@@ -23,11 +23,7 @@ void runBundleSwapTests(const char *fixture)
 
 #else
 
-#define JOURNAL "Data/Updates/journal.txt"
-#define PREVIOUS TAG_DIR "previous"
-
-/* A run that dies after STEP: 1 when it got that far, 0 when it installed. */
-static int dieAfter(struct Case *c, int step)
+int dieAfter(struct Case *c, int step)
 {
     int result;
 
@@ -38,27 +34,26 @@ static int dieAfter(struct Case *c, int step)
     return result == PORT_UPDATE_FAILED;
 }
 
-static int appAt(const struct Case *c, const char *name, const char *version)
+int appAt(const struct Case *c, const char *name, const char *version)
 {
     char path[TEST_PATH];
 
     return portUpdateJoin(path, sizeof(path), c->dir, name) && appIs(path, version);
 }
 
-/* Nothing of an install is left in Data/Updates/. */
-static int noTrace(const struct Case *c)
+int noTrace(const struct Case *c)
 {
     return !hasEntry(c, "Data/Updates/build-200.1-0123456789ab") && !hasEntry(c, JOURNAL) &&
            !hasEntry(c, "Data/Updates/attempts.txt") && !hasEntry(c, "Data/Updates/cleanup.txt") &&
            !hasEntry(c, "Data/Updates/discard-1");
 }
 
-static int undone(const struct Case *c)
+int undone(const struct Case *c)
 {
     return installHolds(c, "old") && noTrace(c) && playerUntouched(c);
 }
 
-static struct PortUpdateState stateOf(const struct Case *c)
+struct PortUpdateState stateOf(const struct Case *c)
 {
     struct PortUpdateState state;
     char path[TEST_PATH];
@@ -68,7 +63,7 @@ static struct PortUpdateState stateOf(const struct Case *c)
     return state;
 }
 
-static int journalHas(const struct Case *c, const char *text)
+int journalHas(const struct Case *c, const char *text)
 {
     char path[TEST_PATH];
     size_t size;
@@ -83,32 +78,6 @@ static int journalHas(const struct Case *c, const char *text)
 }
 
 /* ---- installing ----------------------------------------------------------- */
-
-static void testBundleInstallAndConfirm(void)
-{
-    struct Case c;
-    char line[TEST_PATH + 32];
-
-    // Arrange
-    freshMac(&c);
-
-    // Act, Assert: installed, the old app kept, nothing else anywhere
-    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED);
-    CHECK(installHolds(&c, "new") && appAt(&c, PREVIOUS, "old") && playerUntouched(&c));
-    CHECK(!hasEntry(&c, TAG_DIR "staged") && !hasEntry(&c, TAG_DIR "Iron-Sights-macos-arm64-update.tar.gz"));
-    snprintf(line, sizeof(line), "\napp=%s\n", c.bundle);
-    CHECK(journalHas(&c, line));
-    snprintf(line, sizeof(line), "\nprevious=%s%s\n", c.dir, PREVIOUS);
-    CHECK(journalHas(&c, line) && journalHas(&c, "\ninstalled\n"));
-
-    // The new build starts, and reaches the legal screen
-    c.env.build = 200;
-    CHECK(recover(&c) == 0 && strcmp(c.msg, "start 1 of build 200 after its install") == 0);
-    CHECK(appAt(&c, PREVIOUS, "old"));
-    CHECK(portUpdateConfirm(&c.env) == 200);
-    CHECK(installHolds(&c, "new") && noTrace(&c) && playerUntouched(&c));
-    CHECK(recover(&c) == 0 && c.msg[0] == '\0');
-}
 
 static int sMaySwap;
 
@@ -145,8 +114,7 @@ static void testNoSwapOutsideTheFrontEnd(void)
 
 /* ---- dying ---------------------------------------------------------------- */
 
-/* The steps a swap takes, in order; 0 ends them. */
-static const int *swapSteps(void)
+const int *swapSteps(void)
 {
     static const int exchange[] = { PORT_UPDATE_STEP_PLANNED, PORT_UPDATE_STEP_EXCHANGE_TOLD,
         PORT_UPDATE_STEP_EXCHANGED, PORT_UPDATE_STEP_KEEP_TOLD, PORT_UPDATE_STEP_KEPT, 0 };
@@ -358,140 +326,6 @@ static void testUndoThatFailsKeepsEverything(void)
     CHECK(recover(&c) == 1 && undone(&c));
 }
 
-/* ---- starts that never reach the legal screen ------------------------------ */
-
-static void installAndFailTwice(struct Case *c)
-{
-    freshMac(c);
-    CHECK(run(c, 0) == PORT_UPDATE_INSTALLED);
-    c->env.build = 200;
-    CHECK(recover(c) == 0 && recover(c) == 0);
-    CHECK(strcmp(c->msg, "start 2 of build 200 after its install") == 0);
-}
-
-static int rolledBack(struct Case *c)
-{
-    c->env.build = 100;
-    return undone(c) && stateOf(c).bad_build == 200 && run(c, 1) == PORT_UPDATE_UP_TO_DATE &&
-           strcmp(c->msg, "skipping the rolled-back build: 200") == 0;
-}
-
-static void testBundleRollbackAfterThreeStarts(void)
-{
-    struct Case c;
-
-    // Arrange
-    installAndFailTwice(&c);
-
-    // Act, Assert
-    CHECK(recover(&c) == 1);
-    CHECK(strcmp(c.msg, "rolled back build 200: it never reached the legal screen") == 0);
-    CHECK(rolledBack(&c));
-}
-
-static void testCrashWhileRollingBack(void)
-{
-    int undo;
-
-    for (undo = PORT_UPDATE_STEP_UNDO_EXCHANGED; undo < PORT_UPDATE_STEPS; undo++) {
-        struct Case c;
-
-        // Arrange
-        installAndFailTwice(&c);
-        portUpdateBundleDieAfter = undo;
-        recover(&c);
-        portUpdateBundleDieAfter = 0;
-
-        // Act
-        recover(&c);
-
-        // Assert
-        CHECK(rolledBack(&c));
-    }
-}
-
-/* No older app takes the place of one the player put there since. */
-static void testRollbackLeavesAnotherApp(void)
-{
-    struct Case c, other;
-    char aside[TEST_PATH];
-
-    // Arrange
-    installAndFailTwice(&c);
-    freshMac(&other);
-    CHECK(run(&other, 1) == PORT_UPDATE_INSTALLED);
-    CHECK(portUpdateJoin(aside, sizeof(aside), c.dir, "trashed") && portUpdateRename(c.bundle, aside));
-    CHECK(portUpdateRename(other.bundle, c.bundle));
-
-    // Act, Assert
-    CHECK(recover(&c) == 0 && strstr(c.msg, "build 200 is not rolled back") == c.msg);
-    CHECK(installHolds(&c, "new") && noTrace(&c) && stateOf(&c).bad_build == 0);
-}
-
-/* ---- two copies, one Data/Updates/ ------------------------------------------ */
-
-/* B updates from A's data root, as every Mac copy of one player does. */
-static void shareData(struct Case *b, const struct Case *a)
-{
-    freshMac(b);
-    snprintf(b->dir, sizeof(b->dir), "%s", a->dir);
-}
-
-static void testAnotherCopyLeavesTheJournal(void)
-{
-    struct Case a, b;
-    int i;
-
-    // Arrange
-    freshMac(&a);
-    CHECK(run(&a, 0) == PORT_UPDATE_INSTALLED);
-    shareData(&b, &a);
-
-    // Act, Assert
-    for (i = 0; i < PORT_UPDATE_MAX_ATTEMPTS; i++) {
-        CHECK(recover(&b) == 0 && b.msg[0] == '\0' && portUpdateConfirm(&b.env) == 0);
-    }
-    b.env.bundle = NULL;
-    CHECK(recover(&b) == 0 && b.msg[0] == '\0' && portUpdateConfirm(&b.env) == 0);
-    CHECK(!hasEntry(&a, "Data/Updates/attempts.txt") && appAt(&a, PREVIOUS, "old") && installHolds(&a, "new"));
-    CHECK(recover(&a) == 0 && strcmp(a.msg, "start 1 of build 200 after its install") == 0);
-}
-
-static void testInstallWaitsForAnotherCopysConfirmation(void)
-{
-    struct Case a, b;
-
-    // Arrange
-    freshMac(&a);
-    CHECK(run(&a, 0) == PORT_UPDATE_INSTALLED);
-    shareData(&b, &a);
-
-    // Act, Assert: A's kept app is not overwritten
-    CHECK(run(&b, 1) == PORT_UPDATE_FAILED && strstr(b.msg, "build 200 is not confirmed yet: ") == b.msg);
-    CHECK(installHolds(&b, "old") && appAt(&a, PREVIOUS, "old") && journalHas(&a, "\ninstalled\n"));
-    CHECK(portUpdateConfirm(&a.env) == 200);
-    CHECK(run(&b, 1) == PORT_UPDATE_INSTALLED && installHolds(&b, "new") && installHolds(&a, "new"));
-}
-
-/* B started while A was swapping, so its recovery did nothing; then A died. */
-static void testInstallUndoesAnotherCopysDeadOne(void)
-{
-    const int *step;
-
-    for (step = swapSteps(); *step != 0; step++) {
-        struct Case a, b;
-
-        // Arrange
-        freshMac(&a);
-        CHECK(dieAfter(&a, *step));
-        shareData(&b, &a);
-
-        // Act, Assert
-        CHECK(run(&b, 1) == PORT_UPDATE_INSTALLED);
-        CHECK(installHolds(&a, "old") && installHolds(&b, "new") && appAt(&b, PREVIOUS, "old"));
-    }
-}
-
 static void testRecoveryWaitsForTheLock(void)
 {
     struct Case c;
@@ -542,6 +376,92 @@ static void testRefusedSwapMarksTheCopy(void)
     CHECK(run(&c, 1) == PORT_UPDATE_INSTALLED && stateOf(&c).no_swap[0] == '\0');
 }
 
+/* The system refuses the swap's second move, with the first one made. */
+static void testRefusalPartWayIsUndone(void)
+{
+    struct Case c;
+    char locked[TEST_PATH];
+
+    // Arrange: a folder that gives up no entry, or takes none, made so after the staging
+    if (geteuid() == 0) {
+        printf("test_update: note: run as root: a refusal part-way through a swap is not tested\n");
+        return;
+    }
+    freshMac(&c);
+    sVerifyLocks = portUpdateBundleNoExchange ? "/.." : "/../..";
+
+    // Act: the old app moved and the new one refused, or the two exchanged and the old one's keeping refused
+    CHECK(run(&c, 0) == PORT_UPDATE_FAILED);
+
+    // Assert
+    sVerifyLocks = NULL;
+    CHECK(strcmp(c.msg, "the system refused the swap: Permission denied") == 0);
+    CHECK(installHolds(&c, "old") && playerUntouched(&c) && !hasEntry(&c, JOURNAL) && !hasEntry(&c, TAG_DIR));
+    CHECK(strcmp(stateOf(&c).no_swap, c.bundle) == 0);
+
+    // What the locked folder kept from being deleted goes at a later start
+    CHECK(portUpdateJoin(locked, sizeof(locked), c.dir, portUpdateBundleNoExchange ?
+                         "Data/Updates/discard-1/staged" : "Data/Updates/discard-1") && chmod(locked, 0755) == 0);
+    CHECK(recover(&c) == 0 && undone(&c));
+}
+
+/* Neither app is where the undo looks for the old one: the new one is better
+ * than none. */
+static void testLastAppIsNotDeleted(void)
+{
+    struct Case c;
+    char previous[TEST_PATH], aside[TEST_PATH];
+
+    // Arrange: dead with the old app kept, which is then lost, and nothing at the path
+    freshMac(&c);
+    CHECK(portUpdateJoin(previous, sizeof(previous), c.dir, PREVIOUS) &&
+          portUpdateJoin(aside, sizeof(aside), c.dir, "lost"));
+    if (portUpdateBundleNoExchange) {
+        CHECK(dieAfter(&c, PORT_UPDATE_STEP_OLD_MOVED) && portUpdateRename(previous, aside));
+    } else {
+        CHECK(dieAfter(&c, PORT_UPDATE_STEP_PLANNED) && portUpdateRename(c.bundle, aside));
+    }
+
+    // Act, Assert: not while the move is refused, and then
+    portUpdateBundleFailWith = EACCES;
+    CHECK(recover(&c) == 0 && appAt(&c, STAGED_APP, "new") && hasEntry(&c, JOURNAL));
+    portUpdateBundleFailWith = 0;
+    CHECK(recover(&c) == 0 && installHolds(&c, "new") && noTrace(&c));
+}
+
+/* A path the journal's lines cannot hold: nothing moves. */
+static void testDataRootWithALineBreak(void)
+{
+    struct Case c;
+    char to[TEST_PATH];
+
+    // Arrange
+    freshMac(&c);
+    snprintf(to, sizeof(to), "%.*s Two\nLines/", (int) strlen(c.dir) - 1, c.dir);
+    CHECK(portUpdateRename(c.dir, to));
+    snprintf(c.dir, sizeof(c.dir), "%.*s", (int) sizeof(c.dir) - 1, to);
+
+    // Act, Assert
+    CHECK(run(&c, 0) == PORT_UPDATE_FAILED && strstr(c.msg, "cannot write the journal") == c.msg);
+    CHECK(undone(&c));
+}
+
+static void testAppNameEndingInABlank(void)
+{
+    struct Case c;
+    char to[TEST_PATH];
+
+    // Arrange
+    freshMac(&c);
+    snprintf(to, sizeof(to), "%.*s ", (int) sizeof(to) - 2, c.bundle);
+    CHECK(portUpdateRename(c.bundle, to));
+    snprintf(c.bundle, sizeof(c.bundle), "%s", to);
+
+    // Act, Assert
+    CHECK(run(&c, 0) == PORT_UPDATE_FAILED && strstr(c.msg, "cannot write the journal") == c.msg);
+    CHECK(undone(&c));
+}
+
 static void testOtherDiskIsRefused(void)
 {
     struct Case c;
@@ -574,7 +494,6 @@ static void testJournalThatCannotBeWritten(void)
 
 static void runAll(void)
 {
-    testBundleInstallAndConfirm();
     testNoSwapOutsideTheFrontEnd();
     testBundleCrashPoints();
     testCrashPointsAreAllTheSteps();
@@ -583,16 +502,25 @@ static void runAll(void)
     testJournalCutShort();
     testAppThePlayerPutThereStays();
     testUndoThatFailsKeepsEverything();
-    testBundleRollbackAfterThreeStarts();
-    testCrashWhileRollingBack();
-    testRollbackLeavesAnotherApp();
-    testAnotherCopyLeavesTheJournal();
-    testInstallWaitsForAnotherCopysConfirmation();
-    testInstallUndoesAnotherCopysDeadOne();
     testRecoveryWaitsForTheLock();
     testRefusedSwapMarksTheCopy();
+    testRefusalPartWayIsUndone();
+    testLastAppIsNotDeleted();
+    testDataRootWithALineBreak();
+    testAppNameEndingInABlank();
     testOtherDiskIsRefused();
     testJournalThatCannotBeWritten();
+}
+
+void bothWays(void (*tests)(void))
+{
+#ifdef __APPLE__
+    portUpdateBundleNoExchange = 0;
+    tests();
+#endif
+    portUpdateBundleNoExchange = 1;
+    tests();
+    portUpdateBundleNoExchange = 0;
 }
 
 void runBundleSwapTests(const char *fixture)
@@ -600,14 +528,10 @@ void runBundleSwapTests(const char *fixture)
     sFixture = fixture;
 #ifdef __APPLE__
     printf("test_update: note: a bundle's swap: the exchange, then the two renames\n");
-    portUpdateBundleNoExchange = 0;
-    runAll();
 #else
     printf("test_update: note: a bundle's swap: the two renames only (this system has no exchange)\n");
 #endif
-    portUpdateBundleNoExchange = 1;
-    runAll();
-    portUpdateBundleNoExchange = 0;
+    bothWays(runAll);
 }
 
 #endif

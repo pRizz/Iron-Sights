@@ -16,7 +16,9 @@
 #include "port_update_bundle.h"
 #include "test_update.h"
 
-static int sVerifyCalls, sVerifyRefuses, sVerifySawStray, sVerifyHolds;
+static int sVerifyCalls, sVerifySawStray;
+int sVerifyRefuses;
+const char *sVerifyLocks;
 static char sVerifyPath[TEST_PATH];
 
 static int existsUnder(const char *folder, const char *name)
@@ -32,10 +34,10 @@ static int fakeVerify(const char *app, char *reason, size_t reasonsize)
     snprintf(sVerifyPath, sizeof(sVerifyPath), "%s", app);
     sVerifySawStray = existsUnder(app, "/Contents/stray.txt");
 #ifndef _WIN32
-    if (sVerifyHolds) {
+    if (sVerifyLocks != NULL) {
         char held[TEST_PATH];
 
-        CHECK(portUpdateJoin(held, sizeof(held), app, "/Contents/MacOS") && chmod(held, 0555) == 0);
+        CHECK(portUpdateJoin(held, sizeof(held), app, sVerifyLocks) && chmod(held, 0555) == 0);
     }
 #endif
     if (sVerifyRefuses) {
@@ -60,7 +62,8 @@ void setUpMac(struct Case *c, const char *name, const char *release)
     c->env.exe_dir = c->exeDir;
     c->env.bundle = c->bundle;
     c->env.verify = fakeVerify;
-    sVerifyCalls = sVerifyRefuses = sVerifySawStray = sVerifyHolds = 0;
+    sVerifyCalls = sVerifyRefuses = sVerifySawStray = 0;
+    sVerifyLocks = NULL;
 }
 
 #ifndef _WIN32
@@ -506,7 +509,8 @@ static void testStagedThatCannotBeClearedIsNamed(void)
         return;
     }
     setUpMac(&c, "refusals", "good");
-    sVerifyRefuses = sVerifyHolds = 1;
+    sVerifyRefuses = 1;
+    sVerifyLocks = "/Contents/MacOS";
 
     // Act
     CHECK(!stage(&c, "good", staged, sizeof(staged)));
@@ -536,42 +540,6 @@ static void testAppImageVariableIsLeftAlone(void)
     // Assert: only Data/Updates, its state and its lock are new
     CHECK(holds(&c, "Other/Other.AppImage", "someone else's") && countBelow(c.dir) == before + 3);
     CHECK(installHolds(&c, "new"));
-}
-
-static void testEarlierTagIsSwept(void)
-{
-    struct Case c;
-
-    // Arrange: what dead runs left, and what is not a release's folder
-    freshMac(&c);
-    put(&c, "Data/Updates/build-150.1-0123456789ab/staged/Iron Sights.app/Contents/Info.plist", "dead");
-    put(&c, "Data/Updates/discard-3/Contents/Info.plist", "dead");
-    put(&c, "Data/Updates/notes/mine.txt", "kept");
-
-    // Act
-    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED && portUpdateConfirm(&c.env) == 200);
-
-    // Assert
-    CHECK(!hasEntry(&c, "Data/Updates/build-150.1-0123456789ab") && !hasEntry(&c, "Data/Updates/discard-3"));
-    CHECK(!hasEntry(&c, "Data/Updates/build-200.1-0123456789ab") && holds(&c, "Data/Updates/notes/mine.txt", "kept"));
-}
-
-/* A copy's own install, never confirmed, gives way to a newer build. */
-static void testNewerBuildReplacesAnUnconfirmedOne(void)
-{
-    struct Case c;
-    char text[TEST_PATH * 2];
-
-    // Arrange
-    freshMac(&c);
-    put(&c, "Data/Updates/build-150.1-0123456789ab/previous/Contents/Info.plist", "kept");
-    snprintf(text, sizeof(text), "tag=build-150.1-0123456789ab\nbuild=150\napp=%s\nstaged=/x/Iron Sights.app\n"
-             "old_id=1\nnew_id=2\nplanned\ninstalled\n", c.bundle);
-    put(&c, "Data/Updates/journal.txt", text);
-
-    // Act, Assert
-    CHECK(run(&c, 1) == PORT_UPDATE_INSTALLED && installHolds(&c, "new"));
-    CHECK(!hasEntry(&c, "Data/Updates/build-150.1-0123456789ab") && portUpdateConfirm(&c.env) == 200);
 }
 
 /* A line of cleanup.txt is a folder to finish, below Data/Updates/ and nowhere else. */
@@ -618,8 +586,6 @@ void runBundleTests(const char *fixture)
     testEntryRepeatedInAnotherCase();
     testStagedThatCannotBeClearedIsNamed();
     testAppImageVariableIsLeftAlone();
-    testEarlierTagIsSwept();
-    testNewerBuildReplacesAnUnconfirmedOne();
     testCleanupStaysInside();
 #endif
 }

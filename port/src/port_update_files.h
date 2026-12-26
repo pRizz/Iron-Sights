@@ -32,6 +32,8 @@ int portUpdateLock(const char *path);
 void portUpdateUnlock(void);
 /* The swap's log: a header line, then one "WORD path" line each, flushed. */
 int portUpdateJournalOpen(const char *path, const char *header);
+/* Opens a closed one again, to add lines at its end. */
+int portUpdateJournalReopen(const char *path);
 int portUpdateJournalLine(const char *word, const char *path);
 int portUpdateJournalClose(void);
 
