@@ -6,7 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 source scripts/port/harness_widths.sh
 work=$(mktemp -d /tmp/midas-update.XXXXXX)
-trap 'rm -rf "$work"' EXIT
+# A failed test may leave a fixture's folder read-only.
+trap 'chmod -R u+w "$work"; rm -rf "$work"' EXIT
 widths=$(harness_widths)
 for width in $widths; do
     rm -rf "$work/fixture"
@@ -17,13 +18,17 @@ for width in $widths; do
     # Large-file stat, as CMake gives port_update_files.c in a 32-bit Linux build.
     "${CC:-gcc}" $(harness_flags "$width") -D_FILE_OFFSET_BITS=64 -D_TIME_BITS=64 \
         -std=gnu11 -Wall -Wextra -Werror -Iport/include -Iport/src \
-        scripts/port/test_update.c scripts/port/test_update_bundle.c port/src/port_update.c \
+        scripts/port/test_update.c scripts/port/test_update_bundle.c \
+        scripts/port/test_update_bundle_swap.c port/src/port_update.c \
         port/src/port_update_core.c port/src/port_update_archive.c port/src/port_update_files.c \
         port/src/port_update_sha256.c port/src/port_update_bundle.c \
+        port/src/port_update_bundle_swap.c \
         port/src/port_update_swap.c "$work/puff.o" -o "$work/test_update"
     if ! "$work/test_update" "$work/fixture" > "$work/log.txt" 2>&1; then
         cat "$work/log.txt"
         exit 1
     fi
+    # What this system could not exercise, and which of a bundle's paths ran.
+    sed -n '/^test_update: note:/p' "$work/log.txt"
     echo "test_update: PASS (${width}-bit)"
 done

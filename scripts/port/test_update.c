@@ -7,6 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 
 #include "test_update.h"
 
@@ -423,6 +426,32 @@ static void testInterruptedSwapIsUndone(void)
     CHECK(oldBuildIntact(&c));
 }
 
+#ifndef _WIN32
+/* An unfinished journal may be a swap that another copy is making now. */
+static void testInterruptedSwapWaitsForTheLock(void)
+{
+    struct Case c;
+    char old[TEST_PATH + 8], journal[TEST_PATH], text[TEST_PATH * 2];
+    int fd;
+
+    // Arrange
+    setUp(&c, "zip-locked", "good");
+    snprintf(old, sizeof(old), "%s.old", c.exe);
+    snprintf(journal, sizeof(journal), "%sData/Updates/journal.txt", c.dir);
+    snprintf(text, sizeof(text), "tag=build-200.1-0123456789ab\nbuild=200\nmoved %s\n", c.exe);
+    CHECK(portUpdateRename(c.exe, old) && portUpdateMakeParents(journal) &&
+          portUpdateWriteFile(journal, text, strlen(text)));
+    fd = holdLock(&c);
+
+    // Act, Assert: untouched while the lock is held, undone and let go after
+    CHECK(recover(&c) == 0 && c.msg[0] == '\0' && has(&c, "IronSights.exe.old") && !has(&c, "IronSights.exe"));
+    close(fd);
+    CHECK(recover(&c) == 0 && strcmp(c.msg, "undid an interrupted install of build 200") == 0);
+    CHECK(oldBuildIntact(&c));
+    close(holdLock(&c));
+}
+#endif
+
 /* What the run reported (UPD-003's screens read these). */
 static struct {
     int phases[8], count, cancelAt;
@@ -559,11 +588,15 @@ int main(int argc, char **argv)
     testFailureMidSwapUndoesEverything();
     testRefusedReleases();
     testInterruptedSwapIsUndone();
+#ifndef _WIN32
+    testInterruptedSwapWaitsForTheLock();
+#endif
     testCheckOnlyAndProgress();
     testCancelMovesNothing();
     testTarballInstall();
     testAppImageInstall();
     runBundleTests(sFixture);
+    runBundleSwapTests(sFixture);
     if (sFailures != 0) {
         fprintf(stderr, "test_update: %d check(s) failed\n", sFailures);
         return 1;

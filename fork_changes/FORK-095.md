@@ -1066,11 +1066,15 @@ other updater files that need it have. `portUpdateBundleStage` empties
 `Data/Updates/<tag>/staged/`, writes every entry of the archive, reads
 `Contents/Resources/package.txt` back from the staged app, which must name
 this install's flavor, and only then calls the check with the staged app's
-path. An entry must be a safe path under `Iron Sights.app/Contents/` and,
-under `Contents/Resources/` in any letter case (a Mac's disk ignores it),
-one a package may install, so never `midas.ini` nor anything in `Data/` but
-its README and `shaders_base.txt`; any other is "unsafe path NAME". A
-refusal at any point removes `staged/`, and the installed app is not
+path. An entry must be a safe path under `Iron Sights.app/Contents/` in
+ASCII only and, under `Contents/Resources/` whatever the case of its ASCII
+letters (a Mac's disk ignores case), one a package may install, so never
+`midas.ini` nor anything in `Data/` but its README and `shaders_base.txt`;
+any other is "unsafe path NAME". The ASCII rule came with Task 3: the disk
+folds case past ASCII too, so a name with U+017F for its s landed in
+`Resources`. So did the refusal of an entry whose file is already there
+("repeated entry NAME"), which had replaced the first without a word. A
+refusal at any point removes `staged/`, and says so when it cannot; and the installed app is not
 written to: the writable-folder probe is skipped for this kind.
 `portUpdateRemoveTree` refuses a path that is not strictly inside the
 updates folder (the folder itself, `..` or an empty part, a sibling such as
@@ -1084,4 +1088,70 @@ release's do, and it has six Mac archives that must be refused. On the Mac:
 path, letter-case, flavor and clearing rules each fail it.
 `test_package_macos_archive.py` passes (26); `test_distribution.py` runs 45
 with one skip and one error, `test_runtime_inline_model_texels`, which
-needs `gcc -m32`. No GCC, 32-bit or Windows build of it has been made yet.
+needs `gcc -m32`. GCC, at 32 and 64 bits, first ran it with Task 3 (below);
+no Windows build of it has been made.
+
+*UPD-006 Task 3.* An install of the bundle kind now swaps the app, and the
+swap can be undone, recovered, confirmed and rolled back. "Not built yet" is
+gone, but no Mac build has the updater, so no copy can use it. The new file
+is
+[`port_update_bundle_swap.c`](../port/src/port_update_bundle_swap.c);
+`port_update_swap.c` hands it any bundle's journal. The staged app and the
+installed one are exchanged in one step (`renamex_np`, `RENAME_SWAP`), so
+that there is always an app at the install's path, and the old one is then
+renamed to `Data/Updates/<tag>/previous`. Where the system refuses the
+exchange, two renames do it: the old app to `previous`, the new one to the
+install's path. Nothing is ever deleted at that path or beside it.
+
+The journal is written whole before anything moves: `tag=`, `build=`,
+`app=` (the install's path), `staged=`, `previous=` (the kept app),
+`old_id=` and `new_id=` (the two apps' inode numbers) and `planned`, one a
+line; then `exchange P`, `keep S`, `move-old P` or `move-new S`, each before
+its move; then `installed`. An undo goes by the inode numbers, which a
+rename keeps, and not by the last line, so it knows an exchange that was
+made and not journalled, and can itself be cut short at any step. The device
+number is left out, as a restart of the Mac can change it. If the numbers no
+longer fit (a restored disk), the app at the path stays, and a kept app goes
+back when there is none. An app at the path that is neither of the two is
+the player's own and is never replaced.
+
+What each refusal does. A move refused for another disk ends the run with
+"the app is on another disk than its data"; any other with "the system
+refused the swap: REASON", and `state.txt` then holds `no_swap=PATH` until a
+swap of that copy succeeds. Both leave the old app in place and nothing
+staged. `may_swap` answering no gives "build N waits for the next launch",
+with `last_check` put back so that the next launch does not wait. While
+another copy's install waits for its confirmation, an install fails with
+"build N is not confirmed yet: PATH": the journal has room for one, and
+writing over it would take that copy's rollback away. The refusal ends when
+that copy confirms, or when its app or its kept app is gone. An install also
+first undoes one that another copy's dead process left; its own copy's
+waits for its next start. An undo that fails keeps the journal and both apps
+and is tried again at the next start.
+
+Only the copy whose path the journal names counts starts, confirms and
+rolls back. Confirmation removes the journal first and the kept app after
+it. A folder to delete is renamed to `Data/Updates/discard-N` and removed
+there with `portUpdateRemoveTree`; what cannot go is retried from
+`cleanup.txt`, where a Mac copy drops a line outside `Data/Updates/`. An
+install removes what earlier releases' dead runs left.
+
+*A change to every flavor:* recovery of an unfinished journal now takes the
+update lock, without waiting, and does nothing when another process holds
+it. Before, a second copy started while the first was swapping read the
+unfinished journal and would have undone the swap under it. The count of
+starts and the confirmation take no lock, as before; a bundle's rollback
+takes it.
+
+Checks: `test_update.sh` passes on the Mac (64-bit; every swap test once
+with the exchange and once with it refused) and under GCC in the containers,
+aarch64 (64-bit) and x86 (32- and 64-bit), which have no exchange and run
+the two renames only. The tests stop the swap after each of its steps, and
+the undo after each of its own, and find the old app whole each time. A
+death is simulated by returning at once; no process was killed.
+`test_package_macos_archive.py` passes (26); `test_distribution.py` runs 45
+with one skip and one error, `test_runtime_inline_model_texels`, which needs
+`gcc -m32`. Not yet measured: a build of the game with this, a real
+`renamex_np` in an Applications folder, a loss of power (the journal is
+synced with `fsync`, which on a Mac does not empty the disk's own cache),
+and any run on Windows.

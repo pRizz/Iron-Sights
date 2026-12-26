@@ -25,7 +25,9 @@ int portUpdateReplace(const char *from, const char *to);
 int portUpdateRemove(const char *path);
 void portUpdateRemoveDir(const char *path);
 int portUpdateFolderWritable(const char *dir);
-/* One install at a time: 0 when another process holds it. */
+/* One install at a time: 0 when another process holds it. Not to be asked
+ * again by the process that holds it: the second call loses the first's
+ * handle, and the lock with it until the process ends. */
 int portUpdateLock(const char *path);
 void portUpdateUnlock(void);
 /* The swap's log: a header line, then one "WORD path" line each, flushed. */
@@ -56,6 +58,7 @@ struct PortUpdateState {
     long bad_build;        /* a build rolled back; never offered again */
     int outcome;           /* the last run's enum PortUpdateResult */
     char result[160];      /* what the last check or install did */
+    char no_swap[PORT_UPDATE_PATH];  /* a Mac app the system would not let be replaced; "" for none */
 };
 
 void portUpdateStateRead(const char *path, struct PortUpdateState *state);

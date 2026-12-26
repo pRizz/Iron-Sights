@@ -168,6 +168,17 @@ static int startsWithAnyCase(const char *text, const char *prefix)
     return 1;
 }
 
+/* 1 when TEXT holds only ASCII. */
+static int isAscii(const char *text)
+{
+    for (; *text != '\0'; text++) {
+        if ((unsigned char) *text >= 0x80) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* 1 when the archive's NAME is a file the app may hold: under FOLDER/Contents/,
  * and in its Resources, where the player's paths would be, a package's path. */
 static int entryAllowed(const char *folder, const char *name)
@@ -175,6 +186,11 @@ static int entryAllowed(const char *folder, const char *name)
     const size_t n = strlen(folder);
     const char *own;
 
+    /* The Mac's disk folds case past ASCII (U+017F is an s there), which the
+     * comparison below does not; the app has no such name. */
+    if (!isAscii(name)) {
+        return 0;
+    }
     if (!portUpdatePathSafe(name) || !portUpdateStartsWith(name, folder) || name[n] != '/') {
         return 0;
     }
@@ -194,6 +210,12 @@ static int writeEntry(void *user, const char *name, const unsigned char *data, s
 
     if (!entryAllowed(stage->folder, name)) {
         snprintf(stage->msg, stage->msgsize, "unsafe path %s", name);
+        stage->refused = 1;
+        return 0;
+    }
+    /* staged/ began empty, so a file already there came from this archive. */
+    if (portUpdateJoin(path, sizeof(path), stage->dir, name) && portUpdateExists(path)) {
+        snprintf(stage->msg, stage->msgsize, "repeated entry %s", name);
         stage->refused = 1;
         return 0;
     }
@@ -269,7 +291,11 @@ int portUpdateBundleStage(const struct PortUpdateEnv *env, const struct PortUpda
         return 0;
     }
     if (!stageApp(env, flavor, tar, size, &stage, staged)) {
-        portUpdateRemoveTree(paths->dir, dir);
+        if (!portUpdateRemoveTree(paths->dir, dir)) {
+            const size_t used = strlen(msg);
+
+            snprintf(msg + used, msgsize - used, "; cannot clear %s", dir);
+        }
         return 0;
     }
     return 1;

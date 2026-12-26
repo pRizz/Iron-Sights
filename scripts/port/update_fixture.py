@@ -12,6 +12,7 @@ end-to-end run of a GE_UPDATE_TEST build (see self_update_plan.md).
 """
 import argparse
 import functools
+import gzip
 import hashlib
 import http.server
 import io
@@ -30,6 +31,8 @@ NEW_BUILD = 200
 TAG = "build-200.1-0123456789ab"
 TAR_FOLDER = "Iron-Sights-linux-x86_64"
 MAC_IMAGE = "Iron-Sights-macos-arm64.dmg"
+# Installs for the updater's harness, which takes a fresh one for each crash point.
+MAC_SWAPS = 320
 # Past tar's 100-byte name field, as a bundled library's licence path can be: a pax header.
 LONG_PATH = "licenses/" + "a-long-bundled-package-name-" * 5 + "/copyright"
 
@@ -81,7 +84,7 @@ def write(path, data):
 
 def release(root, name, build=NEW_BUILD, ci=True, windows=None, tarball=None, appimage=b"new appimage", mac=None):
     """One release folder: the Windows x86 zip, the x86_64 tarball and AppImage, the Mac's disk image and
-    update archive (of the app files MAC), their sums and build info."""
+    update archive (MAC: the app's files, or the archive's bytes), their sums and build info."""
     folder = root / name
     windows = windows if windows is not None else zip_bytes(files_of("new", "windows-x86-zip",
                                                                      {"new-only.txt": b"added"}))
@@ -95,7 +98,7 @@ def release(root, name, build=NEW_BUILD, ci=True, windows=None, tarball=None, ap
     write(folder / "SHA256SUMS-linux-x86_64.txt", (f"{sha(tarball)}  Iron-Sights-linux-x86_64.tar.gz\n"
                                                    f"{sha(appimage)}  Iron-Sights-linux-x86_64.AppImage\n").encode())
     asset, mac_sums, mac_info = package_identity.FLAVORS[package_macos_checks.FLAVOR]
-    archive = package_macos_checks.update_archive_bytes(mac if mac is not None else mac_app("new"))
+    archive = mac if isinstance(mac, bytes) else package_macos_checks.update_archive_bytes(mac or mac_app("new"))
     image = b"new disk image"
     write(folder / MAC_IMAGE, image)
     write(folder / asset, archive)
@@ -133,6 +136,17 @@ def mac_app(version, flavor=package_macos_checks.FLAVOR):
             "Contents/_CodeSignature/CodeResources": file("seal")}
 
 
+def mac_archive_with(name):
+    """The new app's archive and, after its files, one more named NAME, which update_archive_bytes would not
+    write: a name used twice, or one outside the app."""
+    stream = io.BytesIO(gzip.decompress(package_macos_checks.update_archive_bytes(mac_app("new"))))
+    with tarfile.open(fileobj=stream, mode="a", format=tarfile.PAX_FORMAT) as archive:
+        entry = tarfile.TarInfo(name)
+        entry.size, entry.mode = len(b"refused"), 0o644
+        archive.addfile(entry, io.BytesIO(b"refused"))
+    return gzip.compress(stream.getvalue(), mtime=0)
+
+
 def mac_install(root, name):
     """The install "mac NAME": the old app under Apps/ and, apart from it, the data root with player data. Both
     paths have a space, as the real ones do."""
@@ -158,20 +172,26 @@ def make(root):
     release(root, "unsafe", windows=zip_bytes(unsafe))
     release(root, "wrongflavor", windows=zip_bytes(files_of("new", "windows-x64-zip")),
             mac=mac_app("new", "linux-x86_64-tar"))
-    # Each with one entry a Mac app's package may not hold. The Mac's disk ignores case.
+    # Each with one entry a Mac app's package may not hold. The Mac's disk ignores case, and folds letters past
+    # ASCII too: U+017F is an s there. mac-parent's would land at Data/Updates/evil.txt if it were followed.
     for name, path in (("mac-outside", "beside.txt"), ("mac-saves", "Contents/Resources/Data/Saves/x"),
                        ("mac-ini", "Contents/Resources/midas.ini"), ("mac-case", "Contents/resources/DATA/Saves/x"),
-                       ("mac-parent", "Contents/../../evil.txt")):
+                       ("mac-unicode", "Contents/Re\u017fources/Data/Saves/x"),
+                       ("mac-parent", "Contents/../../../../evil.txt")):
         release(root, name, mac={**mac_app("new"), path: (b"refused", False)})
+    for name, path in (("mac-twice", "Iron Sights.app/Contents/MacOS/IronSights"),
+                       ("mac-twicecase", "Iron Sights.app/Contents/info.plist"),
+                       ("mac-otherapp", "Iron Sights.appX/Contents/x")):
+        release(root, name, mac=mac_archive_with(path))
     saves = files_of("new", "windows-x86-zip", {"Data/Saves/eeprom.bin": b"a package must not replace saves"})
     release(root, "saves", windows=zip_bytes(saves))
     for name in ("zip-install", "zip-rollback", "zip-failmid", "zip-throttle", "zip-bad", "zip-interrupted",
-                 "zip-checkonly", "zip-cancel"):
+                 "zip-checkonly", "zip-cancel", "zip-locked"):
         install(root, name, "windows-x86-zip")
     install(root, "tar-install", "linux-x86_64-tar")
     install(root, "appimage-install", "linux-x86_64-appimage")
-    for name in ("found", "nobundle", "noverify", "appimage", "notbuilt", "otherflavor", "removetree", "staged",
-                 "refusedsign", "stray", "refusals"):
+    for name in ("found", "nobundle", "noverify", "otherflavor", "removetree", "staged", "refusedsign",
+                 "stray", "refusals", *(f"swap {number}" for number in range(1, MAC_SWAPS + 1))):
         mac_install(root, name)
     write(root / "mac otherflavor/Apps/Iron Sights.app/Contents" / package_macos_checks.PACKAGE_TXT,
           package_identity.text("linux-x86_64-tar"))

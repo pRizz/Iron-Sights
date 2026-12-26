@@ -259,6 +259,7 @@ struct Run {
     char tagDir[PORT_UPDATE_PATH];
     char package[PORT_UPDATE_PATH];
     char assetHex[65];
+    long long lastCheck;  /* state.last_check as the run found it */
 };
 
 static int finish(struct Run *run, int result, char *msg)
@@ -404,27 +405,47 @@ static int installPackage(struct Run *run, char *msg, size_t msgsize)
     return ok;
 }
 
-/* The whole app: staged and its signature asked for. The swap is not built, so
- * this never succeeds and leaves nothing staged. */
+/* The whole app: staged, its signature asked for, and swapped. Returns the run's
+ * enum PortUpdateResult. */
 static int installBundle(struct Run *run, char *msg, size_t msgsize)
 {
-    char app[PORT_UPDATE_PATH], stagedDir[PORT_UPDATE_PATH], err[160] = "";
+    const struct PortUpdateEnv *env = run->env;
+    struct PortUpdateState written;
+    char app[PORT_UPDATE_PATH], err[160] = "";
     size_t size;
+    int ok = 0;
     unsigned char *tar = readArchive(run->flavor, run->package, &size, err, sizeof(err));
 
+    portUpdateRemove(run->package);
     if (tar == NULL) {
         say(msg, msgsize, "cannot unpack", err);
-    } else if (portUpdateBundleStage(run->env, &run->paths, run->flavor, tar, size, run->tagDir, app, sizeof(app),
-                                     msg, msgsize)) {
-        say(msg, msgsize, "not built yet", NULL);
-        if (portUpdateJoin(stagedDir, sizeof(stagedDir), run->tagDir, "staged")) {
-            portUpdateRemoveTree(run->paths.dir, stagedDir);
-        }
+    } else {
+        ok = portUpdateBundleReady(env, &run->paths, run->release.build, msg, msgsize) &&
+             portUpdateBundleStage(env, &run->paths, run->flavor, tar, size, run->tagDir, app, sizeof(app), msg,
+                                   msgsize);
     }
     free(tar);
-    portUpdateRemove(run->package);
-    portUpdateRemoveDir(run->tagDir);
-    return 0;
+    if (!ok) {
+        portUpdateRemoveDir(run->tagDir);
+        return PORT_UPDATE_FAILED;
+    }
+    if (env->may_swap != NULL && !env->may_swap(env->user)) {
+        char staged[PORT_UPDATE_PATH];
+
+        if (portUpdateJoin(staged, sizeof(staged), run->tagDir, "staged")) {
+            portUpdateRemoveTree(run->paths.dir, staged);  /* what is left, the next staging clears */
+        }
+        portUpdateRemoveDir(run->tagDir);
+        run->state.last_check = run->lastCheck;  /* so the next launch does not wait */
+        snprintf(msg, msgsize, "build %ld waits for the next launch", run->release.build);
+        return PORT_UPDATE_AVAILABLE;
+    }
+    ok = portUpdateSwapBundle(env, &run->paths, app, run->tagDir, run->release.tag, run->release.build, msg,
+                              msgsize);
+    /* The swap marks a copy the system refuses, or clears the mark. */
+    portUpdateStateRead(run->paths.state, &written);
+    snprintf(run->state.no_swap, sizeof(run->state.no_swap), "%s", written.no_swap);
+    return ok ? PORT_UPDATE_INSTALLED : PORT_UPDATE_FAILED;
 }
 
 /* The reasons a copy can never update itself; fills run's flavor and paths. */
@@ -479,6 +500,7 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
         say(msg, msgsize, "another copy is updating", NULL);
         return PORT_UPDATE_FAILED;
     }
+    run.lastCheck = run.state.last_check;
     run.state.last_check = env->now;
     report(env, PORT_UPDATE_PHASE_CHECKING, 0, 0);
     found = findRelease(&run, msg, msgsize);
@@ -491,7 +513,8 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
         say(msg, msgsize, "a newer build is available", number);
         return finish(&run, PORT_UPDATE_AVAILABLE, msg);
     }
-    target = run.flavor->kind == PORT_UPDATE_KIND_APPIMAGE ? env->appimage : env->exe_dir;
+    target = run.flavor->kind == PORT_UPDATE_KIND_APPIMAGE ? env->appimage :
+             run.flavor->kind == PORT_UPDATE_KIND_BUNDLE ? env->bundle : env->exe_dir;
     /* Never a bundle: the probe would write inside the signed app. */
     if (run.flavor->kind != PORT_UPDATE_KIND_APPIMAGE && run.flavor->kind != PORT_UPDATE_KIND_BUNDLE &&
         !portUpdateFolderWritable(target)) {
@@ -539,7 +562,7 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
             portUpdateRemove(run.package);
         }
     } else if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE) {
-        ok = installBundle(&run, msg, msgsize);
+        return finish(&run, installBundle(&run, msg, msgsize), msg);
     } else {
         ok = installPackage(&run, msg, msgsize);
     }

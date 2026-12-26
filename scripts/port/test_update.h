@@ -39,7 +39,37 @@ int holds(const struct Case *c, const char *name, const char *text);
 int has(const struct Case *c, const char *name);
 int run(struct Case *c, int force);
 
-/* test_update_bundle.c: the Mac's bundle kind. */
+/* test_update_bundle.c: the Mac's bundle kind, and what its swap's tests use. */
 void runBundleTests(const char *fixture);
+
+#define TAG_DIR "Data/Updates/build-200.1-0123456789ab/"
+#define STAGED_APP TAG_DIR "staged/Iron Sights.app"
+
+/* The install "mac NAME": the data root is the case's dir, and the app is
+ * beside its Application Support. */
+void setUpMac(struct Case *c, const char *name, const char *release);
+#ifndef _WIN32
+/* 1 when the app at APP holds each file of the fixture's mac_app(VERSION) and
+ * nothing else. */
+int appIs(const char *app, const char *version);
+/* The files, links and folders below DIR. */
+int countBelow(const char *dir);
+/* Writes TEXT at the case's NAME, making its folders. */
+void put(const struct Case *c, const char *name, const char *text);
+/* 1 when something, a dangling link too, is at the case's NAME. */
+int hasEntry(const struct Case *c, const char *name);
+/* An install no other test has used, one of the fixture's "mac swap N". */
+void freshMac(struct Case *c);
+int recover(struct Case *c);
+/* The app VERSION whole at the install's path and nothing beside it. */
+int installHolds(const struct Case *c, const char *version);
+int playerUntouched(const struct Case *c);
+/* The update lock as another process holds it: close() the result. */
+int holdLock(const struct Case *c);
+#endif
+
+/* test_update_bundle_swap.c: the bundle's swap, undo, recovery, rollback and
+ * confirmation. */
+void runBundleSwapTests(const char *fixture);
 
 #endif

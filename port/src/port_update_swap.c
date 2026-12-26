@@ -9,12 +9,14 @@
  *
  * Undoing walks the lines backwards: a placed P is renamed to P.bad (a
  * running executable can be renamed but not deleted on Windows; cleanup.txt
- * retries the delete at later starts) and a moved P gets P.old back. */
+ * retries the delete at later starts) and a moved P gets P.old back. A Mac's
+ * whole app has its own journal and undo (port_update_bundle_swap.c). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "port_update.h"
+#include "port_update_bundle.h"
 #include "port_update_files.h"
 
 #define TEXT_LIMIT (1u << 20)
@@ -56,16 +58,21 @@ void portUpdateStateRead(const char *path, struct PortUpdateState *state)
         state->newest_tag[0] = '\0';
     }
     portUpdateKeyValue(text, "result", state->result, sizeof(state->result));
+    if (!portUpdateKeyValue(text, "no_swap", state->no_swap, sizeof(state->no_swap))) {
+        state->no_swap[0] = '\0';
+    }
     free(text);
 }
 
 int portUpdateStateWrite(const char *path, const struct PortUpdateState *state)
 {
-    char text[640];
+    char text[640 + PORT_UPDATE_PATH];
+    const int marked = state->no_swap[0] != '\0';
     const int n = snprintf(text, sizeof(text),
-                           "last_check=%lld\nnewest=%ld\nnewest_tag=%s\nbad_build=%ld\noutcome=%d\nresult=%s\n",
+                           "last_check=%lld\nnewest=%ld\nnewest_tag=%s\nbad_build=%ld\noutcome=%d\nresult=%s\n"
+                           "%s%s%s",
                            state->last_check, state->newest, state->newest_tag, state->bad_build, state->outcome,
-                           state->result);
+                           state->result, marked ? "no_swap=" : "", state->no_swap, marked ? "\n" : "");
 
     return n > 0 && (size_t) n < sizeof(text) && portUpdateMakeParents(path) &&
            portUpdateWriteFile(path, text, (size_t) n);
@@ -91,7 +98,17 @@ static void discard(const struct PortUpdatePaths *paths, const char *path)
     }
 }
 
-static void retryCleanup(const struct PortUpdatePaths *paths)
+/* 1 when LINE of cleanup.txt needs no other try. A Mac's lines are folders, and
+ * one outside Data/Updates/ is dropped: nothing there is ever deleted. */
+static int removeAgain(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, const char *line)
+{
+    if (env->bundle == NULL) {
+        return portUpdateRemove(line);
+    }
+    return !portUpdateStartsWith(line, paths->dir) || portUpdateRemoveTree(paths->dir, line);
+}
+
+static void retryCleanup(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths)
 {
     size_t size;
     char *text = portUpdateReadFile(paths->cleanup, TEXT_LIMIT, &size), *line, *next;
@@ -104,7 +121,7 @@ static void retryCleanup(const struct PortUpdatePaths *paths)
     for (line = text; *line != '\0'; line = next) {
         next = strchr(line, '\n');
         next = next != NULL ? (*next = '\0', next + 1) : line + strlen(line);
-        if (*line != '\0' && !portUpdateRemove(line) && (left = fopen(paths->cleanup, "ab")) != NULL) {
+        if (*line != '\0' && !removeAgain(env, paths, line) && (left = fopen(paths->cleanup, "ab")) != NULL) {
             fprintf(left, "%s\n", line);
             fclose(left);
         }
@@ -396,14 +413,32 @@ int portUpdateRecover(const struct PortUpdateEnv *env, char *msg, size_t msgsize
     if (!portUpdatePaths(env, &paths)) {
         return 0;
     }
-    retryCleanup(&paths);
+    retryCleanup(env, &paths);
+    if (portUpdateBundleJournal(env, &paths)) {
+        return portUpdateBundleRecover(env, &paths, msg, msgsize);
+    }
     if (!readJournal(&paths, &journal)) {
         return 0;
     }
     if (!journal.installed) {
-        restart = rollBack(env, &paths, &journal, msg, msgsize, "undid an interrupted install of build %ld");
+        /* Unfinished because its process died, or because another copy is
+         * swapping now and holds the lock. Read again once it is held: that
+         * copy may have finished in between. */
         free(journal.text);
-        return restart;
+        if (!portUpdateLock(paths.lock)) {
+            return 0;
+        }
+        if (!readJournal(&paths, &journal)) {
+            portUpdateUnlock();
+            return 0;
+        }
+        if (!journal.installed) {
+            restart = rollBack(env, &paths, &journal, msg, msgsize, "undid an interrupted install of build %ld");
+            portUpdateUnlock();
+            free(journal.text);
+            return restart;
+        }
+        portUpdateUnlock();
     }
     {
         size_t size;
@@ -432,7 +467,13 @@ long portUpdateConfirm(const struct PortUpdateEnv *env)
     size_t i;
     long build = 0;
 
-    if (!portUpdatePaths(env, &paths) || !readJournal(&paths, &journal)) {
+    if (!portUpdatePaths(env, &paths)) {
+        return 0;
+    }
+    if (portUpdateBundleJournal(env, &paths)) {
+        return portUpdateBundleConfirm(env, &paths);
+    }
+    if (!readJournal(&paths, &journal)) {
         return 0;
     }
     if (journal.installed) {
