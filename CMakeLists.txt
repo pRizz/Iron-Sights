@@ -1024,6 +1024,7 @@ if(GE_VIDEO)
         list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_update_http>)
         if(GE_UPDATE_TEST)
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_update_startup.c
+                ${CMAKE_SOURCE_DIR}/port/src/port_update_ui.c
                 APPEND PROPERTY COMPILE_DEFINITIONS GE_UPDATE_TEST=1)
         endif()
     else()

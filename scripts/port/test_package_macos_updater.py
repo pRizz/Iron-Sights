@@ -69,7 +69,8 @@ class UpdaterTrees(Folder):
 
     def test_any_value_cmake_takes_for_true_is_refused(self):
         for option in ("GE_MAC_UPDATER", "GE_UPDATE_TEST"):
-            for value in ("2", "on", "Yes", "anything"):
+            # CMake compares NOTFOUND with regard to case, so the small form is on (measured)
+            for value in ("2", "on", "Yes", "anything", "notfound", "x-notfound"):
                 with self.subTest(option=option, value=value):
                     # Act
                     status, errors = self.refusal(f"{option}:BOOL={value}\n")
@@ -106,6 +107,20 @@ class UpdaterTrees(Folder):
         # Assert
         self.assertEqual(status, 1)
         self.assertIn("holds the in-game updater, whatever the tree's cache says", errors)
+
+    def test_a_game_that_cannot_be_read_is_refused_with_a_message(self):
+        # Arrange
+        (self.folder / checks.EXECUTABLE).write_bytes(b"a game")
+        denied = PermissionError(13, "Permission denied")
+
+        # Act
+        with mock.patch.object(Path, "read_bytes", side_effect=denied):
+            status, errors = self.refusal("GE_VIDEO:BOOL=ON\n")
+
+        # Assert
+        self.assertEqual(status, 1)
+        self.assertEqual(errors, f"package_macos: {self.folder.resolve() / checks.EXECUTABLE} cannot be read,"
+                                 " so it may hold the in-game updater: Permission denied\n")
 
     def test_the_mark_is_in_the_updaters_source_and_no_other(self):
         # Act

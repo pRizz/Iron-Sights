@@ -178,7 +178,11 @@ def refuse_updater_tree(build: Path) -> None:
         raise ValueError(f"{build} is a build with the in-game updater (GE_MAC_UPDATER={options['GE_MAC_UPDATER']}):"
                          " it is not shipped before UPD-008")
     game = build / checks.EXECUTABLE
-    if game.is_file() and UPDATER_MARK in game.read_bytes():
+    try:
+        marked = game.is_file() and UPDATER_MARK in game.read_bytes()
+    except OSError as error:
+        raise ValueError(f"{game} cannot be read, so it may hold the in-game updater: {error.strerror}") from error
+    if marked:
         raise ValueError(f"{game} holds the in-game updater, whatever the tree's cache says:"
                          " it is not shipped before UPD-008")
 

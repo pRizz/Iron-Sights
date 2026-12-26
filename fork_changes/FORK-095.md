@@ -1346,3 +1346,76 @@ rule; each rule, removed, fails a test. The compare-and-swap loop, the wait
 and the launch's choice around them have no test of their own yet. On the Mac
 used, `/usr/bin` reports the same disk number as the player's folders, so the
 disk test's refused case is `/dev`.
+
+*UPD-006 Task 6.* A real Mac game has now replaced itself, on one Mac
+(macOS 27.2.1, Apple Silicon), hidden and development-signed.
+[`update_e2e_macos.py`](../scripts/port/update_e2e_macos.py) does it, with
+what each case must show in
+[`update_e2e_macos_checks.py`](../scripts/port/update_e2e_macos_checks.py);
+[the guide](../scripts/port/macos.md#the-updaters-end-to-end-run) has the
+commands. The option stays `OFF`.
+
+First the identity was measured: two small apps with different code, signed
+with the Apple Development identity, have the same designated requirement
+(the identifier, Apple's anchor and the certificate, not the code's hash),
+and `codesign --verify -R` with the first's accepts the second.
+
+The tool makes apps A and B from a `GE_MAC_UPDATER=ON`, `GE_UPDATE_TEST=ON`
+release tree with the packager's `make_bundle`, then signs each again with
+that identity. It does not pass the identity to `make_bundle`, whose
+signature asks Apple's server for a timestamp: here it is
+`--timestamp=none`. B has one more resource and is served on 127.0.0.1 as
+build 200; A runs as build 100 from a folder with a space, with its own
+`HOME` and data root. Both full runs of the seven cases passed all 136
+checks, in about 2 min 30 s each. Every run that ends by itself also checks
+that the app at the path verifies, the app's folder holds it alone, the
+player's file is unchanged, nothing is in the home's own data folder, no
+Dock listing was sampled and the game ended at its frame limit.
+
+- `automatic` (14 checks): A installed B, restarted and confirmed; the app
+  is byte for byte B, and the kept app, the staged app and the journal are
+  gone.
+- `notify` (13): build 200 was found and nothing moved.
+- `rollback` (44, over five runs): the install's process was killed as its
+  restart replaced the program. The journal shows the one-step exchange, not
+  the two renames, and the kept app was whole. Two starts of one frame were
+  counted, the third put A back byte for byte and named build 200 bad, and a
+  fourth with `--update-now` said `skipping the rolled-back build: 200`.
+- `refused` (12): B signed ad hoc was refused with status -67050.
+- `changed` (12): B with a notice altered after signing was refused with
+  -67054. In both, A is byte for byte as it was, unmarked and not restarted.
+- `read-only` (13): the log gives `its folder cannot be written`, the launch
+  only checked, and the state has no `no_swap`.
+- `mission` (28): with Dam loaded before the worker asked, `build 200 waits
+  for the next launch`, A unchanged and `last_check` put back. With a swap
+  granted and held for 8 seconds, the start of Dam waited 3.8 seconds in
+  `portUpdateLeaveStage`, and the game restarted into B before Dam loaded.
+  `GE_STAGE`, which the harnesses already use, starts the mission from the
+  title.
+
+The signature check took 9 to 10 ms on the whole app and 3 ms for the ad hoc
+one. From the restart's line to the new process's first line took about
+0.05 s, and to the legal screen 0.6 to 0.7 s in the full runs; the first
+start ever made on that tree took 2.1 s.
+
+For `mission`, a `GE_UPDATE_TEST` build on a Mac reads
+`GE_UPDATE_TEST_ASK_MS`, `GE_UPDATE_TEST_SWAP_MS` and
+`GE_UPDATE_TEST_LEAVE_MS` (`portUpdateTestHold` in `port_update_startup.c`),
+each a wait that notes its place was reached. `CMakeLists.txt` now defines
+`GE_UPDATE_TEST` for `port_update_ui.c` too. Any other build compiles none
+of it, and the default video tree still has no `portUpdate` symbol.
+
+Also changed: `option_is_on` in `package_linux.py` takes `notfound` in small
+letters for on, as CMake does (measured with `cmake -P`); `package_macos.py`
+refuses a game it cannot read with a message instead of a traceback; and the
+comment on the mission's wait says all that it covers.
+[`test_update_e2e_macos.py`](../scripts/port/test_update_e2e_macos.py), 40
+tests of the tool's own parts that sign and start nothing, runs in CI's tests
+job; the tool itself is in no workflow.
+
+Not shown: a swap in an Applications folder; the window or the Dock across a
+restart, since every run was hidden (the Dock was only sampled for a listing);
+a Developer ID or notarized app; a standard account, another Mac or another
+macOS version; an app on another disk or a swap the system refuses; the
+10 second deadline of the mission's wait running out; and a mission started
+by a player's own input.

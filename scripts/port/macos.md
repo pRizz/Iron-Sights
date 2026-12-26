@@ -851,6 +851,48 @@ GE_ROM="$ROM" python3 scripts/port/ra_coverage.py --exe build/mac/ra-test/IronSi
 
 Its report stays in `build/mac/ra-study` and is never committed.
 
+### The updater's end-to-end run
+
+No Mac build that players get has the in-game updater yet (FORK-095, UPD-006). A
+test build of it is made as a release tree with two options, and
+`update_e2e_macos.py` has that game replace itself:
+
+```bash
+export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+# About 10 minutes the first time.
+python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/update-test \
+    --define GE_MAC_UPDATER=ON --define GE_UPDATE_TEST=ON
+
+# Seven cases, hidden (about 2 min 30 s).
+python3 scripts/port/update_e2e_macos.py --build build/mac/update-test --rom "$ROM" \
+    --work build/mac/update-e2e
+```
+
+It needs a Mac, the ROM and an Apple Development identity in the login
+keychain (`--identity` picks one by name or SHA-1 when there are several).
+macOS may ask whether `codesign` may use the key: answer it at the Mac. A
+`codesign` that has not ended after 120 seconds stops the run with a message
+saying so. The signatures ask Apple for no timestamp, and nothing is
+notarized.
+
+The tool makes two apps from the tree and serves the second, as build 200,
+on 127.0.0.1. The first is run as build 100 from `run dir/apps` in the work
+folder, with a home and a data root of its own there. The cases are
+`automatic`, `notify`, `rollback`, `refused`, `changed`, `read-only` and
+`mission`; `--case NAME` runs one and may be repeated. Each check prints a
+`PASS` or `FAIL` line and the last line counts them. `--visible` shows the
+window; `--keep` keeps the work folder, which is otherwise deleted when
+every check passes. That folder must be below `build/`, in no Applications
+folder, and new or made by this tool, which empties it. The tool refuses to
+start while a game runs from this checkout's build folders. It is in no
+workflow; `test_update_e2e_macos.py`, which signs and starts nothing, is.
+
+Three variables that only a `GE_UPDATE_TEST` build reads place a mission's
+load against the swap. `GE_UPDATE_TEST_ASK_MS` holds the worker before it
+asks to swap, `GE_UPDATE_TEST_SWAP_MS` after it was allowed to, and
+`GE_UPDATE_TEST_LEAVE_MS` holds a mission's load that has found a swap in
+hand. Each also notes in the log that its place was reached.
+
 ## The package
 
 MAC-004 ([its plan](macos_mac_004.md)) makes `Iron Sights.app` and a disk

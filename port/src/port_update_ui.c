@@ -32,8 +32,14 @@ extern s32 portInputP1PromptDevice(void);
  * boots straight into a stage) no longer waits for it. */
 #define LAUNCH_HOLD_FRAMES 600
 #ifdef __APPLE__
-/* How long a mission's load waits for a swap, which is two renames. */
+/* How long a mission's load waits for a swap: its renames, and also the removal
+ * of an earlier kept app and earlier releases' folders and the state's write. */
 #define SWAP_WAIT_MS 10000
+#ifdef GE_UPDATE_TEST
+void portUpdateTestHold(const char *name);  /* port_update_startup.c */
+#else
+#define portUpdateTestHold(name) ((void) 0)
+#endif
 #endif
 
 /* ---- the option ----------------------------------------------------------- */
@@ -129,8 +135,15 @@ static int gate(int event)
  * granted, no mission loads until the run is collected. */
 static int maySwap(void *user)
 {
+    int granted;
+
     (void) user;
-    return gate(PORT_UPDATE_GATE_ASK) == PORT_UPDATE_GATE_FRONT;
+    portUpdateTestHold("GE_UPDATE_TEST_ASK_MS");
+    granted = gate(PORT_UPDATE_GATE_ASK) == PORT_UPDATE_GATE_FRONT;
+    if (granted) {
+        portUpdateTestHold("GE_UPDATE_TEST_SWAP_MS");
+    }
+    return granted;
 }
 #endif
 
@@ -328,6 +341,7 @@ void portUpdateLeaveStage(int next)
     if (next == LEVELID_TITLE || gate(PORT_UPDATE_GATE_LEAVE) != PORT_UPDATE_GATE_SWAPPING) {
         return;
     }
+    portUpdateTestHold("GE_UPDATE_TEST_LEAVE_MS");
     while (!SDL_AtomicGet(&sRun.done)) {
         if (SDL_GetTicks() - from >= SWAP_WAIT_MS) {
             portUpdateAppNote("the swap did not finish in time");
