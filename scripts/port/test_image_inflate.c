@@ -21,8 +21,8 @@ void portHitchNoteItem(int cat, unsigned long long us, const char *what, unsigne
 void portHwNoteLoad(u32 bytes, s32 compressed) { (void) bytes; (void) compressed; }
 void portHwTexDecoded(s32 num, s32 zlib, s32 lod, s32 explicitlods) { (void) num; (void) zlib; (void) lod; (void) explicitlods; }
 void portHwTexInfo(s32 format, s32 width, s32 height, s32 method, s32 colours, s32 images) { (void) format; (void) width; (void) height; (void) method; (void) colours; (void) images; }
-void portLp64PoolExhausted(const char *pool, u32 wanted) { (void) pool; (void) wanted; }
-void portLp64PoolUse(const char *pool, u32 used, u32 size) { (void) pool; (void) used; (void) size; }
+void portPoolExhausted(const char *pool, u32 wanted) { (void) pool; (void) wanted; }
+void portPoolUse(const char *pool, u32 used, u32 size) { (void) pool; (void) used; (void) size; }
 void portLp64RequireConverter(s32 cls) { (void) cls; }
 void *portRootFopen(const char *name, const char *mode) { (void) name; (void) mode; return NULL; }
 void portTexCrosshairForget(void *tex) { (void) tex; }

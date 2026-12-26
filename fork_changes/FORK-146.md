@@ -1,14 +1,18 @@
-# FORK-146 — Frame command buffer sized for extra guards, and never overrun
+# FORK-146 — Frame pools that grow, and one report of how full every pool is
 
-**Status:** Implemented 2026-12-26. Fixes a crash on the render thread
-(`gfx_run_dl`) that players met with many guards in view.
+**Status:** Implemented 2026-12-26. The first form, a larger buffer that left
+things out when nearly full, fixed a crash on the render thread
+(`gfx_run_dl`) that players met with many guards in view. The same day the
+buffer was made to grow instead, and the pool report reached every build and
+the crash reports.
 
 **Inherited behaviour:** every frame's drawing commands go into one half of a
-buffer whose size comes from the stage's `-mgfx` token
-(`dynInitMemory`, `src/game/dyn.c`; doubled on PC). Every drawing function
-appends to it and nothing checks its end. The sizes suit the original's
-guards: 122,880 bytes a half on Streets, 143,360 on Archives, Facility,
-Control and Surface.
+buffer whose size comes from the stage's `-mgfx` token, and its vertices,
+matrices and lights into a second one sized by `-mvtx` (`dynInitMemory`,
+`src/game/dyn.c`; doubled on PC). Every drawing function appends commands
+through a bare pointer and nothing checks the end. The sizes suit the
+original's guards: 122,880 bytes a half on Streets, 143,360 on Archives,
+Facility, Control and Surface.
 
 **The fault.** Reinforcements (FORK-081) puts many more guards in view and
 Enemy X-Ray (FORK-110) draws each twice more. Only Visual Dead Bodies Kept
@@ -31,47 +35,97 @@ are run as commands. A 64-bit build stopped with a named error instead
   0x99` and `0x98` within 30 seconds; the same runs that stayed inside the
   buffer (Control, and Archives without Enemy X-Ray) did not.
 
-**Now:**
+**Now, the frame pools grow** (`port_dyn.h` has the rules):
 
-- **A least size.** Each half holds at least 65,536 commands
-  (`PORT_DYN_GFX_MIN_COMMANDS`, 512 KB at 32 bits, 1 MB at 64), plus the
-  room for kept bodies as before. This costs at most 0.8 MB of the 64 MB
-  stage memory at 32 bits.
-- **A stop before the end.** `chrpropRender` draws a character, object or
-  effect only while `portDynPropFits` says both frame pools still have room
-  for the rest of the frame: 16,384 commands and 64 KB of vertices in the
-  opaque pass, 4,096 and 16 KB in the translucent one, which is let run
-  longer because it turns the matrices of what the opaque pass drew into the
-  renderer's form. What does not fit is missing from that frame. Enemy X-Ray
-  stopped at 1,024 commands, too few for what is drawn after it; it now uses
-  the opaque pass's figure.
-- **A named overrun.** Should the end still be passed, a 32-bit build writes
-  `ge: graphics buffer overrun by N bytes` to its log once.
-- The vertex pool's own guard (`portDynAllocate`, which stops the game) is
-  unchanged; the check above keeps a crowd from reaching it.
+- A half starts at the stage's own size. When it has too little left it goes
+  on in another block from the stage's memory bank: 16,384 commands, or
+  256 KB of vertices (or the request's own size when that is larger). The
+  commands jump there with a branch command (`gSPBranchList`), which the
+  renderer follows as the console did. A block is kept and used again until
+  the stage ends, so only the first frame that needs it takes it.
+- Room is asked for between things drawn, not at each command: `portDynRoom`
+  before a room, the gun, the watch, the messages, the HUD and the like, and
+  at each line of text; `portDynPropRoom` before a character, object, effect
+  or X-ray figure. Each promises 4,096 commands (`PORT_DYN_STEP_GFX`). The
+  vertex pool has one allocator (`portDynAllocate`) and grows inside it.
+- **The ceiling.** A half adds at most 15 blocks and growth leaves 4 MB in
+  the stage's bank. Only then is a character, object or effect left out of a
+  frame, as in the first form: while under 16,384 commands or 64 KB of
+  vertices are left in the opaque pass, 4,096 and 16 KB in the translucent
+  one, which runs longer because it turns the matrices of what the opaque
+  pass drew into the renderer's form. A request the vertex pool cannot meet
+  still stops the game.
+- **A step that writes too much is named.** The report's `largest draw step`
+  shows how near any comes to its 4,096 commands, and one that passes it
+  logs `ge: draw step "NAME" wrote N commands` (eight lines at most). A frame
+  that ends past a block stops a 64-bit build and is logged once at 32.
+- The first form's least size (65,536 commands a half) is gone: growth makes
+  it needless, and it did not match the sizes in `lp64_budgets.txt`.
+- Suspend Points save the block tables with the bank that holds the blocks
+  (`embed_state_layout.py`).
 
-No setting. A character's model list whose translucent pass is left out is
-freed by its next tick (`chr.c`), as for one that leaves the view.
+**One report for every pool.** What 64-bit builds logged of each pool's use
+(LP64-004 to LP64-006, FORK-089) moved from `port_lp64.c` and
+`port_lp64_synth.c` to `port_pools.c` and `port_pools_synth.c`, for every
+build. Its functions are now `portPool...`; the FORK-089 pages keep the old
+`portLp64Pool...` names. A 64-bit build's lines are unchanged, as its
+harnesses read them; a 32-bit build prints `ge: pool peak POOL USED of SIZE
+bytes` at each stage's end and `ge: pool "POOL" exhausted`. Every crash
+report has a `pools` list (Windows, Linux and macOS), and the Windows crash
+log the same lines: each pool's use now, its peak this stage, its size and
+how many requests it refused.
+
+No setting. Harness switches: `GE_DYN_FIRST=KB` makes each half start
+smaller, so that ordinary play grows it, and `GE_DYN_MAX_BLOCKS=N` lowers
+the ceiling.
 
 **Sources:** [port_dyn.c](../port/src/port_dyn.c),
 [port_dyn.h](../port/include/port_dyn.h),
-[port_wallhack_xray.c](../port/src/port_wallhack_xray.c); hooks in
-`src/game/dyn.c` and `src/game/chrprop.c`.
+[port_pools.c](../port/src/port_pools.c),
+[port_pools.h](../port/include/port_pools.h),
+[port_pools_synth.c](../port/src/port_pools_synth.c),
+[port_wallhack_xray.c](../port/src/port_wallhack_xray.c), the crash reporters
+in `port/crash` and `port/src/main.c`; hooks in `src/game/dyn.c`,
+`chrprop.c`, `bg.c`, `lv.c`, `bondview2.c`, `textrelated.c`, `gun.c` and
+`src/boss.c`.
 
-**Cost:** two pointer comparisons for each character or object drawn, and no
-triangle or draw call added, so it was not benchmarked.
+**Validation (2026-12-26, hidden runs, render thread on):**
 
-**Validation (2026-12-26, hidden runs):**
+- A tour of every room (`GE_LOADTOUR`) with `reinforcements=5`,
+  `enemy_xray=1` and `dead_bodies_kept=0`: Archives, Streets, Control and
+  Surface at 32 bits and Streets at 64, with Facility (32) and Aztec (64) at
+  the defaults, all finished with no overrun and nothing refused. In a
+  50-second Archives run each half grew by one block.
+- Growth forced with `GE_DYN_FIRST=24` on Streets (both widths) and
+  four-player Temple: the same use as without it, and on Streets the five
+  pictures compared at 32 bits (`GE_SHOT=300`) are identical to those of the
+  ordinary sizes.
+- The ceiling forced (`GE_DYN_MAX_BLOCKS=0`, a 60 KB half at 32 bits, 120 KB
+  at 64): Streets and Archives finished their tours with things refused and
+  no overrun.
+- Largest step: 31,752 of 32,768 bytes on a page of menu text while text
+  asked for no room, 4,144 once each line does (9,696 of 65,536 at 64 bits).
+- `audit_states.ps1 -CrossProcessOnly -RenderThread` under `GE_DYN_FIRST=24`:
+  saved, restored and restored in a new process with grown pools.
+- `test_sentry_windows.py` at 32 bits: all 11 cases, and the report has the
+  `pools` line. The Linux and macOS tests check the same line; they run in
+  CI and were not run here.
+- `test_dyn.sh` covers growth, reuse, going back to an earlier block, both
+  limits at the ceiling and the vertex pool, and `test_lp64_address.sh` the
+  report, at 32 and 64 bits.
 
-- After the change the two Archives runs, Streets and Control with the same
-  settings, Facility at the defaults and four-player Facility each finished
-  2,700 frames with the render thread on and no overrun. The largest use was
-  229,504 of 524,288 bytes (Archives; the figures above are lower because the
-  old runs ended early or drew less).
-- The stop itself, with the least size cut to 24,576 commands for the test and
-  the same settings: Archives, Streets and Control finished 2,700 frames with
-  no overrun. Archives used at most 115,480 bytes and Streets 129,464, where
-  the full size had used 229,504 and 196,280, so figures were left out; the
-  rooms, gun and HUD drew whole in the captures.
-- `test_dyn.sh` covers the least size and both passes' limits at 32 and 64
-  bits.
+**Cost:** no triangle and no draw call. The smoke benchmark (hidden runs, i7-10870H
+and RTX 3070 laptop, 1920x1080, against the commit before growth, three
+repeats) gave these median frame times in ms, before and after:
+
+| Route | default | matched |
+| --- | --- | --- |
+| Cradle | 2.71, 2.67 | 2.12, 2.14 |
+| Dam | 2.61, 2.62 | 2.09, 2.11 |
+| Four-player Temple | 3.48, 3.36 | 2.38, 2.44 |
+
+Temple's Game ms moved -8% in one preset and +10% in the other. Four more
+runs of the second, in the opposite order, gave 0.53 and 0.55 ms and average
+fps within 2%, inside the runs' own range. None of the new functions is in a
+Cradle profile's lists or its differences table. Growth itself takes memory
+the stage already holds and loads nothing, so no late-load audit was run.

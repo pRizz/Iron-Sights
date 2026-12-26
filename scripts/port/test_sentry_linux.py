@@ -209,6 +209,7 @@ def check(package, appimage, steamdeck, output, arch="i686"):
         (output / "captured-event.json").write_text(json.dumps(event, indent=2) + "\n")
         assert b'"type":"attachment"' not in body.replace(b" ", b"")
         assert event["level"] == "fatal" and event["release"].startswith("iron-sights@")
+        assert "crash test: 20 now, 30 peak of 100 bytes, 1 refused" in event["extra"].pop("pools")
         assert event["extra"] == dict(stage=-1, menu=-1, frame=0)
         image = assert_symbolicable(event, debug_file)
         assert event["tags"]["architecture"] == target.suffix

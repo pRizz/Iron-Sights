@@ -38,7 +38,7 @@
 #include "stan.h"
 #include "tex.h"
 #ifndef TARGET_N64
-#include "port_dyn.h" /* FORK-146: portDynPropFits */
+#include "port_dyn.h" /* FORK-146: portDynPropRoom */
 #include "port_tracers.h"
 #include "port_bullet_rooms.h"
 #include "port_explosive_rounds.h"
@@ -451,7 +451,7 @@ Gfx *chrpropRender(Gfx * gdl, PropRecord *prop, s32 withalpha)
     type = prop->type;
 
 #ifndef TARGET_N64
-    if (!portDynPropFits(gdl, withalpha)) return gdl; /* FORK-146: the frame's buffers are nearly full */
+    if (!portDynPropRoom(&gdl, withalpha, "prop")) return gdl; /* FORK-146: the frame's pools are full */
 #endif
 
     if (type == PROP_TYPE_CHR)

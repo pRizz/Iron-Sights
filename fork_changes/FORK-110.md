@@ -88,7 +88,8 @@ excluded: the marks are drawn, and nothing they read is changed.
   (`sub_GAME_7F073FC8(0)`; each character's next drawing sets its own), is
   not cut to a room's portal box as the first drawing is, and leaves a figure
   out when the frame pools lack room for the rest of the frame
-  (`portDynPropFits`, FORK-146; it had been 1,024 free commands). At most 32
+  and those pools can grow no more (`portDynPropRoom`, FORK-146; it had
+  been 1,024 free commands). At most 32
   figures a view. Translucent and fading characters (the dying) are not
   remembered.
 - Only characters the game draws have a figure. One in a room that is not

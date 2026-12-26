@@ -29,7 +29,9 @@ class LayoutTests(unittest.TestCase):
                       ' .bss 0x1000000 0x1000 objects.a(port_grip_mesh.c.obj)',
                       ' .bss 0x1100000 0x1000 objects.a(port_textures.c.obj)',
                       ' .bss 0x1200000 0x8 objects.a(port_ra_hold.c.obj)',
-                      ' .bss 0x1300000 0x1000 objects.a(port_ra_play.c.obj)']
+                      ' .bss 0x1300000 0x1000 objects.a(port_ra_play.c.obj)',
+                      ' .bss 0x1400000 0x8 objects.a(port_dyn.c.obj)',
+                      ' .bss 0x1500000 0x1000 objects.a(port_pools.c.obj)']
             syms=('00100000 b _game_value\n00100004 b _saved.0\n00100010 b _world_value\n'
                   '01100000 b _sTex\n01100020 b _hostHeapPointer\n')
             result=regions('\n'.join(lines),root,syms)
@@ -43,7 +45,8 @@ class LayoutTests(unittest.TestCase):
             self.assertIn((0x1000000,0x1000),result)
             self.assertIn((0x1100000,0x20),result)
             self.assertIn((0x1200000,0x8),result)
-            self.assertFalse(any(addr in (0x900000,0xa00000,0x1300000) for addr,_ in result))
+            self.assertIn((0x1400000,0x8),result)
+            self.assertFalse(any(addr in (0x900000,0xa00000,0x1300000,0x1500000) for addr,_ in result))
             with self.assertRaises(ValueError): regions('',root,'')
 
     def test_overlay_idempotent_and_bounded(self):

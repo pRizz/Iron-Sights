@@ -19,19 +19,12 @@
  * are the shipped path: the guard is a macro that generates no code and every
  * class counts as converted.
  *
- * The pool reports (LP64-004 Task 2): at 64 bits records and display-list
- * commands grow, so some of the game's pools hold less than at 32 bits, and
- * four of them fail without a word (the music heap, room memory, the graphics
- * buffer and the texture pool). At 64 bits each failure calls
- * portLp64PoolExhausted or portLp64PoolFatal, whose line
- * scripts/port/lp64_boot.py treats as a failed boot. At 32 bits they are macros
- * that generate no code, and each pool behaves as it always has.
- *
- * The pool peaks (LP64-005 Task 13): each pool's allocator reports how full it
- * is through portLp64PoolUse, and the largest use of each is printed at each
- * stage unload and at exit, so that the size a pool needs at 64 bits is a
- * measurement. At 32 bits these are macros that generate no code and do not
- * evaluate their arguments, so no argument may have a side effect.
+ * The pool stop (LP64-004 Task 2): at 64 bits records and display-list
+ * commands grow, so some of the game's pools hold less than at 32 bits. The
+ * music heap and the graphics buffer fail without a word, and what follows
+ * writes over other memory: portLp64PoolFatal stops the game instead. At 32
+ * bits it is a macro that generates no code. The reports of how full each pool
+ * is were here until FORK-146 and are in port_pools.h, for every build.
  */
 #ifndef PORT_LP64_H
 #define PORT_LP64_H
@@ -89,77 +82,8 @@ int portLp64AssetConverted(enum PortLp64Asset asset);
  */
 void portLp64RequireConverter(enum PortLp64Asset asset);
 
-/**
- * Logs: ge: lp64: pool "POOL" exhausted (request N bytes), then returns, for
- * a pool whose failure the game survives as it does at 32 bits. At most eight
- * lines a pool a stage. POOL is one of "music heap", "room memory",
- * "graphics buffer" and "texture pool".
- */
-void portLp64PoolExhausted(const char *pool, u32 request);
-
-/** Logs the same line, always, then stops the game with exit status 6. */
+/** Logs port_pools.h's exhausted line for POOL, always, then stops the game with exit status 6. */
 void portLp64PoolFatal(const char *pool, u32 request);
-
-/** A stage load begins (port_late_loads.c): every pool may log eight lines again. */
-void portLp64PoolStageBegin(void);
-
-/**
- * Keeps the largest USED seen for POOL since the last portLp64PoolPeaks,
- * with its SIZE. A pool name that several pools of other sizes share
- * ("texture pool") keeps the use that was the largest share of its size. POOL
- * is one of "stage bank", "room memory", "room memory largest request",
- * "graphics buffer", "vertex pool", "music heap" and "texture pool", and
- * since LP64-006 Task 11 "permanent bank" (port_memp.c), "gun room left
- * hand", "gun room trigger" and "gun room weapon" (gun.c), "wallet room"
- * (front.c) and "synthesizer parameters" (synthesizer.c), and since Task 11b
- * "high arena" (pcsched.c: portAllocHigh's 64 MB, which only grows, so its
- * use at a print is all it holds since the game started). The first call
- * registers portLp64PoolPeaks to run at exit.
- */
-void portLp64PoolUse(const char *pool, u32 used, u32 size);
-
-/**
- * A use that may be given back at once: the stage bank's file loads take all
- * the bank has left and shrink the block to the file once it is in
- * (ob.c, port_memp.c). It counts at the print only if no portLp64PoolUse of
- * POOL came after it; a pool whose use is its cursor reports the shrunk
- * block, or anything kept after it, through that later use.
- */
-void portLp64PoolHold(const char *pool, u32 used, u32 size);
-
-/**
- * Logs: ge: lp64: peak POOL USED of SIZE bytes, for each pool used since the
- * last call, in the order of first use, then forgets them; a room block still
- * held whole (portLp64RoomTake) and a held use count as kept. Called at each
- * stage unload (lv.c) and at exit.
- */
-void portLp64PoolPeaks(void);
-
-/**
- * Room memory's use (mema.c), which portLp64PoolUse is told of as "room
- * memory" and "room memory largest request". A room's first load takes the
- * largest free block (memaGetLongestFree) and gives back its tail once the
- * room is in it (bg.c); that block counts as what it kept, not as the free
- * heap it briefly held. portLp64RoomReset: the heap of SIZE bytes is empty.
- * portLp64RoomLongest: memaGetLongestFree answered BYTES. portLp64RoomTake:
- * BYTES at ADDR were allocated (memaAlloc) or added to the block ending there
- * (memaGrow). portLp64RoomGive: BYTES at ADDR were freed.
- */
-void portLp64RoomReset(u32 size);
-void portLp64RoomLongest(u32 bytes);
-void portLp64RoomTake(uintptr_t addr, u32 bytes);
-void portLp64RoomGive(uintptr_t addr, u32 bytes);
-
-/**
- * The synthesizer's parameter pool (synthesizer.c, LP64-006 Task 11), which
- * portLp64PoolUse is told of as "synthesizer parameters" in bytes:
- * portLp64SynthParams: the pool of RECORDS records of RECORD_BYTES each is
- * made, all free (alSynNew). portLp64SynthParamTake: a record left the free
- * list (__allocParam). portLp64SynthParamGive: one came back (__freeParam).
- */
-void portLp64SynthParams(u32 records, u32 recordBytes);
-void portLp64SynthParamTake(void);
-void portLp64SynthParamGive(void);
 
 /**
  * The stop notice (port_lp64_notice.c, LP64-007 Task 6): whether a 64-bit
@@ -193,19 +117,7 @@ void portLp64Stop(int status, const char *fmt, ...) __attribute__((noreturn, for
 #define portLp64CheckAddressSpace() ((void) 0)
 #define portLp64AssetConverted(asset) 1
 #define portLp64RequireConverter(asset) ((void) 0)
-#define portLp64PoolExhausted(pool, request) ((void) 0)
 #define portLp64PoolFatal(pool, request) ((void) 0)
-#define portLp64PoolStageBegin() ((void) 0)
-#define portLp64PoolUse(pool, used, size) ((void) 0)
-#define portLp64PoolHold(pool, used, size) ((void) 0)
-#define portLp64PoolPeaks() ((void) 0)
-#define portLp64RoomReset(size) ((void) 0)
-#define portLp64RoomLongest(bytes) ((void) 0)
-#define portLp64RoomTake(addr, bytes) ((void) 0)
-#define portLp64RoomGive(addr, bytes) ((void) 0)
-#define portLp64SynthParams(records, recordBytes) ((void) 0)
-#define portLp64SynthParamTake() ((void) 0)
-#define portLp64SynthParamGive() ((void) 0)
 #endif
 
 /* __allocParam's result (synthesizer.c): a comparison build counts each update it

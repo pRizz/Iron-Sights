@@ -40,13 +40,13 @@ void ge_dbg_vec(const char *tag, const f32 *values, s32 count) { (void)tag; (voi
 /* The game's own answers to what the synthesizer calls outside its sources. */
 OSIntMask osSetIntMask(OSIntMask mask) { return mask; }
 uintptr_t osVirtualToPhysical(void *address) { return (uintptr_t)address; }
+/* The music heap's peak (port_pools.c, tested by test_lp64_peaks.c) has no part in synthesis. */
+void portPoolUse(const char *pool, u32 used, u32 size) { (void)pool; (void)used; (void)size; }
+/* LP64-006 Task 11: synthesizer.c's parameter pool count (port_pools_synth.c) */
+void portPoolSynthParams(u32 records, u32 recordBytes) { (void)records; (void)recordBytes; }
+void portPoolSynthParamTake(void) {}
+void portPoolSynthParamGive(void) {}
 #if IS_64_BIT
-/* The music heap's peak (port_lp64.c, tested by test_lp64_peaks.c) has no part in synthesis. */
-void portLp64PoolUse(const char *pool, u32 used, u32 size) { (void)pool; (void)used; (void)size; }
-/* LP64-006 Task 11: synthesizer.c's parameter pool count (port_lp64_synth.c) */
-void portLp64SynthParams(u32 records, u32 recordBytes) { (void)records; (void)recordBytes; }
-void portLp64SynthParamTake(void) {}
-void portLp64SynthParamGive(void) {}
 /* At 32 bits port_lp64.h, which synthInternals.h now includes, makes this a macro. */
 void portLp64PoolFatal(const char *pool, u32 request)
 {

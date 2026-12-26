@@ -69,7 +69,7 @@ static Gfx *xrayDrawFigures(Gfx *gdl, u32 pass)
     {
         ModelRenderData data = xrayFigures[i].data;
 
-        if (!portDynPropFits(gdl, 0)) break; /* FORK-146: or it is left out */
+        if (!portDynPropRoom(&gdl, 0, "x-ray figure")) break; /* FORK-146: or it is left out */
         data.gdl = gdl;
         drawjointlist(&data, xrayFigures[i].list);
         gdl = data.gdl;

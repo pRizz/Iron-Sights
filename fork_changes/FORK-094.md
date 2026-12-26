@@ -95,7 +95,8 @@ of scope" call now notes that the owner lifted it for this plan.
   ordinary play, which this entry first misread as a start), the render thread was waiting in the NVIDIA OpenGL driver's
   `SwapBuffers` and the main thread in SDL's window procedure. Now the
   report's `on_crash` hook (`crashContext`, reporting_win.c), which runs
-  on the crashing thread, adds to the report's extra data: `thread` (the
+  on the crashing thread, adds to the report's extra data: `pools`, how full each of the game's
+  fixed pools is (FORK-146, on Linux and macOS too), `thread` (the
   dumps' thread line, `portCrashThreadLabel`), `code`, `access` (such as
   `EXECUTE of 0x0`) and `frames`, up to 12 frames as `module+0xoffset`
   from `portCrashFrameText` (main.c, declared in `port_crash.h`). At 64

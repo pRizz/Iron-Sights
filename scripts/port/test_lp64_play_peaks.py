@@ -12,7 +12,7 @@ import lp64_play  # noqa: E402
 
 
 def peak(pool: str, used: int, size: int) -> str:
-    """port/src/port_lp64.c's peak line."""
+    """port/src/port_pools.c's peak line."""
     return f'ge: lp64: peak {pool} {used} of {size} bytes\n'
 
 

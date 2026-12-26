@@ -52,6 +52,7 @@
 #include "port_gfxwords.h"
 #include "port_hostptr.h"
 #include "port_lp64.h"
+#include "port_pools.h"
 #if IS_64_BIT
 #include "memp.h"
 #include "port_memp.h"
@@ -61,6 +62,15 @@ static int s_failures;
 
 /* What the logger has printed since the last reset: the pool lines it saw
  * and the last of them, for the pool-report cases (LP64-004 Task 2). */
+/* The two lines' beginnings at this width (port_pools.h). */
+#if IS_64_BIT
+#define POOL_TAG "ge: lp64: pool "
+#define PEAK_TAG "ge: lp64: peak "
+#else
+#define POOL_TAG "ge: pool "
+#define PEAK_TAG "ge: pool peak "
+#endif
+
 static int s_poolLines;
 static char s_lastPoolLine[256];
 static int s_peakLines;
@@ -75,12 +85,12 @@ void portConLogf(const char *fmt, ...)
     va_start(args, fmt);
     vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
-    if (strncmp(line, "ge: lp64: pool ", 15) == 0)
+    if (strncmp(line, POOL_TAG "\"", sizeof(POOL_TAG)) == 0)
     {
         s_poolLines++;
         snprintf(s_lastPoolLine, sizeof(s_lastPoolLine), "%s", line);
     }
-    if (strncmp(line, "ge: lp64: peak ", 15) == 0)
+    if (strncmp(line, PEAK_TAG, sizeof(PEAK_TAG) - 1) == 0)
     {
         s_peakLines++;
         snprintf(s_lastPeakLine, sizeof(s_lastPeakLine), "%s", line);
@@ -368,18 +378,17 @@ static void testAssetGuardIsNoOpAtThirtyTwoBits(void)
 }
 #endif
 
-#if IS_64_BIT
 static void testPoolExhaustedLine(void)
 {
     // Arrange
-    portLp64PoolStageBegin();
+    portPoolStageBegin();
     resetPoolLines();
 
     // Act
-    portLp64PoolExhausted("texture pool", 2600);
+    portPoolExhausted("texture pool", 2600);
 
     // Assert
-    expect(strcmp(s_lastPoolLine, "ge: lp64: pool \"texture pool\" exhausted (request 2600 bytes)\n") == 0,
+    expect(strcmp(s_lastPoolLine, POOL_TAG "\"texture pool\" exhausted (request 2600 bytes)\n") == 0,
            "a pool report names the pool and the request");
 }
 
@@ -388,13 +397,13 @@ static void testPoolExhaustedStopsAfterEightLines(void)
     // Arrange
     int i;
 
-    portLp64PoolStageBegin();
+    portPoolStageBegin();
     resetPoolLines();
 
     // Act
     for (i = 0; i < 9; i++)
     {
-        portLp64PoolExhausted("room memory", 64);
+        portPoolExhausted("room memory", 64);
     }
 
     // Assert
@@ -406,15 +415,15 @@ static void testPoolLimitIsPerPool(void)
     // Arrange
     int i;
 
-    portLp64PoolStageBegin();
+    portPoolStageBegin();
     for (i = 0; i < 8; i++)
     {
-        portLp64PoolExhausted("room memory", 64);
+        portPoolExhausted("room memory", 64);
     }
     resetPoolLines();
 
     // Act
-    portLp64PoolExhausted("texture pool", 4300);
+    portPoolExhausted("texture pool", 4300);
 
     // Assert
     expect(s_poolLines == 1, "a pool that has not used its eight lines still prints after another has");
@@ -425,16 +434,16 @@ static void testPoolLimitRestartsAtStageBegin(void)
     // Arrange
     int i;
 
-    portLp64PoolStageBegin();
+    portPoolStageBegin();
     for (i = 0; i < 8; i++)
     {
-        portLp64PoolExhausted("room memory", 64);
+        portPoolExhausted("room memory", 64);
     }
     resetPoolLines();
 
     // Act
-    portLp64PoolStageBegin();
-    portLp64PoolExhausted("room memory", 64);
+    portPoolStageBegin();
+    portPoolExhausted("room memory", 64);
 
     // Assert
     expect(s_poolLines == 1, "the next stage prints a pool's report again");
@@ -443,50 +452,56 @@ static void testPoolLimitRestartsAtStageBegin(void)
 static void testPeakPrintsLargestUse(void)
 {
     // Arrange
-    portLp64PoolPeaks();
+    portPoolPeaks();
     resetPoolLines();
-    portLp64PoolUse("test pool", 10, 100);
-    portLp64PoolUse("test pool", 30, 100);
-    portLp64PoolUse("test pool", 20, 100);
+    portPoolUse("test pool", 10, 100);
+    portPoolUse("test pool", 30, 100);
+    portPoolUse("test pool", 20, 100);
 
     // Act
-    portLp64PoolPeaks();
+    portPoolPeaks();
 
     // Assert
-    expect(s_peakLines == 1 && strcmp(s_lastPeakLine, "ge: lp64: peak test pool 30 of 100 bytes\n") == 0,
+    expect(s_peakLines == 1 && strcmp(s_lastPeakLine, PEAK_TAG "test pool 30 of 100 bytes\n") == 0,
            "three uses of a pool print one line with the largest at the print");
 }
 
 static void testPeakPrintsOnlyPoolsUsedSinceLastPrint(void)
 {
     // Arrange
-    portLp64PoolUse("test pool", 10, 100);
-    portLp64PoolPeaks();
+    portPoolUse("test pool", 10, 100);
+    portPoolPeaks();
     resetPoolLines();
 
     // Act
-    portLp64PoolPeaks();
+    portPoolPeaks();
 
     // Assert
     expect(s_peakLines == 0, "a print with no use since the last prints nothing");
 }
-#else
-static void testPoolReportsAreNoOpsAtThirtyTwoBits(void)
+
+static void testPoolTextNamesUseAndRefusals(void)
 {
     // Arrange
-    resetPoolLines();
+    char text[2][PORT_POOL_TEXT];
+
+    portPoolPeaks();
+    portPoolStageBegin();
+    portPoolUse("test pool", 30, 100);
+    portPoolUse("test pool", 20, 100);
+    portPoolUse("other pool", 5, 10);
+    portPoolUse("third pool", 1, 10);
+    portPoolExhausted("test pool", 90);
 
     // Act
-    portLp64PoolStageBegin();
-    portLp64PoolExhausted("room memory", 64);
-    portLp64PoolFatal("music heap", 4096);
-    portLp64PoolUse("test pool", 30, 100);
-    portLp64PoolPeaks();
+    int lines = portPoolText(text, 2);
 
     // Assert
-    expect(s_poolLines == 0 && s_peakLines == 0, "the pool reports print nothing and return at 32 bits");
+    expect(lines == 2, "a crash report takes no more lines than it has room for");
+    expect(strcmp(text[0], "test pool: 20 now, 30 peak of 100 bytes, 1 refused") == 0
+               && strcmp(text[1], "other pool: 5 now, 5 peak of 10 bytes, 0 refused") == 0,
+           "a crash report's line has the last use, the largest and the refusals");
 }
-#endif
 
 /* The music heap's allocator (src/libultra/audio/heapalloc.c, linked in by
  * the harness) on a heap of 64 bytes asked for 4096: at 64 bits it must stop
@@ -596,16 +611,16 @@ int main(int argc, char **argv)
     testEmptyRegionAtFourGbIsHigh();
     testAssetNamesInDesignOrder();
     testAssetNameOutOfRange();
+#else
+    testCheckIsNoOpAtThirtyTwoBits();
+    testAssetGuardIsNoOpAtThirtyTwoBits();
+#endif
     testPoolExhaustedLine();
     testPoolExhaustedStopsAfterEightLines();
     testPoolLimitIsPerPool();
     testPoolLimitRestartsAtStageBegin();
     testPeakPrintsLargestUse();
     testPeakPrintsOnlyPoolsUsedSinceLastPrint();
-#else
-    testCheckIsNoOpAtThirtyTwoBits();
-    testAssetGuardIsNoOpAtThirtyTwoBits();
-    testPoolReportsAreNoOpsAtThirtyTwoBits();
-#endif
+    testPoolTextNamesUseAndRefusals();
     return s_failures == 0 ? 0 : 1;
 }

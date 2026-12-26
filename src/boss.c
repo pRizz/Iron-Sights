@@ -43,6 +43,7 @@
 #include <stdio.h> /* intro timing log */
 #include "port_state.h"
 #include <stdlib.h>
+#include "port_dyn.h" /* FORK-146: portDynRoom */
 #include "port_lp64_budget.h" /* LP64-006 Task 11: portLp64StageBudget */
 #endif
 
@@ -868,6 +869,7 @@ void bossMainloop(void)
                                * last so it covers every screen, and a no-op
                                * until opened or while fonts are unloaded. */
                                 extern Gfx *portConRender(Gfx *gdl);
+                                gdl = portDynRoom(gdl, "menus over the game"); /* FORK-146 */
                                 gdl = portStateRender(gdl);
 #ifdef GE_RETROACHIEVEMENTS
                                 {   /* FORK-136: the achievement pop-ups, under the console alone */
@@ -875,6 +877,7 @@ void bossMainloop(void)
                                     gdl = portRaToastRender(gdl);
                                 }
 #endif
+                                gdl = portDynRoom(gdl, "console");
                                 gdl = portConRender(gdl);
                             }
 #endif

@@ -5,6 +5,7 @@
 #include "bondtypes.h"
 #include "game/language.h"
 #ifndef TARGET_N64
+#include "port_dyn.h" /* FORK-146: portDynRoom */
 #include "port_text_extra.h"
 #endif
 
@@ -573,6 +574,7 @@ Gfx *textRender(Gfx *gdl, s32 *x, s32 *y, char *text,
     
     g_JpnTextTlutNeedsLoad = 1;
 #ifndef TARGET_N64
+    gdl = portDynRoom(gdl, "text line"); /* FORK-146: and at each new line */
     PORT_TEXT_GLYPHS(gdl, 1);   /* every texrect until the matching 0 is a font glyph */
     port_text_frac = 0.0f;
 #endif
@@ -642,6 +644,7 @@ Gfx *textRender(Gfx *gdl, s32 *x, s32 *y, char *text,
 			*x = savedx;
 #ifndef TARGET_N64
 			port_text_frac = 0.0f;
+			gdl = portDynRoom(gdl, "text line");
 #endif
 		} else if (*text < 0x80) {
 			gdl = textRenderGlyph(gdl, x, y, &chars[*text - 0x21], &chars[prevchar - 0x21], font, savedx, savedy, width, height, yOffset);
@@ -884,6 +887,7 @@ Gfx *textRenderOutlined(Gfx *gdl, s32 *x, s32 *y,
     
     g_JpnTextTlutNeedsLoad = 1;
 #ifndef TARGET_N64
+    gdl = portDynRoom(gdl, "text line"); /* FORK-146: and at each new line */
     PORT_TEXT_GLYPHS(gdl, 1);   /* every texrect until the matching 0 is a font glyph */
 #endif
 
@@ -910,6 +914,7 @@ Gfx *textRenderOutlined(Gfx *gdl, s32 *x, s32 *y,
     *x = savedx;
     *y = savedy;
     prevchar = 'H';
+    gdl = portDynRoom(gdl, "text line");
 #endif
     while (*text != '\0')
     {
@@ -946,6 +951,9 @@ Gfx *textRenderOutlined(Gfx *gdl, s32 *x, s32 *y,
 			*x = savedx;
             *y += lineheight;
 			text++;
+#ifndef TARGET_N64
+			gdl = portDynRoom(gdl, "text line");
+#endif
 		} else if (*text < 0x80) {
             // Render individual characters with outline.
             gdl = textRenderGlyphOutlined(gdl, x, y, &chars[*text - 0x21], &chars[prevchar - 0x21], font, savedx, savedy, colour, colour2, width, height, yOffset);

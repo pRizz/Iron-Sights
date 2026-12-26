@@ -28,6 +28,7 @@
 #include "game/frametiming.h"   /* portTickHz: GE_TICKHZ pump rate */
 #include "platform_info.h"
 #include "port_lp64.h"          /* LP64-003: 64-bit memory stays above 4 GB */
+#include "port_pools.h"         /* portPoolUse */
 #include "port_lockstep.h"      /* LP64-006: one retrace a frame, no pacing */
 #ifdef __APPLE__
 #include "port_macos.h"         /* MAC-001: the sleep to an absolute time */
@@ -277,7 +278,7 @@ void *portAllocHigh(u32 size)
         {
             void *p = arena + s_HighArenaUsed;
             s_HighArenaUsed += size;
-            portLp64PoolUse("high arena", s_HighArenaUsed, PORT_HIGH_ARENA_SIZE); /* LP64-006 Task 11b; no code at 32 bits */
+            portPoolUse("high arena", s_HighArenaUsed, PORT_HIGH_ARENA_SIZE); /* LP64-006 Task 11b */
             { /* Early warning: this arena is never freed, so a slow leak
                * shows up as a crash MUCH later (e.g. a NULL stan pack,
                * then a CCTV with no model). Announce each quarter used so
@@ -530,7 +531,7 @@ void portStateHighWater(u32 used)
  * stage whose lists all took blocks that were given back. */
 void portHighArenaReport(void)
 {
-    portLp64PoolUse("high arena", s_HighArenaUsed, PORT_HIGH_ARENA_SIZE);
+    portPoolUse("high arena", s_HighArenaUsed, PORT_HIGH_ARENA_SIZE);
 }
 #endif
 

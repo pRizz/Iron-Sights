@@ -14,15 +14,15 @@
 # of texLoad's parameter type that keeps every byte of a 64-bit value. The
 # game's strtol and gu.h's FTOFIX32 (Task 10): their results at 64 bits are the
 # 32-bit ones. The pool reports (LP64-004 Task 2): at 64 bits a pool report
-# prints at most eight lines a pool a stage, portLp64PoolFatal and the music
+# prints at most eight lines a pool a stage (at 32 bits too since FORK-146,
+# port_pools.c); portLp64PoolFatal and the music
 # heap's allocator asked for more than its heap holds stop with status 6
 # naming the pool; at 32 bits they return. The bank start check (LP64-005
 # Task 12): at 64 bits a bank whose start is not 8-aligned stops the game
 # naming the bank, and an aligned one returns. The pool peaks (LP64-005 Task
 # 13): test_lp64_address.c checks one line a pool with its largest use, and
 # test_lp64_peaks.c the uses that are given back at once (a block that took
-# the rest of the stage bank, a room's first block); at 32 bits both print
-# nothing. The stop notice (LP64-007 Task 6): at 64 bits each of those stops
+# the rest of the stage bank, a room's first block), at both widths. The stop notice (LP64-007 Task 6): at 64 bits each of those stops
 # shows its line in a box before it exits, with its status unchanged, and none
 # does under GE_NOINPUT=1; the driver prints the box (port_lp64_notice.c is
 # linked as in a video build, test_lp64_address.c stands in for video.c).
@@ -72,18 +72,17 @@ build() {
     local out=$1 str_object=$2 heap_object=$3 memp_object=$4
     shift 4
     "$compiler" "$@" -std=gnu11 -D_LANGUAGE_C -Wall -Wextra -Werror -iquote include -iquote port/include \
-        -iquote src -idirafter include -idirafter src scripts/port/test_lp64_address.c port/src/port_lp64.c \
+        -iquote src -idirafter include -idirafter src scripts/port/test_lp64_address.c port/src/port_lp64.c port/src/port_pools.c \
         $(harness_host_sources) port/src/port_lp64_notice.c "$str_object" \
         "$heap_object" ${memp_object:+"$memp_object"} -o "$out"
 }
 
-# The pool peaks' given-back uses (LP64-005 Task 13): port_lp64.c alone.
+# The pool peaks' given-back uses (LP64-005 Task 13): port_pools.c alone.
 build_peaks() {
     local out=$1
     shift
     "$compiler" "$@" -std=gnu11 -D_LANGUAGE_C -Wall -Wextra -Werror -iquote include -iquote port/include \
-        -idirafter include -DPORT_LP64_NOTICE_HEADLESS scripts/port/test_lp64_peaks.c port/src/port_lp64.c \
-        $(harness_host_sources) port/src/port_lp64_notice.c -o "$out"
+        -idirafter include scripts/port/test_lp64_peaks.c port/src/port_pools.c -o "$out"
 }
 
 # The external-texture slot (Task 6): port_textures.c linked with the stubs in

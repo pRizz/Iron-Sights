@@ -17,6 +17,7 @@ static void *testMmap(void *addr, size_t length, int prot, int flags, int fd, of
     }
     return mmap(addr, length, prot, flags, fd, offset);
 }
+#include "port/src/port_pools.c"
 #if IS_64_BIT
 #include "port/src/port_lp64.c"
 #include "port/src/port_lp64_notice.c"

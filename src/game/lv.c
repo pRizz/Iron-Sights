@@ -64,7 +64,8 @@
 #ifndef TARGET_N64
 #include "port_playlog.h" /* LP64-005 Task 8 */
 #include "port_simtrace.h" /* LP64-006 Task 3 */
-#include "port_lp64.h" /* LP64-005 Task 13: portLp64PoolPeaks */
+#include "port_pools.h" /* LP64-005 Task 13: portPoolPeaks */
+#include "port_dyn.h" /* FORK-146: portDynRoom */
 #include "port_snow_impacts.h" /* Visual Snow Impacts (FORK-144) */
 #endif
 
@@ -1148,6 +1149,9 @@ Gfx* lvlRender(Gfx* DL)
         DL = viClearZBufCurrentPlayer(DL);
         DL = viSetupCurrentPlayerView(DL);
         gDPSetScissor(DL++, G_SC_NON_INTERLACE, 0, 0, (s16)viGetX(), (s16)viGetY());
+#ifndef TARGET_N64
+        DL = portDynRoom(DL, "front end");
+#endif
         DL = menu_jump_constructor_handler(DL);
     }
     else
@@ -1187,6 +1191,9 @@ Gfx* lvlRender(Gfx* DL)
             viSetFovY(g_CurrentPlayer->fovy);
             viSetAspect(g_CurrentPlayer->aspect);
 
+#ifndef TARGET_N64
+            DL = portDynRoom(DL, "player view"); /* FORK-146: and before each large part below */
+#endif
             DL = viClearZBufCurrentPlayer(DL);
             DL = viSetupCurrentPlayerView(DL);
 
@@ -1314,6 +1321,9 @@ Gfx* lvlRender(Gfx* DL)
             }
 
             setanimationdebugflag(getDebugMode() == DEB_SELANIM);
+#ifndef TARGET_N64
+            DL = portDynRoom(DL, "tracers and sparks");
+#endif
             DL = weaponRenderTracers(DL);
 
 #if defined(VERSION_EU)
@@ -1321,10 +1331,17 @@ Gfx* lvlRender(Gfx* DL)
 #else /* VERSION_US, VERSION_JP, unspecified */
             bullet_sparks_render_all(&DL, ZBUF_SURFACE);
 #endif
+#ifndef TARGET_N64
+            DL = portDynRoom(DL, "glass shards");
+#endif
             DL = glassRenderShards(DL);
+#ifndef TARGET_N64
+            DL = portDynRoom(DL, "flying particles");
+#endif
             DL = explosionRenderFlyingParticles(DL);
 
 #ifndef TARGET_N64
+            DL = portDynRoom(DL, "snow impacts");
             DL = portSnowImpactsDraw(DL); /* Visual Snow Impacts (FORK-144) */
             portCheatTick(); /* GE_CHEATS one-shot, player context live here */
             portDualZmgTick();
@@ -1361,6 +1378,7 @@ Gfx* lvlRender(Gfx* DL)
             DL->words.w0 = (u32)0x47 << 24;
             DL->words.w1 = 0;
             DL++;
+            DL = portDynRoom(DL, "gun");
 #endif
             if (get_debug_render_raster() == DEB_BOND_VIEW)
             {
@@ -1371,6 +1389,9 @@ Gfx* lvlRender(Gfx* DL)
                 DL = bondviewRemoved7F08BCB8(DL);
             }
 
+#ifndef TARGET_N64
+            DL = portDynRoom(DL, "multiplayer menu");
+#endif
             DL = mp_watch_menu_display(DL);
         }
     }
@@ -2356,7 +2377,7 @@ void lvlUnloadStageTextData(void)
 #endif
     cleanup_rooms();
 #ifndef TARGET_N64
-    portLp64PoolPeaks(); /* LP64-005 Task 13: the stage's pool peaks, once its rooms are given back */
+    portPoolPeaks(); /* LP64-005 Task 13: the stage's pool peaks, once its rooms are given back */
 #endif
 }
 

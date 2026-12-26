@@ -15,6 +15,7 @@
 #include <sys/stat.h>
 #include <dlfcn.h>
 #include "port_crash.h"
+#include "port_pools.h"
 #include "port_build_arch.h"
 #include "port_buildinfo.h"
 #include "port_sentry_config.h"
@@ -138,7 +139,8 @@ static int readPreference(void)
     X(sentry_options_set_http_retry) X(sentry_options_set_transfer_timeout) \
     X(sentry_options_set_shutdown_timeout) X(sentry_options_set_on_crash) \
     X(sentry_init) X(sentry_close) X(sentry_user_consent_give) X(sentry_user_consent_revoke) \
-    X(sentry_set_tag) X(sentry_value_new_object) X(sentry_value_new_int32) X(sentry_value_set_by_key)
+    X(sentry_set_tag) X(sentry_value_new_object) X(sentry_value_new_int32) X(sentry_value_set_by_key) \
+    X(sentry_value_new_string) X(sentry_value_new_list) X(sentry_value_append)
 #define DECLARE(name) static __typeof__(&name) p_##name;
 SENTRY_FUNCTIONS(DECLARE)
 #undef DECLARE
@@ -160,6 +162,17 @@ static int loadSdk(void)
     return 1;
 }
 
+/* How full the game's fixed pools are (port_pools.h, FORK-146), a line each. */
+static void addPools(sentry_value_t details)
+{
+    static char pools[24][PORT_POOL_TEXT]; /* not on a stack that may have overflowed */
+    sentry_value_t list = p_sentry_value_new_list();
+    const int n = portPoolText(pools, 24);
+
+    for (int i = 0; i < n; i++) p_sentry_value_append(list, p_sentry_value_new_string(pools[i]));
+    p_sentry_value_set_by_key(details, "pools", list);
+}
+
 static sentry_value_t crashContext(const sentry_ucontext_t *context,
     sentry_value_t event, sentry_hint_t *hint, void *data)
 {
@@ -170,6 +183,7 @@ static sentry_value_t crashContext(const sentry_ucontext_t *context,
     p_sentry_value_set_by_key(details, "stage", p_sentry_value_new_int32(g_MainStageNum));
     p_sentry_value_set_by_key(details, "menu", p_sentry_value_new_int32(current_menu));
     p_sentry_value_set_by_key(details, "frame", p_sentry_value_new_int32(g_PortFramesPumped));
+    addPools(details);
     p_sentry_value_set_by_key(event, "extra", details);
     return event;
 }
@@ -279,6 +293,13 @@ __attribute__((noinline)) static void testCrashFault(volatile int *address)
 
 int portCrashTestMode(int argc, char **argv)
 {
+    int wanted = 0;
+    for (int i = 1; i < argc; i++) wanted |= strstr(argv[i], "--test-crash-") == argv[i];
+    if (wanted) { /* a pool for the report to carry; none is in use this early */
+        portPoolUse("crash test", 30, 100);
+        portPoolUse("crash test", 20, 100);
+        portPoolExhausted("crash test", 90);
+    }
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--test-crash-reporting") || !strcmp(argv[i], "--test-crash-reporting-optout")) {
             if (!strcmp(argv[i], "--test-crash-reporting-optout")) portCrashOptionSet("crash_reporting", 0);

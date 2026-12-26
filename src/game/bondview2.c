@@ -59,6 +59,7 @@
 #include "port_pose_lab.h" /* FORK-113: no effect outside a lab build */
 #include "port_ads_aim_assist_debug.h" /* and port_ads_aim_assist.h */
 #include "port_wallhack.h"
+#include "port_dyn.h" /* FORK-146: portDynRoom */
 #include "port_hud.h"
 #include "port_mission_hints.h"
 #include "port_mission_clock.h"
@@ -13037,6 +13038,9 @@ Gfx *maybe_mp_interface(Gfx *gdl)
         gdl = portGraphicsGradeTag(gdl);
     }
 #endif
+#ifndef TARGET_N64
+    gdl = portDynRoom(gdl, "watch"); /* FORK-146 */
+#endif
     gdl = bondviewRenderWatch(gdl);
     if (g_CurrentPlayer->mpmenuon != 0)
     {
@@ -13226,6 +13230,9 @@ blood_frame_held:;
         }
     }
 
+#ifndef TARGET_N64
+    gdl = portDynRoom(gdl, "messages and sight");
+#endif
     bondviewIntroCameraTextTick();
     gdl = hudmsgBottomRender(gdl);
     bondviewUpperTextWindowTimerTick();
@@ -13233,8 +13240,10 @@ blood_frame_held:;
     gunDrawSight(&gdl);
     gdl = generate_ammo_total_microcode(gdl);
 #ifndef TARGET_N64
+    gdl = portDynRoom(gdl, "HUD additions");
     gdl = portHudDraw(gdl);
     gdl = portAimAssistDebugDraw(gdl); /* FORK-109: Debug Aim Assist Cone; nothing unless that setting is on */
+    gdl = portDynRoom(gdl, "enemy boxes");
     gdl = portWallhackDraw(gdl); /* FORK-110: Enemy Boxes; nothing unless that setting is on */
     gdl = portMissionHintsDraw(gdl);
 #endif

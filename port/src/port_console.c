@@ -124,8 +124,9 @@ static void conUnlock(void)
 #define CON_BOX_ALPHA  0xC8
 
 /* Master display-list budget. portConRender appends to dyn.c's master DL after the frame is
- * built, and nothing bounds g_GfxBuffers, so an overrun would corrupt the other
- * buffer half or g_VtxBuffers. Every write is therefore gated on
+ * built. boss.c asks for room first (port_dyn.h), but a tall console can write
+ * more than that keeps, and an overrun would corrupt the next allocation. Every
+ * write is therefore gated on
  * dynGetFreeGfx2() (which counts Gfx commands, not bytes), using these
  * worst-case sizes:
  *   ROW   3 setup commands plus 12 per glyph (SetTextureLUT 1 + LoadTextureBlock <= 7 +

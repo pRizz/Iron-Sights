@@ -503,7 +503,7 @@ file(GLOB PORT_SRC CONFIGURE_DEPENDS port/src/*.c)
 # The 32-bit oracle build compiles it for the asset-class names.
 if(NOT GE_POINTER_BITS EQUAL 64 AND NOT GE_LP64_ORACLE)
     list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_lp64.c
-        ${CMAKE_SOURCE_DIR}/port/src/port_lp64_synth.c ${CMAKE_SOURCE_DIR}/port/src/port_lp64_budget.c)
+        ${CMAKE_SOURCE_DIR}/port/src/port_lp64_budget.c)
 endif()
 # The 64-bit stops' message box (port_lp64_notice.c, LP64-007 Task 6): only a
 # 64-bit build has those stops (the oracle build compiles port_lp64.c for its

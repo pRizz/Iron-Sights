@@ -30,6 +30,7 @@ extern void portConLogf(const char *fmt, ...);
 #include <string.h> /* strlen: portCrashThreadLabel */
 #include <io.h> /* _dup2/_fileno: portDirectLaunchLog */
 #include "port_crash.h"
+#include "port_pools.h" /* portPoolText */
 #include "port_win_context.h" /* WIN64-001: registers, addresses and PE offsets by width */
 
 /* Windows backtrace via dbghelp (SEH catches faults signal() misses on
@@ -300,6 +301,11 @@ static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
 
     arena = portGetMempArena(&arenasize);
     crashPrintf( "  memp arena: %p + 0x%08lx\n", arena, (unsigned long) arenasize);
+    { /* how full the game's fixed pools are (FORK-146) */
+        static char pools[24][PORT_POOL_TEXT];
+        const int n = portPoolText(pools, 24);
+        for (i = 0; i < n; i++) crashPrintf( "  pool %s\n", pools[i]);
+    }
     crashPrintf( "  D_8002A7D0=%lu rare0=%p rare1=%p rare2=%p gb0=%p gb1=%p backdrop=%p bond=%p\n",
             (unsigned long) D_8002A7D0,
             (void *) matrixBufferRareLogo0, (void *) matrixBufferRareLogo1,

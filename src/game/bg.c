@@ -37,6 +37,8 @@ extern void sysFatalError(const char *format, ...);
 #include "port_near_depth.h" /* FORK-101: portNearDepthTag */
 #include "port_graphics.h" /* FORK-082: Baked Lighting's capture and apply hooks */
 #include "port_lp64.h" /* LP64-003: portLp64RequireConverter */
+#include "port_pools.h" /* portPoolExhausted */
+#include "port_dyn.h" /* FORK-146: portDynRoom */
 #include "port_hostptr.h" /* LP64-003: PORT_WORD_IS_HOST */
 #if IS_64_BIT
 #include "port_romconv_stage.h" /* LP64-004: portBgRoomListExpand */
@@ -711,6 +713,9 @@ Gfx *sub_GAME_7F0B3C8C(Gfx *gdl)
         {
             if (i == dword_CODE_bss_8007FFA0[j].unk1)
             {
+#ifndef TARGET_N64
+                gdl = portDynRoom(gdl, "room"); /* FORK-146 */
+#endif
                 gSPMatrix(gdl++, osVirtualToPhysical((void*)currentPlayerGetProjectionMatrix()), (G_MTX_NOPUSH | G_MTX_LOAD | G_MTX_PROJECTION));
                 gdl = fogRenderClearFogMode(gdl);
  
@@ -775,6 +780,9 @@ Gfx *sub_GAME_7F0B3C8C(Gfx *gdl)
          * prop alpha pass. Mode 4 pins them first in the deferred transparency
          * sort, otherwise an explosion at the decal's surface would sort
          * farther and the mark would paint over the fireball. */
+#ifndef TARGET_N64
+        gdl = portDynRoom(gdl, "scorches and bullet holes");
+#endif
         PORT_DXLU_GROUP(gdl, 4);
         gdl = explosionRenderScorchBuffer(gdl);
         gdl = explosionCallRenderBulletImpactOnProp(gdl);
@@ -844,6 +852,7 @@ Gfx *sub_GAME_7F0B3C8C(Gfx *gdl)
         {
             j = order[k];
             {
+                gdl = portDynRoom(gdl, "room, translucent");
 #else
     for (i = b_max; i >= b_min; i--)
     {
@@ -3710,7 +3719,7 @@ void bgLoadRoomModelData(s32 roomID)
 
     if (data == NULL)
     {
-        portLp64PoolExhausted("room memory", allocsize); /* LP64-004: no room block; the room is not drawn */
+        portPoolExhausted("room memory", allocsize); /* LP64-004: no room block; the room is not drawn */
         goto end;
     }
 
@@ -3858,7 +3867,7 @@ end:;
     return;
 
 fail:
-    portLp64PoolExhausted("room memory", allocsize); /* LP64-004: the block did not hold the room; it is not drawn */
+    portPoolExhausted("room memory", allocsize); /* LP64-004: the block did not hold the room; it is not drawn */
     portHitchNoteItem(0 /* rooms */, portProfNow() - hitchT0, NULL, (unsigned int) roomID);
     memaFree(data, allocsize);
     g_BgRoomInfo[roomID].vertices = NULL;

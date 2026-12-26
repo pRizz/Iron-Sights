@@ -181,8 +181,12 @@ boot check or the mission smoke, fails on any `ge: lp64:` line outside the
 informational list (`INFORMATIONAL_PREFIXES` in `lp64_boot.py`); a new
 informational line is added there deliberately. One of them is `ge: lp64:
 peak POOL USED of SIZE bytes` (LP64-005 Task 13): a 64-bit build prints each
-pool's largest use (`portLp64PoolUse`, `port/include/port_lp64.h`) at each
-stage unload and at exit, never per frame. One pool is `high arena`
+pool's largest use (`portPoolUse`, `port/include/port_pools.h`; before
+FORK-146 `portLp64PoolUse`, in `port_lp64.h`) at each stage unload and at
+exit, never per frame. A 32-bit build prints them as `ge: pool peak`. The
+frame pools grow (`port/include/port_dyn.h`), so a level that needs more than
+`lp64_budgets.txt` gives prints a size the budget does not list and fails
+its check. One pool is `high arena`
 (LP64-006 Task 11b): `portAllocHigh`'s 64 MB (`port/src/pcsched.c`), which
 only grows, so its line shows all it holds since the game started. At 64
 bits the models' converted display lists are its blocks, and

@@ -9,6 +9,7 @@
 #ifndef TARGET_N64
 #include "frametiming.h" /* tickhz=hw texture decode price */
 #include "port_lp64.h" /* LP64-003: portLp64RequireConverter */
+#include "port_pools.h" /* portPoolUse, portPoolExhausted */
 #include <inttypes.h> /* PRIxPTR: texLoad's web traces print the whole slot */
 #include <stdio.h> /* printf: the texture pool warning */
 #include <string.h> /* memset: texInflateNonZlib's scratch */
@@ -2653,7 +2654,7 @@ void texLoad(uintptr_t *updateword, struct texpool *pool)
                                (s32) g_TexNumToLoad, (void *) pool, texFreeBytesInBuffer(pool));
                     }
                 }
-                portLp64PoolExhausted("texture pool", iszlib ? 0xA28 : 0x10CC); /* LP64-004: the minimum it wanted */
+                portPoolExhausted("texture pool", iszlib ? 0xA28 : 0x10CC); /* LP64-004: the minimum it wanted */
 #endif
                 *updateword = osVirtualToPhysical(pool->start);
                 return;
@@ -2744,7 +2745,7 @@ void texLoad(uintptr_t *updateword, struct texpool *pool)
             pool->leftpos += bytesout;
 #ifndef TARGET_N64
             /* LP64-005 Task 13: both ends' use, for the pool peaks */
-            portLp64PoolUse("texture pool", (u32)((pool->leftpos - pool->start) + ((u8 *)pool->end - (u8 *)pool->rightpos)),
+            portPoolUse("texture pool", (u32)((pool->leftpos - pool->start) + ((u8 *)pool->end - (u8 *)pool->rightpos)),
                             (u32)((u8 *)pool->end - pool->start));
 #endif
         }

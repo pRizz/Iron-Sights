@@ -163,6 +163,7 @@ def check(package, build, output):
         assert event["platform"] == "native"
         assert event["release"].startswith("iron-sights@")
         assert all(isinstance(event["extra"][key], int) for key in ("stage", "menu", "frame"))
+        assert "crash test: 20 now, 30 peak of 100 bytes, 1 refused" in event["extra"]["pools"], event["extra"]
         images = event["debug_meta"]["images"]
         image = next(item for item in images if item["code_file"].endswith("IronSights.exe"))
         arch, tag = pe_architecture(directory / "IronSights.exe")

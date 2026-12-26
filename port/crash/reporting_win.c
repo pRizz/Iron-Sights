@@ -7,6 +7,7 @@
 #include <stdint.h>
 #include <string.h>
 #include "port_crash.h"
+#include "port_pools.h"
 #include "port_buildinfo.h"
 #include "port_build_arch.h"
 #include "port_sentry_config.h"
@@ -107,6 +108,17 @@ static void addFault(sentry_value_t details, const EXCEPTION_POINTERS *exception
     p_sentry_value_set_by_key(details, "frames", list);
 }
 
+/* How full the game's fixed pools are (port_pools.h, FORK-146), a line each. */
+static void addPools(sentry_value_t details)
+{
+    static char pools[24][PORT_POOL_TEXT]; /* not on a stack that may have overflowed */
+    sentry_value_t list = p_sentry_value_new_list();
+    const int n = portPoolText(pools, 24);
+
+    for (int i = 0; i < n; i++) p_sentry_value_append(list, p_sentry_value_new_string(pools[i]));
+    p_sentry_value_set_by_key(details, "pools", list);
+}
+
 static sentry_value_t crashContext(const sentry_ucontext_t *context,
     sentry_value_t event, sentry_hint_t *hint, void *data)
 {
@@ -120,6 +132,7 @@ static sentry_value_t crashContext(const sentry_ucontext_t *context,
     if (context && context->exception_ptrs.ExceptionRecord && context->exception_ptrs.ContextRecord) {
         addFault(details, &context->exception_ptrs);
     }
+    addPools(details);
     p_sentry_value_set_by_key(event, "extra", details);
     return event;
 }
@@ -299,6 +312,13 @@ static DWORD WINAPI testCrashThread(void *unused)
 
 int portCrashTestMode(int argc, char **argv)
 {
+    int wanted = 0;
+    for (int i = 1; i < argc; i++) wanted |= strstr(argv[i], "--test-crash-") == argv[i];
+    if (wanted) { /* a pool for the report to carry; none is in use this early */
+        portPoolUse("crash test", 30, 100);
+        portPoolUse("crash test", 20, 100);
+        portPoolExhausted("crash test", 90);
+    }
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--test-stall-reporting")) {
             portCrashReportStall();

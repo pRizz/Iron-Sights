@@ -1,7 +1,7 @@
 /* Overflow-safe native bank allocation; the N64 matching path stays separate. */
 #include <stdint.h>
 #include "port_memp.h"
-#include "port_lp64.h" /* LP64-005 Task 13: portLp64PoolUse */
+#include "port_pools.h" /* LP64-005 Task 13: portPoolUse */
 #include "port_poison.h"
 extern MemoryPool g_mempPools[MEMPOOL_COUNT];
 extern s32 needmemallocation;
@@ -53,6 +53,7 @@ void portMempCheckBankStart(u8 bank, const void *start)
                       "bank cursor needs an 8-aligned start", bank, bankName(bank), start);
     }
 }
+#endif
 
 /* LP64-005 Task 13: the stage bank's use, by its cursor, after each block. A
  * block that took all the bank had left (a file load, ob.c) is shrunk to the
@@ -72,12 +73,11 @@ static void notePeak(const MemoryPool *pool, int tookTheRest)
         return;
     }
     if (tookTheRest) {
-        portLp64PoolHold(name, used, size);
+        portPoolHold(name, used, size);
     } else {
-        portLp64PoolUse(name, used, size);
+        portPoolUse(name, used, size);
     }
 }
-#endif
 
 #if PORT_POISON_GAP
 /* Sanitizer builds only (port_poison.h): the cursor moves on past a poisoned
@@ -106,9 +106,7 @@ static u32 remaining(const MemoryPool *pool)
 void *portMempAllocate(u32 bytes, u8 bank)
 {
     MemoryPool *pool = portMempPool(bank);
-#if IS_64_BIT
     const int tookTheRest = bytes == remaining(pool);
-#endif
     if (bytes > remaining(pool)) {
         pool = portMempPool(MEMPOOL_PERMANENT);
         if (bytes > remaining(pool)) {
@@ -126,9 +124,7 @@ void *portMempAllocate(u32 bytes, u8 bank)
 #if PORT_POISON_GAP
     pool->pos = gapAfter(pool, pool->pos);
 #endif
-#if IS_64_BIT
     notePeak(pool, tookTheRest);
-#endif
     /* Everything from the cursor to the bank's end is poisoned (mempResetBank,
      * and the resize below); the block is exactly the bytes asked for. */
     PORT_UNPOISON(pool->prevpos, bytes);
@@ -160,8 +156,6 @@ MEMP_ADD_ENTRY_RESULT portMempResize(void *allocation, s32 size, u8 bank)
 #if PORT_POISON_GAP
     pool->pos = gapAfter(pool, pool->pos);
 #endif
-#if IS_64_BIT
     notePeak(pool, 0);
-#endif
     return MEMP_ADD_ENTRY_SUCCESS;
 }

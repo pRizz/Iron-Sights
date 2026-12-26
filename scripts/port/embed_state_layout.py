@@ -27,7 +27,10 @@ PORT = {'n64_random.c', 'segments.c', 'animdata.c', 'romdata.c', 'audio_stubs.c'
         # ammo or the damage cooldown above Original. The world image holds that
         # ammo, Bond's health and where he flew to, so achievements stay paused
         # with it.
-        'port_ra_hold.c'}
+        'port_ra_hold.c',
+        # FORK-146: the blocks each frame pool grew by. They are in the stage
+        # bank, which the image holds.
+        'port_dyn.c'}
 # Converted model headers/texture pointers in the arm modules reference the
 # snapshotted high arena. Restoring its bytes must also restore those owners.
 WORLD_SYMBOLS = {'port_textures.c': {

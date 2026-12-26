@@ -43,7 +43,7 @@
 #include "port_hostptr.h" /* LP64-005: PORT_WORD_IS_HOST */
 #include "ob.h" /* LP64-006 Task 11: get_pc_buffer_remaining_value */
 #endif
-#include "port_lp64.h" /* LP64-006 Task 11: portLp64PoolUse, no code at 32 bits */
+#include "port_pools.h" /* LP64-006 Task 11: portPoolUse */
 #include "matrixmath.h"
 #include "bondinv.h"
 #include "stan.h"
@@ -983,10 +983,11 @@ void used_to_load_1st_person_model_on_demand(GUNHAND hand)
 #if IS_64_BIT
                     texInitPool(&g_CurrentPlayer->item_related[hand], buffer_weapon + 0x16840, size_buffer_weapon - 0x16840);
                     load_object_fill_header(&g_CurrentPlayer->copy_of_body_obj_header[hand], (u8 *)ptr_item_text, buffer_weapon, 0x16840, &g_CurrentPlayer->item_related[hand]);
-                    portLp64PoolUse("gun room left hand", (u32)get_pc_buffer_remaining_value((u8 *)ptr_item_text), 0x16840); /* LP64-006 Task 11: twice the 46,112-byte peak (bunker2), rounded to 16; 13/8 gave 0x133E0 */
+                    portPoolUse("gun room left hand", (u32)get_pc_buffer_remaining_value((u8 *)ptr_item_text), 0x16840); /* LP64-006 Task 11: twice the 46,112-byte peak (bunker2), rounded to 16; 13/8 gave 0x133E0 */
 #else
                     texInitPool(&g_CurrentPlayer->item_related[hand], buffer_weapon + 0xBD70, size_buffer_weapon + 0xFFFF4290);
                     load_object_fill_header(&g_CurrentPlayer->copy_of_body_obj_header[hand], (u8 *)ptr_item_text, buffer_weapon, 0xBD70, &g_CurrentPlayer->item_related[hand]);
+                    portPoolUse("gun room left hand", (u32)get_pc_buffer_remaining_value((u8 *)ptr_item_text), 0xBD70); /* FORK-146 */
 #endif
                 }
                 else if ((item == ITEM_TRIGGER) || (item == ITEM_WATCHLASER))
@@ -994,17 +995,18 @@ void used_to_load_1st_person_model_on_demand(GUNHAND hand)
 #if IS_64_BIT
                     texInitPool(&g_CurrentPlayer->item_related[hand], buffer_weapon + 0x14D80, size_buffer_weapon - 0x14D80);
                     load_object_fill_header(&g_CurrentPlayer->copy_of_body_obj_header[hand], (u8 *)ptr_item_text, buffer_weapon, 0x14D80, &g_CurrentPlayer->item_related[hand]);
-                    portLp64PoolUse("gun room trigger", (u32)get_pc_buffer_remaining_value((u8 *)ptr_item_text), 0x14D80); /* LP64-006 Task 11: twice the 42,688-byte peak (facility1); 13/8 gave 0x11DC0 */
+                    portPoolUse("gun room trigger", (u32)get_pc_buffer_remaining_value((u8 *)ptr_item_text), 0x14D80); /* LP64-006 Task 11: twice the 42,688-byte peak (facility1); 13/8 gave 0x11DC0 */
 #else
                     texInitPool(&g_CurrentPlayer->item_related[hand], buffer_weapon + 0xAFD0, size_buffer_weapon + 0xFFFF5030);
                     load_object_fill_header(&g_CurrentPlayer->copy_of_body_obj_header[hand], (u8 *)ptr_item_text, buffer_weapon, 0xAFD0, &g_CurrentPlayer->item_related[hand]);
+                    portPoolUse("gun room trigger", (u32)get_pc_buffer_remaining_value((u8 *)ptr_item_text), 0xAFD0); /* FORK-146 */
 #endif
                 }
                 else
                 {
                     texInitPool(&g_CurrentPlayer->item_related[hand], &buffer_weapon[D_80032464[hand]], size_buffer_weapon - D_80032464[hand]);
                     load_object_fill_header(&g_CurrentPlayer->copy_of_body_obj_header[hand], (u8 *)ptr_item_text, buffer_weapon, D_80032464[hand], &g_CurrentPlayer->item_related[hand]);
-                    portLp64PoolUse("gun room weapon", (u32)get_pc_buffer_remaining_value((u8 *)ptr_item_text), D_80032464[hand]); /* LP64-006 Task 11; no code at 32 bits */
+                    portPoolUse("gun room weapon", (u32)get_pc_buffer_remaining_value((u8 *)ptr_item_text), D_80032464[hand]); /* LP64-006 Task 11 */
                 }
             }
 

@@ -1,7 +1,7 @@
 """The `peaks` command of lp64_play.py (LP64-005 Task 13): each pool's largest use over run folders.
 
 A 64-bit build prints `ge: lp64: peak POOL USED of SIZE bytes` for each pool it used, at each stage
-unload and at exit (port/src/port_lp64.c, portLp64PoolPeaks). This reads every DIR/*.log and
+unload and at exit (port/src/port_pools.c, portPoolPeaks). This reads every DIR/*.log and
 DIR/runK/*.log (an lp64_equiv.py folder keeps each repeat in runK/) of the folders given and prints,
 for each pool, the peak that was the largest share of its pool's size, with the case that had it:
 
@@ -37,6 +37,7 @@ EXHAUSTED = re.compile(r'ge: lp64: pool "([^"]+)" exhausted')
 STAGE = re.compile(r'ge: load_bg_file levelid=(\d+) ')
 RAISE_SHARE = 0.8  # decision 10: a pool past this share of its size is raised at 64 bits
 FRONT_END = 0
+DRAW_STEP = 'largest draw step'  # port_dyn.h's allowance, the same in every level: no pool to budget
 WITHHELD = ' withheld: '
 
 
@@ -132,6 +133,8 @@ def note_stages(report: StageReport, lines: list[str], case: str) -> None:
         found = PEAK.search(line)
         if found:
             printing = True
+            if found.group(1) == DRAW_STEP:
+                continue
             key = (found.group(1), level, int(found.group(3)))
             kept = report.peaks.get(key)
             if kept is None or int(found.group(2)) > kept.used:
