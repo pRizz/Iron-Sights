@@ -1209,7 +1209,9 @@ CoreFoundation frameworks.
   designated requirement of this process, or of the code at a path given to
   it. It checks every architecture and the nested code, strictly. A refusal's
   reason is `status N`, or `no requirement for this app: status N` when the
-  reference cannot be read, so an unsigned game accepts no app.
+  reference cannot be read, so an unsigned game accepts no app. The app must
+  be a real folder: a symbolic link to a sound one, which the framework would
+  follow, is `not a real folder`, as is a missing app.
 - `portMacAppReplaceable` says whether the app's folder can be written and
   searched, and the app written, by this user. It asks `access()` and writes
   nothing, so it knows permissions only: a sticky folder, or macOS's own
@@ -1217,15 +1219,17 @@ CoreFoundation frameworks.
 
 The CMake option `GE_MAC_UPDATER` (`OFF`) compiles the file, under `-Wall
 -Wextra -Werror`, and links Security, only in a macOS video build that is not
-`GE_COMPARE`. The portable updater files are still left out of every macOS
-build.
+`GE_COMPARE`. Turned on in any other configuration it does nothing, and CMake
+warns so. The portable updater files are still left out of every macOS build.
 
 [`test_macos_update.c`](../scripts/port/test_macos_update.c), run by
 `test_macos_host.sh` on a Mac, makes small apps in a folder with a space and
 signs them ad hoc. A copy of an app is accepted. Refused are a changed
 resource and a file added inside `Contents/` (both -67054), a file added
-beside `Contents/` (-67014), another sound app (-67050), an unsigned
-reference (-67062) and a missing app (-67068). The test also runs itself from
+beside `Contents/` (-67014), another sound app (-67050), a signed library in
+`Contents/Frameworks` with one byte changed and a universal program with one
+byte of its x86_64 half changed (both -67061), an unsigned reference
+(-67062), a link to a sound app and a missing app. The test also runs itself from
 inside an app, to find its own path and to check a copy and another app
 against its own requirement. An app in a writable folder is replaceable; one
 in a read-only folder, or itself read-only, is not, and neither the entries
@@ -1233,9 +1237,12 @@ nor the modification times of the two folders change. An ad hoc app's
 requirement is its code hash: no Developer ID or development identity is
 exercised until the end-to-end run.
 
-On the Mac, `test_macos_host.sh` and `test_harness_widths.sh` pass. Without
-the requirement, the strict flag, the folder's check or the app's, the test
-fails. A debug video build with `GE_MAC_UPDATER=ON` and `GE_UPDATE_TEST=ON`
+On the Mac, `test_macos_host.sh` and `test_harness_widths.sh` pass. The test
+fails without the requirement, without any one of the check's three flags
+(strict, nested code, all architectures), without the refusal of a link, and
+without the folder's check or the app's. Task 4's first version (6a94815b)
+had the nested-code and all-architectures flags but no case for either; its
+review found that. A debug video build with `GE_MAC_UPDATER=ON` and `GE_UPDATE_TEST=ON`
 compiles and links with Security; the default video build has the option
 `OFF`, no object of the file and no link to Security, and neither has a
 headless or a comparison configure with the option on. Both video trees pass

@@ -11,6 +11,7 @@
 #include <Security/Security.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sys/syslimits.h>
 #include <unistd.h>
 
@@ -90,13 +91,31 @@ static OSStatus requirementOf(const char *maybeReference, SecRequirementRef *req
     return status;
 }
 
+/* 1 when path itself, not what a link there names, is a folder. lstat follows
+ * a link whose path ends in '/', so such a path is none. */
+static int isRealFolder(const char *path)
+{
+    const size_t length = strlen(path);
+    struct stat info;
+
+    return length != 0 && path[length - 1] != '/' && lstat(path, &info) == 0 && S_ISDIR(info.st_mode);
+}
+
 int portMacCodeMeets(const char *app, const char *maybe_reference, char *reason, size_t reasonsize)
 {
     const SecCSFlags flags = kSecCSCheckAllArchitectures | kSecCSCheckNestedCode | kSecCSStrictValidate;
     SecRequirementRef requirement = NULL;
     SecStaticCodeRef code = NULL;
-    OSStatus status = requirementOf(maybe_reference, &requirement);
+    OSStatus status;
 
+    /* The framework follows a link, and what is moved into place is the path
+     * given here: a link's target could be changed after the check. */
+    if (!isRealFolder(app))
+    {
+        snprintf(reason, reasonsize, "not a real folder");
+        return 0;
+    }
+    status = requirementOf(maybe_reference, &requirement);
     /* Without a requirement the check below would accept any signer. */
     if (status != errSecSuccess || requirement == NULL)
     {

@@ -107,9 +107,10 @@ for width in $widths; do
         -DGE_TVOS=1 scripts/port/test_tvos_root.c port/src/port_macos_data.c \
         -framework CoreFoundation -o "$work/tvosroot$width"
     "$work/tvosroot$width"
-    # The updater's signature check and bundle rules (UPD-006 Task 4). The two
-    # programs are what its ad hoc apps hold; their folder and the apps' both
-    # have a space in their names.
+    # The updater's signature check and bundle rules (UPD-006 Task 4). The
+    # programs and the library are what its ad hoc apps hold; their folder and
+    # the apps' both have a space in their names. The universal program needs
+    # the x86_64 half of the SDK, which every Xcode has.
     # shellcheck disable=SC2046  # harness_flags prints separate flags
     "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
         scripts/port/test_macos_update.c port/src/port_macos_update.c port/src/port_macos.c \
@@ -117,6 +118,11 @@ for width in $widths; do
     mkdir "$work/update $width" "$work/programs $width"
     echo 'int main(void) { return 0; }' | "$compiler" -x c - -o "$work/programs $width/one"
     echo 'int main(void) { return 2; }' | "$compiler" -x c - -o "$work/programs $width/two"
+    echo 'const char nested[] = "text in the nested library";' |
+        "$compiler" -x c - -dynamiclib -o "$work/programs $width/nested.dylib"
+    printf '%s\n' '#ifdef __x86_64__' 'const char half[] = "text in the x86_64 half";' '#endif' \
+        'int main(void) { return 0; }' >"$work/universal.c" # a file: stdin serves only the first -arch
+    "$compiler" -arch arm64 -arch x86_64 "$work/universal.c" -o "$work/programs $width/universal"
     "$work/update$width" "$work/update $width" "$work/programs $width"
     # Which Apple builds show the HDR rows (MAC-007, TV-006): the Mac and the
     # Apple TV show HDR Output and HDR Brightness, never the rows in nits;

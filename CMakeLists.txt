@@ -778,6 +778,9 @@ if(GE_MAC_UPDATER AND APPLE AND GE_VIDEO AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvO
         COMPILE_OPTIONS -Wall -Wextra -Werror)
 else()
     list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_macos_update.c)
+    if(GE_MAC_UPDATER)
+        message(WARNING "GE_MAC_UPDATER=ON does nothing in this configuration: only a macOS video build (GE_VIDEO=ON) without GE_COMPARE has the updater's macOS code")
+    endif()
 endif()
 # TV-006: HDR Brightness' sums (port_edr_math.c) ask the system nothing, so
 # the tvOS video build shares them with the macOS one; no other build has

@@ -1,10 +1,12 @@
 /* Host tests for port/src/port_macos_update.c (UPD-006 Task 4): the app the
  * game runs from, the signature check a new app must pass, and whether an app
  * can be replaced. No game header. Its two arguments are a folder to work
- * under, whose name has a space, and a folder holding two small programs,
- * "one" and "two", built from different sources. It makes its apps from those
- * and signs them ad hoc, which needs no identity and no keychain; an ad hoc
- * app's designated requirement is the hash of its code, so only a copy of the
+ * under, whose name has a space, and a folder holding what its apps are made
+ * of: two small programs, "one" and "two", built from different sources, and
+ * "nested.dylib" and the arm64 and x86_64 "universal", which hold the text
+ * NESTED_TEXT and, in the x86_64 half only, X86_TEXT. It makes its apps from
+ * those and signs them ad hoc, which needs no identity and no keychain; an ad
+ * hoc app's designated requirement is the hash of its code, so only a copy of the
  * app meets it. Each case prints its name; a failed check prints its line, and
  * the exit is then 1.
  * scripts/port/test_macos_host.sh builds and runs this. */
@@ -16,11 +18,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #include "port_macos.h"
 
 #define RESOURCE "Contents/Resources/data.txt"
 #define UNTOUCHED "untouched"
+#define NESTED_TEXT "text in the nested library"
+#define X86_TEXT "text in the x86_64 half"
 
 static int s_Failures;
 
@@ -105,10 +110,43 @@ static void makeApp(char *app, const char *folder, const char *name, const char 
     writeText(app, RESOURCE, "the resource as signed");
 }
 
-/* codesign's own words are shown only when it fails. */
-static void signApp(const char *app)
+/* Signs the app or library at PATH ad hoc. codesign's own words go to a log in
+ * FOLDER, outside the app, and are shown only when it fails. */
+static void signCode(const char *path, const char *folder)
 {
-    SETUP(runs("codesign --force --sign - \"%s\" >\"%s.log\" 2>&1 || { cat \"%s.log\" >&2; exit 1; }", app, app, app));
+    SETUP(runs("codesign --force --sign - \"%s\" >\"%s/codesign.log\" 2>&1 || "
+               "{ cat \"%s/codesign.log\" >&2; exit 1; }",
+               path, folder, folder));
+}
+
+/* Changes one byte of TEXT where the file APP/NAME holds it, which must be in
+ * one place; the file keeps its length. */
+static void alterText(const char *app, const char *name, const char *text)
+{
+    static char bytes[1 << 20];
+    const size_t length = strlen(text);
+    char path[PATH_MAX];
+    size_t size;
+    size_t at = 0;
+    size_t i;
+    int found = 0;
+    FILE *f;
+
+    makePath(path, "%s/%s", app, name);
+    f = fopen(path, "r+b");
+    SETUP(f != NULL);
+    size = fread(bytes, 1, sizeof(bytes), f);
+    SETUP(size < sizeof(bytes));
+    for (i = 0; i + length <= size; i++)
+    {
+        if (memcmp(bytes + i, text, length) == 0)
+        {
+            at = i;
+            found++;
+        }
+    }
+    SETUP(found == 1);
+    SETUP(fseek(f, (long) at, SEEK_SET) == 0 && fputc('T', f) == 'T' && fclose(f) == 0);
 }
 
 /* A signed app and a copy of it, both under WORK/NAME. */
@@ -120,7 +158,7 @@ static void makeAppAndCopy(char *app, char *copy, const char *work, const char *
     makePath(folder, "%s/%s", work, name);
     makePath(program, "%s/one", programs);
     makeApp(app, folder, "installed", program);
-    signApp(app);
+    signCode(app, folder);
     makePath(copy, "%s/new copy.app", folder);
     SETUP(runs("cp -R \"%s\" \"%s\"", app, copy));
 }
@@ -146,6 +184,7 @@ static void aCopyMeetsTheAppsRequirement(const char *work, const char *programs)
     makeAppAndCopy(app, copy, work, "copy", programs);
     /* Act and assert */
     CHECK(portMacCodeMeets(copy, app, reason, sizeof(reason)) == 1);
+    CHECK(strcmp(reason, UNTOUCHED) == 0);
 }
 
 static void aChangedResourceIsRefused(const char *work, const char *programs)
@@ -200,10 +239,77 @@ static void aDifferentAppIsRefused(const char *work, const char *programs)
     makeAppAndCopy(app, copy, work, "different", programs);
     makePath(program, "%s/two", programs);
     makeApp(other, work, "other", program);
-    signApp(other);
+    signCode(other, work);
     snprintf(expected, sizeof(expected), "status %d", (int) errSecCSReqFailed);
     /* Act and assert */
     CHECK(refusedWith(other, app, expected));
+}
+
+/* The two cases below first check that the copy is accepted as signed, so
+ * that the changed byte is what refuses it. */
+static void anAlteredNestedLibraryIsRefused(const char *work, const char *programs)
+{
+    char folder[PATH_MAX];
+    char program[PATH_MAX];
+    char app[PATH_MAX];
+    char copy[PATH_MAX];
+    char reason[128] = UNTOUCHED;
+
+    puts("an altered library nested in the app is refused");
+    /* Arrange */
+    makePath(folder, "%s/nested", work);
+    makePath(program, "%s/one", programs);
+    makeApp(app, folder, "installed", program);
+    SETUP(runs("mkdir \"%s/Contents/Frameworks\"", app));
+    SETUP(runs("cp \"%s/nested.dylib\" \"%s/Contents/Frameworks/\"", programs, app));
+    makePath(copy, "%s/Contents/Frameworks/nested.dylib", app);
+    signCode(copy, folder);
+    signCode(app, folder);
+    makePath(copy, "%s/new copy.app", folder);
+    SETUP(runs("cp -R \"%s\" \"%s\"", app, copy));
+    CHECK(portMacCodeMeets(copy, app, reason, sizeof(reason)) == 1);
+    alterText(copy, "Contents/Frameworks/nested.dylib", NESTED_TEXT);
+    /* Act and assert */
+    CHECK(refusedWith(copy, app, "status -67"));
+}
+
+static void anAlteredHalfForAnotherProcessorIsRefused(const char *work, const char *programs)
+{
+    char folder[PATH_MAX];
+    char program[PATH_MAX];
+    char app[PATH_MAX];
+    char copy[PATH_MAX];
+    char reason[128] = UNTOUCHED;
+
+    puts("an app altered in its half for another processor is refused");
+    /* Arrange */
+    makePath(folder, "%s/universal", work);
+    makePath(program, "%s/universal", programs);
+    makeApp(app, folder, "installed", program);
+    signCode(app, folder);
+    makePath(copy, "%s/new copy.app", folder);
+    SETUP(runs("cp -R \"%s\" \"%s\"", app, copy));
+    CHECK(portMacCodeMeets(copy, app, reason, sizeof(reason)) == 1);
+    alterText(copy, "Contents/MacOS/game", X86_TEXT);
+    /* Act and assert */
+    CHECK(refusedWith(copy, app, "status -67"));
+}
+
+static void aLinkToASoundAppIsRefused(const char *work, const char *programs)
+{
+    char app[PATH_MAX];
+    char copy[PATH_MAX];
+    char link[PATH_MAX];
+
+    puts("a symbolic link to a sound app is refused, with a slash after it too");
+    /* Arrange */
+    makeAppAndCopy(app, copy, work, "linked", programs);
+    makePath(link, "%s/linked/link.app", work);
+    SETUP(symlink(copy, link) == 0);
+    /* Act and assert */
+    CHECK(refusedWith(link, app, "not a real folder"));
+    makePath(link, "%s/linked/link.app/", work);
+    CHECK(refusedWith(link, app, "not a real folder"));
 }
 
 static void anUnsignedReferenceAndAMissingAppAreNamed(const char *work, const char *programs)
@@ -222,7 +328,7 @@ static void anUnsignedReferenceAndAMissingAppAreNamed(const char *work, const ch
     /* Act and assert */
     CHECK(refusedWith(copy, app, "no requirement for this app: status -67"));
     CHECK(refusedWith(copy, missing, "no requirement for this app: status "));
-    CHECK(refusedWith(missing, copy, "status "));
+    CHECK(refusedWith(missing, copy, "not a real folder"));
 }
 
 /* What the game does: this program, run from inside an app, asks about its
@@ -238,6 +344,7 @@ static int asAnApp(const char *app, const char *copy, const char *other)
     CHECK(strcmp(path, app) == 0);
     CHECK(portMacBundlePath(path, strlen(app)) == 0);
     CHECK(portMacCodeMeets(copy, NULL, reason, sizeof(reason)) == 1);
+    CHECK(strcmp(reason, UNTOUCHED) == 0);
     CHECK(refusedWith(other, NULL, expected));
     return s_Failures != 0;
 }
@@ -255,7 +362,7 @@ static void aRunningAppKnowsItsPathAndRequirement(const char *work, const char *
     makeAppAndCopy(other, copy, work, "running", programs);
     makePath(folder, "%s/running", work);
     makeApp(app, folder, "Running Game", self);
-    signApp(app);
+    signCode(app, folder);
     makePath(copy, "%s/running copy.app", folder);
     SETUP(runs("cp -R \"%s\" \"%s\"", app, copy));
     SETUP(realpath(app, real) != NULL);
@@ -405,6 +512,9 @@ int main(int argc, char **argv)
     aFileAddedInsideContentsIsRefused(argv[1], argv[2]);
     aFileAddedBesideContentsIsRefused(argv[1], argv[2]);
     aDifferentAppIsRefused(argv[1], argv[2]);
+    anAlteredNestedLibraryIsRefused(argv[1], argv[2]);
+    anAlteredHalfForAnotherProcessorIsRefused(argv[1], argv[2]);
+    aLinkToASoundAppIsRefused(argv[1], argv[2]);
     anUnsignedReferenceAndAMissingAppAreNamed(argv[1], argv[2]);
     aRunningAppKnowsItsPathAndRequirement(argv[1], argv[2], argv[0]);
     theBundlePathFollowsTheExecutables();

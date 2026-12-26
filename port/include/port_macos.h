@@ -159,7 +159,9 @@ const char *portMacIniDisplayModeWritten(const char *section, const char *const 
  * designated requirement of the code at maybe_reference (NULL: this process);
  * else 0 and a short reason, "status N" with the Security framework's
  * number, after "no requirement for this app: " when it is the reference
- * that could not be read. reason is written only for 0.
+ * that could not be read. app must be a real folder: a symbolic link to a
+ * sound app, a path ending in '/' (which would follow one) or a missing app
+ * is refused with "not a real folder". reason is written only for 0.
  *
  * portMacAppReplaceable: 1 when app's folder and app itself both take a
  * rename by this user, by their permissions. Writes nothing. A refusal the
