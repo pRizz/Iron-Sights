@@ -159,3 +159,16 @@ runs of the second, in the opposite order, gave 0.53 and 0.55 ms and average
 fps within 2%, inside the runs' own range. None of the new functions is in a
 Cradle profile's lists or its differences table. Growth itself takes memory
 the stage already holds and loads nothing, so no late-load audit was run.
+
+**The sanitized buffer harness after the change (2026-12-26).** The commit
+that added the pool reports gave `scripts/port/test_buffer_helpers.h` a
+stand-in for `portConLogf` and left the one `scripts/port/test_lp64_poison.c`
+already had, which includes that header. `MIDAS_BUFFER_SANITIZE=1 bash
+scripts/port/test_buffers.sh` then stopped at a redefinition. CI's harness
+job had been stopping just before it, at the text harness's missing
+`portDynRoom`, and stopped here once the stress test's commit gave that
+harness its stand-in, so no release was published for either push. The
+duplicate in `test_lp64_poison.c` is removed. With it gone
+the sanitized and the plain `test_buffers.sh` both pass in the aarch64
+container (GCC 13, 64-bit); the 32-bit width and the rest of CI's harness
+job after that step were not run locally.

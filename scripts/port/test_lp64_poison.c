@@ -35,7 +35,6 @@ s32 getPlayerCount(void) { return 1; }
 #if IS_64_BIT
 void portLp64PoolFatal(const char *pool, u32 request) { fprintf(stderr, "pool %s %u\n", pool, request); abort(); }
 #endif
-void portConLogf(const char *format, ...) { (void)format; }
 void portPoolExhausted(const char *pool, u32 request) { (void)pool; (void)request; }
 /* The pool peaks (port_pools.c, tested by test_lp64_peaks.c) have no part in the poisoning. */
 void portPoolUse(const char *pool, u32 used, u32 size) { (void)pool; (void)used; (void)size; }
