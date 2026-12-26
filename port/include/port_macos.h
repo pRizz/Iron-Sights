@@ -146,6 +146,29 @@ int portMacExitSavesDisplayMode(int changed, int savedIsExclusive, int nowIsWind
 const char *portMacIniDisplayModeWritten(const char *section, const char *const *keys,
                                          const char *const *vals, int n);
 
+/* The in-game updater's questions of the system (UPD-006 Task 4, FORK-095,
+ * port/src/port_macos_update.c; no AppKit). Only a macOS video build with
+ * GE_MAC_UPDATER on compiles that file and links Security.
+ *
+ * portMacBundlePath: the length of "<x>.app", written to out, for an
+ * executable at <x>.app/Contents/MacOS/<name>, else 0, leaving out alone, as
+ * when it does not fit in size bytes. portMacBundlePathOf is its rule for the
+ * executable at exePath; it reads no file.
+ *
+ * portMacCodeMeets: 1 when the code at app is sealed whole and meets the
+ * designated requirement of the code at maybe_reference (NULL: this process);
+ * else 0 and a short reason, "status N" with the Security framework's
+ * number, after "no requirement for this app: " when it is the reference
+ * that could not be read. reason is written only for 0.
+ *
+ * portMacAppReplaceable: 1 when app's folder and app itself both take a
+ * rename by this user, by their permissions. Writes nothing. A refusal the
+ * system makes for another reason is only met by the rename itself. */
+size_t portMacBundlePath(char *out, size_t size);
+size_t portMacBundlePathOf(const char *exePath, char *out, size_t size);
+int portMacCodeMeets(const char *app, const char *maybe_reference, char *reason, size_t reasonsize);
+int portMacAppReplaceable(const char *app);
+
 #ifdef GE_VIDEO
 /* The system pointer over the game's window (MAC-002). SDL hides it by
  * giving the window an invisible cursor image, and macOS 27 draws its arrow

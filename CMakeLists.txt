@@ -766,6 +766,19 @@ else()
     list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_macos_panel.c
         ${CMAKE_SOURCE_DIR}/port/src/port_macos_edr.c)
 endif()
+# The in-game updater's questions of macOS (port_macos_update.c, FORK-095
+# UPD-006): the app's signature through the Security framework, linked below.
+# Only a macOS video build that asks for the updater compiles it: never tvOS,
+# a headless or a comparison build. Under every warning, like port_macos.c.
+option(GE_MAC_UPDATER "The in-game updater on macOS (off until UPD-008)" OFF)
+set(GE_MAC_UPDATER_BUILT OFF)
+if(GE_MAC_UPDATER AND APPLE AND GE_VIDEO AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND NOT GE_COMPARE)
+    set(GE_MAC_UPDATER_BUILT ON)
+    set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_macos_update.c APPEND PROPERTY
+        COMPILE_OPTIONS -Wall -Wextra -Werror)
+else()
+    list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_macos_update.c)
+endif()
 # TV-006: HDR Brightness' sums (port_edr_math.c) ask the system nothing, so
 # the tvOS video build shares them with the macOS one; no other build has
 # HDR Brightness.
@@ -1317,6 +1330,9 @@ if(GE_VIDEO AND NOT EMSCRIPTEN)
         # not hold on macOS 27.
         target_include_directories(ge PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
         target_link_libraries(ge ${SDL2_MACOS_ROOT}/lib/libSDL2.dylib "-framework CoreGraphics" objc)
+        if(GE_MAC_UPDATER_BUILT)
+            target_link_libraries(ge "-framework Security")  # port_macos_update.c
+        endif()
     else()
         # 32-bit SDL2: needs libsdl2-dev:i386 (+ libgl-dev:i386), or set
         # SDL2_LINUX_ROOT to a self-built prefix (e.g. CI's cached, user-writable

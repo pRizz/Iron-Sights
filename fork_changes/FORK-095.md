@@ -1188,4 +1188,56 @@ journal's removal and the kept app's in a confirmation, which leaves the new
 app in place and an orphan that a later install removes. The recovery's
 tests are in
 [`test_update_bundle_recover.c`](../scripts/port/test_update_bundle_recover.c).
-Each rule was broken on purpose and failed the harness.
+Each rule was broken on purpose and failed the harness, except two additions
+that have no test: a failed close after the journal's `installed` line no
+longer undoes the install, and a rollback's journal is kept when `bad_build`
+cannot be written. One gap stays, with a repair: when a rollback dies between
+its two renames on a system that refused the exchange, there is no app at the
+path, and any other copy of the game that is opened (a fresh download, say)
+shares the data root and puts the old app back.
+
+*UPD-006 Task 4.* The three questions the updater has for macOS are written,
+in [`port_macos_update.c`](../port/src/port_macos_update.c), and nothing in
+the game calls them yet (Task 5). It is plain C on the Security and
+CoreFoundation frameworks.
+
+- `portMacBundlePath` gives `<x>.app` for an executable at
+  `<x>.app/Contents/MacOS/<name>`, and nothing for any other;
+  `portMacBundlePathOf` is the same rule for a path given to it, and rests on
+  `portMacBundleResources`.
+- `portMacCodeMeets` says whether an app is sealed whole and meets the
+  designated requirement of this process, or of the code at a path given to
+  it. It checks every architecture and the nested code, strictly. A refusal's
+  reason is `status N`, or `no requirement for this app: status N` when the
+  reference cannot be read, so an unsigned game accepts no app.
+- `portMacAppReplaceable` says whether the app's folder can be written and
+  searched, and the app written, by this user. It asks `access()` and writes
+  nothing, so it knows permissions only: a sticky folder, or macOS's own
+  protection of apps, is met by the rename.
+
+The CMake option `GE_MAC_UPDATER` (`OFF`) compiles the file, under `-Wall
+-Wextra -Werror`, and links Security, only in a macOS video build that is not
+`GE_COMPARE`. The portable updater files are still left out of every macOS
+build.
+
+[`test_macos_update.c`](../scripts/port/test_macos_update.c), run by
+`test_macos_host.sh` on a Mac, makes small apps in a folder with a space and
+signs them ad hoc. A copy of an app is accepted. Refused are a changed
+resource and a file added inside `Contents/` (both -67054), a file added
+beside `Contents/` (-67014), another sound app (-67050), an unsigned
+reference (-67062) and a missing app (-67068). The test also runs itself from
+inside an app, to find its own path and to check a copy and another app
+against its own requirement. An app in a writable folder is replaceable; one
+in a read-only folder, or itself read-only, is not, and neither the entries
+nor the modification times of the two folders change. An ad hoc app's
+requirement is its code hash: no Developer ID or development identity is
+exercised until the end-to-end run.
+
+On the Mac, `test_macos_host.sh` and `test_harness_widths.sh` pass. Without
+the requirement, the strict flag, the folder's check or the app's, the test
+fails. A debug video build with `GE_MAC_UPDATER=ON` and `GE_UPDATE_TEST=ON`
+compiles and links with Security; the default video build has the option
+`OFF`, no object of the file and no link to Security, and neither has a
+headless or a comparison configure with the option on. Both video trees pass
+the 64-bit gate and the narrowing check. The game was not run, and no tvOS,
+Linux or Windows build was made.

@@ -25,7 +25,9 @@
 # Mode; and, from test_macos_wheel.c, that a wheel notch
 # AppKit turned sideways because a Shift key is held still reaches the Mouse
 # Wheel binds; and, from test_tvos_root.c, the tvOS app's flat bundle and
-# its root in Library/Caches (TV-003 Task 1).
+# its root in Library/Caches (TV-003 Task 1); and, from test_macos_update.c
+# (UPD-006 Task 4), port/src/port_macos_update.c's three functions for the
+# in-game updater, on small apps made and signed ad hoc here.
 # The file compiles only on macOS, so elsewhere this harness says so and
 # passes. A Mac has no 32-bit half (harness_widths.sh).
 set -euo pipefail
@@ -105,6 +107,17 @@ for width in $widths; do
         -DGE_TVOS=1 scripts/port/test_tvos_root.c port/src/port_macos_data.c \
         -framework CoreFoundation -o "$work/tvosroot$width"
     "$work/tvosroot$width"
+    # The updater's signature check and bundle rules (UPD-006 Task 4). The two
+    # programs are what its ad hoc apps hold; their folder and the apps' both
+    # have a space in their names.
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        scripts/port/test_macos_update.c port/src/port_macos_update.c port/src/port_macos.c \
+        port/src/port_macos_data.c -framework CoreFoundation -framework Security -o "$work/update$width"
+    mkdir "$work/update $width" "$work/programs $width"
+    echo 'int main(void) { return 0; }' | "$compiler" -x c - -o "$work/programs $width/one"
+    echo 'int main(void) { return 2; }' | "$compiler" -x c - -o "$work/programs $width/two"
+    "$work/update$width" "$work/update $width" "$work/programs $width"
     # Which Apple builds show the HDR rows (MAC-007, TV-006): the Mac and the
     # Apple TV show HDR Output and HDR Brightness, never the rows in nits;
     # a comparison build of either shows none. The fourth figure is HDR
