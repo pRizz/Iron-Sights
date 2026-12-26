@@ -45,12 +45,12 @@ void runBundleTests(const char *fixture);
 #define TAG_DIR "Data/Updates/build-200.1-0123456789ab/"
 #define STAGED_APP TAG_DIR "staged/Iron Sights.app"
 
-/* The install "mac NAME": the data root is the case's dir, and the app is
- * beside its Application Support. */
-/* Its app's signature is refused with "test"; or a folder, named from the app,
- * is made read-only while it is checked. setUpMac clears both. */
+/* The new app's signature is refused with "test"; or a folder, named from the
+ * app, is made read-only while it is checked. setUpMac clears both. */
 extern int sVerifyRefuses;
 extern const char *sVerifyLocks;
+/* The install "mac NAME": the data root is the case's dir, and the app is
+ * beside its Application Support. */
 void setUpMac(struct Case *c, const char *name, const char *release);
 #ifndef _WIN32
 /* 1 when the app at APP holds each file of the fixture's mac_app(VERSION) and

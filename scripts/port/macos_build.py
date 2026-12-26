@@ -93,14 +93,15 @@ def sentry_configure_args(source: Path, build: Path, target: str) -> list:
             "-DSENTRY_BUILD_TESTS=OFF", "-DSENTRY_BUILD_EXAMPLES=OFF"]
 
 
-def game_configure_args(output: Path, prefix: Path, target: str) -> list:
-    """The argument list that configures the game's release tree in OUTPUT against PREFIX's SDL2."""
+def game_configure_args(output: Path, prefix: Path, target: str, defines: list | tuple = ()) -> list:
+    """The argument list that configures the game's release tree in OUTPUT against PREFIX's SDL2,
+    with each NAME=VALUE of DEFINES last."""
     flag = macro_map(ROOT)
     return ["cmake", "-S", ROOT, "-B", output, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug",
             "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", "-DGE_ROMDATA_FALLBACK=OFF",
             "-DGE_RETROACHIEVEMENTS=ON", "-DSDL2_MACOS_ROOT=" + str(prefix), "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
             "-DMIDAS_SENTRY_INCLUDE_DIR=" + str(output / "include"),
-            "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_CXX_FLAGS=" + flag]
+            "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_CXX_FLAGS=" + flag, *("-D" + define for define in defines)]
 
 
 def run(*args) -> None:
@@ -187,26 +188,27 @@ def relative(path: Path) -> str:
         return "(outside the source tree)"
 
 
-def record(prefix: Path, target: str) -> dict:
-    """What the release tree was built from and with: macos-build.json's content."""
+def record(prefix: Path, target: str, defines: list | tuple = ()) -> dict:
+    """What the release tree was built from and with: macos-build.json's content. Its defines are
+    this configure's; a tree's CMake cache keeps those of an earlier one too."""
     return dict(schema=1, architecture="aarch64", deployment_target=target,
                 sdl_version=SDL_VERSION, sdl_sha256=SDL_SHA256, sdl_library=SDL_LIBRARY,
                 sdl_library_sha256=sha256(prefix / "lib" / SDL_LIBRARY),
-                sdl_prefix=relative(prefix),
+                sdl_prefix=relative(prefix), defines=list(defines),
                 compiler=output_of("cc", "--version").splitlines()[0],
                 xcode=" ".join(output_of("xcodebuild", "-version").split()),
                 sdk=output_of("xcrun", "--show-sdk-version"),
                 macos=output_of("sw_vers", "-productVersion"))
 
 
-def build(work: Path, output: Path) -> None:
+def build(work: Path, output: Path, defines: list | tuple = ()) -> None:
     target = deployment_target()
     source, prefix = sdl(work, target)
     sentry_source, sentry_build = sentry(work, target)
     output.mkdir(parents=True, exist_ok=True)
     (output / "symbols").mkdir(exist_ok=True)
     digests = stage_sentry(sentry_source, sentry_build, output)
-    run(*game_configure_args(output, prefix, target))
+    run(*game_configure_args(output, prefix, target, defines))
     run("cmake", "--build", output)
     symbols = output / "symbols"
     shutil.rmtree(symbols / "IronSights.dSYM", ignore_errors=True)
@@ -214,18 +216,27 @@ def build(work: Path, output: Path) -> None:
     run("dsymutil", output / "IronSights", "-o", symbols / "IronSights.dSYM")
     shutil.copy2(source / "LICENSE.txt", output / "SDL2-LICENSE.txt")
     (output / "macos-build.json").write_text(
-        json.dumps(record(prefix, target) | sentry_record(digests), indent=2) + "\n")
+        json.dumps(record(prefix, target, defines) | sentry_record(digests), indent=2) + "\n")
     print(output / "IronSights")
+
+
+def cmake_define(text: str) -> str:
+    """TEXT, a CMake cache entry as NAME=VALUE; the argument parser prints the refusal."""
+    if re.fullmatch(r"[A-Za-z_]\w*=.+", text) is None:
+        raise argparse.ArgumentTypeError(f"{text!r} is not NAME=VALUE")
+    return text
 
 
 def main(argv=None) -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--work", type=Path, default=ROOT / "build/mac/deps")
     parser.add_argument("--output", type=Path, default=ROOT / "build/mac/release")
+    parser.add_argument("--define", type=cmake_define, action="append", default=[], metavar="NAME=VALUE",
+                        help="one more CMake option for the game (repeatable); the tree keeps it, so give --output too")
     args = parser.parse_args(argv)
     if sys.platform != "darwin":
         parser.error("the macOS release tree is built on a Mac")
-    build(args.work.resolve(), args.output.resolve())
+    build(args.work.resolve(), args.output.resolve(), args.define)
 
 
 if __name__ == "__main__":

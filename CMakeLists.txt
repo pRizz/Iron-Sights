@@ -768,6 +768,7 @@ else()
 endif()
 # The in-game updater's questions of macOS (port_macos_update.c, FORK-095
 # UPD-006): the app's signature through the Security framework, linked below.
+# GE_MAC_UPDATER_BUILT is also what lets the updater itself in (GE_UPDATER).
 # Only a macOS video build that asks for the updater compiles it: never tvOS,
 # a headless or a comparison build. Under every warning, like port_macos.c.
 option(GE_MAC_UPDATER "The in-game updater on macOS (off until UPD-008)" OFF)
@@ -991,12 +992,13 @@ if(GE_VIDEO)
         list(REMOVE_ITEM PORT_SRC ${ROM_SETUP_C_SRC})
     endif()
     # The in-game updater (port_update.h, FORK-095 UPD-002): Windows and Linux
-    # desktop builds only, never a comparison build. Its HTTPS bridge builds
-    # without the game's include folders, as the transport it wraps does.
+    # desktop builds, and a macOS one that asks with GE_MAC_UPDATER (UPD-006,
+    # GE_MAC_UPDATER_BUILT above), never a tvOS or comparison build. Its HTTPS
+    # bridge builds without the game's include folders, as the transport it wraps does.
     # GE_UPDATE_TEST=ON lets a test build take a local fixture's address and
     # build number from the environment (scripts/port/update_fixture.py).
     option(GE_UPDATE_TEST "In-game updater test build: honour GE_UPDATE_TEST_* (never shipped)" OFF)
-    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT APPLE AND NOT GE_COMPARE)
+    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT GE_COMPARE AND (NOT APPLE OR GE_MAC_UPDATER_BUILT))
         # Only the files with its hooks need to know it is there: the
         # startup hooks, the Updates option, the per-frame pump (boss.c's
         # main loop) and the two menus' Updates pages (UPD-003).

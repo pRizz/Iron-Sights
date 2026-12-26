@@ -14,6 +14,9 @@
 #include "boss.h"
 
 #include "port_download_page.h"
+#ifdef __APPLE__
+#include "port_macos.h"
+#endif
 #include "port_update.h"
 #include "port_update_app.h"
 #include "port_update_files.h"
@@ -72,6 +75,9 @@ static struct {
     SDL_atomic_t build;
     SDL_atomic_t kbytes;  /* package KB received */
     SDL_atomic_t cancel;
+#ifdef __APPLE__
+    SDL_atomic_t frontEnd;  /* inFrontEnd() as of the last frame, for the worker */
+#endif
     struct PortUpdateEnv env;
     int kind, force, launch, result;
     char msg[256];
@@ -95,6 +101,15 @@ static int cancelled(void *user)
     (void) user;
     return SDL_AtomicGet(&sRun.cancel) != 0;
 }
+
+#ifdef __APPLE__
+/* A Mac's swap moves the running app itself, so never under a mission. */
+static int maySwap(void *user)
+{
+    (void) user;
+    return SDL_AtomicGet(&sRun.frontEnd) != 0;
+}
+#endif
 
 static int worker(void *data)
 {
@@ -130,7 +145,9 @@ static int eligible(void)
 }
 
 /* The program folder takes new files (an AppImage is replaced beside
- * $APPIMAGE, which the swap checks itself). */
+ * $APPIMAGE, which the swap checks itself). A Mac's app is asked about, never
+ * written to, and one the system refused to swap (no_swap, which a run may set
+ * at any time, so it is not cached) cannot be replaced. */
 static int canInstall(void)
 {
     const struct PortUpdateEnv *env = portUpdateAppEnv();
@@ -138,10 +155,17 @@ static int canInstall(void)
     if (!eligible()) {
         return 0;
     }
+#ifdef __APPLE__
+    if (sWritable < 0) {
+        sWritable = env->bundle != NULL && portMacAppReplaceable(env->bundle);
+    }
+    return sWritable && SDL_strcmp(sState.no_swap, env->bundle) != 0;
+#else
     if (sWritable < 0) {
         sWritable = env->appimage != NULL || portUpdateFolderWritable(env->exe_dir);
     }
     return sWritable;
+#endif
 }
 
 static int busy(void)
@@ -179,6 +203,9 @@ static void start(int kind, int force, int hold, int atLaunch)
     sRun.env.check_only = kind == RUN_CHECK;
     sRun.env.progress = progress;
     sRun.env.cancelled = cancelled;
+#ifdef __APPLE__
+    sRun.env.may_swap = maySwap;
+#endif
     sRun.env.user = NULL;
     sRun.kind = kind;
     sRun.force = force;
@@ -229,6 +256,9 @@ static void collect(void)
 void portUpdateFrame(void)
 {
     sFrames++;
+#ifdef __APPLE__
+    SDL_AtomicSet(&sRun.frontEnd, inFrontEnd());
+#endif
     if (!sStarted) {
         int force, launch;
         const struct PortUpdateEnv *env;

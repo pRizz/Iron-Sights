@@ -12,7 +12,8 @@ enum PortUpdateLaunch {
 
 /* This executable's paths and build; NULL when they cannot be found. */
 const struct PortUpdateEnv *portUpdateAppEnv(void);
-/* A line in the run's log and in Data/Updates/log.txt. */
+/* A line in the run's log and in Data/Updates/log.txt. On a Mac the worker
+ * calls this too (its signature check). */
 void portUpdateAppNote(const char *fmt, ...);
 /* Starts the build the files now hold with this run's arguments and ends
  * this one; returns only when that is impossible. */

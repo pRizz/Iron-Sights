@@ -141,6 +141,9 @@ python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/rel
 `build/mac/release` then holds the game, `symbols/IronSights.dSYM`,
 `SDL2-LICENSE.txt` and `macos-build.json` (the SDL version and hashes,
 the library's own hash, the compiler, Xcode, the SDK and the target).
+`--define NAME=VALUE`, repeatable, puts one more CMake option on the
+game's configure line and in that record's `defines`; the tree's cache
+keeps it, so such a build gets an `--output` of its own.
 Its game links SDL2 by the absolute path of `build/mac/deps/sdl/lib`, so
 it runs where it is built; the packager rewrites that for the bundle.
 
@@ -738,7 +741,7 @@ for headless and not watched.
 | (d) | the first run's four defaults, the shader list read, no shader hitch in Dam; none copied the second time | | `main` |
 | (e) | the no-ROM message names the `Data` folder and offers no dragged ROM; status 3 | always without the ROM | `main` |
 | (f) | a read-only player's folder: named in the log, and Dam still plays | ROM, video | `main` |
-| (g) | nothing downloads unasked: no request at a server on 127.0.0.1, no `ge: update:` line | ROM | `main` |
+| (g) | nothing downloads unasked: no request at a server on 127.0.0.1, no `ge: update:` line (one, `this copy cannot update itself`, from a tree with `GE_MAC_UPDATER` on) | ROM | `main` |
 | (h) | weapon icons prepared in the foreground, the worker's log kept beside the cache, and the cache reused next time | ROM, video | branch |
 | (i) | icons prepared in the background, no run listed as Foreground | ROM, video | branch |
 | (j) | the worker ends within a second of its game's `SIGKILL` | ROM, video | branch |
@@ -872,7 +875,9 @@ is not a release tree: a test or comparison build, one without video, a
 game that is not arm64 alone, a `build-info.json` that does not name
 `aarch64`, a tree without `macos-build.json`, an SDL2 other than the one
 that file records (Homebrew's is refused), or a `minos` other than the
-deployment target. It then checks the bundle, writes the update archive
+deployment target. The command also refuses a tree with the in-game
+updater (`GE_MAC_UPDATER=ON`), until UPD-008, and an updater test build
+(`GE_UPDATE_TEST=ON`), always. It then checks the bundle, writes the update archive
 and the image, checks the image attached read-only and the archive
 against the app on it, and prints the image's path; a problem is
 printed as `package_macos: ...` and it exits 1. The check prints a line a

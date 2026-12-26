@@ -1248,3 +1248,59 @@ compiles and links with Security; the default video build has the option
 headless or a comparison configure with the option on. Both video trees pass
 the 64-bit gate and the narrowing check. The game was not run, and no tvOS,
 Linux or Windows build was made.
+
+*UPD-006 Task 5.* The updater is wired into the Mac game behind
+`GE_MAC_UPDATER`, still `OFF`. The `GE_UPDATER` block of `CMakeLists.txt` now
+takes a macOS video build with that option on, by the same condition that
+compiles `port_macos_update.c` and links Security; a default macOS, tvOS,
+headless or comparison build compiles no updater file, as before.
+
+- [`port_update_startup.c`](../port/src/port_update_startup.c) finds the
+  executable and the app with `portMacExecutablePath` and `portMacBundlePath`,
+  never reads `$APPIMAGE` on a Mac, and passes a signature check that notes
+  `signature check: <ms> ms`, on a refusal too. The check runs on the worker's
+  thread, so on a Mac the log's path comes from the updater's own copy of the
+  data root, not from `portRootPath`'s one buffer.
+- The restart is the updater's own `execv` of the executable at its path,
+  which holds the new build after a swap in place.
+- An install is offered when the copy is eligible, its app and the app's
+  folder can be written (`portMacAppReplaceable`), and `state.txt`'s `no_swap`
+  does not name it. Permissions are asked once a run; `no_swap` is compared at
+  every look, so a refusal by the system shows at once. A Mac makes no
+  `.update-write-test`, here or in the run.
+- `may_swap` answers whether the game was in the front end at its last frame,
+  which the game thread records for the worker. While a mission loads no frame
+  passes, so for that moment the answer is still the menu's; a swap then would
+  be reported as an install that starts next time.
+
+The tools: `macos_build.py --define NAME=VALUE` (repeatable) adds to the
+game's configure line and is listed under `defines` in `macos-build.json`.
+`package_macos.py`'s command refuses a tree with `GE_MAC_UPDATER=ON` until
+UPD-008 and one with `GE_UPDATE_TEST=ON` always; `make_bundle` and the signing
+functions do not, for the end-to-end run. Its refusals and a failure to make
+the update archive are now messages, as is an image missing beside its sums.
+Case (g) of `macos_platform.py` reads the CMake cache beside the executable
+and expects, from a tree with the updater, one `ge: update:` line ending
+`this copy cannot update itself`. Tests are in
+[`test_package_macos_updater.py`](../scripts/port/test_package_macos_updater.py),
+which CI runs.
+
+From earlier reviews: `portMacCodeMeets` also refuses a path ending in `/.`,
+which would follow a link; and a rollback that cannot write `state.txt` has
+its test, which fails when the journal is dropped there: the old app is back,
+further starts of either copy lose nothing and ask for no other restart, and
+the first start that can write the file records the bad build.
+
+Checks, on the Mac: debug video trees with the option on (and
+`GE_UPDATE_TEST=ON`) and off, and a headless one, build and link; the last two
+hold no `portUpdate` symbol, and the default video tree's compile commands are
+the same as before. The platform check passes on all three (16, 16 and 7
+cases). The updater tree logged `ge: update: a local build never updates; this
+copy cannot update itself` and asked the local server for nothing.
+`test_update.sh`, `test_macos_host.sh`, `test_harness_widths.sh`, the
+packager's, builder's and platform cases' tests and the settings checks pass.
+What Windows and Linux compile of the two shared files is unchanged once the
+`__APPLE__` parts are removed (compared as text). Not yet measured: an install
+in a real Mac game, and so the restart, the signature check's time, `may_swap`
+and the read-only page there (the end-to-end run is next); a Windows or Linux
+build with these edits; and the 64-bit gate, which is run before the push.

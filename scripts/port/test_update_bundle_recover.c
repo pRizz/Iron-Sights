@@ -227,6 +227,42 @@ static void testCrashWhileRollingBack(void)
     }
 }
 
+/* state.txt cannot be written, a folder being in its place: the old app is back
+ * at once, and the journal stays until a start can record the bad build. */
+static void testRollbackIsRecordedOnceStateCanBeWritten(void)
+{
+    static const char unrecorded[] = "cannot record the rollback of build 200 in ";
+    struct Case c, other;
+    char state[TEST_PATH];
+    int i;
+
+    // Arrange
+    installAndFailTwice(&c);
+    CHECK(portUpdateJoin(state, sizeof(state), c.dir, "Data/Updates/state.txt") && portUpdateRemove(state));
+    put(&c, "Data/Updates/state.txt/in the way", "a folder");
+    shareData(&other, &c);
+
+    // Act, Assert: rolled back, not recorded, and the journal kept
+    CHECK(recover(&c) == 1 && portUpdateStartsWith(c.msg, unrecorded));
+    CHECK(installHolds(&c, "old") && journalHas(&c, "\nrolling-back /"));
+
+    // Further starts of either copy lose nothing and ask for no other restart
+    c.env.build = 100;
+    for (i = 0; i < PORT_UPDATE_MAX_ATTEMPTS; i++) {
+        CHECK(recover(&c) == 0 && portUpdateStartsWith(c.msg, unrecorded));
+        CHECK(recover(&other) == 0 && portUpdateStartsWith(other.msg, unrecorded));
+        CHECK(installHolds(&c, "old") && installHolds(&other, "old") && journalHas(&c, "\nrolling-back /"));
+    }
+
+    // Once it can be written, a start finishes the rollback
+    CHECK(portUpdateJoin(state, sizeof(state), c.dir, "Data/Updates/state.txt/in the way") &&
+          portUpdateRemove(state));
+    CHECK(portUpdateJoin(state, sizeof(state), c.dir, "Data/Updates/state.txt") && rmdir(state) == 0);
+    CHECK(recover(&c) == 0);
+    CHECK(strcmp(c.msg, "rolled back build 200: it never reached the legal screen") == 0);
+    CHECK(rolledBack(&c));
+}
+
 /* No older app takes the place of one the player put there since. */
 static void testRollbackLeavesAnotherApp(void)
 {
@@ -460,6 +496,7 @@ static void runAll(void)
     testBundleRollbackAfterThreeStarts();
     testRollbackStepsAreAllTheSteps();
     testCrashWhileRollingBack();
+    testRollbackIsRecordedOnceStateCanBeWritten();
     testRollbackLeavesAnotherApp();
     testRollbackWaitsForTheLock();
     testRefusedRollbackLeavesTheInstall();

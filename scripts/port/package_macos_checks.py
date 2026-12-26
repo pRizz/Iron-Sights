@@ -363,6 +363,9 @@ def sums_problems(sums: Path) -> list:
     problems = []
     for name in (IMAGE_NAME, ARCHIVE_NAME):
         listed = [digest for digest, _, listed_name in lines if listed_name == name]
+        if not sums.with_name(name).is_file():
+            problems.append(f"no {name} beside it")
+            continue
         actual = hashlib.sha256(sums.with_name(name).read_bytes()).hexdigest()
         if not listed:
             problems.append(f"no line for {name}")

@@ -3,7 +3,7 @@
  * call, what the launch should run, and the restart into the build the files
  * now hold. The run itself is port_update_ui.c's. Compiled only where the
  * updater is (GE_UPDATER, CMakeLists.txt): desktop builds with video, never
- * a comparison build. */
+ * a comparison build, and on a Mac only with GE_MAC_UPDATER. */
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +20,9 @@
 
 #include "port_buildinfo.h"
 #include "port_console.h"
+#ifdef __APPLE__
+#include "port_macos.h"
+#endif
 #include "port_update.h"
 #include "port_update_app.h"
 #include "port_update_files.h"
@@ -29,6 +32,9 @@ extern const char *portRootPath(const char *name);
 
 static char sRoot[PORT_UPDATE_PATH], sExeDir[PORT_UPDATE_PATH], sExePath[PORT_UPDATE_PATH];
 static char sAppImage[PORT_UPDATE_PATH];
+#ifdef __APPLE__
+static char sBundle[PORT_UPDATE_PATH];
+#endif
 static char sDownloads[256];
 static struct PortUpdateEnv sEnv;
 static int sReady;
@@ -37,6 +43,15 @@ static char **sArgv;
 static int sLaunch, sLaunchForce;
 
 #define LOG_LIMIT (64 * 1024)
+
+/* The data root for the log. On a Mac the worker notes its signature check, and
+ * portRootPath's one buffer is the game thread's; sRoot no longer changes once a
+ * worker can run. */
+#ifdef __APPLE__
+#define NOTE_ROOT (sReady ? sRoot : portRootPath(""))
+#else
+#define NOTE_ROOT portRootPath("")
+#endif
 
 /* A line in the run's log and in Data/Updates/log.txt, which keeps the
  * updater's lines across the restart (the restarted game starts its own
@@ -52,8 +67,8 @@ void portUpdateAppNote(const char *fmt, ...)
     vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
     portConLogf("ge: update: %s\n", line);
-    if (!portUpdateJoin(path, sizeof(path), portRootPath(""), "Data/Updates/log.txt") ||
-        !portUpdateJoin(old, sizeof(old), portRootPath(""), "Data/Updates/log.old.txt") ||
+    if (!portUpdateJoin(path, sizeof(path), NOTE_ROOT, "Data/Updates/log.txt") ||
+        !portUpdateJoin(old, sizeof(old), NOTE_ROOT, "Data/Updates/log.old.txt") ||
         !portUpdateMakeParents(path)) {
         return;
     }
@@ -73,6 +88,10 @@ static int findExecutable(void)
 #ifdef _WIN32
     const DWORD n = GetModuleFileNameA(NULL, sExePath, sizeof(sExePath));
     if (n == 0 || n >= sizeof(sExePath)) {
+        return 0;
+    }
+#elif defined(__APPLE__)
+    if (portMacExecutablePath(sExePath, sizeof(sExePath)) == 0) {
         return 0;
     }
 #else
@@ -96,6 +115,23 @@ static int findExecutable(void)
     return 1;
 }
 
+#ifdef __APPLE__
+/* env->verify, on the worker's thread and before the swap: this process's
+ * requirement is read from the installed app on disk. */
+static int verifyApp(const char *app, char *reason, size_t reasonsize)
+{
+    struct timespec from, to;
+    int meets;
+
+    clock_gettime(CLOCK_MONOTONIC, &from);
+    meets = portMacCodeMeets(app, NULL, reason, reasonsize);
+    clock_gettime(CLOCK_MONOTONIC, &to);
+    portUpdateAppNote("signature check: %ld ms",
+                      (long) ((to.tv_sec - from.tv_sec) * 1000 + (to.tv_nsec - from.tv_nsec) / 1000000));
+    return meets;
+}
+#endif
+
 /* A test build (GE_UPDATE_TEST) can be pointed at a local fixture and
  * pretend to be another CI build; nothing else reads these variables. */
 static void testOverrides(void)
@@ -116,7 +152,9 @@ static void testOverrides(void)
 
 const struct PortUpdateEnv *portUpdateAppEnv(void)
 {
+#ifndef __APPLE__
     const char *appimage = getenv("APPIMAGE");
+#endif
 
     if (sReady) {
         sEnv.now = (long long) time(NULL);
@@ -131,10 +169,15 @@ const struct PortUpdateEnv *portUpdateAppEnv(void)
     sEnv.root = sRoot;
     sEnv.exe_dir = sExeDir;
     sEnv.exe_path = sExePath;
+#ifdef __APPLE__
+    sEnv.bundle = portMacBundlePath(sBundle, sizeof(sBundle)) != 0 ? sBundle : NULL;
+    sEnv.verify = verifyApp;
+#else
     if (appimage != NULL && appimage[0] == '/' && strlen(appimage) < sizeof(sAppImage)) {
         snprintf(sAppImage, sizeof(sAppImage), "%s", appimage);
         sEnv.appimage = sAppImage;
     }
+#endif
     sEnv.build = PORT_BUILD_NUMBER;
     sEnv.ci = PORT_BUILD_CI && !PORT_BUILD_DIRTY;
     sEnv.http = portUpdatePlatformHttp();

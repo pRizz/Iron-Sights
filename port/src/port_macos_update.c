@@ -92,13 +92,18 @@ static OSStatus requirementOf(const char *maybeReference, SecRequirementRef *req
 }
 
 /* 1 when path itself, not what a link there names, is a folder. lstat follows
- * a link whose path ends in '/', so such a path is none. */
+ * a link whose path ends in '/' or "/.", so such a path is none. */
 static int isRealFolder(const char *path)
 {
     const size_t length = strlen(path);
     struct stat info;
 
-    return length != 0 && path[length - 1] != '/' && lstat(path, &info) == 0 && S_ISDIR(info.st_mode);
+    if (length == 0 || path[length - 1] == '/' ||
+        (path[length - 1] == '.' && (length == 1 || path[length - 2] == '/')))
+    {
+        return 0;
+    }
+    return lstat(path, &info) == 0 && S_ISDIR(info.st_mode);
 }
 
 int portMacCodeMeets(const char *app, const char *maybe_reference, char *reason, size_t reasonsize)

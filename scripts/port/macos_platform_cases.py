@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_play_run  # noqa: E402  (beside this file)
+from package_linux import TRUE, cache_options  # noqa: E402  (beside this file)
 
 if TYPE_CHECKING:
     from macos_platform import Context
@@ -42,10 +43,11 @@ LAUNCH_LINE = 'ge: GE_STAGE direct launch:'
 DRAG_SENTENCE = 'drag one onto the game'
 UNWRITABLE_LINE = 'ge: midas.ini: the game folder is not writable'
 SHADER_HITCH = re.compile(r'^ge: hitch: .* shaders \d+ \(.*$', re.MULTILINE)
-# Every line of the in-game updater (port_update_startup.c's portUpdateAppNote). CMakeLists.txt
-# builds the updater for Windows and Linux only (NOT APPLE), so a macOS run logs none: the
-# updater is off whatever midas.ini asks, though the downloads' transport now works there.
+# Every line of the in-game updater (port_update_startup.c's portUpdateAppNote). A macOS tree has
+# the updater only with GE_MAC_UPDATER on (UPD-006): any other logs none, whatever midas.ini asks,
+# and one with it, a local build, says once that it cannot update itself.
 UPDATER_LINE = re.compile(r'^ge: update: .*$', re.MULTILINE)
+CANNOT_UPDATE = 'this copy cannot update itself'
 AUTOMATIC_UPDATES_INI = '[updates]\nmode=automatic\n'
 FIXTURE_START_SECONDS = 10
 # lsappinfo list's line for a process checked in with the window server, and the type it gives.
@@ -404,11 +406,24 @@ def case_unwritable_folder(context: 'Context') -> list[str]:
     return context.checked(run) + unwritable_problems(run.log, root)
 
 
-def download_problems(log: str, requests: list[str]) -> list[str]:
-    """What is wrong with a run that should have asked no download and run no updater, when its
-    LOG is the game's and REQUESTS the paths the local fixture was asked for: no updater line may
-    be logged, and nothing may have been asked."""
-    problems = [f'the updater ran: {line}' for line in UPDATER_LINE.findall(log)]
+def has_updater(executable: Path) -> bool:
+    """Whether EXECUTABLE is in a build tree with the in-game updater, by the CMake cache beside
+    it. A packaged game has none beside it, and package_macos.py refuses a tree with the updater."""
+    return cache_options(executable.parent).get('GE_MAC_UPDATER', 'OFF').upper() in TRUE
+
+
+def download_problems(log: str, requests: list[str], updater: bool = False) -> list[str]:
+    """What is wrong with a run that should have asked no download, when its LOG is the game's and
+    REQUESTS the paths the local fixture was asked for: nothing may have been asked, and no updater
+    line may be logged, or with UPDATER (has_updater) only the one that says this copy cannot
+    update itself."""
+    lines = UPDATER_LINE.findall(log)
+    if not updater:
+        problems = [f'the updater ran: {line}' for line in lines]
+    elif len(lines) == 1 and lines[0].endswith(CANNOT_UPDATE):
+        problems = []
+    else:
+        problems = [f'the updater logged {lines}, expected one line ending {CANNOT_UPDATE!r}']
     return problems + [f'the fixture was asked for {path}' for path in requests]
 
 
@@ -448,8 +463,9 @@ def stop_server(server: subprocess.Popen, seconds: float) -> None:
 def case_nothing_downloads_unasked(context: 'Context') -> list[str]:
     """(g) The stand-in bundle with automatic updates in its midas.ini and both packs' addresses
     naming the local fixture asks the fixture for nothing, since no pack is fetched before the
-    player consents (this midas.ini records no consent), and logs no updater line: macOS builds
-    no updater, so automatic updates ask nothing either."""
+    player consents (this midas.ini records no consent). Automatic updates ask nothing either: a
+    default tree has no updater and logs no line of it, and one with it (GE_MAC_UPDATER) logs only
+    that this copy cannot update itself."""
     program = place_bundle(context)
     home = context.folder/'home g'
     root = home/PLAYER_FOLDER
@@ -458,7 +474,7 @@ def case_nothing_downloads_unasked(context: 'Context') -> list[str]:
     with fixture(context.folder) as (base, requests):
         run = context.run(program, home, {'GE_FONTPACK_BASE_URL': base, 'GE_HDPACK_BASE_URL': base})
         asked = requests.read_text(encoding='utf-8').split()
-    return context.checked(run) + download_problems(run.log, asked)
+    return context.checked(run) + download_problems(run.log, asked, has_updater(context.executable))
 
 
 def strict_cases(module_name: str = STRICT_MODULE) -> tuple:

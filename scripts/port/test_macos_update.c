@@ -267,7 +267,7 @@ static void anAlteredNestedLibraryIsRefused(const char *work, const char *progra
     signCode(app, folder);
     makePath(copy, "%s/new copy.app", folder);
     SETUP(runs("cp -R \"%s\" \"%s\"", app, copy));
-    CHECK(portMacCodeMeets(copy, app, reason, sizeof(reason)) == 1);
+    CHECK(portMacCodeMeets(copy, app, reason, sizeof(reason)) == 1 && strcmp(reason, UNTOUCHED) == 0);
     alterText(copy, "Contents/Frameworks/nested.dylib", NESTED_TEXT);
     /* Act and assert */
     CHECK(refusedWith(copy, app, "status -67"));
@@ -289,7 +289,7 @@ static void anAlteredHalfForAnotherProcessorIsRefused(const char *work, const ch
     signCode(app, folder);
     makePath(copy, "%s/new copy.app", folder);
     SETUP(runs("cp -R \"%s\" \"%s\"", app, copy));
-    CHECK(portMacCodeMeets(copy, app, reason, sizeof(reason)) == 1);
+    CHECK(portMacCodeMeets(copy, app, reason, sizeof(reason)) == 1 && strcmp(reason, UNTOUCHED) == 0);
     alterText(copy, "Contents/MacOS/game", X86_TEXT);
     /* Act and assert */
     CHECK(refusedWith(copy, app, "status -67"));
@@ -301,7 +301,7 @@ static void aLinkToASoundAppIsRefused(const char *work, const char *programs)
     char copy[PATH_MAX];
     char link[PATH_MAX];
 
-    puts("a symbolic link to a sound app is refused, with a slash after it too");
+    puts("a symbolic link to a sound app is refused, with a slash or \"/.\" after it too");
     /* Arrange */
     makeAppAndCopy(app, copy, work, "linked", programs);
     makePath(link, "%s/linked/link.app", work);
@@ -309,6 +309,8 @@ static void aLinkToASoundAppIsRefused(const char *work, const char *programs)
     /* Act and assert */
     CHECK(refusedWith(link, app, "not a real folder"));
     makePath(link, "%s/linked/link.app/", work);
+    CHECK(refusedWith(link, app, "not a real folder"));
+    makePath(link, "%s/linked/link.app/.", work);
     CHECK(refusedWith(link, app, "not a real folder"));
 }
 

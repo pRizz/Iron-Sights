@@ -9,6 +9,7 @@ It refuses a folder that already holds a bundle, and a tree that is not a releas
 build (package_linux.py's refusals by cache option), a game that is not arm64 alone, a
 build-info.json that does not name aarch64, a tree without macos-build.json, an SDL2 that is not
 the one that file records (Homebrew's is refused), or a minos that is not the deployment target.
+It also refuses a tree with the in-game updater, until UPD-008, or an updater test build.
 The bundle holds exactly package_macos_checks.bundle_sources(); the game, the Sentry SDK and its
 helper are stripped of their debug maps (their dSYMs stay in the tree), the game and SDL2 are
 pointed at the bundled SDL2, and the inner code (SIGNED_INNER) and then the bundle are signed.
@@ -160,6 +161,17 @@ def refuse_unshippable_tree(build: Path, target: str) -> Path:
         if minos(path) != [target]:
             raise ValueError(f"{path} is built for {minos(path)}, not macOS {target}")
     return library
+
+
+def refuse_updater_tree(build: Path) -> None:
+    """Raise when BUILD has the in-game updater, or takes a test's releases (UPD-006). The command
+    line asks this, not make_bundle, which the updater's end-to-end run calls for a test build."""
+    options = cache_options(build)
+    if options.get("GE_UPDATE_TEST", "OFF").upper() in TRUE:
+        raise ValueError(f"{build} is an updater test build (GE_UPDATE_TEST=ON): it is never shipped")
+    if options.get("GE_MAC_UPDATER", "OFF").upper() in TRUE:
+        raise ValueError(f"{build} is a build with the in-game updater (GE_MAC_UPDATER=ON):"
+                         " it is not shipped before UPD-008")
 
 
 def copy(source: Path, target: Path) -> None:
@@ -331,14 +343,23 @@ def main(argv=None) -> int:
         maybe_identity, maybe_notarize = signing_options(args)
     except ValueError as error:
         parser.error(str(error))
-    output = args.output.resolve()
-    app = make_bundle(args.build.resolve(), output, maybe_identity)
+    build, output = args.build.resolve(), args.output.resolve()
+    try:
+        refuse_updater_tree(build)
+        app = make_bundle(build, output, maybe_identity)
+    except ValueError as refusal:
+        print(f"package_macos: {refusal}", file=sys.stderr)
+        return 1
     problems = checks.bundle_problems(app, deployment_target())
     if not problems and maybe_notarize is not None:
         problems = maybe_notarize(app, "app")
     if not problems:
         try:
             archive = make_update_archive(app, output)
+        except (ValueError, OSError) as error:
+            problems = [f"{checks.ARCHIVE_NAME}: {error}"]
+    if not problems:
+        try:
             image = make_image(app, output, maybe_identity, maybe_notarize, also_listed=(archive,))
         except NotarizationFailed as failure:
             problems = list(failure.args[0])
