@@ -27,11 +27,12 @@ because the player already downloaded the game from GitHub; System > Updates
 turns checks off. The held launch allows 5 s for the check and gives up on a
 download after 15 s without progress. `AGENTS.md`'s Repo-Local Guidance
 points to the plan. The Mac's updater was planned on 2026-12-26 as UPD-005
-to UPD-008 (below); the game has no code for it yet. What exists is the
-tooling and release file of UPD-005's Tasks 1, 4, 5 and 6 (the probe,
-`package.txt` in the bundle, the update archive and CI's lists), and the
-measurements of Tasks 2 and 3, outside the Applications folders and in them
-("UPD-005's measurements", below).
+to UPD-008 (below); the game has no code for it yet. UPD-005 (the
+measurements and the release file) is done (2026-12-26): from
+`build-787.1-3c87eade904a` on, CI releases the notarized app as
+`Iron-Sights-macos-arm64-update.tar.gz` too, with `package.txt` in the
+bundle, and what macOS allows an app to do to its own bundle was measured with a
+probe on one Mac ("UPD-005's measurements", below).
 
 **What it is.** [The in-game update plan](../scripts/port/self_update_plan.md)
 proposes an **Updates: Off / Notify / Automatic** setting under Iron Sights >
@@ -44,7 +45,7 @@ stay untouched. A new build that fails to reach the legal screen puts the old
 files back by itself. Local, dirty and comparison builds never update. The web
 build is out of scope, and macOS was until 2026-12-26. The plan has four
 milestones for Windows and Linux (UPD-001 to UPD-004), four for macOS
-(UPD-005 to UPD-008, with UPD-005 in progress) and a status table.
+(UPD-005 to UPD-008, with UPD-005 done) and a status table.
 
 **UPD-001: package identity.** Every player package now has `package.txt`
 beside its executable (`schema=1`, `flavor=`, one of `windows-x86-zip`,
@@ -871,3 +872,34 @@ since it was not run on the Mac. The release holds 26 files;
 `Iron-Sights-macos-arm64-update.tar.gz` is 3,739,253 bytes beside a disk
 image of 3,794,211. Read from the release's file list alone: no file was
 downloaded, and `gh attestation verify` on the archive is left to Task 7.
+
+**UPD-005: closed (2026-12-26).** The newest release at the time,
+`build-788.2-4bd08937dccb`, was checked as an updater would get it, on the
+Mac of Tasks 2 and 3. Its archive (3,739,258 bytes) and sums file were
+downloaded with `gh`, and `read_update_archive` and `write_bundle` of
+[`package_macos_archive.py`](../scripts/port/package_macos_archive.py)
+unpacked it: 22 files, 9,537,722 bytes. The packager's `archive_problems` was
+not used, since it compares an archive with the app it was made from. The app
+was not opened. Each command below exited 0; paths are shortened to the app's
+name.
+
+- `shasum -a 256 -c --ignore-missing`:
+  `Iron-Sights-macos-arm64-update.tar.gz: OK`.
+- `codesign --verify --deep --strict --verbose=2`:
+  `Iron Sights.app: valid on disk` and
+  `Iron Sights.app: satisfies its Designated Requirement`.
+- `xcrun stapler validate`: `The validate action worked!`
+- `spctl -a -t exec -vv`: `Iron Sights.app: accepted`,
+  `source=Notarized Developer ID`.
+- `gh attestation verify --repo pRizz/Iron-Sights`:
+  `Verification succeeded!`, for the archive's SHA-256 and this repository's
+  `windows-release.yml` on `main`.
+- `Contents/Resources/package.txt`: `schema=1`, `flavor=macos-arm64-app`.
+
+`update_probe.py clean --check` exited 0 and named only the two notarized
+builds, `v1` and `v2`, as kept. The run copies and the probe's folder in
+Application Support are gone, and neither Applications folder holds a probe.
+The two builds are to be removed at the close, after the milestone's final
+review. The download and its unpacked copy were removed. The plan's status
+table has UPD-005 done, with what UPD-006 and UPD-007 take from it. No game
+file changed.
