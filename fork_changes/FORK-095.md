@@ -898,7 +898,8 @@ unpacked it: 22 files, 9,537,722 bytes. The 22nd, beside the 21 the packager
 lists, is the stapled ticket, `Contents/CodeResources`: the one other file
 its check lets a signed app hold, and an app packaged ad hoc has none. The
 packager's `archive_problems` was not used, since it compares an archive with
-the app it was made from. The app was not opened. Each command below exited 0; paths are shortened to the app's
+the app it was made from. The app was not opened. Each command below exited 0;
+paths are shortened to the app's
 name.
 
 - `shasum -a 256 -c --ignore-missing`:
@@ -980,8 +981,12 @@ step, since `sha256sum -c` checks only the lines it is given. It runs from
 make it. `test_package_macos_archive.py` (26 tests) covers each case, and
 that a record of a notarized package has the archive's ticket validated, with
 the Mac tools' answers given. The missing-file, missing-line and wrong-hash
-tests failed before the change. No packaged image was on the Mac, so the new
-check has not yet run on the packager's real output; CI's macOS job does that
-on its next run. The rest is records: the limits above, the status row, the
+tests failed before the change. On the packager's real output it ran once on
+the Mac, before the push: this worktree's build packaged ad hoc, then
+`package_macos.py check --no-rom`, gave `package_macos: OK (5 checks)`, and
+with the archive's line taken out of the sums file gave `FAIL the image:
+SHA256SUMS-macos-arm64.txt: no line for
+Iron-Sights-macos-arm64-update.tar.gz`. A notarized package's run is CI's
+macOS job. The rest is records: the limits above, the status row, the
 Mac in [`releases.md`](../scripts/port/releases.md), and a note in the task
 plan. No game file changed.
