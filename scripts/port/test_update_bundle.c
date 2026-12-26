@@ -5,16 +5,33 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
+#include "port_update_bundle.h"
 #include "test_update.h"
 
-static int sVerifyCalls, sVerifyRefuses;
+#define TAG_DIR "Data/Updates/build-200.1-0123456789ab/"
+#define STAGED_APP TAG_DIR "staged/Iron Sights.app"
+
+static int sVerifyCalls, sVerifyRefuses, sVerifySawStray;
 static char sVerifyPath[TEST_PATH];
+
+static int existsUnder(const char *folder, const char *name)
+{
+    char path[TEST_PATH];
+
+    return portUpdateJoin(path, sizeof(path), folder, name) && portUpdateExists(path);
+}
 
 static int fakeVerify(const char *app, char *reason, size_t reasonsize)
 {
     sVerifyCalls++;
     snprintf(sVerifyPath, sizeof(sVerifyPath), "%s", app);
+    sVerifySawStray = existsUnder(app, "/Contents/stray.txt");
     if (sVerifyRefuses) {
         snprintf(reason, reasonsize, "test");
         return 0;
@@ -39,22 +56,80 @@ static void setUpMac(struct Case *c, const char *name, const char *release)
     c->env.exe_dir = c->exeDir;
     c->env.bundle = c->bundle;
     c->env.verify = fakeVerify;
-    sVerifyCalls = 0;
+    sVerifyCalls = sVerifyRefuses = sVerifySawStray = 0;
 }
 
-/* The installed app's executable and package file, as the fixture wrote them. */
+/* 1 when the app at APP holds each file of the fixture's mac_app(VERSION). */
+static int appHolds(const char *app, const char *version)
+{
+    static const char *const files[][2] = {
+        { "Info.plist", "plist" }, { "MacOS/IronSights", "game" },
+        { "Frameworks/libSDL2-2.0.0.dylib", "library" }, { "Resources/Data/shaders_base.txt", "shaders" },
+        { "_CodeSignature/CodeResources", "seal" }, { "Resources/package.txt", NULL },
+    };
+    size_t i;
+    int same = 1;
+
+    for (i = 0; i < sizeof(files) / sizeof(files[0]); i++) {
+        char path[TEST_PATH], text[32];
+        size_t size;
+        char *data;
+        int ok;
+
+        snprintf(path, sizeof(path), "%s/Contents/%s", app, files[i][0]);
+        data = portUpdateReadFile(path, 4096, &size);
+        if (files[i][1] == NULL) {
+            ok = portUpdateFlavorFromPackage(data) == portUpdateFlavorNamed("macos-arm64-app");
+        } else {
+            snprintf(text, sizeof(text), "%s %s", version, files[i][1]);
+            ok = data != NULL && size == strlen(text) && memcmp(data, text, size) == 0;
+        }
+        if (!ok) {
+            fprintf(stderr, "test_update: %s is not the %s one\n", path, version);
+            same = 0;
+        }
+        free(data);
+    }
+    return same;
+}
+
+#ifndef _WIN32
+/* The files, links and folders below DIR. */
+static int countBelow(const char *dir)
+{
+    DIR *open = opendir(dir);
+    struct dirent *entry;
+    int count = 0;
+
+    while (open != NULL && (entry = readdir(open)) != NULL) {
+        char path[TEST_PATH];
+        struct stat st;
+
+        if (strcmp(entry->d_name, ".") == 0 || strcmp(entry->d_name, "..") == 0) {
+            continue;
+        }
+        count++;
+        if (snprintf(path, sizeof(path), "%s/%s", dir, entry->d_name) < (int) sizeof(path) &&
+            lstat(path, &st) == 0 && S_ISDIR(st.st_mode)) {
+            count += countBelow(path);
+        }
+    }
+    if (open != NULL) {
+        closedir(open);
+    }
+    return count;
+}
+#endif
+
+/* The installed app as the fixture wrote it, with nothing added. */
 static int appIsOld(const struct Case *c)
 {
-    char path[TEST_PATH + 8];
-    size_t size;
-    char *data;
-    int old;
-
-    data = portUpdateReadFile(c->exe, 4096, &size);
-    old = data != NULL && size == strlen("old game") && memcmp(data, "old game", size) == 0;
-    free(data);
-    snprintf(path, sizeof(path), "%s.old", c->exe);
-    return old && !portUpdateExists(path);
+#ifndef _WIN32
+    if (countBelow(c->bundle) != 12) {  /* six files, six folders */
+        return 0;
+    }
+#endif
+    return appHolds(c->bundle, "old");
 }
 
 static void testMacFlavorIsKnown(void)
@@ -128,22 +203,255 @@ static void testAppImageVariableIsIgnoredForABundle(void)
     CHECK(!portUpdateExists(c.appimage));
 }
 
-/* Until the swap is built, an install stops before it downloads or writes
- * anything in the app. */
+/* A package.txt inside the app must name the bundle kind. */
+static void testBundleWithAnotherFlavorIsNotEligible(void)
+{
+    struct Case c;
+
+    // Arrange
+    setUpMac(&c, "otherflavor", "good");
+    c.env.check_only = 1;
+
+    // Act, Assert
+    CHECK(run(&c, 0) == PORT_UPDATE_NOT_ELIGIBLE && strcmp(c.msg, "this copy has no package.txt") == 0);
+}
+
+#ifndef _WIN32
+
+/* Writes TEXT at the case's NAME, making its folders. */
+static void put(const struct Case *c, const char *name, const char *text)
+{
+    char path[TEST_PATH];
+
+    CHECK(portUpdateJoin(path, sizeof(path), c->dir, name) && portUpdateMakeParents(path) &&
+          portUpdateWriteFile(path, text, strlen(text)));
+}
+
+/* A link at the case's NAME to its folder or file TARGET. */
+static void putLink(const struct Case *c, const char *name, const char *target)
+{
+    char path[TEST_PATH], to[TEST_PATH];
+
+    CHECK(portUpdateJoin(path, sizeof(path), c->dir, name) && portUpdateJoin(to, sizeof(to), c->dir, target) &&
+          symlink(to, path) == 0);
+}
+
+/* 1 when something, a dangling link too, is at the case's NAME. */
+static int hasEntry(const struct Case *c, const char *name)
+{
+    char path[TEST_PATH];
+    struct stat st;
+
+    return portUpdateJoin(path, sizeof(path), c->dir, name) && lstat(path, &st) == 0;
+}
+
+static int removeTree(const struct Case *c, const char *name)
+{
+    char updates[TEST_PATH], path[TEST_PATH];
+
+    return portUpdateJoin(updates, sizeof(updates), c->dir, "Data/Updates/") &&
+           portUpdateJoin(path, sizeof(path), c->dir, name) && portUpdateRemoveTree(updates, path);
+}
+
+static void testRemoveTreeStaysInside(void)
+{
+    static const char *const refused[] = {
+        "Data/Saves", "Data/Updates", "Data/Updates/", "Data/Updates//", "Data/Updates/.", "Data/Updates/..",
+        "Data/Updates/../Saves", "Data/Updates/tag/../../Saves", "Data/Updates//tag", "Data/Updates-old",
+        "Data/Updates-old/keep.txt",
+    };
+    struct Case c;
+    size_t i;
+
+    // Arrange
+    setUpMac(&c, "removetree", "good");
+    put(&c, "Data/Updates/tag/keep.txt", "kept");
+    put(&c, "Data/Updates-old/keep.txt", "kept");
+
+    for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+        // Act
+        const int removed = removeTree(&c, refused[i]);
+
+        // Assert
+        if (removed) {
+            fprintf(stderr, "test_update: removed %s\n", refused[i]);
+        }
+        CHECK(!removed);
+    }
+    CHECK(!portUpdateRemoveTree("", c.dir) && !portUpdateRemoveTree(c.bundle, c.exe));
+    CHECK(holds(&c, "Data/Updates/tag/keep.txt", "kept") && holds(&c, "Data/Updates-old/keep.txt", "kept"));
+    CHECK(holds(&c, "Data/Saves/eeprom.bin", "player save") && appIsOld(&c));
+}
+
+static void testRemoveTreeRemovesLinksUnfollowed(void)
+{
+    struct Case c;
+
+    // Arrange: links to a file and to a folder, at the top and deeper
+    setUpMac(&c, "removetree", "good");
+    put(&c, "Data/Updates/tree/a/b/c.txt", "c");
+    put(&c, "Data/Updates/tree/d.txt", "d");
+    putLink(&c, "Data/Updates/tree/file-link", "Data/Saves/eeprom.bin");
+    putLink(&c, "Data/Updates/tree/folder-link", "Data/Saves");
+    putLink(&c, "Data/Updates/tree/a/b/deep-link", "Data/Saves");
+    putLink(&c, "Data/Updates/tree/a/dangling", "Data/nowhere");
+
+    // Act, Assert
+    CHECK(removeTree(&c, "Data/Updates/tree/") && !hasEntry(&c, "Data/Updates/tree"));
+    CHECK(holds(&c, "Data/Saves/eeprom.bin", "player save"));
+    CHECK(removeTree(&c, "Data/Updates/tree"));  /* already gone */
+}
+
+static void testRemoveTreeOfALink(void)
+{
+    struct Case c;
+
+    // Arrange
+    setUpMac(&c, "removetree", "good");
+    put(&c, "Data/Updates/tag/keep.txt", "kept");
+    putLink(&c, "Data/Updates/link", "Data/Saves");
+
+    // Act, Assert: nothing is reached through a link, and the link itself goes
+    CHECK(!removeTree(&c, "Data/Updates/link/eeprom.bin"));
+    CHECK(removeTree(&c, "Data/Updates/link/") && !hasEntry(&c, "Data/Updates/link"));
+    CHECK(holds(&c, "Data/Saves/eeprom.bin", "player save"));
+}
+
+/* A folder long enough that a readdir running over its own deletes could skip
+ * entries. */
+static void testRemoveTreeOfManyFiles(void)
+{
+    struct Case c;
+    int i;
+
+    // Arrange
+    setUpMac(&c, "removetree", "good");
+    for (i = 0; i < 1000; i++) {
+        char name[96];
+        snprintf(name, sizeof(name), "Data/Updates/many/a-file-of-a-large-folder-%04d.txt", i);
+        put(&c, name, "x");
+    }
+
+    // Act, Assert
+    CHECK(removeTree(&c, "Data/Updates/many") && !hasEntry(&c, "Data/Updates/many"));
+}
+
+/* Stages RELEASE's archive as an install does; STAGED takes the app's path. */
+static int stage(struct Case *c, const char *release, char *staged, size_t stagedsize)
+{
+    const struct PortUpdateFlavor *flavor = portUpdateFlavorNamed("macos-arm64-app");
+    struct PortUpdatePaths paths;
+    char archive[TEST_PATH], tagdir[TEST_PATH];
+    unsigned char *gz, *tar = NULL;
+    size_t size, tarSize;
+    int ok;
+
+    snprintf(archive, sizeof(archive), "%s/%s/%s", sFixture, release, flavor->asset);
+    gz = portUpdateReadFile(archive, 1u << 20, &size);
+    ok = gz != NULL && portUpdateGunzip(gz, size, &tar, &tarSize, c->msg, sizeof(c->msg)) &&
+         portUpdatePaths(&c->env, &paths) && portUpdateJoin(tagdir, sizeof(tagdir), c->dir, TAG_DIR);
+    CHECK(ok);
+    ok = ok && portUpdateBundleStage(&c->env, &paths, flavor, tar, tarSize, tagdir, staged, stagedsize, c->msg,
+                                     sizeof(c->msg));
+    free(tar);
+    free(gz);
+    return ok;
+}
+
+static void testBundleIsStagedWhole(void)
+{
+    struct Case c;
+    char staged[TEST_PATH] = "", expected[TEST_PATH], path[TEST_PATH];
+
+    // Arrange
+    setUpMac(&c, "staged", "good");
+    CHECK(portUpdateJoin(expected, sizeof(expected), c.dir, STAGED_APP));
+
+    // Act
+    CHECK(stage(&c, "good", staged, sizeof(staged)));
+
+    // Assert
+    CHECK(strcmp(staged, expected) == 0);
+    CHECK(appHolds(expected, "new") && countBelow(expected) == 12);
+    CHECK(portUpdateJoin(path, sizeof(path), expected, "/Contents/MacOS/IronSights") && portUpdateIsExecutable(path));
+    CHECK(portUpdateJoin(path, sizeof(path), expected, "/Contents/Frameworks/libSDL2-2.0.0.dylib") &&
+          portUpdateIsExecutable(path));
+    CHECK(portUpdateJoin(path, sizeof(path), expected, "/Contents/Info.plist") && !portUpdateIsExecutable(path));
+    CHECK(sVerifyCalls == 1 && strcmp(sVerifyPath, expected) == 0);
+    CHECK(appIsOld(&c));
+}
+
+static void testRefusedSignatureLeavesTheInstall(void)
+{
+    struct Case c;
+
+    // Arrange
+    setUpMac(&c, "refusedsign", "good");
+    sVerifyRefuses = 1;
+
+    // Act, Assert
+    CHECK(run(&c, 1) == PORT_UPDATE_FAILED);
+    CHECK(strcmp(c.msg, "the new app's signature was refused: test") == 0);
+    CHECK(sVerifyCalls == 1 && appIsOld(&c) && !hasEntry(&c, TAG_DIR "staged"));
+    CHECK(holds(&c, "Data/Saves/eeprom.bin", "player save"));
+}
+
+static void testStrayStagedFileIsCleared(void)
+{
+    struct Case c;
+
+    // Arrange
+    setUpMac(&c, "stray", "good");
+    put(&c, STAGED_APP "/Contents/stray.txt", "left by a dead run");
+
+    // Act
+    run(&c, 1);
+
+    // Assert
+    CHECK(sVerifyCalls == 1 && !sVerifySawStray);
+}
+
+static void testBundleRefusals(void)
+{
+    static const char *const refused[][2] = {
+        { "mac-outside", "unsafe path Iron Sights.app/beside.txt" },
+        { "mac-saves", "unsafe path Iron Sights.app/Contents/Resources/Data/Saves/x" },
+        { "mac-ini", "unsafe path Iron Sights.app/Contents/Resources/midas.ini" },
+        { "mac-case", "unsafe path Iron Sights.app/Contents/resources/DATA/Saves/x" },
+        { "mac-parent", "unsafe path Iron Sights.app/Contents/../../evil.txt" },
+        { "wrongflavor", "the package is not a macos-arm64-app" },
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
+        struct Case c;
+
+        // Arrange
+        setUpMac(&c, "refusals", refused[i][0]);
+
+        // Act, Assert
+        CHECK(run(&c, 1) == PORT_UPDATE_FAILED && strcmp(c.msg, refused[i][1]) == 0);
+        CHECK(sVerifyCalls == 0 && appIsOld(&c) && !hasEntry(&c, TAG_DIR "staged"));
+        CHECK(holds(&c, "Data/Saves/eeprom.bin", "player save") && !has(&c, "Data/Updates/evil.txt"));
+    }
+}
+
+/* Until the swap is built, an install stops after the signature check, with
+ * nothing written in the app and nothing left staged. */
 static void testMacInstallIsNotBuiltYet(void)
 {
     struct Case c;
 
     // Arrange
     setUpMac(&c, "notbuilt", "good");
-    sHttpCalls = 0;
 
     // Act, Assert
-    CHECK(run(&c, 0) == PORT_UPDATE_FAILED && strcmp(c.msg, "not built yet") == 0);
-    CHECK(sHttpCalls == 2);  /* the build info and the sums, not the package */
-    CHECK(appIsOld(&c) && !has(&c, "Data/Updates/build-200.1-0123456789ab"));
+    CHECK(run(&c, 1) == PORT_UPDATE_FAILED && strcmp(c.msg, "not built yet") == 0);
+    CHECK(sVerifyCalls == 1 && appIsOld(&c) && !has(&c, TAG_DIR));
     CHECK(holds(&c, "Data/Saves/eeprom.bin", "player save"));
 }
+
+#endif
 
 void runBundleTests(const char *fixture)
 {
@@ -151,7 +459,18 @@ void runBundleTests(const char *fixture)
     testMacFlavorIsKnown();
     testMacInstallIsFoundByItsBundle();
     testNoBundleIsNotEligible();
+    testBundleWithAnotherFlavorIsNotEligible();
     testNoVerifyIsNotEligible();
     testAppImageVariableIsIgnoredForABundle();
+#ifndef _WIN32
+    testRemoveTreeStaysInside();
+    testRemoveTreeRemovesLinksUnfollowed();
+    testRemoveTreeOfALink();
+    testRemoveTreeOfManyFiles();
+    testBundleIsStagedWhole();
+    testRefusedSignatureLeavesTheInstall();
+    testStrayStagedFileIsCleared();
+    testBundleRefusals();
     testMacInstallIsNotBuiltYet();
+#endif
 }

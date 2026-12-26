@@ -15,7 +15,8 @@
  *
  * port_update_core.c parses (no files, no network), port_update_sha256.c
  * hashes, port_update_archive.c reads zips and tarballs, port_update.c does
- * the files, and port_update_http.cpp is the HTTPS transport bridge. */
+ * the files, port_update_bundle.c stages a Mac's whole app, and
+ * port_update_http.cpp is the HTTPS transport bridge. */
 #include <stddef.h>
 
 #ifdef __cplusplus

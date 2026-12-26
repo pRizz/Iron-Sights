@@ -484,18 +484,19 @@ signing, so the code signature seals it, and
 it and names one whose bytes differ. The flavor is in a `PENDING` table of
 [`package_identity.py`](../scripts/port/package_identity.py), not in
 `FLAVORS`, which a test holds equal to the game's C table; the game has no
-row for the Mac yet (UPD-006 Task 1, below, has since added it). The archive the flavor names is not made yet. No game
-code changed. The new Mac tests are in
+row for the Mac yet (UPD-006 Task 1, below, has since added it). The archive
+the flavor names is not made yet. No game code changed. The new Mac tests
+are in
 [`test_package_macos_identity.py`](../scripts/port/test_package_macos_identity.py),
-also run by CI's `tests` job, since `test_package_macos.py` was one line
-under the length limit. Validation on the Mac: `test_package_macos.py` 72
-tests and `test_package_macos_identity.py` 3 tests pass;
-`test_distribution.py` ran 45 with one skipped and one error,
-`test_runtime_inline_model_texels`, whose `gcc -m32` compile does not work
-here and fails the same way without this change. The existing
-`build/mac/release` tree packaged ad hoc, the no-ROM `check` of the image
-gave `package_macos: OK (5 checks)`, `codesign --verify --deep --strict`
-passed on the bundle, which held 21 files and listed `package.txt` in its
+also run by CI's `tests` job, since `test_package_macos.py` was one line under
+the length limit. Validation on the Mac: `test_package_macos.py` 72 tests and
+`test_package_macos_identity.py` 3 tests pass; `test_distribution.py` ran 45
+with one skipped and one error, `test_runtime_inline_model_texels`, whose
+`gcc -m32` compile does not work here and fails the same way without this
+change. The existing `build/mac/release` tree packaged ad hoc, the no-ROM
+`check` of the image gave `package_macos: OK (5 checks)`,
+`codesign --verify --deep --strict` passed on the bundle, which held 21
+files and listed `package.txt` in its
 sealed resources, and a copy with one byte added to that file was refused by
 both `bundle_problems` and `codesign`. Nothing was notarized or signed with
 a keychain identity.
@@ -993,21 +994,21 @@ plan. No game file changed.
 
 **UPD-006: planned (2026-12-26), being built.**
 [Its task plan](../scripts/port/self_update_upd_006.md) was approved by the
-owner on 2026-12-26, with its six departures from the design. It was written from a reading of the updater's code
-against the design, which found that the code as built does not fit a whole
-app in these ways: between the design's two renames no app is at the
-install's path, so a process killed there could not be undone; every delete
-handles a file or an empty folder, never a kept or staged app; the
-writability probe would write `.update-write-test` inside the signed app, in
-`Contents/MacOS`; recovery takes no lock, and every Mac copy shares one
-`Data/Updates/`; the journal's `placed` line must equal the executable's
-path and the kept copy's place is derived, not recorded; `package.txt` is
-looked for beside the executable; and an install that ends during a mission
-swaps under the running game. The plan's seven tasks answer each, and it
-departs from the design in six places, listed at its top for the owner: an
-exchange (`renamex_np`, `RENAME_SWAP`) tried before the two renames; no copy
-for an app on another disk; no swap during a mission; the updater's own
-`execv` restart; a kept app named `previous`; and the player-data rule
+owner on 2026-12-26, with its six departures from the design. It was written
+from a reading of the updater's code against the design, which found that the
+code as built does not fit a whole app in these ways: between the design's two
+renames no app is at the install's path, so a process killed there could not
+be undone; every delete handles a file or an empty folder, never a kept or
+staged app; the writability probe would write `.update-write-test` inside the
+signed app, in `Contents/MacOS`; recovery takes no lock, and every Mac copy
+shares one `Data/Updates/`; the journal's `placed` line must equal the
+executable's path and the kept copy's place is derived, not recorded;
+`package.txt` is looked for beside the executable; and an install that ends
+during a mission swaps under the running game. The plan's seven tasks answer
+each, and it departs from the design in six places, listed at its top for the
+owner: an exchange (`renamex_np`, `RENAME_SWAP`) tried before the two renames;
+no copy for an app on another disk; no swap during a mission; the updater's
+own `execv` restart; a kept app named `previous`; and the player-data rule
 applied under `Contents/Resources/`. None of that is measured or built.
 
 *The nine questions above, as the plan settles them.* 1: UPD-006's own
@@ -1041,7 +1042,8 @@ asked. With `bundle` set, `package.txt` is read from the app's
 `Contents/Resources`; a bundle flavor without `bundle` is "this copy has no
 package.txt" and without `verify` "no signature check". A check reports a
 newer build, but an install fails with "not built yet" before it downloads
-the package or writes in the app: no Mac copy can update itself. The
+the package or writes in the app (Task 2, below, has since moved that stop
+to after the signature check): no Mac copy can update itself. The
 harness's shared declarations are in
 [`test_update.h`](../scripts/port/test_update.h), the bundle's tests in
 [`test_update_bundle.c`](../scripts/port/test_update_bundle.c), and
@@ -1053,3 +1055,33 @@ passes (64-bit only here), as do `test_package_macos_archive.py` (26),
 `test_distribution.py` runs 45 with one skip and one error,
 `test_runtime_inline_model_texels`, which needs `gcc -m32`. Not run: a GCC,
 32-bit or Windows build.
+
+*UPD-006 Task 2.* A forced install of the bundle kind now downloads the
+archive, stages the app and asks `env->verify` about it, then still fails
+with "not built yet" and leaves nothing staged: the swap does not exist.
+The new file is
+[`port_update_bundle.c`](../port/src/port_update_bundle.c), in
+`UPDATER_SRC`, with large-file `stat` in the 32-bit Linux build as the
+other updater files that need it have. `portUpdateBundleStage` empties
+`Data/Updates/<tag>/staged/`, writes every entry of the archive, reads
+`Contents/Resources/package.txt` back from the staged app, which must name
+this install's flavor, and only then calls the check with the staged app's
+path. An entry must be a safe path under `Iron Sights.app/Contents/` and,
+under `Contents/Resources/` in any letter case (a Mac's disk ignores it),
+one a package may install, so never `midas.ini` nor anything in `Data/` but
+its README and `shaders_base.txt`; any other is "unsafe path NAME". A
+refusal at any point removes `staged/`, and the installed app is not
+written to: the writable-folder probe is skipped for this kind.
+`portUpdateRemoveTree` refuses a path that is not strictly inside the
+updates folder (the folder itself, `..` or an empty part, a sibling such as
+`Data/Updates-old`) and one reached through a link below that folder; it
+removes a link itself, at any depth, and never what it points to. On
+Windows both functions do nothing and return 0. An installed app whose
+`package.txt` names another kind's flavor is "this copy has no
+package.txt". The fixture's Mac sums now list the disk image first, as a
+release's do, and it has six Mac archives that must be refused. On the Mac:
+`test_update.sh` passes (64-bit only here); broken on purpose, the link,
+path, letter-case, flavor and clearing rules each fail it.
+`test_package_macos_archive.py` passes (26); `test_distribution.py` runs 45
+with one skip and one error, `test_runtime_inline_model_texels`, which
+needs `gcc -m32`. No GCC, 32-bit or Windows build of it has been made yet.

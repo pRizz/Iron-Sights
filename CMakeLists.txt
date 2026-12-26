@@ -542,7 +542,8 @@ endif()
 set(UPDATER_SRC ${CMAKE_SOURCE_DIR}/port/src/port_update.c ${CMAKE_SOURCE_DIR}/port/src/port_update_core.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_archive.c ${CMAKE_SOURCE_DIR}/port/src/port_update_files.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_sha256.c ${CMAKE_SOURCE_DIR}/port/src/port_update_startup.c
-    ${CMAKE_SOURCE_DIR}/port/src/port_update_swap.c ${CMAKE_SOURCE_DIR}/port/src/port_update_ui.c)
+    ${CMAKE_SOURCE_DIR}/port/src/port_update_swap.c ${CMAKE_SOURCE_DIR}/port/src/port_update_ui.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_update_bundle.c)
 # RetroAchievements (port_ra.h, FORK-136): the client's C files and the
 # rcheevos files they need (port/third_party/rcheevos/VENDORED.md). The
 # GE_VIDEO block below keeps them only where GE_RETROACHIEVEMENTS builds them.
@@ -994,6 +995,7 @@ if(GE_VIDEO)
             # no .old copies, no NAME.edited, obsolete files left (UPD-004).
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_update_files.c
                 ${CMAKE_SOURCE_DIR}/port/src/port_update_startup.c
+                ${CMAKE_SOURCE_DIR}/port/src/port_update_bundle.c
                 APPEND PROPERTY COMPILE_DEFINITIONS _FILE_OFFSET_BITS=64 _TIME_BITS=64)
         endif()
         add_library(ge_update_http OBJECT port/src/port_update_http.cpp)

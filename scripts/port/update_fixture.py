@@ -29,6 +29,7 @@ INSTALLED_BUILD = 100
 NEW_BUILD = 200
 TAG = "build-200.1-0123456789ab"
 TAR_FOLDER = "Iron-Sights-linux-x86_64"
+MAC_IMAGE = "Iron-Sights-macos-arm64.dmg"
 # Past tar's 100-byte name field, as a bundled library's licence path can be: a pax header.
 LONG_PATH = "licenses/" + "a-long-bundled-package-name-" * 5 + "/copyright"
 
@@ -78,9 +79,9 @@ def write(path, data):
     path.write_bytes(data)
 
 
-def release(root, name, build=NEW_BUILD, ci=True, windows=None, tarball=None, appimage=b"new appimage"):
-    """One release folder: the Windows x86 zip, the x86_64 tarball and AppImage and the Mac's update
-    archive, their sums and build info."""
+def release(root, name, build=NEW_BUILD, ci=True, windows=None, tarball=None, appimage=b"new appimage", mac=None):
+    """One release folder: the Windows x86 zip, the x86_64 tarball and AppImage, the Mac's disk image and
+    update archive (of the app files MAC), their sums and build info."""
     folder = root / name
     windows = windows if windows is not None else zip_bytes(files_of("new", "windows-x86-zip",
                                                                      {"new-only.txt": b"added"}))
@@ -94,9 +95,12 @@ def release(root, name, build=NEW_BUILD, ci=True, windows=None, tarball=None, ap
     write(folder / "SHA256SUMS-linux-x86_64.txt", (f"{sha(tarball)}  Iron-Sights-linux-x86_64.tar.gz\n"
                                                    f"{sha(appimage)}  Iron-Sights-linux-x86_64.AppImage\n").encode())
     asset, mac_sums, mac_info = package_identity.FLAVORS[package_macos_checks.FLAVOR]
-    mac = package_macos_checks.update_archive_bytes(mac_app("new"))
-    write(folder / asset, mac)
-    write(folder / mac_sums, f"{sha(mac)}  {asset}\n".encode())
+    archive = package_macos_checks.update_archive_bytes(mac if mac is not None else mac_app("new"))
+    image = b"new disk image"
+    write(folder / MAC_IMAGE, image)
+    write(folder / asset, archive)
+    # The image first, as in a real release.
+    write(folder / mac_sums, f"{sha(image)}  {MAC_IMAGE}\n{sha(archive)}  {asset}\n".encode())
     info = dict(schema=1, build_number=build, ci=ci, dirty=False,
                 release_url=f"https://example.test/{name}/releases/tag/{TAG}")
     for build_info in ("build-info.json", "linux-x86_64-build-info.json", mac_info):
@@ -116,7 +120,7 @@ def install(root, name, flavor):
         write(folder / "Iron-Sights.AppImage", b"old appimage")
 
 
-def mac_app(version):
+def mac_app(version, flavor=package_macos_checks.FLAVOR):
     """A small Mac app's files of VERSION, as package_macos_checks.update_archive_bytes takes them:
     the game and its library are executable, and the shader list is in Contents/Resources/Data."""
     def file(what, executable=False):
@@ -124,7 +128,7 @@ def mac_app(version):
     return {"Contents/Info.plist": file("plist"), "Contents/MacOS/IronSights": file("game", True),
             "Contents/Frameworks/libSDL2-2.0.0.dylib": file("library", True),
             f"Contents/{package_macos_checks.PACKAGE_TXT}":
-                (package_identity.text(package_macos_checks.FLAVOR), False),
+                (package_identity.text(flavor), False),
             "Contents/Resources/Data/shaders_base.txt": file("shaders"),
             "Contents/_CodeSignature/CodeResources": file("seal")}
 
@@ -152,7 +156,13 @@ def make(root):
     release(root, "badinner", windows=zip_bytes(bad))
     unsafe = files_of("new", "windows-x86-zip", {"../evil.txt": b"outside"})
     release(root, "unsafe", windows=zip_bytes(unsafe))
-    release(root, "wrongflavor", windows=zip_bytes(files_of("new", "windows-x64-zip")))
+    release(root, "wrongflavor", windows=zip_bytes(files_of("new", "windows-x64-zip")),
+            mac=mac_app("new", "linux-x86_64-tar"))
+    # Each with one entry a Mac app's package may not hold. The Mac's disk ignores case.
+    for name, path in (("mac-outside", "beside.txt"), ("mac-saves", "Contents/Resources/Data/Saves/x"),
+                       ("mac-ini", "Contents/Resources/midas.ini"), ("mac-case", "Contents/resources/DATA/Saves/x"),
+                       ("mac-parent", "Contents/../../evil.txt")):
+        release(root, name, mac={**mac_app("new"), path: (b"refused", False)})
     saves = files_of("new", "windows-x86-zip", {"Data/Saves/eeprom.bin": b"a package must not replace saves"})
     release(root, "saves", windows=zip_bytes(saves))
     for name in ("zip-install", "zip-rollback", "zip-failmid", "zip-throttle", "zip-bad", "zip-interrupted",
@@ -160,8 +170,11 @@ def make(root):
         install(root, name, "windows-x86-zip")
     install(root, "tar-install", "linux-x86_64-tar")
     install(root, "appimage-install", "linux-x86_64-appimage")
-    for name in ("found", "nobundle", "noverify", "appimage", "notbuilt"):
+    for name in ("found", "nobundle", "noverify", "appimage", "notbuilt", "otherflavor", "removetree", "staged",
+                 "refusedsign", "stray", "refusals"):
         mac_install(root, name)
+    write(root / "mac otherflavor/Apps/Iron Sights.app/Contents" / package_macos_checks.PACKAGE_TXT,
+          package_identity.text("linux-x86_64-tar"))
     write(root / "mac-app.tar.gz", package_macos_checks.update_archive_bytes(mac_app("new")))
     write(root / "flavors.txt", "".join(f"{name} {asset} {sums} {info}\n" for name, (asset, sums, info)
                                         in sorted(package_identity.FLAVORS.items())).encode())

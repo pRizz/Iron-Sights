@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "port_update.h"
+#include "port_update_bundle.h"
 #include "port_update_files.h"
 
 #define SMALL_LIMIT (64u * 1024u)
@@ -204,21 +205,32 @@ static int eachEntry(const struct PortUpdateFlavor *flavor, const unsigned char 
     return portUpdateTarEach(data, size, fn, user, err, errsize);
 }
 
+/* The archive at path, a tarball's gunzipped; NULL with err. free() it. */
+static unsigned char *readArchive(const struct PortUpdateFlavor *flavor, const char *path, size_t *size,
+                                  char *err, size_t errsize)
+{
+    size_t fileSize;
+    unsigned char *file = portUpdateReadFile(path, PACKAGE_LIMIT, &fileSize), *tar = NULL;
+
+    if (file == NULL || flavor->kind == PORT_UPDATE_KIND_ZIP) {
+        *size = fileSize;
+        return file;
+    }
+    if (!portUpdateGunzip(file, fileSize, &tar, size, err, errsize)) {
+        tar = NULL;
+    }
+    free(file);
+    return tar;
+}
+
 /* The package at path, unpacked into stage->dir after both lists are read. */
 static int unpack(struct Stage *stage, const char *path, char *msg, size_t msgsize)
 {
-    size_t size, tarSize;
-    unsigned char *file = portUpdateReadFile(path, PACKAGE_LIMIT, &size), *tar = NULL;
-    const unsigned char *entries = file;
+    size_t size;
     char err[160] = "";
-    int ok = file != NULL;
+    unsigned char *entries = readArchive(stage->flavor, path, &size, err, sizeof(err));
+    int ok = entries != NULL;
 
-    if (ok && (stage->flavor->kind == PORT_UPDATE_KIND_TARGZ ||
-               stage->flavor->kind == PORT_UPDATE_KIND_BUNDLE)) {
-        ok = portUpdateGunzip(file, size, &tar, &tarSize, err, sizeof(err));
-        entries = tar;
-        size = tarSize;
-    }
     ok = ok && eachEntry(stage->flavor, entries, size, collectLists, stage, err, sizeof(err));
     if (ok && (stage->sums == NULL || portUpdateFlavorFromPackage(stage->package) != stage->flavor)) {
         snprintf(err, sizeof(err), "the package is not a %s with SHA256SUMS.txt", stage->flavor->name);
@@ -229,8 +241,7 @@ static int unpack(struct Stage *stage, const char *path, char *msg, size_t msgsi
         snprintf(err, sizeof(err), "the package lacks files its SHA256SUMS.txt lists");
         ok = 0;
     }
-    free(tar);
-    free(file);
+    free(entries);
     if (!ok) {
         say(msg, msgsize, "cannot unpack", stage->error[0] != '\0' ? stage->error : err);
     }
@@ -277,6 +288,10 @@ static const struct PortUpdateFlavor *installedFlavor(const struct PortUpdateEnv
     text = portUpdateReadFile(path, 4096, &size);
     flavor = portUpdateFlavorFromPackage(text);
     free(text);
+    /* An app is the bundle kind, and nothing else is. */
+    if (flavor != NULL && (flavor->kind == PORT_UPDATE_KIND_BUNDLE) != (env->bundle != NULL)) {
+        return NULL;
+    }
     return flavor;
 }
 
@@ -389,6 +404,29 @@ static int installPackage(struct Run *run, char *msg, size_t msgsize)
     return ok;
 }
 
+/* The whole app: staged and its signature asked for. The swap is not built, so
+ * this never succeeds and leaves nothing staged. */
+static int installBundle(struct Run *run, char *msg, size_t msgsize)
+{
+    char app[PORT_UPDATE_PATH], stagedDir[PORT_UPDATE_PATH], err[160] = "";
+    size_t size;
+    unsigned char *tar = readArchive(run->flavor, run->package, &size, err, sizeof(err));
+
+    if (tar == NULL) {
+        say(msg, msgsize, "cannot unpack", err);
+    } else if (portUpdateBundleStage(run->env, &run->paths, run->flavor, tar, size, run->tagDir, app, sizeof(app),
+                                     msg, msgsize)) {
+        say(msg, msgsize, "not built yet", NULL);
+        if (portUpdateJoin(stagedDir, sizeof(stagedDir), run->tagDir, "staged")) {
+            portUpdateRemoveTree(run->paths.dir, stagedDir);
+        }
+    }
+    free(tar);
+    portUpdateRemove(run->package);
+    portUpdateRemoveDir(run->tagDir);
+    return 0;
+}
+
 /* The reasons a copy can never update itself; fills run's flavor and paths. */
 static int eligible(struct Run *run, char *msg, size_t msgsize)
 {
@@ -404,8 +442,8 @@ static int eligible(struct Run *run, char *msg, size_t msgsize)
         say(msg, msgsize, "an AppImage build without $APPIMAGE", NULL);
         return 0;
     }
-    if (run->flavor->kind == PORT_UPDATE_KIND_BUNDLE && (env->bundle == NULL || env->verify == NULL)) {
-        say(msg, msgsize, env->bundle == NULL ? "this copy has no package.txt" : "no signature check", NULL);
+    if (run->flavor->kind == PORT_UPDATE_KIND_BUNDLE && env->verify == NULL) {
+        say(msg, msgsize, "no signature check", NULL);
         return 0;
     }
     return 1;
@@ -453,13 +491,10 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
         say(msg, msgsize, "a newer build is available", number);
         return finish(&run, PORT_UPDATE_AVAILABLE, msg);
     }
-    /* Ahead of the writable probe below, which would write inside the app. */
-    if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE) {
-        say(msg, msgsize, "not built yet", NULL);
-        return finish(&run, PORT_UPDATE_FAILED, msg);
-    }
     target = run.flavor->kind == PORT_UPDATE_KIND_APPIMAGE ? env->appimage : env->exe_dir;
-    if (run.flavor->kind != PORT_UPDATE_KIND_APPIMAGE && !portUpdateFolderWritable(target)) {
+    /* Never a bundle: the probe would write inside the signed app. */
+    if (run.flavor->kind != PORT_UPDATE_KIND_APPIMAGE && run.flavor->kind != PORT_UPDATE_KIND_BUNDLE &&
+        !portUpdateFolderWritable(target)) {
         say(msg, msgsize, "the game's folder is not writable", target);
         return finish(&run, PORT_UPDATE_FAILED, msg);
     }
@@ -503,6 +538,8 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
         if (!ok) {
             portUpdateRemove(run.package);
         }
+    } else if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE) {
+        ok = installBundle(&run, msg, msgsize);
     } else {
         ok = installPackage(&run, msg, msgsize);
     }
