@@ -3,7 +3,9 @@
 **Status:** Implemented on 2026-11-08 and built for Windows; a scripted Dam
 capture confirmed the look at 100/200/400%. The texture fix of 2026-12-22
 (below) is built for Windows; the owner play-tested it and approved it on
-2026-12-23. Linux and browser builds not run locally.
+2026-12-23. The renderer fix of 2026-12-26 (below) is built for Windows and
+checked by captures; the owner play-tested it and approved it that day. Linux
+and browser builds not run locally.
 
 Inherited behaviour: every bullet tracer (the player's, guards',
 multiplayer characters' and autoguns') is one camera-facing strip drawn by
@@ -135,6 +137,48 @@ pointer-type check passed over `build/lp64/gate` and `build/lp64/gate-video`
 in the x86_64 container, as did `lp64_casts.py check` and
 `lp64_overlays.py check --no-defects` on the host.
 
+**Broken-up tracers after a detail-textured surface (2026-12-26).** Guards'
+tracers on Surface switched, for seconds at a time, between a clean line and
+a wide strip of blotchy orange and white segments; at 100% the strip was flat
+orange with its white line on an edge. The fault was in the renderer, not in
+the tracer's shape, vertices or texture coordinates, which were right in the
+bad frames.
+
+- A room surface with a detail texture sets the RDP's detail mode
+  (`G_TD_DETAIL`), and neither `texSelect` nor the tracer draw clears it, so
+  a guard's tracer is drawn in that mode whenever such a surface was the last
+  to set it. The mode comes and goes with the rooms in view, hence the
+  seconds. The player's own tracer, drawn later with the gun, did not have it.
+- In detail mode a draw samples tile 1 as well as tile 0: for the tracer, the
+  8x16 level of its 16x32 RGBA32 image. `import_texture` (`gfx_pc.cpp`) found
+  a level's bytes at 8 a TMEM word. A 32-bit texel lies half in each half of
+  TMEM, so a word of its tile's address stands for 16 bytes; at 8, the small
+  level was read from the middle of the large one, at half its row length,
+  which gives the repeated slanted segments. It now takes 16 for a 32-bit
+  tile and 8 for every other size, as before. The address is inherited from
+  upstream; upstream's build was not run to see the fault there.
+- The detail mode is left as the game leaves it. With its level read
+  correctly such a tracer has a slightly softer white core than one drawn
+  without the mode, and the rest is the same; clearing it would change what
+  100% draws and the state of the draws that follow.
+- Only a 32-bit image with its levels, drawn in detail mode, takes the new
+  path: other sizes, and draws outside that mode (which use level 0 and the
+  GPU's own levels), read the same bytes as before. The change is one
+  comparison when a texture is imported, with no change to triangles, draw
+  calls or shaders, so it was not benchmarked.
+
+Checked with hidden Windows captures, before and after, at 1920x1081. Surface
+(Relentless 5x forced, Enemy X-Ray and Boxes on, `GE_SEED=1`,
+`GE_FIXEDTICK=1`): the bad tracers of frames 795, 861, 945, 987, 1164 and 1176
+are clean lines after, at 200%, and those of 861, 945, 987, 1164 and 1176 at
+100%. X-Ray, Boxes, Snow Impacts and Tracer Strength each made no difference
+to the fault before. A 2,300-frame run without the fixed tick, as in the
+report, showed only clean tracers in the frames with the most tracer colour.
+Dam, Runway and Streets, 72 pictures each: no pixel differed by more than 1 of
+255, which two runs of one build also show. The late-load lines name the same
+first-use shaders in both. The pictures were deleted afterwards. No ROM-free
+test covers this import path.
+
 - **Hook.** `sub_GAME_7F061E18` scales `radius` and `dist` after the per-item
   radius, cuts the streak to the part in front of the camera (returning
   without drawing when none is), rewrites the four strip vertices with `portTracerShapeStrip` (the
@@ -154,7 +198,8 @@ in the x86_64 container, as did `lp64_casts.py check` and
 - **Input.** An ordinary percentage row, so keyboard, mouse, gamepad and touch
   adjust it like any other.
 
-**Sources:** [tracer module](../port/src/port_tracers.c) and its
+**Sources:** [texture import](../port/fast3d/gfx_pc.cpp) (the 32-bit level's
+address); [tracer module](../port/src/port_tracers.c) and its
 [header](../port/include/port_tracers.h); draw hook in [gunfire.c](../src/game/gunfire.c);
 option bridge in [joy_port.c](../port/src/joy_port.c), rows in
 [port_options.c](../port/src/port_options.c), [front.c](../src/game/front.c) and

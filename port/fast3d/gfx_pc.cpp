@@ -3329,16 +3329,20 @@ static void import_texture(int i, int tile, bool importReplacement) {
          * points into it by its tmem field. Address each level at its real
          * TMEM offset, or every level shares tile 0's cache entry. */
         const GeTmemBlock* blk = ge_tmem_find_block(rdp.texture_tile[tile].tmem);
+        /* FORK-062: a 32-bit texel lies half in each half of TMEM, so one of its
+         * tile's TMEM words stands for 16 bytes of the image, not 8. At 8, a
+         * tracer's 8x16 level was read from the middle of its 16x32 one. */
+        const uint32_t word_bytes = siz == G_IM_SIZ_32b ? 16 : 8;
         if (blk != NULL) {
             /* resolve against the block that actually LOADED this TMEM
              * range - not necessarily the most recent load (base+detail
              * dual-texture draws) */
-            loaded_texture.addr = blk->addr + (uint32_t)(rdp.texture_tile[tile].tmem - blk->tmem) * 8;
+            loaded_texture.addr = blk->addr + (uint32_t)(rdp.texture_tile[tile].tmem - blk->tmem) * word_bytes;
         } else {
             uint16_t tmem_delta = (rdp.tex_lod && rdp.texture_tile[tile].tmem > rdp.texture_to_load.tmem)
                                       ? (uint16_t)(rdp.texture_tile[tile].tmem - rdp.texture_to_load.tmem)
                                       : 0;
-            loaded_texture.addr = rdp.texture_to_load.addr + (uint32_t)tmem_delta * 8;
+            loaded_texture.addr = rdp.texture_to_load.addr + (uint32_t)tmem_delta * word_bytes;
         }
         loaded_texture.line_size_bytes = rdp.texture_tile[tile].line_size_bytes;
         loaded_texture.full_image_line_size_bytes = rdp.texture_tile[tile].line_size_bytes;
