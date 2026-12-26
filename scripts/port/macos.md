@@ -974,7 +974,8 @@ else: no background and no arranged window. On macOS 27 `hdiutil create`,
 `diskutil image`; they still work.
 
 **The update archive** (UPD-005) is the finished app again, as the
-`.tar.gz` the in-game updater's readers take; no Mac build reads it yet.
+`.tar.gz` the in-game updater's readers take; no Mac build that players get
+reads it yet.
 Its form is fixed in `package_macos_archive.py`: one top folder, `Iron
 Sights.app`, its folders and then its files in sorted order, modes 755 or
 644, no owner and no time, so the same app gives the same bytes. The
@@ -1230,5 +1231,8 @@ release's notes have a macOS paragraph; the image's `START-HERE.txt` is
   the no-ROM box: a player puts the ROM in the `Data` folder the box
   names.
 - An updater (MAC-006's decision 5): the game never checks for a new
-  build; a player downloads each one and replaces the app.
+  build; a player downloads each one and replaces the app. The code for one
+  is built only with `GE_MAC_UPDATER=ON`, which is off by default and which
+  the packager refuses until UPD-008 ("The updater's end-to-end run" and
+  "The package", above).
 - Suspend points, as every 64-bit build.

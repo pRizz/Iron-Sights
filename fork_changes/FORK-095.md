@@ -27,7 +27,8 @@ because the player already downloaded the game from GitHub; System > Updates
 turns checks off. The held launch allows 5 s for the check and gives up on a
 download after 15 s without progress. `AGENTS.md`'s Repo-Local Guidance
 points to the plan. The Mac's updater was planned on 2026-12-26 as UPD-005
-to UPD-008 (below); the game has no code for it yet. UPD-005 (the
+to UPD-008 (below). UPD-006 (the swap) is done (2026-12-26), behind the CMake
+option `GE_MAC_UPDATER`, which is off: no Mac release has it. UPD-005 (the
 measurements and the release file) is done (2026-12-26): from
 `build-787.1-3c87eade904a` on, CI releases the notarized app as
 `Iron-Sights-macos-arm64-update.tar.gz` too, with `package.txt` in the
@@ -45,7 +46,7 @@ stay untouched. A new build that fails to reach the legal screen puts the old
 files back by itself. Local, dirty and comparison builds never update. The web
 build is out of scope, and macOS was until 2026-12-26. The plan has four
 milestones for Windows and Linux (UPD-001 to UPD-004), four for macOS
-(UPD-005 to UPD-008, with UPD-005 done) and a status table.
+(UPD-005 to UPD-008, with UPD-005 and UPD-006 done) and a status table.
 
 **UPD-001: package identity.** Every player package now has `package.txt`
 beside its executable (`schema=1`, `flavor=`, one of `windows-x86-zip`,
@@ -992,7 +993,8 @@ macOS job. The rest is records: the limits above, the status row, the
 Mac in [`releases.md`](../scripts/port/releases.md), and a note in the task
 plan. No game file changed.
 
-**UPD-006: planned (2026-12-26), being built.**
+**UPD-006: planned (2026-12-26), since built** ("UPD-006: done", at the end
+of this file, is its close).
 [Its task plan](../scripts/port/self_update_upd_006.md) was approved by the
 owner on 2026-12-26, with its six departures from the design. It was written
 from a reading of the updater's code against the design, which found that the
@@ -1009,7 +1011,8 @@ each, and it departs from the design in six places, listed at its top for the
 owner: an exchange (`renamex_np`, `RENAME_SWAP`) tried before the two renames;
 no copy for an app on another disk; no swap during a mission; the updater's
 own `execv` restart; a kept app named `previous`; and the player-data rule
-applied under `Contents/Resources/`. None of that is measured or built.
+applied under `Contents/Resources/`. None of that was measured or built when
+the plan was approved.
 
 *The nine questions above, as the plan settles them.* 1: UPD-006's own
 end-to-end run is the restart's measurement, hidden, with one visible run
@@ -1343,9 +1346,12 @@ the game. Smaller: `has_updater` now follows CMake's condition (video, no
 threads could have done at once. `test_update_gate.c` asks every state with
 every event, both orders of the race and all sixteen answers of the install
 rule; each rule, removed, fails a test. The compare-and-swap loop, the wait
-and the launch's choice around them have no test of their own yet. On the Mac
-used, `/usr/bin` reports the same disk number as the player's folders, so the
-disk test's refused case is `/dev`.
+and the launch's choice around them have no test of their own yet. The disk
+test's refused case is `/dev`. It had a second one, `/usr/bin`, which was
+removed at the close: `/usr/bin` shares the home folder's disk number on this
+Mac and on CI's runner, so the case only printed that it was skipped, and
+`macos_harnesses.sh`, which refuses a skip not on its list, failed CI's macOS
+job once for it (the run for `ab674513`).
 
 *UPD-006 Task 6.* A real Mac game has now replaced itself, on one Mac
 (macOS 27.2.1, Apple Silicon), hidden and development-signed.
@@ -1442,3 +1448,72 @@ exit status alone, and the Dock check could pass with nothing sampled. The
 tool now also refuses a ROM or a build inside the folder it empties, and ends
 with a message, without a certificate's name or hash, when a tool it runs
 fails or hangs. Each new check has a test in which it fails.
+
+**UPD-006: done (2026-12-26).** A macOS video build configured with
+`GE_MAC_UPDATER=ON` finds a newer build, downloads its archive, checks the
+owner's signature, swaps its whole app, restarts into it and confirms it at
+the legal screen, and puts the previous app back at the third start that never
+got there. The option is off by default and the packager refuses a build that
+has it, so no Mac release updates itself. The six tasks above have the detail,
+and [the plan](../scripts/port/self_update_plan.md#macos-upd-005-to-upd-008)
+is brought into line with the code, each changed sentence marked. The last
+full end-to-end run passed its 7 cases and 139 checks in 150 s. Its game was
+built from Task 6's fix before that was committed and moved onto newer commits
+of other work; no updater source changed in the move.
+
+*The closing checks,* on the one Mac (macOS 27.2.1), at `ab674513` unless a
+line says otherwise. The close itself changes one comment in
+`port_update_startup.c`, a case of `test_macos_update.c` and documents:
+
+- The 64-bit gate, in the aarch64 container (GCC 13.3): 411 files headless and
+  466 with video, 0 failed; 0 narrowings; 3 unprototyped calls, all allowed;
+  pointer types as pinned. `lp64_casts.py check`: 24 casts, all allowed.
+  `lp64_overlays.py check --no-defects`: 1670 sites, all reviewed.
+  `test_update.sh` passed there at 64 bits, and at 32 and 64 in the x86 image,
+  with the two renames only.
+- `macos_harnesses.sh`: at `ab674513` 69 harnesses passed, 2 were skipped by
+  name and 1 failed: `test_macos_host` printed a skip that is not on the list,
+  as on CI (Task 5's review, above). With that case removed: 70 passed, 2
+  skipped by name (`test_web_touch`, no emcc; `test_xwayland_pointer`, Linux
+  only), 0 failed (77 s).
+- The platform check: 16 cases on the default video tree (104 s), 7 on the
+  headless one (2 s).
+- The package: a default release tree was packaged ad hoc, and
+  `package_macos.py check` with the ROM passed its 6 checks (291 s), the 20
+  missions among them. The game in the package has 15,996 symbols and none
+  named `portUpdate`, none of five strings looked for that the updater's build
+  holds, and no link to Security. The notarization parts of the check
+  (`stapler`, `spctl`) do not run on such a package. `build/mac/update-test`
+  was refused ("is an updater test build (GE_UPDATE_TEST=ON): it is never
+  shipped") and nothing was written.
+- The crash cases, `test_sentry_macos.py`, on that package: 9 cases passed (13
+  s), against its loopback receiver.
+- `late_load_audit.py` on Dam, original textures, hidden, twice each for the
+  default video tree and one with the updater: the same 1542 late events by
+  kind and name, no shader among them and no frame over budget. That game is a
+  local build in no app, so its updater stopped at "a local build never
+  updates" and made no check.
+
+*Not seen:* what the window and the Dock do across the restart. The owner has
+not given leave for a visible run; the hidden runs showed the process, its
+path and the app's bytes.
+
+*Not measured:*
+
+- the exchange and the swap by the game in an Applications folder;
+- a standard account, another Mac or another macOS version;
+- a Developer ID build's own requirement: the test apps were
+  development-signed;
+- a real kill in mid-swap or a loss of power: the harness simulates those
+  deaths, and the end-to-end run killed a process only once its swap was done;
+- an app on another disk, or a swap the system refuses, in a real game;
+- the 10 second deadline of a mission's wait running out;
+- a Windows run of `update_e2e.py` since its `serve` gained an argument;
+- CI's MinGW x64 gate and the release run for these commits, which are
+  reported from CI and not from this Mac.
+
+*Open:* `build/mac/update-test`, `update-e2e`, `updater`, `release`, `video`,
+`headless`, `deps` and `update-probe` are kept for now, ignored by Git: a
+review of the whole milestone follows, the visible run may still be wanted,
+and the probe's two notarized builds are for UPD-007. What else UPD-006 leaves
+for UPD-007 is listed under that milestone in the plan.

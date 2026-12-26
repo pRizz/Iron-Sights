@@ -500,29 +500,19 @@ static void aPathWithoutAParentOrAnAppIsNot(const char *work)
 
 static void onlyPathsOnOneDiskAreOnTheSameDisk(const char *work)
 {
-    static const char system[] = "/usr/bin";
     char folder[PATH_MAX];
     char missing[PATH_MAX];
-    struct stat here;
-    struct stat there;
 
     puts("two paths on one disk are on the same one; another disk's, or a missing one, is not");
     /* Arrange */
     makePath(folder, "%s/same disk", work);
     makePath(missing, "%s/same disk/missing", work);
     SETUP(mkdir(folder, 0755) == 0);
-    SETUP(stat(work, &here) == 0 && stat(system, &there) == 0);
     /* Act and assert */
     CHECK(portMacSameDisk(work, folder) == 1);
     CHECK(portMacSameDisk(missing, folder) == 0);
     CHECK(portMacSameDisk(folder, missing) == 0);
     CHECK(portMacSameDisk(work, "/dev") == 0);  /* a file system of its own on every Mac */
-    if (here.st_dev == there.st_dev)
-    {
-        printf("note: %s is on the test's own disk here: that case is skipped\n", system);
-        return;
-    }
-    CHECK(portMacSameDisk(work, system) == 0);
 }
 
 int main(int argc, char **argv)

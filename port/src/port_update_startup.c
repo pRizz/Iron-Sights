@@ -49,7 +49,7 @@ static int sLaunch, sLaunchForce;
  * worker can run. */
 #ifdef __APPLE__
 #define NOTE_ROOT (sReady ? sRoot : portRootPath(""))
-static _Thread_local int tOnWorker;  /* set while verifyApp notes */
+static _Thread_local int tOnWorker;  /* set around a note that must not rotate the log */
 #else
 #define NOTE_ROOT portRootPath("")
 #endif
