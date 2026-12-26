@@ -14,6 +14,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_macos_checks as checks  # noqa: E402  (beside this file)
 import update_probe as probe  # noqa: E402
+import update_probe_core as core  # noqa: E402
 import update_probe_reading as reading  # noqa: E402
 
 LINE = "version=1 pid=77 self=/A p/P.app verb=swap-bundle result=errno:13:EACCES ms=2\n"
@@ -22,7 +23,7 @@ LINE = "version=1 pid=77 self=/A p/P.app verb=swap-bundle result=errno:13:EACCES
 class Texts(unittest.TestCase):
     def test_a_command_is_tab_separated_and_one_a_line(self):
         # Act
-        text = probe.command_text([("swap-bundle", "/a b/x.app", "/k"), ("verify", "/v.app")])
+        text = core.command_text([("swap-bundle", "/a b/x.app", "/k"), ("verify", "/v.app")])
 
         # Assert
         self.assertEqual(text, "swap-bundle\t/a b/x.app\t/k\nverify\t/v.app\n")
@@ -31,7 +32,7 @@ class Texts(unittest.TestCase):
         # Act and assert
         for field in ("/a\tb", "/a\nb"):
             with self.assertRaises(ValueError):
-                probe.command_text([("verify", field)])
+                core.command_text([("verify", field)])
 
     def test_a_report_line_is_read_into_its_fields(self):
         # Act and assert
@@ -43,15 +44,11 @@ class Texts(unittest.TestCase):
         with self.assertRaises(ValueError):
             probe.parse_report(LINE + "version=1 pid=77\n")
 
-    def test_the_quarantine_value_is_a_browser_download(self):
-        # Act and assert
-        self.assertEqual(probe.quarantine_value(0x65000000), "0083;65000000;Safari;")
-
 
 class Starting(unittest.TestCase):
     def test_every_case_starts_the_probe_through_launch_services(self):
         # Act and assert
-        self.assertEqual(probe.open_args(Path("/x/P.app")), ["/usr/bin/open", "-g", "-n", "-W", "/x/P.app"])
+        self.assertEqual(core.open_args(Path("/x/P.app")), ["/usr/bin/open", "-g", "-n", "-W", "/x/P.app"])
 
 
 class Bundle(unittest.TestCase):
@@ -79,7 +76,7 @@ class Cleaning(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
         self.support = root / "support"
-        self.enterContext(mock.patch.object(probe, "SUPPORT", self.support))
+        self.enterContext(mock.patch.object(core, "SUPPORT", self.support))
         self.folders = probe.Folders(root / "build", root / "build/work")
 
     def test_clean_removes_the_copies_the_image_and_the_folder(self):
@@ -237,7 +234,7 @@ class OpenedAgain(unittest.TestCase):
 
     def agrees(self, version: str, **started) -> bool | None:
         """Whether the row for APP, opened when VERSION is expected, agrees; STARTED is what start does."""
-        with mock.patch.object(probe, "start", **started):
+        with mock.patch.object(core, "start", **started):
             return probe.opened_again(self.APP, probe.Folders(Path("/build"), Path("/work")), version).agrees
 
     def line(self, version: str, path: str = "/work/locked/P.app") -> list:
@@ -275,14 +272,14 @@ class Tables(unittest.TestCase):
 
     def test_only_a_row_against_the_design_is_a_problem(self):
         # Act
-        problems = probe.disagreements(self.rows())
+        problems = reading.disagreements(self.rows())
 
         # Assert
         self.assertEqual(problems, ["two: the design expects ok; the probe: no answer; the system: -"])
 
     def test_a_table_says_how_each_row_stands(self):
         # Act
-        endings = [line.split(" | ")[-1] for line in probe.table(self.rows()).splitlines()[2:]]
+        endings = [line.split(" | ")[-1] for line in reading.table(self.rows()).splitlines()[2:]]
 
         # Assert
         self.assertEqual(endings, ["yes |", "NO |", "recorded |"])
@@ -335,7 +332,7 @@ class Leave(unittest.TestCase):
         # Arrange
         measure = mock.Mock(side_effect=probe.ProbeFailed("it had not exited"))
         folders, shown = probe.Folders(Path("/build"), Path("/work")), io.StringIO()
-        self.enterContext(mock.patch.object(probe, "SUPPORT", Path("/no such folder")))
+        self.enterContext(mock.patch.object(core, "SUPPORT", Path("/no such folder")))
         self.enterContext(mock.patch.object(probe, "report_text", return_value=LINE))
 
         # Act

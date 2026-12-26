@@ -21,20 +21,22 @@ verify also needs the game's app, packaged ad hoc and never started:
 
     python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/update-probe/game
 
-A case that writes to an Applications
-folder is refused without --applications, which says that the owner's leave was given. report prints
-the last run's lines. clean removes every copy, image and folder of the probe but the two builds,
-which later cases use; --all removes those too. --check removes nothing and fails while anything the
-same clean would remove is left.
+Two cases are about an installed app (update_probe_installed.py). applications swaps the probe in
+/Applications and in ~/Applications; a case that writes there is refused without --applications, which
+says that the owner's leave was given. quarantine-image makes a disk image marked as a download and
+prints the steps the owner takes with it; report --last 1h then gives what came of them.
+
+report prints the last run's lines. clean removes every copy, image and folder of the probe but the
+two builds, which later cases use; --all removes those too. In an Applications folder it takes only a
+bundle with the probe's identifier, and fails on one that has the probe's name and not that. --check
+removes nothing and fails while anything the same clean would remove is left.
 """
 import argparse
 from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 import plistlib
-import re
 import shutil
 import stat
-import subprocess
 import sys
 import time
 from typing import Callable, NamedTuple
@@ -43,67 +45,20 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from macos_build import deployment_target  # noqa: E402  (beside this file)
 import notarize_macos  # noqa: E402
 import package_macos  # noqa: E402
+import update_probe_core as core  # noqa: E402
+from update_probe_core import (BUNDLE_NAME, EXECUTABLE, IDENTIFIER, IMAGE_NAME, NAME,  # noqa: E402
+                               RUN_SECONDS, SOUND, Folders, ProbeFailed, concluded, empty_place, lay_out,
+                               opened_again, parse_report, report_text, short, start, system_verdict)
+import update_probe_installed as installed  # noqa: E402
 from update_probe_reading import (NO_ANSWER, Row, Seen, accepted, answer, app_info,  # noqa: E402
-                                  disagreements, read_only, refused, table)
+                                  read_only, refused)
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "scripts/port/macos/update_probe.c"
-NAME = "Iron Sights Update Probe"
-BUNDLE_NAME = f"{NAME}.app"
-IMAGE_NAME = f"{NAME}.dmg"
-IDENTIFIER = "io.github.prizz.iron-sights.update-probe"
-EXECUTABLE = "UpdateProbe"
 VERSIONS = (1, 2)
-SUPPORT = Path.home() / "Library/Application Support" / NAME
 OUTPUT = ROOT / "build/mac/update-probe"
-# A launch takes about a second; past this the probe, or Launch Services, has hung.
-RUN_SECONDS = 60
-# The bundle path may hold spaces, so self= runs to " verb=".
-REPORT_LINE = re.compile(r"version=(?P<version>\d+) pid=(?P<pid>\d+) self=(?P<self>.*) verb=(?P<verb>\S+)"
-                         r" result=(?P<result>\S+) ms=(?P<ms>\d+)")
 DOCK_SECONDS = 8
 GAME_CHECKS = 5
-
-
-class ProbeFailed(Exception):
-    """A step of the probe did not do what the runner needs of it."""
-
-
-class Folders(NamedTuple):
-    """Where the two builds are, and where the cases lay out their copies."""
-    build: Path
-    work: Path
-
-
-def command_text(commands: list[tuple]) -> str:
-    """command.txt's text: one command a line, its fields separated by tabs."""
-    for field in (str(field) for command in commands for field in command):
-        if "\t" in field or "\n" in field:
-            raise ValueError(f"{field!r} holds a tab or a line break, which separate commands")
-    return "".join("\t".join(str(field) for field in command) + "\n" for command in commands)
-
-
-def parse_report(text: str) -> list[dict]:
-    """report.txt's lines, each as its fields; raises on a line that is not the probe's."""
-    lines = []
-    for line in text.splitlines():
-        match = REPORT_LINE.fullmatch(line)
-        if match is None:
-            raise ValueError(f"not a line of the probe's report: {line!r}")
-        lines.append(match.groupdict())
-    return lines
-
-
-def open_args(app: Path) -> list:
-    """The one way a case starts the probe. Launch Services makes the probe answer for itself: one
-    run from a shell would have the terminal's permissions. -g leaves the front app in front, -n
-    starts a new process and -W waits for it to exit."""
-    return ["/usr/bin/open", "-g", "-n", "-W", str(app)]
-
-
-def quarantine_value(now: int) -> str:
-    """The com.apple.quarantine value a browser gives a file downloaded at NOW (seconds)."""
-    return f"0083;{now:08x};Safari;"
 
 
 def info_plist(version: int, target: str) -> dict:
@@ -145,94 +100,6 @@ def build(output: Path, maybe_identity: package_macos.Identity | None, maybe_not
         if problems:
             raise ProbeFailed("\n".join(problems))
         print(app)
-
-
-def lay_out(version: int, folders: Folders, folder: str) -> Path:
-    """Copy VERSION's build into the work folder's FOLDER, in place of an earlier copy."""
-    source = folders.build / f"v{version}" / BUNDLE_NAME
-    if not source.is_dir():
-        raise ProbeFailed(f"{source} is not there: run update_probe.py build first")
-    app = folders.work / folder / BUNDLE_NAME
-    if app.exists():
-        shutil.rmtree(app)
-    app.parent.mkdir(parents=True, exist_ok=True)
-    package_macos.run("ditto", source, app)
-    return app
-
-
-def report_text() -> str:
-    """What the probe has reported since the case began, empty when nothing."""
-    report = SUPPORT / "report.txt"
-    return report.read_text(encoding="utf-8") if report.exists() else ""
-
-
-def start(app: Path, commands: list[tuple]) -> list[dict]:
-    """Start APP with COMMANDS (none: it reports launched), wait for it to exit and return the
-    lines it added to the report."""
-    SUPPORT.mkdir(parents=True, exist_ok=True)
-    command = SUPPORT / "command.txt"
-    command.unlink(missing_ok=True)
-    if commands:
-        command.write_text(command_text(commands), encoding="utf-8")
-    before = len(report_text())
-    try:
-        opened = subprocess.run(open_args(app), capture_output=True, text=True, timeout=RUN_SECONDS)
-    except subprocess.TimeoutExpired as error:
-        raise ProbeFailed(f"{app} had not exited after {RUN_SECONDS} s and may still be running; its report"
-                          f" so far: {report_text()[before:]!r}") from error
-    if opened.returncode != 0:
-        raise ProbeFailed(f"open could not start {app} (exit {opened.returncode}): {opened.stderr.strip()}")
-    return parse_report(report_text()[before:])
-
-
-def concluded(rows: list[Row]) -> list[str]:
-    """Print a case's table and return its problems."""
-    print(table(rows))
-    return disagreements(rows)
-
-
-def short(text: str, folders: Folders) -> str:
-    """TEXT with the probe's paths from its own folders on, as a table has room for."""
-    for folder in (folders.work, folders.build):
-        text = text.replace(f"{folder}/", "")
-    return text
-
-
-SOUND = "codesign: accepted; spctl: accepted, notarized"
-
-
-def system_verdict(app: Path) -> str:
-    """What codesign and Gatekeeper say of APP; SOUND when both take it."""
-    seal = package_macos.checks.output("codesign", "--verify", "--deep", "--strict", app)
-    gate = package_macos.checks.output("spctl", "-a", "-t", "exec", "-vv", app)
-    words = {"codesign": "accepted", "spctl": "accepted, notarized"}
-    if seal.returncode != 0:
-        words["codesign"] = f"exit {seal.returncode}, {' / '.join(seal.stderr.strip().splitlines())}"
-    if notarize_macos.spctl_problems(gate.returncode, gate.stdout + gate.stderr, app):
-        words["spctl"] = f"exit {gate.returncode}, {' / '.join((gate.stdout + gate.stderr).strip().splitlines())}"
-    return "; ".join(f"{tool}: {said}" for tool, said in words.items()).replace(f"{app}: ", "")
-
-
-def empty_place(folders: Folders, folder: str) -> Path:
-    """Where a bundle is to be moved in the work folder's FOLDER, with nothing there."""
-    app = folders.work / folder / BUNDLE_NAME
-    if app.exists():
-        shutil.rmtree(app)
-    app.parent.mkdir(parents=True, exist_ok=True)
-    return app
-
-
-def opened_again(app: Path, folders: Folders, version: str) -> Row:
-    """Open APP once more: VERSION has to answer from its path. Silence, or an app that does not
-    start, is a failure even where the design leaves the swap's own answer open."""
-    try:
-        lines = start(app, [])
-    except ProbeFailed as error:
-        found, right = str(error), False
-    else:
-        found = "; ".join(f"version={line['version']} self={line['self']}" for line in lines) or NO_ANSWER.result
-        right = [(line["version"], line["self"]) for line in lines] == [(version, str(app))]
-    return Row("the app opened again", short(found, folders), "-", f"version {version} at the same path", right)
 
 
 def launched(folders: Folders) -> list[str]:
@@ -391,6 +258,9 @@ CASES = {
     "unwritable": Case(unwritable, applications=False),
     "verify": Case(verify, applications=False),
     "moved-start": Case(moved_start, applications=False),
+    "applications": Case(installed.applications, applications=True),
+    # the owner installs from the image; the case itself writes to no Applications folder
+    "quarantine-image": Case(installed.quarantine_image, applications=False),
 }
 
 
@@ -401,7 +271,7 @@ def run_case(name: str, folders: Folders, applications: bool) -> list[str]:
     if case.applications and not applications:
         raise ProbeFailed(f"{name} writes to an Applications folder: give --applications, which says"
                           " that the owner's leave was given")
-    (SUPPORT / "report.txt").unlink(missing_ok=True)
+    (core.SUPPORT / "report.txt").unlink(missing_ok=True)
     try:
         return case.measure(folders)
     finally:
@@ -438,7 +308,8 @@ def places(folders: Folders, builds: bool) -> list[Path]:
         *renamed_copies(folders.work),
         *empty_folders(folders),
         folders.build / IMAGE_NAME,
-        SUPPORT,
+        core.SUPPORT,
+        *installed.probe_copies(folders.applications),
         *(folders.build / f"v{version}" / BUNDLE_NAME for version in VERSIONS if builds),
     ]
 
@@ -456,7 +327,9 @@ def clean(folders: Folders, builds: bool = False) -> list[Path]:
         for path in found:
             if not path.exists():
                 continue  # it was inside one already removed
-            if path.is_dir() and not path.is_symlink():
+            if path.parent in folders.applications:
+                installed.remove_copy(path, folders)
+            elif path.is_dir() and not path.is_symlink():
                 shutil.rmtree(path)
             else:
                 path.unlink()
@@ -471,10 +344,13 @@ def clean_main(folders: Folders, check: bool, builds: bool) -> int:
     remaining = left(folders, builds)
     for path in remaining:
         print(f"update_probe: left: {path}", file=sys.stderr)
+    others = installed.strangers(folders.applications)
+    for path in others:
+        print(f"update_probe: left alone, not the probe by its identifier: {path}", file=sys.stderr)
     for path in left(folders, builds=True):
         if path not in remaining:
             print(f"kept, a build (clean --all removes it): {path}")
-    return 1 if remaining else 0
+    return 1 if remaining or others else 0
 
 
 def parser() -> argparse.ArgumentParser:
@@ -499,7 +375,9 @@ def parser() -> argparse.ArgumentParser:
     for verb in (runner, cleaner):
         verb.add_argument("--build", type=Path, default=OUTPUT, help="the folder build wrote")
         verb.add_argument("--work", type=Path, default=OUTPUT / "work", help="the cases' folder")
-    verbs.add_parser("report", help="print the last run's report")
+    reporter = verbs.add_parser("report", help="print the last run's report")
+    reporter.add_argument("--last", metavar="TIME", help="and the installed copies' state and what the system logged"
+                          " of the probe's permissions in that time (3m, 2h)")
     return top
 
 
@@ -508,16 +386,20 @@ def main(argv=None) -> int:
     args = top.parse_args(argv)
     if sys.platform != "darwin":
         top.error("the update probe runs on a Mac")
-    if args.verb == "report":
-        print(report_text(), end="")
-        return 0
-    if args.verb == "clean":
-        return clean_main(Folders(args.build.resolve(), args.work.resolve()), args.check, args.all)
     try:
+        if args.verb == "report":
+            print(report_text(), end="")
+            if args.last:
+                installed.report_installed(Folders(OUTPUT, OUTPUT / "work", installed.APPLICATIONS), args.last)
+            return 0
         if args.verb == "build":
             build(args.output.resolve(), *package_macos.signing_options(args))
             return 0
-        problems = run_case(args.case, Folders(args.build.resolve(), args.work.resolve()), args.applications)
+        folders = Folders(args.build.resolve(), args.work.resolve(), installed.APPLICATIONS)
+        installed.refuse_overlap(folders)
+        if args.verb == "clean":
+            return clean_main(folders, args.check, args.all)
+        problems = run_case(args.case, folders, args.applications)
     except (ProbeFailed, ValueError) as error:
         problems = [str(error)]
     for problem in problems:
