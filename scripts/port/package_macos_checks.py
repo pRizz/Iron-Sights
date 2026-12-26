@@ -10,7 +10,8 @@ secure timestamp, the image signed by the same team. Since MAC-005
 and its helper beside the game, four Mach-O files in all, none keeping a debug map. The parsing
 functions take the tools' text, so the tests need no Mac; bundle_problems() runs the tools.
 Since UPD-005 (scripts/port/self_update_upd_005.md, Task 5) the update archive beside the image
-must hold the image's app and nothing else; its form is package_macos_archive.py's.
+must hold the image's app and nothing else (its form is package_macos_archive.py's), and the sums
+file must list the image and the archive.
 """
 import hashlib
 import json
@@ -354,22 +355,39 @@ def archive_problems(archive: Path, app: Path, work: Path, notarized: bool) -> l
     return problems
 
 
+def sums_problems(sums: Path) -> list:
+    """What is wrong with the checksum file SUMS: the image and the update archive beside it must
+    each have a line, as shasum writes one, with that file's own SHA-256. `shasum -c` passes a
+    sums file that lacks a line, and an updater refuses an archive that has none."""
+    lines = [line.partition("  ") for line in sums.read_text().splitlines()]
+    problems = []
+    for name in (IMAGE_NAME, ARCHIVE_NAME):
+        listed = [digest for digest, _, listed_name in lines if listed_name == name]
+        actual = hashlib.sha256(sums.with_name(name).read_bytes()).hexdigest()
+        if not listed:
+            problems.append(f"no line for {name}")
+        problems += [f"{name} is listed as {digest}, but its SHA-256 is {actual}"
+                     for digest in listed if digest != actual]
+    return problems
+
+
 def archive_beside_problems(image: Path, app: Path, work: Path) -> list:
-    """What is wrong with the update archive beside IMAGE, whose app is APP. The build inputs beside
-    it say whether the package was notarized."""
-    archive, inputs = image.with_name(ARCHIVE_NAME), image.with_name(BUILD_INPUTS_NAME)
-    missing = [f"no {path.name} beside the image" for path in (archive, inputs) if not path.is_file()]
+    """What is wrong with the update archive beside IMAGE, whose app is APP, and with the sums file
+    that lists the two. The build inputs beside them say whether the package was notarized."""
+    archive, inputs, sums = (image.with_name(name) for name in (ARCHIVE_NAME, BUILD_INPUTS_NAME, SUMS_NAME))
+    missing = [f"no {path.name} beside the image" for path in (archive, inputs, sums) if not path.is_file()]
     if missing:
         return missing
     notarized = json.loads(inputs.read_text())["notarized"]
-    return [f"{ARCHIVE_NAME}: {problem}" for problem in archive_problems(archive, app, work, notarized)]
+    return ([f"{SUMS_NAME}: {problem}" for problem in sums_problems(sums)]
+            + [f"{ARCHIVE_NAME}: {problem}" for problem in archive_problems(archive, app, work, notarized)])
 
 
 def image_problems(image: Path, work: Path, target: str) -> list:
     """Everything wrong with the disk image IMAGE for TARGET: it must verify, attach read-only,
-    hold IMAGE_ENTRIES, its app must pass bundle_problems where it is, on the image, and the update
-    archive beside it must hold that app. It is attached under WORK, unlisted, and detached in
-    every case."""
+    hold IMAGE_ENTRIES, its app must pass bundle_problems where it is, on the image, the update
+    archive beside it must hold that app, and the sums must list both. It is attached under WORK,
+    unlisted, and detached in every case."""
     verify = output("hdiutil", "verify", image)
     if verify.returncode != 0:
         return [f"hdiutil verify: {verify.stderr.strip() or verify.stdout.strip()}"]

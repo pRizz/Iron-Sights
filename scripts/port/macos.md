@@ -935,7 +935,9 @@ stapled) and before the image, and refuses an app that holds a link, a
 without `tar`, compares its files, bytes and executable bits with the app
 on the image, and runs `codesign --verify --deep --strict` on the unpacked
 copy; when `macos-arm64-build-inputs.json` says the package was notarized,
-`stapler validate` and `spctl` as well. `test_update.sh` holds the game's
+`stapler validate` and `spctl` as well. It also reads
+`SHA256SUMS-macos-arm64.txt`, which must list the image and the archive, each
+with its own SHA-256. `test_update.sh` holds the game's
 own readers to the form.
 
 **Signing for players** (MAC-006): `--identity` and `--notarize` sign

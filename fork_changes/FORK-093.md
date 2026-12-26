@@ -3435,7 +3435,10 @@ bundle, [FORK-095](FORK-095.md)). It then runs `image_problems`:
 output's `image check` folder, its three entries and the link's target,
 the note's bytes, `bundle_problems` of the app on the image, and a detach
 in every case (forced the second time, naming the mount point if it
-stays). Checks: `test_package_macos.py` (30 tests: the `hdiutil create`
+stays). Since UPD-005 it also holds the update archive beside the image to
+that app, and the sums file to a right line for the image and for the
+archive ([FORK-095](FORK-095.md)). Checks:
+`test_package_macos.py` (30 tests: the `hdiutil create`
 arguments, no `makehybrid` or `convert`, the sums text, the entries read
 from a folder, an extra entry, a missing one and a wrong link named); the
 image from `build/mac/release`, 3.2 MB in about 9 s for bundle and image,

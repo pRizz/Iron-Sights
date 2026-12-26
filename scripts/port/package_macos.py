@@ -28,7 +28,7 @@ START-HERE.txt, with SHA256SUMS-macos-arm64.txt, macos-arm64-build-info.json and
 macos-arm64-build-inputs.json beside it, checks the image attached read-only, and prints its path.
 Before the image, from the same finished app, it writes Iron-Sights-macos-arm64-update.tar.gz for
 the in-game updater (UPD-005 Task 5, package_macos_archive.py); the sums list both, and the check
-holds the archive to the image's app.
+holds the archive to the image's app and the sums to both files.
 
     python3 scripts/port/package_macos.py check IMAGE --rom ROM --work FOLDER   (--no-rom for CI)
 

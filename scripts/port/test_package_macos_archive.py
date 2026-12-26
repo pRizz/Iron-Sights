@@ -4,6 +4,7 @@ ROM-free and without Mac tools, so CI's tests job runs them on Linux too.
 """
 import gzip
 import io
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -57,6 +58,16 @@ def write_app(folder: Path, files: dict) -> Path:
         path.write_bytes(data)
         path.chmod(0o755 if executable else 0o644)
     return app
+
+
+def accepting_tools(ran: list, failing: str = ""):
+    """A stand-in for checks.output: every Mac tool accepts but FAILING; each one's name goes in RAN."""
+    def tool(*args) -> subprocess.CompletedProcess:
+        name = args[1] if args[0] == "xcrun" else args[0]
+        ran.append(name)
+        accepted = f"{args[-1]}: accepted\n{notarize_macos.NOTARIZED}\n"
+        return subprocess.CompletedProcess(args, 1 if name == failing else 0, "", accepted)
+    return tool
 
 
 class ArchiveForm(unittest.TestCase):
@@ -187,14 +198,7 @@ class ArchiveCheck(unittest.TestCase):
         """archive_problems of an archive of ARCHIVED against self.app; the tool FAILING fails."""
         archive = self.folder / checks.ARCHIVE_NAME
         archive.write_bytes(checks.update_archive_bytes(archived))
-
-        def tool(*args) -> subprocess.CompletedProcess:
-            name = args[1] if args[0] == "xcrun" else args[0]
-            self.ran.append(name)
-            accepted = f"{args[-1]}: accepted\n{notarize_macos.NOTARIZED}\n"
-            return subprocess.CompletedProcess(args, 1 if name == failing else 0, "", accepted)
-
-        with mock.patch.object(checks, "output", tool):
+        with mock.patch.object(checks, "output", accepting_tools(self.ran, failing)):
             return checks.archive_problems(archive, self.app, self.folder / "work", notarized)
 
     def test_an_archive_of_the_app_has_no_problem_and_leaves_no_copy(self):
@@ -248,16 +252,82 @@ class ArchiveCheck(unittest.TestCase):
                 self.assertEqual(len(problems), 1)
                 self.assertIn(tool, problems[0])
 
+
+class FilesBesideTheImage(unittest.TestCase):
+    """archive_beside_problems of a package as the packager leaves it, with the Mac tools' answers given."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.app = write_app(self.folder / "app", FILES)
+        self.image = self.folder / checks.IMAGE_NAME
+        self.image.write_bytes(b"i")
+        self.archive = packager.make_update_archive(self.app, self.folder)
+        self.sums = self.folder / checks.SUMS_NAME
+        self.sums.write_text(packager.sums_text([self.image, self.archive]))
+        self.record(notarized=False)
+        self.ran = []
+
+    def record(self, notarized: bool) -> None:
+        """Write the package's build inputs."""
+        (self.folder / checks.BUILD_INPUTS_NAME).write_text(json.dumps({"notarized": notarized}))
+
+    def problems(self) -> list:
+        """What archive_beside_problems says of the package."""
+        with mock.patch.object(checks, "output", accepting_tools(self.ran)):
+            return checks.archive_beside_problems(self.image, self.app, self.folder / "work")
+
+    def test_a_whole_package_has_no_problem(self):
+        # Act and assert
+        self.assertEqual(self.problems(), [])
+
     def test_a_missing_archive_is_named(self):
         # Arrange
-        image = self.folder / checks.IMAGE_NAME
-        (self.folder / checks.BUILD_INPUTS_NAME).write_text('{"notarized": false}')
+        self.archive.unlink()
+
+        # Act and assert
+        self.assertEqual(self.problems(), [f"no {checks.ARCHIVE_NAME} beside the image"])
+
+    def test_a_missing_sums_file_is_named(self):
+        # Arrange
+        self.sums.unlink()
+
+        # Act and assert
+        self.assertEqual(self.problems(), [f"no {checks.SUMS_NAME} beside the image"])
+
+    def test_sums_without_the_archive_are_a_problem(self):
+        # Arrange
+        self.sums.write_text(packager.sums_text([self.image]))
+
+        # Act and assert
+        self.assertEqual(self.problems(), [f"{checks.SUMS_NAME}: no line for {checks.ARCHIVE_NAME}"])
+
+    def test_sums_without_the_image_are_a_problem(self):
+        # Arrange
+        self.sums.write_text(packager.sums_text([self.archive]))
+
+        # Act and assert
+        self.assertEqual(self.problems(), [f"{checks.SUMS_NAME}: no line for {checks.IMAGE_NAME}"])
+
+    def test_a_wrong_hash_is_a_problem(self):
+        # Arrange
+        right = packager.sha256(self.archive)
+        self.sums.write_text(self.sums.read_text().replace(right, "0" * 64))
+
+        # Act and assert
+        self.assertEqual(self.problems(), [f"{checks.SUMS_NAME}: {checks.ARCHIVE_NAME} is listed as "
+                                           f"{'0' * 64}, but its SHA-256 is {right}"])
+
+    def test_a_notarized_record_has_the_ticket_validated(self):
+        # Arrange
+        self.record(notarized=True)
 
         # Act
-        problems = checks.archive_beside_problems(image, self.app, self.folder / "work")
+        self.problems()
 
         # Assert
-        self.assertEqual(problems, [f"no {checks.ARCHIVE_NAME} beside the image"])
+        self.assertIn("stapler", self.ran)
 
 
 class ReleaseFiles(unittest.TestCase):

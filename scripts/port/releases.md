@@ -121,9 +121,12 @@ a claim of hermetic or byte-reproducible compilation across runner updates.
 The existing CMake Debug configuration retains crash symbols and assertions;
 the port's explicit -O2 optimization remains enabled, matching local builds.
 
-Every package carries `package.txt`, naming its flavor for the in-game updater,
-and its own `SHA256SUMS.txt`, listing every other file in it with its hash
-(`package_identity.py`, UPD-001 of the [in-game update plan](self_update_plan.md)).
+Every Windows and Linux package carries `package.txt`, naming its flavor for
+the in-game updater, and its own `SHA256SUMS.txt`, listing every other file in
+it with its hash (`package_identity.py`, UPD-001 of the [in-game update
+plan](self_update_plan.md)). The Mac's app carries `package.txt` at
+`Contents/Resources/` and no sums file inside it: its code signature seals
+every file.
 
 Each release's notes start with "What's new in this build": the lines
 [WHATS_NEW.md](../../WHATS_NEW.md) gained since the release before (FORK-116),
@@ -142,7 +145,11 @@ asset names and the four build-info and four `SHA256SUMS` files
 (`package_identity.FLAVORS` names each flavor's three), and a package's
 `SHA256SUMS.txt` must list every program file and only those: renaming an
 asset or a flavor, or moving player data into a package, breaks every
-installed copy's updates. Local, dirty and comparison builds never update.
+installed copy's updates. No Mac build updates itself yet. A release already
+carries the Mac's three files for it (the update archive,
+`SHA256SUMS-macos-arm64.txt` and `macos-arm64-build-info.json`, named in
+`package_identity.PENDING`), beside the four sets above; keep those names too.
+Local, dirty and comparison builds never update.
 Before changing the packages, the release workflow or the updater, run the
 real release cycle (UPD-004): `python scripts/port/update_cycle.py prepare
 --from TAG --rom ROM` installs each flavor of an older release TAG (build-463.1

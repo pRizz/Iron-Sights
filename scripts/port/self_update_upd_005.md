@@ -1,5 +1,12 @@
 # UPD-005: the Mac's measurements and release file, implementation plan
 
+This plan was carried out on 2026-12-26; its boxes were not ticked. Where
+what was done differs from it is in
+[FORK-095](../../fork_changes/FORK-095.md): the probe was started with
+`open -g -n -W`; two notary submissions were used, both for the probe, and
+none for a packaging on the Mac; `applications` ran in both Applications
+folders; and the probe's two builds were kept past Task 7.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use

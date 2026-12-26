@@ -4,7 +4,9 @@ The Download section's buttons link to releases/latest/download/<file>, which
 GitHub serves only while the newest release has a file of that name. This
 checks every such link against the files windows-release.yml uploads with
 `gh release create`, that every player package is offered somewhere in the
-README, and that the button images exist and come from make_brand_art.py.
+README (the Mac's update archive, which only the game's own updater is to
+fetch, is exempted by name in UPDATER_ONLY), and that the button images
+exist and come from make_brand_art.py.
 It checks release_buttons.py the same way: the buttons at the top of each
 release's notes name files that release uploads, at its own tag and commit.
 Standard library only. CI runs it through test_steam_art.py, which imports

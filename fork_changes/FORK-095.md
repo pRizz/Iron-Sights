@@ -398,7 +398,9 @@ a newer build is waiting (8). The section's calls in drafting, which the
 owner accepted: the whole app is swapped and the previous one kept under
 `Data/Updates/`; the per-file `SHA256SUMS.txt`, which cannot be complete
 inside a signed app, gives way to a check of Apple's signature against
-the running app's own identifier and Team ID; "not now" is asked once; no
+the running app's own identifier and Team ID (since then the owner has made
+it the running app's designated requirement: "Not as the design expects",
+under Task 2 below); "not now" is asked once; no
 administrator's password is ever asked for. The owner approved the
 section on 2026-12-26 ("Approve it"), with six calls made while writing
 it, which the hand-over listed: the file's
@@ -422,7 +424,8 @@ needed or made.
 
 **UPD-005's task plan (2026-12-26).**
 [The plan](../scripts/port/self_update_upd_005.md) was written the day the
-owner approved the macOS section, and the owner has not yet reviewed it.
+owner approved the macOS section; later that day the owner chose how to
+build it and gave each leave it asked for.
 Documentation only. Seven tasks: a probe app (`Iron Sights Update
 Probe.app`, never the game) that swaps its own bundle, swaps its contents,
 checks a signature and starts a moved copy, with a Python runner; the
@@ -518,7 +521,8 @@ link, a name outside the app, a `..` and a `._` file, compares files, bytes
 and executable bits with the app on the image, and runs `codesign --verify
 --deep --strict` on the unpacked copy, with `stapler validate` and `spctl`
 too when the build inputs say the package was notarized. A missing archive
-fails the check. `update_fixture.py` writes a small archive with the same
+fails the check; so, since the final review (below), do sums that do not
+list both files. `update_fixture.py` writes a small archive with the same
 function, and `testMacArchiveIsReadable` in
 [`test_update.c`](../scripts/port/test_update.c) reads it with the game's
 unchanged readers: six files, all inside the app, two of them executable. No
@@ -782,9 +786,11 @@ kernel: (Sandbox) registered kTCCServiceSystemPolicyAppBundles exception for Iro
 The two launches without them, pid 52815 (14:21:37.015) and pid 52819
 (14:21:37.188), also have no `syspolicyd` evaluation and no TCC query. They
 were the second and third starts in the rerun of `unwritable`, from the path
-that pid 52802 had started from at 14:21:36.851; the third was version 2,
-after the contents swap. That the system does not look again at a path it
-has just seen is a reading, not a measurement.
+that pid 52802 had started from at 14:21:36.851. The third was version 2:
+the kept logs do not print that, but it follows from the case's order, whose
+contents swap came before that start, and from its exit 0. That the system
+does not look again at a path it has just seen is a reading, not a
+measurement.
 
 The line's words suggest that an app may change apps of its own team. That
 is a reading too: a swap by, or for, an app of another team was not run.
@@ -845,11 +851,20 @@ mark, since the staged v2 had none; the kept v1 took its own along.
 - An app run from the image itself, or from a translocated path.
 - `swap-contents`, a rollback, and `execv` into the new version, in an
   Applications folder.
+- The updater's own restart: an app that replaces itself by `execv` after a
+  swap, step 5 of the design's "Downloading and installing". It was run in no
+  folder: every swapped app was opened again through Launch Services. The
+  `execv` of Task 2's `moved-start` was into a copy placed elsewhere.
+- One app changing another copy's bundle in an Applications folder, which is
+  what the move does, whether it places the app or replaces one installed
+  there. Every swap was an app's own; `moved-start` placed its copy in the
+  probe's work folder.
 - What the owner did not report: whether any other warning or notification
   appeared at any step, whether the image itself drew a question, and
   whether a dialog appeared during the `applications` runs. The tool cannot
   see the screen; for those runs there are only the logs and the 0 to 1 ms
-  the swaps took.
+  the swaps took. That they drew no prompt is therefore a reading of the
+  logs, by the pass rule changed after the first run; nobody watched.
 
 **Not as the design expects:** nothing, by the changed rule; by the rule as
 first written, the two launch queries.
@@ -859,8 +874,9 @@ Validation: `test_update_probe.py` (37 tests; one moved) and
 (37 tests, also in CI's `tests` job); `launched`, `home` and `unwritable`
 run again after the shared code moved, exit 0 (`verify` and `moved-start`
 were not); `clean` and `clean --check`, exit 0, with no probe left in either
-Applications folder. The notarized `v1` and `v2` are kept. No game file
-changed.
+Applications folder. The notarized `v1` and `v2` are kept in
+`build/mac/update-probe`, ignored by Git, until the owner decides on two
+measurements ("closed", below). No game file changed.
 
 **UPD-005: the first release with the archive (2026-12-26).** The push of
 Tasks 1, 4, 5 and 6 (commit `3c87eade`) gave release build 787.1
@@ -878,9 +894,11 @@ downloaded, and `gh attestation verify` on the archive is left to Task 7.
 Mac of Tasks 2 and 3. Its archive (3,739,258 bytes) and sums file were
 downloaded with `gh`, and `read_update_archive` and `write_bundle` of
 [`package_macos_archive.py`](../scripts/port/package_macos_archive.py)
-unpacked it: 22 files, 9,537,722 bytes. The packager's `archive_problems` was
-not used, since it compares an archive with the app it was made from. The app
-was not opened. Each command below exited 0; paths are shortened to the app's
+unpacked it: 22 files, 9,537,722 bytes. The 22nd, beside the 21 the packager
+lists, is the stapled ticket, `Contents/CodeResources`: the one other file
+its check lets a signed app hold, and an app packaged ad hoc has none. The
+packager's `archive_problems` was not used, since it compares an archive with
+the app it was made from. The app was not opened. Each command below exited 0; paths are shortened to the app's
 name.
 
 - `shasum -a 256 -c --ignore-missing`:
@@ -899,7 +917,71 @@ name.
 `update_probe.py clean --check` exited 0 and named only the two notarized
 builds, `v1` and `v2`, as kept. The run copies and the probe's folder in
 Application Support are gone, and neither Applications folder holds a probe.
-The two builds are to be removed at the close, after the milestone's final
-review. The download and its unpacked copy were removed. The plan's status
-table has UPD-005 done, with what UPD-006 and UPD-007 take from it. No game
-file changed.
+The two builds, `build/mac/update-probe/v1` and `v2`, are kept on the
+owner's Mac, ignored by Git, and were not removed at the close as the task
+plan said. They wait for the owner's word on two measurements the final
+review left open: a watched swap, and one app replacing another copy in an
+Applications folder. When the owner has decided,
+`update_probe.py clean --all` deletes them. The download and its unpacked copy
+were removed. The plan's status table has UPD-005 done, with what UPD-006 and
+UPD-007 take from it. No game file changed.
+
+**UPD-005: open for the owner before UPD-006 and UPD-007.** Questions the
+final review left, recorded and not decided. Line numbers are of
+[the plan](../scripts/port/self_update_plan.md) on 2026-12-26.
+
+- *The restart after an in-place swap.* The design's step 5 (line 596) is an
+  `execv` that was not measured. Is UPD-006's own end-to-end run its
+  measurement?
+- *How a moved app is started.* `execv` and `open` both left the probe known
+  at its new path. The status row gives Launch Services, because `execv` from
+  an app already showing in the Dock is not measured. A Launch Services start
+  is a new process that does not inherit the arguments or the environment:
+  the design's "original arguments" (line 596) and the test builds'
+  environment switches (line 691). Is Launch Services confirmed, or does
+  UPD-007 measure `execv` first?
+- *Players on a standard account.* None was measured. In the stand-in, the
+  `Contents` swap worked where the player owns the app. The status row sends
+  these players to the move offer, the design's stated fallback (lines 509
+  to 512). Is that confirmed, or will the owner provide an account?
+- *The move itself.* An app elsewhere placing a bundle in an Applications
+  folder, or replacing an installed copy there, was not measured. The
+  end-to-end test installs into a folder it is given, never the real
+  `/Applications` (lines 690 to 692), so macOS's guard on the move is first
+  met in UPD-008's owner's list. Is that accepted, or may UPD-007 measure it
+  with a probe?
+- *"Without a prompt" in the Applications folders.* It rests on the logs and
+  a pass rule changed after the first run. Is it accepted, or will one swap
+  be watched?
+- *The cost of the signature check.* It was answered only for the seal, on an
+  ad hoc app, with warm files. The design says "the 7.6 MB bundle" (line
+  679); the unpacked release app is 9.5 MB. Is that enough, or is the
+  requirement on the released game to be timed, and from a cold disk?
+- *Signing in the end-to-end test.* Whether a development-signed app's
+  requirement accepts another development-signed build was not measured, and
+  an ad hoc build's requirement is its own hash, so the test needs a signing
+  identity wherever it runs. Where is it to run, and with which identity?
+- *An app the player does not own, in a folder they can write to* (a second
+  administrator's account). The design's `canInstall` rule (lines 609 to 611)
+  looks at the app's folder alone. This was not measured. Which message does
+  such a copy show?
+- *Text in the design that has been overtaken.* "21 plain files" (line 435):
+  a released app has 22, with the ticket. "27.2" (line 544): the measurements
+  were on 27.2.1. The design's text is the owner's: is it to be corrected?
+
+**UPD-005: the final review's fixes (2026-12-26).** The package check now
+reads `SHA256SUMS-macos-arm64.txt` beside the image (`sums_problems` in
+[`package_macos_checks.py`](../scripts/port/package_macos_checks.py)). It
+must have a line for the disk image and one for the update archive, each with
+that file's own SHA-256; a missing sums file, a missing line and a wrong hash
+are each named. Before, sums without the archive passed every test and CI
+step, since `sha256sum -c` checks only the lines it is given. It runs from
+`archive_beside_problems`, so both the packager and its `check`, in CI too,
+make it. `test_package_macos_archive.py` (26 tests) covers each case, and
+that a record of a notarized package has the archive's ticket validated, with
+the Mac tools' answers given. The missing-file, missing-line and wrong-hash
+tests failed before the change. No packaged image was on the Mac, so the new
+check has not yet run on the packager's real output; CI's macOS job does that
+on its next run. The rest is records: the limits above, the status row, the
+Mac in [`releases.md`](../scripts/port/releases.md), and a note in the task
+plan. No game file changed.
