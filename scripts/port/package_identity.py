@@ -4,6 +4,8 @@ Every player package carries `package.txt` beside its executable, naming the pac
 and its own `SHA256SUMS.txt`, listing every other file in the package with its SHA-256. The
 updater reads the first to pick the matching release asset, and the second as the list of
 program files it may replace; nothing else in the install is ever touched.
+The macOS app holds its `package.txt` in `Contents/Resources`, inside its code signature, and has
+no `SHA256SUMS.txt` (UPD-005).
 """
 import hashlib
 
@@ -25,11 +27,17 @@ FLAVORS = {
     "steamdeck-x86_64": ("Iron-Sights-steamdeck-x86_64.zip", "SHA256SUMS-linux-x86_64.txt",
                          "linux-x86_64-build-info.json"),
 }
+# Flavors a packager writes before the game can read them, in FLAVORS' form. The C table has no
+# row for them yet; a flavor moves to FLAVORS when it gets one.
+PENDING = {
+    "macos-arm64-app": ("Iron-Sights-macos-arm64-update.tar.gz", "SHA256SUMS-macos-arm64.txt",
+                        "macos-arm64-build-info.json"),
+}
 
 
 def text(flavor):
-    """Return package.txt's bytes for FLAVOR; raise on a flavor the updater does not know."""
-    if flavor not in FLAVORS:
+    """Return package.txt's bytes for FLAVOR; raise on a flavor neither table names."""
+    if flavor not in FLAVORS and flavor not in PENDING:
         raise ValueError(f"unknown package flavor {flavor!r}")
     return (f"# Iron Sights package identity, read by the in-game updater. Do not edit.\n"
             f"schema={SCHEMA}\nflavor={flavor}\n").encode("ascii")
@@ -42,7 +50,7 @@ def read_flavor(data):
     if fields.get("schema") != str(SCHEMA):
         raise ValueError(f"{NAME} has schema {fields.get('schema')!r}, not {SCHEMA}")
     flavor = fields.get("flavor", "")
-    if flavor not in FLAVORS:
+    if flavor not in FLAVORS and flavor not in PENDING:
         raise ValueError(f"{NAME} names unknown flavor {flavor!r}")
     return flavor
 

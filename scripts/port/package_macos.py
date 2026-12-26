@@ -46,6 +46,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from macos_build import deployment_target  # noqa: E402  (beside this file)
 from package_linux import TRUE, UNSHIPPABLE_OPTIONS, cache_options, refuse_comparison_build  # noqa: E402
+import package_identity  # noqa: E402  (beside this file)
 import package_macos_checks as checks  # noqa: E402
 import notarize_macos  # noqa: E402  (beside this file)
 
@@ -194,6 +195,7 @@ def make_bundle(build: Path, output: Path, maybe_identity: Identity | None = Non
     build_info = json.loads((build / "generated/build-info.json").read_text())
     (contents / "Info.plist").write_bytes(plistlib.dumps(checks.info_plist(build_info, target)))
     (contents / "Resources/build-inputs.json").write_text(json.dumps(build_inputs(build, library), indent=2) + "\n")
+    (contents / checks.PACKAGE_TXT).write_bytes(package_identity.text(checks.FLAVOR))
     for relative in checks.SIGNED_INNER:
         run(*codesign_args(contents / relative, maybe_identity))
     # The reporter's record names the files as shipped: stripped and signed. It is a resource, so

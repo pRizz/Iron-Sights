@@ -98,7 +98,7 @@ class BundleSources(unittest.TestCase):
             "Resources/midas_ini_help.txt", "Resources/Data/shaders_base.txt", "Resources/LICENSE.txt",
             "Resources/SDL2-LICENSE.txt", "Resources/Save-Transfer-LICENSE.txt",
             "Resources/Open-Assets-LICENSE.txt", "Resources/rcheevos-LICENSE.txt",
-            "Resources/build-info.json", "Resources/build-inputs.json",
+            "Resources/build-info.json", "Resources/build-inputs.json", "Resources/package.txt",
             "Frameworks/libsentry.dylib", "MacOS/sentry-crash", "Resources/Sentry-LICENSE.txt",
             "Resources/sentry-build.json", "_CodeSignature/CodeResources"]))
 

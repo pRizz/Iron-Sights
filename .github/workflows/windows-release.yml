@@ -164,6 +164,7 @@ jobs:
           python3 scripts/port/test_linux_build.py
           python3 scripts/port/test_macos_build.py
           python3 scripts/port/test_package_macos.py
+          python3 scripts/port/test_package_macos_identity.py
           python3 scripts/port/test_update_probe.py
           python3 scripts/port/test_notarize_macos.py
           python3 scripts/port/test_macos_ci_keychain.py

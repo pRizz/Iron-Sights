@@ -603,6 +603,20 @@ class PackageIdentity(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"unknown flavor"):
             identity.read_flavor(b"schema=1\nflavor=linux-arm-tar\n")
 
+    def test_a_pending_flavor_has_its_package_text(self):
+        self.assertEqual(identity.read_flavor(identity.text("macos-arm64-app")),"macos-arm64-app")
+
+    def test_no_flavor_is_both_pending_and_known(self):
+        self.assertEqual(set(identity.PENDING)&set(identity.FLAVORS),set())
+
+    def test_the_game_has_no_row_for_a_pending_flavor(self):
+        # Arrange
+        table=(ROOT/"port/src/port_update_core.c").read_text()
+        # Act
+        rows=[name for name in identity.PENDING if f'"{name}"' in table]
+        # Assert
+        self.assertEqual(rows,[])
+
 
 if __name__ == "__main__":
     unittest.main()

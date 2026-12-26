@@ -19,6 +19,9 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import package_identity  # noqa: E402  (beside this file)
+
 ROOT = Path(__file__).resolve().parents[2]
 IDENTIFIER = "io.github.prizz.iron-sights"
 BUNDLE_NAME = "Iron Sights.app"
@@ -28,6 +31,9 @@ INSTALL_NAME = f"@executable_path/../Frameworks/{LIBRARY}"
 SENTRY_LIBRARY = "libsentry.dylib"
 SENTRY_INSTALL_NAME = f"@executable_path/../Frameworks/{SENTRY_LIBRARY}"
 HELPER = "sentry-crash"
+# The flavor the bundle's package.txt names (UPD-005), and where it is under Contents/.
+FLAVOR = "macos-arm64-app"
+PACKAGE_TXT = f"Resources/{package_identity.NAME}"
 # The bundle's inner code, signed in this order before the bundle itself.
 SIGNED_INNER = (f"Frameworks/{LIBRARY}", f"Frameworks/{SENTRY_LIBRARY}", f"MacOS/{HELPER}")
 SYSTEM_PREFIXES = ("/usr/lib/", "/System/Library/")
@@ -65,11 +71,12 @@ def valid_identifier(identifier: str) -> bool:
 
 def bundle_sources(build: Path) -> dict:
     """The bundle's files under Contents/ and where each comes from: a path to copy, or None for
-    what the packager writes (Info.plist, build-inputs.json) and codesign writes."""
+    what the packager writes (Info.plist, build-inputs.json, package.txt) and codesign writes."""
     resources = {f"Resources/{name}": ROOT / source for source, name in DEFAULT_FILES + NOTICES + (ICON,)}
     resources.update({"Resources/SDL2-LICENSE.txt": build / "SDL2-LICENSE.txt",
                       "Resources/build-info.json": build / "generated/build-info.json",
                       "Resources/build-inputs.json": None,
+                      PACKAGE_TXT: None,
                       "Resources/Sentry-LICENSE.txt": build / "Sentry-LICENSE.txt",
                       "Resources/sentry-build.json": None})
     return {"Info.plist": None, f"MacOS/{EXECUTABLE}": build / EXECUTABLE,
@@ -216,6 +223,15 @@ def mach_o_problems(contents: Path, target: str) -> list:
     return problems
 
 
+def package_text_problems(contents: Path) -> list:
+    """What is wrong with the package.txt under CONTENTS: bytes that are not FLAVOR's. A missing
+    one is the file list's to name."""
+    package = contents / PACKAGE_TXT
+    if not package.is_file() or package.read_bytes() == package_identity.text(FLAVOR):
+        return []
+    return [f"{PACKAGE_TXT} does not name {FLAVOR} as the packager writes it"]
+
+
 def bundle_problems(app: Path, target: str) -> list:
     """Everything wrong with the bundle APP for TARGET, each by name; empty for a good one."""
     contents = app / "Contents"
@@ -237,6 +253,7 @@ def bundle_problems(app: Path, target: str) -> list:
         copy = contents / "Resources" / name
         if copy.is_file() and copy.read_bytes() != (ROOT / source).read_bytes():
             problems.append(f"Resources/{name} differs from {source}")
+    problems += package_text_problems(contents)
     record = contents / "Resources/sentry-build.json"
     if record.is_file():
         found = {path.name: hashlib.sha256(path.read_bytes()).hexdigest()

@@ -887,7 +887,7 @@ and the real home, which must hold no trace of the identifier afterwards.
 library's hash before it was rewritten, the signature and the image's
 form).
 
-**The bundle** holds exactly 19 files, the list in
+**The bundle** holds exactly 21 files, the list in
 `package_macos_checks.bundle_sources`, and the check compares the bundle
 with it: `Contents/Info.plist`; `MacOS/IronSights`, stripped of its debug
 map (`strip -S`; the `dSYM` stays in the tree); `Frameworks/libSDL2-2.0.0.dylib`,
@@ -900,8 +900,10 @@ with `Sentry-LICENSE.txt` and `sentry-build.json` in `Resources`; in
 `midas_ini_help.txt`, `Data/shaders_base.txt`), the four notices
 (`LICENSE.txt`, `Save-Transfer-LICENSE.txt`, `Open-Assets-LICENSE.txt`,
 `rcheevos-LICENSE.txt`),
-`SDL2-LICENSE.txt`, `IronSights.icns`, `build-info.json` and
-`build-inputs.json`; and `_CodeSignature/CodeResources`. The identifier is
+`SDL2-LICENSE.txt`, `IronSights.icns`, `build-info.json`,
+`build-inputs.json` and `package.txt` (the flavor `macos-arm64-app`, which
+the in-game updater will read; the check compares its bytes); and
+`_CodeSignature/CodeResources`. The identifier is
 `io.github.prizz.iron-sights`; the version macOS shows is the build
 number; the category is games; there is no `LSUIElement`. SDL2, the SDK
 and the helper, one at a time, and then the bundle are signed ad hoc, and

@@ -432,7 +432,7 @@ other desktops: few players do that, so most play old builds.
 - The game already restarts itself in place on the Mac: the save import's
   restart (`port/fast3d/save_transfer.cpp`) names the executable through
   `portMacExecutablePath` and calls `execv`.
-- The bundle is about 15 plain files and no links
+- The bundle is 21 plain files and no links
   (`package_macos_checks.bundle_sources`), so the updater's tar reader can
   unpack it.
 - CI notarizes and staples the app itself before it makes the disk image.
@@ -451,7 +451,8 @@ other desktops: few players do that, so most play old builds.
   moved, runs from a read-only path. An app in `/Applications` on an
   account that is not an administrator's sits in a folder the player
   cannot write to.
-- The bundle has no `package.txt`, and CMake builds the updater only where
+- The bundle has no `package.txt` (UPD-005 added it on 2026-12-26), and
+  CMake builds the updater only where
   `NOT APPLE` holds (`CMakeLists.txt`, the `GE_UPDATER` block).
 
 ### Owner's decisions (2026-12-26)

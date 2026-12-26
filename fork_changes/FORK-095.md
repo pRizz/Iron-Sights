@@ -465,3 +465,29 @@ argument check and its AppKit messages' types were. Nothing was notarized,
 signed with an identity or written to an Applications folder, and nothing
 here measures the guard on installed apps; the `--notarize` path has not
 been run.
+
+**UPD-005 Task 4: package.txt in the Mac bundle (2026-12-26).** The Mac
+app now holds `Contents/Resources/package.txt`, naming the flavor
+`macos-arm64-app`, so that a later updater can tell which release file an
+install came from.
+[`package_macos.py`](../scripts/port/package_macos.py) writes it before any
+signing, so the code signature seals it, and
+[`package_macos_checks.py`](../scripts/port/package_macos_checks.py) lists
+it and names one whose bytes differ. The flavor is in a `PENDING` table of
+[`package_identity.py`](../scripts/port/package_identity.py), not in
+`FLAVORS`, which a test holds equal to the game's C table; the game has no
+row for the Mac yet. The archive the flavor names is not made yet. No game
+code changed. The new Mac tests are in
+[`test_package_macos_identity.py`](../scripts/port/test_package_macos_identity.py),
+also run by CI's `tests` job, since `test_package_macos.py` was one line
+under the length limit. Validation on the Mac: `test_package_macos.py` 72
+tests and `test_package_macos_identity.py` 3 tests pass;
+`test_distribution.py` ran 45 with one skipped and one error,
+`test_runtime_inline_model_texels`, whose `gcc -m32` compile does not work
+here and fails the same way without this change. The existing
+`build/mac/release` tree packaged ad hoc, the no-ROM `check` of the image
+gave `package_macos: OK (5 checks)`, `codesign --verify --deep --strict`
+passed on the bundle, which held 21 files and listed `package.txt` in its
+sealed resources, and a copy with one byte added to that file was refused by
+both `bundle_problems` and `codesign`. Nothing was notarized or signed with
+a keychain identity.

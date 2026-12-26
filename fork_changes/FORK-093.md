@@ -3429,7 +3429,8 @@ few seconds. Never `makehybrid` (a test reads both tools' code for it).
 Beside the image it writes `SHA256SUMS-macos-arm64.txt`,
 `macos-arm64-build-info.json` and `macos-arm64-build-inputs.json` (the
 bundle's record with `signature: adhoc` and the image's format); no
-`package.txt`, macOS having no updater. It then runs `image_problems`:
+`package.txt`, macOS having no updater (UPD-005 Task 4 later put one in the
+bundle, [FORK-095](FORK-095.md)). It then runs `image_problems`:
 `hdiutil verify`, the image attached `-nobrowse -readonly` under the
 output's `image check` folder, its three entries and the link's target,
 the note's bytes, `bundle_problems` of the app on the image, and a detach
