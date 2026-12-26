@@ -44,16 +44,21 @@ class OptionTests(unittest.TestCase):
         self.assertFalse(wb.needs_configure(options, dict(options, CMAKE_C_COMPILER='x')))
         self.assertTrue(wb.needs_configure(options, dict(options, MIDAS_SENTRY_INCLUDE_DIR='')))
 
-    def test_an_optional_switch_is_off_unless_this_build_names_it(self):
+    def test_an_optional_switch_is_as_the_releases_have_it_unless_this_build_names_it(self):
         options = wb.mirrored_options(wb.parse_cache(MAIN_CACHE))
         plain = wb.with_defines(options, [])
-        asked = wb.with_defines(options, ['GE_RETROACHIEVEMENTS=ON'])
-        self.assertEqual([plain[name] for name in wb.OPTIONAL], ['OFF'] * len(wb.OPTIONAL))
-        self.assertEqual((asked['GE_RETROACHIEVEMENTS'], asked['GE_RA_TEST'], asked['GE_RA_STUDY']),
+        asked = wb.with_defines(options, ['GE_RA_TEST=ON'])
+        without = wb.with_defines(options, ['GE_RETROACHIEVEMENTS=OFF'])
+        # RA-005: the releases have the client, and neither the test nor the study switch
+        self.assertEqual((plain['GE_RETROACHIEVEMENTS'], plain['GE_RA_TEST'], plain['GE_RA_STUDY']),
                          ('ON', 'OFF', 'OFF'))
+        self.assertEqual((asked['GE_RETROACHIEVEMENTS'], asked['GE_RA_TEST'], asked['GE_RA_STUDY']),
+                         ('ON', 'ON', 'OFF'))
+        self.assertEqual([without[name] for name in wb.OPTIONAL], ['OFF'] * len(wb.OPTIONAL))
         self.assertEqual({key: asked[key] for key in options}, options)
-        # the build after one that named a switch configures again, back to OFF
+        # the build after one that named a switch configures again, back to the releases' values
         self.assertTrue(wb.needs_configure(plain, dict(asked)))
+        self.assertFalse(wb.needs_configure(plain, dict(plain)))
         for bad in ('GE_VIDEO=OFF', 'GE_RETROACHIEVEMENTS', 'GE_RETROACHIEVEMENTS='):
             with self.assertRaises(ValueError):
                 wb.with_defines(options, [bad])

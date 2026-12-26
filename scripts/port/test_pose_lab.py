@@ -49,6 +49,15 @@ class OptionTests(unittest.TestCase):
         self.assertEqual(options['SDL2_MINGW_ROOT'], MAIN_CACHE['SDL2_MINGW_ROOT'])
         self.assertNotIn('CMAKE_C_COMPILER', options)
 
+    def test_a_lab_never_has_the_retroachievements_client(self):
+        # Arrange (RA-005: a main tree may have the client, which CMakeLists.txt refuses a lab)
+        cache = dict(MAIN_CACHE, GE_RETROACHIEVEMENTS='ON', GE_RA_STUDY='ON')
+        # Act
+        options = lab.lab_options(cache)
+        # Assert
+        self.assertEqual([options[name] for name in ('GE_RETROACHIEVEMENTS', 'GE_RA_TEST', 'GE_RA_STUDY')],
+                         ['OFF'] * 3)
+
     def test_a_lab_never_reports_to_sentry(self):
         # Act
         options = lab.lab_options(MAIN_CACHE)

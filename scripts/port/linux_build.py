@@ -77,7 +77,7 @@ def game_configure_args(arch, output, prefix, sentry_include):
     """Return the argument list that configures the game for ARCH in OUTPUT."""
     pointers = ["-DGE_POINTER_BITS=64"] if ARCHITECTURES[arch].pointer_bits == 64 else []
     return ["cmake", "-S", ROOT, "-B", output, "-DCMAKE_BUILD_TYPE=Debug", "-DGE_VIDEO=ON",
-            "-DGE_ROMDATA_FALLBACK=OFF", "-DSDL2_LINUX_ROOT=" + str(prefix),
+            "-DGE_ROMDATA_FALLBACK=OFF", "-DGE_RETROACHIEVEMENTS=ON", "-DSDL2_LINUX_ROOT=" + str(prefix),
             "-DMIDAS_SENTRY_INCLUDE_DIR=" + str(sentry_include),
             "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache", *pointers]
 

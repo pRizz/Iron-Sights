@@ -73,6 +73,7 @@ class GameArguments(unittest.TestCase):
         arguments = strings(macos_build.game_configure_args(OUTPUT, PREFIX, "11.0"))
         # Assert
         for expected in ("-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", "-DGE_ROMDATA_FALLBACK=OFF",
+                         "-DGE_RETROACHIEVEMENTS=ON",  # RA-005 (FORK-136): the release has the client
                          "-DSDL2_MACOS_ROOT=/PREFIX", "-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0"):
             self.assertIn(expected, arguments)
 
@@ -82,7 +83,7 @@ class GameArguments(unittest.TestCase):
         # Assert
         self.assertFalse([a for a in arguments if any(name in a for name in (
             "GE_COMPARE", "GE_SANITIZE", "GE_HEADLESS", "GE_POSE_LAB", "GE_RUMBLE_LAB",
-            "GE_LP64_ORACLE"))])
+            "GE_LP64_ORACLE", "GE_RA_TEST", "GE_RA_STUDY"))])
 
     def test_the_game_macro_paths_are_mapped_for_c_and_cxx(self):
         # Arrange

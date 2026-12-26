@@ -31,12 +31,16 @@ builds one `build_win` and has no worktree workflow.
   mount at `/home/dev/main-build`. It reconfigures only when those values
   differ. The worktree needs none of the main checkout's ROM-derived
   `assets/` files, since `GE_ROMDATA_FALLBACK` is off.
-- `--define NAME=VALUE` (2026-12-20, for FORK-136) turns on a switch the
-  main tree does not carry, for a build that tries a feature no release has
-  yet: `GE_RETROACHIEVEMENTS`, `GE_RA_TEST` and `GE_RA_STUDY`, the tool's
-  `OPTIONAL` list.
-  Each of those is `OFF` in a build that does not name it, so the next plain
-  build configures the tree back and a tree never keeps one by accident. Any
+- `--define NAME=VALUE` (2026-12-20, for FORK-136) sets a switch the
+  main tree does not carry: `GE_RETROACHIEVEMENTS`, `GE_RA_TEST` and
+  `GE_RA_STUDY`, the tool's `OPTIONAL` list.
+  A build that does not name one gets it as the releases have it (the
+  tool's `RELEASED`): since the release with achievements (2026-12-26,
+  FORK-136's RA-005) that is the client on and the test and study switches
+  off, where until then all three were off. So a worktree's game has
+  achievements as a released one does, `--define GE_RETROACHIEVEMENTS=OFF`
+  builds one without, and the next plain build configures the tree back, so
+  a tree never keeps a test switch by accident. Any
   other name is refused, and so is `--define` in the main checkout. After
   `--install` the tool says which switches the installed game was built
   with.

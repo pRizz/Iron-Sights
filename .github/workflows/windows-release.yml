@@ -397,7 +397,7 @@ jobs:
         run: |
           if [ "$CLEAN_BUILD" = true ]; then export CCACHE_DISABLE=1; fi
           ccache --zero-stats
-          cmake -B build_win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DMIDAS_SENTRY_INCLUDE_DIR="$PWD/build/sentry-runtime/include"
+          cmake -B build_win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DGE_RETROACHIEVEMENTS=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DMIDAS_SENTRY_INCLUDE_DIR="$PWD/build/sentry-runtime/include"
           cmake --build build_win --parallel "$(nproc)"
           ccache --show-stats | tee build_win/ccache-stats.txt
           cat build_win/ccache-stats.txt >> "$GITHUB_STEP_SUMMARY"
@@ -516,7 +516,7 @@ jobs:
         run: |
           if [ "$CLEAN_BUILD" = true ]; then export CCACHE_DISABLE=1; fi
           ccache --zero-stats
-          cmake -B build_win64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DGE_POINTER_BITS=64 -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DMIDAS_SENTRY_INCLUDE_DIR="$PWD/build/sentry-runtime-x64/include"
+          cmake -B build_win64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DGE_POINTER_BITS=64 -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DGE_RETROACHIEVEMENTS=ON -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DMIDAS_SENTRY_INCLUDE_DIR="$PWD/build/sentry-runtime-x64/include"
           cmake --build build_win64 --parallel "$(nproc)"
           ccache --show-stats | tee build_win64/ccache-stats.txt
           cat build_win64/ccache-stats.txt >> "$GITHUB_STEP_SUMMARY"
@@ -832,7 +832,7 @@ jobs:
         # one library, and the link check fails on a strong undefined symbol.
         # With the RetroAchievements client (RA-MAC, FORK-136), so that Apple
         # clang compiles it and the gate below reads it. The release tree
-        # further down is built without it until RA-005, so CI builds both.
+        # further down has it too, since RA-005.
         timeout-minutes: 20
         run: |
           cmake -S . -B build/mac/video -G Ninja -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_MACOS_ROOT="$(brew --prefix)" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
@@ -900,7 +900,7 @@ jobs:
       # built from. Nothing runs in a simulator (TV-005). Both carry the
       # RetroAchievements client (RA-TV, FORK-136), so that Apple clang
       # compiles it for tvOS and its link is checked; no tvOS tree is
-      # uploaded, and the releases stay without it until RA-005.
+      # uploaded.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: restore-tvos-sdl
         with:

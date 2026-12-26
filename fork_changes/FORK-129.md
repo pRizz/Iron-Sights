@@ -125,3 +125,13 @@ its tick; with Tick off in the panel the owner felt both, which led to
 FORK-128's fix (a trigger effect carrying the thud), after which the
 owner felt them with the tick on. The panel's other checks (typing into
 a field, the strip's bars) were not yet reported.
+
+**The lab never has the RetroAchievements client (2026-12-26,
+[FORK-136](FORK-136.md)).** The lab's tree takes the video tree's `GE_`
+options, and `CMakeLists.txt` refuses the client in a lab. Since the
+releases have the client, a video tree may too, and the lab's configure
+would then have stopped at that refusal. `lab_options` in
+`scripts/port/rumble_lab.py` now sets `GE_RETROACHIEVEMENTS`, `GE_RA_TEST` and
+`GE_RA_STUDY` off whatever the video tree has
+(`test_a_lab_never_has_the_retroachievements_client`). No lab was built
+for this change.

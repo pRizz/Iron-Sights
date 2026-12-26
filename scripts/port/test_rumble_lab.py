@@ -36,6 +36,15 @@ class OptionTests(unittest.TestCase):
         self.assertNotIn('CMAKE_C_COMPILER', options)
         self.assertNotIn('MIDAS_SENTRY_DSN', options)
 
+    def test_a_lab_never_has_the_retroachievements_client(self):
+        # Arrange (RA-005: a video tree may have the client, which CMakeLists.txt refuses a lab)
+        cache = dict(VIDEO_CACHE, GE_RETROACHIEVEMENTS='ON', GE_RA_TEST='ON')
+        # Act
+        options = lab.lab_options(cache)
+        # Assert
+        self.assertEqual([options[name] for name in ('GE_RETROACHIEVEMENTS', 'GE_RA_TEST', 'GE_RA_STUDY')],
+                         ['OFF'] * 3)
+
     def test_refuses_pose_lab_cache(self):
         # Arrange
         cache = dict(VIDEO_CACHE, GE_POSE_LAB='ON')

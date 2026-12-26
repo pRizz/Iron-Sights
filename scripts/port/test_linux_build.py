@@ -12,7 +12,8 @@ spec.loader.exec_module(linux_build)
 
 SOURCE, BUILD, PREFIX, OUTPUT, INCLUDE = (Path(name) for name in ("SOURCE", "BUILD", "PREFIX", "OUTPUT", "INCLUDE"))
 
-# The argument lists linux_build.py passed to run() at f04e0a7, with its paths as placeholders.
+# The argument lists linux_build.py passed to run() at f04e0a7, with its paths as placeholders. The
+# game's has one addition since: the RetroAchievements client (RA-005, FORK-136).
 I686_SDL = [
     "cmake", "-S", "SOURCE", "-B", "BUILD", "-DCMAKE_BUILD_TYPE=Release",
     "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
@@ -31,7 +32,7 @@ I686_SDK = [
     "-DCMAKE_BUILD_RPATH=$ORIGIN/lib;$ORIGIN", "-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN"]
 I686_GAME = [
     "cmake", "-S", str(linux_build.ROOT), "-B", "OUTPUT", "-DCMAKE_BUILD_TYPE=Debug", "-DGE_VIDEO=ON",
-    "-DGE_ROMDATA_FALLBACK=OFF", "-DSDL2_LINUX_ROOT=PREFIX",
+    "-DGE_ROMDATA_FALLBACK=OFF", "-DGE_RETROACHIEVEMENTS=ON", "-DSDL2_LINUX_ROOT=PREFIX",
     "-DMIDAS_SENTRY_INCLUDE_DIR=INCLUDE",
     "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
 
@@ -59,6 +60,16 @@ class I686Unchanged(unittest.TestCase):
         arguments = linux_build.game_configure_args("i686", OUTPUT, PREFIX, INCLUDE)
         # Assert
         self.assertEqual(strings(arguments), I686_GAME)
+
+
+class RetroAchievements(unittest.TestCase):
+    def test_each_release_tree_has_the_client_and_neither_test_switch(self):
+        for arch in sorted(linux_build.ARCHITECTURES):
+            # Arrange / Act
+            arguments = strings(linux_build.game_configure_args(arch, OUTPUT, PREFIX, INCLUDE))
+            # Assert
+            self.assertIn("-DGE_RETROACHIEVEMENTS=ON", arguments)
+            self.assertFalse([a for a in arguments if "GE_RA_TEST" in a or "GE_RA_STUDY" in a])
 
 
 class X86_64(unittest.TestCase):

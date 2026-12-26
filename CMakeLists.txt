@@ -1007,7 +1007,9 @@ if(GE_VIDEO)
         list(REMOVE_ITEM PORT_SRC ${UPDATER_SRC})
     endif()
     # RetroAchievements (port_ra.h, FORK-136; scripts/port/retro_achievements_plan.md):
-    # off unless asked for, and off in every release until the plan's RA-005.
+    # off unless asked for. The Windows, Linux and macOS releases ask for it
+    # since the plan's RA-005 (the workflow's build_win and build_win64
+    # lines, linux_build.py, macos_build.py), as tvos_update.py does.
     # Windows, Linux and macOS desktop builds (the plan's "desktop first",
     # and RA-MAC) and an Apple TV build (RA-TV, whose request code has a
     # POST now: port_tvos_http.m), never a browser or Xbox build, a
@@ -1015,7 +1017,7 @@ if(GE_VIDEO)
     # without the game's include folders, which shadow the C library's.
     # GE_RA_TEST=ON lets a test build send its requests to a stand-in server
     # on 127.0.0.1 (scripts/port/ra_stub_server.py); no release configures it.
-    option(GE_RETROACHIEVEMENTS "RetroAchievements client (FORK-136): casual mode, off in releases until RA-005" OFF)
+    option(GE_RETROACHIEVEMENTS "RetroAchievements client (FORK-136): casual mode; the releases turn it on" OFF)
     option(GE_RA_TEST "RetroAchievements test build: honour GE_RA_TEST_HOST (never shipped)" OFF)
     # GE_RA_STUDY=ON adds to `ra report` what the set reads, from rcheevos'
     # internal records (port_ra_study.c, RA-002); no release configures it.

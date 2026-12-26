@@ -64,6 +64,9 @@ def lab_options(video_cache):
         raise ValueError(f'{VIDEO} is a Pose Lab tree: Rumble Lab needs an ordinary video tree')
     options = {key: value for key, value in video_cache.items()
                if key.startswith('GE_') or key in MIRRORED}
+    # A video tree may have the RetroAchievements client (a release tree does since RA-005);
+    # CMakeLists.txt refuses it a lab (FORK-136).
+    options.update({name: 'OFF' for name in worktree_build.OPTIONAL})
     options['GE_RUMBLE_LAB'] = 'ON'
     return options
 

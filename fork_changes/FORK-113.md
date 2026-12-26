@@ -516,3 +516,13 @@ load, and the Klobb's figure; the list after this one is the day before's):
   other than Trigger grip by a run (they share its code and differ by a row
   of `sHandles`); a handle in a window of another shape or size than the
   self-test's 1600x900; and the owner has not used the panel.
+
+**The lab never has the RetroAchievements client (2026-12-26,
+[FORK-136](FORK-136.md)).** The lab's tree takes the main tree's `GE_`
+options, and `CMakeLists.txt` refuses the client in a lab. Since the
+releases have the client, a main tree may too, and the lab's configure
+would then have stopped at that refusal. `lab_options` in
+`scripts/port/pose_lab.py` now sets `GE_RETROACHIEVEMENTS`, `GE_RA_TEST` and
+`GE_RA_STUDY` off whatever the main tree has
+(`test_a_lab_never_has_the_retroachievements_client`). No lab was built
+for this change.

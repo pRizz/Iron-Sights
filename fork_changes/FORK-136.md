@@ -1,6 +1,10 @@
-# FORK-136 — RetroAchievements: client, memory map, play and menus behind a build switch (off in releases)
+# FORK-136 — RetroAchievements: client, memory map, play and menus, in the releases since 2026-12-26 (casual mode)
 
-**Status:** in progress, and in no release. The owner accepted
+**Status:** in the releases since 2026-12-26 (RA-005), on the owner's
+word: the Windows x86 and x64, Linux i686 and x86_64 and macOS release
+trees are built with the client, as the Apple TV build has been since
+RA-TV. The browser build has none. "The release (RA-005)" at the end has
+what was run before the switch and what was not. The owner accepted
 [the plan](../scripts/port/retro_achievements_plan.md) on 2026-12-20, after
 a player asked for RetroAchievements in
 [issue 19](https://github.com/pRizz/Iron-Sights/issues/19). RA-000 (the
@@ -32,13 +36,16 @@ RA-TV was designed with the owner on 2026-12-24 (the plan's "RA-TV -
 Apple TV") and built and checked in the tvOS simulator the same day
 ("Apple TV (RA-TV)" below); the owner then played it on the Apple TV,
 reported that every step of the list worked, and marked it done that
-day. RA-005 (the release) is not started. The
+day. RA-005 (the release) turned the switch on in the five release
+trees on 2026-12-26. The
 browser build has no achievements for now ("The other platforms"
 below). The
 code is built only with
-`-DGE_RETROACHIEVEMENTS=ON`, which no release configures until RA-005, so
-nothing a player meets has changed and `WHATS_NEW.md` has no line. Each
-later milestone updates this entry and the plan's status table.
+`-DGE_RETROACHIEVEMENTS=ON`, which each release tree's configure line
+carries since RA-005; a tree without it has none of this, and no
+achievements. `WHATS_NEW.md` has its line under 2026-12-26. The sections
+below are each milestone's record as it was written, so one from before
+RA-005 that says no release has the switch was true on its day.
 
 **Inherited behaviour:** upstream has no achievements beyond the original
 game's own unlocks (cheats earned by mission times) and no connection to
@@ -3049,3 +3056,143 @@ release builds. That commit waits for the owner's word.
   can open a linked worktree; on the Windows host that case passes and
   the cases that need Linux's tools do not run. No package was built by
   these checks: CI's packaging jobs are the first to.
+
+**The release (RA-005): built and run with the switch on, before the
+owner's word (2026-12-24 and 25).** Done in a worktree whose release
+trees' configure lines were changed locally. Only the preparation commit
+above was pushed while these ran.
+
+- **The five release trees.** Windows x86 and x64 are configured by the
+  `cmake -B build_win` and `cmake -B build_win64` lines of
+  `.github/workflows/windows-release.yml`, Linux i686 and x86_64 by
+  `game_configure_args` in `scripts/port/linux_build.py`, run in the
+  pinned images, and macOS arm64 by `game_configure_args` in
+  `scripts/port/macos_build.py`. There is no aarch64 Linux package. The
+  Steam Deck's first download is the i686 game.
+- **Windows.** The 32-bit game was built three times in the worktree's
+  `build_win` (`worktree_build.py`): without the client, with it, and
+  with it and `GE_RA_TEST`. With the client it is 42,047,127 bytes
+  against 40,258,196, 1.79 MB more (a Debug tree, unstripped, as the
+  releases are). The x64 game was built as a test tree and then as the
+  release configures it (45,095,551 bytes); neither log has a warning in
+  the client's files, rcheevos or `port_http_async.cpp`.
+- **Linux.** `linux_build.py` built both trees in `midas-linux-release`
+  and `midas-linux-release-x86_64` with the client on and the test and
+  study switches off; `package_linux.py` made each tree's archive,
+  AppImage and Steam Deck zip, and `test_sentry_linux.py` passes on
+  both. Each archive, AppImage folder and Steam Deck zip holds
+  `rcheevos-LICENSE.txt`, byte for byte the vendored file, and
+  `lib/libcurl.so.4`, which the client's requests need. Neither build
+  log has a warning in the client's files. This is the first build of
+  the i686 Linux game with the client: RA-X64's one attempt was
+  misconfigured.
+- **The stand-in server** (`ra_stub_server.py`, all eleven runs: the
+  password, the token with its ping, the eight pauses and the debug
+  switch) passes with the 32-bit Windows test build, with the x64
+  Windows test build, and with the i686 Linux release tree rebuilt as a
+  test build in the release image. That last game was run on the
+  offscreen video driver in a throwaway copy of the goldeneye image
+  given Ubuntu's 32-bit EGL, which the image lacks (the first try
+  stopped at "Could not load EGL library"), with the package's own
+  `lib` folder ahead of the system's, so with the libcurl the package
+  carries. Its requests say `(Linux)`. It is the first run of the i686
+  Linux game's client. The x86_64 Linux game was not run again (RA-X64
+  ran it).
+- **Harnesses,** in the goldeneye image: `test_ra_client.sh`,
+  `test_ra_memory.sh`, `test_ra_play.sh`, `test_ra_menu.sh` and
+  `test_http_transport.sh` pass at 32 and 64 bits;
+  `test_ra_fairplay.py` and `test_ra_stub_server.py` pass.
+- **Late loads.** `late_load_audit.py` on Dam, Facility, Runway and
+  Control with the HD pack, hidden, on the 32-bit Windows game without
+  and with the client: `--compare` finds the same late events in every
+  stage (1,545, 736, 383 and 1,333), no shader compiled in play and no
+  long frame in either. Run in the order without, with, with, without
+  on a quiet machine, the late work was 74.6, 76.8, 74.6 and 74.4 ms on
+  Dam, 44.3, 43.4, 44.2 and 41.4 on Facility, 25.6, 24.8, 25.5 and 26.5
+  on Runway and 61.9, 61.5, 67.4 and 69.5 on Control: no difference
+  beyond the runs' own range. A first pair, run while a container build
+  shared the machine, gave the build with the client seven long frames
+  and up to three times the late work; the quiet runs did not repeat
+  it. An audit is a harness run, which makes no client, so this
+  compares the two programs and not a logged-in session. A player's
+  launch hashes the ROM once at boot (18 to 23 ms on this laptop in the
+  stand-in runs), logged in or not.
+- **The 64-bit gate** in the goldeneye image (GCC 13). CI's three trees,
+  without the client as CI configures them: 409, 460 and 458 files
+  compiled with none failed, `narrowing --check` (0), `unprototyped
+  --check` (3, all allowed), `lp64_pointer_types.py check` (121, as
+  pinned). Two more trees with the client, Linux and MinGW x64: 506 and
+  504 files with none failed and no narrowing. `lp64_casts.py check`
+  (24, all allowed) and `lp64_overlays.py check --no-defects` (1,668
+  sites, all reviewed) pass on the host.
+- **CI's gate trees stay without the client.** Configured with it, the
+  two allowlisted checks change for reasons that are not defects.
+  `lp64_pointer_types.py check` reports `RaCall`
+  (`port/src/port_ra_client.c`), the record a request's callback gets
+  back through rcheevos' `void *`, as a new pointer-only type to judge.
+  And `unprototyped --check` stops counting `bondview2.c`'s `fabsf`:
+  rcheevos' files are compiled with the C library's own `math.h`, which
+  on MinGW defines `fabsf` in the header (`value.c`, `operand.c`,
+  `memref.c`), so the check takes it for a function the tree defines.
+  The client is still compiled at 64 bits by every push: by Apple clang
+  in the `macos-arm64-tests` job's gate tree, and by the x86_64 Linux,
+  Windows x64 and macOS release builds themselves.
+- **The tools' own tests,** in the goldeneye image with the configure
+  lines changed: `test_linux_build.py`, `test_macos_build.py`,
+  `test_tvos_update.py`, `test_tvos_build.py`, `test_package_macos.py`
+  (72), `test_worktree_build.py`, `test_pose_lab.py` and
+  `test_rumble_lab.py` pass, and `test_distribution.py` all but the case
+  that needs a Git able to open a linked worktree, which passes on the
+  Windows host.
+- **Not run.** No Linux package has been started on a real display, a
+  GPU or a Steam Deck, with or without the client, by this work or any
+  milestone before it. No release-configured game with the client was
+  run as a player: the packages' smoke tests are harness runs, which
+  make no client, so a real login from a package, HTTPS through the
+  libcurl a Linux package carries, and an achievement earned on a
+  64-bit Windows or Linux game are all unseen. The macOS package with
+  the client can be built only by CI (RA-MAC's sessions were a
+  development tree). The link-time check was not run on a tree with the
+  client. An update from a game without the client to one with it was
+  not played through.
+- **The preparation commit's release** (`f2fc9306`, native build 780.2,
+  2026-12-25): every job of its CI run passed, the macOS job on its
+  second runner. Of the published files, the two Windows zips, the two
+  Linux archives, the two Steam Deck zips and the Mac's disk image each
+  hold `rcheevos-LICENSE.txt`, byte for byte the vendored file
+  (downloaded, read and deleted). The two AppImages were not opened;
+  they are made from the folders the archives are.
+
+**The release (RA-005): the switch on (2026-12-26).** The owner read the
+report of the runs above and said to turn the switch on in all five
+release trees: Windows x86 and x64, Linux i686 and x86_64, macOS arm64.
+One commit does it:
+
+- **The configure lines.** `-DGE_RETROACHIEVEMENTS=ON` on the workflow's
+  `cmake -B build_win` and `cmake -B build_win64` release lines and in
+  `game_configure_args` of `linux_build.py` and `macos_build.py`, each
+  pinned by a test (`test_distribution.py`, `test_linux_build.py`,
+  `test_macos_build.py`). Neither `GE_RA_TEST` nor `GE_RA_STUDY` is on
+  any of them, and the packagers refuse a tree that has either. CI's
+  gate trees are unchanged.
+- **A worktree build** (`worktree_build.py`) has the client as the
+  releases do, so that a build installed for the owner is the game a
+  player gets; `--define GE_RETROACHIEVEMENTS=OFF` builds one without.
+  Pose Lab and Rumble Lab trees never have it (FORK-113, FORK-129).
+- **What a player reads.** `README.md` has a RetroAchievements section
+  and each package's `START-HERE.txt` its own: what it is, casual mode
+  only, the login at Options > Achievements, the settings that pause,
+  and that the browser build has none. `WHATS_NEW.md` has the line under
+  2026-12-26, which the game shows after the update (FORK-117). These
+  were held back from the preparation commit, so that no package
+  described a menu its game did not have.
+- **The Linux packages.** Both get the switch. The i686 game, the Steam
+  Deck's first download, had never been built with the client before
+  this milestone; its evidence is the build, the package, the smoke
+  test and the stand-in server's runs above, all in a container. No
+  Linux package has run on a real display.
+- **Left to the owner.** The message to RetroAchievements' RAdmin with
+  the User-Agent (`IronSights/<build>-g<commit> (<OS>) rcheevos/12.5`,
+  the OS one of `Windows`, `Linux`, `macOS`, `tvOS`): until they list
+  the client, a session may open with their "Unknown Emulator" notice,
+  and casual unlocks are still awarded. The answer on issue 19.

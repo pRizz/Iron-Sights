@@ -9,7 +9,7 @@ session's branch made weapon switches and fire delays vanish in play.
 
     python scripts/port/worktree_build.py              # build build_win here
     python scripts/port/worktree_build.py --install    # and install it
-    python scripts/port/worktree_build.py --define GE_RETROACHIEVEMENTS=ON
+    python scripts/port/worktree_build.py --define GE_RA_TEST=ON
 
 A worktree's tree is configured with the main tree's CMake options (build
 type, toolchain, GE_*, SDL2 root, Sentry), so both build the same game; a
@@ -18,11 +18,13 @@ read-only mount. The container's Git cannot open a linked worktree, so the
 host reads the commit, branch, build number and dirty flag and passes them to
 build_info.py (MIDAS_HOST_*), and About / Build Info names the real commit.
 
---define NAME=VALUE (repeatable) turns on one of the switches the main tree
-does not carry, for a build that tries a feature no release has yet
-(RetroAchievements, FORK-136). Those switches (OPTIONAL) go back to OFF in
-the next build that does not name them, so a tree never keeps one by
-accident, and --install then says which the installed game was built with.
+--define NAME=VALUE (repeatable) sets one of the switches the main tree does
+not carry (OPTIONAL: RetroAchievements and its test and study builds,
+FORK-136). A build that does not name one gets it as the releases have it
+(RELEASED: the client on since RA-005, the test and study switches off), so
+a tree never keeps a test switch by accident, and --install then says which
+the installed game was built with. --define GE_RETROACHIEVEMENTS=OFF builds
+the game without the client.
 
 A tree last built from another checkout, or from an unrecorded one, is built
 with --clean-first; `midas-build-source.txt` in the tree records the checkout.
@@ -52,8 +54,11 @@ MIRRORED = ('CMAKE_BUILD_TYPE', 'CMAKE_TOOLCHAIN_FILE', 'CMAKE_C_FLAGS', 'CMAKE_
 INSTALLED = ('IronSights.exe', 'ProjectMidas.map', 'SDL2.dll', 'gamecontrollerdb.txt',
              'gamecontrollerdefault.txt', 'midas_ini_help.txt', 'Data/shaders_base.txt')
 GAME = 'IronSights.exe'
-# Switches --define may turn on; each is OFF in a build that does not name it.
+# Switches --define may set; a build that does not name one gets the releases' value for it.
 OPTIONAL = ('GE_RETROACHIEVEMENTS', 'GE_RA_TEST', 'GE_RA_STUDY')
+# What the release trees are configured with (windows-release.yml, linux_build.py,
+# macos_build.py): the client since RA-005; any switch not here is OFF.
+RELEASED = {'GE_RETROACHIEVEMENTS': 'ON'}
 
 
 def git(root, *args):
@@ -91,10 +96,10 @@ def mirrored_options(main_cache):
 
 
 def with_defines(options, defines):
-    """OPTIONS with every OPTIONAL switch set: to its --define value, else OFF. A --define of
-    anything else is refused (ValueError)."""
+    """OPTIONS with every OPTIONAL switch set: to its --define value, else as the releases have
+    it (RELEASED, or OFF). A --define of anything else is refused (ValueError)."""
     result = dict(options)
-    result.update({name: 'OFF' for name in OPTIONAL})
+    result.update({name: RELEASED.get(name, 'OFF') for name in OPTIONAL})
     for define in defines:
         name, separator, value = define.partition('=')
         if name not in OPTIONAL or not separator or not value:
@@ -215,7 +220,7 @@ def main():
     parser.add_argument('--install', action='store_true',
                         help="copy the game into the main checkout's build_win (not while it runs)")
     parser.add_argument('--define', action='append', default=[], metavar='NAME=VALUE',
-                        help='turn on a switch the main tree does not carry: ' + ', '.join(OPTIONAL))
+                        help='set a switch the main tree does not carry: ' + ', '.join(OPTIONAL))
     args = parser.parse_args()
     try:
         with_defines({}, args.define)

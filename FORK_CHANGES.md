@@ -62,7 +62,7 @@ publication state.
 - [FORK-139](fork_changes/FORK-139.md) — CI: a newer push cancels the older run's jobs, and a job no runner took is retried
 - [FORK-138](fork_changes/FORK-138.md) — The system's hand pointer over a row that opens the web browser
 - [FORK-137](fork_changes/FORK-137.md) — Knockback: none, less or more push when Bond is hit
-- [FORK-136](fork_changes/FORK-136.md) — RetroAchievements: client, memory map, play and menus behind a build switch (off in releases)
+- [FORK-136](fork_changes/FORK-136.md) — RetroAchievements: client, memory map, play and menus, in the releases since 2026-12-26 (casual mode)
 - [FORK-135](fork_changes/FORK-135.md) — Ammo Pickups: none, less or more ammo from each pickup
 - [FORK-134](fork_changes/FORK-134.md) — macOS: Metal pipelines are built while loading, not at first draw
 - [FORK-133](fork_changes/FORK-133.md) — Standard controller layouts: L1 no longer toggles Classic Mode

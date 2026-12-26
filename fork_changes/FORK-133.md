@@ -28,7 +28,8 @@ by default.
 
 **Since 2026-12-21** the three Standard lines end with
 `achievement_challenges=leftshoulder` ([FORK-136](FORK-136.md)): in a
-build with RetroAchievements, which no release is yet, the left
+build with RetroAchievements, which the Windows, Linux and macOS
+releases are since 2026-12-26, the left
 shoulder opens the achievement challenges under way into cards. Every
 other build passes over that key, and there the left shoulder still
 does nothing in play.

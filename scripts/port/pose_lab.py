@@ -48,9 +48,12 @@ SETTINGS = ('[display]\nfullscreen=window\nvsync=1\nmaxfps=60\ntickhz=60\n'
 
 
 def lab_options(main_cache):
-    """The lab tree's CMake options: the main tree's, without Sentry, with the lab on."""
+    """The lab tree's CMake options: the main tree's, without Sentry, with the lab on and without
+    the RetroAchievements client, which a main tree may have since RA-005 and CMakeLists.txt
+    refuses a lab (FORK-136)."""
     options = {key: value for key, value in worktree_build.mirrored_options(main_cache).items()
                if key not in SKIPPED_OPTIONS}
+    options.update({name: 'OFF' for name in worktree_build.OPTIONAL})
     options['GE_POSE_LAB'] = 'ON'
     return options
 

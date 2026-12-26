@@ -546,7 +546,12 @@ from there. A worktree's gallery run passes its own executable.
   start the client in a harness run or a comparison build; the one exception
   is a study build's report run (`scripts/port/ra_coverage.py`), which logs
   in with the owner's stored login and so is run only by the owner or with
-  the owner's say. Update its milestone status table before handing off.
+  the owner's say. The Windows, Linux and macOS releases have the client
+  since RA-005 (2026-12-26): each release tree's configure line carries
+  `-DGE_RETROACHIEVEMENTS=ON`, and never `GE_RA_TEST` or `GE_RA_STUDY`,
+  which the packagers refuse. A new release tree gets the switch only with
+  the owner's say, and a package that has it carries `rcheevos-LICENSE.txt`.
+  Update its milestone status table before handing off.
 - Fonts, sharp text rendering and other original game assets follow the
   accepted [open assets plan](scripts/port/open_assets_plan.md). Read it before
   resuming, keep its provenance rules (drawn from scratch, MIT, no ROM-derived

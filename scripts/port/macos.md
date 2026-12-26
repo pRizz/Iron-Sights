@@ -812,8 +812,8 @@ in [MAC-003's plan](macos_mac_003.md), Task 11, Step 4.
 
 A macOS tree takes `-DGE_RETROACHIEVEMENTS=ON` (RA-MAC, FORK-136;
 [the plan](retro_achievements_plan.md)); an Apple TV tree is refused
-until RA-TV. CI's video tree is configured with it, and the release tree
-is not until RA-005. Nothing is written for the Mac: requests go through
+until RA-TV. CI's video tree is configured with it, and so is the release
+tree since RA-005 (`macos_build.py`). Nothing is written for the Mac: requests go through
 the system's libcurl, as the font downloads do, and the login file is
 `Data/RetroAchievements/login.ini` under the game's root, the owner's
 alone to read. For a bundled game that root is the player's folder; for a

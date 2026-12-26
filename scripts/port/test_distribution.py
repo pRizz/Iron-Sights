@@ -233,7 +233,7 @@ class Distribution(unittest.TestCase):
                 packager.refuse_comparison_build(build)
             with self.assertRaisesRegex(ValueError,"RetroAchievements study build"):
                 linux_packager.refuse_comparison_build(build)
-            # the client itself is not refused: RA-005 turns it on in releases
+            # the client itself is not refused: releases have it since RA-005
             (build/"CMakeCache.txt").write_text("GE_RETROACHIEVEMENTS:BOOL=ON\nGE_RA_TEST:BOOL=OFF\nGE_RA_STUDY:BOOL=OFF\n")
             packager.refuse_comparison_build(build)
             linux_packager.refuse_comparison_build(build)
@@ -427,6 +427,18 @@ class Distribution(unittest.TestCase):
         # Assert
         self.assertIn("build_linux_x86_64_ci",folders)
         self.assertEqual(unignored,[])
+
+    def test_each_windows_release_tree_has_the_retroachievements_client(self):
+        # Arrange: RA-005 (FORK-136). The Linux and macOS trees' lines are linux_build.py's and
+        # macos_build.py's, which their own tests hold.
+        text=(ROOT/".github/workflows/windows-release.yml").read_text()
+        # Act
+        lines=[line for line in text.splitlines() if re.search(r"cmake -B build_win(64)? ",line)]
+        # Assert
+        self.assertEqual(len(lines),2)
+        for line in lines:
+            self.assertIn(" -DGE_RETROACHIEVEMENTS=ON ",line)
+        self.assertNotIn("GE_RA_TEST",text);self.assertNotIn("GE_RA_STUDY",text)
 
     def test_publish_job_releases_every_linux_target(self):
         # Arrange: the release must carry, attest and check what each Linux target packages.

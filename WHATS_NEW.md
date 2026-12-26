@@ -11,6 +11,10 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-26
+
+- Added RetroAchievements (Options > Achievements): log in to earn the GoldenEye 007 set's achievements as you play, in casual mode; not in the browser build ([FORK-136](fork_changes/FORK-136.md))
+
 ## 2026-12-24
 
 - Added Damage Cooldown (Iron Sights > Challenges): how long a hit protects you from the next one, from none at all to three times as long ([FORK-143](fork_changes/FORK-143.md))

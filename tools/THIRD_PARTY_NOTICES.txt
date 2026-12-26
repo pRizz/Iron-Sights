@@ -37,9 +37,10 @@ license, reproduced here as its terms require.
   Dear ImGui 1.93.1, unmodified      MIT         Pose Lab builds only
     (tools/pose_lab/third_party/                 (-DGE_POSE_LAB=ON), never
     imgui)                                       shipped
-  rcheevos 12.5.0, unmodified        MIT         RetroAchievements builds only
-    (port/third_party/rcheevos)                    (-DGE_RETROACHIEVEMENTS=ON),
-                                                 not yet in a release
+  rcheevos 12.5.0, unmodified        MIT         RetroAchievements builds
+    (port/third_party/rcheevos)                    (-DGE_RETROACHIEVEMENTS=ON):
+                                                 the Windows, Linux and macOS
+                                                 releases
 
 Iron Sights open assets
 -----------------------
@@ -377,7 +378,8 @@ port/third_party/rcheevos holds the include and src folders of rcheevos
 12.5.0 (https://github.com/RetroAchievements/rcheevos, tag v12.5.0, commit
 1433173220a7eaede6a9ed7a18e94117be1821e0), unmodified. It evaluates
 RetroAchievements sets and talks to RetroAchievements' server. It is compiled
-only in builds configured with -DGE_RETROACHIEVEMENTS=ON. Its license, below,
+only in builds configured with -DGE_RETROACHIEVEMENTS=ON, as the Windows, Linux
+and macOS releases are; the browser build has none of it. Its license, below,
 is port/third_party/rcheevos/LICENSE (rcheevos-LICENSE.txt in player
 packages).
 

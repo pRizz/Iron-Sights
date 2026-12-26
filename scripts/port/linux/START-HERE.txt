@@ -45,6 +45,22 @@ you are making) is a custom pack, used for every texture it names, ahead of
 the download; the weapon and hands in your view keep their original look.
 System > Custom Texture Packs explains it and opens the folder.
 
+RetroAchievements (optional): Iron Sights can earn the GoldenEye 007
+achievements of RetroAchievements (https://retroachievements.org) on your own
+account, in casual mode only: there is no hardcore mode and there are no
+leaderboards. Log in once from the main menu: Options > Achievements >
+Account > Log In, then your username and password on the on-screen keyboard
+(keyboard, mouse or controller). The password is sent to RetroAchievements
+once and never kept; the game keeps your username and a login token in its
+Data folder, and Log Out forgets them. Nothing is sent to RetroAchievements
+until you log in. Achievements pause, with a notice that names the setting,
+while one of these is on: Allow Noclip, Unlock All, Enemy Boxes, Enemy X-Ray,
+Explosive Rounds at Explosive, Ludicrous Sprint, Reinforcements above
+Original, ADS Aim Assist at Aimbot, Reload Speed at 2x or faster, or Ammo
+Capacity, Ammo Pickups or Damage Cooldown above Original. ADS, sprint,
+leaning, suspend points and the original cheat options do not pause them.
+The browser build has no achievements.
+
 No ROM or extracted game data is included. Never copy Data/CrashReports into
 a bug report. Suspend states require their original executable; campaign
 saves are separate.

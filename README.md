@@ -155,6 +155,7 @@ The settings this fork adds are on the **Iron Sights** page: **Options > Iron Si
 - **Skip Intro (off by default):** **Iron Sights > System > Skip Intro** starts the game at the file select: the legal screen is shown, then the logos, the gun barrel and the GoldenEye logo are left out, and a press ends the legal screen early. Left idle, the file select still plays the whole intro and the demos.
 - **Graphics (on by default on Windows, Linux and desktop browsers, with the Vibrant Look):** **Iron Sights > Graphics** adds **Tone Mapping** (the 3D view regraded for richer colour and contrast without darkening it, with **Brightness**, **Contrast**, **Intensity**, **Vibrance**, **Clarity**, **Sharpen**, **Glow**, **Saturation**, **Temperature**, **Split Tone**, **Fade**, **Vignette**, **Film Grain**, **Auto Exposure** (eye adaptation: bright snow and walls are brought down, dark levels stay dark) and **Adaptation Speed** sliders, and **Looks** that set them all at once: Natural, Vibrant, Cinematic, Noir, Muted, Cold War, Warm Retro and Dark; the HUD keeps its colours), **Baked Lighting** (ray-traced shadowing in corners and under objects, with a touch of colour from nearby surfaces, baked into each level as it loads), **HDR Output** (Windows, while Windows HDR is on: graded highlights brighter than white, with **HDR Peak Brightness** and **HDR Paper White**; on a Mac, as far as the screen has headroom above white, which an XDR display always has and another gains as it is dimmed, starting with the launch after it is first turned on, with **HDR Brightness** for how much of that range the whole picture takes; on an Apple TV with tvOS 26 or later, on an HDR television, which changes to its HDR mode while it is on, with **HDR Brightness** too) and **Gun and Hands** (whether these also reach your gun, hands and arms). Tone Mapping and Baked Lighting start on, and so does HDR Output on Windows, a Mac and an Apple TV, which changes nothing on a screen that cannot show HDR; turn Tone Mapping off for the original look. In the browser they start off on phones and tablets: an older iPad could not draw its full landscape picture 60 times a second with Tone Mapping on. If you turn it on there and the picture becomes slow, the page says so once. See [Graphics hotkeys](#graphics-hotkeys).
 - **Suspend points:** four manual slots, quicksave/quickload, and undo-load for solo missions (Windows and the i686 Linux and Steam Deck builds; 64-bit builds have none).
+- **RetroAchievements (casual mode):** log in under **Options > Achievements** to earn the GoldenEye 007 set's achievements on your RetroAchievements account, with pop-ups, challenge marks and a list by mission. Not in the browser build. See [RetroAchievements](#retroachievements).
 - **Reinforcements (Original by default):** each mission's difficulty page sets how many extra guards come after you: **Original**, **Relentless**, or **Relentless 2x**, **5x** or **10x**, through clones of guards who hear you and fresh guards sent from out of sight once you are spotted. See [Reinforcements](#reinforcements).
 - **Headshots Only (off by default):** a second row on each mission's difficulty page makes only your head hits hurt guards. Runs completed this way get their own best-times column. See [Headshots Only](#headshots-only).
 - **Visual Dead Bodies Kept (100 by default, Original in the browser):** solo missions keep dead guards where they fall instead of fading them out. **Iron Sights > Enemies** sets how many, **100**, **500**, **1000** or **5000 (unstable)**, or **Original** for none, with **Dead Bodies Shootable** (on by default) for whether they take your shots. See [Dead bodies](#dead-bodies).
@@ -621,6 +622,17 @@ different executable makes existing suspend points incompatible; the game
 refuses those files. These are local game-state images, separate from ordinary
 campaign saves. See [save-state details and validation](scripts/port/save_states.md).
 
+### RetroAchievements
+
+Iron Sights can earn [RetroAchievements](https://retroachievements.org) for GoldenEye 007: the same set that emulators use, earned on your own RetroAchievements account while you play. It is in the Windows (x86 and x64), Linux, Steam Deck and macOS builds, and in an Apple TV build you make yourself. **The browser build has no achievements.**
+
+- **Casual mode only.** RetroAchievements lets a port like this one earn achievements in casual (softcore) mode. There is no hardcore mode and there are no leaderboards, and the game never offers either.
+- **Log in once.** You need a free RetroAchievements account. From the main menu open **Options > Achievements > Account**, choose **Log In**, and enter your username and then your password on the on-screen keyboard, with a keyboard, a mouse or a controller. The password is sent to RetroAchievements once and is never kept; the game keeps your username and a login token in its Data folder and logs in by itself from then on. **Log Out** forgets them. Nothing is sent to RetroAchievements until you log in.
+- **While you play:** earning an achievement shows a pop-up and plays a chime, and a challenge under way shows a small mark, which **H** (the left shoulder on the Standard controller layouts) opens into a card. **Options > Achievements > Achievement List** groups the set by mission with what you have earned, and **View on RetroAchievements** opens the game's page in your browser. During a mission the watch has **Gameplay > Achievements**, which lists that mission's achievements; it cannot log in, because it has no keyboard.
+- **Settings:** **Achievement Pop-ups** (All, Unlocks Only or Off), **Challenge Marks** and **Unlock Sound**, on the same page.
+- **What pauses achievements.** Aiming down sights, sprint, leaning, suspend points and the original cheat options leave achievements active. They pause, with a notice that names the setting, while any of these is on: **Allow Noclip**, **Unlock All**, **Enemy Boxes**, **Enemy X-Ray**, **Explosive Rounds** at Explosive (Visual is fine), **Ludicrous Sprint**, **Reinforcements** above Original, **ADS Aim Assist** at Aimbot, **Reload Speed** at 2x or faster, and **Ammo Capacity**, **Ammo Pickups** or **Damage Cooldown** above Original. So does starting the game with a debug switch that changes play. After Allow Noclip, Reinforcements, Ammo Capacity, Ammo Pickups or Damage Cooldown, set it back and start a mission to earn achievements again. A setting that makes the game harder never pauses them.
+- **Good to know:** an achievement earned while you are offline is sent when the connection returns, as long as the game stays open; one still waiting when you quit has to be earned again. A problem with an achievement in this port belongs in [this project's issues](https://github.com/pRizz/Iron-Sights/issues), not in a RetroAchievements ticket.
+
 ## Building
 
 The 64-bit Linux build, its images and its package checks are described in the [64-bit Linux guide](scripts/port/linux_64bit.md).
@@ -664,17 +676,17 @@ The commands below are for a Linux shell. On Windows, run them in WSL:
    ```
 4. Build for Windows (x86):
    ```
-   cmake -B build_win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DSDL2_MINGW_ROOT=$HOME/sdl2-mingw/SDL2-2.30.11/i686-w64-mingw32
+   cmake -B build_win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_MINGW_ROOT=$HOME/sdl2-mingw/SDL2-2.30.11/i686-w64-mingw32
    cmake --build build_win -j$(nproc)
    ```
 5. Build for Linux:
    ```
-   cmake -B build_pc -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DSDL2_LINUX_ROOT=$HOME/sdl2-linux-i686
+   cmake -B build_pc -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_LINUX_ROOT=$HOME/sdl2-linux-i686
    cmake --build build_pc -j$(nproc)
    ```
 6. Optionally, build for Windows x64, the build released as `Iron-Sights-windows-x64.zip`. It has no suspend points; for Sentry reports, build and stage the x64 runtime (`sentry_tools.py build --arch x64`, [crash reporting](scripts/port/crash_reporting.md)) ([the Windows x64 plan](scripts/port/windows_x64_plan.md)).
    ```
-   cmake -B build_win64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DGE_POINTER_BITS=64 -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DSDL2_MINGW_ROOT=$HOME/sdl2-mingw/SDL2-2.30.11/x86_64-w64-mingw32
+   cmake -B build_win64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DGE_POINTER_BITS=64 -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DGE_RETROACHIEVEMENTS=ON -DSDL2_MINGW_ROOT=$HOME/sdl2-mingw/SDL2-2.30.11/x86_64-w64-mingw32
    cmake --build build_win64 -j$(nproc)
    ```
 
@@ -683,6 +695,8 @@ The commands below are for a Linux shell. On Windows, run them in WSL:
 | Windows | `build_win/IronSights.exe` | `SDL2.dll`, the controller files, `Data/` |
 | Windows x64 | `build_win64/IronSights.exe` | `SDL2.dll`, the controller files, `Data/` |
 | Linux | `build_pc/IronSights` | the controller files, `Data/` |
+
+`-DGE_RETROACHIEVEMENTS=ON` builds the [RetroAchievements](#retroachievements) client, as the released builds have it; leave it out for a game without it.
 
 Working in a Git worktree on Windows? Give each checkout its own `build_win`: `python scripts/port/worktree_build.py` builds the worktree's tree in the container with the main tree's options, and `--install` copies the game into the main checkout's `build_win`. Two checkouts sharing one build tree link each other's objects.
 

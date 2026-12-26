@@ -179,7 +179,8 @@ def build_steps(device: str) -> tuple:
                            "-DGE_TVOS_SDK=appletvos", "-DCMAKE_BUILD_TYPE=Debug", "-DGE_POINTER_BITS=64",
                            "-DGE_VIDEO=ON",
                            # The owner's Apple TV has RetroAchievements since RA-TV was marked done
-                           # (2026-12-24, FORK-136); no release has the switch before RA-005.
+                           # (2026-12-26, FORK-136), as the Windows, Linux and macOS releases
+                           # have since RA-005.
                            "-DGE_RETROACHIEVEMENTS=ON"]),
             ("build", ["cmake", "--build", TREE]),
             ("app", [*tool, "app", "--sdk", "appletvos", "--device", device]))
