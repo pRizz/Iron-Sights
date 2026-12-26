@@ -707,6 +707,9 @@ anything else is built on the design.
   the running app's designated requirement, as the probe does, in place of
   comparing the identifier and Team ID. The design's text is unchanged until
   the owner says so.
+- *Decided (owner, 2026-12-26).* The check is the running app's designated
+  requirement. The plan's two passages now say so; the lines quoted above
+  are the design as it stood when this was measured.
 
 Every other row with an expectation met it. Still to be measured: `execv`
 from an app already in the Dock, and putting back what either swap kept.
