@@ -27,7 +27,10 @@ because the player already downloaded the game from GitHub; System > Updates
 turns checks off. The held launch allows 5 s for the check and gives up on a
 download after 15 s without progress. `AGENTS.md`'s Repo-Local Guidance
 points to the plan. The Mac's updater was planned on 2026-12-26 as UPD-005
-to UPD-008 (below); nothing of it is measured or built.
+to UPD-008 (below); nothing of it is measured, and the game has no code for
+it yet. What exists is the tooling and release file of UPD-005's Tasks 1, 4,
+5 and 6 (the probe, `package.txt` in the bundle, the update archive and CI's
+lists), which no CI run has released yet.
 
 **What it is.** [The in-game update plan](../scripts/port/self_update_plan.md)
 proposes an **Updates: Off / Notify / Automatic** setting under Iron Sights >
@@ -40,7 +43,7 @@ stay untouched. A new build that fails to reach the legal screen puts the old
 files back by itself. Local, dirty and comparison builds never update. The web
 build is out of scope, and macOS was until 2026-12-26. The plan has four
 milestones for Windows and Linux (UPD-001 to UPD-004), four for macOS
-(UPD-005 to UPD-008, planned and not started) and a status table.
+(UPD-005 to UPD-008, with UPD-005 in progress) and a status table.
 
 **UPD-001: package identity.** Every player package now has `package.txt`
 beside its executable (`schema=1`, `flavor=`, one of `windows-x86-zip`,
