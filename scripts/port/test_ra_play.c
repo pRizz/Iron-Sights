@@ -10,6 +10,7 @@
 #include "port_ra_levels.h"
 #include "port_ra_toast.h"
 void testRaHold(void); /* test_ra_hold.c */
+void testRaLevels(void); /* test_ra_levels.c */
 
 /* A description that names no mission and no difficulty. */
 static const PortRaWhere sAnywhere = { 0, -1 };
@@ -380,83 +381,10 @@ static void caseIndicators(void)
     portRaToastView(0, NULL); /* nothing to fill */
 }
 
-/* A description names its mission in the game's own words. */
-static void caseLevels(void)
-{
-    const unsigned depot = 1u << PORT_RA_LEVEL_DEPOT;
-    const unsigned surfaces = (1u << PORT_RA_LEVEL_SURFACE1) | (1u << PORT_RA_LEVEL_SURFACE2);
-    const unsigned bunkers = (1u << PORT_RA_LEVEL_BUNKER1) | (1u << PORT_RA_LEVEL_BUNKER2);
-
-    CHECK(portRaLevelsNamed(NULL) == 0 && portRaLevelsNamed("") == 0);
-    CHECK(portRaLevelsNamed("Finish Depot on 00 Agent in under two minutes") == depot);
-    CHECK(portRaLevelsNamed("Depot: no one is hurt") == depot && portRaLevelsNamed("Complete the Depot.") == depot);
-    CHECK(portRaLevelsNamed("Beat the target time") == 0);
-    /* a whole word with its capital, never a part of one or the plain word */
-    CHECK(portRaLevelsNamed("Damage no one") == 0 && portRaLevelsNamed("Take control of the train") == 0);
-    CHECK(portRaLevelsNamed("Trains and Dams") == 0);
-    CHECK(portRaLevelsNamed("In Dam, open the gate") == 1u << PORT_RA_LEVEL_DAM);
-    /* the names two missions share: both, unless a number picks one */
-    CHECK(portRaLevelsNamed("Complete Surface on Agent") == surfaces);
-    CHECK(portRaLevelsNamed("Complete Surface I on Agent") == 1u << PORT_RA_LEVEL_SURFACE1);
-    CHECK(portRaLevelsNamed("Complete Surface II on Agent") == 1u << PORT_RA_LEVEL_SURFACE2);
-    CHECK(portRaLevelsNamed("Complete Surface 2.") == 1u << PORT_RA_LEVEL_SURFACE2);
-    CHECK(portRaLevelsNamed("Bunker 1") == 1u << PORT_RA_LEVEL_BUNKER1 && portRaLevelsNamed("Bunker") == bunkers);
-    CHECK(portRaLevelsNamed("Bunker II, quietly") == 1u << PORT_RA_LEVEL_BUNKER2);
-    CHECK(portRaLevelsNamed("Bunker In a hurry") == bunkers); /* "In" is no number */
-    CHECK(portRaLevelsNamed("Egyptian and Aztec") == ((1u << PORT_RA_LEVEL_EGYPTIAN) | (1u << PORT_RA_LEVEL_AZTEC)));
-
-    /* one that names none is shown everywhere; one that names some, only there */
-    CHECK(portRaLevelShows(0, -1) && portRaLevelShows(0, PORT_RA_LEVEL_DAM));
-    CHECK(portRaLevelShows(depot, PORT_RA_LEVEL_DEPOT) && !portRaLevelShows(depot, PORT_RA_LEVEL_DAM));
-    CHECK(!portRaLevelShows(depot, -1) && !portRaLevelShows(depot, PORT_RA_LEVELS));
-    CHECK(portRaLevelShows(surfaces, PORT_RA_LEVEL_SURFACE2) && !portRaLevelShows(surfaces, PORT_RA_LEVEL_BUNKER2));
-}
-
-/* A description names its difficulty too, and a challenge is shown only at
- * that one. */
-static void caseDifficulties(void)
-{
-    PortRaWhere where;
-
-    CHECK(portRaDifficultyNamed(NULL) == -1 && portRaDifficultyNamed("Hurt no one in Depot") == -1);
-    CHECK(portRaDifficultyNamed("Complete Dam on Agent") == PORT_RA_DIFFICULTY_AGENT);
-    CHECK(portRaDifficultyNamed("Complete Dam on Secret Agent") == PORT_RA_DIFFICULTY_SECRET_AGENT);
-    CHECK(portRaDifficultyNamed("Complete Dam on 00 Agent") == PORT_RA_DIFFICULTY_00_AGENT);
-    CHECK(portRaDifficultyNamed("Complete Dam on 007 with no health") == PORT_RA_DIFFICULTY_007);
-    CHECK(portRaDifficultyNamed("00 Agent Depot - enter the train") == PORT_RA_DIFFICULTY_00_AGENT);
-    /* whole words as the game writes them */
-    CHECK(portRaDifficultyNamed("Be a secret agent") == -1 && portRaDifficultyNamed("Agents beware") == -1);
-    CHECK(portRaDifficultyNamed("In 2007") == -1 && portRaDifficultyNamed("100 Agent") == PORT_RA_DIFFICULTY_AGENT);
-    /* the easiest of several */
-    CHECK(portRaDifficultyNamed("On 00 Agent or Secret Agent") == PORT_RA_DIFFICULTY_SECRET_AGENT);
-
-    CHECK(portRaDifficultyShows(-1, -1) && portRaDifficultyShows(-1, PORT_RA_DIFFICULTY_007));
-    CHECK(portRaDifficultyShows(PORT_RA_DIFFICULTY_AGENT, PORT_RA_DIFFICULTY_AGENT));
-    CHECK(!portRaDifficultyShows(PORT_RA_DIFFICULTY_AGENT, PORT_RA_DIFFICULTY_SECRET_AGENT));
-    CHECK(!portRaDifficultyShows(PORT_RA_DIFFICULTY_AGENT, PORT_RA_DIFFICULTY_00_AGENT));
-    CHECK(!portRaDifficultyShows(PORT_RA_DIFFICULTY_SECRET_AGENT, PORT_RA_DIFFICULTY_AGENT));
-    CHECK(portRaDifficultyShows(PORT_RA_DIFFICULTY_SECRET_AGENT, PORT_RA_DIFFICULTY_SECRET_AGENT));
-    CHECK(!portRaDifficultyShows(PORT_RA_DIFFICULTY_00_AGENT, PORT_RA_DIFFICULTY_AGENT));
-    CHECK(!portRaDifficultyShows(PORT_RA_DIFFICULTY_00_AGENT, PORT_RA_DIFFICULTY_SECRET_AGENT));
-    CHECK(portRaDifficultyShows(PORT_RA_DIFFICULTY_00_AGENT, PORT_RA_DIFFICULTY_00_AGENT));
-    CHECK(!portRaDifficultyShows(PORT_RA_DIFFICULTY_00_AGENT, PORT_RA_DIFFICULTY_007));
-    CHECK(portRaDifficultyShows(PORT_RA_DIFFICULTY_007, PORT_RA_DIFFICULTY_007));
-    CHECK(!portRaDifficultyShows(PORT_RA_DIFFICULTY_007, PORT_RA_DIFFICULTY_00_AGENT));
-    CHECK(!portRaDifficultyShows(PORT_RA_DIFFICULTY_AGENT, -1)); /* outside a mission */
-
-    /* both together */
-    where = portRaWhereNamed("00 Agent Depot - enter the train");
-    CHECK(where.levels == 1u << PORT_RA_LEVEL_DEPOT && where.difficulty == PORT_RA_DIFFICULTY_00_AGENT);
-    CHECK(portRaWhereShows(where, PORT_RA_LEVEL_DEPOT, PORT_RA_DIFFICULTY_00_AGENT));
-    CHECK(!portRaWhereShows(where, PORT_RA_LEVEL_DEPOT, PORT_RA_DIFFICULTY_AGENT));
-    CHECK(!portRaWhereShows(where, PORT_RA_LEVEL_DAM, PORT_RA_DIFFICULTY_00_AGENT));
-    CHECK(portRaWhereShows(sAnywhere, -1, -1));
-}
-
 /* Marks left alone dim, as the health and armour gauges do. */
 static void caseMarksDim(void)
 {
-    const PortRaWhere hard = portRaWhereNamed("Finish Depot on 00 Agent");
+    const PortRaWhere hard = portRaWhereNamed("Finish Depot on 00 Agent", NULL);
     PortRaToastView view;
 
     portRaToastReset();
@@ -480,7 +408,7 @@ static void caseMarksDim(void)
     CHECK(view.marks_alpha == PORT_RA_TOAST_MARKS_DIM);
     /* the same challenge said again does not, nor one that has no mark here */
     portRaToastChallenge(32, "Two", "On 00 Agent", hard, 1);
-    portRaToastChallenge(33, "Dam's", "In Dam", portRaWhereNamed("In Dam"), 1);
+    portRaToastChallenge(33, "Dam's", "In Dam", portRaWhereNamed("In Dam", NULL), 1);
     portRaToastView(910100, &view);
     CHECK(view.challenges == 2 && view.marks_alpha == PORT_RA_TOAST_MARKS_DIM);
     portRaToastChallenge(33, "Dam's", NULL, sAnywhere, 0);
@@ -521,7 +449,7 @@ static void caseMarksDim(void)
  * control opens the marks into cards for a while. */
 static void caseChallengeCards(void)
 {
-    const PortRaWhere inDepot = portRaWhereNamed("Finish Depot in time");
+    const PortRaWhere inDepot = portRaWhereNamed("Finish Depot in time", NULL);
     PortRaToastView view;
     const char *title = NULL;
     int shown = -1, i;
@@ -599,7 +527,7 @@ static void caseChallengeCards(void)
     for (i = 0; i < 10; i++) {
         portRaToastChallenge(100u + (unsigned) i, "Elsewhere", "In Depot", inDepot, 1);
     }
-    portRaToastChallenge(200, "Here", "In Dam", portRaWhereNamed("In Dam"), 1);
+    portRaToastChallenge(200, "Here", "In Dam", portRaWhereNamed("In Dam", NULL), 1);
     portRaToastMission(PORT_RA_LEVEL_DAM, PORT_RA_DIFFICULTY_AGENT);
     portRaToastView(0, &view);
     CHECK(view.challenges == 1 && strcmp(view.challenge[0], "Here") == 0);
@@ -619,8 +547,7 @@ int main(void)
     caseQueue();
     caseWrap();
     caseIndicators();
-    caseLevels();
-    caseDifficulties();
+    testRaLevels();
     caseChallengeCards();
     caseMarksDim();
     printf("test_ra_play: ok\n");

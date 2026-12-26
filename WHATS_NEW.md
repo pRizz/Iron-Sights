@@ -18,6 +18,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Fixed a crash with many guards in view, which Reinforcements together with Enemy X-Ray could cause on some levels ([FORK-146](fork_changes/FORK-146.md))
 - Fixed guards' bullet tracers breaking up into blotchy orange strips for seconds at a time on Surface ([FORK-062](fork_changes/FORK-062.md))
 - Fixed the All Main Objectives Complete alert on Bunker 2 and Archives showing before Natalya can leave with you, and changed its second line to name what is left, such as To Finish: Escape With Natalya ([FORK-008](fork_changes/FORK-008.md))
+- Fixed the Achievement List showing each Surface mission's achievements under both Surface 1 and Surface 2, and each Bunker mission's under both Bunker 1 and Bunker 2; challenge marks are fixed the same way ([FORK-136](fork_changes/FORK-136.md))
 
 ## 2026-12-24
 

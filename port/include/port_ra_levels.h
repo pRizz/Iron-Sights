@@ -7,12 +7,13 @@
  * way in every mission. Nearly every description of the set names its
  * mission in the game's own words ("Depot", "Surface II"), so a challenge is
  * shown only in a mission its description names, and, when it names a
- * difficulty too ("on 00 Agent"), only at that difficulty.
+ * difficulty too ("on 00 Agent"), only at that difficulty. The title is read
+ * only to tell the two Surface and the two Bunker missions apart.
  * This decides what is drawn and nothing else: an achievement is earned
  * wherever the set says it is.
  *
  * Pure: the names here are the game's, and nothing is read from the set but
- * the description rcheevos gives at run time. */
+ * the description and the title rcheevos gives at run time. */
 #ifndef PORT_RA_LEVELS_H
 #define PORT_RA_LEVELS_H
 
@@ -44,11 +45,19 @@ enum {
     PORT_RA_LEVELS
 };
 
-/* The missions text names, a bit for each (1u << PORT_RA_LEVEL_...); 0 when
- * it names none. A name is a whole word with its capital, as the game writes
- * it. "Surface" and "Bunker" name both of their missions unless I, II, 1 or
- * 2 follows. */
-unsigned portRaLevelsNamed(const char *maybe_text);
+/* The missions an achievement's description names, a bit for each
+ * (1u << PORT_RA_LEVEL_...); 0 when it names none. A name is a whole word
+ * with its capital, as the game writes it. "Surface" and "Bunker" are two
+ * missions each, and one is picked, in this order, by:
+ *   - a number after the name in the description (I, II, 1, 2) or an ordinal
+ *     before it (first, second, 1st, 2nd: "the second Bunker mission");
+ *   - the same in the title, when the description gives the name alone
+ *     ("Severnaya Bunker II");
+ *   - else the first of the two, as the set writes it: it numbers the second
+ *     mission and often leaves the first plain.
+ * The title is read for nothing else: one whose description names no mission
+ * names none. */
+unsigned portRaLevelsNamed(const char *maybe_description, const char *maybe_title);
 
 /* A mission's name for a list ("Dam", "Surface 1"); "" for no mission. */
 const char *portRaLevelName(int level);
@@ -86,7 +95,7 @@ typedef struct PortRaWhere {
     int difficulty;  /* portRaDifficultyNamed's */
 } PortRaWhere;
 
-PortRaWhere portRaWhereNamed(const char *maybe_text);
+PortRaWhere portRaWhereNamed(const char *maybe_description, const char *maybe_title);
 int portRaWhereShows(PortRaWhere named, int level, int difficulty);
 
 #ifdef __cplusplus

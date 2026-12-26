@@ -306,7 +306,7 @@ void portRaBadgesGameLoaded(rc_client_t *client, const char *user_agent)
             }
             badge->id = achievement->id;
             snprintf(badge->name, sizeof(badge->name), "%s", achievement->badge_name);
-            badge->levels = portRaLevelsNamed(achievement->description);
+            badge->levels = portRaLevelsNamed(achievement->description, achievement->title);
             badge->state = BADGE_UNSEEN;
             sCount++;
         }

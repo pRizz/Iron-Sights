@@ -59,7 +59,7 @@ static int sProgressReplaced;
 /* 1 when this achievement's challenge is shown in the mission being played. */
 static int raShownHere(const rc_client_achievement_t *achievement)
 {
-    return portRaWhereShows(portRaWhereNamed(achievement->description), sLevel, sDifficulty);
+    return portRaWhereShows(portRaWhereNamed(achievement->description, achievement->title), sLevel, sDifficulty);
 }
 
 static int raListed(const uint32_t *list, int count, uint32_t id)
@@ -248,7 +248,7 @@ void portRaPlayEvent(const rc_client_event_t *event, rc_client_t *client)
         break;
     case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_SHOW:
         portRaToastChallenge(event->achievement->id, event->achievement->title, event->achievement->description,
-                             portRaWhereNamed(event->achievement->description), 1);
+                             portRaWhereNamed(event->achievement->description, event->achievement->title), 1);
         portConLogf("ge: ra: challenge began: %s%s\n", event->achievement->title,
                     raShownHere(event->achievement) ? ""
                                                     : " (not shown: its description names another mission or difficulty)");
@@ -256,7 +256,7 @@ void portRaPlayEvent(const rc_client_event_t *event, rc_client_t *client)
         break;
     case RC_CLIENT_EVENT_ACHIEVEMENT_CHALLENGE_INDICATOR_HIDE:
         raChallengeEnded(event->achievement);
-        portRaToastChallenge(event->achievement->id, event->achievement->title, NULL, portRaWhereNamed(NULL), 0);
+        portRaToastChallenge(event->achievement->id, event->achievement->title, NULL, portRaWhereNamed(NULL, NULL), 0);
         break;
     case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_SHOW:
     case RC_CLIENT_EVENT_ACHIEVEMENT_PROGRESS_INDICATOR_UPDATE:

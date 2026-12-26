@@ -470,7 +470,7 @@ static void watchBuild(void)
         for (b = 0; b < list->num_buckets; b++) {
             for (a = 0; a < list->buckets[b].num_achievements; a++) {
                 const rc_client_achievement_t *achievement = list->buckets[b].achievements[a];
-                const unsigned named = portRaLevelsNamed(achievement->description);
+                const unsigned named = portRaLevelsNamed(achievement->description, achievement->title);
                 PortRaPagesItem item;
 
                 if (achievement->id >= PORT_RA_WARNING_ID || (level >= 0 ? (named & (1u << level)) == 0 : named != 0)) {

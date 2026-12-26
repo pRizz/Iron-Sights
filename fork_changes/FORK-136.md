@@ -572,14 +572,19 @@ RetroAchievements. Neither had the fork.
     below), and the owner did not want Depot's challenge on Dam. The
     set's logic is not ours to change and is not copied here, so the
     rule reads the achievement's description, which rcheevos gives at
-    run time: 161 of the real set's 162 name exactly one mission in
-    the game's own words, and one names none. A challenge's mark, its
-    cards and its two pop-ups are shown only while the mission being
-    played is one its description names (`portRaLevelsNamed`: a whole
-    word with its capital among the twenty solo missions' names, so
-    "Train" and never "train" or "Trains"; "Surface" and "Bunker" name
-    both of their missions unless I, II, 1 or 2 follows, as thirteen of
-    the set's do). One that names none is shown everywhere.
+    run time: 161 of the real set's 162 name one mission in the game's
+    own words, and one, the server's own notice, names none. A
+    challenge's mark, its cards and its two pop-ups are shown only
+    while the mission being played is one its description names
+    (`portRaLevelsNamed`: a whole word with its capital among the
+    twenty solo missions' names, so "Train" and never "train" or
+    "Trains"). "Surface" and "Bunker" are two missions each. One is
+    picked by a number after the name (I, II, 1, 2) or an ordinal
+    before it (first, second, 1st, 2nd); else by the same in the
+    achievement's title; else it is the first of the two, as the set
+    writes it ("The two Surfaces and the two Bunkers told apart",
+    below, has the set's four forms; until 2026-12-26 the name alone
+    was both missions). One that names none is shown everywhere.
     `portRaGameLevel` in `port_ra_game.c` gives the mission from the
     game's level number; a multiplayer level is none. The rule decides
     what is drawn and said and nothing else: every challenge is still
@@ -588,6 +593,10 @@ RetroAchievements. Neither had the fork.
     four marks. **Its limit:** it matches words. A description that
     used a mission's name, capital and all, for something else would
     hide its challenge in other missions; none of the real set's does.
+    And an achievement of the second Surface or Bunker whose
+    description and title both gave the name alone would be read as the
+    first's, and its challenge hidden in its own mission; none of the
+    real set's does that either.
   - **And only at its own difficulty** (owner request
     after the third play-test: Depot's challenge, whose description
     says 00 Agent, showed in Depot on Agent). The same file reads the
@@ -940,7 +949,9 @@ RetroAchievements. Neither had the fork.
     earn; one for each of the twenty missions whose name a description
     holds ("Dam, 2 of 7", the count its earned; `port_ra_levels.c`, the
     reading the watch's list and the challenge cards use, so one that
-    names two missions is under both); General, those that name none;
+    names two missions is under both, and one that gives "Surface" or
+    "Bunker" alone is under the first of the two unless its title
+    numbers it); General, those that name none;
     and Cannot Be Earned Here, those this build cannot work out. A group
     with nothing in it has no row, so the index is two screens at most.
   - **A group's page** is titled with the group's name and starts with a
@@ -3254,3 +3265,88 @@ number 1206).
   written, so a session may still open with the "Unknown Emulator"
   notice until RetroAchievements lists the client; nothing in the game
   changes when they do.
+
+**The two Surfaces and the two Bunkers told apart (2026-12-26).** The
+owner, playing the Bunkers, found each one's page of the Achievement
+List holding the other's achievements as well.
+
+- **The cause.** The reading took "Surface" or "Bunker" with no number
+  after it as both of its missions. The real set (a study build's
+  report run, 162 entries with the server's notice) names those four
+  missions in 30 descriptions, four ways: I or II after the name (11,
+  read rightly before); "the Surface mission" and "the Bunker mission"
+  (8, all the first missions'); the name alone before a dash (3, the
+  first missions'); and "second Surface mission" and "second Bunker
+  mission" (8), where the number comes before the name. The last 19
+  were under both missions, in both directions: Surface 1's page had 11
+  for its 7, Bunker 1's 12 for its 8, Surface 2's 13 for its 8 and
+  Bunker 2's 13 for its 7. No other mission was affected: the other 131
+  descriptions name one mission each, and the one mission's name used
+  as a plain word (Depot's "train") was already passed over. This entry
+  had said that thirteen descriptions carry a number and that 161 name
+  exactly one mission; the second counted names, not missions.
+- **The rule now** (the owner's choice of four, 2026-12-26).
+  `portRaLevelsNamed` and `portRaWhereNamed`
+  (`port/src/port_ra_levels.c`) take the description and the title. For
+  "Surface" and "Bunker" the description's own number decides: I, II, 1
+  or 2 after the name, or first, second, 1st or 2nd before it, a whole
+  word. When the description gives the name alone, a number in the
+  title decides the same way (the set's titles number the second
+  missions: "Severnaya Bunker II"). When neither has one, it is the
+  first of the two, which is how the set writes: it numbers the second
+  mission and mostly leaves the first plain. A description that numbers
+  a name once is not asked again for the same name given alone beside
+  it. The title is read for nothing else: an achievement whose
+  description names no mission is still under General, whatever its
+  title says, and a difficulty is read from the description only.
+- **What it changes.** Everything that goes by the reading: the
+  folder's mission pages and the index's counts, the watch's list of
+  the mission being played, a challenge's mark, cards and pop-ups (one
+  of Bunker 1's that the set held under way in Bunker 2 would have
+  shown there), and the badges a mission's load makes ready, up to 4
+  to 6 fewer on each of the four missions. Nothing is earned
+  differently: the set alone decides that.
+- **Its limit.** With the real set's wording the description decides
+  all 30 and the title none; the title is there for a description
+  reworded to the name alone. An achievement of a second mission whose
+  description and title both give the name alone would be under the
+  first mission, and its challenge and its badge would not be shown in
+  its own. Before, such a one was under both: the old rule was wrong by
+  showing too much, and this one, were the set to write that way, by
+  hiding.
+- **Not chosen:** the title only as a second reading, with the name
+  alone still both missions (it mends one direction: the first
+  missions' achievements, plain in title and description, would stay
+  on the second missions' pages); and a table of the 19 achievements'
+  numbers, which would put the set's data in the repository and say
+  nothing of an achievement added later.
+- **Files:** `port/src/port_ra_levels.c`, `port/include/port_ra_levels.h`,
+  and the callers, which now hand over the title: `port_ra_pages.c`,
+  `port_ra_menu.c`, `port_ra_play.c`, `port_ra_badges.c`. No setting,
+  no draw call and no load is added.
+- **Validation.** `test_ra_play.sh` (the reading: a number after, an
+  ordinal before, the name alone, the title's number, a title that
+  names nothing by itself; its cases moved to
+  `scripts/port/test_ra_levels.c`, since `test_ra_play.c` was at the
+  length limit), `test_ra_menu.sh` (the groups: the name alone under
+  the first mission, a numbered title or description under the second)
+  and `test_ra_client.sh` pass at 32 and 64 bits in the container, and
+  the changed harness sources pass a clang syntax check. Their
+  sentences are made up in the set's forms; none is the set's.
+  **Against the real set:** a scratch program, not committed, compiled
+  `port_ra_levels.c` and read the titles and descriptions of a study
+  build's report (one hidden run with the owner's login, spectator
+  mode, the report deleted afterwards): Surface 1 has 7, Bunker 1 8,
+  Surface 2 8 and Bunker 2 7, each of the 30 under the mission its
+  title or wording says, none under two missions, and the other
+  sixteen missions' counts as before (7 to 9 each). The 32-bit Windows
+  game builds. The 64-bit gate over a headless tree and a video tree
+  with the client (411 and 512 files, none failed), no narrowing, the
+  unprototyped calls as allowed, `lp64_casts.py check` and
+  `lp64_overlays.py check --no-defects` pass. **Not seen in the
+  game:** no run opened the list or showed a challenge, since no
+  harness run starts the client; the owner's next look at the Bunker
+  pages is the first. No late-load audit was run for the badges, for
+  the same reason: a mission's load now makes ready only its own, and
+  a badge not made ready is left out of a pop-up, never loaded in
+  play.

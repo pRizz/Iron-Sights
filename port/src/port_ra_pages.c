@@ -208,10 +208,10 @@ int portRaPagesGroupHolds(int group, const PortRaPagesItem *item)
         return item->unsupported && !item->earned;
     }
     if (group == PORT_RA_GROUP_GENERAL) {
-        return portRaLevelsNamed(item->description) == 0;
+        return portRaLevelsNamed(item->description, item->title) == 0;
     }
     if (group >= PORT_RA_GROUP_MISSION && group < PORT_RA_GROUP_GENERAL) {
-        return (portRaLevelsNamed(item->description) & (1u << (group - PORT_RA_GROUP_MISSION))) != 0;
+        return (portRaLevelsNamed(item->description, item->title) & (1u << (group - PORT_RA_GROUP_MISSION))) != 0;
     }
     return 0;
 }

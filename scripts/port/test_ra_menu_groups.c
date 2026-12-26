@@ -87,9 +87,15 @@ void caseGroups(void)
     item = made(1, "A", "Finish Dam on Agent", 0);
     CHECK(portRaPagesGroupHolds(dam, &item) && !portRaPagesGroupHolds(PORT_RA_GROUP_GENERAL, &item));
     CHECK(!portRaPagesGroupHolds(PORT_RA_GROUP_EARNED, &item) && !portRaPagesGroupHolds(surface1, &item));
-    item = made(2, "B", "Finish Surface without the map", 1); /* the name two missions share: both */
-    CHECK(portRaPagesGroupHolds(surface1, &item) && portRaPagesGroupHolds(surface2, &item));
+    item = made(2, "B", "Finish Surface without the map", 1); /* the name two missions share: the first of them */
+    CHECK(portRaPagesGroupHolds(surface1, &item) && !portRaPagesGroupHolds(surface2, &item));
     CHECK(portRaPagesGroupHolds(PORT_RA_GROUP_EARNED, &item) && !portRaPagesGroupHolds(dam, &item));
+    item = made(6, "Surface II [A]", "Finish the Surface mission", 0); /* unless its title numbers it */
+    CHECK(!portRaPagesGroupHolds(surface1, &item) && portRaPagesGroupHolds(surface2, &item));
+    item = made(7, "F", "Finish the second Surface mission", 0); /* or its description does */
+    CHECK(!portRaPagesGroupHolds(surface1, &item) && portRaPagesGroupHolds(surface2, &item));
+    item = made(8, "Surface II", "Shoot a hat off", 0); /* a title names no mission by itself */
+    CHECK(portRaPagesGroupHolds(PORT_RA_GROUP_GENERAL, &item) && !portRaPagesGroupHolds(surface2, &item));
     item = made(3, "C", "Shoot a hat off", 0);
     CHECK(portRaPagesGroupHolds(PORT_RA_GROUP_GENERAL, &item));
     for (group = 0, held = 0; group < PORT_RA_GROUPS; group++) {
@@ -114,12 +120,12 @@ void caseGroups(void)
     portRaPagesIndexAdd(&index, &item);
     item = made(5, "E", "Finish Dam on 00 Agent", 1);
     portRaPagesIndexAdd(&index, &item);
-    item = made(2, "B", "Finish Surface without the map", 1);
+    item = made(2, "B", "Finish Surface II without the map", 1);
     portRaPagesIndexAdd(&index, &item);
     item = made(3, "C", "Shoot a hat off", 0);
     item.challenge = 1;
     portRaPagesIndexAdd(&index, &item);
-    CHECK(index.total[dam] == 2 && index.earned[dam] == 1 && index.total[surface1] == 1 && index.total[surface2] == 1);
+    CHECK(index.total[dam] == 2 && index.earned[dam] == 1 && index.total[surface1] == 0 && index.total[surface2] == 1);
     CHECK(index.total[PORT_RA_GROUP_EARNED] == 2 && index.total[PORT_RA_GROUP_CHALLENGES] == 1);
     CHECK(index.total[PORT_RA_GROUP_ALMOST] == 0 && index.total[egyptian] == 0 && index.total[PORT_RA_GROUP_UNSUPPORTED] == 0);
     CHECK(rowIs(&index, dam, "Dam, 1 of 2", "1 of 2 earned (50.0%)."));
