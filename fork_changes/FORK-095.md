@@ -2615,3 +2615,72 @@ its work folder.
   device; the page's lines and button. They wait for the dialog, whose
   answers replace today's.
 
+**The move question as the game's dialog, Tasks 1 and 2 (2026-12-27).**
+([Its task plan](../scripts/port/self_update_upd_007_dialog.md); the
+owner's decisions 10 and 11 in [the plan](../scripts/port/self_update_plan.md).)
+Behind `GE_MAC_UPDATER` as the rest: no release has it.
+
+- *What a held launch now shows.* The legal screen dimmed by black at 50 %
+  and, over it, a sheet with a thin gold border holding three centred lines
+  ("Build N is out. This copy cannot / update itself where it is. / Move it
+  to Applications and update?") and three answers: **Move and Update**,
+  **Later**, **Don't Ask Again**. Later is lit first. The four small lines
+  in the legal screen's gap, their 0.7 scale and the code that named keys
+  for them are removed (`portUpdateOfferLine`, `controlFor`, `boundTo`,
+  `portUpdateOfferAcceptKeys`, `portUpdateOfferAnswer`, the button macros,
+  and their tests); the gap holds the check's progress lines alone again.
+- *The answers.* Move and Update is the yes that was built. Later closes
+  the dialog, fetches nothing and writes nothing; a later launch whose
+  check is due (12 hours, as every launch's check) and finds a build asks
+  again. Don't Ask Again writes `move_declined=1`, as "not now" did. A
+  cancel is Later, and so is any result that is not a chosen answer
+  (`portUpdateOfferResult`). The log's notes are `the player answered
+  yes`, `... later` and `... don't ask again`. No answer is taken in the
+  first 30 frames: the dialog is not ticked then.
+- *Inputs, as the folder menus' dialog reads them.* Keyboard: the movement
+  keys move the pointer, Enter gives the lit answer, Esc says Later. Mouse:
+  the pointer over an answer lights it, a click gives the lit answer
+  wherever the pointer is, a right click says Later. Controller: the left
+  stick moves the pointer, the right stick (the C buttons) steps the
+  answers, A, the trigger or Start gives the lit one, B says Later; on a
+  Pro or Standard layout the D-pad does not step them, as in the folder
+  menus. The browser build has no updater, so touch has nothing to answer.
+  Read in the code and driven by scripted button presses in hidden runs;
+  no device has answered the dialog yet.
+- *The shared hook, for later upstream merges.* `src/game/front.c`'s
+  dialog (`portDlg`, fork code inside that file) learned a title of several
+  lines, each centred, a sheet wide enough that no two answers touch
+  (`portDlgMeasure`), and a door for a screen outside the folder menus:
+  `portFrontDlgOpen`, `portFrontDlgTick`, `portFrontDlgDraw` and
+  `portFrontDlgClose` (`port/include/port_front_dialog.h`). The door's
+  dialog alone has the near-opaque sheet (`PORT_DLG_DOOR_SHEET`, black at
+  94 %; the menus' 70 % showed the legal text through the question) and
+  the border, puts the pointer 20 units under the sheet when it opens and
+  back when it closes, and is not seen by `portDlgIsOpen`, so that no
+  folder menu takes it for its own. For a one-line title and the answers
+  the folder menus pass, every place comes out as before (the builder's
+  reduction, checked by the task's reviewer). The legal screen draws it
+  last (`portUpdateOfferDraw` from `portStartupAttribution`), only while
+  the question is up; a legal screen shown again later draws none.
+- *Its cost.* While it is up: seven filled rectangles (the dim layer, the
+  sheet, four of the border, the lit answer) through the menus' own fill,
+  and its text and the pointer. Nothing during play, no new pass, no GL
+  query. Not timed: a fixed number of triangles through an existing path
+  (AGENTS.md, render performance), on a screen where no frame time matters.
+- *Ran, hidden, on one Mac.* `test_update.sh` PASS (64-bit);
+  `update_e2e_macos.py --case move`, 19 of 19, with a picture of the dialog
+  looked at (kept locally, never committed); `--case automatic`, 15 of 15,
+  with no dialog or pointer in its pictures; scripted presses: A alone gave
+  later, left then A yes, right then A don't ask again, right then B later,
+  and A held through the settle time nothing; `macos_harnesses.sh`, 70
+  passed, 2 skipped by name. The dialog's two sounds were recorded at the
+  legal screen (`GE_AUDIO_CAPTURE`).
+- *Not yet.* The end-to-end `declined` case still expects the old note and
+  fails until Task 3 rewrites it. The test switch still takes `no` for
+  Don't Ask Again until then. No person has seen the dialog in a window,
+  and no mouse or controller has moved its pointer. The other text styles'
+  widths are not measured. Known and left: after an answer by the mouse,
+  the pointer goes back to the mouse's place at its next motion; a harness
+  that leaves the legal screen for a folder menu while the question is up
+  can leave the pointer where the door put it.
+
