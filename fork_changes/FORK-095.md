@@ -1525,7 +1525,10 @@ path and the app's bytes.
 
 *CI.* The run for `ab674513` passed its other jobs, the gate among them; its
 macOS job failed on the skip above, so no release was published. CI's run for
-the close had not finished when this was written.
+the close had not finished when this was written. The run for `5d18b83d`,
+which holds the close and both rounds of fixes, has since passed every job,
+the macOS one among them, and published build 807.1, the first release
+since 793.1 (read on 2026-12-26).
 
 *What the review of the whole milestone found.* Nothing that can reach a
 player or change another flavor. Two things were fixed after the close:
@@ -1573,3 +1576,29 @@ These are limits that stay:
 visible run may still be wanted, and the probe's two notarized builds are for
 UPD-007. What else UPD-006 leaves for UPD-007 and UPD-008 is listed under
 those milestones in the plan.
+
+**UPD-007: planned (2026-12-26), not built.**
+[Its task plan](../scripts/port/self_update_upd_007.md) has nine tasks and
+waits for the owner's approval. Two things were put to the owner first.
+What lifts the `no_swap` mark: "A new app there", so the mark will name the
+app by its path and its inode number, an app put at that path by hand gets
+one automatic try, and nothing expires. Whether the plan's first task may
+put the kept notarized probe in `/Applications` and `~/Applications` to
+measure the move: "Yes, measure it first". That is leave for that task's
+probe alone; the game writes to neither folder in any task.
+
+The plan settles what UPD-005 and the review of UPD-006 left open for the
+offer, and names nine places where it departs from the design's text: the
+moved app is started by `execv` (measured first, from a probe that already
+shows in the Dock); a destination must be on the disk of `Data/Updates/`; a
+placing that macOS refuses tries the next folder; a left click answers yes
+and a right click not now, with no answer taken in the question's first half
+second; the launch is held for the check only when a question could follow;
+a marked copy is never offered its own path; a moved app that never reaches
+the legal screen is removed and its process ends; three status lines of the
+page; and three test switches, with a test build never using the real
+Applications folders. It changes no file under `src/`. Its hidden run cannot
+open the page or give an answer from an input device, so those are for a
+visible run with the owner or for UPD-008's list.
+
+Validation: documentation only; `python3 scripts/port/fork_inventory.py`.
