@@ -3108,3 +3108,37 @@ macOS job with this day's updater code in it; the day's earlier runs were
 cancelled by newer pushes. It compiles the notice's files on Windows and
 Linux and runs no game with the Mac's updater, which is off in every
 release.
+
+**The move without a question in a window (2026-12-27).** The owner at the
+Mac, the test build (`GE_UPDATE_TEST`, development-signed, its folders
+from `GE_UPDATE_TEST_APPS`, so the pop-up names the test folder, "first").
+Two runs of `update_e2e_macos.py --visible`:
+
+- `--case move --frames 1500`, watched, input ignored: 27 of 27 checks in
+  62 s (the two Dock checks are skipped in a shown run). The game moved
+  without asking, restarted from its new place and told once. The owner's
+  answers: the pop-up, "Yes, saw and read it"; its look (top right over
+  the legal screen's top line, the opaque panel, its size), "Good as it
+  is"; the restart and the moved game's next start, "Smooth; none in
+  window 2" (one window, one Dock icon, nothing from macOS, no pop-up the
+  second time).
+- `--case notify-move --by-hand --frames 4800`, the owner driving: 24 of
+  36 checks. The case expects nothing pressed in its first window and the
+  page's button in its second; the owner pressed **Move and Update** in
+  the first, and all twelve failed checks follow from that order, none
+  from the game. By the log: on Notify the check found build 200 and
+  moved nothing by itself; the page's press moved the app, started it,
+  confirmed it and told once; the button pressed again in the moved game
+  installed build 200 in place, with no second pop-up (the test build is
+  made to believe it is still build 100, so its page offers the update
+  again, as no release's would); in the second window the press found
+  build 200 already at the place and started it, with no pop-up. The
+  owner's answers: the page's lines and button, "Clear"; after the press,
+  "Yes, restart and pop-up"; the moved game's page said where it runs
+  from, "Yes, it said so"; the input used, the mouse.
+
+So the pop-up's place, size, panel, words and time stand as built, by the
+owner's word. Not seen by a person: the page by the keyboard or a
+controller; the pop-up at 120 frames a second (the tool plays at 60), in
+the other text styles or with an achievements pop-up; any of it with a
+release build in a real Applications folder, which is UPD-008's.
