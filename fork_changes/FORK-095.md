@@ -27,8 +27,10 @@ because the player already downloaded the game from GitHub; System > Updates
 turns checks off. The held launch allows 5 s for the check and gives up on a
 download after 15 s without progress. `AGENTS.md`'s Repo-Local Guidance
 points to the plan. The Mac's updater was planned on 2026-12-26 as UPD-005
-to UPD-008 (below). UPD-006 (the swap) is done (2026-12-26), behind the CMake
-option `GE_MAC_UPDATER`, which is off: no Mac release has it. UPD-005 (the
+to UPD-008 (below). UPD-006 (the swap, 2026-12-26) and UPD-007 (the offer to
+move a copy that cannot replace itself, 2026-12-27) are done, behind the CMake
+option `GE_MAC_UPDATER`, which is off: no Mac release has either until UPD-008
+turns it on. UPD-005 (the
 measurements and the release file) is done (2026-12-26): from
 `build-787.1-3c87eade904a` on, CI releases the notarized app as
 `Iron-Sights-macos-arm64-update.tar.gz` too, with `package.txt` in the
@@ -46,7 +48,7 @@ stay untouched. A new build that fails to reach the legal screen puts the old
 files back by itself. Local, dirty and comparison builds never update. The web
 build is out of scope, and macOS was until 2026-12-26. The plan has four
 milestones for Windows and Linux (UPD-001 to UPD-004), four for macOS
-(UPD-005 to UPD-008, with UPD-005 and UPD-006 done) and a status table.
+(UPD-005 to UPD-008, with UPD-005 to UPD-007 done) and a status table.
 
 **UPD-001: package identity.** Every player package now has `package.txt`
 beside its executable (`schema=1`, `flavor=`, one of `windows-x86-zip`,
@@ -1279,7 +1281,9 @@ headless or comparison build compiles no updater file, as before.
   `state.txt` names the app now at the path). The first two questions are
   asked once a run, the mark at every look. The page then shows
   "(read-only)", and a launch's install becomes a check, with one note: `this
-  copy cannot replace itself: <reason>`. `--update-now` still tries a marked
+  copy cannot replace itself: <reason>`. Since UPD-007 such a copy is offered
+  the move when a folder can take the app (Task 7 there, below).
+  `--update-now` still tries a marked
   copy. A swap that succeeds clears the mark, and another app put at the path
   is not marked (UPD-007 Task 3 below). A Mac makes no `.update-write-test`, here or in
   the run.
@@ -1583,9 +1587,10 @@ visible run may still be wanted, and the probe's two notarized builds are for
 UPD-007. What else UPD-006 leaves for UPD-007 and UPD-008 is listed under
 those milestones in the plan.
 
-**UPD-007: planned (2026-12-26), not built.**
-[Its task plan](../scripts/port/self_update_upd_007.md) has nine tasks and
-waits for the owner's approval. Two things were put to the owner first.
+**UPD-007: planned (2026-12-26), since built** ("UPD-007 closed", at the end
+of this file).
+[Its task plan](../scripts/port/self_update_upd_007.md) has nine tasks and was
+approved by the owner on 2026-12-26. Two things were put to the owner first.
 What lifts the `no_swap` mark: "A new app there", so the mark will name the
 app by its path and its inode number, an app put at that path by hand gets
 one automatic try, and nothing expires. Whether the plan's first task may
@@ -1782,8 +1787,8 @@ drives the run through
 [`port_update_run.h`](../port/src/port_update_run.h), a private header of
 the two files for the game thread only: thin reads of `port_update_ui.c`'s
 state, a start and a cancel. The formatter, which the legal screen's line
-also uses, is now `portUpdateUiMegabytes` there. `portUpdateUiMode` has no
-caller yet; a later task uses it. `port_update_ui.h` is unchanged.
+also uses, is now `portUpdateUiMegabytes` there. `portUpdateUiMode` had no
+caller until Task 7. `port_update_ui.h` is unchanged.
 `CMakeLists.txt` lists the new file in `UPDATER_SRC` and defines
 `GE_UPDATE_TEST` for it too.
 
@@ -1813,7 +1818,7 @@ the new app the old one's number it would stay marked.
 `state.txt` has four new keys, read and written on every platform and written
 only when set; a file without them reads as 0 and empty, and nothing off a
 Mac sets them. `no_swap_id` goes with the mark. `move_declined`, `moved_to`
-and `moved_from` are the move offer's: nothing sets them yet, a run keeps them
+and `moved_from` are the move offer's: Tasks 5 and 7 set them, a run keeps them
 as it found them, and a swap in place that succeeds clears `moved_to` and
 `moved_from`. The file is now read and written up to the size three full
 paths need; it was read only up to 4,096 bytes.
@@ -1823,8 +1828,7 @@ A run that another copy's unconfirmed install holds back ends as
 line, `build N is not confirmed yet: PATH`, is unchanged.
 `portUpdateBundleReady` answers it apart. A copy that installed and has not
 restarted is refused in the same words and still ends as a failure. The
-Updates page has no line of its own for a blocked copy yet: a later task adds
-it.
+Updates page's line for a blocked copy came with Task 7.
 
 `portMacSameDisk` answers -1 when either path cannot be read, apart from 0 for
 another disk. `portUpdateReplaceRule` then gives
@@ -1856,7 +1860,7 @@ entry.
 
 **UPD-007 Task 4: an install at another path, with no old app (2026-12-26).**
 `portUpdatePlaceBundle` puts the staged app at any path, not only the running
-app's; nothing calls it for another path yet, which is a later task's.
+app's; the run that calls it for another path is Task 5's.
 `portUpdateSwapBundle` is now that call with the running app's path. It still
 refuses when no app is there, and it alone sets and clears the "cannot
 replace itself" mark; a place says only that the system refused.
@@ -1956,9 +1960,9 @@ Windows build were not run for this entry.
 **UPD-007 Task 5: where the app goes, and the run that moves it (2026-12-26).**
 A run with `env->move` set (`struct PortUpdateMove`: the folders, how an app's
 build is read, who hears a note) installs the new build in one of those
-folders instead of over the running app. The game does not set it yet; its
-real folders and the question on screen are later tasks'. Without it nothing
-changes, and only a bundle moves.
+folders instead of over the running app. The game's folders are Task 6's and
+the question that sets it Task 7's. Without it nothing changes, and only a
+bundle moves.
 
 `portUpdateMoveDest` ([`port_update_move.c`](../port/src/port_update_move.c))
 asks the folders in order and takes the first that can have the app. For one
@@ -2066,7 +2070,7 @@ aarch64 and at 32 and 64 bits on x86_64, as root and as another user;
 `port_update.c` was not touched, so the end-to-end cases were not run again.
 
 **UPD-007 Task 6: the Mac's part (2026-12-26).** The move now has the Mac's
-real parts; nothing calls them until the question is on screen (Task 7).
+real parts, which the question and the page's button (Task 7) call.
 `portUpdateAppMove` gives `/Applications/` and `<home>/Applications/`, the
 home being `HOME` when it is absolute and else the one the system names, as
 the data root finds it. An app's build is its `Info.plist`'s
@@ -2113,7 +2117,8 @@ compile the new test before the code and passes with it (64-bit);
 Linux aarch64 in a local container, with and without `GE_UPDATE_TEST`;
 nothing was compiled for Windows, and the 64-bit gate was not run for this
 entry. Neither `portUpdateAppStart` nor `portUpdateAppMove`, with its
-reading of the test switch and its log notes, has been run.
+reading of the test switch and its log notes, had been run then; Task 8's
+end-to-end cases run both.
 
 After review (2026-12-26): the refusal of the real folders above was added,
 its tests in `test_macos_update_move.c` failing to compile before it; the
@@ -2342,3 +2347,131 @@ moved app too), `update_e2e_macos_checks.py`, `test_update_e2e_macos.py` (56
 tests), `update_e2e.py`, whose `serve` can wait before an answer,
 `windows-release.yml` and the guide. The Windows run of `update_e2e.py` was
 not repeated.
+
+**UPD-007 closed (2026-12-27).** A Mac's test build that cannot replace its
+own app asks at a held launch whether to move, places the newer build in the
+first folder it is given that can take it, becomes it there, and the moved app
+confirms itself. The Updates page has **Move and Update** for the same. All of
+it is behind `GE_MAC_UPDATER`, off by default and refused by the packager: no
+Mac release has it. Tasks 1 to 8 above have the detail, and
+[the plan](../scripts/port/self_update_plan.md#macos-upd-005-to-upd-008)
+marks each place where the design said otherwise "(as built, UPD-007)". The
+close changes documents only.
+
+*The closing checks,* at `3e6c59f2`, on the one Mac (macOS 27.2.1). Its trees
+were rebuilt at that commit first, incrementally, each in 7 s or less.
+
+| Check | Result |
+|---|---|
+| `update_e2e_macos.py`, `build/mac/update-test`, fourteen cases, hidden | `326 of 326 checks passed in 326 s` |
+| `lp64_diagnostics.py gate`, aarch64 container (GCC 13.3) | 412 files headless and 518 with video, 0 failed |
+| `narrowing --check`, `unprototyped --check`, `lp64_pointer_types.py check`, there | 0 narrowings; 3 unprototyped calls, all allowed; 122 pointer-only types, as pinned |
+| `test_update.sh` | PASS on the Mac (64-bit, 6 s), in the aarch64 container (64-bit) and in the x86 one (32- and 64-bit); both containers have the two renames only |
+| `test_macos_host.sh` | PASS (64-bit), 4 s |
+| `macos_harnesses.sh` | 70 passed, 2 skipped by name (`test_web_touch`, no emcc; `test_xwayland_pointer`, Linux only), 0 failed, 87 s |
+| `lp64_casts.py check` | 24 casts in 11 files, all allowed |
+| `lp64_overlays.py check --no-defects` | 1670 sites, all reviewed; 0 defect lines |
+| `macos_platform.py check` | 16 checks on `build/mac/video` (105 s), 7 on `build/mac/headless` (2 s) |
+| `package_macos.py` on a default release tree, ad hoc | packaged in 10 s |
+| `package_macos.py check` on it, with the ROM | 6 checks (282 s), the 20 missions among them |
+| `package_macos.py` on `build/mac/update-test` | refused, exit 1: "is an updater test build (GE_UPDATE_TEST=ON): it is never shipped"; nothing was written |
+| `test_sentry_macos.py` on the package | 9 cases (7 s), against its loopback receiver |
+| `late_load_audit.py` on Dam, `build/mac/video` against `build/mac/updater`, twice each | the same 1542 late events by kind and name, both times |
+
+The gate, the containers' tests and these unit tests ran in a clean worktree
+of the same commit: `test_update_e2e_macos.py` (56),
+`test_update_e2e_macos_move.py` (17), `test_package_macos_updater.py` (24),
+`test_update_cycle.py` (15), `test_update_probe.py` (38),
+`test_update_probe_installed.py` (65), `test_update_probe_screen.py` (12) and
+`test_buffers.sh` with the sanitizer (29), all passed.
+
+- *The package has no updater in it.* Its tree's cache says
+  `GE_MAC_UPDATER=OFF`. The packaged game has 16,017 symbols and none named
+  `portUpdate` (the test tree's has 144), none of nine strings that the test
+  tree's game holds ("Move and Update", "move to Applications",
+  `move_declined` and `GE_UPDATE_TEST` among them), and no link to Security.
+  The parts of the check about notarization do not run on such a package.
+- *The end-to-end run's times.* A signature check took 7 to 34 ms, against 9
+  to 11 ms in the runs up to Task 7; the spread was not looked into. From a
+  restart to the new process's first line took 0.05 to 0.06 s, and to the
+  legal screen 0.65 to 0.82 s.
+- *The audit.* No shader was compiled in play in any run. One frame was over
+  budget in each run of the default tree and none in the updater's; two long
+  frames in one run of the default tree, none in the others. The updater's
+  game is a local build in no app, so its updater stopped at "a local build
+  never updates" and neither checked nor looked for a folder: what a move's
+  questions cost at boot is not in these figures.
+
+*Not run:* the workflow's MinGW x64 gate tree, which this Mac's containers
+cannot build (CI's); a Windows run of `update_e2e.py` since its `serve` gained
+an optional argument; a Windows or Linux build of the game. Nothing had been
+pushed from the close when this was written, so CI's result is not here.
+
+*Not seen by a person:* the visible run of `move`, answered with a controller,
+the keyboard and the mouse. The owner has not given leave for one.
+
+*Not measured:*
+
+- a real Applications folder with the game (only the probe went there, in Task
+  1), and one copy replacing another there;
+- a standard account, another macOS version, a translocated copy;
+- the Updates page's lines and button, seen or pressed by a person: no hidden
+  run can open the page, and the test press runs the button's action;
+- an answer from any input device;
+- the question in a window (there is one picture, from a hidden run), and its
+  fit in the other text styles;
+- whether anything appeared on the screen during the first probe run of Task 1
+  (21:38 on 2026-12-26): the owner has been asked and has not answered;
+- a move that ends in a mission, and a moved app that cannot be started.
+
+What of this UPD-008 takes, with the known limits of Tasks 4 to 7, is listed
+under that milestone in the plan.
+
+*Minor findings of the tasks' reviews, left as they are:*
+
+- The probe (Task 1). The window watch takes no sample after the last command.
+  A privacy answer whose question is missing from the log is judged by fewer
+  rules. `moved-start` would fail on a Dock record that flickers. Two comments
+  are badly broken or too long.
+- The mark and the page (Tasks 2, 3). `port_update_run.h` says it gives the
+  page what `port_update_ui.c` has, but the "X MB" formatter goes the other
+  way, and its phase reads 0, not -1, before any run. The page asks for the
+  app's inode number each frame a build is available, also with no mark set.
+  No test holds that a locked or ineligible copy is named before an unreadable
+  disk.
+- The placing (Task 4). `portUpdateSwapBundle` and the placing each look
+  whether an app is there, and an app that vanishes in between turns a swap
+  into a placing. A refused place whose undo is refused too, and a journal
+  that cannot be written during a place, have no test.
+- The folder rule (Task 5). A folder that cannot be made gives way to the next
+  one, untested. An app's build is read twice when it is only started. The
+  test of an app's name in another letter case says nothing when the disk
+  minds case, as in the Linux containers. A running app that was removed is
+  known by its name's exact case only. A missing folder named through a link
+  and `/./` is still taken, by its resolved path. `port_update.c` is 15 lines
+  under the length limit.
+- The Mac's part (Task 6). How `GE_UPDATE_TEST_APPS` is split, and the refusal
+  when the system names no home, have no test. The rule for the home folder is
+  written twice. A test build holds one `getpwuid` result across a call that
+  may ask again.
+- The question (Task 7). Its half second is short: a press at about 0.6 s
+  meant to skip the legal screen answers yes, though the move can be skipped
+  until the install begins and the player's app is untouched. "Not now" is
+  written without the update lock, so a second copy could lose a write.
+- The end-to-end tool (Task 8). That the legal screen was not held rests on a
+  log line that is missing, with no standing proof that the taps arrive. The
+  killed move and the third start skip the checks of a clean end, the Dock's
+  among them. Following a restarted game has no unit test. A SIGTERM during
+  the detach leaves the image attached, which the next run reports. Where
+  `hdiutil create` mounts anything while it builds the image was not looked
+  into.
+
+*Kept, ignored by Git:* `build/mac/update-test` and the probe's two notarized
+builds in `build/mac/update-probe`, until the owner answers on the visible
+run; `build/mac/update-test-question.bmp`, the picture of the question, for
+the owner (made from the ROM: never commit it); and the ordinary trees
+`updater`, `release`, `video`, `headless` and `deps`. `build/mac/update-e2e`
+and the closing checks' folders are removed. `update_probe.py clean --check`
+exits 0: no probe is in either Applications folder.
+
+Validation of the close itself: `python3 scripts/port/fork_inventory.py`.

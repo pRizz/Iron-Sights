@@ -474,7 +474,9 @@ other desktops: few players do that, so most play old builds.
    replaced is marked by its path and its inode number. An app the player
    puts at that path by hand is another app and gets one automatic try;
    nothing expires, and a marked copy is offered the move ("A new app
-   there", 2026-12-26, for UPD-007's plan).
+   there", 2026-12-26, for UPD-007's plan). Nothing else retries by itself:
+   only `--update-now` tries a marked copy again, and only a swap of it that
+   succeeds clears its mark (as built, UPD-007).
 
 ### Approaches
 
@@ -505,17 +507,26 @@ each can still be corrected.
   key: Apple's seal lists every file's hash.
 - **Where a moved app goes:** `/Applications` when the player can write to
   it, otherwise `~/Applications`, which the game makes when it is missing.
-  Player data does not move.
+  Player data does not move. The folder must also be on the disk of
+  `Data/Updates/`, since a move is a rename and nothing is copied; a player
+  with neither folder on that disk has no destination. Where macOS refuses to
+  place the app in the first folder, the same staged app goes to the next (as
+  built, UPD-007).
 - **"Not now" is asked once.** After it, a launch never stops for the
   offer again; the file-select line and the page's button stay. Builds
   come out several times a day, so asking for each would be asking at
   nearly every check.
 - **Notify and Off.** Notify never holds the launch, so it gets the line
-  and the button only. Off gets nothing.
+  and the button only. Off gets nothing. `--update-now` asks in any mode, as
+  it installs in any (as built, UPD-007).
 - **An account that is not an administrator's:** UPD-005 measures whether
   the game can update such an install in place. If it can, those players
   update with no question. If it cannot, they get the move offer and a
-  line saying to delete the old copy, which the game cannot remove.
+  line saying to delete the old copy, which the game cannot remove. The
+  second is what is built: such a copy counts as one in a locked folder and
+  lands in `~/Applications`, and the page says "The old copy can be deleted."
+  while the copy it came from is still in one of the two folders (as built,
+  UPD-007). It was not measured on a standard account.
 - **The disk image stays mounted** after a move, for the player to eject.
 - **No administrator's password**, ever. A copy that can neither update
   nor move shows "Build N is out (read-only)." and Open Release Page, as
@@ -538,7 +549,10 @@ and approved it on 2026-12-26 ("Approve it"); each can still be corrected:
   update to the owner's Developer ID.
 - The move is the one write outside the install's program files and
   `Data/Updates/` (an anti-goal above). It happens only after the player
-  says yes to the offer, and only to one of the two folders named.
+  says yes to the offer, and only to one of the two folders named. A test
+  build never writes there: it takes its folders from `GE_UPDATE_TEST_APPS`,
+  has none without it, and refuses one that is, or lies in, a real
+  Applications folder (as built, UPD-007).
 - **The copy left behind by a move.** It stays where it was (the disk
   image, a folder the player cannot write to), and a player may open it
   again. Every copy shares one `Data/Updates/`, so: the journal's
@@ -548,7 +562,14 @@ and approved it on 2026-12-26 ("Approve it"); each can still be corrected:
   was not its answer. Yes then installs the newest build over the copy in
   Applications by the ordinary swap, or just starts that copy when it
   already is that build. "Not now" is the player's answer, kept in the
-  shared state file, whichever copy asked.
+  shared state file, whichever copy asked. So after a "not now" the old copy
+  does not ask either, and moves only from the page (as built, UPD-007).
+- **A translocated copy is not resolved** (as built, UPD-007). macOS may run
+  a download that Finder never moved from a random read-only path, and
+  finding the original takes a private call. Such a copy is offered the move
+  as a locked one. The rule does not know the original as the running app, so
+  an original in an Applications folder is replaced there and kept for the
+  rollback like any older copy. From reading; not measured.
 - **The measurements are made on one macOS.** The owner's Mac runs
   27.2.1 (corrected 2026-12-26);
   the download supports 11 and later, and the guard on app bundles exists
@@ -559,7 +580,9 @@ and approved it on 2026-12-26 ("Approve it"); each can still be corrected:
   cannot update itself, so it shows "Build N is out (read-only)." and Open
   Release Page and does not try again at each check. A launch then only
   checks; `--update-now` still tries a marked copy, and a swap that succeeds
-  clears the mark (as built, UPD-006). A second Mac or a
+  clears the mark (as built, UPD-006). A marked copy is offered the move, to
+  another path than its own: one in `/Applications` is offered
+  `~/Applications` (as built, UPD-007). A second Mac or a
   virtual machine on an older macOS would turn this into a measurement;
   that is the owner's to offer.
 
@@ -632,33 +655,51 @@ the app it placed, and only that app counts a start or confirms, where
 `portUpdateConfirm` and the count had taken any copy that reads the journal
 for the new build, which a second copy sharing `Data/Updates/` would be. While
 one copy's install waits to be confirmed, another copy's is refused (as built,
-UPD-006).
+UPD-006). That refusal is a result of its own (`PORT_UPDATE_BLOCKED`), and the
+page says "Start your other copy first." An app placed where none was has no
+previous app: the journal says `old_id=0`, and at the third start without the
+legal screen the app is taken away, the build recorded as bad, and the process
+ends, since there is nothing to restart into (as built, UPD-007).
 
 **An app that cannot replace itself.** The game finds this out as it does
 now (`canInstall` in `port_update_ui.c`), with the Mac's rule: the app or
 its folder cannot be written, the app is on another disk than its data, or
-the system refused an earlier swap of it. Until UPD-007 such a copy's launch
-only checks, and the page says "(read-only)" and has Open Release Page (as
-built, UPD-006). Then, when a check has found a newer build:
+the system refused an earlier swap of it (as built, UPD-006), or a disk cannot
+be read (as built, UPD-007). With no folder that could take the app, such a
+copy's launch only checks, in the background, and the page says "(read-only)"
+and has Open Release Page. With one, and unless "not now" was said before, an
+Automatic launch whose check is due holds the legal screen for the check,
+which a press skips; other copies' checks stay in the background (as built,
+UPD-007). Then, when a check has found a newer build:
 
 - *Automatic, at a held launch.* In place of installing, the indicator
-  asks, once:
+  asks, once (the lines as built, UPD-007):
 
   ```
   Build 452 is out, but this copy
   cannot update itself.
-  Enter: move to Applications
-         and update
-  Esc:   not now
+  Enter or click: move to Applications and update
+  Esc or right-click: not now
   ```
 
-  A controller is named its own two buttons. Yes downloads, stages and
+  The question comes only when the folder rule, asked again with the build
+  the check found, still gives a destination, so that a yes has somewhere to
+  go (as built, UPD-007). A controller is named its own two buttons. The mouse
+  answers by its buttons, a left click for yes and a right click for not now,
+  since the legal screen has no pointer; and no answer counts in the
+  question's first half second, so that a press meant to skip the check does
+  not give one (as built, UPD-007). Yes downloads, stages and
   checks the new build as above, places it at the destination, and starts
   it there; the app the player ran is not copied. No is recorded in
-  `Data/Updates/state.txt`, and no later launch asks.
+  `Data/Updates/state.txt` (`move_declined`), and no later launch asks.
 - *The Updates page.* The first button is **Move and Update** where it
   would be Open Release Page, in every mode but Off, whatever was answered
-  at launch. The watch, open in a mission, never moves or installs.
+  at launch. The watch, open in a mission, never moves or installs. The
+  button is there only while a folder can take the app. A move begun on the
+  page that ends in a mission waits: the moved app starts at the first frame
+  of the title stage after it, and the page does not say that the build starts
+  next time, since this copy's next start is the old build (as built,
+  UPD-007).
 - *The file-select line* is unchanged: "Build 452 is out - System >
   Updates".
 - *The destination.* `/Applications` when writable, else `~/Applications`.
@@ -666,12 +707,34 @@ built, UPD-006). Then, when a check has found a newer build:
   is the owner's, and by the same swap; anything else of that name is left
   alone and the next folder is tried. With no folder left the page shows
   "Build 452 is out (read-only)." and Open Release Page. A copy there
-  that already is the build found, or a newer one, is started as it is.
+  that already is the build found, or a newer one, is started as it is:
+  nothing is downloaded or placed, and it is recorded as the moved app all the
+  same. The rule is asked before the download and again before the placing. A
+  destination is known by its resolved path (`realpath`), so that a linked
+  folder, `..` or another letter case is neither taken for another place nor
+  journalled under a name the started app does not know itself by; the running
+  app is never a destination. When macOS refuses a placing, all is undone, the
+  staged app is kept and the next folder is tried; only a refusal does that.
+  Any other failure ends the run, because the journal may still be live (as
+  built, UPD-007).
+- *The start.* The game becomes the moved app by the updater's own `execv`,
+  with the same arguments and environment, not through Launch Services (as
+  built, UPD-007). The Dock and Launch Services then knew the app by its new
+  place (measured with the probe). A limit: for that one session macOS's
+  privacy system still names the old copy as responsible, so a permission
+  asked for then may be judged against it; the game asks for none that is
+  known. When the start fails, this copy keeps running, and the page's button
+  tries it again.
 - *Afterwards.* The game runs from the new place and updates itself from
-  then on. The page's status line says where it now is. The rollback
+  then on. The page's status line says where it now is: "Runs from
+  /Applications now." or "Runs from ~/Applications now.", by the folder's
+  resolved path, in place of "Up to date" or "Last check failed" until the
+  moved app's first update in place. A test build's own folders are shown by
+  their last name (as built, UPD-007). The rollback
   treats the moved app like any installed build: a third failed start
   removes it and records the build as bad, and the player's old copy is
-  where it was.
+  where it was. Nothing starts the old copy for the player. Where the move
+  replaced an older app, that app is put back instead (as built, UPD-007).
 
 **Where the code goes.** The bundle kind's staging, swap, undo and recovery
 are plain C over files in `port_update_bundle.c`, `port_update_bundle_swap.c`
@@ -709,7 +772,9 @@ the design returns to the owner.
   the measurement is skipped and those players get the move offer.
 - **Starting a moved app.** After `execv` into an app at a new path, do
   the Dock and the system know the app by its new place, or must the game
-  start it through Launch Services and exit?
+  start it through Launch Services and exit? *They do, also when the app
+  already had a Dock icon at the old place (UPD-007's Task 1); see "The
+  start", above.*
 - **The signature check from C.** That the Security framework's calls
   accept the released app, refuse one with a changed, added or removed
   file, and refuse one signed by another identity; and what they cost in
@@ -726,10 +791,13 @@ the design returns to the owner.
   case of `update_e2e.py` (as built, UPD-006): a `GE_UPDATE_TEST` build
   packaged twice and signed with the Mac's development identity, served on
   127.0.0.1. Build 100 updates itself to 200 in a folder it can write to; in a
-  read-only folder it only checks (as built, UPD-006). UPD-007 adds the case
-  from a read-only disk image: it offers the move and installs 200 into a
-  folder a test build is given (`GE_UPDATE_TEST_APPS`), never the real
-  `/Applications`. Hidden windows.
+  read-only folder it only checks (as built, UPD-006). From a read-only disk
+  image it offers the move and installs 200 into a folder a test build is
+  given (`GE_UPDATE_TEST_APPS`), never the real `/Applications`: six cases of
+  the move, and a seventh that presses the page's Install. Since a hidden run
+  takes no input and cannot open the page, `GE_UPDATE_TEST_ANSWER` answers the
+  question and `GE_UPDATE_TEST_PRESS` runs the page's first button (as built,
+  UPD-007). Hidden windows.
 - `update_cycle.py` gains `macos-arm64-app` in Automatic and Notify: the
   app from release N's disk image, in a folder of its own with
   `GE_DATA_ROOT` set, updates to N+1 with the ROM, saves and settings
@@ -768,19 +836,42 @@ The launch's question, **Move and Update**,
 the destination rule, the once-only "not now", the start of the moved app,
 and what UPD-005 decided for an account that is not an administrator's.
 Checked with every input the Mac has: keyboard, mouse and controller, each
-able to give both answers. Done when the e2e's disk-image case passes.
+able to give both answers. Done when the e2e's disk-image case passes. It
+passes; the inputs were read in the code and tested as button masks, and no
+device has given an answer in a run (as built, UPD-007).
 
-*What UPD-006 leaves for it (2026-12-26).* The whole of the offer. Whether
+*Not measured at UPD-007's close (2026-12-27):*
+
+- a real Applications folder with the game: only the probe went there, in
+  Task 1;
+- one copy replacing another in a real Applications folder;
+- a standard (not an administrator's) account; another macOS version;
+- a translocated copy;
+- the Updates page's lines and its button, seen or pressed by a person: no
+  hidden run can open the page, and the test press runs the button's action;
+- an answer from any input device;
+- the question in a window: there is one picture, from a hidden run;
+- whether the question fits in the other text styles;
+- whether anything appeared on the screen during the first probe run of Task 1
+  (21:38 on 2026-12-26): the owner has been asked and has not answered;
+- a move that ends in a mission;
+- a moved app that cannot be started.
+
+*What UPD-006 left for it (2026-12-26; all built or settled since, see the
+notes marked UPD-007).* The whole of the offer. Whether
 this copy can replace itself is already answered, by `portMacAppReplaceable`
 and `portMacSameDisk` (`port_macos_update.c`) and the mark `no_swap` in
-`Data/Updates/state.txt`, which names the app's path: a swap of that app that
+`Data/Updates/state.txt`, which names the app's path (and its inode number, as
+built, UPD-007): a swap of that app that
 succeeds clears it, another copy's refused swap replaces it, since there is
-one mark, and a moved app is no longer the one it names. Still to settle or
-measure: how a moved app is started, the move itself, and standard accounts.
+one mark, and a moved app is no longer the one it names. Then still to settle
+or measure: how a moved app is started and the move itself (both measured in
+Task 1), and standard accounts (still not measured).
 The probe's two notarized builds are kept in `build/mac/update-probe` for
 that.
 
-Found by the review of the whole milestone, for UPD-007's plan to settle:
+Found by the review of UPD-006 as a whole, and settled by UPD-007 as each
+says:
 
 - **Decided on 2026-12-26 (owner's decision 9): a `no_swap` mark was permanent
   for a player without a command line.** Any refusal but another disk's sets it, a
@@ -790,20 +881,24 @@ Found by the review of the whole milestone, for UPD-007's plan to settle:
   app already in `/Applications`, where the exchange was never measured, would
   have no way out. Two ways, from the review: key the mark to the path and the
   build (or the app's inode), so that a new app gets one try; or let the mark
-  expire.
+  expire. The mark now holds the inode number (as built, UPD-007).
 - A copy blocked by another copy's unconfirmed install shows an Install button
   that always fails, and only the log says why. If that other copy is never
-  opened again, this one never updates.
+  opened again, this one never updates. The page now says "Start your other
+  copy first."; the rest stands (as built, UPD-007).
 - The journal cannot express an install with no old app: a plan needs an
   `old_id`, and `portUpdateSwapBundle` refuses when nothing is at the app's
   path. Placing an app in Applications also needs a destination other than
-  `env->bundle` and a restart path other than the running executable's.
+  `env->bundle` and a restart path other than the running executable's. It
+  can now: `old_id=0`, `portUpdatePlaceBundle` and `portUpdateAppStart` (as
+  built, UPD-007).
 - `state.txt` is rewritten whole: a run's end drops any key that copy's build
   does not know, and overwrites what the game thread wrote during the run. The
   "not now" key must therefore be in the first Mac build that has the updater,
-  and be written only when no run is busy.
+  and be written only when no run is busy. Both hold (as built, UPD-007).
 - A failed `stat` in the disk rule is noted as "another disk"; the offer will
-  give that reason.
+  give that reason. The log now says "its disk cannot be read", and the offer
+  gives no reason (as built, UPD-007).
 
 **UPD-008 - Release and hand-over.** The option on for release builds; the
 real release cycle; the owner's list; the release notes, README, the disk
@@ -816,7 +911,7 @@ Mac builds released before UPD-008 have no updater. Every Mac player
 downloads one more build by hand.
 
 *What UPD-006 leaves for it (2026-12-26),* to settle before the option is
-turned on, with the owner's decision on the `no_swap` mark above:
+turned on:
 
 - "Only the app the journal placed confirms" is held by path alone. A second
   process of the old build, started before the swap and drawing its legal
@@ -836,6 +931,30 @@ turned on, with the owner's decision on the `no_swap` mark above:
 - `update_cycle.py` leaves the Mac's flavor out until this milestone adds its
   leg.
 
+*What UPD-007 leaves for it (2026-12-27):*
+
+- Everything under "Not measured at UPD-007's close", above, that needs a
+  release build or the owner at the Mac: the real Applications folders with
+  the game, one copy replacing another there, a download opened where the
+  browser left it (a translocated copy, likely the offer's commonest player),
+  the page seen and pressed, each text style, a move that ends in a mission,
+  a moved app that cannot be started, and a standard account or another macOS
+  if there is one.
+- One visible run of `update_e2e_macos.py --case move --visible` without
+  `GE_UPDATE_TEST_ANSWER`, the owner answering with a controller, the keyboard
+  and the mouse in turn. It needs the owner's leave, not given for UPD-007.
+  The tool sets that variable for the case itself, so the run needs a way to
+  leave it out.
+- The owner's judgment of the question: its size (0.7 of the indicator's), its
+  place, the closeness of its four lines, and its half second before an answer
+  counts, which is short for a press meant to skip the legal screen.
+- Known limits, in FORK-095 under Tasks 4 to 7: three races with another app
+  or an empty folder put at the destination within a few system calls; the
+  mission report lost when a move ends in a mission; the signature check on
+  the game's thread at boot when an app of that name is at a destination.
+- The minor findings of the tasks' reviews, listed in FORK-095 under "UPD-007
+  closed".
+
 ### Needed from the owner
 
 - **For UPD-005, if wanted:** a standard account on the Mac, to see who
@@ -850,7 +969,8 @@ turned on, with the owner's decision on the `no_swap` mark above:
 - The journal's lines for a bundle, and where under `Data/Updates/` the
   previous app is kept.
 - How the mouse gives both answers on the launch screen, and the wording
-  of each new line at the watch's width.
+  of each new line at the watch's width. Settled: by its two buttons, and as
+  quoted above (as built, UPD-007).
 - How the chart of downloads (FORK-145) counts the new file: it ends in
   `.tar.gz`, so `download_stats.py` takes it for a package as it stands.
 - Whether `update_cycle.py` takes release N's app from the disk image or
@@ -881,5 +1001,5 @@ each build. It is outside UPD-001 to UPD-004, whose status below is unchanged.
 | UPD-004 | Done (2026-11-28) | `scripts/port/update_cycle.py` runs the real release cycle on all eight flavors in Automatic and Notify (FORK-095). The first run, from `build-463.1-8441b979f9fa` (build 708) to `build-467.1-323fb8bf21ae` (build 712), passed 14 of 16 cases: the i686 tarball and Steam Deck ZIP installed but lost the player's edited file, because a 32-bit Linux `stat` fails on 64-bit inode numbers and the updater took every installed file for missing (no `.old` copies, so no rollback, on such a disk). 11cc113 builds `port_update_files.c` and `port_update_startup.c` with `_FILE_OFFSET_BITS=64` in a 32-bit Linux build; every CI job passed, and from its release, `build-469.1-11cc113e0332` (build 714), to `build-471.1-46159797d7e3` (build 716) all 16 cases passed (132 checks). `START-HERE.txt` (Windows and both Linux), the Steam Deck notes, `DATA-README.txt`, CI's release notes and [releases.md](releases.md#in-game-updates) describe the updates. 0cb97d1's `publish` job was refused with HTTP 403 twice and published no release; the cause was not found. |
 | UPD-005 | Done (2026-12-26) | [Task plan](self_update_upd_005.md); figures and limits in [FORK-095](../../fork_changes/FORK-095.md). First release with the archive: 787.1; build 788.2's passed the checks of an updater's download. Notarized probe, one Mac (macOS 27.2.1, administrator's account). **Swap:** the whole bundle, in a writable folder, `/Applications` and `~/Applications`, also of a copy dragged from a quarantined image (Gatekeeper asked at the first open, not at the next, of a version 2 already run there with no quarantine mark). In one that refuses writes (a stand-in: the user's own, write bit off) it gave `EACCES`; swapping `Contents` worked, the app being writable. **Signature:** the running app's designated requirement accepted the sound copy and refused six altered or re-signed; identifier and Team ID alone accept a development-signed one, so the requirement is the check (owner, 2026-12-26). **Moved app:** known by its new path after `execv` or `open`. **Not measured:** the restart by `execv` after a swap (Launch Services reopened it); one app changing another copy in an Applications folder, as the move does; prompts during swaps there (none by the logs, under a rule changed after the first run; nobody watched); a standard account, other macOS versions, a rollback of either swap, a signed or really downloaded image, a version new to the Mac, a staged copy with a quarantine mark, `swap-contents` or `execv` in an Applications folder. **For UPD-006:** swap the whole bundle; check the designated requirement (the seal alone: 27 to 37 ms, ad hoc game app, warm files; the requirement on the game and a cold disk are not timed); test its own rollback and restart. **For UPD-007:** a player who cannot write to the app's folder gets the move offer; start the moved app through Launch Services: `execv` from an app already in the Dock is not measured, nor an app run from the disk image or a translocated path. |
 | UPD-006 | Done (2026-12-26) | [Task plan](self_update_upd_006.md); detail and limits in [FORK-095](../../fork_changes/FORK-095.md). Behind the CMake option `GE_MAC_UPDATER`, off by default and refused by the packager: no Mac release updates itself. **Built:** the bundle kind, staging and the signature check; the one-step exchange with two renames as its fallback, its undo, recovery, confirmation and three-start rollback; no swap once a mission is loading; a copy that cannot replace itself only checks. **Ran, on one Mac (macOS 27.2.1), hidden, development-signed:** `update_e2e_macos.py`, 7 cases and 139 checks in 150 s: a real game replaced itself and restarted by `execv`, rolled back, refused two bad signatures, and kept a swap and a mission's load apart; the signature check took 9 to 11 ms over the full runs. At `ab674513`: the 64-bit gate (411 and 466 files, 0 failed), `test_update.sh` at both widths, the Mac harnesses (70 passed, 2 skipped by name, after a skipped case that failed them there and on CI was removed), the platform check (16 and 7 cases), a default release tree's package with no updater in it (6 checks), the crash cases (9), and the same 1542 late loads in Dam with and without the updater. **Not seen:** the window and the Dock across a restart (no visible run). **Not measured:** an install asked from the Updates page; the exchange and the swap in an Applications folder; an app on another disk, or a swap the system refuses, in a real game (only the harness has run the two renames); a standard account; another macOS version; a Developer ID build's own requirement; a real kill in mid-swap or a power loss; the 10 second deadline running out; a Windows run of `update_e2e.py` since its change. **For UPD-007:** the move offer, how a moved app is started, standard accounts and the owner's decision on the `no_swap` mark, as listed under [its milestone](#milestones-1). |
-| UPD-007 | In progress (2026-12-26) | [Task plan](self_update_upd_007.md), nine tasks, approved by the owner on 2026-12-26 with its nine departures. Task 1 is done: the probe measured the move into both Applications folders and the start by `execv` (FORK-095 has the tables and what stays open). No game code is built yet. |
-| UPD-008 | Not started | Waits for UPD-007; turns the Mac's updater on in release builds. |
+| UPD-007 | Done (2026-12-27) | [Task plan](self_update_upd_007.md), approved by the owner on 2026-12-26 with its nine departures; detail and limits in [FORK-095](../../fork_changes/FORK-095.md). Behind `GE_MAC_UPDATER`, off by default and refused by the packager: no Mac release moves or updates itself. **Built:** the held launch's question and its once-only "not now"; **Move and Update** on the page; the folder rule; a placing with no old app, its undo and its three-start rollback; the start of the moved app by `execv`; the mark by path and inode; a blocked copy's own result and line. **Ran, on one Mac (macOS 27.2.1):** Task 1's notarized probe moved into both Applications folders with no refusal (in `~/Applications` the case did not pass: another application's banner came up). At `3e6c59f2`, hidden, development-signed: `update_e2e_macos.py`, 14 cases and 326 checks in 326 s, seven of the cases new: a real game moved itself from a read-only disk image, replaced an older copy, started one already there, left another signer's app alone, rolled a move back, and installed from the page's button. Also the 64-bit gate (412 and 518 files, 0 failed), `test_update.sh` at both widths, the Mac harnesses (70 passed, 2 skipped by name), the platform check (16 and 7), a default release tree's package with no updater in it (6 checks), the crash cases (9), and the same 1542 late loads in Dam with and without the updater. **Not seen by a person:** the question, the page or a move (no leave for a visible run). **Not measured:** a real Applications folder with the game, and one copy replacing another there; a standard account; another macOS version; a translocated copy; the page's lines and button; an answer from any input device; the question in a window and in other text styles; whether anything appeared during the first probe run (the owner has not answered); a move that ends in a mission; a moved app that cannot be started. **Not run:** the MinGW x64 gate tree (CI's); a Windows run of `update_e2e.py` since its change. **For UPD-008:** the list under [its milestone](#milestones-1). |
+| UPD-008 | Not started | Turns the Mac's updater on in release builds. What UPD-006 and UPD-007 leave for it is listed under [its milestone](#milestones-1). |

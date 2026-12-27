@@ -853,9 +853,10 @@ Its report stays in `build/mac/ra-study` and is never committed.
 
 ### The updater's end-to-end run
 
-No Mac build that players get has the in-game updater yet (FORK-095, UPD-006). A
-test build of it is made as a release tree with two options, and
-`update_e2e_macos.py` has that game replace itself:
+No Mac build that players get has the in-game updater yet (FORK-095; UPD-008
+turns it on). A test build of it is made as a release tree with two options,
+and `update_e2e_macos.py` has that game replace itself, and move itself to
+another folder from a copy that cannot be replaced:
 
 ```bash
 export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
@@ -884,8 +885,9 @@ folder, with a home and a data root of its own there. The cases are
 `PASS` or `FAIL` line and the last line counts them. `--visible` shows the
 window; `--keep` keeps the work folder, which is otherwise deleted when
 every check passes; `--shots N` writes a picture of every Nth frame to its
-`pictures` folder (ROM-derived: never commit one). That folder must be below `build/`, in no Applications
-folder, and new or made by this tool, which empties it. The tool refuses to
+`pictures` folder (ROM-derived: never commit one). The work folder must be
+below `build/`, in no Applications folder, and new or made by this tool, which
+empties it. The tool refuses to
 start while a game runs from this checkout's build folders. It is in no
 workflow; `test_update_e2e_macos.py` and `test_update_e2e_macos_move.py`,
 which sign and start nothing, are.
@@ -899,7 +901,8 @@ After a SIGKILL it can stay attached; the next run then stops and names the
 command that detaches it. The folders a move may use are `run dir/places/first`
 and `second`, given in `GE_UPDATE_TEST_APPS`; no case touches a real
 Applications folder. `GE_UPDATE_TEST_ANSWER` answers the question and
-`GE_UPDATE_TEST_PRESS` presses the page's button.
+`GE_UPDATE_TEST_PRESS` presses the page's button, since a hidden run takes no
+input and cannot open the page: nobody has answered or pressed in a run yet.
 
 Three variables that only a `GE_UPDATE_TEST` build reads place a mission's
 load against the swap. `GE_UPDATE_TEST_ASK_MS` holds the worker before it
