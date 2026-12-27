@@ -31,7 +31,11 @@ to UPD-008 (below). UPD-006 (the swap, 2026-12-26) and UPD-007 (the move
 of a copy that cannot replace itself, made without a question since
 2026-12-27 and told afterwards in a pop-up) are done, behind the CMake
 option `GE_MAC_UPDATER`, which is off: no Mac release has either until UPD-008
-turns it on. UPD-005 (the
+turns it on. From 2026-12-26 to 2026-12-27 such a copy asked first, by
+four lines on the legal screen and then by the game's dialog; paragraphs
+below from those days describe the question, its answers, `move_declined`
+and `GE_UPDATE_TEST_ANSWER` as they were built, and all of that is removed
+("The move without a question", at the end of this file). UPD-005 (the
 measurements and the release file) is done (2026-12-26): from
 `build-787.1-3c87eade904a` on, CI releases the notarized app as
 `Iron-Sights-macos-arm64-update.tar.gz` too, with `package.txt` in the
@@ -3039,8 +3043,9 @@ sixtieths, 12 seconds, and fades in over 20 and out over 40 at any rate; it
 still counts only while it is drawn in the front end. Its place, size,
 colours and words are unchanged, and so is its cost in triangles. Tests: 120
 steps of a half and 60 of a whole are at the same point, it ends at 720 at
-either rate, and a tick of no length does not move it. Checked at that
-commit, hidden, on the same Mac: `test_update.sh` PASS (64-bit); the test
+either rate, and a tick of no length does not move it. Checked on the
+tree that became `d5956f8a`, before it was committed (the test tree's stamp
+reads the commit before, "modified"), hidden, on the same Mac: `test_update.sh` PASS (64-bit); the test
 tree and the default release and headless trees built with no compiler
 warning; the end-to-end tool's unit tests; `update_e2e_macos.py`, fourteen
 cases, 340 of 340 checks in 311 s; a new picture of the pop-up, looked at;
