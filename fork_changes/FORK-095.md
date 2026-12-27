@@ -2177,7 +2177,8 @@ fresh press of player 1's gives:
   and Start; and any key bound to `a` or `menu_accept`.
 
 These are the shipped binds; a changed bind takes its answer along, but Esc is
-fixed. Any other press does nothing. So with a check that takes 0.3 s, a player
+fixed, and Aim says not now only from a mouse button: a key bound to Aim does
+not answer. Any other press does nothing. So with a check that takes 0.3 s, a player
 who follows the prompt and presses Esc one second after it appeared is 0.7 s
 into the question: `move_declined=1` is written, and no launch asks again. A
 click there starts the move, which another press skips until the install
@@ -2197,7 +2198,9 @@ first two with an install in place.
   staged app is deleted, nothing is placed, the run ends as `available` and
   the yes is not kept. Only the log says so, as `build <N> waits for the next
   launch`, which is not true of a move: the next launch places nothing by
-  itself. It asks, if its check is due and "not now" was never said. The page
+  itself. It asks, if Updates is Automatic (or it was started with
+  `--update-now`), its check is due and "not now" was never said; in Notify no
+  launch asks, and the page's button is the way. The page
   says `Build <N> is out (read-only).`, as before the press, and has the
   button again. When the player is back at the title before the work ends, the
   placing goes on.
@@ -2561,6 +2564,18 @@ no other scale can be in force there; a comment says so.
 Validation, on the Mac: `test_update.sh` and `test_macos_host.sh`, PASS
 (64-bit); the probe's three test files (38, 65 and 12 tests);
 `macos_harnesses.sh`, 70 passed, 2 skipped by name, 0 failed; and
-`build/mac/update-test` rebuilt. No game was started, so the end-to-end cases
-were not run again, and neither were the containers' harnesses, the 64-bit
-gate or a Windows or Linux build.
+`build/mac/update-test` rebuilt. Then, on that commit: all fourteen end-to-end
+cases on the rebuilt tree, hidden, 326 of 326 checks in 319 s; and in the
+aarch64 container (GCC 13) the 64-bit gate over `build/lp64/gate` and
+`build/lp64/gate-video`, 412 and 518 files compiled, 0 failed, with
+`narrowing --check`, `unprototyped --check` and the pointer types check all
+exit 0, `test_update.sh` there and in the x86_64 container at both widths
+(where the new note printed: `this disk minds case: an app whose name has
+another case is not tested`), and the sanitized `test_buffers.sh`. Neither
+Linux gate tree compiles `port_macos_update.c`; `test_macos_host.sh` and the
+Mac test tree do. Not run: the MinGW x64 gate tree, which this Mac's
+containers cannot build, and a Windows or Linux game build.
+
+A re-review of these corrections found two sentences above inexact, and they
+were corrected after it: that a key bound to Aim does not answer, and that
+only an Automatic launch asks.
