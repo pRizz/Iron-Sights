@@ -164,11 +164,9 @@ conflict in game files and has nothing to do with features.
   `SDL_RWops` in the weapon icon cache; and the vendored `imgui_impl_sdl2`
   of Pose Lab and Rumble Lab.
 
-**Not measured.** Whether values above 1.0 show brighter through SDL3 on
-the Mac's HDR display: the first sitting said no, with a probe that set its
-switch at another moment than the game does, and the step is to be run
-again. Whether the remote's Menu reaches tvOS through SDL3, how the remote
-and a controller arrive, and anything on the real Apple TV. These wait for
+**Not measured.** Whether the remote's Menu reaches tvOS through SDL3, how
+the remote and a controller arrive, and anything on the real Apple TV.
+These wait for
 the owner's sittings, which UPS-000's plan lists. How much of upstream's
 new code fails the fork's 64-bit gate. What upstream's HD Font, on-screen
 keyboard, adaptive triggers, crash reports and render thread do beside the
@@ -199,7 +197,11 @@ and the owner decided that the merge goes on with that build setting
 entered by the program and by the green button, reports its state and can
 be left; and keyboard, relative mouse, a DualSense with rumble and a
 trigger effect, the clipboard, a two-button message box and a dropped file
-all work.
+all work. Values above 1.0 show brighter on the Mac's HDR display once the
+layer's switch is set with frames on the screen: the screen's headroom rose
+from 1.20 to 4.00, as FORK-082 measured through SDL2. Set before the first
+frame, the switch did nothing, which UPS-004 checks for a game started with
+HDR Output saved on.
 
 ## Approaches
 
@@ -490,7 +492,7 @@ mark a milestone done without it.
 
 | ID | Status | Notes |
 |---|---|---|
-| UPS-000 | In progress: one answer not settled, the Apple TV sittings to hold | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe was run on the Windows laptop, in the owner's Chrome and on the owner's tablet against SDL3 3.4.2 and 3.4.18: B1 to B8 are answered with no stop, B8 says pin 3.4.18, and the game sets its canvas size after creating the window. The Mac and Apple TV probes were written and run on the owner's Mac that day against 3.4.18 built as the fork builds SDL2, the Mac's hidden and Apple TV's in the simulator. Mac: M1, M2, M3, M6 and M7 yes, and M4's framebuffer comes back float; at the owner's sitting M5 and every part of M8 yes. **M4's second half was "no" at that sitting and is not settled:** the probe set its switch before its first frame, the step now sets it as the game does, and the owner is asked to run it again (`mac --sitting hdr`). Apple TV: T1, T2, T3 and T5 yes with no patch, T7's virtual gamepad yes, T8 yes by its queue. **T6 was a stop:** SDL3's CMake build has no OpenGL ES on tvOS; with two compile definitions and no source change it has, and the owner decided the merge goes on with that (decision 10). Waiting for the owner's sittings, each one command in the plan: T4, T7's remote and controller, T8 by ear, and the real Apple TV, where nothing has run. `build/sdl3-probe` is kept on the Mac for them. |
+| UPS-000 | In progress: the Apple TV sittings to hold | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe was run on the Windows laptop, in the owner's Chrome and on the owner's tablet against SDL3 3.4.2 and 3.4.18: B1 to B8 are answered with no stop, B8 says pin 3.4.18, and the game sets its canvas size after creating the window. The Mac and Apple TV probes were written and run on the owner's Mac that day against 3.4.18 built as the fork builds SDL2, the Mac's hidden and Apple TV's in the simulator. Mac: M1 to M8 are all answered yes with no stop, M1, M2, M3, M6 and M7 by the hidden run and M4, M5 and M8 at the owner's sitting; M4 needs the layer's switch set once frames are shown (headroom 1.20 to 4.00, and the owner saw it brighter). Apple TV: T1, T2, T3 and T5 yes with no patch, T7's virtual gamepad yes, T8 yes by its queue. **T6 was a stop:** SDL3's CMake build has no OpenGL ES on tvOS; with two compile definitions and no source change it has, and the owner decided the merge goes on with that (decision 10). Waiting for the owner's sittings, each one command in the plan: T4, T7's remote and controller, T8 by ear, and the real Apple TV, where nothing has run. `build/sdl3-probe` is kept on the Mac for them. |
 | UPS-001 | Not started | |
 | UPS-002 | Not started | |
 | UPS-003 | Not started | |

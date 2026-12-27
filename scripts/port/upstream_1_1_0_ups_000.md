@@ -8,8 +8,9 @@ browser, the Mac and Apple TV, what the fork's SDL2 code does there today.
 None of them is the game, and none contains game code, ROM data or the
 game's assets.
 
-**Status:** in progress: one stop decided by the owner, one answer not yet
-settled. Drafted on 2026-12-27 and accepted by the owner the same day, who
+**Status:** in progress: the Mac's questions are all answered, one stop was
+decided by the owner, and Apple TV's sittings are to hold. Drafted on
+2026-12-27 and accepted by the owner the same day, who
 asked for it to be carried out ("Do step 2, then stop: UPS-000: build and
 run the probes"); the decisions below are this plan's recommendations. The
 owner allowed each SDL3 download when asked, the Mac's included.
@@ -38,18 +39,16 @@ draws. Asked whether the merge goes on with that, the owner answered "Go on
 with it" on 2026-12-27.
 
 The owner held the Mac's sitting the same day. M5 and every part of M8 are
-answered yes. **M4's second half came back "no" and is not settled:** the
-owner saw the right half no brighter, and the screen's headroom had not
-risen. The probe had set the switch before its first frame was shown,
-which is not when the game sets it, so the step was changed to set it as
-the game does and to time the headroom, and the owner is asked to run that
-step again (`mac --sitting hdr`, under a minute). Until then M4, which
-stops HDR Output on the Mac only, is open.
+answered yes. M4's second half came back "no" at first, with a probe that
+set its switch before its first frame was shown; with the switch set as the
+game sets it, once frames are on the screen, the screen's headroom rose
+from 1.20 to 4.00 and the owner saw the half drawn at 2.0 brighter. So M4
+is yes, and M1 to M8 are all answered with no stop.
 
-Still to do, all of it the owner's: that step again, and a sitting with the
-simulator and with the real Apple TV (T4, T7's remote and controller, T8 by
-ear, and everything on the real device). Each is one command, given with
-its steps under what the probes found. The built probes are kept in
+Still to do, all of it the owner's: a sitting with the simulator and with
+the real Apple TV (T4, T7's remote and controller, T8 by ear, and
+everything on the real device). Each is one command, given with its steps
+under what the probes found. The built probes are kept in
 `build/sdl3-probe` for them, and that folder is deleted when they are held.
 
 **Done when** every question in the three tables below has an answer of
@@ -312,14 +311,14 @@ scale 2.
 | M1 | Yes | `builder: M1: build/sdl3-probe/mac/prefix/lib/libSDL3.0.dylib is arm64, minos 11.0, 2908704 bytes`, then `probe: M1: yes: SDL 3.4.18 (SDL-release-3.4.18-0-g829a65d76) loaded and started, video driver cocoa, audio driver coreaudio`. |
 | M2 | Yes | `probe: M2: yes: GL 4.1 Metal - 91.7; 180 frames drawn and swapped on a second thread with events pumped on the main thread; SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH is "1" (the same name) and 0 of 20 waits after a resize, the main thread servicing nothing, got no frame; the triangle's pixel is 90,90,75`. The context is made on the main thread, released there and made current on the second thread. The hint keeps its name and its string, `SDL_MAC_OPENGL_ASYNC_DISPATCH`. The control is the same program with the hint "0": `probe: note: control: with SDL_MAC_OPENGL_ASYNC_DISPATCH=0, 12 of 20 waits after a resize got no frame in 2000 ms while the main thread serviced nothing` (15, 9 and 12 of 20 in three runs), so the test catches the hang the hint is there to prevent. |
 | M3 | Yes | `probe: M3: yes: SDL_PROP_WINDOW_COCOA_WINDOW_POINTER is an NSWindow titled "SDL3 probe", content view SDL3View, layer 1, fullscreen 0, scale 2.0, screen headroom 1.20 of 16.00, pointer over it 0`. `SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL)` gives the `NSWindow`, and the Objective-C file reads from it what the fork reads today: the fullscreen bit of its style mask, its content view's layer, its screen's headroom and whether the pointer is over it. |
-| M4 | The first half yes; the second "no" at the first sitting and not settled | `probe: M4a: yes: asked with SDL_GL_FLOATBUFFERS alone, the back buffer's component type is GL_FLOAT with 16 red bits; a clear to 2.0, 1.5, 0.25 reads back 2.00, 1.50, 0.25; SDL_GL_GetAttribute(SDL_GL_FLOATBUFFERS) -> 0, value 0`. The framebuffer comes back float and keeps values above 1.0. At the sitting: `probe: M4b: no: the owner pressed n for whether the right half (2.0) is brighter than the left (1.0); float back buffer 1, the layer took the request 1, screen headroom 1.20 of 16.00 while shown`. See "The Mac's sitting" below for why that is not yet SDL3's answer. |
+| M4 | Yes, with the switch set once frames are shown | `probe: M4a: yes: asked with SDL_GL_FLOATBUFFERS alone, the back buffer's component type is GL_FLOAT with 16 red bits; a clear to 2.0, 1.5, 0.25 reads back 2.00, 1.50, 0.25; SDL_GL_GetAttribute(SDL_GL_FLOATBUFFERS) -> 0, value 0`. The framebuffer comes back float and keeps values above 1.0. At the sitting's second run: `probe: M4b-headroom: yes: float back buffer 1; the switch was set 1500 ms after the scene was shown, on a _NSOpenGLViewBackingLayer behind a SDL3View: taken 1, still set 1; the screen's headroom was 1.20 before and at most 4.00 in 3.1 s (it first rose after 0.1 s; -1 is never), of 16.00 at most`, then `probe: M4b: yes: the owner pressed y for whether the right half (2.0) is brighter than the left (1.0); screen headroom 4.00 of 16.00 then`. The first run, which set the switch before a frame was shown, was a "no": see "The Mac's sitting" below. |
 | M5 | Yes | `probe: M5a: yes: SDL_SetWindowFullscreen(true) -> 1, SDL_EVENT_WINDOW_ENTER_FULLSCREEN 1, the NSWindow in the system's fullscreen 1, SDL_WINDOW_FULLSCREEN 1; then (false): SDL_EVENT_WINDOW_LEAVE_FULLSCREEN 1, the NSWindow in fullscreen 0, the flag 0`, and `probe: M5b: yes: after the green button: the NSWindow in the system's fullscreen 1, SDL_EVENT_WINDOW_ENTER_FULLSCREEN 1, SDL_WINDOW_FULLSCREEN 1; the program's SDL_SetWindowFullscreen(false) then: SDL_EVENT_WINDOW_LEAVE_FULLSCREEN 1, the NSWindow in fullscreen 0`. `SDL_SetWindowFullscreen` now takes a bool and enters the system's fullscreen; the two events report it however it was entered, and the `NSWindow`'s own state agrees. |
 | M6 | Yes | `probe: M6: yes: SDL_GetWindowSize 640x480 and SDL_GetWindowSizeInPixels 1280x960 (pixel density 2.0); the NSView has 640x480 points and 1280x960 pixels at scale 2.0; without SDL_WINDOW_HIGH_PIXEL_DENSITY 640x480 points are 640x480 pixels`. `SDL_GetWindowSizeInPixels` takes the place of `SDL_GL_GetDrawableSize`, and the window must ask for `SDL_WINDOW_HIGH_PIXEL_DENSITY`, as it asks for `SDL_WINDOW_ALLOW_HIGHDPI` today. |
 | M7 | Yes | `probe: M7: yes: SDL_WINDOW_HIDDEN 1, NSWindow visible 0, activation policy 2 (2 is none: no Dock icon, no focus); read back 1280x960: 835584 pixels of background, 393216 of the triangle, 0 other`. The whole back buffer was read after 60 frames, and every pixel of it is the background or the triangle. |
 | M8 | Yes, each part | Keyboard: `probe: M8-keyboard: yes: 1 key down event(s), the last scancode 17 from keyboard id 1`. Mouse: `probe: M8-mouse: yes: SDL_SetWindowRelativeMouseMode -> 1, relative motion -24,-5 from mouse id 0`. Controller: `probe: M8-controller: yes: gamepad "DualSense Wireless Controller", type ps5, button 0 down`. Rumble: `probe: M8-rumble: yes: SDL_RumbleGamepad -> 1, the owner pressed y`. Trigger: `probe: M8-trigger: yes: SDL_SendGamepadEffect with the 47-byte DualSense report -> 1, the owner pressed y`. Clipboard: `probe: M8-clipboard: yes: SDL_HasClipboardText 1, SDL_GetClipboardText gave 21 bytes and the pasteboard's own text is 21 bytes`. Message box: `probe: M8-box: yes: SDL_ShowMessageBox -> 1, the button pressed was Yes`. Dropped file: `probe: M8-drop: yes: SDL_EVENT_DROP_FILE arrived with a path ending .vcf`. |
 
-M1, M2 and M3, the questions that stop the merge, are answered yes. M4,
-which stops HDR Output on the Mac only, has its second half open.
+M1 to M8 are all answered, and no question marked **stops** is answered
+"no" on the Mac.
 
 Found on the way, for UPS-002 and UPS-004:
 
@@ -339,6 +338,13 @@ Found on the way, for UPS-002 and UPS-004:
   here; the browser record found them in comments.
 - **A hidden run stays out of the way** with `SDL_HINT_MAC_BACKGROUND_APP`:
   the process has no Dock icon and takes no focus (M7's activation policy).
+- **The layer's switch does nothing when set before the first frame.** Set
+  straight after the render thread was started, it was taken and the
+  screen's headroom stayed at 1.20; set 1.5 seconds after the picture
+  showed, it raised the headroom within a tenth of a second (M4). Whether
+  SDL2 behaves the same was not measured: FORK-082 measured only the late
+  setting. UPS-004 checks a game started with HDR Output saved on, which
+  wants the switch from its first frame.
 
 **The Mac's sitting (2026-12-27).** The owner ran it in Terminal on the
 Mac, with a DualSense:
@@ -350,11 +356,14 @@ and the tone was heard: `probe: tone: yes: an audible tone was queued 1, the
 owner pressed y`. The mouse's id was 0 and the keyboard's 1, on a Mac with
 one of each.
 
-**M4's second half is "no" at that sitting, and not settled.** The owner
-saw the right half no brighter than the left, and the probe's own reading
-agrees: the screen's headroom was 1.20 when the key was pressed, the value
-it has with nothing above white on it. The fork's record of HDR Output on
-this Mac (FORK-082) measured the same layer switch, through SDL2, raising
+**M4's second half was "no" at that run, and yes at the next.** At the
+first run the owner saw the right half no brighter than the left
+(`probe: M4b: no: the owner pressed n for whether the right half (2.0) is
+brighter than the left (1.0); float back buffer 1, the layer took the
+request 1, screen headroom 1.20 of 16.00 while shown`), and the probe's own
+reading agrees: the screen's headroom was 1.20 when the key was pressed,
+the value it has with nothing above white on it. The fork's record of HDR
+Output on this Mac (FORK-082) measured the same layer switch, through SDL2, raising
 the headroom from 1.20 to 4.00 within 1.5 seconds, set 1.5 seconds after
 the window showed. The probe did one thing otherwise: it set the switch
 straight after starting its render thread, before a frame had been shown.
@@ -362,8 +371,8 @@ It did not read the switch again afterwards, so its line cannot say whether
 the layer kept it. SDL3's Cocoa code sets up the window, the view and the
 float pixel format as SDL2's does (`SDL_cocoawindow.m`,
 `SDL_cocoaopengl.m`, read side by side with the SDL2 2.32.10 sources the
-Mac release builds from), which is no proof either way. So this "no" is
-the probe's and not yet SDL3's.
+Mac release builds from), which is no proof either way. So that "no" was
+taken as the probe's and not yet SDL3's.
 
 The step now does what the game does: it shows the two halves for 1.5
 seconds, sets the switch, and watches the screen's headroom for up to eight
@@ -372,15 +381,17 @@ the switch is still set and when the headroom rose, before it asks what the
 owner sees. Run unseen it prints `the switch was set 100 ms after the scene
 was shown, on a _NSOpenGLViewBackingLayer behind a SDL3View: taken 1, still
 set 1`, with the headroom at 1.20 as it must be for a window that is not
-shown. The owner is asked to run that step alone, which takes under a
-minute:
+shown. The owner ran that step alone the same day:
 
     cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py mac --sitting hdr
 
-Its lines are kept in `build/sdl3-probe/mac/sitting-hdr.txt`. If the
-headroom rises and the right half is brighter, M4 is yes. If it does not,
-the next step is the same program built against the fork's SDL2 as the
-control, and M4 goes to the owner as a stop for HDR Output on the Mac.
+The headroom rose from 1.20 to 4.00, first within a tenth of a second of
+the switch, and the owner saw the right half brighter; the two lines are in
+the table's M4 row. That is the figure FORK-082 measured through SDL2 on
+this Mac, so HDR Output's two needs of the window, a float framebuffer and
+the layer's switch, both hold through SDL3. Its lines are kept in
+`build/sdl3-probe/mac/sitting-hdr.txt`. No SDL2 control was built, since
+the answer is yes.
 
 The sitting's window is titled "SDL3 probe" and makes a sound at its last
 step. Its title and the Terminal say what each step wants; a step waits
