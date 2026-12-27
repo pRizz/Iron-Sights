@@ -1,8 +1,10 @@
 #ifndef PORT_UPDATE_GATE_H
 #define PORT_UPDATE_GATE_H
-/* Two rules of the in-game updater on a Mac, kept free of SDL and of files so
+/* The rules of the in-game updater on a Mac, kept free of SDL and of files so
  * that test_update.sh can ask every case (port_update_gate.c, FORK-095
  * UPD-006). port_update_ui.c holds the state and the answers. */
+
+#include "port_update_files.h"
 
 /* Who may act: the worker, which swaps the running app, or the game, which
  * leaves the front end for a mission. Never both: whichever moves the state
@@ -31,14 +33,21 @@ enum PortUpdateReplace {
     PORT_UPDATE_REPLACE_INELIGIBLE,
     PORT_UPDATE_REPLACE_LOCKED,      /* its folder, or the app, takes no rename by this user */
     PORT_UPDATE_REPLACE_OTHER_DISK,  /* no rename reaches its data's disk */
-    PORT_UPDATE_REPLACE_MARKED       /* state.txt's no_swap names it */
+    PORT_UPDATE_REPLACE_NO_DISK,     /* the app's disk, or its data's, cannot be read */
+    PORT_UPDATE_REPLACE_MARKED       /* the mark names the app now at its path */
 };
 
+/* 1 when the mark names the app now at APP, whose inode number is ID: the path
+ * and, for a mark that has one, the number. An app put there by hand has
+ * another number, and so is not marked. */
+int portUpdateMarked(const struct PortUpdateState *state, const char *app, unsigned long long id);
+/* sameDisk as portMacSameDisk answers: 1, 0, or -1 for unknown. */
 int portUpdateReplaceRule(int eligible, int replaceable, int sameDisk, int marked);
 /* The reason in words; NULL for OK and INELIGIBLE, which has its own note. */
 const char *portUpdateReplaceReason(int rule);
 /* 1 when the launch's install may install, 0 when it only checks. FORCE
- * (--update-now) tries a marked copy again, which is how a mark is cleared. */
+ * (--update-now) tries a marked copy again, and a swap that then succeeds
+ * clears the mark; another app put at the path is not marked at all. */
 int portUpdateLaunchMayInstall(int rule, int force);
 
 #endif

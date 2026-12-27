@@ -116,6 +116,39 @@ of scope" call now notes that the owner lifted it for this plan.
   `addr2line` resolved to `portCrashTestMode`'s call line, `main` and the
   CRT start-up, or to `testCrashThread`. The 32-bit reports gave the same
   thread lines and the same caller lines.
+- *Where a freeze was* (2026-12-26). The stall watchdog's report said only
+  that the game froze: 100 of them from 22 players since 2026-11-03, one
+  player's on 16 releases, with the stack only in that player's own log. Now
+  the watchdog walks the main thread and the render thread
+  (`port/crash/stall_win.c`; a thread asks to be watched with
+  `portStallWatchThread`, which `portRenderThreadProc` in video.c calls),
+  prints the render thread's stack in `crash.log` after the main thread's
+  three samples, and sends both. The report has them as Sentry stack traces,
+  whose addresses Sentry resolves with the release's uploaded symbols, and as
+  text in its extra data (`main`, `ge-render`), with `stuck`, `why` (`frames
+  frozen`, or `tasks frozen, frames alive`), `seconds` since launch, stage,
+  menu, frame and the pools. `stuck` is the thread Sentry is told to show
+  first and group by: the render thread when it is still on a job, since the
+  main thread then only waits for it, otherwise the main thread. Freezes with
+  different stacks should therefore become separate Sentry issues, no longer
+  all IRON-SIGHTS-3; that grouping and Sentry's own resolving of the
+  addresses are not yet seen on a real report. A thread is stopped only while
+  its stack is read. When the watchdog fires, and what it does then, is
+  unchanged.
+  `--test-stall-reporting` now freezes the game for the watchdog to find (exit
+  status 3, about 8 seconds) where it used to send the report itself.
+  `test_sentry_windows.py` checks that report's threads, addresses and text;
+  all 11 cases pass on both widths' builds. Sentry's helper,
+  `sentry-crash.exe`, leaves about 3 s after the watchdog ends the game, so
+  the suite's cleanup waits for it (CI's faster runner met it). With Dam
+  played hidden from a scratch folder and one thread suspended from outside
+  the game, the render thread or the main thread at each width, all four
+  freezes were reported within 0.1 s of the dump, in 23 to 24 KB, and
+  `addr2line` resolved the frames to the wait (`paceSleepMs`,
+  `portPumpEvents`, `osRecvMesg`, `bossMainloop`) and to the stuck place
+  (`gfx_sp_tri1` under `gfx_run` and `portRenderThreadProc`). At 32 bits a
+  walk ends early in a DLL that keeps no frame pointers, as SDL2.dll does
+  while the render thread is idle.
 - *Profiler.* At 64 bits `port_profile.c` compiles a stand-in that says
   `GE_PROFILE` is not available yet (WIN64-003); it tests `_WIN64`, since
   `bench/stock.py` compiles the file into stock trees.

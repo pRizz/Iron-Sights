@@ -170,6 +170,7 @@ reasons are too long for the watch's 29 characters. Help lines are in
 `port_option_help.c`, and `tools/midas_ini_help.txt` documents the modes,
 the skip, `GE_NOUPDATE` and `GE_FRAMES`. Sources:
 [`port_update_ui.h`](../port/include/port_update_ui.h), `port_update_ui.c`,
+`port_update_page.c` and `port_update_run.h` (the page, since UPD-007),
 `port_update_app.h` (the glue `port_update_startup.c` now exports), and the
 hooks in `boss.c`, `front.c`, `port_watchpages.c`, `port_watchpages.h`,
 `port_options.c`, `port_startup.c`, `video.c` and `port_download_page.h`;
@@ -1098,9 +1099,11 @@ no Windows build of it has been made.
 swap can be undone, recovered, confirmed and rolled back. "Not built yet" is
 gone, but no Mac build has the updater, so no copy can use it. The new files
 are [`port_update_bundle_swap.c`](../port/src/port_update_bundle_swap.c),
-the moves, and
+the moves and their undo, and
 [`port_update_bundle_plan.c`](../port/src/port_update_bundle_plan.c), the
-journal's lines; `port_update_swap.c` hands them any bundle's journal. The
+journal's lines; what a start and a confirmation do with them is in
+[`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c)
+since UPD-007 Task 4. `port_update_swap.c` hands them any bundle's journal. The
 staged app and the installed one are exchanged in one step (`renamex_np`,
 `RENAME_SWAP`), so that there is always an app at the install's path, and
 the old one is then renamed to `Data/Updates/<tag>/previous`. Where the
@@ -1127,12 +1130,14 @@ the path, the new app goes there.
 
 What each refusal does. A move refused for another disk ends the run with
 "the app is on another disk than its data"; any other with "the system
-refused the swap: REASON", and `state.txt` then holds `no_swap=PATH` until a
-swap of that copy succeeds. Both leave the old app in place and nothing
+refused the swap: REASON", and `state.txt` then marks the app, by its path and its
+inode number (`no_swap`, `no_swap_id`), until a swap of that copy succeeds or
+another app is put at the path. Both leave the old app in place and nothing
 staged. `may_swap` answering no gives "build N waits for the next launch",
 with `last_check` put back so that the next launch does not wait. While
-another copy's install waits for its confirmation, an install fails with
-"build N is not confirmed yet: PATH": the journal has room for one, and
+another copy's install waits for its confirmation, a run ends as blocked
+(`PORT_UPDATE_BLOCKED`) with "build N is not confirmed yet: PATH": the
+journal has room for one, and
 writing over it would take that copy's rollback away. The refusal comes
 before the download, and ends when that copy confirms, or when its kept app
 is gone or the app at its path is no longer the one placed there. An install
@@ -1267,15 +1272,16 @@ headless or comparison build compiles no updater file, as before.
 - The restart is the updater's own `execv` of the executable at its path,
   which holds the new build after a swap in place.
 - An install is offered when the copy is eligible and nothing says it cannot
-  replace itself. The three reasons, in the order they are asked: `its folder
-  cannot be written` (`portMacAppReplaceable`), `the app is on another disk
-  than its data` (`portMacSameDisk`, against `Data/Updates/`) and `the system
-  refused an earlier swap` (`state.txt`'s `no_swap` names it). The first two
-  are asked once a run, the mark at every look. The page then shows
+  replace itself. The four reasons, in the order they are asked: `its folder
+  cannot be written` (`portMacAppReplaceable`), `its disk cannot be read` or
+  `the app is on another disk than its data` (`portMacSameDisk`, against
+  `Data/Updates/`) and `the system refused an earlier swap` (the mark in
+  `state.txt` names the app now at the path). The first two questions are
+  asked once a run, the mark at every look. The page then shows
   "(read-only)", and a launch's install becomes a check, with one note: `this
   copy cannot replace itself: <reason>`. `--update-now` still tries a marked
-  copy. A swap that succeeds clears the mark; short of moving the app, that is
-  the only way it is cleared. A Mac makes no `.update-write-test`, here or in
+  copy. A swap that succeeds clears the mark, and another app put at the path
+  is not marked (UPD-007 Task 3 below). A Mac makes no `.update-write-test`, here or in
   the run.
 - No swap happens once a mission is loading. The worker and the game move one
   shared state, each by compare-and-swap: the worker from "front end" to
@@ -1602,3 +1608,459 @@ open the page or give an answer from an input device, so those are for a
 visible run with the owner or for UPD-008's list.
 
 Validation: documentation only; `python3 scripts/port/fork_inventory.py`.
+
+**UPD-007 Task 1: the move, measured with the probe (2026-12-26).** Two runs
+on the Mac of UPD-005's measurements: macOS 27.2.1 (26B131), an
+administrator's account, and the same two notarized builds, neither rebuilt
+nor signed again. The move worked in `/Applications` and in `~/Applications`.
+**The case has not passed in `~/Applications`:** in the second run a
+notification of another application came up on the screen there, and the
+screen row fails on any window. Every other row of that run is as expected.
+
+The case is `move-in`, in
+[`update_probe_installed.py`](../scripts/port/update_probe_installed.py), and
+is refused without `--applications`. v1 runs from the probe's work folder and
+v2 is staged in the probe's folder in Application Support, on the same disk
+as both Applications folders. v1 is told `dock 3`, `place`, `start exec`,
+`dock 8`, so its `execv` comes from a process that already has a Dock icon.
+The row for the move passes only when v1 was seen in the Dock at its own
+place, each command gave `ok`, version 2 answered from the new place, every
+record from version 2's first on is version 2 at the new place, and the last
+is in the Dock. The case takes its copy out of the folder again itself, and
+stops at the first folder with a row against expectation.
+
+**The first run (21:38), stopped in `/Applications`.** `~/Applications` was
+not tried. The rows are as the case then judged them.
+
+| What was done | The probe | The system's tools | The design expects | As expected |
+|---|---|---|---|---|
+| `dock 3`, `place` in `/Applications`, `start exec`, `dock 8` | v1 pid 16071 dock ok, place ok (0 ms), start ok; v2 pid 16071 dock ok, `self=/Applications/Iron Sights Update Probe.app` | `pid 16071 Foreground version 1 at move-in/Iron Sights Update Probe.app, then pid 16071 Foreground version 2 at /Applications/Iron Sights Update Probe.app` | each ok; version 2 answers from the new place, and its Dock icon is the app there | yes |
+| the app placed in `/Applications` | - | codesign: accepted; spctl: accepted, notarized | both accept | yes |
+| the system's log (TCC) | - | 161 entries, 62 about the probe: 2 launch queries, 6 refusals or questions besides | no refusal and no question | **NO** |
+| the system's log (Sandbox) | - | 6 entries about the probe, 0 denials to it | no denial | yes |
+
+*What the privacy system's log showed.* The probe was the subject of eight
+access queries, all `preflight=yes, query=1`: the two launch queries, and
+three for each version to `kTCCServiceListenEvent` (watching the keyboard and
+mouse), answered `authValue=1`, not decided. Those six are the ones counted
+against the row. v1's came as its `dock 3` began, three seconds before
+`place`, and v2's as its `dock 8` began. After each three, the probe's own
+process sent a request that is no preflight query and that the case's filter
+did not show, since it does not name the probe:
+
+```
+REQUEST: ... sender_pid=16071, ... function=TCCAccessLaunchDisclosurePromptIfNeeded, msgID=16071.2
+#ManagedTCCDefaults showing the prompt for io.github.prizz.iron-sights.update-probe
+REQUEST: ... function=TCCAccessCheckIfDisclosurePromptIsNeeded, msgID=(null)
+REPLY: (0) function=TCCAccessCheckIfDisclosurePromptIsNeeded, msgID=(null)
+REPLY: (501) function=TCCAccessLaunchDisclosurePromptIfNeeded, msgID=16071.2
+```
+
+The replies came 1.9 and 6.4 ms after their requests for v1, and 1.2 and 6.0
+ms for v2. What they answered is not in the log. The probe's code makes no
+such call; that AppKit makes it when an app shows itself is a reading.
+
+*Controls, from the same day's log.* This morning's `moved-start` (pids 12775
+and 13064), which wrote to no Applications folder, left the same for each
+version that ran `dock`: the three queries, the request, the check, the line
+and the replies. So did one of Apple's own applications at 21:37:42. The
+"showing the prompt" line was logged 184 times between 11:27 and 21:41, four
+of them for the probe and 43 for that application. So these entries come with
+an app that shows itself, and not with the move.
+
+*The Dock's request.* As v1's icon appeared, three seconds before `place`,
+the kernel logged that `sandboxd` rejected an approval request from the Dock
+for `kTCCServiceSystemPolicyAppBundles`, naming v1 in the work folder: "would
+require prompt". It is the Dock's, not the probe's, and by its words nothing
+was asked. It did not recur in the second run, so the count of such requests
+in the Sandbox row is tested on text only.
+
+*Was a question on the screen?* The log does not say whether anything was
+displayed. At 21:47:38 the session that directed this task listed the windows
+on the screen from a Swift script (`CGWindowListCopyWindowInfo`, on-screen
+only): 58 windows, none owned by `tccd`, `UserNotificationCenter`,
+`CoreServicesUIAgent` or `SecurityAgent`. One that the owner had dismissed by
+then, or that had timed out, is not ruled out. Whether anything was on the
+screen at 21:38:26 and 21:38:30 is asked of the owner. Nothing was answered or
+dismissed by the tool.
+
+**The rules, amended before the second run.** Since the log cannot answer
+that, the case now looks at the screen.
+
+- *The screen row* is new.
+  [`update_probe_screen.py`](../scripts/port/update_probe_screen.py) compiles
+  a small helper,
+  [`macos/update_probe_windows.c`](../scripts/port/macos/update_probe_windows.c),
+  into the work folder. It lists the owner, process and layer of every window
+  on the screen, never a title, about every 50 ms, from before v1 starts until
+  v2 has ended. The row fails when an owner has more windows at some sample
+  than in the last one before the start. The probe, the Dock and the Window
+  Server are reported and do not fail it. A row names only those and the
+  system's own processes; any other owner is "another application". It counts
+  windows, so one that closes as another of the same owner opens between two
+  samples is not seen. Each start of the helper causes three `ListenEvent`
+  and one `ScreenCapture` preflight queries of its own, here answered allowed
+  and with no prompt; an application without that permission was not measured.
+- *The TCC row* now also shows what the probe's process sends and the whole
+  activity of a disclosure request. It counts two kinds apart, as it did the
+  launch queries: `ListenEvent` queries that are preflights answered not
+  decided, and disclosure requests with their check and line, the latter only
+  when the screen was watched. Any other service, function or answer, and any
+  other line about a prompt, fails it.
+- *The Sandbox row* counts the Dock's rejected requests apart, and still
+  fails only on a denial to the probe.
+
+**The second run (21:52), both folders.**
+
+| What was done | The probe | The system's tools | The design expects | As expected |
+|---|---|---|---|---|
+| `dock 3`, `place` in `/Applications`, `start exec`, `dock 8` | v1 pid 30756 dock ok, place ok (1 ms), start ok; v2 pid 30756 dock ok, `self=/Applications/Iron Sights Update Probe.app` | `pid 30756 Foreground version 1 at move-in/Iron Sights Update Probe.app, then pid 30756 Foreground version 2 at /Applications/Iron Sights Update Probe.app` | each ok; version 2 answers from the new place, and its Dock icon is the app there | yes |
+| the app placed in `/Applications` | - | codesign: accepted; spctl: accepted, notarized | both accept | yes |
+| the screen | - | the probe 0 windows before, 0 at most; the Dock 1 and 1; the Window Server 6 and 6; 20 other owners seen, 0 with more than before; 219 samples, 95 ms apart at most | no window of another process appears | yes |
+| the system's log (TCC) | - | 141 entries, 70 about the probe: 2 launch queries, 6 Dock queries, 2 disclosure requests (2 checks, 2 notes of managed defaults); 0 refusals or questions besides | no refusal and no question, by the amended rule | yes |
+| the system's log (Sandbox) | - | 4 entries about the probe, 0 denials to it | no denial | yes |
+| `dock 3`, `place` in `~/Applications`, `start exec`, `dock 8` | v1 pid 31136 dock ok, place ok (1 ms), start ok; v2 pid 31136 dock ok, `self=~/Applications/Iron Sights Update Probe.app` (the full path, shortened here) | `pid 31136 UIElement version 1 at move-in/Iron Sights Update Probe.app, then pid 31136 Foreground version 1` at the same place, `then pid 31136 Foreground version 2 at ~/Applications/Iron Sights Update Probe.app` | each ok; version 2 answers from the new place, and its Dock icon is the app there | yes |
+| the app placed in `~/Applications` | - | codesign: accepted; spctl: accepted, notarized | both accept | yes |
+| the screen | - | the probe 0 windows before, 0 at most; the Dock 1 and 1; the Window Server 6 and 6; Notification Center 6 before, 7 at most (the new one on layer 23, 5.8 s after the start); 20 other owners seen, 1 with more than before; 218 samples, 63 ms apart at most | no window of another process appears | **NO** |
+| the system's log (TCC) | - | 141 entries, 70 about the probe: 2 launch queries, 6 Dock queries, 2 disclosure requests (2 checks, 2 notes of managed defaults); 0 refusals or questions besides | no refusal and no question, by the amended rule | yes |
+| the system's log (Sandbox) | - | 4 entries about the probe, 0 denials to it | no denial | yes |
+
+*The window in the second folder.* It was on the screen from 21:52:22.9 to
+21:52:28.2. Notification Center's log for those seconds has it as a banner of
+another application, neither Apple's nor the probe's, to be dismissed after 5
+seconds, and does not name the probe. So by the log it has nothing to do with
+the move. The rule was not changed for it and the case was not run again.
+
+*What the move showed.* macOS refused neither move, and Launch Services knew
+the process by the new path and version after `execv`, although it had a Dock
+icon at the old one. No record of version 2 at the old place was read. The
+records are read about every 0.05 s and carry no time, so how long the old
+one stayed after `execv` is not known. In `/Applications` nothing but the
+Dock icon came of it: no other owner gained a window.
+
+**A limit: after `execv` the privacy system still goes by the old copy.** In
+the first run `tccd` gave version 2 its new path as `binary_path`, but v1's
+in the work folder as `responsible_path`, and read the code to judge from
+there. `moved-start`'s `start exec` has the same with its `from` folder; its
+`start open` names no other path. What it could mean is a reading, not
+measured: a permission the moved app asks for in that one session is judged
+against the old copy. The next launch is a new process, which starts clean;
+that too is a reading. The start by `execv` is kept, and this is recorded and
+not fixed.
+
+*Not measured:* a run in `~/Applications` with nothing else on the screen; one
+copy replacing another there, for which the probe has no command; a standard
+account; another Mac or macOS version; an old copy that is quarantined, run
+from a disk image or gone after the move.
+
+`watch` moved to
+[`update_probe_core.py`](../scripts/port/update_probe_core.py), which
+`moved-start` now shares, and gives a record again when a process goes back
+to it, and the move's row refuses any record at the old place after version
+2's first, so that a Dock record that returns to the old place cannot pass
+unseen. The row at first looked only at the last record; neither run held a
+return, so their results stand. `moved-start` and `applications` were not run again after these
+changes; the amended TCC rule was tried on their entries in the stored log
+and passes them.
+
+Validation: `test_update_probe.py` (38 tests),
+`test_update_probe_installed.py` (65 tests) and
+[`test_update_probe_screen.py`](../scripts/port/test_update_probe_screen.py)
+(12 tests, also in CI's `tests` job; the helper itself needs a Mac's window
+server and is not run there); `run move-in --applications`, twice, exit 1
+each time for the row named above; `clean` and `clean --check`, exit 0, with
+no probe left in either Applications folder and none running. v1 and v2 are
+kept and still pass `codesign --verify --deep --strict`. No game file changed.
+
+**UPD-007 Task 2: the Updates page in a file of its own (2026-12-26).** A
+move only, to make room under the file length limit; nothing a player sees
+changed. The page (its status and description lines, its button and what the
+button does, Open Release Page, `portUpdatesPage`) and the "X MB" formatter
+went from `port_update_ui.c` to
+[`port_update_page.c`](../port/src/port_update_page.c). The page reads and
+drives the run through
+[`port_update_run.h`](../port/src/port_update_run.h), a private header of
+the two files for the game thread only: thin reads of `port_update_ui.c`'s
+state, a start and a cancel. The formatter, which the legal screen's line
+also uses, is now `portUpdateUiMegabytes` there. `portUpdateUiMode` has no
+caller yet; a later task uses it. `port_update_ui.h` is unchanged.
+`CMakeLists.txt` lists the new file in `UPDATER_SRC` and defines
+`GE_UPDATE_TEST` for it too.
+
+Validation, on the Mac: every string of the moved section is in the new file
+once (the one the legal screen's line shares, "Checking for updates...",
+stays in both); `bash scripts/port/test_update.sh`, PASS (64-bit);
+`build/mac/update-test` (`GE_MAC_UPDATER=ON`, `GE_UPDATE_TEST=ON`) rebuilt,
+and both files pass `-fsyntax-only -Wall -Wextra` with its flags with no
+warning of their own; `update_e2e_macos.py` with the ROM, its seven cases,
+139 of 139 checks in 150 s; `bash scripts/port/macos_harnesses.sh`, 70
+passed, 2 skipped by name, 0 failed;
+`python3 scripts/port/test_package_macos_updater.py`, 24 tests. The Updates
+page was not opened in a running game, and the Linux containers' 64-bit gate
+was not run for this entry.
+
+**UPD-007 Task 3: the mark by inode, the new state keys and a blocked copy's
+result (2026-12-26).** What lifts the "cannot replace itself" mark is the
+owner's decision, "A new app there". The mark names the app by its path and
+its inode number (`no_swap=PATH`, `no_swap_id=N`), and `portUpdateMarked`
+(`port_update_gate.c`) holds only for both. An app put at that path by hand
+has another number, so it is not marked and gets one automatic try; a refusal
+of that try marks it in turn. A swap that succeeds, and `--update-now`, do as
+before. Nothing expires. A mark with no number, or `no_swap_id=0`, written
+before this key, stays a mark whatever the number. On a file system that gave
+the new app the old one's number it would stay marked.
+
+`state.txt` has four new keys, read and written on every platform and written
+only when set; a file without them reads as 0 and empty, and nothing off a
+Mac sets them. `no_swap_id` goes with the mark. `move_declined`, `moved_to`
+and `moved_from` are the move offer's: nothing sets them yet, a run keeps them
+as it found them, and a swap in place that succeeds clears `moved_to` and
+`moved_from`. The file is now read and written up to the size three full
+paths need; it was read only up to 4,096 bytes.
+
+A run that another copy's unconfirmed install holds back ends as
+`PORT_UPDATE_BLOCKED` (`blocked` in the log, outcome 7), not as a failure; its
+line, `build N is not confirmed yet: PATH`, is unchanged.
+`portUpdateBundleReady` answers it apart. A copy that installed and has not
+restarted is refused in the same words and still ends as a failure. The
+Updates page has no line of its own for a blocked copy yet: a later task adds
+it.
+
+`portMacSameDisk` answers -1 when either path cannot be read, apart from 0 for
+another disk. `portUpdateReplaceRule` then gives
+`PORT_UPDATE_REPLACE_NO_DISK`, the log says `this copy cannot replace itself:
+its disk cannot be read`, and `--update-now` does not try it.
+
+Files: `port/include/port_update.h` and `port_macos.h`;
+`port/src/port_update.c`, `port_update_swap.c`, `port_update_bundle.h`,
+`port_update_bundle_swap.c`, `port_update_files.h`, `port_update_gate.c` and
+`.h`, `port_update_ui.c`, `port_macos_update.c`; the new
+[`test_update_move.c`](../scripts/port/test_update_move.c), with
+`test_update.c`, `.h` and `.sh`, `test_update_gate.c`,
+`test_update_bundle_recover.c` (its blocked case expects the new result) and
+`test_macos_update.c` (a missing path is now -1, not 0).
+
+Validation: with the interfaces in place and `portUpdateMarked` a stub,
+`bash scripts/port/test_update.sh` failed 27 checks. With the code it passes:
+on the Mac (64-bit), and in local Linux containers at 64 bits on aarch64 (GCC
+13) and at 32 and 64 bits on x86_64 (GCC 13 and 11), where there is no
+exchange and only the two renames run. `bash scripts/port/test_macos_host.sh`,
+PASS (64-bit). `build/mac/update-test` (`GE_MAC_UPDATER=ON`,
+`GE_UPDATE_TEST=ON`) rebuilt and `update_e2e_macos.py` run with the ROM: its
+seven cases, 139 of 139 checks in 151 s. No end-to-end case makes macOS refuse
+a swap or runs two copies, so those rest on the harness.
+`bash scripts/port/macos_harnesses.sh`, 70 passed, 2 skipped by name, 0
+failed.
+The Linux containers' 64-bit gate and a Windows build were not run for this
+entry.
+
+**UPD-007 Task 4: an install at another path, with no old app (2026-12-26).**
+`portUpdatePlaceBundle` puts the staged app at any path, not only the running
+app's; nothing calls it for another path yet, which is a later task's.
+`portUpdateSwapBundle` is now that call with the running app's path. It still
+refuses when no app is there, and it alone sets and clears the "cannot
+replace itself" mark; a place says only that the system refused.
+
+With an app at the path (P), the moves, the journal and the kept app are the
+swap's as before. With nothing there the journal says `old_id=0`, one rename
+(`move-new`) puts the staged app (S) at P, and nothing is kept. An `old_id=0`
+journal is whole; one with no `old_id`, or with one that is not a number, is
+not. Its undo and its rollback never put anything at P:
+
+| At P | An unfinished install's undo | A rollback |
+|---|---|---|
+| the new app, by its inode number | moved to S, the release's folder deleted | the same, and `bad_build` recorded |
+| nothing | nothing moves, the folder is deleted | the same, and `bad_build` recorded |
+| any other app | it stays, "dropped an interrupted install" | it stays, "is not rolled back" |
+
+A P that cannot be looked at (a folder that may not be searched) is not taken
+for an empty one: a place there is refused, and an undo keeps its journal for
+the next start, and an installed app there goes on holding other copies back.
+A placed app that takes itself away asks for a restart, which cannot find it,
+so its process ends. Until a placed app is confirmed, another copy's update is
+held back (`PORT_UPDATE_BLOCKED`), as with a kept app, since writing over the
+journal would end its rollback.
+
+A place that the system refuses, at its first move or its second, undoes what
+it did and leaves the staged app and the release's folder as they were, with
+no journal, so that the caller can try the same app at another path. It says
+"refused" only when all of that holds and no old app is left at `previous`.
+Otherwise, with one exception below, the journal stays for the next start and
+nothing else may be placed in that run, since another place would delete the
+kept app and write over the journal. That is so when the undo is refused as
+well, and when, between the two renames, another app appears at P: the second
+rename is refused, the undo leaves that app alone, and the old one stays at
+`previous`. The next start puts the old app back if P is free by then. If the
+other app is still there it stays, and the old one is deleted with the
+release's folder, as an interrupted swap in place has done since UPD-006: a
+known limit.
+
+The exception, a known limit too, is on the exchange's path: another app
+replaces the new one at P just before the old one's move to `previous` (`keep`)
+is refused. `previous` is then empty and the old app is in the staged folder.
+The call undoes that as an unfinished install, which deletes the release's
+folder with the old app in it and ends the journal in the same call, without
+saying "refused". What is lost is the older build that the install was
+replacing, which a finished install deletes at its confirmation anyway; the
+app that appeared is not touched. This was found by reading and is not tested.
+
+Any other failure (another disk, a journal that cannot be written) deletes the
+release's folder. A swap in place has no other path to try, so after a refusal
+it deletes the folder itself and sets the mark, as it did.
+
+A known limit: the look at P and the rename to it are a few journal syncs
+apart, and a rename replaces an empty folder, so an empty folder that appears
+at P in between is lost. An app that appears there is not (`ENOTEMPTY`, a
+refusal). It was left so because an empty folder holds nothing and the window
+is that short.
+
+To stay under the file length limit, `portUpdateBundleJournal`, `rollBackApp`,
+`portUpdateBundleRecover` and `portUpdateBundleConfirm` moved unchanged to the
+new
+[`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c);
+the five functions they share with `port_update_bundle_swap.c` lost their
+`static`, took the `portUpdate` prefix and are declared in
+`port_update_bundle_plan.h`. The other files: `port_update_bundle.h`,
+`port_update_bundle_plan.c`, `CMakeLists.txt`, the plan's list of files
+([`self_update_plan.md`](../scripts/port/self_update_plan.md)), the new
+[`test_update_place.c`](../scripts/port/test_update_place.c), and the
+harness's `test_update.sh`, `test_update.c`, `test_update.h` and
+`test_update_move.c`.
+
+Validation, on the Mac: with a stub for the function,
+`bash scripts/port/test_update.sh` failed 180 checks; with the code it passes
+(64-bit), each swap test with the exchange and with the two renames, and no
+UPD-006 or Task 3 test was changed. The tests in `test_update_place.c` kill a
+place into an empty folder, one over an older app, the first's undo and the
+rollback after each of their steps, and cover the placed app's own starts,
+another app at P, and a folder that cannot be searched. What a refusal leaves
+was tested first too: 26 checks failed while a refusal still deleted the
+staged app, and they pass now, for an empty path, an older app, and a refusal
+of the second move, the same staged app then going to another folder. Broken
+on purpose, each of these failed the harness: the reading of `old_id`, the
+undo of an `old_id=0` install, the refused rollback, the holding back of other
+copies, a path that cannot be read, the refusal of a swap with no app, the
+folder's removal after a refused swap, and another disk taken for a refusal.
+An app that appears between the two renames, and an installed app that cannot
+be looked at, were tested first as well (11 checks failed); the first needs
+`portUpdateBundleAtStep`, a switch for tests that is called at each step. No
+test makes the undo of a refused place fail.
+`bash scripts/port/test_macos_host.sh`, PASS (64-bit).
+`build/mac/update-test` (`GE_MAC_UPDATER=ON`, `GE_UPDATE_TEST=ON`) rebuilt and
+`update_e2e_macos.py` run with the ROM: its seven cases, 139 of 139 checks in
+151 s; they swap in place only. `bash scripts/port/macos_harnesses.sh`, 70
+passed, 2 skipped by name, 0 failed.
+The Linux containers' 64-bit gate, the harness at 32 bits or under GCC, and a
+Windows build were not run for this entry.
+
+**UPD-007 Task 5: where the app goes, and the run that moves it (2026-12-26).**
+A run with `env->move` set (`struct PortUpdateMove`: the folders, how an app's
+build is read, who hears a note) installs the new build in one of those
+folders instead of over the running app. The game does not set it yet; its
+real folders and the question on screen are later tasks'. Without it nothing
+changes, and only a bundle moves.
+
+`portUpdateMoveDest` ([`port_update_move.c`](../port/src/port_update_move.c))
+asks the folders in order and takes the first that can have the app. For one
+folder, "next" meaning that the following one is asked:
+
+1. The app's path there is the running app's: next. The two are compared as
+   files, so a link, `..`, a doubled separator or another case is seen
+   through, and by their folders when the running app has been taken away.
+2. The folder is missing: its parent is judged instead, which must be a real
+   folder and not a link. A link to nothing, or a file, is no missing folder.
+3. The folder, or that parent, cannot be written and searched: next.
+4. It is not on the disk of `Data/Updates/` (of the data root, before the
+   first run has made that): next.
+5. Nothing is at the app's path: it goes there (`EMPTY`).
+6. What is there is not a real folder, or its signature is refused: next, and
+   the note `left alone: <app> (<reason>)`.
+7. It is of the release's build or newer: it is to be started (`START`).
+8. It cannot be written: next. Otherwise it is replaced (`REPLACE`).
+
+A destination is known by its resolved path, as `realpath` gives it, and by
+nothing else: that is what the rule gives out, what is placed and journalled,
+and what `placed`, `moved_to` and the log's lines name. The started app knows
+itself by that path (`port_macos.c`), and its starts, its confirmation and its
+rollback count only when the journal has the same spelling. With a linked
+`~/Applications` the folder's own spelling left the install never confirmed
+and every later update held back. For a folder still to be made the parent is
+resolved and the folder's name added, which is the path it then has. An app
+that is there already is named as the disk names it, since a disk that ignores
+case may have it as `iron sights.app` and an exchange keeps that. A folder or
+an app with no resolved path, or with one that does not fit, is passed over,
+never cut short.
+
+The rule only looks. A run asks it once, after a newer build is found and
+before anything is downloaded, and by its answer:
+
+| Answer | The run |
+|---|---|
+| `NONE` | fails, `no folder can take the app`; no package is asked for |
+| `START` | ends as installed, `build <N> is already at <app>`, N being that app's own build; nothing is downloaded, placed or journalled |
+| `EMPTY`, `REPLACE` | goes on as an install does (another copy's journal, the download, staging and signature, the front end's leave), then places the app |
+
+The placing asks the rule again from the first folder, makes a missing folder,
+and calls `portUpdatePlaceBundle`; an older app is kept at the release's
+`previous` until the new one is confirmed. `placed build <N> at <app>` ends
+it. When the system refuses a folder, the same staged app goes to the next one
+by the same rule. When the last has refused, the staged app and the release's
+folder are deleted and the run fails with that refusal's words. Any other
+failure ends the run at once and nothing more is placed or removed, because
+the journal may still be live. A folder made for the app stays, empty, if the
+system then refuses to put the app in it: nothing is deleted at a destination.
+
+After an installed result `move->placed` is the app to start, and `state.txt`
+has it as `moved_to` and the running copy as `moved_from`. That is so for an
+app that was there already too: the game goes on from that place either way,
+and the Updates page's lines about it are then true. The running app is not
+written, renamed or deleted, and the "cannot replace itself" mark is not set,
+changed or cleared. The copy left behind, run again, starts the moved app, or
+replaces it when it is older than the release, never the other way round.
+
+Known limits. An app that macOS runs from a translocated path is seen on
+another disk than the original it was copied from, so the rule would not know
+the original as the running app. This is from reading, not measured. And the
+first folder's refusal is not in the log when a later folder takes the app.
+
+The other files: the new `port_update_move.h`; `port_update.h` (the struct,
+and `PORT_UPDATE_PATH`, moved from `port_update_files.h`); `port_update.c`
+(three calls); `CMakeLists.txt`; the plan's list of files
+([`self_update_plan.md`](../scripts/port/self_update_plan.md)); the tests
+[`test_update_dest.c`](../scripts/port/test_update_dest.c) (the rule),
+[`test_update_dest_run.c`](../scripts/port/test_update_dest_run.c) (the runs,
+with the exchange and with the two renames) and `test_update_dest.h`; the
+harness's `test_update.sh`, `test_update.c` and `test_update.h`; and
+`update_fixture.py`, whose installs went from 600 to 700.
+
+Validation. With a stub for the rule and no call from the run,
+`bash scripts/port/test_update.sh` failed 130 checks; with the code it passes
+on the Mac (64-bit), and no earlier test was changed. In local Linux
+containers it passes at 64 bits on aarch64 (GCC 13), as root and as another
+user, and at 32 and 64 bits on x86_64 (GCC 13), where only the two renames
+run. 21 changes that each break one part of the code were tried: 20 fail the
+harness, one after a check for it was added, and the other (a folder that can
+be written but not searched) changes nothing, since the look at the app's path
+fails there too. No Mac offers a second disk to write to, so
+the disk rule is tested with `Data/Updates/` said to be `/dev`.
+`port_update_move.c`, `port_update.c` and the two test files compile with
+MinGW's i686 compiler, `-Wall -Wextra -Werror`; the game was not built for
+Windows. `bash scripts/port/test_macos_host.sh`, PASS (64-bit).
+`build/mac/update-test` (`GE_MAC_UPDATER=ON`, `GE_UPDATE_TEST=ON`) rebuilt and
+`update_e2e_macos.py` run with the ROM: its seven cases, 139 of 139 checks in
+151 s; none of them moves an app. `bash scripts/port/macos_harnesses.sh`, 70
+passed, 2 skipped by name, 0 failed. The Linux containers' 64-bit gate was not
+run for this entry.
+
+The resolved path was a fix after review, its tests written first: 57 checks
+failed on the Mac before it. They move through a folder given by a link, with
+`//`, `/./` and `..`, into a missing folder whose parent is reached through a
+link, and over an app whose name has another case on the disk; then the app,
+started from its resolved path, confirms build 200, the journal goes and its
+next update installs. A link to itself and a folder too deep for the app's
+path are passed over; the second was seen to fail before the fix on Linux
+only, where the system's own limit does not come first. The harness passes
+again on the Mac (64-bit), and in the containers under GCC 13 at 64 bits on
+aarch64 and at 32 and 64 bits on x86_64, as root and as another user;
+`test_macos_host.sh` and `macos_harnesses.sh` give the same results as above.
+`port_update.c` was not touched, so the end-to-end cases were not run again.

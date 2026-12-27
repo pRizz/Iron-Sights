@@ -1,6 +1,6 @@
-"""Tests for the update probe's installed-app cases (UPD-005 Task 3): what clean may take from an
-Applications folder, the leave a case needs, the quarantined image, the owner's steps and the reading
-of the system's log. Temporary folders stand in for the Applications folders, so nothing here looks
+"""Tests for the update probe's installed-app cases (UPD-005 Task 3, UPD-007 Task 1): what clean may
+take from an Applications folder, the leave a case needs, the move into one, the quarantined image, the
+owner's steps and the reading of the system's log. Temporary folders stand in for the Applications folders, so nothing here looks
 into the real ones.
 
 They start nothing and need no Mac, so CI's tests job runs them on Linux.
@@ -20,6 +20,7 @@ import package_macos_checks as checks  # noqa: E402  (beside this file)
 import update_probe as probe  # noqa: E402
 import update_probe_core as core  # noqa: E402
 import update_probe_installed as installed  # noqa: E402
+from update_probe_reading import Seen  # noqa: E402
 
 
 class Fixture(unittest.TestCase):
@@ -211,6 +212,130 @@ class Leave(Fixture):
         swapped.assert_called_once()
 
 
+class MoveIn(Fixture):
+    """The case's order and refusals; nothing is started and nothing is copied."""
+
+    def moved(self, problem: bool = False) -> mock.Mock:
+        """Run the case with the move itself replaced by a row; return what stood in for it."""
+        row = core.Row("the move", "-", "-", "-", not problem)
+        with mock.patch.object(installed, "move_into", return_value=[row]) as moved:
+            with contextlib.redirect_stdout(io.StringIO()):
+                installed.move_in(self.folders)
+        return moved
+
+    def test_it_needs_the_owners_leave(self):
+        # Act and assert
+        self.assertTrue(probe.CASES["move-in"].applications)
+
+    def test_v1_is_told_to_show_itself_then_place_then_start(self):
+        # Arrange
+        app = self.roots[0] / core.BUNDLE_NAME
+        self.enterContext(mock.patch.object(core, "copy_build"))
+        self.enterContext(mock.patch.object(core, "system_verdict", return_value=core.SOUND))
+        self.enterContext(mock.patch.object(installed.screen, "watching"))
+        self.enterContext(mock.patch.object(installed.screen, "samples_of", return_value=[]))
+        self.enterContext(mock.patch.object(installed, "system_account",
+                                            return_value=(installed.Account(0, []), installed.Account(0, []))))
+
+        # Act
+        with mock.patch.object(core, "start_watched", return_value=([], [])) as started:
+            with contextlib.redirect_stderr(io.StringIO()):
+                installed.move_into(self.roots[0], self.folders)
+
+        # Assert
+        started.assert_called_once_with(self.folders.work / "move-in" / core.BUNDLE_NAME, [
+            ("dock", 3), ("place", core.SUPPORT / "staged" / core.BUNDLE_NAME, app), ("start", "exec", app),
+            ("dock", 8)])
+
+    def test_a_probe_in_either_folder_refuses_the_case(self):
+        for root in (0, 1):
+            with self.subTest(root=root):
+                # Arrange
+                there = self.bundle(core.BUNDLE_NAME, core.IDENTIFIER, root)
+
+                # Act
+                with mock.patch.object(installed, "move_into") as moved:
+                    with self.assertRaisesRegex(core.ProbeFailed, "already"):
+                        installed.move_in(self.folders)
+
+                # Assert
+                moved.assert_not_called()
+                installed.remove_copy(there, self.folders)
+
+    def test_applications_is_first_and_the_players_own_second(self):
+        # Act and assert
+        self.assertEqual([call.args[0] for call in self.moved().call_args_list], list(self.roots))
+
+    def test_the_first_folder_against_expectation_ends_the_case(self):
+        # Act and assert
+        self.assertEqual([call.args[0] for call in self.moved(problem=True).call_args_list], [self.roots[0]])
+
+
+class MovedRow(unittest.TestCase):
+    """What passes as a move: the probe's lines and Launch Services' records."""
+    OLD, NEW = Path("/work/move-in/P.app"), Path("/Applications/P.app")
+    BEFORE = Seen("7", str(OLD), "Foreground", "1")
+    HIDDEN = Seen("7", str(NEW), "UIElement", "2")
+    SHOWN = Seen("7", str(NEW), "Foreground", "2")
+
+    def agrees(self, seen: list[Seen], place: str = "ok", start: str = "ok", answered: Path | None = NEW) -> bool:
+        said = [("1", self.OLD, "dock", "ok"), ("1", self.OLD, "place", place), ("1", self.OLD, "start", start)]
+        said += [("2", answered, "dock", "ok")] if answered is not None else []
+        lines = [dict(version=version, pid="7", self=str(path), verb=verb, result=result, ms="0")
+                 for version, path, verb, result in said]
+        folders = core.Folders(Path("/build"), Path("/work"))
+        return installed.moved_row(self.OLD, self.NEW, lines, seen, folders).agrees
+
+    def test_version_2_shown_at_the_new_place_agrees(self):
+        # Act and assert
+        self.assertIs(self.agrees([self.BEFORE, self.HIDDEN, self.SHOWN]), True)
+
+    def test_a_refused_place_or_start_is_a_failure(self):
+        # Act and assert
+        for refusal in ({"place": "errno:1:EPERM"}, {"start": "errno:13:EACCES"}):
+            self.assertIs(self.agrees([self.BEFORE, self.SHOWN], **refusal), False)
+
+    def test_silence_from_version_2_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees([self.BEFORE, self.SHOWN], answered=None), False)
+
+    def test_version_2_answering_from_the_old_place_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees([self.BEFORE, self.SHOWN], answered=self.OLD), False)
+
+    def test_version_2_known_by_the_old_place_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees([self.BEFORE, Seen("7", str(self.OLD), "Foreground", "2"), self.SHOWN]), False)
+
+    def test_version_1_known_by_the_new_place_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees([self.BEFORE, Seen("7", str(self.NEW), "Foreground", "1"), self.SHOWN]), False)
+
+    def test_a_dock_record_that_stays_or_ends_at_the_old_place_is_a_failure(self):
+        # Act and assert
+        for seen in ([self.BEFORE], [self.BEFORE, self.SHOWN, self.BEFORE]):
+            self.assertIs(self.agrees(seen), False)
+
+    def test_a_dock_record_that_returns_to_the_old_place_is_a_failure(self):
+        for name, seen in (("and stays", [self.BEFORE, self.SHOWN, self.BEFORE]),
+                           ("and leaves again", [self.BEFORE, self.SHOWN, self.BEFORE, self.SHOWN])):
+            with self.subTest(name):
+                # Act and assert
+                self.assertIs(self.agrees(seen), False)
+
+    def test_version_2_that_never_shows_in_the_dock_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees([self.BEFORE, self.HIDDEN]), False)
+
+    def test_a_version_1_never_seen_in_the_dock_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees([self.HIDDEN, self.SHOWN]), False)
+
+    def test_no_record_at_all_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.agrees([]), False)
+
+
 class Image(unittest.TestCase):
     def test_the_quarantine_value_is_a_browser_download(self):
         # Act and assert
@@ -340,6 +465,26 @@ class Account(unittest.TestCase):
         # Act and assert
         self.assertIs(installed.sandbox_row(installed.Account(1, ["registered exception"])).agrees, True)
 
+    def test_the_docks_turned_down_request_is_counted_and_is_not_the_probes(self):
+        # Arrange
+        rejected = ("(Sandbox) sandboxd rejected approval request from Dock for kTCCServiceSystemPolicyAppBundles"
+                    f" (/w/{core.BUNDLE_NAME}): would require prompt")
+
+        # Act
+        row = installed.sandbox_row(installed.Account(1, [rejected]))
+
+        # Assert
+        self.assertEqual((row.agrees, "1 requests by the Dock turned down without a prompt" in row.system),
+                         (True, True))
+
+    def test_the_probes_own_turned_down_request_is_a_denial(self):
+        # Arrange
+        rejected = (f"sandboxd rejected approval request from {core.EXECUTABLE} for"
+                    " kTCCServiceSystemPolicyAppBundles (/w/x.app): would require prompt")
+
+        # Act and assert
+        self.assertIs(installed.sandbox_row(installed.Account(1, [rejected])).agrees, False)
+
     def test_a_log_that_hangs_says_what_was_waited_for(self):
         # Arrange
         hung = subprocess.TimeoutExpired("log", 120)
@@ -348,6 +493,92 @@ class Account(unittest.TestCase):
         with mock.patch.object(installed.subprocess, "run", side_effect=hung):
             with self.assertRaisesRegex(core.ProbeFailed, "log show"):
                 installed.system_account("3m")
+
+
+def listen(result: str = "authValue=1", preflight: str = "yes", service: str = "ListenEvent",
+           message: str = "77.1") -> str:
+    """A query as an app in the Dock leaves it, and its answer."""
+    return (entry(5, f"REQUEST: sender_pid=77, function=TCCAccessRequest, msgID={message}")
+            + entry(5, f"AUTHREQ_CTX: msgID={message}, service=kTCCService{service}, preflight={preflight}, query=1")
+            + entry(5, f"AUTHREQ_ATTRIBUTION: msgID={message}, requesting={{identifier={core.IDENTIFIER}, pid=77,}}")
+            + entry(5, f"AUTHREQ_RESULT: msgID={message}, {result}, authReason=5"))
+
+
+def disclosure(sender: int = 77, identifier: str = core.IDENTIFIER, activity: str = "0x9") -> str:
+    """The request an app makes as it shows itself, with its check and the replies."""
+    return "".join(entry(6, message).replace(" 0x2 9 ", f" {activity} 9 ") for message in (
+        f"REQUEST: sender_pid={sender}, function=TCCAccessLaunchDisclosurePromptIfNeeded, msgID={sender}.2",
+        f"#ManagedTCCDefaults showing the prompt for {identifier}",
+        "REQUEST: sender_pid=9, function=TCCAccessCheckIfDisclosurePromptIsNeeded, msgID=(null)",
+        "REPLY: (0) function=TCCAccessCheckIfDisclosurePromptIsNeeded, msgID=(null)",
+        f"REPLY: (501) function=TCCAccessLaunchDisclosurePromptIfNeeded, msgID={sender}.2"))
+
+
+class DockEntries(unittest.TestCase):
+    """What an app leaves in the privacy system's log by showing in the Dock (ruling R10)."""
+
+    def row(self, text: str, watched: bool = True) -> core.Row:
+        return installed.tcc_row(installed.account_of(text), watched)
+
+    def test_the_two_counted_kinds_agree(self):
+        # Act and assert
+        self.assertIs(self.row(listen() + disclosure()).agrees, True)
+
+    def test_they_are_counted_apart(self):
+        # Act
+        said = self.row(listen() + listen() + disclosure()).system
+
+        # Assert
+        self.assertIn("2 Dock queries (ListenEvent, preflight, answered unknown), 1 disclosure requests"
+                      " (1 checks, 1 notes of managed defaults); 0 refusals or questions besides", said)
+
+    def test_a_listen_event_request_that_is_no_preflight_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.row(listen(preflight="no")).agrees, False)
+
+    def test_a_listen_event_query_answered_otherwise_is_a_failure(self):
+        # Act and assert
+        for result in ("authValue=0", "authValue=2", "error=(null)"):
+            with self.subTest(result=result):
+                self.assertIs(self.row(listen(result)).agrees, False)
+
+    def test_another_service_is_a_failure_whatever_its_answer(self):
+        # Act and assert
+        for result in ("authValue=1", "authValue=2"):
+            with self.subTest(result=result):
+                self.assertIs(self.row(listen(result, service="ScreenCapture")).agrees, False)
+
+    def test_a_message_number_used_again_hides_nothing(self):
+        # Act and assert
+        self.assertIs(self.row(listen(preflight="no") + listen()).agrees, False)
+
+    def test_another_function_of_the_probes_is_a_failure(self):
+        # Arrange
+        other = entry(6, "REQUEST: sender_pid=77, function=TCCAccessSetInternal, msgID=77.3")
+
+        # Act and assert
+        self.assertIs(self.row(listen() + other).agrees, False)
+
+    def test_another_line_about_a_prompt_in_the_same_activity_is_a_failure(self):
+        # Arrange
+        other = entry(6, "displaying prompt").replace(" 0x2 9 ", " 0x9 9 ")
+
+        # Act and assert
+        self.assertIs(self.row(listen() + disclosure() + other).agrees, False)
+
+    def test_a_disclosure_with_no_window_watch_is_a_failure(self):
+        # Act and assert
+        self.assertIs(self.row(listen() + disclosure(), watched=False).agrees, False)
+
+    def test_another_apps_disclosure_is_not_the_probes(self):
+        # Arrange
+        others = disclosure(88, "org.example.other", "0x8")
+
+        # Act
+        account = installed.account_of(listen() + others)
+
+        # Assert
+        self.assertEqual(len(account.about), 4)
 
 
 if __name__ == "__main__":

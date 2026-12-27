@@ -18,7 +18,7 @@ if(WIN32 OR (CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
         message(FATAL_ERROR "Could not generate public Sentry configuration")
     endif()
     if(WIN32)
-        set(sentry_adapter port/crash/reporting_win.c)
+        set(sentry_adapter port/crash/reporting_win.c port/crash/stall_win.c)
     elseif(APPLE)
         # No version script, build id, dl library or $ORIGIN run path: those are
         # GNU linker options, dlopen is in libSystem, a Mach-O file carries its

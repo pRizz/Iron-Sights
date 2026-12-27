@@ -20,6 +20,8 @@
 #include "port_update_files.h"
 
 #define TEXT_LIMIT (1u << 20)
+/* state.txt at its largest: three paths, and everything else. */
+#define STATE_LIMIT (640 + 3 * PORT_UPDATE_PATH)
 
 int portUpdatePaths(const struct PortUpdateEnv *env, struct PortUpdatePaths *paths)
 {
@@ -43,7 +45,7 @@ static void say(char *msg, size_t size, const char *what, const char *detail)
 void portUpdateStateRead(const char *path, struct PortUpdateState *state)
 {
     size_t size;
-    char *text = portUpdateReadFile(path, 4096, &size), value[32];
+    char *text = portUpdateReadFile(path, STATE_LIMIT, &size), value[32];
 
     memset(state, 0, sizeof(*state));
     if (text == NULL) {
@@ -61,21 +63,47 @@ void portUpdateStateRead(const char *path, struct PortUpdateState *state)
     if (!portUpdateKeyValue(text, "no_swap", state->no_swap, sizeof(state->no_swap))) {
         state->no_swap[0] = '\0';
     }
+    if (portUpdateKeyValue(text, "no_swap_id", value, sizeof(value))) state->no_swap_id = strtoull(value, NULL, 10);
+    if (portUpdateKeyValue(text, "move_declined", value, sizeof(value))) {
+        state->move_declined = (int) strtol(value, NULL, 10);
+    }
+    if (!portUpdateKeyValue(text, "moved_to", state->moved_to, sizeof(state->moved_to))) {
+        state->moved_to[0] = '\0';
+    }
+    if (!portUpdateKeyValue(text, "moved_from", state->moved_from, sizeof(state->moved_from))) {
+        state->moved_from[0] = '\0';
+    }
     free(text);
+}
+
+/* Adds "KEY=VALUE" at text + n when VALUE is not empty; n as snprintf counts,
+ * past size when it did not fit. */
+static size_t addKey(char *text, size_t size, size_t n, const char *key, const char *value)
+{
+    if (value[0] == '\0' || n >= size) {
+        return n;
+    }
+    return n + (size_t) snprintf(text + n, size - n, "%s=%s\n", key, value);
 }
 
 int portUpdateStateWrite(const char *path, const struct PortUpdateState *state)
 {
-    char text[640 + PORT_UPDATE_PATH];
-    const int marked = state->no_swap[0] != '\0';
-    const int n = snprintf(text, sizeof(text),
-                           "last_check=%lld\nnewest=%ld\nnewest_tag=%s\nbad_build=%ld\noutcome=%d\nresult=%s\n"
-                           "%s%s%s",
-                           state->last_check, state->newest, state->newest_tag, state->bad_build, state->outcome,
-                           state->result, marked ? "no_swap=" : "", state->no_swap, marked ? "\n" : "");
+    char text[STATE_LIMIT], id[32] = "";
+    size_t n = (size_t) snprintf(text, sizeof(text),
+                                 "last_check=%lld\nnewest=%ld\nnewest_tag=%s\nbad_build=%ld\noutcome=%d\n"
+                                 "result=%s\n",
+                                 state->last_check, state->newest, state->newest_tag, state->bad_build,
+                                 state->outcome, state->result);
 
-    return n > 0 && (size_t) n < sizeof(text) && portUpdateMakeParents(path) &&
-           portUpdateWriteFile(path, text, (size_t) n);
+    if (state->no_swap[0] != '\0') {
+        snprintf(id, sizeof(id), "%llu", state->no_swap_id);
+    }
+    n = addKey(text, sizeof(text), n, "no_swap", state->no_swap);
+    n = addKey(text, sizeof(text), n, "no_swap_id", id);
+    n = addKey(text, sizeof(text), n, "move_declined", state->move_declined ? "1" : "");
+    n = addKey(text, sizeof(text), n, "moved_to", state->moved_to);
+    n = addKey(text, sizeof(text), n, "moved_from", state->moved_from);
+    return n < sizeof(text) && portUpdateMakeParents(path) && portUpdateWriteFile(path, text, n);
 }
 
 /* ---- cleanup ------------------------------------------------------------ */

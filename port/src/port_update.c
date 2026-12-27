@@ -8,6 +8,7 @@
 #include "port_update.h"
 #include "port_update_bundle.h"
 #include "port_update_files.h"
+#include "port_update_move.h"
 
 #define SMALL_LIMIT (64u * 1024u)
 #define PACKAGE_LIMIT (512u * 1024u * 1024u)
@@ -405,8 +406,8 @@ static int installPackage(struct Run *run, char *msg, size_t msgsize)
     return ok;
 }
 
-/* The whole app: staged, its signature asked for, and swapped. Returns the run's
- * enum PortUpdateResult. */
+/* The whole app: staged, its signature asked for, and swapped or moved. Returns
+ * the run's enum PortUpdateResult. */
 static int installBundle(struct Run *run, char *msg, size_t msgsize)
 {
     const struct PortUpdateEnv *env = run->env;
@@ -439,11 +440,19 @@ static int installBundle(struct Run *run, char *msg, size_t msgsize)
         snprintf(msg, msgsize, "build %ld waits for the next launch", run->release.build);
         return PORT_UPDATE_AVAILABLE;
     }
+    if (env->move != NULL) {  /* the running app stays as it is, its mark too */
+        return portUpdateMovePlace(env, &run->paths, &run->state, app, run->tagDir, run->release.tag,
+                                   run->release.build, msg, msgsize) ? PORT_UPDATE_INSTALLED : PORT_UPDATE_FAILED;
+    }
     ok = portUpdateSwapBundle(env, &run->paths, app, run->tagDir, run->release.tag, run->release.build, msg,
                               msgsize);
-    /* The swap marks a copy the system refuses, or clears the mark. */
+    /* The swap marks a copy the system refuses, or clears the mark and what a
+     * move recorded. */
     portUpdateStateRead(run->paths.state, &written);
     snprintf(run->state.no_swap, sizeof(run->state.no_swap), "%s", written.no_swap);
+    run->state.no_swap_id = written.no_swap_id;
+    snprintf(run->state.moved_to, sizeof(run->state.moved_to), "%s", written.moved_to);
+    snprintf(run->state.moved_from, sizeof(run->state.moved_from), "%s", written.moved_from);
     return ok ? PORT_UPDATE_INSTALLED : PORT_UPDATE_FAILED;
 }
 
@@ -453,9 +462,10 @@ static int bundleMayInstall(struct Run *run, int *result, char *msg, size_t msgs
 {
     struct PortUpdateState now;
     char number[24];
+    const int ready = portUpdateBundleReady(run->env, &run->paths, run->release.build, msg, msgsize);
 
-    *result = PORT_UPDATE_FAILED;
-    if (!portUpdateBundleReady(run->env, &run->paths, run->release.build, msg, msgsize)) {
+    *result = ready == PORT_UPDATE_BUNDLE_BLOCKED ? PORT_UPDATE_BLOCKED : PORT_UPDATE_FAILED;
+    if (ready != 1) {
         return 0;
     }
     /* It may just have completed another copy's rollback of this very build. */
@@ -510,6 +520,9 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
 
     memset(&run, 0, sizeof(run));
     run.env = env;
+    if (env->move != NULL) {
+        env->move->placed[0] = '\0';
+    }
     if (!eligible(&run, msg, msgsize)) {
         return PORT_UPDATE_NOT_ELIGIBLE;
     }
@@ -554,6 +567,11 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
     if (cancelled(env)) {
         say(msg, msgsize, "cancelled before the download", NULL);
         return finish(&run, PORT_UPDATE_CANCELLED, msg);
+    }
+    if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE && env->move != NULL &&
+        !portUpdateMoveBegin(env, &run.paths, &run.state, run.flavor->folder, run.release.build, &result, msg,
+                             msgsize)) {
+        return finish(&run, result, msg);
     }
     if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE && !bundleMayInstall(&run, &result, msg, msgsize)) {
         return finish(&run, result, msg);

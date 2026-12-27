@@ -66,7 +66,7 @@ over a link, stands exactly where it would be drawn
   watch's cursor draw and its mouse tick (`src/game/options.c`) do the
   same with `sPortWatchOverLink`. `port/src/libultra_shim.c` has the
   answer for a build with no window (never the hand).
-  `port_update_ui.c` says whether its button opens the release page
+  `port_update_page.c` says whether its button opens the release page
   (`portUpdatesActionOpensBrowser`), and `port_ra_menu.c` whether View on
   RetroAchievements would ask a browser (`portRaMenuSiteIsLink`).
 - **Not done, deliberately:**
@@ -86,7 +86,7 @@ over a link, stands exactly where it would be drawn
 **Sources:** `port/include/port_link_pointer.h`,
 `port/src/port_link_pointer.c`, `port/src/input_pc.c`,
 `port/src/libultra_shim.c`, `src/game/front.c`, `src/game/options.c`,
-`port/src/port_watchpages.c`, `port/src/port_update_ui.c`,
+`port/src/port_watchpages.c`, `port/src/port_update_page.c`,
 `port/include/port_update_ui.h`, `port/src/port_ra_menu.c`,
 `port/include/port_ra_menu.h`, `scripts/port/test_link_pointer.c`,
 `scripts/port/test_link_pointer.sh`,

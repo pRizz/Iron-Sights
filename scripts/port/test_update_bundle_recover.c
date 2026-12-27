@@ -314,7 +314,7 @@ static void testInstallWaitsForAnotherCopysConfirmation(void)
 
     // Act, Assert: A's kept app is not overwritten, and no package was fetched
     sHttpCalls = 0;
-    CHECK(run(&b, 1) == PORT_UPDATE_FAILED && strstr(b.msg, "build 200 is not confirmed yet: ") == b.msg);
+    CHECK(run(&b, 1) == PORT_UPDATE_BLOCKED && strstr(b.msg, "build 200 is not confirmed yet: ") == b.msg);
     CHECK(sHttpCalls == 2);  /* the build info and the sums */
     CHECK(installHolds(&b, "old") && appAt(&a, PREVIOUS, "old") && journalHas(&a, "\ninstalled\n"));
     CHECK(portUpdateConfirm(&a.env) == 200);

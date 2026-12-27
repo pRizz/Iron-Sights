@@ -60,6 +60,8 @@ static void clearDatabase(const wchar_t *directory)
     X(sentry_set_tag) \
     X(sentry_value_new_object) X(sentry_value_new_int32) X(sentry_value_set_by_key) \
     X(sentry_value_new_string) X(sentry_value_new_list) X(sentry_value_append) \
+    X(sentry_value_new_bool) X(sentry_value_new_thread) X(sentry_value_set_stacktrace) \
+    X(sentry_event_add_thread) \
     X(sentry_value_new_message_event) X(sentry_capture_event) X(sentry_flush)
 #define DECLARE(name) static __typeof__(&name) p_##name;
 SENTRY_FUNCTIONS(DECLARE)
@@ -119,16 +121,23 @@ static void addPools(sentry_value_t details)
     p_sentry_value_set_by_key(details, "pools", list);
 }
 
-static sentry_value_t crashContext(const sentry_ucontext_t *context,
-    sentry_value_t event, sentry_hint_t *hint, void *data)
+/* Where the game was: every report's extra data starts with these. */
+static sentry_value_t gameDetails(void)
 {
     extern int current_menu, g_MainStageNum;
     extern unsigned int g_PortFramesPumped;
-    (void)hint; (void)data;
     sentry_value_t details = p_sentry_value_new_object();
     p_sentry_value_set_by_key(details, "stage", p_sentry_value_new_int32(g_MainStageNum));
     p_sentry_value_set_by_key(details, "menu", p_sentry_value_new_int32(current_menu));
     p_sentry_value_set_by_key(details, "frame", p_sentry_value_new_int32(g_PortFramesPumped));
+    return details;
+}
+
+static sentry_value_t crashContext(const sentry_ucontext_t *context,
+    sentry_value_t event, sentry_hint_t *hint, void *data)
+{
+    (void)hint; (void)data;
+    sentry_value_t details = gameDetails();
     if (context && context->exception_ptrs.ExceptionRecord && context->exception_ptrs.ContextRecord) {
         addFault(details, &context->exception_ptrs);
     }
@@ -261,24 +270,59 @@ int portCrashOptionSet(const char *key, int value)
 }
 
 #ifdef MIDAS_SENTRY_ENABLED
-static DWORD WINAPI reportStallWorker(void *unused)
+/* One thread of a freeze: a stack trace Sentry resolves with the release's
+ * symbols, and the same frames as text for a module it has no symbols for. */
+static void addStallThread(sentry_value_t event, sentry_value_t details, const PortStallThread *thread, int is_stuck)
 {
-    (void)unused;
+    sentry_value_t value = p_sentry_value_new_thread(thread->id, thread->name);
+    sentry_value_t list = p_sentry_value_new_list();
+    void *addresses[PORT_STALL_FRAMES];
+
+    for (int i = 0; i < thread->n; i++) {
+        char text[PORT_CRASH_FRAME_TEXT];
+        addresses[i] = (void *)(uintptr_t)thread->frames[i];
+        portCrashAddressText(thread->frames[i], text);
+        p_sentry_value_append(list, p_sentry_value_new_string(text));
+    }
+    /* The current thread is the one Sentry shows first and groups by. */
+    p_sentry_value_set_by_key(value, "current", p_sentry_value_new_bool(is_stuck));
+    p_sentry_value_set_by_key(value, "crashed", p_sentry_value_new_bool(0));
+    if (thread->n > 0) p_sentry_value_set_stacktrace(value, addresses, (size_t)thread->n);
+    p_sentry_event_add_thread(event, value);
+    p_sentry_value_set_by_key(details, thread->name, list);
+}
+
+static DWORD WINAPI reportStallWorker(void *argument)
+{
+    const PortStallReport *report = argument;
     sentry_value_t event = p_sentry_value_new_message_event(SENTRY_LEVEL_ERROR,
         "watchdog", "Game watchdog detected a persistent stall");
+    sentry_value_t details = gameDetails();
+    int stuck = 0;
+
+    /* A thread still on a job after seconds without a frame is the stuck one,
+     * and the main thread only waits for it; with none, it is the main thread. */
+    for (int i = 1; i < report->count && !stuck; i++) if (report->threads[i].busy) stuck = i;
+    p_sentry_value_set_by_key(details, "stuck", p_sentry_value_new_string(report->threads[stuck].name));
+    p_sentry_value_set_by_key(details, "why", p_sentry_value_new_string(report->why));
+    p_sentry_value_set_by_key(details, "seconds", p_sentry_value_new_int32((int32_t)report->seconds));
+    for (int i = 0; i < report->count; i++) addStallThread(event, details, &report->threads[i], i == stuck);
+    addPools(details);
+    p_sentry_value_set_by_key(event, "extra", details);
     p_sentry_capture_event(event);
     p_sentry_flush(1000);
     return 0;
 }
 #endif
 
-void portCrashReportStall(void)
+void portCrashReportStall(const PortStallReport *report)
 {
+    (void)report;
 #ifdef MIDAS_SENTRY_ENABLED
     if (!sActive) return;
     /* The stalled thread may hold a heap/SDK lock. Bound the reporting attempt
      * so the existing watchdog can still exit even if SDK work cannot finish. */
-    HANDLE maybe_worker = CreateThread(NULL, 0, reportStallWorker, NULL, 0, NULL);
+    HANDLE maybe_worker = CreateThread(NULL, 0, reportStallWorker, (void *)report, 0, NULL);
     if (maybe_worker) {
         WaitForSingleObject(maybe_worker, 1500);
         CloseHandle(maybe_worker);
@@ -310,6 +354,33 @@ static DWORD WINAPI testCrashThread(void *unused)
     return 0;
 }
 
+/* --test-stall-reporting: a freeze as the game's own usually is, the main
+ * thread waiting and the render thread stuck. The watchdog must find it. */
+__attribute__((noinline)) static void testStallRender(void)
+{
+    for (;;) Sleep(1000);
+}
+
+static DWORD WINAPI testStallThread(void *ready)
+{
+    static const int busy = 1;
+    portStallWatchThread("ge-render", &busy);
+    SetEvent((HANDLE)ready);
+    testStallRender();
+    return 0;
+}
+
+__attribute__((noinline)) static void testStallMain(void)
+{
+    extern unsigned int g_PortFramesPumped;
+    HANDLE ready = CreateEventA(NULL, TRUE, FALSE, NULL);
+    HANDLE thread = CreateThread(NULL, 0, testStallThread, ready, 0, NULL);
+
+    if (thread) WaitForSingleObject(ready, INFINITE);
+    g_PortFramesPumped = 1; /* past the watchdog's 60 s of grace before a first frame */
+    for (;;) Sleep(1000);
+}
+
 int portCrashTestMode(int argc, char **argv)
 {
     int wanted = 0;
@@ -321,8 +392,8 @@ int portCrashTestMode(int argc, char **argv)
     }
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--test-stall-reporting")) {
-            portCrashReportStall();
-            return 1;
+            portConLogf("ge: intentional stall test active=%d\n", sActive);
+            testStallMain(); /* the watchdog ends the process */
         }
         if (!strcmp(argv[i], "--test-crash-reporting") || !strcmp(argv[i], "--test-crash-reporting-optout")) {
             if (!strcmp(argv[i], "--test-crash-reporting-optout")) portCrashOptionSet("crash_reporting", 0);

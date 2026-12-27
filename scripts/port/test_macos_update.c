@@ -503,15 +503,15 @@ static void onlyPathsOnOneDiskAreOnTheSameDisk(const char *work)
     char folder[PATH_MAX];
     char missing[PATH_MAX];
 
-    puts("two paths on one disk are on the same one; another disk's, or a missing one, is not");
+    puts("two paths on one disk are on the same one; another disk's is not, a missing one is not known");
     /* Arrange */
     makePath(folder, "%s/same disk", work);
     makePath(missing, "%s/same disk/missing", work);
     SETUP(mkdir(folder, 0755) == 0);
     /* Act and assert */
     CHECK(portMacSameDisk(work, folder) == 1);
-    CHECK(portMacSameDisk(missing, folder) == 0);
-    CHECK(portMacSameDisk(folder, missing) == 0);
+    CHECK(portMacSameDisk(missing, folder) == -1);
+    CHECK(portMacSameDisk(folder, missing) == -1);
     CHECK(portMacSameDisk(work, "/dev") == 0);  /* a file system of its own on every Mac */
 }
 

@@ -32,7 +32,7 @@ TAG = "build-200.1-0123456789ab"
 TAR_FOLDER = "Iron-Sights-linux-x86_64"
 MAC_IMAGE = "Iron-Sights-macos-arm64.dmg"
 # Installs for the updater's harness, which takes a fresh one for each crash point.
-MAC_SWAPS = 600
+MAC_SWAPS = 700
 # Past tar's 100-byte name field, as a bundled library's licence path can be: a pax header.
 LONG_PATH = "licenses/" + "a-long-bundled-package-name-" * 5 + "/copyright"
 

@@ -1,17 +1,19 @@
 """What every case of the update probe (update_probe.py, UPD-005) is made of: the probe's names, its
 commands and report, a copy of a build, and a start through Launch Services.
 """
+from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import sys
+import time
 from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notarize_macos  # noqa: E402  (beside this file)
 import package_macos  # noqa: E402
-from update_probe_reading import NO_ANSWER, Row, disagreements, table  # noqa: E402
+from update_probe_reading import NO_ANSWER, Row, Seen, app_info, disagreements, table  # noqa: E402
 
 NAME = "Iron Sights Update Probe"
 BUNDLE_NAME = f"{NAME}.app"
@@ -21,6 +23,8 @@ EXECUTABLE = "UpdateProbe"
 SUPPORT = Path.home() / "Library/Application Support" / NAME
 # A launch takes about a second; past this the probe, or Launch Services, has hung.
 RUN_SECONDS = 60
+# How long a moved app shows in the Dock.
+DOCK_SECONDS = 8
 # The bundle path may hold spaces, so self= runs to " verb=".
 REPORT_LINE = re.compile(r"version=(?P<version>\d+) pid=(?P<pid>\d+) self=(?P<self>.*) verb=(?P<verb>\S+)"
                          r" result=(?P<result>\S+) ms=(?P<ms>\d+)")
@@ -104,6 +108,37 @@ def start(app: Path, commands: list[tuple]) -> list[dict]:
     if opened.returncode != 0:
         raise ProbeFailed(f"open could not start {app} (exit {opened.returncode}): {opened.stderr.strip()}")
     return parse_report(report_text()[before:])
+
+
+def watch(first: Future) -> list[Seen]:
+    """Each record Launch Services held of a probe, whenever it differs from that process's last one,
+    until FIRST is done and none runs."""
+    seen: list[Seen] = []
+    latest: dict[str, Seen] = {}
+    deadline = time.monotonic() + RUN_SECONDS
+    while time.monotonic() < deadline:
+        ended = first.done()  # asked before the processes: the copy it started is then among them
+        pids = package_macos.checks.output("pgrep", "-x", EXECUTABLE).stdout.split()
+        for pid in pids:
+            record = app_info(package_macos.checks.output("lsappinfo", "info", "-app", pid).stdout)
+            if record is not None and record != latest.get(pid):
+                latest[pid] = record
+                seen.append(record)
+        if ended and not pids:
+            return seen
+        time.sleep(0.05)
+    raise ProbeFailed(f"a probe still ran after {RUN_SECONDS} s; Launch Services held {seen}")
+
+
+def start_watched(app: Path, commands: list[tuple]) -> tuple[list[dict], list[Seen]]:
+    """Start APP with COMMANDS, one of which starts another copy; return the lines both added to the
+    report and what Launch Services held of them meanwhile."""
+    before = len(report_text())
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(start, app, commands)
+        seen = watch(first)
+        first.result()
+    return parse_report(report_text()[before:]), seen
 
 
 def concluded(rows: list[Row]) -> list[str]:

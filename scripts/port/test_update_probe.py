@@ -3,6 +3,7 @@ and how a case reads what it measured. The cases themselves need a Mac and a not
 
 They start nothing and need no Mac, so CI's tests job runs them on Linux.
 """
+from concurrent.futures import Future
 import contextlib
 import io
 from pathlib import Path
@@ -36,13 +37,13 @@ class Texts(unittest.TestCase):
 
     def test_a_report_line_is_read_into_its_fields(self):
         # Act and assert
-        self.assertEqual(probe.parse_report(LINE), [dict(version="1", pid="77", self="/A p/P.app",
-                                                         verb="swap-bundle", result="errno:13:EACCES", ms="2")])
+        self.assertEqual(core.parse_report(LINE), [dict(version="1", pid="77", self="/A p/P.app",
+                                                        verb="swap-bundle", result="errno:13:EACCES", ms="2")])
 
     def test_a_line_that_is_not_a_report_is_refused(self):
         # Act and assert
         with self.assertRaises(ValueError):
-            probe.parse_report(LINE + "version=1 pid=77\n")
+            core.parse_report(LINE + "version=1 pid=77\n")
 
 
 class Starting(unittest.TestCase):
@@ -83,7 +84,9 @@ class Cleaning(unittest.TestCase):
         # Arrange
         copy = self.folders.work / "home" / probe.BUNDLE_NAME
         image = self.folders.build / probe.IMAGE_NAME
+        watch = self.folders.work / "screen"
         copy.mkdir(parents=True)
+        watch.mkdir()
         self.support.mkdir()
         image.touch()
         before = probe.left(self.folders)
@@ -92,7 +95,7 @@ class Cleaning(unittest.TestCase):
         probe.clean(self.folders)
 
         # Assert
-        self.assertEqual((set(before), probe.left(self.folders)), ({copy, image, self.support}, []))
+        self.assertEqual((set(before), probe.left(self.folders)), ({copy, image, watch, self.support}, []))
 
     def kept_by_swaps(self) -> list:
         """What the two swaps keep under another name: a bundle, and a bundle's Contents."""
@@ -198,7 +201,7 @@ APP_INFO = '''"Iron Sights Update Probe" ASN:0x0-0x5a15a1:
 
 class Reading(unittest.TestCase):
     def lines(self) -> list:
-        return probe.parse_report(LINE)
+        return core.parse_report(LINE)
 
     def test_an_answer_is_the_result_and_its_time(self):
         # Act and assert
@@ -222,11 +225,31 @@ class Reading(unittest.TestCase):
 
     def test_launch_services_record_is_read(self):
         # Act and assert
-        self.assertEqual(probe.app_info(APP_INFO), probe.Seen("77", "/w/a b/P.app", "Foreground", "2"))
+        self.assertEqual(reading.app_info(APP_INFO), reading.Seen("77", "/w/a b/P.app", "Foreground", "2"))
 
     def test_an_app_launch_services_does_not_know_is_nothing(self):
         # Act and assert
-        self.assertIsNone(probe.app_info(""))
+        self.assertIsNone(reading.app_info(""))
+
+
+class Watching(unittest.TestCase):
+    def test_a_record_that_comes_back_is_seen_again(self):
+        # Arrange
+        texts = [f'bundle path="{place}" pid = 7 type="Foreground" Version="{version}"'
+                 for place, version in (("/old", 1), ("/old", 1), ("/new", 2), ("/old", 1))]
+        # each look asks for the processes, then for the one's record; the last finds none running
+        answers = iter([said for text in texts for said in ("7\n", text)] + [""])
+        self.enterContext(mock.patch.object(core.package_macos.checks, "output",
+                                            side_effect=lambda *_: mock.Mock(stdout=next(answers))))
+        self.enterContext(mock.patch.object(core.time, "sleep"))
+        first = Future()
+        first.set_result(None)
+
+        # Act
+        seen = core.watch(first)
+
+        # Assert
+        self.assertEqual([record.bundle for record in seen], ["/old", "/new", "/old"])
 
 
 class OpenedAgain(unittest.TestCase):

@@ -19,6 +19,9 @@
  * port_update_http.cpp is the HTTPS transport bridge. */
 #include <stddef.h>
 
+/* The longest path the updater handles, with its end. */
+#define PORT_UPDATE_PATH 1200
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -150,6 +153,16 @@ PortUpdateHttp portUpdatePlatformHttp(void);
 /* 1 when the app at APP may replace this install; else 0 and a short REASON. */
 typedef int (*PortUpdateVerify)(const char *app, char *reason, size_t reasonsize);
 
+/* A move, for a Mac's copy that cannot replace itself (UPD-007): the app goes to
+ * the first of FOLDERS that can take it (port_update_move.h), never over
+ * env->bundle. */
+struct PortUpdateMove {
+    const char *const *folders;         /* NULL-ended; each ends in a separator */
+    long (*build_of)(const char *app);  /* the build of the app at a path; 0 when it cannot be read */
+    void (*note)(const char *text);     /* hears why an app was left alone; NULL: say nothing */
+    char placed[PORT_UPDATE_PATH];      /* out: the app to start; "" for none */
+};
+
 /* Where an install lives and what it is. Folder paths end in a separator. */
 struct PortUpdateEnv {
     const char *root;           /* the data root: midas.ini and Data/ */
@@ -173,6 +186,7 @@ struct PortUpdateEnv {
     const char *bundle;            /* the running app, "/x/Iron Sights.app"; NULL outside a bundle */
     PortUpdateVerify verify;       /* NULL where the platform has none */
     int (*may_swap)(void *user);   /* NULL: always; asked before a bundle's swap */
+    struct PortUpdateMove *move;   /* NULL: install in place; only a bundle moves */
 };
 
 enum PortUpdatePhase { PORT_UPDATE_PHASE_CHECKING, PORT_UPDATE_PHASE_DOWNLOADING, PORT_UPDATE_PHASE_INSTALLING };
@@ -185,6 +199,7 @@ enum PortUpdateResult {
     PORT_UPDATE_INSTALLED,     /* restart into the new build */
     PORT_UPDATE_AVAILABLE,     /* check_only: a newer build is there */
     PORT_UPDATE_CANCELLED,     /* cancelled before anything moved */
+    PORT_UPDATE_BLOCKED,       /* another copy's install waits to be confirmed */
     PORT_UPDATE_RESULTS
 };
 

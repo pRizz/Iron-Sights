@@ -64,6 +64,44 @@ def check_fault(event, name, executable):
     assert extra["thread"].startswith("thread ") and extra["thread"].endswith(expected), (name, extra)
 
 
+def check_stall(event):
+    """A freeze found by the game's own watchdog: the report has the stack of the main thread and
+    of the render thread it waits for, as stack traces Sentry can resolve and as text."""
+    assert event["logger"] == "watchdog" and event["level"] == "error"
+    extra = event["extra"]
+    assert extra["why"] == "frames frozen" and extra["frame"] == 1, extra
+    assert 4 <= extra["seconds"] < 30, extra
+    assert all(isinstance(extra[key], int) for key in ("stage", "menu")) and "pools" in extra, extra
+    image = next(item for item in event["debug_meta"]["images"] if item["code_file"].endswith("IronSights.exe"))
+    base = int(image["image_addr"], 16)
+    threads = event["threads"]["values"]
+    assert [(thread["name"], thread["current"]) for thread in threads] == [("main", False), ("ge-render", True)], threads
+    assert extra["stuck"] == "ge-render", extra  # on a job, so the main thread only waits for it
+    for thread in threads:
+        # Sentry lists a stack oldest frame first; the text is innermost first.
+        addresses = [int(frame["instruction_addr"], 16) for frame in reversed(thread["stacktrace"]["frames"])]
+        text = extra[thread["name"]]
+        assert len(text) == len(addresses) >= 3, (thread, text)
+        game = [(address, line) for address, line in zip(addresses, text) if line.startswith("IronSights.exe+")]
+        assert game, (thread["name"], text)  # the walk leaves Windows' own wait and reaches the game
+        for address, line in game:
+            assert address - base == int(line.split("+")[1], 16) < image["image_size"], (thread["name"], line)
+
+
+def remove_when_released(path, seconds=20):
+    """Delete a program that may still run: Sentry's helper, sentry-crash.exe, leaves only when it
+    next looks for the game, seconds after the stall watchdog ended it."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            path.unlink()
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
+
+
 def check(package, build, output):
     if os.name != "nt":
         raise RuntimeError("Run this integration suite on Windows")
@@ -116,15 +154,16 @@ def check(package, build, output):
             count = len(server.envelopes) - before
             assert count == (1 if name in ("enabled", "watchdog", "null-call", "null-call-thread") else 0), (name, count)
             if name == "watchdog":
-                event = json.loads(server.envelopes[-1].split(b"\n")[2])
-                assert event["logger"] == "watchdog" and event["level"] == "error"
+                check_stall(json.loads(server.envelopes[-1].split(b"\n")[2]))
+                (output / "stall.envelope").write_bytes(server.envelopes[-1])
+                assert "ge: STALL thread ge-render" in (directory / "Data/Logs/crash.log").read_text()
             if name.startswith("null-call"):
                 check_fault(json.loads(server.envelopes[-1].split(b"\n")[2]), name, exe)
             if arguments[0].startswith("--test-crash-"):
                 assert code != 0, (name, code)
                 assert (directory / "Data/Logs/crash.log").is_file(), name
             else:
-                assert code == 0, (name, code)
+                assert code == (3 if name == "watchdog" else 0), (name, code)  # the watchdog's own exit
             if name == "optout":
                 assert not (directory / "Data/CrashReports/cache/old.envelope").exists()
             if name == "toggle-off":
@@ -183,7 +222,7 @@ def check(package, build, output):
         # Audit copies are temporary; retain only logs and captured diagnostics.
         for path in output.glob("*/*"):
             if path.suffix.lower() in (".exe", ".dll"):
-                path.unlink()
+                remove_when_released(path)
 
 
 if __name__ == "__main__":
