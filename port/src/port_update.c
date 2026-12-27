@@ -354,9 +354,9 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
             portUpdateRemove(run.package);
         }
     } else if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE) {
-        return finish(&run, installBundle(&run, msg, msgsize), msg);
+        return finish(&run, portUpdateInstallBundle(&run, msg, msgsize), msg);
     } else {
-        ok = installPackage(&run, msg, msgsize);
+        ok = portUpdateInstallPackage(&run, msg, msgsize);
     }
     return finish(&run, ok ? PORT_UPDATE_INSTALLED : PORT_UPDATE_FAILED, msg);
 }

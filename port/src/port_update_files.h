@@ -102,9 +102,9 @@ struct Run {
 void portUpdateSay(char *msg, size_t size, const char *what, const char *detail);
 /* Unpacks run->package and swaps a folder's files. 1 when installed, else 0
  * with MSG. */
-int installPackage(struct Run *run, char *msg, size_t msgsize);
+int portUpdateInstallPackage(struct Run *run, char *msg, size_t msgsize);
 /* The whole app: staged, its signature asked for, and swapped or moved.
  * Returns the run's enum PortUpdateResult. */
-int installBundle(struct Run *run, char *msg, size_t msgsize);
+int portUpdateInstallBundle(struct Run *run, char *msg, size_t msgsize);
 
 #endif

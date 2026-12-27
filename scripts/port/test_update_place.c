@@ -12,6 +12,7 @@
 
 #include "port_update_bundle.h"
 #include "port_update_bundle_plan.h"
+#include "test_update.h"  /* here for Windows too, where the next one is empty */
 #include "test_update_place.h"
 
 #ifdef _WIN32

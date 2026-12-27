@@ -181,7 +181,7 @@ static void dropStaging(struct Run *run, const char *staged, const char *sums)
     portUpdateRemoveDir(run->tagDir);
 }
 
-int installPackage(struct Run *run, char *msg, size_t msgsize)
+int portUpdateInstallPackage(struct Run *run, char *msg, size_t msgsize)
 {
     struct Stage stage;
     char staged[PORT_UPDATE_PATH], oldSumsPath[PORT_UPDATE_PATH];
@@ -210,7 +210,7 @@ int installPackage(struct Run *run, char *msg, size_t msgsize)
 
 /* The whole app: staged, its signature asked for, and swapped or moved. Returns
  * the run's enum PortUpdateResult. */
-int installBundle(struct Run *run, char *msg, size_t msgsize)
+int portUpdateInstallBundle(struct Run *run, char *msg, size_t msgsize)
 {
     const struct PortUpdateEnv *env = run->env;
     struct PortUpdateState written;
