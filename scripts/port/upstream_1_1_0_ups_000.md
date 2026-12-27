@@ -20,13 +20,13 @@ Planned from the merge plan's measurements and a reading of
 `port/src/port_tvos.m` and `port/src/port_tvos_remote.c` on `main` at
 `2f0e4b90`.
 
-Where it stands: Tasks 1 and 2 are done but for a controller. The browser
-probe is built, and was run on the Windows laptop, in the owner's Chrome
-there and on the owner's tablet; no question marked **stops** has been
-answered "no" ([What the probes found](#what-the-probes-found)). Still to
-do: a gamepad in a browser, which no run has had, and the tone by ear; the
-Mac probe (Task 3) and the Apple TV probe (Task 4), neither written, which
-need a session on the owner's Mac; and the closing record (Task 5).
+Where it stands: Tasks 1 and 2 are done. The browser probe is built, and
+was run on the Windows laptop, in the owner's Chrome there and on the
+owner's tablet; B1 to B8 are answered and no question marked **stops** has
+been answered "no" ([What the probes found](#what-the-probes-found)). Still
+to do: the Mac probe (Task 3) and the Apple TV probe (Task 4), neither
+written, which need a session on the owner's Mac; and the closing record
+(Task 5).
 
 **Done when** every question in the three tables below has an answer of
 "yes", "no" or "yes, with this change", each with its evidence, written
@@ -191,7 +191,7 @@ Chromium)`). Both builds gave the same answers, and the lines quoted are the
 | B2 | Yes, with this change | `probe: B2: yes: 600 frames of the program's own loop in 2877 ms`. The program keeps its own `main` by defining `SDL_MAIN_HANDLED` before `SDL3/SDL_main.h` and calling `SDL_SetMainReady()`; SDL3's callback form of `main` is not needed. |
 | B3 | Yes | `SDL_HINT_EMSCRIPTEN_ASYNCIFY` is still there. SDL3's sources pause for the page in four places (`sleeps.txt`: the delay, the software framebuffer's update, the GL swap and the message box) and each is inside `if (emscripten_has_asyncify() && SDL_GetHintBoolean(SDL_HINT_EMSCRIPTEN_ASYNCIFY, true))`, in 3.4.2 and 3.4.18 alike. With the hint "0", 600 frames ran with the event pump called through a pointer, the swap called directly and the program's own `emscripten_sleep(0)` after it, under `asyncify-asserts`, with no abort. The control, the same build opened with `?sdlpause=1` so that the hint stays on, aborts at once with `RuntimeError: unreachable`, so a pause under a pointer call is caught. |
 | B4 | Yes, with this rule | SDL3 makes the WebGL 2 context on the page's own canvas. Once the program sets a size with `SDL_SetWindowSize`, the canvas has those pixels and keeps them when the page changes its CSS size: `800x450 after SDL_SetWindowSize(800, 450), 800x450 after the page changed the CSS size to 480x270`, in Chromium and on the tablet. Creation is otherwise: a canvas that the page sizes by CSS gets that CSS size as the window's size, whatever was asked (`Emscripten_CreateWindow`, `external_size`). The tablet showed it, `788x443` where `960x540` was asked, and Chromium does the same at a viewport 768 pixels wide (`736x414`). The first laptop run could not show it, because its CSS size was the size asked. So the game sets its size after it creates the window, as `portWebResizeFramebuffer` does today. |
-| B5 | All but a gamepad | Chrome on Windows: mouse motion, a button and the wheel (each with mouse id 0), a key (keyboard id 1), text input, and pointer lock: `SDL_SetWindowRelativeMouseMode -> 1`, `page: pointer lock on`, then `relative motion 0.0,1.7, page pointer lock 1`. The tablet: `finger down at 0.77,0.49, touch id 1`, and with it a mouse motion and a button that SDL3 makes from the touch, with mouse id 4294967295 (`SDL_TOUCH_MOUSEID`). The tablet's browser has no pointer lock API, and `SDL_SetWindowRelativeMouseMode` returns false there. SDL3's browser code sends every key and mouse event as one default keyboard and one default mouse (`SDL_emscriptenevents.c`), so upstream's per-device mice and keyboards have one of each. A gamepad is not answered: on neither device did the browser or SDL report one. |
+| B5 | Yes | Chrome on Windows: mouse motion, a button and the wheel (each with mouse id 0), a key (keyboard id 1), text input, and pointer lock: `SDL_SetWindowRelativeMouseMode -> 1`, `page: pointer lock on`, then `relative motion 0.0,1.7, page pointer lock 1`. The tablet: `finger down at 0.77,0.49, touch id 1`, and with it a mouse motion and a button that SDL3 makes from the touch, with mouse id 4294967295 (`SDL_TOUCH_MOUSEID`). The tablet's browser has no pointer lock API, and `SDL_SetWindowRelativeMouseMode` returns false there. SDL3's browser code sends every key and mouse event as one default keyboard and one default mouse (`SDL_emscriptenevents.c`), so upstream's per-device mice and keyboards have one of each. A gamepad arrives in Chrome: `page: the browser reports a gamepad: DualSense Wireless Controller`, then `gamepad added: DualSense Wireless Controller` and `gamepad button 0 down` from SDL3. No controller was tried on the tablet. |
 | B6 | Yes | `SDL_ResetKeyboard` is public in SDL3. `SDL_SetKeyboardFocus`, `SDL_SetMouseFocus` and `SDL_SendMouseButton` are still internal and still defined by the static library (`internals.txt`), with new signatures: `bool SDL_SetKeyboardFocus(SDL_Window *)`, `void SDL_SetMouseFocus(SDL_Window *)`, `void SDL_SendMouseButton(Uint64 timestamp, SDL_Window *, SDL_MouseID, Uint8 button, bool down)`. Declared so, they link and work: `keyboard focus cleared 1, restored 1`. No button was held when the release was sent, so that call was run and not seen to release anything. |
 | B7 | As expected | `SDL_CreateThread -> NULL: Threads are not supported on this platform`, so upstream's audio thread cannot run in the browser build as it is linked. An `SDL_AudioStream` plays without one: `352800 bytes queued at the start, 24 after 600 frames`. SDL3's output there is a `ScriptProcessorNode` on the main thread, as SDL2's is, so the fork's own output stays the first choice. |
 | B8 | 3.4.18 | Of the 698 names upstream's code uses, the 3.4.2 headers lack one that is code and not a comment, `SDL_GAMEPAD_TYPE_STEAM` (`port/src/input_layouts.c:575` upstream); the 3.4.18 headers lack none. 3.4.18 builds for the browser with `emcmake` as released, with `-DSDL_PTHREADS=OFF`. The other eight or nine names reported missing are SDL2 names and SDL source file names in upstream's comments. |
@@ -247,11 +247,14 @@ program's own output.
 - **Chrome 159 on the laptop**, from `localhost`. The automated answers
   were those of the first run. Pointer lock works there: the page reported
   it on, relative motion arrived, and the page reported it off again (B5).
-- **Not done in the sitting:** no controller was reported on either device,
-  by the browser or by SDL, so a gamepad is still unanswered; a browser
-  shows one only after a button on it is pressed with the page in front.
-  The tone was not asked for, so that SDL3's own output is heard, and not
-  only queued and drained (B7), is not established.
+- **A controller, later the same day,** in Chrome on the laptop: the
+  browser reported a DualSense once a button was pressed, SDL3 added it as
+  a gamepad under the same name, and its buttons arrived (button 0, and in
+  a second run button 13). No controller was tried on the tablet, so a
+  gamepad on WebKit is not answered; B5 does not rest on it.
+- **The tone.** The owner ran the probe with the tone and reported that
+  test done. The probe's lines of that day do not say which run had the
+  tone; the page prints it from now on.
 
 **The sitting.** `python scripts/port/sdl3_probe.py serve` puts the built
 probes on the laptop's network address for a set time: over http, and over

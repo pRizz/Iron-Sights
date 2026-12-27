@@ -54,7 +54,9 @@ that Start also plays two seconds of a 440 Hz tone.</p>
     const probe = await createProbe({ canvas, noInitialRun: true, print: write, printErr: write });
     canvas.focus();
     const asked = new URLSearchParams(location.search);
-    probe.callMain(['tone', 'sdlpause'].filter((name) => asked.get(name) === '1'));
+    const options = ['tone', 'sdlpause'].filter((name) => asked.get(name) === '1');
+    if (options.length) write('page: started with ' + options.join(' and '));
+    probe.callMain(options);
   };
   document.querySelector('#start').addEventListener('click', start);
 </script>

@@ -103,9 +103,12 @@ laptop and on an iPad (Chrome there, which is WebKit):
   narrow viewport confirmed it. The probe's canvas answer was changed to
   rest on the size set afterwards, since that is how the game sets it.
 
-Not done: a gamepad in a browser, which neither device reported, and the
-tone by ear; the Mac and Apple TV probes, which are not written and need a
-session on the owner's Mac. The probe's builds and the sitting's reports
+- A controller arrives in Chrome: the browser reported a DualSense and
+  SDL3 added it and sent its buttons. None was tried on the tablet.
+- The owner ran the probe with the tone and reported that test done.
+
+That answers the browser's eight questions. Not done: the Mac and Apple TV
+probes, which are not written and need a session on the owner's Mac. The probe's builds and the sitting's reports
 are in the ignored `build/sdl3-probe`; the answers and the lines they rest
 on are in UPS-000's plan.
 
