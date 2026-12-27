@@ -305,6 +305,24 @@ class Places(unittest.TestCase):
         self.assertFalse([part for folder in folders for part in Path(folder).parts
                           if part.lower() == "applications"])
 
+    def test_by_hand_a_launch_loses_its_switches_and_names_the_persons_part(self):
+        kept = {"GE_STAGE": "dam"}
+        for switches, word in ((cases.ANSWER_YES, "answer yes"), (cases.ANSWER_NO, "answer not now"),
+                               (cases.PRESS, "first button"),
+                               ({**cases.ANSWER_YES, "GE_AUTOBTN": cases.TAP_B}, "press nothing")):
+            rest, todo = verdicts.by_hand({**kept, **switches})
+            self.assertEqual(rest, kept)
+            self.assertIn(word, todo)
+        self.assertEqual(verdicts.by_hand(None), ({}, None))
+        self.assertEqual(verdicts.by_hand(kept), (kept, None))
+
+    def test_only_a_run_by_hand_leaves_the_switches_out(self):
+        run = mock.Mock(by_hand=False)
+        self.assertIs(cases.for_person(run, cases.ANSWER_YES), cases.ANSWER_YES)
+        run.by_hand = True
+        with contextlib.redirect_stdout(None):
+            self.assertEqual(cases.for_person(run, cases.ANSWER_YES), {})
+
     def test_the_next_launchs_check_is_made_due(self):
         self.assertEqual(verdicts.made_due("last_check=17\nnewest=200\n"), "last_check=0\nnewest=200\n")
         self.assertRaises(ValueError, verdicts.made_due, "newest=200\n")

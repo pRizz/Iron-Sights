@@ -11,8 +11,9 @@ Applications folder:
     move-rollback  the placed app never reaches the legal screen: its third start takes it away again
     press-install  an app that can replace itself, in Notify: the page's Install updates it in place
 
-The answers and the presses are the test build's own switches; no input device gives one. In `declined`'s
-second launch GE_AUTOBTN taps B while the check runs, which answers nothing: a held screen would skip.
+The answers and the presses are the test build's own switches; no input device gives one, unless the tool
+is run with --by-hand, which leaves the switches out for the person at the Mac. In `declined`'s second
+launch GE_AUTOBTN taps B while the check runs, which answers nothing: a held screen would skip.
 """
 import contextlib
 from pathlib import Path
@@ -73,6 +74,16 @@ def on_an_image(run, maybe_first: Path | None = None):
         run.layout = before
 
 
+def for_person(run, extra: dict | None) -> dict | None:
+    """EXTRA as it is, or in a run --by-hand without its switches, after a line that says what to do."""
+    if not run.by_hand:
+        return extra
+    extra, maybe_todo = verdicts.by_hand(extra)
+    if maybe_todo is not None:
+        print(f"BY HAND, this launch: {maybe_todo}", flush=True)
+    return extra
+
+
 def files_at(app: Path) -> dict:
     return archive.bundle_files(app) if app.is_dir() else {}
 
@@ -93,7 +104,7 @@ def play(run, downloads: str, extra: dict | None = None, keep_look: bool = False
             except (OSError, ValueError):  # it was being deleted: not whole any more
                 seen.append({})
 
-    evidence = run.play(downloads, extra=verdicts.move_variables(layout, extra),
+    evidence = run.play(downloads, extra=verdicts.move_variables(layout, for_person(run, extra)),
                         maybe_each_poll=look if keep_look else None, **options)
     apps = tuple(files_at(app) for app in layout.destinations)
     names = [path for pattern in ("*", "*/*") for path in layout.places.glob(pattern)]
@@ -178,7 +189,7 @@ def move_rollback(run, downloads: str) -> None:
 
 def press_install(run, downloads: str) -> None:
     run.lay_out("notify")
-    evidence = run.play(downloads, extra=PRESS)
+    evidence = run.play(downloads, extra=for_person(run, PRESS))
     run.judge("press-install", {**verdicts.press_install_results(evidence, run.layout.app / checks.PROGRAM),
                                 **checks.clean_ends(evidence)})
     run.times("press-install", evidence)

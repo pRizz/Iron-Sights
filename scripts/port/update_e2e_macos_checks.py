@@ -89,10 +89,11 @@ def inputs_problem(work: Path, rom: Path, build: Path) -> str | None:
 
 
 def environment(inherited: dict, layout: Layout, rom: Path, downloads: str, frames: int, visible: bool = False,
-                extra: dict | None = None) -> dict:
+                extra: dict | None = None, by_hand: bool = False) -> dict:
     """A run's environment: INHERITED without its game variables, a hidden window unless VISIBLE, folders
     of its own, no crash report, and the updater's test variables for a build 100 whose releases are at
-    DOWNLOADS. EXTRA adds a case's own."""
+    DOWNLOADS. EXTRA adds a case's own. BY_HAND, the game reads the keyboard, the mouse and a controller,
+    which every other run has it ignore (GE_NOINPUT)."""
     fixed = {"HOME": str(layout.home), "GE_DATA_ROOT": str(layout.data),
              "GE_ICON_CACHE_DIR": str(layout.run / "icon cache"), "GE_ROM": str(rom), "GE_FRAMES": str(frames),
              "GE_SEED": "1", "GE_NOINISAVE": "1", "GE_CRASH_REPORTING": "0", "GE_UPDATE_TEST_DOWNLOADS": downloads,
@@ -101,6 +102,8 @@ def environment(inherited: dict, layout: Layout, rom: Path, downloads: str, fram
     if visible:
         for name in lp64_play_run.HIDDEN_VARIABLES:
             env.pop(name)
+    if by_hand:
+        env.pop("GE_NOINPUT")
     return env
 
 

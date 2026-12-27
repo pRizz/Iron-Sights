@@ -218,6 +218,10 @@ class Starting(unittest.TestCase):
         self.assertNotIn("GE_WINDOW_HIDDEN", env)
         self.assertNotIn("SDL_MAC_BACKGROUND_APP", env)
 
+    def test_only_a_run_by_hand_reads_the_persons_input(self):
+        self.assertEqual(self.environment(visible=True)["GE_NOINPUT"], "1")
+        self.assertNotIn("GE_NOINPUT", self.environment(visible=True, by_hand=True))
+
     def test_every_folder_the_game_writes_is_the_runs_own(self):
         env = self.environment()
         for name in ("HOME", "GE_DATA_ROOT", "GE_ICON_CACHE_DIR"):

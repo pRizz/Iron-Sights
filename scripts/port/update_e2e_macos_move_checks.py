@@ -53,6 +53,24 @@ def move_variables(layout: MoveLayout, extra: dict | None = None) -> dict:
     return {"GE_UPDATE_TEST_APPS": ":".join(str(app.parent) for app in layout.destinations), **(extra or {})}
 
 
+STAND_INS = ("GE_UPDATE_TEST_ANSWER", "GE_UPDATE_TEST_PRESS", "GE_AUTOBTN")  # what a run gives in a person's place
+
+
+def by_hand(extra: dict | None) -> tuple:
+    """EXTRA without the answer, the press and the taps a run gives in a person's place, and what the
+    person at the Mac is to do in that launch instead; None when the launch asked nothing of the switches.
+    Taps are there to show that no question comes, whatever answer stands ready beside them."""
+    rest = {name: value for name, value in (extra or {}).items() if name not in STAND_INS}
+    answer, press, taps = ((extra or {}).get(name) for name in STAND_INS)
+    if taps is not None:
+        return rest, "press nothing: no question should come, and the game goes on by itself"
+    if press is not None:
+        return rest, "open Iron Sights > System > Updates and press the page's first button"
+    if answer is not None:
+        return rest, f"answer {'yes' if answer == 'yes' else 'not now'} when the game asks"
+    return rest, None
+
+
 def made_due(state: str) -> str:
     """The text of state.txt after which the next launch checks, as it would 12 hours later."""
     text, count = LAST_CHECK.subn("last_check=0", state)

@@ -2579,3 +2579,39 @@ containers cannot build, and a Windows or Linux game build.
 A re-review of these corrections found two sentences above inexact, and they
 were corrected after it: that a key bound to Aim does not answer, and that
 only an Automatic launch asks.
+
+**UPD-007 in a window, and the question to be redrawn (2026-12-27).** The
+first runs a person watched, the owner at the Mac, with the test build in
+its work folder.
+
+- *The tool.* `scripts/port/update_e2e_macos.py` has `--by-hand` (with
+  `--visible`: the test build's answers, presses and taps are left out, the
+  game reads the keyboard, the mouse and a controller, and a line says what
+  the person is to do in each launch) and `--frames N` (each launch's
+  length; 900 as before). The first two runs by hand failed through the
+  tool alone: every run sets `GE_NOINPUT=1`, and the switch did not yet
+  leave it out, so the owner's Enter went unread. Unit tests: 57 and 19.
+  After the change, hidden: `move` and `press-install`, 37 of 37.
+- *The update in place* (`--case automatic --visible`, twice, 14 of 14
+  each). The owner saw one window open and stay: no restart was seen.
+- *The question* (`--case move --visible --by-hand --frames 2400`). In 40
+  seconds of looking at the legal screen the owner did not see the four
+  lines; shown the hidden run's picture: "Yes, it blends in". They sit in
+  the legal text's own colour between two of its lines.
+- *The move after a yes by the keyboard* (the same command): Enter was taken
+  17 seconds after the question; the build was placed, started and
+  confirmed; 17 of 18. The eighteenth is the frame limit: the owner closed
+  the game. What the window and the Dock did then was not noticed.
+- *Decided by the owner, not built.* The question becomes the game's own
+  dialog over the dimmed legal screen, with three answers: Move and Update,
+  Later, Don't Ask Again. Later is lit first and is Esc's and B's answer;
+  it keeps nothing, and only Don't Ask Again writes `move_declined`. This
+  settles the final review's gate on a press made for the skip prompt. The
+  design is in [the plan](../scripts/port/self_update_plan.md), under "The
+  question as a dialog", with what was left to its builder; one thing the
+  owner was shown is corrected there (a click gives the lit answer wherever
+  the pointer is, as in the game's dialog, and does not have to be on one).
+- *Not run.* An answer by the mouse or a controller; "not now" by any
+  device; the page's lines and button. They wait for the dialog, whose
+  answers replace today's.
+

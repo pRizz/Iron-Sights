@@ -4,6 +4,7 @@
         --define GE_MAC_UPDATER=ON --define GE_UPDATE_TEST=ON
     python3 scripts/port/update_e2e_macos.py --build build/mac/update-test --rom "$GE_ROM"
         [--work build/mac/update-e2e] [--case NAME] [--identity WANTED] [--shots N] [--visible] [--keep]
+        [--frames N] [--by-hand]
 
 It makes two apps from the test build with the packager's own functions, A and B, which has one more
 resource, and signs both with the login keychain's Apple Development identity. B's archive is served on
@@ -21,6 +22,10 @@ its own beside it. The cases (update_e2e_macos_checks.py has what each must show
 and those of the move to another folder (UPD-007), which update_e2e_macos_move.py lists.
 
 Runs are hidden, silent and limited in time; only processes this tool started are ever killed, by number.
+--visible shows the window, for a person to watch. With it, --by-hand leaves out the answers and presses
+the test build's switches give in a person's place, prints what the person at the Mac is to do in each
+launch, and judges the run as before; --frames gives them the time (each launch runs N frames, and so
+does the app a launch restarts into or moves to).
 Nothing is sent to Apple: the signatures carry no timestamp, and nothing is notarized. macOS may ask
 whether codesign may use the key: that is for the person at the Mac to answer. It is in no workflow, since
 it needs the identity and the ROM. WORK is deleted on success unless --keep; it holds ROM-derived files
@@ -164,6 +169,7 @@ class Run:
         self.layout = checks.Layout(work)
         self.results, self.output, self.count, self.requests = [], "", 0, []
         self.answer_seconds = 0  # how long the server waits before each answer
+        self.frames, self.by_hand = FRAMES, False  # --frames and --by-hand
 
     def make_apps(self) -> None:
         apps = {}
@@ -209,15 +215,16 @@ class Run:
         player.parent.mkdir(parents=True)
         player.write_bytes(checks.PLAYER_BYTES)
 
-    def play(self, downloads: str, *arguments: str, frames: int = FRAMES, kill_at_restart: bool = False,
+    def play(self, downloads: str, *arguments: str, frames: int | None = None, kill_at_restart: bool = False,
              extra: dict | None = None, maybe_app: Path | None = None, maybe_each_poll=None) -> checks.Evidence:
         """Run the installed app, or MAYBE_APP, to its end and return what it left. The restart is an exec,
         so it is the same process; KILL_AT_RESTART ends it as that exec happens. MAYBE_EACH_POLL is
         called at every poll of the log once the new build has counted its first start."""
-        layout = self.layout
+        layout, frames = self.layout, self.frames if frames is None else frames
         if self.args.shots:
             extra = {"GE_SHOT": str(self.args.shots), **(extra or {})}
-        env = checks.environment(dict(os.environ), layout, self.args.rom, downloads, frames, self.args.visible, extra)
+        env = checks.environment(dict(os.environ), layout, self.args.rom, downloads, frames, self.args.visible, extra,
+                                 self.by_hand)
         command = checks.command(layout, *arguments, maybe_app=maybe_app)
         program = Path(command[0])
         self.count += 1
@@ -472,6 +479,7 @@ def prepare(args) -> Run:
     work.mkdir(parents=True)
     (work / checks.MARKER).write_text("update_e2e_macos.py made this folder and empties it at its next run.\n")
     run = Run(args, work, identity)
+    run.frames, run.by_hand = args.frames, args.by_hand
     run.make_apps()
     return run
 
@@ -487,7 +495,15 @@ def main(argv=None) -> int:
                         help="a picture of every Nth frame, in WORK/pictures (keep them with --keep)")
     parser.add_argument("--visible", action="store_true", help="show the game's window and its Dock icon")
     parser.add_argument("--keep", action="store_true", help="keep WORK on success")
+    parser.add_argument("--frames", type=int, default=FRAMES, metavar="N",
+                        help=f"the frames of each launch, 60 a second (default {FRAMES})")
+    parser.add_argument("--by-hand", action="store_true",
+                        help="with --visible: the person at the Mac answers and presses, not the test switches")
     args = parser.parse_args(argv)
+    if args.by_hand and not args.visible:
+        parser.error("--by-hand needs --visible: a hidden window takes no answer")
+    if args.frames < 1:
+        parser.error("--frames is at least 1")
     if sys.platform != "darwin":
         parser.error("the Mac's updater is run on a Mac")
     args.build, args.rom = args.build.resolve(strict=True), args.rom.resolve(strict=True)
