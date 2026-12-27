@@ -170,6 +170,7 @@ reasons are too long for the watch's 29 characters. Help lines are in
 `port_option_help.c`, and `tools/midas_ini_help.txt` documents the modes,
 the skip, `GE_NOUPDATE` and `GE_FRAMES`. Sources:
 [`port_update_ui.h`](../port/include/port_update_ui.h), `port_update_ui.c`,
+`port_update_page.c` and `port_update_run.h` (the page, since UPD-007),
 `port_update_app.h` (the glue `port_update_startup.c` now exports), and the
 hooks in `boss.c`, `front.c`, `port_watchpages.c`, `port_watchpages.h`,
 `port_options.c`, `port_startup.c`, `video.c` and `port_download_page.h`;
@@ -1765,3 +1766,30 @@ server and is not run there); `run move-in --applications`, twice, exit 1
 each time for the row named above; `clean` and `clean --check`, exit 0, with
 no probe left in either Applications folder and none running. v1 and v2 are
 kept and still pass `codesign --verify --deep --strict`. No game file changed.
+
+**UPD-007 Task 2: the Updates page in a file of its own (2026-12-26).** A
+move only, to make room under the file length limit; nothing a player sees
+changed. The page (its status and description lines, its button and what the
+button does, Open Release Page, `portUpdatesPage`) and the "X MB" formatter
+went from `port_update_ui.c` to
+[`port_update_page.c`](../port/src/port_update_page.c). The page reads and
+drives the run through
+[`port_update_run.h`](../port/src/port_update_run.h), a private header of
+the two files for the game thread only: thin reads of `port_update_ui.c`'s
+state, a start and a cancel. The formatter, which the legal screen's line
+also uses, is now `portUpdateUiMegabytes` there. `portUpdateUiMode` has no
+caller yet; a later task uses it. `port_update_ui.h` is unchanged.
+`CMakeLists.txt` lists the new file in `UPDATER_SRC` and defines
+`GE_UPDATE_TEST` for it too.
+
+Validation, on the Mac: every string of the moved section is in the new file
+once (the one the legal screen's line shares, "Checking for updates...",
+stays in both); `bash scripts/port/test_update.sh`, PASS (64-bit);
+`build/mac/update-test` (`GE_MAC_UPDATER=ON`, `GE_UPDATE_TEST=ON`) rebuilt,
+and both files pass `-fsyntax-only -Wall -Wextra` with its flags with no
+warning of their own; `update_e2e_macos.py` with the ROM, its seven cases,
+139 of 139 checks in 150 s; `bash scripts/port/macos_harnesses.sh`, 70
+passed, 2 skipped by name, 0 failed;
+`python3 scripts/port/test_package_macos_updater.py`, 24 tests. The Updates
+page was not opened in a running game, and the Linux containers' 64-bit gate
+was not run for this entry.

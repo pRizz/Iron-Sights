@@ -1,7 +1,8 @@
 /* The in-game updater's screens and worker (port_update_ui.h, FORK-095
  * UPD-003): the Updates option, the run on its own thread, the legal-screen
- * indicator, the file-select notice and the Updates page. The run is
- * port_update.c's; the paths, the log and the restart are
+ * indicator and the file-select notice; the Updates page is
+ * port_update_page.c, which reads the run through port_update_run.h. The run
+ * is port_update.c's; the paths, the log and the restart are
  * port_update_startup.c's (port_update_app.h). */
 /* SDL first and no <string.h>: the game's string.h declares strlen
  * otherwise than MinGW's intrin.h, which SDL.h brings in (SDL_strcmp and
@@ -13,7 +14,6 @@
 #include <bondconstants.h>
 #include "boss.h"
 
-#include "port_download_page.h"
 #ifdef __APPLE__
 #include "port_macos.h"
 #endif
@@ -23,6 +23,7 @@
 #ifdef __APPLE__
 #include "port_update_gate.h"
 #endif
+#include "port_update_run.h"
 #include "port_update_ui.h"
 
 extern s32 portIniWriteStrs(const char *section, const char *const *keys, const char *const *vals, s32 n);
@@ -78,8 +79,6 @@ void portUpdateOptionsLoad(void)
 }
 
 /* ---- the run, on its own thread ------------------------------------------- */
-
-enum { RUN_CHECK, RUN_INSTALL };
 
 static struct {
     SDL_atomic_t busy;    /* a worker is running or waits to be collected */
@@ -277,7 +276,7 @@ static void start(int kind, int force, int hold, int atLaunch)
         return;
     }
     sRun.env = *env;
-    sRun.env.check_only = kind == RUN_CHECK;
+    sRun.env.check_only = kind == PORT_UPDATE_UI_CHECK;
     sRun.env.progress = progress;
     sRun.env.cancelled = cancelled;
 #ifdef __APPLE__
@@ -300,7 +299,8 @@ static void start(int kind, int force, int hold, int atLaunch)
         return;
     }
     SDL_DetachThread(thread);
-    portUpdateAppNote("%s %s", kind == RUN_CHECK ? "checking for a newer build" : "looking for a build to install",
+    portUpdateAppNote("%s %s",
+                      kind == PORT_UPDATE_UI_CHECK ? "checking for a newer build" : "looking for a build to install",
                       atLaunch ? "at launch" : "from the menu");
 }
 
@@ -377,10 +377,10 @@ void portUpdateFrame(void)
 #ifdef __APPLE__
             const int install = launch == PORT_UPDATE_LAUNCH_INSTALL && launchInstalls(force);
 
-            start(install ? RUN_INSTALL : RUN_CHECK, force, install, 1);
+            start(install ? PORT_UPDATE_UI_INSTALL : PORT_UPDATE_UI_CHECK, force, install, 1);
 #else
-            start(launch == PORT_UPDATE_LAUNCH_INSTALL ? RUN_INSTALL : RUN_CHECK, force,
-                  launch == PORT_UPDATE_LAUNCH_INSTALL, 1);
+            start(launch == PORT_UPDATE_LAUNCH_INSTALL ? PORT_UPDATE_UI_INSTALL : PORT_UPDATE_UI_CHECK,
+                  force, launch == PORT_UPDATE_LAUNCH_INSTALL, 1);
 #endif
         }
     }
@@ -408,11 +408,6 @@ int portUpdateLegalHold(int pressed)
     return 1;
 }
 
-static void megabytes(char *out, size_t size, long kb)
-{
-    snprintf(out, size, "%ld.%ld MB", kb / 1024, (kb % 1024) * 10 / 1024);
-}
-
 const char *portUpdateIndicatorLine(int i)
 {
     static char line[96];
@@ -428,7 +423,7 @@ const char *portUpdateIndicatorLine(int i)
         }
         if (phase == PORT_UPDATE_PHASE_DOWNLOADING) {
             char mb[32];
-            megabytes(mb, sizeof(mb), SDL_AtomicGet(&sRun.kbytes));
+            portUpdateUiMegabytes(mb, sizeof(mb), SDL_AtomicGet(&sRun.kbytes));
             snprintf(line, sizeof(line), "Downloading build %ld - %s\n", build, mb);
             return line;
         }
@@ -453,172 +448,69 @@ const char *portUpdateNotifyLine(void)
     return line;
 }
 
-/* ---- the Updates page ------------------------------------------------------ */
+/* ---- the run, as the page sees it (port_update_run.h) ---------------------- */
 
-/* Open Release Page, where this copy cannot install: the newest build seen,
- * or the latest release. */
-static void openReleasePage(void)
+int portUpdateUiBusy(void)
 {
-    const struct PortUpdateEnv *env = portUpdateAppEnv();
-    char url[320];
-
-    if (env == NULL) {
-        return;
-    }
-    if (sState.newest_tag[0] != '\0' && sState.newest > env->build) {
-        snprintf(url, sizeof(url), "%s/tag/%s", env->downloads_url, sState.newest_tag);
-    } else {
-        snprintf(url, sizeof(url), "%s/latest", env->downloads_url);
-    }
-    portUpdateAppNote("opening %s", url);
-    if (SDL_OpenURL(url) != 0) {
-        portUpdateAppNote("cannot open the release page: %s", SDL_GetError());
-    }
+    return busy();
 }
 
-static const char *statusLine(void)
+int portUpdateUiPhase(void)
 {
-    static char line[48];
-    const struct PortUpdateEnv *env = portUpdateAppEnv();
-
-    if (env == NULL || !eligible()) {
-        return "This copy cannot update.\n";
-    }
-    if (busy()) {
-        const int phase = SDL_AtomicGet(&sRun.phase);
-        const long build = SDL_AtomicGet(&sRun.build);
-
-        if (phase == PORT_UPDATE_PHASE_DOWNLOADING) {
-            char mb[32];
-            megabytes(mb, sizeof(mb), SDL_AtomicGet(&sRun.kbytes));
-            snprintf(line, sizeof(line), "Downloading: %s\n", mb);
-            return line;
-        }
-        if (phase == PORT_UPDATE_PHASE_INSTALLING) {
-            snprintf(line, sizeof(line), "Installing build %ld...\n", build);
-            return line;
-        }
-        return "Checking for updates...\n";
-    }
-    if (sPendingBuild != 0) {
-        snprintf(line, sizeof(line), "Build %ld starts next time.\n", sPendingBuild);
-        return line;
-    }
-    if (available() != 0) {
-        snprintf(line, sizeof(line), canInstall() ? "Build %ld is available.\n" : "Build %ld is out (read-only).\n",
-                 available());
-        return line;
-    }
-    if (sState.last_check == 0) {
-        return "Not checked yet.\n";
-    }
-    if (sState.outcome == PORT_UPDATE_FAILED) {
-        return "Last check failed.\n";
-    }
-    snprintf(line, sizeof(line), "Up to date (build %ld).\n", env->build);
-    return line;
+    return SDL_AtomicGet(&sRun.phase);
 }
 
-static const char *infoLine(int i)
+long portUpdateUiBuild(void)
 {
-    /* Short enough for the watch face (about 29 characters a line). */
-    static const char *const lines[] = {
-        "Checks GitHub at most twice\n",
-        "a day for a newer build.\n",
-        "Automatic installs it at\n",
-        "launch; Notify only tells\n",
-        "you. Saves and settings stay.\n",
-        "Install from the main menu.\n",
-    };
-    const int fixed = (int) (sizeof(lines) / sizeof(lines[0]));
-
-    if (i >= 0 && i < fixed) {
-        return lines[i];
-    }
-    return i == fixed ? statusLine() : NULL;
+    return SDL_AtomicGet(&sRun.build);
 }
 
-/* What the first button does: */
-enum { ACT_CHECK, ACT_CANCEL, ACT_WAIT, ACT_INSTALL, ACT_PAGE };
-
-static int firstAction(int watch)
+long portUpdateUiKbytes(void)
 {
-    if (!eligible()) {
-        return ACT_PAGE;
-    }
-    if (busy()) {
-        return SDL_AtomicGet(&sRun.phase) == PORT_UPDATE_PHASE_INSTALLING ? ACT_WAIT : ACT_CANCEL;
-    }
-    if (available() != 0 && !watch) {
-        return canInstall() && inFrontEnd() ? ACT_INSTALL : ACT_PAGE;
-    }
-    return ACT_CHECK;
+    return SDL_AtomicGet(&sRun.kbytes);
 }
 
-static const char *actionText(int action)
+long portUpdateUiAvailable(void)
 {
-    static char line[40];
-
-    switch (action) {
-    case ACT_CANCEL:  return "Cancel\n";
-    case ACT_WAIT:    return "Installing...\n";
-    case ACT_PAGE:    return "Open Release Page\n";
-    case ACT_INSTALL:
-        snprintf(line, sizeof(line), "Install Build %ld\n", available());
-        return line;
-    default:          return "Check for Updates\n";
-    }
+    return available();
 }
 
-static void doAction(int action)
+long portUpdateUiPending(void)
 {
-    switch (action) {
-    case ACT_CANCEL:  SDL_AtomicSet(&sRun.cancel, 1); break;
-    case ACT_WAIT:    break;
-    case ACT_PAGE:    openReleasePage(); break;
-    case ACT_INSTALL: start(RUN_INSTALL, 1, 0, 0); break;
-    default:          start(RUN_CHECK, 1, 0, 0); break;
-    }
+    return sPendingBuild;
 }
 
-static const char *actionLabel(int action)
+int portUpdateUiEligible(void)
 {
-    /* One button: no What's New until the releases say what is new. */
-    return action == 0 ? actionText(firstAction(0)) : NULL;
+    return eligible();
 }
 
-static void primaryAction(void)
+int portUpdateUiCanInstall(void)
 {
-    doAction(firstAction(0));
+    return canInstall();
 }
 
-static int noFiles(void)
+int portUpdateUiInFrontEnd(void)
 {
-    return 0;
+    return inFrontEnd();
 }
 
-int portUpdatesActionOpensBrowser(int watch)
+int portUpdateUiMode(void)
 {
-    return firstAction(watch) == ACT_PAGE;
+    return sMode;
 }
 
-const char *portUpdatesWatchActionLabel(void)
+const struct PortUpdateState *portUpdateUiState(void)
 {
-    return actionText(firstAction(1));
+    return &sState;
 }
 
-void portUpdatesWatchAction(void)
+void portUpdateUiStart(int run)
 {
-    doAction(firstAction(1));
+    start(run, 1, 0, 0);
 }
 
-const struct PortDownloadPage portUpdatesPage = {
-    infoLine,
-    actionLabel,
-    primaryAction,
-    noFiles,
-    NULL,
-    NULL,
-    "@updates_action",
-    NULL,
-};
+void portUpdateUiCancel(void)
+{
+    SDL_AtomicSet(&sRun.cancel, 1);
+}
