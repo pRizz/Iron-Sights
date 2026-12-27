@@ -186,6 +186,14 @@ static void testMissionMarkPlace(void)
         portHudMissionMarkRow(&box, 1.0f, 10, 0, &right, &top);
         assert(right == 302 && markAbs(top - 7.0f) < 0.001f);
     }
+    {   /* the row is drawn unless the game has its HUD messages off */
+        const u32 before = g_CurrentPlayer->hudmessoff;
+        g_CurrentPlayer->hudmessoff = 0;
+        assert(portHudCornerRowShown());
+        g_CurrentPlayer->hudmessoff = 4; /* the health display after a hit */
+        assert(!portHudCornerRowShown());
+        g_CurrentPlayer->hudmessoff = before;
+    }
     {   /* its place: a mark begins where it belongs, moves to its corner
          * over the glide once the card has gone and back when one comes */
         PortMissionMarkState docked;

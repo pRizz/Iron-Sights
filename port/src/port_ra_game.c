@@ -437,7 +437,9 @@ static const char *raChallengesControl(void)
  * own top line. `mark_state` is portHudTakeMissionMark's: at 2 the row and
  * the column are at the window's edge, where the caller anchors them; at 0
  * no gameplay HUD drew and the marks head the column, as they did. Open as
- * cards, the challenges are in the column. */
+ * cards, the challenges are in the column. The marks are not drawn while the
+ * game has its HUD messages off (portHudCornerRowShown): the health display
+ * after a hit hides them with the mark and the ammo. */
 static Gfx *raChallenges(Gfx *g, const PortRaToastView *view, s32 x, s32 *y, s32 width, const PortHudBox *mark,
                          f32 mark_share, s32 mark_state)
 {
@@ -460,6 +462,9 @@ static Gfx *raChallenges(Gfx *g, const PortRaToastView *view, s32 x, s32 *y, s32
             *y += height + 3;
         }
         return g;
+    }
+    if (mark_state != 0 && !portHudCornerRowShown()) {
+        return g; /* the row hides with the game's HUD messages, as the Mission Status Mark does */
     }
     {
         /* the panel: RA_MARK_LEAD, the name, RA_MARK_GAP, the marks RA_MARK_PITCH apart, 3 */

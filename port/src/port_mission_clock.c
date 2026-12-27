@@ -403,6 +403,11 @@ PortHudBox portHudMissionMarkBox(s32 size, f32 share)
     return box;
 }
 
+s32 portHudCornerRowShown(void)
+{
+    return g_CurrentPlayer && !g_CurrentPlayer->hudmessoff;
+}
+
 s32 portHudTakeMissionMark(PortHudBox *out, f32 *share)
 {
     const s32 state = missionMarkTakenState;

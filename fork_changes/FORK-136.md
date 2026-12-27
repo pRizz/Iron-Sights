@@ -672,6 +672,13 @@ RetroAchievements. Neither had the fork.
       `portHudTakeMissionMark`; in a frame with no gameplay HUD the panel
       heads the column as before, and open as cards the challenges are in
       the column.
+    - **They hide with the game's HUD messages** (owner decision,
+      2026-12-26): while the game has those off, as it does for the
+      health display after a hit, the marks are not drawn, as the
+      Mission Status Mark and the ammo are not
+      (`portHudCornerRowShown`). They had stayed, alone in the corner.
+      The pop-ups and the open cards still show, and the control still
+      opens the cards.
     - **HUD Layout Wide** (the same change): the whole column, with the
       row, is drawn at the window's right edge (`PORT_HUD_ANCHOR_RIGHT`
       round `portRaToastRender`'s draws); it had stayed in the 4:3 area.

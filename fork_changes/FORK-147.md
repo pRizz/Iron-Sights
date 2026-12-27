@@ -6,8 +6,9 @@ flashes, and the cross that lands with a thud, made gentler at their word).
 The owner play-tested it twice the same day and asked for its edges, its
 strokes' join and outline, and its place among the achievement marks, the
 objective card and the achievement pop-ups to be changed; those are made
-(the last as one grid for the four, chosen from mock-ups) and the third
-play-test is not done. See Validation for what was and was not run.
+(the last as one grid for the four, chosen from mock-ups, which the owner
+then played and approved), and the challenge marks to hide with the mark
+during a hit; a play-test of that last change is not done. See Validation for what was and was not run.
 
 **Inherited behaviour:** the game shows an objective's new status once, as a
 line of text, and lets play go on after an objective has failed: nothing on
@@ -105,6 +106,15 @@ achievement pop-ups and cards now share one margin and one top line:
 - **HUD Layout Wide.** The row and the pop-ups' column are both at the
   window's right edge (the column had stayed in the 4:3 area); the
   objective card stays centred, so its right end is not theirs there.
+
+- **The row hides as one** (owner decision, 2026-12-26). The game turns its
+  HUD messages off for the health display after a hit, and for scripted
+  moments, and the fork's HUD, the mark with it, is not drawn then. The
+  challenge marks were, so a hit left the H alone in the corner. They now
+  follow the same switch (`portHudCornerRowShown`, the player's
+  `hudmessoff`), so the whole row goes and comes back together. The
+  pop-ups and the challenges' open cards stay, as notices. The other
+  choice put to the owner was the mark kept through a hit.
 
 `portHudDrawFpsCounter` lays the corner out every gameplay frame, mark or
 no mark, and hands it on with the mark's share and whether it is anchored;
@@ -279,7 +289,14 @@ test leaves it out (`none`): one mark the renderer draws, kept in no pool.
   card in the 4:3 area to the window's edge, where the row and the pop-ups
   were. A pop-up with a badge was not seen there: a harness run has no
   achievements client.
-- Not done: the owner's third play-test; a browser or touch run; the macOS
+- The row hiding was seen in a hidden 1920x1080 run with the owner's
+  settings and two temporary harness steps (a challenge, and the health
+  display started as a hit starts it; both removed afterwards): with the
+  check in its corner and the H beside it, the hit took both away with the
+  ammo while the pop-up stayed, and both came back together. `test_hud`
+  holds `portHudCornerRowShown` for a clear switch and the hit's flag.
+- Not done: the owner's play-test of the pushed grid's later change (the
+  row hiding); a browser or touch run; the macOS
   and Linux builds; a view with the NOCLIP label or a subtitle bar beside
   the mark or over a card, whose spacing only the layout test and
   `portHudObjectiveTop` cover; the mission clock with the card at its new

@@ -58,6 +58,11 @@ void portHudMissionMarkRow(const PortHudBox *mark, f32 share, s32 height, s32 ga
  * PORT_HUD_ANCHOR_RIGHT places it. Read once a frame: it is cleared, so a
  * frame with no HUD has none. */
 s32 portHudTakeMissionMark(PortHudBox *out, f32 *share);
+/* Whether the corner's row is drawn: not while the game has its HUD messages
+ * off, as it does for the health display after a hit and for a scripted
+ * moment. The Mission Status Mark is not drawn then (port_hud.c), and what
+ * shares its row goes with it (owner decision, 2026-12-26). */
+s32 portHudCornerRowShown(void);
 Gfx *portHudDrawMissionTimer(Gfx *gdl);
 s32 portHudObjectiveTop(void);
 /* show_fps: draws the counter (player one only) and records how far down the
