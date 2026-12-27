@@ -85,9 +85,11 @@ def errors_to(log: Path):
         os.close(kept)
 
 
-def codesign(path: Path, identity: package_macos.Identity | None, maybe_identifier: str | None = None) -> None:
-    """The packager's signature of PATH, without the timestamp a server would have to give."""
-    arguments = ["--timestamp=none" if argument == "--timestamp" else str(argument)
+def codesign(path: Path, identity: package_macos.Identity | None, maybe_identifier: str | None = None,
+             timestamp: bool = False) -> None:
+    """The packager's signature of PATH, without the timestamp a server would have to give unless TIMESTAMP
+    asks for it (an app that is to be notarized: update_translocated_macos.py)."""
+    arguments = ["--timestamp=none" if argument == "--timestamp" and not timestamp else str(argument)
                  for argument in package_macos.codesign_args(path, identity, maybe_identifier)]
     try:
         done = subprocess.run(arguments, capture_output=True, text=True, timeout=CODESIGN_SECONDS)
@@ -98,16 +100,16 @@ def codesign(path: Path, identity: package_macos.Identity | None, maybe_identifi
         raise Stop(f"codesign failed on {path.name} with status {done.returncode}")
 
 
-def sign_app(app: Path, identity: package_macos.Identity | None) -> None:
+def sign_app(app: Path, identity: package_macos.Identity | None, timestamp: bool = False) -> None:
     """Sign APP as make_bundle does: the inner code, the reporter's record of it, then the bundle."""
     contents = app / "Contents"
     for relative in package.SIGNED_INNER:
-        codesign(contents / relative, identity)
+        codesign(contents / relative, identity, timestamp=timestamp)
     record = contents / "Resources/sentry-build.json"
     reporter = (contents / "Frameworks" / package.SENTRY_LIBRARY, contents / "MacOS" / package.HELPER)
     info = dict(json.loads(record.read_text()), sha256={path.name: package_macos.sha256(path) for path in reporter})
     record.write_text(json.dumps(info, indent=2) + "\n")
-    codesign(app, identity, package.IDENTIFIER)
+    codesign(app, identity, package.IDENTIFIER, timestamp=timestamp)
 
 
 def set_build(app: Path, build: int) -> None:
@@ -171,8 +173,8 @@ class Run:
         self.answer_seconds = 0  # how long the server waits before each answer
         self.frames, self.by_hand = FRAMES, False  # --frames and --by-hand
 
-    def make_apps(self) -> None:
-        apps = {}
+    def make_apps(self, timestamp: bool = False) -> None:
+        apps, signing = {}, {"timestamp": True} if timestamp else {}
         with errors_to(self.work / "packager.log"):
             for name in ("a", "b"):
                 apps[name] = package_macos.make_bundle(self.args.build, self.work / f"app {name}")
@@ -180,7 +182,7 @@ class Run:
         for name, build in (("a", checks.OLD_BUILD), ("b", checks.NEW_BUILD)):
             set_build(apps[name], build)
         for app in apps.values():
-            sign_app(app, self.identity)
+            sign_app(app, self.identity, **signing)
             if not verifies(app):
                 raise Stop(f"{app} does not verify as it was signed")
         self.old, self.new = archive.bundle_files(apps["a"]), archive.bundle_files(apps["b"])

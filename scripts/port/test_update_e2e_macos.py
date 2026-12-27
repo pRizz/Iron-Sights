@@ -266,6 +266,18 @@ class Signing(unittest.TestCase):
                 self.assertIn("--timestamp=none", arguments)
                 self.assertNotIn("--timestamp", arguments)
 
+    def test_a_timestamp_is_asked_for_only_when_it_is_wanted(self):
+        with mock.patch.object(tool.subprocess, "run") as run:
+            # Arrange
+            run.return_value.returncode = 0
+
+            # Act
+            tool.codesign(Path("x.app"), IDENTITY, timestamp=True)
+
+        # Assert
+        self.assertIn("--timestamp", run.call_args.args[0])
+        self.assertNotIn("--timestamp=none", run.call_args.args[0])
+
     def test_a_codesign_that_hangs_names_the_keychain_and_not_the_identity(self):
         # Arrange
         hang = tool.subprocess.TimeoutExpired(["codesign", IDENTITY.sha1], tool.CODESIGN_SECONDS)
@@ -290,7 +302,7 @@ class Signing(unittest.TestCase):
             record.write_text('{"sdk_version": "1", "sha256": {}}')
             signed = []
 
-            def sign(path, _identity, _identifier=None):
+            def sign(path, _identity, _identifier=None, **_):
                 signed.append(path)
                 if path.is_file():
                     path.write_bytes(b"signed")
