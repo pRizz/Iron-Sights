@@ -7,17 +7,15 @@ merged on the `upstream-1.1.0` branch and made to work as the 32-bit Windows
 game. UPS-003 restores the 64-bit builds and UPS-004 the Mac, Apple TV and
 the browser; until then those do not build on the branch.
 
-**Status:** drafted on 2026-12-27, not accepted. Planned from a reading of
-the commit, four studies of it against the fork (the render thread, crash
-reports, the save file, the SDL3 build and upstream's 64-bit layer at 32
-bits) and trial merges made in memory. Nothing is merged, built or
-downloaded for it.
+**Status:** accepted on 2026-12-27; Tasks 1 to 3 of 12 done the same day
+([What was done](#what-was-done)). The branch is ready, SDL3's package is
+in place and checked, and the trial of the carried menus passed. Upstream's
+Core commit is not merged yet: that is Task 4.
 
-**One finding changes what this stage can be** and is the owner's to decide
-before anything else ([decision 1](#decisions)): upstream's Core commit
-leaves out the Options menu, the watch's settings pages, the on-screen
-keyboard and the multiplayer set-up menu. Later commits of the series bring
-them back.
+**One finding changes what this stage is** ([decision 1](#decisions)):
+upstream's Core commit leaves out the Options menu, the watch's settings
+pages, the on-screen keyboard and the multiplayer set-up menu. Later
+commits of the series bring them back. The fork carries its own through.
 
 ## What the commit does
 
@@ -183,19 +181,18 @@ and `gfx_sdl2.cpp` 5; the file-length baselines name eight of them. There
 are 72 shell and 106 Python harnesses, and how many stop compiling is not
 known until the first build.
 
-**Not measured.** Whether the fork's present menu code compiles against
-upstream's Core headers. How many harnesses fail. Whether upstream's new
+**Not measured.** How many harnesses fail. Whether upstream's new
 memory scan, which stops at 2 GB, suits the fork's 32-bit game. What the
 merged game costs a frame. Whether Sentry's handlers call the earlier ones
 after a capture on Linux and the Mac.
 
 ## Decisions
 
-1 to 5 are the owner's. The rest are the builder's, written down so that
-the owner can change one.
+1 to 5 are the owner's, accepted as recommended on 2026-12-27. The rest
+are the builder's, written down so that the owner can change one.
 
-1. **The menus upstream's commit lacks.** Three ways; the first is
-   recommended.
+1. **The menus upstream's commit lacks.** Three ways; the first is taken,
+   and its trial passed (Task 3).
    - **Carry the fork's present menus through.** The fork's own code for
      the Options sheet, the watch's pages, per-player options, the
      on-screen keyboard, the dialogs and the multiplayer set-up menu (the
@@ -257,8 +254,9 @@ the owner can change one.
    on the branch: one row for each of the 847 fork hunks, with its file,
    its function, where the code is now, the inventory entries its text
    names, and its state: pending, back (with the commit), not needed (with
-   the reason: upstream did the same, or removed what it changed), or
-   parked for a named stage. A small tool makes it from the fork's
+   the reason: upstream did the same, or removed what it changed), carried
+   (in the game in the fork's own menu file, with the stage that moves it
+   onto upstream's), or parked for a named stage. A small tool makes it from the fork's
    difference from the baseline and checks it. The stage is not done while
    a row is pending.
 9. **64-bit code in this stage.** Where a conflict has upstream's pinned
@@ -403,4 +401,121 @@ What players will see from this commit, kept here for UPS-011's
 
 ## What was done
 
-Nothing yet.
+**Accepted on 2026-12-27** as drafted, with the recommendations of
+decisions 1 to 5 (the owner's "Do step 6" on the plan).
+
+**Tasks 1 to 3, 2026-12-27.** Four commits on the branch, pushed. Nothing of
+upstream's Core commit is merged yet.
+
+| Commit | What |
+|---|---|
+| `dcaf044e` | `main` (`53f52220`) merged in: 14 commits, no conflict |
+| `7452b7ce` | The put-back ledger and its tool |
+| `0e4645d7` | SDL3's MinGW package in the build image |
+| `ccfd4bc2` | The tool tells a prototype from a definition; a row can be carried |
+
+**Task 1, the ledger.** `scripts/port/upstream_putback.tsv` has 847 rows,
+all pending, from the nine files at `dcaf044e`. By where upstream's Core
+commit has the function a row sits in: 543 defined there, 143 at file
+scope, 134 absent there and defined by a later commit, 27 absent upstream.
+247 rows name an inventory entry in their own text.
+`scripts/port/upstream_putback.py` makes it, adds rows for what `main`
+changes later, and checks it (`--done` for a stage, `--final` for the end
+of the merge); `test_upstream_putback.py`, nine tests, is named in the
+release workflow.
+
+**Task 2, SDL3 for the build.** With the owner's yes,
+`SDL3-devel-3.4.18-mingw.tar.gz`: 5,294,572 bytes, SHA-1 as upstream pins,
+SHA-256 `049b9dd711e3fb3f8d84feb998dfec54a75e17cf539c4a80ff4d058d839771cf`
+as GitHub lists. It is unpacked in the worktree's ignored
+`third_party/SDL3-3.4.18`, where upstream's `CMakeLists.txt` looks first.
+The container's i686 MinGW (GCC 13) compiled, linked and ran a small
+program against it, which reported 3.4.18 compiled and linked. The
+`Dockerfile` has upstream's own step for the package, beside SDL2's.
+
+- Not done: the image was not rebuilt, so that step has not run here.
+- Changed from the plan: `CMakeLists.txt` and `worktree_build.py` move to
+  Task 4. The branch compiles SDL2 code until the merge, and pointing its
+  build at SDL3 before then would only break it.
+
+**Task 3, the carried menus: the trial passed.** Decision 1 stands at its
+first way, and the owner is not asked again.
+
+Upstream's Core commit was exported unchanged into a scratch tree and built
+for 32-bit Windows in the container (about 85 seconds; it needs
+`-DGE_VIDEO=ON` and the locally extracted `assets`). Then `front.c` and
+`options.c` were added a second time as two new files, with every function
+upstream's Core commit defines taken out of them, and the stand-ins those
+files now answer for were taken out of `port_pending.c`. This was done
+twice: with the baseline's two files, and with the fork's at `dcaf044e`.
+
+| | Baseline's menu code | The fork's |
+|---|---|---|
+| Functions carried (`front.c` + `options.c`) | 209 + 58 | 246 + 58 |
+| Lines of the two files, as cut | 13,827 | 15,538 |
+| Compile errors against upstream's headers | 0 | 2 |
+| File-scope objects then defined twice | 180 | 180 |
+| Carried functions the rest of the game calls, `static` today | 28 | 28 |
+| Size checks on a table defined elsewhere | 1 | 1 |
+| Fork functions called that live in other fork files | none | 21 |
+| Stand-ins taken out of `port_pending.c` (of 132) | 67 | 67 |
+
+- **The changes that made each link** are mechanical: the 180 objects
+  become declarations of upstream's definitions (33 are arrays that lose
+  their size in the declaration), the 28 functions lose `static` (upstream's
+  `menu_internal.h` already declares them), and the one size check moves
+  beside its table.
+- **The fork's two compile errors are not about menus.** Both are the
+  fork's 64-bit changes to shared headers, which decision 9 keeps:
+  `ptr_menu_videobuffer` is a pointer in the fork's `front.h`, and
+  `WATCH_MODEL_SCALE` is the fork's name in `bondview.h`.
+- **The 21 fork functions** are 12 in files only the fork has
+  (`port_settings_reset.c` 4, `port_crosshair.c` 3, `port_menu_rows.c` 2,
+  `port_whats_new.c`, `port_hd_download.c`, `about.cpp`), 2 in
+  `port_watchpages.c`, 2 in `input_pc.c`, which Task 6 puts back, and 5
+  whose file the search did not find; all are fork names. The merged tree
+  has them; the scratch tree got stand-ins that do nothing.
+- **Both builds ran:** hidden, silent, in a folder of their own, 620 frames
+  with upstream's menu harness opening the Options sheet
+  (`GE_MENU=gameplay`), ending with exit code 0. The picture at frame 400
+  shows the sheet's Gameplay section with its three pages. That page looks
+  the same from the baseline's code and the fork's, so for the fork's code
+  the picture shows that it runs, not that its rows are right.
+- **Two statics are shared:** `port_filesel_btn_bound` and
+  `port_filesel_options_selected` are used by carried functions and by
+  functions upstream kept in `front.c`, so they need one definition there:
+  two changes to upstream's file. Eight other statics exist on both sides
+  and are used on one only.
+- **For the ledger:** 134 rows sit in carried functions, 121 of
+  `front.c`'s 253 and 13 of `options.c`'s 53, with 1,146 added lines. They
+  become `carried`, each naming the stage that moves it onto upstream's
+  file.
+
+Not shown by the trial: the carried menus with the fork's other files in
+place, which needs the merge; any page but the Gameplay section; the
+on-screen keyboard, the watch's pages, the dialogs and the multiplayer
+set-up menu, which compile and link but were not opened; any input in
+them. Upstream's Core commit with nothing added was built, not run.
+
+Found on the way:
+
+- The carried files are larger than the 11,000 lines this plan guessed:
+  the cut keeps all of `front.c`'s file-scope tables, of which upstream's
+  kept functions use some. Task 4 trims what the carried code does not use.
+- Upstream's Core commit has the menu, picture and frame switches the
+  fork's harnesses use (`GE_MENU`, `GE_SHOT`, `GE_FRAMES`, `GE_ROM`), and
+  shows its window at one line of `gfx_sdl3.cpp`. The fork's hidden window
+  (`GE_WINDOW_HIDDEN`) goes back there; the trial did it in one line.
+- The ledger tool took a prototype with a comment after it for a
+  definition, so `portWatchWheelScroll` was first left out of the carried
+  code. Fixed in `ccfd4bc2`, with a test; 23 rows name a different place.
+- The estimate of two to four minutes for building upstream's commit was
+  high: 85 seconds over three starts, two of them stopped by a missing
+  switch and the missing assets.
+
+The scratch tree, its builds and pictures, and the downloaded archive are
+deleted; the unpacked SDL3 package stays in the worktree for Task 4. The
+scripts that made the cut were scratch and are not in the repository; Task
+4 makes the cut again on the merged tree.
+
+**Next:** Task 4, the merge of `9b25caee` on the branch.
