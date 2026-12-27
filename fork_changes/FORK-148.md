@@ -6,9 +6,11 @@ same day with its recommendations ("Accept as recommended"). Documentation
 and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
-done (2026-12-27) and every other milestone at "Not started". One of the
-plan's first nine questions had no recommendation and is still open
-(below); the owner's tenth decision came out of the probes.
+done (2026-12-27), UPS-001 merged on the `upstream-1.1.0` branch with one
+question open, and every other milestone at "Not started". `main` holds
+none of upstream's 1.1.0 code. One of the plan's first nine questions had
+no recommendation and is still open (below); the owner's tenth decision
+came out of the probes.
 
 **Inherited behaviour:** none of 1.1.0 is in the fork. Upstream released it
 on 2026-12-24 as nine commits on top of the fork's baseline, ending at
@@ -198,7 +200,42 @@ When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and
 [FORK-118](FORK-118.md) did. This entry stays the record of the plan.
 
-**Sources:** `scripts/port/upstream_1_1_0_merge_plan.md`,
+**UPS-001 (Cleanup), merged and checked on 2026-12-27; the launcher
+question is open:** [its plan](../scripts/port/upstream_1_1_0_ups_001.md)
+was written at the start of the stage. Upstream's first 1.1.0 commit,
+`15c5ec45`, removes the launcher, the N64 link scripts and makefiles and
+other unused files, trims the Makefile to asset preparation, adds upstream's
+guides under `docs/` and updates eight helper scripts; it changes no source
+the game is compiled from.
+
+- The `upstream-1.1.0` branch was created from `main` at `7e6909a9` and
+  pushed. The merge is `84789c94`; `b6305332` adds
+  `scripts/port/_binutils.py`, unchanged from upstream's next commit, since
+  five of the Cleanup commit's scripts already import it.
+- Settled by hand: `.gitignore` (both sides' lines), `scripts/port/ai_lint.py`
+  (upstream's form with `IronSights.exe`), `scripts/port/record_shaders.sh`
+  (the fork's line); `scripts/port/make_icon.py` stays deleted.
+- Kept although upstream deleted them, because fork tooling uses them:
+  `ge007.u.sha1`, `ge007.e.sha1` and `ge007.j.sha1` (`rom_leak.py`, and
+  through it the Mac and Apple TV packagers), `scripts/port/nat_test.sh`
+  (`test_native_tool_launchers.py`) and `tools/Mods_README.txt`
+  (`package_release.ps1`). The fork never changed the three checksum
+  records, so Git removed them without a conflict; they were found by
+  searching the fork for each deleted file's base name.
+- `tools/GELauncher.cs` is kept as the fork has it until the owner decides
+  whether to delete it as upstream did. The entries that name it (FORK-001,
+  FORK-002, FORK-072, FORK-084) are unchanged.
+- Checked: `compare_win32.py commits origin/main upstream-1.1.0` reported
+  the two 32-bit Windows executables identical in loaded code and data, and
+  the files are the same byte for byte; the game's source folders differ by
+  nine deleted makefiles; CI on the branch at `b6305332`, started by hand,
+  passed `tests (link)`, `tests (gate)`, `tests (harnesses)`,
+  `macos-arm64-tests` and the browser `build`, its packaging and publishing
+  jobs skipped. No game was run, and no package other than the compared
+  executable was built.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_001.md`,
+`scripts/port/upstream_1_1_0_merge_plan.md`,
 `scripts/port/upstream_1_1_0_ups_000.md`, `scripts/port/sdl3_probe.py`,
 `scripts/port/sdl3_probe_apple.py`, `scripts/port/sdl3_probe/`,
 `AGENTS.md`.
