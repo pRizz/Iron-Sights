@@ -3098,3 +3098,13 @@ the app. Kept, ignored by Git, for the owner's sitting:
 `build/mac/update-test` and the pop-up's picture,
 `build/mac/update-test-notice.bmp` and `.png` (made from the ROM: never
 commit it).
+
+**CI on the move without a question (2026-12-27).** Every job of the
+release run on `c3a1e716`, which holds all of the above, passed: Windows
+and Windows x64, Linux and Linux x86_64, the macOS arm64 tests, the gate,
+link and harness tests, the Sentry jobs and the publish; the browser build
+and the standards checks passed too. It is the first run to finish its
+macOS job with this day's updater code in it; the day's earlier runs were
+cancelled by newer pushes. It compiles the notice's files on Windows and
+Linux and runs no game with the Mac's updater, which is off in every
+release.
