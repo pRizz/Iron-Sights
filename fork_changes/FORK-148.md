@@ -187,20 +187,26 @@ and the baseline advance gets one of its own, as FORK-026 and
 `scripts/port/sdl3_probe_apple.py`, `scripts/port/sdl3_probe/`,
 `AGENTS.md`.
 
-**Validation:** the figures come from `git diff`, `git grep` and
-`git merge-tree --write-tree` between `adfbbf81`, `origin/main` and
-`upstream/main` on 2026-12-26 and 2026-12-27, and from
-`emcc --show-ports` in the pinned `emscripten/emsdk:6.0.13` image, which
-lists an SDL3 port at 3.4.2. Nothing was built or run for the plan itself.
-What it did not measure is listed in the plan under "What was measured".
-UPS-000's browser probe was built and run as described above; its output
-lines are quoted in UPS-000's plan. Its Mac and Apple TV probes were built
-and run on the owner's Mac on 2026-12-27 (macOS 27.2.1, Xcode 27.3, the
-tvOS 27.2 simulator): `python3 scripts/port/sdl3_probe.py mac`, and `tvos`
-with `--gles cmake` and `--gles define` and each `--scene` value, every run
-ending with status 0; their lines are quoted in UPS-000's plan too. The two
-sitting modes were started with nothing shown, to see that they start. The
-owner then ran the Mac's sitting; its lines are quoted in UPS-000's plan.
-The changed brightness step was run with nothing shown, and then by the
-owner on the screen. Nothing was installed or run on the real Apple TV.
+**Validation:** the figures come from `git diff`, `git grep` and `git
+merge-tree --write-tree` between `adfbbf81`, `origin/main` and
+`upstream/main` on 2026-12-26 and 2026-12-27, and from `emcc --show-ports`
+in the pinned `emscripten/emsdk:6.0.13` image, which lists an SDL3 port at
+3.4.2. Nothing was built or run for the plan itself. What it did not measure
+is listed in the plan under "What was measured". UPS-000's browser probe was
+built and run as described above; its output lines are quoted in UPS-000's
+plan. Its Mac and Apple TV probes were built and run on the owner's Mac on
+2026-12-27 (macOS 27.2.1, Xcode 27.3, the tvOS 27.2 simulator): `python3
+scripts/port/sdl3_probe.py mac`, and `tvos` with `--gles cmake` and `--gles
+define` and each `--scene` value, every run ending with status 0; their
+lines are quoted in UPS-000's plan too. The two sitting modes were started
+with nothing shown, to see that they start. The owner then ran the Mac's
+sitting; its lines are quoted in UPS-000's plan. The changed brightness step
+was run with nothing shown, and then by the owner on the screen. The owner's
+first tries at the simulator's sitting answered nothing: the builder asked
+for a Simulator app, which Xcode 27 does not have, and the probe then showed
+no step on the screen and counted a keyboard's Y as the remote's Menu. The
+sitting now opens Device Hub, writes each step on the television's screen,
+counts only what can be Menu and prints its lines as they come; that was
+checked in the simulator with a screenshot, and its steps have not yet been
+worked by a person. Nothing was installed or run on the real Apple TV.
 `python scripts/port/fork_inventory.py` passes.

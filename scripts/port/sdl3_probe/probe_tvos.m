@@ -13,9 +13,7 @@
  *               background and brings it back
  *     box       a message box before any window exists (T3)
  *     sitting   the remote and a controller, for a person (T4, T7), after
- *               T2, T6 and the virtual gamepad: the screen is blue while
- *               Menu should reach the program, green while it should go to
- *               the Home screen, then grey
+ *               T2, T6 and the virtual gamepad (probe_tvos_sitting.m)
  *     sitting-check   the sitting with its tone unheard, to see it start
  *
  * ProbeSceneDelegate is used only when the builder's Info.plist names it
@@ -24,6 +22,7 @@
 #import <QuartzCore/QuartzCore.h>
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#import "probe_tvos.h"
 #include <OpenGLES/ES3/gl.h>
 #include <math.h>
 #include <stdarg.h>
@@ -47,9 +46,6 @@ static int sLifeSeen[LIFE_KEPT], sLifeCount; /* each background event, in the or
 static SDL_AtomicInt sAway;                  /* between will-background and did-foreground */
 static SDL_AtomicInt sReturned;              /* did-foreground came after a will-background */
 static int sQueuedAtPause = -1, sQueuedAtResume = -1;
-static bool sHintSet, sSitting;
-static int sPhase;             /* the sitting: 0 Menu hint clear, 1 set, 2 both answered */
-static Uint64 sMenuWhileSetAt; /* when an input reached the program with the hint set */
 static Uint32 sSeen;
 
 @interface ProbeSceneDelegate : UIResponder <UIWindowSceneDelegate>
@@ -66,7 +62,7 @@ static Uint32 sSeen;
 }
 @end
 
-static void say(const char *format, ...)
+void say(const char *format, ...)
 {
     va_list arguments;
     va_start(arguments, format);
@@ -76,7 +72,7 @@ static void say(const char *format, ...)
     fflush(stdout);
 }
 
-static void answer(const char *question, bool yes, const char *format, ...)
+void answer(const char *question, bool yes, const char *format, ...)
 {
     char text[700];
     va_list arguments;
@@ -84,29 +80,6 @@ static void answer(const char *question, bool yes, const char *format, ...)
     vsnprintf(text, sizeof(text), format, arguments);
     va_end(arguments);
     say("probe: %s: %s: %s", question, yes ? "yes" : "no", text);
-}
-
-/* The sitting's next phase: the Menu hint is set in phase 1 only. */
-static void sitting_phase(int phase)
-{
-    sPhase = phase;
-    sHintSet = phase == 1;
-    sMenuWhileSetAt = 0;
-    SDL_SetHint(SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS, sHintSet ? "1" : "0");
-}
-
-/* The sitting: an input that may be the remote's Menu reached the program. */
-static void sitting_input(const char *what)
-{
-    if (!sSitting || sPhase > 1) return;
-    if (sPhase == 0) {
-        say("probe: T4-clear: yes: with SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS clear the press reached the program "
-            "as %s", what);
-        sitting_phase(1);
-    } else if (sMenuWhileSetAt == 0) {
-        say("probe: event: with the hint set the press reached the program as %s", what);
-        sMenuWhileSetAt = SDL_GetTicks();
-    }
 }
 
 /* The background's events must be handled as they are sent: a suspended app
@@ -126,18 +99,14 @@ static bool SDLCALL life_watch(void *userdata, SDL_Event *event)
     }
     if (sLifeCount < LIFE_KEPT) sLifeSeen[sLifeCount++] = which;
     say("probe: event: %s at %llu ms, Menu hint %s", names[which], (unsigned long long)SDL_GetTicks(),
-        sHintSet ? "set" : "clear");
+        gHintSet ? "set" : "clear");
     if (which == 0 && !SDL_GetAtomicInt(&sAway)) {
         SDL_SetAtomicInt(&sAway, 1);
         if (sTone != NULL) {
             SDL_PauseAudioStreamDevice(sTone);
             if (sQueuedAtPause < 0) sQueuedAtPause = SDL_GetAudioStreamQueued(sTone);
         }
-        if (sSitting && sPhase < 2) {
-            answer(sPhase == 1 ? "T4-set" : "T4-clear", sPhase == 1, "with SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS "
-                   "%s the program went to the background", sPhase == 1 ? "set" : "clear");
-            sitting_phase(sPhase + 1);
-        }
+        sitting_background();
     }
     if (which == 3 && SDL_GetAtomicInt(&sAway)) {
         if (sTone != NULL) {
@@ -231,7 +200,7 @@ static void frame(float red, float green, float blue, unsigned char *maybePixel)
     SDL_GL_SwapWindow(sWindow);
 }
 
-static UIWindow *ui_window(void)
+UIWindow *ui_window(void)
 {
     return (__bridge UIWindow *)SDL_GetPointerProperty(SDL_GetWindowProperties(sWindow),
                                                        SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, NULL);
@@ -276,7 +245,7 @@ static void pump(void);
 
 /* Frames for MS; while the app is away nothing is drawn, as the game draws
  * nothing there (port_tvos.m, portTvosWaitInBackground). */
-static void frames_for(int ms, float red, float green, float blue, unsigned char *maybePixel)
+void frames_for(int ms, float red, float green, float blue, unsigned char *maybePixel)
 {
     const Uint64 until = SDL_GetTicks() + (Uint64)ms;
     do {
@@ -371,7 +340,7 @@ static void first(int kind, const char *format, ...)
     va_start(arguments, format);
     vsnprintf(text, sizeof(text), format, arguments);
     va_end(arguments);
-    say("probe: event: %s (Menu hint %s)", text, sHintSet ? "set" : "clear");
+    say("probe: event: %s (Menu hint %s)", text, gHintSet ? "set" : "clear");
 }
 
 static void on_event(const SDL_Event *event)
@@ -379,12 +348,14 @@ static void on_event(const SDL_Event *event)
     switch (event->type) {
     case SDL_EVENT_KEY_DOWN:
         say("probe: event: key down, scancode %d (%s), keyboard id %u (Menu hint %s)", (int)event->key.scancode,
-            SDL_GetScancodeName(event->key.scancode), (unsigned)event->key.which, sHintSet ? "set" : "clear");
+            SDL_GetScancodeName(event->key.scancode), (unsigned)event->key.which, gHintSet ? "set" : "clear");
         if (!event->key.repeat) {
+            /* the keys a remote's Menu arrives as; a keyboard's other keys are not the remote */
+            const SDL_Scancode code = event->key.scancode;
             char what[80];
-            SDL_snprintf(what, sizeof(what), "a key, scancode %d (%s)", (int)event->key.scancode,
-                         SDL_GetScancodeName(event->key.scancode));
-            sitting_input(what);
+            SDL_snprintf(what, sizeof(what), "a key, scancode %d (%s)", (int)code, SDL_GetScancodeName(code));
+            sitting_input(what, code == SDL_SCANCODE_ESCAPE || code == SDL_SCANCODE_MENU ||
+                          code == SDL_SCANCODE_AC_BACK);
         }
         break;
     case SDL_EVENT_JOYSTICK_ADDED:
@@ -402,20 +373,20 @@ static void on_event(const SDL_Event *event)
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
         if (event->gbutton.which == sVirtualId) {
             sVirtualButton = event->gbutton.button == SDL_GAMEPAD_BUTTON_SOUTH;
-        } else if (sSitting) {
+        } else if (gSitting) {
             char what[160];
             SDL_snprintf(what, sizeof(what), "gamepad button %d (%s) from \"%s\"", (int)event->gbutton.button,
                          SDL_GetGamepadStringForButton((SDL_GamepadButton)event->gbutton.button),
                          SDL_GetGamepadNameForID(event->gbutton.which));
-            say("probe: event: %s down (Menu hint %s)", what, sHintSet ? "set" : "clear");
-            sitting_input(what);
+            say("probe: event: %s down (Menu hint %s)", what, gHintSet ? "set" : "clear");
+            sitting_input(what, true);
         } else {
             first(1 + (int)(event->gbutton.which % 8), "gamepad button %d down from \"%s\"",
                   (int)event->gbutton.button, SDL_GetGamepadNameForID(event->gbutton.which));
         }
         break;
     case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-        if (sSitting && event->gaxis.which != sVirtualId && SDL_abs(event->gaxis.value) > 16000) {
+        if (gSitting && event->gaxis.which != sVirtualId && SDL_abs(event->gaxis.value) > 16000) {
             first(9 + (int)(event->gaxis.which % 8), "gamepad axis %d moved on \"%s\"", (int)event->gaxis.axis,
                   SDL_GetGamepadNameForID(event->gaxis.which));
         }
@@ -464,7 +435,7 @@ static void virtual_question(void)
            (int)(joystick != NULL), (int)set, (int)sVirtualAdded, (int)sVirtualButton, (int)sVirtualAxis);
 }
 
-static bool tone_start(bool audible)
+bool tone_start(bool audible)
 {
     static Sint16 samples[TONE_SECONDS * 44100 * 2];
     const SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, 44100 };
@@ -537,30 +508,6 @@ static int box_run(void)
     say("probe: note: T3: SDL_ShowMessageBox -> %d, button %d%s%s", (int)shown, pressed, shown ? "" : ": ",
         shown ? "" : SDL_GetError());
     return 0;
-}
-
-/* The owner's sitting: every key and controller event is printed with the
- * state of the Menu hint, and the screen's colour says which phase it is:
- * blue, green, then grey. A tone plays, to be heard stopping at the Home
- * screen and starting again on the way back. */
-static int sitting_run(bool audible)
-{
-    static const float colours[3][3] = { { 0.05f, 0.05f, 0.4f }, { 0.05f, 0.35f, 0.05f }, { 0.2f, 0.2f, 0.2f } };
-    sSitting = true;
-    sitting_phase(0);
-    tone_start(audible);
-    say("probe: sitting: blue screen: press Menu on the remote once (the hint is clear: it should reach the program)");
-    say("probe: sitting: green screen: press Menu once more (the hint is set: it should go to the Home screen), "
-        "then open the app again");
-    say("probe: sitting: grey screen: press the remote's other buttons, then a controller's buttons, and move a stick");
-    for (;;) {
-        if (sPhase == 1 && sMenuWhileSetAt != 0 && SDL_GetTicks() - sMenuWhileSetAt > 3000) {
-            answer("T4-set", false, "with SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS set the press reached the program "
-                   "and it was still in the foreground 3 s later");
-            sitting_phase(2);
-        }
-        frames_for(1, colours[sPhase][0], colours[sPhase][1], colours[sPhase][2], NULL);
-    }
 }
 
 int main(int argc, char **argv)

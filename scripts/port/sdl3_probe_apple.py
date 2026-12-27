@@ -44,6 +44,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PROBE = ROOT / "scripts/port/sdl3_probe"
 MAC_SOURCES = ("probe_mac.c", "probe_mac_sitting.c", "probe_mac_window.m")
 MAC_FRAMEWORKS = ("Cocoa", "OpenGL", "QuartzCore")
+TVOS_SOURCES = ("probe_tvos.m", "probe_tvos_sitting.m")
 GLES_DEFINES = "-DSDL_VIDEO_OPENGL_ES=1 -DSDL_VIDEO_OPENGL_ES2=1"
 APP_NAME = "SDL3Probe"
 # The probe's own identifier, so that it never stands in for the game or its check app. On the
@@ -204,7 +205,7 @@ def tvos_app(work: Path, prefix: Path, sdk: str, gles: str, scene: str, maybe_de
     minimum = ("-mtvos-version-min=" if sdk == "appletvos" else "-mtvos-simulator-version-min=")
     macos_build.run("xcrun", "--sdk", sdk, "clang", "-arch", "arm64", minimum + tvos_build.deployment_target(),
                     "-O1", "-g", "-Wall", "-Wextra", "-Werror", "-DGLES_SILENCE_DEPRECATION=1", "-fobjc-arc",
-                    "-I", prefix / "include", PROBE / "probe_tvos.m", prefix / "lib/libSDL3.a",
+                    "-I", prefix / "include", *(PROBE / name for name in TVOS_SOURCES), prefix / "lib/libSDL3.a",
                     *private_libraries(prefix), "-Wl,-framework,OpenGLES", "-o", bundle / APP_NAME)
     (bundle / "Info.plist").write_bytes(plistlib.dumps(info_plist(sdk, PROBE_ID, scene)))
     if sdk == "appletvos":
@@ -281,45 +282,80 @@ def simulator_window() -> None:
           flush=True)
 
 
+def follow(console: Path, stop: threading.Event) -> None:
+    """Print what is written to CONSOLE as it comes, until STOP is set and the rest is printed."""
+    position = 0
+    while True:
+        last = stop.is_set()
+        if console.exists():
+            with console.open("rb") as stream:
+                stream.seek(position)
+                data = stream.read()
+            position += len(data)
+            print(data.decode("utf-8", errors="replace"), end="", flush=True)
+        if last:
+            return
+        time.sleep(0.3)
+
+
+def followed(console: Path):
+    """Start printing CONSOLE as it is written; returns what ends it."""
+    console.unlink(missing_ok=True)
+    stop = threading.Event()
+    reader = threading.Thread(target=follow, args=(console, stop), daemon=True)
+    reader.start()
+
+    def end() -> None:
+        stop.set()
+        reader.join(timeout=10)
+    return end
+
+
+SITTING_NOTE = ("the sitting: each step is written on the television's screen and printed here as it comes; "
+                "Control-C ends it")
+
+
 def simulator_sitting(bundle: Path, folder: Path, maybe_device, minutes: float) -> int:
     """The sitting in the simulator: the window that shows it is opened, which no other command
     here does, and the app is left running for MINUTES, for the owner to work it with that
-    window's remote; its console is printed afterwards and the app uninstalled."""
+    window's remote. Its console is printed as it comes and kept, and the app is uninstalled."""
     folder.mkdir(parents=True, exist_ok=True)
-    console = folder / "sitting.log"
+    console = folder / "simulator.log"
     with tvos_sim.Booted(maybe_device) as udid:
         tvos_build.app_simctl("install", udid, str(bundle))
+        end = followed(console)
         try:
             simulator_window()
             simulator_launch(udid, console, "sitting")
-            print(f"the sitting: the probe runs in the simulator for {minutes:g} minutes (Ctrl-C ends it)", flush=True)
+            print(f"{SITTING_NOTE}, or {minutes:g} minutes", flush=True)
             try:
                 time.sleep(minutes * 60)
             except KeyboardInterrupt:
                 pass
         finally:
             tvos_build.end_app(udid, PROBE_ID)
-    print(console.read_text(encoding="utf-8", errors="replace"), end="", flush=True)
+            end()
     return 0
 
 
 def device_sitting(bundle: Path, folder: Path, device: str, minutes: float) -> int:
     """The sitting on the Apple TV DEVICE: install the probe, run it MINUTES with its console
-    kept, then uninstall it with its data, after a failure too."""
+    printed as it comes and kept, then uninstall it with its data, after a failure too."""
     folder.mkdir(parents=True, exist_ok=True)
-    console = folder / "device-sitting.log"
+    console = folder / "device.log"
+    end = followed(console)
     try:
         tvos_device.install(device, bundle)
-        print(f"the sitting: the probe runs on the Apple TV for {minutes:g} minutes", flush=True)
+        print(f"{SITTING_NOTE}, or {minutes:g} minutes", flush=True)
         tvos_device.launch(device, PROBE_ID, {"PROBE_MODE": "sitting"}, console, minutes * 60)
     except KeyboardInterrupt:
         print("the sitting: ended from the keyboard", flush=True)
     finally:
+        end()
         if PROBE_ID in tvos_device.installed(device):
             tvos_device.uninstall(device, PROBE_ID)
         if PROBE_ID in tvos_device.installed(device):
             raise tvos_device.DeviceError(f"{PROBE_ID} is still installed on {device}: uninstall it")
-    print(console.read_text(encoding="utf-8", errors="replace"), end="", flush=True)
     print("uninstalled; no probe left on the Apple TV", flush=True)
     return 0
 
@@ -333,11 +369,11 @@ def tvos(archive: Path, version: str, work: Path, options) -> int:
     sdk = "appletvos" if on_tv else "appletvsimulator"
     bundle = tvos_app(work, prefixes[sdk], sdk, options.gles, options.scene, options.device if on_tv else None)
     print(f"app: {bundle.relative_to(ROOT)} ({options.gles} OpenGL ES, scene manifest {options.scene})", flush=True)
-    folder = work / f"run-{options.gles}-{options.scene}"
     if options.build_only:
         return 0
+    sittings = work / "sittings"   # apart from the automated runs' folders, which each run empties
     if on_tv:
-        return device_sitting(bundle, folder, options.device, options.minutes)
+        return device_sitting(bundle, sittings, options.device, options.minutes)
     if options.sitting:
-        return simulator_sitting(bundle, folder, options.device, options.minutes)
-    return simulator_run(bundle, folder, options.device)
+        return simulator_sitting(bundle, sittings, options.device, options.minutes)
+    return simulator_run(bundle, work / f"run-{options.gles}-{options.scene}", options.device)

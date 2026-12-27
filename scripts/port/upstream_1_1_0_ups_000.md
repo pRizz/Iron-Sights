@@ -419,11 +419,11 @@ The lines are kept in `build/sdl3-probe/mac/sitting.txt`.
 `python3 scripts/port/sdl3_probe.py tvos` builds SDL3 3.4.18 with the
 configure line `tvos_build.py` gives SDL2 (`sdl_configure_args`: a static
 arm64 library for `appletvsimulator`, then `appletvos`, at deployment target
-17.0), with no patch; the two took about 40 seconds. It builds
-[the probe](sdl3_probe/probe_tvos.m) as an app, signs it ad hoc and runs it
-in the tvOS 27.2 simulator of an Apple TV 4K, which was already booted and
-is left so. No window that shows the simulator was opened. The builder sends the
-app to the background by launching TV Settings, brings it back, takes
+17.0), with no patch; the two took about 40 seconds. It builds [the
+probe](sdl3_probe/probe_tvos.m) as an app, signs it ad hoc and runs it in
+the tvOS 27.2 simulator of an Apple TV 4K, which was already booted and is
+left so. No window that shows the simulator was opened. The builder sends
+the app to the background by launching TV Settings, brings it back, takes
 screenshots that stay local, runs the app again for the message box and
 uninstalls it. A run takes about a minute.
 
@@ -496,30 +496,35 @@ Found on the way, for UPS-004:
 
 **Apple TV's sittings, not yet held.** Both use the build with OpenGL ES
 compiled in, since the probe's sitting draws with it. Each first prints T2,
-T6 and the virtual gamepad again, then shows a blue screen, a green one and
-a grey one:
+T6 and the virtual gamepad again. The television's screen then says what to
+do, in three steps, with the last input that arrived written under the
+step; the same lines are printed in Terminal as they come:
 
-- Blue: press Menu once. The hint is clear, so the press should reach the
-  program, and the screen turns green.
-- Green: press Menu once more. The hint is set, so the press should go to
-  tvOS and the Home screen should show; open "SDL3 probe" again, and the
-  screen is grey. If the press stays in the program the screen turns grey
-  by itself after three seconds, and T4 is "no".
-- Grey: press the remote's other buttons, then a controller's buttons, and
-  move a stick. Listen for the tone stopping at the Home screen and
-  starting again on the way back.
+- Step 1, a blue screen: press Menu (Back on the newer remote) once. The
+  hint is clear, so the press should reach the program, and the screen
+  turns green.
+- Step 2, a green screen: press Menu once more. The hint is set, so the
+  press should go to tvOS and the Home screen should show; open "SDL3
+  probe" again, and the screen is grey. If the press stays in the program
+  the screen turns grey by itself after three seconds, and T4 is "no".
+- Step 3, a grey screen: press the remote's other buttons, then a
+  controller's buttons, and move a stick. Listen for the tone stopping at
+  the Home screen and starting again on the way back. Control-C in
+  Terminal ends the sitting.
+
+Only an input that can be the remote's Menu answers the first two steps: a
+gamepad's button, or the keys Escape, Menu and AC Back. Any other key is
+shown as "not Menu: not counted".
 
 In the simulator, about three minutes, in Terminal on the Mac:
 
     cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py tvos --gles define --sitting --minutes 4
 
 This opens Xcode's Device Hub, which shows the simulator and its remote in
-Xcode 27 (there is no Simulator app in it; the owner's first try, which
-asked for one by name, ended there with nothing run). Menu is pressed on
-Device Hub's remote and not as the keyboard's Escape: TV-003 found that
-UIKit does not leave the app on a keyboard Escape, so only the remote can
-answer the green screen. The lines are kept in
-`build/sdl3-probe/tvos/run-define-none/sitting.log`.
+Xcode 27; there is no Simulator app in it. Menu is pressed on Device Hub's
+remote and not as the keyboard's Escape: TV-003 found that UIKit does not
+leave the app on a keyboard Escape, so only the remote can answer the green
+screen. The lines are kept in `build/sdl3-probe/tvos/sittings/simulator.log`.
 
 On the real Apple TV, about five minutes, with the Apple TV awake and the
 remote and a controller to hand:
@@ -530,12 +535,26 @@ remote and a controller to hand:
 under its own identifier, `io.github.prizz.iron-sights.sdl3probe`, signed
 with the Mac's Apple Development identity and the wildcard tvOS profile
 already installed, run, and uninstalled with its data when the time is up
-or at Ctrl-C. The lines are kept in
-`build/sdl3-probe/tvos/run-define-none/device-sitting.log`. The command has
-to be run by the owner at the Mac: this session reached the Mac over SSH,
-where the login keychain is locked, so signing the device's app failed
+or at Control-C. The lines are kept in
+`build/sdl3-probe/tvos/sittings/device.log`. The command has to be run by
+the owner at the Mac: this session reached the Mac over SSH, where the
+login keychain is locked, so signing the device's app failed
 (`errSecInternalComponent`) and nothing has been installed on the Apple TV.
 The device's part of the builder is therefore written and not yet run.
+
+**The owner's first tries in the simulator (2026-12-27), which answered
+nothing.** The first ended before the probe ran: the builder asked for a
+Simulator app by name, and Xcode 27 has none. The second ran, but the
+probe then wrote its steps only to a log that was printed at the end, so
+the screen showed a colour and no instruction. The owner pressed Y as a
+guess, and the probe counted any key as the remote's Menu: its lines
+`T4-clear: yes ... as a key, scancode 28 (Y)` and `T4-set: no` are answers
+to a keyboard's Y and are not recorded as T4's. What that run does show is
+that a Mac keyboard's keys reach the program in the simulator, each with a
+keyboard id (`key down, scancode 28 (Y), keyboard id 2244768`). The probe
+now writes the step on the screen, counts only an input that can be Menu,
+prints its lines as they come, and keeps a sitting's lines apart from the
+automated runs' folders, which each run empties.
 
 ## Not in this milestone
 
