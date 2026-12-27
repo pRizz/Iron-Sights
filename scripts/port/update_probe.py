@@ -21,10 +21,13 @@ verify also needs the game's app, packaged ad hoc and never started:
 
     python3 scripts/port/package_macos.py --build build/mac/release --output build/mac/update-probe/game
 
-Two cases are about an installed app (update_probe_installed.py). applications swaps the probe in
-/Applications and in ~/Applications; a case that writes there is refused without --applications, which
-says that the owner's leave was given. quarantine-image makes a disk image marked as a download and
-prints the steps the owner takes with it; report --last 1h then gives what came of them.
+Three cases are about an installed app (update_probe_installed.py). applications swaps the probe in
+/Applications and in ~/Applications; move-in has a copy outside them, already in the Dock, put version 2
+into each and become it (UPD-007; it shows a Dock icon twice, and lists the windows on the screen
+meanwhile, update_probe_screen.py). A case that writes there is refused
+without --applications, which says that the owner's leave was given. quarantine-image makes a disk
+image marked as a download and prints the steps the owner takes with it; report --last 1h then gives
+what came of them.
 
 report prints the last run's lines. clean removes every copy, image and folder of the probe but the
 two builds, which later cases use; --all removes those too. In an Applications folder it takes only a
@@ -32,13 +35,11 @@ bundle with the probe's identifier, and fails on one that has the probe's name a
 removes nothing and fails while anything the same clean would remove is left.
 """
 import argparse
-from concurrent.futures import Future, ThreadPoolExecutor
 from pathlib import Path
 import plistlib
 import shutil
 import stat
 import sys
-import time
 from typing import Callable, NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -46,18 +47,18 @@ from macos_build import deployment_target  # noqa: E402  (beside this file)
 import notarize_macos  # noqa: E402
 import package_macos  # noqa: E402
 import update_probe_core as core  # noqa: E402
-from update_probe_core import (BUNDLE_NAME, EXECUTABLE, IDENTIFIER, IMAGE_NAME, NAME,  # noqa: E402
-                               RUN_SECONDS, SOUND, Folders, ProbeFailed, concluded, empty_place, lay_out,
-                               opened_again, parse_report, report_text, short, start, system_verdict)
+from update_probe_core import (BUNDLE_NAME, DOCK_SECONDS, EXECUTABLE, IDENTIFIER, IMAGE_NAME,  # noqa: E402
+                               NAME, SOUND, Folders, ProbeFailed, concluded, empty_place, lay_out,
+                               opened_again, report_text, short, start, system_verdict)
 import update_probe_installed as installed  # noqa: E402
-from update_probe_reading import (NO_ANSWER, Row, Seen, accepted, answer, app_info,  # noqa: E402
-                                  read_only, refused)
+import update_probe_screen as screen  # noqa: E402
+from update_probe_reading import (NO_ANSWER, Row, accepted, answer, held_of, read_only,  # noqa: E402
+                                  refused, said_by)
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "scripts/port/macos/update_probe.c"
 VERSIONS = (1, 2)
 OUTPUT = ROOT / "build/mac/update-probe"
-DOCK_SECONDS = 8
 GAME_CHECKS = 5
 
 
@@ -201,40 +202,16 @@ def verify(folders: Folders) -> list[str]:
     return concluded(rows)
 
 
-def watch(first: Future) -> list[Seen]:
-    """Each different record Launch Services held of a probe, until FIRST is done and none runs."""
-    seen = []
-    deadline = time.monotonic() + RUN_SECONDS
-    while time.monotonic() < deadline:
-        ended = first.done()  # asked before the processes: the copy it started is then among them
-        pids = package_macos.checks.output("pgrep", "-x", EXECUTABLE).stdout.split()
-        records = [app_info(package_macos.checks.output("lsappinfo", "info", "-app", pid).stdout) for pid in pids]
-        seen += [record for record in records if record is not None and record not in seen]
-        if ended and not pids:
-            return seen
-        time.sleep(0.05)
-    raise ProbeFailed(f"a probe still ran after {RUN_SECONDS} s; Launch Services held {seen}")
-
-
 def start_moved(how: str, folders: Folders) -> Row:
     """v1 places v2 in another folder and starts it HOW; v2 shows in the Dock for a while."""
     app = lay_out(1, folders, f"moved-start/{how}/from")
     staged = lay_out(2, folders, f"moved-start/{how}/staged")
     moved = empty_place(folders, f"moved-start/{how}/to")
-    before = len(report_text())
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        first = pool.submit(start, app, [("place", staged, moved), ("start", how, moved), ("dock", DOCK_SECONDS)])
-        seen = watch(first)
-        first.result()
-    lines = parse_report(report_text()[before:])
-    said = "; ".join(f"version={line['version']} pid={line['pid']} {line['verb']} {line['result']}" for line in lines)
-    held = ", then ".join(f"pid {record.pid} {record.type} version {record.version} at {record.bundle}"
-                          for record in seen)
+    lines, seen = core.start_watched(app, [("place", staged, moved), ("start", how, moved), ("dock", DOCK_SECONDS)])
     # "ok" to start says only that execv or open did not fail: the copy itself has to answer
     answered = accepted(answer(lines, "dock", version="2"))
     in_dock = [record.bundle for record in seen if record.type == "Foreground"]
-    return Row(f"place, start {how}, dock {DOCK_SECONDS}", said or NO_ANSWER.result,
-               short(held, folders) or "Launch Services held no record",
+    return Row(f"place, start {how}, dock {DOCK_SECONDS}", said_by(lines), short(held_of(seen), folders),
                "version 2 answers, and its Dock icon is the app at the new place",
                answered and in_dock == [str(moved)])
 
@@ -259,6 +236,7 @@ CASES = {
     "verify": Case(verify, applications=False),
     "moved-start": Case(moved_start, applications=False),
     "applications": Case(installed.applications, applications=True),
+    "move-in": Case(installed.move_in, applications=True),
     # the owner installs from the image; the case itself writes to no Applications folder
     "quarantine-image": Case(installed.quarantine_image, applications=False),
 }
@@ -306,6 +284,7 @@ def places(folders: Folders, builds: bool) -> list[Path]:
     return [
         *sorted(folders.work.rglob(BUNDLE_NAME)),
         *renamed_copies(folders.work),
+        folders.work / screen.FOLDER,
         *empty_folders(folders),
         folders.build / IMAGE_NAME,
         core.SUPPORT,

@@ -172,6 +172,7 @@ jobs:
           python3 scripts/port/test_package_macos_updater.py
           python3 scripts/port/test_update_probe.py
           python3 scripts/port/test_update_probe_installed.py
+          python3 scripts/port/test_update_probe_screen.py
           python3 scripts/port/test_notarize_macos.py
           python3 scripts/port/test_macos_ci_keychain.py
           python3 scripts/port/test_tvos_sim.py

@@ -245,6 +245,32 @@ has its test in the task named.
   or a Dock record at the old place goes to the owner before Task 2.
 - [ ] **Step 6: Commit.**
 
+**Outcome (2026-12-26).** FORK-095 has the tables. Two runs. The first
+stopped at `/Applications` on the log's row; the case then gained a watch
+of the windows on screen, and the second run did both folders.
+
+- The move and the start by `execv` are as expected in both folders: the
+  Dock's record goes from version 1 at the old place to version 2 at the
+  new one, and `codesign` and `spctl` accept the placed app.
+- Showing a Dock icon makes macOS log queries about Input Monitoring and
+  a launch-disclosure check, with a line that reads "showing the prompt
+  for". A copy outside Applications logs the same. The log does not say
+  whether anything is displayed, so the rule counts these apart only
+  where the window watch saw no other process gain a window.
+- In `/Applications` no other process gained a window. In
+  `~/Applications` Notification Center showed one banner for about five
+  seconds, another application's by its own log, so that folder's screen
+  row is recorded as not as expected and the run ended 1. It was not run
+  again: three Dock showings had been made, where the owner was told two.
+- After the move, macOS's permission service still holds the old copy's
+  path as responsible for the new process. Departure 1 stands (the
+  controller's ruling, for the owner to overturn): a permission asked in
+  that one session would be judged against the old copy; the next launch
+  is clean. The game is not known to ask for one.
+- Step 5's stop was judged not met: no refusal, no question seen on the
+  screen, no Dock record at the old place. Whether anything was on screen
+  during the first run (21:38:26 and 21:38:30) is asked of the owner.
+
 ### Task 2: The Updates page in a file of its own
 
 No behaviour changes. `port_update_ui.c` keeps the option, the worker, the

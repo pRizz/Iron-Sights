@@ -1602,3 +1602,166 @@ open the page or give an answer from an input device, so those are for a
 visible run with the owner or for UPD-008's list.
 
 Validation: documentation only; `python3 scripts/port/fork_inventory.py`.
+
+**UPD-007 Task 1: the move, measured with the probe (2026-12-26).** Two runs
+on the Mac of UPD-005's measurements: macOS 27.2.1 (26B131), an
+administrator's account, and the same two notarized builds, neither rebuilt
+nor signed again. The move worked in `/Applications` and in `~/Applications`.
+**The case has not passed in `~/Applications`:** in the second run a
+notification of another application came up on the screen there, and the
+screen row fails on any window. Every other row of that run is as expected.
+
+The case is `move-in`, in
+[`update_probe_installed.py`](../scripts/port/update_probe_installed.py), and
+is refused without `--applications`. v1 runs from the probe's work folder and
+v2 is staged in the probe's folder in Application Support, on the same disk
+as both Applications folders. v1 is told `dock 3`, `place`, `start exec`,
+`dock 8`, so its `execv` comes from a process that already has a Dock icon.
+The row for the move passes only when v1 was seen in the Dock at its own
+place, each command gave `ok`, version 2 answered from the new place, every
+record from version 2's first on is version 2 at the new place, and the last
+is in the Dock. The case takes its copy out of the folder again itself, and
+stops at the first folder with a row against expectation.
+
+**The first run (21:38), stopped in `/Applications`.** `~/Applications` was
+not tried. The rows are as the case then judged them.
+
+| What was done | The probe | The system's tools | The design expects | As expected |
+|---|---|---|---|---|
+| `dock 3`, `place` in `/Applications`, `start exec`, `dock 8` | v1 pid 16071 dock ok, place ok (0 ms), start ok; v2 pid 16071 dock ok, `self=/Applications/Iron Sights Update Probe.app` | `pid 16071 Foreground version 1 at move-in/Iron Sights Update Probe.app, then pid 16071 Foreground version 2 at /Applications/Iron Sights Update Probe.app` | each ok; version 2 answers from the new place, and its Dock icon is the app there | yes |
+| the app placed in `/Applications` | - | codesign: accepted; spctl: accepted, notarized | both accept | yes |
+| the system's log (TCC) | - | 161 entries, 62 about the probe: 2 launch queries, 6 refusals or questions besides | no refusal and no question | **NO** |
+| the system's log (Sandbox) | - | 6 entries about the probe, 0 denials to it | no denial | yes |
+
+*What the privacy system's log showed.* The probe was the subject of eight
+access queries, all `preflight=yes, query=1`: the two launch queries, and
+three for each version to `kTCCServiceListenEvent` (watching the keyboard and
+mouse), answered `authValue=1`, not decided. Those six are the ones counted
+against the row. v1's came as its `dock 3` began, three seconds before
+`place`, and v2's as its `dock 8` began. After each three, the probe's own
+process sent a request that is no preflight query and that the case's filter
+did not show, since it does not name the probe:
+
+```
+REQUEST: ... sender_pid=16071, ... function=TCCAccessLaunchDisclosurePromptIfNeeded, msgID=16071.2
+#ManagedTCCDefaults showing the prompt for io.github.prizz.iron-sights.update-probe
+REQUEST: ... function=TCCAccessCheckIfDisclosurePromptIsNeeded, msgID=(null)
+REPLY: (0) function=TCCAccessCheckIfDisclosurePromptIsNeeded, msgID=(null)
+REPLY: (501) function=TCCAccessLaunchDisclosurePromptIfNeeded, msgID=16071.2
+```
+
+The replies came 1.9 and 6.4 ms after their requests for v1, and 1.2 and 6.0
+ms for v2. What they answered is not in the log. The probe's code makes no
+such call; that AppKit makes it when an app shows itself is a reading.
+
+*Controls, from the same day's log.* This morning's `moved-start` (pids 12775
+and 13064), which wrote to no Applications folder, left the same for each
+version that ran `dock`: the three queries, the request, the check, the line
+and the replies. So did one of Apple's own applications at 21:37:42. The
+"showing the prompt" line was logged 184 times between 11:27 and 21:41, four
+of them for the probe and 43 for that application. So these entries come with
+an app that shows itself, and not with the move.
+
+*The Dock's request.* As v1's icon appeared, three seconds before `place`,
+the kernel logged that `sandboxd` rejected an approval request from the Dock
+for `kTCCServiceSystemPolicyAppBundles`, naming v1 in the work folder: "would
+require prompt". It is the Dock's, not the probe's, and by its words nothing
+was asked. It did not recur in the second run, so the count of such requests
+in the Sandbox row is tested on text only.
+
+*Was a question on the screen?* The log does not say whether anything was
+displayed. At 21:47:38 the session that directed this task listed the windows
+on the screen from a Swift script (`CGWindowListCopyWindowInfo`, on-screen
+only): 58 windows, none owned by `tccd`, `UserNotificationCenter`,
+`CoreServicesUIAgent` or `SecurityAgent`. One that the owner had dismissed by
+then, or that had timed out, is not ruled out. Whether anything was on the
+screen at 21:38:26 and 21:38:30 is asked of the owner. Nothing was answered or
+dismissed by the tool.
+
+**The rules, amended before the second run.** Since the log cannot answer
+that, the case now looks at the screen.
+
+- *The screen row* is new.
+  [`update_probe_screen.py`](../scripts/port/update_probe_screen.py) compiles
+  a small helper,
+  [`macos/update_probe_windows.c`](../scripts/port/macos/update_probe_windows.c),
+  into the work folder. It lists the owner, process and layer of every window
+  on the screen, never a title, about every 50 ms, from before v1 starts until
+  v2 has ended. The row fails when an owner has more windows at some sample
+  than in the last one before the start. The probe, the Dock and the Window
+  Server are reported and do not fail it. A row names only those and the
+  system's own processes; any other owner is "another application". It counts
+  windows, so one that closes as another of the same owner opens between two
+  samples is not seen. Each start of the helper causes three `ListenEvent`
+  and one `ScreenCapture` preflight queries of its own, here answered allowed
+  and with no prompt; an application without that permission was not measured.
+- *The TCC row* now also shows what the probe's process sends and the whole
+  activity of a disclosure request. It counts two kinds apart, as it did the
+  launch queries: `ListenEvent` queries that are preflights answered not
+  decided, and disclosure requests with their check and line, the latter only
+  when the screen was watched. Any other service, function or answer, and any
+  other line about a prompt, fails it.
+- *The Sandbox row* counts the Dock's rejected requests apart, and still
+  fails only on a denial to the probe.
+
+**The second run (21:52), both folders.**
+
+| What was done | The probe | The system's tools | The design expects | As expected |
+|---|---|---|---|---|
+| `dock 3`, `place` in `/Applications`, `start exec`, `dock 8` | v1 pid 30756 dock ok, place ok (1 ms), start ok; v2 pid 30756 dock ok, `self=/Applications/Iron Sights Update Probe.app` | `pid 30756 Foreground version 1 at move-in/Iron Sights Update Probe.app, then pid 30756 Foreground version 2 at /Applications/Iron Sights Update Probe.app` | each ok; version 2 answers from the new place, and its Dock icon is the app there | yes |
+| the app placed in `/Applications` | - | codesign: accepted; spctl: accepted, notarized | both accept | yes |
+| the screen | - | the probe 0 windows before, 0 at most; the Dock 1 and 1; the Window Server 6 and 6; 20 other owners seen, 0 with more than before; 219 samples, 95 ms apart at most | no window of another process appears | yes |
+| the system's log (TCC) | - | 141 entries, 70 about the probe: 2 launch queries, 6 Dock queries, 2 disclosure requests (2 checks, 2 notes of managed defaults); 0 refusals or questions besides | no refusal and no question, by the amended rule | yes |
+| the system's log (Sandbox) | - | 4 entries about the probe, 0 denials to it | no denial | yes |
+| `dock 3`, `place` in `~/Applications`, `start exec`, `dock 8` | v1 pid 31136 dock ok, place ok (1 ms), start ok; v2 pid 31136 dock ok, `self=~/Applications/Iron Sights Update Probe.app` (the full path, shortened here) | `pid 31136 UIElement version 1 at move-in/Iron Sights Update Probe.app, then pid 31136 Foreground version 1` at the same place, `then pid 31136 Foreground version 2 at ~/Applications/Iron Sights Update Probe.app` | each ok; version 2 answers from the new place, and its Dock icon is the app there | yes |
+| the app placed in `~/Applications` | - | codesign: accepted; spctl: accepted, notarized | both accept | yes |
+| the screen | - | the probe 0 windows before, 0 at most; the Dock 1 and 1; the Window Server 6 and 6; Notification Center 6 before, 7 at most (the new one on layer 23, 5.8 s after the start); 20 other owners seen, 1 with more than before; 218 samples, 63 ms apart at most | no window of another process appears | **NO** |
+| the system's log (TCC) | - | 141 entries, 70 about the probe: 2 launch queries, 6 Dock queries, 2 disclosure requests (2 checks, 2 notes of managed defaults); 0 refusals or questions besides | no refusal and no question, by the amended rule | yes |
+| the system's log (Sandbox) | - | 4 entries about the probe, 0 denials to it | no denial | yes |
+
+*The window in the second folder.* It was on the screen from 21:52:22.9 to
+21:52:28.2. Notification Center's log for those seconds has it as a banner of
+another application, neither Apple's nor the probe's, to be dismissed after 5
+seconds, and does not name the probe. So by the log it has nothing to do with
+the move. The rule was not changed for it and the case was not run again.
+
+*What the move showed.* macOS refused neither move, and Launch Services knew
+the process by the new path and version after `execv`, although it had a Dock
+icon at the old one. No record of version 2 at the old place was read. The
+records are read about every 0.05 s and carry no time, so how long the old
+one stayed after `execv` is not known. In `/Applications` nothing but the
+Dock icon came of it: no other owner gained a window.
+
+**A limit: after `execv` the privacy system still goes by the old copy.** In
+the first run `tccd` gave version 2 its new path as `binary_path`, but v1's
+in the work folder as `responsible_path`, and read the code to judge from
+there. `moved-start`'s `start exec` has the same with its `from` folder; its
+`start open` names no other path. What it could mean is a reading, not
+measured: a permission the moved app asks for in that one session is judged
+against the old copy. The next launch is a new process, which starts clean;
+that too is a reading. The start by `execv` is kept, and this is recorded and
+not fixed.
+
+*Not measured:* a run in `~/Applications` with nothing else on the screen; one
+copy replacing another there, for which the probe has no command; a standard
+account; another Mac or macOS version; an old copy that is quarantined, run
+from a disk image or gone after the move.
+
+`watch` moved to
+[`update_probe_core.py`](../scripts/port/update_probe_core.py), which
+`moved-start` now shares, and gives a record again when a process goes back
+to it, and the move's row refuses any record at the old place after version
+2's first, so that a Dock record that returns to the old place cannot pass
+unseen. The row at first looked only at the last record; neither run held a
+return, so their results stand. `moved-start` and `applications` were not run again after these
+changes; the amended TCC rule was tried on their entries in the stored log
+and passes them.
+
+Validation: `test_update_probe.py` (38 tests),
+`test_update_probe_installed.py` (65 tests) and
+[`test_update_probe_screen.py`](../scripts/port/test_update_probe_screen.py)
+(12 tests, also in CI's `tests` job; the helper itself needs a Mac's window
+server and is not run there); `run move-in --applications`, twice, exit 1
+each time for the row named above; `clean` and `clean --check`, exit 0, with
+no probe left in either Applications folder and none running. v1 and v2 are
+kept and still pass `codesign --verify --deep --strict`. No game file changed.

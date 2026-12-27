@@ -74,6 +74,18 @@ def app_info(text: str) -> Seen | None:
     return Seen(match["pid"], match["bundle"], match["type"], match["version"]) if match else None
 
 
+def said_by(lines: list[dict]) -> str:
+    """The report's LINES as a table's cell."""
+    return ("; ".join(f"version={line['version']} pid={line['pid']} {line['verb']} {line['result']}"
+                      for line in lines) or NO_ANSWER.result)
+
+
+def held_of(seen: list[Seen]) -> str:
+    """Launch Services' records SEEN, in order, as a table's cell."""
+    return (", then ".join(f"pid {record.pid} {record.type} version {record.version} at {record.bundle}"
+                           for record in seen) or "Launch Services held no record")
+
+
 @contextlib.contextmanager
 def read_only(folder: Path) -> Iterator[None]:
     """FOLDER refuses writes meanwhile; its mode comes back whatever happens."""
