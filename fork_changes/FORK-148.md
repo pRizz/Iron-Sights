@@ -7,8 +7,9 @@ and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
-`upstream-1.1.0` branch (2026-12-27), UPS-002's plan drafted and not
-accepted, and every other milestone at "Not started". `main` holds
+`upstream-1.1.0` branch (2026-12-27), UPS-002's plan accepted and three of
+its twelve tasks done (2026-12-27), and every other milestone at "Not
+started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -240,10 +241,10 @@ the game is compiled from.
   deletion. No game was run, and no package other than the compared
   executable was built.
 
-**UPS-002 (Core on 32-bit Windows), plan drafted on 2026-12-27, not
-accepted:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md) covers
-upstream's second commit, `9b25caee`, on the 32-bit Windows build only.
-Nothing is merged, built or downloaded for it.
+**UPS-002 (Core on 32-bit Windows), plan accepted on 2026-12-27, Tasks 1
+to 3 of 12 done:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
+covers upstream's second commit, `9b25caee`, on the 32-bit Windows build
+only. Upstream's Core commit is not merged yet.
 
 - Measured, in memory: 120 conflicted files and 470 hunks against the
   branch with `main` merged in; 847 fork hunks (8,035 added lines) in the
@@ -259,10 +260,26 @@ Nothing is merged, built or downloaded for it.
   crash report is a local file that can stay beside Sentry; the save file
   is text and treats a file it cannot parse as empty; upstream's 64-bit
   layer compiles to nothing at 32 bits.
-- The plan's other questions for the owner: where the branch's game is
-  played (a folder of its own, so the owner's saves are not split between
-  two files), a fork guard for a damaged save, keeping both crash reports,
-  and two downloads the builder asks for when it needs them.
+- Decided by the owner with the plan: the fork carries its menus through;
+  the branch's game is played from a folder of its own, so the owner's
+  saves are not split between two files; a fork guard for a damaged save;
+  both crash reports kept; downloads asked for one at a time.
+- Done on the branch (2026-12-27): `main` merged in (`dcaf044e`); the
+  put-back ledger, `scripts/port/upstream_putback.tsv`, 847 rows, one for
+  each fork hunk in the nine broken-up files, with its tool
+  `upstream_putback.py` and `test_upstream_putback.py` (`7452b7ce`,
+  `ccfd4bc2`); SDL3's MinGW package, 3.4.18, in the `Dockerfile` beside
+  SDL2 (`0e4645d7`). The image was not rebuilt; the package was downloaded
+  with the owner's yes, checked against both checksums and built against
+  in the container.
+- The trial of the carried menus passed, in a scratch tree since deleted:
+  upstream's Core commit built unchanged for 32-bit Windows, then again
+  with the fork's menu code beside it (304 functions). It compiled with two
+  errors, both the fork's 64-bit changes to shared headers, linked after
+  180 duplicated objects were made declarations and 28 functions lost
+  `static`, and ran hidden with the Options sheet open. 21 fork functions
+  it calls live in other fork files. Not shown: any page but the sheet's
+  Gameplay section, and the menus with the fork's other files in place.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_002.md`,
 `scripts/port/upstream_1_1_0_ups_001.md`,
