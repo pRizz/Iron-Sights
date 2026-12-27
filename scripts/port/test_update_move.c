@@ -1,10 +1,11 @@
-/* What the Mac's move offer keeps and asks (FORK-095 UPD-007): the state's
+/* What the Mac's move keeps (FORK-095 UPD-007): the state's
  * keys, the "cannot replace itself" mark that names an app by its path and its
  * inode number, and the result of a copy that another copy's install holds
  * back. Run by test_update.sh; the swaps both ways, as
  * test_update_bundle_swap.c does. */
 #include <errno.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #ifndef _WIN32
 #include <sys/stat.h>
@@ -45,7 +46,6 @@ static void testNewKeysReadBack(void)
     longPath(written.moved_to, sizeof(written.moved_to), 't');
     longPath(written.moved_from, sizeof(written.moved_from), 'f');
     written.no_swap_id = 18446744073709551615ULL;
-    written.move_declined = 1;
     written.outcome = PORT_UPDATE_BLOCKED;
 
     // Act
@@ -54,7 +54,6 @@ static void testNewKeysReadBack(void)
 
     // Assert
     CHECK(strcmp(read.no_swap, written.no_swap) == 0 && read.no_swap_id == written.no_swap_id);
-    CHECK(read.move_declined == 1);
     CHECK(strcmp(read.moved_to, written.moved_to) == 0 && strcmp(read.moved_from, written.moved_from) == 0);
     CHECK(read.outcome == PORT_UPDATE_BLOCKED);
     CHECK(remove(path) == 0);
@@ -78,10 +77,41 @@ static void testAStateWithoutTheNewKeys(void)
     portUpdateStateRead(path, &state);
 
     // Assert
-    CHECK(state.no_swap_id == 0 && state.move_declined == 0);
+    CHECK(state.no_swap_id == 0);
     CHECK(state.moved_to[0] == '\0' && state.moved_from[0] == '\0');
     CHECK(state.last_check == 5 && state.newest == 200 && state.bad_build == 7 && state.outcome == 3);
     CHECK(strcmp(state.result, "r") == 0 && strcmp(state.no_swap, "/x/Iron Sights.app") == 0);
+    CHECK(remove(path) == 0);
+}
+
+/* A test build of 2026-12-27 or before kept "Don't Ask Again" by this line. */
+static void testAnOldBuildsDeclinedLineIsIgnored(void)
+{
+    static const char with[] = "last_check=5\nnewest=200\nnewest_tag=\nbad_build=7\noutcome=3\nresult=r\n"
+                               "move_declined=1\nmoved_to=/x/Iron Sights.app\n";
+    static const char without[] = "last_check=5\nnewest=200\nnewest_tag=\nbad_build=7\noutcome=3\nresult=r\n"
+                                  "moved_to=/x/Iron Sights.app\n";
+    static struct PortUpdateState read, wanted;
+    struct Case c;
+    char path[TEST_PATH], *text;
+    size_t size;
+
+    // Arrange
+    setUp(&c, "zip-checkonly", "good");
+    statePath(&c, path);
+    CHECK(portUpdateMakeParents(path) && portUpdateWriteFile(path, without, sizeof(without) - 1));
+    portUpdateStateRead(path, &wanted);
+    CHECK(portUpdateWriteFile(path, with, sizeof(with) - 1));
+
+    // Act
+    portUpdateStateRead(path, &read);
+    CHECK(portUpdateStateWrite(path, &read));
+    text = portUpdateReadFile(path, 65536, &size);
+
+    // Assert: it reads as the one without the line, which is not written back
+    CHECK(memcmp(&read, &wanted, sizeof(read)) == 0);
+    CHECK(text != NULL && strcmp(text, without) == 0);
+    free(text);
     CHECK(remove(path) == 0);
 }
 
@@ -92,7 +122,6 @@ void recordAMove(const struct Case *c)
 
     statePath(c, path);
     portUpdateStateRead(path, &state);
-    state.move_declined = 1;
     snprintf(state.moved_to, sizeof(state.moved_to), "/Apps of mine/Iron Sights.app");
     snprintf(state.moved_from, sizeof(state.moved_from), "/Downloads of mine/Iron Sights.app");
     CHECK(portUpdateStateWrite(path, &state));
@@ -110,7 +139,7 @@ static struct PortUpdateState readBack(const struct Case *c)
 
 int moveKept(const struct PortUpdateState *state)
 {
-    return state->move_declined == 1 && strcmp(state->moved_to, "/Apps of mine/Iron Sights.app") == 0 &&
+    return strcmp(state->moved_to, "/Apps of mine/Iron Sights.app") == 0 &&
            strcmp(state->moved_from, "/Downloads of mine/Iron Sights.app") == 0;
 }
 
@@ -236,9 +265,9 @@ static void testASwapInPlaceForgetsTheMove(void)
     // Act
     CHECK(run(&c, 1) == PORT_UPDATE_INSTALLED);
 
-    // Assert: the answer stays, the move's two paths go
+    // Assert
     state = readBack(&c);
-    CHECK(state.moved_to[0] == '\0' && state.moved_from[0] == '\0' && state.move_declined == 1);
+    CHECK(state.moved_to[0] == '\0' && state.moved_from[0] == '\0');
 }
 
 /* B updates from A's data root, as every Mac copy of one player does. */
@@ -290,6 +319,7 @@ void runMoveTests(void)
 {
     testNewKeysReadBack();
     testAStateWithoutTheNewKeys();
+    testAnOldBuildsDeclinedLineIsIgnored();
     testAnEndedRunKeepsTheMove();
     testTheMarkNamesPathAndNumber();
 #ifndef _WIN32

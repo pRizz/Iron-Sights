@@ -3,18 +3,18 @@ Task 8); that tool runs them. In all but the last, build 100 runs from a disk im
 WORK/run dir/image, and the folders a move may use are WORK/run dir/places/first and second, never a real
 Applications folder:
 
-    move           asked and answered yes: build 200 is placed in `first`, started and confirmed
-    declined       Later: nothing is fetched, and the next launch asks again; there Don't Ask Again: nothing is
-                   fetched and no later launch asks; the page's button still moves
+    move           without asking: build 200 is placed in `first`, started and confirmed
+    notify-move    in Notify: the launch finds build 200, holds nothing and moves nothing; at the next one the
+                   page's button moves the app
     move-replace   `first` holds build 100: it is replaced, and kept until the legal screen
     move-start     `first` holds build 200: it is started, and nothing is downloaded
     move-foreign   `first` holds another signer's app: it is left alone, and `second` takes the new one
     move-rollback  the placed app never reaches the legal screen: its third start takes it away again
     press-install  an app that can replace itself, in Notify: the page's Install updates it in place
 
-The answers and the presses are the test build's own switches; no input device gives one, unless the tool
-is run with --by-hand, which leaves the switches out for the person at the Mac. In `declined`'s third
-launch GE_AUTOBTN taps B while the check runs, which answers nothing: a held screen would skip.
+The page's presses are the test build's own switch; no input device gives one, unless the tool is run with
+--by-hand, which leaves the switch out for the person at the Mac. In `notify-move`'s first launch GE_AUTOBTN
+taps B while the check runs, which does nothing: a held screen would skip.
 """
 import contextlib
 from pathlib import Path
@@ -49,12 +49,12 @@ def image_of(run) -> Path:
 
 
 @contextlib.contextmanager
-def on_an_image(run, maybe_first: Path | None = None):
-    """The folders of a case in Automatic, with the image attached; MAYBE_FIRST is copied into `first`."""
+def on_an_image(run, maybe_first: Path | None = None, mode: str = "automatic"):
+    """The folders of a case with Updates on MODE, with the image attached; MAYBE_FIRST is copied into `first`."""
     image, before = image_of(run), run.layout
     run.layout = layout = verdicts.MoveLayout(run.work)
     try:
-        run.new_run("automatic")
+        run.new_run(mode)
         first = layout.destinations[0]
         first.parent.mkdir(parents=True)
         if maybe_first is not None:
@@ -127,7 +127,6 @@ def make_due(layout: checks.Layout) -> None:
     state.write_text(verdicts.made_due(state.read_text(encoding="utf-8")), encoding="utf-8")
 
 
-ANSWER_YES, ANSWER_LATER, ANSWER_NEVER = ({"GE_UPDATE_TEST_ANSWER": answer} for answer in ("yes", "later", "never"))
 PRESS = {"GE_UPDATE_TEST_PRESS": "1"}
 
 
@@ -135,51 +134,45 @@ PRESS = {"GE_UPDATE_TEST_PRESS": "1"}
 
 def move(run, downloads: str) -> None:
     with on_an_image(run):
-        moved = play(run, downloads, ANSWER_YES)
+        moved = play(run, downloads)
         judge(run, "move", moved, verdicts.move_results(moved))
 
 
-def declined(run, downloads: str) -> None:
-    with on_an_image(run) as layout:
-        moved = play(run, downloads, ANSWER_LATER)
-        judge(run, "declined, launch 1", moved, verdicts.later_results(moved))
-        make_due(layout)
-        moved = play(run, downloads, ANSWER_NEVER)
-        judge(run, "declined, launch 2", moved, verdicts.never_results(moved))
-        make_due(layout)
+def notify_move(run, downloads: str) -> None:
+    with on_an_image(run, mode="notify") as layout:
         run.answer_seconds = SLOW_ANSWER_SECONDS
-        try:  # a question, wrongly asked, would be answered yes
-            moved = play(run, downloads, {**ANSWER_YES, "GE_AUTOBTN": TAP_B})
+        try:
+            moved = play(run, downloads, {"GE_AUTOBTN": TAP_B})
         finally:
             run.answer_seconds = 0
-        judge(run, "declined, launch 3", moved, verdicts.quiet_launch_results(moved, SLOW_ANSWER_SECONDS))
+        judge(run, "notify-move, launch 1", moved, verdicts.notified_results(moved, SLOW_ANSWER_SECONDS))
         make_due(layout)
         moved = play(run, downloads, PRESS)
-        judge(run, "declined, launch 4", moved, verdicts.pressed_results(moved))
+        judge(run, "notify-move, launch 2", moved, verdicts.pressed_results(moved))
 
 
 def move_replace(run, downloads: str) -> None:
     with on_an_image(run, run.app):
-        moved = play(run, downloads, ANSWER_YES, keep_look=True)
+        moved = play(run, downloads, keep_look=True)
         judge(run, "move-replace", moved, verdicts.replace_results(moved))
 
 
 def move_start(run, downloads: str) -> None:
     with on_an_image(run, run.new_app):
-        moved = play(run, downloads, ANSWER_YES)
+        moved = play(run, downloads)
         judge(run, "move-start", moved, verdicts.start_results(moved))
 
 
 def move_foreign(run, downloads: str) -> None:
     with on_an_image(run, run.foreign_app):
-        moved = play(run, downloads, ANSWER_YES)
+        moved = play(run, downloads)
         judge(run, "move-foreign", moved, verdicts.foreign_results(moved, archive.bundle_files(run.foreign_app)))
 
 
 def move_rollback(run, downloads: str) -> None:
     with on_an_image(run) as layout:
         placed = layout.destinations[0]
-        moved = play(run, downloads, ANSWER_YES, kill_at_restart=True)
+        moved = play(run, downloads, kill_at_restart=True)
         run.judge("move-rollback, the move", verdicts.killed_results(moved))
         for number in (1, 2):
             moved = play(run, downloads, frames=1, maybe_app=placed)
@@ -187,7 +180,7 @@ def move_rollback(run, downloads: str) -> None:
         moved = play(run, downloads, frames=1, maybe_app=placed)
         run.judge("move-rollback, start 3", verdicts.rolled_back_results(moved))
         make_due(layout)
-        moved = play(run, downloads, ANSWER_YES)
+        moved = play(run, downloads)
         judge(run, "move-rollback, the image's app again", moved, verdicts.old_again_results(moved))
 
 
@@ -199,5 +192,5 @@ def press_install(run, downloads: str) -> None:
     run.times("press-install", evidence)
 
 
-CASES = {"move": move, "declined": declined, "move-replace": move_replace, "move-start": move_start,
+CASES = {"move": move, "notify-move": notify_move, "move-replace": move_replace, "move-start": move_start,
          "move-foreign": move_foreign, "move-rollback": move_rollback, "press-install": press_install}

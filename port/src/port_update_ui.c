@@ -1,7 +1,7 @@
 /* The in-game updater's screens and worker (port_update_ui.h, FORK-095
  * UPD-003): the Updates option, the run on its own thread, the legal-screen
  * indicator and the file-select notice. The Updates page is
- * port_update_page.c and the offer to move the app port_update_offer_ui.c, which
+ * port_update_page.c and the move of the app port_update_offer_ui.c, which
  * use the run through port_update_run.h. The run itself is port_update.c's; the
  * paths, the log and the restart are port_update_startup.c's
  * (port_update_app.h). */
@@ -435,9 +435,6 @@ void portUpdateFrame(void)
     if (sStartMoved && inFrontEnd() && !busy()) {
         startMoved();
     }
-    if (portUpdateOfferUp() && (!inFrontEnd() || sFrames - sHeldAt > LAUNCH_HOLD_FRAMES)) {
-        portUpdateOfferDrop();  /* no legal screen shows it: a harness that goes elsewhere */
-    }
 #ifdef GE_UPDATE_TEST
     portUpdateOfferTestFrame();
 #endif
@@ -447,11 +444,6 @@ void portUpdateFrame(void)
 
 int portUpdateLegalHold(int pressed)
 {
-    if (portUpdateOfferUp()) {
-        sHeldAt = sFrames;
-        portUpdateOfferFrameHeld();
-        return 1;  /* also as it is answered, so that the press does nothing else */
-    }
     if (!sRun.launch || !busy()) {
         return 0;
     }
@@ -583,9 +575,4 @@ int portUpdateUiRule(void)
 void portUpdateUiStartHeld(int run)
 {
     start(run, 1, 1, 1);
-}
-
-void portUpdateUiReadState(void)
-{
-    readState();
 }

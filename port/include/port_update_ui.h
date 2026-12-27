@@ -29,10 +29,9 @@ void portUpdateLeaveStage(int next);
 #endif
 
 /* front.c's legal screen, each frame: 1 while the launch's Automatic run, or
- * the question whether to move the app (a Mac's, UPD-007), holds the screen.
- * pressed is player 1's buttons this frame (Esc, a click and every pad button
- * arrive as one), which skips a run unless the install has begun; the
- * question's dialog reads its input itself. */
+ * the check before a Mac app's move and then that move (UPD-007), holds the
+ * screen. pressed is player 1's buttons this frame (Esc, a click and every pad
+ * button arrive as one), which skips a run unless the install has begun. */
 int portUpdateLegalHold(int pressed);
 /* port_startup.c: the indicator's line i; NULL past the last or when no run
  * holds the screen. */

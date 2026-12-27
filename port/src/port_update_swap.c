@@ -64,9 +64,6 @@ void portUpdateStateRead(const char *path, struct PortUpdateState *state)
         state->no_swap[0] = '\0';
     }
     if (portUpdateKeyValue(text, "no_swap_id", value, sizeof(value))) state->no_swap_id = strtoull(value, NULL, 10);
-    if (portUpdateKeyValue(text, "move_declined", value, sizeof(value))) {
-        state->move_declined = (int) strtol(value, NULL, 10);
-    }
     if (!portUpdateKeyValue(text, "moved_to", state->moved_to, sizeof(state->moved_to))) {
         state->moved_to[0] = '\0';
     }
@@ -100,7 +97,6 @@ int portUpdateStateWrite(const char *path, const struct PortUpdateState *state)
     }
     n = addKey(text, sizeof(text), n, "no_swap", state->no_swap);
     n = addKey(text, sizeof(text), n, "no_swap_id", id);
-    n = addKey(text, sizeof(text), n, "move_declined", state->move_declined ? "1" : "");
     n = addKey(text, sizeof(text), n, "moved_to", state->moved_to);
     n = addKey(text, sizeof(text), n, "moved_from", state->moved_from);
     return n < sizeof(text) && portUpdateMakeParents(path) && portUpdateWriteFile(path, text, n);

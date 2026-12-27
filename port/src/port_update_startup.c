@@ -26,7 +26,6 @@
 #include "port_update.h"
 #include "port_update_app.h"
 #include "port_update_files.h"
-#include "port_update_offer.h"
 #include "port_whats_new.h"   /* FORK-117 */
 
 extern const char *portRootPath(const char *name);
@@ -268,11 +267,6 @@ void portUpdateTestHold(const char *name)
 #endif
 
 #ifdef GE_UPDATE_TEST
-int portUpdateTestAnswer(void)
-{
-    return portUpdateOfferTestAnswer(getenv("GE_UPDATE_TEST_ANSWER"));
-}
-
 int portUpdateTestPress(void)
 {
     const char *value = getenv("GE_UPDATE_TEST_PRESS");
