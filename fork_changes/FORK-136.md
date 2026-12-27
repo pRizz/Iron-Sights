@@ -3516,7 +3516,10 @@ the rule under "CHALLENGE ENDED" above, after the owner's Runway run.
   `build/lp64/gate` and `build/lp64/gate-video`, the second with the
   client: 411 and 513 files compiled with none failed, `OK: 0
   narrowings`, `OK: 3 unprototyped calls in 3 files, all allowed` and
-  `OK: 122 pointer-only types, as pinned`. On the host
+  `OK: 122 pointer-only types, as pinned`. Run again on 2026-12-27
+  with the change on top of the Mission Status Mark (FORK-147): 412
+  and 516 files, none failed, and the same three lines; the harness
+  passes there at both widths too. On the host
   `lp64_casts.py check` (24 casts, all allowed) and
   `lp64_overlays.py check --no-defects` (1,670 sites, all reviewed)
   pass. `gate-mingw`, which has no client, was not built. The 32-bit
