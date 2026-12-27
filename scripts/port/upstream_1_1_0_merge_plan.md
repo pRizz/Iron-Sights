@@ -456,7 +456,7 @@ mark a milestone done without it.
 
 | ID | Status | Notes |
 |---|---|---|
-| UPS-000 | In progress | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe is built and run on the Windows laptop against SDL3 3.4.2 and 3.4.18: B1 to B4, B6 and B7 are answered with no stop, B8 says pin 3.4.18, and B5 is answered in part. Still to do: the browser probe on the owner's tablet and with the owner's hands (pointer lock, touch, a controller); the Mac and Apple TV probes, not written, which need a session on the owner's Mac. |
+| UPS-000 | In progress | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe is built and run on the Windows laptop against SDL3 3.4.2 and 3.4.18: B1 to B4, B6 and B7 are answered with no stop and B8 says pin 3.4.18. It was then run in the owner's Chrome and on the owner's tablet (WebKit): the same answers, pointer lock and touch arrive, and at creation SDL3 gives a canvas the page sizes by CSS that CSS size, so the game sets its size afterwards. Still to do: a gamepad in a browser and the tone by ear; the Mac and Apple TV probes, not written, which need a session on the owner's Mac. |
 | UPS-001 | Not started | |
 | UPS-002 | Not started | |
 | UPS-003 | Not started | |

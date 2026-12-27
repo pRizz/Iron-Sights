@@ -294,6 +294,16 @@ class ProbeHandler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
 
+class ProbeServer(http.server.ThreadingHTTPServer):
+    """A refused certificate or a plain request on the https port is a line, not a traceback."""
+
+    def handle_error(self, request, client_address):
+        error = sys.exc_info()[1]
+        if not isinstance(error, (ssl.SSLError, ConnectionError)):
+            return super().handle_error(request, client_address)
+        print(f'serve: {client_address[0]}: {getattr(error, "reason", None) or type(error).__name__}', flush=True)
+
+
 def serve(address, port, minutes):
     built = [folder for folder in sorted((WORK / 'web').glob('*')) if (folder / 'probe.wasm').exists()]
     if not built:
@@ -301,11 +311,11 @@ def serve(address, port, minutes):
     for folder in built:
         shutil.copyfile(PROBE / 'probe_web.html', folder / 'index.html')
     handler = functools.partial(ProbeHandler, directory=str(WORK / 'web'))
-    servers = [http.server.ThreadingHTTPServer((host, port), handler) for host in ('127.0.0.1', address)]
+    servers = [ProbeServer((host, port), handler) for host in ('127.0.0.1', address)]
     places = [f'http://localhost:{port}', f'http://{address}:{port}']
     if shutil.which('openssl'):
         key, cert = certificate(address)
-        secure = http.server.ThreadingHTTPServer((address, port + 1), handler)
+        secure = ProbeServer((address, port + 1), handler)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(cert, key)
         # The handshake is left to each connection's own thread, so that a

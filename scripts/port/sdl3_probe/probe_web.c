@@ -259,10 +259,11 @@ static void canvas_report(const char *when)
 static void canvas_steps(int askedWidth, int askedHeight)
 {
     static int afterCreate[2], afterSet[2];
+    static double cssAtCreate[2];
     double css[2];
     int now[2];
     if (sFrame == 1) {
-        canvas_size(&afterCreate[0], &afterCreate[1], &css[0], &css[1]);
+        canvas_size(&afterCreate[0], &afterCreate[1], &cssAtCreate[0], &cssAtCreate[1]);
         canvas_report("after SDL_CreateWindow");
     } else if (sFrame == 120) {
         SDL_SetWindowSize(sWindow, 800, 450); /* the game's portWebResizeFramebuffer */
@@ -276,12 +277,15 @@ static void canvas_steps(int askedWidth, int askedHeight)
     } else if (sFrame == 260) {
         canvas_size(&now[0], &now[1], &css[0], &css[1]);
         canvas_report("after the page changed its CSS size");
-        answer("B4", afterCreate[0] == askedWidth && afterCreate[1] == askedHeight && afterSet[0] == 800 &&
-                     afterSet[1] == 450 && now[0] == 800 && now[1] == 450,
-               "GL %s; canvas pixels %dx%d as asked at creation, %dx%d after SDL_SetWindowSize(800, 450), %dx%d "
-               "after the page changed the CSS size to %.0fx%.0f",
-               (const char *)glGetString(GL_VERSION), afterCreate[0], afterCreate[1], afterSet[0], afterSet[1],
-               now[0], now[1], css[0], css[1]);
+        /* The answer rests on the size set after creation, which is how the
+         * game sets it. At creation SDL3 gives a canvas that the page sizes
+         * by CSS that CSS size, whatever was asked (Emscripten_CreateWindow,
+         * external_size); the line gives all three for the reader to see. */
+        answer("B4", afterSet[0] == 800 && afterSet[1] == 450 && now[0] == 800 && now[1] == 450,
+               "GL %s; canvas pixels %dx%d at creation (%dx%d asked, CSS %.0fx%.0f), %dx%d after "
+               "SDL_SetWindowSize(800, 450), %dx%d after the page changed the CSS size to %.0fx%.0f",
+               (const char *)glGetString(GL_VERSION), afterCreate[0], afterCreate[1], askedWidth, askedHeight,
+               cssAtCreate[0], cssAtCreate[1], afterSet[0], afterSet[1], now[0], now[1], css[0], css[1]);
     }
 }
 

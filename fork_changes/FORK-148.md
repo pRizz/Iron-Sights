@@ -86,16 +86,28 @@ headers lack. What it found, in the app's browser pane (Chromium):
   functions reach a pause on paper, mostly through `SDL_ShouldInit >
   SDL_Delay`, so more of the game would be instrumented than with SDL2.
 
-Not done: the browser probe on the owner's tablet and with the owner's
-hands (pointer lock, which the app's browser pane refuses, touch and a
-controller); the Mac and Apple TV probes, which are not written and need a
-session on the owner's Mac. The probe's builds stay in the ignored
-`build/sdl3-probe` for the tablet sitting. For that sitting
-`sdl3_probe.py serve` puts them on the laptop's network address for a set
-time, over http and over https with a throwaway certificate, and keeps the
-lines each device's page sends back in `build/sdl3-probe/sitting`; the page
-also prints what the browser itself offers and sees. It was started on
-2026-12-27 and checked from the laptop; no device's report is recorded yet.
+For the owner's sitting `sdl3_probe.py serve` puts the built probes on the
+laptop's network address for a set time, over http and over https with a
+throwaway certificate, and keeps the lines each device's page sends back in
+`build/sdl3-probe/sitting`; the page also prints what the browser itself
+offers and sees. The owner ran the 3.4.18 build that day in Chrome on the
+laptop and on an iPad (Chrome there, which is WebKit):
+
+- The automated answers were the same on both as in the first run.
+- Pointer lock works in Chrome; the tablet's browser has no pointer lock,
+  and a touch arrives there, both as a touch and as a mouse SDL3 makes from
+  it.
+- At creation SDL3 gives a canvas that the page sizes by CSS that CSS size
+  as the window's size, whatever was asked; a size set afterwards with
+  `SDL_SetWindowSize` is kept. The tablet showed it and Chromium at a
+  narrow viewport confirmed it. The probe's canvas answer was changed to
+  rest on the size set afterwards, since that is how the game sets it.
+
+Not done: a gamepad in a browser, which neither device reported, and the
+tone by ear; the Mac and Apple TV probes, which are not written and need a
+session on the owner's Mac. The probe's builds and the sitting's reports
+are in the ignored `build/sdl3-probe`; the answers and the lines they rest
+on are in UPS-000's plan.
 
 When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and
