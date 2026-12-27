@@ -1952,3 +1952,115 @@ test makes the undo of a refused place fail.
 passed, 2 skipped by name, 0 failed.
 The Linux containers' 64-bit gate, the harness at 32 bits or under GCC, and a
 Windows build were not run for this entry.
+
+**UPD-007 Task 5: where the app goes, and the run that moves it (2026-12-26).**
+A run with `env->move` set (`struct PortUpdateMove`: the folders, how an app's
+build is read, who hears a note) installs the new build in one of those
+folders instead of over the running app. The game does not set it yet; its
+real folders and the question on screen are later tasks'. Without it nothing
+changes, and only a bundle moves.
+
+`portUpdateMoveDest` ([`port_update_move.c`](../port/src/port_update_move.c))
+asks the folders in order and takes the first that can have the app. For one
+folder, "next" meaning that the following one is asked:
+
+1. The app's path there is the running app's: next. The two are compared as
+   files, so a link, `..`, a doubled separator or another case is seen
+   through, and by their folders when the running app has been taken away.
+2. The folder is missing: its parent is judged instead, which must be a real
+   folder and not a link. A link to nothing, or a file, is no missing folder.
+3. The folder, or that parent, cannot be written and searched: next.
+4. It is not on the disk of `Data/Updates/` (of the data root, before the
+   first run has made that): next.
+5. Nothing is at the app's path: it goes there (`EMPTY`).
+6. What is there is not a real folder, or its signature is refused: next, and
+   the note `left alone: <app> (<reason>)`.
+7. It is of the release's build or newer: it is to be started (`START`).
+8. It cannot be written: next. Otherwise it is replaced (`REPLACE`).
+
+A destination is known by its resolved path, as `realpath` gives it, and by
+nothing else: that is what the rule gives out, what is placed and journalled,
+and what `placed`, `moved_to` and the log's lines name. The started app knows
+itself by that path (`port_macos.c`), and its starts, its confirmation and its
+rollback count only when the journal has the same spelling. With a linked
+`~/Applications` the folder's own spelling left the install never confirmed
+and every later update held back. For a folder still to be made the parent is
+resolved and the folder's name added, which is the path it then has. An app
+that is there already is named as the disk names it, since a disk that ignores
+case may have it as `iron sights.app` and an exchange keeps that. A folder or
+an app with no resolved path, or with one that does not fit, is passed over,
+never cut short.
+
+The rule only looks. A run asks it once, after a newer build is found and
+before anything is downloaded, and by its answer:
+
+| Answer | The run |
+|---|---|
+| `NONE` | fails, `no folder can take the app`; no package is asked for |
+| `START` | ends as installed, `build <N> is already at <app>`, N being that app's own build; nothing is downloaded, placed or journalled |
+| `EMPTY`, `REPLACE` | goes on as an install does (another copy's journal, the download, staging and signature, the front end's leave), then places the app |
+
+The placing asks the rule again from the first folder, makes a missing folder,
+and calls `portUpdatePlaceBundle`; an older app is kept at the release's
+`previous` until the new one is confirmed. `placed build <N> at <app>` ends
+it. When the system refuses a folder, the same staged app goes to the next one
+by the same rule. When the last has refused, the staged app and the release's
+folder are deleted and the run fails with that refusal's words. Any other
+failure ends the run at once and nothing more is placed or removed, because
+the journal may still be live. A folder made for the app stays, empty, if the
+system then refuses to put the app in it: nothing is deleted at a destination.
+
+After an installed result `move->placed` is the app to start, and `state.txt`
+has it as `moved_to` and the running copy as `moved_from`. That is so for an
+app that was there already too: the game goes on from that place either way,
+and the Updates page's lines about it are then true. The running app is not
+written, renamed or deleted, and the "cannot replace itself" mark is not set,
+changed or cleared. The copy left behind, run again, starts the moved app, or
+replaces it when it is older than the release, never the other way round.
+
+Known limits. An app that macOS runs from a translocated path is seen on
+another disk than the original it was copied from, so the rule would not know
+the original as the running app. This is from reading, not measured. And the
+first folder's refusal is not in the log when a later folder takes the app.
+
+The other files: the new `port_update_move.h`; `port_update.h` (the struct,
+and `PORT_UPDATE_PATH`, moved from `port_update_files.h`); `port_update.c`
+(three calls); `CMakeLists.txt`; the plan's list of files
+([`self_update_plan.md`](../scripts/port/self_update_plan.md)); the tests
+[`test_update_dest.c`](../scripts/port/test_update_dest.c) (the rule),
+[`test_update_dest_run.c`](../scripts/port/test_update_dest_run.c) (the runs,
+with the exchange and with the two renames) and `test_update_dest.h`; the
+harness's `test_update.sh`, `test_update.c` and `test_update.h`; and
+`update_fixture.py`, whose installs went from 600 to 700.
+
+Validation. With a stub for the rule and no call from the run,
+`bash scripts/port/test_update.sh` failed 130 checks; with the code it passes
+on the Mac (64-bit), and no earlier test was changed. In local Linux
+containers it passes at 64 bits on aarch64 (GCC 13), as root and as another
+user, and at 32 and 64 bits on x86_64 (GCC 13), where only the two renames
+run. 21 changes that each break one part of the code were tried: 20 fail the
+harness, one after a check for it was added, and the other (a folder that can
+be written but not searched) changes nothing, since the look at the app's path
+fails there too. No Mac offers a second disk to write to, so
+the disk rule is tested with `Data/Updates/` said to be `/dev`.
+`port_update_move.c`, `port_update.c` and the two test files compile with
+MinGW's i686 compiler, `-Wall -Wextra -Werror`; the game was not built for
+Windows. `bash scripts/port/test_macos_host.sh`, PASS (64-bit).
+`build/mac/update-test` (`GE_MAC_UPDATER=ON`, `GE_UPDATE_TEST=ON`) rebuilt and
+`update_e2e_macos.py` run with the ROM: its seven cases, 139 of 139 checks in
+151 s; none of them moves an app. `bash scripts/port/macos_harnesses.sh`, 70
+passed, 2 skipped by name, 0 failed. The Linux containers' 64-bit gate was not
+run for this entry.
+
+The resolved path was a fix after review, its tests written first: 57 checks
+failed on the Mac before it. They move through a folder given by a link, with
+`//`, `/./` and `..`, into a missing folder whose parent is reached through a
+link, and over an app whose name has another case on the disk; then the app,
+started from its resolved path, confirms build 200, the journal goes and its
+next update installs. A link to itself and a folder too deep for the app's
+path are passed over; the second was seen to fail before the fix on Linux
+only, where the system's own limit does not come first. The harness passes
+again on the Mac (64-bit), and in the containers under GCC 13 at 64 bits on
+aarch64 and at 32 and 64 bits on x86_64, as root and as another user;
+`test_macos_host.sh` and `macos_harnesses.sh` give the same results as above.
+`port_update.c` was not touched, so the end-to-end cases were not run again.

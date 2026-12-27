@@ -108,4 +108,8 @@ int moveKept(const struct PortUpdateState *state);
 /* test_update_place.c: an install at another path than the running app's. */
 void runPlaceTests(void);
 
+/* test_update_dest.c: which folder a move goes to, and (test_update_dest_run.c)
+ * the run that moves. */
+void runDestTests(void);
+
 #endif

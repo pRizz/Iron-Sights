@@ -8,6 +8,7 @@
 #include "port_update.h"
 #include "port_update_bundle.h"
 #include "port_update_files.h"
+#include "port_update_move.h"
 
 #define SMALL_LIMIT (64u * 1024u)
 #define PACKAGE_LIMIT (512u * 1024u * 1024u)
@@ -405,8 +406,8 @@ static int installPackage(struct Run *run, char *msg, size_t msgsize)
     return ok;
 }
 
-/* The whole app: staged, its signature asked for, and swapped. Returns the run's
- * enum PortUpdateResult. */
+/* The whole app: staged, its signature asked for, and swapped or moved. Returns
+ * the run's enum PortUpdateResult. */
 static int installBundle(struct Run *run, char *msg, size_t msgsize)
 {
     const struct PortUpdateEnv *env = run->env;
@@ -438,6 +439,10 @@ static int installBundle(struct Run *run, char *msg, size_t msgsize)
         run->state.last_check = run->lastCheck;  /* so the next launch does not wait */
         snprintf(msg, msgsize, "build %ld waits for the next launch", run->release.build);
         return PORT_UPDATE_AVAILABLE;
+    }
+    if (env->move != NULL) {  /* the running app stays as it is, its mark too */
+        return portUpdateMovePlace(env, &run->paths, &run->state, app, run->tagDir, run->release.tag,
+                                   run->release.build, msg, msgsize) ? PORT_UPDATE_INSTALLED : PORT_UPDATE_FAILED;
     }
     ok = portUpdateSwapBundle(env, &run->paths, app, run->tagDir, run->release.tag, run->release.build, msg,
                               msgsize);
@@ -515,6 +520,9 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
 
     memset(&run, 0, sizeof(run));
     run.env = env;
+    if (env->move != NULL) {
+        env->move->placed[0] = '\0';
+    }
     if (!eligible(&run, msg, msgsize)) {
         return PORT_UPDATE_NOT_ELIGIBLE;
     }
@@ -559,6 +567,11 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
     if (cancelled(env)) {
         say(msg, msgsize, "cancelled before the download", NULL);
         return finish(&run, PORT_UPDATE_CANCELLED, msg);
+    }
+    if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE && env->move != NULL &&
+        !portUpdateMoveBegin(env, &run.paths, &run.state, run.flavor->folder, run.release.build, &result, msg,
+                             msgsize)) {
+        return finish(&run, result, msg);
     }
     if (run.flavor->kind == PORT_UPDATE_KIND_BUNDLE && !bundleMayInstall(&run, &result, msg, msgsize)) {
         return finish(&run, result, msg);

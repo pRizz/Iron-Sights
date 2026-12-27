@@ -601,6 +601,7 @@ int main(int argc, char **argv)
     runGateTests();
     runMoveTests();
     runPlaceTests();
+    runDestTests();
     if (sFailures != 0) {
         fprintf(stderr, "test_update: %d check(s) failed\n", sFailures);
         return 1;

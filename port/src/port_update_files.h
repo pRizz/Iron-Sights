@@ -4,7 +4,7 @@
  * port_update.c and the ROM-free harness. */
 #include <stddef.h>
 
-#define PORT_UPDATE_PATH 1200
+#include "port_update.h"  /* PORT_UPDATE_PATH */
 
 int portUpdateExists(const char *path);
 int portUpdateIsExecutable(const char *path);
