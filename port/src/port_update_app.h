@@ -18,6 +18,14 @@ void portUpdateAppNote(const char *fmt, ...);
 /* Starts the build the files now hold with this run's arguments and ends
  * this one; returns only when that is impossible. */
 void portUpdateAppRestart(void);
+/* The move this platform offers, for a run's env->move; NULL for none, as
+ * everywhere but on a Mac. The same struct every time; a run clears its placed. */
+struct PortUpdateMove *portUpdateAppMove(void);
+/* Becomes the game in the app at APP, with this run's arguments. Returns
+ * only when that is impossible, having said so. Never call it while an update
+ * run of this process is in progress: it releases that run's lock. Call it
+ * after the run was collected. */
+void portUpdateAppStart(const char *app);
 /* What portUpdateStartup decided the launch should run; *force is set for
  * --update-now, which ignores the throttle. */
 int portUpdateAppLaunch(int *force);

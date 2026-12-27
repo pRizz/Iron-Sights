@@ -27,7 +27,9 @@
 # Wheel binds; and, from test_tvos_root.c, the tvOS app's flat bundle and
 # its root in Library/Caches (TV-003 Task 1); and, from test_macos_update.c
 # (UPD-006 Task 4), port/src/port_macos_update.c's three functions for the
-# in-game updater, on small apps made and signed ad hoc here.
+# in-game updater, on small apps made and signed ad hoc here; and, from
+# test_macos_update_move.c (UPD-007 Task 6), the home, the Applications
+# folders and the app's build a move asks that file for.
 # The file compiles only on macOS, so elsewhere this harness says so and
 # passes. A Mac has no 32-bit half (harness_widths.sh).
 set -euo pipefail
@@ -124,6 +126,14 @@ for width in $widths; do
         'int main(void) { return 0; }' >"$work/universal.c" # a file: stdin serves only the first -arch
     "$compiler" -arch arm64 -arch x86_64 "$work/universal.c" -o "$work/programs $width/universal"
     "$work/update$width" "$work/update $width" "$work/programs $width"
+    # What a move asks the system (UPD-007 Task 6): the home, the two
+    # Applications folders for it, as strings only, and an app's build.
+    # shellcheck disable=SC2046  # harness_flags prints separate flags
+    "$compiler" $(harness_flags "$width") -std=gnu11 -Wall -Wextra -Werror -Iport/include \
+        scripts/port/test_macos_update_move.c port/src/port_macos_update.c port/src/port_macos.c \
+        port/src/port_macos_data.c -framework CoreFoundation -framework Security -o "$work/move$width"
+    mkdir "$work/move $width"
+    "$work/move$width" "$work/move $width" "$work/programs $width/one"
     # Which Apple builds show the HDR rows (MAC-007, TV-006): the Mac and the
     # Apple TV show HDR Output and HDR Brightness, never the rows in nits;
     # a comparison build of either shows none. The fourth figure is HDR

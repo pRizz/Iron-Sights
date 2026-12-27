@@ -176,6 +176,36 @@ int portMacCodeMeets(const char *app, const char *maybe_reference, char *reason,
 int portMacAppReplaceable(const char *app);
 int portMacSameDisk(const char *a, const char *b);
 
+/* A move's questions (UPD-007 Task 6), in the same file.
+ *
+ * portMacHomeFolder: the player's home as the data root finds it (main.c):
+ * HOME when it is absolute, else the folder the system names, else NULL.
+ *
+ * portMacSystemHomeFolder: the home the system names for this user, whatever
+ * HOME says, else NULL.
+ *
+ * portMacIsApplicationsFolder: 1 when folder is, or lies inside,
+ * "/Applications" or home's "Applications" (home NULL or relative: only the
+ * former), by any spelling or link, letter case aside, whether or not the two
+ * folders are there yet; and 1 when that cannot be told (a relative folder, a
+ * link to nowhere, a part that cannot be read). It only reads. A test build
+ * refuses such a folder.
+ *
+ * portMacApplicationsFolder: folder INDEX of those a player keeps apps in,
+ * ending in a separator, written to out: 0 "/Applications/", 1
+ * "<home>/Applications/". 1 when written; 0, leaving out alone, past the last,
+ * when it does not fit in size bytes, or for 1 without an absolute home. It
+ * reads no file.
+ *
+ * portMacAppBuild: CFBundleVersion of the Info.plist of the app at app, as a
+ * number; 0 when it cannot be read, is not a string of digits or does not fit
+ * a long, and for a link at app. The app is not loaded as code. */
+const char *portMacHomeFolder(void);
+const char *portMacSystemHomeFolder(void);
+int portMacIsApplicationsFolder(const char *folder, const char *home);
+int portMacApplicationsFolder(int index, const char *home, char *out, size_t size);
+long portMacAppBuild(const char *app);
+
 #ifdef GE_VIDEO
 /* The system pointer over the game's window (MAC-002). SDL hides it by
  * giving the window an invisible cursor image, and macOS 27 draws its arrow
