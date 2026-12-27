@@ -2609,8 +2609,9 @@ its work folder.
   the game. What the window and the Dock did then was not noticed.
 - *Decided by the owner; built the same day* (the next paragraphs). The
   question becomes the game's own dialog over the dimmed legal screen, with
-  three answers: Move and Update, Later, Don't Ask Again. Later is lit first
-  and is Esc's and B's answer; it keeps nothing, and only Don't Ask Again
+  three answers: Move and Update, Later, Don't Ask Again. Later was lit first
+  (Move and Update since the owner's next decision, at the end of this
+  entry) and is Esc's and B's answer; it keeps nothing, and only Don't Ask Again
   writes `move_declined`. This settles the final review's gate on a press made
   for the skip prompt. The design is in [the
   plan](../scripts/port/self_update_plan.md), under "The question as a
@@ -2630,7 +2631,8 @@ Behind `GE_MAC_UPDATER` as the rest: no release has it.
   and, over it, a sheet with a thin gold border holding three centred lines
   ("Build N is out. This copy cannot / update itself where it is. / Move it
   to Applications and update?") and three answers: **Move and Update**,
-  **Later**, **Don't Ask Again**. Later is lit first. The four small lines
+  **Later**, **Don't Ask Again**. Later was lit first as these tasks built
+  it; Move and Update is since the same day (below). The four small lines
   in the legal screen's gap, their 0.7 scale and the code that named keys
   for them are removed (`portUpdateOfferLine`, `controlFor`, `boundTo`,
   `portUpdateOfferAcceptKeys`, `portUpdateOfferAnswer`, the button macros,
@@ -2645,7 +2647,9 @@ Behind `GE_MAC_UPDATER` as the rest: no release has it.
   first 30 frames: the dialog is not ticked then.
 - *Inputs, as the folder menus' dialog reads them.* Keyboard, on the shipped
   layout: A and D step the lit answer, one step a press (they are C left and C
-  right), and, with W and S, move the pointer; the arrow keys do nothing here;
+  right), and, with W and S, move the pointer; the arrow keys did nothing
+  here as these tasks built it, and step the answers since the same day
+  (below);
   Enter or E gives the lit answer; Esc, Q or `[` says Later. While the pointer
   is over an answer it lights that answer whenever it moves, so a step by A or
   D is lost there; it starts under the sheet, clear of them. An N64-style
@@ -2817,3 +2821,58 @@ Kept, ignored by Git: `build/mac/update-test`, rebuilt at d382c882, for the
 owner's sitting; `build/mac/update-test-dialog.bmp` and `.png`, the dialog's
 picture (made from the ROM: never commit it); and `build/mac/update-probe`.
 What is left is in the plan, under "What the dialog leaves for it".
+
+**The move question: Move and Update lit first, and the arrow keys
+(2026-12-27).** The owner, before any run of the dialog in a window: "Let's
+allow the arrow keys to work and make the Move and Update option the default
+selected option" (decision 12 in [the
+plan](../scripts/port/self_update_plan.md)). Behind `GE_MAC_UPDATER` as the
+rest: no release has it.
+
+- *The lit answer.* Move and Update is lit when the dialog opens
+  (`PORT_UPDATE_OFFER_LIT` 0; it was Later). The answers, their order and
+  what each does are unchanged: Esc, a right click or a controller's B
+  still says Later whichever is lit, Later keeps nothing, and only Don't
+  Ask Again is kept. What changes for a player: after the first half
+  second, in which no answer counts, Enter, a left click or a controller's
+  A given without choosing starts the move, where it said Later before.
+  The owner was told so before deciding.
+- *The arrow keys.* A new press of Left or Right steps the lit answer one
+  place, stopping at the ends, once a press, with the dialog's click. Up
+  and Down are not read: the answers are one row. In this question alone:
+  its own file reads the two keys (`stepByArrows` in
+  `port/src/port_update_offer_ui.c`, the edge rule
+  `portUpdateOfferArrowStep` in `port/src/port_update_offer.c`) and steps
+  the dialog through one more function of the door, `portFrontDlgStep`
+  (`port/include/port_front_dialog.h`, eleven lines in `src/game/front.c`;
+  `portDlgTick` is untouched). The folder menus' dialogs do not hear the
+  arrow keys, as before; that is a choice made while building, the owner's
+  to change.
+- *Its guards.* The keys are followed from the question's first frame and
+  step only once the half second is over, so a key held from before steps
+  nothing. An arrow the player has bound to a control the dialog already
+  hears (C left or right, the D-pad, confirm, cancel and the like) is left
+  to that control, so one press never steps twice or steps and confirms.
+  Nothing is read in a run that takes no input (`GE_NOINPUT`), and nothing
+  steps while the console is open.
+- *Inputs now.* Keyboard: Left and Right, or A and D, step the answers;
+  Enter or E gives the lit one; Esc, Q or `[` says Later. Mouse and
+  controller as before. Touch: the browser build has no updater.
+- *Ran, hidden, on one Mac.* `test_update.sh` PASS, with tests for the lit
+  answer, the edge rule and the bound-key lookup; all fourteen end-to-end
+  cases, 341 of 341 in 333 s; the release, headless and video trees build
+  with the changed `front.c` and no compiler warning; `macos_harnesses.sh`,
+  70 passed, 2 skipped by name. Scripted button presses on the dialog, from
+  a scratch script that is not kept: A alone gave yes; B later; C right
+  then A later; C right twice then A don't ask again; A held from the first
+  poll through the half second no answer, and a new A after it yes.
+- *Not run.* No run has pressed an arrow key: a hidden run takes no key,
+  so the rule's tests and reading are the evidence until the owner's
+  sitting. A tap that goes down and up between two frames is missed.
+- *Known and left.* An arrow the player has bound both to C left or right
+  and to the stick does nothing here while an N64-style controller is in
+  player 1's place, as A and D do nothing then. The list of controls the
+  dialog hears is written out in `dialogHears`; a control renamed in the
+  bind tables (`sBindInfo`, `sPortActs`) would drop out of that guard
+  without a failing test.
+

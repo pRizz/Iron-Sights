@@ -492,7 +492,17 @@ other desktops: few players do that, so most play old builds.
     Later; Later keeps nothing, so the next launch that finds a build asks
     again ("Later, or Don't Ask Again"). This settles the gate the final
     review left on a press meant for the skip prompt
-    ([the gates](#milestones-1), under UPD-008).
+    ([the gates](#milestones-1), under UPD-008). Decision 12 changed which
+    answer is lit.
+12. **Move and Update is lit first, and the arrow keys step the answers**
+    (2026-12-27, before any run of the dialog in a window): "Let's allow
+    the arrow keys to work and make the Move and Update option the default
+    selected option". The owner was told what it changes: after the half
+    second in which no answer counts, a stray Enter, a controller's A or a
+    click starts the move; Esc, B and a right click still say Later, and
+    Later still keeps nothing. So decision 11's settlement of the gate now
+    rests on the half second and on Esc alone, not on the lit answer
+    ([the gates](#milestones-1)).
 
 Both are designed under [The question as a dialog](#design-1), which the
 owner approved on 2026-12-27 ("Build the question as a dialog"), and are
@@ -815,18 +825,21 @@ from what follows, "As built" at the end says how.
   again, at full size: the four lines and their 0.7 scale go
   (`port/src/port_startup.c`).
 - *The answers.* Left to right: **Move and Update**, **Later**, **Don't Ask
-  Again**. The lit one starts on Later. It is changed as in the game's dialog:
-  on the shipped keyboard layout with A and D, one step a press (the arrow
-  keys do nothing here), with a controller's C buttons, or with the pointer
-  moved onto an answer. Enter or E, a left click, or a controller's A, Z or
+  Again**. The lit one starts on Move and Update (decision 12; it started on
+  Later until then). It is changed as in the game's dialog: on the shipped
+  keyboard layout with A and D, one step a press, with a controller's C
+  buttons, or with the pointer moved onto an answer; and, in this question
+  alone, with the Left and Right arrow keys (decision 12). Enter or E, a left click, or a controller's A, Z or
   Start gives the lit answer; Esc, Q, `[`, a right click, or whatever else
   presses B, says Later whichever is lit. "As built" has the detail. The
   dialog names no keys, so the lines that named them go (`controlFor`,
   `portUpdateOfferAcceptKeys`, `portUpdateOfferLine`).
 - *A correction to what the owner was shown.* The card said a click counts
   only on an answer. The game's dialog does not work so: a click gives the
-  lit answer wherever the pointer is. That is kept (a drafting call), since
-  the lit answer starts on Later: a stray click, Enter or Esc all say Later.
+  lit answer wherever the pointer is. That is kept (a drafting call). While
+  the lit answer started on Later a stray click, Enter or Esc all said
+  Later; since decision 12 a stray click or Enter after the first half
+  second starts the move, and Esc or a right click says Later.
 - *What each answer does.* Move and Update is today's yes. Later closes the
   dialog and lets the legal screen go on; nothing is fetched and nothing is
   written, and the next launch whose check is due and finds a build asks
@@ -836,8 +849,9 @@ from what follows, "As built" at the end says how.
   reach every answer (AGENTS.md, input idioms). The menu's pointer is shown
   while the dialog is up.
 - *The settle time stays* (a drafting call): no answer counts in the dialog's
-  first half second. It no longer has to stop a stray press, which now costs
-  nothing; it stops one press from both skipping the check and confirming.
+  first half second. It stops one press from both skipping the check and
+  confirming, and since decision 12 it is all that stands between a press
+  made for the screen before and the move.
 - *The test build's answer* becomes `GE_UPDATE_TEST_ANSWER=yes|later|never`;
   `no` goes. The end-to-end `declined` case becomes: Later, and nothing is
   fetched or written; a launch made due asks again; Don't Ask Again, kept; a
@@ -874,8 +888,9 @@ from what follows, "As built" at the end says how.
     `port/src/video.c` and `port/src/joy_port.c`, `portDlgTick` and
     `menu_init` in `src/game/front.c`). A and D step the lit answer left and
     right, one step a press: they are C left and C right. They are the Move
-    keys too, so with W and S they also slide the pointer. The arrow keys do
-    nothing. Enter (the main one, not the keypad's) or E gives the lit
+    keys too, so with W and S they also slide the pointer. The arrow keys
+    did nothing until decision 12 (below). Enter (the main one, not the
+    keypad's) or E gives the lit
     answer; Esc, Q or `[` says Later. A left click gives the lit answer and a
     right click says Later, wherever the pointer is. The pointer starts under
     the sheet, where A and D step cleanly. While it is over an answer it
@@ -899,6 +914,22 @@ from what follows, "As built" at the end says how.
     harness gets there) drops the question, with a line in the log.
   - `GE_UPDATE_TEST_ANSWER` takes `yes`, `later` or `never`; the
     end-to-end `declined` case has the four launches given above.
+  - Decision 12, as built. `PORT_UPDATE_OFFER_LIT` is 0: Move and Update
+    is lit when the dialog opens. A new press of the Left or Right arrow
+    key steps the lit answer one place, stopping at the ends, once a press
+    and with the dialog's click; Up and Down are not read. Only this
+    question does it: the question's own file reads the two keys
+    (`stepByArrows` in `port/src/port_update_offer_ui.c`) and steps the
+    dialog through one more function of the door (`portFrontDlgStep`), so
+    the folder menus' dialogs are as they were. The keys are followed from
+    the question's first frame and step only once the half second is over,
+    so one held from before steps nothing. An arrow the player has bound to
+    a control the dialog already hears is left to that control, so one
+    press never steps twice. Nothing is read in a run that takes no input,
+    and nothing steps while the console is open. By reading and by the
+    rule's tests: no hidden run can press a key, so the owner's sitting is
+    the arrow keys' first run. A tap that goes down and up between two
+    frames is missed.
   - Not done: the three answers by a person's keyboard, mouse and
     controller, and the dialog's size in the other text styles.
 
@@ -1107,8 +1138,13 @@ turned on:
 
 Three gates, each to be passed before the updater is turned on:
 
-- **Settled by the owner on 2026-12-27 (decision 11, built): Later is the
-  lit answer and Esc's, and keeps nothing.** The gate as the review left it:
+- **Settled by the owner on 2026-12-27 (decision 11, built; changed by
+  decision 12 the same day): Later is Esc's answer and keeps nothing, and
+  Move and Update is the lit one.** A press made for the skip prompt by Esc,
+  a right click or a controller's B costs nothing. One by Enter, a left
+  click or a controller's A, made more than half a second after the
+  question appears, starts the move: the owner chose that knowing it. The
+  gate as the review left it:
   the owner decides, before UPD-008 turns the updater on, how a press made
   for the skip prompt is kept from answering. The held check says "Press Esc
   or click to skip" ("Press any button to skip" for a controller), and the

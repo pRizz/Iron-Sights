@@ -32,7 +32,9 @@ and "UPD-007 in a window".
 ## Global Constraints
 
 - The answers, left to right, with these exact texts: `Move and Update`,
-  `Later`, `Don't Ask Again`. The lit answer starts on `Later`.
+  `Later`, `Don't Ask Again`. The lit answer starts on `Later` (as these
+  tasks built it; on `Move and Update` since the owner's decision 12 of the
+  same day, built after them).
 - The question, three lines: `Build <N> is out. This copy cannot`,
   `update itself where it is.`, `Move it to Applications and update?`.
 - Esc, or anything else that presses B, says Later whichever answer is lit.
