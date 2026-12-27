@@ -18,6 +18,7 @@ Each updates from the real latest release over the network. The run stops each c
 Data/Updates/log.txt shows its end: Automatic installed, restarted and confirmed at the legal
 screen; Notify found the newer build. It then checks the program files, the player data and
 the log, prints PASS or FAIL a check, writes WORK/cycle.json, and exits 1 on any failure.
+The default is every flavor but the Mac's, which the tool cannot start until UPD-008.
 TAG must be older than the latest release and new enough to have the updater (build-457.1 or
 later; build-463.1 or later for Automatic by default, which this does not rely on).
 WORK defaults to build_win/update-cycle; it holds a ROM copy a case, so delete it afterwards.
@@ -82,9 +83,20 @@ def selected(text, choices, what):
     return names
 
 
+def selected_flavors(text):
+    """The flavors named in TEXT, or every one this tool can start."""
+    names = list(checks.FLAVORS) if text is None else selected(text, package_identity.FLAVORS, "flavor")
+    for name in names:
+        try:
+            checks.kind(name)
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
+    return names
+
+
 def prepare(args):
     rom = args.rom.read_bytes()
-    for flavor in selected(args.flavors, package_identity.FLAVORS, "flavor"):
+    for flavor in selected_flavors(args.flavors):
         package, data = package_of(args.work, args.tag, flavor)
         info = json.loads(release_file(args.work, args.tag, package_identity.FLAVORS[flavor][2]))
         for mode in selected(args.modes, checks.MODES, "mode"):
@@ -168,7 +180,7 @@ def run_case(work, case, image, timeout):
 
 
 def run(args):
-    flavors = selected(args.flavors, package_identity.FLAVORS, "flavor")
+    flavors = selected_flavors(args.flavors)
     modes = selected(args.modes, checks.MODES, "mode")
     cases = [args.work / "cases" / f"{flavor}-{mode}" for flavor in flavors for mode in modes]
     missing = [case.name for case in cases if not (case / "before.json").is_file()]

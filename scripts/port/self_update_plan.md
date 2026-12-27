@@ -677,11 +677,11 @@ by the ROM-free harness on every platform, with the signature check passed in
 as the transport is. What only a Mac has sits under `__APPLE__` beside the
 Mac's other code (`port/src/port_macos*.c`; `port_macos_update.c` as built,
 UPD-006): the signature check through the Security framework's C interface,
-the bundle's path, the destination folders and the start of a moved app. CMake
-builds the updater for macOS desktop video builds as for Windows and Linux,
-only with `GE_MAC_UPDATER` on (as built, UPD-006), never for tvOS (the Apple
-TV has no in-game updater), a comparison build or a headless one. No file
-under `port/fast3d/` changes.
+the bundle's path, the destination folders and the start of a moved app (the
+last two are UPD-007's). CMake builds the updater for macOS desktop video
+builds as for Windows and Linux, only with `GE_MAC_UPDATER` on (as built,
+UPD-006), never for tvOS (the Apple TV has no in-game updater), a comparison
+build or a headless one. No file under `port/fast3d/` changes.
 
 ### To be measured first (UPD-005)
 
@@ -717,10 +717,11 @@ the design returns to the owner.
 - The Mac's end-to-end run is a tool of its own, `update_e2e_macos.py`, not a
   case of `update_e2e.py` (as built, UPD-006): a `GE_UPDATE_TEST` build
   packaged twice and signed with the Mac's development identity, served on
-  127.0.0.1. Build 100 updates itself to 200 in a folder it can write to; from
-  a read-only disk image it offers the move and installs 200 into a folder a
-  test build is given (`GE_UPDATE_TEST_APPS`), never the real `/Applications`.
-  Hidden windows.
+  127.0.0.1. Build 100 updates itself to 200 in a folder it can write to; in a
+  read-only folder it only checks (as built, UPD-006). UPD-007 adds the case
+  from a read-only disk image: it offers the move and installs 200 into a
+  folder a test build is given (`GE_UPDATE_TEST_APPS`), never the real
+  `/Applications`. Hidden windows.
 - `update_cycle.py` gains `macos-arm64-app` in Automatic and Notify: the
   app from release N's disk image, in a folder of its own with
   `GE_DATA_ROOT` set, updates to N+1 with the ROM, saves and settings
@@ -761,11 +762,37 @@ able to give both answers. Done when the e2e's disk-image case passes.
 *What UPD-006 leaves for it (2026-12-26).* The whole of the offer. Whether
 this copy can replace itself is already answered, by `portMacAppReplaceable`
 and `portMacSameDisk` (`port_macos_update.c`) and the mark `no_swap` in
-`Data/Updates/state.txt`, which names the app's path: only a swap that
-succeeds clears it, and a moved app is no longer the one it names. Still to
-settle or measure: how a moved app is started, the move itself, and standard
-accounts. The probe's two notarized builds are kept in
-`build/mac/update-probe` for that.
+`Data/Updates/state.txt`, which names the app's path: a swap of that app that
+succeeds clears it, another copy's refused swap replaces it, since there is
+one mark, and a moved app is no longer the one it names. Still to settle or
+measure: how a moved app is started, the move itself, and standard accounts.
+The probe's two notarized builds are kept in `build/mac/update-probe` for
+that.
+
+Found by the review of the whole milestone, for UPD-007's plan to settle:
+
+- **The owner's decision, before UPD-008: a `no_swap` mark is permanent for a
+  player without a command line.** Any refusal but another disk's sets it, a
+  passing one too. Only a swap that succeeds clears it, only `--update-now`
+  may try one, and the page offers a marked copy no Install. The mark names a
+  path, so an app the player puts there by hand stays read-only as well. An
+  app already in `/Applications`, where the exchange was never measured, would
+  have no way out. Three ways: key the mark to the path and the build (or the
+  app's inode), so that a new app gets one try; let the mark expire; or rely
+  on the move offer alone.
+- A copy blocked by another copy's unconfirmed install shows an Install button
+  that always fails, and only the log says why. If that other copy is never
+  opened again, this one never updates.
+- The journal cannot express an install with no old app: a plan needs an
+  `old_id`, and `portUpdateSwapBundle` refuses when nothing is at the app's
+  path. Placing an app in Applications also needs a destination other than
+  `env->bundle` and a restart path other than the running executable's.
+- `state.txt` is rewritten whole: a run's end drops any key that copy's build
+  does not know, and overwrites what the game thread wrote during the run. The
+  "not now" key must therefore be in the first Mac build that has the updater,
+  and be written only when no run is busy.
+- A failed `stat` in the disk rule is noted as "another disk"; the offer will
+  give that reason.
 
 **UPD-008 - Release and hand-over.** The option on for release builds; the
 real release cycle; the owner's list; the release notes, README, the disk
@@ -776,6 +803,27 @@ without the player downloading it.
 
 Mac builds released before UPD-008 have no updater. Every Mac player
 downloads one more build by hand.
+
+*What UPD-006 leaves for it (2026-12-26),* to settle before the option is
+turned on, with the owner's decision on the `no_swap` mark above:
+
+- "Only the app the journal placed confirms" is held by path alone. A second
+  process of the old build, started before the swap and drawing its legal
+  screen after it, confirms the install, and the new build loses its rollback.
+  It takes `open -n` or a direct start during the download. The remedy is to
+  record the app's inode number at startup and count or confirm only when it
+  is the journal's `new_id`; comparing builds would break the end-to-end run,
+  whose restarted process keeps `GE_UPDATE_TEST_BUILD=100`.
+- Only the Mac's packager refuses `GE_UPDATE_TEST`; the Windows and Linux ones
+  do not. Once the refusal of the updater is lifted, a test game whose cache
+  was changed is no longer caught either. All three should then refuse a game
+  that holds the text `GE_UPDATE_TEST_DOWNLOADS`.
+- A mission's wait for a swap handles no events, so a wait of seconds may show
+  the wait cursor: look at it in the visible run.
+- The 10 second deadline running out in a real game, and the next start then
+  counted and confirmed, have no test.
+- `update_cycle.py` leaves the Mac's flavor out until this milestone adds its
+  leg.
 
 ### Needed from the owner
 
@@ -821,6 +869,6 @@ each build. It is outside UPD-001 to UPD-004, whose status below is unchanged.
 | UPD-003 | Done (2026-11-28) | On `main` as 334e1d1, with 8441b97 after CI's `tests` job found the new `mode` key missing from the comparison's `all` profile. Every CI job passed on 8441b97, and release `build-463.1-8441b979f9fa` is the first with the screens and Automatic as the default. The Updates page in both menus, the legal-screen indicator with its skip, the file-select notice, the launch's run on a worker thread from the first frame, and Automatic as the default (FORK-095). Deviations from the design above: no total size in the indicator (nothing the check reads gives it), the folder's install shows its progress on the page's status line rather than the legal screen, the watch never installs (it is open in a mission), and the status line leaves out a failure's reason. Locally: `test_update.sh` passes at both widths with check-only and cancel cases; `update_e2e.py` passes 18 checks (Automatic held the legal screen, installed, restarted and confirmed; Notify found the build and installed nothing); captures of the legal-screen indicator and the folder's Updates page were reviewed; the watch's page was not captured, and Skip, Cancel, Install and What's New were not pressed in a run. `build_win`, `build_win64` and the test tree build; the 64-bit gate compiles 403 files with 0 failures; Dam's late loads match the build before. |
 | UPD-004 | Done (2026-11-28) | `scripts/port/update_cycle.py` runs the real release cycle on all eight flavors in Automatic and Notify (FORK-095). The first run, from `build-463.1-8441b979f9fa` (build 708) to `build-467.1-323fb8bf21ae` (build 712), passed 14 of 16 cases: the i686 tarball and Steam Deck ZIP installed but lost the player's edited file, because a 32-bit Linux `stat` fails on 64-bit inode numbers and the updater took every installed file for missing (no `.old` copies, so no rollback, on such a disk). 11cc113 builds `port_update_files.c` and `port_update_startup.c` with `_FILE_OFFSET_BITS=64` in a 32-bit Linux build; every CI job passed, and from its release, `build-469.1-11cc113e0332` (build 714), to `build-471.1-46159797d7e3` (build 716) all 16 cases passed (132 checks). `START-HERE.txt` (Windows and both Linux), the Steam Deck notes, `DATA-README.txt`, CI's release notes and [releases.md](releases.md#in-game-updates) describe the updates. 0cb97d1's `publish` job was refused with HTTP 403 twice and published no release; the cause was not found. |
 | UPD-005 | Done (2026-12-26) | [Task plan](self_update_upd_005.md); figures and limits in [FORK-095](../../fork_changes/FORK-095.md). First release with the archive: 787.1; build 788.2's passed the checks of an updater's download. Notarized probe, one Mac (macOS 27.2.1, administrator's account). **Swap:** the whole bundle, in a writable folder, `/Applications` and `~/Applications`, also of a copy dragged from a quarantined image (Gatekeeper asked at the first open, not at the next, of a version 2 already run there with no quarantine mark). In one that refuses writes (a stand-in: the user's own, write bit off) it gave `EACCES`; swapping `Contents` worked, the app being writable. **Signature:** the running app's designated requirement accepted the sound copy and refused six altered or re-signed; identifier and Team ID alone accept a development-signed one, so the requirement is the check (owner, 2026-12-26). **Moved app:** known by its new path after `execv` or `open`. **Not measured:** the restart by `execv` after a swap (Launch Services reopened it); one app changing another copy in an Applications folder, as the move does; prompts during swaps there (none by the logs, under a rule changed after the first run; nobody watched); a standard account, other macOS versions, a rollback of either swap, a signed or really downloaded image, a version new to the Mac, a staged copy with a quarantine mark, `swap-contents` or `execv` in an Applications folder. **For UPD-006:** swap the whole bundle; check the designated requirement (the seal alone: 27 to 37 ms, ad hoc game app, warm files; the requirement on the game and a cold disk are not timed); test its own rollback and restart. **For UPD-007:** a player who cannot write to the app's folder gets the move offer; start the moved app through Launch Services: `execv` from an app already in the Dock is not measured, nor an app run from the disk image or a translocated path. |
-| UPD-006 | Done (2026-12-26) | [Task plan](self_update_upd_006.md); detail and limits in [FORK-095](../../fork_changes/FORK-095.md). Behind the CMake option `GE_MAC_UPDATER`, off by default and refused by the packager: no Mac release updates itself. **Built:** the bundle kind, staging and the signature check; the one-step exchange with two renames as its fallback, its undo, recovery, confirmation and three-start rollback; no swap once a mission is loading; a copy that cannot replace itself only checks. **Ran, on one Mac (macOS 27.2.1), hidden, development-signed:** `update_e2e_macos.py`, 7 cases and 139 checks in 150 s: a real game replaced itself and restarted by `execv`, rolled back, refused two bad signatures, and kept a swap and a mission's load apart; the signature check took 9 to 10 ms. At `ab674513`: the 64-bit gate (411 and 466 files, 0 failed), `test_update.sh` at both widths, the Mac harnesses (70 passed, 2 skipped by name, after a skipped case that failed them there and on CI was removed), the platform check (16 and 7 cases), a default release tree's package with no updater in it (6 checks), the crash cases (9), and the same 1542 late loads in Dam with and without the updater. **Not seen:** the window and the Dock across a restart (no visible run). **Not measured:** the exchange and the swap in an Applications folder; a standard account; another macOS version; a Developer ID build's own requirement; a real kill in mid-swap or a power loss; the 10 second deadline running out; a Windows run of `update_e2e.py` since its change. **For UPD-007:** the move offer, how a moved app is started and standard accounts, as listed under [its milestone](#milestones-1). |
+| UPD-006 | Done (2026-12-26) | [Task plan](self_update_upd_006.md); detail and limits in [FORK-095](../../fork_changes/FORK-095.md). Behind the CMake option `GE_MAC_UPDATER`, off by default and refused by the packager: no Mac release updates itself. **Built:** the bundle kind, staging and the signature check; the one-step exchange with two renames as its fallback, its undo, recovery, confirmation and three-start rollback; no swap once a mission is loading; a copy that cannot replace itself only checks. **Ran, on one Mac (macOS 27.2.1), hidden, development-signed:** `update_e2e_macos.py`, 7 cases and 139 checks in 150 s: a real game replaced itself and restarted by `execv`, rolled back, refused two bad signatures, and kept a swap and a mission's load apart; the signature check took 9 to 11 ms over the full runs. At `ab674513`: the 64-bit gate (411 and 466 files, 0 failed), `test_update.sh` at both widths, the Mac harnesses (70 passed, 2 skipped by name, after a skipped case that failed them there and on CI was removed), the platform check (16 and 7 cases), a default release tree's package with no updater in it (6 checks), the crash cases (9), and the same 1542 late loads in Dam with and without the updater. **Not seen:** the window and the Dock across a restart (no visible run). **Not measured:** an install asked from the Updates page; the exchange and the swap in an Applications folder; an app on another disk, or a swap the system refuses, in a real game (only the harness has run the two renames); a standard account; another macOS version; a Developer ID build's own requirement; a real kill in mid-swap or a power loss; the 10 second deadline running out; a Windows run of `update_e2e.py` since its change. **For UPD-007:** the move offer, how a moved app is started, standard accounts and the owner's decision on the `no_swap` mark, as listed under [its milestone](#milestones-1). |
 | UPD-007 | Not started | UPD-006 is done; needs its task plan. |
 | UPD-008 | Not started | Waits for UPD-007; turns the Mac's updater on in release builds. |

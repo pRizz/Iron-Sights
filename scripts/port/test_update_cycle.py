@@ -169,6 +169,28 @@ class Tool(unittest.TestCase):
         self.assertIn("exec sh run.sh", update_cycle.linux_command("steamdeck-x86_64", "p.zip"))
         self.assertIn("./a.AppImage", update_cycle.linux_command("linux-i686-appimage", "a.AppImage"))
 
+    def test_every_default_flavor_is_laid_out_and_started(self):
+        for flavor in update_cycle.selected_flavors(None):
+            with self.subTest(flavor), tempfile.TemporaryDirectory() as folder:
+                # Arrange
+                package, entries = package_identity.FLAVORS[flavor][0], files(flavor, 100)
+                data = (b"image" if package.endswith(".AppImage") else zip_of(entries) if package.endswith(".zip")
+                        else tar_of(entries, "top/"))
+                # Act
+                before = checks.lay_out(Path(folder) / "case", flavor, "automatic", package, data, ROM, 100)
+                started = flavor.startswith("windows-") or update_cycle.linux_command(flavor, package)
+                # Assert
+                self.assertEqual(before["flavor"], flavor)
+                self.assertTrue(started)
+
+    def test_the_default_is_every_flavor_but_the_macs(self):
+        self.assertEqual(set(package_identity.FLAVORS) - set(update_cycle.selected_flavors(None)), {"macos-arm64-app"})
+
+    def test_the_mac_flavor_is_refused_with_a_message(self):
+        for command in (["prepare", "--from", TAG, "--rom", __file__], ["run"]):
+            with self.subTest(command[0]), self.assertRaisesRegex(SystemExit, "cannot start the flavor macos-arm64-app"):
+                update_cycle.main([*command, "--flavors", "macos-arm64-app"])
+
     def test_selected_refuses_unknown_names(self):
         self.assertEqual(update_cycle.selected(None, checks.MODES, "mode"), list(checks.MODES))
         with self.assertRaises(SystemExit):

@@ -148,16 +148,18 @@ asset or a flavor, or moving player data into a package, breaks every
 installed copy's updates. No Mac build updates itself yet. A release already
 carries the Mac's three files for it (the update archive,
 `SHA256SUMS-macos-arm64.txt` and `macos-arm64-build-info.json`, named in
-`package_identity.PENDING`), beside the four sets above; keep those names too.
+`package_identity.FLAVORS` too), beside the four sets above; keep those names
+too.
 Local, dirty and comparison builds never update.
 Before changing the packages, the release workflow or the updater, run the
 real release cycle (UPD-004): `python scripts/port/update_cycle.py prepare
---from TAG --rom ROM` installs each flavor of an older release TAG (build-463.1
-or later) in Automatic and Notify with a player's data, and `update_cycle.py
-run` launches each as a player would (the Windows zips natively, the Linux
-packages offscreen in `midas-lp64-i686-video`) and checks that it updates
-itself to the latest release, or only finds it, and that the ROM, saves,
-packs and settings are unchanged. Delete `build_win/update-cycle` afterwards.
+--from TAG --rom ROM` installs each flavor but the Mac's, which the tool
+cannot start until UPD-008, of an older release TAG (build-463.1 or later) in
+Automatic and Notify with a player's data, and `update_cycle.py run` launches
+each as a player would (the Windows zips natively, the Linux packages
+offscreen in `midas-lp64-i686-video`) and checks that it updates itself to the
+latest release, or only finds it, and that the ROM, saves, packs and settings
+are unchanged. Delete `build_win/update-cycle` afterwards.
 `package_windows.py` uses an explicit file allow-list. It includes the EXE,
 SDL2 DLL/license, controller defaults, shader list, instructions and metadata;
 it never sweeps a local build directory or includes ROM files, personal settings,

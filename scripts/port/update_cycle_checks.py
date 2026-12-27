@@ -24,19 +24,28 @@ ROM = "Data/baserom.u.z64"
 EDITED = "gamecontrollerdefault.txt"
 EDIT_MARK = b"\n# a line the player added (update_cycle.py)\n"
 MODES = ("automatic", "notify")
+# UPD-008 adds the Mac's leg: its archive is a whole app, and it starts on a Mac.
+NOT_YET = ("macos-arm64-app",)
+FLAVORS = tuple(name for name in package_identity.FLAVORS if name not in NOT_YET)
 RESULTS = "not eligible|not due|up to date|failed|installed|available|cancelled"
 RESULT = re.compile(rf"^\d+ build \d+: ({RESULTS}) \(", re.M)
 
 
 def kind(flavor):
-    """zip, tar, appimage or deck: how the flavor is unpacked and started."""
+    """zip, tar, appimage or deck: how the flavor is unpacked and started. ValueError for a flavor
+    that is unknown or that this tool has no way to start."""
     if flavor not in package_identity.FLAVORS:
         raise ValueError(f"unknown package flavor {flavor!r}")
     if flavor.endswith("-appimage"):
         return "appimage"
     if flavor.startswith("steamdeck-"):
         return "deck"
-    return "tar" if flavor.endswith("-tar") else "zip"
+    if flavor.endswith("-tar"):
+        return "tar"
+    if flavor.startswith("windows-") and flavor.endswith("-zip"):
+        return "zip"
+    raise ValueError(f"update_cycle.py cannot start the flavor {flavor} yet"
+                     + (" (UPD-008 adds it)" if flavor in NOT_YET else ""))
 
 
 def data_root(case, flavor):

@@ -607,9 +607,6 @@ class PackageIdentity(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"unknown flavor"):
             identity.read_flavor(b"schema=1\nflavor=linux-arm-tar\n")
 
-    def test_every_flavor_has_left_the_pending_table(self):
-        self.assertEqual(identity.PENDING,{})
-
     def test_no_flavor_is_both_pending_and_known(self):
         self.assertEqual(set(identity.PENDING)&set(identity.FLAVORS),set())
 

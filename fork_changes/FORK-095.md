@@ -299,7 +299,7 @@ release `build-467.1-323fb8bf21ae` is the first without the button.
 
 **UPD-004: the real release cycle and hand-over.**
 `scripts/port/update_cycle.py` (with `update_cycle_checks.py`, the layouts
-and verdicts, and `test_update_cycle.py`, 12 ROM-free tests in CI's tests
+and verdicts, and `test_update_cycle.py`, 15 ROM-free tests in CI's tests
 step) runs the cycle on real releases. `prepare --from TAG --rom ROM`
 downloads TAG's eight packages, each checked against the release's
 `SHA256SUMS` file, into `build_win/update-cycle/download/TAG` and installs
@@ -1333,8 +1333,8 @@ the signature check's time, the wait in `boss.c` and the read-only page there
 (the end-to-end run is next); a Windows or Linux build with these edits; and
 the 64-bit gate, which is run before the push.
 
-*What Task 5's review found.* In the first version (82d5117d) the worker read a
-flag set at the last title frame. It stayed set while a mission loaded, so a
+*What Task 5's review found.* In the first version (82d5117d) the worker read
+a flag set at the last title frame. It stayed set while a mission loaded, so a
 swap could land there and leave the mission running from the kept app; asking
 again would only have narrowed that, hence the handshake. A launch's install
 did not ask whether the app could be replaced, and so would have downloaded
@@ -1346,12 +1346,12 @@ the game. Smaller: `has_updater` now follows CMake's condition (video, no
 threads could have done at once. `test_update_gate.c` asks every state with
 every event, both orders of the race and all sixteen answers of the install
 rule; each rule, removed, fails a test. The compare-and-swap loop, the wait
-and the launch's choice around them have no test of their own yet. The disk
-test's refused case is `/dev`. It had a second one, `/usr/bin`, which was
-removed at the close: `/usr/bin` shares the home folder's disk number on this
-Mac and on CI's runner, so the case only printed that it was skipped, and
-`macos_harnesses.sh`, which refuses a skip not on its list, failed CI's macOS
-job once for it (the run for `ab674513`).
+and the launch's choice around them have no test of their own (Task 6's
+end-to-end cases run them). The disk test's refused case is `/dev`. It had a
+second one, `/usr/bin`, which was removed at the close: `/usr/bin` shares the
+home folder's disk number on this Mac and on CI's runner, so the case only
+printed that it was skipped, and `macos_harnesses.sh`, which refuses a skip
+not on its list, failed CI's macOS job once for it (the run for `ab674513`).
 
 *UPD-006 Task 6.* A real Mac game has now replaced itself, on one Mac
 (macOS 27.2.1, Apple Silicon), hidden and development-signed.
@@ -1457,13 +1457,15 @@ got there. The option is off by default and the packager refuses a build that
 has it, so no Mac release updates itself. The six tasks above have the detail,
 and [the plan](../scripts/port/self_update_plan.md#macos-upd-005-to-upd-008)
 is brought into line with the code, each changed sentence marked. The last
-full end-to-end run passed its 7 cases and 139 checks in 150 s. Its game was
-built from Task 6's fix before that was committed and moved onto newer commits
-of other work; no updater source changed in the move.
+full end-to-end run passed its 7 cases and 139 checks in 150 s, with the
+signature check at 9 to 11 ms (4 ms for the ad hoc app). Its game was built
+after the final review's fixes (below), from the sources of the commit that
+adds this sentence, before it was made.
 
 *The closing checks,* on the one Mac (macOS 27.2.1), at `ab674513` unless a
 line says otherwise. The close itself changes one comment in
-`port_update_startup.c`, a case of `test_macos_update.c` and documents:
+`port_update_startup.c`, a case of `test_macos_update.c` and documents; what
+was fixed after it, and run again, is below:
 
 - The 64-bit gate, in the aarch64 container (GCC 13.3): 411 files headless and
   466 with video, 0 failed; 0 narrowings; 3 unprototyped calls, all allowed;
@@ -1489,10 +1491,10 @@ line says otherwise. The close itself changes one comment in
 - The crash cases, `test_sentry_macos.py`, on that package: 9 cases passed (13
   s), against its loopback receiver.
 - `late_load_audit.py` on Dam, original textures, hidden, twice each for the
-  default video tree and one with the updater: the same 1542 late events by
-  kind and name, no shader among them and no frame over budget. That game is a
-  local build in no app, so its updater stopped at "a local build never
-  updates" and made no check.
+  default video tree and one with the updater (a `GE_UPDATE_TEST` build): the
+  same 1542 late events by kind and name, no shader among them and no frame
+  over budget. That game is a local build in no app, so its updater stopped at
+  "a local build never updates" and made no check.
 
 *Not seen:* what the window and the Dock do across the restart. The owner has
 not given leave for a visible run; the hidden runs showed the process, its
@@ -1501,19 +1503,66 @@ path and the app's bytes.
 *Not measured:*
 
 - the exchange and the swap by the game in an Applications folder;
+- an install asked from the Updates page: every install in the end-to-end run
+  was a launch's;
+- what the launch's indicator and the page's "(read-only)" line with Open
+  Release Page look like on a Mac: the `read-only` case reads the log, the
+  server and the state;
+- a mission started by a player's own input (the run used `GE_STAGE`), and how
+  the window behaves during a long wait, which handles no events;
+- an app run from the disk image or a translocated path;
 - a standard account, another Mac or another macOS version;
 - a Developer ID build's own requirement: the test apps were
   development-signed;
 - a real kill in mid-swap or a loss of power: the harness simulates those
-  deaths, and the end-to-end run killed a process only once its swap was done;
+  deaths, and the end-to-end run killed a process only once its swap was done
+  (the journal is synced with `fsync`, not `F_FULLFSYNC`);
 - an app on another disk, or a swap the system refuses, in a real game;
-- the 10 second deadline of a mission's wait running out;
-- a Windows run of `update_e2e.py` since its `serve` gained an argument;
-- CI's MinGW x64 gate and the release run for these commits, which are
-  reported from CI and not from this Mac.
+- the 10 second deadline of a mission's wait running out, and the next start
+  after it;
+- a Windows run of `update_e2e.py` since its `serve` gained an argument.
+
+*CI.* The run for `ab674513` passed its other jobs, the gate among them; its
+macOS job failed on the skip above, so no release was published. CI's run for
+the close had not finished when this was written.
+
+*What the review of the whole milestone found.* Nothing that can reach a
+player or change another flavor. Two things were fixed after the close:
+
+- `update_cycle.py`, the release-cycle tool, broke when the Mac's flavor
+  joined `FLAVORS`: it took it for a zip and ended in a traceback. It now runs
+  every flavor but the Mac's and refuses that one by name until UPD-008. Its
+  tests lay out and form the start of every default flavor.
+- An undo that found no app at the install's path and no kept one moved
+  whatever was staged there. It now moves only the app whose inode number the
+  journal names, and otherwise moves nothing and keeps the journal. The branch
+  could not be reached with an unchecked app before, and its test fails
+  without the comparison. The price: on a disk restored from a backup, whose
+  numbers are new, that last staged app is not put back either, and the kept
+  journal stops other copies' installs. The checks run again: `test_update.sh`
+  passes on the Mac (64-bit) and in the containers, aarch64 (64-bit) and x86
+  (32- and 64-bit); `macos_harnesses.sh` ends with 70 passed, 2 skipped by
+  name, 0 failed; and the end-to-end run is the one above. The 64-bit gate had
+  not been run again on this change when this was written.
+
+The test that no flavor may ever be pending was dropped. The other findings
+are recorded in the plan, under UPD-007 and UPD-008: a decision for the owner
+on the `no_swap` mark, a confirmation held by path alone, and smaller ones.
+These are limits that stay:
+
+- A swap refused for another disk leaves no mark. If the disk numbers match
+  but the system still says another disk, Automatic downloads the archive
+  every 12 hours for nothing.
+- The swap's three test switches (`portUpdateBundleNoExchange`,
+  `portUpdateBundleDieAfter`, `portUpdateBundleFailWith`) are compiled into
+  every build with the updater, Windows and Linux included. Only the harness
+  writes them.
+- Not judged by the reviewer: a loss of power in mid-swap, and a downgrade by
+  an older archive with the owner's signature, against which the plan relies
+  on HTTPS and the checksums.
 
 *Open:* `build/mac/update-test`, `update-e2e`, `updater`, `release`, `video`,
-`headless`, `deps` and `update-probe` are kept for now, ignored by Git: a
-review of the whole milestone follows, the visible run may still be wanted,
-and the probe's two notarized builds are for UPD-007. What else UPD-006 leaves
-for UPD-007 is listed under that milestone in the plan.
+`headless`, `deps` and `update-probe` are kept for now, ignored by Git: the
+visible run may still be wanted, and the probe's two notarized builds are for
+UPD-007. What else UPD-006 leaves for UPD-007 and UPD-008 is listed under
+those milestones in the plan.

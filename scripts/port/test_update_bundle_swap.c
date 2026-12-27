@@ -429,6 +429,35 @@ static void testLastAppIsNotDeleted(void)
     CHECK(recover(&c) == 0 && installHolds(&c, "new") && noTrace(&c));
 }
 
+/* As above, but the staged app is not the one the journal names, whose signature
+ * was checked: it never goes to the install's path. */
+static void testAnAppTheJournalDoesNotNameStaysStaged(void)
+{
+    struct Case c;
+    char previous[TEST_PATH], staged[TEST_PATH], lost[TEST_PATH], aside[TEST_PATH];
+
+    // Arrange: dead with nothing at the path and no kept app, then another app staged
+    freshMac(&c);
+    CHECK(portUpdateJoin(previous, sizeof(previous), c.dir, PREVIOUS) &&
+          portUpdateJoin(staged, sizeof(staged), c.dir, STAGED_APP) &&
+          portUpdateJoin(lost, sizeof(lost), c.dir, "lost") && portUpdateJoin(aside, sizeof(aside), c.dir, "aside"));
+    if (portUpdateBundleNoExchange) {
+        CHECK(dieAfter(&c, PORT_UPDATE_STEP_OLD_MOVED) && portUpdateRename(previous, lost));
+    } else {
+        CHECK(dieAfter(&c, PORT_UPDATE_STEP_PLANNED) && portUpdateRename(c.bundle, lost));
+    }
+    CHECK(portUpdateRename(staged, aside));  /* not deleted, so that its number is not used again */
+    put(&c, STAGED_APP "/Contents/Info.plist", "another");
+
+    // Act
+    CHECK(recover(&c) == 0);
+
+    // Assert
+    CHECK(strstr(c.msg, "cannot undo an interrupted install of build 200: ") == c.msg);
+    CHECK(!portUpdateExists(c.bundle) && holds(&c, STAGED_APP "/Contents/Info.plist", "another"));
+    CHECK(hasEntry(&c, JOURNAL));
+}
+
 /* A path the journal's lines cannot hold: nothing moves. */
 static void testDataRootWithALineBreak(void)
 {
@@ -506,6 +535,7 @@ static void runAll(void)
     testRefusedSwapMarksTheCopy();
     testRefusalPartWayIsUndone();
     testLastAppIsNotDeleted();
+    testAnAppTheJournalDoesNotNameStaysStaged();
     testDataRootWithALineBreak();
     testAppNameEndingInABlank();
     testOtherDiskIsRefused();
