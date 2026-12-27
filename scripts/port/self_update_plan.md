@@ -503,8 +503,31 @@ other desktops: few players do that, so most play old builds.
     Later still keeps nothing. So decision 11's settlement of the gate now
     rests on the half second and on Esc alone, not on the lit answer
     ([the gates](#milestones-1)).
+13. **No question: the game moves itself, and says so afterwards**
+    (2026-12-27, after the first run of the dialog in a window, which the
+    keyboard answered and the tool passed 18 of 18): "I change my mind
+    about the legal screen popup; how about we just automatically move the
+    game to Applications without asking the user, and when the game next
+    loads, on the first load after it was moved, show a toast telling the
+    user the game was moved to Applications for auto-update purposes, with
+    some instruction telling the user how to disable auto-update if they
+    want." This replaces decisions 10 to 12 and the "not now" of the
+    section's first decisions; the dialog and its three answers go.
+14. **The old copy stays as built, and the notice is a timed pop-up**
+    (2026-12-27, a question card). Of "as built today" and "always hand
+    over" for the copy left behind, the owner chose as built: opened again
+    it runs as the old build, and at its next due check that finds a newer
+    build it updates the copy in Applications and starts that one, now
+    without asking. Of a timed pop-up, a pop-up with a line that stays on
+    the file-select screen, and a box that waits for OK, the owner chose
+    the timed pop-up, told that one can be missed.
 
-Both are designed under [The question as a dialog](#design-1), which the
+Decisions 13 and 14 are designed under [The move without a
+question](#design-1) below and are not built: the game still asks with the
+dialog. The design waits for the owner's approval.
+
+Decisions 10 and 11 are designed under [The question as a
+dialog](#design-1), which the
 owner approved on 2026-12-27 ("Build the question as a dialog"), and are
 built ([task plan](self_update_upd_007_dialog.md)); no person has seen the
 dialog in a window yet.
@@ -582,7 +605,9 @@ and approved it on 2026-12-26 ("Approve it"); each can still be corrected:
   notarized, stapled app (MAC-006), and the signature check holds the
   update to the owner's Developer ID.
 - The move is the one write outside the install's program files and
-  `Data/Updates/` (an anti-goal above). It happens only after the player
+  `Data/Updates/` (an anti-goal above). Since decision 13 (2026-12-27,
+  designed, not built) it is to happen without a question, on Automatic
+  only. As built it happens only after the player
   says yes to the offer, and only to one of the two folders named. A test
   build never writes there: it takes its folders from `GE_UPDATE_TEST_APPS`,
   has none without it, and refuses one that is, or lies in, a real
@@ -932,6 +957,92 @@ from what follows, "As built" at the end says how.
     frames is missed.
   - Not done: the three answers by a person's keyboard, mouse and
     controller, and the dialog's size in the other text styles.
+
+**The move without a question (decisions 13 and 14, 2026-12-27; designed,
+not built).** It replaces "The question as a dialog" above. What a move does
+(the build that is fetched, checked and placed, the two folders and their
+order, the start, the rollback, the copy left behind) does not change: only
+who says yes, and what the player is told.
+
+- *Intent.* A Mac player who opens the game from the disk image, from
+  Downloads or from a locked folder should end up with a game that updates
+  itself, as a Windows or Linux player does, without being stopped at the
+  first screen by a question they did not see or did not understand. The
+  owner looked for 40 seconds without seeing the first form of the question
+  and set the second aside after one run.
+- *When it moves.* Exactly when the question was asked until now: Updates
+  is on Automatic, a launch's check finds a newer build, this copy cannot
+  replace itself, and one of the two Applications folders can take it. The
+  launch is held on the legal screen with the indicator's lines, as any
+  Automatic update holds it, and the game restarts from the new place. The
+  trigger stays the owner's first decision ("when an update is waiting"):
+  the move places the new build, and nothing of the running copy is copied
+  (a drafting call: a move with no update waiting would need a copy of the
+  running app, which nothing here does).
+- *Notify, Off and `--update-now`.* Notify never moves by itself: it keeps
+  the file-select line and the page's **Move and Update**. Off does
+  nothing. `--update-now` moves, as it installs, in any mode.
+- *No way to say no beforehand.* Automatic is the row's default, so a fresh
+  download opened from the disk image moves at its first launch that finds
+  a build. `move_declined` and Don't Ask Again go with the question. A
+  player stops it afterwards by setting Updates to Notify or Off, which the
+  pop-up names; that does not undo a move. Nothing is deleted by a move:
+  the old copy stays where it was.
+- *The anti-goal it changes.* The section's drafting call said the one
+  write outside the install's own files "happens only after the player
+  says yes". It now happens without a yes, on Automatic only, to one of the
+  two folders named, and never with an administrator's password. A test
+  build still writes only to the folders `GE_UPDATE_TEST_APPS` gives it.
+- *The pop-up.* At the moved game's first start, and only then, a boxed
+  pop-up at the top right, in the look of the achievements pop-ups (a dark
+  panel, a heading, a few lines), over whatever screen is up: the legal
+  screen, the titles, the file-select screen. It comes up with the first
+  frame, stays about 12 seconds and fades; it takes no input and stops
+  nothing. Text, printable ASCII, a drafting call for the owner to correct:
+  heading `MOVED TO APPLICATIONS`; body "Iron Sights now runs from
+  Applications so it can update itself. The old copy can be deleted. To
+  turn updates off: Iron Sights > System > Updates". The body says "your
+  Applications folder" where the move went to `~/Applications`. It is drawn
+  by the updater's own small pop-up, not by the achievements code, which a
+  build may lack and which a harness run never starts.
+- *Shown once.* The move writes a mark with `moved_to`; the moved game's
+  first start that reaches the legal screen (the start the journal
+  confirms) shows the pop-up and clears the mark. A start that fails and
+  is rolled back shows nothing, and clears the mark with the move's other
+  keys. The old copy never shows it. A second move (the old copy at a later
+  check, into a place that already holds the game) is an update of the
+  moved copy and shows nothing.
+- *What stays on the page.* "Runs from /Applications now." (or
+  `~/Applications`) and "The old copy can be deleted." are as built, so a
+  player who missed the pop-up finds the same facts on Iron Sights >
+  System > Updates, where updates are turned off.
+- *The copy left behind* (decision 14): as built. Its check, when due and
+  finding a newer build, updates the copy in Applications and starts it,
+  with no question; between checks it runs as the old build.
+- *What goes.* The dialog on the legal screen and all that was built for
+  it: the door in `src/game/front.c` (`portFrontDlg*`,
+  `port/include/port_front_dialog.h`), the dialog's title of several lines
+  and wider sheet, the dim layer, the arrow keys, the three answers' rules,
+  `move_declined`, and `GE_UPDATE_TEST_ANSWER`. `front.c` returns to what
+  it was before the dialog, which is less for the upstream merge to put
+  back. The end-to-end `declined` case goes; `move` and its fellows run
+  with no answer given, and a new case shows the pop-up once.
+- *Inputs.* The pop-up asks nothing, so no input is needed for it. The
+  page's **Move and Update** is reached as built.
+- *Cost.* The pop-up is a fixed handful of rectangles and a few lines of
+  text for about 12 seconds of one launch; nothing during play after that,
+  no pass, no shader, no GL query.
+- *Left to the builder.* The pop-up's size and place in the 440 by 330
+  space and at wide windows; its fade; whether it needs the fonts'
+  prefetch; the mark's name; how the hidden cases show it (a picture, and
+  a line in the log).
+- *Verification.* The rules as plain functions (it moves exactly when it
+  asked before; the pop-up shows once, at the confirmed first start only).
+  The end-to-end cases with no answer given. A hidden picture of the
+  pop-up, looked at. Then in a window, with the owner: a move, the pop-up
+  read, and the Updates page's lines.
+- *Not measured, as before:* a move on a standard account, a translocated
+  copy and the `execv` start with a release build (UPD-008).
 
 ### To be measured first (UPD-005)
 

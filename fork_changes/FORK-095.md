@@ -2876,3 +2876,19 @@ rest: no release has it.
   bind tables (`sBindInfo`, `sPortActs`) would drop out of that guard
   without a failing test.
 
+**The dialog's one run in a window, and the owner's change of mind
+(2026-12-27).** After decision 12 was built, the owner answered the dialog
+once in a window, by the keyboard, in the `move` case run by hand: the
+question was asked, "the player answered yes" came 8 seconds later, build
+200 was placed, started and confirmed, 18 of 18 checks. What the owner saw
+of the arrow keys, the box and the restart was asked and not answered: the
+owner decided instead that the game should not ask at all (decisions 13 and
+14 in [the plan](../scripts/port/self_update_plan.md)). The game is to move
+itself to Applications, on Automatic and when an update is waiting, and to
+say so once in a timed pop-up at the moved game's first start, with where to
+turn updates off; the copy left behind stays as built. That is designed
+under "The move without a question" and not built: at this commit the game
+still asks with the dialog, and no release has the updater. The other
+visible runs of the dialog (the mouse, a controller, Later, Don't Ask Again,
+the page's button) were not made and will not be, since the dialog goes.
+
