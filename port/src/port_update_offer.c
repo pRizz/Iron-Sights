@@ -64,7 +64,7 @@ int portUpdateOfferKeyIn(const char *bound, const char *key)
     for (;;) {
         const size_t name = strcspn(bound, ",");
 
-        if (name == length && strncmp(bound, key, length) == 0) {
+        if (name == length && memcmp(bound, key, length) == 0) {
             return 1;
         }
         if (bound[name] == '\0') {
