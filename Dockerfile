@@ -71,6 +71,21 @@ RUN echo ">> get SDL2 (Windows x86, MinGW development package) ..." && \
     tar -xzf sdl2-mingw.tar.gz -C sdl2-mingw && \
     rm sdl2-mingw.tar.gz
 
+# SDL3 for the Windows build after upstream's 1.1.0 (FORK-148, UPS-002). SDL2 above stays until
+# the last build that uses it has moved. Declared here, not at the top, so that the layers
+# above keep their cache.
+ARG SDL3_VERSION=3.4.18
+ARG SDL3_MINGW_SHA1=b3ff857db027b77c2e046902a136fa2c42da5283
+
+# one package, both targets: x86_64-w64-mingw32/ and i686-w64-mingw32/
+RUN echo ">> get SDL3 (Windows, MinGW development package) ..." && \
+    cd /home/dev && \
+    wget -O sdl3-mingw.tar.gz "https://github.com/libsdl-org/SDL/releases/download/release-${SDL3_VERSION}/SDL3-devel-${SDL3_VERSION}-mingw.tar.gz" && \
+    echo "${SDL3_MINGW_SHA1}  sdl3-mingw.tar.gz" | sha1sum -c - && \
+    mkdir -p sdl3-mingw && \
+    tar -xzf sdl3-mingw.tar.gz -C sdl3-mingw && \
+    rm sdl3-mingw.tar.gz
+
 WORKDIR /home/dev/project
 
 CMD ["/bin/bash"]
