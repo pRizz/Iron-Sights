@@ -21,11 +21,12 @@ for width in $widths; do
         scripts/port/test_update.c scripts/port/test_update_bundle.c \
         scripts/port/test_update_bundle_swap.c scripts/port/test_update_bundle_recover.c \
         scripts/port/test_update_gate.c port/src/port_update_gate.c scripts/port/test_update_move.c \
+        scripts/port/test_update_place.c \
         port/src/port_update.c \
         port/src/port_update_core.c port/src/port_update_archive.c port/src/port_update_files.c \
         port/src/port_update_sha256.c port/src/port_update_bundle.c \
         port/src/port_update_bundle_swap.c port/src/port_update_bundle_plan.c \
-        port/src/port_update_swap.c "$work/puff.o" -o "$work/test_update"
+        port/src/port_update_bundle_recover.c port/src/port_update_swap.c "$work/puff.o" -o "$work/test_update"
     if ! "$work/test_update" "$work/fixture" > "$work/log.txt" 2>&1; then
         cat "$work/log.txt"
         exit 1

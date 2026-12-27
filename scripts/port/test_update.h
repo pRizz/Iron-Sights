@@ -100,5 +100,12 @@ void runGateTests(void);
 
 /* test_update_move.c: the state's new keys, the mark and a blocked copy. */
 void runMoveTests(void);
+/* Records a move and a "not now" in the state, as the offer would; and 1 when
+ * STATE still has them. */
+void recordAMove(const struct Case *c);
+int moveKept(const struct PortUpdateState *state);
+
+/* test_update_place.c: an install at another path than the running app's. */
+void runPlaceTests(void);
 
 #endif

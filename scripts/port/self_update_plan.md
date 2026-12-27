@@ -677,7 +677,9 @@ built, UPD-006). Then, when a check has found a newer build:
 are plain C over files in `port_update_bundle.c`, `port_update_bundle_swap.c`
 and `port_update_bundle_plan.c`, called from `port_update.c` and
 `port_update_swap.c`, and the rules for when a swap may begin and which copy
-may install are in `port_update_gate.c` (as built, UPD-006). They are compiled
+may install are in `port_update_gate.c` (as built, UPD-006); the recovery
+half of the swap's file was split out into `port_update_bundle_recover.c` in
+UPD-007. They are compiled
 by the ROM-free harness on every platform, with the signature check passed in
 as the transport is. What only a Mac has sits under `__APPLE__` beside the
 Mac's other code (`port/src/port_macos*.c`; `port_macos_update.c` as built,

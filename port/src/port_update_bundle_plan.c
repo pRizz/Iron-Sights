@@ -29,12 +29,18 @@ int portUpdatePlanPlace(struct PortUpdatePlan *plan, const struct PortUpdatePath
            portUpdatePathSafe(plan->staged + strlen(paths->dir));
 }
 
+/* 1 when the journal has KEY's number. A 0 has to be written out: it says that
+ * nothing was there, which a line that cannot be read does not. */
 static int readId(const char *text, const char *key, unsigned long long *id)
 {
     char value[32];
 
-    *id = portUpdateKeyValue(text, key, value, sizeof(value)) ? strtoull(value, NULL, 10) : 0;
-    return *id != 0;
+    *id = 0;
+    if (!portUpdateKeyValue(text, key, value, sizeof(value))) {
+        return 0;
+    }
+    *id = strtoull(value, NULL, 10);
+    return *id != 0 || strcmp(value, "0") == 0;
 }
 
 int portUpdatePlanRead(const struct PortUpdatePaths *paths, struct PortUpdatePlan *plan)
@@ -56,7 +62,8 @@ int portUpdatePlanRead(const struct PortUpdatePaths *paths, struct PortUpdatePla
                   portUpdateKeyValue(text, "app", plan->app, sizeof(plan->app)) &&
                   portUpdateKeyValue(text, "staged", staged, sizeof(staged)) &&
                   (name = strrchr(staged, '/')) != NULL && portUpdatePlanPlace(plan, paths, tag, name + 1) &&
-                  readId(text, "old_id", &plan->oldId) && readId(text, "new_id", &plan->newId);
+                  readId(text, "old_id", &plan->oldId) && readId(text, "new_id", &plan->newId) &&
+                  plan->newId != 0;
     plan->installed = plan->whole && size >= sizeof(end) - 1 && strcmp(text + size - (sizeof(end) - 1), end) == 0;
     /* Whatever follows "installed", a line cut short too, was a rollback's. */
     plan->rollingBack = plan->whole && !plan->installed && strstr(text, end) != NULL;

@@ -18,7 +18,7 @@ int portUpdateBundleStage(const struct PortUpdateEnv *env, const struct PortUpda
                           size_t size, const char *tagdir, char *staged, size_t stagedsize,
                           char *msg, size_t msgsize);
 
-/* ---- port_update_bundle_swap.c: swap, undo, recovery, confirmation ------- */
+/* ---- port_update_bundle_swap.c: swap, undo ------------------------------- */
 
 /* Before anything is downloaded, with the update lock held: undoes the install,
  * or completes the rollback, that another copy's dead process left, and refuses
@@ -29,12 +29,30 @@ int portUpdateBundleStage(const struct PortUpdateEnv *env, const struct PortUpda
 #define PORT_UPDATE_BUNDLE_BLOCKED (-1)
 int portUpdateBundleReady(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, long build,
                           char *msg, size_t msgsize);
-/* Puts the app at STAGED where env->bundle is and keeps the old one at
- * <tagdir>previous. 1 when done and journalled; else 0, MSG, and the old app
- * at env->bundle. */
+/* Puts the app at STAGED at APP, which need not be env->bundle, and keeps what
+ * was there at <tagdir>previous. With nothing at APP the journal says old_id=0
+ * and nothing is kept. 1 when done and journalled; else 0, MSG and APP as it
+ * was, unless the undo failed too.
+ *
+ * Only a 0 with *REFUSED leaves the app at STAGED ready for another APP: the
+ * system would not make a move, all is as before the call and there is no
+ * journal. After a 0 WITHOUT *REFUSED place nothing else in this run: the
+ * journal may still be live, for the next start to finish, and another place
+ * would write over it and delete the app kept at <tagdir>previous.
+ *
+ * It marks no copy. */
+int portUpdatePlaceBundle(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths,
+                          const char *app, const char *staged, const char *tagdir, const char *tag,
+                          long build, int *refused, char *msg, size_t msgsize);
+/* That for env->bundle, which must be there; it marks a copy the system would
+ * not replace and removes the release's folder, or clears the mark and what a
+ * move recorded. */
 int portUpdateSwapBundle(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths,
                          const char *staged, const char *tagdir, const char *tag, long build,
                          char *msg, size_t msgsize);
+
+/* ---- port_update_bundle_recover.c: recovery, confirmation ----------------- */
+
 /* 1 when the journal, if there is one, is a bundle's: the two below then do
  * what portUpdateRecover and portUpdateConfirm (port_update.h) promise. */
 int portUpdateBundleJournal(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths);
@@ -44,16 +62,18 @@ long portUpdateBundleConfirm(const struct PortUpdateEnv *env, const struct PortU
 
 /* Test switches: have the exchange fail, as on a system without one; die
  * (return 0, undoing nothing) after step N; have every move fail with this
- * errno without trying. */
+ * errno without trying; be called at each step that is reached, to do what the
+ * player might in between. */
 extern int portUpdateBundleNoExchange;
 extern int portUpdateBundleDieAfter;
 extern int portUpdateBundleFailWith;
+extern void (*portUpdateBundleAtStep)(int step);
 
 /* The steps portUpdateBundleDieAfter names. "TOLD" is the journal's line
  * written and its move not made; the step after it is the move made and the
  * next line not written. A swap takes 1 to 5, or 1, 2 and 6 to 9 when the
- * exchange is refused. The rest are an undo's, a
- * rollback's and a confirmation's. */
+ * exchange is refused, or 1, 8 and 9 with nothing at the path. The rest are an
+ * undo's, a rollback's and a confirmation's. */
 enum PortUpdateBundleStep {
     PORT_UPDATE_STEP_PLANNED = 1,
     PORT_UPDATE_STEP_EXCHANGE_TOLD,

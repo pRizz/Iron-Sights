@@ -85,8 +85,7 @@ static void testAStateWithoutTheNewKeys(void)
     CHECK(remove(path) == 0);
 }
 
-/* The three keys of a move, as a later task's offer would leave them. */
-static void recordAMove(const struct Case *c)
+void recordAMove(const struct Case *c)
 {
     static struct PortUpdateState state;
     char path[TEST_PATH];
@@ -109,7 +108,7 @@ static struct PortUpdateState readBack(const struct Case *c)
     return state;
 }
 
-static int moveKept(const struct PortUpdateState *state)
+int moveKept(const struct PortUpdateState *state)
 {
     return state->move_declined == 1 && strcmp(state->moved_to, "/Apps of mine/Iron Sights.app") == 0 &&
            strcmp(state->moved_from, "/Downloads of mine/Iron Sights.app") == 0;

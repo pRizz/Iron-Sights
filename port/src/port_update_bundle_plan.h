@@ -1,7 +1,9 @@
 #ifndef PORT_UPDATE_BUNDLE_PLAN_H
 #define PORT_UPDATE_BUNDLE_PLAN_H
 /* The journal of a Mac app's install (port_update_bundle_plan.c, FORK-095
- * UPD-006), for port_update_bundle_swap.c alone; Windows has none of it.
+ * UPD-006), and what the two files that act on it share; for them alone
+ * (port_update_bundle_swap.c, port_update_bundle_recover.c). Windows has none
+ * of it.
  *
  * Data/Updates/journal.txt is written before anything moves:
  *
@@ -9,7 +11,9 @@
  *   app=P             the install's path
  *   staged=S          the new app, <tag>/staged/NAME.app
  *   previous=K        where the old app is kept, <tag>/previous
- *   old_id=I new_id=J the inode numbers of the old app and the new one
+ *   old_id=I new_id=J the inode numbers of the old app and the new one;
+ *                     old_id=0 when nothing was at P (UPD-007): then "move-new"
+ *                     is the only move, and K stays empty
  *   planned           the lines above are whole; moves may follow
  *   exchange P        about to exchange S and P (the system may refuse)
  *   keep S            about to rename S, now the old app, to K
@@ -55,5 +59,30 @@ int portUpdatePlanWrite(const struct PortUpdatePaths *paths, const struct PortUp
 int portUpdatePlanAdd(const struct PortUpdatePaths *paths, const char *word, const char *path);
 /* 1 when the journal is gone. */
 int portUpdatePlanEnd(const struct PortUpdatePaths *paths);
+
+/* ---- port_update_bundle_swap.c, for port_update_bundle_recover.c --------- */
+
+enum PortUpdateUndo {
+    UNDO_FAILED,   /* errno says why; nothing is lost and it can be tried again */
+    UNDO_NONE,     /* P holds the player's own app, or the old one is gone: no old app at P */
+    UNDO_WAS_OLD,  /* the old app was at P already, or nothing where nothing was */
+    UNDO_MOVED     /* it is there again, or the new app is gone from where nothing was */
+};
+
+/* 1 when a test wants the process dead after STEP. */
+int portUpdateDiesAfter(int step);
+/* Takes the file or folder at PATH, below Data/Updates/, out of the way and
+ * deletes it, now or at a later start. 1 when nothing is at PATH. */
+int portUpdateDiscard(const struct PortUpdatePaths *paths, const char *path);
+/* 1 when PLAN's install is this copy's. */
+int portUpdatePlacedHere(const struct PortUpdateEnv *env, const struct PortUpdatePlan *plan);
+/* Undoes an unfinished install, with the lock held, and says so. The journal is
+ * gone afterwards unless this has to be tried again. An enum PortUpdateUndo. */
+int portUpdateUndoUnfinished(const struct PortUpdatePaths *paths, const struct PortUpdatePlan *plan, char *msg,
+                             size_t msgsize);
+/* Completes a journalled rollback, whoever began it, with the lock held, and says
+ * so. The journal and the result are as portUpdateUndoUnfinished has them. */
+int portUpdateFinishRollBack(const struct PortUpdatePaths *paths, const struct PortUpdatePlan *plan, char *msg,
+                             size_t msgsize);
 
 #endif

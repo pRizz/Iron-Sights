@@ -1099,9 +1099,11 @@ no Windows build of it has been made.
 swap can be undone, recovered, confirmed and rolled back. "Not built yet" is
 gone, but no Mac build has the updater, so no copy can use it. The new files
 are [`port_update_bundle_swap.c`](../port/src/port_update_bundle_swap.c),
-the moves, and
+the moves and their undo, and
 [`port_update_bundle_plan.c`](../port/src/port_update_bundle_plan.c), the
-journal's lines; `port_update_swap.c` hands them any bundle's journal. The
+journal's lines; what a start and a confirmation do with them is in
+[`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c)
+since UPD-007 Task 4. `port_update_swap.c` hands them any bundle's journal. The
 staged app and the installed one are exchanged in one step (`renamex_np`,
 `RENAME_SWAP`), so that there is always an app at the install's path, and
 the old one is then renamed to `Data/Updates/<tag>/previous`. Where the
@@ -1851,3 +1853,102 @@ a swap or runs two copies, so those rest on the harness.
 failed.
 The Linux containers' 64-bit gate and a Windows build were not run for this
 entry.
+
+**UPD-007 Task 4: an install at another path, with no old app (2026-12-26).**
+`portUpdatePlaceBundle` puts the staged app at any path, not only the running
+app's; nothing calls it for another path yet, which is a later task's.
+`portUpdateSwapBundle` is now that call with the running app's path. It still
+refuses when no app is there, and it alone sets and clears the "cannot
+replace itself" mark; a place says only that the system refused.
+
+With an app at the path (P), the moves, the journal and the kept app are the
+swap's as before. With nothing there the journal says `old_id=0`, one rename
+(`move-new`) puts the staged app (S) at P, and nothing is kept. An `old_id=0`
+journal is whole; one with no `old_id`, or with one that is not a number, is
+not. Its undo and its rollback never put anything at P:
+
+| At P | An unfinished install's undo | A rollback |
+|---|---|---|
+| the new app, by its inode number | moved to S, the release's folder deleted | the same, and `bad_build` recorded |
+| nothing | nothing moves, the folder is deleted | the same, and `bad_build` recorded |
+| any other app | it stays, "dropped an interrupted install" | it stays, "is not rolled back" |
+
+A P that cannot be looked at (a folder that may not be searched) is not taken
+for an empty one: a place there is refused, and an undo keeps its journal for
+the next start, and an installed app there goes on holding other copies back.
+A placed app that takes itself away asks for a restart, which cannot find it,
+so its process ends. Until a placed app is confirmed, another copy's update is
+held back (`PORT_UPDATE_BLOCKED`), as with a kept app, since writing over the
+journal would end its rollback.
+
+A place that the system refuses, at its first move or its second, undoes what
+it did and leaves the staged app and the release's folder as they were, with
+no journal, so that the caller can try the same app at another path. It says
+"refused" only when all of that holds and no old app is left at `previous`.
+Otherwise, with one exception below, the journal stays for the next start and
+nothing else may be placed in that run, since another place would delete the
+kept app and write over the journal. That is so when the undo is refused as
+well, and when, between the two renames, another app appears at P: the second
+rename is refused, the undo leaves that app alone, and the old one stays at
+`previous`. The next start puts the old app back if P is free by then. If the
+other app is still there it stays, and the old one is deleted with the
+release's folder, as an interrupted swap in place has done since UPD-006: a
+known limit.
+
+The exception, a known limit too, is on the exchange's path: another app
+replaces the new one at P just before the old one's move to `previous` (`keep`)
+is refused. `previous` is then empty and the old app is in the staged folder.
+The call undoes that as an unfinished install, which deletes the release's
+folder with the old app in it and ends the journal in the same call, without
+saying "refused". What is lost is the older build that the install was
+replacing, which a finished install deletes at its confirmation anyway; the
+app that appeared is not touched. This was found by reading and is not tested.
+
+Any other failure (another disk, a journal that cannot be written) deletes the
+release's folder. A swap in place has no other path to try, so after a refusal
+it deletes the folder itself and sets the mark, as it did.
+
+A known limit: the look at P and the rename to it are a few journal syncs
+apart, and a rename replaces an empty folder, so an empty folder that appears
+at P in between is lost. An app that appears there is not (`ENOTEMPTY`, a
+refusal). It was left so because an empty folder holds nothing and the window
+is that short.
+
+To stay under the file length limit, `portUpdateBundleJournal`, `rollBackApp`,
+`portUpdateBundleRecover` and `portUpdateBundleConfirm` moved unchanged to the
+new
+[`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c);
+the five functions they share with `port_update_bundle_swap.c` lost their
+`static`, took the `portUpdate` prefix and are declared in
+`port_update_bundle_plan.h`. The other files: `port_update_bundle.h`,
+`port_update_bundle_plan.c`, `CMakeLists.txt`, the plan's list of files
+([`self_update_plan.md`](../scripts/port/self_update_plan.md)), the new
+[`test_update_place.c`](../scripts/port/test_update_place.c), and the
+harness's `test_update.sh`, `test_update.c`, `test_update.h` and
+`test_update_move.c`.
+
+Validation, on the Mac: with a stub for the function,
+`bash scripts/port/test_update.sh` failed 180 checks; with the code it passes
+(64-bit), each swap test with the exchange and with the two renames, and no
+UPD-006 or Task 3 test was changed. The tests in `test_update_place.c` kill a
+place into an empty folder, one over an older app, the first's undo and the
+rollback after each of their steps, and cover the placed app's own starts,
+another app at P, and a folder that cannot be searched. What a refusal leaves
+was tested first too: 26 checks failed while a refusal still deleted the
+staged app, and they pass now, for an empty path, an older app, and a refusal
+of the second move, the same staged app then going to another folder. Broken
+on purpose, each of these failed the harness: the reading of `old_id`, the
+undo of an `old_id=0` install, the refused rollback, the holding back of other
+copies, a path that cannot be read, the refusal of a swap with no app, the
+folder's removal after a refused swap, and another disk taken for a refusal.
+An app that appears between the two renames, and an installed app that cannot
+be looked at, were tested first as well (11 checks failed); the first needs
+`portUpdateBundleAtStep`, a switch for tests that is called at each step. No
+test makes the undo of a refused place fail.
+`bash scripts/port/test_macos_host.sh`, PASS (64-bit).
+`build/mac/update-test` (`GE_MAC_UPDATER=ON`, `GE_UPDATE_TEST=ON`) rebuilt and
+`update_e2e_macos.py` run with the ROM: its seven cases, 139 of 139 checks in
+151 s; they swap in place only. `bash scripts/port/macos_harnesses.sh`, 70
+passed, 2 skipped by name, 0 failed.
+The Linux containers' 64-bit gate, the harness at 32 bits or under GCC, and a
+Windows build were not run for this entry.
