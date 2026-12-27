@@ -1,0 +1,461 @@
+# Upstream 1.1.0 merge plan
+
+Project Midas released 1.1.0 on 2026-12-24. This plan brings it into Iron
+Sights: nine upstream commits on top of the fork's inherited baseline, which
+between them make the game 64-bit, move it to SDL3, replace the save file,
+add a second renderer, and add Co-Op, new multiplayer modes and new option
+pages.
+
+**Drafted and accepted on 2026-12-27.** The owner accepted the plan with
+its recommendations ("Accept as recommended");
+[Owner's decisions](#owners-decisions) lists them with the alternatives not
+taken. One question had no recommendation and stays open
+([decision 8](#owners-decisions)). No upstream code has been merged; the
+[milestone status](#milestone-status) table says where the work stands.
+
+This plan was drafted under `AGENTS.md` (the fork inventory, the comparison
+baseline, direct-to-main delivery and its exceptions, the 64-bit rules, the
+settings rules), the [64-bit plan](native_64bit_plan.md), the
+[macOS](macos_plan.md), [Apple TV](apple_tv_plan.md),
+[Windows x64](windows_x64_plan.md) and [web target](web_target_plan.md)
+plans, and FORK-026 and FORK-118, the two earlier baseline advances.
+
+## Why
+
+- 1.1.0 has things players of this fork would want and that the fork does
+  not have: Co-Op in split screen, four new multiplayer modes, gyro aiming,
+  more difficulty options, and fixes to guards and grenades at high frame
+  rates.
+- Upstream broke up its largest files in this release. Every later upstream
+  change will be written against the new shape, so the cost of taking
+  upstream work rises with each release the fork stays behind.
+- The fork's last two baseline advances were small (1.0.2b, then one pull
+  request of eight files). This one is not, and it needs its decisions made
+  before any conflict is settled.
+
+## Goals
+
+1. Iron Sights carries all of upstream 1.1.0 except the parts this plan
+   names as not taken, on every platform the fork ships: Windows 32-bit and
+   x64, Linux i686 and x86_64 with the Steam Deck package, macOS on Apple
+   Silicon, Apple TV and the browser.
+2. Every fork feature in the inventory still works, or its entry says what
+   replaced it.
+3. The comparison baseline advances deliberately from `adfbbf81` to
+   upstream's `9930e8cc`, recorded in `FORK_CHANGES.md` with both refs.
+4. `main` keeps building, passing CI and publishing releases for the whole
+   time the merge is in progress.
+
+## Non-goals
+
+- Upstream's 64-bit design ([decision 2](#owners-decisions)).
+- Shipping upstream's SDL_GPU renderer (Vulkan) in the first merged release
+  ([decision 5](#owners-decisions)).
+- An Xbox build. Upstream's sources have `GE_XBOX` paths; the fork takes the
+  text and builds none of it.
+- Contributing fork work to upstream. That would be its own plan.
+
+## Anti-goals
+
+- A `main` that does not build or does not publish because the merge is
+  half done.
+- A conflict settled by guessing which side is right. Where the two sides
+  built the same feature, the owner chooses
+  ([Features both sides built](#features-both-sides-built)).
+- A fork feature dropped without its inventory entry saying so.
+- Resetting the baseline to upstream's tip without recording what the fork
+  changed to carry it.
+
+## What was measured
+
+Measured on 2026-12-26 and 2026-12-27 in a worktree, with upstream fetched
+and nothing merged. The trial merges were made in memory (`git merge-tree`)
+against `main` at `3e6c59f2`.
+
+**Size.** Upstream is nine commits, all dated 2026-12-24, touching 440 files
+(113,754 lines added, 56,499 removed; 164 files added, 38 deleted). The fork
+is about 1,200 commits on the same baseline, touching about 2,000 files. 191
+files are changed by both.
+
+**Conflicts, stage by stage.** Each row is a trial merge of `main` with
+upstream up to that commit, so the counts are running totals.
+
+| Upstream commit | Subject | Files changed | Conflicted files | Conflict hunks |
+|---|---|---|---|---|
+| `15c5ec45` | Cleanup | 53 | 7 | 4 |
+| `9b25caee` | Core: 64-bit, SDL3, new save format | 327 | 127 | 476 |
+| `172bc0d3` | Rendering: Vulkan, HDR, HD Font | 31 | 129 | 481 |
+| `002c4b4a` | Input and sound: gyro, touchpad, rumble, lights | 28 | 130 | 495 |
+| `d3a70df8` | Menus and options: new option and watch pages | 24 | 132 | 511 |
+| `01e739bd` | Gameplay: difficulty options, tweaks and fixes | 12 | 132 | 514 |
+| `c3b6d65f` | Co-Op and split screen | 24 | 132 | 531 |
+| `3263c03d` | Multiplayer: new modes, teams, mirrored arenas | 33 | 134 | 536 |
+| `9930e8cc` | Release 1.1.0 | 6 | 137 | 543 |
+
+The Core commit carries 472 of the 543 hunks. The later rows count only
+conflicts with `main` as it is today; they do not count conflicts with
+whatever the earlier stages' settlements will have written, so they are
+lower bounds.
+
+**Files upstream broke up.** The hunk counts understate these: upstream
+moved most of each file elsewhere, and the fork's additions sit in text that
+is no longer there.
+
+| File | At the baseline | Upstream | Fork |
+|---|---|---|---|
+| `src/game/front.c` | 19,706 lines | +5,039 / -12,282, menus moved to `port/src/menu_*.c` | +2,263 / -198 |
+| `port/fast3d/gfx_pc.cpp` | 8,109 | +239 / -7,610, moved to `gfx_*.inl` | +2,333 / -115 |
+| `port/src/input_pc.c` | 8,956 | +1,216 / -7,648, split into eleven `input_*.c` | +858 / -44 |
+| `port/src/video.c` | 5,870 | +1,244 / -2,539, split off `video_kbm`, `video_text`, `video_thread` | +916 / -46 |
+| `src/game/options.c` | 8,425 | +699 / -4,016 | +139 / -51 |
+| `port/fast3d/gfx_sdl2.cpp` | 1,165 | deleted; `gfx_sdl3.cpp` replaces it | +674 / -18 |
+| `port/src/main.c` | 863 | +182 / -537 | +653 / -62 |
+| `port/src/libultra_shim.c` | 1,787 | +278 / -806 | +111 / -7 |
+| `src/game/objecthandler_2.c` | 435 | +638 / -435 | +88 / -29 |
+| `tools/GELauncher.cs` | 3,091 | deleted | +20 / -20 |
+
+**The N64-only paths are gone upstream.** Uses of `TARGET_N64` under `src`
+and `include` fell from 1,198 at the baseline to 3 across upstream's
+commits; the fork has 1,492. Upstream also deleted the N64 build's
+makefiles, linker scripts and checksum files. This accounts for much of the
+conflict in game files and has nothing to do with features.
+
+**64-bit: the two designs cannot both be kept.**
+
+- Upstream did not widen pointers. Its 64-bit build keeps every pointer in a
+  32-bit word (`Gwords` is two `uint32_t`, `Gfx` stays 8 bytes) and requires
+  everything such a word can point at to lie in `[0x10000000, 0x80000000)`:
+  the executable is linked at a fixed base with address randomisation off,
+  the arenas and the ROM image are pinned, and the allocators exit when they
+  cannot get an address in that range (`port/include/port_hostptr.h`,
+  `port/src/pcsched.c`, upstream's `docs/port/sdl3-x64-migration.md` section
+  1.4). Records whose members are real pointers are copied to a host layout
+  by `port/src/romfile_widen.c` from tables in `port/generated/layout64.h`
+  (709 lines with their generator).
+- The fork widened: pointers are 8 bytes, `Gfx` is 16, a host pointer is a
+  word with any of its upper 32 bits set, and each ROM asset class has a
+  converter (`port/src/romconv_*.c`, 6,925 lines).
+- The 64-bit plan measured that a 64-bit ARM program on macOS cannot map
+  memory below 4 GB, and that one linked with a smaller zero page is killed
+  at launch. Upstream's design therefore cannot run on the Mac or Apple TV.
+- Upstream's new code relies on its rule: casts of a pointer into a 32-bit
+  word rose from 21 to 59, in 18 files. 41 files that upstream changed carry
+  the fork's `IS_64_BIT` or `GE_LP64` code.
+
+**SDL3: there is no SDL2 path left upstream.**
+
+- Per-device keyboards and mice, gyro, controller lights and touchpad,
+  `SDL_AudioStream` with an audio thread, and per-player windows are part of
+  upstream's input, video and sound code, with no build switch. Only the
+  SDL_GPU renderer (`GE_GPU`), `GE_VIDEO` and `GE_HEADLESS` are optional.
+- Upstream pins SDL3 3.4.18 and supports Windows (both widths) and Linux.
+  Its `CMakeLists.txt` has no Apple or Emscripten branch.
+- The fork is on SDL2 2.30.11 (Windows, Linux) and 2.32.10 (macOS, Apple
+  TV, browser). Its SDL code is about 700 calls in files upstream rewrote
+  and about 257 calls in 26 files of its own.
+- The pinned browser toolchain, `emscripten/emsdk:6.0.13`, has an SDL3 port
+  (`--use-port=sdl3`), at 3.4.2.
+- Fork code that leans on SDL2 specifics: 11 uses of `SDL_syswm`;
+  `port/web/lifecycle.c`, which declares four SDL2-internal functions; 14
+  lines of `scripts/port/web_asyncify_reviewed.txt` that name SDL2's
+  Emscripten internals; the Apple TV build's patch to SDL2's own sources
+  (`scripts/port/tvos/sdl2-scene.patch`), `SDL_main` and its virtual
+  joystick; the audio queue calls and the browser's macro over them;
+  `SDL_RWops` in the weapon icon cache; and the vendored `imgui_impl_sdl2`
+  of Pose Lab and Rumble Lab.
+
+**Not measured.** Whether SDL3 starts on Apple TV without a patch. Whether
+the browser build's pauses (FORK-130) hold under SDL3. Whether SDL3 3.4.2
+behaves as 3.4.18 does for what upstream uses. How much of upstream's new
+code fails the fork's 64-bit gate. What upstream's HD Font, on-screen
+keyboard, adaptive triggers, crash reports and render thread do beside the
+fork's own; the study read their names and sizes, not their code.
+
+## Approaches
+
+**Whether to merge at all.**
+
+| Approach | Outcome |
+|---|---|
+| Merge 1.1.0 in stages, on a branch | **Chosen.** Each stage is built and checked on its own, and `main` keeps shipping. |
+| Merge it in one step | Not taken. 543 hunks and ten broken-up files would be settled before anything could be built or played. |
+| Take selected fixes by hand, without merging | Not taken. The gameplay commit is 12 files but sits on the Core commit, and the baseline would stay behind while upstream's files keep their new shape. |
+| Stop following upstream | Not taken. The fork already has its own 64-bit port and three platforms upstream lacks, and every later release will need its new code ported to the fork's 64-bit rule. It gives up Co-Op, the new modes and upstream's fixes unless they are written again. |
+
+**64-bit.**
+
+| Approach | Outcome |
+|---|---|
+| Keep the fork's widening on every 64-bit build | **Chosen.** It is the only one of the two that runs on the Mac and Apple TV. |
+| Upstream's design on Windows and Linux, the fork's on Apple | Not taken. Two 64-bit designs in one tree, each with its own gates, and no build could check the other's. |
+| Upstream's design everywhere | Ruled out by the measurement above unless the Mac and Apple TV builds are dropped. |
+
+**SDL.**
+
+| Approach | Outcome |
+|---|---|
+| Move every platform to SDL3 | **Chosen.** Taking upstream's input, video and sound code requires it. |
+| Keep SDL2 on the platforms upstream lacks | Not taken. It would need an SDL2 version of every file upstream rewrote, kept in step by hand. |
+
+**The files upstream broke up.**
+
+| Approach | Outcome |
+|---|---|
+| Take upstream's files and put each fork feature back from its inventory entry | **Chosen** for the ten files in the table above. The inventory says what each feature is and where its source is. |
+| Settle them hunk by hunk | Not taken for those files: the fork's text has no counterpart to merge with. It stays the way for every other file. |
+
+## Design
+
+### Branch and delivery
+
+- The merge is made on one long-lived branch, `upstream-1.1.0`, pushed to
+  `origin`. This departs from direct-to-main delivery, which `AGENTS.md`
+  allows when an external requirement makes it necessary; here the
+  requirement is that `main` must keep building.
+- The fork's history is kept by merging, as FORK-026 and FORK-118 did.
+  Upstream's commits are merged one at a time, in order, each as its own
+  merge commit, so that a later fault can be bisected to a stage.
+- `main` is merged into the branch at the start of every milestone and
+  before the branch lands. The branch lands on `main` as one merge when the
+  last milestone is done.
+- While the branch lives, a change on `main` to one of the ten broken-up
+  files has to be put back by hand on the branch. Sessions working on `main`
+  are told so ([decision 4](#owners-decisions)).
+- The branch builds in its own trees (`worktree_build.py`), never in the
+  main checkout's `build_win`.
+
+### 64-bit
+
+- The fork's design stands on every 64-bit build, and the 64-bit plan's
+  decisions are not reopened.
+- Upstream's pinning code, its `uint32_t` display-list words, its
+  `romfile_widen.c`, `port_widen.h`, `layout64.h` and their generator are
+  not taken. Where upstream's files call them, the fork's converters and
+  types take their place.
+- Upstream's `GE_32BIT` option and the fork's `GE_POINTER_BITS` say the same
+  thing. The fork keeps `GE_POINTER_BITS`, which its tools, trees and CI
+  already use.
+- All of upstream's new code goes through the 64-bit diagnostics gate, the
+  cast and overlay checks, the mission smoke and the play harness before a
+  stage is called done. New pointer-in-a-word sites are widened as the
+  64-bit plan widens them.
+- The 32-bit builds take upstream's code as written.
+
+### SDL3
+
+- Every platform moves to SDL3. Windows and Linux use upstream's build
+  support at its pinned version. The Mac, Apple TV and the browser get
+  fork-written build support beside it.
+- The fork's additions to `gfx_sdl2.cpp` (hidden window, the Mac's window
+  and fullscreen, HDR Output, the Apple TV context, the browser's canvas and
+  swap, the lab panels, the comparison build's fixed forms) are put back on
+  `gfx_sdl3.cpp`, each behind the same switch it has today.
+- The fork's own 26 files are ported call by call. Pose Lab and Rumble Lab
+  move to the SDL3 backend of their vendored interface library.
+- The browser build's rule holds unchanged: every pause is reached by direct
+  calls, and `web_asyncify.py` passes with its reviewed list rewritten for
+  SDL3's internals. A reviewed line is never carried over by name.
+
+### Save file
+
+- Upstream's `Data/Saves/midas.sav` is taken, with its one-time import of
+  `eeprom.bin`.
+- Everything of the fork's that reads or writes the save is moved to it and
+  checked: save backup, restore and transfer, the updater's tests, the
+  headshot records and mission statistics beside the save, the browser's
+  storage, the Apple TV store, and the equivalence runner's cases.
+- A build from before the merge cannot read `midas.sav`. The in-game updater
+  only moves players forward, and the old file is kept, so this needs a line
+  in What's New and nothing else.
+
+### Settings and menus
+
+- Upstream's new option and watch pages stay where upstream put them. Iron
+  Sights keeps its place in both menus.
+- `scripts/port/settings_upstream_keys.txt` is refreshed when the baseline
+  advances, and only then. A key name that upstream now uses and the fork
+  already used is found by the placement check and settled before the
+  stage is done; the fork's `midas.ini` keys keep their names wherever that
+  is possible.
+- Every settings page upstream added gets its section in
+  `port/src/port_settings_reset.c` and its Reset This Page row, and its
+  rows get help lines where upstream gave none.
+- Upstream settings are not the fork's, so they get no line in
+  `ra_fairplay_reviewed.txt` by rule. Whether any of them should pause
+  achievements all the same is open
+  ([decision 8](#owners-decisions)).
+
+### Features both sides built
+
+Each of these is settled in its stage's own plan, after both versions have
+been read, and the owner chooses. The study read only the fork's side
+of most of them.
+
+| Feature | Upstream 1.1.0 | Fork | Stage |
+|---|---|---|---|
+| HDR | On the SDL_GPU renderer only | HDR Output on OpenGL, with its own Windows, Mac and Apple TV paths (FORK-082) | UPS-005 |
+| Sharp text | HD Font: the player's own font files | Text styles: Original, Enhanced, Iron Sights ([plan](font_styles_plan.md)) | UPS-005 |
+| Render thread | `port/src/video_thread.c` | The fork's render thread | UPS-002 |
+| Adaptive triggers and rumble | `port/src/input_padfx.c` | DualSense adaptive triggers (FORK-127) and Reload Feel (FORK-128) | UPS-006 |
+| On-screen keyboard | `port/src/menu_osk.c` | FORK-142 | UPS-007 |
+| Crash reports | `port/src/crash_report.c`, `crash_handlers.c` | Sentry | UPS-002 |
+| High-frame-rate fixes | Guards and grenades | Any fork fix to the same code, found when the stage is read | UPS-008 |
+| The launcher | Deleted | 20 lines changed | UPS-001 |
+
+### What is not taken
+
+- Upstream's 64-bit layer, as above.
+- The SDL_GPU renderer is built off (`GE_GPU=OFF`) in the first merged
+  release. The fork's passes, shaders, state shadow and HD textures are
+  written for OpenGL; making them work on a second renderer is a later plan.
+  The sources are taken, so that later upstream changes to them merge.
+- Upstream's per-player windows and audio thread in the browser build, if
+  the probe finds they cannot work there; the stage's plan says what the
+  browser does instead.
+
+## Verification
+
+Every stage, before it is called done:
+
+1. The 32-bit Windows build is made from the branch's worktree and the
+   owner plays it.
+2. The harnesses under `scripts/port/test_*.sh` pass at every width they
+   offer.
+3. The 64-bit gate passes: `lp64_diagnostics.py gate`, `narrowing --check`
+   and `unprototyped --check` over both gate trees, `lp64_casts.py check`
+   and `lp64_overlays.py check --no-defects`.
+4. The mission smoke and the play sets pass on a 64-bit build.
+5. The equivalence runner is run. Upstream's gameplay fixes change the
+   simulation on purpose, so its expected differences are set again at
+   UPS-008 and each one is traced to the upstream change that causes it.
+6. The pre-commit checks pass: settings placement and reset, fair play,
+   What's New, the inventory, the PERF markers.
+7. The hand and arm gallery is rendered before and after, and every changed
+   cell is looked at.
+8. A smoke benchmark and a profile are taken before and after, and
+   `late_load_audit.py` is run, since every stage changes what is drawn or
+   loaded.
+9. The browser build links, `web_asyncify.py` passes, and the browser
+   audits run.
+10. The Mac build is made and its checks run; the Apple TV build is made.
+
+Stages UPS-002 and UPS-003 cannot meet every item: UPS-002 ends with only
+32-bit Windows restored, and the two stages after it restore the rest. Their
+own plans say which items each must meet.
+
+What none of these exercises: Co-Op and the new multiplayer modes with more
+than one real player, gyro and touchpad on real controllers, and upstream's
+new pages under touch. Those are played by hand at their stages.
+
+## Milestones
+
+Each milestone gets its own detailed plan before it starts, accepted by the
+owner, as the 64-bit plan's did.
+
+1. **UPS-000 Probes.** Three small SDL3 programs, none of them the game: one
+   in the browser under the fork's own link settings, with a swap, a sleep
+   and sound; one on Apple TV with a window, a GL ES context, the remote and
+   a controller; one on the Mac with the fork's window and HDR set-up. Done
+   when each either works or the reason it does not is written down. A probe
+   that fails stops the plan for the owner to decide.
+2. **UPS-001 Cleanup.** Merge `15c5ec45`. Done when every build the fork
+   ships still passes its checks and the launcher question is settled.
+3. **UPS-002 Core on 32-bit Windows.** Merge `9b25caee`: the broken-up
+   files taken from upstream with the fork's features put back, SDL3, the
+   new save file. Done when the 32-bit Windows build plays the whole game
+   with every fork feature in the inventory checked off.
+4. **UPS-003 Core at 64 bits.** The fork's 64-bit design under upstream's
+   new code, on Windows x64 and Linux. Done when verification 3, 4 and 5
+   hold.
+5. **UPS-004 SDL3 on the Mac, Apple TV and the browser.** Done when
+   verification 9 and 10 hold and each of the three has been played.
+6. **UPS-005 Rendering.** Merge `172bc0d3`, with `GE_GPU` off.
+7. **UPS-006 Input and sound.** Merge `002c4b4a`.
+8. **UPS-007 Menus and options.** Merge `d3a70df8`.
+9. **UPS-008 Gameplay.** Merge `01e739bd`.
+10. **UPS-009 Co-Op and split screen.** Merge `c3b6d65f`. The first-person
+    hands, arms and the fork's HUD additions are checked in every split
+    layout.
+11. **UPS-010 Multiplayer.** Merge `3263c03d`.
+12. **UPS-011 Release and landing.** Merge `9930e8cc`; advance the baseline
+    in `FORK_CHANGES.md` with a new entry that records what upstream added
+    and what the fork changed to carry it; refresh
+    `settings_upstream_keys.txt`; write the What's New lines; land the
+    branch on `main`; watch the release run.
+
+Every milestone from UPS-004 on leaves every shipped build passing, updates
+the inventory with each change, and updates the status table before handing
+off.
+
+**No time estimate is given.** The last baseline advance was eight files
+and took a day. Nothing of this size has been done in this repository, and
+UPS-000 and UPS-002 decide most of the rest; each milestone's own plan
+gives its estimate and what it rests on.
+
+## Owner's decisions
+
+The owner took every recommendation on 2026-12-27. The plan above is
+written to them; do not reopen them without the owner.
+
+1. **Merge 1.1.0, in stages, on a branch.** Not taken: merging it in one
+   step, taking selected fixes by hand, or no longer following upstream.
+2. **64-bit:** the fork's design stays on every 64-bit build, and
+   upstream's is not taken. Not taken: upstream's design on Windows and
+   Linux beside the fork's on Apple, or upstream's everywhere, which would
+   need the Mac and Apple TV builds dropped.
+3. **SDL3 on every platform,** with UPS-000's probes first. Not taken:
+   keeping SDL2 on the platforms upstream lacks.
+4. **`main` while the branch lives:** ordinary work goes on, and changes to
+   the ten broken-up files are kept as small as the work allows. Not taken:
+   freezing those files on `main` until the branch lands.
+5. **The SDL_GPU renderer** is built off in the first merged release. Not
+   taken: a plan to bring the fork's rendering to it before release.
+6. **32-bit Windows** stays a shipped download, as upstream also ships both
+   widths.
+7. **Order after the Core commit:** 64-bit and every platform are restored
+   (UPS-003, UPS-004) before upstream's next commit is taken, so that each
+   later stage is checked everywhere. Not taken: all nine commits on 32-bit
+   Windows first, with the rest restored once.
+8. **Open: upstream's new settings and achievements.** Whether License to
+   Kill and Dark LTK, Cheat Hints, Skip Intro and the multiplayer Cheats
+   page are looked at for fair play although they are not the fork's
+   settings. The plan made no recommendation, so the acceptance settles
+   nothing here. It is the RetroAchievements plan's question and the
+   owner's, and it is asked again in UPS-007's and UPS-008's plans, before
+   either stage's settings reach a release.
+9. **Stock builds for benchmarks:** the benchmark tools' stock build stays
+   at 1.0.2b and gains a 1.1.0 build beside it, so that earlier figures
+   still compare. The version the fork shows after the merge is settled in
+   UPS-011's plan.
+
+## Left to the builder
+
+- How the branch gets CI: a workflow trigger for the branch, or runs
+  started by hand.
+- The order in which the fork's features are put back on a broken-up file.
+- Whether a fork feature moves out of an upstream file into a file of its
+  own while it is being put back. `AGENTS.md` prefers that where the
+  boundary is clear.
+- Which SDL3 version the Mac, Apple TV and browser builds pin, given the
+  toolchain's 3.4.2 and upstream's 3.4.18.
+- Which of the fork's `TARGET_N64` guards are removed with upstream's.
+
+## Milestone status
+
+Update this table before handing off. Record evidence in the notes; do not
+mark a milestone done without it.
+
+| ID | Status | Notes |
+|---|---|---|
+| UPS-000 | Not started | Next: its own plan, for the owner to accept. |
+| UPS-001 | Not started | |
+| UPS-002 | Not started | |
+| UPS-003 | Not started | |
+| UPS-004 | Not started | |
+| UPS-005 | Not started | |
+| UPS-006 | Not started | |
+| UPS-007 | Not started | |
+| UPS-008 | Not started | |
+| UPS-009 | Not started | |
+| UPS-010 | Not started | |
+| UPS-011 | Not started | |

@@ -53,6 +53,7 @@ publication state.
 
 ## Inventory
 
+- [FORK-148](fork_changes/FORK-148.md) — Upstream 1.1.0 merge plan
 - [FORK-147](fork_changes/FORK-147.md) — Mission Status Mark: a check when the mission can be finished, a cross when it has failed
 - [FORK-146](fork_changes/FORK-146.md) — Frame pools that grow, and one report of how full every pool is
 - [FORK-145](fork_changes/FORK-145.md) — Download counts: a nightly job writes down each release file's downloads and draws the README's chart
