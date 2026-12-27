@@ -69,8 +69,11 @@ pass asks again. Both are inside `#ifndef TARGET_N64`.
 fields, so an ending script runs with no route played. Runway's is
 `GE_OBJTEST="1200:c2,1260:a3"` (the ignition key, then the plane; after the
 intro, which with `GE_SKIPINTRO=1` ended between fields 600 and 660, where
-an earlier `600:c2` collected nothing the script could see). It is an environment
-variable only and is listed in `port_console_env.h`. With `GE_SNDDBG=1` the
+an earlier `600:c2` collected nothing the script could see). A third kind,
+`s<flags>`, sets stage flags (as a stage's script does through
+`chrSetStageFlags`), so an objective can be failed or met by its flag;
+FORK-147 added it and fails Runway's "Escape in plane" with `s1024`. It is
+an environment variable only and is listed in `port_console_env.h`. With `GE_SNDDBG=1` the
 wait logs `ge: music: level exit waits N fields for track T`.
 
 **Validation:**

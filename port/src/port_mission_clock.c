@@ -113,7 +113,7 @@ PortMissionClockLayout portMissionClockLayout(s32 left, s32 top, s32 lineHeight,
     layout.elapsedY = top + 4 + (height + 1) / 2;
     layout.bestY = layout.elapsedY + height + 2;
     layout.bottom = top + 4 + height + (hasBest ? height + 2 : 0);
-    layout.toastY = layout.bottom + 4 > top + 28 ? layout.bottom + 4 : top + 28;
+    layout.toastY = layout.bottom + 4 > top + PORT_HUD_OBJECTIVE_TOP ? layout.bottom + 4 : top + PORT_HUD_OBJECTIVE_TOP;
     return layout;
 }
 
@@ -159,7 +159,7 @@ s32 portHudSubtitleLayoutTop(s32 viewTop, s32 textY, s32 clockBottom, s32 smallH
 
 s32 portHudObjectiveLayoutTop(s32 viewTop, s32 clockToastY, s32 subtitleBottom, s32 screenBottom)
 {
-    s32 top = viewTop + 28;
+    s32 top = viewTop + PORT_HUD_OBJECTIVE_TOP;
     if (clockToastY > top) top = clockToastY;
     if (subtitleBottom > 0 && subtitleBottom + 4 > top) top = subtitleBottom + 4;
     if (screenBottom > 0 && screenBottom + 4 > top) top = screenBottom + 4;
@@ -175,6 +175,20 @@ s32 portHudDebugLayoutTop(s32 base, s32 fpsBottom, s32 clockBottom, s32 labelBot
     return top;
 }
 
+s32 portHudMissionMarkLayoutTop(s32 top, s32 labelBottom, s32 subtitleBottom)
+{
+    s32 y = top + 7;
+    if (labelBottom > 0 && labelBottom + 3 > y) y = labelBottom + 3;
+    if (subtitleBottom > 0 && subtitleBottom + 3 > y) y = subtitleBottom + 3;
+    return y;
+}
+
+void portHudMissionMarkRow(const PortHudBox *mark, f32 share, s32 height, s32 gap, s32 *right, f32 *top)
+{
+    *right = mark->right - (s32) ((f32) (mark->right - mark->x + gap) * share + 0.5f);
+    *top = (f32) (mark->y + mark->bottom - height) * 0.5f;
+}
+
 /* ---- the top-left text corner (this frame) ------------------------------- */
 
 s32 portMissionTimerShown(void)
@@ -186,16 +200,19 @@ s32 portMissionTimerShown(void)
         && getPlayerCount() == 1;
 }
 
-void portHudSafeArea(s32 *dx, s32 *dy)
+static void hudSafeArea(s32 right, s32 *dx, s32 *dy)
 {
     *dx = 0;
     *dy = 0;
 #if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
     {   /* a browser canvas under a notch or rounded corner (safe-area.ts) */
         extern void portWebSafeAreaTopLeft(s32 viX, s32 viY, s32 *dx, s32 *dy);
-        portWebSafeAreaTopLeft(viGetX(), viGetY(), dx, dy);
+        extern void portWebSafeAreaTopRight(s32 viX, s32 viY, s32 *dx, s32 *dy);
+        if (right) portWebSafeAreaTopRight(viGetX(), viGetY(), dx, dy);
+        else portWebSafeAreaTopLeft(viGetX(), viGetY(), dx, dy);
     }
 #else
+    (void) right; /* the simulated inset is the same at both corners */
     {   /* GE_HUD_SAFE=x,y: a simulated inset in HUD units, so native audits
          * can capture the browser's notch layout */
         static s32 envX = -1, envY;
@@ -208,6 +225,11 @@ void portHudSafeArea(s32 *dx, s32 *dy)
         *dy = envY;
     }
 #endif
+}
+
+void portHudSafeArea(s32 *dx, s32 *dy)
+{
+    hudSafeArea(0, dx, dy);
 }
 
 static s32 hudScale(void)
@@ -312,10 +334,18 @@ void portHudObjectiveCardBottom(s32 bottom)
     objectiveCardBottom = bottom;
 }
 
+static PortHudBox missionMarkCorner(s32 size);
+
 s32 portHudObjectiveTop(void)
 {
     const s32 clockToastY = clockReady() ? clockLayout(clockHasBest()).toastY : 0;
-    return portHudObjectiveLayoutTop(viGetViewTop(), clockToastY, objectiveSubtitleBottom, fpsBox().bottom);
+    const s32 top = portHudObjectiveLayoutTop(viGetViewTop(), clockToastY, objectiveSubtitleBottom, fpsBox().bottom);
+    /* The card reaches the view's right margin (FORK-147), so it starts four
+     * units under the corner's row (the Mission Status Mark and the
+     * achievements' challenge marks, a unit taller) when the NOCLIP label or
+     * the subtitle bar has pushed that row down to it. */
+    const s32 row = missionMarkCorner(PORT_HUD_MISSION_MARK_SIZE).bottom + 5;
+    return row > top ? row : top;
 }
 
 /* The NOCLIP label (port_noclip.c) sits at the view's top right, 0.7 scale. */
@@ -342,6 +372,46 @@ static s32 debugRowCount(void)
     return (get_debug_testingmanpos_flag() ? 1 : 0) + (portInputShowInput() ? 1 : 0);
 }
 
+/* The Mission Status Mark's bottom edge this frame (FORK-147), 0 while it is
+ * not in its corner, and its share of the corner; read and cleared with the
+ * rest of the top right below, where the corner's box is kept for what
+ * shares its row. */
+static s32 missionMarkBottom;
+static f32 missionMarkShare, missionMarkTakenShare;
+static PortHudBox missionMarkTaken;
+static s32 missionMarkTakenState;
+
+static PortHudBox missionMarkCorner(s32 size)
+{
+    PortHudBox box;
+    s32 safeX, safeY;
+    hudSafeArea(1, &safeX, &safeY);
+    /* As the clock: the inset reaches the mark only at the window's edge. */
+    if (!hudAnchorsToEdges()) safeX = 0;
+    box.right = viGetViewLeft() + viGetViewWidth() - 8 - safeX;
+    box.x = box.right - size;
+    box.y = portHudMissionMarkLayoutTop(viGetViewTop() + safeY, noclipLabelBottom(), objectiveSubtitleBottom);
+    box.bottom = box.y + size;
+    return box;
+}
+
+PortHudBox portHudMissionMarkBox(s32 size, f32 share)
+{
+    const PortHudBox box = missionMarkCorner(size);
+    missionMarkShare = share;
+    if (share > 0) missionMarkBottom = box.bottom;
+    return box;
+}
+
+s32 portHudTakeMissionMark(PortHudBox *out, f32 *share)
+{
+    const s32 state = missionMarkTakenState;
+    *out = missionMarkTaken;
+    *share = missionMarkTakenShare;
+    missionMarkTakenState = 0;
+    return state;
+}
+
 static s32 topReserved;
 static s32 topWideReserved; /* the lowest edge of what reaches the view's right side */
 
@@ -365,11 +435,18 @@ Gfx *portHudDrawFpsCounter(Gfx *gdl)
         reserveTop(objectiveSubtitleBottom);
         reserveTop(objectiveCardBottom);
         /* The subtitle bar and the objective card span the width, and the
-         * NOCLIP label sits at the top right: what is drawn there starts
-         * below them (the achievement pop-ups, FORK-136). */
+         * NOCLIP label and the Mission Status Mark sit at the top right:
+         * what is drawn there starts below them (the achievement pop-ups,
+         * FORK-136). */
         topWideReserved = noclipLabelBottom();
         if (objectiveSubtitleBottom > topWideReserved) topWideReserved = objectiveSubtitleBottom;
         if (objectiveCardBottom > topWideReserved) topWideReserved = objectiveCardBottom;
+        if (missionMarkBottom > topWideReserved) topWideReserved = missionMarkBottom;
+        missionMarkTakenState = hudAnchorsToEdges() ? 2 : 1;
+        missionMarkTaken = missionMarkCorner(PORT_HUD_MISSION_MARK_SIZE);
+        missionMarkTakenShare = missionMarkShare;
+        missionMarkShare = 0;
+        missionMarkBottom = 0;
     }
     if (fps.bottom == 0) return gdl;
     {

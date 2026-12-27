@@ -30,6 +30,7 @@ stress debrief_hit_map: figures and a dot a hit, after a mission
 none aim_mode dual_ads knife_ads ads_spread ads_recoil weapon_kick knockback: where the gun and the view point
 none sprint ludicrous_sprint sprint_fov leaning lean_tilt allow_noclip noclip_view: how Bond moves
 none sprint_indicator: a few triangles, and only while sprinting
+none mission_status_mark: one small mark the renderer draws, and only once a mission can be finished or has failed
 none ads_crosshair always_crosshair_size always_crosshair_weight arc_crosshair: one small mark
 none reticle_weight reticle_inner_ends reticle_outer_ends reticle_shading: the look of the reticle, which is drawn anyway
 none ammo_pickups: how much a pickup gives, not how many there are

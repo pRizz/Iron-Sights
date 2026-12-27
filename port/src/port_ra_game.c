@@ -14,6 +14,7 @@
 #include <bondconstants.h>
 #include "boss.h"
 #include "game/lv.h"
+#include "game/options.h"
 #include "fr.h"
 #include "music.h"
 #include "snd.h"
@@ -428,7 +429,17 @@ static const char *raChallengesControl(void)
 #define RA_MARK_PITCH 9
 #define RA_MARK_HEIGHT 11
 #define RA_MARK_TEXT_MIDDLE 4.5f /* (3.2 + 6.4 / 2) * RA_MARK_SCALE, to the half unit */
-static Gfx *raChallenges(Gfx *g, const PortRaToastView *view, s32 x, s32 *y, s32 width)
+#define RA_MARK_BESIDE 4 /* between the marks' panel and the Mission Status Mark */
+/* The marks are in the row of the Mission Status Mark's corner (FORK-147),
+ * on its centre line: their panel ends at the view's right margin, and
+ * RA_MARK_BESIDE left of the mark by `mark_share`, how far that is in its
+ * corner. They take no room in the column, so the pop-ups start on their
+ * own top line. `mark_state` is portHudTakeMissionMark's: at 2 the row and
+ * the column are at the window's edge, where the caller anchors them; at 0
+ * no gameplay HUD drew and the marks head the column, as they did. Open as
+ * cards, the challenges are in the column. */
+static Gfx *raChallenges(Gfx *g, const PortRaToastView *view, s32 x, s32 *y, s32 width, const PortHudBox *mark,
+                         f32 mark_share, s32 mark_state)
 {
     const char *control = raChallengesControl();
     s32 i;
@@ -454,8 +465,15 @@ static Gfx *raChallenges(Gfx *g, const PortRaToastView *view, s32 x, s32 *y, s32
         /* the panel: RA_MARK_LEAD, the name, RA_MARK_GAP, the marks RA_MARK_PITCH apart, 3 */
         const s32 marks = RA_MARK_PITCH * view->challenges - (RA_MARK_PITCH - RA_MARK_SQUARE) + 3;
         const u32 alpha = view->marks_alpha;
-        const f32 middle = (f32) *y + (f32) RA_MARK_HEIGHT * 0.5f;
-        s32 w = 0, h = 0, left;
+        s32 right = x + width, w = 0, h = 0, left;
+        f32 top = (f32) *y, middle;
+
+        /* the corner's row (FORK-147): at the view's right margin, and left of the Mission Status Mark while
+         * that is in its corner; never in the pop-ups' column, which starts under the row */
+        if (mark_state != 0) {
+            portHudMissionMarkRow(mark, mark_share, RA_MARK_HEIGHT, RA_MARK_BESIDE, &right, &top);
+        }
+        middle = top + (f32) RA_MARK_HEIGHT * 0.5f;
 
         if (control[0] != '\0') {
             portHudLabelSize(control, RA_MARK_SCALE, &w, &h);
@@ -463,17 +481,21 @@ static Gfx *raChallenges(Gfx *g, const PortRaToastView *view, s32 x, s32 *y, s32
         if (w > width - marks - RA_MARK_LEAD - RA_MARK_GAP) {
             w = width - marks - RA_MARK_LEAD - RA_MARK_GAP;
         }
-        left = x + width - marks - w - (w > 0 ? RA_MARK_LEAD + RA_MARK_GAP : 3);
-        g = portHudPanel(g, left, *y, x + width - left, RA_MARK_HEIGHT, RA_PANEL | (0xc8 * alpha / 255));
+        left = right - marks - w - (w > 0 ? RA_MARK_LEAD + RA_MARK_GAP : 3);
+        g = portHudPanel(g, left, top, right - left, RA_MARK_HEIGHT, RA_PANEL | (0xc8 * alpha / 255));
         if (w > 0) {
             g = portHudLabel(g, control, left + RA_MARK_LEAD, (s32) (middle - RA_MARK_TEXT_MIDDLE + 0.5f), RA_MARK_SCALE,
                              RA_CHALLENGE | alpha, w);
         }
         for (i = 0; i < view->challenges; i++) {
-            g = portHudPanel(g, x + width - marks + RA_MARK_PITCH * i, middle - (f32) RA_MARK_SQUARE * 0.5f, RA_MARK_SQUARE,
+            g = portHudPanel(g, right - marks + RA_MARK_PITCH * i, middle - (f32) RA_MARK_SQUARE * 0.5f, RA_MARK_SQUARE,
                              RA_MARK_SQUARE, RA_CHALLENGE | alpha);
         }
-        *y += RA_MARK_HEIGHT + 3;
+        if (mark_state == 0) {
+            *y += RA_MARK_HEIGHT + 3;
+        } else if ((s32) top + RA_MARK_HEIGHT + 4 > *y) {
+            *y = (s32) top + RA_MARK_HEIGHT + 4; /* a row the NOCLIP label or the subtitle bar pushed down */
+        }
     }
     return g;
 }
@@ -481,9 +503,12 @@ static Gfx *raChallenges(Gfx *g, const PortRaToastView *view, s32 x, s32 *y, s32
 Gfx *portRaToastRender(Gfx *g)
 {
     PortRaToastView view;
+    PortHudBox mark;
+    f32 mark_share;
     s32 available, width, x, y;
     /* taken every frame, so a menu frame (no HUD) never reuses a mission's */
     const s32 reserved = portHudTakeTopWideReserved();
+    const s32 mark_state = portHudTakeMissionMark(&mark, &mark_share);
 
     g = portRaBadgesWarm(g);
     if (!portRaToastAny()) {
@@ -497,8 +522,13 @@ Gfx *portRaToastRender(Gfx *g)
     }
     x = viGetViewLeft() + viGetViewWidth() - width - 8;
     y = portRaToastTop(viGetViewTop(), reserved); /* under the notice's row, and under what spans the top */
+    /* With HUD Layout Wide the column is at the window's right edge with the corner's row (FORK-147), as
+     * the ammo is. */
+    if (mark_state == 2) {
+        PORT_HUD_ANCHOR(g, PORT_HUD_ANCHOR_RIGHT);
+    }
     if (view.challenges > 0) {
-        g = raChallenges(g, &view, x, &y, width);
+        g = raChallenges(g, &view, x, &y, width, &mark, mark_share, mark_state);
     }
     if (view.popup && view.alpha > 0) {
         s32 height;
@@ -514,6 +544,9 @@ Gfx *portRaToastRender(Gfx *g)
         g = portHudPanel(g, x, y, width, 15, RA_PANEL | 0xc8);
         g = portHudPanel(g, x, y, 2, 15, 0x8ec7ffffu);
         g = portHudLabel(g, line, x + 7, y + 3, RA_TEXT_SCALE, RA_TEXT | 0xff, width - 12);
+    }
+    if (mark_state == 2) {
+        PORT_HUD_ANCHOR_OFF(g);
     }
     return g;
 }

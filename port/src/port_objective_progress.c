@@ -73,6 +73,16 @@ s32 portMainObjectivesComplete(s32 stage, s32 difficulty, s32 count,
     return mainCount > 0;
 }
 
+s32 portMissionObjectiveFailed(s32 difficulty, s32 count,
+    struct objective_entry *const *objectives, const OBJECTIVESTATUS *statuses)
+{
+    s32 i;
+    if (count < 1 || count > OBJECTIVES_MAX || !objectives || !statuses) return 0;
+    for (i = 0; i < count; i++)
+        if (objectives[i] && objectives[i]->difficulty <= difficulty && statuses[i] == OBJECTIVESTATUS_FAILED) return 1;
+    return 0;
+}
+
 const char *portMainObjectivesNextStep(s32 stage, s32 difficulty, s32 count,
     struct objective_entry *const *objectives)
 {

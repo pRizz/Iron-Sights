@@ -30,11 +30,34 @@ s32 portHudSubtitleTop(s32 textX, s32 textY);
 void portHudSubtitleBottom(s32 bottom);
 /* The objective alert card's bottom edge while it shows, else 0; reset each render. */
 void portHudObjectiveCardBottom(s32 bottom);
+/* The top line the objective card and the achievement pop-ups share, under
+ * the view's top (FORK-147; the card's had been 28). */
+#define PORT_HUD_OBJECTIVE_TOP 24
 s32 portHudObjectiveLayoutTop(s32 viewTop, s32 clockToastY, s32 subtitleBottom, s32 screenBottom);
 /* The debug readout rows (testing-man position, show_input) start at `base`
  * unless the corner's FPS counter, clock or NOCLIP label reach below it. */
 s32 portHudDebugLayoutTop(s32 base, s32 fpsBottom, s32 clockBottom, s32 labelBottom);
 s32 portHudDebugRowsTop(void);
+/* The Mission Status Mark's top (FORK-147): seven units under `top`, and
+ * three under the NOCLIP label and the subtitle bar while they show. */
+s32 portHudMissionMarkLayoutTop(s32 top, s32 labelBottom, s32 subtitleBottom);
+#define PORT_HUD_MISSION_MARK_SIZE 10
+/* Its corner box this frame, `size` units square at the view's top right, in
+ * from the safe area. `share` is how far the mark is in it, 0 to 1: 0 while
+ * it is on the objective card. Calling this records the share, and the box's
+ * bottom edge while the mark is there, for the frame. */
+PortHudBox portHudMissionMarkBox(s32 size, f32 share);
+/* Where a row `height` units tall goes on the corner's line: its right edge
+ * and its top, on the box's centre line. The row ends at the box's right
+ * edge while the mark is away and `gap` left of the box when it is there,
+ * by `share` between. The achievements' challenge marks sit there (FORK-136). */
+void portHudMissionMarkRow(const PortHudBox *mark, f32 share, s32 height, s32 gap, s32 *right, f32 *top);
+/* The corner as the HUD last laid it out, for what shares its row: 0 when no
+ * gameplay HUD drew, 1 with its box and the mark's share of it, 2 when that
+ * box is drawn at the window's right edge (HUD Layout Wide), as
+ * PORT_HUD_ANCHOR_RIGHT places it. Read once a frame: it is cleared, so a
+ * frame with no HUD has none. */
+s32 portHudTakeMissionMark(PortHudBox *out, f32 *share);
 Gfx *portHudDrawMissionTimer(Gfx *gdl);
 s32 portHudObjectiveTop(void);
 /* show_fps: draws the counter (player one only) and records how far down the
@@ -44,7 +67,8 @@ Gfx *portHudDrawFpsCounter(Gfx *gdl);
  * or when no gameplay HUD drew. The console's notices start below it. */
 s32 portHudTakeTopReserved(void);
 /* The lowest edge of what reached the view's right side at the top this
- * frame (the subtitle bar, the objective card, the NOCLIP label), in the
+ * frame (the subtitle bar, the objective card, the NOCLIP label, the
+ * Mission Status Mark), in the
  * same units; 0 once read or when no gameplay HUD drew. Whatever draws at
  * the top right starts below it. */
 s32 portHudTakeTopWideReserved(void);

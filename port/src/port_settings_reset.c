@@ -81,6 +81,7 @@ static const char *const sResetIsHud[] = {
     "always_crosshair_size", "always_crosshair_weight", "ads_crosshair", "projectile_arc", "arc_crosshair",
     "reticle_weight", "reticle_inner_ends", "reticle_outer_ends", "reticle_shading", "sprint_indicator",
     "weapon_hud", "weapon_hud_icons", "always_health", "number_format", "objective_notifications",
+    "mission_status_mark",
     "mission_hints", "touch_controls_opacity", "touch_hide_with_controller",
 };
 static const char *const sResetIsSystem[] = {

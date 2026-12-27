@@ -1,5 +1,18 @@
 /* Isolated visual audit: no input or gameplay changes without this knob.
  * Private to port_hud.c, included after its state and helpers. */
+
+/* GE_HUD_AUDIT: one log line for the first frame a hit marker draws. */
+static void phAuditDraw(s32 p, const HudState *h, f32 cx, f32 cy, Gfx *g)
+{
+    static s32 logged;
+    extern void portConLogf(const char *fmt, ...);
+    if (p != 0 || h->hitTime <= 0 || logged || !getenv("GE_HUD_AUDIT")) return;
+    portConLogf("ge: hud-audit: draw hit=%.1f damage=%.1f center=%.1f,%.1f aim=%.1f,%.1f free=%d\n",
+        h->hitTime, h->damage[0].time, cx, cy,
+        g_CurrentPlayer->crosshair_angle.x, g_CurrentPlayer->crosshair_angle.y, dynGetFreeGfx2(g));
+    logged = 1;
+}
+
 static void phVisualAudit(s32 p)
 {
     static f32 time;

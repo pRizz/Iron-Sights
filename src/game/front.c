@@ -5108,6 +5108,7 @@ static const struct PortSheetRow port_sheet_rows_is_hud[] = {
     { SHROW_OPT, "always_health" },
     { SHROW_OPT, "number_format" },           /* FORK-100: the ammo counters' digit groups */
     { SHROW_OPT, "objective_notifications" },
+    { SHROW_OPT, "mission_status_mark" },     /* FORK-147: a check or a cross at the top right */
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     { SHROW_OPT, "mission_hints" },
 #endif

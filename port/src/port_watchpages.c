@@ -269,6 +269,7 @@ static const struct PortWatchRowDef sIsHud[] = {
     { PWROW_OPT,       "always_health",    NULL, 0, 0 },
     { PWROW_OPT,       "number_format",    NULL, 0, 0 },   /* FORK-100 */
     { PWROW_OPT,       "objective_notifications", NULL, 0, 0 },
+    { PWROW_OPT,       "mission_status_mark", NULL, 0, 0 }, /* FORK-147 */
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     { PWROW_OPT,       "mission_hints", NULL, 0, 0 },
 #endif

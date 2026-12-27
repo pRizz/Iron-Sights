@@ -59,7 +59,8 @@ ALL_ON = {
     'hdr_brightness': 100,
     'hdr_output': 1, 'hdr_paper_white': 200, 'hdr_peak': 1000, 'headshots_only': 1,
     'headshots_only_melee': 1, 'hip_arms': 1, 'hit_markers': 1, 'hit_sounds': 1, 'kill_markers': 1,
-    'knife_ads': 1, 'lean_tilt': 12, 'leaning': 1, 'ludicrous_sprint': 1, 'mission_hints': 1, 'noclip_view': 10,
+    'knife_ads': 1, 'lean_tilt': 12, 'leaning': 1, 'ludicrous_sprint': 1, 'mission_hints': 1,
+    'mission_status_mark': 1, 'noclip_view': 10,
     'objective_notifications': 1, 'projectile_arc': 1, 'reinforcements': 2, 'reload_speed': 2,
     # Round (1) at both ends: neither is a default, and it is the most triangles (FORK-010);
     # Extra Heavy (200) is the heaviest stroke

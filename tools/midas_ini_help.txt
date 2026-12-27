@@ -411,6 +411,11 @@ padN_stickmode.
   objective_notifications | 1     | Named objective status alerts; 0 = original
                       |            | Scripted top messages that only repeat
                       |            | an alert's result give way to it.
+  mission_status_mark | 1          | Solo: a green check at the top right once
+                      |            | every main objective is complete and the
+                      |            | mission can be finished; a red cross while
+                      |            | an objective has failed. 0 = no mark.
+                      |            | Iron Sights > HUD Additions.
   mission_hints       | 1          | Desktop solo mission-start control hints.
                       |            | Iron Sights > HUD Additions.
                       |            | Eight seconds; fades over the final two.

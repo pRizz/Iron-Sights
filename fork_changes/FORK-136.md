@@ -465,8 +465,9 @@ RetroAchievements. Neither had the fork.
   `portHudTakeTopWideReserved` in `port/src/port_mission_clock.c`,
   [FORK-015](FORK-015.md)'s corner layout), so they move down for as
   long as one shows and never cover it. At first they sat at the fixed
-  height, which an objective card (30 units tall, the view's width less
-  48) and the subtitle bar also use: the owner's first play-test had a
+  height, which an objective card (30 units tall, then the view's width
+  less 48; less 16 and on the pop-ups' top line since FORK-147) and the
+  subtitle bar also use: the owner's first play-test had a
   challenge on screen through all of Dam, where each objective's card
   would have drawn under it. They use the same font as the objective
   card (the Gothic bank through `portHudLabel`, so the Text Style
@@ -557,6 +558,18 @@ RetroAchievements. Neither had the fork.
       unlock says so), not when this file reset or replaced the set's
       progress (a pause's end, a Suspend Point), not when it ends as
       the mission does, and not when it had no mark there.
+      **Known fault, not fixed (the owner's play, 2026-12-26):** a
+      challenge that is under way in the menus, lost while its mission
+      loads and under way again when play starts is said to have ended
+      while it runs. On Runway at Agent the owner saw CHALLENGE STARTED
+      for the mission's timed challenge and then CHALLENGE ENDED, with
+      the mark back on screen. That run's log has the challenge begun
+      in the menus, `challenge lost:` during the stage's load, and
+      `challenge began:` again as the intro's swirl ended, about 11
+      seconds later. The mission's start explains what is under way
+      (`raMissionBegan`), the load's loss is then said, and the second
+      beginning says nothing, since an explanation is once a session.
+      Why the set reads as lost during a load was not looked into.
     - `ra status` lists each as `ra: challenge under way: <title>`,
       with "(for another mission or difficulty: not shown here)" for
       one with no mark, and the log has `ge: ra: challenge began:`
@@ -648,6 +661,22 @@ RetroAchievements. Neither had the fork.
       mission hints' rule; `raChallengesControl`, asked twice a second,
       not each frame). With nothing bound on the device in use there
       is no name, and the marks are as before.
+    - **In the corner's row** ([FORK-147](FORK-147.md), 2026-12-26):
+      the marks' panel is no longer at the top of the pop-ups' column. It
+      is in the row above it, on the Mission Status Mark's centre line,
+      ending at the view's right margin, or 4 units (`RA_MARK_BESIDE`)
+      left of that mark while it is in its corner. The pop-ups start on
+      their own top line whether or not there are marks. The owner chose
+      this as part of one grid for the top right. `raChallenges` takes
+      the corner's box, the mark's share of it and the state from
+      `portHudTakeMissionMark`; in a frame with no gameplay HUD the panel
+      heads the column as before, and open as cards the challenges are in
+      the column.
+    - **HUD Layout Wide** (the same change): the whole column, with the
+      row, is drawn at the window's right edge (`PORT_HUD_ANCHOR_RIGHT`
+      round `portRaToastRender`'s draws); it had stayed in the 4:3 area.
+      A badge is drawn by the game's own image call, which the ammo's
+      icons use under the same anchor; it was not seen there.
     - **It acts only in a mission** (`portRaPlayFrames` takes the press
       every tick and drops one made in the menus), and only while a
       challenge is shown; a press with none opens nothing later.

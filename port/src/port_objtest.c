@@ -1,17 +1,20 @@
 /**
- * GE_OBJTEST="<fields>:<c|a><tag>[,...]" (test harness): at a stage time in
- * 60 Hz fields, do to a tagged setup object what the player would have had to
- * walk the level for: `c` collects it (as AI_BondCollectObject does) and `a`
- * marks it activated (what a use press sets, read by
+ * GE_OBJTEST="<fields>:<c|a|s><number>[,...]" (test harness): at a stage time
+ * in 60 Hz fields, do to a tagged setup object what the player would have had
+ * to walk the level for: `c` collects it (as AI_BondCollectObject does) and
+ * `a` marks it activated (what a use press sets, read by
  * if_object_was_activated). A mission's ending script can then run with no
  * route played, for example Runway's with "600:c2,660:a3" (the ignition key,
- * then the plane). Each step fires once in a process. Never a midas.ini key.
+ * then the plane). `s` sets stage flags instead, its number the flags' value:
+ * what a stage's script sets when an objective is met or failed (FORK-147).
+ * Each step fires once in a process. Never a midas.ini key.
  */
 #include <stdio.h>
 #include <stdlib.h>
 #include <ultra64.h>
 #include <bondconstants.h>
 #include "game/chr.h"
+#include "game/chraction.h"
 #include "game/lv.h"
 #include "game/objective_status.h"
 #include "game/propobj.h"
@@ -40,9 +43,9 @@ static void objTestParse(void)
         s32 used = 0;
 
         if (sscanf(text, "%d:%c%d%n", &step->fields, &step->kind, &step->tag, &used) < 3
-            || (step->kind != 'c' && step->kind != 'a'))
+            || (step->kind != 'c' && step->kind != 'a' && step->kind != 's'))
         {
-            fprintf(stderr, "ge: objtest: cannot read \"%s\" (want <fields>:<c|a><tag>[,...])\n", text);
+            fprintf(stderr, "ge: objtest: cannot read \"%s\" (want <fields>:<c|a|s><number>[,...])\n", text);
             return;
         }
         sStepCount++;
@@ -56,9 +59,16 @@ static void objTestParse(void)
 
 static void objTestRun(struct ObjTestStep *step)
 {
-    ObjectRecord *obj = objFindByTagId(step->tag);
+    ObjectRecord *obj;
 
     step->done = 1;
+    if (step->kind == 's')
+    {
+        chrSetStageFlags(NULL, step->tag);
+        fprintf(stderr, "ge: objtest: set stage flags %#x at field %d\n", (u32) step->tag, (s32) g_GlobalTimer);
+        return;
+    }
+    obj = objFindByTagId(step->tag);
     if (obj == NULL || obj->prop == NULL)
     {
         fprintf(stderr, "ge: objtest: no object with tag %d in this stage\n", step->tag);

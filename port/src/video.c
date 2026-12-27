@@ -2563,6 +2563,7 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "enemy_boxes=0\nenemy_xray=0\n"); /* PORT_WALLHACK_BOXES_DEFAULT, PORT_WALLHACK_XRAY_DEFAULT (FORK-110) */
     fprintf(f, "dead_bodies_kept=%d\ndead_bodies_shootable=%d\n", PORT_DEAD_BODIES_DEFAULT, PORT_DEAD_BODIES_SHOOTABLE_DEFAULT); /* FORK-114 */
     fprintf(f, "objective_notifications=1\n");
+    fprintf(f, "mission_status_mark=1\n");
     fprintf(f, "mission_hints=1\nmission_hints_shown=0\n");
     fprintf(f, "weapon_hud=1\n");
     fprintf(f, "weapon_hud_icons=1\n");

@@ -168,3 +168,12 @@ The raised-initial appearance was reproduced in native and Edge actual-ROM
 captures before the presentation fix. Matched Edge
 pixel bounds show the first capital five screen pixels higher before the fix;
 the normalized description's measured letters share top/bottom bounds afterward.
+
+The card's place changed with [FORK-147](FORK-147.md)'s grid for the top
+right (owner request, 2026-12-26). It is the view's width less 16, from 8
+units in (it had been less 48, from 24), and starts 24 units under the
+view's top (28), the achievement pop-ups' line, so its right end is theirs
+and the Mission Status Mark's. Its shade and padding are the pop-ups'
+(`0x10171a` at 230 of 255, 7 units), and its two lines of text are cut 19
+units short of its right end, where that mark is drawn while a card is up.
+Its text sizes, lifetime, fade and queue are unchanged.

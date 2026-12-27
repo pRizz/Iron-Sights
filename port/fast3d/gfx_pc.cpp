@@ -7155,8 +7155,10 @@ static void gfx_draw_rectangle(int32_t ulx, int32_t uly, int32_t lrx, int32_t lr
 /* Shared screen-space line/curve renderer. Shape 0 is the hit marker, 1 the
  * small cross, 2 GE's ring target, 3 a directional damage arc, 4 a weapon
  * image, 5 a flat fill, 7 a filled or outlined ellipse, 8 the small cross
- * in dashes marching outward (FORK-069: an impact out of sight) and 9 the
- * Sprint Indicator's two chevrons (FORK-006). */
+ * in dashes marching outward (FORK-069: an impact out of sight), 9 the
+ * Sprint Indicator's two chevrons (FORK-006), 10 and 11 the Mission
+ * Status Mark's circled check and circled cross (FORK-147) and 12 and 13
+ * the dark outlines under them. */
 static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0,
                                   float size_x = 1, float size_y = 1, float start = 0, float end = 0) {
     if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(size_x) || !std::isfinite(size_y)
@@ -7195,8 +7197,16 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
      * Weight (FORK-010), in native units in `end`; a command without one draws the ring at one and
      * the cross at 0.30, the other shapes' weight, which is a hairline on a large screen. */
     const float set_weight = (shape == 1 || shape == 2) && end > 0 ? std::clamp(end, 0.1f, 3.0f) : shape == 2 ? 1.00f : 0.30f;
-    const float half_width = std::max(1.0f, (shape == 3 ? 0.50f : shape == 1 || shape == 2 ? set_weight : 0.30f) * scale * marker_size) * 0.5f;
-    const float feather = 0.7f;
+    /* The Mission Status Mark's shapes (FORK-147). Its dark outline, 12 and 13, reaches 7/18 of the
+     * stroke's width past each edge of the coloured shape: 0.35 native units for a stroke of 0.9. */
+    const bool mark = shape >= 10 && shape <= 13;
+    const float mark_grow = shape == 12 || shape == 13 ? size_y * scale * (7.0f/18.0f) : 0.0f;
+    const float half_width = std::max(1.0f, (shape == 3 ? 0.50f : shape == 1 || shape == 2 ? set_weight
+                                             : mark ? size_y : 0.30f) * scale * marker_size) * 0.5f + mark_grow;
+    /* The soft edge, in raster pixels. The Mission Status Mark's (FORK-147) grows with its stroke,
+     * half a pixel and a quarter of the half width: 0.7 stepped where its colour meets the dark
+     * stroke under it, and that wider stroke fades out as a shadow does. */
+    const float feather = mark ? std::clamp(0.5f + 0.25f*half_width, 0.7f, 1.6f) : 0.7f;
     const RGBA color = {(uint8_t)(rgba >> 24), (uint8_t)(rgba >> 16), (uint8_t)(rgba >> 8), (uint8_t)rgba};
     /* Visual Reticle Shading (FORK-010): the ring target and the small cross lit from above and a
      * little to the right, as the original cursor image is drawn. A stroke's lit edge is its colour
@@ -7403,6 +7413,108 @@ static void gfx_ge_vector_overlay(float x, float y, uint32_t rgba, int shape = 0
             const float tip = tip0 + k * pitch;
             line(tip - h, y - h, tip, y);
             line(tip - h, y + h, tip, y);
+        }
+    } else if (mark) {
+        /* Mission Status Mark (FORK-147): a circle of radius size_x, drawn from the top clockwise
+         * over `start` of its round, and in it a check (10, 12) or a cross (11, 13) drawn over `end`:
+         * 0 to 1 its first stroke, 1 to 2 its second, 0 none. size_y is the stroke's width in native
+         * units. 12 and 13 are the dark outline that goes under 10 and 11: the same shape with every
+         * edge `mark_grow` further out, the strokes' ends and corners with it.
+         * The check and the cross are each one shape, a square where the strokes meet with an arm
+         * for each stroke that leaves it, and its soft edge is one band round its outline: no part
+         * is drawn twice and seen denser while the mark is faint. Their lengths use the height's
+         * scale both ways, so the strokes stay at right angles in a stretched frame. */
+        const float r = size_x, turn = 6.28318530718f, top = -1.57079632679f, d = 0.70710678f;
+        const float first = std::clamp(end, 0.0f, 1.0f), second = std::clamp(end - 1.0f, 0.0f, 1.0f);
+        const float h = half_width, core = half_width - mark_grow; /* the outline's and the colour's half widths */
+        struct Point { float x, y; };
+        /* Quads that share whole edges, then the soft band: `ring` is the outline in order, and
+         * each of its corners is moved out along its two edges' normals by the soft edge. */
+        auto soft_shape = [&](const Point *ring, int count, int (*quads)[4], int quad_count) {
+            Point soft[12];
+            float area = 0;
+            for (int i = 0; i < count; i++) {
+                const Point &p0 = ring[i], &p1 = ring[(i+1)%count];
+                area += p0.x*p1.y - p1.x*p0.y;
+            }
+            const float out = area > 0 ? 1.0f : -1.0f;
+            for (int i = 0; i < count; i++) {
+                const Point &before = ring[(i+count-1)%count], &here = ring[i], &after = ring[(i+1)%count];
+                const float l0 = std::hypot(here.x-before.x, here.y-before.y), l1 = std::hypot(after.x-here.x, after.y-here.y);
+                const float n0x = out*(here.y-before.y)/l0, n0y = -out*(here.x-before.x)/l0;
+                const float n1x = out*(after.y-here.y)/l1, n1y = -out*(after.x-here.x)/l1;
+                const float reach = feather / std::max(0.25f, 1.0f + n0x*n1x + n0y*n1y);
+                soft[i] = {here.x + (n0x+n1x)*reach, here.y + (n0y+n1y)*reach};
+            }
+            for (int q = 0; q < quad_count; q++) {
+                for (int k = 0; k < 4; k++) vertex_at(k, ring[quads[q][k]].x, ring[quads[q][k]].y, 1);
+                quad();
+            }
+            for (int i = 0; i < count; i++) {
+                const int j = (i+1)%count;
+                vertex_at(0, ring[i].x, ring[i].y, 1); vertex_at(1, ring[j].x, ring[j].y, 1);
+                vertex_at(2, soft[j].x, soft[j].y, 0); vertex_at(3, soft[i].x, soft[i].y, 0);
+                quad();
+            }
+        };
+        /* Raster pixels along two axes at right angles, from a centre. */
+        struct Frame { float cx, cy, ax, ay, bx, by; };
+        auto point = [](const Frame &f, float along, float across) {
+            return Point{f.cx + f.ax*along + f.bx*across, f.cy + f.ay*along + f.by*across};
+        };
+        /* One stroke alone, from `from` to `to` along the first axis. */
+        auto bar = [&](const Frame &f, float from, float to) {
+            if (to - from < 0.01f) return;
+            const Point ring[4] = {point(f, from-mark_grow, -h), point(f, to+mark_grow, -h),
+                                   point(f, to+mark_grow, h), point(f, from-mark_grow, h)};
+            int quads[1][4] = {{0, 1, 2, 3}};
+            soft_shape(ring, 4, quads, 1);
+        };
+        /* The square where the strokes meet and an arm on each side that has a length: back and
+         * forward along the first axis, back and forward along the second. */
+        auto arms = [&](const Frame &f, float a_back, float a_forward, float b_back, float b_forward) {
+            const float corner_a[4] = {-h, h, h, -h}, corner_b[4] = {-h, -h, h, h};
+            const float out_a[4] = {0, 1, 0, -1}, out_b[4] = {-1, 0, 1, 0}; /* the side from corner i to the next */
+            const float length[4] = {b_back, a_forward, b_forward, a_back};
+            Point ring[12];
+            int quads[5][4] = {}, corner[4] = {}, end0[4] = {}, count = 0, quad_count = 1;
+            for (int i = 0; i < 4; i++) {
+                const int j = (i+1)%4;
+                corner[i] = count;
+                ring[count++] = point(f, corner_a[i], corner_b[i]);
+                if (length[i] < 0.01f) continue;
+                end0[i] = count;
+                ring[count++] = point(f, corner_a[i]+out_a[i]*length[i], corner_b[i]+out_b[i]*length[i]);
+                ring[count++] = point(f, corner_a[j]+out_a[i]*length[i], corner_b[j]+out_b[i]*length[i]);
+            }
+            for (int k = 0; k < 4; k++) quads[0][k] = corner[k];
+            for (int i = 0; i < 4; i++) {
+                if (length[i] < 0.01f) continue;
+                quads[quad_count][0] = corner[i]; quads[quad_count][1] = end0[i];
+                quads[quad_count][2] = end0[i]+1; quads[quad_count][3] = corner[(i+1)%4];
+                quad_count++;
+            }
+            soft_shape(ring, count, quads, quad_count);
+        };
+        if (start >= 1.0f) arc(r, r, 0, turn, true);
+        else if (start > 0.0f) arc(r, r, top, top + turn*start, false);
+        if (shape == 10 || shape == 12) {
+            /* The short stroke runs down to the elbow and makes its corner; the long one leaves it. */
+            const Frame f = {x*scale_x - 0.12f*r*scale, y*scale + 0.34f*r*scale, d, d, d, -d};
+            const float short_length = 0.42f*r*scale, long_length = 0.92f*r*scale;
+            if (second <= 0 && first < 1) bar(f, -short_length, -short_length + (short_length + core)*first);
+            else if (first > 0) arms(f, short_length - core, 0, 0, (long_length - core)*second);
+        } else {
+            const Frame f = {x*scale_x, y*scale, d, d, -d, d}, across = {f.cx, f.cy, f.bx, f.by, f.ax, f.ay};
+            const float reach = 0.36f*r*scale/d, arm = reach - core, front = -reach + 2.0f*reach*second;
+            if (second <= 0 && first < 1) {
+                bar(f, -reach, -reach + 2.0f*reach*first);
+            } else if (second > 0 && front < -core) { /* the second stroke has not reached the first */
+                arms(f, arm, arm, 0, 0);
+                bar(across, -reach, front);
+            } else if (first > 0) {
+                arms(f, arm, arm, second > 0 ? arm : 0, second > 0 ? std::max(0.0f, front - core) : 0);
+            }
         }
     } else if (shape == 3) {
         arc(size_x, size_y, start, end, false);

@@ -19,6 +19,8 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Fixed guards' bullet tracers breaking up into blotchy orange strips for seconds at a time on Surface ([FORK-062](fork_changes/FORK-062.md))
 - Fixed the All Main Objectives Complete alert on Bunker 2 and Archives showing before Natalya can leave with you, and changed its second line to name what is left, such as To Finish: Escape With Natalya ([FORK-008](fork_changes/FORK-008.md))
 - Fixed the Achievement List showing each Surface mission's achievements under both Surface 1 and Surface 2, and each Bunker mission's under both Bunker 1 and Bunker 2; challenge marks are fixed the same way ([FORK-136](fork_changes/FORK-136.md))
+- Added Mission Status Mark: a green check at the top right when the mission can be finished, a red cross when an objective has failed ([FORK-147](fork_changes/FORK-147.md))
+- Changed the objective alert card, achievement pop-ups and challenge marks to share one margin and top line; HUD Layout Wide puts the pop-ups at the window's edge ([FORK-008](fork_changes/FORK-008.md), [FORK-136](fork_changes/FORK-136.md), [FORK-147](fork_changes/FORK-147.md))
 
 ## 2026-12-24
 

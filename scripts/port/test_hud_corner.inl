@@ -16,12 +16,13 @@ static void testObjectiveSubtitleClearance(void)
         /* Act: use the subtitle renderer's measured and scaled bottom edge. */
         const s32 y = portHudObjectiveLayoutTop(origin, clock.toastY, subtitleBottom, 0);
         /* Assert: the complete panel clears text, its bar and the optional clock. */
-        assert(y >= origin + 28 && y >= clock.toastY && y >= subtitleBottom + 4);
+        assert(y >= origin + PORT_HUD_OBJECTIVE_TOP && y >= clock.toastY && y >= subtitleBottom + 4);
         assert(y + 30 <= origin + 180);
         assert(portHudObjectiveLayoutTop(origin, 0, subtitleBottom, 0) >= subtitleBottom + 4);
     }
-    assert(portHudObjectiveLayoutTop(12, 0, 0, 0) == 40); /* no displayed subtitle */
-    assert(portHudObjectiveLayoutTop(0, 0, 20, 0) == 28); /* short line needs no move */
+    assert(PORT_HUD_OBJECTIVE_TOP == 24); /* the achievement pop-ups' top line too (portRaToastTop) */
+    assert(portHudObjectiveLayoutTop(12, 0, 0, 0) == 36); /* no displayed subtitle */
+    assert(portHudObjectiveLayoutTop(0, 0, 20, 0) == 24); /* short line needs no move */
     assert(portHudObjectiveLayoutTop(0, 0, 46, 0) == 50); /* Janus's three-line dialogue */
 }
 
@@ -71,7 +72,7 @@ static void testTopLeftCornerNoOverlap(void)
         assert(portHudClockOffsetX(0, 0, 0, 1) == 0);
         assert(portHudSubtitleLayoutTop(0, 13, 0, 0, 0) == 13);
         assert(portHudDebugLayoutTop(0x11, fps.bottom, 0, 0) == 0x11);
-        assert(portHudObjectiveLayoutTop(0, 0, 0, fps.bottom) == 28);
+        assert(portHudObjectiveLayoutTop(0, 0, 0, fps.bottom) == PORT_HUD_OBJECTIVE_TOP);
     }
     /* A NOCLIP label at the top right pushes the debug rows below it. */
     assert(portHudDebugLayoutTop(0x11, 0, 0, 19) == 23);

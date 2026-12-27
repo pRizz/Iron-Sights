@@ -4,6 +4,7 @@
 #include "../../port/src/port_hud.c"
 #include "../../port/src/port_hud_weapons.c"
 #include "../../port/src/port_objective_progress.c"
+#include "../../port/src/port_mission_mark.c"
 #include "../../port/src/port_objective_messages.c"
 #include "../../port/src/port_crosshair.c"
 #include "../../port/src/port_mission_clock.c"
@@ -115,7 +116,7 @@ static void testClockClearance(void)
         assert(!best || layout.bestY - (height + 1)/2 >= layout.elapsedY + height/2 + 2);
         assert(layout.bottom >= (best ? layout.bestY : layout.elapsedY) + height/2);
         assert(layout.toastY >= layout.bottom + 4);
-        assert(layout.toastY >= 12 + 28);
+        assert(layout.toastY >= 12 + PORT_HUD_OBJECTIVE_TOP);
         assert(layout.toastY + 30 < 12 + 180); /* shortest normal solo viewport */
     }
 }
@@ -222,6 +223,7 @@ static void testObjectiveFadeOut(void)
 
 #include "test_hud_objective_cue.inl"
 #include "test_hud_objective_messages.inl"
+#include "test_hud_mission_mark.inl"
 #include "test_hud_corner.inl"
 #include "test_hud_vector.inl"
 #include "test_hud_kill_markers.inl"
@@ -242,6 +244,7 @@ int main(void)
     testObjectiveTimingDuringDialogue();
     testObjectiveFadeOut();
     testMainObjectiveCue(); testExitObjectiveStep();
+    testMissionMark(); /* FORK-147 */
     testScriptedObjectiveEchoTable();
     testScriptedObjectiveEchoYields();
     testHudVectorWholeWords();

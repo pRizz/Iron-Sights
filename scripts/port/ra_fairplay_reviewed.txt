@@ -35,7 +35,7 @@ active stick_scale_ads stick_scale_look touch_double_tap_fire touch_hide_with_co
 active adaptive_triggers trigger_break trigger_rattle reload_feel: what the pad feels like
 active projectile_arc arc_crosshair show_aim_assist_cone mission_hints show_debug_pos: information, nothing done for the player
 active always_crosshair_size always_crosshair_weight ads_crosshair reticle_weight reticle_inner_ends reticle_outer_ends reticle_shading: drawn only
-active always_health number_format objective_notifications sprint_indicator weapon_hud weapon_hud_icons: drawn only
+active always_health mission_status_mark number_format objective_notifications sprint_indicator weapon_hud weapon_hud_icons: drawn only
 active hit_markers hit_sounds kill_markers damage_indicators debrief_hit_map: drawn or heard only
 active tracer_strength shotgun_tracers decorative_pellets weapon_kick ads_recoil: drawn only
 active snow_impacts: drawn only; the dust burst it replaces on snow does no damage

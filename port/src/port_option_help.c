@@ -128,6 +128,7 @@ static const struct PortOptHelp sHelp[] = {
     { "crosshair_color",    "Colour of both crosshairs." },
     { "ammo_on_screen",     "Shows your ammo count." },
     { "mission_timer",      "Shows elapsed mission time." },
+    { "mission_status_mark", "A green check at the top right once the mission can be finished; a red cross if an objective has failed. Solo only." },
     { "kill_markers",       "The hit that kills shows a red marker and holds it longer. Needs Hit Markers." },
     { "hit_sounds",         "Hits sound as they do up close, at any range. Solo only." },
     { "tracer_strength",    "Bullet tracers wider, longer and glowing. 100% is the original." },

@@ -72,7 +72,7 @@ EMSCRIPTEN_KEEPALIVE void portWebSetSafeArea(f32 left, f32 top, f32 right, f32 b
  * left-anchored element's unit is the window height / viY in wide frames and
  * the window width / viX when the frame stretches, so x takes the larger
  * count and clears the inset either way. */
-void portWebSafeAreaTopLeft(s32 viX, s32 viY, s32 *dx, s32 *dy)
+static void safeAreaTop(s32 side, s32 viX, s32 viY, s32 *dx, s32 *dy)
 {
     SDL_Window *window = SDL_GL_GetCurrentWindow();
     int width = 0;
@@ -83,8 +83,20 @@ void portWebSafeAreaTopLeft(s32 viX, s32 viY, s32 *dx, s32 *dy)
     if (window == NULL) return;
     SDL_GetWindowSize(window, &width, &height);
     if (width > 0 && height > 0 && (f32)viY * width / height > across) across = (f32)viY * width / height;
-    *dx = (s32)__builtin_ceilf(s_SafeArea[0] * across);
+    *dx = (s32)__builtin_ceilf(s_SafeArea[side] * across);
     *dy = (s32)__builtin_ceilf(s_SafeArea[1] * (f32)viY);
+}
+
+void portWebSafeAreaTopLeft(s32 viX, s32 viY, s32 *dx, s32 *dy)
+{
+    safeAreaTop(0, viX, viY, dx, dy);
+}
+
+/* The same at the top right (the Mission Status Mark, FORK-147): dx is how
+ * far a right-anchored element moves in from the window's right edge. */
+void portWebSafeAreaTopRight(s32 viX, s32 viY, s32 *dx, s32 *dy)
+{
+    safeAreaTop(2, viX, viY, dx, dy);
 }
 
 /* Internal SDL 2.32.10 contracts from the immutable Emscripten port. */

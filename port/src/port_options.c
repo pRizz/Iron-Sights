@@ -444,6 +444,7 @@ static const struct PortOpt sOpts[] = {
     ENUMR ("dead_bodies_kept",   "[display]", "Visual Dead Bodies Kept\n", PORTOPT_CAT_GAMEPLAY, sDeadBodiesVals, sDeadBodiesText, NULL), /* FORK-114 */
     TOGGLE("dead_bodies_shootable", "[display]", "Dead Bodies Shootable\n", PORTOPT_CAT_GAMEPLAY), /* FORK-114 */
     TOGGLE("objective_notifications", "[display]", "Objective Alerts\n", PORTOPT_CAT_GAMEPLAY),
+    TOGGLE("mission_status_mark", "[display]", "Mission Status Mark\n", PORTOPT_CAT_GAMEPLAY), /* FORK-147 */
 #if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
     TOGGLE("mission_hints", "[display]", "Mission Start Hints\n", PORTOPT_CAT_GAMEPLAY),
 #endif

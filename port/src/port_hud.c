@@ -26,6 +26,7 @@
 #include "port_hud_weapons.h"
 #include "port_hud_strip.h"
 #include "port_objective_progress.h"
+#include "port_mission_mark.h"
 #include "port_crosshair.h"
 #include "port_mission_clock.h"
 #include "port_weapon_images.h"
@@ -49,8 +50,8 @@ extern void *memmove(void *dst, const void *src, size_t size);
 #define HUD_PI 3.14159265358979323846f
 #define HUD_HIT_TIME 12.0f  /* 200 ms */
 #define HUD_KILL_TIME 18.0f /* 300 ms: a kill's marker also holds longer, a cue that is not colour */
-static const char *const phKeys[] = { "hit_markers", "damage_indicators", "objective_notifications", "weapon_hud", "weapon_hud_icons", "always_health", "kill_markers" };
-static s32 phOptions[] = { 1, 1, 1, 1, 1, 1, 1 };
+static const char *const phKeys[] = { "hit_markers", "damage_indicators", "objective_notifications", "weapon_hud", "weapon_hud_icons", "always_health", "kill_markers", "mission_status_mark" };
+static s32 phOptions[] = { 1, 1, 1, 1, 1, 1, 1, 1 };
 #define HUD_OPTIONS (sizeof(phOptions) / sizeof(phOptions[0]))
 typedef struct { f32 time, bearing; s32 directional; } HudDamage;
 typedef struct { s32 index, letter, status; char text[192]; } HudToast;
@@ -59,6 +60,7 @@ typedef struct {
     f32 weaponIdle, healthIdle, health, armour;
     s32 observed, weapon;
     s32 headshot, kill, toastCount, mainObjectivesNotified;
+    s32 markReady, markFailed; PortMissionMarkState mark; /* Mission Status Mark (FORK-147) */
     HudDamage damage[4];
     HudToast toasts[HUD_TOASTS];
 } HudState;
@@ -207,6 +209,7 @@ void portHudObjectiveProgress(s32 stage, s32 difficulty, s32 count,
     HudState *h = &phState[0];
     const s32 ready = portMainObjectivesComplete(stage, difficulty, count, objectives, statuses);
     s32 i;
+    h->markReady = ready; h->markFailed = portMissionObjectiveFailed(difficulty, count, objectives, statuses);
     if (!ready) {
         for (i = 0; i < h->toastCount; i++) if (h->toasts[i].index == -1) {
             memmove(&h->toasts[i], &h->toasts[i+1], sizeof(HudToast) * (h->toastCount - i - 1));
@@ -546,6 +549,8 @@ Gfx *portHudChevrons(Gfx *g, f32 x, f32 y, f32 halfHeight, f32 stroke, u32 color
     return phVector(g, 9, x, y, halfHeight, stroke, 0, 0, color);
 }
 
+#include "port_hud_mission_mark.inl"
+
 Gfx *portHudDraw(Gfx *g)
 {
     const s32 p = get_cur_playernum();
@@ -560,16 +565,7 @@ Gfx *portHudDraw(Gfx *g)
     cx = viGetViewLeft() + viGetViewWidth() * 0.5f;
     cy = viGetViewTop() + viGetViewHeight() * 0.5f;
 #ifdef GE_VIDEO
-    if (p == 0 && h->hitTime > 0 && getenv("GE_HUD_AUDIT")) {
-        static s32 logged;
-        if (!logged) {
-            extern void portConLogf(const char *fmt, ...);
-            portConLogf("ge: hud-audit: draw hit=%.1f damage=%.1f center=%.1f,%.1f aim=%.1f,%.1f free=%d\n",
-                h->hitTime, h->damage[0].time, cx, cy,
-                g_CurrentPlayer->crosshair_angle.x, g_CurrentPlayer->crosshair_angle.y, dynGetFreeGfx2(g));
-            logged = 1;
-        }
-    }
+    phAuditDraw(p, h, cx, cy, g);
 #endif
     if (phOptions[3]) g = phDrawStrip(g);
     g = portNoclipDrawLabel(g); /* FORK-072 */
@@ -580,18 +576,19 @@ Gfx *portHudDraw(Gfx *g)
         const s32 failed = t->status == OBJECTIVESTATUS_FAILED;
         const f32 opacity = phToastOpacity(h->toastTime);
         const u32 color = phOpacity(complete ? 0xb9ed9fff : failed ? 0xff9d91ff : 0xf0d994ff, opacity);
-        const s32 w = viGetViewWidth() - 48, x = viGetViewLeft()+24, y = portHudObjectiveTop();
+        const s32 w = viGetViewWidth() - 16, x = viGetViewLeft()+8, y = portHudObjectiveTop(); /* FORK-147's grid */
         char title[64], description[sizeof(t->text)];
         phCopySmallCaps(description, sizeof(description), t->text);
         if (t->index < 0) snprintf(title, sizeof(title), "ALL MAIN OBJECTIVES COMPLETE");
         else snprintf(title, sizeof(title), "OBJECTIVE %c %s", 'A'+t->letter,
             complete ? "COMPLETED" : failed ? "FAILED" : "UPDATED");
         portHudObjectiveCardBottom(y + 30); /* the corner layout's reserved top (port_mission_clock.c) */
-        g = phRect(g, x, y, w, 30, phOpacity(0x10171cda, opacity));
+        g = phRect(g, x, y, w, 30, phOpacity(0x10171ae6, opacity));
         g = phRect(g, x, y, 2, 30, color);
-        g = phText(g, title, x+8, y+4, 0.8f, color, w-16);
-        g = phText(g, description, x+8, y+17, 0.75f, phOpacity(0xe1e5eaff, opacity), w-16);
+        g = phText(g, title, x+7, y+4, 0.8f, color, w-26); /* the Mission Status Mark has the right end */
+        g = phText(g, description, x+7, y+17, 0.75f, phOpacity(0xe1e5eaff, opacity), w-26);
     }
+    g = phDrawMissionMark(g, h); /* FORK-147: over the card */
     for (i = 0; phOptions[1] && i < 4; i++) if (h->damage[i].time > 0) {
         const HudDamage *d = &h->damage[i];
         const f32 a = phDamageAngle(d, g_CurrentPlayer->vv_theta);
