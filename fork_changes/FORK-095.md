@@ -27,8 +27,9 @@ because the player already downloaded the game from GitHub; System > Updates
 turns checks off. The held launch allows 5 s for the check and gives up on a
 download after 15 s without progress. `AGENTS.md`'s Repo-Local Guidance
 points to the plan. The Mac's updater was planned on 2026-12-26 as UPD-005
-to UPD-008 (below). UPD-006 (the swap, 2026-12-26) and UPD-007 (the offer to
-move a copy that cannot replace itself, 2026-12-27) are done, behind the CMake
+to UPD-008 (below). UPD-006 (the swap, 2026-12-26) and UPD-007 (the move
+of a copy that cannot replace itself, made without a question since
+2026-12-27 and told afterwards in a pop-up) are done, behind the CMake
 option `GE_MAC_UPDATER`, which is off: no Mac release has either until UPD-008
 turns it on. UPD-005 (the
 measurements and the release file) is done (2026-12-26): from
@@ -2623,6 +2624,10 @@ its work folder.
   answers replace these.
 
 **The move question as the game's dialog, Tasks 1 and 2 (2026-12-27).**
+*Removed the same day (owner's decision 13): the dialog, its door into
+`front.c` and its answers are gone; see "The move without a question" at the
+end of this file. This paragraph and the three after it are the record of
+what was built and why it went.*
 ([Its task plan](../scripts/port/self_update_upd_007_dialog.md); the
 owner's decisions 10 and 11 in [the plan](../scripts/port/self_update_plan.md).)
 Behind `GE_MAC_UPDATER` as the rest: no release has it.
@@ -2823,7 +2828,7 @@ picture (made from the ROM: never commit it); and `build/mac/update-probe`.
 What is left is in the plan, under "What the dialog leaves for it".
 
 **The move question: Move and Update lit first, and the arrow keys
-(2026-12-27).** The owner, before any run of the dialog in a window: "Let's
+(2026-12-27).** *Removed the same day with the dialog (decision 13).* The owner, before any run of the dialog in a window: "Let's
 allow the arrow keys to work and make the Move and Update option the default
 selected option" (decision 12 in [the
 plan](../scripts/port/self_update_plan.md)). Behind `GE_MAC_UPDATER` as the
@@ -2953,3 +2958,79 @@ outcome; the app was confirmed and `moved_to` was right. By reading, a
 release's moved build would end "up to date" there. It is older than this
 change and is on UPD-008's list. No person has seen a move without a
 question in a window, and no release has the updater.
+
+**The move without a question, Task 2 and its close: the pop-up
+(2026-12-27).** At the moved game's first start a pop-up at the top right
+tells the player once: heading `MOVED TO APPLICATIONS`, body "Iron Sights
+now runs from Applications so it can update itself. The old copy can be
+deleted. To turn updates off: Iron Sights > System > Updates". It says
+"your Applications folder" for `~/Applications`, and leaves the old copy's
+sentence out when the copy the move came from is under `/Volumes/` (a
+disk image's cannot be deleted). The rules are plain functions in
+`../port/src/port_update_notice.c` (`portUpdateNoticeOwed`, `Alpha`,
+`OldDeletable`, `Body`, `Heading`), the screen side is
+`../port/src/port_update_notice_ui.c`, and the hook is one call in
+`../src/boss.c`'s overlay block under `GE_UPDATER`, before the
+achievements pop-ups' hook.
+
+It is owed when the state's `moved_to` is the app now running and is not
+`move_told`, a new state key that holds the place the player was told of;
+no pending mark is written. It is asked for once a launch, at the first
+frame in the front end after the legal screen has confirmed this start,
+with no update run in progress and the menu fonts loaded; the note is
+`told the player of the move to <app>`. The state's outcome is never
+read. It stays 720 drawn frames (12 s), fades in over 20 and out over 40,
+takes no input and holds nothing; in a mission it neither draws nor
+counts. A rolled-back move now clears `moved_to` and `moved_from`
+(`portUpdateFinishRollBack`, and the re-read in `bundleMayInstall`,
+`../port/src/port_update.c`): before, an older game put back in
+Applications by a rollback would have been told it had moved and that the
+old copy, perhaps the newer one, could be deleted (the task review's one
+Important finding). The page of such an app shows "Up to date" again.
+
+Its look, which no person has judged in a window: a dark opaque panel
+with a green accent strip, heading at 0.8 and body at 0.75 of the HUD's
+label size, 312 units wide, from 120 to 432 across and 24 to 75 down in
+the 440 by 330 menu view. That is larger than the achievements pop-ups
+(0.6, 210 wide), whose size came out small there, and opaque where theirs
+is see-through, because the legal screen's top line showed behind the
+heading; the panel covers the right part of that line, and a two-pixel
+row of its letter tips shows above the panel's edge. An achievements
+pop-up starts under it: the updater's reports its lower edge with
+`portHudReserveTopWide` (`../port/src/port_mission_clock.c`), which
+`portRaToastRender` already takes each frame; the achievements code is
+unchanged, and the two were never seen together, only read. Cost, not
+timed (no route can draw it: it needs a moved app's first start): two
+filled rectangles and four lines of text while it is up, at most about
+358 triangles by FORK-136's count of a textured rectangle a character,
+about 55 us a frame at FORK-111's 155 ns; none otherwise, one test a
+frame. Its draw calls were not counted. No setting turns it off; it is
+shown once. It asks for no input, so there is nothing for the keyboard,
+mouse, gamepad or touch to answer.
+
+Checked at `365bb66c`, hidden, development-signed, on one Mac:
+`test_update.sh` PASS, with the notice's rules and four tests of the
+rollback's keys; `update_e2e_macos.py`, fourteen cases, 340 of 340 checks
+in 310 s (`move` now starts the moved app a further time and checks it is
+told once, the image's app never; `move-rollback` checks no failed start
+tells and the state names no move afterwards; `notify-move` checks the
+app the page's press moved tells once); a hidden picture of the pop-up,
+looked at; the test tree and the default release, video and headless
+trees built with no compiler warning; `package_macos.py` refused the test
+tree and packed and checked a default tree (6 checks);
+`macos_platform.py check` (16 and 7); `macos_harnesses.sh` 70 passed, 2
+skipped by name, 0 failed; the aarch64 container gate (412 and 520 files,
+0 failed) and `test_update.sh` at 32 and 64 bits; the inventory, What's
+New, PERF marker, cast, overlay, placement and Bright Builds checks.
+
+Not run or seen: a move without a question, or the pop-up, in a window;
+the pop-up in the other text styles, in a 320-unit menu view, or with an
+achievements pop-up; a real Applications folder; the MinGW x64 gate tree
+(CI's). Known and left, each on UPD-008's list in
+[the plan](../scripts/port/self_update_plan.md): a translocated copy from
+a disk image is told the old copy can be deleted; a moved game whose
+first start ends before the pop-up and whose next launch updates in place
+is never told; a run in another copy at the same moment can lose
+`move_told`, so the player is told twice; a second move over a moved app,
+rolled back, loses the page's "Runs from ... now." line; no end-to-end
+case rolls a move back over an older app.
