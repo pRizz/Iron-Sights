@@ -3563,6 +3563,17 @@ s32 portFrontDlgTick(void)
     return portDlgPick();   /* -1, a cancel, is PORT_FRONT_DLG_CANCELLED */
 }
 
+void portFrontDlgStep(s32 dir)
+{
+    const s32 pick = port_dlg_pick + (dir > 0) - (dir < 0);
+
+    if (portFrontDlgIsOpen() && pick != port_dlg_pick && pick >= 0 && pick < port_dlg_n)
+    {
+        port_dlg_pick = pick;
+        sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
+    }
+}
+
 Gfx *portFrontDlgDraw(Gfx *DL, u32 dim)
 {
     if (!portFrontDlgIsOpen())

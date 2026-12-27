@@ -21,6 +21,10 @@ s32 portFrontDlgIsOpen(void);
 /* Hears this frame's input: RUNNING, CANCELLED, or the index of the answer
  * given, which closes it. RUNNING when none is open. */
 s32 portFrontDlgTick(void);
+/* Moves the lit answer one to the left (DIR < 0) or the right (DIR > 0), no
+ * further than the last one, as the dialog's own buttons do; the pointer stays.
+ * For a key the folder menus' dialogs do not hear. Nothing when none is open. */
+void portFrontDlgStep(s32 dir);
 /* A layer of colour DIM (RGBA) over the whole picture, the dialog and the
  * menus' pointer; DL as it came when none is open. */
 Gfx *portFrontDlgDraw(Gfx *DL, u32 dim);

@@ -6,7 +6,9 @@
  * case; port_update_offer_ui.c holds the question. */
 #include <stddef.h>
 
-#define PORT_UPDATE_OFFER_SETTLE 30  /* frames before an answer counts */
+/* Frames before an answer counts: what stands between a press made for the screen
+ * before and the move, which is the answer lit first. */
+#define PORT_UPDATE_OFFER_SETTLE 30
 
 /* LATER asks again at the next launch; NEVER is kept. */
 enum PortUpdateAnswer {
@@ -17,7 +19,9 @@ enum PortUpdateAnswer {
 };
 
 #define PORT_UPDATE_OFFER_ANSWERS 3  /* Move and Update, Later, Don't Ask Again */
-#define PORT_UPDATE_OFFER_LIT 1      /* Later: a press by mistake changes nothing */
+/* Move and Update (owner decision, 2026-12-27). Esc, B and a right click still
+ * say Later. */
+#define PORT_UPDATE_OFFER_LIT 0
 #define PORT_UPDATE_OFFER_DIM 0x00000080u  /* over the legal screen, behind the dialog: black at half */
 
 /* LAUNCH is an enum PortUpdateLaunch, RULE an enum PortUpdateReplace, RESULT an
@@ -41,6 +45,11 @@ void portUpdateOfferQuestion(char *out, size_t size, long build);
 int portUpdateOfferResult(int pick);
 /* 1 when an answer is taken, the question having been shown for FRAMES. */
 int portUpdateOfferTakes(int frames);
+/* The step the Left and Right arrow keys ask for, from whether each was down last
+ * frame and is now: -1, 0 or 1. Only a new press steps; both at once do not. */
+int portUpdateOfferArrowStep(int wasLeft, int wasRight, int isLeft, int isRight);
+/* 1 when KEY is one of a control's BOUND keys, their names with commas between. */
+int portUpdateOfferKeyIn(const char *bound, const char *key);
 /* 1 when ANSWER is one to keep in the updater's state. */
 int portUpdateOfferKeeps(int answer);
 /* GE_UPDATE_TEST_ANSWER's VALUE, NULL when unset, as an answer. */

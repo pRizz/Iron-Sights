@@ -73,7 +73,7 @@ static int textIs(const char *text, const char *wanted)
     return text != NULL && strcmp(text, wanted) == 0;
 }
 
-static void testTheAnswersAreThreeAndLaterIsLit(void)
+static void testTheAnswersAreThree(void)
 {
     /* Arrange */
     static const char *const wanted[PORT_UPDATE_OFFER_ANSWERS] = {
@@ -88,7 +88,12 @@ static void testTheAnswersAreThreeAndLaterIsLit(void)
     CHECK(portUpdateOfferAnswerText(-1) == NULL);
     CHECK(portUpdateOfferAnswerText(3) == NULL);
     CHECK(PORT_UPDATE_OFFER_ANSWERS == 3);
-    CHECK(PORT_UPDATE_OFFER_LIT == 1);
+}
+
+static void testMoveAndUpdateIsLitFirst(void)
+{
+    CHECK(PORT_UPDATE_OFFER_LIT == 0);
+    CHECK(portUpdateOfferResult(PORT_UPDATE_OFFER_LIT) == PORT_UPDATE_ANSWER_YES);
 }
 
 static void testTheQuestionNamesTheBuild(void)
@@ -139,6 +144,46 @@ static void testNothingIsTakenBeforeTheSettleTime(void)
     CHECK(portUpdateOfferTakes(31));
 }
 
+static void testANewArrowPressStepsItsWay(void)
+{
+    CHECK(portUpdateOfferArrowStep(0, 0, 1, 0) == -1);
+    CHECK(portUpdateOfferArrowStep(0, 0, 0, 1) == 1);
+}
+
+static void testAnArrowHeldOrLetGoDoesNotStep(void)
+{
+    CHECK(portUpdateOfferArrowStep(0, 0, 0, 0) == 0);
+    CHECK(portUpdateOfferArrowStep(1, 0, 1, 0) == 0);
+    CHECK(portUpdateOfferArrowStep(0, 1, 0, 1) == 0);
+    CHECK(portUpdateOfferArrowStep(1, 0, 0, 0) == 0);
+    CHECK(portUpdateOfferArrowStep(0, 1, 0, 0) == 0);
+}
+
+static void testBothArrowsPressedAtOnceDoNotStep(void)
+{
+    CHECK(portUpdateOfferArrowStep(0, 0, 1, 1) == 0);
+}
+
+static void testAnArrowPressedWhileTheOtherIsHeldSteps(void)
+{
+    CHECK(portUpdateOfferArrowStep(1, 0, 1, 1) == 1);
+    CHECK(portUpdateOfferArrowStep(0, 1, 1, 1) == -1);
+}
+
+static void testABoundKeyIsFoundByItsWholeName(void)
+{
+    static const struct { const char *bound; int in; } cases[] = {
+        { "Left", 1 },      { "A,Left", 1 },        { "Left,A", 1 },    { "A,Left,D", 1 },
+        { "Left Ctrl", 0 }, { "Mouse Left", 0 },    { "A,LeftX", 0 },   { "Right", 0 },
+        { "", 0 },          { "(unbound)", 0 },     { "A,", 0 },        { "Le", 0 },
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        CHECK(portUpdateOfferKeyIn(cases[i].bound, "Left") == cases[i].in);
+    }
+}
+
 static void testTheTestSwitchNamesEachAnswer(void)
 {
     static const struct { const char *value; int answer; } cases[] = {
@@ -159,10 +204,16 @@ void runOfferTests(void)
     testHoldsForEveryLaunch();
     testAsksForEveryResult();
     testPageMovesForEveryCase();
-    testTheAnswersAreThreeAndLaterIsLit();
+    testTheAnswersAreThree();
+    testMoveAndUpdateIsLitFirst();
     testTheQuestionNamesTheBuild();
     testEveryPickHasItsAnswer();
     testOnlyNeverIsKept();
     testNothingIsTakenBeforeTheSettleTime();
+    testANewArrowPressStepsItsWay();
+    testAnArrowHeldOrLetGoDoesNotStep();
+    testBothArrowsPressedAtOnceDoNotStep();
+    testAnArrowPressedWhileTheOtherIsHeldSteps();
+    testABoundKeyIsFoundByItsWholeName();
     testTheTestSwitchNamesEachAnswer();
 }

@@ -14,6 +14,7 @@
 #ifdef __APPLE__
 #include "port_macos.h"
 #endif
+#include "port_console.h"
 #include "port_front_dialog.h"
 #include "port_update.h"
 #include "port_update_app.h"
@@ -21,6 +22,8 @@
 #include "port_update_move.h"
 #include "port_update_offer.h"
 #include "port_update_run.h"
+
+extern s32 portVideoIniGetKey(const char *key, char *buf, s32 n);  /* video.c: a control's keys */
 
 /* The "Runs from <folder> now." line holds 29 characters on the page. */
 #define FOLDER_CHARS 14
@@ -32,6 +35,7 @@ static int sPressIn;  /* frames to GE_UPDATE_TEST_PRESS's press; 0 for none */
 
 static int sHasDest = -1;  /* a folder can take the app; -1: not asked yet */
 static int sUp, sShown;    /* the question is on the legal screen, and for how many frames */
+static int sLeftWas, sRightWas;  /* the arrow keys, last frame */
 static char sRunsFrom[FOLDER_CHARS + 1];
 static int sOldCopy;
 
@@ -162,6 +166,55 @@ static void decline(void)
     portUpdateUiReadState();
 }
 
+/* 1 when the player has bound the key at CODE to a control the dialog hears itself,
+ * by a button or by what the menus turn into A or B. The dialog then acts on the
+ * press, on this frame or the next, and the arrow must not act on it too. */
+static int dialogHears(SDL_Scancode code)
+{
+    static const char *const controls[] = {
+        "c_left", "c_right", "dpad_left", "dpad_right", "a", "z", "start", "b",
+        "use", "menu_accept", "menu_back", "prev_inventory", "next_inventory",
+    };
+    char bound[256];
+    size_t i;
+
+    for (i = 0; i < SDL_arraysize(controls); i++) {
+        if (portVideoIniGetKey(controls[i], bound, sizeof(bound)) &&
+            portUpdateOfferKeyIn(bound, SDL_GetScancodeName(code))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* A new press of Left or Right steps the lit answer. The keys are followed from
+ * the question's first frame, so one held since before an answer counts, or typed
+ * in the console, does not step. */
+static void stepByArrows(void)
+{
+    static int noinput = -1;
+    const Uint8 *keys;
+    int left, right, dir;
+
+    if (noinput < 0) {
+        noinput = getenv("GE_NOINPUT") != NULL;
+    }
+    if (noinput) {
+        return;
+    }
+    keys = SDL_GetKeyboardState(NULL);
+    left = keys[SDL_SCANCODE_LEFT] != 0;
+    right = keys[SDL_SCANCODE_RIGHT] != 0;
+    dir = portUpdateOfferArrowStep(sLeftWas, sRightWas, left, right);
+    sLeftWas = left;
+    sRightWas = right;
+    if (dir == 0 || !portUpdateOfferTakes(sShown) || portConIsOpen() ||
+        dialogHears(dir < 0 ? SDL_SCANCODE_LEFT : SDL_SCANCODE_RIGHT)) {
+        return;
+    }
+    portFrontDlgStep(dir);
+}
+
 /* The answer given this frame: a test build's own at its frame, else the dialog's. */
 static int answerNow(void)
 {
@@ -190,6 +243,7 @@ void portUpdateOfferFrameHeld(void)
         portUpdateAppNote("the question's dialog was closed elsewhere; dropped");
         return;
     }
+    stepByArrows();  /* before the answer: an arrow and Enter in one frame answer the new one */
     answer = answerNow();
     sShown++;
     if (answer == PORT_UPDATE_ANSWER_NONE) {

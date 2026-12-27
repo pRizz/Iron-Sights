@@ -52,6 +52,28 @@ int portUpdateOfferTakes(int frames)
     return frames >= PORT_UPDATE_OFFER_SETTLE;
 }
 
+int portUpdateOfferArrowStep(int wasLeft, int wasRight, int isLeft, int isRight)
+{
+    return (isRight && !wasRight) - (isLeft && !wasLeft);
+}
+
+int portUpdateOfferKeyIn(const char *bound, const char *key)
+{
+    const size_t length = strlen(key);
+
+    for (;;) {
+        const size_t name = strcspn(bound, ",");
+
+        if (name == length && strncmp(bound, key, length) == 0) {
+            return 1;
+        }
+        if (bound[name] == '\0') {
+            return 0;
+        }
+        bound += name + 1;
+    }
+}
+
 int portUpdateOfferKeeps(int answer)
 {
     return answer == PORT_UPDATE_ANSWER_NEVER;
