@@ -14,9 +14,10 @@
  * back.
  *
  * port_update_core.c parses (no files, no network), port_update_sha256.c
- * hashes, port_update_archive.c reads zips and tarballs, port_update.c does
- * the files, port_update_bundle.c stages a Mac's whole app, and
- * port_update_http.cpp is the HTTPS transport bridge. */
+ * hashes, port_update_archive.c reads zips and tarballs, port_update.c
+ * checks and downloads, port_update_install.c unpacks and installs,
+ * port_update_bundle.c stages a Mac's whole app, and port_update_http.cpp is
+ * the HTTPS transport bridge. */
 #include <stddef.h>
 
 /* The longest path the updater handles, with its end. */
