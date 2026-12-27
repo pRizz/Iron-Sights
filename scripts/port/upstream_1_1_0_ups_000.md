@@ -220,6 +220,18 @@ Found on the way, for UPS-004:
 Not yet run: the browser probe on the owner's tablet (B3, B4 and B5 on
 WebKit) and, with the owner's hands, pointer lock, touch and a controller.
 
+**The sitting.** `python scripts/port/sdl3_probe.py serve` puts the built
+probes on the laptop's network address for a set time: over http, and over
+https with a throwaway certificate, since a browser may ask a secure context
+of the gamepad API. The page now prints what the browser itself offers
+(secure context, gamepad and pointer lock APIs, touch points, its name) and
+when the browser sees a gamepad or changes pointer lock, so that the
+browser's part can be told from SDL's. It sends each line back, and `serve`
+keeps them in `build/sdl3-probe/sitting`, one file a device, so the record
+is the program's own output and nothing is copied by hand. Served on
+2026-12-27 and checked from the laptop over both addresses; whether the
+laptop's firewall lets the tablet in is known only when the tablet tries.
+
 ### Mac and Apple TV
 
 Not run. Neither probe is written: both are built and run on a Mac, and the

@@ -90,7 +90,12 @@ Not done: the browser probe on the owner's tablet and with the owner's
 hands (pointer lock, which the app's browser pane refuses, touch and a
 controller); the Mac and Apple TV probes, which are not written and need a
 session on the owner's Mac. The probe's builds stay in the ignored
-`build/sdl3-probe` for the tablet sitting.
+`build/sdl3-probe` for the tablet sitting. For that sitting
+`sdl3_probe.py serve` puts them on the laptop's network address for a set
+time, over http and over https with a throwaway certificate, and keeps the
+lines each device's page sends back in `build/sdl3-probe/sitting`; the page
+also prints what the browser itself offers and sees. It was started on
+2026-12-27 and checked from the laptop; no device's report is recorded yet.
 
 When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and

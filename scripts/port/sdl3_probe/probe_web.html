@@ -15,7 +15,8 @@
 <h1>SDL3 browser probe</h1>
 <p>Part of UPS-000 of the upstream 1.1.0 merge plan. It is not the game. Press Start, then click the
 picture, move the mouse, turn the wheel, type, touch, and press a button on a controller: each kind of
-input is reported the first time it arrives. Add <code>?tone=1</code> to hear the tone.</p>
+input is reported the first time it arrives. <a href="?tone=1">With the tone</a> reloads the page so
+that Start also plays two seconds of a 440 Hz tone.</p>
 <button id="start">Start</button>
 <!-- The page owns this canvas and its size, as the game's page does. -->
 <canvas id="canvas" width="960" height="540" tabindex="0"></canvas>
@@ -25,10 +26,24 @@ input is reported the first time it arrives. Add <code>?tone=1</code> to hear th
   const log = document.querySelector('#log');
   const canvas = document.querySelector('#canvas');
   window.probeLines = [];
+  let sent = 0;
   const write = (text) => {
     window.probeLines.push(String(text));
     log.textContent += text + '\n';
+    // `sdl3_probe.py serve` keeps what each device prints. Another server
+    // refuses this, and nothing is lost: the lines are on the page.
+    sent += 1;
+    if (sent > 300) return;
+    const body = `${sent} ${text}`.slice(0, 500);
+    fetch('report', { method: 'POST', body, keepalive: true }).catch(() => {});
   };
+  // What the browser itself offers and sees, to tell its part from SDL's.
+  write(`page: secure context ${window.isSecureContext}, gamepad API ${'getGamepads' in navigator}, ` +
+    `pointer lock API ${'requestPointerLock' in canvas}, touch points ${navigator.maxTouchPoints}`);
+  write('page: ' + navigator.userAgent);
+  window.addEventListener('gamepadconnected', (event) => write('page: the browser reports a gamepad: ' + event.gamepad.id));
+  document.addEventListener('pointerlockchange', () => write('page: pointer lock ' + (document.pointerLockElement ? 'on' : 'off')));
+  document.addEventListener('pointerlockerror', () => write('page: pointer lock refused'));
   window.addEventListener('error', (event) => write('probe: abort: ' + event.message));
   window.addEventListener('unhandledrejection', (event) => write('probe: abort: ' + event.reason));
   let started = false;

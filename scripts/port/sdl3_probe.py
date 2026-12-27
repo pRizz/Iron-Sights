@@ -9,6 +9,7 @@ today. This builds them; scripts/port/sdl3_probe/ holds their sources.
     python scripts/port/sdl3_probe.py names
     python scripts/port/sdl3_probe.py fetch
     python scripts/port/sdl3_probe.py web [--sdl port|source]
+    python scripts/port/sdl3_probe.py serve [--minutes N]
 
 `names` writes sdl3_probe/upstream_names.txt, every SDL identifier that
 upstream's code names, from the `upstream/main` ref. `fetch` downloads SDL3's
@@ -21,17 +22,29 @@ probe's link), names_missing.txt (listed names its SDL3 headers do not
 declare), internals.txt (the SDL internals port/web/lifecycle.c would need)
 and sleeps.txt (every place SDL3's sources pause for the page).
 
+`serve` puts the built probes on this machine's network address for a set
+time (two hours unless told otherwise), so that a tablet or another browser
+can open them: over http, and over https with a throwaway certificate when
+`openssl` is there. The page sends each line it prints back, and they are
+printed here and kept in build/sdl3-probe/sitting, one file a device.
+
 The Mac and Apple TV probes are built on a Mac and have no command yet.
 Everything is written under build/sdl3-probe, which Git ignores.
 """
 import argparse
+import functools
 import hashlib
+import http.server
 import json
 import re
 import shutil
+import socket
+import ssl
 import subprocess
 import sys
 import tarfile
+import threading
+import time
 import urllib.request
 from pathlib import Path
 
@@ -47,6 +60,7 @@ NAMES_COMMAND = "git grep -ohI -a 'SDL_[A-Za-z0-9_]*' upstream/main -- port src"
 INTERNALS = ('SDL_ResetKeyboard', 'SDL_SetKeyboardFocus', 'SDL_SetMouseFocus', 'SDL_SendMouseButton')
 EMSDK = Path('/emsdk/upstream')
 SYSROOT = EMSDK / 'emscripten/cache/sysroot'
+REPORT_BYTES = 600
 
 
 def run(command, **options):
@@ -223,6 +237,97 @@ def web_outside(variant):
                            '--sdl', variant, '--inside']).returncode
 
 
+def lan_address():
+    """This machine's address on the network its default route uses. No packet is sent."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        probe.connect(('192.0.2.1', 9))
+        return probe.getsockname()[0]
+
+
+def certificate(address):
+    """A throwaway self-signed certificate for this address: an https page is a
+    secure context, which a browser may ask of the gamepad API."""
+    key, cert = WORK / 'serve/key.pem', WORK / f'serve/cert-{address}.pem'
+    if not cert.exists():
+        cert.parent.mkdir(parents=True, exist_ok=True)
+        run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '7', '-keyout', key,
+             '-out', cert, '-subj', '/CN=sdl3-probe', '-addext', 'extendedKeyUsage=serverAuth',
+             '-addext', f'subjectAltName=IP:{address}'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return key, cert
+
+
+class ProbeHandler(http.server.SimpleHTTPRequestHandler):
+    """Serves the built probes and keeps the lines their pages send back."""
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                      '.mjs': 'text/javascript', '.js': 'text/javascript', '.wasm': 'application/wasm'}
+    seen = set()
+    lock = threading.Lock()
+
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store')
+        super().end_headers()
+
+    def log_message(self, format, *args):
+        client = self.client_address[0]
+        with self.lock:
+            if client not in self.seen:
+                self.seen.add(client)
+                print(f'serve: first request from {client}', flush=True)
+
+    def do_POST(self):
+        parts = self.path.split('?')[0].strip('/').split('/')
+        length = int(self.headers.get('Content-Length') or 0)
+        if len(parts) != 2 or parts[1] != 'report' or not parts[0].isalnum() or not 0 < length <= REPORT_BYTES:
+            self.close_connection = True
+            self.send_error(400)
+            return
+        text = self.rfile.read(length).decode('utf-8', 'replace')
+        line = ''.join(char if ' ' <= char <= '~' else ' ' for char in text)
+        client = self.client_address[0]
+        with self.lock:
+            report = WORK / f'sitting/{client}-{parts[0]}.txt'
+            report.parent.mkdir(parents=True, exist_ok=True)
+            with report.open('ab') as out:
+                out.write((line + '\n').encode('ascii'))
+            print(f'{client} {parts[0]}: {line}', flush=True)
+        self.send_response(204)
+        self.end_headers()
+
+
+def serve(address, port, minutes):
+    built = [folder for folder in sorted((WORK / 'web').glob('*')) if (folder / 'probe.wasm').exists()]
+    if not built:
+        sys.exit('nothing to serve: run `sdl3_probe.py web` first')
+    for folder in built:
+        shutil.copyfile(PROBE / 'probe_web.html', folder / 'index.html')
+    handler = functools.partial(ProbeHandler, directory=str(WORK / 'web'))
+    servers = [http.server.ThreadingHTTPServer((host, port), handler) for host in ('127.0.0.1', address)]
+    places = [f'http://localhost:{port}', f'http://{address}:{port}']
+    if shutil.which('openssl'):
+        key, cert = certificate(address)
+        secure = http.server.ThreadingHTTPServer((address, port + 1), handler)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(cert, key)
+        # The handshake is left to each connection's own thread, so that a
+        # connection a browser opens and never uses cannot hold up the rest.
+        secure.socket = context.wrap_socket(secure.socket, server_side=True, do_handshake_on_connect=False)
+        servers.append(secure)
+        places.append(f'https://{address}:{port + 1}')
+    for server in servers:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+    for place in places:
+        print('serve: ' + ', '.join(f'{place}/{folder.name}/' for folder in built), flush=True)
+    print(f'serve: for {minutes} minutes; reports are kept in {WORK / "sitting"}', flush=True)
+    try:
+        time.sleep(minutes * 60)
+    except KeyboardInterrupt:
+        pass
+    for server in servers:
+        server.shutdown()
+    print('serve: stopped', flush=True)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     commands = parser.add_subparsers(dest='command', required=True)
@@ -231,12 +336,18 @@ def main():
     web = commands.add_parser('web', help='build the browser probe')
     web.add_argument('--sdl', choices=('port', 'source'), default='port')
     web.add_argument('--inside', action='store_true', help=argparse.SUPPRESS)
+    served = commands.add_parser('serve', help='serve the built probes on the network for a sitting')
+    served.add_argument('--address', help="this machine's address on the network (found if not given)")
+    served.add_argument('--port', type=int, default=8765, help='http port; https is the next one')
+    served.add_argument('--minutes', type=int, default=120)
     options = parser.parse_args()
     if options.command == 'names':
         return names()
     if options.command == 'fetch':
         fetch()
         return 0
+    if options.command == 'serve':
+        return serve(options.address or lan_address(), options.port, options.minutes)
     return web_inside(options.sdl) if options.inside else web_outside(options.sdl)
 
 
