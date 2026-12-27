@@ -892,7 +892,7 @@ start while a game runs from this checkout's build folders. It is in no
 workflow; `test_update_e2e_macos.py` and `test_update_e2e_macos_move.py`,
 which sign and start nothing, are.
 
-The move's cases (UPD-007) are `move`, `declined`, `move-replace`,
+The move's cases (UPD-007) are `move`, `notify-move`, `move-replace`,
 `move-start`, `move-foreign`, `move-rollback` and `press-install`;
 `update_e2e_macos_move.py` says what each does. In all but the last the game
 runs from a disk image, attached read-only and unlisted at `run dir/image`
@@ -900,12 +900,13 @@ and detached when the case ends, also when the tool is stopped by SIGTERM.
 After a SIGKILL it can stay attached; the next run then stops and names the
 command that detaches it. The folders a move may use are `run dir/places/first`
 and `second`, given in `GE_UPDATE_TEST_APPS`; no case touches a real
-Applications folder. `GE_UPDATE_TEST_ANSWER` (`yes`, `later` or `never`)
-answers the question's dialog and `GE_UPDATE_TEST_PRESS` presses the page's
-button, since a hidden run takes no input and cannot open the page. With
-`--visible --by-hand` both are left out and the person at the Mac answers;
-`--frames N` gives them the time. One answer has been given so: yes, by the
-keyboard, to the question as it was before the dialog.
+Applications folder. A copy on Automatic moves without a question (owner
+decision, 2026-12-27), so no case gives an answer; `GE_UPDATE_TEST_PRESS`
+presses the page's button, since a hidden run takes no input and cannot open
+the page. With `--visible --by-hand` the press is left out and the person at
+the Mac presses the button; `--frames N` gives them the time.
+`GE_UPDATE_TEST_ANSWER`, which answered the question while there was one, is
+gone.
 
 Three variables that only a `GE_UPDATE_TEST` build reads place a mission's
 load against the swap. `GE_UPDATE_TEST_ASK_MS` holds the worker before it

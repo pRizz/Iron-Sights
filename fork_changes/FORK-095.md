@@ -2892,3 +2892,64 @@ still asks with the dialog, and no release has the updater. The other
 visible runs of the dialog (the mouse, a controller, Later, Don't Ask Again,
 the page's button) were not made and will not be, since the dialog goes.
 
+
+**The move without a question, Task 1: it moves, and the dialog is gone
+(2026-12-27).** Owner's decisions 13 and 14, approved the same day
+([task plan](../scripts/port/self_update_upd_007_auto_move.md)). A Mac copy
+on Automatic that cannot replace itself no longer asks. Where a launch's
+held check finds a newer build and one of the two Applications folders can
+take the game, `portUpdateOfferCollected`
+(`../port/src/port_update_offer_ui.c`) notes `moving to <app> without
+asking` and starts the held move a yes used to start, in the same call, so
+no frame passes with the legal screen released. The rules are
+`portUpdateOfferHolds(launch, rule, hasDest)` and
+`portUpdateOfferMoves(held, result, rule, hasDest)`
+(`../port/src/port_update_offer.c`); nothing reads a refusal any more.
+Notify never moves by itself and keeps the page's **Move and Update**; Off
+does nothing; `--update-now` makes the launch a forced install in any mode
+and so moves in any mode, which needed no change. What a move does (the
+build fetched, the signature check, the two folders, the start, the
+journal, the rollback, the copy left behind) is unchanged. A press that
+skips the legal screen before the move's install begins skips the move for
+that launch, as it skips an Automatic update; the next due check moves.
+
+Removed: the question's dialog and its door into the folder menus' dialog
+(`portFrontDlgOpen`, `Tick`, `Draw`, `Close`, `IsOpen`, `Step`,
+`port/include/port_front_dialog.h`), the dim layer, the multi-line title
+and wider sheet, the arrow keys' stepping, the three answers and their
+rules (`enum PortUpdateAnswer`, `portUpdateOfferAsks`, `AnswerText`,
+`Question`, `Result`, `Takes`, `ArrowStep`, `KeyIn`, `Keeps`,
+`TestAnswer`), the screen side that held the question
+(`portUpdateOfferUp`, `Drop`, `FrameHeld`, `Draw`), the state key
+`move_declined` (a line of it in an old state file is ignored and not
+written back), the test switch `GE_UPDATE_TEST_ANSWER`, and the notes
+"asked to move to" and "the player answered ...". `../src/game/front.c` is
+byte for byte what it was before the dialog (its diff against `3d0a2998`
+is empty), so the Exit Game and Reset All Settings dialogs are as they
+were, and the upstream 1.1.0 merge has nothing of this to put back.
+`../port/src/port_startup.c` draws only the check's progress lines in the
+legal screen's gap.
+
+The end-to-end tool gives no answer in any case. The `declined` case is
+replaced by `notify-move`: on Notify a check that finds build 200 moves
+nothing, fetches nothing and does not hold the legal screen, and the
+page's press then moves the app as `move` does. Each case that moves by
+itself checks that `moving to` is said once. Checked at the code's commit:
+`test_update.sh` PASS; the tool's unit tests; the test tree and the
+default release and headless trees build with no new warning; all fourteen
+cases hidden, 315 of 315 checks (341 before: the answers' checks went);
+`macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed; the aarch64
+container gate over `gate` and `gate-video` and `test_update.sh` at 32 and
+64 bits, all exit 0. A task review found nothing above Minor.
+
+Not done at this commit: the pop-up that tells the player of the move
+(Task 2), so a moved game says so only on the Updates page ("Runs from
+... now."). `--update-now` moving in any mode was run once by a scratch
+script on Notify and on Off and otherwise only read; no kept case checks
+it. In those two runs the moved app, which the tool makes believe it is
+still build 100, ran its own forced check before its first start was
+confirmed and left "build 200 is not confirmed yet" as the state's
+outcome; the app was confirmed and `moved_to` was right. By reading, a
+release's moved build would end "up to date" there. It is older than this
+change and is on UPD-008's list. No person has seen a move without a
+question in a window, and no release has the updater.
