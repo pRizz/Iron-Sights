@@ -577,17 +577,17 @@ and approved it on 2026-12-26 ("Approve it"); each can still be corrected:
   build never writes there: it takes its folders from `GE_UPDATE_TEST_APPS`,
   has none without it, and refuses one that is, or lies in, a real
   Applications folder (as built, UPD-007).
-- **The copy left behind by a move.** It stays where it was (the disk
-  image, a folder the player cannot write to), and a player may open it
-  again. Every copy shares one `Data/Updates/`, so: the journal's
-  confirmation and its count of starts act only for the copy the journal
-  placed; a copy is never replaced by one that is not newer; and when the
-  old copy finds a newer build it asks the same question, since "not now"
-  was not its answer. Yes then installs the newest build over the copy in
-  Applications by the ordinary swap, or just starts that copy when it
-  already is that build. "Not now" is the player's answer, kept in the
-  shared state file, whichever copy asked. So after a "not now" the old copy
-  does not ask either, and moves only from the page (as built, UPD-007).
+- **The copy left behind by a move.** It stays where it was (the disk image, a
+  folder the player cannot write to), and a player may open it again. Every
+  copy shares one `Data/Updates/`, so: the journal's confirmation and its
+  count of starts act only for the copy the journal placed; a copy is never
+  replaced by one that is not newer; and when the old copy finds a newer build
+  it asks the same question, since "not now" was not its answer. Yes then
+  installs the newest build over the copy in Applications by the ordinary
+  swap, or just starts that copy when it already is that build. Don't Ask
+  Again ("not now" until the dialog) is the player's answer, kept in the
+  shared state file, whichever copy asked. So after it the old copy does not
+  ask either, and moves only from the page (as built, UPD-007).
 - **A translocated copy is not resolved** (as built, UPD-007). macOS may run
   a download that Finder never moved from a random read-only path, and
   finding the original takes a private call. Such a copy is offered the move
@@ -685,16 +685,17 @@ previous app: the journal says `old_id=0`, and at the third start without the
 legal screen the app is taken away, the build recorded as bad, and the process
 ends, since there is nothing to restart into (as built, UPD-007).
 
-**An app that cannot replace itself.** The game finds this out as it does
-now (`canInstall` in `port_update_ui.c`), with the Mac's rule: the app or
-its folder cannot be written, the app is on another disk than its data, or
-the system refused an earlier swap of it (as built, UPD-006), or a disk cannot
-be read (as built, UPD-007). With no folder that could take the app, such a
+**An app that cannot replace itself.** The game finds this out as it does now
+(`canInstall` in `port_update_ui.c`), with the Mac's rule: the app or its
+folder cannot be written, the app is on another disk than its data, or the
+system refused an earlier swap of it (as built, UPD-006), or a disk cannot be
+read (as built, UPD-007). With no folder that could take the app, such a
 copy's launch only checks, in the background, and the page says "(read-only)"
-and has Open Release Page. With one, and unless "not now" was said before, an
-Automatic launch whose check is due holds the legal screen for the check,
-which a press skips; other copies' checks stay in the background (as built,
-UPD-007). Then, when a check has found a newer build:
+and has Open Release Page. With one, and unless Don't Ask Again was said
+before ("not now" until the dialog), an Automatic launch whose check is due
+holds the legal screen for the check, which a press skips; other copies'
+checks stay in the background (as built, UPD-007). Then, when a check has
+found a newer build:
 
 - *Automatic, at a held launch.* In place of installing, the indicator
   asks, once (the lines as built, UPD-007):
@@ -706,19 +707,20 @@ UPD-007). Then, when a check has found a newer build:
   Esc or right-click: not now
   ```
 
-  The question comes only when the folder rule, asked again with the build
-  the check found, still gives a destination, so that a yes has somewhere to
-  go (as built, UPD-007). A controller is named its own two buttons. The mouse
+  The question comes only when the folder rule, asked again with the build the
+  check found, still gives a destination, so that a yes has somewhere to go
+  (as built, UPD-007). A controller is named its own two buttons. The mouse
   answers by its buttons, a left click for yes and a right click for not now,
   since the legal screen has no pointer; and no answer counts in the
   question's first half second, so that a press meant to skip the check does
   not give one (as built, UPD-007). The half second does not achieve that: the
   final review's gate under UPD-008 below. These lines and their two answers
-  have given way to a dialog with three (decisions 10 and 11, "The question
-  as a dialog" below; as built). Yes downloads, stages and
-  checks the new build as above, places it at the destination, and starts
-  it there; the app the player ran is not copied. No is recorded in
-  `Data/Updates/state.txt` (`move_declined`), and no later launch asks.
+  have given way to a dialog with three (decisions 10 and 11, "The question as
+  a dialog" below; as built). Yes downloads, stages and checks the new build
+  as above, places it at the destination, and starts it there; the app the
+  player ran is not copied. Don't Ask Again is recorded in
+  `Data/Updates/state.txt` (`move_declined`), and no later launch asks; Later
+  is not recorded.
 - *The Updates page.* The first button is **Move and Update** where it
   would be Open Release Page, in every mode but Off, whatever was answered
   at launch. The watch, open in a mission, never moves or installs. The
@@ -813,13 +815,14 @@ from what follows, "As built" at the end says how.
   again, at full size: the four lines and their 0.7 scale go
   (`port/src/port_startup.c`).
 - *The answers.* Left to right: **Move and Update**, **Later**, **Don't Ask
-  Again**. The lit one starts on Later. It is changed as in the game's
-  dialog: left and right (the arrow keys, a controller's D-pad or C
-  buttons), or the pointer moved onto an answer. Enter, a left click, or a
-  controller's A, Z or Start gives the lit answer; Esc, or whatever else
-  presses B, says Later whichever is lit. The dialog names no keys, so the
-  lines that named them go (`controlFor`, `portUpdateOfferAcceptKeys`,
-  `portUpdateOfferLine`).
+  Again**. The lit one starts on Later. It is changed as in the game's dialog:
+  on the shipped keyboard layout with A and D, one step a press (the arrow
+  keys do nothing here), with a controller's C buttons, or with the pointer
+  moved onto an answer. Enter or E, a left click, or a controller's A, Z or
+  Start gives the lit answer; Esc, Q, `[`, a right click, or whatever else
+  presses B, says Later whichever is lit. "As built" has the detail. The
+  dialog names no keys, so the lines that named them go (`controlFor`,
+  `portUpdateOfferAcceptKeys`, `portUpdateOfferLine`).
 - *A correction to what the owner was shown.* The card said a click counts
   only on an answer. The game's dialog does not work so: a click gives the
   lit answer wherever the pointer is. That is kept (a drafting call), since
@@ -840,9 +843,10 @@ from what follows, "As built" at the end says how.
   fetched or written; a launch made due asks again; Don't Ask Again, kept; a
   further due launch asks nothing; the page's button still moves.
 - *Its cost.* While it is up: three filled rectangles (the dim layer, the
-  sheet, the lit answer) through the menus' own fill, three lines and three
-  answers of text. Nothing during play. A fixed number of triangles through
-  an existing path, so no benchmark (AGENTS.md, render performance).
+  sheet, the lit answer; seven as built, with the border's four) through the
+  menus' own fill, three lines and three answers of text. Nothing during play.
+  A fixed number of triangles through an existing path, so no benchmark
+  (AGENTS.md, render performance).
 - *Left to the builder.* The game's dialog is private to the folder menus,
   holds a one-line title of 47 characters and has a fixed height and a
   width for short answers: either it learns a title of several lines and
@@ -861,16 +865,36 @@ from what follows, "As built" at the end says how.
     legal screen the dialog has a sheet of black at 94 % and a thin border
     in the text's gold; the folder menus' dialogs are as they were. A
     drafting call made while building, for the owner to judge in the
-    window.
+    window. At 94 % a faint trace of the legal text ("PRESIDENT", "Suitable
+    only") can still be found in the picture when looked for.
   - The pointer is put 20 units under the sheet when the dialog opens,
     where it covers neither the question nor an answer, and back when it
     closes. At the picture's middle, its usual place, it covered a word.
+  - The keyboard, on the shipped layout, by reading (the binds in
+    `port/src/video.c` and `port/src/joy_port.c`, `portDlgTick` and
+    `menu_init` in `src/game/front.c`). A and D step the lit answer left and
+    right, one step a press: they are C left and C right. They are the Move
+    keys too, so with W and S they also slide the pointer. The arrow keys do
+    nothing. Enter (the main one, not the keypad's) or E gives the lit
+    answer; Esc, Q or `[` says Later. A left click gives the lit answer and a
+    right click says Later, wherever the pointer is. The pointer starts under
+    the sheet, where A and D step cleanly. While it is over an answer it
+    lights that answer whenever it moves, which A and D make it do, so a step
+    is lost there. An N64-style controller in player 1's place takes A, D, W
+    and S away from the dialog; Enter, E, Esc and the mouse stay.
   - A controller steps the answers with the right stick (the C buttons)
     and moves the pointer with the left; on a Pro or Standard layout the
     D-pad does not step them. The folder menus' dialog is the same.
   - The dialog is the folder menus' own, through a door in
     `src/game/front.c` (`port/include/port_front_dialog.h`); there is one
-    dialog, not two. Its sounds play at the legal screen.
+    dialog, not two. Its sounds play at the legal screen: in the recording
+    the step's sound stands clear, and the closing one comes just before the
+    intro's music and is less cleanly separated from it.
+  - Seven filled rectangles, 14 triangles, while it is up; in a wide window
+    the renderer draws the dim layer as three, so nine and 18.
+  - Later asks again only at a launch whose check is due, 12 hours after the
+    last one. A player who says Later and starts the game again the same
+    evening is not asked.
   - A dialog closed from elsewhere while the question is up (only a
     harness gets there) drops the question, with a line in the log.
   - `GE_UPDATE_TEST_ANSWER` takes `yes`, `later` or `never`; the
@@ -909,8 +933,8 @@ the design returns to the owner.
 - `test_update.sh` gains the bundle kind: staging from a tar fixture, a
   refused signature, the exchange and the two renames (as built, UPD-006) and
   their undo on an injected failure, recovery, the three-start restore, the
-  destination rule and the once-only "not now". It runs at every width on
-  every platform.
+  destination rule and the once-only "not now" (Don't Ask Again since the
+  dialog). It runs at every width on every platform.
 - The Mac's end-to-end run is a tool of its own, `update_e2e_macos.py`, not a
   case of `update_e2e.py` (as built, UPD-006): a `GE_UPDATE_TEST` build
   packaged twice and signed with the Mac's development identity, served on
@@ -928,10 +952,10 @@ the design returns to the owner.
   `GE_DATA_ROOT` set, updates to N+1 with the ROM, saves and settings
   unchanged.
 - The owner's list, about 15 minutes: a release downloaded in a browser,
-  dragged to `/Applications`, updating itself; the same release run from
-  its disk image, offering the move, moving and updating; "not now", and
-  the page's button afterwards; each with a controller and with the
-  keyboard.
+  dragged to `/Applications`, updating itself; the same release run from its
+  disk image, offering the move, moving and updating; Later, and Don't Ask
+  Again, and the page's button afterwards; each with a controller, with the
+  keyboard and with the mouse.
 - The package check, the 64-bit gate, the platform check and the crash
   cases as for any Mac change. No benchmark (nothing new per frame); the
   late-load audit once, as UPD-003 ran it.
@@ -958,7 +982,8 @@ Mac and every check above that does not need the offer passes.
 ([Its task plan](self_update_upd_007.md), approved by the owner on
 2026-12-26.)
 The launch's question, **Move and Update**,
-the destination rule, the once-only "not now", the start of the moved app,
+the destination rule, the once-only "not now" (Don't Ask Again since the
+dialog), the start of the moved app,
 and what UPD-005 decided for an account that is not an administrator's.
 Checked with every input the Mac has: keyboard, mouse and controller, each
 able to give both answers. Done when the e2e's disk-image case passes. It
@@ -1133,7 +1158,9 @@ To settle or fix:
 
 Cases to add before the updater is turned on:
 
-- end to end, a real B edge about 40 frames into the question;
+- end to end, real presses on the dialog after its settle time: B says Later
+  and writes nothing; a step left and A moves the app; a step right and A
+  writes `move_declined=1` (see "What the dialog leaves for it", below);
 - the old copy opened again after a move that was confirmed;
 - a blocked copy, and its line on the page;
 - a mission that begins during a page move, in each of its outcomes;
@@ -1150,14 +1177,15 @@ And from before the final review:
   the page seen and pressed, each text style, a move that ends in a mission,
   a moved app that cannot be started, and a standard account or another macOS
   if there is one.
-- One visible run of `update_e2e_macos.py --case move --visible` without
-  `GE_UPDATE_TEST_ANSWER`, the owner answering with a controller, the keyboard
-  and the mouse in turn. It needs the owner's leave, not given for UPD-007.
-  The tool sets that variable for the case itself, so the run needs a way to
-  leave it out.
+- The visible runs by hand, `update_e2e_macos.py --visible --by-hand`, which
+  leaves `GE_UPDATE_TEST_ANSWER` out. One was made on 2026-12-27, a yes by the
+  keyboard to the question before the dialog; the rest are the owner's
+  sitting, below.
 - The owner's judgment of the question: its size (0.7 of the indicator's), its
   place and the closeness of its four lines. Given on 2026-12-27: it blends
-  into the legal screen and is to be the game's dialog (decision 10).
+  into the legal screen and is to be the game's dialog (decision 10). Now to
+  be judged, in a window: the dialog's 94 % sheet and gold border, the 50 %
+  dim of the legal screen, and the pointer's place under the sheet.
 - Known limits, in FORK-095 under Tasks 4 to 7: three races with another app
   or an empty folder put at the destination within a few system calls; the
   mission report lost when the moved app starts after a mission; the signature
@@ -1168,7 +1196,7 @@ And from before the final review:
   - *Code.* `replaceRule` stats the app on every call. The swap's look whether
     an app is there is apart from `placeApp`'s, with the failure block written
     twice. The home's fallback is written twice. The first folder's refusal is
-    lost from the log. "Not now" is written without the update lock and
+    lost from the log. Don't Ask Again is written without the update lock and
     rewrites the whole state, so another copy's `last_check` or outcome can be
     lost. The watch dims `Runs from ... now.` and has no row for the old copy's
     line.
@@ -1180,9 +1208,25 @@ And from before the final review:
     the end-to-end tool's `follow`; a positive control for "not held", which
     rests on a skip line that is missing; the checks of a clean end, which the
     killed move and the third start skip.
-  - *To look at.* The question's vertical fit and the other text styles; where
+  - *To look at.* The dialog's width in the other text styles (three times the
+    widest answer and 16 more each: 381 of 440 in the default style); where
     `hdiutil create -srcfolder` mounts its temporary image; the probe's
     `moved-start` Dock check, only if the probe is run again.
+
+*What the dialog leaves for it (2026-12-27, its final review):*
+
+- The owner's sitting: Move and Update, Later and Don't Ask Again, each by the
+  keyboard (the keys are under "As built" in "The question as a dialog"), the
+  mouse and a controller; and the Updates page, its lines and its button.
+- The dialog looked at in each text style.
+- A committed test that presses a button on the dialog. The end-to-end answers
+  come from `GE_UPDATE_TEST_ANSWER`, which returns before the dialog reads its
+  input, so nothing committed covers, in the game, a pick becoming an answer,
+  Later being the lit one, B saying Later, or the settle time. A press during
+  the held check skips it, so the test needs its press timed from the
+  question, by a test switch, and not at a fixed frame.
+- A test of the dropped question: the dialog closed from elsewhere while the
+  question is up.
 
 ### Needed from the owner
 
@@ -1199,7 +1243,8 @@ And from before the final review:
   previous app is kept.
 - How the mouse gives both answers on the launch screen, and the wording
   of each new line at the watch's width. Settled: by its two buttons, and as
-  quoted above (as built, UPD-007).
+  quoted above (as built, UPD-007); since the dialog, the pointer reaches each
+  answer, a left click gives the lit one and a right click says Later.
 - How the chart of downloads (FORK-145) counts the new file: it ends in
   `.tar.gz`, so `download_stats.py` takes it for a package as it stands.
 - Whether `update_cycle.py` takes release N's app from the disk image or
@@ -1230,5 +1275,5 @@ each build. It is outside UPD-001 to UPD-004, whose status below is unchanged.
 | UPD-004 | Done (2026-11-28) | `scripts/port/update_cycle.py` runs the real release cycle on all eight flavors in Automatic and Notify (FORK-095). The first run, from `build-463.1-8441b979f9fa` (build 708) to `build-467.1-323fb8bf21ae` (build 712), passed 14 of 16 cases: the i686 tarball and Steam Deck ZIP installed but lost the player's edited file, because a 32-bit Linux `stat` fails on 64-bit inode numbers and the updater took every installed file for missing (no `.old` copies, so no rollback, on such a disk). 11cc113 builds `port_update_files.c` and `port_update_startup.c` with `_FILE_OFFSET_BITS=64` in a 32-bit Linux build; every CI job passed, and from its release, `build-469.1-11cc113e0332` (build 714), to `build-471.1-46159797d7e3` (build 716) all 16 cases passed (132 checks). `START-HERE.txt` (Windows and both Linux), the Steam Deck notes, `DATA-README.txt`, CI's release notes and [releases.md](releases.md#in-game-updates) describe the updates. 0cb97d1's `publish` job was refused with HTTP 403 twice and published no release; the cause was not found. |
 | UPD-005 | Done (2026-12-26) | [Task plan](self_update_upd_005.md); figures and limits in [FORK-095](../../fork_changes/FORK-095.md). First release with the archive: 787.1; build 788.2's passed the checks of an updater's download. Notarized probe, one Mac (macOS 27.2.1, administrator's account). **Swap:** the whole bundle, in a writable folder, `/Applications` and `~/Applications`, also of a copy dragged from a quarantined image (Gatekeeper asked at the first open, not at the next, of a version 2 already run there with no quarantine mark). In one that refuses writes (a stand-in: the user's own, write bit off) it gave `EACCES`; swapping `Contents` worked, the app being writable. **Signature:** the running app's designated requirement accepted the sound copy and refused six altered or re-signed; identifier and Team ID alone accept a development-signed one, so the requirement is the check (owner, 2026-12-26). **Moved app:** known by its new path after `execv` or `open`. **Not measured:** the restart by `execv` after a swap (Launch Services reopened it); one app changing another copy in an Applications folder, as the move does; prompts during swaps there (none by the logs, under a rule changed after the first run; nobody watched); a standard account, other macOS versions, a rollback of either swap, a signed or really downloaded image, a version new to the Mac, a staged copy with a quarantine mark, `swap-contents` or `execv` in an Applications folder. **For UPD-006:** swap the whole bundle; check the designated requirement (the seal alone: 27 to 37 ms, ad hoc game app, warm files; the requirement on the game and a cold disk are not timed); test its own rollback and restart. **For UPD-007:** a player who cannot write to the app's folder gets the move offer; start the moved app through Launch Services: `execv` from an app already in the Dock is not measured, nor an app run from the disk image or a translocated path. |
 | UPD-006 | Done (2026-12-26) | [Task plan](self_update_upd_006.md); detail and limits in [FORK-095](../../fork_changes/FORK-095.md). Behind the CMake option `GE_MAC_UPDATER`, off by default and refused by the packager: no Mac release updates itself. **Built:** the bundle kind, staging and the signature check; the one-step exchange with two renames as its fallback, its undo, recovery, confirmation and three-start rollback; no swap once a mission is loading; a copy that cannot replace itself only checks. **Ran, on one Mac (macOS 27.2.1), hidden, development-signed:** `update_e2e_macos.py`, 7 cases and 139 checks in 150 s: a real game replaced itself and restarted by `execv`, rolled back, refused two bad signatures, and kept a swap and a mission's load apart; the signature check took 9 to 11 ms over the full runs. At `ab674513`: the 64-bit gate (411 and 466 files, 0 failed), `test_update.sh` at both widths, the Mac harnesses (70 passed, 2 skipped by name, after a skipped case that failed them there and on CI was removed), the platform check (16 and 7 cases), a default release tree's package with no updater in it (6 checks), the crash cases (9), and the same 1542 late loads in Dam with and without the updater. **Not seen:** the window and the Dock across a restart (no visible run). **Not measured:** an install asked from the Updates page; the exchange and the swap in an Applications folder; an app on another disk, or a swap the system refuses, in a real game (only the harness has run the two renames); a standard account; another macOS version; a Developer ID build's own requirement; a real kill in mid-swap or a power loss; the 10 second deadline running out; a Windows run of `update_e2e.py` since its change. **For UPD-007:** the move offer, how a moved app is started, standard accounts and the owner's decision on the `no_swap` mark, as listed under [its milestone](#milestones-1). |
-| UPD-007 | Done (2026-12-27) | [Task plan](self_update_upd_007.md), approved by the owner on 2026-12-26 with its nine departures; detail and limits in [FORK-095](../../fork_changes/FORK-095.md). Behind `GE_MAC_UPDATER`, off by default and refused by the packager: no Mac release moves or updates itself. **Built:** the held launch's question and its once-only "not now"; **Move and Update** on the page; the folder rule; a placing with no old app, its undo and its three-start rollback; the start of the moved app by `execv`; the mark by path and inode; a blocked copy's own result and line. **Ran, on one Mac (macOS 27.2.1):** Task 1's notarized probe moved into both Applications folders with no refusal (in `~/Applications` the case did not pass: another application's banner came up). At `3e6c59f2`, hidden, development-signed: `update_e2e_macos.py`, 14 cases and 326 checks in 326 s, seven of the cases new: a real game moved itself from a read-only disk image, replaced an older copy, started one already there, left another signer's app alone, rolled a move back, and installed from the page's button. Also the 64-bit gate (412 and 518 files, 0 failed), `test_update.sh` at both widths, the Mac harnesses (70 passed, 2 skipped by name), the platform check (16 and 7), a default release tree's package with no updater in it (6 checks), the crash cases (9), and the same 1542 late loads in Dam with and without the updater. **Not seen by a person:** the question, the page or a move (no leave for a visible run). **Not measured:** a real Applications folder with the game, and one copy replacing another there; a standard account; another macOS version; a translocated copy; the page's lines and button; an answer from any input device; the question in a window and in other text styles; whether anything appeared during the first probe run (the owner has not answered); a mission that loads during a move; a moved app that cannot be started. **Final review (2026-12-27):** no critical finding; the record corrected and small fixes made. It found that a press made for the check's skip prompt can answer the question, Esc or B for good: the owner decided the remedy on 2026-12-27 (below). It also found that a page move still downloading when a mission loads can be dropped without a word. **Not run:** the MinGW x64 gate tree (CI's); a Windows run of `update_e2e.py` since its change. **For UPD-008:** the list under [its milestone](#milestones-1), with its gates: the start by `execv` and a translocated copy measured with a release build. **In a window (2026-12-27, the owner at the Mac):** the update in place showed one window and no restart (14 of 14, twice); the move after a yes by the keyboard placed, started and confirmed (17 of 18, the owner closed the game); the question went unseen, as legal text. **Decided then, not built:** the question becomes the game's dialog over the dimmed legal screen with Move and Update, Later and Don't Ask Again, Later lit and kept nowhere ([decisions 10 and 11](#owners-decisions-2026-12-27-at-the-first-runs-in-a-window)). **Still not run:** an answer by the mouse or a controller, the page's lines and button. |
+| UPD-007 | Done (2026-12-27) | [Task plan](self_update_upd_007.md), approved by the owner on 2026-12-26 with its nine departures; detail and limits in [FORK-095](../../fork_changes/FORK-095.md). Behind `GE_MAC_UPDATER`, off by default and refused by the packager: no Mac release moves or updates itself. **Built:** the held launch's question (its first form had two answers; the dialog's three are below); **Move and Update** on the page; the folder rule; a placing with no old app, its undo and its three-start rollback; the start of the moved app by `execv`; the mark by path and inode; a blocked copy's own result and line. **Ran, on one Mac (macOS 27.2.1):** Task 1's notarized probe moved into both Applications folders with no refusal (in `~/Applications` the case did not pass: another application's banner came up). At `3e6c59f2`, hidden, development-signed: `update_e2e_macos.py`, 14 cases and 326 checks in 326 s, seven of the cases new: a real game moved itself from a read-only disk image, replaced an older copy, started one already there, left another signer's app alone, rolled a move back, and installed from the page's button. Also the 64-bit gate (412 and 518 files, 0 failed), `test_update.sh` at both widths, the Mac harnesses (70 passed, 2 skipped by name), the platform check (16 and 7), a default release tree's package with no updater in it (6 checks), the crash cases (9), and the same 1542 late loads in Dam with and without the updater. **Not seen by a person:** the question, the page or a move (no leave for a visible run). **Not measured:** a real Applications folder with the game, and one copy replacing another there; a standard account; another macOS version; a translocated copy; the page's lines and button; an answer from any input device; the question in a window and in other text styles; whether anything appeared during the first probe run (the owner has not answered); a mission that loads during a move; a moved app that cannot be started. **Final review (2026-12-27):** no critical finding; the record corrected and small fixes made. It found that a press made for the check's skip prompt can answer the question, Esc or B for good: the owner decided the remedy on 2026-12-27 (below). It also found that a page move still downloading when a mission loads can be dropped without a word. **Not run:** the MinGW x64 gate tree (CI's); a Windows run of `update_e2e.py` since its change. **For UPD-008:** the list under [its milestone](#milestones-1), with its gates: the start by `execv` and a translocated copy measured with a release build. **In a window (2026-12-27, the owner at the Mac):** the update in place showed one window and no restart (14 of 14, twice); the move after a yes by the keyboard placed, started and confirmed (17 of 18, the owner closed the game); the question went unseen, as legal text. **Decided then and built the same day** ([task plan](self_update_upd_007_dialog.md)): the question is the game's dialog over the dimmed legal screen with Move and Update, Later and Don't Ask Again, Later lit and kept nowhere ([decisions 10 and 11](#owners-decisions-2026-12-27-at-the-first-runs-in-a-window)). At `d382c882`, hidden: the fourteen cases, 341 of 341 checks in 331 s; the 64-bit gate (412 and 518 files, 0 failed); a default release tree's package. **Not seen or answered by a person:** the dialog; each of its three answers by the keyboard, the mouse and a controller; the page's lines and button. |
 | UPD-008 | Not started | Turns the Mac's updater on in release builds, after the three gates UPD-007 leaves. What UPD-006 and UPD-007 leave for it is listed under [its milestone](#milestones-1). |

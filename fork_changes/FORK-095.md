@@ -2132,10 +2132,15 @@ yet accepted; the new test failed on it before the fix, and the same four
 checks gave the same results after it.
 
 **UPD-007 Task 7: the question, its answers and the page's button
-(2026-12-26).** A Mac's copy that cannot replace itself (its folder is locked,
-it is on another disk than its data, a disk cannot be read, or the system
-refused an earlier swap) can now offer to move. It is still behind
-`GE_MAC_UPDATER`, off in every release. No setting was added.
+(2026-12-26).** *Replaced on 2026-12-27 by the dialog (the last three
+paragraphs of this file): the question's four lines and their drawing, the
+names of its keys, its two answers, what a press meant for the skip prompt
+does, and the `no` of the test switch. The rest stands.*
+
+A Mac's copy that cannot replace itself (its folder is locked, it is on
+another disk than its data, a disk cannot be read, or the system refused an
+earlier swap) can now offer to move. It is still behind `GE_MAC_UPDATER`, off
+in every release. No setting was added.
 
 *When the launch asks.* At the first frame such a copy asks the folder rule
 once, with build 0, whether any folder could take the app. An Automatic launch
@@ -2508,11 +2513,11 @@ under that milestone in the plan.
 
 *Kept, ignored by Git:* `build/mac/update-test` and the probe's two notarized
 builds in `build/mac/update-probe`, until the owner answers on the visible
-run; `build/mac/update-test-question.bmp`, the picture of the question, for
-the owner (made from the ROM: never commit it); and the ordinary trees
-`updater`, `release`, `video`, `headless` and `deps`. `build/mac/update-e2e`
-and the closing checks' folders are removed. `update_probe.py clean --check`
-exits 0: no probe is in either Applications folder.
+run; the picture of the question, for the owner (removed since, with the
+question it showed); and the ordinary trees `updater`, `release`, `video`,
+`headless` and `deps`. `build/mac/update-e2e` and the closing checks' folders
+are removed. `update_probe.py clean --check` exits 0: no probe is in either
+Applications folder.
 
 Validation of the close itself: `python3 scripts/port/fork_inventory.py`.
 
@@ -2602,18 +2607,19 @@ its work folder.
   17 seconds after the question; the build was placed, started and
   confirmed; 17 of 18. The eighteenth is the frame limit: the owner closed
   the game. What the window and the Dock did then was not noticed.
-- *Decided by the owner, not built.* The question becomes the game's own
-  dialog over the dimmed legal screen, with three answers: Move and Update,
-  Later, Don't Ask Again. Later is lit first and is Esc's and B's answer;
-  it keeps nothing, and only Don't Ask Again writes `move_declined`. This
-  settles the final review's gate on a press made for the skip prompt. The
-  design is in [the plan](../scripts/port/self_update_plan.md), under "The
-  question as a dialog", with what was left to its builder; one thing the
-  owner was shown is corrected there (a click gives the lit answer wherever
-  the pointer is, as in the game's dialog, and does not have to be on one).
-- *Not run.* An answer by the mouse or a controller; "not now" by any
-  device; the page's lines and button. They wait for the dialog, whose
-  answers replace today's.
+- *Decided by the owner; built the same day* (the next paragraphs). The
+  question becomes the game's own dialog over the dimmed legal screen, with
+  three answers: Move and Update, Later, Don't Ask Again. Later is lit first
+  and is Esc's and B's answer; it keeps nothing, and only Don't Ask Again
+  writes `move_declined`. This settles the final review's gate on a press made
+  for the skip prompt. The design is in [the
+  plan](../scripts/port/self_update_plan.md), under "The question as a
+  dialog", with what was left to its builder; one thing the owner was shown is
+  corrected there (a click gives the lit answer wherever the pointer is, as in
+  the game's dialog, and does not have to be on one).
+- *Not run.* An answer by the mouse or a controller; "not now" by any device;
+  the page's lines and button. They waited for the dialog, built since, whose
+  answers replace these.
 
 **The move question as the game's dialog, Tasks 1 and 2 (2026-12-27).**
 ([Its task plan](../scripts/port/self_update_upd_007_dialog.md); the
@@ -2637,51 +2643,72 @@ Behind `GE_MAC_UPDATER` as the rest: no release has it.
   (`portUpdateOfferResult`). The log's notes are `the player answered
   yes`, `... later` and `... don't ask again`. No answer is taken in the
   first 30 frames: the dialog is not ticked then.
-- *Inputs, as the folder menus' dialog reads them.* Keyboard: the movement
-  keys move the pointer, Enter gives the lit answer, Esc says Later. Mouse:
-  the pointer over an answer lights it, a click gives the lit answer
-  wherever the pointer is, a right click says Later. Controller: the left
-  stick moves the pointer, the right stick (the C buttons) steps the
-  answers, A, the trigger or Start gives the lit one, B says Later; on a
-  Pro or Standard layout the D-pad does not step them, as in the folder
-  menus. The browser build has no updater, so touch has nothing to answer.
-  Read in the code and driven by scripted button presses in hidden runs;
-  no device has answered the dialog yet.
-- *The shared hook, for later upstream merges.* `src/game/front.c`'s
-  dialog (`portDlg`, fork code inside that file) learned a title of several
-  lines, each centred, a sheet wide enough that no two answers touch
+- *Inputs, as the folder menus' dialog reads them.* Keyboard, on the shipped
+  layout: A and D step the lit answer, one step a press (they are C left and C
+  right), and, with W and S, move the pointer; the arrow keys do nothing here;
+  Enter or E gives the lit answer; Esc, Q or `[` says Later. While the pointer
+  is over an answer it lights that answer whenever it moves, so a step by A or
+  D is lost there; it starts under the sheet, clear of them. An N64-style
+  controller in player 1's place takes A, D, W and S away. Mouse: the pointer
+  over an answer lights it, a click gives the lit answer wherever the pointer
+  is, a right click says Later. Controller: the left stick moves the pointer,
+  the right stick (the C buttons) steps the answers, A, the trigger or Start
+  gives the lit one, B says Later; on a Pro or Standard layout the D-pad does
+  not step them, as in the folder menus. The browser build has no updater, so
+  touch has nothing to answer. Read in the code and driven by scripted button
+  presses in hidden runs; no device has answered the dialog yet.
+- *The shared hook, for later upstream merges.* `src/game/front.c`'s dialog
+  (`portDlg`, fork code inside that file) learned a title of several lines,
+  each centred, a sheet wide enough that no two answers touch
   (`portDlgMeasure`), and a door for a screen outside the folder menus:
   `portFrontDlgOpen`, `portFrontDlgTick`, `portFrontDlgDraw`,
   `portFrontDlgClose` and `portFrontDlgIsOpen`
-  (`port/include/port_front_dialog.h`). The door's
-  dialog alone has the near-opaque sheet (`PORT_DLG_DOOR_SHEET`, black at
-  94 %; the menus' 70 % showed the legal text through the question) and
-  the border, puts the pointer 20 units under the sheet when it opens and
-  back when it closes, and is not seen by `portDlgIsOpen`, so that no
-  folder menu takes it for its own. For a one-line title and the answers
-  the folder menus pass, every place comes out as before (the builder's
-  reduction, checked by the task's reviewer). The legal screen draws it
-  last (`portUpdateOfferDraw` from `portStartupAttribution`), only while
-  the question is up; a legal screen shown again later draws none.
+  (`port/include/port_front_dialog.h`). The door's dialog alone has the
+  near-opaque sheet (`PORT_DLG_DOOR_SHEET`, black at 94 %; the menus' 70 %
+  showed the legal text through the question) and the border, puts the pointer
+  20 units under the sheet when it opens and back when it closes, and is not
+  seen by `portDlgIsOpen`, so that no folder menu takes it for its own. For a
+  one-line title, in the default text style and for the answers the menus pass
+  today, every place in the folder menus' dialogs comes out as before (the
+  builder's reduction, checked by the task's reviewer; no picture of one was
+  compared). The wider sheet applies to them too: in a text style where an
+  answer is over 54 units wide their sheet would grow. The other styles are
+  not measured; the widest answer in the default one is Cancel, 43. The legal
+  screen draws it last (`portUpdateOfferDraw` from `portStartupAttribution`),
+  only while the question is up; that a legal screen shown again later draws
+  none is from reading.
 - *Its cost.* While it is up: seven filled rectangles (the dim layer, the
   sheet, four of the border, the lit answer) through the menus' own fill,
-  and its text and the pointer. Nothing during play, no new pass, no GL
-  query. Not timed: a fixed number of triangles through an existing path
-  (AGENTS.md, render performance), on a screen where no frame time matters.
-- *Ran, hidden, on one Mac.* `test_update.sh` PASS (64-bit);
-  `update_e2e_macos.py --case move`, 19 of 19, with a picture of the dialog
-  looked at (kept locally, never committed); `--case automatic`, 15 of 15,
-  with no dialog or pointer in its pictures; scripted presses: A alone gave
-  later, left then A yes, right then A don't ask again, right then B later,
-  and A held through the settle time nothing; `macos_harnesses.sh`, 70
-  passed, 2 skipped by name. The dialog's two sounds were recorded at the
-  legal screen (`GE_AUDIO_CAPTURE`).
+  14 triangles, or 18 in a wide window, where the dim layer is drawn as
+  three; and its text, about 130 characters at a textured rectangle each
+  against about 110 of the old lines, and the pointer. At FORK-111's 155 ns a
+  triangle the rectangles come to 2 to 3 microseconds a frame and the text to
+  about 40, against about 34 before. Its draw calls were not counted. Nothing
+  during play, no new pass, no GL query. Not timed: a fixed number of
+  triangles through an existing path (AGENTS.md, render performance). No
+  setting turns the dialog alone off: it goes with an answer, Updates on
+  Notify or Off never shows it, and the updater itself is off in every
+  release.
+- *Ran, hidden, on one Mac,* while it was built. `test_update.sh` PASS
+  (64-bit); `update_e2e_macos.py --case move`, 19 of 19, with a picture of the
+  dialog looked at (kept locally, never committed); `--case automatic`, 15 of
+  15, with no dialog or pointer in its pictures; scripted presses: A alone
+  gave later, left then A yes, right then A don't ask again, right then B
+  later, and A held for the first 45 input polls nothing, in a run whose log
+  says the question was asked (whether A was still down when it came was not
+  looked at); `macos_harnesses.sh`, 70 passed, 2 skipped by name. The dialog's
+  two sounds were recorded at the legal screen (`GE_AUDIO_CAPTURE`): the
+  step's is clear; the closing one comes just before the intro's music and is
+  less cleanly separated from it.
+- *A trace of the legal text.* At 94 % "PRESIDENT" and "Suitable only" can
+  still be found, very faint, in the picture. The owner judges the sheet.
 - *Not yet.* No person has seen the dialog in a window, and no mouse or
   controller has moved its pointer. The other text styles' widths are not
   measured. Known and left: after an answer by the mouse, the pointer goes
   back to the mouse's place at its next motion; a harness that leaves the
   legal screen for a folder menu while the question is up can leave the
-  pointer where the door put it.
+  pointer where the door put it, or, if the question comes while a folder menu
+  has a dialog open, close that dialog and leave the menu's own flags set.
 
 **The move question as the game's dialog, Task 3: the end-to-end cases
 (2026-12-27).** `scripts/port/update_e2e_macos_move.py` and its checks know
@@ -2708,3 +2735,83 @@ the three answers, and the test switch `GE_UPDATE_TEST_ANSWER` takes `yes`,
   no move named, nothing fetched and nothing placed; another key of the
   state changed by mistake would pass.
 
+**The move question as the game's dialog, closed (2026-12-27).** On `main` as
+3d0a2998 (the task plan), a504ef0d (the rules), 13c623da and 73cfca5e (the
+dialog; its sheet and pointer), 8148d6e7 (this inventory), 29b247bc (the
+end-to-end cases) and d382c882 (the record as built). The final review found
+nothing critical and asked for no change of code; this paragraph and the
+corrections beside it are what it asked for.
+
+*The 64-bit gate and its neighbours, at d382c882.* In the aarch64 container
+(GCC 13): 412 files (headless) and 518 (video) compiled, 0 failed; 0
+narrowings; 3 unprototyped calls, all allowed; 122 pointer-only types as
+pinned; the sanitized `test_buffers.sh`, 29 tests. `test_update.sh` passed
+there at 64 bits and in the x86 container at 32 and 64. On the Mac:
+`lp64_casts.py check` (24 casts, all allowed), `lp64_overlays.py check
+--no-defects` (1,670 sites, all reviewed), `test_macos_host.sh`, the
+settings, PERF marker, inventory and standards checks, and the Python tests
+of the updater's tools.
+
+*The closing checks, at d382c882, on one Mac, every game hidden.*
+
+| Check | Result | Time |
+|---|---|---:|
+| `build/mac/update-test` rebuilt (`GE_MAC_UPDATER`, `GE_UPDATE_TEST` on) | built | 5 s |
+| `update_e2e_macos.py`, all fourteen cases | 341 of 341 checks | 332 s |
+| `build/mac/release` rebuilt, the default tree, with no updater | built | 4 s |
+| `build/mac/video` and `build/mac/headless` rebuilt, no updater | built | 1 and 2 s |
+| `package_macos.py` on `build/mac/update-test` | refused, as it must be | under 1 s |
+| `package_macos.py` on the default tree | packaged | 9 s |
+| `package_macos.py check` on that image, with the ROM | OK, 6 checks | 283 s |
+| `macos_platform.py check`, video, with the ROM | OK, 16 checks | 104 s |
+| `macos_platform.py check`, headless, no ROM | OK, 7 checks | 2 s |
+| `macos_harnesses.sh` | 70 passed, 2 skipped by name, 0 failed | 79 s |
+| `test_update.sh` | PASS (64-bit) | 7 s |
+
+The builds are incremental; `front.c` and `port_startup.c` were compiled in
+each of the three default trees, the first build of this change recorded on a
+Mac without the updater. The default game holds no `portUpdate` symbol.
+The fourteen cases had also passed 341 of 341 in 338 s before the commits were
+rebased; the rebase changed nothing under `src/` or `port/`, nor the tool or
+its tests.
+
+*Not run.*
+
+- The changed `front.c` was not compiled for Windows (MinGW, 32-bit or x64),
+  tvOS, the browser or a 32-bit Linux game on this Mac. CI's jobs are the
+  check, and their result for this push had not been read when this was
+  written.
+- The MinGW x64 gate tree, which this Mac's containers cannot build. The
+  `__APPLE__` branches are not in the container gate; the Mac trees above
+  compile them.
+- The late-load audit, the browser run and a benchmark: the dialog loads
+  nothing, draws nothing during play and adds no pass or shader.
+
+*Not seen, and not pinned by a test.*
+
+- No person has seen the dialog in a window, and no keyboard, mouse or
+  controller has answered it. The answers by scripted button presses came
+  from a scratch script that was not kept, on intermediate commits. On the
+  dialog's first commit: left then A, right then A, right then B, A held. On
+  its second: A alone, left then A. None after Task 3's change to the held
+  frame.
+- No committed test presses a button on the dialog. `GE_UPDATE_TEST_ANSWER`
+  answers before the dialog reads its input, so the end-to-end cases do not
+  cover a pick becoming an answer, Later being the lit one, B saying Later or
+  the settle time in the game. `test_update.sh` pins each rule alone.
+- From reading alone: the pointer's return to its place when the dialog
+  closes; that a legal screen shown again draws no dialog (the pictures of
+  `automatic` show a launch that never asked); the folder menus' unchanged
+  dialogs; and the keys in the inputs above, the arrow keys and the lost step
+  among them.
+- The dialog's width in the other text styles.
+
+*For the owner to know.* Later asks again only at a launch whose check is due,
+12 hours after the last: a player who says Later and starts the game again the
+same evening is not asked. The sheet at 94 % leaves a very faint trace of the
+legal text. The closing sound comes just before the intro's music.
+
+Kept, ignored by Git: `build/mac/update-test`, rebuilt at d382c882, for the
+owner's sitting; `build/mac/update-test-dialog.bmp` and `.png`, the dialog's
+picture (made from the ROM: never commit it); and `build/mac/update-probe`.
+What is left is in the plan, under "What the dialog leaves for it".
