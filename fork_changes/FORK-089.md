@@ -323,3 +323,21 @@ classes are now sections of
 [the 64-bit rules](../scripts/port/native_64bit_rules.md), word for word;
 AGENTS.md keeps the rules any C, C++ or build change must follow and says
 which section to read before which work (FORK-012).
+
+**The client's pointer-only type (2026-12-26):** the R11 list had been
+checked only over trees without the RetroAchievements client (FORK-136),
+so its `RaCall` (`port/src/port_ra_client.c`) had no row. It has one now, in
+[the R11 table](FORK-089/LP64-005-tasks-1-4.md) (its own record, allocated
+by `sizeof(*call)`, which the scan does not count; `typed`, no probe
+assertion), and its line in `scripts/port/lp64_pointer_types.txt`, 122
+types. CI's `build/lp64/gate-video` is configured with
+`-DGE_RETROACHIEVEMENTS=ON` since then, so `lp64_pointer_types.py check`
+and the three checks before it read the client's files and a later
+pointer-only type there fails the tests job; over a video tree without the
+switch the check reports `no longer pointer-only: RaCall`. The run, in the
+goldeneye image at `472b2953`: with the switch and before the row, the
+check named `RaCall` and nothing else; with the row, `OK: 122 pointer-only
+types, as pinned`, and CI's whole step passes (411, 512 and 464 files, no
+narrowing, 3 allowed unprototyped calls). FORK-136 has the timings and the
+reason the MinGW tree stays without the client; the rules are in
+[the 64-bit rules](../scripts/port/native_64bit_rules.md).

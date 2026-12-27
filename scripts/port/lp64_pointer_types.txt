@@ -1,5 +1,5 @@
 # The record types a 64-bit PC build reaches only through pointers: `lp64_pointer_types.py check` compares
-# a fresh scan of the CI gate trees with this list. Each has a row in FORK-089's R11 table (LP64-005 Task 3).
+# a fresh scan of the CI gate trees (the video tree with the RetroAchievements client) with this list. Each has a row in FORK-089's R11 table (LP64-005 Task 3).
 # A type is added here only with its row; one removed has its row updated.
 AIRecord
 AIRecord1
@@ -74,6 +74,10 @@ PhotographObjectRecord
 PortEnvState
 PortalCache
 PropDefHeaderRecord
+# RaCall is the RetroAchievements client's (FORK-136), which only a video tree configured with
+# -DGE_RETROACHIEVEMENTS=ON compiles, as CI's gate-video is. Over trees without the client the check
+# says "no longer pointer-only: RaCall": configure the video tree with the switch, do not remove the line.
+RaCall
 RenameObjectRecord
 SafeObjectRecord
 SafeRecord

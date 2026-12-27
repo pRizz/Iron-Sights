@@ -247,7 +247,10 @@ jobs:
         run: |
           cmake -S . -B build/lp64/gate -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/lp64/gate --target ge_buildinfo
-          cmake -S . -B build/lp64/gate-video -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          # gate-video has the RetroAchievements client (FORK-136), so the four checks read its files
+          # and a new pointer-only type there fails the last one. gate-mingw stays without it: MinGW's
+          # math.h would change what unprototyped --check counts.
+          cmake -S . -B build/lp64/gate-video -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/lp64/gate-video --target ge_buildinfo
           cmake -S . -B build/lp64/gate-mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/lp64/gate-mingw --target ge_buildinfo

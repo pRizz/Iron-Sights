@@ -5,7 +5,8 @@
     python3 scripts/port/lp64_pointer_types.py check BUILD_DIR [BUILD_DIR...]
 
 Each BUILD_DIR is a 64-bit CMake tree configured with `-DCMAKE_EXPORT_COMPILE_COMMANDS=ON` (and its
-`ge_buildinfo` target built), as the CI tests step configures `build/lp64/gate` and `gate-video`; run it
+`ge_buildinfo` target built), as the CI tests step configures `build/lp64/gate` and `gate-video` (the
+video tree with `-DGE_RETROACHIEVEMENTS=ON`: the pinned list holds the client's `RaCall`); run it
 in the container of that tree. Every C and C++ entry of each tree's `compile_commands.json` is run
 through its own compiler with `-E`, so what is read is exactly what the 64-bit build compiles: headers
 only where they are included, every `#if` evaluated by the compiler.

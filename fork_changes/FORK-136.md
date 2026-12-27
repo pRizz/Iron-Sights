@@ -3148,7 +3148,10 @@ above was pushed while these ran.
   `memref.c`), so the check takes it for a function the tree defines.
   The client is still compiled at 64 bits by every push: by Apple clang
   in the `macos-arm64-tests` job's gate tree, and by the x86_64 Linux,
-  Windows x64 and macOS release builds themselves.
+  Windows x64 and macOS release builds themselves. (Changed on
+  2026-12-26 for the Linux video tree, once `RaCall` was judged: "The
+  gate's Linux video tree gets the client" below. The MinGW tree stays
+  as described here.)
 - **The tools' own tests,** in the goldeneye image with the configure
   lines changed: `test_linux_build.py`, `test_macos_build.py`,
   `test_tvos_update.py`, `test_tvos_build.py`, `test_package_macos.py`
@@ -3350,3 +3353,60 @@ List holding the other's achievements as well.
   the same reason: a mission's load now makes ready only its own, and
   a badge not made ready is left out of a pop-up, never loaded in
   play.
+
+**The gate's Linux video tree gets the client (2026-12-26).** Tooling
+and bookkeeping; no game file changes. Until now none of the three
+trees CI's tests job checks at 64 bits with GCC had the client, so
+nothing held its files to `lp64_pointer_types.py check`, and `RaCall`
+stood unjudged (the bullet "CI's gate trees stay without the client"
+above).
+
+- **The finding again.** In the goldeneye image at `472b2953`, with
+  `-DGE_RETROACHIEVEMENTS=ON` added to CI's line for
+  `build/lp64/gate-video`, the check over `gate` and `gate-video` named
+  `RaCall` and no other type; over the trees as CI configured them it
+  printed `OK: 121 pointer-only types`.
+- **`RaCall` judged.** It is its own record. `raServerCall`
+  (`port/src/port_ra_client.c`) allocates one by `sizeof(*call)`, which
+  the scan does not count; the request pump
+  (`port/src/port_http_async.cpp`) keeps its address as a whole
+  `void *` and hands it back once; `raHttpDone` reads the two members
+  (`callback` at 0, `data` at 4 or 8), calls through them and frees it.
+  No other record is read through the type and no other code names it,
+  so there is no 64-bit defect and nothing for the layout probe to
+  pin. Its row is in FORK-089's R11 table
+  ([the page](FORK-089/LP64-005-tasks-1-4.md)) and its line in
+  `scripts/port/lp64_pointer_types.txt`, now 122 types.
+- **CI.** `.github/workflows/windows-release.yml` configures
+  `build/lp64/gate-video` with `-DGE_RETROACHIEVEMENTS=ON`: one switch
+  on the existing line, no new tree. The gate, `narrowing --check`,
+  `unprototyped --check` and the pointer-type check now read the
+  client's and rcheevos' files with GCC on every push, and a later
+  pointer-only type there fails the tests job until it is judged. The
+  line had to change with the list: the check compares both ways, so
+  over a video tree without the client it reports `no longer
+  pointer-only: RaCall` (the list's comment and
+  `scripts/port/native_64bit_rules.md` say so). `gate-mingw` stays
+  without the client, for the `fabsf` reason above; the pointer-type
+  check never read that tree, whose Windows-only types are judged by
+  hand.
+- **What it costs.** `gate-video` goes from 466 files to 512. CI's step
+  as changed, over its three trees, in the goldeneye image on the
+  owner's laptop: 51.7 s (gate), 52.3 s (narrowing), 41.4 s
+  (unprototyped) and 103.5 s (pointer types), against 49.2, 48.9, 39.8
+  and 102.3 s with the video tree as before, and 5.2 s against 4.7 to
+  configure it: about 9 s in 240, under 4%. On the runner the step took
+  2 min 55 s in run 52008314944, in a `tests (gate)` job of 3 min 54 s
+  that ends long before the macOS job does, so about 7 s more is
+  expected there. That figure is an estimate until a run has it.
+- **Validation.** In the goldeneye image (GCC 13), the step as changed:
+  411, 512 and 464 files compiled with none failed, `OK: 0 narrowings`,
+  `OK: 3 unprototyped calls in 3 files, all allowed`, `OK: 122
+  pointer-only types, as pinned`; `test_lp64_pointer_types.py` (16
+  tests) passes there. A video tree with `GE_RA_TEST` and `GE_RA_STUDY`
+  on as well also gives 122, so the test and study builds add no such
+  type. Over the trees without the client the pointer-type check fails
+  as described, naming `RaCall` alone. On the host, `lp64_casts.py
+  check` and `lp64_overlays.py check --no-defects` pass; no C or C++
+  file changed. **Not run:** the macOS and Apple TV trees are not read
+  by this check, as before.

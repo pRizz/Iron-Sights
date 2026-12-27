@@ -131,7 +131,9 @@ so that a wrong selector or type is a message and not a crash.
 
 CI's tests job
 also configures a MinGW x64 video tree (`build/lp64/gate-mingw`, with
-`cmake/mingw-x86_64.cmake`) and runs `lp64_diagnostics.py gate`,
+`cmake/mingw-x86_64.cmake` and without the RetroAchievements client, whose
+files use MinGW's own `math.h` and would change what `unprototyped
+--check` counts) and runs `lp64_diagnostics.py gate`,
 `narrowing --check` and `unprototyped --check` over it together with
 `build/lp64/gate` and `gate-video`, since the allowlists must match the
 trees' places exactly; `test_abi_probe.sh` compiles the layout probe with
@@ -443,7 +445,14 @@ list: `python3 scripts/port/lp64_pointer_types.py check build/lp64/gate
 build/lp64/gate-video` runs in CI after the trees' `ge_buildinfo`
 targets are built; run it on the machine or container that configured
 the tree (its compile commands hold that machine's paths), and a new
-pointer-only type fails it until the type has its row. A new member
+pointer-only type fails it until the type has its row. `gate-video` is
+configured with `-DGE_RETROACHIEVEMENTS=ON` (since 2026-12-26), so the
+client's files (FORK-136) are scanned and its `RaCall` is on the list;
+over a video tree without the switch the check says `no longer
+pointer-only: RaCall`, which means the tree lacks the client, not that
+the line should go. A type in code that only another tree compiles (the
+MinGW tree's Windows-only files, a macOS or Apple TV tree's, a test or
+study build's) is not scanned and is judged by hand. A new member
 access through a listed view type is not caught: it updates that type's
 row and its probe assertion by hand. A `defect` line is temporary: its
 reason starts with its owner (`Task N:`, `strict:` or `undecided:`), and
@@ -463,7 +472,9 @@ printed that has a `-W` option. The C log is clean; the C++ log keeps
 eleven warnings that have no option, in `port/fast3d` (the comment beside
 the flags lists the classes, with counts). CI's tests job
 configures a 64-bit headless tree (`build/lp64/gate`) and a 64-bit video
-tree (`build/lp64/gate-video`), builds only their `ge_buildinfo` target, and
+tree (`build/lp64/gate-video`, with `-DGE_RETROACHIEVEMENTS=ON`, so the
+client's and rcheevos' files are held to the gate and the checks after
+it), builds only their `ge_buildinfo` target, and
 runs `python3 scripts/port/lp64_diagnostics.py gate build/lp64/gate
 build/lp64/gate-video`, which refuses an entry lacking those flags or
 carrying `-w`, `-Wno-error`, a `-Wno-` for a gated kind or a response file,
