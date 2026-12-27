@@ -100,8 +100,8 @@ void runGateTests(void);
 
 /* test_update_move.c: the state's new keys, the mark and a blocked copy. */
 void runMoveTests(void);
-/* Records a move and a "Don't Ask Again" in the state, as the offer would; and
- * 1 when STATE still has them. */
+/* Records a move in the state, as a run that moved the app does; and 1 when
+ * STATE still has it. */
 void recordAMove(const struct Case *c);
 int moveKept(const struct PortUpdateState *state);
 
@@ -112,7 +112,10 @@ void runPlaceTests(void);
  * the run that moves. */
 void runDestTests(void);
 
-/* test_update_offer.c: when the player is asked to move the app, and answers. */
+/* test_update_offer.c: when a launch moves the app, and when the page does. */
 void runOfferTests(void);
+
+/* test_update_notice.c: the pop-up that says the app was moved. */
+void runNoticeTests(void);
 
 #endif

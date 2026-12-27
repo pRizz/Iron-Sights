@@ -874,6 +874,12 @@ void bossMainloop(void)
                                 extern Gfx *portConRender(Gfx *gdl);
                                 gdl = portDynRoom(gdl, "menus over the game"); /* FORK-146 */
                                 gdl = portStateRender(gdl);
+#ifdef GE_UPDATER
+                                {   /* FORK-095: the pop-up that says the app was moved; before the achievements', which start under it */
+                                    extern Gfx *portUpdateNoticeRender(Gfx *gdl);
+                                    gdl = portUpdateNoticeRender(gdl);
+                                }
+#endif
 #ifdef GE_RETROACHIEVEMENTS
                                 {   /* FORK-136: the achievement pop-ups, under the console alone */
                                     extern Gfx *portRaToastRender(Gfx *gdl);

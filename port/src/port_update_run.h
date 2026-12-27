@@ -2,10 +2,8 @@
 #define PORT_UPDATE_RUN_H
 /* What the files of the in-game updater's screens give each other (FORK-095
  * UPD-007): port_update_ui.c, which holds the run, port_update_page.c and
- * port_update_offer_ui.c. Private to them, but for portUpdateOfferDraw, which
- * port_startup.c calls, and used on the game thread only. */
+ * port_update_offer_ui.c. Private to them, and used on the game thread only. */
 #include <stddef.h>
-#include <ultra64.h>
 
 struct PortUpdateState;
 
@@ -30,10 +28,9 @@ const struct PortUpdateState *portUpdateUiState(void);
 void portUpdateUiStart(int run);  /* from the menu: forced, not held */
 void portUpdateUiCancel(void);
 int portUpdateUiRule(void);       /* enum PortUpdateReplace; always OK off a Mac */
-void portUpdateUiStartHeld(int run);  /* from the question: forced, and the legal screen waits */
-void portUpdateUiReadState(void);
+void portUpdateUiStartHeld(int run);  /* at launch, after its check: forced, and the legal screen waits */
 
-/* ---- port_update_offer_ui.c: the offer to move the app ------------------- */
+/* ---- port_update_offer_ui.c: the move of the app ------------------------- */
 
 /* The page's button is Move and Update, while a newer build is available. */
 int portUpdateUiCanMove(void);
@@ -42,21 +39,14 @@ const char *portUpdateUiRunsFrom(void);
 /* 1 when the copy it was moved from was still in a folder of the move's as the
  * state was last read. */
 int portUpdateUiOldCopy(void);
-/* Asks, once and only for a copy that cannot replace itself, whether a folder
+/* Looks, once and only for a copy that cannot replace itself, whether a folder
  * can take the app. */
 void portUpdateOfferFindDest(void);
-/* 1 when LAUNCH's check is held, as a question could follow it. */
+/* 1 when LAUNCH's check is held, as a move could follow it. */
 int portUpdateOfferHoldsLaunch(int launch);
 /* A run other than a move ended with RESULT, and the state was read again. May
- * put the question up. */
+ * start the launch's move, which it does without asking. */
 void portUpdateOfferCollected(int atLaunch, int held, int result);
-int portUpdateOfferUp(void);
-void portUpdateOfferDrop(void);
-/* The legal screen, each frame the question holds it: hears the answer. */
-void portUpdateOfferFrameHeld(void);
-/* The legal screen, last of all it draws: the question's dialog over it, while
- * the question is up. */
-Gfx *portUpdateOfferDraw(Gfx *gdl);
 /* The state was read: what the page says of a copy that was moved. */
 void portUpdateOfferReadPlace(void);
 #ifdef GE_UPDATE_TEST

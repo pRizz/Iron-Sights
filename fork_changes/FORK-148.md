@@ -6,9 +6,12 @@ same day with its recommendations ("Accept as recommended"). Documentation
 and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
-done (2026-12-27) and every other milestone at "Not started". One of the
-plan's first nine questions had no recommendation and is still open
-(below); the owner's tenth decision came out of the probes.
+done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
+`upstream-1.1.0` branch (2026-12-27), UPS-002's plan drafted and not
+accepted, and every other milestone at "Not started". `main` holds
+none of upstream's 1.1.0 code. One of the plan's first nine questions had
+no recommendation and is still open (below); the owner's tenth decision
+came out of the probes.
 
 **Inherited behaviour:** none of 1.1.0 is in the fork. Upstream released it
 on 2026-12-24 as nine commits on top of the fork's baseline, ending at
@@ -198,7 +201,72 @@ When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and
 [FORK-118](FORK-118.md) did. This entry stays the record of the plan.
 
-**Sources:** `scripts/port/upstream_1_1_0_merge_plan.md`,
+**UPS-001 (Cleanup), done on 2026-12-27:** [its plan](../scripts/port/upstream_1_1_0_ups_001.md)
+was written at the start of the stage. Upstream's first 1.1.0 commit,
+`15c5ec45`, removes the launcher, the N64 link scripts and makefiles and
+other unused files, trims the Makefile to asset preparation, adds upstream's
+guides under `docs/` and updates eight helper scripts; it changes no source
+the game is compiled from.
+
+- The `upstream-1.1.0` branch was created from `main` at `7e6909a9` and
+  pushed. The merge is `84789c94`; `b6305332` adds
+  `scripts/port/_binutils.py`, unchanged from upstream's next commit, since
+  five of the Cleanup commit's scripts already import it.
+- Settled by hand: `.gitignore` (both sides' lines), `scripts/port/ai_lint.py`
+  (upstream's form with `IronSights.exe`), `scripts/port/record_shaders.sh`
+  (the fork's line); `scripts/port/make_icon.py` stays deleted.
+- Kept although upstream deleted them, because fork tooling uses them:
+  `ge007.u.sha1`, `ge007.e.sha1` and `ge007.j.sha1` (`rom_leak.py`, and
+  through it the Mac and Apple TV packagers), `scripts/port/nat_test.sh`
+  (`test_native_tool_launchers.py`) and `tools/Mods_README.txt`
+  (`package_release.ps1`). The fork never changed the three checksum
+  records, so Git removed them without a conflict; they were found by
+  searching the fork for each deleted file's base name.
+- `tools/GELauncher.cs`, the optional launcher, is deleted on the branch,
+  as upstream deleted it (owner decision, 2026-12-27; `0659c7e1`). The
+  merge had kept the fork's copy until the owner decided. Nothing built,
+  shipped or tested it. Its options dialog edited `midas.ini`; its mission,
+  difficulty, cheat and debug pickers set environment variables that the
+  game still reads when they are set by hand. On the branch FORK-001,
+  FORK-002, FORK-072 and FORK-084 say so and its file-length exception is
+  gone; on `main` the file and those entries stand until the branch lands.
+- Checked: `compare_win32.py commits origin/main upstream-1.1.0` reported
+  the two 32-bit Windows executables identical in loaded code and data, and
+  the files are the same byte for byte; the game's source folders differ by
+  nine deleted makefiles; CI on the branch at `b6305332`, started by hand,
+  passed `tests (link)`, `tests (gate)`, `tests (harnesses)`,
+  `macos-arm64-tests` and the browser `build`, its packaging and publishing
+  jobs skipped, and passed them again at `0659c7e1`, after the launcher's
+  deletion. No game was run, and no package other than the compared
+  executable was built.
+
+**UPS-002 (Core on 32-bit Windows), plan drafted on 2026-12-27, not
+accepted:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md) covers
+upstream's second commit, `9b25caee`, on the 32-bit Windows build only.
+Nothing is merged, built or downloaded for it.
+
+- Measured, in memory: 120 conflicted files and 470 hunks against the
+  branch with `main` merged in; 847 fork hunks (8,035 added lines) in the
+  nine files upstream broke up, which 118 of the inventory's 148 entries
+  name.
+- Found: upstream's Core commit has no Options menu, watch settings pages,
+  on-screen keyboard or multiplayer set-up menu. It leaves out 325 of the
+  baseline's functions behind stand-ins, and its fifth and eighth commits
+  bring 266 of them back. The plan asks the owner whether the fork carries
+  its present menus through those stages (recommended, after a trial),
+  parks them, or takes upstream's Menus commit earlier.
+- Found: the render thread is the baseline's on both sides; upstream's
+  crash report is a local file that can stay beside Sentry; the save file
+  is text and treats a file it cannot parse as empty; upstream's 64-bit
+  layer compiles to nothing at 32 bits.
+- The plan's other questions for the owner: where the branch's game is
+  played (a folder of its own, so the owner's saves are not split between
+  two files), a fork guard for a damaged save, keeping both crash reports,
+  and two downloads the builder asks for when it needs them.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_002.md`,
+`scripts/port/upstream_1_1_0_ups_001.md`,
+`scripts/port/upstream_1_1_0_merge_plan.md`,
 `scripts/port/upstream_1_1_0_ups_000.md`, `scripts/port/sdl3_probe.py`,
 `scripts/port/sdl3_probe_apple.py`, `scripts/port/sdl3_probe/`,
 `AGENTS.md`.

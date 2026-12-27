@@ -27,10 +27,15 @@ because the player already downloaded the game from GitHub; System > Updates
 turns checks off. The held launch allows 5 s for the check and gives up on a
 download after 15 s without progress. `AGENTS.md`'s Repo-Local Guidance
 points to the plan. The Mac's updater was planned on 2026-12-26 as UPD-005
-to UPD-008 (below). UPD-006 (the swap, 2026-12-26) and UPD-007 (the offer to
-move a copy that cannot replace itself, 2026-12-27) are done, behind the CMake
+to UPD-008 (below). UPD-006 (the swap, 2026-12-26) and UPD-007 (the move
+of a copy that cannot replace itself, made without a question since
+2026-12-27 and told afterwards in a pop-up) are done, behind the CMake
 option `GE_MAC_UPDATER`, which is off: no Mac release has either until UPD-008
-turns it on. UPD-005 (the
+turns it on. From 2026-12-26 to 2026-12-27 such a copy asked first, by
+four lines on the legal screen and then by the game's dialog; paragraphs
+below from those days describe the question, its answers, `move_declined`
+and `GE_UPDATE_TEST_ANSWER` as they were built, and all of that is removed
+("The move without a question", at the end of this file). UPD-005 (the
 measurements and the release file) is done (2026-12-26): from
 `build-787.1-3c87eade904a` on, CI releases the notarized app as
 `Iron-Sights-macos-arm64-update.tar.gz` too, with `package.txt` in the
@@ -1817,9 +1822,11 @@ the new app the old one's number it would stay marked.
 
 `state.txt` has four new keys, read and written on every platform and written
 only when set; a file without them reads as 0 and empty, and nothing off a
-Mac sets them. `no_swap_id` goes with the mark. `move_declined`, `moved_to`
-and `moved_from` are the move offer's: Tasks 5 and 7 set them, a run keeps them
-as it found them, and a swap in place that succeeds clears `moved_to` and
+Mac sets them. *(Since 2026-12-27 `move_declined` is gone with the question,
+and `move_told`, the place the player was told of, is new: "The move without a
+question", at the end of this file.)* `no_swap_id` goes with the mark.
+`move_declined`, `moved_to` and `moved_from` were the move offer's as this
+task built them: Tasks 5 and 7 set them, a run keeps them as it found them, and a swap in place that succeeds clears `moved_to` and
 `moved_from`. The file is now read and written up to the size three full
 paths need; it was read only up to 4,096 bytes.
 
@@ -2132,10 +2139,19 @@ yet accepted; the new test failed on it before the fix, and the same four
 checks gave the same results after it.
 
 **UPD-007 Task 7: the question, its answers and the page's button
-(2026-12-26).** *Replaced on 2026-12-27 by the dialog (the last three
-paragraphs of this file): the question's four lines and their drawing, the
-names of its keys, its two answers, what a press meant for the skip prompt
-does, and the `no` of the test switch. The rest stands.*
+(2026-12-26).** *The question is gone. On 2026-12-27 a dialog replaced its
+four lines ("The move question as the game's dialog", below), and the same day
+the owner's decision 13 removed the dialog too: the game moves without asking
+("The move without a question", at the end of this file). Gone with them: the
+lines and their drawing, every answer and the input table, the 30 frames in
+which none counted, `move_declined`, `GE_UPDATE_TEST_ANSWER`, and what a press
+meant for the skip prompt could answer. What still stands of this paragraph:
+which copies move; the folder rule asked at the first frame and again with the
+build found; the launch held for the check, now whatever was answered before;
+the page's button, its status lines and the old copy's line; what a mission
+does to a move from the page, except that a later Automatic launch now moves
+where it says it asks; the cost of the folder rule; a moved app that cannot be
+started; and `GE_UPDATE_TEST_PRESS`.*
 
 A Mac's copy that cannot replace itself (its folder is locked, it is on
 another disk than its data, a disk cannot be read, or the system refused an
@@ -2339,7 +2355,7 @@ and `second`, given in `GE_UPDATE_TEST_APPS`.
 | Case | Checks | What it shows |
 |---|---|---|
 | `move` | 19 | Yes: build 200 is placed in the empty `first`, started by the same process, and confirmed at the legal screen. The image's app is unchanged; the state names both places; no release folder stays. |
-| `declined` | 50 | As it was until 2026-12-27; the dialog's Task 3 below made it four launches (Later, Don't Ask Again, a quiet launch, the page's press). Then: not now: nothing is fetched and the answer is kept. The next launch checks, asks nothing and does not hold the legal screen. On the third the page's button, Move and Update, moves the app as `move` does. |
+| `declined` | 50 | Gone since 2026-12-27: `notify-move` is in its place ("The move without a question, Task 1", below). As it was until that day; the dialog's Task 3 below made it four launches (Later, Don't Ask Again, a quiet launch, the page's press). Then: not now: nothing is fetched and the answer is kept. The next launch checks, asks nothing and does not hold the legal screen. On the third the page's button, Move and Update, moves the app as `move` does. |
 | `move-replace` | 20 | Build 100 in `first` is replaced. It is kept whole as the new build counts its first start, is there as long as the journal is, and is gone after the legal screen. |
 | `move-start` | 17 | Build 200 already in `first` is started. The archive is never asked for, and no journal is made. |
 | `move-foreign` | 19 | Another signer's app in `first` is left alone, byte for byte, with the reason in the log; the new one goes to `second`, a folder the move makes. |
@@ -2399,7 +2415,9 @@ tests), `update_e2e.py`, whose `serve` can wait before an answer,
 `windows-release.yml` and the guide. The Windows run of `update_e2e.py` was
 not repeated.
 
-**UPD-007 closed (2026-12-27).** A Mac's test build that cannot replace its
+**UPD-007 closed (2026-12-27).** *Since then the question is gone and the game
+moves without asking ("The move without a question", at the end of this file);
+this is the record of the close.* A Mac's test build that cannot replace its
 own app asks at a held launch whether to move, places the newer build in the
 first folder it is given that can take it, becomes it there, and the moved app
 confirms itself. The Updates page has **Move and Update** for the same. All of
@@ -2623,6 +2641,10 @@ its work folder.
   answers replace these.
 
 **The move question as the game's dialog, Tasks 1 and 2 (2026-12-27).**
+*Removed the same day (owner's decision 13): the dialog, its door into
+`front.c` and its answers are gone; see "The move without a question" at the
+end of this file. This paragraph and the three after it are the record of
+what was built and why it went.*
 ([Its task plan](../scripts/port/self_update_upd_007_dialog.md); the
 owner's decisions 10 and 11 in [the plan](../scripts/port/self_update_plan.md).)
 Behind `GE_MAC_UPDATER` as the rest: no release has it.
@@ -2715,7 +2737,9 @@ Behind `GE_MAC_UPDATER` as the rest: no release has it.
   has a dialog open, close that dialog and leave the menu's own flags set.
 
 **The move question as the game's dialog, Task 3: the end-to-end cases
-(2026-12-27).** `scripts/port/update_e2e_macos_move.py` and its checks know
+(2026-12-27).** *Removed the same day (owner's decision 13); see "The move without a question"
+at the end of this file. The record of what was built:*
+`scripts/port/update_e2e_macos_move.py` and its checks know
 the three answers, and the test switch `GE_UPDATE_TEST_ANSWER` takes `yes`,
 `later` or `never`; `no` gives no answer any more.
 
@@ -2739,7 +2763,9 @@ the three answers, and the test switch `GE_UPDATE_TEST_ANSWER` takes `yes`,
   no move named, nothing fetched and nothing placed; another key of the
   state changed by mistake would pass.
 
-**The move question as the game's dialog, closed (2026-12-27).** On `main` as
+**The move question as the game's dialog, closed (2026-12-27).** *Removed the same day (owner's decision 13); see "The move without a question"
+at the end of this file. The record of what was built:*
+On `main` as
 3d0a2998 (the task plan), a504ef0d (the rules), 13c623da and 73cfca5e (the
 dialog; its sheet and pointer), 8148d6e7 (this inventory), 29b247bc (the
 end-to-end cases) and d382c882 (the record as built). The final review found
@@ -2817,13 +2843,14 @@ its tests.
 same evening is not asked. The sheet at 94 % leaves a very faint trace of the
 legal text. The closing sound comes just before the intro's music.
 
-Kept, ignored by Git: `build/mac/update-test`, rebuilt at d382c882, for the
-owner's sitting; `build/mac/update-test-dialog.bmp` and `.png`, the dialog's
-picture (made from the ROM: never commit it); and `build/mac/update-probe`.
-What is left is in the plan, under "What the dialog leaves for it".
+Kept, ignored by Git: `build/mac/update-test`, for the owner's sitting
+(rebuilt since, without the dialog), and `build/mac/update-probe`. The
+dialog's picture was deleted when the dialog went. What was left is in the
+plan, under "What the move without a question leaves for it", which replaced
+the dialog's own list.
 
 **The move question: Move and Update lit first, and the arrow keys
-(2026-12-27).** The owner, before any run of the dialog in a window: "Let's
+(2026-12-27).** *Removed the same day with the dialog (decision 13).* The owner, before any run of the dialog in a window: "Let's
 allow the arrow keys to work and make the Move and Update option the default
 selected option" (decision 12 in [the
 plan](../scripts/port/self_update_plan.md)). Behind `GE_MAC_UPDATER` as the
@@ -2876,3 +2903,208 @@ rest: no release has it.
   bind tables (`sBindInfo`, `sPortActs`) would drop out of that guard
   without a failing test.
 
+**The dialog's one run in a window, and the owner's change of mind
+(2026-12-27).** After decision 12 was built, the owner answered the dialog
+once in a window, by the keyboard, in the `move` case run by hand: the
+question was asked, "the player answered yes" came 8 seconds later, build
+200 was placed, started and confirmed, 18 of 18 checks. What the owner saw
+of the arrow keys, the box and the restart was asked and not answered: the
+owner decided instead that the game should not ask at all (decisions 13 and
+14 in [the plan](../scripts/port/self_update_plan.md)). The game is to move
+itself to Applications, on Automatic and when an update is waiting, and to
+say so once in a timed pop-up at the moved game's first start, with where to
+turn updates off; the copy left behind stays as built. That is designed
+under "The move without a question" and not built: at this commit the game
+still asks with the dialog, and no release has the updater. The other
+visible runs of the dialog (the mouse, a controller, Later, Don't Ask Again,
+the page's button) were not made and will not be, since the dialog goes.
+
+
+**The move without a question, Task 1: it moves, and the dialog is gone
+(2026-12-27).** Owner's decisions 13 and 14, approved the same day
+([task plan](../scripts/port/self_update_upd_007_auto_move.md)). A Mac copy
+on Automatic that cannot replace itself no longer asks. Where a launch's
+held check finds a newer build and one of the two Applications folders can
+take the game, `portUpdateOfferCollected`
+(`../port/src/port_update_offer_ui.c`) notes `moving to <app> without
+asking` and starts the held move a yes used to start, in the same call, so
+no frame passes with the legal screen released. The rules are
+`portUpdateOfferHolds(launch, rule, hasDest)` and
+`portUpdateOfferMoves(held, result, rule, hasDest)`
+(`../port/src/port_update_offer.c`); nothing reads a refusal any more.
+Notify never moves by itself and keeps the page's **Move and Update**; Off
+does nothing; `--update-now` makes the launch a forced install in any mode
+and so moves in any mode, which needed no change. What a move does (the
+build fetched, the signature check, the two folders, the start, the
+journal, the rollback, the copy left behind) is unchanged. A press that
+skips the legal screen before the move's install begins skips the move for
+that launch, as it skips an Automatic update; the next due check moves.
+
+Removed: the question's dialog and its door into the folder menus' dialog
+(`portFrontDlgOpen`, `Tick`, `Draw`, `Close`, `IsOpen`, `Step`,
+`port/include/port_front_dialog.h`), the dim layer, the multi-line title
+and wider sheet, the arrow keys' stepping, the three answers and their
+rules (`enum PortUpdateAnswer`, `portUpdateOfferAsks`, `AnswerText`,
+`Question`, `Result`, `Takes`, `ArrowStep`, `KeyIn`, `Keeps`,
+`TestAnswer`), the screen side that held the question
+(`portUpdateOfferUp`, `Drop`, `FrameHeld`, `Draw`), the state key
+`move_declined` (a line of it in an old state file is ignored and not
+written back), the test switch `GE_UPDATE_TEST_ANSWER`, and the notes
+"asked to move to" and "the player answered ...". `../src/game/front.c` is
+byte for byte what it was before the dialog (its diff against `3d0a2998`
+is empty), so the Exit Game and Reset All Settings dialogs are as they
+were, and the upstream 1.1.0 merge has nothing of this to put back.
+`../port/src/port_startup.c` draws only the check's progress lines in the
+legal screen's gap.
+
+The end-to-end tool gives no answer in any case. The `declined` case is
+replaced by `notify-move`: on Notify a check that finds build 200 moves
+nothing, fetches nothing and does not hold the legal screen, and the
+page's press then moves the app as `move` does. Each case that moves by
+itself checks that `moving to` is said once. Checked at the code's commit:
+`test_update.sh` PASS; the tool's unit tests; the test tree and the
+default release and headless trees build with no new warning; all fourteen
+cases hidden, 315 of 315 checks (341 before: the answers' checks went);
+`macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed; the aarch64
+container gate over `gate` and `gate-video` and `test_update.sh` at 32 and
+64 bits, all exit 0. A task review found nothing above Minor.
+
+Not done at this commit: the pop-up that tells the player of the move
+(Task 2), so a moved game says so only on the Updates page ("Runs from
+... now."). `--update-now` moving in any mode was run once by a scratch
+script on Notify and on Off and otherwise only read; no kept case checks
+it. In those two runs the moved app, which the tool makes believe it is
+still build 100, ran its own forced check before its first start was
+confirmed and left "build 200 is not confirmed yet" as the state's
+outcome; the app was confirmed and `moved_to` was right. By reading, a
+release's moved build would end "up to date" there. It is older than this
+change and is on UPD-008's list. No person has seen a move without a
+question in a window, and no release has the updater.
+
+**The move without a question, Task 2 and its close: the pop-up
+(2026-12-27).** At the moved game's first start a pop-up at the top right
+tells the player once: heading `MOVED TO APPLICATIONS`, body "Iron Sights
+now runs from Applications so it can update itself. The old copy can be
+deleted. To turn updates off: Iron Sights > System > Updates". It says
+"your Applications folder" for `~/Applications`, and leaves the old copy's
+sentence out when the copy the move came from is under `/Volumes/` (a
+disk image's cannot be deleted). The rules are plain functions in
+`../port/src/port_update_notice.c` (`portUpdateNoticeOwed`, `Alpha`,
+`OldDeletable`, `Body`, `Heading`), the screen side is
+`../port/src/port_update_notice_ui.c`, and the hook is one call in
+`../src/boss.c`'s overlay block under `GE_UPDATER`, before the
+achievements pop-ups' hook.
+
+It is owed when the state's `moved_to` is the app now running and is not
+`move_told`, a new state key that holds the place the player was told of;
+no pending mark is written. It is asked for once a launch, at the first
+frame in the front end after the legal screen has confirmed this start,
+with no update run in progress and the menu fonts loaded; the note is
+`told the player of the move to <app>`. The state's outcome is never
+read. It stays 12 seconds of the game's own time at any frame rate (as
+first built, 720 drawn frames: the correction below), takes no input and
+holds nothing; in a mission it neither draws nor counts. A rolled-back move now clears `moved_to` and `moved_from`
+(`portUpdateFinishRollBack`, and the re-read in `bundleMayInstall`,
+`../port/src/port_update.c`): before, an older game put back in
+Applications by a rollback would have been told it had moved and that the
+old copy, perhaps the newer one, could be deleted (the task review's one
+Important finding). The page of such an app shows "Up to date" again.
+
+Its look, which no person has judged in a window: a dark opaque panel
+with a green accent strip, heading at 0.8 and body at 0.75 of the HUD's
+label size, 312 units wide, from 120 to 432 across and 24 to 75 down in
+the 440 by 330 menu view. That is larger than the achievements pop-ups
+(0.6, 210 wide), whose size came out small there, and opaque where theirs
+is see-through, because the legal screen's top line showed behind the
+heading; the panel covers the right part of that line, and a two-pixel
+row of its letter tips shows above the panel's edge. An achievements
+pop-up starts under it: the updater's reports its lower edge with
+`portHudReserveTopWide` (`../port/src/port_mission_clock.c`), which
+`portRaToastRender` already takes each frame; the achievements code is
+unchanged, and the two were never seen together, only read. Cost, not
+timed (no route can draw it: it needs a moved app's first start): two
+filled rectangles and four lines of text while it is up, at most about
+358 triangles by FORK-136's count of a textured rectangle a character,
+about 55 us a frame at FORK-111's 155 ns; none otherwise, one test a
+frame. Its draw calls were not counted. No setting turns it off alone; it
+is shown once, and with Updates on Off nothing moves, so it is never shown
+(but for a launch with `--update-now`, which moves in any mode). It asks for no input, so there is nothing for the keyboard,
+mouse, gamepad or touch to answer.
+
+*Its time, corrected after the final review (2026-12-27).* It counted 720
+drawn frames, which is 12 seconds only at 60 frames a second. The legal
+screen, the logos and the intro are held there (and the gun barrel at 30),
+but the file-select screen runs at the frame rate, 120 by default, where the
+same count passes in 6 seconds. The count is now in sixtieths of a second:
+each drawn frame adds the game tick's own length, `g_GlobalTimerDelta`,
+through the new rule `portUpdateNoticeAdvance`: a half at 120 frames a
+second, one at 60, two at 30, and at most 8 after a stall. So it lasts 720
+sixtieths, 12 seconds, and fades in over 20 and out over 40 at any rate; it
+still counts only while it is drawn in the front end. Its place, size,
+colours and words are unchanged, and so is its cost in triangles. Tests: 120
+steps of a half and 60 of a whole are at the same point, it ends at 720 at
+either rate, and a tick of no length does not move it. Checked on the
+tree that became `d5956f8a`, before it was committed (the test tree's stamp
+reads the commit before, "modified"), hidden, on the same Mac: `test_update.sh` PASS (64-bit); the test
+tree and the default release and headless trees built with no compiler
+warning; the end-to-end tool's unit tests; `update_e2e_macos.py`, fourteen
+cases, 340 of 340 checks in 311 s; a new picture of the pop-up, looked at;
+`macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed; the cast, overlay and Bright Builds
+checks. The tool plays at 60 ticks a second (`GE_TICKHZ=60`), so no run has
+shown the pop-up at 120: that rests on the rule's tests and on reading. The
+container gate and the 32-bit tests were not run again for it.
+
+Task 2 and its close were checked at `2139a2b9`, which was then rebased over
+two documentation commits (FORK-148) to `365bb66c` with no source file
+changed; hidden, development-signed, on one Mac:
+`test_update.sh` PASS, with the notice's rules and four tests of the
+rollback's keys; `update_e2e_macos.py`, fourteen cases, 340 of 340 checks
+in 310 s (`move` now starts the moved app a further time and checks it is
+told once, the image's app never; `move-rollback` checks no failed start
+tells and the state names no move afterwards; `notify-move` checks the
+app the page's press moved tells once); a hidden picture of the pop-up,
+looked at; the test tree and the default release, video and headless
+trees built with no compiler warning; `package_macos.py` refused the test
+tree and packed and checked a default tree (6 checks);
+`macos_platform.py check` (16 and 7); `macos_harnesses.sh` 70 passed, 2
+skipped by name, 0 failed; the aarch64 container gate (412 and 520 files,
+0 failed) and `test_update.sh` at 32 and 64 bits; the inventory, What's
+New, PERF marker, cast, overlay, placement and Bright Builds checks.
+
+Not run or seen: a move without a question, or the pop-up, in a window;
+the pop-up in the other text styles, in a 320-unit menu view, with an
+achievements pop-up, or at 120 frames a second; a real Applications folder;
+the MinGW x64 gate tree (CI's). The Windows and Linux builds compile the
+notice's files and its hook, where no state names a move: no game was built
+or run there for this, and CI's result for the push had not been read when
+this was written. Not made for the pop-up, by AGENTS.md's rules: a benchmark,
+since it is a fixed handful of triangles through the HUD's existing path and
+no route draws it; a late-load audit, since it adds no asset, texture,
+shader, pass or GL object, and its one file access is the updater's small
+`state.txt`, read and written once in the front end at the frame it is asked
+for, never in play; a browser run, since the browser build has no updater.
+Known and left, each on UPD-008's list in
+[the plan](../scripts/port/self_update_plan.md): a translocated copy from
+a disk image is told the old copy can be deleted; a moved game whose
+first start ends before the pop-up and whose next launch updates in place
+is never told; a run in another copy at the same moment can lose
+`move_told`, so the player is told twice; a second move over a moved app,
+rolled back, loses the page's "Runs from ... now." line; no end-to-end
+case rolls a move back over an older app; an app already in Applications
+that is only started is told it was moved; a copy on an external disk is
+told nothing of the old copy; a later move to a place already told of is not
+told; and nothing the player reads beforehand says yet that Automatic moves
+the app. Kept, ignored by Git, for the owner's sitting:
+`build/mac/update-test` and the pop-up's picture,
+`build/mac/update-test-notice.bmp` and `.png` (made from the ROM: never
+commit it).
+
+**CI on the move without a question (2026-12-27).** Every job of the
+release run on `c3a1e716`, which holds all of the above, passed: Windows
+and Windows x64, Linux and Linux x86_64, the macOS arm64 tests, the gate,
+link and harness tests, the Sentry jobs and the publish; the browser build
+and the standards checks passed too. It is the first run to finish its
+macOS job with this day's updater code in it; the day's earlier runs were
+cancelled by newer pushes. It compiles the notice's files on Windows and
+Linux and runs no game with the Mac's updater, which is off in every
+release.

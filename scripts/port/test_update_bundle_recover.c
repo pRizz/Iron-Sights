@@ -391,6 +391,29 @@ static void testInstallCompletesAnotherCopysRollback(void)
     }
 }
 
+/* A was put at its path by a move. B's run read the state before it completed A's
+ * rollback, and writes the state at its end. */
+static void testInstallKeepsAnotherCopysMoveForgotten(void)
+{
+    struct PortUpdateState state;
+    struct Case a, b;
+    char path[TEST_PATH];
+
+    // Arrange
+    dieRollingBack(&a, PORT_UPDATE_STEP_ROLLBACK_TOLD);
+    shareData(&b, &a);
+    state = stateOf(&a);
+    snprintf(state.moved_to, sizeof(state.moved_to), "%s", a.env.bundle);
+    snprintf(state.moved_from, sizeof(state.moved_from), "%s", b.env.bundle);
+    CHECK(portUpdateJoin(path, sizeof(path), a.dir, "Data/Updates/state.txt") && portUpdateStateWrite(path, &state));
+
+    // Act
+    CHECK(run(&b, 1) == PORT_UPDATE_UP_TO_DATE);
+
+    // Assert
+    CHECK(stateOf(&a).moved_to[0] == '\0' && stateOf(&a).moved_from[0] == '\0');
+}
+
 /* What another process of the copy at the path leaves to its next start. */
 static void testOwnRollbackWaitsForTheNextStart(void)
 {
@@ -506,6 +529,7 @@ static void runAll(void)
     testInstallUndoesAnotherCopysDeadOne();
     testAnotherCopyCompletesTheRollback();
     testInstallCompletesAnotherCopysRollback();
+    testInstallKeepsAnotherCopysMoveForgotten();
     testAnotherAppThereBlocksNobody();
 }
 

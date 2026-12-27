@@ -24,7 +24,6 @@
 #ifdef GE_UPDATER
 #include "port_update_ui.h"         /* FORK-095 */
 #endif
-#include "port_front_dialog.h"      /* FORK-095: the dialog's door for the updater's question */
 #include "port_link_pointer.h"      /* FORK-138: the system's hand pointer over a link */
 #include "port_menu_rows.h"         /* FORK-140: the cursor picks the nearest row */
 #include "port_reinforcements_menu.h"   /* FORK-081 */
@@ -3197,20 +3196,13 @@ char* get_ptr_difficulty_name(s32 difficulty)
 #define PORT_DLG_SHEET    0x000000B4 /* black @ ~70%: the erase popup's 20% was hard to read over the wallets */
 #define PORT_DLG_PICK     0xFFFFFF60 /* the picked answer: white @ ~38% - a black box vanished on the dark sheet */
 #define PORT_DLG_TEXT     0xEBD879FF
-/* FORK-095: the door's dialog (portFrontDlgOpen) */
-#define PORT_DLG_DOOR_SHEET   0x000000F0 /* black @ ~94%: the legal screen's text showed through the menus' 70% */
-#define PORT_DLG_DOOR_BORDER  1          /* its edge in PORT_DLG_TEXT: black on a black screen has none to see */
-#define PORT_DLG_DOOR_POINTER 20         /* the pointer's centre below the sheet: clear of the text, reticle and all */
 
 #define PORT_DLG_MAX_ANSWERS 3
 static s32 port_dlg_open;
 static s32 port_dlg_pick;
 static s32 port_dlg_done;          /* 0 = running, 1 = answered, -1 = cancelled */
 static s32 port_dlg_n;             /* answers, drawn left to right in index order */
-static char port_dlg_title[128];
-static s32 port_dlg_door;          /* FORK-095: opened by portFrontDlgOpen, so not the folder menus' */
-static f32 port_dlg_door_h;        /* FORK-095: where the pointer was before it */
-static f32 port_dlg_door_v;
+static char port_dlg_title[48];
 static const char *port_dlg_answer[PORT_DLG_MAX_ANSWERS];
 static struct rectbbox port_dlg_bound[PORT_DLG_MAX_ANSWERS];
 static f32 port_dlg_cursor_h;      /* hover picks only on MOTION */
@@ -3230,8 +3222,7 @@ static void portDlgOpenN(const char *title, const char *const *answers, s32 n, s
 {
     s32 i;
 
-    snprintf(port_dlg_title, sizeof(port_dlg_title), "%.47s", title);   /* one line: a longer one leaves the picture */
-    port_dlg_door = FALSE;
+    snprintf(port_dlg_title, sizeof(port_dlg_title), "%s", title);
     port_dlg_n = (n < 1) ? 1 : (n > PORT_DLG_MAX_ANSWERS) ? PORT_DLG_MAX_ANSWERS : n;
     for (i = 0; i < port_dlg_n; i++)
     {
@@ -3260,23 +3251,11 @@ static void portDlgOpen(const char *title, const char *yes, const char *no, s32 
 
 static s32 portDlgIsOpen(void)
 {
-    return port_dlg_open && !port_dlg_door;
-}
-
-/** FORK-095: the pointer goes back where it was before the door's dialog. */
-static void portDlgDoorLeave(void)
-{
-    cursor_h_pos = port_dlg_door_h;
-    cursor_v_pos = port_dlg_door_v;
-    port_dlg_door = FALSE;
+    return port_dlg_open;
 }
 
 static void portDlgClose(void)
 {
-    if (port_dlg_open && port_dlg_door)
-    {
-        portDlgDoorLeave();
-    }
     port_dlg_open = FALSE;
     port_dlg_done = 0;
 }
@@ -3386,39 +3365,22 @@ static Gfx *portDlgDrawNote(Gfx *DL, const char *title, const char *note)
     return DL;
 }
 
-/** FORK-095: the first line of a title in LINE, with its newline; returns the rest. */
-static const char *portDlgTitleLine(const char *title, char *line, s32 size)
+/** Draw it over whatever is underneath, rebuilding the hit boxes as it goes. */
+static Gfx *portDlgDraw(Gfx *DL)
 {
-    s32 n = 0;
-
-    while (title[n] != '\0' && n < size - 1)
-    {
-        line[n] = title[n];
-        if (title[n++] == '\n')
-        {
-            break;
-        }
-    }
-    line[n] = '\0';
-    return title + n;
-}
-
-/** The sheet's width, and in MORE the height its title's lines before the last
- *  add (FORK-095; 0 for one line). */
-static s32 portDlgMeasure(s32 *more)
-{
-    char line[sizeof(port_dlg_title)];
-    const char *rest;
-    s32 textwidth = 0;
-    s32 textheight = 0;
-    s32 widest = 0;   /* FORK-095: the widest answer */
+    const s32 t = PORT_DLG_T;
+    struct point2d textpos;
+    struct point2d textsize;
     s32 w;
+    s32 l;
     s32 i;
 
     /* Measure the question first: the box grows to fit long caller strings and stays centred,
      * while a short question still gets the exit prompt's exact 140x52 at x 150. */
-    textMeasure(&textheight, &textwidth, port_dlg_title, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
-    w = textwidth + (PORT_DLG_PAD * 2);
+    textsize.p[0] = 0;
+    textsize.p[1] = 0;
+    textMeasure(&textsize.p[1], &textsize.p[0], port_dlg_title, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+    w = textsize.p[0] + (PORT_DLG_PAD * 2);
     if (w < PORT_DLG_W)
     {
         w = PORT_DLG_W;
@@ -3427,74 +3389,14 @@ static s32 portDlgMeasure(s32 *more)
     {
         w = PORT_DLG_W * 3 / 2;   /* three answers need the room */
     }
-    for (i = 0; i < port_dlg_n; i++)
-    {
-        textMeasure(&textheight, &textwidth, (char *) port_dlg_answer[i], ptrFontZurichBoldChars,
-                    ptrFontZurichBold, 0);
-        widest = (textwidth > widest) ? textwidth : widest;
-    }
-    if (w < port_dlg_n * (widest + 16))
-    {
-        w = port_dlg_n * (widest + 16);   /* FORK-095: no two answers' boxes touch */
-    }
+    l = (440 - w) / 2;
 
-    *more = 0;
-    for (rest = portDlgTitleLine(port_dlg_title, line, sizeof(line)); *rest != '\0';
-         rest = portDlgTitleLine(rest, line, sizeof(line)))
-    {
-        textMeasure(&textheight, &textwidth, line, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
-        *more += textheight;
-    }
-    return w;
-}
+    DL = microcode_constructor_related_to_menus(DL, l, t, l + w, t + PORT_DLG_H, PORT_DLG_SHEET);
 
-/** FORK-095: the door's sheet, from L, T to R, B, and the border just inside it. */
-static Gfx *portDlgDrawDoorSheet(Gfx *DL, s32 l, s32 t, s32 r, s32 b)
-{
-    const s32 e = PORT_DLG_DOOR_BORDER;
-
-    DL = microcode_constructor_related_to_menus(DL, l, t, r, b, PORT_DLG_DOOR_SHEET);
-    DL = microcode_constructor_related_to_menus(DL, l, t, r, t + e, PORT_DLG_TEXT);
-    DL = microcode_constructor_related_to_menus(DL, l, b - e, r, b, PORT_DLG_TEXT);
-    DL = microcode_constructor_related_to_menus(DL, l, t + e, l + e, b - e, PORT_DLG_TEXT);
-    return microcode_constructor_related_to_menus(DL, r - e, t + e, r, b - e, PORT_DLG_TEXT);
-}
-
-/** Draw it over whatever is underneath, rebuilding the hit boxes as it goes. */
-static Gfx *portDlgDraw(Gfx *DL)
-{
-    const s32 t = PORT_DLG_T;
-    struct point2d textpos;
-    struct point2d textsize;
-    char line[sizeof(port_dlg_title)];
-    const char *rest;
-    s32 more;
-    s32 y;
-    const s32 w = portDlgMeasure(&more);
-    const s32 l = (440 - w) / 2;
-    s32 i;
-
-    if (port_dlg_door)
-    {
-        DL = portDlgDrawDoorSheet(DL, l, t, l + w, t + PORT_DLG_H + more);
-    }
-    else
-    {
-        DL = microcode_constructor_related_to_menus(DL, l, t, l + w, t + PORT_DLG_H + more, PORT_DLG_SHEET);
-    }
-
-    y = t + 6;
-    rest = port_dlg_title;
-    do
-    {   /* FORK-095: each line of the title in the middle of the sheet */
-        rest = portDlgTitleLine(rest, line, sizeof(line));
-        textMeasure(&textsize.p[1], &textsize.p[0], line, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
-        textpos.p[1] = l + (w / 2) - (textsize.p[0] / 2);
-        textpos.p[0] = y;
-        DL = textRender(DL, &textpos.p[1], &textpos.p[0], line, ptrFontZurichBoldChars, ptrFontZurichBold,
-                PORT_DLG_TEXT, viGetX(), viGetY(), 0, 0);
-        y += textsize.p[1];
-    } while (*rest != '\0');
+    textpos.p[1] = l + (w / 2) - (textsize.p[0] / 2);
+    textpos.p[0] = t + 6;
+    DL = textRender(DL, &textpos.p[1], &textpos.p[0], port_dlg_title, ptrFontZurichBoldChars, ptrFontZurichBold,
+            PORT_DLG_TEXT, viGetX(), viGetY(), 0, 0);
 
     for (i = 0; i < port_dlg_n; i++)
     {   /* index order, left to right: YES sits left, as the exit prompt has
@@ -3506,7 +3408,7 @@ static Gfx *portDlgDraw(Gfx *DL)
         textsize.p[1] = 0;
         textMeasure(&textsize.p[1], &textsize.p[0], text, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
         textpos.p[1] = cx - (textsize.p[0] / 2);
-        textpos.p[0] = t + more + PORT_DLG_ROW2;
+        textpos.p[0] = t + PORT_DLG_ROW2;
 
         port_dlg_bound[i].left = (f32) (textpos.p[1] - 6);
         port_dlg_bound[i].right = (f32) (textpos.p[1] + textsize.p[0] + 6);
@@ -3527,78 +3429,6 @@ static Gfx *portDlgDraw(Gfx *DL)
         }
     }
     return DL;
-}
-
-/* FORK-095: the dialog's door for a question asked outside the folder menus
- * (port_front_dialog.h). The updater's asks on the legal screen. */
-void portFrontDlgOpen(const char *title, const char *const *answers, s32 n, s32 lit)
-{
-    s32 more;
-
-    portDlgClose();   /* one already open here gives the pointer back first */
-    portDlgOpenN("", answers, n, lit);
-    snprintf(port_dlg_title, sizeof(port_dlg_title), "%s", title);
-    port_dlg_door = TRUE;
-    port_dlg_door_h = cursor_h_pos;
-    port_dlg_door_v = cursor_v_pos;
-    portDlgMeasure(&more);
-    cursor_h_pos = 220.0f;
-    cursor_v_pos = (f32) (PORT_DLG_T + PORT_DLG_H + more + PORT_DLG_DOOR_POINTER);
-    port_dlg_cursor_h = cursor_h_pos;   /* not a motion, so it picks nothing */
-    port_dlg_cursor_v = cursor_v_pos;
-}
-
-s32 portFrontDlgIsOpen(void)
-{
-    return port_dlg_open && port_dlg_door;
-}
-
-s32 portFrontDlgTick(void)
-{
-    if (!portFrontDlgIsOpen() || !portDlgTick())
-    {
-        return PORT_FRONT_DLG_RUNNING;
-    }
-    portDlgDoorLeave();
-    return portDlgPick();   /* -1, a cancel, is PORT_FRONT_DLG_CANCELLED */
-}
-
-void portFrontDlgStep(s32 dir)
-{
-    const s32 pick = port_dlg_pick + (dir > 0) - (dir < 0);
-
-    if (portFrontDlgIsOpen() && pick != port_dlg_pick && pick >= 0 && pick < port_dlg_n)
-    {
-        port_dlg_pick = pick;
-        sndPlaySfx((struct ALBankAlt_s *) g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
-    }
-}
-
-Gfx *portFrontDlgDraw(Gfx *DL, u32 dim)
-{
-    if (!portFrontDlgIsOpen())
-    {
-        return DL;
-    }
-    /* 0x48 = G_MIRRORPILLAR_EXT, as in title.c's fade: the layer covers a wide
-     * window's side bands too, which the menus' 4:3 picture leaves out */
-    DL->words.w0 = (u32) 0x48 << 24;
-    DL->words.w1 = 1;
-    DL++;
-    DL = microcode_constructor_related_to_menus(DL, 0, 0, viGetX(), viGetY(), dim);
-    DL->words.w0 = (u32) 0x48 << 24;
-    DL->words.w1 = 0;
-    DL++;
-    DL = portDlgDraw(DL);
-    return frontDrawCursor(DL);
-}
-
-void portFrontDlgClose(void)
-{
-    if (portFrontDlgIsOpen())
-    {
-        portDlgClose();
-    }
 }
 
 #endif /* !TARGET_N64 */

@@ -77,6 +77,9 @@ s32 portHudTakeTopReserved(void);
  * same units; 0 once read or when no gameplay HUD drew. Whatever draws at
  * the top right starts below it. */
 s32 portHudTakeTopWideReserved(void);
+/* Something else is drawn there down to `bottom` this frame, before the edge is
+ * read: the updater's pop-up in the menus (FORK-095). */
+void portHudReserveTopWide(s32 bottom);
 /* The safe-area inset in HUD units for the current frame (0 natively). */
 void portHudSafeArea(s32 *dx, s32 *dy);
 #endif

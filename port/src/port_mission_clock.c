@@ -483,6 +483,11 @@ s32 portHudTakeTopWideReserved(void)
     return bottom;
 }
 
+void portHudReserveTopWide(s32 bottom)
+{
+    if (bottom > topWideReserved) topWideReserved = bottom;
+}
+
 
 Gfx *portHudDrawMissionTimer(Gfx *gdl)
 {

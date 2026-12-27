@@ -13,7 +13,6 @@
 #include "platform_info.h"
 #ifdef GE_UPDATER
 #include "port_update_ui.h"
-#include "port_update_run.h"   /* portUpdateOfferDraw */
 #endif
 
 /* LP64-007: a 64-bit build says so on its legal screen; a comparison build
@@ -76,11 +75,7 @@ Gfx *portStartupAttribution(Gfx *gdl)
     gdl = startupLine(gdl, 300, line);
     portFormatBuildTime(builtAt, sizeof(builtAt), STAMP_TIME);
     snprintf(line, sizeof(line), "Built at: %s\n", builtAt);
-    gdl = startupLine(gdl, 315, line);
-#ifdef GE_UPDATER
-    gdl = portUpdateOfferDraw(gdl);   /* FORK-095: over everything, the question whether to move the app */
-#endif
-    return gdl;
+    return startupLine(gdl, 315, line);
 }
 
 /* Small and grey so it reads as a footnote beside Rare's SELECT FILE art. */

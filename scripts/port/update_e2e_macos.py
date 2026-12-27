@@ -22,8 +22,8 @@ its own beside it. The cases (update_e2e_macos_checks.py has what each must show
 and those of the move to another folder (UPD-007), which update_e2e_macos_move.py lists.
 
 Runs are hidden, silent and limited in time; only processes this tool started are ever killed, by number.
---visible shows the window, for a person to watch. With it, --by-hand leaves out the answers and presses
-the test build's switches give in a person's place, prints what the person at the Mac is to do in each
+--visible shows the window, for a person to watch. With it, --by-hand leaves out the presses the
+test build's switches give in a person's place, prints what the person at the Mac is to do in each
 launch, and judges the run as before; --frames gives them the time (each launch runs N frames, and so
 does the app a launch restarts into or moves to).
 Nothing is sent to Apple: the signatures carry no timestamp, and nothing is notarized. macOS may ask
@@ -498,10 +498,10 @@ def main(argv=None) -> int:
     parser.add_argument("--frames", type=int, default=FRAMES, metavar="N",
                         help=f"the frames of each launch, 60 a second (default {FRAMES})")
     parser.add_argument("--by-hand", action="store_true",
-                        help="with --visible: the person at the Mac answers and presses, not the test switches")
+                        help="with --visible: the person at the Mac presses, not the test switches")
     args = parser.parse_args(argv)
     if args.by_hand and not args.visible:
-        parser.error("--by-hand needs --visible: a hidden window takes no answer")
+        parser.error("--by-hand needs --visible: a hidden window takes no press")
     if args.frames < 1:
         parser.error("--frames is at least 1")
     if sys.platform != "darwin":
