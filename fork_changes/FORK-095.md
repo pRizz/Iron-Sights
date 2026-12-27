@@ -2152,28 +2152,71 @@ legal screen shows:
 - `<accept>: move to Applications and update`
 - `<back>: not now`
 
-Nothing counts in the first 30 frames, so a press meant for the check does not
-answer. *Yes* starts a move, which holds the screen with an install's download
-and install lines and can be skipped as one can. Once it is collected as
-installed, in the front end only, the game becomes the moved app. *Not now*
-writes `move_declined` and changes nothing else in the state; no later launch
-asks, but the page still offers the move. A move that fails or is blocked lets
-the legal screen go, its outcome is recorded as any run's, and the question
-does not come again in that process.
+Nothing counts in the first 30 frames (half a second at 60 a second). That is
+too short to keep a press meant for the check from answering, which was its
+purpose: see "A press meant to skip the check", below. *Yes* starts a move,
+which holds the screen with an install's download and install lines and can be
+skipped as one can. Once it is collected as installed, in the front end only,
+the game becomes the moved app. *Not now* writes `move_declined` and changes
+nothing else in the state; no later launch asks, but the page still offers the
+move. A move that fails or is blocked lets the legal screen go, its outcome is
+recorded as any run's, and the question does not come again in that process.
 
-A move from the page that ends in a mission is not started there. The moved
-app starts at the first frame of the title stage after it, which is the
-mission report and not the main menu, so the player loses the report screen;
-the progress is saved before it. This is a known rough edge, and was not run.
-Until then the page says `Build <N> is out (read-only).`, and not that the
-build starts next time: this copy's next start is still the old build.
+*A press meant to skip the check.* While the check is held, the legal screen
+says `Press Esc or click to skip`, or `Press any button to skip` when a
+controller was used last. When the check finds a build, the question takes the
+place of those lines, and the same inputs answer it. After the 30 frames a
+fresh press of player 1's gives:
+
+- *Not now, for good:* Esc, the gadget keys (Q and `[`), the right mouse
+  button; a controller's Menu Back and gadget buttons (B, and Y in the Pro
+  layouts, by Xbox names); an N64-style controller's B; and any key bound to
+  `b` or `menu_back`. It wins over a yes in the same frame.
+- *Yes:* Enter, E, the left mouse button; a controller's Menu Accept, Use,
+  Fire and Start (A, the right trigger, Start); an N64-style controller's A, Z
+  and Start; and any key bound to `a` or `menu_accept`.
+
+These are the shipped binds; a changed bind takes its answer along, but Esc is
+fixed. Any other press does nothing. So with a check that takes 0.3 s, a player
+who follows the prompt and presses Esc one second after it appeared is 0.7 s
+into the question: `move_declined=1` is written, and no launch asks again. A
+click there starts the move, which another press skips until the install
+begins. The page keeps **Move and Update** after either, and no release has
+the updater. The remedy is the owner's to choose before UPD-008 turns the
+updater on; the plan has the options, under "What UPD-007 leaves for it".
+
+*A move from the page, and a mission.* What a mission does to a move that is
+still running depends on how far it is when the mission loads. None of the
+three was run with a move; `mission`, an end-to-end case of UPD-006, ran the
+first two with an install in place.
+
+- *The placing has begun.* The mission's load waits for it, at most 10
+  seconds, and the game becomes the moved app instead of loading the mission.
+- *It is still downloading, or checking the signature.* The mission loads. If
+  that work ends while the mission still runs, the placing is refused: the
+  staged app is deleted, nothing is placed, the run ends as `available` and
+  the yes is not kept. Only the log says so, as `build <N> waits for the next
+  launch`, which is not true of a move: the next launch places nothing by
+  itself. It asks, if its check is due and "not now" was never said. The page
+  says `Build <N> is out (read-only).`, as before the press, and has the
+  button again. When the player is back at the title before the work ends, the
+  placing goes on.
+- *It ends as installed in the mission,* because the app was there already (no
+  placing, so nothing is refused) or a placing outlasted the 10 seconds. The
+  moved app then starts at the first frame of the title stage after the
+  mission, which is the mission report and not the main menu, so the player
+  loses the report screen; the progress is saved before it. Until then the
+  page says `Build <N> is out (read-only).`, and not that the build starts
+  next time: this copy's next start is still the old build.
 
 *The cost of the folder rule.* When an app of that name is already in a
 folder, the rule checks its signature, on the game's thread: at boot in every
 mode, for a copy that cannot replace itself, once more if a refused swap makes
-it one, and again when the held check is collected. The end-to-end runs took 9
-to 11 ms for a check of the whole app on the worker's thread. On the game's
-thread Task 8's recorded full run took 16 to 28 ms a check.
+it one, and again when the held check is collected. The end-to-end runs up to
+this task took 9 to 11 ms for a check of the whole app on the worker's thread.
+On the game's thread Task 8's recorded full run took 16 to 28 ms a check. The
+closing run (below) logged 7 to 34 ms over both threads; why it spreads was
+not measured.
 
 When the moved app cannot be started, the log says `cannot start <app>; this
 copy keeps running`. The legal screen goes on as usual, and the page shows
@@ -2431,11 +2474,8 @@ under that milestone in the plan.
 
 - The probe (Task 1). The window watch takes no sample after the last command.
   A privacy answer whose question is missing from the log is judged by fewer
-  rules. `moved-start` would fail on a Dock record that flickers. Two comments
-  are badly broken or too long.
-- The mark and the page (Tasks 2, 3). `port_update_run.h` says it gives the
-  page what `port_update_ui.c` has, but the "X MB" formatter goes the other
-  way, and its phase reads 0, not -1, before any run. The page asks for the
+  rules. `moved-start` would fail on a Dock record that flickers.
+- The mark and the page (Tasks 2, 3). The page asks for the
   app's inode number each frame a build is available, also with no mark set.
   No test holds that a locked or ineligible copy is named before an unreadable
   disk.
@@ -2444,20 +2484,17 @@ under that milestone in the plan.
   into a placing. A refused place whose undo is refused too, and a journal
   that cannot be written during a place, have no test.
 - The folder rule (Task 5). A folder that cannot be made gives way to the next
-  one, untested. An app's build is read twice when it is only started. The
-  test of an app's name in another letter case says nothing when the disk
-  minds case, as in the Linux containers. A running app that was removed is
+  one, untested. An app's build is read twice when it is only started. A
+  running app that was removed is
   known by its name's exact case only. A missing folder named through a link
   and `/./` is still taken, by its resolved path. `port_update.c` is 15 lines
   under the length limit.
 - The Mac's part (Task 6). How `GE_UPDATE_TEST_APPS` is split, and the refusal
   when the system names no home, have no test. The rule for the home folder is
-  written twice. A test build holds one `getpwuid` result across a call that
-  may ask again.
-- The question (Task 7). Its half second is short: a press at about 0.6 s
-  meant to skip the legal screen answers yes, though the move can be skipped
-  until the install begins and the player's app is untouched. "Not now" is
-  written without the update lock, so a second copy could lose a write.
+  written twice.
+- The question (Task 7). Its half second is short (the final review, below).
+  "Not now" is written without the update lock and rewrites the whole state,
+  so another copy's last check or outcome could be lost.
 - The end-to-end tool (Task 8). That the legal screen was not held rests on a
   log line that is missing, with no standing proof that the taps arrive. The
   killed move and the third start skip the checks of a clean end, the Dock's
@@ -2475,3 +2512,55 @@ and the closing checks' folders are removed. `update_probe.py clean --check`
 exits 0: no probe is in either Applications folder.
 
 Validation of the close itself: `python3 scripts/port/fork_inventory.py`.
+
+**UPD-007's final review (2026-12-27).** A review of the whole milestone found
+nothing critical. It corrected this record and led to a few small fixes; what
+it leaves is in the plan, under "What UPD-007 leaves for it".
+
+*Corrected in Task 7's text above:* which presses answer the question, and
+that one meant to skip the check can answer it for good; and what a mission
+does to a move from the page.
+
+*Known limits it added,* none of them changed in the code:
+
+- *"Start your other copy first." can outlast its reason.* The page shows it
+  while a newer build is known and the last run recorded in the shared
+  `state.txt` ended as blocked. The other copy's confirmation does not change
+  that record, so the blocked copy keeps the line until some copy's next run.
+  If the blocked run had found a build newer than the moved one, the moved
+  copy itself shows the line beside its own Install button, for up to 12
+  hours, when its next check is due.
+- *A moved app that is rolled back with no older app to put back* ends without
+  a word to the player. Its third start logs `rolled back build <N>: it never
+  reached the legal screen; restarting`, `restarting into the installed build`
+  and `cannot restart <path>; open Iron Sights again`, then exits with status
+  1. Nothing is restarted, and the app is gone from its folder. That is the
+  design, and `move-rollback` asserts those lines, but a player sees the game
+  vanish.
+- *A home folder that is itself a link* gives no destination in a
+  `~/Applications` that does not exist yet: the folder it would be made in must
+  be a real one (`findFolder` in
+  [`port_update_move.c`](../port/src/port_update_move.c)). An `~/Applications`
+  that exists is accepted through a link. From reading; no test has it.
+
+*Fixed.* The home that the system names is copied out of `getpwuid`'s own
+storage at once, since a test build holds it across a call that may ask again
+([`port_macos_update.c`](../port/src/port_macos_update.c)). On this macOS a
+second look-up left the first result alone, so no test can show the
+difference, and none was added. Comments in `port_update_run.h`: what the
+run's phase reads before and after a run, and which file has the "X MB"
+formatter. Two comments of the update probe. The test of an app's name in
+another letter case now prints a note where the disk minds case and it cannot
+run; this Mac's disk does not, so the note was not seen printed.
+
+*Looked at, and right as it is.* `portStartupAttribution` sets the text scale
+to 1.0 after the updater's lines in every updater build. Every caller of
+`portTextScale` under `src/` and `port/` sets 1.0 again before it returns, so
+no other scale can be in force there; a comment says so.
+
+Validation, on the Mac: `test_update.sh` and `test_macos_host.sh`, PASS
+(64-bit); the probe's three test files (38, 65 and 12 tests);
+`macos_harnesses.sh`, 70 passed, 2 skipped by name, 0 failed; and
+`build/mac/update-test` rebuilt. No game was started, so the end-to-end cases
+were not run again, and neither were the containers' harnesses, the 64-bit
+gate or a Windows or Linux build.

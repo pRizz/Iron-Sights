@@ -187,9 +187,17 @@ int portMacSameDisk(const char *a, const char *b)
 
 const char *portMacSystemHomeFolder(void)
 {
+    /* Copied at once: a later getpwuid may reuse or free what this one gave,
+     * and a caller holds the home across portMacHomeFolder, which may ask. */
+    static char home[PATH_MAX];
     const struct passwd *maybe_user = getpwuid(getuid());
 
-    return maybe_user != NULL ? maybe_user->pw_dir : NULL;
+    if (maybe_user == NULL || maybe_user->pw_dir == NULL || strlen(maybe_user->pw_dir) >= sizeof(home))
+    {
+        return NULL;
+    }
+    memcpy(home, maybe_user->pw_dir, strlen(maybe_user->pw_dir) + 1);
+    return home;
 }
 
 const char *portMacHomeFolder(void)

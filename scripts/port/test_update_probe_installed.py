@@ -1,7 +1,7 @@
 """Tests for the update probe's installed-app cases (UPD-005 Task 3, UPD-007 Task 1): what clean may
 take from an Applications folder, the leave a case needs, the move into one, the quarantined image, the
-owner's steps and the reading of the system's log. Temporary folders stand in for the Applications folders, so nothing here looks
-into the real ones.
+owner's steps and the reading of the system's log. Temporary folders stand in for the Applications
+folders, so nothing here looks into the real ones.
 
 They start nothing and need no Mac, so CI's tests job runs them on Linux.
 """

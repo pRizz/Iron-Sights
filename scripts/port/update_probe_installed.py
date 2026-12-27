@@ -157,8 +157,8 @@ def log_shown(last: str, predicate: str, *options: str) -> str:
 def system_account(last: str, since: str = "") -> tuple[Account, Account]:
     """What the privacy system and the kernel's Sandbox logged; print what is about the probe."""
     tcc = account_of(log_shown(last, TCC), since)
-    # every entry of this one is about the probe,
-    # by its predicate; what it turned down for the Dock is at the info level
+    # The predicate leaves only entries about the probe, so every one counts. The Dock's refused
+    # requests are logged at the info level.
     sandbox = account_of(log_shown(last, SANDBOX, "--info"), since, every=True)
     for name, account in (("TCC", tcc), ("Sandbox", sandbox)):
         print(f"the {name} log: {account.total} entries, {len(account.about)} about the probe")

@@ -11,7 +11,9 @@ struct PortUpdateState;
 enum PortUpdateUiRun { PORT_UPDATE_UI_CHECK, PORT_UPDATE_UI_INSTALL, PORT_UPDATE_UI_MOVE };
 
 int portUpdateUiBusy(void);
-int portUpdateUiPhase(void);    /* enum PortUpdatePhase; -1 before the first */
+/* enum PortUpdatePhase, -1 until the run reports its first. Only while busy: before
+ * any run it reads 0, and after one it keeps that run's last. */
+int portUpdateUiPhase(void);
 long portUpdateUiBuild(void);   /* the build the run names */
 long portUpdateUiKbytes(void);  /* package KB received */
 /* A newer build that a check saw and that was not rolled back, or 0. */
@@ -60,7 +62,10 @@ void portUpdateOfferTestFrame(void);  /* GE_UPDATE_TEST_PRESS, each frame */
 void portUpdateUiPressFirst(void);
 #endif
 
-/* kb as "12.3 MB", for the legal screen's line and the page's. */
+/* ---- port_update_page.c -------------------------------------------------- */
+
+/* kb as "12.3 MB", for the page's own line and port_update_ui.c's on the legal
+ * screen. */
 void portUpdateUiMegabytes(char *out, size_t size, long kb);
 
 #endif

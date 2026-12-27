@@ -490,7 +490,8 @@ static void testAnAppIsKnownByItsNameOnTheDisk(void)
     join(path, m.first, "iron sights.app");
     putAppAt(path);
     if (!portUpdateExists(m.firstApp)) {
-        return;  /* this disk minds case: they are two apps */
+        printf("test_update: note: this disk minds case: an app whose name has another case is not tested\n");
+        return;  /* they are two apps */
     }
 
     // Act, Assert

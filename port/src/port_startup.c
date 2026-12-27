@@ -73,7 +73,7 @@ Gfx *portStartupAttribution(Gfx *gdl)
         {
             gdl = startupLine(gdl, top + step * i, update);
         }
-        portTextScale(1.0f);
+        portTextScale(1.0f);  /* the only scale there was: each caller sets 1.0 again before it returns */
     }
 #endif
     gdl = startupLine(gdl, 16, "Iron Sights - a fork of Project Midas\n");
