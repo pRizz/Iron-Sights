@@ -50,8 +50,9 @@ folder's System rows (`front.c`) and the watch's (`port_watchpages.c`), with
 help in `port_option_help.c` (also named in the System page description),
 `tools/midas_ini_help.txt`, the default midas.ini writer (`video.c`), the
 console alias and help line (`port_console.c`) and README.md. `GE_DEBUGPOS`
-stays in `port_console_env.h`, and the launcher's "Testing man pos"
-checkbox (`tools/GELauncher.cs`) still sets it, as the override.
+stays in `port_console_env.h`, as the override. The optional launcher,
+whose "Testing man pos" checkbox set it, was removed on 2026-12-27
+([FORK-148](FORK-148.md), UPS-001).
 
 **Input:** an ordinary option row. Keyboard, mouse, gamepad and browser touch
 already confirm and adjust it as they do every toggle. The readout itself

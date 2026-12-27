@@ -95,7 +95,6 @@ file-lengths	src/mema.c	Pre-adoption cdd6b5f baseline: 647 lines. Inherited deco
 file-lengths	src/music.c	Pre-adoption cdd6b5f baseline: 1648 lines. Inherited decompiled engine layout; preserve ABI and behavior during scoped changes.
 file-lengths	src/snd.c	Pre-adoption cdd6b5f baseline: 1575 lines. Inherited decompiled engine layout; preserve ABI and behavior during scoped changes.
 file-lengths	src/usb.c	Pre-adoption cdd6b5f baseline: 1462 lines. Inherited decompiled engine layout; preserve ABI and behavior during scoped changes.
-file-lengths	tools/GELauncher.cs	Pre-adoption cdd6b5f baseline: 3089 lines. Existing upstream tooling; restructure in a dedicated verified maintenance change.
 file-lengths	tools/aiParse.c	Pre-adoption cdd6b5f baseline: 4252 lines. Existing upstream tooling; restructure in a dedicated verified maintenance change.
 file-lengths	tools/armips.cpp	Pre-adoption cdd6b5f baseline: 19907 lines. Existing upstream tooling; restructure in a dedicated verified maintenance change.
 file-lengths	tools/diff.py	Pre-adoption cdd6b5f baseline: 4102 lines. Existing upstream tooling; restructure in a dedicated verified maintenance change.

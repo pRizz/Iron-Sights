@@ -102,9 +102,9 @@ README.md.
 rise or fall; a pad's crouch hold also falls. Browser touch has no Noclip control: the
 touch overlay sends only the controls it draws, and adding a button needs a
 native touch context, overlay control and fixture audits; deliberately left
-for later. A browser keyboard's N works. The launcher's bind list
-(`tools/GELauncher.cs`) does not list it, as it does not list the suspend
-point actions either.
+for later. A browser keyboard's N works. The optional launcher, whose bind
+list did not have it, was removed on 2026-12-27 ([FORK-148](FORK-148.md),
+UPS-001).
 
 **Sources:** [header with the pure rules](../port/include/port_noclip.h),
 [setting, flight and hooks](../port/src/port_noclip.c), the

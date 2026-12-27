@@ -5,7 +5,9 @@
 Removed the tracked `tools/GELauncher.exe`, `tools/SGIImageViewer.exe` and a Python
 bytecode cache. Added an ignored `quarantine/` location for pre-existing binaries
 moved out of tools. The repository continues to exclude local executables,
-build output and ROM-derived assets from version control.
+build output and ROM-derived assets from version control. The launcher's
+source, `tools/GELauncher.cs`, was removed on 2026-12-27 with upstream's
+1.1.0 Cleanup commit, which deletes it ([FORK-148](FORK-148.md), UPS-001).
 
 Local rebuilds replace executables without retaining old-build backups. The
 user accepts losing compatibility with old suspend points. Obsolete game
