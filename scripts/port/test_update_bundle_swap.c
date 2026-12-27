@@ -430,8 +430,8 @@ static void testLastAppIsNotDeleted(void)
 }
 
 /* As above, but the staged app is not the one the journal names, whose signature
- * was checked: it never goes to the install's path. */
-static void testAnAppTheJournalDoesNotNameStaysStaged(void)
+ * was checked: it is dropped with the install, never put at the install's path. */
+static void testAnAppTheJournalDoesNotNameIsNotInstalled(void)
 {
     struct Case c;
     char previous[TEST_PATH], staged[TEST_PATH], lost[TEST_PATH], aside[TEST_PATH];
@@ -453,9 +453,8 @@ static void testAnAppTheJournalDoesNotNameStaysStaged(void)
     CHECK(recover(&c) == 0);
 
     // Assert
-    CHECK(strstr(c.msg, "cannot undo an interrupted install of build 200: ") == c.msg);
-    CHECK(!portUpdateExists(c.bundle) && holds(&c, STAGED_APP "/Contents/Info.plist", "another"));
-    CHECK(hasEntry(&c, JOURNAL));
+    CHECK(strstr(c.msg, "dropped an interrupted install of build 200: ") == c.msg);
+    CHECK(!portUpdateExists(c.bundle) && noTrace(&c));
 }
 
 /* A path the journal's lines cannot hold: nothing moves. */
@@ -535,7 +534,7 @@ static void runAll(void)
     testRefusedSwapMarksTheCopy();
     testRefusalPartWayIsUndone();
     testLastAppIsNotDeleted();
-    testAnAppTheJournalDoesNotNameStaysStaged();
+    testAnAppTheJournalDoesNotNameIsNotInstalled();
     testDataRootWithALineBreak();
     testAppNameEndingInABlank();
     testOtherDiskIsRefused();

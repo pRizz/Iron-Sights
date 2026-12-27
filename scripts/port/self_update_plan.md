@@ -777,9 +777,9 @@ Found by the review of the whole milestone, for UPD-007's plan to settle:
   may try one, and the page offers a marked copy no Install. The mark names a
   path, so an app the player puts there by hand stays read-only as well. An
   app already in `/Applications`, where the exchange was never measured, would
-  have no way out. Three ways: key the mark to the path and the build (or the
-  app's inode), so that a new app gets one try; let the mark expire; or rely
-  on the move offer alone.
+  have no way out. Two ways, from the review: key the mark to the path and the
+  build (or the app's inode), so that a new app gets one try; or let the mark
+  expire.
 - A copy blocked by another copy's unconfirmed install shows an Install button
   that always fails, and only the log says why. If that other copy is never
   opened again, this one never updates.

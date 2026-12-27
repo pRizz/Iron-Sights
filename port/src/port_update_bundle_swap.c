@@ -175,14 +175,8 @@ static int putOldBack(const struct PortUpdatePaths *paths, const struct PortUpda
     if (!inStaged && kept != plan->oldId && (there != 0 || kept == 0)) {
         /* No old app is left. With nothing at P either, the new one goes there:
          * the release's folder is about to be removed with it. */
-        const unsigned long long staged = portUpdateIdOf(plan->staged);
-
-        if (there != 0 || staged == 0) {
-            return UNDO_NONE;
-        }
-        if (staged != plan->newId) {  /* not the app whose signature was checked */
-            errno = ENOENT;
-            return UNDO_FAILED;
+        if (there != 0 || portUpdateIdOf(plan->staged) != plan->newId) {
+            return UNDO_NONE;  /* only the app whose signature was checked goes there */
         }
         return moveApp(plan->staged, plan->app) ? UNDO_NONE : UNDO_FAILED;
     }

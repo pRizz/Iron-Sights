@@ -1459,8 +1459,9 @@ and [the plan](../scripts/port/self_update_plan.md#macos-upd-005-to-upd-008)
 is brought into line with the code, each changed sentence marked. The last
 full end-to-end run passed its 7 cases and 139 checks in 150 s, with the
 signature check at 9 to 11 ms (4 ms for the ad hoc app). Its game was built
-after the final review's fixes (below), from the sources of the commit that
-adds this sentence, before it was made.
+from the sources of `5066376c`. One branch of the undo has changed since: what
+`putOldBack` does when no old app is left and the staged one is not the
+journal's (below). No case of the run reaches it.
 
 *The closing checks,* on the one Mac (macOS 27.2.1), at `ab674513` unless a
 line says otherwise. The close itself changes one comment in
@@ -1532,18 +1533,24 @@ player or change another flavor. Two things were fixed after the close:
 - `update_cycle.py`, the release-cycle tool, broke when the Mac's flavor
   joined `FLAVORS`: it took it for a zip and ended in a traceback. It now runs
   every flavor but the Mac's and refuses that one by name until UPD-008. Its
-  tests lay out and form the start of every default flavor.
+  tests lay out every default flavor and form the start command of each Linux
+  and Steam Deck one.
 - An undo that found no app at the install's path and no kept one moved
   whatever was staged there. It now moves only the app whose inode number the
-  journal names, and otherwise moves nothing and keeps the journal. The branch
+  journal names, and otherwise drops the install and its folder. The branch
   could not be reached with an unchecked app before, and its test fails
   without the comparison. The price: on a disk restored from a backup, whose
-  numbers are new, that last staged app is not put back either, and the kept
-  journal stops other copies' installs. The checks run again: `test_update.sh`
-  passes on the Mac (64-bit) and in the containers, aarch64 (64-bit) and x86
-  (32- and 64-bit); `macos_harnesses.sh` ends with 70 passed, 2 skipped by
-  name, 0 failed; and the end-to-end run is the one above. The 64-bit gate had
-  not been run again on this change when this was written.
+  numbers are new, that last staged app is deleted and not put back; the
+  player still has the copy they started. The first fix (5066376c) kept the
+  journal instead; the re-review recommended dropping it, since every start of
+  every copy would have met the same mismatch and no copy could have installed
+  again. The checks run again: `test_update.sh` passes on the Mac (64-bit) and
+  in the containers, aarch64 (64-bit) and x86 (32- and 64-bit);
+  `macos_harnesses.sh` ends with 70 passed, 2 skipped by name, 0 failed; and
+  the end-to-end run is the one above. The 64-bit gate's lines were run again
+  on this change before it was pushed, in the aarch64 container: 411 and 466
+  files compiled, none failed, and the other lines' figures as at `ab674513`
+  (the MinGW x64 tree cannot be built on this Mac and is CI's).
 
 The test that no flavor may ever be pending was dropped. The other findings
 are recorded in the plan, under UPD-007 and UPD-008: a decision for the owner
