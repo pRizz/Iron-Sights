@@ -523,14 +523,15 @@ other desktops: few players do that, so most play old builds.
     the timed pop-up, told that one can be missed.
 
 Decisions 13 and 14 are designed under [The move without a
-question](#design-1) below and are not built: the game still asks with the
-dialog. The design waits for the owner's approval.
+question](#design-1) below, which the owner approved on 2026-12-27 ("Build
+the move without a question"). [Its task plan](self_update_upd_007_auto_move.md).
 
 Decisions 10 and 11 are designed under [The question as a
 dialog](#design-1), which the
 owner approved on 2026-12-27 ("Build the question as a dialog"), and are
-built ([task plan](self_update_upd_007_dialog.md)); no person has seen the
-dialog in a window yet.
+built ([task plan](self_update_upd_007_dialog.md)). The owner answered the
+dialog once in a window, by the keyboard, before deciding against it
+(decision 13).
 
 ### Approaches
 
