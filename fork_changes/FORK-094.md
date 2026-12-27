@@ -138,14 +138,17 @@ of scope" call now notes that the owner lifted it for this plan.
   `--test-stall-reporting` now freezes the game for the watchdog to find (exit
   status 3, about 8 seconds) where it used to send the report itself.
   `test_sentry_windows.py` checks that report's threads, addresses and text;
-  all 11 cases pass on both widths' builds. With Dam played hidden from a
-  scratch folder and one thread suspended from outside the game, the render
-  thread or the main thread at each width, all four freezes were reported
-  within 0.1 s of the dump, in 23 to 24 KB, and `addr2line` resolved the
-  frames to the wait (`paceSleepMs`, `portPumpEvents`, `osRecvMesg`,
-  `bossMainloop`) and to the stuck place (`gfx_sp_tri1` under `gfx_run` and
-  `portRenderThreadProc`). At 32 bits a walk ends early in a DLL that keeps
-  no frame pointers, as SDL2.dll does while the render thread is idle.
+  all 11 cases pass on both widths' builds. Sentry's helper,
+  `sentry-crash.exe`, leaves about 3 s after the watchdog ends the game, so
+  the suite's cleanup waits for it (CI's faster runner met it). With Dam
+  played hidden from a scratch folder and one thread suspended from outside
+  the game, the render thread or the main thread at each width, all four
+  freezes were reported within 0.1 s of the dump, in 23 to 24 KB, and
+  `addr2line` resolved the frames to the wait (`paceSleepMs`,
+  `portPumpEvents`, `osRecvMesg`, `bossMainloop`) and to the stuck place
+  (`gfx_sp_tri1` under `gfx_run` and `portRenderThreadProc`). At 32 bits a
+  walk ends early in a DLL that keeps no frame pointers, as SDL2.dll does
+  while the render thread is idle.
 - *Profiler.* At 64 bits `port_profile.c` compiles a stand-in that says
   `GE_PROFILE` is not available yet (WIN64-003); it tests `_WIN64`, since
   `bench/stock.py` compiles the file into stock trees.

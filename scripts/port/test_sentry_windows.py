@@ -88,6 +88,20 @@ def check_stall(event):
             assert address - base == int(line.split("+")[1], 16) < image["image_size"], (thread["name"], line)
 
 
+def remove_when_released(path, seconds=20):
+    """Delete a program that may still run: Sentry's helper, sentry-crash.exe, leaves only when it
+    next looks for the game, seconds after the stall watchdog ended it."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            path.unlink()
+            return
+        except PermissionError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
+
+
 def check(package, build, output):
     if os.name != "nt":
         raise RuntimeError("Run this integration suite on Windows")
@@ -208,7 +222,7 @@ def check(package, build, output):
         # Audit copies are temporary; retain only logs and captured diagnostics.
         for path in output.glob("*/*"):
             if path.suffix.lower() in (".exe", ".dll"):
-                path.unlink()
+                remove_when_released(path)
 
 
 if __name__ == "__main__":
