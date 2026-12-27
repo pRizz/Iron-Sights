@@ -207,6 +207,10 @@ for a Simulator app, which Xcode 27 does not have, and the probe then showed
 no step on the screen and counted a keyboard's Y as the remote's Menu. The
 sitting now opens Device Hub, writes each step on the television's screen,
 counts only what can be Menu and prints its lines as they come; that was
-checked in the simulator with a screenshot, and its steps have not yet been
-worked by a person. Nothing was installed or run on the real Apple TV.
-`python scripts/port/fork_inventory.py` passes.
+checked in the simulator with a screenshot, and at the owner's next try the
+steps showed. The simulator cannot answer the remote's Menu: the press never
+reached the program, since SDL's view (SDL2's as SDL3's) passes a remote's
+press on only while no keyboard is attached and the simulator always has the
+Mac's. A step now ends as unanswered after 60 seconds, which was run in the
+simulator. Nothing was installed or run on the real Apple TV. `python
+scripts/port/fork_inventory.py` passes.

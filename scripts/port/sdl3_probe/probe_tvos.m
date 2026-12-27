@@ -365,9 +365,12 @@ static void on_event(const SDL_Event *event)
     case SDL_EVENT_GAMEPAD_ADDED: {
         SDL_Gamepad *pad = SDL_OpenGamepad(event->gdevice.which);
         if (event->gdevice.which == sVirtualId) sVirtualAdded = true;
-        say("probe: event: gamepad added: \"%s\", type %s, id %u%s", SDL_GetGamepadName(pad),
-            SDL_GetGamepadStringForType(SDL_GetGamepadType(pad)), (unsigned)event->gdevice.which,
-            event->gdevice.which == sVirtualId ? " (the virtual one)" : "");
+        SDL_Joystick *stick = SDL_GetGamepadJoystick(pad);
+        say("probe: event: gamepad added: \"%s\", type %s, id %u%s; vendor %04x, product %04x, %d buttons, %d axes",
+            SDL_GetGamepadName(pad), SDL_GetGamepadStringForType(SDL_GetGamepadType(pad)),
+            (unsigned)event->gdevice.which, event->gdevice.which == sVirtualId ? " (the virtual one)" : "",
+            (unsigned)SDL_GetGamepadVendor(pad), (unsigned)SDL_GetGamepadProduct(pad),
+            SDL_GetNumJoystickButtons(stick), SDL_GetNumJoystickAxes(stick));
         break;
     }
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:

@@ -437,7 +437,7 @@ saying which, both builds printed it.
 | T1 | Yes | `builder: T1: build/sdl3-probe/tvos/appletvsimulator-cmake/lib/libSDL3.a for appletvsimulator is arm64, minos 17.0, 3631464 bytes` and `builder: T1: build/sdl3-probe/tvos/appletvos-cmake/lib/libSDL3.a for appletvos is arm64, minos 17.0, 3601792 bytes`. The probe links against the simulator's and runs; the device's was built and linked into an app, which is not yet signed or run (below). |
 | T2 | Yes | `probe: T2: yes: with no patch the UIWindow is there, in a window scene 1 (activation state 0, 0 is foreground active), hidden 0, key 1, 1920x1080 points and 3840x2160 pixels; 1 scene(s) connected`, and the screenshots show the picture filling the screen. SDL3 3.4.18 has scene support of its own (`SDLUIKitSceneDelegate`), so the patch's first hunk has nothing to be rewritten for. |
 | T3 | Yes | `probe: T3: yes: with no patch and no SDL window, the alert "SDL3 probe" is presented in a window of the app's scene (activation state 0), hidden 0, key 1, level 2000`, and the screenshot shows the box with its two buttons. The patch's third hunk has nothing to be rewritten for. |
-| T4 | Waits for the sitting | It needs a press of Menu. Read and not run: `SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS` keeps its name and sets `controllerUserInteractionEnabled` on SDL3's view controller, but SDL3's view passes a press on to UIKit only while text input is active (`SDL_uikitview.m`, `pressesBegan`). So the patch's second hunk is probably still needed, rewritten for SDL3; the sitting's green screen says. |
+| T4 | Waits for the sitting on the real Apple TV; the simulator cannot answer it | It needs a press of Menu, and in the simulator the remote's press never reached the program (below). Read and not run: `SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS` keeps its name and sets `controllerUserInteractionEnabled` on SDL3's view controller, but SDL3's view passes a press on to UIKit only while text input is active (`SDL_uikitview.m`, `pressesBegan`). So the patch's second hunk is probably still needed, rewritten for SDL3; the sitting's green screen says. |
 | T5 | Yes | `probe: note: main was called through SDL3's entry point, mode ""`, then `probe: T5: yes: main ran through SDL_main.h and SDL_RunApp; the background's events arrived in this order: did-foreground x2, will-background x2, did-background x2, will-foreground x2, did-foreground x2`. `SDL3/SDL_main.h` supplies the entry point in the header, so there is no `libSDL2main.a` to link. Each event arrives twice (below). |
 | T6 | No as released; yes, with this change. **A stop, decided by the owner: the merge goes on with the change** | As released: `builder: T1: ... CMake's SDL_OPENGLES is forced off (not in the cache); UIKit_GL_CreateContext is not defined`, and `probe: T6: no: no window with an OpenGL ES 3.0 context: OpenGL support is either not configured in SDL or not available in current SDL video driver (uikit) or platform`. With `-DSDL_VIDEO_OPENGL_ES=1 -DSDL_VIDEO_OPENGL_ES2=1` added to the compiler flags: `probe: T6: yes: GL OpenGL ES 3.0 APPLE-24.0.2; 258 frames drawn and swapped in 3 s into framebuffer 1 (SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER); the triangle's pixel is 90,90,74; SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER is a UIWindow whose root view is a SDL_uikitopenglview with a CAEAGLLayer`, and `probe: note: T6: 20 of 20 frames drawn and swapped on a second thread with events pumped on the main thread`. The screenshot shows the triangle. See "The stop" below. |
 | T7 | The virtual gamepad yes; the rest waits for the sitting | `probe: T7-virtual: yes: SDL_AttachVirtualJoystick -> id 4, opened 1, values set 1; it arrived as a gamepad 1, its button 0 as SDL_GAMEPAD_BUTTON_SOUTH 1 and its axis 0 as SDL_GAMEPAD_AXIS_LEFTX at 12345 1`. It is described by an `SDL_VirtualJoystickDesc` of type `SDL_JOYSTICK_TYPE_GAMEPAD`, and SDL3 names it a gamepad of standard type. A real controller, and the remote as keys, are the sitting's. |
@@ -516,7 +516,8 @@ Only an input that can be the remote's Menu answers the first two steps: a
 gamepad's button, or the keys Escape, Menu and AC Back. Any other key is
 shown as "not Menu: not counted".
 
-In the simulator, about three minutes, in Terminal on the Mac:
+In the simulator, which cannot answer T4 (below) and is kept for looking
+at the steps, about three minutes, in Terminal on the Mac:
 
     cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py tvos --gles define --sitting --minutes 4
 
@@ -555,6 +556,26 @@ keyboard id (`key down, scancode 28 (Y), keyboard id 2244768`). The probe
 now writes the step on the screen, counts only an input that can be Menu,
 prints its lines as they come, and keeps a sitting's lines apart from the
 automated runs' folders, which each run empties.
+
+**The simulator cannot answer T4.** At the third try the steps showed, and
+the owner pressed Back on Device Hub's remote several times with the hint
+clear: no event reached the program. Its lines hold only a keyboard's keys
+(`key down, scancode 44 (Space)`, `81 (Down)`, `80 (Left)`, each with a
+keyboard id), and whether those were the remote's other buttons or the Mac's
+keyboard was not asked. The likely reason is in SDL's own view: it sends a
+remote's press on as a key only while no keyboard is attached
+(`SDL_uikitview.m`, `if (!SDL_HasKeyboard())` in SDL3 and `if
+(!SDL_HasGCKeyboard())` in SDL2 2.32.10), and the simulator always has the
+Mac's: `probe: note: sitting: 1 keyboard(s) attached, SDL_HasKeyboard 1`
+before any key was pressed. So this is the simulator's, the same through
+SDL2 as through SDL3, and no difference between them shows here. TV-003
+already found that only the real Apple TV shows Menu leaving the game. A
+step of the sitting now ends as `unanswered` after 60 seconds, with a
+countdown on the screen, so the sitting no longer stands still: `probe:
+T4-clear: unanswered: in 60 s nothing that can be the remote's Menu reached
+the program and it did not go to the background`. The simulator's sitting is
+left out from here on, and T4, T7's remote and controller and T8 by ear are
+the real Apple TV's.
 
 ## Not in this milestone
 
