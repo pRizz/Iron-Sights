@@ -2064,3 +2064,64 @@ again on the Mac (64-bit), and in the containers under GCC 13 at 64 bits on
 aarch64 and at 32 and 64 bits on x86_64, as root and as another user;
 `test_macos_host.sh` and `macos_harnesses.sh` give the same results as above.
 `port_update.c` was not touched, so the end-to-end cases were not run again.
+
+**UPD-007 Task 6: the Mac's part (2026-12-26).** The move now has the Mac's
+real parts; nothing calls them until the question is on screen (Task 7).
+`portUpdateAppMove` gives `/Applications/` and `<home>/Applications/`, the
+home being `HOME` when it is absolute and else the one the system names, as
+the data root finds it. An app's build is its `Info.plist`'s
+`CFBundleVersion`, read as data without loading the app: 0 when it is not a
+string of digits, does not fit, cannot be read, or the app's path is a link.
+The notes of the rule that picks a folder go to the updater's log.
+`portUpdateAppStart` releases the update lock, says `starting <app>` and
+`execv`s the moved app's executable of the same name with this run's
+arguments; when that fails it says `cannot start <app>; this copy keeps
+running` and returns, and a later run takes the lock as usual. Off a Mac
+there is no move (NULL), and a start only says that line. A
+`GE_UPDATE_TEST` build never names the two real folders itself: it offers
+those of `GE_UPDATE_TEST_APPS` (one or two absolute paths separated by `:`),
+and no move without them. It also offers no move, and logs one line, when
+either path is, or lies inside, `/Applications` or an `Applications` folder
+of `HOME` or of the home the system names. `portMacIsApplicationsFolder`
+compares resolved paths, letter case aside, and then identity (device and
+inode) along the path: of the folder itself when it is there, else of the
+longest part of it that is, followed by the missing names, so that another
+spelling of the home (`/System/Volumes/Data/...`) does not pass. A path that
+cannot be told apart from those (a link to nowhere) is refused too, and so is
+every path when the system names no absolute home.
+
+Two known limits. After an `execv` macOS's privacy system (TCC) keeps the old
+copy's path as the new process's "responsible" path (measured with the probe
+on 2026-12-26; no prompt was seen and no access was denied in that
+measurement). A copy that macOS runs translocated, from a randomized
+read-only path, is not resolved to its original, and this was not measured:
+the rule sees the translocated path as the running app, so an original of the
+same owner in an Applications folder is replaced by the newer build and kept
+for the rollback like any older app there.
+
+Files: `port_macos_update.c`, `port_macos.h`, `port_update_startup.c` (whose
+POSIX restart now builds its arguments with the helper the start uses),
+`port_update_app.h`, the new
+[`test_macos_update_move.c`](../scripts/port/test_macos_update_move.c) and
+`test_macos_host.sh`. Checks, on the Mac: `test_macos_host.sh` failed to
+compile the new test before the code and passes with it (64-bit);
+`test_update.sh` passes; `build/mac/update-test` builds and links, and
+`port_update_startup.c` also passes a syntax check without
+`GE_UPDATE_TEST`; `update_e2e_macos.py` with the ROM, 139 of 139 checks in
+151 s; `macos_harnesses.sh`, 70 passed, 2 skipped by name, 0 failed.
+`port_update_startup.c` and `port_update_move.c` pass a GCC syntax check for
+Linux aarch64 in a local container, with and without `GE_UPDATE_TEST`;
+nothing was compiled for Windows, and the 64-bit gate was not run for this
+entry. Neither `portUpdateAppStart` nor `portUpdateAppMove`, with its
+reading of the test switch and its log notes, has been run.
+
+After review (2026-12-26): the refusal of the real folders above was added,
+its tests in `test_macos_update_move.c` failing to compile before it; the
+`Info.plist` is read into its own allocation, not a buffer two threads could
+share; and `port_update_app.h` says that the start must not be called during
+an update run. `test_macos_host.sh`, `test_update.sh`,
+`update_e2e_macos.py` (139 of 139 checks) and `macos_harnesses.sh` (70
+passed, 2 skipped by name, 0 failed) gave the same results again. A second
+review found the Data-volume spelling of a home with no `Applications` folder
+yet accepted; the new test failed on it before the fix, and the same four
+checks gave the same results after it.

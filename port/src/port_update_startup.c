@@ -138,6 +138,93 @@ static int verifyApp(const char *app, char *reason, size_t reasonsize)
 }
 #endif
 
+#ifdef __APPLE__
+/* env->move->note, on whichever thread asks the rule. */
+static void moveNote(const char *text)
+{
+    const int wasOnWorker = tOnWorker;
+
+    tOnWorker = 1;
+    portUpdateAppNote("%s", text);
+    tOnWorker = wasOnWorker;
+}
+
+/* The folders a move offers, each ending in a separator, into folders; their
+ * number. A test build never names the real ones: it offers
+ * GE_UPDATE_TEST_APPS' one or two absolute folders, separated by ':', and none
+ * without them or when one of them cannot be used as given, or is, or lies
+ * inside, a real Applications folder. */
+static int moveFolders(char folders[2][PORT_UPDATE_PATH])
+{
+    int count = 0;
+#ifdef GE_UPDATE_TEST
+    const char *at = getenv("GE_UPDATE_TEST_APPS");
+    /* A harness run has a HOME of its own, so the system's record of the home
+     * is asked too; without one the real folder there cannot be ruled out. */
+    const char *systemHome = portMacSystemHomeFolder();
+
+    while (at != NULL) {
+        const char *end = strchr(at, ':');
+        const size_t length = end != NULL ? (size_t) (end - at) : strlen(at);
+
+        if (count == 2 || length == 0 || at[0] != '/' || length + 2 > PORT_UPDATE_PATH) {
+            return 0;
+        }
+        snprintf(folders[count], PORT_UPDATE_PATH, "%.*s%s", (int) length, at, at[length - 1] == '/' ? "" : "/");
+        if (systemHome == NULL || systemHome[0] != '/' ||
+            portMacIsApplicationsFolder(folders[count], portMacHomeFolder()) ||
+            portMacIsApplicationsFolder(folders[count], systemHome)) {
+            static int said;
+
+            if (!said) {
+                said = 1;
+                portUpdateAppNote("test: GE_UPDATE_TEST_APPS names a real Applications folder, "
+                                  "or one that cannot be told from it; no move");
+            }
+            return 0;
+        }
+        count++;
+        at = end != NULL ? end + 1 : NULL;
+    }
+#else
+    const char *home = portMacHomeFolder();
+    int i;
+
+    for (i = 0; i < 2; i++) {
+        count += portMacApplicationsFolder(i, home, folders[count], PORT_UPDATE_PATH);
+    }
+#endif
+    return count;
+}
+#endif
+
+struct PortUpdateMove *portUpdateAppMove(void)
+{
+#ifdef __APPLE__
+    static char folders[2][PORT_UPDATE_PATH];
+    static const char *list[3];
+    static struct PortUpdateMove move;
+
+    if (move.folders == NULL) {
+        const int count = moveFolders(folders);
+        int i;
+
+        if (count == 0) {
+            return NULL;
+        }
+        for (i = 0; i < count; i++) {
+            list[i] = folders[i];
+        }
+        move.build_of = portMacAppBuild;
+        move.note = moveNote;
+        move.folders = list;
+    }
+    return &move;
+#else
+    return NULL;
+#endif
+}
+
 /* A test build (GE_UPDATE_TEST) can be pointed at a local fixture and
  * pretend to be another CI build; nothing else reads these variables. */
 static void testOverrides(void)
@@ -215,6 +302,23 @@ const struct PortUpdateEnv *portUpdateAppEnv(void)
     return &sEnv;
 }
 
+#ifndef _WIN32
+/* execv's: this run's arguments after path, in an array the caller frees. */
+static char **argumentsFor(char *path)
+{
+    char **args = calloc((size_t) sArgc + 2, sizeof(char *));
+    int i;
+
+    if (args != NULL) {
+        args[0] = path;
+        for (i = 1; i < sArgc; i++) {
+            args[i] = sArgv[i];
+        }
+    }
+    return args;
+}
+#endif
+
 void portUpdateAppRestart(void)
 {
 #ifdef _WIN32
@@ -241,22 +345,38 @@ void portUpdateAppRestart(void)
     exit(1);
 #else
     char *path = sEnv.appimage != NULL ? sAppImage : sExePath;
-    char **args = calloc((size_t) sArgc + 1, sizeof(char *));
-    int i;
+    char **args = argumentsFor(path);
 
     portUpdateUnlock();
     portUpdateAppNote("restarting into the installed build");
     fflush(NULL);
     if (args != NULL) {
-        args[0] = path;
-        for (i = 1; i < sArgc; i++) {
-            args[i] = sArgv[i];
-        }
         execv(path, args);
     }
     portUpdateAppNote("cannot restart %s; open Iron Sights again", path);
     exit(1);
 #endif
+}
+
+void portUpdateAppStart(const char *app)
+{
+#ifdef __APPLE__
+    char path[PORT_UPDATE_PATH];
+    const char *name = portUpdateAppEnv() != NULL ? strrchr(sExePath, '/') : NULL;
+    char **args;
+
+    /* The moved app's executable has this one's name. */
+    if (name != NULL &&
+        snprintf(path, sizeof(path), "%s/Contents/MacOS/%s", app, name + 1) < (int) sizeof(path) &&
+        (args = argumentsFor(path)) != NULL) {
+        portUpdateUnlock();
+        portUpdateAppNote("starting %s", app);
+        fflush(NULL);
+        execv(path, args);
+        free(args);
+    }
+#endif
+    portUpdateAppNote("cannot start %s; this copy keeps running", app);
 }
 
 static int wantsUpdateNow(int argc, char **argv)
