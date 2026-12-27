@@ -50,16 +50,62 @@ LTK, Cheat Hints, Skip Intro, the multiplayer Cheats page) are looked at for
 pausing achievements, although the fair-play rule covers only settings the
 fork adds (FORK-136). The plan asks it again before those stages.
 
+**UPS-000 (SDL3 probes), in progress:**
+[its plan](../scripts/port/upstream_1_1_0_ups_000.md) was drafted and
+accepted on 2026-12-27. It asks 24 questions of SDL3 on the browser, the
+Mac and Apple TV (eight each), each traced to something the fork's SDL2
+code does there today, and marks the ones whose "no" stops the merge for
+the owner. Small programs that contain no game code answer them.
+
+The browser probe is written and was run that day on the Windows laptop:
+[probe_web.c](../scripts/port/sdl3_probe/probe_web.c) and its page, built by
+[sdl3_probe.py](../scripts/port/sdl3_probe.py) in the pinned Emscripten
+image with the link options it reads from `cmake/emscripten.cmake`, against
+the toolchain's SDL3 port (3.4.2) and SDL3 3.4.18 built from source. The
+builder also writes the pause analysis of `web_asyncify.py` on the probe's
+link, every place SDL3's sources pause for the page, the SDL internals
+`port/web/lifecycle.c` needs, and which of the 698 SDL names upstream uses
+([the list](../scripts/port/sdl3_probe/upstream_names.txt)) the built
+headers lack. What it found, in the app's browser pane (Chromium):
+
+- SDL3 links with the game's browser options and runs the program's own
+  loop; no question that stops the merge was answered "no".
+- SDL3 keeps `SDL_HINT_EMSCRIPTEN_ASYNCIFY`, and each of the four places it
+  pauses for the page is behind it. With it off, 600 frames ran under
+  `asyncify-asserts` with the event pump called through a pointer; with it
+  on, the same build aborts at once, so the check catches what it is for.
+- The page keeps its canvas: the pixel size follows `SDL_SetWindowSize`
+  and the CSS size stays the page's.
+- The three SDL internals the page's pause needs are still defined, with
+  new signatures; `SDL_ResetKeyboard` is public.
+- There are no threads, so upstream's audio thread cannot run there; an
+  audio stream plays without one.
+- The browser build should pin 3.4.18 from source: 3.4.2 lacks
+  `SDL_GAMEPAD_TYPE_STEAM`, which upstream's code uses.
+- For UPS-004 to measure on the game: with SDL3, 201 of the probe's 1,030
+  functions reach a pause on paper, mostly through `SDL_ShouldInit >
+  SDL_Delay`, so more of the game would be instrumented than with SDL2.
+
+Not done: the browser probe on the owner's tablet and with the owner's
+hands (pointer lock, which the app's browser pane refuses, touch and a
+controller); the Mac and Apple TV probes, which are not written and need a
+session on the owner's Mac. The probe's builds stay in the ignored
+`build/sdl3-probe` for the tablet sitting.
+
 When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and
 [FORK-118](FORK-118.md) did. This entry stays the record of the plan.
 
-**Sources:** `scripts/port/upstream_1_1_0_merge_plan.md`, `AGENTS.md`.
+**Sources:** `scripts/port/upstream_1_1_0_merge_plan.md`,
+`scripts/port/upstream_1_1_0_ups_000.md`, `scripts/port/sdl3_probe.py`,
+`scripts/port/sdl3_probe/`, `AGENTS.md`.
 
 **Validation:** the figures come from `git diff`, `git grep` and
 `git merge-tree --write-tree` between `adfbbf81`, `origin/main` and
 `upstream/main` on 2026-12-26 and 2026-12-27, and from
 `emcc --show-ports` in the pinned `emscripten/emsdk:6.0.13` image, which
-lists an SDL3 port at 3.4.2. Nothing was built or run for it. What it did
-not measure is listed in the plan under "What was measured".
+lists an SDL3 port at 3.4.2. Nothing was built or run for the plan itself.
+What it did not measure is listed in the plan under "What was measured".
+UPS-000's browser probe was built and run as described above; its output
+lines are quoted in UPS-000's plan.
 `python scripts/port/fork_inventory.py` passes.

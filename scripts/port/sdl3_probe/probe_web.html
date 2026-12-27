@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDL3 browser probe (UPS-000)</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #111; color: #ddd; }
+  canvas { display: block; width: min(960px, 100%); aspect-ratio: 16/9; background: #000; margin: 12px 0; }
+  pre { white-space: pre-wrap; background: #1b1b1b; padding: 8px; }
+  button { font: inherit; padding: 6px 14px; }
+</style>
+</head>
+<body>
+<h1>SDL3 browser probe</h1>
+<p>Part of UPS-000 of the upstream 1.1.0 merge plan. It is not the game. Press Start, then click the
+picture, move the mouse, turn the wheel, type, touch, and press a button on a controller: each kind of
+input is reported the first time it arrives. Add <code>?tone=1</code> to hear the tone.</p>
+<button id="start">Start</button>
+<!-- The page owns this canvas and its size, as the game's page does. -->
+<canvas id="canvas" width="960" height="540" tabindex="0"></canvas>
+<pre id="log"></pre>
+<script type="module">
+  import createProbe from './probe.mjs';
+  const log = document.querySelector('#log');
+  const canvas = document.querySelector('#canvas');
+  window.probeLines = [];
+  const write = (text) => {
+    window.probeLines.push(String(text));
+    log.textContent += text + '\n';
+  };
+  window.addEventListener('error', (event) => write('probe: abort: ' + event.message));
+  window.addEventListener('unhandledrejection', (event) => write('probe: abort: ' + event.reason));
+  let started = false;
+  const start = async () => {
+    if (started) return;
+    started = true;
+    document.querySelector('#start').disabled = true;
+    const probe = await createProbe({ canvas, noInitialRun: true, print: write, printErr: write });
+    canvas.focus();
+    const asked = new URLSearchParams(location.search);
+    probe.callMain(['tone', 'sdlpause'].filter((name) => asked.get(name) === '1'));
+  };
+  document.querySelector('#start').addEventListener('click', start);
+</script>
+</body>
+</html>

@@ -164,12 +164,20 @@ conflict in game files and has nothing to do with features.
   `SDL_RWops` in the weapon icon cache; and the vendored `imgui_impl_sdl2`
   of Pose Lab and Rumble Lab.
 
-**Not measured.** Whether SDL3 starts on Apple TV without a patch. Whether
-the browser build's pauses (FORK-130) hold under SDL3. Whether SDL3 3.4.2
-behaves as 3.4.18 does for what upstream uses. How much of upstream's new
+**Not measured.** Whether SDL3 starts on Apple TV without a patch, and
+what the Mac's window and HDR code need of it. How much of upstream's new
 code fails the fork's 64-bit gate. What upstream's HD Font, on-screen
 keyboard, adaptive triggers, crash reports and render thread do beside the
 fork's own; the study read their names and sizes, not their code.
+
+**Measured since, by UPS-000's browser probe (2026-12-27).** A small SDL3
+program linked with the game's own browser options runs in Chromium; the
+browser build's pauses hold, since SDL3 keeps the hint that turns its own
+pauses off and each of its four pauses is behind it; the page keeps its
+canvas; and 3.4.18 builds for the browser from source, while the
+toolchain's 3.4.2 lacks one name upstream's code uses.
+[UPS-000's plan](upstream_1_1_0_ups_000.md#what-the-probes-found) has each
+answer and what UPS-004 must still measure on the game itself.
 
 ## Approaches
 
@@ -436,8 +444,9 @@ written to them; do not reopen them without the owner.
 - Whether a fork feature moves out of an upstream file into a file of its
   own while it is being put back. `AGENTS.md` prefers that where the
   boundary is clear.
-- Which SDL3 version the Mac, Apple TV and browser builds pin, given the
-  toolchain's 3.4.2 and upstream's 3.4.18.
+- Which SDL3 version the Mac and Apple TV builds pin. The browser build
+  pins 3.4.18 built from source: UPS-000 found that it builds so, and that
+  the toolchain's 3.4.2 lacks `SDL_GAMEPAD_TYPE_STEAM`, which upstream uses.
 - Which of the fork's `TARGET_N64` guards are removed with upstream's.
 
 ## Milestone status
@@ -447,7 +456,7 @@ mark a milestone done without it.
 
 | ID | Status | Notes |
 |---|---|---|
-| UPS-000 | Not started | Next: its own plan, for the owner to accept. |
+| UPS-000 | In progress | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe is built and run on the Windows laptop against SDL3 3.4.2 and 3.4.18: B1 to B4, B6 and B7 are answered with no stop, B8 says pin 3.4.18, and B5 is answered in part. Still to do: the browser probe on the owner's tablet and with the owner's hands (pointer lock, touch, a controller); the Mac and Apple TV probes, not written, which need a session on the owner's Mac. |
 | UPS-001 | Not started | |
 | UPS-002 | Not started | |
 | UPS-003 | Not started | |
