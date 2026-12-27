@@ -10,9 +10,12 @@ tool lists those changes, one row a hunk of the fork's difference from the basel
     python scripts/port/upstream_putback.py add OLD NEW   # rows for what main changed since
     python scripts/port/upstream_putback.py               # check the ledger, print its counts
     python scripts/port/upstream_putback.py --done        # the same, and fail while a row is pending
+    python scripts/port/upstream_putback.py --final       # fail while a row is pending, carried or parked
 
-A row's state is `pending`, `back` (note: the commit), `not-needed` (note: why), or `parked` (note:
-the stage that puts it back). The builder edits state and note by hand; `make` refuses to write over
+A row's state is `pending`, `back` (note: the commit), `not-needed` (note: why), `carried` (in the
+game, in the fork's own copy of menu code that upstream's Core commit lacks; note: the stage that
+moves it onto upstream's file), or `parked` (not in the game; note: the stage that puts it back).
+The builder edits state and note by hand; `make` refuses to write over
 a ledger that already has a row not pending. `now` is where upstream's Core commit defines the
 function the hunk sits in, or where a later upstream commit does when Core lacks it. That lookup is
 by the function named in the hunk's header, so it is a guide and not a proof. It reads Git objects
@@ -37,11 +40,13 @@ FILES = ('src/game/front.c', 'port/fast3d/gfx_pc.cpp', 'port/src/input_pc.c', 'p
          'src/game/options.c', 'port/fast3d/gfx_sdl2.cpp', 'port/src/main.c', 'port/src/libultra_shim.c',
          'src/game/objecthandler_2.c')
 COLUMNS = ('id', 'file', 'line', 'added', 'removed', 'function', 'now', 'entries', 'state', 'note')
-STATES = ('pending', 'back', 'not-needed', 'parked')
-NEEDS_NOTE = ('back', 'not-needed', 'parked')
+STATES = ('pending', 'back', 'not-needed', 'carried', 'parked')
+NEEDS_NOTE = ('back', 'not-needed', 'carried', 'parked')
+UNFINISHED = ('pending', 'carried', 'parked')
 HUNK = re.compile(r'^@@ -(\d+)(?:,\d+)? \+\d+(?:,\d+)? @@ ?(.*)$')
 CALL = re.compile(r'([A-Za-z_][A-Za-z0-9_]*)\s*\(')
 ENTRY = re.compile(r'FORK-\d{3}')
+COMMENT = re.compile(r'/\*.*?\*/')
 NOT_FUNCTIONS = frozenset(('if', 'while', 'for', 'switch', 'return', 'sizeof', 'defined'))
 FILE_SCOPE = '(file scope)'
 
@@ -85,17 +90,27 @@ def parse_hunks(path: str, diff: str) -> list[Hunk]:
     return hunks
 
 
+def defined_name(line: str) -> Optional[str]:
+    """The function a line at column 0 starts to define, or None for a prototype: one that ends in a
+    semicolon once its comments are taken off."""
+    code = COMMENT.sub('', line).split('//')[0].rstrip()
+    if code.endswith(';'):
+        return None
+    names = [name for name in CALL.findall(code) if name not in NOT_FUNCTIONS]
+    return names[0] if names else None
+
+
 def definitions(ref: str) -> dict[str, list[str]]:
     """Function name -> the files of `ref` that define it: a line at column 0 naming it, with a body."""
     found: dict[str, set[str]] = collections.defaultdict(set)
     lines = git('grep', '-n', '-I', '-E', r'^[A-Za-z_][A-Za-z0-9_ \*:<>,]*\(', ref, '--', 'src', 'port')
     for text in lines.splitlines():
         parts = text.split(':', 3)
-        if len(parts) < 4 or parts[3].rstrip().endswith(';') or parts[1].endswith('_pending.c'):
+        if len(parts) < 4 or parts[1].endswith('_pending.c'):
             continue
-        names = [name for name in CALL.findall(parts[3]) if name not in NOT_FUNCTIONS]
-        if names:
-            found[names[0]].add(parts[1])
+        name = defined_name(parts[3])
+        if name:
+            found[name].add(parts[1])
     return {name: sorted(paths) for name, paths in found.items()}
 
 
@@ -179,21 +194,29 @@ def command_add(old: str, new: str) -> int:
     return 0
 
 
-def command_check(done: bool) -> int:
+def open_rows(rows: list[dict[str, str]], done: bool, final: bool) -> int:
+    """How many rows keep a stage (`done`) or the whole merge (`final`) from being finished."""
+    if final:
+        return sum(1 for row in rows if row['state'] in UNFINISHED)
+    return sum(1 for row in rows if row['state'] == 'pending') if done else 0
+
+
+def command_check(done: bool, final: bool) -> int:
     rows = read_ledger()
     found = problems(rows)
     for line in found:
         print(line, file=sys.stderr)
     print(summary(rows))
-    pending = sum(1 for row in rows if row['state'] == 'pending')
-    if done and pending:
-        print(f'{pending} rows are still pending', file=sys.stderr)
-    return 1 if found or (done and pending) else 0
+    still_open = open_rows(rows, done, final)
+    if still_open:
+        print(f'{still_open} rows are still {"pending, carried or parked" if final else "pending"}', file=sys.stderr)
+    return 1 if found or still_open else 0
 
 
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--done', action='store_true', help='fail while a row is pending')
+    parser.add_argument('--final', action='store_true', help='fail while a row is pending, carried or parked')
     commands = parser.add_subparsers(dest='command')
     commands.add_parser('make').add_argument('ref')
     add = commands.add_parser('add')
@@ -204,7 +227,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         return command_make(arguments.ref)
     if arguments.command == 'add':
         return command_add(arguments.old, arguments.new)
-    return command_check(arguments.done)
+    return command_check(arguments.done, arguments.final)
 
 
 if __name__ == '__main__':

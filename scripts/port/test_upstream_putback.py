@@ -49,6 +49,14 @@ class Hunks(unittest.TestCase):
         self.assertEqual(tool.function_named('Gfx *draw(Gfx *gdl) { if (x)'), 'draw')
 
 
+class Definitions(unittest.TestCase):
+    def test_a_prototype_with_a_comment_after_it_is_not_a_definition(self):
+        self.assertIsNone(tool.defined_name('s32  portWheel(s32 notches); /* 1 = the wheel scrolled */'))
+        self.assertIsNone(tool.defined_name('s32 portWheel(s32 notches); // scrolled'))
+        self.assertEqual(tool.defined_name('s32 portWheel(s32 notches)'), 'portWheel')
+        self.assertEqual(tool.defined_name('s32 portWheel(s32 notches) { /* one line */'), 'portWheel')
+
+
 class WhereNow(unittest.TestCase):
     def test_core_wins_then_a_later_commit_then_nothing(self):
         core, last = {'kept': ['a.c']}, {'kept': ['a.c'], 'moved': ['menu_sheet.c']}
@@ -86,6 +94,15 @@ class Ledger(unittest.TestCase):
         self.assertIn('front.c#2', found[0])
         self.assertIn("'done'", found[1])
         self.assertIn('listed twice', found[2])
+
+    def test_a_carried_row_ends_a_stage_but_not_the_merge(self):
+        rows = [row(state='back', note='abc1234'), row(id='a#2', state='carried', note='UPS-007'),
+                row(id='a#3', state='parked', note='UPS-010')]
+
+        self.assertEqual(tool.problems(rows), [])
+        self.assertEqual(tool.open_rows(rows, done=True, final=False), 0)
+        self.assertEqual(tool.open_rows(rows, done=False, final=True), 2)
+        self.assertEqual(tool.open_rows(rows + [row(id='a#4')], done=True, final=False), 1)
 
     def test_the_summary_counts_each_state(self):
         rows = [row(), row(id='a#2'), row(id='a#3', state='parked', note='UPS-007')]
