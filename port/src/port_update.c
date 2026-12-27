@@ -465,12 +465,15 @@ static int bundleMayInstall(struct Run *run, int *result, char *msg, size_t msgs
     const int ready = portUpdateBundleReady(run->env, &run->paths, run->release.build, msg, msgsize);
 
     *result = ready == PORT_UPDATE_BUNDLE_BLOCKED ? PORT_UPDATE_BLOCKED : PORT_UPDATE_FAILED;
+    /* It may just have completed another copy's rollback of this very build, and
+     * forgotten the move that placed it; this run's end writes the state whole. */
+    portUpdateStateRead(run->paths.state, &now);
+    run->state.bad_build = now.bad_build;
+    snprintf(run->state.moved_to, sizeof(run->state.moved_to), "%s", now.moved_to);
+    snprintf(run->state.moved_from, sizeof(run->state.moved_from), "%s", now.moved_from);
     if (ready != 1) {
         return 0;
     }
-    /* It may just have completed another copy's rollback of this very build. */
-    portUpdateStateRead(run->paths.state, &now);
-    run->state.bad_build = now.bad_build;
     if (run->release.build != now.bad_build) {
         return 1;
     }

@@ -293,6 +293,26 @@ static void testASwapInPlaceForgetsTheMove(void)
     CHECK(state.moved_to[0] == '\0' && state.moved_from[0] == '\0');
 }
 
+/* The move recorded is another copy's, to another place than the app rolled back. */
+static void testARollbackInPlaceKeepsAnothersMove(void)
+{
+    static struct PortUpdateState state;
+    struct Case c;
+
+    // Arrange
+    freshMac(&c);
+    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED);
+    recordAMove(&c);
+    CHECK(recover(&c) == 0 && recover(&c) == 0);
+
+    // Act
+    CHECK(recover(&c) == 1);
+
+    // Assert
+    state = readBack(&c);
+    CHECK(state.bad_build == 200 && moveKept(&state));
+}
+
 /* B updates from A's data root, as every Mac copy of one player does. */
 static void testABlockedCopyHasItsOwnResult(void)
 {
@@ -332,6 +352,7 @@ static void runSwaps(void)
     testARefusedSwapMarksTheNumber();
     testAnAppPutByHandIsTriedAgain();
     testASwapInPlaceForgetsTheMove();
+    testARollbackInPlaceKeepsAnothersMove();
     testABlockedCopyHasItsOwnResult();
     testACopysOwnInstallIsNoBlock();
 }

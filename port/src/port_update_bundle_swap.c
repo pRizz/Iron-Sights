@@ -279,6 +279,9 @@ int portUpdateFinishRollBack(const struct PortUpdatePaths *paths, const struct P
     } else {
         portUpdateStateRead(paths->state, &state);
         state.bad_build = plan->build;
+        if (strcmp(state.moved_to, plan->app) == 0) {  /* the move that placed it is undone with it */
+            state.moved_to[0] = state.moved_from[0] = '\0';
+        }
         snprintf(state.result, sizeof(state.result), "rolled back build %ld", plan->build);
         if (!portUpdateStateWrite(paths->state, &state)) {
             snprintf(msg, msgsize, "cannot record the rollback of build %ld in %s", plan->build, paths->state);

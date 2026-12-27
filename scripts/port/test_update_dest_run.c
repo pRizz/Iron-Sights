@@ -405,6 +405,53 @@ static void testTheCopyLeftBehindRunsAgain(void)
     CHECK(stateOf(&m.c).moved_to[0] == '\0' && runningUntouched(&m));
 }
 
+/* ---- a moved app that never starts properly --------------------------------- */
+
+/* The placed app's third start, which rolls it back. */
+static void rollBackPlaced(const struct Move *m)
+{
+    struct Case placed;
+
+    startPlaced(m, &placed);
+    CHECK(recover(&placed) == 0 && recover(&placed) == 0);
+    CHECK(recover(&placed) == 1 && stateOf(&m->c).bad_build == 200);
+}
+
+static void testARolledBackMoveIntoAnEmptyFolderIsForgotten(void)
+{
+    struct Move m;
+    int requests;
+
+    // Arrange
+    arrange(&m);
+    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && moveIs(&m, m.firstApp));
+
+    // Act
+    rollBackPlaced(&m);
+
+    // Assert
+    CHECK(!portUpdateExists(m.firstApp));
+    CHECK(stateOf(&m.c).moved_to[0] == '\0' && stateOf(&m.c).moved_from[0] == '\0');
+}
+
+static void testARolledBackMoveOverAnOlderAppIsForgotten(void)
+{
+    struct Move m;
+    int requests;
+
+    // Arrange
+    arrange(&m);
+    putAppAt(m.firstApp);
+    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && moveIs(&m, m.firstApp));
+
+    // Act
+    rollBackPlaced(&m);
+
+    // Assert
+    CHECK(appIs(m.firstApp, "old"));
+    CHECK(stateOf(&m.c).moved_to[0] == '\0' && stateOf(&m.c).moved_from[0] == '\0');
+}
+
 /* ---- the path a started app knows itself by --------------------------------- */
 
 /* The app placed at SPELLED, started: it confirms itself, and then updates. */
@@ -512,6 +559,8 @@ static void runMoves(void)
     testARefusalThenAnAppThatIsNewEnough();
     testAnyOtherFailureEndsTheRun();
     testTheCopyLeftBehindRunsAgain();
+    testARolledBackMoveIntoAnEmptyFolderIsForgotten();
+    testARolledBackMoveOverAnOlderAppIsForgotten();
     testAFolderIsKnownByItsResolvedPath();
     testAFolderToBeMadeIsKnownByItsResolvedPath();
     testAnAppIsKnownByItsNameOnTheDisk();

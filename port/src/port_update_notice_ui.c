@@ -65,7 +65,7 @@ static int fontsLoaded(void)
 
 /* Records that the player is told of the place in the state: 0 when it cannot be,
  * and then the next start tells again. Under the lock, as another copy of the game
- * may be writing the same file. */
+ * may be writing the same file, and then it cannot be. */
 static int recordTold(const struct PortUpdatePaths *paths, const char *place)
 {
     struct PortUpdateState state;
@@ -96,7 +96,7 @@ static void ask(void)
         return;  /* it could not be ended: this start may still be rolled back */
     }
     if (!recordTold(&paths, state->moved_to)) {
-        portUpdateAppNote("cannot write %s: the next start tells of the move again", paths.state);
+        portUpdateAppNote("the state in %s was not written: the next start tells of the move again", paths.state);
     }
     portUpdateNoticeBody(sBody, sizeof(sBody), portUpdateNoticePlace(runsFrom),
                          portUpdateNoticeOldDeletable(state->moved_from));
@@ -151,7 +151,8 @@ static Gfx *drawCard(Gfx *g, s32 x, s32 y, s32 width, u32 alpha)
     height = TEXT_Y + TEXT_PITCH * sLines + 2;
     /* The achievements' column (FORK-136), drawn after this one, starts under it. */
     portHudReserveTopWide(y + height);
-    g = portHudPanel(g, x, y, width, height, PANEL | alpha * 230 / 255);
+    /* Opaque, unlike theirs: the legal screen's first line is behind the heading. */
+    g = portHudPanel(g, x, y, width, height, PANEL | alpha);
     g = portHudPanel(g, x, y, 2, height, ACCENT | alpha);
     g = portHudLabel(g, portUpdateNoticeHeading(), left, y + 3, HEADING_SCALE, ACCENT | alpha, room);
     for (i = 0; i < sLines; i++) {

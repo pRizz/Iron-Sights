@@ -334,6 +334,8 @@ def rolled_back_results(moved: Moved) -> dict:
         "it ended with status 1": run.status == 1,
         "the folder is empty, and still there": moved.places == names_of() and moved.apps == ({}, {}),
         "the state names build 200 as bad": has_state(run, "bad_build=200"),
+        "the state names no move any more":
+            bool(run.state) and "moved_to=" not in run.state and "moved_from=" not in run.state,
         "the new app and the journal are gone": "state.txt" in run.updates and not checks.leftovers(run.updates),
         "player data is untouched": run.maybe_player == checks.PLAYER_BYTES,
         **image_untouched(moved), **told_nothing(run),

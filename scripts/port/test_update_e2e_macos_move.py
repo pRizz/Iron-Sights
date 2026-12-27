@@ -226,6 +226,8 @@ CASES = {
         (lambda m: replace(m, apps=(NEW, {}), places=MOVED.places), "the folder is empty"),
         (lambda m: replace(m, places=()), "the folder is empty"),
         (lambda m: edited(m, state="bad_build=0\n"), "build 200 as bad"),
+        (lambda m: edited(m, state=f"{m.run.state}moved_to={FIRST}\n"), "names no move any more"),
+        (lambda m: edited(m, state=f"{m.run.state}moved_from={LAYOUT.app}\n"), "names no move any more"),
         (lambda m: edited(m, updates=(*IDLE, "journal.txt")), "the journal are gone"),
         (lambda m: edited(m, maybe_player=None), "player data"))),
     "image again": (verdicts.old_again_results, AGAIN, (
