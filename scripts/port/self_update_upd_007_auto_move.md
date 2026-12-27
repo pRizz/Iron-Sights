@@ -76,6 +76,9 @@ it on 2026-12-27 ("Build the move without a question").
   `build/mac/update-test`.
 - The record (`FORK_CHANGES.md`, `fork_changes/`, the plans, `macos.md`) is
   the controller's: builders do not edit it.
+- *2026-12-27, after the final review:* the pop-up's 720 frames became game
+  time, 720 sixtieths of a second, since at 120 frames a second that many
+  drawn frames pass in 6 seconds, not 12.
 
 ## Review Focus
 
