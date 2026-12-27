@@ -115,4 +115,7 @@ void runDestTests(void);
 /* test_update_offer.c: when a launch moves the app, and when the page does. */
 void runOfferTests(void);
 
+/* test_update_notice.c: the pop-up that says the app was moved. */
+void runNoticeTests(void);
+
 #endif

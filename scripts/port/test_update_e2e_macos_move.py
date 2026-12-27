@@ -51,13 +51,18 @@ def unasked(app: Path) -> tuple:
     return *FOUND, f"moving to {app} without asking", checks.LOOKING
 
 
+def told(app: Path) -> str:
+    return f"told the player of the move to {app}"
+
+
 def placed(app: Path) -> tuple:
-    return SIGNATURE, f"installed (placed build 200 at {app})", f"starting {app}", checks.FIRST_START, CONFIRMED
+    return SIGNATURE, f"installed (placed build 200 at {app})", f"starting {app}", checks.FIRST_START, CONFIRMED, \
+        told(app)
 
 
 def state(app: Path, result: str, *more: str) -> str:
     return "\n".join(("last_check=5", "outcome=4", verdicts.state_result(result), f"moved_to={app}",
-                      f"moved_from={LAYOUT.app}", *more)) + "\n"
+                      f"moved_from={LAYOUT.app}", f"move_told={app}", *more)) + "\n"
 
 
 def edited(moved: verdicts.Moved, **run) -> verdicts.Moved:
@@ -93,13 +98,14 @@ BOTH, KEPT_ALONE, JOURNAL_ALONE, NEITHER = (True, True), (True, False), (False, 
 REPLACED = replace(MOVED, maybe_kept_at_start=OLD, kept_polls=(BOTH, NEITHER))
 THERE = f"build 200 is already at {FIRST}"
 STARTED = edited(MOVED, requests=CHECKED, state=state(FIRST, THERE), lines=lines(
-    *unasked(FIRST), SIGNATURE, f"installed ({THERE})", f"starting {FIRST}"))
+    *unasked(FIRST), SIGNATURE, f"installed ({THERE})", f"starting {FIRST}", told(FIRST)))
+TOLD_BEFORE = edited(MOVED, lines=[], requests=())
 BESIDE = replace(
     edited(MOVED, maybe_running=str(SECOND / checks.PROGRAM), state=state(SECOND, f"placed build 200 at {SECOND}"),
            lines=lines(LEFT, *unasked(SECOND), *placed(SECOND))),
     apps=(FOREIGN, NEW), verified=(True, True),
     places=("first", f"first/{archive.BUNDLE_NAME}", "second", f"second/{archive.BUNDLE_NAME}"))
-KILLED = edited(MOVED, status=-9, updates=(*IDLE, "journal.txt"), lines=MOVED.run.lines[:-2],
+KILLED = edited(MOVED, status=-9, updates=(*IDLE, "journal.txt"), lines=MOVED.run.lines[:-3],
                 journal=f"tag=x\nbuild=200\napp={FIRST}\nstaged=/s\nprevious=/p\nold_id=0\nnew_id=7\nplanned\n"
                         f"move-new /s\ninstalled\n")
 START_2 = edited(KILLED, status=0, lines=lines("start 2 of build 200 after its install"))
@@ -114,8 +120,9 @@ PRESSED = edited(MOVED, app=NEW, maybe_running=str(PROGRAM), state=f"outcome=4\n
 
 UNTOUCHED = (lambda m: edited(m, app=NEW), "the image's app")
 FETCHES = (lambda m: edited(m, requests=FETCHED), "never asked for the archive")
+TOLD_NOTHING = (lambda m: adding(m, told(FIRST)), "told of no move")
 STAYS = (  # a run that must place and start nothing
-    UNTOUCHED, FETCHES,
+    UNTOUCHED, FETCHES, TOLD_NOTHING,
     (lambda m: replace(m, apps=(NEW, {})), "nothing was placed"),
     (lambda m: replace(m, places=("first", "second")), "nothing was placed"),
     (lambda m: edited(m, maybe_running=str(FIRST / checks.PROGRAM)), "no other app was started"),
@@ -137,12 +144,17 @@ BECAME = (  # a run that ended as the moved app
     (lambda m: edited(m, updates=(*IDLE, checks.TAG)), "Data/Updates holds no release folder"),
     (lambda m: edited(m, updates=(*IDLE, "journal.txt")), "Data/Updates holds no release folder"),
     (lambda m: replace(m, kept=OLD), "Data/Updates holds no release folder"),
+    (lambda m: without(m, verdicts.TOLD), "told of the move once"),
+    (lambda m: adding(m, *(line for line in texts_of(m) if line.startswith(verdicts.TOLD))), "told of the move once"),
+    (lambda m: adding(without(m, verdicts.TOLD), told(LAYOUT.app)), "told of the move once"),
+    (lambda m: losing(m, "move_told="), "names the place the player was told of"),
 )
 PLACES = (  # by a download
     *BECAME,
     (lambda m: without(m, verdicts.AVAILABLE), "the lines up to the download"),
     (lambda m: without(m, checks.CONFIRMED), "then the signature check"),
     (lambda m: without(m, checks.FIRST_START), "then the signature check"),
+    (lambda m: adding(without(m, checks.CONFIRMED), CONFIRMED), "then the signature check"),
     (lambda m: edited(m, requests=CHECKED), "downloaded once"),
     (lambda m: edited(m, requests=(*FETCHED, FETCHED[-1])), "downloaded once"),
     (lambda m: replace(m, places=(*m.places, "third")), "no other folder or app"),
@@ -158,6 +170,10 @@ CASES = {
     "move": (verdicts.move_results, MOVED, (
         *PLACES, *BY_ITSELF, IN_ORDER, OLD_IN_FIRST,
         (lambda m: adding(m, SIGNATURE), "the signature was checked once"))),
+    "move, again": (verdicts.told_before_results, TOLD_BEFORE, (
+        (lambda m: adding(m, told(FIRST)), "did not come again"),
+        (lambda m: losing(m, "move_told="), "still names the move"),
+        (lambda m: losing(m, "moved_to="), "still names the move"))),
     "notify, launch 1": (lambda m: verdicts.notified_results(m, 3), NOTIFIED, (
         *STAYS, *NOT_BY_ITSELF,
         (lambda m: edited(m, lines=[(at / 6, line) for at, line in m.run.lines]), "slow enough"),
@@ -188,7 +204,7 @@ CASES = {
         (lambda m: without(m, LEFT), "left alone, and the log says why"),
         (lambda m: replace(m, apps=(NEW, NEW)), "as it was"))),
     "killed": (verdicts.killed_results, KILLED, (
-        UNTOUCHED, *BY_ITSELF,
+        UNTOUCHED, TOLD_NOTHING, *BY_ITSELF,
         (lambda m: without(m, f"starting {FIRST}"), "the move ran"),
         (lambda m: edited(m, status=0), "was killed before"),
         (lambda m: adding(m, checks.FIRST_START), "was killed before"),
@@ -198,13 +214,13 @@ CASES = {
         (lambda m: edited(m, journal=m.run.journal.replace("move-new", "exchange")), "nothing was there"),
         (lambda m: replace(m, kept=OLD), "no app was kept"))),
     "start 2": (lambda m: verdicts.failed_start_results(m, 2), START_2, (
-        UNTOUCHED,
+        UNTOUCHED, TOLD_NOTHING,
         (lambda m: edited(m, lines=lines(checks.FIRST_START)), "counted as start 2"),
         (lambda m: adding(m, CONFIRMED), "did not reach"),
         (lambda m: replace(m, apps=NOTHING_THERE), "still there"),
         (lambda m: edited(m, updates=IDLE), "still there"))),
     "start 3": (verdicts.rolled_back_results, ROLLED_BACK, (
-        UNTOUCHED,
+        UNTOUCHED, TOLD_NOTHING,
         (lambda m: edited(m, lines=lines("start 3 of build 200 after its install")), "it rolled back"),
         (lambda m: edited(m, status=0), "status 1"),
         (lambda m: replace(m, apps=(NEW, {}), places=MOVED.places), "the folder is empty"),

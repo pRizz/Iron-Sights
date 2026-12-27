@@ -38,13 +38,14 @@ static void testNewKeysReadBack(void)
     struct Case c;
     char path[TEST_PATH];
 
-    // Arrange: three paths as long as they can be
+    // Arrange: four paths as long as they can be
     setUp(&c, "zip-checkonly", "good");
     statePath(&c, path);
     memset(&written, 0, sizeof(written));
     longPath(written.no_swap, sizeof(written.no_swap), 'n');
     longPath(written.moved_to, sizeof(written.moved_to), 't');
     longPath(written.moved_from, sizeof(written.moved_from), 'f');
+    longPath(written.move_told, sizeof(written.move_told), 'k');
     written.no_swap_id = 18446744073709551615ULL;
     written.outcome = PORT_UPDATE_BLOCKED;
 
@@ -55,6 +56,7 @@ static void testNewKeysReadBack(void)
     // Assert
     CHECK(strcmp(read.no_swap, written.no_swap) == 0 && read.no_swap_id == written.no_swap_id);
     CHECK(strcmp(read.moved_to, written.moved_to) == 0 && strcmp(read.moved_from, written.moved_from) == 0);
+    CHECK(strcmp(read.move_told, written.move_told) == 0);
     CHECK(read.outcome == PORT_UPDATE_BLOCKED);
     CHECK(remove(path) == 0);
 }
@@ -78,7 +80,7 @@ static void testAStateWithoutTheNewKeys(void)
 
     // Assert
     CHECK(state.no_swap_id == 0);
-    CHECK(state.moved_to[0] == '\0' && state.moved_from[0] == '\0');
+    CHECK(state.moved_to[0] == '\0' && state.moved_from[0] == '\0' && state.move_told[0] == '\0');
     CHECK(state.last_check == 5 && state.newest == 200 && state.bad_build == 7 && state.outcome == 3);
     CHECK(strcmp(state.result, "r") == 0 && strcmp(state.no_swap, "/x/Iron Sights.app") == 0);
     CHECK(remove(path) == 0);
@@ -158,6 +160,27 @@ static void testAnEndedRunKeepsTheMove(void)
     // Assert
     state = readBack(&c);
     CHECK(state.last_check == c.env.now && moveKept(&state));
+}
+
+static void testAnEndedRunKeepsWhatThePlayerWasTold(void)
+{
+    static struct PortUpdateState state;
+    struct Case c;
+    char path[TEST_PATH];
+
+    // Arrange
+    setUp(&c, "zip-throttle", "older");
+    statePath(&c, path);
+    portUpdateStateRead(path, &state);
+    snprintf(state.move_told, sizeof(state.move_told), "/Apps of mine/Iron Sights.app");
+    CHECK(portUpdateStateWrite(path, &state));
+
+    // Act
+    CHECK(run(&c, 1) == PORT_UPDATE_UP_TO_DATE);
+
+    // Assert
+    state = readBack(&c);
+    CHECK(strcmp(state.move_told, "/Apps of mine/Iron Sights.app") == 0);
 }
 
 static void testTheMarkNamesPathAndNumber(void)
@@ -321,6 +344,7 @@ void runMoveTests(void)
     testAStateWithoutTheNewKeys();
     testAnOldBuildsDeclinedLineIsIgnored();
     testAnEndedRunKeepsTheMove();
+    testAnEndedRunKeepsWhatThePlayerWasTold();
     testTheMarkNamesPathAndNumber();
 #ifndef _WIN32
     bothWays(runSwaps);

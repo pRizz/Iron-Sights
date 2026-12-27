@@ -3,7 +3,8 @@ Task 8); that tool runs them. In all but the last, build 100 runs from a disk im
 WORK/run dir/image, and the folders a move may use are WORK/run dir/places/first and second, never a real
 Applications folder:
 
-    move           without asking: build 200 is placed in `first`, started and confirmed
+    move           without asking: build 200 is placed in `first`, started and confirmed, and tells the player
+                   so; its next start does not
     notify-move    in Notify: the launch finds build 200, holds nothing and moves nothing; at the next one the
                    page's button moves the app
     move-replace   `first` holds build 100: it is replaced, and kept until the legal screen
@@ -133,9 +134,11 @@ PRESS = {"GE_UPDATE_TEST_PRESS": "1"}
 # ---- the cases --------------------------------------------------------------------------------------
 
 def move(run, downloads: str) -> None:
-    with on_an_image(run):
+    with on_an_image(run) as layout:
         moved = play(run, downloads)
         judge(run, "move", moved, verdicts.move_results(moved))
+        moved = play(run, downloads, maybe_app=layout.destinations[0])
+        judge(run, "move, the moved app again", moved, verdicts.told_before_results(moved))
 
 
 def notify_move(run, downloads: str) -> None:

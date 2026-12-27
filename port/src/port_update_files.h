@@ -64,6 +64,7 @@ struct PortUpdateState {
     unsigned long long no_swap_id;   /* the marked app's inode number; 0 with no mark */
     char moved_to[PORT_UPDATE_PATH];    /* the app a move placed; "" for none */
     char moved_from[PORT_UPDATE_PATH];  /* the copy that placed it */
+    char move_told[PORT_UPDATE_PATH];   /* the moved_to the player was last told of (port_update_notice.h) */
 };
 
 void portUpdateStateRead(const char *path, struct PortUpdateState *state);

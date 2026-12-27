@@ -20,8 +20,8 @@
 #include "port_update_files.h"
 
 #define TEXT_LIMIT (1u << 20)
-/* state.txt at its largest: three paths, and everything else. */
-#define STATE_LIMIT (640 + 3 * PORT_UPDATE_PATH)
+/* state.txt at its largest: four paths, and everything else. */
+#define STATE_LIMIT (640 + 4 * PORT_UPDATE_PATH)
 
 int portUpdatePaths(const struct PortUpdateEnv *env, struct PortUpdatePaths *paths)
 {
@@ -70,6 +70,9 @@ void portUpdateStateRead(const char *path, struct PortUpdateState *state)
     if (!portUpdateKeyValue(text, "moved_from", state->moved_from, sizeof(state->moved_from))) {
         state->moved_from[0] = '\0';
     }
+    if (!portUpdateKeyValue(text, "move_told", state->move_told, sizeof(state->move_told))) {
+        state->move_told[0] = '\0';
+    }
     free(text);
 }
 
@@ -99,6 +102,7 @@ int portUpdateStateWrite(const char *path, const struct PortUpdateState *state)
     n = addKey(text, sizeof(text), n, "no_swap_id", id);
     n = addKey(text, sizeof(text), n, "moved_to", state->moved_to);
     n = addKey(text, sizeof(text), n, "moved_from", state->moved_from);
+    n = addKey(text, sizeof(text), n, "move_told", state->move_told);
     return n < sizeof(text) && portUpdateMakeParents(path) && portUpdateWriteFile(path, text, n);
 }
 

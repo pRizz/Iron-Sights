@@ -25,6 +25,7 @@
 #include "port_update_bundle_plan.h"
 #endif
 #include "port_update_gate.h"
+#include "port_update_notice.h"
 #include "port_update_run.h"
 #include "port_update_ui.h"
 
@@ -435,6 +436,7 @@ void portUpdateFrame(void)
     if (sStartMoved && inFrontEnd() && !busy()) {
         startMoved();
     }
+    portUpdateNoticeFrame();
 #ifdef GE_UPDATE_TEST
     portUpdateOfferTestFrame();
 #endif

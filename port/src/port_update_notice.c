@@ -1,0 +1,106 @@
+/* The rules of the pop-up that says the app was moved (port_update_notice.h,
+ * FORK-095 UPD-007). */
+#include <stdio.h>
+#include <string.h>
+
+#include "port_update.h"
+#include "port_update_notice.h"
+
+#define FADE_IN_FRAMES 20
+#define FADE_OUT_FRAMES 40
+
+int portUpdateNoticeOwed(const char *movedTo, const char *told, const char *running)
+{
+    return movedTo[0] != '\0' && strcmp(movedTo, running) == 0 && strcmp(movedTo, told) != 0;
+}
+
+int portUpdateNoticeAlpha(int frame)
+{
+    const int left = PORT_UPDATE_NOTICE_FRAMES - frame;
+
+    if (frame < 0 || left <= 0) {
+        return 0;
+    }
+    if (frame < FADE_IN_FRAMES) {
+        return 255 * frame / FADE_IN_FRAMES;
+    }
+    return left < FADE_OUT_FRAMES ? 255 * left / FADE_OUT_FRAMES : 255;
+}
+
+int portUpdateNoticeOldDeletable(const char *movedFrom)
+{
+    return movedFrom[0] != '\0' && !portUpdateStartsWith(movedFrom, "/Volumes/");
+}
+
+const char *portUpdateNoticePlace(const char *runsFrom)
+{
+    if (strcmp(runsFrom, "/Applications") == 0) {
+        return "Applications";
+    }
+    return strcmp(runsFrom, "~/Applications") == 0 ? "your Applications folder" : runsFrom;
+}
+
+const char *portUpdateNoticeHeading(void)
+{
+    return "MOVED TO APPLICATIONS";
+}
+
+void portUpdateNoticeBody(char *out, size_t size, const char *place, int oldDeletable)
+{
+    snprintf(out, size, "Iron Sights now runs from %s so it can update itself. %s"
+             "To turn updates off: Iron Sights > System > Updates",
+             place, oldDeletable ? "The old copy can be deleted. " : "");
+}
+
+/* The first space at or after AT, or the text's end. */
+static char *wordEnd(char *at)
+{
+    while (*at != '\0' && *at != ' ') {
+        at++;
+    }
+    return at;
+}
+
+/* Where the line that begins at AT ends: after as many words as fit, and one at
+ * least. */
+static char *lineEnd(char *at, int width, PortUpdateNoticeMeasure measure)
+{
+    char *end = wordEnd(at);
+
+    while (*end != '\0') {
+        char *next = wordEnd(end + 1);
+        const char kept = *next;
+        int fits;
+
+        *next = '\0';
+        fits = measure(at) <= width;
+        *next = kept;
+        if (!fits) {
+            break;
+        }
+        end = next;
+    }
+    return end;
+}
+
+int portUpdateNoticeWrap(char *text, int width, PortUpdateNoticeMeasure measure, const char **lines, int most)
+{
+    char *at = text;
+    int count = 0;
+
+    while (count < most && *at != '\0') {
+        char *end;
+
+        lines[count++] = at;
+        if (count == most) {
+            break;
+        }
+        end = lineEnd(at, width, measure);
+        at = end;
+        if (*end != '\0') {
+            *end = '\0';
+            at = end + 1;
+        }
+    }
+    return count;
+}

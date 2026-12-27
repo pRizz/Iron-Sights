@@ -20,6 +20,7 @@ PRESS_INSTALL = "test: GE_UPDATE_TEST_PRESS presses Install Build 200"
 SKIPPED_BAD = "up to date (skipping the rolled-back build: 200)"
 SKIPPED_HOLD = "the player skipped the launch's update"
 LEFT_ALONE = "left alone: "
+TOLD = "told the player of the move to "
 RESULT_SIZE = 160  # struct PortUpdateState's result
 # The state's time of the last check: 0 makes the next launch's due.
 LAST_CHECK = re.compile(r"^last_check=\d+$", re.MULTILINE)
@@ -147,13 +148,17 @@ def not_by_itself(evidence: checks.Evidence) -> dict:
     return {"no launch began a move by itself": bool(evidence.lines) and count(evidence, MOVING) == 0}
 
 
+def told_nothing(evidence: checks.Evidence) -> dict:
+    return {"the player was told of no move": count(evidence, TOLD) == 0}
+
+
 def nothing_moved(moved: Moved) -> dict:
     """What a run that must place and start nothing shows."""
     return {
         "nothing was placed and no folder was made": moved.places == names_of() and moved.apps == ({}, {}),
         "no other app was started": count(moved.run, "starting ") == 0 and moved.run.maybe_running is None,
         "nothing of the release is left in Data/Updates": not checks.leftovers(moved.run.updates),
-        **nothing_fetched(moved), **image_untouched(moved),
+        **nothing_fetched(moved), **image_untouched(moved), **told_nothing(moved.run),
     }
 
 
@@ -170,6 +175,8 @@ def became_results(moved: Moved, index: int, installed: str) -> dict:
             has_state(run, f"moved_to={app}", f"moved_from={moved.layout.app}", "outcome=4", state_result(installed)),
         "Data/Updates holds no release folder, no kept app and no journal":
             "state.txt" in run.updates and not checks.leftovers(run.updates) and not moved.kept,
+        "the player was told of the move once": count(run, TOLD) == 1 and says(run, f"starting {app}", f"{TOLD}{app}"),
+        "the state names the place the player was told of": has_state(run, f"move_told={app}"),
         **image_untouched(moved),
     }
 
@@ -182,9 +189,10 @@ def placed_results(moved: Moved, index: int, prelude: tuple, also_there: tuple =
     before, _, after = run.log.partition(prelude[-1])
     return {
         "the lines up to the download came in order": says(run, *prelude),
-        "then the signature check, the placing, the start, the first start and the confirmation":
+        "then the signature check, the placing, the start, the first start, the confirmation and the pop-up":
             bool(before) and checks.in_order(after + "\n", "signature check:", f"installed ({placed})\n",
-                                             f"starting {app}\n", checks.FIRST_START, checks.CONFIRMED),
+                                             f"starting {app}\n", checks.FIRST_START, checks.CONFIRMED,
+                                             f"{TOLD}{app}\n"),
         "the archive was downloaded once":
             sum(path.endswith("/" + ARCHIVE_NAME) for path in run.requests) == 1,
         "no other folder or app was made": moved.places == names_of(index, *also_there),
@@ -204,6 +212,16 @@ def move_results(moved: Moved) -> dict:
         **placed_results(moved, 0, unasked(moved, 0)),
         **moved_by_itself(moved, 0),
         "the signature was checked once": len(checks.SIGNATURE_TIME.findall(moved.run.log)) == 1,
+    }
+
+
+def told_before_results(moved: Moved) -> dict:
+    """The start of the moved app after the one that told the player."""
+    app = moved.layout.destinations[0]
+    return {
+        "the pop-up did not come again": bool(moved.run.state) and count(moved.run, TOLD) == 0,
+        "the state still names the move and the place the player was told of":
+            has_state(moved.run, f"moved_to={app}", f"move_told={app}"),
     }
 
 
@@ -291,7 +309,7 @@ def killed_results(moved: Moved) -> dict:
             checks.in_order(run.journal, f"\napp={app}\n", "old_id=0\n", "\nmove-new ", "\ninstalled")
             and "\nexchange " not in run.journal and "\nmove-old " not in run.journal,
         "no app was kept": not moved.kept,
-        **moved_by_itself(moved, 0), **image_untouched(moved),
+        **moved_by_itself(moved, 0), **image_untouched(moved), **told_nothing(run),
     }
 
 
@@ -302,7 +320,7 @@ def failed_start_results(moved: Moved, number: int) -> dict:
         "it did not reach the legal screen": "reached the legal screen" not in moved.run.log,
         "the new app and its journal are still there":
             bool(moved.run.new) and moved.apps[0] == moved.run.new and "journal.txt" in moved.run.updates,
-        **image_untouched(moved),
+        **image_untouched(moved), **told_nothing(moved.run),
     }
 
 
@@ -318,7 +336,7 @@ def rolled_back_results(moved: Moved) -> dict:
         "the state names build 200 as bad": has_state(run, "bad_build=200"),
         "the new app and the journal are gone": "state.txt" in run.updates and not checks.leftovers(run.updates),
         "player data is untouched": run.maybe_player == checks.PLAYER_BYTES,
-        **image_untouched(moved),
+        **image_untouched(moved), **told_nothing(run),
     }
 
 
