@@ -143,7 +143,7 @@ class Failures(unittest.TestCase):
         # Act
         with files, mock.patch.object(tool, "errors_to", return_value=contextlib.nullcontext()), \
                 mock.patch.object(package_macos, "make_bundle", return_value=mock.MagicMock()), \
-                mock.patch.object(tool, "sign_app"), mock.patch.object(tool, "write_release") as release, \
+                mock.patch.object(tool, "set_build"), mock.patch.object(tool, "sign_app"), mock.patch.object(tool, "write_release") as release, \
                 mock.patch.object(tool, "verifies", side_effect=[True, True, False]), \
                 self.assertRaises(tool.Stop) as caught:
             run.make_apps()
@@ -172,11 +172,13 @@ class Server(unittest.TestCase):
 
 
 class Dock(unittest.TestCase):
-    def problems(self, frames: int, visible: bool = False, listed: tuple = ()) -> tuple | None:
+    def problems(self, frames: int, visible: bool = False, listed: tuple = (), maybe_moved: tuple | None = None):
+        """dock_problems for a game LISTED so, which became another app, listed as MAYBE_MOVED, or stayed."""
         run = tool.Run(mock.Mock(visible=visible), Path("/work"), IDENTITY)
-        watch = tool.macos_platform_cases.Watch(Path("/x"), not visible, types=set(listed))
+        watches = [tool.macos_platform_cases.Watch(Path(path), not visible, types=set(types))
+                   for path, types in (("/x", listed), ("/moved", maybe_moved or ()))]
         with contextlib.redirect_stdout(io.StringIO()) as printed:
-            problems = run.dock_problems(watch, frames, False)
+            problems = run.dock_problems(watches, frames, False, None if maybe_moved is None else "/moved")
         self.assertEqual("SKIP" in printed.getvalue(), problems is None)
         return problems
 
@@ -185,6 +187,12 @@ class Dock(unittest.TestCase):
 
     def test_a_long_run_listed_in_the_background_is_none(self):
         self.assertEqual(self.problems(900, listed=("UIElement",)), ())
+
+    def test_an_app_the_run_became_is_watched_too(self):
+        background, dock = ("UIElement",), (tool.macos_platform_cases.FOREGROUND,)
+        self.assertEqual(self.problems(900, listed=background, maybe_moved=background), ())
+        self.assertEqual(len(self.problems(900, listed=background, maybe_moved=dock)), 1)
+        self.assertEqual(len(self.problems(900, listed=background, maybe_moved=())), 1)
 
     def test_a_short_or_visible_run_is_skipped(self):
         self.assertIsNone(self.problems(1))

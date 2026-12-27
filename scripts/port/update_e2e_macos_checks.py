@@ -20,13 +20,14 @@ PLAYER_FILE, PLAYER_BYTES = "Data/Saves/updater-check.txt", b"player data"
 # Beside every work folder's files: a folder with anything else in it is never emptied.
 MARKER = "made-by-update_e2e_macos.txt"
 SIGNATURE_TIME = re.compile(r"signature check: (\d+) ms")
-OLD_BUILD = 100
+OLD_BUILD, NEW_BUILD = 100, 200
 # Why the system refuses an app: a sound one of another signer does not meet the requirement
 # (errSecCSReqFailed), and one altered after signing is not what was sealed (errSecCSBadResource).
 OTHER_SIGNER, ALTERED = -67050, -67054
 
 LOOKING = "looking for a build to install at launch"
 RESTARTING = "restarting into the installed build"
+STARTING = ": starting /"  # the app a move placed or found, by its path
 FIRST_START = "start 1 of build 200 after its install"
 CONFIRMED = "build 200 reached the legal screen"
 REFUSED = "the new app's signature was refused:"
@@ -60,6 +61,11 @@ class Layout:
     @property
     def updates(self) -> Path:
         return self.data / "Data/Updates"
+
+    @property
+    def destinations(self) -> tuple:
+        """The apps a run may become by a move (update_e2e_macos_move_checks.py)."""
+        return ()
 
 
 def work_problem(work: Path) -> str | None:
@@ -98,9 +104,9 @@ def environment(inherited: dict, layout: Layout, rom: Path, downloads: str, fram
     return env
 
 
-def command(layout: Layout, *arguments: str) -> list:
-    """The game's command line: its executable in the app, never `open`."""
-    return [str(layout.app / PROGRAM), *arguments]
+def command(layout: Layout, *arguments: str, maybe_app: Path | None = None) -> list:
+    """The game's command line: its executable in the app, or in MAYBE_APP, never `open`."""
+    return [str((maybe_app or layout.app) / PROGRAM), *arguments]
 
 
 def processes_under(folder: Path, listing: str) -> dict:

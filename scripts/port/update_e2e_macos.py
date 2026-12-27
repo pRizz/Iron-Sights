@@ -3,7 +3,7 @@
     python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/update-test \\
         --define GE_MAC_UPDATER=ON --define GE_UPDATE_TEST=ON
     python3 scripts/port/update_e2e_macos.py --build build/mac/update-test --rom "$GE_ROM"
-        [--work build/mac/update-e2e] [--case NAME] [--identity WANTED] [--visible] [--keep]
+        [--work build/mac/update-e2e] [--case NAME] [--identity WANTED] [--shots N] [--visible] [--keep]
 
 It makes two apps from the test build with the packager's own functions, A and B, which has one more
 resource, and signs both with the login keychain's Apple Development identity. B's archive is served on
@@ -18,6 +18,8 @@ its own beside it. The cases (update_e2e_macos_checks.py has what each must show
     read-only   A in a folder that takes no writes: it only checks
     mission     a mission loaded before the swap keeps A; one started during it waits, then B starts
 
+and those of the move to another folder (UPD-007), which update_e2e_macos_move.py lists.
+
 Runs are hidden, silent and limited in time; only processes this tool started are ever killed, by number.
 Nothing is sent to Apple: the signatures carry no timestamp, and nothing is notarized. macOS may ask
 whether codesign may use the key: that is for the person at the Mac to answer. It is in no workflow, since
@@ -29,8 +31,10 @@ import contextlib
 import json
 import os
 from pathlib import Path
+import plistlib
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -45,6 +49,7 @@ import package_macos_archive as archive  # noqa: E402
 import package_macos_checks as package  # noqa: E402
 import update_e2e  # noqa: E402
 import update_e2e_macos_checks as checks  # noqa: E402
+import update_e2e_macos_move as move  # noqa: E402
 
 CODESIGN_SECONDS = 120
 POLL_SECONDS, WATCH_SECONDS, ORPHAN_SECONDS = 0.01, 0.25, 15
@@ -100,6 +105,12 @@ def sign_app(app: Path, identity: package_macos.Identity | None) -> None:
     codesign(app, identity, package.IDENTIFIER)
 
 
+def set_build(app: Path, build: int) -> None:
+    """Make APP, not signed yet, BUILD to whoever reads its Info.plist: a move asks a copy it finds."""
+    plist = app / "Contents/Info.plist"
+    plist.write_bytes(plistlib.dumps(dict(plistlib.loads(plist.read_bytes()), CFBundleVersion=str(build))))
+
+
 def verifies(app: Path) -> bool:
     return package.output("codesign", "--verify", "--deep", "--strict", app).returncode == 0
 
@@ -152,6 +163,7 @@ class Run:
         self.args, self.work, self.identity = args, work, identity
         self.layout = checks.Layout(work)
         self.results, self.output, self.count, self.requests = [], "", 0, []
+        self.answer_seconds = 0  # how long the server waits before each answer
 
     def make_apps(self) -> None:
         apps = {}
@@ -159,17 +171,20 @@ class Run:
             for name in ("a", "b"):
                 apps[name] = package_macos.make_bundle(self.args.build, self.work / f"app {name}")
         (apps["b"] / checks.NEW_FILE).write_bytes(b"from build 200\n")
+        for name, build in (("a", checks.OLD_BUILD), ("b", checks.NEW_BUILD)):
+            set_build(apps[name], build)
         for app in apps.values():
             sign_app(app, self.identity)
             if not verifies(app):
                 raise Stop(f"{app} does not verify as it was signed")
         self.old, self.new = archive.bundle_files(apps["a"]), archive.bundle_files(apps["b"])
-        self.app = apps["a"]
+        self.app, self.new_app = apps["a"], apps["b"]
         ad_hoc = self.work / "app b ad hoc" / archive.BUNDLE_NAME
         archive.write_bundle(self.new, ad_hoc)
         sign_app(ad_hoc, None)
         if not verifies(ad_hoc):
             raise Stop("the app signed ad hoc does not verify, so its refusal would show nothing")
+        self.foreign_app = ad_hoc
         notice = "Contents/Resources/LICENSE.txt"
         changed = dict(self.new)
         changed[notice] = (changed[notice][0] + b"altered after signing\n", False)
@@ -177,40 +192,50 @@ class Run:
                          (("good", self.new), ("ad hoc", archive.bundle_files(ad_hoc)), ("changed", changed))}
 
     def lay_out(self, mode: str) -> None:
-        """A as it is installed, with a data root that asks for MODE and holds a player's file."""
+        """A as it is installed, with new_run's folders."""
+        self.new_run(mode)
+        self.layout.app.parent.mkdir()
+        package_macos.run("ditto", self.app, self.layout.app)
+
+    def new_run(self, mode: str) -> None:
+        """An emptied run folder, with a data root that asks for MODE and holds a player's file."""
         layout = self.layout
         if layout.run.exists():
             shutil.rmtree(layout.run)
-        for folder in (layout.app.parent, layout.home, layout.data, layout.run / "icon cache"):
+        for folder in (layout.home, layout.data, layout.run / "icon cache"):
             folder.mkdir(parents=True)
-        package_macos.run("ditto", self.app, layout.app)
         (layout.data / "midas.ini").write_text(f"{lp64_play_run.WINDOWED_INI}[updates]\nmode={mode}\n")
         player = layout.data / checks.PLAYER_FILE
         player.parent.mkdir(parents=True)
         player.write_bytes(checks.PLAYER_BYTES)
 
     def play(self, downloads: str, *arguments: str, frames: int = FRAMES, kill_at_restart: bool = False,
-             extra: dict | None = None) -> checks.Evidence:
-        """Run the installed app to its end and return what it left. The restart is an exec, so it is
-        the same process; KILL_AT_RESTART ends it as that exec happens."""
+             extra: dict | None = None, maybe_app: Path | None = None, maybe_each_poll=None) -> checks.Evidence:
+        """Run the installed app, or MAYBE_APP, to its end and return what it left. The restart is an exec,
+        so it is the same process; KILL_AT_RESTART ends it as that exec happens. MAYBE_EACH_POLL is
+        called at every poll of the log once the new build has counted its first start."""
         layout = self.layout
+        if self.args.shots:
+            extra = {"GE_SHOT": str(self.args.shots), **(extra or {})}
         env = checks.environment(dict(os.environ), layout, self.args.rom, downloads, frames, self.args.visible, extra)
-        command = checks.command(layout, *arguments)
+        command = checks.command(layout, *arguments, maybe_app=maybe_app)
+        program = Path(command[0])
         self.count += 1
         self.requests.clear()
         output = self.work / f"output-{self.count:02}.log"
         tail = LogTail(layout.updates / "log.txt")
-        watch = macos_platform_cases.Watch(layout.app / checks.PROGRAM, not self.args.visible)
+        watches = [macos_platform_cases.Watch(path, not self.args.visible) for path in
+                   (program, *(app / checks.PROGRAM for app in layout.destinations if app != maybe_app))]
         deadline = time.monotonic() + 2 * lp64_play_run.timeout_seconds(frames)
         with output.open("wb") as sink:
             game = subprocess.Popen(command, cwd=layout.run, env=env, stdin=subprocess.DEVNULL, stdout=sink,
                                     stderr=subprocess.STDOUT)
         ended = threading.Event()
-        watcher = threading.Thread(target=self.sample, args=(watch, ended), daemon=True)
+        watcher = threading.Thread(target=self.sample, args=(watches, ended), daemon=True)
         watcher.start()
         maybe_running = None
         try:
-            maybe_running = self.follow(game, tail, deadline, kill_at_restart)
+            maybe_running = self.follow(game, command[0], tail, deadline, kill_at_restart, maybe_each_poll)
         finally:
             if game.poll() is None:
                 print(f"killing the game this tool started (process {game.pid}): it did not end in time")
@@ -220,36 +245,50 @@ class Run:
             watcher.join(30)
             self.end_children()
         tail.read()
+        self.keep_pictures("at the end")
         self.output = output.read_text(encoding="utf-8", errors="replace")
         for _, line in tail.lines:
             print(f"    {line}")
         return self.evidence(
             lines=tail.lines, status=game.returncode, frame_limit=macos_platform.FRAME_LIMIT_LINE in self.output,
-            maybe_dock_problems=self.dock_problems(watch, frames, kill_at_restart), maybe_running=maybe_running,
-            requests=tuple(self.requests))
+            maybe_dock_problems=self.dock_problems(watches, frames, kill_at_restart, maybe_running),
+            maybe_running=maybe_running, requests=tuple(self.requests))
 
-    def dock_problems(self, watch, frames: int, killed: bool) -> tuple | None:
-        """What the watch says; None, and a line that says so, for a run it cannot speak for: one shown
-        on purpose, or over so soon that it may never have been listed. A listing in the Dock always counts."""
+    def dock_problems(self, watches: list, frames: int, killed: bool, maybe_running: str | None) -> tuple | None:
+        """What the watches say, the started app's first; None, and a line that says so, for a run they cannot
+        speak for: one shown on purpose, or over so soon that it may never have been listed. A listing in the
+        Dock always counts, and MAYBE_RUNNING, an app the run became by a move, must have been listed too."""
         if not self.args.visible:
             seen_long_enough = frames >= WATCHED_FRAMES and not killed
-            problems = tuple(watch.problems(seen_long_enough))
+            problems = (*watches[0].problems(seen_long_enough),
+                        *(problem for watch in watches[1:] for problem in
+                          watch.problems(seen_long_enough and str(watch.program) == maybe_running)))
             if problems or seen_long_enough:
                 return problems
         print(f"SKIP the Dock is not checked: the run was {'shown' if self.args.visible else 'too short to sample'}")
         return None
 
     @staticmethod
-    def sample(watch, ended: threading.Event) -> None:
+    def sample(watches: list, ended: threading.Event) -> None:
         while not ended.wait(WATCH_SECONDS):
-            watch.sample()
+            for watch in watches:
+                watch.sample()
 
-    @staticmethod
-    def follow(game, tail: LogTail, deadline: float, kill_at_restart: bool) -> str | None:
-        """Read the log until GAME ends or the DEADLINE passes; with KILL_AT_RESTART, kill the game as
-        the kernel says it has replaced its program. Returns the program GAME's process ran when the
-        new build had counted its first start, or None."""
+    def keep_pictures(self, which: str) -> None:
+        """Move the pictures written so far to a folder of this run's own: the restarted game numbers its
+        own from the start again, over them."""
+        for picture in self.layout.run.glob("shot_*.bmp"):
+            folder = self.work / "pictures" / f"{self.count:02} {which}"
+            folder.mkdir(parents=True, exist_ok=True)
+            picture.rename(folder / picture.name)
+
+    def follow(self, game, program: str, tail: LogTail, deadline: float, kill_at_restart: bool,
+               maybe_each_poll=None) -> str | None:
+        """Read the log until GAME, started as PROGRAM, ends or the DEADLINE passes; with KILL_AT_RESTART,
+        kill the game as the kernel says it has replaced its program. Returns the program GAME's process ran
+        when the new build had counted its first start, or the other one it became by a move; or None."""
         maybe_queue = maybe_running = None
+        counted = False
         if kill_at_restart:
             maybe_queue = select.kqueue()
             maybe_queue.control([select.kevent(game.pid, select.KQ_FILTER_PROC, select.KQ_EV_ADD,
@@ -261,8 +300,16 @@ class Run:
                 game.kill()
                 game.wait()
             tail.read()
-            if maybe_running is None and any(checks.FIRST_START in line for _, line in tail.lines):
+            was_counted, counted = counted, any(checks.FIRST_START in line for _, line in tail.lines)
+            if counted and not was_counted:
+                self.keep_pictures("before the restart")
+            if counted and maybe_each_poll is not None:
+                maybe_each_poll()
+            if maybe_running is None and counted:
                 maybe_running = program_of(game.pid)
+            elif maybe_running is None and any(checks.STARTING in line for _, line in tail.lines):
+                now = program_of(game.pid)
+                maybe_running = now if now.startswith("/") and now != program else None
         if maybe_queue is not None:
             maybe_queue.close()
         return maybe_running
@@ -302,11 +349,11 @@ class Run:
             print(f"{'PASS' if passed else 'FAIL'} {part}: {name}", flush=True)
             self.results.append((part, name, passed))
 
-    def times(self, part: str, evidence: checks.Evidence) -> None:
+    def times(self, part: str, evidence: checks.Evidence, since: str = checks.RESTARTING) -> None:
         for match in checks.SIGNATURE_TIME.finditer(evidence.log):
             print(f"time {part}: signature check {match[1]} ms")
         for name, text in (("its first line", checks.FIRST_START), ("the legal screen", checks.CONFIRMED)):
-            seconds = checks.seconds_between(evidence.lines, checks.RESTARTING, text)
+            seconds = checks.seconds_between(evidence.lines, since, text)
             if seconds is not None:
                 print(f"time {part}: from the restart to {name} {seconds:.2f} s")
 
@@ -376,14 +423,15 @@ class Run:
 
 CASES = {"automatic": ("good", Run.automatic), "notify": ("good", Run.notify), "rollback": ("good", Run.rollback),
          "refused": ("ad hoc", Run.refused), "changed": ("changed", Run.changed),
-         "read-only": ("good", Run.read_only), "mission": ("good", Run.mission)}
+         "read-only": ("good", Run.read_only), "mission": ("good", Run.mission),
+         **{name: ("good", case) for name, case in move.CASES.items()}}
 
 
 def run_case(run: Run, name: str) -> None:
     release, case = CASES[name]
     folder, began = run.releases[release], time.monotonic()
     print(f"--- {name}", flush=True)
-    server, downloads = update_e2e.serve(folder, 0, run.requests)
+    server, downloads = update_e2e.serve(folder, 0, run.requests, lambda: time.sleep(run.answer_seconds))
     try:
         shutil.copyfile(folder / "build-info.json", folder / INFO_NAME)
         case(run, downloads)
@@ -416,6 +464,8 @@ def prepare(args) -> Run:
               if Path(program).name == package.EXECUTABLE}
     if others:
         raise Stop(f"a game runs from this checkout's build folders: {others}")
+    if os.path.ismount(move.mount_point(work)):
+        raise Stop(f"an image of an earlier run is still attached: hdiutil detach '{move.mount_point(work)}'")
     identity = find_identity(args.identity)
     if work.exists():
         shutil.rmtree(work)
@@ -433,12 +483,16 @@ def main(argv=None) -> int:
     parser.add_argument("--work", type=Path, default=checks.ROOT / "build/mac/update-e2e")
     parser.add_argument("--case", choices=tuple(CASES), action="append", help="one case (repeatable; default: all)")
     parser.add_argument("--identity", default="Apple Development:", help="the identity, by name or SHA-1")
+    parser.add_argument("--shots", type=int, default=0, metavar="N",
+                        help="a picture of every Nth frame, in WORK/pictures (keep them with --keep)")
     parser.add_argument("--visible", action="store_true", help="show the game's window and its Dock icon")
     parser.add_argument("--keep", action="store_true", help="keep WORK on success")
     args = parser.parse_args(argv)
     if sys.platform != "darwin":
         parser.error("the Mac's updater is run on a Mac")
     args.build, args.rom = args.build.resolve(strict=True), args.rom.resolve(strict=True)
+    # A deadline's SIGTERM must still kill the game and detach the image, as every finally here does.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(128 + signal.SIGTERM))
     began = time.monotonic()
     try:
         run = prepare(args)

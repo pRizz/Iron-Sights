@@ -863,7 +863,7 @@ export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
 python3 scripts/port/macos_build.py --work build/mac/deps --output build/mac/update-test \
     --define GE_MAC_UPDATER=ON --define GE_UPDATE_TEST=ON
 
-# Seven cases, hidden (about 2 min 30 s).
+# Fourteen cases, hidden (about 5 minutes).
 python3 scripts/port/update_e2e_macos.py --build build/mac/update-test --rom "$ROM" \
     --work build/mac/update-e2e
 ```
@@ -879,13 +879,27 @@ The tool makes two apps from the tree and serves the second, as build 200,
 on 127.0.0.1. The first is run as build 100 from `run dir/apps` in the work
 folder, with a home and a data root of its own there. The cases are
 `automatic`, `notify`, `rollback`, `refused`, `changed`, `read-only` and
-`mission`; `--case NAME` runs one and may be repeated. Each check prints a
+`mission`, and the seven of the move to an Applications folder below;
+`--case NAME` runs one and may be repeated. Each check prints a
 `PASS` or `FAIL` line and the last line counts them. `--visible` shows the
 window; `--keep` keeps the work folder, which is otherwise deleted when
-every check passes. That folder must be below `build/`, in no Applications
+every check passes; `--shots N` writes a picture of every Nth frame to its
+`pictures` folder (ROM-derived: never commit one). That folder must be below `build/`, in no Applications
 folder, and new or made by this tool, which empties it. The tool refuses to
 start while a game runs from this checkout's build folders. It is in no
-workflow; `test_update_e2e_macos.py`, which signs and starts nothing, is.
+workflow; `test_update_e2e_macos.py` and `test_update_e2e_macos_move.py`,
+which sign and start nothing, are.
+
+The move's cases (UPD-007) are `move`, `declined`, `move-replace`,
+`move-start`, `move-foreign`, `move-rollback` and `press-install`;
+`update_e2e_macos_move.py` says what each does. In all but the last the game
+runs from a disk image, attached read-only and unlisted at `run dir/image`
+and detached when the case ends, also when the tool is stopped by SIGTERM.
+After a SIGKILL it can stay attached; the next run then stops and names the
+command that detaches it. The folders a move may use are `run dir/places/first`
+and `second`, given in `GE_UPDATE_TEST_APPS`; no case touches a real
+Applications folder. `GE_UPDATE_TEST_ANSWER` answers the question and
+`GE_UPDATE_TEST_PRESS` presses the page's button.
 
 Three variables that only a `GE_UPDATE_TEST` build reads place a mission's
 load against the swap. `GE_UPDATE_TEST_ASK_MS` holds the worker before it

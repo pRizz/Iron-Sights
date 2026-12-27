@@ -2167,8 +2167,8 @@ build starts next time: this copy's next start is still the old build.
 folder, the rule checks its signature, on the game's thread: at boot in every
 mode, for a copy that cannot replace itself, once more if a refused swap makes
 it one, and again when the held check is collected. The end-to-end runs took 9
-to 11 ms for a check of the whole app on the worker's thread; on the game's
-thread it was not timed.
+to 11 ms for a check of the whole app on the worker's thread. On the game's
+thread Task 8's recorded full run took 16 to 28 ms a check.
 
 When the moved app cannot be started, the log says `cannot start <app>; this
 copy keeps running`. The legal screen goes on as usual, and the page shows
@@ -2231,9 +2231,8 @@ itself", so nothing is held, asked or offered.
 
 *Not shown by any run.* No input device answers in a hidden run, and the
 Updates page cannot be opened in one: its button's action was run by the test
-switch, and its lines were only read in the code. Nobody has seen the question
-on screen yet, so whether its lines are clear of those above and below rests
-on the sizes measured in a picture of the legal screen without it. A moved app
+switch, and its lines were only read in the code. The question was first seen
+in Task 8's picture, below. A moved app
 that cannot be started, and a move that ends in a mission, were not run.
 
 Files: the new [`port_update_offer.c`](../port/src/port_update_offer.c) (the
@@ -2270,3 +2269,76 @@ next time.` On the Mac, `test_update.sh`, `test_macos_host.sh`,
 `update_e2e_macos.py` (139 of 139 checks, on a rebuilt tree) and
 `macos_harnesses.sh` (70 passed, 2 skipped by name, 0 failed) gave the same
 results again. No run of these presses the button or waits for a mission.
+
+**UPD-007 Task 8: the end-to-end run of the move (2026-12-27).** The real
+game has now moved itself, hidden, in the test build and between folders of
+the work folder. `update_e2e_macos.py` has seven more cases, in
+[`update_e2e_macos_move.py`](../scripts/port/update_e2e_macos_move.py), with
+what each must show in
+[`update_e2e_macos_move_checks.py`](../scripts/port/update_e2e_macos_move_checks.py).
+In all but the last, build 100 runs from a disk image attached read-only and
+unlisted inside the work folder, and a move may use two folders there, `first`
+and `second`, given in `GE_UPDATE_TEST_APPS`.
+
+| Case | Checks | What it shows |
+|---|---|---|
+| `move` | 19 | Yes: build 200 is placed in the empty `first`, started by the same process, and confirmed at the legal screen. The image's app is unchanged; the state names both places; no release folder stays. |
+| `declined` | 50 | Not now: nothing is fetched and the answer is kept. The next launch checks, asks nothing and does not hold the legal screen. On the third the page's button, Move and Update, moves the app as `move` does. |
+| `move-replace` | 20 | Build 100 in `first` is replaced. It is kept whole as the new build counts its first start, is there as long as the journal is, and is gone after the legal screen. |
+| `move-start` | 17 | Build 200 already in `first` is started. The archive is never asked for, and no journal is made. |
+| `move-foreign` | 19 | Another signer's app in `first` is left alone, byte for byte, with the reason in the log; the new one goes to `second`, a folder the move makes. |
+| `move-rollback` | 44 | The placed app is killed as it begins and twice ends before the legal screen. Its third start takes it away, leaves `first` empty and ends with status 1, since there is nothing to restart into. The image's copy then skips build 200 and asks nothing. |
+| `press-install` | 18 | In Notify, a copy that can replace itself: the page's Install updates it in place. |
+
+The full run of the fourteen cases passed 326 of 326 checks in 319 s: the 139
+of the earlier seven, and 187 of these. From the start of the placed app to
+its first line took 0.04 to 0.06 s and to the legal screen 0.60 to 0.66 s. No
+defect of the game was found, and nothing under `port/` changed. The run used
+the test tree built before this work was rebased onto newer achievements code.
+
+How long the replaced app is kept is judged by order, not by time. The
+confirmation removes the journal before the kept app and logs its line after
+both. From the first start on, each poll of the log looks for the kept app and
+then for the journal; a kept app missing while the journal stands went too
+early. A run that deleted it 0.2 s after the first start failed that check
+alone.
+
+Each test app now carries its build, 100 or 200, in its `Info.plist`, written
+before it is signed. That a launch does not hold the legal screen is shown by
+tapping B (`GE_AUTOBTN`) while the local server delays its answers: a held
+check logs that the player skipped it. A run by hand with a held check logged
+exactly that, so the taps do arrive. An image still attached from a killed run
+stops the next one with the command that detaches it; SIGTERM detaches it.
+
+*The question's picture.* A hidden `move` run with the new `--shots 20` gave
+whole pictures of 640x480. All four lines are whole and well inside the
+screen's sides, so the third was not split. They name the keyboard's and
+mouse's controls: `Enter or click: move to Applications and update` and `Esc
+or right-click: not now`. They touch nothing of the original screen: five rows
+of the picture are clear below "Suitable only for 1-4 persons", three above
+the music credits, and the first line starts about 25 pixels right of the
+signature's end. Among themselves they are set very close: a tail of
+"Applications" meets the top of "right-click" below it, and the comma of the
+first line the "d" of "update". They can be read; the spacing was left as it
+is. Other text styles, sizes of window and a controller's names were not
+looked at.
+
+*Seen, and left.* The state's `result=` holds 159 characters, so `placed build
+200 at <app>` is cut there for a long path. It is only a description;
+`moved_to` has the whole path.
+
+*Still not run.* No input device gave an answer in any run, and nobody has
+opened the Updates page in one: the test switches answered and pressed. Also
+not run: a visible run; a real Applications folder; a standard account; a
+translocated copy; a move that ends in a mission; a moved app that cannot be
+started.
+
+Files: the two above and
+[`test_update_e2e_macos_move.py`](../scripts/port/test_update_e2e_macos_move.py),
+17 tests that sign and start nothing, in CI's tests job; for every check of
+every case one of them holds a piece of evidence that fails it. Changed:
+`update_e2e_macos.py` (the cases, `--shots`, SIGTERM, the Dock watched for the
+moved app too), `update_e2e_macos_checks.py`, `test_update_e2e_macos.py` (56
+tests), `update_e2e.py`, whose `serve` can wait before an answer,
+`windows-release.yml` and the guide. The Windows run of `update_e2e.py` was
+not repeated.

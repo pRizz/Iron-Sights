@@ -67,17 +67,23 @@ def lay_out(work, exe, rom, mode):
     return install, release
 
 
-def serve(release, slow, maybe_requests=None):
+def serve(release, slow, maybe_requests=None, maybe_before=None):
     """Serves RELEASE so that DOWNLOADS/latest/download/X and DOWNLOADS/download/TAG/X are its files.
 
     With slow, the package goes out in pieces over that many seconds. The path of each request
-    answered is added to the list MAYBE_REQUESTS, when one is given."""
+    answered is added to the list MAYBE_REQUESTS, when one is given, and MAYBE_BEFORE, when given, is
+    called before each answer."""
     import functools
     import http.server
 
     class Handler(http.server.SimpleHTTPRequestHandler):
         def translate_path(self, path):
             return str(release / Path(path.split("?")[0]).name)
+
+        def do_GET(self):
+            if maybe_before is not None:
+                maybe_before()
+            super().do_GET()
 
         def copyfile(self, source, outputfile):
             if not slow or not self.path.endswith(PACKAGE):
