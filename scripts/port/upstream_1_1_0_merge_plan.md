@@ -164,10 +164,10 @@ conflict in game files and has nothing to do with features.
   `SDL_RWops` in the weapon icon cache; and the vendored `imgui_impl_sdl2`
   of Pose Lab and Rumble Lab.
 
-**Not measured.** Whether the remote's Menu reaches tvOS through SDL3, how
-the remote and a controller arrive, and anything on the real Apple TV.
-These wait for
-the owner's sittings, which UPS-000's plan lists. How much of upstream's
+**Not measured.** On the real Apple TV: SDL3 with the patch's Menu hunk
+rewritten for it, whether the game's `remote` term still matches the remote
+as SDL3 reports it, a message box before the window, and the background's
+events and the tone, which the simulator answered. How much of upstream's
 new code fails the fork's 64-bit gate. What upstream's HD Font, on-screen
 keyboard, adaptive triggers, crash reports and render thread do beside the
 fork's own; the study read their names and sizes, not their code.
@@ -185,23 +185,28 @@ answer and what UPS-004 must still measure on the game itself.
 the Mac, SDL3 3.4.18 builds as the release's SDL2 does; an OpenGL 4.1
 context draws from a second thread under the same dispatch hint; the
 `NSWindow` comes from a window property; a float framebuffer comes back
-float and keeps values above 1.0; and a hidden window draws a whole
-picture. On Apple TV, in the simulator, SDL3 starts with no patch: it has
-scene support of its own, so a window appears and a message box shows
-before any window, and the background's events arrive, each twice. **One
-question that stops the merge was answered "no" there:** SDL3's CMake build
-leaves OpenGL ES out on tvOS, the only OpenGL Apple TV has. With two
-compile definitions and no change to SDL3's files it is there and draws,
-and the owner decided that the merge goes on with that build setting
-(decision 10). At the owner's sitting on the Mac the system's fullscreen,
-entered by the program and by the green button, reports its state and can
-be left; and keyboard, relative mouse, a DualSense with rumble and a
-trigger effect, the clipboard, a two-button message box and a dropped file
-all work. Values above 1.0 show brighter on the Mac's HDR display once the
-layer's switch is set with frames on the screen: the screen's headroom rose
-from 1.20 to 4.00, as FORK-082 measured through SDL2. Set before the first
-frame, the switch did nothing, which UPS-004 checks for a game started with
-HDR Output saved on.
+float and keeps values above 1.0; and a hidden window draws a whole picture.
+On Apple TV, in the simulator, SDL3 starts with no patch: it has scene
+support of its own, so a window appears and a message box shows before any
+window, and the background's events arrive, each twice. **One question that
+stops the merge was answered "no" there:** SDL3's CMake build leaves OpenGL
+ES out on tvOS, the only OpenGL Apple TV has. With two compile definitions
+and no change to SDL3's files it is there and draws, and the owner decided
+that the merge goes on with that build setting (decision 10). At the owner's
+sitting on the Mac the system's fullscreen, entered by the program and by
+the green button, reports its state and can be left; and keyboard, relative
+mouse, a DualSense with rumble and a trigger effect, the clipboard, a
+two-button message box and a dropped file all work. Values above 1.0 show
+brighter on the Mac's HDR display once the layer's switch is set with frames
+on the screen: the screen's headroom rose from 1.20 to 4.00, as FORK-082
+measured through SDL2. Set before the first frame, the switch did nothing,
+which UPS-004 checks for a game started with HDR Output saved on. At the
+owner's sitting on the real Apple TV a window appears with no patch, OpenGL
+ES 3.0 draws with the two definitions, and the remote and a DualSense each
+arrive as a gamepad. **The remote's Menu stays in the program with the hint
+set:** SDL3's view, like SDL2's, passes a press on to UIKit only while text
+input is active, so the second hunk of `sdl2-scene.patch` is still needed,
+rewritten for SDL3. That is recorded and is not a stop.
 
 ## Approaches
 
@@ -483,6 +488,10 @@ written to them; do not reopen them without the owner.
   with `SDL_VIDEO_OPENGL_ES` and `SDL_VIDEO_OPENGL_ES2` defined on the
   compiler's command line (decision 10); where in `tvos_build.py` is the
   builder's.
+- Apple TV's patch for SDL3. Of the three hunks of `sdl2-scene.patch` only
+  the second, which passes the remote's Menu to UIKit while the hint is
+  set, is still needed (UPS-000, T4); where the rewritten patch lives and
+  how `tvos_build.py` applies it is the builder's.
 - Which of the fork's `TARGET_N64` guards are removed with upstream's.
 
 ## Milestone status
@@ -492,7 +501,7 @@ mark a milestone done without it.
 
 | ID | Status | Notes |
 |---|---|---|
-| UPS-000 | In progress: the Apple TV sittings to hold | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe was run on the Windows laptop, in the owner's Chrome and on the owner's tablet against SDL3 3.4.2 and 3.4.18: B1 to B8 are answered with no stop, B8 says pin 3.4.18, and the game sets its canvas size after creating the window. The Mac and Apple TV probes were written and run on the owner's Mac that day against 3.4.18 built as the fork builds SDL2, the Mac's hidden and Apple TV's in the simulator. Mac: M1 to M8 are all answered yes with no stop, M1, M2, M3, M6 and M7 by the hidden run and M4, M5 and M8 at the owner's sitting; M4 needs the layer's switch set once frames are shown (headroom 1.20 to 4.00, and the owner saw it brighter). Apple TV: T1, T2, T3 and T5 yes with no patch, T7's virtual gamepad yes, T8 yes by its queue. **T6 was a stop:** SDL3's CMake build has no OpenGL ES on tvOS; with two compile definitions and no source change it has, and the owner decided the merge goes on with that (decision 10). Waiting for the owner's sitting on the real Apple TV, one command in the plan: T4, T7's remote and controller, T8 by ear and every question on the device, where nothing has run. The simulator cannot answer T4: the remote's press never reaches the program while the Mac's keyboard is attached, through SDL2 as through SDL3. `build/sdl3-probe` is kept on the Mac for them. |
+| UPS-000 | Done (2026-12-27) | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe was run on the Windows laptop, in the owner's Chrome and on the owner's tablet against SDL3 3.4.2 and 3.4.18: B1 to B8 are answered with no stop, B8 says pin 3.4.18, and the game sets its canvas size after creating the window. The Mac and Apple TV probes were written and run on the owner's Mac that day against 3.4.18 built as the fork builds SDL2, the Mac's hidden and Apple TV's in the simulator. Mac: M1 to M8 are all answered yes with no stop, M1, M2, M3, M6 and M7 by the hidden run and M4, M5 and M8 at the owner's sitting; M4 needs the layer's switch set once frames are shown (headroom 1.20 to 4.00, and the owner saw it brighter). Apple TV: T1, T2, T3 and T5 yes with no patch, T7's virtual gamepad yes, T8 yes by its queue. **T6 was a stop:** SDL3's CMake build has no OpenGL ES on tvOS; with two compile definitions and no source change it has, and the owner decided the merge goes on with that (decision 10). At the owner's sitting on the real Apple TV, T2, T6 and T7 are yes (the remote and a DualSense each arrive as a gamepad) and **T4 is no with the hint set**: Menu reached the program, which stayed in the foreground, so the second hunk of `sdl2-scene.patch` is still needed, rewritten for SDL3; recorded, not a stop. T3, the background's events and the tone were asked in the simulator only, and the simulator could not answer T4. Left for the Apple TV stage to check on the game: the rewritten hunk, and whether the `remote` term still matches the remote as SDL3 reports it. `build/sdl3-probe` is deleted from the Mac. |
 | UPS-001 | Not started | |
 | UPS-002 | Not started | |
 | UPS-003 | Not started | |

@@ -8,9 +8,9 @@ browser, the Mac and Apple TV, what the fork's SDL2 code does there today.
 None of them is the game, and none contains game code, ROM data or the
 game's assets.
 
-**Status:** in progress: the Mac's questions are all answered, one stop was
-decided by the owner, and Apple TV's sittings are to hold. Drafted on
-2026-12-27 and accepted by the owner the same day, who
+**Status:** done on 2026-12-27: every question is answered, one stop was
+decided by the owner (T6), and one "no" is recorded with no stop (T4).
+Drafted on 2026-12-27 and accepted by the owner the same day, who
 asked for it to be carried out ("Do step 2, then stop: UPS-000: build and
 run the probes"); the decisions below are this plan's recommendations. The
 owner allowed each SDL3 download when asked, the Mac's included.
@@ -22,9 +22,8 @@ Planned from the merge plan's measurements and a reading of
 `port/src/port_tvos.m` and `port/src/port_tvos_remote.c` on `main` at
 `2f0e4b90`.
 
-Where it stands: Tasks 1 to 4 are done as far as a program can do them
-alone, and Task 5's record is written
-([What the probes found](#what-the-probes-found)). The browser probe was
+Where it stands: Tasks 1 to 5 are done, and the record is under
+[What the probes found](#what-the-probes-found). The browser probe was
 run on the Windows laptop, in the owner's Chrome there and on the owner's
 tablet; B1 to B8 are answered, none of them a stop. The Mac and Apple TV
 probes were written and run on the owner's Mac the same day, the Mac's with
@@ -45,11 +44,16 @@ game sets it, once frames are on the screen, the screen's headroom rose
 from 1.20 to 4.00 and the owner saw the half drawn at 2.0 brighter. So M4
 is yes, and M1 to M8 are all answered with no stop.
 
-Still to do, all of it the owner's: a sitting with the simulator and with
-the real Apple TV (T4, T7's remote and controller, T8 by ear, and
-everything on the real device). Each is one command, given with its steps
-under what the probes found. The built probes are kept in
-`build/sdl3-probe` for them, and that folder is deleted when they are held.
+The owner held Apple TV's sitting on the real Apple TV the same day, with
+its remote and a DualSense. T2, T6 and the virtual gamepad are answered yes
+there too, and the remote and the DualSense each arrive as a gamepad (T7).
+**T4 is "no" with the hint set:** Menu reached the program and did not go to
+the Home screen, so the second hunk of `sdl2-scene.patch` is still needed,
+rewritten for SDL3; that is recorded and is not a stop. With the hint clear
+Menu reaches the program, as the remote's button b. The simulator could not
+answer T4. Not asked on the real Apple TV: T3, the background's events (T5)
+and the tone (T8), which rest on the simulator. `build/sdl3-probe` was
+deleted from the Mac once the sittings were held.
 
 **Done when** every question in the three tables below has an answer of
 "yes", "no" or "yes, with this change", each with its evidence, written
@@ -389,9 +393,9 @@ The headroom rose from 1.20 to 4.00, first within a tenth of a second of
 the switch, and the owner saw the right half brighter; the two lines are in
 the table's M4 row. That is the figure FORK-082 measured through SDL2 on
 this Mac, so HDR Output's two needs of the window, a float framebuffer and
-the layer's switch, both hold through SDL3. Its lines are kept in
-`build/sdl3-probe/mac/sitting-hdr.txt`. No SDL2 control was built, since
-the answer is yes.
+the layer's switch, both hold through SDL3. Its lines were kept in
+`build/sdl3-probe/mac/sitting-hdr.txt`, local, until that folder was
+deleted. No SDL2 control was built, since the answer is yes.
 
 The sitting's window is titled "SDL3 probe" and makes a sound at its last
 step. Its title and the Terminal say what each step wants; a step waits
@@ -412,7 +416,8 @@ three minutes and S skips it. The steps, in order:
    printed.
 9. The tone: Y or N for whether it was heard.
 
-The lines are kept in `build/sdl3-probe/mac/sitting.txt`.
+The lines were kept in `build/sdl3-probe/mac/sitting.txt`, local, until
+that folder was deleted.
 
 ### Apple TV, in the simulator (2026-12-27)
 
@@ -434,14 +439,14 @@ saying which, both builds printed it.
 
 | # | Answer | What it rests on |
 |---|---|---|
-| T1 | Yes | `builder: T1: build/sdl3-probe/tvos/appletvsimulator-cmake/lib/libSDL3.a for appletvsimulator is arm64, minos 17.0, 3631464 bytes` and `builder: T1: build/sdl3-probe/tvos/appletvos-cmake/lib/libSDL3.a for appletvos is arm64, minos 17.0, 3601792 bytes`. The probe links against the simulator's and runs; the device's was built and linked into an app, which is not yet signed or run (below). |
+| T1 | Yes | `builder: T1: build/sdl3-probe/tvos/appletvsimulator-cmake/lib/libSDL3.a for appletvsimulator is arm64, minos 17.0, 3631464 bytes` and `builder: T1: build/sdl3-probe/tvos/appletvos-cmake/lib/libSDL3.a for appletvos is arm64, minos 17.0, 3601792 bytes`. The probe links against the simulator's and runs; the device's was built, linked into an app and signed at the owner's own run of the command, and that app ran on the real Apple TV (its sitting, below). |
 | T2 | Yes | `probe: T2: yes: with no patch the UIWindow is there, in a window scene 1 (activation state 0, 0 is foreground active), hidden 0, key 1, 1920x1080 points and 3840x2160 pixels; 1 scene(s) connected`, and the screenshots show the picture filling the screen. SDL3 3.4.18 has scene support of its own (`SDLUIKitSceneDelegate`), so the patch's first hunk has nothing to be rewritten for. |
 | T3 | Yes | `probe: T3: yes: with no patch and no SDL window, the alert "SDL3 probe" is presented in a window of the app's scene (activation state 0), hidden 0, key 1, level 2000`, and the screenshot shows the box with its two buttons. The patch's third hunk has nothing to be rewritten for. |
-| T4 | Waits for the sitting on the real Apple TV; the simulator cannot answer it | It needs a press of Menu, and in the simulator the remote's press never reached the program (below). Read and not run: `SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS` keeps its name and sets `controllerUserInteractionEnabled` on SDL3's view controller, but SDL3's view passes a press on to UIKit only while text input is active (`SDL_uikitview.m`, `pressesBegan`). So the patch's second hunk is probably still needed, rewritten for SDL3; the sitting's green screen says. |
+| T4 | **No** with the hint set, as released; yes with it clear, as the remote's button. Recorded: the patch's second hunk is still needed | On the real Apple TV (its sitting, below). Hint clear: `probe: T4-clear: yes: with SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS clear the press reached the program as gamepad button 1 (b) from "Remote"`. Hint set, with Menu pressed twice: `probe: event: with the hint set the press reached the program as gamepad button 1 (b) from "Remote"`, then `probe: T4-set: no: with SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS set the press reached the program and it was still in the foreground 3 s later`, and no background event came. `SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS` keeps its name and sets `controllerUserInteractionEnabled` on SDL3's view controller, but SDL3's view passes a press on to UIKit only while text input is active (`SDL_uikitview.m`, `pressesBegan`), as SDL2's does without the patch. The simulator could not answer it (below). |
 | T5 | Yes | `probe: note: main was called through SDL3's entry point, mode ""`, then `probe: T5: yes: main ran through SDL_main.h and SDL_RunApp; the background's events arrived in this order: did-foreground x2, will-background x2, did-background x2, will-foreground x2, did-foreground x2`. `SDL3/SDL_main.h` supplies the entry point in the header, so there is no `libSDL2main.a` to link. Each event arrives twice (below). |
 | T6 | No as released; yes, with this change. **A stop, decided by the owner: the merge goes on with the change** | As released: `builder: T1: ... CMake's SDL_OPENGLES is forced off (not in the cache); UIKit_GL_CreateContext is not defined`, and `probe: T6: no: no window with an OpenGL ES 3.0 context: OpenGL support is either not configured in SDL or not available in current SDL video driver (uikit) or platform`. With `-DSDL_VIDEO_OPENGL_ES=1 -DSDL_VIDEO_OPENGL_ES2=1` added to the compiler flags: `probe: T6: yes: GL OpenGL ES 3.0 APPLE-24.0.2; 258 frames drawn and swapped in 3 s into framebuffer 1 (SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER); the triangle's pixel is 90,90,74; SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER is a UIWindow whose root view is a SDL_uikitopenglview with a CAEAGLLayer`, and `probe: note: T6: 20 of 20 frames drawn and swapped on a second thread with events pumped on the main thread`. The screenshot shows the triangle. See "The stop" below. |
-| T7 | The virtual gamepad yes; the rest waits for the sitting | `probe: T7-virtual: yes: SDL_AttachVirtualJoystick -> id 4, opened 1, values set 1; it arrived as a gamepad 1, its button 0 as SDL_GAMEPAD_BUTTON_SOUTH 1 and its axis 0 as SDL_GAMEPAD_AXIS_LEFTX at 12345 1`. It is described by an `SDL_VirtualJoystickDesc` of type `SDL_JOYSTICK_TYPE_GAMEPAD`, and SDL3 names it a gamepad of standard type. A real controller, and the remote as keys, are the sitting's. |
-| T8 | Yes by the queue; by ear waits for the sitting | `probe: T8: yes: bytes queued: 10584000 at the start, 10059712 three seconds later; 9789376 when paused on the way to the background and 9789376 on return; 9682880 after the return and 9416640 1.5 s later`. The stream is paused in the handler of the background's first event, as the fork silences its sound there, and nothing left the queue while the app was away. The tone of this run is too quiet to hear; the sitting's is audible. |
+| T7 | Yes: the virtual gamepad, a real controller, and the remote, which arrives as a gamepad on a device and nowhere as keys | `probe: T7-virtual: yes: SDL_AttachVirtualJoystick -> id 4, opened 1, values set 1; it arrived as a gamepad 1, its button 0 as SDL_GAMEPAD_BUTTON_SOUTH 1 and its axis 0 as SDL_GAMEPAD_AXIS_LEFTX at 12345 1`. It is described by an `SDL_VirtualJoystickDesc` of type `SDL_JOYSTICK_TYPE_GAMEPAD`, and SDL3 names it a gamepad of standard type. On the real Apple TV (its sitting, below): `probe: event: gamepad added: "Remote", type standard, id 3; vendor 05ac, product 0004, 8 buttons, 6 axes` and `probe: event: gamepad added: "DualSense Wireless Controller", type ps5, id 4; vendor 054c, product 0ce6, 17 buttons, 6 axes`, with their buttons and a stick arriving as gamepad events. The remote as keys was seen nowhere: on a device SDL opens it as a controller, as SDL2 does, and in the simulator its presses did not arrive. |
+| T8 | Yes by the queue, in the simulator; not answered by ear | `probe: T8: yes: bytes queued: 10584000 at the start, 10059712 three seconds later; 9789376 when paused on the way to the background and 9789376 on return; 9682880 after the return and 9416640 1.5 s later`. The stream is paused in the handler of the background's first event, as the fork silences its sound there, and nothing left the queue while the app was away. The tone of this run is too quiet to hear. The sitting's is audible, but the real Apple TV's sitting never went to the background (T4), so nothing stopped or started it there, and whether the owner heard it was asked and not answered. |
 
 T2, T3, T5, T7 and T8 are answered by SDL3 exactly as released: where the
 context cannot be made, the probe asks them of a window that SDL's own
@@ -458,7 +463,8 @@ same platform (`include/build_config/SDL_build_config_ios.h` defines
 compiles every file of `src/video/uikit`, so defining those two macros on
 the compiler's command line is enough: no file of SDL3 is changed, and the
 app links `OpenGLES` itself. That is the one way round tried, and it works
-in the simulator; it has not run on the real Apple TV. What it costs is a
+in the simulator and, at the owner's sitting, on the real Apple TV (`GL
+OpenGL ES 3.0 Metal - 105`, 166 frames in 3 s). What it costs is a
 build setting that SDL's CMake build does not offer and SDL's CMake tests
 do not cover, to be carried in `tvos_build.py` and looked at again with
 each SDL3 update. tvOS has no other OpenGL, so the only other way is a
@@ -487,14 +493,15 @@ Found on the way, for UPS-004:
 - **The simulator already has a gamepad.** `probe: event: gamepad added:
   "Gamepad", type standard, id 3` arrives before the virtual one is
   attached, though the Mac had no controller. What it is was not found
-  out; the sitting's lines will show whether the simulator's remote
-  arrives through it or as keys.
+  out: FORK-123 calls it a full extended pad, at the sitting it reported
+  vendor 05ac, product 0004, 15 buttons and 19 axes, and nothing arrived
+  through it.
 - **The link line comes from `sdl3.pc`.** A static SDL3 needs CoreMedia,
   CoreVideo, AVFoundation, CoreBluetooth, Metal, QuartzCore, GameController
   and a weak CoreHaptics among others; the builder reads them from the
   installed `sdl3.pc`.
 
-**Apple TV's sittings, not yet held.** Both use the build with OpenGL ES
+**Apple TV's sittings.** Both use the build with OpenGL ES
 compiled in, since the probe's sitting draws with it. Each first prints T2,
 T6 and the virtual gamepad again. The television's screen then says what to
 do, in three steps, with the last input that arrived written under the
@@ -514,7 +521,8 @@ step; the same lines are printed in Terminal as they come:
 
 Only an input that can be the remote's Menu answers the first two steps: a
 gamepad's button, or the keys Escape, Menu and AC Back. Any other key is
-shown as "not Menu: not counted".
+shown as "not Menu: not counted". A step that gets no such input in 60
+seconds is printed as `unanswered`, and the next one begins.
 
 In the simulator, which cannot answer T4 (below) and is kept for looking
 at the steps, about three minutes, in Terminal on the Mac:
@@ -539,9 +547,9 @@ already installed, run, and uninstalled with its data when the time is up
 or at Control-C. The lines are kept in
 `build/sdl3-probe/tvos/sittings/device.log`. The command has to be run by
 the owner at the Mac: this session reached the Mac over SSH, where the
-login keychain is locked, so signing the device's app failed
-(`errSecInternalComponent`) and nothing has been installed on the Apple TV.
-The device's part of the builder is therefore written and not yet run.
+login keychain is locked, so signing the device's app failed there
+(`errSecInternalComponent`). The owner ran it; what it found is under
+"Apple TV, the real Apple TV's sitting" below.
 
 **The owner's first tries in the simulator (2026-12-27), which answered
 nothing.** The first ended before the probe ran: the builder asked for a
@@ -562,20 +570,84 @@ the owner pressed Back on Device Hub's remote several times with the hint
 clear: no event reached the program. Its lines hold only a keyboard's keys
 (`key down, scancode 44 (Space)`, `81 (Down)`, `80 (Left)`, each with a
 keyboard id), and whether those were the remote's other buttons or the Mac's
-keyboard was not asked. The likely reason is in SDL's own view: it sends a
-remote's press on as a key only while no keyboard is attached
-(`SDL_uikitview.m`, `if (!SDL_HasKeyboard())` in SDL3 and `if
-(!SDL_HasGCKeyboard())` in SDL2 2.32.10), and the simulator always has the
-Mac's: `probe: note: sitting: 1 keyboard(s) attached, SDL_HasKeyboard 1`
-before any key was pressed. So this is the simulator's, the same through
-SDL2 as through SDL3, and no difference between them shows here. TV-003
-already found that only the real Apple TV shows Menu leaving the game. A
-step of the sitting now ends as `unanswered` after 60 seconds, with a
-countdown on the screen, so the sitting no longer stands still: `probe:
-T4-clear: unanswered: in 60 s nothing that can be the remote's Menu reached
-the program and it did not go to the background`. The simulator's sitting is
-left out from here on, and T4, T7's remote and controller and T8 by ear are
-the real Apple TV's.
+keyboard is not known: the owner was asked and did not say. The likely
+reason is in SDL's own view: it sends a remote's press on as a key only
+while no keyboard is attached (`SDL_uikitview.m`, `if (!SDL_HasKeyboard())`
+in SDL3 and `if (!SDL_HasGCKeyboard())` in SDL2 2.32.10), and the simulator
+always has the Mac's: `probe: note: sitting: 1 keyboard(s) attached,
+SDL_HasKeyboard 1` before any key was pressed. So this is read as the
+simulator's and not as a difference between SDL2 and SDL3. Device Hub's
+remote was not driven under SDL2 either (FORK-123), so there is no SDL2 run
+to set beside it. TV-003 already found that only the real Apple TV shows
+Menu leaving the game. A step of the sitting now ends as `unanswered` after
+60 seconds, with a countdown on the screen, so the sitting no longer stands
+still: `probe: T4-clear: unanswered: in 60 s nothing that can be the
+remote's Menu reached the program and it did not go to the background`. The
+simulator's sitting is left out from here on, and T4, T7's remote and
+controller and T8 by ear are the real Apple TV's.
+
+### Apple TV, the real Apple TV's sitting (2026-12-27)
+
+The owner ran the device's command in Terminal at the Mac, against the
+paired Apple TV 4K (3rd generation) with its remote and a DualSense, and
+worked the three steps written on the television's screen. That run built
+the device's app, signed it with the Mac's Apple Development identity,
+installed it, ran it and uninstalled it, which was the first time the
+device's part of the builder ran; the session checked afterwards that the
+probe is not installed on the Apple TV. The build is `--gles define`: SDL3
+3.4.18 with the two compile definitions and no patch. The lines were kept in
+`build/sdl3-probe/tvos/sittings/device.log`, local and not committed, and
+are quoted here.
+
+| # | On the real Apple TV | What it rests on |
+|---|---|---|
+| T1 | Yes | The device's static library is linked into the app that ran. |
+| T2 | Yes | `probe: T2: yes: with no patch the UIWindow is there, in a window scene 1 (activation state 0, 0 is foreground active), hidden 0, key 1, 1920x1080 points and 3840x2160 pixels; 1 scene(s) connected` |
+| T5 | The entry point yes; the background's events not asked | `probe: note: main was called through SDL3's entry point, mode "sitting"`, and `probe: event: did-foreground at 670 ms` and `at 673 ms`, twice as in the simulator. The app never went to the background. |
+| T6 | Yes, with the two definitions | `probe: T6: yes: GL OpenGL ES 3.0 Metal - 105; 166 frames drawn and swapped in 3 s into framebuffer 1 (SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER); the triangle's pixel is 90,90,74; SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER is a UIWindow whose root view is a SDL_uikitopenglview with a CAEAGLLayer` |
+| T7 | Yes: the virtual gamepad, the DualSense and the remote each arrive as a gamepad | `probe: T7-virtual: yes: SDL_AttachVirtualJoystick -> id 5, opened 1, values set 1; it arrived as a gamepad 1, its button 0 as SDL_GAMEPAD_BUTTON_SOUTH 1 and its axis 0 as SDL_GAMEPAD_AXIS_LEFTX at 12345 1`; `probe: event: gamepad added: "Remote", type standard, id 3; vendor 05ac, product 0004, 8 buttons, 6 axes`; `probe: event: gamepad added: "DualSense Wireless Controller", type ps5, id 4; vendor 054c, product 0ce6, 17 buttons, 6 axes`; then `gamepad button 12 (dpdown) from "Remote" down`, `gamepad button 0 (a) from "DualSense Wireless Controller" down`, `gamepad axis 1 moved on "DualSense Wireless Controller"`, and its two shoulders and its left stick's click. |
+| T4 | Hint clear: yes, as the remote's button b. Hint set: **no** | `probe: note: sitting: 0 keyboard(s) attached, SDL_HasKeyboard 0`. Clear: `probe: event: gamepad button 1 (b) from "Remote" down (Menu hint clear)` and `probe: T4-clear: yes: with SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS clear the press reached the program as gamepad button 1 (b) from "Remote"`. Set: `probe: event: gamepad button 1 (b) from "Remote" down (Menu hint set)` twice, `probe: event: with the hint set the press reached the program as gamepad button 1 (b) from "Remote"`, and `probe: T4-set: no: with SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS set the press reached the program and it was still in the foreground 3 s later`. |
+| T3, T8 | Not asked | The sitting raises no box, and nothing took the app to the background. |
+
+**T4: Menu stays in the program with the hint set, and that is recorded, not
+a stop.** It is what the source says. SDL3's view passes a press on to UIKit
+only while text input is active, in `pressesBegan`, `pressesEnded` and
+`pressesCancelled` (`SDL_uikitview.m`), and those are the three methods the
+second hunk of `sdl2-scene.patch` changes in SDL2, whose lines read the
+same. So that hunk is still needed, carried over to SDL3's file, and it is
+the only one of the patch's three that is. SDL3 with the hunk was not built
+or run: T4 is asked of SDL3 as released. One difference was read on the way.
+SDL3 turns off the system gesture of a controller's buttons when the
+controller is found (`SDL_mfijoystick.m`), where SDL2 2.32.10 does so when
+it is opened, and only behind `ENABLE_MFI_SYSTEM_GESTURE_STATE`. For a
+remote the game has opened that should come to the same; whether it matters
+to the hunk is for the Apple TV stage to see on the device.
+
+With the hint clear Menu reached the program as button b of the gamepad
+"Remote", and not as a key, which is what the question's wording asks. That
+is how the game takes it on a device: SDL opens the remote as a controller
+there (`port_tvos_remote.c`), and with a remote opened neither SDL2 nor SDL3
+sends a key for its presses (`scancodeFromPress`). Where no remote is opened
+the keys read the same in both: the arrows, Return for Select, Escape for
+Menu and Pause for Play/Pause.
+
+**T7: the remote's shape was not asked.** The game tells the remote by its
+shape: Apple's vendor ID, no right stick and no Start (`port_remote.c`).
+SDL3 reports the remote as "Remote", vendor 05ac and product 0004, with 8
+buttons and 6 axes on its joystick. The probe did not print whether SDL3's
+gamepad has a right stick or a Start button for it, and FORK-123's
+description of the remote under SDL2 on a device is read from SDL2's source,
+not measured. SDL3 gives it product 4 on the same branch as SDL2, the
+physical input profile. So whether the game's `remote` term still matches is
+not answered here; it is the Apple TV stage's to check on the game.
+
+**Not asked on the real Apple TV.** T3, since the sitting raises no box; and
+the background's events (T5) and the tone stopping and starting (T8), since
+the sitting leaves for the Home screen only through Menu with the hint set,
+which stayed in the program, and it did not ask for the TV button. These
+rest on the simulator. The sitting's tone is audible; whether the owner
+heard it was asked and not answered. The log's last line, `App terminated
+due to signal 9`, is the builder ending the app at Control-C.
 
 ## Not in this milestone
 

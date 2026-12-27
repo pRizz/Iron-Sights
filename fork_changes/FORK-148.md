@@ -168,15 +168,30 @@ answered), which answers the Mac's eight questions with no stop:
   brighter. That the switch does nothing before the first frame is left
   for UPS-004 to check on a game started with HDR Output saved on.
 
-Not done, and the owner's: Apple TV's sittings, for the remote's Menu with
-the hint set and clear, the remote and a real controller, the tone by ear,
-and every question on the real Apple TV, where nothing has run. The session
-reached the Mac over SSH, where the login keychain is locked, so the
-device's app could not be signed. Each sitting is one command, given with
-its steps in UPS-000's plan, and the built probes are kept for them in the
-ignored `build/sdl3-probe` on the Mac, to be deleted afterwards. The
-simulator's screenshots and the sittings' lines are there too and are not
-committed.
+The owner held Apple TV's sitting on the real Apple TV that day (`tvos
+--gles define --sitting --device`), with its remote and a DualSense. The
+simulator could not answer the remote's Menu: the press never reached the
+probe there.
+
+- A window appears with no patch, and OpenGL ES 3.0 draws with the two
+  definitions (`GL OpenGL ES 3.0 Metal - 105`).
+- The remote and the DualSense each arrive as a gamepad, beside the virtual
+  one.
+- **The remote's Menu stays in the program with the hint set.** With the
+  hint clear it reaches the program as the remote's button b. Set, it
+  reached the program too, and the program was still in the foreground three
+  seconds later. SDL3's view, like SDL2's, passes a press on to UIKit only
+  while text input is active, so the second hunk of `sdl2-scene.patch` is
+  still needed, rewritten for SDL3. That is recorded and is not a stop.
+- Not asked on the real Apple TV: a message box before the window, the
+  background's events and the tone, which rest on the simulator; and whether
+  the game's `remote` term still matches the remote as SDL3 reports it
+  (vendor 05ac, product 0004, 8 buttons, 6 axes).
+
+The built probes, the simulator's screenshots and the sittings' lines were
+local, under the ignored `build/sdl3-probe` on the Mac, and were not
+committed. That folder is deleted now that the sittings are held; the lines
+the answers rest on are quoted in UPS-000's plan.
 
 When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and
@@ -212,5 +227,7 @@ steps showed. The simulator cannot answer the remote's Menu: the press never
 reached the program, since SDL's view (SDL2's as SDL3's) passes a remote's
 press on only while no keyboard is attached and the simulator always has the
 Mac's. A step now ends as unanswered after 60 seconds, which was run in the
-simulator. Nothing was installed or run on the real Apple TV. `python
+simulator. The owner then ran the sitting on the real Apple TV, which built,
+signed, installed, ran and uninstalled the device's app for the first time;
+the session checked that the probe is no longer installed there. `python
 scripts/port/fork_inventory.py` passes.
