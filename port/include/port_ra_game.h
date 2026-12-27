@@ -19,6 +19,11 @@ int portRaGameLevel(void);
 /* The mission's difficulty (PORT_RA_DIFFICULTY_..., the game's own
  * numbers), or -1 in a multiplayer game. */
 int portRaGameDifficulty(void);
+/* 1 once the mission's play has begun: its load and its opening shot (the
+ * overview camera and the swirl to Bond's eyes) are over and the view is
+ * the player's. 0 until then, and in the menus. A challenge that is lost
+ * before this was not lost by the player (port_ra_play.c). */
+int portRaGamePlaying(void);
 /* 1 once for each press of the Achievement Challenges control (the key and
  * the controller button bound to it), which opens the challenges under way
  * into cards and closes them. */

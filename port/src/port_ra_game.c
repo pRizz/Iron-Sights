@@ -27,6 +27,7 @@
 #include "port_ra_toast.h"
 #include "port_reinforcements.h"
 
+extern enum CAMERAMODE g_CameraMode;     /* bondview.c */
 extern s32 portOptFind(const char *key); /* port_options.c */
 extern s32 portOptGet(s32 i);
 extern s32 portUnlockAll(void);          /* video.c: the setting, or GE_UNLOCKALL over it */
@@ -162,6 +163,15 @@ int portRaGameDifficulty(void)
 
     /* the game's own numbers are port_ra_levels.h's; a multiplayer game has none */
     return difficulty >= DIFFICULTY_AGENT && difficulty <= DIFFICULTY_007 ? (int) difficulty : -1;
+}
+
+/* A level's load leaves the camera at CAMERAMODE_INTRO (CAMERAMODE_MP in a
+ * multiplayer game); the overview, the fade and the swirl follow, and the
+ * swirl's end, or a press that skips them, gives the view to the player
+ * (bondviewAdvanceCameraMode). Every mode after that is play or its end. */
+int portRaGamePlaying(void)
+{
+    return bossGetStageNum() != LEVELID_TITLE && g_CameraMode >= CAMERAMODE_FP;
 }
 
 int portRaGameChallengesPressed(void)

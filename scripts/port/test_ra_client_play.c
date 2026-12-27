@@ -34,6 +34,15 @@ static const char *const sPlaySetJson =
     "\"Points\":0,\"MemAddr\":\"1=1.4.\",\"Author\":\"a\",\"BadgeName\":\"00000\",\"Created\":1,\"Modified\":1}"
     "],\"Leaderboards\":[]}]}";
 
+/* port_ra_game.h's: whether the mission's play has begun. A case sets it to
+ * 0 for a mission's load and opening shot. */
+int gTestPlaying = 1;
+
+int portRaGamePlaying(void)
+{
+    return gTestStage >= 0 && gTestPlaying;
+}
+
 static void setByte(int index, unsigned value)
 {
     gTestMapped = (gTestMapped & ~(0xffu << (8 * index))) | ((value & 0xffu) << (8 * index));
@@ -122,12 +131,30 @@ void casePlay(void)
     portRaPlayView(nowMs(), &view);
     CHECK(view.challenges == 1 && !view.popup);
     /* as a mission starts, what is under way is explained: the achievement's own title and description, no sound */
+    gTestPlaying = 0; /* the mission loads and plays its opening shot */
     gTestStage = 33;
     testFrames(1);
     CHECK(showUntil(PORT_RA_TOAST_CHALLENGE, &view) && strcmp(view.label, "CHALLENGE STARTED") == 0);
     CHECK(strcmp(view.title, "The Challenge") == 0 && strcmp(view.text, "Third byte") == 0 && gTestSounds == 0);
-    drainPopups();
-    /* lost in the mission: its mark goes and a notice says so */
+    /* it reads as lost during the load and the opening shot, as the real set's timed challenge does on Runway, and
+     * is under way again as play begins: its mark goes and comes back, each is logged, and no notice says it ended */
+    gTestLog[0] = '\0';
+    setByte(3, 1);
+    testFrames(1);
+    CHECK(strstr(gTestLog, "ge: ra: challenge lost: The Challenge (not said: the mission's play had not begun)\n") !=
+          NULL);
+    CHECK(strstr(gTestLog, "ge: ra: challenge lost: The Challenge\n") == NULL);
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 0);
+    testFrames(30);
+    setByte(3, 0);
+    gTestPlaying = 1;
+    testFrames(1);
+    CHECK(strstr(gTestLog, "ge: ra: challenge began: The Challenge\n") != NULL);
+    CHECK(!showUntil(PORT_RA_TOAST_CHALLENGE_ENDED, &view)); /* every waiting pop-up has had its turn: none said so */
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 1 && !view.popup);
+    /* lost in the mission's play: its mark goes and a notice says so, the loss before play having used up nothing */
     gTestLog[0] = '\0';
     setByte(3, 1);
     testFrames(1);
@@ -153,6 +180,21 @@ void casePlay(void)
     CHECK(view.challenges == 1 && !view.popup);
     /* the next mission: it has its mark and is not explained again this session, and its loss is said again */
     gTestStage = 34;
+    testFrames(1);
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 1 && !view.popup);
+    /* a Suspend Point taken in an opening shot is loaded: play has not begun again, and a loss there is not said */
+    gTestPlaying = 0;
+    portRaStateLoaded("no-such-point");
+    testFrames(3); /* the set's progress was reset: the challenge is under way afresh */
+    portRaPlayView(nowMs(), &view);
+    CHECK(view.challenges == 1 && !view.popup);
+    gTestLog[0] = '\0';
+    setByte(3, 1);
+    testFrames(1);
+    CHECK(strstr(gTestLog, "challenge lost: The Challenge (not said: the mission's play had not begun)\n") != NULL);
+    setByte(3, 0);
+    gTestPlaying = 1;
     testFrames(1);
     portRaPlayView(nowMs(), &view);
     CHECK(view.challenges == 1 && !view.popup);

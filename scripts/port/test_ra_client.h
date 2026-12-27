@@ -47,6 +47,7 @@ extern int gTestStage;
 extern int gTestLevel;               /* the mission as port_ra_levels.h numbers it, -1 for none */
 extern int gTestDifficulty;          /* the mission's difficulty, 0 Agent to 3 007 */
 extern int gTestPressed;             /* 1: the Achievement Challenges control was pressed; taken at the next tick */
+extern int gTestPlaying;             /* 0: the mission is loading or in its opening shot (test_ra_client_play.c) */
 extern int gTestPreview;             /* the last sound `ra sound` asked for; -2 before any */
 extern int gTestMusic;               /* the last track `ra music` asked for; -2 before any */
 extern int gTestSounds;              /* unlock and completion sounds played */

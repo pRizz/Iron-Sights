@@ -22,6 +22,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 - Added Mission Status Mark: a green check at the top right when the mission can be finished, a red cross when an objective has failed ([FORK-147](fork_changes/FORK-147.md))
 - Changed the objective alert card, achievement pop-ups and challenge marks to share one margin and top line; HUD Layout Wide puts the pop-ups at the window's edge ([FORK-008](fork_changes/FORK-008.md), [FORK-136](fork_changes/FORK-136.md), [FORK-147](fork_changes/FORK-147.md))
 - Changed the achievements' challenge marks to hide with the rest of the HUD while the health display shows after a hit ([FORK-136](fork_changes/FORK-136.md), [FORK-147](fork_changes/FORK-147.md))
+- Fixed a Challenge Ended pop-up showing as a mission began for an achievement's challenge that was still under way ([FORK-136](fork_changes/FORK-136.md))
 
 ## 2026-12-24
 

@@ -35,6 +35,7 @@ static int sSwitchLooked;
 static int sStage = -1;         /* the mission at the last look, to say again at a level's start */
 static int sLevel = -1;         /* and as port_ra_levels.h numbers it, -1 for none */
 static int sDifficulty = -1;    /* and its difficulty, -1 for none */
+static int sPlayBegun;          /* the mission's load and opening shot are over (portRaGamePlaying) */
 static unsigned long long sCostFrames, sCostMicros;
 static unsigned sCostMost;      /* the most one tick's frames cost, a frame */
 /* The challenges explained since the set loaded, and those said to be lost
@@ -153,6 +154,7 @@ void portRaPlayGameLoaded(rc_client_t *client)
     portConLogf("ge: ra: rich presence: %s\n", rc_client_has_rich_presence(client) ? "the set has a script" : "none");
     sReason = -1;
     sStage = sLevel = sDifficulty = -1;
+    sPlayBegun = 0;
     sExplainedCount = sLostSaidCount = 0;
     sCostFrames = sCostMicros = 0;
     sCostMost = 0;
@@ -163,6 +165,7 @@ void portRaPlayReset(void)
     portRaToastReset();
     sReason = -1;
     sStage = sLevel = sDifficulty = -1;
+    sPlayBegun = 0;
     sExplainedCount = sLostSaidCount = 0;
 }
 
@@ -207,13 +210,24 @@ static void raMissionBegan(rc_client_t *client)
 /* A mark that goes says nothing of why, so a challenge lost in a mission is
  * said, once a mission: not one that was earned (its unlock says so), not
  * one that ends because this file reset or replaced the set's progress, not
- * one that ends as the mission does, and not one that had no mark here. */
+ * one that ends as the mission does, and not one that had no mark here.
+ *
+ * Nor one that ends before the mission's play has begun. A challenge under
+ * way in the menus can read as lost while its mission loads and plays its
+ * opening shot, and be under way again as the player takes the view: the
+ * real set's timed challenge does on Runway. The player lost nothing there,
+ * so that end is logged and not said, and it does not use up the mission's
+ * one notice: a loss in play is still said. */
 static void raChallengeEnded(const rc_client_achievement_t *achievement)
 {
     if (sProgressReplaced || sStage < 0 || achievement->state != RC_CLIENT_ACHIEVEMENT_STATE_ACTIVE) {
         return;
     }
     if (!raShownHere(achievement)) {
+        return;
+    }
+    if (!sPlayBegun) {
+        portConLogf("ge: ra: challenge lost: %s (not said: the mission's play had not begun)\n", achievement->title);
         return;
     }
     if (sLostSaidCount == RA_EXPLAINED || raListed(sLostSaid, sLostSaidCount, achievement->id)) {
@@ -317,11 +331,16 @@ void portRaPlayFrames(rc_client_t *client, int fields, int study)
         sStage = stage;
         sLevel = stage >= 0 ? portRaGameLevel() : -1;
         sDifficulty = stage >= 0 ? portRaGameDifficulty() : -1;
+        sPlayBegun = 0;
         portRaToastMission(sLevel, sDifficulty);
         raMissionBegan(client);
         if (reason != PORT_RA_FAIR_ACTIVE && stage >= 0) {
             raPausedNotice(reason); /* said again as each mission starts */
         }
+    }
+    /* looked at before the tick's logic runs, so a loss in the frame play begins is the player's */
+    if (stage >= 0 && !sPlayBegun && portRaGamePlaying()) {
+        sPlayBegun = 1;
     }
     /* taken every tick, so a press outside a mission is not kept for one */
     if (portRaGameChallengesPressed() && stage >= 0) {
@@ -525,6 +544,7 @@ void portRaStateLoaded(const char *state_path)
         rc_client_deserialize_progress_sized(client, NULL, 0);
     }
     sProgressReplaced = 0;
+    sPlayBegun = 0; /* a point can be in the opening shot: the next tick looks again */
     free(buffer);
     portConLogf("ge: ra: suspend point loaded: the set's progress was %s\n", restored ? "restored" : "reset");
 }

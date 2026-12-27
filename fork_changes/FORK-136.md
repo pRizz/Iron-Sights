@@ -553,28 +553,43 @@ RetroAchievements. Neither had the fork.
       tried several times, and the same explanation at each start would
       be noise.
     - CHALLENGE ENDED gives the title and "It cannot be earned in this
-      attempt now." when a challenge is lost in a mission, once a
-      mission for each (`raChallengeEnded`). Not when it is earned (its
-      unlock says so), not when this file reset or replaced the set's
-      progress (a pause's end, a Suspend Point), not when it ends as
-      the mission does, and not when it had no mark there.
-      **Known fault, not fixed (the owner's play, 2026-12-26):** a
-      challenge that is under way in the menus, lost while its mission
-      loads and under way again when play starts is said to have ended
-      while it runs. On Runway at Agent the owner saw CHALLENGE STARTED
-      for the mission's timed challenge and then CHALLENGE ENDED, with
-      the mark back on screen. That run's log has the challenge begun
-      in the menus, `challenge lost:` during the stage's load, and
-      `challenge began:` again as the intro's swirl ended, about 11
-      seconds later. The mission's start explains what is under way
-      (`raMissionBegan`), the load's loss is then said, and the second
-      beginning says nothing, since an explanation is once a session.
-      Why the set reads as lost during a load was not looked into.
+      attempt now." when a challenge is lost in a mission's play, once
+      a mission for each (`raChallengeEnded`). Not when it is earned
+      (its unlock says so), not when this file reset or replaced the
+      set's progress (a pause's end, a Suspend Point), not when it ends
+      as the mission does, not when it had no mark there, and **not
+      when it ends before the mission's play has begun** (2026-12-26).
+      The owner played Runway on Agent, saw CHALLENGE STARTED for its
+      timed challenge and then CHALLENGE ENDED, with the challenge
+      under way and its mark on screen. The log had `challenge began:`
+      in the menus once the mission and its difficulty were chosen,
+      `challenge lost:` in the mission's first frames, and `challenge
+      began:` again as the opening shot's swirl ended. The mission's
+      start explained the challenge, the end in the load was said, and
+      the second beginning said nothing, an explanation being once a
+      session. The player had lost nothing. So an end counts as a loss
+      only once the view is the player's. `portRaGamePlaying`
+      (`port/src/port_ra_game.c`, `port/include/port_ra_game.h`) is 1
+      when the camera has left the overview, the fade and the swirl:
+      `g_CameraMode` at `CAMERAMODE_FP` or any mode after it, a level's
+      load leaving it at `CAMERAMODE_INTRO`. `port_ra_play.c` looks at
+      it each tick before the set's logic runs and keeps the answer for
+      the mission (`sPlayBegun`; a new mission and a Suspend Point's
+      load clear it, and the next tick looks again). An end before
+      that is logged and not said, and it does not use up the mission's
+      one notice, so a loss later in play is still said. A press that
+      skips the opening shot only brings that moment sooner. What is
+      left unsaid: a challenge explained as its mission starts that
+      ends in the load and does not begin again has no mark and no
+      word. This rule's validation, at the end of the entry, has why a
+      load ends a challenge: the game's own mission timer, and nothing
+      the memory map answers.
     - `ra status` lists each as `ra: challenge under way: <title>`,
       with "(for another mission or difficulty: not shown here)" for
       one with no mark, and the log has `ge: ra: challenge began:`
       (with "(not shown: its description names another mission or
-      difficulty)") and `challenge lost:`.
+      difficulty)") and `challenge lost:` (with "(not said: the
+      mission's play had not begun)" for an end before play).
     Neither pop-up has a sound. Since RA-004 both show the
     achievement's badge, as an unlock's pop-up and a card do.
   - **A challenge is shown only in its own mission** (owner request,
@@ -3446,3 +3461,73 @@ above).
   check` and `lp64_overlays.py check --no-defects` pass; no C or C++
   file changed. **Not run:** the macOS and Apple TV trees are not read
   by this check, as before.
+
+**Validation (CHALLENGE ENDED only for a loss in play, 2026-12-26):**
+the rule under "CHALLENGE ENDED" above, after the owner's Runway run.
+
+- **Why a load ends the challenge: the game's mission timer, not the
+  memory map.** A study build's report (`ra_coverage.py`, kept local)
+  lists what the Runway timed achievement's logic reads. Every address
+  is a plain variable in the game's data and bss; none is a record of
+  the console's level memory (the 0 answer) and none is the stack
+  byte. One is `mission_timer` (the map's row at `0x80079A20`). The
+  game sets it to 0 as a mission loads (`bondviewLoadSetupIntroSection`
+  in `src/game/bondview_r.c`, which `src/game/lv.c` runs for every
+  stage but the title screen) and adds to it only while the camera is
+  the player's (`src/game/bondview2.c`: `CAMERAMODE_FP` with the timer
+  active, and the two modes with no camera at all). So on the title
+  screen and in the menus it still holds the last mission's time, a
+  load makes it 0, it stays 0 through the overview and the swirl, and
+  it counts from the tick the swirl ends. A hidden report run into
+  Runway on Agent (`--stage 35`, 2,400 frames, the timer logged once a
+  second by `GE_RA_STUDY_PEEK`) read 0 at each of its 23 readings in
+  the load and the unskipped opening shot, logged `ge: ra: challenge
+  began:` for the achievement straight after the game's `ge: intro:
+  Bond swirl ended`, and read the timer counting from the next second
+  on. That run starts in the mission with no mission before it, and
+  the challenge was not under way before the swirl ended. The owner's
+  log has the other half: two runs of Dam, then the challenge
+  beginning in the menus with Runway and Agent chosen, ending in
+  Runway's first frames and beginning again straight after `Bond swirl
+  ended`. What the set compares the timer with was not read and is not
+  recorded here. The timer's code is the original game's, so a console
+  is expected to end and begin the challenge at the same moments; that
+  was not compared. Nothing the map answers was changed.
+- **The harness.** `test_ra_client.sh`'s `play` run
+  (`scripts/port/test_ra_client_play.c`, where port_ra_play.c is held
+  beside rcheevos; its stand-in for the game now has
+  `portRaGamePlaying`, 1 unless a step says a mission is loading)
+  starts its first mission in the opening shot with the challenge
+  under way from the menus: CHALLENGE STARTED shows as before; the
+  challenge ends, its mark goes and the log has the "(not said: ...)"
+  line and no plain `challenge lost:`; 30 frames later play begins
+  with the challenge under way again, its mark is back, and every
+  waiting pop-up takes its turn without a CHALLENGE ENDED among them.
+  The step after it loses the challenge in play and still gets its
+  CHALLENGE ENDED, so the end before play used up nothing. In the
+  third mission a Suspend Point is loaded while the stand-in says the
+  opening shot is running: the end that follows is not said, and the
+  loss after play begins is. With the rule switched off in
+  `raChallengeEnded` the first of these fails at the "(not said" line.
+  It passes at 32 and 64 bits in the goldeneye image, with
+  `test_ra_play.sh` (unchanged: `port_ra_toast.c` is untouched).
+- **The checks.** The worktree's own `bash .githooks/pre-commit`
+  passes. The 64-bit gate in the goldeneye image (GCC 13) over
+  `build/lp64/gate` and `build/lp64/gate-video`, the second with the
+  client: 411 and 513 files compiled with none failed, `OK: 0
+  narrowings`, `OK: 3 unprototyped calls in 3 files, all allowed` and
+  `OK: 122 pointer-only types, as pinned`. On the host
+  `lp64_casts.py check` (24 casts, all allowed) and
+  `lp64_overlays.py check --no-defects` (1,670 sites, all reviewed)
+  pass. `gate-mingw`, which has no client, was not built. The 32-bit
+  Windows game builds with `worktree_build.py`, as the releases are
+  and as a study build.
+- **Triangles and draw calls:** unchanged. The rule removes a pop-up;
+  nothing new is drawn, loaded or read from a file, and the tick reads
+  one more variable of the game. No benchmark or late-load audit.
+- **Not verified:** the pop-ups in play with the real set. The owner
+  is asked to play Runway on Agent after another mission and see
+  CHALLENGE STARTED with no CHALLENGE ENDED, and to let a timed
+  challenge run out in play and see CHALLENGE ENDED once. A Suspend
+  Point really taken in an opening shot was not tried; the harness
+  holds that rule with a stand-in.
