@@ -35,7 +35,7 @@ each builds the fetched release as the fork's SDL2 is built there, unpatched,
 then builds its probe and runs it, the Mac's with its window never shown and
 Apple TV's in the tvOS simulator. `--sitting` is the run a person works: a
 window on the Mac, and on Apple TV the probe left running in the simulator
-with the Simulator app's window opened, or on the Apple TV whose UDID
+with Xcode's Device Hub opened to show it, or on the Apple TV whose UDID
 `--device` gives.
 Everything is written under build/sdl3-probe, which Git ignores.
 """

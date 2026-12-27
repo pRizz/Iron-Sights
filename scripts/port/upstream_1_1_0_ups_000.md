@@ -422,7 +422,7 @@ arm64 library for `appletvsimulator`, then `appletvos`, at deployment target
 17.0), with no patch; the two took about 40 seconds. It builds
 [the probe](sdl3_probe/probe_tvos.m) as an app, signs it ad hoc and runs it
 in the tvOS 27.2 simulator of an Apple TV 4K, which was already booted and
-is left so. The Simulator app's window was not opened. The builder sends the
+is left so. No window that shows the simulator was opened. The builder sends the
 app to the background by launching TV Settings, brings it back, takes
 screenshots that stay local, runs the app again for the message box and
 uninstalls it. A run takes about a minute.
@@ -513,9 +513,12 @@ In the simulator, about three minutes, in Terminal on the Mac:
 
     cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py tvos --gles define --sitting --minutes 4
 
-This opens the Simulator app's window, which no other command here does.
-The keyboard is the remote there: Escape is Menu, the arrows and Return the
-clickpad. The lines are kept in
+This opens Xcode's Device Hub, which shows the simulator and its remote in
+Xcode 27 (there is no Simulator app in it; the owner's first try, which
+asked for one by name, ended there with nothing run). Menu is pressed on
+Device Hub's remote and not as the keyboard's Escape: TV-003 found that
+UIKit does not leave the app on a keyboard Escape, so only the remote can
+answer the green screen. The lines are kept in
 `build/sdl3-probe/tvos/run-define-none/sitting.log`.
 
 On the real Apple TV, about five minutes, with the Apple TV awake and the

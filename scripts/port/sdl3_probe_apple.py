@@ -17,12 +17,10 @@ define` adds the two macros its Xcode project's configuration defines there. `--
 app's Info.plist: `none` has no scene manifest, `sdl` names SDL3's scene delegate and `own` the
 app's own, as the fork's Info.plist does today.
 
-Only a sitting shows anything: the Mac's opens the probe's window, the simulator's opens the
-Simulator app's window, and the Apple TV's installs the probe there, signed as tvos_sign.py signs
-the game, and uninstalls it afterwards. The other runs open no window and make no sound.
-
-Everything is written under build/sdl3-probe/mac and build/sdl3-probe/tvos; a run's output is
-kept there as text, and a simulator run's screenshots as PNG files, which stay local.
+Only a sitting shows anything: the Mac's opens the probe's window, the simulator's opens Xcode's
+Device Hub (or the Simulator app), and the Apple TV's installs the probe there, signed as
+tvos_sign.py signs the game, and uninstalls it afterwards. The other runs open no window and make
+no sound.
 """
 import os
 from pathlib import Path
@@ -271,16 +269,28 @@ def simulator_run(bundle: Path, folder: Path, maybe_device) -> int:
     return 0
 
 
+def simulator_window() -> None:
+    """Open the app that shows simulators and their remote: Device Hub in Xcode 27, Simulator in
+    earlier ones. Where neither is found the sitting goes on and says so."""
+    developer = Path(macos_build.output_of("xcode-select", "-p"))
+    for app in (developer.parent / "Applications/DeviceHub.app", developer / "Applications/Simulator.app"):
+        if app.exists():
+            macos_build.run("open", app)
+            return
+    print("the sitting: no Device Hub or Simulator app found in Xcode; open the simulator's window yourself",
+          flush=True)
+
+
 def simulator_sitting(bundle: Path, folder: Path, maybe_device, minutes: float) -> int:
-    """The sitting in the simulator: the Simulator app's window is opened, which no other command
-    here does, and the app is left running for MINUTES, for the owner to work it with the keyboard
-    as the remote; its console is printed afterwards and the app uninstalled."""
+    """The sitting in the simulator: the window that shows it is opened, which no other command
+    here does, and the app is left running for MINUTES, for the owner to work it with that
+    window's remote; its console is printed afterwards and the app uninstalled."""
     folder.mkdir(parents=True, exist_ok=True)
     console = folder / "sitting.log"
     with tvos_sim.Booted(maybe_device) as udid:
         tvos_build.app_simctl("install", udid, str(bundle))
         try:
-            macos_build.run("open", "-a", "Simulator", "--args", "-CurrentDeviceUDID", udid)
+            simulator_window()
             simulator_launch(udid, console, "sitting")
             print(f"the sitting: the probe runs in the simulator for {minutes:g} minutes (Ctrl-C ends it)", flush=True)
             try:
