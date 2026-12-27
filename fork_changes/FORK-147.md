@@ -326,7 +326,13 @@ test leaves it out (`none`): one mark the renderer draws, kept in no pool.
   dimmed cross on the card at 2030, the same at 2040 and in its corner
   after. No flash, ring, swell or partly drawn mark in any picture
   looked at, and the run logged no `ge: late load:` line. The pictures
-  were deleted with the run's folder. Not done for this change: the
+  were deleted with the run's folder. The worktree's pre-commit checks
+  pass, and the 64-bit gate over `gate` and `gate-video` (412 and 516
+  files, none failed, no narrowing, 3 unprototyped calls all allowed,
+  122 pointer-only types as pinned) with `lp64_casts.py check` and
+  `lp64_overlays.py check --no-defects` (1,670 sites) on the host. The
+  owner had the build installed and said to push it; what they saw in
+  play was not reported. Not done for this change: the
   mark beside the challenge marks' panel (the panel now moves over at
   once, which only `test_hud` holds), HUD Layout Wide, a
   `GE_GLSHADOW_CHECK` run and the browser build; the change adds no
