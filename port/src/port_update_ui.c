@@ -470,9 +470,6 @@ const char *portUpdateIndicatorLine(int i)
     const int phase = SDL_AtomicGet(&sRun.phase);
     const long build = SDL_AtomicGet(&sRun.build);
 
-    if (portUpdateOfferUp()) {
-        return portUpdateOfferLine(i);
-    }
     if (!sRun.launch || !busy() || phase < 0) {
         return NULL;
     }

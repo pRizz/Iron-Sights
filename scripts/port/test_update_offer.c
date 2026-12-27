@@ -9,7 +9,6 @@
 #include "test_update.h"
 
 #define RULES (PORT_UPDATE_REPLACE_MARKED + 1)
-#define R_BUTTON 0x0010
 
 /* The rules a move is for, written out rather than asked of the code. */
 static const int kCannotReplaceItself[RULES] = {
@@ -52,36 +51,6 @@ static void testAsksForEveryResult(void)
     }
 }
 
-static void testNothingCountsBeforeTheSettleTime(void)
-{
-    unsigned buttons;
-
-    for (buttons = 0; buttons <= 0xFFFF; buttons++) {
-        CHECK(portUpdateOfferAnswer(buttons, 0) == PORT_UPDATE_ANSWER_NONE);
-        CHECK(portUpdateOfferAnswer(buttons, 29) == PORT_UPDATE_ANSWER_NONE);
-    }
-}
-
-static void testEachButtonsAnswer(void)
-{
-    static const struct { unsigned buttons; int answer; } cases[] = {
-        { PORT_UPDATE_OFFER_A, PORT_UPDATE_ANSWER_YES },
-        { PORT_UPDATE_OFFER_Z, PORT_UPDATE_ANSWER_YES },
-        { PORT_UPDATE_OFFER_START, PORT_UPDATE_ANSWER_YES },
-        { PORT_UPDATE_OFFER_B, PORT_UPDATE_ANSWER_NEVER },
-        { PORT_UPDATE_OFFER_B | R_BUTTON, PORT_UPDATE_ANSWER_NEVER },  /* a right click */
-        { PORT_UPDATE_OFFER_B | PORT_UPDATE_OFFER_A, PORT_UPDATE_ANSWER_NEVER },
-        { R_BUTTON, PORT_UPDATE_ANSWER_NONE },
-        { 0, PORT_UPDATE_ANSWER_NONE },
-    };
-    size_t i;
-
-    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-        CHECK(portUpdateOfferAnswer(cases[i].buttons, 30) == cases[i].answer);
-        CHECK(portUpdateOfferAnswer(cases[i].buttons, 3000) == cases[i].answer);
-    }
-}
-
 static void testPageMovesForEveryCase(void)
 {
     int mode, rule, bits;
@@ -97,24 +66,6 @@ static void testPageMovesForEveryCase(void)
             }
         }
     }
-}
-
-static int acceptIs(const char *bound, const char *wanted)
-{
-    char name[40];
-
-    portUpdateOfferAcceptKeys(name, sizeof(name), bound);
-    return strcmp(name, wanted) == 0;
-}
-
-static void testAcceptNamesTheKeyThatIsBound(void)
-{
-    CHECK(acceptIs("Return", "Enter or click"));
-    CHECK(acceptIs("Return,P", "Enter or click"));
-    CHECK(acceptIs("P,Return", "P or click"));
-    CHECK(acceptIs("Keypad Enter", "Keypad Enter or click"));
-    CHECK(acceptIs("(unbound)", "Click"));
-    CHECK(acceptIs("", "Click"));
 }
 
 static int textIs(const char *text, const char *wanted)
@@ -207,10 +158,7 @@ void runOfferTests(void)
 {
     testHoldsForEveryLaunch();
     testAsksForEveryResult();
-    testNothingCountsBeforeTheSettleTime();
-    testEachButtonsAnswer();
     testPageMovesForEveryCase();
-    testAcceptNamesTheKeyThatIsBound();
     testTheAnswersAreThreeAndLaterIsLit();
     testTheQuestionNamesTheBuild();
     testEveryPickHasItsAnswer();

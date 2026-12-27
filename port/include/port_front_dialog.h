@@ -1,0 +1,25 @@
+#ifndef PORT_FRONT_DIALOG_H
+#define PORT_FRONT_DIALOG_H
+/* The folder menus' own dialog (the "Are you sure?" sheet of src/game/front.c)
+ * for a question asked outside those menus: the in-game updater's on the legal
+ * screen (FORK-095). Defined in front.c. One dialog is open at a time; the
+ * folder menus do not see one opened here as theirs. Game thread only. */
+#include <ultra64.h>
+
+#define PORT_FRONT_DLG_RUNNING (-2)
+#define PORT_FRONT_DLG_CANCELLED (-1)
+
+/* Asks TITLE, which may hold several lines, each ending in a newline and all
+ * of them under 128 characters. The first N of ANSWERS (three at most) stand
+ * left to right, LIT the one picked at first. TITLE is copied; the answers'
+ * texts must outlive the dialog. */
+void portFrontDlgOpen(const char *title, const char *const *answers, s32 n, s32 lit);
+/* Hears this frame's input: RUNNING, CANCELLED, or the index of the answer
+ * given, which closes it. RUNNING when none is open. */
+s32 portFrontDlgTick(void);
+/* A layer of colour DIM (RGBA) over the whole picture, the dialog and the
+ * menus' pointer; DL as it came when none is open. */
+Gfx *portFrontDlgDraw(Gfx *DL, u32 dim);
+void portFrontDlgClose(void);
+
+#endif

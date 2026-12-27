@@ -24,6 +24,7 @@
 #ifdef GE_UPDATER
 #include "port_update_ui.h"         /* FORK-095 */
 #endif
+#include "port_front_dialog.h"      /* FORK-095: the dialog's door for the updater's question */
 #include "port_link_pointer.h"      /* FORK-138: the system's hand pointer over a link */
 #include "port_menu_rows.h"         /* FORK-140: the cursor picks the nearest row */
 #include "port_reinforcements_menu.h"   /* FORK-081 */
@@ -3202,7 +3203,8 @@ static s32 port_dlg_open;
 static s32 port_dlg_pick;
 static s32 port_dlg_done;          /* 0 = running, 1 = answered, -1 = cancelled */
 static s32 port_dlg_n;             /* answers, drawn left to right in index order */
-static char port_dlg_title[48];
+static char port_dlg_title[128];
+static s32 port_dlg_door;          /* FORK-095: opened by portFrontDlgOpen, so not the folder menus' */
 static const char *port_dlg_answer[PORT_DLG_MAX_ANSWERS];
 static struct rectbbox port_dlg_bound[PORT_DLG_MAX_ANSWERS];
 static f32 port_dlg_cursor_h;      /* hover picks only on MOTION */
@@ -3222,7 +3224,8 @@ static void portDlgOpenN(const char *title, const char *const *answers, s32 n, s
 {
     s32 i;
 
-    snprintf(port_dlg_title, sizeof(port_dlg_title), "%s", title);
+    snprintf(port_dlg_title, sizeof(port_dlg_title), "%.47s", title);   /* one line: a longer one leaves the picture */
+    port_dlg_door = FALSE;
     port_dlg_n = (n < 1) ? 1 : (n > PORT_DLG_MAX_ANSWERS) ? PORT_DLG_MAX_ANSWERS : n;
     for (i = 0; i < port_dlg_n; i++)
     {
@@ -3251,7 +3254,7 @@ static void portDlgOpen(const char *title, const char *yes, const char *no, s32 
 
 static s32 portDlgIsOpen(void)
 {
-    return port_dlg_open;
+    return port_dlg_open && !port_dlg_door;
 }
 
 static void portDlgClose(void)
@@ -3365,12 +3368,34 @@ static Gfx *portDlgDrawNote(Gfx *DL, const char *title, const char *note)
     return DL;
 }
 
+/** FORK-095: the first line of a title in LINE, with its newline; returns the rest. */
+static const char *portDlgTitleLine(const char *title, char *line, s32 size)
+{
+    s32 n = 0;
+
+    while (title[n] != '\0' && n < size - 1)
+    {
+        line[n] = title[n];
+        if (title[n++] == '\n')
+        {
+            break;
+        }
+    }
+    line[n] = '\0';
+    return title + n;
+}
+
 /** Draw it over whatever is underneath, rebuilding the hit boxes as it goes. */
 static Gfx *portDlgDraw(Gfx *DL)
 {
     const s32 t = PORT_DLG_T;
     struct point2d textpos;
     struct point2d textsize;
+    char line[sizeof(port_dlg_title)];
+    const char *rest;
+    s32 more = 0;     /* FORK-095: the height of the title's lines before its last; 0 for one line */
+    s32 widest = 0;   /* FORK-095: the widest answer */
+    s32 y;
     s32 w;
     s32 l;
     s32 i;
@@ -3389,14 +3414,39 @@ static Gfx *portDlgDraw(Gfx *DL)
     {
         w = PORT_DLG_W * 3 / 2;   /* three answers need the room */
     }
+    for (i = 0; i < port_dlg_n; i++)
+    {
+        textMeasure(&textsize.p[1], &textsize.p[0], (char *) port_dlg_answer[i], ptrFontZurichBoldChars,
+                    ptrFontZurichBold, 0);
+        widest = (textsize.p[0] > widest) ? textsize.p[0] : widest;
+    }
+    if (w < port_dlg_n * (widest + 16))
+    {
+        w = port_dlg_n * (widest + 16);   /* FORK-095: no two answers' boxes touch */
+    }
     l = (440 - w) / 2;
 
-    DL = microcode_constructor_related_to_menus(DL, l, t, l + w, t + PORT_DLG_H, PORT_DLG_SHEET);
+    for (rest = portDlgTitleLine(port_dlg_title, line, sizeof(line)); *rest != '\0';
+         rest = portDlgTitleLine(rest, line, sizeof(line)))
+    {
+        textMeasure(&textsize.p[1], &textsize.p[0], line, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+        more += textsize.p[1];
+    }
 
-    textpos.p[1] = l + (w / 2) - (textsize.p[0] / 2);
-    textpos.p[0] = t + 6;
-    DL = textRender(DL, &textpos.p[1], &textpos.p[0], port_dlg_title, ptrFontZurichBoldChars, ptrFontZurichBold,
-            PORT_DLG_TEXT, viGetX(), viGetY(), 0, 0);
+    DL = microcode_constructor_related_to_menus(DL, l, t, l + w, t + PORT_DLG_H + more, PORT_DLG_SHEET);
+
+    y = t + 6;
+    rest = port_dlg_title;
+    do
+    {   /* FORK-095: each line of the title in the middle of the sheet */
+        rest = portDlgTitleLine(rest, line, sizeof(line));
+        textMeasure(&textsize.p[1], &textsize.p[0], line, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+        textpos.p[1] = l + (w / 2) - (textsize.p[0] / 2);
+        textpos.p[0] = y;
+        DL = textRender(DL, &textpos.p[1], &textpos.p[0], line, ptrFontZurichBoldChars, ptrFontZurichBold,
+                PORT_DLG_TEXT, viGetX(), viGetY(), 0, 0);
+        y += textsize.p[1];
+    } while (*rest != '\0');
 
     for (i = 0; i < port_dlg_n; i++)
     {   /* index order, left to right: YES sits left, as the exit prompt has
@@ -3408,7 +3458,7 @@ static Gfx *portDlgDraw(Gfx *DL)
         textsize.p[1] = 0;
         textMeasure(&textsize.p[1], &textsize.p[0], text, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
         textpos.p[1] = cx - (textsize.p[0] / 2);
-        textpos.p[0] = t + PORT_DLG_ROW2;
+        textpos.p[0] = t + more + PORT_DLG_ROW2;
 
         port_dlg_bound[i].left = (f32) (textpos.p[1] - 6);
         port_dlg_bound[i].right = (f32) (textpos.p[1] + textsize.p[0] + 6);
@@ -3429,6 +3479,56 @@ static Gfx *portDlgDraw(Gfx *DL)
         }
     }
     return DL;
+}
+
+/* FORK-095: the dialog's door for a question asked outside the folder menus
+ * (port_front_dialog.h). The updater's asks on the legal screen. */
+void portFrontDlgOpen(const char *title, const char *const *answers, s32 n, s32 lit)
+{
+    portDlgOpenN("", answers, n, lit);
+    snprintf(port_dlg_title, sizeof(port_dlg_title), "%s", title);
+    port_dlg_door = TRUE;
+}
+
+static s32 portFrontDlgIsOpen(void)
+{
+    return port_dlg_open && port_dlg_door;
+}
+
+s32 portFrontDlgTick(void)
+{
+    if (!portFrontDlgIsOpen() || !portDlgTick())
+    {
+        return PORT_FRONT_DLG_RUNNING;
+    }
+    return portDlgPick();   /* -1, a cancel, is PORT_FRONT_DLG_CANCELLED */
+}
+
+Gfx *portFrontDlgDraw(Gfx *DL, u32 dim)
+{
+    if (!portFrontDlgIsOpen())
+    {
+        return DL;
+    }
+    /* 0x48 = G_MIRRORPILLAR_EXT, as in title.c's fade: the layer covers a wide
+     * window's side bands too, which the menus' 4:3 picture leaves out */
+    DL->words.w0 = (u32) 0x48 << 24;
+    DL->words.w1 = 1;
+    DL++;
+    DL = microcode_constructor_related_to_menus(DL, 0, 0, viGetX(), viGetY(), dim);
+    DL->words.w0 = (u32) 0x48 << 24;
+    DL->words.w1 = 0;
+    DL++;
+    DL = portDlgDraw(DL);
+    return frontDrawCursor(DL);
+}
+
+void portFrontDlgClose(void)
+{
+    if (portFrontDlgIsOpen())
+    {
+        portDlgClose();
+    }
 }
 
 #endif /* !TARGET_N64 */

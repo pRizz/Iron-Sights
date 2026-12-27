@@ -32,10 +32,10 @@ void portUpdateLeaveStage(int next);
  * the question whether to move the app (a Mac's, UPD-007), holds the screen.
  * pressed is player 1's buttons this frame (Esc, a click and every pad button
  * arrive as one), which skips a run unless the install has begun; the
- * question reads its answer from the buttons itself. */
+ * question's dialog reads its input itself. */
 int portUpdateLegalHold(int pressed);
-/* port_startup.c: the indicator's line i, or the question's, which has four;
- * NULL past the last or when the screen is not held. */
+/* port_startup.c: the indicator's line i; NULL past the last or when no run
+ * holds the screen. */
 const char *portUpdateIndicatorLine(int i);
 /* port_startup.c: the file-select notice of a newer build, or NULL. */
 const char *portUpdateNotifyLine(void);

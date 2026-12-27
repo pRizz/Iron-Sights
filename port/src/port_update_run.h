@@ -2,8 +2,10 @@
 #define PORT_UPDATE_RUN_H
 /* What the files of the in-game updater's screens give each other (FORK-095
  * UPD-007): port_update_ui.c, which holds the run, port_update_page.c and
- * port_update_offer_ui.c. Private to them, and used on the game thread only. */
+ * port_update_offer_ui.c. Private to them, but for portUpdateOfferDraw, which
+ * port_startup.c calls, and used on the game thread only. */
 #include <stddef.h>
+#include <ultra64.h>
 
 struct PortUpdateState;
 
@@ -52,8 +54,9 @@ int portUpdateOfferUp(void);
 void portUpdateOfferDrop(void);
 /* The legal screen, each frame the question holds it: hears the answer. */
 void portUpdateOfferFrameHeld(void);
-/* The question's line i, NULL past the last. */
-const char *portUpdateOfferLine(int i);
+/* The legal screen, last of all it draws: the question's dialog over it, while
+ * the question is up. */
+Gfx *portUpdateOfferDraw(Gfx *gdl);
 /* The state was read: what the page says of a copy that was moved. */
 void portUpdateOfferReadPlace(void);
 #ifdef GE_UPDATE_TEST

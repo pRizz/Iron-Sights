@@ -13,6 +13,7 @@
 #include "platform_info.h"
 #ifdef GE_UPDATER
 #include "port_update_ui.h"
+#include "port_update_run.h"   /* portUpdateOfferDraw */
 #endif
 
 /* LP64-007: a 64-bit build says so on its legal screen; a comparison build
@@ -52,28 +53,16 @@ Gfx *portStartupAttribution(Gfx *gdl)
 #ifdef GE_UPDATER
     { /* FORK-095: a freshly installed build has started properly; an
        * Automatic update at launch shows its progress in the gap above the
-       * music credits, and the question whether to move the app (UPD-007)
-       * its four lines, smaller so that they fit there: the gap runs from
-       * 223, where VICE's signature ends, to 260, where the credits begin
-       * (measured in a picture, in this screen's 330 lines), and the four
-       * are centred at 226, 235, 244 and 253, by calculation from 222 to 257
-       * with their tails. The first line's top is beside the signature. */
+       * music credits */
         extern void portUpdateLegalScreen(void);
         const char *update;
         s32 i, top = 234, step = 14;
 
         portUpdateLegalScreen();
-        if (portUpdateIndicatorLine(3) != NULL)
-        {
-            top = 226;
-            step = 9;
-            portTextScale(0.7f);
-        }
         for (i = 0; (update = portUpdateIndicatorLine(i)) != NULL; i++)
         {
             gdl = startupLine(gdl, top + step * i, update);
         }
-        portTextScale(1.0f);  /* the only scale there was: each caller sets 1.0 again before it returns */
     }
 #endif
     gdl = startupLine(gdl, 16, "Iron Sights - a fork of Project Midas\n");
@@ -87,7 +76,11 @@ Gfx *portStartupAttribution(Gfx *gdl)
     gdl = startupLine(gdl, 300, line);
     portFormatBuildTime(builtAt, sizeof(builtAt), STAMP_TIME);
     snprintf(line, sizeof(line), "Built at: %s\n", builtAt);
-    return startupLine(gdl, 315, line);
+    gdl = startupLine(gdl, 315, line);
+#ifdef GE_UPDATER
+    gdl = portUpdateOfferDraw(gdl);   /* FORK-095: over everything, the question whether to move the app */
+#endif
+    return gdl;
 }
 
 /* Small and grey so it reads as a footnote beside Rare's SELECT FILE art. */

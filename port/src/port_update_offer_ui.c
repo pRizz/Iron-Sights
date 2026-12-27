@@ -10,28 +10,17 @@
 #include <stdlib.h>
 
 #include <ultra64.h>
-#include <bondconstants.h>
-#include <os_extension.h>
-#include "joy.h"
 
 #ifdef __APPLE__
 #include "port_macos.h"
 #endif
+#include "port_front_dialog.h"
 #include "port_update.h"
 #include "port_update_app.h"
 #include "port_update_files.h"
 #include "port_update_move.h"
 #include "port_update_offer.h"
 #include "port_update_run.h"
-
-extern s32 portInputP1PromptDevice(void);
-extern s32 portInputDeviceModeIsN64(s32 device);
-extern s32 portInputDeviceBindText(s32 device, const char *name, char *buf, s32 size);
-extern s32 portVideoIniGetKey(const char *key, char *buf, s32 size);
-
-_Static_assert(PORT_UPDATE_OFFER_A == A_BUTTON && PORT_UPDATE_OFFER_B == B_BUTTON &&
-               PORT_UPDATE_OFFER_Z == Z_TRIG && PORT_UPDATE_OFFER_START == START_BUTTON,
-               "the answers are read from the game's own buttons");
 
 /* The "Runs from <folder> now." line holds 29 characters on the page. */
 #define FOLDER_CHARS 14
@@ -43,7 +32,6 @@ static int sPressIn;  /* frames to GE_UPDATE_TEST_PRESS's press; 0 for none */
 
 static int sHasDest = -1;  /* a folder can take the app; -1: not asked yet */
 static int sUp, sShown;    /* the question is on the legal screen, and for how many frames */
-static long sBuild;        /* the build it names */
 static char sRunsFrom[FOLDER_CHARS + 1];
 static int sOldCopy;
 
@@ -103,6 +91,21 @@ int portUpdateUiCanMove(void)
 
 /* ---- the question --------------------------------------------------------- */
 
+static void putUp(long build)
+{
+    const char *answers[PORT_UPDATE_OFFER_ANSWERS];
+    char title[128];  /* what the dialog holds */
+    int i;
+
+    for (i = 0; i < PORT_UPDATE_OFFER_ANSWERS; i++) {
+        answers[i] = portUpdateOfferAnswerText(i);
+    }
+    portUpdateOfferQuestion(title, sizeof(title), build);
+    portFrontDlgOpen(title, answers, PORT_UPDATE_OFFER_ANSWERS, PORT_UPDATE_OFFER_LIT);
+    sUp = 1;
+    sShown = 0;
+}
+
 void portUpdateOfferCollected(int atLaunch, int held, int result)
 {
     const int declined = portUpdateUiState()->move_declined;
@@ -114,9 +117,7 @@ void portUpdateOfferCollected(int atLaunch, int held, int result)
         /* Again, now that the build is known: a yes must have somewhere to go. */
         sHasDest = findDest(build, app, sizeof(app));
         if (sHasDest) {
-            sUp = 1;
-            sShown = 0;
-            sBuild = build;
+            putUp(build);
             portUpdateAppNote("asked to move to %s", app);
             return;
         }
@@ -138,9 +139,10 @@ int portUpdateOfferUp(void)
 void portUpdateOfferDrop(void)
 {
     sUp = 0;
+    portFrontDlgClose();
 }
 
-/* "Not now" is kept, and nothing else of the state changes. No run is busy
+/* "Don't Ask Again" is kept, and nothing else of the state changes. No run is busy
  * while the question is up. */
 static void decline(void)
 {
@@ -160,31 +162,48 @@ static void decline(void)
     portUpdateUiReadState();
 }
 
-void portUpdateOfferFrameHeld(void)
+/* The answer given this frame: a test build's own at its frame, else the dialog's. */
+static int answerNow(void)
 {
-    int answer = portUpdateOfferAnswer(joyGetButtonsPressedThisFrame(PLAYER_1, ANY_BUTTON), sShown);
+    int pick;
 
 #ifdef GE_UPDATE_TEST
     if (sShown == TEST_ANSWER_FRAMES && portUpdateTestAnswer() != PORT_UPDATE_ANSWER_NONE) {
-        answer = portUpdateTestAnswer();
+        return portUpdateTestAnswer();
     }
 #endif
+    if (!portUpdateOfferTakes(sShown)) {
+        return PORT_UPDATE_ANSWER_NONE;
+    }
+    pick = portFrontDlgTick();
+    return pick == PORT_FRONT_DLG_RUNNING ? PORT_UPDATE_ANSWER_NONE : portUpdateOfferResult(pick);
+}
+
+void portUpdateOfferFrameHeld(void)
+{
+    const int answer = answerNow();
+
     sShown++;
     if (answer == PORT_UPDATE_ANSWER_NONE) {
         return;
     }
-    sUp = 0;
+    portUpdateOfferDrop();
     if (answer == PORT_UPDATE_ANSWER_YES) {
         portUpdateAppNote("the player answered yes");
         portUpdateUiStartHeld(PORT_UPDATE_UI_MOVE);
         return;
     }
-    if (answer == PORT_UPDATE_ANSWER_LATER) {
-        portUpdateAppNote("the player answered later");
+    if (portUpdateOfferKeeps(answer)) {
+        portUpdateAppNote("the player answered don't ask again");
+        decline();
         return;
     }
-    portUpdateAppNote("the player answered not now");
-    decline();
+    portUpdateAppNote("the player answered later");
+}
+
+Gfx *portUpdateOfferDraw(Gfx *gdl)
+{
+    return sUp ? portFrontDlgDraw(gdl, PORT_UPDATE_OFFER_DIM) : gdl;
 }
 
 #ifdef GE_UPDATE_TEST
@@ -196,67 +215,6 @@ void portUpdateOfferTestFrame(void)
     portUpdateUiPressFirst();
 }
 #endif
-
-/* The first of NAMES that DEVICE has a control for, in OUT; 0 when none. */
-static int boundTo(s32 device, const char *const *names, char *out, s32 size)
-{
-    for (; *names != NULL; names++) {
-        if (portInputDeviceBindText(device, *names, out, size) && out[0] != '\0' && SDL_strcmp(out, "unbound") != 0) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
-/* The control that gives an answer on the input in use now. */
-static const char *controlFor(int accept)
-{
-    /* The menu's own actions first, then the others that press A, Z, START or B
-     * in a menu. A pad used as an N64 one has only the buttons themselves. */
-    static const char *const yes[] = { "menu_accept", "use", "a", "z", "start", NULL };
-    static const char *const no[] = { "menu_back", "next_inventory", "prev_inventory", "b", NULL };
-    static char text[48];
-    const s32 device = portInputP1PromptDevice();
-
-    if (device > 0) {
-        const int n64 = portInputDeviceModeIsN64(device) != 0;
-
-        if (!boundTo(device, accept ? yes + (n64 ? 2 : 0) : no + (n64 ? 3 : 0), text, (s32) sizeof(text))) {
-            snprintf(text, sizeof(text), "%s", accept ? "A" : "B");
-        }
-        return text;
-    }
-    if (!accept) {
-        return "Esc or right-click";
-    } else {
-        char bound[128];
-
-        portUpdateOfferAcceptKeys(text, sizeof(text), portVideoIniGetKey("start", bound, (s32) sizeof(bound)) ?
-                                  bound : "");
-        return text;
-    }
-}
-
-const char *portUpdateOfferLine(int i)
-{
-    static char line[96];
-
-    switch (i) {
-    case 0:
-        snprintf(line, sizeof(line), "Build %ld is out, but this copy\n", sBuild);
-        return line;
-    case 1:
-        return "cannot update itself.\n";
-    case 2:
-        snprintf(line, sizeof(line), "%s: move to Applications and update\n", controlFor(1));
-        return line;
-    case 3:
-        snprintf(line, sizeof(line), "%s: not now\n", controlFor(0));
-        return line;
-    default:
-        return NULL;
-    }
-}
 
 /* ---- a copy that was moved, for the page ---------------------------------- */
 

@@ -6,11 +6,6 @@
  * case; port_update_offer_ui.c holds the question. */
 #include <stddef.h>
 
-/* The buttons an answer is read from, as PR/os.h has them. */
-#define PORT_UPDATE_OFFER_A 0x8000
-#define PORT_UPDATE_OFFER_B 0x4000
-#define PORT_UPDATE_OFFER_Z 0x2000
-#define PORT_UPDATE_OFFER_START 0x1000
 #define PORT_UPDATE_OFFER_SETTLE 30  /* frames before an answer counts */
 
 /* LATER asks again at the next launch; NEVER is kept. */
@@ -23,6 +18,7 @@ enum PortUpdateAnswer {
 
 #define PORT_UPDATE_OFFER_ANSWERS 3  /* Move and Update, Later, Don't Ask Again */
 #define PORT_UPDATE_OFFER_LIT 1      /* Later: a press by mistake changes nothing */
+#define PORT_UPDATE_OFFER_DIM 0x00000080u  /* over the legal screen, behind the dialog: black at half */
 
 /* LAUNCH is an enum PortUpdateLaunch, RULE an enum PortUpdateReplace, RESULT an
  * enum PortUpdateResult and MODE an enum PortUpdateMode. */
@@ -34,16 +30,8 @@ int portUpdateOfferFits(int rule);
 int portUpdateOfferHolds(int launch, int rule, int hasDest, int declined);
 /* 1 when the launch asks: that held check found a newer build. */
 int portUpdateOfferAsks(int held, int result, int rule, int hasDest, int declined);
-/* The answer in the N64 BUTTONS pressed this frame, the question having been
- * shown for FRAMES: none before the settle time; B is no, and wins; A, Z or
- * START is yes. */
-int portUpdateOfferAnswer(unsigned buttons, int frames);
 /* 1 when the page's first button is Move and Update. */
 int portUpdateOfferPageMoves(int mode, int rule, int hasDest, int frontEnd, int watch);
-/* What the question calls yes on a keyboard and mouse, BOUND being the keys of
- * the Pause bind as midas.ini has them: the first one, or Enter for Return, "or
- * click"; "Click" alone when Pause has none. */
-void portUpdateOfferAcceptKeys(char *out, size_t size, const char *bound);
 /* The dialog's answer at I, with its newline; NULL past them. */
 const char *portUpdateOfferAnswerText(int i);
 /* The dialog's question, naming BUILD, in three lines. */
