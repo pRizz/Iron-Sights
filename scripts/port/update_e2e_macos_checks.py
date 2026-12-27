@@ -68,14 +68,15 @@ class Layout:
         return ()
 
 
-def work_problem(work: Path) -> str | None:
+def work_problem(work: Path, marker: str = MARKER) -> str | None:
     """Why WORK, a resolved path, may not be this tool's folder, or None: it is emptied, and an app
-    is replaced in it, so it is below this checkout's build/ and in no Applications folder."""
+    is replaced in it, so it is below this checkout's build/ and in no Applications folder. MARKER is the
+    file a tool leaves in the folder it may empty."""
     if any(part.lower() == "applications" for part in work.parts):
         return f"{work} is in an Applications folder"
     if ROOT / "build" not in work.parents:
         return f"{work} is not below {ROOT / 'build'}"
-    if work.exists() and (not work.is_dir() or (any(work.iterdir()) and not (work / MARKER).is_file())):
+    if work.exists() and (not work.is_dir() or (any(work.iterdir()) and not (work / marker).is_file())):
         return f"{work} holds files this tool did not make"
     return None
 

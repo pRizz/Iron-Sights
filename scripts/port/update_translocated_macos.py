@@ -56,6 +56,8 @@ VOLUME = "Iron Sights Translocated Test"
 IMAGE_NAME = "Iron-Sights-translocated-test.dmg"
 IMAGE_APP = Path("/Volumes") / VOLUME / package.BUNDLE_NAME
 APPS = ("app a", "app b")
+# Its own, so that neither this tool nor update_e2e_macos.py empties the other's folder.
+MARKER = "made-by-update_translocated_macos.txt"
 # Words only a test build's game holds. Without them it ignores the switches, and would move a copy
 # into the real Applications folders.
 TEST_MARK = b"GE_UPDATE_TEST_APPS"
@@ -76,11 +78,19 @@ def open_args(env: dict, stdout: Path, stderr: Path, app: Path) -> list:
     return ["open", *variables, "--stdout", str(stdout), "--stderr", str(stderr), str(app)]
 
 
-def is_test_game(app: Path) -> bool:
+def has_test_mark(game: Path) -> bool:
     try:
-        return TEST_MARK in (app / checks.PROGRAM).read_bytes()
+        return TEST_MARK in game.read_bytes()
     except OSError:
         return False
+
+
+def is_test_game(app: Path) -> bool:
+    return has_test_mark(app / checks.PROGRAM)
+
+
+def work_problem(work: Path) -> str | None:
+    return checks.work_problem(work, MARKER)
 
 
 def start_problem(app: Path, apps: Path, data: Path, rom: Path, work: Path) -> str | None:
@@ -93,7 +103,7 @@ def start_problem(app: Path, apps: Path, data: Path, rom: Path, work: Path) -> s
         return f"the data root {data} is not inside {work}"
     if not rom.is_file():
         return f"there is no ROM at {rom}"
-    return None
+    return checks.inputs_problem(work, rom, app)
 
 
 def measured_games(listing: str, work: Path) -> dict:
@@ -150,7 +160,9 @@ def find_identity(wanted: str, notarize: bool):
 
 def prepare(args) -> None:
     work, build, rom = args.work, args.build.resolve(strict=True), args.rom.resolve(strict=True)
-    problem = checks.work_problem(work) or checks.inputs_problem(work, rom, build)
+    problem = work_problem(work) or checks.inputs_problem(work, rom, build)
+    if problem is None and not has_test_mark(build / package.EXECUTABLE):
+        problem = f"{build} is not a test build (GE_UPDATE_TEST): its game would ignore the switches"
     if problem is not None:
         raise Stop(problem)
     if any((work / name).exists() for name in APPS):
@@ -163,14 +175,11 @@ def prepare(args) -> None:
         maybe_notarize = package_macos.notarizer(credentials, args.notary_timeout_minutes)
     identity = find_identity(args.identity, args.notarize)
     work.mkdir(parents=True, exist_ok=True)
-    (work / checks.MARKER).write_text("update_translocated_macos.py made this folder.\n")
+    (work / MARKER).write_text("update_translocated_macos.py made this folder.\n")
     run = e2e.Run(SimpleNamespace(build=build), work, identity)
     run.make_apps(timestamp=args.notarize)
     for unused in ("releases", "app b ad hoc"):
         shutil.rmtree(work / unused)
-    if not is_test_game(run.app):
-        clean_folder(work, everything=True)
-        raise Stop(f"{build} is not a test build (GE_UPDATE_TEST): its game would ignore the switches")
     dist, release = work / "dist", work / "release"
     for folder in (dist, release):
         if folder.exists():
@@ -225,14 +234,16 @@ def watch(work: Path, record: Path, seconds: int) -> None:
 def make_check_due(state: Path) -> None:
     if not state.is_file():
         raise Stop(f"{state} is not there: the first start wrote no state")
-    state.write_text(re.sub(r"(?m)^last_check=\d+$", "last_check=0", state.read_text(encoding="utf-8")),
-                     encoding="utf-8")
+    text, changed = re.subn(r"(?m)^last_check=\d+$", "last_check=0", state.read_text(encoding="utf-8"))
+    if not changed:
+        raise Stop(f"{state} holds no last_check line: the next check cannot be made due")
+    state.write_text(text, encoding="utf-8")
 
 
 def start(args) -> None:
     work, rom = args.work, args.rom.resolve()
     layout = checks.Layout(work)
-    problem = start_problem(IMAGE_APP, layout.app.parent, layout.data, rom, work) or checks.work_problem(work)
+    problem = start_problem(IMAGE_APP, layout.app.parent, layout.data, rom, work) or work_problem(work)
     if problem is None and not is_test_game(IMAGE_APP):
         problem = f"there is no test build at {IMAGE_APP}: open {work / IMAGE_NAME} in Finder first"
     if problem is None and (running := running_games(work)):
@@ -319,13 +330,13 @@ def clean_folder(work: Path, everything: bool) -> None:
     """Empty WORK of this tool's files, leaving the two apps unless EVERYTHING."""
     if not work.exists():
         return
-    if not (work / checks.MARKER).is_file():
+    if not (work / MARKER).is_file():
         raise Stop(f"{work} holds no mark of this tool: it is left alone")
     if everything:
         shutil.rmtree(work)
         return
     for child in work.iterdir():
-        if child.name in (*APPS, checks.MARKER):
+        if child.name in (*APPS, MARKER):
             continue
         if child.is_dir() and not child.is_symlink():
             shutil.rmtree(child)
@@ -334,7 +345,7 @@ def clean_folder(work: Path, everything: bool) -> None:
 
 
 def clean(args) -> None:
-    problem = checks.work_problem(args.work)
+    problem = work_problem(args.work)
     if problem is None and (running := running_games(args.work)):
         problem = f"a measured game still runs: quit it first ({running})"
     if problem is not None:

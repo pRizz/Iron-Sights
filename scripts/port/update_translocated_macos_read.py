@@ -21,14 +21,11 @@ SIGNATURE_TIME = re.compile(r"signature check: (\d+) ms")
 # The privacy system's words for a refusal or a question. A preflight answered 1 (not decided) is
 # neither: it never prompts, and every launch leaves some.
 REFUSED = re.compile(r"authValue=0\b|AUTHREQ_PROMPTING|\bdenied\b", re.IGNORECASE)
-DENIED = re.compile(rf"\b{package.EXECUTABLE}\(\d+\) deny|"
-                    rf"rejected approval request from ({package.EXECUTABLE}|{package.VOLUME_NAME})\b")
-# Read at import: update_translocated_macos.py renames the volume while it writes the image.
-PROCESS = re.compile(rf"identifier={re.escape(package.IDENTIFIER)}, pid=(\d+)")
+# Made at import: update_translocated_macos.py renames the volume while it writes the image.
+DENIED = installed.denied_pattern(package.EXECUTABLE, package.VOLUME_NAME)
 SERVICE = re.compile(r"\bservice=(kTCCService\w+)")
 ANSWER = re.compile(r"\bauthValue=(\d+)")
-SANDBOX_PREDICATE = (f'sender == "Sandbox" AND (eventMessage CONTAINS "{package.EXECUTABLE}"'
-                     f' OR eventMessage CONTAINS "{package.VOLUME_NAME}")')
+SANDBOX_PREDICATE = installed.sandbox_predicate(package.EXECUTABLE, package.VOLUME_NAME)
 
 
 class Row(NamedTuple):
@@ -133,21 +130,10 @@ def log_rows(lines: list, state: str, programs: list, apps: str, again_at: float
 
 
 def about_game(text: str, since: str) -> list:
-    """The entries of `log show`'s TEXT from SINCE on that are about the game's identifier: they name it,
-    its processes sent them, or they share a msgID with one that does. The installed game has the same
-    identifier, so it must not run during the sitting."""
-    entries: list[str] = []
-    for line in text.splitlines():
-        if installed.ENTRY.match(line):
-            entries.append(line)
-        elif entries:
-            entries[-1] += f"\n{line}"
-    entries = [entry for entry in entries if entry >= since]
-    named = [entry for entry in entries if package.IDENTIFIER in entry]
-    processes = {pid for entry in named for pid in PROCESS.findall(entry)}
-    named += [entry for entry in entries if processes.intersection(installed.SENDER.findall(entry))]
-    messages = {message for entry in named for message in installed.MESSAGE.findall(entry)}
-    return [entry for entry in entries if entry in named or messages.intersection(installed.MESSAGE.findall(entry))]
+    """The entries of `log show`'s TEXT from SINCE on that are about the game's identifier, as the probe
+    tool attributes them. The installed game has the same identifier, so it must not run during the
+    sitting."""
+    return installed.account_of(text, since, identifier=package.IDENTIFIER, names=()).about
 
 
 def answers(about: list) -> list:

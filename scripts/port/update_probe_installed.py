@@ -29,16 +29,25 @@ LOG_SECONDS = 120
 # How long the old copy shows in the Dock before it moves, long enough for watch to read its record.
 OLD_DOCK_SECONDS = 3
 TCC = 'subsystem == "com.apple.TCC"'
+
+
+def sandbox_predicate(executable: str, name: str) -> str:
+    """What `log show` is asked for the kernel's entries about an app."""
+    return f'sender == "Sandbox" AND (eventMessage CONTAINS "{executable}" OR eventMessage CONTAINS "{name}")'
+
+
+def denied_pattern(executable: str, name: str) -> re.Pattern:
+    """A denial names the process it refused. Spotlight's and Siri's own, on a file of the app's, are not its."""
+    return re.compile(rf"\b{executable}\(\d+\) deny|rejected approval request from ({executable}|{name})\b")
+
+
 # The kernel's side of the guard on installed apps, kTCCServiceSystemPolicyAppBundles.
-SANDBOX = (f'sender == "Sandbox" AND (eventMessage CONTAINS "{core.EXECUTABLE}"'
-           f' OR eventMessage CONTAINS "{core.NAME}")')
+SANDBOX = sandbox_predicate(core.EXECUTABLE, core.NAME)
 ENTRY = re.compile(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d")
 MESSAGE = re.compile(r"msgID=[\d.]+")
 # tccd's authValue is 0 for a refusal, 1 for not decided and 2 for allowed
 AGAINST = re.compile(r"authValue=[013]\b|denied|prompt", re.IGNORECASE)
-# A denial names the process it refused. Spotlight's and Siri's own, on a file of the probe's, are not its.
-DENIED = re.compile(rf"\b{core.EXECUTABLE}\(\d+\) deny|"
-                    rf"rejected approval request from ({core.EXECUTABLE}|{core.NAME})\b")
+DENIED = denied_pattern(core.EXECUTABLE, core.NAME)
 # The Dock's own, about the bundle whose icon it is to show; seen once in UPD-007 Task 1's first run.
 DOCK_TURNED_DOWN = re.compile(r"rejected approval request from Dock for kTCCServiceSystemPolicyAppBundles"
                               rf" .*{core.NAME}.*would require prompt")
@@ -52,9 +61,18 @@ LAUNCH_QUERY = re.compile(r"service=kTCCServiceDeveloperTool, preflight=yes")
 DOCK_QUERY = re.compile(r"service=kTCCServiceListenEvent, preflight=yes, query=1\b")
 UNKNOWN = re.compile(r"authValue=1\b")
 DISCLOSURE, DISCLOSURE_CHECK = "TCCAccessLaunchDisclosurePromptIfNeeded", "TCCAccessCheckIfDisclosurePromptIsNeeded"
-DISCLOSURE_NOTE = re.compile(rf"#ManagedTCCDefaults showing the prompt for {re.escape(core.IDENTIFIER)}$")
+
+
+def disclosure_note(identifier: str) -> re.Pattern:
+    return re.compile(rf"#ManagedTCCDefaults showing the prompt for {re.escape(identifier)}$")
+
+
+def process_pattern(identifier: str) -> re.Pattern:
+    return re.compile(rf"identifier={re.escape(identifier)}, pid=(\d+)")
+
+
+DISCLOSURE_NOTE = disclosure_note(core.IDENTIFIER)
 FUNCTION = re.compile(r"\bfunction=(TCC\w+)")
-PROCESS = re.compile(rf"identifier={re.escape(core.IDENTIFIER)}, pid=(\d+)")
 SENDER = re.compile(r"\bsender_pid=(\d+)")
 # log show's fourth column after the date, the activity a request and what it leads to share; 0x0 is none
 ACTIVITY = re.compile(r"^\S+ \S+\s+0x\w+\s+\w+\s+(0x\w*[1-9a-f]\w*)\s")
@@ -118,10 +136,12 @@ class Account(NamedTuple):
     about: list[str]
 
 
-def account_of(text: str, since: str = "", every: bool = False) -> Account:
+def account_of(text: str, since: str = "", every: bool = False, identifier: str = core.IDENTIFIER,
+               names: tuple = (core.NAME,)) -> Account:
     """The entries of `log show`'s TEXT from the time SINCE on. A request's result names no app, so an
-    entry is about the probe when it names it, was sent by its process, shares a msgID with one of those,
-    or belongs to the activity of a disclosure; EVERY entry is when the log was asked for nothing else."""
+    entry is about the app with IDENTIFIER (the probe, unless told otherwise) when it holds that or one of
+    NAMES, was sent by its process, shares a msgID with one of those, or belongs to the activity of a
+    disclosure; EVERY entry is when the log was asked for nothing else."""
     entries: list[str] = []
     for line in text.splitlines():
         if ENTRY.match(line):
@@ -131,11 +151,12 @@ def account_of(text: str, since: str = "", every: bool = False) -> Account:
     entries = [entry for entry in entries if entry >= since]
     if every:
         return Account(len(entries), entries)
-    named = [entry for entry in entries if core.IDENTIFIER in entry or core.NAME in entry]
-    processes = {pid for entry in named for pid in PROCESS.findall(entry)}
+    named = [entry for entry in entries if any(word in entry for word in (identifier, *names))]
+    processes = {pid for entry in named for pid in process_pattern(identifier).findall(entry)}
     named += [entry for entry in entries if processes.intersection(SENDER.findall(entry))]
     messages = {message for entry in named for message in MESSAGE.findall(entry)}
-    activities = {activity for entry in named if DISCLOSURE in entry or DISCLOSURE_NOTE.search(entry)
+    note = disclosure_note(identifier)
+    activities = {activity for entry in named if DISCLOSURE in entry or note.search(entry)
                   for activity in ACTIVITY.findall(entry)}
     return Account(len(entries), [entry for entry in entries
                                   if entry in named or messages.intersection(MESSAGE.findall(entry))
