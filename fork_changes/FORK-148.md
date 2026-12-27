@@ -170,12 +170,13 @@ answered), which answers the Mac's eight questions with no stop:
 
 Not done, and the owner's: Apple TV's sittings, for the remote's Menu with
 the hint set and clear, the remote and a real controller, the tone by ear,
-and every question on the real Apple TV, where nothing has run. The session reached the Mac over SSH, where the login
-keychain is locked, so the device's app could not be signed. Each sitting
-is one command, given with its steps in UPS-000's plan, and the built
-probes are kept for them in the ignored `build/sdl3-probe` on the Mac, to
-be deleted afterwards. The simulator's screenshots and the sittings' lines
-are there too and are not committed.
+and every question on the real Apple TV, where nothing has run. The session
+reached the Mac over SSH, where the login keychain is locked, so the
+device's app could not be signed. Each sitting is one command, given with
+its steps in UPS-000's plan, and the built probes are kept for them in the
+ignored `build/sdl3-probe` on the Mac, to be deleted afterwards. The
+simulator's screenshots and the sittings' lines are there too and are not
+committed.
 
 When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and

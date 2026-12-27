@@ -356,23 +356,23 @@ and the tone was heard: `probe: tone: yes: an audible tone was queued 1, the
 owner pressed y`. The mouse's id was 0 and the keyboard's 1, on a Mac with
 one of each.
 
-**M4's second half was "no" at that run, and yes at the next.** At the
-first run the owner saw the right half no brighter than the left
-(`probe: M4b: no: the owner pressed n for whether the right half (2.0) is
-brighter than the left (1.0); float back buffer 1, the layer took the
-request 1, screen headroom 1.20 of 16.00 while shown`), and the probe's own
-reading agrees: the screen's headroom was 1.20 when the key was pressed,
-the value it has with nothing above white on it. The fork's record of HDR
-Output on this Mac (FORK-082) measured the same layer switch, through
-SDL2, raising the headroom from 1.20 to 4.00 within 1.5 seconds, set 1.5
-seconds after the window showed. The probe did one thing otherwise: it set the switch
-straight after starting its render thread, before a frame had been shown.
-It did not read the switch again afterwards, so its line cannot say whether
-the layer kept it. SDL3's Cocoa code sets up the window, the view and the
-float pixel format as SDL2's does (`SDL_cocoawindow.m`,
-`SDL_cocoaopengl.m`, read side by side with the SDL2 2.32.10 sources the
-Mac release builds from), which is no proof either way. So that "no" was
-taken as the probe's and not yet SDL3's.
+**M4's second half was "no" at that run, and yes at the next.** At the first
+run the owner saw the right half no brighter than the left (`probe: M4b: no:
+the owner pressed n for whether the right half (2.0) is brighter than the
+left (1.0); float back buffer 1, the layer took the request 1, screen
+headroom 1.20 of 16.00 while shown`), and the probe's own reading agrees:
+the screen's headroom was 1.20 when the key was pressed, the value it has
+with nothing above white on it. The fork's record of HDR Output on this Mac
+(FORK-082) measured the same layer switch, through SDL2, raising the
+headroom from 1.20 to 4.00 within 1.5 seconds, set 1.5 seconds after the
+window showed. The probe did one thing otherwise: it set the switch straight
+after starting its render thread, before a frame had been shown. It did not
+read the switch again afterwards, so its line cannot say whether the layer
+kept it. SDL3's Cocoa code sets up the window, the view and the float pixel
+format as SDL2's does (`SDL_cocoawindow.m`, `SDL_cocoaopengl.m`, read side
+by side with the SDL2 2.32.10 sources the Mac release builds from), which is
+no proof either way. So that "no" was taken as the probe's and not yet
+SDL3's.
 
 The step now does what the game does: it shows the two halves for 1.5
 seconds, sets the switch, and watches the screen's headroom for up to eight
