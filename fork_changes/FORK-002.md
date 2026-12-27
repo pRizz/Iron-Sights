@@ -33,9 +33,12 @@ The optional launcher (`tools/GELauncher.cs`), [AI linter](../scripts/port/ai_li
 existing debug environment contracts. The optional C# launcher is no longer
 in the repository: upstream's 1.1.0 Cleanup commit deletes it, and the fork
 removed its renamed copy with that merge on 2026-12-27 (owner decision;
-[FORK-148](FORK-148.md), UPS-001). Nothing built, shipped or tested it, and
-what it set is in the game's menus and `midas.ini`. What this entry says of
-it below is evidence from before the removal. Local validation passes Windows, Linux
+[FORK-148](FORK-148.md), UPS-001). Nothing built, shipped or tested it. Its
+options dialog edited `midas.ini`, which the game's menus edit; its mission,
+difficulty, cheat and debug pickers set environment variables (`GE_STAGE`,
+`GE_DIFF`, `GE_CHEATS` and others) that the game still reads when they are
+set by hand. What this entry says of it below is evidence from before the
+removal. Local validation passes Windows, Linux
 i386 and optimized Wasm builds, 148 browser tests, type checking, exact public
 allowlist/digest verification, seven launcher subprocess tests, five distribution
 tests and native Start/upstream checks. The C# launcher compiles and passes
