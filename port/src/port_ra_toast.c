@@ -49,8 +49,10 @@ static const char *const sLabels[PORT_RA_TOAST_KINDS] = {
     "CHALLENGE ENDED",
 };
 
-/* An unlock and a challenge have a description to read: seven seconds. */
-static const unsigned sMillis[PORT_RA_TOAST_KINDS] = { 7000u, 5000u, 5000u, 8000u, 6000u, 6000u, 3000u, 7000u, 3000u };
+/* An unlock and a challenge have a description to read: seven seconds. The
+ * pause's end and a challenge's end were three: the owner found a lost
+ * challenge's notice gone too soon in play, and both are five. */
+static const unsigned sMillis[PORT_RA_TOAST_KINDS] = { 7000u, 5000u, 5000u, 8000u, 6000u, 6000u, 5000u, 7000u, 5000u };
 #define READ_FREE_CHARACTERS 60u
 #define READ_MS_A_CHARACTER 60u
 

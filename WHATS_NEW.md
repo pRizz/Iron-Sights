@@ -11,6 +11,10 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-27
+
+- Changed the Challenge Ended and Achievements Active pop-ups to stay 5 seconds instead of 3 ([FORK-136](fork_changes/FORK-136.md))
+
 ## 2026-12-26
 
 - Added RetroAchievements (Options > Achievements): log in to earn the GoldenEye 007 set's achievements as you play, in casual mode; not in the browser build ([FORK-136](fork_changes/FORK-136.md))

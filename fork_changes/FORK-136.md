@@ -482,7 +482,7 @@ RetroAchievements. Neither had the fork.
   - one **pop-up** at a time from a queue of 8, each for its kind's time
     with a 0.2 s fade in and 0.4 s out: ACHIEVEMENT UNLOCKED (title,
     "N points - description", 7 s), CHALLENGE STARTED (the achievement's
-    title and description, 7 s) and CHALLENGE ENDED (3 s), both below,
+    title and description, 7 s) and CHALLENGE ENDED (5 s), both below,
     RETROACHIEVEMENTS (the game and
     "name: N of M earned[, K not supported]" as the set loads, 5 s; a
     red one for a failed login, a refused request, a lost connection or
@@ -490,8 +490,14 @@ RetroAchievements. Neither had the fork.
     PAUSED (the reason and "Turn it off to earn achievements." or, for a
     switch, "Start the game without it to earn achievements.", 6 s;
     said again as each mission starts while the pause lasts),
-    ACHIEVEMENTS ACTIVE (3 s), and NOT AWARDED (a study run, which can
-    send nothing). The same pop-up is not queued twice; a full queue
+    ACHIEVEMENTS ACTIVE (5 s), and NOT AWARDED (a study run, which can
+    send nothing). CHALLENGE ENDED and ACHIEVEMENTS ACTIVE were 3 s
+    until 2026-12-27: the owner found a lost challenge's notice gone too
+    soon in play and asked for 5 s for both (the table `sMillis` in
+    `port/src/port_ra_toast.c`; `test_ra_play.c` holds the two times
+    and the 10 s a long text can stretch one to). The same number of
+    triangles and draw calls, for two seconds longer; no benchmark.
+    The same pop-up is not queued twice; a full queue
     gives up its oldest waiting pop-up that is not an unlock or
     completion, and drops the new one only when all that wait are.
   - **Long text gets the time to read it** (`portRaToastTime`): a

@@ -174,12 +174,13 @@ static void caseQueue(void)
     CHECK(strcmp(portRaToastLabel(PORT_RA_TOAST_CHALLENGE), "CHALLENGE STARTED") == 0);
     CHECK(!portRaToastRings(PORT_RA_TOAST_CHALLENGE));
     CHECK(strcmp(portRaToastLabel(PORT_RA_TOAST_CHALLENGE_ENDED), "CHALLENGE ENDED") == 0);
-    CHECK(portRaToastMillis(PORT_RA_TOAST_CHALLENGE_ENDED) == 3000u && !portRaToastRings(PORT_RA_TOAST_CHALLENGE_ENDED));
+    CHECK(portRaToastMillis(PORT_RA_TOAST_CHALLENGE_ENDED) == 5000u && !portRaToastRings(PORT_RA_TOAST_CHALLENGE_ENDED));
     /* long text is given the time to read it: 60 ms a character past 60, up to twice the kind's time */
     CHECK(portRaToastTime(PORT_RA_TOAST_UNLOCK, 0) == 7000u && portRaToastTime(PORT_RA_TOAST_UNLOCK, 60) == 7000u);
     CHECK(portRaToastTime(PORT_RA_TOAST_UNLOCK, 61) == 7060u && portRaToastTime(PORT_RA_TOAST_UNLOCK, 140) == 11800u);
     CHECK(portRaToastTime(PORT_RA_TOAST_UNLOCK, 177) == 14000u && portRaToastTime(PORT_RA_TOAST_UNLOCK, 5000) == 14000u);
-    CHECK(portRaToastTime(PORT_RA_TOAST_RESUMED, 200) == 6000u && portRaToastTime(-1, 200) == 0u);
+    CHECK(portRaToastMillis(PORT_RA_TOAST_RESUMED) == 5000u);
+    CHECK(portRaToastTime(PORT_RA_TOAST_RESUMED, 200) == 10000u && portRaToastTime(-1, 200) == 0u);
     /* the draw hook's clock counts what was drawn: a stall, a level load, is a quarter second at most */
     {
         const unsigned base = portRaToastDrawnMs(1000u);
