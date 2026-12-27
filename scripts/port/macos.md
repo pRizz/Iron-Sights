@@ -900,9 +900,12 @@ and detached when the case ends, also when the tool is stopped by SIGTERM.
 After a SIGKILL it can stay attached; the next run then stops and names the
 command that detaches it. The folders a move may use are `run dir/places/first`
 and `second`, given in `GE_UPDATE_TEST_APPS`; no case touches a real
-Applications folder. `GE_UPDATE_TEST_ANSWER` answers the question and
-`GE_UPDATE_TEST_PRESS` presses the page's button, since a hidden run takes no
-input and cannot open the page: nobody has answered or pressed in a run yet.
+Applications folder. `GE_UPDATE_TEST_ANSWER` (`yes`, `later` or `never`)
+answers the question's dialog and `GE_UPDATE_TEST_PRESS` presses the page's
+button, since a hidden run takes no input and cannot open the page. With
+`--visible --by-hand` both are left out and the person at the Mac answers;
+`--frames N` gives them the time. One answer has been given so: yes, by the
+keyboard, to the question as it was before the dialog.
 
 Three variables that only a `GE_UPDATE_TEST` build reads place a mission's
 load against the swap. `GE_UPDATE_TEST_ASK_MS` holds the worker before it

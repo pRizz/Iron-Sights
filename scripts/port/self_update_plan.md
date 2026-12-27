@@ -496,8 +496,8 @@ other desktops: few players do that, so most play old builds.
 
 Both are designed under [The question as a dialog](#design-1), which the
 owner approved on 2026-12-27 ("Build the question as a dialog"), and are
-not built yet: the game still draws the four lines.
-[Its task plan](self_update_upd_007_dialog.md).
+built ([task plan](self_update_upd_007_dialog.md)); no person has seen the
+dialog in a window yet.
 
 ### Approaches
 
@@ -536,7 +536,10 @@ each can still be corrected.
 - **"Not now" is asked once.** After it, a launch never stops for the
   offer again; the file-select line and the page's button stay. Builds
   come out several times a day, so asking for each would be asking at
-  nearly every check.
+  nearly every check. Since decision 11 (2026-12-27) this holds for Don't
+  Ask Again alone: Later is asked again at the next launch whose check is
+  due, which with builds this frequent is about every launch more than 12
+  hours after the last check.
 - **Notify and Off.** Notify never holds the launch, so it gets the line
   and the button only. Off gets nothing. `--update-now` asks in any mode, as
   it installs in any (as built, UPD-007).
@@ -711,8 +714,8 @@ UPD-007). Then, when a check has found a newer build:
   question's first half second, so that a press meant to skip the check does
   not give one (as built, UPD-007). The half second does not achieve that: the
   final review's gate under UPD-008 below. These lines and their two answers
-  are to give way to a dialog with three (decisions 10 and 11, "The question
-  as a dialog" below; not built). Yes downloads, stages and
+  have given way to a dialog with three (decisions 10 and 11, "The question
+  as a dialog" below; as built). Yes downloads, stages and
   checks the new build as above, places it at the destination, and starts
   it there; the app the player ran is not copied. No is recorded in
   `Data/Updates/state.txt` (`move_declined`), and no later launch asks.
@@ -782,9 +785,10 @@ builds as for Windows and Linux, only with `GE_MAC_UPDATER` on (as built,
 UPD-006), never for tvOS (the Apple TV has no in-game updater), a comparison
 build or a headless one. No file under `port/fast3d/` changes.
 
-**The question as a dialog (decisions 10 and 11, 2026-12-27; not built).**
-It replaces the four lines above; when it is asked, what a yes does and the
-page's **Move and Update** do not change.
+**The question as a dialog (decisions 10 and 11, 2026-12-27; built the same
+day).** It replaces the four lines above; when it is asked, what a yes does
+and the page's **Move and Update** do not change. Where the build differs
+from what follows, "As built" at the end says how.
 
 ```
    Iron Sights - a fork of Project Midas
@@ -850,6 +854,29 @@ page's **Move and Update** do not change.
   results, the settle time, that only Don't Ask Again writes). A hidden
   picture of the dialog, looked at. Then in a window, with the owner: each
   of the three answers given by the keyboard, the mouse and a controller.
+- *As built.*
+  - The sheet is not the folder menus' 70 % black. Over the dimmed legal
+    screen that sheet could not be told from its surroundings, and the
+    legal text showed through the question (a hidden picture). On the
+    legal screen the dialog has a sheet of black at 94 % and a thin border
+    in the text's gold; the folder menus' dialogs are as they were. A
+    drafting call made while building, for the owner to judge in the
+    window.
+  - The pointer is put 20 units under the sheet when the dialog opens,
+    where it covers neither the question nor an answer, and back when it
+    closes. At the picture's middle, its usual place, it covered a word.
+  - A controller steps the answers with the right stick (the C buttons)
+    and moves the pointer with the left; on a Pro or Standard layout the
+    D-pad does not step them. The folder menus' dialog is the same.
+  - The dialog is the folder menus' own, through a door in
+    `src/game/front.c` (`port/include/port_front_dialog.h`); there is one
+    dialog, not two. Its sounds play at the legal screen.
+  - A dialog closed from elsewhere while the question is up (only a
+    harness gets there) drops the question, with a line in the log.
+  - `GE_UPDATE_TEST_ANSWER` takes `yes`, `later` or `never`; the
+    end-to-end `declined` case has the four launches given above.
+  - Not done: the three answers by a person's keyboard, mouse and
+    controller, and the dialog's size in the other text styles.
 
 ### To be measured first (UPD-005)
 
@@ -893,8 +920,9 @@ the design returns to the owner.
   given (`GE_UPDATE_TEST_APPS`), never the real `/Applications`: six cases of
   the move, and a seventh that presses the page's Install. Since a hidden run
   takes no input and cannot open the page, `GE_UPDATE_TEST_ANSWER` answers the
-  question and `GE_UPDATE_TEST_PRESS` runs the page's first button (as built,
-  UPD-007). Hidden windows.
+  question (`yes`, `later` or `never` since the dialog) and
+  `GE_UPDATE_TEST_PRESS` runs the page's first button (as built, UPD-007).
+  Hidden windows.
 - `update_cycle.py` gains `macos-arm64-app` in Automatic and Notify: the
   app from release N's disk image, in a folder of its own with
   `GE_DATA_ROOT` set, updates to N+1 with the ROM, saves and settings
@@ -953,7 +981,9 @@ device has given an answer in a run (as built, UPD-007).
   moved app was not noticed.
 - The question itself went unseen in a window; decisions 10 and 11 replace it.
 - Not run: an answer by the mouse or a controller; "not now" by any device;
-  the page's lines and button. They wait for the dialog.
+  the page's lines and button. They waited for the dialog, which is built
+  since: each of its three answers by each device, and the page, are the
+  owner's next sitting.
 
 *Not measured at UPD-007's close (2026-12-27):*
 
@@ -1052,7 +1082,7 @@ turned on:
 
 Three gates, each to be passed before the updater is turned on:
 
-- **Settled by the owner on 2026-12-27 (decision 11, not built): Later is the
+- **Settled by the owner on 2026-12-27 (decision 11, built): Later is the
   lit answer and Esc's, and keeps nothing.** The gate as the review left it:
   the owner decides, before UPD-008 turns the updater on, how a press made
   for the skip prompt is kept from answering. The held check says "Press Esc

@@ -2651,8 +2651,9 @@ Behind `GE_MAC_UPDATER` as the rest: no release has it.
   dialog (`portDlg`, fork code inside that file) learned a title of several
   lines, each centred, a sheet wide enough that no two answers touch
   (`portDlgMeasure`), and a door for a screen outside the folder menus:
-  `portFrontDlgOpen`, `portFrontDlgTick`, `portFrontDlgDraw` and
-  `portFrontDlgClose` (`port/include/port_front_dialog.h`). The door's
+  `portFrontDlgOpen`, `portFrontDlgTick`, `portFrontDlgDraw`,
+  `portFrontDlgClose` and `portFrontDlgIsOpen`
+  (`port/include/port_front_dialog.h`). The door's
   dialog alone has the near-opaque sheet (`PORT_DLG_DOOR_SHEET`, black at
   94 %; the menus' 70 % showed the legal text through the question) and
   the border, puts the pointer 20 units under the sheet when it opens and
@@ -2675,12 +2676,35 @@ Behind `GE_MAC_UPDATER` as the rest: no release has it.
   and A held through the settle time nothing; `macos_harnesses.sh`, 70
   passed, 2 skipped by name. The dialog's two sounds were recorded at the
   legal screen (`GE_AUDIO_CAPTURE`).
-- *Not yet.* The end-to-end `declined` case still expects the old note and
-  fails until Task 3 rewrites it. The test switch still takes `no` for
-  Don't Ask Again until then. No person has seen the dialog in a window,
-  and no mouse or controller has moved its pointer. The other text styles'
-  widths are not measured. Known and left: after an answer by the mouse,
-  the pointer goes back to the mouse's place at its next motion; a harness
-  that leaves the legal screen for a folder menu while the question is up
-  can leave the pointer where the door put it.
+- *Not yet.* No person has seen the dialog in a window, and no mouse or
+  controller has moved its pointer. The other text styles' widths are not
+  measured. Known and left: after an answer by the mouse, the pointer goes
+  back to the mouse's place at its next motion; a harness that leaves the
+  legal screen for a folder menu while the question is up can leave the
+  pointer where the door put it.
+
+**The move question as the game's dialog, Task 3: the end-to-end cases
+(2026-12-27).** `scripts/port/update_e2e_macos_move.py` and its checks know
+the three answers, and the test switch `GE_UPDATE_TEST_ANSWER` takes `yes`,
+`later` or `never`; `no` gives no answer any more.
+
+- *The `declined` case is four launches.* Later: asked once and answered
+  later, nothing fetched or placed, the state written by the check alone
+  and without `move_declined=1`. Made due, Don't Ask Again: asked again,
+  nothing fetched, `move_declined=1`. Made due, with a slow server, B
+  tapped while the check runs and a yes standing by: build 200 found and
+  nothing asked. Made due, the page's press: the button still moves.
+- *`--by-hand`* names the answer to choose in each launch.
+- *A question whose dialog was closed elsewhere is dropped.* If a folder
+  menu closes the door's dialog while the question is still up, the held
+  frame drops the question and notes `the question's dialog was closed
+  elsewhere; dropped`. Only a harness that leaves the legal screen gets
+  there. No committed test covers it: a temporary line that closed the
+  dialog showed it once, and was removed.
+- *Ran, hidden, on one Mac.* All fourteen cases, 341 of 341 checks in 338 s;
+  the tool's unit tests, 57 and 19; `test_update.sh` PASS;
+  `macos_harnesses.sh`, 70 passed, 2 skipped by name.
+- *Not pinned.* "Later writes nothing" is checked as no `move_declined=1`,
+  no move named, nothing fetched and nothing placed; another key of the
+  state changed by mistake would pass.
 
