@@ -5,9 +5,10 @@ read-only study of upstream's 1.1.0 release, and accepted by the owner the
 same day with its recommendations ("Accept as recommended"). Documentation
 and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
-`adfbbf81`, and the plan's own status table has every milestone at "Not
-started". One of the plan's nine questions had no recommendation and is
-still open (below).
+`adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
+done (2026-12-27) and every other milestone at "Not started". One of the
+plan's first nine questions had no recommendation and is still open
+(below); the owner's tenth decision came out of the probes.
 
 **Inherited behaviour:** none of 1.1.0 is in the fork. Upstream released it
 on 2026-12-24 as nine commits on top of the fork's baseline, ending at
@@ -50,7 +51,7 @@ LTK, Cheat Hints, Skip Intro, the multiplayer Cheats page) are looked at for
 pausing achievements, although the fair-play rule covers only settings the
 fork adds (FORK-136). The plan asks it again before those stages.
 
-**UPS-000 (SDL3 probes), in progress; its one stop decided by the owner:**
+**UPS-000 (SDL3 probes), done on 2026-12-27; its one stop decided by the owner:**
 [its plan](../scripts/port/upstream_1_1_0_ups_000.md) was drafted and
 accepted on 2026-12-27. It asks 24 questions of SDL3 on the browser, the
 Mac and Apple TV (eight each), each traced to something the fork's SDL2
