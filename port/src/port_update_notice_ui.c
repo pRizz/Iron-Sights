@@ -14,6 +14,7 @@
 #include <ultra64.h>
 #include <bondtypes.h>
 #include "fr.h"
+#include "game/lv.h" /* g_GlobalTimerDelta */
 
 #include "port_hud.h"
 #include "port_mission_clock.h"
@@ -46,7 +47,7 @@ Gfx *portUpdateNoticeRender(Gfx *g); /* src/boss.c's hook */
 
 static int sLegalScreen;     /* it was drawn in this launch */
 static int sAsked;
-static int sFrame = -1;      /* of the pop-up's time, counted as drawn; -1 with none */
+static float sTime = -1.0f;  /* of the pop-up's, in 60ths of a second of drawn frames; -1 with none */
 static char sBody[256];
 static char sText[sizeof(sBody)];  /* the body cut into sLine, for a panel with sRoom */
 static const char *sLine[LINES];
@@ -101,7 +102,7 @@ static void ask(void)
     portUpdateNoticeBody(sBody, sizeof(sBody), portUpdateNoticePlace(runsFrom),
                          portUpdateNoticeOldDeletable(state->moved_from));
     portUpdateAppNote("told the player of the move to %s", state->moved_to);
-    sFrame = 0;
+    sTime = 0.0f;
 }
 
 void portUpdateNoticeLegalScreen(void)
@@ -166,11 +167,12 @@ Gfx *portUpdateNoticeRender(Gfx *g)
     s32 available, width;
     int alpha;
 
-    if (sFrame < 0 || !portUpdateUiInFrontEnd() || !fontsLoaded()) {
+    if (sTime < 0.0f || !portUpdateUiInFrontEnd() || !fontsLoaded()) {
         return g;
     }
-    alpha = portUpdateNoticeAlpha(sFrame);
-    sFrame = sFrame + 1 < PORT_UPDATE_NOTICE_FRAMES ? sFrame + 1 : -1;
+    alpha = portUpdateNoticeAlpha((int) sTime);
+    /* By the tick's own length: file select runs at the display's rate, not at 60. */
+    sTime = portUpdateNoticeAdvance(sTime, g_GlobalTimerDelta);
     available = viGetViewWidth() - 2 * MARGIN;
     width = available < WIDTH ? available : WIDTH;
     if (alpha == 0 || width <= 32) {

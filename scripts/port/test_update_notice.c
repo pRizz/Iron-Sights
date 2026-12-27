@@ -63,6 +63,38 @@ static void testFadesInAndOut(void)
     }
 }
 
+/* Where a pop-up is after COUNT drawn frames of TICKS each. */
+static float timeAfter(int count, float ticks)
+{
+    float at = 0.0f;
+
+    while (count-- > 0) {
+        at = portUpdateNoticeAdvance(at, ticks);
+    }
+    return at;
+}
+
+static void testAsLongAtAnyFrameRate(void)
+{
+    /* A second at 120, 60 and 30 frames a second. */
+    CHECK(timeAfter(120, 0.5f) == 60.0f);
+    CHECK(timeAfter(60, 1.0f) == 60.0f);
+    CHECK(timeAfter(30, 2.0f) == 60.0f);
+}
+
+static void testOverAfterItsTimeAtAnyFrameRate(void)
+{
+    CHECK(timeAfter(2 * PORT_UPDATE_NOTICE_FRAMES - 1, 0.5f) >= 0.0f);
+    CHECK(timeAfter(2 * PORT_UPDATE_NOTICE_FRAMES, 0.5f) < 0.0f);
+    CHECK(timeAfter(PORT_UPDATE_NOTICE_FRAMES - 1, 1.0f) >= 0.0f);
+    CHECK(timeAfter(PORT_UPDATE_NOTICE_FRAMES, 1.0f) < 0.0f);
+}
+
+static void testWaitsWhileTheGamesTimeStandsStill(void)
+{
+    CHECK(portUpdateNoticeAdvance(100.0f, 0.0f) == 100.0f);
+}
+
 static void testTheOldCopyOnAMountedVolumeStays(void)
 {
     CHECK(portUpdateNoticeOldDeletable("/Volumes/Iron Sights/Iron Sights.app") == 0);
@@ -167,6 +199,9 @@ void runNoticeTests(void)
     testNothingShowsOutsideItsTime();
     testWholeBetweenItsFades();
     testFadesInAndOut();
+    testAsLongAtAnyFrameRate();
+    testOverAfterItsTimeAtAnyFrameRate();
+    testWaitsWhileTheGamesTimeStandsStill();
     testTheOldCopyOnAMountedVolumeStays();
     testThePlaceInWords();
     testTheHeading();

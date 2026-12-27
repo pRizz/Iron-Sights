@@ -6,6 +6,7 @@
 #include "port_update.h"
 #include "port_update_notice.h"
 
+/* In 60ths of a second, as PORT_UPDATE_NOTICE_FRAMES. */
 #define FADE_IN_FRAMES 20
 #define FADE_OUT_FRAMES 40
 
@@ -25,6 +26,13 @@ int portUpdateNoticeAlpha(int frame)
         return 255 * frame / FADE_IN_FRAMES;
     }
     return left < FADE_OUT_FRAMES ? 255 * left / FADE_OUT_FRAMES : 255;
+}
+
+float portUpdateNoticeAdvance(float at, float ticks)
+{
+    const float next = at + ticks;
+
+    return next < (float) PORT_UPDATE_NOTICE_FRAMES ? next : -1.0f;
 }
 
 int portUpdateNoticeOldDeletable(const char *movedFrom)

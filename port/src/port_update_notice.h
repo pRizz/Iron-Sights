@@ -7,14 +7,18 @@
  * it for src/boss.c). */
 #include <stddef.h>
 
-/* How long it stays, its fades included: 12 seconds of drawn frames. */
+/* How long it stays, its fades included, in the game's own time: 60ths of a second,
+ * whatever the frame rate, so 12 seconds. */
 #define PORT_UPDATE_NOTICE_FRAMES 720
 
 /* 1 when the app at RUNNING is the one a move placed at MOVEDTO, and TOLD, the
  * place the player was last told of, is another. */
 int portUpdateNoticeOwed(const char *movedTo, const char *told, const char *running);
-/* 0 to 255 at FRAME, counted from 0; 0 outside the pop-up's time. */
+/* 0 to 255 at FRAME, a 60th of a second counted from 0; 0 outside the pop-up's time. */
 int portUpdateNoticeAlpha(int frame);
+/* The pop-up's time after a drawn frame that took TICKS 60ths of a second (a half at
+ * 120 frames a second), from AT; -1 once it is over. */
+float portUpdateNoticeAdvance(float at, float ticks);
 /* 0 when the copy at MOVEDFROM is on a mounted volume, as a disk image's is, or
  * is not known. */
 int portUpdateNoticeOldDeletable(const char *movedFrom);
