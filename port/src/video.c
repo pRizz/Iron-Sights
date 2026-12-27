@@ -5711,6 +5711,12 @@ static int portRenderThreadProc(void *arg)
     extern uint32_t gfx_ge_aspect_pin;
 
     (void) arg;
+#if defined(_WIN32) && !defined(GE_XBOX)
+    {   /* FORK-094: a freeze's report names where this thread is, too */
+        extern void portStallWatchThread(const char *name, const int *busy);
+        portStallWatchThread("ge-render", &s_RtExecuting);
+    }
+#endif
     gfx_sdl_gl_make_current();
 
     for (;;)

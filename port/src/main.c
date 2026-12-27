@@ -224,6 +224,14 @@ static int portUnwindStack(const CONTEXT *start, PortWinAddr *frames, int max)
 }
 #endif
 
+void portCrashAddressText(PortWinAddr address, char *text)
+{
+    PortWinAddr off;
+    const char *mod = portModuleFor(address, &off);
+
+    snprintf(text, PORT_CRASH_FRAME_TEXT, "%s+0x" PORT_WIN_HEX_FMT, mod, off);
+}
+
 /* For the Sentry report (port/crash/reporting_win.c): up to MAX frames of
  * CONTEXT as "module+0xoffset", which the release's symbols resolve. The
  * Sentry handler walks the stack itself and, for issue #29's call through a
@@ -246,12 +254,30 @@ int portCrashFrameText(const CONTEXT *context, char (*text)[PORT_CRASH_FRAME_TEX
         frames[n++] = *(const PortWinAddr *) (uintptr_t) PORT_WIN_SP(context);
     }
 #endif
-    for (i = 0; i < n; i++) {
-        PortWinAddr off;
-        const char *mod = portModuleFor(frames[i], &off);
-        snprintf(text[i], PORT_CRASH_FRAME_TEXT, "%s+0x" PORT_WIN_HEX_FMT, mod, off);
+    for (i = 0; i < n; i++) portCrashAddressText(frames[i], text[i]);
+    return n;
+}
+
+/* For the stall watchdog's report (port/crash/stall_win.c): the unwind walk
+ * at 64 bits, the frame-pointer chain at 32. */
+int portCrashWalk(const CONTEXT *context, PortWinAddr *frames, int max)
+{
+#ifdef _WIN64
+    return portUnwindStack(context, frames, max);
+#else
+    PortWinAddr fp = PORT_WIN_FP(context);
+    int n = 0;
+
+    if (max > 0) frames[n++] = PORT_WIN_PC(context);
+    while (n < max && portPtrReadable((void *) (uintptr_t) fp, 2 * sizeof(PortWinAddr))) {
+        const PortWinAddr *frame = (const PortWinAddr *) (uintptr_t) fp;
+        if (frame[1] == 0) break;
+        frames[n++] = frame[1];
+        if (frame[0] <= fp) break; /* the stack grows down; a caller's frame is higher */
+        fp = frame[0];
     }
     return n;
+#endif
 }
 
 static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
@@ -645,9 +671,23 @@ static DWORD WINAPI portStallWatchdog(LPVOID param)
             tasksFrozen = 0;
             continue;
         }
-        crashPrintf("ge: STALL: frame counter frozen - exiting after dump\n");
-        fflush(NULL);
-        portCrashReportStall();
+        { /* FORK-094: the same for the render thread, and both for Sentry */
+            const PortStallReport *stall = portStallCapture(mainThread,
+                    frozen > 0 ? "frames frozen" : "tasks frozen, frames alive");
+            int t, d;
+            for (t = 1; t < stall->count; t++) {
+                const PortStallThread *thread = &stall->threads[t];
+                crashPrintf("ge: STALL thread %s (%lu):\n", thread->name, thread->id);
+                for (d = 0; d < thread->n; d++) {
+                    char text[PORT_CRASH_FRAME_TEXT];
+                    portCrashAddressText(thread->frames[d], text);
+                    crashPrintf("   #%d %s\n", d, text);
+                }
+            }
+            crashPrintf("ge: STALL: frame counter frozen - exiting after dump\n");
+            fflush(NULL);
+            portCrashReportStall(stall);
+        }
         /* FORK-132: not _exit(3). The Windows C runtime's _exit waits for the
          * exit lock, which a main thread wedged inside exit() holds for good:
          * the watchdog then printed the line above and the game stayed. */

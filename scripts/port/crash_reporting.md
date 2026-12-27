@@ -22,7 +22,9 @@ Local Windows `Data/Logs/crash.log` diagnostics and Linux stderr backtraces rema
 
 Reports contain the exception code, native stack addresses, registers, loaded
 module names and paths, operating system/architecture, build commit/environment,
-a generated installation identifier, and game stage/menu/frame numbers. Full
+a generated installation identifier, and game stage/menu/frame numbers. A
+Windows report of a freeze has the stacks of the main and render threads and the
+seconds since launch in place of an exception. Full
 module paths can contain an account name. Sentry receives the connection's
 IP address; normal Sentry project data-scrubbing and retention settings apply.
 
@@ -120,8 +122,10 @@ ID. Capturing an envelope alone does not prove server-side symbolication.
 
 The existing local exception logger receives a context copy, preserving the
 original CPU state for Sentry. Its filter explicitly forwards to the SDK after
-local logging. The Windows watchdog records an explicit error before its deliberate exit;
-that event is not presented as an access violation. Abrupt process termination,
+local logging. The Windows watchdog records an explicit error before its deliberate exit,
+with the stacks of the main and render threads; Sentry shows the stuck one first (`stuck` in the
+extra data). That event is not presented as an access violation.
+`--test-stall-reporting` freezes an isolated copy for the watchdog to find, about 8 seconds. Abrupt process termination,
 power loss and some resource-exhaustion failures can still prevent capture.
 
 ## Linux releases
