@@ -2339,7 +2339,7 @@ and `second`, given in `GE_UPDATE_TEST_APPS`.
 | Case | Checks | What it shows |
 |---|---|---|
 | `move` | 19 | Yes: build 200 is placed in the empty `first`, started by the same process, and confirmed at the legal screen. The image's app is unchanged; the state names both places; no release folder stays. |
-| `declined` | 50 | Not now: nothing is fetched and the answer is kept. The next launch checks, asks nothing and does not hold the legal screen. On the third the page's button, Move and Update, moves the app as `move` does. |
+| `declined` | 50 | As it was until 2026-12-27; the dialog's Task 3 below made it four launches (Later, Don't Ask Again, a quiet launch, the page's press). Then: not now: nothing is fetched and the answer is kept. The next launch checks, asks nothing and does not hold the legal screen. On the third the page's button, Move and Update, moves the app as `move` does. |
 | `move-replace` | 20 | Build 100 in `first` is replaced. It is kept whole as the new build counts its first start, is there as long as the journal is, and is gone after the legal screen. |
 | `move-start` | 17 | Build 200 already in `first` is started. The archive is never asked for, and no journal is made. |
 | `move-foreign` | 19 | Another signer's app in `first` is left alone, byte for byte, with the reason in the log; the new one goes to `second`, a folder the move makes. |
@@ -2687,8 +2687,8 @@ Behind `GE_MAC_UPDATER` as the rest: no release has it.
   during play, no new pass, no GL query. Not timed: a fixed number of
   triangles through an existing path (AGENTS.md, render performance). No
   setting turns the dialog alone off: it goes with an answer, Updates on
-  Notify or Off never shows it, and the updater itself is off in every
-  release.
+  Notify or Off never shows it at a launch (`--update-now` asks in any
+  mode), and the updater itself is off in every release.
 - *Ran, hidden, on one Mac,* while it was built. `test_update.sh` PASS
   (64-bit); `update_e2e_macos.py --case move`, 19 of 19, with a picture of the
   dialog looked at (kept locally, never committed); `--case automatic`, 15 of
@@ -2786,6 +2786,8 @@ its tests.
   compile them.
 - The late-load audit, the browser run and a benchmark: the dialog loads
   nothing, draws nothing during play and adds no pass or shader.
+- `test_sentry_macos.py`, the crash cases the close of UPD-007 ran: not
+  repeated for this change.
 
 *Not seen, and not pinned by a test.*
 
