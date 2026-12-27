@@ -8,7 +8,10 @@ strokes' join and outline, and its place among the achievement marks, the
 objective card and the achievement pop-ups to be changed; those are made
 (the last as one grid for the four, chosen from mock-ups, which the owner
 then played and approved), and the challenge marks to hide with the mark
-during a hit; a play-test of that last change is not done. See Validation for what was and was not run.
+during a hit; a play-test of that last change is not done. On 2026-12-27
+the owner asked for the two animations to go: the mark is now drawn whole
+and at rest from its first frame ("No entrance" below). See Validation for
+what was and was not run.
 
 **Inherited behaviour:** the game shows an objective's new status once, as a
 line of text, and lets play go on after an objective has failed: nothing on
@@ -39,22 +42,31 @@ if a script ever cleared a failure. A mark that is no longer true fades over
 what the game itself declares: a dead end the game never flags (no remote
 mines left for Facility's tanks) shows nothing.
 
-**The entrances.** The check's circle is drawn round from the top over 0.4
-s, then its short and long strokes by 0.72 s; the finished mark flashes
-white, swells by a seventh and sends a thin ring outward to 1.8 radii, all
-over by 1.2 s. The cross arrives whole, half as large again and transparent,
-lands in 0.16 s, gives by a twentieth, sways by a twentieth of its radius
-and sends a fainter ring to 1.6 radii, over by 0.6 s. Either dims to 55%
-between 2.3 and 2.9 s and stays. The prototypes' thud began at 2.4 times its
-size with a shake of a seventh of a radius; the owner asked for a gentler one.
+**No entrance** (owner decision, 2026-12-27: "Can we disable the mission
+status indicator animations? Let's just have it static at its last
+frame."). Either mark is drawn whole from the frame it begins,
+at its resting opacity of 55% (`PORT_MISSION_MARK_REST`), and is the same in
+every frame after. What still moves: a mark that is no longer true fades
+over 300 ms, and the mark glides between an objective card and its corner
+(below); neither was among the animations the owner chose or asked to go.
+Until that day the two entrances chosen from the prototypes played, and
+they are removed, not switched off: the check's circle was drawn round from
+the top over 0.4 s, then its strokes by 0.72 s, and the finished mark
+flashed white, swelled by a seventh and sent a thin ring outward, over by
+1.2 s; the cross arrived half as large again and transparent, landed in
+0.16 s with a small give, a sway and a fainter ring, over by 0.6 s; either
+was at full opacity until it dimmed to 55% between 2.3 and 2.9 s.
+`git show 68b6180f:port/src/port_mission_mark.c` has that code (`markReady`,
+`markFailed`) and its frame's members; the overlay's shapes can still draw a
+share of the circle and of the strokes, which nothing asks of them now.
 
 **The mark waits for its card.** With Objective Alerts on, the cue or the
 failure's card can be waiting behind another alert; the mark then waits too
-and makes its entrance as its card appears. A mark already drawn stays
-through a later card's wait. With Objective Alerts off there is no card and
-the mark comes at once. Its animation advances where it is drawn, so a mark
-earned while the HUD is hidden makes its entrance when the HUD returns. A
-restored suspend point starts it again, since the restore resets the HUD.
+and appears as its card does. A mark already drawn stays through a later
+card's wait. With Objective Alerts off there is no card and the mark comes
+at once. Its state advances where it is drawn, so a mark earned while the
+HUD is hidden begins when the HUD returns. A restored suspend point starts
+it again, since the restore resets the HUD.
 
 **Place.** Its corner box is 8 units in from the view's right edge and 7
 under its top, 3 under the NOCLIP label (FORK-072) and the subtitle bar
@@ -64,8 +76,7 @@ there. The browser's touch controls have nothing at the top right.
 
 **On the objective card.** While an objective card (FORK-008) is up, any
 card, the mark is drawn on it: 5 units in from the card's right end, on its
-middle line, over the card. It makes its entrance there when its own card
-brings it. It stays through a card's change to the next one waiting, and as
+middle line, over the card. It appears there when its own card brings it. It stays through a card's change to the next one waiting, and as
 the last card fades (its last 300 ms) the mark moves to its corner over the
 same 300 ms, eased at both ends; a card that comes later brings it back the
 same way. With Objective Alerts off there is no card and the mark is always
@@ -97,7 +108,9 @@ achievement pop-ups and cards now share one margin and one top line:
   challenge marks' panel, never the column. The panel ends at the margin
   while the mark is away (none, or on a card) and 4 units left of the mark
   while it is in its corner, moving over by the mark's share of the corner
-  (`portHudMissionMarkRow`) as the mark arrives or leaves, in whole units.
+  (`portHudMissionMarkRow`), in whole units: at once when a mark begins in
+  its corner (it had been over the entrance's first 300 ms), over the
+  mark's glide from or to a card, and over its fade as it leaves.
   The pop-ups start on their top line, or 3 under an objective card.
 - **One panel.** The objective card takes the pop-ups' and the Suspend
   Points notice's shade (`0x10171a` at 230 of 255; it had been `0x10171c`
@@ -129,8 +142,9 @@ and the FPS counter is at the window's left edge, not the card's.
 a share of its round and, in it, a check (10) or a cross (11) drawn over a
 share of its two strokes, in one stroke width; 12 and 13 are the dark
 outlines that go under them. Each frame the mark is two commands, the
-outline at 55% of the mark's opacity and the colour over it, and a third for
-the spreading ring during an entrance.
+outline at 55% of the mark's opacity and the colour over it, each the
+whole circle and both strokes. An entrance's spreading ring was a third
+until 2026-12-27.
 
 - The check and the cross are each one shape: a square where the strokes
   meet and an arm for each stroke that leaves it, as quads that share whole
@@ -168,8 +182,11 @@ arc, a segment every 4 raster pixels and never under 24: 144 triangles at
 720 lines, 216 at 1080, 426 at 2160. The check adds 22 and the cross 34
 (30 and 42 as two strokes). At rest that is two draw calls and 476 (check)
 or 500 (cross) triangles at 1080 lines, 0.08 ms at FORK-111's 155 ns a
-triangle, and 0.14 ms at 2160; an entrance's ring adds a third call and one
-more circle for about half a second. Nothing is drawn until a mission can
+triangle, and 0.14 ms at 2160. That is every frame's cost since the
+entrances went on 2026-12-27: they had drawn fewer triangles while the
+circle and strokes grew, and a third call with one more circle for the ring
+for about half a second, so the most a frame draws fell by one call and a
+circle and the rest is unchanged. Nothing is drawn until a mission can
 be finished or has failed, and Mission Status Mark off draws nothing. It
 adds no texture, shader or GL state; a run that drew both marks logged no
 `ge: late load:` line, and with `GE_GLSHADOW_CHECK=1` reported 0 mismatches.
@@ -207,7 +224,7 @@ test leaves it out (`none`): one mark the renderer draws, kept in no pool.
   `port/src/port_mission_clock.c` (FORK-015's corner layout): the card's
   top line by name, and its clearance of the corner's row.
 
-**Sources:** [state and animation](../port/src/port_mission_mark.c)
+**Sources:** [state](../port/src/port_mission_mark.c)
 ([header](../port/include/port_mission_mark.h)),
 [target, colour and drawing](../port/src/port_hud_mission_mark.inl),
 [the failed test](../port/src/port_objective_progress.c)
@@ -229,8 +246,10 @@ test leaves it out (`none`): one mark the renderer draws, kept in no pool.
 
 - `bash scripts/port/test_hud.sh` passes at 32 and 64 bits in the
   `goldeneye` container. `test_hud_mission_mark.inl` covers the failed test
-  and its difficulty filter, the wait for a card, both entrances' bounds
-  frame by frame, leaving and returning, the place, the move between the
+  and its difficulty filter, the wait for a card, that either mark is whole
+  and at rest from its first frame to its 240th (the entrances' bounds
+  frame by frame until 2026-12-27), leaving and returning, the place, the
+  move between the
   card and the corner, the row it gives the challenge marks at every share,
   its fit on the card, the colours and the setting's default.
   `test_hud_corner.inl` and `test_hud.c` hold the card's top line at 24.
@@ -295,6 +314,23 @@ test leaves it out (`none`): one mark the renderer draws, kept in no pool.
   check in its corner and the H beside it, the hit took both away with the
   ammo while the pop-up stayed, and both came back together. `test_hud`
   holds `portHudCornerRowShown` for a clear switch and the hit's flag.
+- **The static mark (2026-12-27).** `test_hud.sh` passes at 32 and 64
+  bits with `testMissionMarkNoEntrance` in place of the two entrance
+  tests. Seen in the Windows build in a hidden 960x720 run of the route
+  above (`GE_OBJTEST="1100:c2,2000:s1024"`, Runway on Agent, 60 frames a
+  second, a picture every 10 frames, 329 pictures): no mark at frame
+  1310 as the "All main objectives complete" card began to appear, and
+  the whole dimmed check on the card at 1320, the same at 1330; the
+  check in its corner from the card's end; at the failure the check
+  fading on its way to the new card at 2010 and 2020, and the whole
+  dimmed cross on the card at 2030, the same at 2040 and in its corner
+  after. No flash, ring, swell or partly drawn mark in any picture
+  looked at, and the run logged no `ge: late load:` line. The pictures
+  were deleted with the run's folder. Not done for this change: the
+  mark beside the challenge marks' panel (the panel now moves over at
+  once, which only `test_hud` holds), HUD Layout Wide, a
+  `GE_GLSHADOW_CHECK` run and the browser build; the change adds no
+  shape, shader or GL state.
 - Not done: the owner's play-test of the pushed grid's later change (the
   row hiding); a browser or touch run; the macOS
   and Linux builds; a view with the NOCLIP label or a subtitle bar beside

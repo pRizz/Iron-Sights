@@ -14,6 +14,7 @@ The days before 2026-12-05 were written on that day from the commit history.
 ## 2026-12-27
 
 - Changed the Challenge Ended and Achievements Active pop-ups to stay 5 seconds instead of 3 ([FORK-136](fork_changes/FORK-136.md))
+- Changed the Mission Status Mark to appear at once, with no animation ([FORK-147](fork_changes/FORK-147.md))
 
 ## 2026-12-26
 

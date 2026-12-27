@@ -1,6 +1,7 @@
 /* Included by test_hud.c after the objective cue's fixtures: the Mission
  * Status Mark (FORK-147). Which mark a mission's objectives ask for, when it
- * waits for its card, its two entrances and its place at the top right. */
+ * waits for its card, that it has no entrance, and its place at the top
+ * right. */
 
 /* The decomp's math.h has no fabsf. */
 static f32 markAbs(f32 x) { return x < 0 ? -x : x; }
@@ -71,61 +72,30 @@ static void testMissionMarkWaitsForItsCard(void)
     portHudReset(0);
 }
 
-static void testMissionMarkCheckEntrance(void)
+/* No entrance (owner decision, 2026-12-27): either mark is whole and at
+ * rest from the frame it begins, and the same in every frame after. */
+static void testMissionMarkNoEntrance(void)
 {
-    PortMissionMarkState state = {0};
-    PortMissionMarkFrame f;
-    f32 lastRing = 0, lastStrokes = 0;
-    s32 i;
-    /* Arrange / act: nothing is drawn until a mark is asked for. */
-    assert(portMissionMarkFrame(&state).alpha == 0);
-    portMissionMarkAdvance(&state, PORT_MISSION_MARK_NONE, 5);
-    assert(state.kind == PORT_MISSION_MARK_NONE);
-    portMissionMarkAdvance(&state, PORT_MISSION_MARK_READY, 1);
-    /* Assert: it begins with nothing drawn; the circle comes first, then the
-     * strokes, and neither ever goes back. */
-    f = portMissionMarkFrame(&state);
-    assert(f.kind == PORT_MISSION_MARK_READY && f.ring == 0 && f.strokes == 0 && f.alpha == 1);
-    for (i = 0; i < 60; i++) {
-        portMissionMarkAdvance(&state, PORT_MISSION_MARK_READY, 1);
+    const s32 kinds[2] = {PORT_MISSION_MARK_READY, PORT_MISSION_MARK_FAILED};
+    s32 k, i;
+    for (k = 0; k < 2; k++) {
+        PortMissionMarkState state = {0};
+        PortMissionMarkFrame f;
+        /* Arrange / act: nothing is drawn until a mark is asked for. */
+        assert(portMissionMarkFrame(&state).alpha == 0 && portMissionMarkPresence(&state) == 0);
+        portMissionMarkAdvance(&state, PORT_MISSION_MARK_NONE, 5);
+        assert(state.kind == PORT_MISSION_MARK_NONE && portMissionMarkFrame(&state).alpha == 0);
+        portMissionMarkAdvance(&state, kinds[k], 1);
+        /* Assert: at its resting opacity at once, and its row has made room. */
         f = portMissionMarkFrame(&state);
-        assert(f.ring >= lastRing && f.strokes >= lastStrokes);
-        assert(f.strokes == 0 || f.ring == 1);
-        assert(f.scale >= 0.999f && f.scale <= 1.15f && f.dx == 0 && f.dy == 0);
-        assert(f.flash >= 0 && f.flash <= 1 && f.pingAlpha >= 0 && f.pingAlpha <= 1 && f.pingScale <= 1.81f);
-        lastRing = f.ring; lastStrokes = f.strokes;
+        assert(f.kind == kinds[k] && f.alpha == PORT_MISSION_MARK_REST && portMissionMarkPresence(&state) == 1);
+        for (i = 0; i < 240; i++) {
+            portMissionMarkAdvance(&state, kinds[k], 1);
+            f = portMissionMarkFrame(&state);
+            assert(f.kind == kinds[k] && f.alpha == PORT_MISSION_MARK_REST && portMissionMarkPresence(&state) == 1);
+        }
+        assert(state.age == PORT_MISSION_MARK_SETTLED);
     }
-    assert(f.ring == 1 && f.strokes == 2); /* whole within a second */
-    /* At rest by three seconds, and the same from then on. */
-    markRun(&state, PORT_MISSION_MARK_READY, 600);
-    f = portMissionMarkFrame(&state);
-    assert(state.age == PORT_MISSION_MARK_SETTLED);
-    assert(markAbs(f.alpha - PORT_MISSION_MARK_REST) < 0.001f && markAbs(f.scale - 1) < 0.001f && f.flash == 0 && f.pingAlpha == 0);
-}
-
-static void testMissionMarkCrossEntrance(void)
-{
-    PortMissionMarkState state = {0};
-    PortMissionMarkFrame f;
-    s32 i;
-    /* Arrange / act: the cross arrives whole, larger than it lands. */
-    portMissionMarkAdvance(&state, PORT_MISSION_MARK_FAILED, 1);
-    f = portMissionMarkFrame(&state);
-    assert(f.kind == PORT_MISSION_MARK_FAILED && f.ring == 1 && f.strokes == 2);
-    assert(f.scale == 1.5f && f.alpha == 0);
-    /* Assert: a gentle thud (owner request): never more than half as large
-     * again, a give of a twentieth and a sway of a twentieth of its radius. */
-    for (i = 0; i < 60; i++) {
-        portMissionMarkAdvance(&state, PORT_MISSION_MARK_FAILED, 1);
-        f = portMissionMarkFrame(&state);
-        assert(f.ring == 1 && f.strokes == 2);
-        assert(f.scale >= 0.949f && f.scale <= 1.5f);
-        assert(markAbs(f.dx) <= 0.05f && markAbs(f.dy) <= 0.03f);
-        assert(f.flash >= 0 && f.flash <= 0.6f && f.pingAlpha >= 0 && f.pingAlpha <= 0.7f && f.pingScale <= 1.61f);
-    }
-    assert(markAbs(f.scale - 1) < 0.001f && f.dx == 0 && f.dy == 0 && f.flash == 0 && f.pingAlpha == 0 && f.alpha == 1);
-    markRun(&state, PORT_MISSION_MARK_FAILED, 600);
-    assert(markAbs(portMissionMarkFrame(&state).alpha - PORT_MISSION_MARK_REST) < 0.001f);
 }
 
 static void testMissionMarkLeavesAndReturns(void)
@@ -137,17 +107,18 @@ static void testMissionMarkLeavesAndReturns(void)
     markRun(&state, PORT_MISSION_MARK_NONE, PORT_MISSION_MARK_FADE / 2);
     assert(state.kind == PORT_MISSION_MARK_READY);
     assert(markAbs(portMissionMarkFrame(&state).alpha - PORT_MISSION_MARK_REST * 0.5f) < 0.001f);
-    /* True again before it has gone: it comes back without its entrance. */
+    /* True again before it has gone: it comes back to its full opacity. */
     markRun(&state, PORT_MISSION_MARK_READY, PORT_MISSION_MARK_FADE);
     assert(state.kind == PORT_MISSION_MARK_READY && state.fade == 1 && state.age == PORT_MISSION_MARK_SETTLED);
     markRun(&state, PORT_MISSION_MARK_NONE, PORT_MISSION_MARK_FADE + 1);
     assert(state.kind == PORT_MISSION_MARK_NONE && portMissionMarkFrame(&state).alpha == 0);
-    /* A check gives way to the cross: it fades first, then the cross lands. */
+    /* A check gives way to the cross: it fades first, then the cross is there. */
     markRun(&state, PORT_MISSION_MARK_READY, 400);
     markRun(&state, PORT_MISSION_MARK_FAILED, PORT_MISSION_MARK_FADE - 1);
     assert(state.kind == PORT_MISSION_MARK_READY);
     markRun(&state, PORT_MISSION_MARK_FAILED, 2);
     assert(state.kind == PORT_MISSION_MARK_FAILED && state.age < 2 && state.fade == 1);
+    assert(portMissionMarkFrame(&state).alpha == PORT_MISSION_MARK_REST);
     /* A stalled frame's negative or huge step does no harm. */
     portMissionMarkAdvance(&state, PORT_MISSION_MARK_FAILED, -5);
     assert(state.age >= 0);
@@ -219,21 +190,18 @@ static void testMissionMarkPlace(void)
         memset(&docked, 0, sizeof(docked));
         portMissionMarkAdvance(&docked, PORT_MISSION_MARK_FAILED, 1);
         assert(portMissionMarkDock(&docked, 0, 1) == 0.0f); /* no card: born in its corner */
-        assert(portMissionMarkPresence(&docked) == 0);      /* and the row has not moved yet */
-        portMissionMarkAdvance(&docked, PORT_MISSION_MARK_FAILED, PORT_MISSION_MARK_GLIDE * 0.5f);
-        assert(portMissionMarkPresence(&docked) > 0.5f && portMissionMarkPresence(&docked) < 1.0f);
+        assert(portMissionMarkPresence(&docked) == 1);      /* and the row has made room at once */
+        portMissionMarkAdvance(&docked, PORT_MISSION_MARK_NONE, PORT_MISSION_MARK_FADE * 0.5f);
+        assert(markAbs(portMissionMarkPresence(&docked) - 0.5f) < 0.001f); /* it gives the room back as it fades */
     }
     /* On the objective card it sits 5 units in from the card's right end
      * and on its middle line, 15 down: with its dark outline it is clear of
-     * the card's text, which ends 19 units in, and its entrances' rings (1.8
-     * radii at most) stay inside the card's 30 units. */
+     * the card's text, which ends 19 units in. */
     assert(5 + 2 * HUD_MARK_RADIUS + HUD_MARK_WEIGHT * (0.5f + 7.0f / 18.0f) < 19);
-    assert(1.8f * HUD_MARK_RADIUS + HUD_MARK_PING < 15);
     assert(PORT_HUD_MISSION_MARK_SIZE == (s32)(2.0f * HUD_MARK_RADIUS));
-    /* The colour goes to white with the flash and keeps full alpha. */
-    assert(phMarkColor(PORT_MISSION_MARK_READY, 0) == (HUD_MARK_GREEN | 255));
-    assert(phMarkColor(PORT_MISSION_MARK_FAILED, 0) == (HUD_MARK_RED | 255));
-    assert(phMarkColor(PORT_MISSION_MARK_FAILED, 1) == 0xffffffffu);
+    /* The colour has full alpha: the mark's opacity is applied when it is drawn. */
+    assert(phMarkColor(PORT_MISSION_MARK_READY) == (HUD_MARK_GREEN | 255));
+    assert(phMarkColor(PORT_MISSION_MARK_FAILED) == (HUD_MARK_RED | 255));
     /* Mission Status Mark is on by default. */
     assert(portHudOptionGet("mission_status_mark", &value) && value == 1);
     assert(portHudOptionSet("mission_status_mark", 0));
@@ -245,8 +213,7 @@ static void testMissionMark(void)
 {
     testMissionMarkFailedObjective();
     testMissionMarkWaitsForItsCard();
-    testMissionMarkCheckEntrance();
-    testMissionMarkCrossEntrance();
+    testMissionMarkNoEntrance();
     testMissionMarkLeavesAndReturns();
     testMissionMarkPlace();
 }

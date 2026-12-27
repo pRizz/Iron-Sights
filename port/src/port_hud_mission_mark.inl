@@ -1,10 +1,9 @@
 /* Mission Status Mark (FORK-147): which mark a solo mission shows, where, and
  * its drawing. Private to port_hud.c, included after its state, phVector and
- * phOpacity. The animation itself is port_mission_mark.c. */
+ * phOpacity. Its state is port_mission_mark.c. */
 
 #define HUD_MARK_RADIUS 5.0f  /* native units: an 11-unit mark with its stroke */
 #define HUD_MARK_WEIGHT 0.9f  /* the stroke's width */
-#define HUD_MARK_PING 0.4f    /* the spreading ring's width */
 #define HUD_MARK_GREEN 0x6edc7d00u
 #define HUD_MARK_RED 0xe23c3800u
 
@@ -30,17 +29,10 @@ static s32 phMarkTarget(const HudState *h)
     return kind;
 }
 
-/* The mark's colour, toward white by `flash`. */
-static u32 phMarkColor(s32 kind, f32 flash)
+/* The mark's colour, at full alpha. */
+static u32 phMarkColor(s32 kind)
 {
-    const u32 base = kind == PORT_MISSION_MARK_READY ? HUD_MARK_GREEN : HUD_MARK_RED;
-    u32 color = 0;
-    s32 shift;
-    for (shift = 8; shift <= 24; shift += 8) {
-        const f32 channel = (f32)((base >> shift) & 255);
-        color |= (u32)(channel + (255.0f - channel) * flash + 0.5f) << shift;
-    }
-    return color | 255;
+    return (kind == PORT_MISSION_MARK_READY ? HUD_MARK_GREEN : HUD_MARK_RED) | 255;
 }
 
 /* The mark's place (FORK-147): on the objective card while one is up, at its
@@ -56,15 +48,15 @@ static Gfx *phDrawMissionMark(Gfx *g, HudState *h)
 {
     PortMissionMarkFrame f;
     PortHudBox box;
-    f32 x, y, radius, dock;
+    f32 x, y, dock;
     u32 color;
     s32 shape;
     if (!phOptions[7] || getPlayerCount() != 1) {
-        memset(&h->mark, 0, sizeof(h->mark)); /* turned on again, it makes its entrance */
+        memset(&h->mark, 0, sizeof(h->mark)); /* turned on again, it begins anew */
         return g;
     }
     /* Advanced where it is drawn: a mark earned while the HUD is hidden
-     * makes its entrance when the HUD returns. */
+     * begins when the HUD returns. */
     portMissionMarkAdvance(&h->mark, phMarkTarget(h), g_GlobalTimerDelta);
     dock = portMissionMarkDock(&h->mark, phMarkOnCard(h), g_GlobalTimerDelta);
     f = portMissionMarkFrame(&h->mark);
@@ -73,10 +65,9 @@ static Gfx *phDrawMissionMark(Gfx *g, HudState *h)
     x = box.x + HUD_MARK_RADIUS;
     y = box.y + HUD_MARK_RADIUS;
     /* The card's right end is the view's right margin; the mark's box is 5 in from it. */
-    x += (viGetViewLeft() + viGetViewWidth() - 8 - 5 - HUD_MARK_RADIUS - x) * dock + HUD_MARK_RADIUS * f.dx;
-    y += (portHudObjectiveTop() + 15 - y) * dock + HUD_MARK_RADIUS * f.dy;
-    radius = HUD_MARK_RADIUS * f.scale;
-    color = phMarkColor(f.kind, f.flash);
+    x += (viGetViewLeft() + viGetViewWidth() - 8 - 5 - HUD_MARK_RADIUS - x) * dock;
+    y += (portHudObjectiveTop() + 15 - y) * dock;
+    color = phMarkColor(f.kind);
     shape = f.kind == PORT_MISSION_MARK_READY ? 10 : 11;
     /* With HUD Layout Wide its corner is at the window's right edge, as the
      * ammo is, and the card is not: the anchor's reach goes with the mark. */
@@ -85,12 +76,11 @@ static Gfx *phDrawMissionMark(Gfx *g, HudState *h)
         g->words.w1 = PORT_HUD_ANCHOR_RIGHT | 0x01000000u | ((u32)(portHudSlide() * (1.0f - dock) * 255.0f + 0.5f) << 16);
         g++;
     }
-    /* A dark stroke under the coloured one keeps it legible on a bright sky. */
-    g = phVector(g, shape + 2, x, y, radius, HUD_MARK_WEIGHT * f.scale, f.ring, f.strokes,
-        phOpacity(0x000000ff, f.alpha * 0.55f));
-    g = phVector(g, shape, x, y, radius, HUD_MARK_WEIGHT * f.scale, f.ring, f.strokes, phOpacity(color, f.alpha));
-    if (f.pingAlpha > 0)
-        g = phVector(g, shape, x, y, radius * f.pingScale, HUD_MARK_PING, 1, 0, phOpacity(color, f.alpha * f.pingAlpha));
+    /* A dark stroke under the coloured one keeps it legible on a bright sky.
+     * Each is the whole circle (1) and both strokes (2): the shapes can draw
+     * a share of either, which the entrances used until 2026-12-27. */
+    g = phVector(g, shape + 2, x, y, HUD_MARK_RADIUS, HUD_MARK_WEIGHT, 1, 2, phOpacity(0x000000ff, f.alpha * 0.55f));
+    g = phVector(g, shape, x, y, HUD_MARK_RADIUS, HUD_MARK_WEIGHT, 1, 2, phOpacity(color, f.alpha));
     if (hudAnchorsToEdges()) PORT_HUD_ANCHOR_OFF(g);
     return g;
 }
