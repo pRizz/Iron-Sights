@@ -6,8 +6,9 @@ same day with its recommendations ("Accept as recommended"). Documentation
 and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
-done (2026-12-27), UPS-001 merged on the `upstream-1.1.0` branch with one
-question open, and every other milestone at "Not started". `main` holds
+done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
+`upstream-1.1.0` branch (2026-12-27), and every other milestone at "Not
+started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -200,8 +201,7 @@ When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and
 [FORK-118](FORK-118.md) did. This entry stays the record of the plan.
 
-**UPS-001 (Cleanup), merged and checked on 2026-12-27; the launcher
-question is open:** [its plan](../scripts/port/upstream_1_1_0_ups_001.md)
+**UPS-001 (Cleanup), done on 2026-12-27:** [its plan](../scripts/port/upstream_1_1_0_ups_001.md)
 was written at the start of the stage. Upstream's first 1.1.0 commit,
 `15c5ec45`, removes the launcher, the N64 link scripts and makefiles and
 other unused files, trims the Makefile to asset preparation, adds upstream's
@@ -222,16 +222,22 @@ the game is compiled from.
   (`package_release.ps1`). The fork never changed the three checksum
   records, so Git removed them without a conflict; they were found by
   searching the fork for each deleted file's base name.
-- `tools/GELauncher.cs` is kept as the fork has it until the owner decides
-  whether to delete it as upstream did. The entries that name it (FORK-001,
-  FORK-002, FORK-072, FORK-084) are unchanged.
+- `tools/GELauncher.cs`, the optional launcher, is deleted on the branch,
+  as upstream deleted it (owner decision, 2026-12-27; `0659c7e1`). The
+  merge had kept the fork's copy until the owner decided. Nothing built,
+  shipped or tested it. Its options dialog edited `midas.ini`; its mission,
+  difficulty, cheat and debug pickers set environment variables that the
+  game still reads when they are set by hand. On the branch FORK-001,
+  FORK-002, FORK-072 and FORK-084 say so and its file-length exception is
+  gone; on `main` the file and those entries stand until the branch lands.
 - Checked: `compare_win32.py commits origin/main upstream-1.1.0` reported
   the two 32-bit Windows executables identical in loaded code and data, and
   the files are the same byte for byte; the game's source folders differ by
   nine deleted makefiles; CI on the branch at `b6305332`, started by hand,
   passed `tests (link)`, `tests (gate)`, `tests (harnesses)`,
   `macos-arm64-tests` and the browser `build`, its packaging and publishing
-  jobs skipped. No game was run, and no package other than the compared
+  jobs skipped, and passed them again at `0659c7e1`, after the launcher's
+  deletion. No game was run, and no package other than the compared
   executable was built.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_001.md`,

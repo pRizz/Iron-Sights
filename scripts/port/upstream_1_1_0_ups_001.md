@@ -5,13 +5,12 @@ The second milestone of the
 first of upstream's nine commits, `15c5ec45` "Cleanup", merged on the
 `upstream-1.1.0` branch.
 
-**Status:** merged and checked on 2026-12-27; not done, because the
-launcher question ([decision 1](#decisions)) is the owner's and is open.
-The plan was written at the start of the stage, from a reading of the commit
-and a trial merge made in memory, when the owner asked for the merge ("Do
-step 4, then stop: UPS-001: merge upstream's Cleanup commit on the
-upstream-1.1.0 branch"). The owner has not read its decisions: 2 to 6 are
-the builder's and were followed, and 1 was left as it is on `main`.
+**Status:** done on 2026-12-27. The plan was written at the start of the
+stage, from a reading of the commit and a trial merge made in memory, when
+the owner asked for the merge ("Do step 4, then stop: UPS-001: merge
+upstream's Cleanup commit on the upstream-1.1.0 branch"). Decisions 2 to 6
+are the builder's and were followed. Decision 1, the launcher, was put to
+the owner after the merge, and the owner chose to delete it.
 
 **Done when** `15c5ec45` is merged on `upstream-1.1.0` as its own merge
 commit and the branch is pushed; the 32-bit Windows executable built from
@@ -61,7 +60,7 @@ The trial merge stops in seven files.
 | `scripts/port/make_icon.py` | Upstream edited it; the fork had deleted it for `make_brand_art.py`. | Stays deleted. |
 | `scripts/port/nat_test.sh` | Upstream deleted it; the fork changed it, and `test_native_tool_launchers.py`, which CI runs, reads it. | Kept, the fork's. |
 | `tools/Mods_README.txt` | Upstream deleted it; the fork reworded it, and `package_release.ps1` copies it into every Windows package. | Kept, the fork's. |
-| `tools/GELauncher.cs` | Upstream deleted it; the fork renamed the executable it starts (20 lines). | Kept, the fork's, until [decision 1](#decisions) is made. |
+| `tools/GELauncher.cs` | Upstream deleted it; the fork renamed the executable it starts (20 lines). | Kept in the merge, then deleted by [decision 1](#decisions). |
 
 What merges with no conflict and still matters:
 
@@ -85,22 +84,32 @@ What merges with no conflict and still matters:
   and its Lua section; the fork's additions to it merge cleanly.
 - **Inventory entries name what is deleted.** FORK-001, FORK-002, FORK-072
   and FORK-084 name the launcher, and `.bright-builds-rules-checks.tsv` has
-  its file-length exception. They are brought up to date on the branch if
-  decision 1 deletes it.
+  its file-length exception. They were brought up to date on the branch
+  when decision 1 deleted it.
 
 ## Decisions
 
-1. **Open, the owner's: the launcher.** The merge plan leaves it to the
-   owner, so the merge kept the file as the fork has it and the question is
-   put with this stage's report. Recommended: delete it, as upstream did.
-   The fork keeps `tools/GELauncher.cs` as an optional tool that nothing builds,
-   ships or tests: the executable was removed from the repository in
-   FORK-001, and no workflow or packager names the source. Upstream's next
-   commits rewrite the input code its controller probe, calibration and
-   rebinding drive (`GE_LISTPADS`, `GE_CALIBRATE`, `GE_CAPTUREPAD`), so a
-   kept launcher would have to be repaired by the fork at every stage.
-   Everything it sets is in the game's own menus or `midas.ini`. Not
-   recommended: keeping it as a fork-owned file.
+1. **The launcher is deleted, as upstream deleted it** (owner decision,
+   2026-12-27). The merge plan leaves the question to the owner, so the
+   merge kept the file as the fork had it and the question was put with the
+   stage's first report; the owner then chose "delete the launcher on the
+   branch, as upstream did (recommended)". The fork kept
+   `tools/GELauncher.cs` as an optional tool that nothing built, shipped or
+   tested: the executable was removed from the repository in FORK-001, and
+   no workflow or packager names the source. Upstream's next commits
+   rewrite the input code its controller probe, calibration and rebinding
+   drive (`GE_LISTPADS`, `GE_CALIBRATE`, `GE_CAPTUREPAD`), so a kept
+   launcher would have had to be repaired by the fork at every stage. Not
+   taken: keeping it as a fork-owned file.
+
+   The recommendation put to the owner said that everything the launcher
+   set is in the game's menus or `midas.ini`. That was wrong in part, and
+   the owner was told so with the report of the deletion. Its options
+   dialog edited `midas.ini`, which the menus also edit. Its mission,
+   difficulty, cheat and debug pickers set environment variables
+   (`GE_STAGE`, `GE_DIFF`, `GE_CHEATS`, `GE_MP`, `GE_DEBUGPOS` and others),
+   which no menu sets; the game still reads them when they are set by hand.
+   The file is in the history at `7e6909a9` if the owner wants it back.
 2. **`_binutils.py` is taken early**, unchanged, from upstream's Core commit
    (`9b25caee`) in a commit of its own on the branch, so that the five
    helper scripts work at this stage. When Core is merged the same file
@@ -136,8 +145,8 @@ What merges with no conflict and still matters:
 2. Merge `15c5ec45` there as one merge commit, with the seven files settled
    as the table says and the three checksum records restored.
 3. On the branch, in commits of their own: `_binutils.py` from `9b25caee`
-   (decision 2); and, if decision 1 deletes the launcher, its removal with
-   its inventory entries and its file-length exception.
+   (decision 2); and the launcher's removal with its inventory entries and
+   its file-length exception (decision 1).
 4. Verify, as below.
 5. Record on `main`: what was done and found under "What was done" here,
    UPS-001's row in the merge plan's status table, and FORK-148.
@@ -169,7 +178,7 @@ beside them, and the diff above shows none of those change.
 On 2026-12-27, on the Windows laptop.
 
 **The branch.** `upstream-1.1.0` was created from `main` at `7e6909a9` and
-pushed to `origin`. It holds two commits:
+pushed to `origin`. It holds four commits:
 
 - `84789c94`, the merge of `15c5ec45`, with the seven files settled as the
   table above says and the three checksum records restored. Against `main`
@@ -178,6 +187,18 @@ pushed to `origin`. It holds two commits:
   executable and the stray `.pyc`, were already gone from the fork.
 - `b6305332`, `scripts/port/_binutils.py`, the same blob as in `9b25caee`
   (`a36c451f`).
+- `0659c7e1`, the launcher's deletion (decision 1): `tools/GELauncher.cs`,
+  its line in `.bright-builds-rules-checks.tsv`, and what FORK-001,
+  FORK-002, FORK-072 and FORK-084 said of it as current. Comments that name
+  the launcher in `port/src/input_pc.c`, `main.c` and `video.c` and in
+  `tools/gamecontrollerdefault.txt` are left: upstream's later commits
+  rewrite those files and upstream's last one no longer names it.
+- `1e4db261`, a correction to FORK-002's wording of what the launcher set.
+
+The first three checks below were made at `b6305332`, before the launcher
+was deleted. Nothing compiles the launcher, and after its deletion the
+game's source folders still differ from the branch's base by the same nine
+makefiles, so the comparison was not built again.
 
 **Checked.**
 
@@ -209,11 +230,15 @@ pushed to `origin`. It holds two commits:
   made in memory, stops in 120 files; `_binutils.py` and the files this
   stage settled are not among them.
 
+**Checked after the launcher's deletion.** CI on the branch at `0659c7e1`,
+started by hand: `tests (link)`, `tests (gate)`, `tests (harnesses)`,
+`macos-arm64-tests` and the browser `build` passed, as did the standards
+check there and at `1e4db261`, which changes one inventory entry's text.
+The worktree's own pre-commit hook passed on the deletion, and
+`fork_inventory.py` passes on the branch.
+
 **Not done, not run.**
 
-- Decision 1, the launcher, is the owner's and open. `tools/GELauncher.cs`
-  is on the branch as it is on `main`, so FORK-001, FORK-002, FORK-072 and
-  FORK-084 and the file-length exception still hold there unchanged.
 - The Windows x64, Linux, Mac and Apple TV packages were not built, as
   planned: their jobs run on `main` only.
 - No game was run. The executable is the one `main` builds.
