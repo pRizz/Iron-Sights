@@ -494,8 +494,10 @@ other desktops: few players do that, so most play old builds.
     review left on a press meant for the skip prompt
     ([the gates](#milestones-1), under UPD-008).
 
-Both are designed under [The question as a dialog](#design-1) and are not
-built: the game still draws the four lines.
+Both are designed under [The question as a dialog](#design-1), which the
+owner approved on 2026-12-27 ("Build the question as a dialog"), and are
+not built yet: the game still draws the four lines.
+[Its task plan](self_update_upd_007_dialog.md).
 
 ### Approaches
 
