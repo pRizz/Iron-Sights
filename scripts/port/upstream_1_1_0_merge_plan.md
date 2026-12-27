@@ -165,12 +165,12 @@ conflict in game files and has nothing to do with features.
   of Pose Lab and Rumble Lab.
 
 **Not measured.** Whether values above 1.0 show brighter through SDL3 on
-the Mac's HDR display, and what its fullscreen, controllers, clipboard,
-message box and dropped files do there; whether the remote's Menu reaches
-tvOS through SDL3, how the remote and a controller arrive, and anything on
-the real Apple TV. All of these wait for the owner's sittings, which
-UPS-000's plan lists. How much of upstream's new code fails the fork's
-64-bit gate. What upstream's HD Font, on-screen
+the Mac's HDR display: the first sitting said no, with a probe that set its
+switch at another moment than the game does, and the step is to be run
+again. Whether the remote's Menu reaches tvOS through SDL3, how the remote
+and a controller arrive, and anything on the real Apple TV. These wait for
+the owner's sittings, which UPS-000's plan lists. How much of upstream's
+new code fails the fork's 64-bit gate. What upstream's HD Font, on-screen
 keyboard, adaptive triggers, crash reports and render thread do beside the
 fork's own; the study read their names and sizes, not their code.
 
@@ -193,8 +193,13 @@ scene support of its own, so a window appears and a message box shows
 before any window, and the background's events arrive, each twice. **One
 question that stops the merge was answered "no" there:** SDL3's CMake build
 leaves OpenGL ES out on tvOS, the only OpenGL Apple TV has. With two
-compile definitions and no change to SDL3's files it is there and draws.
-The owner decides whether the merge goes on with that build setting.
+compile definitions and no change to SDL3's files it is there and draws,
+and the owner decided that the merge goes on with that build setting
+(decision 10). At the owner's sitting on the Mac the system's fullscreen,
+entered by the program and by the green button, reports its state and can
+be left; and keyboard, relative mouse, a DualSense with rumble and a
+trigger effect, the clipboard, a two-button message box and a dropped file
+all work.
 
 ## Approaches
 
@@ -452,6 +457,10 @@ written to them; do not reopen them without the owner.
    at 1.0.2b and gains a 1.1.0 build beside it, so that earlier figures
    still compare. The version the fork shows after the merge is settled in
    UPS-011's plan.
+10. **OpenGL ES on Apple TV (2026-12-27, after UPS-000's probe):** the
+    merge goes on with SDL3's own OpenGL ES code compiled in for tvOS by
+    two compile definitions, since SDL3's CMake build leaves it out there
+    ("Go on with it"). Not taken: holding the merge.
 
 ## Left to the builder
 
@@ -468,9 +477,10 @@ written to them; do not reopen them without the owner.
   (SHA-256 `9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3`):
   UPS-000 found that it builds with the configure lines `macos_build.py`
   and `tvos_build.py` give SDL2, and that its headers declare every SDL3
-  name upstream's code uses. Left to the builder there: how Apple TV's
-  build turns SDL3's OpenGL ES on, if the owner lets the merge go on with
-  it (UPS-000's T6).
+  name upstream's code uses. Apple TV's build turns SDL3's OpenGL ES on
+  with `SDL_VIDEO_OPENGL_ES` and `SDL_VIDEO_OPENGL_ES2` defined on the
+  compiler's command line (decision 10); where in `tvos_build.py` is the
+  builder's.
 - Which of the fork's `TARGET_N64` guards are removed with upstream's.
 
 ## Milestone status
@@ -480,7 +490,7 @@ mark a milestone done without it.
 
 | ID | Status | Notes |
 |---|---|---|
-| UPS-000 | In progress: one stop for the owner | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe was run on the Windows laptop, in the owner's Chrome and on the owner's tablet against SDL3 3.4.2 and 3.4.18: B1 to B8 are answered with no stop, B8 says pin 3.4.18, and the game sets its canvas size after creating the window. The Mac and Apple TV probes were written and run on the owner's Mac that day against 3.4.18 built as the fork builds SDL2, the Mac's hidden and Apple TV's in the simulator. Mac: M1, M2, M3, M6 and M7 yes, and M4's framebuffer comes back float. Apple TV: T1, T2, T3 and T5 yes with no patch, T7's virtual gamepad yes, T8 yes by its queue. **T6 is a stop:** SDL3's CMake build has no OpenGL ES on tvOS; with two compile definitions and no source change it has, and draws. The owner decides on it. Waiting for the owner's sittings, each one command in the plan: M4 on the HDR display (a stop for HDR Output on the Mac), M5 and M8; T4, T7's remote and controller, T8 by ear, and the real Apple TV, where nothing has run. `build/sdl3-probe` is kept on the Mac for them. |
+| UPS-000 | In progress: one answer not settled, the Apple TV sittings to hold | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe was run on the Windows laptop, in the owner's Chrome and on the owner's tablet against SDL3 3.4.2 and 3.4.18: B1 to B8 are answered with no stop, B8 says pin 3.4.18, and the game sets its canvas size after creating the window. The Mac and Apple TV probes were written and run on the owner's Mac that day against 3.4.18 built as the fork builds SDL2, the Mac's hidden and Apple TV's in the simulator. Mac: M1, M2, M3, M6 and M7 yes, and M4's framebuffer comes back float; at the owner's sitting M5 and every part of M8 yes. **M4's second half was "no" at that sitting and is not settled:** the probe set its switch before its first frame, the step now sets it as the game does, and the owner is asked to run it again (`mac --sitting hdr`). Apple TV: T1, T2, T3 and T5 yes with no patch, T7's virtual gamepad yes, T8 yes by its queue. **T6 was a stop:** SDL3's CMake build has no OpenGL ES on tvOS; with two compile definitions and no source change it has, and the owner decided the merge goes on with that (decision 10). Waiting for the owner's sittings, each one command in the plan: T4, T7's remote and controller, T8 by ear, and the real Apple TV, where nothing has run. `build/sdl3-probe` is kept on the Mac for them. |
 | UPS-001 | Not started | |
 | UPS-002 | Not started | |
 | UPS-003 | Not started | |

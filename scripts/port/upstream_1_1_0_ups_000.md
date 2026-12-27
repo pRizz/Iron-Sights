@@ -8,11 +8,11 @@ browser, the Mac and Apple TV, what the fork's SDL2 code does there today.
 None of them is the game, and none contains game code, ROM data or the
 game's assets.
 
-**Status:** in progress, with one stop for the owner. Drafted on
-2026-12-27 and accepted by the owner the same day, who asked for it to be
-carried out ("Do step 2, then stop: UPS-000: build and run the probes");
-the decisions below are this plan's recommendations. The owner allowed each
-SDL3 download when asked, the Mac's included.
+**Status:** in progress: one stop decided by the owner, one answer not yet
+settled. Drafted on 2026-12-27 and accepted by the owner the same day, who
+asked for it to be carried out ("Do step 2, then stop: UPS-000: build and
+run the probes"); the decisions below are this plan's recommendations. The
+owner allowed each SDL3 download when asked, the Mac's included.
 Planned from the merge plan's measurements and a reading of
 `cmake/emscripten.cmake`, `port/fast3d/gfx_sdl2.cpp`,
 `port/web/lifecycle.c`, `port/web/audio_output.c`,
@@ -31,18 +31,26 @@ its window hidden and Apple TV's in the tvOS simulator. M1, M2, M3, M6 and
 M7 and T1, T2, T3 and T5 are answered yes, with M4's first half, T7's
 virtual gamepad and T8 by its queue.
 
-**One stop, for the owner: T6.** SDL3 as its CMake build makes it has no
-OpenGL ES on Apple TV, which is the only OpenGL there. Built with two
-compile definitions added and no file of SDL3 changed, it has, and draws.
-The owner decides whether the merge goes on with that.
+**One stop, decided by the owner: T6.** SDL3 as its CMake build makes it
+has no OpenGL ES on Apple TV, which is the only OpenGL there. Built with
+two compile definitions added and no file of SDL3 changed, it has, and
+draws. Asked whether the merge goes on with that, the owner answered "Go on
+with it" on 2026-12-27.
 
-Still to do, all of it the owner's: a sitting at the Mac (M4's second half,
-which is itself a stop for HDR Output on the Mac, M5 and M8), and a sitting
-with the simulator and with the real Apple TV (T4, T7's remote and
-controller, T8 by ear, and everything on the real device). Each sitting is
-one command, given with its steps under what the probes found. The built
-probes are kept in `build/sdl3-probe` for them, and that folder is deleted
-when they are held.
+The owner held the Mac's sitting the same day. M5 and every part of M8 are
+answered yes. **M4's second half came back "no" and is not settled:** the
+owner saw the right half no brighter, and the screen's headroom had not
+risen. The probe had set the switch before its first frame was shown,
+which is not when the game sets it, so the step was changed to set it as
+the game does and to time the headroom, and the owner is asked to run that
+step again (`mac --sitting hdr`, under a minute). Until then M4, which
+stops HDR Output on the Mac only, is open.
+
+Still to do, all of it the owner's: that step again, and a sitting with the
+simulator and with the real Apple TV (T4, T7's remote and controller, T8 by
+ear, and everything on the real device). Each is one command, given with
+its steps under what the probes found. The built probes are kept in
+`build/sdl3-probe` for them, and that folder is deleted when they are held.
 
 **Done when** every question in the three tables below has an answer of
 "yes", "no" or "yes, with this change", each with its evidence, written
@@ -304,14 +312,14 @@ scale 2.
 | M1 | Yes | `builder: M1: build/sdl3-probe/mac/prefix/lib/libSDL3.0.dylib is arm64, minos 11.0, 2908704 bytes`, then `probe: M1: yes: SDL 3.4.18 (SDL-release-3.4.18-0-g829a65d76) loaded and started, video driver cocoa, audio driver coreaudio`. |
 | M2 | Yes | `probe: M2: yes: GL 4.1 Metal - 91.7; 180 frames drawn and swapped on a second thread with events pumped on the main thread; SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH is "1" (the same name) and 0 of 20 waits after a resize, the main thread servicing nothing, got no frame; the triangle's pixel is 90,90,75`. The context is made on the main thread, released there and made current on the second thread. The hint keeps its name and its string, `SDL_MAC_OPENGL_ASYNC_DISPATCH`. The control is the same program with the hint "0": `probe: note: control: with SDL_MAC_OPENGL_ASYNC_DISPATCH=0, 12 of 20 waits after a resize got no frame in 2000 ms while the main thread serviced nothing` (15, 9 and 12 of 20 in three runs), so the test catches the hang the hint is there to prevent. |
 | M3 | Yes | `probe: M3: yes: SDL_PROP_WINDOW_COCOA_WINDOW_POINTER is an NSWindow titled "SDL3 probe", content view SDL3View, layer 1, fullscreen 0, scale 2.0, screen headroom 1.20 of 16.00, pointer over it 0`. `SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL)` gives the `NSWindow`, and the Objective-C file reads from it what the fork reads today: the fullscreen bit of its style mask, its content view's layer, its screen's headroom and whether the pointer is over it. |
-| M4 | The first half yes; the second waits for the sitting | `probe: M4a: yes: asked with SDL_GL_FLOATBUFFERS alone, the back buffer's component type is GL_FLOAT with 16 red bits; a clear to 2.0, 1.5, 0.25 reads back 2.00, 1.50, 0.25; SDL_GL_GetAttribute(SDL_GL_FLOATBUFFERS) -> 0, value 0`. The framebuffer comes back float and keeps values above 1.0. Whether they show brighter on the display is the sitting's M4b. |
-| M5 | Waits for the sitting | A hidden window cannot answer any of it. `SDL_SetWindowFullscreen` now takes a bool, and `SDL_EVENT_WINDOW_ENTER_FULLSCREEN` and `SDL_EVENT_WINDOW_LEAVE_FULLSCREEN` report the change; the sitting's M5a and M5b check both against the `NSWindow`'s own state. |
+| M4 | The first half yes; the second "no" at the first sitting and not settled | `probe: M4a: yes: asked with SDL_GL_FLOATBUFFERS alone, the back buffer's component type is GL_FLOAT with 16 red bits; a clear to 2.0, 1.5, 0.25 reads back 2.00, 1.50, 0.25; SDL_GL_GetAttribute(SDL_GL_FLOATBUFFERS) -> 0, value 0`. The framebuffer comes back float and keeps values above 1.0. At the sitting: `probe: M4b: no: the owner pressed n for whether the right half (2.0) is brighter than the left (1.0); float back buffer 1, the layer took the request 1, screen headroom 1.20 of 16.00 while shown`. See "The Mac's sitting" below for why that is not yet SDL3's answer. |
+| M5 | Yes | `probe: M5a: yes: SDL_SetWindowFullscreen(true) -> 1, SDL_EVENT_WINDOW_ENTER_FULLSCREEN 1, the NSWindow in the system's fullscreen 1, SDL_WINDOW_FULLSCREEN 1; then (false): SDL_EVENT_WINDOW_LEAVE_FULLSCREEN 1, the NSWindow in fullscreen 0, the flag 0`, and `probe: M5b: yes: after the green button: the NSWindow in the system's fullscreen 1, SDL_EVENT_WINDOW_ENTER_FULLSCREEN 1, SDL_WINDOW_FULLSCREEN 1; the program's SDL_SetWindowFullscreen(false) then: SDL_EVENT_WINDOW_LEAVE_FULLSCREEN 1, the NSWindow in fullscreen 0`. `SDL_SetWindowFullscreen` now takes a bool and enters the system's fullscreen; the two events report it however it was entered, and the `NSWindow`'s own state agrees. |
 | M6 | Yes | `probe: M6: yes: SDL_GetWindowSize 640x480 and SDL_GetWindowSizeInPixels 1280x960 (pixel density 2.0); the NSView has 640x480 points and 1280x960 pixels at scale 2.0; without SDL_WINDOW_HIGH_PIXEL_DENSITY 640x480 points are 640x480 pixels`. `SDL_GetWindowSizeInPixels` takes the place of `SDL_GL_GetDrawableSize`, and the window must ask for `SDL_WINDOW_HIGH_PIXEL_DENSITY`, as it asks for `SDL_WINDOW_ALLOW_HIGHDPI` today. |
 | M7 | Yes | `probe: M7: yes: SDL_WINDOW_HIDDEN 1, NSWindow visible 0, activation policy 2 (2 is none: no Dock icon, no focus); read back 1280x960: 835584 pixels of background, 393216 of the triangle, 0 other`. The whole back buffer was read after 60 frames, and every pixel of it is the background or the triangle. |
-| M8 | Waits for the sitting | What a program can say alone: `probe: note: M8: a keyboard 1, a mouse 1, drop events enabled 1, 0 gamepad(s) attached`. The hidden run sends no rumble, captures no pointer and does not read the clipboard. |
+| M8 | Yes, each part | Keyboard: `probe: M8-keyboard: yes: 1 key down event(s), the last scancode 17 from keyboard id 1`. Mouse: `probe: M8-mouse: yes: SDL_SetWindowRelativeMouseMode -> 1, relative motion -24,-5 from mouse id 0`. Controller: `probe: M8-controller: yes: gamepad "DualSense Wireless Controller", type ps5, button 0 down`. Rumble: `probe: M8-rumble: yes: SDL_RumbleGamepad -> 1, the owner pressed y`. Trigger: `probe: M8-trigger: yes: SDL_SendGamepadEffect with the 47-byte DualSense report -> 1, the owner pressed y`. Clipboard: `probe: M8-clipboard: yes: SDL_HasClipboardText 1, SDL_GetClipboardText gave 21 bytes and the pasteboard's own text is 21 bytes`. Message box: `probe: M8-box: yes: SDL_ShowMessageBox -> 1, the button pressed was Yes`. Dropped file: `probe: M8-drop: yes: SDL_EVENT_DROP_FILE arrived with a path ending .vcf`. |
 
-No question marked **stops** is answered "no" on the Mac. M4's second half
-is the one stop still open there.
+M1, M2 and M3, the questions that stop the merge, are answered yes. M4,
+which stops HDR Output on the Mac only, has its second half open.
 
 Found on the way, for UPS-002 and UPS-004:
 
@@ -332,17 +340,54 @@ Found on the way, for UPS-002 and UPS-004:
 - **A hidden run stays out of the way** with `SDL_HINT_MAC_BACKGROUND_APP`:
   the process has no Dock icon and takes no focus (M7's activation policy).
 
-**The Mac's sitting, not yet held.** It answers M4b, M5 and M8, and takes
-about five minutes. With a controller to hand (a DualSense for the trigger
-step) and some text copied, the owner runs, in Terminal on the Mac:
+**The Mac's sitting (2026-12-27).** The owner ran it in Terminal on the
+Mac, with a DualSense:
 
     cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py mac --sitting
 
-A window titled "SDL3 probe" opens and makes a sound at its last step. Its
-title and the Terminal say what each step wants; a step waits three minutes
-and S skips it. The steps, in order:
+Every step was answered and none skipped. M5 and M8 are in the table above,
+and the tone was heard: `probe: tone: yes: an audible tone was queued 1, the
+owner pressed y`. The mouse's id was 0 and the keyboard's 1, on a Mac with
+one of each.
 
-1. M4b: is the right half of the window brighter than the left? Y or N.
+**M4's second half is "no" at that sitting, and not settled.** The owner
+saw the right half no brighter than the left, and the probe's own reading
+agrees: the screen's headroom was 1.20 when the key was pressed, the value
+it has with nothing above white on it. The fork's record of HDR Output on
+this Mac (FORK-082) measured the same layer switch, through SDL2, raising
+the headroom from 1.20 to 4.00 within 1.5 seconds, set 1.5 seconds after
+the window showed. The probe did one thing otherwise: it set the switch
+straight after starting its render thread, before a frame had been shown.
+It did not read the switch again afterwards, so its line cannot say whether
+the layer kept it. SDL3's Cocoa code sets up the window, the view and the
+float pixel format as SDL2's does (`SDL_cocoawindow.m`,
+`SDL_cocoaopengl.m`, read side by side with the SDL2 2.32.10 sources the
+Mac release builds from), which is no proof either way. So this "no" is
+the probe's and not yet SDL3's.
+
+The step now does what the game does: it shows the two halves for 1.5
+seconds, sets the switch, and watches the screen's headroom for up to eight
+seconds, printing `probe: M4b-headroom:` with the layer's class, whether
+the switch is still set and when the headroom rose, before it asks what the
+owner sees. Run unseen it prints `the switch was set 100 ms after the scene
+was shown, on a _NSOpenGLViewBackingLayer behind a SDL3View: taken 1, still
+set 1`, with the headroom at 1.20 as it must be for a window that is not
+shown. The owner is asked to run that step alone, which takes under a
+minute:
+
+    cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py mac --sitting hdr
+
+Its lines are kept in `build/sdl3-probe/mac/sitting-hdr.txt`. If the
+headroom rises and the right half is brighter, M4 is yes. If it does not,
+the next step is the same program built against the fork's SDL2 as the
+control, and M4 goes to the owner as a stop for HDR Output on the Mac.
+
+The sitting's window is titled "SDL3 probe" and makes a sound at its last
+step. Its title and the Terminal say what each step wants; a step waits
+three minutes and S skips it. The steps, in order:
+
+1. M4b: after a few seconds, is the right half of the window brighter
+   than the left? Y or N.
 2. M5a: the program enters the system's fullscreen and leaves it by itself.
 3. M5b: click the green button (or press Control-Command-F); the program
    then leaves fullscreen by itself.
@@ -356,10 +401,7 @@ and S skips it. The steps, in order:
    printed.
 9. The tone: Y or N for whether it was heard.
 
-The lines are kept in `build/sdl3-probe/mac/sitting.txt`. The steps were
-run to their deadlines with the window never shown (`probe_mac
-sitting-check`), which shows that each starts and ends; none has been
-answered.
+The lines are kept in `build/sdl3-probe/mac/sitting.txt`.
 
 ### Apple TV, in the simulator (2026-12-27)
 
@@ -386,7 +428,7 @@ saying which, both builds printed it.
 | T3 | Yes | `probe: T3: yes: with no patch and no SDL window, the alert "SDL3 probe" is presented in a window of the app's scene (activation state 0), hidden 0, key 1, level 2000`, and the screenshot shows the box with its two buttons. The patch's third hunk has nothing to be rewritten for. |
 | T4 | Waits for the sitting | It needs a press of Menu. Read and not run: `SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS` keeps its name and sets `controllerUserInteractionEnabled` on SDL3's view controller, but SDL3's view passes a press on to UIKit only while text input is active (`SDL_uikitview.m`, `pressesBegan`). So the patch's second hunk is probably still needed, rewritten for SDL3; the sitting's green screen says. |
 | T5 | Yes | `probe: note: main was called through SDL3's entry point, mode ""`, then `probe: T5: yes: main ran through SDL_main.h and SDL_RunApp; the background's events arrived in this order: did-foreground x2, will-background x2, did-background x2, will-foreground x2, did-foreground x2`. `SDL3/SDL_main.h` supplies the entry point in the header, so there is no `libSDL2main.a` to link. Each event arrives twice (below). |
-| T6 | No as released; yes, with this change. **A stop, for the owner** | As released: `builder: T1: ... CMake's SDL_OPENGLES is forced off (not in the cache); UIKit_GL_CreateContext is not defined`, and `probe: T6: no: no window with an OpenGL ES 3.0 context: OpenGL support is either not configured in SDL or not available in current SDL video driver (uikit) or platform`. With `-DSDL_VIDEO_OPENGL_ES=1 -DSDL_VIDEO_OPENGL_ES2=1` added to the compiler flags: `probe: T6: yes: GL OpenGL ES 3.0 APPLE-24.0.2; 258 frames drawn and swapped in 3 s into framebuffer 1 (SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER); the triangle's pixel is 90,90,74; SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER is a UIWindow whose root view is a SDL_uikitopenglview with a CAEAGLLayer`, and `probe: note: T6: 20 of 20 frames drawn and swapped on a second thread with events pumped on the main thread`. The screenshot shows the triangle. See "The stop" below. |
+| T6 | No as released; yes, with this change. **A stop, decided by the owner: the merge goes on with the change** | As released: `builder: T1: ... CMake's SDL_OPENGLES is forced off (not in the cache); UIKit_GL_CreateContext is not defined`, and `probe: T6: no: no window with an OpenGL ES 3.0 context: OpenGL support is either not configured in SDL or not available in current SDL video driver (uikit) or platform`. With `-DSDL_VIDEO_OPENGL_ES=1 -DSDL_VIDEO_OPENGL_ES2=1` added to the compiler flags: `probe: T6: yes: GL OpenGL ES 3.0 APPLE-24.0.2; 258 frames drawn and swapped in 3 s into framebuffer 1 (SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER); the triangle's pixel is 90,90,74; SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER is a UIWindow whose root view is a SDL_uikitopenglview with a CAEAGLLayer`, and `probe: note: T6: 20 of 20 frames drawn and swapped on a second thread with events pumped on the main thread`. The screenshot shows the triangle. See "The stop" below. |
 | T7 | The virtual gamepad yes; the rest waits for the sitting | `probe: T7-virtual: yes: SDL_AttachVirtualJoystick -> id 4, opened 1, values set 1; it arrived as a gamepad 1, its button 0 as SDL_GAMEPAD_BUTTON_SOUTH 1 and its axis 0 as SDL_GAMEPAD_AXIS_LEFTX at 12345 1`. It is described by an `SDL_VirtualJoystickDesc` of type `SDL_JOYSTICK_TYPE_GAMEPAD`, and SDL3 names it a gamepad of standard type. A real controller, and the remote as keys, are the sitting's. |
 | T8 | Yes by the queue; by ear waits for the sitting | `probe: T8: yes: bytes queued: 10584000 at the start, 10059712 three seconds later; 9789376 when paused on the way to the background and 9789376 on return; 9682880 after the return and 9416640 1.5 s later`. The stream is paused in the handler of the background's first event, as the fork silences its sound there, and nothing left the queue while the app was away. The tone of this run is too quiet to hear; the sitting's is audible. |
 
@@ -410,9 +452,13 @@ build setting that SDL's CMake build does not offer and SDL's CMake tests
 do not cover, to be carried in `tvos_build.py` and looked at again with
 each SDL3 update. tvOS has no other OpenGL, so the only other way is a
 renderer that is not OpenGL: upstream's SDL_GPU one, which the merge plan
-builds off in the first merged release and which no probe has tried. The
-owner decides whether the merge goes on with the build setting; nothing is
-merged meanwhile.
+builds off in the first merged release and which no probe has tried.
+
+**The owner's decision (2026-12-27):** asked "Should the merge go on with
+SDL3's OpenGL ES turned on for Apple TV by two compile definitions?", the
+owner answered "Go on with it". UPS-004 carries the two definitions in
+`tvos_build.py`, and the real Apple TV's sitting is still the first time
+they run on the device.
 
 Found on the way, for UPS-004:
 

@@ -28,6 +28,8 @@ SDL_AudioStream *tone_start(bool audible);
 
 /* probe_mac_sitting.c */
 void sitting_event(const SDL_Event *event);
-int sitting_run(bool check);
+/* CHECK: no window is shown and each step runs to its deadline. ONLYHDR: the
+ * brightness step alone. */
+int sitting_run(bool check, bool onlyHdr);
 
 #endif

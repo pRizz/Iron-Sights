@@ -7,6 +7,7 @@ probes are compiled against them and run:
 
     python3 scripts/port/sdl3_probe.py mac                  build, then run hidden
     python3 scripts/port/sdl3_probe.py mac --sitting        the owner's sitting: a window opens
+    python3 scripts/port/sdl3_probe.py mac --sitting hdr    its brightness step alone (M4)
     python3 scripts/port/sdl3_probe.py tvos                 build both SDKs, run in the simulator
     python3 scripts/port/sdl3_probe.py tvos --gles define   the same, with OpenGL ES compiled in
     python3 scripts/port/sdl3_probe.py tvos --sitting [--device UDID]
@@ -118,8 +119,9 @@ def mac_sdl(work: Path, archive: Path, version: str) -> Path:
     return prefix
 
 
-def mac(archive: Path, version: str, work: Path, sitting: bool, missing_names) -> int:
-    """Build SDL3 and the Mac probe; run it hidden, with its control, or as the owner's sitting."""
+def mac(archive: Path, version: str, work: Path, maybe_sitting, missing_names) -> int:
+    """Build SDL3 and the Mac probe; run it hidden, with its control, or as the owner's sitting:
+    MAYBE_SITTING is None, "all" or "hdr", and each sitting keeps its lines in a file of its own."""
     if sys.platform != "darwin":
         raise SystemExit("the Mac probe is built and run on a Mac")
     prefix = mac_sdl(work, archive, version)
@@ -131,7 +133,10 @@ def mac(archive: Path, version: str, work: Path, sitting: bool, missing_names) -
     missing, listed = missing_names(prefix / "include/SDL3")
     (work / "names_missing.txt").write_text("".join(name + "\n" for name in missing), encoding="utf-8")
     print(f"names: {len(missing)} of {listed} listed names are not declared by the Mac's SDL3 headers")
-    if sitting:
+    if maybe_sitting == "hdr":
+        print("the sitting's brightness step: a window opens; its title says what to do", flush=True)
+        return run_kept([probe, "sitting", "hdr"], work / "sitting-hdr.txt", SITTING_SECONDS)
+    if maybe_sitting:
         print("the sitting: a window opens; its title says what to do, S skips a step", flush=True)
         return run_kept([probe, "sitting"], work / "sitting.txt", SITTING_SECONDS * 2)
     status = run_kept([probe], work / "run.txt", RUN_SECONDS)

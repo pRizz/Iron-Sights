@@ -19,6 +19,7 @@ struct probe_ns {
     double headroom;        /* the screen's EDR headroom now */
     double potential;       /* and the most it can give */
     char viewClass[64];     /* the content view's class */
+    char layerClass[64];    /* and its layer's */
     char title[64];
 };
 

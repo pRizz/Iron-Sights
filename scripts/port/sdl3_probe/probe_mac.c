@@ -11,6 +11,7 @@
  *     probe_mac            hidden: the window is made and never shown
  *     probe_mac control    hidden, with SDL's context update left synchronous
  *     probe_mac sitting    a window, and steps for a person (probe_mac_sitting.c)
+ *     probe_mac sitting hdr     the sitting's brightness step alone (M4)
  *     probe_mac sitting-check   the sitting's steps with no window shown, each
  *                               left to its deadline: only that they start and end
  */
@@ -396,7 +397,7 @@ int main(int argc, char **argv)
     answer("M1", true, "SDL %d.%d.%d (%s) loaded and started, video driver %s, audio driver %s",
            SDL_VERSIONNUM_MAJOR(version), SDL_VERSIONNUM_MINOR(version), SDL_VERSIONNUM_MICRO(version),
            SDL_GetRevision(), SDL_GetCurrentVideoDriver(), SDL_GetCurrentAudioDriver());
-    if (sitting) return sitting_run(check);
+    if (sitting) return sitting_run(check, argc > 2 && strcmp(argv[2], "hdr") == 0);
     if (!make_window("SDL3 probe", true, false)) {
         answer("M2", false, "no hidden window with an OpenGL 4.1 core context: %s", SDL_GetError());
         return 1;

@@ -44,6 +44,8 @@ bool probe_ns_read(void *nsWindow, struct probe_ns *out)
     out->headroom = window.screen.maximumExtendedDynamicRangeColorComponentValue;
     out->potential = window.screen.maximumPotentialExtendedDynamicRangeColorComponentValue;
     copy_text(out->viewClass, sizeof(out->viewClass), NSStringFromClass([view class]));
+    copy_text(out->layerClass, sizeof(out->layerClass),
+              view.layer != nil ? NSStringFromClass([view.layer class]) : @"none");
     copy_text(out->title, sizeof(out->title), window.title);
     return true;
 }

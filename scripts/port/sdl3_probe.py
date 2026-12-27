@@ -10,7 +10,7 @@ today. This builds them; scripts/port/sdl3_probe/ holds their sources.
     python scripts/port/sdl3_probe.py fetch
     python scripts/port/sdl3_probe.py web [--sdl port|source]
     python scripts/port/sdl3_probe.py serve [--minutes N]
-    python scripts/port/sdl3_probe.py mac [--sitting]
+    python scripts/port/sdl3_probe.py mac [--sitting [hdr]]
     python scripts/port/sdl3_probe.py tvos [--gles cmake|define] [--scene none|sdl|own] [--sitting] [--device UDID]
 
 `names` writes sdl3_probe/upstream_names.txt, every SDL identifier that
@@ -359,7 +359,8 @@ def main():
     served.add_argument('--port', type=int, default=8765, help='http port; https is the next one')
     served.add_argument('--minutes', type=int, default=120)
     mac = commands.add_parser('mac', help='build the Mac probe and run it hidden')
-    mac.add_argument('--sitting', action='store_true', help="the owner's sitting: a window opens")
+    mac.add_argument('--sitting', nargs='?', const='all', choices=('all', 'hdr'),
+                     help="the owner's sitting: a window opens; `hdr` is its brightness step alone")
     tvos = commands.add_parser('tvos', help='build the Apple TV probe and run it in the simulator')
     tvos.add_argument('--gles', choices=('cmake', 'define'), default='cmake',
                       help="SDL3's CMake build as released, or with its OpenGL ES code compiled in")

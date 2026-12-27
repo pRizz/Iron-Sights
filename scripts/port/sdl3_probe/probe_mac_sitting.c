@@ -110,19 +110,41 @@ static bool full_screen_flag(void)
 }
 
 /* M4b: two halves, white and twice white, with the layer asking for values
- * above white as HDR Output does. */
+ * above white as HDR Output does: once frames are on the screen, since the
+ * game turns HDR Output on in play (port_macos_edr.c). The first sitting set
+ * the switch before the first frame and the screen's headroom never rose, so
+ * the step now times the headroom, which says whether macOS took the request,
+ * before it asks what the owner sees. */
 static void hdr_step(bool floatBuffer)
 {
-    struct probe_ns ns;
-    const bool asked = probe_ns_set_edr(ns_window(gWindow), true);
+    const int settle = sCheck ? 100 : 1500, watch = sCheck ? 300 : 8000;
+    struct probe_ns before, ns;
+    double peak, roseAt = -1.0;
+    Uint64 started;
+    bool asked;
     int key;
     SDL_SetAtomicInt(&gScene, 1);
+    wait_for("M4: wait a few seconds: the right half should turn brighter than the left", NULL, false, settle);
+    probe_ns_read(ns_window(gWindow), &before);
+    asked = probe_ns_set_edr(ns_window(gWindow), true);
+    started = SDL_GetTicks();
+    peak = before.headroom;
+    do {
+        wait_for(NULL, NULL, false, 100);
+        probe_ns_read(ns_window(gWindow), &ns);
+        if (ns.headroom > peak) peak = ns.headroom;
+        if (roseAt < 0.0 && ns.headroom > before.headroom + 0.05) roseAt = (double)(SDL_GetTicks() - started) / 1000.0;
+    } while (!sQuit && SDL_GetTicks() - started < (Uint64)watch && (roseAt < 0.0 || SDL_GetTicks() - started < 3000));
+    answer("M4b-headroom", roseAt >= 0.0, "float back buffer %d; the switch was set %d ms after the scene was shown, "
+           "on a %s behind a %s: taken %d, still set %d; the screen's headroom was %.2f before and at most %.2f in "
+           "%.1f s (it first rose after %.1f s; -1 is never), of %.2f at most", (int)floatBuffer, settle,
+           ns.layerClass, ns.viewClass, (int)asked, (int)ns.edrWanted, before.headroom, peak,
+           (double)(SDL_GetTicks() - started) / 1000.0, roseAt, ns.potential);
     key = wait_for("M4: is the RIGHT half brighter than the left? Press Y or N (S skips)", NULL, true, STEP_MS);
     probe_ns_read(ns_window(gWindow), &ns);
     if (key == 'y' || key == 'n') {
         answer("M4b", key == 'y', "the owner pressed %c for whether the right half (2.0) is brighter than the left "
-               "(1.0); float back buffer %d, the layer took the request %d, screen headroom %.2f of %.2f while "
-               "shown", key, (int)floatBuffer, (int)asked, ns.headroom, ns.potential);
+               "(1.0); screen headroom %.2f of %.2f then", key, ns.headroom, ns.potential);
     } else {
         skipped("M4b", key);
     }
@@ -307,7 +329,7 @@ static void tone_step(void)
     }
 }
 
-int sitting_run(bool check)
+int sitting_run(bool check, bool onlyHdr)
 {
     GLint type = 0;
     SDL_Thread *thread;
@@ -323,6 +345,12 @@ int sitting_run(bool check)
     if (!check) SDL_RaiseWindow(gWindow);
     thread = start_render_thread();
     hdr_step(type == GL_FLOAT);
+    if (onlyHdr) {
+        stop_render_thread(thread);
+        printf("probe: sitting done\n");
+        SDL_Quit();
+        return 0;
+    }
     if (!check) {
         fullscreen_self_step();
         fullscreen_button_step();

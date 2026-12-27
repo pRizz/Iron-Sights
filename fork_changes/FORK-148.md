@@ -50,7 +50,7 @@ LTK, Cheat Hints, Skip Intro, the multiplayer Cheats page) are looked at for
 pausing achievements, although the fair-play rule covers only settings the
 fork adds (FORK-136). The plan asks it again before those stages.
 
-**UPS-000 (SDL3 probes), in progress, with one stop for the owner:**
+**UPS-000 (SDL3 probes), in progress; its one stop decided by the owner:**
 [its plan](../scripts/port/upstream_1_1_0_ups_000.md) was drafted and
 accepted on 2026-12-27. It asks 24 questions of SDL3 on the browser, the
 Mac and Apple TV (eight each), each traced to something the fork's SDL2
@@ -144,19 +144,38 @@ was found. What they found:
   `SDL_VIDEO_OPENGL_ES` and `SDL_VIDEO_OPENGL_ES2` defined on the compiler's
   command line, as SDL3's own Xcode configuration defines them, and with no
   file of SDL3 changed, it makes an ES 3.0 context and draws, on a second
-  thread too. That is recorded as "yes, with this change", and the owner
-  decides whether the merge goes on with it.
+  thread too. That is recorded as "yes, with this change". Asked whether
+  the merge goes on with it, the owner answered "Go on with it" on
+  2026-12-27, which is the merge plan's decision 10.
 
-Not done, and the owner's: the sittings. On the Mac, whether values above
-1.0 show brighter on the HDR display, the green button, and the controller,
-clipboard, message box and dropped file. On Apple TV, the remote's Menu
-with the hint set and clear, the remote and a real controller, the tone by
-ear, and every question on the real Apple TV, where nothing has run: the
-session reached the Mac over SSH, where the login keychain is locked, so
-the device's app could not be signed. Each sitting is one command, given
-with its steps in UPS-000's plan, and the built probes are kept for them in
-the ignored `build/sdl3-probe` on the Mac, to be deleted afterwards. The
-simulator's screenshots are there too and are not committed.
+The owner held the Mac's sitting that day (`mac --sitting`, every step
+answered):
+
+- The system's fullscreen, entered by the program and by the green button,
+  reports its state through SDL3's two events and can be left by the
+  program.
+- Keyboard, mouse in relative mode, a DualSense with rumble and a trigger
+  effect, the clipboard, a two-button message box and a dropped file all
+  work, and the tone was heard.
+- **Brightness above 1.0 came back "no", and is not settled.** The owner
+  saw the half drawn at 2.0 no brighter, and the screen's headroom stayed
+  at 1.20. The probe had set the layer's switch before its first frame was
+  shown; the game sets it in play, and FORK-082 measured that raising the
+  headroom to 4.00 on this Mac through SDL2. The step now sets the switch
+  1.5 seconds after the picture shows and times the headroom, and the
+  owner is asked to run it again (`mac --sitting hdr`). If it still says
+  no, the same program is built against the fork's SDL2 as the control and
+  the question goes to the owner as a stop for HDR Output on the Mac.
+
+Not done, and the owner's: that step again, and Apple TV's sittings: the
+remote's Menu with the hint set and clear, the remote and a real
+controller, the tone by ear, and every question on the real Apple TV, where
+nothing has run. The session reached the Mac over SSH, where the login
+keychain is locked, so the device's app could not be signed. Each sitting
+is one command, given with its steps in UPS-000's plan, and the built
+probes are kept for them in the ignored `build/sdl3-probe` on the Mac, to
+be deleted afterwards. The simulator's screenshots and the sittings' lines
+are there too and are not committed.
 
 When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and
@@ -179,6 +198,8 @@ and run on the owner's Mac on 2026-12-27 (macOS 27.2.1, Xcode 27.3, the
 tvOS 27.2 simulator): `python3 scripts/port/sdl3_probe.py mac`, and `tvos`
 with `--gles cmake` and `--gles define` and each `--scene` value, every run
 ending with status 0; their lines are quoted in UPS-000's plan too. The two
-sitting modes were started with nothing shown, to see that they start, and
-answered nothing. Nothing was installed or run on the real Apple TV.
+sitting modes were started with nothing shown, to see that they start. The
+owner then ran the Mac's sitting; its lines are quoted in UPS-000's plan.
+The changed brightness step was run with nothing shown and has not been
+run on the screen. Nothing was installed or run on the real Apple TV.
 `python scripts/port/fork_inventory.py` passes.
