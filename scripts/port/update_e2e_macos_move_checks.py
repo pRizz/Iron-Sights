@@ -14,7 +14,7 @@ CHECKING = "checking for a newer build at launch"
 AVAILABLE = "available (a newer build is available: 200)"
 CANNOT_REPLACE = "this copy cannot replace itself: its folder cannot be written"
 ASKED = "asked to move to "
-YES, NOT_NOW = "the player answered yes", "the player answered not now"
+YES, LATER, NEVER = (f"the player answered {answer}" for answer in ("yes", "later", "don't ask again"))
 FROM_MENU = "looking for a build to install from the menu"
 PRESS_MOVE = "test: GE_UPDATE_TEST_PRESS presses Move and Update"
 PRESS_INSTALL = "test: GE_UPDATE_TEST_PRESS presses Install Build 200"
@@ -53,6 +53,7 @@ def move_variables(layout: MoveLayout, extra: dict | None = None) -> dict:
     return {"GE_UPDATE_TEST_APPS": ":".join(str(app.parent) for app in layout.destinations), **(extra or {})}
 
 
+CHOICES = {"yes": "Move and Update", "later": "Later", "never": "Don't Ask Again"}  # by the switch's value
 STAND_INS = ("GE_UPDATE_TEST_ANSWER", "GE_UPDATE_TEST_PRESS", "GE_AUTOBTN")  # what a run gives in a person's place
 
 
@@ -67,7 +68,7 @@ def by_hand(extra: dict | None) -> tuple:
     if press is not None:
         return rest, "open Iron Sights > System > Updates and press the page's first button"
     if answer is not None:
-        return rest, f"answer {'yes' if answer == 'yes' else 'not now'} when the game asks"
+        return rest, f"choose {CHOICES[answer]} when the game asks"
     return rest, None
 
 
@@ -203,18 +204,36 @@ def move_results(moved: Moved) -> dict:
     }
 
 
-def declined_results(moved: Moved) -> dict:
+def answered_once(moved: Moved) -> dict:
+    """What a launch shows that asked and was not told to move."""
     return {
-        "it asked, and the answer was not now": says(moved.run, *question(moved, 0), NOT_NOW),
-        "it asked once": count(moved.run, ASKED) == 1,
-        "the state keeps the answer": has_state(moved.run, "move_declined=1"),
+        "it asked once, and took one answer":
+            count(moved.run, ASKED) == 1 and count(moved.run, "the player answered") == 1,
         "the state names no move": "moved_to=/" not in moved.run.state,
         **nothing_moved(moved),
     }
 
 
-def second_launch_results(moved: Moved, answer_seconds: float) -> dict:
-    """The launch after "not now", its check due and answered after ANSWER_SECONDS, while B was pressed:
+def later_results(moved: Moved) -> dict:
+    return {
+        "it asked, and the answer was Later": says(moved.run, *question(moved, 0), LATER),
+        "the state keeps no answer":
+            "last_check=" in moved.run.state and not has_state(moved.run, "move_declined=1"),
+        **answered_once(moved),
+    }
+
+
+def never_results(moved: Moved) -> dict:
+    """The launch after Later, its check due: it asks again."""
+    return {
+        "it asked, and the answer was Don't Ask Again": says(moved.run, *question(moved, 0), NEVER),
+        "the state keeps the answer": has_state(moved.run, "move_declined=1"),
+        **answered_once(moved),
+    }
+
+
+def quiet_launch_results(moved: Moved, answer_seconds: float) -> dict:
+    """The launch after Don't Ask Again, its check due and answered after ANSWER_SECONDS, while B was pressed:
     a check that held the legal screen would have been skipped by the press."""
     waited = checks.seconds_between(moved.run.lines, CHECKING, AVAILABLE)
     return {
@@ -228,7 +247,7 @@ def second_launch_results(moved: Moved, answer_seconds: float) -> dict:
 
 
 def pressed_results(moved: Moved) -> dict:
-    """The third launch, whose page's button is pressed."""
+    """The launch after that, whose page's button is pressed."""
     return {
         **placed_results(moved, 0, (CANNOT_REPLACE, CHECKING, AVAILABLE, PRESS_MOVE, FROM_MENU)),
         "the button was pressed once": count(moved.run, "test: GE_UPDATE_TEST_PRESS ") == 1,

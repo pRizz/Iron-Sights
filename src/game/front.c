@@ -3548,7 +3548,7 @@ void portFrontDlgOpen(const char *title, const char *const *answers, s32 n, s32 
     port_dlg_cursor_v = cursor_v_pos;
 }
 
-static s32 portFrontDlgIsOpen(void)
+s32 portFrontDlgIsOpen(void)
 {
     return port_dlg_open && port_dlg_door;
 }

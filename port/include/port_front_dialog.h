@@ -16,6 +16,8 @@
  * its place when the dialog closes. The fonts must be loaded, as they are from
  * a stage's first frame on. */
 void portFrontDlgOpen(const char *title, const char *const *answers, s32 n, s32 lit);
+/* 1 while a dialog opened here is up. The File Select closes it as it opens. */
+s32 portFrontDlgIsOpen(void);
 /* Hears this frame's input: RUNNING, CANCELLED, or the index of the answer
  * given, which closes it. RUNNING when none is open. */
 s32 portFrontDlgTick(void);

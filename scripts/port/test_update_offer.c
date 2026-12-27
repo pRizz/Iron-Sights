@@ -143,7 +143,7 @@ static void testTheTestSwitchNamesEachAnswer(void)
 {
     static const struct { const char *value; int answer; } cases[] = {
         { "yes", PORT_UPDATE_ANSWER_YES },     { "later", PORT_UPDATE_ANSWER_LATER },
-        { "never", PORT_UPDATE_ANSWER_NEVER }, { "no", PORT_UPDATE_ANSWER_NEVER },
+        { "never", PORT_UPDATE_ANSWER_NEVER }, { "no", PORT_UPDATE_ANSWER_NONE },
         { NULL, PORT_UPDATE_ANSWER_NONE },     { "", PORT_UPDATE_ANSWER_NONE },
         { "Yes", PORT_UPDATE_ANSWER_NONE },
     };

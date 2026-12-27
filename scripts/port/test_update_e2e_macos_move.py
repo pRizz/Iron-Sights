@@ -86,9 +86,10 @@ MOVED = verdicts.Moved(
                         maybe_player=checks.PLAYER_BYTES, maybe_running=str(FIRST / checks.PROGRAM)))
 STAYED = replace(edited(MOVED, requests=CHECKED, maybe_running=None), apps=NOTHING_THERE, places=("first",),
                  verified=(False, False))
-DECLINED = edited(STAYED, lines=lines(*asked(FIRST, verdicts.NOT_NOW)), state="move_declined=1\n")
-LAUNCH_2 = edited(DECLINED, lines=[(at * 6, line) for at, line in lines(*FOUND)])
-LAUNCH_3 = edited(MOVED, lines=lines(*FOUND, verdicts.PRESS_MOVE, verdicts.FROM_MENU, *placed(FIRST)),
+LATER = edited(STAYED, lines=lines(*asked(FIRST, verdicts.LATER)), state="last_check=5\n")
+NEVER = edited(STAYED, lines=lines(*asked(FIRST, verdicts.NEVER)), state="last_check=5\nmove_declined=1\n")
+LAUNCH_3 = edited(NEVER, lines=[(at * 6, line) for at, line in lines(*FOUND)])
+LAUNCH_4 = edited(MOVED, lines=lines(*FOUND, verdicts.PRESS_MOVE, verdicts.FROM_MENU, *placed(FIRST)),
                   state=MOVED.run.state + "move_declined=1\n")
 # The kept app and the journal, each there or not, as the polls after the first start found them.
 BOTH, KEPT_ALONE, JOURNAL_ALONE, NEITHER = (True, True), (True, False), (False, True), (False, False)
@@ -127,7 +128,12 @@ STAYS = (  # a run that must place and start nothing
 )
 ASKS_NOTHING = (
     (lambda m: adding(m, f"asked to move to {FIRST}"), "it asked nothing"),
-    (lambda m: adding(m, verdicts.NOT_NOW), "it asked nothing"),
+    (lambda m: adding(m, verdicts.NEVER), "it asked nothing"),
+)
+ANSWERS_ONCE = (  # a run whose question was answered, and moved nothing
+    (lambda m: adding(m, f"asked to move to {FIRST}"), "it asked once"),
+    (lambda m: adding(m, verdicts.YES), "took one answer"),
+    (lambda m: edited(m, state=f"{m.run.state}moved_to={FIRST}\n"), "names no move"),
 )
 BECAME = (  # a run that ended as the moved app
     UNTOUCHED,
@@ -159,20 +165,25 @@ CASES = {
         *PLACES, ANSWERED, OLD_IN_FIRST,
         (lambda m: adding(m, f"asked to move to {FIRST}"), "it asked once"),
         (lambda m: adding(m, SIGNATURE), "the signature was checked once"))),
-    "declined": (verdicts.declined_results, DECLINED, (
-        *STAYS,
-        (lambda m: without(m, verdicts.NOT_NOW), "the answer was not now"),
-        (lambda m: adding(m, f"asked to move to {FIRST}"), "it asked once"),
-        (lambda m: edited(m, state="move_declined=0\n"), "keeps the answer"),
-        (lambda m: edited(m, state=f"{m.run.state}moved_to={FIRST}\n"), "names no move"))),
-    "launch 2": (lambda m: verdicts.second_launch_results(m, 3), LAUNCH_2, (
+    "later": (verdicts.later_results, LATER, (
+        *STAYS, *ANSWERS_ONCE,
+        (lambda m: without(m, verdicts.LATER), "the answer was Later"),
+        (lambda m: edited(m, lines=NEVER.run.lines), "the answer was Later"),
+        (lambda m: edited(m, state=NEVER.run.state), "keeps no answer"),
+        (lambda m: edited(m, state=""), "keeps no answer"))),
+    "never": (verdicts.never_results, NEVER, (
+        *STAYS, *ANSWERS_ONCE,
+        (lambda m: without(m, verdicts.NEVER), "the answer was Don't Ask Again"),
+        (lambda m: edited(m, lines=LATER.run.lines), "the answer was Don't Ask Again"),
+        (lambda m: edited(m, state=LATER.run.state), "keeps the answer"))),
+    "launch 3": (lambda m: verdicts.quiet_launch_results(m, 3), LAUNCH_3, (
         *STAYS, *ASKS_NOTHING,
         (lambda m: edited(m, lines=[(at / 6, line) for at, line in m.run.lines]), "slow enough"),
         (lambda m: adding(m, verdicts.SKIPPED_HOLD), "was not held"),
         (lambda m: edited(m, lines=[(at, line.replace(": 200)", ": 300)")) for at, line in m.run.lines]),
          "found build 200", "slow enough"),
         (lambda m: edited(m, state="move_declined=0\n"), "still keeps the answer"))),
-    "launch 3": (verdicts.pressed_results, LAUNCH_3, (
+    "launch 4": (verdicts.pressed_results, LAUNCH_4, (
         *PLACES, *ASKS_NOTHING, OLD_IN_FIRST,
         (lambda m: without(m, verdicts.PRESS_MOVE), "the lines up to the download", "pressed once"),
         (lambda m: adding(m, verdicts.PRESS_INSTALL), "pressed once"))),
@@ -307,8 +318,8 @@ class Places(unittest.TestCase):
 
     def test_by_hand_a_launch_loses_its_switches_and_names_the_persons_part(self):
         kept = {"GE_STAGE": "dam"}
-        for switches, word in ((cases.ANSWER_YES, "answer yes"), (cases.ANSWER_NO, "answer not now"),
-                               (cases.PRESS, "first button"),
+        for switches, word in ((cases.ANSWER_YES, "choose Move and Update"), (cases.ANSWER_LATER, "choose Later"),
+                               (cases.ANSWER_NEVER, "choose Don't Ask Again"), (cases.PRESS, "first button"),
                                ({**cases.ANSWER_YES, "GE_AUTOBTN": cases.TAP_B}, "press nothing")):
             rest, todo = verdicts.by_hand({**kept, **switches})
             self.assertEqual(rest, kept)

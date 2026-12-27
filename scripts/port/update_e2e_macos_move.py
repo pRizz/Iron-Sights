@@ -4,7 +4,8 @@ WORK/run dir/image, and the folders a move may use are WORK/run dir/places/first
 Applications folder:
 
     move           asked and answered yes: build 200 is placed in `first`, started and confirmed
-    declined       not now: nothing is fetched and no later launch asks; the page's button still moves
+    declined       Later: nothing is fetched, and the next launch asks again; there Don't Ask Again: nothing is
+                   fetched and no later launch asks; the page's button still moves
     move-replace   `first` holds build 100: it is replaced, and kept until the legal screen
     move-start     `first` holds build 200: it is started, and nothing is downloaded
     move-foreign   `first` holds another signer's app: it is left alone, and `second` takes the new one
@@ -12,7 +13,7 @@ Applications folder:
     press-install  an app that can replace itself, in Notify: the page's Install updates it in place
 
 The answers and the presses are the test build's own switches; no input device gives one, unless the tool
-is run with --by-hand, which leaves the switches out for the person at the Mac. In `declined`'s second
+is run with --by-hand, which leaves the switches out for the person at the Mac. In `declined`'s third
 launch GE_AUTOBTN taps B while the check runs, which answers nothing: a held screen would skip.
 """
 import contextlib
@@ -126,8 +127,8 @@ def make_due(layout: checks.Layout) -> None:
     state.write_text(verdicts.made_due(state.read_text(encoding="utf-8")), encoding="utf-8")
 
 
-ANSWER_YES, ANSWER_NO, PRESS = ({"GE_UPDATE_TEST_ANSWER": "yes"}, {"GE_UPDATE_TEST_ANSWER": "no"},
-                                {"GE_UPDATE_TEST_PRESS": "1"})
+ANSWER_YES, ANSWER_LATER, ANSWER_NEVER = ({"GE_UPDATE_TEST_ANSWER": answer} for answer in ("yes", "later", "never"))
+PRESS = {"GE_UPDATE_TEST_PRESS": "1"}
 
 
 # ---- the cases --------------------------------------------------------------------------------------
@@ -140,18 +141,21 @@ def move(run, downloads: str) -> None:
 
 def declined(run, downloads: str) -> None:
     with on_an_image(run) as layout:
-        moved = play(run, downloads, ANSWER_NO)
-        judge(run, "declined", moved, verdicts.declined_results(moved))
+        moved = play(run, downloads, ANSWER_LATER)
+        judge(run, "declined, launch 1", moved, verdicts.later_results(moved))
+        make_due(layout)
+        moved = play(run, downloads, ANSWER_NEVER)
+        judge(run, "declined, launch 2", moved, verdicts.never_results(moved))
         make_due(layout)
         run.answer_seconds = SLOW_ANSWER_SECONDS
         try:  # a question, wrongly asked, would be answered yes
             moved = play(run, downloads, {**ANSWER_YES, "GE_AUTOBTN": TAP_B})
         finally:
             run.answer_seconds = 0
-        judge(run, "declined, launch 2", moved, verdicts.second_launch_results(moved, SLOW_ANSWER_SECONDS))
+        judge(run, "declined, launch 3", moved, verdicts.quiet_launch_results(moved, SLOW_ANSWER_SECONDS))
         make_due(layout)
         moved = play(run, downloads, PRESS)
-        judge(run, "declined, launch 3", moved, verdicts.pressed_results(moved))
+        judge(run, "declined, launch 4", moved, verdicts.pressed_results(moved))
 
 
 def move_replace(run, downloads: str) -> None:

@@ -181,8 +181,16 @@ static int answerNow(void)
 
 void portUpdateOfferFrameHeld(void)
 {
-    const int answer = answerNow();
+    int answer;
 
+    /* The File Select closes any dialog as it opens. A harness can go there and
+     * back with the question up; holding on would show nothing to answer. */
+    if (!portFrontDlgIsOpen()) {
+        portUpdateOfferDrop();
+        portUpdateAppNote("the question's dialog was closed elsewhere; dropped");
+        return;
+    }
+    answer = answerNow();
     sShown++;
     if (answer == PORT_UPDATE_ANSWER_NONE) {
         return;

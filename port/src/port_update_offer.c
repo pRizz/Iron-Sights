@@ -68,8 +68,7 @@ int portUpdateOfferTestAnswer(const char *value)
     if (strcmp(value, "later") == 0) {
         return PORT_UPDATE_ANSWER_LATER;
     }
-    /* "no" is what the end-to-end runs still give. */
-    if (strcmp(value, "never") == 0 || strcmp(value, "no") == 0) {
+    if (strcmp(value, "never") == 0) {
         return PORT_UPDATE_ANSWER_NEVER;
     }
     return PORT_UPDATE_ANSWER_NONE;
