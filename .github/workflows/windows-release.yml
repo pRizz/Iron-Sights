@@ -188,6 +188,7 @@ jobs:
           python3 scripts/port/test_tvos_menu_rows.py
           python3 scripts/port/test_rom_leak.py
           python3 scripts/port/test_tvos_no_rom.py
+          python3 scripts/port/test_upstream_putback.py
           bash scripts/port/test_harness_widths.sh
           bash scripts/port/test_macos_harnesses.sh
           bash scripts/port/test_abi_probe.sh
