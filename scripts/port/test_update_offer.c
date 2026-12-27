@@ -68,9 +68,9 @@ static void testEachButtonsAnswer(void)
         { PORT_UPDATE_OFFER_A, PORT_UPDATE_ANSWER_YES },
         { PORT_UPDATE_OFFER_Z, PORT_UPDATE_ANSWER_YES },
         { PORT_UPDATE_OFFER_START, PORT_UPDATE_ANSWER_YES },
-        { PORT_UPDATE_OFFER_B, PORT_UPDATE_ANSWER_NO },
-        { PORT_UPDATE_OFFER_B | R_BUTTON, PORT_UPDATE_ANSWER_NO },  /* a right click */
-        { PORT_UPDATE_OFFER_B | PORT_UPDATE_OFFER_A, PORT_UPDATE_ANSWER_NO },
+        { PORT_UPDATE_OFFER_B, PORT_UPDATE_ANSWER_NEVER },
+        { PORT_UPDATE_OFFER_B | R_BUTTON, PORT_UPDATE_ANSWER_NEVER },  /* a right click */
+        { PORT_UPDATE_OFFER_B | PORT_UPDATE_OFFER_A, PORT_UPDATE_ANSWER_NEVER },
         { R_BUTTON, PORT_UPDATE_ANSWER_NONE },
         { 0, PORT_UPDATE_ANSWER_NONE },
     };
@@ -117,6 +117,92 @@ static void testAcceptNamesTheKeyThatIsBound(void)
     CHECK(acceptIs("", "Click"));
 }
 
+static int textIs(const char *text, const char *wanted)
+{
+    return text != NULL && strcmp(text, wanted) == 0;
+}
+
+static void testTheAnswersAreThreeAndLaterIsLit(void)
+{
+    /* Arrange */
+    static const char *const wanted[PORT_UPDATE_OFFER_ANSWERS] = {
+        "Move and Update\n", "Later\n", "Don't Ask Again\n",
+    };
+    int i;
+
+    /* Act, Assert */
+    for (i = 0; i < PORT_UPDATE_OFFER_ANSWERS; i++) {
+        CHECK(textIs(portUpdateOfferAnswerText(i), wanted[i]));
+    }
+    CHECK(portUpdateOfferAnswerText(-1) == NULL);
+    CHECK(portUpdateOfferAnswerText(3) == NULL);
+    CHECK(PORT_UPDATE_OFFER_ANSWERS == 3);
+    CHECK(PORT_UPDATE_OFFER_LIT == 1);
+}
+
+static void testTheQuestionNamesTheBuild(void)
+{
+    /* Arrange */
+    char whole[160], cut[9];
+
+    memset(cut, 'x', sizeof(cut));
+
+    /* Act */
+    portUpdateOfferQuestion(whole, sizeof(whole), 452);
+    portUpdateOfferQuestion(cut, sizeof(cut) - 1, 452);
+
+    /* Assert */
+    CHECK(textIs(whole, "Build 452 is out. This copy cannot\nupdate itself where it is.\n"
+                        "Move it to Applications and update?\n"));
+    CHECK(textIs(cut, "Build 4"));
+    CHECK(cut[8] == 'x');
+}
+
+static void testEveryPickHasItsAnswer(void)
+{
+    static const struct { int pick, answer; } cases[] = {
+        { 0, PORT_UPDATE_ANSWER_YES },   { 1, PORT_UPDATE_ANSWER_LATER },
+        { 2, PORT_UPDATE_ANSWER_NEVER }, { -1, PORT_UPDATE_ANSWER_LATER },  /* a cancel */
+        { 3, PORT_UPDATE_ANSWER_LATER }, { -2, PORT_UPDATE_ANSWER_LATER },
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        CHECK(portUpdateOfferResult(cases[i].pick) == cases[i].answer);
+    }
+}
+
+static void testOnlyNeverIsKept(void)
+{
+    CHECK(!portUpdateOfferKeeps(PORT_UPDATE_ANSWER_NONE));
+    CHECK(!portUpdateOfferKeeps(PORT_UPDATE_ANSWER_YES));
+    CHECK(!portUpdateOfferKeeps(PORT_UPDATE_ANSWER_LATER));
+    CHECK(portUpdateOfferKeeps(PORT_UPDATE_ANSWER_NEVER));
+}
+
+static void testNothingIsTakenBeforeTheSettleTime(void)
+{
+    CHECK(!portUpdateOfferTakes(0));
+    CHECK(!portUpdateOfferTakes(29));
+    CHECK(portUpdateOfferTakes(30));
+    CHECK(portUpdateOfferTakes(31));
+}
+
+static void testTheTestSwitchNamesEachAnswer(void)
+{
+    static const struct { const char *value; int answer; } cases[] = {
+        { "yes", PORT_UPDATE_ANSWER_YES },     { "later", PORT_UPDATE_ANSWER_LATER },
+        { "never", PORT_UPDATE_ANSWER_NEVER }, { "no", PORT_UPDATE_ANSWER_NEVER },
+        { NULL, PORT_UPDATE_ANSWER_NONE },     { "", PORT_UPDATE_ANSWER_NONE },
+        { "Yes", PORT_UPDATE_ANSWER_NONE },
+    };
+    size_t i;
+
+    for (i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        CHECK(portUpdateOfferTestAnswer(cases[i].value) == cases[i].answer);
+    }
+}
+
 void runOfferTests(void)
 {
     testHoldsForEveryLaunch();
@@ -125,4 +211,10 @@ void runOfferTests(void)
     testEachButtonsAnswer();
     testPageMovesForEveryCase();
     testAcceptNamesTheKeyThatIsBound();
+    testTheAnswersAreThreeAndLaterIsLit();
+    testTheQuestionNamesTheBuild();
+    testEveryPickHasItsAnswer();
+    testOnlyNeverIsKept();
+    testNothingIsTakenBeforeTheSettleTime();
+    testTheTestSwitchNamesEachAnswer();
 }

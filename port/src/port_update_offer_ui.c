@@ -179,6 +179,10 @@ void portUpdateOfferFrameHeld(void)
         portUpdateUiStartHeld(PORT_UPDATE_UI_MOVE);
         return;
     }
+    if (answer == PORT_UPDATE_ANSWER_LATER) {
+        portUpdateAppNote("the player answered later");
+        return;
+    }
     portUpdateAppNote("the player answered not now");
     decline();
 }

@@ -270,10 +270,7 @@ void portUpdateTestHold(const char *name)
 #ifdef GE_UPDATE_TEST
 int portUpdateTestAnswer(void)
 {
-    const char *value = getenv("GE_UPDATE_TEST_ANSWER");
-
-    return value == NULL ? PORT_UPDATE_ANSWER_NONE : strcmp(value, "yes") == 0 ? PORT_UPDATE_ANSWER_YES :
-           strcmp(value, "no") == 0 ? PORT_UPDATE_ANSWER_NO : PORT_UPDATE_ANSWER_NONE;
+    return portUpdateOfferTestAnswer(getenv("GE_UPDATE_TEST_ANSWER"));
 }
 
 int portUpdateTestPress(void)
