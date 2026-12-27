@@ -169,8 +169,8 @@ answered), which answers the Mac's eight questions with no stop:
   for UPS-004 to check on a game started with HDR Output saved on.
 
 Not done, and the owner's: Apple TV's sittings, for the remote's Menu with
-the hint set and clear, the remote and a real controller, the tone by ear, and every question on the real Apple TV, where
-nothing has run. The session reached the Mac over SSH, where the login
+the hint set and clear, the remote and a real controller, the tone by ear,
+and every question on the real Apple TV, where nothing has run. The session reached the Mac over SSH, where the login
 keychain is locked, so the device's app could not be signed. Each sitting
 is one command, given with its steps in UPS-000's plan, and the built
 probes are kept for them in the ignored `build/sdl3-probe` on the Mac, to

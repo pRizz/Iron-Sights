@@ -363,9 +363,9 @@ brighter than the left (1.0); float back buffer 1, the layer took the
 request 1, screen headroom 1.20 of 16.00 while shown`), and the probe's own
 reading agrees: the screen's headroom was 1.20 when the key was pressed,
 the value it has with nothing above white on it. The fork's record of HDR
-Output on this Mac (FORK-082) measured the same layer switch, through SDL2, raising
-the headroom from 1.20 to 4.00 within 1.5 seconds, set 1.5 seconds after
-the window showed. The probe did one thing otherwise: it set the switch
+Output on this Mac (FORK-082) measured the same layer switch, through
+SDL2, raising the headroom from 1.20 to 4.00 within 1.5 seconds, set 1.5
+seconds after the window showed. The probe did one thing otherwise: it set the switch
 straight after starting its render thread, before a frame had been shown.
 It did not read the switch again afterwards, so its line cannot say whether
 the layer kept it. SDL3's Cocoa code sets up the window, the view and the
