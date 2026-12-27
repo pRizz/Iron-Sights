@@ -1,0 +1,406 @@
+# UPS-002: Core on 32-bit Windows
+
+The third milestone of the
+[upstream 1.1.0 merge plan](upstream_1_1_0_merge_plan.md) (FORK-148):
+upstream's second commit, `9b25caee` "Core: 64-bit, SDL3, new save format",
+merged on the `upstream-1.1.0` branch and made to work as the 32-bit Windows
+game. UPS-003 restores the 64-bit builds and UPS-004 the Mac, Apple TV and
+the browser; until then those do not build on the branch.
+
+**Status:** drafted on 2026-12-27, not accepted. Planned from a reading of
+the commit, four studies of it against the fork (the render thread, crash
+reports, the save file, the SDL3 build and upstream's 64-bit layer at 32
+bits) and trial merges made in memory. Nothing is merged, built or
+downloaded for it.
+
+**One finding changes what this stage can be** and is the owner's to decide
+before anything else ([decision 1](#decisions)): upstream's Core commit
+leaves out the Options menu, the watch's settings pages, the on-screen
+keyboard and the multiplayer set-up menu. Later commits of the series bring
+them back.
+
+## What the commit does
+
+327 files: 110 added, 3 deleted, 214 modified; 75,414 lines added and 48,135
+removed. In its own words it is "Core: 64-bit, SDL3, new save format". It
+also does three things its title does not say.
+
+- **64-bit, upstream's way.** Pointers stay in 32-bit words and memory is
+  pinned low (`port_hostptr.h`, `port_widen.h`, `romfile_widen.c`,
+  `port/generated/layout64.h`, the pinning in `pcsched.c`). The merge plan's
+  decision 2 does not take this design.
+- **SDL3.** `gfx_sdl2.cpp` is deleted for `gfx_sdl3.cpp`; input, video and
+  sound are rewritten for SDL3, with no SDL2 path.
+- **The save file.** `Data/Saves/midas.sav` replaces `eeprom.bin`
+  (`port/src/port_save.c`, 672 lines).
+- **Files broken up.** Nine files the fork changed heavily are cut into
+  many (the table below).
+- **N64 paths removed.** Uses of `TARGET_N64` under `src`, `include` and
+  `port` fall from 1,212 in 114 files to 112 in 15. The fork has 1,526 in
+  125.
+- **Stand-ins for what later commits add.** `port/src/port_pending.c` (274
+  lines) holds functions that do nothing, "so that every commit links and
+  runs"; each later commit takes its own out, and the file is empty at
+  upstream's eighth commit.
+
+## What was measured
+
+Measured on 2026-12-27. The trial merge is the branch at `1e4db261` with
+`main` at `4691d362` merged in, then `9b25caee`, all in memory
+(`git merge-tree`). Counts that sort hunks or map functions come from text
+rules and are close, not exact.
+
+**Conflicts.** 120 files: 115 with content conflicts (470 hunks), two added
+by both sides (`cmake/mingw-x86_64.cmake`, `port/include/port_options.h`)
+and three deleted by one side and changed by the other
+(`port/fast3d/gfx_sdl2.cpp` and `port/src/audio_stubs.c`, which upstream
+deleted; `.github/workflows/main.yml`, which the fork deleted).
+
+| Where | Hunks | Files |
+|---|---|---|
+| `src/game` | 266 | 69 |
+| `port/src` | 117 | 19 |
+| `port/fast3d` | 35 | 6 |
+| `CMakeLists.txt` | 11 | 1 |
+| Elsewhere | 41 | 20 |
+
+The files with most: `gunfire.c` 28, `gfx_opengl.cpp` 21, `input_pc.c` 21,
+`bg.c` 20, `video.c` 18, `bondview2.c` 18, `romdata.c` 14, `front.c` 14,
+`stan.c` 13, `pcsched.c` 12, `propobj.c` 12.
+
+| What a hunk is about | Hunks | Files |
+|---|---|---|
+| 64-bit code on one side or both | 110 | 41 |
+| N64 guards upstream removed | 82 | 34 |
+| Inside a broken-up file | 79 | 8 |
+| A fork feature beside an upstream change | 76 | 36 |
+| SDL | 13 | 4 |
+| Other | 95 | 53 |
+
+(455 of the 470 were sorted; the rule missed 15.)
+
+**The broken-up files.** The conflict hunks understate these: the fork's
+changes sit in text that upstream moved. What has to be put back is the
+fork's own difference from the baseline.
+
+| File | Fork hunks | Fork lines added | Where upstream put the code the fork changed |
+|---|---|---|---|
+| `src/game/front.c` | 253 | 2,263 | 81 hunks still in `front.c`; 9 in `harness_launch.c`; about 120 in menus that are absent at this commit |
+| `port/fast3d/gfx_pc.cpp` | 164 | 2,333 | `gfx_interp.inl` 22, `gfx_texture.inl` 17, `gfx_geometry.inl` 12, `gfx_rect.inl` 10, six more `.inl` files; 51 at file scope |
+| `port/src/video.c` | 100 | 916 | 38 still in `video.c`; `video_kbm.c` 23, `video_thread.c` 11, `video_text.c` 7 |
+| `port/src/input_pc.c` | 94 | 858 | 28 still in `input_pc.c`; `input_mouse.c` 19, `input_kbm.c` 12, `input_layouts.c` 8, `input_names.c` 6 |
+| `port/src/main.c` | 72 | 653 | 24 still in `main.c`; 42 in `crash_handlers.c` |
+| `src/game/options.c` | 53 | 139 | 31 still in `options.c`; 10 in menus absent at this commit |
+| `port/fast3d/gfx_sdl2.cpp` | 53 | 674 | 42 in functions `gfx_sdl3.cpp` still has by the same name |
+| `src/game/objecthandler_2.c` | 42 | 88 | 36 still in the file |
+| `port/src/libultra_shim.c` | 16 | 111 | 10 still in the file |
+
+847 hunks and 8,035 added lines in all. 118 of the inventory's 148 entries
+name one of these files; 17 more name another conflicted file; 13 name
+nothing the commit touches.
+
+**What upstream's Core commit lacks.** 325 of the baseline's 5,058 functions
+are not defined at `9b25caee`: 209 from `front.c`, 58 from `options.c`, 17
+from `input_pc.c`. Stand-ins in `port_pending.c` answer for them.
+
+| Brought back by | Functions | In |
+|---|---|---|
+| `d3a70df8` Menus (upstream's fifth commit) | 199 | `menu_sheet.c` 84 (the Options sheet), `menu_watch.c` 42 and `menu_watchmouse.c` 15 (the watch's pages), `menu_ppo.c` 35 (per-player options), `menu_osk.c` 14 (the on-screen keyboard), `menu_dialog.c` 9 |
+| `3263c03d` Multiplayer (the eighth) | 67 | `menu_mpsetup.c` 65, `menu_mpcheats.c` 2 |
+| `002c4b4a` Input and sound (the fourth) | 14 | `input_devrec.c` |
+| Never | 45 | 14 from `gfx_pc.cpp`, 5 from `audio_pc.c`, the rest in ones and twos |
+
+Those menu files are 10,696 lines when they arrive at Menus and 3,320 more
+at Multiplayer. So a game built from upstream's Core commit has no Options
+menu, no settings pages on the watch, no on-screen keyboard and no
+multiplayer set-up menu, and the fork's Iron Sights pages have nowhere to
+be. The entry points keep their baseline signatures in upstream's headers
+(`constructor_menu1C_portsheet`, `portOskTick`, `portWatchDrawRows` and the
+others checked), which is what makes decision 1's first choice possible.
+
+**The render thread is one, not two.** The baseline already has it. Upstream
+moved it to `port/src/video_thread.c` (393 lines) with SDL3 names, a note
+for its crash report, a stop for exit and soft reset. The fork changed it in
+place (`video.c`): a busy flag and stall watch (FORK-094), a state barrier,
+the play harness's prints, a join before every `exit()` on Windows
+(FORK-132), and off in the browser and under lockstep. Both define the same
+symbols, so they cannot both be kept.
+
+**Crash reports are two things that can both stay.** Upstream moved the
+baseline's handlers out of `main.c` into `crash_handlers.c` (959 lines) and
+added a local report (`crash_report.c`, 595 lines): one file a crash in
+`Data/Logs`, 30 kept, holding the build, the level, the cause, named frames,
+all of `midas.ini` and the last log lines. Nothing is sent. The fork's
+Sentry reporting (FORK-030, FORK-094) sends a stack-only event with the
+player's consent and installs over the same handlers. Taken unedited,
+upstream's file breaks Sentry in four places: signal handlers at Win64 that
+exit before any filter runs, a stack walk that alters the context Sentry
+reads, a watchdog that exits without reporting the stall, and a filter
+`portCrashInit` can no longer name.
+
+**The save file is text.** `midas.sav` is an INI file: `[save] version`,
+then four folders with each mission's best time. It holds times up to 3,599
+seconds where the 512-byte EEPROM image stops at 1,023, and records the
+image has no place for. It is rewritten whole on every save, through a
+`.tmp` and a `.bak`. The first start without it reads `eeprom.bin` the old
+way and writes `midas.sav`; `eeprom.bin` is kept and never written again.
+A file that opens but does not parse loads as four empty folders, and the
+next save replaces it; the `.bak` is never read.
+
+| Fork feature | Follows by | Stage |
+|---|---|---|
+| Backup, restore and transfer (FORK-034) | Format: an exact 512-byte check and a list of names | UPS-002 |
+| Mission records, headshots, reinforcement records, the HUD's best time | Meaning: they treat 1,023 as the cap | UPS-002 |
+| The fork's folder hooks in `file.c` and `file2.c` | By hand, beside upstream's | UPS-002 |
+| The updater, packaging, shader recording, Rumble Lab | Name only | UPS-002 |
+| Width test and the equivalence runner | Format: a byte-equal `eeprom.bin` | UPS-003 |
+| Browser storage; the Apple TV store | Format and name | UPS-004 |
+
+**Upstream's 64-bit layer is inert at 32 bits.** Its switch is the
+compiler's pointer width. At 32 bits `PORT_WIDEN` and `PORT_PIN64` are 0,
+`romfile_widen.c` compiles to three empty functions, and 141 of the layer's
+149 uses sit inside width conditionals. `Gfx` is 8 bytes either way.
+`IS_64_BIT` is the same macro on both sides, so in the fork's 64-bit builds
+upstream's 13 pinned-memory branches would turn on beside the fork's
+converters: UPS-003's work, and the reason no 64-bit build is made here.
+
+**SDL3 for the Windows build.** Upstream uses SDL's prebuilt MinGW archive
+at 3.4.18, unpacked beside the toolchain, as the fork does SDL2 2.30.11
+today. About 45 fork places name SDL2 for the Windows build, its package and
+its tools (`CMakeLists.txt`, the `Dockerfile`, `worktree_build.py`, the
+packagers, the benchmark and audit tools, the release workflow). 15 fork
+files that the Windows game compiles call SDL, at 287 places; the heaviest
+are `port_baked_trace.c` 55, `weapon_cache.cpp` 51, `port_update_ui.c` 37,
+`port_rom_setup.cpp` 36, `port_trigger_sdl.c` 35 and `save_transfer.cpp`
+23. Calls that returned 0 for success return `true` in SDL3, so each test of
+a result is read, not renamed.
+
+**Checks that name the broken-up files.** `settings_placement.py` and
+`settings_reset.py` read `front.c`; 92 of the 1,710 lines of
+`lp64_overlays_reviewed.txt` and 10 of the 32 of
+`web_asyncify_reviewed.txt` name them; `gfx_pc.cpp` holds 14 PERF markers
+and `gfx_sdl2.cpp` 5; the file-length baselines name eight of them. There
+are 72 shell and 106 Python harnesses, and how many stop compiling is not
+known until the first build.
+
+**Not measured.** Whether the fork's present menu code compiles against
+upstream's Core headers. How many harnesses fail. Whether upstream's new
+memory scan, which stops at 2 GB, suits the fork's 32-bit game. What the
+merged game costs a frame. Whether Sentry's handlers call the earlier ones
+after a capture on Linux and the Mac.
+
+## Decisions
+
+1 to 5 are the owner's. The rest are the builder's, written down so that
+the owner can change one.
+
+1. **The menus upstream's commit lacks.** Three ways; the first is
+   recommended.
+   - **Carry the fork's present menus through.** The fork's own code for
+     the Options sheet, the watch's pages, per-player options, the
+     on-screen keyboard, the dialogs and the multiplayer set-up menu (the
+     baseline's with the fork's changes) moves out of the fork's `front.c`
+     and `options.c` into one fork file, takes the place of upstream's
+     stand-ins, and is deleted when upstream's own files arrive at UPS-007
+     and UPS-010, where the fork's rows are put on them. The game is whole
+     at every stage, and the settings checks, the pool stress, the audits
+     and the owner's play keep working. Its price is carrying about 11,000
+     lines of old menu code through four stages. Whether it compiles against
+     upstream's headers is not known, so Task 3 tries it first, for one
+     session.
+   - **Park them.** The branch's game has no Options menu, watch pages,
+     on-screen keyboard or multiplayer set-up until UPS-007 and UPS-010;
+     settings are changed in `midas.ini`. Cheapest. The settings checks
+     would have to read parked text, the Apple TV and browser stages would
+     be checked without their menus, and the owner would play for five
+     stages without them. The fallback if the first way fails its trial,
+     and then asked of the owner again.
+   - **Take upstream's Rendering, Input and Menus commits on 32-bit Windows
+     before the 64-bit and platform stages.** Reopens the merge plan's
+     decision 7. Not recommended: three more commits would be carried
+     before any 64-bit build is checked.
+2. **Where the owner plays the branch's game.** In a folder of its own with
+   a copy of the saves, never over the main `IronSights.exe`
+   (recommended). The first start writes `midas.sav` and stops writing
+   `eeprom.bin`, so a game installed over the main one would split the
+   owner's progress between two files. This sets aside, for this branch
+   only, the usual way of testing a build (`worktree_build.py --install`).
+3. **A damaged save.** Upstream loads a `midas.sav` that does not parse as
+   four empty folders and overwrites it at the next save. Recommended: a
+   small fork addition, in a file of its own, that sets such a file aside
+   and reads the `.bak`, since a player's whole progress is at stake. Not
+   recommended: upstream's behaviour as written.
+4. **Crash reports: both.** Upstream's local report file is taken, and the
+   fork's Sentry reporting is put back on `crash_handlers.c` with its four
+   changes, installed after upstream's handlers as today. Nothing of
+   upstream's report is sent anywhere: Sentry keeps its stack-only event.
+   The fork's single `Data/Logs/crash.log` gives way to upstream's dated
+   files. Upstream's report names frames from fixed addresses, so on the
+   64-bit builds, which load at a random base, frames stay unnamed until
+   UPS-003 subtracts the base.
+5. **Downloads.** The stage needs SDL's MinGW development archive,
+   `SDL3-devel-3.4.18-mingw.tar.gz` from SDL's release page (upstream pins
+   its SHA-1, `b3ff857db027b77c2e046902a136fa2c42da5283`), and, for Pose
+   Lab and Rumble Lab, the SDL3 backend file of the vendored interface
+   library at the vendored version. The builder asks before each.
+6. **The render thread is upstream's file** with the fork's five additions
+   put back. Both exit joins are kept, the fork's before every `exit()` on
+   Windows and upstream's three; each is safe to call twice. Upstream's
+   crash note and the fork's stall watch are both kept: they tell two
+   different reports which thread is the renderer.
+7. **The merge commit links and starts.** It takes upstream's version of
+   each broken-up file. A fork function that lived in one and is called
+   from elsewhere gets a stand-in in `port/src/ups_pending.c`, as upstream
+   did for its own series, and the commit that puts a feature back takes
+   its stand-ins out. The stage is not done while that file exists.
+8. **A ledger of what is put back.** `scripts/port/upstream_putback.tsv`,
+   on the branch: one row for each of the 847 fork hunks, with its file,
+   its function, where the code is now, the inventory entries its text
+   names, and its state: pending, back (with the commit), not needed (with
+   the reason: upstream did the same, or removed what it changed), or
+   parked for a named stage. A small tool makes it from the fork's
+   difference from the baseline and checks it. The stage is not done while
+   a row is pending.
+9. **64-bit code in this stage.** Where a conflict has upstream's pinned
+   branch and the fork's widened one, the fork's 64-bit branch and
+   upstream's 32-bit code are kept, and the place is listed for UPS-003.
+   `Gwords` keeps the fork's `uintptr_t`, which is upstream's `uint32_t` at
+   32 bits; upstream's assertion that `Gfx` is 8 bytes is kept for 32-bit
+   builds only. Upstream's widening and pinning files stay in the tree as
+   written, inert here; UPS-003 decides each. `GE_POINTER_BITS` stays the
+   fork's option and sets upstream's `GE_32BIT` from it. No 64-bit build is
+   made or checked.
+10. **N64 guards.** Upstream's removals are taken. A guard the fork added in
+    its own code stays.
+11. **SDL3 in this stage** covers what the Windows game, its package and
+    this stage's tools need. Files only the Mac, Apple TV, Linux or the
+    browser compile, and the release workflow, wait for their stages.
+12. **`main` is merged into the branch** at the start and after each group
+    of tasks, not continuously. A change `main` made to a broken-up file in
+    between is put back by hand and gets its ledger row.
+13. **Nothing lands and nothing is announced.** No `WHATS_NEW.md` line is
+    written on the branch; the list under
+    [For the landing](#for-the-landing) collects what players will see.
+
+## Tasks
+
+Each ends with the 32-bit Windows game built from the branch's own tree and
+started hidden to the title screen, and with the ledger and this plan's
+record brought up to date.
+
+1. **Ready the branch.** Merge `main`. Make the ledger and its tool from the
+   fork's difference from the baseline.
+2. **SDL3 for the build.** With the owner's yes, the MinGW archive, checked
+   against upstream's SHA-1 and recorded with a SHA-256; the `Dockerfile`,
+   `CMakeLists.txt` and `worktree_build.py` for 32-bit Windows.
+3. **Try the carried menus** (decision 1), on a scratch branch: upstream's
+   Core commit's menu headers with the fork's menu code beside them. One
+   session. It either compiles with changes that can be listed, or the
+   owner is asked to choose between parking and reordering.
+4. **The merge.** `9b25caee` as one merge commit: the 391 hunks outside the
+   broken-up files settled one by one (decisions 9 and 10 cover 192 of
+   them), upstream's version of the nine files, the stand-ins of decision
+   7, and the carried menus if Task 3 passed. It builds, links and reaches
+   the title screen.
+5. **The window and the renderer.** The fork's changes to `gfx_sdl2.cpp` on
+   `gfx_sdl3.cpp` (hidden window, HDR Output on Windows, screenshots, the
+   lab's panels' hooks); `gfx_pc.cpp`'s on the `.inl` files with their PERF
+   markers; the render thread and the rest of `video.c`.
+6. **Input.** `input_pc.c`'s changes on upstream's input files; adaptive
+   triggers and Reload Feel on SDL3's gamepad calls.
+7. **Start-up, crashes and the save.** `main.c`, Sentry on
+   `crash_handlers.c`, `libultra_shim.c`, `objecthandler_2.c`; the save
+   file with backup, restore and transfer, the mission records and
+   decision 3.
+8. **Menus and options.** What remains of `front.c` and `options.c`; the
+   carried menus or the parked list.
+9. **The fork's own files on SDL3:** the 15 files, with every result test
+   read.
+10. **The tools that follow:** the packager and the benchmark, audit and
+    gallery tools that copy `SDL2.dll` or name a moved file; the settings
+    checks; the file-length baselines; the PERF marker check. Pose Lab and
+    Rumble Lab last, with their self-tests.
+11. **Verify,** as below, and hand the game to the owner to play.
+12. **Record:** this plan, the merge plan's status table, FORK-148, and
+    each inventory entry whose sources moved.
+
+The owner hears at the end of Tasks 3, 4, 8 and 11, and whenever a
+[stop](#stops) is met.
+
+## Verification
+
+Of the merge plan's ten items this stage meets five; the others belong to
+UPS-003 (the 64-bit gate, the mission smoke and play sets, the equivalence
+runner) and UPS-004 (the browser, the Mac and Apple TV).
+
+- **The build.** The 32-bit Windows game from the branch's own tree, in the
+  container, with no new warning class.
+- **The ledger** has no pending row and `ups_pending.c` is gone.
+- **Harnesses** at the 32-bit width, for code the Windows game compiles.
+  One that cannot pass until a later stage is listed with its stage, not
+  switched off.
+- **The checks:** settings placement and reset, fair play, pool stress
+  settings, the inventory, the PERF markers, the arm contracts' ROM-free
+  regressions, Pose Lab's tests.
+- **Pictures.** The hand gallery from `main`'s build and from the branch's,
+  on this machine, and every changed cell looked at. Upstream changed
+  `gunfire.c` and `bondview2.c`, where the hands are drawn, so changed
+  cells are expected and each is traced to its cause.
+- **Cost.** A smoke benchmark and a profile of `main`'s build and the
+  branch's in one hidden session, and the browser is not measured here. A
+  cost beyond the runs' range is traced to upstream's code or the fork's
+  before anything is done about it.
+- **Loads and pools.** `late_load_audit.py` over every stage against
+  `main`'s report; `pool_stress.py` for ten minutes; `audit_buffers.py`.
+- **Sound** is recorded, not judged by ear alone: `GE_AUDIO_CAPTURE` on
+  `main`'s build and the branch's over the same route.
+- **The save.** On copies only: a first start that imports an `eeprom.bin`,
+  a second start that reads `midas.sav`, a backup and a restore of each
+  kind, and a damaged file.
+- **The owner plays** the game from its own folder (decision 2): a mission
+  through, the menus, a controller, a suspend point, and what the owner
+  chooses besides.
+
+Not checked here: multiplayer with more than one player, anything at 64
+bits, any other platform, and CI, whose jobs build the widths and platforms
+this stage leaves broken. The standards check still runs on each push.
+
+## Stops
+
+The builder stops and asks the owner when:
+
+- the carried menus fail their trial (decision 1);
+- a fork feature cannot be put back without changing a first-person hand,
+  arm or wardrobe contract, or a picture the owner has approved;
+- putting a feature back would need a change to upstream's new code large
+  enough that upstream's later commits would conflict with it;
+- upstream's code, with nothing of the fork's in the way, costs more per
+  frame or loads later than `main` does, beyond the runs' range;
+- a fork feature and an upstream one turn out to do the same job and are
+  not in the merge plan's table.
+
+## Estimate
+
+About 30 working sessions, and it could be 20 to 45. This is a guess: the
+only earlier baseline advance was eight files in a day, and UPS-001, with
+seven conflicted files, took one session with its checks. It rests on a
+session settling 30 to 60 hunks when each is read and built: 470 conflict
+hunks, 847 to put back, the 15 SDL files, the menus and the verification.
+The first figure worth trusting comes at the end of Task 4, when the game
+first builds, and the builder gives a new one then and after Task 5.
+
+## For the landing
+
+What players will see from this commit, kept here for UPS-011's
+`WHATS_NEW.md` lines; nothing is written there before the branch lands.
+
+- The save moves to `Data/Saves/midas.sav`, and a game from before the
+  update cannot read it; `eeprom.bin` is kept as it was.
+- Best times above 17:03 are kept exactly.
+- A crash writes a dated report in `Data/Logs`, 30 kept, in place of
+  `crash.log`.
+- The game runs on SDL3, and `SDL3.dll` replaces `SDL2.dll` beside it.
+
+## What was done
+
+Nothing yet.

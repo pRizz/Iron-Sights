@@ -7,8 +7,8 @@ and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
-`upstream-1.1.0` branch (2026-12-27), and every other milestone at "Not
-started". `main` holds
+`upstream-1.1.0` branch (2026-12-27), UPS-002's plan drafted and not
+accepted, and every other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -240,7 +240,32 @@ the game is compiled from.
   deletion. No game was run, and no package other than the compared
   executable was built.
 
-**Sources:** `scripts/port/upstream_1_1_0_ups_001.md`,
+**UPS-002 (Core on 32-bit Windows), plan drafted on 2026-12-27, not
+accepted:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md) covers
+upstream's second commit, `9b25caee`, on the 32-bit Windows build only.
+Nothing is merged, built or downloaded for it.
+
+- Measured, in memory: 120 conflicted files and 470 hunks against the
+  branch with `main` merged in; 847 fork hunks (8,035 added lines) in the
+  nine files upstream broke up, which 118 of the inventory's 148 entries
+  name.
+- Found: upstream's Core commit has no Options menu, watch settings pages,
+  on-screen keyboard or multiplayer set-up menu. It leaves out 325 of the
+  baseline's functions behind stand-ins, and its fifth and eighth commits
+  bring 266 of them back. The plan asks the owner whether the fork carries
+  its present menus through those stages (recommended, after a trial),
+  parks them, or takes upstream's Menus commit earlier.
+- Found: the render thread is the baseline's on both sides; upstream's
+  crash report is a local file that can stay beside Sentry; the save file
+  is text and treats a file it cannot parse as empty; upstream's 64-bit
+  layer compiles to nothing at 32 bits.
+- The plan's other questions for the owner: where the branch's game is
+  played (a folder of its own, so the owner's saves are not split between
+  two files), a fork guard for a damaged save, keeping both crash reports,
+  and two downloads the builder asks for when it needs them.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_002.md`,
+`scripts/port/upstream_1_1_0_ups_001.md`,
 `scripts/port/upstream_1_1_0_merge_plan.md`,
 `scripts/port/upstream_1_1_0_ups_000.md`, `scripts/port/sdl3_probe.py`,
 `scripts/port/sdl3_probe_apple.py`, `scripts/port/sdl3_probe/`,

@@ -208,6 +208,23 @@ set:** SDL3's view, like SDL2's, passes a press on to UIKit only while text
 input is active, so the second hunk of `sdl2-scene.patch` is still needed,
 rewritten for SDL3. That is recorded and is not a stop.
 
+**Measured since, for UPS-002's plan (2026-12-27).** Upstream's nine
+commits are one release cut into nine pieces, not nine working games. Its
+Core commit leaves out 325 of the baseline's 5,058 functions and answers
+for them with stand-ins that do nothing
+(`port/src/port_pending.c`): 199 come back with its Menus commit (the
+Options sheet, the watch's pages, per-player options, the on-screen
+keyboard, the dialogs), 67 with Multiplayer (the multiplayer set-up menu)
+and 14 with Input and sound. A game built at any commit before the eighth
+lacks something the baseline has. The render thread turned out to be the
+baseline's on both sides, moved by upstream and changed in place by the
+fork, and upstream's crash report a local file that can stay beside the
+fork's Sentry reporting. The save file is text, holds more than the EEPROM
+image, and treats a file it cannot parse as empty. Upstream's 64-bit layer
+compiles to nothing at 32 bits.
+[UPS-002's plan](upstream_1_1_0_ups_002.md#what-was-measured) has the
+figures.
+
 ## Approaches
 
 **Whether to merge at all.**
@@ -503,7 +520,7 @@ mark a milestone done without it.
 |---|---|---|
 | UPS-000 | Done (2026-12-27) | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe was run on the Windows laptop, in the owner's Chrome and on the owner's tablet against SDL3 3.4.2 and 3.4.18: B1 to B8 are answered with no stop, B8 says pin 3.4.18, and the game sets its canvas size after creating the window. The Mac and Apple TV probes were written and run on the owner's Mac that day against 3.4.18 built as the fork builds SDL2, the Mac's hidden and Apple TV's in the simulator. Mac: M1 to M8 are all answered yes with no stop, M1, M2, M3, M6 and M7 by the hidden run and M4, M5 and M8 at the owner's sitting; M4 needs the layer's switch set once frames are shown (headroom 1.20 to 4.00, and the owner saw it brighter). Apple TV: T1, T2, T3 and T5 yes with no patch, T7's virtual gamepad yes, T8 yes by its queue. **T6 was a stop:** SDL3's CMake build has no OpenGL ES on tvOS; with two compile definitions and no source change it has, and the owner decided the merge goes on with that (decision 10). At the owner's sitting on the real Apple TV, T2, T6 and T7 are yes (the remote and a DualSense each arrive as a gamepad) and **T4 is no with the hint set**: Menu reached the program, which stayed in the foreground, so the second hunk of `sdl2-scene.patch` is still needed, rewritten for SDL3; recorded, not a stop. T3, the background's events and the tone were asked in the simulator only, and the simulator could not answer T4. Left for the Apple TV stage to check on the game: the rewritten hunk, and whether the `remote` term still matches the remote as SDL3 reports it. `build/sdl3-probe` is deleted from the Mac. |
 | UPS-001 | Done (2026-12-27) | [Its plan](upstream_1_1_0_ups_001.md). `15c5ec45` is merged on `upstream-1.1.0`, created from `main` at `7e6909a9` and pushed: the merge is `84789c94`, `b6305332` brings `scripts/port/_binutils.py` from upstream's next commit, which five of the Cleanup commit's scripts already import, and `0659c7e1` deletes the launcher, as upstream did (owner decision, 2026-12-27), with what four inventory entries said of it. Three files stopped the merge and were settled (`.gitignore`, `ai_lint.py`, `record_shaders.sh`); `make_icon.py` stays deleted. Kept although upstream deleted them: the three `ge007.*.sha1` records, which the ROM leak guard reads and which Git removed without a conflict, `nat_test.sh` and `tools/Mods_README.txt`. `compare_win32.py commits origin/main upstream-1.1.0` reported the two 32-bit Windows executables identical in loaded code and data, and they are the same byte for byte; that was at `b6305332`, and the game's source folders differ from the branch's base by nine deleted makefiles before and after the launcher's deletion. CI on the branch, started by hand at `b6305332` and again at `0659c7e1`, passed its three test jobs, the Mac's tests and the browser build, with every packaging job skipped. No game was run and no other package was built. For the next stage: `main` is merged into the branch first, and it has changed `src/game/front.c`, one of the broken-up files, since the branch was made. |
-| UPS-002 | Not started | |
+| UPS-002 | Plan drafted (2026-12-27), not accepted | [Its plan](upstream_1_1_0_ups_002.md). Nothing is merged or built for it. A trial merge of `9b25caee` with the branch and `main` stops in 120 files and 470 hunks; the fork's own changes to the nine broken-up files are 847 hunks. **For the owner before it starts:** upstream's Core commit has no Options menu, watch settings pages, on-screen keyboard or multiplayer set-up menu; its fifth and eighth commits bring them back. The plan's decision 1 asks whether the fork carries its present menus through those stages (recommended, after a one-session trial), parks them, or takes upstream's Menus commit earlier, which would reopen decision 7. |
 | UPS-003 | Not started | |
 | UPS-004 | Not started | |
 | UPS-005 | Not started | |
