@@ -23,6 +23,7 @@ for width in $widths; do
         scripts/port/test_update_gate.c port/src/port_update_gate.c scripts/port/test_update_move.c \
         scripts/port/test_update_place.c scripts/port/test_update_dest.c \
         scripts/port/test_update_dest_run.c port/src/port_update_move.c \
+        scripts/port/test_update_offer.c port/src/port_update_offer.c \
         port/src/port_update.c \
         port/src/port_update_core.c port/src/port_update_archive.c port/src/port_update_files.c \
         port/src/port_update_sha256.c port/src/port_update_bundle.c \

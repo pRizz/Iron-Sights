@@ -26,6 +26,7 @@
 #include "port_update.h"
 #include "port_update_app.h"
 #include "port_update_files.h"
+#include "port_update_offer.h"
 #include "port_whats_new.h"   /* FORK-117 */
 
 extern const char *portRootPath(const char *name);
@@ -120,8 +121,10 @@ static int findExecutable(void)
 }
 
 #ifdef __APPLE__
-/* env->verify, on the worker's thread and before the swap: this process's
- * requirement is read from the installed app on disk. */
+/* env->verify: a run's, on the worker's thread, and the folder rule's question
+ * about an app already at a destination, which the game's thread asks too, at
+ * boot and when a held check is collected. This process's requirement is read
+ * from the installed app on disk. */
 static int verifyApp(const char *app, char *reason, size_t reasonsize)
 {
     struct timespec from, to;
@@ -261,6 +264,23 @@ void portUpdateTestHold(const char *name)
         tOnWorker = 0;
         nanosleep(&wait, NULL);
     }
+}
+#endif
+
+#ifdef GE_UPDATE_TEST
+int portUpdateTestAnswer(void)
+{
+    const char *value = getenv("GE_UPDATE_TEST_ANSWER");
+
+    return value == NULL ? PORT_UPDATE_ANSWER_NONE : strcmp(value, "yes") == 0 ? PORT_UPDATE_ANSWER_YES :
+           strcmp(value, "no") == 0 ? PORT_UPDATE_ANSWER_NO : PORT_UPDATE_ANSWER_NONE;
+}
+
+int portUpdateTestPress(void)
+{
+    const char *value = getenv("GE_UPDATE_TEST_PRESS");
+
+    return value != NULL && strcmp(value, "1") == 0;
 }
 #endif
 

@@ -112,4 +112,7 @@ void runPlaceTests(void);
  * the run that moves. */
 void runDestTests(void);
 
+/* test_update_offer.c: when the player is asked to move the app, and answers. */
+void runOfferTests(void);
+
 #endif

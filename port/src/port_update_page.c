@@ -71,10 +71,17 @@ static const char *statusLine(void)
         snprintf(line, sizeof(line), "Build %ld starts next time.\n", portUpdateUiPending());
         return line;
     }
+    if (portUpdateUiAvailable() != 0 && state->outcome == PORT_UPDATE_BLOCKED) {
+        return "Start your other copy first.\n";
+    }
     if (portUpdateUiAvailable() != 0) {
         snprintf(line, sizeof(line),
                  portUpdateUiCanInstall() ? "Build %ld is available.\n" : "Build %ld is out (read-only).\n",
                  portUpdateUiAvailable());
+        return line;
+    }
+    if (portUpdateUiRunsFrom() != NULL) {
+        snprintf(line, sizeof(line), "Runs from %s now.\n", portUpdateUiRunsFrom());
         return line;
     }
     if (state->last_check == 0) {
@@ -85,6 +92,14 @@ static const char *statusLine(void)
     }
     snprintf(line, sizeof(line), "Up to date (build %ld).\n", env->build);
     return line;
+}
+
+/* The line under "Runs from ... now.", or NULL. */
+static const char *oldCopyLine(void)
+{
+    return portUpdateUiEligible() && !portUpdateUiBusy() && portUpdateUiPending() == 0 &&
+           portUpdateUiAvailable() == 0 && portUpdateUiRunsFrom() != NULL && portUpdateUiOldCopy() ?
+           "The old copy can be deleted.\n" : NULL;
 }
 
 static const char *infoLine(int i)
@@ -103,11 +118,11 @@ static const char *infoLine(int i)
     if (i >= 0 && i < fixed) {
         return lines[i];
     }
-    return i == fixed ? statusLine() : NULL;
+    return i == fixed ? statusLine() : i == fixed + 1 ? oldCopyLine() : NULL;
 }
 
 /* What the first button does: */
-enum { ACT_CHECK, ACT_CANCEL, ACT_WAIT, ACT_INSTALL, ACT_PAGE };
+enum { ACT_CHECK, ACT_CANCEL, ACT_WAIT, ACT_INSTALL, ACT_MOVE, ACT_PAGE };
 
 static int firstAction(int watch)
 {
@@ -118,7 +133,8 @@ static int firstAction(int watch)
         return portUpdateUiPhase() == PORT_UPDATE_PHASE_INSTALLING ? ACT_WAIT : ACT_CANCEL;
     }
     if (portUpdateUiAvailable() != 0 && !watch) {
-        return portUpdateUiCanInstall() && portUpdateUiInFrontEnd() ? ACT_INSTALL : ACT_PAGE;
+        return portUpdateUiCanInstall() && portUpdateUiInFrontEnd() ? ACT_INSTALL :
+               portUpdateUiCanMove() ? ACT_MOVE : ACT_PAGE;
     }
     return ACT_CHECK;
 }
@@ -131,6 +147,7 @@ static const char *actionText(int action)
     case ACT_CANCEL:  return "Cancel\n";
     case ACT_WAIT:    return "Installing...\n";
     case ACT_PAGE:    return "Open Release Page\n";
+    case ACT_MOVE:    return "Move and Update\n";
     case ACT_INSTALL:
         snprintf(line, sizeof(line), "Install Build %ld\n", portUpdateUiAvailable());
         return line;
@@ -145,6 +162,7 @@ static void doAction(int action)
     case ACT_WAIT:    break;
     case ACT_PAGE:    openReleasePage(); break;
     case ACT_INSTALL: portUpdateUiStart(PORT_UPDATE_UI_INSTALL); break;
+    case ACT_MOVE:    portUpdateUiStart(PORT_UPDATE_UI_MOVE); break;
     default:          portUpdateUiStart(PORT_UPDATE_UI_CHECK); break;
     }
 }
@@ -159,6 +177,19 @@ static void primaryAction(void)
 {
     doAction(firstAction(0));
 }
+
+#ifdef GE_UPDATE_TEST
+void portUpdateUiPressFirst(void)
+{
+    const int action = firstAction(0);
+
+    portUpdateAppNote("test: GE_UPDATE_TEST_PRESS presses %.*s", (int) SDL_strlen(actionText(action)) - 1,
+                      actionText(action));
+    if (action != ACT_PAGE) {  /* a run by itself never opens a browser */
+        doAction(action);
+    }
+}
+#endif
 
 static int noFiles(void)
 {

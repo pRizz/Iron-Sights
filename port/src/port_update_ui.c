@@ -1,9 +1,10 @@
 /* The in-game updater's screens and worker (port_update_ui.h, FORK-095
  * UPD-003): the Updates option, the run on its own thread, the legal-screen
- * indicator and the file-select notice; the Updates page is
- * port_update_page.c, which reads the run through port_update_run.h. The run
- * is port_update.c's; the paths, the log and the restart are
- * port_update_startup.c's (port_update_app.h). */
+ * indicator and the file-select notice. The Updates page is
+ * port_update_page.c and the offer to move the app port_update_offer_ui.c, which
+ * use the run through port_update_run.h. The run itself is port_update.c's; the
+ * paths, the log and the restart are port_update_startup.c's
+ * (port_update_app.h). */
 /* SDL first and no <string.h>: the game's string.h declares strlen
  * otherwise than MinGW's intrin.h, which SDL.h brings in (SDL_strcmp and
  * SDL_memset stand in). */
@@ -22,8 +23,8 @@
 #include "port_update_files.h"
 #ifdef __APPLE__
 #include "port_update_bundle_plan.h"
-#include "port_update_gate.h"
 #endif
+#include "port_update_gate.h"
 #include "port_update_run.h"
 #include "port_update_ui.h"
 
@@ -92,7 +93,8 @@ static struct {
     SDL_atomic_t gate;    /* enum PortUpdateGate: the worker's swap or a mission's load */
 #endif
     struct PortUpdateEnv env;
-    int kind, force, launch, result;
+    int kind, force, launch, result;  /* launch: the legal screen waits for it */
+    int atLaunch;
     char msg[256];
 } sRun;
 
@@ -102,6 +104,7 @@ static int sStarted, sEligible = -1, sWritable = -1;
 static int sSameDisk = -1;
 #endif
 static long sPendingBuild;     /* installed while in a mission: used at the next start */
+static int sStartMoved;        /* a moved app that waits for the front end to be started */
 static long sFrames, sHeldAt;  /* frames seen, and the last the legal screen held */
 
 static void progress(void *user, int phase, long build, long long bytes)
@@ -164,6 +167,7 @@ static void readState(void)
     if (env != NULL && portUpdatePaths(env, &paths)) {
         portUpdateStateRead(paths.state, &sState);
     }
+    portUpdateOfferReadPlace();
 }
 
 static int eligible(void)
@@ -269,16 +273,18 @@ static long available(void)
     return sState.newest;
 }
 
-/* hold: the launch's install, which the legal screen waits for. */
+/* hold: a run the legal screen waits for. */
 static void start(int kind, int force, int hold, int atLaunch)
 {
     const struct PortUpdateEnv *env = portUpdateAppEnv();
+    struct PortUpdateMove *move = kind == PORT_UPDATE_UI_MOVE ? portUpdateAppMove() : NULL;
     SDL_Thread *thread;
 
-    if (env == NULL || busy() || !eligible()) {
+    if (env == NULL || busy() || !eligible() || (kind == PORT_UPDATE_UI_MOVE && move == NULL)) {
         return;
     }
     sRun.env = *env;
+    sRun.env.move = move;
     sRun.env.check_only = kind == PORT_UPDATE_UI_CHECK;
     sRun.env.progress = progress;
     sRun.env.cancelled = cancelled;
@@ -289,6 +295,7 @@ static void start(int kind, int force, int hold, int atLaunch)
     sRun.kind = kind;
     sRun.force = force;
     sRun.launch = hold;
+    sRun.atLaunch = atLaunch;
     sRun.msg[0] = '\0';
     SDL_AtomicSet(&sRun.phase, -1);
     SDL_AtomicSet(&sRun.kbytes, 0);
@@ -311,9 +318,31 @@ static const char *const kResultNames[PORT_UPDATE_RESULTS] = {
     "not eligible", "not due", "up to date", "failed", "installed", "available", "cancelled", "blocked",
 };
 
+/* The app the last move placed, or found. It is started in the front end only,
+ * and with no run in progress; a mission is not cut short for it. It is no
+ * pending build: this copy's next start is still this build, so until then the
+ * page goes on saying that the newer one is out. */
+static void startMoved(void)
+{
+    const struct PortUpdateMove *move = portUpdateAppMove();
+
+    if (move == NULL) {
+        return;
+    }
+    if (!inFrontEnd()) {
+        sStartMoved = 1;
+        portUpdateAppNote("%s starts after the mission", move->placed);
+        return;
+    }
+    sStartMoved = 0;
+    portUpdateAppStart(move->placed);
+    /* It could not be started: this copy goes on, and the page offers it again. */
+}
+
 static void collect(void)
 {
-    const int result = sRun.result;
+    const int result = sRun.result, move = sRun.kind == PORT_UPDATE_UI_MOVE;
+    const int held = sRun.launch && sRun.kind == PORT_UPDATE_UI_CHECK;
 
     portUpdateAppNote("%s (%s)", result >= 0 && result < PORT_UPDATE_RESULTS ? kResultNames[result] : "?",
                       sRun.msg);
@@ -324,7 +353,15 @@ static void collect(void)
 #endif
     SDL_AtomicSet(&sRun.done, 0);
     SDL_AtomicSet(&sRun.busy, 0);
+    portUpdateOfferFindDest();  /* a refused swap has just made this a copy that cannot replace itself */
+    if (move) {
+        if (result == PORT_UPDATE_INSTALLED) {
+            startMoved();
+        }
+        return;
+    }
     if (result != PORT_UPDATE_INSTALLED) {
+        portUpdateOfferCollected(sRun.atLaunch, held, result);
         return;
     }
     if (inFrontEnd()) {
@@ -373,6 +410,7 @@ void portUpdateFrame(void)
          * first shows them: the state, package.txt and the folder probe */
         readState();
         canInstall();
+        portUpdateOfferFindDest();
         launch = portUpdateAppLaunch(&force);
         env = portUpdateAppEnv();
         if (launch != PORT_UPDATE_LAUNCH_NONE && env != NULL &&
@@ -380,7 +418,8 @@ void portUpdateFrame(void)
 #ifdef __APPLE__
             const int install = launch == PORT_UPDATE_LAUNCH_INSTALL && launchInstalls(force);
 
-            start(install ? PORT_UPDATE_UI_INSTALL : PORT_UPDATE_UI_CHECK, force, install, 1);
+            start(install ? PORT_UPDATE_UI_INSTALL : PORT_UPDATE_UI_CHECK, force,
+                  install || portUpdateOfferHoldsLaunch(launch), 1);
 #else
             start(launch == PORT_UPDATE_LAUNCH_INSTALL ? PORT_UPDATE_UI_INSTALL : PORT_UPDATE_UI_CHECK,
                   force, launch == PORT_UPDATE_LAUNCH_INSTALL, 1);
@@ -393,12 +432,26 @@ void portUpdateFrame(void)
     if (busy() && SDL_AtomicGet(&sRun.done)) {
         collect();
     }
+    if (sStartMoved && inFrontEnd() && !busy()) {
+        startMoved();
+    }
+    if (portUpdateOfferUp() && (!inFrontEnd() || sFrames - sHeldAt > LAUNCH_HOLD_FRAMES)) {
+        portUpdateOfferDrop();  /* no legal screen shows it: a harness that goes elsewhere */
+    }
+#ifdef GE_UPDATE_TEST
+    portUpdateOfferTestFrame();
+#endif
 }
 
 /* ---- the legal screen and the file select -------------------------------- */
 
 int portUpdateLegalHold(int pressed)
 {
+    if (portUpdateOfferUp()) {
+        sHeldAt = sFrames;
+        portUpdateOfferFrameHeld();
+        return 1;  /* also as it is answered, so that the press does nothing else */
+    }
     if (!sRun.launch || !busy()) {
         return 0;
     }
@@ -417,6 +470,9 @@ const char *portUpdateIndicatorLine(int i)
     const int phase = SDL_AtomicGet(&sRun.phase);
     const long build = SDL_AtomicGet(&sRun.build);
 
+    if (portUpdateOfferUp()) {
+        return portUpdateOfferLine(i);
+    }
     if (!sRun.launch || !busy() || phase < 0) {
         return NULL;
     }
@@ -516,4 +572,23 @@ void portUpdateUiStart(int run)
 void portUpdateUiCancel(void)
 {
     SDL_AtomicSet(&sRun.cancel, 1);
+}
+
+int portUpdateUiRule(void)
+{
+#ifdef __APPLE__
+    return replaceRule();
+#else
+    return PORT_UPDATE_REPLACE_OK;
+#endif
+}
+
+void portUpdateUiStartHeld(int run)
+{
+    start(run, 1, 1, 1);
+}
+
+void portUpdateUiReadState(void)
+{
+    readState();
 }

@@ -1,13 +1,14 @@
 #ifndef PORT_UPDATE_RUN_H
 #define PORT_UPDATE_RUN_H
-/* What port_update_ui.c, which holds the in-game updater's run, gives the
- * other file of its screens, port_update_page.c (FORK-095 UPD-007). Private
- * to those files, and used on the game thread only. */
+/* What the files of the in-game updater's screens give each other (FORK-095
+ * UPD-007): port_update_ui.c, which holds the run, port_update_page.c and
+ * port_update_offer_ui.c. Private to them, and used on the game thread only. */
 #include <stddef.h>
 
 struct PortUpdateState;
 
-enum PortUpdateUiRun { PORT_UPDATE_UI_CHECK, PORT_UPDATE_UI_INSTALL };
+/* MOVE installs in a folder of portUpdateAppMove's instead of in place. */
+enum PortUpdateUiRun { PORT_UPDATE_UI_CHECK, PORT_UPDATE_UI_INSTALL, PORT_UPDATE_UI_MOVE };
 
 int portUpdateUiBusy(void);
 int portUpdateUiPhase(void);    /* enum PortUpdatePhase; -1 before the first */
@@ -24,6 +25,40 @@ int portUpdateUiMode(void);     /* enum PortUpdateMode */
 const struct PortUpdateState *portUpdateUiState(void);
 void portUpdateUiStart(int run);  /* from the menu: forced, not held */
 void portUpdateUiCancel(void);
+int portUpdateUiRule(void);       /* enum PortUpdateReplace; always OK off a Mac */
+void portUpdateUiStartHeld(int run);  /* from the question: forced, and the legal screen waits */
+void portUpdateUiReadState(void);
+
+/* ---- port_update_offer_ui.c: the offer to move the app ------------------- */
+
+/* The page's button is Move and Update, while a newer build is available. */
+int portUpdateUiCanMove(void);
+/* The folder a move brought this app to, as the page names it, or NULL. */
+const char *portUpdateUiRunsFrom(void);
+/* 1 when the copy it was moved from was still in a folder of the move's as the
+ * state was last read. */
+int portUpdateUiOldCopy(void);
+/* Asks, once and only for a copy that cannot replace itself, whether a folder
+ * can take the app. */
+void portUpdateOfferFindDest(void);
+/* 1 when LAUNCH's check is held, as a question could follow it. */
+int portUpdateOfferHoldsLaunch(int launch);
+/* A run other than a move ended with RESULT, and the state was read again. May
+ * put the question up. */
+void portUpdateOfferCollected(int atLaunch, int held, int result);
+int portUpdateOfferUp(void);
+void portUpdateOfferDrop(void);
+/* The legal screen, each frame the question holds it: hears the answer. */
+void portUpdateOfferFrameHeld(void);
+/* The question's line i, NULL past the last. */
+const char *portUpdateOfferLine(int i);
+/* The state was read: what the page says of a copy that was moved. */
+void portUpdateOfferReadPlace(void);
+#ifdef GE_UPDATE_TEST
+void portUpdateOfferTestFrame(void);  /* GE_UPDATE_TEST_PRESS, each frame */
+/* port_update_page.c: the page's first button, but never the browser. */
+void portUpdateUiPressFirst(void);
+#endif
 
 /* kb as "12.3 MB", for the legal screen's line and the page's. */
 void portUpdateUiMegabytes(char *out, size_t size, long kb);

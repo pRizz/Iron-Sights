@@ -2125,3 +2125,148 @@ passed, 2 skipped by name, 0 failed) gave the same results again. A second
 review found the Data-volume spelling of a home with no `Applications` folder
 yet accepted; the new test failed on it before the fix, and the same four
 checks gave the same results after it.
+
+**UPD-007 Task 7: the question, its answers and the page's button
+(2026-12-26).** A Mac's copy that cannot replace itself (its folder is locked,
+it is on another disk than its data, a disk cannot be read, or the system
+refused an earlier swap) can now offer to move. It is still behind
+`GE_MAC_UPDATER`, off in every release. No setting was added.
+
+*When the launch asks.* At the first frame such a copy asks the folder rule
+once, with build 0, whether any folder could take the app. An Automatic launch
+(or `--update-now`) whose check is due then holds the legal screen for that
+check, with the lines an install has, unless the player said "not now" before.
+A press skips the check as it skips an install, and then nothing is asked.
+When the held check finds a newer build, the rule is asked again with that
+build, and the question is put only when a folder can still take the app, so
+that a yes has somewhere to go. The log says `asked to move to <app>`, and the
+legal screen shows:
+
+- `Build <N> is out, but this copy`
+- `cannot update itself.`
+- `<accept>: move to Applications and update`
+- `<back>: not now`
+
+Nothing counts in the first 30 frames, so a press meant for the check does not
+answer. *Yes* starts a move, which holds the screen with an install's download
+and install lines and can be skipped as one can. Once it is collected as
+installed, in the front end only, the game becomes the moved app. *Not now*
+writes `move_declined` and changes nothing else in the state; no later launch
+asks, but the page still offers the move. A move that fails or is blocked lets
+the legal screen go, its outcome is recorded as any run's, and the question
+does not come again in that process.
+
+A move from the page that ends in a mission is not started there. The moved
+app starts at the first frame of the title stage after it, which is the
+mission report and not the main menu, so the player loses the report screen;
+the progress is saved before it. This is a known rough edge, and was not run.
+Until then the page says `Build <N> is out (read-only).`, and not that the
+build starts next time: this copy's next start is still the old build.
+
+*The cost of the folder rule.* When an app of that name is already in a
+folder, the rule checks its signature, on the game's thread: at boot in every
+mode, for a copy that cannot replace itself, once more if a refused swap makes
+it one, and again when the held check is collected. The end-to-end runs took 9
+to 11 ms for a check of the whole app on the worker's thread; on the game's
+thread it was not timed.
+
+When the moved app cannot be started, the log says `cannot start <app>; this
+copy keeps running`. The legal screen goes on as usual, and the page shows
+`Build <N> is out (read-only).` with Move and Update, which finds the app
+already placed and tries to start it again.
+
+*The Updates page.* While a newer build is available, the first button is Move
+and Update where it would else be Open Release Page: in Notify and Automatic,
+in the front end, for a copy as above with a folder that can take it. Never in
+Off, in a mission or on the watch, whose button does what it did. The status
+line, first match first: a run's progress; a build that starts next time;
+`Start your other copy first.` (another copy's install waits to be confirmed);
+the available build; `Runs from /Applications now.` or `Runs from
+~/Applications now.` for the app a move placed; then the lines there were. So
+a moved copy shows its folder instead of "Up to date" or "Last check failed"
+until its first update in place, which clears the record. The folder is found
+by resolved paths. Another folder, which only a test build offers, is shown
+by its own name, cut at 14 characters. Under it `The old copy can be deleted.`
+shows while the old copy was still in one of the move's folders when the state
+was last read, at the start and after each run. An Options folder opened
+during a check gets it when it is opened again. The watch's page has no row
+for that second line, and draws its status line dimmed while there is one.
+
+*How each input answers.* The question reads player 1's buttons, where the
+menus already put these presses:
+
+| Input | Yes | Not now | Named as |
+|---|---|---|---|
+| Keyboard | Pause (Enter), Use (E) | Esc, a gadget key (Q, `[`) | `Enter`, or the first key bound to Pause; `Esc` |
+| Mouse | left click (Z, by the Fire bind) | right click (B, by the Aim bind; its R is ignored) | `or click`; `or right-click` |
+| Controller | Menu Accept, Use, Fire, Start or A | Menu Back, a gadget button or B | what is bound to Menu Accept and Menu Back, else to the next of these |
+| N64-style controller | A, Z or Start | B | what is bound to `a` and `b` |
+
+The names follow the input used last, each time the lines are drawn. With no
+key on Pause the third line says `Click`. The mouse's two names are fixed, so
+a player who took Fire or Aim off the mouse is still told to click, and has
+the keys. Browser touch and the Apple TV have no updater, so they have no
+question.
+
+*Drawing.* The question is text through the indicator's own path: four lines
+(about 110 characters, a textured rectangle each) against the indicator's one
+or two, and only while it is up. No mesh, shader or pass was added, so nothing
+was timed. Four lines at the indicator's size and spacing would cover the
+music credits, which start at line 266 of 330, so
+[`port_startup.c`](../port/src/port_startup.c) draws them at 0.7 of the size,
+centred at lines 226 to 253, 9 apart. The fit is tight: the free gap is from
+223 to 260, measured in a picture with the default text style, and the four
+lines take 222 to 257 by calculation. Other text styles are not checked.
+
+*Test switches,* read only by a `GE_UPDATE_TEST` build:
+`GE_UPDATE_TEST_ANSWER=yes` or `no` answers 90 frames after the question
+shows. `GE_UPDATE_TEST_PRESS=1` presses the page's first button once in a
+process, 60 frames after its launch's run was collected as available with no
+question up, in the front end. It never opens the browser: a button that is
+Open Release Page is only named in the log.
+
+Off a Mac nothing changes for the player: there is no move
+(`portUpdateAppMove` is NULL) and the rule there is always "can replace
+itself", so nothing is held, asked or offered.
+
+*Not shown by any run.* No input device answers in a hidden run, and the
+Updates page cannot be opened in one: its button's action was run by the test
+switch, and its lines were only read in the code. Nobody has seen the question
+on screen yet, so whether its lines are clear of those above and below rests
+on the sizes measured in a picture of the legal screen without it. A moved app
+that cannot be started, and a move that ends in a mission, were not run.
+
+Files: the new [`port_update_offer.c`](../port/src/port_update_offer.c) (the
+rules) and `port_update_offer.h`,
+[`port_update_offer_ui.c`](../port/src/port_update_offer_ui.c) (the question,
+the destination, the moved copy) and
+[`test_update_offer.c`](../scripts/port/test_update_offer.c);
+`port_update_ui.c`, `port_update_page.c`, `port_update_run.h`,
+`port_update_startup.c`, `port_update_app.h`, `port_update_ui.h`,
+`port_startup.c`, `CMakeLists.txt`, the plan's list of files, and the
+harness's `test_update.sh`, `test_update.c` and `test_update.h`.
+
+Validation. With stubs for the rules `test_update.sh` failed; with the code it
+passes on the Mac (64-bit) and in local Linux containers under GCC 13, at 64
+bits on aarch64 and at 32 and 64 bits on x86_64. `test_macos_host.sh`, PASS
+(64-bit). `build/mac/update-test` rebuilt and `update_e2e_macos.py` run with
+the ROM: its seven cases, 139 of 139 checks in 151 s, none changed.
+`macos_harnesses.sh`, 70 passed, 2 skipped by name, 0 failed. The five files
+of the screens and rules pass a syntax check with GCC for Linux aarch64 and
+with MinGW's i686 compiler, with and without `GE_UPDATE_TEST`; the game was
+not built for Linux or Windows, and the 64-bit gate was not run for this
+entry. Five exploratory hidden runs of a
+copy in a locked folder, with test folders below `build/mac/update-e2e`, were
+judged by their logs and files, not by checks: a yes placed build 200, started
+it and confirmed it; a "not now" wrote `move_declined=1`; the next launch
+asked nothing and the page's button moved the app; so it did in Notify; and B
+with R, sent by `GE_AUTOBTN`, answered "not now". These came before the
+question's text was made smaller.
+
+After review (2026-12-27): the test press came 59 frames after the collection
+and now comes after 60, as written above (the test answer's 90 were right),
+and a move that waits for a mission's end no longer says `Build <N> starts
+next time.` On the Mac, `test_update.sh`, `test_macos_host.sh`,
+`update_e2e_macos.py` (139 of 139 checks, on a rebuilt tree) and
+`macos_harnesses.sh` (70 passed, 2 skipped by name, 0 failed) gave the same
+results again. No run of these presses the button or waits for a mission.

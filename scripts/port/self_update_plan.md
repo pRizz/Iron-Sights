@@ -679,7 +679,8 @@ and `port_update_bundle_plan.c`, called from `port_update.c` and
 `port_update_swap.c`, and the rules for when a swap may begin and which copy
 may install are in `port_update_gate.c` (as built, UPD-006); the recovery
 half of the swap's file was split out into `port_update_bundle_recover.c` in
-UPD-007, and where a move goes is in `port_update_move.c`. They are compiled
+UPD-007, where a move goes is in `port_update_move.c`, and when the player is
+asked is in `port_update_offer.c`. They are compiled
 by the ROM-free harness on every platform, with the signature check passed in
 as the transport is. What only a Mac has sits under `__APPLE__` beside the
 Mac's other code (`port/src/port_macos*.c`; `port_macos_update.c` as built,

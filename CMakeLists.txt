@@ -546,7 +546,8 @@ set(UPDATER_SRC ${CMAKE_SOURCE_DIR}/port/src/port_update.c ${CMAKE_SOURCE_DIR}/p
     ${CMAKE_SOURCE_DIR}/port/src/port_update_bundle.c ${CMAKE_SOURCE_DIR}/port/src/port_update_bundle_swap.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_bundle_plan.c ${CMAKE_SOURCE_DIR}/port/src/port_update_gate.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_bundle_recover.c ${CMAKE_SOURCE_DIR}/port/src/port_update_page.c
-    ${CMAKE_SOURCE_DIR}/port/src/port_update_move.c)
+    ${CMAKE_SOURCE_DIR}/port/src/port_update_move.c ${CMAKE_SOURCE_DIR}/port/src/port_update_offer.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_update_offer_ui.c)
 # RetroAchievements (port_ra.h, FORK-136): the client's C files and the
 # rcheevos files they need (port/third_party/rcheevos/VENDORED.md). The
 # GE_VIDEO block below keeps them only where GE_RETROACHIEVEMENTS builds them.
@@ -1030,6 +1031,7 @@ if(GE_VIDEO)
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_update_startup.c
                 ${CMAKE_SOURCE_DIR}/port/src/port_update_ui.c
                 ${CMAKE_SOURCE_DIR}/port/src/port_update_page.c
+                ${CMAKE_SOURCE_DIR}/port/src/port_update_offer_ui.c
                 APPEND PROPERTY COMPILE_DEFINITIONS GE_UPDATE_TEST=1)
         endif()
     else()

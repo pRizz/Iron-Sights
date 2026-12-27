@@ -31,5 +31,11 @@ void portUpdateAppStart(const char *app);
 int portUpdateAppLaunch(int *force);
 /* [updates] mode= of midas.ini, or the default. */
 int portUpdateAppIniMode(void);
+#ifdef GE_UPDATE_TEST
+/* GE_UPDATE_TEST_ANSWER as an enum PortUpdateAnswer, NONE without it, and
+ * whether GE_UPDATE_TEST_PRESS=1. */
+int portUpdateTestAnswer(void);
+int portUpdateTestPress(void);
+#endif
 
 #endif
