@@ -12,7 +12,9 @@
 /* Asks TITLE, which may hold several lines, each ending in a newline and all
  * of them under 128 characters. The first N of ANSWERS (three at most) stand
  * left to right, LIT the one picked at first. TITLE is copied; the answers'
- * texts must outlive the dialog. */
+ * texts must outlive the dialog. The pointer goes under the sheet, and back to
+ * its place when the dialog closes. The fonts must be loaded, as they are from
+ * a stage's first frame on. */
 void portFrontDlgOpen(const char *title, const char *const *answers, s32 n, s32 lit);
 /* Hears this frame's input: RUNNING, CANCELLED, or the index of the answer
  * given, which closes it. RUNNING when none is open. */
