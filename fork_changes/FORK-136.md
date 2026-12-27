@@ -3528,9 +3528,11 @@ the rule under "CHALLENGE ENDED" above, after the owner's Runway run.
 - **Triangles and draw calls:** unchanged. The rule removes a pop-up;
   nothing new is drawn, loaded or read from a file, and the tick reads
   one more variable of the game. No benchmark or late-load audit.
-- **Not verified:** the pop-ups in play with the real set. The owner
-  is asked to play Runway on Agent after another mission and see
-  CHALLENGE STARTED with no CHALLENGE ENDED, and to let a timed
-  challenge run out in play and see CHALLENGE ENDED once. A Suspend
-  Point really taken in an opening shot was not tried; the harness
-  holds that rule with a stand-in.
+- **The owner's play (2026-12-27):** with the build installed
+  (`bb412796`, the change on top of FORK-147) the owner played Runway
+  on Agent and reported that it works: no CHALLENGE ENDED as the
+  mission began.
+- **Not verified:** whether the owner also let a timed challenge run
+  out in play to see CHALLENGE ENDED once was not reported; the harness
+  holds that. A Suspend Point really taken in an opening shot was not
+  tried; the harness holds that rule with a stand-in.
