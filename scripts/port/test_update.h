@@ -98,4 +98,7 @@ void runBundleRecoverTests(const char *fixture);
 /* test_update_gate.c: the Mac's handshake and what it may replace. */
 void runGateTests(void);
 
+/* test_update_move.c: the state's new keys, the mark and a blocked copy. */
+void runMoveTests(void);
+
 #endif

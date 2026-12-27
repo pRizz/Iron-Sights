@@ -172,5 +172,9 @@ int portMacSameDisk(const char *a, const char *b)
     struct stat first;
     struct stat second;
 
-    return stat(a, &first) == 0 && stat(b, &second) == 0 && first.st_dev == second.st_dev;
+    if (stat(a, &first) != 0 || stat(b, &second) != 0)
+    {
+        return -1;
+    }
+    return first.st_dev == second.st_dev;
 }

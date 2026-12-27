@@ -23,7 +23,10 @@ int portUpdateBundleStage(const struct PortUpdateEnv *env, const struct PortUpda
 /* Before anything is downloaded, with the update lock held: undoes the install,
  * or completes the rollback, that another copy's dead process left, and refuses
  * with MSG while the journal still serves another copy. BUILD is the one about
- * to be installed; a rollback may have made it state.txt's bad_build. */
+ * to be installed; a rollback may have made it state.txt's bad_build. 1 when
+ * the install may go on, 0 when not, PORT_UPDATE_BUNDLE_BLOCKED when not
+ * because another copy's install waits to be confirmed. */
+#define PORT_UPDATE_BUNDLE_BLOCKED (-1)
 int portUpdateBundleReady(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, long build,
                           char *msg, size_t msgsize);
 /* Puts the app at STAGED where env->bundle is and keeps the old one at

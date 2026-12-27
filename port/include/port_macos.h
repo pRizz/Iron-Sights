@@ -167,8 +167,9 @@ const char *portMacIniDisplayModeWritten(const char *section, const char *const 
  * rename by this user, by their permissions. Writes nothing. A refusal the
  * system makes for another reason is only met by the rename itself.
  *
- * portMacSameDisk: 1 when both paths exist and are on one disk (st_dev), as
- * a rename between them needs; links are followed. */
+ * portMacSameDisk: 1 when the two paths are on one disk (st_dev), as a rename
+ * between them needs, 0 when on two, -1 when either cannot be read; links are
+ * followed. */
 size_t portMacBundlePath(char *out, size_t size);
 size_t portMacBundlePathOf(const char *exePath, char *out, size_t size);
 int portMacCodeMeets(const char *app, const char *maybe_reference, char *reason, size_t reasonsize);

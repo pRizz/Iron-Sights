@@ -21,6 +21,7 @@
 #include "port_update_app.h"
 #include "port_update_files.h"
 #ifdef __APPLE__
+#include "port_update_bundle_plan.h"
 #include "port_update_gate.h"
 #endif
 #include "port_update_run.h"
@@ -180,13 +181,14 @@ static int eligible(void)
 }
 
 #ifdef __APPLE__
-/* The app is on the disk of Data/Updates/, where it is swapped from. */
+/* The app is on the disk of Data/Updates/, where it is swapped from: 1, 0, or
+ * -1 when either cannot be read. */
 static int onDataDisk(const struct PortUpdateEnv *env)
 {
     struct PortUpdatePaths paths;
 
     if (!portUpdatePaths(env, &paths)) {
-        return 0;
+        return -1;
     }
     portUpdateMakeParents(paths.state);  /* or, where it cannot be made, the root says */
     return portMacSameDisk(env->bundle, portUpdateExists(paths.dir) ? paths.dir : env->root);
@@ -206,7 +208,8 @@ static int replaceRule(void)
         sWritable = portMacAppReplaceable(env->bundle);
         sSameDisk = onDataDisk(env);
     }
-    return portUpdateReplaceRule(1, sWritable, sSameDisk, SDL_strcmp(sState.no_swap, env->bundle) == 0);
+    return portUpdateReplaceRule(1, sWritable, sSameDisk,
+                                 portUpdateMarked(&sState, env->bundle, portUpdateIdOf(env->bundle)));
 }
 
 /* 1 when the launch's install may install; else it only checks, and says why. */
@@ -305,7 +308,7 @@ static void start(int kind, int force, int hold, int atLaunch)
 }
 
 static const char *const kResultNames[PORT_UPDATE_RESULTS] = {
-    "not eligible", "not due", "up to date", "failed", "installed", "available", "cancelled",
+    "not eligible", "not due", "up to date", "failed", "installed", "available", "cancelled", "blocked",
 };
 
 static void collect(void)

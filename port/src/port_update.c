@@ -441,9 +441,13 @@ static int installBundle(struct Run *run, char *msg, size_t msgsize)
     }
     ok = portUpdateSwapBundle(env, &run->paths, app, run->tagDir, run->release.tag, run->release.build, msg,
                               msgsize);
-    /* The swap marks a copy the system refuses, or clears the mark. */
+    /* The swap marks a copy the system refuses, or clears the mark and what a
+     * move recorded. */
     portUpdateStateRead(run->paths.state, &written);
     snprintf(run->state.no_swap, sizeof(run->state.no_swap), "%s", written.no_swap);
+    run->state.no_swap_id = written.no_swap_id;
+    snprintf(run->state.moved_to, sizeof(run->state.moved_to), "%s", written.moved_to);
+    snprintf(run->state.moved_from, sizeof(run->state.moved_from), "%s", written.moved_from);
     return ok ? PORT_UPDATE_INSTALLED : PORT_UPDATE_FAILED;
 }
 
@@ -453,9 +457,10 @@ static int bundleMayInstall(struct Run *run, int *result, char *msg, size_t msgs
 {
     struct PortUpdateState now;
     char number[24];
+    const int ready = portUpdateBundleReady(run->env, &run->paths, run->release.build, msg, msgsize);
 
-    *result = PORT_UPDATE_FAILED;
-    if (!portUpdateBundleReady(run->env, &run->paths, run->release.build, msg, msgsize)) {
+    *result = ready == PORT_UPDATE_BUNDLE_BLOCKED ? PORT_UPDATE_BLOCKED : PORT_UPDATE_FAILED;
+    if (ready != 1) {
         return 0;
     }
     /* It may just have completed another copy's rollback of this very build. */

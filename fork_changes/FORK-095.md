@@ -1128,12 +1128,14 @@ the path, the new app goes there.
 
 What each refusal does. A move refused for another disk ends the run with
 "the app is on another disk than its data"; any other with "the system
-refused the swap: REASON", and `state.txt` then holds `no_swap=PATH` until a
-swap of that copy succeeds. Both leave the old app in place and nothing
+refused the swap: REASON", and `state.txt` then marks the app, by its path and its
+inode number (`no_swap`, `no_swap_id`), until a swap of that copy succeeds or
+another app is put at the path. Both leave the old app in place and nothing
 staged. `may_swap` answering no gives "build N waits for the next launch",
 with `last_check` put back so that the next launch does not wait. While
-another copy's install waits for its confirmation, an install fails with
-"build N is not confirmed yet: PATH": the journal has room for one, and
+another copy's install waits for its confirmation, a run ends as blocked
+(`PORT_UPDATE_BLOCKED`) with "build N is not confirmed yet: PATH": the
+journal has room for one, and
 writing over it would take that copy's rollback away. The refusal comes
 before the download, and ends when that copy confirms, or when its kept app
 is gone or the app at its path is no longer the one placed there. An install
@@ -1268,15 +1270,16 @@ headless or comparison build compiles no updater file, as before.
 - The restart is the updater's own `execv` of the executable at its path,
   which holds the new build after a swap in place.
 - An install is offered when the copy is eligible and nothing says it cannot
-  replace itself. The three reasons, in the order they are asked: `its folder
-  cannot be written` (`portMacAppReplaceable`), `the app is on another disk
-  than its data` (`portMacSameDisk`, against `Data/Updates/`) and `the system
-  refused an earlier swap` (`state.txt`'s `no_swap` names it). The first two
-  are asked once a run, the mark at every look. The page then shows
+  replace itself. The four reasons, in the order they are asked: `its folder
+  cannot be written` (`portMacAppReplaceable`), `its disk cannot be read` or
+  `the app is on another disk than its data` (`portMacSameDisk`, against
+  `Data/Updates/`) and `the system refused an earlier swap` (the mark in
+  `state.txt` names the app now at the path). The first two questions are
+  asked once a run, the mark at every look. The page then shows
   "(read-only)", and a launch's install becomes a check, with one note: `this
   copy cannot replace itself: <reason>`. `--update-now` still tries a marked
-  copy. A swap that succeeds clears the mark; short of moving the app, that is
-  the only way it is cleared. A Mac makes no `.update-write-test`, here or in
+  copy. A swap that succeeds clears the mark, and another app put at the path
+  is not marked (UPD-007 Task 3 below). A Mac makes no `.update-write-test`, here or in
   the run.
 - No swap happens once a mission is loading. The worker and the game move one
   shared state, each by compare-and-swap: the worker from "front end" to
@@ -1793,3 +1796,58 @@ passed, 2 skipped by name, 0 failed;
 `python3 scripts/port/test_package_macos_updater.py`, 24 tests. The Updates
 page was not opened in a running game, and the Linux containers' 64-bit gate
 was not run for this entry.
+
+**UPD-007 Task 3: the mark by inode, the new state keys and a blocked copy's
+result (2026-12-26).** What lifts the "cannot replace itself" mark is the
+owner's decision, "A new app there". The mark names the app by its path and
+its inode number (`no_swap=PATH`, `no_swap_id=N`), and `portUpdateMarked`
+(`port_update_gate.c`) holds only for both. An app put at that path by hand
+has another number, so it is not marked and gets one automatic try; a refusal
+of that try marks it in turn. A swap that succeeds, and `--update-now`, do as
+before. Nothing expires. A mark with no number, or `no_swap_id=0`, written
+before this key, stays a mark whatever the number. On a file system that gave
+the new app the old one's number it would stay marked.
+
+`state.txt` has four new keys, read and written on every platform and written
+only when set; a file without them reads as 0 and empty, and nothing off a
+Mac sets them. `no_swap_id` goes with the mark. `move_declined`, `moved_to`
+and `moved_from` are the move offer's: nothing sets them yet, a run keeps them
+as it found them, and a swap in place that succeeds clears `moved_to` and
+`moved_from`. The file is now read and written up to the size three full
+paths need; it was read only up to 4,096 bytes.
+
+A run that another copy's unconfirmed install holds back ends as
+`PORT_UPDATE_BLOCKED` (`blocked` in the log, outcome 7), not as a failure; its
+line, `build N is not confirmed yet: PATH`, is unchanged.
+`portUpdateBundleReady` answers it apart. A copy that installed and has not
+restarted is refused in the same words and still ends as a failure. The
+Updates page has no line of its own for a blocked copy yet: a later task adds
+it.
+
+`portMacSameDisk` answers -1 when either path cannot be read, apart from 0 for
+another disk. `portUpdateReplaceRule` then gives
+`PORT_UPDATE_REPLACE_NO_DISK`, the log says `this copy cannot replace itself:
+its disk cannot be read`, and `--update-now` does not try it.
+
+Files: `port/include/port_update.h` and `port_macos.h`;
+`port/src/port_update.c`, `port_update_swap.c`, `port_update_bundle.h`,
+`port_update_bundle_swap.c`, `port_update_files.h`, `port_update_gate.c` and
+`.h`, `port_update_ui.c`, `port_macos_update.c`; the new
+[`test_update_move.c`](../scripts/port/test_update_move.c), with
+`test_update.c`, `.h` and `.sh`, `test_update_gate.c`,
+`test_update_bundle_recover.c` (its blocked case expects the new result) and
+`test_macos_update.c` (a missing path is now -1, not 0).
+
+Validation: with the interfaces in place and `portUpdateMarked` a stub,
+`bash scripts/port/test_update.sh` failed 27 checks. With the code it passes:
+on the Mac (64-bit), and in local Linux containers at 64 bits on aarch64 (GCC
+13) and at 32 and 64 bits on x86_64 (GCC 13 and 11), where there is no
+exchange and only the two renames run. `bash scripts/port/test_macos_host.sh`,
+PASS (64-bit). `build/mac/update-test` (`GE_MAC_UPDATER=ON`,
+`GE_UPDATE_TEST=ON`) rebuilt and `update_e2e_macos.py` run with the ROM: its
+seven cases, 139 of 139 checks in 151 s. No end-to-end case makes macOS refuse
+a swap or runs two copies, so those rest on the harness.
+`bash scripts/port/macos_harnesses.sh`, 70 passed, 2 skipped by name, 0
+failed.
+The Linux containers' 64-bit gate and a Windows build were not run for this
+entry.

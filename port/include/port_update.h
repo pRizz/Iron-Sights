@@ -185,6 +185,7 @@ enum PortUpdateResult {
     PORT_UPDATE_INSTALLED,     /* restart into the new build */
     PORT_UPDATE_AVAILABLE,     /* check_only: a newer build is there */
     PORT_UPDATE_CANCELLED,     /* cancelled before anything moved */
+    PORT_UPDATE_BLOCKED,       /* another copy's install waits to be confirmed */
     PORT_UPDATE_RESULTS
 };
 

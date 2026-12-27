@@ -88,6 +88,20 @@ static void testReasonsAreTheNotesWords(void)
     CHECK(strcmp(portUpdateReplaceReason(PORT_UPDATE_REPLACE_MARKED), "the system refused an earlier swap") == 0);
 }
 
+static void testADiskThatCannotBeRead(void)
+{
+    // Act
+    const int unread = portUpdateReplaceRule(1, 1, -1, 0);
+    const int other = portUpdateReplaceRule(1, 1, 0, 0);
+    const char *reason = portUpdateReplaceReason(unread);
+
+    // Assert: it has its own reason, comes before the mark, and no force passes it
+    CHECK(unread == PORT_UPDATE_REPLACE_NO_DISK && other == PORT_UPDATE_REPLACE_OTHER_DISK);
+    CHECK(reason != NULL && strcmp(reason, "its disk cannot be read") == 0);
+    CHECK(portUpdateReplaceRule(1, 1, -1, 1) == PORT_UPDATE_REPLACE_NO_DISK);
+    CHECK(!portUpdateLaunchMayInstall(unread, 0) && !portUpdateLaunchMayInstall(unread, 1));
+}
+
 void runGateTests(void)
 {
     testEveryStateWithEveryEvent();
@@ -95,4 +109,5 @@ void runGateTests(void)
     testGameFirst();
     testReplaceRuleForEveryAnswer();
     testReasonsAreTheNotesWords();
+    testADiskThatCannotBeRead();
 }

@@ -61,6 +61,10 @@ struct PortUpdateState {
     int outcome;           /* the last run's enum PortUpdateResult */
     char result[160];      /* what the last check or install did */
     char no_swap[PORT_UPDATE_PATH];  /* a Mac app the system would not let be replaced; "" for none */
+    unsigned long long no_swap_id;   /* the marked app's inode number; 0 with no mark */
+    int move_declined;               /* the player answered "not now" */
+    char moved_to[PORT_UPDATE_PATH];    /* the app a move placed; "" for none */
+    char moved_from[PORT_UPDATE_PATH];  /* the copy that placed it */
 };
 
 void portUpdateStateRead(const char *path, struct PortUpdateState *state);

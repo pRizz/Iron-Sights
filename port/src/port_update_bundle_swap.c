@@ -326,14 +326,30 @@ static int makeMoves(const struct PortUpdatePlan *plan)
                        PORT_UPDATE_STEP_NEW_MOVED);
 }
 
-/* Records that the system would not let the app at PATH be replaced ("" for
- * none). */
-static void markNoSwap(const struct PortUpdatePaths *paths, const char *path)
+/* Records that the system would not let the app at PATH, inode number ID, be
+ * replaced. */
+static void markNoSwap(const struct PortUpdatePaths *paths, const char *path, unsigned long long id)
 {
     struct PortUpdateState state;
 
     portUpdateStateRead(paths->state, &state);
     snprintf(state.no_swap, sizeof(state.no_swap), "%s", path);
+    state.no_swap_id = id;
+    portUpdateStateWrite(paths->state, &state);
+}
+
+/* The app at PATH was swapped in place: its mark is gone, and so is what a move
+ * recorded. */
+static void forgetRefusalAndMove(const struct PortUpdatePaths *paths, const char *path)
+{
+    struct PortUpdateState state;
+
+    portUpdateStateRead(paths->state, &state);
+    if (strcmp(state.no_swap, path) == 0) {
+        state.no_swap[0] = '\0';
+        state.no_swap_id = 0;
+    }
+    state.moved_to[0] = state.moved_from[0] = '\0';
     portUpdateStateWrite(paths->state, &state);
 }
 
@@ -352,7 +368,7 @@ static int failMoves(const struct PortUpdatePaths *paths, const struct PortUpdat
         snprintf(msg, msgsize, "the app is on another disk than its data");
     } else {
         snprintf(msg, msgsize, "the system refused the swap: %s", strerror(error));
-        markNoSwap(paths, plan->app);
+        markNoSwap(paths, plan->app, plan->oldId);  /* the app that is still there */
     }
     return 0;
 }
@@ -386,7 +402,6 @@ int portUpdateSwapBundle(const struct PortUpdateEnv *env, const struct PortUpdat
                          const char *staged, const char *tagdir, const char *tag, long build,
                          char *msg, size_t msgsize)
 {
-    struct PortUpdateState state;
     struct PortUpdatePlan plan;
     const char *name = strrchr(staged, '/');
     char stagedDir[PORT_UPDATE_PATH];
@@ -424,10 +439,7 @@ int portUpdateSwapBundle(const struct PortUpdateEnv *env, const struct PortUpdat
     }
     portUpdateJournalClose();  /* the line is written, so nothing may be undone from here */
     sweepOthers(paths, tag);
-    portUpdateStateRead(paths->state, &state);
-    if (strcmp(state.no_swap, env->bundle) == 0) {
-        markNoSwap(paths, "");
-    }
+    forgetRefusalAndMove(paths, env->bundle);
     snprintf(msg, msgsize, "installed: %s", tag);
     return 1;
 }
@@ -463,7 +475,7 @@ int portUpdateBundleReady(const struct PortUpdateEnv *env, const struct PortUpda
     if (portUpdateIdOf(plan.app) == plan.newId && portUpdateIdOf(plan.previous) != 0 &&
         (!placedHere(env, &plan) || plan.build == build)) {
         snprintf(msg, msgsize, "build %ld is not confirmed yet: %s", plan.build, plan.app);
-        return 0;
+        return placedHere(env, &plan) ? 0 : PORT_UPDATE_BUNDLE_BLOCKED;
     }
     return 1;
 }
