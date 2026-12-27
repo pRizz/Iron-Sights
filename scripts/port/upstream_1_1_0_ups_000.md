@@ -8,10 +8,11 @@ browser, the Mac and Apple TV, what the fork's SDL2 code does there today.
 None of them is the game, and none contains game code, ROM data or the
 game's assets.
 
-**Status:** in progress. Drafted on 2026-12-27 and accepted by the owner
-the same day, who asked for it to be carried out ("Do step 2, then stop:
-UPS-000: build and run the probes"); the decisions below are this plan's
-recommendations. The owner allowed the two SDL3 downloads when asked.
+**Status:** in progress, with one stop for the owner. Drafted on
+2026-12-27 and accepted by the owner the same day, who asked for it to be
+carried out ("Do step 2, then stop: UPS-000: build and run the probes");
+the decisions below are this plan's recommendations. The owner allowed each
+SDL3 download when asked, the Mac's included.
 Planned from the merge plan's measurements and a reading of
 `cmake/emscripten.cmake`, `port/fast3d/gfx_sdl2.cpp`,
 `port/web/lifecycle.c`, `port/web/audio_output.c`,
@@ -20,13 +21,28 @@ Planned from the merge plan's measurements and a reading of
 `port/src/port_tvos.m` and `port/src/port_tvos_remote.c` on `main` at
 `2f0e4b90`.
 
-Where it stands: Tasks 1 and 2 are done. The browser probe is built, and
-was run on the Windows laptop, in the owner's Chrome there and on the
-owner's tablet; B1 to B8 are answered and no question marked **stops** has
-been answered "no" ([What the probes found](#what-the-probes-found)). Still
-to do: the Mac probe (Task 3) and the Apple TV probe (Task 4), neither
-written, which need a session on the owner's Mac; and the closing record
-(Task 5).
+Where it stands: Tasks 1 to 4 are done as far as a program can do them
+alone, and Task 5's record is written
+([What the probes found](#what-the-probes-found)). The browser probe was
+run on the Windows laptop, in the owner's Chrome there and on the owner's
+tablet; B1 to B8 are answered, none of them a stop. The Mac and Apple TV
+probes were written and run on the owner's Mac the same day, the Mac's with
+its window hidden and Apple TV's in the tvOS simulator. M1, M2, M3, M6 and
+M7 and T1, T2, T3 and T5 are answered yes, with M4's first half, T7's
+virtual gamepad and T8 by its queue.
+
+**One stop, for the owner: T6.** SDL3 as its CMake build makes it has no
+OpenGL ES on Apple TV, which is the only OpenGL there. Built with two
+compile definitions added and no file of SDL3 changed, it has, and draws.
+The owner decides whether the merge goes on with that.
+
+Still to do, all of it the owner's: a sitting at the Mac (M4's second half,
+which is itself a stop for HDR Output on the Mac, M5 and M8), and a sitting
+with the simulator and with the real Apple TV (T4, T7's remote and
+controller, T8 by ear, and everything on the real device). Each sitting is
+one command, given with its steps under what the probes found. The built
+probes are kept in `build/sdl3-probe` for them, and that folder is deleted
+when they are held.
 
 **Done when** every question in the three tables below has an answer of
 "yes", "no" or "yes, with this change", each with its evidence, written
@@ -168,7 +184,8 @@ Recommendations, for the owner to accept or change.
 - Write each answer and its evidence under "What the probes found".
 - Update the merge plan: its "Not measured" paragraph, the SDL3 version
   under "Left to the builder", and UPS-000's row in the status table.
-- Update FORK-148 with what was found, and delete `build/sdl3-probe`.
+- Update FORK-148 with what was found, and delete `build/sdl3-probe` once
+  the sittings no longer need the built probes.
 
 ## What the probes found
 
@@ -268,10 +285,197 @@ is the program's own output and nothing is copied by hand. Served on
 2026-12-27; the tablet reached it over https with the laptop's firewall as
 it was.
 
-### Mac and Apple TV
+### Mac (2026-12-27)
 
-Not run. Neither probe is written: both are built and run on a Mac, and the
-session that did the browser probe was on the Windows laptop.
+`python3 scripts/port/sdl3_probe.py mac` builds SDL3 3.4.18 from the checked
+archive with the configure line `macos_build.py` gives SDL2
+(`sdl_configure_args`: a shared arm64 library at deployment target 11.0,
+with `-Werror=unguarded-availability`), which took about 20 seconds. It then
+builds [the probe](sdl3_probe/probe_mac.c), whose AppKit part is
+[probe_mac_window.m](sdl3_probe/probe_mac_window.m), and runs it twice: the
+run, and a control with the dispatch hint off. Both keep the window hidden
+and set `SDL_HINT_MAC_BACKGROUND_APP`, so nothing showed on the owner's
+screen, nothing took the keyboard and the tone was too quiet to hear. The
+Mac is arm64 on macOS 27.2.1 with Xcode 27.3 and a built-in XDR display at
+scale 2.
+
+| # | Answer | What it rests on |
+|---|---|---|
+| M1 | Yes | `builder: M1: build/sdl3-probe/mac/prefix/lib/libSDL3.0.dylib is arm64, minos 11.0, 2908704 bytes`, then `probe: M1: yes: SDL 3.4.18 (SDL-release-3.4.18-0-g829a65d76) loaded and started, video driver cocoa, audio driver coreaudio`. |
+| M2 | Yes | `probe: M2: yes: GL 4.1 Metal - 91.7; 180 frames drawn and swapped on a second thread with events pumped on the main thread; SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH is "1" (the same name) and 0 of 20 waits after a resize, the main thread servicing nothing, got no frame; the triangle's pixel is 90,90,75`. The context is made on the main thread, released there and made current on the second thread. The hint keeps its name and its string, `SDL_MAC_OPENGL_ASYNC_DISPATCH`. The control is the same program with the hint "0": `probe: note: control: with SDL_MAC_OPENGL_ASYNC_DISPATCH=0, 12 of 20 waits after a resize got no frame in 2000 ms while the main thread serviced nothing` (15, 9 and 12 of 20 in three runs), so the test catches the hang the hint is there to prevent. |
+| M3 | Yes | `probe: M3: yes: SDL_PROP_WINDOW_COCOA_WINDOW_POINTER is an NSWindow titled "SDL3 probe", content view SDL3View, layer 1, fullscreen 0, scale 2.0, screen headroom 1.20 of 16.00, pointer over it 0`. `SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL)` gives the `NSWindow`, and the Objective-C file reads from it what the fork reads today: the fullscreen bit of its style mask, its content view's layer, its screen's headroom and whether the pointer is over it. |
+| M4 | The first half yes; the second waits for the sitting | `probe: M4a: yes: asked with SDL_GL_FLOATBUFFERS alone, the back buffer's component type is GL_FLOAT with 16 red bits; a clear to 2.0, 1.5, 0.25 reads back 2.00, 1.50, 0.25; SDL_GL_GetAttribute(SDL_GL_FLOATBUFFERS) -> 0, value 0`. The framebuffer comes back float and keeps values above 1.0. Whether they show brighter on the display is the sitting's M4b. |
+| M5 | Waits for the sitting | A hidden window cannot answer any of it. `SDL_SetWindowFullscreen` now takes a bool, and `SDL_EVENT_WINDOW_ENTER_FULLSCREEN` and `SDL_EVENT_WINDOW_LEAVE_FULLSCREEN` report the change; the sitting's M5a and M5b check both against the `NSWindow`'s own state. |
+| M6 | Yes | `probe: M6: yes: SDL_GetWindowSize 640x480 and SDL_GetWindowSizeInPixels 1280x960 (pixel density 2.0); the NSView has 640x480 points and 1280x960 pixels at scale 2.0; without SDL_WINDOW_HIGH_PIXEL_DENSITY 640x480 points are 640x480 pixels`. `SDL_GetWindowSizeInPixels` takes the place of `SDL_GL_GetDrawableSize`, and the window must ask for `SDL_WINDOW_HIGH_PIXEL_DENSITY`, as it asks for `SDL_WINDOW_ALLOW_HIGHDPI` today. |
+| M7 | Yes | `probe: M7: yes: SDL_WINDOW_HIDDEN 1, NSWindow visible 0, activation policy 2 (2 is none: no Dock icon, no focus); read back 1280x960: 835584 pixels of background, 393216 of the triangle, 0 other`. The whole back buffer was read after 60 frames, and every pixel of it is the background or the triangle. |
+| M8 | Waits for the sitting | What a program can say alone: `probe: note: M8: a keyboard 1, a mouse 1, drop events enabled 1, 0 gamepad(s) attached`. The hidden run sends no rumble, captures no pointer and does not read the clipboard. |
+
+No question marked **stops** is answered "no" on the Mac. M4's second half
+is the one stop still open there.
+
+Found on the way, for UPS-002 and UPS-004:
+
+- **The float attribute cannot be read back.** On the 4.1 core context
+  `SDL_GL_GetAttribute(SDL_GL_FLOATBUFFERS)` fails, though the buffer is
+  float: SDL3 answers it only where the context lists
+  `GL_ARB_color_buffer_float` (`SDL_video.c`). The fork does not read it
+  back today; code that wants to know asks GL for the back buffer's
+  component type, as the probe does.
+- **Nine listed names are not declared**, the same on the Mac as in the
+  browser's 3.4.18 build: `SDL_GameControllerGetBindForButton`,
+  `SDL_GetDisplayDPI`, `SDL_GetDisplayMode`,
+  `SDL_HINT_VIDEO_HIGHDPI_DISABLED` and `SDL_HINT_WINDOWS_DPI_AWARENESS`,
+  which are SDL2 names, and `SDL_H`, `SDL_audioresample`, `SDL_hidapi_ps5`
+  and `SDL_rawinputjoystick`, which are not functions. This Mac's clone has
+  no `upstream/main` ref, so where upstream uses them was not looked at
+  here; the browser record found them in comments.
+- **A hidden run stays out of the way** with `SDL_HINT_MAC_BACKGROUND_APP`:
+  the process has no Dock icon and takes no focus (M7's activation policy).
+
+**The Mac's sitting, not yet held.** It answers M4b, M5 and M8, and takes
+about five minutes. With a controller to hand (a DualSense for the trigger
+step) and some text copied, the owner runs, in Terminal on the Mac:
+
+    cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py mac --sitting
+
+A window titled "SDL3 probe" opens and makes a sound at its last step. Its
+title and the Terminal say what each step wants; a step waits three minutes
+and S skips it. The steps, in order:
+
+1. M4b: is the right half of the window brighter than the left? Y or N.
+2. M5a: the program enters the system's fullscreen and leaves it by itself.
+3. M5b: click the green button (or press Control-Command-F); the program
+   then leaves fullscreen by itself.
+4. M8: click in the window and move the mouse; the pointer is released
+   again by itself.
+5. M8: press a button on the controller; then Y or N for whether it
+   rumbled, and for whether the right trigger went stiff.
+6. M8: press Command-V. Only the length of what is pasted is printed.
+7. M8: press either button of the message box.
+8. M8: drag any file from the Finder onto the window. Only its extension is
+   printed.
+9. The tone: Y or N for whether it was heard.
+
+The lines are kept in `build/sdl3-probe/mac/sitting.txt`. The steps were
+run to their deadlines with the window never shown (`probe_mac
+sitting-check`), which shows that each starts and ends; none has been
+answered.
+
+### Apple TV, in the simulator (2026-12-27)
+
+`python3 scripts/port/sdl3_probe.py tvos` builds SDL3 3.4.18 with the
+configure line `tvos_build.py` gives SDL2 (`sdl_configure_args`: a static
+arm64 library for `appletvsimulator`, then `appletvos`, at deployment target
+17.0), with no patch; the two took about 40 seconds. It builds
+[the probe](sdl3_probe/probe_tvos.m) as an app, signs it ad hoc and runs it
+in the tvOS 27.2 simulator of an Apple TV 4K, which was already booted and
+is left so. The Simulator app's window was not opened. The builder sends the
+app to the background by launching TV Settings, brings it back, takes
+screenshots that stay local, runs the app again for the message box and
+uninstalls it. A run takes about a minute.
+
+Two builds were run. `--gles cmake`, the default, is SDL3 as its CMake build
+makes it. `--gles define` is the same source and the same configure line
+with two compile definitions added (T6). Where a line is quoted without
+saying which, both builds printed it.
+
+| # | Answer | What it rests on |
+|---|---|---|
+| T1 | Yes | `builder: T1: build/sdl3-probe/tvos/appletvsimulator-cmake/lib/libSDL3.a for appletvsimulator is arm64, minos 17.0, 3631464 bytes` and `builder: T1: build/sdl3-probe/tvos/appletvos-cmake/lib/libSDL3.a for appletvos is arm64, minos 17.0, 3601792 bytes`. The probe links against the simulator's and runs; the device's was built and linked into an app, which is not yet signed or run (below). |
+| T2 | Yes | `probe: T2: yes: with no patch the UIWindow is there, in a window scene 1 (activation state 0, 0 is foreground active), hidden 0, key 1, 1920x1080 points and 3840x2160 pixels; 1 scene(s) connected`, and the screenshots show the picture filling the screen. SDL3 3.4.18 has scene support of its own (`SDLUIKitSceneDelegate`), so the patch's first hunk has nothing to be rewritten for. |
+| T3 | Yes | `probe: T3: yes: with no patch and no SDL window, the alert "SDL3 probe" is presented in a window of the app's scene (activation state 0), hidden 0, key 1, level 2000`, and the screenshot shows the box with its two buttons. The patch's third hunk has nothing to be rewritten for. |
+| T4 | Waits for the sitting | It needs a press of Menu. Read and not run: `SDL_HINT_APPLE_TV_CONTROLLER_UI_EVENTS` keeps its name and sets `controllerUserInteractionEnabled` on SDL3's view controller, but SDL3's view passes a press on to UIKit only while text input is active (`SDL_uikitview.m`, `pressesBegan`). So the patch's second hunk is probably still needed, rewritten for SDL3; the sitting's green screen says. |
+| T5 | Yes | `probe: note: main was called through SDL3's entry point, mode ""`, then `probe: T5: yes: main ran through SDL_main.h and SDL_RunApp; the background's events arrived in this order: did-foreground x2, will-background x2, did-background x2, will-foreground x2, did-foreground x2`. `SDL3/SDL_main.h` supplies the entry point in the header, so there is no `libSDL2main.a` to link. Each event arrives twice (below). |
+| T6 | No as released; yes, with this change. **A stop, for the owner** | As released: `builder: T1: ... CMake's SDL_OPENGLES is forced off (not in the cache); UIKit_GL_CreateContext is not defined`, and `probe: T6: no: no window with an OpenGL ES 3.0 context: OpenGL support is either not configured in SDL or not available in current SDL video driver (uikit) or platform`. With `-DSDL_VIDEO_OPENGL_ES=1 -DSDL_VIDEO_OPENGL_ES2=1` added to the compiler flags: `probe: T6: yes: GL OpenGL ES 3.0 APPLE-24.0.2; 258 frames drawn and swapped in 3 s into framebuffer 1 (SDL_PROP_WINDOW_UIKIT_OPENGL_FRAMEBUFFER_NUMBER); the triangle's pixel is 90,90,74; SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER is a UIWindow whose root view is a SDL_uikitopenglview with a CAEAGLLayer`, and `probe: note: T6: 20 of 20 frames drawn and swapped on a second thread with events pumped on the main thread`. The screenshot shows the triangle. See "The stop" below. |
+| T7 | The virtual gamepad yes; the rest waits for the sitting | `probe: T7-virtual: yes: SDL_AttachVirtualJoystick -> id 4, opened 1, values set 1; it arrived as a gamepad 1, its button 0 as SDL_GAMEPAD_BUTTON_SOUTH 1 and its axis 0 as SDL_GAMEPAD_AXIS_LEFTX at 12345 1`. It is described by an `SDL_VirtualJoystickDesc` of type `SDL_JOYSTICK_TYPE_GAMEPAD`, and SDL3 names it a gamepad of standard type. A real controller, and the remote as keys, are the sitting's. |
+| T8 | Yes by the queue; by ear waits for the sitting | `probe: T8: yes: bytes queued: 10584000 at the start, 10059712 three seconds later; 9789376 when paused on the way to the background and 9789376 on return; 9682880 after the return and 9416640 1.5 s later`. The stream is paused in the handler of the background's first event, as the fork silences its sound there, and nothing left the queue while the app was away. The tone of this run is too quiet to hear; the sitting's is audible. |
+
+T2, T3, T5, T7 and T8 are answered by SDL3 exactly as released: where the
+context cannot be made, the probe asks them of a window that SDL's own
+renderer draws (`probe: note: without OpenGL the window is drawn by SDL's
+"metal" renderer`), and the answers are the same in both builds.
+
+**The stop: OpenGL ES on Apple TV (T6).** SDL3's CMake build turns its
+OpenGL ES code off for tvOS and gives no option to turn it on:
+`dep_option(SDL_OPENGLES "Include OpenGL ES support" ON "SDL_VIDEO;NOT
+VISIONOS;NOT TVOS;NOT WATCHOS" OFF)` in its `CMakeLists.txt`. The code is
+still in the release. SDL3's own Xcode configuration turns it on for the
+same platform (`include/build_config/SDL_build_config_ios.h` defines
+`SDL_VIDEO_OPENGL_ES` and `SDL_VIDEO_OPENGL_ES2`), and the CMake build
+compiles every file of `src/video/uikit`, so defining those two macros on
+the compiler's command line is enough: no file of SDL3 is changed, and the
+app links `OpenGLES` itself. That is the one way round tried, and it works
+in the simulator; it has not run on the real Apple TV. What it costs is a
+build setting that SDL's CMake build does not offer and SDL's CMake tests
+do not cover, to be carried in `tvos_build.py` and looked at again with
+each SDL3 update. tvOS has no other OpenGL, so the only other way is a
+renderer that is not OpenGL: upstream's SDL_GPU one, which the merge plan
+builds off in the first merged release and which no probe has tried. The
+owner decides whether the merge goes on with the build setting; nothing is
+merged meanwhile.
+
+Found on the way, for UPS-004:
+
+- **Each background event arrives twice.** SDL3 sends them from its scene
+  delegate (`SDL_uikitappdelegate.m`, `sceneDidBecomeActive` and its
+  neighbours) and again from the application's notifications
+  (`SDL_uikitevents.m`), the two a millisecond apart at most. The handler
+  in `port_tvos.m` must do nothing the second time.
+- **SDL3 supplies the scene delegate.** The answers were the same with no
+  scene manifest in the app's `Info.plist`, with one naming SDL3's delegate
+  and with one naming a delegate of the app's own, which was never
+  connected (`--scene none`, `sdl` and `own`). The fork's Info.plist names
+  `IronSightsSceneDelegate` today, so UPS-004 looks at what that class does
+  and whether anything still needs it.
+- **The simulator already has a gamepad.** `probe: event: gamepad added:
+  "Gamepad", type standard, id 3` arrives before the virtual one is
+  attached, though the Mac had no controller. What it is was not found
+  out; the sitting's lines will show whether the simulator's remote
+  arrives through it or as keys.
+- **The link line comes from `sdl3.pc`.** A static SDL3 needs CoreMedia,
+  CoreVideo, AVFoundation, CoreBluetooth, Metal, QuartzCore, GameController
+  and a weak CoreHaptics among others; the builder reads them from the
+  installed `sdl3.pc`.
+
+**Apple TV's sittings, not yet held.** Both use the build with OpenGL ES
+compiled in, since the probe's sitting draws with it. Each first prints T2,
+T6 and the virtual gamepad again, then shows a blue screen, a green one and
+a grey one:
+
+- Blue: press Menu once. The hint is clear, so the press should reach the
+  program, and the screen turns green.
+- Green: press Menu once more. The hint is set, so the press should go to
+  tvOS and the Home screen should show; open "SDL3 probe" again, and the
+  screen is grey. If the press stays in the program the screen turns grey
+  by itself after three seconds, and T4 is "no".
+- Grey: press the remote's other buttons, then a controller's buttons, and
+  move a stick. Listen for the tone stopping at the Home screen and
+  starting again on the way back.
+
+In the simulator, about three minutes, in Terminal on the Mac:
+
+    cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py tvos --gles define --sitting --minutes 4
+
+This opens the Simulator app's window, which no other command here does.
+The keyboard is the remote there: Escape is Menu, the arrows and Return the
+clickpad. The lines are kept in
+`build/sdl3-probe/tvos/run-define-none/sitting.log`.
+
+On the real Apple TV, about five minutes, with the Apple TV awake and the
+remote and a controller to hand:
+
+    cd ~/Repos/Iron-Sights && python3 scripts/port/sdl3_probe.py tvos --gles define --sitting --minutes 5 --device <the Apple TV's UDID>
+
+`xcrun devicectl list devices` prints the UDID. The probe is installed
+under its own identifier, `io.github.prizz.iron-sights.sdl3probe`, signed
+with the Mac's Apple Development identity and the wildcard tvOS profile
+already installed, run, and uninstalled with its data when the time is up
+or at Ctrl-C. The lines are kept in
+`build/sdl3-probe/tvos/run-define-none/device-sitting.log`. The command has
+to be run by the owner at the Mac: this session reached the Mac over SSH,
+where the login keychain is locked, so signing the device's app failed
+(`errSecInternalComponent`) and nothing has been installed on the Apple TV.
+The device's part of the builder is therefore written and not yet run.
 
 ## Not in this milestone
 

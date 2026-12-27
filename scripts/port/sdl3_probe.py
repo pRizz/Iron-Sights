@@ -10,6 +10,8 @@ today. This builds them; scripts/port/sdl3_probe/ holds their sources.
     python scripts/port/sdl3_probe.py fetch
     python scripts/port/sdl3_probe.py web [--sdl port|source]
     python scripts/port/sdl3_probe.py serve [--minutes N]
+    python scripts/port/sdl3_probe.py mac [--sitting]
+    python scripts/port/sdl3_probe.py tvos [--gles cmake|define] [--scene none|sdl|own] [--sitting] [--device UDID]
 
 `names` writes sdl3_probe/upstream_names.txt, every SDL identifier that
 upstream's code names, from the `upstream/main` ref. `fetch` downloads SDL3's
@@ -28,7 +30,13 @@ can open them: over http, and over https with a throwaway certificate when
 `openssl` is there. The page sends each line it prints back, and they are
 printed here and kept in build/sdl3-probe/sitting, one file a device.
 
-The Mac and Apple TV probes are built on a Mac and have no command yet.
+`mac` and `tvos` are run on a Mac (sdl3_probe_apple.py has their reference):
+each builds the fetched release as the fork's SDL2 is built there, unpatched,
+then builds its probe and runs it, the Mac's with its window never shown and
+Apple TV's in the tvOS simulator. `--sitting` is the run a person works: a
+window on the Mac, and on Apple TV the probe left running in the simulator
+with the Simulator app's window opened, or on the Apple TV whose UDID
+`--device` gives.
 Everything is written under build/sdl3-probe, which Git ignores.
 """
 import argparse
@@ -350,6 +358,17 @@ def main():
     served.add_argument('--address', help="this machine's address on the network (found if not given)")
     served.add_argument('--port', type=int, default=8765, help='http port; https is the next one')
     served.add_argument('--minutes', type=int, default=120)
+    mac = commands.add_parser('mac', help='build the Mac probe and run it hidden')
+    mac.add_argument('--sitting', action='store_true', help="the owner's sitting: a window opens")
+    tvos = commands.add_parser('tvos', help='build the Apple TV probe and run it in the simulator')
+    tvos.add_argument('--gles', choices=('cmake', 'define'), default='cmake',
+                      help="SDL3's CMake build as released, or with its OpenGL ES code compiled in")
+    tvos.add_argument('--scene', choices=('none', 'sdl', 'own'), default='none',
+                      help="the app's scene manifest: none, SDL3's delegate, or the app's own")
+    tvos.add_argument('--sitting', action='store_true', help="the owner's sitting, left running")
+    tvos.add_argument('--device', help="a simulator's name or UDID, or an Apple TV's UDID for a sitting there")
+    tvos.add_argument('--minutes', type=float, default=10, help="how long a sitting's run is left up")
+    tvos.add_argument('--build-only', action='store_true', help='build SDL3 and the app, run nothing')
     options = parser.parse_args()
     if options.command == 'names':
         return names()
@@ -358,6 +377,11 @@ def main():
         return 0
     if options.command == 'serve':
         return serve(options.address or lan_address(), options.port, options.minutes)
+    if options.command in ('mac', 'tvos'):
+        import sdl3_probe_apple  # beside this file; its imports need a Mac's tools only when run
+        if options.command == 'mac':
+            return sdl3_probe_apple.mac(fetch(), SDL_VERSION, WORK / 'mac', options.sitting, missing_names)
+        return sdl3_probe_apple.tvos(fetch(), SDL_VERSION, WORK / 'tvos', options)
     return web_inside(options.sdl) if options.inside else web_outside(options.sdl)
 
 

@@ -50,7 +50,7 @@ LTK, Cheat Hints, Skip Intro, the multiplayer Cheats page) are looked at for
 pausing achievements, although the fair-play rule covers only settings the
 fork adds (FORK-136). The plan asks it again before those stages.
 
-**UPS-000 (SDL3 probes), in progress:**
+**UPS-000 (SDL3 probes), in progress, with one stop for the owner:**
 [its plan](../scripts/port/upstream_1_1_0_ups_000.md) was drafted and
 accepted on 2026-12-27. It asks 24 questions of SDL3 on the browser, the
 Mac and Apple TV (eight each), each traced to something the fork's SDL2
@@ -106,11 +106,57 @@ laptop and on an iPad (Chrome there, which is WebKit):
   SDL3 added it and sent its buttons. None was tried on the tablet.
 - The owner ran the probe with the tone and reported that test done.
 
-That answers the browser's eight questions. Not done: the Mac and Apple TV
-probes, which are not written and need a session on the owner's Mac. The
-browser probe's builds and the sitting's reports were local, under the
-ignored `build/sdl3-probe`, and are removed; the answers and the lines they
-rest on are in UPS-000's plan.
+That answers the browser's eight questions. The browser probe's builds and
+the sitting's reports were local, under the ignored `build/sdl3-probe` on
+the laptop, and are removed; the answers and the lines they rest on are in
+UPS-000's plan.
+
+The Mac and Apple TV probes were written and run the same day by a session
+on the owner's Mac: [probe_mac.c](../scripts/port/sdl3_probe/probe_mac.c)
+with its sitting and its AppKit part beside it, and
+[probe_tvos.m](../scripts/port/sdl3_probe/probe_tvos.m), a tvOS app. The
+builder's `mac` and `tvos` commands
+([sdl3_probe_apple.py](../scripts/port/sdl3_probe_apple.py)) build SDL3
+3.4.18 from the checked archive with the configure lines `macos_build.py`
+and `tvos_build.py` give SDL2, apply no patch, and run the Mac's probe with
+its window hidden and Apple TV's in the tvOS simulator, which is left as it
+was found. What they found:
+
+- On the Mac no question that stops the merge was answered "no". SDL3
+  builds as an arm64 library at the release's deployment target; an OpenGL
+  4.1 context draws and swaps on a second thread, and
+  `SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH` keeps its name (a control run with it
+  off hangs after a resize, so the test catches what the hint is for); the
+  `NSWindow` comes from `SDL_PROP_WINDOW_COCOA_WINDOW_POINTER`; points and
+  pixels are both right on the Retina display; a window never shown draws a
+  whole picture; and a framebuffer asked for with `SDL_GL_FLOATBUFFERS`
+  comes back float and keeps values above 1.0.
+- On Apple TV SDL3 builds static for both SDKs and starts with no patch: it
+  has scene support of its own, so a window appears on tvOS 27 and a
+  message box shows before any window, which leaves two of the three hunks
+  of `sdl2-scene.patch` with nothing to be rewritten for. The program
+  starts through `SDL3/SDL_main.h`, the background's events arrive (each
+  twice), a virtual joystick of gamepad type arrives as a gamepad, and a
+  tone stops in the background and goes on after it.
+- **One stop: OpenGL ES on Apple TV.** SDL3's CMake build turns its OpenGL
+  ES code off for tvOS with no option to turn it on, and tvOS has no other
+  OpenGL; the probe built so cannot make a context. Built with
+  `SDL_VIDEO_OPENGL_ES` and `SDL_VIDEO_OPENGL_ES2` defined on the compiler's
+  command line, as SDL3's own Xcode configuration defines them, and with no
+  file of SDL3 changed, it makes an ES 3.0 context and draws, on a second
+  thread too. That is recorded as "yes, with this change", and the owner
+  decides whether the merge goes on with it.
+
+Not done, and the owner's: the sittings. On the Mac, whether values above
+1.0 show brighter on the HDR display, the green button, and the controller,
+clipboard, message box and dropped file. On Apple TV, the remote's Menu
+with the hint set and clear, the remote and a real controller, the tone by
+ear, and every question on the real Apple TV, where nothing has run: the
+session reached the Mac over SSH, where the login keychain is locked, so
+the device's app could not be signed. Each sitting is one command, given
+with its steps in UPS-000's plan, and the built probes are kept for them in
+the ignored `build/sdl3-probe` on the Mac, to be deleted afterwards. The
+simulator's screenshots are there too and are not committed.
 
 When the merge is carried out, each stage's changes get their own entries
 and the baseline advance gets one of its own, as FORK-026 and
@@ -118,7 +164,8 @@ and the baseline advance gets one of its own, as FORK-026 and
 
 **Sources:** `scripts/port/upstream_1_1_0_merge_plan.md`,
 `scripts/port/upstream_1_1_0_ups_000.md`, `scripts/port/sdl3_probe.py`,
-`scripts/port/sdl3_probe/`, `AGENTS.md`.
+`scripts/port/sdl3_probe_apple.py`, `scripts/port/sdl3_probe/`,
+`AGENTS.md`.
 
 **Validation:** the figures come from `git diff`, `git grep` and
 `git merge-tree --write-tree` between `adfbbf81`, `origin/main` and
@@ -127,5 +174,11 @@ and the baseline advance gets one of its own, as FORK-026 and
 lists an SDL3 port at 3.4.2. Nothing was built or run for the plan itself.
 What it did not measure is listed in the plan under "What was measured".
 UPS-000's browser probe was built and run as described above; its output
-lines are quoted in UPS-000's plan.
+lines are quoted in UPS-000's plan. Its Mac and Apple TV probes were built
+and run on the owner's Mac on 2026-12-27 (macOS 27.2.1, Xcode 27.3, the
+tvOS 27.2 simulator): `python3 scripts/port/sdl3_probe.py mac`, and `tvos`
+with `--gles cmake` and `--gles define` and each `--scene` value, every run
+ending with status 0; their lines are quoted in UPS-000's plan too. The two
+sitting modes were started with nothing shown, to see that they start, and
+answered nothing. Nothing was installed or run on the real Apple TV.
 `python scripts/port/fork_inventory.py` passes.

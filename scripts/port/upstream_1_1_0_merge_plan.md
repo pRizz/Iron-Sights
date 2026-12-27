@@ -164,9 +164,13 @@ conflict in game files and has nothing to do with features.
   `SDL_RWops` in the weapon icon cache; and the vendored `imgui_impl_sdl2`
   of Pose Lab and Rumble Lab.
 
-**Not measured.** Whether SDL3 starts on Apple TV without a patch, and
-what the Mac's window and HDR code need of it. How much of upstream's new
-code fails the fork's 64-bit gate. What upstream's HD Font, on-screen
+**Not measured.** Whether values above 1.0 show brighter through SDL3 on
+the Mac's HDR display, and what its fullscreen, controllers, clipboard,
+message box and dropped files do there; whether the remote's Menu reaches
+tvOS through SDL3, how the remote and a controller arrive, and anything on
+the real Apple TV. All of these wait for the owner's sittings, which
+UPS-000's plan lists. How much of upstream's new code fails the fork's
+64-bit gate. What upstream's HD Font, on-screen
 keyboard, adaptive triggers, crash reports and render thread do beside the
 fork's own; the study read their names and sizes, not their code.
 
@@ -178,6 +182,19 @@ canvas; and 3.4.18 builds for the browser from source, while the
 toolchain's 3.4.2 lacks one name upstream's code uses.
 [UPS-000's plan](upstream_1_1_0_ups_000.md#what-the-probes-found) has each
 answer and what UPS-004 must still measure on the game itself.
+
+**Measured since, by UPS-000's Mac and Apple TV probes (2026-12-27).** On
+the Mac, SDL3 3.4.18 builds as the release's SDL2 does; an OpenGL 4.1
+context draws from a second thread under the same dispatch hint; the
+`NSWindow` comes from a window property; a float framebuffer comes back
+float and keeps values above 1.0; and a hidden window draws a whole
+picture. On Apple TV, in the simulator, SDL3 starts with no patch: it has
+scene support of its own, so a window appears and a message box shows
+before any window, and the background's events arrive, each twice. **One
+question that stops the merge was answered "no" there:** SDL3's CMake build
+leaves OpenGL ES out on tvOS, the only OpenGL Apple TV has. With two
+compile definitions and no change to SDL3's files it is there and draws.
+The owner decides whether the merge goes on with that build setting.
 
 ## Approaches
 
@@ -444,9 +461,16 @@ written to them; do not reopen them without the owner.
 - Whether a fork feature moves out of an upstream file into a file of its
   own while it is being put back. `AGENTS.md` prefers that where the
   boundary is clear.
-- Which SDL3 version the Mac and Apple TV builds pin. The browser build
-  pins 3.4.18 built from source: UPS-000 found that it builds so, and that
-  the toolchain's 3.4.2 lacks `SDL_GAMEPAD_TYPE_STEAM`, which upstream uses.
+- The SDL3 version is 3.4.18, upstream's pin, on every platform. The
+  browser build pins it built from source: UPS-000 found that it builds so,
+  and that the toolchain's 3.4.2 lacks `SDL_GAMEPAD_TYPE_STEAM`, which
+  upstream uses. The Mac and Apple TV builds pin the same release archive
+  (SHA-256 `9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3`):
+  UPS-000 found that it builds with the configure lines `macos_build.py`
+  and `tvos_build.py` give SDL2, and that its headers declare every SDL3
+  name upstream's code uses. Left to the builder there: how Apple TV's
+  build turns SDL3's OpenGL ES on, if the owner lets the merge go on with
+  it (UPS-000's T6).
 - Which of the fork's `TARGET_N64` guards are removed with upstream's.
 
 ## Milestone status
@@ -456,7 +480,7 @@ mark a milestone done without it.
 
 | ID | Status | Notes |
 |---|---|---|
-| UPS-000 | In progress | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe is built and run on the Windows laptop against SDL3 3.4.2 and 3.4.18: B1 to B4, B6 and B7 are answered with no stop and B8 says pin 3.4.18. It was then run in the owner's Chrome and on the owner's tablet (WebKit): the same answers, pointer lock and touch arrive, and at creation SDL3 gives a canvas the page sizes by CSS that CSS size, so the game sets its size afterwards. A controller arrives in Chrome, and the owner ran the tone. B1 to B8 are answered. Still to do: the Mac and Apple TV probes, not written, which need a session on the owner's Mac. |
+| UPS-000 | In progress: one stop for the owner | [Its plan](upstream_1_1_0_ups_000.md), accepted on 2026-12-27. The browser probe was run on the Windows laptop, in the owner's Chrome and on the owner's tablet against SDL3 3.4.2 and 3.4.18: B1 to B8 are answered with no stop, B8 says pin 3.4.18, and the game sets its canvas size after creating the window. The Mac and Apple TV probes were written and run on the owner's Mac that day against 3.4.18 built as the fork builds SDL2, the Mac's hidden and Apple TV's in the simulator. Mac: M1, M2, M3, M6 and M7 yes, and M4's framebuffer comes back float. Apple TV: T1, T2, T3 and T5 yes with no patch, T7's virtual gamepad yes, T8 yes by its queue. **T6 is a stop:** SDL3's CMake build has no OpenGL ES on tvOS; with two compile definitions and no source change it has, and draws. The owner decides on it. Waiting for the owner's sittings, each one command in the plan: M4 on the HDR display (a stop for HDR Output on the Mac), M5 and M8; T4, T7's remote and controller, T8 by ear, and the real Apple TV, where nothing has run. `build/sdl3-probe` is kept on the Mac for them. |
 | UPS-001 | Not started | |
 | UPS-002 | Not started | |
 | UPS-003 | Not started | |
