@@ -14,11 +14,15 @@ run launches each case as a player would, with no test switches: the Windows zip
 640x480 window opens for a few seconds, sound off), the Linux tarballs, AppImages (with
 APPIMAGE_EXTRACT_AND_RUN=1, data under the case's XDG folder) and Steam Deck ZIPs (through
 run.sh) offscreen in IMAGE (midas-lp64-i686-video, which has Mesa's GL and EGL at both widths).
+The Mac's app, taken from the .tar.gz the updater itself reads, runs on a Mac with no Docker, in
+a hidden window, with a HOME and a data root of its case (update_cycle_macos.py, which also says
+what it refuses to start); --work must not lie in an Applications folder or in Downloads.
 Each updates from the real latest release over the network. The run stops each case once
 Data/Updates/log.txt shows its end: Automatic installed, restarted and confirmed at the legal
-screen; Notify found the newer build. It then checks the program files, the player data and
+screen; Notify found the newer build. A case still running after --timeout seconds is ended
+and fails. It then checks the program files, the player data and
 the log, prints PASS or FAIL a check, writes WORK/cycle.json, and exits 1 on any failure.
-The default is every flavor but the Mac's, which the tool cannot start until UPD-008.
+The default is every flavor, without the Mac's on any other system.
 TAG must be older than the latest release and new enough to have the updater (build-457.1 or
 later; build-463.1 or later for Automatic by default, which this does not rely on).
 WORK defaults to build_win/update-cycle; it holds a ROM copy a case, so delete it afterwards.
@@ -35,7 +39,9 @@ import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_identity  # noqa: E402
+import package_macos_archive as app_archive  # noqa: E402
 import update_cycle_checks as checks  # noqa: E402
+import update_cycle_macos as macos_leg  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "pRizz/Iron-Sights"
@@ -84,8 +90,10 @@ def selected(text, choices, what):
 
 
 def selected_flavors(text):
-    """The flavors named in TEXT, or every one this tool can start."""
-    names = list(checks.FLAVORS) if text is None else selected(text, package_identity.FLAVORS, "flavor")
+    """The flavors named in TEXT, or every one this tool can start here: the Mac's app only on a
+    Mac."""
+    names = ([name for name in checks.FLAVORS if sys.platform == "darwin" or checks.kind(name) != "app"]
+             if text is None else selected(text, package_identity.FLAVORS, "flavor"))
     for name in names:
         try:
             checks.kind(name)
@@ -116,6 +124,8 @@ def linux_command(flavor, package):
 def start_case(case, before, image):
     """Starts CASE; returns a function that stops it and one that says whether it may still run."""
     flavor = before["flavor"]
+    if checks.kind(flavor) == "app":
+        return macos_leg.start(case)
     if flavor.startswith("windows-"):
         game = case / "game"
         env = dict(os.environ, SDL_AUDIODRIVER="dummy", GE_WINDOW="640x480")
@@ -163,7 +173,13 @@ def run_case(work, case, image, timeout):
                       + (case / "run.log").read_text(encoding="utf-8", errors="replace")[-2000:])
                 break
             time.sleep(0.5)
-        time.sleep(2)  # the confirmation's deletions follow its log line
+        in_time = time.time() - began < timeout or checks.finished(update_log(case, before), before["mode"])
+        if not in_time:
+            last = (update_log(case, before).splitlines() or ["(nothing)"])[-1]
+            print(f"{case.name}: {timeout:g} s passed waiting for the updater to finish ({before['mode']}); "
+                  f"its log's last line: {last}", flush=True)
+        if checks.MOVING not in update_log(case, before):  # a move is ended at once, before it places the app
+            time.sleep(2)  # the confirmation's deletions follow its log line
     finally:
         stop()
     log = update_log(case, before)
@@ -172,7 +188,16 @@ def run_case(work, case, image, timeout):
     if tag and checks.kind(before["flavor"]) == "appimage":
         package, sums, _ = package_identity.FLAVORS[before["flavor"]]
         new_sha = listed_sha(release_file(work, tag, sums), package)
-    results = checks.verdict(case, before, log, new_sha)
+    if checks.kind(before["flavor"]) == "app":
+        new_files = None
+        if tag:
+            _, data = package_of(work, tag, before["flavor"])
+            new_files = app_archive.read_update_archive(data)
+        results = checks.verdict(case, before, log, maybe_new_files=new_files,
+                                 signed=macos_leg.signature_valid(checks.app_path(case)))
+        results["the run ended within its deadline"] = in_time
+    else:
+        results = checks.verdict(case, before, log, new_sha)
     print(f"== {case.name} ({seconds} s)\n{log}", end="")
     for name, ok in results.items():
         print(f"{'PASS' if ok else 'FAIL'} {case.name}: {name}", flush=True)
