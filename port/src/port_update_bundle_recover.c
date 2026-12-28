@@ -64,13 +64,18 @@ static int isThePlacedApp(const struct PortUpdateEnv *env, const struct PortUpda
 
 /* What a process at PLAN's path does once its app was taken away, with the old
  * one put back or, where nothing was before, with none: a restart would then
- * find no app, and MSG says so in place of the rollback. */
-static int afterTaking(const struct PortUpdatePlan *plan, char *msg, size_t msgsize)
+ * find no app, and MSG says so in place of the rollback. What the rollback said
+ * is noted first: it may be the only word of a record that was not written. */
+static int afterTaking(const struct PortUpdateEnv *env, const struct PortUpdatePlan *plan, char *msg,
+                       size_t msgsize)
 {
     const char *slash = strrchr(plan->app, '/');
 
     if (plan->oldId != 0 || slash == NULL) {
         return PORT_UPDATE_RECOVER_RESTART;
+    }
+    if (env->note != NULL && msg[0] != '\0') {
+        env->note(msg);
     }
     snprintf(msg, msgsize, "the app in %.*s did not start and was removed; open your other copy",
              slash == plan->app ? 1 : (int) (slash - plan->app), plan->app);
@@ -101,7 +106,7 @@ static int rollBackApp(const struct PortUpdateEnv *env, const struct PortUpdateP
         undo = portUpdateFinishRollBack(paths, &plan, msg, msgsize);
     }
     portUpdateUnlock();
-    return undo == UNDO_MOVED ? afterTaking(&plan, msg, msgsize) : PORT_UPDATE_RECOVER_GO_ON;
+    return undo == UNDO_MOVED ? afterTaking(env, &plan, msg, msgsize) : PORT_UPDATE_RECOVER_GO_ON;
 }
 
 int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, char *msg,
@@ -134,7 +139,7 @@ int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUp
             if (undo != UNDO_MOVED || !portUpdatePlacedHere(env, &plan)) {
                 return PORT_UPDATE_RECOVER_GO_ON;
             }
-            return plan.rollingBack ? afterTaking(&plan, msg, msgsize) : PORT_UPDATE_RECOVER_RESTART;
+            return plan.rollingBack ? afterTaking(env, &plan, msg, msgsize) : PORT_UPDATE_RECOVER_RESTART;
         }
     }
     if (!isThePlacedApp(env, &plan)) {

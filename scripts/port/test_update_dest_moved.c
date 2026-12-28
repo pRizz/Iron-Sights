@@ -108,6 +108,37 @@ static void testARolledBackMoveIntoAnEmptyFolderIsForgotten(void)
     CHECK(stateOf(&m.c).moved_to[0] == '\0' && stateOf(&m.c).moved_from[0] == '\0');
 }
 
+/* state.txt cannot be written, a folder being in its place. The start's own line
+ * says only that the app is gone, so the reason is noted before it. */
+static void testARollbackThatCannotBeRecordedSaysWhyBeforeTheAppIsGone(void)
+{
+    struct Move m;
+    struct Case placed;
+    char state[TEST_PATH], why[TEST_PATH + 96], gone[TEST_PATH + 96];
+    int requests;
+
+    // Arrange
+    arrange(&m);
+    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && moveIs(&m, m.firstApp));
+    startPlaced(&m, &placed);
+    CHECK(recover(&placed) == 0 && recover(&placed) == 0);
+    join(state, placed.dir, "Data/Updates/state.txt");
+    CHECK(portUpdateRemove(state));
+    put(&placed, "Data/Updates/state.txt/in the way", "a folder");
+    snprintf(why, sizeof(why), "cannot record the rollback of build 200 in %s\n", state);
+    snprintf(gone, sizeof(gone), "the app in %.*s did not start and was removed; open your other copy",
+             (int) strlen(m.first) - 1, m.first);
+    sNotes[0] = '\0';
+
+    // Act
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE);
+
+    // Assert: the note was made within the call, and the caller logs its line after it
+    CHECK(strcmp(sNotes, why) == 0);
+    CHECK(strcmp(placed.msg, gone) == 0);
+    CHECK(!portUpdateExists(m.firstApp) && journalHas(&placed, "\nrolling-back /"));
+}
+
 static void testARolledBackMoveOverAnOlderAppIsForgotten(void)
 {
     struct Move m;
@@ -225,6 +256,7 @@ void runMovedAppTests(void)
 {
     testAnAppSwappedInDuringItsCheckIsNotStarted();
     testARolledBackMoveIntoAnEmptyFolderIsForgotten();
+    testARollbackThatCannotBeRecordedSaysWhyBeforeTheAppIsGone();
     testARolledBackMoveOverAnOlderAppIsForgotten();
     testAFolderIsKnownByItsResolvedPath();
     testAFolderToBeMadeIsKnownByItsResolvedPath();
