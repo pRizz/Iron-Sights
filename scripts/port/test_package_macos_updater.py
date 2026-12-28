@@ -331,8 +331,10 @@ class PlatformCase(Folder):
                 shutil.rmtree(self.folder / checks.BUNDLE_NAME)
 
     def test_a_build_tree_does_not_update_itself(self):
-        # Arrange: its stand-in bundle has no package.txt, whatever its stamp says
+        # Arrange: one with the updater and a clean CI stamp, which is in its generated folder and in no app
         (self.folder / "CMakeCache.txt").write_text("GE_VIDEO:BOOL=ON\nGE_MAC_UPDATER:BOOL=ON\n")
+        (self.folder / "generated").mkdir()
+        (self.folder / "generated/build-info.json").write_text(json.dumps({"ci": True, "dirty": False}))
 
         # Act and assert
         self.assertIs(package_macos.updates_itself(self.folder / "IronSights"), False)
