@@ -1070,4 +1070,91 @@ checkout, with copies of the owner's settings, saves, controller files
 and font pack; the main `IronSights.exe` is untouched. The run folders,
 `main`'s comparison build, the reports and the scratch files are deleted.
 
-**Next:** the owner's play, then UPS-003's plan: the two 64-bit designs.
+**The driven play, 2026-12-28: four faults of the merge found and fixed
+(branch commit `ca1d565e`).** The step was written as the owner's play. The
+owner pressed it, so the session did the part a session can: it drove the
+branch's 32-bit Windows game hidden and silent with the game's own harness
+switches, from run folders of its own, beside a copy of `main`'s game
+(build 1271, `dca1e9f3c`), and fixed what was plainly the merge's. The play
+folder's data was read and not changed.
+
+The owner did play, once, before the fixes: the play folder's log has one
+start at 12:36 with no switch set, keyboard and mouse, the save imported
+from the copy of `eeprom.bin`, Dam on Agent finished in 53 seconds with 7
+kills at 120 frames a second, the time recorded, `midas.sav` written, and a
+clean exit after 79 seconds. That build drew the scrambled logos below.
+
+Found and fixed:
+
+- **A suspend point loaded in a newly started game crashed** at the first
+  room query (`audit_states.ps1`'s `read` step: a read through a stale
+  pointer in `chrpropUpdateRoomList`). Upstream keeps its portal cache
+  (`bg.c`) and its Co-Op target tables (`chr.c`) on the host heap, with
+  their pointers in files the image saves. Their ten statics are cut from
+  the image (`embed_state_layout.py`, with a test).
+- **A suspend point saved and loaded straight back was sometimes refused
+  as damaged.** Upstream's sound thread writes the sound library's state
+  while the game thread sums and writes it. The capture, the restore's copy
+  and the audit's sums now hold the sound frame's lock
+  (`portAudioStateBarrier`).
+- **The legal screen's logo, rating badge and signatures and the Nintendo
+  logo were scrambled, and the GoldenEye title purple without its red
+  ring.** Both sides had repaired the three menu models' inline pictures,
+  the fork in the converter and upstream in the game, and the Core merge
+  kept both, so each picture was converted twice. Upstream's repair is the
+  one kept. This corrects Task 4's and Task 11's records above, which say
+  the logos drew as they should: the Rare logo did, the others have been
+  wrong since the Core merge and were not looked at closely enough.
+- **A build with the achievements client did not compile or link.** CMake
+  dropped the `-include` of rcheevos' prefix header as a repeat of
+  upstream's new one, and the console's `ra` command used a compare
+  upstream renamed. No tree of the branch had been built with the client.
+
+Compared with `main`'s game and the same:
+
+- **Dam finished and Facility begun:** Bond walked off the dam by
+  `GE_GOTO`, then Start presses through the outro, the report, the
+  statistics, Facility's briefing and its intro to play, and the watch
+  opened and closed. The log lines and 13 pictures match. The branch wrote
+  `midas.sav` and its backup with Dam's time; `main` wrote `eeprom.bin`.
+- **The front end from boot,** by Start presses: the file select, the
+  folder menu, the mission select, the difficulty page with the fork's two
+  rows, the briefing, Dam's intro, play and the watch. After the fix the
+  legal screen and the three logos match as well, and a texture dump has
+  the logo picture's bytes equal.
+- **The suspend image's contents:** 97 regions and 17,751,573 bytes
+  against `main`'s 91 and 15,165,272. What left it is harness state, the
+  multiplayer weapon sets, two tables and the sound listener cache, which
+  upstream moved to files outside the registry; none is a solo mission's
+  state. No other host allocation was found in the files it saves.
+
+Checks, all on the 32-bit Windows build:
+
+- **Build:** exit 0, no warning, in the ordinary tree and in a tree with
+  `-DGE_RETROACHIEVEMENTS=ON`. The second one's game was not started.
+- **`audit_states.ps1`:** all six steps pass in seven runs, two with the
+  render thread, the last on the final build.
+- **Harnesses:** `test_states.sh` and `test_state_layout` pass.
+  `test_romconv.sh` fails as before, in `romconv_anim.c` (UPS-003).
+- **The worktree's pre-commit hook** passes.
+
+Not done, and not claimed:
+
+- **No input device, no visible window, no sound by ear.** Every input was
+  the harness's. The owner's play still stands for those, for a
+  controller, the Import and Export dialogs and About.
+- **The watch's settings pages were not compared.** Neither way tried of
+  opening the watch from a switch worked in a run that also parks it on a
+  page; not traced.
+- **The fork's key actions and mouse look were not driven,** and the
+  owner's save was not looked at on the file select of both games.
+- A folder with no save logs "imported eeprom.bin" on its first start
+  though there is no such file; upstream's wording, left.
+- CI was not started on the branch.
+
+The play folder's game is now build 1368, `ca1d565e`; its saves and
+settings are as the owner's play left them. The run folders, the audit
+folders, the achievements tree and the scratch files are deleted.
+
+**Next:** the owner's play of the fixed build, then UPS-003's plan: the two
+64-bit designs.

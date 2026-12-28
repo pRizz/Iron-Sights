@@ -248,6 +248,24 @@ covers upstream's second commit, `9b25caee`, on the 32-bit Windows build
 only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
 2026-12-27); `main` has none of it.
 
+- The driven play (2026-12-28, `ca1d565e` on the branch): the owner
+  pressed the step written as their own play, so the session drove the
+  branch's game hidden with the harness's switches beside a copy of
+  `main`'s. Four faults of the merge were found and fixed: a suspend point
+  loaded in a newly started game crashed (upstream's heap-backed portal
+  cache and Co-Op tables were in the image); a suspend point was sometimes
+  refused as damaged (upstream's sound thread wrote the sound state while
+  it was summed); the legal screen's pictures and the Nintendo and
+  GoldenEye logos were scrambled (both sides had repaired the same inline
+  pictures, so they were converted twice; the earlier record that the
+  logos drew right was wrong); and a build with the achievements client
+  did not compile or link. Dam finished into Facility and the front end
+  from boot match `main`'s game in log lines and pictures, and
+  `audit_states.ps1` passes all six steps in seven runs. The owner also
+  played Dam once from the play folder, on the build before the fixes: 53
+  seconds, the save imported and written, a clean exit. Not done: any
+  input device, a visible window, sound by ear, the watch's settings
+  pages, the fork's key actions, CI on the branch.
 - The merge (Task 4): the 32-bit Windows game builds, links and starts
   hidden; runs of up to 8,400 frames end at the frame limit; the logos,
   the gunbarrel, the file select and the fork's carried Options folder

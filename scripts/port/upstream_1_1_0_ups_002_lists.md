@@ -422,3 +422,26 @@ verified (2026-12-28). A line with a stage's name waits for that stage.
 - With a `midas.ini` in the folder and `GE_WINDOW=1280x720`, `main`'s game
   built by `stock.py` opened a borderless 1920x1081 window where the
   branch's opened 1280x720; not traced
+
+## Added by the driven play
+
+- port/src/romfile_model.c, src/game/objecthandler_2.c: both sides had
+  repaired the menu models' inline pictures; upstream's repair, in the
+  game, is the one kept and the fork's, in the converter, is removed.
+  FORK-018's text on `main` still describes the fork's
+- scripts/port/embed_state_layout.py: a static that points at host memory
+  in a file the suspend image saves must be cut from it (`SKIP_SYMBOL`).
+  Upstream's later commits add state to `bg.c`, `chr.c` and their like:
+  after each stage, search the diff of the saved files for `malloc`,
+  `calloc`, `realloc` and `strdup`, and run `audit_states.ps1`
+- port/src/audio_pc.c: anything that reads or writes the sound library's
+  state from the game thread holds the sound frame's lock while upstream's
+  sound thread runs (`portAudioStateBarrier` for the suspend points)
+- CMakeLists.txt: upstream gives every C file an `-include`; a target's
+  own `-include` must be one `SHELL:` item or CMake drops the option
+- Code under a switch the branch's ordinary tree never sets
+  (`GE_RETROACHIEVEMENTS`, and likely `GE_POSE_LAB`'s and the update
+  test's) is not compiled by it: build one tree with each switch at the
+  end of a stage
+- `embed_state_layout.py`'s `PORT` list still names `audio_stubs.c`, which
+  upstream removed; harmless, to tidy with the 64-bit stage
