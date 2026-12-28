@@ -57,16 +57,19 @@ shows it downloading, and the game installs it and restarts into it; Esc, a
 click or any controller button skips that start's update. Your player's
 folder is kept. If a new build keeps failing to start, the game goes back to
 the build before it, or, when it had just moved to an Applications folder
-that held none, asks you to open the copy you had.
+that held none, asks you to open the copy you had. A new build that does not
+open at all cannot do this: install the game from the disk image again.
 
 A copy that cannot replace itself where it is moves itself to Applications
 (yours, in your home folder, if it cannot use the Mac's) when an update is
-waiting, without asking, and runs from there from then on. That is a copy you
-run from this disk image, one in a folder it cannot write to, and sometimes
-one opened straight from Downloads, which macOS may run from a read-only
-place. An older Iron Sights in Applications is replaced. The first time the
-game starts from there, a pop-up says so, once. The copy you had stays where
-it was, and you can delete it.
+waiting, without asking, and starts from there; open that one from then on.
+That is, for example, a copy you run from this disk image, one in a folder
+it cannot write to, one on another disk than your player's folder, and
+sometimes one opened straight from Downloads, which macOS may run from a
+read-only place. An older Iron Sights in Applications is replaced. The first
+time the game starts from there, a pop-up says so, once. The copy you had
+stays where it was: eject the disk image, or delete the copy if it was in a
+folder.
 
 To turn updates off, open Iron Sights > System > Updates and choose Off. On
 Notify the game only tells you that a build is out, and nothing is installed
