@@ -7,9 +7,10 @@ and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
-`upstream-1.1.0` branch (2026-12-27), UPS-002's twelve tasks done on the
-32-bit Windows build there (2026-12-28) and waiting for the owner's play,
-and every other milestone at "Not started". `main` holds
+`upstream-1.1.0` branch (2026-12-27), UPS-002, upstream's Core commit,
+done on the 32-bit Windows build there (2026-12-28) with one fault from
+the owner's play open, and every other milestone at "Not started".
+`main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -242,12 +243,22 @@ the game is compiled from.
   executable was built.
 
 **UPS-002 (Core on 32-bit Windows), plan accepted on 2026-12-27, its twelve
-tasks done on 2026-12-28, the owner's play to come:**
+tasks and the owner's play done on 2026-12-28, one fault open:**
 [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
 covers upstream's second commit, `9b25caee`, on the 32-bit Windows build
 only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
 2026-12-27); `main` has none of it.
 
+- The owner's play (2026-12-28, build 1368 of `ca1d565e`, from
+  `build_win\upstream-1.1.0-play`): the owner tested most of what the
+  driven play could not reach and found it working, so UPS-002 is done on
+  the 32-bit Windows build. One fault is open: after a switch from full
+  screen to a window and back, Bond's watch-raise animation at a pause
+  felt about twice as fast. It is not reproduced or traced, and whether
+  `main`'s game does it is not known; the play's log shows frames after
+  the switch on which the pacer waited 0.0 ms. The stage plan's last
+  block has what is known, and it is to be traced before the branch
+  lands.
 - The driven play (2026-12-28, `ca1d565e` on the branch): the owner
   pressed the step written as their own play, so the session drove the
   branch's game hidden with the harness's switches beside a copy of

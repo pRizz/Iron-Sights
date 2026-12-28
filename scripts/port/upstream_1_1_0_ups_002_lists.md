@@ -445,3 +445,17 @@ verified (2026-12-28). A line with a stage's name waits for that stage.
   end of a stage
 - `embed_state_layout.py`'s `PORT` list still names `audio_stubs.c`, which
   upstream removed; harmless, to tidy with the 64-bit stage
+
+## Added by the owner's play
+
+- Open fault, to trace before the branch lands: after a switch from full
+  screen to a window and back, the watch-raise animation at a pause felt
+  about twice as fast (the owner, 2026-12-28, build 1368). Not known
+  whether `main`'s game does it. The play's log shows frames after the
+  switch on which the pacer waited 0.0 ms; the stage plan's last block
+  has what is known. Compare both games with the switch made at a pause
+  and in play, in a visible run when the owner frees the machine
+- A suspend save or load stalls a frame for a third to two thirds of a
+  second, and the sound's ten-second line then reports a low drain rate
+  ("WRONG RATE"); check on `main`'s game whether its line does the same
+  before treating it as the branch's

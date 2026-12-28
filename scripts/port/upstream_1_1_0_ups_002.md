@@ -9,9 +9,12 @@ the browser; until then those do not build on the branch.
 
 **Status:** accepted on 2026-12-27; its twelve tasks done on the 32-bit
 Windows build on 2026-12-28 ([What was done](#what-was-done)), with the
-branch at `d2fc1dbe`. The stage waits for the owner's play of the branch's
-game, from its own folder. Nothing was built at 64 bits or for another
-platform, and CI was not started on the branch.
+branch at `d2fc1dbe`. Four faults found by driving the game were fixed
+(`ca1d565e`), the owner played that build from its own folder on
+2026-12-28 and found it working, and the stage is done on the 32-bit
+Windows build with one fault from that play open (the last block of
+[What was done](#what-was-done)). Nothing was built at 64 bits or for
+another platform, and CI was not started on the branch.
 
 **One finding changes what this stage is** ([decision 1](#decisions)):
 upstream's Core commit leaves out the Options menu, the watch's settings
@@ -1156,5 +1159,41 @@ The play folder's game is now build 1368, `ca1d565e`; its saves and
 settings are as the owner's play left them. The run folders, the audit
 folders, the achievements tree and the scratch files are deleted.
 
-**Next:** the owner's play of the fixed build, then UPS-003's plan: the two
-64-bit designs.
+**The owner's play of the fixed build, 2026-12-28 (build 1368,
+`ca1d565e`): UPS-002 is done on the 32-bit Windows build, with one fault
+open.** The owner played the game from `build_win\upstream-1.1.0-play`
+and tested most of what the driven play could not reach (a controller,
+mouse look and the key actions, a suspend point, sound by ear, the
+fork's features in a mission, the settings pages, the window, the save,
+a second mission): it worked well. The play's log shows Runway played,
+a quicksave and two suspend slots written and a slot and the quicksave
+loaded in the running game, display settings changed and saved, and the
+window's place saved at the end.
+
+- **Open: the watch-raise animation after a window switch.** After
+  switching from full screen to a window and back, Bond's watch-raise
+  animation at a pause felt about twice as fast (the owner's report; the
+  owner is not sure whether `main`'s game does it too). Not reproduced
+  and not traced. What the log has: the display settings are saved at
+  about frame 28,020 with the game paused, a frame of 1,011 ms follows,
+  and on several frames after it the pacer waited 0.0 ms, where a
+  paused game's frames otherwise wait about 16 ms (60 frames a second);
+  the next ten-second stats line reads 60 frames a second again. That
+  the log's settings save is the switch, that the unpaced frames are the
+  cause, and whether `main`'s game does the same are all unknown. The
+  window switch is in upstream's SDL3 window file on the branch and the
+  pacing is the fork's. To trace, on both games, before the branch
+  lands.
+- **Seen in the log, not judged:** three of the sound's ten-second
+  lines say the device drained less than the stream's rate (x0.940 to
+  x0.975, "WRONG RATE"), each in a window that holds a suspend save or
+  load and its 336 to 640 ms frame. The earlier play's log and `main`'s
+  last log have no such line, and neither has a suspend save or load in
+  it. The owner did not report the sound. The `MODEL AUDIT` lines (40)
+  are of a kind `main`'s last log has too (10).
+
+Not covered by the play: whatever of the list the owner left out, which
+was not said; multiplayer with more than one player, 64 bits and every
+other platform, as before. CI was not started on the branch.
+
+**Next:** UPS-003's plan: the two 64-bit designs.
