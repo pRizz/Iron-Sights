@@ -38,7 +38,8 @@ WATCH_ONLY = {}
 MERGE_HELD = {
     'skip_intro: Iron Sights setting on upstream page sTweaks (port/src/port_watchpages.c)':
         "upstream 1.1.0 took Skip Intro (FORK-121) and shows it on its own Tweaks page; which page keeps the row "
-        "is settled with the menus (UPS-002 Task 8)",
+        "is the owner's to say (asked at UPS-002 Task 8), and is settled no later than upstream's Menus commit "
+        "(d3a70df8, UPS-007), which brings the folder's Tweaks page",
 }
 
 OPTION_ROW = re.compile(r'^\s*(?:TOGGLET?|ENUM[RP]|INTR|TENTHS|HUNDREDTHS|PCT)\s*\(\s*"([a-z0-9_]+)"', re.M)

@@ -12,6 +12,7 @@
 #include <snd.h>
 #include <random.h>
 #include "options.h"
+#include "ups_menus.h"   /* FORK-148 (UPS-002 Task 8): PORT_OPTLABEL_CLIP_BELOW */
 #include "watchlayout.h" /* row and column positions the watch pages and their mouse layer share */
 #include "bondview.h"
 #include "dyn.h"
@@ -475,8 +476,8 @@ Gfx * sub_GAME_7F0A4B40(Gfx *DL)
 
         textMeasure(&x, &y, buffer, pFontChars, pFontFile, 0);
         DL = textRender(DL, &D_80040B48, &D_80040B4C, buffer, pFontChars, pFontFile, 0xff0000ff, y, x, 0, 0);
-        // HACK: what is this: ((s32*)pFontChars)[0x224]
-        D_80040B4C = (D_80040B4C - ((s32*)pFontChars)[0x224]) + 1;
+        /* was ((s32 *) pFontChars)[0x224]: chars[91].height at 32 bits (LP64-005) */
+        D_80040B4C = (D_80040B4C - pFontChars[91].height) + 1;
     }
 
     return DL;
@@ -2333,8 +2334,10 @@ Gfx *draw_background_health_and_armor(Gfx *gdl, Mtx *arg1, s32 zoom_squish)
 
     sp48 = dynAllocateVertices(WATCH_BACKGROUND_VERTEX_COUNT);
     sp44 = dynAllocateVertices(WATCH_BACKGROUND_VERTEX_COUNT);
-    sp40 = dynAllocate(0xF8);
-    sp3C = dynAllocate(0xF8);
+    /* draw_watch_background (glass2.c) writes 17 commands, or 29 with the
+     * fan; 31 * sizeof(Gfx) is the N64's 0xF8 at 32 bits. */
+    sp40 = dynAllocate(31 * sizeof(Gfx));
+    sp3C = dynAllocate(31 * sizeof(Gfx));
 
     /**
      * It seems at this point in rendering the background watch arms (hour,minute,second)
@@ -2496,11 +2499,11 @@ Gfx *draw_abort_cancel_confirm(Gfx *gdl)
     s32 sp64;
     s32 sp60;
 
-    s32 pFontFile;
-    s32 pFontChars;
-    s32 sp54;
-    s32 sp50;
-    s32 sp4C;
+    struct font *pFontFile;
+    struct fontchar *pFontChars;
+    char *sp54;
+    char *sp50;
+    char *sp4C;
 
     pFontFile = ptrFontBankGothic;
     pFontChars = ptrFontBankGothicChars;
@@ -2570,14 +2573,14 @@ Gfx *draw_abort_cancel_confirm(Gfx *gdl)
 
 Gfx *draw_text_mission_status(Gfx *gdl)
 {
-    s32 txtptr_1;
-    s32 txtptr_2;
+    char *txtptr_1;
+    char *txtptr_2;
     s32 sp64;
     s32 sp60;
     s32 sp5C;
     s32 sp58;
-    s32 pFontFile;
-    s32 pFontChars;
+    struct font *pFontFile;
+    struct fontchar *pFontChars;
     s32 sp4C;
     s32 joffset;
 
@@ -2628,13 +2631,13 @@ Gfx *empty_draw_function(Gfx *gdl) {
 
 Gfx *draw_text_q_watch_v201_beta(Gfx *gdl)
 {
-    s32 txtptr;
+    char *txtptr;
     s32 sp50;
     s32 sp4C;
     s32 sp48;
     s32 sp44;
-    s32 pFontFile;
-    s32 pFontChars;
+    struct font *pFontFile;
+    struct fontchar *pFontChars;
     s32 joffset;
 
     txtptr = langGet(getStringID(LOPTIONS, OPTION_STR_2B_QWATCHVERSION_LF)); //q watch v2.01 beta
@@ -2692,8 +2695,8 @@ Gfx* draw_current_hand_item_and_ammo(Gfx* gdl) {
     s32 sp88;
     s32 sp84;
     s32 sp80;
-    s32 sp7C;
-    s32 sp78;
+    struct font *sp7C;
+    struct fontchar *sp78;
     s32 temp_v0;
     s32 sp70;
     f32 sp6C;
@@ -2974,12 +2977,12 @@ Gfx *draw_watch_inventory_page(Gfx *gdl, Mtx *param_2)
             s32 i;
             s32 textheight;
             s32 textwidth;
-            s32 pFontFile2;
-            s32 pFontChars2;
+            struct font *pFontFile2;
+            struct fontchar *pFontChars2;
             char string_builder_allocation[2000];
 
 #if defined(VERSION_JP) || defined(VERSION_EU)
-            s32 pFontFile;
+            struct font *pFontFile;
             s32 base_y;
             char formattedString[32];
 #endif
@@ -3047,9 +3050,9 @@ Gfx *draw_watch_inventory_page(Gfx *gdl, Mtx *param_2)
             {
 #if !defined(VERSION_JP) && !defined(VERSION_EU)
                 char formattedString[32];
-                s32 pFontFile;
+                struct font *pFontFile;
 #endif
-                s32 pFontChars;
+                struct fontchar *pFontChars;
                 s32 x2;
                 s32 y2;
                 char *invItemName;
@@ -3103,8 +3106,8 @@ Gfx *unused_draw_watch_inventory_page(Gfx *gdl, Mtx *param_2) {
     s32 sp5C;
     s32 sp58;
     s32 sp54;
-    s32 pFontFile;
-    s32 pFontChars;
+    struct font *pFontFile;
+    struct fontchar *pFontChars;
 
     u16 *long_name;
     s32 temp_2;
@@ -3259,6 +3262,12 @@ void watch_adjust_volume_slider(u16* outVolume) {
     } else if (joyGetButtons(PLAYER_1, L_CBUTTONS|L_TRIG|L_JPAD)) {
         adjusted_volume = adjusted_volume - WATCH_VOL_ADJUST_STEP;
     }
+#if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
+    else {   /* PORT: a touch arrow sends one press per tap; held, it moves the bar like a held D-pad */
+        extern s32 portWebTouchHeldSide(void);
+        adjusted_volume += portWebTouchHeldSide() * WATCH_VOL_ADJUST_STEP;
+    }
+#endif
 
     // Clamp stick deflection
     if (joy_x >= 0x47) {
@@ -3315,13 +3324,13 @@ Gfx *draw_fx_volume_slider(Gfx *gdl)
     cmd = gdl++;
     gDPSetRenderMode(cmd, G_RM_XLU_SURF, G_RM_XLU_SURF2);
 
-    gdl = sub_GAME_7F0A3B40(gdl, OS_K0_TO_PHYSICAL(vtx1));
+    gdl = sub_GAME_7F0A3B40(gdl, (s32 *)OS_K0_TO_PHYSICAL(vtx1));
     vtx = setup_watch_rectangles(vtx1, 0, 0, (s32) PORTWATCH_BAR_W, (s32) PORTWATCH_BAR_H, (s32) PORTWATCH_BAR_X, (s32) PORTWATCH_BAR_FX_Z);
 
-    gdl = sub_GAME_7F0A3B40(gdl, OS_K0_TO_PHYSICAL(vtx));
+    gdl = sub_GAME_7F0A3B40(gdl, (s32 *)OS_K0_TO_PHYSICAL(vtx));
     vtx = setup_watch_rectangles(vtx, 0, 0, (s32) PORTWATCH_BAR_W, (s32) PORTWATCH_BAR_H, (s32) PORTWATCH_BAR_X, (s32) PORTWATCH_BAR_FX_Z);
 
-    gdl = sub_GAME_7F0A3B40(gdl, OS_K0_TO_PHYSICAL(vtx));
+    gdl = sub_GAME_7F0A3B40(gdl, (s32 *)OS_K0_TO_PHYSICAL(vtx));
     setup_watch_rectangles(vtx, 0, 0, (s32) PORTWATCH_BAR_W, (s32) PORTWATCH_BAR_H, (s32) PORTWATCH_BAR_X, (s32) PORTWATCH_BAR_FX_Z);
 
     update_volume_slider_verts(vtx1, fvolume, 30);
@@ -3366,14 +3375,14 @@ Gfx *draw_music_volume_slider(Gfx *gdl)
     cmd = gdl++;
     gDPSetRenderMode(cmd, G_RM_XLU_SURF, G_RM_XLU_SURF2);
 
-    gdl = sub_GAME_7F0A3B40(gdl, OS_K0_TO_PHYSICAL(vtx1));
+    gdl = sub_GAME_7F0A3B40(gdl, (s32 *)OS_K0_TO_PHYSICAL(vtx1));
     vtx = setup_watch_rectangles(vtx1, 0, 0, (s32) PORTWATCH_BAR_W, (s32) PORTWATCH_BAR_H, (s32) PORTWATCH_BAR_X, (s32) PORTWATCH_BAR_MUSIC_Z);
 
 
-    gdl = sub_GAME_7F0A3B40(gdl, OS_K0_TO_PHYSICAL(vtx));
+    gdl = sub_GAME_7F0A3B40(gdl, (s32 *)OS_K0_TO_PHYSICAL(vtx));
     vtx = setup_watch_rectangles(vtx, 0, 0, (s32) PORTWATCH_BAR_W, (s32) PORTWATCH_BAR_H, (s32) PORTWATCH_BAR_X, (s32) PORTWATCH_BAR_MUSIC_Z);
 
-    gdl = sub_GAME_7F0A3B40(gdl, OS_K0_TO_PHYSICAL(vtx));
+    gdl = sub_GAME_7F0A3B40(gdl, (s32 *)OS_K0_TO_PHYSICAL(vtx));
     setup_watch_rectangles(vtx, 0, 0, (s32) PORTWATCH_BAR_W, (s32) PORTWATCH_BAR_H, (s32) PORTWATCH_BAR_X, (s32) PORTWATCH_BAR_MUSIC_Z);
 
     update_volume_slider_verts(vtx1, fvolume, 30);
@@ -3538,6 +3547,7 @@ Gfx *draw_options_labels(Gfx *gdl, s32 x, s32 y, char *text, u32 colour, s32 out
     s32 textbottom;
     s32 textwidth;
     s32 textheight;
+    s32 clipheight;
     struct font *font;
     struct fontchar *chars;
 
@@ -3545,6 +3555,10 @@ Gfx *draw_options_labels(Gfx *gdl, s32 x, s32 y, char *text, u32 colour, s32 out
     chars = ptrFontBankGothicChars;
 
     textMeasure(&textheight, &textwidth, text, chars, font, 10);
+    clipheight = textheight;
+#ifndef TARGET_N64
+    clipheight += PORT_OPTLABEL_CLIP_BELOW;
+#endif
 
     if (centre)
     {
@@ -3584,12 +3598,12 @@ Gfx *draw_options_labels(Gfx *gdl, s32 x, s32 y, char *text, u32 colour, s32 out
 
     if (!outlined)
     {
-        gdl = textRender(gdl, &textx, &y, text, chars, font, colour, textwidth, textheight, 0, 10);
+        gdl = textRender(gdl, &textx, &y, text, chars, font, colour, textwidth, clipheight, 0, 10);
     }
 
     if (outlined)
     {
-        gdl = textRenderOutlined(gdl, &textx, &y, text, chars, font, colour, outlinecolour, textwidth + 1, textheight, 0, 10);
+        gdl = textRenderOutlined(gdl, &textx, &y, text, chars, font, colour, outlinecolour, textwidth + 1, clipheight, 0, 10);
     }
 
     return gdl;
@@ -3993,7 +4007,7 @@ Gfx *sub_GAME_7F0A9AB8(Gfx *gdl)
 
 Gfx *display_text_buttons_dual_control(Gfx *gdl)
 {
-    s32 textptr_aux;
+    char *textptr_aux;
 
     gdl = microcode_constructor(gdl);
 
@@ -4186,7 +4200,7 @@ Gfx *draw_watch_controller(Gfx *gdl)
     }
     else
     {
-        gdl = watchRenderControllerOpaque(gdl, &finalmtx, 1, (s32) watchTable, &contpadnum0);
+        gdl = watchRenderControllerOpaque(gdl, &finalmtx, 1, watchTable, &contpadnum0);
     }
 
     if (controllerCheckDualControllerTypesAllowed())
@@ -4237,7 +4251,7 @@ Gfx *draw_watch_controller(Gfx *gdl)
         }
         else
         {
-            gdl = watchRenderControllerOpaque(gdl, &finalmtx, 1, (s32) (&table2), &contpadnum1);
+            gdl = watchRenderControllerOpaque(gdl, &finalmtx, 1, &table2, &contpadnum1);
         }
     }
 
@@ -4285,8 +4299,8 @@ Gfx *draw_watch_control_options_page(Gfx *gdl, Mtx *param_2) {
     s32 sp58;
     s32 sp54;
     s32 sp50;
-    s32 pFontFile;
-    s32 pFontChars;
+    struct font *pFontFile;
+    struct fontchar *pFontChars;
 
 #ifndef TARGET_N64
     /* This tab is the device picker plus the action list, except for a raphnet
@@ -4628,8 +4642,8 @@ Gfx *draw_watch_game_options_page(Gfx *gdl, Mtx *param_2) {
     s32 sp4C;
     s32 sp48;
 
-    s32 pFontFile;
-    s32 pFontChars;
+    struct font *pFontFile;
+    struct fontchar *pFontChars;
 
     gdl = draw_background_health_and_armor(gdl, param_2, 0);
 
@@ -5068,6 +5082,9 @@ Gfx *draw_watch_current_page(Gfx *gdl, Mtx *arg1, s32 watch_transitioning)
             watch_play_beep_sound();
         }
 
+#ifndef TARGET_N64
+        portPlayWatchPage((s32) watch_screen_index); /* GE_PLAYLOG: the tab drawn (port_playlog.h) */
+#endif
         switch (watch_screen_index)
         {
             case WATCH_INDEX_MISSION_STATUS:

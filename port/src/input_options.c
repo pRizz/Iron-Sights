@@ -62,6 +62,8 @@ static const InputOpt sInputOpts[] = {
     { "deadzone_outer",     OPT_INT,     INI_CLAMP, MENU_CLAMP, &s_OptDeadzoneOuter,  0, 16384,    0, 16384 },
     { "trigger_threshold",  OPT_INT,     INI_RAW,   MENU_RAW,   &s_OptTrigThreshold },
     { "stick_scale",        OPT_FLOAT,   INI_RAW,   MENU_RAW,   &s_OptStickScale,     0, 0,        0, 0,       10 },
+    { "stick_scale_look",   OPT_FLOAT,   INI_RAW,   MENU_RAW,   &s_OptStickScaleLook, 0, 0,        0, 0,       10 },
+    { "stick_scale_ads",    OPT_FLOAT,   INI_RAW,   MENU_RAW,   &s_OptStickScaleAds,  0, 0,        0, 0,       10 },
     { "twin_stick",         OPT_RETIRED },
     { "pads",               OPT_INT,     INI_RAW,   MENU_CLAMP, &s_OptPads,           0, 0,        1, 4 },
     { "rawinput",           OPT_INT,     INI_BOOL,  MENU_NONE,  &s_OptRawInput },
@@ -193,6 +195,7 @@ s32 portInputSetOption(const char *key, const char *value)
         inputOptStore(o, v);
         return 1;
     }
+    if (portTrigSdlOptionSet(key, SDL_atoi(value))) return 1; /* FORK-127 */
     if (SDL_strcmp(key, "p1_view") == 0)
     {
         s_OptP1View = (SDL_strcasecmp(value, "pad") == 0);
@@ -354,6 +357,7 @@ s32 portInputOptionGet(const char *key, s32 *out)
         *out = (o->type == OPT_FLOAT) ? (s32) (*(float *) o->ptr * (float) o->scale + 0.5f) : *(int *) o->ptr;
         return 1;
     }
+    { int32_t trig; if (portTrigSdlOptionGet(key, &trig)) { *out = trig; return 1; } } /* FORK-127 */
     sub = inputPadKey(key, &slot);
     if (sub != NULL)
     {
@@ -407,6 +411,7 @@ s32 portInputOptionSet(const char *key, s32 v)
         }
         return 1;
     }
+    if (portTrigSdlOptionSet(key, v)) return 1; /* FORK-127 */
     sub = inputPadKey(key, &slot);
     if (sub != NULL)
     {

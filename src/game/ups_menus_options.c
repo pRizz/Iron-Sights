@@ -11,6 +11,7 @@
 #include <str.h>
 #include <random.h>
 #include "options.h"
+#include "ups_menus.h"   /* FORK-148: what this file shares with upstream's options.c */
 #include "bondview.h"
 #include "bondinv.h"
 #include "dyn.h"
@@ -1901,7 +1902,7 @@ extern u16 *bondinvGetNameByIndex(s32 index);
  * for a glyph that crosses the box's bottom (its clipped rectangle's lower edge
  * is not scaled to quarter pixels), so "Quicksave" read "uicksave". The plate
  * behind a button still ends at the measured line. */
-#define PORT_OPTLABEL_CLIP_BELOW 8
+/* PORT_OPTLABEL_CLIP_BELOW, 8, is in ups_menus.h: upstream's options.c draws the labels */
 #endif
 
 /**

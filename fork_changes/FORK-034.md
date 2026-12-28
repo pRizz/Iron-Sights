@@ -87,3 +87,15 @@ Edge download verifies the local timestamp against its unchanged UTC metadata;
 manual formatter checks cover zero padding and a year boundary.
 Its gallery refresh matches all 72 views and 35 icons across two independent
 passes with zero changed image cells.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 7) a backup also takes
+`Data/Saves/midas.sav`, upstream 1.1.0's text save, and a restore replaces
+it. `save_backup.cpp` accepts that file only when the game could read a
+folder from it (no NUL byte and a `[folder1]` to `[folder4]` heading, the
+rule of `port/src/port_save_guard.c`), beside the exact 512-byte check of
+`eeprom.bin`; its `.bak` is never taken. A backup from before the text save
+removes `midas.sav`, so the next start reads the restored `eeprom.bin`.
+`test_save_transfer.sh` covers this (13 tests, 64-bit, in the container).
+The save transfer's window code is still out of the branch's build until
+its SDL2 calls are moved (Task 9), and the browser's own list of names
+(`web/src/backup.ts`) is not changed yet. The text above describes `main`.

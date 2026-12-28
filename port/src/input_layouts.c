@@ -135,7 +135,7 @@ int inputAxisInverted(SDL_Gamepad *c, SDL_GamepadAxis a)
  *   aim, Y previous gadget,
  *   B next gadget, X reload, A use (= confirm in menus), Start pause, LB / RB
  *   previous / next weapon
- *   and watch page, LS + RS click crouch toggle.
+ *   and watch page, LS click sprint toggle, RS click crouch toggle.
  *   Unbound: N64 A and B, the C buttons, the N64 D-pad, L, walk / run / toggle,
  *   crouch hold, look_* buttons.
  *   (N64 A and B would double-act with the gadget buttons, e.g. stepping back a
@@ -252,7 +252,7 @@ int inputPadLabelSwapList(SDL_Gamepad *c, char *list, size_t n)
 }
 
 /* COMPILED FALLBACK, used only when gamecontrollerdefault.txt is missing
- * (the file next to ge.exe is the real source of every layout now - see
+ * (the file next to the game executable is the real source of every layout now - see
  * inputDefaultTokens below). */
 static void inputDefaultTokensBuiltin(SDL_Gamepad *c, char tok[][16])
 {
@@ -345,20 +345,8 @@ static void inputDefaultTokensBuiltin(SDL_Gamepad *c, char tok[][16])
     DEF_BTN(DEF_PORT(PORTACT_NEXT_WEAPON), SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER); /* next weapon */
     DEF_BTN(DEF_PORT(PORTACT_PREV_INV), SDL_GAMEPAD_BUTTON_NORTH);             /* prev gadget */
     DEF_BTN(DEF_PORT(PORTACT_NEXT_INV), SDL_GAMEPAD_BUTTON_EAST);             /* next gadget */
-    DEF_BTN(DEF_PORT(PORTACT_CROUCH_TOGGLE), SDL_GAMEPAD_BUTTON_LEFT_STICK);     /* crouch toggle: LS click ... */
-    inputBindToken(t2, 16, inputPadBindButton(c, SDL_GAMEPAD_BUTTON_RIGHT_STICK), 1);
-    if (t2[0] != '-')                                          /* ... or RS click */
-    {
-        if (tok[DEF_PORT(PORTACT_CROUCH_TOGGLE)][0] == '-')
-        {
-            SDL_strlcpy(tok[DEF_PORT(PORTACT_CROUCH_TOGGLE)], t2, 16);
-        }
-        else
-        {
-            SDL_strlcat(tok[DEF_PORT(PORTACT_CROUCH_TOGGLE)], ",", 16);
-            SDL_strlcat(tok[DEF_PORT(PORTACT_CROUCH_TOGGLE)], t2, 16);
-        }
-    }
+    DEF_BTN(DEF_PORT(PORTACT_SPRINT_TOGGLE), SDL_GAMEPAD_BUTTON_LEFT_STICK);    /* sprint toggle: LS click */
+    DEF_BTN(DEF_PORT(PORTACT_CROUCH_TOGGLE), SDL_GAMEPAD_BUTTON_RIGHT_STICK);    /* crouch toggle: RS click */
     DEF_BTN(DEF_PORT(PORTACT_WATCH_PREV), SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);  /* watch prev page */
     DEF_BTN(DEF_PORT(PORTACT_WATCH_NEXT), SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER); /* watch next page */
     {   /* zoom in / out = Move stick up / down and the D-pad, as the shipped
@@ -519,6 +507,7 @@ static void inputLoadLayoutFile(const char *path, int isUser)
             else if (SDL_strncmp(term, "name=", 5) == 0) SDL_strlcpy(L->mname, term + 5, sizeof(L->mname));
             else if (SDL_strncmp(term, "name~", 5) == 0) SDL_strlcpy(L->msub, term + 5, sizeof(L->msub));
             else if (SDL_strcmp(term, "noxy") == 0)      L->noxy = 1;
+            else if (SDL_strcmp(term, "remote") == 0)    L->remote = 1;
             else if (SDL_strcmp(term, "n64") == 0)       L->isN64 = 1;
             else if (SDL_strcmp(term, "any") == 0)       SDL_strlcpy(L->mtype, "any", sizeof(L->mtype));
             else portConLogf("ge: input: gamecontrollerdefault.txt \"%s\": unknown match term \"%s\"\n", L->name, term);
@@ -535,6 +524,12 @@ static void inputLoadLayoutFile(const char *path, int isUser)
             *eq++ = '\0';
             kv = inputTrim(kv);
             eq = inputTrim(eq);
+#ifndef GE_RETROACHIEVEMENTS
+            if (SDL_strcmp(kv, "achievement_challenges") == 0)
+            {   /* FORK-136: the Standard layouts bind an action only a build with achievements has */
+                continue;
+            }
+#endif
             for (i = 0; i < PM_COUNT; i++)
             {
                 if (SDL_strcmp(kv, sPadMapNames[i]) == 0)
@@ -559,6 +554,11 @@ static int inputLayoutMatches(const PadLayout *L, SDL_Gamepad *c)
     if (name == NULL) name = "";
     if (L->mname[0] != '\0' && SDL_strcasecmp(L->mname, name) != 0) return 0;
     if (L->msub[0] != '\0' && SDL_strstr(name, L->msub) == NULL) return 0;
+#ifdef GE_TVOS
+    if (L->remote && !inputIsRemote(c)) return 0;
+#else
+    if (L->remote) return 0;   /* TV-003: no other build has a Siri Remote */
+#endif
     if (L->noxy
         && (inputPadBindButton(c, SDL_GAMEPAD_BUTTON_WEST).bindType != SDL_GAMEPAD_BINDTYPE_NONE
             || inputPadBindButton(c, SDL_GAMEPAD_BUTTON_NORTH).bindType != SDL_GAMEPAD_BINDTYPE_NONE))

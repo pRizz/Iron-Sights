@@ -231,3 +231,17 @@ and `hand_gallery.py verify` and `test_hand_gallery.py` passed. On the Apple TV,
 built from `main` at `f2b92132`, the owner found each gun's pull and break,
 one shot a pull, the automatic rattle, the reload's thuds and tick, and
 the plain trigger in a pause and the watch all working (2026-12-11).
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 6)
+`port_trigger_sdl.c` and its header call SDL3: `SDL_Gamepad`,
+`SDL_GamepadAxis`, `SDL_SendGamepadEffect` and `SDL_RumbleGamepad` (both
+answer true when sent), `SDL_GetGamepadType` and
+`SDL_GetGamepadFirmwareVersion`; `GE_TRIGGERTEST` opens the pad by the id
+SDL3 lists at the given index. The calls from the input code are in
+upstream's split files (`input_pc.c`, `input_kbm.c`, `input_options.c`),
+where the four settings are read again. Upstream 1.1.0 has its own
+DualSense trigger effects and trigger rumble (`padN_adaptive_triggers`,
+`padN_trigger_rumble`), still stand-ins at this commit; which of the two
+drives a pad is settled when upstream's arrive (UPS-006). The build and
+`test_trigger_feel.sh` pass; no controller was used in a run. The text
+above describes `main`.

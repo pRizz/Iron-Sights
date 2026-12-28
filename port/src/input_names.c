@@ -116,6 +116,39 @@ const char *portInputDeviceLabel(s32 dev)
     return label;
 }
 
+#ifdef GE_TVOS
+/** TV-004 Task 7: the menu pointer's push from player 1's remote's ring,
+ * which is the C buttons in play (front.c, port_remote.h). */
+s32 portInputRemoteRingP1(s32 *dx, s32 *dy)
+{
+    SDL_Gamepad *c = s_Pads[0];
+    int x;
+    int y;
+
+    *dx = 0;
+    *dy = 0;
+    if (c == NULL || !inputIsRemote(c)
+        || !portRemoteRingPointer(SDL_GetGamepadButton(c, SDL_GAMEPAD_BUTTON_DPAD_UP),
+                                  SDL_GetGamepadButton(c, SDL_GAMEPAD_BUTTON_DPAD_DOWN),
+                                  SDL_GetGamepadButton(c, SDL_GAMEPAD_BUTTON_DPAD_LEFT),
+                                  SDL_GetGamepadButton(c, SDL_GAMEPAD_BUTTON_DPAD_RIGHT), &x, &y))
+    {
+        return 0;
+    }
+    *dx = x;
+    *dy = y;
+    return 1;
+}
+
+/** TV-003: 1 when menu device `dev` is the Apple TV's Siri Remote. */
+s32 portInputDeviceIsRemote(s32 dev)
+{
+    const s32 slot = portInputDeviceSlot(dev);
+
+    return slot >= 0 && inputIsRemote(s_Pads[slot]);
+}
+#endif
+
 /** Raphnet adapters cannot be remapped; they keep the N64 control styles. */
 s32 portInputDeviceIsRaphnet(s32 dev)
 {
@@ -416,6 +449,12 @@ int inputPadStyle(SDL_Gamepad *gc)
 {
     SDL_GamepadType t = gc ? SDL_GetGamepadType(gc) : SDL_GAMEPAD_TYPE_STANDARD;
 
+#ifdef GE_TVOS
+    if (inputIsRemote(gc))
+    {
+        return PADSTYLE_REMOTE;
+    }
+#endif
     if (t == SDL_GAMEPAD_TYPE_PS3 || t == SDL_GAMEPAD_TYPE_PS4 || t == SDL_GAMEPAD_TYPE_PS5)
     {
         return PADSTYLE_PS;
@@ -433,6 +472,12 @@ int inputPadStyle(SDL_Gamepad *gc)
 /** What this pad calls that button, or NULL when even SDL has no name. */
 const char *inputPadButtonName(int style, SDL_GamepadButton b)
 {
+#ifdef GE_TVOS
+    if (style == PADSTYLE_REMOTE && portRemoteButtonName((int) b) != NULL)
+    {
+        return portRemoteButtonName((int) b);
+    }
+#endif
     /* SDL3 buttons are POSITIONAL (SOUTH/EAST/WEST/NORTH), so a Nintendo
      * pad's south button is its "B": the A/B and X/Y mirror below is always
      * right (SDL2's by-label default and its hint are gone). */
@@ -482,6 +527,12 @@ const char *inputPadButtonName(int style, SDL_GamepadButton b)
 /** What this pad calls that axis pushed that way. `dir` < 0 = left / up. */
 const char *inputPadAxisName(int style, SDL_GamepadAxis a, int dir)
 {
+#ifdef GE_TVOS
+    if (style == PADSTYLE_REMOTE && portRemoteAxisName((int) a, dir) != NULL)
+    {
+        return portRemoteAxisName((int) a, dir);
+    }
+#endif
     switch (a)
     {
     case SDL_GAMEPAD_AXIS_LEFTX:  return (dir < 0) ? "L stick Left" : "L stick Right";

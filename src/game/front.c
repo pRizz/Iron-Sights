@@ -58,7 +58,9 @@ extern int atoi(const char *);     /* libc; the hosted <stdlib.h> clashes with g
 #include "gbi_extension.h"
 #include "model.h"
 #include "port_game.h"
+#include "port_startup.h"
 #include "menu_internal.h"
+#include "ups_menus.h"   /* FORK-148 (UPS-002 Task 8): the fork's names for its changes below */
 
 
 /**
@@ -1351,6 +1353,20 @@ void frontUpdateControlStickPosition(void) {
         }
     }
 #endif
+#if defined(GE_TVOS) && defined(GE_VIDEO)   /* input_pc.c is video-only */
+    {   /* TV-004 Task 7: the Siri Remote's ring, the C buttons in play, moves
+         * the pointer here (port_remote.h) */
+        extern s32 portInputRemoteRingP1(s32 *dx, s32 *dy); /* input_pc.c */
+        s32 rx;
+        s32 ry;
+
+        if (portInputRemoteRingP1(&rx, &ry))
+        {
+            stickx = (s8) rx;
+            sticky = (s8) ry;
+        }
+    }
+#endif
 
 
     if (stickx < -5) {
@@ -1400,6 +1416,9 @@ void frontUpdateControlStickPosition(void) {
        * edge travel doesn't re-seat every tick. */
         extern s32 portMouseMenuPos(f32 *gx, f32 *gy, f32 left, f32 top, f32 width, f32 height);
         extern void portMouseMenuWarp(f32 gx, f32 gy, f32 left, f32 top, f32 width, f32 height);
+#ifdef GE_WEB
+        extern s32 portInputMouseLocked(void);
+#endif
         static f32 mouse_last_h = 1.0e9f; /* sentinel: first move re-seats */
         static f32 mouse_last_v;
         /* Ownership flips to the stick on any deflection and back to the mouse
@@ -1423,7 +1442,11 @@ void frontUpdateControlStickPosition(void) {
                              getPlayer_c_screenleft(), getPlayer_c_screentop(),
                              getPlayer_c_screenwidth(), getPlayer_c_screenheight()))
         {
-            if ((cursor_h_pos != mouse_last_h || cursor_v_pos != mouse_last_v) && !g_portMenuMouseOwns)
+            if ((cursor_h_pos != mouse_last_h || cursor_v_pos != mouse_last_v) && !g_portMenuMouseOwns
+#ifdef GE_WEB
+                && portInputMouseLocked() /* unlocked browser motion already is an absolute target */
+#endif
+            )
             {
                 portMouseMenuWarp(cursor_h_pos, cursor_v_pos,
                                   getPlayer_c_screenleft(), getPlayer_c_screentop(),
@@ -1508,6 +1531,18 @@ Gfx *frontDrawCursor(Gfx *DL)
      * self-expires (video.c) and frontend frames fall back to 4:3 on their own.
      * Clearing it here used to break the wide-rendered watch (pause) frames. */
 
+#ifndef TARGET_N64
+    {   /* FORK-138: over a link the system's hand pointer is up, where the reticle would be */
+        const s32 hand = portInputLinkPointer(port_front_over_link);
+
+        port_front_over_link = FALSE;
+        if (hand)
+        {
+            return DL;
+        }
+    }
+#endif
+
     option = folder_selection_screen_option_icon;
     if (option == 0) {
         image = crosshairimage;
@@ -1530,8 +1565,8 @@ Gfx *frontDrawCursor(Gfx *DL)
         if (dump && (calls++ % 61) == 0)
         {
             fprintf(stderr,
-                    "cursor: opt=%d img=%08x idx=%08x w=%d h=%d fmt=%d copyidx=%08x\n",
-                    option, (u32) image, image->index, image->width,
+                    "cursor: opt=%d img=%08" PRIxPTR " idx=%08" PRIxPTR " w=%d h=%d fmt=%d copyidx=%08" PRIxPTR "\n",
+                    option, (uintptr_t) image, image->index, image->width,
                     image->height, image->format,
                     (mainfolderimages + IMG_COPY)->index);
             fflush(stderr);
@@ -1795,6 +1830,27 @@ void interface_menu00_legalscreen(void)
     }
 #endif
     g_MenuTimer += g_ClockTimer;
+#ifdef GE_UPDATER
+    /* FORK-095: an Automatic update at launch holds the screen, showing its
+     * progress (port_startup.c); a press skips it */
+    if (portUpdateLegalHold(joyGetButtonsPressedThisFrame(PLAYER_1, ANY_BUTTON) != 0))
+    {
+        return;
+    }
+#endif
+#ifndef TARGET_N64
+    /* FORK-121 Skip Intro: the launch's legal screen leaves for the file
+     * select, at its time or at a press (port_skip_intro.h). The
+     * no-controller screen keeps its turn. */
+    if (!((joyGetControllerCount() < 1) && is_first_time_on_legal_screen)
+        && portSkipIntroLeavesLegal(is_first_time_on_main_menu, g_MenuTimer >= MENU_LEGALSCREEN_MENU_TIMER_MAX,
+                                    joyGetButtonsPressedThisFrame(PLAYER_1, ANY_BUTTON) != 0))
+    {
+        is_first_time_on_main_menu = FALSE;   /* as leaving the GoldenEye logo: the idle loop's passes are the later ones */
+        frontChangeMenu(MENU_FILE_SELECT, TRUE);
+        return;
+    }
+#endif
 
     if (g_MenuTimer >= MENU_LEGALSCREEN_MENU_TIMER_MAX)
     {
@@ -1901,16 +1957,7 @@ Gfx *constructor_menu00_legalscreen(Gfx *DL)
     }
     while (legal_text_ptr < legal_text_end);
 
-    {   /* PORT: the "Project Midas: Build ..." line, centred one line above the
-         * heading (16 units, mirroring the old offset below it). The stamp is
-         * sysstubs.c's (git commit count + build date), the same string the log
-         * prints, so it is not a lang string. */
-        char line[96];
-
-        sprintf(line, "Project Midas %s: Build %s\n", portPlatformName(), portBuildString());
-        DL = display_aligned_white_text_to_screen(DL, 220, 16, CENTER_ALIGN, CENTER_ALIGN, (u8 *) line,
-                                                  (s32) ptrFontZurichBoldChars, (s32) ptrFontZurichBold);
-    }
+    DL = portStartupAttribution(DL);
 
     return DL;
 }
@@ -2488,8 +2535,10 @@ void load_walletbond(void)
             PitemZ_entries[PROP_WALLETBOND].header,
             (s8*)PitemZ_entries[PROP_WALLETBOND].filename,
             (u8*)ptr_logo_and_walletbond_DL,
-            0xA000,
+            FRONT_WALLET_ROOM,
             0);
+        portPoolUse("wallet room", (u32)get_pc_buffer_remaining_value((u8 *)PitemZ_entries[PROP_WALLETBOND].filename),
+                        FRONT_WALLET_ROOM); /* LP64-006 Task 11 */
 
         modelCalculateRwDataLen(PitemZ_entries[PROP_WALLETBOND].header);
 
@@ -2547,7 +2596,7 @@ void frontCleanUpWalletBond(void)
 void init_menu05_fileselect(void)
 {
     s32 size = 0x6e000;
-    Gfx* DL = (s32)(ptr_logo_and_walletbond_DL) + (s32)(4096*10);
+    Gfx* DL = (Gfx *)((intptr_t)(ptr_logo_and_walletbond_DL) + (s32)(FRONT_WALLET_ROOM));
     int i;
 
     prev_keypresses = FALSE;
@@ -2562,6 +2611,7 @@ void init_menu05_fileselect(void)
     folder_selected_for_deletion = FOLDER_INVALID;
     folder_selected_for_deletion_choice = FOLDER2;
     port_filesel_options_selected = FALSE;
+    port_filesel_whatsnew_selected = FALSE;
     portDlgClose(); /* an Exit Game box left up by the idle timeout must not come back armed */
     sub_GAME_7F008DE4(&DL, &size);
     load_walletbond();
@@ -2690,6 +2740,27 @@ s32 interface_menu05_fileselect(void)
 
     if (folder_selected_for_deletion >= 0)
     {
+#ifndef TARGET_N64
+        /* PORT: a pointer press ON Cancel or Confirm answers with that one (the
+         * mouse, and the web's touch overlay, whose every tap is a press). The
+         * cursor follows here so it is where the player points; a press
+         * anywhere else keeps the choice, which starts on Cancel. */
+        frontUpdateControlStickPosition();
+        if (port_erase_box_valid
+            && joyGetButtonsPressedThisFrame(PLAYER_1, A_BUTTON | Z_TRIG | START_BUTTON) != 0)
+        {
+            s32 k;
+
+            for (k = 0; k < 2; k++)
+            {
+                if ((f32) port_erase_box[k][0] <= cursor_h_pos && cursor_h_pos <= (f32) port_erase_box[k][2]
+                    && (f32) port_erase_box[k][1] <= cursor_v_pos && cursor_v_pos <= (f32) port_erase_box[k][3])
+                {
+                    folder_selected_for_deletion_choice = k;
+                }
+            }
+        }
+#endif
         if ((joyGetButtonsPressedThisFrame(PLAYER_1, L_JPAD | L_TRIG | L_CBUTTONS) != 0) && (folder_selected_for_deletion_choice == 0))
         {
             folder_selected_for_deletion_choice = 1;
@@ -2864,11 +2935,33 @@ s32 interface_menu05_fileselect(void)
                 port_filesel_options_selected = TRUE;
                 sndPlaySfx((struct ALBankAlt_s *)g_musicSfxBufferPtr, DOOR_METAL_CLOSE_SFX, NULL);
             }
+#ifndef GE_TVOS /* TV-003 decision 2: no Exit Game on tvOS */
             else if (hit == PORT_FSBTN_EXIT)
             {
                 folder_selection_screen_option_icon = 0;
                 portDlgOpen("Are you sure?\n", "Yes\n", "No\n", 0);
                 sndPlaySfx((struct ALBankAlt_s *)g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
+            }
+#endif
+#if defined(GE_WEB) || defined(GE_SAVE_TRANSFER)
+            else if (hit == PORT_FSBTN_IMPORT || hit == PORT_FSBTN_EXPORT)
+            {
+#ifdef GE_WEB
+                extern void portWebFileMenuRequest(s32 exporting);
+                folder_selection_screen_option_icon = 0;
+                portWebFileMenuRequest(hit == PORT_FSBTN_EXPORT);
+#else
+                extern void portSaveTransferRequest(int exporting);
+                folder_selection_screen_option_icon = 0;
+                portSaveTransferRequest(hit == PORT_FSBTN_EXPORT);
+#endif
+            }
+#endif
+            else if (portWhatsNewNoticeHit(cursor_h_pos, cursor_v_pos))
+            {   /* FORK-117: the notice at the upper right, shown while lines are unread */
+                folder_selection_screen_option_icon = 0;
+                port_filesel_whatsnew_selected = TRUE;
+                sndPlaySfx((struct ALBankAlt_s *)g_musicSfxBufferPtr, DOOR_METAL_CLOSE_SFX, NULL);
             }
             else if (folder_selection_screen_option_icon != 0)
             {
@@ -2893,6 +2986,14 @@ s32 interface_menu05_fileselect(void)
         selected_folder_num = FOLDER1;
         frontChangeMenu(MENU_PORT_OPTIONS, FALSE);
         setCursorPOSforMode(0);
+
+        return 0;
+    }
+    if (port_filesel_whatsnew_selected)
+    {   /* FORK-117: the What's New page, drawn on folder 1's paper as Options is */
+        port_filesel_whatsnew_selected = FALSE;
+        selected_folder_num = FOLDER1;
+        portFileSelectOpenWhatsNew();
 
         return 0;
     }
@@ -3036,6 +3137,37 @@ Gfx *constructor_menu05_fileselect(Gfx *DL)
 
             DL = textRender(DL, &textpos.p[1], &textpos.p[0], langp, ptrFontZurichBoldChars, ptrFontZurichBold, 0xEBD879FF, viGetX(), viGetY(), 0, 0);
 
+#ifndef TARGET_N64
+            {   /* PORT: record where the two answers draw, for the tick's pointer press */
+                const s32 ay = (s32) floorFloat(folderpos2d.f[1]) + 0x32;
+                const s32 ax[2] = { (((j_text_trigger != 0) ? 0x17 : -1) + (s32) floorFloat(folderpos2d.f[0])) - 1,
+                                    (s32) floorFloat(folderpos2d.f[0]) - 0x2F };
+                char *const atext[2] = { langGet(getStringID(LTITLE, TITLE_STR_25_CONFIRM)),
+                                         langGet(getStringID(LTITLE, TITLE_STR_24_CANCEL)) };
+                s32 k;
+
+                for (k = 0; k < 2; k++)
+                {
+                    s32 aw = 0;
+                    s32 ah = 0;
+
+                    textMeasure(&ah, &aw, atext[k], ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+                    port_erase_box[k][0] = ax[k] - 1 - PORT_ERASE_HIT_PAD;
+                    port_erase_box[k][1] = ay - 1 - PORT_ERASE_HIT_PAD;
+                    port_erase_box[k][2] = ax[k] + aw + 3 + PORT_ERASE_HIT_PAD;
+                    port_erase_box[k][3] = ay + ah + PORT_ERASE_HIT_PAD;
+                }
+                if (port_erase_box[1][2] >= port_erase_box[0][0])
+                {   /* cancel (1) sits left of confirm (0), nearly touching */
+                    const s32 mid = (port_erase_box[1][2] - PORT_ERASE_HIT_PAD + port_erase_box[0][0] + PORT_ERASE_HIT_PAD) / 2;
+
+                    port_erase_box[1][2] = mid - 1;
+                    port_erase_box[0][0] = mid;
+                }
+                port_erase_box_valid = TRUE;
+            }
+#endif
+
             langp = langGet(getStringID(LTITLE, TITLE_STR_24_CANCEL)); /* cancel */
             textpos.p[1] = (s32) floorFloat(folderpos2d.f[0]) - 0x2F;
             textpos.p[0] = (s32) floorFloat(folderpos2d.f[1]) + 0x32;
@@ -3139,13 +3271,21 @@ Gfx *constructor_menu05_fileselect(Gfx *DL)
 
         setTextSpacingInverted(0);
 
-        { /* four buttons, two rows of two: every icon drawn at PORT_FSBTN_SCALE
+        { /* button grid, two rows: every icon drawn at PORT_FSBTN_SCALE
            * of the Copy icon's height (the X is a smaller texture, so it is
            * scaled to match), its label at the same scale to the right,
            * centred on its row */
+#if defined(GE_WEB) || defined(GE_SAVE_TRANSFER)
+            /* Compact columns leave SELECT FILE clear: Import/Export,
+             * Copy/Options, Erase/Exit Game. */
+            static const s32 btn_x[PORT_FSBTN_COUNT] = { 280, 360, 280, 360, 200, 200 };
+            static const s32 btn_y[PORT_FSBTN_COUNT] = { 270, 270, 298, 298, 270, 298 };
+            static const s32 btn_img[PORT_FSBTN_COUNT] = { IMG_COPY, IMG_DEL, IMG_CHECK, IMG_X, IMG_COPY, IMG_COPY };
+#else
             static const s32 btn_x[PORT_FSBTN_COUNT] = { PORT_FSBTN_X_LEFT, PORT_FSBTN_X_RIGHT, PORT_FSBTN_X_LEFT, PORT_FSBTN_X_RIGHT };
             static const s32 btn_y[PORT_FSBTN_COUNT] = { PORT_FSBTN_Y_TOP, PORT_FSBTN_Y_TOP, PORT_FSBTN_Y_BOTTOM, PORT_FSBTN_Y_BOTTOM };
             static const s32 btn_img[PORT_FSBTN_COUNT] = { IMG_COPY, IMG_DEL, IMG_CHECK, IMG_X };
+#endif
             f32 iconhalfh = (f32) (mainfolderimages + IMG_COPY)->height * 0.5f * PORT_FSBTN_SCALE;
             s32 b;
 
@@ -3153,6 +3293,16 @@ Gfx *constructor_menu05_fileselect(Gfx *DL)
             {
                 sImageTableEntry *img = mainfolderimages + btn_img[b];
                 struct rectbbox *bound = &port_filesel_btn_bound[b];
+#ifdef GE_TVOS
+                if (b == PORT_FSBTN_EXIT)
+                {   /* TV-003 decision 2: a tvOS app is left by Menu to the
+                     * Home screen, never quit, so no Exit Game; a box no
+                     * cursor is in */
+                    bound->left = 1.0f;
+                    bound->right = 0.0f;
+                    continue;
+                }
+#endif
                 /* EXTERNAL ICONS: Data/Textures/Base/option.bmp
                  * and exitgm.bmp replace the borrowed check and X when present
                  * (port_textures.c, docs/port/external-assets.md). Absent =
@@ -3173,6 +3323,10 @@ Gfx *constructor_menu05_fileselect(Gfx *DL)
                 case PORT_FSBTN_COPY:    label = langGet(getStringID(LTITLE, TITLE_STR_27_COPY));  break; /* Copy */
                 case PORT_FSBTN_ERASE:   label = langGet(getStringID(LTITLE, TITLE_STR_28_ERASE)); break; /* Erase */
                 case PORT_FSBTN_OPTIONS: label = "Options\n"; break;
+#if defined(GE_WEB) || defined(GE_SAVE_TRANSFER)
+                case PORT_FSBTN_IMPORT:  label = "Import\n"; break;
+                case PORT_FSBTN_EXPORT:  label = "Export\n"; break;
+#endif
                 default:                 label = "Exit Game\n"; break;
                 }
 
@@ -3212,9 +3366,22 @@ Gfx *constructor_menu05_fileselect(Gfx *DL)
 
         selecthalfsize.f[0] = (mainfolderimages + IMG_SEL)->width * 0.5f;
         selecthalfsize.f[1] = (mainfolderimages + IMG_SEL)->height * 0.5f;
+#ifdef GE_WEB
+        selecthalfsize.f[0] *= 0.55f;
+        selecthalfsize.f[1] *= 0.55f;
+#endif
+#ifndef TARGET_N64
+        /* Left-align about 10 menu pixels inside the leftmost folder.
+         * Anchor the edge rather than the centre, including web's smaller art. */
+        selectpos.f[0] = 40.0f + selecthalfsize.f[0];
+#endif
 
         texSelect(&DL, mainfolderimages + IMG_SEL, 4, 0, 0);
         display_image_at_position(&DL, &selectpos.f[0], &selecthalfsize.f[0], (mainfolderimages + IMG_SEL)->width, (mainfolderimages + IMG_SEL)->height, 0, 0, 1, 0xFF, 0xFF, 0xFF, 0xFF, (s32) (mainfolderimages + IMG_SEL)->level > 0, 0);
+#ifndef TARGET_N64
+        DL = portFileSelectBuildStamp(DL, (s32) (selectpos.f[0] - selecthalfsize.f[0]), (s32) (selectpos.f[1] + selecthalfsize.f[1])); /* FORK-020 */
+        DL = portWhatsNewNoticeDraw(DL);   /* FORK-117 */
+#endif
     }
 
     if (portDlgIsOpen())
@@ -3916,6 +4083,9 @@ Gfx *constructor_menu07_missionsel(Gfx *DL)
     }
 
     DL = frontAddPreviousTabText(DL);
+#ifndef TARGET_N64
+    DL = portFrontMissionCheatSummary(DL, mission_difficulty_highlighted);
+#endif
     DL = frontDrawCursor(DL);
 
     return DL;
@@ -4033,6 +4203,9 @@ void init_menu08_difficultyselect(void)
     selected_difficulty = DIFFICULTY_MULTI;
     tab_next_selected = FALSE;
     tab_prev_selected = FALSE;
+#ifndef TARGET_N64
+    portMissionRecordCardClose();   /* FORK-098 */
+#endif
     load_walletbond();
 }
 
@@ -4057,11 +4230,40 @@ void interface_menu08_difficulty(void)
     set_item_visibility_in_objinstance(walletinst[0], SW_CONFIDENTIAL, 1);
     tab_prev_highlight = FALSE;
     mission_difficulty_highlighted = DIFFICULTY_MULTI;
+#ifndef TARGET_N64
+    port_reinforcements_highlight = FALSE;
+    port_headshots_highlight = FALSE;
+    port_record_cell_difficulty = -1;
+    port_record_cell_record = -1;
+#endif
 
     if (frontCheckCursorOnPreviousTab())
     {
         tab_prev_highlight = TRUE;
     }
+#ifndef TARGET_N64
+    else if (portMissionRecordCardIsOpen())
+    {
+        /* the record card (FORK-098) takes the list's place: nothing under it */
+    }
+    else if (portReinforcementsMenuHit(cursor_h_pos, cursor_v_pos))
+    {
+        port_reinforcements_highlight = TRUE;   /* Reinforcements (FORK-081) */
+    }
+    else if (portHeadshotsMenuHit(cursor_h_pos, cursor_v_pos))
+    {
+        port_headshots_highlight = TRUE;   /* Headshots Only (FORK-083) */
+    }
+    else if (portMissionTimesCellHit(cursor_h_pos, cursor_v_pos, mission_folder_setup_entries[briefingpage].mission_num,
+                 selected_folder_num, unlockedDifficulty, &port_record_cell_difficulty, &port_record_cell_record))
+    {
+        /* a best time opens its record card (FORK-098) */
+    }
+    else if (portMissionTimesColumnsHit(cursor_h_pos, cursor_v_pos, unlockedDifficulty))
+    {
+        /* over the time columns but off a shown time: nothing (FORK-098) */
+    }
+#endif
     else if ((unlockedDifficulty >= DIFFICULTY_007) && (cursor_v_pos >= 275.0f))
     {
         mission_difficulty_highlighted = DIFFICULTY_007;
@@ -4087,6 +4289,29 @@ void interface_menu08_difficulty(void)
 
             sndPlaySfx(g_musicSfxBufferPtr, DOOR_METAL_CLOSE2_SFX, NULL);
         }
+#ifndef TARGET_N64
+        else if (port_reinforcements_highlight)
+        {   /* Reinforcements (FORK-081): the confirm press steps to the next level */
+            portReinforcementsMenuStep();
+            sndPlaySfx(g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
+        }
+        else if (port_headshots_highlight)
+        {   /* Headshots Only (FORK-083): the confirm press flips it */
+            portHeadshotsMenuStep();
+            sndPlaySfx(g_musicSfxBufferPtr, OPTION_CLICK2_SFX, NULL);
+        }
+        else if (portMissionRecordCardIsOpen())
+        {   /* any confirm off the tab closes the record card (FORK-098) */
+            portMissionRecordCardClose();
+            sndPlaySfx(g_musicSfxBufferPtr, PAPER_TURN_SFX, NULL);
+        }
+        else if (port_record_cell_difficulty >= DIFFICULTY_AGENT)
+        {   /* a best time opens its record card (FORK-098) */
+            portMissionRecordCardOpen(selected_folder_num, mission_folder_setup_entries[briefingpage].mission_num,
+                port_record_cell_difficulty, port_record_cell_record);
+            sndPlaySfx(g_musicSfxBufferPtr, PAPER_TURN_SFX, NULL);
+        }
+#endif
         else
         {
             if (mission_difficulty_highlighted >= DIFFICULTY_AGENT)
@@ -4098,6 +4323,13 @@ void interface_menu08_difficulty(void)
             }
         }
     }
+#ifndef TARGET_N64
+    else if (portMissionRecordCardIsOpen() && joyGetButtonsPressedThisFrame(PLAYER_1, B_BUTTON))
+    {   /* B closes the record card (FORK-098) before it leaves the page */
+        portMissionRecordCardClose();
+        sndPlaySfx(g_musicSfxBufferPtr, PAPER_TURN_SFX, NULL);
+    }
+#endif
     else if (joyGetButtonsPressedThisFrame(PLAYER_1, B_BUTTON))
     {
         tab_prev_selected = TRUE;
@@ -4198,6 +4430,10 @@ const struct MatchHack_front_rodata_3000 asc_D_8004F4B4 = { "\n" };
 
 Gfx *constructor_menu08_difficulty(Gfx *DL)
 {
+#ifndef TARGET_N64
+    PortMissionCheatInfo cheatInfo;
+    s32 hasCheatInfo = portMissionCheatInfo(mission_folder_setup_entries[briefingpage].mission_num, selected_folder_num, &cheatInfo);
+#endif
     u8 *text_sp3180;
     s32 unlockedDifficulty; // sp3176
     u8 *text_sp3172;
@@ -4245,6 +4481,14 @@ Gfx *constructor_menu08_difficulty(Gfx *DL)
 
     DL = microcode_constructor(DL);
     DL = print_current_solo_briefing_stage_name(DL, &stagename_struct);
+#ifndef TARGET_N64
+    if (portMissionRecordCardIsOpen())
+    {   /* a best time's record card takes the list's place (FORK-098) */
+        DL = portMissionRecordCardDraw(DL);
+        DL = frontAddPreviousTabText(DL);
+        return frontDrawCursor(DL);
+    }
+#endif
 
     //  "DIFFICULTY:\n"
     text_sp3180 = langGet(getStringID(LTITLE, TITLE_STR_35_DIFFICULTY));
@@ -4254,12 +4498,23 @@ Gfx *constructor_menu08_difficulty(Gfx *DL)
 
     if (mission_difficulty_highlighted >= 0)
     {
+#ifndef TARGET_N64
+        /* the box also covers the row's best times and, on the cheat's
+         * row, its badge below the name (drawn at row y + 194, 0.6 scale;
+         * FORK-083) */
+        const s32 rowRight = PORT_MISSION_TIMES_ROW_RIGHT;
+        const s32 rowBottom = (mission_difficulty_highlighted * 0x1E)
+            + (hasCheatInfo && cheatInfo.difficulty == mission_difficulty_highlighted ? 0xCB : 0xC3);
+#else
+        const s32 rowRight = 0xF0;
+        const s32 rowBottom = (mission_difficulty_highlighted * 0x1E) + 0xC3;
+#endif
         DL = microcode_constructor_related_to_menus(
             DL,
             0x7E - (j_text_trigger ? 0x32 : 0),
             (mission_difficulty_highlighted * 0x1E) + 0xB2,
-            0xF0,
-            (mission_difficulty_highlighted * 0x1E) + 0xC3,
+            rowRight,
+            rowBottom,
             0x32);
     }
 
@@ -4320,11 +4575,24 @@ Gfx *constructor_menu08_difficulty(Gfx *DL)
             x = 0x96;
             y = (i * 0x1E) + 0xB4;
             DL = frontPrintText(DL, &x, &y, text_sp160, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
+#ifndef TARGET_N64
+            if (hasCheatInfo && cheatInfo.difficulty == i) {
+                char badge[64];
+                const s32 bx = 150, by = (i * 0x1E) + 194;
+                snprintf(badge, sizeof(badge), "%s %02d:%02d",
+                    cheatInfo.earned ? "CHEAT UNLOCKED" : cheatInfo.available ? "CHEAT AVAILABLE" : "CHEAT TARGET",
+                    cheatInfo.seconds/60, cheatInfo.seconds%60);
+                DL = portFrontPaperText(DL, badge, bx, by, 0.60f, portMissionCheatColor(&cheatInfo));
+            }
+#endif
         }
     }
 
     DL = frontAddPreviousTabText(DL);
 
+#ifdef TARGET_N64
+    /* The port shows best times instead: a checkmark heads that column
+     * (port_mission_times.c, FORK-083). */
     /**
      * Draw the checkmark for completed difficulties.
     */
@@ -4345,7 +4613,18 @@ Gfx *constructor_menu08_difficulty(Gfx *DL)
             display_image_at_position(&DL, &xypos, &halfedxy, image->width, image->height, 0, 0, 1, 0xB4, 0, 0, 0xFF, image->level > 0, 0);
         }
     }
+#endif
 
+#ifndef TARGET_N64
+    DL = portMissionBestTimesDraw(DL, mission_folder_setup_entries[briefingpage].mission_num, selected_folder_num, unlockedDifficulty,
+        port_record_cell_difficulty, port_record_cell_record);   /* FORK-098: the cell under the cursor */
+    /* The cheat footer only when its target row is locked: otherwise that
+     * row's own badge says the same (FORK-083). */
+    if (hasCheatInfo && cheatInfo.difficulty > DIFFICULTY_AGENT && unlockedDifficulty < cheatInfo.difficulty)
+        DL = portFrontMissionCheatSummary(DL, mission_folder_setup_entries[briefingpage].mission_num);
+    DL = portReinforcementsMenuDraw(DL, port_reinforcements_highlight);   /* FORK-081 */
+    DL = portHeadshotsMenuDraw(DL, port_headshots_highlight);   /* FORK-083 */
+#endif
     DL = frontDrawCursor(DL);
 
     return DL;
@@ -6679,25 +6958,25 @@ void init_menu0f_mpcharsel(void)
         // upper left
         if (mpcharselimages[selected_photo * 4 + 0].index < (u32)(MAX_TEXTURES - 1))
         {
-            texLoadFromTextureNum(mpcharselimages[selected_photo * 4 + 0].index, 0);
+            texLoadFromTextureNum((s32) mpcharselimages[selected_photo * 4 + 0].index, 0);
         }
 
         // upper right
         if (mpcharselimages[selected_photo * 4 + 1].index < (u32)(MAX_TEXTURES - 1))
         {
-            texLoadFromTextureNum(mpcharselimages[selected_photo * 4 + 1].index, 0);
+            texLoadFromTextureNum((s32) mpcharselimages[selected_photo * 4 + 1].index, 0);
         }
 
         // lower left
         if (mpcharselimages[selected_photo * 4 + 2].index < (u32)(MAX_TEXTURES - 1))
         {
-            texLoadFromTextureNum(mpcharselimages[selected_photo * 4 + 2].index, 0);
+            texLoadFromTextureNum((s32) mpcharselimages[selected_photo * 4 + 2].index, 0);
         }
 
         // lower right
         if (mpcharselimages[selected_photo * 4 + 3].index < (u32)(MAX_TEXTURES - 1))
         {
-            texLoadFromTextureNum(mpcharselimages[selected_photo * 4 + 3].index, 0);
+            texLoadFromTextureNum((s32) mpcharselimages[selected_photo * 4 + 3].index, 0);
         }
     }
 
@@ -9710,14 +9989,19 @@ void load_briefing_text_for_stage(void)
     }
 
     // what is this
-    temp_s0 = (s32)(ptr_logo_and_walletbond_DL) + (s32)(4096*10);
+    temp_s0 = (Gfx *)((intptr_t)(ptr_logo_and_walletbond_DL) + (s32)(FRONT_WALLET_ROOM));
 
     // alright
     argg = 0x200;
     ptrbriefingdata = _fileNameLoadToAddr(mission_folder_setup_entries[briefingpage].briefing_name_ptr, FILELOADMETHOD_DEFAULT, (u8 *) temp_s0, argg);
 
     // what is this
+#ifndef TARGET_N64
+    /* the step per width, which the layout probe checks (port_briefing_span.h) */
+    temp_s0 = (Gfx *) ((u8 *) temp_s0 + PORT_BRIEFING_FILE_STEP(argg));
+#else
     temp_s0 += argg / 8;
+#endif
 
     // what is this
     argg *= 879;
@@ -10231,6 +10515,9 @@ void init_menu0D_missioncomplete(void)
 {
     tab_next_selected = 0;
     tab_prev_selected = 0;
+#ifndef TARGET_N64
+    portHitMapZoomSet(FALSE);
+#endif
     load_walletbond();
     load_briefing_text_for_stage();
     if (g_NewCheatUnlocked)
@@ -10271,6 +10558,14 @@ void interface_menu0D_missioncomplete()
         }
     }
 
+#ifndef TARGET_N64
+    /* FORK-048: a press on the hit map, or off the tabs while it is open, is the map's */
+    if (portHitMapDebriefInput(tab_prev_highlight || frontCheckCursorOnNextTab(), &tab_next_highlight))
+    {
+        /* the map opened or closed */
+    }
+    else
+#endif
     if (joyGetButtonsPressedThisFrame(PLAYER_1, START_BUTTON|Z_TRIG|A_BUTTON))
     {
         if (tab_next_highlight)
@@ -10294,7 +10589,12 @@ void interface_menu0D_missioncomplete()
     set_item_visibility_in_objinstance(walletinst[0], SW_TABS, 1);
     set_item_visibility_in_objinstance(walletinst[0], SW_PAPER, 1);
     set_item_visibility_in_objinstance(walletinst[0], SW_OHMSS, 1);
+#ifndef TARGET_N64
+    /* FORK-048: the hit map's closer look drops the stamp across it */
+    set_item_visibility_in_objinstance(walletinst[0], SW_CLASSIFIED, !portHitMapZoomed());
+#else
     set_item_visibility_in_objinstance(walletinst[0], SW_CLASSIFIED, 1);
+#endif
     frontUpdateControlStickPosition();
 
     if (tab_next_selected)
@@ -10404,6 +10704,15 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
         allhits = 1;
     }
     DL = print_current_solo_briefing_stage_name(DL, stagename);
+#ifndef TARGET_N64
+    if (portHitMapZoomed())
+    {   /* FORK-048: the hit map's closer look takes the statistics' place */
+        DL = portHitMapDebriefDraw(DL, headshots + bodyshots + limbshots);
+        DL = frontAddNextTabText(DL);
+        DL = frontAddPreviousTabText(DL);
+        return frontDrawCursor(DL);
+    }
+#endif
 
     text = langGet(getStringID(LTITLE, TITLE_STR_104_STATS)); //STATISTICS:*
     x = 0x37;
@@ -10413,6 +10722,10 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
     x2 = 0;
     y2 = 0;
     textMeasure(&y2, &x2, text, ptrFontZurichBoldChars, ptrFontZurichBold, 0);
+#ifndef TARGET_N64
+    DL = portHeadshotsDebriefDraw(DL, 0x37 + x2, 0x8F);   /* Headshots Only (FORK-083) */
+    DL = portMissionRecordDebriefDraw(DL, 0x37 + x2, 0x8F);   /* NEW RECORD, or the time off the best (FORK-098) */
+#endif
 
     text = langGet(getStringID(LTITLE, TITLE_STR_105_TIME)); //Time:*
     x = 0x37;
@@ -10452,11 +10765,13 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
     }
     x = 0x82;
     y = 0xA7;
+    PORT_HITMAP_TEXT(STATS, x, stagename);
     DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
 
     if (g_NewCheatUnlocked) {
         stagename[0] = '\0';
         sprintf(stagename, "     [%s]", langGet(getStringID(LTITLE, TITLE_STR_275_NEWCHEATAVAILABLE))); //New Cheat Available
+        PORT_HITMAP_TEXT(STATS, x, stagename);
         DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xA00000FF, viGetX(), viGetY(), 0, 0);
     }
 
@@ -10470,6 +10785,7 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
         sprintf(stagename, "%02d:%02d", targettime / 60, targettime % 60);
         x = 0x82;
         y = y2 + 0xA9;
+        PORT_HITMAP_TEXT(STATS, x, stagename);
         DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
         if (besttime >= 0) {
             if (besttime < 0x3FF) {
@@ -10489,6 +10805,7 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
                 else {
                     sprintf(stagename, "");
                 }
+                PORT_HITMAP_TEXT(STATS, x, stagename);
                 DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
             }
         }
@@ -10519,6 +10836,7 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
                 }
                 x = 0x82;
                 y = y2 + 0xA9;
+                PORT_HITMAP_TEXT(STATS, x, stagename);
                 DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
             }
         }
@@ -10538,6 +10856,7 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
     sprintf(stagename, "%.1f%%",  hitPct);
     x = 0x82;
     y = 0xCC;
+    PORT_HITMAP_TEXT(STATS, x, stagename);
     DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
 
 
@@ -10553,9 +10872,17 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
     }
     x = 0xBE;
     y = 0xDC;
+    PORT_HITMAP_TEXT(WEAPON, x, stagename);
     DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
 
-
+#ifndef TARGET_N64
+    if (portHitMapDebriefDrawn())
+    {   /* FORK-048: the counts in one column, leaving the corner to the hit map */
+        DL = portHitMapDebriefCounts(DL, shotsfired, killcount, headshots, bodyshots, limbshots, reg5 + reg4, allhits);
+    }
+    else
+#endif
+    {
     text = langGet(getStringID(LTITLE, TITLE_STR_108_SHOTTOTAL)); //Shot total:*
     x = 0x37;
     y = 0xF4;
@@ -10615,7 +10942,14 @@ Gfx *constructor_menu0D_missioncomplete(Gfx *DL)
     x = 0x82;
     y = y2 + 0xF4;
     DL = frontPrintText(DL, &x, &y, stagename, ptrFontZurichBoldChars, ptrFontZurichBold, 0xFF, viGetX(), viGetY(), 0, 0);
+#ifndef TARGET_N64
+    DL = portMissionRecordDebriefVitalsDraw(DL, y2);   /* ending health and armor (FORK-098) */
+#endif
+    }
 
+#ifndef TARGET_N64
+    DL = portHitMapDebriefDraw(DL, headshots + bodyshots + limbshots); /* FORK-048 */
+#endif
 
     DL = frontAddNextTabText(DL);
     DL = frontAddPreviousTabText(DL);
@@ -10975,7 +11309,7 @@ Gfx *constructor_menu16_nocontrollers(Gfx *DL)
     s32 x2;
     s32 x;
     s32 y;
-    s32 text;
+    char *text;
     s32 conConnected = joyGetConnectedControllers();
     s32 numContCon = 0;
 
@@ -11277,7 +11611,7 @@ void init_menu18_displaycast(void)
 #else
     modelSetAnimPlaySpeed(cast_model, 0.5f, 0);
 #endif
-    modelSetAnimation(cast_model, animation_table_ptrs1[intro_animation_table[randomly_selected_intro_animation].animID], flip, intro_animation_table[randomly_selected_intro_animation].startframeoffset, intro_animation_table[randomly_selected_intro_animation].playback_speed, 0.0f);
+    modelSetAnimation(cast_model, (ModelAnimation *)animation_table_ptrs1[intro_animation_table[randomly_selected_intro_animation].animID], flip, intro_animation_table[randomly_selected_intro_animation].startframeoffset, intro_animation_table[randomly_selected_intro_animation].playback_speed, 0.0f);
 
     g_MenuTimer = 0;
     cast_camera_dist_start = ((((f32) ((u32) randomGetNext())) * (1.0f / U32_MAX)) * 80.0f) + 70.0f;
@@ -11858,6 +12192,9 @@ Gfx * constructor_menu19_spectrum(Gfx * DL)
 
 void frontChangeMenu(MENU menu, s32 reload)
 {
+#ifndef TARGET_N64
+    portPlayLog("menu", menu); /* GE_PLAYLOG (port_playlog.h) */
+#endif
     if ((menu == MENU_RUN_STAGE) || (menu == MENU_SPECTRUM_EMU))
     {
         is_emulating_spectrum = TRUE;
@@ -11913,6 +12250,8 @@ void menu_init(void)
             portPlayerOptsApplyOnce();
         }
     }
+    portIconStageFrontTick();   /* FORK-019: the icon stage is over once menus tick */
+    portSoakLaunchTick();
     portDirectLaunchTick();
     portDirectLaunchMpTick();
     portDirectLaunchDemoTick();
@@ -11924,6 +12263,7 @@ void menu_init(void)
         }
     }
     portMenuHarnessTick();
+    { extern void portHitMapProbeMenu(s32 menu); portHitMapProbeMenu(current_menu); } /* GE_HITMAP_PROBE */
 #ifdef GE_VIDEO
     { /* A mouse aim press (right button by default) acts as B, the "back",
        * in every frontend menu; pad and keyboard R are untouched. */
@@ -12133,12 +12473,34 @@ void menu_init(void)
         }
         portInputP1ClaimWindow(intro);
     }
+    {   /* FORK-054: the 3D intro logos draw with at least 4x MSAA (gfx_pc.cpp) */
+        extern void gfx_set_intro_logo_aa(s32 on);
+
+        gfx_set_intro_logo_aa(current_menu == MENU_NINTENDO_LOGO || current_menu == MENU_RAREWARE_LOGO);
+    }
 #endif
 
     {   /* profiles save themselves (port_profiles.c AUTOSAVE): a change that
          * has settled, or everything at once as a stage starts */
         portProfileAutoSave(current_menu == MENU_RUN_STAGE);
     }
+
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    {   /* TV-003: the remote's Menu reaches the Home screen where the game
+         * has no back of its own (port_tvos.h) */
+        extern void portTvosAllowHomeMenu(int allow);
+        extern int portTvosHomeMenuAllowed(int intro_screen, int files_idle);
+        extern int portIconStageBusy(void);
+        /* FORK-019: the icon stage's progress screen counts as an intro
+         * screen: the game reads no input under it, so Menu leaves */
+        const s32 intro = (current_menu >= MENU_LEGAL_SCREEN && current_menu <= MENU_GOLDENEYE_LOGO)
+                          || portIconStageBusy();
+        const s32 filesIdle = current_menu == MENU_FILE_SELECT && folder_selection_screen_option_icon == 0
+                              && folder_selected_for_deletion < 0 && !portDlgIsOpen();
+
+        portTvosAllowHomeMenu(portTvosHomeMenuAllowed(intro, filesIdle));
+    }
+#endif
 
     switch(current_menu) {
         case MENU_LEGAL_SCREEN:           interface_menu00_legalscreen();           break;
@@ -12172,7 +12534,12 @@ void menu_init(void)
 #ifdef GE_VIDEO
             frontStageRunningMouseReset();   /* the menu after the stage gets its entry snap */
 #endif
+#ifndef TARGET_N64
+            /* the in-process icon stage ends as an attract demo does */
+            if (interface_menu0B_runstage() || portIconStageIsCurrent() || portSoakIsCurrent())
+#else
             if (interface_menu0B_runstage())
+#endif
             {
                 port_credits_roll = FALSE;   /* a credits roll that ended here never reaches the cast parade */
                 frontChangeMenu(MENU_LEGAL_SCREEN, 1);

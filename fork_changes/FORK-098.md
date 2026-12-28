@@ -284,3 +284,21 @@ FORK-048's hit-map layout rearranges the debrief's counts.
 
   No render pass or per-frame work beyond the page's own text was added; the
   HUD BEST's lookup reads memory after the preload.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 7) the records follow
+whichever save the game uses. Upstream 1.1.0's `midas.sav` keeps a best time
+up to 59:59 and marks "completed, no time kept" apart, where the stock save
+has one value for both, its cap of 1,023 seconds. `port_mission_stats.h`
+asks `port_mission_stats.c` for the save's cap and mark
+(`portMissionStatsSaveCap`, `portMissionStatsUntimedMark`), so under
+`midas.sav` a time of 17:03 or more is shown as its time with no "+", a
+run's seconds for comparison go up to 59:59, and a completion carried over
+from the stock save with no time still reads `17:03+` where a completion
+was recorded and unplayed where a harder one left it. A first timed run
+over such a mark is a new best with nothing to compare it with. The
+headshot records keep their own cap. `port_mission_times.c`,
+`port_mission_clock.c` and `port_mission_record_card.c` print through
+`portMissionStatsPrintSeconds` and `portMissionStatsIsUntimed`.
+`test_mission_times.sh` has the new case (`testMidasSave`) and passes at
+both widths in the container; no mission was completed in a run of the
+game to see it. The text above describes `main`.

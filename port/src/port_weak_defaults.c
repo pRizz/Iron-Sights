@@ -41,6 +41,17 @@ __attribute__((weak)) void portShowErrorBox(const char *title, const char *text)
     (void) title;
     (void) text;
 }
+#if defined(__APPLE__)
+
+/* MAC-003: no box to choose in, so the player has not chosen (video.c) */
+__attribute__((weak)) int portShowErrorBoxChoice(const char *title, const char *text, const char *choice)
+{
+    (void) title;
+    (void) text;
+    (void) choice;
+    return 0;
+}
+#endif
 
 __attribute__((weak)) void portPumpEvents(void)
 {
@@ -79,6 +90,59 @@ __attribute__((weak)) s32 portInputPadLookYP1(void)   /* input_pc.c: no pads hea
 {
     return 0;
 }
+
+/* hd_textures.cpp (native renderer builds only): the Texture Pack row's HD text (FORK-053) */
+__attribute__((weak)) const char *portTexturePackValueText(const char *text)
+{
+    return text;
+}
+
+/* open_fonts.cpp (renderer builds only): register a ROM glyph for the open fonts (FORK-050) */
+__attribute__((weak)) void portOpenFontsGlyph(int font, int ch, const unsigned char *pixels, int width, int height, int baseline)
+{
+    (void) font; (void) ch; (void) pixels; (void) width; (void) height; (void) baseline;
+}
+
+/* enhanced_fonts.cpp (renderer builds only): register a ROM glyph for the Enhanced fonts (FORK-052) */
+__attribute__((weak)) void portEnhancedFontsGlyph(int font, int ch, const unsigned char *pixels, int width, int height,
+                                                  int baseline, int kerningindex, const int *kerning)
+{
+    (void) font; (void) ch; (void) pixels; (void) width; (void) height; (void) baseline; (void) kerningindex; (void) kerning;
+}
+
+/* hd_glyphs.cpp (renderer builds only): a fork-drawn glyph's HD mask (FORK-100) */
+__attribute__((weak)) void portHdGlyphRegister(const unsigned char *pixels, int width, int height, const unsigned char *hd)
+{
+    (void) pixels; (void) width; (void) height; (void) hd;
+}
+
+/* enhanced_fonts_download.cpp (renderer builds only): the Enhanced fonts' download (FORK-052) */
+__attribute__((weak)) int portEnhancedFontsState(void) { return 5; /* PORT_EFONTS_UNSUPPORTED */ }
+__attribute__((weak)) void portEnhancedFontsProgress(int *done, int *total) { if (done) *done = 0; if (total) *total = 0; }
+__attribute__((weak)) const char *portEnhancedFontsError(void) { return ""; }
+__attribute__((weak)) void portEnhancedFontsDownload(void) {}
+__attribute__((weak)) void portEnhancedFontsCancel(void) {}
+__attribute__((weak)) void portEnhancedFontsPump(void) {}
+__attribute__((weak)) void portEnhancedFontsSetDirectory(const char *directory) { (void) directory; }
+__attribute__((weak)) void portEnhancedFontsRecount(void) {}
+__attribute__((weak)) void portEnhancedFontsRemove(void) {}
+__attribute__((weak)) int portEnhancedFontsJustInstalled(void) { return 0; }
+__attribute__((weak)) const char *portEnhancedFontsInfoLine(int i) { (void) i; return NULL; }
+
+/* hd_textures_download.cpp (native renderer builds only): the HD textures' download (FORK-053) */
+__attribute__((weak)) int portHdTexturesState(void) { return 5; /* PORT_HDTEX_UNSUPPORTED */ }
+__attribute__((weak)) void portHdTexturesSetDirectory(const char *directory) { (void) directory; }
+__attribute__((weak)) void portHdTexturesProgress(int *done, int *total) { if (done) *done = 0; if (total) *total = 0; }
+__attribute__((weak)) const char *portHdTexturesError(void) { return ""; }
+__attribute__((weak)) void portHdTexturesDownload(void) {}
+__attribute__((weak)) void portHdTexturesCancel(void) {}
+__attribute__((weak)) void portHdTexturesRecount(void) {}
+__attribute__((weak)) void portHdTexturesRemove(void) {}
+__attribute__((weak)) int portHdTexturesJustInstalled(void) { return 0; }
+__attribute__((weak)) const char *portHdTexturesInfoLine(int i) { (void) i; return NULL; }
+__attribute__((weak)) int portTexturePackCustomCount(void) { return -1; }
+__attribute__((weak)) const char *portTexturePackFolder(void) { return ""; }
+__attribute__((weak)) void portOpenFolder(const char *path) { (void) path; }
 
 __attribute__((weak)) s32 portWatchStatic(void)   /* video.c: [display] watch_static, vanilla on */
 {
@@ -613,6 +677,7 @@ __attribute__((weak)) s32 portInputOptionSet(const char *key, s32 value)
 }
 
 extern s32 portConIsOpen(void); /* port_console.c - always linked */
+extern int portIconStageBusy(void); /* weapon_cache.cpp, or port_icon_stubs.c */
 
 /** Weak defaults: no SDL headless, so there are no input devices to pick
  * between - the watch's Controller page offers mouse and keyboard only and
@@ -770,6 +835,13 @@ __attribute__((weak)) s32 portMouseMenuPos(f32 *gx, f32 *gy, f32 left, f32 top, 
     (void) top;
     (void) width;
     (void) height;
+    return 0;
+}
+
+/* FORK-138: input_pc.c's, where there is a window; here the reticle is always drawn */
+__attribute__((weak)) int portInputLinkPointer(int over)
+{
+    (void) over;
     return 0;
 }
 
@@ -1089,6 +1161,12 @@ __attribute__((weak)) s32 portIniWriteStrs(const char *section, const char *cons
 __attribute__((weak)) s32 portCrosshairColor(void)
 {
     return -1;
+}
+
+__attribute__((weak)) s32 portPlayerCrosshairColor(s32 player)
+{
+    (void)player;
+    return portCrosshairColor();
 }
 
 /* GLOBAL VOLUMES: headless has no midas.ini, so full volume - the vanilla

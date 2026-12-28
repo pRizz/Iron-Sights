@@ -61,6 +61,8 @@
 #define SAVE_SLOTS (SAVE_DIFFS + 2)   /* + the LTK and DLTK presets: slots 3 and 4, never a
                                        * DIFFICULTY (the difficulty API stops at SAVE_DIFFS) */
 
+#include "port_save_guard.h"   /* FORK-148: the damaged-save guard */
+
 extern const char *portRootPath(const char *name);   /* main.c */
 extern void portConLogf(const char *fmt, ...);         /* port_console.c */
 
@@ -215,7 +217,9 @@ s32 portSaveLoad(save_data *saves, s32 *selected_bond)
     char line[320];
     s32 folder = -1;
     s32 f;
-    FILE *fp = fopen(savePath(""), "r");
+    /* FORK-148 (UPS-002 decision 3): a damaged file is set aside and its .bak read, never loaded
+     * as four empty folders (port_save_guard.c); upstream opens the file directly */
+    FILE *fp = portSaveGuardOpen(savePath(""));
 
     if (fp == NULL)
     {

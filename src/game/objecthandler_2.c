@@ -2,6 +2,8 @@
 #include "port_util.h" /* portEnv*: cached environment switches */
 #include <stdio.h>
 #include <stdlib.h> /* getenv: GE_INLINESWAP / GE_ROMDBG inline-texture diagnostics */
+#include "romdata.h"
+#include "port_lp64.h" /* LP64-003: portLp64RequireConverter */
 #include "chrobjdata.h"
 #include "image.h"
 #include "math_asinfacosf.h"
@@ -13,6 +15,10 @@
 #include "objecthandler.h"
 #include "quaternion.h"
 #include "tex.h"
+#if IS_64_BIT
+#include "port_hostptr.h" /* LP64-005: PORT_WORD_IS_HOST */
+#include "port_gdl_store.h" /* LP64-006 Task 11b: the converted lists' blocks */
+#endif
 /* PORT: these declare functions this file called undeclared (implicit int on 64-bit) */
 #include <string.h>
 #include "port_game.h"
@@ -44,6 +50,7 @@
  * and the loads that followed crawled until the stall watchdog closed the game
  * (crash report 37ec6be6, 2026-12-05).
  */
+#if !IS_64_BIT
 static Gfx *portConvertModelGdl(Gfx *src, struct texpool *pool)
 {
     s32 n = 0;
@@ -92,6 +99,7 @@ static Gfx *portConvertModelGdl(Gfx *src, struct texpool *pool)
     texLoadFromGdl(src, n * (s32)sizeof(Gfx), dst, pool);
     return dst;
 }
+#endif
 
 /* Persistent texture pool for compiled-in model files, whose texture loads and
  * G_SETTEX expansions run once per file and bake data pointers in permanently.
@@ -104,8 +112,8 @@ struct texpool *portModelTexPool(void)
 {
     if (s_ModelArena == NULL)
     {
-        s_ModelArena = portAllocHigh(0x400000); /* pool pointers bake into DLs */
-        texInitPool(&s_ModelPool, s_ModelArena, 0x400000);
+        s_ModelArena = portAllocHigh(IS_64_BIT ? 0x444140 : 0x400000); /* pool pointers bake into DLs */
+        texInitPool(&s_ModelPool, s_ModelArena, IS_64_BIT ? 0x444140 : 0x400000); /* LP64-006 Task 11: 64-bit size twice the 2,236,576-byte peak */
     }
     return &s_ModelPool;
 }
@@ -128,11 +136,11 @@ void sub_GAME_7F0762E0(ModelFileHeader *objheader, u8 *name, u8 *dst, struct tex
     s32 romremaining;
     Gfx *gdl;
     s32 pcremaining;
-    u32 replacementgdl;
+    uintptr_t replacementgdl;
     ModelNode *curnode;
     Gfx *curgdl;
-    s32 delta;
-    s32 filedata;
+    intptr_t delta;
+    u8 *filedata;
     s32 filenum;
 
     /* Compiled-in models already hold real host pointers, so skip the N64
@@ -144,6 +152,11 @@ void sub_GAME_7F0762E0(ModelFileHeader *objheader, u8 *name, u8 *dst, struct tex
      * pre-replacement pointer. */
     texLoadFromModelFileHeader(objheader, portModelTexPool());
     buffer = portModelTexPool();
+#if IS_64_BIT
+    /* LP64-006 Task 11b: this image stands where another model's nodes were,
+     * so the blocks those nodes pointed at are given back (port_gdl_store.h) */
+    portModelGdlImageLoaded(objheader->Switches, (u32) get_pc_remaining_buffer_for_index(fileGetIndex(name)), dst != NULL);
+#endif
 
     node = NULL;
     gdl = NULL;
@@ -157,15 +170,19 @@ void sub_GAME_7F0762E0(ModelFileHeader *objheader, u8 *name, u8 *dst, struct tex
         curgdl = gdl;
         modelIterateDisplayLists(objheader, &node, &gdl);
 
+#if IS_64_BIT
+        replacement = portModelGdlConvert(curnode, curgdl, buffer);
+#else
         replacement = portConvertModelGdl(curgdl, buffer);
+#endif
         if (replacement != NULL)
         {
-            modelNodeReplaceGdl((u32) objheader, curnode, curgdl, replacement);
+            modelNodeReplaceGdl(objheader, curnode, curgdl, replacement);
         }
     }
     return;
 
-    filedata = (s32) objheader->Switches;
+    filedata = (u8 *) objheader->Switches;
     filenum = fileGetIndex((char *) name);
 
     romremaining = get_rom_remaining_buffer_for_index(filenum);
@@ -175,14 +192,14 @@ void sub_GAME_7F0762E0(ModelFileHeader *objheader, u8 *name, u8 *dst, struct tex
 
     if (gdl != 0)
     {
-        name = (u8 *) ((pcremaining - ((s32) (((u8 *) objheader->Switches) + (((u32) gdl) & 0x00ffffff)))) + ((s32) filedata));
+        name = (u8 *) ((pcremaining - ((intptr_t) (((u8 *) objheader->Switches) + (((uintptr_t) gdl) & 0x00ffffff)))) + ((intptr_t) filedata));
         
         /* The signed lvalue cast is required for the compiler to choose the target registers. */
-        replacementgdl = (u32)*(s32 *)&gdl;
+        replacementgdl = (uintptr_t)*(intptr_t *)&gdl;
         
-        delta = ((s32) ((romremaining + filedata) - (s32) name)) - ((s32) (((u8 *) objheader->Switches) + (((u32) gdl) & 0x00ffffff)));
+        delta = ((intptr_t) ((romremaining + filedata) - (intptr_t) name)) - ((intptr_t) (((u8 *) objheader->Switches) + (((uintptr_t) gdl) & 0x00ffffff)));
         
-        texCopyGdls((Gfx *) (((u8 *) objheader->Switches) + (((u32) gdl) & 0x00ffffff)), (Gfx *) ((romremaining + filedata) - (s32) name), (s32) name);
+        texCopyGdls((Gfx *) (((u8 *) objheader->Switches) + (((uintptr_t) gdl) & 0x00ffffff)), (Gfx *) ((romremaining + filedata) - (intptr_t) name), (intptr_t) name);
 
         texLoadFromModelFileHeader(objheader, buffer);
 
@@ -196,21 +213,21 @@ void sub_GAME_7F0762E0(ModelFileHeader *objheader, u8 *name, u8 *dst, struct tex
                 
                 if (gdl != 0)
                 {
-                    name = (u8 *) (((s32) gdl) - ((s32) curgdl));
+                    name = (u8 *) (((intptr_t) gdl) - ((intptr_t) curgdl));
                 }
                 else
                 {
-                    name = (u8 *) ((((s32) (filedata + pcremaining)) - ((s32) objheader->Switches)) - (((u32) curgdl) & 0x00ffffff));
+                    name = (u8 *) ((((intptr_t) (filedata + pcremaining)) - ((intptr_t) objheader->Switches)) - (((uintptr_t) curgdl) & 0x00ffffff));
                 }
                 
-                modelNodeReplaceGdl((u32) objheader, curnode, curgdl, (Gfx *) replacementgdl);
+                modelNodeReplaceGdl(objheader, curnode, curgdl, (Gfx *) replacementgdl);
                 
-                replacementgdl += texLoadFromGdl( (Gfx *) ((((u8 *) objheader->Switches) + (((u32) curgdl) & 0x00ffffff)) + delta), (s32) name, (Gfx *) (((u8 *) objheader->Switches) + (replacementgdl & 0x00ffffff)), buffer);
+                replacementgdl += texLoadFromGdl( (Gfx *) ((((u8 *) objheader->Switches) + (((uintptr_t) curgdl) & 0x00ffffff)) + delta), (intptr_t) name, (Gfx *) (((u8 *) objheader->Switches) + (replacementgdl & 0x00ffffff)), buffer);
             } 
             while (node != 0);
         }
 
-        name = (u8 *) (((s32) (((u8 *) objheader->Switches) + (replacementgdl & 0x00ffffff))) - filedata);
+        name = (u8 *) ((((u8 *) objheader->Switches) + (replacementgdl & 0x00ffffff)) - filedata);
 
         {
             /* The rewritten (texture-expanded) display lists were laid out
@@ -247,7 +264,7 @@ void sub_GAME_7F0762E0(ModelFileHeader *objheader, u8 *name, u8 *dst, struct tex
             }
         }
 
-        fileSetSize(filenum, (u8 *) filedata, (((s32) name + 0xf) & (~0xf)), dst == 0);
+        fileSetSize(filenum, (u8 *) filedata, (((intptr_t) name + 0xf) & (~0xf)), dst == 0);
     }
 }
 
@@ -297,7 +314,7 @@ static void portSwapInlineTextures(struct ModelFileHeader *objheader, u8 *fileda
 
     for (i = 0; i < objheader->numtextures; i++)
     {
-        u32 id = objheader->Textures[i].TextureID;
+        uintptr_t id = objheader->Textures[i].TextureID;
 
         if ((id >> 24) == 0x05)
         {
@@ -369,6 +386,7 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
 {
     void *filedata;
 
+    extern void portHitchNoteItem(int cat, unsigned long long us, const char *what, unsigned int id);
     const unsigned long long hitchT0 = portProfNow(); /* hitchlog.c */
 
     /* Load-hitch accounting (frametiming.c): on N64 a model with its own pool
@@ -390,8 +408,14 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
     
     objheader->Switches = (struct ModelNode **)filedata;
     
+#if IS_64_BIT
+    /* LP64-004: the switch slots are pointers, so the textures follow them by
+     * pointer stride (at 32 bits the same address as the s32 stride) */
+    objheader->Textures = (struct ModelFileTextures *) ((struct ModelNode **) filedata + objheader->numSwitches);
+#else
     // hmmmmmmmmmmmm
     objheader->Textures = (struct ModelFileTextures *)&((s32*)filedata)[objheader->numSwitches];
+#endif
     
     objheader->RootNode = (struct ModelNode *)&objheader->Textures[objheader->numtextures];
     
@@ -406,6 +430,19 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
              * path (offsets to real pointers). The inline-texture swap,
              * collision fixup and G_SETTEX expansion below then run on the
              * converted image unchanged. */
+#if IS_64_BIT
+            /* LP64-004: the file is converted into the same block at its
+             * 64-bit layout, room permitting (romfile_model.c) */
+            extern s32 romfileModelConvertWide(u8 *data, u32 filesize, u32 room, s32 numSwitches, s32 numtextures,
+                                               const char *name, u32 *commit);
+            u32 poolsz = resource_lookup_data_array[idx].poolRemaining;
+            u32 commit = poolsz;
+            const unsigned long long convT0 = portProfNow();
+            s32 converted = romfileModelConvertWide((u8 *) filedata, poolsz,
+                                                    dst != 0 ? (u32) size : fileGetCapacity(idx),
+                                                    objheader->numSwitches, objheader->numtextures,
+                                                    (const char *) name, &commit);
+#else
             const u8 *comp = romdataFileCompiled(idx);
             u32 poolsz = resource_lookup_data_array[idx].poolRemaining;
             /* the compiled blob's own root: from the compiled header's counts
@@ -418,6 +455,7 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
             s32 converted = romfileModelConvert((u8 *) filedata, poolsz,
                                                 objheader->numSwitches, objheader->numtextures,
                                                 (const char *) name, comp, compiledRoot);
+#endif
             {   /* GE_MODELTIME=1: where a model load's time goes */
                 static s32 mt = -1;
                 portEnvSet("GE_MODELTIME", &mt);
@@ -436,7 +474,11 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
              * files never allocated STAGE and skip this. */
             if (poolsz > 0)
             {
+#if IS_64_BIT
+                fileSetSize(idx, (u8 *) filedata, (commit + 0xf) & ~0xfu, dst == 0);
+#else
                 fileSetSize(idx, (u8 *) filedata, (poolsz + 0xf) & ~0xfu, dst == 0);
+#endif
             }
 
             s_portLoadConverted = converted;
@@ -493,7 +535,7 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
                 portPromoteSize = poolsz;
                 portPromoteOutOfRange = 0;
 
-                sub_GAME_7F075A90(objheader, 0x5000000, (u32) filedata);
+                sub_GAME_7F075A90(objheader, 0x5000000, (uintptr_t) filedata);
 
                 if (portPromoteOutOfRange != 0)
                 {
@@ -569,9 +611,17 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
         }
         else
         {
+            portLp64RequireConverter(PORT_LP64_MODELS); /* a compiled-in model, promoted in place */
+#if IS_64_BIT
+            {   /* LP64-004: a 64-bit build links no compiled-in model */
+                extern void sysFatalError(const char *format, ...);
+                sysFatalError("The model %s is not served from the ROM; a 64-bit build cannot read its compiled-in copy",
+                              (const char *) name);
+            }
+#endif
             /* PORT: compiled-in model data already holds real pointers, so vma
              * == fileramaddr makes the promote a no-op. */
-            sub_GAME_7F075A90(objheader, (s32) filedata, (u32) filedata);
+            sub_GAME_7F075A90(objheader, (uintptr_t) filedata, (uintptr_t) filedata);
         }
     }
     {
@@ -607,13 +657,18 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
         {
             /* texLoad replaced TextureID with the data pointer; the texture
              * number sits 8 bytes before it (portGunTexAudit, gun.c) */
-            u32 id = objheader->Textures[t].TextureID;
+            uintptr_t id = objheader->Textures[t].TextureID;
+#if IS_64_BIT
+            /* LP64-005: an inline texture's segment word is no host pointer */
+            s32 texnum = (PORT_WORD_IS_HOST(id) && id >= (u32) MAX_TEXTURES) ? *(s16 *) ((u8 *) id - 8) : (s32) id;
+#else
             s32 texnum = (id >= (u32) MAX_TEXTURES) ? *(s16 *) ((u8 *) id - 8) : (s32) id;
+#endif
 
             portHwNoteTexture(texnum, portTexRomBytes(texnum)); /* cart read + last-priced decode */
         }
     }
-    portHitchNote(1 /* models */, portProfNow() - hitchT0);
+    portHitchNoteItem(1 /* models */, portProfNow() - hitchT0, (const char *) name, 0);
 }
 
 

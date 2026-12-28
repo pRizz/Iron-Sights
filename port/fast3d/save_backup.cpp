@@ -20,9 +20,26 @@ static void require(bool condition, const char *message)
     if (!condition) throw std::runtime_error(message);
 }
 
+// FORK-148: upstream 1.1.0's campaign save, Data/Saves/midas.sav, is text. A backup takes it only
+// when the game could read a folder from it: no NUL byte and a [folder1] to [folder4] heading,
+// the rule port/src/port_save_guard.c sets a damaged save aside by.
+static bool midasSaveWhole(const std::vector<unsigned char> &bytes)
+{
+    if (std::find(bytes.begin(), bytes.end(), 0) != bytes.end()) return false;
+    const std::string text(bytes.begin(), bytes.end());
+    for (size_t at = 0; at < text.size(); at = text.find('\n', at) + 1) {
+        const auto start = text.find_first_not_of(" \t", at);
+        if (start != std::string::npos && text.compare(start, 7, "[folder") == 0 && start + 8 < text.size()
+            && text[start + 7] >= '1' && text[start + 7] <= '4' && text[start + 8] == ']') return true;
+        if (text.find('\n', at) == std::string::npos) break;
+    }
+    return false;
+}
+
 bool allowedPath(const std::string &path)
 {
-    if (path == "Data/Saves/eeprom.bin" || path == "midas.ini" || path == "gamecontrolleruser.txt") return true;
+    if (path == "Data/Saves/eeprom.bin" || path == "Data/Saves/midas.sav" || path == "midas.ini"
+        || path == "gamecontrolleruser.txt") return true;
     const std::string devices = "Data/Devices/", profiles = "Data/Profiles/";
     if (path.starts_with(devices) && path.ends_with(".gedevice")) {
         const auto name = path.substr(devices.size(), path.size() - devices.size() - 9);
@@ -71,6 +88,8 @@ void validate(const Files &files)
         require(file.bytes.size() <= 256 * 1024 && total <= 4 * 1024 * 1024, "The backup is too large.");
         require(file.path != "Data/Saves/eeprom.bin" || file.bytes.size() == 512,
                 "The campaign save must contain exactly 512 bytes.");
+        require(file.path != "Data/Saves/midas.sav" || midasSaveWhole(file.bytes),
+                "The campaign save is not a save file.");
     }
 }
 

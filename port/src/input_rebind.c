@@ -492,6 +492,23 @@ s32 portInputPadCaptureTick(void)
         {
             return 0;
         }
+#ifdef GE_TVOS
+        {   /* TV-003: the remote's Menu is a pulse that cannot be held, so on
+             * the remote it ends the capture, as Escape does on a keyboard */
+            const PadBind menu = s_Pads[slot]
+                ? inputPadBindButton(s_Pads[slot], SDL_GAMEPAD_BUTTON_EAST)
+                : (PadBind) { 0 };
+            const int isMenu = menu.bindType == SDL_GAMEPAD_BINDTYPE_BUTTON
+                && menu.value.button == s_PadCap.pendBtn;
+            if (portRemoteCaptureCancels(inputIsRemote(s_Pads[slot]), isMenu ? PORT_REMOTE_BUTTON_B : -1))
+            {
+                s_PadCap.done = 1;
+                s_PadCap.token[0] = '\0';
+                portConLogf("ge: input: Menu ends the capture on player %d's remote\n", slot + 1);
+                return 1;
+            }
+        }
+#endif
         SDL_snprintf(s_PadCap.token, sizeof(s_PadCap.token), "b%d", s_PadCap.pendBtn);
         s_PadCap.done = 1;
         portConLogf("ge: input: captured %s on player %d\n", s_PadCap.token, slot + 1);

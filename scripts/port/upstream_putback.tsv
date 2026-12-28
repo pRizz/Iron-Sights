@@ -8,41 +8,41 @@ front.c#5	src/game/front.c	39	1	0	(file scope)	(file scope)		back	UPS-002 Task 4
 front.c#6	src/game/front.c	45	2	0	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#7	src/game/front.c	48	1	0	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#8	src/game/front.c	289	6	0	(file scope)	(file scope)	FORK-138	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#9	src/game/front.c	364	1	1	(file scope)	(file scope)		pending	
+front.c#9	src/game/front.c	364	1	1	(file scope)	(file scope)		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
 front.c#10	src/game/front.c	487	7	2	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#11	src/game/front.c	512	9	0	(file scope)	(file scope)	FORK-117	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#12	src/game/front.c	1084	1	1	set_cursor_to_stage_solo	src/game/front.c		pending	
-front.c#13	src/game/front.c	1091	1	1	set_cursor_pos_difficulty	src/game/front.c		pending	
-front.c#14	src/game/front.c	1267	2	2	frontCheckIfCheatIsUnlocked	src/game/front.c		pending	
-front.c#15	src/game/front.c	1292	14	0	frontUpdateControlStickPosition	src/game/front.c		pending	
-front.c#16	src/game/front.c	1341	3	0	frontUpdateControlStickPosition	src/game/front.c		pending	
-front.c#17	src/game/front.c	1365	5	1	frontUpdateControlStickPosition	src/game/front.c		pending	
-front.c#18	src/game/front.c	1449	12	0	frontDrawCursor	src/game/front.c	FORK-138	pending	
-front.c#19	src/game/front.c	1472	2	2	frontDrawCursor	src/game/front.c		pending	
-front.c#20	src/game/front.c	1742	21	0	interface_menu00_legalscreen	src/game/front.c	FORK-095 FORK-121	pending	
-front.c#21	src/game/front.c	1772	1	1	interface_menu00_legalscreen	src/game/front.c		pending	
-front.c#22	src/game/front.c	1858	1	12	constructor_menu00_legalscreen	src/game/front.c		pending	
-front.c#23	src/game/front.c	2507	1	1	load_walletbond	src/game/front.c		pending	
-front.c#24	src/game/front.c	2508	2	0	load_walletbond	src/game/front.c		pending	
-front.c#25	src/game/front.c	2574	1	1	init_menu05_fileselect	src/game/front.c		pending	
-front.c#26	src/game/front.c	2589	1	0	init_menu05_fileselect	src/game/front.c		pending	
-front.c#27	src/game/front.c	2719	21	0	interface_menu05_fileselect	src/game/front.c		pending	
-front.c#28	src/game/front.c	2865	3	0	interface_menu05_fileselect	src/game/front.c		pending	
-front.c#29	src/game/front.c	2906	1	0	interface_menu05_fileselect	src/game/front.c		pending	
-front.c#30	src/game/front.c	2912	21	0	interface_menu05_fileselect	src/game/front.c	FORK-117	pending	
-front.c#31	src/game/front.c	2963	8	0	interface_menu05_fileselect	src/game/front.c	FORK-117	pending	
+front.c#12	src/game/front.c	1084	1	1	set_cursor_to_stage_solo	src/game/front.c		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
+front.c#13	src/game/front.c	1091	1	1	set_cursor_pos_difficulty	src/game/front.c		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
+front.c#14	src/game/front.c	1267	2	2	frontCheckIfCheatIsUnlocked	src/game/front.c		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
+front.c#15	src/game/front.c	1292	14	0	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#16	src/game/front.c	1341	3	0	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#17	src/game/front.c	1365	5	1	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#18	src/game/front.c	1449	12	0	frontDrawCursor	src/game/front.c	FORK-138	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#19	src/game/front.c	1472	2	2	frontDrawCursor	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#20	src/game/front.c	1742	21	0	interface_menu00_legalscreen	src/game/front.c	FORK-095 FORK-121	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#21	src/game/front.c	1772	1	1	interface_menu00_legalscreen	src/game/front.c		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
+front.c#22	src/game/front.c	1858	1	12	constructor_menu00_legalscreen	src/game/front.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#23	src/game/front.c	2507	1	1	load_walletbond	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#24	src/game/front.c	2508	2	0	load_walletbond	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#25	src/game/front.c	2574	1	1	init_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#26	src/game/front.c	2589	1	0	init_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#27	src/game/front.c	2719	21	0	interface_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#28	src/game/front.c	2865	3	0	interface_menu05_fileselect	src/game/front.c		not-needed	UPS-002 Task 8: upstream replaced Rare's Erase prompt with its own dialog (port_filesel_erase, portDlgOpenN), so nothing sets the folder the fork's line set
+front.c#29	src/game/front.c	2906	1	0	interface_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#30	src/game/front.c	2912	21	0	interface_menu05_fileselect	src/game/front.c	FORK-117	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#31	src/game/front.c	2963	8	0	interface_menu05_fileselect	src/game/front.c	FORK-117	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#32	src/game/front.c	2983	3	0	interface_menu05_fileselect	src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#33	src/game/front.c	3048	5	0	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#34	src/game/front.c	3068	3	0	portDlgOpenN	absent at Core; later: port/src/menu_dialog.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c, the fork's portDlgOpenN as it was, until the Menus stage
 front.c#35	src/game/front.c	3115	10	0	portDlgTick	absent at Core; later: port/src/menu_dialog.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c, the fork's portDlgTick as it was, until the Menus stage
-front.c#36	src/game/front.c	3353	31	0	constructor_menu05_fileselect	src/game/front.c		pending	
-front.c#37	src/game/front.c	3464	1	1	constructor_menu05_fileselect	src/game/front.c		pending	
-front.c#38	src/game/front.c	3467	7	0	constructor_menu05_fileselect	src/game/front.c		pending	
+front.c#36	src/game/front.c	3353	31	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#37	src/game/front.c	3464	1	1	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#38	src/game/front.c	3467	7	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#39	src/game/front.c	3470	1	0	constructor_menu05_fileselect	src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#40	src/game/front.c	3477	10	0	constructor_menu05_fileselect	src/game/front.c		pending	
-front.c#41	src/game/front.c	3498	4	0	constructor_menu05_fileselect	src/game/front.c		pending	
-front.c#42	src/game/front.c	3591	9	0	constructor_menu05_fileselect	src/game/front.c		pending	
-front.c#43	src/game/front.c	3594	4	0	constructor_menu05_fileselect	src/game/front.c	FORK-020 FORK-117	pending	
+front.c#40	src/game/front.c	3477	10	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#41	src/game/front.c	3498	4	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#42	src/game/front.c	3591	9	0	constructor_menu05_fileselect	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#43	src/game/front.c	3594	4	0	constructor_menu05_fileselect	src/game/front.c	FORK-020 FORK-117	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#44	src/game/front.c	3615	20	0	constructor_menu05_fileselect	src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#45	src/game/front.c	3948	27	2	(file scope)	(file scope)	FORK-052 FORK-053 FORK-081 FORK-082 FORK-095 FORK-103 FORK-117 FORK-136 FORK-141	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#46	src/game/front.c	3953	15	4	(file scope)	(file scope)	FORK-044 FORK-136	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
@@ -191,67 +191,67 @@ front.c#188	src/game/front.c	8718	16	2	constructor_menu1C_portsheet	absent at Co
 front.c#189	src/game/front.c	8742	1	5	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c, the fork's constructor_menu1C_portsheet as it was, until the Menus stage
 front.c#190	src/game/front.c	8754	1	0	constructor_menu1C_portsheet	absent at Core; later: port/src/menu_sheet.c	FORK-138	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c, the fork's constructor_menu1C_portsheet as it was, until the Menus stage
 front.c#191	src/game/front.c	9054	29	0	set_cursor_to_stage_solo	src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#192	src/game/front.c	9139	3	0	constructor_menu07_missionsel	src/game/front.c		pending	
-front.c#193	src/game/front.c	9154	3	0	init_menu08_difficultyselect	src/game/front.c	FORK-098	pending	
+front.c#192	src/game/front.c	9139	3	0	constructor_menu07_missionsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#193	src/game/front.c	9154	3	0	init_menu08_difficultyselect	src/game/front.c	FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#194	src/game/front.c	9162	10	0	update_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#195	src/game/front.c	9178	6	0	interface_menu08_difficulty	src/game/front.c		pending	
-front.c#196	src/game/front.c	9183	23	0	interface_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	pending	
-front.c#197	src/game/front.c	9208	23	0	interface_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	pending	
-front.c#198	src/game/front.c	9219	7	0	interface_menu08_difficulty	src/game/front.c	FORK-098	pending	
-front.c#199	src/game/front.c	9319	4	0	constructor_menu08_difficulty	src/game/front.c		pending	
-front.c#200	src/game/front.c	9366	8	0	constructor_menu08_difficulty	src/game/front.c	FORK-098	pending	
-front.c#201	src/game/front.c	9375	11	0	constructor_menu08_difficulty	src/game/front.c	FORK-083	pending	
-front.c#202	src/game/front.c	9380	2	2	constructor_menu08_difficulty	src/game/front.c		pending	
-front.c#203	src/game/front.c	9441	10	0	constructor_menu08_difficulty	src/game/front.c		pending	
-front.c#204	src/game/front.c	9446	3	0	constructor_menu08_difficulty	src/game/front.c	FORK-083	pending	
+front.c#195	src/game/front.c	9178	6	0	interface_menu08_difficulty	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#196	src/game/front.c	9183	23	0	interface_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#197	src/game/front.c	9208	23	0	interface_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#198	src/game/front.c	9219	7	0	interface_menu08_difficulty	src/game/front.c	FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#199	src/game/front.c	9319	4	0	constructor_menu08_difficulty	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#200	src/game/front.c	9366	8	0	constructor_menu08_difficulty	src/game/front.c	FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#201	src/game/front.c	9375	11	0	constructor_menu08_difficulty	src/game/front.c	FORK-083	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#202	src/game/front.c	9380	2	2	constructor_menu08_difficulty	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#203	src/game/front.c	9441	10	0	constructor_menu08_difficulty	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#204	src/game/front.c	9446	3	0	constructor_menu08_difficulty	src/game/front.c	FORK-083	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#205	src/game/front.c	9466	1	0	constructor_menu08_difficulty	src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#206	src/game/front.c	9467	10	0	constructor_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	pending	
-front.c#207	src/game/front.c	11061	1	1	init_menu0f_mpcharsel	src/game/front.c		pending	
-front.c#208	src/game/front.c	11067	1	1	init_menu0f_mpcharsel	src/game/front.c		pending	
-front.c#209	src/game/front.c	11073	1	1	init_menu0f_mpcharsel	src/game/front.c		pending	
-front.c#210	src/game/front.c	11079	1	1	init_menu0f_mpcharsel	src/game/front.c		pending	
+front.c#206	src/game/front.c	9467	10	0	constructor_menu08_difficulty	src/game/front.c	FORK-081 FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#207	src/game/front.c	11061	1	1	init_menu0f_mpcharsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#208	src/game/front.c	11067	1	1	init_menu0f_mpcharsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#209	src/game/front.c	11073	1	1	init_menu0f_mpcharsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#210	src/game/front.c	11079	1	1	init_menu0f_mpcharsel	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#211	src/game/front.c	12439	1	1	portPpoCharOpen	absent at Core; later: port/src/menu_ppo.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c, the fork's portPpoCharOpen as it was, until the Menus stage
 front.c#212	src/game/front.c	12856	12	0	portPpoInterface	absent at Core; later: port/src/menu_ppo.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c, the fork's portPpoInterface as it was, until the Menus stage
 front.c#213	src/game/front.c	14741	14	0	portWsetListTick	absent at Core; later: port/src/menu_mpsetup.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c, the fork's portWsetListTick as it was, until the Menus stage
-front.c#214	src/game/front.c	16538	1	1	load_briefing_text_for_stage	src/game/front.c		pending	
-front.c#215	src/game/front.c	16544	4	0	load_briefing_text_for_stage	src/game/front.c		pending	
+front.c#214	src/game/front.c	16538	1	1	load_briefing_text_for_stage	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#215	src/game/front.c	16544	4	0	load_briefing_text_for_stage	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#216	src/game/front.c	16545	1	0	load_briefing_text_for_stage	src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#217	src/game/front.c	17070	3	0	init_menu0D_missioncomplete	src/game/front.c		pending	
-front.c#218	src/game/front.c	17115	8	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	pending	
-front.c#219	src/game/front.c	17138	4	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	pending	
+front.c#217	src/game/front.c	17070	3	0	init_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#218	src/game/front.c	17115	8	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#219	src/game/front.c	17138	4	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#220	src/game/front.c	17139	1	0	interface_menu0D_missioncomplete	src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#221	src/game/front.c	17203	7	0	interface_menu0D_missioncomplete	src/game/front.c	FORK-048	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#222	src/game/front.c	17252	9	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	pending	
-front.c#223	src/game/front.c	17261	4	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-083 FORK-098	pending	
-front.c#224	src/game/front.c	17300	1	0	constructor_menu0D_missioncomplete	src/game/front.c		pending	
-front.c#225	src/game/front.c	17305	1	0	constructor_menu0D_missioncomplete	src/game/front.c		pending	
-front.c#226	src/game/front.c	17318	1	0	constructor_menu0D_missioncomplete	src/game/front.c		pending	
-front.c#227	src/game/front.c	17328	1	0	constructor_menu0D_missioncomplete	src/game/front.c		pending	
-front.c#228	src/game/front.c	17343	1	0	constructor_menu0D_missioncomplete	src/game/front.c		pending	
-front.c#229	src/game/front.c	17362	1	0	constructor_menu0D_missioncomplete	src/game/front.c		pending	
-front.c#230	src/game/front.c	17377	1	0	constructor_menu0D_missioncomplete	src/game/front.c		pending	
-front.c#231	src/game/front.c	17380	8	1	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	pending	
-front.c#232	src/game/front.c	17439	4	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-098	pending	
-front.c#233	src/game/front.c	17440	3	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	pending	
-front.c#234	src/game/front.c	17826	1	1	constructor_menu16_nocontrollers	src/game/front.c		pending	
-front.c#235	src/game/front.c	18078	1	1	init_menu18_displaycast	src/game/front.c		pending	
-front.c#236	src/game/front.c	18678	3	0	frontChangeMenu	src/game/front.c		pending	
+front.c#222	src/game/front.c	17252	9	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#223	src/game/front.c	17261	4	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-083 FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#224	src/game/front.c	17300	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#225	src/game/front.c	17305	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#226	src/game/front.c	17318	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#227	src/game/front.c	17328	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#228	src/game/front.c	17343	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#229	src/game/front.c	17362	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#230	src/game/front.c	17377	1	0	constructor_menu0D_missioncomplete	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#231	src/game/front.c	17380	8	1	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#232	src/game/front.c	17439	4	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-098	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#233	src/game/front.c	17440	3	0	constructor_menu0D_missioncomplete	src/game/front.c	FORK-048	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#234	src/game/front.c	17826	1	1	constructor_menu16_nocontrollers	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#235	src/game/front.c	18078	1	1	init_menu18_displaycast	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#236	src/game/front.c	18678	3	0	frontChangeMenu	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#237	src/game/front.c	18707	68	0	portStageRunning	port/src/video_kbm.c src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#238	src/game/front.c	18711	25	0	portStageRunning	port/src/video_kbm.c src/game/front.c	FORK-019	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#239	src/game/front.c	18747	6	0	portDirectLaunchTick	port/src/harness_launch.c	FORK-019	pending	
-front.c#240	src/game/front.c	18795	1	1	portDirectLaunchTick	port/src/harness_launch.c		pending	
-front.c#241	src/game/front.c	18825	1	0	portDirectLaunchTick	port/src/harness_launch.c		pending	
+front.c#239	src/game/front.c	18747	6	0	portDirectLaunchTick	port/src/harness_launch.c	FORK-019	back	UPS-002 Task 8: placed by the tool in port/src/harness_launch.c
+front.c#240	src/game/front.c	18795	1	1	portDirectLaunchTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by the tool in port/src/harness_launch.c
+front.c#241	src/game/front.c	18825	1	0	portDirectLaunchTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
 front.c#242	src/game/front.c	18832	1	1	portDirectLaunchTick	port/src/harness_launch.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#243	src/game/front.c	18887	2	0	portMenuHarnessTick	port/src/harness_launch.c		pending	
-front.c#244	src/game/front.c	18961	3	0	portMenuHarnessTick	port/src/harness_launch.c		pending	
-front.c#245	src/game/front.c	18963	1	1	portMenuHarnessTick	port/src/harness_launch.c		pending	
-front.c#246	src/game/front.c	18965	2	1	portMenuHarnessTick	port/src/harness_launch.c		pending	
-front.c#247	src/game/front.c	19010	35	0	portMenuHarnessTick	port/src/harness_launch.c		pending	
-front.c#248	src/game/front.c	19308	2	0	menu_init	src/game/front.c	FORK-019	pending	
-front.c#249	src/game/front.c	19312	1	0	menu_init	src/game/front.c		pending	
-front.c#250	src/game/front.c	19540	5	0	menu_init	src/game/front.c	FORK-054	pending	
-front.c#251	src/game/front.c	19550	17	0	menu_init	src/game/front.c	FORK-019	pending	
-front.c#252	src/game/front.c	19586	4	0	menu_init	src/game/front.c		pending	
+front.c#243	src/game/front.c	18887	2	0	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#244	src/game/front.c	18961	3	0	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#245	src/game/front.c	18963	1	1	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#246	src/game/front.c	18965	2	1	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#247	src/game/front.c	19010	35	0	portMenuHarnessTick	port/src/harness_launch.c		back	UPS-002 Task 8: placed by the tool in port/src/harness_launch.c
+front.c#248	src/game/front.c	19308	2	0	menu_init	src/game/front.c	FORK-019	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#249	src/game/front.c	19312	1	0	menu_init	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#250	src/game/front.c	19540	5	0	menu_init	src/game/front.c	FORK-054	back	UPS-002 Task 8: placed by the tool in src/game/front.c
+front.c#251	src/game/front.c	19550	17	0	menu_init	src/game/front.c	FORK-019	back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+front.c#252	src/game/front.c	19586	4	0	menu_init	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#253	src/game/front.c	19587	1	0	menu_init	src/game/front.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 gfx_pc.cpp#1	port/fast3d/gfx_pc.cpp	4	1	1	(file scope)	(file scope)		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
 gfx_pc.cpp#2	port/fast3d/gfx_pc.cpp	30	2	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
@@ -417,100 +417,100 @@ gfx_pc.cpp#161	port/fast3d/gfx_pc.cpp	7931	19	0	gfx_run	absent upstream	FORK-019
 gfx_pc.cpp#162	port/fast3d/gfx_pc.cpp	7967	13	0	gfx_present_game_fb	port/fast3d/gfx_pc.cpp	FORK-019	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
 gfx_pc.cpp#163	port/fast3d/gfx_pc.cpp	7973	1	1	gfx_ge_con2d_set	port/fast3d/gfx_pc.cpp		back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
 gfx_pc.cpp#164	port/fast3d/gfx_pc.cpp	8036	4	0	gfx_set_line_mode	absent upstream	FORK-054	back	UPS-002 Task 5: placed by the tool in gfx_pc.cpp
-input_pc.c#1	port/src/input_pc.c	15	2	2	(file scope)	(file scope)		pending	
-input_pc.c#2	port/src/input_pc.c	33	20	0	(file scope)	(file scope)	FORK-126 FORK-127 FORK-138 FORK-142	pending	
-input_pc.c#3	port/src/input_pc.c	62	5	0	(file scope)	(file scope)	FORK-126	pending	
-input_pc.c#4	port/src/input_pc.c	150	8	3	(file scope)	(file scope)	FORK-006 FORK-072 FORK-073 FORK-082 FORK-136	pending	
-input_pc.c#5	port/src/input_pc.c	172	2	0	(file scope)	(file scope)		pending	
-input_pc.c#6	port/src/input_pc.c	173	10	0	(file scope)	(file scope)		pending	
-input_pc.c#7	port/src/input_pc.c	343	5	0	inputEntryDown	port/src/input_pc.c	FORK-127	pending	
-input_pc.c#8	port/src/input_pc.c	375	1	1	inputParseMapToken	port/src/input_pc.c		pending	
-input_pc.c#9	port/src/input_pc.c	376	31	0	inputPadStyle	port/src/input_names.c		pending	
-input_pc.c#10	port/src/input_pc.c	378	1	0	inputPadAxisName	port/src/input_names.c		pending	
-input_pc.c#11	port/src/input_pc.c	560	1	0	(file scope)	(file scope)		pending	
-input_pc.c#12	port/src/input_pc.c	732	1	0	(file scope)	(file scope)	FORK-126	pending	
-input_pc.c#13	port/src/input_pc.c	787	1	0	(file scope)	(file scope)		pending	
-input_pc.c#14	port/src/input_pc.c	790	3	0	(file scope)	(file scope)		pending	
-input_pc.c#15	port/src/input_pc.c	800	114	0	(file scope)	(file scope)		pending	
-input_pc.c#16	port/src/input_pc.c	809	16	0	(file scope)	(file scope)		pending	
-input_pc.c#17	port/src/input_pc.c	829	1	0	inputOpenController	port/src/input_pc.c	FORK-127	pending	
-input_pc.c#18	port/src/input_pc.c	861	1	0	inputCloseController	port/src/input_pc.c	FORK-127	pending	
-input_pc.c#19	port/src/input_pc.c	980	51	0	portInputP1KbmMuted	port/src/input_assign.c	FORK-142	pending	
-input_pc.c#20	port/src/input_pc.c	1779	22	0	inputFixedKeyDown	port/src/input_kbm.c		pending	
-input_pc.c#21	port/src/input_pc.c	1798	4	1	inputFixedKeyDown	port/src/input_kbm.c	FORK-142	pending	
-input_pc.c#22	port/src/input_pc.c	1884	106	0	inputFixedKeyDown	port/src/input_kbm.c		pending	
-input_pc.c#23	port/src/input_pc.c	1898	16	0	inputEventWatch	port/src/input_kbm.c	FORK-127	pending	
-input_pc.c#24	port/src/input_pc.c	1908	3	0	inputEventWatch	port/src/input_kbm.c		pending	
-input_pc.c#25	port/src/input_pc.c	1922	3	0	inputEventWatch	port/src/input_kbm.c		pending	
-input_pc.c#26	port/src/input_pc.c	1929	2	0	inputEventWatch	port/src/input_kbm.c		pending	
-input_pc.c#27	port/src/input_pc.c	1934	3	0	inputEventWatch	port/src/input_kbm.c	FORK-091	pending	
-input_pc.c#28	port/src/input_pc.c	1943	6	0	inputEventWatch	port/src/input_kbm.c		pending	
-input_pc.c#29	port/src/input_pc.c	1944	1	0	inputEventWatch	port/src/input_kbm.c		pending	
-input_pc.c#30	port/src/input_pc.c	1947	9	0	inputEventWatch	port/src/input_kbm.c		pending	
-input_pc.c#31	port/src/input_pc.c	1949	5	0	inputEventWatch	port/src/input_kbm.c		pending	
-input_pc.c#32	port/src/input_pc.c	2058	8	0	inputBackendHints	port/src/input_pc.c	FORK-128	pending	
-input_pc.c#33	port/src/input_pc.c	2126	5	0	portInputInit	port/src/input_pc.c		pending	
-input_pc.c#34	port/src/input_pc.c	2138	6	0	portInputInit	port/src/input_pc.c		pending	
-input_pc.c#35	port/src/input_pc.c	2139	5	0	portInputInit	port/src/input_pc.c		pending	
-input_pc.c#36	port/src/input_pc.c	2141	0	1	portInputInit	port/src/input_pc.c		pending	
-input_pc.c#37	port/src/input_pc.c	2362	1	1	inputAxisInverted	port/src/input_layouts.c		pending	
-input_pc.c#38	port/src/input_pc.c	2392	1	1	inputIsN64Pad	port/src/input_layouts.c		pending	
-input_pc.c#39	port/src/input_pc.c	2491	2	14	inputDefaultTokensBuiltin	port/src/input_layouts.c		pending	
-input_pc.c#40	port/src/input_pc.c	2540	1	1	inputDefaultTokensBuiltin	port/src/input_layouts.c		pending	
-input_pc.c#41	port/src/input_pc.c	2544	2	1	inputDefaultTokensBuiltin	port/src/input_layouts.c		pending	
-input_pc.c#42	port/src/input_pc.c	2564	1	0	(file scope)	(file scope)		pending	
-input_pc.c#43	port/src/input_pc.c	2711	1	0	inputLoadLayoutFile	port/src/input_layouts.c		pending	
-input_pc.c#44	port/src/input_pc.c	2727	6	0	inputLoadLayoutFile	port/src/input_layouts.c	FORK-136	pending	
-input_pc.c#45	port/src/input_pc.c	2751	5	0	inputLayoutMatches	port/src/input_layouts.c		pending	
-input_pc.c#46	port/src/input_pc.c	3515	3	0	portInputSetOption	port/src/input_options.c	FORK-127	pending	
-input_pc.c#47	port/src/input_pc.c	3764	33	0	portInputDeviceLabel	port/src/input_names.c		pending	
-input_pc.c#48	port/src/input_pc.c	4079	6	0	inputPadStyle	port/src/input_names.c		pending	
-input_pc.c#49	port/src/input_pc.c	4103	6	0	inputPadButtonName	port/src/input_names.c		pending	
-input_pc.c#50	port/src/input_pc.c	4161	6	0	inputPadAxisName	port/src/input_names.c		pending	
-input_pc.c#51	port/src/input_pc.c	5953	17	0	portInputPadCaptureTick	port/src/input_rebind.c		pending	
-input_pc.c#52	port/src/input_pc.c	6130	3	0	portInputP1ViewPad	port/src/input_assign.c		pending	
-input_pc.c#53	port/src/input_pc.c	6131	1	0	portInputP1ViewPad	port/src/input_assign.c		pending	
-input_pc.c#54	port/src/input_pc.c	6770	7	0	portInputAssignTick	port/src/input_assign.c		pending	
-input_pc.c#55	port/src/input_pc.c	7226	3	0	portInputOptionGet	port/src/input_options.c	FORK-127	pending	
-input_pc.c#56	port/src/input_pc.c	7264	3	0	portInputOptionSet	port/src/input_options.c	FORK-127	pending	
-input_pc.c#57	port/src/input_pc.c	7326	2	2	inputCircleToOctagon	port/src/input_pc.c		pending	
-input_pc.c#58	port/src/input_pc.c	7342	1	1	inputAxisScaleDz	port/src/input_pc.c		pending	
-input_pc.c#59	port/src/input_pc.c	7349	11	1	inputAxisScale	port/src/input_pc.c	FORK-126	pending	
-input_pc.c#60	port/src/input_pc.c	7352	4	1	inputAxisScale	port/src/input_pc.c		pending	
-input_pc.c#61	port/src/input_pc.c	7354	5	1	inputAxisScaleLook	port/src/input_pc.c		pending	
-input_pc.c#62	port/src/input_pc.c	7566	3	0	portInputPollTick	port/src/input_pc.c		pending	
-input_pc.c#63	port/src/input_pc.c	7570	79	0	portInputPollTick	port/src/input_pc.c	FORK-127	pending	
-input_pc.c#64	port/src/input_pc.c	7587	3	0	portInputPadMerge	port/src/input_pc.c	FORK-127	pending	
-input_pc.c#65	port/src/input_pc.c	7615	8	0	portInputPadMerge	port/src/input_pc.c	FORK-125	pending	
-input_pc.c#66	port/src/input_pc.c	7708	17	0	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#67	port/src/input_pc.c	7711	4	2	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#68	port/src/input_pc.c	7715	2	1	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#69	port/src/input_pc.c	7848	1	1	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#70	port/src/input_pc.c	7854	1	1	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#71	port/src/input_pc.c	8036	2	2	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#72	port/src/input_pc.c	8106	2	2	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#73	port/src/input_pc.c	8139	1	1	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#74	port/src/input_pc.c	8152	1	1	portInputPadMerge	port/src/input_pc.c		pending	
-input_pc.c#75	port/src/input_pc.c	8354	3	0	portMouseApplyCapture	port/src/input_mouse.c		pending	
-input_pc.c#76	port/src/input_pc.c	8358	5	0	portMouseApplyCapture	port/src/input_mouse.c		pending	
-input_pc.c#77	port/src/input_pc.c	8359	1	0	portMouseApplyCapture	port/src/input_mouse.c		pending	
-input_pc.c#78	port/src/input_pc.c	8360	49	0	portMouseApplyCapture	port/src/input_mouse.c	FORK-092 FORK-138	pending	
-input_pc.c#79	port/src/input_pc.c	8371	3	0	portInputMouseUpdate	port/src/input_mouse.c		pending	
-input_pc.c#80	port/src/input_pc.c	8384	4	1	portInputMouseUpdate	port/src/input_mouse.c	FORK-138	pending	
-input_pc.c#81	port/src/input_pc.c	8392	3	0	portInputMouseUpdate	port/src/input_mouse.c		pending	
-input_pc.c#82	port/src/input_pc.c	8401	3	0	portInputMouseUpdate	port/src/input_mouse.c		pending	
-input_pc.c#83	port/src/input_pc.c	8482	12	0	portInputMouseUpdate	port/src/input_mouse.c		pending	
-input_pc.c#84	port/src/input_pc.c	8485	5	0	portInputMouseUpdate	port/src/input_mouse.c		pending	
-input_pc.c#85	port/src/input_pc.c	8508	8	0	portInputMouseUpdate	port/src/input_mouse.c		pending	
-input_pc.c#86	port/src/input_pc.c	8551	1	0	portInputMouseUpdate	port/src/input_mouse.c		pending	
-input_pc.c#87	port/src/input_pc.c	8555	3	0	portInputMouseUpdate	port/src/input_mouse.c	FORK-138	pending	
-input_pc.c#88	port/src/input_pc.c	8592	4	0	portInputMouseTickConsume	port/src/input_mouse.c		pending	
-input_pc.c#89	port/src/input_pc.c	8619	4	0	portInputMouseWindowPos	port/src/input_mouse.c		pending	
-input_pc.c#90	port/src/input_pc.c	8629	7	0	mouseWarpFree	port/src/input_mouse.c		pending	
-input_pc.c#91	port/src/input_pc.c	8667	1	0	mouseWarpFree	port/src/input_mouse.c		pending	
-input_pc.c#92	port/src/input_pc.c	8671	4	0	portInputMouseWarp	port/src/input_mouse.c		pending	
-input_pc.c#93	port/src/input_pc.c	8689	4	0	portInputMousePark	port/src/input_mouse.c		pending	
-input_pc.c#94	port/src/input_pc.c	8949	1	0	portInputRumble	port/src/input_pc.c		pending	
+input_pc.c#1	port/src/input_pc.c	15	2	2	(file scope)	(file scope)		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#2	port/src/input_pc.c	33	20	0	(file scope)	(file scope)	FORK-126 FORK-127 FORK-138 FORK-142	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#3	port/src/input_pc.c	62	5	0	(file scope)	(file scope)	FORK-126	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#4	port/src/input_pc.c	150	8	3	(file scope)	(file scope)	FORK-006 FORK-072 FORK-073 FORK-082 FORK-136	not-needed	UPS-002 Task 6: upstream replaced the hand-numbered PM_PORT_LAST with PORTACT_COUNT; the fork's actions are in PORT_ACTIONS (port_joyport.h)
+input_pc.c#5	port/src/input_pc.c	172	2	0	(file scope)	(file scope)		not-needed	UPS-002 Task 6: sPadMapNames is made from PORT_ACTIONS, which has the fork's names
+input_pc.c#6	port/src/input_pc.c	173	10	0	(file scope)	(file scope)		not-needed	UPS-002 Task 6: the same list, PORT_ACTIONS and PORT_ACTIONS_RA
+input_pc.c#7	port/src/input_pc.c	343	5	0	inputEntryDown	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#8	port/src/input_pc.c	375	1	1	inputParseMapToken	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#9	port/src/input_pc.c	376	31	0	inputPadStyle	port/src/input_names.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#10	port/src/input_pc.c	378	1	0	inputPadAxisName	port/src/input_names.c		back	UPS-002 Task 6: already in port/include/port_input.h
+input_pc.c#11	port/src/input_pc.c	560	1	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#12	port/src/input_pc.c	732	1	0	(file scope)	(file scope)	FORK-126	back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#13	port/src/input_pc.c	787	1	0	(file scope)	(file scope)		not-needed	UPS-002 Task 6: the guard would leave s_FreeDelta undefined in a browser build, where upstream's input_mouse.c reads it in every build
+input_pc.c#14	port/src/input_pc.c	790	3	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#15	port/src/input_pc.c	800	114	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#16	port/src/input_pc.c	809	16	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#17	port/src/input_pc.c	829	1	0	inputOpenController	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#18	port/src/input_pc.c	861	1	0	inputCloseController	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#19	port/src/input_pc.c	980	51	0	portInputP1KbmMuted	port/src/input_assign.c	FORK-142	back	UPS-002 Task 6: placed by the tool in port/src/input_assign.c
+input_pc.c#20	port/src/input_pc.c	1779	22	0	inputFixedKeyDown	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#21	port/src/input_pc.c	1798	4	1	inputFixedKeyDown	port/src/input_kbm.c	FORK-142	back	UPS-002 Task 6: placed by the tool in port/src/input_kbm.c
+input_pc.c#22	port/src/input_pc.c	1884	106	0	inputFixedKeyDown	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#23	port/src/input_pc.c	1898	16	0	inputEventWatch	port/src/input_kbm.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#24	port/src/input_pc.c	1908	3	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by the tool in port/src/input_kbm.c
+input_pc.c#25	port/src/input_pc.c	1922	3	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by the tool in port/src/input_kbm.c
+input_pc.c#26	port/src/input_pc.c	1929	2	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by the tool in port/src/input_kbm.c
+input_pc.c#27	port/src/input_pc.c	1934	3	0	inputEventWatch	port/src/input_kbm.c	FORK-091	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#28	port/src/input_pc.c	1943	6	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#29	port/src/input_pc.c	1944	1	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#30	port/src/input_pc.c	1947	9	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#31	port/src/input_pc.c	1949	5	0	inputEventWatch	port/src/input_kbm.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#32	port/src/input_pc.c	2058	8	0	inputBackendHints	port/src/input_pc.c	FORK-128	not-needed	UPS-002 Task 6: SDL3 names the hint SDL_HINT_JOYSTICK_ENHANCED_REPORTS and upstream already sets it
+input_pc.c#33	port/src/input_pc.c	2126	5	0	portInputInit	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#34	port/src/input_pc.c	2138	6	0	portInputInit	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#35	port/src/input_pc.c	2139	5	0	portInputInit	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#36	port/src/input_pc.c	2141	0	1	portInputInit	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#37	port/src/input_pc.c	2362	1	1	inputAxisInverted	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#38	port/src/input_pc.c	2392	1	1	inputIsN64Pad	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#39	port/src/input_pc.c	2491	2	14	inputDefaultTokensBuiltin	port/src/input_layouts.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#40	port/src/input_pc.c	2540	1	1	inputDefaultTokensBuiltin	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_internal.h
+input_pc.c#41	port/src/input_pc.c	2544	2	1	inputDefaultTokensBuiltin	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_internal.h
+input_pc.c#42	port/src/input_pc.c	2564	1	0	(file scope)	(file scope)		back	UPS-002 Task 6: placed by the tool in port/src/input_internal.h
+input_pc.c#43	port/src/input_pc.c	2711	1	0	inputLoadLayoutFile	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#44	port/src/input_pc.c	2727	6	0	inputLoadLayoutFile	port/src/input_layouts.c	FORK-136	back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#45	port/src/input_pc.c	2751	5	0	inputLayoutMatches	port/src/input_layouts.c		back	UPS-002 Task 6: placed by the tool in port/src/input_layouts.c
+input_pc.c#46	port/src/input_pc.c	3515	3	0	portInputSetOption	port/src/input_options.c	FORK-127	back	UPS-002 Task 6: placed by hand in port/src/input_options.c, upstream's option table
+input_pc.c#47	port/src/input_pc.c	3764	33	0	portInputDeviceLabel	port/src/input_names.c		back	UPS-002 Task 6: placed by the tool in port/src/input_names.c
+input_pc.c#48	port/src/input_pc.c	4079	6	0	inputPadStyle	port/src/input_names.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#49	port/src/input_pc.c	4103	6	0	inputPadButtonName	port/src/input_names.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#50	port/src/input_pc.c	4161	6	0	inputPadAxisName	port/src/input_names.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#51	port/src/input_pc.c	5953	17	0	portInputPadCaptureTick	port/src/input_rebind.c		back	UPS-002 Task 6: placed by the tool in port/src/input_rebind.c
+input_pc.c#52	port/src/input_pc.c	6130	3	0	portInputP1ViewPad	port/src/input_assign.c		back	UPS-002 Task 6: placed by the tool in port/src/input_assign.c
+input_pc.c#53	port/src/input_pc.c	6131	1	0	portInputP1ViewPad	port/src/input_assign.c		back	UPS-002 Task 6: placed by the tool in port/src/input_assign.c
+input_pc.c#54	port/src/input_pc.c	6770	7	0	portInputAssignTick	port/src/input_assign.c		back	UPS-002 Task 6: placed by the tool in port/src/input_assign.c
+input_pc.c#55	port/src/input_pc.c	7226	3	0	portInputOptionGet	port/src/input_options.c	FORK-127	back	UPS-002 Task 6: placed by hand in port/src/input_options.c
+input_pc.c#56	port/src/input_pc.c	7264	3	0	portInputOptionSet	port/src/input_options.c	FORK-127	back	UPS-002 Task 6: placed by hand in port/src/input_options.c
+input_pc.c#57	port/src/input_pc.c	7326	2	2	inputCircleToOctagon	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#58	port/src/input_pc.c	7342	1	1	inputAxisScaleDz	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#59	port/src/input_pc.c	7349	11	1	inputAxisScale	port/src/input_pc.c	FORK-126	back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#60	port/src/input_pc.c	7352	4	1	inputAxisScale	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#61	port/src/input_pc.c	7354	5	1	inputAxisScaleLook	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#62	port/src/input_pc.c	7566	3	0	portInputPollTick	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#63	port/src/input_pc.c	7570	79	0	portInputPollTick	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#64	port/src/input_pc.c	7587	3	0	portInputPadMerge	port/src/input_pc.c	FORK-127	back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#65	port/src/input_pc.c	7615	8	0	portInputPadMerge	port/src/input_pc.c	FORK-125	back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#66	port/src/input_pc.c	7708	17	0	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#67	port/src/input_pc.c	7711	4	2	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#68	port/src/input_pc.c	7715	2	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by the tool in port/src/input_pc.c
+input_pc.c#69	port/src/input_pc.c	7848	1	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#70	port/src/input_pc.c	7854	1	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#71	port/src/input_pc.c	8036	2	2	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#72	port/src/input_pc.c	8106	2	2	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#73	port/src/input_pc.c	8139	1	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#74	port/src/input_pc.c	8152	1	1	portInputPadMerge	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#75	port/src/input_pc.c	8354	3	0	portMouseApplyCapture	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#76	port/src/input_pc.c	8358	5	0	portMouseApplyCapture	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#77	port/src/input_pc.c	8359	1	0	portMouseApplyCapture	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#78	port/src/input_pc.c	8360	49	0	portMouseApplyCapture	port/src/input_mouse.c	FORK-092 FORK-138	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#79	port/src/input_pc.c	8371	3	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#80	port/src/input_pc.c	8384	4	1	portInputMouseUpdate	port/src/input_mouse.c	FORK-138	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#81	port/src/input_pc.c	8392	3	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#82	port/src/input_pc.c	8401	3	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#83	port/src/input_pc.c	8482	12	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#84	port/src/input_pc.c	8485	5	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#85	port/src/input_pc.c	8508	8	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#86	port/src/input_pc.c	8551	1	0	portInputMouseUpdate	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#87	port/src/input_pc.c	8555	3	0	portInputMouseUpdate	port/src/input_mouse.c	FORK-138	back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#88	port/src/input_pc.c	8592	4	0	portInputMouseTickConsume	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#89	port/src/input_pc.c	8619	4	0	portInputMouseWindowPos	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#90	port/src/input_pc.c	8629	7	0	mouseWarpFree	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#91	port/src/input_pc.c	8667	1	0	mouseWarpFree	port/src/input_mouse.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+input_pc.c#92	port/src/input_pc.c	8671	4	0	portInputMouseWarp	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#93	port/src/input_pc.c	8689	4	0	portInputMousePark	port/src/input_mouse.c		back	UPS-002 Task 6: placed by the tool in port/src/input_mouse.c
+input_pc.c#94	port/src/input_pc.c	8949	1	0	portInputRumble	port/src/input_pc.c		back	UPS-002 Task 6: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
 video.c#1	port/src/video.c	13	19	0	(file scope)	(file scope)	FORK-053 FORK-082 FORK-114 FORK-142	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
 video.c#2	port/src/video.c	24	6	0	(file scope)	(file scope)	FORK-122	back	UPS-002 Task 5: placed by hand, each include in the file that uses it; the SDL_syswm.h include is left out, SDL3 has no such header
 video.c#3	port/src/video.c	31	3	0	(file scope)	(file scope)	FORK-095	back	UPS-002 Task 5: placed by the tool in video_internal.h
@@ -616,42 +616,42 @@ options.c#2	src/game/options.c	13	1	0	(file scope)	(file scope)		carried	UPS-002
 options.c#3	src/game/options.c	20	2	0	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c with the fork's menu code, until the Menus stage
 options.c#4	src/game/options.c	23	1	0	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c with the fork's menu code, until the Menus stage
 options.c#5	src/game/options.c	24	2	0	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c with the fork's menu code, until the Menus stage
-options.c#6	src/game/options.c	287	0	4	(file scope)	(file scope)		pending	
-options.c#7	src/game/options.c	562	2	2	sub_GAME_7F0A4B40	src/game/options.c		pending	
+options.c#6	src/game/options.c	287	0	4	(file scope)	(file scope)		not-needed	UPS-002 Task 8: upstream's options.c keeps its own WatchContButtonPositions and reaches gunfire.c through watch_internal.h; it does not include gun.h, whose typedef the fork used
+options.c#7	src/game/options.c	562	2	2	sub_GAME_7F0A4B40	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
 options.c#8	src/game/options.c	1184	1	0	(file scope)	(file scope)	FORK-138	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c with the fork's menu code, until the Menus stage
 options.c#9	src/game/options.c	1358	1	0	portWatchMouseTick	absent at Core; later: port/src/menu_watchmouse.c	FORK-138	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchMouseTick as it was, until the Menus stage
 options.c#10	src/game/options.c	1886	5	0	portWatchMouseTick	absent at Core; later: port/src/menu_watchmouse.c	FORK-138	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchMouseTick as it was, until the Menus stage
 options.c#11	src/game/options.c	1915	9	0	portWatchMouseTick	absent at Core; later: port/src/menu_watchmouse.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchMouseTick as it was, until the Menus stage
 options.c#12	src/game/options.c	2220	1	1	portWatchMouseDraw	absent at Core; later: port/src/menu_watchmouse.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchMouseDraw as it was, until the Menus stage
 options.c#13	src/game/options.c	2229	8	0	portWatchMouseDraw	absent at Core; later: port/src/menu_watchmouse.c	FORK-138	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchMouseDraw as it was, until the Menus stage
-options.c#14	src/game/options.c	3647	4	2	draw_background_health_and_armor	src/game/options.c		pending	
-options.c#15	src/game/options.c	3810	5	5	draw_abort_cancel_confirm	src/game/options.c		pending	
-options.c#16	src/game/options.c	3884	2	2	draw_text_mission_status	src/game/options.c		pending	
-options.c#17	src/game/options.c	3890	2	2	draw_text_mission_status	src/game/options.c		pending	
-options.c#18	src/game/options.c	3942	1	1	draw_text_q_watch_v201_beta	src/game/options.c		pending	
-options.c#19	src/game/options.c	3947	2	2	draw_text_q_watch_v201_beta	src/game/options.c		pending	
-options.c#20	src/game/options.c	4008	2	2	draw_current_hand_item_and_ammo	src/game/options.c		pending	
-options.c#21	src/game/options.c	4290	2	2	draw_watch_inventory_page	src/game/options.c		pending	
-options.c#22	src/game/options.c	4295	1	1	draw_watch_inventory_page	src/game/options.c		pending	
-options.c#23	src/game/options.c	4363	1	1	draw_watch_inventory_page	src/game/options.c		pending	
-options.c#24	src/game/options.c	4365	1	1	draw_watch_inventory_page	src/game/options.c		pending	
-options.c#25	src/game/options.c	4419	2	2	unused_draw_watch_inventory_page	src/game/options.c		pending	
-options.c#26	src/game/options.c	4577	6	0	watch_adjust_volume_slider	src/game/options.c		pending	
-options.c#27	src/game/options.c	4634	1	1	draw_fx_volume_slider	src/game/options.c		pending	
-options.c#28	src/game/options.c	4637	1	1	draw_fx_volume_slider	src/game/options.c		pending	
-options.c#29	src/game/options.c	4640	1	1	draw_fx_volume_slider	src/game/options.c		pending	
-options.c#30	src/game/options.c	4685	1	1	draw_music_volume_slider	src/game/options.c		pending	
-options.c#31	src/game/options.c	4689	1	1	draw_music_volume_slider	src/game/options.c		pending	
-options.c#32	src/game/options.c	4692	1	1	draw_music_volume_slider	src/game/options.c		pending	
+options.c#14	src/game/options.c	3647	4	2	draw_background_health_and_armor	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#15	src/game/options.c	3810	5	5	draw_abort_cancel_confirm	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#16	src/game/options.c	3884	2	2	draw_text_mission_status	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#17	src/game/options.c	3890	2	2	draw_text_mission_status	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#18	src/game/options.c	3942	1	1	draw_text_q_watch_v201_beta	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#19	src/game/options.c	3947	2	2	draw_text_q_watch_v201_beta	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#20	src/game/options.c	4008	2	2	draw_current_hand_item_and_ammo	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#21	src/game/options.c	4290	2	2	draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#22	src/game/options.c	4295	1	1	draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#23	src/game/options.c	4363	1	1	draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#24	src/game/options.c	4365	1	1	draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#25	src/game/options.c	4419	2	2	unused_draw_watch_inventory_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#26	src/game/options.c	4577	6	0	watch_adjust_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#27	src/game/options.c	4634	1	1	draw_fx_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#28	src/game/options.c	4637	1	1	draw_fx_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#29	src/game/options.c	4640	1	1	draw_fx_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#30	src/game/options.c	4685	1	1	draw_music_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#31	src/game/options.c	4689	1	1	draw_music_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#32	src/game/options.c	4692	1	1	draw_music_volume_slider	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
 options.c#33	src/game/options.c	4856	10	0	set_mTrack2Vol	src/game/options.c	FORK-107	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c with the fork's menu code, until the Menus stage
-options.c#34	src/game/options.c	4869	1	0	draw_options_labels	src/game/options.c		pending	
-options.c#35	src/game/options.c	4876	4	0	draw_options_labels	src/game/options.c		pending	
-options.c#36	src/game/options.c	4916	1	1	draw_options_labels	src/game/options.c		pending	
-options.c#37	src/game/options.c	4921	1	1	draw_options_labels	src/game/options.c		pending	
-options.c#38	src/game/options.c	5334	1	1	display_text_buttons_dual_control	src/game/options.c		pending	
-options.c#39	src/game/options.c	5527	1	1	draw_watch_controller	src/game/options.c		pending	
-options.c#40	src/game/options.c	5578	1	1	draw_watch_controller	src/game/options.c		pending	
-options.c#41	src/game/options.c	5630	2	2	draw_watch_control_options_page	src/game/options.c		pending	
+options.c#34	src/game/options.c	4869	1	0	draw_options_labels	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#35	src/game/options.c	4876	4	0	draw_options_labels	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#36	src/game/options.c	4916	1	1	draw_options_labels	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#37	src/game/options.c	4921	1	1	draw_options_labels	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#38	src/game/options.c	5334	1	1	display_text_buttons_dual_control	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#39	src/game/options.c	5527	1	1	draw_watch_controller	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#40	src/game/options.c	5578	1	1	draw_watch_controller	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#41	src/game/options.c	5630	2	2	draw_watch_control_options_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
 options.c#42	src/game/options.c	5950	1	0	(file scope)	(file scope)	FORK-052	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c with the fork's menu code, until the Menus stage
 options.c#43	src/game/options.c	6378	4	3	portWatchRowInput	absent at Core; later: port/src/menu_watch.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchRowInput as it was, until the Menus stage
 options.c#44	src/game/options.c	6405	1	1	portWatchDrawValueAt	absent at Core; later: port/src/menu_watch.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchDrawValueAt as it was, until the Menus stage
@@ -661,9 +661,9 @@ options.c#47	src/game/options.c	6993	2	1	portWatchDrawRows	absent at Core; later
 options.c#48	src/game/options.c	6997	10	0	portWatchDrawRows	absent at Core; later: port/src/menu_watch.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchDrawRows as it was, until the Menus stage
 options.c#49	src/game/options.c	7253	2	0	portWatchAssignBegin	absent at Core; later: port/src/menu_watch.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchAssignBegin as it was, until the Menus stage
 options.c#50	src/game/options.c	7257	5	1	portWatchAssignBegin	absent at Core; later: port/src/menu_watch.c		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_options.c, the fork's portWatchAssignBegin as it was, until the Menus stage
-options.c#51	src/game/options.c	7563	10	0	portWatchHarnessTick	port/src/harness_watch.c	FORK-103	pending	
-options.c#52	src/game/options.c	7947	2	2	draw_watch_game_options_page	src/game/options.c		pending	
-options.c#53	src/game/options.c	8390	3	0	draw_watch_current_page	src/game/options.c		pending	
+options.c#51	src/game/options.c	7563	10	0	portWatchHarnessTick	port/src/harness_watch.c	FORK-103	back	UPS-002 Task 8: placed by the tool in port/src/harness_watch.c
+options.c#52	src/game/options.c	7947	2	2	draw_watch_game_options_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
+options.c#53	src/game/options.c	8390	3	0	draw_watch_current_page	src/game/options.c		back	UPS-002 Task 8: placed by the tool in src/game/options.c
 gfx_sdl2.cpp#1	port/fast3d/gfx_sdl2.cpp	0	3	0	(file scope)	(file scope)	FORK-142	back	UPS-002 Task 5: placed by hand on upstream's files; the stage's record gives the adaptations
 gfx_sdl2.cpp#2	port/fast3d/gfx_sdl2.cpp	4	3	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
 gfx_sdl2.cpp#3	port/fast3d/gfx_sdl2.cpp	12	13	1	(file scope)	(file scope)	FORK-113 FORK-129	back	UPS-002 Task 5: placed by hand in gfx_sdl3.cpp; the SDL_syswm.h include is left out, SDL3 has no such header
@@ -717,133 +717,133 @@ gfx_sdl2.cpp#50	port/fast3d/gfx_sdl2.cpp	1004	27	1	gfx_sdl_swap_buffers_begin	po
 gfx_sdl2.cpp#51	port/fast3d/gfx_sdl2.cpp	1023	8	0	gfx_sdl_swap_buffers_begin	port/fast3d/gfx_sdl3.cpp	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
 gfx_sdl2.cpp#52	port/fast3d/gfx_sdl2.cpp	1154	3	0	(file scope)	(file scope)	FORK-130	back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
 gfx_sdl2.cpp#53	port/fast3d/gfx_sdl2.cpp	1155	1	0	(file scope)	(file scope)		back	UPS-002 Task 5: placed by the tool in gfx_sdl3.cpp, then moved to SDL3's names by hand
-main.c#1	port/src/main.c	14	2	0	(file scope)	(file scope)		pending	
-main.c#2	port/src/main.c	27	1	0	portConLogf	port/src/port_console.c		pending	
-main.c#3	port/src/main.c	28	3	0	portConLogf	port/src/port_console.c		pending	
-main.c#4	port/src/main.c	31	1	1	portConLogf	port/src/port_console.c		pending	
-main.c#5	port/src/main.c	86	1	1	crashPrintf	port/src/crash_handlers.c		pending	
-main.c#6	port/src/main.c	99	2	2	portModuleFor	port/src/crash_handlers.c		pending	
-main.c#7	port/src/main.c	106	4	3	portModuleFor	port/src/crash_handlers.c		pending	
-main.c#8	port/src/main.c	110	1	1	portModuleFor	port/src/crash_handlers.c		pending	
-main.c#9	port/src/main.c	113	1	1	portModuleFor	port/src/crash_handlers.c		pending	
-main.c#10	port/src/main.c	125	1	1	portModuleFor	port/src/crash_handlers.c		pending	
-main.c#11	port/src/main.c	128	147	0	portModuleFor	port/src/crash_handlers.c		pending	
-main.c#12	port/src/main.c	139	2	1	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#13	port/src/main.c	146	2	2	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#14	port/src/main.c	152	1	0	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#15	port/src/main.c	155	4	4	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#16	port/src/main.c	159	8	0	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#17	port/src/main.c	161	1	0	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#18	port/src/main.c	164	5	0	portSehHandler	port/src/crash_handlers.c	FORK-146	pending	
-main.c#19	port/src/main.c	175	3	3	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#20	port/src/main.c	180	1	1	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#21	port/src/main.c	186	15	0	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#22	port/src/main.c	191	1	1	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#23	port/src/main.c	193	1	1	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#24	port/src/main.c	197	2	2	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#25	port/src/main.c	200	1	1	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#26	port/src/main.c	203	1	1	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#27	port/src/main.c	206	1	0	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#28	port/src/main.c	210	1	0	portSehHandler	port/src/crash_handlers.c		pending	
-main.c#29	port/src/main.c	211	1	0	_exit	absent upstream		pending	
-main.c#30	port/src/main.c	230	1	1	portWatchHandler	port/src/crash_handlers.c		pending	
-main.c#31	port/src/main.c	232	1	1	portWatchHandler	port/src/crash_handlers.c		pending	
-main.c#32	port/src/main.c	253	4	4	portWatchArmThread	port/src/crash_handlers.c		pending	
-main.c#33	port/src/main.c	291	3	1	portFirstChanceAV	port/src/crash_handlers.c		pending	
-main.c#34	port/src/main.c	293	17	7	portFirstChanceAV	port/src/crash_handlers.c		pending	
-main.c#35	port/src/main.c	300	1	0	portFirstChanceAV	port/src/crash_handlers.c		pending	
-main.c#36	port/src/main.c	329	8	0	portStallWatchdog	port/src/crash_handlers.c		pending	
-main.c#37	port/src/main.c	377	1	1	portStallWatchdog	port/src/crash_handlers.c		pending	
-main.c#38	port/src/main.c	380	9	1	portStallWatchdog	port/src/crash_handlers.c		pending	
-main.c#39	port/src/main.c	383	1	0	portStallWatchdog	port/src/crash_handlers.c		pending	
-main.c#40	port/src/main.c	413	2	2	portStallWatchdog	port/src/crash_handlers.c		pending	
-main.c#41	port/src/main.c	417	15	5	portStallWatchdog	port/src/crash_handlers.c		pending	
-main.c#42	port/src/main.c	423	2	2	portStallWatchdog	port/src/crash_handlers.c		pending	
-main.c#43	port/src/main.c	425	1	0	portStallWatchdog	port/src/crash_handlers.c		pending	
-main.c#44	port/src/main.c	445	54	3	portStallWatchdog	port/src/crash_handlers.c	FORK-094 FORK-132	pending	
-main.c#45	port/src/main.c	484	1	1	portArmWatchpoints	port/src/crash_handlers.c		pending	
-main.c#46	port/src/main.c	514	2	0	portArmWatchpoints	port/src/crash_handlers.c		pending	
-main.c#47	port/src/main.c	516	1	0	portArmWatchpoints	port/src/crash_handlers.c		pending	
-main.c#48	port/src/main.c	586	117	0	(file scope)	(file scope)		pending	
-main.c#49	port/src/main.c	592	8	0	portInitRootDir	port/src/main.c		pending	
-main.c#50	port/src/main.c	600	4	0	portInitRootDir	port/src/main.c		pending	
-main.c#51	port/src/main.c	607	29	1	portInitRootDir	port/src/main.c		pending	
-main.c#52	port/src/main.c	623	14	1	portInitRootDir	port/src/main.c		pending	
-main.c#53	port/src/main.c	625	15	0	portInitRootDir	port/src/main.c		pending	
-main.c#54	port/src/main.c	696	5	1	portDirectLaunchLog	port/src/main.c		pending	
-main.c#55	port/src/main.c	739	11	0	portDirectLaunchLog	port/src/main.c		pending	
-main.c#56	port/src/main.c	741	15	0	main	port/src/main.c		pending	
-main.c#57	port/src/main.c	746	6	0	main	port/src/main.c		pending	
-main.c#58	port/src/main.c	747	16	0	main	port/src/main.c		pending	
-main.c#59	port/src/main.c	774	5	0	main	port/src/main.c	FORK-127	pending	
-main.c#60	port/src/main.c	784	11	1	main	port/src/main.c		pending	
-main.c#61	port/src/main.c	785	1	0	main	port/src/main.c		pending	
-main.c#62	port/src/main.c	786	1	0	main	port/src/main.c		pending	
-main.c#63	port/src/main.c	793	1	0	main	port/src/main.c		pending	
-main.c#64	port/src/main.c	795	1	0	main	port/src/main.c		pending	
-main.c#65	port/src/main.c	800	8	2	main	port/src/main.c	FORK-132	pending	
-main.c#66	port/src/main.c	808	9	0	main	port/src/main.c	FORK-095	pending	
-main.c#67	port/src/main.c	821	4	0	main	port/src/main.c		pending	
-main.c#68	port/src/main.c	822	2	0	main	port/src/main.c		pending	
-main.c#69	port/src/main.c	831	11	0	main	port/src/main.c		pending	
-main.c#70	port/src/main.c	839	9	0	main	port/src/main.c		pending	
-main.c#71	port/src/main.c	854	5	0	main	port/src/main.c		pending	
-main.c#72	port/src/main.c	857	6	0	main	port/src/main.c		pending	
-libultra_shim.c#1	port/src/libultra_shim.c	39	1	0	(file scope)	(file scope)		pending	
-libultra_shim.c#2	port/src/libultra_shim.c	70	11	0	portShowErrorBox	port/src/video_text.c		pending	
-libultra_shim.c#3	port/src/libultra_shim.c	109	53	0	portInputPadLookYP1	port/src/input_pc.c	FORK-050 FORK-052 FORK-053 FORK-100	pending	
-libultra_shim.c#4	port/src/libultra_shim.c	360	1	0	portConIsOpen	port/src/port_console.c		pending	
-libultra_shim.c#5	port/src/libultra_shim.c	514	7	0	portMouseMenuPos	port/src/video.c	FORK-138	pending	
-libultra_shim.c#6	port/src/libultra_shim.c	794	6	0	portCrosshairColor	port/src/video.c		pending	
-libultra_shim.c#7	port/src/libultra_shim.c	855	6	0	osGetTime	port/src/libultra_shim.c src/libultra/os/gettime.c		pending	
-libultra_shim.c#8	port/src/libultra_shim.c	1036	1	1	osSetTimer	port/src/libultra_shim.c src/libultra/os/settimer.c		pending	
-libultra_shim.c#9	port/src/libultra_shim.c	1038	4	0	osPiStartDma	port/src/libultra_shim.c src/libultra/io/pidma.c		pending	
-libultra_shim.c#10	port/src/libultra_shim.c	1062	1	1	osPiStartDma	port/src/libultra_shim.c src/libultra/io/pidma.c		pending	
-libultra_shim.c#11	port/src/libultra_shim.c	1103	1	1	osCreatePiManager	port/src/libultra_shim.c src/libultrare/io/pimgr.c		pending	
-libultra_shim.c#12	port/src/libultra_shim.c	1105	1	1	osVirtualToPhysical	port/src/libultra_shim.c src/libultra/os/virtualtophysical.c		pending	
-libultra_shim.c#13	port/src/libultra_shim.c	1317	2	1	osContStartQuery	port/src/libultra_shim.c src/libultra/io/contquery.c		pending	
-libultra_shim.c#14	port/src/libultra_shim.c	1377	5	2	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c	FORK-019	pending	
-libultra_shim.c#15	port/src/libultra_shim.c	1396	3	0	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c		pending	
-libultra_shim.c#16	port/src/libultra_shim.c	1417	8	0	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c		pending	
-objecthandler_2.c#1	src/game/objecthandler_2.c	3	2	0	(file scope)	(file scope)		pending	
-objecthandler_2.c#2	src/game/objecthandler_2.c	15	4	0	(file scope)	(file scope)		pending	
-objecthandler_2.c#3	src/game/objecthandler_2.c	31	1	1	(file scope)	(file scope)		pending	
-objecthandler_2.c#4	src/game/objecthandler_2.c	33	3	1	(file scope)	(file scope)		pending	
-objecthandler_2.c#5	src/game/objecthandler_2.c	34	1	0	(file scope)	(file scope)		pending	
-objecthandler_2.c#6	src/game/objecthandler_2.c	65	1	0	portConvertModelGdl	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#7	src/game/objecthandler_2.c	79	2	2	portModelTexPool	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#8	src/game/objecthandler_2.c	104	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#9	src/game/objecthandler_2.c	107	2	2	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#10	src/game/objecthandler_2.c	120	5	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#11	src/game/objecthandler_2.c	133	3	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#12	src/game/objecthandler_2.c	134	1	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#13	src/game/objecthandler_2.c	137	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#14	src/game/objecthandler_2.c	143	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#15	src/game/objecthandler_2.c	153	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#16	src/game/objecthandler_2.c	156	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#17	src/game/objecthandler_2.c	158	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#18	src/game/objecthandler_2.c	160	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#19	src/game/objecthandler_2.c	174	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#20	src/game/objecthandler_2.c	178	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#21	src/game/objecthandler_2.c	181	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#22	src/game/objecthandler_2.c	183	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#23	src/game/objecthandler_2.c	188	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#24	src/game/objecthandler_2.c	190	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		pending	
+main.c#1	port/src/main.c	14	2	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#2	port/src/main.c	27	1	0	portConLogf	port/src/port_console.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#3	port/src/main.c	28	3	0	portConLogf	port/src/port_console.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#4	port/src/main.c	31	1	1	portConLogf	port/src/port_console.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#5	port/src/main.c	86	1	1	crashPrintf	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#6	port/src/main.c	99	2	2	portModuleFor	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#7	port/src/main.c	106	4	3	portModuleFor	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#8	port/src/main.c	110	1	1	portModuleFor	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#9	port/src/main.c	113	1	1	portModuleFor	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#10	port/src/main.c	125	1	1	portModuleFor	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#11	port/src/main.c	128	147	0	portModuleFor	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#12	port/src/main.c	139	2	1	portSehHandler	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#13	port/src/main.c	146	2	2	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#14	port/src/main.c	152	1	0	portSehHandler	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#15	port/src/main.c	155	4	4	portSehHandler	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#16	port/src/main.c	159	8	0	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#17	port/src/main.c	161	1	0	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#18	port/src/main.c	164	5	0	portSehHandler	port/src/crash_handlers.c	FORK-146	back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#19	port/src/main.c	175	3	3	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#20	port/src/main.c	180	1	1	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#21	port/src/main.c	186	15	0	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#22	port/src/main.c	191	1	1	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#23	port/src/main.c	193	1	1	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#24	port/src/main.c	197	2	2	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#25	port/src/main.c	200	1	1	portSehHandler	port/src/crash_handlers.c		not-needed	UPS-002 Task 7: upstream has 2 * sizeof(portAddr), the same value
+main.c#26	port/src/main.c	203	1	1	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#27	port/src/main.c	206	1	0	portSehHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#28	port/src/main.c	210	1	0	portSehHandler	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#29	port/src/main.c	211	1	0	_exit	absent upstream		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#30	port/src/main.c	230	1	1	portWatchHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#31	port/src/main.c	232	1	1	portWatchHandler	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#32	port/src/main.c	253	4	4	portWatchArmThread	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#33	port/src/main.c	291	3	1	portFirstChanceAV	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#34	port/src/main.c	293	17	7	portFirstChanceAV	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#35	port/src/main.c	300	1	0	portFirstChanceAV	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#36	port/src/main.c	329	8	0	portStallWatchdog	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#37	port/src/main.c	377	1	1	portStallWatchdog	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#38	port/src/main.c	380	9	1	portStallWatchdog	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#39	port/src/main.c	383	1	0	portStallWatchdog	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#40	port/src/main.c	413	2	2	portStallWatchdog	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#41	port/src/main.c	417	15	5	portStallWatchdog	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#42	port/src/main.c	423	2	2	portStallWatchdog	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#43	port/src/main.c	425	1	0	portStallWatchdog	port/src/crash_handlers.c		parked	UPS-003: upstream rewrote these lines of the crash handler with its own address types, 64-bit walk and stack sampling (crash_handlers.c); the fork's Win64 form is settled there
+main.c#44	port/src/main.c	445	54	3	portStallWatchdog	port/src/crash_handlers.c	FORK-094 FORK-132	back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#45	port/src/main.c	484	1	1	portArmWatchpoints	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#46	port/src/main.c	514	2	0	portArmWatchpoints	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#47	port/src/main.c	516	1	0	portArmWatchpoints	port/src/crash_handlers.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#48	port/src/main.c	586	117	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#49	port/src/main.c	592	8	0	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#50	port/src/main.c	600	4	0	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#51	port/src/main.c	607	29	1	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#52	port/src/main.c	623	14	1	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#53	port/src/main.c	625	15	0	portInitRootDir	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#54	port/src/main.c	696	5	1	portDirectLaunchLog	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#55	port/src/main.c	739	11	0	portDirectLaunchLog	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#56	port/src/main.c	741	15	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#57	port/src/main.c	746	6	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#58	port/src/main.c	747	16	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#59	port/src/main.c	774	5	0	main	port/src/main.c	FORK-127	back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#60	port/src/main.c	784	11	1	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#61	port/src/main.c	785	1	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#62	port/src/main.c	786	1	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#63	port/src/main.c	793	1	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/crash_handlers.c
+main.c#64	port/src/main.c	795	1	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#65	port/src/main.c	800	8	2	main	port/src/main.c	FORK-132	back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#66	port/src/main.c	808	9	0	main	port/src/main.c	FORK-095	back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#67	port/src/main.c	821	4	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#68	port/src/main.c	822	2	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#69	port/src/main.c	831	11	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#70	port/src/main.c	839	9	0	main	port/src/main.c		back	UPS-002 Task 7: placed by the tool in port/src/main.c
+main.c#71	port/src/main.c	854	5	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+main.c#72	port/src/main.c	857	6	0	main	port/src/main.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#1	port/src/libultra_shim.c	39	1	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#2	port/src/libultra_shim.c	70	11	0	portShowErrorBox	port/src/video_text.c		back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#3	port/src/libultra_shim.c	109	53	0	portInputPadLookYP1	port/src/input_pc.c	FORK-050 FORK-052 FORK-053 FORK-100	back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#4	port/src/libultra_shim.c	360	1	0	portConIsOpen	port/src/port_console.c		back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#5	port/src/libultra_shim.c	514	7	0	portMouseMenuPos	port/src/video.c	FORK-138	back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#6	port/src/libultra_shim.c	794	6	0	portCrosshairColor	port/src/video.c		back	UPS-002 Task 7: placed by the tool in port/src/port_weak_defaults.c
+libultra_shim.c#7	port/src/libultra_shim.c	855	6	0	osGetTime	port/src/libultra_shim.c src/libultra/os/gettime.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#8	port/src/libultra_shim.c	1036	1	1	osSetTimer	port/src/libultra_shim.c src/libultra/os/settimer.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#9	port/src/libultra_shim.c	1038	4	0	osPiStartDma	port/src/libultra_shim.c src/libultra/io/pidma.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#10	port/src/libultra_shim.c	1062	1	1	osPiStartDma	port/src/libultra_shim.c src/libultra/io/pidma.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#11	port/src/libultra_shim.c	1103	1	1	osCreatePiManager	port/src/libultra_shim.c src/libultrare/io/pimgr.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#12	port/src/libultra_shim.c	1105	1	1	osVirtualToPhysical	port/src/libultra_shim.c src/libultra/os/virtualtophysical.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#13	port/src/libultra_shim.c	1317	2	1	osContStartQuery	port/src/libultra_shim.c src/libultra/io/contquery.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+libultra_shim.c#14	port/src/libultra_shim.c	1377	5	2	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c	FORK-019	back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#15	port/src/libultra_shim.c	1396	3	0	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c		back	UPS-002 Task 7: placed by the tool in port/src/libultra_shim.c
+libultra_shim.c#16	port/src/libultra_shim.c	1417	8	0	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#1	src/game/objecthandler_2.c	3	2	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by the tool in port/src/harness_watch.c
+objecthandler_2.c#2	src/game/objecthandler_2.c	15	4	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#3	src/game/objecthandler_2.c	31	1	1	(file scope)	(file scope)		parked	UPS-003: a comment on the fork's 64-bit model path; upstream wrote its own about PORT_WIDEN there
+objecthandler_2.c#4	src/game/objecthandler_2.c	33	3	1	(file scope)	(file scope)		parked	UPS-003: the same comment
+objecthandler_2.c#5	src/game/objecthandler_2.c	34	1	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#6	src/game/objecthandler_2.c	65	1	0	portConvertModelGdl	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#7	src/game/objecthandler_2.c	79	2	2	portModelTexPool	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#8	src/game/objecthandler_2.c	104	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#9	src/game/objecthandler_2.c	107	2	2	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#10	src/game/objecthandler_2.c	120	5	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#11	src/game/objecthandler_2.c	133	3	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#12	src/game/objecthandler_2.c	134	1	0	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#13	src/game/objecthandler_2.c	137	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#14	src/game/objecthandler_2.c	143	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#15	src/game/objecthandler_2.c	153	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#16	src/game/objecthandler_2.c	156	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#17	src/game/objecthandler_2.c	158	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#18	src/game/objecthandler_2.c	160	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#19	src/game/objecthandler_2.c	174	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#20	src/game/objecthandler_2.c	178	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#21	src/game/objecthandler_2.c	181	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#22	src/game/objecthandler_2.c	183	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#23	src/game/objecthandler_2.c	188	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#24	src/game/objecthandler_2.c	190	1	1	sub_GAME_7F0762E0	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
 objecthandler_2.c#25	src/game/objecthandler_2.c	206	1	1	(file scope)	(file scope)		back	UPS-002 Task 4 (the merge of 9b25caee): kept by the merge itself, at its place in objecthandler_2.c
-objecthandler_2.c#26	src/game/objecthandler_2.c	213	1	1	portSwapInlineTextures	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#27	src/game/objecthandler_2.c	225	1	1	portSwapInlineTextures	src/game/objecthandler_2.c		pending	
+objecthandler_2.c#26	src/game/objecthandler_2.c	213	1	1	portSwapInlineTextures	src/game/objecthandler_2.c		not-needed	UPS-002 Task 7: upstream has the same fromRom test; the tool's copy doubled it and was taken out
+objecthandler_2.c#27	src/game/objecthandler_2.c	225	1	1	portSwapInlineTextures	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
 objecthandler_2.c#28	src/game/objecthandler_2.c	262	1	1	portSwapInlineTextures	src/game/objecthandler_2.c		back	UPS-002 Task 4 (the merge of 9b25caee): kept by the merge itself, at its place in objecthandler_2.c
-objecthandler_2.c#29	src/game/objecthandler_2.c	278	1	1	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#30	src/game/objecthandler_2.c	301	5	0	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#31	src/game/objecthandler_2.c	303	1	0	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#32	src/game/objecthandler_2.c	324	13	0	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#33	src/game/objecthandler_2.c	330	1	0	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#34	src/game/objecthandler_2.c	348	3	0	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#35	src/game/objecthandler_2.c	349	1	0	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#36	src/game/objecthandler_2.c	354	1	1	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#37	src/game/objecthandler_2.c	369	8	0	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#38	src/game/objecthandler_2.c	372	1	1	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#39	src/game/objecthandler_2.c	375	4	1	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#40	src/game/objecthandler_2.c	406	5	1	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#41	src/game/objecthandler_2.c	407	1	0	load_object_fill_header	src/game/objecthandler_2.c		pending	
-objecthandler_2.c#42	src/game/objecthandler_2.c	412	1	1	load_object_fill_header	src/game/objecthandler_2.c		pending	
+objecthandler_2.c#29	src/game/objecthandler_2.c	278	1	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#30	src/game/objecthandler_2.c	301	5	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#31	src/game/objecthandler_2.c	303	1	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#32	src/game/objecthandler_2.c	324	13	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#33	src/game/objecthandler_2.c	330	1	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#34	src/game/objecthandler_2.c	348	3	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#35	src/game/objecthandler_2.c	349	1	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#36	src/game/objecthandler_2.c	354	1	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
+objecthandler_2.c#37	src/game/objecthandler_2.c	369	8	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#38	src/game/objecthandler_2.c	372	1	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#39	src/game/objecthandler_2.c	375	4	1	load_object_fill_header	src/game/objecthandler_2.c		not-needed	UPS-002 Task 7: upstream does this itself: portSwapInlineTextures has its own fromRom parameter
+objecthandler_2.c#40	src/game/objecthandler_2.c	406	5	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#41	src/game/objecthandler_2.c	407	1	0	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
+objecthandler_2.c#42	src/game/objecthandler_2.c	412	1	1	load_object_fill_header	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any

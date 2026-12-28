@@ -39,7 +39,10 @@ s32 portMissionBestTimeText(s32 mission, s32 folder, s32 difficulty, char *text,
      * completion here (FORK-098). */
     seconds = portMissionStatsShownSeconds(folder, mission, difficulty);
     if (seconds <= 0) return 0;
-    snprintf(text, size, "%02d:%02d%s", seconds / 60, seconds % 60, seconds == 0x3ff ? "+" : "");
+    {   /* UPS-002: the mark follows the save in use (port_mission_stats.h) */
+        const s32 shown = portMissionStatsPrintSeconds(seconds);
+        snprintf(text, size, "%02d:%02d%s", shown / 60, shown % 60, portMissionStatsIsUntimed(seconds) ? "+" : "");
+    }
     return 1;
 }
 

@@ -60,6 +60,57 @@ s32 portInputP1KbmMuted(void)
     return !s_OptP1Hybrid && s_P1Device != 0 && inputSlotBusy(0);
 }
 
+/* Which of player 1's devices pressed last (port_input_prompt.h). */
+int s_P1LastInput = PORT_PROMPT_INPUT_NONE;
+/* FORK-142: that press, when it was the keyboard and mouse's, was a touch
+ * tap, which SDL gives as a mouse press */
+int s_P1LastPressTouch = 0;
+
+/** 1 = an on-screen keyboard that opens now starts with the real keyboard typing (port_osk_typing.h). */
+s32 portInputP1TypesAtOpen(void)
+{
+    /* SDL answers the start of typing on a Steam Deck by opening Steam's
+     * keyboard, and it knows a Deck by this variable */
+    const char *deck = SDL_getenv("SteamDeck");
+
+    return portOskTypesAtOpen(s_P1LastInput, s_P1LastPressTouch, deck != NULL && deck[0] == '1');
+}
+
+int inputSlotStickMoved(int slot)
+{
+    static const SDL_GamepadAxis sticks[] = {
+        SDL_GAMEPAD_AXIS_LEFTX, SDL_GAMEPAD_AXIS_LEFTY,
+        SDL_GAMEPAD_AXIS_RIGHTX, SDL_GAMEPAD_AXIS_RIGHTY
+    };
+    int i;
+
+    if (slot < 0 || slot >= INPUT_MAX_PADS || s_Pads[slot] == NULL)
+    {
+        return 0;
+    }
+    for (i = 0; i < 4; i++)
+    {   /* well past any resting drift, so a pad left on the desk stays quiet */
+        const int v = SDL_GetGamepadAxis(s_Pads[slot], sticks[i]);
+
+        if (v > 16384 || v < -16384)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+s32 portInputSlotDevice(s32 slot);
+
+/** The menu device whose labels player-1 prompts should use, or -1 for keyboard and mouse. */
+s32 portInputP1PromptDevice(void)
+{
+    const int slot = s_P1Device > 0 ? s_P1Device - 1 : 0;
+
+    return portPromptUsesPad(s_P1LastInput, s_P1Device, portInputP1KbmMuted())
+        ? portInputSlotDevice(slot) : -1;
+}
+
 /** Anything at all held on this slot's device - buttons, hat, triggers. */
 static int inputSlotAnyButtonDown(int slot)
 {
@@ -233,6 +284,114 @@ void portInputP1ClaimWindow(s32 open)
         portConLogf("ge: input: player 1 = keyboard and mouse (no pad pressed anything during the intro)\n");
     }
 }
+
+#ifdef GE_TVOS
+/* The SDL device index of instance ID, or -1. */
+/* UPS-002: SDL3 lists joysticks by instance id; the index is ID's place in the caller's inputJoyList */
+static int inputJoyIndexOf(const SDL_JoystickID *ids, int njoys, SDL_JoystickID id)
+{
+    int jidx;
+
+    for (jidx = 0; jidx < njoys; jidx++)
+    {
+        if (ids[jidx] == id)
+        {
+            return jidx;
+        }
+    }
+    return -1;
+}
+
+/* Player 1 is a controller from here on: the intro's claim is settled, so
+ * a remote press while the intro plays cannot take player 1 back. */
+static void inputTvosControllerIsP1(void)
+{
+    s_P1Instance = s_PadInstance[0];
+    s_P1Device = 1;
+    s_P1Claimed = 1;
+    s_P1Pending = -1;
+}
+
+/**
+ * TV-004 Task 7 (owner decision 2026-12-10), the final review's fixes: the
+ * Siri Remote, always connected first, comes after the controllers. A
+ * controller that arrives swaps slots with the remote when the remote holds
+ * a lower one (port_remote.h portRemoteYieldTo), so the first controller is
+ * player 1 and a second is player 2; when player 1 is left empty, another
+ * controller takes it, else the remote (portRemoteP1Refill). Slots pinned
+ * in midas.ini (padN=) keep their pads. ARRIVED_SLOT: the slot a device just
+ * took, or -1 when one left.
+ */
+void inputTvosPlayer1(int added, int arrived_slot)
+{
+    SDL_JoystickID ids[INPUT_MAX_DEVICES];
+    const int njoys = inputJoyList(ids, INPUT_MAX_DEVICES);
+    int remote_slot = -1;
+    int controller_slot = -1;
+    int k;
+
+    for (k = INPUT_MAX_PADS - 1; k >= 0; k--)
+    {
+        if (s_Pads[k] != NULL && inputIsRemote(s_Pads[k]))
+        {
+            remote_slot = k;
+        }
+        else if (k > 0 && inputSlotBusy(k))
+        {
+            controller_slot = k;
+        }
+    }
+    if (added)
+    {
+        const int to = portRemoteYieldTo(arrived_slot, arrived_slot >= 0 && arrived_slot == remote_slot, remote_slot);
+        int remote_jidx;
+        int arrived_jidx;
+
+        if (to < 0 || !inputSlotOpenToAuto(to, NULL, ids, njoys) || !inputSlotOpenToAuto(arrived_slot, NULL, ids, njoys))
+        {
+            return;
+        }
+        remote_jidx = inputJoyIndexOf(ids, njoys, s_PadInstance[to]);
+        arrived_jidx = inputJoyIndexOf(ids, njoys, s_PadInstance[arrived_slot]);
+        if (remote_jidx < 0 || arrived_jidx < 0)
+        {
+            return;
+        }
+        portConLogf("ge: input: '%s' takes player %d (the Apple TV's remote yields it to a controller)\n",
+                s_Pads[arrived_slot] != NULL ? SDL_GetGamepadName(s_Pads[arrived_slot]) : "?", to + 1);
+        inputCloseController(to);
+        inputCloseController(arrived_slot);
+        inputOpenDevice(to, ids[arrived_jidx]);
+        inputOpenDevice(arrived_slot, ids[remote_jidx]);
+        if (to == 0)
+        {
+            inputTvosControllerIsP1();
+        }
+        inputLogSlots("ADDED");
+        return;
+    }
+    if (inputSlotBusy(0))
+    {
+        return;
+    }
+    k = portRemoteP1Refill(controller_slot, remote_slot);
+    if (k <= 0 || !inputSlotOpenToAuto(0, NULL, ids, njoys))
+    {
+        return;
+    }
+    portConLogf("ge: input: '%s' takes player 1 (%s)\n",
+            s_Pads[k] != NULL ? SDL_GetGamepadName(s_Pads[k]) : "?",
+            k == remote_slot ? "the Apple TV's remote takes it back" : "player 1's controller went away");
+    s_P1Instance = s_PadInstance[k];
+    inputAssignSlotsEx(1);
+    s_P1Device = 1;
+    if (k != remote_slot)
+    {
+        inputTvosControllerIsP1();
+    }
+    inputLogSlots("REMOVED");
+}
+#endif
 
 /**
  * (Re)assign every device to an N64 pad slot per midas.ini pad1..pad4: GUID pins
@@ -842,7 +1001,11 @@ static struct {
 
 s32 portInputP1ViewPad(void)
 {
+#ifdef GE_TVOS
+    return 1;   /* TV-003: player 1 is the remote; the keys are its buttons */
+#else
     return s_OptP1View;
+#endif
 }
 
 static void inputAssignCloseProbes(void)
@@ -1599,6 +1762,13 @@ s32 portInputAssignTick(void)
         s_Assign.done = 1;
         return 1;
     }
+#ifdef GE_TVOS
+    /* TV-003: the keys press the remote's buttons (port_remote.c), which the
+     * pads above already heard; no key or click makes the keyboard a player */
+    SDL_memcpy(s_Assign.keyBase, keys, sizeof(s_Assign.keyBase));
+    s_Assign.mouseBase = SDL_GetMouseState(NULL, NULL);
+    return 0;
+#endif
     {
         const u32 mb = SDL_GetMouseState(NULL, NULL);
 

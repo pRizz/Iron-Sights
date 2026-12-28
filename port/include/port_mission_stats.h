@@ -25,6 +25,26 @@
 #define PORT_MISSION_STATS_MISSIONS 20      /* SP_LEVEL_DAM .. SP_LEVEL_MAX - 1 */
 #define PORT_MISSION_STATS_DIFFICULTIES 3   /* Agent, Secret Agent, 00 Agent */
 #define PORT_MISSION_STATS_UNTIMED 1023     /* the stock save's cap */
+
+/* UPS-002 (FORK-148): upstream 1.1.0's save, midas.sav, keeps a best time up to 59:59 and marks
+ * "completed, no time kept" apart (port_save.h PORT_SAVE_TIME_MAX, PORT_SAVE_TIME_NONE). The stock
+ * save has one value for both, its cap of 1023. These follow whichever save the game uses
+ * (port_mission_stats.c), so a time of 17:03 or more is a time again under midas.sav. */
+s32 portMissionStatsSaveCap(void);      /* the longest time the save keeps */
+s32 portMissionStatsUntimedMark(void);  /* its mark for a completion with no time */
+
+/* Whether a shown time is that mark (the stock save: any time at its cap). */
+static inline s32 portMissionStatsIsUntimed(s32 seconds)
+{
+    return seconds >= portMissionStatsUntimedMark();
+}
+
+/* The seconds to print for a shown time; the mark prints as the stock cap, "17:03" before its
+ * "+": under midas.sav it is only ever a completion brought over from the stock save. */
+static inline s32 portMissionStatsPrintSeconds(s32 seconds)
+{
+    return portMissionStatsIsUntimed(seconds) ? PORT_MISSION_STATS_UNTIMED : seconds;
+}
 #define PORT_MISSION_VITAL_FULL 1000        /* a full health or armor bar, in a run's units */
 
 /* Which runs a record or a count covers. */
@@ -81,12 +101,13 @@ typedef struct PortMissionDebriefNote {
 } PortMissionDebriefNote;
 
 /* The save's packed seconds for a run of these frames (file2.c: 0 is
- * stored as 79, the cap is 1023). */
+ * stored as 79, the cap is 1023, or 59:59 in midas.sav). */
 static inline s32 portMissionStatsSaveSeconds(s32 frames)
 {
+    const s32 cap = portMissionStatsSaveCap();
     s32 seconds = frames / 60;
     if (seconds == 0) return 0x4f;
-    return seconds > PORT_MISSION_STATS_UNTIMED ? PORT_MISSION_STATS_UNTIMED : seconds;
+    return seconds > cap ? cap : seconds;
 }
 
 /* headshots.ini's seconds for a run of these frames (FORK-083). */

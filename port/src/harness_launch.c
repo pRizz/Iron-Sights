@@ -63,6 +63,10 @@ extern int atoi(const char *);     /* libc; the hosted <stdlib.h> clashes with g
 #include "port_game.h"
 #include "port_mpstats.h" /* the Player Options Stats page */
 #include "menu_internal.h"
+#include "port_playlog.h"               /* LP64-005 Task 8 */
+
+extern int portIconStagePending(void);     /* weapon_cache.cpp (FORK-019) */
+extern void portIconStageBegin(void);
 
 /* GE_STAGE=<name|LEVELID> [GE_DIFF=0..3]: debug launch straight into a solo
  * mission, skipping every menu (e.g. GE_STAGE=frigate). Uses the ramrom demo
@@ -98,6 +102,12 @@ void portDirectLaunchTick(void)
     {
         const char *e = getenv("GE_STAGE");
         state = 2;
+        if ((e == NULL || e[0] == '\0') && portIconStagePending())
+        {   /* FORK-019: the in-process icon stage plays Dam before the title */
+            stage = LEVELID_DAM;
+            state = 1;
+            return;
+        }
         if (e != NULL && e[0] != '\0')
         {
             if (e[0] >= '0' && e[0] <= '9')
@@ -145,7 +155,7 @@ void portDirectLaunchTick(void)
         {
             const char *a = getenv("GE_STAGE_AFTER");
 
-            after = 120;
+            after = portIconStagePending() ? 1 : 120;
 
             if (a != NULL && a[0] >= '0' && a[0] <= '9')
             {
@@ -207,6 +217,7 @@ void portDirectLaunchTick(void)
                 printf("ge: GE_COOP: %d players\n", selected_num_players);
             }
         }
+        portIconStageBegin();
         frontChangeMenu(MENU_RUN_STAGE, TRUE);
         printf("ge: GE_STAGE direct launch: levelid=%d diff=%d\n", stage, diff);
     }
@@ -284,8 +295,11 @@ void portMenuHarnessTick(void)
         if (e != NULL && e[0] != '\0')
         {
             if (e[0] == 'f') target = MENU_MODE_SELECT;
+            /* UPS-002: the fork's k007 goes before upstream's k (kticks), which took the same letter */
+            else if (e[0] == 'k' && e[1] == '0') target = MENU_007_OPTIONS; /* GE_MENU=k007: the 007 mode sliders, for Dam */
             else if (e[0] == 'k') { target = MENU_DIFFICULTY; briefingpage = 1; }   /* GE_MENU=kticks: Dam's difficulty select (the Co-Op ticks) */
             else if (e[0] == 'i') target = MENU_MISSION_SELECT;   /* GE_MENU=imissions: the solo mission grid */
+            else if (e[0] == 'j') target = MENU_DIFFICULTY; /* GE_MENU=jdifficulty: Dam unless an audit mission is supplied */
             else if (e[0] == 'w' && e[1] == 'b') { target = MENU_BRIEFING; briefingpage = 1; }   /* GE_MENU=wbrief: Dam's briefing folder (its photo) */
             else if (e[0] == 's' && e[1] != 'o') target = MENU_FILE_SELECT;  /* GE_MENU=select: the Files screen (=soundtrack is below) */
             else if (e[0] == 'o' && e[1] != 'n') target = MENU_PORT_OPTIONS; /* GE_MENU=options: the OPTIONS page (=online is below) */
@@ -427,11 +441,15 @@ void portMenuHarnessTick(void)
                     target = MENU_MP_OPTIONS;
                 }
             }
+#if PORT_PLAY_HARNESS
+            else if (e[0] == 'b' && e[1] == 'r') target = MENU_BRIEFING; /* GE_MENU=briefing: Dam's, at Agent (LP64-005 Task 8) */
+#endif
             else if (e[0] == 'g' || e[0] == 'd' || e[0] == 'c' || e[0] == 'p' || e[0] == 'a' || e[0] == 'v'
-                     || e[0] == 'h' || e[0] == 'm' || e[0] == 'l' || e[0] == 'b' || (e[0] == 'r' && e[1] == 'e')
+                     || e[0] == 'h' || e[0] == 'm' || e[0] == 'l' || e[0] == 'b' || e[0] == 'z' || (e[0] == 'r' && e[1] == 'e')
                      || (e[0] == 't' && e[1] == 'w') || (e[0] == 't' && e[1] == 'e') || (e[0] == 's' && e[1] == 'o'))
             {   /* GE_MENU=gameplay|general|hud|graphics|control|display|video|renderer|audio|credits|player[1-4]
-                 * |mouse|pad|cgeneral|aiming (the last four are a player's control pages) |loadmod */
+                 * |mouse|pad|cgeneral|aiming (the last four are a player's control pages) |loadmod
+                 * |zironsights|zaim|zfeedback|zhud|zsystem */
                 const char *z = e;
                 char sec = e[1];
 
@@ -476,6 +494,41 @@ void portMenuHarnessTick(void)
         return;
     }
     selected_folder_num = FOLDER1;
+    if (target == MENU_MISSION_SELECT || target == MENU_DIFFICULTY || target == MENU_007_OPTIONS) {
+        const char *audit = getenv("GE_MISSION_CHEAT_AUDIT");
+        s32 mission = 0, earned = 0, complete = 0;
+        s32 best[3] = {0x3ff, 0x3ff, 0x3ff};
+        if (audit && sscanf(audit, "%d,%d,%d,%d,%d,%d", &mission, &earned, &complete, &best[0], &best[1], &best[2]) >= 3 && mission >= 0 && mission < 20) {
+            /* Isolated screenshot fixtures only: replace RAM, never write the
+             * campaign file or pretend Unlock All earned these cheats. */
+            save_data fixture = {0};
+            extern void fileSetSaveCheatUnlocked(save_data *save, s32 cheat);
+            extern void fileSetDifficultyStageTime(save_data *save, LEVEL_SOLO_SEQUENCE level, DIFFICULTY difficulty, s32 seconds);
+            s32 i;
+            fixture.completion_bitflags = FOLDER1;
+            fixture.flag_007 = complete ? 1 : 0;
+            if (complete) for (i = 0; i < sizeof(fixture.times); i++) fixture.times[i] = 0xff;
+            else for (i = 0; i < mission; i++) fileSetDifficultyStageTime(&fixture, i, DIFFICULTY_AGENT, 600);
+            for (i = 0; i < 3; i++) if (best[i] > 0 && best[i] < 0x3ff)
+                fileSetDifficultyStageTime(&fixture, mission, i, best[i]);
+            if (earned) fileSetSaveCheatUnlocked(&fixture, mission);
+            saves[SAVESLOT1] = fixture;
+        }
+        if (mission < 0 || mission >= 20) mission = 0;
+        if (target == MENU_DIFFICULTY || target == MENU_007_OPTIONS) {
+            if (target == MENU_007_OPTIONS) selected_difficulty = DIFFICULTY_007;
+            briefingpage = pull_and_display_text_for_folder_a0(mission);
+            selected_stage = mission_folder_setup_entries[briefingpage].stage_id;
+        }
+    }
+#if PORT_PLAY_HARNESS
+    if (target == MENU_BRIEFING)
+    {   /* what the folder, mission and difficulty pages leave set for Dam at Agent */
+        selected_difficulty = DIFFICULTY_AGENT;
+        briefingpage = pull_and_display_text_for_folder_a0(0);
+        selected_stage = mission_folder_setup_entries[briefingpage].stage_id;
+    }
+#endif
     frontChangeMenu(target, FALSE);
     printf("ge: GE_MENU harness: menu=%d\n", target);
     state = 2;

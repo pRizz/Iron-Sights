@@ -12,8 +12,8 @@
  *    the axis read, so Move/Look rows, raw/calibrated modes and C emulation all follow together.
  *  - Built-in layout (seeded per device from its SDL bindings, inputDefaultTokens): left stick
  *    move, right stick look, D-pad digital move, RT fire, LT aim, A use/confirm, X reload,
- *    Y/B prev/next gadget, LB/RB prev/next weapon and watch page, LS+RS click crouch toggle,
- *    Start pause. N64 A/B, C buttons and N64 D-pad are unbound (rebindable in the launcher).
+ *    Y/B prev/next gadget, LB/RB prev/next weapon and watch page, LS click sprint toggle,
+ *    RS click crouch toggle, Start pause. N64 A/B, C buttons and N64 D-pad are unbound (rebindable in the launcher).
  *    The fixed-map code path only serves pads whose SDL bindings failed to seed.
  *  - Analog: deadzone-rescaled (PD inputAxisScale), then scaled to the N64's +/-80 range, NOT
  *    PD's +/-127, because GE tuning constants (e.g. /70 saturation) assume real stick reach.
@@ -69,6 +69,11 @@ int   s_OptTrigThreshold = 3276; /* trigger "pressed" point: 10% of the pull
                                          * in the menu's own units
                                          * (10 * 32767 / 100, port_options.c PCT) */
 float s_OptStickScale = 1.0f;    /* extra stick sensitivity */
+/* FORK-126: the Look stick alone ([input] stick_scale_look, Look Sensitivity)
+ * and again while aiming (stick_scale_ads, ADS Sensitivity), so the Look stick
+ * can be slowed without the Move stick losing its run (port_stick_scale.h) */
+float s_OptStickScaleLook = PORT_STICK_SCALE_LOOK_DEFAULT;
+float s_OptStickScaleAds = PORT_STICK_SCALE_ADS_DEFAULT;
 int   s_OptPads = 4;             /* N64 pads reported connected */
 int   s_OptRumble = 1;
 int   s_OptShowInput = 0;        /* on-screen stick X/Y readout */
@@ -341,6 +346,11 @@ int inputEntryDown(SDL_Joystick *joy, int idx, const PadMapEntry *e)
         return SDL_GetJoystickButton(joy, e->idx);
     case 'a':
         ax = inputMapAxis(idx, e->idx);   /* swap_sticks */
+        if (e->dir > 0)
+        {   /* FORK-127: a DualSense fire trigger fires at its break */
+            int32_t down;
+            if (portTrigSdlJoyAxisDown(idx, ax, &down)) return down;
+        }
         v = SDL_GetJoystickAxis(joy, ax);
         rest = inputAxisRest(idx, ax, v);
         if (inputTriggerPull(v, rest, e->dir, &pull))
@@ -360,6 +370,38 @@ int inputEntryDown(SDL_Joystick *joy, int idx, const PadMapEntry *e)
  * physical buttons on any brand; seeded maps are not "custom" and use the same
  * custom-map path. */
 int s_PadMapSeeded[INPUT_MAX_PADS];
+
+#ifdef GE_TVOS
+/* TV-003: port_remote.h names SDL's button and axis values without SDL */
+SDL_COMPILE_TIME_ASSERT(remote_a, PORT_REMOTE_BUTTON_A == SDL_GAMEPAD_BUTTON_SOUTH);
+SDL_COMPILE_TIME_ASSERT(remote_b, PORT_REMOTE_BUTTON_B == SDL_GAMEPAD_BUTTON_EAST);
+SDL_COMPILE_TIME_ASSERT(remote_x, PORT_REMOTE_BUTTON_X == SDL_GAMEPAD_BUTTON_WEST);
+SDL_COMPILE_TIME_ASSERT(remote_dpup, PORT_REMOTE_BUTTON_DPAD_UP == SDL_GAMEPAD_BUTTON_DPAD_UP);
+SDL_COMPILE_TIME_ASSERT(remote_dpdown, PORT_REMOTE_BUTTON_DPAD_DOWN == SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+SDL_COMPILE_TIME_ASSERT(remote_dpleft, PORT_REMOTE_BUTTON_DPAD_LEFT == SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+SDL_COMPILE_TIME_ASSERT(remote_dpright, PORT_REMOTE_BUTTON_DPAD_RIGHT == SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+SDL_COMPILE_TIME_ASSERT(remote_leftx, PORT_REMOTE_AXIS_LEFTX == SDL_GAMEPAD_AXIS_LEFTX);
+SDL_COMPILE_TIME_ASSERT(remote_lefty, PORT_REMOTE_AXIS_LEFTY == SDL_GAMEPAD_AXIS_LEFTY);
+SDL_COMPILE_TIME_ASSERT(remote_return, PORT_REMOTE_SC_RETURN == SDL_SCANCODE_RETURN);
+SDL_COMPILE_TIME_ASSERT(remote_escape, PORT_REMOTE_SC_ESCAPE == SDL_SCANCODE_ESCAPE);
+SDL_COMPILE_TIME_ASSERT(remote_pause, PORT_REMOTE_SC_PAUSE == SDL_SCANCODE_PAUSE);
+SDL_COMPILE_TIME_ASSERT(remote_up, PORT_REMOTE_SC_UP == SDL_SCANCODE_UP);
+SDL_COMPILE_TIME_ASSERT(remote_down, PORT_REMOTE_SC_DOWN == SDL_SCANCODE_DOWN);
+SDL_COMPILE_TIME_ASSERT(remote_left, PORT_REMOTE_SC_LEFT == SDL_SCANCODE_LEFT);
+SDL_COMPILE_TIME_ASSERT(remote_right, PORT_REMOTE_SC_RIGHT == SDL_SCANCODE_RIGHT);
+
+/* TV-003: 1 when C is the Apple TV's Siri Remote (port_remote.h) */
+int inputIsRemote(SDL_Gamepad *c)
+{
+    if (c == NULL)
+    {
+        return 0;
+    }
+    return portRemoteShape(SDL_GetGamepadVendor(c),
+                           SDL_GamepadHasAxis(c, SDL_GAMEPAD_AXIS_RIGHTX),
+                           SDL_GamepadHasButton(c, SDL_GAMEPAD_BUTTON_START));
+}
+#endif
 
 /* "tok1,tok2,...": first = primary, the rest = alternates; "-" = unbound.
  * markCustom = from midas.ini (the launcher wrote it) vs the built-in seed. */
@@ -521,6 +563,7 @@ SDL_Joystick *s_Joys[INPUT_MAX_PADS]; /* raw fallback: DInput sticks
                                               * without a controller mapping */
 int s_PadRaphnet[INPUT_MAX_PADS];     /* 0 = no, else RAW channel+1 */
 int s_PadHasRumble[INPUT_MAX_PADS];
+static Uint32 s_PadRumbleUntil[INPUT_MAX_PADS]; /* the game's burst ends then, or 0 (Reload Feel) */
 /* Which physical device each slot holds, so hotplug only closes the slot whose
  * device vanished and other players keep their pads mid-match. Valid only while
  * the slot is occupied. */
@@ -832,6 +875,7 @@ static s8  s_PadRightY[INPUT_MAX_PADS];
 static int s_PadHasRight[INPUT_MAX_PADS];  /* 1 = the last merge saw an analog right stick */
 static Uint32 s_PadRightCMute[INPUT_MAX_PADS];  /* deadline: C emulation muted until then */
 static Uint32 s_PadSwapSticks[INPUT_MAX_PADS];  /* deadline: Look on pad 1 / Move as the second pad (2.2 / 2.4) */
+static Uint32 s_PadAiming[INPUT_MAX_PADS];      /* deadline: the pad's player aims (ADS Sensitivity, FORK-126) */
 
 /** 1 while a twin-stick latch deadline is still in the future (0 = never armed). */
 static int inputLatchArmed(Uint32 deadline)
@@ -892,6 +936,11 @@ int s_WarpPending = 0;
 int s_WarpFromX, s_WarpFromY, s_WarpToX, s_WarpToY;
 int s_FreeDelta = 0;   /* 1 = free pointer tracked by deltas (warps ignored here) */
 int s_FreeLastX, s_FreeLastY, s_FreeLastValid = 0;
+/* UPS-002: the fork kept the three lines above out of a browser build; upstream's input_mouse.c
+ * reads s_FreeDelta in every build (PAD EXTRAS), so they stay and only this is the browser's */
+#ifdef __EMSCRIPTEN__
+PortWebMenuPointer s_WebMenuPointer;
+#endif
 int s_MouseDX, s_MouseDY;     /* motion the CURRENT SIM TICK sees (portInputMouseTickConsume) */
 /* Mouse motion accumulated across polls until the next sim tick consumes it,
  * since several polls can land between ticks in render-thread mode and keeping
@@ -902,6 +951,123 @@ u32 s_MouseButtons;
 int s_MouseVX, s_MouseVY;     /* virtual absolute pos, window px:
                                       * OS cursor when free, integrated
                                       * deltas while captured (menus) */
+#if defined(__APPLE__)
+/* MAC-002: on a Retina display SDL gives the pointer, the window's size and
+ * the warp in points, and the menus measure the window in the renderer's
+ * pixels (video.c). Everything in this file stays in SDL's points; the three
+ * functions that hand a position to the menus or take one from them convert
+ * (portInputMouseWindowPos, portInputMouseWarp, portInputMousePark). The
+ * window's two sizes are read once a poll, on the main thread. In a run with
+ * GE_WINDOW set they are equal and nothing changes. */
+int s_MacPointsW, s_MacPointsH, s_MacPixelsW, s_MacPixelsH;
+
+void inputMacReadWindowSizes(void)
+{
+    extern SDL_Window *gfx_sdl_get_window(void);
+    SDL_Window *window = gfx_sdl_get_window();
+
+    if (window != NULL)
+    {
+        SDL_GetWindowSize(window, &s_MacPointsW, &s_MacPointsH);
+        SDL_GetWindowSizeInPixels(window, &s_MacPixelsW, &s_MacPixelsH);
+    }
+}
+
+/* MAC-002: macOS 27 draws its arrow over the window whatever SDL_ShowCursor
+ * says, once the mouse moves (port_macos.h), so each poll also sets the
+ * window server's hide count from the same facts. A fullscreen game hides
+ * the pointer all over the screen it fills; SDL's flag knows its own two
+ * fullscreens and AppKit the green button's. In a window, SDL's mouse focus
+ * says the pointer is within the picture and the window server says whether
+ * the window is the top one there (not the Dock, not another app's). That
+ * is a round trip, 28 us measured, so it is asked only when its answer
+ * decides: in a window, in the menus, never while the mouse is captured. A
+ * system dialog (About, a save import, a fatal error) stops the polls with
+ * the pointer hidden, and the window's loss of the keys is the one sign of
+ * it: the watch gives the pointer back there and then. All of it runs on
+ * the main thread. */
+static bool inputMacPointerWatch(void *user, SDL_Event *event)
+{
+    (void) user;
+    if (event->type == SDL_EVENT_WINDOW_FOCUS_LOST)
+    {
+        portMacPointerSetHidden(0);
+    }
+    return true;
+}
+
+/* 0 when the pointer is on a display other than the window's: a second
+ * display stays the player's to point at. Asked as "is it within another
+ * display" and not "is it within ours", because at a screen's last row and
+ * column the system's position can round to one past its bounds, and a
+ * Mac with one display has nowhere else for the pointer to be. */
+static int inputMacPointerOnWindowDisplay(SDL_Window *window)
+{
+    /* UPS-002: SDL3 names displays by id, in a list the caller frees, and gives the pointer as floats */
+    SDL_DisplayID own = SDL_GetDisplayForWindow(window);
+    int count = 0;
+    SDL_DisplayID *displays = SDL_GetDisplays(&count);
+    float x = 0, y = 0;
+    int i;
+
+    if (displays == NULL || count < 2)
+    {
+        SDL_free(displays);
+        return 1;
+    }
+    SDL_GetGlobalMouseState(&x, &y);
+    for (i = 0; i < count; i++)
+    {
+        SDL_Rect bounds;
+
+        if (displays[i] != own && SDL_GetDisplayBounds(displays[i], &bounds) && x >= bounds.x && x < bounds.x + bounds.w
+            && y >= bounds.y && y < bounds.y + bounds.h)
+        {
+            SDL_free(displays);
+            return 0;
+        }
+    }
+    SDL_free(displays);
+    return 1;
+}
+
+void inputMacPointerUpdate(int mouseOn, int captured)
+{
+    static int s_Watching;
+    extern SDL_Window *gfx_sdl_get_window(void);
+    SDL_Window *window = gfx_sdl_get_window();
+    SDL_WindowFlags flags = (window != NULL) ? SDL_GetWindowFlags(window) : 0;
+    int focused = (flags & SDL_WINDOW_INPUT_FOCUS) != 0;
+    int fills = 0, over = 0;
+
+    if (!s_Watching)
+    {
+        s_Watching = 1;
+        SDL_AddEventWatch(inputMacPointerWatch, NULL);
+    }
+    if (mouseOn && focused && !captured)
+    {
+        void *nsWindow;
+
+#if TARGET_OS_TV
+        /* TV-002: SDL's tvOS window is a UIKit one; there is no NSWindow. */
+        nsWindow = NULL;
+#else
+        /* UPS-002: SDL3 has no SDL_GetWindowWMInfo; the NSWindow is a window property */
+        nsWindow = SDL_GetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+#endif
+        if ((flags & SDL_WINDOW_FULLSCREEN) != 0 || portMacWindowIsFullScreen(nsWindow))
+        {
+            fills = inputMacPointerOnWindowDisplay(window);
+        }
+        else if ((flags & SDL_WINDOW_MOUSE_FOCUS) != 0)
+        {
+            over = portMacPointerOverWindow(nsWindow);
+        }
+    }
+    portMacPointerSetHidden(portMacPointerShouldHide(mouseOn, focused, captured, fills, over));
+}
+#endif
 int s_MouseMoved;
 int s_MouseMovedAcc;   /* any poll since the last sim tick saw motion */
 int s_MouseMovedTick;  /* ...latched for the whole tick, see portInputMouseMovedThisTick */
@@ -910,6 +1076,22 @@ int s_MouseMovedTick;  /* ...latched for the whole tick, see portInputMouseMoved
  * window, and the band-edge park only fires on movement back toward the band,
  * so the pointer can leave. */
 int s_PollX, s_PollY, s_PollPrevX, s_PollPrevY, s_PollValid;
+
+#ifdef __EMSCRIPTEN__
+void portInputWebFocus(s32 paused)
+{
+    extern void portInputPadNeutral(s32 slot);
+    s32 slot;
+    s_MouseDX = s_MouseDY = s_MouseAccDX = s_MouseAccDY = 0;
+    s_MouseButtons = 0;
+    s_MouseMoved = s_MouseMovedAcc = s_MouseMovedTick = 0;
+    s_MouseLocked = 0;
+    s_MouseFreed = paused != 0;
+    s_WarpPending = s_PollValid = 0;
+    portWebMenuPointerReset(&s_WebMenuPointer);
+    for (slot = 0; slot < INPUT_MAX_PADS; slot++) portInputPadNeutral(slot);
+}
+#endif
 
 /* ---- controller open/close/hotplug -------------------------------------- */
 
@@ -928,6 +1110,7 @@ static void inputOpenController(int cidx, SDL_JoystickID id)
                                                   SDL_PROP_GAMEPAD_CAP_RUMBLE_BOOLEAN, false);
     SDL_SetGamepadPlayerIndex(s_Pads[cidx], cidx);
     s_PadInstance[cidx] = SDL_GetJoystickID(SDL_GetGamepadJoystick(s_Pads[cidx]));
+    portTrigSdlForget(cidx); /* FORK-127: send its trigger effect afresh */
     inputPadBindsFetch(s_Pads[cidx], &s_PadBinds[cidx]);   /* the seed and bind rows read this */
     s_PadNameN64[cidx] = inputIsN64Pad(s_Pads[cidx]);      /* portInputPadIsN64 asks every poll: the name does not change */
     portConLogf("ge: input: controller '%s' -> player %d (rumble %d)\n",
@@ -963,6 +1146,7 @@ void inputCloseController(int cidx)
     if (s_Pads[cidx] != NULL)
     {
         portConLogf("ge: input: controller removed from player %d\n", cidx + 1);
+        portTrigSdlRelease(cidx, s_Pads[cidx]); /* FORK-127 */
         inputGyroClose(cidx);
         inputPadFxClose(cidx);   /* a DualSense's trigger is freed while the handle still works */
         SDL_CloseGamepad(s_Pads[cidx]);
@@ -1176,6 +1360,11 @@ void portInputInit(void)
      * scaling is strictly linear. (SDL3 relative mode is raw input wherever
      * the platform has it, so the old "never warp" hint is gone.) */
     SDL_SetHint(SDL_HINT_MOUSE_RELATIVE_SYSTEM_SCALE, "0");
+#ifdef GE_TVOS
+    /* TV-004 Task 7: the remote's touch surface is its stick; SDL would also
+     * make each touch a left click, so a light touch selected and fired */
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
+#endif
 
     if (!SDL_WasInit(SDL_INIT_GAMEPAD))
     {
@@ -1189,9 +1378,19 @@ void portInputInit(void)
         if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
         {
             portConLogf("ge: input: SDL controller init failed: %s\n", SDL_GetError());
+#ifdef GE_WEB
+            /* Gamepad API availability must not suppress keyboard/mouse
+             * assignment or their event watch (including console/watch keys). */
+            portConLogf("ge: input: browser gamepads unavailable; continuing with keyboard and mouse\n");
+            SDL_ClearError();
+#else
             return;
+#endif
         }
-        portConLogf("ge: input: controller backends up\n");
+        else
+        {
+            portConLogf("ge: input: controller backends up\n");
+        }
     }
     /* the device records' first path: moves an old ./Devices under Data/ now,
      * at boot, not whenever player 1's device first changes */
@@ -1277,8 +1476,8 @@ static void inputCircleToOctagon(s32 *x, s32 *y)
     *y = (s32) ((double) *y * f + ((*y < 0) ? -0.5 : 0.5));
 }
 
-/** PD inputAxisScale: deadzone-rescale one raw axis, keep sign, clamp. */
-static s32 inputAxisScaleDz(s32 x, s32 dz)
+/** PD inputAxisScale: deadzone-rescale one raw axis, keep sign, scale, clamp. */
+static s32 inputAxisScaleDz(s32 x, s32 dz, float scale)
 {
     if (abs(x) < dz || dz >= 32768)   /* never divide by zero */
     {
@@ -1293,19 +1492,36 @@ static s32 inputAxisScaleDz(s32 x, s32 dz)
         x -= dz;
     }
     x = x * 32768 / (32768 - dz);
-    x = (s32)(x * s_OptStickScale);
+    x = (s32)(x * scale);
     return (x > 32767) ? 32767 : ((x < -32768) ? -32768 : x);
 }
 
 /* the Move stick's deadzone ([input] deadzone), and the Look stick's (deadzone_look) */
 static s32 inputAxisScale(s32 x)
 {
-    return inputAxisScaleDz(x, s_OptDeadzone);
+    return inputAxisScaleDz(x, s_OptDeadzone,
+                            portStickScaleFor(s_OptStickScale, s_OptStickScaleLook, s_OptStickScaleAds, 0, 0));
 }
 
-static s32 inputAxisScaleLook(s32 x)
+/* the Look stick of slot idx: Look Sensitivity, and ADS Sensitivity while
+ * that slot's player aims (FORK-126) */
+static s32 inputAxisScaleLook(s32 idx, s32 x)
 {
-    return inputAxisScaleDz(x, s_OptDeadzoneLook);
+    return inputAxisScaleDz(x, s_OptDeadzoneLook,
+                            portStickScaleFor(s_OptStickScale, s_OptStickScaleLook, s_OptStickScaleAds, 1,
+                                              inputLatchArmed(s_PadAiming[idx])));
+}
+
+/** joy_port.c, each tick of player `slot`: whether that player aims (ADS or
+ * the aim-mode crosshair). Held as a short deadline, so a player who stops
+ * ticking (a menu, the end of a mission) reads as not aiming. */
+void portInputPadAiming(s32 slot, s32 aiming)
+{
+    if (slot < 0 || slot >= INPUT_MAX_PADS)
+    {
+        return;
+    }
+    s_PadAiming[slot] = aiming ? SDL_GetTicks() + PORT_TWIN_LATCH_MS : 0;
 }
 
 /* HOW FAR a control is held, 0..1, for a port action that wants a level rather
@@ -1506,8 +1722,91 @@ static void inputRaphnetRecheck(void)
  */
 void portInputPollTick(void)
 {
+#ifdef GE_TVOS
+    portTvosRemoteTick();           /* TV-003: before the pads are read */
+#endif
     inputRaphnetRecheck();          /* a raphnet pad with no player gets one */
     inputP1DeviceSettingsCheck();   /* a different device is player 1: its own settings */
+}
+
+/* FORK-127: the fixed map's trigger test, at the break for a DualSense's
+ * fire trigger and at trigger_threshold otherwise */
+static int inputTrigCtrlDown(int idx, SDL_Gamepad *c, SDL_GamepadAxis a)
+{
+    int32_t down;
+
+    if (portTrigSdlCtrlAxisDown(idx, a, &down))
+    {
+        return down;
+    }
+    return SDL_GetGamepadAxis(c, a) > s_OptTrigThreshold;
+}
+
+/* FORK-127 (port_trigger_sdl.h): the trigger this slot's map binds to the
+ * N64 fire button - Z, or R in a twin-stick 2.x style */
+int32_t portInputTrigFireAxis(int32_t slot, uint16_t n64Mask,
+                              SDL_GamepadAxis *ctrlAxis, int32_t *joyAxis)
+{
+    static const SDL_GamepadAxis kTriggers[2] =
+        { SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_GAMEPAD_AXIS_LEFT_TRIGGER };
+    const int row = (n64Mask == Z_TRIG) ? PM_Z : (n64Mask == R_TRIG) ? PM_R : -1;
+    SDL_Gamepad *c;
+    int t, a;
+
+    if (slot < 0 || slot >= INPUT_MAX_PADS || row < 0 || (c = s_Pads[slot]) == NULL)
+    {
+        return 0;
+    }
+    if (!s_PadMapCustom[slot] && !s_PadMapSeeded[slot])
+    {   /* the fixed map: RT is Z, LT is R */
+        *ctrlAxis = (row == PM_Z) ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER;
+        *joyAxis = -1;
+        return 1;
+    }
+    for (t = 0; t < 2; t++)
+    {
+        const PadBind b = inputPadBindAxis(c, kTriggers[t]);
+
+        if (b.bindType != SDL_GAMEPAD_BINDTYPE_AXIS)
+        {
+            continue;
+        }
+        for (a = -1; a < PM_MAX_ALT; a++)
+        {
+            const PadMapEntry *e = (a < 0) ? &s_PadMap[slot][row] : &s_PadMapAlt[slot][row][a];
+
+            if (e->kind == 'a' && e->dir > 0 && inputMapAxis(slot, e->idx) == b.value.axis)
+            {
+                *ctrlAxis = kTriggers[t];
+                *joyAxis = b.value.axis;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/* Reload Feel's thud may use pad `idx`'s motors: rumble is on for it, the
+ * pad has motors behind SDL (not a raphnet adapter's Rumble Pak), it is
+ * what player 1 holds, and the game's own burst is not running, so the
+ * thud never cuts it short. */
+static int inputReloadRumbleFree(s32 idx)
+{
+    if (!s_OptRumble || !s_PadRumbleOn[idx] || !s_PadHasRumble[idx] || s_PadRaphnet[idx] != 0)
+    {
+        return 0;
+    }
+    if (idx == 0 && s_OptP1View == 0 && s_OptP1ViewKbm)
+    {
+        return 0;
+    }
+    /* UPS-002: SDL3 has no SDL_TICKS_PASSED; the same 32-bit wrap-safe test, as inputLatchArmed */
+    if (s_PadRumbleUntil[idx] != 0 && (Sint32) (s_PadRumbleUntil[idx] - SDL_GetTicks()) > 0)
+    {
+        return 0;
+    }
+    s_PadRumbleUntil[idx] = 0;
+    return 1;
 }
 
 /**
@@ -1541,13 +1840,33 @@ static void inputMergeHarness(s32 idx, OSContPad *pad)
             pad->stick_y = (s8) g_PortGotoStickY;
         }
     }
+#ifdef GE_TVOS
+    if (idx == 0)
+    {   /* TV-003: leaving the foreground (the Home button, an overlay)
+         * presses player 1's Start once play owns the controls, so the
+         * watch, or the pause menu in multiplayer, is open on the
+         * return (port_tvos.h); never in a replay */
+        extern s32 portStageRunning(void);
+        extern s32 portPlayerControlsLive(s32 p);
+        extern s32 get_is_ramrom_flag(void);
+        const s32 live = portStageRunning() && get_is_ramrom_flag() == 0 && portPlayerControlsLive(0);
+
+        if (portTvosStartHeld(live))
+        {
+            pad->button |= CONT_START;
+        }
+    }
+#endif
     if (s_SkipIntro && idx == 0)
     {   /* GE_SKIPINTRO=1: tap A through the mission intro cameras
-         * (2-tick presses, one per ~2/3s, first 15s only - stops
-         * before it could cycle weapons in gameplay) */
+         * (2-tick presses, one per ~2/3s, first 15s only). Stop as
+         * soon as gameplay owns input so audits cannot cycle guns. */
+        extern s32 portStageRunning(void);
+        extern s32 portPlayerControlsLive(s32 p);
         static u32 sitick;
         u32 t = sitick++;
-        if (t > 60u && t < 900u && (t % 40u) < 2u)
+        if (portStageRunning() && portPlayerControlsLive(0)) s_SkipIntro = 0;
+        if (s_SkipIntro && t > 60u && t < 900u && (t % 40u) < 2u)
         {
             pad->button |= CONT_A;
         }
@@ -1695,13 +2014,13 @@ static void inputMergeMapped(s32 idx, OSContPad *pad)
         {
             s32 ax = SDL_GetJoystickAxis(joy, inputMapAxis(idx, ex->idx)) * (ex->dir < 0 ? -1 : 1);
             /* captured direction = positive N64: look_x RIGHT, look_y UP */
-            clx = inputStickN64(inputAxisScaleLook(ax));
+            clx = inputStickN64(inputAxisScaleLook(idx, ax));
             chaslook = 1;
         }
         if (ey->kind == 'a' && inputMapAxis(idx, ey->idx) < SDL_GetNumJoystickAxes(joy))
         {
             s32 ay = SDL_GetJoystickAxis(joy, inputMapAxis(idx, ey->idx)) * (ey->dir < 0 ? -1 : 1);
-            cly = inputStickN64(inputAxisScaleLook(ay));
+            cly = inputStickN64(inputAxisScaleLook(idx, ay));
             chaslook = 1;
         }
     }
@@ -1883,8 +2202,8 @@ static void inputMergeRawJoy(s32 idx, OSContPad *pad)
         s32 jrx = SDL_GetJoystickAxis(joy, jsw ? 0 : 2);
         s32 jry = SDL_GetJoystickAxis(joy, jsw ? 1 : 3);
         /* twin stick: axes 2/3 double as the analog Look stick */
-        jlookx = inputStickN64(inputAxisScaleLook(jrx));
-        jlooky = inputStickN64(-inputAxisScaleLook(jry));
+        jlookx = inputStickN64(inputAxisScaleLook(idx, jrx));
+        jlooky = inputStickN64(-inputAxisScaleLook(idx, jry));
         jhaslook = 1;
         if (!inputLatchArmed(s_PadRightCMute[idx]))
         {
@@ -1964,8 +2283,8 @@ static void inputMergeGamepadFixed(s32 idx, OSContPad *pad)
     if (SDL_GetGamepadButton(ctrl, SDL_GAMEPAD_BUTTON_DPAD_LEFT))     buttons |= CONT_LEFT;
     if (SDL_GetGamepadButton(ctrl, SDL_GAMEPAD_BUTTON_DPAD_RIGHT))    buttons |= CONT_RIGHT;
 
-    if (SDL_GetGamepadAxis(ctrl, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > s_OptTrigThreshold) buttons |= CONT_G; /* Z: fire */
-    if (SDL_GetGamepadAxis(ctrl, SDL_GAMEPAD_AXIS_LEFT_TRIGGER)  > s_OptTrigThreshold) buttons |= CONT_R; /* aim */
+    if (inputTrigCtrlDown(idx, ctrl, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)) buttons |= CONT_G; /* Z: fire */
+    if (inputTrigCtrlDown(idx, ctrl, SDL_GAMEPAD_AXIS_LEFT_TRIGGER))  buttons |= CONT_R; /* aim */
 
     /* swap_sticks: the Move stick becomes the right one and the Look stick -
      * with the C emulation that rides on it - the left one */
@@ -1997,7 +2316,7 @@ static void inputMergeGamepadFixed(s32 idx, OSContPad *pad)
         if (rvx != 0) pad->stick_x = (s8) rvx;
         if (rvy != 0) pad->stick_y = (s8) rvy;
         inputTwinCommit(idx, pad, rvx, rvy,
-                        inputStickN64(inputAxisScaleLook(rx)), inputStickN64(-inputAxisScaleLook(ry)), 1);
+                        inputStickN64(inputAxisScaleLook(idx, rx)), inputStickN64(-inputAxisScaleLook(idx, ry)), 1);
         return;
     }
 
@@ -2010,7 +2329,7 @@ static void inputMergeGamepadFixed(s32 idx, OSContPad *pad)
 
         inputCircleToOctagon(&mx, &my);   /* a round stick's full diagonal reaches the N64 corner */
         inputTwinCommit(idx, pad, mx, my,
-                        inputStickN64(inputAxisScaleLook(rx)), inputStickN64(-inputAxisScaleLook(ry)), 0);
+                        inputStickN64(inputAxisScaleLook(idx, rx)), inputStickN64(-inputAxisScaleLook(idx, ry)), 0);
     }
 }
 
@@ -2026,6 +2345,9 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
     {
         return;
     }
+    /* FORK-127: the DualSense trigger's effect and fire point for this poll,
+     * before any early return below, so leaving play always frees it */
+    portTrigSdlFrame(idx, s_Pads[idx], s_OptTrigThreshold, inputReloadRumbleFree(idx));
     {   /* A stall (window drag, Alt+Enter, GPU hitch) must not expire the twin
          * latches, since the tick that re-arms them never ran. A latch live at
          * the last merge ages at most 50 ms per merge, never beyond one fresh
@@ -2054,6 +2376,15 @@ void portInputPadMerge(s32 idx, OSContPad *pad)
         s_LastMerge[idx] = now;
     }
     inputP1ClaimPoll(idx);   /* intro only, and it records rather than acts */
+    /* UPS-002: s_P1Device and inputSlotAnyButtonDown are input_assign.c's own now; through its accessors */
+    if (idx == (portInputP1Device() > 0 ? portInputP1Device() - 1 : 0)
+        && (portInputSlotAnyButtonDown(idx) || inputSlotStickMoved(idx)))
+    {
+        s_P1LastInput = PORT_PROMPT_INPUT_PAD;
+#if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
+        { extern void portWebTouchPadUsed(void); portWebTouchPadUsed(); } /* FORK-125 */
+#endif
+    }
     if (idx == 0)
     {
         inputPadBindHarness();     /* GE_PADBIND, a no-op without it */
@@ -2456,6 +2787,7 @@ void portInputRumble(s32 channel, s32 on)
     {
         const Uint16 m = on ? (Uint16) (0xFFFF * SDL_clamp(s_PadRumblePct[channel], 0, 100) / 100) : 0;
         (void) SDL_RumbleGamepad(s_Pads[channel], m, m, on ? 500 : 0);
+        s_PadRumbleUntil[channel] = on ? (SDL_GetTicks() + 500) | 1u : 0;
         if (!on)
         {
             inputRumbleWgiFlush(channel);   /* see THE STUCK MOTOR above */

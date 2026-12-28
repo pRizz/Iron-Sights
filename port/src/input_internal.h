@@ -21,6 +21,25 @@ extern void *memset(void *, int, size_t);
 extern void *memmove(void *, const void *, size_t);
 #include "port_console.h" /* the tilde console: fixed keys feed it below */
 #include "port_specinput.h" /* a seatless machine's raw devices (portInputSpecRead) */
+#include "port_input_prompt.h"
+#include "port_osk_typing.h" /* FORK-142 */
+#include "port_stick_scale.h" /* FORK-126: Look and ADS Sensitivity */
+#include "port_link_pointer.h" /* FORK-138: the system's hand pointer over a link */
+#include "port_trigger_sdl.h" /* FORK-127: DualSense adaptive triggers */
+#ifdef GE_TVOS
+#include "port_remote.h" /* TV-003: the Siri Remote, told by its shape */
+#include "port_tvos_remote.h" /* TV-003: the remote's keys as a remote */
+#include "port_tvos.h" /* TV-003: leaving and coming back */
+#endif
+#include "port_xwayland_pointer.h"
+#if defined(__APPLE__)
+#include "port_hidpi.h" /* MAC-002: SDL's pointer is in points, the renderer's window in pixels */
+#include "port_macos.h" /* MAC-002: the window server's pointer hide count */
+#include <TargetConditionals.h>
+#endif
+#ifdef __EMSCRIPTEN__
+#include "../web/menu_pointer.h"
+#endif
 
 /* ---- constants and types ------------------------------------------------------ */
 
@@ -84,7 +103,7 @@ typedef struct
 /* what the button is called on the pad in your hands: ONE table, defined far
  * below next to the bind list that displays it, used by the launcher probe
  * up here as well - see the block comment on inputPadStyle */
-enum { PADSTYLE_XBOX, PADSTYLE_PS, PADSTYLE_NINTENDO };
+enum { PADSTYLE_XBOX, PADSTYLE_PS, PADSTYLE_NINTENDO, PADSTYLE_REMOTE };
 
 /* Per-slot stick mode (midas.ini padN_stickmode):
  *   scaled     (default) deadzone-rescale to 85 cardinal - generic pads
@@ -132,11 +151,12 @@ __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *name);
 
 /* ---- gamecontrollerdefault.txt ------------------------------------------ */
 /*
- * gamecontrollerdefault.txt (next to ge.exe) holds every shipped layout so
+ * gamecontrollerdefault.txt (next to the game executable) holds every shipped layout so
  * users can add and share their own, one per line:
  *     Name | match terms | key=value; key=value; ...
  * Match terms (comma separated, all must hold): type=xbox|ps|switch|any,
- * name=<exact SDL name>, name~<substring>, noxy (no X/Y buttons). The FIRST
+ * name=<exact SDL name>, name~<substring>, noxy (no X/Y buttons), remote
+ * (the Siri Remote, TV-003: inputIsRemote). The FIRST
  * layout that matches seeds a new pad (inputOpenController) and is what "ge:
  * padmap" prints; the launcher lists them all. Values are SDL control names (a,
  * leftshoulder, leftx+, righttrigger ...) resolved through THIS pad's mapping,
@@ -157,6 +177,7 @@ typedef struct
     char mname[64];     /* exact SDL name, "" = don't care */
     char msub[64];      /* substring of the name, "" = don't care */
     int  noxy;
+    int  remote;        /* TV-003: match only the Siri Remote */
     /* This pad is an N64 controller or derivative (match term "n64"), declared
      * in the layout file so new derivatives need no rebuild. It decides whether
      * N64 control styles and bindings are offered
@@ -196,6 +217,8 @@ extern int s_OptDeadzoneLook;
 extern int s_OptDeadzoneOuter;
 extern int s_OptTrigThreshold;
 extern float s_OptStickScale;
+extern float s_OptStickScaleLook;
+extern float s_OptStickScaleAds;
 extern int s_OptPads;
 extern int s_OptRumble;
 extern int s_OptShowInput;
@@ -257,6 +280,12 @@ extern int s_OptWgi;
 extern int s_OptWgiExplicit;
 extern int s_OptXInput;
 extern int s_PadNameN64[INPUT_MAX_PADS];
+#ifdef __EMSCRIPTEN__
+extern PortWebMenuPointer s_WebMenuPointer;
+#endif
+#if defined(__APPLE__)
+extern int s_MacPointsW, s_MacPointsH, s_MacPixelsW, s_MacPixelsH;
+#endif
 
 /* ---- state: input_gyro.c ------------------------------------------------------ */
 extern int s_GyroHoldDown[INPUT_MAX_PADS];
@@ -273,6 +302,8 @@ extern int s_TouchCursorOsX, s_TouchCursorOsY;
 /* ---- state: input_assign.c ---------------------------------------------------- */
 extern unsigned s_RaphnetRecheckAt;
 extern int s_RaphnetOpenTries;
+extern int s_P1LastInput;
+extern int s_P1LastPressTouch;
 
 /* ---- state: input_kbm.c ------------------------------------------------------- */
 extern SDL_Scancode s_ConsoleKeySc;
@@ -324,6 +355,13 @@ void inputCloseController(int cidx);
 void inputOpenDevice(int slot, SDL_JoystickID id);
 void inputBackendHints(void);
 int inputLoadMappingDb(void);
+#ifdef GE_TVOS
+int inputIsRemote(SDL_Gamepad *c);
+#endif
+#if defined(__APPLE__)
+void inputMacReadWindowSizes(void);
+void inputMacPointerUpdate(int mouseOn, int captured);
+#endif
 
 /* ---- functions: input_gyro.c -------------------------------------------------- */
 void inputGyroApply(int slot);
@@ -357,6 +395,10 @@ void inputAssignSlotsEx(int full);
 void inputLogSlots(const char *why);
 void inputPadBlankBegin(int idx);
 int inputPadBlankHeld(int idx);
+int inputSlotStickMoved(int slot);
+#ifdef GE_TVOS
+void inputTvosPlayer1(int added, int arrived_slot);
+#endif
 
 /* ---- functions: input_kbm.c --------------------------------------------------- */
 s32 inputGrabTogglePressed(void);

@@ -5,7 +5,8 @@
  * Two kinds of function are stood in for here, each doing nothing and returning 0:
  *  - the fork's functions that lived in the files upstream broke up (front.c, gfx_pc.cpp,
  *    input_pc.c, video.c, gfx_sdl2.cpp and the rest of scripts/port/upstream_putback.tsv) and are
- *    called from the fork's other files; each goes when its ledger rows are put back (Tasks 5 to 8);
+ *    called from the fork's other files; each went when its ledger rows were put back (Tasks 5 to
+ *    8), and none is left;
  *  - what the game calls in the fork's files that still use SDL2 and are left out of the build
  *    (CMakeLists.txt GE_UPS_SDL2_PENDING); each goes when its file is moved to SDL3 (Task 9).
  * UPS-002 is not done while this file exists. Nothing here is a feature: a stand-in only keeps the
@@ -17,32 +18,10 @@
 
 /* The list below is written by the linker's own list of what is missing; see the stage's record. */
 
-/* ---- start-up and crash reports: the fork's main.c (Task 7) ---- */
-#ifdef _WIN32
-/* FORK-132: the link line wraps exit(); the fork's wrapper joined the render thread first */
-void __real_exit(int status) __attribute__((noreturn));
-void __wrap_exit(int status) __attribute__((noreturn));
-void __wrap_exit(int status) { __real_exit(status); }
-
-struct _CONTEXT;
-const char *portCrashThreadLabel(void) { return "thread"; }
-int portCrashFrameText(const struct _CONTEXT *context, char (*text)[64], int max) { return 0; }
-void portCrashAddressText(uintptr_t address, char *text) { if (text) text[0] = '\0'; }
-int portCrashWalk(const struct _CONTEXT *context, uintptr_t *frames, int max) { return 0; }
-#endif
-
-/* ---- input: the fork's input_pc.c (Task 6) ---- */
-int portInputLinkPointer(int over) { return 0; }
-s32 portInputP1PromptDevice(void) { return 0; }
-s32 portInputP1TypesAtOpen(void) { return 0; }
-void portInputPadAiming(s32 slot, s32 aiming) {}
-
 /* ---- the fork's SDL2 files left out of the build (Task 9) ---- */
 /* about.cpp */
 void portAboutOpen(void) {}
 void portOpenFolder(const char *path) {}
-/* port_whats_new_ui.c */
-int portWhatsNewShowFullList(void) { return 0; }
 /* port_baked_trace.c: no bake is made (the step reports done at once, the probe says unchanged);
  * the three sums are real, since port_baked_light.c has no others */
 struct BakeLevel;

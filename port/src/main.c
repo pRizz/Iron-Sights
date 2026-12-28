@@ -18,6 +18,7 @@
 #include <stdarg.h>
 #include <setjmp.h> /* the soft reset's way back to main (softreset.c) */
 #include <ultra64.h>
+#include "port_lp64.h" /* LP64-003: portLp64CheckAddressSpace */
 #include "port_video.h"
 #include "port_sched.h"
 #include "port_host.h"
@@ -36,11 +37,15 @@ extern void portConLogf(const char *fmt, ...);
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h> /* _dup2/_fileno: portDirectLaunchLog */
+#include "port_crash.h"
 #endif
 
 const char *portLogPath(const char *name);
 void portCrashSetDirectLog(const char *path);   /* crash_report.c */
 void portCrashHandlersArm(void);                /* crash_handlers.c */
+#ifdef _WIN32
+LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep); /* crash_handlers.c; UPS-002: for portCrashInit in main */
+#endif
 
 /* init.c's mainproc: thread/scheduler setup then bossEntry (the game).
  * On PC nothing else runs threads, so calling it IS the game. The N64-only
@@ -98,12 +103,137 @@ static char sPortRootDir[1024]; /* with trailing separator; "" = cwd fallback */
 
 #ifndef _WIN32
 #include <unistd.h> /* readlink */
+#if defined(__APPLE__)
+#include "port_macos.h" /* MAC-002: portMacExecutablePath */
+#include <errno.h>  /* MAC-003: the default files' copy failure */
+#include <pwd.h>    /* MAC-003: getpwuid, the player's home when HOME is unset */
+#include <string.h> /* strerror */
+#include <TargetConditionals.h> /* TV-002: TARGET_OS_TV */
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+#include "port_tvos_store.h" /* TV-003: the saves kept outside Library/Caches */
+#endif
+
+/* MAC-003: the bundle's Contents/Resources/ in out when the executable is in
+ * an app bundle, else "". */
+static void portMacFindResources(char *out, size_t size)
+{
+    char exe[1024];
+
+    out[0] = '\0';
+    if (portMacExecutablePath(exe, sizeof(exe)) > 0)
+    {
+        portMacBundleResources(exe, out, size);
+    }
+}
+
+/* MAC-003: for a bundled game (RESOURCES not ""), writes the player's folder
+ * to PATH and returns its length; else returns 0 and leaves PATH. A bundle is
+ * signed and may sit where the player cannot write, so its settings and saves
+ * live in ~/Library/Application Support. When a bundled game's folder cannot
+ * be named, *CAUSE says why for the log; it is left alone otherwise. */
+static size_t portMacBundledRoot(const char *resources, char *path, size_t size, const char **cause)
+{
+    const char *home = getenv("HOME");
+    size_t length;
+
+    if (resources[0] == '\0')
+    {
+        return 0;
+    }
+    if (home == NULL || home[0] != '/')
+    {
+        const struct passwd *maybe_user = getpwuid(getuid());
+
+        home = maybe_user != NULL ? maybe_user->pw_dir : NULL;
+    }
+    if (home == NULL)
+    {
+        *cause = "HOME is unset or not absolute and the system names no home folder";
+        return 0;
+    }
+    length = portMacPlayerFolder(home, path, size);
+    if (length == 0)
+    {
+        *cause = "the system gave no Application Support folder, or the path is too long";
+    }
+    return length;
+}
+
+/* MAC-003: makes the root when it is missing, as the AppImage's launcher does
+ * on Linux; a bundle has no launcher. Returns 0 when the root is a folder,
+ * else the errno of the folder that could not be made. */
+static int portMacMakeRoot(const char *root)
+{
+    struct stat info;
+    int result;
+
+    if (stat(root, &info) == 0 && S_ISDIR(info.st_mode))
+    {
+        return 0;
+    }
+    result = portMacMakeFolders(root);
+    if (result == 0)
+    {
+        portConLogf("ge: root: made %s\n", root);
+    }
+    else
+    {
+        portConLogf("ge: root: could not make %s: %s\n", root, strerror(result));
+    }
+    return result;
+}
+
+/* MAC-004 Task 3: a bundled game that cannot keep its settings and saves in
+ * FOLDER, for CAUSE, says so in a box with one button and exits, status 4,
+ * having written nothing: its bundle is signed, and its folder in /Volumes or
+ * a translocated copy is read-only. The box comes before any window, so it is
+ * never behind a fullscreen game. */
+static void portMacStopWithoutRoot(const char *folder, const char *cause)
+{
+    extern int portShowErrorBoxChoice(const char *title, const char *text, const char *choice);
+    char text[1400];
+
+    portConLogf("ge: root: not playing from inside the application\n");
+    snprintf(text, sizeof(text), "Iron Sights cannot keep its settings and saves in %s: %s.", folder, cause);
+    portShowErrorBoxChoice("Iron Sights", text, NULL);
+    exit(4);
+}
+
+/* MAC-003: copies the bundle's default files into the root before anything
+ * reads them (the controller mappings, the shader list Dam's first frame
+ * needs), as the AppImage's launcher does on Linux. The icon worker has a
+ * root of its own and needs none of them. */
+static void portMacSeedRoot(const char *resources, const char *root)
+{
+    int copied;
+
+    if (getenv("GE_ICON_WORKER") != NULL)
+    {
+        return;
+    }
+    copied = portMacSeedDefaults(resources, root);
+    if (copied < 0)
+    {
+        portConLogf("ge: root: could not copy the default files from %s: %s\n", resources, strerror(errno));
+        return;
+    }
+    portConLogf("ge: root: %d default file(s) copied\n", copied);
+}
+#endif
 #endif
 
 static void portInitRootDir(const char *argv0)
 {
     int last = -1;
     int i;
+#if defined(__APPLE__)
+    int make_root = 0; /* MAC-003: a GE_DATA_ROOT or the player's folder */
+    size_t bundled;
+    char resources[1024]; /* MAC-003: the bundle's resources, or "" */
+    const char *maybe_unnamed = NULL; /* MAC-003: why a bundled game has no player's folder */
+    int root_given = 0; /* MAC-004: an absolute GE_DATA_ROOT */
+    int make_error = -1; /* MAC-004: portMacMakeRoot's result; -1 when not tried */
+#endif
     /* GE_ROOT=<dir>: this run's root instead of the exe's folder - a
      * service instance's own state dir (Data/ with the cart, Logs, Saves),
      * so several instances share one installed binary
@@ -129,13 +259,45 @@ static void portInitRootDir(const char *argv0)
         return;
     }
     (void) argv0;
+#elif defined(__EMSCRIPTEN__)
+    (void)argv0;
+    mkdir("/user", 0755);
+    snprintf(sPortRootDir, sizeof(sPortRootDir), "/user/");
 #else
     /* argv[0] is not authoritative on Linux (PATH launches have no slash,
      * launchers/symlinks point elsewhere), and a cwd fallback scattered
      * eeprom.bin/midas.ini across directories. So use /proc/self/exe, the Linux
      * equivalent of GetModuleFileNameA, and keep argv[0] only as the fallback
      * for other POSIX. */
-    ssize_t n = readlink("/proc/self/exe", sPortRootDir, sizeof(sPortRootDir) - 1);
+    const char *maybe_data_root = getenv("GE_DATA_ROOT");
+    ssize_t n;
+#if defined(__APPLE__)
+    portMacFindResources(resources, sizeof(resources));
+#endif
+    if (maybe_data_root && maybe_data_root[0] == '/') {
+        n = snprintf(sPortRootDir, sizeof(sPortRootDir), "%s/IronSights", maybe_data_root);
+#if defined(__APPLE__)
+        make_root = 1;
+        root_given = 1;
+#endif
+    } else {
+#if defined(__APPLE__)
+        /* macOS has no /proc: dyld names the executable (port_macos.c). */
+        n = (ssize_t) portMacExecutablePath(sPortRootDir, sizeof(sPortRootDir) - 1);
+        if (n > 0 && (bundled = portMacBundledRoot(resources, sPortRootDir, sizeof(sPortRootDir) - 1,
+                                                    &maybe_unnamed)) > 0) {
+            n = (ssize_t) bundled;
+            make_root = 1;
+        }
+#else
+        n = readlink("/proc/self/exe", sPortRootDir, sizeof(sPortRootDir) - 1);
+#endif
+    }
+#if defined(__APPLE__)
+    if (n <= 0 || (size_t) n >= sizeof(sPortRootDir) - 1) {
+        make_root = 0; /* the argv0 fallback below is no root to make */
+    }
+#endif
     if (n > 0 && (size_t) n < sizeof(sPortRootDir) - 1) {
         sPortRootDir[n] = '\0';
     } else if (argv0 == NULL ||
@@ -151,9 +313,37 @@ static void portInitRootDir(const char *argv0)
     /* keep the separator; drop the basename. No separator = bare name on
      * PATH/cwd - fall back to cwd-relative files. */
     sPortRootDir[last + 1] = '\0';
-
+#if defined(__APPLE__)
+    if (make_root) {
+        make_error = portMacMakeRoot(sPortRootDir);
+    }
+    if (maybe_unnamed != NULL) {
+        portConLogf("ge: root: could not name the player's folder (%s)\n", maybe_unnamed);
+    }
+    if (portMacRootRefused(resources[0] != '\0', root_given, maybe_unnamed == NULL, make_error == 0)) {
+        portMacStopWithoutRoot(maybe_unnamed != NULL ? "your Library/Application Support folder" : sPortRootDir,
+                               maybe_unnamed != NULL ? maybe_unnamed
+                               : make_error > 0      ? strerror(make_error)
+                                                     : "the game could not find its own path");
+    }
+#endif
     /* always-on: log where eeprom.bin/midas.ini actually live this run */
     portConLogf("ge: root: %s\n", sPortRootDir[0] != '\0' ? sPortRootDir : "(cwd)");
+#if defined(__APPLE__)
+    if (make_root && resources[0] != '\0') {
+        portMacSeedRoot(resources, sPortRootDir);
+    }
+#endif
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    /* TV-003: tvOS may empty the app's Library/Caches, so the files a player
+     * must not lose come back from the app's defaults before anything reads
+     * them, and go there as they change. A root given by GE_DATA_ROOT is a
+     * test's, kept apart. */
+    if (make_root && resources[0] != '\0' && !root_given) {
+        portTvosStoreRestore(sPortRootDir);
+        portTvosStoreStart(sPortRootDir);
+    }
+#endif
 }
 
 const char *portRootPath(const char *name)
@@ -262,7 +452,11 @@ static void portDirectLaunchLog(void)
         return;
     }
     if (type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE) {
-        return;   /* redirected: keep it */
+        /* redirected: keep it, but unbuffered as glibc's stderr always is.
+         * The Windows CRT buffers a redirected stderr, so `ge:` lines came out
+         * late, out of order with stdout's and split mid-line (WIN64-002). */
+        setvbuf(stderr, NULL, _IONBF, 0);
+        return;
     }
     if (type == FILE_TYPE_CHAR && !(GetConsoleWindow() != NULL && GetConsoleProcessList(pids, 2) == 1)) {
         return;   /* a shell's console that outlives us */
@@ -317,6 +511,38 @@ static void portDirectLaunchLog(void)
     portCrashSetDirectLog(path);
     portConLogf("ge: direct launch (no console): output -> %s\n", path);
     portConLogf("ge: root: %s\n", sPortRootDir[0] != '\0' ? sPortRootDir : "(cwd)");
+}
+
+/**
+ * FORK-132: every exit() in the game arrives here first (the link line's
+ * -Wl,--wrap=exit, CMakeLists.txt), so the render thread is joined before the
+ * C runtime starts its exit, never during it: video.c's
+ * portRenderThreadStopBeforeExit has the two faults of the later join.
+ * _exit, _Exit and a return from the unhandled-exception filter do not pass
+ * here, and need not: they run no exit handler and no destructor.
+ * PORT_WRAP_EXIT is set with the flag, so __real_exit always has its meaning.
+ */
+#ifdef PORT_WRAP_EXIT
+void __real_exit(int status) __attribute__((noreturn));
+void __wrap_exit(int status) __attribute__((noreturn));
+
+void __wrap_exit(int status)
+{
+#ifdef GE_VIDEO
+    extern void portRenderThreadStopBeforeExit(void);
+
+    portRenderThreadStopBeforeExit();
+#endif
+    __real_exit(status);
+}
+#endif
+
+/* GE_STALLTEST=exit: an exit handler that never returns (see main). */
+static void portStallTestExitHandler(void)
+{
+    for (;;) {
+        Sleep(1000);
+    }
 }
 #endif
 
@@ -383,21 +609,74 @@ static void portLauncherProbes(void)
         extern void portInputRumbleTestAndExit(const char *arg);
         portInputRumbleTestAndExit(getenv("GE_RUMBLETEST"));
     }
+    if (getenv("GE_TRIGGERTEST") != NULL)
+    {   /* FORK-127: each DualSense trigger effect in turn on one pad */
+        extern void portInputTriggerTestAndExit(const char *arg);
+        portInputTriggerTestAndExit(getenv("GE_TRIGGERTEST"));
+    }
 #endif
 }
 
+#if defined(MIDAS_POSIX_CRASH)
+#include "port_crash.h"
+#endif
+
+#if defined(__APPLE__) && TARGET_OS_TV && defined(GE_VIDEO)
+/* TV-002: UIKit must be running before SDL can make a window, so SDL2main's
+ * main starts it and then calls the game's, which this header renames
+ * SDL_main. */
+#include <SDL3/SDL_main.h> /* UPS-002: SDL3's header supplies that main itself */
+#endif
+
 int main(int argc, char **argv)
 {
+#if defined(__APPLE__)
+    /* MAC-003: a hidden run (the automated tools' games, the icon worker)
+     * stays out of the Dock. SDL's hint alone does not do it in an app
+     * bundle, and AppKit registers the app in SDL_Init, so this goes first. */
+    if (portMacHintIsTrue(getenv("SDL_MAC_BACKGROUND_APP")))
+    {
+        portMacStayOutOfDock();
+    }
+    /* MAC-003: the weapon icon worker ends with its game, as prctl's
+     * PR_SET_PDEATHSIG makes the Linux worker do; macOS has no such call. */
+    if (getenv("GE_ICON_WORKER") != NULL)
+    {
+        portMacDieWithParent();
+    }
+#endif
     { /* before the first log line, so the tilde console's ring holds the
        * whole run from `ge: root:` onward (spec section 7) */
         extern void portConInit(void);
         portConInit();
     }
+#if defined(GE_TVOS) && defined(GE_VIDEO)
+    { /* TV-004: GE_TVOS_LOG, a device run's log file, from the root's lines on */
+        extern void portTvosOpenLog(void);
+        portTvosOpenLog();
+    }
+#endif
     portInitRootDir(argv[0]);
     {   /* SOFT RESET: the game's globals at their boot values, before
          * anything writes one (softreset.c, docs/port/soft-reset.md) */
         portSoftResetBoot();
     }
+#if defined(__APPLE__) && TARGET_OS_TV
+    /* TV-002: a launched app's working folder is its bundle (read-only on the
+     * Apple TV), a spawned one's the simulated device's data folder. The
+     * game's relative files (screenshots, logs) belong in its root, which a
+     * harness's copied executable makes its case folder, as on macOS. */
+    if (sPortRootDir[0] != '\0' && chdir(sPortRootDir) != 0)
+    {
+        portConLogf("ge: root: could not make %s the working folder (%s)\n", sPortRootDir, strerror(errno));
+    }
+#endif
+#ifdef GE_SAVE_TRANSFER
+    { /* Apply staged imports before any settings, profiles or EEPROM are read. */
+        extern int portSaveTransferStartup(int argc, char **argv);
+        if (!portSaveTransferStartup(argc, argv)) return 1;
+    }
+#endif
     portMigrateIni();
 
     portLauncherProbes();
@@ -421,16 +700,31 @@ int main(int argc, char **argv)
      * watchdog's boot-grace path + loader-lock-free module naming can be
      * exercised on demand (expect STALL samples naming ntdll/KERNELBASE
      * and an exit 3 about 60 s in). Diagnostic only. A value of 2 or more
-     * is pcsched.c's in-game park instead (the audio thread plays on). */
+     * is pcsched.c's in-game park instead (the audio thread plays on).
+     * GE_STALLTEST=exit (FORK-132) parks it inside exit() instead, in an exit
+     * handler, where it holds the C runtime's exit lock: expect the dump and
+     * an exit 3 a few seconds after the game is asked to leave (GE_FRAMES). */
     {
         const char *stallTest = getenv("GE_STALLTEST");
 
-        if (stallTest != NULL && atol(stallTest) == 1) {   /* 1 only: 0 (and text) is off, as pcsched.c reads it */
+        if (stallTest != NULL && strcmp(stallTest, "exit") == 0) {
+            portConLogf("ge: GE_STALLTEST: exit() will park the main thread\n");
+            atexit(portStallTestExitHandler);
+        } else if (stallTest != NULL && atol(stallTest) == 1) {   /* 1 only: 0 (and text) is off, as pcsched.c reads it */
             portConLogf("ge: GE_STALLTEST: parking the main thread\n");
             for (;;) {
                 Sleep(1000);
             }
         }
+    }
+#endif
+
+#ifdef GE_UPDATER
+    { /* FORK-095: finish or undo an update, then check when midas.ini or
+       * --update-now asks; it restarts the game itself after an install.
+       * Before the arenas, so its buffers are gone before they are pinned. */
+        extern void portUpdateStartup(int argc, char **argv);
+        portUpdateStartup(argc, argv);
     }
 #endif
 
@@ -448,7 +742,13 @@ int main(int argc, char **argv)
         portAllocHighReserve();
     }
 
+#if defined(MIDAS_POSIX_CRASH)
+    portCrashInit();
+    if (portCrashTestMode(argc, argv)) return 0;
+#endif
 #ifdef _WIN32
+    portCrashInit(portSehHandler);
+    if (portCrashTestMode(argc, argv)) return 0;
     /* always-on: Steam's injected overlay is a prime suspect in crash
      * reports - say whether it is inside this process. GetModuleHandle
      * does not load anything. */
@@ -458,6 +758,17 @@ int main(int argc, char **argv)
 
     printf("ge007 pc port: booting (GE_FRAMES=n limits the run)\n");
     fflush(stdout);
+#ifdef GE_COMPARE
+    { /* LP64-006: port_compare_math.c, `ge: compare: on` (never shipped) */
+        extern void portCompareLogBuild(void);
+        portCompareLogBuild();
+    }
+#endif
+
+#if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
+    { extern void portWebStartupProgress(const char *, unsigned, unsigned);
+      portWebStartupProgress("Opening cartridge", 0, 0); }
+#endif
 
     /* The user's ROM (port/src/romdata.c): argv[1] drag-and-drop /
      * --rom-file / GE_ROM / ge.ini [data] rom= / ./Data. After the arena
@@ -477,6 +788,15 @@ int main(int argc, char **argv)
     {
         extern s32 romdataInit(int argc, char **argv);
         romdataInit(argc, argv);
+        /* LP64-003: the arenas are reserved and the ROM image is in place,
+         * and no ROM data is converted yet: prove all of it is above 4 GB */
+        portLp64CheckAddressSpace();
+#ifdef GE_VIDEO
+        { extern const char *romdataPath(void);
+          extern unsigned int romdataFingerprint(void);
+          extern void portIconCacheInit(const char *, unsigned int);
+          portIconCacheInit(romdataPath(),romdataFingerprint()); }
+#endif
     }
 
     osInitialize();
@@ -493,9 +813,20 @@ int main(int argc, char **argv)
     if (sSoftResets == 0)
     {
         videoInit();
+        /* Exercise the real native About dialog in isolated distribution audits. */
+        if (getenv("GE_ABOUT")) {
+            extern void portAboutOpen(void);
+            portAboutOpen();
+        }
     }
 #endif
 
+#ifdef __EMSCRIPTEN__
+    { extern void portWebCheckLayout(void); portWebCheckLayout(); }
+#ifdef GE_VIDEO
+    { extern void portWebPrepareShaders(void); portWebPrepareShaders(); }
+#endif
+#endif
 
     {
         portSoftResetCheckpoint(sSoftResets > 0);

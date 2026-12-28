@@ -14,6 +14,7 @@
 #include <stdarg.h>
 #include <setjmp.h> /* the soft reset's way back to main (softreset.c) */
 #include <ultra64.h>
+#include "port_modal.h"
 #include "port_host.h"
 #ifdef _WIN32
 #include <direct.h>   /* _mkdir: portLogPath */
@@ -85,7 +86,11 @@ static void crashPrintf(const char *fmt, ...)
 #ifdef _WIN32
 #include <windows.h>
 #include <dbghelp.h>
+#include <string.h> /* strlen: portCrashThreadLabel */
 #include <io.h> /* _dup2/_fileno: portDirectLaunchLog */
+#include "port_crash.h"
+#include "port_pools.h" /* portPoolText */
+#include "port_win_context.h" /* WIN64-001: registers, addresses and PE offsets by width */
 
 /* One register set for both PE targets: x64 reads the 64-bit context
  * (Rip/Rbp/Rsp) and walks 8-byte frame slots, i386 keeps Eip/Ebp/Esp.
@@ -105,7 +110,7 @@ typedef uintptr_t portAddr; /* a code, frame or stack address */
 #define PORT_ADDR(a) ((unsigned long long) (uintptr_t) (a))
 
 /* Windows backtrace via dbghelp (SEH catches faults signal() misses on
- * MinGW). addr2line -e build_win/ge.exe on the printed addresses.
+ * MinGW). addr2line -e build_win/IronSights.exe on the printed addresses.
  *
  * Rare-logo crash diagnostic (guMtxF2L +0x6a, video-only): also prints the
  * fault address + access type, an EBP-chain walk (StackWalk64 stalls without
@@ -144,7 +149,7 @@ static const char *portModuleFor(portAddr addr, portAddr *offset)
     base = (const unsigned char *) mbi.AllocationBase;
     if ((HMODULE) mbi.AllocationBase == GetModuleHandleA(NULL)) {
         *offset = addr - (portAddr) base;
-        return "ProjectMidas.exe";
+        return "IronSights.exe";
     }
     if (!portPtrReadable(base, 0x40) || base[0] != 'M' || base[1] != 'Z') {
         return "?";
@@ -177,6 +182,153 @@ static const char *portModuleFor(portAddr addr, portAddr *offset)
     name[i] = '\0';
     *offset = addr - (portAddr) base;
     return name;
+}
+
+/* The faulting thread, for the dumps: its id, whether it is the game's main
+ * thread, and the description its creator gave it (SDL names its threads;
+ * GetThreadDescription exists from Windows 10 1607). Issue #29's crash came
+ * from a thread the dumps could not name. Both are looked up at start-up, so
+ * a dump takes no loader lock for them. */
+typedef HRESULT (WINAPI *PortGetThreadDescriptionFn)(HANDLE thread, PWSTR *description);
+static PortGetThreadDescriptionFn s_PortGetThreadDescription;
+static DWORD s_PortMainThreadId;
+
+static void portCrashThreadInit(void)
+{
+    HMODULE kernel = GetModuleHandleA("kernel32.dll");
+
+    s_PortMainThreadId = GetCurrentThreadId();
+    s_PortGetThreadDescription = kernel != NULL
+        ? (PortGetThreadDescriptionFn) (void *) GetProcAddress(kernel, "GetThreadDescription") : NULL;
+}
+
+/* An access violation's first parameter: 0 read, 1 write, 8 execute (DEP or
+ * a jump to an unmapped page, such as a call through a null pointer, which
+ * the dumps used to print as a WRITE). */
+static const char *portAccessKind(ULONG_PTR kind)
+{
+    return kind == 0 ? "READ" : kind == 8 ? "EXECUTE" : "WRITE";
+}
+
+/* Also named in each Sentry report (port_crash.h). */
+const char *portCrashThreadLabel(void)
+{
+    static char label[96];
+    const DWORD id = GetCurrentThreadId();
+    PWSTR wide = NULL;
+    size_t n;
+
+    snprintf(label, sizeof(label), "thread %lu (%s", (unsigned long) id,
+             id == s_PortMainThreadId ? "main" : "not main");
+    n = strlen(label);
+    if (s_PortGetThreadDescription != NULL && SUCCEEDED(s_PortGetThreadDescription(GetCurrentThread(), &wide))
+        && wide != NULL) {
+        size_t i;
+        if (wide[0] != 0 && n + 4 < sizeof(label)) {
+            label[n++] = ',';
+            label[n++] = ' ';
+            for (i = 0; wide[i] != 0 && n + 2 < sizeof(label); i++) {
+                label[n++] = (wide[i] >= 32 && wide[i] < 127) ? (char) wide[i] : '?';
+            }
+        }
+        LocalFree(wide);
+    }
+    label[n++] = ')';
+    label[n] = '\0';
+    return label;
+}
+
+#ifdef _WIN64
+/* x64 code keeps no frame chain the walks below can follow: system DLLs omit
+ * the frame pointer, and MinGW's RBP points into its frame rather than at the
+ * saved RBP. So at 64 bits they walk with the unwind tables (.pdata) instead,
+ * from a copy of START, writing up to MAX addresses (RIP first) and returning
+ * how many. A function without an entry is a leaf, whose return address is
+ * the top stack slot. WIN64-001. */
+static int portUnwindStack(const CONTEXT *start, PortWinAddr *frames, int max)
+{
+    CONTEXT ctx = *start;
+    int n = 0;
+
+    /* A call through a null pointer faults with RIP 0. It has no unwind entry,
+     * so the leaf rule below gives its caller; stopping at RIP 0 first left
+     * the dumps of issue #29's crash with no frames at all. */
+    while (n < max && (ctx.Rip != 0 || n == 0)) {
+        DWORD64 imageBase = 0;
+        DWORD64 previousRsp = ctx.Rsp;
+        PRUNTIME_FUNCTION fn;
+
+        frames[n++] = ctx.Rip;
+        if (!portPtrReadable((void *) (uintptr_t) ctx.Rsp, sizeof(DWORD64))) break;
+        fn = RtlLookupFunctionEntry(ctx.Rip, &imageBase, NULL);
+        if (fn == NULL) {
+            ctx.Rip = *(DWORD64 *) (uintptr_t) ctx.Rsp;
+            ctx.Rsp += sizeof(DWORD64);
+        } else {
+            void *handlerData = NULL;
+            DWORD64 establisher = 0;
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, ctx.Rip, fn, &ctx, &handlerData, &establisher, NULL);
+        }
+        if (ctx.Rsp <= previousRsp) break; /* the stack grows down; a caller's frame is higher */
+    }
+    return n;
+}
+#endif
+
+void portCrashAddressText(PortWinAddr address, char *text)
+{
+    portAddr off; /* UPS-002: upstream's portModuleFor has its own address type */
+    const char *mod = portModuleFor((portAddr) address, &off);
+
+    snprintf(text, PORT_CRASH_FRAME_TEXT, "%s+0x" PORT_WIN_HEX_FMT, mod, (PortWinAddr) off);
+}
+
+/* For the Sentry report (port/crash/reporting_win.c): up to MAX frames of
+ * CONTEXT as "module+0xoffset", which the release's symbols resolve. The
+ * Sentry handler walks the stack itself and, for issue #29's call through a
+ * null pointer, found no frame at all. At 64 bits this is the unwind walk
+ * above; at 32 bits the faulting address and, when it is 0, the caller's
+ * return address at the top of the stack (Sentry follows the frame chain
+ * there). */
+int portCrashFrameText(const CONTEXT *context, char (*text)[PORT_CRASH_FRAME_TEXT], int max)
+{
+    PortWinAddr frames[16];
+    int n, i;
+
+    if (max > 16) max = 16;
+#ifdef _WIN64
+    n = portUnwindStack(context, frames, max);
+#else
+    n = 0;
+    if (max > 0) frames[n++] = PORT_WIN_PC(context);
+    if (max > 1 && frames[0] == 0 && portPtrReadable((void *) (uintptr_t) PORT_WIN_SP(context), sizeof(PortWinAddr))) {
+        frames[n++] = *(const PortWinAddr *) (uintptr_t) PORT_WIN_SP(context);
+    }
+#endif
+    for (i = 0; i < n; i++) portCrashAddressText(frames[i], text[i]);
+    return n;
+}
+
+/* For the stall watchdog's report (port/crash/stall_win.c): the unwind walk
+ * at 64 bits, the frame-pointer chain at 32. */
+int portCrashWalk(const CONTEXT *context, PortWinAddr *frames, int max)
+{
+#ifdef _WIN64
+    return portUnwindStack(context, frames, max);
+#else
+    PortWinAddr fp = PORT_WIN_FP(context);
+    int n = 0;
+
+    if (max > 0) frames[n++] = PORT_WIN_PC(context);
+    while (n < max && portPtrReadable((void *) (uintptr_t) fp, 2 * sizeof(PortWinAddr))) {
+        const PortWinAddr *frame = (const PortWinAddr *) (uintptr_t) fp;
+        if (frame[1] == 0) break;
+        frames[n++] = frame[1];
+        if (frame[0] <= fp) break; /* the stack grows down; a caller's frame is higher */
+        fp = frame[0];
+    }
+    return n;
+#endif
 }
 
 #ifdef _WIN64
@@ -258,7 +410,8 @@ static void portCrashExplainCode(EXCEPTION_POINTERS *ep)
     }
 }
 
-static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
+/* UPS-002: not static, since main.c hands it to the fork's portCrashInit */
+LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
 {
     extern int current_menu;
     extern int g_MainStageNum;
@@ -268,7 +421,8 @@ static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
     extern Mtx *matrixBufferIntroBackdrop, *matrixBufferIntroBond;
     extern u32 D_8002A7D0;
     void *portGetMempArena(u32 *outsize);
-    CONTEXT *ctx = ep->ContextRecord;
+    CONTEXT contextCopy = *ep->ContextRecord;
+    CONTEXT *ctx = &contextCopy;
     STACKFRAME64 sf;
     HANDLE proc = GetCurrentProcess();
     HANDLE thr = GetCurrentThread();
@@ -286,10 +440,11 @@ static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
     crashPrintf( "\nge: EXCEPTION 0x%08lx (menu=%d stage=%d frame=%u)\n",
             (unsigned long) ep->ExceptionRecord->ExceptionCode,
             current_menu, g_MainStageNum, g_PortFramesPumped);
+    crashPrintf( "  on %s\n", portCrashThreadLabel());
     if (ep->ExceptionRecord->ExceptionCode == EXCEPTION_ACCESS_VIOLATION &&
         ep->ExceptionRecord->NumberParameters >= 2) {
         crashPrintf( "  %s of address 0x%08llx at eip 0x%08llx%s\n",
-                ep->ExceptionRecord->ExceptionInformation[0] ? "WRITE" : "READ",
+                portAccessKind(ep->ExceptionRecord->ExceptionInformation[0]),
                 PORT_ADDR(ep->ExceptionRecord->ExceptionInformation[1]),
                 PORT_ADDR(PORT_CTX_IP(ctx)), crashSym(PORT_CTX_IP(ctx)));
     }
@@ -308,6 +463,11 @@ static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
 
     arena = portGetMempArena(&arenasize);
     crashPrintf( "  memp arena: %p + 0x%08lx\n", arena, (unsigned long) arenasize);
+    { /* how full the game's fixed pools are (FORK-146) */
+        static char pools[24][PORT_POOL_TEXT];
+        const int n = portPoolText(pools, 24);
+        for (i = 0; i < n; i++) crashPrintf( "  pool %s\n", pools[i]);
+    }
     crashPrintf( "  D_8002A7D0=%lu rare0=%p rare1=%p rare2=%p gb0=%p gb1=%p backdrop=%p bond=%p\n",
             (unsigned long) D_8002A7D0,
             (void *) matrixBufferRareLogo0, (void *) matrixBufferRareLogo1,
@@ -365,7 +525,9 @@ static LONG WINAPI portSehHandler(EXCEPTION_POINTERS *ep)
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+#ifndef _WIN64 /* not installed at 64 bits: see the signal() calls in main */
 static void portCrashHandler(int sig) { (void) sig; _exit(139); }
+#endif
 
 /* GE_WATCH=1: hardware watchpoints (DR0-DR3) on the title-sequence matrix
  * pointers that arrive corrupted at the rare-logo crash. Logs every writer's
@@ -447,9 +609,10 @@ static LONG WINAPI portFirstChanceAV(EXCEPTION_POINTERS *ep)
         InterlockedIncrement(&printed) <= 3) {
         extern unsigned int g_PortFramesPumped;
         crashPrintf( "ge: AV(first-chance) %s 0x%08llx eip=0x%08llx frame=%u%s\n",
-                ep->ExceptionRecord->ExceptionInformation[0] ? "WRITE" : "READ",
+                portAccessKind(ep->ExceptionRecord->ExceptionInformation[0]),
                 PORT_ADDR(ep->ExceptionRecord->ExceptionInformation[1]),
                 PORT_ADDR(PORT_CTX_IP(ep->ContextRecord)), g_PortFramesPumped, crashSym(PORT_CTX_IP(ep->ContextRecord)));
+        crashPrintf( "   on %s\n", portCrashThreadLabel());
         if (printed == 1) {
             portCrashExplainCode(ep);
         }
@@ -706,6 +869,16 @@ static DWORD WINAPI portStallWatchdog(LPVOID param)
                 continue;
             }
         }
+        /* About/ROM dialogs and bounded first-launch preparation deliberately
+         * stop the game loop. Start fresh after those scoped waits finish. */
+        if (portModalActive()) {
+            last = now;
+            lastTasks = nowTasks;
+            lastLoad = nowLoad; /* UPS-002: upstream's loader counters start fresh too */
+            frozen = tasksFrozen = modalEpisode = 0;
+            loading = 0;
+            continue;
+        }
         if (nowTasks != lastTasks) {
             lastTasks = nowTasks;
             tasksFrozen = 0;
@@ -812,10 +985,29 @@ static DWORD WINAPI portStallWatchdog(LPVOID param)
         if (g_PortExiting) {
             continue;   /* the quit began during the dump: the branch at the top ends it */
         }
-        crashPrintf("ge: STALL: frame counter frozen - exiting after dump\n");
-        portCrashExplainText("the game stopped responding (no frame for several seconds) and was closed; the samples above show where it was stuck.");
-        portCrashReportFinish();
-        portLeaveNow(3);
+        { /* FORK-094: the same for the render thread, and both for Sentry */
+            const PortStallReport *stall = portStallCapture(mainThread,
+                    frozen > 0 ? "frames frozen" : "tasks frozen, frames alive");
+            int t, d;
+            for (t = 1; t < stall->count; t++) {
+                const PortStallThread *thread = &stall->threads[t];
+                crashPrintf("ge: STALL thread %s (%lu):\n", thread->name, thread->id);
+                for (d = 0; d < thread->n; d++) {
+                    char text[PORT_CRASH_FRAME_TEXT];
+                    portCrashAddressText(thread->frames[d], text);
+                    crashPrintf("   #%d %s\n", d, text);
+                }
+            }
+            crashPrintf("ge: STALL: frame counter frozen - exiting after dump\n");
+            portCrashExplainText("the game stopped responding (no frame for several seconds) and was closed; the samples above show where it was stuck.");
+            portCrashReportFinish();
+            fflush(NULL);
+            portCrashReportStall(stall);
+        }
+        /* FORK-132: not _exit(3). The Windows C runtime's _exit waits for the
+         * exit lock, which a main thread wedged inside exit() holds for good:
+         * the watchdog then printed the line above and the game stayed. */
+        portLeaveNow(3); /* UPS-002: upstream's TerminateProcess, then _exit */
     }
 }
 
@@ -852,7 +1044,7 @@ static void portArmWatchpoints(void)
         if (spec != NULL) {
             int n = 0;
             while (n < 4 && *spec) {
-                s_WatchAddr[n++] = (void *) (uintptr_t) strtoul(spec, NULL, 16);
+                s_WatchAddr[n++] = (void *) (uintptr_t) PORT_WIN_STRTOADDR(spec, NULL, 16);
                 spec = strchr(spec, ',');
                 if (spec == NULL) break;
                 spec++;
@@ -883,8 +1075,11 @@ static void portArmWatchpoints(void)
         CloseHandle(th);
     }
 }
+#elif defined(__EMSCRIPTEN__)
+static void portCrashHandler(int sig) { exit(128 + sig); }
 #else
 #include <execinfo.h>
+#include <unistd.h> /* _exit */
 #include <ucontext.h>
 
 /* Crash handler: the fault, a plain-language cause, a symbolised backtrace
@@ -935,15 +1130,29 @@ static void portCrashHandler(int sig)
 
 /* main() arms these first, because everything after it (arena reservation,
  * overlay check, SDL/GL, controller init) can hang in a hooked process. The
- * watchdog's 60 s boot grace covers all of it. */
+ * watchdog's 60 s boot grace covers all of it.
+ *
+ * Not the three signal handlers on 64-bit Windows (WIN64-001): there
+ * MinGW-w64's startup code runs main() inside an SEH scope whose filter
+ * (_gnu_exception_handler) calls an installed SIGSEGV, SIGILL or SIGFPE
+ * handler before Windows reaches the unhandled-exception filter, so
+ * portCrashHandler's _exit(139) would pre-empt portSehHandler's dump and
+ * the crash reporter. With none installed that filter passes the
+ * exception on. At 32 bits the same filter is the unhandled-exception
+ * filter, which portSehHandler replaces, so the handlers never run. */
 void portCrashHandlersArm(void)
 {
+#ifndef _WIN64
     signal(SIGSEGV, portCrashHandler);
+#endif
 #ifdef _WIN32
+    portCrashThreadInit(); /* main's thread id, for the dumps' thread line */
     SetUnhandledExceptionFilter(portSehHandler);
     portArmWatchpoints(); /* GE_WATCH=1: see comment above */
     portArmStallWatchdog(); /* always on: hangs become backtraces */
     AddVectoredExceptionHandler(1, portFirstChanceAV); /* crashes report even if a filter swallows them */
+#elif defined(__EMSCRIPTEN__)
+    signal(SIGBUS, portCrashHandler); /* UPS-002: the fork's line; the browser build has no portCrashSigaction */
 #else
     {
         struct sigaction sa = { 0 };
@@ -954,6 +1163,8 @@ void portCrashHandlersArm(void)
         sigaction(SIGABRT, &sa, NULL);
     }
 #endif
+#ifndef _WIN64
     signal(SIGFPE, portCrashHandler);
     signal(SIGILL, portCrashHandler);
+#endif
 }

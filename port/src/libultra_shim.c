@@ -43,6 +43,7 @@
 #include "port_console.h" /* portConIsOpen */
 #include "libultra/io/controller.h" /* OSPifRam + the __osCont/__osSi internal API */
 #include "port_libultra.h"
+#include "port_lockstep.h" /* osGetTime's clock in lockstep (LP64-006) */
 #include "joy.h"        /* JOY_SEATS: the virtual pad bank */
 #include "game/file.h"  /* save_data / smallSave: EEPROM import from big-endian saves */
 
@@ -104,6 +105,12 @@ static u64 portHostMicroseconds(void)
 
 OSTime osGetTime(void)
 {
+#if PORT_PLAY_HARNESS
+    if (portLockstep())
+    {   /* lockstep (port_lockstep.h): the retraces delivered, not the host */
+        return (portLockstepMicroseconds() * 46875ull) / 1000ull;
+    }
+#endif
     return (portHostMicroseconds() * 46875ull) / 1000ull;
 }
 
@@ -284,12 +291,16 @@ s32 osSetTimer(OSTimer *timer, OSTime countdown, OSTime interval, OSMesgQueue *m
  * The real PI manager posts (OSMesg)mb to mq on completion; ramrom.c:44 and
  * audi.c:782 recv exactly one message per started DMA, so post it here.
  */
-s32 osPiStartDma(OSIoMesg *mb, s32 pri, s32 direction, u32 devAddr, void *vAddr, u32 nbytes, OSMesgQueue *mq)
+s32 osPiStartDma(OSIoMesg *mb, s32 pri, s32 direction, uintptr_t devAddr, void *vAddr, u32 nbytes, OSMesgQueue *mq)
 {
     extern volatile unsigned int g_PortLoadProgress;   /* crash_handlers.c: a load is getting somewhere */
 
     (void)pri;
     g_PortLoadProgress++;
+#ifdef __EMSCRIPTEN__
+    { extern void portWebCheckDma(u32 device, void *memory, u32 size);
+      portWebCheckDma(devAddr, vAddr, nbytes); }
+#endif
 
     if (direction == OS_READ) {
         memcpy(vAddr, (const void *)devAddr, nbytes);
@@ -313,7 +324,7 @@ s32 osPiStartDma(OSIoMesg *mb, s32 pri, s32 direction, u32 devAddr, void *vAddr,
  * Raw variant: same memcpy, no completion message (the real one posts
  * nothing either — callers poll osPiGetStatus, which reports idle).
  */
-s32 osPiRawStartDma(s32 direction, u32 devAddr, void *dramAddr, u32 size)
+s32 osPiRawStartDma(s32 direction, uintptr_t devAddr, void *dramAddr, u32 size)
 {
     if (direction == OS_READ) {
         memcpy(dramAddr, (const void *)devAddr, size);
@@ -354,9 +365,9 @@ void osCreatePiManager(OSPri pri, OSMesgQueue *cmdQ, OSMesg *cmdBuf, s32 cmdMsgC
 }
 
 /** No TLB, no KSEG0: virtual == physical (65 call sites, hottest os symbol). */
-u32 osVirtualToPhysical(void *addr)
+uintptr_t osVirtualToPhysical(void *addr)
 {
-    return (u32)addr;
+    return (uintptr_t)addr;
 }
 
 /* ==== VI ================================================================= */
@@ -687,7 +698,8 @@ static void shimHeadlessDrive(s32 idx, OSContPad *pad)
  * midas.ini bindings (videoGetPad) merged with SDL controller 0; pads 1-3 =
  * SDL controllers (input_pc.c), plus a keyboard of their own when one is
  * assigned (videoGetPad for that slot). Headless builds keep neutral pads
- * (bar the GE_MPDRIVE / GE_DRIVE harness drive, shimHeadlessDrive).
+ * (bar the GE_MPDRIVE / GE_DRIVE harness drive, shimHeadlessDrive), except
+ * pad 0 replayed from a GE_INPUTPLAY route (inputrec.c, LP64-005 Task 8).
  */
 void osContGetReadData(OSContPad *data)
 {
@@ -759,8 +771,11 @@ void osContGetReadData(OSContPad *data)
                 e = getenv("GE_DRIVE");
                 if ((e != NULL) && (e[0] != '0')) mpdrive = 1;
             }
-            if (portConIsOpen()) {
-                /* Console open: every pad reads neutral, not just the keyboard,
+            if (portConIsOpen() || portIconStageBusy()) {
+                /* FORK-019: the in-process icon stage reads no input either;
+                 * a press could move Bond, open the watch or spoil a capture
+                 * while the progress screen covers the stage.
+                 * Console open: every pad reads neutral, not just the keyboard,
                  * because a controller reaches joy_port through
                  * portInputPadMerge and a held stick would steer Bond while
                  * typing. The commit below still runs with all-zero downs so
@@ -802,6 +817,13 @@ void osContGetReadData(OSContPad *data)
      * alike. The same synthetic drive, here. */
     for (i = 0; i < MAXCONTROLLERS; i++) {
         shimHeadlessDrive(i, &data[i]);
+    }
+    { /* GE_INPUTPLAY (inputrec.c) headless: the replay's tick is the count of
+       * these calls; with no route set pad 0 stays neutral */
+        extern void portInputRecTick(void);
+        extern void portInputRecPad(OSContPad *pad);
+        portInputRecTick();
+        portInputRecPad(&data[0]);
     }
 #endif
     { /* GE_PADSTICK="pad,x,y,from,until" (harness): pad <pad> (0 = player 1) holds the stick at x, y
@@ -850,6 +872,9 @@ void osContGetReadData(OSContPad *data)
         }
     }
 
+#if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
+        if (!portIconStageBusy()) { extern void portWebTouchPoll(OSContPad *pad); portWebTouchPoll(&data[0]); }
+#endif
     { /* Port suite (joy_port.c): every source has ORed its "down" bits
        * (keyboard -> pad 0 in videoGetPad, controller custom maps -> their
        * slot in portInputPadMerge, a remote seat's cmd -> its slot in

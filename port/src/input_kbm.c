@@ -90,6 +90,28 @@ static void inputConsoleToggle(void)
 /** 1 = the event was a fixed key and must not travel any further. */
 static int inputFixedKeyDown(const SDL_KeyboardEvent *key)
 {
+    {
+        extern s32 portStatePaused(void);
+        extern s32 portStateMenuInput(s32 key);
+        if (portStatePaused()) {
+            s32 nav = 0;
+            switch (key->scancode) {
+            case SDL_SCANCODE_UP: case SDL_SCANCODE_W: nav=1; break;
+            case SDL_SCANCODE_DOWN: case SDL_SCANCODE_S: nav=2; break;
+            case SDL_SCANCODE_LEFT: case SDL_SCANCODE_A: nav=3; break;
+            case SDL_SCANCODE_RIGHT: case SDL_SCANCODE_D: nav=4; break;
+            case SDL_SCANCODE_RETURN: case SDL_SCANCODE_KP_ENTER: case SDL_SCANCODE_SPACE: nav=5; break;
+            case SDL_SCANCODE_ESCAPE: nav=6; break;
+            default: break;
+            }
+            if (nav) {
+                extern void portVideoHoldOverKey(s32 sc);
+                portVideoHoldOverKey(key->scancode);
+                if (nav < 5 || !key->repeat) portStateMenuInput(nav);
+                return 1;
+            }
+        }
+    }
     const SDL_Scancode sc = key->scancode;
     const int repeat = key->repeat ? 1 : 0;
     const int owner = inputKbdOwnerSlot(key->which);
@@ -118,7 +140,10 @@ static int inputFixedKeyDown(const SDL_KeyboardEvent *key)
                 sConSwallowKey = 0;
                 return 1;
             }
-            if (typesChar && portTextInputActive())
+            /* FORK-142: on every layout, not only those: a login's
+             * backtick or tilde is text, and the console must not open over
+             * a password being typed (portOskGraveIsText) */
+            if (portOskGraveIsText(portTextInputActive(), portConIsOpen()))
             {
                 sConSwallowAny = 0;
                 return 0;
@@ -1341,6 +1366,22 @@ bool inputEventWatch(void *userdata, SDL_Event *event)
      * so that is harmless. */
     switch (event->type)
     {
+#ifdef __EMSCRIPTEN__
+    case SDL_EVENT_MOUSE_MOTION:
+        if (s_OptMouse && !SDL_GetWindowRelativeMouseMode(gfx_sdl_get_window())) portWebMenuPointerMotion(&s_WebMenuPointer);
+        break;
+#endif
+#ifdef GE_TVOS
+    case SDL_EVENT_WILL_ENTER_BACKGROUND:
+        portTrigSdlAllOff(); /* FORK-127: no poll runs while away */
+        portTvosAppEvent(event->type);
+        break;
+    case SDL_EVENT_DID_ENTER_BACKGROUND:
+    case SDL_EVENT_WILL_ENTER_FOREGROUND:
+    case SDL_EVENT_DID_ENTER_FOREGROUND:
+        portTvosAppEvent(event->type); /* TV-003: the pump waits while the app is away */
+        break;
+#endif
     case SDL_EVENT_JOYSTICK_ADDED:
         /* fill EMPTY slots only - a device arriving (or waking) must never
          * renumber players already in a match */
@@ -1351,6 +1392,9 @@ bool inputEventWatch(void *userdata, SDL_Event *event)
         s_RaphnetOpenTries = 5;   /* new hardware: the recheck may probe again */
         inputAssignSlotsEx(0);
         inputLogSlots("ADDED");
+#ifdef GE_TVOS
+        inputTvosPlayer1(1, inputSlotForInstance(event->jdevice.which));
+#endif
         break;
     case SDL_EVENT_JOYSTICK_REMOVED:
         { /* jdevice.which is the INSTANCE id here: close just that slot,
@@ -1365,6 +1409,9 @@ bool inputEventWatch(void *userdata, SDL_Event *event)
             }
             inputAssignSlotsEx(0);
             inputLogSlots("REMOVED");
+#ifdef GE_TVOS
+            inputTvosPlayer1(0, -1);
+#endif
         }
         break;
     case SDL_EVENT_GAMEPAD_SENSOR_UPDATE:
@@ -1390,9 +1437,14 @@ bool inputEventWatch(void *userdata, SDL_Event *event)
          * relative mode it never moves the cursor - so a tap must not capture
          * the pointer (portInputMouseUpdate). Whichever device pressed last. */
         s_ClickIsTouch = (event->button.which == SDL_TOUCH_MOUSEID);
+        s_P1LastInput = PORT_PROMPT_INPUT_KBM;
+        s_P1LastPressTouch = s_ClickIsTouch;
         break;
     case SDL_EVENT_WINDOW_FOCUS_GAINED:
         SDL_SetAtomicInt(&s_WindowFocused, 1);
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
+        if (SDL_GetAtomicInt(&s_WindowFocused)) portXwaylandPointerFocusGained(); /* FORK-091 */
+#endif
         SDL_SetAtomicInt(&s_FocusLostPending, 0);
         SDL_SetAtomicInt(&s_RumbleHushPending, 2);   /* 2 = gained */
         break;
@@ -1421,6 +1473,11 @@ bool inputEventWatch(void *userdata, SDL_Event *event)
     case SDL_EVENT_MOUSE_WHEEL:
         inputWheelEvent(event);
         break;
+#ifdef GE_TVOS
+    case SDL_EVENT_KEY_UP:
+        portTvosRemoteKey(&event->key);
+        break;
+#endif
     default:
         break;
     }
@@ -1441,7 +1498,15 @@ static void inputWheelEvent(const SDL_Event *event)
     {
         return;   /* background_input: a wheel over the unfocused window is not ours */
     }
+#if defined(__APPLE__)
+    /* With a Shift key held (Walk, by default) AppKit gives the
+     * wheel's notch as a sideways one (port_macos.h). */
+    /* UPS-002: SDL3's wheel is a float; integer_x / integer_y are its whole notches, banked by SDL */
+    acc += (float) portMacWheelNotches(event->wheel.integer_x, event->wheel.integer_y,
+                                       (SDL_GetModState() & SDL_KMOD_SHIFT) != 0);
+#else
     acc += event->wheel.y;
+#endif
     notches = (int) acc;   /* toward zero: the fraction stays banked */
     if (notches != 0)
     {
@@ -1456,6 +1521,15 @@ static void inputKeyEventRun(const SDL_Event *event)
     switch (event->type)
     {
     case SDL_EVENT_KEY_DOWN:
+#ifdef GE_TVOS
+        if (portTvosRemoteKey(&event->key))
+        {   /* TV-003: the remote's keys are the virtual remote's, prompts too */
+            s_P1LastInput = PORT_PROMPT_INPUT_PAD;
+            break;
+        }
+#endif
+        s_P1LastInput = PORT_PROMPT_INPUT_KBM;
+        s_P1LastPressTouch = 0;
         inputFixedKeyDown(&event->key);
         break;
     case SDL_EVENT_MOUSE_WHEEL:

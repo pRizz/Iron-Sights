@@ -63,11 +63,20 @@ static void inputRelativeMotionDrop(void)
 
 static void portMouseApplyCapture(int on)
 {
+#ifdef __EMSCRIPTEN__
+    if (!on) { extern void portWebPointerRelease(void); portWebPointerRelease(); }
+#endif
     if (on)
     {
         s_WarpPending = 0;   /* a warp issued as the lock flipped must not be judged later */
     }
+#ifdef __EMSCRIPTEN__
+    /* Only the page's Play/Resume gesture may request browser capture. SDL's
+     * deferred auto-request otherwise races that gesture and can unlock it. */
+    if (!on) inputSetRelativeMouseAll(0);
+#else
     inputSetRelativeMouseAll(on);   /* every window of the game's (Player Windows) */
+#endif
     if (!on)
     {
         inputKbmCaptureReleased();   /* MULTIPLE MICE: per-mouse buttons end with the capture */
@@ -80,6 +89,55 @@ static void portMouseApplyCapture(int on)
     {
         SDL_ShowCursor();
     }
+#if defined(__linux__) && !defined(__EMSCRIPTEN__)
+    if (!on) portXwaylandPointerReleased(); /* FORK-092 */
+#endif
+}
+
+/* FORK-138: the system's hand pointer over a link (port_link_pointer.h). The
+ * menus say each frame whether their cursor is on something that opens the
+ * system's browser; each poll puts the hand up, or the arrow back, before the
+ * pointer is shown or hidden. A free pointer is read into the menus' cursor
+ * every poll, so a hand shown then stands exactly where the reticle would
+ * be; the menu leaves the reticle out while it is up. */
+static int s_LinkOver;      /* the menus' last word */
+static Uint32 s_LinkOverAt; /* when they gave it */
+static int s_LinkHand;      /* the hand is up in the reticle's place */
+
+int portInputLinkPointer(int over)
+{
+    s_LinkOver = over != 0;
+    s_LinkOverAt = (Uint32) SDL_GetTicks();
+    return s_LinkOver && s_LinkHand;
+}
+
+static void inputLinkPointerPoll(void)
+{
+#if !defined(__EMSCRIPTEN__) && !defined(GE_TVOS)
+    extern SDL_Window *gfx_sdl_get_window(void);
+    static SDL_Cursor *hand;
+    static int asked;
+    SDL_Window *window = gfx_sdl_get_window();
+    const SDL_WindowFlags flags = (window != NULL) ? SDL_GetWindowFlags(window) : 0;
+    int want = portLinkPointerWanted(s_OptMouse, s_MouseLocked, (flags & SDL_WINDOW_INPUT_FOCUS) != 0,
+                                     (flags & SDL_WINDOW_MOUSE_FOCUS) != 0, s_LinkOver, (Uint32) SDL_GetTicks(), s_LinkOverAt);
+
+    if (want && !asked)
+    {   /* made once, the first time it is wanted; a system with none keeps the reticle */
+        asked = 1;
+        hand = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_POINTER);
+        if (hand == NULL)
+        {
+            portConLogf("ge: input: no hand pointer here (%s); links keep the reticle\n", SDL_GetError());
+        }
+    }
+    want = want && hand != NULL;
+    if (want != s_LinkHand)
+    {
+        SDL_SetCursor(want ? hand : SDL_GetDefaultCursor());
+        s_LinkHand = want;
+    }
+#endif
 }
 
 /* Take or hand back the pointer. Taking it also drops the motion that built
@@ -173,6 +231,9 @@ void portInputMouseUpdate(void)
     float fax = 0.0f, fay = 0.0f;
 
     s_MouseButtons = SDL_GetMouseState(&fax, &fay);
+#if defined(__APPLE__)
+    inputMacReadWindowSizes();
+#endif
     {   /* Player Windows: SDL3 reports the pointer relative to the window
          * under it. A secondary window shows a copy of the main window (menus),
          * so map its pixels onto the main window's, which the free cursor
@@ -210,7 +271,10 @@ void portInputMouseUpdate(void)
 
     { /* per-poll re-assert: the arrow stays hidden over the window for the
        * life of the mouse feature (and returns if it is turned off) */
-        const int wantshow = s_OptMouse ? 0 : 1;
+        int wantshow;
+
+        inputLinkPointerPoll(); /* FORK-138: over a link the hand is shown, where the reticle would be */
+        wantshow = (s_OptMouse && !s_LinkHand) ? 0 : 1;
         if ((SDL_CursorVisible() ? 1 : 0) != wantshow)
         {
             if (wantshow)
@@ -226,6 +290,9 @@ void portInputMouseUpdate(void)
 
     if (!s_OptMouse)
     {
+#ifdef __EMSCRIPTEN__
+        portWebMenuPointerReset(&s_WebMenuPointer);
+#endif
         if (s_MouseLocked)
         {
             inputMouseSetLocked(0);
@@ -234,6 +301,9 @@ void portInputMouseUpdate(void)
         s_MouseAccDX = s_MouseAccDY = 0;
         s_MouseMoved = 0;
         s_MouseMovedAcc = s_MouseMovedTick = 0;
+#if defined(__APPLE__)
+        inputMacPointerUpdate(0, 0);
+#endif
         return;
     }
 
@@ -309,11 +379,28 @@ void portInputMouseUpdate(void)
         }
     }
 
+#ifdef __EMSCRIPTEN__
+    {
+        extern s32 portGameplayHasPointer(void);
+        /* A legacy lock preference can claim capture before the browser grants
+         * it. Free browser menus must still use their physical coordinates. */
+        if (!SDL_GetWindowRelativeMouseMode(gfx_sdl_get_window()) && !portGameplayHasPointer())
+        {
+            s_MouseLocked = 0;
+        }
+    }
+#endif
+
     /* MULTIPLE MICE: each owning slot banks its mouse's motion (captured) or
      * drops it (free); slot 0's unowned sum feeds inputRelativeMotion below */
     inputKbmMousePoll(s_MouseLocked, &s_KbmUnownedX, &s_KbmUnownedY);
     if (s_MouseLocked)
     {
+#ifdef __EMSCRIPTEN__
+        s_WebMenuPointer.valid = 0;
+        s_WebMenuPointer.motion = 0;
+        s_WebMenuPointer.buttons = s_MouseButtons;
+#endif
         /* re-assert relative mode per poll while gameplay owns the pointer
          * (the cursor-visibility re-assert above covers the arrow); every
          * window, so one created under the lock gets it too */
@@ -342,6 +429,14 @@ void portInputMouseUpdate(void)
     }
     else
     {
+#ifdef __EMSCRIPTEN__
+        /* A browser cannot reseat its OS cursor. Virtual snaps/clamps must not
+         * become a persistent offset from the next physical point or click. */
+        s_WarpPending = 0;
+        s_MouseMoved = portWebMenuPointerRead(&s_WebMenuPointer, ax, ay,
+                s_MouseButtons, &s_MouseVX, &s_MouseVY)
+            && !(s_OptBgInput && !SDL_GetAtomicInt(&s_WindowFocused));
+#else
         if (s_WarpPending)
         {
             s_WarpPending = 0;
@@ -382,6 +477,7 @@ void portInputMouseUpdate(void)
             s_MouseVX = ax;
             s_MouseVY = ay;
         }
+#endif
     }
     {   /* PAD EXTRAS: padN_touchpad=cursor, player 1's pad moves the same cursor */
         int tmoved = 0;
@@ -401,6 +497,9 @@ void portInputMouseUpdate(void)
     s_MouseAccDX += dx; /* consumed (and zeroed) once per sim tick, see above */
     s_MouseAccDY += dy;
     s_MouseMovedAcc |= s_MouseMoved;
+#if defined(__APPLE__)
+    inputMacPointerUpdate(!s_LinkHand, s_MouseLocked); /* FORK-138: the hand over a link is not hidden */
+#endif
 
     inputMouseFakeHarness();   /* GE_FAKEMOUSE, a no-op without it */
 }
@@ -413,6 +512,10 @@ void portInputMouseUpdate(void)
  */
 void portInputMouseTickConsume(void)
 {
+#ifdef GE_TVOS
+    portTvosRemoteTickConsume(); /* the remote keys' minimum hold runs in ticks */
+    portTvosLifeTickConsume();   /* and the Start press of a return */
+#endif
     {
         s_MouseDX = s_MouseAccDX;
         s_MouseDY = s_MouseAccDY;
@@ -446,6 +549,10 @@ void portInputMouseWindowPos(s32 *x, s32 *y, s32 *moved)
 {
     if (x) *x = s_MouseVX;
     if (y) *y = s_MouseVY;
+#if defined(__APPLE__)
+    if (x) *x = portHidpiToPixels(*x, s_MacPointsW, s_MacPixelsW);
+    if (y) *y = portHidpiToPixels(*y, s_MacPointsH, s_MacPixelsH);
+#endif
     if (moved) *moved = s_MouseMoved;
 }
 
@@ -456,6 +563,13 @@ void portInputMouseWindowPos(s32 *x, s32 *y, s32 *moved)
  */
 static void mouseWarpFree(s32 x, s32 y, s32 parkaxes)
 {
+#ifdef __EMSCRIPTEN__
+    /* Keep the native/controller snap virtual until the mouse takes ownership.
+     * SDL/browser warps cannot move the real pointer and corrupt its baseline. */
+    (void)x;
+    (void)y;
+    (void)parkaxes;
+#else
     extern SDL_Window *gfx_sdl_get_window(void); /* see focus note above */
     SDL_Window *w = gfx_sdl_get_window();
     SDL_WindowFlags fl;
@@ -497,10 +611,15 @@ static void mouseWarpFree(s32 x, s32 y, s32 parkaxes)
     s_WarpToY = y;
     s_WarpPending = 1;   /* judged on the next poll, see s_FreeDelta */
     SDL_WarpMouseInWindow(w, (float) x, (float) y);
+#endif
 }
 
 void portInputMouseWarp(s32 x, s32 y)
 {
+#if defined(__APPLE__)
+    x = portHidpiToPoints(x, s_MacPointsW, s_MacPixelsW);
+    y = portHidpiToPoints(y, s_MacPointsH, s_MacPixelsH);
+#endif
     s_MouseVX = x;
     s_MouseVY = y;
     if (!s_MouseLocked)
@@ -519,6 +638,10 @@ void portInputMouseWarp(s32 x, s32 y)
  */
 void portInputMousePark(s32 x, s32 y, s32 axes)
 {
+#if defined(__APPLE__)
+    x = portHidpiToPoints(x, s_MacPointsW, s_MacPixelsW);
+    y = portHidpiToPoints(y, s_MacPointsH, s_MacPixelsH);
+#endif
     s_MouseVX = x;
     s_MouseVY = y;
     if (!s_MouseLocked)

@@ -1273,10 +1273,9 @@ if(GE_VIDEO)
         # UPS-002: the fork's SDL2 files with no switch of their own (see above)
         list(REMOVE_ITEM FAST3D_SRC port/fast3d/about.cpp port/fast3d/weapon_cache.cpp
             port/fast3d/weapon_worker.cpp)
+        # (port_trigger_sdl.c went back in with Task 6 and port_whats_new_ui.c with Task 8, on SDL3)
         list(REMOVE_ITEM PORT_SRC
             ${CMAKE_SOURCE_DIR}/port/src/port_baked_trace.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_whats_new_ui.c
             ${CMAKE_SOURCE_DIR}/port/src/port_ra_site.c)
     endif()
 
@@ -1397,7 +1396,10 @@ if(WIN32)
     # flag go together: __wrap_exit calls __real_exit, a name only this flag
     # gives a meaning. The console has no render thread to join.
     if(NOT GE_XBOX)
+        # video_thread.c: upstream 1.1.0 moved the render thread, and with it the join the wrapper
+        # calls, out of video.c (FORK-148)
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/main.c ${CMAKE_SOURCE_DIR}/port/src/video.c
+            ${CMAKE_SOURCE_DIR}/port/src/video_thread.c
             APPEND PROPERTY COMPILE_DEFINITIONS PORT_WRAP_EXIT=1)
         target_link_options(ge PRIVATE -Wl,--wrap=exit)
     endif()

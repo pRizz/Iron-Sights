@@ -16,6 +16,14 @@ extern int strcmp(const char *, const char *);
 #include "test_reinforcement_records.c"   /* FORK-115 */
 
 s32 portUnlockAll(void) { return 1; }
+
+/* Upstream 1.1.0's save, midas.sav (FORK-148): off for the stock-save cases, which use the packed
+ * codec above, and on in testMidasSave, where file2.c keeps its times here as port_save.c does. */
+static s32 midasSave;
+static u16 midasTimes[4][SP_LEVEL_MAX][DIFFICULTY_MAX];
+s32 portSaveActive(void) { return midasSave; }
+s32 portSaveTimeGet(s32 folder, s32 level, s32 diff) { return midasTimes[folder][level][diff]; }
+void portSaveTimeSet(s32 folder, s32 level, s32 diff, s32 seconds) { midasTimes[folder][level][diff] = (u16) seconds; }
 void osSyncPrintf(const char *fmt, ...)
 {
     va_list args; va_start(args, fmt); vfprintf(stderr, fmt, args); va_end(args); abort();
@@ -84,6 +92,43 @@ static void testBoundedOutput(void)
     assert(strcmp(text, "17:") == 0);
 }
 
+/* The mission records under midas.sav: a time past the stock cap is a time, and a completion
+ * with no time kept has a mark of its own (port_mission_stats.h). */
+static void testMidasSave(void)
+{
+    char text[8];
+    PortMissionRun run;
+    PortMissionDebriefNote note;
+    memset(&run, 0, sizeof(run));
+    midasSave = 1;
+    /* Arrange / Act / Assert: 20:00 reads as 20:00, with no "+" */
+    fileSetDifficultyStageTime(&saves[2], SP_LEVEL_DAM, DIFFICULTY_AGENT, 1200);
+    assert(portMissionStatsShownSeconds(FOLDER3, SP_LEVEL_DAM, DIFFICULTY_AGENT) == 1200);
+    assert(portMissionBestTimeText(SP_LEVEL_DAM, FOLDER3, DIFFICULTY_AGENT, text, sizeof(text)));
+    assert(strcmp(text, "20:00") == 0);
+    /* exactly the stock cap is a time too */
+    fileSetDifficultyStageTime(&saves[2], SP_LEVEL_DAM, DIFFICULTY_SECRET, 1023);
+    assert(portMissionBestTimeText(SP_LEVEL_DAM, FOLDER3, DIFFICULTY_SECRET, text, sizeof(text)));
+    assert(strcmp(text, "17:03") == 0);
+    /* the save keeps up to 59:59, and a run's seconds follow it */
+    fileSetDifficultyStageTime(&saves[2], SP_LEVEL_DAM, DIFFICULTY_00, 5000);
+    assert(portMissionStatsShownSeconds(FOLDER3, SP_LEVEL_DAM, DIFFICULTY_00) == PORT_SAVE_TIME_MAX);
+    assert(portMissionStatsSaveSeconds(1200 * 60) == 1200 && portMissionStatsSaveSeconds(5000 * 60) == PORT_SAVE_TIME_MAX);
+    /* the game's "completed, no time", left on an easier difficulty, reads unplayed (FORK-098) */
+    fileSetDifficultyStageTime(&saves[2], SP_LEVEL_FACILITY, DIFFICULTY_AGENT, 99999999);
+    assert(fileGetSaveStageDifficultyTime(&saves[2], SP_LEVEL_FACILITY, DIFFICULTY_AGENT) == PORT_SAVE_TIME_NONE);
+    assert(portMissionStatsShownSeconds(FOLDER3, SP_LEVEL_FACILITY, DIFFICULTY_AGENT) == 0);
+    assert(!portMissionBestTimeText(SP_LEVEL_FACILITY, FOLDER3, DIFFICULTY_AGENT, text, sizeof(text)));
+    /* a first timed run over that mark is a new best with nothing to measure it against */
+    note = portMissionStatsCompare(PORT_MISSION_RECORD_BEST, 600 * 60, PORT_SAVE_TIME_NONE, &run);
+    assert(note.newBest && !note.hadPrevious);
+    assert(portMissionStatsIsUntimed(PORT_SAVE_TIME_NONE) && !portMissionStatsIsUntimed(PORT_SAVE_TIME_MAX));
+    assert(portMissionStatsPrintSeconds(PORT_SAVE_TIME_NONE) == 1023 && portMissionStatsPrintSeconds(1200) == 1200);
+    midasSave = 0;
+    /* the stock save again: its cap is its mark */
+    assert(portMissionStatsIsUntimed(1023) && portMissionStatsSaveSeconds(5000 * 60) == 1023);
+}
+
 int main(void)
 {
     s32 slot;
@@ -97,6 +142,7 @@ int main(void)
     testHeadshotsRecords();
     testMissionStats();
     testReinforcementRecords();
+    testMidasSave();
     puts("Mission best-time checks passed: packed records, folders, sentinel, 007, Unlock All, bounded output, Headshots Only records, mission records and reinforcement records.");
     return 0;
 }

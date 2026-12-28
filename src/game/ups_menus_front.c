@@ -58,6 +58,7 @@
 #include "file2.h"
 #include "gun.h"
 #include "front.h"
+#include "ups_menus.h"   /* FORK-148: what this file shares with upstream's front.c */
 #include "image_bank.h"
 #include "lv.h"
 #include "initanitable.h"
@@ -330,7 +331,7 @@ extern f32 cursor_v_pos; /* UPS-002: defined in upstream's file */
 /* FORK-138: the cursor is on a row whose press opens the system's web
  * browser. The menu that knows says so each frame, before frontDrawCursor,
  * which shows the system's hand pointer there in the reticle's place. */
-static s32 port_front_over_link = FALSE;
+s32 port_front_over_link = FALSE;
 #endif
 
 #ifdef GE_VIDEO
@@ -457,15 +458,15 @@ s32 portDlgTick(void);
 s32 portDlgSaidYes(void);
 Gfx *portDlgDraw(Gfx *DL);
 static s32 port_filesel_options_selected = FALSE; /* OPTIONS clicked: menu change at the end of the tick */
-static s32 port_filesel_whatsnew_selected = FALSE; /* FORK-117: the What's New notice clicked, likewise */
-static void portFileSelectOpenWhatsNew(void);
+s32 port_filesel_whatsnew_selected = FALSE; /* FORK-117: the What's New notice clicked, likewise */
+void portFileSelectOpenWhatsNew(void);
 /* The Erase prompt's two answers as last drawn (x0 y0 x1 y1, indexed like
  * folder_selected_for_deletion_choice: 0 confirm, 1 cancel), so a pointer
  * press can pick one; valid only once drawn for the folder being asked about. */
 /* Finger-sized padding; where the two words' boxes would meet, they split halfway */
-#define PORT_ERASE_HIT_PAD 10
-static s32 port_erase_box[2][4];
-static s32 port_erase_box_valid = FALSE;
+/* (PORT_ERASE_HIT_PAD is in ups_menus.h, for upstream's front.c) */
+s32 port_erase_box[2][4];
+s32 port_erase_box_valid = FALSE;
 #endif
 
 extern struct mission_folder_setup mission_folder_setup_entries[]; /* UPS-002: defined in upstream's file */
@@ -1284,7 +1285,7 @@ static s32 port_sheet_selected = FALSE;
 static s32 port_sheet_from_filesel = FALSE;
 static s32 port_sheet_open_from_filesel = FALSE;   /* asked for; init_menu1C_portsheet takes it */
 
-static void portFileSelectOpenWhatsNew(void)
+void portFileSelectOpenWhatsNew(void)
 {
     port_sheet_kind = PORT_SHEET_IS_WHATSNEW;
     port_sheet_open_from_filesel = TRUE;
@@ -7407,7 +7408,7 @@ Gfx *constructor_menu1C_portsheet(Gfx *DL)
 
 #ifndef TARGET_N64
 /* Cheat status is printed on the dossier paper in its own Zurich text. */
-static Gfx *portFrontPaperText(Gfx *dl, const char *text, s32 x, s32 y, f32 scale, s32 color)
+Gfx *portFrontPaperText(Gfx *dl, const char *text, s32 x, s32 y, f32 scale, s32 color)
 {
     char line[136];
     snprintf(line, sizeof(line), "%s\n", text);
@@ -7420,7 +7421,7 @@ static Gfx *portFrontPaperText(Gfx *dl, const char *text, s32 x, s32 y, f32 scal
 
 /* A stable footer leaves the filmstrip pictures and their hit areas intact.
  * Both rows sit centered in the paper strip below the grid's film edge. */
-static Gfx *portFrontMissionCheatSummary(Gfx *dl, s32 mission)
+Gfx *portFrontMissionCheatSummary(Gfx *dl, s32 mission)
 {
     PortMissionCheatInfo info;
     char summary[128];
@@ -7446,12 +7447,12 @@ static Gfx *portFrontMissionCheatSummary(Gfx *dl, s32 mission)
 
 #ifndef TARGET_N64
 /* Reinforcements (FORK-081): the cursor is on the difficulty page's row */
-static s32 port_reinforcements_highlight = FALSE;
+s32 port_reinforcements_highlight = FALSE;
 /* Headshots Only (FORK-083): likewise, on its row */
-static s32 port_headshots_highlight = FALSE;
+s32 port_headshots_highlight = FALSE;
 /* Mission records (FORK-098): the best-time cell under the cursor, or -1 */
-static s32 port_record_cell_difficulty = -1;
-static s32 port_record_cell_record = -1;
+s32 port_record_cell_difficulty = -1;
+s32 port_record_cell_record = -1;
 #endif
 
 
@@ -11446,12 +11447,7 @@ extern const struct MatchHack_front_rodata_3000 asc_D_80050C54; /* UPS-002: defi
 
 
 
-#ifndef TARGET_N64
-/* FORK-048: the hit map overview keeps clear of the rows it sits beside. */
-#define PORT_HITMAP_TEXT(row, x, text) portHitMapDebriefText(PORT_HITMAP_ROW_##row, x, (const char *)(text))
-#else
-#define PORT_HITMAP_TEXT(row, x, text)
-#endif
+/* (PORT_HITMAP_TEXT is in ups_menus.h, for upstream's front.c) */
 
 
 
@@ -11644,7 +11640,7 @@ extern s32 portSoakNextStage(void);
 extern void portSoakFrontTick(void);
 
 /* GE_SOAK: launch the soak's next stage with the direct-launch recipe below. */
-static void portSoakLaunchTick(void)
+void portSoakLaunchTick(void)
 {
     s32 stage;
 
