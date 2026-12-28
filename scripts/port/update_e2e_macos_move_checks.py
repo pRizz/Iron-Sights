@@ -10,7 +10,7 @@ import update_e2e_macos_checks as checks
 from package_macos_archive import ARCHIVE_NAME, BUNDLE_NAME
 from update_e2e import TAG
 
-CHECKING = "checking for a newer build at launch"
+CHECKING = checks.CHECKING
 AVAILABLE = "available (a newer build is available: 200)"
 CANNOT_REPLACE = "this copy cannot replace itself: its folder cannot be written"
 MOVING = "moving to "
@@ -21,6 +21,9 @@ SKIPPED_BAD = "up to date (skipping the rolled-back build: 200)"
 SKIPPED_HOLD = "the player skipped the launch's update"
 LEFT_ALONE = "left alone: "
 TOLD = "told the player of the move to "
+BOX_LEAST_SECONDS = 2  # a person needs longer to read a message box and answer it
+BOX_FAILED = "the message box could not be shown"
+BOX_WAS_UP = f"it ran for {BOX_LEAST_SECONDS} s or more: in less, no box can have been shown and answered"
 RESULT_SIZE = 160  # struct PortUpdateState's result
 # The state's time of the last check: 0 makes the next launch's due.
 LAST_CHECK = re.compile(r"^last_check=\d+$", re.MULTILINE)
@@ -342,9 +345,17 @@ def rolled_back_results(moved: Moved) -> dict:
     }
 
 
+def box_text(app: Path) -> str:
+    """What the message box says of the placed APP (portUpdateNoticeRemoved)."""
+    return (f"The update could not start, so Iron Sights was removed from {app.parent.name}. Open your other copy of"
+            " the game to keep playing.")
+
+
 def box_results(moved: Moved, seconds: int) -> dict:
-    """The same start when it showed its message box: past its SECONDS the tool kills the game."""
-    return {f"the box was answered within {seconds} s": moved.run.status != -9}
+    """The same start when it is to show its message box: past its SECONDS the tool kills the game."""
+    return {f"the start ended by itself within {seconds} s": moved.run.status != -9,
+            "the game did not say that its box could not be shown": count(moved.run, BOX_FAILED) == 0,
+            BOX_WAS_UP: moved.run.seconds >= BOX_LEAST_SECONDS}
 
 
 def old_again_results(moved: Moved) -> dict:

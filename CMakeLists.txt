@@ -649,7 +649,7 @@ set(UPDATER_SRC ${CMAKE_SOURCE_DIR}/port/src/port_update.c ${CMAKE_SOURCE_DIR}/p
     ${CMAKE_SOURCE_DIR}/port/src/port_update_bundle_recover.c ${CMAKE_SOURCE_DIR}/port/src/port_update_page.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_move.c ${CMAKE_SOURCE_DIR}/port/src/port_update_offer.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_offer_ui.c ${CMAKE_SOURCE_DIR}/port/src/port_update_notice.c
-    ${CMAKE_SOURCE_DIR}/port/src/port_update_notice_ui.c)
+    ${CMAKE_SOURCE_DIR}/port/src/port_update_notice_ui.c ${CMAKE_SOURCE_DIR}/port/src/port_update_removed_ui.c)
 # RetroAchievements (port_ra.h, FORK-136): the client's C files and the
 # rcheevos files they need (port/third_party/rcheevos/VENDORED.md). The
 # GE_VIDEO block below keeps them only where GE_RETROACHIEVEMENTS builds them.
@@ -881,7 +881,8 @@ endif()
 # GE_MAC_UPDATER_BUILT is also what lets the updater itself in (GE_UPDATER).
 # Only a macOS video build that asks for the updater compiles it: never tvOS,
 # a headless or a comparison build. Under every warning, like port_macos.c.
-option(GE_MAC_UPDATER "The in-game updater on macOS (off until UPD-008)" OFF)
+# Off unless asked for: the release tree asks (macos_build.py, UPD-008).
+option(GE_MAC_UPDATER "The in-game updater on macOS (macos_build.py turns it on)" OFF)
 set(GE_MAC_UPDATER_BUILT OFF)
 if(GE_MAC_UPDATER AND APPLE AND GE_VIDEO AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND NOT GE_COMPARE)
     set(GE_MAC_UPDATER_BUILT ON)

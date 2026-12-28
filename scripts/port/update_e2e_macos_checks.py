@@ -26,6 +26,7 @@ OLD_BUILD, NEW_BUILD = 100, 200
 OTHER_SIGNER, ALTERED = -67050, -67054
 
 LOOKING = "looking for a build to install at launch"
+CHECKING = "checking for a newer build at launch"
 RESTARTING = "restarting into the installed build"
 STARTING = ": starting /"  # the app a move placed or found, by its path
 FIRST_START = "start 1 of build 200 after its install"
@@ -34,6 +35,8 @@ REFUSED = "the new app's signature was refused:"
 WAITS = "build 200 waits for the next launch"
 MISSION_WAITS = "test: GE_UPDATE_TEST_LEAVE_MS=0"
 SWAP_HELD = "test: GE_UPDATE_TEST_SWAP_MS="
+# The game's own lines as the title loads the legal screen's model, and the logo's that follows it.
+LEGAL_PAGE, AFTER_LEGAL = "ge: romdata: model PlegalpageZ", "ge: romdata: model PnintendologoZ"
 DAM_LOADED = "bg tables bg/bg_dam_all_p.seg"  # the game's own line as Dam's rooms are read
 
 
@@ -131,6 +134,7 @@ class Evidence:
     new: dict
     lines: list = field(default_factory=list)
     status: int | None = 0
+    seconds: float = 0.0  # from the game's start to its end
     frame_limit: bool = False  # the game's own last words: it reached GE_FRAMES
     maybe_dock_problems: tuple | None = ()  # None: too short to be sampled, or shown on purpose
     maybe_running: str | None = None  # the program of the process first started, after its restart
@@ -335,4 +339,38 @@ def held_results(evidence: Evidence, output: str, program: Path) -> dict:
         "the swap ended within the wait": "did not finish in time" not in evidence.log
                                           and "starts next time" not in evidence.log,
         **installed_results(evidence, program),
+    }
+
+
+def past_legal(output: str) -> dict:
+    return {"the game drew its legal screen and went on from it": in_order(output, LEGAL_PAGE, AFTER_LEGAL)}
+
+
+def stopped_results(evidence: Evidence, launch: str, output: str) -> dict:
+    """A LAUNCH's check of a release without the Mac's build info, which is how the updates of players' Macs are
+    stopped. OUTPUT is the game's."""
+    asked = f"/releases/latest/download/{BUILD_INFO_NAME}"
+    texts = [text.split(": ", 1)[-1] for _, text in evidence.lines]
+    return {
+        "the check began and failed, the log says why, and nothing came after it":
+            len(texts) == 2 and texts[0] == launch and asked in texts[1]
+            and texts[1].startswith("failed (Server error 404: "),
+        "the server was asked for the build info alone, once": evidence.requests == (asked,),
+        "the state holds the failure and the time of the check":
+            re.search(r"^last_check=[1-9]", evidence.state, re.MULTILINE) is not None
+            and "outcome=3\n" in evidence.state,
+        "the state names no move": bool(evidence.state) and "moved_to=/" not in evidence.state,
+        **past_legal(output),
+        **nothing_installed(evidence),
+    }
+
+
+def stopped_again_results(evidence: Evidence, state: str, output: str) -> dict:
+    """The launch right after that one, which left STATE."""
+    return {
+        "it asked for nothing, and its log says nothing: the check is not due for twelve hours":
+            evidence.requests == () and not evidence.lines,
+        "the state is as it was": bool(state) and evidence.state == state,
+        **past_legal(output),
+        **nothing_installed(evidence),
     }

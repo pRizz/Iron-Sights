@@ -10,9 +10,32 @@ subagent-driven"). Task 7, which turns the updater on, waits for a second
 word, and Task 8 follows it. Task 1's sitting is made after Tasks 2 to 6,
 so that the one notarized build measured has their fixes.
 
-**Progress (2026-12-27):** Tasks 2 to 6 are built and reviewed, and so is
-Task 1's tool (its Step 1); Task 1's sitting (Steps 2 to 6) is still to
-do. Three things differ from the text below, each by a ruling made while
+**Done (2026-12-28).** Task 8 was made on the owner's word of that day
+("Do step 18, then stop: Task 8: a real update between two releases on
+your Mac, the final review, your list of looks"): the cycle passed with
+releases 863.5 and 864.1, the owner made three looks with the real
+releases, and the final review found nothing critical or important; one
+wave fixed three of its minor findings. FORK-095, "UPD-008 Task 8", has
+the figures, the owner's answers and the limits left. Its Step 2 was made
+in another order than written, because the game checks at launch once in
+twelve hours: the image first, then the update in place and the Notify
+move through the page's button.
+
+**Progress (2026-12-28):** Task 7 is built, on the owner's word of that
+day ("Do step 17, then stop: Task 7: turn the Mac updater on in release
+builds (CI's packages), with its checks"); FORK-095 has what it changed
+("UPD-008 Task 7"). Task 8 remains.
+
+**Progress (2026-12-27):** Tasks 1 to 6 are done. Task 1's sitting was
+made the same day and both gates pass (FORK-095, "UPD-008's two gates,
+measured with the game"). Its Step 2 was not made as a step of its own:
+the game's own `moved_from` showed where it ran from, which was the
+mounted volume for the signed image (macOS translocates nothing on a
+signed image), so a second run was made from an unsigned image of the
+same notarized build, for which the tool has no command yet. The sitting
+also found that the error box of a rollback that leaves no app never
+showed; it was fixed and seen (FORK-095, "The box of a rollback that
+leaves no app"). Three things differ from the text below, each by a ruling made while
 building and recorded in FORK-095: Task 4's second line reads
 `Try again after the mission.`; Task 5's linked-home fix is in
 `findFolder` (`port/src/port_update_move.c`), not in
@@ -406,7 +429,9 @@ Made ready; nothing is switched on yet.
 - [ ] **Step 1: test builds refused by their bytes.** Tests first, in
   `test_distribution.py` and `test_package_macos_updater.py`: each of the
   three packagers refuses a game holding the text, whatever its cache
-  says. On the Mac the check goes in `refuse_updater_tree`, not in
+  says. On the Mac the check goes in `refuse_updater_tree` (renamed
+  `refuse_update_test_tree` in Task 7, when it stopped refusing the
+  updater), not in
   `refuse_unshippable_tree`, which the end-to-end tool's test builds pass
   through.
 - [ ] **Step 2: the platform check knows a packaged app.**

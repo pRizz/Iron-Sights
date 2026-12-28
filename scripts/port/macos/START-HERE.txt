@@ -6,7 +6,7 @@ but untested. Intel Macs are not supported. SDL2 is inside the
 application; nothing else needs installing.
 
 Install: drag Iron Sights onto Applications, then open it there. It also
-runs from this disk image.
+runs from this disk image, until an update moves it (see Updates below).
 
 The ROM: no ROM or extracted game data is included. With no ROM yet, the
 game opens a window that asks for your own stock USA ROM: drop the file on
@@ -51,9 +51,33 @@ Reload Speed at 2x or faster, or Ammo Capacity, Ammo Pickups or Damage
 Cooldown above Original. ADS, sprint and leaning do not pause them. The
 browser build has no achievements.
 
-Not in this build: updates (it never checks for or installs a new build;
-replace the application to update, and your player's folder is kept) and
-suspend points. Campaign saves work as everywhere.
+Updates: this build updates itself. When it starts, at most once every twelve
+hours, it checks GitHub for a newer build. When one is out, the legal screen
+shows it downloading, and the game installs it and restarts into it; Esc, a
+click or any controller button skips that start's update. Your player's
+folder is kept. If a new build keeps failing to start, the game goes back to
+the build before it, or, when it had just moved to an Applications folder
+that held none, asks you to open the copy you had. A new build that does not
+open at all cannot do this: install the game from the disk image again.
+
+A copy that cannot replace itself where it is moves itself to Applications
+(yours, in your home folder, if it cannot use the Mac's) when an update is
+waiting, without asking, and starts from there; open that one from then on.
+That is, for example, a copy you run from this disk image, one in a folder
+it cannot write to, one on another disk than your player's folder, and
+sometimes one opened straight from Downloads, which macOS may run from a
+read-only place. An older Iron Sights in Applications is replaced. The first
+time the game starts from there, a pop-up says so, once. The copy you had
+stays where it was: eject the disk image, or delete the copy if it was in a
+folder.
+
+To turn updates off, open Iron Sights > System > Updates and choose Off. On
+Notify the game only tells you that a build is out, and nothing is installed
+or moved until you press the button on that page, from the main menu:
+Install, or Move and Update for a copy that has to move. To update by hand,
+replace the application.
+
+Not in this build: suspend points. Campaign saves work as everywhere.
 
 On the four-campaign Files screen, Export writes a JSON backup for desktop
 or web. Import confirms full replacement of campaigns, profiles, settings

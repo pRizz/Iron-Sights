@@ -5,8 +5,10 @@ test_package_macos.py.
 """
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -49,14 +51,18 @@ class UpdaterTrees(Folder):
         with mock.patch.object(package_macos, "make_bundle", side_effect=AssertionError("it made a bundle")):
             return packager(["--build", self.folder, "--output", self.folder / "dist"])
 
-    def test_a_tree_with_the_updater_is_refused(self):
+    def test_a_release_tree_with_the_updater_is_packed(self):
+        # Arrange: as macos_build.py configures and builds it
+        (self.folder / "CMakeCache.txt").write_text("GE_VIDEO:BOOL=ON\nGE_MAC_UPDATER:BOOL=ON\nGE_UPDATE_TEST:BOOL=OFF\n")
+        (self.folder / checks.EXECUTABLE).write_bytes(b"\0%s" + package_macos.UPDATER_MARK + b"\0")
+        stop = ValueError("make_bundle was asked")
+
         # Act
-        status, errors = self.refusal("GE_VIDEO:BOOL=ON\nGE_MAC_UPDATER:BOOL=ON\n")
+        with mock.patch.object(package_macos, "make_bundle", side_effect=stop):
+            status, errors = packager(["--build", self.folder, "--output", self.folder / "dist"])
 
         # Assert
-        self.assertEqual(status, 1)
-        self.assertEqual(errors, f"package_macos: {self.folder.resolve()} is a build with the in-game updater "
-                                 "(GE_MAC_UPDATER=ON): it is not shipped before UPD-008\n")
+        self.assertEqual((status, errors), (1, f"package_macos: {stop}\n"))
 
     def test_an_updater_test_build_is_refused(self):
         # Act
@@ -68,47 +74,46 @@ class UpdaterTrees(Folder):
                                  "(GE_UPDATE_TEST=ON): it is never shipped\n")
 
     def test_any_value_cmake_takes_for_true_is_refused(self):
-        for option in ("GE_MAC_UPDATER", "GE_UPDATE_TEST"):
-            # CMake compares NOTFOUND with regard to case, so the small form is on (measured)
-            for value in ("2", "on", "Yes", "anything", "notfound", "x-notfound"):
-                with self.subTest(option=option, value=value):
-                    # Act
-                    status, errors = self.refusal(f"{option}:BOOL={value}\n")
+        # CMake compares NOTFOUND with regard to case, so the small form is on (measured)
+        for value in ("2", "on", "Yes", "anything", "notfound", "x-notfound"):
+            with self.subTest(value):
+                # Act
+                status, errors = self.refusal(f"GE_UPDATE_TEST:BOOL={value}\n")
 
-                    # Assert
-                    self.assertEqual(status, 1)
-                    self.assertIn(f"({option}={value})", errors)
+                # Assert
+                self.assertEqual(status, 1)
+                self.assertIn(f"(GE_UPDATE_TEST={value})", errors)
 
     def test_a_value_cmake_takes_for_false_is_not_refused(self):
         for value in ("OFF", "off", "0", "No", "FALSE", "n", "IGNORE", "NOTFOUND", "X-NOTFOUND", ""):
             with self.subTest(value):
                 # Arrange
-                (self.folder / "CMakeCache.txt").write_text(
-                    f"GE_MAC_UPDATER:BOOL={value}\nGE_UPDATE_TEST:BOOL={value}\n")
+                (self.folder / "CMakeCache.txt").write_text(f"GE_UPDATE_TEST:BOOL={value}\n")
 
                 # Act and assert: it returns
-                package_macos.refuse_updater_tree(self.folder)
+                package_macos.refuse_update_test_tree(self.folder)
 
-    def test_a_tree_without_the_options_is_not_refused(self):
+    def test_a_tree_without_the_option_is_not_refused(self):
         # Arrange
         (self.folder / "CMakeCache.txt").write_text("GE_VIDEO:BOOL=ON\n")
         (self.folder / checks.EXECUTABLE).write_bytes(b"a game without it")
 
         # Act and assert: it returns
-        package_macos.refuse_updater_tree(self.folder)
+        package_macos.refuse_update_test_tree(self.folder)
 
-    def test_a_game_holding_the_updater_is_refused_whatever_the_cache_says(self):
-        # Arrange
-        (self.folder / checks.EXECUTABLE).write_bytes(b"\0%s" + package_macos.UPDATER_MARK + b"\0")
+    def test_a_game_holding_a_test_switch_is_refused_whatever_the_cache_says(self):
+        # Arrange: a release's updater is in it too
+        (self.folder / checks.EXECUTABLE).write_bytes(package_macos.UPDATER_MARK + b"\0GE_UPDATE_TEST_DOWNLOADS\0")
 
         # Act
-        status, errors = self.refusal("GE_MAC_UPDATER:BOOL=OFF\nGE_UPDATE_TEST:BOOL=OFF\n")
+        status, errors = self.refusal("GE_MAC_UPDATER:BOOL=ON\nGE_UPDATE_TEST:BOOL=OFF\n")
 
         # Assert
         self.assertEqual(status, 1)
-        self.assertIn("holds the in-game updater, whatever the tree's cache says", errors)
+        self.assertEqual(errors, f"package_macos: {self.folder.resolve() / checks.EXECUTABLE} is an updater"
+                                 " test build, whatever the tree's cache says: it is never shipped\n")
 
-    def test_a_game_that_cannot_be_read_is_refused_with_a_message(self):
+    def test_a_game_that_cannot_be_read_is_refused(self):
         # Arrange
         (self.folder / checks.EXECUTABLE).write_bytes(b"a game")
         denied = PermissionError(13, "Permission denied")
@@ -120,33 +125,18 @@ class UpdaterTrees(Folder):
         # Assert
         self.assertEqual(status, 1)
         self.assertEqual(errors, f"package_macos: {self.folder.resolve() / checks.EXECUTABLE} cannot be read,"
-                                 " so it may hold the in-game updater: Permission denied\n")
+                                 " so it may be an updater test build: Permission denied\n")
 
-    def test_a_game_holding_a_test_switch_is_refused_whatever_the_cache_says(self):
-        # Arrange: no updater mark, so only the test switch can refuse it
-        (self.folder / checks.EXECUTABLE).write_bytes(b"\0GE_UPDATE_TEST_DOWNLOADS\0")
-
-        # Act
-        status, errors = self.refusal("GE_MAC_UPDATER:BOOL=OFF\nGE_UPDATE_TEST:BOOL=OFF\n")
-
-        # Assert
-        self.assertEqual(status, 1)
-        self.assertEqual(errors, f"package_macos: {self.folder.resolve() / checks.EXECUTABLE} is an updater"
-                                 " test build, whatever the tree's cache says: it is never shipped\n")
-
-    def test_a_game_that_cannot_be_asked_for_the_switch_is_refused(self):
+    def test_the_game_is_read_once(self):
         # Arrange
         (self.folder / checks.EXECUTABLE).write_bytes(b"a game")
-        denied = PermissionError(13, "Permission denied")
 
         # Act
-        with mock.patch.object(package_macos, "holds_update_test_switch", side_effect=denied):
-            status, errors = self.refusal("GE_VIDEO:BOOL=ON\n")
+        with mock.patch.object(Path, "read_bytes", return_value=b"a game") as read:
+            package_macos.refuse_update_test_tree(self.folder)
 
         # Assert
-        self.assertEqual(status, 1)
-        self.assertEqual(errors, f"package_macos: {self.folder.resolve() / checks.EXECUTABLE} cannot be read,"
-                                 " so it may be an updater test build: Permission denied\n")
+        self.assertEqual(read.call_count, 1)
 
     def test_the_mark_is_in_the_updaters_source_and_no_other(self):
         # Act
@@ -156,7 +146,7 @@ class UpdaterTrees(Folder):
         # Assert
         self.assertEqual(holders, ["port_update_ui.c"])
 
-    def test_the_bundles_own_refusals_leave_the_updater_to_the_command_line(self):
+    def test_the_bundles_own_refusals_leave_a_test_build_to_the_command_line(self):
         # Arrange: the end-to-end run packages a test build with make_bundle
         (self.folder / "CMakeCache.txt").write_text(
             "GE_VIDEO:BOOL=ON\nGE_MAC_UPDATER:BOOL=ON\nGE_UPDATE_TEST:BOOL=ON\n")
@@ -179,12 +169,12 @@ class Defines(unittest.TestCase):
         # Assert
         self.assertEqual(arguments[-2:], ["-DGE_MAC_UPDATER=ON", "-DGE_UPDATE_TEST=ON"])
 
-    def test_without_a_define_the_line_has_neither_option(self):
+    def test_without_a_define_the_line_has_the_updater_and_no_test_switch(self):
         # Act
         arguments = macos_build.game_configure_args(Path("/o"), Path("/p"), "26.0")
 
         # Assert
-        self.assertEqual([argument for argument in arguments if "UPDATE" in str(argument)], [])
+        self.assertEqual([argument for argument in arguments if "UPDATE" in str(argument)], ["-DGE_MAC_UPDATER=ON"])
 
     def record(self, *defines) -> dict:
         """macos-build.json's content for DEFINES, with the tools and the library stood in for."""
@@ -321,6 +311,61 @@ class PlatformCase(Folder):
 
         # Act and assert
         self.assertIs(cases.has_updater(self.folder / "IronSights"), False)
+
+    def stamped_app(self, ci: bool, dirty: bool) -> Path:
+        """A packaged app's game with the updater, whose build-info.json says CI and DIRTY."""
+        game = self.packaged_game(package_macos.UPDATER_MARK)
+        info = game.parents[1] / "Resources/build-info.json"
+        info.parent.mkdir()
+        info.write_text(json.dumps({"ci": ci, "dirty": dirty}))
+        return game
+
+    def test_a_packaged_app_updates_itself_only_from_a_clean_ci_build(self):
+        for ci, dirty, expected in ((True, False, True), (True, True, False), (False, False, False)):
+            with self.subTest(ci=ci, dirty=dirty):
+                # Arrange
+                game = self.stamped_app(ci, dirty)
+
+                # Act and assert
+                self.assertIs(package_macos.updates_itself(game), expected)
+                shutil.rmtree(self.folder / checks.BUNDLE_NAME)
+
+    def test_a_build_tree_does_not_update_itself(self):
+        # Arrange: one with the updater and a clean CI stamp, which is in its generated folder and in no app
+        (self.folder / "CMakeCache.txt").write_text("GE_VIDEO:BOOL=ON\nGE_MAC_UPDATER:BOOL=ON\n")
+        (self.folder / "generated").mkdir()
+        (self.folder / "generated/build-info.json").write_text(json.dumps({"ci": True, "dirty": False}))
+
+        # Act and assert
+        self.assertIs(package_macos.updates_itself(self.folder / "IronSights"), False)
+
+    def nothing_unasked(self, ci: bool, log: str) -> list:
+        """Case (g)'s problems with a packaged app stamped CI, whose run logs LOG."""
+        game = self.stamped_app(ci, dirty=False)
+        context = mock.Mock(folder=self.folder, executable=game)
+        context.run.return_value = mock.Mock(log=log)
+        context.checked.return_value = []
+        requests = self.folder / "requests"
+        requests.write_text("")
+        served = contextlib.nullcontext(("http://127.0.0.1:1", requests))
+        with mock.patch.object(cases, "place_bundle", return_value=game), \
+                mock.patch.object(cases, "fixture", return_value=served):
+            return cases.case_nothing_downloads_unasked(context)
+
+    def test_a_released_apps_silence_passes(self):
+        # Act and assert: it can update itself, so it has nothing to say in a run that never checks
+        self.assertEqual(self.nothing_unasked(ci=True, log="booting\n"), [])
+
+    def test_a_released_app_that_checks_fails(self):
+        # Arrange
+        line = "ge: update: checking for a newer build at launch"
+
+        # Act and assert
+        self.assertEqual(self.nothing_unasked(ci=True, log=f"{line}\n"), [f"the updater ran: {line}"])
+
+    def test_a_local_app_still_owes_its_line(self):
+        # Act and assert
+        self.assertEqual(self.nothing_unasked(ci=False, log=f"{LOCAL_LINE}\n"), [])
 
     def test_an_updater_trees_one_line_passes(self):
         # Act and assert

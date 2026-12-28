@@ -3102,9 +3102,10 @@ that is only started is told it was moved; a copy on an external disk is
 told nothing of the old copy; a later move to a place already told of is not
 told; and nothing the player reads beforehand says yet that Automatic moves
 the app. Kept, ignored by Git, for the owner's sitting:
-`build/mac/update-test` and the pop-up's picture,
-`build/mac/update-test-notice.bmp` and `.png` (made from the ROM: never
-commit it).
+`build/mac/update-test`. The pop-up's picture
+(`build/mac/update-test-notice.bmp` and `.png`, made from the ROM and never
+committed) was kept for that sitting too and removed after it, on
+2026-12-27: the owner saw the pop-up itself in a window.
 
 **CI on the move without a question (2026-12-27).** Every job of the
 release run on `c3a1e716`, which holds all of the above, passed: Windows
@@ -3280,14 +3281,17 @@ player's game changes. What the six tasks left:
   box earlier in `main`), and its text is the log's line; the owner looks
   at it, and settles its wording, in the sitting
   (`update_e2e_macos.py --case move-rollback --visible --by-hand`, which
-  alone lets that start show it).
+  alone lets that start show it). As built in these tasks the box was asked
+  for after the removal and never showed; the sitting found it, and it now
+  comes first, in a player's words ("The box of a rollback that leaves no
+  app", below).
 - *What the page and the pop-up say.* `portUpdateNoticeOldDeletable`
   ([`port_update_notice.c`](../port/src/port_update_notice.c)) is 0 for a
   `moved_from` that holds `/AppTranslocation/`, as for one under
   `/Volumes/`: the pop-up tells nobody to delete a copy that macOS ran
   from a place of its own. "Start your other copy first." shows only while
   the journal names an app other than this one, that app exists and its
-  install is unconfirmed (`portUpdateOfferOtherCopy`, read with the
+  install is unconfirmed (`portUpdateOfferOtherFirst`, read with the
   updater's state in `readOtherCopy`,
   [`port_update_offer_ui.c`](../port/src/port_update_offer_ui.c), never each
   frame); it had outlasted the other copy's confirmation, and the moved copy
@@ -3357,7 +3361,8 @@ player's game changes. What the six tasks left:
   whose program holds the text `GE_UPDATE_TEST_DOWNLOADS`, whatever its
   CMake cache says (`holds_update_test_switch` in
   [`package_linux.py`](../scripts/port/package_linux.py)); on the Mac the
-  check is in `refuse_updater_tree`, which `main()` alone calls, so the
+  check is in `refuse_updater_tree` (`refuse_update_test_tree` since Task
+  7), which `main()` alone calls, so the
   end-to-end tool still bundles its test builds. A file compiled into a
   release must never hold that text, or every release is refused.
   `has_updater` in `macos_platform_cases.py` is true for a packaged app
@@ -3406,12 +3411,12 @@ before the push, with one round of small fixes. On the last commit:
 | `macos_harnesses.sh` | 70 passed, 2 skipped by name, 0 failed |
 | The tools' unit tests (`test_update_e2e_macos*.py`, `test_update_translocated_macos*.py`, `test_update_cycle*.py`, `test_package_updater.py`, `test_package_macos*.py`, `test_macos_platform_cases.py`, `test_update_probe_installed.py`, `test_ci_dependencies.py`) | all pass; in a Linux container one Mac-only case of `test_update_cycle_macos.py` is skipped |
 
-*Not run or not seen,* each for the sitting or for a later task: the game
-itself from a translocated copy and what macOS asks after its `execv`
-(Task 1's sitting; the two gates stay open); the error box of a rollback
-that leaves no app, which the tool cannot tell from a box that never
-came; the Mac's two help lines and the page's lines on a screen and on the
-watch; the wait cursor while a mission waits for a move; the page by
+*Not run or not seen* when Tasks 1 to 6 were pushed (the first three were
+then met at the sitting, below): the game itself from a translocated copy
+and what macOS asks after its `execv`; the error box of a rollback that
+leaves no app; the Mac's two help lines on a screen. Still open, each for
+a later task: the page's lines and the help lines on the watch; the wait
+cursor while a mission waits for a move; the page by
 keyboard and controller; a standard account, another macOS, a home that
 is really a link; the cycle tool's Mac leg against a release (Task 8); the
 signature check's time at boot; a late-load audit with the updater on,
@@ -3423,6 +3428,376 @@ install at the path is by path alone
 an old process that outlived a late swap might install a still newer build
 over the unconfirmed one; that needs two releases within one session of
 the game and was not followed further.
+
+**UPD-008's two gates, measured with the game (2026-12-27); both pass.**
+Task 1's sitting, with the owner at the Mac (one Mac, macOS 27.2.1, an
+administrator's account, a controller connected). The test tree
+(`GE_MAC_UPDATER` and `GE_UPDATE_TEST`, never shipped) was rebuilt at the
+pushed commit, and `update_translocated_macos.py prepare --notarize` made
+build 100 and build 200 from it, signed with the release's kind of
+identity and Apple's timestamp. Two sends to Apple's notary, both
+accepted, by the owner's leave for exactly these: build 200's app
+(stapled) and the disk image holding build 100 (signed and stapled, as a
+release's image is). The image was marked as a browser's download, the
+owner opened it in Finder and dragged nothing, and the tool started the
+image's app with `open` and served build 200 to it from 127.0.0.1. The
+move's folder was a test folder under the build directory
+(`GE_UPDATE_TEST_APPS`); nothing was written to an Applications folder.
+
+*A finding first: a signed image's app is not translocated.* In the first
+run the game ran from `/Volumes/<the image>/Iron Sights.app`, not from a
+translocated copy, though the image carried the download mark and
+Gatekeeper asked its question: macOS does not translocate an app on a
+signed disk image, and every release's image is signed. So a player who
+opens the game where the release's image shows it runs it from a
+read-only volume, which is the case the first run measured, and the
+translocated copy is the rarer one (an app that reached the disk in an
+unsigned container and was never moved by Finder). The plan's guess that a
+translocated download is "likely the move's commonest player" is wrong for
+the image. To measure the translocated case all the same, a second image
+was made from the same notarized build 100 without a signature (a scratch
+step calling the tool's own `send_and_image` with no identity; nothing
+more was sent to Apple) and marked as a download; from it macOS ran the
+game translocated.
+
+| Row | From the signed image (a release's case) | From the unsigned image |
+| --- | --- | --- |
+| The game's own path | `/Volumes/Iron Sights Translocated Test/Iron Sights.app`: not translocated | `/private/var/folders/.../T/AppTranslocation/<id>/d/Iron Sights.app` |
+| What it takes the copy for | `this copy cannot replace itself: its folder cannot be written`, then `moving to <app> without asking` | the same two lines |
+| The move | `signature check: 20 ms`, placed build 200 in the test folder, `starting`, `start 1 of build 200 after its install`, `build 200 reached the legal screen`, all within two seconds | the same, `signature check: 22 ms` |
+| The pop-up | seen by the owner, once; `told the player of the move to <app>` in the log | the same |
+| `moved_from` in `state.txt` | the app on the volume | the translocated path |
+| macOS, seen by the owner | Gatekeeper's one question, then nothing, also after the restart | the same |
+| The window and the Dock at the restart | the window went and came back, one icon | the same |
+| A key and a controller button in the moved game | both answered | both answered |
+| The system's log about the game | the same process number before and after the `execv`, its program first the old copy's, then the placed app's; requests for which the old copy is named as responsible go on after it and are answered as before. Services named: listening for input (28 requests, each allowed), screen capture (1, a query by the Window Server, allowed), and a system daemon's query whether the game is a developer tool (3, answered no, as for any app that is none). No refusal that reached the game, and no permission question | the same: 27, 2 and 3 |
+| The image's copy opened again, its check made due (`start --again --due`) | `build 200 is already at <app>`, `starting <app>`; the owner saw the game open with no pop-up and nothing asked | the same |
+| The signature check at later starts | 32 to 34 ms | 12 to 16 ms |
+
+So both gates hold on this Mac: the start by `execv` costs the moved
+app's first session nothing a person can see, with the old copy still
+named as responsible in the system's log, and a translocated copy is
+recognized as one that cannot replace itself, is not resolved to its
+original, and moves, starts and confirms as any other. *Limits:* one Mac,
+one macOS, an administrator's account; a test build, whose check goes to
+127.0.0.1 and whose move goes to a test folder, so the real Applications
+folders were written by the probe only (above); the old copy was opened
+again with its check made due, since a real one waits twelve hours; a
+permission the game does not ask for at its start (the microphone, files
+in a protected folder) was not met.
+
+*Also seen at the sitting.* The Mac's two help lines on the Updates page
+(138 and 129 characters) were read whole by the owner, on the Options
+page in a window; the watch was not looked at.
+
+**The box of a rollback that leaves no app: it never showed, and now comes
+before the removal (2026-12-27, UPD-008).** At the sitting the owner ran
+`update_e2e_macos.py --case move-rollback --visible --by-hand` and saw no
+box. The game had removed its own app and then asked for the box, and
+AppKit, building the alert, stopped the process on an assertion that the
+main bundle has a path (a SIGABRT; the tool's check `it ended with status
+1` failed, rightly). Tasks 3 and 5 had tested the words and the order of
+the log's lines, and a hidden run shows no box, so nothing had met it.
+
+- *The order.* `env->removing`, set on the Mac only, is called just before
+  an app is removed with nothing to put in its place: at the third start,
+  and when the placed app finishes a rollback that was interrupted
+  ([`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c)).
+  It is called under the update lock and before the journal's
+  `rolling-back` line, only when this process runs from the app's path,
+  the app there is the placed one and its folder can be written; a game
+  ended while the box is up asks again at its next start. The removal
+  follows the answer, then the log's two lines as before
+  (`rolled back build <N>: it never reached the legal screen`,
+  `the app in <folder> did not start and was removed; open your other copy`)
+  and exit status 1. An app the player deletes while the box is up counts
+  as removed.
+- *The box*
+  ([`port_update_removed_ui.c`](../port/src/port_update_removed_ui.c), new;
+  `port/src/video.c` is not changed): title `Iron Sights`, one button, and
+  the owner's words (2026-12-27): "The update could not start, so Iron
+  Sights was removed from Applications. Open your other copy of the game
+  to keep playing." The folder is named by the last part of its path, so
+  both Applications folders read `Applications`, where the pop-up says
+  "your Applications folder" for the one in the home
+  (`portUpdateNoticeRemoved` in
+  [`port_update_notice.c`](../port/src/port_update_notice.c)). A run with
+  `GE_FRAMES` or `GE_NOMSGBOX` shows nothing and does not wait; a box SDL
+  cannot show is noted as `the message box could not be shown: <reason>`.
+  The log keeps its own line.
+- *The tool.* A by-hand third start that ends in under two seconds fails
+  (`it ran for 2 s or more: in less, no box can have been shown and
+  answered`), the box's expected text is printed before it, and its status
+  and time after it.
+- *Validation.* Rule tests red, then green
+  ([`test_update_place_told.c`](../scripts/port/test_update_place_told.c),
+  new, and the text's test in `test_update_notice.c`); `test_update.sh`
+  PASS; `move-rollback` and `move-rollback-older` hidden, 95 of 95;
+  `macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed; reviewed by
+  a second agent, approved. The owner then ran the by-hand case again: the
+  box came, was read and clicked ("Good as it is"), 52 of 52 checks, the
+  third start ending with status 1 after 34.7 s. On the last commit:
+  all 21 end-to-end cases hidden, 622 of 622 checks in 728 s; the 64-bit
+  gate in `midas-lp64-arm64` (412 and 522 files, 0 failed, 0 narrowings,
+  3 unprototyped calls, all allowed) and its type, cast and overlay
+  checks; the tools' unit tests. The Linux gate trees do not compile the
+  one changed line under `__APPLE__`; the Mac tree does. CI on
+  `e88994ac`, which holds the fix: every job of the release run and the
+  browser run passed, the Windows and Linux compiles of the new file
+  among them.
+- *Known limits.* The check before the box covers the folder only: if the
+  app itself cannot be moved, or the journal cannot be written, the player
+  has read "was removed", the log says `cannot roll back build <N>: ...`,
+  the game goes on, and the next start shows the box again. The by-hand
+  check would pass a run in which SDL failed to show the box and the start
+  still lasted two seconds; a person's word is the proof. An app directly
+  under `/` would read "removed from ." (no destination is there). The
+  path where the journal cannot be written after the box has no test.
+
+**UPD-008 Task 7: the Mac's updater is on in release builds (2026-12-28).**
+On the owner's word of that day ("Do step 17, then stop: Task 7: turn the
+Mac updater on in release builds (CI's packages), with its checks"), after
+both gates had passed. The Mac build that CI packages now holds the
+in-game updater, so the first release after this change is the first a Mac
+can update from, and the release after that the first it updates to.
+
+- *The switch.* `game_configure_args` in
+  [`macos_build.py`](../scripts/port/macos_build.py) has
+  `-DGE_MAC_UPDATER=ON` beside `-DGE_RETROACHIEVEMENTS=ON`; the option's
+  default in `CMakeLists.txt` stays OFF, a `--define GE_MAC_UPDATER=OFF`
+  still wins, and tvOS, which configures by its own lines and which CMake
+  refuses the option on, never gets it. Every tree made with
+  `macos_build.py` therefore has the Updates page, a local one too; only a
+  clean CI build's app updates (`a local build never updates; this copy
+  cannot update itself` from any other, as before). The development tree
+  `build/mac/video` is configured without the option, so CI's 64-bit
+  diagnostics there do not read `port_macos_update.c`; the release build
+  compiles it under `-Wall -Wextra -Werror`.
+- *The packager.* [`package_macos.py`](../scripts/port/package_macos.py)
+  packs a tree with the updater. Its `refuse_updater_tree` is now
+  `refuse_update_test_tree`: it still refuses an updater test build
+  (`GE_UPDATE_TEST`) by the tree's cache and by the game's bytes, through
+  `package_linux.refuse_update_test_game` (one read of the game, one
+  body). No release tree gets `GE_UPDATE_TEST`.
+- *The platform check's case (g)*
+  ([`macos_platform_cases.py`](../scripts/port/macos_platform_cases.py)),
+  "nothing downloads unasked", expected every app with the updater to log
+  that it cannot update itself. A clean CI build's app can, and under
+  `GE_FRAMES` logs no updater line, so `updates_itself` (the bundle's
+  `build-info.json`: built by CI and not dirty) now tells the two apart:
+  such an app must log none, any other owes its one line. Without this
+  `package_macos.py check IMAGE --rom ROM` would have failed on every
+  released image; CI does not run the case, which needs the ROM.
+- *CI's own starts of an app that may update,* read in the code by the
+  builder and again by the reviewer, not yet seen in a run before the
+  push: the package checks always set `GE_FRAMES`, under which no launch
+  checks, and stop with no ROM before the main loop; the crash cases
+  (`test_sentry_macos.py`) have no `GE_FRAMES` but end in `main` before
+  the ROM is loaded; a check, an install and a move run only from
+  `portUpdateFrame` in the main loop; each case has its own `HOME`. No
+  such start can reach GitHub, an Applications folder or the app under
+  test.
+- *What players read.* `scripts/port/macos/START-HERE.txt` has an Updates
+  paragraph in place of "Not in this build: updates": the check at start,
+  at most every twelve hours; what skips it on the legal screen; the
+  rollback and its two endings, and that a build which does not open at
+  all cannot roll itself back; the move to Applications without asking
+  for a copy that cannot replace itself where it is, with examples; the
+  pop-up; that the old copy stays (eject the disk image, or delete the
+  copy if it was in a folder); Off and Notify. `README.md` and the release
+  notes' Mac lines (`.github/workflows/windows-release.yml`) say the same
+  in short, and that a Mac build without the Updates page is replaced by
+  hand once. `WHATS_NEW.md` has the line the plan fixed.
+- *Small things carried from earlier reviews:* `box_results` fails a run
+  whose log says `the message box could not be shown`, and its first check
+  is named for what it tests; `portUpdateNoticeRemoved` reads "removed
+  from /." for an app directly under `/`; a rule test for a journal that
+  cannot be written after the player was told
+  ([`test_update_place_told.c`](../scripts/port/test_update_place_told.c)).
+- *Validation* (one Mac, hidden runs, a release-line tree built locally
+  and packaged ad hoc, nothing sent to Apple): the packaged game holds
+  the updater's mark and not the test switch and logs
+  `ge: update: a local build never updates; this copy cannot update itself`;
+  `package_macos.py check IMAGE --rom ROM`, OK (6 checks: 20 of 20
+  missions, 15 platform cases on a copy, 2 on the image), 4 min 43 s;
+  `test_sentry_macos.py` on that image, OK (9 cases); the packager
+  refuses `build/mac/update-test`, also with a cache that says OFF;
+  `macos_platform.py check` OK for the video tree and the release tree
+  with the ROM (16 checks each) and for the headless tree without (7);
+  all 21 end-to-end cases, 622 of 622 in 732 s; `test_update.sh` at 64
+  bits on the Mac and in `midas-lp64-arm64`, at 32 and 64 in
+  `midas-lp64-i686-video`; `macos_harnesses.sh` 70 passed, 2 skipped by
+  name, 0 failed. Reviewed by a second agent, with one round of fixes to
+  the players' texts (the old copy "can be deleted" was untrue for a copy
+  on the disk image).
+- *Late loads* (AGENTS.md, "Load before play"):
+  `late_load_audit.py --no-pack` over all 26 stages on the release tree
+  and on one configured with `--define GE_MAC_UPDATER=OFF`, compared:
+  the same late events by kind and name in 26 of 26 stages. A local build
+  cannot update, so this covers the updater's code in the tree and its
+  first frame, not a check, a download or a move, which happen on the
+  legal screen or from the Updates page and never in a mission.
+- *What follows, and how to stop it.* Every push to `main` publishes a
+  release. The first release with this change is N; the next push by any
+  session makes N+1, and Macs on N begin to update to it at their next
+  start whose check is due, at most twelve hours apart. UPD-008's Task 8
+  runs the real cycle at that release. To stop the Mac's updates
+  meanwhile, remove `macos-arm64-build-info.json` from the latest release:
+  every Mac's check then fails and installs nothing (from reading
+  `port_update.c` when this was written; an end-to-end case has shown it
+  since, "UPD-008 Task 8" below).
+- *The push and its release (2026-12-28).* Before the push the 64-bit
+  gate and the harnesses were repeated on the final sources in a scratch
+  worktree: every command exit 0 (gate 412 files, gate-video 522, none
+  failed; `macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed;
+  `test_update.sh` in both containers), 207 s. Pushed as `44b9bb6b`. CI's
+  release run needed five attempts of its macOS job, none of them for a
+  fault of the change: the first failed in `test_rom_leak.py`'s
+  `test_dmg_is_opened` after `hdiutil: attach failed - Resource
+  temporarily unavailable` on the runner, and three re-runs (one by hand,
+  two by `retry-unclaimed-jobs.yml`, which counts the one by hand among
+  its three) were cancelled after 15 minutes with no runner; the fifth,
+  by hand on what was still the newest run, passed every step. In that
+  job the CI-stamped app with the updater was started for the first time:
+  `package_macos: OK (5 checks)` and `test_sentry_macos: OK (9 cases)`,
+  before and after signing, and Apple accepted both submissions. Every
+  other job had passed at the first attempt; the browser run and Bright
+  Builds passed. The release is `build-863.5-44b9bb6b9b71`, with
+  `Iron-Sights-macos-arm64.dmg`, `Iron-Sights-macos-arm64-update.tar.gz`,
+  `macos-arm64-build-info.json` (this commit, built by CI, not dirty) and
+  `SHA256SUMS-macos-arm64.txt`. Checked on the Mac from the downloaded
+  update archive, which was then removed: its sum matches; one top-level
+  `Iron Sights.app`; `codesign --verify --deep --strict` exit 0 with a
+  Developer ID authority, the hardened runtime and a stapled ticket;
+  `spctl --assess` says accepted, `source=Notarized Developer ID`;
+  `stapler validate` passes; the game's bytes hold the updater's mark
+  once and `GE_UPDATE_TEST` nowhere; the bundle's `build-info.json` says
+  built by CI and not dirty. The release notes carry the What's New line
+  and the Mac's paragraph as written. The image itself was not downloaded
+  or opened, and the app was not started.
+- *Seen in passing, not changed:* in the failed first attempt the ROM leak
+  scan answered `OK: no ROM in 1 files` for the disk image whose attach
+  had failed, which is why the test failed where it did. A scan that
+  cannot open an image passes it; the release's own scan would do the
+  same on a runner in that state.
+- *Not verified here:* a real update between two releases, the move from
+  a real release into a real Applications folder, and the released app
+  started by a person (Task 8); the players' texts were read by two
+  agents, not by the owner.
+
+**UPD-008 Task 8: a real update between two releases, the owner's looks,
+the final review, and the close (2026-12-28).** On the owner's word of
+that day ("Do step 18, then stop: Task 8: a real update between two
+releases on your Mac, the final review, your list of looks"). Release N
+is `build-863.5-44b9bb6b9b71` (build 1358), the first with the Mac's
+updater; N+1 is `build-864.1-212a789f5e2b` (build 1359), made by pushing
+the record of N, whose CI passed at the first attempt.
+
+- *The cycle, hidden, with the two real releases and the real network*
+  (`update_cycle.py prepare --from build-863.5-44b9bb6b9b71` and `run`
+  for `macos-arm64-app`; the leg's first run against a release): 2 of 2
+  cases, 25 of 25 checks. Automatic, 8 s: `looking for a build to install
+  at launch`, `signature check: 19 ms`, `installed (installed:
+  build-864.1-212a789f5e2b)`, `restarting into the installed build`,
+  `start 1 of build 1359 after its install`, `build 1359 reached the
+  legal screen; the previous build's files are removed`; the app did not
+  move, its signature is valid, it is the new release's, and the ROM,
+  save, packs, settings and the edited controller file are unchanged.
+  Notify, 3 s: `checking for a newer build at launch`, `available (a
+  newer build is available: 1359)`; nothing installed, no restart.
+- *The owner's looks,* by the owner's own hand with release N's disk
+  image downloaded in a browser, on one Mac (macOS 27.2.1, an
+  administrator's account); each was read afterwards in the game's own
+  `Data/Updates/log.txt` in the player's real folder, which the looks
+  wrote and no tool touched.
+
+  | Look | The owner's answer | The game's log |
+  | --- | --- | --- |
+  | 1. The app opened inside the image, Automatic, the first check ever | macOS: "One question, clicked Open"; the game: "Moved, restarted, pop-up"; the page: up to date, runs from the home's Applications folder | `left alone: /Applications/Iron Sights.app (status -67050)`, `moving to ~/Applications/Iron Sights.app without asking`, `installed (placed build 1359 at ...)`, `start 1 of build 1359 after its install`, `reached the legal screen`, `told the player of the move` |
+  | 2. N dragged over the app in `/Applications` (Finder's Replace), opened there, the page by keyboard: Install Build 1359 | "Installed and restarted" | `looking for a build to install from the menu`, `signature check: 18 ms`, `installed (installed: build-864.1-212a789f5e2b)`, `restarting into the installed build`, `start 1 of build 1359`, `reached the legal screen` |
+  | 3. Notify, both Applications copies moved to the Trash by the owner, the app opened inside the image, the page by controller: Move and Update | "Moved, restarted, pop-up" | `looking for a build to install from the menu`, `installed (placed build 1359 at /Applications/Iron Sights.app)`, `starting /Applications/Iron Sights.app`, `start 1 of build 1359`, `reached the legal screen`, `told the player of the move to /Applications/Iron Sights.app` |
+
+  Between looks 1 and 2 the owner opened the image's copy once more and
+  pressed the page's button: `installed (build 1359 is already at
+  ~/Applications/Iron Sights.app)` and it started that one. Afterwards
+  `/Applications/Iron Sights.app` is build 1359 and passes `codesign
+  --verify --deep --strict`, the home's Applications folder holds none,
+  and the owner set Updates back to Automatic.
+- *What look 1 showed that no test folder had.* The app in the owner's
+  `/Applications` was build 872 of 2026-12-07, signed ad hoc (a build
+  from before MAC-006's Developer ID signing; releases are signed since
+  `build-596.1`). The game's requirement check refused it (-67050, the
+  code does not satisfy the requirement), so it was left alone, as the
+  rule for an app of another signer says, and the new build went to the
+  home's Applications folder, the fallback, which had never been written
+  by the game itself before. A player in that state has two copies and
+  the old one in `/Applications` never updates; the texts tell a player
+  with a build that has no Updates page to replace it by hand, which is
+  what look 2 then did. The replacement of an older app of the same
+  signer in a real Applications folder was not seen: looks 2 and 3 found
+  none there. The pop-up in the other two text styles was not looked at.
+- *One update at launch in twelve hours.* The copies share the player's
+  one data folder, so after look 1's check the later looks could not
+  check at launch; they used the page's button, which always may. The
+  update at launch in place is the cycle's Automatic case.
+- *The final review* of the whole milestone (one agent on the most
+  capable model, by reading; all of the game's diff, the tools it named,
+  the record): no critical and no important finding; nothing outside
+  `Data/Updates` is deleted, an app found is replaced only if it is of
+  the same signer and older, no local, dirty, comparison or test build
+  updates or can be packaged, and the shared files change nothing for
+  Windows and Linux. Seven minor findings.
+- *Fixed after it, in one wave with its own review:*
+  - An unfinished place opened from its own path (the copy that placed
+    it died between the rename and the journal's `installed` line, or a
+    place and its undo were both refused) took its own app away without
+    a word and logged a restart that could not happen. It now shows the
+    same box as a rollback that leaves no app, before the removal, and
+    ends as that does
+    ([`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c);
+    seven rule tests in
+    [`test_update_place_told.c`](../scripts/port/test_update_place_told.c)).
+    When another copy starts first, it still undoes the place and tells
+    no one, as before. The box on this path was not shown in a run: no
+    case can stage it.
+  - `update_cycle.py run` removes an earlier run's `cycle.json` first.
+  - The way to stop the Mac's updates is tested: the end-to-end case
+    `no-build-info` serves a release without
+    `macos-arm64-build-info.json` to an Automatic and a Notify launch.
+    Each asks for that one file and nothing else, logs `failed (Server
+    error 404: .../latest/download/macos-arm64-build-info.json)`,
+    installs and moves nothing, leaves the app byte for byte as it was
+    and goes on to the legal screen. The failed check counts as a check
+    (`last_check` is advanced), so such a Mac asks again only twelve
+    hours later; by reading, a Mac whose check failed therefore finds a
+    release whose file was put back only at its first launch twelve
+    hours or more after that check. The case assumes GitHub answers 404
+    for a missing file, and removing the file stops a check that starts
+    after it is gone, not one that has already read it.
+  - A packager test arranges the clean CI stamp its comment spoke of.
+- *Left as they are, known limits:* the box can say that Iron Sights was
+  removed and the game then open, when the removal is refused after the
+  answer; on the unfinished place's path that box then comes at every
+  start of that copy while the refusal lasts (before the wave it was a
+  log line), and the copy plays but cannot update. The box's folder
+  check writes and removes `.update-write-test` in the Applications
+  folder where the destination rule asks `access()`. CI's unsigned Mac
+  artifact (`macos-arm64-package-unsigned`, a clean CI build) is
+  eligible since Task 7: at each due launch it downloads the release,
+  refuses its signature and installs nothing, and does not remember the
+  refusal; only someone who downloads a workflow artifact meets it. The
+  Mac note's "install the game from the disk image again" does not say
+  which image.
+- *Validation of the wave:* all 22 end-to-end cases hidden, 674 of 674
+  checks in 800 s; `test_update.sh` on the Mac and in both containers;
+  `macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed; the
+  tools' unit tests. The 64-bit gate was repeated on the wave's last
+  commit before the push.
+- *Not verified, and left so:* a standard (non-administrator) account,
+  another macOS version, a second Mac; an older release of the same
+  signer replaced in a real Applications folder; a rollback, or the
+  removal box, with a real release; a real update of the Windows and
+  Linux builds was not repeated here (UPD-004 has theirs).
 
 On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) the updater's files
 call SDL3 (`SDL_AtomicInt` and its functions, a 64-bit `SDL_GetTicks`,

@@ -1,7 +1,8 @@
 #ifndef TEST_UPDATE_PLACE_H
 #define TEST_UPDATE_PLACE_H
-/* What the three files of the placing tests share: test_update_place.c, which
- * defines the helpers, test_update_place_refuse.c and test_update_place_undo.c. */
+/* What the four files of the placing tests share: test_update_place.c, which
+ * defines the helpers, test_update_place_refuse.c, test_update_place_undo.c and
+ * test_update_place_told.c. */
 #ifndef _WIN32
 
 #include "test_update.h"
@@ -29,6 +30,8 @@ void stageAndPlace(struct Case *c, struct Case *placed);
 void runPlaceRefusalTests(void);
 /* test_update_place_undo.c */
 void runPlaceUndoTests(void);
+/* test_update_place_told.c */
+void runPlaceToldTests(void);
 
 #endif
 #endif

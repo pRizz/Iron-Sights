@@ -218,6 +218,28 @@ class Run(unittest.TestCase):
         with self.assertRaises(KeyboardInterrupt):
             self.run_with(KeyboardInterrupt())
 
+    def test_a_refused_run_leaves_no_earlier_runs_results(self):
+        flavor = ["--flavors", "windows-x86-zip"]
+        refused = mock.patch.object(update_cycle, "refuse_mac_cases", side_effect=SystemExit("no case was started"))
+        for name, options, prepared in (("not prepared", flavor, False), ("an unknown flavor", ["--flavors", "x"], True),
+                                        ("an unknown mode", [*flavor, "--modes", "x"], True),
+                                        ("a Mac case refused", flavor, True)):
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                # Arrange
+                work = Path(folder)
+                (work / "cycle.json").write_text("[]")
+                for mode in checks.MODES if prepared else ():
+                    (work / "cases" / f"windows-x86-zip-{mode}").mkdir(parents=True)
+                    (work / "cases" / f"windows-x86-zip-{mode}" / "before.json").write_text("{}")
+
+                # Act
+                with refused, mock.patch.object(update_cycle, "run_case") as run_case, self.assertRaises(SystemExit):
+                    update_cycle.main(["run", "--work", folder, *options])
+
+                # Assert
+                self.assertFalse((work / "cycle.json").exists())
+                run_case.assert_not_called()
+
 
 class Tool(unittest.TestCase):
     def test_listed_sha_and_commands(self):

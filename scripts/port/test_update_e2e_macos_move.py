@@ -418,17 +418,23 @@ class RollbackBox(unittest.TestCase):
     """move-rollback's launches, with the game stood in for: each is run to its end by follow, which here only
     notes how long it would have waited."""
 
-    def launches(self, by_hand: bool, answered: bool = True) -> tuple:
+    def launches(self, by_hand: bool, answered: bool = True, box_seconds: float = 5, status: int = 1) -> tuple:
         """The environment and the seconds of each of the case's launches, and the tool's failed checks. The
-        third start ends with status 1, or, not ANSWERED, only when it is killed."""
+        third start ends with STATUS after BOX_SECONDS, or, not ANSWERED, only when it is killed."""
         environments, seconds, printed = [], [], io.StringIO()
 
         def start(command, env, **_):
             environments.append(env)
-            game = mock.Mock(pid=1, returncode=1)
+            game = mock.Mock(pid=1, returncode=status if len(environments) == 4 else 1)
             game.poll.return_value = None if not answered and len(environments) == 4 else 1
             game.kill.side_effect = lambda: setattr(game, "returncode", -9)
             return game
+
+        now = [1000.0]
+
+        def follow(_game, _program, _tail, deadline, *_):
+            seconds.append(deadline - now[0])
+            now[0] += box_seconds if len(environments) == 4 else 1
 
         with tempfile.TemporaryDirectory() as temporary:
             run = tool.Run(mock.Mock(shots=0, visible=by_hand, rom=Path("/roms/a.z64")), Path(temporary), None)
@@ -441,8 +447,8 @@ class RollbackBox(unittest.TestCase):
                     mock.patch.object(tool.subprocess, "Popen", side_effect=start), \
                     mock.patch.object(tool.Run, "sample"), mock.patch.object(tool.Run, "end_children"), \
                     mock.patch.object(tool, "verifies", return_value=False), \
-                    mock.patch.object(tool.Run, "follow", side_effect=lambda _g, _p, _t, deadline, *_:
-                                      seconds.append(deadline - tool.time.monotonic())), \
+                    mock.patch.object(tool.Run, "follow", side_effect=follow), \
+                    mock.patch.object(tool.time, "monotonic", side_effect=lambda: now[0]), \
                     contextlib.redirect_stdout(printed):
                 cases.move_rollback(run, "http://127.0.0.1:1/releases")
         self.printed = printed.getvalue()
@@ -468,18 +474,54 @@ class RollbackBox(unittest.TestCase):
     def test_a_box_nobody_answers_is_ended_and_fails_the_case(self):
         *_, failed = self.launches(by_hand=True, answered=False)
 
-        self.assertIn("the box was answered within 120 s", failed)
+        self.assertIn("the start ended by itself within 120 s", failed)
         self.assertIn("the box was not answered", self.printed)
 
     def test_a_box_that_is_answered_passes_its_check(self):
         *_, failed = self.launches(by_hand=True)
 
-        self.assertNotIn("the box was answered within 120 s", failed)
-        self.assertIn("PASS move-rollback, start 3: the box was answered within 120 s", self.printed)
+        self.assertNotIn("the start ended by itself within 120 s", failed)
+        self.assertIn("PASS move-rollback, start 3: the start ended by itself within 120 s", self.printed)
         self.assertNotIn("the box was not answered", self.printed)
 
+    def test_a_start_that_ends_at_once_showed_no_box(self):
+        for box_seconds, wanted in ((0.1, True), (1.9, True), (2, False), (30, False)):
+            with self.subTest(box_seconds):
+                *_, failed = self.launches(by_hand=True, box_seconds=box_seconds)
+
+                self.assertEqual(verdicts.BOX_WAS_UP in failed, wanted)
+
+    def test_a_start_that_crashes_is_reported_with_its_status(self):
+        *_, failed = self.launches(by_hand=True, box_seconds=0.4, status=-6)
+
+        self.assertIn(verdicts.BOX_WAS_UP, failed)
+        self.assertIn("it ended with status 1", failed)
+        self.assertIn("start 3 ended with status -6 after 0.4 s", self.printed)
+
+    def test_a_box_that_could_not_be_shown_fails_its_check(self):
+        for said, shown in (("the message box could not be shown: no window", False), ("removed", True)):
+            with self.subTest(said):
+                evidence = checks.Evidence(old=OLD, new=NEW, lines=[(1.0, f"1 build 200: {said}")], status=1, seconds=5)
+
+                results = verdicts.box_results(verdicts.Moved(LAYOUT, evidence), 120)
+
+                self.assertIs(results["the game did not say that its box could not be shown"], shown)
+
+    def test_status_1_after_the_box_is_the_expected_end(self):
+        *_, failed = self.launches(by_hand=True)
+
+        self.assertNotIn("it ended with status 1", failed)
+
+    def test_the_boxs_text_is_printed_before_the_start(self):
+        self.launches(by_hand=True)
+
+        text = ("The update could not start, so Iron Sights was removed from first. Open your other copy of the game "
+                "to keep playing.")
+        self.assertLess(0, self.printed.find(text))
+        self.assertLess(self.printed.find(text), self.printed.find("start 3 ended with"))
+
     def test_a_hidden_run_has_no_check_of_the_box(self):
-        self.launches(by_hand=False)
+        self.launches(by_hand=False, box_seconds=0.1)
 
         self.assertNotIn("the box", self.printed)
 

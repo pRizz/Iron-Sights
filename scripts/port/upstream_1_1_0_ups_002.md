@@ -7,10 +7,14 @@ merged on the `upstream-1.1.0` branch and made to work as the 32-bit Windows
 game. UPS-003 restores the 64-bit builds and UPS-004 the Mac, Apple TV and
 the browser; until then those do not build on the branch.
 
-**Status:** accepted on 2026-12-27; Tasks 1 to 3 of 12 done the same day
-([What was done](#what-was-done)). The branch is ready, SDL3's package is
-in place and checked, and the trial of the carried menus passed. Upstream's
-Core commit is not merged yet: that is Task 4.
+**Status:** accepted on 2026-12-27; its twelve tasks done on the 32-bit
+Windows build on 2026-12-28 ([What was done](#what-was-done)), with the
+branch at `d2fc1dbe`. Four faults found by driving the game were fixed
+(`ca1d565e`), the owner played that build from its own folder on
+2026-12-28 and found it working, and the stage is done on the 32-bit
+Windows build with one fault from that play open (the last block of
+[What was done](#what-was-done)). Nothing was built at 64 bits or for
+another platform, and CI was not started on the branch.
 
 **One finding changes what this stage is** ([decision 1](#decisions)):
 upstream's Core commit leaves out the Options menu, the watch's settings
@@ -400,6 +404,8 @@ What players will see from this commit, kept here for UPS-011's
 - A crash writes a dated report in `Data/Logs`, 30 kept, in place of
   `crash.log`.
 - The game runs on SDL3, and `SDL3.dll` replaces `SDL2.dll` beside it.
+- A mission takes up to a fifth of a second longer to load (upstream's
+  measure of shared floors), if it is still so at the landing.
 
 ## What was done
 
@@ -912,5 +918,282 @@ not timed.
 The run folders and the pictures are deleted. The unpacked SDL3 package
 stays in the worktree for the build.
 
-**Next:** Tasks 9 to 12: the fork's own SDL2 files on SDL3, the tools and
-checks, the stage's verification with the owner's play, and the record.
+**Tasks 9 to 12, 2026-12-28: the stage's work on 32-bit Windows is done
+and waits for the owner's play.** One commit on the branch, `d2fc1dbe`,
+on a merge of `main` (`c7a30143`, `b8e2c261`, no conflict).
+
+**Task 9, the fork's own files on SDL3.** Every fork file the Windows game
+compiles calls SDL3: the updater's window files, the achievements site
+file, the save transfer and ROM setup windows, the weapon icon cache and
+its worker, the baked lighting trace and About. `GE_UPS_SDL2_PENDING` and
+`port/src/ups_pending.c` are gone, so the save transfer, ROM setup and the
+updater are built again. Each result test was read against SDL3's `bool`.
+
+- **Two `puff()`s.** Upstream's `port/src/port_puff.c` takes five
+  arguments and has no caller in its 1.1.0; the fork's readers call their
+  own with four. Upstream's had been linked for them since Task 4 and the
+  ROM setup window crashed. The fork's file is built again and upstream's
+  is left out of the video build.
+- **Dropped files.** SDL3 on Windows takes them through an OLE drop
+  target, so `rom_setup_audit.py` accepts that window property or
+  `WS_EX_ACCEPTFILES`.
+- **Pose Lab and Rumble Lab** use Dear ImGui's SDL3 backend:
+  `imgui_impl_sdl3.cpp` and `.h` at v1.93.1, downloaded with the owner's
+  yes and checked against GitHub's hashes (`VENDORED.md` has them), in
+  place of the SDL2 pair. Upstream's post-link tool,
+  `gen_softreset_ranges.py`, failed the lab's link on objects from a
+  folder it did not know; it knows the labs' now.
+
+**Task 10, the tools.** `package_windows.py`, `package_release.ps1`,
+`START-HERE.txt`, `README.md`'s Windows lines and `test_distribution.py`
+name `SDL3.dll`; 13 audit scripts, `run_copies.py`, `lp64_boot.py`, the
+benchmark's plan and `update_e2e.py` copy whichever SDL library sits
+beside the game; `stock.py` builds a commit from before the merge with
+SDL2 and one from after with SDL3. Nineteen harness sources got stand-ins
+or new expectations for upstream's code, among them the fork's action
+numbers (upstream's 28 keep 0 to 27, the fork's follow) and one changed
+expectation: at 32 bits upstream steps past WATCH and CREDITS records by
+their own size, so `test_lp64_typed_respawn.c` expects one item added.
+Sixteen inventory entries got a note on the branch.
+
+**Task 11, verification.** All on the 32-bit Windows build from the
+branch's own tree, hidden and silent, each run in a folder of its own;
+"`main`'s game" is `origin/main` (`e88994ac`) built by `stock.py` in the
+same session.
+
+- **Build:** exit 0, no warning, no undefined reference. The ledger has
+  no pending row.
+- **Pictures:** `hand_gallery.py review` against `origin/main`: 0 of 146
+  cells changed.
+- **Cost, smoke benchmark** (hidden, 1920x1080, fixed tick, unpaced,
+  medians of 3; before is `main`'s game, after the branch's):
+
+  | Route, default preset | Render ms | Game ms | Draws | Load ms |
+  |---|---:|---:|---:|---:|
+  | cradle-fight | 0.89 to 0.81 | 0.31 to 0.33 | 245 to 238 | 98 to 141 |
+  | dam-walk | 0.53 to 0.51 | 0.30 to 0.29 | 122 to 125 | 155 to 376 |
+
+  No cost a frame. The frame rate doubles (341 to 710 on Dam), and the
+  profile puts all of that in the hidden window's buffer swap and event
+  pump under SDL3 (3.5 ms a frame to 1.1), not in the game or the
+  renderer (`gfx_run_dl` 0.557 to 0.540 ms): it says nothing about
+  visible play, which was not timed. The four-player route is not like
+  for like (one player and three "PRESS START" quarters on the branch).
+- **A longer load, upstream's.** A mission loads 8 to 130 ms longer in
+  the audit (Dam 121 to 239 ms) and about 190 ms longer in a profiled
+  Dam run. The profile of the load's ticks puts it in upstream's
+  `bgPadOverlapBuild` (`src/game/bg.c`, unchanged by the fork), which
+  tests every floor tile of the level against every other at the level's
+  first frame, and in its room cache's `fprintf` on the render thread. It
+  is in the loading frame, before play. Left as upstream's.
+- **Late loads:** `late_load_audit.py` over all 26 stages on both games.
+  The first run found 1 to 12 shaders a mission compiled during play on
+  the branch and none on `main`: upstream's solid-core translucent pass
+  has a shader option bit the recorded list had no lines for.
+  `tools/shaders_base.txt` has them now (96 to 119 programs: 20 from the
+  audit's runs, 3 from `record_shaders.sh` over every stage, screen and
+  demo). Run again: no shader compiled during play, and all 20 missions
+  have the same late events as `main`, to the count; the arenas differ by
+  a few room and upload events. Three frames cross the audit's 12 ms line
+  on the branch (Bunker 2 12.1, Train 12.0, Caverns 13.1) where `main`'s
+  same frames took 11.9, 8.9 and 9.9: each is that stage's one heaviest
+  frame in both games, with no load work in it. One run each; not traced.
+- **Pools:** `pool_stress.py`, 66 runs in 556 seconds, no failure. Fullest:
+  the held gun's memory 65%, room memory 57% (Aztec), synthesizer
+  parameters 52%, props 45%: the figures FORK-146 records for `main`,
+  within a few points.
+- **Buffers:** the headless sanitizer build did not link: upstream's
+  stand-ins lack `g_portCoopWatchArm`, and the carried menus defined 62
+  names upstream's files define too, which `-fno-common` refuses. The
+  stand-in is added and the carried definitions are declarations now
+  (`extern` only; the Windows game's sections keep their sizes). Then
+  `audit_buffers.py --mission-smoke`: all 20 missions pass under
+  AddressSanitizer, at 32 bits.
+- **Sound:** upstream mixes on a thread of its own at the clock's pace,
+  so a capture from an unpaced run holds the run's seconds, not its
+  frames. From a paced Dam run of 2,400 frames on each game: 39.6 and
+  41.0 seconds, peak 15,042 and 15,702, and the first 19 seconds agree
+  second by second within 3% in level; after that the two fights differ
+  and so do the recordings (level 1,740 and 1,581 over the whole). Not
+  heard by ear.
+- **The save, on copies:** a first start with a copy of the owner's
+  `eeprom.bin` imported it into `midas.sav` and left `eeprom.bin`
+  byte-identical; a second start loaded `midas.sav` and left it
+  unchanged; a damaged `midas.sav` with a whole backup was set aside and
+  the backup loaded. The Import and Export dialogs were not opened.
+- **Other runs:** the ROM setup audit passes in every case; the icon
+  worker prepared 38 icons and wrote its cache; Baked Lighting on
+  Facility logs the same line as `main`'s game (25,493 vertices, mean
+  ratio 0.853); the updater refuses a local build; Pose Lab builds on
+  SDL3 and its three tests pass, the self-test with the ROM.
+- **Harnesses, in the container at the 32-bit width, and the Python
+  tests:** 169 of 185 pass. Eleven of the 16 that fail do so on `main` in
+  the same container too: the three Sentry tests, `test_distribution`,
+  `test_fork_inventory`, `test_line_endings`, `test_lp64_overlays`,
+  `test_save_transfer`, `test_weapon_icons`, `test_web_touch` (no
+  compiler for it there) and `test_harness_widths`, which passes run
+  alone. Five fail on the branch only and wait for a stage:
+  `test_tvos_menu_rows` (UPS-007), `test_web_logo` (UPS-004),
+  `test_abi_probe`, `test_gfx_digest` and `test_romconv` (UPS-003). The
+  wardrobe and ADS regressions pass. The harnesses' 64-bit halves were
+  not run in the sweep; several fail where the two 64-bit designs meet.
+- **Checks:** the ledger's, the settings placement and reset checks with
+  their three held findings, fair play, pool stress settings, the
+  inventory, the PERF markers and the worktree's pre-commit hook pass.
+
+Not verified, and not claimed:
+
+- **The owner's play:** a mission through, the menus, a controller, a
+  suspend point, the Import and Export dialogs. No input device was used
+  in any run.
+- **Visible play was not timed,** and no sound was heard by ear.
+- **Multiplayer with more than one player** does not exist on the branch
+  until upstream's later commits.
+- **Nothing at 64 bits, no other platform, no browser build.** The Mac,
+  Linux and browser branches of the files Task 9 moved were changed by
+  reading. Rumble Lab was not built. CI was not started on the branch.
+- The build image was not rebuilt with its SDL3 step.
+
+The estimate was several hours. Builds took about three minutes, the
+helpers 5 to 10 minutes each, the smoke benchmark 7 minutes, each
+late-load audit 10 (20 was the estimate), the pool stress test 9 and the
+shader recording 45, as estimated.
+
+**For the owner to say:**
+
+- Upstream's 32-bit respawn walk replaces what the owner decided on
+  2026-11-20; the comment in `bondview2.c` and FORK-089's record still
+  describe the old walk.
+- Upstream's longer load (`bgPadOverlapBuild`) is left as it is.
+- The comparison build's digest wrapper lacks upstream's new renderer
+  entries; adding them changes every digest (UPS-003).
+
+The owner's play folder is `build_win\upstream-1.1.0-play` in the main
+checkout, with copies of the owner's settings, saves, controller files
+and font pack; the main `IronSights.exe` is untouched. The run folders,
+`main`'s comparison build, the reports and the scratch files are deleted.
+
+**The driven play, 2026-12-28: four faults of the merge found and fixed
+(branch commit `ca1d565e`).** The step was written as the owner's play. The
+owner pressed it, so the session did the part a session can: it drove the
+branch's 32-bit Windows game hidden and silent with the game's own harness
+switches, from run folders of its own, beside a copy of `main`'s game
+(build 1271, `dca1e9f3c`), and fixed what was plainly the merge's. The play
+folder's data was read and not changed.
+
+The owner did play, once, before the fixes: the play folder's log has one
+start at 12:36 with no switch set, keyboard and mouse, the save imported
+from the copy of `eeprom.bin`, Dam on Agent finished in 53 seconds with 7
+kills at 120 frames a second, the time recorded, `midas.sav` written, and a
+clean exit after 79 seconds. That build drew the scrambled logos below.
+
+Found and fixed:
+
+- **A suspend point loaded in a newly started game crashed** at the first
+  room query (`audit_states.ps1`'s `read` step: a read through a stale
+  pointer in `chrpropUpdateRoomList`). Upstream keeps its portal cache
+  (`bg.c`) and its Co-Op target tables (`chr.c`) on the host heap, with
+  their pointers in files the image saves. Their ten statics are cut from
+  the image (`embed_state_layout.py`, with a test).
+- **A suspend point saved and loaded straight back was sometimes refused
+  as damaged.** Upstream's sound thread writes the sound library's state
+  while the game thread sums and writes it. The capture, the restore's copy
+  and the audit's sums now hold the sound frame's lock
+  (`portAudioStateBarrier`).
+- **The legal screen's logo, rating badge and signatures and the Nintendo
+  logo were scrambled, and the GoldenEye title purple without its red
+  ring.** Both sides had repaired the three menu models' inline pictures,
+  the fork in the converter and upstream in the game, and the Core merge
+  kept both, so each picture was converted twice. Upstream's repair is the
+  one kept. This corrects Task 4's and Task 11's records above, which say
+  the logos drew as they should: the Rare logo did, the others have been
+  wrong since the Core merge and were not looked at closely enough.
+- **A build with the achievements client did not compile or link.** CMake
+  dropped the `-include` of rcheevos' prefix header as a repeat of
+  upstream's new one, and the console's `ra` command used a compare
+  upstream renamed. No tree of the branch had been built with the client.
+
+Compared with `main`'s game and the same:
+
+- **Dam finished and Facility begun:** Bond walked off the dam by
+  `GE_GOTO`, then Start presses through the outro, the report, the
+  statistics, Facility's briefing and its intro to play, and the watch
+  opened and closed. The log lines and 13 pictures match. The branch wrote
+  `midas.sav` and its backup with Dam's time; `main` wrote `eeprom.bin`.
+- **The front end from boot,** by Start presses: the file select, the
+  folder menu, the mission select, the difficulty page with the fork's two
+  rows, the briefing, Dam's intro, play and the watch. After the fix the
+  legal screen and the three logos match as well, and a texture dump has
+  the logo picture's bytes equal.
+- **The suspend image's contents:** 97 regions and 17,751,573 bytes
+  against `main`'s 91 and 15,165,272. What left it is harness state, the
+  multiplayer weapon sets, two tables and the sound listener cache, which
+  upstream moved to files outside the registry; none is a solo mission's
+  state. No other host allocation was found in the files it saves.
+
+Checks, all on the 32-bit Windows build:
+
+- **Build:** exit 0, no warning, in the ordinary tree and in a tree with
+  `-DGE_RETROACHIEVEMENTS=ON`. The second one's game was not started.
+- **`audit_states.ps1`:** all six steps pass in seven runs, two with the
+  render thread, the last on the final build.
+- **Harnesses:** `test_states.sh` and `test_state_layout` pass.
+  `test_romconv.sh` fails as before, in `romconv_anim.c` (UPS-003).
+- **The worktree's pre-commit hook** passes.
+
+Not done, and not claimed:
+
+- **No input device, no visible window, no sound by ear.** Every input was
+  the harness's. The owner's play still stands for those, for a
+  controller, the Import and Export dialogs and About.
+- **The watch's settings pages were not compared.** Neither way tried of
+  opening the watch from a switch worked in a run that also parks it on a
+  page; not traced.
+- **The fork's key actions and mouse look were not driven,** and the
+  owner's save was not looked at on the file select of both games.
+- A folder with no save logs "imported eeprom.bin" on its first start
+  though there is no such file; upstream's wording, left.
+- CI was not started on the branch.
+
+The play folder's game is now build 1368, `ca1d565e`; its saves and
+settings are as the owner's play left them. The run folders, the audit
+folders, the achievements tree and the scratch files are deleted.
+
+**The owner's play of the fixed build, 2026-12-28 (build 1368,
+`ca1d565e`): UPS-002 is done on the 32-bit Windows build, with one fault
+open.** The owner played the game from `build_win\upstream-1.1.0-play`
+and tested most of what the driven play could not reach (a controller,
+mouse look and the key actions, a suspend point, sound by ear, the
+fork's features in a mission, the settings pages, the window, the save,
+a second mission): it worked well. The play's log shows Runway played,
+a quicksave and two suspend slots written and a slot and the quicksave
+loaded in the running game, display settings changed and saved, and the
+window's place saved at the end.
+
+- **Open: the watch-raise animation after a window switch.** After
+  switching from full screen to a window and back, Bond's watch-raise
+  animation at a pause felt about twice as fast (the owner's report; the
+  owner is not sure whether `main`'s game does it too). Not reproduced
+  and not traced. What the log has: the display settings are saved at
+  about frame 28,020 with the game paused, a frame of 1,011 ms follows,
+  and on several frames after it the pacer waited 0.0 ms, where a
+  paused game's frames otherwise wait about 16 ms (60 frames a second);
+  the next ten-second stats line reads 60 frames a second again. That
+  the log's settings save is the switch, that the unpaced frames are the
+  cause, and whether `main`'s game does the same are all unknown. The
+  window switch is in upstream's SDL3 window file on the branch and the
+  pacing is the fork's. To trace, on both games, before the branch
+  lands.
+- **Seen in the log, not judged:** three of the sound's ten-second
+  lines say the device drained less than the stream's rate (x0.940 to
+  x0.975, "WRONG RATE"), each in a window that holds a suspend save or
+  load and its 336 to 640 ms frame. The earlier play's log and `main`'s
+  last log have no such line, and neither has a suspend save or load in
+  it. The owner did not report the sound. The `MODEL AUDIT` lines (40)
+  are of a kind `main`'s last log has too (10).
+
+Not covered by the play: whatever of the list the owner left out, which
+was not said; multiplayer with more than one player, 64 bits and every
+other platform, as before. CI was not started on the branch.
+
+**Next:** UPS-003's plan: the two 64-bit designs.

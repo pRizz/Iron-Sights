@@ -189,6 +189,11 @@ struct PortUpdateEnv {
      * again: once an update has swapped the app, the path holds another one. */
     unsigned long long bundle_id;
     void (*note)(const char *text);  /* a line for the log, from a run's thread too; NULL: say nothing */
+    /* The app at APP, which this process runs, is about to be removed with nothing
+     * in its place: tell the player, and return once that is answered. Called
+     * before the removal, as macOS ends a process that asks for a message box
+     * after it. NULL: tell nobody. */
+    void (*removing)(const char *app);
     PortUpdateVerify verify;       /* NULL where the platform has none */
     int (*may_swap)(void *user);   /* NULL: always; asked before a bundle's swap */
     struct PortUpdateMove *move;   /* NULL: install in place; only a bundle moves */
@@ -215,7 +220,7 @@ int portUpdateEligible(const struct PortUpdateEnv *env, char *msg, size_t msgsiz
 enum PortUpdateRecovery {
     PORT_UPDATE_RECOVER_GO_ON,
     PORT_UPDATE_RECOVER_RESTART,  /* this is not the build the files now hold */
-    PORT_UPDATE_RECOVER_GONE      /* this app was removed with nothing in its place: tell the player, and end */
+    PORT_UPDATE_RECOVER_GONE      /* this app was removed with nothing in its place, the player told: end */
 };
 
 /* At every start, before settings or saves load: finishes or undoes an
