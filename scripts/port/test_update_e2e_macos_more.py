@@ -60,7 +60,7 @@ BLOCKED = replace(edited(
     lines=lines(*ASKED, f"blocked ({BLOCKED_BY})", ASKS_FOR_OTHER)), kept=OLD)
 OTHER_STARTED = ordered(base.STAYED, checks.FIRST_START, f"{verdicts.PAGE}Build 200 is available. [Install Build 200]",
                         base.CONFIRMED)
-UNBLOCKED = ordered(base.STAYED, READ_ONLY_PAGE)
+UNBLOCKED = edited(BLOCKED, requests=(), updates=base.IDLE, journal="", lines=lines(READ_ONLY_PAGE))
 DROPPED_LINE = f"available ({checks.WAITS})"
 DROPPED = edited(base.STAYED, requests=base.FETCHED, state="outcome=5\n", lines=lines(
     *verdicts.PRESSED, base.SIGNATURE, f"{verdicts.ASK_HELD}9000", DROPPED_LINE, verdicts.DROPPED))
@@ -91,6 +91,10 @@ OVERRUN = replace(edited(
     apps=(NEW, {}), places=base.MOVED.places)
 OVERRUN_OUTPUT = output(LEAVES, verdicts.UNDONE_LATE, checks.DAM_LOADED, PLACED[1])
 NEXT = ordered(base.MOVED, checks.FIRST_START, base.CONFIRMED, base.told(FIRST))
+LATE = ordered(base.MOVED, *verdicts.PRESSED, PLACED[0], HELD, LEAVES, verdicts.UNDONE_LATE, PLACED[1], WAITS,
+               *PLACED[2:])
+LATE_OUTPUT = output(verdicts.MISSION_LEFT, LEAVES, verdicts.UNDONE_LATE, checks.DAM_LOADED, PLACED[1], WAITS,
+                     verdicts.MISSION_LEFT, *PLACED[2:])
 
 # ---- what each check is failed by ------------------------------------------------------------------
 
@@ -143,7 +147,10 @@ CASES = {
     "blocked, unblocked": (verdicts.unblocked_results, UNBLOCKED, (
         *STAYS,
         (lambda m: ordered(m, ASKS_FOR_OTHER), "offers the move"),
-        (lambda m: adding(m, ASKS_FOR_OTHER), "offers the move"))),
+        (lambda m: adding(m, ASKS_FOR_OTHER), "offers the move"),
+        (lambda m: edited(m, requests=base.CHECKED), "no check ran"),
+        (lambda m: adding(m, moves.CHECKING), "no check ran"),
+        (lambda m: edited(m, state="outcome=5\n"), "no check ran"))),
     "mission, dropped": (lambda m: verdicts.dropped_results(m, DROPPED_OUTPUT), DROPPED, (
         *STAYS, *NOTHING_PLACED, *base.NOT_BY_ITSELF, (SWEPT[0], "nothing of the release"),
         (lambda m: without(m, moves.PRESS_MOVE), "began the move"),
@@ -214,6 +221,13 @@ CASES = {
         (lambda m: adding(m, checks.FIRST_START), "counted and confirmed nothing"),
         (lambda m: adding(m, base.CONFIRMED), "counted and confirmed nothing"),
         (lambda m: edited(m, updates=base.IDLE), "unconfirmed"))),
+    "deadline, after the mission": (lambda m: verdicts.late_start_results(m, LATE_OUTPUT), LATE, (
+        *base.PLACES, *base.NOT_BY_ITSELF, base.OLD_IN_FIRST,
+        (lambda m: without(m, verdicts.UNDONE_LATE), "gave up", "came in order"),
+        (lambda m: without(m, WAITS), "came in order"),
+        (lambda m: ordered(m, *verdicts.PRESSED, PLACED[0], HELD, LEAVES, PLACED[1], WAITS, verdicts.UNDONE_LATE,
+                           *PLACED[2:]), "came in order"),
+        (lambda m: adding(m, "start 2 of build 200 after its install"), "one start was counted"))),
     "deadline, the next start": (verdicts.next_start_results, NEXT, (
         UNTOUCHED, (NOT_THE_NEW[0], "the new one, and verifies"), (SWEPT[0], "are gone"),
         (lambda m: without(m, checks.CONFIRMED), "counted as the first"),
@@ -243,6 +257,8 @@ class Verdicts(unittest.TestCase):
             "mission, in hand": {"Dam was not loaded before the moved app started"},
             "mission, found":
                 {"Dam had loaded when the move ended, and the title came back before the app was started"},
+            "deadline, after the mission":
+                {"Dam was played when the install finished, and was left before the app was started"},
             "deadline, the wait": {"Dam loaded after that, before the install finished"}}
         for case, (results, right, wrongs) in CASES.items():
             failed = {name for change, *_ in wrongs for name in failures(results(change(right)))}
@@ -262,6 +278,8 @@ class Verdicts(unittest.TestCase):
                 (verdicts.in_hand_results, IN_HAND, (LEAVES, dam, STARTS)),
                 (verdicts.after_mission_results, AFTER, (moves.PRESS_MOVE, left, dam, WAITS, STARTS)),
                 (verdicts.after_mission_results, AFTER, (moves.PRESS_MOVE, WAITS, dam, left, STARTS)),
+                (verdicts.late_start_results, LATE, (left, verdicts.UNDONE_LATE, dam, PLACED[1], WAITS, STARTS)),
+                (verdicts.late_start_results, LATE, (verdicts.UNDONE_LATE, PLACED[1], dam, WAITS, left, STARTS)),
                 (verdicts.overrun_results, OVERRUN, (dam, verdicts.UNDONE_LATE, PLACED[1])),
                 (verdicts.overrun_results, OVERRUN, (verdicts.UNDONE_LATE, PLACED[1], dam))):
             with self.subTest(results.__name__, wrong=wrong):

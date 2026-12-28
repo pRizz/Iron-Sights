@@ -15,11 +15,12 @@ Task 5); that tool runs them, staged as update_e2e_macos_move.py stages its own:
     move-rollback-older  `first` holds build 100, and the new app placed over it never reaches the legal screen:
                          its third start puts build 100 back and restarts into it
     move-deadline        the place is held for longer than a mission's load waits: the mission is played, the
-                         install finishes in it, and the next start is counted and confirmed
+                         install finishes in it, and the next start is counted and confirmed; and, moved by the
+                         page, the game itself starts the placed app when the mission has ended
 
 GE_UPDATE_TEST_PAGE has the test build note what the Updates page says, whenever that changes: a hidden run
-cannot open the page. GE_KILLBOND ends the mission that has to end. move-mission is not for --by-hand: its
-press has to come within seconds.
+cannot open the page. GE_KILLBOND ends the mission that has to end. move-mission and move-deadline
+are not for --by-hand: their press has to come within seconds.
 """
 import contextlib
 import json
@@ -153,6 +154,11 @@ def move_deadline(run, downloads: str) -> None:
         move.judge(run, "move-deadline, the wait", moved, verdicts.overrun_results(moved, run.output))
         moved = move.play(run, downloads, maybe_app=layout.destinations[0])
         move.judge(run, "move-deadline, the next start", moved, verdicts.next_start_results(moved))
+    with move.on_an_image(run, mode="notify"):
+        moved = move.play(run, downloads, {**move.PRESS, **DAM, "GE_UPDATE_TEST_SWAP_MS": str(HELD_MS),
+                                           "GE_KILLBOND": "30"}, frames=3000)
+        move.judge(run, "move-deadline, the start after the mission", moved,
+                   verdicts.late_start_results(moved, run.output))
 
 
 CASES = {"move-again": move_again, "blocked": blocked, "move-mission": move_mission, "move-no-start": move_no_start,

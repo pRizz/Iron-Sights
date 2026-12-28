@@ -134,6 +134,8 @@ def unblocked_results(moved: Moved) -> dict:
     return {
         "the page offers the move, and asks for no other copy":
             says(moved.run, OFFERS_THE_MOVE) and count(moved.run, OTHER_FIRST) == 0,
+        "no check ran, so the state still says blocked: the ended journal cleared the page's line":
+            moved.run.requests == () and count(moved.run, moves.CHECKING) == 0 and has_state(moved.run, "outcome=7"),
         **unmoved(moved),
     }
 
@@ -300,11 +302,32 @@ def overrun_results(moved: Moved, output: str) -> dict:
             checks.DAM_LOADED not in output.split(UNDONE_LATE)[0]
             and checks.in_order(output, UNDONE_LATE, checks.DAM_LOADED, "installed ("),
         "it started no other app in the mission": bool(run.lines) and count(run, "starting ") == 0,
+        # Weak evidence: the game confirms at its first legal screen alone, which this process drew before there
+        # was a journal. That the next start is counted as the first (next_start_results) is the proof.
         "this process counted and confirmed nothing": bool(run.lines) and "after its install" not in run.log
                                                       and "reached the legal screen" not in run.log,
         "the new app is in the folder, unconfirmed": is_new(moved) and "journal.txt" in run.updates
                                                      and "\ninstalled" in run.journal,
         **moves.moved_by_itself(moved, 0), **unmoved(moved),
+    }
+
+
+def late_start_results(moved: Moved, output: str) -> dict:
+    """The page's move, placed later than Dam's load waits: the game itself starts the app once Dam has ended.
+    The first start, the confirmation and the pop-up are the started app's, the same process by then."""
+    run, app = moved.run, moved.layout.destinations[0]
+    waits = after_the_mission(app)
+    return {
+        **moves.placed_results(moved, 0, PRESSED),
+        "the load gave up, the install, the wait, the start, its count, the confirmation and the pop-up came in order":
+            checks.in_order(run.log + "\n", checks.SWAP_HELD, checks.MISSION_WAITS, f"{UNDONE_LATE}\n",
+                            f"installed ({placed(app)})\n", f"{waits}\n", f"starting {app}\n", checks.FIRST_START,
+                            checks.CONFIRMED, f"{moves.TOLD}{app}\n"),
+        "Dam was played when the install finished, and was left before the app was started":
+            checks.in_order(output, UNDONE_LATE, checks.DAM_LOADED, f"installed ({placed(app)})", waits, MISSION_LEFT,
+                            f"starting {app}"),
+        "one start was counted": count(run, "start ") == 1,
+        **moves.not_by_itself(run),
     }
 
 
