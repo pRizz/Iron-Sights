@@ -177,6 +177,12 @@ def installed_tag(log):
     return match.group(1) if match else None
 
 
+def moved_to(log):
+    """The app a Mac case's game said it was moving to, or None."""
+    match = re.search(r"moving to (.+) without asking$", log, re.M)
+    return match.group(1) if match else None
+
+
 def new_build(log):
     match = re.search(r"start 1 of build (\d+) after its install", log)
     return int(match.group(1)) if match else None

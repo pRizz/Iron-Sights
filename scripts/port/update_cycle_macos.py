@@ -3,7 +3,8 @@
 Release N's app runs from a folder of its own in the tool's work folder, with a HOME and a data
 root there too, so the run reads and writes nothing of the owner's. A released app moves itself
 into an Applications folder only when it cannot replace itself where it is, so refusal() starts
-nothing that could not: the app updates in place.
+nothing that could not: the app updates in place. A case runs once, since a run can leave the
+mark that makes the next one move.
 """
 import contextlib
 import os
@@ -22,8 +23,11 @@ QUARANTINE = "com.apple.quarantine"
 def owners_folders():
     """The folders no case may lie in: both Applications folders, the player's data and, by the
     system's record rather than HOME, wherever a download lands."""
-    import pwd  # not on Windows, which runs the other legs
-    home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+    if os.name == "nt":  # no pwd there, and no run of a Mac case
+        home = Path.home()
+    else:
+        import pwd
+        home = Path(pwd.getpwuid(os.getuid()).pw_dir)
     return (Path("/Applications"), home / "Applications", home / "Library/Application Support/Iron Sights",
             home / "Downloads")
 
@@ -32,6 +36,19 @@ def inside(path, folder):
     """Whether PATH is FOLDER or lies in it, on a disk that ignores case."""
     path, folder = str(path).casefold(), str(folder).casefold()
     return path == folder or path.startswith(folder + "/")
+
+
+def folder_refusal(folder):
+    """Why no case may lie in FOLDER, or None. Links are followed, and a folder that goes by two
+    names (/Applications, also reached on the data volume) is known by its file."""
+    real = Path(folder).resolve()
+    if any(part.casefold().endswith(".app") for part in real.parts):
+        return f"{real} lies inside an app"
+    for owned in owners_folders():
+        if inside(real, owned.resolve()) or (owned.is_dir() and any(
+                path.is_dir() and os.path.samefile(path, owned) for path in (real, *real.parents))):
+            return f"{real} lies in {owned}"
+    return None
 
 
 def output(*command):
@@ -48,15 +65,22 @@ def refusal(case):
     if sys.platform != "darwin":
         return "the Mac's app runs only on a Mac: name the other flavors with --flavors"
     case = Path(case).resolve()
-    for folder in owners_folders():
-        if inside(case, folder):
-            return f"its folder lies in {folder}: give another --work"
+    why = folder_refusal(case)
+    if why:
+        return f"{why}: give another --work"
     app, data = checks.app_path(case), case / "data"
     if not app.is_dir() or not data.is_dir():
         return "it is not prepared"
+    if (data / "Data/Updates").exists():
+        return "it has already run: prepare it again"
     if "/AppTranslocation/" in str(app.resolve()):
         return "macOS has translocated its app"
-    if QUARANTINE in output("xattr", "-lr", app).stdout:
+    # -l lists what there is and ends 0 with nothing to list: any other status is no answer.
+    attributes = output("xattr", "-lr", app)
+    if attributes.returncode != 0:
+        return (f"xattr could not ask (status {attributes.returncode}: {attributes.stderr.strip()}) "
+                "whether its app is quarantined")
+    if QUARANTINE in attributes.stdout:
         return f"its app carries {QUARANTINE}, so macOS may translocate it"
     if not (os.access(app.parent, os.W_OK | os.X_OK) and os.access(app, os.W_OK)
             and app.stat().st_dev == data.stat().st_dev):
@@ -81,8 +105,11 @@ def environment(inherited, case):
 
 def end_processes(folder):
     """Kills what the game left running from FOLDER (its icon worker)."""
-    listing = output("ps", "-axww", "-o", "pid=,comm=").stdout
-    for line in listing.splitlines():
+    listing = output("ps", "-axww", "-o", "pid=,comm=")
+    if listing.returncode != 0:
+        raise RuntimeError(f"ps could not list what is left running (status {listing.returncode}: "
+                           f"{listing.stderr.strip()})")
+    for line in listing.stdout.splitlines():
         number, _, program = line.strip().partition(" ")
         if inside(program.strip(), folder):
             print(f"killing a process the game left (process {number})")

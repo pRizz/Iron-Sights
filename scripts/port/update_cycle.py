@@ -16,7 +16,8 @@ APPIMAGE_EXTRACT_AND_RUN=1, data under the case's XDG folder) and Steam Deck ZIP
 run.sh) offscreen in IMAGE (midas-lp64-i686-video, which has Mesa's GL and EGL at both widths).
 The Mac's app, taken from the .tar.gz the updater itself reads, runs on a Mac with no Docker, in
 a hidden window, with a HOME and a data root of its case (update_cycle_macos.py, which also says
-what it refuses to start); --work must not lie in an Applications folder or in Downloads.
+what it refuses to start). prepare and run refuse a --work in an Applications folder, in Downloads
+or inside an app, and a Mac case runs once: prepare it again for another run.
 Each updates from the real latest release over the network. The run stops each case once
 Data/Updates/log.txt shows its end: Automatic installed, restarted and confirmed at the legal
 screen; Notify found the newer build. A case still running after --timeout seconds is ended
@@ -102,12 +103,25 @@ def selected_flavors(text):
     return names
 
 
+def refuse_owners_folders(work, tag, flavors, modes):
+    """Before anything is downloaded, removed or written: a Mac case never goes into an
+    Applications folder, an app or another folder of the owner's."""
+    cases = [work / "cases" / f"{flavor}-{mode}" for flavor in flavors if checks.kind(flavor) == "app"
+             for mode in modes]
+    for folder in [work, work / "download" / tag, *cases] if cases else []:
+        why = macos_leg.folder_refusal(folder)
+        if why:
+            raise SystemExit(f"not prepared: {why}: give another --work")
+
+
 def prepare(args):
     rom = args.rom.read_bytes()
-    for flavor in selected_flavors(args.flavors):
+    flavors, modes = selected_flavors(args.flavors), selected(args.modes, checks.MODES, "mode")
+    refuse_owners_folders(args.work, args.tag, flavors, modes)
+    for flavor in flavors:
         package, data = package_of(args.work, args.tag, flavor)
         info = json.loads(release_file(args.work, args.tag, package_identity.FLAVORS[flavor][2]))
-        for mode in selected(args.modes, checks.MODES, "mode"):
+        for mode in modes:
             case = args.work / "cases" / f"{flavor}-{mode}"
             shutil.rmtree(case, ignore_errors=True)
             checks.lay_out(case, flavor, mode, package, data, rom, info["build_number"])
@@ -201,6 +215,10 @@ def run_case(work, case, image, timeout):
     print(f"== {case.name} ({seconds} s)\n{log}", end="")
     for name, ok in results.items():
         print(f"{'PASS' if ok else 'FAIL'} {case.name}: {name}", flush=True)
+    moved = checks.moved_to(log)
+    if moved:
+        print(f"{case.name}: check {moved}: the game said it was moving there. This tool removed nothing there.",
+              flush=True)
     return {"case": case.name, "seconds": seconds, "installed": tag, "checks": results}
 
 
