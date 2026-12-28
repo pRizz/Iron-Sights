@@ -342,6 +342,11 @@ def rolled_back_results(moved: Moved) -> dict:
     }
 
 
+def box_results(moved: Moved, seconds: int) -> dict:
+    """The same start when it showed its message box: past its SECONDS the tool kills the game."""
+    return {f"the box was answered within {seconds} s": moved.run.status != -9}
+
+
 def old_again_results(moved: Moved) -> dict:
     """The image's app started after the rollback, its check due."""
     return {

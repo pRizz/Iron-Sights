@@ -221,15 +221,17 @@ class Run:
         player.write_bytes(checks.PLAYER_BYTES)
 
     def play(self, downloads: str, *arguments: str, frames: int | None = None, kill_at_restart: bool = False,
-             extra: dict | None = None, maybe_app: Path | None = None, maybe_each_poll=None) -> checks.Evidence:
+             extra: dict | None = None, maybe_app: Path | None = None, maybe_each_poll=None,
+             maybe_box_seconds: int | None = None) -> checks.Evidence:
         """Run the installed app, or MAYBE_APP, to its end and return what it left. The restart is an exec,
         so it is the same process; KILL_AT_RESTART ends it as that exec happens. MAYBE_EACH_POLL is
-        called at every poll of the log once the new build has counted its first start."""
+        called at every poll of the log once the new build has counted its first start. MAYBE_BOX_SECONDS: the
+        run is to show a message box, and is ended when nobody has answered it in that time."""
         layout, frames = self.layout, self.frames if frames is None else frames
         if self.args.shots:
             extra = {"GE_SHOT": str(self.args.shots), **(extra or {})}
         env = checks.environment(dict(os.environ), layout, self.args.rom, downloads, frames, self.args.visible, extra,
-                                 self.by_hand)
+                                 self.by_hand, box=maybe_box_seconds is not None)
         command = checks.command(layout, *arguments, maybe_app=maybe_app)
         program = Path(command[0])
         self.count += 1
@@ -238,7 +240,7 @@ class Run:
         tail = LogTail(layout.updates / "log.txt")
         watches = [macos_platform_cases.Watch(path, not self.args.visible) for path in
                    (program, *(app / checks.PROGRAM for app in layout.destinations if app != maybe_app))]
-        deadline = time.monotonic() + 2 * lp64_play_run.timeout_seconds(frames)
+        deadline = time.monotonic() + (maybe_box_seconds or 2 * lp64_play_run.timeout_seconds(frames))
         with output.open("wb") as sink:
             game = subprocess.Popen(command, cwd=layout.run, env=env, stdin=subprocess.DEVNULL, stdout=sink,
                                     stderr=subprocess.STDOUT)
