@@ -776,7 +776,8 @@ endif()
 # GE_MAC_UPDATER_BUILT is also what lets the updater itself in (GE_UPDATER).
 # Only a macOS video build that asks for the updater compiles it: never tvOS,
 # a headless or a comparison build. Under every warning, like port_macos.c.
-option(GE_MAC_UPDATER "The in-game updater on macOS (off until UPD-008)" OFF)
+# Off unless asked for: the release tree asks (macos_build.py, UPD-008).
+option(GE_MAC_UPDATER "The in-game updater on macOS (macos_build.py turns it on)" OFF)
 set(GE_MAC_UPDATER_BUILT OFF)
 if(GE_MAC_UPDATER AND APPLE AND GE_VIDEO AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND NOT GE_COMPARE)
     set(GE_MAC_UPDATER_BUILT ON)

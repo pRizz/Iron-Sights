@@ -9,7 +9,7 @@ It refuses a folder that already holds a bundle, and a tree that is not a releas
 build (package_linux.py's refusals by cache option), a game that is not arm64 alone, a
 build-info.json that does not name aarch64, a tree without macos-build.json, an SDL2 that is not
 the one that file records (Homebrew's is refused), or a minos that is not the deployment target.
-It also refuses a tree with the in-game updater, until UPD-008, or an updater test build.
+It also refuses an updater test build; a release tree has the in-game updater (UPD-008).
 The bundle holds exactly package_macos_checks.bundle_sources(); the game, the Sentry SDK and its
 helper are stripped of their debug maps (their dSYMs stay in the tree), the game and SDL2 are
 pointed at the bundled SDL2, and the inner code (SIGNED_INNER) and then the bundle are signed.
@@ -50,7 +50,7 @@ from typing import NamedTuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from macos_build import deployment_target  # noqa: E402  (beside this file)
 from package_linux import (TRUE, UNSHIPPABLE_OPTIONS, cache_options,  # noqa: E402
-                           holds_update_test_switch, option_is_on, refuse_comparison_build)
+                           option_is_on, refuse_comparison_build, refuse_update_test_game)
 import package_identity  # noqa: E402  (beside this file)
 import package_macos_checks as checks  # noqa: E402
 import notarize_macos  # noqa: E402  (beside this file)
@@ -166,31 +166,27 @@ def refuse_unshippable_tree(build: Path, target: str) -> Path:
     return library
 
 
-def refuse_updater_tree(build: Path) -> None:
-    """Raise when BUILD has the in-game updater, or takes a test's releases (UPD-006), by its cache
-    or by the game itself, which a cache changed since does not describe. The command line asks
-    this, not make_bundle, which the updater's end-to-end run calls for a test build."""
+def refuse_update_test_tree(build: Path) -> None:
+    """Raise when BUILD takes a test's releases (GE_UPDATE_TEST, UPD-006), by its cache or by the
+    game itself, which a cache changed since does not describe. The command line asks this, not
+    make_bundle, which the updater's end-to-end run calls for a test build."""
     options = cache_options(build)
     if option_is_on(options, "GE_UPDATE_TEST"):
         raise ValueError(f"{build} is an updater test build (GE_UPDATE_TEST={options['GE_UPDATE_TEST']}):"
                          " it is never shipped")
-    if option_is_on(options, "GE_MAC_UPDATER"):
-        raise ValueError(f"{build} is a build with the in-game updater (GE_MAC_UPDATER={options['GE_MAC_UPDATER']}):"
-                         " it is not shipped before UPD-008")
     game = build / checks.EXECUTABLE
-    try:
-        marked = game.is_file() and UPDATER_MARK in game.read_bytes()
-    except OSError as error:
-        raise ValueError(f"{game} cannot be read, so it may hold the in-game updater: {error.strerror}") from error
-    if marked:
-        raise ValueError(f"{game} holds the in-game updater, whatever the tree's cache says:"
-                         " it is not shipped before UPD-008")
-    try:
-        held = game.is_file() and holds_update_test_switch(game)
-    except OSError as error:
-        raise ValueError(f"{game} cannot be read, so it may be an updater test build: {error.strerror}") from error
-    if held:
-        raise ValueError(f"{game} is an updater test build, whatever the tree's cache says: it is never shipped")
+    if game.is_file():  # make_bundle refuses a tree without one
+        refuse_update_test_game(game)
+
+
+def updates_itself(executable: Path) -> bool:
+    """Whether EXECUTABLE is a packaged app's that the updater may replace: a clean CI build, by the
+    bundle's build-info.json. A build tree's stand-in bundle names no package, so it never is."""
+    info = executable.parents[1] / "Resources/build-info.json"
+    if not info.is_file():
+        return False
+    stamp = json.loads(info.read_text(encoding="utf-8"))
+    return stamp["ci"] and not stamp["dirty"]
 
 
 def copy(source: Path, target: Path) -> None:
@@ -364,7 +360,7 @@ def main(argv=None) -> int:
         parser.error(str(error))
     build, output = args.build.resolve(), args.output.resolve()
     try:
-        refuse_updater_tree(build)
+        refuse_update_test_tree(build)
         app = make_bundle(build, output, maybe_identity)
     except ValueError as refusal:
         print(f"package_macos: {refusal}", file=sys.stderr)

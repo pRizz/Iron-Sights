@@ -99,7 +99,8 @@ def game_configure_args(output: Path, prefix: Path, target: str, defines: list |
     flag = macro_map(ROOT)
     return ["cmake", "-S", ROOT, "-B", output, "-G", "Ninja", "-DCMAKE_BUILD_TYPE=Debug",
             "-DGE_POINTER_BITS=64", "-DGE_VIDEO=ON", "-DGE_ROMDATA_FALLBACK=OFF",
-            "-DGE_RETROACHIEVEMENTS=ON", "-DSDL2_MACOS_ROOT=" + str(prefix), "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
+            "-DGE_RETROACHIEVEMENTS=ON", "-DGE_MAC_UPDATER=ON",
+            "-DSDL2_MACOS_ROOT=" + str(prefix), "-DCMAKE_OSX_DEPLOYMENT_TARGET=" + target,
             "-DMIDAS_SENTRY_INCLUDE_DIR=" + str(output / "include"),
             "-DCMAKE_C_FLAGS=" + flag, "-DCMAKE_CXX_FLAGS=" + flag, *("-D" + define for define in defines)]
 

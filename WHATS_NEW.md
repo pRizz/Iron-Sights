@@ -11,6 +11,10 @@ in progress) is not listed. Upstream Project Midas's own changes are in
 The days before 2026-12-05 were written on that day from the commit history.
 [AGENTS.md](AGENTS.md#whats-new) has the rule for adding a line.
 
+## 2026-12-28
+
+- Added the in-game updater to the Mac build: it updates itself at launch, and a copy that cannot update where it is moves to Applications first ([FORK-095](fork_changes/FORK-095.md))
+
 ## 2026-12-27
 
 - Changed the Challenge Ended and Achievements Active pop-ups to stay 5 seconds instead of 3 ([FORK-136](fork_changes/FORK-136.md))
