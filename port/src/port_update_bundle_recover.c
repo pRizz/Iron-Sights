@@ -54,6 +54,29 @@ int portUpdateBundleJournal(const struct PortUpdateEnv *env, const struct PortUp
     return bundle;
 }
 
+/* 1 when this process runs the very app that PLAN's install placed. The path
+ * alone does not say so: a process of the old app that began before the swap
+ * has that path too, and would spend or end the new app's starts. */
+static int isThePlacedApp(const struct PortUpdateEnv *env, const struct PortUpdatePlan *plan)
+{
+    return portUpdatePlacedHere(env, plan) && env->bundle_id == plan->newId;
+}
+
+/* What a process at PLAN's path does once its app was taken away, with the old
+ * one put back or, where nothing was before, with none: a restart would then
+ * find no app, and MSG says so in place of the rollback. */
+static int afterTaking(const struct PortUpdatePlan *plan, char *msg, size_t msgsize)
+{
+    const char *slash = strrchr(plan->app, '/');
+
+    if (plan->oldId != 0 || slash == NULL) {
+        return PORT_UPDATE_RECOVER_RESTART;
+    }
+    snprintf(msg, msgsize, "the app in %.*s did not start and was removed; open your other copy",
+             slash == plan->app ? 1 : (int) (slash - plan->app), plan->app);
+    return PORT_UPDATE_RECOVER_GONE;
+}
+
 /* The third start that did not reach the legal screen. It moves apps, so it
  * takes the lock; without it, the next start tries again. */
 static int rollBackApp(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, char *msg,
@@ -66,8 +89,9 @@ static int rollBackApp(const struct PortUpdateEnv *env, const struct PortUpdateP
         snprintf(msg, msgsize, "another copy is updating: the build is rolled back at a later start");
         return 0;
     }
-    /* Read again: another process of this copy may have confirmed it. */
-    if (!portUpdatePlanRead(paths, &plan) || !plan.installed || !portUpdatePlacedHere(env, &plan)) {
+    /* Read again: another process of this copy may have confirmed it, and even
+     * installed a newer build at this path, whose starts these were not. */
+    if (!portUpdatePlanRead(paths, &plan) || !plan.installed || !isThePlacedApp(env, &plan)) {
         portUpdateUnlock();
         return 0;
     }
@@ -77,7 +101,7 @@ static int rollBackApp(const struct PortUpdateEnv *env, const struct PortUpdateP
         undo = portUpdateFinishRollBack(paths, &plan, msg, msgsize);
     }
     portUpdateUnlock();
-    return undo == UNDO_MOVED;
+    return undo == UNDO_MOVED ? afterTaking(&plan, msg, msgsize) : PORT_UPDATE_RECOVER_GO_ON;
 }
 
 int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, char *msg,
@@ -106,10 +130,14 @@ int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUp
         }
         portUpdateUnlock();
         if (!plan.installed) {
-            return undo == UNDO_MOVED && portUpdatePlacedHere(env, &plan);
+            /* The path alone: whichever app this is, it is not at its path now. */
+            if (undo != UNDO_MOVED || !portUpdatePlacedHere(env, &plan)) {
+                return PORT_UPDATE_RECOVER_GO_ON;
+            }
+            return plan.rollingBack ? afterTaking(&plan, msg, msgsize) : PORT_UPDATE_RECOVER_RESTART;
         }
     }
-    if (!portUpdatePlacedHere(env, &plan)) {
+    if (!isThePlacedApp(env, &plan)) {
         return 0;
     }
     count = portUpdateReadFile(paths->attempts, 64, &size);
@@ -130,7 +158,7 @@ long portUpdateBundleConfirm(const struct PortUpdateEnv *env, const struct PortU
 
     /* The journal goes first: a kept app half deleted must never be one that a
      * rollback would still put back. */
-    if (!portUpdatePlanRead(paths, &plan) || !plan.installed || !portUpdatePlacedHere(env, &plan) ||
+    if (!portUpdatePlanRead(paths, &plan) || !plan.installed || !isThePlacedApp(env, &plan) ||
         !portUpdatePlanEnd(paths)) {
         return 0;
     }

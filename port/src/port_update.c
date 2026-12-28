@@ -2,6 +2,7 @@
  * and install are port_update_install.c; the
  * swap and its journal are port_update_swap.c; the process glue (paths,
  * restart, the startup hook) is port_update_startup.c. */
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -129,7 +130,15 @@ static int finish(struct Run *run, int result, char *msg)
 {
     run->state.outcome = result;
     snprintf(run->state.result, sizeof(run->state.result), "%s", msg);
-    portUpdateStateWrite(run->paths.state, &run->state);
+    errno = 0;
+    if (!portUpdateStateWrite(run->paths.state, &run->state) && run->env->note != NULL) {
+        char line[256];
+
+        /* The run did what it did; only the record of it is lost. */
+        snprintf(line, sizeof(line), "could not write the update state: %s",
+                 errno != 0 ? strerror(errno) : "it is too long");
+        run->env->note(line);
+    }
     portUpdateUnlock();
     return result;
 }
@@ -271,6 +280,7 @@ int portUpdateRun(const struct PortUpdateEnv *env, int force, char *msg, size_t 
     run.env = env;
     if (env->move != NULL) {
         env->move->placed[0] = '\0';
+        env->move->placed_id = 0;
     }
     if (!eligible(&run, msg, msgsize)) {
         return PORT_UPDATE_NOT_ELIGIBLE;

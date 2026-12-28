@@ -189,6 +189,16 @@ static void failTwice(struct Case *placed)
     CHECK(strcmp(placed->msg, "start 2 of build 200 after its install") == 0);
 }
 
+/* PLACED's process says what became of its app, as the log and the box have it. */
+static int saysRemoved(const struct Case *placed)
+{
+    char folder[TEST_PATH], line[TEST_PATH + 96];
+
+    folderOf(placed, folder);
+    snprintf(line, sizeof(line), "the app in %s did not start and was removed; open your other copy", folder);
+    return strcmp(placed->msg, line) == 0;
+}
+
 static void testAPlacedAppIsRemovedAtItsThirdStart(void)
 {
     struct Case c, placed;
@@ -199,8 +209,8 @@ static void testAPlacedAppIsRemovedAtItsThirdStart(void)
     failTwice(&placed);
 
     // Act, Assert
-    CHECK(recover(&placed) == 1);
-    CHECK(strcmp(placed.msg, "rolled back build 200: it never reached the legal screen") == 0);
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE);
+    CHECK(saysRemoved(&placed));
     CHECK(nothingPlaced(&placed) && stateOf(&c).bad_build == 200 && noTrace(&c) && runningUntouched(&c));
 }
 
@@ -220,7 +230,7 @@ static void testARefusedRemovalLeavesThePlacedApp(void)
 
     // Assert
     CHECK(recover(&c) == 0 && c.msg[0] == '\0' && installHolds(&placed, "new"));
-    CHECK(stateOf(&c).bad_build == 0 && portUpdateConfirm(&placed.env) == 200 && noTrace(&c));
+    CHECK(stateOf(&c).bad_build == 0 && confirm(&placed) == 200 && noTrace(&c));
 }
 
 /* With no kept app to lose, the placed one could still no longer be removed if
@@ -236,7 +246,7 @@ static void testAPlacedAppIsConfirmedAndBlocksUntilThen(void)
     // Act, Assert
     snprintf(line, sizeof(line), "build 200 is not confirmed yet: %s", placed.bundle);
     CHECK(run(&c, 1) == PORT_UPDATE_BLOCKED && strcmp(c.msg, line) == 0 && journalHas(&c, "\ninstalled\n"));
-    CHECK(portUpdateConfirm(&c.env) == 0 && portUpdateConfirm(&placed.env) == 200);
+    CHECK(confirm(&c) == 0 && confirm(&placed) == 200);
     CHECK(installHolds(&placed, "new") && noTrace(&c) && runningUntouched(&c));
     CHECK(run(&c, 1) == PORT_UPDATE_INSTALLED && installHolds(&c, "new") && installHolds(&placed, "new"));
 }
@@ -341,7 +351,7 @@ static void testAnAppThatCannotBeSeenIsNotForgotten(void)
     folderOf(&placed, folder);
     CHECK(chmod(folder, 0) == 0);
     CHECK(run(&c, 1) == PORT_UPDATE_BLOCKED && runningUntouched(&c));
-    CHECK(chmod(folder, 0755) == 0 && journalHas(&c, placed.bundle) && portUpdateConfirm(&placed.env) == 200);
+    CHECK(chmod(folder, 0755) == 0 && journalHas(&c, placed.bundle) && confirm(&placed) == 200);
 }
 
 /* The third start dies at each step of the rollback; the running copy ends it. */
@@ -370,6 +380,25 @@ static void testCrashRemovingAPlacedApp(void)
     }
 }
 
+/* It died with the rollback told and nothing moved, and is opened again. */
+static void testAPlacedAppCompletesItsOwnRemoval(void)
+{
+    struct Case c, placed;
+
+    // Arrange
+    stageAndPlace(&c, &placed);
+    failTwice(&placed);
+    portUpdateBundleDieAfter = PORT_UPDATE_STEP_ROLLBACK_TOLD;
+    CHECK(recover(&placed) == 0);
+    portUpdateBundleDieAfter = 0;
+
+    // Act
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE);
+
+    // Assert
+    CHECK(saysRemoved(&placed) && nothingPlaced(&placed) && stateOf(&c).bad_build == 200 && noTrace(&c));
+}
+
 static void testARollbackLeavesAnAppPutAtTheDestination(void)
 {
     struct Case c, placed;
@@ -381,8 +410,9 @@ static void testARollbackLeavesAnAppPutAtTheDestination(void)
     CHECK(portUpdateJoin(aside, sizeof(aside), c.dir, "trashed") && portUpdateRename(placed.bundle, aside));
     putAnotherApp(&placed);
 
-    // Act, Assert
-    CHECK(recover(&placed) == 0 && portUpdateStartsWith(placed.msg, "build 200 is not rolled back: "));
+    // Act, Assert: the placed app's process, begun before that
+    CHECK(portUpdateRecover(&placed.env, placed.msg, sizeof(placed.msg)) == 0);
+    CHECK(portUpdateStartsWith(placed.msg, "build 200 is not rolled back: "));
     CHECK(installHolds(&placed, "old") && noTrace(&c) && stateOf(&c).bad_build == 0 && runningUntouched(&c));
 }
 
@@ -399,6 +429,7 @@ static void runAll(void)
     testAnUnfinishedPlaceStartedItself();
     testAnAppThatCannotBeSeenIsNotForgotten();
     testCrashRemovingAPlacedApp();
+    testAPlacedAppCompletesItsOwnRemoval();
     testARollbackLeavesAnAppPutAtTheDestination();
     runPlaceRefusalTests();
 }

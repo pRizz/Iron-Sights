@@ -16,8 +16,7 @@
 
 /* ---- the run -------------------------------------------------------------- */
 
-/* The state names the move to APP by this copy. */
-static int moveIs(const struct Move *m, const char *app)
+int moveIs(const struct Move *m, const char *app)
 {
     const struct PortUpdateState state = stateOf(&m->c);
 
@@ -32,7 +31,7 @@ static int noMove(const struct Move *m)
     return m->move.placed[0] == '\0' && state.moved_to[0] == '\0' && state.moved_from[0] == '\0';
 }
 
-static int says(const struct Move *m, const char *what, const char *app)
+int says(const struct Move *m, const char *what, const char *app)
 {
     char line[TEST_PATH + 64];
 
@@ -40,8 +39,7 @@ static int says(const struct Move *m, const char *what, const char *app)
     return strcmp(m->c.msg, line) == 0;
 }
 
-/* A run and the requests it made: 2 for the check, a third for the package. */
-static int runMove(struct Move *m, int *requests)
+int runMove(struct Move *m, int *requests)
 {
     const int before = sHttpCalls, result = run(&m->c, 1);
 
@@ -68,8 +66,7 @@ static int stillMarked(const struct Move *m)
     return strcmp(state.no_swap, m->c.bundle) == 0 && state.no_swap_id == m->running;
 }
 
-/* The app a move placed in the first folder, as the process it becomes. */
-static void startPlaced(const struct Move *m, struct Case *placed)
+void startPlaced(const struct Move *m, struct Case *placed)
 {
     *placed = m->c;
     snprintf(placed->bundle, sizeof(placed->bundle), "%s", m->firstApp);
@@ -83,7 +80,7 @@ static void confirmPlaced(const struct Move *m)
     struct Case placed;
 
     startPlaced(m, &placed);
-    CHECK(portUpdateConfirm(&placed.env) == 200);
+    CHECK(confirm(&placed) == 200);
 }
 
 static void testAMoveIntoAnEmptyFolder(void)
@@ -234,6 +231,54 @@ static void testACheckAndACancelledRunAskNoFolder(void)
     m.c.env.check_only = 0;
     m.c.env.cancelled = always;
     CHECK(runMove(&m, &requests) == PORT_UPDATE_CANCELLED && requests == 2 && sNotes[0] == '\0' && noMove(&m));
+}
+
+/* state.txt cannot be written, a folder being in its place. */
+static void testAStateThatCannotBeWrittenIsNoted(void)
+{
+    struct Move m;
+    int requests;
+
+    // Arrange
+    arrange(&m);
+    put(&m.c, "Data/Updates/state.txt/in the way", "a folder");
+
+    // Act
+    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED);
+
+    // Assert: the app was placed all the same
+    CHECK(appIs(m.firstApp, "new") && strcmp(m.move.placed, m.firstApp) == 0);
+    CHECK(strcmp(sNotes, "could not write the update state: Is a directory\n") == 0);
+}
+
+/* ---- the app to start ------------------------------------------------------ */
+
+/* The app at the path a move gave is another by the time it is to be started. */
+static void testOnlyTheAppTheMoveLeftIsStarted(void)
+{
+    int found;
+
+    for (found = 0; found <= 1; found++) {
+        struct Move m;
+        char aside[TEST_PATH];
+        int requests;
+
+        // Arrange: placed by the move, or found there new enough
+        arrange(&m);
+        if (found) {
+            putAppAt(m.firstApp);
+            sBuildThere = 200;
+        }
+        CHECK(!portUpdateMoveStillPlaced(&m.move));
+        CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && requests == (found ? 2 : 3));
+
+        // Act, Assert
+        CHECK(portUpdateMoveStillPlaced(&m.move));
+        join(aside, m.home, "aside.app");
+        CHECK(portUpdateRename(m.firstApp, aside) && !portUpdateMoveStillPlaced(&m.move));
+        putAppAt(m.firstApp);
+        CHECK(!portUpdateMoveStillPlaced(&m.move));
+    }
 }
 
 /* ---- refusals ------------------------------------------------------------- */
@@ -405,147 +450,6 @@ static void testTheCopyLeftBehindRunsAgain(void)
     CHECK(stateOf(&m.c).moved_to[0] == '\0' && runningUntouched(&m));
 }
 
-/* ---- a moved app that never starts properly --------------------------------- */
-
-/* The placed app's third start, which rolls it back. */
-static void rollBackPlaced(const struct Move *m)
-{
-    struct Case placed;
-
-    startPlaced(m, &placed);
-    CHECK(recover(&placed) == 0 && recover(&placed) == 0);
-    CHECK(recover(&placed) == 1 && stateOf(&m->c).bad_build == 200);
-}
-
-static void testARolledBackMoveIntoAnEmptyFolderIsForgotten(void)
-{
-    struct Move m;
-    int requests;
-
-    // Arrange
-    arrange(&m);
-    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && moveIs(&m, m.firstApp));
-
-    // Act
-    rollBackPlaced(&m);
-
-    // Assert
-    CHECK(!portUpdateExists(m.firstApp));
-    CHECK(stateOf(&m.c).moved_to[0] == '\0' && stateOf(&m.c).moved_from[0] == '\0');
-}
-
-static void testARolledBackMoveOverAnOlderAppIsForgotten(void)
-{
-    struct Move m;
-    int requests;
-
-    // Arrange
-    arrange(&m);
-    putAppAt(m.firstApp);
-    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && moveIs(&m, m.firstApp));
-
-    // Act
-    rollBackPlaced(&m);
-
-    // Assert
-    CHECK(appIs(m.firstApp, "old"));
-    CHECK(stateOf(&m.c).moved_to[0] == '\0' && stateOf(&m.c).moved_from[0] == '\0');
-}
-
-/* ---- the path a started app knows itself by --------------------------------- */
-
-/* The app placed at SPELLED, started: it confirms itself, and then updates. */
-static void confirmsAndUpdates(const struct Move *m, const char *spelled)
-{
-    struct Case placed;
-
-    startPlaced(m, &placed);
-    resolve(placed.bundle, spelled);  /* as port_macos.c finds it */
-    CHECK(strcmp(m->move.placed, placed.bundle) == 0 && journalHas(&m->c, placed.bundle));
-    CHECK(portUpdateConfirm(&placed.env) == 200 && noTrace(&m->c));
-    placed.env.build = 150;
-    CHECK(run(&placed, 1) == PORT_UPDATE_INSTALLED && runningUntouched(m));
-}
-
-static void testAFolderIsKnownByItsResolvedPath(void)
-{
-    static const char *const spellings[] = { "Linked Apps/", "My Apps//", "My Apps/./", "Apps/../My Apps/" };
-    size_t i;
-
-    for (i = 0; i < sizeof(spellings) / sizeof(spellings[0]); i++) {
-        struct Move m;
-        char path[TEST_PATH];
-        int requests;
-
-        // Arrange
-        arrange(&m);
-        join(path, m.home, "Linked Apps");
-        CHECK(symlink("My Apps", path) == 0);
-        join(m.first, m.home, spellings[i]);
-
-        // Act
-        CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && requests == 3);
-
-        // Assert
-        CHECK(says(&m, "placed build 200 at ", m.firstApp) && moveIs(&m, m.firstApp));
-
-        // It is started by that path too
-        sBuildThere = 200;
-        CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && requests == 2);
-        CHECK(says(&m, "build 200 is already at ", m.firstApp) && moveIs(&m, m.firstApp));
-        join(path, m.first, NAME);
-        confirmsAndUpdates(&m, path);
-    }
-}
-
-static void testAFolderToBeMadeIsKnownByItsResolvedPath(void)
-{
-    struct Move m;
-    struct PortUpdatePaths paths;
-    char path[TEST_PATH], before[PORT_UPDATE_PATH] = "";
-    int at, requests;
-
-    // Arrange: its parent is a real folder, reached through a link
-    arrange(&m);
-    join(path, m.home, "Linked Home");
-    CHECK(symlink(".", path) == 0);
-    join(m.first, m.home, "Linked Home/My Apps//Apps of mine/");
-    CHECK(portUpdatePaths(&m.c.env, &paths));
-    CHECK(portUpdateMoveDest(&m.c.env, &paths, NAME, 200, 0, &at, before, sizeof(before)) == PORT_UPDATE_DEST_EMPTY);
-    CHECK(!portUpdateExists(m.first));
-
-    // Act
-    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED);
-
-    // Assert
-    join(path, m.home, "My Apps/Apps of mine/" NAME);
-    CHECK(strcmp(before, path) == 0 && moveIs(&m, path) && appIs(path, "new"));
-    join(path, m.first, NAME);
-    confirmsAndUpdates(&m, path);
-}
-
-/* On a disk that ignores case the app there may be spelled another way, and an
- * exchange leaves it that name. */
-static void testAnAppIsKnownByItsNameOnTheDisk(void)
-{
-    struct Move m;
-    char path[TEST_PATH];
-    int requests;
-
-    // Arrange
-    arrange(&m);
-    join(path, m.first, "iron sights.app");
-    putAppAt(path);
-    if (!portUpdateExists(m.firstApp)) {
-        printf("test_update: note: this disk minds case: an app whose name has another case is not tested\n");
-        return;  /* they are two apps */
-    }
-
-    // Act, Assert
-    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && moveIs(&m, path));
-    confirmsAndUpdates(&m, m.firstApp);
-}
-
 static void runMoves(void)
 {
     testNoFolderFailsBeforeTheDownload();
@@ -554,16 +458,14 @@ static void runMoves(void)
     testAForeignAppSendsItToAFolderThatIsMade();
     testAnOlderAppIsReplacedAndKept();
     testAnAppThatIsNewEnoughIsStarted();
+    testAStateThatCannotBeWrittenIsNoted();
+    testOnlyTheAppTheMoveLeftIsStarted();
     testARefusedFolderGivesWayToTheNext();
     testEveryFolderRefuses();
     testARefusalThenAnAppThatIsNewEnough();
     testAnyOtherFailureEndsTheRun();
     testTheCopyLeftBehindRunsAgain();
-    testARolledBackMoveIntoAnEmptyFolderIsForgotten();
-    testARolledBackMoveOverAnOlderAppIsForgotten();
-    testAFolderIsKnownByItsResolvedPath();
-    testAFolderToBeMadeIsKnownByItsResolvedPath();
-    testAnAppIsKnownByItsNameOnTheDisk();
+    runMovedAppTests();
 }
 
 void runMoveRunTests(void)

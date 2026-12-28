@@ -64,7 +64,14 @@ void put(const struct Case *c, const char *name, const char *text);
 int hasEntry(const struct Case *c, const char *name);
 /* An install no other test has used, one of the fixture's "mac swap N". */
 void freshMac(struct Case *c);
+/* C's process begins, as portUpdateAppEnv has it: it knows its app by the inode
+ * number of what is at its path now, whatever an install puts there later. */
+void begin(struct Case *c);
+/* The app now at C's path is started. Where the process must be one that began
+ * before, a test asks portUpdateRecover or portUpdateConfirm itself. */
 int recover(struct Case *c);
+/* It is started, and reaches the legal screen: the build it confirmed, or 0. */
+long confirm(struct Case *c);
 /* The app VERSION whole at the install's path and nothing beside it. */
 int installHolds(const struct Case *c, const char *version);
 int playerUntouched(const struct Case *c);

@@ -10,7 +10,7 @@
  * A destination is known by its resolved path alone, in the journal, the state,
  * the notes and what is started: a started app finds its own path by realpath
  * (port_macos.c), and its install is confirmed or rolled back only when the
- * journal has that very spelling. */
+ * journal has that very spelling, and that app's inode number. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,12 +22,15 @@
 #endif
 
 #include "port_update_bundle.h"
+#include "port_update_bundle_plan.h"
 #include "port_update_move.h"
 
-/* The app at APP is the one to start. */
-static void recordMove(const struct PortUpdateEnv *env, struct PortUpdateState *state, const char *app)
+/* The app at APP, inode number ID, is the one to start. */
+static void recordMove(const struct PortUpdateEnv *env, struct PortUpdateState *state, const char *app,
+                       unsigned long long id)
 {
     snprintf(env->move->placed, sizeof(env->move->placed), "%s", app);
+    env->move->placed_id = id;
     snprintf(state->moved_to, sizeof(state->moved_to), "%s", app);
     snprintf(state->moved_from, sizeof(state->moved_from), "%s", env->bundle);
 }
@@ -38,7 +41,12 @@ static void alreadyThere(const struct PortUpdateEnv *env, struct PortUpdateState
                          char *msg, size_t msgsize)
 {
     snprintf(msg, msgsize, "build %ld is already at %s", env->move->build_of(app), app);
-    recordMove(env, state, app);
+    recordMove(env, state, app, portUpdateIdOf(app));
+}
+
+int portUpdateMoveStillPlaced(const struct PortUpdateMove *move)
+{
+    return move->placed_id != 0 && portUpdateIdOf(move->placed) == move->placed_id;
 }
 
 int portUpdateMoveBegin(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths,
@@ -203,9 +211,9 @@ static void leaveAlone(const struct PortUpdateEnv *env, const char *app, const c
 {
     char line[PORT_UPDATE_PATH + 256];
 
-    if (env->move->note != NULL) {
+    if (env->note != NULL) {
         snprintf(line, sizeof(line), "left alone: %s (%s)", app, reason);
-        env->move->note(line);
+        env->note(line);
     }
 }
 
@@ -279,6 +287,8 @@ int portUpdateMovePlace(const struct PortUpdateEnv *env, const struct PortUpdate
                         const char *tag, long build, char *msg, size_t msgsize)
 {
     const char *name = strrchr(staged, '/') != NULL ? strrchr(staged, '/') + 1 : staged;
+    /* A rename keeps it, so it names the very app whose signature was checked. */
+    const unsigned long long id = portUpdateIdOf(staged);
     char app[PORT_UPDATE_PATH];
     int from = 0, at = 0, dest;
 
@@ -302,7 +312,7 @@ int portUpdateMovePlace(const struct PortUpdateEnv *env, const struct PortUpdate
         }
         if (portUpdatePlaceBundle(env, paths, app, staged, tagdir, tag, build, &refused, msg, msgsize)) {
             snprintf(msg, msgsize, "placed build %ld at %s", build, app);
-            recordMove(env, state, app);
+            recordMove(env, state, app, id);
             return 1;
         }
         if (!refused) {

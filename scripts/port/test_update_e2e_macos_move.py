@@ -110,8 +110,7 @@ KILLED = edited(MOVED, status=-9, updates=(*IDLE, "journal.txt"), lines=MOVED.ru
                         f"move-new /s\ninstalled\n")
 START_2 = edited(KILLED, status=0, lines=lines("start 2 of build 200 after its install"))
 ROLLED_BACK = edited(STAYED, status=1, state="bad_build=200\n", lines=lines(
-    "rolled back build 200: it never reached the legal screen; restarting", checks.RESTARTING,
-    f"cannot restart {FIRST / checks.PROGRAM}; open Iron Sights again"))
+    f"the app in {FIRST.parent} did not start and was removed; open your other copy"))
 AGAIN = edited(STAYED, lines=lines(*FOUND[:2], verdicts.SKIPPED_BAD))
 PROGRAM = checks.Layout(LAYOUT.work).app / checks.PROGRAM
 PRESSED = edited(MOVED, app=NEW, maybe_running=str(PROGRAM), state=f"outcome=4\nresult=installed: {checks.TAG}\n",
@@ -221,7 +220,9 @@ CASES = {
         (lambda m: edited(m, updates=IDLE), "still there"))),
     "start 3": (verdicts.rolled_back_results, ROLLED_BACK, (
         UNTOUCHED, TOLD_NOTHING,
-        (lambda m: edited(m, lines=lines("start 3 of build 200 after its install")), "it rolled back"),
+        (lambda m: edited(m, lines=lines("start 3 of build 200 after its install")), "said once"),
+        (lambda m: adding(m, *texts_of(m)), "said once"),
+        (lambda m: adding(m, checks.RESTARTING), "said once"),
         (lambda m: edited(m, status=0), "status 1"),
         (lambda m: replace(m, apps=(NEW, {}), places=MOVED.places), "the folder is empty"),
         (lambda m: replace(m, places=()), "the folder is empty"),

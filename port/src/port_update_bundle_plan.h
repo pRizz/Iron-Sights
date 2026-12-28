@@ -3,7 +3,7 @@
 /* The journal of a Mac app's install (port_update_bundle_plan.c, FORK-095
  * UPD-006), and what the two files that act on it share; for them alone
  * (port_update_bundle_swap.c, port_update_bundle_recover.c). Windows has none
- * of it.
+ * of it but portUpdateIdOf.
  *
  * Data/Updates/journal.txt is written before anything moves:
  *
@@ -44,7 +44,7 @@ struct PortUpdatePlan {
     int rollingBack;  /* it was installed, and is being rolled back */
 };
 
-/* The inode number of what is at PATH; 0 for nothing. */
+/* The inode number of what is at PATH; 0 for nothing, and always on Windows. */
 unsigned long long portUpdateIdOf(const char *path);
 /* Fills PLAN's places from TAG and the staged app's NAME. Data/Updates/ is this
  * process's, so nothing a journal says leads outside it. */
@@ -74,7 +74,7 @@ int portUpdateDiesAfter(int step);
 /* Takes the file or folder at PATH, below Data/Updates/, out of the way and
  * deletes it, now or at a later start. 1 when nothing is at PATH. */
 int portUpdateDiscard(const struct PortUpdatePaths *paths, const char *path);
-/* 1 when PLAN's install is this copy's. */
+/* 1 when PLAN's install is at this copy's path, whichever app this process is. */
 int portUpdatePlacedHere(const struct PortUpdateEnv *env, const struct PortUpdatePlan *plan);
 /* Undoes an unfinished install, with the lock held, and says so. The journal is
  * gone afterwards unless this has to be tried again. An enum PortUpdateUndo. */

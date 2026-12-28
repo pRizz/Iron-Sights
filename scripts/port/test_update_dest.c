@@ -81,7 +81,7 @@ void arrange(struct Move *m)
     m->folders[2] = NULL;
     m->move.folders = m->folders;
     m->move.build_of = buildOf;
-    m->move.note = hearNote;
+    m->c.env.note = hearNote;
     m->c.env.move = &m->move;
     m->c.env.verify = verifyAllButForeign;
     m->running = portUpdateIdOf(m->c.bundle);
@@ -378,9 +378,9 @@ static void testWhatIsNotTheOwnersAppIsLeftAlone(void)
     CHECK(firstIsPassedOver(&m) && leftAlone(m.firstApp, "not ours"));
 
     // Nobody to hear it, and nobody to ask
-    m.move.note = NULL;
+    m.c.env.note = NULL;
     CHECK(firstIsPassedOver(&m) && sNotes[0] == '\0');
-    m.move.note = hearNote;
+    m.c.env.note = hearNote;
     m.c.env.verify = NULL;
     CHECK(firstIsPassedOver(&m) && leftAlone(m.firstApp, "no signature check"));
 }

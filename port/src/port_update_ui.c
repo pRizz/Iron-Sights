@@ -25,6 +25,7 @@
 #include "port_update_bundle_plan.h"
 #endif
 #include "port_update_gate.h"
+#include "port_update_move.h"
 #include "port_update_notice.h"
 #include "port_update_run.h"
 #include "port_update_ui.h"
@@ -336,8 +337,12 @@ static void startMoved(void)
         return;
     }
     sStartMoved = 0;
-    portUpdateAppStart(move->placed);
-    /* It could not be started: this copy goes on, and the page offers it again. */
+    if (portUpdateMoveStillPlaced(move)) {
+        portUpdateAppStart(move->placed);
+    } else {  /* a mission may have been played since the move */
+        portUpdateAppNote("%s is no longer the app placed there; not started", move->placed);
+    }
+    /* It was not started: this copy goes on, and the page offers the move again. */
 }
 
 static void collect(void)

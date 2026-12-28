@@ -326,11 +326,11 @@ def failed_start_results(moved: Moved, number: int) -> dict:
 
 def rolled_back_results(moved: Moved) -> dict:
     """The rollback case's third start: there is no older app to restart into, so the game ends."""
-    run, program = moved.run, moved.layout.destinations[0] / checks.PROGRAM
+    run = moved.run
+    removed = f"the app in {moved.layout.destinations[0].parent} did not start and was removed; open your other copy"
     return {
-        "it rolled back, and said that the game has to be opened again":
-            says(run, "rolled back build 200: it never reached the legal screen; restarting", checks.RESTARTING,
-                 f"cannot restart {program}; open Iron Sights again"),
+        "it said once that the app was removed, and tried no restart":
+            says(run, removed) and count(run, removed) == 1 and "restart" not in run.log,
         "it ended with status 1": run.status == 1,
         "the folder is empty, and still there": moved.places == names_of() and moved.apps == ({}, {}),
         "the state names build 200 as bad": has_state(run, "bad_build=200"),

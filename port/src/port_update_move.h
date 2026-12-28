@@ -29,6 +29,9 @@ int portUpdateMoveDest(const struct PortUpdateEnv *env, const struct PortUpdateP
 int portUpdateMoveBegin(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths,
                         struct PortUpdateState *state, const char *name, long build, int *result,
                         char *msg, size_t msgsize);
+/* 1 while the app at MOVE's placed is still the one its run placed, or found and
+ * checked, there. */
+int portUpdateMoveStillPlaced(const struct PortUpdateMove *move);
 /* Places STAGED by that rule, asked again from the first folder; a folder the
  * system refuses gives way to the next. 1 with env->move->placed set and
  * moved_to and moved_from in STATE, which the caller writes; else 0 and MSG.
