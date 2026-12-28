@@ -177,8 +177,9 @@ static int isRunningApp(const struct PortUpdateEnv *env, const char *folder, con
 }
 
 /* FOLDER's resolved path in WHERE, and in HOST the folder that says whether apps
- * can be put there: itself, or for a missing one the real folder it would be
- * made in. 0 when there is neither. */
+ * can be put there: itself, or for a missing one what it would be made in, with
+ * no link left in its path, since a player's home may itself be one. 0 when there
+ * is neither. */
 static int findFolder(const char *folder, char where[PORT_UPDATE_PATH], char host[PORT_UPDATE_PATH])
 {
     char path[PORT_UPDATE_PATH], name[PORT_UPDATE_PATH];
@@ -191,8 +192,7 @@ static int findFolder(const char *folder, char where[PORT_UPDATE_PATH], char hos
     if (lstat(path, &there) == 0) {
         return resolved(where, PORT_UPDATE_PATH, path) && portUpdateJoin(host, PORT_UPDATE_PATH, where, "");
     }
-    return errno == ENOENT && cutToFolder(path, name) != NULL && lstat(path, &there) == 0 &&
-           S_ISDIR(there.st_mode) && resolved(host, PORT_UPDATE_PATH, path) &&
+    return errno == ENOENT && cutToFolder(path, name) != NULL && resolved(host, PORT_UPDATE_PATH, path) &&
            inFolder(where, PORT_UPDATE_PATH, host, name);
 }
 

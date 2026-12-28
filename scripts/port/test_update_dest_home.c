@@ -1,5 +1,6 @@
 /* A move into the "Applications" folder of the player's home, which has yet to be
- * made (FORK-095 UPD-008): for an account that cannot write to the system's. Run by test_update_dest_run.c. */
+ * made (FORK-095 UPD-008): for an account that cannot write to the system's, and
+ * in a home that is itself a link. Run by test_update_dest_run.c. */
 #ifndef _WIN32
 
 #include <stdio.h>
@@ -37,9 +38,38 @@ static void testAStandardAccountsFolderIsMade(void)
     CHECK(countBelow(m.first) == 0 && sNotes[0] == '\0' && chmod(m.first, 0755) == 0);
 }
 
+/* The app goes to the folder that the link names, by its resolved path, which is
+ * the one the started app knows itself by. */
+static void testALinkedHomesFolderIsMade(void)
+{
+    struct Move m;
+    char real[TEST_PATH], link[TEST_PATH], app[TEST_PATH], spelled[TEST_PATH];
+    struct stat info;
+    int requests;
+
+    // Arrange: spelled as portMacApplicationsFolder does
+    arrange(&m);
+    join(real, m.home, "Real Home");
+    join(link, m.home, "Linked Home");
+    CHECK(portUpdateMakeDir(real) && symlink("Real Home", link) == 0);
+    join(m.first, link, "/Applications/");
+    join(app, real, "/Applications/" NAME);
+
+    // Act
+    CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && requests == 3);
+
+    // Assert
+    CHECK(says(&m, "placed build 200 at ", app) && moveIs(&m, app) && appIs(app, "new"));
+    CHECK(countBelow(real) == 14 && lstat(link, &info) == 0 && S_ISLNK(info.st_mode));
+    CHECK(!portUpdateExists(m.second) && runningUntouched(&m));
+    join(spelled, m.first, NAME);
+    confirmsAndUpdates(&m, spelled);
+}
+
 void runHomeFolderTests(void)
 {
     testAStandardAccountsFolderIsMade();
+    testALinkedHomesFolderIsMade();
 }
 
 #endif

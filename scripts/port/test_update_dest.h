@@ -49,6 +49,8 @@ void startPlaced(const struct Move *m, struct Case *placed);
 
 /* test_update_dest_moved.c, within runMoveRunTests */
 void runMovedAppTests(void);
+/* The app placed at SPELLED, started: it confirms itself, and then updates. */
+void confirmsAndUpdates(const struct Move *m, const char *spelled);
 
 /* test_update_dest_home.c, within runMoveRunTests */
 void runHomeFolderTests(void);

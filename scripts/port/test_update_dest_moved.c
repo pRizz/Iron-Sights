@@ -67,8 +67,7 @@ static void testARolledBackMoveOverAnOlderAppIsForgotten(void)
 
 /* ---- the path a started app knows itself by --------------------------------- */
 
-/* The app placed at SPELLED, started: it confirms itself, and then updates. */
-static void confirmsAndUpdates(const struct Move *m, const char *spelled)
+void confirmsAndUpdates(const struct Move *m, const char *spelled)
 {
     struct Case placed;
 
