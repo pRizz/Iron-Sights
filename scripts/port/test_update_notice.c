@@ -184,6 +184,12 @@ static void testTheRemovedAppsBoxNamesItsFolder(void)
                     "game to keep playing."));
 }
 
+static void testTheRemovedAppsBoxNamesTheDisksTop(void)
+{
+    CHECK(removedIs("/Iron Sights.app", "The update could not start, so Iron Sights was removed from /. Open your "
+                                        "other copy of the game to keep playing."));
+}
+
 static int oneEach(const char *line)
 {
     return (int) strlen(line);
@@ -244,6 +250,7 @@ void runNoticeTests(void)
     testTheBody();
     testABodyWithNoRoomIsCut();
     testTheRemovedAppsBoxNamesItsFolder();
+    testTheRemovedAppsBoxNamesTheDisksTop();
     testLinesBreakAtSpaces();
     testAWordWiderThanTheLineHasItsOwn();
     testTheLastLineTakesTheRest();

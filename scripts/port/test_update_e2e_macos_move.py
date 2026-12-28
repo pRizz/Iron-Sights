@@ -474,14 +474,14 @@ class RollbackBox(unittest.TestCase):
     def test_a_box_nobody_answers_is_ended_and_fails_the_case(self):
         *_, failed = self.launches(by_hand=True, answered=False)
 
-        self.assertIn("the box was answered within 120 s", failed)
+        self.assertIn("the start ended by itself within 120 s", failed)
         self.assertIn("the box was not answered", self.printed)
 
     def test_a_box_that_is_answered_passes_its_check(self):
         *_, failed = self.launches(by_hand=True)
 
-        self.assertNotIn("the box was answered within 120 s", failed)
-        self.assertIn("PASS move-rollback, start 3: the box was answered within 120 s", self.printed)
+        self.assertNotIn("the start ended by itself within 120 s", failed)
+        self.assertIn("PASS move-rollback, start 3: the start ended by itself within 120 s", self.printed)
         self.assertNotIn("the box was not answered", self.printed)
 
     def test_a_start_that_ends_at_once_showed_no_box(self):
@@ -497,6 +497,15 @@ class RollbackBox(unittest.TestCase):
         self.assertIn(verdicts.BOX_WAS_UP, failed)
         self.assertIn("it ended with status 1", failed)
         self.assertIn("start 3 ended with status -6 after 0.4 s", self.printed)
+
+    def test_a_box_that_could_not_be_shown_fails_its_check(self):
+        for said, shown in (("the message box could not be shown: no window", False), ("removed", True)):
+            with self.subTest(said):
+                evidence = checks.Evidence(old=OLD, new=NEW, lines=[(1.0, f"1 build 200: {said}")], status=1, seconds=5)
+
+                results = verdicts.box_results(verdicts.Moved(LAYOUT, evidence), 120)
+
+                self.assertIs(results["the game did not say that its box could not be shown"], shown)
 
     def test_status_1_after_the_box_is_the_expected_end(self):
         *_, failed = self.launches(by_hand=True)

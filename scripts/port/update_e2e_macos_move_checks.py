@@ -22,6 +22,7 @@ SKIPPED_HOLD = "the player skipped the launch's update"
 LEFT_ALONE = "left alone: "
 TOLD = "told the player of the move to "
 BOX_LEAST_SECONDS = 2  # a person needs longer to read a message box and answer it
+BOX_FAILED = "the message box could not be shown"
 BOX_WAS_UP = f"it ran for {BOX_LEAST_SECONDS} s or more: in less, no box can have been shown and answered"
 RESULT_SIZE = 160  # struct PortUpdateState's result
 # The state's time of the last check: 0 makes the next launch's due.
@@ -352,7 +353,8 @@ def box_text(app: Path) -> str:
 
 def box_results(moved: Moved, seconds: int) -> dict:
     """The same start when it is to show its message box: past its SECONDS the tool kills the game."""
-    return {f"the box was answered within {seconds} s": moved.run.status != -9,
+    return {f"the start ended by itself within {seconds} s": moved.run.status != -9,
+            "the game did not say that its box could not be shown": count(moved.run, BOX_FAILED) == 0,
             BOX_WAS_UP: moved.run.seconds >= BOX_LEAST_SECONDS}
 
 

@@ -4,8 +4,10 @@
 #ifndef _WIN32
 
 #include <errno.h>
+#include <signal.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -17,6 +19,20 @@ static const struct Case *sPlaced;
 static int sTold;        /* how often the player was told */
 static int sAppWasThere; /* and the app was whole, and no rollback begun, each time */
 static int sPlayerDeletes;
+static int sDiskFills;
+
+/* The journal takes no byte more, as on a full disk. */
+static void fillTheDisk(void)
+{
+    char path[TEST_PATH];
+    struct stat journal;
+    struct rlimit limit;
+
+    CHECK(portUpdateJoin(path, sizeof(path), sPlaced->dir, JOURNAL) && stat(path, &journal) == 0);
+    CHECK(getrlimit(RLIMIT_FSIZE, &limit) == 0);
+    limit.rlim_cur = (rlim_t) journal.st_size;
+    CHECK(setrlimit(RLIMIT_FSIZE, &limit) == 0);
+}
 
 static void removing(const char *app)
 {
@@ -27,6 +43,9 @@ static void removing(const char *app)
         char aside[TEST_PATH];
 
         CHECK(portUpdateJoin(aside, sizeof(aside), sPlaced->dir, "trashed") && portUpdateRename(app, aside));
+    }
+    if (sDiskFills) {
+        fillTheDisk();
     }
 }
 
@@ -40,6 +59,7 @@ static void arrangeThirdStart(struct Case *c, struct Case *placed)
     sTold = 0;
     sAppWasThere = 1;
     sPlayerDeletes = 0;
+    sDiskFills = 0;
 }
 
 static void testThePlayerIsToldBeforeTheAppIsRemoved(void)
@@ -92,6 +112,32 @@ static void testARemovalRefusedAfterThePlayerWasToldIsNotClaimed(void)
     // Assert
     CHECK(sTold == 1 && strcmp(placed.msg, "cannot roll back build 200: Permission denied") == 0);
     CHECK(installHolds(&placed, "new") && stateOf(&c).bad_build == 0);
+}
+
+/* Nothing is taken away that the journal does not say first. */
+static void testARemovalTheJournalCannotRecordIsNotBegun(void)
+{
+    struct Case c, placed;
+    struct rlimit before;
+    void (*const handler)(int) = signal(SIGXFSZ, SIG_IGN);  /* the write is to fail, not to kill */
+    char journal[TEST_PATH], line[TEST_PATH + 64];
+    int recovery;
+
+    // Arrange
+    arrangeThirdStart(&c, &placed);
+    CHECK(handler != SIG_ERR && getrlimit(RLIMIT_FSIZE, &before) == 0);
+    CHECK(portUpdateJoin(journal, sizeof(journal), c.dir, JOURNAL));
+    snprintf(line, sizeof(line), "cannot roll back build 200: cannot write %s", journal);
+    fflush(stdout);  /* the harness's log is a file too */
+    sDiskFills = 1;
+
+    // Act
+    recovery = recover(&placed);
+    CHECK(setrlimit(RLIMIT_FSIZE, &before) == 0 && signal(SIGXFSZ, handler) != SIG_ERR);
+
+    // Assert
+    CHECK(recovery == PORT_UPDATE_RECOVER_GO_ON && sTold == 1 && strcmp(placed.msg, line) == 0);
+    CHECK(installHolds(&placed, "new") && !journalHas(&placed, "rolling-back") && stateOf(&c).bad_build == 0);
 }
 
 /* The box may be up for minutes. The app is gone then too, and nothing is left
@@ -194,6 +240,7 @@ void runPlaceToldTests(void)
     testThePlayerIsToldBeforeTheAppIsRemoved();
     testThePlayerIsToldWhenTheRemovalIsCompleted();
     testARemovalRefusedAfterThePlayerWasToldIsNotClaimed();
+    testARemovalTheJournalCannotRecordIsNotBegun();
     testAnAppThePlayerDeletesMeanwhileIsGoneToo();
     testNobodyIsToldWhileTheFolderTakesNoChange();
     testNobodyIsToldOfAnotherAppInItsPlace();
