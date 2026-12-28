@@ -24,6 +24,7 @@ Data/Updates/log.txt shows its end: Automatic installed, restarted and confirmed
 screen; Notify found the newer build. A case still running after --timeout seconds is ended
 and fails. One that cannot be started or judged is recorded as failed, and the others still run.
 It then checks the program files, the player data and the log, prints PASS or FAIL a check, writes WORK/cycle.json, and exits 1 on any failure.
+A run that starts no case leaves no cycle.json, an earlier run's neither.
 The default is every flavor, without the Mac's on any other system.
 TAG must be older than the latest release and new enough to have the updater (build-457.1 or
 later; build-463.1 or later for Automatic by default, which this does not rely on).
@@ -252,6 +253,7 @@ def refuse_mac_cases(cases, flavors):
 
 
 def run(args):
+    (args.work / "cycle.json").unlink(missing_ok=True)  # an earlier run's results are not a refused run's
     flavors = selected_flavors(args.flavors)
     modes = selected(args.modes, checks.MODES, "mode")
     cases = [args.work / "cases" / f"{flavor}-{mode}" for flavor in flavors for mode in modes]
