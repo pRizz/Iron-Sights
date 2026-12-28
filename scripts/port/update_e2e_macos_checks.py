@@ -131,6 +131,7 @@ class Evidence:
     new: dict
     lines: list = field(default_factory=list)
     status: int | None = 0
+    seconds: float = 0.0  # from the game's start to its end
     frame_limit: bool = False  # the game's own last words: it reached GE_FRAMES
     maybe_dock_problems: tuple | None = ()  # None: too short to be sampled, or shown on purpose
     maybe_running: str | None = None  # the program of the process first started, after its restart

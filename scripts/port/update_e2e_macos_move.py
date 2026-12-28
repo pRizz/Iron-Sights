@@ -182,10 +182,12 @@ def start_3(run, downloads: str, placed: Path) -> None:
         moved = play(run, downloads, frames=1, maybe_app=placed)
         run.judge("move-rollback, start 3", verdicts.rolled_back_results(moved))
         return
-    print(f"BY HAND, this launch: read the message box and click its button, within {BOX_SECONDS} s", flush=True)
+    print(f"BY HAND, this launch: read the message box and click its button, within {BOX_SECONDS} s. It must say:\n"
+          f"    {verdicts.box_text(placed)}", flush=True)
     moved = play(run, downloads, frames=1, maybe_app=placed, maybe_box_seconds=BOX_SECONDS)
     answered = verdicts.box_results(moved, BOX_SECONDS)
-    if not all(answered.values()):
+    print(f"start 3 ended with status {moved.run.status} after {moved.run.seconds:.1f} s")
+    if moved.run.status == -9:
         print(f"the box was not answered in {BOX_SECONDS} s, or never came: the game was ended")
     run.judge("move-rollback, start 3", {**answered, **verdicts.rolled_back_results(moved)})
 

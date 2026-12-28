@@ -241,6 +241,7 @@ class Run:
         watches = [macos_platform_cases.Watch(path, not self.args.visible) for path in
                    (program, *(app / checks.PROGRAM for app in layout.destinations if app != maybe_app))]
         deadline = time.monotonic() + (maybe_box_seconds or 2 * lp64_play_run.timeout_seconds(frames))
+        began = time.monotonic()
         with output.open("wb") as sink:
             game = subprocess.Popen(command, cwd=layout.run, env=env, stdin=subprocess.DEVNULL, stdout=sink,
                                     stderr=subprocess.STDOUT)
@@ -255,6 +256,7 @@ class Run:
                 print(f"killing the game this tool started (process {game.pid}): it did not end in time")
                 game.kill()
             game.wait()
+            seconds = time.monotonic() - began
             ended.set()
             watcher.join(30)
             self.end_children()
@@ -264,7 +266,8 @@ class Run:
         for _, line in tail.lines:
             print(f"    {line}")
         return self.evidence(
-            lines=tail.lines, status=game.returncode, frame_limit=macos_platform.FRAME_LIMIT_LINE in self.output,
+            lines=tail.lines, status=game.returncode, seconds=seconds,
+            frame_limit=macos_platform.FRAME_LIMIT_LINE in self.output,
             maybe_dock_problems=self.dock_problems(watches, frames, kill_at_restart, maybe_running),
             maybe_running=maybe_running, requests=tuple(self.requests))
 
