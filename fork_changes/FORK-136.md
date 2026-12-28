@@ -3546,3 +3546,13 @@ the rule under "CHALLENGE ENDED" above, after the owner's Runway run.
 On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) `port_ra_site.c`
 includes `<SDL3/SDL.h>` and tests `SDL_OpenURL` for true. The page was not
 opened in a run. The text above describes `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002's driven play) a build
+with `-DGE_RETROACHIEVEMENTS=ON` failed to compile rcheevos: upstream 1.1.0
+gives every C file an `-include` of its own, and CMake dropped the repeated
+option from `ge_rcheevos`, leaving the prefix header on the line as a second
+source file. The option is now given as one `SHELL:` item (`CMakeLists.txt`).
+The console's `ra` command also used a compare that upstream renamed
+(`portStrEqI`, `port/src/port_console.c`). With both, a 32-bit Windows tree
+with the client compiles and links with no warning. Its game was not
+started: the branch's ordinary tree and the play build have no client.

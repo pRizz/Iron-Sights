@@ -441,19 +441,6 @@ s32 romfileModelConvert(u8 *data, u32 size, s32 numSwitches, s32 numtextures, co
     /* Textures[]: TextureID u32 + 7 flag bytes + pad */
     for (i = 0; i < (u32) numtextures; i++) {
         u32 o = (u32) numSwitches * 4 + i * 12;
-        u32 texture = portBe32(data + o);
-        /* Inline menu/logo textures are authored as u32 words in compiled
-         * models. Match that representation before the existing texel-depth
-         * fixup, just as for a model compiled from its generated C source. */
-        if ((texture >> 24) == 5) {
-            u32 offset = texture & 0x00ffffffu;
-            u32 depth = data[o+8], length;
-            if (depth > 3) { c.bad++; continue; }
-            length = (((u32)data[o+4]*data[o+5]) << depth) >> 1;
-            length = (length+3)&~3u;
-            if (offset > size || length > size-offset) { c.bad++; continue; }
-            if (mark(&c,offset,length)) portSwap4Run(data+offset,length/4);
-        }
         if (mark(&c, o, 12)) portSwap4Run(data + o, 1);
     }
     walk(&c, rootoff);
@@ -463,7 +450,12 @@ s32 romfileModelConvert(u8 *data, u32 size, s32 numSwitches, s32 numtextures, co
      * (objecthandler_2.c, its fromRom arm) makes them the importer's texel
      * layout. (SDL3 swapped them to the compiled layout here instead;
      * coop-mods' route kept, as it also covers mip chains and a served
-     * file that falls back to the compiled copy.) */
+     * file that falls back to the compiled copy.) The fork had made the
+     * same repair as SDL3's, in the Textures[] loop above (FORK-018); the
+     * 1.1.0 merge kept both for a while and so converted each picture
+     * twice, which drew the legal screen's logo, badge and signatures and
+     * the Nintendo and GoldenEye logos scrambled. Upstream's is the one
+     * kept (FORK-148). */
 
     free(c.done);
 

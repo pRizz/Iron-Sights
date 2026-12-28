@@ -99,3 +99,32 @@ confirmation input and capture save/load notifications. Revision unit tests,
 ADS/HUD tests, both builds and full Windows audits with synchronous/threaded rendering
 passed; captures checked manual-save, quicksave and loaded-slot toasts with
 gameplay visible. Linux was compile-checked; gameplay audits ran on Windows.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002's driven play) two faults
+of the merge were found by `audit_states.ps1` and fixed; `main`'s game passes
+the same audit. The text above describes `main`.
+
+- A point loaded in a newly started game crashed at the first room query
+  (`chrpropUpdateRoomList`, a read through a stale pointer). Upstream 1.1.0
+  keeps two caches on the host heap with their pointers in engine files the
+  image saves: `bg.c`'s portal cache and `chr.c`'s Co-Op target tables. The
+  image gave the new process the old one's pointers. Their ten statics are
+  now cut from the image (`SKIP_SYMBOL` in
+  [embed_state_layout.py](../scripts/port/embed_state_layout.py), with a
+  case in `test_state_layout.py`); each cache stays the running process's
+  own, and a stage load builds the portal cache again.
+- A point saved and loaded straight back was sometimes refused as damaged.
+  Upstream's sound thread (`ge-audio`) writes the sound library's state,
+  which is inside the image, while the game thread sums and writes it; on
+  `main` sound is pumped on the game thread. `portAudioStateBarrier`
+  (`port/src/audio_pc.c`) holds the sound frame's lock around the capture,
+  the restore's copy and the audit's own sums (`port/src/port_state.c`).
+
+With both, `audit_states.ps1` passed all six steps in six runs of the
+branch's 32-bit Windows game, two of them with the render thread. The image
+is 97 regions and 17,751,573 bytes there (`main`: 91 and 15,165,272): it
+gains the watch pages' statics and upstream's new statics in files already
+saved, and loses harness state, the multiplayer weapon sets, the cheat and
+credits tables and the sound listener cache, which upstream moved to files
+outside the registry. None of those is a solo mission's state. A point
+from `main`'s game is refused by the branch's, as a new build's always is.

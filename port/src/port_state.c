@@ -42,6 +42,17 @@ extern void portBindCooldownStart(void);
 extern void portStatePresentationReset(void);
 extern s32 portBondControlsLive(void);
 extern s32 getMissiontimer(void);
+/* FORK-148: upstream's sound runs on its own thread (ge-audio), which writes the
+ * sound library's state, and the image holds that state. audio_pc.c's barrier
+ * keeps the thread out of its frame while the saved memory is read or replaced
+ * (the render thread has portRenderStateBarrier). A build without video has no
+ * such thread. */
+#ifdef GE_VIDEO
+extern void portAudioStateBarrier(s32 hold);
+#define STATE_AUDIO_BARRIER(hold) portAudioStateBarrier(hold)
+#else
+#define STATE_AUDIO_BARRIER(hold) ((void) 0)
+#endif
 
 #define STATE_VERSION 1
 #define STATE_MAX_REGIONS 4096
@@ -296,10 +307,12 @@ static int stateWrite(s32 slot)
     statePath(backup, sizeof(backup), h.folder, slot, ".bak");
     f = fopen(temp, "wb"); if (!f) { stateSay("Could not create suspend point."); return 0; }
     ok = fwrite(&h, sizeof(h), 1, f) == 1;
+    STATE_AUDIO_BARRIER(1);   /* FORK-148: upstream's sound thread writes the saved memory */
     for (i = 0; ok && i < h.count; i++) {
         StateRegion r = stateRegion(&h, i);
         ok = fwrite(&r, sizeof(r), 1, f) == 1 && stateWriteRegion(f, stateAddrPtr(r.addr), r.size);
     }
+    STATE_AUDIO_BARRIER(0);
     if (fflush(f)) ok = 0;
 #ifdef _WIN32
     if (ok && _commit(_fileno(f))) ok=0;
@@ -384,9 +397,11 @@ static void stateApply(StateImage *image)
 #ifdef GE_VIDEO
     { extern void portRenderStateBarrier(void); portRenderStateBarrier(); }
 #endif
+    STATE_AUDIO_BARRIER(1);   /* FORK-148: given back before portStatePresentationReset joins the thread */
     for (i = 0; i < image->h.count; i++) {
         StateRegion r = stateRegion(&image->h, i); memcpy(stateAddrPtr(r.addr), image->data[i], r.size);
     }
+    STATE_AUDIO_BARRIER(0);
     portStateHighWater(image->h.highSize);
 #ifdef GE_VIDEO
     stateAuditProbe(stateSourceSlot,1);
@@ -442,9 +457,11 @@ static void stateAudit(void)
         if (!strcmp(mode,"reject")) {
             u32 i, before=0, after=0; StateHeader h; StateImage invalid={0};
             stateHeader(&h);
+            STATE_AUDIO_BARRIER(1);   /* FORK-148: the sound thread would change the world between the two sums */
             for (i=0;i<h.count;i++) { StateRegion r=stateRegion(&h,i); before^=stateCRC(stateAddrPtr(r.addr),r.size); }
             if (stateRead(PORT_STATE_QUICK,&invalid)) { fprintf(stderr,"state-audit: damaged image accepted\n");exit(2); }
             for (i=0;i<h.count;i++) { StateRegion r=stateRegion(&h,i); after^=stateCRC(stateAddrPtr(r.addr),r.size); }
+            STATE_AUDIO_BARRIER(0);
             if (before!=after) { fprintf(stderr,"state-audit: rejected load changed world\n");exit(2); }
             phase=7;ticks=0;return;
         }

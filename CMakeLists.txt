@@ -1231,7 +1231,12 @@ if(GE_VIDEO)
             C_STANDARD 99)
         # Its character tests and clock, kept apart from the game's own
         # (the header says why); the vendored files stay unmodified.
-        target_compile_options(ge_rcheevos PRIVATE -include ${CMAKE_SOURCE_DIR}/port/src/port_ra_rcheevos_prefix.h)
+        # SHELL: keeps this -include beside its file: upstream 1.1.0 gives
+        # every C file an -include of its own (port_mathbuiltins.h, above),
+        # and CMake drops a repeated option, which left this header on the
+        # line as a second source file and failed the compile (FORK-148).
+        target_compile_options(ge_rcheevos PRIVATE
+            "SHELL:-include \"${CMAKE_SOURCE_DIR}/port/src/port_ra_rcheevos_prefix.h\"")
         if(GE_RA_STUDY)
             # Compiled as rcheevos is, whose internal records it reads.
             set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/port_ra_client.c

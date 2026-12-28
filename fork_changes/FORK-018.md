@@ -163,3 +163,15 @@ package carries `SDL3.dll` and `SDL3-LICENSE.txt` where it carried SDL2's
 README name `SDL3.dll`. The release workflow still fetches SDL2 and passes its
 licence; it is moved with the other platforms' builds in a later stage, so no
 package was built from the branch. The text above describes `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002's driven play) the
+converter no longer swaps the three menu models' inline pictures to the
+compiled layout (`port/src/romfile_model.c`). Upstream 1.1.0 repairs the same
+pictures in the game instead (`portSwapInlineTextures`' ROM arm in
+`src/game/objecthandler_2.c`, which also covers mip chains), and the merge
+had kept both, so each picture was converted twice: the legal screen's logo,
+rating badge and signatures and the Nintendo logo were drawn scrambled, and
+the GoldenEye title purple without its red ring. Upstream's repair is the one
+kept. Checked by pictures of the legal screen, the three logos and the front
+end beside `main`'s game, and by a texture dump: the 128x32 logo picture is
+the same bytes in both.

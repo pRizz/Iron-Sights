@@ -785,7 +785,7 @@ static void conExecute(char *line)
         conCmdClient(cmd + 3, arg1 != NULL ? value : NULL);
     }
 #ifdef GE_RETROACHIEVEMENTS
-    else if (conStrEqI(cmd, "ra"))
+    else if (portStrEqI(cmd, "ra"))
     {   /* FORK-136: the RetroAchievements client's commands (port_ra.h) */
         extern void portRaConsole(const char *maybe_verb, const char *maybe_arg);
         portRaConsole(arg1, arg2);

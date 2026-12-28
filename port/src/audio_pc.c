@@ -2075,4 +2075,26 @@ void portAudioStateReset(void)
         portAudioThreadStart();
     }
 }
+
+/**
+ * Fork lifecycle (port_state.c, FORK-014): keep ge-audio out of its frame
+ * while a suspend point's memory is read or replaced. A frame (alAudioFrame
+ * and the interpreter) runs under s_RenderMtx and writes the sound library's
+ * state, which the image holds. The pump made its frames on the game thread,
+ * so nothing could change under a save; with ge-audio a point written while a
+ * frame ran did not match its own checksums and was refused as damaged.
+ * hold = 1 waits for the frame in progress and takes the lock, 0 gives it
+ * back. Give it back before portAudioStateReset, which joins the thread.
+ */
+void portAudioStateBarrier(s32 hold)
+{
+    if (s_RenderMtx == NULL) {
+        return; /* ge-audio never started: frames are the game thread's own */
+    }
+    if (hold) {
+        SDL_LockMutex(s_RenderMtx);
+    } else {
+        SDL_UnlockMutex(s_RenderMtx);
+    }
+}
 #endif
