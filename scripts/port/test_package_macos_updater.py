@@ -122,6 +122,32 @@ class UpdaterTrees(Folder):
         self.assertEqual(errors, f"package_macos: {self.folder.resolve() / checks.EXECUTABLE} cannot be read,"
                                  " so it may hold the in-game updater: Permission denied\n")
 
+    def test_a_game_holding_a_test_switch_is_refused_whatever_the_cache_says(self):
+        # Arrange: no updater mark, so only the test switch can refuse it
+        (self.folder / checks.EXECUTABLE).write_bytes(b"\0GE_UPDATE_TEST_DOWNLOADS\0")
+
+        # Act
+        status, errors = self.refusal("GE_MAC_UPDATER:BOOL=OFF\nGE_UPDATE_TEST:BOOL=OFF\n")
+
+        # Assert
+        self.assertEqual(status, 1)
+        self.assertEqual(errors, f"package_macos: {self.folder.resolve() / checks.EXECUTABLE} is an updater"
+                                 " test build, whatever the tree's cache says: it is never shipped\n")
+
+    def test_a_game_that_cannot_be_asked_for_the_switch_is_refused(self):
+        # Arrange
+        (self.folder / checks.EXECUTABLE).write_bytes(b"a game")
+        denied = PermissionError(13, "Permission denied")
+
+        # Act
+        with mock.patch.object(package_macos, "holds_update_test_switch", side_effect=denied):
+            status, errors = self.refusal("GE_VIDEO:BOOL=ON\n")
+
+        # Assert
+        self.assertEqual(status, 1)
+        self.assertEqual(errors, f"package_macos: {self.folder.resolve() / checks.EXECUTABLE} cannot be read,"
+                                 " so it may be an updater test build: Permission denied\n")
+
     def test_the_mark_is_in_the_updaters_source_and_no_other(self):
         # Act
         holders = [path.name for folder in ("port", "src") for path in (checks.ROOT / folder).rglob("*.c*")
@@ -264,6 +290,35 @@ class PlatformCase(Folder):
                 self.assertIs(cases.has_updater(self.folder / "IronSights"), expected)
 
     def test_an_executable_with_no_cache_beside_it_has_none(self):
+        # Act and assert
+        self.assertIs(cases.has_updater(self.folder / "IronSights"), False)
+
+    def packaged_game(self, data: bytes) -> Path:
+        """An app's executable holding DATA, with no CMake cache beside it."""
+        game = self.folder / checks.BUNDLE_NAME / "Contents/MacOS" / checks.EXECUTABLE
+        game.parent.mkdir(parents=True)
+        game.write_bytes(data)
+        return game
+
+    def test_a_packaged_app_holding_the_updaters_mark_has_it(self):
+        # Arrange
+        game = self.packaged_game(b"\0%s" + package_macos.UPDATER_MARK + b"\0")
+
+        # Act and assert
+        self.assertIs(cases.has_updater(game), True)
+
+    def test_a_packaged_app_without_the_mark_has_none(self):
+        # Arrange
+        game = self.packaged_game(b"a released game")
+
+        # Act and assert
+        self.assertIs(cases.has_updater(game), False)
+
+    def test_a_build_trees_cache_answers_over_the_games_bytes(self):
+        # Arrange: a tree whose cache says no, beside a game that still holds the mark
+        (self.folder / "CMakeCache.txt").write_text("GE_VIDEO:BOOL=ON\nGE_MAC_UPDATER:BOOL=OFF\n")
+        (self.folder / "IronSights").write_bytes(package_macos.UPDATER_MARK)
+
         # Act and assert
         self.assertIs(cases.has_updater(self.folder / "IronSights"), False)
 

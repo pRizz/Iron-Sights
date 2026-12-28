@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lp64_play_run  # noqa: E402  (beside this file)
 from package_linux import cache_options, option_is_on  # noqa: E402  (beside this file)
+from package_macos import UPDATER_MARK  # noqa: E402  (beside this file)
 
 if TYPE_CHECKING:
     from macos_platform import Context
@@ -407,9 +408,11 @@ def case_unwritable_folder(context: 'Context') -> list[str]:
 
 
 def has_updater(executable: Path) -> bool:
-    """Whether EXECUTABLE is in a build tree with the in-game updater, by the CMake cache beside
-    it and CMakeLists.txt's rule (GE_MAC_UPDATER_BUILT). A packaged game has no cache beside it,
-    and package_macos.py refuses a tree with the updater."""
+    """Whether EXECUTABLE has the in-game updater: in a build tree by the CMake cache beside it
+    and CMakeLists.txt's rule (GE_MAC_UPDATER_BUILT); a packaged app's game has no cache beside
+    it, so by the packager's mark in its bytes."""
+    if not (executable.parent / 'CMakeCache.txt').is_file():
+        return executable.is_file() and UPDATER_MARK in executable.read_bytes()
     options = cache_options(executable.parent)
     return (option_is_on(options, 'GE_MAC_UPDATER') and option_is_on(options, 'GE_VIDEO')
             and not option_is_on(options, 'GE_COMPARE'))

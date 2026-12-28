@@ -12,6 +12,7 @@ from pathlib import Path
 import zipfile
 
 import package_identity
+from package_linux import refuse_update_test_game
 from pe_machine import AMD64, I386, pe_machine
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,6 +72,7 @@ def package(build, output, root=ROOT, sdl_license=None, arch="x86"):
     refuse_comparison_build(build)
     target = TARGETS[arch]
     refuse_wrong_machine(build, target)
+    refuse_update_test_game(build/"IronSights.exe")
     info = json.loads((build/"generated/build-info.json").read_text(encoding="utf-8"))
     output.mkdir(parents=True, exist_ok=True)
     inputs = {dest: (build/source).read_bytes() for source, dest in FILES.items()}
