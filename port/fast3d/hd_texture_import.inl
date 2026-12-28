@@ -70,7 +70,7 @@ static void ge_hd_upload_ahead()
             gfx_rapi->select_texture(0, texture, false);
             gfx_rapi->upload_texture(image.rgba.data(), image.width, image.height);
             ge_mip_active = 4; /* an HD image's sampler: builds the mip chain now */
-            gfx_rapi->set_sampler_parameters(0, false, 0, 0);
+            gfx_rapi->set_sampler_parameters(0, false, 0, 0, false);
             hd_textures::ahead::put(name, image, texture);
             ++images;
         }
@@ -107,7 +107,7 @@ static bool ge_hd_adopt(int i, const hd_textures::Image &size, const GeHdPending
     node->second.texture_id = texture;
     gfx_rapi->select_texture(i, texture, false);
     ge_mip_active = 0;
-    gfx_rapi->set_sampler_parameters(i, false, 0, 0);
+    gfx_rapi->set_sampler_parameters(i, false, 0, 0, false);
     ge_mip_active = mip;
     node->second.hd_bytes = uint32_t(hd_textures::ahead::gl_bytes(size.width, size.height));
     node->second.hd_scale_s = float(size.width) / float(tile.width);

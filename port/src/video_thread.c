@@ -7,6 +7,11 @@
  */
 #ifdef GE_VIDEO
 #include "video_internal.h"
+#include "port_lockstep.h"   /* LP64-006: lockstep keeps the render thread off */
+#if defined(__APPLE__)
+#include "port_macos.h"
+#include <TargetConditionals.h>
+#endif
 
 /* ==== Render-submit pipelining (optimisation-inventory item 15) ====
  *
@@ -51,6 +56,7 @@ static SDL_Condition *s_RtCondSlot;   /* slot emptied - submitter may refill */
 static SDL_Condition *s_RtCondDone;   /* a frame finished (swap returned) - wakes the pump's vsync lock */
 static struct PortRtTask s_RtTask;
 static s32 s_RtTaskPending;
+static s32 s_RtExecuting;
 static s32 s_RtCompleted;        /* finished frames not yet drained by the pump */
 static s32 s_RtQuit;
 static s32 s_RtActive;
@@ -71,6 +77,12 @@ static int portRenderThreadProc(void *arg)
     extern uint32_t gfx_ge_aspect_pin;
 
     (void) arg;
+#if defined(_WIN32) && !defined(GE_XBOX)
+    {   /* FORK-094: a freeze's report names where this thread is, too */
+        extern void portStallWatchThread(const char *name, const int *busy);
+        portStallWatchThread("ge-render", &s_RtExecuting);
+    }
+#endif
 #if defined(_WIN32) && !defined(GE_XBOX)
     {
         extern void portCrashNoteRenderThread(void);   /* crash_handlers.c: the stall dump samples this thread too */
@@ -96,6 +108,7 @@ static int portRenderThreadProc(void *arg)
         }
         t = s_RtTask;
         s_RtTaskPending = 0;
+        s_RtExecuting = 1;
         SDL_SignalCondition(s_RtCondSlot);
         SDL_UnlockMutex(s_RtMtx);
 
@@ -115,6 +128,7 @@ static int portRenderThreadProc(void *arg)
         gfx_end_frame();
 
         SDL_LockMutex(s_RtMtx);
+        s_RtExecuting = 0;
         s_RtCompleted++;
         if (s_RtCondDone != NULL)
         {
@@ -179,6 +193,19 @@ s32 portRenderDrainCompletions(void)
     return n;
 }
 
+/* No renderer may retain a pointer into the world while it is replaced.
+ * Leave completion accounting to the regular scheduler pump. */
+void portRenderStateBarrier(void)
+{
+    if (!s_RtActive || !s_RtMtx) return;
+    SDL_LockMutex(s_RtMtx);
+    while (s_RtTaskPending || s_RtExecuting) {
+        if (s_RtCondDone) SDL_WaitCondition(s_RtCondDone,s_RtMtx);
+        else { SDL_UnlockMutex(s_RtMtx); SDL_Delay(1); SDL_LockMutex(s_RtMtx); }
+    }
+    SDL_UnlockMutex(s_RtMtx);
+}
+
 /* vsync lock: the wait below can sleep (its condvar exists) - without it the
  * pump would spin instead of sleeping, so no lock */
 s32 portRenderCanWaitCompletion(void)
@@ -210,7 +237,11 @@ s32 portRenderWaitCompletion(u32 ms)
 /* atexit: registered after videoSaveWindowIni so it runs before it, joining the
  * render thread before teardown. Never join ourselves: a render-side
  * sysFatalError is ge-render's own exit(1), and on Windows that wait never
- * returns and hangs the watchdog's _exit(3) and the close box. */
+ * returns and hangs the close box.
+ *
+ * On Windows the join has already happened by then (FORK-132,
+ * portRenderThreadStopBeforeExit below), and this finds no thread: inside
+ * exit() it is too late twice over. */
 static void portRenderThreadStop(void)
 {
     if (s_RtThread == NULL)
@@ -226,8 +257,19 @@ static void portRenderThreadStop(void)
     SDL_LockMutex(s_RtMtx);
     s_RtQuit = 1;
     SDL_SignalCondition(s_RtCondTask);
+#if PORT_PLAY_HARNESS
+    /* LP64-006 Task 16: a join that never returns leaves the render thread's
+     * state as the log's last line; flushed, as the process may be killed. */
+    printf("ge: video: render thread stop: waiting (state pending=%d executing=%d completed=%d)\n",
+           (int) s_RtTaskPending, (int) s_RtExecuting, (int) s_RtCompleted);
+    fflush(stdout);
+#endif
     SDL_UnlockMutex(s_RtMtx);
     SDL_WaitThread(s_RtThread, NULL);
+#if PORT_PLAY_HARNESS
+    printf("ge: video: render thread stop: joined\n");
+    fflush(stdout);
+#endif
     s_RtThread = NULL;
     s_RtActive = 0;
 }
@@ -248,13 +290,226 @@ void portRenderThreadStopForExit(void)
     portRenderThreadStop();
 }
 
+#ifdef PORT_WRAP_EXIT /* Windows: set with the link line's --wrap=exit (CMakeLists.txt) */
+/**
+ * FORK-132: join the render thread before exit() starts. main.c's
+ * __wrap_exit calls this ahead of the C runtime's exit on Windows.
+ *
+ * The join in the atexit list above came too late there, in two ways:
+ *  - exit() runs its handlers newest first, so the destructor of every C++
+ *    static first used after the render thread started (the HD pack's index,
+ *    built in that thread's first frames) ran before the join, under a frame
+ *    still reading it: an access violation on ge-render;
+ *  - the Windows C runtime holds its exit lock while the handlers run, and
+ *    atexit() takes the same lock. A frame that first used such a static
+ *    during the join waited for the lock the joining thread held, and the
+ *    game never left.
+ * Joined out here, the frame in flight finishes with every static alive and
+ * the lock free. The first caller joins; an exit() from the render thread
+ * itself returns at once, as above.
+ */
+void portRenderThreadStopBeforeExit(void)
+{
+    static SDL_AtomicInt entered;
+
+    if (SDL_CompareAndSwapAtomicInt(&entered, 0, 1))
+    {
+        portRenderThreadStop();
+    }
+}
+#endif
+
+#if defined(__APPLE__)
+/**
+ * MAC-002 Task 8, a test run's hook. With GE_WINDOW_EXERCISE=N set, every N
+ * pumps the window changes the way a player changes it, on the main thread
+ * while the render thread goes on drawing: a larger size, the first size
+ * again, fullscreen, windowed again. A hang between the two threads, or a
+ * report from Xcode's Main Thread Checker, then shows in a run with no one at
+ * the keyboard. GE_WINDOW_EXERCISE_QUIT=K also quits right after the Kth
+ * change, the case where the exit's join of the render thread meets a change
+ * that thread has not taken yet. Unset, it costs one getenv at the first pump.
+ *
+ * MAC-003 Task 10: with GE_WINDOW_EXERCISE_SYSTEM=1 as well, the changes are
+ * a size of 800x600, then the system's own fullscreen toggle twice (in and
+ * out, what the green button sends), each once; then the exercise stops.
+ * That toggle is the system's, not SDL's, so the game has to notice it as it
+ * does a player's click; a hidden window is never sent it (port_macos.h).
+ */
+static void videoMacSystemExercise(unsigned int change)
+{
+    extern SDL_Window *gfx_sdl_get_window(void); /* gfx_sdl2.cpp's; no C header declares it */
+    SDL_SysWMinfo info;
+
+    if (change == 1)
+    {
+        portConLogf("ge: window exercise: %u size 800x600\n", change);
+        gfx_sdl.set_dimensions(800, 600, 120, 120);
+        return;
+    }
+    portConLogf("ge: window exercise: %u the system's fullscreen toggle\n", change);
+#if TARGET_OS_TV
+    /* TV-002: a tvOS window is always the whole screen; nothing to toggle. */
+    (void) info;
+#else
+    SDL_VERSION(&info.version);
+    portMacWindowToggleFullScreen(SDL_GetWindowWMInfo(gfx_sdl_get_window(), &info) ? (void *) info.info.cocoa.window
+                                                                                     : NULL);
+#endif
+    if (change == 3)
+    {
+        portConLogf("ge: window exercise: done (the system's changes are made once)\n");
+    }
+}
+
+void portMacWindowExercise(void)
+{
+    static int period = -1;
+    static int quitAfter;
+    static int systemToggle;
+    static unsigned int pumps, step;
+
+    if (period < 0)
+    {
+        const char *e = getenv("GE_WINDOW_EXERCISE");
+        const char *q = getenv("GE_WINDOW_EXERCISE_QUIT");
+        const char *s = getenv("GE_WINDOW_EXERCISE_SYSTEM");
+
+        period = (e != NULL) ? atoi(e) : 0;
+        if (period < 0)
+        {
+            period = 0;
+        }
+        quitAfter = (q != NULL) ? atoi(q) : 0;
+        systemToggle = s != NULL && SDL_strcmp(s, "1") == 0;
+        if (period > 0)
+        {
+            portConLogf("ge: window exercise: a change every %d pumps%s\n", period,
+                        systemToggle ? ", fullscreen by the system's toggle" : "");
+        }
+    }
+    if (period <= 0 || !s_VideoInitDone || (systemToggle && step >= 3) || (++pumps % (unsigned int) period) != 0)
+    {
+        return;
+    }
+    if (systemToggle)
+    {
+        videoMacSystemExercise(++step);
+    }
+    else switch (step++ % 4)
+    {
+        case 0:
+            portConLogf("ge: window exercise: %u size 800x600\n", step);
+            gfx_sdl.set_dimensions(800, 600, 120, 120);
+            break;
+        case 1:
+            portConLogf("ge: window exercise: %u size 640x480\n", step);
+            gfx_sdl.set_dimensions(640, 480, 100, 100);
+            break;
+        case 2:
+            portConLogf("ge: window exercise: %u fullscreen\n", step);
+            gfx_sdl.set_fullscreen(true);
+            break;
+        default:
+            portConLogf("ge: window exercise: %u windowed\n", step);
+            gfx_sdl.set_fullscreen(false);
+            break;
+    }
+    if (quitAfter > 0 && step == (unsigned int) quitAfter)
+    {
+        /* GE_WINDOW_EXERCISE_QUIT=K: quit as soon as the Kth change is asked
+         * for, before the window's events are pumped again, so the exit joins
+         * the render thread while the change is still on its way to it. */
+        portConLogf("ge: window exercise: quitting after change %u\n", step);
+        exit(0);
+    }
+}
+
+#if defined(GE_SAVE_TRANSFER)
+#define MAC_SAVE_PROBE_FRAME 300u
+#define MAC_SAVE_PROBE_REPORT_FRAMES 120u
+/**
+ * MAC-003 Task 7, a test run's hook beside the window exercise. With
+ * GE_SAVE_TRANSFER_PROBE=export (or =import) set, the first pump from frame
+ * 300 on asks for the save transfer once, as the file-select screen's Export
+ * and Import buttons do: on the main thread, between two frames, while the
+ * render thread has the last one. No script can press those buttons, and
+ * the file panel they open (port_macos_panel.c) has to be seen over the
+ * game with that thread running. 120 frames after the request returns, one
+ * line says whether the window took the keys back and what the pointer's
+ * hide count was set to. A file panel is on the screen whatever hides the
+ * window, so no automated run sets this: scripts/port/macos.md has the
+ * announced, visible check. Unset, it costs one getenv at the first pump.
+ */
+void portMacSaveTransferProbe(void)
+{
+    extern u32 g_PortFramesPumped;
+    extern void portSaveTransferRequest(int exporting);
+    extern int portMacSaveTransferProbeKind(const char *maybeValue);
+    extern int portMacPointerIsHidden(void);
+    extern SDL_Window *gfx_sdl_get_window(void);
+    static int kind = -2; /* -2: GE_SAVE_TRANSFER_PROBE not read yet */
+    static int asked;
+    static u32 reportAt;
+
+    if (kind == -2)
+    {
+#if TARGET_OS_TV
+        kind = -1; /* TV-002: tvOS has no file panel (port_macos_panel.c) to probe */
+#else
+        kind = portMacSaveTransferProbeKind(getenv("GE_SAVE_TRANSFER_PROBE"));
+#endif
+        if (kind >= 0)
+        {
+            portConLogf("ge: save transfer probe: %s at frame %u\n", kind ? "export" : "import", MAC_SAVE_PROBE_FRAME);
+        }
+    }
+    if (kind < 0 || !s_VideoInitDone)
+    {
+        return;
+    }
+    if (!asked)
+    {
+        if (g_PortFramesPumped < MAC_SAVE_PROBE_FRAME)
+        {
+            return;
+        }
+        asked = 1;
+        portConLogf("ge: save transfer probe: asking for the %s (frame %u)\n", kind ? "export" : "import",
+                    g_PortFramesPumped);
+        portSaveTransferRequest(kind);
+        portConLogf("ge: save transfer probe: the request returned\n");
+        reportAt = g_PortFramesPumped + MAC_SAVE_PROBE_REPORT_FRAMES;
+        return;
+    }
+    if (reportAt != 0 && g_PortFramesPumped >= reportAt)
+    {
+        const Uint32 flags = SDL_GetWindowFlags(gfx_sdl_get_window());
+
+        reportAt = 0;
+        portConLogf("ge: save transfer probe: %u frames on: window focused=%d fullscreen=%d pointer hidden=%d\n",
+                    MAC_SAVE_PROBE_REPORT_FRAMES, (flags & SDL_WINDOW_INPUT_FOCUS) != 0,
+                    (flags & SDL_WINDOW_FULLSCREEN) != 0, portMacPointerIsHidden());
+    }
+}
+#endif
+#endif
+
 /* the [display] render_thread rule, one copy: -1 auto = ON when tickhz != 60 */
 static s32 portRenderThreadWanted(void)
 {
+#ifdef __EMSCRIPTEN__
+    return 0; /* No SharedArrayBuffer/COOP/COEP requirement for the Pages target. */
+#else
     const char *e = getenv("GE_RENDERTHREAD");
     s32 mode = (e != NULL) ? atoi(e) : s_CfgRenderThread;
 
+    if (portLockstep())
+    {
+        return 0; /* one thread: the pump's retraces follow the game's frames */
+    }
     return (mode == 1) || (mode != 0 && portTickHz() != 60);
+#endif
 }
 
 /* called from the tail of videoInit, after every init-time GL call - and

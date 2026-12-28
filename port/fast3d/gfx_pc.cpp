@@ -2,7 +2,7 @@
 
 #include <cmath>
 #include "port_util.h"
-#include <cstdint>
+#include <cinttypes> /* <cstdint>, plus PRIxPTR for the DL jump ring */
 #include <cstdlib>
 #include <cstring>
 #include <cassert>
@@ -36,16 +36,44 @@
 #endif
 #include <PR/gbi.h>
 #include "gbiex_compat.h" // PD EXT opcodes/bits absent from GE's gbi.h
+#include "hud_text_offset.h"
+#include "hud_touch_clearance.h"
 
 #include "platform.h"
-
+#include "platform_info.h" /* IS_64_BIT; on a blank line, so assert() line numbers stay */
 #include "gfx_pc.h"
+#include "open_fonts.h" /* FORK-050: open-font MSDF glyphs */
+#include "enhanced_fonts.h" /* FORK-052: player-installed Enhanced font masks */
+#include "hd_glyphs.h"      /* FORK-100: fork-drawn HD glyph masks */
+#include "gfx_shiny.h" /* FORK-058: Richer Reflections, Gun Glint */
 #include "gfx_cc.h"
 #include "gfx_window_manager_api.h"
 #include "gfx_rendering_api.h"
 #include "gfx_screen_config.h"
 #include "port_fonts.h" /* the player's own fonts in place of the cart's */
 #include "port_hostptr.h" /* PORT_IS_HOST_ADDR: the Xbox image sits below 0x10000000 */
+#include "port_graphics_render.h" /* FORK-082: Tone Mapping, HDR Output, Gun and Hands */
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+extern "C" float gfx_sdl_mac_edr_peak(void); /* gfx_sdl2.cpp (MAC-007, TV-006): HDR Output's peak on a Mac or an Apple TV */
+#endif
+#include "port_weapon_images.h"
+#include "port_icon_decode.h"
+#include "../web/sampler.h" /* GE_SHADER_BORDER: the browser and tvOS */
+#ifdef GE_SHADER_BORDER
+extern "C" bool gfx_opengl_web_sampler_flags_changed(int tile, bool linear_filter, uint32_t cms, uint32_t cmt);
+extern "C" void gfx_opengl_web_sampler_sync(void);
+#endif
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+#include "hd_textures.h" /* FORK-053: player-installed HD texture packs */
+#endif
+#include "port_gfxwords.h" /* GFX_W0, GFX_OP, GFX_W1_DATA (LP64-003); on a blank line, as above */
+#include "port_icon_cache.h"
+#include "rect_fractions.h" /* FORK-052: a rect's corner fractions are its own */
+static const uint8_t *gfx_weapon_image(int item) { return portIconPixels(item); }
+/* FORK-019: the in-process icon stage's render size, the worker's window */
+#define GE_ICON_STAGE_WIDTH 2048u
+#define GE_ICON_STAGE_HEIGHT 1536u
 
 #include "gfx_pc_internal.h"
 
@@ -84,10 +112,30 @@ extern "C" void gfx_init(const GfxInitSettings *settings) {
     gfx_rapi = settings->rapi;
     gfx_wapi->init(&settings->window_settings);
     gfx_rapi->init();
+#ifdef __APPLE__
+    /* MAC-002: the settings are the window's size in points; the framebuffer
+     * is in pixels, more than one a point on a Retina display, so the first
+     * one is sized from the drawable, as every later frame's is. */
+    uint32_t first_width = settings->window_settings.width, first_height = settings->window_settings.height;
+    {
+        uint32_t drawable_width = 0, drawable_height = 0;
+        int32_t window_x = 0, window_y = 0;
+        gfx_wapi->get_dimensions(&drawable_width, &drawable_height, &window_x, &window_y);
+        if (drawable_width > 0 && drawable_height > 0) {
+            first_width = drawable_width;
+            first_height = drawable_height;
+        }
+    }
+    gfx_rapi->update_framebuffer_parameters(0, first_width, first_height, 1, false, true, true, true);
+    gfx_current_dimensions.internal_mul = 1;
+    gfx_current_game_window_viewport.width = gfx_current_dimensions.width = first_width;
+    gfx_current_game_window_viewport.height = gfx_current_dimensions.height = first_height;
+#else
     gfx_rapi->update_framebuffer_parameters(0, settings->window_settings.width, settings->window_settings.height, 1, false, true, true, true);
     gfx_current_dimensions.internal_mul = 1;
     gfx_current_game_window_viewport.width = gfx_current_dimensions.width = settings->window_settings.width;
     gfx_current_game_window_viewport.height = gfx_current_dimensions.height = settings->window_settings.height;
+#endif
     game_framebuffer = gfx_rapi->create_framebuffer();
     game_framebuffer_msaa_resolved = gfx_rapi->create_framebuffer();
 
@@ -122,14 +170,63 @@ extern "C" uint32_t gfx_real_window_width;  /* the real window width while a pil
 uint32_t gfx_real_window_width = 0;
 
 extern "C" void gfx_start_frame(void) {
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    ge_hd_start_frame(); /* FORK-053 */
+#endif
+    s_GeHudAmmoSlot = 0; /* FORK-053: a tag never outlives its frame's ammo draw */
+    ge_stat_cache_entries = (uint32_t) gfx_texture_cache.map.size();
+    ge_stat_free_ids = (uint32_t) gfx_texture_cache.free_texture_ids.q.size();
+    s_GeViewmodel = false;
+    s_GeRoomSeams = false; /* FORK-086 */
+    s_GeNearDepth = 1.0f; /* FORK-101 */
+    s_GeViewmodelLight[0] = s_GeViewmodelLight[1] = s_GeViewmodelLight[2] = 1.0f; /* FORK-082 */
+    s_GeShinyItem = 0;
+    s_GeGlint = s_GeGlintBlock = false;
+    s_GeGlintAds = 0.0f;
+    s_GeGlass = 0; /* FORK-066 */
+    s_GeGlassCubeDue = false; /* PERF(FORK-130) */
+    roc_env_frame_reset(); /* FORK-058 prototype */
+    if (s_GeShinyBloom) { /* FORK-058: a span never closed: stop mirroring, draw no glow */
+        gfx_rapi->bloom_end(1.0f, 0.0f, 0.0f, 1);
+        s_GeShinyBloom = false;
+    }
+    if (s_GeShinyEnv) { /* FORK-058: likewise for the screen reflection */
+        gfx_rapi->env_end();
+        s_GeShinyEnv = false;
+    }
+    gfx_shiny::start_frame(); /* FORK-058 */
+    static uint32_t previous_fonts = ~0u;
+    const uint32_t fonts = gfx_sharp_fonts | (gfx_enhanced_fonts << 1);
+    if (previous_fonts != fonts) { /* FORK-050, FORK-052: rebind glyph textures */
+        gfx_flush();
+        rdp.textures_changed[0] = rdp.textures_changed[1] = true;
+        ++ge_state_serial;
+        previous_fonts = fonts;
+    }
     gfx_line_mode = (gfx_line_mode_req.load() != 0 && gfx_framebuffers_enabled) ? 1u : 0u;
-    gfx_msaa_level = gfx_line_mode ? std::max<uint32_t>(gfx_msaa_user, 4u) : gfx_msaa_user;
+    const bool intro_logo = gfx_intro_logo_req.load() != 0 && gfx_framebuffers_enabled; /* FORK-054 */
+    gfx_msaa_level = (gfx_line_mode || intro_logo) ? std::max<uint32_t>(gfx_msaa_user, 4u) : gfx_msaa_user;
     gfx_n64_aa = gfx_line_mode ? 1u : gfx_n64_aa_user;
+    /* FORK-019: the in-process icon stage captures single-sampled frames */
+    const bool icon_stage = portIconStageActive() && gfx_framebuffers_enabled;
+    if (icon_stage) {
+        gfx_msaa_level = 1;
+        gfx_n64_aa = 0;
+    }
     if (!gfx_async_mode) { /* async: the main thread pumps events via gfx_poll_events */
         gfx_wapi->handle_events();
     }
     gfx_wapi->get_dimensions(&gfx_current_window_dimensions.width, &gfx_current_window_dimensions.height,
                              &gfx_current_window_position_x, &gfx_current_window_position_y);
+    /* FORK-019: the in-process icon stage renders as if the window were the
+     * worker's 2048x1536 (4:3), whatever the real one (a browser canvas), so
+     * no aspect handling - pillarbox, widescreen projection, 2D pins - differs
+     * from the worker's; it draws to the game framebuffer (below), and what
+     * reaches the hidden window does not matter. */
+    if (icon_stage) {
+        gfx_current_window_dimensions.width = GE_ICON_STAGE_WIDTH;
+        gfx_current_window_dimensions.height = GE_ICON_STAGE_HEIGHT;
+    }
 
     if (gfx_current_window_dimensions.height == 0) {
         // Avoid division by zero
@@ -160,6 +257,17 @@ extern "C" void gfx_start_frame(void) {
             g_GfxPresentW = (int) w43;
         }
     }
+#ifdef GE_POSE_LAB
+    /* FORK-113, Pose Lab builds only: the whole picture moves right, at its
+     * full width, so the lab's panel has the left of the window. What passes
+     * the window's right edge is cut off. */
+    if (const int shift = g_GfxPresentW == 0 ? portPoseLabSceneShift((int) gfx_current_window_dimensions.width,
+                                                                      (int) gfx_current_window_dimensions.height) : 0) {
+        gfx_current_game_window_viewport.x = (int16_t) shift;
+        g_GfxPresentX = shift;
+        g_GfxPresentW = (int) gfx_current_window_dimensions.width;
+    }
+#endif
 
     gfx_current_dimensions = gfx_current_window_dimensions;
 
@@ -173,7 +281,7 @@ extern "C" void gfx_start_frame(void) {
     /* Low Res setting is a line count: 240 "HW" (the original setting), 480,
      * 720, 1080, or 0 for the window's own resolution. It is only ever a
      * downscale, so a window shorter than the setting renders at the window. */
-    if (gfx_low_res != 0 && gfx_framebuffers_enabled && gfx_current_window_dimensions.height > gfx_low_res) {
+    if (gfx_low_res != 0 && gfx_framebuffers_enabled && !icon_stage && gfx_current_window_dimensions.height > gfx_low_res) {
         const uint32_t lines = gfx_low_res;
         uint32_t w = (uint32_t) std::lround((float) lines * gfx_current_window_dimensions.aspect_ratio);
         w &= ~1u; /* even width keeps the blit clean */
@@ -210,7 +318,7 @@ extern "C" void gfx_start_frame(void) {
 
     bool different_size = gfx_current_dimensions.width != gfx_current_game_window_viewport.width ||
                           gfx_current_dimensions.height != gfx_current_game_window_viewport.height;
-    if (gfx_framebuffers_enabled && (different_size || gfx_msaa_level > 1)) {
+    if (gfx_framebuffers_enabled && (different_size || gfx_msaa_level > 1 || icon_stage)) {
         game_renders_to_framebuffer = true;
         if (different_size) {
             /* opengl_invert_y = FALSE: invert_y flips rendered geometry per
@@ -247,6 +355,9 @@ uint32_t num_dls = 0;
 
 extern "C" unsigned long long g_PortGfxRunT0Us = 0; /* hitchlog.c: this frame's gfx_run start (gfx_sdl3.cpp) */
 
+#ifdef __EMSCRIPTEN__
+extern "C" void gfx_sdl_web_swap_buffers_begin(void); /* gfx_sdl3.cpp, PERF(FORK-130) */
+#endif
 extern "C" void gfx_run(Gfx* commands) {
     const std::chrono::steady_clock::time_point ge_run_t0 = std::chrono::steady_clock::now();
     g_PortGfxRunT0Us = portProfNow();
@@ -259,6 +370,7 @@ extern "C" void gfx_run(Gfx* commands) {
     } ge_run_timer{ ge_run_t0 };
 
     ++num_dls;
+    s_GeHwLoadFill = portHwLoadWanted() != 0; /* GE HW pacing: one answer for the whole frame (FORK-112) */
     {
         static int hwcal = -1;
         if (hwcal < 0) {
@@ -273,6 +385,10 @@ extern "C" void gfx_run(Gfx* commands) {
     s_GeRectFracPending = false;
 
     // puts("New frame");
+    s_GeTextPixelOffset = {0, 0};
+    s_GeTextOutline = false;
+    s_GeHudClearSlot = PORT_HUD_CLEAR_NONE; /* an unclosed bracket's box is dropped */
+    s_GeHudClearDrop = 0.f;
 
     if (!gfx_wapi->start_frame()) {
         dropped_frame = true;
@@ -296,6 +412,9 @@ extern "C" void gfx_run(Gfx* commands) {
     gfx_rapi->start_draw_to_framebuffer(game_renders_to_framebuffer ? game_framebuffer : 0,
                                         (float)gfx_current_dimensions.height / SCREEN_HEIGHT);
     gfx_shader_prewarm_step();
+#if defined(__APPLE__) && !TARGET_OS_TV
+    gfx_opengl_pipelines_ahead(gfx_room_cache == 2, gfx_room_cache == 2 && !roc_env_only); /* FORK-134: gfx_mac_pipelines.inl */
+#endif
     ge_texchurn_report();
     /* clear DEPTH here too: gfx_dp_fill_rectangle swallows the game's own
      * z-buffer clear rects on the assumption the frame clear handled depth
@@ -348,16 +467,25 @@ extern "C" void gfx_run(Gfx* commands) {
     }
 
     gfx_ge_con2d_set(0, 0);   /* whatever the list left: the frame's own space */
+    gfx_icon_stage_capture();
     if (game_renders_to_framebuffer) {
         if (s_PwFrame) {
             gfx_present_player_windows();
         } else {
-            gfx_present_game_fb();
+            gfx_present_or_blank();
         }
     }
 
     gfx_rapi->end_frame();
+#ifdef __EMSCRIPTEN__
+    /* PERF(FORK-130): the swap pauses for the page, and the browser build's
+     * pause instrumentation follows direct calls only, so this one is direct
+     * (gfx_sdl2.cpp; -DGE_WEB_ASYNCIFY_INDIRECT=ON instruments every
+     * function again, and this call is right in that build too). */
+    gfx_sdl_web_swap_buffers_begin();
+#else
     gfx_wapi->swap_buffers_begin();
+#endif
     { /* The upload path no longer asks glGetError per texture (gfx_opengl.cpp
        * upload_texture). Every ~2 s one check, right after the swap is queued (at the top of
        * a frame it waited a whole refresh, 8.3 ms measured; here the render
@@ -385,6 +513,25 @@ extern "C" void gfx_run(Gfx* commands) {
             }
         }
     }
+}
+
+/* FORK-019: an in-process icon stage frame tagged for capture is read from
+ * the frame it rendered into (the 2048x1536 game framebuffer, or the window
+ * when that is the same size) before it is presented; the worker process
+ * reads its window instead (gfx_sdl2.cpp). */
+extern "C" void gfx_opengl_read_framebuffer_rgb(int fb_id, uint32_t width, uint32_t height, uint8_t* rgb);
+static void gfx_icon_stage_capture(void) {
+    extern int ge_weapon_icon_capture; /* gfx_sdl2.cpp */
+    const int capture = ge_weapon_icon_capture;
+    if (capture == 0 || !portIconStageActive()) {
+        return;
+    }
+    ge_weapon_icon_capture = 0;
+    const uint32_t w = gfx_current_dimensions.width, h = gfx_current_dimensions.height;
+    static std::vector<uint8_t> rgb;
+    rgb.resize((size_t) w * h * 3);
+    gfx_opengl_read_framebuffer_rgb(game_renders_to_framebuffer ? game_framebuffer : 0, w, h, rgb.data());
+    portIconWorkerCapture(capture >> 8, capture & 15, (int) w, (int) h, rgb.data());
 }
 
 /* the framebuffer-rendered frame onto the window: at the frame's end, or early
@@ -535,6 +682,19 @@ static void gfx_present_player_windows(void) {
     }
 }
 
+/* FORK-019: the in-process icon stage's frames never reach the window; on
+ * the Apple TV, where nothing covered them, every gun flickered onto the
+ * screen on black and white. The window is cleared to black instead and the
+ * capture still reads the game framebuffer. */
+static void gfx_present_or_blank(void) {
+    if (!portIconStageBusy()) {
+        gfx_present_game_fb();
+        return;
+    }
+    gfx_rapi->start_draw_to_framebuffer(0, 1);
+    gfx_rapi->clear_framebuffer(true, true);
+}
+
 static void gfx_ge_con2d_set(uint32_t w, uint32_t h) {
     if (w != 0 && h != 0 && !gfx_ge_con2d) {
         if (game_renders_to_framebuffer) {
@@ -543,7 +703,7 @@ static void gfx_ge_con2d_set(uint32_t w, uint32_t h) {
             if (s_PwFrame) {
                 gfx_present_player_windows();
             } else {
-                gfx_present_game_fb();
+                gfx_present_or_blank();
             }
             game_renders_to_framebuffer = false;
             gfx_current_dimensions = gfx_current_window_dimensions;
@@ -607,6 +767,10 @@ extern "C" void gfx_set_aa(uint32_t msaa_level, uint32_t n64_aa) {
 
 extern "C" void gfx_set_line_mode(int32_t on) {
     gfx_line_mode_req.store(on ? 1 : 0);
+}
+
+extern "C" void gfx_set_intro_logo_aa(int32_t on) { /* FORK-054 */
+    gfx_intro_logo_req.store(on ? 1 : 0);
 }
 
 static void gfx_set_texture_filter_now(enum FilteringMode mode) {

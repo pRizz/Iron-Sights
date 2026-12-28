@@ -61,6 +61,12 @@ static inline void *seg_addr_checked(void *p, uint32_t w1) {
 /* A DL word is 32-bit on every host (Gwords); widening it is exact because
  * host pointers are pinned below 0x80000000. */
 static inline void *seg_addr(uint32_t w1) {
+#if IS_64_BIT
+    /* PORT (LP64-003): a host pointer has a non-zero upper half and is never a segment word */
+    if (PORT_IS_HOST_ADDR(w1)) {
+        return (void *)(uintptr_t)w1; /* UPS-002: w1 is upstream's 32-bit word */
+    }
+#endif
     // PD's tagged form: segmented addresses carry bit 0 (their asset
     // preprocessor stamps it).
     if (w1 & 1) {
@@ -100,7 +106,7 @@ extern "C" {
 #define DL_JUMP_RING_LEN 512
 static struct DlJumpEntry {
     const Gfx* cmd;
-    uint32_t w0, w1;
+    uintptr_t w0, w1; /* Gfx words: w1 holds a pointer at 64 bits */
 } s_DlJumpRing[DL_JUMP_RING_LEN];
 static uint32_t s_DlJumpRingIdx;
 
@@ -167,11 +173,144 @@ static void gfx_run_noop_tag(const Gfx* cmd) {
             s_GeFontGlyph = (cmd->words.w1 >> 8) & 0xFFFFu;
             rdp.textures_changed[0] = true;   /* a letter and its outline share the cart's pixels */
         }
+    } else if ((cmd->words.w1 >> 24) == 0x5Du) {
+        /* an outline glyph on / off (textrelated.c PORT_TEXT_OUTLINE) */
+        s_GeTextOutline = (cmd->words.w1 & 1u) != 0;
+    } else if ((cmd->words.w1 >> 24) == 0x5Bu) {
+        /* FORK-053: HUD ammo icon slot + 1, 0 = none (port_hud_ammo.c) */
+        s_GeHudAmmoSlot = (uint8_t) (cmd->words.w1 & 0xFFu);
+    } else if ((cmd->words.w1 >> 24) == 0x5Cu) {
+        /* FORK-053: first-person weapon span on / off (port_hud_ammo.c) */
+        s_GeViewmodel = (cmd->words.w1 & 1u) != 0;
+    } else if ((cmd->words.w1 >> 24) == 0x60u) {
+        /* FORK-058 prototype: the level's sky colour (port_shiny.c) */
+        s_GeSkyRGB[0] = (uint8_t)(cmd->words.w1 >> 16);
+        s_GeSkyRGB[1] = (uint8_t)(cmd->words.w1 >> 8);
+        s_GeSkyRGB[2] = (uint8_t)cmd->words.w1;
+    } else if ((cmd->words.w1 >> 24) == 0x62u) {
+        /* FORK-058: the glint span's ADS blend, 0-255 (port_shiny.c) */
+        s_GeGlintAds = (float)(cmd->words.w1 & 0xFFu) / 255.0f;
+    } else if ((cmd->words.w1 >> 24) == 0x61u) {
+        /* FORK-058: a draw that never takes the glint (sleeve, native hand) */
+        gfx_flush();
+        s_GeGlintBlock = (cmd->words.w1 & 1u) != 0;
+    } else if ((cmd->words.w1 >> 24) == 0x64u) {
+        /* FORK-075: long-gun painter's order on / off (ads_hands.c) */
+        gfx_flush();
+        s_GeGunPainter = (cmd->words.w1 & 1u) != 0;
+        ge_state_serial++; /* the depth state derives from it */
+    } else if ((cmd->words.w1 >> 24) == 0x65u) {
+        /* FORK-077: bullet-hole / scorch span on / off (port_bullet_rooms.c) */
+        gfx_flush(); /* draws before the tag belong outside the span */
+        gfx_ge_dec_window = (cmd->words.w1 & 1u) != 0;
+#ifdef GE_POSE_LAB
+    } else if ((cmd->words.w1 >> 24) == 0x6Bu) {
+        gfx_pose_lab_screen_map(); /* FORK-113: where the gun pass lands, for the lab's handles */
+#endif
+    } else if ((cmd->words.w1 >> 24) == 0x6Au) {
+        /* FORK-110: Enemy X-Ray pass (port_wallhack_xray.c) */
+        gfx_flush(); /* a batch is drawn in the pass it was built in */
+        gfx_ge_xray = (int)(cmd->words.w1 & 3u);
+    } else if ((cmd->words.w1 >> 24) == 0x68u) {
+        /* FORK-086: a room's opaque list on / off (port_room_seams.c);
+         * it only adds triangles to the batch, so nothing to flush */
+        const int stage = (int) ((cmd->words.w1 >> 11) & 0xFFu);
+        GfxSeamRoom& room = s_SeamRooms[(cmd->words.w1 >> 1) & 0x3FFu];
+        s_GeRoomSeams = (cmd->words.w1 & 1u) != 0;
+        s_SeamRoom = (int) ((cmd->words.w1 >> 1) & 0x3FFu);
+        if (stage != s_SeamStage) { /* another level: its rooms are new */
+            for (GfxSeamRoom& r : s_SeamRooms) {
+                r.state = 0;
+                r.edges.clear();
+            }
+            s_SeamStage = stage;
+        }
+        if (s_GeRoomSeams && room.state == 0) {
+            room.state = 1; /* learn its edges during this draw */
+        } else if (!s_GeRoomSeams && room.state == 1) {
+            room.state = 2;
+        }
+    } else if ((cmd->words.w1 >> 24) == 0x69u) {
+        /* FORK-101: Near Depth on / off for this world view (port_near_depth.c);
+         * it only changes the floats later triangles emit, so nothing to flush */
+        s_GeNearDepth = (cmd->words.w1 & 1u) != 0 ? gfx_near_depth_scale() : 1.0f;
+    } else if ((cmd->words.w1 >> 24) == 0x63u) {
+        /* FORK-066: glass span, kind or 0 (port_glass.c) */
+        gfx_flush(); /* draws before the tag belong outside the span */
+        gfx_glass_span((uint8_t)(cmd->words.w1 & 0xFFu));
+    } else if ((cmd->words.w1 >> 24) == 0x5Eu) {
+        /* FORK-058: shiny weapon span, item or 0 (port_shiny.c) */
+        gfx_flush(); /* draws before the tag belong outside the span */
+        s_GeShinyItem = (uint8_t) (cmd->words.w1 & 0xFFu);
+        /* the ordinary firearms take only the glint, never the shiny paths */
+        s_GeGlint = gfx_shiny::glint_on(s_GeShinyItem);
+        if (s_GeShinyItem >= 4 && s_GeShinyItem <= 17) s_GeShinyItem = 0; /* ITEM_WPPK..ITEM_SNIPERRIFLE */
+        s_GeShinyLook = gfx_shiny::applies(s_GeShinyItem);
+        const bool scene_on = gfx_shiny::screen_applies(s_GeShinyItem);
+        if (!s_GeShinyLook && !scene_on) s_GeShinyItem = 0; /* this gun keeps the stock look */
+        gfx_shiny::Bloom glow;
+        if (s_GeShinyItem && s_GeShinyLook && !s_GeShinyBloom && gfx_rapi->bloom_begin
+            && gfx_shiny::bloom(&glow)) {
+            gfx_rapi->bloom_begin();
+            s_GeShinyBloom = true;
+        } else if (!s_GeShinyItem && s_GeShinyBloom) {
+            if (!gfx_shiny::bloom(&glow)) glow.strength = 0.0f; /* switched off mid-span */
+            gfx_rapi->bloom_end(glow.threshold, glow.strength, glow.radius, glow.passes);
+            s_GeShinyBloom = false;
+        }
+        gfx_shiny::Screen scene;
+        if (s_GeShinyItem && scene_on && !s_GeShinyEnv && gfx_rapi->env_begin && gfx_shiny::screen(&scene)) {
+            /* FORK-058 prototype: the level itself (a cube from the room cache), else the screen */
+            const bool map = scene.map_size > 0 && roc_env_cube(scene.map_size, s_GeSkyRGB);
+            gfx_rapi->env_begin(scene.mix, scene.gain, scene.back, scene.fov, scene.blur, scene.flip,
+                                scene.smooth, s_GeShinyItem, map ? 1 : 0, scene.hue,
+                                scene.mirror);
+            s_GeShinyEnv = true;
+        } else if (!s_GeShinyItem && s_GeShinyEnv) {
+            gfx_rapi->env_end();
+            s_GeShinyEnv = false;
+        }
+        static unsigned shiny_spans;
+        if (s_GeShinyItem && gfx_shiny::tuning().log && (shiny_spans++ % 60u) == 0) {
+            /* the game's reflection axes: do they follow the camera? */
+            fprintf(stderr, "shiny: item %u lookat=%d x=%d,%d,%d y=%d,%d,%d\n", s_GeShinyItem,
+                    rsp.lookat_enabled ? 1 : 0, rsp.lookat[0].dir[0], rsp.lookat[0].dir[1],
+                    rsp.lookat[0].dir[2], rsp.lookat[1].dir[0], rsp.lookat[1].dir[1],
+                    rsp.lookat[1].dir[2]);
+        }
+    } else if ((cmd->words.w1 >> 24) == 0x66u && (cmd->words.w1 & 0x00FFFFFFu) == 1u) {
+        /* FORK-082: Glow's surroundings, before the first-person guns
+         * (port_graphics.c). Nothing deferred is drawn here: the
+         * translucent draws keep their place after the guns. */
+        gfx_flush();
+        gfx_sync_viewport_scissor(); /* the reading covers the player's view, as the grade does */
+        if (gfx_rapi->grade_surround != NULL && g_PortGraphicsRender.tone_mapping) {
+            gfx_rapi->grade_surround();
+        }
+    } else if ((cmd->words.w1 >> 24) == 0x66u) {
+        /* FORK-082: Tone Mapping regrades the view drawn so far (port_graphics.c) */
+        gfx_flush();
+        gfx_dxlu_draw(); /* the deferred translucent draws belong to the scene */
+        /* the grade takes the player's view from GL's viewport: the
+         * reflections' level cube (gfx_envcube.inl) leaves it on its
+         * last 128x128 cell, and with no gun drawn after it (the Dam
+         * outro hides the weapons) only that square was graded */
+        gfx_sync_viewport_scissor();
+        gfx_grade_now();
+    } else if ((cmd->words.w1 >> 24) == 0x67u) {
+        /* FORK-082: Baked Lighting's viewmodel probe, 128 = 1.0 (port_graphics.c) */
+        s_GeViewmodelLight[0] = (float) ((cmd->words.w1 >> 16) & 0xFFu) / 128.0f;
+        s_GeViewmodelLight[1] = (float) ((cmd->words.w1 >> 8) & 0xFFu) / 128.0f;
+        s_GeViewmodelLight[2] = (float) (cmd->words.w1 & 0xFFu) / 128.0f;
     } else if ((cmd->words.w1 >> 24) == 0x58u) {
         /* HUD scale bracket (options.c portHudScaleBegin): pivot x, y in U10.2 */
         s_GeHudBracket = (cmd->words.w1 & 0x00FFFFFFu) != 0x00FFFFFFu;
         s_GeHudBracketPivotX = (float) ((cmd->words.w1 >> 12) & 0xFFFu);
         s_GeHudBracketPivotY = (float) (cmd->words.w1 & 0xFFFu);
+    } else if ((cmd->words.w1 & 0xff000000u) == PORT_HUD_CLEAR_TAG) {
+        gfx_hud_clear_begin(cmd->words.w1 & 0xFFu);
+    } else if ((cmd->words.w1 & 0xff000000u) == PORT_HUD_TEXT_OFFSET_TAG) {
+        s_GeTextPixelOffset = portHudTextOffsetDecode(GFX_W1_DATA(cmd));
     } else if ((cmd->words.w1 >> 24) == 0x59u) {
         /* the next rect's edge fractions (bondwalk2.c portRectPreciseTag) */
         for (int i = 0; i < 4; i++) {
@@ -192,7 +331,8 @@ static void gfx_run_dl_call(const Gfx* cmd) {
         if (subGFX != nullptr && gfx_room_cache != 0 && !s_XrayOn) {
             if (roc_next_kind == 1) {
                 portRoomCacheRegister(roc_next_arg, subGFX);
-            } else if (roc_next_kind == 2 && gfx_room_cache == 2 && roc_next_arg >= 0 && roc_next_arg < 16) {
+                            } else if (roc_next_kind == 2 && gfx_room_cache == 2 && !roc_env_only && roc_next_arg >= 0
+                                       && roc_next_arg < 16) {
                 portPartCacheRegister(subGFX, (const void*)segmentPointers[roc_next_arg]);
             }
         }
@@ -201,8 +341,12 @@ static void gfx_run_dl_call(const Gfx* cmd) {
     if (subGFX != nullptr) {
         /* G_XRAY_EXT: an X-ray body runs in the interpreter
          * (the retained replays draw under their own state) */
-        RocRoom* rr = (gfx_room_cache != 0 && roc_capturing == nullptr && roc_walk == nullptr && !s_XrayOn) ? roc_find(subGFX) : nullptr;
-        if (rr == nullptr && gfx_room_cache == 2 && roc_capturing == nullptr && roc_walk == nullptr && !s_XrayOn) {
+        /* FORK-101: under Near Depth every list runs on the interpreter: a
+         * retained draw computes its own depth and would not be compressed,
+         * and a capture must not record compressed corners */
+        const bool roc_ok = s_GeNearDepth >= 1.0f;
+        RocRoom* rr = (gfx_room_cache != 0 && roc_ok && roc_capturing == nullptr && roc_walk == nullptr && !s_XrayOn) ? roc_find(subGFX) : nullptr;
+        if (rr == nullptr && gfx_room_cache == 2 && roc_ok && roc_capturing == nullptr && roc_walk == nullptr && !s_XrayOn) {
             rr = roc_part_find(subGFX, (const void*)segmentPointers[4]); /* SPSEGMENT_MODEL_VTX */
             if (rr == nullptr) {
                 rr = roc_part_find(subGFX, (const void*)segmentPointers[5]); /* SPSEGMENT_MODEL_COL1: gun-DL nodes (model.c modelRenderNodeGundl) */
@@ -232,6 +376,9 @@ static void gfx_run_dl_call(const Gfx* cmd) {
             roc_stat_part_sigmiss++;
             ge_tri_origin = 4;
             gfx_run_dl(subGFX);
+                        } else if (rr != nullptr && rr->state == 2 && roc_env_only) {
+                            if (rr->kind == 0) roc_env_note((int)(rr - roc_rooms)); /* FORK-058 prototype */
+                            gfx_run_dl(subGFX);
         } else if (rr != nullptr && rr->state == 2) {
             bool ok;
             if (rr->kind == 1 || rr->passthrough) {
@@ -277,7 +424,19 @@ static void gfx_run_dl(Gfx* cmd) {
         if (cmd == s_RangeEnd) {
             return;   /* G_RUNRANGE_EXT: the stretch is done */
         }
-        uint32_t opcode = cmd->words.w0 >> 24;
+#if IS_64_BIT && defined(GE_LP64_DL_CHECK)
+        /* PORT (LP64-003): every writer builds w0 from an unsigned 32-bit value (port_gfxwords.h) */
+        if ((cmd->words.w0 >> 32) != 0) {
+            sysFatalError("Display-list command word with a non-zero upper half at %p: w0 %016" PRIxPTR, (void *)cmd, cmd->words.w0);
+        }
+#endif
+#if IS_64_BIT
+        /* PORT (LP64-003): the whole word, so a non-zero upper half gives an
+         * opcode above 0xFF, which no case matches (port_gfxwords.h) */
+        uint32_t opcode = (uint32_t) (cmd->words.w0 >> 24);
+#else
+        uint32_t opcode = GFX_OP(cmd);
+#endif
         roc_cur_cmd = cmd;
         if (roc_walk != nullptr) {
             /* GPU part replay: the list's state and matrix commands run as
@@ -323,16 +482,23 @@ static void gfx_run_dl(Gfx* cmd) {
                 }
             }
         }
+#if IS_64_BIT
+        /* the tables have 256 entries; an opcode above 0xFF reaches the default */
+        roc_dbg_ops[(uint8_t) opcode]++;
+        g_PortHwLoad.cmds++;
+        if (!ge_hot_ops.op[(uint8_t) opcode]) { /* UPS-002: upstream's table, ge_hot_op in the fork */
+#else
         roc_dbg_ops[opcode]++;
         g_PortHwLoad.cmds++;
         if (!ge_hot_ops.op[opcode]) {
+#endif
             ge_state_serial++;
         }
 #ifdef GE_XBOX
         if (ge_xbox_trace_dl) {
             ++ge_xbox_cmds;
             if (ge_xbox_cmds <= 2048 || (ge_xbox_cmds % 256u) == 0u) {
-                portXboxTrace("dl: cmd %u at %p op %02x w0 %08x w1 %08x", ge_xbox_cmds, (void*)cmd, (unsigned)opcode, (unsigned)cmd->words.w0, (unsigned)cmd->words.w1);
+                portXboxTrace("dl: cmd %u at %p op %02x w0 %08" PRIxPTR " w1 %08" PRIxPTR, ge_xbox_cmds, (void*)cmd, (unsigned)opcode, cmd->words.w0, cmd->words.w1);
             }
         }
 #endif
@@ -387,10 +553,10 @@ static void gfx_run_dl(Gfx* cmd) {
             case (uint8_t)G_ENDDL:
                 return;
             case (uint8_t)G_SETGEOMETRYMODE:
-                gfx_sp_geometry_mode(0, cmd->words.w1);
+                gfx_sp_geometry_mode(0, GFX_W1_DATA(cmd));
                 break;
             case (uint8_t)G_CLEARGEOMETRYMODE:
-                gfx_sp_geometry_mode(cmd->words.w1, 0);
+                gfx_sp_geometry_mode(GFX_W1_DATA(cmd), 0);
                 break;
             case G_EXTRAGEOMETRYMODE_EXT:
                 /* GE: bit 24 = a HUD slide fraction in bits 16-23 (options.h PORT_HUD_ANCHOR) */
@@ -419,7 +585,7 @@ static void gfx_run_dl(Gfx* cmd) {
             }
             case G_SETTIMG_FB_EXT:
                 gfx_flush();
-                gfx_rapi->select_texture_fb(cmd->words.w1);
+                gfx_rapi->select_texture_fb(GFX_W1_DATA(cmd));
                 rdp.textures_changed[0] = false;
                 rdp.textures_changed[1] = false;
                 break;
@@ -452,7 +618,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_dp_set_fog_color(C1(24, 8), C1(16, 8), C1(8, 8), C1(0, 8));
                 break;
             case G_SETFILLCOLOR:
-                gfx_dp_set_fill_color(cmd->words.w1);
+                gfx_dp_set_fill_color(GFX_W1_DATA(cmd));
                 break;
             case G_SETPRIMDEPTH: // 0xEE: boss.c VisCVG debug path emits it; z-from-prim-depth unsupported
                 break;
@@ -556,7 +722,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_flush();
                 if (cmd->words.w1) {
                     // don't care about noise here
-                    gfx_set_framebuffer(cmd->words.w1, 1.f);
+                    gfx_set_framebuffer(GFX_W1_DATA(cmd), 1.f);
                     fbActive = true;
                 } else {
                     gfx_reset_framebuffer();
@@ -567,7 +733,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 gfx_copy_framebuffer(C0(11, 11), C0(0, 11), (int16_t)C1(16, 16), (int16_t)C1(0, 16), C0(22, 1));
                 break;
             case G_RDPSETOTHERMODE:
-                gfx_dp_set_other_mode(C0(0, 24), cmd->words.w1);
+                gfx_dp_set_other_mode(C0(0, 24), GFX_W1_DATA(cmd));
                 break;
             case G_INVALTEXCACHE_EXT:
                 if (cmd->words.w1) {
@@ -582,7 +748,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 /* skyRender computes raw RDP triangle commands on the CPU
                  * (G_TRI_FILL / G_TRI_SHADE_TXTR: sky and water) and streams
                  * them as half words; reassemble and rasterize them. */
-                gfx_rdp_half(cmd->words.w1);
+                gfx_rdp_half(GFX_W1_DATA(cmd));
                 break;
             case G_RDPFLUSH_EXT:
                 gfx_flush();
@@ -596,7 +762,7 @@ static void gfx_run_dl(Gfx* cmd) {
                 break;
             case G_DXLU_GROUP_EXT:
                 if (!s_XrayOn) {
-                    gfx_dxlu_group(cmd->words.w1);
+                    gfx_dxlu_group(GFX_W1_DATA(cmd));
                 }
                 break;
             case G_XRAY_EXT:
@@ -665,18 +831,36 @@ static void gfx_run_dl(Gfx* cmd) {
                 s_GeHudPivotX = (int32_t) (int16_t) ((cmd->words.w1 >> 16) & 0xffffu);
                 s_GeHudPivotY = (int32_t) (int16_t) (cmd->words.w1 & 0xffffu);
                 break;
-            /* UPS-002 (FORK-148): the fork's three commands are stepped over, payload words and
-             * all, until their handlers are put back from the fork's gfx_pc.cpp (Task 5,
-             * scripts/port/upstream_putback.tsv). Nothing of them is drawn meanwhile: no hit
-             * marker, no HUD vector shape, no weapon icon capture. */
-            case G_HITMARKER_EXT:
-                ++cmd;      /* float x, y */
+            case G_HITMARKER_EXT: {
+                float x, y;
+                const uint32_t color = GFX_W1_DATA(cmd);
+                ++cmd;
+                memcpy(&x, &cmd->words.w0, sizeof(x));
+                memcpy(&y, &cmd->words.w1, sizeof(y));
+                gfx_ge_vector_overlay(x, y, color);
                 break;
-            case G_HUD_VECTOR_EXT:
-                cmd += 3;   /* six floats */
+            }
+            case G_WEAPON_EXPORT_EXT: {
+                gfx_flush();
+                gfx_rapi->clear_framebuffer(true, true);
+                gfx_ge_vector_overlay(0, 0, cmd->words.w1 & 32 ? 0x30343cff : cmd->words.w1 & 16 ? 0xffffffff : 0x000000ff,
+                                      5, SCREEN_WIDTH, SCREEN_HEIGHT);
+                extern int ge_weapon_icon_capture;
+                ge_weapon_icon_capture = (cmd->words.w1 & 15) ? GFX_W1_DATA(cmd) : 0;
                 break;
-            case G_WEAPON_EXPORT_EXT:
+            }
+            case G_HUD_VECTOR_EXT: {
+                const int shape = cmd->words.w0 & 0xffu;
+                const uint32_t color = GFX_W1_DATA(cmd);
+                float params[6];
+                for (int i = 0; i < 6; i += 2) {
+                    ++cmd;
+                    memcpy(&params[i], &cmd->words.w0, sizeof(float));
+                    memcpy(&params[i+1], &cmd->words.w1, sizeof(float));
+                }
+                gfx_ge_vector_overlay(params[0], params[1], color, shape, params[2], params[3], params[4], params[5]);
                 break;
+            }
             case G_CONSOLE2D_EXT:
                 gfx_flush();
                 gfx_ge_con2d_set((uint32_t) (cmd->words.w1 >> 16), (uint32_t) (cmd->words.w1 & 0xffffu));
@@ -697,6 +881,7 @@ static void gfx_run_dl(Gfx* cmd) {
                  * and paint over the weapon. */
                 gfx_dxlu_draw();
                 dxlu_closed = true;
+                s_GeNearDepth = 1.0f; /* FORK-101: the gun, hands and HUD keep their depth */
                 break;
             case G_RDPPIPESYNC:
             case G_RDPFULLSYNC:
@@ -718,11 +903,11 @@ static void gfx_run_dl(Gfx* cmd) {
                     fprintf(stderr, "gfx: last %u DL jumps (cmdaddr: w0 w1):\n", n);
                     for (i = s_DlJumpRingIdx - n; i != s_DlJumpRingIdx; i++) {
                         const struct DlJumpEntry* e = &s_DlJumpRing[i & (DL_JUMP_RING_LEN - 1)];
-                        fprintf(stderr, "  %p: %08x %08x\n", (const void *)e->cmd, e->w0, e->w1);
+                        fprintf(stderr, "  %p: %08" PRIxPTR " %08" PRIxPTR "\n", (const void *)e->cmd, e->w0, e->w1);
                     }
                     fflush(stderr);
                 }
-                sysFatalError("Unknown GBI opcode 0x%02x at %p.\nw0 %08x\nw1 %08x", opcode, cmd, cmd->words.w0, cmd->words.w1);
+                sysFatalError("Unknown GBI opcode 0x%02x at %p.\nw0 %08" PRIxPTR "\nw1 %08" PRIxPTR, opcode, cmd, cmd->words.w0, cmd->words.w1);
                 break;
         }
         ++cmd;

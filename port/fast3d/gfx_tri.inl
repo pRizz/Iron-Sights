@@ -105,7 +105,204 @@ static bool ge_alpha_lod_is_lerp(const ColorCombiner* comb, int j) {
     return true;
 }
 
+#include "gfx_envcube.inl" /* FORK-058 prototype: the level as a reflection cube, from the room cache */
+
+/* FORK-066: a glass triangle's face normal from its camera-space corners,
+ * turned towards the viewer; false when it is degenerate */
+static bool gfx_glass_face_normal(const float* a, const float* b, const float* c, float n[3]) {
+    const float e1[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, e2[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
+    n[0] = e1[1] * e2[2] - e1[2] * e2[1];
+    n[1] = e1[2] * e2[0] - e1[0] * e2[2];
+    n[2] = e1[0] * e2[1] - e1[1] * e2[0];
+    const float nl = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+    if (!(nl > 0.0f)) return false;
+    const float to_eye[3] = { -(a[0] + b[0] + c[0]), -(a[1] + b[1] + c[1]), -(a[2] + b[2] + c[2]) };
+    const float sign = (n[0] * to_eye[0] + n[1] * to_eye[1] + n[2] * to_eye[2]) < 0.0f ? -1.0f : 1.0f;
+    for (int k = 0; k < 3; k++) n[k] *= sign / nl;
+    return true;
+}
+
+/* FORK-066: the G_NOOP 0x63 decode. Opening a span renders this frame's level
+ * cube if no span has yet (shared with the shiny guns, gfx_envcube.inl), and
+ * turns a world-fixed overhead light into camera space with the camera's
+ * rotation, which GoldenEye keeps in the projection (C = R x Pp: R's columns
+ * are C's first two columns over sx and sy, and minus its fourth) */
+/* PERF(FORK-130): GE_GLASS_CUBE=0 builds the cube when a span opens, as before
+ * FORK-130; GE_GLASS_CUBE=check counts what waiting changed (gfx_glass_cube_now).
+ * 0 = at the span's opening, 1 = when a triangle needs it, 2 = that and counting */
+static int gfx_glass_cube_mode(void) {
+    static int mode = -1;
+    if (mode < 0) {
+        const char* e = getenv("GE_GLASS_CUBE");
+        mode = e == NULL ? 1 : e[0] == '0' ? 0 : strcmp(e, "check") == 0 ? 2 : 1;
+    }
+    return mode;
+}
+
+/* what a cube built now would be made from (check mode only). Every change
+ * to the placed rooms, the view and the fog goes through roc_env_note, which
+ * counts in notes; the rest says what such a change came to: the rooms the
+ * cube would draw, and digests of their placements and of the view, fog,
+ * planes and sky. */
+struct GfxGlassCubeInputs {
+    uint32_t frame, gen, notes, rooms, places, look;
+    int pending;
+    bool view;
+};
+static uint32_t gfx_glass_cube_digest(uint32_t h, const void* data, size_t size) {
+    const uint8_t* b = (const uint8_t*)data;
+    for (size_t i = 0; i < size; i++) h = (h ^ b[i]) * 16777619u;
+    return h;
+}
+static GfxGlassCubeInputs gfx_glass_cube_inputs(void) {
+    GfxGlassCubeInputs in = { roc_env_frame_no, roc_env_gen, roc_env_rooms_drawn, 0, 2166136261u, 2166136261u,
+                              roc_env_pending_count, roc_env_view_valid };
+    for (int ri = 0; ri < ROC_MAX_ROOMS; ri++) { /* as roc_env_cube chooses them */
+        const RocRoom& r = roc_rooms[ri];
+        if (r.state != 2 || r.gpu_buffer < 0 || r.kind != 0 || roc_env_known[ri] != roc_env_gen) continue;
+        in.rooms++;
+        in.places = gfx_glass_cube_digest(in.places, &ri, sizeof(ri));
+        in.places = gfx_glass_cube_digest(in.places, roc_env_model[ri], sizeof(roc_env_model[ri]));
+    }
+    in.look = gfx_glass_cube_digest(in.look, roc_env_view, sizeof(roc_env_view));
+    in.look = gfx_glass_cube_digest(in.look, roc_env_fogp, sizeof(roc_env_fogp));
+    in.look = gfx_glass_cube_digest(in.look, roc_env_fog_rgb, sizeof(roc_env_fog_rgb));
+    in.look = gfx_glass_cube_digest(in.look, &roc_env_near, sizeof(roc_env_near));
+    in.look = gfx_glass_cube_digest(in.look, &roc_env_far, sizeof(roc_env_far));
+    in.look = gfx_glass_cube_digest(in.look, s_GeSkyRGB, 3);
+    return in;
+}
+static bool gfx_glass_cube_same(const GfxGlassCubeInputs& a, const GfxGlassCubeInputs& b) {
+    return a.frame == b.frame && a.gen == b.gen && a.notes == b.notes && a.pending == b.pending && a.view == b.view &&
+           a.rooms == b.rooms && a.places == b.places && a.look == b.look;
+}
+static GfxGlassCubeInputs s_GeGlassSpanInputs, s_GeGlassFirstInputs; /* at this span's opening; at the frame's first */
+
+static int gfx_glass_cube_size(void) {
+    return gfx_shiny::tuning().map > 0 ? gfx_shiny::tuning().map : 128;
+}
+
+/* PERF(FORK-130): the owed cube, at a glass span's first surviving triangle.
+ * Until FORK-130 every span built the cube as it opened, and the game opens
+ * one around each glass prop and windowed door it submits, in each of its
+ * passes, whether or not anything of it reaches the screen: the census found
+ * the cube built in all twenty missions on routes that drew no glass, at
+ * 0.07 to 0.19 ms of Render ms and 1 to 2.6 ms of the 99th percentile frame.
+ * Nothing between a span's opening and its triangles places a room, so the
+ * cube is the one the opening would have built; the check mode counts a span
+ * whose inputs moved (never, by that argument) and a cube built later in the
+ * frame than the frame's first span, with rooms placed in between. */
+static unsigned long long s_GeGlassCubeMissed; /* check mode: glass triangles drawn while the cube was owed */
+static void gfx_glass_cube_now(void) {
+    s_GeGlassCubeDue = false;
+    if (gfx_glass_cube_mode() == 2) {
+        /* later: built after rooms were placed since the frame's first span,
+         * where every span built it until FORK-130. Of those: seeded, the first
+         * span had rooms but no view yet and would have started a new reference
+         * space, forgetting every other room's place (roc_env_reseed), which
+         * this build did not need; rooms, the cube draws another number of rooms; look,
+         * another view, fog, planes or sky; places, the same rooms and look
+         * with a placement worked out again this frame. */
+        static unsigned long long built, moved, later, seeded, rooms, look, places;
+        const GfxGlassCubeInputs now = gfx_glass_cube_inputs();
+        const GfxGlassCubeInputs& first = s_GeGlassFirstInputs;
+        const bool cached = roc_env_cube_frame == roc_env_frame_no;
+        built += cached ? 0u : 1u;
+        moved += gfx_glass_cube_same(now, s_GeGlassSpanInputs) ? 0u : 1u;
+        if (!cached && !gfx_glass_cube_same(now, first)) {
+            later++;
+            if (now.view != first.view || now.gen != first.gen) seeded++;
+            else if (now.rooms != first.rooms) rooms++;
+            else if (now.look != first.look) look++;
+            else if (now.places != first.places) places++;
+        }
+        if (!cached && (built % 600u) == 1u) {
+            printf("ge: glasscube: %llu cubes built at a triangle, %llu with inputs moved since their span opened, "
+                   "%llu after rooms placed since the frame's first span (%llu seeded, %llu rooms, %llu look, "
+                   "%llu places), %llu glass triangles drawn without one\n",
+                   built, moved, later, seeded, rooms, look, places, s_GeGlassCubeMissed);
+            fflush(stdout);
+        }
+    }
+    s_GeGlassCube = roc_env_cube(gfx_glass_cube_size(), s_GeSkyRGB);
+}
+
+/* PERF(FORK-130): whether a triangle drawn now is see-through to gfx_sp_tri1
+ * (its use_alpha: the blender reads memory through 1 - alpha, or the mode is a
+ * texture edge's), from the same bits it reads. Only such a triangle of a pane
+ * or a windowed door reaches the glass pass; every shard does. */
+static inline bool gfx_glass_tri_needs_cube(void) {
+    return s_GeGlass == 3 ||
+           ((rdp.other_mode_l & (3 << 20)) == (G_BL_CLR_MEM << 20) && (rdp.other_mode_l & (3 << 16)) == (G_BL_1MA << 16)) ||
+           (rdp.other_mode_l & CVG_X_ALPHA) == CVG_X_ALPHA;
+}
+
+static void gfx_glass_span(uint8_t kind) {
+    s_GeGlass = 0;
+    s_GeGlassCubeDue = false;
+    if (kind == 0 || !gfx_rapi->glass_draw || !gfx_shiny::glass(kind, &s_GeGlassLook)) return;
+    s_GeGlass = kind;
+    /* PERF(FORK-130): only where the rooms are captured and never replayed
+     * (room_cache = 0, the PC default): with room_cache = 2 a prop's list may be
+     * mid-capture or mid-walk at its first triangle, and the cube is built here */
+    if (s_GeGlassLook.strength > 0.0f && gfx_glass_cube_mode() != 0 && roc_env_only) {
+        s_GeGlassCube = false;
+        s_GeGlassCubeDue = true;
+        if (gfx_glass_cube_mode() == 2) {
+            static unsigned long long spans;
+            s_GeGlassSpanInputs = gfx_glass_cube_inputs();
+            /* the frame's first span that could have built one: with no room
+             * placed yet roc_env_cube declines and the next span asks again */
+            if (s_GeGlassFirstInputs.frame != roc_env_frame_no ||
+                (!s_GeGlassFirstInputs.view && s_GeGlassFirstInputs.pending == 0)) {
+                s_GeGlassFirstInputs = s_GeGlassSpanInputs;
+            }
+            if ((++spans % 20000u) == 0) {
+                printf("ge: glasscube: %llu glass spans opened, %llu glass triangles drawn without a cube\n", spans,
+                       s_GeGlassCubeMissed);
+                fflush(stdout);
+            }
+        }
+    } else {
+        s_GeGlassCube = s_GeGlassLook.strength > 0.0f && roc_env_cube(gfx_glass_cube_size(), s_GeSkyRGB);
+    }
+    const float (*c)[4] = rsp.P_matrix;
+    float col[3][3] = {};
+    for (int j = 0; j < 2; j++) {
+        const float l = sqrtf(c[0][j] * c[0][j] + c[1][j] * c[1][j] + c[2][j] * c[2][j]);
+        for (int i = 0; i < 3 && l > 1e-6f; i++) col[j][i] = c[i][j] / l;
+    }
+    for (int i = 0; i < 3; i++) col[2][i] = -c[i][3];
+    static const float sun[3] = { 0.30f, 0.90f, 0.30f }; /* world space: high, a little to the side */
+    for (int k = 0; k < 3; k++) {
+        s_GeGlassLight[k] = sun[0] * col[k][0] + sun[1] * col[k][1] + sun[2] * col[k][2];
+    }
+}
+
+/* GE_TRIHOIST_CHECK=1 (FORK-111): a triangle whose state the hoist would have
+ * reused was derived again. `same` is whether that gave the hoisted state and
+ * set no GL state; `newly` marks one hoisted only since FORK-111. One line
+ * every 2,000,000 such triangles, and the first 20 that differ. */
+static void gfx_tri_hoist_checked(bool same, bool newly, bool is_rect, unsigned applied) {
+    static unsigned long long checked, newly_hoisted, differ;
+    checked++;
+    newly_hoisted += newly ? 1u : 0u;
+    if (!same && ++differ <= 20) {
+        printf("ge: trihoist: MISMATCH on a %s%s: the hoisted state differs from the derived one (%u GL state calls)\n",
+               newly ? "newly hoisted " : "", is_rect ? "rectangle triangle" : "triangle", applied);
+        fflush(stdout);
+    }
+    if ((checked % 2000000ull) == 0) {
+        printf("ge: trihoist: %llu hoisted triangles derived again, %llu of them hoisted since FORK-111, %llu mismatches\n",
+               checked, newly_hoisted, differ);
+        fflush(stdout);
+    }
+}
+
 static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bool is_rect) {
+    const unsigned capacity = is_rect ? MAX_VERTICES + 4 : MAX_VERTICES;
+    if (vtx1_idx >= capacity || vtx2_idx >= capacity || vtx3_idx >= capacity)
+        sysFatalError("Graphics triangle references an invalid vertex slot");
     if (!ge_dbg_tri_scanned) {
         ge_dbg_tri_scanned = true;
         ge_dbg_tri_on = ge_dbg_tri_scan();
@@ -126,6 +323,15 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         }
     }
     struct LoadedVertex* v_arr[3] = { v1, v2, v3 };
+    if (s_GeRoomSeams && !is_rect && s_SeamRooms[s_SeamRoom].state == 1 && gfx_seam_mode_ok(rdp.other_mode_l)) {
+        /* FORK-086: learning this room's edges - every opaque triangle of its
+         * list, before culling, so edges off screen count too */
+        GfxSeamRoom& room = s_SeamRooms[s_SeamRoom];
+        for (int i = 0; i < 3; i++) {
+            uint16_t& n = room.edges[gfx_seam_edge_key(v_arr[i]->seam_ob, v_arr[(i + 1) % 3]->seam_ob)];
+            n = n < 0xFFFFu ? (uint16_t) (n + 1u) : n;
+        }
+    }
     /* room cache capture: a rejected / culled triangle still runs the state
      * and emission path so it can be recorded, then its floats are dropped */
     bool roc_drop = false;
@@ -222,10 +428,17 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
     }
     ge_tris_drawn++;
 
-    { /* GE HW pacing: this triangle's RDP fill at the console's 320x240 (the
+    /* PERF(FORK-130): a glass span's cube waits for a triangle of the glass
+     * that is drawn. Built before this triangle derives any state: the build
+     * ends by making the interpreter derive everything again, as it does at a
+     * span's opening */
+    if (s_GeGlassCubeDue && !roc_drop && gfx_glass_tri_needs_cube()) gfx_glass_cube_now();
+
+    if (s_GeHwLoadFill) { /* GE HW pacing: this triangle's RDP fill at the console's 320x240 (the
        * emitted x carries the port's aspect pin: undone; the visible share of
        * the bounding box stands in for clipping). Rects come through here too
-       * (is_rect) and go to their own bucket. */
+       * (is_rect) and go to their own bucket. Only while something reads the
+       * record (FORK-112, s_GeHwLoadFill). */
         const float w1 = v1->w, w2 = v2->w, w3 = v3->w;
         if (!ge_hw_fill_wanted) {
             if (!is_rect && w1 > 0.0f && w2 > 0.0f && w3 > 0.0f) {
@@ -234,11 +447,11 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         } else if (w1 > 0.0f && w2 > 0.0f && w3 > 0.0f) {
             const float x1 = v1->x / w1, y1 = v1->y / w1, x2 = v2->x / w2, y2 = v2->y / w2, x3 = v3->x / w3, y3 = v3->y / w3;
             float area = 0.5f * fabsf((x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1));
-            const float bx0 = fminf(fminf(x1, x2), x3), bx1 = fmaxf(fmaxf(x1, x2), x3);
-            const float by0 = fminf(fminf(y1, y2), y3), by1 = fmaxf(fmaxf(y1, y2), y3);
+            const float bx0 = ge_hw_lo(ge_hw_lo(x1, x2), x3), bx1 = ge_hw_hi(ge_hw_hi(x1, x2), x3);
+            const float by0 = ge_hw_lo(ge_hw_lo(y1, y2), y3), by1 = ge_hw_hi(ge_hw_hi(y1, y2), y3);
             const float bb = (bx1 - bx0) * (by1 - by0);
             if (bb > 1e-9f) {
-                const float cx0 = fmaxf(bx0, -1.0f), cx1 = fminf(bx1, 1.0f), cy0 = fmaxf(by0, -1.0f), cy1 = fminf(by1, 1.0f);
+                const float cx0 = ge_hw_hi(bx0, -1.0f), cx1 = ge_hw_lo(bx1, 1.0f), cy0 = ge_hw_hi(by0, -1.0f), cy1 = ge_hw_lo(by1, 1.0f);
                 const float cb = (cx1 > cx0 && cy1 > cy0) ? (cx1 - cx0) * (cy1 - cy0) : 0.0f;
                 area *= cb / bb;
             }
@@ -258,20 +471,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
     if (ge_dbg_tri_on) ge_dbg_far(v1, v2, v3);
 
     if (ge_dbg_tri_on) ge_dbg_ndcprobe(v1, v2, v3);
-
-    if (rdp.viewport_or_scissor_changed) {
-        if (memcmp(&rdp.viewport, &rendering_state.viewport, sizeof(rdp.viewport)) != 0) {
-            gfx_flush();
-            gfx_rapi->set_viewport(rdp.viewport.x, rdp.viewport.y, rdp.viewport.width, rdp.viewport.height);
-            rendering_state.viewport = rdp.viewport;
-        }
-        if (memcmp(&rdp.scissor, &rendering_state.scissor, sizeof(rdp.scissor)) != 0) {
-            gfx_flush();
-            gfx_rapi->set_scissor(rdp.scissor.x, rdp.scissor.y, rdp.scissor.width, rdp.scissor.height);
-            rendering_state.scissor = rdp.scissor;
-        }
-        rdp.viewport_or_scissor_changed = false;
-    }
+    gfx_sync_viewport_scissor();
     static float ge_dec_pull = -1.0f;
     if (ge_dec_pull < 0.0f) {
         const char* e = getenv("GE_DEC_PULL");
@@ -299,6 +499,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         struct GfxClipParameters clip_parameters;
         bool dec_pull;
         float dec_pull_b;
+        bool comb_tex[2];
         bool xlu_cut; /* the program carries SHADER_OPT_GE_XLU_CUT */
         /* the per-texture UV constants below (tc_*): same inputs as the
          * derived state above (tile, other mode, texture size, is_rect) */
@@ -319,8 +520,24 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
                ? ((((((uint32_t) s_RectUvS0 * 31u + (uint32_t) s_RectUvS1) * 31u + (uint32_t) s_RectUvT0) * 31u
                     + (uint32_t) s_RectUvT1) << 9) | 512u)
                : 0u));
-    const bool ts_recompute = gfx_tri_hoist == 0 || ts.prg == NULL || ts.serial != ge_state_serial || ts.fp != ts_fp
-        || rdp.textures_changed[0] || rdp.textures_changed[1];
+    /* FORK-111: a pending texture change counts only on a slot the hoisted
+     * combiner samples; the recompute imports no other. A draw clears the
+     * flags of the slots it samples, so an untextured one (a HUD vector, a
+     * fill) cleared none and a one-texture one left slot 1's set, and testing
+     * both flags re-derived the state for every such triangle.
+     * GE_TRIHOIST_CHECK=1 re-derives it for every triangle and reports a
+     * hoisted one whose state differs or that had GL state to apply. */
+    static int ts_check = -1;
+    static decltype(ts) ts_was;
+    if (ts_check < 0) {
+        const char* e = getenv("GE_TRIHOIST_CHECK");
+        ts_check = (e != NULL && e[0] != '\0' && e[0] != '0') ? 1 : 0;
+    }
+    const bool ts_hoisted = gfx_tri_hoist != 0 && ts.prg != NULL && ts.serial == ge_state_serial && ts.fp == ts_fp
+        && !(rdp.textures_changed[0] && ts.comb_tex[0]) && !(rdp.textures_changed[1] && ts.comb_tex[1]);
+    const bool ts_recompute = !ts_hoisted || ts_check != 0;
+    unsigned ts_applied = 0; /* GL state the recompute set: none for a triangle that could be hoisted */
+    if (ts_check) ts_was = ts;
     bool &depth_test = ts.depth_test, &depth_update = ts.depth_update, &depth_compare = ts.depth_compare,
          &depth_source_prim = ts.depth_source_prim;
     uint16_t& zmode = ts.zmode;
@@ -343,6 +560,8 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
     depth_update = (rdp.other_mode_l & Z_UPD) == Z_UPD;
     depth_compare = (rdp.other_mode_l & Z_CMP) == Z_CMP;
     depth_source_prim = (rdp.other_mode_l & G_ZS_PRIM) == G_ZS_PRIM /* && gDP.primDepth.z == 1.0f */;
+    /* FORK-075: the long gun keeps the stock painter's order, still writing depth */
+    depth_compare = depth_compare && !s_GeGunPainter;
     zmode = rdp.other_mode_l & ZMODE_DEC;
     if (s_DrawingRect && s_RectDepthOn) {   /* G_RECTDEPTH_EXT: tested, never written */
         depth_test = true;
@@ -364,6 +583,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         gfx_flush();
         gfx_rapi->set_depth_mode(depth_test, depth_update, depth_compare, depth_source_prim, zmode);
         rendering_state.depth_mode = depth_mode;
+        ts_applied++;
     }
 
 
@@ -433,6 +653,9 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
     if (use_blur) {
         cc_options |= (uint64_t)SHADER_OPT_BLUR;
     }
+    if (s_RectMsdf) {
+        cc_options |= (uint64_t)SHADER_OPT_MSDF;
+    }
     if (alpha_cvg_sel) {
         cc_options |= (uint64_t)SHADER_OPT_ALPHA_CVG_SEL;
     }
@@ -499,6 +722,9 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
     comb = gfx_lookup_or_create_color_combiner(key);
 
     tm = 0;
+#ifdef GE_BORDER_PROGRAMS
+    bool tex_border = false; /* FORK-123: this draw is a grown glyph */
+#endif
 
     for (int i = 0; i < 2; i++) {
         // TODO: fix this; for now just ignore smaller mips
@@ -518,6 +744,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
             if (rdp.textures_changed[i]) {
                 import_texture(i, tile); /* flushes itself, only when the binding really changes */
                 rdp.textures_changed[i] = false;
+                ts_applied++;
             }
 
             uint8_t cms = rdp.texture_tile[tile].cms;
@@ -590,6 +817,12 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
                 tm |= 1 << (2 * i + 1);
                 cmt &= ~G_TX_CLAMP;
             }
+            if (s_RectMsdf && i == 0) {
+                /* FORK-050: the field image is the whole box the UVs span; clamp at
+                 * its (outside-valued) edge rather than at the ROM tile's width */
+                tm &= ~3u;
+                cms = cmt = G_TX_NOMIRROR | G_TX_CLAMP;
+            }
 
             /* A 2D rect whose UVs stay inside one tile is clamped to edge even
              * if declared G_TX_WRAP, since scaled sampling would otherwise pull
@@ -622,6 +855,9 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
                     cms = GE_TX_BORDER;
                     cmt = GE_TX_BORDER;
                     tm &= ~(3u << (2 * i));
+#ifdef GE_BORDER_PROGRAMS
+                    tex_border = true;
+#endif
                 }
                 if (s_RectFontGlyph) {   /* its margin is clear: clamp to it */
                     cms = G_TX_CLAMP;
@@ -634,14 +870,17 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
             if (rendering_state.textures[i]) {
                 bool linear_filter = (rdp.other_mode_h & (3U << G_MDSFT_TEXTFILT)) != G_TF_POINT;
                 if (s_DrawingRect && !gfx_ge_mirror_pillars) {
-                    /* filter_2d owns the whole 2D layer: 1 smooths every 2D
-                     * draw, 0 keeps every one crisp, regardless of the game's
-                     * per-draw request. The exception is the death / gunbarrel
+                    /* filter_2d controls original 2D textures. Native HUD
+                     * images keep smooth sampling. The other exception is
+                     * the death / gunbarrel
                      * blood, the only textured rects drawn inside
                      * G_MIRRORPILLAR_EXT; they skip this and follow the texture
                      * filter setting (point, bilinear or 3-point) via the 3D
                      * path below. */
-                    linear_filter = gfx_filter_2d != 0;
+                    linear_filter = gfx_filter_2d != 0 || rendering_state.textures[i]->first.msdf_glyph
+                        || rendering_state.textures[i]->first.enhanced_glyph
+                        || rendering_state.textures[i]->second.hd_ammo
+                        || (rdp.loaded_texture[rdp.texture_tile[tile].tmem].tex_flags & 0x80000000u);
                 }
                 if (s_RectFontGlyph) {
                     /* the player's font: smooth in every filter mode. Three-point
@@ -667,42 +906,81 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
                 const bool xlu_mask = ts.xlu_cut && gfx_dxlu_core_edge() != 0
                                       && (rendering_state.textures[i]->second.alpha_class & 11) == 11;
                 const bool hd_tex = false;
+                /* FORK-052 Text Antialiasing: an Enhanced mask is 8x the glyph, so
+                 * text at native size or smaller shrinks it several times; without
+                 * a mip chain (3-point filtering, or anisotropy off) each pixel
+                 * sampled a few of its texels and strokes snapped to whole pixels. */
+                const bool text_aa = s_DrawingRect && gfx_text_aa && linear_filter
+                                     && rendering_state.textures[i]->first.enhanced_glyph;
+                /* FORK-011: a 512x160 weapon icon is drawn a few times smaller in
+                 * the HUD strip; plain bilinear read 4 of the ~11 texels under each
+                 * pixel and stair-stepped its edges. */
+                const bool icon_aa = linear_filter
+                                     && (rdp.loaded_texture[rdp.texture_tile[tile].tmem].tex_flags & 0x80000000u);
+                /* FORK-058: a shiny weapon's reflection sampled at full size keeps its
+                 * small highlights, which a mip chain averages away */
+                const bool shiny_sharp = rendering_state.textures[i]->first.shiny && gfx_shiny::tuning().sharp;
+                /* FORK-053: an HD pack image is 8-32x denser than the tile it
+                 * replaces. Minified without mips (Mipmaps off, or 3-point
+                 * filtering's nearest taps) the distant ground read one texel in
+                 * hundreds and shimmered while walking (Statue). In 3D it always
+                 * minifies through mips; cut-outs keep the mode-2 rule. */
+                /* UPS-002: upstream's xlu_mask is now part of that rule, here too */
+                const bool hd_minify = !s_DrawingRect && !ge_sky_tri_active && !shiny_sharp
+                                       && rendering_state.textures[i]->second.hd_bytes
+                                       && !rendering_state.textures[i]->second.hd_ammo
+                                       && (rdp.tex_lod || (!texture_edge && !xlu_mask));
                 const bool mip_filter = s_RectFontGlyph || hd_tex   /* 8 texels per cart texel: small text minifies */
-                                        || (!s_DrawingRect && !ge_sky_tri_active && gfx_mipmaps != 0
-                                            && (rdp.tex_lod || (gfx_mipmaps >= 2 && !texture_edge && !xlu_mask)));
+                                        || text_aa || icon_aa || hd_minify || (!s_DrawingRect && !ge_sky_tri_active && gfx_mipmaps != 0
+                                        && !shiny_sharp && (rdp.tex_lod || (gfx_mipmaps >= 2 && !texture_edge && !xlu_mask)));
                 if (ge_dbg_tri_on) ge_dbg_xhair(i, linear_filter, mip_filter, tex_width, tex_height, comb, depth_mode, tm);
                 if (linear_filter != rendering_state.textures[i]->second.linear_filter ||
                     mip_filter != rendering_state.textures[i]->second.mip_filter ||
                     cms != rendering_state.textures[i]->second.cms || cmt != rendering_state.textures[i]->second.cmt) {
                     gfx_flush();
+                    /* UPS-002: the G_TL_LOD case is upstream's mip argument now; the
+                     * fork's kinds 2 to 4 still go by ge_mip_active (gfx_opengl.cpp) */
+                    ge_mip_active = text_aa ? 2 : icon_aa ? 3 : ge_mip_mode(rendering_state.textures[i]->second, mip_filter);
                     gfx_sampler_smooth = s_RectFontGlyph || hd_tex;
                     gfx_rapi->set_sampler_parameters(i, linear_filter, cms, cmt, mip_filter);
                     gfx_sampler_smooth = false;
+                    ge_mip_active = 0;
                     rendering_state.textures[i]->second.linear_filter = linear_filter;
                     rendering_state.textures[i]->second.mip_filter = mip_filter;
                     rendering_state.textures[i]->second.cms = cms;
                     rendering_state.textures[i]->second.cmt = cmt;
+                    ts_applied++;
                 }
             }
         }
     }
 
-    prg = comb->prg[tm];
+#ifdef GE_BORDER_PROGRAMS
+    /* FORK-123: a grown glyph draws with a program of its own, the only kind
+     * that samples the transparent border in the shader */
+    const uint32_t prg_slot = tm | (tex_border ? 16u : 0u);
+    const uint32_t prg_opts = (tm * SHADER_OPT_TEXEL0_CLAMP_S) | (tex_border ? SHADER_OPT_TEX_BORDER : 0u);
+#else
+    const uint32_t prg_slot = tm;
+    const uint32_t prg_opts = tm * SHADER_OPT_TEXEL0_CLAMP_S;
+#endif
+    prg = comb->prg[prg_slot];
     if (prg == NULL) {
-        comb->prg[tm] = prg =
-            gfx_lookup_or_create_shader_program(comb->shader_id0, comb->shader_id1 | (tm * SHADER_OPT_TEXEL0_CLAMP_S));
+        comb->prg[prg_slot] = prg = gfx_lookup_or_create_shader_program(comb->shader_id0, comb->shader_id1 | prg_opts);
     }
     if (prg != rendering_state.shader_program) {
         gfx_flush();
         gfx_rapi->unload_shader(rendering_state.shader_program);
         gfx_rapi->load_shader(prg);
         rendering_state.shader_program = prg;
+        ts_applied++;
     }
     if (use_alpha != rendering_state.alpha_blend || use_modulate != rendering_state.modulate) {
         gfx_flush();
         gfx_rapi->set_use_alpha(use_alpha, use_modulate);
         rendering_state.alpha_blend = use_alpha;
         rendering_state.modulate = use_modulate;
+        ts_applied++;
     }
     gfx_rapi->shader_get_info(prg, &num_inputs, used_textures);
 
@@ -734,8 +1012,39 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
     /* ---- the derived state now stands for the next triangles ---- */
     ts.serial = ge_state_serial;
     ts.fp = ts_fp;
+    ts.comb_tex[0] = comb->used_textures[0]; ts.comb_tex[1] = comb->used_textures[1];
+    if (ts_check && ts_hoisted) {
+        bool same = ts_applied == 0 && ts.depth_mode == ts_was.depth_mode && ts.zmode == ts_was.zmode
+            && ts.use_alpha == ts_was.use_alpha && ts.use_fog == ts_was.use_fog && ts.use_pixfog == ts_was.use_pixfog
+            && ts.use_grayscale == ts_was.use_grayscale && ts.use_modulate == ts_was.use_modulate
+            && ts.comb == ts_was.comb && ts.tm == ts_was.tm && ts.prg == ts_was.prg && ts.num_inputs == ts_was.num_inputs
+            && ts.clip_parameters.z_is_from_0_to_1 == ts_was.clip_parameters.z_is_from_0_to_1
+            && ts.clip_parameters.invert_y == ts_was.clip_parameters.invert_y
+            && ts.dec_pull == ts_was.dec_pull && ts.dec_pull_b == ts_was.dec_pull_b;
+        for (int i = 0; i < 2; i++) { /* a slot's sizes are derived only when the combiner samples it */
+            same = same && ts.used_textures[i] == ts_was.used_textures[i] && ts.comb_tex[i] == ts_was.comb_tex[i]
+                && (!ts.comb_tex[i] || (ts.tex_width[i] == ts_was.tex_width[i] && ts.tex_height[i] == ts_was.tex_height[i]
+                                        && ts.tex_width2[i] == ts_was.tex_width2[i] && ts.tex_height2[i] == ts_was.tex_height2[i]));
+        }
+        gfx_tri_hoist_checked(same, rdp.textures_changed[0] || rdp.textures_changed[1], is_rect, ts_applied);
+    }
     } /* ts_recompute */
-    const bool dxlu_capture = gfx_dxlu_enabled() && !dxlu_closed
+#ifdef GE_SHADER_BORDER
+    /* A cached texture can skip set_sampler_parameters after a caption changed
+     * the global border uniform. Restore this draw's flags even when its GL
+     * texture object already has the requested wrap/filter parameters. */
+    for (int i = 0; i < 2; i++) {
+        if (used_textures[i] && rendering_state.textures[i]) {
+            const auto &sampler = rendering_state.textures[i]->second;
+            if (gfx_opengl_web_sampler_flags_changed(i, sampler.linear_filter, sampler.cms, sampler.cmt)) {
+                gfx_flush();
+                gfx_opengl_web_sampler_sync();
+            }
+        }
+    }
+#endif
+    /* FORK-110: an X-ray pass draws its figures now, never in the sorted translucent replay */
+    const bool dxlu_capture = gfx_dxlu_enabled() && !dxlu_closed && gfx_ge_xray == 0
         && use_alpha && depth_test && depth_compare && !depth_update
         && dxlu_num_tris < DXLU_MAX_TRIS && dxlu_num_states < DXLU_MAX_STATES;
     const uint32_t dxlu_start = buf_vbo_len;
@@ -787,8 +1096,15 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         tc_ih[t] = 1.0f / (float)tex_height[t];
         tc_clamps[t] = (tm & (1 << 2 * t)) != 0;
         tc_clampt[t] = (tm & (1 << (2 * t + 1))) != 0;
-        tc_cs[t] = ((float)tex_width2[t] - 0.5f) * tc_iw[t];
-        tc_ct[t] = ((float)tex_height2[t] - 0.5f) * tc_ih[t];
+        /* The clamp stops half a texel of the uploaded image short of the
+         * visible edge. FORK-053: an enlarged HD image (an ammo icon, a pack
+         * texture) has smaller texels; half a native texel there repeated its
+         * last column across the edge of icons with padded rows (issue #6). */
+        const TextureCacheNode *bound = rendering_state.textures[t];
+        const float hd_s = (bound && bound->second.hd_scale_s > 1.0f) ? bound->second.hd_scale_s : 1.0f;
+        const float hd_t = (bound && bound->second.hd_scale_t > 1.0f) ? bound->second.hd_scale_t : 1.0f;
+        tc_cs[t] = ((float)tex_width2[t] - 0.5f / hd_s) * tc_iw[t];
+        tc_ct[t] = ((float)tex_height2[t] - 0.5f / hd_t) * tc_ih[t];
     }
     float fog_rgb[3] = { 0.0f, 0.0f, 0.0f };
     if (use_fog) {
@@ -796,8 +1112,12 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         fog_rgb[1] = ge_b2f[rdp.fog_color.g];
         fog_rgb[2] = ge_b2f[rdp.fog_color.b];
     }
-    const float pixfog_mul = (float)rsp.fog_mul;
-    const float pixfog_ofs = (float)rsp.fog_offset;
+    /* FORK-101: under Near Depth the shader sees z' / w = s (z / w) + (1 - s);
+     * the fog it computes from that stays the same with these */
+    const float near_s = s_GeNearDepth;
+    const float pixfog_mul = near_s < 1.0f ? (float)rsp.fog_mul / near_s : (float)rsp.fog_mul;
+    const float pixfog_ofs = near_s < 1.0f ? (float)rsp.fog_offset - (float)rsp.fog_mul * (1.0f - near_s) / near_s
+                                           : (float)rsp.fog_offset;
     float gray[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
     if (use_grayscale) {
         gray[0] = ge_b2f[rdp.grayscale_color.r];
@@ -942,6 +1262,109 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         }
     }
 
+    /* FORK-058: the Gun Glint lands only on metal triangles - drawn
+     * with an image classified grey enough, outside the sleeve and hand passes */
+    /* ... and never on blended or cutout draws (the AR33's rear-sight hole
+     * brightened under it); glint_ads scales it towards full ADS (the 0x62 tag) */
+    const float glint_ads_keep = 1.0f - s_GeGlintAds * (1.0f - gfx_shiny::tuning().glint_ads);
+    const bool glint_tri = s_GeGlint && !s_GeGlintBlock && !use_alpha && glint_ads_keep > 0.0f
+                           && rendering_state.textures[0] != nullptr
+                           && rendering_state.textures[0]->first.glint && rendering_state.textures[0]->second.glint_metal;
+    bool glint_face = false;
+    float glint_n[3], glint_light[3];
+    if (glint_tri) {
+        /* the face normal from the three camera-space corners, turned towards
+         * the viewer, and a world-fixed overhead light rotated into camera
+         * space by the game's camera axes (gSPLookAt: right, up), so the glint
+         * follows the view as well as the gun's bob and animations; the glint
+         * pass (gfx_glint.inl) lights each pixel from these */
+        const float *a = v_arr[0]->eye, *b = v_arr[1]->eye, *c = v_arr[2]->eye;
+        const float e1[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, e2[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
+        float *n = glint_n;
+        n[0] = e1[1] * e2[2] - e1[2] * e2[1];
+        n[1] = e1[2] * e2[0] - e1[0] * e2[2];
+        n[2] = e1[0] * e2[1] - e1[1] * e2[0];
+        const float to_eye[3] = { -(a[0] + b[0] + c[0]), -(a[1] + b[1] + c[1]), -(a[2] + b[2] + c[2]) };
+        const float nl = sqrtf(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+        if (nl > 0.0f) {
+            const float sign = (n[0] * to_eye[0] + n[1] * to_eye[1] + n[2] * to_eye[2]) < 0.0f ? -1.0f : 1.0f;
+            for (int k = 0; k < 3; k++) n[k] *= sign / nl;
+            static const float sun[3] = { 0.30f, 0.90f, 0.30f }; /* world space: high, a little to the side */
+            float right[3], up[3], back[3];
+            for (int k = 0; k < 3; k++) {
+                right[k] = rsp.lookat[0].dir[k] / 127.0f;
+                up[k] = rsp.lookat[1].dir[k] / 127.0f;
+            }
+            back[0] = right[1] * up[2] - right[2] * up[1];
+            back[1] = right[2] * up[0] - right[0] * up[2];
+            back[2] = right[0] * up[1] - right[1] * up[0];
+            glint_light[0] = sun[0] * right[0] + sun[1] * right[1] + sun[2] * right[2];
+            glint_light[1] = sun[0] * up[0] + sun[1] * up[1] + sun[2] * up[2];
+            glint_light[2] = sun[0] * back[0] + sun[1] * back[1] + sun[2] * back[2];
+            glint_face = true;
+        }
+    }
+
+    /* FORK-066: Glass Reflections - a pane's blended (see-through) triangles, so
+     * a window door's frame stays as drawn, and every shard */
+    bool glass_face = false;
+    float glass_n[3];
+    if (s_GeGlass && (use_alpha || s_GeGlass == 3)) {
+        glass_face = gfx_glass_face_normal(v_arr[0]->eye, v_arr[1]->eye, v_arr[2]->eye, glass_n);
+        if (glass_face && s_GeGlassCubeDue) s_GeGlassCubeMissed++; /* PERF(FORK-130): never, GE_GLASS_CUBE=check reports it */
+        if (gfx_shiny::tuning().log) {
+            static unsigned glass_tris;
+            if ((glass_tris++ % 2000u) == 0) {
+                fprintf(stderr, "glass: kind %u texgen=%d alpha=%d lit=%d fog=%d cube=%d tri %u\n", s_GeGlass,
+                        (rsp.geometry_mode & G_TEXTURE_GEN) ? 1 : 0, use_alpha ? 1 : 0,
+                        (rsp.geometry_mode & G_LIGHTING) ? 1 : 0, (rsp.geometry_mode & G_FOG) ? 1 : 0,
+                        s_GeGlassCube ? 1 : 0, glass_tris);
+            }
+        }
+    }
+
+    /* FORK-086: an opaque room triangle also draws a backing copy, grown in
+     * its plane by gfx_seam_amount() world units along the edges no other
+     * triangle of the room has, and pushed behind the real surfaces, so it
+     * shows only where the level's seams let the sky through. A room's first
+     * draw learns its edges and draws no copy. */
+    float seam_pos[3][4];
+    float seam_alpha = 0.0f, seam_back_w = 0.0f, seam_near_w = 0.0f;
+    bool seam_copy = false;
+    if (s_GeRoomSeams && !is_rect && s_SeamRooms[s_SeamRoom].state == 2 && gfx_seam_amount() > 0.0f &&
+        gfx_seam_mode_ok(rdp.other_mode_l)) {
+        const GfxSeamRoom& room = s_SeamRooms[s_SeamRoom];
+        unsigned open = 0;
+        for (int i = 0; i < 3; i++) {
+            const auto it = room.edges.find(gfx_seam_edge_key(v_arr[i]->seam_ob, v_arr[(i + 1) % 3]->seam_ob));
+            open |= (it != room.edges.end() && it->second == 1) ? 1u << i : 0u;
+        }
+        const float p[3][3] = { { v_arr[0]->seam_eye[0], v_arr[0]->seam_eye[1], v_arr[0]->seam_eye[2] },
+                                { v_arr[1]->seam_eye[0], v_arr[1]->seam_eye[1], v_arr[1]->seam_eye[2] },
+                                { v_arr[2]->seam_eye[0], v_arr[2]->seam_eye[1], v_arr[2]->seam_eye[2] } };
+        float g[3][3];
+        if (open != 0 && gfx_seam_grow_plane(p, gfx_seam_amount(), open, g)) {
+            const float (*P)[4] = rsp.P_matrix; /* clip = camera-relative position x P */
+            /* its depth is pushed back eight times the grow (after the near
+             * clip, at emission): at a convex corner the grown copy overhangs
+             * the edge in front of the next face, and must still lose to it */
+            seam_back_w = 8.0f * gfx_seam_amount() * gfx_seam_w_scale(P);
+            seam_alpha = gfx_seam_depth_ratio(P);
+            seam_near_w = gfx_seam_near_w(P, seam_alpha);
+            for (int i = 0; i < 3; i++) {
+                float c[4];
+                for (int k = 0; k < 4; k++) {
+                    c[k] = g[i][0] * P[0][k] + g[i][1] * P[1][k] + g[i][2] * P[2][k] + P[3][k];
+                }
+                seam_pos[i][0] = gfx_adjust_x_for_aspect_ratio(c[0], c[3]);
+                seam_pos[i][1] = clip_parameters.invert_y ? -c[1] : c[1];
+                seam_pos[i][2] = c[2]; /* raw clip z: pushed and remapped at emission */
+                seam_pos[i][3] = c[3];
+            }
+            seam_copy = seam_near_w > 0.0f;
+        }
+    }
+
     static float detail_force = -2.0f;
     if (detail_force < -1.5f) {
         const char* e = getenv("GE_DETAILF");
@@ -952,10 +1375,37 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         if (dec_pull && w > 4.0f * ge_dec_pull) {
             z += dec_pull_b * ge_dec_pull / (w - ge_dec_pull);
         }
+        if (near_s < 1.0f) { /* FORK-101: Near Depth */
+            z = near_s * z + (1.0f - near_s) * w;
+        }
         if (clip_parameters.z_is_from_0_to_1) {
             z = (z + w) / 2.0f;
         }
 
+        if (glint_face) {
+            /* FORK-058: this corner for the glint pass after the
+             * batch, dimmed by the game's floor shade for the held weapon */
+            const float corner[15] = { v_arr[i]->x, clip_parameters.invert_y ? -v_arr[i]->y : v_arr[i]->y, z, w,
+                                       v_arr[i]->eye[0], v_arr[i]->eye[1], v_arr[i]->eye[2],
+                                       glint_n[0], glint_n[1], glint_n[2],
+                                       glint_light[0], glint_light[1], glint_light[2],
+                                       gfx_shiny::tuning().glint * (1.0f - v_arr[i]->fog / 255.0f)
+                                           * glint_ads_keep,
+                                       gfx_shiny::tuning().glint_power };
+            s_GlintBuf.insert(s_GlintBuf.end(), corner, corner + 15);
+        }
+        if (glass_face) {
+            /* FORK-066: this corner for the glass pass after the batch, faded
+             * with the game's fog where the draw is fogged */
+            const float fade = (rsp.geometry_mode & G_FOG) ? 1.0f - v_arr[i]->fog / 255.0f : 1.0f;
+            const float corner[18] = { v_arr[i]->x, clip_parameters.invert_y ? -v_arr[i]->y : v_arr[i]->y, z, w,
+                                       v_arr[i]->eye[0], v_arr[i]->eye[1], v_arr[i]->eye[2],
+                                       glass_n[0], glass_n[1], glass_n[2],
+                                       s_GeGlassLight[0], s_GeGlassLight[1], s_GeGlassLight[2],
+                                       s_GeGlassLook.strength * fade, s_GeGlassLook.f0,
+                                       s_GeGlassLook.glint * fade, s_GeGlassLook.power, s_GeGlassLook.blur };
+            s_GlassBuf.insert(s_GlassBuf.end(), corner, corner + 18);
+        }
         buf_vbo[buf_vbo_len++] = v_arr[i]->x;
         buf_vbo[buf_vbo_len++] = clip_parameters.invert_y ? -v_arr[i]->y : v_arr[i]->y;
         buf_vbo[buf_vbo_len++] = z;
@@ -1206,6 +1656,7 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
             s.depth_source_prim = depth_source_prim;
             s.zmode = zmode;
             s.depth_mode_enc = depth_mode;
+            s.dec_window = gfx_ge_dec_window;
             s.viewport = rendering_state.viewport;
             s.scissor = rendering_state.scissor;
             s.core_ok = (uint8_t)(ge_tri_core_cls > 2 ? 2 : ge_tri_core_cls);
@@ -1214,7 +1665,8 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
                     s.tex_used[t] = true;
                     s.tex_id[t] = rendering_state.textures[t]->second.texture_id;
                     s.tex_linear[t] = rendering_state.textures[t]->second.linear_filter;
-                    s.tex_mip[t] = rendering_state.textures[t]->second.mip_filter;
+                    s.tex_mip[t] = ge_mip_mode(rendering_state.textures[t]->second,
+                                               rendering_state.textures[t]->second.mip_filter);
                     s.tex_cms[t] = rendering_state.textures[t]->second.cms;
                     s.tex_cmt[t] = rendering_state.textures[t]->second.cmt;
                 }
@@ -1293,7 +1745,40 @@ static void gfx_sp_tri1(uint8_t vtx1_idx, uint8_t vtx2_idx, uint8_t vtx3_idx, bo
         }
     }
 
+    /* FORK-086: the backing copy - this triangle's floats with the grown
+     * corners in place of its positions, clipped to the near plane so every
+     * corner is in front, then pushed back */
+    float seam_poly[4 * 32];
+    int seam_n = 0;
+    const uint32_t seam_stride = seam_copy ? (buf_vbo_len - roc_vstart) / 3 : 0;
+    if (seam_stride >= 4 && seam_stride <= 32) {
+        float tri[3 * 32];
+        memcpy(tri, buf_vbo + roc_vstart, 3 * seam_stride * sizeof(float));
+        for (int i = 0; i < 3; i++) {
+            memcpy(tri + i * seam_stride, seam_pos[i], 4 * sizeof(float));
+        }
+        seam_n = gfx_seam_clip_near(tri, (int) seam_stride, seam_near_w * 1.001f, seam_poly);
+        for (int i = 0; i < seam_n; i++) {
+            float* v = seam_poly + i * seam_stride;
+            v[2] = gfx_seam_push_depth(v[2], v[3], seam_alpha, seam_back_w);
+            if (near_s < 1.0f) { /* FORK-101: as the triangle's own corners */
+                v[2] = near_s * v[2] + (1.0f - near_s) * v[3];
+            }
+            if (clip_parameters.z_is_from_0_to_1) {
+                v[2] = (v[2] + v[3]) / 2.0f;
+            }
+        }
+    }
+
     gfx_buf_tri_done();
+    for (int t = 0; t + 2 < seam_n; t++) { /* a fan: one or two triangles */
+        const int corner[3] = { 0, t + 1, t + 2 };
+        for (int i = 0; i < 3; i++) {
+            memcpy(buf_vbo + buf_vbo_len, seam_poly + corner[i] * seam_stride, seam_stride * sizeof(float));
+            buf_vbo_len += seam_stride;
+        }
+        gfx_buf_tri_done(); /* UPS-002: upstream's count-and-flush, where the fork counted to MAX_BUFFERED */
+    }
 }
 
 static inline void gfx_sp_tri4(Gfx *cmd) {

@@ -1,9 +1,15 @@
+#include "port_icon_cache.h"
+#include "port_hidpi.h" /* portBmpPackRows: a screenshot's rows at any width */
+#include "port_osk_typing.h" /* FORK-142: the paste key */
 #include <stdio.h>
 #include <stdlib.h> /* exit: SDL3's SDL_stdinc.h no longer pulls it in */
 #include <string.h> /* strstr, memcpy: not every SDL_stdinc.h pulls it in */
 #include <SDL3/SDL.h>
 #include <unistd.h>
 #include <time.h>
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
 
 #include "platform.h"
 #include "system.h"
@@ -17,7 +23,19 @@
 #ifdef GE_GPU
 #include "gfx_gpu_shaders.h" /* the shader formats this build can produce */
 #endif
-#include "icon_rgba.h"  /* the window icon (scripts/port/make_icon.py) */
+#include "icon_rgba.h"  /* the window icon (scripts/port/make_brand_art.py) */
+#ifdef GE_POSE_LAB
+#include "port_pose_lab.h" /* FORK-113: the lab's panel; no other build compiles it */
+#endif
+#ifdef GE_RUMBLE_LAB
+#include "port_rumble_lab.h" /* FORK-129: the lab's panel; no other build compiles it */
+#endif
+#ifdef __APPLE__
+/* UPS-002: SDL3 has no SDL_syswm.h; the NSWindow / UIWindow is a window property (SDL_GetWindowProperties) */
+#include "port_macos.h" /* MAC-003 Task 10: portMacWindowIsFullScreen */
+#include "gfx_hdr_dxgi.h"         /* MAC-007: HDR Output's presenter on a Mac is this window */
+#include "port_graphics_render.h" /* MAC-007: whether HDR Output is asked for */
+#endif
 
 #ifdef _WIN32
 /* Hybrid-GPU laptops: NVIDIA / AMD drivers read these two exports to run the exe
@@ -30,6 +48,9 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 #endif
 
 static SDL_Window* wnd;
+#ifdef __EMSCRIPTEN__
+static bool web_swap_yield = true; /* PERF(FORK-130): the pause after the swap; set in gfx_sdl_init */
+#endif
 static SDL_GLContext ctx;
 /* [display] renderer=gpu (gfx_sdl_renderer_request, before init): the windows
  * are claimed by an SDL_GPU device instead of sharing a GL context. gpu_dev
@@ -100,6 +121,32 @@ static bool borderless_state;
  * runs, the enumeration order is, and the old SDL2 integer was that index. */
 static int saved_x, saved_y, saved_w, saved_h, saved_display = -1;
 static bool saved_valid;
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#if TARGET_OS_TV
+extern "C" void gfx_opengl_screen_before_swap(void); /* gfx_gl_screen.inl, TV-002 */
+#ifdef GE_COMPARE
+/* TV-002 Task 6: a tvOS window is the whole screen, whatever size was asked
+ * for, and it settles as its scene attaches, so its size would reach the
+ * picture digest (every frame against Linux's 640 x 480, and frame 1 apart
+ * from run to run). A comparison build draws at the size the game asked for
+ * (GE_WINDOW, which every tool run sets), in the screen's lower left. */
+static int tvos_compare_w, tvos_compare_h;
+#endif
+#endif
+/* MAC-003 Task 10: whether the window is in the system's fullscreen, however
+ * it got there; SDL's flags miss the green button and Control-Command-F. */
+static bool mac_in_system_fullscreen(void) {
+#if TARGET_OS_TV
+    /* TV-002: SDL's tvOS window is a UIKit one, with no system fullscreen. */
+    return false;
+#else
+    /* UPS-002: SDL3 gives the NSWindow as a window property (SDL2: SDL_GetWindowWMInfo) */
+    void *const ns_window = wnd ? SDL_GetPointerProperty(SDL_GetWindowProperties(wnd), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL) : NULL;
+    return ns_window && portMacWindowIsFullScreen(ns_window);
+#endif
+}
+#endif
 
 /* SDL3 display IDs <-> the stable index the ini and the log lines use */
 static int display_index_of(SDL_DisplayID id) {
@@ -220,6 +267,11 @@ static void remember_window_geometry(void) {
         (fl & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN))) {
         return; /* keep the last real windowed geometry */
     }
+#ifdef __APPLE__
+    if (mac_in_system_fullscreen()) {
+        return; /* a size the system's fullscreen gave is never kept as the window's */
+    }
+#endif
     SDL_GetWindowPosition(wnd, &saved_x, &saved_y);
     SDL_GetWindowSize(wnd, &saved_w, &saved_h);
     saved_valid = true;
@@ -305,7 +357,14 @@ static int borderless_knob(void) {
     return knob;
 }
 static bool borderless_emulated(void) {
+#ifdef __APPLE__
+    /* UPS-002: on macOS the fork's own set_borderless_fullscreen (MAC-002: the
+     * system's fullscreen, with borderless_state and the windowed geometry
+     * kept) is the borderless path, as it was before SDL3's native one */
+    return true;
+#else
     return borderless_knob() != 0;
+#endif
 }
 static int borderless_extra_height(void) {
 #ifdef _WIN32
@@ -315,12 +374,304 @@ static int borderless_extra_height(void) {
 #endif
 }
 
+#ifdef __APPLE__
+/* MAC-002 Task 8: window queries stay on the main thread. AppKit expects
+ * them there (Xcode's Main Thread Checker names -[NSView bounds] and
+ * -[NSView convertRectToBacking:]), and the render thread's frame start
+ * asked for the drawable's size and the window's position every frame
+ * (gfx_sdl_get_dimensions). The main thread reads them when a window event
+ * says they may have changed, and after each change it makes itself, and
+ * keeps them here for the render thread to read. */
+static SDL_AtomicInt mac_drawable_w, mac_drawable_h, mac_window_x, mac_window_y;
+
+#if !TARGET_OS_TV
+/* MAC-007 (FORK-082): HDR Output on a Mac. There is no presenter as on
+ * Windows: the window's own back buffer is a float one (gfx_sdl_init), the
+ * renderer's last pass writes the frame into it with its values above white
+ * and has SDL swap (gfx_hdr.inl), and the system shows those values
+ * brighter than white while the layer behind the window's view asks for it,
+ * as far as the screen's headroom (port_macos.h, portMacEdr*). The request
+ * and the headroom are AppKit's, so the main thread's: the render thread
+ * posts what it wants here, and the main thread applies it and keeps the
+ * headroom here for the render thread, once a pass of
+ * gfx_sdl_handle_events.
+ *
+ * mac_float_window, mac_float_declined and mac_edr_messages are set in
+ * gfx_sdl_init, before the render thread starts, and not changed after. */
+static bool mac_float_window;
+static bool mac_float_declined; /* 8-bit because HDR Output was off at launch, not because none came */
+static bool mac_edr_messages;
+static SDL_AtomicInt mac_edr_wanted;
+static SDL_AtomicInt mac_edr_refused; /* the view's layer has no switch for it: never asked again */
+static SDL_AtomicInt mac_edr_current_milli, mac_edr_potential_milli; /* headroom x 1000 */
+
+static void mac_edr_init(void) {
+    const char *maybe_class = nullptr, *maybe_selector = nullptr;
+    SDL_SetAtomicInt(&mac_edr_current_milli, 1000);
+    SDL_SetAtomicInt(&mac_edr_potential_milli, 1000);
+    mac_edr_messages = portMacEdrMissing(&maybe_class, &maybe_selector) == 0;
+    if (!mac_edr_messages) {
+        sysLogPrintf(LOG_WARNING, "HDR Output: unavailable, this system has no [%s %s] as the game calls it",
+                     maybe_class, maybe_selector);
+    }
+}
+
+/* main thread: the game's NSWindow, or NULL when HDR Output cannot use it */
+static void *mac_edr_window(void) {
+    if (!mac_float_window || !mac_edr_messages || !wnd) {
+        return NULL;
+    }
+    /* UPS-002: SDL3 gives the NSWindow as a window property (SDL2: SDL_GetWindowWMInfo); NULL when it has none */
+    return SDL_GetPointerProperty(SDL_GetWindowProperties(wnd), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+}
+
+/* main thread: the screen's headroom, kept for the render thread. Also once
+ * when the window is made, so that the renderer's first verdict is the
+ * screen's and not the 1.0 the values start at. */
+static void mac_edr_read_headroom(void *ns_window) {
+    double current = 1.0, potential = 1.0;
+    if (ns_window && portMacEdrHeadroom(ns_window, &current, &potential)) {
+        SDL_SetAtomicInt(&mac_edr_current_milli, (int)(current * 1000.0));
+        SDL_SetAtomicInt(&mac_edr_potential_milli, (int)(potential * 1000.0));
+    }
+}
+
+/* main thread, once a pass of gfx_sdl_handle_events */
+static void mac_edr_poll(void) {
+    static int applied = 0;
+    const int wanted = SDL_GetAtomicInt(&mac_edr_wanted);
+    if (!g_PortGraphicsRender.hdr_output && wanted == applied) {
+        return; /* HDR Output is off and the view knows it: nothing to ask */
+    }
+    void *const ns_window = mac_edr_window();
+    if (!ns_window) {
+        return;
+    }
+    if (wanted != applied && !SDL_GetAtomicInt(&mac_edr_refused)) {
+        const int done = portMacEdrSetWanted(ns_window, wanted);
+        if (done > 0) {
+            applied = wanted;
+            sysLogPrintf(LOG_NOTE, "HDR Output: the window's extended range is %s", wanted ? "on" : "off");
+        } else if (done < 0) {
+            SDL_SetAtomicInt(&mac_edr_refused, 1);
+            sysLogPrintf(LOG_WARNING, "HDR Output: unavailable, the window's layer has no switch for extended range");
+        }
+    }
+    mac_edr_read_headroom(ns_window);
+}
+
+/* HDR Brightness shares the screen's headroom between the whole picture and
+ * the highlights above it (port_macos.h). The grade's peak (gfx_pc.cpp): how
+ * many times the picture's white its highlights may reach: */
+extern "C" float gfx_sdl_mac_edr_peak(void) {
+    return (float)portMacEdrGradePeak(SDL_GetAtomicInt(&mac_edr_current_milli) / 1000.0,
+                                      g_PortGraphicsRender.hdr_brightness);
+}
+/* and how many times the screen's white the pass at swap shows the frame (gfx_hdr.inl): */
+extern "C" float gfx_sdl_mac_edr_scale(void) {
+    return (float)portMacEdrPictureScale(SDL_GetAtomicInt(&mac_edr_current_milli) / 1000.0,
+                                         g_PortGraphicsRender.hdr_brightness);
+}
+
+/* The six calls gfx_hdr.inl makes of a presenter (gfx_hdr_dxgi.h), on the
+ * render thread. "target" and "shutdown" post the view's request; the frame
+ * itself needs nothing from here. */
+extern "C" bool gfx_hdr_dxgi_target(SDL_Window *, uint32_t, uint32_t, unsigned) {
+    SDL_SetAtomicInt(&mac_edr_wanted, 1);
+    return true;
+}
+extern "C" bool gfx_hdr_dxgi_lock(void) { return true; }
+/* the present is SDL's swap, made by gfx_hdr.inl's pass with the window's framebuffer bound */
+extern "C" bool gfx_hdr_dxgi_present(int) {
+    SDL_GL_SwapWindow(wnd);
+    return true;
+}
+extern "C" void gfx_hdr_dxgi_shutdown(void) { SDL_SetAtomicInt(&mac_edr_wanted, 0); }
+extern "C" bool gfx_hdr_dxgi_failed(void) {
+    return !mac_float_window || !mac_edr_messages || SDL_GetAtomicInt(&mac_edr_refused);
+}
+/* macOS gives no nits: peak_nits carries the headroom now and white_nits the
+ * most the screen could give, for the log's line */
+extern "C" bool gfx_hdr_dxgi_display(SDL_Window *, float *peak_nits, float *white_nits) {
+    *peak_nits = SDL_GetAtomicInt(&mac_edr_current_milli) / 1000.0f;
+    *white_nits = SDL_GetAtomicInt(&mac_edr_potential_milli) / 1000.0f;
+    return portMacEdrDisplayReady(mac_float_window, *white_nits) != 0;
+}
+
+/* Two more things gfx_hdr.inl asks of the window on a Mac. HDR Output was
+ * off when the window was made, so it starts with the next launch: */
+extern "C" bool gfx_sdl_mac_hdr_needs_restart(void) { return mac_float_declined; }
+/* and this frame is a loading frame, shown black (gfx_sdl_swap_buffers_begin): */
+static bool mac_frame_hidden;
+extern "C" bool gfx_sdl_mac_frame_hidden(void) { return mac_frame_hidden; }
+#else
+/* TV-006 (FORK-082): HDR Output on an Apple TV. SDL's framebuffer there is
+ * 8-bit, so the renderer's last pass draws the frame into one of two
+ * half-float surfaces, in turn, and a layer over SDL's view shows the one
+ * just drawn (port_tvos_hdr.h, gfx_hdr.inl). The layer and the television's
+ * mode are UIKit's, so the main thread's: the render thread posts what it
+ * wants here and the main thread applies it, once a pass of
+ * gfx_sdl_handle_events. tvOS gives no headroom, so HDR Brightness shares a
+ * fixed one. */
+#include "port_tvos_hdr.h"
+static SDL_AtomicInt tv_hdr_wanted;
+static bool tv_hdr_no_surfaces; /* the render thread's: none could be made, so none is asked for again */
+static int tv_hdr_turn;         /* the render thread's: the surface this frame is drawn into */
+
+/* main thread, once a pass of gfx_sdl_handle_events */
+static void tv_hdr_poll(void) {
+    static int applied = 0;
+    const int wanted = SDL_GetAtomicInt(&tv_hdr_wanted);
+    if (wanted == applied || !wnd) {
+        return;
+    }
+    /* UPS-002: SDL3 gives the UIWindow as a window property (SDL2: SDL_GetWindowWMInfo) */
+    void *const ui_window = SDL_GetPointerProperty(SDL_GetWindowProperties(wnd), SDL_PROP_WINDOW_UIKIT_WINDOW_POINTER, NULL);
+    if (!ui_window) {
+        return;
+    }
+    portTvosHdrPoll(ui_window, wanted);
+    applied = wanted;
+}
+
+/* The grade's peak and the pass's scale, as on a Mac, of the fixed headroom: */
+extern "C" float gfx_sdl_mac_edr_peak(void) {
+    return (float)portMacEdrGradePeak(PORT_TVOS_HDR_HEADROOM, g_PortGraphicsRender.hdr_brightness);
+}
+extern "C" float gfx_sdl_mac_edr_scale(void) {
+    return (float)portMacEdrPictureScale(PORT_TVOS_HDR_HEADROOM, g_PortGraphicsRender.hdr_brightness);
+}
+
+/* The six calls gfx_hdr.inl makes of a presenter (gfx_hdr_dxgi.h), on the
+ * render thread, and the surface whose turn it is. */
+extern "C" bool gfx_hdr_dxgi_target(SDL_Window *, uint32_t w, uint32_t h, unsigned) {
+    tv_hdr_no_surfaces = portTvosHdrMakeSurfaces((int)w, (int)h) == 0;
+    if (tv_hdr_no_surfaces) {
+        return false;
+    }
+    SDL_SetAtomicInt(&tv_hdr_wanted, 1);
+    return true;
+}
+extern "C" bool gfx_hdr_dxgi_lock(void) { return true; }
+extern "C" int gfx_sdl_tv_hdr_turn(void) { return tv_hdr_turn; }
+extern "C" bool gfx_hdr_dxgi_present(int) {
+    portTvosHdrShow(tv_hdr_turn);
+    tv_hdr_turn = (tv_hdr_turn + 1) % PORT_TVOS_HDR_SURFACES;
+    SDL_GL_SwapWindow(wnd); /* shows nothing new, the layer being over it: it paces the frames (measured) */
+    return true;
+}
+extern "C" void gfx_hdr_dxgi_shutdown(void) {
+    SDL_SetAtomicInt(&tv_hdr_wanted, 0);
+    portTvosHdrDropSurfaces();
+}
+extern "C" bool gfx_hdr_dxgi_failed(void) {
+#ifdef GE_COMPARE
+    return true; /* a comparison build's pictures are the 8-bit ones */
+#else
+    return tv_hdr_no_surfaces || portTvosHdrSystemOk() == 0;
+#endif
+}
+/* tvOS gives no nits and no headroom: both carry the fixed headroom, for the log's line */
+extern "C" bool gfx_hdr_dxgi_display(SDL_Window *, float *peak_nits, float *white_nits) {
+    *peak_nits = *white_nits = (float)PORT_TVOS_HDR_HEADROOM;
+    return portTvosHdrDisplayOk() != 0;
+}
+/* this frame is a loading frame, shown black (gfx_sdl_swap_buffers_begin): */
+static bool mac_frame_hidden;
+extern "C" bool gfx_sdl_mac_frame_hidden(void) { return mac_frame_hidden; }
+#endif
+
+static void mac_read_window_metrics(void) {
+    int w = 0, h = 0, x = 0, y = 0;
+    if (!wnd) {
+        return;
+    }
+    SDL_GetWindowSizeInPixels(wnd, &w, &h);
+    SDL_GetWindowPosition(wnd, &x, &y);
+    SDL_SetAtomicInt(&mac_drawable_w, w);
+    SDL_SetAtomicInt(&mac_drawable_h, h);
+    SDL_SetAtomicInt(&mac_window_x, x);
+    SDL_SetAtomicInt(&mac_window_y, y);
+}
+
+/* MAC-003 Task 10: the green button and Control-Command-F take the window
+ * into the system's fullscreen and out of it without SDL. Each window event
+ * reads where the system has it; on a change the game's fullscreen state
+ * follows, as Option-Return would have set it, keeping the last windowed
+ * geometry for the way back, SDL's flags are brought in line (its Space is
+ * already where the call asks, so nothing moves) and the Display Mode hears
+ * of it through the callback. A change the game made itself arrives with the
+ * state already set, so only the last value seen moves. With exclusive
+ * fullscreen chosen the state is not followed (the callback would call the
+ * system's fullscreen exclusive); remember_window_geometry still keeps the
+ * system's size out of the window's. */
+static bool mac_system_fullscreen;
+static void fit_window_to_display(void);
+
+static void mac_follow_system_fullscreen(void) {
+    const bool now = mac_in_system_fullscreen();
+    if (now == mac_system_fullscreen) {
+        return;
+    }
+    mac_system_fullscreen = now;
+    if (now == borderless_state || fullscreen_exclusive) {
+        return;
+    }
+    if (now && saved_valid) {
+        windowed_x = saved_x;
+        windowed_y = saved_y;
+        windowed_w = saved_w;
+        windowed_h = saved_h;
+    }
+    int sx = 0, sy = 0, sw = 0, sh = 0;
+    borderless_state = now;
+    fullscreen_state = now;
+    /* UPS-002: SDL3's desktop fullscreen is fullscreen with no mode set, and
+     * its call only asks: SDL_SyncWindow is the wait SDL2's call had */
+    SDL_SetWindowFullscreenMode(wnd, NULL);
+    SDL_SetWindowFullscreen(wnd, now);
+    SDL_SyncWindow(wnd);
+    if (!now) {
+        /* As set_borderless_fullscreen(false): the frame AppKit puts back
+         * is the one from before the system's fullscreen, which a window
+         * that started fullscreen never had. SDL sends no window event
+         * while the system animates, and the call above waits for it to
+         * end, so these land after it. */
+        if (windowed_w > 0 && windowed_h > 0) {
+            SDL_SetWindowSize(wnd, windowed_w, windowed_h);
+            SDL_SetWindowPosition(wnd, windowed_x, windowed_y);
+        }
+        fit_window_to_display();
+        mac_read_window_metrics(); /* as set_fullscreen does after its change */
+    }
+    sysLogPrintf(LOG_NOTE, "SDL: the system's fullscreen %s by the window's own control", now ? "entered" : "left");
+    /* what the game believes, once a change (a window event, never a frame) */
+    SDL_GetWindowPosition(wnd, &sx, &sy);
+    SDL_GetWindowSize(wnd, &sw, &sh);
+    sysLogPrintf(LOG_NOTE, "SDL: system fullscreen follow: %s, SDL reads %dx%d at (%d,%d), windowed %dx%d at (%d,%d)",
+                 now ? "going in" : "after the restore", sw, sh, sx, sy, windowed_w, windowed_h, windowed_x, windowed_y);
+    if (on_fullscreen_changed_callback) {
+        /* only here, so a follow before the callback is set announces nothing */
+        portMacFullscreenFollowed(); /* the change the callback brings is the follow's: kept across a quit */
+        on_fullscreen_changed_callback(now);
+    }
+}
+#endif
+
 /* A window must fit the display it is on. A size remembered from a bigger
  * monitor (window_width=3840 brought to a 1440p one) is cut to the largest
  * mode of this display that fits the work area with its frame, and the title
  * bar is kept inside the top of the work area (a client area the size of the
  * display, centred, otherwise puts the title bar above the screen). */
 static void fit_window_to_display_w(SDL_Window *w_) {
+#ifdef __EMSCRIPTEN__
+    /* Browser canvas dimensions are framebuffer pixels, while SDL display
+     * bounds are CSS pixels. The page sizes the framebuffer to its stage
+     * (portWebResizeFramebuffer) and fits the canvas without cropping. */
+    return;
+#endif
+    /* The asset exporter deliberately renders beyond the physical display. */
+    if (SDL_getenv("GE_WEAPON_ICON_EXPORT")) return;
     if (!w_ || (w_ == wnd && (fullscreen_state || borderless_state)) ||
         (SDL_GetWindowFlags(w_) & (SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN))) {
         return;
@@ -382,6 +733,38 @@ static void fit_window_to_display(void) {
     fit_window_to_display_w(wnd);
 }
 
+#ifdef __APPLE__
+/* MAC-002: on macOS "borderless" is the system's own fullscreen, SDL's
+ * desktop fullscreen: the menu bar and the Dock are hidden, which a
+ * display-sized window (below) does not do there, and on a display with a
+ * camera housing the picture sits below it. borderless_state keeps its
+ * meaning for the rest of this file: fullscreen without a mode change, with
+ * the windowed geometry kept for the way back. */
+static void set_borderless_fullscreen(bool on) {
+    if (on && !borderless_state) {
+        SDL_GetWindowPosition(wnd, &windowed_x, &windowed_y);
+        SDL_GetWindowSize(wnd, &windowed_w, &windowed_h);
+        /* UPS-002: SDL3's desktop fullscreen is fullscreen with no mode set */
+        SDL_SetWindowFullscreenMode(wnd, NULL);
+        if (!SDL_SetWindowFullscreen(wnd, true)) {
+            sysLogPrintf(LOG_WARNING, "SDL: could not enter the system's fullscreen: %s", SDL_GetError());
+            return;
+        }
+        borderless_state = true;
+    } else if (!on && borderless_state) {
+        borderless_state = false;
+        SDL_SetWindowFullscreen(wnd, false);
+        SDL_SyncWindow(wnd); /* UPS-002: SDL3's call only asks, and a size set while still fullscreen is dropped */
+        /* SDL puts back the frame the window had; a window that started
+         * fullscreen never had one, so the windowed geometry is set too. */
+        if (windowed_w > 0 && windowed_h > 0) {
+            SDL_SetWindowSize(wnd, windowed_w, windowed_h);
+            SDL_SetWindowPosition(wnd, windowed_x, windowed_y);
+        }
+        fit_window_to_display();
+    }
+}
+#else
 /* the emulated borderless path (see borderless_knob) */
 static void set_borderless_fullscreen(bool on) {
     if (on && !borderless_state) {
@@ -408,6 +791,7 @@ static void set_borderless_fullscreen(bool on) {
         fit_window_to_display();
     }
 }
+#endif
 
 /* Exclusive fullscreen needs a mode on the window, or SDL3 gives the
  * borderless desktop kind. With none set yet, take the closest to the
@@ -462,9 +846,20 @@ static void set_fullscreen(bool on, bool call_callback) {
         SDL_SetWindowFullscreenMode(wnd, NULL);
         SDL_SetWindowFullscreen(wnd, on);
     } else {
+#ifdef __APPLE__
+        /* Only out of exclusive: on macOS borderless is itself SDL's
+         * fullscreen, and this call would leave it. */
+        if (!borderless_state && (SDL_GetWindowFlags(wnd) & SDL_WINDOW_FULLSCREEN)) {
+            SDL_SetWindowFullscreen(wnd, false);
+        }
+#else
         SDL_SetWindowFullscreen(wnd, false);
+#endif
         set_borderless_fullscreen(on);
     }
+#ifdef __APPLE__
+    mac_read_window_metrics();
+#endif
     if (call_callback && on_fullscreen_changed_callback) {
         on_fullscreen_changed_callback(on);
     }
@@ -477,6 +872,9 @@ static void set_maximize_window(bool on) {
 	} else {
 		SDL_RestoreWindow (wnd);
 	}
+#ifdef __APPLE__
+	mac_read_window_metrics();
+#endif
 }
 
 /* SDL3 refresh rates are float (59.94); the API hands out whole Hz */
@@ -992,7 +1390,7 @@ static SDL_Window *create_main_window(const char *title, int x, int y, SDL_Windo
     if (exclusive_mode) {
         SDL_SetWindowFullscreenMode(w, exclusive_mode);
     }
-    { /* the window / taskbar icon: icon.png at 64 x 64 (scripts/port/make_icon.py),
+    { /* the window / taskbar icon: 64 x 64 (scripts/port/make_brand_art.py),
        * R G B A bytes in memory, which is SDL_PIXELFORMAT_RGBA32 on any host */
         SDL_Surface *icon = SDL_CreateSurfaceFrom(PORT_ICON_SIZE, PORT_ICON_SIZE, SDL_PIXELFORMAT_RGBA32,
                                                   (void *) port_icon_rgba, PORT_ICON_SIZE * 4);
@@ -1049,11 +1447,38 @@ static bool gpu_open_main(const char *title, int x, int y, SDL_WindowFlags flags
 static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
     window_width = set->width;
     window_height = set->height;
+#if defined(__APPLE__) && TARGET_OS_TV && defined(GE_COMPARE)
+    tvos_compare_w = set->width;
+    tvos_compare_h = set->height;
+#endif
+
+#ifdef __EMSCRIPTEN__
+    /* PERF(FORK-130): the browser build hands the page its event loop after
+     * the swap by a direct call of its own (gfx_sdl_swap_buffers_begin), so
+     * SDL's own pauses are turned off: SDL reaches them through a function
+     * pointer, and the build's pause instrumentation covers direct calls only
+     * (cmake/emscripten.cmake; -DGE_WEB_ASYNCIFY_INDIRECT=ON instruments
+     * every function again). SDL_EMSCRIPTEN_ASYNCIFY=0, the audits' switch,
+     * still takes the pause after the swap away. */
+    web_swap_yield = SDL_GetHintBoolean(SDL_HINT_EMSCRIPTEN_ASYNCIFY, true);
+    SDL_SetHintWithPriority(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0", SDL_HINT_OVERRIDE);
+#endif
 
     /* SDL2's SDL_HINT_VIDEO_HIGHDPI_DISABLED / SDL_HINT_WINDOWS_DPI_AWARENESS
      * are gone: SDL3 is always per-monitor DPI aware on Windows, so modes,
      * bounds and window sizes are real pixels there whatever allow_hidpi says.
      * allow_hidpi now only asks for a high-density drawable (the flag below). */
+
+#if defined(__APPLE__) && defined(SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH)
+    /* MAC-002: after the window moves or changes size, SDL's swap hands the
+     * GL context's update to the main thread and, by default, waits for it.
+     * The swap is on the render thread, and the main thread sometimes waits
+     * for that thread without servicing its queue (the join at exit or on a
+     * tick change, a full frame slot): then both wait for ever. A quit right
+     * after a resize hung 10 times in 60. With the hint the swap does not
+     * wait; the update still runs on the main thread, a moment later. */
+    SDL_SetHint(SDL_HINT_MAC_OPENGL_ASYNC_DISPATCH, "1");
+#endif
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         /* a [display] video_driver this session cannot run (x11 without
@@ -1068,6 +1493,9 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
             sysFatalError("Could not init SDL:\n%s", SDL_GetError());
         }
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    mac_edr_init(); /* MAC-007 */
+#endif
 
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
@@ -1104,6 +1532,12 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
 
     // we will unhide the window once the GL context is successfully created
     SDL_WindowFlags flags = SDL_WINDOW_HIDDEN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_OPENGL;
+#ifdef __EMSCRIPTEN__
+    /* The page owns render resolution (portWebResizeFramebuffer). SDL's
+     * resizable browser window would replace it with the canvas's CSS size,
+     * which the page derives from the framebuffer: the aspect never changed. */
+    flags &= ~SDL_WINDOW_RESIZABLE;
+#endif
 
     // if fullscreen was requested, start the window in fullscreen right away
     SDL_DisplayMode exclusive_mode = {};
@@ -1132,6 +1566,16 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
             /* native borderless: SDL_WINDOW_FULLSCREEN with no mode set */
             flags |= SDL_WINDOW_FULLSCREEN;
         } else {
+#ifdef __APPLE__
+            /* MAC-002: the window is made at its windowed size and place and
+             * enters the system's fullscreen once it is shown (below), so
+             * leaving fullscreen has a window to go back to. */
+            windowed_x = posX;
+            windowed_y = posY;
+            windowed_w = window_width;
+            windowed_h = window_height;
+            borderless_state = true;
+#else
             // emulated borderless window over the display (see set_borderless_fullscreen);
             // the remembered monitor first, the primary display as the fallback
             SDL_Rect r;
@@ -1154,6 +1598,7 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
                 flags = (flags & ~SDL_WINDOW_RESIZABLE) | SDL_WINDOW_BORDERLESS;
                 borderless_state = true;
             }
+#endif
         }
     }
 
@@ -1171,11 +1616,24 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
     // if that doesn't work, try 3.2 core in case we're on mac, 2.1 compat as a last resort
     static u32 glver[][3] = {
         { 0, 0, 0                                    }, // for command line override
+#ifdef __EMSCRIPTEN__
+        { 3, 0, SDL_GL_CONTEXT_PROFILE_ES            }, // WebGL 2 only
+#elif defined(__APPLE__) && TARGET_OS_TV
+        /* TV-002: tvOS has OpenGL ES 3.0 and nothing else. */
+        { 3, 0, SDL_GL_CONTEXT_PROFILE_ES            },
+#elif defined(__APPLE__)
+        /* MAC-002: macOS gives 4.1 core and 2.1 legacy and nothing else, so the
+         * 3.0 compatibility request below only made and destroyed a window
+         * before this one. Core first, and no entry that cannot work. */
+        { 4, 1, SDL_GL_CONTEXT_PROFILE_CORE          },
+        { 3, 2, SDL_GL_CONTEXT_PROFILE_CORE          },
+#else
         { 3, 0, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY }, // 3.0: default, has all the features required
         { 4, 1, SDL_GL_CONTEXT_PROFILE_CORE          }, // 4.1core: macs only have core profile and this is the latest
         { 3, 2, SDL_GL_CONTEXT_PROFILE_CORE          }, // 3.2core: older macs will only have this at best
         { 3, 0, SDL_GL_CONTEXT_PROFILE_ES            }, // es3: don't really support ES properly, but we can try
         { 2, 1, SDL_GL_CONTEXT_PROFILE_COMPATIBILITY }, // 2.1: absolute last resort, will still require GLSL130 as an extension
+#endif
     };
 
     u32 verstart = 1;
@@ -1204,6 +1662,26 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
         sysLogPrintf(LOG_WARNING, "SDL: renderer=gpu: this build has no SDL_GPU renderer (GE_GPU=OFF), using GL");
     }
 #endif
+#if defined(__APPLE__) && !TARGET_OS_TV && !defined(GE_COMPARE)
+    /* MAC-007 (FORK-082): HDR Output on a Mac goes out through the window's
+     * own back buffer, which then has to hold values above white, and its
+     * format is fixed when the context is made: so a game launched with HDR
+     * Output saved on asks for a 16-bit float one, and the context list is
+     * tried once more without it if none comes. A game launched with it off
+     * keeps the 8-bit buffer, and HDR Output turned on in play then starts
+     * with the next launch: with anti-aliasing off the game draws straight
+     * into the window, and a float buffer there changed pictures by up to 3
+     * levels in 255 (FORK-082). GE_MAC_FLOAT_WINDOW=1 or 0 asks for the one
+     * or the other whatever is saved, for measuring. A comparison build
+     * keeps the buffer its pictures were recorded with. */
+    {
+        const char *asked = SDL_getenv("GE_MAC_FLOAT_WINDOW");
+        mac_float_window = asked ? SDL_atoi(asked) != 0 : g_PortGraphicsRender.hdr_output != 0;
+        mac_float_declined = !asked && !mac_float_window;
+    }
+mac_context_list:
+    SDL_GL_SetAttribute(SDL_GL_FLOATBUFFERS, mac_float_window ? 1 : 0);
+#endif
     for (u32 i = verstart; i < verend && !ctx && !gpu_dev; ++i) {
         vmaj = glver[i][0];
         vmin = glver[i][1];
@@ -1229,6 +1707,13 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
         }
     }
 
+#if defined(__APPLE__) && !TARGET_OS_TV && !defined(GE_COMPARE)
+    if (!ctx && !gpu_dev && mac_float_window) { /* UPS-002: !gpu_dev, as the SDL_GPU path has no context to retry */
+        sysLogPrintf(LOG_WARNING, "SDL: no context with a float back buffer; trying without (HDR Output unavailable)");
+        mac_float_window = false;
+        goto mac_context_list;
+    }
+#endif
     if (gpu_dev) {
         /* the SDL_GPU device owns the window (gpu_open_main logged it) */
     } else if (!wnd || !ctx) {
@@ -1236,6 +1721,9 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
     } else {
         sysLogPrintf(LOG_NOTE, "SDL: created GL%d.%d%s context", vmaj, vmin, vprofstr);
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    mac_edr_read_headroom(mac_edr_window()); /* MAC-007 */
+#endif
 
     /* seed the remembered geometry (the windowed values, even when we
      * started borderless) so an exit before any MOVED event still saves */
@@ -1303,6 +1791,27 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
         && SDL_getenv("GE_WEAPON_ICON_EXPORT") == NULL && SDL_getenv("GE_WINDOW_HIDDEN") == NULL) {
         SDL_ShowWindow(wnd);
     }
+#ifdef __APPLE__
+    if (borderless_state) {
+        /* a start in fullscreen (gfx_sdl_init above): now that the window is shown */
+        int fw = 0, fh = 0, dw = 0, dh = 0;
+        /* UPS-002: SDL3's desktop fullscreen is fullscreen with no mode set,
+         * and its call only asks: SDL_SyncWindow before the sizes are read */
+        SDL_SetWindowFullscreenMode(wnd, NULL);
+        if (!SDL_SetWindowFullscreen(wnd, true)) {
+            sysLogPrintf(LOG_WARNING, "SDL: could not enter the system's fullscreen: %s", SDL_GetError());
+            borderless_state = false;
+            fullscreen_state = false;
+        }
+        SDL_SyncWindow(wnd);
+        SDL_GetWindowSize(wnd, &fw, &fh);
+        SDL_GetWindowSizeInPixels(wnd, &dw, &dh);
+        sysLogPrintf(LOG_NOTE, "SDL: %s, window %dx%d, drawable %dx%d on display %d",
+                     borderless_state ? "system fullscreen" : "windowed", fw, fh, dw, dh,
+                     display_index_of(SDL_GetDisplayForWindow(wnd)));
+    }
+    mac_read_window_metrics();
+#endif
     if (fullscreen_state && fullscreen_exclusive) {
         /* the display lines above were logged before an exclusive-fullscreen boot
          * switched modes, so also log the mode actually in use (its refresh caps the frame rate) */
@@ -1403,20 +1912,45 @@ static void gfx_sdl_set_closest_resolution(int32_t width, int32_t height, bool s
             SDL_SetWindowPosition(wnd, posX, posY);
         }
     }
+#ifdef __APPLE__
+    mac_read_window_metrics();
+#endif
 }
 
 static void gfx_sdl_set_dimensions(uint32_t width, uint32_t height, int32_t posX, int32_t posY) {
     SDL_SetWindowSize(wnd, width, height);
     SDL_SetWindowPosition(wnd, posX, posY);
     fit_window_to_display();
+#ifdef __APPLE__
+    mac_read_window_metrics();
+    /* SDL sends no MOVED event for a place it set itself (its window
+     * already holds it), nor SIZE_CHANGED for an unchanged size, so the
+     * size and place set here are kept as the window's own now; otherwise
+     * the way back from the system's fullscreen, and the ini, would get the
+     * place from before it. */
+    remember_window_geometry();
+#endif
 }
 
 static void gfx_sdl_get_dimensions(uint32_t* width, uint32_t* height, int32_t* posX, int32_t* posY) {
+#ifdef __APPLE__
+    /* what the main thread last read (mac_read_window_metrics): this runs on
+     * the render thread every frame */
+    *width = (uint32_t)SDL_GetAtomicInt(&mac_drawable_w);
+    *height = (uint32_t)SDL_GetAtomicInt(&mac_drawable_h);
+    *posX = SDL_GetAtomicInt(&mac_window_x);
+    *posY = SDL_GetAtomicInt(&mac_window_y);
+#if TARGET_OS_TV && defined(GE_COMPARE)
+    *width = (uint32_t)tvos_compare_w;
+    *height = (uint32_t)tvos_compare_h;
+#endif
+#else
     /* may run on the render thread: the cached values, no SDL video calls */
     *width = (uint32_t) SDL_GetAtomicInt(&pub_width);
     *height = (uint32_t) SDL_GetAtomicInt(&pub_height);
     *posX = SDL_GetAtomicInt(&pub_x);
     *posY = SDL_GetAtomicInt(&pub_y);
+#endif
 }
 
 /* the frontend's on-screen keyboard, when a real keyboard is typing into it
@@ -1425,6 +1959,12 @@ static void gfx_sdl_get_dimensions(uint32_t* width, uint32_t* height, int32_t* p
 extern "C" void portTextInputPushChar(char c);
 extern "C" void portTextInputPushKey(int which);
 extern "C" int  portTextInputActive(void);
+extern "C" void portTextInputPaste(void); /* FORK-142 */
+#ifdef __APPLE__
+#define PORTTEXT_APPLE 1 /* a paste is pressed with Command (portOskPasteKey) */
+#else
+#define PORTTEXT_APPLE 0
+#endif
 extern "C" void portVideoHoldOverKey(int sc); /* video.c - keep a key blanked until let go */
 #define PORTTEXT_BACKSPACE 1
 #define PORTTEXT_ACCEPT    2
@@ -1458,9 +1998,19 @@ static void probe_renderer_on_display_change(void) {
         return; /* a GL probe: SDL_GPU has no context to migrate */
     }
     if (disp != last_display) {
+#ifdef __APPLE__
+        /* MAC-002 Task 8: with the render thread on, this thread has no
+         * context current, and a GL call without one is an error on
+         * macOS (elsewhere it reads "?"). Ask only where one is. */
+        const bool has_context = SDL_GL_GetCurrentContext() != nullptr;
+        const char *r = has_context ? (const char *) glGetString(GL_RENDERER) : nullptr;
+        const char *v = has_context ? (const char *) glGetString(GL_VENDOR) : nullptr;
+        GLenum err = has_context ? glGetError() : 0;
+#else
         const char *r = (const char *) glGetString(GL_RENDERER);
         const char *v = (const char *) glGetString(GL_VENDOR);
         GLenum err = glGetError();
+#endif
 
         if (first_renderer[0] == '\0' && r) {
             SDL_strlcpy(first_renderer, r, sizeof(first_renderer));
@@ -1485,13 +2035,31 @@ static void gfx_sdl_handle_events(void) {
         SDL_UnlockSpinlock(&title_post_lock);
         if (dirty) { SDL_SetWindowTitle(wnd, title); }
     }
+#if defined(__APPLE__) && !TARGET_OS_TV
+    mac_edr_poll(); /* MAC-007: HDR Output's request and the screen's headroom */
+#elif defined(__APPLE__)
+    tv_hdr_poll(); /* TV-006: HDR Output's layer and the television's mode */
+#endif
     pw_apply_request(); /* per-player windows requested since the last pump */
     while (SDL_PollEvent(&event)) {
+#ifdef GE_POSE_LAB
+        portPoseLabUiEvent(&event);
+#endif
+#ifdef GE_RUMBLE_LAB
+        if (portRumbleLabUiEvent(&event)) continue; /* FORK-129: typed in, or over, the panel */
+#endif
         SDL_AddAtomicInt(&stat_events, 1);
         if (event.type == SDL_EVENT_MOUSE_MOTION) { SDL_AddAtomicInt(&stat_mouse_events, 1); }
         if (SDL_GetAtomicInt(&pw_count_active) != 0 && pw_handle_event(&event)) {
             continue; /* a secondary window's own event */
         }
+#ifdef __APPLE__
+        /* UPS-002: SDL3 has no SDL_WINDOWEVENT case to open with these; any window event */
+        if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST) {
+            mac_read_window_metrics(); /* the size, the place or the display's scale may have changed */
+            mac_follow_system_fullscreen();
+        }
+#endif
         switch (event.type) {
             case SDL_EVENT_TEXT_INPUT:
                 if (portTextInputActive()) {
@@ -1522,7 +2090,14 @@ static void gfx_sdl_handle_events(void) {
                         case SDLK_RETURN:
                         case SDLK_KP_ENTER:  portTextInputPushKey(PORTTEXT_ACCEPT); break;
                         case SDLK_ESCAPE:    portTextInputPushKey(PORTTEXT_CANCEL); break;
-                        default: break;
+                        default: /* FORK-142: the paste key */
+                            if (portOskPasteKey(event.key.key == SDLK_V, event.key.repeat != 0,
+                                                (event.key.mod & SDL_KMOD_CTRL) != 0,
+                                                (event.key.mod & SDL_KMOD_ALT) != 0,
+                                                (event.key.mod & SDL_KMOD_GUI) != 0, PORTTEXT_APPLE)) {
+                                portTextInputPaste();
+                            }
+                            break;
                     }
                 }
                 break;
@@ -1605,12 +2180,14 @@ static inline void sync_framerate_with_timer(void) {
  * what each menu shows at the transition. */
 extern "C" int ge_shot_force;
 int ge_shot_force;
+int ge_weapon_icon_capture;
 
 /* one decision per frame, shared by the main window's shot and the player
  * windows' (which are presented first): framenum counts frames, not calls */
 static int shot_interval = -2;
 static int shot_framenum;
 static bool shot_decided, shot_wanted;
+static int shot_weapon_capture; /* UPS-002: ge_weapon_icon_capture as shot_decide took it, for the main window's shot */
 
 /* The screenshot bind (input_pc.c inputScreenshotPollTick): a full path for
  * the main window's next frame. Written on the main thread, read by whoever
@@ -1641,7 +2218,9 @@ static bool shot_decide(void) {
             }
         }
         shot_framenum++;
-        forced = ge_shot_force;
+        shot_weapon_capture = ge_weapon_icon_capture;
+        ge_weapon_icon_capture = 0;
+        forced = ge_shot_force || shot_weapon_capture;
         ge_shot_force = 0;
         shot_wanted = forced || (shot_interval > 0 && shot_framenum % shot_interval == 0
                                  && shot_framenum >= shot_from && shot_framenum <= shot_to);
@@ -1671,12 +2250,31 @@ static void shot_write(int idx, const char *suffix, int w, int h, const char *pa
 #else
     (void) idx;
 #endif
+    /* UPS-002: the fork's weapon_capture, for the main window's own shot only
+     * (not a player window's, nor the screenshot bind's) */
+    const int weapon_capture = (idx == 0 && path == NULL) ? shot_weapon_capture : 0;
     size_t stride = (size_t)w * 3;
     size_t padded = (stride + 3) & ~3u; /* BMP rows are 4-byte aligned */
     uint8_t *px = (uint8_t *)SDL_calloc(1, padded * h);
     if (!px) return;
     glPixelStorei(GL_PACK_ALIGNMENT, 1);
+#if (defined(__APPLE__) && TARGET_OS_TV) || defined(__EMSCRIPTEN__)
+    { /* TV-002: OpenGL ES reads GL_RGBA; GL_RGB is not guaranteed. WebGL
+       * refuses GL_RGB outright (0x0502), and every browser GE_SHOT frame
+       * was black until FORK-130's third round read it this way. */
+        uint8_t *rgba = (uint8_t *)SDL_malloc((size_t)w * h * 4);
+        if (!rgba) { SDL_free(px); return; }
+        glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+        for (size_t i = 0; i < (size_t)w * h; i++) memcpy(px + i * 3, rgba + i * 4, 3);
+        SDL_free(rgba);
+    }
+#else
     glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, px);
+#endif
+    if (weapon_capture && portIconWorkerEnabled()) {
+        portIconWorkerCapture(weapon_capture >> 8, weapon_capture & 15, w, h, px);
+        SDL_free(px); return;
+    }
     /* repack in place bottom-up rows into padded stride, RGB->BGR */
     for (int y = h - 1; y >= 0; y--) {
         uint8_t *src = px + (size_t)y * stride;
@@ -1696,6 +2294,12 @@ static void shot_write(int idx, const char *suffix, int w, int h, const char *pa
     } else {
         SDL_snprintf(name, sizeof(name), "shot_%05d%s.bmp", shot_framenum, suffix);
     }
+    if (weapon_capture) SDL_snprintf(name, sizeof(name), "weapon_%02d_%d.bmp",
+        weapon_capture >> 8, weapon_capture & 15);
+#ifdef GE_POSE_LAB
+    /* UPS-002: only the main window's own shot takes the lab's name */
+    if (!weapon_capture && idx == 0 && path == NULL) portPoseLabShotName(name, sizeof(name)); /* a picture the lab asked for */
+#endif
     FILE *f = fopen(name, "wb");
     if (f) {
         uint32_t imgsize = (uint32_t)(padded * h);
@@ -1733,7 +2337,17 @@ static void gfx_sdl_maybe_screenshot(void) {
         return;
     }
     int w = 0, h = 0;
+#ifdef __APPLE__
+    /* the size the main thread last read: this runs where the frame is drawn */
+    w = SDL_GetAtomicInt(&mac_drawable_w);
+    h = SDL_GetAtomicInt(&mac_drawable_h);
+#if TARGET_OS_TV && defined(GE_COMPARE)
+    w = tvos_compare_w;
+    h = tvos_compare_h;
+#endif
+#else
     SDL_GetWindowSizeInPixels(wnd, &w, &h);
+#endif
     if (wanted) {
         shot_write(0, "", w, h);
     }
@@ -1919,10 +2533,38 @@ static void gfx_sdl_update_title_stats(void) {
 
 extern "C" unsigned long long g_PortGfxRunT0Us;
 extern "C" unsigned long long portProfNow(void);
+extern "C" int portLateLoadHideFrame(void); /* port_late_loads.c */
 extern "C" void portHitchFrame(unsigned long long interval_us, unsigned long long run_us,
                                unsigned long long swap_us, unsigned long long lim_us, unsigned int draws);
 
 extern "C" int portGpuSync(void);   /* video.c [display] gpu_sync */
+
+extern "C" bool gfx_opengl_hdr_present(int vsync); /* gfx_hdr.inl (FORK-082) */
+
+/* A loading frame (port_late_loads.c): drawn in full, so a program's first
+ * draw and the driver's background compiles happen now, then presented black.
+ * Presenting matters: the driver finishes those compiles at the present,
+ * which glFinish does not wait for (Runway's first frame shown waited 180 ms
+ * when warm-up frames were not presented). State goes back as it was; the
+ * GL state shadow answers the queries. */
+static void gfx_sdl_blank_back_buffer(void) {
+    GLint fbo = 0;
+    GLfloat clear[4];
+    GLboolean mask[4];
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+    glGetFloatv(GL_COLOR_CLEAR_VALUE, clear);
+    glGetBooleanv(GL_COLOR_WRITEMASK, mask);
+    const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    glDisable(GL_SCISSOR_TEST);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glClearColor(clear[0], clear[1], clear[2], clear[3]);
+    glColorMask(mask[0], mask[1], mask[2], mask[3]);
+    if (scissor) glEnable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint) fbo);
+}
 
 static void gfx_sdl_swap_buffers_begin(void) {
     gfx_sdl_maybe_screenshot();
@@ -1933,13 +2575,41 @@ static void gfx_sdl_swap_buffers_begin(void) {
         sync_framerate_with_timer();
     }
     const uint64_t t1 = SDL_GetPerformanceCounter();
+    /* port_late_loads.c: a stage's first frames are drawn, then shown black */
+#ifdef __APPLE__
+    mac_frame_hidden = false; /* MAC-007, TV-006: HDR Output's pass must not show a blanked frame */
+#endif
+    if (portLateLoadHideFrame()) {
+        if (!gpu_dev) { /* UPS-002: a GL clear; the SDL_GPU path has no GL back buffer */
+            gfx_sdl_blank_back_buffer();
+        }
+#ifdef __APPLE__
+        mac_frame_hidden = true;
+#endif
+    }
+#ifdef GE_POSE_LAB
+    portPoseLabUiFrame(wnd); /* after the capture above, so no picture holds the panel */
+#endif
+#ifdef GE_RUMBLE_LAB
+    portRumbleLabUiFrame(wnd); /* FORK-129 */
+#endif
+#if defined(__APPLE__) && TARGET_OS_TV
+    gfx_opengl_screen_before_swap(); /* TV-002: SDL presents the bound renderbuffer */
+#endif
 #ifdef GE_GPU
     if (gpu_dev) { /* the swap: wait for a swapchain image, copy the frame in, submit */
         gfx_sdlgpu_present_window(0, wnd, gpu_present, true);
         gfx_sdlgpu_submit();
     } else
 #endif
-    SDL_GL_SwapWindow(wnd);
+    if (!gfx_opengl_hdr_present(vsync_enabled)) { /* FORK-082: HDR Output presents through DXGI */
+        SDL_GL_SwapWindow(wnd);
+#ifdef __EMSCRIPTEN__
+        /* PERF(FORK-130): the pause SDL made inside its swap, made here by a
+         * direct call (see gfx_sdl_init) */
+        if (web_swap_yield) emscripten_sleep(0);
+#endif
+    }
     {   /* GPU SYNC ([display] gpu_sync, the Renderer page): the CPU waits for
          * the GPU each frame, so input is read one or two frames later than it
          * is shown less often; it costs frame rate on a GPU-bound machine.
@@ -1977,6 +2647,14 @@ static void gfx_sdl_swap_buffers_begin(void) {
     }
     gfx_sdl_update_title_stats();
 }
+
+#ifdef __EMSCRIPTEN__
+/* PERF(FORK-130): gfx_run's direct way in. The swap pauses for the page, and
+ * a pause must not be reached through a function pointer (gfx_wapi's). */
+extern "C" void gfx_sdl_web_swap_buffers_begin(void) {
+    gfx_sdl_swap_buffers_begin();
+}
+#endif
 
 static void gfx_sdl_swap_buffers_end(void) {
 
@@ -2134,7 +2812,11 @@ struct GfxWindowManagerAPI gfx_sdl = {
     gfx_sdl_get_centered_positions,
     gfx_sdl_handle_events,
     gfx_sdl_start_frame,
+#ifdef __EMSCRIPTEN__
+    NULL, /* PERF(FORK-130): the swap pauses, so the browser build reaches it by a direct call only */
+#else
     gfx_sdl_swap_buffers_begin,
+#endif
     gfx_sdl_swap_buffers_end,
     gfx_sdl_get_time,
     gfx_sdl_get_target_fps,

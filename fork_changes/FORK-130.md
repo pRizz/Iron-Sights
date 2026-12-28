@@ -1057,3 +1057,12 @@ were deleted after the runs; these figures and the six pages are the
 record.
 
 **Input idioms:** no menu, prompt or setting was added.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 5):** upstream
+1.1.0 broke `gfx_pc.cpp` into `gfx_pc.cpp`, `gfx_pc_internal.h` and a set of
+`.inl` files, and replaced `gfx_sdl2.cpp` with `gfx_sdl3.cpp`. This entry's
+`PERF(FORK-130)` markers moved with their code and are the same in number:
+14 where `gfx_pc.cpp` had them (3 in `gfx_pc.cpp`, 1 in `gfx_pc_internal.h`,
+6 in `gfx_tri.inl`, 2 in `gfx_rect.inl`, 2 in `gfx_texture.inl`) and 5 in
+`gfx_sdl3.cpp`. The text above still names the files as `main` has them; it
+is brought up to date when the branch lands.

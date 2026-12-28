@@ -42,6 +42,9 @@ extern "C" void portPartCacheForgetVertices(const void* vtx); /* gfx_roomcache.i
 extern "C" void portRoomCacheForgetRoom(int room);
 extern "C" void portPartCacheStage(int stage);
 extern "C" uint32_t gfx_room_cache;
+/* FORK-058 prototype: rooms are captured for the level reflection's cube
+ * (gfx_envcube.inl) but always drawn by the interpreter; no model parts */
+static bool roc_env_only = false;
 enum { ROC_OP_FORGET_VTX = 1, ROC_OP_FORGET_ROOM = 2, ROC_OP_STAGE = 3, ROC_OP_MODE = 4 };
 struct RocPendingOp { int op; int arg; const void* ptr; };
 static std::vector<RocPendingOp> gfx_roc_pending_ops;
@@ -50,7 +53,11 @@ static void gfx_roc_apply_op(const RocPendingOp& o) {
         case ROC_OP_FORGET_VTX: portPartCacheForgetVertices(o.ptr); break;
         case ROC_OP_FORGET_ROOM: portRoomCacheForgetRoom(o.arg); break;
         case ROC_OP_STAGE: portPartCacheStage(o.arg); break;
-        case ROC_OP_MODE: portRoomCacheClear(); gfx_room_cache = (uint32_t)o.arg; break;
+        case ROC_OP_MODE: /* 3 (FORK-058 prototype): GPU capture for the level reflection only */
+            portRoomCacheClear();
+            roc_env_only = o.arg == 3;
+            gfx_room_cache = roc_env_only ? 2u : (uint32_t)o.arg;
+            break;
         default: break;
     }
 }
@@ -125,11 +132,41 @@ extern "C" void gfx_async_apply_pending(void) {
     }
 }
 
+/* FORK-053: an HD image's large GL texture is deleted rather than recycled.
+ * The others wait in the free-id pool, which keeps at most
+ * GE_FREE_TEXTURE_IDS_MAX: the growth soak (GE_SOAK) saw it grow with every
+ * new peak of cache use, each parked id keeping its texture's storage. */
+#define GE_FREE_TEXTURE_IDS_MAX 128
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+static bool ge_hd_node_lost; /* PERF(FORK-130), hd_texture_import.inl: the stage stops learning what play reads */
+#endif
+static void gfx_release_cached_texture(const TextureCacheValue& texture) {
+    if (texture.hd_bytes) {
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+        ge_hd_node_lost = true;
+#endif
+        gfx_rapi->delete_texture(texture.texture_id);
+        return;
+    }
+    auto& pool = gfx_texture_cache.free_texture_ids.q;
+    gfx_texture_cache.free_texture_ids.push_back(texture.texture_id);
+    while (pool.size() > GE_FREE_TEXTURE_IDS_MAX) {
+        gfx_rapi->delete_texture(pool.front().first);
+        pool.pop_front();
+    }
+}
+
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+static void ge_hd_ahead_drop(); /* PERF(FORK-130), hd_texture_import.inl */
+#endif
 void gfx_texture_cache_clear() {
     portRoomCacheClear(); /* cached texture ids die with the cache (render thread: the tables are its) */
     gfx_flush();
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    ge_hd_ahead_drop();
+#endif
     for (const auto& entry : gfx_texture_cache.map) {
-        gfx_texture_cache.free_texture_ids.push_back(entry.second.texture_id);
+        gfx_release_cached_texture(entry.second);
     }
     gfx_texture_cache.map.clear();
     ge_texcache_gen++;
@@ -158,6 +195,7 @@ extern "C" void gfx_texture_cache_clear_c(void) {
 
 /* slow-upload line (import_texture): this miss evicted a node / reused a freed id */
 static bool ge_up_evicted, ge_up_recycled;
+static unsigned long long ge_up_name_us; /* this miss's wait for a new GL texture name */
 
 /* Walk up to `tries` nodes from the LRU front for one that may be evicted: not
  * bound, and not pinned unless allow_pinned. A node passed over moves to the
@@ -209,7 +247,7 @@ static bool gfx_texture_cache_lookup(int i, const TextureCacheKey& key) {
             victim = gfx_texture_cache_pick_victim(4, true);
         }
         if (victim != gfx_texture_cache.map.end()) {
-            gfx_texture_cache.free_texture_ids.push_back(victim->second.texture_id);
+            gfx_release_cached_texture(victim->second);
             ge_texcache_gen++;
             gfx_texture_cache.lru.erase(victim->second.lru_location);
             gfx_texture_cache.map.erase(victim);
@@ -218,10 +256,13 @@ static bool gfx_texture_cache_lookup(int i, const TextureCacheKey& key) {
     }
 
     uint32_t texture_id;
+    ge_up_name_us = 0;
     if (gfx_texture_cache.free_texture_ids.take(&texture_id)) {
         ge_up_recycled = true;
     } else {
+        const unsigned long long name_t0 = portProfNow();
         texture_id = gfx_rapi->new_texture();
+        ge_up_name_us = portProfNow() - name_t0;
     }
 
     it = gfx_texture_cache.map.insert(std::make_pair(key, TextureCacheValue())).first;
@@ -271,7 +312,7 @@ static void gfx_texture_cache_delete_now(const uint8_t* orig_addr) {
     }
     for (TextureCacheMap::iterator it : hits) {
         gfx_texture_cache.lru.erase(it->second.lru_location);
-        gfx_texture_cache.free_texture_ids.push_back(it->second.texture_id);
+                gfx_release_cached_texture(it->second);
         ge_texcache_gen++;
         ge_texcache_delete_gen++;
         gfx_texture_cache.map.erase(it);
@@ -551,6 +592,14 @@ static void ge_decode_ci4(const uint8_t* addr, uint8_t* dest, uint32_t ntexels, 
     }
 }
 
+/* The 8x mask an I8 glyph draws as: an installed Enhanced mask when Fonts is
+ * Enhanced (FORK-052), or a fork-drawn HD glyph when Fonts is Enhanced or Iron
+ * Sights (FORK-100, hd_glyphs.h). */
+static bool ge_glyph_mask(const uint8_t *addr, enhanced_fonts::Drawn &glyph) {
+    if (gfx_enhanced_fonts && enhanced_fonts::find(addr, glyph)) return true;
+    return (gfx_enhanced_fonts || gfx_sharp_fonts) && hd_glyphs::find(addr, glyph);
+}
+
 /* What the plain importers share. `siz` is the stored texel size: it gives the
  * texel count of the load and the image's width and height in texels from the
  * tile's line size (a 32-bit line counts 16-bit units, hence the two halves). */
@@ -560,6 +609,31 @@ static void import_texture_decode(int tile, const LoadedTexture& loaded_texture,
     if (check_stride) { /* a LOADTILE of part of a wider image is only handled for CI8 */
         SUPPORT_CHECK(loaded_texture.full_image_line_size_bytes == loaded_texture.line_size_bytes);
     }
+
+    if (decode == ge_decode_i8) { /* UPS-002: what the fork had in import_texture_i8, which this function replaced */
+        const uint8_t* addr = loaded_texture.addr;
+        if (s_GeTextGlyphs && gfx_sharp_fonts) { /* FORK-050: an open-font glyph's field image */
+            const open_fonts::Glyph *glyph = open_fonts::find(addr);
+            static std::vector<uint8_t> field;
+            uint32_t fw = 0, fh = 0;
+            if (glyph != nullptr && open_fonts::image(*glyph, field, fw, fh)) {
+                gfx_rapi->upload_texture(field.data(), fw, fh);
+                return;
+            }
+        }
+
+        if (s_GeTextGlyphs && (gfx_enhanced_fonts || gfx_sharp_fonts)) { /* FORK-052, FORK-100: an 8x glyph mask */
+            enhanced_fonts::Drawn glyph{};
+            static std::vector<uint8_t> mask;
+            if (ge_glyph_mask(addr, glyph) && rdp.texture_tile[tile].line_size_bytes == uint32_t(glyph.stride)
+                && size_bytes == uint32_t(glyph.stride * glyph.height)) {
+                enhanced_fonts::rgba(*glyph.mask, mask);
+                gfx_rapi->upload_texture(mask.data(), glyph.mask->width, glyph.mask->height);
+                return;
+            }
+        }
+    }
+
     const uint32_t line = rdp.texture_tile[tile].line_size_bytes;
     uint64_t ntexels;
     uint32_t width, height;
@@ -931,7 +1005,9 @@ static int ge_texnum_of(const void* addr) {
 extern "C" unsigned g_GfxUploadError;
 extern "C" unsigned g_GfxUploadErrorCount;
 extern "C" unsigned long long portProfNow(void);
-extern "C" void portHitchNote(int cat, unsigned long long us);
+extern "C" void portHitchNoteItem(int cat, unsigned long long us, const char *what, unsigned int id);
+/* port_late_loads.c: what an upload was, for a late one (the HD import adds its read) */
+static char ge_upload_note[64];
 extern "C" unsigned long long g_GfxUpDrainUs, g_GfxUpTexUs, g_GfxUpMipUs, g_GfxUpErrUs; /* gfx_opengl.cpp */
 extern "C" unsigned g_GfxUpW, g_GfxUpH;
 
@@ -1059,6 +1135,69 @@ static void ge_texchurn_report(void) {
     ge_churn_addr.clear();
 }
 
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+#include "hd_texture_import.inl"
+#endif
+
+/* FORK-058: while a shiny weapon's reflection image is imported, every decoder's
+ * upload passes through gfx_shiny's tone curve on its way to the GPU. In a PP7
+ * glint span it also measures the image's mean saturation (max - min channel
+ * over opaque texels): grey and black metal take the glint, skin and cloth not. */
+static void (*ge_shiny_real_upload)(const uint8_t *, uint32_t, uint32_t);
+static bool ge_shiny_tone;
+static TextureCacheValue *ge_shiny_classify;
+static void ge_shiny_upload_texture(const uint8_t *rgba, uint32_t w, uint32_t h) {
+    if (ge_shiny_classify != nullptr) {
+        uint64_t sat = 0, n = 0, clear = 0;
+        for (size_t p = 0; p < size_t(w) * h; p++) {
+            const uint8_t *c = rgba + p * 4;
+            if (c[3] < 128) {
+                clear++;
+                continue;
+            }
+            const uint8_t hi = std::max(c[0], std::max(c[1], c[2])), lo = std::min(c[0], std::min(c[1], c[2]));
+            sat += hi - lo;
+            n++;
+        }
+        /* an image with see-through texels (a sight's hole, a cutout) is never
+         * metal: the glint pass draws whole triangles and would cover them */
+        ge_shiny_classify->glint_metal = n > 0 && clear == 0 && (float)sat / (float)n <= gfx_shiny::tuning().glint_sat;
+        if (gfx_shiny::tuning().log) {
+            uint64_t sum[3] = { 0, 0, 0 };
+            for (size_t p = 0; p < size_t(w) * h; p++) {
+                for (int k = 0; k < 3; k++) sum[k] += rgba[p * 4 + k];
+            }
+            const double px = (double)(size_t(w) * h);
+            fprintf(stderr, "shiny: glint image %ux%u mean rgb %.0f,%.0f,%.0f saturation %.1f metal=%d\n", w, h,
+                    sum[0] / px, sum[1] / px, sum[2] / px, n ? (double)sat / (double)n : 0.0,
+                    ge_shiny_classify->glint_metal ? 1 : 0);
+        }
+    }
+    if (!ge_shiny_tone) {
+        ge_shiny_real_upload(rgba, w, h);
+        return;
+    }
+    static std::vector<uint8_t> image;
+    image.assign(rgba, rgba + size_t(w) * h * 4);
+    gfx_shiny::process(image.data(), w, h);
+    ge_shiny_real_upload(image.data(), w, h);
+}
+struct GeShinyUpload {
+    GfxRenderingAPI shadow;
+    GfxRenderingAPI *saved = nullptr;
+    explicit GeShinyUpload(bool tone, TextureCacheValue *classify) {
+        ge_shiny_tone = tone;
+        ge_shiny_classify = classify;
+        if (!tone && classify == nullptr) return;
+        saved = gfx_rapi;
+        shadow = *gfx_rapi;
+        ge_shiny_real_upload = gfx_rapi->upload_texture;
+        shadow.upload_texture = ge_shiny_upload_texture;
+        gfx_rapi = &shadow;
+    }
+    ~GeShinyUpload() { if (saved) gfx_rapi = saved; }
+};
+
 /* [G_IM_FMT_*][G_IM_SIZ_*]: RGBA, YUV, CI, IA, I by 4, 8, 16, 32 bits. RGBA16 and
  * CI8 have importers of their own (import_texture's dispatch). */
 static const GeTexelDecoder ge_texel_decoders[5][4] = {
@@ -1088,16 +1227,20 @@ static void import_texture(int i, int tile) {
          * points into it by its tmem field. Address each level at its real
          * TMEM offset, or every level shares tile 0's cache entry. */
         const GeTmemBlock* blk = ge_tmem_find_block(rdp.texture_tile[tile].tmem);
+        /* FORK-062: a 32-bit texel lies half in each half of TMEM, so one of its
+         * tile's TMEM words stands for 16 bytes of the image, not 8. At 8, a
+         * tracer's 8x16 level was read from the middle of its 16x32 one. */
+        const uint32_t word_bytes = siz == G_IM_SIZ_32b ? 16 : 8;
         if (blk != NULL) {
             /* resolve against the block that actually LOADED this TMEM
              * range - not necessarily the most recent load (base+detail
              * dual-texture draws) */
-            loaded_texture.addr = blk->addr + (uint32_t)(rdp.texture_tile[tile].tmem - blk->tmem) * 8;
+            loaded_texture.addr = blk->addr + (uint32_t)(rdp.texture_tile[tile].tmem - blk->tmem) * word_bytes;
         } else {
             uint16_t tmem_delta = (rdp.tex_lod && rdp.texture_tile[tile].tmem > rdp.texture_to_load.tmem)
                                       ? (uint16_t)(rdp.texture_tile[tile].tmem - rdp.texture_to_load.tmem)
                                       : 0;
-            loaded_texture.addr = rdp.texture_to_load.addr + (uint32_t)tmem_delta * 8;
+            loaded_texture.addr = rdp.texture_to_load.addr + (uint32_t)tmem_delta * word_bytes;
         }
         loaded_texture.line_size_bytes = rdp.texture_tile[tile].line_size_bytes;
         loaded_texture.full_image_line_size_bytes = rdp.texture_tile[tile].line_size_bytes;
@@ -1246,6 +1389,28 @@ static void import_texture(int i, int tile) {
     }
     key.masks = rdp.texture_tile[tile].masks;
     key.maskt = rdp.texture_tile[tile].maskt;
+    { /* FORK-050: an open-font glyph is a different image from its ROM bitmap */
+        const open_fonts::Glyph *glyph = (s_GeTextGlyphs && gfx_sharp_fonts && fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b)
+                                             ? open_fonts::find(orig_addr) : nullptr;
+        key.msdf_glyph = glyph != nullptr && open_fonts::usable(*glyph);
+    }
+    { /* FORK-052, FORK-100: an 8x glyph mask is a different image from its ROM bitmap */
+        enhanced_fonts::Drawn glyph{};
+        key.enhanced_glyph = s_GeTextGlyphs && fmt == G_IM_FMT_I && siz == G_IM_SIZ_8b
+                             && ge_glyph_mask(orig_addr, glyph);
+    }
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    /* FORK-053: the HD pack's art for a tagged HUD ammo icon is a different image */
+    key.hd_ammo = (s_GeHudAmmoSlot && portTexturePackGet() && hd_textures::ammo_available(s_GeHudAmmoSlot - 1))
+                      ? s_GeHudAmmoSlot : 0;
+    /* A gun texture a pack replaced in the world is a different image in the hand */
+    key.hd_native = s_GeViewmodel && portTexturePackGet();
+#endif
+    /* FORK-058: a Gun Glint span's images are classified as metal or not */
+    key.glint = s_GeGlint && !s_GeGlintBlock;
+    /* FORK-058: a shiny weapon's reflection image is tone-curved */
+    key.shiny = (s_GeShinyItem && (rsp.geometry_mode & G_TEXTURE_GEN))
+                    ? gfx_shiny::texture_variant() : 0;
 
     { /* GE_TEXDBG=1: report address collisions between
        * DIFFERENT geometries - the class that used to silently return
@@ -1281,7 +1446,7 @@ static void import_texture(int i, int tile) {
                         ge_state_serial++;
                     }
                 }
-                gfx_texture_cache.free_texture_ids.push_back(ev->second.texture_id);
+                gfx_release_cached_texture(ev->second);
                 gfx_texture_cache.lru.erase(ev->second.lru_location);
                 ge_texcache_gen++;
                 gfx_texture_cache.map.erase(ev);
@@ -1307,11 +1472,68 @@ static void import_texture(int i, int tile) {
         unsigned fmt, siz;
         GeHitchUpload(unsigned f, unsigned z) : fmt(f), siz(z) { g_GfxUpW = 0; }
         ~GeHitchUpload() {
-            const unsigned long long us = portProfNow() - t0;
-            portHitchNote(4 /* uploads */, us);
+            /* the miss's new GL name counts too: a driver can stall on it */
+            const unsigned long long us = portProfNow() - t0 + ge_up_name_us;
+            char what[128];
+            snprintf(what, sizeof(what), "fmt %u siz %u %ux%u name %llu us%s", fmt, siz, g_GfxUpW, g_GfxUpH,
+                     ge_up_name_us, ge_upload_note);
+            ge_upload_note[0] = '\0';
+            portHitchNoteItem(4 /* uploads */, us, what, 0);
             ge_slow_upload_log(us, fmt, siz);
         }
     } ge_hitch_upload(fmt, siz);
+
+    /* Generated HUD images are native RGBA bytes, outside the emulated TMEM
+     * format. They still use the normal texture cache and sampler lifetime. */
+    if (loaded_texture.tex_flags & 0x80000000u) { /* UPS-002: upstream dropped the local copy of tex_flags */
+        gfx_rapi->upload_texture(loaded_texture.addr, loaded_texture.raw_tex_metadata.width,
+                                loaded_texture.raw_tex_metadata.height);
+        return;
+    }
+
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    if (key.hd_ammo) {
+        /* FORK-053: the HD pack's ammo art over the padded native tile; native
+         * UVs, placement and colours are unchanged. */
+        const unsigned stride = siz == G_IM_SIZ_32b ? rdp.texture_tile[tile].line_size_bytes * 2
+                                                    : rdp.texture_tile[tile].line_size_bytes;
+        const unsigned width = (stride << 1) >> siz, height = stride ? loaded_texture.size_bytes / stride : 0;
+        hd_textures::Image art;
+        if (rendering_state.textures[i] && hd_textures::ammo_icon(key.hd_ammo - 1, width, height, art)) {
+            gfx_rapi->upload_texture(art.rgba.data(), art.width, art.height);
+            auto &value = rendering_state.textures[i]->second;
+            value.hd_ammo = true;
+            value.hd_bytes = uint32_t(size_t(art.width) * art.height * 16 / 3 + 16);
+            value.hd_scale_s = value.hd_scale_t = float(hd_textures::kAmmoScale);
+            return;
+        }
+    }
+    if (ge_hd_try_import(i, tile, key.hd_native)) return; /* FORK-053 */
+#endif
+    if (key.shiny) { /* FORK-058: the shiny weapon's reflection image, logged */
+        if (gfx_shiny::tuning().log) {
+            const Light_t &amb = rsp.current_lights[rsp.current_num_lights - 1];
+            fprintf(stderr,
+                    "shiny: item %u reflection fmt=%d siz=%d line=%u size=%u masks=%u maskt=%u cms=%u cmt=%u"
+                    " scale=%u,%u combine=%016llx lights=%d amb=%u,%u,%u l0=%u,%u,%u dir=%d,%d,%d lookat=%d"
+                    " geom=%08x fog=%d fogrgba=%u,%u,%u,%u fogmul=%d fogoff=%d othl=%08x othh=%08x env=%u,%u,%u,%u"
+                    " prim=%u,%u,%u,%u\n",
+                    s_GeShinyItem, fmt, siz, rdp.texture_tile[tile].line_size_bytes, loaded_texture.size_bytes,
+                    rdp.texture_tile[tile].masks, rdp.texture_tile[tile].maskt, rdp.texture_tile[tile].cms,
+                    rdp.texture_tile[tile].cmt, rsp.texture_scaling_factor.s, rsp.texture_scaling_factor.t,
+                    (unsigned long long)rdp.combine_mode, rsp.current_num_lights - 1, amb.col[0], amb.col[1],
+                    amb.col[2], rsp.current_lights[0].col[0], rsp.current_lights[0].col[1],
+                    rsp.current_lights[0].col[2], rsp.current_lights[0].dir[0], rsp.current_lights[0].dir[1],
+                    rsp.current_lights[0].dir[2], rsp.lookat_enabled ? 1 : 0, (unsigned)rsp.geometry_mode,
+                    (rsp.geometry_mode & G_FOG) ? 1 : 0, rdp.fog_color.r, rdp.fog_color.g, rdp.fog_color.b,
+                    rdp.fog_color.a, rsp.fog_mul, rsp.fog_offset, (unsigned)rdp.other_mode_l,
+                    (unsigned)rdp.other_mode_h, rdp.env_color.r, rdp.env_color.g, rdp.env_color.b,
+                    rdp.env_color.a, rdp.prim_color.r, rdp.prim_color.g, rdp.prim_color.b, rdp.prim_color.a);
+        }
+    }
+    GeShinyUpload ge_shiny_upload(key.shiny != 0 && s_GeShinyLook, /* the silver guns keep their image */
+                                  key.glint && rendering_state.textures[i] ? &rendering_state.textures[i]->second
+                                                                           : nullptr);
 
     { /* GE bring-up (GE_TRACE_TEX=1): one line per unique texture import -
        * names what each surface actually samples (the flat-world hunt). */
@@ -1416,7 +1638,7 @@ static void import_texture(int i, int tile) {
             g_GfxUploadError = 0;
             TextureCacheNode* node = rendering_state.textures[i];
             if (node != NULL) {
-                gfx_texture_cache.free_texture_ids.push_back(node->second.texture_id);
+                gfx_release_cached_texture(node->second);
                 gfx_texture_cache.lru.erase(node->second.lru_location);
                 ge_texcache_gen++;
                 gfx_texture_cache.map.erase(node->first);

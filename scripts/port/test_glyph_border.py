@@ -22,7 +22,12 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "port" / "fast3d" / "gfx_opengl.cpp"
-FRONTEND = ROOT / "port" / "fast3d" / "gfx_pc.cpp"
+# Upstream 1.1.0 broke gfx_pc.cpp up (FORK-148): the frontend is these files, the shader prewarm's
+# reader is in gfx_combiner.inl and the shaders' text is written by gfx_cc_glsl.cpp.
+FAST3D = ROOT / "port" / "fast3d"
+FRONTEND_FILES = sorted([FAST3D / "gfx_pc.cpp", FAST3D / "gfx_pc_internal.h", FAST3D / "gfx_cc_glsl.cpp",
+                         *FAST3D.glob("gfx_*.inl")])
+FRONTEND = FAST3D / "gfx_combiner.inl"
 GUARD_HEADER = ROOT / "port" / "web" / "sampler.h"
 GUARD = "GE_SHADER_BORDER"
 DIRECTIVE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)$")
@@ -129,7 +134,7 @@ class GlyphBorder(unittest.TestCase):
         # Arrange
         found = []
         # Act
-        for path in (BACKEND, FRONTEND):
+        for path in (BACKEND, *FRONTEND_FILES):
             found += unguarded_pieces(path, path.read_text(encoding="utf-8"))
         # Assert
         self.assertEqual(found, [])

@@ -1018,11 +1018,12 @@ if(GE_VIDEO)
     add_library(ge_hdr_dxgi OBJECT port/fast3d/gfx_hdr_dxgi.cpp)
     set_target_properties(ge_hdr_dxgi PROPERTIES INCLUDE_DIRECTORIES "")
     if(WIN32 AND NOT GE_XBOX)
-        if(SDL2_MINGW_ROOT)
-            target_include_directories(ge_hdr_dxgi PRIVATE ${SDL2_MINGW_ROOT}/include/SDL2)
+        # SDL3 since UPS-002 (FORK-148): the file includes <SDL3/SDL.h>
+        if(SDL3_MINGW_ROOT)
+            target_include_directories(ge_hdr_dxgi PRIVATE ${SDL3_MINGW_ROOT}/include)
         else()
             target_include_directories(ge_hdr_dxgi PRIVATE
-                ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
+                ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
         endif()
     endif()
     list(APPEND FAST3D_SRC $<TARGET_OBJECTS:ge_hdr_dxgi>)
@@ -1270,10 +1271,8 @@ if(GE_VIDEO)
 
     if(GE_UPS_SDL2_PENDING)
         # UPS-002: the fork's SDL2 files with no switch of their own (see above)
-        list(APPEND FAST3D_SRC port/fast3d/ups_pending_gfx.cpp)
         list(REMOVE_ITEM FAST3D_SRC port/fast3d/about.cpp port/fast3d/weapon_cache.cpp
-            port/fast3d/weapon_worker.cpp $<TARGET_OBJECTS:ge_hdr_dxgi>)
-        set_target_properties(ge_hdr_dxgi PROPERTIES EXCLUDE_FROM_ALL ON)
+            port/fast3d/weapon_worker.cpp)
         list(REMOVE_ITEM PORT_SRC
             ${CMAKE_SOURCE_DIR}/port/src/port_baked_trace.c
             ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c

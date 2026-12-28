@@ -146,6 +146,36 @@ static void gfx_adjust_viewport_or_scissor(XYWidthHeight* area, bool preserve_as
     }
 }
 
+#ifdef GE_POSE_LAB
+/* FORK-113, Pose Lab builds only: where the first-person gun pass lands in
+ * the window, for the lab's drag handles (G_NOOP 0x6B, emitted once the hand
+ * layer's projection is loaded; port_pose_lab.h). The lab is given the
+ * projection and, for a clip position, the fractions of the window from its
+ * top left: x = ax * clip.x / clip.w + bx and y = ay * clip.y / clip.w + by. */
+#include "port_pose_lab.h"
+extern int g_GfxPresentX, g_GfxPresentW;
+extern "C" uint32_t gfx_real_window_width;
+static void gfx_pose_lab_screen_map(void) {
+    /* the vertex path's aspect map is (ofs * w + x) * k */
+    const float k = gfx_adjust_x_for_aspect_ratio(1.0f, 0.0f), shift = gfx_adjust_x_for_aspect_ratio(0.0f, 1.0f);
+    const float window_w = (float) (gfx_real_window_width > 0 ? gfx_real_window_width : gfx_current_window_dimensions.width);
+    const float window_h = (float) gfx_current_window_dimensions.height;
+    const float x0 = (float) rdp.viewport.x, w = (float) rdp.viewport.width;
+    const float y0 = (float) rdp.viewport.y, h = (float) rdp.viewport.height;
+    /* viewport pixels to window fractions: straight into the window, or into
+     * a framebuffer that is then presented into the window's (pillarboxed) rect */
+    float sx = 1.0f / window_w, ox = 0.0f, sy = 1.0f / window_h;
+    if (game_renders_to_framebuffer) {
+        const float present_w = g_GfxPresentW > 0 ? (float) g_GfxPresentW : window_w;
+        sx = present_w / ((float) gfx_current_dimensions.width * window_w);
+        ox = g_GfxPresentW > 0 ? (float) g_GfxPresentX / window_w : 0.0f;
+        sy = 1.0f / (float) gfx_current_dimensions.height;
+    }
+    portPoseLabScreenMap(&rsp.P_matrix[0][0], sx * w * 0.5f * k, ox + sx * (x0 + (shift * 0.5f + 0.5f) * w),
+                         -sy * h * 0.5f, 1.0f - sy * (y0 + 0.5f * h));
+}
+#endif
+
 static void gfx_calc_and_set_viewport(const Vp_t* viewport) {
     // 2 bits fraction
     float width = 2.0f * viewport->vscale[0] / 4.0f;
@@ -198,8 +228,12 @@ static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
         case G_MV_L0:
         case G_MV_L1:
         case G_MV_L2:
-            // NOTE: reads out of bounds if it is an ambient light
-            memcpy(rsp.current_lights + (index - G_MV_L0) / 2, data, sizeof(Light_t));
+            {
+                const unsigned slot = (index - G_MV_L0) / 2;
+                if (!rsp.current_num_lights || rsp.current_num_lights > MAX_LIGHTS + 1)
+                    sysFatalError("Graphics light load has no valid light count");
+                gfx_copy_light(rsp.current_lights[slot], data, slot + 1 == rsp.current_num_lights);
+            }
             break;
     }
 }
@@ -209,7 +243,10 @@ static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
         case G_MW_NUMLIGHT:
             // Ambient light is included
             // The 31th bit is a flag that lights should be recalculated
-            rsp.current_num_lights = (data - 0x80000000U) / 32;
+            if (data < 0x80000000U || (data - 0x80000000U) % 32
+                || (data - 0x80000000U) / 32 < 1 || (data - 0x80000000U) / 32 > MAX_LIGHTS + 1)
+                sysFatalError("Graphics light count exceeds the light arrays");
+            rsp.current_num_lights = (uint8_t) ((data - 0x80000000U) / 32); /* at most MAX_LIGHTS + 1, checked above */
             rsp.lights_changed = 1;
             break;
         case G_MW_FOG:

@@ -2370,3 +2370,14 @@ owner marked RA-TV done on 2026-12-24 (`build_steps` in
 `scripts/port/tvos_update.py`; `test_tvos_update.py` has 26 cases
 with the one that pins it), so the job's installs on the owner's
 Apple TV have the client from the second install after that change.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 5):** upstream
+1.1.0 moved the text of the shaders out of `gfx_opengl.cpp` into
+`gfx_cc_glsl.cpp`, which writes them for each of its renderers. The
+generator's choice between the browser's border sampler and the plain one
+moved there with its `PERF(FORK-123)` marker; the other three markers stay in
+`gfx_opengl.cpp`. The fork's additions there are written only for the
+browser, Apple TV and a draw that asks for them, so that desktop GL's text
+stays as upstream writes it; no check has compared the two texts yet. The
+text above still names the files as `main` has them; it is brought up to
+date when the branch lands.

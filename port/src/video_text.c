@@ -7,6 +7,11 @@
  */
 #ifdef GE_VIDEO
 #include "video_internal.h"
+#include "port_modal.h"
+#ifdef GE_TVOS
+#include "port_tvos.h" /* TV-003 Task 7: the alert takes the remote */
+#endif
+#include "port_osk_typing.h" /* FORK-142: what a paste types */
 
 /** A modal error box for failures before there is a game to show them (today
   * only "no usable ROM", romdata.c).
@@ -22,8 +27,10 @@
  *
  * Input is an ordered queue, not one char and one key, because rollover, a
  * frame hitch or an IME commit can deliver several in one pump and a char then
- * Backspace must apply in order. The OSK takes one entry per tick. */
-#define PORT_TEXT_QUEUE 32
+ * Backspace must apply in order. The OSK takes them oldest first. It holds
+ * a paste as well (portTextInputPaste, FORK-142), so it is longer than the
+ * longest field the keyboard has, a login's 127 characters. */
+#define PORT_TEXT_QUEUE 160
 static s32  s_TextQueue[PORT_TEXT_QUEUE]; /* > 0 a character, < 0 -PORTTEXT_* */
 static s32  s_TextHead, s_TextCount;
 s32  s_TextActive;
@@ -88,6 +95,17 @@ static void portTextQueuePush(s32 v)
     {
         s_TextQueue[(s_TextHead + s_TextCount) % PORT_TEXT_QUEUE] = v;
         s_TextCount++;
+    }
+}
+
+/** Zero memory that may have held a password; never optimised away. */
+static void portTextWipe(void *memory, size_t size)
+{
+    volatile unsigned char *p = memory;
+
+    while (size-- > 0)
+    {
+        *p++ = 0;
     }
 }
 
@@ -159,6 +177,8 @@ void portTextInputStop(void)
     s_TextActive = 0;
     s_TextCount = 0;
     s_TextStartAny = 0;
+    /* what was typed or pasted and not read may be a password (FORK-142) */
+    portTextWipe(s_TextQueue, sizeof(s_TextQueue));
     if (!portConIsOpen())
     {   /* one SDL text session for both - the open console's prompt
          * still needs it */
@@ -216,6 +236,41 @@ void portTextInputPushKey(s32 which)
 }
 
 /**
+ * The paste key while typing (Cmd+V on a Mac, Ctrl+V elsewhere; the event
+ * pump, FORK-142): the clipboard's first line goes in as if typed, so the
+ * keyboard's rules for a typed character apply to each of its characters.
+ * The clipboard is read only here, on the player's own key, is never
+ * logged, and this copy of it is wiped. The browser's clipboard is not
+ * SDL's to read and an Apple TV has none, so there it is nothing.
+ */
+void portTextInputPaste(void)
+{
+#if !defined(__EMSCRIPTEN__) && !defined(GE_TVOS) && !defined(GE_XBOX)
+    char line[PORT_TEXT_QUEUE];
+    char *clip;
+    s32 i, n;
+
+    if (!s_TextActive || portConIsOpen())
+    {
+        return;
+    }
+    clip = SDL_GetClipboardText();
+    if (clip == NULL)
+    {
+        return;
+    }
+    n = portOskPasteFilter(clip, line, (int) sizeof(line));
+    for (i = 0; i < n; i++)
+    {
+        portTextQueuePush((s32) (unsigned char) line[i]);
+    }
+    portTextWipe(clip, SDL_strlen(clip));
+    SDL_free(clip);
+    portTextWipe(line, sizeof(line));
+#endif
+}
+
+/**
  * Take the next thing typed, oldest first: a character in *chr (0 = none) or
  * one of PORTTEXT_* in *key - one of the two per call. It is taken, so
  * a caller that ignores the result does not see it again a frame later.
@@ -252,8 +307,56 @@ void portShowErrorBox(const char *title, const char *text)
     {
         return;
     }
+    portModalBegin();
+#ifdef GE_TVOS
+    portTvosAlertBegin();   /* TV-003 decision 3: the remote works the alert */
+#endif
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, title, text, NULL);
+#ifdef GE_TVOS
+    portTvosAlertEnd();
+#endif
+    portModalEnd();
 }
+#if defined(__APPLE__)
+
+/* MAC-003: portShowErrorBox with a second button, CHOICE, beside Quit; a
+ * NULL CHOICE (MAC-004) shows Quit alone, Return's default. Returns 1 when the
+ * player pressed CHOICE; 0 for Quit, a closed box, a box SDL could not show,
+ * and at once where portShowErrorBox returns at once. */
+int portShowErrorBoxChoice(const char *title, const char *text, const char *choice)
+{
+    /* NSAlert puts the first button rightmost, where a Mac's default goes */
+    const SDL_MessageBoxButtonData buttons[] = {
+        {SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 1, choice},
+        {SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT, 0, "Quit"}};
+    const SDL_MessageBoxButtonData quitAlone[] = {{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Quit"}};
+    SDL_MessageBoxData box = {SDL_MESSAGEBOX_ERROR, NULL, title, text, SDL_arraysize(buttons), buttons, NULL};
+    int pressed = 0;
+
+    if (getenv("GE_FRAMES") != NULL || getenv("GE_NOMSGBOX") != NULL)
+    {
+        return 0;
+    }
+    if (choice == NULL)
+    {
+        box.numbuttons = 1;
+        box.buttons = quitAlone;
+    }
+    portModalBegin();
+#ifdef GE_TVOS
+    portTvosAlertBegin();   /* TV-003 decision 3: the remote works the alert */
+#endif
+    if (!SDL_ShowMessageBox(&box, &pressed)) /* UPS-002: SDL3 returns true on success */
+    {
+        pressed = 0;
+    }
+#ifdef GE_TVOS
+    portTvosAlertEnd();
+#endif
+    portModalEnd();
+    return pressed == 1;
+}
+#endif
 
 #ifndef GE_XBOX /* no desktop on the console: romdata.c's weak no-dialog default */
 /* the no-ROM file dialog's answer; the callback may run on another thread */
@@ -388,16 +491,19 @@ s32 portRomPickFile(char *out, s32 outlen)
 }
 #endif /* !GE_XBOX */
 
-/* The Files screen's EXIT GAME button (front.c): pushes SDL_EVENT_QUIT so the quit
- * takes the close box's exact path (the event pump's exit(0), then the atexit
- * ini saver). SDL_PushEvent is thread-safe; see
- * docs/port/files-screen-buttons.md. */
+/* Files screen EXIT GAME returns to the room in a browser. Native retains
+ * the close box's SDL_QUIT/atexit path, including its ini saver. */
 void portRequestQuit(void)
 {
+#ifdef __EMSCRIPTEN__
+    extern void portWebReturnToRoom(void);
+    portWebReturnToRoom();
+#else
     SDL_Event ev;
     SDL_zero(ev);
     ev.type = SDL_EVENT_QUIT;
     SDL_PushEvent(&ev);
+#endif
 }
 
 #endif /* GE_VIDEO */

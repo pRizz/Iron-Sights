@@ -468,8 +468,8 @@ static void ge_dbg_trace_dl(const Gfx* cmd, uint32_t opcode) {
         if (tf != NULL && tf[0] != '\0') { traceframe = atol(tf); trace = 1; }
     }
     if (trace && (traceframe < 0 || (long)num_dls == traceframe)) {
-        fprintf(stderr, "dl %p: %02x %08x %08x\n", (void *)cmd,
-                (unsigned)opcode, (unsigned)cmd->words.w0, (unsigned)cmd->words.w1);
+                fprintf(stderr, "dl %p: %02x %08" PRIxPTR " %08" PRIxPTR "\n", (void *)cmd,
+                        (unsigned)opcode, (uintptr_t)cmd->words.w0, (uintptr_t)cmd->words.w1);
         if (opcode == G_VTX) {
             const Vtx* vv = (const Vtx*)seg_addr(cmd->words.w1);
             size_t nv = C0(0, 16) / sizeof(Vtx);

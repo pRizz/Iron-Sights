@@ -39,6 +39,9 @@ extern void *memmove(void *, const void *, size_t);
 #endif
 #include "game/frametiming.h"   /* portTickSetHz: [display] tickhz */
 #include "romdata.h"            /* romdataIsIniKey: [data] keys are not "unknown controls" */
+#ifdef GE_UPDATER
+#include "port_update_ui.h"     /* FORK-095: the Updates option and the frame pump */
+#endif
 
 /* port_console.c: same output as the fprintf(stderr, ...) this replaced,
  * plus a silent copy in the tilde console ring (spec section 7). */
@@ -87,6 +90,7 @@ extern const struct VideoBindInfo sBindInfo[BIND_COUNT];
 extern SDL_Scancode sBindings[BIND_COUNT][BIND_MAX_KEYS];
 extern SDL_Scancode sPortBindings[PORT_BIND_MAX][BIND_MAX_KEYS];
 extern u8 sPortBindSeen[PORT_BIND_MAX];
+extern int sAdsMouseUpgraded;
 extern bool sHeldOverKeys[SDL_SCANCODE_COUNT];
 extern int sHeldOverAny;
 char *iniTrim(char *s);

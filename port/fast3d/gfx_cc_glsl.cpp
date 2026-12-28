@@ -9,6 +9,26 @@
 #include <string.h>
 
 #include "gfx_cc_glsl.h"
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+#include "../web/sampler.h" /* GE_SHADER_BORDER: the browser and tvOS */
+#ifdef GE_SHADER_BORDER
+#include "web_sampler_shader.h"
+#endif
+
+/* UPS-002 (FORK-148): the fork's border sampling (FORK-123, FORK-130) as upstream's generator
+ * writes text. A build without it gets upstream's text to the byte, so its names are empty
+ * strings there and not the fork's four empty #define lines. */
+#ifdef GE_SHADER_BORDER
+#define GE_BORDER_PARAM_TEXT " BORDER_PARAM"
+#define GE_BORDER_ARG_TEXT " BORDER_ARG"
+#define GE_WEB_BORDER_TEXT " WEB_BORDER%d"
+#else
+#define GE_BORDER_PARAM_TEXT ""
+#define GE_BORDER_ARG_TEXT ""
+#define GE_WEB_BORDER_TEXT ""
+#endif
 
 namespace {
 
@@ -148,7 +168,17 @@ static void append_formula(Out& o, const uint8_t c[2][4], bool do_single, bool d
 static void head(Out& o, const struct CcGlslTarget* t, bool vertex) {
     o.f("#version %s\n", t->version);
     if (t->es) {
+#if defined(__APPLE__) && TARGET_OS_TV
+        /* TV-002: GLSL ES's own vertex default; at 16 bits a large polygon's
+         * far vertices overflow and the polygon near the camera vanishes.
+         * TV-002: Apple's ES renderers keep mediump at 16 bits, which flattens
+         * a large surface's texture to one texel (Surface's snow) */
+        o.line("precision highp float;");
+#elif defined(__EMSCRIPTEN__)
+        o.line(vertex ? "precision mediump float;" : "precision highp float;");
+#else
         o.line("precision mediump float;");
+#endif
     }
     if (t->vulkan) {
         /* SDL_GPU: plain in/out with explicit locations; same macro names as GL */
@@ -314,6 +344,25 @@ size_t gfx_cc_glsl_combiner(const struct CCFeatures* ccp, const struct CcGlslTar
 
     head(fs, t, false);
 
+#ifdef GE_SHADER_BORDER
+#ifdef GE_BORDER_PROGRAMS
+    /* PERF(FORK-123): only a program that draws a grown glyph samples the
+     * border (SHADER_OPT_TEX_BORDER); given to every program, its arithmetic
+     * on each sample cost the Apple TV up to 7 % of a frame.
+     * GE_BORDER_PROGRAMS=0 gives it to every program again. */
+    const bool shader_border = cc_features.opt_tex_border || !portWebBorderPrograms();
+#else
+    const bool shader_border = true;
+#endif
+    if (shader_border) {
+        fs.line(midasWebSamplerSource);
+    } else {
+        fs.line("#define BORDER_PARAM");
+        fs.line("#define BORDER_ARG");
+        fs.line("#define WEB_BORDER0");
+        fs.line("#define WEB_BORDER1");
+    }
+#endif
     // Reference approach to color wrapping as per GLideN64
     // Return wrapped value of x in interval [low, high)
     fs.line("#define WRAP(x, low, high) mod((x)-(low), (high)-(low)) + (low)");
@@ -395,7 +444,7 @@ size_t gfx_cc_glsl_combiner(const struct CCFeatures* ccp, const struct CcGlslTar
     fs.line("}");
 
     if (t->three_point) {
-        fs.line("vec4 filter3point(in sampler2D tex, in vec2 texCoord, in vec2 texSize) {");
+        fs.line("vec4 filter3point(in sampler2D tex, in vec2 texCoord, in vec2 texSize" GE_BORDER_PARAM_TEXT ") {");
         fs.line("    vec2 offset = fract(texCoord*texSize - vec2(0.5));");
         fs.line("    offset -= step(1.0, offset.x + offset.y);");
         fs.line("    vec4 c0 = TEX_OFFSET(tex, texCoord, texSize, offset);");
@@ -411,9 +460,9 @@ size_t gfx_cc_glsl_combiner(const struct CCFeatures* ccp, const struct CcGlslTar
         // used to have a const weight array, but apparently drivers for the GT620 don't like const array initializers
 
         if (t->three_point)
-            fs.line("lowp vec4 hookTexture2D(in sampler2D t, in vec2 uv, in vec2 texSize, in int three_point_filter) {");
+            fs.line("lowp vec4 hookTexture2D(in sampler2D t, in vec2 uv, in vec2 texSize, in int three_point_filter" GE_BORDER_PARAM_TEXT ") {");
         else
-            fs.line("lowp vec4 hookTexture2D(in sampler2D t, in vec2 uv, in vec2 texSize) {");
+            fs.line("lowp vec4 hookTexture2D(in sampler2D t, in vec2 uv, in vec2 texSize" GE_BORDER_PARAM_TEXT ") {");
 
         fs.line("    lowp vec4 cw = vec4(0.0);");
         fs.line("    for (int i = 0; i < 16; ++i) {");
@@ -421,8 +470,10 @@ size_t gfx_cc_glsl_combiner(const struct CCFeatures* ccp, const struct CcGlslTar
         fs.line("        lowp float w = 0.009947 - length(xy) * 0.001;");
         fs.line("        vec2 scaled_uv = uv + (vec2(-1.5) + xy) / texSize;");
 
-        if (t->three_point)
-            fs.line("        lowp vec4 tex = mix(SAMPLE_TEX(t, scaled_uv), filter3point(t, scaled_uv, texSize), three_point_filter);");
+        if (t->three_point && t->es) /* the fork's text: GLSL ES has no implicit int to float */
+            fs.line("        lowp vec4 tex = mix(SAMPLE_TEX(t, scaled_uv), filter3point(t, scaled_uv, texSize" GE_BORDER_ARG_TEXT "), float(three_point_filter));");
+        else if (t->three_point)
+            fs.line("        lowp vec4 tex = mix(SAMPLE_TEX(t, scaled_uv), filter3point(t, scaled_uv, texSize" GE_BORDER_ARG_TEXT "), three_point_filter);");
         else
             fs.line("        lowp vec4 tex = SAMPLE_TEX(t, scaled_uv);");
 
@@ -432,11 +483,14 @@ size_t gfx_cc_glsl_combiner(const struct CCFeatures* ccp, const struct CcGlslTar
         fs.line("}");
     } else {
         if (t->three_point) {
-            fs.line("vec4 hookTexture2D(in sampler2D tex, in vec2 uv, in vec2 texSize, in int three_point_filter) {");
-            fs.line("    return mix(SAMPLE_TEX(tex, uv), filter3point(tex, uv, texSize), three_point_filter);");
+            fs.line("vec4 hookTexture2D(in sampler2D tex, in vec2 uv, in vec2 texSize, in int three_point_filter" GE_BORDER_PARAM_TEXT ") {");
+            if (t->es) /* the fork's text: GLSL ES has no implicit int to float */
+                fs.line("    return mix(SAMPLE_TEX(tex, uv), filter3point(tex, uv, texSize" GE_BORDER_ARG_TEXT "), float(three_point_filter));");
+            else
+                fs.line("    return mix(SAMPLE_TEX(tex, uv), filter3point(tex, uv, texSize" GE_BORDER_ARG_TEXT "), three_point_filter);");
             fs.line("}");
         } else {
-            fs.line("vec4 hookTexture2D(in sampler2D tex, in vec2 uv, in vec2 texSize) {");
+            fs.line("vec4 hookTexture2D(in sampler2D tex, in vec2 uv, in vec2 texSize" GE_BORDER_PARAM_TEXT ") {");
             fs.line("    return SAMPLE_TEX(tex, uv);");
             fs.line("}");
         }
@@ -489,10 +543,21 @@ size_t gfx_cc_glsl_combiner(const struct CCFeatures* ccp, const struct CcGlslTar
                 }
             }
 
-            if (t->three_point)
-                fs.f("    vec4 texVal%d = hookTexture2D(uTex%d, vTexCoordAdj%d, texSize%d, three_point_filter%d);\n", i, i, i, i, i);
+            if (cc_features.opt_msdf && i == 0) {
+                /* FORK-050: an open-font glyph's MSDF. Sample it plainly (no 3-point
+                 * filter), take the median of RGB and turn it into coverage over one
+                 * screen pixel; the combiner then uses it as the glyph's intensity.
+                 * 6.0 is the field's range in texture pixels. */
+                fs.f("    vec4 msdf%d = SAMPLE_TEX(uTex%d, vTexCoordAdj%d);\n", i, i, i);
+                fs.f("    float msdfMedian%d = max(min(msdf%d.r, msdf%d.g), min(max(msdf%d.r, msdf%d.g), msdf%d.b));\n",
+                     i, i, i, i, i, i);
+                fs.f("    float msdfRange%d = max(0.5 * dot(vec2(6.0) / texSize%d, vec2(1.0) / fwidth(vTexCoordAdj%d)), 1.0);\n",
+                     i, i, i);
+                fs.f("    vec4 texVal%d = vec4(clamp((msdfMedian%d - 0.5) * msdfRange%d + 0.5, 0.0, 1.0));\n", i, i, i);
+            } else if (t->three_point)
+                fs.f("    vec4 texVal%d = hookTexture2D(uTex%d, vTexCoordAdj%d, texSize%d, three_point_filter%d" GE_WEB_BORDER_TEXT ");\n", i, i, i, i, i, i);
             else
-                fs.f("    vec4 texVal%d = hookTexture2D(uTex%d, vTexCoordAdj%d, texSize%d);\n", i, i, i, i);
+                fs.f("    vec4 texVal%d = hookTexture2D(uTex%d, vTexCoordAdj%d, texSize%d" GE_WEB_BORDER_TEXT ");\n", i, i, i, i, i);
         }
     }
 

@@ -13,6 +13,7 @@ uintptr_t gfxFramebuffer;
 #define ALIGN(x, a) (((x) + (a - 1)) & ~(a - 1))
 
 #define SUPPORT_CHECK(x) assert(x)
+#include "gfx_memory.h"
 
 // SCALE_M_N: upscale/downscale M-bit integer to N-bit
 #define SCALE_5_8(VAL_) (((VAL_)*0xFF) / 0x1F)
@@ -90,8 +91,8 @@ extern "C" void portRoomCacheClear(void);
 #define TEXTURE_CACHE_MAX_SIZE 1024
 #endif
 
-#define C0(pos, width) ((cmd->words.w0 >> (pos)) & ((1U << width) - 1))
-#define C1(pos, width) ((cmd->words.w1 >> (pos)) & ((1U << width) - 1))
+#define C0(pos, width) ((GFX_W0(cmd) >> (pos)) & ((1U << width) - 1))
+#define C1(pos, width) ((GFX_W1_DATA(cmd) >> (pos)) & ((1U << width) - 1))
 
 struct RGBA {
     uint8_t r, g, b, a;
@@ -103,6 +104,9 @@ struct LoadedVertex {
     struct RGBA color;
     uint8_t fog;
     uint8_t clip_rej;
+    float eye[3]; /* FORK-058: camera-space position in a Gun Glint span */
+    float seam_eye[3]; /* FORK-086: camera-relative position in a room's opaque list */
+    int16_t seam_ob[3]; /* FORK-086: its model position, for the room's edge table */
 };
 
 /* 8-bit -> float, bit-identical to `x / 255.0f` (twenty-seventh build: the
@@ -162,13 +166,32 @@ static struct {
     GeFreeTextureIds free_texture_ids;
 } gfx_texture_cache;
 
+/* GE_SOAK / GE_MEMSTATS: the texture cache's size, published at each frame's
+ * start (render thread) for port_soak.c's log on the game thread. */
+static std::atomic<uint32_t> ge_stat_cache_entries, ge_stat_free_ids, ge_stat_hd_kb;
+extern "C" void gfx_opengl_memstats(uint32_t* textures, uint32_t* fbs, uint32_t* programs);
+extern "C" void gfx_memstats(unsigned out[6]) {
+    uint32_t textures = 0, fbs = 0, programs = 0;
+    gfx_opengl_memstats(&textures, &fbs, &programs);
+    out[0] = ge_stat_cache_entries.load();
+    out[1] = ge_stat_free_ids.load();
+    out[2] = ge_stat_hd_kb.load();
+    out[3] = textures;
+    out[4] = fbs;
+    out[5] = programs;
+}
+
 static bool ge_churn_reset; /* gfx_texture_cache_clear -> the texchurn history starts again */
 
 struct ColorCombiner {
     uint64_t shader_id0;
     uint32_t shader_id1;
     bool used_textures[2];
+#ifdef GE_BORDER_PROGRAMS
+    struct ShaderProgram* prg[32]; /* [16 + tm]: its grown-glyph programs (SHADER_OPT_TEX_BORDER) */
+#else
     struct ShaderProgram* prg[16];
+#endif
     uint8_t shader_input_mapping[2][7];
 };
 
@@ -246,6 +269,13 @@ static struct RSP {
 
 } rsp;
 
+/* UPS-002 (FORK-148): upstream 1.1.0 removed RawTexMetadata with the code that read it. The fork's
+ * generated HUD images (tex_flags bit 31: gfx_rect.inl sets it, import_texture uploads by it) still
+ * carry their size in it, so the two members they use stay. */
+struct RawTexMetadata {
+    uint16_t width, height;
+};
+
 struct LoadedTexture {
     const uint8_t* addr;
     uint32_t orig_size_bytes;
@@ -254,6 +284,7 @@ struct LoadedTexture {
     uint32_t full_image_line_size_bytes;
     uint32_t line_size_bytes;
     uint32_t tex_flags;
+    struct RawTexMetadata raw_tex_metadata;
 };
 
 static struct RDP {
@@ -352,8 +383,21 @@ uint32_t gfx_n64_aa = 0; /* GE N64 AA: VI-style resolve of the MSAA level frame 
 static uint32_t gfx_msaa_user = 1, gfx_n64_aa_user = 0;
 static std::atomic<int> gfx_line_mode_req{0}; /* boss.c, every frame, sim thread */
 extern "C" { uint32_t gfx_line_mode = 0; }    /* this frame's, render thread (gfx_opengl.cpp reads it) */
+/* FORK-054: the 3D Nintendo and Rareware intro logos draw with at least 4x MSAA
+ * whatever the player set (front.c, every tick, sim thread); N64 AA stays theirs */
+static std::atomic<int> gfx_intro_logo_req{0};
 uint32_t gfx_anisotropy = 1;
 uint32_t gfx_filter_2d = 1;
+/* [display] font_style=2 (FORK-050, FORK-051): draw Bank Gothic and Zurich
+ * Bold glyphs from the open title and body fonts' distance fields. */
+uint32_t gfx_sharp_fonts = 0;
+/* [display] font_style=1 (FORK-052): draw both fonts' glyphs from the
+ * player-installed Enhanced masks, smooth whatever 2D Filtering says. */
+uint32_t gfx_enhanced_fonts = 0;
+uint32_t gfx_text_aa = 1;
+uint32_t gfx_shiny_weapons = 1; /* FORK-058: [display] shiny_weapons (video.c) - Richer Reflections */
+uint32_t gfx_gun_glint = 1;     /* FORK-058: [display] gun_glint (video.c) - Gun Glint */
+uint32_t gfx_glass_reflections = 1; /* FORK-066: [display] glass_reflections (video.c) - Glass Reflections */
 /* set by G_MIRRORPILLAR_EXT around an overlay wanting mirrored side bands -
  * blood_animation.c's death / gunbarrel blood, and title.c's untextured fade.
  * The sampler latch reads it as well: see the filter_2d rule there. */
@@ -441,6 +485,8 @@ static uint32_t gfx_ge_con2d_saved_w, gfx_ge_con2d_saved_h;
 static float gfx_ge_con2d_saved_aspect;
 static void gfx_ge_con2d_set(uint32_t w, uint32_t h);
 static void gfx_present_game_fb(void);
+static void gfx_icon_stage_capture(void); /* FORK-019 */
+static void gfx_present_or_blank(void);   /* FORK-019 */
 /* GE per-player windows (gfx_api.h): while 2..4 windows exist the frame is
  * drawn into game_framebuffer at a size that gives every player's part at
  * least its window's density, and gfx_present_player_windows blits each
@@ -482,6 +528,17 @@ extern "C" void portXboxWhere(const char *where, unsigned n);
 static unsigned ge_xbox_cmds;      /* commands interpreted this frame (first-frame trace) */
 static unsigned ge_xbox_trace_dl;  /* trace the first frames' DLs (set in gfx_run) */
 #endif
+/* UPS-002: upstream gave set_sampler_parameters a mip argument and dropped
+ * this; the fork's sampler kinds 2 to 4 still go by it (gfx_opengl.cpp) */
+extern "C" int ge_mip_active; /* GL backend side channel: the sampler being set
+                               * serves a G_TL_LOD draw - minify through mips */
+int ge_mip_active;
+/* FORK-053: the side-channel mode for a node's 3D sampler. An HD pack image
+ * (4) minifies through trilinear mips whatever the filter; a native one (1)
+ * follows the filter. Retained lists record this, so a replay keeps it. */
+static uint8_t ge_mip_mode(const TextureCacheValue& value, bool mip) {
+    return !mip ? 0 : (value.hd_bytes && !value.hd_ammo) ? 4 : 1;
+}
 
 /* GE widescreen presentation (video.c decides per submitted frame):
  *   0 = off - everything maps game space -> window like always (4:3 window,
@@ -535,7 +592,55 @@ static int32_t s_RectUvS0, s_RectUvS1, s_RectUvT0, s_RectUvT1;
  * s_RectGlyphBorder = this one was grown half a texel and wants a transparent
  * border from the sampler (see gfx_dp_texture_rectangle). */
 static bool s_GeTextGlyphs = false;
+static bool s_GeTextOutline = false;   /* textrelated.c PORT_TEXT_OUTLINE */
 static bool s_RectGlyphBorder = false;
+/* FORK-053: HUD ammo icon slot + 1 for the following texrect (gunfire.c via
+ * portHudAmmoIconTag), 0 = none */
+static uint8_t s_GeHudAmmoSlot = 0;
+/* FORK-053: inside the first-person weapon and hands (G_NOOP 0x5C, gunfire.c via
+ * portHudViewmodelTag); texture packs leave these textures alone */
+static bool s_GeViewmodel = false;
+/* FORK-082: Baked Lighting's probe for the viewmodel's vertex colours this frame
+ * (G_NOOP 0x67 from port_graphics.c, 128 = 1.0); 1 = untouched */
+static float s_GeViewmodelLight[3] = { 1.0f, 1.0f, 1.0f };
+/* FORK-058: the shiny weapon being drawn (G_NOOP 0x5E, port_shiny.c), 0 = none;
+ * its reflection-mapped triangles take gfx_shiny's lighting, coordinates and image */
+static uint8_t s_GeShinyItem = 0;
+/* FORK-058: the backend is mirroring this span's draws into its bloom buffer */
+static bool s_GeShinyBloom = false;
+/* FORK-058: the backend swaps in its screen reflection texture for shiny batches */
+static bool s_GeShinyEnv = false;
+/* FORK-058: the span's weapon takes the tuned look (tone curve, light, room,
+ * bloom); the silver guns can take the screen reflection without it */
+static bool s_GeShinyLook = false;
+/* FORK-058: inside a PP7 draw taking the glint (G_NOOP 0x5E, item 4/5),
+ * and inside a draw bracketed as never taking it (G_NOOP 0x61: sleeve, native hand) */
+static bool s_GeGlint = false, s_GeGlintBlock = false;
+/* FORK-058: the glint span's ADS blend (G_NOOP 0x62): at full ADS the glint keeps glint_ads of
+ * its strength (default all of it) */
+static float s_GeGlintAds = 0.0f;
+/* FORK-058: the level's sky colour (G_NOOP 0x60), the reflection cube's empty space */
+static uint8_t s_GeSkyRGB[3] = { 0, 0, 0 };
+/* FORK-075: inside a long gun's own draw in the first-person depth layer
+ * (G_NOOP 0x64, ads_hands.c): no depth compare, so the gun keeps the stock
+ * unbuffered painter's order (its coplanar overlays always show), while its
+ * depth writes stay for the generated arms drawn after it */
+static bool s_GeGunPainter = false;
+/* FORK-058: the current batch's glint triangles (15 floats per corner, gfx_glint.inl) */
+static std::vector<float> s_GlintBuf;
+/* FORK-066: inside a glass draw (G_NOOP 0x63, port_glass.c), its kind (port_glass.h), 0 = none;
+ * its look, whether this frame's level cube exists, the overhead light in camera space,
+ * and the current batch's glass triangles (18 floats per corner, gfx_glass.inl) */
+static uint8_t s_GeGlass = 0;
+static gfx_shiny::Glass s_GeGlassLook;
+static bool s_GeGlassCube = false;
+/* PERF(FORK-130): this span's level cube is owed and not built yet; the first
+ * of its triangles to survive clipping and culling builds it (gfx_sp_tri1) */
+static bool s_GeGlassCubeDue = false;
+static float s_GeGlassLight[3] = { 0.0f, 1.0f, 0.0f };
+static std::vector<float> s_GlassBuf;
+/* This texture rect is an open-font glyph (FORK-050): the MSDF shader, no UV clamp. */
+static bool s_RectMsdf = false;
 /* port_fonts.c: the glyph being drawn comes from the player's own font file
  * (set << 8 | character, 0 = no). s_RectFontGlyph = the rect being drawn shows
  * it: linear, mipmapped, clamped to the picture's clear margin. */
@@ -553,6 +658,15 @@ static float s_GeHudBracketPivotX = 0.f, s_GeHudBracketPivotY = 0.f;
  * so the crosshair is not snapped to the 10.2 grid. */
 static bool s_GeRectFracPending = false, s_GeRectFracOn = false;
 static float s_GeRectFrac[4];
+static PortHudTextOffset s_GeTextPixelOffset = {0, 0};
+/* FORK-028: the bottom-corner HUD element being drawn (G_NOOP 0x5F, gunfire.c),
+ * its box so far, where each element last drew in full, how far this one drops,
+ * and which bottom corners browser touch controls cover (port/web/touch.c) */
+static uint8_t s_GeHudClearSlot = PORT_HUD_CLEAR_NONE;
+static PortHudClearBox s_GeHudClearDrawing;
+static PortHudClearBox s_GeHudClearDrawn[PORT_HUD_CLEAR_SLOTS];
+static float s_GeHudClearDrop = 0.f;
+static bool s_GeHudClearTouch[PORT_HUD_CLEAR_SIDES];
 /* a wrap mode of our own, beside G_TX_WRAP / MIRROR / CLAMP: outside the
  * texture is TRANSPARENT (gfx_opengl.cpp maps it to GL_CLAMP_TO_BORDER) */
 #define GE_TX_BORDER 0x10
@@ -604,6 +718,77 @@ extern "C" {
 }
 
 static struct PortHwLoad g_PortHwLoad; /* the frame in progress (gfx_api.h) */
+/* FORK-112: whether this frame's record gets the per-triangle fill estimate.
+ * gfx_run asks once, before the frame's first triangle, so a record is whole
+ * or has none; with nobody to read it the triangle path skips the arithmetic. */
+extern "C" int portHwLoadWanted(void); /* frametiming.c */
+static bool s_GeHwLoadFill = false;
+/* The smaller and the larger of two floats by comparison: one instruction,
+ * where fminf and fmaxf are calls into the C library in the 32-bit build.
+ * They differ from those only for a NaN operand, and a NaN coordinate has
+ * already made the triangle's area NaN whatever its bounding box is. */
+static inline float ge_hw_lo(float a, float b) { return a < b ? a : b; }
+static inline float ge_hw_hi(float a, float b) { return a > b ? a : b; }
+/* FORK-077: inside the bullet-hole / scorch span (G_NOOP 0x65, explosion.c):
+ * only those decals take the backend's two-sided decal window */
+bool gfx_ge_dec_window = false;
+/* FORK-110: inside Enemy X-Ray's span (G_NOOP 0x6A, port_wallhack_xray.c): 1 = the mark pass,
+ * 2 = the ghost pass, 0 = outside it. The GL backend draws the span's batches (gfx_xray.inl) */
+int gfx_ge_xray = 0;
+/* FORK-086: inside a room's opaque list (G_NOOP 0x68, port_room_seams.c):
+ * each opaque triangle also draws a backing copy, grown in its plane by
+ * gfx_seam_amount() world units and pushed just behind the real surfaces,
+ * which covers the level's seams (gfx_seam_grow.h) */
+#include "gfx_seam_grow.h"
+#include <unordered_map>
+static bool s_GeRoomSeams = false;
+/* FORK-101: Near Depth. While tag 0x69 is on (port_near_depth.c: Dam's
+ * under-the-truck intro shot), each emitted vertex's clip z becomes
+ * s z + (1 - s) w. That is affine in clip space, so it interpolates as
+ * before; it keeps z > w exactly where it was (the far clip and its discard
+ * hold), maps the near plane to depth 1 - 2s instead of -1, and so leaves
+ * room in front of the near plane: surfaces closer than it keep their order
+ * instead of all clamping to depth 0 under GL_DEPTH_CLAMP. Per-pixel fog,
+ * which reads z / w, has its multiplier and offset adjusted to match. */
+static float s_GeNearDepth = 1.0f;
+static float gfx_near_depth_scale(void) {
+    static float scale = -1.0f; /* GE_NEAR_DEPTH, 0.05 to 1; 1 = off */
+    if (scale < 0.0f) {
+        const char* e = getenv("GE_NEAR_DEPTH");
+        scale = e != NULL ? (float) atof(e) : 0.2f;
+        if (!(scale >= 0.05f) || scale > 1.0f) scale = 0.2f;
+    }
+    return scale;
+}
+/* Each room's edges, learned on its first draw: how many of its opaque
+ * triangles have each edge (gfx_seam_edge_key). Only an edge one triangle has
+ * grows, so the copy never overhangs a box's shared corner edges. Rooms are
+ * forgotten when the tag names another stage. */
+struct GfxSeamRoom {
+    uint8_t state = 0; /* 0 unseen, 1 learning (this draw), 2 known */
+    std::unordered_map<uint64_t, uint16_t> edges;
+};
+static std::vector<GfxSeamRoom> s_SeamRooms(1024);
+static int s_SeamRoom = 0, s_SeamStage = -1;
+/* the draws that take a backing copy: depth-tested, opaque, not a decal and
+ * not a cutout (a copy behind a fence would double its pattern). The rooms'
+ * opaque lists use the 1-minus-alpha blender, but with ALPHA_CVG_SEL and A_IN
+ * their alpha is pixel coverage, which the renderer draws opaque. */
+static bool gfx_seam_mode_ok(uint32_t oml) {
+    const bool cvg_opaque = (oml & ALPHA_CVG_SEL) != 0 && (oml & CVG_X_ALPHA) == 0 && ((oml >> 24) & 3) == G_BL_A_IN;
+    const bool blend = (oml & (3 << 20)) == (G_BL_CLR_MEM << 20) && (oml & (3 << 16)) == (G_BL_1MA << 16) && !cvg_opaque;
+    const bool cutout = (oml & CVG_X_ALPHA) != 0 || (oml & (3U << G_MDSFT_ALPHACOMPARE)) == G_AC_THRESHOLD;
+    return (oml & Z_CMP) != 0 && (oml & ZMODE_DEC) != ZMODE_DEC && !blend && !cutout;
+}
+static float gfx_seam_amount(void) {
+    static float amount = -1.0f; /* world units; GE_SEAM_GROW overrides, 0 = off */
+    if (amount < 0.0f) {
+        const char* e = getenv("GE_SEAM_GROW");
+        amount = e != NULL ? (float) atof(e) : 2.0f;
+        if (!(amount >= 0.0f) || amount > 16.0f) amount = 2.0f;
+    }
+    return amount;
+}
 /* The fill estimate (six divides and a bounding-box clip per triangle) has two
  * readers: tickhz=hw pacing (frametiming.c portHwPaceFields) and the GE_HWCAL
  * demo log (ramromreplay.c). gfx_run latches whether either is on; the cheap
@@ -644,7 +829,19 @@ static void gfx_flush(void) {
     }
     if (buf_vbo_len > 0) {
         roc_stat_draw_origin[ge_flush_origin & 15u]++;
+        if (s_GeShinyBloom || s_GeShinyEnv) { /* FORK-058: glow from / screen texture for reflection batches */
+            gfx_rapi->bloom_mark(rendering_state.textures[0] != nullptr && rendering_state.textures[0]->first.shiny);
+        }
         gfx_rapi->draw_triangles(buf_vbo, buf_vbo_len, buf_vbo_num_tris);
+        if (!s_GlintBuf.empty()) { /* FORK-058: the Gun Glint over its metal */
+            if (gfx_rapi->glint_draw) gfx_rapi->glint_draw(s_GlintBuf.data(), s_GlintBuf.size() / 15);
+            s_GlintBuf.clear();
+        }
+        if (!s_GlassBuf.empty()) { /* FORK-066: the level's reflection over glass */
+            if (gfx_rapi->glass_draw) gfx_rapi->glass_draw(s_GlassBuf.data(), s_GlassBuf.size() / 18, s_GeGlassCube,
+                                                          s_GeGlassLook.split);
+            s_GlassBuf.clear();
+        }
         buf_vbo_len = 0;
         buf_vbo_num_tris = 0;
         g_PortGfxDraws++;

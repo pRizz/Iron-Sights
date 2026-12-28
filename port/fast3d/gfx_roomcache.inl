@@ -152,9 +152,7 @@ static std::unordered_map<uint64_t, int> roc_part_by_key;
 static RocRoom* roc_walk = nullptr;      /* the part being walk-replayed */
 static size_t roc_walk_next = 0;         /* next draw to issue */
 static uint32_t roc_stat_parts_replayed, roc_stat_part_draws, roc_stat_part_misses;
-static inline uint64_t roc_part_key(const void* dl, const void* vtx) {
-    return ((uint64_t)(uintptr_t)dl << 20) ^ (uint64_t)(uintptr_t)vtx;
-}
+#include "gfx_roomcache_key.h" /* roc_part_key */
 static RocRoom* roc_part_find(const Gfx* dl, const void* vtx) {
     auto it = roc_part_by_key.find(roc_part_key(dl, vtx));
     return it == roc_part_by_key.end() ? nullptr : &roc_parts[it->second];
@@ -917,6 +915,7 @@ static void roc_walk_end(RocRoom& r) {
 }
 
 /* Mode 2 replay: state per draw, constants per room, one draw call per draw. */
+static void roc_env_note(int ri); /* FORK-058 prototype: gfx_envcube.inl */
 static bool roc_replay_gpu(RocRoom& r) {
     if (!roc_textures_still_live(r)) {
         for (size_t di = 0; di < r.draws.size(); di++) {
@@ -940,6 +939,9 @@ static bool roc_replay_gpu(RocRoom& r) {
         roc_pin(r, true);
     }
     gfx_flush(); /* the interpreter's pending batch draws before the room */
+    if (&r >= roc_rooms && &r < roc_rooms + ROC_MAX_ROOMS) {
+        roc_env_note((int)(&r - roc_rooms)); /* FORK-058 prototype: the room's placement for the reflection cube */
+    }
 
     float mvp[16];
     for (int i = 0; i < 4; i++) {
@@ -1129,7 +1131,8 @@ static void roc_record_tri(struct ShaderProgram* prg, const ColorCombiner* comb,
             s.tex_used[t] = true;
             s.tex_id[t] = rendering_state.textures[t]->second.texture_id;
             s.tex_linear[t] = rendering_state.textures[t]->second.linear_filter;
-            s.tex_mip[t] = rendering_state.textures[t]->second.mip_filter;
+            s.tex_mip[t] = ge_mip_mode(rendering_state.textures[t]->second,
+                                       rendering_state.textures[t]->second.mip_filter);
             s.tex_cms[t] = rendering_state.textures[t]->second.cms;
             s.tex_cmt[t] = rendering_state.textures[t]->second.cmt;
         }
@@ -1259,7 +1262,7 @@ static void roc_apply_state(const RocDraw& d, bool cutout) {
             TextureCacheNode* n = d.tex_node[i];
             tex_diff[i] = rendering_state.textures[i] != n;
             samp_diff[i] = tex_diff[i] || n->second.linear_filter != s->tex_linear[i]
-                || n->second.mip_filter != s->tex_mip[i]
+                || n->second.mip_filter != (s->tex_mip[i] != 0)
                 || n->second.cms != s->tex_cms[i] || n->second.cmt != s->tex_cmt[i];
             diff = diff || samp_diff[i];
         }
@@ -1300,9 +1303,11 @@ static void roc_apply_state(const RocDraw& d, bool cutout) {
             rendering_state.textures[i] = n;
         }
         if (samp_diff[i]) {
-            gfx_rapi->set_sampler_parameters(i, s->tex_linear[i], s->tex_cms[i], s->tex_cmt[i], s->tex_mip[i]);
+            ge_mip_active = s->tex_mip[i]; /* the fork's sampler kind, beside upstream's mip argument (UPS-002) */
+            gfx_rapi->set_sampler_parameters(i, s->tex_linear[i], s->tex_cms[i], s->tex_cmt[i], s->tex_mip[i] != 0);
+            ge_mip_active = 0;
             n->second.linear_filter = s->tex_linear[i];
-            n->second.mip_filter = s->tex_mip[i];
+            n->second.mip_filter = s->tex_mip[i] != 0;
             n->second.cms = (uint8_t)s->tex_cms[i];
             n->second.cmt = (uint8_t)s->tex_cmt[i];
         }

@@ -32,10 +32,12 @@ struct DXluState {
     bool tex_used[2];
     uint32_t tex_id[2];
     bool tex_linear[2];
-    bool tex_mip[2]; /* GE N64 mipmaps: replay must re-assert the node's mip
-                      * sampling, or a shared texture object is left un-mipped
-                      * while its cache node still says mipped (latch stale) */
+    uint8_t tex_mip[2]; /* GE N64 mipmaps: replay must re-assert the node's mip
+                         * sampling, or a shared texture object is left un-mipped
+                         * while its cache node still says mipped (latch stale);
+                         * the ge_mip_mode value, 0 = none */
     uint32_t tex_cms[2], tex_cmt[2];
+    bool dec_window; /* FORK-077: captured inside the effect-decal span */
     uint8_t core_ok; /* solid-core XLU: 0 = drawn whole, sorted; 1 = its opaque texels (alpha >= T) write
                       * depth (gfx_dxlu_core_ok); 2 = a cut-out, cut at the mask's edge (gfx_dxlu_core_edge) */
 };
@@ -577,6 +579,77 @@ extern "C" void gfx_dxlu_new_view(void) {
     dxlu_closed = false;
 }
 
+/* FORK-082: an rgb scaled to luminance 1, so a tint shifts colour, not brightness */
+static void gfx_unit_luminance(const float in[3], float out[3]) {
+    const float l = in[0] * 0.2126f + in[1] * 0.7152f + in[2] * 0.0722f;
+    for (int k = 0; k < 3; k++) out[k] = l > 1e-5f ? in[k] / l : 1.0f;
+}
+
+/* Apply the game's viewport and scissor to GL if they changed (or a pass
+ * between draws, such as the reflections' level cube, invalidated them) */
+static void gfx_sync_viewport_scissor(void) {
+    if (!rdp.viewport_or_scissor_changed) return;
+    if (memcmp(&rdp.viewport, &rendering_state.viewport, sizeof(rdp.viewport)) != 0) {
+        gfx_flush();
+        gfx_rapi->set_viewport(rdp.viewport.x, rdp.viewport.y, rdp.viewport.width, rdp.viewport.height);
+        rendering_state.viewport = rdp.viewport;
+    }
+    if (memcmp(&rdp.scissor, &rendering_state.scissor, sizeof(rdp.scissor)) != 0) {
+        gfx_flush();
+        gfx_rapi->set_scissor(rdp.scissor.x, rdp.scissor.y, rdp.scissor.width, rdp.scissor.height);
+        rendering_state.scissor = rdp.scissor;
+    }
+    rdp.viewport_or_scissor_changed = false;
+}
+
+/* FORK-082: Tone Mapping at G_NOOP 0x66, from the Graphics page's sliders.
+ * Contrast maps 50-200% to a power of 0.75-1.5 around mid grey. */
+static void gfx_grade_now(void) {
+    const PortGraphicsRender& g = g_PortGraphicsRender;
+    if (gfx_rapi->grade == NULL || !g.tone_mapping) return;
+    GfxGradeParams p;
+    p.tonemap = true;
+    p.exposure = 0.53f; /* with the filmic curve: mid grey in = mid grey out */
+    p.expand = 0.6f;
+    p.brightness = (float) g.brightness / 100.0f;
+    p.contrast = 1.0f + (float) (g.contrast - 100) / 200.0f;
+    p.filmic = (float) g.intensity / 100.0f;
+    p.vibrance = (float) g.vibrance / 100.0f;
+    p.clarity = (float) g.clarity / 100.0f;
+    p.sharpen = (float) g.sharpen / 100.0f;
+    p.glow = (float) g.glow / 100.0f;
+#ifdef __APPLE__
+    /* MAC-007: the screen's headroom above white, macOS having no nits to set; TV-006: a fixed one on an Apple TV */
+    p.peak = gfx_sdl_mac_edr_peak();
+#else
+    p.peak = (float) g.hdr_peak / (float) (g.hdr_paper > 0 ? g.hdr_paper : 200);
+#endif
+    p.split = g.compare != 0;
+    p.saturation = (float) g.saturation / 100.0f;
+    p.split_tone = (float) g.split / 100.0f;
+    p.fade = (float) g.fade / 100.0f;
+    p.vignette = (float) g.vignette / 100.0f;
+    p.grain = (float) g.grain / 100.0f;
+    p.auto_exposure = (float) g.auto_exposure / 100.0f;
+    p.adapt_speed = (float) g.adapt_speed / 100.0f;
+    /* Temperature: amber at +100, blue at -100, as white-balance gains */
+    const float t = (float) g.temperature / 100.0f;
+    const float temp[3] = { 1.0f + 0.25f * t, 1.0f + 0.04f * t, 1.0f - 0.3f * t };
+    /* Split Colours: shadow then highlight tint (0 teal / orange, 1 green / gold,
+     * 2 blue / amber, 3 sepia: brown / cream) */
+    static const float tints[4][2][3] = {
+        { { 0.20f, 0.85f, 0.90f }, { 1.00f, 0.55f, 0.20f } },
+        { { 0.45f, 0.65f, 0.35f }, { 1.00f, 0.85f, 0.40f } },
+        { { 0.30f, 0.45f, 0.85f }, { 1.00f, 0.72f, 0.35f } },
+        { { 0.60f, 0.40f, 0.25f }, { 1.00f, 0.88f, 0.68f } },
+    };
+    const int pair = g.split_colours >= 0 && g.split_colours <= 3 ? g.split_colours : 0;
+    gfx_unit_luminance(temp, p.temperature);
+    gfx_unit_luminance(tints[pair][0], p.shadow_tint);
+    gfx_unit_luminance(tints[pair][1], p.high_tint);
+    gfx_rapi->grade(&p);
+}
+
 /* Sort key of one captured vertex = its Euclidean distance from the eye, not
  * its view depth (clip w). View depth depends on view direction, so stacked or
  * coplanar layers (such as two water layers drawn by two rooms) would reorder
@@ -676,13 +749,15 @@ static float gfx_dxlu_vertex_dist(const float* v, float eye[3], bool* eye_ok) {
 /* what gfx_dxlu_apply_state last bound to each texture unit in this replay
  * (gfx_dxlu_draw_impl forgets it at its start) */
 struct DXluTexBound {
-    bool valid, linear, mip;
+    bool valid, linear;
+    uint8_t mip; /* UPS-002: the ge_mip_mode value, as DXluState.tex_mip is (FORK-053) */
     uint32_t id, cms, cmt;
 };
 static struct DXluTexBound dxlu_tex_bound[2];
 
 static void gfx_dxlu_apply_state(const struct DXluState* s) {
     gfx_flush();
+    gfx_ge_dec_window = s->dec_window; /* FORK-077 */
     ge_state_serial++;
 
     if (s->prg != rendering_state.shader_program) {
@@ -719,7 +794,9 @@ static void gfx_dxlu_apply_state(const struct DXluState* s) {
             if (!(tb->valid && tb->id == s->tex_id[i] && tb->linear == s->tex_linear[i] && tb->mip == s->tex_mip[i]
                   && tb->cms == s->tex_cms[i] && tb->cmt == s->tex_cmt[i]) || !gfx_xbox_xlu_batch) {
                 gfx_rapi->select_texture(i, s->tex_id[i], s->tex_linear[i]);
+                ge_mip_active = s->tex_mip[i];
                 gfx_rapi->set_sampler_parameters(i, s->tex_linear[i], s->tex_cms[i], s->tex_cmt[i], s->tex_mip[i]);
+                ge_mip_active = 0;
                 tb->valid = true;
                 tb->id = s->tex_id[i];
                 tb->linear = s->tex_linear[i];
@@ -1606,6 +1683,9 @@ static void gfx_dxlu_draw_impl(int core_mode, bool reset) {
         }
         gfx_rapi->set_xlu_pass(0, 0.0f);
     }
+    /* UPS-002: after the core pass, which applies captured states too */
+    gfx_ge_dec_window = false; /* FORK-077: the frame's spans are closed */
+    gfx_ge_xray = 0; /* FORK-110 */
 
     /* The replay applied captured viewport/scissor rects directly, and those
      * two are flag-gated in the normal path, so force a re-compare or the next

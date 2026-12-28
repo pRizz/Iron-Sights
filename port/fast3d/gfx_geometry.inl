@@ -85,6 +85,9 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t* addr) {
             gfx_matrix_mul(rsp.P_matrix, matrix, rsp.P_matrix);
         }
     } else { // G_MTX_MODELVIEW
+        if (!rsp.modelview_matrix_stack_size || rsp.modelview_matrix_stack_size > 11
+            || ((parameters & G_MTX_PUSH) && rsp.modelview_matrix_stack_size == 11))
+            sysFatalError("Graphics matrix stack exhausted or invalid");
         if ((parameters & G_MTX_PUSH) && rsp.modelview_matrix_stack_size < 11) {
             ++rsp.modelview_matrix_stack_size;
             if (!(parameters & G_MTX_LOAD)) { /* a load overwrites the new top anyway */
@@ -104,6 +107,7 @@ static void gfx_sp_matrix(uint8_t parameters, const int32_t* addr) {
 }
 
 static void gfx_sp_pop_matrix(uint32_t count) {
+    if (count >= rsp.modelview_matrix_stack_size) sysFatalError("Graphics matrix stack underflow");
     roc_mtx_gen++;
     int top = -1; /* the last non-empty top reached: MP follows that one */
     while (count--) {
@@ -176,7 +180,8 @@ static void ge_dbg_fog_curve(float z, float w, float winv, float fog_z) {
 }
 
 static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx* vertices) {
-    SUPPORT_CHECK(n_vertices <= MAX_VERTICES);
+    if (!gfx_span_fits(dest_index, n_vertices, MAX_VERTICES))
+        sysFatalError("Graphics vertex load exceeds the vertex cache");
 
     /* Loop invariants, read once per G_VTX (the same values the per-vertex
      * code read before: nothing below writes them). The MP copy matters:
@@ -293,8 +298,42 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx* verti
         float w = ox * mp[0][3] + oy * mp[1][3] + oz * mp[2][3] + mp[3][3];
 #endif
 
+        if (s_GeGlass) {
+            /* FORK-066: the camera-space position from the clip one. GoldenEye
+             * carries the camera's rotation in the projection (C = R x Pp), so
+             * clip = eye x Pp: x = eye.x sx, y = eye.y sy, w = -eye.z, with sx
+             * and sy the lengths of the projection's first two columns */
+            const float (*c)[4] = rsp.P_matrix;
+            const float sx = sqrtf(c[0][0] * c[0][0] + c[1][0] * c[1][0] + c[2][0] * c[2][0]);
+            const float sy = sqrtf(c[0][1] * c[0][1] + c[1][1] * c[1][1] + c[2][1] * c[2][1]);
+            d->eye[0] = sx > 1e-6f ? x / sx : 0.0f;
+            d->eye[1] = sy > 1e-6f ? y / sy : 0.0f;
+            d->eye[2] = -w;
+        }
+
         if (aspect_on) { /* gfx_adjust_x_for_aspect_ratio(x, w) */
             x = (aspect_ofs * w + x) * aspect_k;
+        }
+
+        /* UPS-002: s_GeVtxScale is upstream's HD-model vertex unit, already in
+         * mp above; these two read the modelview, so they scale the position
+         * themselves (1.0f, and so the fork's own figures, for every other model) */
+        if (s_GeRoomSeams && gfx_seam_amount() > 0.0f) {
+            /* FORK-086: the camera-relative position (world units; the camera's
+             * rotation lives in the projection), for the seam backing copy */
+            const float (*mv)[4] = rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1];
+            for (int k = 0; k < 3; k++) {
+                d->seam_eye[k] = (v->ob[0] * mv[0][k] + v->ob[1] * mv[1][k] + v->ob[2] * mv[2][k]) * s_GeVtxScale + mv[3][k];
+                d->seam_ob[k] = (int16_t) v->ob[k];
+            }
+        }
+        if (s_GeGlint && !s_GeGlintBlock) {
+            /* FORK-058: the camera-space position, for the Gun Glint's
+             * face normals (its models are prelit: no vertex normals to use) */
+            const float (*mv)[4] = rsp.modelview_matrix_stack[rsp.modelview_matrix_stack_size - 1];
+            for (int k = 0; k < 3; k++) {
+                d->eye[k] = (v->ob[0] * mv[0][k] + v->ob[1] * mv[1][k] + v->ob[2] * mv[2][k]) * s_GeVtxScale + mv[3][k];
+            }
         }
 
         short U = v->tc[0] * tsf_s >> 16;
@@ -304,6 +343,12 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx* verti
             int r = amb_r;
             int g = amb_g;
             int b = amb_b;
+            /* FORK-058: a shiny weapon's reflective surface takes the tuned light */
+            const bool shiny = s_GeShinyItem && s_GeShinyLook && (rsp.geometry_mode & G_TEXTURE_GEN);
+            const float diffuse_gain = shiny ? gfx_shiny::tuning().diffuse : 1.0f;
+            if (shiny && gfx_shiny::tuning().ambient >= 0.0f) {
+                r = g = b = (int)gfx_shiny::tuning().ambient;
+            }
 
             for (int i = 0; i < num_dir_lights; i++) {
                 float intensity = 0;
@@ -311,6 +356,7 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx* verti
                 intensity += vn->n[1] * light_coeffs[i][1];
                 intensity += vn->n[2] * light_coeffs[i][2];
                 intensity /= 127.0f;
+                intensity *= diffuse_gain;
                 if (intensity > 0.0f) {
                     r += intensity * light_col[i][0];
                     g += intensity * light_col[i][1];
@@ -344,6 +390,10 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx* verti
                     doty = tvcn[1];
                 }
 
+                if (shiny) { /* FORK-058: coverage, camera sweep and drift */
+                    dotx = gfx_shiny::remap(dotx, 0, rsp.lookat[0].dir, rsp.lookat[1].dir, rsp.lookat_enabled);
+                    doty = gfx_shiny::remap(doty, 1, rsp.lookat[0].dir, rsp.lookat[1].dir, rsp.lookat_enabled);
+                }
                 dotx = clampf(dotx, -1.0f, 1.0f);
                 doty = clampf(doty, -1.0f, 1.0f);
 
@@ -366,6 +416,16 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx* verti
             if (s_dbg_vtxwhite) {
                 d->color.r = d->color.g = d->color.b = 255;
             }
+        }
+
+        if (s_GeViewmodel && (s_GeViewmodelLight[0] != 1.0f || s_GeViewmodelLight[1] != 1.0f ||
+                              s_GeViewmodelLight[2] != 1.0f)) {
+            /* FORK-082: the gun, hands and arms take the surroundings' baked light */
+            const float c[3] = { d->color.r * s_GeViewmodelLight[0], d->color.g * s_GeViewmodelLight[1],
+                                 d->color.b * s_GeViewmodelLight[2] };
+            d->color.r = (uint8_t) (c[0] > 255.0f ? 255.0f : c[0]);
+            d->color.g = (uint8_t) (c[1] > 255.0f ? 255.0f : c[1]);
+            d->color.b = (uint8_t) (c[2] > 255.0f ? 255.0f : c[2]);
         }
 
         d->u = U;
@@ -425,6 +485,12 @@ static void gfx_sp_vertex(size_t n_vertices, size_t dest_index, const Vtx* verti
             }
         } else {
             d->fog = fog_flat;
+            /* FORK-058: the held weapon's floor-tile darkening (model.c
+             * G_RM_FOG_PRIM_A, alpha from propobj.c set_color_shading_from_tile)
+             * scaled on its reflective surfaces only */
+            if (s_GeShinyItem && s_GeShinyLook && (rsp.geometry_mode & G_TEXTURE_GEN)) {
+                d->fog = (uint8_t)lroundf(d->fog * gfx_shiny::tuning().room);
+            }
         }
 
         d->color.a = v->cn[3]; // aliases n.a on the lit path; can be required for SHADE_ALPHA even if fog is enabled

@@ -8,6 +8,21 @@
  * in pcsched.c remains the fallback (and the headless soak mode).
  */
 #include "video_internal.h"
+#include "port_graphics.h"   /* FORK-082: the Graphics defaults in the fresh midas.ini */
+#include "port_crosshair.h"
+#include "port_enhanced_fonts.h"
+#include "port_hd_textures.h" /* FORK-053: player-installed HD texture packs */
+#include "port_hd_download.h"  /* FORK-053: their download */
+#include "port_ads_accuracy.h"
+#include "port_gun_kick.h"
+#include "port_tracers.h"
+#include "port_dead_bodies.h" /* FORK-114: its defaults in the fresh midas.ini */
+#ifdef GE_COMPARE
+#include "port_gfx_digest.h" /* LP64-006 Task 7: GE_GFXDIGEST, the picture digest */
+#endif
+#if defined(__APPLE__)
+#include "port_macos.h"
+#endif
 
 bool s_VideoInitDone = false;
 
@@ -71,8 +86,8 @@ static int s_CfgAdzy = 0;        /* [display] adzy: Siberian Special Forces + sn
 static int s_CfgUnlockAll = 0;   /* [display] unlock_all: every mission/difficulty/cheat available */
 static int s_CfgPausePillars = 0; /* [display] pause_pillars: animated 4:3 pillarbox while the watch is up */
 static int s_CfgHudScale = 0;     /* [display] hud_scale: 1 = the in-game HUD on a 640x480 canvas (half size) */
-static int s_CfgHealthWide = 0;   /* [display] health_wide: the health / armour arcs at the edges (1) or centred (0) */
-static int s_CfgHudWide = -1;     /* [display] hud_wide: Rare's ratio option kept global (-1 = not set yet: the save's stands) */
+static int s_CfgHealthWide = 1;   /* [display] health_wide: the health / armour arcs at the edges (1) or centred (0) */
+static int s_CfgHudWide = 1;      /* [display] hud_wide: Wide by default; an explicit ini preference still wins */
 static int s_CfgAlwaysCrosshair = 0; /* [display] always_crosshair: PD "Show Target" plus while not aiming (gunfire.c gunDrawSight) */
 static int s_CfgShadowAlpha = 65;    /* [display] shadow_alpha: character/prop drop-shadow strength, % of vanilla (model.c) */
 static int s_CfgMissionTimer = 0; /* [display] mission_timer: elapsed MM:SS:MS bottom-left in solo (gunfire.c portDrawMissionTimer) */
@@ -117,7 +132,7 @@ static int s_CfgMpPaintball = 0;     /* [display] mp_paintball     = CHEAT_PAINT
 static int s_CfgMpNoRadar = 0;       /* [display] mp_no_radar      = CHEAT_NO_RADAR_MP */
 static int s_CfgMpTurbo = 0;         /* [display] mp_turbo_mode    = CHEAT_TURBO_MODE */
 static int s_CfgMpUnlimitedAmmo = 0; /* [display] mp_unlimited_ammo = CHEAT_INFINITE_AMMO */
-static int s_CfgMpHudWide = 0;       /* [display] mp_hud_wide: MP's own HUD Layout 4:3 / Wide (options.c hudAnchorsToEdges) */
+static int s_CfgMpHudWide = 1;       /* [display] mp_hud_wide: MP's own HUD Layout 4:3 / Wide (options.c hudAnchorsToEdges) */
 static int s_CfgMpPillarbox = 0;     /* [display] mp_pillarbox: MP gameplay in a centred 4:3, black side bars (portPillarboxFrame) */
 /* [display] mp_player_windows: players 2..N each get a window of their own
  * (gfx_player_windows_set); mp_window<N>_x/y/w/h/display/fullscreen is each
@@ -174,14 +189,34 @@ static int s_CfgScopeSteady = 0; /* [display] scope_steady: 1 = anchor the head
                                   * basis as the fov narrows (kills the sniper-zoom
                                   * cloud slide, but also kills the head sway while
                                   * scoped). 0 = authentic sway at every zoom. */
-static int s_CfgMsaa = 1;             /* 1 = off; 2/4/8 = MSAA samples */
+static int s_CfgMsaa = 2;             /* 1 = off; 2/4/8 = MSAA samples */
 static int s_CfgMaxFps = 120;         /* render pace cap; 0 = uncapped */
 static int s_CfgVsync = 1;            /* 0 off, 1 on, 2 adaptive, 3 VRR (videoSwapInterval) */
-static int s_CfgAnisotropy = 0;       /* 0/1 = off; 2..16 samples */
-/* [display] filter_2d: 0 = point-sample HUD/menu texrects. The menu overhaul
- * made OFF the default (spec 2.1) - crisp 2D is what the art was drawn for;
- * the Nintendo 64 preset turns it back on. */
-static int s_CfgFilter2D = 0;
+static int s_CfgAnisotropy = 2;       /* 0/1 = off; 2..16 samples */
+/* [display] filter_2d: smooth HUD/menu texrects by default on every platform. */
+static int s_CfgFilter2D = 1;
+/* [display] text_antialiasing (FORK-052): Enhanced font masks minify through
+ * trilinear mips whatever the texture filter; 0 samples them as before. */
+static int s_CfgTextAa = 1;
+/* [display] shiny_weapons (FORK-058): Richer Reflections, the shiny guns' tuned
+ * reflections (port/fast3d/gfx_shiny.h); 0 draws them as upstream. */
+static int s_CfgShinyWeapons = 1;
+/* [display] gun_glint (FORK-058): Gun Glint, moving highlights on the metal of
+ * the ordinary guns (port/fast3d/gfx_glint.inl); 0 draws them as upstream. */
+static int s_CfgGunGlint = 1;
+/* [display] glass_reflections (FORK-066): Glass Reflections, the level cube
+ * reflected in glass panes, window doors and shards (port/fast3d/gfx_glass.inl);
+ * 0 draws glass as upstream. */
+static int s_CfgGlassReflections = 1;
+/* [display] font_style (FORK-051, font styles plan FONT-1): 0 Original (ROM),
+ * 1 Enhanced (the player-installed GEPD pack in Data/FontPacks/gepd; glyphs
+ * without a file stay the ROM's), 2 Iron Sights (the open title font for
+ * Bank Gothic text, the open body font for Zurich Bold). Original by
+ * default (font styles plan decision 1). Iron Sights is hidden for now - the
+ * font has deficiencies - so 2, and the older sharp_fonts=1, load as Original
+ * unless GE_IRONSIGHTS_FONTS=1 (development and captures) allows it. */
+static int s_CfgFontStyle = 0;
+static int s_CfgFontStyleSeen = 0;
 /* [display] hd_font: 1 = the font files in Data/Textures/Base/Font draw the text
  * (port_fonts.c); 0, or no files there = the cart's letters. Read per letter. */
 static int s_CfgHdFont = 1;
@@ -190,10 +225,17 @@ int portVideoHdFont(void)
     return s_CfgHdFont;
 }
 static int s_CfgHighLod = 1;          /* 0 = use normal distance-based model LODs */
-static int s_CfgLowRes = 0;           /* [display] low_res: the level render's
-                                       * line count - 0 off, 240 = "HW" (legacy
-                                       * value 1), 480, 720, 1080; scaled to the
-                                       * window. */
+/* [display] low_res: the level render's line count - 0 off, 240 = "HW"
+ * (legacy value 1), 480, 720, 1080; scaled to the window. The Apple TV draws
+ * levels at 1080 by default: at its 3840 x 2160 a level took 47 to 109 ms a
+ * frame, at 1080 about 17 (TV-004 decision 4, FORK-123). The 3D Resolution
+ * row still offers every choice there; only the window Resolution row is
+ * hidden on tvOS. */
+#ifdef GE_TVOS
+static int s_CfgLowRes = 1080;
+#else
+static int s_CfgLowRes = 0;
+#endif
 #ifdef GE_XBOX
 static int s_CfgRoomCache = 2;        /* [display] room_cache: 0 off, 1 CPU
                                        * replay, 2 GPU-retained rooms + model
@@ -333,6 +375,10 @@ static int   s_CfgPlayerOpt[PLAYEROPT_COUNT] = { 1, 1, 0, 1, 1, 1 };   /* look U
  * make the other five "established" at their defaults */
 #define PLAYEROPT_ALL ((1 << PLAYEROPT_COUNT) - 1)
 static int   s_CfgPlayerOptsMask = 0;
+/* [display] player_opts_repaired (FORK-067): the one-time repair of the four
+ * options a hidden pre-title stage switched off has run (videoRepairPlayerOpts) */
+#define VIDEO_PLAYEROPTS_REPAIR_KEY "player_opts_repaired"
+static int   s_CfgPlayerOptsRepaired = 0;
 static const char *const s_PlayerOptKeys[PLAYEROPT_COUNT] = {
     "look_updown", "auto_aim", "aim_control", "sight_on_screen", "look_ahead", "ammo_on_screen",
 };
@@ -1250,6 +1296,17 @@ static int videoLowResLines(const char *value)
     return 1080;
 }
 
+/* [display] font_style as loaded: Iron Sights (2) is hidden while its font
+ * has deficiencies (FORK-051), so it reads as Original unless the
+ * GE_IRONSIGHTS_FONTS=1 development override allows it. */
+static int videoFontStyle(int value)
+{
+    const char *allow = getenv("GE_IRONSIGHTS_FONTS");
+
+    value = SDL_clamp(value, 0, 2);
+    return (value == 2 && !(allow != NULL && allow[0] == '1')) ? 0 : value;
+}
+
 static int s_CfgVideoDriverSet; /* [display] video_driver named a driver this build has */
 
 int videoSetDisplayOption(const char *key, const char *value)
@@ -1261,7 +1318,14 @@ int videoSetDisplayOption(const char *key, const char *value)
         *io->var = (io->parse == VO_BOOL) ? (SDL_atoi(value) != 0) : SDL_atoi(value);
         return 1;
     }
-    if (SDL_strcasecmp(key, "fullscreen") == 0)    { s_CfgFullscreen = videoDisplayMode(value); return 1; }
+    if (SDL_strcasecmp(key, "fullscreen") == 0)
+    {
+        s_CfgFullscreen = videoDisplayMode(value);
+#if defined(__APPLE__)
+        portMacDisplayModeChanged(); /* the row or the console: no exit save (videoMacSaveDisplayMode) */
+#endif
+        return 1;
+    }
     if (SDL_strcasecmp(key, "video_driver") == 0)
     {   /* SDL_HINT_VIDEO_DRIVER, read before SDL_Init (videoLoadConfig runs
          * ahead of gfx_init): "x11" on a Wayland desktop gives split-screen
@@ -1301,6 +1365,20 @@ int videoSetDisplayOption(const char *key, const char *value)
         }
         return 1;
     }
+    if (SDL_strcasecmp(key, "font_style") == 0)    { s_CfgFontStyle = videoFontStyle(SDL_atoi(value)); s_CfgFontStyleSeen = 1; return 1; }
+    if (SDL_strcasecmp(key, "text_antialiasing") == 0) { s_CfgTextAa = SDL_atoi(value) != 0; return 1; }
+    if (SDL_strcasecmp(key, "shiny_weapons") == 0) { s_CfgShinyWeapons = SDL_atoi(value) != 0; return 1; }
+    if (SDL_strcasecmp(key, "gun_glint") == 0)     { s_CfgGunGlint = SDL_atoi(value) != 0; return 1; }
+    if (SDL_strcasecmp(key, "glass_reflections") == 0) { s_CfgGlassReflections = SDL_atoi(value) != 0; return 1; }
+    if (SDL_strcasecmp(key, "sharp_fonts") == 0)   { if (!s_CfgFontStyleSeen) s_CfgFontStyle = videoFontStyle(SDL_atoi(value) != 0 ? 2 : 0); return 1; }
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    if (SDL_strcasecmp(key, "texture_pack") == 0)
+    {   /* FORK-053: 0 Original, 1 HD; FORK-033 files may say hd, 4k or 2 */
+        portTexturePackSet(SDL_strcasecmp(value, "hd") == 0 || SDL_strcasecmp(value, "4k") == 0 || SDL_atoi(value) != 0);
+        return 1;
+    }
+    if (SDL_strcasecmp(key, "close_hd_matches") == 0) { portTexturePackCloseSet(SDL_atoi(value) != 0); return 1; }
+#endif
     if (SDL_strcasecmp(key, "low_res") == 0)       { s_CfgLowRes = videoLowResLines(value); return 1; }
     /* "mipmaps" is the key the menu overhaul settled on (spec 2.1);
      * "hw_mipmaps" is the older name and stays readable. */
@@ -1516,6 +1594,7 @@ int videoSetDisplayOption(const char *key, const char *value)
         const int po = videoPlayerOptIndex(key);
         if (po >= 0) { s_CfgPlayerOpt[po] = SDL_atoi(value) != 0; s_CfgPlayerOptsMask |= 1 << po; return 1; }
     }
+    if (SDL_strcasecmp(key, VIDEO_PLAYEROPTS_REPAIR_KEY) == 0) { s_CfgPlayerOptsRepaired = SDL_atoi(value) != 0; return 1; }
     if (SDL_strcasecmp(key, "sfx_volume") == 0)    { s_CfgSfxVolume = videoClampPct(SDL_atoi(value)); s_CfgVolumesSet = 1; return 1; }
     if (SDL_strcasecmp(key, "hfov_wide") == 0)
     {   /* HORIZONTAL degrees on a 16:9 picture - the menus'
@@ -1652,6 +1731,9 @@ static void videoOnFullscreenChanged(bool on)
          * the kind survives the windowed state recorded above */
         s_CfgFullscreen = (gfx_sdl.get_fullscreen_flag_mode() == 1) ? VIDEO_FS_EXCLUSIVE : VIDEO_FS_BORDERLESS;
     }
+#if defined(__APPLE__)
+    portMacDisplayModeChanged(); /* arms the exit save only after the system's fullscreen follow */
+#endif
 }
 
 #ifdef GE_XBOX
@@ -1693,6 +1775,15 @@ s32 portVideoOptionGet(const char *key, s32 *out)
 #endif
     if (SDL_strcasecmp(key, "filtering") == 0)     { *out = videoFilteringIndex(); return 1; }
     if (SDL_strcasecmp(key, "anisotropy") == 0)    { *out = (s_CfgAnisotropy >= 2) ? s_CfgAnisotropy : 0; return 1; }
+    if (SDL_strcasecmp(key, "font_style") == 0)    { *out = s_CfgFontStyle;    return 1; }
+    if (SDL_strcasecmp(key, "text_antialiasing") == 0) { *out = s_CfgTextAa;   return 1; }
+    if (SDL_strcasecmp(key, "shiny_weapons") == 0) { *out = s_CfgShinyWeapons; return 1; }
+    if (SDL_strcasecmp(key, "gun_glint") == 0)     { *out = s_CfgGunGlint;     return 1; }
+    if (SDL_strcasecmp(key, "glass_reflections") == 0) { *out = s_CfgGlassReflections; return 1; }
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    if (SDL_strcasecmp(key, "texture_pack") == 0)  { *out = portTexturePackGet(); return 1; }
+    if (SDL_strcasecmp(key, "close_hd_matches") == 0) { *out = portTexturePackCloseGet(); return 1; }
+#endif
     if (SDL_strcasecmp(key, "low_res") == 0)       { *out = s_CfgLowRes;       return 1; }
     if (SDL_strcasecmp(key, "mipmaps") == 0
         || SDL_strcasecmp(key, "hw_mipmaps") == 0)    { *out = s_CfgMipmaps;      return 1; }
@@ -1825,6 +1916,29 @@ s32 portVideoOptionSet(const char *key, s32 value)
     if (SDL_strcasecmp(key, "filter_2d") == 0)
     {
         gfx_filter_2d = s_CfgFilter2D != 0;
+    }
+    else if (SDL_strcasecmp(key, "font_style") == 0)
+    {
+        gfx_sharp_fonts = s_CfgFontStyle == 2;
+        gfx_enhanced_fonts = s_CfgFontStyle == 1;
+    }
+    else if (SDL_strcasecmp(key, "text_antialiasing") == 0)
+    {
+        gfx_text_aa = s_CfgTextAa != 0;
+    }
+    else if (SDL_strcasecmp(key, "shiny_weapons") == 0)
+    {
+        gfx_shiny_weapons = s_CfgShinyWeapons != 0;
+        portRoomCacheSetMode(s_CfgRoomCache); /* FORK-058 prototype: the level reflection's room capture */
+    }
+    else if (SDL_strcasecmp(key, "gun_glint") == 0)
+    {
+        gfx_gun_glint = s_CfgGunGlint != 0;
+    }
+    else if (SDL_strcasecmp(key, "glass_reflections") == 0)
+    {
+        gfx_glass_reflections = s_CfgGlassReflections != 0;
+        portRoomCacheSetMode(s_CfgRoomCache); /* FORK-066: the level cube's room capture */
     }
     else if (SDL_strcasecmp(key, "low_res") == 0)
     {
@@ -1990,6 +2104,12 @@ static void videoWriteDefaultIni(void)
     fprintf(f, "deadzone_look=3277\n");   /* 10%: the Look stick */
     fprintf(f, "trigger_threshold=3276\n"); /* 10% of the pull */
     fprintf(f, "stick_scale=1.0\n");
+    fprintf(f, "stick_scale_look=1.0\n"); /* FORK-126: Look Sensitivity */
+    fprintf(f, "stick_scale_ads=0.6\n");  /* FORK-126: PORT_STICK_SCALE_ADS_DEFAULT */
+    fprintf(f, "adaptive_triggers=0\n"); /* FORK-127: Off */
+    fprintf(f, "trigger_break=0\n");     /* FORK-127: Middle */
+    fprintf(f, "trigger_rattle=1\n");    /* FORK-127 */
+    fprintf(f, "reload_feel=1\n");       /* Reload Feel */
     fprintf(f, "pads=4\n");
     fprintf(f, "rumble=1\n");
     fprintf(f, "rawinput=1\n");
@@ -2023,6 +2143,15 @@ static void videoWriteDefaultIni(void)
     videoIniWriteInts(f, "msaa", "msaa");
     fprintf(f, "filtering=%s\n", s_CfgFiltering);
     videoIniWriteInts(f, "anisotropy", "hd_font");
+    fprintf(f, "font_style=%d\n", s_CfgFontStyle);
+    fprintf(f, "text_antialiasing=%d\n", s_CfgTextAa);
+    fprintf(f, "shiny_weapons=%d\n", s_CfgShinyWeapons);
+    fprintf(f, "gun_glint=%d\n", s_CfgGunGlint);
+    fprintf(f, "glass_reflections=%d\n", s_CfgGlassReflections);
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+    fprintf(f, "texture_pack=%d\n", portTexturePackGet());
+    fprintf(f, "close_hd_matches=%d\n", portTexturePackCloseGet());
+#endif
     fprintf(f, "low_res=%d\n", s_CfgLowRes);
     fprintf(f, "n64_aa=%d\n", s_CfgN64Aa ? 1 : 0);
     fprintf(f, "room_cache=%d\n", s_CfgRoomCache);
@@ -2054,7 +2183,87 @@ static void videoWriteDefaultIni(void)
     videoIniWriteInts(f, "adzy", "pause_pillars");
     videoIniWriteInts(f, "hud_scale", "health_wide");
     fprintf(f, "shadow_alpha=%d\n", s_CfgShadowAlpha);
-    videoIniWriteInts(f, "always_crosshair", "mp_sight_on_screen");
+    /* UPS-002: upstream's one run (always_crosshair .. mp_sight_on_screen), cut where the fork's keys go */
+    videoIniWriteInts(f, "always_crosshair", "always_crosshair");
+    fprintf(f, "always_crosshair_size=%d\n", portCrosshairSize());
+    fprintf(f, "always_crosshair_weight=%d\n", portCrosshairWeight());   /* FORK-010 */
+    fprintf(f, "ads_crosshair=%d\n", portCrosshairAds());
+    fprintf(f, "reticle_weight=%d\n", portReticleWeight());   /* FORK-010 */
+    fprintf(f, "reticle_inner_ends=%d\n", portReticleEnd(0));
+    fprintf(f, "reticle_outer_ends=%d\n", portReticleEnd(1));
+    fprintf(f, "reticle_shading=%d\n", portReticleShading());
+    fprintf(f, "projectile_arc=0\n"); /* PORT_PROJECTILE_ARC_DEFAULT (FORK-069) */
+    fprintf(f, "arc_crosshair=0\n");  /* PORT_ARC_CROSSHAIR_DEFAULT (FORK-069) */
+    videoIniWriteInts(f, "mission_timer", "aim_lock");
+    fprintf(f, "aim_mode=1\n");
+    fprintf(f, "dual_ads=1\n");     /* PORT_DUAL_ADS_DEFAULT (FORK-108) */
+    fprintf(f, "hip_arms=1\n");     /* PORT_HIP_ARMS_DEFAULT (FORK-075) */
+    fprintf(f, "ads_spread=%d\nads_recoil=%d\n", PORT_ADS_ACCURACY_DEFAULT, PORT_ADS_ACCURACY_DEFAULT);
+    fprintf(f, "ads_aim_assist=0\n"); /* PORT_AIM_ASSIST_DEFAULT (FORK-109) */
+    fprintf(f, "show_aim_assist_cone=0\n"); /* PORT_AIM_ASSIST_DEBUG_DEFAULT (FORK-109) */
+    fprintf(f, "weapon_kick=%d\n", PORT_GUN_KICK_DEFAULT);
+    fprintf(f, "reload_speed=1\n"); /* PORT_RELOAD_SPEED_DEFAULT (FORK-071) */
+    fprintf(f, "ammo_capacity=1\n"); /* PORT_AMMO_CAPACITY_DEFAULT (FORK-099) */
+    fprintf(f, "ammo_pickups=1\n");  /* PORT_AMMO_PICKUPS_DEFAULT (FORK-135) */
+    fprintf(f, "knockback=1\n");     /* PORT_KNOCKBACK_DEFAULT (FORK-137) */
+    fprintf(f, "damage_cooldown=1\n"); /* PORT_DAMAGE_COOLDOWN_DEFAULT (FORK-143) */
+    fprintf(f, "indestructible_props=0\n"); /* PORT_INDESTRUCTIBLE_PROPS_OFF (FORK-141) */
+    fprintf(f, "number_format=0\n"); /* PORT_NUMBER_FORMAT_DEFAULT (FORK-100) */
+    fprintf(f, "leaning=1\n");      /* PORT_LEANING_DEFAULT (FORK-073) */
+    fprintf(f, "lean_tilt=0\n");    /* PORT_LEAN_TILT_DEFAULT (FORK-073) */
+    fprintf(f, "fog=1\n");          /* PORT_FOG_DEFAULT (FORK-074) */
+    fprintf(f, "show_debug_pos=0\n"); /* PORT_DEBUG_POS_DEFAULT (FORK-084) */
+    /* FORK-082: the Graphics page (port_graphics.h defaults) */
+    fprintf(f, "graphics_look=%d\n", PORT_LOOK_DEFAULT); /* before the sliders it sets */
+    fprintf(f, "tone_mapping=%d\n", PORT_TONE_MAPPING_DEFAULT);
+    fprintf(f, "vibrance=%d\n", PORT_VIBRANCE_DEFAULT);
+    fprintf(f, "tone_brightness=%d\n", PORT_BRIGHTNESS_DEFAULT);
+    fprintf(f, "tone_contrast=%d\n", PORT_CONTRAST_DEFAULT);
+    fprintf(f, "tone_intensity=%d\n", PORT_INTENSITY_DEFAULT);
+    fprintf(f, "tone_clarity=%d\n", PORT_CLARITY_DEFAULT);
+    fprintf(f, "tone_sharpen=%d\n", PORT_SHARPEN_DEFAULT);
+    fprintf(f, "tone_glow=%d\n", PORT_GLOW_DEFAULT);
+    fprintf(f, "tone_saturation=100\n");
+    fprintf(f, "tone_temperature=0\n");
+    fprintf(f, "tone_split=0\n");
+    fprintf(f, "tone_split_colours=0\n");
+    fprintf(f, "tone_fade=0\n");
+    fprintf(f, "tone_vignette=0\n");
+    fprintf(f, "tone_grain=0\n");
+    fprintf(f, "tone_auto_exposure=%d\n", PORT_AUTO_EXPOSURE_DEFAULT);
+    fprintf(f, "tone_adapt_speed=%d\n", PORT_ADAPT_SPEED_DEFAULT);
+    fprintf(f, "hdr_output=%d\n", PORT_HDR_OUTPUT_DEFAULT);
+    fprintf(f, "hdr_peak=1000\n");
+    fprintf(f, "hdr_brightness=%d\n", PORT_HDR_BRIGHTNESS_DEFAULT);
+    fprintf(f, "baked_lighting=%d\n", PORT_BAKED_LIGHTING_DEFAULT);
+    fprintf(f, "baked_lighting_strength=100\n");
+    fprintf(f, "graphics_viewmodel=1\n");
+    fprintf(f, "allow_noclip=0\n"); /* PORT_NOCLIP_ALLOW_DEFAULT (FORK-072) */
+    fprintf(f, "noclip_view=4\n");  /* PORT_NOCLIP_VIEW_DEFAULT (FORK-072) */
+    fprintf(f, "sprint=1\nludicrous_sprint=0\n");
+    fprintf(f, "hit_markers=1\n");
+    fprintf(f, "kill_markers=1\n");
+    fprintf(f, "hit_sounds=1\n");
+    fprintf(f, "damage_indicators=1\n");
+    fprintf(f, "debrief_hit_map=1\n");
+    fprintf(f, "tracer_strength=%d\n", PORT_TRACER_STRENGTH_DEFAULT);
+    fprintf(f, "shotgun_tracers=%d\n", PORT_SHOTGUN_TRACERS_DEFAULT);
+    fprintf(f, "decorative_pellets=%d\n", PORT_DECORATIVE_PELLETS_DEFAULT);
+    fprintf(f, "explosive_rounds=0\n");        /* PORT_EXPLOSIVE_ROUNDS_DEFAULT (FORK-078) */
+    fprintf(f, "explosive_rounds_guards=1\n"); /* PORT_EXPLOSIVE_ROUNDS_GUARDS_DEFAULT (FORK-078) */
+    fprintf(f, "snow_impacts=1\n");            /* PORT_SNOW_IMPACTS_DEFAULT (FORK-144) */
+    fprintf(f, "reinforcements=0\n");          /* PORT_REINFORCEMENTS_DEFAULT (FORK-081) */
+    fprintf(f, "headshots_only=0\n");          /* PORT_HEADSHOTS_ONLY_DEFAULT (FORK-083) */
+    fprintf(f, "headshots_only_melee=1\n");    /* PORT_HEADSHOTS_ONLY_MELEE_DEFAULT (FORK-083) */
+    fprintf(f, "enemy_boxes=0\nenemy_xray=0\n"); /* PORT_WALLHACK_BOXES_DEFAULT, PORT_WALLHACK_XRAY_DEFAULT (FORK-110) */
+    fprintf(f, "dead_bodies_kept=%d\ndead_bodies_shootable=%d\n", PORT_DEAD_BODIES_DEFAULT, PORT_DEAD_BODIES_SHOOTABLE_DEFAULT); /* FORK-114 */
+    fprintf(f, "objective_notifications=1\n");
+    fprintf(f, "mission_status_mark=1\n");
+    fprintf(f, "mission_hints=1\nmission_hints_shown=0\n");
+    fprintf(f, "weapon_hud=1\n");
+    fprintf(f, "weapon_hud_icons=1\n");
+    fprintf(f, "always_health=1\n");
+    videoIniWriteInts(f, "mp_aim_lock", "mp_sight_on_screen");
     fprintf(f, "mp_no_auto_aim=%d\n", s_CfgMpAutoAim == 0);
     videoIniWriteInts(f, "mp_show_names", "mp_player_windows");
     {
@@ -2097,7 +2306,7 @@ static void videoWriteDefaultIni(void)
  * GE_WINDOW (capture/harness runs must never clobber the user's ini) and
  * GE_NOINISAVE=1. Registered with atexit() after gfx_init, so every normal
  * quit path (close box, quit key, SDL_EVENT_QUIT) saves; crashes and the stall
- * watchdog's _exit do not.
+ * watchdog's exit (TerminateProcess on Windows, FORK-132) do not.
  */
 /**
  * In-place midas.ini rewrite of integer keys in one section: only the listed
@@ -2350,6 +2559,42 @@ static int videoIniWriteKeys(const char *section, const char *const *keys, const
     return written;
 }
 
+#if defined(__APPLE__)
+/* MAC-003 Task 10: the Display Mode the ini held when the exit saver was
+ * armed, or last saved by it. The system's fullscreen (the green button,
+ * Control-Command-F) changes s_CfgFullscreen through videoOnFullscreenChanged
+ * as Option-Return does, and saves nothing; a player who quits in it expects
+ * to come back to it, so when the last change of the mode was the follow's
+ * (portMacExitSavesDisplayMode: only gfx_sdl2's follow, on MAC-003's
+ * strict-tier branch, arms it), the exit saves the mode with the window, in
+ * Port Options' words. Option-Return, the row and the console are saved by
+ * the next ordinary save, as on Windows and Linux; portIniWriteStrs keeps
+ * this value current when that save writes the mode, so the exit compares
+ * with what the ini really holds. */
+static int s_MacSavedFullscreen = -1;
+
+static void videoMacSaveDisplayMode(void)
+{
+    static const char *const keys[] = { "fullscreen" };
+    const char *vals[1];
+
+    if (s_MacSavedFullscreen < 0
+        || !portMacExitSavesDisplayMode(s_CfgFullscreen != s_MacSavedFullscreen,
+                                        s_MacSavedFullscreen == VIDEO_FS_EXCLUSIVE,
+                                        s_CfgFullscreen == VIDEO_FS_WINDOWED))
+    {
+        return;
+    }
+    vals[0] = (s_CfgFullscreen == VIDEO_FS_WINDOWED) ? "windowed"
+            : (s_CfgFullscreen == VIDEO_FS_EXCLUSIVE) ? "exclusive" : "fullscreen";
+    if (videoIniWriteKeys("[display]", keys, vals, 1, 0))
+    {
+        s_MacSavedFullscreen = s_CfgFullscreen;
+        printf("ge: midas.ini: saved display mode %s\n", vals[0]);
+    }
+}
+#endif
+
 /**
  * Port Options page (port_options.c): persist integer keys of one section
  * in place, right when the player changes them. Same harness guard as the
@@ -2364,6 +2609,14 @@ s32 portIniWriteStrs(const char *section, const char *const *keys, const char *c
     }
     if (videoIniWriteKeys(section, keys, vals, (int) n, 1))
     {
+#if defined(__APPLE__)
+        const char *maybeMode = portMacIniDisplayModeWritten(section, keys, vals, (int) n);
+
+        if (maybeMode != NULL && s_MacSavedFullscreen >= 0)
+        {
+            s_MacSavedFullscreen = videoDisplayMode(maybeMode); /* the exit save compares with this */
+        }
+#endif
         printf("ge: midas.ini: saved %d %s option(s)\n", (int) n, section);
         return 1;
     }
@@ -2442,6 +2695,9 @@ static void videoSaveWindowIni(void)
     int x, y, w, h, d, i;
     int changed;
 
+#if defined(__APPLE__)
+    videoMacSaveDisplayMode();
+#endif
     if (!gfx_sdl_get_saved_geometry(&x, &y, &w, &h, &d) || w <= 0 || h <= 0)
     {
         return;
@@ -2689,6 +2945,52 @@ f32 portPlayerWindowWideFactor(s32 player, f32 base)
 }
 
 
+/* FORK-067, once per midas.ini: a stage started before the saves were read
+ * (the web player's hidden weapon icon stage) seeded the empty save slot's
+ * options, saving Auto-Aim, Sight On Screen, Look Ahead and Ammo On Screen as
+ * 0. Those four all off is that bug's mark, so turn them back on. A player who
+ * really wanted all four off gets them back once; the marker key keeps the
+ * repair from undoing that choice again. Auto-Aim on is harmless for a mouse
+ * player: mouse_auto_aim still decides whether the mouse gets it. */
+static void videoRepairPlayerOpts(void)
+{
+    static const int fixes[] = { 1, 3, 4, 5 }; /* auto_aim, sight_on_screen, look_ahead, ammo_on_screen */
+    const char *keys[1 + 4];
+    const char *vals[1 + 4];
+    int n = 0;
+    int zeroed = 1;
+    int i;
+
+    if (s_CfgPlayerOptsRepaired)
+    {
+        return;
+    }
+    for (i = 0; i < 4; i++)
+    {
+        const int po = fixes[i];
+
+        if (!(s_CfgPlayerOptsMask & (1 << po)) || s_CfgPlayerOpt[po] != 0)
+        {
+            zeroed = 0;
+        }
+    }
+    s_CfgPlayerOptsRepaired = 1;
+    keys[n] = VIDEO_PLAYEROPTS_REPAIR_KEY;
+    vals[n++] = "1";
+    if (zeroed)
+    {
+        for (i = 0; i < 4; i++)
+        {
+            s_CfgPlayerOpt[fixes[i]] = 1;
+            keys[n] = s_PlayerOptKeys[fixes[i]];
+            vals[n++] = "1";
+        }
+        portConLogf("ge: midas.ini: Auto-Aim, Sight On Screen, Look Ahead and Ammo On Screen were all off "
+                    "(a stage started before the saves were read) - turned back on, once\n");
+    }
+    portIniWriteStrs("[display]", keys, vals, n);
+}
+
 static void videoLoadConfig(void)
 {
     FILE *f;
@@ -2700,7 +3002,9 @@ static void videoLoadConfig(void)
     int recBinds;         /* the keyboard's record had a [binds] section */
 
     videoBindCountCheck();
+    portGraphicsCaptureDefaults(); /* FORK-082: capture runs start with Graphics off */
     SDL_memset(sPortBindSeen, 0, sizeof(sPortBindSeen));
+    sAdsMouseUpgraded = 0;
 
     /* code defaults first: a missing/partial/broken ini leaves these live */
     for (i = 0; i < BIND_COUNT; i++)
@@ -2783,6 +3087,10 @@ static void videoLoadConfig(void)
             if (!videoSetDisplayOption(key, val) && !portInputSetOption(key, val) && !portJoyPortSetOption(key, val)
                 && !portAudioSetOption(key, val)
                 && !romdataIsIniKey(key) /* [data] rom=/mods=: romdata.c reads them itself, section-aware */
+                && SDL_strcasecmp(key, "crash_reporting") != 0 /* early, section-aware Windows diagnostics */
+#ifdef GE_UPDATER
+                && SDL_strcasecmp(key, "mode") != 0 /* [updates] mode=: port_update_ui.c reads it, section-aware */
+#endif
                 )
             {
                 portConLogf("ge: midas.ini: unknown control \"%s\"\n", key);
@@ -2790,6 +3098,7 @@ static void videoLoadConfig(void)
         }
     }
     fclose(f);
+    videoRepairPlayerOpts();
 
     /* The keyboard's record wins over any old [controls] lines; a record
      * without binds takes them over, once, and midas.ini drops the section. */
@@ -2894,6 +3203,29 @@ static s32 s_ResKeyOk = 0;
 static s32 s_ResKeyModes, s_ResKeyDispW, s_ResKeyDispH; /* the display: mode count + current mode */
 static uint32_t s_ResKeyW, s_ResKeyH;                    /* the live drawable size */
 
+#if defined(__APPLE__)
+/* MAC-002: gfx_sdl.get_dimensions gives the drawable, which on a Retina
+ * display is in pixels. The Resolution list is in points: display modes,
+ * window_width and window_height, and what set_dimensions takes. So the list
+ * and its "current" entry measure the window in points. */
+static void videoMacWindowPoints(uint32_t *w, uint32_t *h)
+{
+    extern SDL_Window *gfx_sdl_get_window(void);
+    SDL_Window *window = gfx_sdl_get_window();
+    int pw = 0, ph = 0;
+
+    if (window != NULL)
+    {
+        SDL_GetWindowSize(window, &pw, &ph);
+    }
+    if (pw > 0 && ph > 0)
+    {
+        *w = (uint32_t) pw;
+        *h = (uint32_t) ph;
+    }
+}
+#endif
+
 static void videoResBuild(void)
 {
     s32 n, i;
@@ -2911,6 +3243,9 @@ static void videoResBuild(void)
     n = gfx_sdl.get_num_display_modes();
     gfx_sdl.get_dimensions(&cw, &ch, &cx, &cy);
     videoDrawableToWindowUnits(&cw, &ch); /* display modes and SDL_SetWindowSize are window units */
+#if defined(__APPLE__)
+    videoMacWindowPoints(&cw, &ch);
+#endif
     if (!gfx_sdl.get_current_display_mode(&dw, &dh))
     {
         dw = 0;
@@ -3051,6 +3386,9 @@ s32 portVideoResCurrent(void)
     }
     gfx_sdl.get_dimensions(&cw, &ch, &cx, &cy);
     videoDrawableToWindowUnits(&cw, &ch); /* display modes and SDL_SetWindowSize are window units */
+#if defined(__APPLE__)
+    videoMacWindowPoints(&cw, &ch);
+#endif
     for (i = 0; i < s_ResCount; i++)
     {
         if (s_ResList[i].w == (s16) cw && s_ResList[i].h == (s16) ch)
@@ -3370,13 +3708,32 @@ static void videoIniWritableCheck(void)
         fclose(f);
         return;
     }
+#if defined(__APPLE__)
+    {
+        /* MAC-003: a Mac has no C:\Games nor Controlled Folder Access; name
+         * the folder the game tried, which a bundle keeps in the Library */
+        extern const char *portRootPath(const char *name);
+        char msg[1500];
+        char folder[1200];
+
+        snprintf(folder, sizeof(folder), "%s", portRootPath(""));
+        portConLogf("ge: midas.ini: the game folder is not writable, settings will not be saved (%s)\n", folder);
+        snprintf(msg, sizeof(msg),
+                 "Iron Sights cannot write to its folder:\n%s\n\n"
+                 "Any settings you change, and your saves, will not be kept when you quit. "
+                 "Make the folder writable for your account and start the game again.",
+                 folder);
+        portShowErrorBox("Iron Sights: settings will not be saved", msg);
+    }
+#else
     portConLogf("ge: midas.ini: the game folder is not writable, settings will not be saved\n");
-    portShowErrorBox("Project Midas: settings will not be saved",
-                     "Project Midas cannot write midas.ini in its own folder, so any settings you change "
+    portShowErrorBox("Iron Sights: settings will not be saved",
+                     "Iron Sights cannot write midas.ini in its own folder, so any settings you change "
                      "will be lost when you quit.\n\n"
-                     "Move the game folder somewhere you can write to, such as C:\\Games\\ProjectMidas. "
+                     "Move the game folder somewhere you can write to, such as C:\\Games\\IronSights. "
                      "Avoid Program Files. If the folder is under Documents or Desktop, Windows "
                      "Controlled Folder Access may be blocking it.");
+#endif
 }
 
 /* why the video driver is what it is, for the log line after gfx_init */
@@ -3503,6 +3860,9 @@ s32 videoInit(void)
         portOptCaptureDefaults(); /* before the ini overwrites them */
     }
     videoLoadConfig(); /* midas.ini (needs no SDL init - scancode names are static) */
+#ifdef GE_UPDATER
+    portUpdateOptionsLoad(); /* FORK-095: [updates] mode=, read section-aware, after the defaults */
+#endif
     videoIniWritableCheck();
 
     { /* GE_WINDOW=WxH: override midas.ini window size (automated capture runs
@@ -3554,12 +3914,15 @@ s32 videoInit(void)
         gfx_sdl_renderer_request(gpu, s_CfgHdr, s_CfgHdrPaperWhite);
     }
 #endif
-    {   /* "Project Midas - <branch> - Build <count>-<date>" (sysstubs.c) */
+#ifdef GE_COMPARE
+    set.rapi = portGfxDigestWrap(set.rapi); /* the same table unless GE_GFXDIGEST is set */
+#endif
+    {   /* "Iron Sights - <branch> - Build <count>-<date>" */
         extern const char *portPlatformName(void);
         extern const char *portBuildString(void);
         static char title[128];
 
-        snprintf(title, sizeof(title), "Project Midas - %s - Build %s", portPlatformName(), portBuildString());
+        snprintf(title, sizeof(title), "Iron Sights - %s - Build %s", portPlatformName(), portBuildString());
         set.window_settings.title = title;
     }
     set.window_settings.width = (s_CfgWindowW > 0) ? s_CfgWindowW : 640;
@@ -3577,6 +3940,21 @@ s32 videoInit(void)
         set.window_settings.width = s_CfgExclW;
         set.window_settings.height = s_CfgExclH;
     }
+#if defined(__APPLE__)
+    /* MAC-002: a Retina display is drawn at its own pixels, more than one a
+     * point, with no setting (the Low Res row is for fewer pixels). A run
+     * with GE_WINDOW set, which the tools' runs are, keeps one pixel a point:
+     * its pictures and digests must not change with the display the Mac
+     * happens to have, and they are compared with Linux's. GE_HIDPI=1 or 0
+     * says it outright, for a measuring run: the benchmark sets GE_WINDOW,
+     * and Retina's cost is that run with GE_HIDPI=1 against it without. */
+    {
+        const char *maybe_hidpi = getenv("GE_HIDPI");
+
+        set.window_settings.allow_hidpi = (maybe_hidpi != NULL && maybe_hidpi[0] != '\0')
+            ? (maybe_hidpi[0] != '0') : (getenv("GE_WINDOW") == NULL);
+    }
+#endif
     set.window_settings.fullscreen = s_CfgFullscreen != VIDEO_FS_WINDOWED;
     set.window_settings.fullscreen_is_exclusive = s_CfgFullscreen == VIDEO_FS_EXCLUSIVE;
     set.window_settings.maximized = false;
@@ -3620,6 +3998,20 @@ s32 videoInit(void)
         gfx_anisotropy = (s_CfgAnisotropy > 16) ? 16u : (uint32_t)s_CfgAnisotropy;
     }
     gfx_filter_2d = s_CfgFilter2D != 0;
+    gfx_sharp_fonts = s_CfgFontStyle == 2;
+    gfx_enhanced_fonts = s_CfgFontStyle == 1;
+    gfx_text_aa = s_CfgTextAa != 0;
+    gfx_shiny_weapons = s_CfgShinyWeapons != 0;
+    gfx_gun_glint = s_CfgGunGlint != 0;
+    gfx_glass_reflections = s_CfgGlassReflections != 0;
+    { /* FORK-052: the Enhanced fonts beside midas.ini, not wherever the game was launched from */
+        extern const char *portRootPath(const char *name);
+        portEnhancedFontsSetDirectory(portRootPath("Data/FontPacks/gepd"));
+#if !defined(__EMSCRIPTEN__) && !defined(GE_XBOX)
+        portTexturePackRoot(portRootPath("Data/TexturePacks")); /* FORK-053: where a pack goes */
+        portHdTexturesSetDirectory(portRootPath("Data/TexturePacks"));
+#endif
+    }
     { /* [display] low_res: whole-game 240p render scaled to the window (very low power machines).
        * GE_LOWRES=1/0 overrides the ini for A/B. */
         extern char *getenv(const char *);
@@ -3640,8 +4032,8 @@ s32 videoInit(void)
         {
             s_CfgRoomCache = SDL_atoi(e);
             if (s_CfgRoomCache < 0 || s_CfgRoomCache > 2) s_CfgRoomCache = 0;
-            portRoomCacheSetMode(s_CfgRoomCache);
         }
+        portRoomCacheSetMode(s_CfgRoomCache); /* FORK-058 prototype: also when the ini has no room_cache */
         e = getenv("GE_TRIHOIST");
         if (e != NULL)
         {
@@ -3700,6 +4092,9 @@ s32 videoInit(void)
     {
         s_CfgWindowSaveArmed = 1;
         atexit(videoSaveWindowIni);
+#if defined(__APPLE__)
+        s_MacSavedFullscreen = s_CfgFullscreen; /* what the ini says now (videoMacSaveDisplayMode) */
+#endif
     }
 
     /* [display] maxfps / vsync (0 and 0 = uncapped). At any tickhz other
@@ -3742,6 +4137,8 @@ s32 videoInit(void)
 
 void videoStartFrame(void)
 {
+    portEnhancedFontsFrame();   /* FORK-052: a finished download switches Fonts to Enhanced */
+    portHdTexturesFrame();      /* FORK-053: and one of the HD textures sets Texture Pack to HD */
     if (s_VideoInitDone)
     {
         /* GE switches VI resolution at runtime (fr.c g_viRuntimeScreenWidths:
@@ -3879,7 +4276,6 @@ s32 portMouseBlocksAutoAim(s32 player)
     extern s32 portInputOptionGet(const char *key, s32 *out);
     extern s32 portInputSlotHasDirectAim(s32 slot);   /* input_pc.c: a gyro aims this slot now */
     extern s32 get_is_ramrom_flag(void);    /* demo playback */
-    s32 mouse = 1;
 
     /* a demo replays a recorded N64 pad, so it keeps the Auto-Aim it was
      * recorded with, whatever the live player 1 device is */
@@ -3892,14 +4288,25 @@ s32 portMouseBlocksAutoAim(s32 player)
     {
         return 1;   /* GYRO AIMING: as precise as the mouse, any player */
     }
-    portInputOptionGet("mouse", &mouse);
-    if (player != 0)
-    {   /* MULTIPLE MICE: a split-screen player with a mouse of its own */
-        extern s32 portInputSlotHasMouse(s32 slot);
+#ifdef GE_TVOS
+    /* TV-004 Task 7: an Apple TV has no mouse player, though the intro's
+     * guess names player 1 keyboard and mouse when no pad pressed anything,
+     * which took Auto-Aim from the remote */
+    return 0;
+#else
+    {
+        s32 mouse = 1;
 
-        return mouse && portInputSlotHasMouse(player);
+        portInputOptionGet("mouse", &mouse);
+        if (player != 0)
+        {   /* MULTIPLE MICE: a split-screen player with a mouse of its own */
+            extern s32 portInputSlotHasMouse(s32 slot);
+
+            return mouse && portInputSlotHasMouse(player);
+        }
+        return mouse && portInputP1Device() == 0 && !portInputP1KbmMuted();
     }
-    return mouse && portInputP1Device() == 0 && !portInputP1KbmMuted();
+#endif
 }
 
 /** midas.ini [display] health_wide: the health / armour arcs at the edges (options.c healthAnchorsToEdges) */
@@ -3986,7 +4393,7 @@ s32 portShadowAlphaPct(void)
 
 /** midas.ini [display] mission_timer (GE_MISSIONTIMER=0/1 forces): the solo
   * elapsed-time readout (gunfire.c portDrawMissionTimer). Read live; default
-  * on. */
+  * off. The HUD appends the current stage/difficulty's cheat target. */
 s32 portMissionTimer(void)
 {
     static s32 env = -1;

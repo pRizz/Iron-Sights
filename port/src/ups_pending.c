@@ -37,11 +37,6 @@ s32 portInputP1PromptDevice(void) { return 0; }
 s32 portInputP1TypesAtOpen(void) { return 0; }
 void portInputPadAiming(s32 slot, s32 aiming) {}
 
-/* ---- window and renderer: the fork's video.c and gfx_pc.cpp (Task 5) ---- */
-void portRenderStateBarrier(void) {}
-void gfx_memstats(unsigned out[6]) { int i; for (i = 0; i < 6; i++) out[i] = 0; }
-int ge_mip_active;   /* gfx_opengl.cpp reads it; nothing sets it until gfx_tri.inl does */
-
 /* ---- the fork's SDL2 files left out of the build (Task 9) ---- */
 /* about.cpp */
 void portAboutOpen(void) {}

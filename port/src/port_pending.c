@@ -119,16 +119,23 @@ void portSwopStageStart(void) { }
 void portSwopTick(void) { }
 
 /* port/src/game_viewlayout.c */
-f32 portCoopPartShape(void) { return 0; }
+/* UPS-002 (FORK-148): 1, not upstream's 0. video.c portWideFactor multiplies the 3D's width by it, and
+ * 0 drew every 3D scene as horizontal bands (the cast intro and each mission). 1 is what the finished
+ * function gives outside Co-Op. */
+f32 portCoopPartShape(void) { return 1.0f; }
 s32 portCoopFullViews(void) { return 0; }
 s32 portCoopHudPivotX(s32 right) { return 0; }
 s32 portCoopHudScaleOn(void) { return 0; }
-s32 portPassPlayerCount(void) { return 0; }
+/* UPS-002 (FORK-148): upstream's stand-ins for these four returned 0, so its Core commit draws no
+ * mission at all (lv.c loops over portPassPlayerCount()). Until its Co-Op commit brings the real ones
+ * they give what the baseline asked at these places, getPlayerCount() and get_cur_playernum(), so
+ * that a mission can be drawn and checked on the branch. Upstream's commit deletes these lines. */
+s32 portPassPlayerCount(void) { return getPlayerCount(); }
 s32 portSplitCell(s32 player, s32 *x, s32 *y, s32 *w, s32 *h) { return 0; }
 s32 portSplitRect(s32 player, f32 r[4]) { return 0; }
-s32 portViewPlayerCount(void) { return 0; }
-s32 portViewSlot(void) { return 0; }
-s32 portViewSlotCount(void) { return 0; }
+s32 portViewPlayerCount(void) { return getPlayerCount(); }
+s32 portViewSlot(void) { return get_cur_playernum(); }
+s32 portViewSlotCount(void) { return getPlayerCount(); }
 void portCoopCutsceneOwnerFirst(void) { }
 void portSplitAnimTick(void) { }
 

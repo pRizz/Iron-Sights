@@ -7,6 +7,12 @@
  */
 #ifdef GE_VIDEO
 #include "video_internal.h"
+#ifdef GE_TVOS
+#include "port_remote.h" /* TV-003: the remote's keys */
+#endif
+#ifndef GE_XBOX
+#include "port_key_names.h" /* FORK-122: the key names SDL gives per platform */
+#endif
 
 /* ==== keyboard -> N64 pad (midas.ini) =======================================
  *
@@ -170,8 +176,13 @@ extern s32 portInputOptionGet(const char *key, s32 *out);
 extern s32 portJoyPortOptionGet(const char *key, s32 *out);
 extern s32 portJoyPortAlwaysWalk(void);
 extern void portJoyPortPoll(const u8 *down);
+extern s32 portAdsMouseWheel(s32 notches);
 extern s32 portConIsOpen(void); /* port_console.c - the tilde console */
+extern int portIconStageBusy(void); /* weapon_cache.cpp, or port_icon_stubs.c (FORK-019) */
 extern s32 portInputP1KbmMuted(void); /* input_pc.c - p1_hybrid off, a pad owns player 1 */
+#ifdef GE_RUMBLE_LAB
+extern int portRumbleLabWantsInput(void); /* FORK-129: tools/rumble_lab/rumble_lab_ui.cpp */
+#endif
 
 /* the keyboard's Look keys, as a stick in N64 units. Zero unless the player
  * bound them - the mouse is the default way a keyboard looks around. */
@@ -341,15 +352,16 @@ void portReturnStartTickConsume(void)
     sReturnStartPolled = 0;
 }
 
-/** 1 = some sample of this tick had START held by the Return key alone. */
+/** Compatibility hook: Return's Start binding toggles the watch on every platform. */
 s32 portReturnStartThisTick(void)
 {
-    return sReturnStartTick;
+    return 0;
 }
 
 /* [controls] marker - this file has been through the one-time Move-stick
  * upgrade (videoLoadConfig), so four empty analog_* are the player's choice */
 #define VIDEO_MOVE_UPGRADE_KEY "move_stick_upgraded"
+#define VIDEO_ADS_MOUSE_UPGRADE_KEY "ads_mouse_upgraded"
 
 
 const struct VideoBindInfo sBindInfo[BIND_COUNT] = {
@@ -488,6 +500,20 @@ int videoParseBindValue(char *value, SDL_Scancode *out, const char *bindname)
                     }
                 }
             }
+#ifndef GE_XBOX /* the console has no keyboard */
+            if (sc == SDL_SCANCODE_UNKNOWN)
+            {   /* FORK-122: SDL names the Alt, GUI and Application keys per
+                 * platform, and renames them when its video starts (a Mac's
+                 * "Left Option", Windows' "Left Windows" and "Menu"); a bind
+                 * is written after and read before, and may come from
+                 * another platform. Asked first, since "Menu" is until then
+                 * SDL's name for another key. */
+                SDL_COMPILE_TIME_ASSERT(key_application, SDL_SCANCODE_APPLICATION == 101);
+                SDL_COMPILE_TIME_ASSERT(key_left, SDL_SCANCODE_LALT == 226 && SDL_SCANCODE_LGUI == 227);
+                SDL_COMPILE_TIME_ASSERT(key_right, SDL_SCANCODE_RALT == 230 && SDL_SCANCODE_RGUI == 231);
+                sc = (SDL_Scancode) portKeyName(name);
+            }
+#endif
             if (sc == SDL_SCANCODE_UNKNOWN)
             {
                 sc = SDL_GetScancodeFromName(name);
@@ -514,7 +540,8 @@ int videoParseBindValue(char *value, SDL_Scancode *out, const char *bindname)
                       || sc == (SDL_Scancode) (BIND_MOUSE_BASE + BIND_WHEEL_DOWN))
                      && bindname != NULL
                      && (SDL_strcasecmp(bindname, "zoom_in") == 0 || SDL_strcasecmp(bindname, "zoom_out") == 0
-                         || SDL_strcasecmp(bindname, "walk") == 0 || SDL_strcasecmp(bindname, "crouch_hold") == 0))
+                         || SDL_strcasecmp(bindname, "walk") == 0 || SDL_strcasecmp(bindname, "crouch_hold") == 0
+                         || SDL_strcasecmp(bindname, "aim_down_sights") == 0))
             {
                 /* A wheel notch is down for one poll, but these actions are
                  * held (joy_port.c sPortActs oneshot 0), so they would do
@@ -553,6 +580,7 @@ extern void portInputDevRecHeader(FILE *f, const char *id); /* input_pc.c */
 /* Port actions whose line was in the loaded binds (videoApplyBindLine), so an
  * action added since the file was written can be told from one the player set. */
 u8 sPortBindSeen[PORT_BIND_MAX];
+int sAdsMouseUpgraded; /* UPS-002: not static, as sPortBindSeen: video.c's videoLoadConfig clears it */
 
 void portVideoKbmBindsAppend(FILE *f)
 {
@@ -571,6 +599,7 @@ void portVideoKbmBindsAppend(FILE *f)
         fprintf(f, "%s=%s\n", portJoyPortBindName(i), buf);
     }
     fprintf(f, "%s=1\n", VIDEO_MOVE_UPGRADE_KEY);
+    fprintf(f, "%s=1\n", VIDEO_ADS_MOUSE_UPGRADE_KEY);
 }
 
 /** Rewrites the record's [binds] section from the live binds, keeping every
@@ -650,6 +679,11 @@ static int videoApplyBindLineTo(const char *key, char *value, int *moveUpgraded,
 {
     int i;
 
+    if (SDL_strcasecmp(key, VIDEO_ADS_MOUSE_UPGRADE_KEY) == 0)
+    {
+        sAdsMouseUpgraded = SDL_atoi(value) != 0;
+        return 1;
+    }
     if (SDL_strcasecmp(key, VIDEO_MOVE_UPGRADE_KEY) == 0)
     {
         *moveUpgraded = 1;
@@ -776,9 +810,28 @@ int videoKbmBindsLoad(int *moveUpgraded)
  * keeps its default keys, except a key the player already has on another bind:
  * that key is dropped, so a new default never doubles up a custom bind.
  * 1 = something was dropped. */
+static int videoUpgradeAdsMouse(void)
+{
+    int i, k, used;
+    if (sAdsMouseUpgraded) return 0;
+    sAdsMouseUpgraded = 1;
+    for (i = 0; i < portJoyPortBindCount() && i < PORT_BIND_MAX; i++) {
+        if (SDL_strcmp(portJoyPortBindName(i), "aim_down_sights") != 0) continue;
+        used = 0;
+        for (k = 0; k < BIND_MAX_KEYS; k++) {
+            const SDL_Scancode code = sPortBindings[i][k];
+            if (code != SDL_SCANCODE_UNKNOWN && code != BIND_MOUSE_BASE + 1)
+                sPortBindings[i][used++] = code; /* Mouse Middle's SDL button slot. */
+        }
+        while (used < BIND_MAX_KEYS) sPortBindings[i][used++] = SDL_SCANCODE_UNKNOWN;
+    }
+    portConLogf("ge: input: retired middle-mouse ADS default; Aim uses the existing right-mouse binding\n");
+    return 1; /* Persist the upgrade marker, including when already unbound. */
+}
+
 int videoPortBindNewDefaults(void)
 {
-    int changed = 0;
+    int changed = videoUpgradeAdsMouse();
     int i, j, k, m;
 
     for (i = 0; i < portJoyPortBindCount() && i < PORT_BIND_MAX; i++)
@@ -1160,22 +1213,25 @@ static void videoWheelDrain(void)
      * notches, so a notch is emitted only when the previous poll was up, giving
      * N edges over 2N polls instead of one held press. */
     { /* Diagnostics only: GE_AUTOWHEEL=n,poll queues n wheel-down notches on
-       * that poll, and GE_WHEELALT=0 drains one notch per poll. */
-        static long awn = -1, awpoll, awalt = 1;
+       * that poll (negative n = wheel up). GE_WHEELALT=0 drains one notch per poll. */
+        static long awn, awpoll, awalt = 1;
+        static int awparsed;
         static u32 awpolls;
-        if (awn < 0)
+        if (!awparsed)
         {
             const char *e = getenv("GE_AUTOWHEEL");
             const char *a = getenv("GE_WHEELALT");
             awn = 0;
+            awparsed = 1;
             if (e != NULL && sscanf(e, "%ld,%ld", &awn, &awpoll) != 2) awn = 0;
             if (a != NULL && a[0] == '0') awalt = 0;
         }
         awpolls++;
-        if (awn > 0 && awpolls == (u32) awpoll)
+        if (awn != 0 && awpolls == (u32) awpoll)
         {
             long i;
-            for (i = 0; i < awn; i++) videoMouseWheel(-1);
+            long count = awn > 0 ? awn : -awn;
+            for (i = 0; i < count; i++) videoMouseWheel(awn > 0 ? -1 : 1);
         }
         if (!awalt)
         {
@@ -1189,6 +1245,16 @@ static void videoWheelDrain(void)
     sWheelDownPrev = sWheelDownNow;
     if (sWheelUpNow) sWheelUpNotches--;
     if (sWheelDownNow) sWheelDownNotches--;
+}
+
+static void videoAdsWheelOverride(void)
+{
+    if ((sWheelUpNow || sWheelDownNow) && portAdsMouseWheel(sWheelUpNow - sWheelDownNow))
+    {
+        /* Consume physical wheel codes before ANY binding sees them. Other
+         * keys bound to weapon switching (or zoom) continue to work normally. */
+        sWheelUpNow = sWheelDownNow = 0;
+    }
 }
 
 /* a bind code of a split-screen keyboard: its keys and its mouse's buttons;
@@ -1396,6 +1462,7 @@ static void videoHarnessDrive(OSContPad *pad, u16 *buttonsp)
          * poll n) can exercise the gunfire path. */
         static int autostart = -1;
         static long startafter, startuntil, fireafter, startperiod = 120; /* GE_AUTOSTART_PERIOD=n: press cadence (pause-spam tests) */
+        static long fireperiod = 120; /* GE_AUTOFIRE_PERIOD=n: burst cadence (hand grenade arc audit, FORK-069) */
         static u32 polls;
         if (autostart < 0)
         {
@@ -1409,6 +1476,8 @@ static void videoHarnessDrive(OSContPad *pad, u16 *buttonsp)
             fireafter = (e != NULL) ? atol(e) : 0;
             e = getenv("GE_AUTOSTART_PERIOD");
             if (e != NULL && atol(e) >= 12) { startperiod = atol(e); }
+            e = getenv("GE_AUTOFIRE_PERIOD");
+            if (e != NULL && atol(e) >= 60) { fireperiod = atol(e); }
         }
         polls++;
         if (autostart && polls >= (u32) startafter && polls <= (u32) startuntil)
@@ -1424,7 +1493,7 @@ static void videoHarnessDrive(OSContPad *pad, u16 *buttonsp)
                 buttons |= CONT_START;
             }
         }
-        if (fireafter > 0 && polls >= (u32) fireafter && (polls % 120) < 30)
+        if (fireafter > 0 && polls >= (u32) fireafter && (polls % (u32) fireperiod) < 30)
         {
             buttons |= CONT_G; /* Z trigger: fire */
         }
@@ -1563,6 +1632,7 @@ void videoGetPad(s32 slot, OSContPad *pad)
             int n = portJoyPortBindCount();
             if (n > PORT_BIND_MAX) n = PORT_BIND_MAX;
             videoWheelDrain();
+            videoAdsWheelOverride();
             for (i = 0; i < n; i++)
             {
                 for (k = 0; k < BIND_MAX_KEYS; k++)
@@ -1644,8 +1714,15 @@ void videoGetPad(s32 slot, OSContPad *pad)
         }
         kbmOnly = !portConIsOpen() && !s_BindCapArmed && !portBindCooldownActive()
                   && portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive();
+        /* FORK-019: also while the in-process icon stage runs, so a key's
+         * Port action (a graphics toggle, a suspend point) cannot spoil a
+         * capture under the progress screen */
         if (portConIsOpen() || (portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive())
-            || s_BindCapArmed || portBindCooldownActive())
+            || s_BindCapArmed || portBindCooldownActive() || portIconStageBusy()
+#ifdef GE_RUMBLE_LAB
+            || portRumbleLabWantsInput() /* FORK-129: typed in, or over, the lab's panel */
+#endif
+            )
         {
             /* Armed, or just finished: the keyboard belongs to the capture.
              * videoBindCaptureScan has already seen the real keys, so the bind
@@ -1724,6 +1801,23 @@ void videoGetPad(s32 slot, OSContPad *pad)
             sFiltKeys[SDL_SCANCODE_F1] = 0;
             keys = sFiltKeys;
         }
+#ifdef GE_TVOS
+        { /* TV-003: the remote's keys drive the virtual remote
+           * (port_tvos_remote.c), never the keyboard's binds */
+            static const int remote[] = { PORT_REMOTE_SC_RETURN, PORT_REMOTE_SC_ESCAPE, PORT_REMOTE_SC_PAUSE,
+                PORT_REMOTE_SC_UP, PORT_REMOTE_SC_DOWN, PORT_REMOTE_SC_LEFT, PORT_REMOTE_SC_RIGHT };
+
+            if (keys != sFiltKeys)
+            {
+                SDL_memcpy(sFiltKeys, keys, SDL_SCANCODE_COUNT);
+            }
+            for (i = 0; i < (int) SDL_arraysize(remote); i++)
+            {
+                sFiltKeys[remote[i]] = 0;
+            }
+            keys = sFiltKeys;
+        }
+#endif
         { /* `moved` is per poll and several polls can run between one tick and the next mouse
            * report, so latch it until the watch layer reads it (else the
            * crosshair shows only after a click). */
@@ -1734,7 +1828,12 @@ void videoGetPad(s32 slot, OSContPad *pad)
         }
 
         videoWheelDrain(); /* one EDGE per notch (helper above) */
-        if (portConIsOpen() || (portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive()))
+        if (portConIsOpen() || (portInputP1KbmMuted() && portStageRunning() && portP1ControlsLive())
+            || portIconStageBusy() /* FORK-019: as the keys above */
+#ifdef GE_RUMBLE_LAB
+            || portRumbleLabWantsInput() /* FORK-129 */
+#endif
+            )
         {
             /* the notch is drained (never banked) but nothing sees it: the
              * wheel levels are what videoCodeDown reads for the WHEEL bind
@@ -1750,6 +1849,7 @@ void videoGetPad(s32 slot, OSContPad *pad)
             sWheelUpNow = 0;
             sWheelDownNow = 0;
         }
+        videoAdsWheelOverride();
         if (sWheelUpNow) sWheelLatch++;       /* portMouseWheelSteps */
         if (sWheelDownNow) sWheelLatch--;
         { /* raw left button edge/level -> portMouseClick* */

@@ -5,11 +5,19 @@
  * program is compiled the first time a draw needs it, and that frame stalls
  * (one compile measured 42-66 ms on an RTX 5070 Ti). Every program compiled
  * is appended to Data/shaders.txt as "<id0> <id1>" in hex; from the next run
- * on, gfx_shader_prewarm_step compiles the listed ones a few ms per frame
- * from boot, so the front end pays for them instead of gameplay. A filter
+ * on, gfx_shader_prewarm_step compiles the listed ones while the title (or
+ * any stage) loads, so loading pays for them instead of gameplay. A filter
  * change clears the pool and restarts the walk. */
 extern "C" const char* portRootPath(const char* name); /* main.c */
 extern "C" unsigned long long portProfNow(void);        /* pcsched.c */
+extern "C" int portLateLoadActive(void);                /* port_late_loads.c: the stage is in play */
+extern "C" int portLoadAheadPart(int part);             /* port_late_loads.c: GE_LOAD_AHEAD */
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#if !TARGET_OS_TV
+extern "C" void gfx_opengl_pipelines_ahead(bool level_cube, bool rooms_retained); /* FORK-134: gfx_mac_pipelines.inl */
+#endif
+#endif
 static std::vector<std::pair<uint64_t, uint32_t>> ge_prewarm_ids;
 static std::set<std::pair<uint64_t, uint32_t>> ge_prewarm_known;
 static size_t ge_prewarm_next;
@@ -34,6 +42,10 @@ static void gfx_shader_prewarm_load(void) {
         unsigned long long id0;
         unsigned id1;
         while (fscanf(f, "%llx %x", &id0, &id1) == 2) {
+#ifndef GE_BORDER_PROGRAMS
+            /* FORK-123: tvOS's grown-glyph programs; here each would be a second copy of a plain one */
+            if (id1 & SHADER_OPT_TEX_BORDER) continue;
+#endif
             const std::pair<uint64_t, uint32_t> id((uint64_t)id0, (uint32_t)id1);
             if (ge_prewarm_known.insert(id).second) {
                 ge_prewarm_ids.push_back(id);
@@ -79,8 +91,17 @@ static void gfx_shader_prewarm_step(void) {
     if (ge_prewarm_on != 1 || ge_prewarm_next >= ge_prewarm_ids.size()) {
         return;
     }
+    /* While a stage loads (the title at boot included), compile every listed
+     * program: a longer load rather than a stall in play, where one program
+     * can take 170 ms (scripts/port/late_loads.md). In play, after a filter
+     * change, the walk keeps to 3 ms a frame. The browser keeps its own pace. */
+#ifndef __EMSCRIPTEN__
+    const unsigned long long budget = (portLateLoadActive() || !portLoadAheadPart(2)) ? 3000ull : ~0ull;
+#else
+    const unsigned long long budget = 3000ull;
+#endif
     const unsigned long long t0 = portProfNow();
-    while (ge_prewarm_next < ge_prewarm_ids.size() && portProfNow() - t0 < 3000) {
+    while (ge_prewarm_next < ge_prewarm_ids.size() && portProfNow() - t0 < budget) {
         const std::pair<uint64_t, uint32_t>& id = ge_prewarm_ids[ge_prewarm_next++];
         gfx_lookup_or_create_shader_program(id.first, id.second);
     }
@@ -88,6 +109,12 @@ static void gfx_shader_prewarm_step(void) {
         printf("ge: shaders: prewarm done (%u programs)\n", (unsigned)ge_prewarm_ids.size());
     }
 }
+
+#ifdef __EMSCRIPTEN__
+extern "C" void portWebStartupProgress(const char *label, unsigned completed, unsigned total);
+
+#include "../web/shader_prewarm.inl"
+#endif
 
 static void gfx_generate_cc(struct ColorCombiner* comb, const ColorCombinerKey& key) {
     bool is_2cyc = (key.options & (uint64_t)SHADER_OPT_2CYC) != 0;
