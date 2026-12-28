@@ -86,6 +86,30 @@ class Commands(unittest.TestCase):
 
         self.assertTrue((self.work / "app b").is_dir())
 
+    def test_after_a_failed_send_prepare_names_the_command_and_what_is_asked_again(self):
+        # Arrange: what a refused image leaves, with build 200's app notarized already
+        for name in tool.APPS:
+            (self.work / name).mkdir(parents=True)
+
+        # Act
+        with self.assertRaises(tool.Stop) as caught:
+            tool.prepare(self.args("prepare", "--build", str(self.build), "--rom", str(self.rom), "--identity", "x",
+                                   "--notarize", "--keychain-profile", "p"))
+
+        # Assert
+        said = str(caught.exception)
+        self.assertIn("cannot be used again", said)
+        self.assertIn("update_translocated_macos.py clean --all", said)
+        self.assertIn("asks Apple to notarize build 200's app again", said)
+
+    def test_the_help_of_start_says_that_macos_may_ask_apple(self):
+        printed = io.StringIO()
+
+        with contextlib.redirect_stdout(printed), self.assertRaises(SystemExit):
+            tool.parser().parse_args(["start", "--help"])
+
+        self.assertIn("macOS itself may ask Apple about the app", " ".join(printed.getvalue().split()))
+
     def test_prepare_refuses_a_tree_that_is_not_a_test_build_before_anything_is_signed(self):
         (self.build / tool.package.EXECUTABLE).write_bytes(b"a release")
 

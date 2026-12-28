@@ -9,13 +9,16 @@ opened from a disk image that is marked as a browser's download, which the owner
     python3 scripts/port/update_translocated_macos.py clean [--all]
 
 prepare makes builds 100 and 200 as update_e2e_macos.py does, a disk image of build 100 and the release
-build 200's archive is served from, all under build/mac/update-translocated. Without --notarize nothing
-is sent to Apple: the signatures carry no timestamp. With it, two things are sent, each signed with a
+build 200's archive is served from, all under build/mac/update-translocated. Without --notarize it sends
+nothing to Apple itself: the signatures carry no timestamp. With it, two things are sent, each signed with a
 Developer ID and a timestamp: the image holding build 100, and build 200's app (with --only-image, the
-image alone). The test builds are never published.
+image alone). The test builds are never published. When a send fails, `clean --all` comes before the next
+prepare, which makes both apps new and so sends build 200's again.
 
 start runs the app on the image, which the owner has opened in Finder, with `open` and the test build's
 switches, in a window that takes input, and serves the release on 127.0.0.1 until --seconds have passed.
+start is not silent towards Apple, whatever prepare was given: the image is marked as a download, and start
+asks Gatekeeper about its app (spctl --assess) and opens it, so macOS itself may ask Apple about the app.
 start --again opens the image's copy once more with the same environment while that feed still serves.
 The game looks for a build once in 12 hours, and only then finds the app a move placed, so --due first
 makes the next check due in the run's own state, as if the copy were opened the next day.
@@ -166,7 +169,9 @@ def prepare(args) -> None:
     if problem is not None:
         raise Stop(problem)
     if any((work / name).exists() for name in APPS):
-        raise Stop(f"{work} holds prepared apps, which may have been sent to Apple: `clean --all` first")
+        raise Stop(f"{work} holds the apps of an earlier prepare, which cannot be used again, also when only a send"
+                   " failed: run `update_translocated_macos.py clean --all`, then prepare again. That makes both apps"
+                   " new, and with --notarize (without --only-image) asks Apple to notarize build 200's app again")
     if os.path.ismount(IMAGE_APP.parent):
         raise Stop(f"an image of an earlier run is still attached: hdiutil detach '{IMAGE_APP.parent}'")
     maybe_notarize = None
@@ -358,12 +363,17 @@ def clean(args) -> None:
     print(f"cleaned {args.work}")
 
 
+START_HELP = """Open the image's app and serve the release to it. Not silent towards Apple: the image is marked as a
+download, and this command asks Gatekeeper about its app (spctl --assess) and opens it, so macOS itself may ask Apple
+about the app, also after a prepare without --notarize."""
+
+
 def parser() -> argparse.ArgumentParser:
     top = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     commands = top.add_subparsers(dest="command", required=True)
     made = {}
     for name, run in (("prepare", prepare), ("start", start), ("read", read), ("clean", clean)):
-        made[name] = commands.add_parser(name)
+        made[name] = commands.add_parser(name, description=START_HELP if name == "start" else None)
         made[name].set_defaults(run=run)
         made[name].add_argument("--work", type=Path, default=DEFAULT_WORK)
     for name in ("prepare", "start"):
