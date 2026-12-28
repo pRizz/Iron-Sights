@@ -121,24 +121,28 @@ text at that place and the fork's is in `main`'s history.
   portMultiRegime() ? 2 : 1, after upstream's change of the original test
 - src/game/bondview.h: the hand's 32-bit layout is a hybrid (the fork's
   console words), a choice to confirm when the achievements build is made
-- port/fast3d/gfx_cc_glsl.cpp (upstream's new home of the shader text; LOST
+- ~~port/fast3d/gfx_cc_glsl.cpp (upstream's new home of the shader text; LOST
   until put back): FORK-050 MSDF text sampling (opt_msdf, the four msdf0
   lines); GE_SHADER_BORDER for the browser and tvOS (FORK-123/130:
   midasWebSamplerSource, BORDER_PARAM/BORDER_ARG/WEB_BORDER0/1); precision
   highp float under __EMSCRIPTEN__ and tvOS (TV-002), also in the retained
-  twin's vertex shader; float(three_point_filter) in mix() for GLSL ES
-- port/fast3d/gfx_opengl.cpp: ge_mip_active (FORK-052 font-mask mips, FORK-011
+  twin's vertex shader; float(three_point_filter) in mix() for GLSL ES~~
+  Put back by Task 5 (`fdb9d356`); the browser's and Apple TV's text was
+  not compiled
+- ~~port/fast3d/gfx_opengl.cpp: ge_mip_active (FORK-052 font-mask mips, FORK-011
   icon LOD bias, FORK-053 HD pack mips), gfx_ge_dec_window (FORK-077) and
   gfx_ge_xray (FORK-110) are read here and set by nothing until gfx_pc's side
-  is put back
+  is put back~~ Set again by Task 5 (`fdb9d356`): the fork's kind goes
+  beside upstream's new mip argument of the sampler call
 - port/fast3d/gfx_opengl.cpp: bloom mirror draws through two wrappers
   (gfx_opengl_bloom_begin_stream/_end_stream) because of upstream's stream
   ring; the direct fix is one line in gfx_bloom.inl
 - port/fast3d/gfx_opengl.cpp: upstream's gfx_opengl_present_rect blits to
   framebuffer 0; with the fork's HDR Output the frame is a float target, so
   per-player windows with HDR on are probably wrong (unchecked)
-- port/fast3d/hd_texture_import.inl is included by nothing now and calls
-  set_sampler_parameters with four arguments
+- ~~port/fast3d/hd_texture_import.inl is included by nothing now and calls
+  set_sampler_parameters with four arguments~~ Included by gfx_texture.inl
+  again, with five arguments (Task 5, `fdb9d356`)
 - port/src/audio_pc.c (LOST until put back): the browser's audio
   (../web/audio_config.h, ../web/audio_bridge.inl: portAudioWebPause,
   portAudioWebMetric, portAudioWebUpdateTarget), written against the SDL2
@@ -163,8 +167,8 @@ text at that place and the fork's is in `main`'s history.
   (upstream) were both bit 31; MSDF stays, upstream's moved to bit 27 (never
   stripped: set only with use_alpha); gfx_cc.cpp does not decode
   opt_ge_xlu_cut yet (upstream adds it in a later commit); the fork's
-  SHADER_OPT_MSDF setter (s_RectMsdf of the old gfx_pc.cpp) is not in the .inl
-  files yet
+  SHADER_OPT_MSDF setter (s_RectMsdf of the old gfx_pc.cpp) is back in
+  gfx_rect.inl since Task 5 (`fdb9d356`)
 - src/game/chrai.h / propobj.c: upstream's g_PortWeaponSlots / g_PortHatSlots
   are set at each weaponCreate / hatCreate to the fork's MAX_WEAPON_SLOTS /
   MAX_HAT_SLOTS, so Reinforcements (FORK-081) and Dead Bodies Kept (FORK-114)
@@ -188,6 +192,71 @@ text at that place and the fork's is in `main`'s history.
   G_WEAPON_EXPORT_EXT (0x4d-0x4f) met upstream's G_HUDSCALE_EXT,
   G_RECTDEPTH_EXT and G_RECTSHIFT_EXT at the same numbers; the fork's are
   0x70-0x72 now (emitters in port_hud.c, port_weapon_export.c, gunfire.c;
-  test_hud_vector.inl); upstream's interpreter steps over them until their
-  handlers are back (Task 5). Found by the file select stopping on "Unknown
-  GBI opcode 0x3f"
+  test_hud_vector.inl). Their handlers are back in gfx_interp.inl since
+  Task 5 (`fdb9d356`). Found by the file select stopping on "Unknown GBI
+  opcode 0x3f"
+
+## Added by Task 5
+
+Kept while the fork's window, renderer and video changes were put back
+(`fdb9d356`, 2026-12-27). Several are judgments a helper made where
+upstream had changed the code around a fork change.
+
+- port/fast3d/gfx_geometry.inl: the fork's eye-space positions are
+  multiplied by upstream's s_GeVtxScale (1 by default), as upstream's own
+  are
+- port/fast3d/gfx_rect.inl mip_filter: keeps upstream's font-glyph and
+  !xlu_mask terms with the fork's text, icon and HD terms; the fork's
+  hd_minify also takes !xlu_mask, which the fork never had
+- port/fast3d/gfx_rect.inl: one rectangle can be both upstream's player-font
+  glyph and the fork's MSDF glyph; which wins is not decided
+- port/fast3d/gfx_texture.inl: upstream's player-font branch returns before
+  the fork's open-font and Enhanced glyph blocks, so it wins for the same
+  glyph
+- port/fast3d/gfx_dxlu.inl: upstream's bound-texture record carries the
+  fork's mip kind (a byte, not upstream's bool); the two resets of the
+  decal window are not in upstream's new early branch (no triangles, only
+  rims)
+- port/fast3d/gfx_pc.cpp: with player windows the fork's icon-stage
+  blanking (gfx_present_or_blank) is not reached
+- port/fast3d/gfx_tri.inl: GE_TRIHOIST_CHECK does not compare upstream's
+  newer hoisted fields; the seam copy and the text ring keep the fork's
+  guard of 32 floats a vertex, and upstream's widest is 56 (a wider one is
+  skipped, not overrun)
+- port/fast3d/gfx_pc.cpp and gfx_tri.inl: two fill estimates, upstream's
+  ge_hw_fill_wanted and the fork's s_GeHwLoadFill; the triangle path tests
+  the fork's outside and upstream's inside
+- port/src/video.c: skip_intro and hdr_paper_white are read and written by
+  both sides; upstream's table takes each key before the fork's reader
+  (FORK-121, FORK-082) sees it. One side must own each (Task 8)
+- port/src/video.c: upstream's hd_font beside the fork's font_style and
+  text_antialiasing, two font systems with no key in common
+- port/src/video_thread.c: the render thread is given to two stall watches
+  on Windows, the fork's portStallWatchThread and upstream's
+  portCrashNoteRenderThread (Task 7)
+- port/src/video.c (macOS): upstream's videoDrawableToWindowUnits and then
+  the fork's videoMacWindowPoints both turn the drawable into window units
+- port/src/video.c (tvOS): upstream's gyro rule runs before the fork's
+  "never block Auto-Aim on an Apple TV"; move the tvOS test above it if the
+  fork's was meant to win
+- port/src/video_thread.c (Apple): videoMacSystemExercise still uses
+  SDL_SysWMinfo, which SDL3 lacks; a Uint32 holds SDL3's 64-bit window flags
+- port/fast3d/gfx_sdl3.cpp (macOS): fullscreen goes through upstream's
+  emulated-borderless path so that the fork's green-button code still sees
+  its own changes; SDL_SyncWindow added in three places; two caches of the
+  drawable's size (upstream's pub_* and the fork's mac_*). None of it was
+  compiled
+- port/fast3d/gfx_sdl3.cpp: high pixel density is asked for on every
+  platform now (upstream's), where the fork asked on macOS only; a
+  screenshot's row padding is not zeroed; GE_WINDOW_HIDDEN hides on Linux
+  too; with renderer=gpu a weapon icon capture reaches no icon worker
+- tools/pose_lab and tools/rumble_lab: their panels still call the SDL2
+  interface backend on the event gfx_sdl3.cpp hands them (the plan's second
+  download)
+- port/src/port_pending.c: upstream's five view-layout stand-ins give the
+  baseline's values, not 0 (the stage's record says why); upstream's Co-Op
+  commit deletes them
+- For UPS-003, port/fast3d/gfx_interp.inl: three fork changes assume
+  display-list words as wide as a pointer, and upstream's Gwords are 32 bits
+  on every host; PORT_IS_HOST_ADDR is upstream's window now. Nothing
+  changes at 32 bits

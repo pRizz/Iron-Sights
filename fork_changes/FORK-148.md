@@ -242,7 +242,7 @@ the game is compiled from.
   executable was built.
 
 **UPS-002 (Core on 32-bit Windows), plan accepted on 2026-12-27, Tasks 1
-to 4 of 12 done:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
+to 5 of 12 done:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
 covers upstream's second commit, `9b25caee`, on the 32-bit Windows build
 only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
 2026-12-27); `main` has none of it.
@@ -254,19 +254,35 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   the fork's changes to them are the ledger's rows: 649 pending, 194
   carried in `src/game/ups_menus_front.c` and `ups_menus_options.c`, 4
   back. The fork's files that call SDL2 are left out of the build by
-  `GE_UPS_SDL2_PENDING`, with stand-ins in `port/src/ups_pending.c` and
-  `port/fast3d/ups_pending_gfx.cpp`; the stage is not done while those
-  exist. The fork's hit marker, HUD vector and weapon export commands are
+  `GE_UPS_SDL2_PENDING`, with stand-ins in `port/src/ups_pending.c` (and,
+  until Task 5, `port/fast3d/ups_pending_gfx.cpp`); the stage is not done
+  while it exists. The fork's hit marker, HUD vector and weapon export commands are
   `0x70` to `0x72`, since upstream took `0x4d` to `0x4f`. Two settings
   checks hold three findings about upstream's new watch pages until the
   menus are put back.
 - Not verified by the merge: any other platform's build, the harnesses as
   a set, a mission, sound, input. Upstream's own commit draws the cast
-  intro's characters as stretched bands, and so does the branch.
+  intro's characters as stretched bands, and so did the branch until
+  Task 5.
+- The window and the renderer (Task 5, `fdb9d356` on the branch): the
+  fork's 317 changes to `gfx_pc.cpp`, `video.c` and `gfx_sdl2.cpp` are on
+  the files upstream broke them into, 203 placed by a tool and 111 by
+  hand, 3 not needed; the ledger has 332 pending, 318 back, 194 carried.
+  `gfx_sdl3.cpp` has the fork's code on SDL3's names, `gfx_hdr_dxgi.cpp`
+  is on SDL3 and built again, the fork's shader text is in upstream's
+  `gfx_cc_glsl.cpp`, and the 19 PERF markers of the two files are back
+  with their code. `gfx_roomcache.inl` had lost the fork's changes in the
+  merge and has them again. Five of upstream's own stand-ins in
+  `port_pending.c` returned 0, which drew the intro's 3D as bands and no
+  mission at all; they give the baseline's values until upstream's Co-Op
+  commit. The 32-bit Windows game builds with no warning and draws the
+  intro, the cast, Dam and Facility hidden, with no GL state mismatch.
+  Nothing was timed, no picture was compared with `main`'s game, and no
+  Apple, browser or 64-bit code was compiled; Task 11 measures the stage.
 - [What the merge left for later](../scripts/port/upstream_1_1_0_ups_002_lists.md):
   27 places where the fork's 64-bit work meets upstream's, for UPS-003,
   and 26 notes on features both sides built and on what does nothing
-  until it is put back.
+  until it is put back; Task 5 struck three, amended two and added 19.
 
 - Measured, in memory: 120 conflicted files and 470 hunks against the
   branch with `main` merged in; 847 fork hunks (8,035 added lines) in the
