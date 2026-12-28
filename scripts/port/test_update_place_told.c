@@ -49,17 +49,34 @@ static void removing(const char *app)
     }
 }
 
-/* PLACED has failed twice, and its next start asks REMOVING. */
-static void arrangeThirdStart(struct Case *c, struct Case *placed)
+/* PLACED's next start asks REMOVING. */
+static void watch(struct Case *placed)
 {
-    stageAndPlace(c, placed);
-    CHECK(recover(placed) == 0 && recover(placed) == 0);
     placed->env.removing = removing;
     sPlaced = placed;
     sTold = 0;
     sAppWasThere = 1;
     sPlayerDeletes = 0;
     sDiskFills = 0;
+}
+
+/* PLACED has failed twice, and its next start asks REMOVING. */
+static void arrangeThirdStart(struct Case *c, struct Case *placed)
+{
+    stageAndPlace(c, placed);
+    CHECK(recover(placed) == 0 && recover(placed) == 0);
+    watch(placed);
+}
+
+/* The copy that placed PLACED died before the journal's "installed", and PLACED is
+ * opened next. */
+static void arrangeUnfinishedPlace(struct Case *c, struct Case *placed)
+{
+    int refused;
+
+    stageFor(c, placed);
+    CHECK(place(c, placed, PORT_UPDATE_STEP_NEW_MOVED, &refused) == 0 && installHolds(placed, "new"));
+    watch(placed);
 }
 
 static void testThePlayerIsToldBeforeTheAppIsRemoved(void)
@@ -235,6 +252,138 @@ static void testNobodyIsToldWhenAnOlderAppIsPutBack(void)
     CHECK(sTold == 0 && installHolds(&c, "old"));
 }
 
+/* ---- a place that its copy did not finish ------------------------------------- */
+
+static int sNotes;
+static char sNote[TEST_PATH];
+
+static void keepNote(const char *text)
+{
+    sNotes++;
+    snprintf(sNote, sizeof(sNote), "%s", text);
+}
+
+static void testThePlayerIsToldBeforeAnUnfinishedPlaceIsUndone(void)
+{
+    struct Case c, placed;
+
+    // Arrange
+    arrangeUnfinishedPlace(&c, &placed);
+
+    // Act
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE);
+
+    // Assert: undone, not rolled back, so the build is not a bad one
+    CHECK(sTold == 1 && sAppWasThere);
+    CHECK(nothingPlaced(&placed) && stateOf(&c).bad_build == 0 && noTrace(&c) && runningUntouched(&c));
+}
+
+static void testAnUnfinishedPlaceThatIsUndoneSaysSoInTheLog(void)
+{
+    struct Case c, placed;
+    char folder[TEST_PATH], line[TEST_PATH + 96];
+
+    // Arrange
+    arrangeUnfinishedPlace(&c, &placed);
+    placed.env.note = keepNote;
+    sNotes = 0;
+
+    // Act
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE);
+
+    // Assert
+    CHECK(sNotes == 1 && strcmp(sNote, "undid an interrupted install of build 200") == 0);
+    folderOf(&placed, folder);
+    snprintf(line, sizeof(line), "the app in %s did not start and was removed; open your other copy", folder);
+    CHECK(strcmp(placed.msg, line) == 0);
+}
+
+static void testAnUnfinishedPlaceThePlayerDeletesMeanwhileIsGoneToo(void)
+{
+    struct Case c, placed;
+
+    // Arrange
+    arrangeUnfinishedPlace(&c, &placed);
+    sPlayerDeletes = 1;
+
+    // Act, Assert
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE);
+    CHECK(sTold == 1 && nothingPlaced(&placed) && noTrace(&c));
+}
+
+static void testARefusedUndoAfterThePlayerWasToldIsNotClaimed(void)
+{
+    struct Case c, placed;
+
+    // Arrange
+    arrangeUnfinishedPlace(&c, &placed);
+    portUpdateBundleFailWith = EACCES;
+
+    // Act
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GO_ON);
+    portUpdateBundleFailWith = 0;
+
+    // Assert
+    CHECK(sTold == 1 &&
+          strcmp(placed.msg, "cannot undo an interrupted install of build 200: Permission denied") == 0);
+    CHECK(installHolds(&placed, "new"));
+}
+
+/* That copy goes on, so nobody has lost the game they opened. */
+static void testNobodyIsToldWhenAnotherCopyUndoesAnUnfinishedPlace(void)
+{
+    struct Case c, placed;
+
+    // Arrange
+    arrangeUnfinishedPlace(&c, &placed);
+    c.env.removing = removing;
+
+    // Act
+    CHECK(recover(&c) == PORT_UPDATE_RECOVER_GO_ON);
+
+    // Assert
+    CHECK(sTold == 0 && nothingPlaced(&placed) && runningUntouched(&c));
+    CHECK(strcmp(c.msg, "undid an interrupted install of build 200") == 0);
+}
+
+static void testNobodyIsToldOfAnotherAppInAnUnfinishedPlace(void)
+{
+    struct Case c, placed;
+    char aside[TEST_PATH];
+
+    // Arrange
+    arrangeUnfinishedPlace(&c, &placed);
+    CHECK(portUpdateJoin(aside, sizeof(aside), c.dir, "trashed") && portUpdateRename(placed.bundle, aside));
+    putAnotherApp(&placed);
+
+    // Act: the app that is there now, not the one that was placed
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GO_ON);
+
+    // Assert
+    CHECK(sTold == 0 && installHolds(&placed, "old"));
+    CHECK(portUpdateStartsWith(placed.msg, "dropped an interrupted install of build 200: "));
+}
+
+static void testNobodyIsToldWhenAnUnfinishedPlacePutsAnOlderAppBack(void)
+{
+    struct Case c, placed;
+    int refused;
+
+    // Arrange
+    stageFor(&c, &placed);
+    putAnotherApp(&placed);
+    CHECK(place(&c, &placed, portUpdateBundleNoExchange ? PORT_UPDATE_STEP_NEW_MOVED : PORT_UPDATE_STEP_KEPT,
+                &refused) == 0 && installHolds(&placed, "new"));
+    watch(&placed);
+
+    // Act
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_RESTART);
+
+    // Assert
+    CHECK(sTold == 0 && installHolds(&placed, "old") && noTrace(&c));
+    CHECK(strcmp(placed.msg, "undid an interrupted install of build 200") == 0);
+}
+
 void runPlaceToldTests(void)
 {
     testThePlayerIsToldBeforeTheAppIsRemoved();
@@ -246,6 +395,13 @@ void runPlaceToldTests(void)
     testNobodyIsToldOfAnotherAppInItsPlace();
     testNobodyIsToldWhenAnotherCopyCompletesTheRemoval();
     testNobodyIsToldWhenAnOlderAppIsPutBack();
+    testThePlayerIsToldBeforeAnUnfinishedPlaceIsUndone();
+    testAnUnfinishedPlaceThatIsUndoneSaysSoInTheLog();
+    testAnUnfinishedPlaceThePlayerDeletesMeanwhileIsGoneToo();
+    testARefusedUndoAfterThePlayerWasToldIsNotClaimed();
+    testNobodyIsToldWhenAnotherCopyUndoesAnUnfinishedPlace();
+    testNobodyIsToldOfAnotherAppInAnUnfinishedPlace();
+    testNobodyIsToldWhenAnUnfinishedPlacePutsAnOlderAppBack();
 }
 
 #endif

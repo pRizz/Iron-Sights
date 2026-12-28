@@ -312,7 +312,7 @@ static void testAnUnfinishedPlaceStartedItself(void)
     CHECK(place(&c, &placed, PORT_UPDATE_STEP_NEW_MOVED, &refused) == 0);
 
     // Act, Assert
-    CHECK(recover(&placed) == 1);
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE && saysRemoved(&placed));
     CHECK(nothingPlaced(&placed) && noTrace(&c) && runningUntouched(&c) && stateOf(&c).bad_build == 0);
 }
 

@@ -64,7 +64,7 @@ static int isThePlacedApp(const struct PortUpdateEnv *env, const struct PortUpda
 
 /* What a process at PLAN's path does once its app was taken away, with the old
  * one put back or, where nothing was before, with none: a restart would then
- * find no app, and MSG says so in place of the rollback. What the rollback said
+ * find no app, and MSG says so in place of the undo or rollback. What that said
  * is noted first: it may be the only word of a record that was not written. */
 static int afterTaking(const struct PortUpdateEnv *env, const struct PortUpdatePlan *plan, char *msg,
                        size_t msgsize)
@@ -106,8 +106,8 @@ static int tellOfRemoval(const struct PortUpdateEnv *env, const struct PortUpdat
     return 1;
 }
 
-/* What the rollback came to, for a player who was TOLD: an app they deleted
- * themselves meanwhile is as gone as one this removed. */
+/* What the undo or rollback came to, for a player who was TOLD: an app they
+ * deleted themselves meanwhile is as gone as one this removed. */
 static int undoAfterTelling(int told, int undo)
 {
     return told && undo == UNDO_WAS_OLD ? UNDO_MOVED : undo;
@@ -165,13 +165,11 @@ int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUp
             return 0;
         }
         if (portUpdatePlanRead(paths, &plan) && !plan.installed) {
-            if (plan.rollingBack) {
-                const int told = tellOfRemoval(env, &plan);
+            const int told = tellOfRemoval(env, &plan);
 
-                undo = undoAfterTelling(told, portUpdateFinishRollBack(paths, &plan, msg, msgsize));
-            } else {
-                undo = portUpdateUndoUnfinished(paths, &plan, msg, msgsize);
-            }
+            undo = undoAfterTelling(told, plan.rollingBack ?
+                                          portUpdateFinishRollBack(paths, &plan, msg, msgsize) :
+                                          portUpdateUndoUnfinished(paths, &plan, msg, msgsize));
         }
         portUpdateUnlock();
         if (!plan.installed) {
@@ -179,7 +177,7 @@ int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUp
             if (undo != UNDO_MOVED || !portUpdatePlacedHere(env, &plan)) {
                 return PORT_UPDATE_RECOVER_GO_ON;
             }
-            return plan.rollingBack ? afterTaking(env, &plan, msg, msgsize) : PORT_UPDATE_RECOVER_RESTART;
+            return afterTaking(env, &plan, msg, msgsize);
         }
     }
     if (!isThePlacedApp(env, &plan)) {
