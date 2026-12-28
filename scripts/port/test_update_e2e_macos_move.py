@@ -341,8 +341,8 @@ class Places(unittest.TestCase):
 
 class Cases(unittest.TestCase):
     def test_the_tool_offers_every_case(self):
-        self.assertEqual(list(tool.CASES)[-7:], ["move", "notify-move", "move-replace", "move-start", "move-foreign",
-                                                 "move-rollback", "press-install"])
+        self.assertEqual(list(tool.CASES)[7:14], ["move", "notify-move", "move-replace", "move-start", "move-foreign",
+                                                  "move-rollback", "press-install"])
 
     def test_each_app_gets_its_build_before_it_is_signed(self):
         # Arrange

@@ -153,6 +153,7 @@ jobs:
           python3 scripts/port/test_update_cycle.py
           python3 scripts/port/test_update_e2e_macos.py
           python3 scripts/port/test_update_e2e_macos_move.py
+          python3 scripts/port/test_update_e2e_macos_more.py
           python3 scripts/port/test_update_translocated_macos.py
           python3 scripts/port/test_update_translocated_macos_commands.py
           python3 scripts/port/test_open_assets.py

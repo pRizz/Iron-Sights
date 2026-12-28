@@ -19,7 +19,8 @@ its own beside it. The cases (update_e2e_macos_checks.py has what each must show
     read-only   A in a folder that takes no writes: it only checks
     mission     a mission loaded before the swap keeps A; one started during it waits, then B starts
 
-and those of the move to another folder (UPD-007), which update_e2e_macos_move.py lists.
+and those of the move to another folder, which update_e2e_macos_move.py (UPD-007) and
+update_e2e_macos_more.py (UPD-008) list.
 
 Runs are hidden, silent and limited in time; only processes this tool started are ever killed, by number.
 --visible shows the window, for a person to watch. With it, --by-hand leaves out the presses the
@@ -54,6 +55,7 @@ import package_macos_archive as archive  # noqa: E402
 import package_macos_checks as package  # noqa: E402
 import update_e2e  # noqa: E402
 import update_e2e_macos_checks as checks  # noqa: E402
+import update_e2e_macos_more as more  # noqa: E402
 import update_e2e_macos_move as move  # noqa: E402
 
 CODESIGN_SECONDS = 120
@@ -171,6 +173,7 @@ class Run:
         self.layout = checks.Layout(work)
         self.results, self.output, self.count, self.requests = [], "", 0, []
         self.answer_seconds = 0  # how long the server waits before each answer
+        self.before_answer = lambda: time.sleep(self.answer_seconds)
         self.frames, self.by_hand = FRAMES, False  # --frames and --by-hand
 
     def make_apps(self, timestamp: bool = False) -> None:
@@ -433,14 +436,14 @@ class Run:
 CASES = {"automatic": ("good", Run.automatic), "notify": ("good", Run.notify), "rollback": ("good", Run.rollback),
          "refused": ("ad hoc", Run.refused), "changed": ("changed", Run.changed),
          "read-only": ("good", Run.read_only), "mission": ("good", Run.mission),
-         **{name: ("good", case) for name, case in move.CASES.items()}}
+         **{name: ("good", case) for name, case in (move.CASES | more.CASES).items()}}
 
 
 def run_case(run: Run, name: str) -> None:
     release, case = CASES[name]
     folder, began = run.releases[release], time.monotonic()
     print(f"--- {name}", flush=True)
-    server, downloads = update_e2e.serve(folder, 0, run.requests, lambda: time.sleep(run.answer_seconds))
+    server, downloads = update_e2e.serve(folder, 0, run.requests, lambda: run.before_answer())
     try:
         shutil.copyfile(folder / "build-info.json", folder / INFO_NAME)
         case(run, downloads)

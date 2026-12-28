@@ -90,8 +90,9 @@ def files_at(app: Path) -> dict:
     return archive.bundle_files(app) if app.is_dir() else {}
 
 
-def play(run, downloads: str, extra: dict | None = None, keep_look: bool = False, **options) -> verdicts.Moved:
-    """One run, and what it left. With KEEP_LOOK the kept app is read whole as the new build counts its first
+def play(run, downloads: str, extra: dict | None = None, keep_look: bool = False, arguments: tuple = (),
+         **options) -> verdicts.Moved:
+    """One run with ARGUMENTS, and what it left. With KEEP_LOOK the kept app is read whole as the new build counts its first
     start, and from then on each poll of the log sees whether it and the journal are there."""
     layout, seen, polls = run.layout, [], []
     program = layout.updates / checks.TAG / "previous" / checks.PROGRAM
@@ -106,7 +107,7 @@ def play(run, downloads: str, extra: dict | None = None, keep_look: bool = False
             except (OSError, ValueError):  # it was being deleted: not whole any more
                 seen.append({})
 
-    evidence = run.play(downloads, extra=verdicts.move_variables(layout, for_person(run, extra)),
+    evidence = run.play(downloads, *arguments, extra=verdicts.move_variables(layout, for_person(run, extra)),
                         maybe_each_poll=look if keep_look else None, **options)
     apps = tuple(files_at(app) for app in layout.destinations)
     names = [path for pattern in ("*", "*/*") for path in layout.places.glob(pattern)]
