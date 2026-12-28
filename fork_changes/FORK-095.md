@@ -3645,8 +3645,41 @@ can update from, and the release after that the first it updates to.
   meanwhile, remove `macos-arm64-build-info.json` from the latest release:
   every Mac's check then fails and installs nothing (from reading
   `port_update.c`; not tried).
-- *Not verified here:* a CI-stamped app in a run (the push's CI is the
-  first); the Developer ID signature and notarization of an app with the
-  updater; a real update between two releases, and the move from a real
-  release into a real Applications folder (Task 8); the players' texts
-  were read by two agents, not by the owner.
+- *The push and its release (2026-12-28).* Before the push the 64-bit
+  gate and the harnesses were repeated on the final sources in a scratch
+  worktree: every command exit 0 (gate 412 files, gate-video 522, none
+  failed; `macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed;
+  `test_update.sh` in both containers), 207 s. Pushed as `44b9bb6b`. CI's
+  release run needed five attempts of its macOS job, none of them for a
+  fault of the change: the first failed in `test_rom_leak.py`'s
+  `test_dmg_is_opened` after `hdiutil: attach failed - Resource
+  temporarily unavailable` on the runner, and three re-runs (one by hand,
+  two by `retry-unclaimed-jobs.yml`, which counts the one by hand among
+  its three) were cancelled after 15 minutes with no runner; the fifth,
+  by hand on what was still the newest run, passed every step. In that
+  job the CI-stamped app with the updater was started for the first time:
+  `package_macos: OK (5 checks)` and `test_sentry_macos: OK (9 cases)`,
+  before and after signing, and Apple accepted both submissions. Every
+  other job had passed at the first attempt; the browser run and Bright
+  Builds passed. The release is `build-863.5-44b9bb6b9b71`, with
+  `Iron-Sights-macos-arm64.dmg`, `Iron-Sights-macos-arm64-update.tar.gz`,
+  `macos-arm64-build-info.json` (this commit, built by CI, not dirty) and
+  `SHA256SUMS-macos-arm64.txt`. Checked on the Mac from the downloaded
+  update archive, which was then removed: its sum matches; one top-level
+  `Iron Sights.app`; `codesign --verify --deep --strict` exit 0 with a
+  Developer ID authority, the hardened runtime and a stapled ticket;
+  `spctl --assess` says accepted, `source=Notarized Developer ID`;
+  `stapler validate` passes; the game's bytes hold the updater's mark
+  once and `GE_UPDATE_TEST` nowhere; the bundle's `build-info.json` says
+  built by CI and not dirty. The release notes carry the What's New line
+  and the Mac's paragraph as written. The image itself was not downloaded
+  or opened, and the app was not started.
+- *Seen in passing, not changed:* in the failed first attempt the ROM leak
+  scan answered `OK: no ROM in 1 files` for the disk image whose attach
+  had failed, which is why the test failed where it did. A scan that
+  cannot open an image passes it; the release's own scan would do the
+  same on a runner in that state.
+- *Not verified here:* a real update between two releases, the move from
+  a real release into a real Applications folder, and the released app
+  started by a person (Task 8); the players' texts were read by two
+  agents, not by the owner.
