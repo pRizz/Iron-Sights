@@ -16,12 +16,14 @@ enum PortUpdateDest {
 
 /* The first of env->move's folders from index FROM on that can take the app NAME
  * for BUILD: its index in *AT and the app's path in APP, resolved: with no link,
- * "." or ".." in it, also when the folder has yet to be made. A folder that has
- * no such path, or one that does not fit, is passed over. NONE past the last, and
- * always on Windows. It only looks: nothing is made, written or moved. An enum
- * PortUpdateDest. */
+ * "." or ".." in it, also when the folder has yet to be made. *ID is the inode
+ * number of an app that is there, read before anything is asked about it. A folder
+ * that has no such path, or one that does not fit, is passed over. NONE past the
+ * last, and always on Windows. It only looks: nothing is made, written or moved.
+ * An enum PortUpdateDest. */
 int portUpdateMoveDest(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths,
-                       const char *name, long build, int from, int *at, char *app, size_t appsize);
+                       const char *name, long build, int from, int *at, unsigned long long *id, char *app,
+                       size_t appsize);
 /* A move's question before anything is downloaded. 1 when the run goes on to
  * download BUILD; 0 when it ends here with RESULT, an enum PortUpdateResult, and
  * MSG: no folder can take the app, or one has it already, and then

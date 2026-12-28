@@ -61,6 +61,7 @@ static int findDest(long build, char *app, size_t size)
     const char *name = appName();
     struct PortUpdatePaths paths;
     struct PortUpdateEnv asked;
+    unsigned long long id;
     int at;
 
     if (env == NULL || move == NULL || name == NULL || !portUpdatePaths(env, &paths)) {
@@ -68,7 +69,7 @@ static int findDest(long build, char *app, size_t size)
     }
     asked = *env;
     asked.move = move;
-    return portUpdateMoveDest(&asked, &paths, name, build, 0, &at, app, size) != PORT_UPDATE_DEST_NONE;
+    return portUpdateMoveDest(&asked, &paths, name, build, 0, &at, &id, app, size) != PORT_UPDATE_DEST_NONE;
 }
 
 void portUpdateOfferFindDest(void)

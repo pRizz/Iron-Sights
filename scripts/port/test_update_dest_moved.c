@@ -1,5 +1,6 @@
-/* The app a move placed, once it is started (FORK-095 UPD-007): rolled back at its
- * third start, and known by its resolved path. Run by test_update_dest_run.c,
+/* The app a move placed or found, once it is started (FORK-095 UPD-007): the very
+ * one that was checked, rolled back at its third start, and known by its resolved
+ * path. Run by test_update_dest_run.c,
  * whose moves these follow. */
 #ifndef _WIN32
 
@@ -12,6 +13,66 @@
 #include "port_update_move.h"
 #include "test_update.h"
 #include "test_update_dest.h"
+
+/* ---- the app that was checked ----------------------------------------------- */
+
+static const struct Move *sSwapsIn;
+
+/* The app in the first folder is sound, and by the end of its check another has
+ * its place. */
+static int verifyAndSwap(const char *app, char *reason, size_t reasonsize)
+{
+    char aside[TEST_PATH];
+
+    (void) reason;
+    (void) reasonsize;
+    if (strcmp(app, sSwapsIn->firstApp) == 0) {
+        join(aside, sSwapsIn->home, "checked.app");
+        CHECK(portUpdateRename(app, aside));
+        putAppAt(app);
+    }
+    return 1;
+}
+
+static int appearThenGrant(void *user)
+{
+    (void) user;
+    putAppAt(sSwapsIn->firstApp);
+    return 1;
+}
+
+/* An app found new enough is recorded as the one whose signature was checked, so
+ * one swapped in during the check is not started. */
+static void testAnAppSwappedInDuringItsCheckIsNotStarted(void)
+{
+    int late;
+
+    for (late = 0; late <= 1; late++) {
+        struct Move m;
+        char aside[TEST_PATH];
+        int requests;
+
+        // Arrange: found before the download, or only once the new app is staged
+        arrange(&m);
+        sBuildThere = 200;
+        sSwapsIn = &m;
+        m.c.env.verify = verifyAndSwap;
+        if (late) {
+            m.c.env.may_swap = appearThenGrant;
+        } else {
+            putAppAt(m.firstApp);
+        }
+
+        // Act
+        CHECK(runMove(&m, &requests) == PORT_UPDATE_INSTALLED && requests == (late ? 3 : 2));
+
+        // Assert
+        join(aside, m.home, "checked.app");
+        CHECK(says(&m, "build 200 is already at ", m.firstApp) && moveIs(&m, m.firstApp));
+        CHECK(m.move.placed_id != 0 && m.move.placed_id == portUpdateIdOf(aside));
+        CHECK(!portUpdateMoveStillPlaced(&m.move));
+    }
+}
 
 /* ---- a moved app that never starts properly --------------------------------- */
 
@@ -115,6 +176,7 @@ static void testAFolderToBeMadeIsKnownByItsResolvedPath(void)
     struct Move m;
     struct PortUpdatePaths paths;
     char path[TEST_PATH], before[PORT_UPDATE_PATH] = "";
+    unsigned long long id;
     int at, requests;
 
     // Arrange: its parent is a real folder, reached through a link
@@ -123,7 +185,8 @@ static void testAFolderToBeMadeIsKnownByItsResolvedPath(void)
     CHECK(symlink(".", path) == 0);
     join(m.first, m.home, "Linked Home/My Apps//Apps of mine/");
     CHECK(portUpdatePaths(&m.c.env, &paths));
-    CHECK(portUpdateMoveDest(&m.c.env, &paths, NAME, 200, 0, &at, before, sizeof(before)) == PORT_UPDATE_DEST_EMPTY);
+    CHECK(portUpdateMoveDest(&m.c.env, &paths, NAME, 200, 0, &at, &id, before, sizeof(before)) ==
+          PORT_UPDATE_DEST_EMPTY);
     CHECK(!portUpdateExists(m.first));
 
     // Act
@@ -160,6 +223,7 @@ static void testAnAppIsKnownByItsNameOnTheDisk(void)
 
 void runMovedAppTests(void)
 {
+    testAnAppSwappedInDuringItsCheckIsNotStarted();
     testARolledBackMoveIntoAnEmptyFolderIsForgotten();
     testARolledBackMoveOverAnOlderAppIsForgotten();
     testAFolderIsKnownByItsResolvedPath();

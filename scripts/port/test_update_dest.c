@@ -109,10 +109,11 @@ static int answers(const struct Move *m, int from, int dest, int at, const char 
 {
     struct PortUpdatePaths paths;
     char where[PORT_UPDATE_PATH];
+    unsigned long long id;
     int index = -1, got;
 
     CHECK(portUpdatePaths(&m->c.env, &paths));
-    got = portUpdateMoveDest(&m->c.env, &paths, NAME, 200, from, &index, where, sizeof(where));
+    got = portUpdateMoveDest(&m->c.env, &paths, NAME, 200, from, &index, &id, where, sizeof(where));
     printf("test_update:   dest -> %d, folder %d\n", got, index);
     return got == dest && (dest == PORT_UPDATE_DEST_NONE || (index == at && strcmp(where, app) == 0));
 }
@@ -245,6 +246,7 @@ static void testAFolderWithNoResolvedPath(void)
     struct Move m;
     struct PortUpdatePaths paths;
     char link[TEST_PATH], deep[TEST_PATH], app[PORT_UPDATE_PATH];
+    unsigned long long id;
     int at = -1;
 
     // Arrange: a link to itself, and one to a folder so deep that the app's path does not fit
@@ -272,7 +274,7 @@ static void testAFolderWithNoResolvedPath(void)
     m.folders[0] = m.second;
     m.folders[1] = m.first;
     CHECK(portUpdatePaths(&m.c.env, &paths));
-    CHECK(portUpdateMoveDest(&m.c.env, &paths, NAME, 200, 0, &at, app, strlen(m.firstApp) + 1) ==
+    CHECK(portUpdateMoveDest(&m.c.env, &paths, NAME, 200, 0, &at, &id, app, strlen(m.firstApp) + 1) ==
           PORT_UPDATE_DEST_EMPTY && at == 1 && strcmp(app, m.firstApp) == 0);
 }
 
@@ -311,6 +313,7 @@ static void testAFolderOnAnotherDisk(void)
     struct PortUpdatePaths paths;
     struct stat here, dev;
     char app[PORT_UPDATE_PATH];
+    unsigned long long id;
     int at;
 
     // Arrange: the second folder is missing, so its parent is asked
@@ -324,7 +327,8 @@ static void testAFolderOnAnotherDisk(void)
 
     // Act, Assert
     snprintf(paths.dir, sizeof(paths.dir), "/dev/");
-    CHECK(portUpdateMoveDest(&m.c.env, &paths, NAME, 200, 0, &at, app, sizeof(app)) == PORT_UPDATE_DEST_NONE);
+    CHECK(portUpdateMoveDest(&m.c.env, &paths, NAME, 200, 0, &at, &id, app, sizeof(app)) ==
+          PORT_UPDATE_DEST_NONE);
 
     // A folder there gives way to the next (read-only as well, but for root)
     m.folders[0] = "/dev/";
