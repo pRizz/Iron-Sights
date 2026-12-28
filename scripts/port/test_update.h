@@ -119,6 +119,9 @@ void runPlaceTests(void);
  * the run that moves. */
 void runDestTests(void);
 
+/* test_update_deadline.c: an install that a mission's load stopped waiting for. */
+void runDeadlineTests(void);
+
 /* test_update_offer.c: when a launch moves the app, and when the page does. */
 void runOfferTests(void);
 

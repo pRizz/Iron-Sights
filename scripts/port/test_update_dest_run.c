@@ -466,6 +466,7 @@ static void runMoves(void)
     testAnyOtherFailureEndsTheRun();
     testTheCopyLeftBehindRunsAgain();
     runMovedAppTests();
+    runHomeFolderTests();
 }
 
 void runMoveRunTests(void)

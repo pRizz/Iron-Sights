@@ -432,6 +432,7 @@ static void runAll(void)
     testAPlacedAppCompletesItsOwnRemoval();
     testARollbackLeavesAnAppPutAtTheDestination();
     runPlaceRefusalTests();
+    runPlaceUndoTests();
 }
 
 void runPlaceTests(void)

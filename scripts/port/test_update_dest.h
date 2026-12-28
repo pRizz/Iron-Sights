@@ -1,8 +1,9 @@
 #ifndef TEST_UPDATE_DEST_H
 #define TEST_UPDATE_DEST_H
-/* What the three files of the move's tests share: test_update_dest.c, which tests
- * the rule, test_update_dest_run.c, which runs moves, and
- * test_update_dest_moved.c, which starts what they placed. */
+/* What the files of the move's tests share: test_update_dest.c, which tests the
+ * rule, test_update_dest_run.c, which runs moves, test_update_dest_moved.c, which
+ * starts what they placed, test_update_dest_home.c, which has the home's folder
+ * made, and test_update_deadline.c. */
 #ifndef _WIN32
 
 #include <stddef.h>
@@ -48,6 +49,9 @@ void startPlaced(const struct Move *m, struct Case *placed);
 
 /* test_update_dest_moved.c, within runMoveRunTests */
 void runMovedAppTests(void);
+
+/* test_update_dest_home.c, within runMoveRunTests */
+void runHomeFolderTests(void);
 
 #endif
 #endif

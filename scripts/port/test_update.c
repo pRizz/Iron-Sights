@@ -602,6 +602,7 @@ int main(int argc, char **argv)
     runMoveTests();
     runPlaceTests();
     runDestTests();
+    runDeadlineTests();
     runOfferTests();
     runNoticeTests();
     if (sFailures != 0) {
