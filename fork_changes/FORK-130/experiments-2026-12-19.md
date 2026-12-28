@@ -104,7 +104,7 @@ calls. Recorded over a first start, a mission and a four-player match
   away: a run with it shows no pause at the swap and 0.00 ms of swap
   wait. The edits are in
   [gfx_pc.cpp](../../port/fast3d/gfx_pc.cpp) and
-  [gfx_sdl2.cpp](../../port/fast3d/gfx_sdl2.cpp), under
+  [gfx_sdl3.cpp](../../port/fast3d/gfx_sdl3.cpp), under
   `__EMSCRIPTEN__`, each marked `PERF(FORK-130)`.
 - **The old path:** `web_build.py video --asyncify-indirect`
   (`-DGE_WEB_ASYNCIFY_INDIRECT=ON`) links as before. It is a build

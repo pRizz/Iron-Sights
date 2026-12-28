@@ -3,23 +3,22 @@
 #include <deb.h>
 #include <token.h>
 #include "stan.h"
-#ifndef TARGET_N64
 #include "frametiming.h" /* tickhz=hw stage-load work counters */
 #include "port_lp64.h" /* LP64-003: portLp64RequireConverter */
-#endif
 #include "bg.h"
 #include "chrai.h"
 #include "chr.h"
 #include "dyn.h"
 #include "stanintersection.h"
 #include "assert.h"
+/* PORT: these declare functions this file called undeclared (implicit int on 64-bit) */
+#include "token.h"
+#include "port_game.h"
 
-#ifndef TARGET_N64
 #include <stdlib.h> /* calloc - portStanPack rebuilds the packed tile image */
 #include <string.h>
 #include <stdio.h> /* printf: portStanPack's failure */
 
-#ifndef TARGET_N64
 /* Records which blocker a move hit, stamped with the tick and the test that
  * found it, because stanSavedColl_posData can be stale from an earlier call.
  * LOAD-BEARING, not just diagnostics: portUnwedgePlayer() in bondview2.c uses
@@ -34,9 +33,6 @@ f32 g_portBlockFloor;                 /* floor Y the gate was built from */
 void *g_portBlockTileUsed;            /* the tile that floor came from */
 f32 g_portBlockTX, g_portBlockTZ;     /* the target point the floor was sampled at */
 s32 g_portBlockRooms[24]; s32 g_portBlockRoomCount;  /* the room set the prop scan used */
-extern s32 g_GlobalTimer;
-#endif
-#endif
 
 void getTileMidPoint(StandTile *tile, coord3d *out);
 
@@ -502,7 +498,6 @@ next_room:
 }
 
 
-#ifndef TARGET_N64
 /* ---- packed stan image (PC) --------------------------------------------
  * The generated stan files emit each tile as its own C global, so GCC can leave
  * small zero gaps between tiles and can even place the header global in the
@@ -635,7 +630,6 @@ static struct StanPrefixRecord *portStanPack(struct StanPrefixRecord *file)
      * by address range (>= 0x10000000 = host) - the Linux brk heap sits
      * below that. */
     {
-        extern void *portAllocHigh(u32 size);
         u32 need = o_first + total + 8;
         /* The high arena is bump-only and never freed, so allocating a new
          * packed stan per stage load eventually ran out of memory and crashed.
@@ -729,21 +723,6 @@ static struct StanPrefixRecord *portStanPack(struct StanPrefixRecord *file)
         }
     }
 
-    { /* bring-up (GE_DUMP_BOND): pack summary; badrooms MUST be 0 - a
-       * nonzero value means the stream walk under/overran the real file
-       * (bad stop sentinel) and room pointers landed outside the tiles. */
-        extern void ge_dbg_vec(const char *tag, const f32 *v, s32 n);
-        f32 v[7];
-        v[0] = (f32) ntiles;
-        v[1] = (f32) total;
-        v[2] = (f32) o_first;
-        v[3] = (f32) nrooms;
-        v[4] = (f32) badrooms;
-        v[5] = (f32) (uintptr_t) packed;
-        v[6] = (f32) (uintptr_t) file->ptr_firstroom;
-        ge_dbg_vec("stanpack ntiles/bytes/ofirst/rooms/bad/dst/src", v, 7);
-    }
-
     return packed;
 }
 
@@ -758,7 +737,6 @@ struct StanPrefixRecord *portStanPackForProbe(struct StanPrefixRecord *file)
  * stan (port/src/romfile_stan.c) arrives ALREADY in the packed shape, with
  * real pointers in its header - portStanPack must not run on it */
 s32 g_portStanFromRom;
-#endif
 
 
 void stanLoadFile(struct StanPrefixRecord *file)
@@ -766,7 +744,6 @@ void stanLoadFile(struct StanPrefixRecord *file)
     struct StanPrefixRecord *prefix = &stan_prefix;
     s32 tokenIndexMask;
 
-#ifndef TARGET_N64
     /* every walker downstream (stanBuildRoomData and all) needs the PACKED
      * image; stanDetermineEOF already built it, this is a cache lookup */
     /* same predicate change as stanDetermineEOF: NULL check, not an
@@ -775,7 +752,6 @@ void stanLoadFile(struct StanPrefixRecord *file)
     {
         file = portStanPack(file);
     }
-#endif
 
     m_stanRegion = 1;
     tokenIndexMask = !file->ptr_firstroom;
@@ -998,20 +974,12 @@ void getTileMidPoint(StandTile *tile, coord3d *out)
     StandTilePoint *pointC;
     s16 *new_var3;
 
-#ifdef TARGET_N64
-    tail = (indexC = tile->tail.half);
-    new_var2 = (tail & 0xFFFF) >> 4;
-    indexA = (tail >> 8) & 0xf;
-    indexB = new_var2 & 0xf;
-    indexC = indexC & 0xf;
-#else
     /* headerC/headerD/headerE by IDO shift (see STAN_MID_NIB) */
     tail = tile->tail.half;
     new_var2 = tail;
     indexA = STAN_MID_NIB(tail, 8);
     indexB = STAN_MID_NIB(tail, 4);
     indexC = STAN_MID_NIB(tail, 0);
-#endif
     new_var3 = &(&tile->points[indexC])->x;
     pointA = &tile->points[indexA];
     pointB = &tile->points[indexB];
@@ -1086,9 +1054,7 @@ StandTile *sub_GAME_7F0AFB78(f32 *x, f32 *y, f32 *z, f32 arg3)
     bestDist = M_U32_MAX_VALUE_F;
 
     if (&original);
-#ifndef TARGET_N64
     g_PortHwWork[PORTHW_NEAR_CALLS]++;
-#endif
 
     tile = stan_prefix->ptr_firstroom;
 
@@ -1096,26 +1062,18 @@ StandTile *sub_GAME_7F0AFB78(f32 *x, f32 *y, f32 *z, f32 arg3)
     {
         do
         {
-#ifndef TARGET_N64
             g_PortHwWork[PORTHW_NEAR_TILES]++;
-#endif
-#ifdef TARGET_N64
-            if (((((u16 *) tile)[0] >> 15) & 1) != 1)
-#else
             /* Read the id bitfield instead of the raw big-endian u16 the N64
              * tested: on little-endian the raw bit lands in the tile number and
              * skipped many tiles. That made the nearest-tile finder return NULL
              * and dropped doors such as one on Frigate. */
             if (((tile->id >> 23) & 1) != 1)
-#endif
             {
                 if (stanTileHasZeroArea(tile) == FALSE)
                 {
                     for (i = 0; i != 4; i++)
                     {
-#ifndef TARGET_N64
                         g_PortHwWork[PORTHW_NEAR_POINTS]++;
-#endif
                         if (i == midpointIndex)
                         {
                             getTileMidPoint(tile, &candidate);
@@ -1509,6 +1467,45 @@ int getRotationalDirectionBetween(f32 a_x,f32 a_z,f32 b_x,f32 b_z)
  * Tests whether 2D segments start1->end1 and start2->end2 intersect, as a cheap
  * gate before calculateSegmentIntersectionFraction.
  */
+/* PORT: THE PROP BOX REJECT (profsample.c, 2026-11-20: the guards' per-tick
+ * movement tests were a Co-Op host's biggest game-logic cost). Both prop loops
+ * below test a point / segment against every edge of every nearby prop's
+ * collision polygon, three square roots an edge in the volume test. A prop
+ * whose polygon's bounding box lies more than 1 unit outside the query's box
+ * cannot touch it - no edge can be within the radius, no segment can cross -
+ * so it is skipped: the same answers, the same saved collision, fewer roots.
+ * The 1-unit margin keeps float rounding at the boundary on the old path.
+ * GE_STANBBOX=0: every prop tested (the A/B check). */
+static s32 stanPortPolyFar(struct rect4f *poly, s32 n, f32 x0, f32 z0, f32 x1, f32 z1)
+{
+    static s32 off = -1;
+    f32 mnx, mxx, mnz, mxz;
+    s32 i;
+
+    if (off < 0)
+    {
+        const char *e = getenv("GE_STANBBOX");
+
+        off = (e != NULL && e[0] == '0');
+    }
+    if (off || n <= 0)
+    {
+        return 0;
+    }
+    mnx = mxx = poly->points[0].f[0];
+    mnz = mxz = poly->points[0].f[1];
+    for (i = 1; i < n; i++)
+    {
+        const f32 x = poly->points[i].f[0], z = poly->points[i].f[1];
+
+        if (x < mnx) mnx = x;
+        if (x > mxx) mxx = x;
+        if (z < mnz) mnz = z;
+        if (z > mxz) mxz = z;
+    }
+    return (mxx < x0 - 1.0f) || (mnx > x1 + 1.0f) || (mxz < z0 - 1.0f) || (mnz > z1 + 1.0f);
+}
+
 bool doSegmentsIntersect(f32 start1X, f32 start1Z, f32 end1X, f32 end1Z, f32 start2X, f32 start2Z, f32 end2X, f32 end2Z)
 {
     s32 unused1;
@@ -1644,14 +1641,12 @@ bool sub_GAME_7F0B0914(StandTile **tileStack, f32 start_x, f32 start_z, f32 dest
     s32 nextPointIndex;
     s32 hasLink;
 
-#ifndef TARGET_N64
     g_PortHwWork[PORTHW_WALK_CALLS]++;
     /* PORT GUARD: a pad whose stan never resolved gives a NULL start tile,
      * which the N64 silently read through but crashes on PC. Report it and walk
      * nothing, so the object stays at its pad position (it may float). */
     if (*tileStack == NULL)
     {
-        extern void ge_dbg_vec(const char *tag, const f32 *v, s32 n);
         static f32 count;
         f32 v[3];
         count += 1.0f;
@@ -1661,7 +1656,6 @@ bool sub_GAME_7F0B0914(StandTile **tileStack, f32 start_x, f32 start_z, f32 dest
         ge_dbg_vec("stanwalk NULL start tile (count/x/z)", v, 3);
         return 0;
     }
-#endif
 
     start_x *= level_scale;
     start_z *= level_scale;
@@ -1981,7 +1975,9 @@ s32 stanTestLineUnobstructed(StandTile **pTile, f32 p_x, f32 p_z, f32 dest_x, f3
             {
                 chraiGetCollisionBounds(prop, &polygon, &numvertices0, &spA4, &spA0);
 
-                if (numvertices0 > 0)
+                if (numvertices0 > 0
+                    && !stanPortPolyFar(polygon, numvertices0, (p_x < dest_x) ? p_x : dest_x, (p_z < dest_z) ? p_z : dest_z,
+                                        (p_x < dest_x) ? dest_x : p_x, (p_z < dest_z) ? dest_z : p_z))   /* the segment's box */
                 {
                     for (i = 0; i < numvertices0; i++)
                     {
@@ -2049,7 +2045,6 @@ s32 stanTestLineUnobstructed(StandTile **pTile, f32 p_x, f32 p_z, f32 dest_x, f3
                                     stanSavedColl_tile = NULL;
                                     stanSavedColl_pointI = 0;
                                     stanSavedColl_posData = prop;
-                                    #ifndef TARGET_N64
                                     g_portBlockProp = prop;   /* GE_BLOCKDBG provenance - see bondview2.c */
                                     g_portBlockSrc = 1;
                                     g_portBlockTop = spA4; g_portBlockBot = spA0;
@@ -2057,7 +2052,6 @@ s32 stanTestLineUnobstructed(StandTile **pTile, f32 p_x, f32 p_z, f32 dest_x, f3
                                     g_portBlockHi = (spC4 * temp_f0) + unkHeight;
                                     g_portBlockGate = spCC;
                                     g_portBlockTick = g_GlobalTimer;
-                                    #endif
                                     sp154 = NULL;
                                 }
                             }
@@ -2315,20 +2309,16 @@ s32 stanTestVolume(StandTile **arg0, f32 arg1, f32 arg2, f32 arg3, s32 cdtypes, 
         if (sp108)
         {
             temp_f0 = stanGetPositionYValue(*arg0, arg1, arg2);
-            #ifndef TARGET_N64
             g_portBlockFloor = temp_f0; g_portBlockTileUsed = (void *) *arg0; g_portBlockTX = arg1; g_portBlockTZ = arg2;
-            #endif
             arg5 += temp_f0;
             arg6 += temp_f0;
         }
 
         spA8[spFC] = -1;
-        #ifndef TARGET_N64
         {   s32 rr;
             g_portBlockRoomCount = (spFC < 24) ? spFC : 24;
             for (rr = 0; rr < g_portBlockRoomCount; rr++) { g_portBlockRooms[rr] = spA8[rr]; }
         }
-        #endif
         roomGetProps(&spA8[0]);
 
         for (sp100 = ptr_list_object_lookup_indices; *sp100 >= 0; sp100++)
@@ -2338,7 +2328,8 @@ s32 stanTestVolume(StandTile **arg0, f32 arg1, f32 arg2, f32 arg3, s32 cdtypes, 
             if (propIsOfCdType(prop, cdtypes) != 0)
             {
                 chraiGetCollisionBounds(prop, &polygon, &numvertices0, &sp94, &sp90);
-                if ((numvertices0 > 0) && ((sp108 == 0) || ((sp90 <= arg5) && (arg6 <= sp94))))
+                if ((numvertices0 > 0) && ((sp108 == 0) || ((sp90 <= arg5) && (arg6 <= sp94)))
+                    && !stanPortPolyFar(polygon, numvertices0, arg1 - arg3, arg2 - arg3, arg1 + arg3, arg2 + arg3))   /* the circle's box */
                 {
                     var_f24 = -1.0f;
 
@@ -2375,14 +2366,12 @@ s32 stanTestVolume(StandTile **arg0, f32 arg1, f32 arg2, f32 arg3, s32 cdtypes, 
                                 stanSavedColl_tile = NULL;
                                 stanSavedColl_pointI = 0;
                                 stanSavedColl_posData = prop;
-                                #ifndef TARGET_N64
                                 g_portBlockProp = prop;   /* GE_BLOCKDBG provenance - see bondview2.c */
                                 g_portBlockSrc = 2;
                                 g_portBlockTop = sp94; g_portBlockBot = sp90;
                                 g_portBlockLo = arg6; g_portBlockHi = arg5;
                                 g_portBlockGate = sp108;
                                 g_portBlockTick = g_GlobalTimer;
-                                #endif
                             }
                         }
 
@@ -2492,30 +2481,6 @@ StanCollisionResult sub_GAME_7F0B1DDC(StandTile **startTile, f32 x, f32 z, f32 r
         tile = tileStack[visitedCount++];
         pointI = 0;
 
-#ifndef TARGET_N64
-        if (tile == NULL)
-        { /* bring-up (GE_DUMP_BOND): a NULL got into the walk stack -
-           * dump the state so the pushing link is identifiable */
-            extern void ge_dbg_vec(const char *tag, const f32 *v, s32 n);
-            static s32 once;
-            if (once < 4)
-            {
-                f32 v[8];
-                s32 h;
-                once++;
-                v[0] = (f32) visitedCount;
-                v[1] = (f32) cat;
-                v[2] = (f32) (uintptr_t) *startTile;
-                v[3] = (f32) (uintptr_t) standTileStart;
-                for (h = 0; h < 4; h++)
-                {
-                    v[4 + h] = (f32) (uintptr_t) tileStack[h];
-                }
-                ge_dbg_vec("locusnull visited/cat/start/stanbase/s0..s3", v, 8);
-            }
-        }
-#endif
-
         if (callbackA != NULL)
         {
             callbackA(tile, record);
@@ -2550,11 +2515,6 @@ StanCollisionResult sub_GAME_7F0B1DDC(StandTile **startTile, f32 x, f32 z, f32 r
                                     goto next_point;
                                 }
                             }
-#ifdef TARGET_N64
-                            tileStack[cat] = linkedTile;
-                            cat++;
-                            goto next_point;
-#else
                             /* Bound the push: a dense tile area can overflow
                              * the 39-slot stack (the N64 overwrote its own
                              * stack frame). Dropping the link just visits fewer
@@ -2564,7 +2524,6 @@ StanCollisionResult sub_GAME_7F0B1DDC(StandTile **startTile, f32 x, f32 z, f32 r
                                 cat++;
                             }
                             goto next_point;
-#endif
                         }
 
                         stanSavedColl_tile = tile;
@@ -2760,25 +2719,12 @@ s32 stanTileDistanceRelated(StandTile **arg0, f32 arg1, f32 arg2, f32 arg3, stru
 {
     s32 i;
 
-#ifdef TARGET_N64
-    // HACK:
-    for(i=0;;)
-    {
-        ((s32*)arg4)[i+0] = 0;
-        ((s32*)arg4)[i+1] = 0;
-        ((s32*)arg4)[i+2] = 0;
-        ((s32*)arg4)[i+3] = 0;
-        i+=4;
-        if (i>15) break;
-    }
-#else
     /* The original zeroed 64 bytes through this pointer, which only worked with
      * IDO's stack layout and under GCC wiped the caller's locals (crashing
      * Dam). Zero just one record; every caller and callback only uses fields
      * inside it. */
     *arg4 = (struct StandTileLocusCallbackRecord) {0};
     (void) i;
-#endif
 
     // maybe something like:
     /*
@@ -2816,12 +2762,8 @@ void stanGetTileOrderedPointWorldPos(StandTile *tile, s32 pointnum, coord3d *out
     StandTilePoint *point;
     f32 scale;
 
-#ifdef TARGET_N64
-    pointnum = tile->tail.half >> (8 - (pointnum * 4));
-#else
     /* the mask lands at the array index below - only the shift flips */
     pointnum = tile->tail.half >> (12 - (8 - (pointnum * 4)));
-#endif
 
     point = &tile->points[pointnum & 0xf];
 
@@ -2882,13 +2824,13 @@ void stanGetMoveBondCollisionTiles(StandTile **tile1, StandTile **tile2, coord3d
                             stanGetTileOrderedPointWorldPos(
                                 linktile,
                                 ((j >> 2) + k) % 3,
-                                (coord3d *)((intptr_t)coords + (((j + k) & 3) * 0xc)));
+                                (coord3d *)((u8 *)coords + (((j + k) & 3) * 0xc)));
                         }
 
                         stanGetTileOrderedPointWorldPos(
                             curtileStore,
                             curtilePointI,
-                            (coord3d *)((intptr_t)coords + (((j + 3) & 3) * 0xc)));
+                            (coord3d *)((u8 *)coords + (((j + 3) & 3) * 0xc)));
 
                         j++;
 
@@ -3196,7 +3138,6 @@ f32 stanGetPositionYValue(StandTile *tile, f32 p_x, f32 p_z)
     s32 temp_t6;
     s32 temp_t7;
 
-#ifndef TARGET_N64
     /* Some pads (including MP spawn pads) have no stan tile; the N64 read
      * garbage through the NULL tile, which crashes on PC. Return ground level 0
      * instead; the setup lint already flags these pads at load. */
@@ -3204,7 +3145,6 @@ f32 stanGetPositionYValue(StandTile *tile, f32 p_x, f32 p_z)
     {
         return 0.0f;
     }
-#endif
 
     p_x *= level_scale;
     temp_t6 = STAN_MID_NIB(tile->tail.half, 8);
@@ -3243,7 +3183,6 @@ f32 stanGetPositionYValue(StandTile *tile, f32 p_x, f32 p_z)
 
 void copy_tile_RGB_as_24bit(StandTile *tile, f32 p_x, f32 p_z, u8 *rtn)
 {
-#ifndef TARGET_N64
     /* LAME-PAD class (see stanGetPositionYValue): the MP spawn's NULL
      * stan reaches the tile-colour read too - neutral white instead of
      * an AV. */
@@ -3252,7 +3191,6 @@ void copy_tile_RGB_as_24bit(StandTile *tile, f32 p_x, f32 p_z, u8 *rtn)
         rtn[0] = rtn[1] = rtn[2] = 0xFF;
         return;
     }
-#endif
     u8 B = STAN_MID_NIB(tile->mid.half, 8);
     u8 C = STAN_MID_NIB(tile->mid.half, 4);
     u8 D = STAN_MID_NIB(tile->mid.half, 0);
@@ -3438,9 +3376,7 @@ struct StandTilePoint *stanMatchTileName(char *id)
     u8 stanIdLo;
     s16 tmp;
 
-#ifndef TARGET_N64
     g_PortHwWork[PORTHW_MATCH_CALLS]++;
-#endif
     if (*id == '\0') {
         return NULL;
     }
@@ -3449,50 +3385,8 @@ struct StandTilePoint *stanMatchTileName(char *id)
 
     tile = stan_prefix->ptr_firstroom;
 
-#ifndef TARGET_N64
-    { /* bring-up (GE_DUMP_BOND, once): what does the matcher's walk
-       * actually see - first ids, walk length, terminator address. */
-        extern void ge_dbg_vec(const char *tag, const f32 *v, s32 n);
-        static s32 once;
-        if (!once) {
-            StandTilePoint *t = tile;
-            s32 walked = 0;
-            f32 v[8];
-            once = 1;
-            v[0] = (f32) (uintptr_t) t;
-            v[1] = (f32) ((StandTile *) t)->id;
-            while (*(u32 *) t != 0 && walked < 100000) {
-                s16 h = t->link;
-                walked++;
-                t = (StandTilePoint *) ((u8 *) t + list_of_tilesizes[STAN_PTCOUNT(h)]);
-            }
-            v[2] = (f32) walked;
-            v[3] = (f32) (uintptr_t) t;
-            v[4] = (f32) sizeof(StandTilePoint);
-#ifdef __APPLE__ /* clang's sanitizer reports a member access through a null pointer */
-            v[5] = (f32) offsetof(StandTilePoint, link);
-            v[6] = (f32) offsetof(StandTile, points);
-#else
-            v[5] = (f32) (uintptr_t) &(((StandTilePoint *) 0)->link);
-            v[6] = (f32) (uintptr_t) &(((StandTile *) 0)->points);
-#endif
-            v[7] = (f32) (u16) tile->link;
-            ge_dbg_vec("stanmatch start/id0/walked/end/szpt/offlink/offpts/link0", v, 8);
-        }
-    }
-#endif
-
     while (*(u32 *)tile != 0) {
-#ifndef TARGET_N64
         g_PortHwWork[PORTHW_MATCH_STEPS]++;
-#endif
-#ifdef TARGET_N64
-        if ((u16)tile->x == stanIdHi) {
-            if (*((u8 *)&tile->y) == stanIdLo) {
-                return tile;
-            }
-        }
-#else
         /* Read the id bitfield, not the big-endian byte positions the N64 used:
          * on little-endian those bytes hold the wrong bits. Otherwise no tile
          * ever matches and every pad resolves to a NULL stan. */
@@ -3503,7 +3397,6 @@ struct StandTilePoint *stanMatchTileName(char *id)
                 return tile;
             }
         }
-#endif
 
         tmp = tile->link;
         tile = (StandTilePoint *)((u8 *)tile +
@@ -3549,7 +3442,6 @@ void stanDetermineEOF(struct StanPrefixRecord *file /* canonically r */, s32 ori
     u8 *tileSizes;
     
     delta = ((intptr_t) newBase) - origBase;
-#ifndef TARGET_N64
     /* PC: compiled-in stan files already hold real pointers, so the
      * offset-to-pointer rebase must be zero or every room pointer is doubled. A
      * zero delta also makes stage reloads safe to repeat. */
@@ -3567,7 +3459,6 @@ void stanDetermineEOF(struct StanPrefixRecord *file /* canonically r */, s32 ori
         printf("ge: stanDetermineEOF: NULL ptr_firstroom (missing stan asset?) hdr=%p\n",
                (void *) file);
     }
-#endif
     stan_prefix = file;
     
     #ifdef DEBUG
@@ -3580,25 +3471,11 @@ void stanDetermineEOF(struct StanPrefixRecord *file /* canonically r */, s32 ori
     newBase = list_of_tilesizes;
     roomPtr = (void **)&file->ptr_firstroom;
     
-#ifdef TARGET_N64
-    if (file->ptr_firstroom != NULL)
-    {
-        do
-        {
-            *roomPtr = (void *) ((s32) (*roomPtr) + delta);
-            roomPtr++;
-        }
-        while (*roomPtr != NULL);
-    }
-
-    tile = (StandTile *) (roomPtr + ((0, 1)));
-#else
     /* The file is the packed image, whose room slots are already real pointers,
      * so the N64 offset-promotion loop is skipped. Running it over real heap
      * pointers could mangle any whose low 16 bits are zero. */
     (void) roomPtr;
     tile = (StandTile *) ptr_firstroom_0;
-#endif
     
     if ((*(s32 *) tile) != 0)
     {
@@ -3608,26 +3485,6 @@ void stanDetermineEOF(struct StanPrefixRecord *file /* canonically r */, s32 ori
 
             // Fake but required for matching.
             if (tile->tail.half);
-
-#ifndef TARGET_N64
-            { /* bring-up (GE_DUMP_BOND): tile-walk stride audit - print the
-               * first steps so a desync against the generated tile symbols
-               * is visible immediately. */
-                extern void ge_dbg_vec(const char *tag, const f32 *v, s32 n);
-                static s32 steps;
-                if (steps < 8) {
-                    f32 v[10];
-                    s32 h;
-                    steps++;
-                    v[0] = (f32) (uintptr_t) tile;
-                    v[1] = (f32) ((u8 *) list_of_tilesizes)[STAN_PTCOUNT(tile->tail.half)];
-                    for (h = 0; h < 8; h++) {
-                        v[2 + h] = (f32) ((u16 *) tile)[h];
-                    }
-                    ge_dbg_vec("stanwalk addr/step/h0..h7", v, 10);
-                }
-            }
-#endif
 
             tile = (StandTile *)((intptr_t)tile
                 + (tileSizes = newBase)[STAN_PTCOUNT(tile->tail.half)]);

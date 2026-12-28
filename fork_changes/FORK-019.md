@@ -488,7 +488,7 @@ passes the title itself.
 [Dam navigation](../web/tools/native-game-audit.mjs),
 [the worker's sound](../port/src/audio_pc.c),
 [format](../port/include/port_icon_cache_format.h),
-[capture](../port/fast3d/gfx_sdl2.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
+[capture](../port/fast3d/gfx_sdl3.cpp), [renderer](../port/fast3d/gfx_pc.cpp),
 [startup](../port/src/main.c), [HUD](../port/src/port_hud.c),
 [guide](../scripts/port/weapon_icons.md),
 [progress model](../port/src/port_icon_progress.c),

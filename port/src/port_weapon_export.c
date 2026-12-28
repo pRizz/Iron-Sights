@@ -133,7 +133,7 @@ Gfx *portWeaponExportDraw(Gfx *gdl)
     white = capture == 2 || capture == 4;
     /* Capture names are assigned when this list executes, so queued simulation
      * frames cannot mislabel a weapon's pixels. */
-    gdl->words.w0 = (u32)0x4f << 24;
+    gdl->words.w0 = (u32)0x72 << 24; /* G_WEAPON_EXPORT_EXT */
     gdl->words.w1 = (icon << 8) | (white << 4) | capture;
     gdl++;
     gdl = sub_GAME_7F0A6EE8(gdl);

@@ -19,7 +19,7 @@ CMAKE_TOOLCHAIN_FILE:FILEPATH=/home/dev/project/cmake/mingw-i686.cmake
 CMAKE_C_COMPILER:FILEPATH=/usr/bin/i686-w64-mingw32-gcc
 GE_VIDEO:BOOL=ON
 GE_ROMDATA_FALLBACK:BOOL=OFF
-SDL2_MINGW_ROOT:PATH=/home/dev/sdl2-mingw/SDL2-2.30.11/i686-w64-mingw32
+SDL3_MINGW_ROOT:PATH=/home/dev/sdl3-mingw/SDL3-3.4.18/i686-w64-mingw32
 MIDAS_SENTRY_INCLUDE_DIR:PATH=/home/dev/project/build_win/sentry-runtime/include
 MIDAS_SENTRY_DSN:STRING=
 CMAKE_HOME_DIRECTORY:INTERNAL=/home/dev/project
@@ -120,13 +120,13 @@ class InstallTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             # Arrange
             source, destination = Path(folder)/'tree', Path(folder)/'main'
-            for name, data in (('IronSights.exe', b'new'), ('SDL2.dll', b'same'), ('Data/shaders_base.txt', b'x')):
+            for name, data in (('IronSights.exe', b'new'), ('SDL3.dll', b'same'), ('Data/shaders_base.txt', b'x')):
                 (source/name).parent.mkdir(parents=True, exist_ok=True)
                 (source/name).write_bytes(data)
             (source/'midas.ini').write_bytes(b'tree settings')
             destination.mkdir()
             (destination/'IronSights.exe').write_bytes(b'old')
-            (destination/'SDL2.dll').write_bytes(b'same')
+            (destination/'SDL3.dll').write_bytes(b'same')
             (destination/'midas.ini').write_bytes(b'player settings')
             # Act
             plan = wb.install_plan(source, destination)

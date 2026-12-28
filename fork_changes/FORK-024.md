@@ -493,7 +493,7 @@ Existing native and asset ownership contracts continue to apply.
 [native symbol/segment adapters](../port/src/segments.c),
 [scheduler](../port/src/pcsched.c), [startup](../port/src/main.c),
 [GL backend](../port/fast3d/gfx_opengl.cpp),
-[SDL backend](../port/fast3d/gfx_sdl2.cpp),
+[SDL backend](../port/fast3d/gfx_sdl3.cpp),
 [keyboard/controller startup](../port/src/input_pc.c),
 [bank reset](../src/game/image_bank.c), [bank objects](../assets/oddtextures.c),
 [model ABI](../src/game/model.c), [vertex callback](../src/game/chr.c),

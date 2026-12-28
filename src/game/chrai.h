@@ -168,7 +168,10 @@ Rotate Image:
 
 #define SFX_RELATED_LEN 8
 #ifdef TARGET_N64
-#define MAX_PROPS 600
+/* PC: an expanded mod places more objects than retail's 600 (Goldfinger's
+ * Dam: the 628th object found no prop and its model was never made) - its
+ * own code grows the pool in the expansion pak; here memory is free */
+#define MAX_PROPS 2048
 #else
 /* Visual Dead Bodies Kept (FORK-114): the prop pool, the run-time hat slots
  * and the on-screen list are sized for its largest level. A stage uses only
@@ -197,6 +200,10 @@ Rotate Image:
 #define MAX_HAT_SLOTS (portDeadBodiesHatSlots() + portReinforcementsHatSlots())   /* FORK-114, FORK-081: this stage's */
 #define HAT_SLOTS_LEN (PORT_HAT_SLOTS_STOCK + PORT_DEAD_BODIES_MOST_SLOTS + PORT_REINFORCEMENTS_MOST_HATS)
 #endif
+#define VANILLA_WEAPON_SLOTS 30
+#define VANILLA_HAT_SLOTS 10
+extern s32 g_PortWeaponSlots;   /* propobj.c: live pool sizes (see above) */
+extern s32 g_PortHatSlots;
 #define MAX_AMMO_CRATES 20
 #define PROJECTILES_ARR_MAX 20
 #define PROXIMITYARRMAX 30 /*canonical name for max mines*/

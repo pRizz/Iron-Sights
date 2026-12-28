@@ -93,7 +93,7 @@ stay as they were. Review sheets and captures are ROM-derived and stayed local
 
 **Sources:** [generator](../scripts/port/generate_weapon_icons.py),
 [export harness](../port/src/port_weapon_export.c), [model drawing](../src/game/gunfire.c),
-[capture backend](../port/fast3d/gfx_sdl2.cpp), [image renderer](../port/fast3d/gfx_pc.cpp),
+[capture backend](../port/fast3d/gfx_sdl3.cpp), [image renderer](../port/fast3d/gfx_pc.cpp),
 [icon sampler](../port/fast3d/gfx_opengl.cpp), [icon cache](../port/fast3d/weapon_cache.cpp),
 [packet decoder](../port/include/port_icon_decode.h),
 [embedded pack](../port/src/port_weapon_images.c), [build wiring](../CMakeLists.txt).

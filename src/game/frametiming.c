@@ -1,8 +1,10 @@
 #include <ultra64.h>
+#include "port_util.h" /* portEnv*: cached environment switches */
 #include "frametiming.h"
 #ifndef TARGET_N64
 #include "port_lockstep.h" /* LP64-006: a frame is one field at 60 Hz in lockstep */
 #endif
+#include "port_game.h"
 
 // data
 s32 lastFrameCounter = -1;
@@ -29,7 +31,6 @@ u32 copy_of_osgetcount_value_0 = 0;
 u32 copy_of_osgetcount_value_1 = 0;
 s32 frameDelay = 1; //usually 1
 
-#ifndef TARGET_N64
 /* ---- GE_TICKHZ: sub-field simulation ticks -----------------------------
  *
  * GE_TICKHZ=120 runs the game loop twice per video field while keeping the
@@ -87,8 +88,6 @@ static s32 portTickMaxStep(void)
     static s32 cap = -1;
     if (cap < 0)
     {
-        extern char *getenv(const char *);
-        extern int atoi(const char *);
         const char *e = getenv("GE_TICKMAXSTEP");
         cap = (e && *e) ? atoi(e) : 8;
         if (cap < 0) cap = 0;
@@ -102,13 +101,7 @@ static s32 portTickMaxStep(void)
 static s32 portTickCarryOff(void)
 {
     static s32 off = -1;
-    if (off < 0)
-    {
-        extern char *getenv(const char *);
-        const char *e = getenv("GE_NOTICKCARRY");
-        off = (e != NULL && e[0] != '\0' && e[0] != '0') ? 1 : 0;
-    }
-    return off;
+    return portEnvTruthy("GE_NOTICKCARRY", &off);
 }
 s32 portTickCadence = 1;
 
@@ -144,13 +137,8 @@ void portTickSetHz(s32 hz)
  */
 s32 portTickHz(void)
 {
-    extern char *getenv(const char *);
-    extern long strtol(const char *, char **, int);
-    extern s32 g_ramromRecordFlag;
-
     if (portTickHzCache < 0)
     {
-        extern int printf(const char *, ...);
         const char *env = getenv("GE_TICKHZ");
         s32 hz = (env != NULL) ? (s32) strtol(env, NULL, 0)
                : (portTickCfgHz >= 0) ? portTickCfgHz
@@ -182,6 +170,7 @@ s32 portTickHz(void)
     {
         return 60;
     }
+
 
     return portTickHzCache;
 }
@@ -262,8 +251,6 @@ s32 portGunbarrelBloodDiv(void)
     static s32 d = -1;
     if (d < 0)
     {
-        extern char *getenv(const char *);
-        extern int atoi(const char *);
         const char *e = getenv("GE_INTROBLOOD");
         d = (e != NULL && e[0] != '\0') ? atoi(e) : 2; /* DEFAULT 2 = half-speed drip (matches the
                                                         * original) */
@@ -342,7 +329,6 @@ u32 portTickGateCounts(void)
  */
 s32 portSmoothOn(void)
 {
-    extern char *getenv(const char *);
     static s32 cache = -1;
 
     if (cache < 0)
@@ -359,7 +345,6 @@ s32 portSmoothOn(void)
     /* Demo playback replays integer field deltas; keep it on the vanilla
      * loops so replay stays bit-identical at every tickhz. */
     {
-        extern s32 get_is_ramrom_flag(void);
         return get_is_ramrom_flag() == 0;
     }
 }
@@ -371,9 +356,6 @@ s32 portSmoothOn(void)
  */
 f32 portAnimTicks(void)
 {
-    extern s32 g_ClockTimer;
-    extern f32 g_GlobalTimerDelta;
-
     if (portSmoothOn())
     {
         return g_GlobalTimerDelta;
@@ -399,7 +381,6 @@ f32 portTickFieldPhase(void)
  */
 f32 portRenderFieldPhase(void)
 {
-    extern f32 g_GlobalTimerDelta;
     static f32 held;
 
     if (!portSmoothOn())
@@ -427,7 +408,6 @@ f32 portRenderFieldPhase(void)
  */
 void portLagStep(f32 *x, f32 d, f32 in, f32 delta)
 {
-    extern float powf(float, float);
     s32 n = (s32) delta;
 
     if (delta <= 0.0f)
@@ -464,7 +444,6 @@ void portDecayStep(f32 *x, f32 d, f32 delta)
 {
     portLagStep(x, d, 0.0f, delta);
 }
-#endif
 
 
 /**
@@ -482,7 +461,6 @@ void store_osgetcount(void)
  *
  * @param deltaFrames The number of frames to add to the current frame counter.
  */
-#ifndef TARGET_N64
 extern u32 g_PortHwChrsTicked; /* chr.c */
 u32 g_PortHwChrsLast;          /* the previous tick's count (GE HW pacing / GE_HWCAL) */
 
@@ -498,12 +476,17 @@ u32 g_PortHwChrsLast;          /* the previous tick's count (GE HW pacing / GE_H
  * (1.0 = the fit); GE_HWDBG=1 prints it once a second. */
 #include "../../port/fast3d/gfx_api.h"
 #include "romdata.h"
-extern s32 get_is_ramrom_flag(void);
-extern s32 g_ramromRecordFlag;
 static s32 portTickHwPaceFlag;
 void portTickSetHwPace(s32 on)
 {
     portTickHwPaceFlag = on;
+}
+/* The raw tickhz=hw setting, whatever the stage / demo / menu state: the
+ * renderer keeps the fill estimate up while this is on (gfx_pc.cpp gfx_run),
+ * so the frame portTickHwPace() turns true on already has its numbers. */
+s32 portTickHwPaceWanted(void)
+{
+    return portTickHwPaceFlag;
 }
 s32 portTickHwPace(void)
 {
@@ -511,8 +494,6 @@ s32 portTickHwPace(void)
      * hardware pacing applies only in a stage, outside the watch menu. The
      * model's fixed cost alone is two fields, which made menus run at 30 and
      * slowed their mouse and timers. */
-    extern s32 portStageRunning(void);
-    extern s32 portWatchMenuUp(void);
 
     return portTickHwPaceFlag && g_ramromRecordFlag == 0 && get_is_ramrom_flag() == 0
         && portStageRunning() && !portWatchMenuUp();
@@ -539,10 +520,6 @@ s32 portHwLoadWanted(void)
  * vehicles): on for a tick under two fields, never under Hardware pacing or in a demo. */
 s32 portFastTickFixOn(void)
 {
-    extern f32 g_GlobalTimerDelta;
-    extern s32 g_ramromPlayBackFlag;
-    extern s32 get_recording_ramrom_flag(void);
-
     return g_GlobalTimerDelta > 0.0f && g_GlobalTimerDelta < 2.0f && !portTickHwPaceFlag
         && get_is_ramrom_flag() == 0 && g_ramromPlayBackFlag == 0
         && get_recording_ramrom_flag() == 0 && g_ramromRecordFlag == 0;
@@ -587,9 +564,6 @@ static u32 sHwStageRomBytes; /* cart bytes read during it */
 extern s32 portClassicHitches(void);   /* video.c: the CLASSIC sheet's Load Hitches row */
 static void portHwLoadInit(void)
 {
-    extern char *getenv(const char *);
-    extern double atof(const char *);
-
     if (sHwLoadScale < 0.0f)
     {
         const char *e = getenv("GE_HWLOAD");
@@ -617,7 +591,6 @@ static void portHwChargeLoad(u32 romBytes, s32 compressed, s32 yieldToModel)
         return;
     }
     {
-        extern int printf(const char *, ...);
         f32 us = 174.0f + 0.2025f * (f32) romBytes;
         f32 ms;
 
@@ -661,7 +634,6 @@ void portHwNoteFile(s32 index)
     {
         if (sHwLoadDbg)
         {
-            extern int printf(const char *, ...);
             printf("ge: hwload: file %s\n", f->name);
         }
         portHwChargeLoad(f->size, f->compressed, 0);
@@ -783,7 +755,6 @@ void portHwTexDecoded(s32 texnum, s32 zlib, s32 lod, s32 explicitlods)
     sHwLoadMs += us * 0.001f * sHwLoadScale;
     if (sHwLoadDbg)
     {
-        extern int printf(const char *, ...);
         printf("ge: hwload: texture %d method %d %dx%d -> %.2f ms decode\n", texnum, method, sTexInfoW, sTexInfoH,
                us * 0.001f);
     }
@@ -892,8 +863,6 @@ void portHwLoadStageBegin(void)
 }
 void portHwLoadStageLoaded(void)
 {
-    extern char *getenv(const char *);
-
     sHwInStageLoad = 0;
     portHwLoadInit();
     if (portTickHwPace() && portClassicHitches())
@@ -902,7 +871,6 @@ void portHwLoadStageLoaded(void)
 
         if (getenv("GE_HWDBG") != NULL)
         {
-            extern int printf(const char *, ...);
             printf("ge: hwpace: stage load cart+decode %.1f ms, setup cpu %.1f ms (match %u/%u, nearest %u/%u/%u, "
                    "guards %u, objects %u, textures %u, cart %u KB)\n",
                    sHwLoadMs, cpu, g_PortHwWork[PORTHW_MATCH_CALLS], g_PortHwWork[PORTHW_MATCH_STEPS],
@@ -916,7 +884,6 @@ void portHwLoadStageLoaded(void)
     sHwLoadMs = 0.0f;
     if (sHwStageLoadMs > 0.0f && getenv("GE_HWDBG") != NULL)
     {
-        extern int printf(const char *, ...);
         printf("ge: hwpace: stage load %.1f ms\n", sHwStageLoadMs);
     }
 }
@@ -934,9 +901,6 @@ static f32 portHwTakeLoadMs(void)
 }
 s32 portHwPaceFields(void)
 {
-    extern char *getenv(const char *);
-    extern double atof(const char *);
-    extern int printf(const char *, ...);
     static u32 lastFrame = 0xffffffffu;
     static s32 lastFields = 1;
     static f32 scale = -1.0f;
@@ -981,7 +945,6 @@ s32 portHwPaceFields(void)
     }
     return lastFields;
 }
-#endif
 #ifndef TARGET_N64
 /** GE_FIXEDTICK or GE_LOCKSTEP is set: the capture harness's fixed one field per frame. */
 static s32 portFixedTick(void)
@@ -998,11 +961,8 @@ static s32 portFixedTick(void)
 #endif
 void updateFrameCounters(s32 deltaFrames)
 {
-#ifndef TARGET_N64
     g_PortHwChrsLast = g_PortHwChrsTicked;
     g_PortHwChrsTicked = 0;
-#endif
-#ifndef TARGET_N64
     /* GE_FIXEDTICK=1 (capture harness): advance the sim exactly one field per
      * rendered frame, so two runs of the same scene stay frame-for-frame
      * comparable for pixel diffs. The game runs in slow motion when rendering
@@ -1011,7 +971,6 @@ void updateFrameCounters(s32 deltaFrames)
     {
         deltaFrames = 1;
     }
-#endif
 
     copy_of_osgetcount_value_0 = (s32) copy_of_osgetcount_value_1;
     copy_of_osgetcount_value_1 = osGetCount();
@@ -1034,7 +993,6 @@ void updateFrameCounters(s32 deltaFrames)
     isFrameCounterOdd = (s32) (currentFrameCounter & 1);
     halfMinusPreviousCounter = (s32) (halfFrameCounter - previousFrameCounter);
 
-#ifndef TARGET_N64
     /* Default: the float delta IS the integer delta. waitForNextFrame
      * overwrites it immediately after this call when sub-ticking; demo
      * playback (ramromreplay.c) calls straight in here and keeps the
@@ -1045,11 +1003,10 @@ void updateFrameCounters(s32 deltaFrames)
     {
         portTickCadence = deltaFrames;
     }
-#endif
 }
 
 
-#ifndef TARGET_N64
+
 /**
  * DELTA SMOOTHING for the sub-field path.
  *
@@ -1073,7 +1030,6 @@ void updateFrameCounters(s32 deltaFrames)
  */
 static f32 portTickSmoothElapsed(f32 measured)
 {
-    extern char *getenv(const char *);
     static s32 on = -1;
     static f32 ema = 0.0f;      /* estimated tick period, counts */
     static f32 bank = 0.0f;     /* wall time owed to the sim, counts (+ = sim behind) */
@@ -1136,7 +1092,6 @@ static f32 portTickSmoothElapsed(f32 measured)
 
     return (used > 0.0f) ? used : measured;
 }
-#endif
 
 /**
  * Waits until the appropriate time has passed before updating the frame counters.
@@ -1146,7 +1101,6 @@ void waitForNextFrame(void) //maybe WaitForTick
 {
   u32 nextFrameTime; //next frame time?
 
-#ifndef TARGET_N64
   /* GE_FIXEDTICK (FORK-022's review gallery): every frame is exactly one field, with
    * no wait for the clock, so a capture's game time follows the frames drawn
    * rather than real time and an unpaced capture (GE_NOSLEEP) runs as fast as
@@ -1193,9 +1147,6 @@ void waitForNextFrame(void) //maybe WaitForTick
       { /* GE_TICKDBG=1: once a second, print the spread of the measured
          * per-tick delta (raw) and of the smoothed delta the sim gets (used),
          * in fields. */
-          extern char *getenv(const char *);
-          extern int printf(const char *, ...);
-          extern float sqrtf(float);
           static s32 dbg = -1;
           static u32 acc_counts;
           static s32 n;
@@ -1252,9 +1203,7 @@ void waitForNextFrame(void) //maybe WaitForTick
       }
       return;
   }
-#endif
 
-#ifndef TARGET_N64
   /* Classic 60Hz path below 60fps: credit whole fields but carry the
    * leftover fraction to the next tick, so game speed matches real time
    * instead of drifting with frame rate. The spin below keeps every tick at
@@ -1268,6 +1217,12 @@ void waitForNextFrame(void) //maybe WaitForTick
       do {
           now = osGetCount();
           elapsed = now - copy_of_osgetcount_value_1;
+          if (portTickFieldAccum + elapsed < PORT_TICK_FIELD_COUNTS * (u32) frameDelay)
+          {   /* sleep through most of the wait (pcsched.c); the spin still
+               * ends on the same test */
+
+              portTickSleepCounts(PORT_TICK_FIELD_COUNTS * (u32) frameDelay - (portTickFieldAccum + elapsed));
+          }
       } while (portTickFieldAccum + elapsed < PORT_TICK_FIELD_COUNTS * (u32) frameDelay);
 
       frameDelay = 1;
@@ -1291,7 +1246,6 @@ void waitForNextFrame(void) //maybe WaitForTick
       copy_of_osgetcount_value_1 = now;
       return;
   }
-#endif
 
   do {
     #ifdef REFRESH_PAL
@@ -1302,13 +1256,11 @@ void waitForNextFrame(void) //maybe WaitForTick
   } while (nextFrameTime < frameDelay);
 
   frameDelay = 1;
-#ifndef TARGET_N64
   /* tickhz=60 arm of the stall cap above (same policy, same knob). */
   if (portTickMaxStep() > 0 && nextFrameTime > (u32) portTickMaxStep())
   {
       nextFrameTime = (u32) portTickMaxStep();
   }
-#endif
   updateFrameCounters(nextFrameTime);
 }
 

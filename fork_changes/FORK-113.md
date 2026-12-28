@@ -347,7 +347,7 @@ and off the window on its right.
 [Dear ImGui](../tools/pose_lab/third_party/imgui/VENDORED.md),
 [launcher](../scripts/port/pose_lab.py), [guide](../scripts/port/pose_lab.md),
 hooks in [ads_hands.c](../port/src/ads_hands.c), [joy_port.c](../port/src/joy_port.c),
-[gunfire.c](../src/game/gunfire.c), [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp),
+[gunfire.c](../src/game/gunfire.c), [gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp),
 [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp) and
 [CMakeLists.txt](../CMakeLists.txt); tests
 [test_pose_lab.sh](../scripts/port/test_pose_lab.sh) with

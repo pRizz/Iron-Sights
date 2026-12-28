@@ -19,7 +19,7 @@ static void testHudVectorWholeWords(void)
     end = portHudReticleDashed(list, 12.5f, -3.0f, 2.0f, 0.75f, 0x11223344u, 1.5f);
     /* Assert: four commands; the opcode word, then whole words holding each float. */
     assert(end == list + 4);
-    assert(list[0].words.w0 == (((uintptr_t) 0x4e << 24) | 8));
+    assert(list[0].words.w0 == (((uintptr_t) 0x71 << 24) | 8));
     assert(list[0].words.w1 == 0x11223344u);
     for (i = 0; i < 6; i++) {
         const uintptr_t word = i % 2 ? list[1 + i / 2].words.w1 : list[1 + i / 2].words.w0;
@@ -51,12 +51,12 @@ static void testHudRingEndWords(void)
     end = portHudReticle(end, 1.0f, 2.0f, 1.0f, 1.0f, 0xff3a32dcu, FALSE);
     /* Assert: shape 2 with its ends and weight in the third float pair; shape 1 with its weight */
     assert(end == list + 8);
-    assert(list[0].words.w0 == (((uintptr_t) 0x4e << 24) | 2));
+    assert(list[0].words.w0 == (((uintptr_t) 0x71 << 24) | 2));
     bits[0] = (u32) list[3].words.w0; bits[1] = (u32) list[3].words.w1;
     memcpy(ends, bits, sizeof(ends));
     assert(ends[0] == 16.0f && ends[1] == 1.5f);   /* round inside, pointed outside, shaded: 1 + 3*2 + 9 */
     assert(list[3].words.w0 == bits[0] && list[3].words.w1 == bits[1]);   /* whole words at 64 bits */
-    assert(list[4].words.w0 == (((uintptr_t) 0x4e << 24) | 1));
+    assert(list[4].words.w0 == (((uintptr_t) 0x71 << 24) | 1));
     bits[0] = (u32) list[7].words.w0; bits[1] = (u32) list[7].words.w1;
     memcpy(ends, bits, sizeof(ends));
     assert(ends[0] == 9.0f && ends[1] == 0.5f);    /* the cross has no end styles; its shading is the nine */
@@ -110,7 +110,7 @@ static void testHitMarkerWholeWords(void)
     end = phHitMarker(list, expected[0], expected[1], 0xf1f5f9ffu);
     /* Assert: two commands; the opcode word, then whole words holding x and y. */
     assert(end == list + 2);
-    assert(list[0].words.w0 == ((uintptr_t) 0x4d << 24));
+    assert(list[0].words.w0 == ((uintptr_t) 0x70 << 24));
     assert(list[0].words.w1 == 0xf1f5f9ffu);
     if (list[1].words.w0 != bits[0] || list[1].words.w1 != bits[1]) {
         fprintf(stderr, "test_hud: hit marker words are %#llx %#llx, expected %#x %#x\n",

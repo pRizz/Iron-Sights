@@ -1,6 +1,8 @@
 #include <ultra64.h>
 #include <debugmenu.h>
 #include "debugmenu_handler.h"
+/* PORT: these declare functions this file called undeclared (implicit int on 64-bit) */
+#include "debugmenu.h"
 
 #if defined(LEFTOVERDEBUG)
 // data

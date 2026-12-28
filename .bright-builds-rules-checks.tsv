@@ -8,7 +8,7 @@ file-lengths	include/PR/os.h	Pre-adoption cdd6b5f baseline: 1041 lines. Inherite
 file-lengths	include/PR/rcp.h	Pre-adoption cdd6b5f baseline: 881 lines. Inherited SDK/game declarations; preserve public layouts and upstream correspondence.
 file-lengths	port/fast3d/gfx_opengl.cpp	Pre-adoption cdd6b5f baseline: 3121 lines. Existing port/render integration; split only with focused behavioral and render validation.
 file-lengths	port/fast3d/gfx_pc.cpp	Pre-adoption cdd6b5f baseline: 8267 lines. Existing port/render integration; split only with focused behavioral and render validation.
-file-lengths	port/fast3d/gfx_sdl2.cpp	Pre-adoption cdd6b5f baseline: 1177 lines. Existing port/render integration; split only with focused behavioral and render validation.
+file-lengths	port/fast3d/gfx_sdl3.cpp	Upstream 1.1.0's window layer, which replaced gfx_sdl2.cpp (FORK-148): 2148 lines at 9b25caee. Inherited; preserve upstream correspondence.
 file-lengths	port/fast3d/glad/	Vendored generated GL loader and declarations; preserve upstream layout.
 file-lengths	port/fast3d/third_party/picojson/	Unmodified pinned picojson header with BSD license; preserve upstream layout and update from its source.
 file-lengths	port/fast3d/third_party/puff/	Unmodified puff 2.3 (zlib license) from zlib v1.3.1, decoding the open font atlas; preserve upstream layout and update from its source.
@@ -104,3 +104,29 @@ file-lengths	tools/gzipsrc/	Vendored gzip implementation; preserve upstream layo
 file-lengths	tools/ido5.3_recomp/	Vendored IDO recompilation toolchain and Rabbitizer dependency; maintain through upstream tool updates.
 file-lengths	tools/mktex/src/libpdtex/reader.c	Pre-adoption cdd6b5f baseline: 877 lines. Existing upstream tooling; restructure in a dedicated verified maintenance change.
 file-lengths	tools/report/objectives.h	Pre-adoption cdd6b5f baseline: 814 lines. Existing upstream tooling; restructure in a dedicated verified maintenance change.
+file-lengths	port/fast3d/gfx_cc_glsl.cpp	New in upstream 1.1.0 (FORK-148): 786 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/fast3d/gfx_gl_state.h	New in upstream 1.1.0 (FORK-148): 686 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/fast3d/gfx_pc_internal.h	New in upstream 1.1.0 (FORK-148): 668 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/include/port_game.h	New in upstream 1.1.0 (FORK-148): 834 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/cartconst.c	New in upstream 1.1.0 (FORK-148): 1476 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/crash_handlers.c	New in upstream 1.1.0 (FORK-148): 959 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/game_chrtable.c	New in upstream 1.1.0 (FORK-148): 640 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/harness_launch.c	New in upstream 1.1.0 (FORK-148): 846 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/harness_level.c	New in upstream 1.1.0 (FORK-148): 661 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_assign.c	New in upstream 1.1.0 (FORK-148): 1685 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_kbm.c	New in upstream 1.1.0 (FORK-148): 1493 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_layouts.c	New in upstream 1.1.0 (FORK-148): 956 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_mouse.c	New in upstream 1.1.0 (FORK-148): 742 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_names.c	New in upstream 1.1.0 (FORK-148): 938 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_rebind.c	New in upstream 1.1.0 (FORK-148): 971 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/input_tools.c	New in upstream 1.1.0 (FORK-148): 707 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/port_save.c	New in upstream 1.1.0 (FORK-148): 672 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/port_weak_defaults.c	New in upstream 1.1.0 (FORK-148): 1125 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/romdata_tables.c	New in upstream 1.1.0 (FORK-148): 1452 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/romfile_model.c	Upstream 1.1.0 grew it (FORK-148): 986 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/romfile_setup.c	Upstream 1.1.0 grew it (FORK-148): 876 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	port/src/video_kbm.c	New in upstream 1.1.0 (FORK-148): 2004 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	scripts/port/gen_cdata_maps.py	New in upstream 1.1.0 (FORK-148): 671 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	src/game/objecthandler_2.c	Upstream 1.1.0 grew it (FORK-148): 638 lines at 9b25caee. Inherited; preserve upstream correspondence.
+file-lengths	src/game/ups_menus_front.c	The fork's menus cut from front.c and carried while upstream 1.1.0 has none (FORK-148, UPS-002 decision 1); removed when the menus are put back, before the stage is done.
+file-lengths	src/game/ups_menus_options.c	The fork's menus cut from options.c and carried while upstream 1.1.0 has none (FORK-148, UPS-002 decision 1); removed when the menus are put back, before the stage is done.

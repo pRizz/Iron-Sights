@@ -1,14 +1,13 @@
 #include <ultra64.h>
 #include "mema.h"
 #include "deb.h"
+#include "port_game.h"
 
-#ifndef TARGET_N64
 #include <inttypes.h> /* PRIxPTR: the traces print whole addresses */
 #include <stdio.h>  /* GE_ROOM_AUDIT heap validation (see bg.c) */
 #include <stdlib.h>
 #include "port_pools.h" /* LP64-005 Task 13: room memory's peak */
 #include "port_poison.h"
-#endif
 
 /**
  * mema - memory (ad hoc) allocation system.
@@ -182,12 +181,10 @@ memaspace *memaSearch(struct memaheap *heap)
     return best;
 }
 
-#ifndef TARGET_N64
 /* GE_ROOM_AUDIT (shared with bg.c): check each free against the free-space list
  * before recording it. A free outside the heap or overlapping already-free
  * space (double free / wrong size) would silently give two owners the same
  * bytes. */
-extern s32 portRoomAuditEnabled(void);
 
 static void memaAuditFree(intptr_t addr, s32 size)
 {
@@ -219,15 +216,12 @@ static void memaAuditFree(intptr_t addr, s32 size)
     }
     fflush(stderr);
 }
-#endif /* !TARGET_N64 */
 
 void _memaFree(intptr_t addr, s32 size)
 {
-#ifndef TARGET_N64
     memaAuditFree(addr, size);
     PORT_POISON((void *)addr, size);
     portPoolRoomGive((uintptr_t)addr, (u32)size);
-#endif
     // Choose an index in the spaces array which we'll mark a space as free,
 	// based on how far into the heap the allocation is. This is a rough
 	// estimate and doesn't need to be any particular index, but the defrag
@@ -288,9 +282,7 @@ void memaReset(void *heapaddr, u32 heapsize)
 	g_MemoryAllocations.spaces[0].addr = g_MemaHeapStart = (intptr_t) heapaddr;
 	g_MemoryAllocations.spaces[0].size = g_MemaHeapSize = heapsize;
 
-#ifndef TARGET_N64
     {
-        extern void portRoomAuditOnHeapReset(void);
         if (portRoomAuditEnabled()) {
             fprintf(stderr, "roomaudit: mema reset %08" PRIxPTR " +%06x\n", (uintptr_t) g_MemaHeapStart, g_MemaHeapSize);
             fflush(stderr);
@@ -301,7 +293,6 @@ void memaReset(void *heapaddr, u32 heapsize)
     /* The free-space list lives in g_MemoryAllocations, not in the heap, so
      * no free byte of the heap is ever read by mema itself. */
     PORT_POISON(heapaddr, heapsize);
-#endif
 }
 
 void memaSingleDefragPass(void)
@@ -366,12 +357,10 @@ void *memaAlloc(u32 amount) {
             }
 
             if (curr->addr == -1) {
-#ifndef TARGET_N64
                 if (portRoomAuditEnabled()) {
                     fprintf(stderr, "roomaudit: *** MEMA ALLOC FAILED +%06x\n", amount);
                     fflush(stderr);
                 }
-#endif
                 return NULL;
             }
         }
@@ -387,14 +376,12 @@ void *memaAlloc(u32 amount) {
         best->addr = 0;
     }
 
-#ifndef TARGET_N64
     if (portRoomAuditEnabled()) {
         fprintf(stderr, "roomaudit: mema alloc %08" PRIxPTR " +%06x\n", (uintptr_t) addr, amount);
         fflush(stderr);
     }
     PORT_UNPOISON((void *)addr, amount);
     portPoolRoomTake((uintptr_t)addr, amount);
-#endif
 
     return (void*)addr;
 }

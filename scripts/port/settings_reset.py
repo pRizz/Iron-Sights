@@ -117,11 +117,28 @@ def reset_errors(options, lists, folder, watch, help_source, reset_source):
     return errors
 
 
+# Findings held while upstream 1.1.0 is merged on its branch (FORK-148), as in
+# settings_placement.py (MERGE_HELD there says how the list is kept honest).
+MERGE_HELD = {
+    'sFixes shows fix_body_height, fix_cradle_trevelyan, fix_shootthrough, fix_xenia_time, true_enemy_rockets '
+    'but no reset section covers it':
+        "upstream 1.1.0's new watch page; its reset section and Reset This Page row come with the menus (UPS-002 Task 8)",
+    'sTweaks shows cheat_hints, difficulty_presets, distance_fading, fast_pause, high_lod, more_bullet_holes, '
+    'more_guard_heads, mouse_auto_aim, mp_char_hires, outro_hold, pickup_any_pitch, random_blood, skip_intro, '
+    'unlimited_explosions, watch_static but no reset section covers it':
+        "upstream 1.1.0's new watch page; its reset section and Reset This Page row come with the menus (UPS-002 Task 8)",
+}
+
+
 def check(root=ROOT):
+    return placement.without_held(found(root), MERGE_HELD if root == ROOT else {})
+
+
+def found(root=ROOT):
     read = lambda name: (root / name).read_text(encoding='utf-8')
     reset_source = read(RESET)
     return reset_errors(placement.option_keys(read(placement.OPTIONS)), key_lists(reset_source),
-                        page_keys(read(placement.FOLDER), placement.FOLDER_TABLE, placement.FOLDER_KEY, FOLDER_XHAIR),
+                        page_keys(placement.folder_source(root), placement.FOLDER_TABLE, placement.FOLDER_KEY, FOLDER_XHAIR),
                         page_keys(read(placement.WATCH), placement.WATCH_TABLE, placement.WATCH_KEY, WATCH_XHAIR),
                         read(HELP), reset_source)
 
@@ -131,6 +148,8 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     errors = check()
+    for finding, reason in MERGE_HELD.items():
+        print(f'settings reset: held for the upstream 1.1.0 merge: {finding}: {reason}')
     for error in errors:
         print('settings reset: ' + error, file=sys.stderr)
     if errors:

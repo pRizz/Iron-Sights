@@ -1,4 +1,6 @@
-#ifndef GE_VIDEO
+/* UPS-002: also while the weapon icon cache and worker, which use SDL2, are left out (CMakeLists.txt
+ * GE_UPS_SDL2_PENDING; they are moved to SDL3 in the stage's Task 9) */
+#if !defined(GE_VIDEO) || defined(GE_UPS_SDL2_PENDING)
 #include "port_icon_cache.h"
 void portIconCacheInit(const char *rom, unsigned int fingerprint) {}
 int portIconAvailable(int icon) { return 0; }

@@ -471,7 +471,7 @@ batches read the same before and after on Windows and in the browser.
   hash of each captured frame (FORK-085). A browser `GE_SHOT` frame was
   black until now: the capture read `GL_RGB`, which WebGL refuses
   (`gfx_sdl_maybe_screenshot` in
-  [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), browser build only).
+  [gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp), browser build only).
 - **Losers and leads set aside,** with their figures on the page: the
   room cache in the browser changes Render ms by -22% (Dam), -6%
   (Cradle), +26% (Streets) and +13% (four-player Temple) and lengthens
@@ -675,13 +675,13 @@ count in `rebuild`, `find` and `take_ready`); in
 [hd_texture_ahead.cpp](../port/fast3d/hd_texture_ahead.cpp), the waiting
 textures as a multimap; in
 [hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp), `Remap::group`;
-in [gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), `__EMSCRIPTEN__` beside
+in [gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp), `__EMSCRIPTEN__` beside
 tvOS at the capture's read.
 The fourth round's hooks, all under `__EMSCRIPTEN__` and marked
 `PERF(FORK-130)`: in inherited [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp),
 the declaration of `gfx_sdl_web_swap_buffers_begin` and its call in
 `gfx_run` in place of `gfx_wapi->swap_buffers_begin()`; in inherited
-[gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp), `web_swap_yield`, the hint
+[gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp), `web_swap_yield`, the hint
 in `gfx_sdl_init`, the `emscripten_sleep(0)` after `SDL_GL_SwapWindow`,
 `gfx_sdl_web_swap_buffers_begin` and the empty `swap_buffers_begin`
 entry of `gfx_sdl`; in [emscripten.cmake](../cmake/emscripten.cmake),
@@ -723,7 +723,7 @@ browser's frame, or calls the swap from a second place, meets the check.
 [web_asyncify_reviewed.txt](../scripts/port/web_asyncify_reviewed.txt),
 [test_web_asyncify.py](../scripts/port/test_web_asyncify.py),
 [web_build.py](../scripts/port/web_build.py),
-[gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp),
+[gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp),
 [shader_parallel.inl](../port/web/shader_parallel.inl),
 [shader_prewarm.inl](../port/web/shader_prewarm.inl),
 [hd_texture_pack.cpp](../port/fast3d/hd_texture_pack.cpp),

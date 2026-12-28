@@ -181,7 +181,7 @@ packs) and keeps its own prewarm pace; its warm-up frames and loading
 [hd_texture_import.inl](../port/fast3d/hd_texture_import.inl),
 [gfx_pc.cpp](../port/fast3d/gfx_pc.cpp) (prewarm, upload timing),
 [gfx_opengl.cpp](../port/fast3d/gfx_opengl.cpp) (names, twins, loading finish),
-[gfx_sdl2.cpp](../port/fast3d/gfx_sdl2.cpp) (warm-up presents),
+[gfx_sdl3.cpp](../port/fast3d/gfx_sdl3.cpp) (warm-up presents),
 [late_load_audit.py](../scripts/port/late_load_audit.py),
 [late_load_report.py](../scripts/port/late_load_report.py),
 [late_loads.md](../scripts/port/late_loads.md), `AGENTS.md`.

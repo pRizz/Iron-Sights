@@ -24,6 +24,9 @@ struct bondstruct_unk_op07_related {
  * MODEL_SLOT_RWDATA, which name the 32-bit fields at 32 bits (LP64-003). The
  * 32-bit layouts are unchanged; scripts/port/abi_probe/probe.c asserts them.
  */
+#include <stddef.h>
+/* PORT: the N64 slot is a Model-sized stand-in walked by index, so on PC it
+ * must stride like a Model; the unkXX names are Model.rwdatalen, obj, datas */
 struct AnimModelSlot {
 #if IS_64_BIT
   union {
@@ -36,58 +39,17 @@ struct AnimModelSlot {
 #else
     s16 unk00;
     s16 unk02;
-    s32 unk04;
-    s32 unk08;
-    s32 unk0c;
-    void *unk10;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1c;
-    s32 unk20;
-    s32 unk24;
-    s32 unk28;
-    s32 unk2c;
-    s32 unk30;
-    s32 unk34;
-    s32 unk38;
-    s32 unk3c;
-    s32 unk40;
-    s32 unk44;
-    s32 unk48;
-    s32 unk4c;
-    s32 unk50;
-    s32 unk54;
-    s32 unk58;
-    s32 unk5c;
-    s32 unk60;
-    s32 unk64;
-    s32 unk68;
-    s32 unk6c;
-    s32 unk70;
-    s32 unk74;
-    s32 unk78;
-    s32 unk7c;
-    s32 unk80;
-    s32 unk84;
-    s32 unk88;
-    s32 unk8c;
-    s32 unk90;
-    s32 unk94;
-    s32 unk98;
-    s32 unk9c;
-    s32 unka0;
-    s32 unka4;
-    s32 unka8;
-    s32 unkac;
-    s32 unkb0;
-    s32 unkb4;
-    s32 unkb8;
-
-    // is this struct size 0xbc or 0xc0 ?
-    //s32 unkbc;
+    struct ChrRecord *chr;
+    ModelFileHeader *unk08;
+    RenderPosView *render_pos;
+    union ModelRwData **unk10;
+    u8 rest[sizeof(Model) - offsetof(Model, scale)];
 #endif
 };
+_Static_assert(sizeof(struct AnimModelSlot) == sizeof(Model), "AnimModelSlot must stride like a Model");
 
+/* PORT: the N64 slot is the first 0x20 bytes of a Model (everything before
+ * anim), walked by index, so on PC it must stride like that prefix */
 struct ModelSlot {
 #if IS_64_BIT
   union {
@@ -99,16 +61,17 @@ struct ModelSlot {
   };
 #else
     s16 unk00;
-    s16 unk02;
-    s32 unk04;
-    s32 unk08;
-    s32 unk0c;
-    void *unk10;
-    s32 unk14;
-    s32 unk18;
-    s32 unk1c;
+    s16 unk02;                  /* Model.rwdatalen */
+    struct ChrRecord *chr;
+    ModelFileHeader *unk08;     /* Model.obj */
+    RenderPosView *render_pos;
+    union ModelRwData **unk10;  /* Model.datas */
+    f32 scale;
+    struct Model *attachedto;
+    ModelNode *attachedto_objinst;
 #endif
 };
+_Static_assert(sizeof(struct ModelSlot) == offsetof(Model, anim), "ModelSlot must be the Model prefix before anim");
 
 /* A slot's Model obj (0 while the slot is free) and its read-write data, as
  * the void * that unk10 is at 32 bits. Both are lvalues. */

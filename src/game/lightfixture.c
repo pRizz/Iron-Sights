@@ -59,6 +59,7 @@
  */
 
 #include <ultra64.h>
+#include "port_util.h" /* portEnv*: cached environment switches */
 #include "lightfixture.h"
 #include "bg.h"
 #include "glass.h"
@@ -67,6 +68,7 @@
 #include <PR/gbi.h>
 #include <gbi_extension.h>
 #include "port_hostptr.h" /* PORT_WORD_HAS_SEGMENT (LP64-003) */
+#include "port_game.h"
 
 #define LIGHTFIXTURE_TABLE_MAX 200
 #define DARKENED_LIGHT_TABLE_MAX 1024
@@ -88,7 +90,6 @@ s32 D_80046034[] = {0, 0, 0, 0, 0, 0, 0}; // unused
 
 
 
-#ifndef TARGET_N64
 /* ==================== GE_LIGHTDBG (set GE_LIGHTDBG=1) ====================
  * Diagnostic for shot lights going fully transparent: logs each fixture entry
  * as it opens (room, DL run, preceding render state, first tri's colours and
@@ -109,8 +110,7 @@ Vtx *lightFindVertexBaseForTri(Gfx *gfx, s32 room_index);
 static int lightDbgOn(void)
 {
     static int on = -1;
-    if (on < 0) on = getenv("GE_LIGHTDBG") != NULL;
-    return on;
+    return portEnvSet("GE_LIGHTDBG", &on);
 }
 
 static void lightDbgDumpEntry(s32 slot)
@@ -187,7 +187,8 @@ static void lightDbgDumpEntry(s32 slot)
                 vb[i3].v.ob[0] * sc + org.x, vb[i3].v.ob[1] * sc + org.y, vb[i3].v.ob[2] * sc + org.z);
     }
 }
-#endif
+
+static s8 s_CartLight[11];   /* lightIsCartLight */
 
 void lightFixtureInitTables(void)
 {
@@ -204,6 +205,7 @@ void lightFixtureInitTables(void)
     }
 
     cur_entry_darkened_light_table = 0;
+    memset(s_CartLight, 0, sizeof(s_CartLight));
 }
 
 
@@ -240,9 +242,7 @@ void lightFixtureEntryEnd(Gfx *DL)
     if (current_light_fixture_slot != LIGHTFIXTURE_TABLE_MAX)
     {
         light_fixture_table[current_light_fixture_slot].ptr_end_pertinent_DL = DL;
-#ifndef TARGET_N64
         if (lightDbgOn()) lightDbgDumpEntry(current_light_fixture_slot);
-#endif
     }
 }
 
@@ -383,23 +383,18 @@ void redarken_lights_in_room(s32 room_index)
 
         if (room_index != unk->room_index) { continue; }
 
-#ifndef TARGET_N64
         if (lightDbgOn()) {
             fprintf(stderr, "lightdbg: redarken room=%d vtx=%d cn=[%02x %02x %02x %02x]\n", room_index, unk->vtx_index,
                     vertex[unk->vtx_index].v.cn[0], vertex[unk->vtx_index].v.cn[1],
                     vertex[unk->vtx_index].v.cn[2], vertex[unk->vtx_index].v.cn[3]);
         }
-#endif
         vertex[unk->vtx_index].v.cn[0] >>= 2;
         vertex[unk->vtx_index].v.cn[1] >>= 2;
         vertex[unk->vtx_index].v.cn[2] >>= 2;
         vertex[unk->vtx_index].v.cn[3] >>= 2;
-#ifndef TARGET_N64
         { /* the room cache holds a copy of these colours (roc_hooks.c) */
-            extern void portRoomCacheRoomFreed(s32 room);
             portRoomCacheRoomFreed(room_index);
         }
-#endif
     }
 }
 
@@ -417,24 +412,19 @@ void darken_vertex_in_room(Vtx * vertex, s32 room_index)
     darkened_light_table[cur_entry_darkened_light_table].room_index = (u16) room_index;
     darkened_light_table[cur_entry_darkened_light_table].vtx_index = vtx_index;
 
-#ifndef TARGET_N64
     if (lightDbgOn()) {
         fprintf(stderr, "lightdbg: darken room=%d vtx=%d cn=[%02x %02x %02x %02x] -> [%02x %02x %02x %02x] (entry %d)\n",
                 room_index, vtx_index, vertex->v.cn[0], vertex->v.cn[1], vertex->v.cn[2], vertex->v.cn[3],
                 vertex->v.cn[0] >> 2, vertex->v.cn[1] >> 2, vertex->v.cn[2] >> 2, vertex->v.cn[3] >> 2,
                 cur_entry_darkened_light_table);
     }
-#endif
     vertex->v.cn[0] >>= 2;
     vertex->v.cn[1] >>= 2;
     vertex->v.cn[2] >>= 2;
     vertex->v.cn[3] >>= 2;
-#ifndef TARGET_N64
     { /* the room cache holds a copy of these colours (roc_hooks.c) */
-        extern void portRoomCacheRoomFreed(s32 room);
         portRoomCacheRoomFreed(room_index);
     }
-#endif
 
     cur_entry_darkened_light_table++;
 
@@ -607,13 +597,11 @@ void lightFixtureBreak(Gfx * hit_gfx, u32 tri_type, s32 room_index)
             continue; 
         }
  
-#ifndef TARGET_N64
         if (lightDbgOn()) {
             fprintf(stderr, "lightdbg: BREAK room=%d slot=%d hit_gfx=%p (+%d) tri_type=%u already=%d\n",
                     room_index, i, (void *)hit_gfx, (int)(hit_gfx - light_fixture_table[i].ptr_start_pertinent_DL),
                     tri_type, darkened_light_table_contains_triangle(hit_gfx, tri_type, light_fixture_table[i].room_index));
         }
-#endif
         // If this tri is already darkened, do not darken it again.
         if (darkened_light_table_contains_triangle(hit_gfx, tri_type, light_fixture_table[i].room_index) != 0) 
         { 
