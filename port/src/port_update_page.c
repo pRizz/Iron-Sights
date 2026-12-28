@@ -10,6 +10,7 @@
 #include "port_update.h"
 #include "port_update_app.h"
 #include "port_update_files.h"
+#include "port_update_offer.h"
 #include "port_update_run.h"
 #include "port_update_ui.h"
 
@@ -71,7 +72,10 @@ static const char *statusLine(void)
         snprintf(line, sizeof(line), "Build %ld starts next time.\n", portUpdateUiPending());
         return line;
     }
-    if (portUpdateUiAvailable() != 0 && state->outcome == PORT_UPDATE_BLOCKED) {
+    if (portUpdateUiMoveDropped()) {
+        return portUpdateOfferDroppedLine(0);
+    }
+    if (portUpdateUiAvailable() != 0 && portUpdateUiOtherFirst()) {
         return "Start your other copy first.\n";
     }
     if (portUpdateUiAvailable() != 0) {
@@ -94,9 +98,13 @@ static const char *statusLine(void)
     return line;
 }
 
-/* The line under "Runs from ... now.", or NULL. */
-static const char *oldCopyLine(void)
+/* The line under the status line, or NULL: a dropped move's second, or the
+ * one under "Runs from ... now.". */
+static const char *underLine(void)
 {
+    if (portUpdateUiMoveDropped()) {
+        return portUpdateOfferDroppedLine(1);
+    }
     return portUpdateUiEligible() && !portUpdateUiBusy() && portUpdateUiPending() == 0 &&
            portUpdateUiAvailable() == 0 && portUpdateUiRunsFrom() != NULL && portUpdateUiOldCopy() ?
            "The old copy can be deleted.\n" : NULL;
@@ -118,7 +126,7 @@ static const char *infoLine(int i)
     if (i >= 0 && i < fixed) {
         return lines[i];
     }
-    return i == fixed ? statusLine() : i == fixed + 1 ? oldCopyLine() : NULL;
+    return i == fixed ? statusLine() : i == fixed + 1 ? underLine() : NULL;
 }
 
 /* What the first button does: */

@@ -27,6 +27,7 @@
 #include "port_update_gate.h"
 #include "port_update_move.h"
 #include "port_update_notice.h"
+#include "port_update_offer.h"
 #include "port_update_run.h"
 #include "port_update_ui.h"
 
@@ -107,6 +108,7 @@ static int sSameDisk = -1;
 #endif
 static long sPendingBuild;     /* installed while in a mission: used at the next start */
 static int sStartMoved;        /* a moved app that waits for the front end to be started */
+static int sMoveDropped;       /* a mission's load overtook the page's move */
 static long sFrames, sHeldAt;  /* frames seen, and the last the legal screen held */
 
 static void progress(void *user, int phase, long build, long long bytes)
@@ -285,6 +287,7 @@ static void start(int kind, int force, int hold, int atLaunch)
     if (env == NULL || busy() || !eligible() || (kind == PORT_UPDATE_UI_MOVE && move == NULL)) {
         return;
     }
+    sMoveDropped = 0;
     sRun.env = *env;
     sRun.env.move = move;
     sRun.env.check_only = kind == PORT_UPDATE_UI_CHECK;
@@ -360,6 +363,7 @@ static void collect(void)
     SDL_AtomicSet(&sRun.done, 0);
     SDL_AtomicSet(&sRun.busy, 0);
     portUpdateOfferFindDest();  /* a refused swap has just made this a copy that cannot replace itself */
+    sMoveDropped = portUpdateOfferDropped(move, sRun.atLaunch, result);
     if (move) {
         if (result == PORT_UPDATE_INSTALLED) {
             startMoved();
@@ -568,6 +572,11 @@ void portUpdateUiStart(int run)
 void portUpdateUiCancel(void)
 {
     SDL_AtomicSet(&sRun.cancel, 1);
+}
+
+int portUpdateUiMoveDropped(void)
+{
+    return sMoveDropped;
 }
 
 int portUpdateUiRule(void)

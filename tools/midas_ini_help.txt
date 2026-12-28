@@ -978,6 +978,10 @@ mipmaps is set by Classic Mode; leave it as it is.
        |           | Launching with --update-now installs once whatever this
        |           | says. GE_NOUPDATE=1 in the environment, and any run that
        |           | GE_FRAMES limits, never checks at launch.
+       |           | On a Mac, automatic first moves a copy that cannot
+       |           | update where it is into Applications, and the Updates
+       |           | page's button offers Move and Update, which moves this
+       |           | copy to Applications and updates it.
 
 
 ==============================================================================

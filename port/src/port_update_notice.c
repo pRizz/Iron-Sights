@@ -37,7 +37,11 @@ float portUpdateNoticeAdvance(float at, float ticks)
 
 int portUpdateNoticeOldDeletable(const char *movedFrom)
 {
-    return movedFrom[0] != '\0' && !portUpdateStartsWith(movedFrom, "/Volumes/");
+    /* A disk image's app cannot be deleted. A translocated path is macOS's
+     * copy of an app whose own path cannot be learned, so nothing is said of
+     * it. */
+    return movedFrom[0] != '\0' && !portUpdateStartsWith(movedFrom, "/Volumes/") &&
+           strstr(movedFrom, "/AppTranslocation/") == NULL;
 }
 
 const char *portUpdateNoticePlace(const char *runsFrom)

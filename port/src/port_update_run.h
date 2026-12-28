@@ -29,6 +29,8 @@ void portUpdateUiStart(int run);  /* from the menu: forced, not held */
 void portUpdateUiCancel(void);
 int portUpdateUiRule(void);       /* enum PortUpdateReplace; always OK off a Mac */
 void portUpdateUiStartHeld(int run);  /* at launch, after its check: forced, and the legal screen waits */
+/* A mission's load overtook the page's move, and no run has started since. */
+int portUpdateUiMoveDropped(void);
 
 /* ---- port_update_offer_ui.c: the move of the app ------------------------- */
 
@@ -47,7 +49,11 @@ int portUpdateOfferHoldsLaunch(int launch);
 /* A run other than a move ended with RESULT, and the state was read again. May
  * start the launch's move, which it does without asking. */
 void portUpdateOfferCollected(int atLaunch, int held, int result);
-/* The state was read: what the page says of a copy that was moved. */
+/* 1 when, as the state was last read, the last run was blocked by another
+ * copy's install that is still unconfirmed. */
+int portUpdateUiOtherFirst(void);
+/* The state was read: what the page says of a copy that was moved, and of
+ * another copy. */
 void portUpdateOfferReadPlace(void);
 #ifdef GE_UPDATE_TEST
 void portUpdateOfferTestFrame(void);  /* GE_UPDATE_TEST_PRESS, each frame */

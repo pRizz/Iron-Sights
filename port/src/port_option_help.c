@@ -111,7 +111,11 @@ static const struct PortOptHelp sHelp[] = {
     { "show_debug_pos",     "Shows your room, x/y/z position, heading H and pitch P across the top." },
     { "skip_intro",         "Goes from the legal screen straight to the file select. A press ends the legal screen early." },
     /* FORK-095 */
+#if defined(__APPLE__) && !defined(GE_TVOS) /* a Mac's copy may have to move to update itself */
+    { "mode",               "Automatic installs at launch; a copy that cannot update where it is moves to Applications first. Notify only tells. Off checks when asked." },
+#else
     { "mode",               "Automatic installs a newer build at launch. Notify only tells you. Off checks only when asked." },
+#endif
 
     /* HUD */
     { "sight_on_screen",    "Shows the aiming sight." },
@@ -230,7 +234,11 @@ static const struct PortOptHelp sHelp[] = {
     { "@enhanced_fonts_remove", "Deletes the downloaded font files. Asks first." },
     { "@hd_textures_get",   "Downloads the pack named above from GitHub and uses it, or cancels, or switches." },
     { "@hd_textures_remove", "Deletes the downloaded HD texture files. Asks first." },
+#if defined(__APPLE__) && !defined(GE_TVOS)
+    { "@updates_action",    "Checks GitHub now, cancels, or installs and restarts. Move and Update moves this copy to Applications and updates it. Saves stay." },
+#else
     { "@updates_action",    "Checks GitHub now, cancels, or installs the build found and restarts. Saves stay." },
+#endif
     { "@whatsnew_open",     "Opens every change, with a link to each one's notes, on GitHub in your web browser." },
     /* FORK-136: Options > Achievements, in a build with RetroAchievements */
     { "achievement_popups", "Pop-ups for achievements. Unlocks Only leaves out the login summary and challenges." },

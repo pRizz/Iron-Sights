@@ -1,4 +1,6 @@
 /* The rules of a Mac app's move (port_update_offer.h, FORK-095 UPD-007). */
+#include <string.h>
+
 #include "port_update_app.h"
 #include "port_update_gate.h"
 #include "port_update_offer.h"
@@ -22,4 +24,21 @@ int portUpdateOfferMoves(int held, int result, int rule, int hasDest)
 int portUpdateOfferPageMoves(int mode, int rule, int hasDest, int frontEnd, int watch)
 {
     return mode != PORT_UPDATE_OFF && portUpdateOfferFits(rule) && hasDest && frontEnd && !watch;
+}
+
+int portUpdateOfferOtherFirst(int result, const char *journalApp, const char *thisApp)
+{
+    return result == PORT_UPDATE_BLOCKED && journalApp[0] != '\0' && strcmp(journalApp, thisApp) != 0;
+}
+
+int portUpdateOfferDropped(int move, int atLaunch, int result)
+{
+    /* A move only checks and places, so "available" means it was not let
+     * place. */
+    return move && !atLaunch && result == PORT_UPDATE_AVAILABLE;
+}
+
+const char *portUpdateOfferDroppedLine(int i)
+{
+    return i == 0 ? "Not moved: a mission began.\n" : "Press Move and Update again.\n";
 }

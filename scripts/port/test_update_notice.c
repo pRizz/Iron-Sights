@@ -103,6 +103,20 @@ static void testTheOldCopyOnAMountedVolumeStays(void)
     CHECK(portUpdateNoticeOldDeletable("") == 0);
 }
 
+/* macOS runs a download opened from its disk image from such a path, and the
+ * original's own cannot be learned from it. */
+static void testATranslocatedCopysOriginalIsNotKnown(void)
+{
+    // Arrange
+    const char *from = "/private/var/folders/xx/yyyy/T/AppTranslocation/0F1E/d/Iron Sights.app";
+
+    // Act
+    const int deletable = portUpdateNoticeOldDeletable(from);
+
+    // Assert
+    CHECK(deletable == 0);
+}
+
 static void testThePlaceInWords(void)
 {
     CHECK(strcmp(portUpdateNoticePlace("/Applications"), "Applications") == 0);
@@ -203,6 +217,7 @@ void runNoticeTests(void)
     testOverAfterItsTimeAtAnyFrameRate();
     testWaitsWhileTheGamesTimeStandsStill();
     testTheOldCopyOnAMountedVolumeStays();
+    testATranslocatedCopysOriginalIsNotKnown();
     testThePlaceInWords();
     testTheHeading();
     testTheBody();
