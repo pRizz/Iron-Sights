@@ -395,6 +395,8 @@ What players will see from this commit, kept here for UPS-011's
 - The save moves to `Data/Saves/midas.sav`, and a game from before the
   update cannot read it; `eeprom.bin` is kept as it was.
 - Best times above 17:03 are kept exactly.
+- A save file the game cannot read is kept as `midas.sav.damaged` and the
+  last backup is loaded, where the game would have started over.
 - A crash writes a dated report in `Data/Logs`, 30 kept, in place of
   `crash.log`.
 - The game runs on SDL3, and `SDL3.dll` replaces `SDL2.dll` beside it.
@@ -758,5 +760,157 @@ placing by hand: three of the four helpers reported 10 to 12 minutes each.
 The run folders, the copy of the main executable and the pictures are
 deleted. The unpacked SDL3 package stays in the worktree for the build.
 
-**Next:** Tasks 6 to 8, which put the rest of the fork's changes back on
-upstream's files: input, start-up and the save, the menus.
+**Tasks 6 to 8, 2026-12-27.** The rest of the fork's changes to the files
+upstream broke up are back on upstream's files, on the branch as
+`cc0e0850`, pushed, after `main` (`c2dbe0ac`) was merged in as `721966a5`.
+The 32-bit Windows game builds with no warning, starts hidden and draws
+the file select, the Options folder and two missions.
+
+The ledger's last 332 pending rows, the changes to `input_pc.c`, `main.c`,
+`libultra_shim.c`, `objecthandler_2.c`, `front.c` and `options.c`, are
+settled: 287 back, 10 not needed and 35 parked. The placing tool put 203
+in place by their surrounding lines; seven of those came out again (below).
+Four helpers placed the other 129 by hand, reading each against upstream's
+code and moving SDL2 names to SDL3. The ledger now reads 847 rows: 605
+back, 13 not needed, 194 carried, 35 parked, none pending.
+
+- **Parked for UPS-003, 35 rows.** 28 are lines of the crash handler that
+  upstream rewrote with its own address types, 64-bit stack walk and stack
+  sampling; the fork's Win64 form of them meets upstream's there. Two are
+  comments on the model loader's 64-bit path. Five are pointer types in
+  `front.c` (`ptr_menu_videobuffer`, `frontPrintText`, two of
+  `display_aligned_white_text_to_screen`,
+  `frontGetPlayersFavoriteWeaponInHand`): `front.h` has upstream's `s32`
+  on the branch since Task 4, so the tool's placements were taken out.
+- **Not needed, 10 rows.** Upstream does the same itself (its action list,
+  its controller hint, its model loader's `fromRom`, its Erase dialog, its
+  own typedef in `options.c`), or the change would break a build upstream
+  has (a browser guard around a variable upstream reads everywhere).
+
+**Task 6, input.** The fork's changes are in `input_pc.c`, `input_kbm.c`,
+`input_mouse.c`, `input_assign.c`, `input_layouts.c`, `input_names.c`,
+`input_rebind.c`, `input_options.c` and `input_internal.h`.
+`port_trigger_sdl.c` and its header call SDL3 (`SDL_Gamepad`,
+`SDL_SendGamepadEffect`, `SDL_RumbleGamepad`) and are back in the build, so
+Adaptive Triggers, Trigger Break Point, Automatic Rattle, Reload Feel and
+the two stick scales are read from `midas.ini` and the menus again; the
+"unknown control" lines of Task 4's log are gone.
+
+**Task 7, start-up, crashes and the save.**
+
+- **Crash reports (decision 4).** The fork's crash text, thread labels,
+  stall report and Sentry hand-off are on `crash_handlers.c`, after
+  upstream's handlers, and its `exit()` wrapper on `main.c`;
+  `video_thread.c` gets `PORT_WRAP_EXIT`, since the join the wrapper calls
+  moved there. Of the four breakages the plan named, three are dealt with
+  at 32 bits: the filter `portCrashInit` names is no longer static, the
+  watchdog reports the stall before it leaves, and upstream's `signal()`
+  calls sit under the fork's `#ifndef _WIN64`. The fourth, a stack walk
+  that alters the context Sentry reads, is Win64's and is among the
+  parked rows.
+- **A damaged save (decision 3).** `port/src/port_save_guard.c`, a fork
+  file of its own, is called where `port_save.c` opened the save. A
+  `midas.sav` with a NUL byte or with no `[folder1]` to `[folder4]`
+  heading is renamed to `midas.sav.damaged` (`-2` to `-9` after it), and
+  a whole `midas.sav.bak` is copied into its place. With no whole backup
+  no save is left, and the game starts as on a first start. A log line
+  says which happened; nothing on screen does yet.
+- **Mission records.** The fork's best-time code follows the save in
+  use: under `midas.sav` a time of 17:03 or more is a time, to 59:59, and
+  "completed, no time kept" is the save's own mark; the stock save's
+  rules are unchanged (FORK-098).
+- **Backup and restore.** A backup takes `midas.sav`, checked by the
+  guard's rule, beside the 512-byte `eeprom.bin` (FORK-034). The window
+  code that offers the backup is an SDL2 file and returns in Task 9.
+
+**Task 8, menus and options.** The fork's changes to the functions
+upstream's `front.c` and `options.c` still have are back: the file
+select's build line and What's New notice, the mission select's cheat
+summary and record cells, the briefing and debrief changes, the watch's
+drawing changes. What they share with the carried menus is declared in
+`src/game/ups_menus.h`, which goes with the carried files.
+`port_whats_new_ui.c` calls SDL3 and is back in the build. The carried
+menus stay carried until upstream's own menu files arrive.
+
+`ups_pending.c` has no stand-in left for a broken-up file. What remains
+there stands in for the fork's SDL2 files of Task 9 (About, the baked
+light trace).
+
+Changed from this plan:
+
+- **The held settings findings stay held.** Task 4 said Task 8 would give
+  upstream's two new watch pages, Tweaks and Fixes, their reset section.
+  It cannot: ten of their keys have no option row until upstream's Menus
+  commit (`d3a70df8`, UPS-007), and a reset section cannot name a key
+  that is no option. The checks' reasons now say so.
+- **Skip Intro's page is the owner's to say.** Upstream took the fork's
+  Skip Intro and shows it on Tweaks; the fork shows it on Iron Sights >
+  System. Both rows are on the watch now, and both sides read the key.
+- **Two of Task 9's files moved early,** `port_trigger_sdl.c` because
+  Task 6 names it and `port_whats_new_ui.c` because the file select calls
+  it: three SDL calls between them.
+- **A new harness,** `test_save_guard.sh`, named in the release workflow.
+- The inventory's FORK-034, FORK-098, FORK-117 and FORK-127 each got a
+  closing paragraph on the branch.
+
+Checks, all on the 32-bit Windows build from the branch's own tree, hidden
+and silent, each run in a new folder of its own:
+
+- **Build and link:** exit 0, no warning.
+- **From boot, 8,400 frames:** the logos, the gunbarrel and the cast.
+- **Menus:** the file select, with the fork's build line, and the carried
+  Options folder with its Iron Sights row.
+- **Dam and Facility,** started by `GE_STAGE` for 2,400 frames each: both
+  exit 0 and draw the level; Facility shows the gun, the health arcs and
+  the fork's hints naming the keyboard's keys. `GE_GLSHADOW_CHECK=1`
+  reported 0 mismatches in both. The mission intro now plays under
+  `GE_SKIPINTRO`, as it does in `main`'s game; Task 5's build skipped it.
+- **A damaged save in the game:** a folder seeded with a `midas.sav` of
+  one line of text and a whole backup: the log names the file kept as
+  `midas.sav.damaged` and the backup restored, and the save loads.
+- **The stall report:** `GE_STALLTEST=1` writes upstream's dated report
+  with the stall samples and exits 3.
+- **Harnesses, in the container:** `test_save_guard.sh` and
+  `test_mission_times.sh` at both widths, `test_save_transfer.sh` (13
+  tests, 64-bit), `test_hud.sh`, `test_trigger_feel.sh`,
+  `test_link_pointer.sh`, `test_stick_scale.sh`,
+  `test_whats_new_game.sh`, `test_enhanced_fonts.sh` and
+  `test_harness_widths.sh` pass. `test_mission_times.sh` had not linked
+  since Task 4; it has the new save's stand-ins now.
+- **Checks:** the ledger's check, `perf_markers.py`, the settings
+  placement and reset checks and their tests, the fair-play and pool
+  stress lists, the inventory check and the worktree's pre-commit hook
+  pass.
+
+Not verified, and not claimed:
+
+- **No input device was used.** No key, mouse, controller or touch was
+  sent to a run, so the input changes are known to compile and to leave
+  the game starting, no more. No DualSense was connected.
+- **No Sentry report was made,** and none was tried: a run has no
+  address to send to and no consent. `GE_STALLTEST=exit` was not run; a
+  helper reads upstream's watchdog as ending that case after ten seconds
+  with status 0 and no report.
+- **No mission was completed,** so no best time was written, shown or
+  compared in the game, and no record card was opened. No backup or
+  restore was made in the game.
+- `test_save_widths.sh` and `test_inputrec_headless.sh` fail, as they
+  did before this change, on upstream's save and input code (Task 10).
+  Other harnesses were not run.
+- The runs logged late shader loads, in new folders with no recorded
+  shaders; the late-load audit was not run.
+- Code under `__APPLE__`, tvOS, Linux and `__EMSCRIPTEN__` in the input
+  and start-up files was moved to SDL3 by reading and never compiled. No
+  64-bit, Linux, macOS, browser or Apple TV build was made.
+- Nothing was timed, no sound was heard and no picture was compared with
+  `main`'s game. CI was not started on the branch.
+
+The estimate given at the start was a few hours. The helpers reported 9
+to 12 minutes each and a build took two to three minutes; the whole was
+not timed.
+
+The run folders and the pictures are deleted. The unpacked SDL3 package
+stays in the worktree for the build.
+
+**Next:** Tasks 9 to 12: the fork's own SDL2 files on SDL3, the tools and
+checks, the stage's verification with the owner's play, and the record.

@@ -81,4 +81,30 @@ int portUpdateSwapPackage(const struct PortUpdateEnv *env, const struct PortUpda
 int portUpdateSwapFile(const struct PortUpdatePaths *paths, const char *staged, const char *target,
                        const char *tag, long build, char *msg, size_t msgsize);
 
+/* ---- port_update.c and port_update_install.c: one run -------------------- */
+
+/* The largest package downloaded or read back. */
+#define PACKAGE_LIMIT (512u * 1024u * 1024u)
+
+struct Run {
+    const struct PortUpdateEnv *env;
+    const struct PortUpdateFlavor *flavor;
+    struct PortUpdatePaths paths;
+    struct PortUpdateState state;
+    struct PortUpdateRelease release;
+    char tagDir[PORT_UPDATE_PATH];
+    char package[PORT_UPDATE_PATH];
+    char assetHex[65];
+    long long lastCheck;  /* state.last_check as the run found it */
+};
+
+/* MSG, "what" or "what: detail". port_update.c's; both files call it say. */
+void portUpdateSay(char *msg, size_t size, const char *what, const char *detail);
+/* Unpacks run->package and swaps a folder's files. 1 when installed, else 0
+ * with MSG. */
+int portUpdateInstallPackage(struct Run *run, char *msg, size_t msgsize);
+/* The whole app: staged, its signature asked for, and swapped or moved.
+ * Returns the run's enum PortUpdateResult. */
+int portUpdateInstallBundle(struct Run *run, char *msg, size_t msgsize);
+
 #endif

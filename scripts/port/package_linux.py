@@ -37,6 +37,8 @@ SYSTEM_CXX_RUNTIME = ("libstdc++.so.6", "libgcc_s.so.1")
 UNSHIPPABLE_OPTIONS = (("GE_SANITIZE", "a sanitizer build"), ("GE_LP64_ORACLE", "an oracle build"),
                        ("GE_HEADLESS", "a headless build"),
                        ("GE_ROMDATA_FALLBACK", "a build with compiled-in asset copies"))
+# A name only a test build's program holds (port_update_startup.c reads it under GE_UPDATE_TEST).
+UPDATE_TEST_SWITCH = b"GE_UPDATE_TEST_DOWNLOADS"
 
 
 class Target(NamedTuple):
@@ -205,6 +207,23 @@ def has_symbol(path, name):
     return False
 
 
+def holds_update_test_switch(game: Path) -> bool:
+    """Whether the program GAME is an updater test build's (UPD-008), by its bytes: a tree's CMake
+    cache can be absent or say anything. Raises OSError when GAME cannot be read, which its caller
+    refuses."""
+    return UPDATE_TEST_SWITCH in game.read_bytes()
+
+
+def refuse_update_test_game(game):
+    """Raise when GAME is an updater test build's program, or cannot be read."""
+    try:
+        held = holds_update_test_switch(game)
+    except OSError as error:
+        raise ValueError(f"{game} cannot be read, so it may be an updater test build: {error.strerror}") from error
+    if held:
+        raise ValueError(f"{game} is an updater test build, whatever the tree's cache says: it is never shipped")
+
+
 def refuse_unshippable_build(build, arch):
     """Raise when BUILD is not a release tree of ARCH: a test-only configuration or the other width."""
     refuse_comparison_build(build)
@@ -224,6 +243,7 @@ def refuse_unshippable_build(build, arch):
     named = json.loads(info.read_text()).get("architecture") if info.is_file() else None
     if named != target.suffix:
         raise ValueError(f"{info} names architecture {named!r}, not {arch}")
+    refuse_update_test_game(build / "IronSights")
 
 
 def refuse_comparison_build(build):

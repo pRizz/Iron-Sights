@@ -10,7 +10,7 @@
  * A destination is known by its resolved path alone, in the journal, the state,
  * the notes and what is started: a started app finds its own path by realpath
  * (port_macos.c), and its install is confirmed or rolled back only when the
- * journal has that very spelling. */
+ * journal has that very spelling, and that app's inode number. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,23 +22,31 @@
 #endif
 
 #include "port_update_bundle.h"
+#include "port_update_bundle_plan.h"
 #include "port_update_move.h"
 
-/* The app at APP is the one to start. */
-static void recordMove(const struct PortUpdateEnv *env, struct PortUpdateState *state, const char *app)
+/* The app at APP, inode number ID, is the one to start. */
+static void recordMove(const struct PortUpdateEnv *env, struct PortUpdateState *state, const char *app,
+                       unsigned long long id)
 {
     snprintf(env->move->placed, sizeof(env->move->placed), "%s", app);
+    env->move->placed_id = id;
     snprintf(state->moved_to, sizeof(state->moved_to), "%s", app);
     snprintf(state->moved_from, sizeof(state->moved_from), "%s", env->bundle);
 }
 
-/* So is one that was there before; its own build is named, which may be newer
- * than the release's. */
+/* So is one that was there before, inode number ID when the rule began to check
+ * it; its own build is named, which may be newer than the release's. */
 static void alreadyThere(const struct PortUpdateEnv *env, struct PortUpdateState *state, const char *app,
-                         char *msg, size_t msgsize)
+                         unsigned long long id, char *msg, size_t msgsize)
 {
     snprintf(msg, msgsize, "build %ld is already at %s", env->move->build_of(app), app);
-    recordMove(env, state, app);
+    recordMove(env, state, app, id);
+}
+
+int portUpdateMoveStillPlaced(const struct PortUpdateMove *move)
+{
+    return move->placed_id != 0 && portUpdateIdOf(move->placed) == move->placed_id;
 }
 
 int portUpdateMoveBegin(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths,
@@ -46,11 +54,12 @@ int portUpdateMoveBegin(const struct PortUpdateEnv *env, const struct PortUpdate
                         char *msg, size_t msgsize)
 {
     char app[PORT_UPDATE_PATH];
+    unsigned long long there = 0;
     int at = 0;
-    const int dest = portUpdateMoveDest(env, paths, name, build, 0, &at, app, sizeof(app));
+    const int dest = portUpdateMoveDest(env, paths, name, build, 0, &at, &there, app, sizeof(app));
 
     if (dest == PORT_UPDATE_DEST_START) {
-        alreadyThere(env, state, app, msg, msgsize);
+        alreadyThere(env, state, app, there, msg, msgsize);
         *result = PORT_UPDATE_INSTALLED;
         return 0;
     }
@@ -65,7 +74,8 @@ int portUpdateMoveBegin(const struct PortUpdateEnv *env, const struct PortUpdate
 #ifdef _WIN32
 
 int portUpdateMoveDest(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths,
-                       const char *name, long build, int from, int *at, char *app, size_t appsize)
+                       const char *name, long build, int from, int *at, unsigned long long *id, char *app,
+                       size_t appsize)
 {
     (void) env;
     (void) paths;
@@ -73,6 +83,7 @@ int portUpdateMoveDest(const struct PortUpdateEnv *env, const struct PortUpdateP
     (void) build;
     (void) from;
     (void) at;
+    (void) id;
     (void) app;
     (void) appsize;
     return PORT_UPDATE_DEST_NONE;
@@ -169,8 +180,9 @@ static int isRunningApp(const struct PortUpdateEnv *env, const char *folder, con
 }
 
 /* FOLDER's resolved path in WHERE, and in HOST the folder that says whether apps
- * can be put there: itself, or for a missing one the real folder it would be
- * made in. 0 when there is neither. */
+ * can be put there: itself, or for a missing one what it would be made in, with
+ * no link left in its path, since a player's home may itself be one. 0 when there
+ * is neither. */
 static int findFolder(const char *folder, char where[PORT_UPDATE_PATH], char host[PORT_UPDATE_PATH])
 {
     char path[PORT_UPDATE_PATH], name[PORT_UPDATE_PATH];
@@ -183,8 +195,7 @@ static int findFolder(const char *folder, char where[PORT_UPDATE_PATH], char hos
     if (lstat(path, &there) == 0) {
         return resolved(where, PORT_UPDATE_PATH, path) && portUpdateJoin(host, PORT_UPDATE_PATH, where, "");
     }
-    return errno == ENOENT && cutToFolder(path, name) != NULL && lstat(path, &there) == 0 &&
-           S_ISDIR(there.st_mode) && resolved(host, PORT_UPDATE_PATH, path) &&
+    return errno == ENOENT && cutToFolder(path, name) != NULL && resolved(host, PORT_UPDATE_PATH, path) &&
            inFolder(where, PORT_UPDATE_PATH, host, name);
 }
 
@@ -203,15 +214,15 @@ static void leaveAlone(const struct PortUpdateEnv *env, const char *app, const c
 {
     char line[PORT_UPDATE_PATH + 256];
 
-    if (env->move->note != NULL) {
+    if (env->note != NULL) {
         snprintf(line, sizeof(line), "left alone: %s (%s)", app, reason);
-        env->move->note(line);
+        env->note(line);
     }
 }
 
 /* The rule for one folder; NONE sends the caller to the next. */
 static int destIn(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, const char *folder,
-                  const char *name, long build, char *app, size_t appsize)
+                  const char *name, long build, unsigned long long *id, char *app, size_t appsize)
 {
     char where[PORT_UPDATE_PATH], host[PORT_UPDATE_PATH], reason[160] = "no signature check";
     struct stat there;
@@ -220,6 +231,7 @@ static int destIn(const struct PortUpdateEnv *env, const struct PortUpdatePaths 
         isRunningApp(env, where, name, app) || !takesApps(env, paths, host)) {
         return PORT_UPDATE_DEST_NONE;
     }
+    *id = 0;
     if (lstat(app, &there) != 0) {
         return errno == ENOENT ? PORT_UPDATE_DEST_EMPTY : PORT_UPDATE_DEST_NONE;
     }
@@ -232,6 +244,9 @@ static int destIn(const struct PortUpdateEnv *env, const struct PortUpdatePaths 
     if (!resolved(app, appsize, app)) {
         return PORT_UPDATE_DEST_NONE;
     }
+    /* Before the check and the build: an app swapped in during them is then not
+     * taken for the one they were asked about. */
+    *id = portUpdateIdOf(app);
     if (env->verify == NULL || !env->verify(app, reason, sizeof(reason))) {
         leaveAlone(env, app, reason);
         return PORT_UPDATE_DEST_NONE;
@@ -244,13 +259,14 @@ static int destIn(const struct PortUpdateEnv *env, const struct PortUpdatePaths 
 }
 
 int portUpdateMoveDest(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths,
-                       const char *name, long build, int from, int *at, char *app, size_t appsize)
+                       const char *name, long build, int from, int *at, unsigned long long *id, char *app,
+                       size_t appsize)
 {
     int i;
 
     for (i = 0; env->move->folders[i] != NULL; i++) {
         const int dest = i < from ? PORT_UPDATE_DEST_NONE :
-                         destIn(env, paths, env->move->folders[i], name, build, app, appsize);
+                         destIn(env, paths, env->move->folders[i], name, build, id, app, appsize);
 
         if (dest != PORT_UPDATE_DEST_NONE) {
             *at = i;
@@ -279,19 +295,22 @@ int portUpdateMovePlace(const struct PortUpdateEnv *env, const struct PortUpdate
                         const char *tag, long build, char *msg, size_t msgsize)
 {
     const char *name = strrchr(staged, '/') != NULL ? strrchr(staged, '/') + 1 : staged;
+    /* A rename keeps it, so it names the very app whose signature was checked. */
+    const unsigned long long id = portUpdateIdOf(staged);
+    unsigned long long there = 0;
     char app[PORT_UPDATE_PATH];
     int from = 0, at = 0, dest;
 
     snprintf(msg, msgsize, "no folder can take the app");
-    while ((dest = portUpdateMoveDest(env, paths, name, build, from, &at, app, sizeof(app))) !=
-           PORT_UPDATE_DEST_NONE) {
+    while ((dest = portUpdateMoveDest(env, paths, name, build, from, &at, &there, app,
+                                      sizeof(app))) != PORT_UPDATE_DEST_NONE) {
         char folder[PORT_UPDATE_PATH], own[PORT_UPDATE_PATH];
         int refused = 0;
 
         from = at + 1;
         if (dest == PORT_UPDATE_DEST_START) {
             dropStaged(paths, tagdir);
-            alreadyThere(env, state, app, msg, msgsize);
+            alreadyThere(env, state, app, there, msg, msgsize);
             return 1;
         }
         snprintf(folder, sizeof(folder), "%s", app);
@@ -302,7 +321,7 @@ int portUpdateMovePlace(const struct PortUpdateEnv *env, const struct PortUpdate
         }
         if (portUpdatePlaceBundle(env, paths, app, staged, tagdir, tag, build, &refused, msg, msgsize)) {
             snprintf(msg, msgsize, "placed build %ld at %s", build, app);
-            recordMove(env, state, app);
+            recordMove(env, state, app, id);
             return 1;
         }
         if (!refused) {

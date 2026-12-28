@@ -25,11 +25,15 @@
 #endif
 #include "port_update.h"
 #include "port_update_app.h"
+#ifdef __APPLE__
+#include "port_update_bundle_plan.h"
+#endif
 #include "port_update_files.h"
 #include "port_update_notice.h"
 #include "port_whats_new.h"   /* FORK-117 */
 
 extern const char *portRootPath(const char *name);
+extern void portShowErrorBox(const char *title, const char *text);  /* video.c */
 
 static char sRoot[PORT_UPDATE_PATH], sExeDir[PORT_UPDATE_PATH], sExePath[PORT_UPDATE_PATH];
 static char sAppImage[PORT_UPDATE_PATH];
@@ -142,8 +146,8 @@ static int verifyApp(const char *app, char *reason, size_t reasonsize)
 #endif
 
 #ifdef __APPLE__
-/* env->move->note, on whichever thread asks the rule. */
-static void moveNote(const char *text)
+/* env->note, on whichever thread runs the update or asks a move's rule. */
+static void envNote(const char *text)
 {
     const int wasOnWorker = tOnWorker;
 
@@ -219,7 +223,6 @@ struct PortUpdateMove *portUpdateAppMove(void)
             list[i] = folders[i];
         }
         move.build_of = portMacAppBuild;
-        move.note = moveNote;
         move.folders = list;
     }
     return &move;
@@ -274,6 +277,18 @@ int portUpdateTestPress(void)
 
     return value != NULL && strcmp(value, "1") == 0;
 }
+
+int portUpdateTestPage(void)
+{
+    static int wanted = -1;
+
+    if (wanted < 0) {
+        const char *value = getenv("GE_UPDATE_TEST_PAGE");
+
+        wanted = value != NULL && strcmp(value, "1") == 0;
+    }
+    return wanted;
+}
 #endif
 
 const struct PortUpdateEnv *portUpdateAppEnv(void)
@@ -297,7 +312,10 @@ const struct PortUpdateEnv *portUpdateAppEnv(void)
     sEnv.exe_path = sExePath;
 #ifdef __APPLE__
     sEnv.bundle = portMacBundlePath(sBundle, sizeof(sBundle)) != 0 ? sBundle : NULL;
+    /* Here, before recovery or a run can swap apps: see port_update.h. */
+    sEnv.bundle_id = sEnv.bundle != NULL ? portUpdateIdOf(sEnv.bundle) : 0;
     sEnv.verify = verifyApp;
+    sEnv.note = envNote;
 #else
     if (appimage != NULL && appimage[0] == '/' && strlen(appimage) < sizeof(sAppImage)) {
         snprintf(sAppImage, sizeof(sAppImage), "%s", appimage);
@@ -438,8 +456,8 @@ int portUpdateAppLaunch(int *force)
 void portUpdateStartup(int argc, char **argv)
 {
     const struct PortUpdateEnv *env = portUpdateAppEnv();
-    char msg[256];
-    int mode;
+    char msg[PORT_UPDATE_PATH + 96];  /* a folder's path and what became of its app */
+    int mode, recovery;
 
     sArgc = argc;
     sArgv = argv;
@@ -447,7 +465,15 @@ void portUpdateStartup(int argc, char **argv)
         portUpdateAppNote("cannot find this executable; updates off");
         return;
     }
-    if (portUpdateRecover(env, msg, sizeof(msg))) {
+    recovery = portUpdateRecover(env, msg, sizeof(msg));
+    if (recovery == PORT_UPDATE_RECOVER_GONE) {
+        /* No app is left here to restart into, nor one to go on as. The box comes
+         * before any window, as main.c's portMacStopWithoutRoot's does. */
+        portUpdateAppNote("%s", msg);
+        portShowErrorBox("Iron Sights", msg);
+        exit(1);
+    }
+    if (recovery == PORT_UPDATE_RECOVER_RESTART) {
         portUpdateAppNote("%s; restarting", msg);
         portUpdateAppRestart();
     } else if (msg[0] != '\0') {

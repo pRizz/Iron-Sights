@@ -4,8 +4,21 @@
 > superpowers:subagent-driven-development to implement this plan task by
 > task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** written on 2026-12-27; not approved yet. Nothing here is built
-until the owner approves it, and Task 7 waits for a second word besides.
+**Status:** written on 2026-12-27 and approved by the owner the same day
+for Tasks 1 to 6 ("UPD-008 Tasks 1 to 6: build from its task plan,
+subagent-driven"). Task 7, which turns the updater on, waits for a second
+word, and Task 8 follows it. Task 1's sitting is made after Tasks 2 to 6,
+so that the one notarized build measured has their fixes.
+
+**Progress (2026-12-27):** Tasks 2 to 6 are built and reviewed, and so is
+Task 1's tool (its Step 1); Task 1's sitting (Steps 2 to 6) is still to
+do. Three things differ from the text below, each by a ruling made while
+building and recorded in FORK-095: Task 4's second line reads
+`Try again after the mission.`; Task 5's linked-home fix is in
+`findFolder` (`port/src/port_update_move.c`), not in
+`port_macos_update.c`; and Task 5 has a seventh end-to-end case,
+`move-deadline`. A review of the whole change (Tasks 1 to 6) was made
+before the push, with one round of fixes.
 
 **Goal:** A Mac that installed release N plays N+1 without the player
 downloading it: the Mac's in-game updater, built in UPD-006 and UPD-007

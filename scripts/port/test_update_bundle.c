@@ -14,6 +14,7 @@
 #endif
 
 #include "port_update_bundle.h"
+#include "port_update_bundle_plan.h"
 #include "test_update.h"
 
 static int sVerifyCalls, sVerifySawStray;
@@ -249,9 +250,23 @@ void freshMac(struct Case *c)
     }
 }
 
+void begin(struct Case *c)
+{
+    c->env.bundle_id = c->env.bundle != NULL ? portUpdateIdOf(c->env.bundle) : 0;
+}
+
+long confirm(struct Case *c)
+{
+    begin(c);
+    return portUpdateConfirm(&c->env);
+}
+
 int recover(struct Case *c)
 {
-    const int restart = portUpdateRecover(&c->env, c->msg, sizeof(c->msg));
+    int restart;
+
+    begin(c);
+    restart = portUpdateRecover(&c->env, c->msg, sizeof(c->msg));
 
     printf("test_update:   recover -> %d (%s)\n", restart, c->msg);
     return restart;
@@ -535,7 +550,7 @@ static void testAppImageVariableIsLeftAlone(void)
     before = countBelow(c.dir);
 
     // Act
-    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED && recover(&c) == 0 && portUpdateConfirm(&c.env) == 200);
+    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED && recover(&c) == 0 && confirm(&c) == 200);
 
     // Assert: only Data/Updates, its state and its lock are new
     CHECK(holds(&c, "Other/Other.AppImage", "someone else's") && countBelow(c.dir) == before + 3);

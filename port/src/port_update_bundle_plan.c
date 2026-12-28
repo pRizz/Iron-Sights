@@ -10,7 +10,15 @@
 
 #include "port_update_bundle_plan.h"
 
-#ifndef _WIN32
+#ifdef _WIN32
+
+unsigned long long portUpdateIdOf(const char *path)
+{
+    (void) path;
+    return 0;
+}
+
+#else
 
 unsigned long long portUpdateIdOf(const char *path)
 {

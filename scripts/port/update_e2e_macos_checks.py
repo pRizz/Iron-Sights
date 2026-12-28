@@ -68,14 +68,15 @@ class Layout:
         return ()
 
 
-def work_problem(work: Path) -> str | None:
+def work_problem(work: Path, marker: str = MARKER) -> str | None:
     """Why WORK, a resolved path, may not be this tool's folder, or None: it is emptied, and an app
-    is replaced in it, so it is below this checkout's build/ and in no Applications folder."""
+    is replaced in it, so it is below this checkout's build/ and in no Applications folder. MARKER is the
+    file a tool leaves in the folder it may empty."""
     if any(part.lower() == "applications" for part in work.parts):
         return f"{work} is in an Applications folder"
     if ROOT / "build" not in work.parents:
         return f"{work} is not below {ROOT / 'build'}"
-    if work.exists() and (not work.is_dir() or (any(work.iterdir()) and not (work / MARKER).is_file())):
+    if work.exists() and (not work.is_dir() or (any(work.iterdir()) and not (work / marker).is_file())):
         return f"{work} holds files this tool did not make"
     return None
 
@@ -89,11 +90,12 @@ def inputs_problem(work: Path, rom: Path, build: Path) -> str | None:
 
 
 def environment(inherited: dict, layout: Layout, rom: Path, downloads: str, frames: int, visible: bool = False,
-                extra: dict | None = None, by_hand: bool = False) -> dict:
+                extra: dict | None = None, by_hand: bool = False, box: bool = False) -> dict:
     """A run's environment: INHERITED without its game variables, a hidden window unless VISIBLE, folders
     of its own, no crash report, and the updater's test variables for a build 100 whose releases are at
     DOWNLOADS. EXTRA adds a case's own. BY_HAND, the game reads the keyboard, the mouse and a controller,
-    which every other run has it ignore (GE_NOINPUT)."""
+    which every other run has it ignore (GE_NOINPUT). BOX, it may show a message box, which either of
+    GE_FRAMES and GE_NOMSGBOX has it leave out: nothing then ends it but the person and its deadline."""
     fixed = {"HOME": str(layout.home), "GE_DATA_ROOT": str(layout.data),
              "GE_ICON_CACHE_DIR": str(layout.run / "icon cache"), "GE_ROM": str(rom), "GE_FRAMES": str(frames),
              "GE_SEED": "1", "GE_NOINISAVE": "1", "GE_CRASH_REPORTING": "0", "GE_UPDATE_TEST_DOWNLOADS": downloads,
@@ -104,6 +106,9 @@ def environment(inherited: dict, layout: Layout, rom: Path, downloads: str, fram
             env.pop(name)
     if by_hand:
         env.pop("GE_NOINPUT")
+    if box:
+        for name in ("GE_FRAMES", "GE_NOMSGBOX"):
+            env.pop(name)
     return env
 
 

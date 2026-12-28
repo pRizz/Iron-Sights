@@ -12,6 +12,7 @@
 #endif
 
 #include "port_update_bundle.h"
+#include "port_update_bundle_plan.h"
 #include "test_update.h"
 
 #ifdef _WIN32
@@ -51,7 +52,7 @@ static void testBundleInstallAndConfirm(void)
     c.env.build = 200;
     CHECK(recover(&c) == 0 && strcmp(c.msg, "start 1 of build 200 after its install") == 0);
     CHECK(appAt(&c, PREVIOUS, "old"));
-    CHECK(portUpdateConfirm(&c.env) == 200);
+    CHECK(confirm(&c) == 200);
     CHECK(installHolds(&c, "new") && noTrace(&c) && playerUntouched(&c));
     CHECK(recover(&c) == 0 && c.msg[0] == '\0');
 }
@@ -67,7 +68,7 @@ static void testEarlierTagIsSwept(void)
     put(&c, "Data/Updates/notes/mine.txt", "kept");
 
     // Act
-    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED && portUpdateConfirm(&c.env) == 200);
+    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED && confirm(&c) == 200);
 
     // Assert
     CHECK(!hasEntry(&c, "Data/Updates/build-150.1-0123456789ab") && !hasEntry(&c, "Data/Updates/discard-3"));
@@ -276,8 +277,9 @@ static void testRollbackLeavesAnotherApp(void)
     CHECK(portUpdateJoin(aside, sizeof(aside), c.dir, "trashed") && portUpdateRename(c.bundle, aside));
     CHECK(portUpdateRename(other.bundle, c.bundle));
 
-    // Act, Assert
-    CHECK(recover(&c) == 0 && strstr(c.msg, "build 200 is not rolled back") == c.msg);
+    // Act, Assert: the placed app's process, begun before that
+    CHECK(portUpdateRecover(&c.env, c.msg, sizeof(c.msg)) == 0);
+    CHECK(strstr(c.msg, "build 200 is not rolled back") == c.msg);
     CHECK(installHolds(&c, "new") && noTrace(&c) && stateOf(&c).bad_build == 0);
 }
 
@@ -295,10 +297,10 @@ static void testAnotherCopyLeavesTheJournal(void)
 
     // Act, Assert
     for (i = 0; i < PORT_UPDATE_MAX_ATTEMPTS; i++) {
-        CHECK(recover(&b) == 0 && b.msg[0] == '\0' && portUpdateConfirm(&b.env) == 0);
+        CHECK(recover(&b) == 0 && b.msg[0] == '\0' && confirm(&b) == 0);
     }
     b.env.bundle = NULL;
-    CHECK(recover(&b) == 0 && b.msg[0] == '\0' && portUpdateConfirm(&b.env) == 0);
+    CHECK(recover(&b) == 0 && b.msg[0] == '\0' && confirm(&b) == 0);
     CHECK(!hasEntry(&a, "Data/Updates/attempts.txt") && appAt(&a, PREVIOUS, "old") && installHolds(&a, "new"));
     CHECK(recover(&a) == 0 && strcmp(a.msg, "start 1 of build 200 after its install") == 0);
 }
@@ -317,7 +319,7 @@ static void testInstallWaitsForAnotherCopysConfirmation(void)
     CHECK(run(&b, 1) == PORT_UPDATE_BLOCKED && strstr(b.msg, "build 200 is not confirmed yet: ") == b.msg);
     CHECK(sHttpCalls == 2);  /* the build info and the sums */
     CHECK(installHolds(&b, "old") && appAt(&a, PREVIOUS, "old") && journalHas(&a, "\ninstalled\n"));
-    CHECK(portUpdateConfirm(&a.env) == 200);
+    CHECK(confirm(&a) == 200);
     CHECK(run(&b, 1) == PORT_UPDATE_INSTALLED && installHolds(&b, "new") && installHolds(&a, "new"));
 }
 
@@ -463,11 +465,65 @@ static void testRefusedRollbackLeavesTheInstall(void)
 
     // Assert
     CHECK(recover(&b) == 0 && b.msg[0] == '\0' && rollBackLeft(&a, PORT_UPDATE_STEP_ROLLBACK_TOLD));
-    CHECK(stateOf(&a).bad_build == 0 && portUpdateConfirm(&a.env) == 200);
+    CHECK(stateOf(&a).bad_build == 0 && confirm(&a) == 200);
     CHECK(installHolds(&a, "new") && noTrace(&a));
 }
 
 /* ---- confirming -------------------------------------------------------------- */
+
+/* The inode number of the app the journal placed. */
+static unsigned long long placedId(const struct Case *c)
+{
+    struct PortUpdatePaths paths;
+    struct PortUpdatePlan plan;
+
+    if (!portUpdatePaths(&c->env, &paths) || !portUpdatePlanRead(&paths, &plan)) {
+        return 0;
+    }
+    return plan.newId;
+}
+
+/* A second process of the old build, begun before the swap: it is at the
+ * journal's path, and is not the app that was placed there. */
+static void testAProcessOfTheOldAppLeavesTheInstall(void)
+{
+    struct Case c;
+    char path[TEST_PATH];
+    size_t size;
+    char *before;
+    int i;
+
+    // Arrange
+    freshMac(&c);
+    begin(&c);
+    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED);
+    CHECK(portUpdateJoin(path, sizeof(path), c.dir, JOURNAL));
+    before = portUpdateReadFile(path, 1u << 20, &size);
+
+    // Act, Assert: often enough for a rollback, were they counted
+    for (i = 0; i < PORT_UPDATE_MAX_ATTEMPTS; i++) {
+        CHECK(portUpdateRecover(&c.env, c.msg, sizeof(c.msg)) == 0 && c.msg[0] == '\0');
+        CHECK(portUpdateConfirm(&c.env) == 0);
+    }
+    CHECK(before != NULL && holds(&c, JOURNAL, before));
+    CHECK(!hasEntry(&c, "Data/Updates/attempts.txt") && installHolds(&c, "new") && appAt(&c, PREVIOUS, "old"));
+    free(before);
+}
+
+static void testThePlacedAppCountsAndConfirms(void)
+{
+    struct Case c;
+
+    // Arrange
+    freshMac(&c);
+    CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED);
+    c.env.bundle_id = placedId(&c);
+
+    // Act, Assert
+    CHECK(portUpdateRecover(&c.env, c.msg, sizeof(c.msg)) == 0);
+    CHECK(strcmp(c.msg, "start 1 of build 200 after its install") == 0);
+    CHECK(portUpdateConfirm(&c.env) == 200 && noTrace(&c));
+}
 
 /* Dead with the journal removed and the kept app not. */
 static void testCrashWhileConfirming(void)
@@ -478,7 +534,7 @@ static void testCrashWhileConfirming(void)
     freshMac(&c);
     CHECK(run(&c, 0) == PORT_UPDATE_INSTALLED);
     portUpdateBundleDieAfter = PORT_UPDATE_STEP_CONFIRM_ENDED;
-    portUpdateConfirm(&c.env);
+    confirm(&c);
     portUpdateBundleDieAfter = 0;
     CHECK(!hasEntry(&c, JOURNAL) && appAt(&c, PREVIOUS, "old"));
 
@@ -488,7 +544,7 @@ static void testCrashWhileConfirming(void)
 
     // A later install takes the orphan's place, and leaves nothing of it
     CHECK(run(&c, 1) == PORT_UPDATE_INSTALLED && appAt(&c, PREVIOUS, "new"));
-    CHECK(portUpdateConfirm(&c.env) == 200 && installHolds(&c, "new") && noTrace(&c));
+    CHECK(confirm(&c) == 200 && installHolds(&c, "new") && noTrace(&c));
 }
 
 /* The app at the journal's path is no longer the one it placed. */
@@ -513,6 +569,8 @@ static void testAnotherAppThereBlocksNobody(void)
 static void runAll(void)
 {
     testBundleInstallAndConfirm();
+    testAProcessOfTheOldAppLeavesTheInstall();
+    testThePlacedAppCountsAndConfirms();
     testCrashWhileConfirming();
     testEarlierTagIsSwept();
     testNewerBuildReplacesAnUnconfirmedOne();

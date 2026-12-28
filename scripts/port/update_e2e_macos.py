@@ -19,7 +19,8 @@ its own beside it. The cases (update_e2e_macos_checks.py has what each must show
     read-only   A in a folder that takes no writes: it only checks
     mission     a mission loaded before the swap keeps A; one started during it waits, then B starts
 
-and those of the move to another folder (UPD-007), which update_e2e_macos_move.py lists.
+and those of the move to another folder, which update_e2e_macos_move.py (UPD-007) and
+update_e2e_macos_more.py (UPD-008) list.
 
 Runs are hidden, silent and limited in time; only processes this tool started are ever killed, by number.
 --visible shows the window, for a person to watch. With it, --by-hand leaves out the presses the
@@ -54,6 +55,7 @@ import package_macos_archive as archive  # noqa: E402
 import package_macos_checks as package  # noqa: E402
 import update_e2e  # noqa: E402
 import update_e2e_macos_checks as checks  # noqa: E402
+import update_e2e_macos_more as more  # noqa: E402
 import update_e2e_macos_move as move  # noqa: E402
 
 CODESIGN_SECONDS = 120
@@ -85,9 +87,11 @@ def errors_to(log: Path):
         os.close(kept)
 
 
-def codesign(path: Path, identity: package_macos.Identity | None, maybe_identifier: str | None = None) -> None:
-    """The packager's signature of PATH, without the timestamp a server would have to give."""
-    arguments = ["--timestamp=none" if argument == "--timestamp" else str(argument)
+def codesign(path: Path, identity: package_macos.Identity | None, maybe_identifier: str | None = None,
+             timestamp: bool = False) -> None:
+    """The packager's signature of PATH, without the timestamp a server would have to give unless TIMESTAMP
+    asks for it (an app that is to be notarized: update_translocated_macos.py)."""
+    arguments = ["--timestamp=none" if argument == "--timestamp" and not timestamp else str(argument)
                  for argument in package_macos.codesign_args(path, identity, maybe_identifier)]
     try:
         done = subprocess.run(arguments, capture_output=True, text=True, timeout=CODESIGN_SECONDS)
@@ -98,16 +102,16 @@ def codesign(path: Path, identity: package_macos.Identity | None, maybe_identifi
         raise Stop(f"codesign failed on {path.name} with status {done.returncode}")
 
 
-def sign_app(app: Path, identity: package_macos.Identity | None) -> None:
+def sign_app(app: Path, identity: package_macos.Identity | None, timestamp: bool = False) -> None:
     """Sign APP as make_bundle does: the inner code, the reporter's record of it, then the bundle."""
     contents = app / "Contents"
     for relative in package.SIGNED_INNER:
-        codesign(contents / relative, identity)
+        codesign(contents / relative, identity, timestamp=timestamp)
     record = contents / "Resources/sentry-build.json"
     reporter = (contents / "Frameworks" / package.SENTRY_LIBRARY, contents / "MacOS" / package.HELPER)
     info = dict(json.loads(record.read_text()), sha256={path.name: package_macos.sha256(path) for path in reporter})
     record.write_text(json.dumps(info, indent=2) + "\n")
-    codesign(app, identity, package.IDENTIFIER)
+    codesign(app, identity, package.IDENTIFIER, timestamp=timestamp)
 
 
 def set_build(app: Path, build: int) -> None:
@@ -169,10 +173,11 @@ class Run:
         self.layout = checks.Layout(work)
         self.results, self.output, self.count, self.requests = [], "", 0, []
         self.answer_seconds = 0  # how long the server waits before each answer
+        self.before_answer = lambda: time.sleep(self.answer_seconds)
         self.frames, self.by_hand = FRAMES, False  # --frames and --by-hand
 
-    def make_apps(self) -> None:
-        apps = {}
+    def make_apps(self, timestamp: bool = False) -> None:
+        apps, signing = {}, {"timestamp": True} if timestamp else {}
         with errors_to(self.work / "packager.log"):
             for name in ("a", "b"):
                 apps[name] = package_macos.make_bundle(self.args.build, self.work / f"app {name}")
@@ -180,7 +185,7 @@ class Run:
         for name, build in (("a", checks.OLD_BUILD), ("b", checks.NEW_BUILD)):
             set_build(apps[name], build)
         for app in apps.values():
-            sign_app(app, self.identity)
+            sign_app(app, self.identity, **signing)
             if not verifies(app):
                 raise Stop(f"{app} does not verify as it was signed")
         self.old, self.new = archive.bundle_files(apps["a"]), archive.bundle_files(apps["b"])
@@ -216,15 +221,17 @@ class Run:
         player.write_bytes(checks.PLAYER_BYTES)
 
     def play(self, downloads: str, *arguments: str, frames: int | None = None, kill_at_restart: bool = False,
-             extra: dict | None = None, maybe_app: Path | None = None, maybe_each_poll=None) -> checks.Evidence:
+             extra: dict | None = None, maybe_app: Path | None = None, maybe_each_poll=None,
+             maybe_box_seconds: int | None = None) -> checks.Evidence:
         """Run the installed app, or MAYBE_APP, to its end and return what it left. The restart is an exec,
         so it is the same process; KILL_AT_RESTART ends it as that exec happens. MAYBE_EACH_POLL is
-        called at every poll of the log once the new build has counted its first start."""
+        called at every poll of the log once the new build has counted its first start. MAYBE_BOX_SECONDS: the
+        run is to show a message box, and is ended when nobody has answered it in that time."""
         layout, frames = self.layout, self.frames if frames is None else frames
         if self.args.shots:
             extra = {"GE_SHOT": str(self.args.shots), **(extra or {})}
         env = checks.environment(dict(os.environ), layout, self.args.rom, downloads, frames, self.args.visible, extra,
-                                 self.by_hand)
+                                 self.by_hand, box=maybe_box_seconds is not None)
         command = checks.command(layout, *arguments, maybe_app=maybe_app)
         program = Path(command[0])
         self.count += 1
@@ -233,7 +240,7 @@ class Run:
         tail = LogTail(layout.updates / "log.txt")
         watches = [macos_platform_cases.Watch(path, not self.args.visible) for path in
                    (program, *(app / checks.PROGRAM for app in layout.destinations if app != maybe_app))]
-        deadline = time.monotonic() + 2 * lp64_play_run.timeout_seconds(frames)
+        deadline = time.monotonic() + (maybe_box_seconds or 2 * lp64_play_run.timeout_seconds(frames))
         with output.open("wb") as sink:
             game = subprocess.Popen(command, cwd=layout.run, env=env, stdin=subprocess.DEVNULL, stdout=sink,
                                     stderr=subprocess.STDOUT)
@@ -431,14 +438,14 @@ class Run:
 CASES = {"automatic": ("good", Run.automatic), "notify": ("good", Run.notify), "rollback": ("good", Run.rollback),
          "refused": ("ad hoc", Run.refused), "changed": ("changed", Run.changed),
          "read-only": ("good", Run.read_only), "mission": ("good", Run.mission),
-         **{name: ("good", case) for name, case in move.CASES.items()}}
+         **{name: ("good", case) for name, case in (move.CASES | more.CASES).items()}}
 
 
 def run_case(run: Run, name: str) -> None:
     release, case = CASES[name]
     folder, began = run.releases[release], time.monotonic()
     print(f"--- {name}", flush=True)
-    server, downloads = update_e2e.serve(folder, 0, run.requests, lambda: time.sleep(run.answer_seconds))
+    server, downloads = update_e2e.serve(folder, 0, run.requests, lambda: run.before_answer())
     try:
         shutil.copyfile(folder / "build-info.json", folder / INFO_NAME)
         case(run, downloads)

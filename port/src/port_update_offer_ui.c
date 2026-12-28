@@ -17,6 +17,9 @@
 #endif
 #include "port_update.h"
 #include "port_update_app.h"
+#ifdef __APPLE__
+#include "port_update_bundle_plan.h"
+#endif
 #include "port_update_files.h"
 #include "port_update_move.h"
 #include "port_update_offer.h"
@@ -32,6 +35,7 @@ static int sPressIn;  /* frames to GE_UPDATE_TEST_PRESS's press; 0 for none */
 static int sHasDest = -1;  /* a folder can take the app; -1: not asked yet */
 static char sRunsFrom[FOLDER_CHARS + 1];
 static int sOldCopy;
+static int sOtherFirst;
 
 /* ---- the destination ------------------------------------------------------ */
 
@@ -57,6 +61,7 @@ static int findDest(long build, char *app, size_t size)
     const char *name = appName();
     struct PortUpdatePaths paths;
     struct PortUpdateEnv asked;
+    unsigned long long id;
     int at;
 
     if (env == NULL || move == NULL || name == NULL || !portUpdatePaths(env, &paths)) {
@@ -64,7 +69,7 @@ static int findDest(long build, char *app, size_t size)
     }
     asked = *env;
     asked.move = move;
-    return portUpdateMoveDest(&asked, &paths, name, build, 0, &at, app, size) != PORT_UPDATE_DEST_NONE;
+    return portUpdateMoveDest(&asked, &paths, name, build, 0, &at, &id, app, size) != PORT_UPDATE_DEST_NONE;
 }
 
 void portUpdateOfferFindDest(void)
@@ -179,16 +184,34 @@ static int stillThere(const char *app)
 }
 #endif
 
+#ifdef __APPLE__
+/* Whether another copy's install still blocks this one. */
+static void readOtherCopy(const struct PortUpdateEnv *env, const struct PortUpdateState *state)
+{
+    struct PortUpdatePaths paths;
+    struct PortUpdatePlan plan;
+    const int journalled = portUpdatePaths(env, &paths) && portUpdatePlanRead(&paths, &plan) && plan.whole;
+
+    sOtherFirst = portUpdateOfferOtherFirst(state->outcome, journalled ? plan.app : "",
+                                            journalled && portUpdateExists(plan.app), env->bundle);
+}
+#endif
+
 void portUpdateOfferReadPlace(void)
 {
     sRunsFrom[0] = '\0';
     sOldCopy = 0;
+    sOtherFirst = 0;
 #ifdef __APPLE__
     {
         const struct PortUpdateEnv *env = portUpdateAppEnv();
         const struct PortUpdateState *state = portUpdateUiState();
 
-        if (env == NULL || env->bundle == NULL || SDL_strcmp(state->moved_to, env->bundle) != 0) {
+        if (env == NULL || env->bundle == NULL) {
+            return;
+        }
+        readOtherCopy(env, state);
+        if (SDL_strcmp(state->moved_to, env->bundle) != 0) {
             return;
         }
         nameFolder(env->bundle);
@@ -205,4 +228,9 @@ const char *portUpdateUiRunsFrom(void)
 int portUpdateUiOldCopy(void)
 {
     return sOldCopy;
+}
+
+int portUpdateUiOtherFirst(void)
+{
+    return sOtherFirst;
 }

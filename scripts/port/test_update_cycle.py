@@ -1,4 +1,5 @@
 """ROM-free checks of update_cycle_checks.py (FORK-095, UPD-004): layouts and verdicts."""
+import contextlib
 import io
 import json
 from pathlib import Path
@@ -6,10 +7,12 @@ import sys
 import tarfile
 import tempfile
 import unittest
+from unittest import mock
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_identity  # noqa: E402
+import package_macos_archive as archive_form  # noqa: E402
 import update_cycle  # noqa: E402
 import update_cycle_checks as checks  # noqa: E402
 
@@ -50,6 +53,16 @@ def install(game, entries):
         (game / name).write_bytes(data)
 
 
+MAC = "macos-arm64-app"
+
+
+def app_files(build):
+    """A release's app as package_macos_archive takes it: path to (bytes, executable)."""
+    return {"Contents/MacOS/IronSights": (b"exe %d" % build, True),
+            "Contents/Resources/build-info.json": (json.dumps({"build_number": build}).encode(), False),
+            "Contents/Resources/gamecontrollerdefault.txt": (b"controls\n", False)}
+
+
 AUTOMATIC_LOG = (f"1 build 100: looking for a build to install at launch\n"
                  f"2 build 100: installed (installed: {TAG})\n3 build 100: restarted into the installed build\n"
                  f"4 build 101: start 1 of build 101 after its install\n"
@@ -71,6 +84,7 @@ class Layout(unittest.TestCase):
         self.assertEqual(checks.kind("linux-i686-tar"), "tar")
         self.assertEqual(checks.kind("linux-x86_64-appimage"), "appimage")
         self.assertEqual(checks.kind("steamdeck-i686"), "deck")
+        self.assertEqual(checks.kind(MAC), "app")
         with self.assertRaises(ValueError):
             checks.kind("macos-app")
 
@@ -120,6 +134,17 @@ class Verdicts(unittest.TestCase):
         self.assertTrue(checks.finished(NOTIFY_LOG, "notify"))
         self.assertFalse(checks.finished("", "notify"))
 
+    def test_a_blocked_run_ends_the_wait_and_fails(self):
+        # Arrange
+        blocked = "1 build 100: blocked (build 150 is not confirmed yet: open that copy)\n"
+        before = self.zip_case("automatic")
+
+        # Act and assert
+        for mode in checks.MODES:
+            with self.subTest(mode):
+                self.assertTrue(checks.finished(blocked, mode))
+        self.assertFalse(checks.verdict(self.case, before, blocked)["the launch installed a newer release"])
+
     def test_automatic_install_passes(self):
         before = self.zip_case("automatic")
         game = self.case / "game"
@@ -161,6 +186,39 @@ class Verdicts(unittest.TestCase):
             "the AppImage is the new release's"])
 
 
+class Run(unittest.TestCase):
+    """run over two prepared cases, with each case's own run stood in for."""
+
+    def run_with(self, *outcomes):
+        """The exit status, cycle.json's records and what was printed when run_case gives OUTCOMES in turn."""
+        with tempfile.TemporaryDirectory() as folder:
+            work, printed = Path(folder), io.StringIO()
+            for mode in checks.MODES:
+                (work / "cases" / f"windows-x86-zip-{mode}").mkdir(parents=True)
+                (work / "cases" / f"windows-x86-zip-{mode}" / "before.json").write_text("{}")
+            with mock.patch.object(update_cycle, "run_case", side_effect=outcomes), \
+                    contextlib.redirect_stdout(printed):
+                status = update_cycle.main(["run", "--work", folder, "--flavors", "windows-x86-zip"])
+            return status, json.loads((work / "cycle.json").read_text()), printed.getvalue()
+
+    def test_a_case_that_cannot_run_is_a_failed_record_and_the_next_one_runs(self):
+        good = {"case": "good", "seconds": 1, "installed": None, "checks": {"x": True}}
+        for problem in (SystemExit("x: not started: why"), RuntimeError("ps: why"), OSError("disk: why")):
+            with self.subTest(repr(problem)):
+                status, records, printed = self.run_with(problem, good)
+
+                self.assertEqual(status, 1)
+                self.assertEqual([record["case"] for record in records], ["windows-x86-zip-automatic", "good"])
+                self.assertFalse(all(records[0]["checks"].values()))
+                self.assertIn("why", records[0]["error"])
+                self.assertIn("FAIL windows-x86-zip-automatic: ", printed)
+                self.assertIn("1 of 2 cases passed; failed: windows-x86-zip-automatic", printed)
+
+    def test_an_interrupt_still_ends_the_run(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_with(KeyboardInterrupt())
+
+
 class Tool(unittest.TestCase):
     def test_listed_sha_and_commands(self):
         sums = b"aa" * 32 + b"  Iron-Sights-linux-i686.tar.gz\n" + b"bb" * 32 + b" *x.AppImage\n"
@@ -174,22 +232,25 @@ class Tool(unittest.TestCase):
             with self.subTest(flavor), tempfile.TemporaryDirectory() as folder:
                 # Arrange
                 package, entries = package_identity.FLAVORS[flavor][0], files(flavor, 100)
-                data = (b"image" if package.endswith(".AppImage") else zip_of(entries) if package.endswith(".zip")
+                app = checks.kind(flavor) == "app"
+                data = (archive_form.update_archive_bytes(app_files(100)) if app
+                        else b"image" if package.endswith(".AppImage") else zip_of(entries) if package.endswith(".zip")
                         else tar_of(entries, "top/"))
                 # Act
                 before = checks.lay_out(Path(folder) / "case", flavor, "automatic", package, data, ROM, 100)
-                started = flavor.startswith("windows-") or update_cycle.linux_command(flavor, package)
+                started = app or flavor.startswith("windows-") or update_cycle.linux_command(flavor, package)
                 # Assert
                 self.assertEqual(before["flavor"], flavor)
                 self.assertTrue(started)
 
-    def test_the_default_is_every_flavor_but_the_macs(self):
-        self.assertEqual(set(package_identity.FLAVORS) - set(update_cycle.selected_flavors(None)), {"macos-arm64-app"})
+    def test_the_default_on_a_mac_is_every_flavor(self):
+        with mock.patch.object(sys, "platform", "darwin"):
+            self.assertEqual(set(update_cycle.selected_flavors(None)), set(package_identity.FLAVORS))
 
-    def test_the_mac_flavor_is_refused_with_a_message(self):
-        for command in (["prepare", "--from", TAG, "--rom", __file__], ["run"]):
-            with self.subTest(command[0]), self.assertRaisesRegex(SystemExit, "cannot start the flavor macos-arm64-app"):
-                update_cycle.main([*command, "--flavors", "macos-arm64-app"])
+    def test_the_default_elsewhere_leaves_the_macs_flavor_out(self):
+        for platform in ("win32", "linux"):
+            with self.subTest(platform), mock.patch.object(sys, "platform", platform):
+                self.assertEqual(set(package_identity.FLAVORS) - set(update_cycle.selected_flavors(None)), {MAC})
 
     def test_selected_refuses_unknown_names(self):
         self.assertEqual(update_cycle.selected(None, checks.MODES, "mode"), list(checks.MODES))

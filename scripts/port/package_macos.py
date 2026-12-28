@@ -49,8 +49,8 @@ from typing import NamedTuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from macos_build import deployment_target  # noqa: E402  (beside this file)
-from package_linux import (TRUE, UNSHIPPABLE_OPTIONS, cache_options, option_is_on,  # noqa: E402
-                           refuse_comparison_build)
+from package_linux import (TRUE, UNSHIPPABLE_OPTIONS, cache_options,  # noqa: E402
+                           holds_update_test_switch, option_is_on, refuse_comparison_build)
 import package_identity  # noqa: E402  (beside this file)
 import package_macos_checks as checks  # noqa: E402
 import notarize_macos  # noqa: E402  (beside this file)
@@ -185,6 +185,12 @@ def refuse_updater_tree(build: Path) -> None:
     if marked:
         raise ValueError(f"{game} holds the in-game updater, whatever the tree's cache says:"
                          " it is not shipped before UPD-008")
+    try:
+        held = game.is_file() and holds_update_test_switch(game)
+    except OSError as error:
+        raise ValueError(f"{game} cannot be read, so it may be an updater test build: {error.strerror}") from error
+    if held:
+        raise ValueError(f"{game} is an updater test build, whatever the tree's cache says: it is never shipped")
 
 
 def copy(source: Path, target: Path) -> None:

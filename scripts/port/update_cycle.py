@@ -14,11 +14,17 @@ run launches each case as a player would, with no test switches: the Windows zip
 640x480 window opens for a few seconds, sound off), the Linux tarballs, AppImages (with
 APPIMAGE_EXTRACT_AND_RUN=1, data under the case's XDG folder) and Steam Deck ZIPs (through
 run.sh) offscreen in IMAGE (midas-lp64-i686-video, which has Mesa's GL and EGL at both widths).
+The Mac's app, taken from the .tar.gz the updater itself reads, runs on a Mac with no Docker, in
+a hidden window, with a HOME and a data root of its case (update_cycle_macos.py, which also says
+what it refuses to start; run asks that of every Mac case first, and starts none if one is refused).
+prepare and run refuse a --work in an Applications folder, in Downloads or inside an app, and a
+Mac case runs once: prepare it again for another run.
 Each updates from the real latest release over the network. The run stops each case once
 Data/Updates/log.txt shows its end: Automatic installed, restarted and confirmed at the legal
-screen; Notify found the newer build. It then checks the program files, the player data and
-the log, prints PASS or FAIL a check, writes WORK/cycle.json, and exits 1 on any failure.
-The default is every flavor but the Mac's, which the tool cannot start until UPD-008.
+screen; Notify found the newer build. A case still running after --timeout seconds is ended
+and fails. One that cannot be started or judged is recorded as failed, and the others still run.
+It then checks the program files, the player data and the log, prints PASS or FAIL a check, writes WORK/cycle.json, and exits 1 on any failure.
+The default is every flavor, without the Mac's on any other system.
 TAG must be older than the latest release and new enough to have the updater (build-457.1 or
 later; build-463.1 or later for Automatic by default, which this does not rely on).
 WORK defaults to build_win/update-cycle; it holds a ROM copy a case, so delete it afterwards.
@@ -35,7 +41,9 @@ import urllib.request
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import package_identity  # noqa: E402
+import package_macos_archive as app_archive  # noqa: E402
 import update_cycle_checks as checks  # noqa: E402
+import update_cycle_macos as macos_leg  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 REPO = "pRizz/Iron-Sights"
@@ -84,8 +92,10 @@ def selected(text, choices, what):
 
 
 def selected_flavors(text):
-    """The flavors named in TEXT, or every one this tool can start."""
-    names = list(checks.FLAVORS) if text is None else selected(text, package_identity.FLAVORS, "flavor")
+    """The flavors named in TEXT, or every one this tool can start here: the Mac's app only on a
+    Mac."""
+    names = ([name for name in checks.FLAVORS if sys.platform == "darwin" or checks.kind(name) != "app"]
+             if text is None else selected(text, package_identity.FLAVORS, "flavor"))
     for name in names:
         try:
             checks.kind(name)
@@ -94,12 +104,25 @@ def selected_flavors(text):
     return names
 
 
+def refuse_owners_folders(work, tag, flavors, modes):
+    """Before anything is downloaded, removed or written: a Mac case never goes into an
+    Applications folder, an app or another folder of the owner's."""
+    cases = [work / "cases" / f"{flavor}-{mode}" for flavor in flavors if checks.kind(flavor) == "app"
+             for mode in modes]
+    for folder in [work, work / "download" / tag, *cases] if cases else []:
+        why = macos_leg.folder_refusal(folder)
+        if why:
+            raise SystemExit(f"not prepared: {why}: give another --work")
+
+
 def prepare(args):
     rom = args.rom.read_bytes()
-    for flavor in selected_flavors(args.flavors):
+    flavors, modes = selected_flavors(args.flavors), selected(args.modes, checks.MODES, "mode")
+    refuse_owners_folders(args.work, args.tag, flavors, modes)
+    for flavor in flavors:
         package, data = package_of(args.work, args.tag, flavor)
         info = json.loads(release_file(args.work, args.tag, package_identity.FLAVORS[flavor][2]))
-        for mode in selected(args.modes, checks.MODES, "mode"):
+        for mode in modes:
             case = args.work / "cases" / f"{flavor}-{mode}"
             shutil.rmtree(case, ignore_errors=True)
             checks.lay_out(case, flavor, mode, package, data, rom, info["build_number"])
@@ -116,6 +139,8 @@ def linux_command(flavor, package):
 def start_case(case, before, image):
     """Starts CASE; returns a function that stops it and one that says whether it may still run."""
     flavor = before["flavor"]
+    if checks.kind(flavor) == "app":
+        return macos_leg.start(case)
     if flavor.startswith("windows-"):
         game = case / "game"
         env = dict(os.environ, SDL_AUDIODRIVER="dummy", GE_WINDOW="640x480")
@@ -152,6 +177,13 @@ def update_log(case, before):
     return path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
 
 
+def name_moved_app(case, log):
+    moved = checks.moved_to(log)
+    if moved:
+        print(f"{case.name}: check {moved}: the game said it was moving there. This tool removed nothing there.",
+              flush=True)
+
+
 def run_case(work, case, image, timeout):
     before = json.loads((case / "before.json").read_text(encoding="utf-8"))
     began = time.time()
@@ -163,20 +195,60 @@ def run_case(work, case, image, timeout):
                       + (case / "run.log").read_text(encoding="utf-8", errors="replace")[-2000:])
                 break
             time.sleep(0.5)
-        time.sleep(2)  # the confirmation's deletions follow its log line
+        in_time = time.time() - began < timeout or checks.finished(update_log(case, before), before["mode"])
+        if not in_time:
+            last = (update_log(case, before).splitlines() or ["(nothing)"])[-1]
+            print(f"{case.name}: {timeout:g} s passed waiting for the updater to finish ({before['mode']}); "
+                  f"its log's last line: {last}", flush=True)
+        if checks.MOVING not in update_log(case, before):  # a move is ended at once, before it places the app
+            time.sleep(2)  # the confirmation's deletions follow its log line
     finally:
-        stop()
+        try:
+            stop()
+        finally:  # whatever could not be stopped or listed, the owner hears which app to check
+            name_moved_app(case, update_log(case, before))
     log = update_log(case, before)
     seconds = round(time.time() - began)
     new_sha, tag = None, checks.installed_tag(log)
     if tag and checks.kind(before["flavor"]) == "appimage":
         package, sums, _ = package_identity.FLAVORS[before["flavor"]]
         new_sha = listed_sha(release_file(work, tag, sums), package)
-    results = checks.verdict(case, before, log, new_sha)
+    if checks.kind(before["flavor"]) == "app":
+        new_files = None
+        if tag:
+            _, data = package_of(work, tag, before["flavor"])
+            new_files = app_archive.read_update_archive(data)
+        results = checks.verdict(case, before, log, maybe_new_files=new_files,
+                                 signed=macos_leg.signature_valid(checks.app_path(case)))
+        results["the run ended within its deadline"] = in_time
+    else:
+        results = checks.verdict(case, before, log, new_sha)
     print(f"== {case.name} ({seconds} s)\n{log}", end="")
     for name, ok in results.items():
         print(f"{'PASS' if ok else 'FAIL'} {case.name}: {name}", flush=True)
     return {"case": case.name, "seconds": seconds, "installed": tag, "checks": results}
+
+
+def record_of(work, case, image, timeout):
+    """run_case's record, or a failed one that says why CASE could not be run or judged, so that the
+    other cases still run and cycle.json keeps their results."""
+    try:
+        return run_case(work, case, image, timeout)
+    except (Exception, SystemExit) as problem:  # a refusal is a SystemExit; an interrupt still ends the run
+        reason = str(problem) if isinstance(problem, SystemExit) else f"{type(problem).__name__}: {problem}"
+        name = "the case was run and judged"
+        print(f"FAIL {case.name}: {name}: {reason}", flush=True)
+        return {"case": case.name, "installed": None, "checks": {name: False}, "error": reason}
+
+
+def refuse_mac_cases(cases, flavors):
+    """Before any case is started: a Mac case runs once, so one that is refused must not cost the others
+    their run."""
+    refused = [(case.name, macos_leg.refusal(case)) for case, flavor in zip(cases, flavors)
+               if checks.kind(flavor) == "app"]
+    reasons = [f"{name}: {why}" for name, why in refused if why]
+    if reasons:
+        raise SystemExit("no case was started: " + "; ".join(reasons))
 
 
 def run(args):
@@ -186,7 +258,8 @@ def run(args):
     missing = [case.name for case in cases if not (case / "before.json").is_file()]
     if missing:
         raise SystemExit(f"not prepared: {', '.join(missing)}")
-    records = [run_case(args.work, case, args.image, args.timeout) for case in cases]
+    refuse_mac_cases(cases, [flavor for flavor in flavors for _ in modes])
+    records = [record_of(args.work, case, args.image, args.timeout) for case in cases]
     (args.work / "cycle.json").write_text(json.dumps(records, indent=1) + "\n", encoding="utf-8")
     failed = [record["case"] for record in records if not all(record["checks"].values())]
     print(f"{len(records) - len(failed)} of {len(records)} cases passed" + (f"; failed: {', '.join(failed)}"

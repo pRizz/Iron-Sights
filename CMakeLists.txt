@@ -640,6 +640,7 @@ endif()
 # The in-game updater's C files (port_update.h); the GE_VIDEO block below keeps
 # them only where the updater is built.
 set(UPDATER_SRC ${CMAKE_SOURCE_DIR}/port/src/port_update.c ${CMAKE_SOURCE_DIR}/port/src/port_update_core.c
+    ${CMAKE_SOURCE_DIR}/port/src/port_update_install.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_archive.c ${CMAKE_SOURCE_DIR}/port/src/port_update_files.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_sha256.c ${CMAKE_SOURCE_DIR}/port/src/port_update_startup.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_swap.c ${CMAKE_SOURCE_DIR}/port/src/port_update_ui.c

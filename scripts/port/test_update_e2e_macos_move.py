@@ -6,6 +6,7 @@ itself a failure here.
 """
 import contextlib
 from dataclasses import replace
+import io
 from pathlib import Path
 import sys
 import tempfile
@@ -110,8 +111,7 @@ KILLED = edited(MOVED, status=-9, updates=(*IDLE, "journal.txt"), lines=MOVED.ru
                         f"move-new /s\ninstalled\n")
 START_2 = edited(KILLED, status=0, lines=lines("start 2 of build 200 after its install"))
 ROLLED_BACK = edited(STAYED, status=1, state="bad_build=200\n", lines=lines(
-    "rolled back build 200: it never reached the legal screen; restarting", checks.RESTARTING,
-    f"cannot restart {FIRST / checks.PROGRAM}; open Iron Sights again"))
+    f"the app in {FIRST.parent} did not start and was removed; open your other copy"))
 AGAIN = edited(STAYED, lines=lines(*FOUND[:2], verdicts.SKIPPED_BAD))
 PROGRAM = checks.Layout(LAYOUT.work).app / checks.PROGRAM
 PRESSED = edited(MOVED, app=NEW, maybe_running=str(PROGRAM), state=f"outcome=4\nresult=installed: {checks.TAG}\n",
@@ -221,7 +221,9 @@ CASES = {
         (lambda m: edited(m, updates=IDLE), "still there"))),
     "start 3": (verdicts.rolled_back_results, ROLLED_BACK, (
         UNTOUCHED, TOLD_NOTHING,
-        (lambda m: edited(m, lines=lines("start 3 of build 200 after its install")), "it rolled back"),
+        (lambda m: edited(m, lines=lines("start 3 of build 200 after its install")), "said once"),
+        (lambda m: adding(m, *texts_of(m)), "said once"),
+        (lambda m: adding(m, checks.RESTARTING), "said once"),
         (lambda m: edited(m, status=0), "status 1"),
         (lambda m: replace(m, apps=(NEW, {}), places=MOVED.places), "the folder is empty"),
         (lambda m: replace(m, places=()), "the folder is empty"),
@@ -340,8 +342,8 @@ class Places(unittest.TestCase):
 
 class Cases(unittest.TestCase):
     def test_the_tool_offers_every_case(self):
-        self.assertEqual(list(tool.CASES)[-7:], ["move", "notify-move", "move-replace", "move-start", "move-foreign",
-                                                 "move-rollback", "press-install"])
+        self.assertEqual(list(tool.CASES)[7:14], ["move", "notify-move", "move-replace", "move-start", "move-foreign",
+                                                  "move-rollback", "press-install"])
 
     def test_each_app_gets_its_build_before_it_is_signed(self):
         # Arrange
@@ -410,6 +412,76 @@ class Cases(unittest.TestCase):
         with self.assertRaises(ZeroDivisionError):
             self.attach(lambda: 1 // 0)
         self.assertEqual(self.asked[-1][1], "detach")
+
+
+class RollbackBox(unittest.TestCase):
+    """move-rollback's launches, with the game stood in for: each is run to its end by follow, which here only
+    notes how long it would have waited."""
+
+    def launches(self, by_hand: bool, answered: bool = True) -> tuple:
+        """The environment and the seconds of each of the case's launches, and the tool's failed checks. The
+        third start ends with status 1, or, not ANSWERED, only when it is killed."""
+        environments, seconds, printed = [], [], io.StringIO()
+
+        def start(command, env, **_):
+            environments.append(env)
+            game = mock.Mock(pid=1, returncode=1)
+            game.poll.return_value = None if not answered and len(environments) == 4 else 1
+            game.kill.side_effect = lambda: setattr(game, "returncode", -9)
+            return game
+
+        with tempfile.TemporaryDirectory() as temporary:
+            run = tool.Run(mock.Mock(shots=0, visible=by_hand, rom=Path("/roms/a.z64")), Path(temporary), None)
+            run.by_hand, run.old, run.new = by_hand, {}, {}
+            layout = verdicts.MoveLayout(run.work)
+            layout.app.parent.mkdir(parents=True)
+            run.layout = layout
+            with mock.patch.object(cases, "on_an_image", lambda _: contextlib.nullcontext(layout)), \
+                    mock.patch.object(cases, "make_due"), \
+                    mock.patch.object(tool.subprocess, "Popen", side_effect=start), \
+                    mock.patch.object(tool.Run, "sample"), mock.patch.object(tool.Run, "end_children"), \
+                    mock.patch.object(tool, "verifies", return_value=False), \
+                    mock.patch.object(tool.Run, "follow", side_effect=lambda _g, _p, _t, deadline, *_:
+                                      seconds.append(deadline - tool.time.monotonic())), \
+                    contextlib.redirect_stdout(printed):
+                cases.move_rollback(run, "http://127.0.0.1:1/releases")
+        self.printed = printed.getvalue()
+        return environments, seconds, [name for _, name, passed in run.results if not passed]
+
+    def test_a_hidden_runs_starts_all_have_a_frame_limit_and_no_box(self):
+        environments, seconds, _ = self.launches(by_hand=False)
+
+        self.assertEqual([env.get("GE_FRAMES") for env in environments], [str(tool.FRAMES), "1", "1", "1",
+                                                                          str(tool.FRAMES)])
+        self.assertEqual({env.get("GE_NOMSGBOX") for env in environments}, {"1"})
+        self.assertAlmostEqual(seconds[3], seconds[2], delta=1)
+
+    def test_by_hand_only_the_start_that_rolls_back_may_show_its_box(self):
+        environments, seconds, _ = self.launches(by_hand=True)
+
+        self.assertEqual([env.get("GE_FRAMES") for env in environments], [str(tool.FRAMES), "1", "1", None,
+                                                                          str(tool.FRAMES)])
+        self.assertEqual([env.get("GE_NOMSGBOX") for env in environments], ["1", "1", "1", None, "1"])
+        self.assertAlmostEqual(seconds[3], 120, delta=1)
+        self.assertIn("click its button", self.printed)
+
+    def test_a_box_nobody_answers_is_ended_and_fails_the_case(self):
+        *_, failed = self.launches(by_hand=True, answered=False)
+
+        self.assertIn("the box was answered within 120 s", failed)
+        self.assertIn("the box was not answered", self.printed)
+
+    def test_a_box_that_is_answered_passes_its_check(self):
+        *_, failed = self.launches(by_hand=True)
+
+        self.assertNotIn("the box was answered within 120 s", failed)
+        self.assertIn("PASS move-rollback, start 3: the box was answered within 120 s", self.printed)
+        self.assertNotIn("the box was not answered", self.printed)
+
+    def test_a_hidden_run_has_no_check_of_the_box(self):
+        self.launches(by_hand=False)
+
+        self.assertNotIn("the box", self.printed)
 
 
 if __name__ == "__main__":

@@ -1978,8 +1978,11 @@ folder, "next" meaning that the following one is asked:
 1. The app's path there is the running app's: next. The two are compared as
    files, so a link, `..`, a doubled separator or another case is seen
    through, and by their folders when the running app has been taken away.
-2. The folder is missing: its parent is judged instead, which must be a real
-   folder and not a link. A link to nothing, or a file, is no missing folder.
+2. The folder is missing: its parent is judged instead, resolved first, so
+   that a parent which is a link counts as what it names (UPD-008; until then
+   it had to be a real folder and not a link, which left a home that is a
+   link without a destination). A link to nothing, or a file, is no missing
+   folder.
 3. The folder, or that parent, cannot be written and searched: next.
 4. It is not on the disk of `Data/Updates/` (of the data root, before the
    first run has made that): next.
@@ -2549,25 +2552,29 @@ does to a move from the page.
 
 *Known limits it added,* none of them changed in the code:
 
-- *"Start your other copy first." can outlast its reason.* The page shows it
+- *"Start your other copy first." can outlast its reason* (narrowed by
+  UPD-008, below: the journal must name another app that exists and is
+  unconfirmed). As UPD-007 left it, the page showed it
   while a newer build is known and the last run recorded in the shared
   `state.txt` ended as blocked. The other copy's confirmation does not change
   that record, so the blocked copy keeps the line until some copy's next run.
   If the blocked run had found a build newer than the moved one, the moved
   copy itself shows the line beside its own Install button, for up to 12
   hours, when its next check is due.
-- *A moved app that is rolled back with no older app to put back* ends without
-  a word to the player. Its third start logs `rolled back build <N>: it never
+- *A moved app that is rolled back with no older app to put back* ended without
+  a word to the player (UPD-008 gave it a note of its own and a message box,
+  below). As UPD-007 left it, its third start logs `rolled back build <N>: it never
   reached the legal screen; restarting`, `restarting into the installed build`
   and `cannot restart <path>; open Iron Sights again`, then exits with status
   1. Nothing is restarted, and the app is gone from its folder. That is the
   design, and `move-rollback` asserts those lines, but a player sees the game
   vanish.
-- *A home folder that is itself a link* gives no destination in a
-  `~/Applications` that does not exist yet: the folder it would be made in must
-  be a real one (`findFolder` in
+- *A home folder that is itself a link* gave no destination in a
+  `~/Applications` that does not exist yet: the folder it would be made in had
+  to be a real one (`findFolder` in
   [`port_update_move.c`](../port/src/port_update_move.c)). An `~/Applications`
-  that exists is accepted through a link. From reading; no test has it.
+  that exists was accepted through a link. UPD-008 made the missing one a
+  destination too, with rule tests (below).
 
 *Fixed.* The home that the system names is copied out of `getpwuid`'s own
 storage at once, since a test build holds it across a call that may ask again
@@ -3198,7 +3205,7 @@ Afterwards the probe was removed from both folders, its image ejected and
 removed, and `update_probe.py clean --check` exits 0; versions 1 and 2 are
 kept under `build/mac/update-probe`. No game file changed.
 
-**UPD-008 planned (2026-12-27); not approved, nothing built.**
+**UPD-008 planned (2026-12-27), and approved the same day for Tasks 1 to 6.**
 [Its task plan](../scripts/port/self_update_upd_008.md) has eight tasks: the
 game measured from a translocated copy (a notarized test build opened from a
 download-marked image, with the owner's word for two sends to Apple); the
@@ -3210,4 +3217,209 @@ the platform check and the cycle tool's Mac leg; the switch itself, in
 waits for the owner's own word, since its push makes the first Mac release
 that updates itself, and the release after it reaches players' Macs within
 twelve hours. The plan lists what of the earlier milestones' leavings is in
-no task, with the reason for each. No game file changed.
+no task, with the reason for each. Writing the plan changed no game file.
+
+**UPD-008 Tasks 1 to 6 built (2026-12-27); the updater is still off in
+every release.** The owner approved
+[the task plan](../scripts/port/self_update_upd_008.md) for Tasks 1 to 6 on
+2026-12-27; Task 7, which turns the updater on, waits for a second word,
+and Task 8 follows it. `macos_build.py`'s release line is unchanged and the
+Mac's packager still refuses a tree or a game with the updater, so no
+player's game changes. What the six tasks left:
+
+- *Only the app an install placed spends it.* A process takes its own app's
+  inode number once, when it begins (`bundle_id` in `struct PortUpdateEnv`,
+  set in `portUpdateAppEnv`,
+  [`port_update_startup.c`](../port/src/port_update_startup.c)). A start is
+  counted, an install confirmed and a rollback made only when that number is
+  the journal's `new_id` as well as the path being the journal's
+  (`isThePlacedApp` in
+  [`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c)).
+  The path alone had let a second process of the old build, begun before
+  the swap and reaching its legal screen after it, confirm the install and
+  so take the new build's three starts away. `portUpdatePlacedHere` keeps
+  its meaning, this copy's path, for `portUpdateBundleReady` and for the
+  restart after an undone install. A number that cannot be read counts,
+  confirms and rolls back nothing, so it cannot roll a good build back. An
+  app put by hand at the path of an unconfirmed install is left alone, and
+  the journal and the kept app stay until the next install sweeps them. A
+  restore from a backup that renumbers the app leaves its install
+  unconfirmed in the same way; the cost is disk space.
+- *A moved app is started only if it is still the one placed.* The move
+  keeps the number of what it placed or found (`placed_id` in
+  `struct PortUpdateMove`), read for a found app before its signature check
+  and build read, so an app swapped in during the check is not taken for
+  the checked one. `startMoved`
+  ([`port_update_ui.c`](../port/src/port_update_ui.c)) starts the app only
+  while the number at the path is that one, and otherwise notes
+  `<app> is no longer the app placed there; not started`. The number names
+  the bundle's folder, not its contents, and the signature is not checked
+  again at a start that waited for a mission: somebody who can write an app
+  in `/Applications` that the game found there could change it in that
+  time, which they could do to any app there.
+- *A lost state write is noted* on a Mac:
+  `could not write the update state: <reason>` (`finish` in
+  [`port_update.c`](../port/src/port_update.c)); the note goes to the same
+  disk, so a full one may lose it too. Windows and Linux stay silent there,
+  as since UPD-003: their log path is not safe from the worker thread. The
+  note's callback moved from `struct PortUpdateMove` to
+  `struct PortUpdateEnv`.
+- *A rollback that leaves no app says so.* When a moved app with no older
+  app fails its three starts it is removed, the log has
+  `rolled back build <N>: it never reached the legal screen` and then
+  `the app in <folder> did not start and was removed; open your other copy`,
+  with no word of a restart that cannot happen, the second line goes to
+  `portShowErrorBox`, and the game exits with status 1
+  (`PortUpdateRecovery` and its GONE result; `portUpdateStartup`). What the
+  rollback itself said is noted first, so a record that could not be
+  written keeps its reason in the log. With an older
+  app at the destination the older app comes back and the state names no
+  move, as before. **The box has not been seen on a screen**: every run
+  sets `GE_FRAMES` or `GE_NOMSGBOX`, under which it returns at once. It is
+  safe at boot by reading (`portMacStopWithoutRoot` shows the same kind of
+  box earlier in `main`), and its text is the log's line; the owner looks
+  at it, and settles its wording, in the sitting
+  (`update_e2e_macos.py --case move-rollback --visible --by-hand`, which
+  alone lets that start show it).
+- *What the page and the pop-up say.* `portUpdateNoticeOldDeletable`
+  ([`port_update_notice.c`](../port/src/port_update_notice.c)) is 0 for a
+  `moved_from` that holds `/AppTranslocation/`, as for one under
+  `/Volumes/`: the pop-up tells nobody to delete a copy that macOS ran
+  from a place of its own. "Start your other copy first." shows only while
+  the journal names an app other than this one, that app exists and its
+  install is unconfirmed (`portUpdateOfferOtherCopy`, read with the
+  updater's state in `readOtherCopy`,
+  [`port_update_offer_ui.c`](../port/src/port_update_offer_ui.c), never each
+  frame); it had outlasted the other copy's confirmation, and the moved copy
+  could show it. It can still outlast a confirmation made while this copy
+  stays open, until its next check or start. A page move that a mission's
+  load overtook now leaves `Not moved: a mission began.` and
+  `Try again after the mission.` on the status line until the next check or
+  press; the press is still not kept.
+- *Help text.* On a Mac, and not on Apple TV, the help lines of Updates
+  (`mode`) and of the page's button (`@updates_action`) in
+  [`port_option_help.c`](../port/src/port_option_help.c) say that a copy
+  which cannot update where it is moves to Applications first (138 and 129
+  characters; the table's longest line has 146; neither has been seen on a
+  screen or the watch). Windows and Linux keep their text byte for byte.
+  `tools/midas_ini_help.txt`, one file for every platform, has a sentence
+  beginning "On a Mac," under `[updates]`; it ships before the updater is
+  on, and describes a move no Mac release makes until then.
+- *A missing folder in a home that is a link* is a destination now, which
+  reverses a rule UPD-007 wrote: step 2 of the rule above had refused a
+  missing folder whose parent was a link. `findFolder`
+  ([`port_update_move.c`](../port/src/port_update_move.c)) resolves the
+  parent and judges what the link names; that it is a folder that can be
+  written and searched, on the data's disk, is asked as before, and a link
+  to nothing, to a file or to a locked folder is passed over. The fault was
+  there and not in `port_macos_update.c`, where the task plan had put it.
+  Rule tests only; no run has a linked home.
+- *Files.* [`port_update.c`](../port/src/port_update.c) keeps checking and
+  downloading (362 lines); unpacking and installing moved, bodies
+  unchanged, to [`port_update_install.c`](../port/src/port_update_install.c)
+  (259), with `portUpdateSay`, `portUpdateInstallPackage` and
+  `portUpdateInstallBundle` shared through `port_update_files.h`.
+  `scripts/port/test_update_place.c` gave its refusals to
+  `test_update_place_refuse.c`.
+- *Rule tests* (`test_update.sh`): a refused place whose undo is refused
+  too, in each of its four outcomes at the next start, and a journal that
+  cannot be written part-way, made by a limit on the file size this process
+  may write (`test_update_place_undo.c`; with a working undo such a place is
+  undone at once and no journal is left); what a missed ten-second deadline
+  leaves, and the next start counted and confirmed, for a swap and for a
+  move (`test_update_deadline.c`; the wait loop itself is in a file the
+  harness cannot compile); a first folder that cannot be written and a
+  second that is missing; the linked home; an app swapped in during its own
+  check. `MAC_SWAPS` in `update_fixture.py`, the count of installs made
+  ready for them, went from 700 to 850.
+- *End-to-end cases.* `update_e2e_macos.py` has seven more, in
+  `update_e2e_macos_more.py` with checks in
+  `update_e2e_macos_more_checks.py`: `move-again` (the old copy opened
+  again after a confirmed move starts the placed app, places nothing and
+  shows no second pop-up), `blocked` (another copy's unconfirmed install
+  holds this one back, with the page's line, which goes when that copy has
+  confirmed), `move-mission` in three parts (a mission's load before the
+  place drops the move and the page says so; during the place the load
+  waits and the app starts in place of the mission; an app found already
+  there starts after the mission), `move-no-start` (a moved app that cannot
+  be started: this copy goes on and the page offers the move again),
+  `update-now` (on Notify and on Off it moves, and the moved app's own
+  forced check leaves `moved_to` right), `move-rollback-older`, and
+  `move-deadline`, which holds the worker for twenty seconds so that the
+  game's own ten-second deadline runs out: the mission loads, the install
+  finishes late, and in its third part the game itself starts the placed
+  app once the mission has ended, counted as start 1 and confirmed. A test
+  build can note what the Updates page shows (`GE_UPDATE_TEST_PAGE`,
+  written when the lines change, from the page's own functions); an
+  ordinary build has none of that code. That the lines are drawn is not
+  tested.
+- *The packagers refuse a test build by its bytes.* All three refuse a game
+  whose program holds the text `GE_UPDATE_TEST_DOWNLOADS`, whatever its
+  CMake cache says (`holds_update_test_switch` in
+  [`package_linux.py`](../scripts/port/package_linux.py)); on the Mac the
+  check is in `refuse_updater_tree`, which `main()` alone calls, so the
+  end-to-end tool still bundles its test builds. A file compiled into a
+  release must never hold that text, or every release is refused.
+  `has_updater` in `macos_platform_cases.py` is true for a packaged app
+  whose game holds the packager's `UPDATER_MARK`, so the platform check
+  will not fail a release on its `ge: update:` line.
+- *The cycle tool has a Mac leg*, `macos-arm64-app`
+  ([`update_cycle_macos.py`](../scripts/port/update_cycle_macos.py)), **never
+  run against a release**: none has the updater yet. It takes release N's
+  app from the `.tar.gz`, lays it out under the tool's work folder, checks
+  it with `codesign --verify --deep --strict`, and runs it on this Mac with
+  an absolute `GE_DATA_ROOT`, its own `HOME` and no test switch, judging by
+  `Data/Updates/log.txt`. It refuses, before anything is downloaded, removed
+  or written, a work folder in `/Applications`, in the real home's
+  `~/Applications` or inside an app, links resolved; it refuses an app that
+  is quarantined, translocated, not writable or on another disk than its
+  data; and it refuses a case that has been run before, since a first run's
+  `no_swap` mark would make a later one move into the real `/Applications`.
+  All chosen cases are checked before any is started. If the game is ever
+  seen `moving to` a folder the tool stops it, removes nothing there and
+  tells the owner which path to check. It ends only processes whose program
+  lies in its own case folder. It does not watch the bundle's Saved
+  Application State in the real home.
+- *The measuring tool*, for the two gates:
+  [`update_translocated_macos.py`](../scripts/port/update_translocated_macos.py)
+  (`prepare`, `start`, `read`, `clean`) with its reader
+  `update_translocated_macos_read.py`. It makes a download-marked disk image
+  of a test build of the game beside a local feed, starts the image's app
+  as Finder would, and reads the game's log and the system's account. It
+  shares the probe tool's reading of the system log
+  (`update_probe_installed.py`) and has a marker file of its own. Nothing is
+  sent to Apple's notary or timestamp server without its switch; at `start`
+  macOS itself may ask Apple about the app, as it does for any download.
+
+*Validation of Tasks 1 to 6 (2026-12-27, one Mac, hidden runs).* Each task
+was built by one agent and reviewed by another, with a second look at each
+round of fixes (the measuring tool, the end-to-end cases and the cycle
+tool each needed one), and the whole change was then reviewed once more
+before the push, with one round of small fixes. On the last commit:
+
+| Check | Result |
+| --- | --- |
+| `update_e2e_macos.py`, all 21 cases | 622 of 622 checks in 731 s (the fourteen older cases alone had 340) |
+| `test_update.sh` | PASS at 64 bits on the Mac and in `midas-lp64-arm64`, at 32 and 64 bits in `midas-lp64-i686-video` |
+| `lp64_diagnostics.py gate`, `narrowing --check`, `unprototyped --check` in `midas-lp64-arm64` | 412 and 521 files compiled, 0 failed; 0 narrowings; 3 unprototyped calls, all allowed |
+| `lp64_pointer_types.py check`, `lp64_casts.py check`, `lp64_overlays.py check --no-defects` | as pinned |
+| `macos_harnesses.sh` | 70 passed, 2 skipped by name, 0 failed |
+| The tools' unit tests (`test_update_e2e_macos*.py`, `test_update_translocated_macos*.py`, `test_update_cycle*.py`, `test_package_updater.py`, `test_package_macos*.py`, `test_macos_platform_cases.py`, `test_update_probe_installed.py`, `test_ci_dependencies.py`) | all pass; in a Linux container one Mac-only case of `test_update_cycle_macos.py` is skipped |
+
+*Not run or not seen,* each for the sitting or for a later task: the game
+itself from a translocated copy and what macOS asks after its `execv`
+(Task 1's sitting; the two gates stay open); the error box of a rollback
+that leaves no app, which the tool cannot tell from a box that never
+came; the Mac's two help lines and the page's lines on a screen and on the
+watch; the wait cursor while a mission waits for a move; the page by
+keyboard and controller; a standard account, another macOS, a home that
+is really a link; the cycle tool's Mac leg against a release (Task 8); the
+signature check's time at boot; a late-load audit with the updater on,
+which is in no task. The MinGW x64 gate tree and the Windows compile of
+the shared updater files are CI's, on the push. From the whole-change
+review, not settled: `portUpdateBundleReady`'s test of an unconfirmed
+install at the path is by path alone
+([`port_update_bundle_swap.c`](../port/src/port_update_bundle_swap.c)), so
+an old process that outlived a late swap might install a still newer build
+over the unconfirmed one; that needs two releases within one session of
+the game and was not followed further.

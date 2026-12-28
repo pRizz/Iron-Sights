@@ -148,11 +148,16 @@ jobs:
           bash scripts/port/test_posix_dialog.sh
           bash scripts/port/test_web_logo.sh
           python3 scripts/port/test_distribution.py
+          python3 scripts/port/test_package_updater.py
           python3 scripts/port/test_worktree_build.py
           python3 scripts/port/test_pose_lab.py
           python3 scripts/port/test_update_cycle.py
+          python3 scripts/port/test_update_cycle_macos.py
           python3 scripts/port/test_update_e2e_macos.py
           python3 scripts/port/test_update_e2e_macos_move.py
+          python3 scripts/port/test_update_e2e_macos_more.py
+          python3 scripts/port/test_update_translocated_macos.py
+          python3 scripts/port/test_update_translocated_macos_commands.py
           python3 scripts/port/test_open_assets.py
           python3 scripts/port/test_linux_launcher.py
           python3 scripts/port/test_steam_art.py

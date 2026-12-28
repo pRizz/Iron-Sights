@@ -12,7 +12,8 @@
 
 #include "port_update_bundle.h"
 #include "port_update_bundle_plan.h"
-#include "test_update.h"
+#include "test_update.h"  /* here for Windows too, where the next one is empty */
+#include "test_update_place.h"
 
 #ifdef _WIN32
 
@@ -22,11 +23,7 @@ void runPlaceTests(void)
 
 #else
 
-#define TAG "build-200.1-0123456789ab"
-
-/* C runs, with the new app staged and no journal; PLACED is the copy to be put
- * in the empty folder "My Apps" beside C's, from C's data root. */
-static void stageFor(struct Case *c, struct Case *placed)
+void stageFor(struct Case *c, struct Case *placed)
 {
     static const char tail[] = "/Apps/Iron Sights.app";
     char install[TEST_PATH], journal[TEST_PATH];
@@ -43,14 +40,13 @@ static void stageFor(struct Case *c, struct Case *placed)
     placed->env.build = 200;
 }
 
-/* The folder "My Apps", without a separator at its end. */
-static void folderOf(const struct Case *placed, char folder[TEST_PATH])
+void folderOf(const struct Case *placed, char folder[TEST_PATH])
 {
     snprintf(folder, TEST_PATH, "%s", placed->bundle);
     *strrchr(folder, '/') = '\0';
 }
 
-static int nothingPlaced(const struct Case *placed)
+int nothingPlaced(const struct Case *placed)
 {
     char folder[TEST_PATH];
 
@@ -58,14 +54,12 @@ static int nothingPlaced(const struct Case *placed)
     return portUpdateExists(folder) && countBelow(folder) == 0;
 }
 
-static int runningUntouched(const struct Case *c)
+int runningUntouched(const struct Case *c)
 {
     return installHolds(c, "old") && playerUntouched(c);
 }
 
-/* Puts C's staged app at PLACED's path, dying after STEP unless it is 0; with no
- * REFUSED, as PLACED's own swap in place. */
-static int place(struct Case *c, const struct Case *placed, int step, int *refused)
+int place(struct Case *c, const struct Case *placed, int step, int *refused)
 {
     struct PortUpdatePaths paths;
     char staged[TEST_PATH], tagdir[TEST_PATH];
@@ -83,8 +77,7 @@ static int place(struct Case *c, const struct Case *placed, int step, int *refus
     return done;
 }
 
-/* Another install's app, an old one, put at PLACED's path. */
-static void putAnotherApp(const struct Case *placed)
+void putAnotherApp(const struct Case *placed)
 {
     struct Case other;
 
@@ -92,7 +85,7 @@ static void putAnotherApp(const struct Case *placed)
     CHECK(portUpdateRename(other.bundle, placed->bundle));
 }
 
-static void stageAndPlace(struct Case *c, struct Case *placed)
+void stageAndPlace(struct Case *c, struct Case *placed)
 {
     int refused;
 
@@ -196,6 +189,16 @@ static void failTwice(struct Case *placed)
     CHECK(strcmp(placed->msg, "start 2 of build 200 after its install") == 0);
 }
 
+/* PLACED's process says what became of its app, as the log and the box have it. */
+static int saysRemoved(const struct Case *placed)
+{
+    char folder[TEST_PATH], line[TEST_PATH + 96];
+
+    folderOf(placed, folder);
+    snprintf(line, sizeof(line), "the app in %s did not start and was removed; open your other copy", folder);
+    return strcmp(placed->msg, line) == 0;
+}
+
 static void testAPlacedAppIsRemovedAtItsThirdStart(void)
 {
     struct Case c, placed;
@@ -206,8 +209,8 @@ static void testAPlacedAppIsRemovedAtItsThirdStart(void)
     failTwice(&placed);
 
     // Act, Assert
-    CHECK(recover(&placed) == 1);
-    CHECK(strcmp(placed.msg, "rolled back build 200: it never reached the legal screen") == 0);
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE);
+    CHECK(saysRemoved(&placed));
     CHECK(nothingPlaced(&placed) && stateOf(&c).bad_build == 200 && noTrace(&c) && runningUntouched(&c));
 }
 
@@ -227,7 +230,7 @@ static void testARefusedRemovalLeavesThePlacedApp(void)
 
     // Assert
     CHECK(recover(&c) == 0 && c.msg[0] == '\0' && installHolds(&placed, "new"));
-    CHECK(stateOf(&c).bad_build == 0 && portUpdateConfirm(&placed.env) == 200 && noTrace(&c));
+    CHECK(stateOf(&c).bad_build == 0 && confirm(&placed) == 200 && noTrace(&c));
 }
 
 /* With no kept app to lose, the placed one could still no longer be removed if
@@ -243,7 +246,7 @@ static void testAPlacedAppIsConfirmedAndBlocksUntilThen(void)
     // Act, Assert
     snprintf(line, sizeof(line), "build 200 is not confirmed yet: %s", placed.bundle);
     CHECK(run(&c, 1) == PORT_UPDATE_BLOCKED && strcmp(c.msg, line) == 0 && journalHas(&c, "\ninstalled\n"));
-    CHECK(portUpdateConfirm(&c.env) == 0 && portUpdateConfirm(&placed.env) == 200);
+    CHECK(confirm(&c) == 0 && confirm(&placed) == 200);
     CHECK(installHolds(&placed, "new") && noTrace(&c) && runningUntouched(&c));
     CHECK(run(&c, 1) == PORT_UPDATE_INSTALLED && installHolds(&c, "new") && installHolds(&placed, "new"));
 }
@@ -348,7 +351,7 @@ static void testAnAppThatCannotBeSeenIsNotForgotten(void)
     folderOf(&placed, folder);
     CHECK(chmod(folder, 0) == 0);
     CHECK(run(&c, 1) == PORT_UPDATE_BLOCKED && runningUntouched(&c));
-    CHECK(chmod(folder, 0755) == 0 && journalHas(&c, placed.bundle) && portUpdateConfirm(&placed.env) == 200);
+    CHECK(chmod(folder, 0755) == 0 && journalHas(&c, placed.bundle) && confirm(&placed) == 200);
 }
 
 /* The third start dies at each step of the rollback; the running copy ends it. */
@@ -377,6 +380,25 @@ static void testCrashRemovingAPlacedApp(void)
     }
 }
 
+/* It died with the rollback told and nothing moved, and is opened again. */
+static void testAPlacedAppCompletesItsOwnRemoval(void)
+{
+    struct Case c, placed;
+
+    // Arrange
+    stageAndPlace(&c, &placed);
+    failTwice(&placed);
+    portUpdateBundleDieAfter = PORT_UPDATE_STEP_ROLLBACK_TOLD;
+    CHECK(recover(&placed) == 0);
+    portUpdateBundleDieAfter = 0;
+
+    // Act
+    CHECK(recover(&placed) == PORT_UPDATE_RECOVER_GONE);
+
+    // Assert
+    CHECK(saysRemoved(&placed) && nothingPlaced(&placed) && stateOf(&c).bad_build == 200 && noTrace(&c));
+}
+
 static void testARollbackLeavesAnAppPutAtTheDestination(void)
 {
     struct Case c, placed;
@@ -388,208 +410,10 @@ static void testARollbackLeavesAnAppPutAtTheDestination(void)
     CHECK(portUpdateJoin(aside, sizeof(aside), c.dir, "trashed") && portUpdateRename(placed.bundle, aside));
     putAnotherApp(&placed);
 
-    // Act, Assert
-    CHECK(recover(&placed) == 0 && portUpdateStartsWith(placed.msg, "build 200 is not rolled back: "));
+    // Act, Assert: the placed app's process, begun before that
+    CHECK(portUpdateRecover(&placed.env, placed.msg, sizeof(placed.msg)) == 0);
+    CHECK(portUpdateStartsWith(placed.msg, "build 200 is not rolled back: "));
     CHECK(installHolds(&placed, "old") && noTrace(&c) && stateOf(&c).bad_build == 0 && runningUntouched(&c));
-}
-
-/* ---- refusals ---------------------------------------------------------------- */
-
-static unsigned long long stagedId(const struct Case *c)
-{
-    char path[TEST_PATH];
-
-    CHECK(portUpdateJoin(path, sizeof(path), c->dir, STAGED_APP));
-    return portUpdateIdOf(path);
-}
-
-/* A place that was refused left everything as it was; the same staged app, inode
- * number STAGED, then goes to another folder. THERE is what is at PLACED's path. */
-static void stagedAppIsStillGood(struct Case *c, const struct Case *placed, unsigned long long staged,
-                                 unsigned long long there)
-{
-    struct Case next = *placed;
-    char folder[TEST_PATH];
-    int refused = 1;
-
-    CHECK(portUpdateIdOf(placed->bundle) == there);
-    CHECK(there != 0 ? installHolds(placed, "old") : nothingPlaced(placed));
-    CHECK(stagedId(c) == staged && appAt(c, STAGED_APP, "new") && !hasEntry(c, JOURNAL) &&
-          !hasEntry(c, PREVIOUS) && runningUntouched(c));
-
-    folderOf(placed, folder);
-    CHECK(portUpdateJoin(next.bundle, sizeof(next.bundle), folder, " too/Iron Sights.app"));
-    CHECK(portUpdateMakeParents(next.bundle));
-    CHECK(place(c, &next, 0, &refused) == 1 && !refused && installHolds(&next, "new"));
-    CHECK(portUpdateIdOf(next.bundle) == staged && portUpdateIdOf(placed->bundle) == there && runningUntouched(c));
-}
-
-static void testARefusedPlaceKeepsTheStagedApp(void)
-{
-    static struct PortUpdateState state;
-    int older;
-
-    for (older = 0; older <= 1; older++) {
-        struct Case c, placed;
-        unsigned long long staged, there;
-        int refused = 0;
-
-        // Arrange
-        stageFor(&c, &placed);
-        recordAMove(&c);
-        if (older) {
-            putAnotherApp(&placed);
-        }
-        staged = stagedId(&c);
-        there = portUpdateIdOf(placed.bundle);
-
-        // Act
-        portUpdateBundleFailWith = EPERM;
-        CHECK(place(&c, &placed, 0, &refused) == 0);
-        portUpdateBundleFailWith = 0;
-
-        // Assert: and no mark is written
-        CHECK(refused && strcmp(c.msg, "the system refused the swap: Operation not permitted") == 0);
-        state = stateOf(&c);
-        CHECK(state.no_swap[0] == '\0' && state.no_swap_id == 0 && moveKept(&state));
-        stagedAppIsStillGood(&c, &placed, staged, there);
-    }
-}
-
-/* The first move was made and the second is refused: the new app cannot leave
- * its folder, or after an exchange the old one cannot be kept. */
-static void testAPlaceRefusedPartWayKeepsTheStagedApp(void)
-{
-    struct Case c, placed;
-    char locked[TEST_PATH];
-    unsigned long long staged, there;
-    int refused = 0;
-
-    if (geteuid() == 0) {
-        printf("test_update: note: run as root: a refusal part-way through a place is not tested\n");
-        return;
-    }
-
-    // Arrange
-    stageFor(&c, &placed);
-    putAnotherApp(&placed);
-    staged = stagedId(&c);
-    there = portUpdateIdOf(placed.bundle);
-    CHECK(portUpdateJoin(locked, sizeof(locked), c.dir, portUpdateBundleNoExchange ? TAG_DIR "staged" : TAG_DIR) &&
-          chmod(locked, 0555) == 0);
-
-    // Act
-    CHECK(place(&c, &placed, 0, &refused) == 0);
-
-    // Assert
-    CHECK(chmod(locked, 0755) == 0);
-    CHECK(refused && strcmp(c.msg, "the system refused the swap: Permission denied") == 0);
-    stagedAppIsStillGood(&c, &placed, staged, there);
-}
-
-static const struct Case *sAppears;
-
-/* Between the two renames, an app appears at the path the old one just left. */
-static void appearAtStep(int step)
-{
-    if (step == PORT_UPDATE_STEP_OLD_MOVED) {
-        putAnotherApp(sAppears);
-    }
-}
-
-/* The second rename is then refused with the older app still kept: no refusal
- * that another place may follow, since that would delete the kept app. The next
- * start puts it back when the path is free again, and else drops it. */
-static void testAKeptAppIsNotLeftBehindByARefusal(void)
-{
-    int freed;
-
-    for (freed = 0; portUpdateBundleNoExchange && freed <= 1; freed++) {
-        struct Case c, placed;
-        char kept[TEST_PATH], aside[TEST_PATH];
-        unsigned long long older, theirs;
-        int refused = 1;
-
-        // Arrange
-        stageFor(&c, &placed);
-        putAnotherApp(&placed);
-        older = portUpdateIdOf(placed.bundle);
-        CHECK(portUpdateJoin(kept, sizeof(kept), c.dir, PREVIOUS) &&
-              portUpdateJoin(aside, sizeof(aside), c.dir, "aside"));
-
-        // Act
-        sAppears = &placed;
-        portUpdateBundleAtStep = appearAtStep;
-        CHECK(place(&c, &placed, 0, &refused) == 0 && !refused);
-        portUpdateBundleAtStep = NULL;
-
-        // Assert
-        theirs = portUpdateIdOf(placed.bundle);
-        CHECK(theirs != older && installHolds(&placed, "old") && portUpdateIdOf(kept) == older);
-        CHECK(journalHas(&c, "\nplanned\n") && !journalHas(&c, "\ninstalled\n") && appAt(&c, STAGED_APP, "new"));
-        CHECK(!freed || portUpdateRename(placed.bundle, aside));
-        CHECK(recover(&c) == 0 && portUpdateIdOf(placed.bundle) == (freed ? older : theirs));
-        CHECK(installHolds(&placed, "old") && noTrace(&c) && runningUntouched(&c));
-    }
-}
-
-/* Another disk is no refusal: the release's folder goes, as in a swap. */
-static void testAPlaceOnAnotherDiskDiscards(void)
-{
-    struct Case c, placed;
-    int refused = 1;
-
-    // Arrange
-    stageFor(&c, &placed);
-
-    // Act
-    portUpdateBundleFailWith = EXDEV;
-    CHECK(place(&c, &placed, 0, &refused) == 0);
-    portUpdateBundleFailWith = 0;
-
-    // Assert
-    CHECK(!refused && strcmp(c.msg, "the app is on another disk than its data") == 0);
-    CHECK(nothingPlaced(&placed) && noTrace(&c) && runningUntouched(&c));
-}
-
-/* 1 when a journal whose old app's line is LINE reads as whole. */
-static int wholeWith(const struct Case *c, const char *line)
-{
-    struct PortUpdatePaths paths;
-    struct PortUpdatePlan plan;
-    char text[TEST_PATH * 4];
-
-    snprintf(text, sizeof(text), "tag=" TAG "\nbuild=200\napp=%s\nstaged=%s%s\n%snew_id=2\nplanned\n", c->bundle,
-             c->dir, STAGED_APP, line);
-    put(c, JOURNAL, text);
-    CHECK(portUpdatePaths(&c->env, &paths) && portUpdatePlanRead(&paths, &plan));
-    CHECK(!plan.whole || plan.newId == 2);
-    return plan.whole;
-}
-
-static void testAJournalWithNoOldApp(void)
-{
-    struct Case c;
-
-    // Arrange
-    freshMac(&c);
-
-    // Act, Assert: only a plain 0 says that nothing was there
-    CHECK(wholeWith(&c, "old_id=0\n") && wholeWith(&c, "old_id=1\n"));
-    CHECK(!wholeWith(&c, "") && !wholeWith(&c, "old_id=\n") && !wholeWith(&c, "old_id=x\n"));
-}
-
-/* The app is gone before the swap in place: no install without one. */
-static void testASwapInPlaceNeedsAnApp(void)
-{
-    struct Case c, placed;
-
-    // Arrange
-    stageFor(&c, &placed);
-
-    // Act, Assert
-    CHECK(place(&c, &placed, 0, NULL) == 0 && portUpdateStartsWith(c.msg, "cannot replace "));
-    CHECK(nothingPlaced(&placed) && noTrace(&c));
 }
 
 static void runAll(void)
@@ -605,13 +429,10 @@ static void runAll(void)
     testAnUnfinishedPlaceStartedItself();
     testAnAppThatCannotBeSeenIsNotForgotten();
     testCrashRemovingAPlacedApp();
+    testAPlacedAppCompletesItsOwnRemoval();
     testARollbackLeavesAnAppPutAtTheDestination();
-    testARefusedPlaceKeepsTheStagedApp();
-    testAPlaceRefusedPartWayKeepsTheStagedApp();
-    testAKeptAppIsNotLeftBehindByARefusal();
-    testAPlaceOnAnotherDiskDiscards();
-    testAJournalWithNoOldApp();
-    testASwapInPlaceNeedsAnApp();
+    runPlaceRefusalTests();
+    runPlaceUndoTests();
 }
 
 void runPlaceTests(void)

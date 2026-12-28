@@ -14,8 +14,10 @@ Applications folder:
     press-install  an app that can replace itself, in Notify: the page's Install updates it in place
 
 The page's presses are the test build's own switch; no input device gives one, unless the tool is run with
---by-hand, which leaves the switch out for the person at the Mac. In `notify-move`'s first launch GE_AUTOBTN
-taps B while the check runs, which does nothing: a held screen would skip.
+--by-hand, which leaves the switch out for the person at the Mac. With --visible --by-hand the third start
+of `move-rollback` also shows its message box, which no other run does, and waits for the person's click. In
+`notify-move`'s first launch GE_AUTOBTN taps B while the check runs, which does nothing: a held screen
+would skip.
 """
 import contextlib
 from pathlib import Path
@@ -30,6 +32,7 @@ VOLUME_NAME = "Iron Sights update check"
 SLOW_ANSWER_SECONDS = 3
 # B (0x4000), tapped from the 30th to the 150th reading of the pad: half a second to 2.5 s into the run.
 TAP_B = "0x4000,30,150,1"
+BOX_SECONDS = 120  # how long the person at the Mac has to answer move-rollback's box
 
 
 def mount_point(work: Path) -> Path:
@@ -90,8 +93,9 @@ def files_at(app: Path) -> dict:
     return archive.bundle_files(app) if app.is_dir() else {}
 
 
-def play(run, downloads: str, extra: dict | None = None, keep_look: bool = False, **options) -> verdicts.Moved:
-    """One run, and what it left. With KEEP_LOOK the kept app is read whole as the new build counts its first
+def play(run, downloads: str, extra: dict | None = None, keep_look: bool = False, arguments: tuple = (),
+         **options) -> verdicts.Moved:
+    """One run with ARGUMENTS, and what it left. With KEEP_LOOK the kept app is read whole as the new build counts its first
     start, and from then on each poll of the log sees whether it and the journal are there."""
     layout, seen, polls = run.layout, [], []
     program = layout.updates / checks.TAG / "previous" / checks.PROGRAM
@@ -106,7 +110,7 @@ def play(run, downloads: str, extra: dict | None = None, keep_look: bool = False
             except (OSError, ValueError):  # it was being deleted: not whole any more
                 seen.append({})
 
-    evidence = run.play(downloads, extra=verdicts.move_variables(layout, for_person(run, extra)),
+    evidence = run.play(downloads, *arguments, extra=verdicts.move_variables(layout, for_person(run, extra)),
                         maybe_each_poll=look if keep_look else None, **options)
     apps = tuple(files_at(app) for app in layout.destinations)
     names = [path for pattern in ("*", "*/*") for path in layout.places.glob(pattern)]
@@ -172,6 +176,20 @@ def move_foreign(run, downloads: str) -> None:
         judge(run, "move-foreign", moved, verdicts.foreign_results(moved, archive.bundle_files(run.foreign_app)))
 
 
+def start_3(run, downloads: str, placed: Path) -> None:
+    """The start that takes the PLACED app away. Its message box is shown only to a person who is there."""
+    if not (run.args.visible and run.by_hand):
+        moved = play(run, downloads, frames=1, maybe_app=placed)
+        run.judge("move-rollback, start 3", verdicts.rolled_back_results(moved))
+        return
+    print(f"BY HAND, this launch: read the message box and click its button, within {BOX_SECONDS} s", flush=True)
+    moved = play(run, downloads, frames=1, maybe_app=placed, maybe_box_seconds=BOX_SECONDS)
+    answered = verdicts.box_results(moved, BOX_SECONDS)
+    if not all(answered.values()):
+        print(f"the box was not answered in {BOX_SECONDS} s, or never came: the game was ended")
+    run.judge("move-rollback, start 3", {**answered, **verdicts.rolled_back_results(moved)})
+
+
 def move_rollback(run, downloads: str) -> None:
     with on_an_image(run) as layout:
         placed = layout.destinations[0]
@@ -180,8 +198,7 @@ def move_rollback(run, downloads: str) -> None:
         for number in (1, 2):
             moved = play(run, downloads, frames=1, maybe_app=placed)
             judge(run, f"move-rollback, start {number}", moved, verdicts.failed_start_results(moved, number))
-        moved = play(run, downloads, frames=1, maybe_app=placed)
-        run.judge("move-rollback, start 3", verdicts.rolled_back_results(moved))
+        start_3(run, downloads, placed)
         make_due(layout)
         moved = play(run, downloads)
         judge(run, "move-rollback, the image's app again", moved, verdicts.old_again_results(moved))

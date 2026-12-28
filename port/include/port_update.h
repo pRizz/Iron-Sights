@@ -14,9 +14,10 @@
  * back.
  *
  * port_update_core.c parses (no files, no network), port_update_sha256.c
- * hashes, port_update_archive.c reads zips and tarballs, port_update.c does
- * the files, port_update_bundle.c stages a Mac's whole app, and
- * port_update_http.cpp is the HTTPS transport bridge. */
+ * hashes, port_update_archive.c reads zips and tarballs, port_update.c
+ * checks and downloads, port_update_install.c unpacks and installs,
+ * port_update_bundle.c stages a Mac's whole app, and port_update_http.cpp is
+ * the HTTPS transport bridge. */
 #include <stddef.h>
 
 /* The longest path the updater handles, with its end. */
@@ -159,8 +160,8 @@ typedef int (*PortUpdateVerify)(const char *app, char *reason, size_t reasonsize
 struct PortUpdateMove {
     const char *const *folders;         /* NULL-ended; each ends in a separator */
     long (*build_of)(const char *app);  /* the build of the app at a path; 0 when it cannot be read */
-    void (*note)(const char *text);     /* hears why an app was left alone; NULL: say nothing */
     char placed[PORT_UPDATE_PATH];      /* out: the app to start; "" for none */
+    unsigned long long placed_id;       /* out: its inode number; 0 for none */
 };
 
 /* Where an install lives and what it is. Folder paths end in a separator. */
@@ -182,8 +183,12 @@ struct PortUpdateEnv {
     void (*progress)(void *user, int phase, long build, long long bytes);
     int (*cancelled)(void *user);
     void *user;
-    /* The Mac's bundle kind; NULL, or unused, elsewhere. */
+    /* The Mac's bundle kind; NULL, 0 or unused elsewhere. */
     const char *bundle;            /* the running app, "/x/Iron Sights.app"; NULL outside a bundle */
+    /* Its inode number as this process began, 0 outside a bundle. Never read
+     * again: once an update has swapped the app, the path holds another one. */
+    unsigned long long bundle_id;
+    void (*note)(const char *text);  /* a line for the log, from a run's thread too; NULL: say nothing */
     PortUpdateVerify verify;       /* NULL where the platform has none */
     int (*may_swap)(void *user);   /* NULL: always; asked before a bundle's swap */
     struct PortUpdateMove *move;   /* NULL: install in place; only a bundle moves */
@@ -207,10 +212,15 @@ enum PortUpdateResult {
  * portUpdateRun gives PORT_UPDATE_NOT_ELIGIBLE for). */
 int portUpdateEligible(const struct PortUpdateEnv *env, char *msg, size_t msgsize);
 
+enum PortUpdateRecovery {
+    PORT_UPDATE_RECOVER_GO_ON,
+    PORT_UPDATE_RECOVER_RESTART,  /* this is not the build the files now hold */
+    PORT_UPDATE_RECOVER_GONE      /* this app was removed with nothing in its place: tell the player, and end */
+};
+
 /* At every start, before settings or saves load: finishes or undoes an
  * interrupted swap, counts a new build's starts and rolls back a build that
- * never reached the legal screen. 1 when the game must restart (it is not
- * the build the files now hold). */
+ * never reached the legal screen. An enum PortUpdateRecovery. */
 int portUpdateRecover(const struct PortUpdateEnv *env, char *msg, size_t msgsize);
 /* Checks and, when a newer build exists, installs it (with check_only,
  * reports it as PORT_UPDATE_AVAILABLE). force ignores the throttle. msg says
