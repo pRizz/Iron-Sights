@@ -634,6 +634,129 @@ mip and X-ray switches) and on what is unsure.
 The run folders, the scratch tree of upstream's commit and the pictures are
 deleted. The unpacked SDL3 package stays in the worktree for the build.
 
-**Next:** Tasks 5 to 8, which put the fork's changes back on upstream's
-files: the window and the renderer, input, start-up and the save, the
-menus.
+**Task 5, 2026-12-27.** The fork's changes to the window, the renderer
+and the video files are back on upstream's files: commit `fdb9d356` on the
+branch, pushed, over a merge of `main`'s `dd41476d` (`42bf8c6b`). The
+32-bit Windows game builds with no warning and now draws a mission.
+
+What was put back:
+
+- **The ledger's three files, 317 rows:** `gfx_pc.cpp` 164, `video.c` 100,
+  `gfx_sdl2.cpp` 53. 314 are back and 3 are not needed (a blank line; the
+  macOS-only high-density guard, which upstream now sets on every
+  platform; the screenshot's row repack, which upstream's own loop does).
+  The ledger stands at 332 pending, 318 back, 3 not needed, 194 carried.
+- **203 rows were placed by a tool** written for the task. It takes each
+  fork change with the baseline lines around it, and applies it where
+  those lines are found once in upstream's files and once in the
+  baseline: 114 of `gfx_pc.cpp`'s, 70 of `video.c`'s, 19 of
+  `gfx_sdl2.cpp`'s. 21 of the 203 rested on one line of context each
+  side; they were not read one by one.
+- **111 rows were settled by hand,** by four helpers working on separate
+  files, each reporting a line a row. Where upstream had changed the
+  code around a change, the change was fitted to upstream's form; the
+  ones that are judgments are listed on
+  [the lists page](upstream_1_1_0_ups_002_lists.md#added-by-task-5).
+- **`gfx_sdl3.cpp`** has the fork's code on SDL3's names: atomics,
+  window properties in place of `SDL_SysWMinfo`, the two-call fullscreen
+  with `SDL_SyncWindow`, key and modifier names, window events as a
+  range. `video_thread.c` and `video_kbm.c` had three SDL2 names in
+  placed lines, renamed.
+- **`gfx_hdr_dxgi.cpp`** (HDR Output on Windows) is on SDL3 and back in
+  the build; its six stand-ins are gone.
+- **The fork's shader text** is back in upstream's `gfx_cc_glsl.cpp`: the
+  Enhanced font's MSDF branch, the border sampler of the browser and
+  Apple TV, their precision lines and GLSL ES's `float()`. Each is
+  written only for the build or the draw that asks for it.
+- **Stand-ins removed:** `port/fast3d/ups_pending_gfx.cpp` is deleted, and
+  `ups_pending.c` lost `portRenderStateBarrier`, `gfx_memstats` and
+  `ge_mip_active`.
+- **The three display-list commands** (hit marker, HUD vector, weapon
+  export, `0x70` to `0x72`) have their handlers back; the step-over of
+  Task 4 is gone.
+- **PERF markers:** the 14 of `gfx_pc.cpp` and the 5 of `gfx_sdl2.cpp` are
+  back with their code, the same in number (3 in `gfx_pc.cpp`, 1 in
+  `gfx_pc_internal.h`, 6 in `gfx_tri.inl`, 2 in `gfx_rect.inl`, 2 in
+  `gfx_texture.inl`, 5 in `gfx_sdl3.cpp`), and one of `gfx_opengl.cpp`'s
+  four moved to `gfx_cc_glsl.cpp`. FORK-130 and FORK-123 name the new
+  files on the branch.
+
+Two corrections to Task 4's record:
+
+- **`gfx_roomcache.inl` had lost the fork's changes.** It is not one of
+  the nine files, so it has no ledger rows, and the merge took upstream's
+  text for it. A three-way merge of the baseline, the fork and upstream
+  put them back, with one conflict at the sampler call.
+- **The cast intro's bands were a stand-in of upstream's, and so was a
+  black mission.** Upstream's Core commit stands in for its Co-Op view
+  layout with functions that return 0. `portCoopPartShape` multiplies the
+  3D's width, so 0 drew every 3D scene of the intro as bands; and
+  `lv.c` draws `portPassPlayerCount()` players, so 0 drew no mission at
+  all. In `port_pending.c` those now give what the baseline asked at the
+  same places: 1 for the shape, `getPlayerCount()` for the three counts
+  and `get_cur_playernum()` for the slot. Upstream's Co-Op commit deletes
+  the lines. This changes a file of upstream's; the owner can reverse it,
+  at the price of no mission being drawn until that commit.
+
+Changed from this plan:
+
+- `LoadedTexture` keeps `raw_tex_metadata`'s width and height, which
+  upstream removed and the fork's generated HUD images use.
+- Two checks follow the code to its new files, ahead of Task 10:
+  `test_glyph_border.py` reads the frontend's files and
+  `gfx_combiner.inl`, and `test_enhanced_fonts.sh` reads `gfx_rect.inl`.
+- `video_thread.c`, 393 lines as upstream's and 648 with the fork's render
+  thread code, has a file-length baseline line.
+- The inventory's FORK-130 and FORK-123 were edited on the branch, a
+  closing paragraph each, so that the marker check passes there.
+
+Checks, all on the 32-bit Windows build from the branch's own tree, hidden
+and silent, from a folder of their own with a new `midas.ini`:
+
+- **Build and link:** exit 0, no warning. The first build after the
+  put-back had five errors, at the two members upstream removed from the
+  texture record and a local copy of its flags.
+- **Intro, 8,400 frames:** the logos, the gunbarrel, the cast with its
+  characters whole, and a demo mission in its 4:3 frame.
+- **Menus:** the file select and the carried Options folder draw as in
+  Task 4.
+- **Dam and Facility,** started by `GE_STAGE` for 2,400 frames each: the
+  level, the sky, the gun and hand, the fork's HUD (health arcs, hints,
+  weapon row, ammunition) draw. `GE_GLSHADOW_CHECK=1` reported 0
+  mismatches in both (208,279 and 59,743 queries answered from memory).
+  Neither logged a late load, in a folder where earlier runs had recorded
+  their shaders; the late-load audit was not run.
+- **Harnesses and checks:** `test_hud.sh` and `test_enhanced_fonts.sh` in
+  the container, `test_glyph_border.py`, `test_perf_markers.py`,
+  `test_upstream_putback.py`, `test_settings_placement.py`,
+  `test_settings_reset.py`, `perf_markers.py` (58 markers in 25 files),
+  the ledger's check and the worktree's pre-commit hook pass.
+
+Not verified, and not claimed:
+
+- **Nothing was timed.** The render performance rule asks for a smoke
+  benchmark and a profile of a change to the triangle, draw and shader
+  paths; this task changes all three and ran none. Task 11 measures the
+  stage against `main`'s game.
+- **No picture was compared with `main`'s game.** A copy of the main
+  executable on the same Dam route plays the mission's intro where the
+  branch skips it, so the frames do not match. What is said above is
+  that the scenes look right, not that they are the same.
+- No hit marker, tracer, weapon icon, glass, X-ray, HD pack, Enhanced
+  font or HDR Output was drawn in a run; no row of a menu was opened, no
+  input was sent and no sound was heard.
+- The code under `__APPLE__`, tvOS and `__EMSCRIPTEN__` in
+  `gfx_sdl3.cpp`, the video files and `gfx_cc_glsl.cpp` was not compiled:
+  no 64-bit, browser, Linux, macOS or Apple TV build was made. One Apple
+  function, `videoMacSystemExercise`, still uses SDL2's window info.
+- The late-load audit, the hand gallery review and the other harnesses
+  were not run. CI was not started on the branch.
+
+The estimate given at the start, several hours, was too high for the
+placing by hand: three of the four helpers reported 10 to 12 minutes each.
+
+The run folders, the copy of the main executable and the pictures are
+deleted. The unpacked SDL3 package stays in the worktree for the build.
+
+**Next:** Tasks 6 to 8, which put the rest of the fork's changes back on
+upstream's files: input, start-up and the save, the menus.
