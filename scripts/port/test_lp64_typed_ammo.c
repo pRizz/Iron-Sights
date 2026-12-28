@@ -109,6 +109,22 @@ size_t portHudCountText(char *out, size_t size, s32 value)
     return len;
 }
 s32 portHudReserveCount(s32 reserve) { return reserve; }
+/* Upstream 1.1.0 (UPS-002): what its counters ask where the fork's asked
+ * getPlayerCount, answered for the one full-width view of a solo game. The
+ * cart's own image table has no record, so portAmmoIconPtr goes on to the
+ * stock stride map as before; no Co-Op, no flag, and the watch's colour is
+ * the stock one. */
+s32 portRegimeCount(void) { return 1; }
+s32 portCoopActive(void) { return 0; }
+s32 portSplitCell(s32 player, s32 *x, s32 *y, s32 *w, s32 *h) { return 0; }
+s16 bondviewGetCurrentPlayerViewportWidth(void) { return VIEWPORT_WIDTH_FULLSCREEN; }
+s32 portCoopHudScaleOn(void) { return 0; }
+s32 portCoopHudPivotX(s32 right) { return 0; }
+s32 portModeCtfFlagRgb(u32 *rgb) { return 0; }
+s32 portModeFlagWeapon(void) { return 0; }
+struct sImageTableEntry *portGlobalImageAt(u32 segaddr) { return NULL; }
+u32 portWatchColour(u32 stock) { return stock; }
+Gfx *microcode_constructor_related_to_menus(Gfx *gdl, s32 ulx, s32 uly, s32 lrx, s32 lry, u32 color) { return gdl; }
 
 void textMeasure(s32 *textheight, s32 *textwidth, char *text, struct fontchar *font1, struct font *font2, s32 lineheight)
 {

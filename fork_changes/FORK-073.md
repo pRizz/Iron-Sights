@@ -40,7 +40,8 @@ is already taken in a player's saved binds.
 **Hooks:** `bondviewProcessInput` ORs `portLeanInput` into
 `rLeanLeft` / `rLeanRight` just before the stock sway-target code (inside
 `#ifndef TARGET_N64`). The actions are appended as `PORTACT_LEAN_LEFT` (31)
-and `PORTACT_LEAN_RIGHT` (32) in `joy_port.c`, with `portJoyPortLeanHeld`,
+and `PORTACT_LEAN_RIGHT` (32; 36 and 37 on the `upstream-1.1.0` branch,
+FORK-148) in `joy_port.c`, with `portJoyPortLeanHeld`,
 the pad-map names in `input_pc.c` (`PM_PORT_LAST` + 32) and Controls rows in
 `port_watchpages.c`'s shared `sBindsAllExtra`; the stale "Lean has no action"
 comment there is updated. `bondviewMoveAnimationTick` calls `portLeanTilt`,

@@ -17,10 +17,14 @@
 
 /* SDL only: the game's include directories shadow the C library headers
  * (include/string.h, stdlib.h, math.h), which clash with SDL's on MinGW */
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include "port_baked_light.h"
 #if defined(__APPLE__)
 #include "port_baked_sort.h" /* MAC-002: macOS's qsort is not stable; glibc's is */
+#if !defined(__APPLE__)
+/* declared here: the game's include/stdlib.h shadows the C library's (see above) */
+extern void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
+#endif
 #endif
 
 struct BvhNode {
@@ -39,7 +43,7 @@ static float* s_tri;       /* per ordered triangle: v0, e1, e2 */
 static uint32_t* s_trivtx; /* per ordered triangle: its 3 global vertex indices */
 static struct BakeLevel* s_lvl;
 static struct BakeParams s_p;
-static SDL_atomic_t s_next, s_done, s_cancel;
+static SDL_AtomicInt s_next, s_done, s_cancel;
 static SDL_Thread* s_threads[BAKE_MAX_THREADS];
 static int s_nthreads;
 static Uint64 s_t0;
@@ -96,7 +100,10 @@ static uint32_t build(uint32_t* order, uint32_t first, uint32_t count) {
     /* Equal centroids keep their order, as under glibc's qsort (port_baked_sort.h). */
     portBakeStableSort(order + first, count, s_sort_scratch, s_cent, axis);
 #else
-    SDL_qsort(order + first, count, sizeof(uint32_t), cmp_centroid);
+    /* The C library's sort, not SDL_qsort: SDL2's was this one (its DLL imports msvcrt's
+     * qsort; glibc's on Linux), and SDL3 sorts with code of its own, which would order
+     * equal centroids otherwise and so colour a few vertices otherwise (FORK-148). */
+    qsort(order + first, count, sizeof(uint32_t), cmp_centroid);
 #endif
     const uint32_t half = count / 2;
     build(order, first, half);
@@ -294,12 +301,12 @@ static void bake_vertex(uint32_t i) {
 }
 
 static int run_chunk(void) {
-    const int first = SDL_AtomicAdd(&s_next, BAKE_CHUNK);
-    if ((uint32_t) first >= s_lvl->nverts || SDL_AtomicGet(&s_cancel)) return 0;
+    const int first = SDL_AddAtomicInt(&s_next, BAKE_CHUNK);
+    if ((uint32_t) first >= s_lvl->nverts || SDL_GetAtomicInt(&s_cancel)) return 0;
     uint32_t end = (uint32_t) first + BAKE_CHUNK;
     if (end > s_lvl->nverts) end = s_lvl->nverts;
     for (uint32_t i = (uint32_t) first; i < end; i++) bake_vertex(i);
-    SDL_AtomicAdd(&s_done, (int) (end - (uint32_t) first));
+    SDL_AddAtomicInt(&s_done, (int) (end - (uint32_t) first));
     return 1;
 }
 
@@ -329,10 +336,10 @@ void portBakeTraceStart(struct BakeLevel* lvl, const struct BakeParams* p) {
     s_p = *p;
     s_t0 = SDL_GetPerformanceCounter();
     build_bvh();
-    SDL_AtomicSet(&s_next, 0);
-    SDL_AtomicSet(&s_done, 0);
-    SDL_AtomicSet(&s_cancel, 0);
-    int want = SDL_GetCPUCount() - 2;
+    SDL_SetAtomicInt(&s_next, 0);
+    SDL_SetAtomicInt(&s_done, 0);
+    SDL_SetAtomicInt(&s_cancel, 0);
+    int want = SDL_GetNumLogicalCPUCores() - 2;
     if (want < 1) want = 1;
     if (want > BAKE_MAX_THREADS) want = BAKE_MAX_THREADS;
     if (SDL_getenv("GE_BAKE_THREADS")) want = SDL_atoi(SDL_getenv("GE_BAKE_THREADS"));
@@ -344,12 +351,12 @@ void portBakeTraceStart(struct BakeLevel* lvl, const struct BakeParams* p) {
 
 int portBakeTraceStep(unsigned budget_us) {
     if (!s_lvl) return 0;
-    const int done = (uint32_t) SDL_AtomicGet(&s_done) >= s_lvl->nverts;
+    const int done = (uint32_t) SDL_GetAtomicInt(&s_done) >= s_lvl->nverts;
     if (s_nthreads == 0 && !done) {
         const Uint64 freq = SDL_GetPerformanceFrequency(), t0 = SDL_GetPerformanceCounter();
         while (run_chunk() && (SDL_GetPerformanceCounter() - t0) * 1000000u / freq < budget_us) {
         }
-        if ((uint32_t) SDL_AtomicGet(&s_done) < s_lvl->nverts) return 0;
+        if ((uint32_t) SDL_GetAtomicInt(&s_done) < s_lvl->nverts) return 0;
         /* sliced (the browser build): the time is wall time, frames included */
         s_ms = (unsigned) ((SDL_GetPerformanceCounter() - s_t0) * 1000u / freq);
         return 1;
@@ -364,7 +371,7 @@ int portBakeTraceStep(unsigned budget_us) {
 }
 
 void portBakeTraceCancel(void) {
-    SDL_AtomicSet(&s_cancel, 1);
+    SDL_SetAtomicInt(&s_cancel, 1);
     join_workers();
     SDL_free(s_nodes);
     SDL_free(s_tri);
@@ -379,7 +386,7 @@ void portBakeTraceCancel(void) {
 
 float portBakeTraceProgress(void) {
     if (!s_lvl || s_lvl->nverts == 0) return 0.0f;
-    return (float) SDL_AtomicGet(&s_done) / (float) s_lvl->nverts;
+    return (float) SDL_GetAtomicInt(&s_done) / (float) s_lvl->nverts;
 }
 
 void portBakeLinTable(float lin[256]) {
@@ -400,7 +407,7 @@ unsigned portBakeTraceMillis(void) {
 
 void portBakeTraceProbe(const float pos[3], float out_rgb[3]) {
     out_rgb[0] = out_rgb[1] = out_rgb[2] = 1.0f;
-    if (!s_lvl || s_nnodes == 0 || (uint32_t) SDL_AtomicGet(&s_done) < s_lvl->nverts) return;
+    if (!s_lvl || s_nnodes == 0 || (uint32_t) SDL_GetAtomicInt(&s_done) < s_lvl->nverts) return;
     float wsum = 0.0f, ratio[3] = { 0.0f, 0.0f, 0.0f }, tint[3] = { 0.0f, 0.0f, 0.0f };
     for (int k = 0; k < PROBE_RAYS; k++) {
         struct Hit h;

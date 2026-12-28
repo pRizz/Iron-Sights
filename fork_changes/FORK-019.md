@@ -500,3 +500,10 @@ the prior cache byte-for-byte on this laptop; cross-GPU identity is not assumed.
 The contact sheet was visually reviewed; an isolated gameplay audit of the
 downloaded, attested ZIP also displayed the cached icons correctly. Codec/HUD tests cover malformed
 cache cases and text layout without a cache. Python exporter tests passed.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) `weapon_cache.cpp`
+and `weapon_worker.cpp` call SDL3: `SDL_IOStream` for the cache file, with
+each read and write tested against the byte count, and the worker's copy of
+the game takes `SDL3.dll` beside it. A hidden run of Facility with an empty
+`GE_ICON_CACHE_DIR` and `GE_ICON_CACHE_FORCE=1` prepared all 38 icons, wrote
+the cache and drew the weapon strip from it. The text above describes `main`.

@@ -152,7 +152,8 @@ executables around. `--name <name> --clean` deletes a folder.
 `bench.py run` also drives a Linux package's executable, i686 or x86_64, on
 Linux (WSL included): give the extracted package's `IronSights` as `--build`.
 Each run copies the `lib/` folder beside it into the run folder, as it copies
-`SDL2.dll` on Windows, and puts that copy first on `LD_LIBRARY_PATH`, keeping
+`SDL3.dll` on Windows (`SDL2.dll` beside a build from before the merge of
+upstream 1.1.0), and puts that copy first on `LD_LIBRARY_PATH`, keeping
 any value already set after it, as the package's `AppRun` does. Off Windows
 `--out` is required (a run without it stops before it starts, naming the
 option): the default results file is under `build_win`, and off Windows the

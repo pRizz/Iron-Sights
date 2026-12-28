@@ -20,13 +20,12 @@ extern "C" void portTvosAlertBegin(void);   /* port_tvos.m (TV-003 decision 3) *
 extern "C" void portTvosAlertEnd(void);
 #endif
 #ifdef GE_VIDEO
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #define _WIN32_WINNT 0x0600
 #include <windows.h>
 #include <commctrl.h>
-#include <SDL_syswm.h>
 extern "C" SDL_Window *gfx_sdl_get_window(void);
 #endif
 #endif
@@ -48,7 +47,7 @@ static HRESULT CALLBACK aboutLink(HWND window, UINT event, WPARAM w, LPARAM valu
     if (event == TDN_HYPERLINK_CLICKED) {
         char url[1024];
         WideCharToMultiByte(CP_UTF8, 0, (const WCHAR *)value, -1, url, sizeof(url), NULL, NULL);
-        if (portAboutUrlAllowed(url) && SDL_OpenURL(url) < 0)
+        if (portAboutUrlAllowed(url) && !SDL_OpenURL(url))
             MessageBoxW(window, L"Windows could not open your web browser.", L"Iron Sights", MB_OK|MB_ICONINFORMATION);
     }
     return S_OK;
@@ -107,10 +106,9 @@ void portAboutOpen(void)
             PORT_BUILD_RELEASE_URL[0] ? "\">View this release and provenance</a>" : "");
         MultiByteToWideChar(CP_UTF8, 0, links, -1, wide, sizeof(wide)/sizeof(wide[0]));
         dialog.cbSize = sizeof(dialog);
-        SDL_SysWMinfo native;
-        SDL_VERSION(&native.version);
         SDL_Window *owner=gfx_sdl_get_window();
-        if (owner && SDL_GetWindowWMInfo(owner,&native)) dialog.hwndParent=native.info.win.window;
+        /* UPS-002: SDL3 gives the HWND as a window property (SDL2: SDL_GetWindowWMInfo); NULL when it has none */
+        if (owner) dialog.hwndParent=(HWND)SDL_GetPointerProperty(SDL_GetWindowProperties(owner),SDL_PROP_WINDOW_WIN32_HWND_POINTER,NULL);
         dialog.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT;
         dialog.dwCommonButtons = TDCBF_CLOSE_BUTTON;
         dialog.pszWindowTitle = L"About Iron Sights";
@@ -126,7 +124,7 @@ void portAboutOpen(void)
         SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION,NULL,"About Iron Sights",text,1,&close,NULL};
         int choice;
         portTvosAlertBegin();
-        if (SDL_ShowMessageBox(&box, &choice) != 0) SDL_Log("About: %s", SDL_GetError());
+        if (!SDL_ShowMessageBox(&box, &choice)) SDL_Log("About: %s", SDL_GetError());
         portTvosAlertEnd();
     }
 #else
@@ -135,7 +133,7 @@ void portAboutOpen(void)
             {0,1,"Source"},{0,2,"Build"},{0,3,"Releases"}};
         SDL_MessageBoxData box = {SDL_MESSAGEBOX_INFORMATION,NULL,"About Iron Sights",text,4,buttons,NULL};
         int choice;
-        while (SDL_ShowMessageBox(&box, &choice) == 0 && choice > 0) {
+        while (SDL_ShowMessageBox(&box, &choice) && choice > 0) {
             const char *url = choice == 1 ? PORT_BUILD_SOURCE_URL : choice == 2 ? PORT_BUILD_RUN_URL : PORT_BUILD_DOWNLOADS_URL;
             if (portAboutUrlAllowed(url)) SDL_OpenURL(url);
         }

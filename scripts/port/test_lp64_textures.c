@@ -90,6 +90,70 @@ s32 portCrosshairColor(void)
     return -1;
 }
 
+/* Reached only by upstream 1.1.0's device icons and head and character
+ * pictures (UPS-002), which this test does not drive: nothing is drawn, no
+ * seat has a device and no PNG is read. */
+void texSelect(Gfx **gdlptr, struct sImageTableEntry *tconfig, u32 arg2, s32 arg3, u32 ulst)
+{
+    (void) gdlptr;
+    (void) tconfig;
+    (void) arg2;
+    (void) arg3;
+    (void) ulst;
+}
+
+void display_image_at_position(Gfx **gdlptr, f32 *position, f32 *size, s32 twidth, u32 theight, u32 flipXY, u32 flipX,
+                               u32 flipY, u32 r, u32 g, u32 b, u32 alpha, u32 mipmapped_texture, u32 highlight_mode)
+{
+    (void) gdlptr;
+    (void) position;
+    (void) size;
+    (void) twidth;
+    (void) theight;
+    (void) flipXY;
+    (void) flipX;
+    (void) flipY;
+    (void) r;
+    (void) g;
+    (void) b;
+    (void) alpha;
+    (void) mipmapped_texture;
+    (void) highlight_mode;
+}
+
+void draw_textured_rectangle(Gfx **gdlptr, f32 *position, f32 *size, s32 width, s32 height, s32 flipXY, s32 flipX,
+                             s32 flipY)
+{
+    (void) gdlptr;
+    (void) position;
+    (void) size;
+    (void) width;
+    (void) height;
+    (void) flipXY;
+    (void) flipX;
+    (void) flipY;
+}
+
+Gfx *microcode_constructor(Gfx *gdl)
+{
+    return gdl;
+}
+
+s32 portInputSlotKind(s32 slot)
+{
+    (void) slot;
+    return 0;
+}
+
+s32 portImageLoadPng(const char *path, s32 *w, s32 *h, u8 **rgba)
+{
+    (void) path;
+    (void) w;
+    (void) h;
+    (void) rgba;
+    return 0;
+}
+
 static void expect(int condition, const char *what)
 {
     if (!condition)

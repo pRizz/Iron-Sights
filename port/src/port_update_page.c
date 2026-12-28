@@ -2,8 +2,6 @@
  * which both menus draw from portUpdatesPage (port_download_page.h). The
  * option, the run and the other screens are port_update_ui.c's, read through
  * port_update_run.h. */
-/* SDL first and no <string.h>, as in port_update_ui.c. */
-#include <SDL.h>
 #include <stdio.h>
 
 #include "port_download_page.h"
@@ -13,6 +11,8 @@
 #include "port_update_offer.h"
 #include "port_update_run.h"
 #include "port_update_ui.h"
+/* SDL3 after the game's headers and no <string.h>, as in port_update_ui.c. */
+#include <SDL3/SDL.h>
 
 void portUpdateUiMegabytes(char *out, size_t size, long kb)
 {
@@ -38,7 +38,7 @@ static void openReleasePage(void)
         snprintf(url, sizeof(url), "%s/latest", env->downloads_url);
     }
     portUpdateAppNote("opening %s", url);
-    if (SDL_OpenURL(url) != 0) {
+    if (!SDL_OpenURL(url)) { /* SDL3: true when the page was opened */
         portUpdateAppNote("cannot open the release page: %s", SDL_GetError());
     }
 }

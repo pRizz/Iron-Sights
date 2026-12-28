@@ -71,7 +71,7 @@ The buttons under [Download](#download) fetch the newest build for each platform
 
 **Windows:**
 
-1. Download **Iron-Sights-windows-x86.zip** and **extract the entire ZIP** into a writable folder, such as Documents. Keep `SDL2.dll` beside the executable. GitHub's “Source code” archives are for building, not playing.
+1. Download **Iron-Sights-windows-x86.zip** and **extract the entire ZIP** into a writable folder, such as Documents. Keep `SDL3.dll` beside the executable. GitHub's “Source code” archives are for building, not playing.
 2. Double-click **IronSights.exe**. With no ROM yet, it opens a window that asks for one: drop your own **unmodified GoldenEye 007 USA ROM** (`.z64`, `.v64`, or `.n64`) on it, or choose the file there. The game copies it into the extracted **Data** folder and starts; you can also put the ROM in **Data** yourself. Extract zipped ROMs first. No ROM is included or downloaded by the game.
 3. On first launch, the game prepares weapon icons from your ROM in the background (a few seconds) and caches them locally. No Python, compiler, administrator access or asset downloads are required; a mission started before they are ready shows weapon names.
 
@@ -695,7 +695,7 @@ The commands below are for a Linux shell. On Windows, run them in WSL:
 
 | Build | Game | Next to it |
 | --- | --- | --- |
-| Windows | `build_win/IronSights.exe` | `SDL2.dll`, the controller files, `Data/` |
+| Windows | `build_win/IronSights.exe` | `SDL3.dll`, the controller files, `Data/` |
 | Windows x64 | `build_win64/IronSights.exe` | `SDL2.dll`, the controller files, `Data/` |
 | Linux | `build_pc/IronSights` | the controller files, `Data/` |
 

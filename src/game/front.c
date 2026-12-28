@@ -494,8 +494,13 @@ struct rectbbox folder_option_COPY_bound = { 0 };
 struct rectbbox folder_option_ERASE_bound = { 0 };
 /* PORT: the Files screen's bottom bar has four buttons (Copy / Erase / Options
  * / Exit Game) instead of Rare's two (docs/port/files-screen-buttons.md); like
- * the vanilla ones, their hit boxes are rebuilt every frame. */
-enum { PORT_FSBTN_COPY, PORT_FSBTN_ERASE, PORT_FSBTN_OPTIONS, PORT_FSBTN_EXIT, PORT_FSBTN_COUNT };
+ * the vanilla ones, their hit boxes are rebuilt every frame. Desktop and web
+ * add Import/Export as the leftmost of three columns. */
+enum { PORT_FSBTN_COPY, PORT_FSBTN_ERASE, PORT_FSBTN_OPTIONS, PORT_FSBTN_EXIT,
+#if defined(GE_WEB) || defined(GE_SAVE_TRANSFER)
+       PORT_FSBTN_IMPORT, PORT_FSBTN_EXPORT,
+#endif
+       PORT_FSBTN_COUNT };
 /* The four buttons sit in two rows of two at 0.8 scale, centred on Rare's bar
  * line (y 285), because four in one row only fit at ~0.7. The space between the
  * folders (y ~250) and the letterbox (y ~314) only fits two 26 px rows, so

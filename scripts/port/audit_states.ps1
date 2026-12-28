@@ -16,7 +16,7 @@ $auditExe=[IO.Path]::GetFullPath((Join-Path $dir 'IronSights.exe'))
 if (!$auditExe.StartsWith($repoDir+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Audit executable must stay inside the workspace.' }
 New-Item -ItemType Directory -Path $dir | Out-Null
 Copy-Item -LiteralPath $Executable -Destination (Join-Path $dir 'IronSights.exe')
-Copy-Item -LiteralPath (Join-Path (Split-Path $Executable) 'SDL2.dll') -Destination $dir
+Copy-Item -Path (Join-Path (Split-Path $Executable) 'SDL*.dll') -Destination $dir
 Set-Content -LiteralPath (Join-Path $dir 'midas.ini') -Value @('[display]','fullscreen=window','vsync=0','maxfps=60','tickhz=60','msaa=0','[input]','mouse=1')
 Add-Content -LiteralPath (Join-Path $dir 'midas.ini') -Value @('[display]',"render_thread=$(if ($RenderThread) {1} else {0})")
 Set-Content -LiteralPath (Join-Path $dir 'input.txt') -Value @('P 0 0 0 0','P 80 8000 0 0','P 82 0 0 0','P 120 8000 0 0','P 122 0 0 0','P 160 8000 0 0','P 162 0 0 0','P 200 2000 20 30','P 240 0 0 0','P 400 2000 20 30','P 440 0 0 0','P 5000 0 0 0')

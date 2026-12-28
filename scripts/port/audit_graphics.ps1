@@ -38,7 +38,7 @@ $auditExe = [IO.Path]::GetFullPath((Join-Path $dir 'IronSights.exe'))
 if (!$auditExe.StartsWith($repoDir + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw 'Audit executable must stay inside the workspace.' }
 New-Item -ItemType Directory -Path $dir | Out-Null
 Copy-Item -LiteralPath $Executable -Destination $auditExe
-Copy-Item -LiteralPath (Join-Path (Split-Path $Executable) 'SDL2.dll') -Destination $dir
+Copy-Item -Path (Join-Path (Split-Path $Executable) 'SDL*.dll') -Destination $dir
 Set-Content -LiteralPath (Join-Path $dir 'midas.ini') -Value (@('[display]', 'fullscreen=window', 'vsync=0', 'maxfps=60',
     'tickhz=60', 'render_thread=0', 'msaa=0', 'music_volume=0', 'sfx_volume=0') + $Set)
 $auditEnv = @{ SDL_AUDIODRIVER = 'dummy'; GE_ROM = $rom; GE_WINDOW = $Resolution; GE_NOINPUT = '1'; GE_SEED = '1';

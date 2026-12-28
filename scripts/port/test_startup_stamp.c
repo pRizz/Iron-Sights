@@ -11,8 +11,10 @@
 struct font *ptrFontZurichBold;
 struct fontchar *ptrFontZurichBoldChars;
 
+/* The two font arguments have front.h's types, which are upstream 1.1.0's s32 until UPS-003 puts
+ * the fork's pointer types back (FORK-148); nothing here reads them. */
 Gfx *display_aligned_white_text_to_screen(Gfx *dl, s32 x, s32 y, s32 halign, s32 valign, u8 *text,
-                                          struct fontchar *chars, struct font *font)
+                                          s32 chars, s32 font)
 {
     printf("legal %d: %s", (int) y, (const char *) text);
     return dl;

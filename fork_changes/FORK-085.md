@@ -329,3 +329,11 @@ were not built or run for this change.
 
 **Input idioms:** no menu, prompt or setting was added; the suite is a
 development tool run from a shell.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 10) `stock.py` gives a
+ref both SDL folders, since one from before the merge reads SDL2's and one
+after it SDL3's (the image's copy, or the checkout's `third_party/SDL3-3.4.18`
+when the image was built before the merge), and a run copies `SDL3.dll` or
+`SDL2.dll`, whichever sits beside the game (`bench_plan.py`, `run_copies.py`,
+`lp64_boot.py`). The 13 PowerShell audits copy `SDL*.dll` the same way. The
+text above describes `main`.

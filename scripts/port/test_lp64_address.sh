@@ -89,14 +89,23 @@ build_peaks() {
 # test_lp64_textures.c. -Iinclude puts the game's own string.h first, as in the
 # game build, hence harness_game_header_flags (GCC's
 # -Wno-builtin-declaration-mismatch, or clang's name for the class).
+# port_textures.c is compiled first, with two things for upstream 1.1.0's
+# lines in it (UPS-002), which the game build compiles under -w:
+# -Wno-comment, since two of its comments name "image/*.png"
+# (port_textures.c:1243, device_icons.inc:1), and strpbrk's prototype, since
+# portTexCharPicture calls it and the game's string.h does not declare it.
+# Every other warning stays an error there, an undeclared function included.
 build_textures() {
-    local out=$1
+    local out=$1 common
     shift
-    "$compiler" "$@" -std=gnu11 -fms-extensions -fcommon -funsigned-char \
-        -DVERSION_US -DLANG_US -DREFRESH_NTSC -D_LANGUAGE_C -DNONMATCHING -DAVOID_UB \
-        -Wall -Wextra -Werror $(harness_game_header_flags) \
-        -I. -Iinclude -Iinclude/ultra64 -Iinclude/PR -Isrc -Isrc/game -Iport/include \
-        scripts/port/test_lp64_textures.c port/src/port_textures.c -o "$out"
+    common=(-std=gnu11 -fms-extensions -fcommon -funsigned-char
+        -DVERSION_US -DLANG_US -DREFRESH_NTSC -D_LANGUAGE_C -DNONMATCHING -DAVOID_UB
+        -Wall -Wextra -Werror $(harness_game_header_flags)
+        -I. -Iinclude -Iinclude/ultra64 -Iinclude/PR -Isrc -Isrc/game -Iport/include)
+    echo 'extern char *strpbrk(const char *, const char *);' >"$work/strpbrk.h"
+    "$compiler" "$@" "${common[@]}" -Wno-comment -include "$work/strpbrk.h" \
+        -c port/src/port_textures.c -o "$out.o"
+    "$compiler" "$@" "${common[@]}" scripts/port/test_lp64_textures.c "$out.o" -o "$out"
 }
 
 # Runs the texture driver in an empty root; prints its output only on failure.

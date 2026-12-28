@@ -156,3 +156,10 @@ the workflow). After: 188 s on the first run (Sentry built and cached) and
 132 s once cached (Sentry 16 s with the build skipped; tests 58 s and Linux
 104 s alongside; then Windows 53 s, smoke 25 s and publish 21 s), all jobs
 passing.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 10) the 32-bit Windows
+package carries `SDL3.dll` and `SDL3-LICENSE.txt` where it carried SDL2's
+(`package_windows.py`, `test_distribution.py`), and `START-HERE.txt` and the
+README name `SDL3.dll`. The release workflow still fetches SDL2 and passes its
+licence; it is moved with the other platforms' builds in a later stage, so no
+package was built from the branch. The text above describes `main`.

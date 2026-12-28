@@ -156,8 +156,8 @@ extern s32 g_portWatchInvTextWidth;
 #endif
 
 // bss
-Mtx gfx_background_8007B0A0;
-Mtx gfx_background_8007B0E0;
+extern Mtx gfx_background_8007B0A0;
+extern Mtx gfx_background_8007B0E0;
 
 extern u32 D_80040990; /* UPS-002: defined in upstream's file */
 extern u32 watch_screen_index; /* UPS-002: defined in upstream's file */

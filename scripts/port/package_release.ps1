@@ -3,7 +3,7 @@
 # Usage (from the repo root):  powershell -File scripts\port\package_release.ps1 [-Name <folder>]
 #
 # Layout, the same one the earlier GE-menu-overhaul-*.7z drops used:
-#   releases\<name>\windows\    IronSights.exe SDL2.dll gamecontrollerdb.txt gamecontrollerdefault.txt midas_ini_help.txt Data\ Mods\
+#   releases\<name>\windows\    IronSights.exe SDL3.dll gamecontrollerdb.txt gamecontrollerdefault.txt midas_ini_help.txt Data\ Mods\
 #   releases\<name>\linux\      IronSights (build_deck) libSDL2-2.0.so.0 (i386) gamecontrollerdb.txt gamecontrollerdefault.txt midas_ini_help.txt Data\ Mods\
 #   releases\<name>\steamdeck\  the linux set + libSDL2-2.0.so.0 (i386) + run.sh
 #   releases\<name>\IronSights-<name>-{windows,linux,steamdeck}.zip
@@ -40,7 +40,7 @@ $hash = (git -C $root rev-parse --short HEAD).Trim()
 $dirty = if ((git -C $root status --porcelain --untracked-files=no).Length -gt 0) { " (+ uncommitted changes)" } else { "" }
 $stamp = "built from $hash$dirty on $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 
-foreach ($f in @("build_win\IronSights.exe", "build_win\SDL2.dll", "build_linux\IronSights", "build_deck\IronSights",
+foreach ($f in @("build_win\IronSights.exe", "build_win\SDL3.dll", "build_linux\IronSights", "build_deck\IronSights",
                  "tools\gamecontrollerdb.txt", "tools\gamecontrollerdefault.txt",
                  "tools\Data_README.txt", "tools\Mods_README.txt", "tools\midas_ini_help.txt", "tools\shaders_base.txt",
                  "LICENSE", "tools\THIRD_PARTY_NOTICES.txt")) {
@@ -95,7 +95,7 @@ function Common([string]$dir) {
 
 $win = Join-Path $out "windows"; Common $win
 Copy-Item (Join-Path $root "build_win\IronSights.exe") $win
-Copy-Item (Join-Path $root "build_win\SDL2.dll") $win
+Copy-Item (Join-Path $root "build_win\SDL3.dll") $win
 foreach ($reporterFile in @("sentry.dll", "sentry-crash.exe", "sentry-wer.dll", "Sentry-LICENSE.txt", "sentry-build.json")) {
     Copy-Item (Join-Path $root "build_win\$reporterFile") $win
 }

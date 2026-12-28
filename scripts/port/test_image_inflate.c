@@ -33,6 +33,16 @@ void gfx_texture_cache_clear_c(void) {}
 void *mempAllocBytesInBank(u32 bytes, u8 bank) { (void) bytes; (void) bank; abort(); }
 u8 _GlobalimagetableSegmentStart[16], _GlobalimagetableSegmentEnd[16], _GlobalimagetableSegmentRomStart[16];
 u8 port_imagesSegmentRomStart[16];
+/* Upstream 1.1.0's additions to image.c and image_bank.c: the texture audit's
+ * clock, the console log, the ROM's bytes and code for the multiplayer
+ * photos, and the ROM's own image table. */
+s32 g_GlobalTickCount;
+void portConLogf(const char *fmt, ...) { (void) fmt; }
+const u8 *romdataRom(u32 *size) { (void) size; abort(); }
+s32 romdataCdataEnabled(void) { abort(); }
+u32 romdataCodeLuiAddiu(u32 luiVaddr, u32 addiuVaddr, int *ok) { (void) luiVaddr; (void) addiuVaddr; (void) ok; abort(); }
+void portGlobalImagesServe(void) { abort(); }
+void portGlobalImagesPoint(void) { abort(); }
 
 /* MSB first, as texReadBits reads them. */
 static void put(u8 *buf, s32 *bit, u32 value, s32 count)

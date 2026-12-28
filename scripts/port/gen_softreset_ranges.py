@@ -57,6 +57,11 @@ def source_sets(root):
                     game.add(f)
                 else:
                     port.add(f)
+    # Iron Sights (FORK-148): the Pose Lab and Rumble Lab builds link their own files and the
+    # vendored Dear ImGui from tools/. Their state is the lab's panel, which a soft reset keeps.
+    for lab in ('pose_lab', 'rumble_lab'):
+        for dp, _, files in os.walk(os.path.join(root, 'tools', lab)):
+            port.update(f for f in files if f.endswith(('.c', '.cpp')))
     return game, port
 
 

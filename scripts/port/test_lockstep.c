@@ -67,6 +67,27 @@ s32 get_is_ramrom_flag(void)
 {
     return 0;
 }
+/* Upstream 1.1.0's pump (UPS-002): the render thread it joins at GE_FRAMES'
+ * limit (unset here), GE_GUNSCAN's two scans (unset too), the headless
+ * build's stop signal (none came), and the game's field counter, which stays
+ * 0 so that the audio thread's field tick is never due. */
+s32 currentFrameCounter;
+void portRenderThreadStopForExit(void)
+{
+}
+void portFindIntroTable(void)
+{
+}
+void portGunModelScan(void)
+{
+}
+int portQuitRequested(void)
+{
+    return 0;
+}
+void portAudioFieldTick(void)
+{
+}
 void ge_dbg_vec(const char *tag, const f32 *v, s32 n)
 {
     (void) tag;

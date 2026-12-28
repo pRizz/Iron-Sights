@@ -123,7 +123,7 @@ class Distribution(unittest.TestCase):
             path=packager.package(build,out,sdl_license=license)
             with zipfile.ZipFile(path) as archive:
                 names=archive.namelist()
-                self.assertIn("SDL2.dll",names);self.assertIn("Data/README.txt",names)
+                self.assertIn("SDL3.dll",names);self.assertIn("SDL3-LICENSE.txt",names);self.assertIn("Data/README.txt",names)
                 self.assertIn("IronSights.exe",names);self.assertNotIn("ProjectMidas.exe",names)
                 self.assertIn("build-info.json",names);self.assertIn("SHA256SUMS.txt",names)
                 self.assertNotIn("Enhanced-Fonts-LICENSE.txt",names);self.assertNotIn("Enhanced-Fonts-NOTICE.txt",names)

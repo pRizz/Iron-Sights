@@ -2,14 +2,14 @@
  * takes one lock, since the mixer and the panel need not share a thread,
  * and stamps the event with SDL's performance counter in microseconds.
  * Built only with GE_RUMBLE_LAB. */
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "port_rumble_lab.h"
 
 extern void portConLogf(const char *fmt, ...); /* port_console.c */
 
-static SDL_mutex *sLock;
-static SDL_atomic_t sReplay;
+static SDL_Mutex *sLock;
+static SDL_AtomicInt sReplay;
 static int sNoted[2]; /* the last pulse noted for this click, per row */
 static uint64_t sClickAtUs; /* for the log's times */
 
@@ -104,12 +104,12 @@ void portRumbleLabNotePulseEnd(int row)
 
 void portRumbleLabRequestReplay(void)
 {
-    SDL_AtomicSet(&sReplay, 1);
+    SDL_SetAtomicInt(&sReplay, 1);
 }
 
 int portRumbleLabTakeReplay(void)
 {
-    return SDL_AtomicCAS(&sReplay, 1, 0);
+    return SDL_CompareAndSwapAtomicInt(&sReplay, 1, 0);
 }
 
 int portRumbleLabStripLocked(PortRumbleLabStrip *out, int shiftByQueue)

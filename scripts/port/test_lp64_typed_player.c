@@ -34,6 +34,29 @@ s32 g_GlobalTickCount;
 static u8 animTable[64];
 struct animation_table_data *ptr_animation_table = (struct animation_table_data *) animTable;
 
+/* Upstream 1.1.0 (UPS-002): playerTick asks whether the Body Height Fix is on
+ * before it places a body. It is off here, as in a game without the fix, so
+ * the tank's state (bondview.c's, kept for each seat) is linked and never
+ * read. */
+s32 portFixBodyHeight(void) { return 0; }
+s32 g_PlayerIsInTank;
+struct PropRecord *g_WorldTankProp;
+struct PropRecord *g_PlayerTankProp;
+f32 g_PlayerTankYOffset;
+f32 g_TankTurnSpeed;
+f32 g_TankOrientationAngle;
+f32 tank_turret_unused_angle;
+f32 g_TankTurretVerticalAngle;
+f32 g_TankTurretVerticalAngleRelated;
+f32 g_TankTurretOrientationAngleRad;
+f32 g_TankTurretOrientationAngleDeg;
+f32 tank_turret_turn_speed;
+s32 g_BondCanEnterTank;
+f32 g_TankTurretAngle;
+f32 g_TankTurretTurn;
+s32 g_ExplodeTankOnDeathFlag;
+s32 g_TankDamagePenaltyTicks;
+
 static ModelAnimation *setAnimation;
 static s32 setAnimationCalls;
 

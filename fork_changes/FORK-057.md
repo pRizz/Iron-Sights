@@ -46,3 +46,13 @@ and non-default display modes such as N64 AA or Classic Mode. A player's own
 
 **Sources:** [recorder](../scripts/port/record_shaders.sh),
 [list](../tools/shaders_base.txt), [prewarm](../port/fast3d/gfx_pc.cpp).
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 11) the list has 119
+programs, 23 more. Upstream 1.1.0 gives its solid-core translucent pass an
+option bit (`SHADER_OPT_GE_XLU_CUT`, bit 27 on the branch, since the fork's
+open-font bit has upstream's 31), so the programs that pass uses had no line
+and were compiled during play: the late-load audit counted 1 to 12 of them a
+mission, up to 6 ms each. Twenty came from that audit's own runs and three
+from `record_shaders.sh`, run hidden over every stage, screen and demo. The
+audit run again shows no shader compiled during play in any stage. The text
+above describes `main`.

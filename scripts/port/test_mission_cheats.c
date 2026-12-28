@@ -58,6 +58,9 @@ static void testSummary(void)
     assert(text[0] == '!');
 }
 s32 portUnlockAll(void) { return unlockAll; }
+/* cartconst.c's table of the constants the loaded cart's code holds (upstream 1.1.0), with the
+ * stock value of the one the save-bit reader asks for: cheats below 20 have a save bit. */
+s32 g_CartConst[CK_COUNT] = { [CK_CHEAT_SAVE_BITS] = CHEAT_INPUT_BUFFER_SIZE };
 s16 solo_target_time_array[20][3] = {{0,160,0}, {0,0,125}, {300,0,0}};
 void osSyncPrintf(const char *fmt, ...)
 {

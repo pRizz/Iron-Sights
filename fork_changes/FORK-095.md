@@ -3423,3 +3423,11 @@ install at the path is by path alone
 an old process that outlived a late swap might install a still newer build
 over the unconfirmed one; that needs two releases within one session of
 the game and was not followed further.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) the updater's files
+call SDL3 (`SDL_AtomicInt` and its functions, a 64-bit `SDL_GetTicks`,
+`SDL_OpenURL` returning true on success) and are built again (`GE_UPDATER=1`).
+`update_e2e.py` puts whichever SDL library sits beside the game into its
+package. A hidden run of the branch's local build logged `a local build never
+updates`. `test_update.sh` passes; no update was made or offered in a run, and
+`update_e2e.py` was not run. The text above describes `main`.

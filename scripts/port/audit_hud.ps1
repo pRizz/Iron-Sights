@@ -50,7 +50,7 @@ $auditExe = [IO.Path]::GetFullPath((Join-Path $dir 'IronSights.exe'))
 if (!$auditExe.StartsWith($repoDir+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Audit executable must stay inside the workspace.' }
 New-Item -ItemType Directory -Path $dir | Out-Null
 Copy-Item -LiteralPath $Executable -Destination (Join-Path $dir 'IronSights.exe')
-Copy-Item -LiteralPath (Join-Path (Split-Path $Executable) 'SDL2.dll') -Destination $dir
+Copy-Item -Path (Join-Path (Split-Path $Executable) 'SDL*.dll') -Destination $dir
 $ini = @('[display]', 'fullscreen=window', 'vsync=0', 'maxfps=60', 'tickhz=60', 'msaa=0', 'aim_mode=1', 'ammo_on_screen=1', '[input]', 'mouse=1')
 if ($Icons) { $ini = @('[display]', 'weapon_hud_icons=1') + $ini }
 if (!$AutomaticHealth -and !$Disabled) { $ini = @('[display]', 'always_health=1') + $ini }

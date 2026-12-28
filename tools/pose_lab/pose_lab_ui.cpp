@@ -1,5 +1,5 @@
 /* Pose Lab (FORK-113): the panel, drawn with Dear ImGui over the game's
- * finished frame. gfx_sdl2.cpp passes it the window's events and calls it
+ * finished frame. gfx_sdl3.cpp passes it the window's events and calls it
  * once before each swap, after any screenshot, so no picture holds it.
  *
  * It runs on the thread that owns the GL context: the lab's settings turn the
@@ -12,11 +12,11 @@
 #include <cstdlib>
 #include <cstring>
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 
 #include "imgui.h"
 #include "imgui_impl_opengl3.h"
-#include "imgui_impl_sdl2.h"
+#include "imgui_impl_sdl3.h"
 #include "port_pose_lab.h"
 
 /* The two GL calls the panel makes itself, looked up through SDL so that no
@@ -69,7 +69,7 @@ void init(SDL_Window *window)
     SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile);
     const char *glsl = profile == SDL_GL_CONTEXT_PROFILE_CORE ? "#version 150"
         : profile == SDL_GL_CONTEXT_PROFILE_ES ? "#version 300 es" : "#version 130";
-    if (!ImGui_ImplSDL2_InitForOpenGL(window, context) || !ImGui_ImplOpenGL3_Init(glsl)) { sFailed = true; return; }
+    if (!ImGui_ImplSDL3_InitForOpenGL(window, context) || !ImGui_ImplOpenGL3_Init(glsl)) { sFailed = true; return; }
     sGetIntegerv = (LabGetIntegerv)SDL_GL_GetProcAddress("glGetIntegerv");
     sBindFramebuffer = (LabBindFramebuffer)SDL_GL_GetProcAddress("glBindFramebuffer");
     sReady = true;
@@ -419,7 +419,7 @@ bool window_picture(SDL_Window *window, const char *name)
     const LabReadPixels read = (LabReadPixels)SDL_GL_GetProcAddress("glReadPixels");
     const LabPixelStorei store = (LabPixelStorei)SDL_GL_GetProcAddress("glPixelStorei");
     int width = 0, height = 0;
-    SDL_GL_GetDrawableSize(window, &width, &height);
+    SDL_GetWindowSizeInPixels(window, &width, &height);
     if (read == nullptr || store == nullptr || width <= 0 || height <= 0) return false;
     const unsigned int stride = ((unsigned int)width * 3u + 3u) & ~3u;
     unsigned char *pixels = (unsigned char *)SDL_calloc(stride, (size_t)height);
@@ -459,17 +459,17 @@ void push_mouse(SDL_Window *window, Uint32 type, ImVec2 at)
     SDL_Event event;
     SDL_zero(event);
     event.type = type;
-    if (type == SDL_MOUSEMOTION) {
+    if (type == SDL_EVENT_MOUSE_MOTION) {
         event.motion.windowID = SDL_GetWindowID(window);
-        event.motion.x = (int)at.x;
-        event.motion.y = (int)at.y;
+        event.motion.x = (float)(int)at.x; /* SDL3's are floats; whole pixels as before */
+        event.motion.y = (float)(int)at.y;
     } else {
         event.button.windowID = SDL_GetWindowID(window);
         event.button.button = SDL_BUTTON_LEFT;
-        event.button.state = type == SDL_MOUSEBUTTONDOWN ? SDL_PRESSED : SDL_RELEASED;
+        event.button.down = type == SDL_EVENT_MOUSE_BUTTON_DOWN;
         event.button.clicks = 1;
-        event.button.x = (int)at.x;
-        event.button.y = (int)at.y;
+        event.button.x = (float)(int)at.x;
+        event.button.y = (float)(int)at.y;
     }
     SDL_PushEvent(&event);
 }
@@ -501,14 +501,14 @@ void selftest(SDL_Window *window)
         break;
     }
     case 90: portPoseLabShotRequest(); break; /* the changed fit */
-    case 100: push_mouse(window, SDL_MOUSEMOTION, sAdsButton); break; /* a click on the ADS button */
-    case 104: push_mouse(window, SDL_MOUSEBUTTONDOWN, sAdsButton); break;
-    case 108: push_mouse(window, SDL_MOUSEBUTTONUP, sAdsButton); break;
+    case 100: push_mouse(window, SDL_EVENT_MOUSE_MOTION, sAdsButton); break; /* a click on the ADS button */
+    case 104: push_mouse(window, SDL_EVENT_MOUSE_BUTTON_DOWN, sAdsButton); break;
+    case 108: push_mouse(window, SDL_EVENT_MOUSE_BUTTON_UP, sAdsButton); break;
     case 140: portPoseLabShotRequest(); break; /* a settled ADS */
-    case 150: push_mouse(window, SDL_MOUSEMOTION, kDragFrom); break; /* a drag on the scene */
-    case 154: push_mouse(window, SDL_MOUSEBUTTONDOWN, kDragFrom); break;
-    case 158: push_mouse(window, SDL_MOUSEMOTION, kDragTo); break;
-    case 162: push_mouse(window, SDL_MOUSEBUTTONUP, kDragTo); break;
+    case 150: push_mouse(window, SDL_EVENT_MOUSE_MOTION, kDragFrom); break; /* a drag on the scene */
+    case 154: push_mouse(window, SDL_EVENT_MOUSE_BUTTON_DOWN, kDragFrom); break;
+    case 158: push_mouse(window, SDL_EVENT_MOUSE_MOTION, kDragTo); break;
+    case 162: push_mouse(window, SDL_EVENT_MOUSE_BUTTON_UP, kDragTo); break;
     case 200: portPoseLabShotRequest(); break; /* the same pose from the orbit camera */
     case 204: portPoseLabHandleSet(POSE_LAB_GRIP_TRIGGER); break;
     case 212: { /* take hold of the middle of the handle's longest arrow */
@@ -524,12 +524,12 @@ void selftest(SDL_Window *window)
         hold = ImVec2((arrow.from.x + arrow.to.x) * 0.5f, (arrow.from.y + arrow.to.y) * 0.5f);
         let_go = ImVec2(hold.x + arrow.unit.x / length * travel, hold.y + arrow.unit.y / length * travel);
         pull = travel / length; /* the figure's units that many pixels are worth */
-        push_mouse(window, SDL_MOUSEMOTION, hold);
+        push_mouse(window, SDL_EVENT_MOUSE_MOTION, hold);
         break;
     }
-    case 216: if (axis >= 0) push_mouse(window, SDL_MOUSEBUTTONDOWN, hold); break;
-    case 220: if (axis >= 0) push_mouse(window, SDL_MOUSEMOTION, let_go); break;
-    case 224: if (axis >= 0) push_mouse(window, SDL_MOUSEBUTTONUP, let_go); break;
+    case 216: if (axis >= 0) push_mouse(window, SDL_EVENT_MOUSE_BUTTON_DOWN, hold); break;
+    case 220: if (axis >= 0) push_mouse(window, SDL_EVENT_MOUSE_MOTION, let_go); break;
+    case 224: if (axis >= 0) push_mouse(window, SDL_EVENT_MOUSE_BUTTON_UP, let_go); break;
     case 240: {
         const bool panel = window_picture(window, "pose-lab-panel.bmp");
         const bool exported = portPoseLabExport(portPoseLabFilePath(), message, sizeof(message)) != 0;
@@ -565,7 +565,7 @@ void selftest(SDL_Window *window)
 
 extern "C" void portPoseLabUiEvent(const void *sdlEvent)
 {
-    if (sReady) ImGui_ImplSDL2_ProcessEvent((const SDL_Event *)sdlEvent);
+    if (sReady) ImGui_ImplSDL3_ProcessEvent((const SDL_Event *)sdlEvent);
 }
 
 extern "C" void portPoseLabUiFrame(void *sdlWindow)
@@ -577,8 +577,8 @@ extern "C" void portPoseLabUiFrame(void *sdlWindow)
         std::fprintf(stderr, "ge: pose-lab: panel up\n");
     }
     /* The game hides and grabs the pointer for play; the panel needs it. */
-    if (SDL_GetRelativeMouseMode()) SDL_SetRelativeMouseMode(SDL_FALSE);
-    SDL_ShowCursor(SDL_ENABLE);
+    if (SDL_GetWindowRelativeMouseMode((SDL_Window *)sdlWindow)) SDL_SetWindowRelativeMouseMode((SDL_Window *)sdlWindow, false);
+    SDL_ShowCursor();
     /* Once the fixture knows the game's figures, take up an earlier export. */
     if (!sAutoLoaded && portPoseLabKnown(portPoseLabView()->item, POSE_LAB_SIGHT_HEIGHT)) {
         sAutoLoaded = true;
@@ -593,7 +593,7 @@ extern "C" void portPoseLabUiFrame(void *sdlWindow)
     if (sGetIntegerv != nullptr) sGetIntegerv(LAB_GL_DRAW_FRAMEBUFFER_BINDING, &framebuffer);
     if (sBindFramebuffer != nullptr && framebuffer != 0) sBindFramebuffer(LAB_GL_DRAW_FRAMEBUFFER, 0);
     ImGui_ImplOpenGL3_NewFrame();
-    ImGui_ImplSDL2_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
     ImGui::NewFrame();
     panel();
     ImGui::Render();

@@ -78,3 +78,10 @@ workflow's ROM-free test step runs the hit sound and measurement tests.
 [test_ads.c](../scripts/port/test_ads.c), which compiles `joy_port.c` with its
 option modules, includes the hit sound module for its option bridge; the first
 push of this feature failed CI at that link because the test lacked it.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 11) upstream's sound
+thread mixes at the clock's pace, so `GE_AUDIO_CAPTURE` in an unpaced run
+records the run's seconds and not its frames: a benchmark route of 3,760
+frames records 8 seconds where `main`'s game records 63. Capture from a
+paced run (`maxfps=60`), as `audit_hit_sound.ps1` does. The text above
+describes `main`.

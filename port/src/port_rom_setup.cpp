@@ -26,7 +26,7 @@
  * GE_NOMSGBOX, which otherwise leave the window out. */
 #include "port_rom_setup.h"
 
-#include <SDL.h>
+#include <SDL3/SDL.h>
 #include <sys/stat.h>
 #include <algorithm>
 #include <cmath>
@@ -66,6 +66,7 @@ struct Ui {
     std::string dataDir;
     bool scripted = false;
     bool dirty = true;
+    std::string scriptOffer; /* the path of a script's offer=, which its drop event points at */
 };
 
 /* ==== drawing ========================================================== */
@@ -75,7 +76,7 @@ int px(const Ui &ui, float units) { return int(std::lround(units * ui.scale)); }
 void fill(const Ui &ui, float x, float y, float w, float h, Uint32 colour)
 {
     SDL_Rect rect = {px(ui, x), px(ui, y), std::max(1, px(ui, x + w) - px(ui, x)), std::max(1, px(ui, y + h) - px(ui, y))};
-    SDL_FillRect(ui.canvas, &rect, colour);
+    SDL_FillSurfaceRect(ui.canvas, &rect, colour);
 }
 
 void frame(const Ui &ui, const PortRomSetupRect &r, float thickness, Uint32 colour)
@@ -133,7 +134,7 @@ void draw(const Ui &ui)
     const PortRomSetupRect &drop = ui.layout.drop;
     char folder[96];
 
-    SDL_FillRect(ui.canvas, nullptr, kBackground);
+    SDL_FillSurfaceRect(ui.canvas, nullptr, kBackground);
     centred(ui, PORT_ROM_FONT_TITLE, 22, kAccent, kCentre, 56, "IRON SIGHTS");
     centred(ui, PORT_ROM_FONT_BODY, 12, kText, kCentre, 90, "Add your GoldenEye 007 ROM to play");
 
@@ -160,7 +161,7 @@ void present(Ui &ui)
     SDL_Surface *maybeScreen = SDL_GetWindowSurface(ui.window);
     if (maybeScreen == nullptr) return;
     if (maybeScreen->w == ui.canvas->w && maybeScreen->h == ui.canvas->h) SDL_BlitSurface(ui.canvas, nullptr, maybeScreen, nullptr);
-    else SDL_BlitScaled(ui.canvas, nullptr, maybeScreen, nullptr);
+    else SDL_BlitSurfaceScaled(ui.canvas, nullptr, maybeScreen, nullptr, SDL_SCALEMODE_NEAREST); /* as SDL2's SDL_BlitScaled */
     SDL_UpdateWindowSurface(ui.window);
 }
 
@@ -250,9 +251,9 @@ void setFocus(Ui &ui, PortRomSetupButton focus)
     ui.dirty = true;
 }
 
-Act keyAct(Ui &ui, const SDL_Keysym &key)
+Act keyAct(Ui &ui, const SDL_KeyboardEvent &key)
 {
-    switch (key.sym) {
+    switch (key.key) {
     case SDLK_ESCAPE:
         return Act::Quit;
     case SDLK_RETURN:
@@ -260,7 +261,7 @@ Act keyAct(Ui &ui, const SDL_Keysym &key)
     case SDLK_SPACE:
         return buttonAct(ui.focus);
     case SDLK_TAB:
-        setFocus(ui, portRomSetupFocusStep(ui.focus, (key.mod & KMOD_SHIFT) ? -1 : 1));
+        setFocus(ui, portRomSetupFocusStep(ui.focus, (key.mod & SDL_KMOD_SHIFT) ? -1 : 1));
         return Act::None;
     case SDLK_RIGHT:
     case SDLK_DOWN:
@@ -278,43 +279,46 @@ Act keyAct(Ui &ui, const SDL_Keysym &key)
 /* What the event asks for; a dropped file's path goes to DROPPED. */
 Act eventAct(Ui &ui, const SDL_Event &event, std::string &dropped)
 {
-    switch (event.type) {
-    case SDL_QUIT:
-        return Act::Quit;
-    case SDL_WINDOWEVENT:
-        if (event.window.event == SDL_WINDOWEVENT_CLOSE) return Act::Quit;
+    /* UPS-002: SDL3's window events are types of their own, a range, where
+     * SDL2 had one type with a kind inside it */
+    if (event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) return Act::Quit;
+    if (event.type >= SDL_EVENT_WINDOW_FIRST && event.type <= SDL_EVENT_WINDOW_LAST) {
         ui.dirty = true; /* shown, uncovered or moved to another display */
         return Act::None;
-    case SDL_KEYDOWN:
-        return keyAct(ui, event.key.keysym);
-    case SDL_MOUSEMOTION: {
-        const PortRomSetupButton over = buttonUnderMouse(ui, event.motion.x, event.motion.y);
+    }
+    switch (event.type) {
+    case SDL_EVENT_QUIT:
+        return Act::Quit;
+    case SDL_EVENT_KEY_DOWN:
+        return keyAct(ui, event.key);
+    /* SDL3's mouse positions are floats; the window's are whole, as SDL2's were */
+    case SDL_EVENT_MOUSE_MOTION: {
+        const PortRomSetupButton over = buttonUnderMouse(ui, int(event.motion.x), int(event.motion.y));
         if (over != ui.hover) {
             ui.hover = over;
             ui.dirty = true;
         }
         return Act::None;
     }
-    case SDL_MOUSEBUTTONDOWN:
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
         if (event.button.button != SDL_BUTTON_LEFT) return Act::None;
-        ui.pressed = buttonUnderMouse(ui, event.button.x, event.button.y);
+        ui.pressed = buttonUnderMouse(ui, int(event.button.x), int(event.button.y));
         if (ui.pressed != PORT_ROM_BUTTON_NONE) setFocus(ui, ui.pressed);
         return Act::None;
-    case SDL_MOUSEBUTTONUP: {
+    case SDL_EVENT_MOUSE_BUTTON_UP: {
         if (event.button.button != SDL_BUTTON_LEFT) return Act::None;
         /* a press that slid off its button before the release does nothing */
-        const PortRomSetupButton released = buttonUnderMouse(ui, event.button.x, event.button.y);
+        const PortRomSetupButton released = buttonUnderMouse(ui, int(event.button.x), int(event.button.y));
         const PortRomSetupButton pressed = ui.pressed;
         ui.pressed = PORT_ROM_BUTTON_NONE;
         ui.dirty = true;
         return (released == pressed) ? buttonAct(pressed) : Act::None;
     }
-    case SDL_DROPFILE:
-        dropped = event.drop.file ? event.drop.file : "";
-        SDL_free(event.drop.file);
+    /* UPS-002: SDL3 keeps a drop's text itself; the window no longer frees it */
+    case SDL_EVENT_DROP_FILE:
+        dropped = event.drop.data ? event.drop.data : "";
         return dropped.empty() ? Act::None : Act::Offer;
-    case SDL_DROPTEXT:
-        SDL_free(event.drop.file);
+    case SDL_EVENT_DROP_TEXT:
         return Act::None;
     default:
         return Act::None;
@@ -372,9 +376,9 @@ std::vector<std::string> split(const std::string &text, char separator)
 
 SDL_Keycode scriptKey(const std::string &name, Uint16 &mod)
 {
-    mod = KMOD_NONE;
+    mod = SDL_KMOD_NONE;
     if (name == "tab") return SDLK_TAB;
-    if (name == "backtab") { mod = KMOD_LSHIFT; return SDLK_TAB; }
+    if (name == "backtab") { mod = SDL_KMOD_LSHIFT; return SDLK_TAB; }
     if (name == "left") return SDLK_LEFT;
     if (name == "right") return SDLK_RIGHT;
     if (name == "enter") return SDLK_RETURN;
@@ -398,27 +402,31 @@ bool scriptStep(Ui &ui, const std::string &command)
     if (name == "quit") return true;
     if (name == "shot") {
         present(ui);
-        if (SDL_SaveBMP(ui.canvas, argument.c_str()) != 0) portConLogf("ge: rom setup: script: %s: %s\n", argument.c_str(), SDL_GetError());
+        if (!SDL_SaveBMP(ui.canvas, argument.c_str())) portConLogf("ge: rom setup: script: %s: %s\n", argument.c_str(), SDL_GetError());
     } else if (name == "offer") {
-        event.type = SDL_DROPFILE;
-        event.drop.file = SDL_strdup(argument.c_str()); /* freed by the window, as a drop's is */
+        event.type = SDL_EVENT_DROP_FILE;
+        /* UPS-002: nobody frees a drop's text in SDL3, and SDL keeps only the
+         * pointer of an event pushed to it: the window holds the path until
+         * the event is taken, which is before the next command */
+        ui.scriptOffer = argument;
+        event.drop.data = ui.scriptOffer.c_str();
         event.drop.windowID = SDL_GetWindowID(ui.window);
         SDL_PushEvent(&event);
     } else if (name == "key") {
-        event.type = SDL_KEYDOWN;
-        event.key.keysym.sym = scriptKey(argument, event.key.keysym.mod);
+        event.type = SDL_EVENT_KEY_DOWN;
+        event.key.key = scriptKey(argument, event.key.mod);
         SDL_PushEvent(&event);
     } else if (name == "click") {
         int x = 0, y = 0, w = 0, h = 0;
         if (std::sscanf(argument.c_str(), "%d,%d", &x, &y) != 2) return false;
         SDL_GetWindowSize(ui.window, &w, &h);
-        event.type = SDL_MOUSEBUTTONDOWN;
+        event.type = SDL_EVENT_MOUSE_BUTTON_DOWN;
         event.button.button = SDL_BUTTON_LEFT;
         /* the middle of the unit, so that rounding back cannot leave it */
-        event.button.x = (x * w + w / 2) / PORT_ROM_SETUP_WIDTH;
-        event.button.y = (y * h + h / 2) / PORT_ROM_SETUP_HEIGHT;
+        event.button.x = float((x * w + w / 2) / PORT_ROM_SETUP_WIDTH);
+        event.button.y = float((y * h + h / 2) / PORT_ROM_SETUP_HEIGHT);
         SDL_PushEvent(&event);
-        event.type = SDL_MOUSEBUTTONUP;
+        event.type = SDL_EVENT_MOUSE_BUTTON_UP;
         SDL_PushEvent(&event);
     } else {
         portConLogf("ge: rom setup: script: unknown command %s\n", command.c_str());
@@ -435,14 +443,17 @@ bool envOn(const char *name)
 }
 
 /* Pixels a layout unit on the first display: Windows' scaling, where the game
- * is aware of each display's own (the hints below); 1 elsewhere. A Mac's
+ * is aware of each display's own (SDL3 is by itself, and a window's size is
+ * in pixels there); 1 elsewhere. A Mac's
  * window is sized in points, and a Retina display gives its surface more
  * than a pixel a point (openWindow). */
 float displayScale(void)
 {
 #ifdef _WIN32
-    float dpi = 0;
-    if (SDL_GetDisplayDPI(0, &dpi, nullptr, nullptr) == 0 && dpi > 0) return std::min(3.0f, std::max(1.0f, dpi / 96.0f));
+    /* UPS-002: SDL_GetDisplayDPI is gone; the content scale is the figure it
+     * gave over 96 (1.5 at 150%), and 0 when SDL cannot say */
+    const float content = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
+    if (content > 0) return std::min(3.0f, std::max(1.0f, content));
 #endif
     return 1.0f;
 }
@@ -452,23 +463,23 @@ bool openWindow(Ui &ui)
     const float scale = displayScale();
     const int width = int(std::lround(PORT_ROM_SETUP_WIDTH * scale)), height = int(std::lround(PORT_ROM_SETUP_HEIGHT * scale));
     /* GE_WINDOW_HIDDEN: a task's run stays out of the owner's way, as the game's own window does */
-    const Uint32 flags = envOn("GE_WINDOW_HIDDEN") ? SDL_WINDOW_HIDDEN : 0;
+    const SDL_WindowFlags flags = envOn("GE_WINDOW_HIDDEN") ? SDL_WINDOW_HIDDEN : 0;
     /* a Retina display's own pixels: the canvas below takes the surface's size, so the text is sharp */
 #ifdef __APPLE__
-    const Uint32 retina = SDL_WINDOW_ALLOW_HIGHDPI;
+    const SDL_WindowFlags retina = SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #else
-    const Uint32 retina = 0;
+    const SDL_WindowFlags retina = 0;
 #endif
     int canvasW = width, canvasH = height;
 
-    ui.window = SDL_CreateWindow("Iron Sights - Add your ROM", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, width, height,
-        flags | retina);
+    /* UPS-002: SDL3's SDL_CreateWindow takes no position; a new window is centred */
+    ui.window = SDL_CreateWindow("Iron Sights - Add your ROM", width, height, flags | retina);
     if (ui.window == nullptr) return false;
     if (SDL_Surface *maybeScreen = SDL_GetWindowSurface(ui.window)) {
         canvasW = maybeScreen->w;
         canvasH = maybeScreen->h;
     }
-    ui.canvas = SDL_CreateRGBSurfaceWithFormat(0, canvasW, canvasH, 32, SDL_PIXELFORMAT_ARGB8888);
+    ui.canvas = SDL_CreateSurface(canvasW, canvasH, SDL_PIXELFORMAT_ARGB8888);
     if (ui.canvas == nullptr) return false;
     ui.scale = float(canvasW) / float(PORT_ROM_SETUP_WIDTH);
     portRomSetupLayout(&ui.layout);
@@ -478,7 +489,7 @@ bool openWindow(Ui &ui)
 
 void closeWindow(Ui &ui)
 {
-    if (ui.canvas) SDL_FreeSurface(ui.canvas);
+    if (ui.canvas) SDL_DestroySurface(ui.canvas);
     if (ui.window) SDL_DestroyWindow(ui.window);
     ui.canvas = nullptr;
     ui.window = nullptr;
@@ -549,18 +560,14 @@ extern "C" int portRomSetupRun(const char *dataDir, PortRomSetupOffer offer, cha
     if (maybeScript == nullptr && (std::getenv("GE_FRAMES") != nullptr || std::getenv("GE_NOMSGBOX") != nullptr)) {
         return PORT_ROM_SETUP_UNAVAILABLE;
     }
-    /* What gfx_sdl2.cpp's gfx_sdl_init sets before the game's own SDL_Init:
-     * Windows takes a process's DPI awareness once, so the first start of
-     * SDL's video must ask for what the game will. Not on a Mac, where the
-     * game asks for a Retina display's pixels by its window's flag (video.c)
-     * and this hint, which outlasts the window, would take them away. */
-#if defined(SDL_HINT_VIDEO_HIGHDPI_DISABLED) && !defined(__APPLE__)
-    SDL_SetHint(SDL_HINT_VIDEO_HIGHDPI_DISABLED, "1");
-#endif
-#if defined(_WIN32) && defined(SDL_HINT_WINDOWS_DPI_AWARENESS)
-    SDL_SetHint(SDL_HINT_WINDOWS_DPI_AWARENESS, "permonitorv2");
-#endif
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) {
+    /* UPS-002: SDL2 needed two hints here, the ones gfx_sdl_init set before
+     * the game's own SDL_Init (SDL_HINT_VIDEO_HIGHDPI_DISABLED and
+     * SDL_HINT_WINDOWS_DPI_AWARENESS), because Windows takes a process's DPI
+     * awareness once, at the first start of SDL's video. SDL3 has neither: it
+     * is aware of each display's scaling by itself on Windows, here as in the
+     * game's start (gfx_sdl3.cpp), and gives more than a pixel a point only
+     * to a window that asks for it by its flag (openWindow, on a Mac). */
+    if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         portConLogf("ge: rom setup: no window: %s\n", SDL_GetError());
         return PORT_ROM_SETUP_UNAVAILABLE;
     }

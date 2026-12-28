@@ -135,3 +135,9 @@ would then have stopped at that refusal. `lab_options` in
 `GE_RA_STUDY` off whatever the video tree has
 (`test_a_lab_never_has_the_retroachievements_client`). No lab was built
 for this change.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) the lab's three
+files are moved to SDL3 by reading (`rumble_lab_ui.cpp`, `rumble_lab_glue.c`,
+`rumble_lab.cmake`'s backend file). The lab is built only on a Mac, whose
+build still names SDL2 until its stage, so it was not compiled or run. The
+text above describes `main`.

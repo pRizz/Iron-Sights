@@ -10,7 +10,8 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
-FOLDER = ROOT / "src/game/front.c"
+# UPS-002 (FORK-148): the folder's tables are in the carried menus until upstream's own arrive (UPS-007).
+FOLDER = ROOT / "src/game/ups_menus_front.c"
 WATCH = ROOT / "port/src/port_watchpages.c"
 ROW_KEY = re.compile(r'\b(?:SHROW|PWROW)_OPT\s*,\s*"([a-z0-9_]+)"')
 

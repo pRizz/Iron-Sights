@@ -156,6 +156,10 @@ Gfx * portCoopWatchDraw(Gfx *gdl) { return gdl; }
 s32 portCoopWatchUp(void) { return 0; }
 s32 portModernWatchActive(void) { return 0; }
 void portCoopMissionLost(void) { }
+/* Iron Sights (FORK-148): upstream's stand-ins leave this one out, and its Windows build drops the
+ * read in bondview2.c as dead code; a build that keeps it (the headless sanitizer one) did not link.
+ * It goes with this file at upstream's Co-Op commit, which defines it in menu_coopwatch.c. */
+f32 g_portCoopWatchArm[MAX_PLAYER_COUNT];
 void portCoopWatchArmStep(s32 pn) { }
 void portCoopWatchOpen(f32 *sx, f32 *sy) { }
 void portCoopWatchTick(s32 pn) { }
@@ -188,7 +192,9 @@ s32 port_credits_roll;
 s32 port_sheet_kind;
 
 /* port/src/menu_watch.c */
-s32 g_portWatchPage;
+/* Iron Sights (FORK-148): the carried menus (src/game/ups_menus_options.c) define this one, with its
+ * starting page, so the stand-in is a declaration: two definitions do not link under -fno-common. */
+extern s32 g_portWatchPage;
 
 /* port/src/menu_watchmouse.c */
 s32 g_portWatchHoverTab;

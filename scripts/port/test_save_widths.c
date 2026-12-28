@@ -96,7 +96,19 @@ void portHeadshotsFolderErased(s32 folder)
     (void) folder;
 }
 /* fileSaveSettingsForFolder's sources: the two volumes, the default options, control style 1.1.
- * Unlock All (portUnlockAll) and the volume adoption are the shim's weak stand-ins. */
+ * Unlock All (portUnlockAll) and the volume adoption were the shim's weak stand-ins; upstream
+ * 1.1.0 moved those to port_weak_defaults.c, which is not in this program, so they are here: no
+ * Unlock All, and nothing adopts the volumes. */
+s32 portUnlockAll(void)
+{
+    return 0;
+}
+void portAdoptSaveVolumes(s32 musicraw, s32 sfxraw, s32 fromload)
+{
+    (void) musicraw;
+    (void) sfxraw;
+    (void) fromload;
+}
 u16 get_mTrack2Vol(void)
 {
     return MUSIC_RAW;
@@ -139,6 +151,68 @@ SCREEN_RATIO_OPTION get_screen_ratio(void)
 }
 static struct player sPlayer;
 struct player *g_CurrentPlayer = &sPlayer;
+
+/* ---- upstream 1.1.0's text save and cart constants ------------------------------------------- */
+/* port_save.c's midas.sav is not in this program and never the save: file2.c then reads and writes
+ * eeprom.bin with the packed codec, as it did before the merge and as the first start's import
+ * still reads it. What only midas.sav's path calls stops the driver. */
+static void notTheStockPath(const char *what)
+{
+    fprintf(stderr, "test_save_widths: %s was called, which only midas.sav's path does\n", what);
+    abort();
+}
+s32 portSaveActive(void)
+{
+    return 0;
+}
+s32 portSaveOwnsWrites(void)
+{
+    return 0;
+}
+s32 portSaveLoad(struct save_data *loaded, s32 *selected_bond)
+{
+    (void) loaded;
+    (void) selected_bond;
+    return 0; /* no midas.sav: fileValidateSaves goes on to eeprom.bin */
+}
+void portSaveBeginImport(void)
+{
+}
+void portSaveImport(void)
+{
+}
+void portSaveWrite(void)
+{
+    notTheStockPath("portSaveWrite");
+}
+s32 portSaveTimeGet(s32 folder, s32 level, s32 diff)
+{
+    (void) folder;
+    (void) level;
+    (void) diff;
+    notTheStockPath("portSaveTimeGet");
+    return 0;
+}
+void portSaveTimeSet(s32 folder, s32 level, s32 diff, s32 seconds)
+{
+    (void) folder;
+    (void) level;
+    (void) diff;
+    (void) seconds;
+    notTheStockPath("portSaveTimeSet");
+}
+void portSaveFolderErase(s32 folder)
+{
+    (void) folder;
+    notTheStockPath("portSaveFolderErase");
+}
+/* cartconst.c: the stock cart has no new-save template of its own, and its code gives the first
+ * 20 cheats a save bit, the one constant the save code asks for. */
+void portBlankSaveApply(void *save)
+{
+    (void) save;
+}
+s32 g_CartConst[CK_COUNT] = { [CK_CHEAT_SAVE_BITS] = CHEAT_INPUT_BUFFER_SIZE };
 
 /* ---- write ------------------------------------------------------------------------------------- */
 static int writeCampaign(void)

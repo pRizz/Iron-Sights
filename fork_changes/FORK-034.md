@@ -96,6 +96,8 @@ rule of `port/src/port_save_guard.c`), beside the exact 512-byte check of
 `eeprom.bin`; its `.bak` is never taken. A backup from before the text save
 removes `midas.sav`, so the next start reads the restored `eeprom.bin`.
 `test_save_transfer.sh` covers this (13 tests, 64-bit, in the container).
-The save transfer's window code is still out of the branch's build until
-its SDL2 calls are moved (Task 9), and the browser's own list of names
+The save transfer's window code calls SDL3 since Task 9 (the parent
+window from SDL's window properties, message boxes returning true on
+success) and is built again, so the file select has Import and Export;
+the dialogs were not opened in a run. The browser's own list of names
 (`web/src/backup.ts`) is not changed yet. The text above describes `main`.

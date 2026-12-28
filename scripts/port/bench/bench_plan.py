@@ -9,12 +9,13 @@ import json
 GAME_PROCESSES = ('ironsights.exe', 'projectmidas.exe')
 LINUX_GAME_PROCESSES = ('IronSights',)
 # What a run copies from beside the executable: Windows' SDL, a Linux package's bundled libraries.
-WINDOWS_SDL = 'SDL2.dll'
+# SDL3.dll since the merge of upstream 1.1.0 (FORK-148); SDL2.dll beside a build from before it
+WINDOWS_SDL = ('SDL3.dll', 'SDL2.dll')
 LINUX_LIBRARIES = 'lib'
 # The shader list an install ships (FORK-130): the game compiles it while loading. A run
 # without it compiles each program at its first draw, which a player's game does not.
 SHADER_LIST = 'Data/shaders_base.txt'
-RUN_SIBLINGS = (WINDOWS_SDL, LINUX_LIBRARIES, SHADER_LIST)
+RUN_SIBLINGS = (*WINDOWS_SDL, LINUX_LIBRARIES, SHADER_LIST)
 WEB_FRAME_LOG = '/tmp/bench-frames.csv'
 WEB_ROUTE = '/tmp/bench-route.rec'
 # Harness settings every run uses, whatever the preset: a window, no vsync and
@@ -224,7 +225,7 @@ def launch_plan(executable, folder, siblings, environ, env):
     """What one isolated run copies into FOLDER, as (source, destination) pairs, and its environment.
 
     SIBLINGS names the RUN_SIBLINGS present beside the executable. An .exe takes
-    SDL2.dll along; any other executable is a Linux package's, which takes its
+    its SDL library along; any other executable is a Linux package's, which takes its
     lib folder and finds it first on LD_LIBRARY_PATH, as the package's AppRun
     does. Either takes the shipped shader list. The environment is ENVIRON
     without its GE_ variables, then ENV.
@@ -235,8 +236,7 @@ def launch_plan(executable, folder, siblings, environ, env):
     full_env = {key: value for key, value in environ.items() if not key.startswith('GE_')}
     full_env.update(env)
     if executable.suffix.lower() == '.exe':
-        if WINDOWS_SDL in siblings:
-            copies.append((executable.parent/WINDOWS_SDL, folder/WINDOWS_SDL))
+        copies.extend((executable.parent/name, folder/name) for name in WINDOWS_SDL if name in siblings)
         return {'copies': copies, 'env': full_env}
     if LINUX_LIBRARIES in siblings:
         libraries = folder/LINUX_LIBRARIES

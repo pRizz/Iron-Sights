@@ -27,7 +27,7 @@ TARGETS = {
                   AMD64, "x64", "windows-x64-zip"),
 }
 NAME = TARGETS["x86"].zip
-FILES = {"IronSights.exe": "IronSights.exe", "SDL2.dll": "SDL2.dll",
+FILES = {"IronSights.exe": "IronSights.exe", "SDL3.dll": "SDL3.dll",
          "sentry.dll": "sentry.dll", "sentry-crash.exe": "sentry-crash.exe", "sentry-wer.dll": "sentry-wer.dll",
          "Sentry-LICENSE.txt": "Sentry-LICENSE.txt", "sentry-build.json": "sentry-build.json",
          "gamecontrollerdb.txt": "gamecontrollerdb.txt", "gamecontrollerdefault.txt": "gamecontrollerdefault.txt",
@@ -83,8 +83,8 @@ def package(build, output, root=ROOT, sdl_license=None, arch="x86"):
                    "build-info.json": (json.dumps(info,indent=2)+"\n").encode(),
                    package_identity.NAME: package_identity.text(target.flavor)})
     if sdl_license is None:
-        raise ValueError("The SDL2 license is required")
-    inputs["SDL2-LICENSE.txt"] = sdl_license.read_bytes()
+        raise ValueError("The SDL3 license is required")
+    inputs["SDL3-LICENSE.txt"] = sdl_license.read_bytes()
     inputs["Save-Transfer-LICENSE.txt"] = (root/"port/fast3d/third_party/save-backup-LICENSE.txt").read_bytes()
     inputs["Open-Assets-LICENSE.txt"] = (root/"port/fast3d/open_assets/LICENSE").read_bytes()
     # rcheevos, the RetroAchievements client library (MIT, FORK-136). In every package, whether or

@@ -124,102 +124,102 @@ struct BriefingData
 
 // bss
 //CODE.bss:800695A0
-f32 cast_camera_dist;
+extern f32 cast_camera_dist;
 //CODE.bss:800695A4
-f32 cast_camera_dist_start;
+extern f32 cast_camera_dist_start;
 //CODE.bss:800695A8
-f32 cast_camera_dist_end;
+extern f32 cast_camera_dist_end;
 //CODE.bss:800695AC
-f32 cast_camera_angle;
+extern f32 cast_camera_angle;
 //CODE.bss:800695B0
-f32 cast_camera_angle_start;
+extern f32 cast_camera_angle_start;
 //CODE.bss:800695B4
-f32 cast_camera_angle_end;
+extern f32 cast_camera_angle_end;
 //CODE.bss:800695B8
-f32 cast_camera_height;
+extern f32 cast_camera_height;
 //CODE.bss:800695BC
-f32 cast_camera_height_start;
+extern f32 cast_camera_height_start;
 //CODE.bss:800695C0
-f32 cast_camera_height_end;
+extern f32 cast_camera_height_end;
 //CODE.bss:800695C4
-f32 flt_CODE_bss_800695C4; // unused
+extern f32 flt_CODE_bss_800695C4; // unused
 //CODE.bss:800695C8
-struct coord3d cast_target_smoothed;
+extern struct coord3d cast_target_smoothed;
 //CODE.bss:800695D4
-f32 flt_CODE_bss_800695D4; // unused
+extern f32 flt_CODE_bss_800695D4; // unused
 //CODE.bss:800695D8
-struct coord3d cast_target_accumulator;
+extern struct coord3d cast_target_accumulator;
 
 //CODE.bss:800695E4
-bool cast_camera_reset;
+extern bool cast_camera_reset;
 
 //CODE.bss:800695E8
-struct coord3d cast_rootpos_smoothed;
+extern struct coord3d cast_rootpos_smoothed;
 
 //CODE.bss:800695F4
-f32 flt_CODE_bss_800695F4;
+extern f32 flt_CODE_bss_800695F4;
 //CODE.bss:800695F8
-struct coord3d cast_rootvel_smoothed;
+extern struct coord3d cast_rootvel_smoothed;
 //CODE.bss:80069604
-f32 flt_CODE_bss_80069604;
+extern f32 flt_CODE_bss_80069604;
 
 //CODE.bss:80069608
-struct coord3d cast_rootvel_accumulator;
+extern struct coord3d cast_rootvel_accumulator;
 
 
 //CODE.bss:80069614
-f32 ninLogoRotRate;
+extern f32 ninLogoRotRate;
 
 /**
  * Address 80069618
  * EU .bss 80068558
 */
-f32 ninLogoScale;
+extern f32 ninLogoScale;
 
 //CODE.bss:8006961C
-f32 flt_CODE_bss_8006961C;
+extern f32 flt_CODE_bss_8006961C;
 //CODE.bss:80069620
-coord3d folderpositions_camspace[MAX_FOLDER_COUNT];
+extern coord3d folderpositions_camspace[MAX_FOLDER_COUNT];
 
 //CODE.bss:80069650
-u8 cheat_available[CHEAT_MAX];
+extern u8 cheat_available[CHEAT_MAX];
 
 //CODE.bss:800696A0
-u8 g_CheatActivated[CHEAT_MAX];
+extern u8 g_CheatActivated[CHEAT_MAX];
 
 #ifdef VERSION_EU
 
 /**
  * EU .bss 80068630
 */
-s32 mp_char_cur_select_player[MAX_PLAYER_COUNT];
+extern s32 mp_char_cur_select_player[MAX_PLAYER_COUNT];
 
 /**
  * EU .bss 80068680
 */
-s32 mp_char_prev_select_player[MAX_PLAYER_COUNT];
+extern s32 mp_char_prev_select_player[MAX_PLAYER_COUNT];
 
 /**
  * EU .bss 80068650
 */
-s32 array_favweapon[MAX_PLAYER_COUNT][GUNHANDS];
+extern s32 array_favweapon[MAX_PLAYER_COUNT][GUNHANDS];
 
 #else
 
 /**
  * Address 800696F0
 */
-s32 array_favweapon[MAX_PLAYER_COUNT][GUNHANDS];
+extern s32 array_favweapon[MAX_PLAYER_COUNT][GUNHANDS];
 
 /**
  * Address 80069710
 */
-s32 mp_char_cur_select_player[MAX_PLAYER_COUNT];
+extern s32 mp_char_cur_select_player[MAX_PLAYER_COUNT];
 
 /**
  * Address 80069720
 */
-s32 mp_char_prev_select_player[MAX_PLAYER_COUNT];
+extern s32 mp_char_prev_select_player[MAX_PLAYER_COUNT];
 
 #endif
 
@@ -228,76 +228,76 @@ s32 mp_char_prev_select_player[MAX_PLAYER_COUNT];
  * Address 80069730
  * EU .bss 80068690
 */
-s32 mp_char_select_scroll_offset[MAX_PLAYER_COUNT];
+extern s32 mp_char_select_scroll_offset[MAX_PLAYER_COUNT];
 
 //CODE.bss:80069740
-bool player_has_selected_char[MAX_PLAYER_COUNT];
+extern bool player_has_selected_char[MAX_PLAYER_COUNT];
 
 //CODE.bss:80069750
-s32 size_mp_select_image_player[MAX_PLAYER_COUNT];
+extern s32 size_mp_select_image_player[MAX_PLAYER_COUNT];
 //CODE.bss:80069760
-s32 dword_CODE_bss_80069760[MAX_PLAYER_COUNT];
+extern s32 dword_CODE_bss_80069760[MAX_PLAYER_COUNT];
 //CODE.bss:80069770
-char* g_textPtrTAB1;
+extern char* g_textPtrTAB1;
 //CODE.bss:80069774
-char* g_textPtrTAB2;
+extern char* g_textPtrTAB2;
 //CODE.bss:80069778
-char* g_textPtrTAB3;
+extern char* g_textPtrTAB3;
 //CODE.bss:8006977C
-s32 current_mp_stage_highlighted;
+extern s32 current_mp_stage_highlighted;
 //CODE.bss:80069780
-s32 dword_CODE_bss_80069780;
+extern s32 dword_CODE_bss_80069780;
 //CODE.bss:80069784
-s32 mission_difficulty_highlighted;
+extern s32 mission_difficulty_highlighted;
 //CODE.bss:80069788
-s32 teamsize;
+extern s32 teamsize;
 //CODE.bss:8006978C
-struct BriefingData *ptrbriefingdata;
+extern struct BriefingData *ptrbriefingdata;
 //CODE.bss:80069790
-s32 g_NewCheatUnlocked;
+extern s32 g_NewCheatUnlocked;
 //CODE.bss:80069794
-s32 highlight_enemy_reaction;
+extern s32 highlight_enemy_reaction;
 //CODE.bss:80069798
-s32 highlight_enemy_health;
+extern s32 highlight_enemy_health;
 //CODE.bss:8006979C
-s32 highlight_enemy_damage;
+extern s32 highlight_enemy_damage;
 //CODE.bss:800697A0
-s32 highlight_enemy_accuracy;
+extern s32 highlight_enemy_accuracy;
 
 //CODE.bss:800697A4
-s32 dword_CODE_bss_800697A4;
+extern s32 dword_CODE_bss_800697A4;
 
 //CODE.bss:800697A8
-s32 player_handicap[MAX_PLAYER_COUNT];
+extern s32 player_handicap[MAX_PLAYER_COUNT];
 
 //CODE.bss:800697B8
-s32 controlstyle_player[MAX_PLAYER_COUNT];
+extern s32 controlstyle_player[MAX_PLAYER_COUNT];
 
 //CODE.bss:800697C8
-s32 highlight_players;
+extern s32 highlight_players;
 //CODE.bss:800697CC
-s32 highlight_scenario;
+extern s32 highlight_scenario;
 //CODE.bss:800697D0
-s32 highlight_gameselect;
+extern s32 highlight_gameselect;
 //CODE.bss:800697D4
-s32 highlight_gamelength;
+extern s32 highlight_gamelength;
 //CODE.bss:800697D8
-s32 highlight_character;
+extern s32 highlight_character;
 //CODE.bss:800697DC
-s32 highlight_weaponselect;
+extern s32 highlight_weaponselect;
 //CODE.bss:800697E0
-s32 highlight_health;
+extern s32 highlight_health;
 //CODE.bss:800697E4
-s32 highlight_controlstyle;
+extern s32 highlight_controlstyle;
 //CODE.bss:800697E8
-s32 highlight_aimadjustment;
+extern s32 highlight_aimadjustment;
 //CODE.bss:800697EC                     .align 4
 
 /**
  * Address 0x800697F0
  * EU .bss 0x80058730
 */
-u32 arrayUnlockedCheats[CHEAT_INVALID];
+extern u32 arrayUnlockedCheats[CHEAT_INVALID];
 
 
 extern MENU current_menu; /* UPS-002: defined in upstream's file */
@@ -11523,7 +11523,7 @@ char *portCheatName(s32 k)
 // Address 0x7F018F60 NTSC
 
 #ifndef TARGET_N64
-s32 g_portCreditsSkipParade; /* bondview2.c: START during the credits - the stage end skips the parade too */
+extern s32 g_portCreditsSkipParade; /* bondview2.c: START during the credits - the stage end skips the parade too */
 
 /**
  * Where the extended (post-credits) parade goes when it is over - its last

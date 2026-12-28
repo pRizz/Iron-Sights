@@ -286,10 +286,10 @@ int main(void)
         assert(portJoyPortSetOption("always_health", "1") && portOptGet(opt) == 1);
     }
     assert(PORTACT_CLASSIC_TOGGLE == 20);
-    /* Appending upstream watch controls must not renumber saved fork bindings. */
-    assert(PORTACT_AIM_DOWN_SIGHTS == 21 && PORTACT_STATE_MENU == 22);
-    assert(PORTACT_QUICKSAVE == 23 && PORTACT_QUICKLOAD == 24 && PORTACT_UNDO_LOAD == 25);
-    assert(PORTACT_WATCH_UP == 26 && PORTACT_WATCH_DOWN == 27 && PORTACT_COUNT == 44);
+    /* FORK-148: upstream 1.1.0's 28 actions keep its numbers (0 to 27); the fork's follow in the
+     * order the fork added them, 21 to 25 before the merge. midas.ini keeps a bind by its name. */
+    assert(PORTACT_WATCH_UP == 21 && PORTACT_WATCH_DOWN == 22 && PORTACT_GYRO_HOLD == 27 && PORTACT_COUNT == 49);
+    assert(PORTACT_AIM_DOWN_SIGHTS == 28 && PORTACT_STATE_MENU == 29 && PORTACT_QUICKSAVE == 30 && PORTACT_QUICKLOAD == 31 && PORTACT_UNDO_LOAD == 32);
     assert(strcmp(portJoyPortBindDefault(PORTACT_WATCH_UP), "Up") == 0);
     portJoyPortPadDown(0, PORTACT_WATCH_DOWN);
     portJoyPortPollCommit();

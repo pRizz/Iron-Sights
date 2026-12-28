@@ -812,8 +812,8 @@ if(GE_HEADLESS)
         ${CMAKE_SOURCE_DIR}/port/src/port_trigger_sdl.c
         ${CMAKE_SOURCE_DIR}/port/src/port_xwayland_pointer.c
         ${CMAKE_SOURCE_DIR}/port/src/raphnet.c)
-    # port_baked_trace.c includes SDL.h for its bake thread; headless has no
-    # SDL2, so give it the CI shim, which also selects the thread-free path.
+    # port_baked_trace.c includes <SDL3/SDL.h> for its bake thread; headless has no
+    # SDL, so give it the CI shim, which also selects the thread-free path.
     set_source_files_properties(port/src/port_baked_trace.c PROPERTIES
         INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/scripts/port/sdl_shim")
     list(FILTER PORT_SRC EXCLUDE REGEX "/port/src/input_[a-z]+\\.c$")   # the files split out of input_pc.c
@@ -970,30 +970,26 @@ if(EMSCRIPTEN)
     midas_web_assets(ASSET_LOOSE_SRC)
 endif()
 
-# UPS-002 (FORK-148, scripts/port/upstream_1_1_0_ups_002.md decision 7): upstream's
-# Core commit moved the game to SDL3, and the fork's own files that call SDL2
-# are moved in the stage's Task 9. Until then a native video build leaves them
-# out: the save transfer, the ROM setup window and the in-game updater by the
-# switches that already leave them out of other platforms, and the files named
-# at the end of the video branch below, for which port/src/ups_pending.c
-# stands in. UPS-002 is not done while this switch or that file exists.
-set(GE_UPS_SDL2_PENDING OFF)
-if(GE_VIDEO AND NOT EMSCRIPTEN)
-    set(GE_UPS_SDL2_PENDING ON)
-    add_compile_definitions(GE_UPS_SDL2_PENDING=1)
-endif()
-
 if(GE_VIDEO)
     enable_language(CXX)
     set(CMAKE_CXX_STANDARD 20) # gfx_cc.h uses operator<=> (PD builds C++20)
     include(port/fast3d/open_fonts_embed.cmake)
     midas_embed_open_fonts(OPEN_FONTS_DATA_SRC)
+    # UPS-002 (FORK-148): upstream 1.1.0's port/src/port_puff.c is a second puff(), the
+    # extractor's, which takes five arguments and has no caller in upstream's 1.1.0. Two
+    # functions of one name cannot be linked, and with only upstream's built the fork's
+    # callers passed it four arguments: the ROM setup window crashed reading its font
+    # (rom_setup_audit.py), as an HD pack or an update package would have. So a video
+    # build leaves upstream's out. A later upstream caller of it must be given a name of
+    # its own first.
+    list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_puff.c)
     set(FAST3D_SRC
         port/fast3d/about.cpp
         port/fast3d/weapon_cache.cpp
         port/fast3d/weapon_worker.cpp
-        # port/fast3d/third_party/puff/puff.c is not built: upstream 1.1.0 brought the same puff() in
-        # port/src/port_puff.c (UPS-002; which copy stays is settled before the stage is done)
+        # zlib's puff, which the fork's PNG and package readers call (png_decode.cpp,
+        # hd_texture_pack.cpp, port_update_archive.c) with its own four arguments
+        port/fast3d/third_party/puff/puff.c
         ${OPEN_FONTS_DATA_SRC}
         port/fast3d/gfx_pc.cpp
         port/fast3d/gfx_shiny.cpp
@@ -1055,7 +1051,7 @@ if(GE_VIDEO)
     endif()
     # TV-003 Task 7: tvOS has no file picker, and its only folders are the app's
     # own, so no save import or export there.
-    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND NOT GE_UPS_SDL2_PENDING)
+    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
         add_compile_definitions(GE_SAVE_TRANSFER=1)
         add_library(ge_save_transfer OBJECT port/fast3d/save_backup.cpp
             port/fast3d/save_restore.cpp port/fast3d/save_transfer.cpp)
@@ -1066,11 +1062,12 @@ if(GE_VIDEO)
         set_target_properties(ge_save_transfer PROPERTIES
             INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/include")
         if(WIN32)
-            if(SDL2_MINGW_ROOT)
-                target_include_directories(ge_save_transfer PRIVATE ${SDL2_MINGW_ROOT}/include/SDL2)
+            # SDL3 since UPS-002 (FORK-148): the files include <SDL3/SDL.h>
+            if(SDL3_MINGW_ROOT)
+                target_include_directories(ge_save_transfer PRIVATE ${SDL3_MINGW_ROOT}/include)
             else()
                 target_include_directories(ge_save_transfer PRIVATE
-                    ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
+                    ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
             endif()
         elseif(CMAKE_SYSTEM_NAME STREQUAL "tvOS")
             target_include_directories(ge_save_transfer PRIVATE ${SDL2_TVOS_ROOT}/include/SDL2)
@@ -1094,7 +1091,7 @@ if(GE_VIDEO)
     # port_macos_panel.c's NSOpenPanel on a Mac.
     set(ROM_SETUP_C_SRC ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_logic.c
         ${CMAKE_SOURCE_DIR}/port/src/port_rom_setup_copy.c)
-    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS" AND NOT GE_UPS_SDL2_PENDING)
+    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT CMAKE_SYSTEM_NAME STREQUAL "tvOS")
         set_property(SOURCE ${CMAKE_SOURCE_DIR}/port/src/romdata.c
             APPEND PROPERTY COMPILE_DEFINITIONS GE_ROM_SETUP=1)
         add_library(ge_rom_setup OBJECT port/src/port_rom_setup.cpp port/src/port_rom_setup_text.cpp
@@ -1102,11 +1099,12 @@ if(GE_VIDEO)
         set_target_properties(ge_rom_setup PROPERTIES
             INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/port/include")
         if(WIN32)
-            if(SDL2_MINGW_ROOT)
-                target_include_directories(ge_rom_setup PRIVATE ${SDL2_MINGW_ROOT}/include/SDL2)
+            # SDL3 since UPS-002 (FORK-148): the files include <SDL3/SDL.h>
+            if(SDL3_MINGW_ROOT)
+                target_include_directories(ge_rom_setup PRIVATE ${SDL3_MINGW_ROOT}/include)
             else()
                 target_include_directories(ge_rom_setup PRIVATE
-                    ${CMAKE_SOURCE_DIR}/third_party/SDL2-2.30.11/${GE_MINGW_TRIPLE}/include/SDL2)
+                    ${CMAKE_SOURCE_DIR}/third_party/SDL3-3.4.18/${GE_MINGW_TRIPLE}/include)
             endif()
         elseif(APPLE)
             target_include_directories(ge_rom_setup PRIVATE ${SDL2_MACOS_ROOT}/include/SDL2)
@@ -1130,7 +1128,7 @@ if(GE_VIDEO)
     # GE_UPDATE_TEST=ON lets a test build take a local fixture's address and
     # build number from the environment (scripts/port/update_fixture.py).
     option(GE_UPDATE_TEST "In-game updater test build: honour GE_UPDATE_TEST_* (never shipped)" OFF)
-    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT GE_COMPARE AND (NOT APPLE OR GE_MAC_UPDATER_BUILT) AND NOT GE_UPS_SDL2_PENDING)
+    if(NOT EMSCRIPTEN AND NOT GE_XBOX AND NOT GE_COMPARE AND (NOT APPLE OR GE_MAC_UPDATER_BUILT))
         # Only the files with its hooks need to know it is there: the
         # startup hooks, the Updates option, the per-frame pump (boss.c's
         # main loop) and the two menus' Updates pages (UPD-003).
@@ -1268,16 +1266,6 @@ if(GE_VIDEO)
         list(REMOVE_ITEM PORT_SRC ${CMAKE_SOURCE_DIR}/port/src/port_playlog.c
             ${CMAKE_SOURCE_DIR}/port/src/port_lockstep.c
             ${CMAKE_SOURCE_DIR}/port/src/port_simtrace.c)
-    endif()
-
-    if(GE_UPS_SDL2_PENDING)
-        # UPS-002: the fork's SDL2 files with no switch of their own (see above)
-        list(REMOVE_ITEM FAST3D_SRC port/fast3d/about.cpp port/fast3d/weapon_cache.cpp
-            port/fast3d/weapon_worker.cpp)
-        # (port_trigger_sdl.c went back in with Task 6 and port_whats_new_ui.c with Task 8, on SDL3)
-        list(REMOVE_ITEM PORT_SRC
-            ${CMAKE_SOURCE_DIR}/port/src/port_baked_trace.c
-            ${CMAKE_SOURCE_DIR}/port/src/port_ra_site.c)
     endif()
 
 else()

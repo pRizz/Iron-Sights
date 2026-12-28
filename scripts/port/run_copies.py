@@ -17,7 +17,8 @@ On macOS (and so in the tvOS simulator) each case gets an APFS clone of the copy
 from the realpath of its executable, and macOS's realpath may give any of a hard-linked file's
 names, so a case read another case's files (TV-002 Task 6: Data/shaders.txt, in about 1 run in 25).
 
-On Windows the game needs SDL2.dll beside it (WIN64-002): each of RUNTIME_LIBRARIES that sits beside
+On Windows the game needs its SDL library beside it (WIN64-002; SDL3.dll since the merge of upstream
+1.1.0, SDL2.dll for a build from before it): each of RUNTIME_LIBRARIES that sits beside
 the executable is copied with it and linked beside each placed copy.
 """
 import ctypes
@@ -28,7 +29,7 @@ import sys
 import tempfile
 
 # The libraries a Windows build loads from its own folder (lp64_boot.py copies the same one).
-RUNTIME_LIBRARIES = ('SDL2.dll',)
+RUNTIME_LIBRARIES = ('SDL3.dll', 'SDL2.dll')
 
 
 def place_file(source: Path, target: Path) -> None:

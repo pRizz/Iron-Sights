@@ -104,7 +104,7 @@ sent the command. Feel decides; the strip is a cue.
 The ordinary game reads Reload Feel's figures from one shipped table
 (`portReloadFeelFigures`); a lab build replaces it with the live table in
 `tools/rumble_lab/rumble_lab_core.c`. The game's hooks (`audio_pc.c`,
-`port_trigger_gun.c`, `port_trigger_sdl.c`, `gfx_sdl2.cpp`) sit under
+`port_trigger_gun.c`, `port_trigger_sdl.c`, `gfx_sdl3.cpp`) sit under
 `#ifdef GE_RUMBLE_LAB` and reach the core through
 `tools/rumble_lab/rumble_lab_glue.c`, which holds the lock and the clock.
 The panel is `tools/rumble_lab/rumble_lab_ui.cpp`. An ordinary build's

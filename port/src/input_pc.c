@@ -27,6 +27,9 @@
  * Settings arrive via portInputSetOption() from video.c's midas.ini parser.
  */
 #include "input_internal.h"
+#if defined(__APPLE__)
+#include <TargetConditionals.h> /* TARGET_OS_TV below; test_tvos_guards.py asks each file that names it for it */
+#endif
 
 static int inputAxisTriggerHalf(int idx, int axis);
 static void inputRumbleHushTick(void);

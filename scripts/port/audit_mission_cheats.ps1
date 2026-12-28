@@ -46,8 +46,8 @@ if (!$auditExe.StartsWith($repoDir+[IO.Path]::DirectorySeparatorChar,[StringComp
 New-Item -ItemType Directory -Path $dir | Out-Null
 $sourceExe=if ($Executable) { (Resolve-Path $Executable).Path } else { Join-Path $repoDir 'build_win/IronSights.exe' }
 Copy-Item -LiteralPath $sourceExe -Destination $auditExe
-# SDL2.dll from the executable's own folder, so a build_win64 exe gets its 64-bit one (WIN64-003).
-Copy-Item -LiteralPath (Join-Path (Split-Path $sourceExe) 'SDL2.dll') -Destination $dir
+# The SDL library (SDL3.dll since FORK-148) from the executable's own folder, so a build_win64 exe gets its 64-bit one (WIN64-003).
+Copy-Item -Path (Join-Path (Split-Path $sourceExe) 'SDL*.dll') -Destination $dir
 Set-Content -LiteralPath (Join-Path $dir 'midas.ini') -Value @('[display]','fullscreen=window','vsync=0','maxfps=60',"unlock_all=$([int][bool]$UnlockAll)","headshots_only=$([int][bool]$HeadshotsOnly)","reinforcements=$Reinforcements","font_style=$FontStyle")
 if ($FontStyle -eq 1) {
     if (!$FontPack) { throw 'FontStyle 1 (Enhanced) needs -FontPack.' }

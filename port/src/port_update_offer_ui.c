@@ -5,8 +5,6 @@
  * port_update_move.c's; the run is port_update_ui.c's (port_update_run.h). Off a
  * Mac there is no move (portUpdateAppMove), so nothing here moves or offers.
  * Game thread only. */
-/* SDL first and no <string.h>, as in port_update_ui.c. */
-#include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -24,6 +22,8 @@
 #include "port_update_move.h"
 #include "port_update_offer.h"
 #include "port_update_run.h"
+/* SDL3 after the game's headers and no <string.h>, as in port_update_ui.c. */
+#include <SDL3/SDL.h>
 
 /* The "Runs from <folder> now." line holds 29 characters on the page. */
 #define FOLDER_CHARS 14

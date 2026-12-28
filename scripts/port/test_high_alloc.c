@@ -27,6 +27,10 @@ static void *testMmap(void *addr, size_t length, int prot, int flags, int fd, of
 #endif
 #include "test_buffer_helpers.h"
 
+/* crash_handlers.c's count of a load's progress, which upstream 1.1.0's
+ * allocator advances for the stall watch. Nothing here reads it. */
+volatile unsigned int g_PortLoadProgress;
+
 #if IS_64_BIT
 /* video.c's box, which the allocator's stops open (LP64-007 Task 6): a child
  * writes what it would show down a pipe to the parent. */

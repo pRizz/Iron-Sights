@@ -45,7 +45,8 @@ PACKAGE = "Iron-Sights-windows-x86.zip"
 
 def package_files(exe, extra):
     """The package's files: EXE and the SDL DLL beside it, package.txt, extra, SHA256SUMS.txt."""
-    files = {"IronSights.exe": exe.read_bytes(), "SDL2.dll": (exe.parent / "SDL2.dll").read_bytes(),
+    sdl = next(name for name in ("SDL3.dll", "SDL2.dll") if (exe.parent / name).is_file())
+    files = {"IronSights.exe": exe.read_bytes(), sdl: (exe.parent / sdl).read_bytes(),
              "Data/shaders_base.txt": (ROOT / "tools/shaders_base.txt").read_bytes(),
              package_identity.NAME: package_identity.text(FLAVOR)}
     files.update(extra)

@@ -535,7 +535,7 @@ has the figures.
 - tests: [settings and tags test](../scripts/port/test_graphics.c) (in
   `test_ads.sh` through `test_noclip.c`), the
   [ray-tracer test](../scripts/port/test_baked_trace.sh) with its
-  [SDL shim](../scripts/port/sdl_shim/SDL.h) (CI; headless builds also compile
+  [SDL shim](../scripts/port/sdl_shim/SDL3/SDL.h) (CI; headless builds also compile
   `port_baked_trace.c` against it, FORK-089), and the hotkey routing in
   `test_state_input.c`;
 - [capture audit](../scripts/port/audit_graphics.ps1): isolated copy, `-Set`
@@ -1509,3 +1509,12 @@ at `5604d1b9`, 21 commits, was merged over the Apple TV commit `76806b50`;
   frame stays at 17.0 ms, but the mean is 19.7 to 19.8 ms and the 99th
   percentile 33.6, so some frames take two refreshes; about 51 frames a
   second against 59 with it off.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) `port_baked_trace.c`
+calls SDL3 (`SDL_AtomicInt`, `SDL_GetNumLogicalCPUCores`, `<SDL3/SDL.h>`; the
+CI shim is `scripts/port/sdl_shim/SDL3/SDL.h`). It sorts with the C library's
+`qsort` where it called `SDL_qsort`: SDL2's was the C library's on Windows and
+SDL3's is SDL's own code, which could order equal centroids otherwise and so
+change the picture. Facility's trace gave the same line from `main`'s game and
+the branch's: 25,493 vertices, 13,616 triangles, mean ratio 0.853, 395 below
+40%. The text above describes `main`.

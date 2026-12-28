@@ -3542,3 +3542,7 @@ the rule under "CHALLENGE ENDED" above, after the owner's Runway run.
   out in play to see CHALLENGE ENDED once was not reported; the harness
   holds that. A Suspend Point really taken in an opening shot was not
   tried; the harness holds that rule with a stand-in.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-002 Task 9) `port_ra_site.c`
+includes `<SDL3/SDL.h>` and tests `SDL_OpenURL` for true. The page was not
+opened in a run. The text above describes `main`.
