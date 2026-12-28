@@ -549,7 +549,7 @@ set(UPDATER_SRC ${CMAKE_SOURCE_DIR}/port/src/port_update.c ${CMAKE_SOURCE_DIR}/p
     ${CMAKE_SOURCE_DIR}/port/src/port_update_bundle_recover.c ${CMAKE_SOURCE_DIR}/port/src/port_update_page.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_move.c ${CMAKE_SOURCE_DIR}/port/src/port_update_offer.c
     ${CMAKE_SOURCE_DIR}/port/src/port_update_offer_ui.c ${CMAKE_SOURCE_DIR}/port/src/port_update_notice.c
-    ${CMAKE_SOURCE_DIR}/port/src/port_update_notice_ui.c)
+    ${CMAKE_SOURCE_DIR}/port/src/port_update_notice_ui.c ${CMAKE_SOURCE_DIR}/port/src/port_update_removed_ui.c)
 # RetroAchievements (port_ra.h, FORK-136): the client's C files and the
 # rcheevos files they need (port/third_party/rcheevos/VENDORED.md). The
 # GE_VIDEO block below keeps them only where GE_RETROACHIEVEMENTS builds them.

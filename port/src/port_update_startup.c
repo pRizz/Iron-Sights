@@ -33,7 +33,6 @@
 #include "port_whats_new.h"   /* FORK-117 */
 
 extern const char *portRootPath(const char *name);
-extern void portShowErrorBox(const char *title, const char *text);  /* video.c */
 
 static char sRoot[PORT_UPDATE_PATH], sExeDir[PORT_UPDATE_PATH], sExePath[PORT_UPDATE_PATH];
 static char sAppImage[PORT_UPDATE_PATH];
@@ -316,6 +315,7 @@ const struct PortUpdateEnv *portUpdateAppEnv(void)
     sEnv.bundle_id = sEnv.bundle != NULL ? portUpdateIdOf(sEnv.bundle) : 0;
     sEnv.verify = verifyApp;
     sEnv.note = envNote;
+    sEnv.removing = portUpdateRemovedShow;
 #else
     if (appimage != NULL && appimage[0] == '/' && strlen(appimage) < sizeof(sAppImage)) {
         snprintf(sAppImage, sizeof(sAppImage), "%s", appimage);
@@ -467,10 +467,10 @@ void portUpdateStartup(int argc, char **argv)
     }
     recovery = portUpdateRecover(env, msg, sizeof(msg));
     if (recovery == PORT_UPDATE_RECOVER_GONE) {
-        /* No app is left here to restart into, nor one to go on as. The box comes
-         * before any window, as main.c's portMacStopWithoutRoot's does. */
+        /* No app is left here to restart into, nor one to go on as. The player was
+         * told before it went (env->removing): a message box asked for now would
+         * end the process in AppKit, which looks for the app's own files. */
         portUpdateAppNote("%s", msg);
-        portShowErrorBox("Iron Sights", msg);
         exit(1);
     }
     if (recovery == PORT_UPDATE_RECOVER_RESTART) {

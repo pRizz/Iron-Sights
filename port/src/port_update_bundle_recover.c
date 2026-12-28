@@ -82,13 +82,44 @@ static int afterTaking(const struct PortUpdateEnv *env, const struct PortUpdateP
     return PORT_UPDATE_RECOVER_GONE;
 }
 
+/* Tells the player that PLAN's app is about to be taken away with nothing in its
+ * place, while it is still there, and waits for the answer; 1 when it did. Only
+ * of what is about to happen: this process must be at the app's path, the app
+ * there must be the placed one, and its folder must take the change. */
+static int tellOfRemoval(const struct PortUpdateEnv *env, const struct PortUpdatePlan *plan)
+{
+    char folder[PORT_UPDATE_PATH], *slash;
+
+    if (env->removing == NULL || plan->oldId != 0 || !portUpdatePlacedHere(env, plan) ||
+        portUpdateIdOf(plan->app) != plan->newId || !portUpdateJoin(folder, sizeof(folder), plan->app, "")) {
+        return 0;
+    }
+    slash = strrchr(folder, '/');
+    if (slash == NULL) {
+        return 0;
+    }
+    slash[1] = '\0';
+    if (!portUpdateFolderWritable(folder)) {
+        return 0;
+    }
+    env->removing(plan->app);
+    return 1;
+}
+
+/* What the rollback came to, for a player who was TOLD: an app they deleted
+ * themselves meanwhile is as gone as one this removed. */
+static int undoAfterTelling(int told, int undo)
+{
+    return told && undo == UNDO_WAS_OLD ? UNDO_MOVED : undo;
+}
+
 /* The third start that did not reach the legal screen. It moves apps, so it
  * takes the lock; without it, the next start tries again. */
 static int rollBackApp(const struct PortUpdateEnv *env, const struct PortUpdatePaths *paths, char *msg,
                        size_t msgsize)
 {
     struct PortUpdatePlan plan;
-    int undo = UNDO_FAILED;
+    int undo = UNDO_FAILED, told;
 
     if (!portUpdateLock(paths->lock)) {
         snprintf(msg, msgsize, "another copy is updating: the build is rolled back at a later start");
@@ -100,10 +131,14 @@ static int rollBackApp(const struct PortUpdateEnv *env, const struct PortUpdateP
         portUpdateUnlock();
         return 0;
     }
+    /* Nothing is begun until the player has answered, so a game ended with the box
+     * up asks again at its next start. The lock is kept: what was read above then
+     * still holds. */
+    told = tellOfRemoval(env, &plan);
     if (!portUpdatePlanAdd(paths, "rolling-back", plan.app)) {
         snprintf(msg, msgsize, "cannot roll back build %ld: cannot write %s", plan.build, paths->journal);
     } else if (!portUpdateDiesAfter(PORT_UPDATE_STEP_ROLLBACK_TOLD)) {
-        undo = portUpdateFinishRollBack(paths, &plan, msg, msgsize);
+        undo = undoAfterTelling(told, portUpdateFinishRollBack(paths, &plan, msg, msgsize));
     }
     portUpdateUnlock();
     return undo == UNDO_MOVED ? afterTaking(env, &plan, msg, msgsize) : PORT_UPDATE_RECOVER_GO_ON;
@@ -130,8 +165,13 @@ int portUpdateBundleRecover(const struct PortUpdateEnv *env, const struct PortUp
             return 0;
         }
         if (portUpdatePlanRead(paths, &plan) && !plan.installed) {
-            undo = plan.rollingBack ? portUpdateFinishRollBack(paths, &plan, msg, msgsize) :
-                   portUpdateUndoUnfinished(paths, &plan, msg, msgsize);
+            if (plan.rollingBack) {
+                const int told = tellOfRemoval(env, &plan);
+
+                undo = undoAfterTelling(told, portUpdateFinishRollBack(paths, &plan, msg, msgsize));
+            } else {
+                undo = portUpdateUndoUnfinished(paths, &plan, msg, msgsize);
+            }
         }
         portUpdateUnlock();
         if (!plan.installed) {

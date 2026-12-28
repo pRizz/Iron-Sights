@@ -26,6 +26,10 @@ struct PortUpdateMove *portUpdateAppMove(void);
  * run of this process is in progress: it releases that run's lock. Call it
  * after the run was collected. */
 void portUpdateAppStart(const char *app);
+/* env->removing, port_update_removed_ui.c: shows the message box and returns once
+ * it is answered; at once, showing nothing, in a run with GE_FRAMES or
+ * GE_NOMSGBOX. */
+void portUpdateRemovedShow(const char *app);
 /* What portUpdateStartup decided the launch should run; *force is set for
  * --update-now, which ignores the throttle. */
 int portUpdateAppLaunch(int *force);

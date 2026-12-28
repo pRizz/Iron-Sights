@@ -26,6 +26,9 @@ int portUpdateNoticeOldDeletable(const char *movedFrom);
 const char *portUpdateNoticePlace(const char *runsFrom);
 const char *portUpdateNoticeHeading(void);
 void portUpdateNoticeBody(char *out, size_t size, const char *place, int oldDeletable);
+/* What the message box says when the app at APP, which did not start, is about to
+ * be removed and no other is put in its place. */
+void portUpdateNoticeRemoved(char *out, size_t size, const char *app);
 
 /* The width of LINE, in the units of the wrap's WIDTH. */
 typedef int (*PortUpdateNoticeMeasure)(const char *line);

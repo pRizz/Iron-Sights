@@ -163,6 +163,27 @@ static void testABodyWithNoRoomIsCut(void)
     CHECK(body[sizeof(body) - 1] == 'x');
 }
 
+static int removedIs(const char *app, const char *wanted)
+{
+    char text[256];
+
+    portUpdateNoticeRemoved(text, sizeof(text), app);
+    return strcmp(text, wanted) == 0;
+}
+
+static void testTheRemovedAppsBoxNamesItsFolder(void)
+{
+    CHECK(removedIs("/Applications/Iron Sights.app",
+                    "The update could not start, so Iron Sights was removed from Applications. Open your other copy "
+                    "of the game to keep playing."));
+    CHECK(removedIs("/Users/someone/Applications/Iron Sights.app",
+                    "The update could not start, so Iron Sights was removed from Applications. Open your other copy "
+                    "of the game to keep playing."));
+    CHECK(removedIs("/work/run dir/places/first/Iron Sights.app",
+                    "The update could not start, so Iron Sights was removed from first. Open your other copy of the "
+                    "game to keep playing."));
+}
+
 static int oneEach(const char *line)
 {
     return (int) strlen(line);
@@ -222,6 +243,7 @@ void runNoticeTests(void)
     testTheHeading();
     testTheBody();
     testABodyWithNoRoomIsCut();
+    testTheRemovedAppsBoxNamesItsFolder();
     testLinesBreakAtSpaces();
     testAWordWiderThanTheLineHasItsOwn();
     testTheLastLineTakesTheRest();

@@ -433,6 +433,7 @@ static void runAll(void)
     testARollbackLeavesAnAppPutAtTheDestination();
     runPlaceRefusalTests();
     runPlaceUndoTests();
+    runPlaceToldTests();
 }
 
 void runPlaceTests(void)

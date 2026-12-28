@@ -64,6 +64,22 @@ void portUpdateNoticeBody(char *out, size_t size, const char *place, int oldDele
              place, oldDeletable ? "The old copy can be deleted. " : "");
 }
 
+void portUpdateNoticeRemoved(char *out, size_t size, const char *app)
+{
+    const char *end = strrchr(app, '/'), *name = app;
+    const char *at;
+
+    /* The last folder's name, as the Updates page names one that is no
+     * Applications folder; both of those end in that word. */
+    for (at = app; end != NULL && at < end; at++) {
+        if (*at == '/') {
+            name = at + 1;
+        }
+    }
+    snprintf(out, size, "The update could not start, so Iron Sights was removed from %.*s. "
+             "Open your other copy of the game to keep playing.", end != NULL ? (int) (end - name) : 0, name);
+}
+
 /* The first space at or after AT, or the text's end. */
 static char *wordEnd(char *at)
 {
