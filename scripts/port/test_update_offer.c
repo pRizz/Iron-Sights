@@ -104,19 +104,26 @@ static void testPageMovesForEveryCase(void)
 
 static void testOtherCopyFirstWhileItsInstallIsUnconfirmed(void)
 {
-    CHECK(portUpdateOfferOtherFirst(PORT_UPDATE_BLOCKED, OTHER, THIS) == 1);
+    CHECK(portUpdateOfferOtherFirst(PORT_UPDATE_BLOCKED, OTHER, 1, THIS) == 1);
 }
 
 /* Confirming ends the journal, so it names no app. */
 static void testNoOtherCopyOnceItsInstallIsConfirmed(void)
 {
-    CHECK(portUpdateOfferOtherFirst(PORT_UPDATE_BLOCKED, "", THIS) == 0);
+    CHECK(portUpdateOfferOtherFirst(PORT_UPDATE_BLOCKED, "", 0, THIS) == 0);
+}
+
+/* Deleted before it was confirmed, it cannot be started, and its journal stays
+ * until a next run finds it void. */
+static void testNoOtherCopyOnceItIsDeleted(void)
+{
+    CHECK(portUpdateOfferOtherFirst(PORT_UPDATE_BLOCKED, OTHER, 0, THIS) == 0);
 }
 
 /* The moved copy shares the data of the one that was blocked, and its state. */
 static void testNoOtherCopyInTheAppTheJournalNames(void)
 {
-    CHECK(portUpdateOfferOtherFirst(PORT_UPDATE_BLOCKED, OTHER, OTHER) == 0);
+    CHECK(portUpdateOfferOtherFirst(PORT_UPDATE_BLOCKED, OTHER, 1, OTHER) == 0);
 }
 
 static void testNoOtherCopyUnlessTheLastRunWasBlocked(void)
@@ -125,7 +132,7 @@ static void testNoOtherCopyUnlessTheLastRunWasBlocked(void)
 
     for (result = 0; result < PORT_UPDATE_RESULTS; result++) {
         if (result != PORT_UPDATE_BLOCKED) {
-            CHECK(portUpdateOfferOtherFirst(result, OTHER, THIS) == 0);
+            CHECK(portUpdateOfferOtherFirst(result, OTHER, 1, THIS) == 0);
         }
     }
 }
@@ -174,6 +181,7 @@ void runOfferTests(void)
     testPageMovesForEveryCase();
     testOtherCopyFirstWhileItsInstallIsUnconfirmed();
     testNoOtherCopyOnceItsInstallIsConfirmed();
+    testNoOtherCopyOnceItIsDeleted();
     testNoOtherCopyInTheAppTheJournalNames();
     testNoOtherCopyUnlessTheLastRunWasBlocked();
     testAPageMoveAMissionOvertookIsDropped();

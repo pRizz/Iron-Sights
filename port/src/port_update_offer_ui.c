@@ -191,7 +191,8 @@ static void readOtherCopy(const struct PortUpdateEnv *env, const struct PortUpda
     struct PortUpdatePlan plan;
     const int journalled = portUpdatePaths(env, &paths) && portUpdatePlanRead(&paths, &plan) && plan.whole;
 
-    sOtherFirst = portUpdateOfferOtherFirst(state->outcome, journalled ? plan.app : "", env->bundle);
+    sOtherFirst = portUpdateOfferOtherFirst(state->outcome, journalled ? plan.app : "",
+                                            journalled && portUpdateExists(plan.app), env->bundle);
 }
 #endif
 

@@ -26,9 +26,10 @@ int portUpdateOfferPageMoves(int mode, int rule, int hasDest, int frontEnd, int 
     return mode != PORT_UPDATE_OFF && portUpdateOfferFits(rule) && hasDest && frontEnd && !watch;
 }
 
-int portUpdateOfferOtherFirst(int result, const char *journalApp, const char *thisApp)
+int portUpdateOfferOtherFirst(int result, const char *journalApp, int there, const char *thisApp)
 {
-    return result == PORT_UPDATE_BLOCKED && journalApp[0] != '\0' && strcmp(journalApp, thisApp) != 0;
+    return result == PORT_UPDATE_BLOCKED && journalApp[0] != '\0' && there &&
+           strcmp(journalApp, thisApp) != 0;
 }
 
 int portUpdateOfferDropped(int move, int atLaunch, int result)

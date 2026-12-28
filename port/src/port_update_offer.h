@@ -20,9 +20,10 @@ int portUpdateOfferMoves(int held, int result, int rule, int hasDest);
 /* 1 when the page's first button is Move and Update. */
 int portUpdateOfferPageMoves(int mode, int rule, int hasDest, int frontEnd, int watch);
 /* 1 when the page says to start the other copy first: the last run was
- * blocked, and the journal still names another app than THISAPP. JOURNALAPP
- * is "" without a journal, which confirming an install ends. */
-int portUpdateOfferOtherFirst(int result, const char *journalApp, const char *thisApp);
+ * blocked, and the journal still names another app than THISAPP, which is
+ * still THERE to be started. JOURNALAPP is "" without a journal, which
+ * confirming an install ends. */
+int portUpdateOfferOtherFirst(int result, const char *journalApp, int there, const char *thisApp);
 /* 1 when a move pressed on the page ended because a mission's load refused its
  * place. MOVE: the run was one; ATLAUNCH: nobody pressed for it. */
 int portUpdateOfferDropped(int move, int atLaunch, int result);
