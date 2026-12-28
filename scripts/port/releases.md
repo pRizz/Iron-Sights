@@ -145,7 +145,10 @@ asset names and the four build-info and four `SHA256SUMS` files
 (`package_identity.FLAVORS` names each flavor's three), and a package's
 `SHA256SUMS.txt` must list every program file and only those: renaming an
 asset or a flavor, or moving player data into a package, breaks every
-installed copy's updates. No Mac build updates itself yet. A release already
+installed copy's updates. The Mac build updates itself from the first release
+after 2026-12-28 (UPD-008's Task 7: `macos_build.py`'s release configure line
+has `-DGE_MAC_UPDATER=ON`); a Mac build from before it has no Updates page and
+is replaced by hand once. A release
 carries the Mac's three files for it (the update archive,
 `SHA256SUMS-macos-arm64.txt` and `macos-arm64-build-info.json`, named in
 `package_identity.FLAVORS` too), beside the four sets above; keep those names
@@ -160,8 +163,9 @@ natively, the Linux packages offscreen in `midas-lp64-i686-video`) and checks
 that it updates itself to the latest release, or only finds it, and that the
 ROM, saves, packs and settings are unchanged. Delete `build_win/update-cycle`
 afterwards. The Mac's flavor, `macos-arm64-app`, is among them on a Mac only,
-and has nothing to run until a release has the Mac's updater (UPD-008's Task
-7): its leg is written and unit-tested, and has never run against a release.
+and needs a `--from` release that has the Mac's updater and a newer one
+after it (UPD-008's Task 8): its leg is written and unit-tested, and has
+never run against a release.
 It runs the release's app from the tool's work folder with its own data root
 and home, refuses a work folder in an Applications folder or inside an app,
 and runs a prepared case once only: prepare it again for another run.
@@ -237,8 +241,8 @@ A count is one fetch of a file. The in-game updater fetches the same packages
 (see [In-game updates](#in-game-updates)), so a player who updates is counted
 again, and mirrors and bots are counted too. The Mac's update archive,
 `Iron-Sights-macos-arm64-update.tar.gz`, is counted with the Mac's downloads,
-as every platform's updater fetches are counted, though no Mac build fetches
-it yet. The browser build is not a download and has no count.
+as every platform's updater fetches are counted; Mac builds fetch it from the
+first release after 2026-12-28 on. The browser build is not a download and has no count.
 
 To count by hand, or to see the chart before a change to it lands:
 

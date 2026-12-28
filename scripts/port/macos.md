@@ -741,7 +741,7 @@ for headless and not watched.
 | (d) | the first run's four defaults, the shader list read, no shader hitch in Dam; none copied the second time | | `main` |
 | (e) | the no-ROM message names the `Data` folder and offers no dragged ROM; status 3 | always without the ROM | `main` |
 | (f) | a read-only player's folder: named in the log, and Dam still plays | ROM, video | `main` |
-| (g) | nothing downloads unasked: no request at a server on 127.0.0.1, no `ge: update:` line (one, `this copy cannot update itself`, from a tree with `GE_MAC_UPDATER` on) | ROM | `main` |
+| (g) | nothing downloads unasked: no request at a server on 127.0.0.1, no `ge: update:` line (one, `this copy cannot update itself`, from a local build with `GE_MAC_UPDATER` on, as every release-line tree is; none from a clean CI build's app, which may update) | ROM | `main` |
 | (h) | weapon icons prepared in the foreground, the worker's log kept beside the cache, and the cache reused next time | ROM, video | branch |
 | (i) | icons prepared in the background, no run listed as Foreground | ROM, video | branch |
 | (j) | the worker ends within a second of its game's `SIGKILL` | ROM, video | branch |
@@ -853,8 +853,10 @@ Its report stays in `build/mac/ra-study` and is never committed.
 
 ### The updater's end-to-end run
 
-No Mac build that players get has the in-game updater yet (FORK-095; UPD-008
-turns it on). A test build of it is made as a release tree with two options,
+The Mac build that players get has the in-game updater from the first release
+after 2026-12-28 (FORK-095; UPD-008's Task 7 put `-DGE_MAC_UPDATER=ON` on the
+release configure line, so the first of the two options below is now the
+tree's own). A test build of it is made as a release tree with two options,
 and `update_e2e_macos.py` has that game replace itself, and move itself to
 another folder from a copy that cannot be replaced:
 
@@ -938,11 +940,12 @@ is not a release tree: a test or comparison build, one without video, a
 game that is not arm64 alone, a `build-info.json` that does not name
 `aarch64`, a tree without `macos-build.json`, an SDL2 other than the one
 that file records (Homebrew's is refused), or a `minos` other than the
-deployment target. The command also refuses a tree with the in-game
-updater (`GE_MAC_UPDATER=ON`), until UPD-008, and an updater test build
+deployment target. The command also refuses an updater test build
 (`GE_UPDATE_TEST=ON`), always; any value CMake does not take for false counts
-as on, and a game that holds the updater's code is refused whatever the cache
-says. It then checks the bundle, writes the update archive
+as on, and a game that holds the test switches is refused whatever the cache
+says (`refuse_update_test_tree`). A tree with the in-game updater
+(`GE_MAC_UPDATER=ON`), which it refused until UPD-008's Task 7, is what it
+packs now. It then checks the bundle, writes the update archive
 and the image, checks the image attached read-only and the archive
 against the app on it, and prints the image's path; a problem is
 printed as `package_macos: ...` and it exits 1. The check prints a line a
@@ -995,8 +998,8 @@ else: no background and no arranged window. On macOS 27 `hdiutil create`,
 `diskutil image`; they still work.
 
 **The update archive** (UPD-005) is the finished app again, as the
-`.tar.gz` the in-game updater's readers take; no Mac build that players get
-reads it yet.
+`.tar.gz` the in-game updater's readers take; Mac builds read it from the
+first release after 2026-12-28 on.
 Its form is fixed in `package_macos_archive.py`: one top folder, `Iron
 Sights.app`, its folders and then its files in sorted order, modes 755 or
 644, no owner and no time, so the same app gives the same bytes. The
@@ -1251,9 +1254,10 @@ release's notes have a macOS paragraph; the image's `START-HERE.txt` is
 - No ROM dropped on the app or chosen in a panel, and no "try again" in
   the no-ROM box: a player puts the ROM in the `Data` folder the box
   names.
-- An updater (MAC-006's decision 5): the game never checks for a new
-  build; a player downloads each one and replaces the app. The code for one
-  is built only with `GE_MAC_UPDATER=ON`, which is off by default and which
-  the packager refuses until UPD-008 ("The updater's end-to-end run" and
-  "The package", above).
+- An updater was not in this build until 2026-12-28 (MAC-006's decision 5:
+  a player downloaded each build and replaced the app). It is now
+  (FORK-095, UPD-005 to UPD-008): the code is built with
+  `GE_MAC_UPDATER=ON`, which is off by default in `CMakeLists.txt` and on
+  in `macos_build.py`'s release configure line ("The updater's end-to-end
+  run" and "The package", above). Only a clean CI build's app updates.
 - Suspend points, as every 64-bit build.

@@ -3361,7 +3361,8 @@ player's game changes. What the six tasks left:
   whose program holds the text `GE_UPDATE_TEST_DOWNLOADS`, whatever its
   CMake cache says (`holds_update_test_switch` in
   [`package_linux.py`](../scripts/port/package_linux.py)); on the Mac the
-  check is in `refuse_updater_tree`, which `main()` alone calls, so the
+  check is in `refuse_updater_tree` (`refuse_update_test_tree` since Task
+  7), which `main()` alone calls, so the
   end-to-end tool still bundles its test builds. A file compiled into a
   release must never hold that text, or every release is refused.
   `has_updater` in `macos_platform_cases.py` is true for a packaged app
@@ -3540,7 +3541,10 @@ the log's lines, and a hidden run shows no box, so nothing had met it.
   gate in `midas-lp64-arm64` (412 and 522 files, 0 failed, 0 narrowings,
   3 unprototyped calls, all allowed) and its type, cast and overlay
   checks; the tools' unit tests. The Linux gate trees do not compile the
-  one changed line under `__APPLE__`; the Mac tree does.
+  one changed line under `__APPLE__`; the Mac tree does. CI on
+  `e88994ac`, which holds the fix: every job of the release run and the
+  browser run passed, the Windows and Linux compiles of the new file
+  among them.
 - *Known limits.* The check before the box covers the folder only: if the
   app itself cannot be moved, or the journal cannot be written, the player
   has read "was removed", the log says `cannot roll back build <N>: ...`,
@@ -3549,3 +3553,100 @@ the log's lines, and a hidden run shows no box, so nothing had met it.
   still lasted two seconds; a person's word is the proof. An app directly
   under `/` would read "removed from ." (no destination is there). The
   path where the journal cannot be written after the box has no test.
+
+**UPD-008 Task 7: the Mac's updater is on in release builds (2026-12-28).**
+On the owner's word of that day ("Do step 17, then stop: Task 7: turn the
+Mac updater on in release builds (CI's packages), with its checks"), after
+both gates had passed. The Mac build that CI packages now holds the
+in-game updater, so the first release after this change is the first a Mac
+can update from, and the release after that the first it updates to.
+
+- *The switch.* `game_configure_args` in
+  [`macos_build.py`](../scripts/port/macos_build.py) has
+  `-DGE_MAC_UPDATER=ON` beside `-DGE_RETROACHIEVEMENTS=ON`; the option's
+  default in `CMakeLists.txt` stays OFF, a `--define GE_MAC_UPDATER=OFF`
+  still wins, and tvOS, which configures by its own lines and which CMake
+  refuses the option on, never gets it. Every tree made with
+  `macos_build.py` therefore has the Updates page, a local one too; only a
+  clean CI build's app updates (`a local build never updates; this copy
+  cannot update itself` from any other, as before). The development tree
+  `build/mac/video` is configured without the option, so CI's 64-bit
+  diagnostics there do not read `port_macos_update.c`; the release build
+  compiles it under `-Wall -Wextra -Werror`.
+- *The packager.* [`package_macos.py`](../scripts/port/package_macos.py)
+  packs a tree with the updater. Its `refuse_updater_tree` is now
+  `refuse_update_test_tree`: it still refuses an updater test build
+  (`GE_UPDATE_TEST`) by the tree's cache and by the game's bytes, through
+  `package_linux.refuse_update_test_game` (one read of the game, one
+  body). No release tree gets `GE_UPDATE_TEST`.
+- *The platform check's case (g)*
+  ([`macos_platform_cases.py`](../scripts/port/macos_platform_cases.py)),
+  "nothing downloads unasked", expected every app with the updater to log
+  that it cannot update itself. A clean CI build's app can, and under
+  `GE_FRAMES` logs no updater line, so `updates_itself` (the bundle's
+  `build-info.json`: built by CI and not dirty) now tells the two apart:
+  such an app must log none, any other owes its one line. Without this
+  `package_macos.py check IMAGE --rom ROM` would have failed on every
+  released image; CI does not run the case, which needs the ROM.
+- *CI's own starts of an app that may update,* read in the code by the
+  builder and again by the reviewer, not yet seen in a run before the
+  push: the package checks always set `GE_FRAMES`, under which no launch
+  checks, and stop with no ROM before the main loop; the crash cases
+  (`test_sentry_macos.py`) have no `GE_FRAMES` but end in `main` before
+  the ROM is loaded; a check, an install and a move run only from
+  `portUpdateFrame` in the main loop; each case has its own `HOME`. No
+  such start can reach GitHub, an Applications folder or the app under
+  test.
+- *What players read.* `scripts/port/macos/START-HERE.txt` has an Updates
+  paragraph in place of "Not in this build: updates": the check at start,
+  at most every twelve hours; what skips it on the legal screen; the
+  rollback and its two endings, and that a build which does not open at
+  all cannot roll itself back; the move to Applications without asking
+  for a copy that cannot replace itself where it is, with examples; the
+  pop-up; that the old copy stays (eject the disk image, or delete the
+  copy if it was in a folder); Off and Notify. `README.md` and the release
+  notes' Mac lines (`.github/workflows/windows-release.yml`) say the same
+  in short, and that a Mac build without the Updates page is replaced by
+  hand once. `WHATS_NEW.md` has the line the plan fixed.
+- *Small things carried from earlier reviews:* `box_results` fails a run
+  whose log says `the message box could not be shown`, and its first check
+  is named for what it tests; `portUpdateNoticeRemoved` reads "removed
+  from /." for an app directly under `/`; a rule test for a journal that
+  cannot be written after the player was told
+  ([`test_update_place_told.c`](../scripts/port/test_update_place_told.c)).
+- *Validation* (one Mac, hidden runs, a release-line tree built locally
+  and packaged ad hoc, nothing sent to Apple): the packaged game holds
+  the updater's mark and not the test switch and logs
+  `ge: update: a local build never updates; this copy cannot update itself`;
+  `package_macos.py check IMAGE --rom ROM`, OK (6 checks: 20 of 20
+  missions, 15 platform cases on a copy, 2 on the image), 4 min 43 s;
+  `test_sentry_macos.py` on that image, OK (9 cases); the packager
+  refuses `build/mac/update-test`, also with a cache that says OFF;
+  `macos_platform.py check` OK for the video tree and the release tree
+  with the ROM (16 checks each) and for the headless tree without (7);
+  all 21 end-to-end cases, 622 of 622 in 732 s; `test_update.sh` at 64
+  bits on the Mac and in `midas-lp64-arm64`, at 32 and 64 in
+  `midas-lp64-i686-video`; `macos_harnesses.sh` 70 passed, 2 skipped by
+  name, 0 failed. Reviewed by a second agent, with one round of fixes to
+  the players' texts (the old copy "can be deleted" was untrue for a copy
+  on the disk image).
+- *Late loads* (AGENTS.md, "Load before play"):
+  `late_load_audit.py --no-pack` over all 26 stages on the release tree
+  and on one configured with `--define GE_MAC_UPDATER=OFF`, compared:
+  the same late events by kind and name in 26 of 26 stages. A local build
+  cannot update, so this covers the updater's code in the tree and its
+  first frame, not a check, a download or a move, which happen on the
+  legal screen or from the Updates page and never in a mission.
+- *What follows, and how to stop it.* Every push to `main` publishes a
+  release. The first release with this change is N; the next push by any
+  session makes N+1, and Macs on N begin to update to it at their next
+  start whose check is due, at most twelve hours apart. UPD-008's Task 8
+  runs the real cycle at that release. To stop the Mac's updates
+  meanwhile, remove `macos-arm64-build-info.json` from the latest release:
+  every Mac's check then fails and installs nothing (from reading
+  `port_update.c`; not tried).
+- *Not verified here:* a CI-stamped app in a run (the push's CI is the
+  first); the Developer ID signature and notarization of an app with the
+  updater; a real update between two releases, and the move from a real
+  release into a real Applications folder (Task 8); the players' texts
+  were read by two agents, not by the owner.
