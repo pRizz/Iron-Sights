@@ -7,9 +7,9 @@ and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
-`upstream-1.1.0` branch (2026-12-27), UPS-002's plan accepted and four of
-its twelve tasks done (2026-12-27), and every other milestone at "Not
-started". `main` holds
+`upstream-1.1.0` branch (2026-12-27), UPS-002's twelve tasks done on the
+32-bit Windows build there (2026-12-28) and waiting for the owner's play,
+and every other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -241,8 +241,9 @@ the game is compiled from.
   deletion. No game was run, and no package other than the compared
   executable was built.
 
-**UPS-002 (Core on 32-bit Windows), plan accepted on 2026-12-27, Tasks 1
-to 8 of 12 done:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
+**UPS-002 (Core on 32-bit Windows), plan accepted on 2026-12-27, its twelve
+tasks done on 2026-12-28, the owner's play to come:**
+[its plan](../scripts/port/upstream_1_1_0_ups_002.md)
 covers upstream's second commit, `9b25caee`, on the 32-bit Windows build
 only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
 2026-12-27); `main` has none of it.
@@ -299,11 +300,46 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   restored from its backup, and the stall report. Not checked: any input
   device, a Sentry report, a completed mission's record, a backup made in
   the game, any other platform's build, any timing.
+- The fork's own SDL2 files, the tools and the stage's verification
+  (Tasks 9 to 12, `d2fc1dbe` on the branch, 2026-12-28): every fork file
+  the Windows game compiles calls SDL3, and `GE_UPS_SDL2_PENDING` and
+  `port/src/ups_pending.c` are gone, so the save transfer, ROM setup and
+  the updater are built again. The fork's `puff.c` is built and
+  upstream's `port/src/port_puff.c`, a second `puff()` with five
+  arguments and no caller, is left out of the video build. Pose Lab and
+  Rumble Lab use Dear ImGui's SDL3 backend, downloaded with the owner's
+  yes. The Windows packagers, the audit scripts and the benchmark tools
+  follow `SDL3.dll`. The fork's actions are numbered after upstream's 28.
+  `tools/shaders_base.txt` has 23 more programs, for upstream's
+  solid-core translucent pass, which the late-load audit found compiled
+  during play. The carried menus' 62 names that upstream's files also
+  define are declarations, so the headless sanitizer build links.
+  Checked hidden on the 32-bit Windows build against `main`'s game, built
+  in the same session: the hand gallery changes 0 of 146 cells; the smoke
+  benchmark's render and game times are level (Dam 0.53 to 0.51 ms and
+  0.30 to 0.29 ms; hidden runs, and the frame rate doubles only because
+  a hidden window's swap and event pump cost less under SDL3); the
+  late-load audit's 20 missions have the same late events and no shader
+  compiled during play; `pool_stress.py`'s 66 runs pass with the pools
+  as full as FORK-146 records; the sanitizer mission smoke passes all 20
+  missions; 169 of 185 harnesses and Python tests pass in the container
+  at the 32-bit width, 11 of the rest failing on `main` there too and
+  five waiting for UPS-003, UPS-004 or UPS-007. A mission loads 8 to 130
+  ms longer in the audit, which a profile puts in upstream's
+  `bgPadOverlapBuild`, run once in the loading frame; it is left as
+  upstream's. Sound from a paced Dam run agrees with `main`'s second by
+  second within 3% for the first 19 seconds, after which the two fights
+  differ. Not checked: any input device, visible play, sound by ear, the
+  Import and Export dialogs, anything at 64 bits, any other platform,
+  CI. The owner plays the branch's game from
+  `build_win\upstream-1.1.0-play` in the main checkout, a folder of its
+  own with copies of the settings and saves (the stage's decision 2).
 - [What the merge left for later](../scripts/port/upstream_1_1_0_ups_002_lists.md):
   27 places where the fork's 64-bit work meets upstream's, for UPS-003,
   and 26 notes on features both sides built and on what does nothing
   until it is put back; Task 5 struck three, amended two and added 19,
-  and Tasks 6 to 8 amended two and added 20.
+  Tasks 6 to 8 amended two and added 20, and Tasks 9 to 12 struck two
+  and added 20.
 
 - Measured, in memory: 120 conflicted files and 470 hunks against the
   branch with `main` merged in; 847 fork hunks (8,035 added lines) in the

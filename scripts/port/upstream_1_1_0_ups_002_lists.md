@@ -184,10 +184,10 @@ text at that place and the fork's is in `main`'s history.
   MAXROOMCOUNT)
 - port/src/headless_stubs.c: the fork's ten stubs that duplicated upstream's
   were removed
-- puff(): the fork's port/fast3d/third_party/puff/puff.c (the open font atlas)
-  and upstream's port/src/port_puff.c are the same routine; only upstream's is
-  built; which copy stays is to be settled (the fork's file and its baseline
-  line remain)
+- ~~puff(): the fork's port/fast3d/third_party/puff/puff.c and upstream's
+  port/src/port_puff.c are the same routine; only upstream's is built~~
+  Wrong, and settled in Task 9 (`d2fc1dbe`): they take four arguments and
+  five, the fork's is built and upstream's is left out (below)
 - port/fast3d/gbiex_compat.h: the fork's G_HITMARKER_EXT, G_HUD_VECTOR_EXT and
   G_WEAPON_EXPORT_EXT (0x4d-0x4f) met upstream's G_HUDSCALE_EXT,
   G_RECTDEPTH_EXT and G_RECTSHIFT_EXT at the same numbers; the fork's are
@@ -332,5 +332,93 @@ changed the code around a fork change, or where both sides now do one job.
   names eeprom.bin only (UPS-004)
 - src/game/ups_menus.h: what upstream's front.c and options.c share with
   the carried menus; it goes when the carried files go
-- scripts/port/test_save_widths.sh, test_inputrec_headless.sh: fail to
-  link against upstream's save and input code (Task 10)
+- ~~scripts/port/test_save_widths.sh, test_inputrec_headless.sh: fail to
+  link against upstream's save and input code~~ Both pass since Task 10
+  (`d2fc1dbe`), with stand-ins
+
+## Added by Tasks 9 to 12
+
+Kept while the fork's own SDL2 files moved to SDL3 and the stage was
+verified (2026-12-28). A line with a stage's name waits for that stage.
+
+- CMakeLists.txt: `port/src/port_puff.c`, upstream's second `puff()`
+  (five arguments; no caller in upstream's 1.1.0 at any commit), is left
+  out of the video build, and the fork's `puff.c` is built again: the
+  fork's PNG, pack and update readers call it with four arguments, and
+  the ROM setup window crashed on upstream's. A later upstream caller of
+  its own must be given another name first
+- port/fast3d/save_transfer.cpp, port/src/port_rom_setup*.cpp,
+  port_update_*.c: the Mac and Linux branches were moved to SDL3 by
+  reading and never compiled (UPS-004); a helper was unsure of the drop
+  event's file pointer lifetime, the blend mode `SDL_CreateSurface` gives
+  a new surface, and `SDL_getenv` where the C library's was used
+- port/src/port_baked_trace.c: the bake's sort is the C library's `qsort`
+  off Apple, since SDL3's `SDL_qsort` is SDL's own code and not the
+  platform's
+- CMakeLists.txt, tools/rumble_lab/rumble_lab.cmake: the non-Windows
+  branches still name SDL2 (UPS-004); Rumble Lab was moved by reading
+  and not built
+- scripts/port/bench/stock.py: a build of a commit from before the merge
+  takes SDL2 and one from after takes SDL3, the second from the image's
+  folder or the checkout's `third_party`; the `goldeneye` image was not
+  rebuilt with its SDL3 step
+- scripts/port/compare_win32.py, the release workflow,
+  scripts/port/release_inputs.py and the Windows x64 row of README.md
+  still name SDL2 (UPS-003 for x64, the landing for the workflow);
+  package_windows.py, package_release.ps1 and START-HERE.txt name SDL3
+- scripts/port/gen_softreset_ranges.py (upstream's post-link tool) fails
+  a link on an object from a folder it does not know; it knows
+  tools/pose_lab and tools/rumble_lab now. A new source folder needs a
+  line there
+- src/game/ups_menus_front.c, ups_menus_options.c: 61 tentative
+  definitions upstream's front.c and options.c also have are `extern`
+  now, and port_pending.c's `g_portWatchPage` gave way to the carried
+  one; a sanitizer build (`-fno-common`) did not link before. The carried
+  file still holds a dead duplicate of the file-select enum
+- port/src/port_pending.c: `g_portCoopWatchArm` has a stand-in; upstream
+  left it out and its Windows build drops the read as dead code (UPS-009
+  deletes the file's Co-Op lines)
+- port/src/input_internal.h: upstream's 28 actions keep their numbers and
+  the fork's follow (ADS 28, noclip 33 to 35, lean 36 and 37;
+  `PORTACT_COUNT` 49). `midas.ini` keeps binds by name; an input
+  recording from before the merge names actions by number and replays a
+  fork action as another. None is committed
+- src/game/bondview2.c, the 32-bit respawn walk: upstream 1.1.0 steps past
+  WATCH and CREDITS records by their own size at 32 bits, which the
+  owner's decision of 2026-11-20 had left as the console's fixed step;
+  `test_lp64_typed_respawn.c` expects one item added now. The comment at
+  lines 13915 to 13917 and FORK-089's record describe the old walk: the
+  owner's to say whether upstream's stays
+- port/src/port_textures.c line 1491 calls `strpbrk`, which
+  `include/string.h` does not declare (an `int` return at 64 bits;
+  upstream's release still lacks it); line 1243 and the generated
+  `device_icons.inc` have `/*` inside a comment. UPS-003
+- Harnesses that wait for a stage: `test_tvos_menu_rows.py` (the watch's
+  Port Options has two rows until UPS-007); `test_web_logo.py` (UPS-004);
+  `test_abi_probe.sh`, `test_gfx_digest.sh`, `test_romconv.sh` and the
+  64-bit halves of `test_buffers.sh`, `test_dyn.sh`, `test_ads.sh`,
+  `test_lp64_address.sh`, `test_lp64_compare.sh` and
+  `test_lp64_typed_reads.sh` (UPS-003)
+- port/src/port_gfx_digest.cpp, the comparison build's wrapper, lacks
+  upstream's five new renderer entries and the `mip` argument; adding
+  them changes every digest, so it is the owner's to say (UPS-003)
+- scripts/port/test_save_widths.c tests the `eeprom.bin` write path
+  behind stand-ins; `midas.sav` has `test_save_guard.sh` and no width
+  test
+- scripts/port/test_startup_stamp.c: its stand-in takes `s32` where the
+  fork's took pointers, as upstream's front.h declares; it returns to
+  pointers with the parked types (UPS-003)
+- port/src/audio_pc.c: upstream mixes sound on a thread of its own at the
+  clock's pace, so `GE_AUDIO_CAPTURE` in an unpaced run (a benchmark's)
+  records the run's seconds and not its frames: 8 seconds where `main`'s
+  game records 63. Record sound from a paced run (`maxfps=60`)
+- The four-player benchmark route (`temple-4p`) is not like for like: the
+  branch draws one player and three "PRESS START" quarters until
+  upstream's multiplayer arrives (UPS-009 and after)
+- A hidden window costs less under SDL3: the buffer swap and the event
+  pump took 3.5 ms a frame in `main`'s profile and 1.1 in the branch's.
+  Unpaced frame rates of the two builds do not compare; the render and
+  game times do
+- With a `midas.ini` in the folder and `GE_WINDOW=1280x720`, `main`'s game
+  built by `stock.py` opened a borderless 1920x1081 window where the
+  branch's opened 1280x720; not traced
