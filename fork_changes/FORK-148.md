@@ -9,8 +9,8 @@ baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 `upstream-1.1.0` branch (2026-12-27), UPS-002, upstream's Core commit,
 done on the 32-bit Windows build there (2026-12-28) with one fault from
-the owner's play open, and every other milestone at "Not started".
-`main` holds
+the owner's play open, UPS-003's plan drafted and not accepted
+(2026-12-28), and every other milestone at "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -405,7 +405,33 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   it calls live in other fork files. Not shown: any page but the sheet's
   Gameplay section, and the menus with the fork's other files in place.
 
-**Sources:** `scripts/port/upstream_1_1_0_ups_002.md`,
+**UPS-003 (Core at 64 bits), plan drafted on 2026-12-28, not accepted:**
+[its plan](../scripts/port/upstream_1_1_0_ups_003.md) covers the fork's
+64-bit design under upstream's Core commit, for Windows x64 and Linux,
+with those builds moved to SDL3. For it two 64-bit trees of the branch
+(`ca1d565e`) were configured and compiled without linking in the
+`goldeneye` container, then removed; nothing on the branch was changed.
+
+- At 64 bits the branch is neither design: the merge took upstream's
+  text where both sides had changed a line. Display-list commands are
+  upstream's 8 bytes at every width (16 at 64 bits on `main`), which
+  compiles; upstream's test for a pointer in its pinned window comes
+  before the fork's; and five loaders call the fork's converter and
+  upstream's widening both.
+- `lp64_diagnostics.py gate`: 60 files fail in each tree, the same 60,
+  of 446 (headless Linux x86_64) and 517 (MinGW x64 with video). 39
+  stop at one assertion in `objecthandler.h`; with it set aside for the
+  measurement 38 fail, in eight groups the plan lists. `lp64_casts.py
+  check` reports 66 truncating casts over its allowlist in 20 files,
+  and `lp64_overlays.py check` 181 unreviewed sites and 89 stale lines.
+- The `goldeneye` image has no SDL3 for Linux, and every checkout on
+  the laptop builds in it, so the plan has the branch use an image of
+  its own name until the landing.
+- Not measured: anything linked or run at 64 bits, the errors behind
+  each file's first, and the 32-bit Linux build.
+
+**Sources:** `scripts/port/upstream_1_1_0_ups_003.md`,
+`scripts/port/upstream_1_1_0_ups_002.md`,
 `scripts/port/upstream_1_1_0_ups_001.md`,
 `scripts/port/upstream_1_1_0_merge_plan.md`,
 `scripts/port/upstream_1_1_0_ups_000.md`, `scripts/port/sdl3_probe.py`,
