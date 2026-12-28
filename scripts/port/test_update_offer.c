@@ -150,7 +150,7 @@ static void testOnlyAPageMoveIsSaidToBeDropped(void)
 static void testTheDroppedMovesTwoLines(void)
 {
     CHECK(strcmp(portUpdateOfferDroppedLine(0), "Not moved: a mission began.\n") == 0);
-    CHECK(strcmp(portUpdateOfferDroppedLine(1), "Press Move and Update again.\n") == 0);
+    CHECK(strcmp(portUpdateOfferDroppedLine(1), "Try again after the mission.\n") == 0);
 }
 
 /* The watch holds 29 characters a line. */

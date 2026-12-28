@@ -40,5 +40,5 @@ int portUpdateOfferDropped(int move, int atLaunch, int result)
 
 const char *portUpdateOfferDroppedLine(int i)
 {
-    return i == 0 ? "Not moved: a mission began.\n" : "Press Move and Update again.\n";
+    return i == 0 ? "Not moved: a mission began.\n" : "Try again after the mission.\n";
 }
