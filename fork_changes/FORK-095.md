@@ -3142,3 +3142,72 @@ owner's word. Not seen by a person: the page by the keyboard or a
 controller; the pop-up at 120 frames a second (the tool plays at 60), in
 the other text styles or with an achievements pop-up; any of it with a
 release build in a real Applications folder, which is UPD-008's.
+
+**UPD-008's two gates, measured with the probe from a translocated copy
+(2026-12-27).** The owner chose how the gates are measured: the notarized
+probe now, from a disk image marked as a download, and the game itself as
+the first task of UPD-008's task plan, since no release has the Mac's
+updater and a game built here refuses to update itself. Nothing was sent to
+Apple. The owner allowed the probe into both real Applications folders.
+
+The image was the probe tool's (`write_image` in
+[`update_probe_installed.py`](../scripts/port/update_probe_installed.py):
+version 1 and a link to `/Applications`, the image marked as a browser's
+download, itself unsigned). The owner opened it in Finder and double-clicked
+the probe in the image's window, without dragging it anywhere, twice. A
+scratch script left the probe its commands: show in the Dock 4 s, check the
+staged version 2 against its own designated requirement, place it in the
+folder, become it by `execv`, show in the Dock 6 s.
+
+| | Into `/Applications` | Into `~/Applications` |
+|---|---|---|
+| Gatekeeper | one question, answered Open | nothing asked (the second open) |
+| The probe's own path | `/private/var/folders/.../T/AppTranslocation/<id>/d/Iron Sights Update Probe.app` | the same path, the same id |
+| Signature check of version 2 | ok, 28 ms | ok, 33 ms |
+| Place by rename | ok, 1 ms | ok, 0 ms |
+| `execv` | ok; version 2 answered from the folder, same process | ok; the same |
+| The app placed | `codesign` accepted; `spctl` accepted, notarized; no quarantine mark | the same |
+| The system's log about the probe | launch queries, Dock queries and a disclosure request at each start, as in UPD-007's runs; no refusal | the same; and a second after the `execv`, another application's request about the placed app rejected as needing a prompt, as in UPD-007's run |
+| Seen by the owner besides Gatekeeper | nothing | nothing |
+
+What this settles, on this Mac (macOS 27.2.1, an administrator's account):
+
+- macOS does run a download opened from its disk image translocated, from a
+  path under the user's temporary folder that holds `/AppTranslocation/` and
+  is the same at the next open while the image stays mounted.
+- A translocated, notarized app may check a staged app's signature, place it
+  in `/Applications` and in `~/Applications`, and become it, with no question
+  and no refusal. The system's guard on app bundles registered its exception
+  for the probe at each start and after the `execv`.
+- After the `execv` the privacy system's entries name the translocated path
+  as the responsible one, as they named the work folder's copy in UPD-007's
+  measurement. Nothing was asked and nothing refused.
+- The path is not under `/Volumes/`, so the game's pop-up would say that the
+  old copy can be deleted to a player whose old copy is on a disk image.
+  UPD-008's task plan gives that a rule.
+
+*Not measured by this:* the game's own code in a translocated copy (how it
+finds its bundle, what it takes the copy for, its log); a permission that
+the game asks for in the session after the `execv` (the probe asks for
+none); an image that is signed and notarized, and one a browser really
+downloaded; a download that is not a disk image; an older copy already in
+the folder; a standard account; another macOS. The first two are what the
+task plan's measurement with a notarized build of the game is for.
+
+Afterwards the probe was removed from both folders, its image ejected and
+removed, and `update_probe.py clean --check` exits 0; versions 1 and 2 are
+kept under `build/mac/update-probe`. No game file changed.
+
+**UPD-008 planned (2026-12-27); not approved, nothing built.**
+[Its task plan](../scripts/port/self_update_upd_008.md) has eight tasks: the
+game measured from a translocated copy (a notarized test build opened from a
+download-marked image, with the owner's word for two sends to Apple); the
+two long files split; only the app that was placed confirms and is started;
+what the page and the pop-up say; the cases still missing; the packagers,
+the platform check and the cycle tool's Mac leg; the switch itself, in
+`macos_build.py`'s release line, with what players read and the
+`WHATS_NEW.md` line; and the real cycle with the owner's list. The seventh
+waits for the owner's own word, since its push makes the first Mac release
+that updates itself, and the release after it reaches players' Macs within
+twelve hours. The plan lists what of the earlier milestones' leavings is in
+no task, with the reason for each. No game file changed.

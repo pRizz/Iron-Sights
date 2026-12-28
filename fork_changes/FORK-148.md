@@ -7,7 +7,7 @@ and repository rules only: no upstream code is merged, the comparison
 baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 `adfbbf81`, and the plan's own status table has UPS-000, the SDL3 probes,
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
-`upstream-1.1.0` branch (2026-12-27), UPS-002's plan accepted and three of
+`upstream-1.1.0` branch (2026-12-27), UPS-002's plan accepted and four of
 its twelve tasks done (2026-12-27), and every other milestone at "Not
 started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
@@ -242,9 +242,31 @@ the game is compiled from.
   executable was built.
 
 **UPS-002 (Core on 32-bit Windows), plan accepted on 2026-12-27, Tasks 1
-to 3 of 12 done:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
+to 4 of 12 done:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
 covers upstream's second commit, `9b25caee`, on the 32-bit Windows build
-only. Upstream's Core commit is not merged yet.
+only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
+2026-12-27); `main` has none of it.
+
+- The merge (Task 4): the 32-bit Windows game builds, links and starts
+  hidden; runs of up to 8,400 frames end at the frame limit; the logos,
+  the gunbarrel, the file select and the fork's carried Options folder
+  draw. The eight broken-up files that survive are upstream's text, and
+  the fork's changes to them are the ledger's rows: 649 pending, 194
+  carried in `src/game/ups_menus_front.c` and `ups_menus_options.c`, 4
+  back. The fork's files that call SDL2 are left out of the build by
+  `GE_UPS_SDL2_PENDING`, with stand-ins in `port/src/ups_pending.c` and
+  `port/fast3d/ups_pending_gfx.cpp`; the stage is not done while those
+  exist. The fork's hit marker, HUD vector and weapon export commands are
+  `0x70` to `0x72`, since upstream took `0x4d` to `0x4f`. Two settings
+  checks hold three findings about upstream's new watch pages until the
+  menus are put back.
+- Not verified by the merge: any other platform's build, the harnesses as
+  a set, a mission, sound, input. Upstream's own commit draws the cast
+  intro's characters as stretched bands, and so does the branch.
+- [What the merge left for later](../scripts/port/upstream_1_1_0_ups_002_lists.md):
+  27 places where the fork's 64-bit work meets upstream's, for UPS-003,
+  and 26 notes on features both sides built and on what does nothing
+  until it is put back.
 
 - Measured, in memory: 120 conflicted files and 470 hunks against the
   branch with `main` merged in; 847 fork hunks (8,035 added lines) in the
