@@ -448,6 +448,7 @@ void portUpdateFrame(void)
     portUpdateNoticeFrame();
 #ifdef GE_UPDATE_TEST
     portUpdateOfferTestFrame();
+    portUpdateUiTestPage();
 #endif
 }
 

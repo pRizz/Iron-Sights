@@ -33,6 +33,7 @@ int portUpdateAppLaunch(int *force);
 int portUpdateAppIniMode(void);
 #ifdef GE_UPDATE_TEST
 int portUpdateTestPress(void);  /* GE_UPDATE_TEST_PRESS=1 */
+int portUpdateTestPage(void);   /* GE_UPDATE_TEST_PAGE=1; asked every frame, read once */
 #endif
 
 #endif

@@ -277,6 +277,18 @@ int portUpdateTestPress(void)
 
     return value != NULL && strcmp(value, "1") == 0;
 }
+
+int portUpdateTestPage(void)
+{
+    static int wanted = -1;
+
+    if (wanted < 0) {
+        const char *value = getenv("GE_UPDATE_TEST_PAGE");
+
+        wanted = value != NULL && strcmp(value, "1") == 0;
+    }
+    return wanted;
+}
 #endif
 
 const struct PortUpdateEnv *portUpdateAppEnv(void)

@@ -59,6 +59,8 @@ void portUpdateOfferReadPlace(void);
 void portUpdateOfferTestFrame(void);  /* GE_UPDATE_TEST_PRESS, each frame */
 /* port_update_page.c: the page's first button, but never the browser. */
 void portUpdateUiPressFirst(void);
+/* And its lines, noted when they change: GE_UPDATE_TEST_PAGE, each frame. */
+void portUpdateUiTestPage(void);
 #endif
 
 /* ---- port_update_page.c -------------------------------------------------- */

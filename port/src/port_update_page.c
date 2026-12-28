@@ -197,6 +197,30 @@ void portUpdateUiPressFirst(void)
         doAction(action);
     }
 }
+
+/* Notes what the page shows, whether it is open or not, each time that changes
+ * and no run is in progress, so that update_e2e_macos.py can read its lines from
+ * a hidden run. */
+void portUpdateUiTestPage(void)
+{
+    static char last[160];
+    const char *status, *under, *button;
+    char line[sizeof(last)];
+
+    if (!portUpdateTestPage() || portUpdateUiBusy()) {
+        return;
+    }
+    status = statusLine();
+    under = underLine();
+    button = actionText(firstAction(0));
+    snprintf(line, sizeof(line), "%.*s%s%.*s [%.*s]", (int) SDL_strlen(status) - 1, status, under != NULL ? " " : "",
+             under != NULL ? (int) SDL_strlen(under) - 1 : 0, under != NULL ? under : "",
+             (int) SDL_strlen(button) - 1, button);
+    if (SDL_strcmp(line, last) != 0) {
+        SDL_strlcpy(last, line, sizeof(last));
+        portUpdateAppNote("test: the page says %s", line);
+    }
+}
 #endif
 
 static int noFiles(void)
