@@ -3281,7 +3281,10 @@ player's game changes. What the six tasks left:
   box earlier in `main`), and its text is the log's line; the owner looks
   at it, and settles its wording, in the sitting
   (`update_e2e_macos.py --case move-rollback --visible --by-hand`, which
-  alone lets that start show it).
+  alone lets that start show it). As built in these tasks the box was asked
+  for after the removal and never showed; the sitting found it, and it now
+  comes first, in a player's words ("The box of a rollback that leaves no
+  app", below).
 - *What the page and the pop-up say.* `portUpdateNoticeOldDeletable`
   ([`port_update_notice.c`](../port/src/port_update_notice.c)) is 0 for a
   `moved_from` that holds `/AppTranslocation/`, as for one under
@@ -3407,12 +3410,12 @@ before the push, with one round of small fixes. On the last commit:
 | `macos_harnesses.sh` | 70 passed, 2 skipped by name, 0 failed |
 | The tools' unit tests (`test_update_e2e_macos*.py`, `test_update_translocated_macos*.py`, `test_update_cycle*.py`, `test_package_updater.py`, `test_package_macos*.py`, `test_macos_platform_cases.py`, `test_update_probe_installed.py`, `test_ci_dependencies.py`) | all pass; in a Linux container one Mac-only case of `test_update_cycle_macos.py` is skipped |
 
-*Not run or not seen,* each for the sitting or for a later task: the game
-itself from a translocated copy and what macOS asks after its `execv`
-(Task 1's sitting; the two gates stay open); the error box of a rollback
-that leaves no app, which the tool cannot tell from a box that never
-came; the Mac's two help lines and the page's lines on a screen and on the
-watch; the wait cursor while a mission waits for a move; the page by
+*Not run or not seen* when Tasks 1 to 6 were pushed (the first three were
+then met at the sitting, below): the game itself from a translocated copy
+and what macOS asks after its `execv`; the error box of a rollback that
+leaves no app; the Mac's two help lines on a screen. Still open, each for
+a later task: the page's lines and the help lines on the watch; the wait
+cursor while a mission waits for a move; the page by
 keyboard and controller; a standard account, another macOS, a home that
 is really a link; the cycle tool's Mac leg against a release (Task 8); the
 signature check's time at boot; a late-load audit with the updater on,
@@ -3424,3 +3427,125 @@ install at the path is by path alone
 an old process that outlived a late swap might install a still newer build
 over the unconfirmed one; that needs two releases within one session of
 the game and was not followed further.
+
+**UPD-008's two gates, measured with the game (2026-12-27); both pass.**
+Task 1's sitting, with the owner at the Mac (one Mac, macOS 27.2.1, an
+administrator's account, a controller connected). The test tree
+(`GE_MAC_UPDATER` and `GE_UPDATE_TEST`, never shipped) was rebuilt at the
+pushed commit, and `update_translocated_macos.py prepare --notarize` made
+build 100 and build 200 from it, signed with the release's kind of
+identity and Apple's timestamp. Two sends to Apple's notary, both
+accepted, by the owner's leave for exactly these: build 200's app
+(stapled) and the disk image holding build 100 (signed and stapled, as a
+release's image is). The image was marked as a browser's download, the
+owner opened it in Finder and dragged nothing, and the tool started the
+image's app with `open` and served build 200 to it from 127.0.0.1. The
+move's folder was a test folder under the build directory
+(`GE_UPDATE_TEST_APPS`); nothing was written to an Applications folder.
+
+*A finding first: a signed image's app is not translocated.* In the first
+run the game ran from `/Volumes/<the image>/Iron Sights.app`, not from a
+translocated copy, though the image carried the download mark and
+Gatekeeper asked its question: macOS does not translocate an app on a
+signed disk image, and every release's image is signed. So a player who
+opens the game where the release's image shows it runs it from a
+read-only volume, which is the case the first run measured, and the
+translocated copy is the rarer one (an app that reached the disk in an
+unsigned container and was never moved by Finder). The plan's guess that a
+translocated download is "likely the move's commonest player" is wrong for
+the image. To measure the translocated case all the same, a second image
+was made from the same notarized build 100 without a signature (a scratch
+step calling the tool's own `send_and_image` with no identity; nothing
+more was sent to Apple) and marked as a download; from it macOS ran the
+game translocated.
+
+| Row | From the signed image (a release's case) | From the unsigned image |
+| --- | --- | --- |
+| The game's own path | `/Volumes/Iron Sights Translocated Test/Iron Sights.app`: not translocated | `/private/var/folders/.../T/AppTranslocation/<id>/d/Iron Sights.app` |
+| What it takes the copy for | `this copy cannot replace itself: its folder cannot be written`, then `moving to <app> without asking` | the same two lines |
+| The move | `signature check: 20 ms`, placed build 200 in the test folder, `starting`, `start 1 of build 200 after its install`, `build 200 reached the legal screen`, all within two seconds | the same, `signature check: 22 ms` |
+| The pop-up | seen by the owner, once; `told the player of the move to <app>` in the log | the same |
+| `moved_from` in `state.txt` | the app on the volume | the translocated path |
+| macOS, seen by the owner | Gatekeeper's one question, then nothing, also after the restart | the same |
+| The window and the Dock at the restart | the window went and came back, one icon | the same |
+| A key and a controller button in the moved game | both answered | both answered |
+| The system's log about the game | the same process number before and after the `execv`, its program first the old copy's, then the placed app's; requests for which the old copy is named as responsible go on after it and are answered as before. Services named: listening for input (28 requests, each allowed), screen capture (1, a query by the Window Server, allowed), and a system daemon's query whether the game is a developer tool (3, answered no, as for any app that is none). No refusal that reached the game, and no permission question | the same: 27, 2 and 3 |
+| The image's copy opened again, its check made due (`start --again --due`) | `build 200 is already at <app>`, `starting <app>`; the owner saw the game open with no pop-up and nothing asked | the same |
+| The signature check at later starts | 32 to 34 ms | 12 to 16 ms |
+
+So both gates hold on this Mac: the start by `execv` costs the moved
+app's first session nothing a person can see, with the old copy still
+named as responsible in the system's log, and a translocated copy is
+recognized as one that cannot replace itself, is not resolved to its
+original, and moves, starts and confirms as any other. *Limits:* one Mac,
+one macOS, an administrator's account; a test build, whose check goes to
+127.0.0.1 and whose move goes to a test folder, so the real Applications
+folders were written by the probe only (above); the old copy was opened
+again with its check made due, since a real one waits twelve hours; a
+permission the game does not ask for at its start (the microphone, files
+in a protected folder) was not met.
+
+*Also seen at the sitting.* The Mac's two help lines on the Updates page
+(138 and 129 characters) were read whole by the owner, on the Options
+page in a window; the watch was not looked at.
+
+**The box of a rollback that leaves no app: it never showed, and now comes
+before the removal (2026-12-27, UPD-008).** At the sitting the owner ran
+`update_e2e_macos.py --case move-rollback --visible --by-hand` and saw no
+box. The game had removed its own app and then asked for the box, and
+AppKit, building the alert, stopped the process on an assertion that the
+main bundle has a path (a SIGABRT; the tool's check `it ended with status
+1` failed, rightly). Tasks 3 and 5 had tested the words and the order of
+the log's lines, and a hidden run shows no box, so nothing had met it.
+
+- *The order.* `env->removing`, set on the Mac only, is called just before
+  an app is removed with nothing to put in its place: at the third start,
+  and when the placed app finishes a rollback that was interrupted
+  ([`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c)).
+  It is called under the update lock and before the journal's
+  `rolling-back` line, only when this process runs from the app's path,
+  the app there is the placed one and its folder can be written; a game
+  ended while the box is up asks again at its next start. The removal
+  follows the answer, then the log's two lines as before
+  (`rolled back build <N>: it never reached the legal screen`,
+  `the app in <folder> did not start and was removed; open your other copy`)
+  and exit status 1. An app the player deletes while the box is up counts
+  as removed.
+- *The box*
+  ([`port_update_removed_ui.c`](../port/src/port_update_removed_ui.c), new;
+  `port/src/video.c` is not changed): title `Iron Sights`, one button, and
+  the owner's words (2026-12-27): "The update could not start, so Iron
+  Sights was removed from Applications. Open your other copy of the game
+  to keep playing." The folder is named by the last part of its path, so
+  both Applications folders read `Applications`, where the pop-up says
+  "your Applications folder" for the one in the home
+  (`portUpdateNoticeRemoved` in
+  [`port_update_notice.c`](../port/src/port_update_notice.c)). A run with
+  `GE_FRAMES` or `GE_NOMSGBOX` shows nothing and does not wait; a box SDL
+  cannot show is noted as `the message box could not be shown: <reason>`.
+  The log keeps its own line.
+- *The tool.* A by-hand third start that ends in under two seconds fails
+  (`it ran for 2 s or more: in less, no box can have been shown and
+  answered`), the box's expected text is printed before it, and its status
+  and time after it.
+- *Validation.* Rule tests red, then green
+  ([`test_update_place_told.c`](../scripts/port/test_update_place_told.c),
+  new, and the text's test in `test_update_notice.c`); `test_update.sh`
+  PASS; `move-rollback` and `move-rollback-older` hidden, 95 of 95;
+  `macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed; reviewed by
+  a second agent, approved. The owner then ran the by-hand case again: the
+  box came, was read and clicked ("Good as it is"), 52 of 52 checks, the
+  third start ending with status 1 after 34.7 s. On the last commit:
+  all 21 end-to-end cases hidden, 622 of 622 checks in 728 s; the 64-bit
+  gate in `midas-lp64-arm64` (412 and 522 files, 0 failed, 0 narrowings,
+  3 unprototyped calls, all allowed) and its type, cast and overlay
+  checks; the tools' unit tests. The Linux gate trees do not compile the
+  one changed line under `__APPLE__`; the Mac tree does.
+- *Known limits.* The check before the box covers the folder only: if the
+  app itself cannot be moved, or the journal cannot be written, the player
+  has read "was removed", the log says `cannot roll back build <N>: ...`,
+  the game goes on, and the next start shows the box again. The by-hand
+  check would pass a run in which SDL failed to show the box and the start
+  still lasted two seconds; a person's word is the proof. An app directly
+  under `/` would read "removed from ." (no destination is there). The
+  path where the journal cannot be written after the box has no test.

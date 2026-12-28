@@ -10,9 +10,16 @@ subagent-driven"). Task 7, which turns the updater on, waits for a second
 word, and Task 8 follows it. Task 1's sitting is made after Tasks 2 to 6,
 so that the one notarized build measured has their fixes.
 
-**Progress (2026-12-27):** Tasks 2 to 6 are built and reviewed, and so is
-Task 1's tool (its Step 1); Task 1's sitting (Steps 2 to 6) is still to
-do. Three things differ from the text below, each by a ruling made while
+**Progress (2026-12-27):** Tasks 1 to 6 are done. Task 1's sitting was
+made the same day and both gates pass (FORK-095, "UPD-008's two gates,
+measured with the game"). Its Step 2 was not made as a step of its own:
+the game's own `moved_from` showed where it ran from, which was the
+mounted volume for the signed image (macOS translocates nothing on a
+signed image), so a second run was made from an unsigned image of the
+same notarized build, for which the tool has no command yet. The sitting
+also found that the error box of a rollback that leaves no app never
+showed; it was fixed and seen (FORK-095, "The box of a rollback that
+leaves no app"). Three things differ from the text below, each by a ruling made while
 building and recorded in FORK-095: Task 4's second line reads
 `Try again after the mission.`; Task 5's linked-home fix is in
 `findFolder` (`port/src/port_update_move.c`), not in
