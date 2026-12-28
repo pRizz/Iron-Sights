@@ -10,7 +10,7 @@ import update_e2e_macos_checks as checks
 from package_macos_archive import ARCHIVE_NAME, BUNDLE_NAME
 from update_e2e import TAG
 
-CHECKING = "checking for a newer build at launch"
+CHECKING = checks.CHECKING
 AVAILABLE = "available (a newer build is available: 200)"
 CANNOT_REPLACE = "this copy cannot replace itself: its folder cannot be written"
 MOVING = "moving to "

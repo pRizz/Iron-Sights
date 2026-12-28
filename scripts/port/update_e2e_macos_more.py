@@ -18,6 +18,12 @@ Task 5); that tool runs them, staged as update_e2e_macos_move.py stages its own:
                          install finishes in it, and the next start is counted and confirmed; and, moved by the
                          page, the game itself starts the placed app when the mission has ended
 
+and one that moves nothing:
+
+    no-build-info        the release has no macos-arm64-build-info.json, which is how the updates of players' Macs
+                         are stopped: in Automatic and in Notify the launch's check fails and the game goes on,
+                         and the next launch does not ask
+
 GE_UPDATE_TEST_PAGE has the test build note what the Updates page says, whenever that changes: a hidden run
 cannot open the page. GE_KILLBOND ends the mission that has to end. move-mission and move-deadline
 are not for --by-hand: their press has to come within seconds.
@@ -67,6 +73,18 @@ def newest_once_moved(run):
             yield
     finally:
         info.write_text(before, encoding="utf-8")
+
+
+@contextlib.contextmanager
+def without_build_info(run):
+    """The server answers 404 for the Mac's build info; the release's other files are there."""
+    info = run.releases["good"] / package_macos.BUILD_INFO_NAME
+    before = info.read_bytes()
+    info.unlink()
+    try:
+        yield
+    finally:
+        info.write_bytes(before)
 
 
 # ---- the cases --------------------------------------------------------------------------------------
@@ -161,5 +179,18 @@ def move_deadline(run, downloads: str) -> None:
                    verdicts.late_start_results(moved, run.output))
 
 
+def no_build_info(run, downloads: str) -> None:
+    for mode, launch in (("automatic", checks.LOOKING), ("notify", checks.CHECKING)):
+        run.lay_out(mode)
+        with without_build_info(run):
+            first = run.play(downloads)
+            run.judge(f"no-build-info, {mode}", {**checks.stopped_results(first, launch, run.output),
+                                                 **checks.clean_ends(first)})
+            again = run.play(downloads)
+            run.judge(f"no-build-info, {mode}, the next launch",
+                      {**checks.stopped_again_results(again, first.state, run.output), **checks.clean_ends(again)})
+
+
 CASES = {"move-again": move_again, "blocked": blocked, "move-mission": move_mission, "move-no-start": move_no_start,
-         "update-now": update_now, "move-rollback-older": move_rollback_older, "move-deadline": move_deadline}
+         "update-now": update_now, "move-rollback-older": move_rollback_older, "move-deadline": move_deadline,
+         "no-build-info": no_build_info}

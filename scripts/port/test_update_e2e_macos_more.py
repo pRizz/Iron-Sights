@@ -294,7 +294,7 @@ class Verdicts(unittest.TestCase):
 class Cases(unittest.TestCase):
     def test_the_tool_offers_every_case(self):
         self.assertEqual(list(tool.CASES)[14:], ["move-again", "blocked", "move-mission", "move-no-start", "update-now",
-                                                 "move-rollback-older", "move-deadline"])
+                                                 "move-rollback-older", "move-deadline", "no-build-info"])
 
     def test_the_place_is_held_past_the_missions_wait(self):
         self.assertGreater(cases.HELD_MS, 1000 * verdicts.SWAP_WAIT_SECONDS)
@@ -323,6 +323,21 @@ class Cases(unittest.TestCase):
             self.assertEqual(seen, [200, 100])
             self.assertEqual(json.loads(info.read_text())["build_number"], 200)
             self.assertIs(run.before_answer, before)
+
+    def test_the_build_info_is_gone_for_the_case_alone(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            # Arrange
+            info = Path(temporary) / package_macos.BUILD_INFO_NAME
+            info.write_bytes(b"the info")
+            run = mock.Mock(releases={"good": Path(temporary)})
+
+            # Act
+            with cases.without_build_info(run):
+                there = info.exists()
+
+            # Assert
+            self.assertFalse(there)
+            self.assertEqual(info.read_bytes(), b"the info")
 
 
 if __name__ == "__main__":

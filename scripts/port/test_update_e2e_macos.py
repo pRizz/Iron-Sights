@@ -55,6 +55,12 @@ READ_ONLY = replace(REFUSAL, requests=CHECKED, lines=lines(
     "this copy cannot replace itself: its folder cannot be written", "checking for a newer build at launch",
     "available (a newer build is available: 200)"))
 
+MISSING_INFO = "Server error 404: http://127.0.0.1:5/releases/latest/download/" + package_macos.BUILD_INFO_NAME
+STOPPED = replace(REFUSAL, requests=CHECKED[:1], state=f"last_check=1798326544\noutcome=3\nresult={MISSING_INFO}\n",
+                  lines=lines(INSTALL[0], f"failed ({MISSING_INFO})"))
+STOPPED_AGAIN = replace(STOPPED, requests=(), lines=[])
+TITLE = f"{checks.LEGAL_PAGE}  converted\n{checks.AFTER_LEGAL}  converted\n"
+
 
 def failures(results: dict) -> list:
     return [name for name, passed in results.items() if not passed]
@@ -490,6 +496,40 @@ class Verdicts(unittest.TestCase):
         self.assert_only(checks.held_results(waited, output, PROGRAM))
         self.assert_only(checks.held_results(waited, checks.DAM_LOADED + output, PROGRAM), "Dam was not loaded")
         self.assert_only(checks.held_results(INSTALLED, output, PROGRAM), "and waited")
+
+    def test_a_release_without_its_build_info_stops_the_check(self):
+        notify = replace(STOPPED, lines=lines(checks.CHECKING, f"failed ({MISSING_INFO})"))
+        self.assert_only(checks.stopped_results(STOPPED, checks.LOOKING, TITLE))
+        self.assert_only(checks.stopped_results(notify, checks.CHECKING, TITLE))
+        self.assert_only(checks.stopped_again_results(STOPPED_AGAIN, STOPPED.state, TITLE))
+
+    def test_each_thing_a_stopped_check_must_not_do_fails(self):
+        for change, name in (
+                ({"lines": lines(INSTALL[0], "failed (Timed out)")}, "the log says why"),
+                ({"lines": lines(*[text.split(": ", 1)[1] for _, text in STOPPED.lines], "starting /x")},
+                 "the log says why"),
+                ({"requests": CHECKED}, "asked for the build info alone"),
+                ({"requests": ()}, "asked for the build info alone"),
+                ({"state": STOPPED.state.replace("1798326544", "0")}, "the state holds the failure"),
+                ({"state": STOPPED.state.replace("outcome=3", "outcome=5")}, "the state holds the failure"),
+                ({"state": f"{STOPPED.state}moved_to=/x\n"}, "names no move"),
+                ({"app": NEW}, "byte for byte the old one"),
+                ({"updates": ("lock", checks.TAG)}, "nothing of the release")):
+            with self.subTest(change):
+                self.assert_only(checks.stopped_results(replace(STOPPED, **change), checks.LOOKING, TITLE), name)
+
+    def test_a_stopped_check_whose_game_left_no_legal_screen_fails(self):
+        for output in ("", f"{checks.LEGAL_PAGE}\n", f"{checks.AFTER_LEGAL}\n{checks.LEGAL_PAGE}\n"):
+            with self.subTest(output):
+                self.assert_only(checks.stopped_results(STOPPED, checks.LOOKING, output), "legal screen")
+                self.assert_only(checks.stopped_again_results(STOPPED_AGAIN, STOPPED.state, output), "legal screen")
+
+    def test_a_next_launch_that_asks_again_fails(self):
+        self.assert_only(checks.stopped_again_results(replace(STOPPED_AGAIN, requests=CHECKED[:1]), STOPPED.state,
+                                                      TITLE), "asked for nothing")
+        self.assert_only(checks.stopped_again_results(replace(STOPPED_AGAIN, lines=STOPPED.lines), STOPPED.state,
+                                                      TITLE), "asked for nothing")
+        self.assert_only(checks.stopped_again_results(STOPPED_AGAIN, "last_check=1\n", TITLE), "as it was")
 
     def test_the_time_between_two_lines_is_the_later_ones(self):
         self.assertEqual(checks.seconds_between(INSTALLED.lines, checks.RESTARTING, checks.CONFIRMED), 2.0)
