@@ -518,4 +518,122 @@ deleted; the unpacked SDL3 package stays in the worktree for Task 4. The
 scripts that made the cut were scratch and are not in the repository; Task
 4 makes the cut again on the merged tree.
 
-**Next:** Task 4, the merge of `9b25caee` on the branch.
+**Task 4, 2026-12-27.** Upstream's Core commit is merged on the branch:
+merge commit `0be4ad3b`, pushed, with parents `27b7e250` (the branch with
+`main`'s `f79f78b6` merged in) and `9b25caee`. 341 files differ from the
+branch before it. The 32-bit Windows game builds, links and starts.
+
+What the merged tree is:
+
+- **The broken-up files are upstream's text:** the eight that survive
+  (`front.c`, `gfx_pc.cpp`, `input_pc.c`, `video.c`, `options.c`, `main.c`,
+  `libultra_shim.c`, `objecthandler_2.c`) and `gfx_roomcache.inl`.
+  `gfx_sdl2.cpp` is deleted; `gfx_sdl3.cpp` is upstream's with the fork's
+  hidden window (`GE_WINDOW_HIDDEN`) at its one line. The fork's changes to
+  them are the ledger's rows: of 847, 649 pending, 194 carried, 4 back. The
+  four were read by hand; a row of one `#endif` matches anywhere and was
+  not counted.
+- **The carried menus** (decision 1) are `src/game/ups_menus_front.c`,
+  11,708 lines and 246 functions, and `src/game/ups_menus_options.c`, 3,828
+  lines and 58. `port/src/port_pending.c` is upstream's less the 67
+  stand-ins the carried code replaces. 179 objects both files define are
+  `extern` in the carried files and 28 functions lost their `static`. Four
+  names in `front.h` have upstream's 32-bit types.
+- **The fork's files that call SDL2 are left out of the build** by a CMake
+  switch, `GE_UPS_SDL2_PENDING`, on for a desktop build with video:
+  `about.cpp`, `weapon_cache.cpp`, `weapon_worker.cpp`, the DXGI HDR
+  target, `port_baked_trace.c`, `port_trigger_sdl.c`,
+  `port_whats_new_ui.c`, `port_ra_site.c`, and the save-transfer, ROM-setup
+  and updater blocks. What they define has stand-ins that do nothing in
+  `port/src/ups_pending.c` and `port/fast3d/ups_pending_gfx.cpp`, with the
+  fork functions upstream's files no longer hold (decision 7). Both files
+  say that UPS-002 is not done while they exist.
+- **The fork's three display-list commands have new numbers.** Hit marker,
+  HUD vector and weapon export were `0x4d` to `0x4f`; upstream 1.1.0 gave
+  those to its own three. The fork's are `0x70` to `0x72`
+  (`gbiex_compat.h`, `port_hud.c`, `port_weapon_export.c`, `gunfire.c`,
+  `test_hud_vector.inl`), and upstream's interpreter steps over them until
+  Task 5 puts their handlers back: no hit marker, HUD vector shape or
+  weapon icon capture is drawn meanwhile.
+- **Key actions:** the fork's follow upstream's 28 in `PORT_ACTIONS`, so
+  their numbers changed, and `PORT_BIND_MAX` is 64 where upstream has 32.
+- **The build:** `CMakeLists.txt` finds SDL3 by `SDL3_MINGW_ROOT` and sets
+  upstream's `GE_32BIT` from `GE_POINTER_BITS`; `worktree_build.py` mirrors
+  the SDL3 root and installs `SDL3.dll`. Only upstream's copy of `puff()`
+  is built. The Apple and tvOS branches still name SDL2.
+
+Changed from this plan:
+
+- `CMakeLists.txt` and `worktree_build.py` moved here from Task 2.
+- Where upstream moved or replaced code and the fork's change there was
+  for 64 bits only, upstream's was taken and the place listed for UPS-003.
+  Decision 9 had the fork's 64-bit branch kept at every such conflict.
+- The SDL2 switch and its stand-in files extend decision 7 from functions
+  to whole files, until Task 9.
+- The eight broken-up files were first kept as Git merged them. The first
+  compile, 2,221 errors, showed half-merged code, and they were replaced by
+  upstream's whole files, as Task 4 says.
+- Two settings checks hold three findings until Task 8
+  (`MERGE_HELD` in `settings_placement.py` and `settings_reset.py`): Skip
+  Intro (FORK-121) is now also on upstream's watch page Tweaks, and
+  upstream's new watch pages Fixes and Tweaks have no reset section. Each
+  held finding is printed at every run and fails the check when it stops
+  occurring. The owner can reject this; the other way is to do that part of
+  Task 8 first.
+- File-length baseline lines cover upstream's long new files and the two
+  carried files; 11 inventory links to `gfx_sdl2.cpp` point at
+  `gfx_sdl3.cpp`.
+
+Checks, all on the 32-bit Windows build from the branch's own tree:
+
+- **Build and link:** exit 0, no error, no symbol defined twice or
+  missing. A full build took about three minutes, a changed file one.
+- **Hidden, silent runs** from a folder of their own with a new
+  `midas.ini`: 900, 3,600, 4,800 and 8,400 frames, each ending at the frame
+  limit with exit code 0 and its pool peaks printed.
+- **Pictures:** the Nintendo logo, the Rare logo, the gunbarrel and Bond's
+  walk draw as they should. In the cast intro the names draw and the
+  characters are stretched horizontal bands. Upstream's own `9b25caee`,
+  built unchanged in a scratch tree but for the hidden window's line, draws
+  the same bands at the same frames: it is upstream's state at this commit
+  and not the merge's. Whether a later commit of upstream's mends it was
+  not looked up.
+- **Menus** (`GE_MENU`): the file select draws as upstream's does; the
+  Options folder draws from the carried code, Iron Sights its fourth
+  row. No row was opened and no input was sent.
+- **Two faults found by running and fixed:** the fork's key actions fired
+  by themselves (tone mapping, the Graphics keys, a suspend slot), because
+  the poll read past upstream's 32 binding slots; and the file select
+  stopped on "Unknown GBI opcode 0x3f", the command numbers above.
+- **Harnesses and checks:** `test_hud.sh` in the container,
+  `test_worktree_build.py`, `test_settings_placement.py`,
+  `test_settings_reset.py`, `test_upstream_putback.py` and the ledger's
+  check pass; the worktree's pre-commit hook passes on the merge.
+
+Not verified, and not claimed:
+
+- No 64-bit, browser, Linux, macOS or Apple TV build was made; the Apple
+  and tvOS branches of the merged `CMakeLists.txt` still name SDL2. CI was
+  not started on the branch for this commit.
+- The other harnesses were not run. Many compile a broken-up file or one
+  of the files left out and are expected to fail until Tasks 5 to 10.
+- No mission was loaded, nothing was played, no sound was heard, and the
+  title screen after the cast was not captured: the last picture, at drawn
+  frame 4,800 of an 8,400-frame run, is still the cast.
+- The PERF marker check passes at 38 markers because it counts what is
+  there; the fork's 14 in `gfx_pc.cpp` are gone with that file's text and
+  come back with Task 5.
+- 19 inventory entries still name `gfx_sdl2.cpp` in their prose.
+
+What the merge left for later is on [its own page](upstream_1_1_0_ups_002_lists.md):
+27 places where the two 64-bit designs meet, for UPS-003, and 26 notes on
+features both sides built, on what does nothing until it is put back (the
+fork's shader text for MSDF fonts and the browser, the browser's audio, the
+mip and X-ray switches) and on what is unsure.
+
+The run folders, the scratch tree of upstream's commit and the pictures are
+deleted. The unpacked SDL3 package stays in the worktree for the build.
+
+**Next:** Tasks 5 to 8, which put the fork's changes back on upstream's
+files: the window and the renderer, input, start-up and the save, the
+menus.
