@@ -3102,9 +3102,10 @@ that is only started is told it was moved; a copy on an external disk is
 told nothing of the old copy; a later move to a place already told of is not
 told; and nothing the player reads beforehand says yet that Automatic moves
 the app. Kept, ignored by Git, for the owner's sitting:
-`build/mac/update-test` and the pop-up's picture,
-`build/mac/update-test-notice.bmp` and `.png` (made from the ROM: never
-commit it).
+`build/mac/update-test`. The pop-up's picture
+(`build/mac/update-test-notice.bmp` and `.png`, made from the ROM and never
+committed) was kept for that sitting too and removed after it, on
+2026-12-27: the owner saw the pop-up itself in a window.
 
 **CI on the move without a question (2026-12-27).** Every job of the
 release run on `c3a1e716`, which holds all of the above, passed: Windows
