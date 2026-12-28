@@ -163,9 +163,11 @@ natively, the Linux packages offscreen in `midas-lp64-i686-video`) and checks
 that it updates itself to the latest release, or only finds it, and that the
 ROM, saves, packs and settings are unchanged. Delete `build_win/update-cycle`
 afterwards. The Mac's flavor, `macos-arm64-app`, is among them on a Mac only,
-and needs a `--from` release that has the Mac's updater and a newer one
-after it (UPD-008's Task 8): its leg is written and unit-tested, and has
-never run against a release.
+and needs a `--from` release that has the Mac's updater
+(`build-863.5-44b9bb6b9b71` or later) and a newer one after it. Its first
+run, on 2026-12-28 from that release to `build-864.1`, passed both cases in
+8 and 3 seconds (FORK-095, "UPD-008 Task 8"); use a work folder outside
+`build_win` on a Mac (`--work build/mac/update-cycle`) and delete it after.
 It runs the release's app from the tool's work folder with its own data root
 and home, refuses a work folder in an Applications folder or inside an app,
 and runs a prepared case once only: prepare it again for another run.

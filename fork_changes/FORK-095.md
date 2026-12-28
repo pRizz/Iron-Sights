@@ -3291,7 +3291,7 @@ player's game changes. What the six tasks left:
   `/Volumes/`: the pop-up tells nobody to delete a copy that macOS ran
   from a place of its own. "Start your other copy first." shows only while
   the journal names an app other than this one, that app exists and its
-  install is unconfirmed (`portUpdateOfferOtherCopy`, read with the
+  install is unconfirmed (`portUpdateOfferOtherFirst`, read with the
   updater's state in `readOtherCopy`,
   [`port_update_offer_ui.c`](../port/src/port_update_offer_ui.c), never each
   frame); it had outlasted the other copy's confirmation, and the moved copy
@@ -3644,7 +3644,8 @@ can update from, and the release after that the first it updates to.
   runs the real cycle at that release. To stop the Mac's updates
   meanwhile, remove `macos-arm64-build-info.json` from the latest release:
   every Mac's check then fails and installs nothing (from reading
-  `port_update.c`; not tried).
+  `port_update.c` when this was written; an end-to-end case has shown it
+  since, "UPD-008 Task 8" below).
 - *The push and its release (2026-12-28).* Before the push the 64-bit
   gate and the harnesses were repeated on the final sources in a scratch
   worktree: every command exit 0 (gate 412 files, gate-video 522, none
@@ -3683,3 +3684,117 @@ can update from, and the release after that the first it updates to.
   a real release into a real Applications folder, and the released app
   started by a person (Task 8); the players' texts were read by two
   agents, not by the owner.
+
+**UPD-008 Task 8: a real update between two releases, the owner's looks,
+the final review, and the close (2026-12-28).** On the owner's word of
+that day ("Do step 18, then stop: Task 8: a real update between two
+releases on your Mac, the final review, your list of looks"). Release N
+is `build-863.5-44b9bb6b9b71` (build 1358), the first with the Mac's
+updater; N+1 is `build-864.1-212a789f5e2b` (build 1359), made by pushing
+the record of N, whose CI passed at the first attempt.
+
+- *The cycle, hidden, with the two real releases and the real network*
+  (`update_cycle.py prepare --from build-863.5-44b9bb6b9b71` and `run`
+  for `macos-arm64-app`; the leg's first run against a release): 2 of 2
+  cases, 25 of 25 checks. Automatic, 8 s: `looking for a build to install
+  at launch`, `signature check: 19 ms`, `installed (installed:
+  build-864.1-212a789f5e2b)`, `restarting into the installed build`,
+  `start 1 of build 1359 after its install`, `build 1359 reached the
+  legal screen; the previous build's files are removed`; the app did not
+  move, its signature is valid, it is the new release's, and the ROM,
+  save, packs, settings and the edited controller file are unchanged.
+  Notify, 3 s: `checking for a newer build at launch`, `available (a
+  newer build is available: 1359)`; nothing installed, no restart.
+- *The owner's looks,* by the owner's own hand with release N's disk
+  image downloaded in a browser, on one Mac (macOS 27.2.1, an
+  administrator's account); each was read afterwards in the game's own
+  `Data/Updates/log.txt` in the player's real folder, which the looks
+  wrote and no tool touched.
+
+  | Look | The owner's answer | The game's log |
+  | --- | --- | --- |
+  | 1. The app opened inside the image, Automatic, the first check ever | macOS: "One question, clicked Open"; the game: "Moved, restarted, pop-up"; the page: up to date, runs from the home's Applications folder | `left alone: /Applications/Iron Sights.app (status -67050)`, `moving to ~/Applications/Iron Sights.app without asking`, `installed (placed build 1359 at ...)`, `start 1 of build 1359 after its install`, `reached the legal screen`, `told the player of the move` |
+  | 2. N dragged over the app in `/Applications` (Finder's Replace), opened there, the page by keyboard: Install Build 1359 | "Installed and restarted" | `looking for a build to install from the menu`, `signature check: 18 ms`, `installed (installed: build-864.1-212a789f5e2b)`, `restarting into the installed build`, `start 1 of build 1359`, `reached the legal screen` |
+  | 3. Notify, both Applications copies moved to the Trash by the owner, the app opened inside the image, the page by controller: Move and Update | "Moved, restarted, pop-up" | `looking for a build to install from the menu`, `installed (placed build 1359 at /Applications/Iron Sights.app)`, `starting /Applications/Iron Sights.app`, `start 1 of build 1359`, `reached the legal screen`, `told the player of the move to /Applications/Iron Sights.app` |
+
+  Between looks 1 and 2 the owner opened the image's copy once more and
+  pressed the page's button: `installed (build 1359 is already at
+  ~/Applications/Iron Sights.app)` and it started that one. Afterwards
+  `/Applications/Iron Sights.app` is build 1359 and passes `codesign
+  --verify --deep --strict`, the home's Applications folder holds none,
+  and the owner set Updates back to Automatic.
+- *What look 1 showed that no test folder had.* The app in the owner's
+  `/Applications` was build 872 of 2026-12-07, signed ad hoc (a build
+  from before MAC-006's Developer ID signing; releases are signed since
+  `build-596.1`). The game's requirement check refused it (-67050, the
+  code does not satisfy the requirement), so it was left alone, as the
+  rule for an app of another signer says, and the new build went to the
+  home's Applications folder, the fallback, which had never been written
+  by the game itself before. A player in that state has two copies and
+  the old one in `/Applications` never updates; the texts tell a player
+  with a build that has no Updates page to replace it by hand, which is
+  what look 2 then did. The replacement of an older app of the same
+  signer in a real Applications folder was not seen: looks 2 and 3 found
+  none there. The pop-up in the other two text styles was not looked at.
+- *One update at launch in twelve hours.* The copies share the player's
+  one data folder, so after look 1's check the later looks could not
+  check at launch; they used the page's button, which always may. The
+  update at launch in place is the cycle's Automatic case.
+- *The final review* of the whole milestone (one agent on the most
+  capable model, by reading; all of the game's diff, the tools it named,
+  the record): no critical and no important finding; nothing outside
+  `Data/Updates` is deleted, an app found is replaced only if it is of
+  the same signer and older, no local, dirty, comparison or test build
+  updates or can be packaged, and the shared files change nothing for
+  Windows and Linux. Seven minor findings.
+- *Fixed after it, in one wave with its own review:*
+  - An unfinished place opened from its own path (the copy that placed
+    it died between the rename and the journal's `installed` line, or a
+    place and its undo were both refused) took its own app away without
+    a word and logged a restart that could not happen. It now shows the
+    same box as a rollback that leaves no app, before the removal, and
+    ends as that does
+    ([`port_update_bundle_recover.c`](../port/src/port_update_bundle_recover.c);
+    seven rule tests in
+    [`test_update_place_told.c`](../scripts/port/test_update_place_told.c)).
+    When another copy starts first, it still undoes the place and tells
+    no one, as before. The box on this path was not shown in a run: no
+    case can stage it.
+  - `update_cycle.py run` removes an earlier run's `cycle.json` first.
+  - The way to stop the Mac's updates is tested: the end-to-end case
+    `no-build-info` serves a release without
+    `macos-arm64-build-info.json` to an Automatic and a Notify launch.
+    Each asks for that one file and nothing else, logs `failed (Server
+    error 404: .../latest/download/macos-arm64-build-info.json)`,
+    installs and moves nothing, leaves the app byte for byte as it was
+    and goes on to the legal screen. The failed check counts as a check
+    (`last_check` is advanced), so such a Mac asks again only twelve
+    hours later; by reading, a Mac whose check failed therefore finds a
+    release whose file was put back only at its first launch twelve
+    hours or more after that check. The case assumes GitHub answers 404
+    for a missing file, and removing the file stops a check that starts
+    after it is gone, not one that has already read it.
+  - A packager test arranges the clean CI stamp its comment spoke of.
+- *Left as they are, known limits:* the box can say that Iron Sights was
+  removed and the game then open, when the removal is refused after the
+  answer; on the unfinished place's path that box then comes at every
+  start of that copy while the refusal lasts (before the wave it was a
+  log line), and the copy plays but cannot update. The box's folder
+  check writes and removes `.update-write-test` in the Applications
+  folder where the destination rule asks `access()`. CI's unsigned Mac
+  artifact (`macos-arm64-package-unsigned`, a clean CI build) is
+  eligible since Task 7: at each due launch it downloads the release,
+  refuses its signature and installs nothing, and does not remember the
+  refusal; only someone who downloads a workflow artifact meets it. The
+  Mac note's "install the game from the disk image again" does not say
+  which image.
+- *Validation of the wave:* all 22 end-to-end cases hidden, 674 of 674
+  checks in 800 s; `test_update.sh` on the Mac and in both containers;
+  `macos_harnesses.sh` 70 passed, 2 skipped by name, 0 failed; the
+  tools' unit tests. The 64-bit gate was repeated on the wave's last
+  commit before the push.
+- *Not verified, and left so:* a standard (non-administrator) account,
+  another macOS version, a second Mac; an older release of the same
+  signer replaced in a real Applications folder; a rollback, or the
+  removal box, with a real release; a real update of the Windows and
+  Linux builds was not repeated here (UPD-004 has theirs).

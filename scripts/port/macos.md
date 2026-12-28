@@ -1028,7 +1028,8 @@ player's folder, and leaves no defaults domain, no saved state and no
 preferences file under the real home's `Library`; the check reads `defaults
 domains` and those paths before and after and fails on a new one. A
 look at the app in Finder, the Dock, a quarantined copy and the system's
-prompts belongs to the owner's list in the plan (Task 8, Step 3).
+prompts belonged to the owner's list in the plan (Task 8), made on
+2026-12-28 with two real releases (FORK-095, "UPD-008 Task 8").
 
 ### Crash reporting
 

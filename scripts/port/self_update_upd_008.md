@@ -10,6 +10,17 @@ subagent-driven"). Task 7, which turns the updater on, waits for a second
 word, and Task 8 follows it. Task 1's sitting is made after Tasks 2 to 6,
 so that the one notarized build measured has their fixes.
 
+**Done (2026-12-28).** Task 8 was made on the owner's word of that day
+("Do step 18, then stop: Task 8: a real update between two releases on
+your Mac, the final review, your list of looks"): the cycle passed with
+releases 863.5 and 864.1, the owner made three looks with the real
+releases, and the final review found nothing critical or important; one
+wave fixed three of its minor findings. FORK-095, "UPD-008 Task 8", has
+the figures, the owner's answers and the limits left. Its Step 2 was made
+in another order than written, because the game checks at launch once in
+twelve hours: the image first, then the update in place and the Notify
+move through the page's button.
+
 **Progress (2026-12-28):** Task 7 is built, on the owner's word of that
 day ("Do step 17, then stop: Task 7: turn the Mac updater on in release
 builds (CI's packages), with its checks"); FORK-095 has what it changed
