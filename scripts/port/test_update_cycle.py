@@ -1,4 +1,5 @@
 """ROM-free checks of update_cycle_checks.py (FORK-095, UPD-004): layouts and verdicts."""
+import contextlib
 import io
 import json
 from pathlib import Path
@@ -133,6 +134,17 @@ class Verdicts(unittest.TestCase):
         self.assertTrue(checks.finished(NOTIFY_LOG, "notify"))
         self.assertFalse(checks.finished("", "notify"))
 
+    def test_a_blocked_run_ends_the_wait_and_fails(self):
+        # Arrange
+        blocked = "1 build 100: blocked (build 150 is not confirmed yet: open that copy)\n"
+        before = self.zip_case("automatic")
+
+        # Act and assert
+        for mode in checks.MODES:
+            with self.subTest(mode):
+                self.assertTrue(checks.finished(blocked, mode))
+        self.assertFalse(checks.verdict(self.case, before, blocked)["the launch installed a newer release"])
+
     def test_automatic_install_passes(self):
         before = self.zip_case("automatic")
         game = self.case / "game"
@@ -172,6 +184,39 @@ class Verdicts(unittest.TestCase):
         self.assertTrue(all(checks.verdict(self.case, before, AUTOMATIC_LOG, new_sha).values()))
         self.assertFalse(checks.verdict(self.case, before, AUTOMATIC_LOG, checks.sha256(b"other"))[
             "the AppImage is the new release's"])
+
+
+class Run(unittest.TestCase):
+    """run over two prepared cases, with each case's own run stood in for."""
+
+    def run_with(self, *outcomes):
+        """The exit status, cycle.json's records and what was printed when run_case gives OUTCOMES in turn."""
+        with tempfile.TemporaryDirectory() as folder:
+            work, printed = Path(folder), io.StringIO()
+            for mode in checks.MODES:
+                (work / "cases" / f"windows-x86-zip-{mode}").mkdir(parents=True)
+                (work / "cases" / f"windows-x86-zip-{mode}" / "before.json").write_text("{}")
+            with mock.patch.object(update_cycle, "run_case", side_effect=outcomes), \
+                    contextlib.redirect_stdout(printed):
+                status = update_cycle.main(["run", "--work", folder, "--flavors", "windows-x86-zip"])
+            return status, json.loads((work / "cycle.json").read_text()), printed.getvalue()
+
+    def test_a_case_that_cannot_run_is_a_failed_record_and_the_next_one_runs(self):
+        good = {"case": "good", "seconds": 1, "installed": None, "checks": {"x": True}}
+        for problem in (SystemExit("x: not started: why"), RuntimeError("ps: why"), OSError("disk: why")):
+            with self.subTest(repr(problem)):
+                status, records, printed = self.run_with(problem, good)
+
+                self.assertEqual(status, 1)
+                self.assertEqual([record["case"] for record in records], ["windows-x86-zip-automatic", "good"])
+                self.assertFalse(all(records[0]["checks"].values()))
+                self.assertIn("why", records[0]["error"])
+                self.assertIn("FAIL windows-x86-zip-automatic: ", printed)
+                self.assertIn("1 of 2 cases passed; failed: windows-x86-zip-automatic", printed)
+
+    def test_an_interrupt_still_ends_the_run(self):
+        with self.assertRaises(KeyboardInterrupt):
+            self.run_with(KeyboardInterrupt())
 
 
 class Tool(unittest.TestCase):

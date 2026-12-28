@@ -2,6 +2,7 @@
 and how a run ends. The download, the game and every Mac tool are stood in for."""
 import contextlib
 import io
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -223,6 +224,7 @@ class MacRun(MacCase):
         """update_cycle.run_case with the download, the game and the Mac's tools stood in for."""
         self.lay_out()
         self.slept, game, printed = [], Game(self, log), io.StringIO()
+        self.printed = printed
         release = archive_form.update_archive_bytes(app_files(101))
         with mock.patch.object(sys, "platform", "darwin"), \
                 mock.patch.object(update_cycle, "package_of", return_value=("m.tar.gz", release)) as fetched, \
@@ -237,6 +239,18 @@ class MacRun(MacCase):
 
         self.assertIn("check /Applications/Iron Sights.app: the game said it was moving there. "
                       "This tool removed nothing there.", printed)
+
+    def test_the_app_to_check_is_named_even_when_what_is_left_cannot_be_listed(self):
+        with mock.patch.object(mac, "end_processes", side_effect=RuntimeError("ps could not list")), \
+                self.assertRaisesRegex(RuntimeError, "ps could not list"):
+            self.run_case("1 build 100: moving to /Applications/Iron Sights.app without asking\n")
+
+        self.assertEqual(self.printed.getvalue().count("check /Applications/Iron Sights.app: "), 1)
+
+    def test_a_move_is_named_once(self):
+        *_, printed = self.run_case("1 build 100: moving to /Applications/Iron Sights.app without asking\n")
+
+        self.assertEqual(printed.count("check /Applications/Iron Sights.app: "), 1)
 
     def test_a_run_without_a_move_asks_the_owner_to_check_nothing(self):
         *_, printed = self.run_case(AUTOMATIC_LOG)
@@ -269,6 +283,57 @@ class MacRun(MacCase):
         self.assertIn("0 s passed waiting for the updater to finish (automatic); its log's last line: "
                       "1 build 100: looking for a build", printed)
         self.assertTrue(game.killed)
+
+
+class MacRefusals(MacCase):
+    """run over the Mac's two cases, with what refuses a case and a case's own run stood in for."""
+
+    def run_with(self, refusals, run_case):
+        """run's exit status; REFUSALS holds the reason of each case that is refused before any start."""
+        for mode in checks.MODES:
+            case = self.work / "cases" / f"{MAC}-{mode}"
+            case.mkdir(parents=True)
+            (case / "before.json").write_text("{}")
+        with mock.patch.object(mac, "refusal", side_effect=lambda case: refusals.get(case.name)), \
+                mock.patch.object(update_cycle, "run_case", run_case), contextlib.redirect_stdout(io.StringIO()):
+            return update_cycle.main(["run", "--work", str(self.work), "--flavors", MAC])
+
+    def test_one_refused_case_starts_none_and_is_named_with_its_reason(self):
+        run_case = mock.Mock()
+
+        with self.assertRaises(SystemExit) as caught:
+            self.run_with({f"{MAC}-notify": "it has already run: prepare it again"}, run_case)
+
+        run_case.assert_not_called()
+        self.assertIn(f"{MAC}-notify: it has already run: prepare it again", str(caught.exception))
+        self.assertNotIn(f"{MAC}-automatic", str(caught.exception))
+
+    def test_every_refused_case_is_named(self):
+        with self.assertRaises(SystemExit) as caught:
+            self.run_with({f"{MAC}-{mode}": f"why {mode}" for mode in checks.MODES}, mock.Mock())
+
+        for mode in checks.MODES:
+            self.assertIn(f"{MAC}-{mode}: why {mode}", str(caught.exception))
+
+    def test_with_none_refused_every_case_runs(self):
+        run_case = mock.Mock(return_value={"case": "x", "checks": {"y": True}})
+
+        self.assertEqual(self.run_with({}, run_case), 0)
+        self.assertEqual(run_case.call_count, 2)
+
+    def test_a_refusal_at_a_cases_own_turn_leaves_the_others_results(self):
+        # Arrange: sound before any start, refused when its turn comes
+        good = {"case": "good", "checks": {"y": True}}
+        run_case = mock.Mock(side_effect=[SystemExit("not started: it is quarantined"), good])
+
+        # Act
+        status = self.run_with({}, run_case)
+
+        # Assert
+        records = json.loads((self.work / "cycle.json").read_text())
+        self.assertEqual(status, 1)
+        self.assertIn("it is quarantined", records[0]["error"])
+        self.assertEqual(records[1], good)
 
 
 @unittest.skipIf(os.name == "nt", "Windows runs no Mac case, and links need a privilege there")

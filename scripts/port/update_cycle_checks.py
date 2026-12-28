@@ -29,7 +29,7 @@ MODES = ("automatic", "notify")
 FLAVORS = tuple(package_identity.FLAVORS)
 # A released Mac app's note when it moves itself, which a case's app must never do.
 MOVING = "moving to "
-RESULTS = "not eligible|not due|up to date|failed|installed|available|cancelled"
+RESULTS = "not eligible|not due|up to date|failed|installed|available|cancelled|blocked"
 RESULT = re.compile(rf"^\d+ build \d+: ({RESULTS}) \(", re.M)
 
 
