@@ -228,12 +228,14 @@ upstream had changed the code around a fork change.
   the fork's outside and upstream's inside
 - port/src/video.c: skip_intro and hdr_paper_white are read and written by
   both sides; upstream's table takes each key before the fork's reader
-  (FORK-121, FORK-082) sees it. One side must own each (Task 8)
+  (FORK-121, FORK-082) sees it. One side must own each; Task 8 left
+  both, and Skip Intro's page is the owner's to say (UPS-007 at the latest)
 - port/src/video.c: upstream's hd_font beside the fork's font_style and
   text_antialiasing, two font systems with no key in common
 - port/src/video_thread.c: the render thread is given to two stall watches
   on Windows, the fork's portStallWatchThread and upstream's
-  portCrashNoteRenderThread (Task 7)
+  portCrashNoteRenderThread; Task 7 kept both, so a stall with the tasks
+  frozen prints the render thread twice
 - port/src/video.c (macOS): upstream's videoDrawableToWindowUnits and then
   the fork's videoMacWindowPoints both turn the drawable into window units
 - port/src/video.c (tvOS): upstream's gyro rule runs before the fork's
@@ -260,3 +262,75 @@ upstream had changed the code around a fork change.
   display-list words as wide as a pointer, and upstream's Gwords are 32 bits
   on every host; PORT_IS_HOST_ADDR is upstream's window now. Nothing
   changes at 32 bits
+
+## Added by Tasks 6 to 8
+
+Kept while the fork's input, start-up, save and menu changes were put back
+(`cc0e0850`, 2026-12-27). Most are a helper's note where upstream had
+changed the code around a fork change, or where both sides now do one job.
+
+- port/src/input_padfx.c and input_pending.c: upstream's DualSense trigger
+  effects and trigger rumble (padN_adaptive_triggers, padN_trigger_rumble,
+  portInputWeaponFired; stand-ins at this commit) and the fork's Adaptive
+  Triggers and Reload Feel (FORK-127, port_trigger_sdl.c) do one job; which
+  drives a pad is settled at UPS-006
+- port/src/input_pc.c: the fork's s_PadRumbleUntil is not cleared by
+  upstream's hush when the window loses focus
+- port/src/input_pc.c (tvOS, not compiled): SDL_GAMEPAD_BUTTON_EAST is
+  taken as the Siri Remote's Menu, unsure; portTvosAppEvent hands SDL3's
+  event numbers to port_tvos.m, which is still SDL2; port_tvos_remote.h
+  still includes SDL.h; the order of the remote's keys against
+  portTvosRemoteKey is unsure
+- port/src/input_mouse.c (macOS, not compiled): the wheel's sign under SDL3
+  is unsure
+- port/src/input_kbm.c: the fork's suspend-menu keys are read before
+  upstream's test of which keyboard owns a player
+- port/src/input_pc.c: the fork's browser guard around s_FreeDelta
+  (input_pc.c#13) is not placed; upstream's input_mouse.c reads the
+  variable in every build
+- port/src/input_assign.c, input_raphnet.c: upstream's own code reads `s`
+  in inputEntryLevel and `c` in inputRaphnetRecheck before they are set, as
+  in `9b25caee`
+- For UPS-003, port/src/crash_handlers.c and main.c: 28 fork changes to
+  the crash handler's Win64 lines are parked; the file has two 64-bit
+  stack walks and two families of address types side by side
+- port/src/crash_handlers.c: a helper reads upstream's watchdog as ending
+  GE_STALLTEST=exit after ten seconds with status 0 and no report, where
+  the fork's comment expects status 3 (not run); a stall with the game's
+  tasks frozen prints the render thread twice
+- port/src/crash_report.c (178, 194, 591) and crash_handlers.c: upstream's
+  report text names ProjectMidas.exe and ProjectMidas.syms; the fork's
+  game is IronSights.exe
+- port/src/main.c: upstream's early return for GE_ROOT skips the fork's
+  making of the macOS and tvOS root; the fork's `#ifndef _WIN64` now wraps
+  upstream's signal() calls; the fork's reset at a stage load (main.c#36)
+  also resets upstream's lastLoad and loading; Sentry's chaining after
+  upstream's sigaction handlers on POSIX is unchecked
+- For UPS-003, src/game/objecthandler_2.c: the fork's 64-bit model path
+  and upstream's are both there and would convert a model twice at 64
+  bits; four fork changes were placed beside upstream's 64-bit branch by
+  judgment (lines 433 to 481)
+- For UPS-003, src/game/front.c: five of the fork's pointer types are
+  parked (ptr_menu_videobuffer, frontPrintText, both forms of
+  display_aligned_white_text_to_screen,
+  frontGetPlayersFavoriteWeaponInHand); front.h and menu_internal.h keep
+  upstream's s32
+- src/game/front.c: the fork's pointer hit test of Rare's Erase prompt
+  (port_erase_box) is dead code since upstream's own Erase dialog; remove
+  it or move it to the dialog with the menus (UPS-007)
+- port/src/harness_launch.c: GE_MENU takes upstream's letters (kticks,
+  wbrief) and the fork's (k007); the fork's block also runs for
+  upstream's; front.c#242 is marked carried in the ledger and is not in
+  this file
+- port/src/port_settings_reset.c, port_watchpages.c: the three held
+  findings wait for upstream's Menus commit (UPS-007), which brings the
+  option rows of the Tweaks and Fixes pages; Skip Intro's page is the
+  owner's to say
+- port/src/port_save_guard.c: a damaged save is reported in the log only;
+  a midas.sav that is missing while its .bak exists is not restored
+- web/src/backup.ts, persistent-files.ts: the browser's backup still
+  names eeprom.bin only (UPS-004)
+- src/game/ups_menus.h: what upstream's front.c and options.c share with
+  the carried menus; it goes when the carried files go
+- scripts/port/test_save_widths.sh, test_inputrec_headless.sh: fail to
+  link against upstream's save and input code (Task 10)

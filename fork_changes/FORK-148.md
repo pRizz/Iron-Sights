@@ -242,7 +242,7 @@ the game is compiled from.
   executable was built.
 
 **UPS-002 (Core on 32-bit Windows), plan accepted on 2026-12-27, Tasks 1
-to 5 of 12 done:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
+to 8 of 12 done:** [its plan](../scripts/port/upstream_1_1_0_ups_002.md)
 covers upstream's second commit, `9b25caee`, on the 32-bit Windows build
 only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
 2026-12-27); `main` has none of it.
@@ -279,10 +279,31 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   intro, the cast, Dam and Facility hidden, with no GL state mismatch.
   Nothing was timed, no picture was compared with `main`'s game, and no
   Apple, browser or 64-bit code was compiled; Task 11 measures the stage.
+- Input, start-up, the save and the menus (Tasks 6 to 8, `cc0e0850` on
+  the branch): the ledger's last 332 pending rows are settled, 287 back
+  (196 by the tool), 10 not needed and 35 parked for UPS-003, so it reads
+  605 back, 194 carried, 35 parked, 13 not needed. The fork's input
+  changes are on upstream's split input files and `port_trigger_sdl.c`
+  calls SDL3. Its crash text, stall report and Sentry hand-off follow
+  upstream's handlers in `crash_handlers.c`. A fork file,
+  `port/src/port_save_guard.c`, sets a damaged `midas.sav` aside as
+  `midas.sav.damaged` and reads its `.bak` (the stage's decision 3;
+  `test_save_guard.sh`). The mission records and the save backup follow
+  upstream's text save (FORK-098, FORK-034, each with a paragraph on the
+  branch). The fork's changes to what upstream's `front.c` and
+  `options.c` still hold are back, sharing `src/game/ups_menus.h` with
+  the carried menus. The three held settings findings stay held until
+  upstream's Menus commit brings the pages' option rows (UPS-007).
+  Checked hidden on the 32-bit Windows build: from boot, the file select,
+  Options, Dam and Facility with no GL state mismatch, a damaged save
+  restored from its backup, and the stall report. Not checked: any input
+  device, a Sentry report, a completed mission's record, a backup made in
+  the game, any other platform's build, any timing.
 - [What the merge left for later](../scripts/port/upstream_1_1_0_ups_002_lists.md):
   27 places where the fork's 64-bit work meets upstream's, for UPS-003,
   and 26 notes on features both sides built and on what does nothing
-  until it is put back; Task 5 struck three, amended two and added 19.
+  until it is put back; Task 5 struck three, amended two and added 19,
+  and Tasks 6 to 8 amended two and added 20.
 
 - Measured, in memory: 120 conflicted files and 470 hunks against the
   branch with `main` merged in; 847 fork hunks (8,035 added lines) in the
