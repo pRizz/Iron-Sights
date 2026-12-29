@@ -437,6 +437,7 @@ the Dockerfile from scratch, as CI does. A full build of both at once took
   software renderer through SDL3's offscreen driver (890 and 892
   pictures); a picture from each was looked at.
 - Not done: the packages were not tried on a Linux desktop or a Steam
-  Deck, so SDL3's X11 and sound libraries, which it loads by name from
-  the player's system, were never loaded from one; CI's own Linux jobs
-  run on `main` alone and have not built the branch.
+  Deck, so no window was opened on X11, no sound device was used, and
+  the X11 extension libraries SDL3 loads by name from the player's
+  system were never loaded from one; CI's own Linux jobs run on `main`
+  alone and have not built the branch.
