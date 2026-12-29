@@ -10,11 +10,14 @@ browser; until then those do not build on the branch.
 
 **Status:** accepted by the owner on 2026-12-28 with its recommendations
 ("Do step 12, then stop: UPS-003 Tasks 1 to 3 ... once its plan is
-accepted"). Tasks 1 to 6 of its twelve are done on the branch, at
-`05d6f04e`, the same day ([What was done](#what-was-done)): the three
-64-bit trees compile, each asset class has one converter, and the 64-bit
-checks pass. Nothing has been linked or run at 64 bits yet, and CI was
-not started on the branch.
+accepted"). Its twelve tasks are done on the branch, at `760e407c`, on
+2026-12-29 ([What was done](#what-was-done)): the Windows x64 and Linux
+x86_64 games link and run, the missions, pools, converters and
+comparison builds are checked, and the Windows x64 game is in a play
+folder. The owner played that game on 2026-12-29 and reported no fault
+([the play](#the-owners-play-of-the-x64-game-2026-12-29)). Two things
+are still the owner's to say: the downloads a Linux package needs (none
+was built), and the render time measured beside `main`'s x64 game.
 
 **What the measuring found** ([What was measured](#what-was-measured)): at
 64 bits the branch is neither design. The merge took upstream's text
@@ -328,7 +331,8 @@ worth trusting comes at the end of Task 7.
 
 Jobs measured so far: a gate run over one tree takes about a minute on the
 laptop, and a build of the 32-bit Windows game about two minutes in
-`compare_win32.py` (110 to 117 s). The image build was not timed. The image build, the mission smoke, the play sets and the
+`compare_win32.py` (110 to 117 s). The image build was not timed. The image
+build, the mission smoke, the play sets and the
 equivalence runner are not timed on this branch; each gets its estimate,
 from FORK-089's recorded times, when it starts.
 
@@ -675,3 +679,395 @@ to do). Carried by name:
 
 **Next:** Tasks 7 to 9 (link and run at 64 bits, missions and memory, the
 comparison builds).
+
+### Tasks 7 to 9: linked and run at 64 bits, missions and memory, the comparison builds (2026-12-28 and 29)
+
+On the branch at `766c8865`, after a merge of `main` (`4a26cd44`, records
+only).
+
+**Task 7, link and run.**
+
+- The headless Linux x86_64 game, the Linux x86_64 game with video and the
+  Windows x64 game link. `lp64_boot.py --expect-run` passes on both Linux
+  trees (600 frames); the Windows x64 game runs 600 frames hidden and
+  exits with status 0.
+- Three faults met on the first runs, all fixed:
+  - The renderer's `Gfx` was 8 bytes in a 64-bit build while the game
+    wrote 16, so the first frame stopped at "Unknown GBI opcode 0x62".
+    The renderer includes `gbi.h` before the header that defines
+    `IS_64_BIT`; `include/PR/gbi.h` now includes `platform_info.h` itself.
+  - A segment's base lost its upper half in `gfx_sp_moveword`
+    (`port/fast3d/gfx_rdp_state.inl`), whose argument is a display-list
+    word now; and upstream's debug check that a word's pointer lies in
+    its pinned window (`gfx_interp.inl`) is compiled only at 32 bits or
+    under `PORT_UPSTREAM_LP64`.
+  - The Linux game with video found no video device in the container:
+    SDL3 uses its offscreen driver only when it is named, and
+    `lp64_boot.py` names it when no display is set.
+- **Suspend points: the plan's item was wrong.** This fork's 64-bit builds
+  have no suspend points, on `main` as on the branch
+  (`audit_states.ps1` refuses a 64-bit game by name). Nothing was done
+  for them at 64 bits. At 32 bits the audit passes its six steps on the
+  final game, with and without the render thread.
+- Upstream's soft reset (Windows) works at Win64. `gen_softreset_ranges.py`
+  writes a 64-bit image's ranges as link addresses with the image's link
+  base, `softreset.c` moves each to where the system loaded the image,
+  and `softreset_name.py` reads both forms. A reset at frame 600 of Dam,
+  hidden, restored 9 ranges at each width (5,716,936 bytes at x64,
+  4,342,620 at 32 bits) and the run went on to its frame limit. The cast
+  allowlist's line for the file falls from 3 to 1; the overlay review has
+  the new site (1,764 sites, all reviewed).
+- The crash handler at Win64 (decision 10): a forced crash and a parked
+  main thread in the x64 game each wrote a report with module offsets
+  (`IronSights.exe+0x16d08d`), to `Data/Logs/crash-<date>.log` and
+  `crash-latest.txt`. The ledger's 28 parked crash-handler rows are
+  closed as not needed (847 rows: 612 back, 41 not needed, 194 carried).
+- The local Sentry test (`test_sentry_windows.py`) passes on the final
+  games at both widths, each with its runtime. The tool copies `SDL3.dll`
+  now and reads `crash-latest.txt`, upstream 1.1.0's name for the newest
+  crash log.
+- A sixth of upstream's stand-ins is changed in `port_pending.c`:
+  `portModeSpawnPad` returns -1 (no fixed pad) where it returned 0, which
+  put every multiplayer player on start pad 0. The play case
+  `strafe-temple-2p` found it; upstream's Multiplayer commit deletes the
+  line. Two-player Temple, hidden, frame 600: the players stand on
+  different pads at both widths (pictures looked at).
+
+**Task 8, missions and memory.**
+
+- The play harness on the Windows x64 game, hidden: `stages` 54 of 54
+  (4 min 10 s); `demos,stops,menus,tours,attract,input,sound` 93 of 94
+  before the stand-in above, whose case then passed; `input` again on the
+  final build, 29 of 29. The harness's `ge: play:` lines exist only in a
+  64-bit build, so it cannot judge the 32-bit game.
+  - On the Linux x86_64 game with video, in the branch's image on Mesa's
+    software renderer, six at a time: `stages` 54 of 54 (25 minutes) and
+    `demos,stops,menus,tours,attract,input,sound` 94 of 94 (46 minutes).
+    A first try beside three other jobs timed 5 of 18 cases out at 270 s;
+    these runs gave each case four times its limit.
+- The mission smoke: 20 of 20 under the sanitizers on the headless Linux
+  x86_64 game (1 min 20 s), and 20 of 20 hidden on the Windows x64 game
+  and on the 32-bit one at one field a frame (2 min 42 s each).
+  `lp64_census.py compare` finds all 20 missions loading the same at both
+  widths.
+- The converter oracle on the final sources: boot and 20 missions, ten
+  classes, no file differing.
+- The pool stress test on the x64 game, hidden: 66 runs, no failure,
+  689 s. Fullest: room memory 61% (the Depot tour), the gun room's weapon
+  47%, props 46%, characters 40%, the synthesizer's parameters 38%.
+- **Budgets.** Upstream 1.1.0 makes three pools larger than the fork's
+  64-bit budgets: the graphics buffer and the vertex pool are never under
+  1,048,576 bytes a half (`PORT_DYN_HALF_MIN`, `dyn.c`), and the music
+  heap is 1,130,496 bytes (six times 0x2E000 where it was four).
+  `lp64_budgets.txt` was rewritten by `lp64_budgets.py --write` from the
+  x64 play runs and the comparison cases (388 logs), the sizes no build
+  makes any more retired; no budgeted pool is past half. This is not a
+  rise the stage asked for: the sizes are upstream's, and larger. Noted
+  for the owner: at 64 bits upstream's 1 MB half holds 65,536
+  display-list commands, half of what the same megabyte holds at 32
+  bits.
+- **A gap on `main`, not fixed.** `lp64_play.py peaks --budget` fails on
+  the four tables FORK-146 added to the pool report (`audio commands`,
+  `characters`, `props`, `visible rooms`): `lp64_budgets.txt` has no lines
+  for them and the check exempts only `largest draw step`. `main`'s own
+  x64 game, built at 6ad60551 for the purpose, fails the same way (12 of
+  37 pairs in two cases). On the branch 119 pairs fail, all on those
+  four. The stricter writer accepts every pool the file budgets.
+- Saves across widths: `test_save_widths.sh` passes; each width's kept
+  folder was played by the other width's comparison game (`saves-depot`),
+  identical in `sim`; and in the Windows games, hidden, the 32-bit game
+  loaded the `midas.sav` the x64 game wrote and the x64 game the 32-bit
+  one's, each leaving the file as it was. The two files are the same
+  bytes. `lp64_equiv_cases.py` accepts upstream's wording of the line
+  that says `eeprom.bin` was read.
+
+**Task 9, the comparison builds.**
+
+- The digest wrapper (decision 4) hashes upstream's five new renderer
+  entries and `mip`; `test_gfx_digest.sh` has a case for them and passes
+  at both widths. Every digest differs from `main`'s.
+- The sound lock on upstream's sound thread, rewritten in UPS-002 and
+  never run, holds: the 38 cases run and repeat with video at both widths
+  under both profiles.
+- **A fault `main` has too, fixed on the branch.** `bunker2` failed every
+  comparison run with video on "pool synthesizer parameters exhausted".
+  FORK-146 (2026-12-26) made a refused synthesizer update log a `ge:
+  lp64: pool` line, the runner fails a run on any such line, and
+  bunker2's demo drops 34 updates by the size the owner kept on
+  2026-11-24. `main`'s own video comparison build fails the same way. On
+  the branch `portPoolSynthParamRefused` logs nothing in a comparison
+  build, which counts the drops itself.
+- My mistake: I first configured the 32-bit video comparison tree
+  without `-DCMAKE_CXX_FLAGS=-D_scheduler_h_`, which the rules give; the
+  runs were repeated on a tree with it.
+- Across widths, with video: 38 cases, 100 streams, 97 identical and 3 as
+  recorded, under each profile; headless, 37 of 38 identical. The three
+  are Jungle's, from the 32-bit special-portal walk as on `main`. The
+  scratch patch that ends that walk at the array's own end
+  (`portal-end-32bit.patch`) was applied on the branch, and Jungle was
+  then identical across widths in `sim`, `gfx` and `snd` under both
+  profiles; `bg.c` was restored.
+- **Jungle's pins are new, with the cause traced.** The streams
+  themselves changed with upstream 1.1.0. Against a headless x64
+  comparison build of `main` (6ad60551), the 14 demos and 4 of the 21
+  lockstep cases are identical and 17 differ. Two upstream changes
+  account for all 17, shown by a scratch build with both put back, which
+  matched `main` in all 21:
+  - the fire cycle's cadence is 3 fields where the baseline had 2
+    (`portGunFireCadence`, `gun.c`): **automatic fire in live play is two
+    thirds as fast** as in `main`'s game; demos keep the old rate;
+  - **the solo Shoot-Through Fix is off by default** since 1.1.0
+    (`video.c`).
+  Both are upstream's behaviour and are left as upstream has them; they
+  are for the owner to know and, if wanted, to decide at UPS-008. The
+  six `i686:x64` Jungle lines of `lp64_equiv_expected.txt` hold the new
+  pins and name the cause. The `i686:a64` and libm lines are `main`'s
+  still (the aarch64 container is UPS-004's).
+
+**The 64-bit checks and the 32-bit game.**
+
+- The gate, on the final sources: 447, 566 and 519 files compiled, none
+  failed; narrowing 0; unprototyped 1 call, allowed; 124 pointer-only
+  types as pinned; 56 truncating casts in 19 files, all allowed; 1,764
+  overlay sites, all reviewed, no defect line.
+- **The link-time type check had never been run on the branch.** A local
+  run of CI's link leg found its list stale: ten of `main`'s twelve
+  allowed mismatches are gone with upstream's prototypes and files, three
+  new ones are upstream's own and harmless (the cast's two gun tables and
+  the intro animation rows, declared as words of the same layout), and
+  one was a 64-bit fault: the renderer's unknown-opcode message read
+  title.c's pointer `barrelDisplayListPtr` as upstream's `int`. Fixed;
+  the check passes with 5 allowed.
+- 73 harness scripts: 72 pass at every width each offers;
+  `test_web_touch.sh` needs the browser toolchain (UPS-004).
+  `test_whats_new_game.sh` failed once while two builds shared the
+  machine and passed four times alone; the cause was not traced.
+- `compare_win32.py commits HEAD WORKTREE` (two builds, about 2 minutes
+  each): the 32-bit game differs in one object of 488,
+  `port_pending.c`, by the stand-in. Two comments of mine had first
+  moved six line-number constants in the renderer's object; they are on
+  their code lines now, and the object is the same.
+
+**Told plainly.**
+
+- Hidden runs made early in the step from the folders `ups003-run` may
+  have used a stale copy of the game: my run helper copied the game into
+  a folder only on first use. Every check named above as on the final
+  build was run from a fresh folder; the next section says which build
+  each check saw.
+- `main`'s `build_win64\IronSights.exe` is from 2026-11-28. Where the
+  record says "`main`'s x64 game" it is one built in this session from
+  `main` at 6ad60551 with the branch tree's flags.
+- Times: the play set `stages` 4 min 10 s; the sanitizer smoke 1 min
+  20 s; the pool stress test 689 s; an x64 build about 3 minutes; the
+  gate about 2 minutes for three trees; the harness set about 8 minutes,
+  where I had said 25 for the chain; a video comparison pass about 8
+  minutes a width.
+
+### Tasks 10 to 12: packages and tools, verification, the x64 play folder (2026-12-29)
+
+On the branch at `760e407c`.
+
+**Task 10, packages and tools.**
+
+- `linux_build.py` builds SDL 3.4.18 from the pinned source archive (the
+  SHA-256 the merge plan records), with the fork's X11-only switch set
+  carried to SDL3's names and SDL3's Vulkan and GPU parts at x86_64 only,
+  as in the development image. `package_linux.py`, the Steam Deck
+  launcher and the two `START-HERE` texts name SDL3; both release
+  Dockerfiles add `libxtst-dev`. Whether the Linux release should take
+  more of SDL3 (Wayland, its GPU back end) is left for UPS-005, when
+  upstream's SDL_GPU renderer arrives.
+- **No Linux package was built.** Decision 2 asked for the packages built
+  and checked. The build fetches the Sentry SDK's source
+  (`getsentry/sentry-native` at the pinned commit), the AppImage runtime
+  and its licence, and the release images need a rebuild for the new
+  package; decision 7 names none of these downloads, and CI's Linux jobs
+  run on `main` alone (decision 11). The tools' tests pass
+  (`test_linux_build.py`, `test_native_tool_launchers.py`, the bundling
+  case of `test_distribution.py` in the image), and the Linux x86_64 game
+  with video and the 32-bit comparison game were built and run in the
+  development images. The package build waits for the owner's say on the
+  downloads.
+- The Windows x64 packager made `Iron-Sights-windows-x64.zip` (20,270,257
+  bytes) with `SDL3.dll`, `SDL3-LICENSE.txt`, the Sentry files and
+  `rcheevos-LICENSE.txt`; not published. `release_inputs.py` records
+  `sdl3_version` and `sdl3_sha256`. The README's build lines, its Windows
+  x64 and Linux rows and its credits name SDL3; its list of 32-bit
+  libraries a Linux desktop needs was taken from what SDL3 loads in the
+  image and not tried on a desktop.
+- The branch's workflow (decision 11): SDL3's MinGW package by checksum
+  for the Windows trees; in the test job, SDL3 for Linux x86_64 built
+  from the pinned source and cached by its checksum, since Ubuntu 24.04
+  has no `libsdl3-dev`; `ci_dependencies.py` lists the headers
+  `libsdl2-dev` used to bring. Skipped on the branch alone, each with a
+  comment naming the stage that removes the condition: the Mac test job
+  (UPS-004) and `test_tvos_menu_rows.py` (UPS-007).
+- Before CI was started, every command of its harness leg (167) and link
+  leg (7) was run in the branch's image. All pass but
+  `test_tvos_menu_rows.py` and five commands that ask git about the
+  checkout, which the image's git cannot read from a linked worktree and
+  which pass with the host's Python. The run found four things, all
+  fixed before the push: the link-time type list stale and one 64-bit
+  fault behind it (Task 9's section above), an unreviewed overlay site in
+  the soft reset, its pinned count in `test_lp64_overlays.py`, and
+  `test_native_tool_launchers.py` expecting the Steam Deck launcher to
+  say SDL2.
+- CI on the branch, started by hand (the build, package and publish jobs
+  are skipped off `main`, so a run is the three test legs). The first
+  run, 52467445372 at `e6cd110d`, passed the gate leg and failed two.
+  The harness leg failed `test_harness_widths.sh`: its check that every
+  path a workflow runs is in the tree read the path in my one-line
+  condition with its semicolon; the path is on a line of its own since
+  `cde721c5`. The link leg stopped when its package install ran past its
+  10 minutes while downloading, before any of the branch's code. The
+  second run, 52469474482 at `cde721c5`, passes all three legs:
+  harnesses, gate and link. The one commit after it, `760e407c`, changes
+  a sentence of an inventory entry.
+
+**Task 11, verification.**
+
+- The 32-bit program: one object of 488 differs from the commit before
+  the step (`port_pending.c`, the stand-in). On the final 32-bit game,
+  hidden: the suspend-point audit's six steps with and without the render
+  thread, the Dam soft reset, the mission smoke 20 of 20, the local
+  Sentry test, the hand gallery's 108 views.
+- The 64-bit gate, the converters' oracle and the load census, the play
+  sets, the pool stress test, the equivalence runner and the saves across
+  widths are in the section above. `lp64_equiv_expected.txt` holds only
+  differences whose cause is named.
+- Suspend points at 64 bits: none exist (the plan's item was wrong).
+- Pictures: the hand gallery rendered from the x64 game and from the
+  32-bit branch game on the same machine, 108 views and 38 icons each;
+  `compare` finds 0 of 146 cells differing.
+- **Cost**, the branch's x64 game beside `main`'s x64 game (built at
+  6ad60551 with the same flags), `bench.py run --smoke --hidden`,
+  1920x1080, median of three. Hidden figures; they compare only with
+  hidden figures.
+
+  | Preset, scenario | Render ms | Game ms | Draws | Load ms |
+  |---|---:|---:|---:|---:|
+  | default, Cradle | 0.83 to 0.89 | 0.30 to 0.30 | 245 to 238 | 86 to 104 |
+  | default, Dam | 0.51 to 0.53 | 0.30 to 0.28 | 122 to 125 | 131 to 315 |
+  | default, Temple 4p | 0.68 to 0.70 | 0.71 to 0.75 | 187 to 155 | 52 to 55 |
+  | matched, Cradle | 0.80 to 0.79 | 0.27 to 0.26 | 245 to 238 | 40 to 62 |
+  | matched, Dam | 0.44 to 0.49 | 0.24 to 0.22 | 122 to 125 | 78 to 204 |
+  | matched, Temple 4p | 0.63 to 0.69 | 0.53 to 0.55 | 187 to 155 | 30 to 30 |
+
+  - **Render time is up beyond the runs' range in three of six cells**, by
+    0.02 to 0.06 ms a frame (Dam +5% and +11%, matched Temple +8%). One
+    profiled run of each game had it the other way (0.46 to 0.43 ms on
+    Dam, 0.65 to 0.60 on Temple), the display-list walk level (0.421 to
+    0.417 ms a frame on Dam) and no renderer function standing out in the
+    differences table. Not traced further. The plan's stop names a cost
+    beyond the runs' range: it is put to the owner here.
+  - The whole frame is shorter on the branch in these runs (median 0.56
+    to 1.98 ms against 2.08 to 3.33), and the frame rates are not
+    comparable: the profile puts the gap in the buffer swap of a hidden
+    window, 1.65 ms a frame under SDL2 and 0.10 ms under SDL3. No visible
+    run was made.
+  - Upstream's sound thread costs 0.20 to 0.23 ms a frame on a thread of
+    its own.
+  - **Loading is longer**: Dam 131 to 315 ms, Cradle 86 to 104, Temple
+    level. It is upstream 1.1.0's own work at load, noted for the 32-bit
+    game in UPS-002, and it is before play, not during it.
+  - Four-player Temple draws its four views at the same places in both
+    games (pictures looked at). The branch labels a view `P1` where
+    `main`'s says `PLAYER 1` and its radar marks are shaped differently;
+    not traced, left for the Multiplayer stage.
+- Late loads. `late_load_audit.py` toured the 26 stages on each x64
+  game, first beside other jobs and then on a quiet machine; the figures
+  here are the quiet run's. `--compare` finds 18 stages with the same
+  late events by kind and name and 8 where the branch has fewer: five
+  fewer 8x8 uploads and one fewer 8x12 upload in each of six multiplayer
+  arenas, and one fewer 32x32 upload on Surface 1 and 2. No stage has a
+  new late load, no shader compiled in play, and neither game had a long
+  frame. Late work in play: 17,792 events and 877 ms on `main`'s game,
+  17,760 and 862 ms on the branch's.
+  - Frames over budget are 13 on `main`'s game and 19 on the branch's.
+    Each is the one frame of a stage that loads the left hand's model
+    (`Csuit_lf_handZ`), whose load work is 3.4 to 5.6 ms on `main`'s game
+    and 3.8 to 4.5 ms on the branch's, on either side of the audit's 4 ms
+    line. The same work, counted differently; not a later load.
+  - Load time before play sums to 1,636 ms over the 26 stages on `main`'s
+    game and 2,797 ms on the branch's (Dam 112 to 219, Facility 71 to
+    178, Control 68 to 171, Temple 34 to 33): upstream's longer load
+    again.
+
+**The x64 play folder.** `build_win64\upstream-1.1.0-play` in the main
+checkout holds the branch's x64 game (build 1395, commit `e6cd110d4`; the
+two commits after it change the workflow and an inventory entry alone),
+`SDL3.dll`, `ge.snap` and the files the build writes beside it, with a
+copy of the saves, settings, packs and ROM from the 32-bit play folder of
+UPS-002 (played last on 2026-12-28) and without the Sentry runtime or
+suspend images. A hidden run from a copy of it loaded the save and
+settings and played Dam; the picture was looked at.
+
+**Left for later stages.**
+
+- UPS-004: the aarch64 development container and the `i686:a64` and libm
+  lines of `lp64_equiv_expected.txt`, whose Jungle pins are `main`'s
+  still; the Mac test job's condition; the Mac, Apple TV and browser
+  tools and packagers, which name SDL2; `test_web_touch.sh`; the guides
+  that name the `goldeneye` image.
+- UPS-005: whether the Linux release takes more of SDL3; the render time
+  above, when the back end is replaced.
+- UPS-007: `test_tvos_menu_rows.py`'s condition.
+- UPS-008: whether to keep upstream's slower automatic fire and the solo
+  Shoot-Through Fix off by default.
+- UPS-009 and UPS-010: the six changed stand-ins in `port_pending.c`; the
+  view label and radar marks in multiplayer.
+- For `main`: the budget check's four unlisted tables, and bunker2's
+  failing video comparison (fixed on the branch).
+- Open from UPS-002: the watch-raise animation after a window switch
+  (not checked on the x64 game); upstream's longer load.
+- Not done in the stage: a Linux package; a visible benchmark run;
+  anything on clang or a Mac; `GE_WATCH` at Win64.
+- Which build each check saw: the Windows play sets, the pool stress
+  test, the mission smoke, the gallery and the benchmark (build 1393)
+  ran on x64 games built before the last two rebuilds, which changed
+  one declaration that an error message reads, and the commit stamp.
+  The local Sentry test at both widths and a Dam run with a soft
+  reset ran on the last (1395). The last 32-bit rebuild changed no
+  object.
+
+### The owner's play of the x64 game (2026-12-29)
+
+The owner was given the game's path
+(`build_win64\upstream-1.1.0-play\IronSights.exe`), played it, and wrote:
+"Ok, lgtm; please do step 16". That is taken as the play's finding: no
+fault reported. With it the stage is done on Windows x64 and Linux
+x86_64, but for the Linux packages.
+
+The play's log (`Data/Logs/ge_direct.log` in the play folder, read after
+the play):
+
+- Build 1395, x86_64, about two minutes: the intro through the gun
+  barrel, the file select, Runway with the HD pack, and back to the
+  front end. The game left cleanly and printed its pool peaks.
+- In Runway the game held 120 frames a second, the worst frame outside
+  the loads between 9.6 and 16.6 ms in each of its seven statistics
+  lines. No fault line.
+- Three things in the log were checked and none is the merge's:
+  - The gun barrel walk ran at 30 frames a second (33 ms frames in the
+    long-frame lines) where the rest of the intro ran at 60. Hidden runs of the
+    intro to past the barrel count the same on the branch's x64 game
+    (104 such frames), its 32-bit game (105) and a copy of the game
+    built before the merge (105, the main checkout's build 1271).
+  - One late load, the wallet's model on the way into the file select
+    (16.8 ms). The 32-bit play's log and the pre-merge game's logs have
+    the same line.
+  - `midas.ini` names two controls the game no longer reads
+    (`enhanced_fonts`, `relentless_bosses`); the pre-merge game's log
+    says the same of the same file.
+- Not in this play: the switch from full screen to a window and back, so
+  the watch-raise fault of UPS-002 is still unchecked on the x64 game; a
+  suspend point (the 64-bit builds have none); a controller, as far as
+  the log shows (player 1 was the keyboard and mouse).
+
+**Still the owner's to say:** the downloads a Linux package needs, and
+whether the render time measured beside `main`'s x64 game is traced
+before UPS-005 replaces the back end.
+
+**Next:** the Linux packages, once their downloads are allowed; UPS-004's
+plan.
