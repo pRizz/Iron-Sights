@@ -9,7 +9,7 @@ baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 `upstream-1.1.0` branch (2026-12-27), UPS-002, upstream's Core commit,
 done on the 32-bit Windows build there (2026-12-28) with one fault from
-the owner's play open, UPS-003's plan accepted and the first three of
+the owner's play open, UPS-003's plan accepted and the first six of
 its twelve tasks done there (2026-12-28), and every other milestone at
 "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
@@ -406,7 +406,7 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   it calls live in other fork files. Not shown: any page but the sheet's
   Gameplay section, and the menus with the fork's other files in place.
 
-**UPS-003 (Core at 64 bits), plan accepted on 2026-12-28, Tasks 1 to 3 of
+**UPS-003 (Core at 64 bits), plan accepted on 2026-12-28, Tasks 1 to 6 of
 12 done on the branch:**
 [its plan](../scripts/port/upstream_1_1_0_ups_003.md) covers the fork's
 64-bit design under upstream's Core commit, for Windows x64 and Linux,
@@ -454,6 +454,39 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   Ubuntu packages (about 590 MB) and the two SDL2 archives came down
   again. [The record](../scripts/port/upstream_1_1_0_ups_003.md#what-was-done)
   lists every download.
+- Tasks 4 to 6 were done on the branch (`05d6f04e`) the same day.
+  The three 64-bit trees compile: 447, 566 and 519 files, 0 failed,
+  where 57, 58 and 57 failed. The fork's types are back where those
+  trees needed them (model storage, the monitor scripts, the
+  animation tables, the menu and text functions UPS-002 parked), and
+  at 64 bits each asset class goes through the fork's converter
+  alone, the music bank and sequence table from a new
+  `port/src/audio_bnkf_lp64.c`. The switch is now joined to twelve
+  of upstream's thirteen width tests (Tasks 1 to 3 joined nine, not
+  the ten said above), and replacing a ROM texture from a file is
+  compiled at 64 bits again: the note above that it is the 32-bit
+  build's in both designs was wrong.
+- The converter oracle passes for ten asset classes, 0 files
+  differing. Its first run found the three menu models' inline
+  pictures written word-reversed by the fork's 64-bit converter,
+  which the game would have reversed again; fixed. The fork's bounds
+  check on such a picture, lost in UPS-002's logo fix, is back. The
+  overlay review of 181 sites found two more 64-bit faults, in the
+  weapon icon's width and a projectile audit, both fixed. Upstream's
+  Windows soft reset is switched off in a 64-bit build until Task 7,
+  and a cart without the game's sound banks stops a 64-bit game by
+  name.
+- Checked: the narrowing, prototype, cast (58 in 19 files, each with
+  its reason), overlay (1,763 sites) and pointer-type (124) checks
+  and the layout probe at three widths pass; 71 of 73 harness
+  scripts pass, the other two waiting for Task 9 and UPS-004.
+- The 32-bit Windows game is no longer identical before and after: 5
+  of 487 objects differ, each explained in the record (the menu and
+  text functions' pointer types in four, the inline picture check in
+  the fifth). Built from the worktree, it toured Dam and Facility and
+  opened eleven menu screens hidden, each run exiting cleanly.
+- Not checked: nothing was linked or run at 64 bits, and CI was not
+  started on the branch.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_003.md`,
 `scripts/port/upstream_1_1_0_ups_002.md`,
