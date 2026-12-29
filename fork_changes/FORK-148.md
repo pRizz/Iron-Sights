@@ -9,8 +9,9 @@ baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 `upstream-1.1.0` branch (2026-12-27), UPS-002, upstream's Core commit,
 done on the 32-bit Windows build there (2026-12-28) with one fault from
-the owner's play open, UPS-003's plan accepted and its twelve tasks
-done there (2026-12-29), waiting for the owner's play of the x64 game,
+the owner's play open, UPS-003 done there on Windows x64 and Linux
+x86_64 with the owner's play of the x64 game (2026-12-29), its Linux
+packages waiting for their downloads,
 and every other milestone at
 "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
@@ -407,8 +408,9 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   it calls live in other fork files. Not shown: any page but the sheet's
   Gameplay section, and the menus with the fork's other files in place.
 
-**UPS-003 (Core at 64 bits), plan accepted on 2026-12-28, its twelve tasks
-done on the branch on 2026-12-29, the owner's play next:**
+**UPS-003 (Core at 64 bits), plan accepted on 2026-12-28, done on the
+branch on Windows x64 and Linux x86_64 on 2026-12-29 with the owner's
+play; no Linux package built yet:**
 [its plan](../scripts/port/upstream_1_1_0_ups_003.md) covers the fork's
 64-bit design under upstream's Core commit, for Windows x64 and Linux,
 with those builds moved to SDL3. For it two 64-bit trees of the branch
@@ -530,9 +532,16 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   the same as the 32-bit game's in all 146 cells. The 32-bit game
   differs from the step's start in one object.
 - Not done: a Linux package (its downloads are not ones the plan
-  names), a visible benchmark run, anything on clang or a Mac. The
-  x64 game waits for the owner's play in
-  `build_win64\upstream-1.1.0-play`.
+  names), a visible benchmark run, anything on clang or a Mac.
+- The owner played the x64 game from
+  `build_win64\upstream-1.1.0-play` on 2026-12-29 and reported no
+  fault ("lgtm"). The play's log shows about two minutes: the intro,
+  the file select and Runway at 120 frames a second, and a clean
+  exit. Three things in it were checked against the pre-merge game
+  and are not the merge's: the gun barrel walk at 30 frames a second,
+  the wallet model's late load on the way into the file select, and
+  two `midas.ini` controls no longer read. The watch-raise fault of
+  UPS-002 was not tried on the x64 game.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_003.md`,
 `scripts/port/upstream_1_1_0_ups_002.md`,

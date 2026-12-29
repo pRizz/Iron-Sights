@@ -14,9 +14,10 @@ accepted"). Its twelve tasks are done on the branch, at `760e407c`, on
 2026-12-29 ([What was done](#what-was-done)): the Windows x64 and Linux
 x86_64 games link and run, the missions, pools, converters and
 comparison builds are checked, and the Windows x64 game is in a play
-folder. The stage waits for three things of the owner's: a play of that
-game, a say on the downloads a Linux package needs (none was built), and
-a word on the render time measured beside `main`'s x64 game.
+folder. The owner played that game on 2026-12-29 and reported no fault
+([the play](#the-owners-play-of-the-x64-game-2026-12-29)). Two things
+are still the owner's to say: the downloads a Linux package needs (none
+was built), and the render time measured beside `main`'s x64 game.
 
 **What the measuring found** ([What was measured](#what-was-measured)): at
 64 bits the branch is neither design. The merge took upstream's text
@@ -330,7 +331,8 @@ worth trusting comes at the end of Task 7.
 
 Jobs measured so far: a gate run over one tree takes about a minute on the
 laptop, and a build of the 32-bit Windows game about two minutes in
-`compare_win32.py` (110 to 117 s). The image build was not timed. The image build, the mission smoke, the play sets and the
+`compare_win32.py` (110 to 117 s). The image build was not timed. The image
+build, the mission smoke, the play sets and the
 equivalence runner are not timed on this branch; each gets its estimate,
 from FORK-089's recorded times, when it starts.
 
@@ -1029,5 +1031,43 @@ settings and played Dam; the picture was looked at.
   reset ran on the last (1395). The last 32-bit rebuild changed no
   object.
 
-**Next:** the owner plays the Windows x64 game from
-`build_win64\upstream-1.1.0-play`; then UPS-004's plan.
+### The owner's play of the x64 game (2026-12-29)
+
+The owner was given the game's path
+(`build_win64\upstream-1.1.0-play\IronSights.exe`), played it, and wrote:
+"Ok, lgtm; please do step 16". That is taken as the play's finding: no
+fault reported. With it the stage is done on Windows x64 and Linux
+x86_64, but for the Linux packages.
+
+The play's log (`Data/Logs/ge_direct.log` in the play folder, read after
+the play):
+
+- Build 1395, x86_64, about two minutes: the intro through the gun
+  barrel, the file select, Runway with the HD pack, and back to the
+  front end. The game left cleanly and printed its pool peaks.
+- In Runway the game held 120 frames a second, the worst frame outside
+  the loads between 9.6 and 16.6 ms in each of its seven statistics
+  lines. No fault line.
+- Three things in the log were checked and none is the merge's:
+  - The gun barrel walk ran at 30 frames a second (33 ms frames in the
+    long-frame lines) where the rest of the intro ran at 60. Hidden runs of the
+    intro to past the barrel count the same on the branch's x64 game
+    (104 such frames), its 32-bit game (105) and a copy of the game
+    built before the merge (105, the main checkout's build 1271).
+  - One late load, the wallet's model on the way into the file select
+    (16.8 ms). The 32-bit play's log and the pre-merge game's logs have
+    the same line.
+  - `midas.ini` names two controls the game no longer reads
+    (`enhanced_fonts`, `relentless_bosses`); the pre-merge game's log
+    says the same of the same file.
+- Not in this play: the switch from full screen to a window and back, so
+  the watch-raise fault of UPS-002 is still unchecked on the x64 game; a
+  suspend point (the 64-bit builds have none); a controller, as far as
+  the log shows (player 1 was the keyboard and mouse).
+
+**Still the owner's to say:** the downloads a Linux package needs, and
+whether the render time measured beside `main`'s x64 game is traced
+before UPS-005 replaces the back end.
+
+**Next:** the Linux packages, once their downloads are allowed; UPS-004's
+plan.
