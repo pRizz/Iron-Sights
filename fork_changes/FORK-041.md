@@ -92,3 +92,35 @@ the 60 and 150 ms stalls, and a faded 405 and 395 ms gap from the 600 ms
 stall. With AudioWorklet hidden from the game but not declared to the
 audit, it failed on "Unexpected browser audio output", with replays in its
 report.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Tasks 2 and 3):** upstream
+1.1.0 took the mixing of sound off the game's thread: a thread of its own,
+`ge-audio` (`portAudioThread` in `port/src/audio_pc.c`), mixes frames by the
+wall clock into an SDL3 audio stream. A page's runtime has no threads, so
+the browser build keeps a pump of its own on the game's thread, as it had
+before the merge. `port/web/audio_bridge.inl`, which had held the metrics
+and the queue target around upstream 1.0's pump, is that pump now: the
+fields due since the last call, the adaptive target, the trim, the stall
+watch that reopens the output, and the pause. Each frame is mixed by
+upstream's `portAudioRenderFrame` and queued to the worklet. Its hooks in
+`audio_pc.c` are all under `__EMSCRIPTEN__`: the pump is called from
+`portAudioFieldTick` (once a field, from `pcsched.c`) and from
+`portAudioWaitFrames`, `portAudioThreadStart` starts no thread,
+`portAudioStateReset` resets the pump, and the file includes the `.inl`
+after `portAudioRenderFrame`. `port/web/audio_output.c` and `.h` have calls
+of their own (`portWebAudioOpen`, `Close`, `Pause`, `Queue`, `Queued`,
+`Clear`, `Underruns`, `OnRenderThread`) where they had renamed SDL2's queue
+calls, and the output without a worklet is an SDL3 audio stream.
+`port/web/audio_config.h` keeps only the queue's targets, and
+`port/web/audio_output.js` is unchanged. The page still finds the game's
+sound context at `Module.SDL2.audioContext`; on SDL3's own output, which
+keeps its context at `Module.SDL3`, `audio_output.c` gives the page that
+name. Checked in headless Chrome on this laptop (2026-12-29), on the
+stage's final runtime. `web/tools/audio-quality-audit.mjs`: the output ran
+on the render thread, twelve seconds of Dam had a peak of 0.225 with no
+gap and no jump, the queue stood at its 7,056-byte target with one
+underrun, the watch played, a pause was silent and the sound came back.
+`web/tools/audio-transition-audit.mjs` passes: of its three forced stalls
+(60, 150 and 600 ms) only the longest left a fault, one soft silence of
+396 ms. Not checked: the sound by ear, a tablet or a phone, and SDL3's own
+output, which no run reached.

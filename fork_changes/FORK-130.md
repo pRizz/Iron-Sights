@@ -699,7 +699,8 @@ record and the three arguments of `portWebSamplerSync` and
 [sampler.cpp](../port/web/sampler.cpp), `samplerMode` and
 `samplerChecked`. A change to what `gfx_sp_tri1` writes first for a
 vertex (x, then y, turned over when the framebuffer is) makes the kept
-block fail its own check, and the outline then goes the long way. An upstream change that adds a wait to the
+block fail its own check, and the outline then goes the long way. An upstream
+change that adds a wait to the
 browser's frame, or calls the swap from a second place, meets the check.
 
 **Sources:** [gfx_gpuprof.inl](../port/fast3d/gfx_gpuprof.inl),
@@ -939,7 +940,8 @@ browser's frame, or calls the swap from a second place, meets the check.
   `unprototyped` 3 allowed, 121 pointer types as pinned);
   `lp64_casts.py`, `lp64_overlays.py` (1,662 sites), the bench, marker,
   late-load and inventory tests, the settings checks, Prettier on the
-  runner, the web app's 308 unit tests and the Bright Builds checks pass; the gallery was regenerated
+  runner, the web app's 308 unit tests and the Bright Builds checks pass; the
+  gallery was regenerated
   with 0 changed image cells. Not run: a visible window, another GPU,
   driver or browser, a phone or tablet, the Linux, macOS and 64-bit
   Windows games, a custom pack, the wardrobe, ADS and Pose Lab harnesses
@@ -1066,3 +1068,61 @@ record.
 6 in `gfx_tri.inl`, 2 in `gfx_rect.inl`, 2 in `gfx_texture.inl`) and 5 in
 `gfx_sdl3.cpp`. The text above still names the files as `main` has them; it
 is brought up to date when the branch lands.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Task 4):** SDL3 and
+upstream 1.1.0 each brought a new way to a pause, and the check found both
+(505 functions reaching a pause and 104 of them called through a pointer,
+on the first link).
+
+- **SDL3's delay.** `SDL_SYS_DelayNS` calls `emscripten_sleep` when
+  `SDL_HINT_EMSCRIPTEN_ASYNCIFY` is on, and `SDL_Delay` is called from all
+  over SDL. The game does not want that pause: its one hand-over a frame
+  is the swap's. `portWebSwapYield` (`port/web/lifecycle.c`), called at the
+  top of `main` before SDL's first call, reads what the hint was and turns
+  it off at override priority; `gfx_sdl_init` takes its answer for the
+  swap's own yield. With the hint off the delay waits without leaving the
+  game, so the link is told it never pauses (`-sASYNCIFY_REMOVE`), from a
+  new list, `scripts/port/web_asyncify_removed.txt` (a function, a bar and
+  the reason; one line). `web_asyncify.py` cuts a listed function out of
+  the ways to a pause, and fails when one is not in the runtime or calls
+  no pause itself, so a stale line cannot stay;
+  `cmake/emscripten.cmake` reads the same file. With the hint off SDL's
+  message box is the page's `alert`, which gets its reviewed line.
+- **`main`'s `setjmp`.** Upstream's soft reset jumps back into `main`
+  (`port/src/main.c`). Emscripten then makes every later call in `main` a
+  call through a table, which the link is told never pauses, and the game
+  would stop at its first frame. The soft reset works on Windows only and
+  says it is unavailable elsewhere (`port/src/softreset.c`), so the browser
+  build compiles the `setjmp` out and `abort`s in the jump nothing reaches.
+- **The second player's window.** `gfx_sdl_player_present_swap` is called
+  through a pointer and reached the icon capture's pause. A page has one
+  canvas: `pw_create` returns at once and the swap does nothing under
+  `__EMSCRIPTEN__` (`port/fast3d/gfx_sdl3.cpp`).
+
+`scripts/port/web_asyncify_reviewed.txt` is written anew for SDL3's names:
+13 lines where `main` has 23. The check reads 4,294 functions, 143 reaching
+a pause by direct calls, 13 of those called through a pointer and all 13
+reviewed, 1 told to the link as never pausing (`main`: 3,753, 163, 23, 23).
+`test_web_asyncify.py` has four more tests (14). A recorded run of the
+three smoke scenarios (`MIDAS_BENCH_YIELDS=1`) made 25,940 pauses on 6
+different stacks, every one of direct calls (`web_asyncify.py stacks`):
+the frame's hand-over in `bossEntry`, the message wait's event pump, the
+start-up's progress, and the icon capture.
+
+Cost, in headless Chrome on ANGLE's Direct3D 11 (`bench-audit.mjs`, the
+three smoke scenarios, three repeats, 1280x960, 2026-12-29), the branch's
+runtime and `main`'s each played twice, in the order branch, `main`,
+`main`, branch:
+
+| Scenario | Render ms, `main` | branch | Game ms, `main` | branch | Draws | Load ms, `main` | branch |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Cradle | 1.34, 1.36 | 1.24, 1.21 | 0.50, 0.53 | 0.51, 0.50 | 208 to 203 | 99, 125 | 104, 112 |
+| Dam | 0.88, 0.89 | 0.82, 0.82 | 0.49, 0.50 | 0.49, 0.51 | 94 to 96 | 127, 123 | 206, 205 |
+| Temple, four players | 1.18, 1.19 | 1.04, 1.04 | 0.78, 0.78 | 0.79, 0.78 | 165 to 130 | 61, 62 | 62, 64 |
+
+Render ms is lower on the branch in every scenario, by 7 to 12%, beyond the
+runs' range; Game ms is level. The draw counts move as the desktop game's
+did in UPS-003 (upstream 1.1.0's own drawing), so the figures
+are of the merge as a whole and not of SDL3 alone. Dam loads 80 ms longer,
+as the desktop game's does: upstream's work at load, before play. These
+are headless figures on one laptop; no phone or tablet was measured.

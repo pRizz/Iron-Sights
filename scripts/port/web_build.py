@@ -1,14 +1,71 @@
 #!/usr/bin/env python3
 """Build the real CMake web target with the pinned SDK; optionally smoke a local ROM."""
 import argparse
+import hashlib
 import os
 from pathlib import Path
 import subprocess
 import shutil
 import sys
+import urllib.request
 
 from web_spike import ROOT, load_toolchain, run_logged
 from web_spike_audit import run_audit
+
+# SDL for the browser (FORK-148, UPS-004): upstream's pinned release, built from its source archive by
+# the pinned toolchain, since the toolchain's own SDL3 port is 3.4.2 and lacks a name upstream's code
+# uses. The version and hash are linux_build.py's. The archive is fetched once on the host, outside the
+# container, so the build itself needs no network; the library is built once into the toolchain's cache.
+SDL_VERSION = '3.4.18'
+SDL_SHA256 = '9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3'
+SDL_URL = f'https://github.com/libsdl-org/SDL/releases/download/release-{SDL_VERSION}/SDL3-{SDL_VERSION}.tar.gz'
+SDL_ARCHIVE = ROOT / 'build/web/downloads' / f'SDL3-{SDL_VERSION}.tar.gz'
+SDL_ARCHIVE_INSIDE = Path('/sdl3.tar.gz')
+SDL_PREFIX = Path('/emsdk/upstream/emscripten/cache') / f'midas-sdl3-{SDL_VERSION}'
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with open(path, 'rb') as stream:
+        for block in iter(lambda: stream.read(1 << 20), b''):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def fetch_sdl(archive=SDL_ARCHIVE):
+    """The pinned SDL archive on the host: the file already there when its hash is the pin's, else
+    downloaded and checked."""
+    if archive.is_file() and file_sha256(archive) == SDL_SHA256:
+        return archive
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    with urllib.request.urlopen(SDL_URL, timeout=120) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != SDL_SHA256:
+        raise ValueError('Download SHA256 mismatch: ' + SDL_URL)
+    archive.write_bytes(data)
+    return archive
+
+
+def build_sdl(output, jobs, archive=SDL_ARCHIVE_INSIDE, prefix=SDL_PREFIX):
+    """SDL for the browser under PREFIX, built from ARCHIVE unless a build of this pin is there."""
+    stamp = prefix / 'midas-sdl3.sha256'
+    if (prefix / 'lib/libSDL3.a').is_file() and stamp.is_file() and stamp.read_text() == SDL_SHA256:
+        return prefix
+    if file_sha256(archive) != SDL_SHA256:
+        raise ValueError(f'{archive} is not SDL {SDL_VERSION}\'s pinned archive')
+    source, build = Path('/tmp/midas-sdl3-src'), Path('/tmp/midas-sdl3-build')
+    for folder in (source, build, prefix):
+        shutil.rmtree(folder, ignore_errors=True)
+    source.mkdir(parents=True)
+    run_logged(['tar', '-xzf', str(archive), '-C', str(source), '--strip-components=1'], output / 'sdl-unpack.log')
+    run_logged(['emcmake', 'cmake', '-S', str(source), '-B', str(build), '-DCMAKE_BUILD_TYPE=Release',
+                '-DSDL_SHARED=OFF', '-DSDL_STATIC=ON', '-DSDL_TESTS=OFF', '-DSDL_EXAMPLES=OFF',
+                '-DSDL_PTHREADS=OFF', '-DCMAKE_INSTALL_PREFIX=' + str(prefix)], output / 'sdl-configure.log')
+    run_logged(['cmake', '--build', str(build), '--parallel', str(jobs)], output / 'sdl-build.log', timeout=900)
+    run_logged(['cmake', '--install', str(build)], output / 'sdl-install.log')
+    shutil.copyfile(source / 'LICENSE.txt', prefix / 'LICENSE.txt')
+    stamp.write_text(SDL_SHA256)
+    return prefix
 
 
 def copy_runtime_notices(output):
@@ -17,8 +74,7 @@ def copy_runtime_notices(output):
              'system/lib/libcxx/LICENSE.TXT', 'system/lib/libcxxabi/LICENSE.TXT',
              'system/lib/compiler-rt/LICENSE.TXT']
     text = '\n\n'.join(name + '\n' + (sdk / name).read_text(encoding='utf-8') for name in names)
-    sdl = sdk / 'cache/ports/sdl2/SDL-release-2.32.10/LICENSE.txt'
-    text += '\n\nSDL2 2.32.10\n' + sdl.read_text(encoding='utf-8')
+    text += f'\n\nSDL {SDL_VERSION}\n' + (SDL_PREFIX / 'LICENSE.txt').read_text(encoding='utf-8')
     (output / 'runtime-notices.txt').write_text(text, encoding='utf-8')
 
 
@@ -49,7 +105,8 @@ def inside(options):
                     '--parallel', str(options.jobs)], output / 'build.log')
         return 0
     video = options.mode == 'video'
-    run_logged(['emcmake', 'cmake', '-S', str(ROOT), '-B', str(output),
+    sdl = ['-DSDL3_WEB_ROOT=' + str(build_sdl(output, options.jobs))] if video else []
+    run_logged(['emcmake', 'cmake', '-S', str(ROOT), '-B', str(output), *sdl,
                 '-DCMAKE_BUILD_TYPE=Release', '-DGE_ROMDATA_FALLBACK=OFF',
                 '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON',
                 '-DGE_WEB_LINK_OPT=' + str(options.link_opt),
@@ -89,8 +146,7 @@ def outside(options):
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if inspected.returncode:
         run_logged(['docker', 'pull', image], output / 'sdk-pull.log')
-    command = ['docker', 'run', '--rm', '-e', 'BINARYEN_CORES=4',
-               '--network=' + ('bridge' if options.mode == 'video' else 'none'),
+    command = ['docker', 'run', '--rm', '-e', 'BINARYEN_CORES=4', '--network=none',
                '--mount', f'type=bind,source={ROOT},target=/src,readonly',
                '--mount', f'type=bind,source={output},target=/out',
                '--mount', f'type=volume,source={cache},target=/emsdk/upstream/emscripten/cache',
@@ -99,6 +155,8 @@ def outside(options):
                  'GITHUB_REF_NAME', 'SOURCE_DATE_EPOCH', 'MIDAS_BUILD_TIME_UTC'):
         if os.environ.get(name):
             command.extend(['-e', name + '=' + os.environ[name]])
+    if options.mode == 'video':
+        command.extend(['--mount', f'type=bind,source={fetch_sdl()},target={SDL_ARCHIVE_INSIDE},readonly'])
     if options.smoke:
         rom = Path(options.rom).resolve()
         if not rom.is_file():

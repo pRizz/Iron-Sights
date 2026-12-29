@@ -525,6 +525,29 @@ extern s32 portPresetTimeText(s32 folder, s32 level, s32 preset, char *out, s32 
 extern s32 portBestTimeHundredths(void);   /* video.c; weak 0 */
 s32 portDifficultyPreset(void);
 static s32 port_filesel_options_selected = FALSE; /* OPTIONS clicked: menu change at the end of the tick */
+/* FORK-148, UPS-004: here, beside the boxes and the flag it reads. UPS-002 had carried it in
+ * ups_menus_front.c, which has copies of both that nothing fills, so the page was never told
+ * the file screen was up and never showed Import Save and Export Save. */
+#ifdef GE_WEB
+/* Browser hit targets follow the native labels, including their enlarged boxes.
+ * Only the idle four-file screen can offer transfer, never a mission or modal. */
+f32 frontWebFileMenuMetric(s32 metric)
+{
+    struct rectbbox *bound;
+    if (current_menu != MENU_FILE_SELECT || menu_update != MENU_INVALID ||
+        maybe_prev_menu != MENU_INVALID || port_filesel_options_selected || port_filesel_whatsnew_selected ||
+        folder_selected_for_deletion >= 0 || folder_selection_screen_option_icon || portDlgIsOpen()) return 0;
+    if (metric == 0) return port_filesel_btn_bound[PORT_FSBTN_IMPORT].right > 0;
+    if (metric < 1 || metric > 8) return 0;
+    bound = &port_filesel_btn_bound[metric <= 4 ? PORT_FSBTN_IMPORT : PORT_FSBTN_EXPORT];
+    switch ((metric - 1) % 4) {
+    case 0: return bound->left / (f32)viGetX();
+    case 1: return bound->up / (f32)viGetY();
+    case 2: return (bound->right - bound->left) / (f32)viGetX();
+    default: return (bound->down - bound->up) / (f32)viGetY();
+    }
+}
+#endif
 
 //D:8002ABE4
 struct mission_folder_setup mission_folder_setup_entries[] = {

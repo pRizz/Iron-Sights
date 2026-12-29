@@ -1,0 +1,13 @@
+# Functions of the browser build that call a pause and that the link is told
+# never pause (-sASYNCIFY_REMOVE, cmake/emscripten.cmake), so neither they nor
+# their callers are instrumented for it (FORK-130, and UPS-004 of FORK-148).
+# scripts/port/web_asyncify.py reads this list too: a function here stops
+# counting as a way to a pause, and the check fails when one is not in the
+# runtime or no longer calls a pause itself. A pause that really happened in
+# one would trap (the link keeps asyncify-asserts), never resume in the wrong
+# place. Only a function whose pause is switched off for the whole run belongs
+# here, and a wait that can happen gets its call made direct instead. A line
+# has no semicolon: CMake reads the file as a list.
+#
+# function | why it never pauses
+SDL_SYS_DelayNS | SDL's delay pauses only with SDL_EMSCRIPTEN_ASYNCIFY on, and main turns it off at override priority before SDL's first call (portWebSwapYield, port/web/lifecycle.c), after which the delay waits without leaving the game

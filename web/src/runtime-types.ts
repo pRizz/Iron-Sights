@@ -24,9 +24,10 @@ export type GameFS = {
 };
 
 export type GameModule = {
-    // The audio output publishes its context here, as SDL's fallback also does;
-    // touch gestures must resume it directly when WebKit suppresses compatibility
-    // mouse events.
+    // The audio output publishes its context here, under the name the page has
+    // always read: the worklet's (port/web/audio_output.js) or, without one, SDL3's
+    // own (port/web/audio_output.c). Touch gestures must resume it directly when
+    // WebKit suppresses compatibility mouse events.
     SDL2?: { audioContext?: AudioContext };
     FS: GameFS;
     IDBFS: unknown;

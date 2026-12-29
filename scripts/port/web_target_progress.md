@@ -665,6 +665,15 @@ WEB-006 compatibility and mission/effect coverage.
 
 ## WEB-006 | 2026-10-24 | Browser compatibility and polish
 
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004), 2026-12-29:** the
+browser build links SDL 3.4.18 in place of the toolchain's SDL2 port, with
+upstream 1.1.0's Core commit under it. What changed and what was checked
+is in FORK-024 (the build, the page, the save `midas.sav`, fullscreen),
+FORK-041 (the sound's pump, kept on the game's thread) and FORK-130 (the
+pauses and the Render ms beside `main`). Nothing is deployed from the
+branch. Still to do there: the owner's sitting on the laptop and the
+tablet (touch, a controller, the sound by ear).
+
 **Pauses by direct calls (FORK-130), 2026-12-19:** the link instrumented
 1,842 of the runtime's 3,727 functions for Asyncify's pauses, the
 display-list interpreter among them, because it must assume a pause under

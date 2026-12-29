@@ -1470,6 +1470,9 @@ static void portAudioLockedTick(s32 force);
 #else
 #define portAudioLocked() 0
 #endif
+#ifdef __EMSCRIPTEN__
+static void portWebAudioPump(s32 force); /* ../web/audio_bridge.inl (FORK-041) */
+#endif
 
 /** pcsched.c, each time currentFrameCounter advances: the field tick the frames lock to. */
 void portAudioFieldTick(void)
@@ -1482,6 +1485,9 @@ void portAudioFieldTick(void)
         portAudioLockedTick(0);
         return;
     }
+#endif
+#ifdef __EMSCRIPTEN__
+    portWebAudioPump(0); /* FORK-041: a page has no threads, so the game's thread mixes each field's frame */
 #endif
     SDL_LockSpinlock(&s_FieldLock);
     s_FieldTick = now;
@@ -1640,6 +1646,10 @@ static void portAudioRenderFrame(Acmd *cmdList, s16 *frameBuf, u32 samples, s32 
     SDL_BroadcastCondition(s_FrameCond);
     SDL_UnlockMutex(s_FrameMtx);
 }
+
+#ifdef __EMSCRIPTEN__
+#include "../web/audio_bridge.inl" /* FORK-041: the browser's pump, in place of ge-audio */
+#endif
 
 /* Render one mixer frame without opening or queuing to an SDL device. The
  * music exporter runs before the game loop, with no gameplay/SFX clients, and
@@ -1893,6 +1903,16 @@ s32 portAudioWaitFrames(u32 n)
         return 1;
     }
 #endif
+#ifdef __EMSCRIPTEN__
+    /* FORK-041: no ge-audio in a page; the frames are mixed here, as the old portAudioPumpForce did */
+    if (alGlobals == NULL || alGlobals->drvr.head == NULL) {
+        return 0;
+    }
+    for (; n != 0; n--) {
+        portWebAudioPump(1);
+    }
+    return 1;
+#endif
     if (s_Thread == NULL || n == 0 || SDL_GetCurrentThreadID() == SDL_GetThreadID(s_Thread)) {
         return 0;
     }
@@ -2018,6 +2038,11 @@ void portAudioThreadStart(void)
     }
     s_StatWindowTick = SDL_GetTicks();
     SDL_SetAtomicInt(&s_Quit, 0);
+#ifdef __EMSCRIPTEN__
+    if (portWebAudioOwnsFrames()) {
+        return; /* FORK-041: a page has no threads; portAudioFieldTick mixes (../web/audio_bridge.inl) */
+    }
+#endif
     s_Thread = SDL_CreateThread(portAudioThread, "ge-audio", NULL);
     if (s_Thread == NULL) {
         portConLogf("ge: audio: WARNING - the audio thread failed to start (%s), the game is silent\n", SDL_GetError());
@@ -2071,6 +2096,9 @@ void portAudioStateReset(void)
 
     portAudioSoftReset();
     s_Stalled = 0;
+#ifdef __EMSCRIPTEN__
+    portWebAudioPumpReset(); /* FORK-041: the pump's queue and pacing, as before ge-audio */
+#endif
     if (ran) {
         portAudioThreadStart();
     }

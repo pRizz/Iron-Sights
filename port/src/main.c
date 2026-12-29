@@ -554,7 +554,13 @@ static volatile s32 sSoftResets;
 /** From the top of a game frame only (no port lock held): back to main. */
 void portSoftResetJump(void)
 {
+#ifdef __EMSCRIPTEN__
+    /* FORK-130, UPS-004: main sets no jump in a page (below), and a soft reset is
+     * never pending there: softreset.c finds no ge.snap and reports it unavailable. */
+    abort();
+#else
     longjmp(sSoftResetJmp, 1);
+#endif
 }
 
 #ifndef GE_VIDEO
@@ -650,6 +656,12 @@ int main(int argc, char **argv)
         extern void portConInit(void);
         portConInit();
     }
+#if defined(__EMSCRIPTEN__) && defined(GE_VIDEO)
+    { /* FORK-130, UPS-004: SDL's own pauses off before SDL's first call (port/web/lifecycle.c) */
+        extern s32 portWebSwapYield(void);
+        portWebSwapYield();
+    }
+#endif
 #if defined(GE_TVOS) && defined(GE_VIDEO)
     { /* TV-004: GE_TVOS_LOG, a device run's log file, from the root's lines on */
         extern void portTvosOpenLog(void);
@@ -778,7 +790,16 @@ int main(int argc, char **argv)
      * frame): the game globals are put back to their boot values and the
      * boot runs again from the cart on - the window, GL, audio and input
      * stay up (softreset.c, docs/port/soft-reset.md) */
+#ifdef __EMSCRIPTEN__
+    /* FORK-130, UPS-004: no setjmp in a page. Emscripten makes every later call of
+     * a function that calls setjmp a call through a pointer, and the build's pause
+     * instrumentation covers direct calls only (cmake/emscripten.cmake): the whole
+     * game runs under main. The soft reset is Windows only (softreset.c), so
+     * nothing jumps back here. */
+    if (0)
+#else
     if (setjmp(sSoftResetJmp) != 0)
+#endif
     {
 
         sSoftResets++;

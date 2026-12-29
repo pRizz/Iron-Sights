@@ -107,9 +107,10 @@ try {
             await page.evaluate(() => globalThis.midasSawNoGamepads),
             'The unsupported-gamepad regression path was not exercised',
         );
-    const campaign = first.files.find((file) => file.path === 'Data/Saves/eeprom.bin');
-    assert.ok(campaign, 'The actual game did not create its campaign EEPROM');
-    assert.equal(Buffer.from(campaign.data, 'base64').length, 512);
+    // Upstream 1.1.0's save (FORK-148): a text file with a heading for each folder it holds.
+    const campaign = first.files.find((file) => file.path === 'Data/Saves/midas.sav');
+    assert.ok(campaign, 'The actual game did not create its campaign save');
+    assert.match(Buffer.from(campaign.data, 'base64').toString(), /^[ \t]*\[folder[1-4]\]/m);
     assert.ok(
         first.files.some((file) => file.path === 'Data/Profiles/Web.Audit!.geprofile'),
         'Native profile did not save',

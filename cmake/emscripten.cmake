@@ -23,6 +23,7 @@ option(GE_WEB_ASYNCIFY_INDIRECT "Instrument every function for the browser's pau
 # web_build.py --assertions, is the build to reproduce one with, and names
 # a failed check, a bad function pointer and a pause through an import.
 option(GE_WEB_ASSERTIONS "Link the browser runtime with Emscripten's assertions, as before FORK-130" OFF)
+set(SDL3_WEB_ROOT "" CACHE PATH "Prefix holding include/SDL3 and lib/libSDL3.a built for the browser (web_build.py)")
 add_compile_definitions(GE_WEB=1 strtol=ge_strtol)
 set_source_files_properties(src/str.c PROPERTIES
     COMPILE_DEFINITIONS "toupper=ge_n64_toupper;isdigit=ge_n64_isdigit;isalpha=ge_n64_isalpha;isspace=ge_n64_isspace")
@@ -59,6 +60,12 @@ function(midas_web_sources source_variable)
     # These TUs synthesize segments; Wasm's assembler has no native -Wa,-I path.
     set_source_files_properties(port/src/segments.c port/src/ramrom_data.c
         port/src/port_weapon_images.c PROPERTIES COMPILE_OPTIONS "")
+    # UPS-004 (FORK-148): upstream's serve list declares every table as bytes
+    # (port/generated/cdata_tables.h), and the browser's prototypes header brings
+    # in bondtypes.h, which declares three of them as records. The file calls
+    # nothing that header declares, so it is compiled without it.
+    set_source_files_properties(port/src/romdata_tables.c PROPERTIES
+        COMPILE_DEFINITIONS GE_WEB_PROTOTYPE_SCAN)
 endfunction()
 
 function(midas_web_assets source_variable)
@@ -97,6 +104,25 @@ function(midas_web_target target)
         -sALLOW_MEMORY_GROWTH=1 -Wl,-Map=${CMAKE_BINARY_DIR}/ProjectMidas.map)
     if(NOT GE_WEB_ASYNCIFY_INDIRECT)
         target_link_options(${target} PRIVATE -sASYNCIFY_IGNORE_INDIRECT=1)
+        # FORK-130, UPS-004 (FORK-148): functions the link is told never
+        # pause, each with its reason in scripts/port/web_asyncify_removed.txt.
+        # SDL3 can wait (SDL_Delay) in far more of its functions than SDL2 could,
+        # which instrumented 505 functions where SDL2's build had 163; with SDL's
+        # delay named here it is 145. The pause check (web_asyncify.py) reads the
+        # same file, and the kept asyncify-asserts trap a pause in one of them.
+        # -DGE_WEB_ASYNCIFY_INDIRECT=ON instruments every function, these too.
+        set(removed_list ${CMAKE_SOURCE_DIR}/scripts/port/web_asyncify_removed.txt)
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${removed_list})
+        file(STRINGS ${removed_list} removed_lines REGEX "^[A-Za-z_]")
+        set(removed_names "")
+        foreach(line IN LISTS removed_lines)
+            string(REGEX REPLACE " \\|.*$" "" name "${line}")
+            list(APPEND removed_names ${name})
+        endforeach()
+        if(removed_names)
+            list(JOIN removed_names "," removed_joined)
+            target_link_options(${target} PRIVATE -sASYNCIFY_REMOVE=${removed_joined})
+        endif()
     endif()
     if(GE_WEB_ASSERTIONS)
         target_link_options(${target} PRIVATE -sASSERTIONS=1)
@@ -106,8 +132,15 @@ function(midas_web_target target)
     endif()
     if(GE_VIDEO)
         midas_shader_border(${target})
-        target_compile_options(${target} PRIVATE --use-port=sdl2)
-        target_link_options(${target} PRIVATE --use-port=sdl2 -lidbfs.js
+        # SDL3 since UPS-004 (FORK-148): upstream's pinned release, built for the browser
+        # from its source archive by scripts/port/web_build.py, which passes its prefix.
+        # The toolchain's own port (--use-port=sdl3) is an older release.
+        if(NOT EXISTS "${SDL3_WEB_ROOT}/lib/libSDL3.a")
+            message(FATAL_ERROR "SDL3_WEB_ROOT (${SDL3_WEB_ROOT}) has no lib/libSDL3.a: build with python3 scripts/port/web_build.py video")
+        endif()
+        target_include_directories(${target} PRIVATE ${SDL3_WEB_ROOT}/include)
+        target_link_libraries(${target} ${SDL3_WEB_ROOT}/lib/libSDL3.a)
+        target_link_options(${target} PRIVATE -lidbfs.js
             -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2
             --pre-js=${CMAKE_SOURCE_DIR}/port/web/audio_output.js)
         set_target_properties(${target} PROPERTIES LINK_DEPENDS

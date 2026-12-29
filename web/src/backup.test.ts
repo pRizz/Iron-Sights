@@ -34,6 +34,36 @@ describe('save backup boundary', () => {
     await expect(createBackup([file], '')).rejects.toThrow('512 bytes');
   });
 
+  test('round trips the text campaign save beside the cartridge save it was made from', async () => {
+    // Arrange
+    const files: UserFile[] = [
+      { path: 'Data/Saves/eeprom.bin', bytes: new Uint8Array(512) },
+      { path: 'Data/Saves/midas.sav', bytes: new TextEncoder().encode('version=1\n\n  [folder2]\nbond=0\n') },
+    ];
+    // Act
+    const restored = await parseBackup(await createBackup(files, '2026-12-29T00:00:00Z'));
+    // Assert
+    expect(restored).toEqual(files);
+  });
+
+  test.each([
+    ['an empty file', ''],
+    ['a file with no folder', 'version=1\nselected=0\n'],
+    ['a folder the game has not got', '[folder5]\n'],
+    ['a zeroed file', '[folder1]\n\0\0\0'],
+  ])('rejects a campaign save that is %s', async (_name, text) => {
+    // Arrange
+    const file = { path: 'Data/Saves/midas.sav', bytes: new TextEncoder().encode(text) };
+    // Act / Assert
+    await expect(createBackup([file], '')).rejects.toThrow('damaged');
+  });
+
+  test.each(['Data/Saves/midas.sav.bak', 'Data/Saves/midas.sav.tmp', 'Data/Saves/midas.sav.damaged'])(
+    'keeps the save writer\'s own file %s out of a backup', path => {
+      // Arrange / Act / Assert
+      expect(allowedUserPath(path)).toBe(false);
+    });
+
   test('rejects future schema versions', async () => {
     // Arrange
     const raw = JSON.stringify({ format: 'project-midas-saves', version: 2, files: [] });

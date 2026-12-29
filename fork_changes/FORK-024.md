@@ -670,3 +670,72 @@ runtime built from commit `12176e5b`, in headless Chrome, the mouse audit
 passed three runs (the known motion turned Bond 4.0 degrees with and
 without the 250 ms hitch, with raw capture requested) and the Start audit
 two. Each still fails when the page keeps that input from the game.
+
+**On the `upstream-1.1.0` branch (FORK-148, UPS-004 Tasks 1, 2 and 5):** the
+browser build links SDL 3.4.18, built from source by
+`scripts/port/web_build.py` with the pinned toolchain and no threads
+(`-DSDL_PTHREADS=OFF`), where it had taken the toolchain's SDL2 port
+(`--use-port=sdl2`). The tool checks the archive against the SHA-256 the
+Linux build pins, downloads it only when `build/web/downloads` has none
+with that hash, builds the library once into the toolchain's cache volume
+(about 20 seconds) and runs every container without a network.
+`cmake/emscripten.cmake` takes the library from `SDL3_WEB_ROOT` and fails
+the configure without it; `runtime-notices.txt` carries SDL's licence. Six
+functions upstream 1.1.0 calls without a prototype joined
+`port/generated/web_prototypes.json` (211 declarations), since WebAssembly
+refuses a call whose signature differs; `port/src/romdata_tables.c` is
+compiled without that header, because upstream's serve list declares three
+tables as bytes that the header's types declare as records.
+`portInputMouseLocked`, which only the browser's menus call and which was
+lost when upstream broke up `input_pc.c`, is in `port/web/lifecycle.c`,
+whose focus code now calls SDL 3.4.18's internals.
+
+- **The save.** The page keeps and backs up upstream's text save,
+  `Data/Saves/midas.sav`, beside the cartridge save it is made from
+  (`web/src/backup.ts`, `persistent-files.ts`): a backup takes it only
+  when it has no NUL byte and a `[folder1]` to `[folder4]` heading, the
+  desktop backup's rule, and a restore also removes the writer's `.bak`
+  and `.tmp`, so that the game cannot bring back the save before the
+  restored one. A player's storage from before the merge has only
+  `eeprom.bin`: a backup exported from `main`'s build and imported into
+  the branch's came back with `eeprom.bin` unchanged and a whole
+  `midas.sav` of 407 bytes beside it, the game's log saying it had
+  imported the one into the other.
+- **The file screen's buttons.** `frontWebFileMenuMetric`, which tells the
+  page that the file screen is up and where its buttons are, is in
+  `src/game/front.c` again. UPS-002 had carried it into
+  `src/game/ups_menus_front.c` beside copies of two of `front.c`'s
+  variables that nothing sets, so the page was never told and never showed
+  Import Save and Export Save. Those copies, and four more unused ones
+  there, are left for the menus' stage.
+- **Fullscreen.** In a page the game no longer asks SDL for fullscreen.
+  SDL3's own borderless mode, which the branch uses on Windows and Linux,
+  puts the canvas alone in the browser's fullscreen at the player's next
+  key or tap, over the page's buttons and touch controls; that happened
+  whenever `midas.ini` had no `fullscreen=windowed`, as a backup brought
+  from the desktop game has not. `borderless_emulated` in
+  `port/fast3d/gfx_sdl3.cpp` answers true under `__EMSCRIPTEN__`, as it
+  does on the Mac, so the borderless mode only sizes the window, as before
+  SDL3. The page's own fullscreen button is as it was.
+- `scripts/port/test_web_logo.py` expects the logo's pointers in
+  upstream's `PORT_DLPTR` form, and `web/tools/file-menu-save-audit.mjs`
+  and `launcher-game-audit.mjs` look for `midas.sav`.
+
+The runtime is 4,899,489 bytes, where `main`'s is 4,228,675. Checked on
+this laptop (2026-12-29). On the final runtime: `web_build.py video`; the
+type check and the 320 unit tests; `verify:site`; CI's eight site tests in
+headless Chrome (launcher, room, startup, stage, touch, storage,
+filesystem, sampler); with the builder's ROM, the launcher's game audit
+and the file screen's save audit, which fails on the two faults above and
+passes with them fixed, as it does on `main`'s build; `test_web_logo.py`
+and `test_web_logo.sh --web`, `test_web_touch.sh`, `test_web_spike.py`,
+`test_web_prototypes.py`, `test_web_menu_pointer.sh`,
+`test_save_transfer.sh` and `native-backup-audit.ts` with the new save in
+its files. Before the last two fixes, and not run again after them:
+`web_build.py video --callback-types` (455 of 455 units) and `files`. The
+32-bit Windows game is the same in loaded code and data with these changes
+as without (`compare_win32.py commits HEAD WORKTREE`), and the 64-bit gate
+compiles 447, 566 and 519 files with none failed (`narrowing` 0,
+`unprototyped` 1 allowed). `web/tools/runtime-audit.mjs`, which no workflow runs, fails
+the same way on `main`'s build and was left. Nothing was deployed, and no
+tablet, phone, touch screen or controller has played this build.

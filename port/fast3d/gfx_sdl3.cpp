@@ -50,6 +50,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 static SDL_Window* wnd;
 #ifdef __EMSCRIPTEN__
 static bool web_swap_yield = true; /* PERF(FORK-130): the pause after the swap; set in gfx_sdl_init */
+extern "C" int32_t portWebSwapYield(void); /* port/web/lifecycle.c */
 #endif
 static SDL_GLContext ctx;
 /* [display] renderer=gpu (gfx_sdl_renderer_request, before init): the windows
@@ -361,6 +362,14 @@ static bool borderless_emulated(void) {
     /* UPS-002: on macOS the fork's own set_borderless_fullscreen (MAC-002: the
      * system's fullscreen, with borderless_state and the windowed geometry
      * kept) is the borderless path, as it was before SDL3's native one */
+    return true;
+#elif defined(__EMSCRIPTEN__)
+    /* UPS-004: in a page the browser's fullscreen belongs to the page, whose
+     * buttons and touch controls sit outside the canvas. SDL3's native
+     * borderless would put the canvas alone in the browser's fullscreen at the
+     * player's next key or tap whenever midas.ini has no fullscreen=windowed
+     * (a backup brought from the desktop game), and hide all of them. The
+     * emulation only sizes the window, as before SDL3. */
     return true;
 #else
     return borderless_knob() != 0;
@@ -1054,6 +1063,14 @@ extern "C" int portConIsOpen(void);       /* port_console.c */
  * screen; else the main window's size, cascaded from its top-left; a known
  * display with a lost position centres there. */
 static void pw_create(int i, const GfxPlayerWindowGeom *g) {
+#ifdef __EMSCRIPTEN__
+    /* FORK-130, UPS-004: no player window in a page. SDL3 would give a second
+     * window the page's one canvas, and the window's swap is compiled out there
+     * (gfx_sdl_player_present_swap). */
+    (void) i;
+    (void) g;
+    return;
+#endif
     int w = 0, h = 0, mx = 100, my = 100;
     SDL_GetWindowSize(wnd, &w, &h);
     SDL_GetWindowPosition(wnd, &mx, &my);
@@ -1334,6 +1351,15 @@ extern "C" void portRenderThreadStopForExit(void);   /* video.c: the render thre
 extern "C" int portVideoHdrDisplay(void);
 
 static void gfx_sdl_player_present_swap(int idx) {
+#ifdef __EMSCRIPTEN__
+    /* FORK-130, UPS-004: nothing in a page, which opens no player window
+     * (pw_create), so pw[idx].win is never set there. This entry
+     * is called through a pointer, and the shot it takes shares shot_write with
+     * the main window's, whose weapon icon capture pauses for the page
+     * (portIconWorkerCapture): a pause may not sit under a pointer call
+     * (scripts/port/web_asyncify.py). */
+    (void) idx;
+#else
     if (idx < 1 || idx >= PW_MAX || !pw[idx].win) {
         return;
     }
@@ -1349,6 +1375,7 @@ static void gfx_sdl_player_present_swap(int idx) {
     }
 #endif
     SDL_GL_SwapWindow(pw[idx].win);
+#endif
 }
 
 static void gfx_sdl_player_present_end(void) {
@@ -1459,9 +1486,9 @@ static void gfx_sdl_init(const struct GfxWindowInitSettings *set) {
      * pointer, and the build's pause instrumentation covers direct calls only
      * (cmake/emscripten.cmake; -DGE_WEB_ASYNCIFY_INDIRECT=ON instruments
      * every function again). SDL_EMSCRIPTEN_ASYNCIFY=0, the audits' switch,
-     * still takes the pause after the swap away. */
-    web_swap_yield = SDL_GetHintBoolean(SDL_HINT_EMSCRIPTEN_ASYNCIFY, true);
-    SDL_SetHintWithPriority(SDL_HINT_EMSCRIPTEN_ASYNCIFY, "0", SDL_HINT_OVERRIDE);
+     * still takes the pause after the swap away. Since UPS-004 main does this
+     * first, before SDL's first call (port/web/lifecycle.c). */
+    web_swap_yield = portWebSwapYield() != 0;
 #endif
 
     /* SDL2's SDL_HINT_VIDEO_HIGHDPI_DISABLED / SDL_HINT_WINDOWS_DPI_AWARENESS
