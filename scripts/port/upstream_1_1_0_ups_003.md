@@ -18,8 +18,8 @@ folder. The owner played that game on 2026-12-29 and reported no fault
 ([the play](#the-owners-play-of-the-x64-game-2026-12-29)), and the
 Linux packages were built and checked the same day
 ([the packages](#the-linux-packages-2026-12-29)). The stage is done.
-One thing is still the owner's to say: the render time measured beside
-`main`'s x64 game.
+The render time measured beside `main`'s x64 game is not traced, by
+the owner's decision of 2026-12-29.
 
 **What the measuring found** ([What was measured](#what-was-measured)): at
 64 bits the branch is neither design. The merge took upstream's text
@@ -1012,8 +1012,8 @@ settings and played Dam; the picture was looked at.
   still; the Mac test job's condition; the Mac, Apple TV and browser
   tools and packagers, which name SDL2; `test_web_touch.sh`; the guides
   that name the `goldeneye` image.
-- UPS-005: whether the Linux release takes more of SDL3; the render time
-  above, when the back end is replaced.
+- UPS-005: whether the Linux release takes more of SDL3. The render time
+  above is not traced (the owner's decision, 2026-12-29, below).
 - UPS-007: `test_tvos_menu_rows.py`'s condition.
 - UPS-008: whether to keep upstream's slower automatic fire and the solo
   Shoot-Through Fix off by default.
@@ -1164,7 +1164,12 @@ for each architecture, both at once, in 13 minutes (I had guessed 30 to
 The six packages are kept for such a sitting in the worktree's
 `build/ups-linux-packages` (ignored by Git); the build trees are deleted.
 
-**Still the owner's to say:** whether the render time measured beside
-`main`'s x64 game is traced before UPS-005 replaces the back end.
+**The render time is not traced (the owner's decision, 2026-12-29).**
+Asked whether the rise of 0.02 to 0.06 ms a frame measured beside
+`main`'s x64 game is traced before UPS-005 replaces the back end, the
+owner answered: "We are ok not investigating the render-time rise".
+It stays recorded above as the stage's measured cost, and no later
+stage carries it as an open question.
 
-**Next:** UPS-004's plan.
+**Next:** [UPS-004's plan](upstream_1_1_0_ups_004.md), drafted on
+2026-12-29 and waiting for the owner.
