@@ -190,3 +190,12 @@ it too. The 64-bit converter (`port/src/romconv_model_records.c`, FORK-089)
 leaves the texels as the cart has them as well: it had written each word
 reversed, the compiled files' form, which the game's ROM arm would have
 reversed again.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Task 10, 2026-12-29) the
+release workflow fetches SDL's 3.4.18 MinGW package by its SHA-256
+(`SDL3_VERSION`, `SDL3_MINGW_SHA256`) where it fetched SDL2's, its caches
+are keyed by them, the packagers take SDL's licence from
+`third_party/SDL3-3.4.18`, and `scripts/port/release_inputs.py` records
+`sdl3_version` and `sdl3_sha256` in a release's inputs. The Windows and
+Linux build jobs still run on `main` alone, so none of this was run by CI;
+the Windows x64 package was made locally (FORK-094).

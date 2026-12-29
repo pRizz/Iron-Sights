@@ -24,8 +24,11 @@ permissions:
 
 env:
   SEGMENT_DOWNLOAD_TIMEOUT_MINS: 2
-  SDL2_VERSION: 2.30.11
-  SDL2_SHA256: 0590db0a47b564aab92499ed03eaa75db9aee17c371080caa3b05df9d49d9ff9
+  # SDL3 since upstream 1.1.0 (FORK-148, UPS-003): the MinGW package for the Windows builds and
+  # the source archive for the Linux trees, both 3.4.18 as upstream pins, by SHA-256.
+  SDL3_VERSION: 3.4.18
+  SDL3_MINGW_SHA256: 049b9dd711e3fb3f8d84feb998dfec54a75e17cf539c4a80ff4d058d839771cf
+  SDL3_SRC_SHA256: 9c75cf16330322c217dedd2e0609f1124f1b54b8633e763467b4684d0f4334a3
 
 jobs:
   # Three legs on their own runners (FORK-096): the harnesses, the 64-bit
@@ -66,21 +69,45 @@ jobs:
         with:
           path: ${{ runner.temp }}/midas-deps/archives/*.deb
           key: ${{ steps.deps.outputs.cache_key }}
-      # The SDL2 MinGW headers for the Windows x64 gate tree (WIN64-001); the windows
+      # The SDL3 MinGW headers for the Windows x64 gate tree (WIN64-001); the windows
       # job saves the same cached archive.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: third_party/sdl2.tar.gz
-          key: sdl2-mingw-${{ env.SDL2_VERSION }}-${{ env.SDL2_SHA256 }}
+          path: third_party/sdl3.tar.gz
+          key: sdl3-mingw-${{ env.SDL3_VERSION }}-${{ env.SDL3_MINGW_SHA256 }}
       - name: Fetch or verify checksum-pinned SDL input
         run: |
           set -euo pipefail
           mkdir -p third_party
-          if ! test -f third_party/sdl2.tar.gz || ! echo "$SDL2_SHA256  third_party/sdl2.tar.gz" | sha256sum -c - >/dev/null 2>&1; then
-            curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 180 "https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-devel-${SDL2_VERSION}-mingw.tar.gz" --output third_party/sdl2.tar.gz
+          if ! test -f third_party/sdl3.tar.gz || ! echo "$SDL3_MINGW_SHA256  third_party/sdl3.tar.gz" | sha256sum -c - >/dev/null 2>&1; then
+            curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 180 "https://github.com/libsdl-org/SDL/releases/download/release-${SDL3_VERSION}/SDL3-devel-${SDL3_VERSION}-mingw.tar.gz" --output third_party/sdl3.tar.gz
           fi
-          echo "$SDL2_SHA256  third_party/sdl2.tar.gz" | sha256sum -c -
-          tar -xzf third_party/sdl2.tar.gz -C third_party
+          echo "$SDL3_MINGW_SHA256  third_party/sdl3.tar.gz" | sha256sum -c -
+          tar -xzf third_party/sdl3.tar.gz -C third_party
+      # SDL3 for Linux x86_64 (FORK-148, UPS-003): Ubuntu 24.04 has no libsdl3-dev, so the
+      # 64-bit video gate and link trees and the harnesses that open SDL use one built here
+      # from the pinned source archive, kept by its checksum. X11, OpenGL and ALSA only:
+      # nothing here opens a window on a desktop.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: sdl3-linux
+        with:
+          path: ~/sdl3-linux-x86_64
+          key: sdl3-linux-x86_64-tests-${{ env.SDL3_VERSION }}-${{ env.SDL3_SRC_SHA256 }}-v1
+      - name: Build the checksum-pinned SDL3 for Linux x86_64
+        if: steps.sdl3-linux.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 300 "https://github.com/libsdl-org/SDL/releases/download/release-${SDL3_VERSION}/SDL3-${SDL3_VERSION}.tar.gz" --output "$RUNNER_TEMP/sdl3-src.tar.gz"
+          echo "$SDL3_SRC_SHA256  $RUNNER_TEMP/sdl3-src.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/sdl3-src"
+          tar -xzf "$RUNNER_TEMP/sdl3-src.tar.gz" --strip-components=1 -C "$RUNNER_TEMP/sdl3-src"
+          cmake -S "$RUNNER_TEMP/sdl3-src" -B "$RUNNER_TEMP/sdl3-build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/sdl3-linux-x86_64" -DCMAKE_INSTALL_LIBDIR=lib -DSDL_SHARED=ON -DSDL_STATIC=OFF -DSDL_TESTS=OFF -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF -DSDL_WAYLAND=OFF -DSDL_IBUS=OFF -DSDL_FCITX=OFF -DSDL_DBUS=OFF -DSDL_PULSEAUDIO=OFF -DSDL_PIPEWIRE=OFF -DSDL_JACK=OFF -DSDL_SNDIO=OFF -DSDL_CAMERA=OFF -DSDL_X11=ON -DSDL_OPENGL=ON -DSDL_ALSA=ON
+          grep -rqs '^#define SDL_VIDEO_DRIVER_X11 1' "$RUNNER_TEMP"/sdl3-build/include-config-*/build_config/SDL_build_config.h || { echo "SDL3 configured without X11"; exit 1; }
+          cmake --build "$RUNNER_TEMP/sdl3-build" -j"$(nproc)"
+          cmake --install "$RUNNER_TEMP/sdl3-build"
+      - name: Name SDL3's folder for the harnesses and the 64-bit video trees
+        run: echo "SDL3_ROOT_64=$HOME/sdl3-linux-x86_64" >> "$GITHUB_ENV"
       - name: Test gameplay, cache and release tooling without a ROM
         if: matrix.part == 'harnesses'
         run: |
@@ -190,7 +217,9 @@ jobs:
           python3 scripts/port/test_tvos_update.py
           python3 scripts/port/test_tvos_guards.py
           python3 scripts/port/test_glyph_border.py
-          python3 scripts/port/test_tvos_menu_rows.py
+          # Not on the upstream-1.1.0 branch: the Apple TV menu rows are in the carried menu
+          # files there until the Menus stage, UPS-007 (FORK-148), which removes this condition.
+          if [ "$GITHUB_REF" != refs/heads/upstream-1.1.0 ]; then python3 scripts/port/test_tvos_menu_rows.py; fi
           python3 scripts/port/test_rom_leak.py
           python3 scripts/port/test_tvos_no_rom.py
           python3 scripts/port/test_upstream_putback.py
@@ -259,7 +288,7 @@ jobs:
           # gate-video has the RetroAchievements client (FORK-136), so the four checks read its files
           # and a new pointer-only type there fails the last one. gate-mingw stays without it: MinGW's
           # math.h would change what unprototyped --check counts.
-          cmake -S . -B build/lp64/gate-video -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          cmake -S . -B build/lp64/gate-video -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL3_LINUX_ROOT="$SDL3_ROOT_64" -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/lp64/gate-video --target ge_buildinfo
           cmake -S . -B build/lp64/gate-mingw -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           cmake --build build/lp64/gate-mingw --target ge_buildinfo
@@ -274,7 +303,7 @@ jobs:
           cmake --build build/lp64/diag -j"$(nproc)"
           cmake -S . -B build/lp64/lto -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_HEADLESS=ON "-DCMAKE_C_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_CXX_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_EXE_LINKER_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_C_LINKER_LAUNCHER=env;-u;MAKEFLAGS" "-DCMAKE_CXX_LINKER_LAUNCHER=env;-u;MAKEFLAGS"
           LC_ALL=C cmake --build build/lp64/lto --target ge -j"$(nproc)" > build/lp64/lto/lto-build.log 2>&1 || { tail -n 60 build/lp64/lto/lto-build.log; exit 1; }
-          cmake -S . -B build/lp64/lto-video -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON "-DCMAKE_C_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_CXX_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_EXE_LINKER_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_C_LINKER_LAUNCHER=env;-u;MAKEFLAGS" "-DCMAKE_CXX_LINKER_LAUNCHER=env;-u;MAKEFLAGS"
+          cmake -S . -B build/lp64/lto-video -DCMAKE_BUILD_TYPE=Debug -DGE_POINTER_BITS=64 -DGE_VIDEO=ON -DSDL3_LINUX_ROOT="$SDL3_ROOT_64" "-DCMAKE_C_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_CXX_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_EXE_LINKER_FLAGS=-flto=auto -Wlto-type-mismatch" "-DCMAKE_C_LINKER_LAUNCHER=env;-u;MAKEFLAGS" "-DCMAKE_CXX_LINKER_LAUNCHER=env;-u;MAKEFLAGS"
           LC_ALL=C cmake --build build/lp64/lto-video --target ge -j"$(nproc)" > build/lp64/lto-video/lto-build.log 2>&1 || { tail -n 60 build/lp64/lto-video/lto-build.log; exit 1; }
           python3 scripts/port/lp64_lto.py check build/lp64/lto/lto-build.log build/lp64/lto-video/lto-build.log
 
@@ -382,22 +411,22 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: restore-sdl
         with:
-          path: third_party/sdl2.tar.gz
-          key: sdl2-mingw-${{ env.SDL2_VERSION }}-${{ env.SDL2_SHA256 }}
+          path: third_party/sdl3.tar.gz
+          key: sdl3-mingw-${{ env.SDL3_VERSION }}-${{ env.SDL3_MINGW_SHA256 }}
       - name: Fetch or verify checksum-pinned SDL input
         run: |
           set -euo pipefail
           mkdir -p third_party
-          if ! test -f third_party/sdl2.tar.gz || ! echo "$SDL2_SHA256  third_party/sdl2.tar.gz" | sha256sum -c - >/dev/null 2>&1; then
-            curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 180 "https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-devel-${SDL2_VERSION}-mingw.tar.gz" --output third_party/sdl2.tar.gz
+          if ! test -f third_party/sdl3.tar.gz || ! echo "$SDL3_MINGW_SHA256  third_party/sdl3.tar.gz" | sha256sum -c - >/dev/null 2>&1; then
+            curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 180 "https://github.com/libsdl-org/SDL/releases/download/release-${SDL3_VERSION}/SDL3-devel-${SDL3_VERSION}-mingw.tar.gz" --output third_party/sdl3.tar.gz
           fi
-          echo "$SDL2_SHA256  third_party/sdl2.tar.gz" | sha256sum -c -
-          tar -xzf third_party/sdl2.tar.gz -C third_party
+          echo "$SDL3_MINGW_SHA256  third_party/sdl3.tar.gz" | sha256sum -c -
+          tar -xzf third_party/sdl3.tar.gz -C third_party
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.restore-sdl.outputs.cache-hit != 'true'
         with:
-          path: third_party/sdl2.tar.gz
-          key: sdl2-mingw-${{ env.SDL2_VERSION }}-${{ env.SDL2_SHA256 }}
+          path: third_party/sdl3.tar.gz
+          key: sdl3-mingw-${{ env.SDL3_VERSION }}-${{ env.SDL3_MINGW_SHA256 }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: inputs.clean_build != true
         with:
@@ -439,7 +468,7 @@ jobs:
           MIDAS_CLEAN_BUILD: ${{ inputs.clean_build == true }}
         run: |
           python3 scripts/port/sentry_tools.py stage --source build/sentry-runtime --destination build_win
-          python3 scripts/port/package_windows.py --build build_win --output dist --sdl-license third_party/SDL2-${SDL2_VERSION}/LICENSE.txt
+          python3 scripts/port/package_windows.py --build build_win --output dist --sdl-license third_party/SDL3-${SDL3_VERSION}/LICENSE.txt
           python3 scripts/port/release_inputs.py --output dist/build-inputs.json
           cp build_win/IronSights.exe dist/IronSights.exe
       - name: Scan the package for a ROM
@@ -501,22 +530,22 @@ jobs:
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: restore-sdl
         with:
-          path: third_party/sdl2.tar.gz
-          key: sdl2-mingw-${{ env.SDL2_VERSION }}-${{ env.SDL2_SHA256 }}
+          path: third_party/sdl3.tar.gz
+          key: sdl3-mingw-${{ env.SDL3_VERSION }}-${{ env.SDL3_MINGW_SHA256 }}
       - name: Fetch or verify checksum-pinned SDL input
         run: |
           set -euo pipefail
           mkdir -p third_party
-          if ! test -f third_party/sdl2.tar.gz || ! echo "$SDL2_SHA256  third_party/sdl2.tar.gz" | sha256sum -c - >/dev/null 2>&1; then
-            curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 180 "https://github.com/libsdl-org/SDL/releases/download/release-${SDL2_VERSION}/SDL2-devel-${SDL2_VERSION}-mingw.tar.gz" --output third_party/sdl2.tar.gz
+          if ! test -f third_party/sdl3.tar.gz || ! echo "$SDL3_MINGW_SHA256  third_party/sdl3.tar.gz" | sha256sum -c - >/dev/null 2>&1; then
+            curl --fail --silent --show-error --location --retry 2 --connect-timeout 15 --max-time 180 "https://github.com/libsdl-org/SDL/releases/download/release-${SDL3_VERSION}/SDL3-devel-${SDL3_VERSION}-mingw.tar.gz" --output third_party/sdl3.tar.gz
           fi
-          echo "$SDL2_SHA256  third_party/sdl2.tar.gz" | sha256sum -c -
-          tar -xzf third_party/sdl2.tar.gz -C third_party
+          echo "$SDL3_MINGW_SHA256  third_party/sdl3.tar.gz" | sha256sum -c -
+          tar -xzf third_party/sdl3.tar.gz -C third_party
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: steps.restore-sdl.outputs.cache-hit != 'true'
         with:
-          path: third_party/sdl2.tar.gz
-          key: sdl2-mingw-${{ env.SDL2_VERSION }}-${{ env.SDL2_SHA256 }}
+          path: third_party/sdl3.tar.gz
+          key: sdl3-mingw-${{ env.SDL3_VERSION }}-${{ env.SDL3_MINGW_SHA256 }}
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: inputs.clean_build != true
         with:
@@ -558,7 +587,7 @@ jobs:
           MIDAS_CLEAN_BUILD: ${{ inputs.clean_build == true }}
         run: |
           python3 scripts/port/sentry_tools.py stage --arch x64 --source build/sentry-runtime-x64 --destination build_win64
-          python3 scripts/port/package_windows.py --arch x64 --build build_win64 --output dist --sdl-license third_party/SDL2-${SDL2_VERSION}/LICENSE.txt
+          python3 scripts/port/package_windows.py --arch x64 --build build_win64 --output dist --sdl-license third_party/SDL3-${SDL3_VERSION}/LICENSE.txt
           python3 scripts/port/release_inputs.py --arch x64 --output dist/windows-x64-build-inputs.json
       - name: Scan the package for a ROM
         # TV-005 Task 3 (its decision 2): a ROM in a player package fails here,
@@ -799,6 +828,9 @@ jobs:
   # then skipped; .github/workflows/retry-unclaimed-jobs.yml runs it again
   # (FORK-139).
   macos-arm64-tests:
+    # Not on the upstream-1.1.0 branch: the Mac and Apple TV trees still name SDL2 there, and
+    # moving them to SDL3 is UPS-004 (FORK-148), which removes this line.
+    if: github.ref != 'refs/heads/upstream-1.1.0'
     runs-on: macos-26
     concurrency:
       group: native-${{ github.ref }}-macos-arm64-tests

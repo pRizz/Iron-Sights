@@ -28,7 +28,7 @@ if __name__ == "__main__":
               compiler_cpp=command(triple+"-g++","--version"),
               cmake=command("cmake","--version"), python=platform.python_version(),
               rom="No ROM used to compile or package; supplied by the player at runtime",
-              sdl2_version=os.environ["SDL2_VERSION"],sdl2_sha256=os.environ["SDL2_SHA256"],
+              sdl3_version=os.environ["SDL3_VERSION"],sdl3_sha256=os.environ["SDL3_MINGW_SHA256"],
               workflow=".github/workflows/windows-release.yml",
               generated_icons="Prepared on the player's Windows PC; not embedded in the release")
     info["sentry"] = json.loads(Path(build, "sentry-build.json").read_text())

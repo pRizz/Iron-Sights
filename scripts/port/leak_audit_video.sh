@@ -6,7 +6,7 @@
 #
 # Inside midas-linux-release, with the worktree at /src and the ROM read-only:
 #   bash scripts/port/leak_audit_video.sh <exe> <log-dir> 'name|frames|VAR=value ...' ...
-# The executable's folder must hold lib/libSDL2-2.0.so.0 and Data/.
+# The executable's folder must hold lib/libSDL3.so.0 and Data/.
 set -uo pipefail
 exe=$(realpath "$1"); logs=$(realpath -m "$2"); shift 2
 rom=${GE_ROM:-/rom/baserom.u.z64}

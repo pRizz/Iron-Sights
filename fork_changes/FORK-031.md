@@ -388,3 +388,27 @@ setup window SDL3's headers on Linux. FORK-089 has the recipe and the
 names. No Linux game was linked or packaged from the branch:
 `linux_build.py` and `package_linux.py` are still on SDL2 there (UPS-003
 Task 10). The text above describes `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Task 10, 2026-12-29) the
+Linux build and package tools name SDL3, as upstream 1.1.0's code needs.
+`scripts/port/linux_build.py` builds SDL 3.4.18 from the source archive
+upstream pins (SHA-256 `9c75cf16...34a3`, the one the root `Dockerfile`
+checks), installs it to `lib` at either width, passes
+`-DSDL3_LINUX_ROOT`, copies `lib/libSDL3.so.0` and writes
+`SDL3-LICENSE.txt`. The switches are this fork's X11-only set carried to
+SDL3's names (no Wayland, PipeWire, PulseAudio or camera; X11 loaded at
+run time), with SDL3's Vulkan and GPU parts built at x86_64 only, as in the
+development image; whether the release should take more of SDL3 is asked
+at UPS-005, when upstream's SDL_GPU renderer arrives.
+`scripts/port/package_linux.py` lists `libSDL3.so.0` and
+`SDL3-LICENSE.txt`, `steamdeck_run.sh` and the two `START-HERE` texts say
+SDL3, and both release Dockerfiles add `libxtst-dev`, which SDL3's X11
+driver looks for. `test_linux_build.py`, `test_native_tool_launchers.py`
+and, in the branch's image, the bundling case of `test_distribution.py`
+pass. Not done: no Linux package was built from the branch. The build
+fetches the Sentry SDK's source, the AppImage runtime and its licence, and
+the release images need the new package, none of which the stage's plan
+names as a download; CI's Linux jobs run on `main` alone. The Linux
+x86_64 game with video and the 32-bit comparison game were built and run
+in the branch's development images (FORK-089). The text above describes
+`main`.

@@ -63,3 +63,26 @@ against 6.5 to 9.8 minutes for the unqueued runs before: `tests
 The harnesses leg is now the critical path; the Windows and Sentry chain
 ends at 2.4 minutes. One run, so the runner's speed (about 1.5 times
 between runners) is not averaged out.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Task 10, 2026-12-29) the
+test job builds SDL3 for Linux x86_64 itself, since Ubuntu 24.04 has no
+`libsdl3-dev`: the 3.4.18 source archive by its SHA-256
+(`SDL3_SRC_SHA256`), with X11, OpenGL and ALSA only, cached by that
+checksum, and named to the 64-bit video gate and link trees by
+`-DSDL3_LINUX_ROOT`. `scripts/port/ci_dependencies.py`'s `tests` profile
+lists the X11, OpenGL, ALSA and udev headers that `libsdl2-dev` used to
+bring. Two things are skipped on this branch alone, each with a comment
+naming the stage that removes the condition: the Mac test job, whose trees
+still name SDL2 (UPS-004), and `test_tvos_menu_rows.py`, whose rows are in
+the carried menu files (UPS-007). Every command of the harness leg and
+the link leg was first run in the branch's image: all pass but that test
+and five commands that ask git about the checkout, which the image's git
+cannot read from a linked worktree and which pass with the host's Python
+(`test_fork_inventory.py`, `test_line_endings.py`, one case of
+`test_distribution.py`, `lp64_casts.py check`, `lp64_overlays.py check`).
+That run found the stale link-check list and the unreviewed soft-reset
+site recorded in FORK-089, and `test_native_tool_launchers.py` still
+expecting the Steam Deck launcher to say SDL2. CI itself is started by
+hand on the branch (`gh workflow run windows-release.yml --ref
+upstream-1.1.0`); a run there is in its own concurrency group and cannot
+cancel `main`'s.

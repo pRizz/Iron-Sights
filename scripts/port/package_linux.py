@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNTIME_SOURCE = "dd6cebedcbddde9c82f89b011e8e1d40b6e43868"
 RUNTIME_LICENSE_SHA256 = "aa154fc9070614bbe7921f89db11efd1dba7a1f3a41685958110e2230f9c0ca1"
 SYSTEM_LIBRARIES = re.compile(r"^(ld-linux|lib(c|m|dl|pthread|rt|resolv|util)\.so|libnss_|lib(GL|EGL|GLX|GLdispatch|OpenGL)\.)")
-PLAYER_FILES = ("IronSights", "sentry-crash", "Sentry-LICENSE.txt", "sentry-build.json", "SDL2-LICENSE.txt",
+PLAYER_FILES = ("IronSights", "sentry-crash", "Sentry-LICENSE.txt", "sentry-build.json", "SDL3-LICENSE.txt",
                 "gamecontrollerdb.txt", "gamecontrollerdefault.txt", "midas_ini_help.txt", "Data/shaders_base.txt")
 STEAM_ART = tuple(ROOT / "scripts/port/linux/steam-art" / name for name in ("cover.png", "banner.png", "hero.png", "logo.png"))
 # A library resolved from one of these folders is 32-bit; an x86_64 package never loads one.
@@ -121,7 +121,7 @@ def resolved_libraries(ldd, target):
 def bundle_libraries(build, destination, target):
     system = Path(target.system_libdir)
     roots = [build / "IronSights", build / "sentry-crash", build / "lib/libsentry.so",
-             build / "lib/libSDL2-2.0.so.0", system / "libcurl.so.4",
+             build / "lib/libSDL3.so.0", system / "libcurl.so.4",
              system / "libasound.so.2", system / "libpulse.so.0"]
     paths = {p.name: p for p in roots[2:]}
     for root in roots:

@@ -13,15 +13,21 @@ spec.loader.exec_module(linux_build)
 SOURCE, BUILD, PREFIX, OUTPUT, INCLUDE = (Path(name) for name in ("SOURCE", "BUILD", "PREFIX", "OUTPUT", "INCLUDE"))
 
 # The argument lists linux_build.py passed to run() at f04e0a7, with its paths as placeholders. The
-# game's has one addition since: the RetroAchievements client (RA-005, FORK-136).
+# game's has one addition since: the RetroAchievements client (RA-005, FORK-136). SDL's list and
+# the game's SDL root are SDL3's since upstream 1.1.0 (FORK-148, UPS-003): the same switches,
+# less SDL2's libsamplerate and with SDL3's test library, examples, PipeWire, camera, Vulkan and
+# GPU parts off at 32 bits, installed to lib, where CMakeLists.txt links libSDL3.so from.
 I686_SDL = [
     "cmake", "-S", "SOURCE", "-B", "BUILD", "-DCMAKE_BUILD_TYPE=Release",
     "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
     "-DCMAKE_C_FLAGS=-m32", "-DCMAKE_CXX_FLAGS=-m32", "-DCMAKE_SHARED_LINKER_FLAGS=-m32",
-    "-DCMAKE_INSTALL_PREFIX=PREFIX", "-DCMAKE_INSTALL_LIBDIR=lib/i386-linux-gnu",
-    "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF", "-DSDL_WAYLAND=OFF",
+    "-DCMAKE_INSTALL_PREFIX=PREFIX", "-DCMAKE_INSTALL_LIBDIR=lib",
+    "-DSDL_SHARED=ON", "-DSDL_STATIC=OFF", "-DSDL_TESTS=OFF", "-DSDL_TEST_LIBRARY=OFF",
+    "-DSDL_EXAMPLES=OFF", "-DSDL_WAYLAND=OFF",
     "-DSDL_IBUS=OFF", "-DSDL_FCITX=OFF", "-DSDL_DBUS=OFF", "-DSDL_JACK=OFF",
-    "-DSDL_SNDIO=OFF", "-DSDL_LIBSAMPLERATE=OFF", "-DSDL_X11=ON", "-DSDL_X11_SHARED=ON",
+    "-DSDL_SNDIO=OFF", "-DSDL_PIPEWIRE=OFF", "-DSDL_CAMERA=OFF",
+    "-DSDL_VULKAN=OFF", "-DSDL_GPU=OFF",
+    "-DSDL_X11=ON", "-DSDL_X11_SHARED=ON",
     "-DSDL_OPENGL=ON", "-DSDL_ALSA=ON", "-DSDL_ALSA_SHARED=ON",
     "-DSDL_PULSEAUDIO=ON", "-DSDL_PULSEAUDIO_SHARED=ON"]
 I686_SDK = [
@@ -32,7 +38,7 @@ I686_SDK = [
     "-DCMAKE_BUILD_RPATH=$ORIGIN/lib;$ORIGIN", "-DCMAKE_INSTALL_RPATH=$ORIGIN/lib;$ORIGIN"]
 I686_GAME = [
     "cmake", "-S", str(linux_build.ROOT), "-B", "OUTPUT", "-DCMAKE_BUILD_TYPE=Debug", "-DGE_VIDEO=ON",
-    "-DGE_ROMDATA_FALLBACK=OFF", "-DGE_RETROACHIEVEMENTS=ON", "-DSDL2_LINUX_ROOT=PREFIX",
+    "-DGE_ROMDATA_FALLBACK=OFF", "-DGE_RETROACHIEVEMENTS=ON", "-DSDL3_LINUX_ROOT=PREFIX",
     "-DMIDAS_SENTRY_INCLUDE_DIR=INCLUDE",
     "-DCMAKE_C_COMPILER_LAUNCHER=ccache", "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache"]
 
@@ -86,6 +92,25 @@ class X86_64(unittest.TestCase):
         # Assert
         self.assertIn("-DCMAKE_INSTALL_LIBDIR=lib", arguments)
         self.assertFalse([a for a in arguments if "m32" in a or "i386" in a])
+
+    def test_x86_64_sdl_has_the_gpu_parts_the_32_bit_one_leaves_out(self):
+        # Arrange / Act
+        wide = strings(linux_build.sdl_configure_args("x86_64", SOURCE, BUILD, PREFIX))
+        narrow = strings(linux_build.sdl_configure_args("i686", SOURCE, BUILD, PREFIX))
+        # Assert
+        self.assertIn("-DSDL_VULKAN=ON", wide)
+        self.assertIn("-DSDL_GPU=ON", wide)
+        self.assertIn("-DSDL_GPU=OFF", narrow)
+
+    def test_both_widths_build_sdl3_and_link_it_as_the_game_expects(self):
+        for arch in sorted(linux_build.ARCHITECTURES):
+            # Arrange / Act
+            game = strings(linux_build.game_configure_args(arch, OUTPUT, PREFIX, INCLUDE))
+            # Assert
+            self.assertIn("-DSDL3_LINUX_ROOT=PREFIX", game)
+            self.assertFalse([a for a in game if "SDL2" in a])
+            self.assertEqual(linux_build.ARCHITECTURES[arch].sdl_libdir, "lib")
+        self.assertTrue(linux_build.SDL_VERSION.startswith("3."))
 
     def test_x86_64_sdk_is_not_forced_to_32_bits(self):
         # Arrange / Act

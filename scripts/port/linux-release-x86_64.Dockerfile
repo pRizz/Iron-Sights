@@ -5,6 +5,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates cmake git python3 build-essential \
     libgl-dev libcurl4-openssl-dev libx11-dev libxext-dev \
     libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
-    libxss-dev libasound2-dev libpulse-dev libudev-dev \
+    libxss-dev libxtst-dev libasound2-dev libpulse-dev libudev-dev \
     squashfs-tools patchelf file ccache && rm -rf /var/lib/apt/lists/*
 WORKDIR /src

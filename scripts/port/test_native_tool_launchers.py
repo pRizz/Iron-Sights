@@ -76,8 +76,8 @@ class NativeToolLaunchers(unittest.TestCase):
             shutil.copyfile(ROOT / "scripts/port/steamdeck_run.sh", bundle / "run.sh")
             executable(bundle / "IronSights",
                        'printf "%s\\n" "$PWD" "${LD_LIBRARY_PATH:-system}" "$@"\nexit 7')
-            executable(work / "ldd", "echo 'libSDL2 => not found'" if missing_library
-                       else "echo 'libSDL2 => ./libSDL2-2.0.so.0'")
+            executable(work / "ldd", "echo 'libSDL3 => not found'" if missing_library
+                       else "echo 'libSDL3 => ./libSDL3.so.0'")
             env = dict(os.environ, PATH=str(work) + os.pathsep + os.environ["PATH"])
             env.pop("LD_LIBRARY_PATH", None)
 
@@ -97,7 +97,7 @@ class NativeToolLaunchers(unittest.TestCase):
 
     def test_deck_falls_back_to_system_sdl(self):
         result = self.deck(True)
-        self.assertIn("using the system SDL2", result.stderr)
+        self.assertIn("using the system SDL3", result.stderr)
 
 
 if __name__ == "__main__":

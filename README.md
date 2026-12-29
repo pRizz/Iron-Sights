@@ -679,36 +679,36 @@ The commands below are for a Linux shell. On Windows, run them in WSL:
    ```
 4. Build for Windows (x86):
    ```
-   cmake -B build_win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_MINGW_ROOT=$HOME/sdl2-mingw/SDL2-2.30.11/i686-w64-mingw32
+   cmake -B build_win -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-i686.cmake -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL3_MINGW_ROOT=$HOME/sdl3-mingw/SDL3-3.4.18/i686-w64-mingw32
    cmake --build build_win -j$(nproc)
    ```
 5. Build for Linux:
    ```
-   cmake -B build_pc -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL2_LINUX_ROOT=$HOME/sdl2-linux-i686
+   cmake -B build_pc -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_RETROACHIEVEMENTS=ON -DSDL3_LINUX_ROOT=$HOME/sdl3-linux-i686
    cmake --build build_pc -j$(nproc)
    ```
 6. Optionally, build for Windows x64, the build released as `Iron-Sights-windows-x64.zip`. It has no suspend points; for Sentry reports, build and stage the x64 runtime (`sentry_tools.py build --arch x64`, [crash reporting](scripts/port/crash_reporting.md)) ([the Windows x64 plan](scripts/port/windows_x64_plan.md)).
    ```
-   cmake -B build_win64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DGE_POINTER_BITS=64 -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DGE_RETROACHIEVEMENTS=ON -DSDL2_MINGW_ROOT=$HOME/sdl2-mingw/SDL2-2.30.11/x86_64-w64-mingw32
+   cmake -B build_win64 -DCMAKE_TOOLCHAIN_FILE=cmake/mingw-x86_64.cmake -DGE_POINTER_BITS=64 -DCMAKE_BUILD_TYPE=Debug -DGE_VIDEO=ON -DGE_ROMDATA_FALLBACK=OFF -DGE_RETROACHIEVEMENTS=ON -DSDL3_MINGW_ROOT=$HOME/sdl3-mingw/SDL3-3.4.18/x86_64-w64-mingw32
    cmake --build build_win64 -j$(nproc)
    ```
 
 | Build | Game | Next to it |
 | --- | --- | --- |
 | Windows | `build_win/IronSights.exe` | `SDL3.dll`, the controller files, `Data/` |
-| Windows x64 | `build_win64/IronSights.exe` | `SDL2.dll`, the controller files, `Data/` |
-| Linux | `build_pc/IronSights` | the controller files, `Data/` |
+| Windows x64 | `build_win64/IronSights.exe` | `SDL3.dll`, the controller files, `Data/` |
+| Linux | `build_pc/IronSights` | `libSDL3.so.0`, the controller files, `Data/` |
 
 `-DGE_RETROACHIEVEMENTS=ON` builds the [RetroAchievements](#retroachievements) client, as the released builds have it; leave it out for a game without it.
 
 Working in a Git worktree on Windows? Give each checkout its own `build_win`: `python scripts/port/worktree_build.py` builds the worktree's tree in the container with the main tree's options, and `--install` copies the game into the main checkout's `build_win`. Two checkouts sharing one build tree link each other's objects.
 
-To play, put a copy of `baserom.u.z64` in that build's `Data/` folder. On Windows, copy the whole `build_win` folder somewhere in Windows (from WSL: `explorer.exe build_win`) and run `IronSights.exe` there. The Linux build needs 32-bit SDL2 and OpenGL on the machine that runs it. On Ubuntu or Debian:
+To play, put a copy of `baserom.u.z64` in that build's `Data/` folder. On Windows, copy the whole `build_win` folder somewhere in Windows (from WSL: `explorer.exe build_win`) and run `IronSights.exe` there. The Linux build has its SDL3 beside it and needs 32-bit OpenGL and the X11 and ALSA libraries SDL3 loads on the machine that runs it. On Ubuntu or Debian:
 
 ```
 sudo dpkg --add-architecture i386
 sudo apt update
-sudo apt install libsdl2-2.0-0:i386 libgl1:i386
+sudo apt install libgl1:i386 libx11-6:i386 libxext6:i386 libxcursor1:i386 libxfixes3:i386 libxi6:i386 libxrandr2:i386 libxss1:i386 libxtst6:i386 libasound2:i386
 ```
 
 ## Known issues
@@ -751,7 +751,7 @@ Iron Sights builds on [Project Midas](https://github.com/murkantor/Project-Midas
 - [GE Plus](https://github.com/Joshua-1248/GoldenEye-007-Plus) by Joshua
 - *The DOOM III Network Architecture* by J.M.P. van Waveren (id Software, 2006)
 - Fast3D renderer by Emill and MaikelChan (MIT)
-- [SDL2](https://github.com/libsdl-org/SDL) and [glad](https://github.com/Dav1dde/glad)
+- [SDL3](https://github.com/libsdl-org/SDL) and [glad](https://github.com/Dav1dde/glad)
 - [SDL_GameControllerDB](https://github.com/mdqinc/SDL_GameControllerDB)
 - [ENet](https://github.com/lsalzman/enet)
 - [xdelta3](https://github.com/jmacd/xdelta)

@@ -388,7 +388,7 @@ class Distribution(unittest.TestCase):
             # Arrange: a fake tree and system folder of ELF64 files; ldd, strip and patchelf stood in for.
             root=Path(folder);build=root/"build";system=root/"system";destination=root/"AppDir"
             elf=b"\x7fELF\x02"+bytes(15)
-            for path in (build/"IronSights",build/"sentry-crash",build/"lib/libsentry.so",build/"lib/libSDL2-2.0.so.0",
+            for path in (build/"IronSights",build/"sentry-crash",build/"lib/libsentry.so",build/"lib/libSDL3.so.0",
                          system/"libcurl.so.4",system/"libasound.so.2",system/"libpulse.so.0",system/"libfoo.so.1"):
                 path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(elf)
             target=linux_packager.TARGETS["x86_64"]._replace(system_libdir=str(system))
@@ -398,7 +398,7 @@ class Distribution(unittest.TestCase):
                 # Act
                 paths=linux_packager.bundle_libraries(build,destination,target)
             # Assert
-            names=["libsentry.so","libSDL2-2.0.so.0","libcurl.so.4","libasound.so.2","libpulse.so.0","libfoo.so.1"]
+            names=["libsentry.so","libSDL3.so.0","libcurl.so.4","libasound.so.2","libpulse.so.0","libfoo.so.1"]
             self.assertEqual(sorted(paths),sorted(names))
             self.assertEqual(sorted(p.name for p in (destination/"lib").iterdir()),sorted(names))
             self.assertEqual(run.call_count,2*len(names))

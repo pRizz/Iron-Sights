@@ -583,3 +583,76 @@ section of
 [the 64-bit rules](../scripts/port/native_64bit_rules.md#windows-x64-trees-and-runs),
 word for word; AGENTS.md keeps the plan's bullet and points there
 (FORK-012).
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 10 and 11,
+2026-12-29) the Windows x64 game is built from upstream 1.1.0's files with
+SDL3 (`-DSDL3_MINGW_ROOT=.../SDL3-3.4.18/x86_64-w64-mingw32`), in the
+worktree's `build_win64`, with no warning. The text above describes `main`,
+and still names `SDL2.dll` and `crash.log` where the branch has `SDL3.dll`
+and upstream's dated crash logs.
+
+- Package. `package_windows.py --arch x64` made
+  `Iron-Sights-windows-x64.zip` (20,270,257 bytes) from that tree with
+  `SDL3.dll`, `SDL3-LICENSE.txt`, the Sentry files and
+  `rcheevos-LICENSE.txt`. The README's x64 row and build line name SDL3.
+  It was made locally and not published; CI's Windows jobs run on `main`
+  alone.
+- Checked on the final game, hidden (FORK-089 has the 64-bit runs): the
+  mission smoke 20 of 20; the load census the same as the 32-bit game's
+  for all 20 missions; the hand gallery's 108 views and 38 icons compared
+  with the 32-bit branch game's on the same machine, 0 of 146 cells
+  differing; a `midas.sav` from each width loaded by the other.
+- Cost, measured beside `main`'s x64 game (built at 6ad60551 with this
+  tree's flags; `main`'s own `build_win64` exe is a month old):
+  `bench.py run --smoke --hidden`, 1920x1080, fixed tick, unpaced, median
+  of three, on the NVIDIA laptop. These are hidden runs; only hidden
+  figures compare with them.
+
+  | Preset, scenario | Render ms | Game ms | Draws | Load ms |
+  |---|---:|---:|---:|---:|
+  | default, Cradle | 0.83 to 0.89 | 0.30 to 0.30 | 245 to 238 | 86 to 104 |
+  | default, Dam | 0.51 to 0.53 | 0.30 to 0.28 | 122 to 125 | 131 to 315 |
+  | default, Temple 4p | 0.68 to 0.70 | 0.71 to 0.75 | 187 to 155 | 52 to 55 |
+  | matched, Cradle | 0.80 to 0.79 | 0.27 to 0.26 | 245 to 238 | 40 to 62 |
+  | matched, Dam | 0.44 to 0.49 | 0.24 to 0.22 | 122 to 125 | 78 to 204 |
+  | matched, Temple 4p | 0.63 to 0.69 | 0.53 to 0.55 | 187 to 155 | 30 to 30 |
+
+  Each cell is `main`'s figure, then the branch's. The runs' own range of
+  average frame rate was 0% to 5%.
+  - Render time is up by 0.02 to 0.06 ms in three cells beyond the runs'
+    range (Dam +5% and +11%, matched Temple +8%), and level or down in the
+    others. One profiled run of each game (matched Dam and Temple) had it
+    the other way, 0.46 to 0.43 ms and 0.65 to 0.60, with the display-list
+    walk (`gfx_run_dl`) at 0.421 to 0.417 and 0.630 to 0.577 ms a frame
+    and the game thread at 0.254 to 0.227. No function of the renderer
+    stands out in the differences table. Not traced further; UPS-005
+    replaces this renderer's back end.
+  - Average frame rate is not comparable between the two: 295 to 467
+    frames a second on `main`'s game and 517 to 1,481 on the branch's.
+    The profile puts the whole gap in the buffer swap of a hidden window,
+    1.65 ms a frame under SDL2 and 0.10 ms under SDL3
+    (`gfx_sdl_swap_buffers_begin`). A visible run was not made.
+  - Upstream's sound runs on its own thread, 0.20 to 0.23 ms a frame
+    there with the dummy sound driver.
+  - Loading is longer on single-player stages: Dam 131 to 315 ms and 78
+    to 204, Cradle 86 to 104 and 40 to 62; Temple is level. This is
+    upstream 1.1.0's own work at load (the pad overlap table, noted for
+    the 32-bit game in UPS-002), not work moved into play.
+  - Four-player Temple draws its four views at the same places in both
+    games (pictures at frame 1,200 looked at). The branch labels a view
+    `P1` where `main`'s says `PLAYER 1`, and its radar marks are shaped
+    differently, which is likely where the 32 fewer draw calls go; not
+    traced to its cause, and left for the Multiplayer stage.
+- Late loads. `late_load_audit.py` toured the 26 stages on each game; no
+  shader compiled in play on either. `--compare` finds 18 stages with the
+  same late events by kind and name and 8 where the branch has fewer:
+  five fewer 8x8 uploads in each of the six multiplayer arenas and one
+  fewer 32x32 upload on Surface 1 and 2. No stage has a new late load.
+  Both audits ran beside other jobs, so their timings (frames over
+  budget, load milliseconds) are not recorded here; the stage's record on
+  `main` has what a quiet rerun gave.
+- The owner's play folder is `build_win64\upstream-1.1.0-play` in the main
+  checkout: this game, `SDL3.dll` and the files the build writes beside
+  it, with a copy of the saves, settings, packs and ROM from the 32-bit
+  play folder of UPS-002, and without the Sentry runtime. A hidden run
+  from a copy of it loaded the save and settings and played Dam.
