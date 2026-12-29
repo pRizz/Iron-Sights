@@ -10,9 +10,11 @@ browser; until then those do not build on the branch.
 
 **Status:** accepted by the owner on 2026-12-28 with its recommendations
 ("Do step 12, then stop: UPS-003 Tasks 1 to 3 ... once its plan is
-accepted"). Tasks 1 to 3 of its twelve are done on the branch, at
-`fc72789d`, the same day ([What was done](#what-was-done)). Nothing has
-been linked or run at 64 bits yet, and CI was not started on the branch.
+accepted"). Tasks 1 to 6 of its twelve are done on the branch, at
+`05d6f04e`, the same day ([What was done](#what-was-done)): the three
+64-bit trees compile, each asset class has one converter, and the 64-bit
+checks pass. Nothing has been linked or run at 64 bits yet, and CI was
+not started on the branch.
 
 **What the measuring found** ([What was measured](#what-was-measured)): at
 64 bits the branch is neither design. The merge took upstream's text
@@ -469,3 +471,207 @@ conflict, in FORK-095's record, and `port_update_removed_ui.c`, new on
 
 **Next:** Tasks 4 to 6 (the types the gate names, one converter per asset
 class, the checks).
+
+### Tasks 4 to 6: the types, one converter per asset class, the checks (2026-12-28)
+
+On the branch at `05d6f04e`, after a merge of `main` (`32f64fcd`, records
+only).
+
+**Task 4, the types the gate names.** The rule of decision 9 held: a type
+that serves both widths is used at both where the 32-bit game's code comes
+out the same, and otherwise the fork's form is under `#if IS_64_BIT` with
+upstream's line left in the other branch.
+
+- `objecthandler.h`: upstream's slot unions are gone, and a model's object
+  and read-write data are the record's own pointer members; the assertion
+  that stopped 37 files holds. `bondview.h` keeps the hand's, the watch's
+  and the body's read-write data in pointer slots, with the hand's eight
+  console words over a `Model` at 64 bits (the RetroAchievements memory
+  map needs them at 32).
+- The monitor scripts' words, the animation tables, a font glyph's picture
+  pointer, an animation's bit tables, `Vertex.LinkOffset` (through
+  upstream's `PORT_VTXLINK`), the fork's `PROMOTE` in `model.c` and
+  `SETUP_PROMOTE` in `prop.c`, and the casts in upstream's changed code
+  (`title.c`, `image.c`, `language.c`, `mpmenu.c`, `debugmenu.c`,
+  `port_baked_trace.c`, the harness files).
+- The five menu and text rows UPS-002 parked are back in `front.c`,
+  `front.h` and `menu_internal.h`, and `ups_menus.h` declares the six
+  `front.c` functions the carried menus call. The ledger has them `back`,
+  with the two comment rows of `objecthandler_2.c`: 612 back, 13 not
+  needed, 194 carried, 28 parked (the crash handler's, Task 7).
+- `port_xwayland_pointer.c` and its harness are on SDL3.
+
+**Task 5, one converter per asset class.**
+
+- At 64 bits the fork's converter is called and upstream's widening is
+  not, for rooms, models, tiles, setups, animations, fonts and text. The
+  music bank and the sequence table go through `portBnkfConvert` and
+  `portSeqTableLoad` again from `musicLoadCartAudio`, in the new
+  `port/src/audio_bnkf_lp64.c`. Two of `audio_bnkf.c`'s three width
+  tests are joined to the switch; the third keeps the in-place patch to
+  the 32-bit build, true of both designs, and stays a plain test.
+- The test in `port_textures.c` is joined too, the other way round:
+  replacing a ROM texture from a file is compiled at 64 bits again.
+  **The record of Tasks 1 to 3 was wrong about it**: it said the
+  replacement is the 32-bit build's in both designs. `main`'s 64-bit
+  build does it, and `test_lp64_address.sh` checks it.
+- The switch is now joined to twelve of upstream's thirteen width
+  tests. **Tasks 1 to 3 joined nine, not ten** as their record says: its
+  own list of files adds up to nine.
+- The oracle found a fault and it is fixed. Its first run had 3 of 512
+  models differ, the three menu models with inline pictures: the fork's
+  converter wrote each texel word reversed, where upstream's in-place
+  pass, since UPS-002's logo fix, leaves the cart's bytes for the game's
+  `portSwapInlineTextures`. At 64 bits the game would have reversed them
+  a second time. The converter leaves them as the cart has them now.
+- Put back with it: the fork's check that an inline picture has a depth
+  the load can size and lies inside the file. It had gone out with the
+  fork's swap in UPS-002's logo fix, which left `portSwapInlineTextures`
+  to read and write past a file whose entry is wrong. Its test,
+  `test_inline_models.c`, had not compiled since the Core merge. Both
+  passes now size the picture with its smaller levels, as that function
+  does (the fork's converter claimed the first level only), and refuse
+  one of more than 32 levels or one that runs past the file;
+  `test_romconv.sh`'s 10,000 mutated files hold the two to accepting
+  the same files at 32 bits.
+- Upstream keeps the compiled-in sound when a cart's sound banks are
+  missing or not the game's own. A 64-bit build has no compiled-in copy,
+  so there `segments.c` stops the game and names the segment.
+- The fork's model converter prints upstream's form of the `converted`
+  line (with the switch count), so the load census reads one line at both
+  widths. Upstream's in-place model pass has a seventh argument, which the
+  oracle and three harness files still declared without.
+- **The oracle** (`lp64_oracle.py`: a 32-bit headless build with
+  `-DGE_LP64_ORACLE=ON` in `goldeneye-ups`, the boot and 20 missions of
+  1,800 frames at a fixed tick) passes, run again after the last change:
+  3,633 animation tables, 42 audio banks, 45 backgrounds, 47 collision
+  tile files, 63 fonts, 512 models, 21 music sequences, 54 setup files,
+  255 text banks and 2,521 textures, `0 differ` in each.
+
+**Task 6, the checks.**
+
+- `lp64_diagnostics.py gate`: 447, 566 and 519 files compiled, 0 failed
+  (headless Linux, Linux video with the RetroAchievements client, MinGW
+  x64). `narrowing --check`: 0. `unprototyped --check`: 1 call in 1 file,
+  where the list held 3.
+- `lp64_casts.py check`: 58 truncating casts in 19 files, all allowed.
+  `main`'s list holds 24 in 11; the 34 more are upstream's lines, in its
+  switched-off 64-bit layer, in the 32-bit branch of a line that has a
+  64-bit form, in its in-place passes and their comparisons with a
+  compiled-in copy, and in its Windows soft reset. Each has its reason.
+- `lp64_overlays.py check --no-defects`: 1,763 sites, all reviewed, 0
+  defect lines. Four helpers read the 181 new sites (122 typed, 30 dead,
+  28 same, 1 overlay-64); 88 stale lines are gone (the plan counted 89).
+  The reading found two faults, both fixed: `gunfire.c` read a weapon
+  icon's width as byte 4 of a record whose width is elsewhere at 64 bits,
+  and `cleanup_objects.c`'s projectile audit took a type-0x41 object for
+  a projectile, which it is not at 64 bits.
+- `lp64_pointer_types.py check`: 124 types. Upstream's `StandTilePoint`
+  and `cdataCartridge` have their R11 rows; the second has a probe
+  assertion.
+- The layout probe passes at 32 bits, 64 bits and Windows x64. It no
+  longer pins the fork's old model storage but upstream's records, and it
+  asserts that the nine pointer-bearing records of upstream's served C
+  tables are the size `port/generated/cdata_tables.h` gives for the
+  width. A member moved inside a record of the same size would not be
+  caught; that needs upstream's `gen_cdata_maps.py` run on the fork's
+  objects.
+- Upstream's Windows soft reset keeps the game's addresses in 32-bit
+  words. In a 64-bit build it says so and does nothing, until its list
+  holds offsets from the image's base (Task 7).
+- Harnesses: all 73 scripts were run in the image at every width each
+  offers. 71 pass. Of the nine that failed on the tree before the step,
+  seven pass now (`test_abi_probe.sh`, `test_lp64_typed_reads.sh`,
+  `test_lp64_address.sh`, `test_lp64_notice.sh`, `test_romconv.sh`,
+  `test_osk_typing.sh`, `test_start_input.sh`); the two SDL ones were
+  moved to SDL3 and upstream's split files by a helper, with no case
+  dropped. Still failing: `test_gfx_digest.sh` (the digest list lacks
+  upstream's five new renderer entries, decision 4, Task 9) and
+  `test_web_touch.sh` (needs the browser toolchain, UPS-004).
+  `harness_widths.sh` has helpers that find the image's SDL3 for a width.
+- Python tool tests: 112 files, run once in the image during the step,
+  and those a later change touched run again. 101 pass in the image and
+  four more with the host's Python (they need git or an image library
+  the image lacks); four are drivers that take arguments from a
+  harness. Two fail as they did before the step, on later stages' work:
+  `test_tvos_menu_rows.py` (UPS-007) and `test_web_logo.py` (UPS-004).
+  `test_distribution.py` passes in the image but for one case, which
+  asks git whether CI's two Linux build folders are ignored: the
+  image's git cannot read a linked worktree, and the host's git
+  answers that both are. Its inline-texel case passes again.
+  `test_line_endings.py` no longer pins `objecthandler_2.c`, which
+  upstream stores with LF.
+
+**The 32-bit game.**
+
+- `compare_win32.py commits HEAD WORKTREE`, both builds in
+  `goldeneye-ups` (118 s the first), reports the 32-bit Windows game
+  different, where Tasks 1 to 3 left it identical. Compared object by
+  object, 5 of 487 differ, and `audio_bnkf_lp64.c` is new and empty at 32
+  bits. Each is explained:
+  - `front.c` (224 bytes of code more), `ups_menus_front.c` and
+    `ups_menus_options.c` (16 more each): the menu and text functions'
+    pointer types, which `main` has, and prototypes for six `front.c`
+    functions where the carried menus had unprototyped declarations. The
+    calls and their order are the same; the compiler uses registers
+    differently and lays one block and one call out twice.
+  - `textrelated.c` (the same size): the glyph pointer's type turns one
+    address computation into a load in `textRenderGlyph`.
+  - `romfile_model.c` (288 bytes more): the inline picture check.
+- Three changes that would have altered other objects were written so
+  that they do not: a local `snprintf` declaration in place of `stdio.h`
+  in `cartconst.c` and `cheat.c`, and 64-bit guards on `strpbrk`'s
+  prototype and on two prototypes in `port_profiles.c`.
+- The 32-bit game, built from the worktree with no warning, was run
+  hidden: `late_load_audit.py` toured Dam and Facility room by room (no
+  shader compiled during play), and eleven menu screens were opened by
+  `GE_MENU`, each run exiting with status 0. No picture was looked at and
+  no input was sent.
+
+**The 27 places of [the lists page](upstream_1_1_0_ups_002_lists.md).**
+Closed: `PROMOTE`, the `romCopy` casts, `vtxstore.c`, the music loader,
+`SETUP_PROMOTE`, the texture-number lookups in `propobj.c` and `bg.c`,
+the animation tables (two places), `othermodemicrocode.c`'s index test,
+`audio_stubs.c`'s 64-bit parts, the `bondview.h` storage, `bondhead.c`,
+the probe and the review list, `front.h`, `Vertex.LinkOffset`,
+`port_hostptr.h`, the four loaders with two converters, `sizepropdef`,
+the `objecthandler.h` assertion, the glyph pointer, and `snd.h` (nothing
+to do). Carried by name:
+
+- The watch's and the hand's model init pass pointer-slot arrays through
+  upstream's `u32 *` parameter (`bondview2.c`, `gunfire.c`). The value is
+  kept whole; whether the slots are filled right is for Task 7's first
+  run.
+- `model.c`'s collision loop still runs only at 32 bits, by the fork's
+  comment-only 64-bit branch: read again when a model first draws.
+- `romdata.c`'s text patches reach the converters without upstream's
+  `was` check, and its dead exit block is still inside `#if !IS_64_BIT`.
+- The sound lock on upstream's sound thread, never run (Task 9).
+
+**Not checked.**
+
+- Nothing was linked or run at 64 bits. The three menu models' pictures,
+  the sound, a replaced ROM texture and the named stops rest on the
+  oracle and the harnesses until Task 7.
+- Upstream's paths for a modified cart are unread at 64 bits.
+- `embed_state_layout.py` still names `audio_stubs.c` among the files
+  whose data a suspend image holds; whether `audio_bnkf.c`'s data belongs
+  there is for Task 7's suspend check, at 32 bits as well.
+- Nothing was built with clang or on a Mac, and CI was not started on the
+  branch.
+
+**For the next tasks.**
+
+- Task 7: the soft reset's list as offsets from the image's base; the
+  crash handler's 28 parked rows; the notes above.
+- Task 9: the digest list, the sound lock.
+- From the helpers' reading, not faults: `harness_ortho.c` steps a list
+  by a literal that is the same at both widths; `dyn.c`'s split-frame
+  margins are literal byte counts, so half as many commands at 64 bits;
+  `crash_handlers.c`'s `GE_WATCH` prints the low 4 bytes at Win64;
+  `othermodemicrocode.c` calls `texLoad` with an `s32 *` for its
+  `uintptr_t *`; two comments in `port_textures.c` still call
+  `entry.index` a `u32`.
+
+**Next:** Tasks 7 to 9 (link and run at 64 bits, missions and memory, the
+comparison builds).
