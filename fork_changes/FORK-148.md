@@ -9,8 +9,9 @@ baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 `upstream-1.1.0` branch (2026-12-27), UPS-002, upstream's Core commit,
 done on the 32-bit Windows build there (2026-12-28) with one fault from
-the owner's play open, UPS-003's plan drafted and not accepted
-(2026-12-28), and every other milestone at "Not started". `main` holds
+the owner's play open, UPS-003's plan accepted and the first three of
+its twelve tasks done there (2026-12-28), and every other milestone at
+"Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
 came out of the probes.
@@ -405,7 +406,8 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   it calls live in other fork files. Not shown: any page but the sheet's
   Gameplay section, and the menus with the fork's other files in place.
 
-**UPS-003 (Core at 64 bits), plan drafted on 2026-12-28, not accepted:**
+**UPS-003 (Core at 64 bits), plan accepted on 2026-12-28, Tasks 1 to 3 of
+12 done on the branch:**
 [its plan](../scripts/port/upstream_1_1_0_ups_003.md) covers the fork's
 64-bit design under upstream's Core commit, for Windows x64 and Linux,
 with those builds moved to SDL3. For it two 64-bit trees of the branch
@@ -429,6 +431,29 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   its own name until the landing.
 - Not measured: anything linked or run at 64 bits, the errors behind
   each file's first, and the 32-bit Linux build.
+- The owner accepted the plan with its six recommendations on
+  2026-12-28, and Tasks 1 to 3 were done on the branch (`fc72789d`) the
+  same day. The branch has an image of its own, `goldeneye-ups`, with
+  SDL3 3.4.18 for Linux at both widths beside SDL2, and its tools use
+  it. Upstream's 64-bit layer is behind one switch,
+  `PORT_UPSTREAM_LP64`, 0 in every build, joined to ten of its
+  thirteen width tests (three wait for the sound bank's converter,
+  one is not about the design). At 64 bits the host-pointer test is
+  the fork's, nothing is pinned, and a display-list word is as wide
+  as a pointer, so `sizeof(Gfx)` is 16; at 32 bits the lines are
+  upstream's.
+- Checked: `compare_win32.py` found the 32-bit Windows game identical
+  in loaded code and data before and after. The gate fails on 57
+  files where 60 did, in the headless and MinGW x64 trees, and on 58
+  of 565 in the Linux video tree, configured for the first time; none
+  is on a line the tasks wrote. Nothing was linked or run at 64
+  bits, four 64-bit harnesses still fail on what Tasks 4 to 6 cover,
+  and CI was not started on the branch.
+- The image build fetched more than the owner had been asked about:
+  Docker reused none of the laptop's layers, so the base recipe's
+  Ubuntu packages (about 590 MB) and the two SDL2 archives came down
+  again. [The record](../scripts/port/upstream_1_1_0_ups_003.md#what-was-done)
+  lists every download.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_003.md`,
 `scripts/port/upstream_1_1_0_ups_002.md`,
