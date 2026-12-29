@@ -21,6 +21,10 @@
 #define _GBI_H_
 
 #include <PR/ultratypes.h>
+/* FORK-148, UPS-003: IS_64_BIT, which sizes a display-list word below. The renderer includes this
+ * header before its own include of platform_info.h; without this line its Gfx stayed 8 bytes in a
+ * 64-bit build while the game wrote 16, and the size assertion below passed on the wrong branch. */
+#include "platform_info.h"
 
 /*
  * To use the F3DEX ucodes, define F3DEX_GBI before include this file.

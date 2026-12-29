@@ -190,3 +190,17 @@ duplicate in `test_lp64_poison.c` is removed. With it gone
 the sanitized and the plain `test_buffers.sh` both pass in the aarch64
 container (GCC 13, 64-bit); the 32-bit width and the rest of CI's harness
 job after that step were not run locally.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 7 to 9, 2026-12-28)
+`portPoolSynthParamRefused` (`port/src/port_pools_synth.c`) logs nothing in
+a comparison build (`GE_COMPARE`). There the game thread mixes one frame a
+field, and bunker2's demo drops 34 synthesizer updates at either width by
+the size the owner kept on 2026-11-24 (the withheld line of
+`lp64_budgets.txt`); that build counts each drop itself (`ge: compare:
+synthesizer updates dropped N`). The equivalence runner fails a run on any
+`ge: lp64: pool` line, so the refusal line this entry added failed bunker2
+in every comparison run with video. `main` has the same fault: its own
+video comparison build at 6ad60551, built to check, fails bunker2 the same
+way. Other builds log the refusal as before. Also found here and left for
+`main`: `lp64_play.py peaks --budget` fails on the four tables this entry
+added to the report, which `lp64_budgets.txt` does not list (FORK-089).

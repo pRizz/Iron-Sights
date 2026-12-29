@@ -68,9 +68,21 @@ s32 portSoftResetAvailable(void)
     return sAvailable;
 }
 
+#if defined(_WIN32) && IS_64_BIT
+/* FORK-148, UPS-003: the image's link base from ge.snap, and an address of the running image as
+ * the link placed it, which is what the map and nm name (softreset_name.py) */
+static uintptr_t sLinkBase;
+
+static uintptr_t snapLinkAddr(const u8 *p)
+{
+    return (uintptr_t) (p - (const u8 *) GetModuleHandleW(NULL)) + sLinkBase;
+}
+#endif
+
 #ifdef _WIN32
 /* the exe's writable sections, from its own in-memory PE header */
-static s32 snapInWritableSection(u32 lo, u32 hi)
+/* FORK-148, UPS-003: addresses as uintptr_t, which is upstream's u32 in a 32-bit build */
+static s32 snapInWritableSection(uintptr_t lo, uintptr_t hi)
 {
     const u8 *base = (const u8 *) GetModuleHandleW(NULL);
     const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *) base;
@@ -79,8 +91,8 @@ static s32 snapInWritableSection(u32 lo, u32 hi)
     u32 i;
 
     for (i = 0; i < nt->FileHeader.NumberOfSections; i++) {
-        u32 s = (u32) (uintptr_t) base + sec[i].VirtualAddress;
-        u32 e = s + sec[i].Misc.VirtualSize;
+        uintptr_t s = (uintptr_t) base + sec[i].VirtualAddress;
+        uintptr_t e = s + sec[i].Misc.VirtualSize;
         if ((sec[i].Characteristics & IMAGE_SCN_MEM_WRITE) && lo >= s && hi <= e) {
             return 1;
         }
@@ -121,26 +133,27 @@ void portSoftResetBoot(void)
     const char *e = getenv("GE_SOFTRESET_VERIFY");
 
     sVerify = (e != NULL && e[0] != '\0' && e[0] != '0');
-    if (IS_64_BIT) {
-        /* FORK-148, UPS-003: ge.snap holds this link's addresses, read as 32-bit words, and a
-         * 64-bit Windows image loads above 4 GB at a base the system chooses: unavailable until
-         * the list holds offsets from the image's base (UPS-003 Task 7) */
-        snprintf(sWhy, sizeof(sWhy), "not in a 64-bit build yet");
-        if (f != NULL) {
-            fclose(f);
-        }
-        return;
-    }
     if (f == NULL) {
         snprintf(sWhy, sizeof(sWhy), "no ge.snap next to the exe");
         return;
     }
     while (fgets(line, sizeof(line), f) != NULL) {
+#if IS_64_BIT
+        /* FORK-148, UPS-003: a 64-bit image's ge.snap holds link addresses wider than a word and
+         * the image's link base (gen_softreset_ranges.py); the ranges are moved to where the
+         * system loaded the image once the file is read */
+        unsigned long long a, base;
+        unsigned n;
+        if (sscanf(line, "base %llx", &base) == 1) { sLinkBase = (uintptr_t) base; continue; }
+#define SNAP_RANGE_FMT "r %llx %x"
+#else
         unsigned a, n;
+#define SNAP_RANGE_FMT "r %x %x"
+#endif
         if (sscanf(line, "gesnap %d", &version) == 1) continue;
         if (sscanf(line, "stamp %x", &stamp) == 1) continue;
         if (sscanf(line, "size %ld", &size) == 1) continue;
-        if (sscanf(line, "r %x %x", &a, &n) == 2) {
+        if (sscanf(line, SNAP_RANGE_FMT, &a, &n) == 2) {
             if (sRangeCount >= SNAP_MAX_RANGES) {
                 snprintf(sWhy, sizeof(sWhy), "ge.snap has more than %d ranges", SNAP_MAX_RANGES);
                 fclose(f);
@@ -159,10 +172,25 @@ void portSoftResetBoot(void)
         sRangeCount = 0;
         return;
     }
+#if IS_64_BIT
+    if (sLinkBase == 0) {
+        snprintf(sWhy, sizeof(sWhy), "ge.snap has no image base - rebuild");
+        sRangeCount = 0;
+        return;
+    }
     for (i = 0; i < sRangeCount; i++) {
-        u32 lo = (u32) (uintptr_t) sRanges[i].addr;
+        sRanges[i].addr = (u8 *) GetModuleHandleW(NULL) + ((uintptr_t) sRanges[i].addr - sLinkBase);
+    }
+#endif
+    for (i = 0; i < sRangeCount; i++) {
+        uintptr_t lo = (uintptr_t) sRanges[i].addr;
         if (!snapInWritableSection(lo, lo + sRanges[i].size)) {
+#if IS_64_BIT
+            snprintf(sWhy, sizeof(sWhy), "range %llx+%x is outside the exe's writable sections",
+                     (unsigned long long) snapLinkAddr(sRanges[i].addr), sRanges[i].size);
+#else
             snprintf(sWhy, sizeof(sWhy), "range %08x+%x is outside the exe's writable sections", lo, sRanges[i].size);
+#endif
             sRangeCount = 0;
             return;
         }
@@ -356,8 +384,13 @@ void portSoftResetCheckpoint(s32 afterReset)
             for (k = j; k < sRanges[i].size && now[k] != was[k]; k++) {
             }
             if (runs < 4096) {
+#if defined(_WIN32) && IS_64_BIT
+                portConLogf("ge: softreset verify: %llx +%u bytes differ from the cold boot (first %02x -> %02x)\n",
+                            (unsigned long long) snapLinkAddr(now + j), k - j, was[j], now[j]);
+#else
                 portConLogf("ge: softreset verify: %08x +%u bytes differ from the cold boot (first %02x -> %02x)\n",
                             (unsigned) (uintptr_t) (now + j), k - j, was[j], now[j]);
+#endif
             }
             runs++;
             bytes += k - j;

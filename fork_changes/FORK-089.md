@@ -576,3 +576,152 @@ describes `main`.
   holds; whether `audio_bnkf.c`'s belong there is for Task 7's suspend
   check. Not run under clang or on a Mac. CI was not started on the
   branch.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 7 to 9, 2026-12-28)
+the 64-bit builds link and run on upstream 1.1.0's files, the missions and
+the pools are checked at 64 bits, and the comparison builds agree across
+widths as before the merge. The text above describes `main`.
+
+- Linked and run. The headless Linux x86_64 game, the Linux x86_64 game
+  with video and the Windows x64 game (the worktree's `build_win64`) link.
+  `lp64_boot.py --expect-run` passes on both Linux trees (600 frames) and
+  the Windows x64 game runs 600 frames hidden and exits with status 0.
+  Three faults met on the first runs are fixed:
+  - `include/PR/gbi.h` includes `platform_info.h`. The renderer includes
+    `gbi.h` before its own include of that header, so `IS_64_BIT` was not
+    yet defined there and its `Gfx` stayed 8 bytes while the game wrote 16:
+    the first frame stopped at an unknown opcode.
+  - `gfx_sp_moveword` (`port/fast3d/gfx_rdp_state.inl`) takes a `GbiWord`,
+    so a segment's base keeps its upper half, and upstream's debug check
+    that every pointer a word resolves to lies in its pinned window
+    (`seg_addr_checked`, `port/fast3d/gfx_interp.inl`) is compiled only at
+    32 bits or under `PORT_UPSTREAM_LP64`. Each comment sits on its code
+    line, so no later line moves: the files' messages carry line numbers,
+    and the 32-bit object is the same as before.
+  - `lp64_boot.py` names SDL's offscreen video driver on Linux when no
+    display is set. SDL3 uses that driver only when it is named.
+- Suspend points. The stage plan's item for them at 64 bits was wrong: this
+  fork's 64-bit builds have none, on `main` as here.
+- Soft reset. Upstream 1.1.0's soft reset (Windows) works at Win64:
+  `gen_softreset_ranges.py` writes a 64-bit image's ranges as link
+  addresses with the image's link base, `port/src/softreset.c` moves each
+  range to where the system loaded the image, and `softreset_name.py`
+  reads both forms. A reset at frame 600 of Dam, hidden, restored 9 ranges
+  at each width (5,716,936 bytes at x64, 4,342,620 at 32 bits). The cast
+  allowlist's line for the file falls from 3 to 1.
+- The crash handler at Win64 is upstream's walk and address types with the
+  fork's thread label, access kind and Sentry frames on top (FORK-030). A
+  forced crash (`GE_CRASHTEST`) and a parked main thread (`GE_STALLTEST`)
+  in the x64 game each wrote a report with module offsets.
+- One more of upstream's stand-ins is changed in `port/src/port_pending.c`,
+  the sixth: `portModeSpawnPad` returns -1 (no fixed pad) where it returned
+  0, which put every multiplayer player on start pad 0. The play case
+  `strafe-temple-2p` found it. Upstream's Multiplayer commit deletes the
+  line. Two-player Temple, hidden, starts the players on different pads at
+  both widths.
+- Missions and memory.
+  - The play harness on the Windows x64 game, hidden: `stages` 54 of 54
+    (4 min 10 s), and `demos,stops,menus,tours,attract,input,sound` 93 of
+    94 before the stand-in above, whose case then passed; `input` was
+    played again on the final build, 29 of 29. The harness's `ge: play:`
+    lines are not in a 32-bit build, so it says nothing of that game.
+  - On the Linux x86_64 game with video, in the branch's image on Mesa's
+    software renderer: `stage-dam` and `stage-jungle` pass (1,791 and
+    1,789 pictures). The full sets were still running when this was
+    committed; the stage's record on `main` has their result.
+  - The mission smoke under the sanitizers (headless Linux x86_64): 20 of
+    20, in 1 min 20 s.
+  - The pool stress test (FORK-146) on the x64 game, hidden: 66 runs, no
+    failure, 689 s. The fullest pools: room memory 61% (the Depot tour),
+    the gun room's weapon 47%, props 46%, characters 40%, the
+    synthesizer's parameters 38%.
+  - Budgets. Upstream 1.1.0 makes three pools larger than this fork's
+    64-bit budgets: the graphics buffer and the vertex pool are never
+    under 1,048,576 bytes a half (`PORT_DYN_HALF_MIN`, `src/game/dyn.c`)
+    and the music heap is 1,130,496 bytes (six times 0x2E000, where it was
+    four). `scripts/port/lp64_budgets.txt` lists those sizes, written by
+    `lp64_budgets.py` from the x64 play runs and the comparison cases
+    (388 logs), with the sizes no build makes any more retired; no pool
+    the file budgets is past half. `lp64_play.py peaks --budget` still
+    fails, on the four tables FORK-146 added to the report (`audio
+    commands`, `characters`, `props`, `visible rooms`), which the file has
+    never listed. `main`'s own x64 game at 6ad60551, built for the
+    purpose, fails on the same four: left for `main`.
+- The comparison builds.
+  - The digest wrapper (`port/src/port_gfx_digest.cpp`) hashes upstream's
+    five new renderer entries (`present_rect`, `set_decal_params`,
+    `set_xlu_pass`, `poll_error`, `retained_stats`) and the `mip` argument,
+    so every digest differs from `main`'s. `test_gfx_digest.sh` has a case
+    for them and passes at 32 and 64 bits.
+  - A build with video on upstream's sound thread: the sound lock, never
+    run since it was rewritten in UPS-002, holds. The 38 cases run and
+    repeat at both widths under both profiles, once
+    `portPoolSynthParamRefused` no longer logs in a comparison build
+    (FORK-146).
+  - Across widths, with video: 97 of 100 streams identical under each
+    profile, and headless 37 of 38. The three that differ are Jungle's,
+    from the same first tick, frame and place in the recording's order as
+    on `main`: the 32-bit special-portal walk. The scratch patch that ends
+    that walk at the array's own end
+    (`scripts/port/lp64_patches/portal-end-32bit.patch`) again made
+    Jungle identical across widths in `sim`, `gfx` and `snd` under both
+    profiles.
+  - Jungle's six `i686:x64` pins in `scripts/port/lp64_equiv_expected.txt`
+    are new, because the streams themselves changed with upstream 1.1.0.
+    Against a headless x64 comparison build of `main` (6ad60551), the 14
+    demos and 4 of the 21 lockstep cases are identical and 17 differ. Two
+    of upstream's changes account for all 17: the fire cycle's cadence of
+    3 fields where the baseline had 2 (`portGunFireCadence`,
+    `src/game/gun.c`; automatic fire in live play is two thirds as fast,
+    demos keep the old rate), and the solo Shoot-Through Fix, off by
+    default since 1.1.0 (`port/src/video.c`). A scratch build with both
+    put back matched `main` in all 21. The sound's first differing sample
+    moved from 522,003 to 522,740 (default) and from 433,923 to 449,893
+    (all settings). The `i686:a64` and libm lines are `main`'s still: the
+    aarch64 container is UPS-004's.
+- The 32-bit game. `compare_win32.py commits HEAD WORKTREE` reports the
+  32-bit Windows game different in one object of 488,
+  `port_pending.c`, by the stand-in above. On the final build, hidden:
+  the suspend-point audit passes its six steps with and without the
+  render thread, and the Dam soft reset, the mission smoke and the local
+  Sentry test pass as said here.
+- The 64-bit checks. The gate compiles 447, 566 and 519 files with none
+  failing; the narrowing, unprototyped and pointer-type checks (124 types)
+  pass in the branch's image; `lp64_casts.py check` passes with 56 casts in
+  19 files and `lp64_overlays.py check --no-defects` with 1,764 sites
+  reviewed and no defect line.
+- The link-time type check (`lp64_lto.py check` over the headless and
+  video trees linked with `-flto`, CI's link leg) was run on the branch
+  for the first time and passes with 5 mismatches allowed, where `main`
+  allows 12. Ten of `main`'s are gone with upstream 1.1.0's prototypes
+  and files. Three are new and upstream's own, each the same size and
+  layout at both widths and holding no pointer: `cartconst.c` declares
+  the cast's two gun tables as `s32` arrays and `animdata.c` reads the
+  intro animation rows as `int32_t` words; each has its line in
+  `lp64_lto_allowed.txt`. A fourth was a fault at 64 bits and is fixed:
+  the renderer's unknown-opcode message declared title.c's
+  `barrelDisplayListPtr` as upstream's `int` where this fork keeps a
+  pointer (`port/fast3d/gfx_interp.inl`, on its own two lines; the
+  32-bit object is unchanged).
+  Of the 73 harness scripts, 72 pass at every width each offers;
+  `test_web_touch.sh` needs the browser toolchain.
+  `test_whats_new_game.sh` failed once while two builds shared the tree
+  and passed four times alone; why was not traced.
+- Converters. The oracle build passes for the ten asset classes on the
+  final sources: boot and 20 missions, no file differing (3,633 animation
+  tables, 2,521 textures, 512 models, 255 text banks, 63 fonts, 54 setup
+  files, 47 collision tiles, 45 backgrounds, 42 audio banks, 21 music
+  sequences). The mission smoke at one field a frame passes 20 of 20,
+  hidden, on the Windows x64 game and on the 32-bit one (2 min 42 s
+  each), and `lp64_census.py compare` finds every mission loading the
+  same at both widths.
+- Saves across widths. `test_save_widths.sh` passes; the folder each
+  width keeps was played by the other width's comparison game (`saves`
+  set, `saves-depot`), the two runs identical in `sim`; and in the
+  Windows games, hidden, the 32-bit game loaded the `midas.sav` the x64
+  game wrote and the x64 game the 32-bit one's, each leaving the file as
+  it was. The two files are the same bytes. `lp64_equiv_cases.py`
+  accepts upstream 1.1.0's wording of the line that says `eeprom.bin`
+  was read (it names the folder now).
+- Not checked: `GE_WATCH` at Win64 was not run. Nothing was built with
+  clang or on a Mac. CI was not started on the branch.

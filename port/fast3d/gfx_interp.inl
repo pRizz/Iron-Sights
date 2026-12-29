@@ -47,7 +47,7 @@ static void gfx_dp_set_other_mode(uint32_t h, uint32_t l) {
 
 /* Debug builds: every pointer a DL word resolves to must sit in the pinned
  * window, or a 64-bit build would have truncated it (port_hostptr.h). */
-#if defined(GE_DEBUG) || !defined(NDEBUG)
+#if (defined(GE_DEBUG) || !defined(NDEBUG)) && (!IS_64_BIT || PORT_UPSTREAM_LP64) /* FORK-148, UPS-003: the window is upstream's own 64-bit layout; this fork's 64-bit builds pin nothing and keep whole pointers in a word. On this line so that no later line moves: the file's messages carry line numbers. */
 static inline void *seg_addr_checked(void *p, GbiWord w1) {
     if (p != nullptr && !PORT_IS_HOST_ADDR32(p)) {
         sysFatalError("seg_addr: word %08x resolved to %p, outside the pinned window", (unsigned)w1, p);
@@ -97,11 +97,11 @@ uintptr_t clearMtx;
 /* GE bring-up diagnostics (see the unknown-opcode default case) */
 extern "C" {
     extern void *gunbarrelgfxListPointer;
-    extern int barrelDisplayListPtr; /* title.c: an s32 holding a pinned pointer */
+    extern void *barrelDisplayListPtr; /* title.c: a pointer in this fork, as on main (FORK-148, UPS-003); upstream's is an s32 holding a pinned pointer */
     extern int current_menu;
 }
 #define ge_gunbarrelgfxListPointer gunbarrelgfxListPointer
-#define ge_barrelDisplayListPtr ((void *)(uintptr_t)(unsigned)barrelDisplayListPtr)
+#define ge_barrelDisplayListPtr barrelDisplayListPtr
 #define ge_current_menu current_menu
 
 #define DL_JUMP_RING_LEN 512

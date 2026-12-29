@@ -103,7 +103,11 @@ s32 portModeCtfNoTrigger(void) { return 0; }
 s32 portModeFlagWeapon(void) { return 0; }
 s32 portModePoints(s32 seat) { return 0; }
 s32 portModeRadar(s32 k, coord3d *pos, u32 *rgb, s32 *skip) { return 0; }
-s32 portModeSpawnPad(s32 seat) { return 0; }
+/* UPS-003 (FORK-148): -1, not upstream's 0. bondview.c's bondviewGetRandomSpawnPadIndex takes a
+ * result of 0 or more as a team's own start pad, so 0 put every multiplayer player on start pad 0, one
+ * inside another (the play harness's strafe-temple-2p could not move). -1 is what the finished
+ * function gives outside Capture the Flag. Upstream's Multiplayer commit deletes this line. */
+s32 portModeSpawnPad(s32 seat) { return -1; }
 s32 portModeStageOk(s32 stage, s32 scen) { return 0; }
 u32 portModeModelShade(const Model *model, u32 fog, u32 *keep) { return 0; }
 void portModeCtfGunShade(rgba_u8 *shade) { }

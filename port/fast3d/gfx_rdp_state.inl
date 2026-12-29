@@ -238,7 +238,7 @@ static void gfx_sp_movemem(uint8_t index, uint8_t offset, const void* data) {
     }
 }
 
-static void gfx_sp_moveword(uint8_t index, uint16_t offset, uint32_t data) {
+static void gfx_sp_moveword(uint8_t index, uint16_t offset, GbiWord data) { /* FORK-148, UPS-003: a display-list word, so a segment's base keeps its upper half in a 64-bit build; upstream's uint32_t at 32 bits. On this line so that no later line moves. */
     switch (index) {
         case G_MW_NUMLIGHT:
             // Ambient light is included

@@ -17,7 +17,12 @@ ge.snap is text:
     gesnap 1
     stamp <PE TimeDateStamp, hex>
     size <exe file size>
+    base <the image's link base, hex>     (a 64-bit image only; FORK-148, UPS-003)
     r <start hex> <size hex> <object>     (one per merged range)
+
+A 64-bit Windows image is loaded where the system chooses, so the game adds the
+distance from `base` to where it runs to each range (port/src/softreset.c). A
+32-bit image runs at its link base and its file has no `base` line.
 
 Usage: gen_softreset_ranges.py <ge.map> <ge.exe> <repo root> <out ge.snap>
 """
@@ -97,6 +102,16 @@ def pe_stamp(exe):
     if data[pe:pe + 4] != b'PE\0\0':
         raise SystemExit('not a PE file: ' + exe)
     return struct.unpack_from('<I', data, pe + 8)[0]
+
+
+def pe_link_base(exe):
+    """The link base of a PE32+ (64-bit) image; None for a PE32 one."""
+    with open(exe, 'rb') as f:
+        data = f.read(4096)
+    pe = struct.unpack_from('<I', data, 0x3C)[0]
+    if struct.unpack_from('<H', data, pe + 24)[0] != 0x20B:
+        return None
+    return struct.unpack_from('<Q', data, pe + 24 + 24)[0]
 
 
 def main():
@@ -185,6 +200,8 @@ def main():
         f.write('gesnap 1\n')
         f.write('stamp %08x\n' % pe_stamp(exe))
         f.write('size %d\n' % os.path.getsize(exe))
+        if pe_link_base(exe) is not None:
+            f.write('base %x\n' % pe_link_base(exe))
         for start, size, obj in merged:
             f.write('r %08x %x %s\n' % (start, size, obj))
     print('gen_softreset_ranges: %d range(s), %d bytes, from %d game section(s) -> %s'

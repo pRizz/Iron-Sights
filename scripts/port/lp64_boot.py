@@ -161,6 +161,10 @@ def problems(status: int | None, result: BootResult, expect: Expectation) -> lis
 
 def boot_environment(rom: Path, stage: str | None, frames: int) -> dict[str, str]:
     env = {key: value for key, value in os.environ.items() if not key.startswith('GE_')}
+    if sys.platform == 'linux' and not (env.get('DISPLAY') or env.get('WAYLAND_DISPLAY')):
+        # SDL3 (FORK-148) uses its offscreen video driver only when it is named; SDL2 fell back to it.
+        # Without this a video build in a container with no display stops at "No available video device".
+        env.setdefault('SDL_VIDEODRIVER', 'offscreen')
     env.update(GE_ROM=str(rom), GE_FRAMES=str(frames), GE_SEED='1', GE_NOINISAVE='1',
                ASAN_OPTIONS='detect_leaks=0')
     if stage is not None:

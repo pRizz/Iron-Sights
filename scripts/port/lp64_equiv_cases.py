@@ -224,7 +224,9 @@ def dam_twice_case(maybe_route: Route | None = None) -> Case:
 # y 223 into the previous tab, whose START goes back to mode select. Then START on the mission, on
 # difficulty (Agent) and on the briefing.
 LEVEL_DEPOT = 30
-EEPROM_LOADED = Required('ge: eeprom.bin loaded (512 bytes)', re.compile(r'ge: eeprom\.bin loaded \(512 bytes\)$'))
+# Upstream 1.1.0 names the file with its folder and then imports it into midas.sav (FORK-148).
+EEPROM_LOADED = Required('ge: eeprom.bin loaded (512 bytes)',
+                         re.compile(r'ge: (?:Data/Saves/)?eeprom\.bin loaded \(512 bytes\)$'))
 SAVES_MENUS = (1, 2, 3, 4, 5, 6)
 CORNER = Press(0, stick_x=SIDE_STICK_X, stick_y=-SIDE_STICK_X, hold=36)
 CORNER_SETTLE = 30

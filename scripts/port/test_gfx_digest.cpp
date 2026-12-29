@@ -54,7 +54,7 @@ void s_clear_shaders(void) { COUNT(clear_shaders); }
 uint32_t s_new_texture(void) { COUNT(new_texture); return ++sNextTexture; }
 void s_select_texture(int, uint32_t, bool) { COUNT(select_texture); }
 void s_upload_texture(const uint8_t*, uint32_t, uint32_t) { COUNT(upload_texture); }
-void s_set_sampler_parameters(int, bool, uint32_t, uint32_t) { COUNT(set_sampler_parameters); }
+void s_set_sampler_parameters(int, bool, uint32_t, uint32_t, bool) { COUNT(set_sampler_parameters); }
 void s_set_depth_mode(bool, bool, bool, bool, uint16_t) { COUNT(set_depth_mode); }
 void s_set_depth_range(float, float) { COUNT(set_depth_range); }
 void s_set_viewport(int, int, int, int) { COUNT(set_viewport); }
@@ -102,6 +102,11 @@ void s_env_cube_end(const char*) { COUNT(env_cube_end); }
 void s_glass_draw(const float*, size_t, bool, bool) { COUNT(glass_draw); }
 void s_grade(const GfxGradeParams*) { COUNT(grade); }
 void s_grade_surround(void) { COUNT(grade_surround); }
+void s_present_rect(int, int, int, int, int, int, int, int, int) { COUNT(present_rect); }
+void s_set_decal_params(float, float) { COUNT(set_decal_params); }
+void s_set_xlu_pass(int, float) { COUNT(set_xlu_pass); }
+unsigned s_poll_error(void) { COUNT(poll_error); return 0; }
+void s_retained_stats(unsigned*, unsigned*, unsigned*, unsigned*) { COUNT(retained_stats); }
 #undef COUNT
 
 GfxRenderingAPI standIn() {
@@ -116,7 +121,8 @@ GfxRenderingAPI standIn() {
         s_get_texture_filter, s_retained_create, s_retained_destroy, s_retained_build, s_retained_draw,
         s_retained_matrices, s_retained_draw_indexed, s_resolve_n64_aa, s_bloom_begin, s_bloom_mark, s_bloom_end,
         s_env_begin, s_env_end, s_glint_draw, s_env_cube_begin, s_env_cube_face, s_env_cube_end, s_glass_draw,
-        s_grade, s_grade_surround,
+        s_grade, s_grade_surround, s_present_rect, s_set_decal_params, s_set_xlu_pass, s_poll_error,
+        s_retained_stats,
     };
 }
 
@@ -165,7 +171,7 @@ void drawFrame(GfxRenderingAPI* api, Frame& frame, uint32_t texture = 0) {
     texture = texture != 0 ? texture : api->new_texture();
     api->select_texture(0, texture, true);
     api->upload_texture(frame.texels.data(), 2, 2);
-    api->set_sampler_parameters(0, true, 0, 0);
+    api->set_sampler_parameters(0, true, 0, 0, false);
     api->set_depth_mode(true, true, true, false, 0);
     api->set_viewport(0, 0, 640, 480);
     api->set_scissor(0, 0, 640, 480);
@@ -447,6 +453,47 @@ void grade_surround_is_hashed_as_a_pass_and_skipped_without_drawing() {
     expect(drawn == 1 && forwarded == 0, "grade_surround: not drawn once, or drawn with GE_GFXDIGEST_NODRAW");
 }
 
+/* One frame with one of upstream 1.1.0's entries (FORK-148, UPS-003), or none. */
+std::string upstreamLine(int which, bool nodraw) {
+    GfxRenderingAPI inner = standIn();
+    GfxRenderingAPI* api = wrap(&inner, nodraw);
+    unsigned n = 0;
+    api->start_frame();
+    if (which == 1) api->set_decal_params(-1.0f, 2.0f);
+    if (which == 2) api->set_xlu_pass(2, 0.5f);
+    if (which == 3) api->present_rect(0, 0, 0, 320, 240, 0, 0, 640, 480);
+    if (which == 4) { api->poll_error(); api->retained_stats(&n, &n, &n, &n); }
+    if (which == 5) api->set_sampler_parameters(0, true, 0, 0, false);
+    if (which == 6) api->set_sampler_parameters(0, true, 0, 0, true);
+    api->end_frame();
+    return readDigest();
+}
+
+void upstream_entries_are_hashed_by_their_kind() {
+    // Arrange
+    const std::string none = upstreamLine(0, false);
+
+    // Act
+    const std::string decal = upstreamLine(1, false);
+    const std::string pass = upstreamLine(2, false);
+    const std::string blit = upstreamLine(3, false);
+    const std::string blitSkipped = upstreamLine(3, true);
+    const int blitForwarded = sCalls[E_present_rect];
+    const std::string asked = upstreamLine(4, true);
+    const int answered = sCalls[E_poll_error] + sCalls[E_retained_stats];
+    const std::string plain = upstreamLine(5, false);
+    const std::string mip = upstreamLine(6, false);
+
+    // Assert
+    expect(differsIn(none, decal, "state"), "set_decal_params: did not change state alone");
+    expect(differsIn(none, pass, "state"), "set_xlu_pass: did not change state alone");
+    expect(differsIn(none, blit, "post"), "present_rect: did not change post alone");
+    expect(blit == blitSkipped && blitForwarded == 0, "present_rect: drawn with GE_GFXDIGEST_NODRAW, or hashed otherwise");
+    expect(asked == none, "poll_error, retained_stats: a question changed the digest");
+    expect(answered == 2, "poll_error, retained_stats: not answered by the backend with GE_GFXDIGEST_NODRAW");
+    expect(differsIn(plain, mip, "state"), "set_sampler_parameters: the mip flag did not change state alone");
+}
+
 void demo_frames_end_with_the_recording_tick() {
     // Arrange
     sReplayTick = 17;
@@ -515,6 +562,7 @@ int main() {
     every_entry_of_the_table_is_wrapped();
     retained_draw_hashes_the_built_contents();
     grade_surround_is_hashed_as_a_pass_and_skipped_without_drawing();
+    upstream_entries_are_hashed_by_their_kind();
     demo_frames_end_with_the_recording_tick();
     detail_writes_a_line_a_call_in_its_frames();
     without_the_variable_the_table_is_the_inner_one();

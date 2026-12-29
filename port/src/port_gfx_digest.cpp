@@ -34,7 +34,8 @@ int32_t portRamromReplayTick(void); /* src/game/ramromreplay.c: -1 when no recor
     X(get_texture_filter) X(retained_create) X(retained_destroy) X(retained_build) X(retained_draw)           \
     X(retained_matrices) X(retained_draw_indexed) X(resolve_n64_aa) X(bloom_begin) X(bloom_mark) X(bloom_end) \
     X(env_begin) X(env_end) X(glint_draw) X(env_cube_begin) X(env_cube_face) X(env_cube_end) X(glass_draw)    \
-    X(grade) X(grade_surround)
+    X(grade) X(grade_surround) X(present_rect) X(set_decal_params) X(set_xlu_pass) X(poll_error)              \
+    X(retained_stats)
 
 #define GFX_DIGEST_ENUM(name) E_##name,
 #define GFX_DIGEST_NAME(name) #name,
@@ -278,8 +279,8 @@ void w_upload_texture(const uint8_t* rgba32_buf, uint32_t width, uint32_t height
     }
     DRAW(upload_texture(rgba32_buf, width, height));
 }
-SIMPLE(set_sampler_parameters, STATE, (int sampler, bool linear_filter, uint32_t cms, uint32_t cmt),
-       .i(sampler).b(linear_filter).u(cms).u(cmt), (sampler, linear_filter, cms, cmt))
+SIMPLE(set_sampler_parameters, STATE, (int sampler, bool linear_filter, uint32_t cms, uint32_t cmt, bool mip),
+       .i(sampler).b(linear_filter).u(cms).u(cmt).b(mip), (sampler, linear_filter, cms, cmt, mip))
 void w_delete_texture(uint32_t texID) {
     WRAP(delete_texture, NONE);
     c.u(textureName(texID));
@@ -298,6 +299,10 @@ SIMPLE(set_depth_mode, STATE, (bool depth_test, bool depth_update, bool depth_co
        .b(depth_test).b(depth_update).b(depth_compare).b(depth_source_prim).u(zmode),
        (depth_test, depth_update, depth_compare, depth_source_prim, zmode))
 SIMPLE(set_depth_range, STATE, (float znear, float zfar), .f(znear).f(zfar), (znear, zfar))
+/* Upstream 1.1.0's entries (FORK-148, UPS-003): the decal clip's terms and the solid-core pass are
+ * state the draws after them are drawn under. */
+SIMPLE(set_decal_params, STATE, (float b, float d), .f(b).f(d), (b, d))
+SIMPLE(set_xlu_pass, STATE, (int pass, float cut), .i(pass).f(cut), (pass, cut))
 SIMPLE(set_viewport, STATE, (int x, int y, int width, int height), .i(x).i(y).i(width).i(height), (x, y, width, height))
 SIMPLE(set_scissor, STATE, (int x, int y, int width, int height), .i(x).i(y).i(width).i(height), (x, y, width, height))
 SIMPLE(set_use_alpha, STATE, (bool use_alpha, bool modulate), .b(use_alpha).b(modulate), (use_alpha, modulate))
@@ -455,6 +460,17 @@ void w_grade(const GfxGradeParams* p) {
     DRAW(grade(p));
 }
 void w_grade_surround(void) { WRAP(grade_surround, POST); DRAW(grade_surround()); }
+/* Upstream 1.1.0's entries (FORK-148, UPS-003). A player window's blit is part of the picture. The
+ * error poll and the room cache's counters are questions: gfx_pc.cpp asks them by the host's clock,
+ * so they hash into no part, and the backend answers them whether drawing is skipped or not. */
+SIMPLE(present_rect, POST, (int fb_src, int sx0, int sy0, int sx1, int sy1, int dx0, int dy0, int dx1, int dy1),
+       .framebuffer(fb_src).i(sx0).i(sy0).i(sx1).i(sy1).i(dx0).i(dy0).i(dx1).i(dy1),
+       (fb_src, sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1))
+unsigned w_poll_error(void) { WRAP(poll_error, NONE); return sInner.poll_error(); }
+void w_retained_stats(unsigned* draws, unsigned* tris, unsigned* buffers, unsigned* descs) {
+    WRAP(retained_stats, NONE);
+    sInner.retained_stats(draws, tris, buffers, descs);
+}
 
 #undef DRAW
 #undef WRAP

@@ -136,3 +136,15 @@ the Windows console line at start-up (`port/crash/reporting_win.c`). They now
 say Iron Sights > System > Crash Reporting, as the console line and the
 Windows and macOS notes already did (they said Gameplay > Iron Sights
 until the folder's page moved on 2026-12-23, FORK-044). The change is to strings only; no test checks them.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 7 to 9, 2026-12-28)
+`scripts/port/test_sentry_windows.py` copies `SDL3.dll` when the build has
+one, and reads the crash report from `Data/Logs/crash-latest.txt`, where
+upstream 1.1.0 keeps the newest of its dated crash logs, falling back to
+`crash.log`. It passes on the worktree's 32-bit game with the x86 runtime
+and on its x64 game with the x64 runtime. The fork's 28 changes to the
+crash handler for Win64, parked in the put-back ledger since UPS-002, are
+closed as not needed: upstream's own address types and unwind-table walk
+serve the Windows x64 build, with the fork's thread label, access kind and
+Sentry frame functions on top in `port/src/crash_handlers.c`. The text
+above describes `main`, and still names `crash.log`.

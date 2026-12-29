@@ -10,8 +10,9 @@ import bisect
 import re
 import sys
 
-NM_RE = re.compile(r'^([0-9a-fA-F]{8}) ([bBdDcC]) (\S+)$')
-DIFF_RE = re.compile(r'softreset verify: ([0-9a-fA-F]{8}) \+(\d+) bytes')
+# 8 digits for a 32-bit image, up to 16 for a 64-bit one, whose lines give link addresses (FORK-148)
+NM_RE = re.compile(r'^([0-9a-fA-F]{8,16}) ([bBdDcC]) (\S+)$')
+DIFF_RE = re.compile(r'softreset verify: ([0-9a-fA-F]{8,16}) \+(\d+) bytes')
 
 
 def main():
