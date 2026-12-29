@@ -8,9 +8,11 @@ fork's 64-bit design under upstream's Core commit, `9b25caee`, on the
 the 32-bit Windows game. UPS-004 restores the Mac, Apple TV and the
 browser; until then those do not build on the branch.
 
-**Status:** drafted on 2026-12-28, not accepted. Nothing on the branch was
-changed for it: two 64-bit trees were configured and compiled without
-linking, to measure, and removed.
+**Status:** accepted by the owner on 2026-12-28 with its recommendations
+("Do step 12, then stop: UPS-003 Tasks 1 to 3 ... once its plan is
+accepted"). Tasks 1 to 3 of its twelve are done on the branch, at
+`fc72789d`, the same day ([What was done](#what-was-done)). Nothing has
+been linked or run at 64 bits yet, and CI was not started on the branch.
 
 **What the measuring found** ([What was measured](#what-was-measured)): at
 64 bits the branch is neither design. The merge took upstream's text
@@ -141,8 +143,9 @@ of the branch (the updater's work and this record).
 
 ## Decisions
 
-1 to 6 are the owner's. The rest are the builder's, written down so that
-the owner can change one.
+1 to 6 are the owner's, and the owner accepted each as recommended on
+2026-12-28. The rest are the builder's, written down so that the owner
+can change one.
 
 1. **Upstream's 64-bit layer on the branch.** The merge plan says it is not
    taken. Two ways to not take it:
@@ -322,7 +325,8 @@ what the game does when it first runs at 64 bits, so the first figure
 worth trusting comes at the end of Task 7.
 
 Jobs measured so far: a gate run over one tree takes about a minute on the
-laptop. The image build, the mission smoke, the play sets and the
+laptop, and a build of the 32-bit Windows game about two minutes in
+`compare_win32.py` (110 to 117 s). The image build was not timed. The image build, the mission smoke, the play sets and the
 equivalence runner are not timed on this branch; each gets its estimate,
 from FORK-089's recorded times, when it starts.
 
@@ -338,3 +342,130 @@ from FORK-089's recorded times, when it starts.
 - For players nothing is new from this stage: the 64-bit games do what
   they did. Their package holds `SDL3.dll` or SDL3's Linux library in
   place of SDL2's.
+
+## What was done
+
+### Tasks 1 to 3: the branch readied, the address model, display-list words (2026-12-28)
+
+On the branch at `fc72789d`, after a merge of `main` (`5243e0d1`; one
+conflict, in FORK-095's record, and `port_update_removed_ui.c`, new on
+`main`, moved to SDL3 as the updater's other files were).
+
+**Task 1, the branch readied.**
+
+- The branch's `Dockerfile` is `main`'s line for line with SDL3 3.4.18
+  added at the end: built from source for Linux x86_64 with upstream's
+  switches (`/home/dev/sdl3-linux-x86_64`) and for 32-bit Linux with X11,
+  OpenGL and ALSA (`/home/dev/sdl3-linux-i686`), and the MinGW package
+  with both Windows widths (`/home/dev/sdl3-mingw`). SDL2 stays in it
+  until UPS-004. It is built as `goldeneye-ups` (2.82 GB) and the 32-bit
+  video reference on it as `midas-lp64-i686-video-ups`; `goldeneye` is as
+  it was.
+- The branch's tools name the new images: `lp64_env.py` and its test,
+  `lp64-i686-video.Dockerfile`, `worktree_build.py`, `hand_gallery.py`,
+  `bench/stock.py` and `bench/bench_profile.py`. `compare_win32.py`
+  configures with the image's SDL3. `CMakeLists.txt` gives the save
+  transfer and the ROM setup window SDL3's headers on Linux.
+- The three gate trees configure in the image, the two video trees
+  against its SDL3 (`-DSDL3_LINUX_ROOT=/home/dev/sdl3-linux-x86_64`,
+  `-DSDL3_MINGW_ROOT=/home/dev/sdl3-mingw/SDL3-3.4.18/x86_64-w64-mingw32`).
+  The Linux video tree had not been configured on the branch before.
+
+**Task 2, the address model.**
+
+- `PORT_UPSTREAM_LP64` in `include/platform_info.h` is decision 1's
+  switch, 0 in every build. It is joined to ten of upstream's thirteen
+  width tests (`port_hostptr.h`, `port_widen.h`, `pcsched.c`, three in
+  `romdata.c`, two in `romfile_bg.c`, `romfile_stan.c`), so upstream's
+  lines stay and compile to nothing; `PORT_WIDEN` is 0 with it, which
+  switches off upstream's widening calls in five loaders.
+- `port_hostptr.h` gives the fork's test at 64 bits (any upper bit set),
+  for `PORT_IS_HOST_ADDR` and for upstream's `PORT_IS_HOST_ADDR32`.
+- `pcsched.c` pins nothing at 64 bits: the two arenas go through
+  `portAllocHighOrExit` as on `main`, and upstream's `portAllocHighFail`
+  is the 32-bit build's. The start-up check in `port_lp64.c` is unchanged.
+
+**Task 3, display-list words.**
+
+- `include/PR/gbi.h`: at 64 bits `Gwords` is two pointer-wide words,
+  `sizeof(Gfx)` is 16 and `GBI_PTRWORD` keeps the whole pointer; the
+  32-bit lines and the 8-byte assertion are upstream's. `GbiWord` names a
+  word's type and `seg_addr` takes it, which is what the renderer's three
+  parked changes needed.
+- Upstream's widened copies of a model's display lists
+  (`PORT_WIDEN_TAG_GDL` in `objecthandler_2.c`) are off with `PORT_WIDEN`;
+  the fork's 64-bit branch there was already in place from UPS-002.
+
+**Where it departs from the plan.**
+
+- Decision 1 says the switch takes the place of all thirteen tests. Three
+  are left, in `port/src/audio_bnkf.c`: they choose upstream's rebuild of
+  the sound bank, and switching it off before the fork's converter for it
+  is back (Task 5) would leave the bank unconverted. The thirteenth, in
+  `port/src/port_textures.c`, stays a plain width test: it says replacing
+  a ROM texture from a file is the 32-bit build's, true of both designs.
+- The image build downloaded more than the owner was asked about. The ask
+  named the SDL3 source archive, the SDL3 MinGW package and the Ubuntu
+  packages SDL3 needs, and said the image would be built on the layers
+  already on the laptop. Docker reused none of them: it fetched the base
+  recipe's Ubuntu packages again (about 590 MB) and the two SDL2 archives
+  (7.6 MB and 13.7 MB), the same files `main`'s image is made of. The
+  SDL3 MinGW package (5.3 MB) was fetched twice, the second time after
+  the 32-bit SDL3's library folder was corrected. The one package SDL3's
+  configure lacked was `libxtst-dev`, at both widths (59 kB); the video
+  reference image took `libegl1` and `libegl-mesa0` for i386 (163 kB).
+  Every archive passed its checksum.
+- Upstream's own image recipe does not install `libxtst-dev` either, and
+  SDL 3.4.18's configure stops without it. Not explained.
+
+**Checked.**
+
+- The 32-bit Windows game is unchanged: `compare_win32.py commits HEAD
+  WORKTREE`, both builds in `goldeneye-ups`, reported `identical in
+  loaded code and data; .buildid differs`, after Tasks 1 to 3 together
+  and again on the final tree.
+- `lp64_diagnostics.py gate`: 57 of 446 files fail in the headless Linux
+  tree and 57 of 518 in the MinGW x64 tree, where 60 did, and 58 of 565
+  in the Linux video tree. 37 stop at the `objecthandler.h` assertion.
+  With it set aside for one run, 35 fail in the headless tree, where 38
+  did: gone are the second `portAllocHighFail`, a widened model record in
+  `romfile_model.c` and a pointer cast in `lightfixture.c`. None of the
+  35 is on a line these tasks wrote.
+- A probe compiled and run at both widths: a pointer put into a command
+  by `gSPDisplayList` comes back whole, `sizeof(Gfx)` is 16 and 8, the
+  switch is 0, and the host-pointer tests answer as the fork's do.
+- `test_dyn.sh` (64-bit), `test_harness_widths.sh`, `test_lp64_env.py`
+  (in the image) and `test_compare_win32.py` pass. The worktree's
+  pre-commit hook passes.
+
+**Not checked.**
+
+- Nothing was linked or run at 64 bits; the 32-bit game was not run,
+  being unchanged.
+- Four harnesses fail at 64 bits on what these tasks did not touch:
+  `test_lp64_address.sh` (passes at 32 bits; at 64 an unused table in
+  upstream's `port_textures.c` stops its build before the address tests),
+  `test_romconv.sh` (the animation tables' type), `test_lp64_typed_reads.sh`
+  (the `objecthandler.h` assertion) and `test_lp64_notice.sh` (a missing
+  stub for `portCrashCaptureLine`). They were not run before the change,
+  so that they failed then too is read from their errors, not measured.
+- `lp64_casts.py check` still fails with 66 casts over its list, and
+  `lp64_overlays.py check` was not rerun. `narrowing`, `unprototyped` and
+  the pointer-type check wait until the trees compile.
+- `test_update.sh` was not rerun after the merge of `main`, and CI was
+  not started on the branch.
+
+**For the next tasks.**
+
+- Task 4 gets one more first error: `port/src/port_xwayland_pointer.c`,
+  which only a Linux video build compiles, still includes SDL2's header
+  (`SDL_ShowCursor(SDL_QUERY)` and its harness's stand-in with it).
+- Task 5: `audio_bnkf.c`'s three tests, above.
+- Task 6: the cast list needs lines for upstream's 32-bit `GBI_PTRWORD`
+  and the Xbox line of `port_hostptr.h`, which the check counts whatever
+  branch they are in; `sCtxDir` in `port_textures.c` is unused at 64 bits.
+- The guides (`linux_64bit.md`, the 64-bit rules) still name `goldeneye`;
+  on the branch the image is `goldeneye-ups` until the landing.
+
+**Next:** Tasks 4 to 6 (the types the gate names, one converter per asset
+class, the checks).
