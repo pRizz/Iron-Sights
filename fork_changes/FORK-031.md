@@ -412,3 +412,31 @@ names as a download; CI's Linux jobs run on `main` alone. The Linux
 x86_64 game with video and the 32-bit comparison game were built and run
 in the branch's development images (FORK-089). The text above describes
 `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003, the Linux packages,
+2026-12-29) both packages were built and checked on the owner's laptop at
+`f95d441f`, none published. `linux_build.py` built SDL 3.4.18, the Sentry
+SDK and the game for x86_64 and for i686, each in a release image made
+from the laptop's existing one with `libxtst-dev` added
+(`midas-linux-release-x86_64-ups`, `midas-linux-release-ups`) and not from
+the Dockerfile from scratch, as CI does. A full build of both at once took
+13 minutes. The x86_64 game has 16 compiler warnings under the image's GCC
+11.4, the i686 game none.
+
+- The i686 build first failed in the icon cache's two files, a fault of
+  the move to SDL3 (FORK-019); the x86_64 build passed as it was.
+- `package_linux.py` made the tarball, AppImage and Steam Deck zip of each
+  (16.2 to 17.7 MB), each tarball with 56 bundled libraries.
+- `test_sentry_linux.py` passes for each: the allowlist and identity of
+  all three packages, and its ten cases with real crashes, four of which
+  must upload a report to the test's own receiver (the tarball's game,
+  the retry after a refused upload, the AppImage and the Steam Deck
+  launcher). `rom_leak.py scan` finds no ROM in them.
+- Each tarball was unpacked in a development container with no network,
+  its checksums verified, and its game played Dam for 900 frames on Mesa's
+  software renderer through SDL3's offscreen driver (890 and 892
+  pictures); a picture from each was looked at.
+- Not done: the packages were not tried on a Linux desktop or a Steam
+  Deck, so SDL3's X11 and sound libraries, which it loads by name from
+  the player's system, were never loaded from one; CI's own Linux jobs
+  run on `main` alone and have not built the branch.
