@@ -441,6 +441,21 @@ s32 romfileModelConvert(u8 *data, u32 size, s32 numSwitches, s32 numtextures, co
     /* Textures[]: TextureID u32 + 7 flag bytes + pad */
     for (i = 0; i < (u32) numtextures; i++) {
         u32 o = (u32) numSwitches * 4 + i * 12;
+        /* FORK-018, FORK-148: an inline (segment-5) picture must have a depth the load can
+         * size and lie inside the file, its smaller levels included, or portSwapInlineTextures
+         * (objecthandler_2.c) reads and writes past the file. This fork's check, put back
+         * without the swap that went with it (the comment after this loop). */
+        if (o <= size && 12 <= size - o && data[o] == 0x05u) {
+            u32 offset = portBe32(data + o) & 0x00FFFFFFu;
+            u32 depth = data[o + 8], levels = data[o + 6] ? data[o + 6] : 1, l, length = 0;
+            if (depth > 3 || levels > 32) { c.bad++; continue; }
+            for (l = 0; l < levels; l++) {
+                u32 lw = (u32) data[o + 4] >> l, lh = (u32) data[o + 5] >> l;
+                length += (((lw ? lw : 1) * (lh ? lh : 1)) << depth) >> 1;
+            }
+            length = (length + 3) & ~3u;
+            if (offset > size || length > size - offset) { c.bad++; continue; }
+        }
         if (mark(&c, o, 12)) portSwap4Run(data + o, 1);
     }
     walk(&c, rootoff);

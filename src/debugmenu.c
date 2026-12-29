@@ -46,8 +46,10 @@ s32 g_DebugMenuTextStartY = 1;
 s32 g_DebugMenuTextCurrentX = 24;
 s32 g_DebugMenuTextCurrentY = 16;
 /* 64-bit: the texture address cannot sit in a u32 initializer; the word is
- * filled by portStaticDlFixup before first use (assets/font_dl.c) */
-#if IS_64_BIT
+ * filled by portStaticDlFixup before first use (assets/font_dl.c). This fork's
+ * 64-bit words are pointer-wide, so the address stays in the initializer
+ * (FORK-148, UPS-003) */
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
 #define PORT_DLPTR(p) ((void *) 0)
 #else
 #define PORT_DLPTR(p) (p)

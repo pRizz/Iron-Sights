@@ -196,7 +196,7 @@ void load_font_tables(void)
 	for (i = 0; i < 94; i++) {
 		/* stored value is a segment offset, not a pointer - relocate in
 		 * integer domain (pointer arithmetic on the raw offset is UB) */
-		ptrFontBankGothicChars[i].pixeldata = (u32)
+		ptrFontBankGothicChars[i].pixeldata = (u8 *)
 			((uintptr_t)ptrFontBankGothicChars[i].pixeldata + (uintptr_t)ptrFontBankGothic);
 	}
 
@@ -208,7 +208,7 @@ void load_font_tables(void)
 
     // Convert pointers
 	for (i = 0; i < 94; i++) {
-		ptrFontZurichBoldChars[i].pixeldata = (u32)
+		ptrFontZurichBoldChars[i].pixeldata = (u8 *)
 			((uintptr_t)ptrFontZurichBoldChars[i].pixeldata + (uintptr_t)ptrFontZurichBold);
 	}
 	portFontClearPadding(ptrFontBankGothicChars, 94);
@@ -686,7 +686,7 @@ Gfx *textRender(Gfx *gdl, s32 *x, s32 *y, char *text,
 			}
 
 			sp74.index = codepoint + 0x80;
-			sp74.pixeldata = (u32)(uintptr_t)langGetJpnCharPixels(codepoint);
+			sp74.pixeldata = (u8 *)(uintptr_t)langGetJpnCharPixels(codepoint);
 
 			gdl = textRenderGlyph(gdl, x, y, &sp74, &sp74, font, savedx, savedy, width, height, yOffset);
 
@@ -1025,7 +1025,7 @@ Gfx *textRenderOutlined(Gfx *gdl, s32 *x, s32 *y,
 			}
 
 			sp74.index = codepoint + 0x80;
-			sp74.pixeldata = (u32)(uintptr_t)langGetJpnCharPixels(codepoint);
+			sp74.pixeldata = (u8 *)(uintptr_t)langGetJpnCharPixels(codepoint);
 
             // Render Japanese characters with outline.
             gdl = textRenderGlyphOutlined(gdl, x, y, &sp74, &sp74, font, savedx, savedy, colour, colour2, width, height, yOffset);

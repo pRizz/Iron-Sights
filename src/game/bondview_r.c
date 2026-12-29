@@ -482,7 +482,7 @@ void bondviewLoadSetupIntroSection(void)
                      * (Co-Op runs this per player) would convert the floats */
                     if (get_cur_playernum() != 0)
                     {
-                        intro_record = (struct SetupIntroEmpty*)((s32)intro_record + sizeof(struct SetupIntroSwirl));
+                        intro_record = (struct SetupIntroEmpty*)((intptr_t)intro_record + sizeof(struct SetupIntroSwirl)); /* pointer-wide (FORK-148) */
                         break;
                     }
                     intro_swirl->unk08.fval = intro_swirl->unk08.ival / M_U16_MAX_VALUE_F;

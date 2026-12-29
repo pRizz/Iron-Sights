@@ -1268,7 +1268,7 @@ void load_bg_file(LEVEL_INDEX levelid)
     { /* ROM loading Phase D: tell stan.c whether this stan came off the
        * cart (already packed, real pointers) or is the compiled-in file */
         g_portStanFromRom = romdataFileServed(fileGetIndex((u8 *) levelinfotable[levelentry_index].bg_stan_filename));
-#if IS_64_BIT
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
         if (g_portStanFromRom)
         {
             /* the served header has 4-byte slots; stan.c reads host-width ones
@@ -5301,7 +5301,7 @@ s32 sub_GAME_7F0B7F84(s32 value, s32 roomnum, s32 portalnum /*canonically p*/, s
             i = s_PortalAdjList[k];
             if (i != portalnum)
             {
-                bgQueuePortalTraversal(value, otherroom, i, depth + 1, (f32 *) &screenbox);
+                bgQueuePortalTraversal(value, otherroom, (s32) i, depth + 1, (f32 *) &screenbox);
             }
         }
         return value;

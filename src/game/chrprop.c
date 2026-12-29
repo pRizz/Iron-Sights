@@ -49,6 +49,7 @@
 /* PORT: these declare functions this file called undeclared (implicit int on 64-bit) */
 #include "lightfixture.h"
 #include "port_game.h"
+#include <stdio.h> /* sscanf */
 
 
 // bss

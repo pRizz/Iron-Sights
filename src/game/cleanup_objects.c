@@ -35,7 +35,12 @@ s32 portObjProjAudit(const char *where, s32 repair)
         if (t == PROPDEF_DOOR || t == PROPDEF_PROP || t == PROPDEF_KEY || t == PROPDEF_ALARM || t == PROPDEF_CCTV
             || t == PROPDEF_MAGAZINE || t == PROPDEF_COLLECTABLE || t == PROPDEF_MONITOR || t == PROPDEF_MULTI_MONITOR
             || t == PROPDEF_RACK || t == PROPDEF_AUTOGUN || t == PROPDEF_HAT || t == PROPDEF_AMMO || t == PROPDEF_ARMOUR
-            || t == PROPDEF_GAS_RELEASING || t == PROPDEF_VEHICHLE || t == PROPDEF_AIRCRAFT || t == PROPDEF_UNK41
+            || t == PROPDEF_GAS_RELEASING || t == PROPDEF_VEHICHLE || t == PROPDEF_AIRCRAFT
+#if !IS_64_BIT
+            /* LP64-005 (FORK-148, UPS-003): at 64 bits an UNK41 record is 8 bytes and no object,
+             * as in cleanupObjects below; its prop would be read from the commands after it */
+            || t == PROPDEF_UNK41
+#endif
             || t == PROPDEF_GLASS || t == PROPDEF_SAFE || t == PROPDEF_TANK || t == PROPDEF_TINTED_GLASS)
         {
             ObjectRecord *obj = (ObjectRecord *) o;

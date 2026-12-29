@@ -21,7 +21,8 @@
 
 /* The game's <stdlib.h>, first on the include path, declares no setenv. */
 extern int setenv(const char *name, const char *value, int overwrite);
-s32 romfileModelConvert(u8 *data, u32 size, s32 numSwitches, s32 numtextures, const char *name, const u8 *compiled);
+s32 romfileModelConvert(u8 *data, u32 size, s32 numSwitches, s32 numtextures, const char *name, const u8 *compiled,
+        u32 compiledRoot);
 
 static u8 g_File[CAP];
 static u8 g_Copy[CAP];
@@ -100,7 +101,7 @@ static int testModelLine(void)
 
     __builtin_memcpy(g_Copy, g_File, size);
     g_Log[0] = '\0';
-    romfileModelConvert(g_Copy, size, 0, 0, "Ptest", NULL);
+    romfileModelConvert(g_Copy, size, 0, 0, "Ptest", NULL, 0);
     __builtin_memcpy(inplace, g_Log, sizeof(g_Log));
     g_Log[0] = '\0';
 
@@ -109,8 +110,8 @@ static int testModelLine(void)
 
     // Assert
 #if IS_64_BIT
-    return expect(ok && sameText(inplace, "ge: romdata: model Ptest            converted (2 nodes, 3 verts, 2 DLs)\n")
-            && sameText(g_Log, "ge: romdata: model Ptest            converted (2 nodes, 3 verts, 2 DLs)\n"
+    return expect(ok && sameText(inplace, "ge: romdata: model Ptest            converted (2 nodes, 3 verts, 2 DLs, nSw=0)\n")
+            && sameText(g_Log, "ge: romdata: model Ptest            converted (2 nodes, 3 verts, 2 DLs, nSw=0)\n"
                                "ge: census: model Ptest opcodes 1=1 4=1\n"),
             "the converter logs the in-place line, then the opcodes");
 #else

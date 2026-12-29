@@ -1,10 +1,15 @@
 /* ROM-free native Start binding and legacy Return-only suppression regression,
- * and video.c's own read of the key names SDL gives differently per platform
- * (FORK-122), with this host's SDL before its video has started, as at the
- * start of the game. test_start_input.sh links port/src/port_key_names.c. */
+ * and video_kbm.c's own read of the key names SDL gives differently per
+ * platform (FORK-122), with this host's SDL3 before its video has started, as
+ * at the start of the game. video_kbm.c holds the keyboard's bind tables and
+ * their reader since upstream 1.1.0 broke video.c up (FORK-148); it is whole
+ * only in a video build, so GE_VIDEO is defined here. What it calls and these
+ * cases never reach is dropped by the link (harness_gc_flags).
+ * test_start_input.sh links port/src/port_key_names.c. */
 #include <assert.h>
 #include <stdarg.h>
-#include "../../port/src/video.c"
+#define GE_VIDEO 1
+#include "../../port/src/video_kbm.c"
 
 void portConLogf(const char *format, ...)
 {
@@ -24,14 +29,21 @@ void osSyncPrintf(const char *format, ...)
     abort();
 }
 
+/* input_kbm.c's: the key that opens the console, which the reader refuses as
+ * it does Escape. The default, the grave key. */
+s32 portInputConsoleScancode(void)
+{
+    return (s32) SDL_SCANCODE_GRAVE;
+}
+
 static void returnStartsWatch(void)
 {
     /* Arrange: the actual compiled desktop Start default, held across a poll. */
-    Uint8 keys[SDL_NUM_SCANCODES] = {0};
+    bool keys[SDL_SCANCODE_COUNT] = {0};
     char binding[64];
     SDL_strlcpy(binding, sBindInfo[BIND_START].defkeys, sizeof(binding));
     iniParseKeys(BIND_START, binding);
-    keys[SDL_SCANCODE_RETURN] = 1;
+    keys[SDL_SCANCODE_RETURN] = true;
 
     /* Act: use the same key lookup and tick marker as videoGetPad/joy.c. */
     sReturnStartPolled = videoCodeDown(sBindings[BIND_START][0], keys, 0);
@@ -47,20 +59,20 @@ static void returnStartsWatch(void)
 static void explicitBindingWins(void)
 {
     /* Arrange: the player deliberately replaced Return with Space. */
-    Uint8 keys[SDL_NUM_SCANCODES] = {0};
+    bool keys[SDL_SCANCODE_COUNT] = {0};
     char binding[] = "Space";
     iniParseKeys(BIND_START, binding);
-    keys[SDL_SCANCODE_RETURN] = 1;
+    keys[SDL_SCANCODE_RETURN] = true;
 
     /* Act/Assert: respecting that binding must not create a fixed Return shortcut. */
     assert(!videoCodeDown(sBindings[BIND_START][0], keys, 0));
-    keys[SDL_SCANCODE_SPACE] = 1;
+    keys[SDL_SCANCODE_SPACE] = true;
     assert(videoCodeDown(sBindings[BIND_START][0], keys, 0));
     SDL_memset(keys, 0, sizeof(keys));
     assert(!videoCodeDown(sBindings[BIND_START][0], keys, 0));
 }
 
-/* Reads VALUE, the right-hand side of a bind line, with video.c's reader
+/* Reads VALUE, the right-hand side of a bind line, with video_kbm.c's reader
  * and expects the four keys given (0 for an unused place). An unread name
  * is logged, which stops this driver (portConLogf above). */
 static void expectKeys(const char *value, int k0, int k1, int k2, int k3)
@@ -106,7 +118,7 @@ static void everyNameSdlKnowsKeepsItsKey(void)
     int code;
     int checked = 0;
 
-    for (code = 1; code < SDL_NUM_SCANCODES; code++)
+    for (code = 1; code < SDL_SCANCODE_COUNT; code++)
     {
         const char *name = SDL_GetScancodeName((SDL_Scancode) code);
 

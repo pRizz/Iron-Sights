@@ -153,3 +153,14 @@ grave key's rule and the Steam Deck's.
   refused name); a clipboard that begins with a line break pastes
   nothing, and a trailing space is kept; whether reading the clipboard
   can stall under X11 when its owner does not answer was not measured.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
+`test_osk_typing.sh` builds against SDL3 and upstream 1.1.0's files: the
+driver includes `port/src/video_text.c`, where upstream moved the text
+queue out of `video.c`. SDL3's text input belongs to a window, where SDL2's
+was global, and `portTextInputPushKey` queues a key only while
+`SDL_TextInputActive` says so for the game's window, so the driver makes a
+hidden window on SDL's dummy video driver and asserts that typing is active
+on it. No case was dropped; the paste cases still use the dummy driver's
+own clipboard. It passes at 32 and 64 bits in the branch's image (GCC 13;
+not run under clang). The text above describes `main`.

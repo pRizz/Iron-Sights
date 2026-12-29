@@ -1673,7 +1673,7 @@ Gfx *mp_watch_menu_display(Gfx *gdl)
                     viewleft = viGetViewLeft();
                     x2 = viGetViewTop();
 
-                    curplayernum == 1 ? (colour = current_colour) : (q = mpmenuSideColour(1, same_team_colour, other_team_colour, curplayernum), colour = q);
+                    curplayernum == 1 ? (colour = current_colour) : (q = mpmenuSideColour(1, same_team_colour, other_team_colour, curplayernum), colour = (s32) q);
 
                     gdl = display_text_for_playerdata_on_MP_menu(gdl, (viewleft + two_player_x_offset) + 80, x2 + (86 + MPMENU_YOFF), scores[1], colour);
                 }
@@ -1733,7 +1733,7 @@ Gfx *mp_watch_menu_display(Gfx *gdl)
                         viewleft = viGetViewLeft();
                         x2 = viGetViewTop();
 
-                        curplayernum == 3 ? (colour = current_colour) : (q = mpmenuSideColour(3, same_team_colour, other_team_colour, curplayernum), colour = q);
+                        curplayernum == 3 ? (colour = current_colour) : (q = mpmenuSideColour(3, same_team_colour, other_team_colour, curplayernum), colour = (s32) q);
                         gdl = display_text_for_playerdata_on_MP_menu(gdl, (viewleft + two_player_x_offset) + 96, x2 + (86 + MPMENU_YOFF), scores[3], colour);
                     }
                 }

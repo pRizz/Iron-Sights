@@ -13,6 +13,7 @@
 #include <ultra64.h>
 #include <string.h>
 #include <stdlib.h>
+extern int snprintf(char *, size_t, const char *, ...); /* declared here: stdio.h's inline form changes the 32-bit program */
 #include "bondconstants.h"
 #include "bondtypes.h"   /* AIListRecord */
 #include "cartconst.h"

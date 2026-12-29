@@ -248,11 +248,12 @@ s32 portModelConvert(const u8 *file, u32 size, u8 *out, u32 outsize, s32 numSwit
     portConvMapFree(&w.map);
 #if IS_64_BIT
     /* The line romfile_model.c's in-place pass prints, with its counts, for
-     * the load census (lp64_census.py); the in-place pass no longer runs here. */
+     * the load census (lp64_census.py); the in-place pass no longer runs here.
+     * Upstream 1.1.0 added the switch count to that line (FORK-148). */
     if (ok)
     {
-        portConLogf("ge: romdata: model %-16s converted (%u nodes, %u verts, %u DLs)\n", name, w.nodes, w.vertices,
-                w.lists);
+        portConLogf("ge: romdata: model %-16s converted (%u nodes, %u verts, %u DLs, nSw=%d)\n", name, w.nodes,
+                w.vertices, w.lists, (int) numSwitches);
         portCensusLine("model", name, "opcodes", w.opcodes, sizeof(w.opcodes) / sizeof(w.opcodes[0]));
     }
 #endif

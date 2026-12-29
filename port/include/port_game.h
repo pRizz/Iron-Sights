@@ -14,6 +14,7 @@
 
 #include "port_gbiex.h"
 #include "port_util.h"
+#include "port_hostptr.h" /* PORT_WORD_IS_HOST */
 
 /* An environment switch tested in place, read once: each use owns its cache.
  * PORT_ENV_SET(name) = the variable exists; PORT_ENV_IS0(name) = it starts
@@ -67,7 +68,7 @@ static inline s32 portHoldRepeatStep(f32 *held, f32 dt)
 static inline s32 portDlTexnumBefore(const Gfx *start, const Gfx *cmd)
 {
     const Gfx *tcmd = cmd;
-    u32 timg;
+    GbiWord timg; /* the whole word: a host pointer at this fork's 64 bits (FORK-148, UPS-003) */
 
     if (((cmd->words.w0 >> 24) != G_SETTIMG) && (start < cmd))
     {
@@ -86,7 +87,7 @@ static inline s32 portDlTexnumBefore(const Gfx *start, const Gfx *cmd)
         return -1;
     }
     timg = tcmd->words.w1;
-    if (timg >= 0x10000000u && (timg >> 16) != 0xABCDu)
+    if (PORT_WORD_IS_HOST(timg) && (timg >> 16) != 0xABCDu)
     {
         return *((u16 *) (uintptr_t) (timg - 8));
     }

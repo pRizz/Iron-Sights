@@ -61,6 +61,9 @@ extern int atoi(const char *);     /* libc; the hosted <stdlib.h> clashes with g
 #include "port_startup.h"
 #include "menu_internal.h"
 #include "ups_menus.h"   /* FORK-148 (UPS-002 Task 8): the fork's names for its changes below */
+#include "port_pools.h"  /* portPoolUse */
+#include "viewport.h"    /* zbufSetBuffer */
+#include "port_hostptr.h" /* PORT_WORD_IS_HOST */
 
 
 /**
@@ -371,7 +374,7 @@ s32 is_cheat_menu_available = FALSE;
  * docs/port/port-options-menu.md */
 
 u8 * ptr_logo_and_walletbond_DL = NULL;
-s32 ptr_menu_videobuffer = 0;
+u8 *ptr_menu_videobuffer = 0;
 struct Model *logoinst = NULL;
 struct Model * walletinst[] = { NULL, NULL, NULL, NULL};
 
@@ -1142,14 +1145,14 @@ Gfx *constructor_menu19_spectrum(Gfx *DL);
 void disable_all_switches(Model *arg0);
 void set_item_visibility_in_objinstance(Model* objinstance, s32 item, s32 mode);
 void set_cursor_to_stage_solo(LEVEL_SOLO_SEQUENCE level);
-Gfx *display_aligned_white_text_to_screen(Gfx *dl, s32 arg1, s32 arg2, s32 halign, s32 valign, u8 *arg5, s32 arg6, s32 arg7);
+Gfx *display_aligned_white_text_to_screen(Gfx *dl, s32 arg1, s32 arg2, s32 halign, s32 valign, u8 *arg5, struct fontchar *arg6, struct font *arg7);
 void setCursorPOSforMode(int mode);
 void set_cursor_pos_difficulty(int difficulty);
 
 // end forward declarations.
 
 
-Gfx *frontPrintText(Gfx *gdl, s32 *x, s32 *y, s8 *text, s32 second_font_table, s32 first_font_table, s32 arg6, s32 view_x, s32 view_y, s32 arg9, s32 arga)
+Gfx *frontPrintText(Gfx *gdl, s32 *x, s32 *y, s8 *text, struct fontchar *second_font_table, struct font *first_font_table, s32 arg6, s32 view_x, s32 view_y, s32 arg9, s32 arga)
 {
     if (j_text_trigger != 0)
     {
@@ -1332,7 +1335,7 @@ s32 frontCheckIfCheatIsUnlocked(s32 cheat)
 }
 
 
-int frontGetPlayersFavoriteWeaponInHand(int player,int hand) {
+char *frontGetPlayersFavoriteWeaponInHand(int player,int hand) {
     return get_ptr_long_watch_text_for_item(array_favweapon[player][hand]);
 }
 
@@ -1885,7 +1888,7 @@ void interface_menu00_legalscreen(void)
 /**
  * Render a string of standard text on the legal screen e.g. "TWYCROSS BOARD OF GAME CLASSIFICATION"
  */
-Gfx *display_aligned_white_text_to_screen(Gfx *dl, s32 arg1, s32 arg2, s32 halign, s32 valign, u8 *text, s32 arg6, s32 arg7)
+Gfx *display_aligned_white_text_to_screen(Gfx *dl, s32 arg1, s32 arg2, s32 halign, s32 valign, u8 *text, struct fontchar *arg6, struct font *arg7)
 {
     s32 sp4C;
     s32 sp48;
@@ -8760,9 +8763,14 @@ static Gfx *portMpVerConstruct(Gfx *DL)
         {
             if (wh->Textures[t].Width == 16 && wh->Textures[t].Height == 16)
             {   /* texLoad left the data address there; the texture's number sits 8 bytes before it */
-                const u32 id = wh->Textures[t].TextureID;
+                const uintptr_t id = wh->Textures[t].TextureID; /* the whole address at 64 bits (FORK-148, UPS-003) */
 
-                texnum = (id >= (u32) MAX_TEXTURES) ? *(s16 *) ((u8 *) (uintptr_t) id - 8) : (s32) id;
+#if IS_64_BIT
+                /* LP64-005: an inline texture's segment word is no host pointer (as gun.c) */
+                texnum = (PORT_WORD_IS_HOST(id) && id >= (u32) MAX_TEXTURES) ? *(s16 *) ((u8 *) id - 8) : (s32) id;
+#else
+                texnum = (id >= (u32) MAX_TEXTURES) ? *(s16 *) ((u8 *) id - 8) : (s32) id;
+#endif
                 film.depth = wh->Textures[t].RenderDepth;
                 film.format = wh->Textures[t].Type;
             }

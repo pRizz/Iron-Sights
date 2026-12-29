@@ -70,6 +70,9 @@
 #include "sky.h"
 #include "port_game.h"
 #include <stdio.h> /* goto-harness progress prints */
+/* declared here: the game's string.h gives strchr another type than this file's own */
+extern size_t strcspn(const char *, const char *);
+extern void *memcpy(void *, const void *, size_t);
 #include "harness_game.h"
 
 /* GE_CHEATS=invuln,invis,guns,turbo,rockets,dualzmg - activate cheats

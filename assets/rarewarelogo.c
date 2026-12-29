@@ -2,8 +2,10 @@
 
 /* 64-bit: a symbol address cannot sit in a u32 Gfx word initializer, so the
  * vertex/texture words below start as 0 and portRarewareLogoFixPtrs (end of
- * file) fills them before the title draws; 32-bit builds only verify. */
-#if IS_64_BIT
+ * file) fills them before the title draws; 32-bit builds only verify. This
+ * fork's 64-bit words are pointer-wide, so it verifies there too (FORK-148,
+ * UPS-003). */
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
 #define PORT_DLPTR(p) ((void *) 0)
 #else
 #define PORT_DLPTR(p) (p)

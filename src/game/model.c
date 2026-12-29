@@ -1583,8 +1583,8 @@ void sub_GAME_7F06DEC0(s32 jointnum, s32 flip, ModelSkeleton *skeleton, ModelAni
  * here for the one model it is building. */
 static Model *s_PortLegModel;
 static struct PortCoopLegPose s_PortLeg;
-static s32 s_PortLegFromBits;
-static s32 s_PortLegToBits;
+static u8 *s_PortLegFromBits;   /* FORK-148, UPS-003: pointers; upstream's were s32 */
+static u8 *s_PortLegToBits;
 
 /* the human skeleton (skeleton_guard, joints 0-15): 1 pelvis, 2 torso, 3 head,
  * 4-9 shoulders / elbows / hands, 10-15 hips / knees / feet */
@@ -6195,6 +6195,16 @@ void modelResetAnimationsScratchBuffer(void)
 }
 
 
+#if IS_64_BIT
+/* FORK-148, UPS-003: the fork's promote at 64 bits (LP64-003). A host address is whole, so the
+ * segment test reads all of the word and the sum is pointer-wide; upstream's form below keeps
+ * a pointer in 32 bits. The bound upstream added is not needed here: the 64-bit model converter
+ * (romconv_model.c) refuses an image with a reference outside it before this walk runs. */
+#define PROMOTE(var) \
+    if (PORT_WORD_HAS_SEGMENT(var, 0x05)) \
+        var = (__typeof__(var))((uintptr_t)(var) - 0x05000000 + (uintptr_t)vma + (uintptr_t)diff)
+#define PROMOTE_U32(var) PROMOTE(var)
+#else
 /* PORT: compiled-in model files hold real pointers except about 105 raw
  * segment-5 words the asset generator left behind, so only 0x05-tagged values
  * are rebased onto the file base (real pointers and NULL never look like that). */
@@ -6218,7 +6228,8 @@ void modelResetAnimationsScratchBuffer(void)
             var = PORT_VTXLINK((u32)(uintptr_t)(var) - 0x05000000 + (u32)vma + (u32)diff); \
         } \
     }
-#if IS_64_BIT
+#endif
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
 #define PORT_VTXLINK(w) ((u32)(w))
 #else
 #define PORT_VTXLINK(w) ((void *)(u32)(w))

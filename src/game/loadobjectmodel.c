@@ -63,7 +63,7 @@ s32 sizepropdef(PropDefHeaderRecord *pdef)
 
     return wide != NULL ? (s32) wide->widewords : (s32) (sizeof(void *) / 4);
 #else
-#if IS_64_BIT
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
     /* 64-bit: the setup is rebuilt in host layout (romfile_setup.c), whose
      * record strides come from the same table */
     {

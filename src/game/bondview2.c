@@ -13613,7 +13613,7 @@ s32 portCoopLegBase(Model *model, struct PortCoopLegPose *pose)
     {
         if (g_playerPointers[i]->bodyModel == model)
         {
-            ModelAnimation *w = (ModelAnimation *) (PTR_ANIM_bond_watch + (s32) ptr_animation_table);
+            ModelAnimation *w = ANIM_FROM_TABLE(PTR_ANIM_bond_watch);
 
             if (!portCoopWatchPosed(i) || s_CoopLegAnim[i] == NULL || s_CoopLegAnim[i] == w)
             {
@@ -13650,11 +13650,11 @@ s32 portCoopLegBase(Model *model, struct PortCoopLegPose *pose)
 
 static s32 portCoopWatchPosed(s32 index)
 {
-    const s32 watchanim = PTR_ANIM_bond_watch + (s32) ptr_animation_table;
+    const intptr_t watchanim = (intptr_t) ANIM_FROM_TABLE(PTR_ANIM_bond_watch);
     Model *model = g_playerPointers[index]->bodyModel;
 
     return g_playerPointers[index]->players_cur_animation == watchanim
-        || (model != NULL && (s32) model->anim2 == watchanim);
+        || (model != NULL && (intptr_t) model->anim2 == watchanim);
 }
 
 /** model.c sub_GAME_7F06D490, wherever a root is placed: a Co-Op body in the
@@ -13792,17 +13792,17 @@ void mp_respawn_handler(void)
          * upper half - a client respawn crashed in stanGetPositionYValue
          * reading 0xffff... (Murk's log 2026-11-02). Round-trip through a real
          * pointer (setup tiles live in the arena below 4 GB). */
-        StandTile *stan = (StandTile *) (uintptr_t) (u32) start_stan;
+        StandTile *stan = start_stan;   /* FORK-148, UPS-003: start_stan is a pointer here (LP64-003) */
 
         portCoopRespawnAtStart(&start_pos, &stan, var_v1);
-        start_stan = (s32) (uintptr_t) stan;
+        start_stan = stan;
     }
     else
     {   /* 8 seats online, a pad short: beside a pad someone stands on (bondview_r.c) */
-        StandTile *stan = (StandTile *) (uintptr_t) (u32) start_stan;
+        StandTile *stan = start_stan;   /* FORK-148, UPS-003: start_stan is a pointer here (LP64-003) */
 
         portMpSpawnShare(&start_pos, &stan, var_v1);
-        start_stan = (s32) (uintptr_t) stan;
+        start_stan = stan;
     }
 
     stan_height = bondviewYPositionRelated(start_stan, start_pos.x, start_pos.z);

@@ -1,15 +1,19 @@
 /* ROM-free checks of the on-screen keyboard's real-keyboard rules (FORK-142):
  * when an opening keyboard starts with typing on, what a paste types, and
- * video.c's own paste into the queue the keyboard reads. The paste cases run
- * on SDL's dummy video driver, whose clipboard is SDL's own memory, so the
- * clipboard of whoever runs this is never read or written. */
+ * video_text.c's own paste into the queue the keyboard reads. The paste cases
+ * run on SDL3's dummy video driver, whose clipboard is SDL's own memory, so
+ * the clipboard of whoever runs this is never read or written. video_text.c
+ * holds the typing queue since upstream 1.1.0 broke video.c up (FORK-148); it
+ * is whole only in a video build, so GE_VIDEO is defined here. What it calls
+ * and these cases never reach is dropped by the link (harness_gc_flags). */
 #include <assert.h>
 #include <stdarg.h>
 #include <string.h>
-#include "../../port/src/video.c"
+#define GE_VIDEO 1
+#include "../../port/src/video_text.c"
 #include "../../port/include/port_osk_typing.h"
 
-#define PORTTEXT_ACCEPT 2 /* as front.c and gfx_sdl2.cpp have it */
+#define PORTTEXT_ACCEPT 2 /* as menu_internal.h and gfx_sdl3.cpp have it */
 
 void portConLogf(const char *format, ...)
 {
@@ -35,6 +39,32 @@ s32 portConIsOpen(void)
 {
     return sConsoleOpen;
 }
+
+/* gfx_sdl3.cpp's: the game's window. SDL3's text input is a window's, and a
+ * key is queued only while the window's is on, so the paste cases make one
+ * on the dummy driver (main). */
+static SDL_Window *sWindow;
+
+SDL_Window *gfx_sdl_get_window(void)
+{
+    return sWindow;
+}
+
+/* gfx_api.h's Player Windows: off, so there is no second window to type in */
+int gfx_player_windows_active(void)
+{
+    return 0;
+}
+
+void *gfx_player_window_handle(int player)
+{
+    (void) player;
+    return NULL;
+}
+
+/* video_kbm.c's: the keys portTextInputStop holds over as typing stops */
+bool sHeldOverKeys[SDL_SCANCODE_COUNT];
+int sHeldOverAny;
 
 /* ---- when typing starts ---- */
 
@@ -204,7 +234,7 @@ static void anEmptyOrMissingClipboardPastesNothing(void)
     expectFilter(NULL, 64, "");
 }
 
-/* ---- video.c: the paste reaches the keyboard's queue ---- */
+/* ---- video_text.c: the paste reaches the keyboard's queue ---- */
 
 /* everything queued, in order: characters as themselves, a key as '<' + its number */
 static void drain(char *out, int size)
@@ -238,6 +268,7 @@ static void drain(char *out, int size)
 static void startTyping(void)
 {
     portTextInputStart();
+    assert(SDL_TextInputActive(sWindow)); /* or portTextInputPushKey queues nothing */
     s_TextStartAny = 0; /* no key of this test's is held from before */
 }
 
@@ -245,7 +276,7 @@ static void aPasteIsTypedInOrder(void)
 {
     /* Arrange */
     char got[200];
-    assert(SDL_SetClipboardText("Tr0ub4dor & 3\nnot this line") == 0);
+    assert(SDL_SetClipboardText("Tr0ub4dor & 3\nnot this line"));
     startTyping();
 
     /* Act */
@@ -264,7 +295,7 @@ static void aPasteAsLongAsALoginFieldIsWhole(void)
     char clip[128], got[200];
     memset(clip, 'x', sizeof(clip) - 1);
     clip[sizeof(clip) - 1] = '\0';
-    assert(SDL_SetClipboardText(clip) == 0);
+    assert(SDL_SetClipboardText(clip));
     startTyping();
 
     /* Act */
@@ -280,7 +311,7 @@ static void aPasteWhileNotTypingIsNothing(void)
 {
     /* Arrange */
     char got[200];
-    assert(SDL_SetClipboardText("stray") == 0);
+    assert(SDL_SetClipboardText("stray"));
     portTextInputStop();
 
     /* Act */
@@ -298,7 +329,7 @@ static void aPasteIntoTheOpenConsoleIsNotTheKeyboards(void)
 {
     /* Arrange */
     char got[200];
-    assert(SDL_SetClipboardText("stray") == 0);
+    assert(SDL_SetClipboardText("stray"));
     startTyping();
     sConsoleOpen = 1;
 
@@ -316,7 +347,7 @@ static void stoppingWipesWhatWasQueued(void)
 {
     /* Arrange: a paste nobody read */
     size_t i;
-    assert(SDL_SetClipboardText("secret") == 0);
+    assert(SDL_SetClipboardText("secret"));
     startTyping();
     portTextInputPaste();
 
@@ -359,14 +390,18 @@ int main(void)
     anEmptyOrMissingClipboardPastesNothing();
 
     /* the dummy driver: SDL keeps the clipboard itself, nothing of the host's */
-    assert(SDL_setenv("SDL_VIDEODRIVER", "dummy", 1) == 0);
-    assert(SDL_InitSubSystem(SDL_INIT_VIDEO) == 0);
+    assert(SDL_setenv_unsafe(SDL_HINT_VIDEO_DRIVER, "dummy", 1) == 0);
+    assert(SDL_InitSubSystem(SDL_INIT_VIDEO));
     assert(strcmp(SDL_GetCurrentVideoDriver(), "dummy") == 0);
+    sWindow = SDL_CreateWindow("test_osk_typing", 64, 64, SDL_WINDOW_HIDDEN);
+    assert(sWindow != NULL);
     aPasteIsTypedInOrder();
     aPasteAsLongAsALoginFieldIsWhole();
     aPasteWhileNotTypingIsNothing();
     aPasteIntoTheOpenConsoleIsNotTheKeyboards();
     stoppingWipesWhatWasQueued();
+    SDL_DestroyWindow(sWindow);
+    sWindow = NULL;
     SDL_QuitSubSystem(SDL_INIT_VIDEO);
     return 0;
 }

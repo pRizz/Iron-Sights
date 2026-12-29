@@ -118,6 +118,7 @@ extern u32 D_80035CC0;
 #include "port_pose_lab.h" /* FORK-113: no effect outside a lab build */
 #include "port_knife_ads.h"
 #include "port_projectile_arc.h"
+extern unsigned long int strtoul(const char *, char **, int); /* the C library's stdlib.h clashes with the game's limits.h */
 /* getenv - GE_FLASHDBG. Not <stdlib.h>: the hosted one fails its MB_LEN_MAX
  * check against the repo limits.h on Linux; sqrtf is port_mathbuiltins.h */
 extern u32 D_80035CC4[];
@@ -1131,9 +1132,9 @@ void gunUpdateAndFire(GUNHAND handnum)
             if (&node->Data->Switch);
 
             /* upstream 1.1.0 merge (FORK-148): the read-write data is upstream's
-             * u32 modeldatas[32] at both widths; the fork's pointer-sized
-             * modeldatas_slots (LP64-003) is gone with its union in bondview.h */
-            flashvisptr = ((s32 *) (&hand->modeldatas)) + node->Data->Switch.RwDataIndex;
+             * member modeldatas, 32 slots that UPS-003 made pointers at both
+             * widths; the fork's modeldatas_slots union (LP64-003) is gone */
+            flashvisptr = (s32 *) (hand->modeldatas + node->Data->Switch.RwDataIndex); /* by slot: pointer-wide at 64 bits (FORK-148) */
         }
 
         if (mdlhdr->Switches[3] != NULL)
@@ -7483,7 +7484,7 @@ uintptr_t portAmmoIconPtr(u32 icon)
         {
             if (e == *slots[idx])
             {
-                return (u32) e;   /* an ammo icon record, where THIS cart keeps it */
+                return (uintptr_t) e;   /* an ammo icon record, where THIS cart keeps it */
             }
         }
     }
@@ -7609,8 +7610,9 @@ static Gfx *portDrawMpPlayerName(Gfx *gdl)
             static s32 dx, dy, read;
             const ITEM_IDS wr = getCurrentPlayerWeaponId(GUNRIGHT);
             const s32 ammotype = (wr != ITEM_UNARMED) ? get_ammo_type_for_weapon(wr) : 0;
-            const u32 icon = (ammotype != 0) ? portAmmoIconPtr(ammo_related[ammotype].IconImage) : 0;
-            const s32 iconw = (icon != 0) ? ((u8 *) icon)[4] : 5;
+            const uintptr_t icon = (ammotype != 0) ? portAmmoIconPtr(ammo_related[ammotype].IconImage) : 0;
+            /* by name: the width follows the pointer-wide index, byte 8 at 64 bits (FORK-148, UPS-003) */
+            const s32 iconw = (icon != 0) ? ((const struct sImageTableEntry *) icon)->width : 5;
             s32 dh = 0, dw = 0;
 
             if (!read)

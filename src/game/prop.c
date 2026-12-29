@@ -1394,7 +1394,14 @@ s32 g_portSetupFromRom;
  * already resolved (romfile_setup.c romfileSetupWiden), so it passes through
  * like a compiled-in one; the N64-layout fixups below are skipped for it. */
 s32 g_portSetupWidened;
+#if IS_64_BIT
+/* FORK-148, UPS-003: the fork's form at 64 bits (LP64-003): the sum is pointer-wide. The
+ * setup is converted when the file is served (romdata.c, romconv_setup.c), its references
+ * still offsets from the file's start; g_portSetupWidened stays 0. */
+#define SETUP_PROMOTE(base, val) (g_portSetupFromRom ? (void *) (((uintptr_t) (base)) + ((uintptr_t) (val))) : (void *) (uintptr_t) (val))
+#else
 #define SETUP_PROMOTE(base, val) ((g_portSetupFromRom && !g_portSetupWidened) ? (void *) (uintptr_t) (((u32) (uintptr_t) (base)) + ((u32) (uintptr_t) (val))) : (void *) (uintptr_t) (val))
+#endif
 
 /* The compiled-setup generator emitted a few words as raw big-endian literals
  * instead of through _mkword, and the ROM converter reproduces that layout, so
@@ -1676,7 +1683,7 @@ void proplvreset2(enum LEVELID stageId)
             }
 #endif
             g_portSetupWidened = 0;
-#if IS_64_BIT
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
             if (g_portSetupFromRom)
             {
                 s32 setupidx = fileGetIndex((u8 *) strResource);

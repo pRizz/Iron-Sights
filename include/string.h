@@ -47,6 +47,10 @@ extern void *memset(void *, int, size_t);
 extern void *memmove(void *, const void *, size_t);
 extern void *memchr(const void *, int, size_t);
 extern char *strrchr(const char *, int);
+#if defined(__LP64__) || defined(_WIN64)
+/* at 64 bits only (port_textures.c): its prototype changes the 32-bit program (FORK-148, UPS-003) */
+extern char *strpbrk(const char *, const char *);
+#endif
 extern char *strstr(const char *, const char *);
 extern char *strtok(char *, const char *);
 extern char *strerror(int);

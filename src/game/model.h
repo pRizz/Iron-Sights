@@ -29,8 +29,15 @@ f32 sub_GAME_7F06C768(Model *objinst);
 union ModelRwData* modelGetNodeRwData(Model *Objinst, ModelNode *root);
 
 /* A model's rwdata is numRecords 4-byte words (modelCalculateRwDataIndexes
- * counts sizeof / 4), so a slot index is in words, not in pointer widths. */
+ * counts sizeof / 4), so a slot index is in words, not in pointer widths.
+ * This fork at 64 bits (LP64-003; FORK-148, UPS-003): a slot is as wide as a
+ * pointer and the index counts slots (MODEL_RWDATA_UNITS, port_model_words.h),
+ * since some records hold pointers. */
+#if PORT_UPSTREAM_LP64 || !IS_64_BIT
 #define MODEL_RWDATA_SLOT(datas, index) ((union ModelRwData *) ((u32 *) (datas) + (index)))
+#else
+#define MODEL_RWDATA_SLOT(datas, index) ((union ModelRwData *) ((union ModelRwData **) (datas) + (index)))
+#endif
 void getpartoffset(Model *objinst, ModelNode *part, coord3d *offset);
 void setpartoffset(Model *model, ModelNode *node, coord3d *pos);
 void getsuboffset(Model *objinst, coord3d *offset);

@@ -368,7 +368,7 @@ void texSelect(Gfx **gdlptr, struct sImageTableEntry *tconfig, u32 arg2, s32 arg
              * pointers; a host pointer is never this small */
             u32 ntex = romdataTextureCount();
 
-            if ((u32) tconfig->index < (ntex > NUM_TEXTURES ? ntex : NUM_TEXTURES))
+            if (PORT_WORD_IS_INDEX(tconfig->index, (ntex > NUM_TEXTURES ? ntex : NUM_TEXTURES))) /* at full width (LP64-003) */
             {
                 texLoad((s32 *)tconfig, NULL);
             }

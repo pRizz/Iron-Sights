@@ -74,8 +74,11 @@
 #include "game_internal.h"
 
 /* Walk one animation by the interpreter's command lengths and fill (64-bit) or
- * verify (32-bit) each MONJUMPTO/MONJUMPCHANCE target from targets[] in order. */
-static void portMonAnimFix(u32 *list, s32 nwords, s32 ntargets, ...)
+ * verify (32-bit) each MONJUMPTO/MONJUMPCHANCE target from targets[] in order.
+ * FORK-148, UPS-003: a script word is a uintptr_t, as the game's scripts are
+ * (LP64-002), so a jump target is a whole address at either width and this
+ * walk verifies at both; upstream's u32 words are the same type at 32 bits. */
+static void portMonAnimFix(uintptr_t *list, s32 nwords, s32 ntargets, ...)
 {
     static const u8 lens[16] = { 1, 3, 3, 3, 3, 3, 3, 2, 2, 2, 3, 1, 1, 3, 2, 2 };
     va_list ap;
@@ -85,7 +88,7 @@ static void portMonAnimFix(u32 *list, s32 nwords, s32 ntargets, ...)
     va_start(ap, ntargets);
     while (i < nwords)
     {
-        u32 op = list[i];
+        uintptr_t op = list[i];
 
         if (op > 0xF)
         {
@@ -94,7 +97,7 @@ static void portMonAnimFix(u32 *list, s32 nwords, s32 ntargets, ...)
         }
         if (op == 0x9 || op == 0xA)
         {
-            u32 want = (k < ntargets) ? (u32) (uintptr_t) va_arg(ap, u32 *) : 0;
+            uintptr_t want = (k < ntargets) ? (uintptr_t) va_arg(ap, uintptr_t *) : 0;
 
             if (k >= ntargets || (list[i + 1] != 0 && list[i + 1] != want))
             {
@@ -115,7 +118,7 @@ static void portMonAnimFix(u32 *list, s32 nwords, s32 ntargets, ...)
     }
 }
 
-#define MONFIX(list, n, ...) portMonAnimFix(list, sizeof(list) / sizeof(u32), n, __VA_ARGS__)
+#define MONFIX(list, n, ...) portMonAnimFix(list, sizeof(list) / sizeof((list)[0]), n, __VA_ARGS__)
 
 /* every monitor animation with a jump target, in source order */
 void portMonAnimFixup(void)
@@ -180,12 +183,12 @@ void portMonAnimFixup(void)
  * nothing. The served copy is a static array (inside the 32-bit window the
  * u32 targets need). GE_MONANIM=0 / GE_CDATA=0 keep the compiled scripts. */
 static const u8 sMonLens[16] = { 1, 3, 3, 3, 3, 3, 3, 2, 2, 2, 3, 1, 1, 3, 2, 2 };
-u32 sMonSrv[MONSRV_WORDS];
+uintptr_t sMonSrv[MONSRV_WORDS];
 static struct { u32 va, end, at; } sMonRun[MONSRV_RUNS];
 static s32 sMonNumRuns, sMonUsed;
-u32 *sMonSrvRoot[MONSRV_IDS];
-u32 *sMonSrvDefault;
-static u32 *sMonSrvInit[4];        /* for monAnim00Bond, monAnim34, monAnim35Taser (the initial controllers), monAnim33BlackSolid (a destroyed screen) */
+uintptr_t *sMonSrvRoot[MONSRV_IDS];
+uintptr_t *sMonSrvDefault;
+static uintptr_t *sMonSrvInit[4];        /* for monAnim00Bond, monAnim34, monAnim35Taser (the initial controllers), monAnim33BlackSolid (a destroyed screen) */
 s32 sMonSrvCount;
 s32 sMonSrvOn;
 s32 sMonSrvLogged;          /* GE_ROMDBG=1: the first screens that play a served script */
@@ -287,14 +290,24 @@ static s32 monCopyFrom(u32 va, u32 *todo, s32 *ntodo, const char **why)
     sMonRun[sMonNumRuns].at = (u32) sMonUsed;
     for (i = 0; i < n; i++)
     {
+#if IS_64_BIT
+        /* FORK-148, UPS-003: the cart's 4-byte word into a pointer-sized one,
+         * sign-extended as a compiled script's signed operands are (MONSIGNED);
+         * an opcode is at most 0xF and a jump target is translated below */
+        u32 cw = 0;
+
+        monCartWord(va + 4u * (u32) i, &cw);
+        sMonSrv[sMonUsed + i] = (uintptr_t) (intptr_t) (s32) cw;
+#else
         monCartWord(va + 4u * (u32) i, &sMonSrv[sMonUsed + i]);
+#endif
     }
     sMonUsed += n;
     sMonNumRuns++;
     return 1;
 }
 
-static u32 *monServed(u32 va)
+static uintptr_t *monServed(u32 va)
 {
     s32 r = monRunOf(va);
 
@@ -302,9 +315,9 @@ static u32 *monServed(u32 va)
 }
 
 /* the same script, command for command, jump target for jump target */
-static s32 monSame(u32 *a, u32 *b)
+static s32 monSame(uintptr_t *a, uintptr_t *b)
 {
-    u32 *pa[128], *pb[128], *seena[256], *seenb[256];
+    uintptr_t *pa[128], *pb[128], *seena[256], *seenb[256];
     s32 np = 0, ns = 0, i, k;
 
     if (a == NULL || b == NULL)
@@ -333,7 +346,7 @@ static s32 monSame(u32 *a, u32 *b)
         seenb[ns++] = b;
         for (;;)
         {
-            u32 op = a[0];
+            uintptr_t op = a[0];
 
             if (op != b[0] || op > 0xFu)
             {
@@ -347,10 +360,10 @@ static s32 monSame(u32 *a, u32 *b)
                     {
                         return 0;
                     }
-                    pa[np] = (u32 *) (uintptr_t) a[1];
-                    pb[np++] = (u32 *) (uintptr_t) b[1];
+                    pa[np] = (uintptr_t *) a[1];
+                    pb[np++] = (uintptr_t *) b[1];
                 }
-                else if (a[i] != b[i])
+                else if ((u32) a[i] != (u32) b[i])
                 {
                     return 0;
                 }
@@ -381,7 +394,7 @@ void portMonAnimServeFromRom(void)
     static const u32 initAt[3] = { 0x8002A260u, 0x8002A2D4u, 0x8002A348u };
     static const u32 initStock[3] = { 0x80030B74u, 0x80031F00u, 0x80031F44u };
     static u32 todo[MONSRV_TODO];
-    u32 *compiledInit[4];
+    uintptr_t *compiledInit[4];
     u32 roots[MONSRV_IDS], initRoots[4], dflt = 0, jt = 0, bound = 0, pc, luiHi[32], w;
     s32 ntodo = 0, i, ok = 1, differ = 0, differFixed = 0;
     const char *why = "";
@@ -514,14 +527,14 @@ void portMonAnimServeFromRom(void)
 
         for (r = 0; r < sMonNumRuns && ok; r++)
         {
-            u32 *s = &sMonSrv[sMonRun[r].at];
-            u32 *end = s + (sMonRun[r].end - sMonRun[r].va) / 4u;
+            uintptr_t *s = &sMonSrv[sMonRun[r].at];
+            uintptr_t *end = s + (sMonRun[r].end - sMonRun[r].va) / 4u;
 
             while (s < end)
             {
                 if (s[0] == 0x9u || s[0] == 0xAu)
                 {
-                    u32 *host = monServed(s[1]);
+                    uintptr_t *host = monServed((u32) s[1]);
 
                     if (host == NULL || !PORT_IS_HOST_ADDR32(host))
                     {
@@ -529,7 +542,7 @@ void portMonAnimServeFromRom(void)
                         why = "a jump to no script";
                         break;
                     }
-                    s[1] = (u32) (uintptr_t) host;
+                    s[1] = (uintptr_t) host;
                 }
                 s += sMonLens[s[0]];
             }
@@ -548,7 +561,7 @@ void portMonAnimServeFromRom(void)
 
         sMonSrvRoot[i] = monServed(roots[i]);
         monitorSetImageByNum(&tmp, i);   /* the compiled script for this id (sMonSrvOn is 0 here) */
-        if (!monSame(sMonSrvRoot[i], (u32 *) tmp.cmdlist))
+        if (!monSame(sMonSrvRoot[i], (uintptr_t *) tmp.cmdlist))
         {
             differ++;
         }
@@ -590,7 +603,7 @@ __attribute__((weak)) s32 portMonitorImageCount(void)
  * destroyed-screen path names directly */
 void portMonAnimRedirect(MonitorRecord *screen)
 {
-    u32 *compiled[4];
+    uintptr_t *compiled[4];
     s32 i;
 
     compiled[0] = monAnim00Bond;
@@ -599,7 +612,7 @@ void portMonAnimRedirect(MonitorRecord *screen)
     compiled[3] = monAnim33BlackSolid;
     for (i = 0; i < 4; i++)
     {
-        if ((u32 *) screen->cmdlist == compiled[i] && sMonSrvInit[i] != NULL)
+        if ((uintptr_t *) screen->cmdlist == compiled[i] && sMonSrvInit[i] != NULL)
         {
             screen->cmdlist = sMonSrvInit[i];
             return;

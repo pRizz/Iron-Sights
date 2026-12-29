@@ -42,6 +42,7 @@ extern s32 objectiveGetStatus_WEAK(s32 objectiveNum, s32);
 #include "port_reinforcements.h"
 #include "port_boss_toughness.h"   /* FORK-119 */
 #include "port_ending_song.h"
+#include <stdio.h> /* sscanf */
 
 /* PORT: GE_AIDBG=1 traces every AI list switch and AI PRINT (chrnum, list id,
  * resolved pointer), to find which code parks a chr in m_DeadAI and whether
@@ -1133,7 +1134,7 @@ void                   ai(PropDefHeaderRecord *Entityp, PROP_TYPE EntityType)
                     else if (AircraftEntityp)
                     {
                         zero = 0; // debug value maybe?
-                        modelSetAnimation(AircraftEntityp->model, (struct ModelAnimation *)(uintptr_t)(u32)animation_table_ptrs2[anim_id], zero, startframe, 0.5f, (s32)ai->INTERPOL_TIME60);
+                        modelSetAnimation(AircraftEntityp->model, (struct ModelAnimation *)animation_table_ptrs2[anim_id], zero, startframe, 0.5f, (s32)ai->INTERPOL_TIME60);
                         if (endframe >= 0)
                         {
                             modelSetAnimEndFrame(AircraftEntityp->model, endframe);

@@ -222,14 +222,18 @@ struct hand
    * gun model, gunfire.c) followed by its 32-word rwdata run (modeldatas);
    * mtxlist is the Model's render_pos. With 8-byte pointers the Model is
    * wider, so both get their real shape here (HAND_MODEL below). */
-#if IS_64_BIT
-  Model handmodel;
-#else
   /* FORK (upstream 1.1.0 merge, FORK-148): a 32-bit build keeps the console's
    * eight words here, not a whole Model, which is 0x9C bytes longer: the
    * RetroAchievements memory map asserts struct player's console layout at
    * 32 bits (port_ra_memmap_us.c, FORK-136). HAND_MODEL casts field_B68, and
-   * only the Model's first 0x20 bytes are ever used for the gun. */
+   * only the Model's first 0x20 bytes are ever used for the gun. At 64 bits
+   * the eight words share their storage with a whole Model, handmodel
+   * (UPS-003): the words stay first, so that the records' positional
+   * initializers (unk_092E50.c, initBondDATA.c) fill both widths alike. */
+#if IS_64_BIT
+  union {
+    struct {
+#endif
   s32 field_B68;
   s32 field_B6C;
   s32 field_B70;
@@ -238,8 +242,14 @@ struct hand
   s32 field_B7C;
   s32 field_B80;
   s32 field_B84;
+#if IS_64_BIT
+    };
+    Model handmodel;
+  };
 #endif
-  u32 modeldatas[32];
+  /* FORK-148, UPS-003: the read-write data slots are pointers at both widths (upstream's were
+   * u32), so that a 64-bit build holds whole addresses; likewise watchrwdata and bodyrwdata */
+  union ModelRwData *modeldatas[32];
   s32 volley;  // Number of bullets discharged in a row. For pistols, it's always 1 even if the fire button is held.
   coord3d item_related;
 };
@@ -683,7 +693,7 @@ struct player
    * (bondview2.c sub_GAME_7F07E7CC). With 8-byte pointers the Model is
    * wider, so both get their real shape here (PLAYER_WATCH_MODEL below). */
   Model watchmodel;
-  u32 watchrwdata[0x32];
+  union ModelRwData *watchrwdata[0x32];
 
   /**
    * Copy of buttons pressed.
@@ -794,7 +804,7 @@ struct player
    * With 8-byte pointers the Model is wider, so both get their real shape;
    * animFlipFlag (0x5bc) and field_5C0 are the Model's gunhand and animframe1. */
   Model model;
-  u32 bodyrwdata[31];
+  union ModelRwData *bodyrwdata[31];
 #define animFlipFlag model.gunhand
 #define field_5C0 model.animframe1
 

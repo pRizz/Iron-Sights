@@ -416,6 +416,17 @@ void langClearBank(s32 textBank) {
  * @param slotID: UniqueID of string (a combination of Bank ID and string index)
  * @return char* string.
  */
+/* FORK-148, UPS-003: where slot n of a bank's table sits and where the bank starts, in the
+ * unit the slots hold: an address at 32 bits; at 64 bits an offset from the bank's start
+ * (romconv_text.c), so that upstream's slot count works at both widths. */
+#if IS_64_BIT
+#define PORT_LANG_SLOT_AT(bank, n) ((u32) ((n) * sizeof((bank)[0])))
+#define PORT_LANG_BANK_AT(bank) 0u
+#else
+#define PORT_LANG_SLOT_AT(bank, n) ((u32) (uintptr_t) &(bank)[n])
+#define PORT_LANG_BANK_AT(bank) ((u32) (uintptr_t) (bank))
+#endif
+
 u8 * langGet(s32 slotID)
 {
     u32 bank_id = slotID >> 10;
@@ -451,7 +462,7 @@ u8 * langGet(s32 slotID)
             {
                 /* the bank's slot count: entries before its first string */
                 u32 first = 0xFFFFFFFFu, n;
-                for (n = 0; n < 1024 && (u32) &textbank_ptr[n] < first; n++)
+                for (n = 0; n < 1024 && PORT_LANG_SLOT_AT(textbank_ptr, n) < first; n++)
                 {
                     if (textbank_ptr[n] != 0 && textbank_ptr[n] < first)
                     {
@@ -479,14 +490,14 @@ u8 * langGet(s32 slotID)
         {
             u32 first = 0xFFFFFFFFu, n;
 
-            for (n = 0; n < 1024 && (u32) (uintptr_t) &textbank_ptr[n] < first; n++)
+            for (n = 0; n < 1024 && PORT_LANG_SLOT_AT(textbank_ptr, n) < first; n++)
             {
                 if (textbank_ptr[n] != 0 && textbank_ptr[n] < first)
                 {
                     first = textbank_ptr[n];
                 }
             }
-            s_LangCount[bank_id] = (first < (u32) (uintptr_t) textbank_ptr) ? 1024u : n;
+            s_LangCount[bank_id] = (first < PORT_LANG_BANK_AT(textbank_ptr)) ? 1024u : n;
             s_LangCountBank[bank_id] = textbank_ptr;
         }
         if ((u32) (slotID & 0x03FF) >= s_LangCount[bank_id])

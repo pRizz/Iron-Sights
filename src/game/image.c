@@ -2762,7 +2762,7 @@ void texLoad(uintptr_t *updateword, struct texpool *pool)
                     *updateword = osVirtualToPhysical(pool->start);
                     return;
                 }
-                romCopy(alignedcompbuffer, (u32) &_imagesSegmentRomStart + (thisoffset & 0xfffffff8), len);
+                romCopy(alignedcompbuffer, (void *) ((uintptr_t) &_imagesSegmentRomStart + (thisoffset & 0xfffffff8)), len);
             }
             { /* tickhz=hw load hitch: the texture's cart read; its decode is priced
                * after the decoder runs (portHwTexDecoded, frametiming.c) */
@@ -2941,7 +2941,7 @@ u32 portTexRomHash(s32 texnum)
         return 0;
     }
     from = g_Textures[texnum].dataoffset;
-    romCopy(raw, (u32) &_imagesSegmentRomStart + (from & ~7u), (len + (from & 7) + 15) & ~15u);
+    romCopy(raw, (void *) ((uintptr_t) &_imagesSegmentRomStart + (from & ~7u)), (len + (from & 7) + 15) & ~15u);
     for (i = 0; i < len; i++)
     {
         h = (h ^ raw[(from & 7) + i]) * 16777619u;

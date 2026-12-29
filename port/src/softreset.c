@@ -121,6 +121,16 @@ void portSoftResetBoot(void)
     const char *e = getenv("GE_SOFTRESET_VERIFY");
 
     sVerify = (e != NULL && e[0] != '\0' && e[0] != '0');
+    if (IS_64_BIT) {
+        /* FORK-148, UPS-003: ge.snap holds this link's addresses, read as 32-bit words, and a
+         * 64-bit Windows image loads above 4 GB at a base the system chooses: unavailable until
+         * the list holds offsets from the image's base (UPS-003 Task 7) */
+        snprintf(sWhy, sizeof(sWhy), "not in a 64-bit build yet");
+        if (f != NULL) {
+            fclose(f);
+        }
+        return;
+    }
     if (f == NULL) {
         snprintf(sWhy, sizeof(sWhy), "no ge.snap next to the exe");
         return;

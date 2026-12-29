@@ -1,5 +1,6 @@
 #include <os_extension.h>
 #include <ultra64.h>
+extern int snprintf(char *, size_t, const char *, ...); /* declared here: stdio.h's inline form changes the 32-bit program */
 #include <bondgame.h>
 #include <bondconstants.h>
 #include <joy.h>

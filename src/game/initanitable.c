@@ -38,7 +38,9 @@ struct bondstruct_unk_animation_related D_80029D60 = {
 #define ANIM_TABLE1_SLOTS 256
 #define ANIM_TABLE2_SLOTS 16
 
-s32 animation_table_ptrs1[ANIM_TABLE1_SLOTS] = {
+/* FORK-148, UPS-003: both tables have pointer-sized elements, since each offset becomes the
+ * animation's address in place (LP64-002); upstream's were s32, the same type at 32 bits */
+intptr_t animation_table_ptrs1[ANIM_TABLE1_SLOTS] = {
     PTR_ANIM_idle,
     PTR_ANIM_fire_standing,
     PTR_ANIM_fire_standing_fast,
@@ -225,10 +227,10 @@ s32 animation_table_ptrs1[ANIM_TABLE1_SLOTS] = {
     0
 };
 
-s32 animation_table_ptrs2[ANIM_TABLE2_SLOTS] = {
-    ANIM_TABLE_OFFSET(PTR_ANIM_helicopter_cradle),
-    ANIM_TABLE_OFFSET(PTR_ANIM_plane_runway),
-    ANIM_TABLE_OFFSET(PTR_ANIM_helicopter_takeoff),
+intptr_t animation_table_ptrs2[ANIM_TABLE2_SLOTS] = {
+    PTR_ANIM_helicopter_cradle,
+    PTR_ANIM_plane_runway,
+    PTR_ANIM_helicopter_takeoff,
     0
 };
 
@@ -247,24 +249,27 @@ struct anim_entry
 const u32 g_PortAnimTableSlots[2] = { ANIM_TABLE1_SLOTS, ANIM_TABLE2_SLOTS };
 
 /* Both tables are s32 words (offsets, then pinned 32-bit pointers), so the
- * walk is 4 bytes wide on every host; see docs/port/sdl3-x64-migration.md 1.4. */
-void expand_ani_table_entries(s32* arg0)
+ * walk is 4 bytes wide on every host; see docs/port/sdl3-x64-migration.md 1.4.
+ * This fork (FORK-148, UPS-003): the tables are pointer-wide (initanitable.h)
+ * and this walk runs at 32 bits only, where the code is the same; a 64-bit
+ * build converts the headers (portAnimHeadersConvert, below). */
+void expand_ani_table_entries(intptr_t* arg0)
 {
-    s32* var_v0;
+    intptr_t* var_v0;
 
     var_v0 = arg0;
     while (*var_v0 != 0) {
         if (*var_v0 != 1) {
-            *var_v0 = (s32)((s32)*var_v0 + (s32)(uintptr_t)(&ptr_animation_table->data));
-            ((struct anim_entry *)(uintptr_t)(u32)*var_v0)->unk08 += (s32)(uintptr_t)&ptr_animation_table->data;
-            ((struct anim_entry *)(uintptr_t)(u32)*var_v0)->unk10 += (s32)(uintptr_t)&ptr_animation_table->data;
+            *var_v0 = *var_v0 + (intptr_t)(&ptr_animation_table->data);
+            ((struct anim_entry *)*var_v0)->unk08 += (intptr_t)&ptr_animation_table->data;
+            ((struct anim_entry *)*var_v0)->unk10 += (intptr_t)&ptr_animation_table->data;
         }
         var_v0++;
     }
 
     for (var_v0 = arg0; *var_v0 != 0; var_v0++) {
         if (*var_v0 != 1) {
-            *(s32 *)(uintptr_t)(u32)*var_v0 += (s32)(uintptr_t)&_animation_entriesSegmentRomStart;
+            ((struct anim_entry *)*var_v0)->unk00 += (intptr_t)&_animation_entriesSegmentRomStart;
         }
     }
 }
@@ -294,7 +299,7 @@ void alloc_load_expand_ani_table(void)
     {
         /* PORT (LP64-004): the run-time headers are wider than the file's;
          * the converter writes them in place, pointing into the staging image. */
-        intptr_t *const tables[2] = {animation_table_ptrs1, (intptr_t *) animation_table_ptrs2};
+        intptr_t *const tables[2] = {animation_table_ptrs1, animation_table_ptrs2};
 
         if (!portAnimHeadersConvert((u8 *) ptr_animation_table, (u32) animsDataSegmentSize, portAnimStagedData(),
                 (u32) animsDataSegmentSize, portAnimStagedEntries(), portAnimStagedEntriesSize(), tables, 2)) {
@@ -306,7 +311,7 @@ void alloc_load_expand_ani_table(void)
     expand_ani_table_entries(animation_table_ptrs2);
 #ifdef GE_LP64_ORACLE
     {
-        intptr_t *const tables[2] = {animation_table_ptrs1, (intptr_t *) animation_table_ptrs2};
+        intptr_t *const tables[2] = {animation_table_ptrs1, animation_table_ptrs2};
 
         portAnimHeadersOracle((const u8 *) ptr_animation_table, (u32) animsDataSegmentSize, portAnimStagedData(),
                 portAnimStagedEntries(), portAnimStagedEntriesSize(), tables, 2);

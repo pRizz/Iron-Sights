@@ -65,6 +65,8 @@ extern int atoi(const char *);     /* libc; the hosted <stdlib.h> clashes with g
 #include "menu_internal.h"
 #include "port_playlog.h"               /* LP64-005 Task 8 */
 
+void portHarnessHeadDump(const char *when); /* below */
+
 extern int portIconStagePending(void);     /* weapon_cache.cpp (FORK-019) */
 extern void portIconStageBegin(void);
 

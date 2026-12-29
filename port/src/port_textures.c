@@ -442,7 +442,11 @@ static void texResample(const u8 *src, s32 sw, s32 sh, u8 *dst, s32 dw, s32 dh)
  * texels in place, which only the 32-bit build does (the 64-bit pool layout is
  * not handled yet: portTexReplaceRom returned 0 there before any of this ran).
  * Everything that only that path uses is compiled for the 32-bit build alone. */
-#if UINTPTR_MAX <= 0xFFFFFFFFu
+/* FORK-148, UPS-003: that is upstream 1.1.0's own 64-bit layout, switched off here. This fork's
+ * 64-bit pool keeps the texture's record and texels where the 32-bit one does, and its build
+ * replaced ROM textures before the merge (test_lp64_address.sh's external-texture slot), so
+ * the path is compiled at both widths. */
+#if !PORT_UPSTREAM_LP64 || UINTPTR_MAX <= 0xFFFFFFFFu
 #define PORT_TEX_ROM_REPLACE 1
 #else
 #define PORT_TEX_ROM_REPLACE 0
@@ -1286,7 +1290,7 @@ static sImageTableEntry *texDeviceIcon(s32 kind)
         px[(h - 1 - i / w) * stride + (i % w)] = (u16) (0xFF00 | sDevIcons[kind].px[i]);
     }
     memset(&sDevTex[kind].entry, 0, sizeof(sDevTex[kind].entry));
-    sDevTex[kind].entry.index  = (u32) (uintptr_t) px;
+    sDevTex[kind].entry.index  = (uintptr_t) px; /* the whole address (FORK-148, UPS-003) */
     sDevTex[kind].entry.width  = (u8) w;
     sDevTex[kind].entry.height = (u8) h;
     sDevTex[kind].entry.format = G_IM_FMT_IA;
@@ -1415,7 +1419,7 @@ sImageTableEntry *portTexHeadPicture(const char *name)
     }
     free(fit);
     memset(&sHead[k].entry, 0, sizeof(sHead[k].entry));
-    sHead[k].entry.index  = (u32) (uintptr_t) px;
+    sHead[k].entry.index  = (uintptr_t) px;
     sHead[k].entry.width  = PORT_HEAD_W;
     sHead[k].entry.height = PORT_HEAD_H;
     sHead[k].entry.format = G_IM_FMT_RGBA;
@@ -1562,7 +1566,7 @@ sImageTableEntry *portTexCharPicture(const char *name, s32 hd, s32 *n)
                     px[y * PORT_CHARPIC_TILE + x] = (u8) ((p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8);
                 }
             }
-            e->index  = (u32) (uintptr_t) px;
+            e->index  = (uintptr_t) px;
             e->width  = PORT_CHARPIC_TILE;
             e->height = PORT_CHARPIC_TILE;
             e->level  = 0;

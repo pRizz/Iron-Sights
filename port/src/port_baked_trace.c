@@ -21,10 +21,9 @@
 #include "port_baked_light.h"
 #if defined(__APPLE__)
 #include "port_baked_sort.h" /* MAC-002: macOS's qsort is not stable; glibc's is */
-#if !defined(__APPLE__)
+#else
 /* declared here: the game's include/stdlib.h shadows the C library's (see above) */
 extern void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
-#endif
 #endif
 
 struct BvhNode {

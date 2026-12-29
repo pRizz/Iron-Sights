@@ -9,6 +9,7 @@
 #ifndef PORT_UTIL_H
 #define PORT_UTIL_H
 
+#include <stdint.h> /* uintptr_t (portAlign8) */
 #ifdef __cplusplus
 #include <cstdlib>
 #else
@@ -40,7 +41,9 @@ static inline void portSwap4Run(unsigned char *p, unsigned int words)
 /* round a pointer up to the next 8-byte boundary */
 static inline unsigned char *portAlign8(unsigned char *p)
 {
-    return (unsigned char *) (((unsigned long long) p + 7) & ~7ull);
+    /* by uintptr_t (FORK-148, UPS-003): through unsigned long long a 32-bit build made a pointer
+     * from an integer of another size, which the converter harness refuses */
+    return (unsigned char *) (((uintptr_t) p + 7) & ~(uintptr_t) 7);
 }
 
 /* ---- ASCII case-insensitive string equality ----------------------------- */

@@ -778,32 +778,54 @@ static void musicLoadCartAudio(void)
     ALBankFile *sfxBank;
     ALBankFile *instrumentBank;
     u32 ui;
-    s32 tblSegmentRomStartAddress = (s32)&_musicsampletblSegmentRomStart;
+    intptr_t tblSegmentRomStartAddress = (intptr_t)&_musicsampletblSegmentRomStart;
     u32 tblSegmentSize;
     u32 size;
 
     if (MUSIC_CONFIG_USE_SFX_BANK)
     {
-        size = (u32)&_sfxtblSegmentRomStart - (u32)&_sfxctlSegmentRomStart;
+        size = (u32)((uintptr_t)&_sfxtblSegmentRomStart - (uintptr_t)&_sfxctlSegmentRomStart);
 
         sfxBank = alHeapAlloc(&g_musicHeap, 1, size);
         romCopy(sfxBank, &_sfxctlSegmentRomStart, size);
+#if IS_64_BIT && !PORT_UPSTREAM_LP64
+        /* FORK-148, UPS-003: the fork's converter at 64 bits (LP64-004), the oracle beside the
+         * 32-bit loader in an oracle build */
+        sfxBank = portBnkfConvert(&g_musicHeap, sfxBank, size, (u8 *)&_sfxtblSegmentRomStart, "sfxctl", "sfxtbl");
+#elif defined(GE_LP64_ORACLE)
+        portBnkfOracle(sfxBank, size, (u8 *)&_sfxtblSegmentRomStart, "sfxctl", "sfxtbl");
+#else
         alBnkfNew(sfxBank, (u8 *)&_sfxtblSegmentRomStart);
+#endif
         g_musicSfxBufferPtr = sfxBank->bankArray[0];
     }
 
     if (MUSIC_CONFIG_USE_INSTRUMENT_BANK)
     {
-        size = (u32)&_instrumentstblSegmentRomStart - (u32)&_instrumentsctlSegmentRomStart;
+        size = (u32)((uintptr_t)&_instrumentstblSegmentRomStart - (uintptr_t)&_instrumentsctlSegmentRomStart);
 
         instrumentBank = alHeapAlloc(&g_musicHeap, 1, size);
         romCopy(instrumentBank, &_instrumentsctlSegmentRomStart, size);
+#if IS_64_BIT && !PORT_UPSTREAM_LP64
+        instrumentBank = portBnkfConvert(&g_musicHeap, instrumentBank, size, (u8 *)&_instrumentstblSegmentRomStart,
+                "instrumentsctl", "instrumentstbl");
+#elif defined(GE_LP64_ORACLE)
+        portBnkfOracle(instrumentBank, size, (u8 *)&_instrumentstblSegmentRomStart, "instrumentsctl", "instrumentstbl");
+#else
         alBnkfNew(instrumentBank, (u8 *)&_instrumentstblSegmentRomStart);
+#endif
         g_musicInstrumentBufferPtr = instrumentBank->bankArray[0];
     }
 
     // this area based on auReadSeqFileHeader
 
+    portLp64RequireConverter(PORT_LP64_MUSIC); /* RareALSeqData's address slot over a 4-byte file offset */
+#if IS_64_BIT && !PORT_UPSTREAM_LP64
+    /* FORK-148, UPS-003: the fork's sequence table converter (romconv_seq.c, LP64-004) */
+    (void)ui;
+    (void)tblSegmentSize;
+    g_musicDataTable = portSeqTableLoad(&g_musicHeap, (const u8 *)tblSegmentRomStartAddress, "musicsampletbl");
+#else
     // is this sizeof(RareALSeqBankFile) ? which implies the struct isn't right...
     size = 0x10;
     g_musicDataTable = alHeapAlloc(&g_musicHeap, 1, size);
@@ -817,7 +839,7 @@ static void musicLoadCartAudio(void)
         (u16)((g_musicDataTable->seqCount >> 8) | (g_musicDataTable->seqCount << 8));
 
     tblSegmentSize = (sizeof(RareALSeqData) * g_musicDataTable->seqCount) + 4;
-#if IS_64_BIT
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
     /* The file's entries are 8 bytes (a 4-byte address slot); a RareALSeqData
      * is 16 here, so copy the raw table aside and expand it entry by entry. */
     {
@@ -855,6 +877,10 @@ static void musicLoadCartAudio(void)
             (u16)((e->uncompressed_len >> 8) | (e->uncompressed_len << 8));
         e->len = (u16)((e->len >> 8) | (e->len << 8));
     }
+#endif
+#endif
+#ifdef GE_LP64_ORACLE
+    portSeqOracle(g_musicDataTable, (const u8 *)tblSegmentRomStartAddress, "musicsampletbl");
 #endif
 
     // end auReadSeqFileHeader

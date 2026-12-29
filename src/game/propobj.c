@@ -244,7 +244,7 @@ s32 g_PortHatSlots = VANILLA_HAT_SLOTS;
 */
 f32 g_SoloAmmoMultiplier = 1.0;
 
-extern s32 animation_table_ptrs2[];
+extern intptr_t animation_table_ptrs2[];
 
 // Forward declarations.
 
@@ -2523,7 +2523,7 @@ ModelRenderData D_80030B34 = {NULL,
                                       CULLMODE_BOTH};
 
 
-#if IS_64_BIT
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
 /* A 64-bit compiler cannot truncate a symbol address into a u32 initializer,
  * so jump targets start as 0 and portMonAnimFixup writes the pinned 32-bit
  * address before the first monitor runs (32-bit builds verify the same table). */
@@ -5130,7 +5130,7 @@ void portAircraftAnimStart(ObjectRecord *obj, coord3d *pos, struct ModelAnimatio
     struct AircraftRecord *air = (struct AircraftRecord *) obj;
 
     setsuboffset(air->model, pos);
-    if (anim == (struct ModelAnimation *)(uintptr_t)(u32)animation_table_ptrs2[1])
+    if (anim == (struct ModelAnimation *)animation_table_ptrs2[1])
     {
         modelSetAnimTranslationScale(air->model, 10.438f);
         setsubroty(air->model, M_PI_F);
@@ -6769,7 +6769,7 @@ s32 objTick(struct PropRecord *prop)
 #endif
 				temp_s0_6 = render_pad2F4->model;
 
-				if (temp_s0_6->anim == (struct ModelAnimation *)(uintptr_t)(u32)animation_table_ptrs2[1])
+				if (temp_s0_6->anim == (struct ModelAnimation *)animation_table_ptrs2[1])
 				{
 					modelSetAnimTranslationScale(temp_s0_6, 10.438f);
 					setsubroty(render_pad2F4->model, M_PI_F);
@@ -7766,7 +7766,7 @@ void monitorSetImageByNum(MonitorRecord *mon, s32 monAnimID)
     {
         /* this cart's scripts: its own case table (an id past its bound is
          * its default, as the cart's `sltiu` sends it) */
-        u32 *served = ((u32) monAnimID < (u32) sMonSrvCount) ? sMonSrvRoot[monAnimID] : sMonSrvDefault;
+        uintptr_t *served = ((u32) monAnimID < (u32) sMonSrvCount) ? sMonSrvRoot[monAnimID] : sMonSrvDefault;
 
         if (romdataCdataVerbose() && sMonSrvLogged < 32)
         {
@@ -8209,7 +8209,7 @@ Gfx *process_monitor_animation_microcode(Model *model, ModelNode *node, MonitorR
              * port holds (Gasworks 50/51/59, Hill Base 57, the Compilation
              * Pack 50-60: images its own table adds) - no texture, the
              * screen's colour only, instead of reading past the array */
-            if ((u32) (uintptr_t) screen->tconfig >= (u32) portMonitorImageCount())
+            if (!PORT_WORD_IS_INDEX(screen->tconfig, portMonitorImageCount())) /* at full width (LP64-003) */
             {
                 tconfig = NULL;
             }
@@ -8918,7 +8918,7 @@ void objDeform(ObjectRecord *obj, E_EXPLOSIONTYPE explosiontype)
         adjust_height = 1;
     }
     
-    newverts = vtxstore_allocate(rodata->numVertices, 0x0b0b, (uintptr_t) model->obj, objGetDestroyedLevel(obj));
+    newverts = vtxstore_allocate(rodata->numVertices, 0x0b0b, model->obj, objGetDestroyedLevel(obj));
     
     if (newverts != NULL)
     {

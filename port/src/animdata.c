@@ -400,7 +400,7 @@ static void portAnimVerifyByReference(int32_t *cart[2], const int ncart[2], int 
  * HONEST LIMIT: the mod's own ASM (code that plays its new animations) is
  * not run - the port's C code is; the new ones are reachable by index only.
  */
-static void portAnimBuildModLayout(const u8 *romdata, u32 datasize, int32_t *host[2], int32_t *cart[2],
+static void portAnimBuildModLayout(const u8 *romdata, u32 datasize, intptr_t *host[2], int32_t *cart[2],
                                    int ncart[2], const u32 slots[2])
 {
     unsigned char *seg = _animation_dataSegmentRomStart;
@@ -576,7 +576,7 @@ void portAnimDataInit(void)
             modlayout = 0;
         }
         if (modlayout) {
-            int32_t *host[2] = { animation_table_ptrs1, (int32_t *) animation_table_ptrs2 };
+            intptr_t *host[2] = { animation_table_ptrs1, animation_table_ptrs2 };
             portAnimBuildModLayout(romdata, datasize, host, cart, ncart, g_PortAnimTableSlots);
             return;
         }

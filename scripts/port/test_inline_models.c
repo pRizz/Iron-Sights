@@ -1,4 +1,8 @@
-/* Synthetic ROM model: two texture entries share one inline texel array. */
+/* Synthetic ROM model: two texture entries share one inline texel array.
+ * Since upstream 1.1.0 (FORK-148) the in-place conversion leaves those texels
+ * the cart's bytes, and objecthandler_2.c's portSwapInlineTextures makes them
+ * the renderer's at load; this fork's earlier repair swapped them here
+ * (FORK-018), which converted each picture twice once both were merged. */
 #include <assert.h>
 #include <stdarg.h>
 #include "../../port/src/romfile_model.c"
@@ -29,14 +33,14 @@ int main(void)
     for(depth=0;depth<=3;depth++) {
         unsigned length=8u<<depth;
         fixture(bytes,depth);
-        assert(romfileModelConvert(bytes,sizeof(bytes),0,2,"inline fixture",NULL));
-        for(i=0;i<length;i++) assert(bytes[96+i]==(i^3)+1);
+        assert(romfileModelConvert(bytes,sizeof(bytes),0,2,"inline fixture",NULL,0));
+        for(i=0;i<length;i++) assert(bytes[96+i]==i+1);
         assert(bytes[0]==0x60 && bytes[3]==5);
         assert(bytes[80]==0 && bytes[83]==0xb8);
     }
     fixture(bytes,1);big32(bytes,0x050000c0);
-    assert(!romfileModelConvert(bytes,sizeof(bytes),0,2,"bad bounds",NULL));
+    assert(!romfileModelConvert(bytes,sizeof(bytes),0,2,"bad bounds",NULL,0));
     fixture(bytes,4);
-    assert(!romfileModelConvert(bytes,sizeof(bytes),0,2,"bad depth",NULL));
+    assert(!romfileModelConvert(bytes,sizeof(bytes),0,2,"bad depth",NULL,0));
     return 0;
 }

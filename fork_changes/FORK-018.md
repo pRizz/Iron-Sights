@@ -175,3 +175,18 @@ the GoldenEye title purple without its red ring. Upstream's repair is the one
 kept. Checked by pictures of the legal screen, the three logos and the front
 end beside `main`'s game, and by a texture dump: the 128x32 logo picture is
 the same bytes in both.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 4 to 6, 2026-12-28)
+the check that went out with the fork's swap is back in
+`port/src/romfile_model.c`: an inline picture whose depth is over 3, or
+that does not lie inside the file with its smaller levels, makes the
+conversion refuse the file, where `portSwapInlineTextures` would otherwise
+read and write past it. The texels are still left as the cart has them.
+`scripts/port/test_inline_models.c` (run by `test_distribution.py`) now
+expects that: the texels unchanged, and both bad files refused. It had not
+compiled since the Core merge, which gave the converter a seventh argument;
+the oracle and three converter harness files that still declared six have
+it too. The 64-bit converter (`port/src/romconv_model_records.c`, FORK-089)
+leaves the texels as the cart has them as well: it had written each word
+reversed, the compiled files' form, which the game's ROM arm would have
+reversed again.

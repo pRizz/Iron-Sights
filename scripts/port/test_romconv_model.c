@@ -272,8 +272,8 @@ static int testTexturesAndRawBytes(void)
         best = run > best ? run : best;
     }
     return expect(tex[0].TextureID == 0x55 && tex[0].MipMapTiles == 0x61 && tex[0].RenderDepth == 2
-            && tex[0].tflags == 0x64 && bits(texels) == 0x80818283 && bits(texels + 12) == 0x8C8D8E8F && best == 8,
-            "texture entries, inline texels as words, and the bytes nothing owns copied");
+            && tex[0].tflags == 0x64 && sameBytes(texels, g_File + m.texels, 16) && texels[0] == 0x80 && best == 8,
+            "texture entries, inline texels as the cart's bytes, and the bytes nothing owns copied");
 }
 
 /* ==== a file of the opcodes the ROM lacks =============================== */

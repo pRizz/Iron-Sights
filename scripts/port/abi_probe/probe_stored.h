@@ -46,12 +46,12 @@ SWAP_WORD_OF3(GuardAttributeRecord, unk8, unkA, GrenadeProb);
 _Static_assert(sizeof(EnvironmentRecord) == 92 && sizeof(EnvironmentFoglessRecord) == 56,
                "the fog tables' records are the ROM's 92 and 56 bytes at both widths");
 
-/* initanitable.c alloc_load_expand_ani_table hands animation_table_ptrs2, defined as
- * struct ModelAnimation *[] (initanitable.c:220, declared so in initanitable.h), to
- * portAnimHeadersConvert as an intptr_t *, which reads and writes each slot as an
- * intptr_t (port/src/animdata.c also declares it extern intptr_t[]): a slot must be
- * a pointer of intptr_t's size and alignment. */
-_Static_assert(IS_TYPE(animation_table_ptrs2[0], struct ModelAnimation *)
-                   && sizeof(animation_table_ptrs2[0]) == sizeof(intptr_t)
+/* initanitable.c's animation_table_ptrs1 and animation_table_ptrs2 are intptr_t arrays
+ * (upstream 1.1.0's were s32; FORK-148, UPS-003): a slot holds an offset in the file
+ * and, once loaded, the address of a struct ModelAnimation, which its readers cast.
+ * portAnimHeadersConvert and port/src/animdata.c read and write each slot as an
+ * intptr_t: a slot must hold a whole pointer at its alignment. */
+_Static_assert(IS_TYPE(animation_table_ptrs2[0], intptr_t) && IS_TYPE(animation_table_ptrs1[0], intptr_t)
+                   && sizeof(animation_table_ptrs2[0]) == sizeof(struct ModelAnimation *)
                    && _Alignof(struct ModelAnimation *) == _Alignof(intptr_t),
-               "an animation table slot is a pointer of intptr_t's size and alignment");
+               "an animation table slot is an intptr_t of a pointer's size and alignment");

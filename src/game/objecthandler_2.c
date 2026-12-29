@@ -49,6 +49,12 @@
  * more of them with every stage load, so a long session ran the 64 MB arena dry
  * and the loads that followed crawled until the stall watchdog closed the game
  * (crash report 37ec6be6, 2026-12-05).
+ *
+ * That is upstream 1.1.0's 64-bit layout (PORT_WIDEN, off in this fork: FORK-148). This fork's
+ * 64-bit build does not compile this function: it converts through portModelGdlConvert
+ * (port_gdl_store.c, LP64-006 Task 11b), which takes a block again once a later model load
+ * has written over the node that pointed at it. Known cost at 32 bits: reloading a model
+ * reconverts an already-clean DL and leaks the previous allocation.
  */
 #if !IS_64_BIT
 static Gfx *portConvertModelGdl(Gfx *src, struct texpool *pool)
@@ -237,7 +243,7 @@ void sub_GAME_7F0762E0(ModelFileHeader *objheader, u8 *name, u8 *dst, struct tex
              * span>) or past the buffer - say so, loudly, when they do
              * (a mod whose textures expand differently than stock's). */
             extern fileentry file_resource_table[];
-            s32 endoff = (s32) name;
+            s32 endoff = (s32) (intptr_t) name;
             static int rewritedbg = -1;
             portEnvSet("GE_ROMDBG", &rewritedbg);
             if (rewritedbg || endoff > romremaining)
@@ -502,7 +508,7 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
                     }
                 }
             }
-#if IS_64_BIT
+#if PORT_UPSTREAM_LP64 && IS_64_BIT
             if (converted)
             {
                 /* 64-bit: the node tree cannot be overlaid on the image (a
@@ -519,6 +525,14 @@ void load_object_fill_header(struct ModelFileHeader *objheader, u8 *name, u8* ds
             if (converted)
             {
                 sub_GAME_7F075A90(objheader, (s32) filedata, (u32) filedata);
+            }
+#elif IS_64_BIT
+            /* FORK-148, UPS-003: the fork's 64-bit path (LP64-004). romfileModelConvertWide wrote
+             * the image at its 64-bit layout with its segment-5 references, which the promote
+             * resolves; upstream's rebuild of the node tree above is not used. */
+            if (converted)
+            {
+                sub_GAME_7F075A90(objheader, 0x5000000, (uintptr_t) filedata);
             }
 #else
             if (converted)

@@ -341,7 +341,7 @@ extern s32 spectrum_related_flag;
 extern s32 is_emulating_spectrum;
 extern s32 is_cheat_menu_available;
 extern u8 * ptr_logo_and_walletbond_DL;
-extern s32 ptr_menu_videobuffer; /* UPS-002: upstream's type (front.c); the fork's was u8 *, for 64 bits (UPS-003) */
+extern u8 *ptr_menu_videobuffer; /* FORK-148, UPS-003: the fork's pointer type at both widths; upstream's was s32 */
 extern  Model * walletinst[];
 extern Lights1 gelogolight;
 extern Lights1 ninlogolight;
@@ -392,9 +392,10 @@ Gfx * menu_jump_constructor_handler(Gfx *DL);
 void unlock_all_mp_chars(void);
 u8 get_player_mp_char_gender(int player);
 s32 pull_and_display_text_for_folder_a0(s32 arg0);
-int frontGetPlayersFavoriteWeaponInHand(int player, int hand); /* UPS-002: upstream's types here and in the two below (UPS-003) */
-Gfx *frontPrintText(Gfx *gdl, s32 *x, s32 *y, s8 *text, s32 second_font_table, s32 first_font_table, s32 arg6, s32 view_x, s32 view_y, s32 arg9, s32 arga);
-Gfx *display_aligned_white_text_to_screen(Gfx *dl, s32 arg1, s32 arg2, s32 halign, s32 valign, u8 *arg5, s32 arg6, s32 arg7);
+/* FORK-148, UPS-003: the fork's pointer types here and in the two below, at both widths; upstream's were int and s32 */
+char *frontGetPlayersFavoriteWeaponInHand(int player, int hand);
+Gfx *frontPrintText(Gfx *gdl, s32 *x, s32 *y, s8 *text, struct fontchar *second_font_table, struct font *first_font_table, s32 arg6, s32 view_x, s32 view_y, s32 arg9, s32 arga);
+Gfx *display_aligned_white_text_to_screen(Gfx *dl, s32 arg1, s32 arg2, s32 halign, s32 valign, u8 *arg5, struct fontchar *arg6, struct font *arg7);
 
 /* PORT: prototypes for front.c functions that other files called undeclared (implicit int: a pointer/float/narrow return was garbled on 64-bit) */
 u16 get_player_mp_char_head(s32 player);

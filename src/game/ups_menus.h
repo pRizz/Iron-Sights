@@ -13,14 +13,29 @@
 #include <inttypes.h>   /* PRIxPTR: the GE_DUMP_BOND probe */
 #include <ultra64.h>
 #include "port_briefing_span.h"         /* LP64-005 Task 8 */
+#include "port_headshots_menu.h"        /* FORK-083: front.c draws its rows */
 #include "port_hitmap.h"                /* FORK-048 */
 #include "port_mission_cheats.h"
 #include "port_mission_record_card.h"   /* FORK-098 */
 #include "port_mission_times.h"
 #include "port_playlog.h"               /* LP64-005 Task 8 */
+#include "port_reinforcements_menu.h"   /* FORK-081: front.c draws its row */
 #include "port_skip_intro.h"            /* FORK-121 */
 #include "port_whats_new.h"             /* FORK-117 */
 #include "port_whats_new_ui.h"
+
+/* ---- upstream's front.c and options.c ----
+ * The carried files call these, which upstream declares in menu_internal.h and watch_internal.h:
+ * headers the carried files do not take, since they also declare, with upstream's types, what
+ * the carried files define. Without a declaration a 64-bit build read each returned Gfx * as an
+ * int (FORK-148, UPS-003 Task 4). */
+Gfx *frontDrawCursor(Gfx *DL);
+Gfx *frontAddNextTabText(Gfx *DL);
+Gfx *frontSetupMenuBackground(Gfx *DL);
+Gfx *frontRenderCharacterPortrait(Gfx *DL, s32 arg1, s32 arg2, s32 arg3, s32 arg4, s32 arg5, s32 arg6);
+Gfx *draw_options_labels(Gfx *gdl, s32 x, s32 y, char *text, u32 colour, s32 outlined, u32 outlinecolour, s32 centre, s32 drawbg,
+                         u32 bgcolour, s32 rightalign);
+Gfx *draw_toggle_option_values(Gfx *gdl, s32 y, s32 option_index, u32 state);
 
 /* ---- ups_menus_front.c ---- */
 extern s32 port_front_over_link;             /* FORK-138: the cursor is over a link */

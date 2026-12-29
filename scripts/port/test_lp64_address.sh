@@ -93,7 +93,7 @@ build_peaks() {
 # lines in it (UPS-002), which the game build compiles under -w:
 # -Wno-comment, since two of its comments name "image/*.png"
 # (port_textures.c:1243, device_icons.inc:1), and strpbrk's prototype, since
-# portTexCharPicture calls it and the game's string.h does not declare it.
+# portTexCharPicture calls it and the game's string.h declares it at 64 bits only.
 # Every other warning stays an error there, an undeclared function included.
 build_textures() {
     local out=$1 common

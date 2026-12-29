@@ -8,19 +8,19 @@ front.c#5	src/game/front.c	39	1	0	(file scope)	(file scope)		back	UPS-002 Task 4
 front.c#6	src/game/front.c	45	2	0	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#7	src/game/front.c	48	1	0	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#8	src/game/front.c	289	6	0	(file scope)	(file scope)	FORK-138	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#9	src/game/front.c	364	1	1	(file scope)	(file scope)		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
+front.c#9	src/game/front.c	364	1	1	(file scope)	(file scope)		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
 front.c#10	src/game/front.c	487	7	2	(file scope)	(file scope)		carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
 front.c#11	src/game/front.c	512	9	0	(file scope)	(file scope)	FORK-117	carried	UPS-002 Task 4 (the merge of 9b25caee): in ups_menus_front.c with the fork's menu code, until the Menus stage
-front.c#12	src/game/front.c	1084	1	1	set_cursor_to_stage_solo	src/game/front.c		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
-front.c#13	src/game/front.c	1091	1	1	set_cursor_pos_difficulty	src/game/front.c		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
-front.c#14	src/game/front.c	1267	2	2	frontCheckIfCheatIsUnlocked	src/game/front.c		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
+front.c#12	src/game/front.c	1084	1	1	set_cursor_to_stage_solo	src/game/front.c		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
+front.c#13	src/game/front.c	1091	1	1	set_cursor_pos_difficulty	src/game/front.c		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
+front.c#14	src/game/front.c	1267	2	2	frontCheckIfCheatIsUnlocked	src/game/front.c		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
 front.c#15	src/game/front.c	1292	14	0	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#16	src/game/front.c	1341	3	0	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#17	src/game/front.c	1365	5	1	frontUpdateControlStickPosition	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#18	src/game/front.c	1449	12	0	frontDrawCursor	src/game/front.c	FORK-138	back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#19	src/game/front.c	1472	2	2	frontDrawCursor	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#20	src/game/front.c	1742	21	0	interface_menu00_legalscreen	src/game/front.c	FORK-095 FORK-121	back	UPS-002 Task 8: placed by the tool in src/game/front.c
-front.c#21	src/game/front.c	1772	1	1	interface_menu00_legalscreen	src/game/front.c		parked	UPS-003: the fork's pointer type for 64 bits; front.h and menu_internal.h keep upstream's s32 until then (placed by the tool, taken out again in Task 8)
+front.c#21	src/game/front.c	1772	1	1	interface_menu00_legalscreen	src/game/front.c		back	UPS-003 Task 4: the fork's pointer type put back by hand in front.c, front.h and menu_internal.h (parked in UPS-002 Task 8 for this stage)
 front.c#22	src/game/front.c	1858	1	12	constructor_menu00_legalscreen	src/game/front.c		back	UPS-002 Task 8: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
 front.c#23	src/game/front.c	2507	1	1	load_walletbond	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
 front.c#24	src/game/front.c	2508	2	0	load_walletbond	src/game/front.c		back	UPS-002 Task 8: placed by the tool in src/game/front.c
@@ -807,8 +807,8 @@ libultra_shim.c#15	port/src/libultra_shim.c	1396	3	0	osContGetReadData	port/src/
 libultra_shim.c#16	port/src/libultra_shim.c	1417	8	0	osContGetReadData	port/src/libultra_shim.c src/libultrare/io/contreaddata.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
 objecthandler_2.c#1	src/game/objecthandler_2.c	3	2	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by the tool in port/src/harness_watch.c
 objecthandler_2.c#2	src/game/objecthandler_2.c	15	4	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
-objecthandler_2.c#3	src/game/objecthandler_2.c	31	1	1	(file scope)	(file scope)		parked	UPS-003: a comment on the fork's 64-bit model path; upstream wrote its own about PORT_WIDEN there
-objecthandler_2.c#4	src/game/objecthandler_2.c	33	3	1	(file scope)	(file scope)		parked	UPS-003: the same comment
+objecthandler_2.c#3	src/game/objecthandler_2.c	31	1	1	(file scope)	(file scope)		back	UPS-003 Task 5: the comment's sentences on the fork's 64-bit model path put back by hand, after upstream's own paragraph about PORT_WIDEN
+objecthandler_2.c#4	src/game/objecthandler_2.c	33	3	1	(file scope)	(file scope)		back	UPS-003 Task 5: the comment's sentences on the fork's 64-bit model path put back by hand, after upstream's own paragraph about PORT_WIDEN
 objecthandler_2.c#5	src/game/objecthandler_2.c	34	1	0	(file scope)	(file scope)		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any
 objecthandler_2.c#6	src/game/objecthandler_2.c	65	1	0	portConvertModelGdl	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by the tool in src/game/objecthandler_2.c
 objecthandler_2.c#7	src/game/objecthandler_2.c	79	2	2	portModelTexPool	src/game/objecthandler_2.c		back	UPS-002 Task 7: placed by hand on upstream's files, its SDL names moved to SDL3 where it had any

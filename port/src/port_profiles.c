@@ -69,6 +69,12 @@ extern s32 portVideoIniSetKey(const char *key, const char *value);
 
 /* input_pc.c - by pad SLOT, which is what a player is */
 extern s32 portInputSlotDevice(s32 slot);
+#if IS_64_BIT
+/* at 64 bits only: undeclared, each result was read as an int there; the prototypes change the
+ * 32-bit program's register use, which stays upstream's (FORK-148, UPS-003) */
+extern const char *portInputLayoutActive(s32 dev);
+extern const char *portInputLayoutName(s32 i);
+#endif
 extern s32 portInputStyleRaw(s32 slot);
 extern const char *portInputStyleName(s32 code);
 extern s32 portInputStyleCode(const char *name);

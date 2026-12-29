@@ -210,7 +210,7 @@ static void portBnkfPatchBank(ALBank *bank, uintptr_t base, uintptr_t table)
 
 #endif
 
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
 /*
  * 64-bit: the .ctl image has 4-byte pointer slots, so the host structs no
  * longer fit in place. Build a host-layout copy of the whole bank tree in one
@@ -498,12 +498,22 @@ void alBnkfNew(ALBankFile *f, u8 *table)
         /* not a BE ctl image (or already patched) - leave it alone */
         return;
     }
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
     f->revision = (s16)portBSwap16((u16)f->revision); /* back to the image's bytes */
     s_bnkImg = (const u8 *)f;
     portBnkfRebuild(f, table);
     (void)base;
     (void)i;
+#elif UINTPTR_MAX > 0xFFFFFFFFu
+    /* FORK-148, UPS-003: the fork's 64-bit build converts a bank into new memory
+     * (portBnkfConvert, audio_bnkf_lp64.c, LP64-004) and never calls this */
+    (void)base;
+    (void)i;
+    (void)table;
+    {
+        extern void sysFatalError(const char *format, ...);
+        sysFatalError("alBnkfNew was called in a 64-bit build, which converts its audio banks with portBnkfConvert");
+    }
 #else
     f->bankCount = (s16)portBSwap16((u16)f->bankCount);
 

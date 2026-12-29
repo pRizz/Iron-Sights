@@ -83,7 +83,7 @@ void portStaticDlFixup(Gfx *dl, void *const *ptrs, s32 n, const char *what)
         if (op == (u8) G_VTX || op == (u8) G_DL || op == (u8) G_SETTIMG ||
             op == (u8) G_MTX || op == (u8) G_MOVEMEM || op == (u8) G_SETZIMG || op == (u8) G_SETCIMG)
         {
-            u32 want = (k < n) ? GBI_PTRWORD(ptrs[k]) : 0;
+            GbiWord want = (k < n) ? GBI_PTRWORD(ptrs[k]) : 0; /* a whole pointer at this fork's 64 bits (FORK-148) */
 
             if (k >= n || (dl[i].words.w1 != 0 && dl[i].words.w1 != want))
             {

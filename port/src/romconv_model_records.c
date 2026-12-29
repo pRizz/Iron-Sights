@@ -418,7 +418,12 @@ int portModelWriteBlock(const struct ModelWalk *w, const struct ModelItem *item,
     }
     if (kind == MODEL_TEXEL)
     {
-        writeSwapped(w, item, dst, item->bytes / 4, 4);
+        /* The cart's bytes as they are (FORK-148, UPS-003): upstream 1.1.0's in-place conversion
+         * leaves a served model's inline pictures so, and objecthandler_2.c's
+         * portSwapInlineTextures (its fromRom arm) then makes each texel the renderer's, the
+         * smaller levels after the first included. This wrote each word reversed, the compiled
+         * files' form, which that arm would have reversed a second time. */
+        memcpy(dst, w->file + item->at, item->bytes);
     }
     else
     {

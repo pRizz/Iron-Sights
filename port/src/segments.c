@@ -873,6 +873,15 @@ void portRomdataSegsApply(void)
                        segs[i].var == &port_instrumentsctlSegmentRomStart || segs[i].var == &port_instrumentstblSegmentRomStart ||
                        segs[i].var == &port_musicsampletblSegmentRomStart);
         if (isAudio && !audioOk) {
+#if IS_64_BIT
+            /* FORK-148, UPS-003: a 64-bit build has no compiled-in sound to keep (LP64-004,
+             * below), so the set that upstream 1.1.0 skips here stops the game by name */
+            if (romdataSeg(segs[i].name, &size) == NULL) {
+                sysFatalError("The ROM segment %s is missing; a 64-bit build has no compiled-in copy to read", segs[i].name);
+            }
+            sysFatalError("The ROM's sound banks are not the game's own (segment %s); a 64-bit build has no "
+                          "compiled-in copy to read", segs[i].name);
+#endif
             continue; /* keep the compiled-in copy for the whole audio set */
         }
         p = romdataSeg(segs[i].name, &size);

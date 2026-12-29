@@ -587,12 +587,12 @@ typedef union
         u16 unk04; // number of frames in the animation
         u8 unk06;
         u8 unk07; // bit 0 is a loop flag: 0 means freeze anim at end, 1 means loop anim
-        /* PC: this struct overlays the N64 animation_data image (animdata.c),
-         * so the two pointer slots stay 4 bytes; pinned pointers zero-extend */
-        u32 bitDescriptors; // 0x08
+        /* FORK-148, UPS-003: pointers at both widths, as before 1.1.0; upstream's
+         * were u32 slots. At 64 bits the headers are converted (romconv_anim.c) */
+        ModelAnimBitField *bitDescriptors; // 0x08
         u16 unk0C;
         u16 unk0E;
-        u32 bitStream; // 0x10
+        u8  *bitStream; // 0x10
         s32 unk14;
         s32 unk18;
         s32 unk1c;
@@ -4269,7 +4269,8 @@ struct fontchar {
     s32 height;
     s32 width;
     s32 kerningindex;
-    u32 pixeldata; /* PC: overlays the font segment, so a 4-byte slot (pinned pointer) */
+    u8 *pixeldata; /* FORK-148, UPS-003: a pointer at both widths, as before 1.1.0; upstream's was a u32 slot.
+                    * At 64 bits the table is converted, not overlaid (romconv_font.c) */
 };
 
 struct font {

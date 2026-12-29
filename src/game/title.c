@@ -493,7 +493,7 @@ void sub_GAME_7F008DE4(u8 **addr, s32 *size) {
          * romdataSegsLocate), so bound both ends here: the copy must fit what
          * is left of the caller's buffer, the w*h pixels the 0x40400 decode
          * buffer. Stock (440x299, 0x1A580) passes both by a wide margin. */
-        u32 len = ALIGN64_V2(((u32)&unknown2_end - (u32)&unknown2));
+        u32 len = ALIGN64_V2((u32)((uintptr_t)&unknown2_end - (uintptr_t)&unknown2));
         u32 pixels = (u32)((port_unknown2[0] << 8) | port_unknown2[1]) * (u32)((port_unknown2[2] << 8) | port_unknown2[3]);
 
         if (pixels == 0 || pixels > 0x40400)
@@ -513,7 +513,7 @@ void sub_GAME_7F008DE4(u8 **addr, s32 *size) {
             portConLogf("ge: gunbarrel: the RLE stream is %u bytes, %d left in the buffer - copy cut short\n", len, *size);
             len = *size < 0 ? 0 : ((u32)*size & ~0x3Fu);
         }
-        romCopy(dword_CODE_bss_80069588, (void *)(s32)&unknown2, len);
+        romCopy(dword_CODE_bss_80069588, (void *)&unknown2, len);
     }
     rle_expand_8bit(dword_CODE_bss_80069588, dword_CODE_bss_8006958C);
 }
