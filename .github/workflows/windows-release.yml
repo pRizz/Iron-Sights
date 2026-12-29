@@ -219,7 +219,9 @@ jobs:
           python3 scripts/port/test_glyph_border.py
           # Not on the upstream-1.1.0 branch: the Apple TV menu rows are in the carried menu
           # files there until the Menus stage, UPS-007 (FORK-148), which removes this condition.
-          if [ "$GITHUB_REF" != refs/heads/upstream-1.1.0 ]; then python3 scripts/port/test_tvos_menu_rows.py; fi
+          if [ "$GITHUB_REF" != refs/heads/upstream-1.1.0 ]; then
+            python3 scripts/port/test_tvos_menu_rows.py
+          fi
           python3 scripts/port/test_rom_leak.py
           python3 scripts/port/test_tvos_no_rom.py
           python3 scripts/port/test_upstream_putback.py
