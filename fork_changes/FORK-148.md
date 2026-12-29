@@ -11,8 +11,8 @@ done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 done on the 32-bit Windows build there (2026-12-28) with one fault from
 the owner's play open, UPS-003 done there on Windows x64 and Linux
 with the owner's play of the x64 game and the Linux packages built and
-checked (2026-12-29), UPS-004's plan drafted and not yet accepted
-(2026-12-29),
+checked (2026-12-29), UPS-004's plan accepted and its Tasks 1 to 5, the
+browser build on SDL3, done there (2026-12-29),
 and every other milestone at
 "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
@@ -559,8 +559,8 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   network (FORK-031). None is published, and none was tried on a
   Linux desktop or a Steam Deck.
 
-**UPS-004 (SDL3 on the Mac, Apple TV and the browser), plan drafted on
-2026-12-29 and not accepted:**
+**UPS-004 (SDL3 on the Mac, Apple TV and the browser), plan accepted on
+2026-12-29 with its recommendations; Tasks 1 to 5 done:**
 [its plan](../scripts/port/upstream_1_1_0_ups_004.md) covers the three
 builds upstream does not have, the aarch64 development container, and
 the new save file in the browser's storage and the Apple TV store.
@@ -577,9 +577,36 @@ the new save file in the browser's storage and the Apple TV store.
   connected on the branch, since upstream's sound code now calls
   SDL3's audio streams and the fork's layer renamed SDL2's queue
   calls.
-- Nothing was linked or run, nothing was downloaded, and nothing on
-  the branch was changed. The plan's first six decisions are the
-  owner's.
+- For the plan, nothing was linked or run, nothing was downloaded, and
+  nothing on the branch was changed.
+- **Tasks 1 to 5, the browser build on SDL3 (2026-12-29),** on the
+  branch at `4a87a7a8`. The build links SDL 3.4.18, built from the
+  pinned archive by `web_build.py` (FORK-024). Upstream 1.1.0 mixes
+  sound on a thread a page cannot run, so the browser keeps a pump
+  of its own on the game's thread, feeding the fork's worklet output
+  (FORK-041). The pause check passes with 143 functions reaching a
+  pause and 13 called through a pointer, all reviewed (`main`: 163,
+  23): SDL3's delay is told to the link as never pausing with its
+  hint off, `main`'s `setjmp` is left out of the browser build and
+  the second player's window is compiled out there (FORK-130). The
+  page keeps, backs up and restores `midas.sav`, and a backup from
+  `main`'s build is taken over into it.
+- Two faults found and fixed there: the file screen's Import Save and
+  Export Save never showed, since UPS-002 had carried the function
+  that tells the page beside dead copies of `front.c`'s variables;
+  and SDL3's borderless mode took the browser's fullscreen over the
+  page's buttons when `midas.ini` had no `fullscreen=windowed`.
+- Checked in headless Chrome on the laptop: the web app's type check,
+  320 unit tests and eight site tests, and with the builder's ROM the
+  launcher's game audit, the file screen's save audit (with a mouse
+  and with a touch screen) and the two sound audits. Render ms over
+  the three smoke scenarios is 7 to 12% lower than `main`'s build,
+  played twice each in opposite order. The 32-bit Windows game is
+  identical in loaded code and data and the 64-bit gate passes.
+- Not verified: a tablet, a phone, a real touch screen or a
+  controller, and the sound by ear. Nothing was downloaded and
+  nothing is deployed. The Mac, Apple TV and the aarch64 container
+  (Tasks 6 to 10) are not started.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_004.md`,
 `scripts/port/upstream_1_1_0_ups_003.md`,
