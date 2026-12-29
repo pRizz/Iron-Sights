@@ -507,3 +507,16 @@ each read and write tested against the byte count, and the worker's copy of
 the game takes `SDL3.dll` beside it. A hidden run of Facility with an empty
 `GE_ICON_CACHE_DIR` and `GE_ICON_CACHE_FORCE=1` prepared all 38 icons, wrote
 the cache and drew the weapon strip from it. The text above describes `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003, the Linux packages,
+2026-12-29) `port/fast3d/weapon_cache.cpp` and
+`port/fast3d/weapon_worker.cpp` include `<cstdio>` before SDL's header on
+Linux. The 32-bit Linux release build, made on the branch for the first
+time, did not compile them: `<algorithm>` reaches `pthread.h`, whose
+`<sched.h>` is the game's `src/sched.h` on the include path, so `os.h`
+declared `sprintf` as a C++ function before `stdio.h` declared it as a C
+one. SDL2's `SDL.h` had included `stdio.h` first; SDL3's does not. The
+include is under `#ifdef __linux__` because moving it for every platform
+changed the 32-bit Windows program (48 bytes of code); with the guard
+`compare_win32.py commits` finds that program identical in loaded code and
+data. The x86_64 build did not need it.

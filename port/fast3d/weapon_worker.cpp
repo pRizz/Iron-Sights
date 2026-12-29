@@ -3,6 +3,10 @@
  * portIconWorkerCapture), under a per-user lock. */
 #if defined(_WIN32) || defined(__linux__) || defined(__APPLE__)
 #include <cmath> /* Must precede SDL's math.h include on Linux. */
+#ifdef __linux__
+#include <cstdio> /* Before <algorithm>: on 32-bit Linux that reaches the game's sched.h through pthread.h, and os.h's
+                    sprintf must not be declared before stdio.h's. SDL2's header included stdio.h; SDL3's does not. */
+#endif
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstdio>
