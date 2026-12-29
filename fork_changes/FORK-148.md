@@ -9,8 +9,9 @@ baseline in [FORK_CHANGES.md](../FORK_CHANGES.md) is unchanged at
 done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 `upstream-1.1.0` branch (2026-12-27), UPS-002, upstream's Core commit,
 done on the 32-bit Windows build there (2026-12-28) with one fault from
-the owner's play open, UPS-003's plan accepted and the first six of
-its twelve tasks done there (2026-12-28), and every other milestone at
+the owner's play open, UPS-003's plan accepted and its twelve tasks
+done there (2026-12-29), waiting for the owner's play of the x64 game,
+and every other milestone at
 "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
 no recommendation and is still open (below); the owner's tenth decision
@@ -406,8 +407,8 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
   it calls live in other fork files. Not shown: any page but the sheet's
   Gameplay section, and the menus with the fork's other files in place.
 
-**UPS-003 (Core at 64 bits), plan accepted on 2026-12-28, Tasks 1 to 6 of
-12 done on the branch:**
+**UPS-003 (Core at 64 bits), plan accepted on 2026-12-28, its twelve tasks
+done on the branch on 2026-12-29, the owner's play next:**
 [its plan](../scripts/port/upstream_1_1_0_ups_003.md) covers the fork's
 64-bit design under upstream's Core commit, for Windows x64 and Linux,
 with those builds moved to SDL3. For it two 64-bit trees of the branch
@@ -485,8 +486,53 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   text functions' pointer types in four, the inline picture check in
   the fifth). Built from the worktree, it toured Dam and Facility and
   opened eleven menu screens hidden, each run exiting cleanly.
-- Not checked: nothing was linked or run at 64 bits, and CI was not
-  started on the branch.
+- Tasks 7 to 9 were done on the branch (`766c8865`, 2026-12-28 and 29).
+  The Windows x64 and Linux x86_64 games link and run. Three faults
+  from the first runs are fixed (the renderer's display-list command
+  was 8 bytes at 64 bits, a segment's base lost its upper half, and
+  upstream's pinned-window check ran in the fork's builds), upstream's
+  Windows soft reset works at Win64, and a sixth stand-in in
+  `port_pending.c` stops every multiplayer player starting on one pad.
+  The plan's item for suspend points at 64 bits was wrong: this
+  fork's 64-bit builds have none.
+- Missions and memory: on the x64 game the play sets pass (54 of 54
+  stages, the other sets 94 of 94 after that fix), the mission smoke
+  20 of 20 at both widths and under the sanitizers, the pool stress
+  test 66 runs with room memory fullest at 61%, the oracle for ten
+  classes, the load census equal across widths, and a save from each
+  width loads at the other. `lp64_budgets.txt` lists upstream's
+  larger graphics, vertex and music pools.
+- The comparison builds: the digest wrapper hashes upstream's five
+  new renderer entries, the sound lock holds on upstream's sound
+  thread, and the widths agree in 97 of 100 streams with video,
+  Jungle's three as recorded. Jungle's pins are new because the
+  streams changed with upstream 1.1.0: against `main`, 17 of 21
+  lockstep cases differ, all by two upstream changes, shown by a
+  scratch build with both put back. Automatic fire in live play is
+  two thirds as fast (the fire cycle's cadence), and the solo
+  Shoot-Through Fix is off by default. Both are left as upstream has
+  them, for the owner to know.
+- Two faults `main` has were found. Its video comparison run fails
+  bunker2 since FORK-146's refusal line (fixed on the branch), and
+  `lp64_play.py peaks --budget` fails on the four tables FORK-146
+  added, which `lp64_budgets.txt` does not list (not fixed).
+- Tasks 10 to 12 (`760e407c`, 2026-12-29): the Linux build and
+  package tools, the release workflow and its test job are on SDL3,
+  with the Mac test job and one Apple TV menu test skipped on the
+  branch alone. A local run of CI's link leg, never run on the branch
+  before, found its type list stale and one 64-bit fault behind it,
+  fixed. CI on the branch passes its three test legs at `cde721c5`, on its second run.
+- Measured beside `main`'s x64 game, hidden: render time is up 0.02
+  to 0.06 ms a frame in three of six cells, beyond the runs' range,
+  with the profile showing the display-list walk level; loading is
+  longer (Dam 131 to 315 ms), which is upstream's own work at load;
+  no stage has a new late load; the hand gallery from the x64 game is
+  the same as the 32-bit game's in all 146 cells. The 32-bit game
+  differs from the step's start in one object.
+- Not done: a Linux package (its downloads are not ones the plan
+  names), a visible benchmark run, anything on clang or a Mac. The
+  x64 game waits for the owner's play in
+  `build_win64\upstream-1.1.0-play`.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_003.md`,
 `scripts/port/upstream_1_1_0_ups_002.md`,
