@@ -8,8 +8,13 @@ Core commit, `9b25caee`, on the `upstream-1.1.0` branch. It follows
 building at both widths. Until this stage is done the Mac, Apple TV and
 the browser do not build on the branch.
 
-**Status:** draft, written on 2026-12-29 and not accepted. Nothing on the
-branch was changed for it. [Decisions](#decisions) 1 to 6 are the owner's.
+**Status:** accepted on 2026-12-29 with its recommendations: the owner
+asked for Tasks 1 to 5 "once its plan is accepted", which was taken as
+the acceptance. Tasks 1 to 5 are done on the branch at `4a87a7a8`
+([What was done](#what-was-done)): the browser build links SDL 3.4.18,
+plays with sound and keeps the new save. Tasks 6 to 12, the Mac, Apple
+TV, the aarch64 container and the owner's three sittings, are not
+started.
 
 **What the measuring found** ([What was measured](#what-was-measured)):
 most of each build already compiles against SDL3's headers. The browser
@@ -176,8 +181,9 @@ each to be checked on the game itself:
 
 ## Decisions
 
-1 to 6 are the owner's. The rest are the builder's, written down so that
-the owner can change one.
+1 to 6 are the owner's, and were accepted as recommended on 2026-12-29.
+The rest are the builder's, written down so that the owner can change
+one.
 
 1. **Where the Mac and Apple TV work is done.**
    - **From this session, over `ssh mac` (recommended).** Sources are
@@ -430,4 +436,148 @@ estimate when it starts.
 
 ## What was done
 
-Nothing yet: the plan is a draft.
+### Tasks 1 to 5: the branch readied, the browser build on SDL3 (2026-12-29)
+
+On the branch at `4a87a7a8`, after a merge of `main` (`3a667363`, no
+conflict). The browser build links SDL 3.4.18, plays with sound, passes
+the pause check and keeps the new save. Nothing was downloaded, nothing
+is deployed, and the Mac and Apple TV are untouched: Task 1's folder on
+the Mac and `main`'s Mac game are left for Task 6.
+
+**Task 1, the branch readied.** SDL 3.4.18's source archive was copied out
+of the `goldeneye-ups` image to `build/web/downloads` and checked against
+the pinned SHA-256. `main`'s browser build was made from an export of
+`3a667363` as the "before" (its runtime 4,228,675 bytes). The worktree's
+`web/node_modules` was a directory junction to the main checkout's
+installed packages (the same `bun.lock`), and the audits ran in the
+installed Chrome, so neither `bun install` nor a Playwright browser was
+fetched (decision 6).
+
+**Task 2, the browser links.**
+
+- `scripts/port/web_build.py` builds SDL 3.4.18 from the archive with the
+  pinned toolchain, static and without threads, once into the toolchain's
+  cache volume (about 20 seconds), fetching the archive only when
+  `build/web/downloads` has none with the pinned hash; every container
+  runs without a network. `cmake/emscripten.cmake` takes it from
+  `SDL3_WEB_ROOT` in place of `--use-port=sdl2`; the notice names SDL
+  3.4.18.
+- `port/web/lifecycle.c` is on SDL3's calls, with 3.4.18's internals
+  declared for the focus code as SDL2's had been.
+- Not in the plan: six functions upstream 1.1.0 calls without a prototype
+  joined `port/generated/web_prototypes.json` (211 declarations), since
+  WebAssembly refuses a call whose signature differs; `romdata_tables.c`
+  is compiled without that header; and `portInputMouseLocked`, which only
+  the browser's menus call, was lost when upstream broke up `input_pc.c`
+  and is in `lifecycle.c` now.
+
+**Task 3, the browser's sound** (decision 3). The plan understated this.
+Upstream 1.1.0 does not only call SDL3's streams where 1.0 called SDL2's
+queue: it took the mixing off the game's thread, to a thread of its own
+that mixes by the wall clock. A page has no threads. The browser build
+therefore keeps a pump on the game's thread, as before the merge
+(`port/web/audio_bridge.inl`, called once a field), mixing with
+upstream's `portAudioRenderFrame` and queueing to the fork's worklet
+output, whose calls in `port/web/audio_output.c` are its own now. The
+hooks in `port/src/audio_pc.c` are all under `__EMSCRIPTEN__`. FORK-041
+has the detail.
+
+**Task 4, the browser's pauses** (decision 11). The first link had 505
+functions reaching a pause, 104 of them called through a pointer. Three
+causes, none a review:
+
+- SDL3's delay pauses when its Asyncify hint is on. `portWebSwapYield`
+  turns the hint off at the top of `main`, before SDL's first call, and
+  the link is told the delay never pauses, from a new list
+  (`scripts/port/web_asyncify_removed.txt`) that `web_asyncify.py` checks:
+  a listed function must be in the runtime and call a pause itself.
+- Upstream's `main` calls `setjmp` for the soft reset, which makes every
+  later call in `main` a call through a pointer. The soft reset works on
+  Windows only; the browser build compiles the `setjmp` out.
+- The second player's window's swap, called through a pointer, reached the
+  icon capture's pause. A page has one canvas; it is compiled out there.
+
+The reviewed list is written anew: 13 lines where `main` has 23. The
+check reads 143 functions reaching a pause by direct calls, 13 called
+through a pointer, all reviewed (`main`: 163, 23). A recorded run made
+25,940 pauses on 6 stacks, all of direct calls. FORK-130 has the detail.
+
+**Task 5, the browser's page.**
+
+- The page keeps, backs up and restores `Data/Saves/midas.sav` beside
+  `eeprom.bin` (decision 12): a backup takes it only when it is whole (no
+  NUL byte, a folder heading), and a restore removes the writer's `.bak`
+  and `.tmp`. A backup exported from `main`'s build and imported into the
+  branch's came back with `eeprom.bin` unchanged and a whole `midas.sav`
+  made from it.
+- **A fault from UPS-002, fixed.** `frontWebFileMenuMetric`, which tells
+  the page the file screen is up, had been carried into
+  `ups_menus_front.c` beside copies of two of `front.c`'s variables that
+  nothing sets, so the page never showed Import Save and Export Save. It
+  is in `front.c` again. The dead copies, and four more unused ones
+  there, are left for the menus' stage.
+- **A fault of SDL3 in a page, fixed.** SDL3's own borderless mode puts
+  the canvas alone in the browser's fullscreen at the player's next key
+  or tap, over the page's buttons, whenever `midas.ini` has no
+  `fullscreen=windowed`, as a backup from the desktop game has not. In a
+  page the game no longer asks SDL for fullscreen (`borderless_emulated`
+  in `gfx_sdl3.cpp`, as on the Mac).
+- The probes' page items, on the game: the page's title and the canvas's
+  size are the same on both builds (1440x900 asked and shown), and the
+  file screen's audit passes with a touch screen as with a mouse, on both.
+  Not opened in a page: the boxes with more than one button (About, the
+  consent for Enhanced text). With SDL's pauses off a box is the page's
+  `alert`.
+
+**Checked** on the laptop, in headless Chrome, on the final runtime
+(4,899,489 bytes):
+
+- `web_build.py video` with the pause check and the logo audit;
+  `--callback-types` (455 of 455 units) and `files` before the last two
+  fixes.
+- The web app's type check, its 320 unit tests, `verify:site`, and CI's
+  eight site tests (launcher, room, startup, stage, touch, storage,
+  filesystem, sampler).
+- With the builder's ROM, read by local pages only: the launcher's game
+  audit (ROM recall, reload, Dam with sound, focus and the watch, no
+  upload), the file screen's save audit, and the two sound audits: the
+  output on the render thread, twelve seconds of Dam with no gap and no
+  jump and one underrun, a silent pause, the sound back after it, and of
+  three forced stalls only the 600 ms one leaving a fault, a soft silence.
+- `test_web_asyncify.py` (14), `test_web_logo.py`, `test_web_logo.sh
+  --web`, `test_web_touch.sh`, `test_web_spike.py`,
+  `test_web_prototypes.py`, `test_web_menu_pointer.sh`,
+  `test_save_transfer.sh`, `native-backup-audit.ts`, the marker check.
+- The other builds: the 32-bit Windows game is identical in loaded code
+  and data with these changes and without (`compare_win32.py commits HEAD
+  WORKTREE`); the 64-bit gate compiles 447, 566 and 519 files with none
+  failed, `narrowing` 0, `unprototyped` 1 allowed; `lp64_casts.py check`
+  and `lp64_overlays.py check --no-defects` pass.
+
+**Cost**, `bench-audit.mjs` in headless Chrome on ANGLE's Direct3D 11,
+the three smoke scenarios, three repeats, each build played twice in the
+order branch, `main`, `main`, branch:
+
+| Scenario | Render ms, `main` | branch | Game ms, `main` | branch | Draws | Load ms, `main` | branch |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Cradle | 1.34, 1.36 | 1.24, 1.21 | 0.50, 0.53 | 0.51, 0.50 | 208 to 203 | 99, 125 | 104, 112 |
+| Dam | 0.88, 0.89 | 0.82, 0.82 | 0.49, 0.50 | 0.49, 0.51 | 94 to 96 | 127, 123 | 206, 205 |
+| Temple, four players | 1.18, 1.19 | 1.04, 1.04 | 0.78, 0.78 | 0.79, 0.78 | 165 to 130 | 61, 62 | 62, 64 |
+
+Render ms is 7 to 12% lower on the branch, beyond the runs' range, and
+Game ms is level. The draw counts move as the desktop game's did in
+UPS-003, so this is the merge as a whole and not SDL3 alone. Dam loads 80
+ms longer, as on the desktop: upstream's work at load, before play.
+
+**Not verified:** a tablet, a phone, a real touch screen or a controller;
+the sound by ear; SDL3's own sound output, which no run reached; a visible
+browser window; another browser than Chrome; CI's browser run, which
+runs on `main` and on pull requests and so has never built the branch,
+where the tool fetches SDL3's archive itself. `web/tools/runtime-audit.mjs`,
+which no workflow runs, fails the same way on `main`'s build and was left.
+
+**Estimates.** A browser build was guessed at 5 to 10 minutes and takes
+about 2 (3 with `--callback-types`). A benchmark pass of nine runs takes 7
+minutes, the 32-bit comparison 4 and the gate with its checks 5.
+
+**Next:** Tasks 6 to 8, the Mac.
