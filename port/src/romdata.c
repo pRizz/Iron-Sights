@@ -1265,7 +1265,7 @@ static int romdataTryLoad(const char *path, enum romsource source, int strict)
 #if !IS_64_BIT
     /* at 64 bits portAllocHighDedicated stops the game rather than return NULL */
     if (high == NULL) {
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
         /* 64-bit: the heap copy is outside the DL window, so a segment word
          * pointing into it would truncate; portAllocHighDedicated already
          * said why, this is only the backstop */
@@ -1558,7 +1558,7 @@ void romdataFilesApply(void)
     e = getenv("GE_ROMPROBE");
     if (e != NULL && e[0] != '\0' && e[0] != '0') {
         u32 cap = 2u << 20;
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
         /* 64-bit: the stan and setup converters refuse a buffer outside the
          * DL window, and a 2 MB malloc may be mmapped outside it. Pinned, and
          * kept (once at boot, 2 MB). */
@@ -1580,7 +1580,7 @@ void romdataFilesApply(void)
                     n++;
                 }
             }
-#if UINTPTR_MAX <= 0xFFFFFFFFu
+#if !PORT_UPSTREAM_LP64 || UINTPTR_MAX <= 0xFFFFFFFFu
             free(scratch);
 #endif
         }

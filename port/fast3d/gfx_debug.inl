@@ -454,7 +454,7 @@ static void ge_dbg_dxlu_trace(float key, float w0, float w1, float w2, uint32_t 
 
 /* GE bring-up: GE_TRACE_DL=1 prints every command before it runs, so
  * a crash names its killer. Remove once the renderer is stable. */
-static inline void *seg_addr(uint32_t w1); /* with the interpreter, below */
+static inline void *seg_addr(GbiWord w1); /* with the interpreter, below */
 static void ge_dbg_trace_dl(const Gfx* cmd, uint32_t opcode) {
     /* GE_TRACE_DL_FRAME=n (diag): same trace, but only for the n-th
      * gfx task (num_dls), and G_VTX dumps the vertices it loads -

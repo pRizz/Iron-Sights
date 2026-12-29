@@ -106,7 +106,7 @@ s32 romfileStanConvert(u8 *data, u32 size, const char *name, const u8 *compiled)
         portConLogf("ge: romdata: stan %s: %u bytes is no stan file\n", name, size);
         return 0;
     }
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
     /* the tile pointers below are stored as 32-bit words: on 64-bit the
      * buffer must be inside the pinned window (port_hostptr.h) or they would
      * truncate; a 32-bit pointer always fits */

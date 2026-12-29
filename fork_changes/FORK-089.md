@@ -341,3 +341,92 @@ types, as pinned`, and CI's whole step passes (411, 512 and 464 files, no
 narrowing, 3 allowed unprototyped calls). FORK-136 has the timings and the
 reason the MinGW tree stays without the client; the rules are in
 [the 64-bit rules](../scripts/port/native_64bit_rules.md).
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
+the address model and the display-list words above are back at 64 bits, on
+upstream 1.1.0's files. Upstream 1.1.0 has a 64-bit design of its own:
+pointers kept in 32-bit words, every mapping pinned in `[0x10000000,
+0x80000000)`, and pointer-bearing records copied to a host layout
+(`port/src/romfile_widen.c`, `port/include/port_widen.h`,
+`port/generated/layout64.h`). The fork does not build it (owner decision,
+2026-12-28): memory below 4 GB cannot be had on an Apple Silicon Mac, and
+the fork's converters already do the work. Its files and lines stay as
+upstream wrote them, switched off by `PORT_UPSTREAM_LP64` in
+`include/platform_info.h`, which is 0 in every build; whether they are
+deleted is asked again at the landing. The text above describes `main`.
+
+- The switch is joined to ten of upstream's thirteen tests of the width
+  (`UINTPTR_MAX > 0xFFFFFFFFu`): in `port_hostptr.h`, `port_widen.h`,
+  `pcsched.c` (`PORT_PIN64`), `romdata.c` (three), `romfile_bg.c` (two) and
+  `romfile_stan.c`. With it `PORT_WIDEN` is 0, so upstream's widening calls
+  in `romfile_bg.c`, `romfile_model.c`, `romfile_setup.c`, `romfile_stan.c`
+  and `objecthandler_2.c` compile to nothing. The three tests in
+  `port/src/audio_bnkf.c` are left for Task 5: they choose upstream's
+  rebuild of the sound bank, and the fork's converter for it went with the
+  file upstream removed and is not back yet. The one in
+  `port/src/port_textures.c` stays a plain test: it says that replacing a
+  ROM texture from a file is done by the 32-bit build only, which is true
+  of the fork's design too.
+- `port/include/port_hostptr.h`: at 64 bits `PORT_IS_HOST_ADDR` is the
+  fork's test again (any of the upper 32 bits set), where upstream's
+  window test had come first, and `PORT_IS_HOST_ADDR32`, upstream's test
+  for a pointer that fits a 32-bit slot, is the same test there, since the
+  slot it guards is pointer-wide. The 32-bit lines are upstream's.
+- `port/src/pcsched.c`: nothing is pinned at 64 bits. The high arena and
+  the pool arena are mapped where the system puts them and checked by
+  `portAllocHighOrExit`, as on `main`; upstream's window search and its
+  `portAllocHighFail` serve the 32-bit build only (there had been two
+  definitions of that function at 64 bits). The start-up check that the
+  image, the arenas and the ROM sit above 4 GB (`port_lp64.c`) is as it
+  was.
+- `include/PR/gbi.h`: at 64 bits `Gwords` holds two pointer-wide words,
+  `sizeof(Gfx)` is 16 and `GBI_PTRWORD`, upstream's macro for a pointer put
+  into a word, keeps the whole pointer; at 32 bits the lines are upstream's
+  (8 bytes, a 32-bit cast). `GbiWord` names one word's type, and
+  `seg_addr` in `port/fast3d/gfx_interp.inl` takes it, so the renderer's
+  three changes that read a pointer out of a word hold again. Upstream's
+  assertion that a `Gfx` is 8 bytes is the 32-bit build's; the 64-bit one
+  asserts 16.
+- The build image. The branch's `Dockerfile` is `main`'s line for line
+  with SDL3 3.4.18 added: built from source for Linux at both widths
+  (`/home/dev/sdl3-linux-x86_64` with upstream's switches,
+  `/home/dev/sdl3-linux-i686` with X11, OpenGL and ALSA), the MinGW
+  package (`/home/dev/sdl3-mingw`), and `libxtst-dev` at both widths,
+  which SDL 3.4.18's X11 check stops without. SDL2 stays in it until
+  UPS-004. The branch's tools build and run it as `goldeneye-ups`, and the
+  32-bit video reference as `midas-lp64-i686-video-ups` (owner decision,
+  2026-12-28), so `main`'s checkouts on the same machine keep `goldeneye`:
+  `lp64_env.py` and its test, `lp64-i686-video.Dockerfile`,
+  `worktree_build.py`, `hand_gallery.py`, `bench/stock.py`,
+  `bench/bench_profile.py`, and `compare_win32.py`, which now configures
+  with the image's SDL3. The names go back at the landing; the guides
+  still say `goldeneye`. `CMakeLists.txt` gives the save transfer and the
+  ROM setup window SDL3's headers on Linux (`SDL3_LINUX_ROOT`), where they
+  still named SDL2's.
+- Checked: `compare_win32.py commits HEAD WORKTREE` built the 32-bit
+  Windows game before and after in the `goldeneye-ups` image (117 s and
+  110 s) and reported `identical in loaded code and data; .buildid
+  differs`. `lp64_diagnostics.py gate` over the three trees, configured in
+  that image for the first time with SDL3: 57 files fail of 446 (headless
+  Linux x86_64) and 57 of 518 (MinGW x64), where 60 failed before, and 58
+  of 565 in the Linux video tree, which had not been configured on the
+  branch before. 37 stop at the assertion in `objecthandler.h`; with it
+  set aside for one run 35 fail in the headless tree, where 38 did: the
+  same errors less three (the second `portAllocHighFail`, a widened model
+  record in `romfile_model.c` and a pointer cast in `lightfixture.c`), and
+  none on a line this change wrote. A probe
+  compiled at both widths passed: a pointer put into a command comes back
+  whole, `sizeof(Gfx)` is 16 and 8, and the host-pointer tests give the
+  fork's answers. `test_dyn.sh`, `test_harness_widths.sh`,
+  `test_lp64_env.py` and `test_compare_win32.py` pass.
+- Not checked: nothing was linked or run at 64 bits. Four harnesses fail
+  at 64 bits on what this change did not touch and Tasks 4 to 6 cover:
+  `test_lp64_address.sh` (passes at 32 bits; at 64 an unused table in
+  upstream's `port_textures.c` stops the build before its address tests
+  run), `test_romconv.sh` (the animation tables' type),
+  `test_lp64_typed_reads.sh` (the `objecthandler.h` assertion) and
+  `test_lp64_notice.sh` (a missing stub). `lp64_casts.py check` still
+  fails, 66 casts over its list: upstream's 32-bit `GBI_PTRWORD` line and
+  the Xbox line of `port_hostptr.h` are two of them, counted whatever
+  branch they are in. `port/src/port_xwayland_pointer.c`, which only a
+  Linux video build compiles, still includes SDL2's header.

@@ -3806,3 +3806,10 @@ call SDL3 (`SDL_AtomicInt` and its functions, a 64-bit `SDL_GetTicks`,
 package. A hidden run of the branch's local build logged `a local build never
 updates`. `test_update.sh` passes; no update was made or offered in a run, and
 `update_e2e.py` was not run. The text above describes `main`.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
+`port/src/port_update_removed_ui.c`, which `main` added after UPS-002 moved
+the updater's files, calls SDL3 as they do: `<SDL3/SDL.h>`, and
+`SDL_ShowSimpleMessageBox` returning true when the box was shown. The
+32-bit Windows game builds with it with no warning; the dialog was not
+opened in a run, and `test_update.sh` was not rerun.

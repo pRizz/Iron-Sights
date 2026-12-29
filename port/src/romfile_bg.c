@@ -44,7 +44,8 @@
  * plus a silent copy in the tilde console ring (spec section 7). */
 extern void portConLogf(const char *fmt, ...);
 
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#include "platform_info.h"
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
 static void romfileBgWiden(u8 *data, u32 size, u32 roomOff, u32 visOff, u32 portalTableOff, const char *name);
 #endif
 
@@ -181,7 +182,7 @@ s32 romfileBgConvert(u8 *data, u32 size, const char *name)
 #ifdef GE_LP64_ORACLE
     portBgTablesOracle(data, size, name ? name : "?"); /* LP64-004: before load_bg_file's passes */
 #endif
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
     romfileBgWiden(data, size, roomOff, visOff, portalTableOff, name);
 #endif
     return 1;

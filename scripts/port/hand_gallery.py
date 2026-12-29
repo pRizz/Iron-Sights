@@ -392,7 +392,7 @@ def build(root, work):
         command = json.loads(configured)
     elif os.name == 'nt':
         command = ['docker', 'run', '--rm', '-v', str(root.as_posix())+':/home/dev/project',
-                   '-w', '/home/dev/project', 'goldeneye', 'cmake', '--build', 'build_win', '-j8']
+                   '-w', '/home/dev/project', 'goldeneye-ups', 'cmake', '--build', 'build_win', '-j8']
     else:
         command = ['cmake', '--build', str(tree), '-j8']
     if not isinstance(command, list) or not command or not all(isinstance(x, str) for x in command):

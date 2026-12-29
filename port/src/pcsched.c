@@ -64,7 +64,7 @@ extern void portConLogf(const char *fmt, ...);
  * rule (its stack and mmap results sit above 2 GB on Linux). */
 #define PORT_DL_WINDOW_LO 0x10000000u
 #define PORT_DL_WINDOW_HI 0x80000000u
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu /* never in this fork (platform_info.h): nothing is pinned at 64 bits */
 #define PORT_PIN64 1
 #else
 #define PORT_PIN64 0
@@ -214,6 +214,7 @@ static void *portAllocHighAnywhere32(u32 size)
 /* 64-bit: there is no "settle for wherever the OS puts it" - a pointer outside
  * the window would be truncated the first time it is written into a display
  * list, so say so and stop. 32-bit returns to the caller's old fallback. */
+#if !IS_64_BIT /* the fork's 64-bit one is below (FORK-148, UPS-003) */
 static void portAllocHighFail(const char *what, u32 size)
 {
     if (PORT_PIN64)
@@ -228,6 +229,7 @@ static void portAllocHighFail(const char *what, u32 size)
         exit(1);
     }
 }
+#endif
 
 #ifdef _WIN32
 /* Address-space scan: find a free 64 MB range between 0x10000000 and the 2 GB line.
@@ -373,7 +375,13 @@ void portAllocHighReserve(void)
     }
     s_HighArenaTried = 1;
 
+#if IS_64_BIT
+    /* LP64 (FORK-089; FORK-148, UPS-003): no window at 64 bits. The system
+     * places the arena, and one below 4 GB stops the game, named. */
+    s_HighArena = (u8 *) portAllocHighOrExit("high arena", PORT_HIGH_ARENA_SIZE);
+#else
     s_HighArena = (u8 *) portAllocHighInWindow(0x30000000u, 0x10000000u, PORT_HIGH_ARENA_SIZE);
+#endif
     if (s_HighArena != NULL)
     {
         /* always-on: a user log then shows WHERE the arena sits,
@@ -686,7 +694,12 @@ void *portGetMempArena(u32 *outsize)
          * references (see gfx_pc.cpp). 0x20000000 keeps them disjoint.
          * One hint, then the window search; 64-bit stops there (a memp
          * pointer outside the window cannot be stored in a u32). */
+#if IS_64_BIT
+        /* LP64 (FORK-089; FORK-148, UPS-003): as the high arena, above */
+        arena = portAllocHighOrExit("memp arena", PORT_MEMP_ARENA_SIZE);
+#else
         arena = portAllocHighInWindow(0x20000000u, 0x10000000u, PORT_MEMP_ARENA_SIZE);
+#endif
         if (arena == NULL)
         {
             portAllocHighFail("memp arena", PORT_MEMP_ARENA_SIZE);

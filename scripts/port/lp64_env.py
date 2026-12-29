@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
 """Build and run the game's toolchain containers for i686, x86_64 and aarch64.
 
-`build-images` builds the three toolchain images (`goldeneye`,
-`midas-lp64-arm64` and `midas-lp64-i686-video`) and, with `--release`, the
+`build-images` builds the three toolchain images (`goldeneye-ups`,
+`midas-lp64-arm64` and `midas-lp64-i686-video-ups`) and, with `--release`, the
 x86_64 release image too; `run --arch ARCH [--video] [--release] --
 COMMAND...` runs a command in the right one with the checkout and the ROM
 mounted. Docker is always called with an argument list, never through a shell.
 
 `--video` matters only for i686: a 32-bit `GE_VIDEO` executable needs the
-i386 EGL that Mesa's offscreen context loads, which the `goldeneye` image
-lacks, so it runs in `midas-lp64-i686-video`, built on top of `goldeneye`
+i386 EGL that Mesa's offscreen context loads, which the `goldeneye-ups` image
+lacks, so it runs in `midas-lp64-i686-video-ups`, built on top of it
 (`lp64-i686-video.Dockerfile`). Configure such a tree with
-`-DSDL2_LINUX_ROOT=/home/dev/sdl2-linux-i686`, the i386 SDL `goldeneye`
-builds. The 64-bit video builds already run offscreen in the plain images.
+`-DSDL3_LINUX_ROOT=/home/dev/sdl3-linux-i686`, the i386 SDL3 the image
+builds, and a 64-bit video tree with `/home/dev/sdl3-linux-x86_64`. The
+64-bit video builds already run offscreen in the plain images.
+
+The `-ups` names are the `upstream-1.1.0` branch's (FORK-148, UPS-003): its
+image adds SDL3 to `main`'s, whose checkouts on the same machine go on
+building in `goldeneye`. At the landing the names go back.
 
 `--release` matters only for x86_64: it runs in `midas-linux-release-x86_64`
 (`linux-release-x86_64.Dockerfile`), the pinned Ubuntu 22.04 image the 64-bit
@@ -31,10 +36,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ARCHES = ('i686', 'x86_64', 'aarch64')
 PROJECT_DIR = '/home/dev/project'
 ROM_MOUNT = '/rom/baserom.u.z64'
-AMD64_IMAGE = 'goldeneye'
+AMD64_IMAGE = 'goldeneye-ups'
 ARM64_IMAGE = 'midas-lp64-arm64'
 ARM64_DOCKERFILE = Path('scripts/port/lp64-arm64.Dockerfile')
-I686_VIDEO_IMAGE = 'midas-lp64-i686-video'
+I686_VIDEO_IMAGE = 'midas-lp64-i686-video-ups'
 I686_VIDEO_DOCKERFILE = Path('scripts/port/lp64-i686-video.Dockerfile')
 RELEASE_IMAGE = 'midas-linux-release-x86_64'
 RELEASE_DOCKERFILE = Path('scripts/port/linux-release-x86_64.Dockerfile')
@@ -117,7 +122,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='action', required=True)
     images = sub.add_parser('build-images',
-                            help='Build the goldeneye (amd64), midas-lp64-arm64 and midas-lp64-i686-video images, '
+                            help=f'Build the {AMD64_IMAGE} (amd64), {ARM64_IMAGE} and {I686_VIDEO_IMAGE} images, '
                                  f'and {RELEASE_IMAGE} with --release')
     images.add_argument('--release', action='store_true', help=f'also build {RELEASE_IMAGE}')
     run = sub.add_parser('run', help='Run a command in the container for an architecture')

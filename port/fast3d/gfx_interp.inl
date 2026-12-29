@@ -48,7 +48,7 @@ static void gfx_dp_set_other_mode(uint32_t h, uint32_t l) {
 /* Debug builds: every pointer a DL word resolves to must sit in the pinned
  * window, or a 64-bit build would have truncated it (port_hostptr.h). */
 #if defined(GE_DEBUG) || !defined(NDEBUG)
-static inline void *seg_addr_checked(void *p, uint32_t w1) {
+static inline void *seg_addr_checked(void *p, GbiWord w1) {
     if (p != nullptr && !PORT_IS_HOST_ADDR32(p)) {
         sysFatalError("seg_addr: word %08x resolved to %p, outside the pinned window", (unsigned)w1, p);
     }
@@ -59,12 +59,13 @@ static inline void *seg_addr_checked(void *p, uint32_t w1) {
 #endif
 
 /* A DL word is 32-bit on every host (Gwords); widening it is exact because
- * host pointers are pinned below 0x80000000. */
-static inline void *seg_addr(uint32_t w1) {
+ * host pointers are pinned below 0x80000000. In this fork's 64-bit builds the
+ * word is a pointer's width (GbiWord, gbi.h) and nothing is pinned. */
+static inline void *seg_addr(GbiWord w1) {
 #if IS_64_BIT
     /* PORT (LP64-003): a host pointer has a non-zero upper half and is never a segment word */
     if (PORT_IS_HOST_ADDR(w1)) {
-        return (void *)(uintptr_t)w1; /* UPS-002: w1 is upstream's 32-bit word */
+        return (void *)(uintptr_t)w1;
     }
 #endif
     // PD's tagged form: segmented addresses carry bit 0 (their asset

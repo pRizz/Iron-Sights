@@ -14,6 +14,10 @@
  * PORT_IS_HOST_ADDR32(p): the same test for a real pointer, before it is
  * written into a 32-bit slot.
  *
+ * That window is upstream 1.1.0's 64-bit design, which this fork does not
+ * build (PORT_UPSTREAM_LP64, platform_info.h): its branch below is never
+ * taken, and the fork's 64-bit rule is the last paragraph's.
+ *
  * The original Xbox can't follow that rule: the XBE base is forced to
  * 0x00010000, so the whole image (assets and static buffers) overlaps the N64
  * segment 0/1 word range. There the test is "above 0x10000000 OR inside the
@@ -29,12 +33,15 @@
  * (scripts/port/native_64bit_plan.md, "Addresses"). The argument must be
  * pointer-sized or unsigned: at 64 bits it is converted to uintptr_t, so a
  * signed 32-bit value with bit 31 set would sign-extend and read as a host
- * pointer.
+ * pointer. PORT_IS_HOST_ADDR32(p) is the same test there: a pointer that
+ * passes it does not fit a 32-bit slot, and the slot it is written to is
+ * pointer-wide at 64 bits.
  */
 #ifndef PORT_HOSTPTR_H
 #define PORT_HOSTPTR_H
 
 #include <stdint.h>
+#include "platform_info.h"
 
 #ifdef GE_XBOX
 #ifdef __cplusplus
@@ -46,13 +53,14 @@ int portXboxIsHostAddr(unsigned int v);
 #endif
 #define PORT_IS_HOST_ADDR(v) (portXboxIsHostAddr((unsigned int) (v)))
 #define PORT_IS_HOST_ADDR32(p) (portXboxIsHostAddr((unsigned int) (uintptr_t) (p)))
-#elif UINTPTR_MAX > 0xFFFFFFFFu
+#elif PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
 #define PORT_IS_HOST_ADDR(v) ((uintptr_t) (v) >= 0x10000000u && (uintptr_t) (v) < 0x80000000u)
 #define PORT_IS_HOST_ADDR32(p) PORT_IS_HOST_ADDR((uintptr_t) (p))
 #else
 #include "platform_info.h"
 #if IS_64_BIT
 #define PORT_IS_HOST_ADDR(v) ((((uintptr_t) (v)) >> 32) != 0)
+#define PORT_IS_HOST_ADDR32(p) PORT_IS_HOST_ADDR((uintptr_t) (p))
 #else
 /* 32-bit: every pointer already fits a u32 word, and the stack and malloc
  * results sit above 2 GB on Linux, so only the old lower bound applies. */

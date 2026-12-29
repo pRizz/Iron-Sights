@@ -1744,12 +1744,30 @@ typedef struct {
  * PC port: 32-bit words on every host, so sizeof(Gfx) is 8 and ROM display
  * lists run in place. GBI_PTRWORD truncates a host pointer into a word, which
  * is exact because DL memory is pinned below 0x80000000 (port_hostptr.h).
+ *
+ * This fork at 64 bits (LP64-003, FORK-089; FORK-148, UPS-003): nothing is
+ * pinned, so a word is as wide as a pointer, sizeof(Gfx) is 16, GBI_PTRWORD
+ * keeps the whole pointer, and a ROM display list is converted
+ * (port/src/romconv_*.c) where upstream runs it in place. At 32 bits the
+ * lines are upstream's. GbiWord is one word's type, for code that reads w0
+ * or w1 into a variable.
  */
 typedef struct {
+#if IS_64_BIT
+	uintptr_t w0;
+	uintptr_t w1;
+#else
 	uint32_t w0;
 	uint32_t w1;
+#endif
 } Gwords;
+#if IS_64_BIT
+#define GBI_PTRWORD(p)	((uintptr_t)(p))
+typedef uintptr_t GbiWord;
+#else
 #define GBI_PTRWORD(p)	((uint32_t)(uintptr_t)(p))
+typedef uint32_t GbiWord;
+#endif
 
 /*
  * This union is the fundamental type of the display list.
@@ -1782,10 +1800,18 @@ typedef union {
 	long long int	force_structure_alignment;
 } Gfx;
 
+#if IS_64_BIT
+#ifdef __cplusplus
+static_assert(sizeof(Gfx) == 16, "a 64-bit Gfx is two pointer-wide words");
+#else
+_Static_assert(sizeof(Gfx) == 16, "a 64-bit Gfx is two pointer-wide words");
+#endif
+#else
 #ifdef __cplusplus
 static_assert(sizeof(Gfx) == 8, "Gfx must stay 8 bytes: ROM display lists run in place");
 #else
 _Static_assert(sizeof(Gfx) == 8, "Gfx must stay 8 bytes: ROM display lists run in place");
+#endif
 #endif
 
 /*

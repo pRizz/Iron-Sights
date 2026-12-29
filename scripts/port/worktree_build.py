@@ -32,7 +32,7 @@ with --clean-first; `midas-build-source.txt` in the tree records the checkout.
 --install copies the executable and the files the build places beside it into
 the main `build_win`, leaving settings, saves, packs and the Sentry runtime
 alone. It refuses while a game runs from there. Windows only; the build runs
-in the goldeneye image (README: Building).
+in the goldeneye-ups image (README: Building; the branch's name, FORK-148).
 """
 import argparse
 import filecmp
@@ -143,7 +143,7 @@ def docker_args(root, main_build, identity, command):
         args += ['-v', f'{main_build.as_posix()}:{MAIN_MOUNT}:ro']
     for key, value in sorted(identity.items()):
         args += ['-e', f'{key}={value}']
-    return args + ['-w', CONTAINER_ROOT, 'goldeneye', 'bash', '-lc', command]
+    return args + ['-w', CONTAINER_ROOT, 'goldeneye-ups', 'bash', '-lc', command]
 
 
 def install_plan(source, destination):

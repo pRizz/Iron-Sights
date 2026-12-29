@@ -286,7 +286,7 @@ def read_symbols(executable):
         raise SystemExit(f'bench: {executable} is neither an i686 nor an x86_64 PE executable')
     relative = executable.resolve().relative_to(REPO).as_posix()
     mount = f'{REPO.as_posix()}:{CONTAINER_ROOT}'
-    listing = subprocess.run(['docker', 'run', '--rm', '-v', mount, '-w', CONTAINER_ROOT, 'goldeneye',
+    listing = subprocess.run(['docker', 'run', '--rm', '-v', mount, '-w', CONTAINER_ROOT, 'goldeneye-ups',
                               NM_BY_MACHINE[machine], '-n', '--defined-only', relative],
                              check=True, capture_output=True, text=True).stdout
     return without_underscore(parse_symbols(listing), machine), preferred_base

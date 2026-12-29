@@ -120,7 +120,7 @@ def apply_harness(source):
 
 def container(command):
     mount = f'{REPO.as_posix()}:{CONTAINER_ROOT}'
-    return subprocess.run(['docker', 'run', '--rm', '-v', mount, '-w', CONTAINER_ROOT, 'goldeneye',
+    return subprocess.run(['docker', 'run', '--rm', '-v', mount, '-w', CONTAINER_ROOT, 'goldeneye-ups',
                            'bash', '-lc', command]).returncode
 
 

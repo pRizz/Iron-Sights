@@ -379,3 +379,12 @@ are unchanged. FORK-093 has the details.
 UPD-005 Task 6 (2026-12-26): `publish` also releases the Mac's update
 archive, so a release holds 26 files and `test_distribution.py`'s Linux
 publish test counts them. FORK-095 has the details.
+
+On the `upstream-1.1.0` branch (FORK-148, UPS-003 Tasks 1 to 3, 2026-12-28)
+the build image has SDL3 3.4.18 for Linux at both widths beside SDL2, built
+from source as upstream's own image builds it, under the image name
+`goldeneye-ups`, and `CMakeLists.txt` gives the save transfer and the ROM
+setup window SDL3's headers on Linux. FORK-089 has the recipe and the
+names. No Linux game was linked or packaged from the branch:
+`linux_build.py` and `package_linux.py` are still on SDL2 there (UPS-003
+Task 10). The text above describes `main`.

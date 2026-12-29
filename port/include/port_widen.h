@@ -9,14 +9,17 @@
  * zero-extended, then the loader resolves the ones that are file offsets.
  * See docs/port/sdl3-x64-migration.md section 1.6.
  *
- * Everything here compiles away on a 32-bit build.
+ * Everything here compiles away on a 32-bit build, and in this fork at 64
+ * bits too: its converters (port/src/romconv_*.c) do this work, and
+ * PORT_UPSTREAM_LP64 (platform_info.h) keeps PORT_WIDEN at 0.
  */
 #ifndef PORT_WIDEN_H
 #define PORT_WIDEN_H
 
 #include <stdint.h>
+#include "platform_info.h"
 
-#if UINTPTR_MAX > 0xFFFFFFFFu
+#if PORT_UPSTREAM_LP64 && UINTPTR_MAX > 0xFFFFFFFFu
 #define PORT_WIDEN 1
 #else
 #define PORT_WIDEN 0
