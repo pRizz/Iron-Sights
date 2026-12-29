@@ -10,8 +10,8 @@ done (2026-12-27), UPS-001, upstream's Cleanup commit, done on the
 `upstream-1.1.0` branch (2026-12-27), UPS-002, upstream's Core commit,
 done on the 32-bit Windows build there (2026-12-28) with one fault from
 the owner's play open, UPS-003 done there on Windows x64 and Linux
-x86_64 with the owner's play of the x64 game (2026-12-29), its Linux
-packages waiting for their downloads,
+with the owner's play of the x64 game and the Linux packages built and
+checked (2026-12-29),
 and every other milestone at
 "Not started". `main` holds
 none of upstream's 1.1.0 code. One of the plan's first nine questions had
@@ -410,7 +410,7 @@ only. Upstream's Core commit is merged on the branch (`0be4ad3b`,
 
 **UPS-003 (Core at 64 bits), plan accepted on 2026-12-28, done on the
 branch on Windows x64 and Linux x86_64 on 2026-12-29 with the owner's
-play; no Linux package built yet:**
+play and the Linux packages built and checked:**
 [its plan](../scripts/port/upstream_1_1_0_ups_003.md) covers the fork's
 64-bit design under upstream's Core commit, for Windows x64 and Linux,
 with those builds moved to SDL3. For it two 64-bit trees of the branch
@@ -531,8 +531,9 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   no stage has a new late load; the hand gallery from the x64 game is
   the same as the 32-bit game's in all 146 cells. The 32-bit game
   differs from the step's start in one object.
-- Not done: a Linux package (its downloads are not ones the plan
-  names), a visible benchmark run, anything on clang or a Mac.
+- Not done in Tasks 7 to 12: a Linux package (its downloads were not
+  ones the plan names; built afterwards, below), a visible benchmark
+  run, anything on clang or a Mac.
 - The owner played the x64 game from
   `build_win64\upstream-1.1.0-play` on 2026-12-29 and reported no
   fault ("lgtm"). The play's log shows about two minutes: the intro,
@@ -542,6 +543,18 @@ with those builds moved to SDL3. For it two 64-bit trees of the branch
   the wallet model's late load on the way into the file select, and
   two `midas.ini` controls no longer read. The watch-raise fault of
   UPS-002 was not tried on the x64 game.
+- The Linux packages were built and checked on the laptop on
+  2026-12-29 (`0db9e9e3`), the owner allowing the downloads: the
+  x86_64 AppImage runtime, a fetch of the Sentry SDK's pinned commit
+  and one Ubuntu package into two release images made from the
+  laptop's existing ones. The first 32-bit Linux release build on the
+  branch failed in the icon cache's two files, a fault of the move to
+  SDL3, fixed under `#ifdef __linux__` so that the 32-bit Windows
+  program is unchanged (FORK-019). Each architecture's tarball,
+  AppImage and Steam Deck zip pass `test_sentry_linux.py` and the ROM
+  scan, and each tarball's game plays Dam in a container without
+  network (FORK-031). None is published, and none was tried on a
+  Linux desktop or a Steam Deck.
 
 **Sources:** `scripts/port/upstream_1_1_0_ups_003.md`,
 `scripts/port/upstream_1_1_0_ups_002.md`,

@@ -15,9 +15,11 @@ accepted"). Its twelve tasks are done on the branch, at `760e407c`, on
 x86_64 games link and run, the missions, pools, converters and
 comparison builds are checked, and the Windows x64 game is in a play
 folder. The owner played that game on 2026-12-29 and reported no fault
-([the play](#the-owners-play-of-the-x64-game-2026-12-29)). Two things
-are still the owner's to say: the downloads a Linux package needs (none
-was built), and the render time measured beside `main`'s x64 game.
+([the play](#the-owners-play-of-the-x64-game-2026-12-29)), and the
+Linux packages were built and checked the same day
+([the packages](#the-linux-packages-2026-12-29)). The stage is done.
+One thing is still the owner's to say: the render time measured beside
+`main`'s x64 game.
 
 **What the measuring found** ([What was measured](#what-was-measured)): at
 64 bits the branch is neither design. The merge took upstream's text
@@ -1069,5 +1071,100 @@ the play):
 whether the render time measured beside `main`'s x64 game is traced
 before UPS-005 replaces the back end.
 
-**Next:** the Linux packages, once their downloads are allowed; UPS-004's
-plan.
+### The Linux packages (2026-12-29)
+
+On the branch at `0db9e9e3`, after a merge of `main` (`b10afbd2`, records
+only). With them the stage is done.
+
+**Downloads, each asked of the owner first.** Most of what the build
+needs was on the laptop already and was copied: the Sentry SDK's source
+at the pinned commit and the i686 AppImage runtime with its licence, from
+the main checkout's `build_linux_ci` of November, and SDL 3.4.18's source
+archive from the branch's development image, each matching its pinned
+hash. Fetched: `runtime-x86_64` from AppImage's type2-runtime release
+20251108 (0.9 MB, the SHA-256 `package_linux.py` pins); the build tool's
+`git fetch` of the pinned commit from `getsentry/sentry-native`; and from
+Ubuntu's archive `libxtst-dev` and `libxtst6` for amd64 and i386 (61 kB)
+with apt's package lists, 50.6 MB and 66.3 MB. I had said the lists would
+be about 40 to 70 MB; that was one image's worth and there were two.
+
+**The images.** `midas-linux-release-x86_64-ups` and
+`midas-linux-release-ups` are the laptop's release images of 2026-11-25
+and 2026-11-06 with that one package added, not images built from the
+branch's Dockerfiles from scratch as CI builds them. The Dockerfiles
+differ from `main`'s in that package alone.
+
+**The builds.** `linux_build.py` built SDL3, the Sentry SDK and the game
+for each architecture, both at once, in 13 minutes (I had guessed 30 to
+40 with packaging).
+
+- **x86_64** built as it was. Its log has 16 warning lines under the
+  image's GCC 11.4, in the game's and the fork's own files
+  (`watch_internal.h`, `gfx_roomcache.inl`, `blood_animation.c` among
+  them); none was looked into. The i686 logs have warnings in the
+  Sentry SDK alone.
+- **i686 failed first**, a fault of the move to SDL3 that no earlier
+  check could meet, since this is the first 32-bit Linux release build on
+  the branch. The icon cache's two C++ files reach `pthread.h` through
+  `<algorithm>`, whose `<sched.h>` is the game's `src/sched.h`, and
+  `os.h` then declared `sprintf` before `stdio.h` did. SDL2's header had
+  included `stdio.h` first; SDL3's does not. Both files include
+  `<cstdio>` first on Linux now (`f95d441f`, FORK-019).
+- My first form of that fix moved the include for every platform, and
+  `compare_win32.py commits` found the 32-bit Windows program 48 bytes of
+  code smaller. I did not trace why. The fix is under `#ifdef __linux__`
+  instead, and the tool finds the 32-bit Windows program identical in
+  loaded code and data. Both Windows games were rebuilt with no warning.
+
+**The packages**, built at `f95d441f` and not published:
+
+| Package | x86_64 | i686 |
+|---|---:|---:|
+| `Iron-Sights-linux-*.tar.gz` | 16,234,733 | 16,857,530 |
+| `Iron-Sights-linux-*.AppImage` | 16,837,112 | 17,177,976 |
+| `Iron-Sights-steamdeck-*.zip` | 17,065,313 | 17,745,212 |
+
+- Each tarball bundles 56 libraries, SDL3, the Sentry SDK, libX11 and
+  the ALSA and PulseAudio libraries among them. SDL3 loads the X11
+  extension libraries by name, and they and GL come from the player's
+  system; `main`'s SDL2 is configured the same way.
+- `test_sentry_linux.py` passes for each architecture: the allowlist and
+  the package identity of the tarball, the AppImage's own contents and
+  the Steam Deck zip, and ten cases that run the packaged game, four of
+  which crash it for real and must deliver a report to the test's own
+  receiver (the tarball's game, the retry after a refused upload, the
+  AppImage, the Steam Deck launcher).
+- `rom_leak.py scan` finds no ROM in the packages (1,138 and 1,222
+  files).
+- Each tarball was unpacked in a development container with no network,
+  its `SHA256SUMS.txt` verified, and its game played Dam for 900 frames
+  through SDL3's offscreen driver on Mesa's software renderer: 890 and
+  892 pictures, status 0, and a picture from each looked at (Dam's
+  opening view, the gun, the ammunition count).
+- CI on the branch, started by hand at `b2f2c102` (run 52598828734),
+  passes its three test legs: the harnesses, the 64-bit gate and the
+  link check. They do not build a Linux release tree, and the commit
+  after it, `0db9e9e3`, changes one inventory entry's wording.
+- The Windows x64 program was rebuilt with no warning but not compared
+  with the one before; the include is preprocessed away there as at 32
+  bits. The play folder still holds build 1395.
+
+**Not verified.**
+
+- The packages were not tried on a Linux desktop or a Steam Deck, so
+  no window was opened on X11, no sound device was used, and the X11
+  extension libraries SDL3 loads by name were never loaded from a
+  player's system.
+  The owner's Steam Deck sitting (decision 6) is the place for that.
+- CI's own Linux jobs run on `main` alone; images built from the
+  Dockerfiles from scratch have not built the branch.
+- The bundled libraries were not compared with a pre-merge package's;
+  none was on the laptop.
+
+The six packages are kept for such a sitting in the worktree's
+`build/ups-linux-packages` (ignored by Git); the build trees are deleted.
+
+**Still the owner's to say:** whether the render time measured beside
+`main`'s x64 game is traced before UPS-005 replaces the back end.
+
+**Next:** UPS-004's plan.
